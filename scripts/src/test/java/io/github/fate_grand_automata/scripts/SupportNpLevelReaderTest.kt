@@ -16,7 +16,6 @@ import io.github.lib_automata.Size
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import kotlin.math.roundToInt
 import kotlin.test.Test
 
 class SupportNpLevelReaderTest {
@@ -27,6 +26,9 @@ class SupportNpLevelReaderTest {
         val gold = mockk<Pattern>()
         val scaledWhite = mockk<Pattern>(relaxed = true)
         val scaledGold = mockk<Pattern>(relaxed = true)
+        // Full-height copies of the squeeze sweep; no uniform scale keeps the height of 24.
+        val sweptWhite = mockk<Pattern>(relaxed = true)
+        val sweptGold = mockk<Pattern>(relaxed = true)
         val captured = mockk<Pattern>(relaxed = true)
         val bounds = SupportBounds(Region(76, 408, 2356, 428))
         val search = SupportNpLayout.nameRegion(bounds.region)
@@ -40,12 +42,14 @@ class SupportNpLevelReaderTest {
             every { white.height } returns 24
             every { gold.width } returns 31
             every { gold.height } returns 24
-            every { white.resize(any()) } returns scaledWhite
-            every { gold.resize(any()) } returns scaledGold
+            every { white.resize(any()) } answers { if (firstArg<Size>().height == 24) sweptWhite else scaledWhite }
+            every { gold.resize(any()) } answers { if (firstArg<Size>().height == 24) sweptGold else scaledGold }
             every { with(api) { search.findAll(white, any()) } } returns listOf(prefix)
             every { with(api) { search.findAll(gold, any()) } } returns emptyList()
             every { with(api) { search.findAll(scaledWhite, any()) } } returns emptyList()
             every { with(api) { search.findAll(scaledGold, any()) } } returns emptyList()
+            every { with(api) { search.findAll(sweptWhite, any()) } } returns emptyList()
+            every { with(api) { search.findAll(sweptGold, any()) } } returns emptyList()
             every { with(api) { any<Region>().getPattern(any()) } } returns captured
             every { captured.width } returns 52
             every { captured.height } returns 28
@@ -154,8 +158,10 @@ class SupportNpLevelReaderTest {
             verify(exactly = 1) { f.ocr.detectTextLine(f.captured, it) }
         }
         verify(exactly = 1) { f.captured.close() }
-        verify(exactly = 22) { f.scaledWhite.close() }
-        verify(exactly = 22) { f.scaledGold.close() }
+        verify(exactly = 6) { f.scaledWhite.close() }
+        verify(exactly = 6) { f.scaledGold.close() }
+        verify(exactly = 15) { f.sweptWhite.close() }
+        verify(exactly = 15) { f.sweptGold.close() }
         verify(exactly = 0) { f.white.close() }
         verify(exactly = 0) { f.gold.close() }
     }
@@ -239,8 +245,10 @@ class SupportNpLevelReaderTest {
             listOf(Match(f.prefix.region.copy(x = 1100), 0.78))
         assertThat(f.reader.read(f.bounds)).isNull()
         verify(exactly = 0) { f.ocr.detectTextLine(any(), any()) }
-        verify(exactly = 22) { f.scaledWhite.close() }
-        verify(exactly = 22) { f.scaledGold.close() }
+        verify(exactly = 6) { f.scaledWhite.close() }
+        verify(exactly = 6) { f.scaledGold.close() }
+        verify(exactly = 15) { f.sweptWhite.close() }
+        verify(exactly = 15) { f.sweptGold.close() }
     }
 
     @Test
@@ -318,8 +326,7 @@ class SupportNpLevelReaderTest {
     @Test
     fun `width-only recovery match OCRs unresized crop and closes all resized template copies`() {
         val f = Fixture()
-        val widthScale = 0.85
-        val widthOnlySize = Size((f.white.width * widthScale).roundToInt(), f.white.height)
+        val widthOnlySize = Size(26, f.white.height)
         val widthScaledWhite = mockk<Pattern>(relaxed = true)
         val templateResizeSizes = mutableListOf<Size>()
 
@@ -340,9 +347,14 @@ class SupportNpLevelReaderTest {
             verify(exactly = 1) { f.ocr.detectTextLine(f.captured, it) }
         }
         verify(exactly = 1) { f.captured.close() }
+        // 38 * 26 / 31 = 31.9 at 1440p
+        verify(exactly = 1) {
+            with(f.api) { SupportNpLayout.suffixRegion(squeezedPrefix.region, 32).getPattern("support_np_level") }
+        }
         verify(exactly = 1) { widthScaledWhite.close() }
-        verify(exactly = 21) { f.scaledWhite.close() }
-        verify(exactly = 22) { f.scaledGold.close() }
+        verify(exactly = 20) { f.scaledWhite.close() }
+        verify(exactly = 6) { f.scaledGold.close() }
+        verify(exactly = 15) { f.sweptGold.close() }
         verify(exactly = 0) { f.white.close() }
         verify(exactly = 0) { f.gold.close() }
         assertThat(f.reader.findLevelPrefix(f.bounds)).isEqualTo(squeezedPrefix.region)
@@ -351,7 +363,7 @@ class SupportNpLevelReaderTest {
     @Test
     fun `weak OCR on a width-only recovery match is rejected`() {
         val f = Fixture()
-        val widthOnlySize = Size((f.white.width * 0.90).roundToInt(), f.white.height)
+        val widthOnlySize = Size(28, f.white.height)
         val widthScaledWhite = mockk<Pattern>(relaxed = true)
 
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
@@ -366,16 +378,15 @@ class SupportNpLevelReaderTest {
         verify(exactly = 0) { f.captured.resize(any()) }
         verify(exactly = 1) { f.captured.close() }
         verify(exactly = 1) { widthScaledWhite.close() }
-        verify(exactly = 21) { f.scaledWhite.close() }
-        verify(exactly = 22) { f.scaledGold.close() }
+        verify(exactly = 20) { f.scaledWhite.close() }
+        verify(exactly = 6) { f.scaledGold.close() }
+        verify(exactly = 15) { f.sweptGold.close() }
     }
 
     @Test
-    fun `heavily squeezed prefix at 0_65 width and 0_95 height scales digit width, OCRs unresized crop and closes copies`() {
+    fun `heavily squeezed prefix at 20 of 31 px scales digit width, OCRs unresized crop and closes copies`() {
         val f = Fixture()
-        val widthScale = 0.65
-        val heightScale = 0.95
-        val targetSize = Size((f.gold.width * widthScale).roundToInt(), (f.gold.height * heightScale).roundToInt())
+        val targetSize = Size(20, f.gold.height)
         val widthScaledGold = mockk<Pattern>(relaxed = true)
         val templateResizeSizes = mutableListOf<Size>()
 
@@ -389,7 +400,8 @@ class SupportNpLevelReaderTest {
         every { with(f.api) { f.search.findAll(widthScaledGold, any()) } } returns listOf(squeezedPrefix)
         every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.5", 91)
 
-        val expectedDigitWidth = (SupportNpLayout.DIGIT_WIDTH * widthScale).roundToInt()
+        // 38 * 20 / 31 = 24.5 at 1440p
+        val expectedDigitWidth = 25
         val expectedSuffix = SupportNpLayout.suffixRegion(squeezedPrefix.region, expectedDigitWidth)
 
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
@@ -404,8 +416,9 @@ class SupportNpLevelReaderTest {
         }
         verify(exactly = 1) { f.captured.close() }
         verify(exactly = 1) { widthScaledGold.close() }
-        verify(exactly = 21) { f.scaledGold.close() }
-        verify(exactly = 22) { f.scaledWhite.close() }
+        verify(exactly = 20) { f.scaledGold.close() }
+        verify(exactly = 6) { f.scaledWhite.close() }
+        verify(exactly = 15) { f.sweptWhite.close() }
         verify(exactly = 0) { f.white.close() }
         verify(exactly = 0) { f.gold.close() }
         assertThat(f.reader.findLevelPrefix(f.bounds)).isEqualTo(squeezedPrefix.region)
@@ -413,13 +426,11 @@ class SupportNpLevelReaderTest {
 
     @Test
     fun `width-only recovery match scales digit width to stay within right overhang`() {
-        val widthScale = 0.65
-        val heightScale = 0.95
-        val scaledDigitWidth = (SupportNpLayout.DIGIT_WIDTH * widthScale).roundToInt()
+        val scaledDigitWidth = 25
         val prefixWidth = 40
 
         val f = Fixture()
-        val targetSize = Size((f.gold.width * widthScale).roundToInt(), (f.gold.height * heightScale).roundToInt())
+        val targetSize = Size(20, f.gold.height)
         val widthScaledGold = mockk<Pattern>(relaxed = true)
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
         every { f.gold.resize(any()) } answers {
@@ -453,11 +464,8 @@ class SupportNpLevelReaderTest {
 
     @Test
     fun `weak or conflicting OCR on a heavily squeezed width-only match is rejected`() {
-        val widthScale = 0.65
-        val heightScale = 0.95
-
         val weak = Fixture()
-        val targetSize = Size((weak.gold.width * widthScale).roundToInt(), (weak.gold.height * heightScale).roundToInt())
+        val targetSize = Size(20, weak.gold.height)
         val weakScaledGold = mockk<Pattern>(relaxed = true)
         every { with(weak.api) { weak.search.findAll(weak.white, any()) } } returns emptyList()
         every { weak.gold.resize(any()) } answers {
@@ -491,5 +499,62 @@ class SupportNpLevelReaderTest {
         verify(exactly = 0) { conflicting.captured.resize(any()) }
         verify(exactly = 1) { conflicting.captured.close() }
         verify(exactly = 1) { conflictingScaledGold.close() }
+    }
+
+    @Test
+    fun `the squeeze sweep covers every integer width from the full template down to half of it`() {
+        assertThat(SupportNpLevelReader.squeezeWidths(38)).isEqualTo((38 downTo 19).toList())
+        assertThat(SupportNpLevelReader.squeezeWidths(31)).isEqualTo((31 downTo 16).toList())
+    }
+
+    @Test
+    fun `squeezed digit width is the matched width ratio of 38 px rounded`() {
+        for (width in 19..38) assertThat(SupportNpLevelReader.squeezedDigitWidth(38, width)).isEqualTo(width)
+        // 38 * w / 31 for w = 16..31
+        assertThat((16..31).map { SupportNpLevelReader.squeezedDigitWidth(31, it) })
+            .isEqualTo(listOf(20, 21, 22, 23, 25, 26, 27, 28, 29, 31, 32, 33, 34, 36, 37, 38))
+    }
+
+    @Test
+    fun `every squeeze width is searched at full height and the uniform scales stay`() {
+        val f = Fixture()
+        val sizes = mutableListOf<Size>()
+        every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
+        every { f.white.resize(any()) } answers { sizes += firstArg<Size>(); f.scaledWhite }
+        assertThat(f.reader.findLevelPrefix(f.bounds)).isNull()
+        assertThat(sizes).isEqualTo(
+            (30 downTo 16).map { Size(it, 24) } +
+                listOf(0.80, 0.85, 0.90, 0.95, 1.05, 1.10).map { Size(31, 24) * it }
+        )
+    }
+
+    @Test
+    fun `the best scoring squeeze width wins at the same place in either order`() {
+        for ((wideScore, narrowScore) in listOf(0.80 to 0.90, 0.90 to 0.80)) {
+            val f = Fixture()
+            val wide = mockk<Pattern>(relaxed = true)
+            val narrow = mockk<Pattern>(relaxed = true)
+            val wideMatch = Match(Region(1300, 680, 52, 48), wideScore)
+            val narrowMatch = Match(Region(1302, 680, 48, 48), narrowScore)
+            every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
+            every { f.white.resize(any()) } answers {
+                when (firstArg<Size>()) {
+                    Size(26, 24) -> wide
+                    Size(24, 24) -> narrow
+                    else -> f.scaledWhite
+                }
+            }
+            every { with(f.api) { f.search.findAll(wide, any()) } } returns listOf(wideMatch)
+            every { with(f.api) { f.search.findAll(narrow, any()) } } returns listOf(narrowMatch)
+            every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.3", 92)
+
+            assertThat(f.reader.read(f.bounds)).isEqualTo(3)
+            // 38 * 24 / 31 = 29.4 and 38 * 26 / 31 = 31.9 at 1440p
+            val (winner, digitWidth) = if (narrowScore > wideScore) narrowMatch to 29 else wideMatch to 32
+            verify(exactly = 1) {
+                with(f.api) { SupportNpLayout.suffixRegion(winner.region, digitWidth).getPattern("support_np_level") }
+            }
+            assertThat(f.reader.findLevelPrefix(f.bounds)).isEqualTo(winner.region)
+        }
     }
 }

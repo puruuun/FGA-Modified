@@ -22,6 +22,7 @@ import io.github.fate_grand_automata.qa.suites.verifyHakunoShuffle
 import io.github.fate_grand_automata.qa.suites.verifyCEEnhance
 import io.github.fate_grand_automata.qa.suites.verifyCardSwap
 import io.github.fate_grand_automata.qa.suites.verifyNpType
+import io.github.fate_grand_automata.qa.suites.verifyNpSqueeze
 import io.github.fate_grand_automata.qa.suites.runNativeProbeCase
 import io.github.fate_grand_automata.qa.suites.removeOcrProbeCopies
 import io.github.fate_grand_automata.qa.suites.runOcrProbeCase
@@ -94,6 +95,7 @@ class SupportDeviceTestRunner : Instrumentation() {
                             "ceEnhance" -> api.verifyCEEnhance()
                             "cardSwap" -> api.verifyCardSwap()
                             "npType" -> api.verifyNpType()
+                            "npSqueeze" -> api.verifyNpSqueeze()
                             else -> error("Unknown suite")
                         })
                         api.checkCoverage()

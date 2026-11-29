@@ -1,0 +1,1360 @@
+{
+ "schema": 1,
+ "suite": "npSqueeze",
+ "note": "NP lines (720p nameRegion + 12 px overhang, 460x52) through the app's SupportNpLevelReader. prefix720 is the expected 'Lv.' top-left inside the crop (720p); the found place must be within 4 px. Synthetic lines are unsqueezed real lines scaled horizontally with INTER_AREA (np-level research, 2026-11-27).",
+ "imports": {},
+ "cases": [
+  {
+   "name": "Jp-np-squeeze-s019-w38",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s019-w38.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-support-np-143344-311.png squeezed to 38/38 (1.0)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 1,
+     "prefix720": [
+      168,
+      10
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s019-w34",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s019-w34.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-support-np-143344-311.png squeezed to 34/38 (0.8947)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 1,
+     "prefix720": [
+      150,
+      10
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s019-w30",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s019-w30.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-support-np-143344-311.png squeezed to 30/38 (0.7895)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 1,
+     "prefix720": [
+      133,
+      10
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s019-w26",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s019-w26.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-support-np-143344-311.png squeezed to 26/38 (0.6842)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 1,
+     "prefix720": [
+      115,
+      10
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s019-w22",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s019-w22.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-support-np-143344-311.png squeezed to 22/38 (0.5789)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 1,
+     "prefix720": [
+      97,
+      10
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s019-w19",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s019-w19.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-support-np-143344-311.png squeezed to 19/38 (0.5)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 1,
+     "prefix720": [
+      84,
+      10
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s055-w38",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s055-w38.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s10@483 squeezed to 38/38 (1.0)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 2,
+     "prefix720": [
+      302,
+      23
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s055-w34",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s055-w34.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s10@483 squeezed to 34/38 (0.8947)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 2,
+     "prefix720": [
+      270,
+      23
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s055-w30",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s055-w30.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s10@483 squeezed to 30/38 (0.7895)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 2,
+     "prefix720": [
+      238,
+      23
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s055-w26",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s055-w26.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s10@483 squeezed to 26/38 (0.6842)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 2,
+     "prefix720": [
+      207,
+      23
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s055-w22",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s055-w22.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s10@483 squeezed to 22/38 (0.5789)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 2,
+     "prefix720": [
+      175,
+      23
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s055-w19",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s055-w19.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s10@483 squeezed to 19/38 (0.5)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 2,
+     "prefix720": [
+      151,
+      23
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s022-w38",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s022-w38.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-tablet-20261118-douman (TB322FC 3040x1904, #495) squeezed to 38/38 (1.0)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      326,
+      24
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s022-w34",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s022-w34.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-tablet-20261118-douman (TB322FC 3040x1904, #495) squeezed to 34/38 (0.8947)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      292,
+      24
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s022-w30",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s022-w30.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-tablet-20261118-douman (TB322FC 3040x1904, #495) squeezed to 30/38 (0.7895)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      257,
+      24
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s022-w26",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s022-w26.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-tablet-20261118-douman (TB322FC 3040x1904, #495) squeezed to 26/38 (0.6842)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      223,
+      24
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s022-w22",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s022-w22.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-tablet-20261118-douman (TB322FC 3040x1904, #495) squeezed to 22/38 (0.5789)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      189,
+      24
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s022-w19",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s022-w19.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-tablet-20261118-douman (TB322FC 3040x1904, #495) squeezed to 19/38 (0.5)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      163,
+      24
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s047-w38",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s047-w38.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s04@503 squeezed to 38/38 (1.0)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      236,
+      9
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s047-w34",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s047-w34.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s04@503 squeezed to 34/38 (0.8947)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      211,
+      9
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s047-w30",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s047-w30.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s04@503 squeezed to 30/38 (0.7895)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      186,
+      9
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s047-w26",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s047-w26.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s04@503 squeezed to 26/38 (0.6842)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      161,
+      9
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s047-w22",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s047-w22.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s04@503 squeezed to 22/38 (0.5789)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      137,
+      9
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-s047-w19",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/s047-w19.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s04@503 squeezed to 19/38 (0.5)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      118,
+      9
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s026-w31",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s026-w31.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "page01-normal.png@425 squeezed to 31/31 (1.0)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 2,
+     "prefix720": [
+      215,
+      20
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s026-w27",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s026-w27.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "page01-normal.png@425 squeezed to 27/31 (0.871)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 2,
+     "prefix720": [
+      187,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s026-w23",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s026-w23.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "page01-normal.png@425 squeezed to 23/31 (0.7419)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 2,
+     "prefix720": [
+      160,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s026-w19",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s026-w19.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "page01-normal.png@425 squeezed to 19/31 (0.6129)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 2,
+     "prefix720": [
+      132,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s026-w16",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s026-w16.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "page01-normal.png@425 squeezed to 16/31 (0.5161)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 2,
+     "prefix720": [
+      111,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s044-w31",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s044-w31.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s02@484 squeezed to 31/31 (1.0)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 3,
+     "prefix720": [
+      314,
+      20
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s044-w27",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s044-w27.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s02@484 squeezed to 27/31 (0.871)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 3,
+     "prefix720": [
+      273,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s044-w23",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s044-w23.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s02@484 squeezed to 23/31 (0.7419)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 3,
+     "prefix720": [
+      233,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s044-w19",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s044-w19.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s02@484 squeezed to 19/31 (0.6129)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 3,
+     "prefix720": [
+      192,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s044-w16",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s044-w16.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s02@484 squeezed to 16/31 (0.5161)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 3,
+     "prefix720": [
+      162,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s035-w31",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s035-w31.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "refreshed00-normal.png@383 squeezed to 31/31 (1.0)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      109,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s035-w27",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s035-w27.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "refreshed00-normal.png@383 squeezed to 27/31 (0.871)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      95,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s035-w23",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s035-w23.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "refreshed00-normal.png@383 squeezed to 23/31 (0.7419)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      81,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s035-w19",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s035-w19.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "refreshed00-normal.png@383 squeezed to 19/31 (0.6129)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      67,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s035-w16",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s035-w16.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "refreshed00-normal.png@383 squeezed to 16/31 (0.5161)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      56,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s043-w31",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s043-w31.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s02@284 squeezed to 31/31 (1.0)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      254,
+      20
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s043-w27",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s043-w27.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s02@284 squeezed to 27/31 (0.871)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      221,
+      20
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s043-w23",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s043-w23.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s02@284 squeezed to 23/31 (0.7419)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      188,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s043-w19",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s043-w19.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s02@284 squeezed to 19/31 (0.6129)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      156,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-s043-w16",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/s043-w16.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s02@284 squeezed to 16/31 (0.5161)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      131,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-real-logres",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/real-logres.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-tablet-20261117-logress-row0 (TB322FC 3040x1904, #495) (real squeeze)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      394,
+      23
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-real-solomon",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/real-solomon.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "Jp-np-tablet-20261118-solomon (TB322FC 3040x1904, #495) (real squeeze)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      408,
+      24
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Kr-np-squeeze-real-kr-s01",
+   "suite": "npSqueeze",
+   "server": "Kr",
+   "frame": "crop",
+   "file": "docs/reference-images/Kr/np-squeeze/real-kr-s01.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s01@259 (real squeeze)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 2,
+     "prefix720": [
+      366,
+      20
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-real-jp-s04",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/real-jp-s04.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s04@303 (real squeeze)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 1,
+     "prefix720": [
+      408,
+      9
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-real-jp-s05",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/real-jp-s05.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s05@308 (real squeeze)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      394,
+      23
+     ],
+     "readRequired": true
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-real-jp-s07",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/real-jp-s07.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s07@221 (real squeeze)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 2,
+     "prefix720": [
+      411,
+      10
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-real-jp-s08",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/real-jp-s08.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s08@286 (real squeeze)",
+   "colour": "gold",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 5,
+     "prefix720": [
+      400,
+      10
+     ],
+     "readRequired": false
+    }
+   ]
+  },
+  {
+   "name": "Jp-np-squeeze-real-jp-s10",
+   "suite": "npSqueeze",
+   "server": "Jp",
+   "frame": "crop",
+   "file": "docs/reference-images/Jp/np-squeeze/real-jp-s10.png",
+   "region720": [
+    362,
+    130,
+    460,
+    52
+   ],
+   "source": "qa-np4/s10@283 (real squeeze)",
+   "colour": "white",
+   "rows": [
+    {
+     "rowY720": 0,
+     "np": 3,
+     "prefix720": [
+      406,
+      23
+     ],
+     "readRequired": false
+    }
+   ]
+  }
+ ]
+}
