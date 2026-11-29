@@ -58,18 +58,20 @@ fun <T> multiSelectListDialog(
     val context = LocalContext.current
     // Outlives the dialog: the files and the stored selection must stay in step even if it closes mid-delete.
     val scope = rememberCoroutineScope()
+    // True while the files are being deleted: nothing else may change the marks or start a second delete, and the
+    // dialog stays open, so a second delete cannot start from a reopened dialog that still shows a removed name.
+    var deleting by remember { mutableStateOf(false) }
 
-    dialog.build {
-        // Deleting changes the stored selection while the dialog is open; the ticks not yet confirmed survive it.
-        val carried = remember { arrayOfNulls<Set<T>>(1) }
-        var current by remember(selected) { mutableStateOf(carried[0] ?: selected).also { carried[0] = null } }
+    dialog.build(canDismiss = { !deleting }) {
+        // The user's unconfirmed ticks. Not keyed on [selected]: deleting changes the stored selection while the
+        // dialog is open and must not rebuild this from the stored set and lose ticks that are not confirmed yet.
+        var current by remember { mutableStateOf(selected) }
         // Null is normal mode; a set is delete mode with those entries marked.
         var marked by remember { mutableStateOf<Set<T>?>(null) }
-        // True while the files are being deleted: nothing else may change the marks or start a second delete.
-        var deleting by remember { mutableStateOf(false) }
         val confirm = FgaDialog()
 
-        BackHandler(enabled = marked != null) { if (!deleting) marked = null }
+        // Off while deleting, so back reaches the dialog, which stays open then (canDismiss).
+        BackHandler(enabled = marked != null && !deleting) { marked = null }
 
         fun refuse() {
             Toast.makeText(context, R.string.support_picker_builtin_locked, Toast.LENGTH_SHORT).show()
@@ -122,7 +124,6 @@ fun <T> multiSelectListDialog(
                 onSubmit = {
                     if (deleting) return@buttons
                     val requested = marked.orEmpty()
-                    val stored = selected
                     deleting = true
                     scope.launch {
                         // Not cancellable: once a file is gone the stored selection must lose it too.
@@ -132,11 +133,9 @@ fun <T> multiSelectListDialog(
                             } catch (e: Exception) {
                                 emptySet()
                             }
-                            if (removed.isNotEmpty()) {
-                                carried[0] = current - removed
-                                onSelectedChange(stored - removed)
-                                current -= removed
-                            }
+                            // The stored selection loses the removed names in the delete itself (every config, the
+                            // current one included); writing it again from here with an older copy could bring one back.
+                            if (removed.isNotEmpty()) current -= removed
                             if (removed != requested) {
                                 Toast.makeText(context, R.string.support_picker_delete_failed, Toast.LENGTH_SHORT).show()
                             }
