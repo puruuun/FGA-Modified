@@ -8,6 +8,9 @@ import io.github.lib_automata.Pattern
 interface IImageLoader {
     operator fun get(img: Images, gameServer: GameServer? = null): Pattern
 
+    /** Whether [gameServer] has its own file for [img]; otherwise [get] serves the En file for it. */
+    fun hasOwnImage(img: Images, gameServer: GameServer): Boolean
+
     fun loadSupportPattern(kind: SupportImageKind, name: String): List<Pattern>
 
     fun loadMaterial(material: MaterialEnum): Pattern

@@ -122,12 +122,15 @@ class GameNames(
 
     suspend fun resolve(runs: List<RunGains>, outsideItemIds: List<Long> = emptyList(), includeCards: Boolean = false,
         hasJpAccount: Boolean = false, cardIds: Collection<Long> = emptyList(),
-        extraServantIds: Collection<Long> = emptyList()): GameNameMap = withContext(Dispatchers.IO) {
+        extraServantIds: Collection<Long> = emptyList(), includeSvtData: Boolean = false): GameNameMap = withContext(Dispatchers.IO) {
         mutex.withLock {
             val kr = resolveKr(runs, outsideItemIds, servantIds = extraServantIds)
             val withCards = if (includeCards) kr.copy(
                 svtData = metadata("basic_svt"), commandCodeData = metadata("basic_command_code"),
-            ) else kr
+            ) else if (includeSvtData) {
+                // Only the names and icons of embers and Fou in battle drops; unlike the card path it never downloads while a script runs.
+                kr.copy(svtData = metadata("basic_svt", allowDownload = !isScriptRunning()))
+            } else kr
             // Servant faces come from servantData; only the callers that show faces (the login breakdown) ask for it.
             val names = if (extraServantIds.isEmpty()) withCards else withCards.copy(servantData = metadata("basic_servant"))
             val drops = runs.flatMap { it.items }
@@ -140,7 +143,7 @@ class GameNames(
                 servants = servantIds.any { it !in names.servants } || extraServantIds.any { it !in names.servants || it !in names.servantData } || missingCards,
                 equips = equipIds.any { it !in names.equips } || missingCards,
             )
-            jpFallback.merge(withJpLists(names, need, includeCards), itemIds)
+            jpFallback.merge(withJpLists(names, need, includeCards || includeSvtData), itemIds)
         }
     }
 

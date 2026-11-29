@@ -6,6 +6,11 @@ Uses production layout, recovery constants, templates and bundled eng.traineddat
 Requires OpenCV 4.11.0 and Tesseract 5.5.1. This is a desktop image test, not an
 Android runtime. Original player screenshots stay local; 11 partial rows have
 annotated origins. Recovery parameters were selected using this dataset.
+
+Out of date: the recovery search below is the uniform-scale search from before #495. It mirrors
+neither the width-only scales added for #495 nor the squeeze-width sweep that replaced them
+(docs/qa/np-level-width-sweep.md), so its recovery results are not the app's. The app's search is
+checked by the `support` and `npSqueeze` device QA suites (tools/device-qa/run.py).
 """
 import argparse
 import hashlib
@@ -87,6 +92,7 @@ class Reader:
                  'RECOVERY_PREFIX_SIMILARITY', 'KR_RECOVERY_PREFIX_SIMILARITY', 'MIN_RECOVERY_OCR_CONFIDENCE', 'MIN_RECOVERY_AGREEMENT',
                  'RECOVERY_BRIGHT_THRESHOLD', 'RECOVERY_DARK_THRESHOLD', 'RECOVERY_OCR_SCALE']
         self.settings = {name: value(source, name) for name in names}
+        # Only the uniform scales: the squeeze-width sweep is not mirrored here (see the module docstring).
         self.scales = [float(n) for n in re.search(r'RECOVERY_PREFIX_SCALES = listOf\(([^)]+)\)', source)[1].split(',')]
         self.whitelist = re.search(r'allowedCharacters = "([^"]+)"', source)[1]
         s = self.settings

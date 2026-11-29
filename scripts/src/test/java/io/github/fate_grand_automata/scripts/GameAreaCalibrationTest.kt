@@ -57,7 +57,7 @@ class GameAreaCalibrationTest {
         val encoded = MatOfByte(*bytes)
         return try { CvPattern(Imgcodecs.imdecode(encoded, Imgcodecs.IMREAD_GRAYSCALE)) } finally { encoded.release() }
     }
-    private fun template(name: String) = image(File("../app/src/main/assets/$name").readBytes())
+    private fun template(name: String) = image(RepoFiles.appAsset(name).readBytes())
     private fun owner(): CvPattern {
         val mat = Mat.zeros(1904, 3040, CvType.CV_8UC1)
         image(checkNotNull(javaClass.getResourceAsStream("/game-area/tablet-right-pane.png")).use { it.readBytes() }).use { crop ->

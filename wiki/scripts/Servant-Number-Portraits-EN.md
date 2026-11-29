@@ -22,7 +22,7 @@ If a numbered folder already exists, opening from the picker saves images into t
 
 ## Chip layout and deleting images
 
-The **Preferred Servants, Preferred CEs, NP level and friend name** pickers lay their choices out as chips. Servant and CE chips show a face and the name (a grey placeholder when there is no image), and a selected chip is filled. Tapping a chip toggles it; a long name may take a whole line.
+The **Preferred Servants, Preferred CEs, NP level and friend name** pickers lay their choices out as chips. Servant and CE chips show a face and the name (a grey placeholder when there is no image), and a selected chip is filled. Tapping a chip toggles it. The servant and CE pickers show one chip per line; the NP level and friend name pickers let the chips flow one after another.
 
 In the **Preferred Servants** and **Preferred CEs** pickers a **long press** on a chip deletes images from the support folder.
 

@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture.chaldea
 
+import io.github.fate_grand_automata.repoInput
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -62,7 +63,7 @@ class ChaldeaRuntimeToggleTest {
 
     /** R8 removes write-only fields; without a ProGuard keep rule the settings collector is garbage collected in the beta build. */
     @Test fun theSettingsCollectorFieldsHaveAKeepRule() {
-        val rules = java.io.File("proguard-rules.pro").readText()
+        val rules = repoInput("fga.proguardRules").readText()
         for (name in listOf("settingsScope", "settingsJob")) {
             assert(rules.substringAfter("ChaldeaSyncManager {", "").contains("$name;")) { "$name needs a keep rule" }
             ChaldeaSyncManager.javaClass.getDeclaredField(name)

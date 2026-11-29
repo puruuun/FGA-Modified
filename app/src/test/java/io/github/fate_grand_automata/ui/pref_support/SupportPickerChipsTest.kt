@@ -72,16 +72,20 @@ class SupportPickerChipsTest {
         return PrefsCore(PrefMaker(shared), context)
     }
 
-    // Stands for the user's image folder. It reports back only entries it really removed, like the real storage.
+    // Stands for the user's image folder. It reports back only entries it really removed, like the real storage,
+    // which also drops them from the stored selection of every config before it returns (StorageProvider).
     private class Store(
         names: Collection<String>,
         val builtIn: Set<String> = emptySet(),
         val failing: Set<String> = emptySet(),
-        val gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        val gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
+        // Opens after the stored selection was written and before the delete returns to the picker.
+        val afterWrite: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     ) {
         val files = names.toMutableSet()
         var list by mutableStateOf(names.associateWith { it })
         var deleteCalls = 0
+        val prefs = mutableListOf<io.github.fate_grand_automata.prefs.core.Pref<Set<String>>>()
 
         fun asDelete() = ImageDelete<String>(
             isProtected = { it in builtIn },
@@ -91,6 +95,8 @@ class SupportPickerChipsTest {
                 val gone = requested.filter { it in files && it !in failing }.toSet()
                 files -= gone
                 list = files.sorted().associateWith { it }
+                if (gone.isNotEmpty()) prefs.forEach { it.set(it.get() - gone) }
+                afterWrite?.await()
                 gone
             }
         )
@@ -99,6 +105,7 @@ class SupportPickerChipsTest {
     private val faces = FaceThumbnails { null }
 
     private fun open(store: Store, pref: io.github.fate_grand_automata.prefs.core.Pref<Set<String>>) {
+        store.prefs += pref
         compose.setContent {
             FGATheme { pref.SupportSelectPreference("Servants", store.list, thumbnails = faces, imageDelete = store.asDelete()) }
         }
@@ -218,6 +225,93 @@ class SupportPickerChipsTest {
         assertEquals(setOf("Alpha"), pref.get())
         compose.onNodeWithText("OK").assertExists()
         compose.onAllNodesWithTag(DeleteProgressTag).assertCountEquals(0)
+    }
+
+    // #631 R1: a tap outside and back reach the dialog as the same dismiss request; Robolectric can only send back.
+    // Delete mode's own back handling is off while a delete runs, so the request reaches the dialog itself.
+    private fun dismissRequest() {
+        Espresso.pressBack()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `a dismiss request closes the dialog when no delete is running`() {
+        val pref = prefsCore("chips631_outside").forBattleConfig("t").support.preferredServants
+        open(Store(listOf("Alpha", "Beta")), pref)
+        compose.onNodeWithText("OK").assertExists()
+        dismissRequest()
+        compose.onNodeWithText("OK").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a dismiss request during a delete keeps the dialog open so a removed name cannot come back`() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val pref = prefsCore("chips631_lock").forBattleConfig("t").support.preferredServants
+        pref.set(setOf("Alpha", "Beta", "Gamma"))
+        val store = Store(listOf("Alpha", "Beta", "Gamma"), gate = gate)
+        open(store, pref)
+        longPress("Beta")
+        compose.onNodeWithTag(DeleteActionTag).performClick()
+        confirmDelete()
+        compose.waitForIdle()
+        compose.onAllNodesWithTag(DeleteProgressTag).assertCountEquals(1)
+
+        dismissRequest()
+        compose.onAllNodesWithTag(DeleteProgressTag).assertCountEquals(1)
+
+        gate.complete(Unit)
+        compose.waitForIdle()
+        assertEquals(1, store.deleteCalls)
+        assertEquals(setOf("Alpha", "Gamma"), pref.get())
+        compose.onNodeWithText("OK").assertExists()
+        // Once it is done the dialog closes on a dismiss request again, and the stored selection is untouched.
+        dismissRequest()
+        compose.onNodeWithText("OK").assertDoesNotExist()
+        assertEquals(setOf("Alpha", "Gamma"), pref.get())
+    }
+
+    // #631 R2: the stored selection changes before the delete returns, and the picker recomposes in between.
+    @Test
+    fun `ticks made before a delete are still ticked after the stored selection changed mid delete`() {
+        val afterWrite = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val pref = prefsCore("chips631_pending").forBattleConfig("t").support.preferredServants
+        pref.set(setOf("Alpha", "Beta"))
+        val store = Store(listOf("Alpha", "Beta", "Gamma", "Delta"), afterWrite = afterWrite)
+        open(store, pref)
+        chip("Delta").performClick()
+        chip("Alpha").performClick() // an unconfirmed untick as well
+        longPress("Beta")
+        compose.onNodeWithTag(DeleteActionTag).performClick()
+        confirmDelete()
+        compose.waitForIdle()
+        assertEquals(setOf("Alpha"), pref.get())
+        compose.onAllNodesWithTag(DeleteProgressTag).assertCountEquals(1)
+
+        afterWrite.complete(Unit)
+        compose.waitForIdle()
+        chip("Delta").assertIsOn()
+        chip("Alpha").assertIsOff()
+        compose.onNodeWithText("OK").performClick()
+        assertEquals(setOf("Delta"), pref.get())
+    }
+
+    // #631 R1: the picker never writes the selection after a delete; the delete itself already did.
+    @Test
+    fun `the picker does not write the stored selection after a delete`() {
+        val afterWrite = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val pref = prefsCore("chips631_nowrite").forBattleConfig("t").support.preferredServants
+        pref.set(setOf("Alpha", "Beta"))
+        val store = Store(listOf("Alpha", "Beta", "Gamma"), afterWrite = afterWrite)
+        open(store, pref)
+        longPress("Beta")
+        compose.onNodeWithTag(DeleteActionTag).performClick()
+        confirmDelete()
+        compose.waitForIdle()
+        // Something else changes the stored selection while the delete is still returning.
+        pref.set(setOf("Alpha", "Gamma"))
+        afterWrite.complete(Unit)
+        compose.waitForIdle()
+        assertEquals(setOf("Alpha", "Gamma"), pref.get())
     }
 
     @Test

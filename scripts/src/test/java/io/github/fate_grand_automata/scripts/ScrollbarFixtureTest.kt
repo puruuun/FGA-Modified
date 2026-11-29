@@ -36,8 +36,8 @@ class ScrollbarFixtureTest {
      * [dy] moves the picture down by that many 720p rows, as if the thumb stood that far from the end.
      */
     private fun score(file: String, screen: String, end: String, dy: Int = 0): Double {
-        val im = cropUltraWide(gray("../docs/reference-images/$file"))
-        val template = gray("../app/src/main/assets/En/support_scrollbar_$end.png")
+        val im = cropUltraWide(gray(RepoFiles.referenceImage(file).path))
+        val template = gray(RepoFiles.appAsset("En/support_scrollbar_$end.png").path)
         val width = im[0].size
         val wide = width > 1440
         // 1440p box (x, y, w, h), on the right edge; wide screens move it in by the wide inset (beta.13, #122).

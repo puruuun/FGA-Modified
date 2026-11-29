@@ -115,8 +115,7 @@ class SkillLevelSelectionTest {
     @Test fun `the 16 owner icon-row crops each read exactly their selected slot`() {
         var count = 0
         for (server in listOf("Jp", "Kr")) {
-            val dir = listOf(File("docs/reference-images/$server/skill-select"), File("../docs/reference-images/$server/skill-select"))
-                .first { it.isDirectory }
+            val dir = RepoFiles.referenceImages.resolve("$server/skill-select").also { check(it.isDirectory) { "Missing folder: $it" } }
             for (file in dir.listFiles { f -> f.extension == "png" }!!.sorted()) {
                 val match = Regex("-(skill|append)-.*-sel([1-5])[.]png").find(file.name) ?: error(file.name)
                 val mode = if (match.groupValues[1] == "skill") SkillLevelMode.Skill else SkillLevelMode.Append
