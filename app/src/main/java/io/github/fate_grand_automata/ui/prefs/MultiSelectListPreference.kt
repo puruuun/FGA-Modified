@@ -128,19 +128,23 @@ fun <T> multiSelectListDialog(
                     scope.launch {
                         // Not cancellable: once a file is gone the stored selection must lose it too.
                         withContext(NonCancellable) {
-                            val removed = try {
-                                imageDelete?.delete?.invoke(requested).orEmpty()
-                            } catch (e: Exception) {
-                                emptySet()
+                            // Whatever happens, the dialog must not stay locked.
+                            try {
+                                val removed = try {
+                                    imageDelete?.delete?.invoke(requested).orEmpty()
+                                } catch (e: Exception) {
+                                    emptySet()
+                                }
+                                // The stored selection loses the removed names in the delete itself (every config, the
+                                // current one included); writing it again from here with an older copy could bring one back.
+                                if (removed.isNotEmpty()) current -= removed
+                                if (removed != requested) {
+                                    Toast.makeText(context, R.string.support_picker_delete_failed, Toast.LENGTH_SHORT).show()
+                                }
+                                marked = null
+                            } finally {
+                                deleting = false
                             }
-                            // The stored selection loses the removed names in the delete itself (every config, the
-                            // current one included); writing it again from here with an older copy could bring one back.
-                            if (removed.isNotEmpty()) current -= removed
-                            if (removed != requested) {
-                                Toast.makeText(context, R.string.support_picker_delete_failed, Toast.LENGTH_SHORT).show()
-                            }
-                            marked = null
-                            deleting = false
                         }
                     }
                 }
