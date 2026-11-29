@@ -580,4 +580,56 @@ class SupportListFilterTest {
         val f = realFollower("a", main = mapOf((1 to 1) to realSlot(100, 1, 1), (1 to 2) to realSlot(200, 1, 2)))
         assertNull(run(body(f, realFollower("b", type = 2, event = mapOf((2 to 2) to realSlot(100, 2, 2))))))
     }
+
+    @Test fun followOnlyFollowerIsJudgedLikeAFriend() {
+        val keep = friend("k", type = 5, main = hit())
+        val r = run(body(friend("gone", type = 5, main = hit(300)), keep, friend("a", main = hit(200)), friend("pad", main = hit(300))))!!
+        assertEquals(listOf("k", "a"), ids(r))
+        assertEquals(Json.parseToJsonElement(keep), infos(r)[0])
+        val blanked = run(body(friend("m", type = 5, main = hit() + hit(300, deck = 2, cls = 2)), friend("x", main = hit(300))))!!
+        val leader = infos(blanked).single().jsonObject["userSvtLeaderHash"]!!.jsonArray
+        assertEquals(SupportListFilter.blankSlot(Json.parseToJsonElement(slot(300, 2, 2)).jsonObject), leader[11])
+        assertEquals(Json.parseToJsonElement(slot(100, 1, 1)), leader[1])
+    }
+
+    @Test fun friendsOnlyKeepsFriendsAndFollowSupportsButNotStrangers() {
+        val c = SupportListCriteria(setOf(100L), friendsOnly = true)
+        val r = run(body(friend("f", main = hit()), friend("n", type = 2, main = hit()), friend("s", type = 5, main = hit())), c)!!
+        assertEquals(listOf("f", "s"), ids(r))
+        assertEquals(SupportListCounts(3, 2, 3, 2), r.counts)
+    }
+
+    @Test fun aLoneFollowOnlyMatchNeedsNoPlaceholder() {
+        val r = run(body(friend("a", main = hit(300)), friend("s", type = 5, main = hit()), friend("b", type = 2, main = hit(300))))!!
+        assertEquals(listOf("s"), ids(r))
+        assertEquals(false, r.counts.placeholderKept)
+        assertEquals(SupportListCounts(3, 1, 3, 1), r.counts)
+    }
+
+    @Test fun aFollowOnlyFollowerIsThePlaceholderWhenItIsTheFirstJudgedOne() {
+        val npc = friend("npc", type = 3, main = hit(500))
+        val r = run(body(npc, friend("s", type = 5, main = hit(300)), friend("a", main = hit(300))))!!
+        assertEquals(listOf("npc", "s"), ids(r))
+        assertTrue(r.counts.placeholderKept)
+        val leader = infos(r)[1].jsonObject["userSvtLeaderHash"]!!.jsonArray
+        assertTrue(leader.all { it.jsonObject["svtId"]!!.jsonPrimitive.content == "0" })
+        assertEquals(SupportListCounts(3, 1, 2, 0, placeholderKept = true), r.counts)
+    }
+
+    @Test fun typesThreeFourAndSevenArePassedAsReceived() {
+        val t3 = friend("t3", type = 3, main = hit(500))
+        val t7 = friend("t7", type = 7, main = hit(501))
+        val t4 = """{"type":4,"userId":"t4"}"""
+        val r = run(body(friend("a", main = hit(300)), t3, t4, t7, friend("k", main = hit())))!!
+        assertEquals(listOf("t3", "t4", "t7", "k"), ids(r))
+        assertEquals(listOf(t3, t4, t7).map { Json.parseToJsonElement(it) }, infos(r).toList().subList(0, 3))
+        assertNull(run(body(t3, t4, t7)))
+    }
+
+    @Test fun countsOfAListWithTypesOneTwoFiveAndThree() {
+        val npc = friend("npc", type = 3, main = hit(500))
+        val r = run(body(friend("f", main = hit()), friend("n", type = 2, main = hit(300)), friend("s", type = 5, main = hit(300)), npc))!!
+        assertEquals(listOf("f", "npc"), ids(r))
+        assertEquals(SupportListCounts(4, 2, 3, 1), r.counts)
+    }
 }
