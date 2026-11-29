@@ -142,13 +142,16 @@ class FgaDialog private constructor(initialVisibility: Boolean = false) {
         color: Color = MaterialTheme.colorScheme.surface,
         contentColor: Color = contentColorFor(color),
         onDismiss: () -> Unit = {},
+        canDismiss: () -> Boolean = { true },
         content: @Composable FgaDialog.() -> Unit,
     ) {
         if (visible) {
             ThemedDialog(
                 onDismiss = {
-                    hide()
-                    onDismiss()
+                    if (canDismiss()) {
+                        hide()
+                        onDismiss()
+                    }
                 }
             ) {
                 Surface(
