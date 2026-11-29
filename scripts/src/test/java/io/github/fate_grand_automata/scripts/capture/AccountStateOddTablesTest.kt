@@ -83,13 +83,53 @@ class AccountStateOddTablesTest {
         assertTrue(AccountState.readLogin(text.byteInputStream(), login).replacesAccount)
     }
 
-    @Test fun theGuardDoesNotTouchNamesDeeperInTheRowsOrWrittenWithEscapes() {
-        // A row field called "cache" or "otherUserGame" is data, and an escaped key is not a table name.
+    @Test fun theGuardDoesNotTouchNamesDeeperInTheRows() {
+        // A row field called "cache" or "otherUserGame" is data.
         assertSame("""{$ok,"cache":{"replaced":{"userGame":[{"userId":"7","cache":"s","otherUserGame":5,"replaced":"t"}],"q":[{"cache":"x"}]}}}""")
         assertSame("""{$ok,"cache":{"replaced":{"userGame":[$game],"q":[{"id":1}]},"updated":{"q":[{"id":2,"cache":{"replaced":"s"}}]}}}""")
         assertSame("""{$ok , "cache" : { "replaced" : { "userGame" : [ $game ] , "otherUserGame" : "s" } } }""")
         assertSame("""[{$ok,"cache":{"replaced":{"userGame":[$game]}}}]""".let { """{"x":$it,$ok,"cache":{"replaced":{"userGame":[$game]}}}""" })
         assertSame("""{$ok,"cache":{"replaced":{"userGame":[$game],"q":["a\"b\\","é책"]}}}""")
+    }
+
+    private fun guarded(text: String) = LoginShapeGuard(text.byteInputStream()).use { String(it.readBytes(), Charsets.UTF_8) }
+
+    @Test fun aKeyWrittenWithEscapesIsNeverRenamedByTheGuard() {
+        // Names that only look like a known name until their escape is skipped: the guard must not rename them.
+        val lookalikes = listOf(
+            """{$ok,"c\"ache":"s"}""",
+            """{$ok,"cache":{"re\"placed":"s"}}""",
+            """{$ok,"cache":{"replaced":{"userGame":[$game],"other\"UserGame":"s","userFollower\\":5}}}""",
+            """{$ok,"cache":{"replaced":{"userGame":[$game],"\"otherUserGame":5}}}""",
+        )
+        for (text in lookalikes) {
+            assertEquals(text, guarded(text), text)
+            assertSame(text)
+        }
+        // A known name spelled with a \u escape is not recognised by the guard either. Known and accepted difference:
+        // with a wrong value type reduce ignores it and the stream decoder unescapes the name and then throws.
+        val u = "\\u"
+        val spelled = listOf(
+            """{$ok,"cac${u}0068e":"s"}""",
+            """{$ok,"cache":{"replac${u}0065d":"s"}}""",
+            """{$ok,"cache":{"replaced":{"userGame":[$game],"otherUser${u}0047ame":"s"}}}""",
+            """{$ok,"cache":{"replaced":{"userGame":[$game]},"updated":{"userFollow${u}0065r":{"a":1}}}}""",
+        )
+        for (text in spelled) {
+            assertEquals(text, guarded(text), text)
+            AccountState.reduce(null, login, Json.parseToJsonElement(text).jsonObject, 9)
+            assertFailsWith<Exception>(text) { AccountState.readLogin(text.byteInputStream(), login) }
+        }
+        // With the right value type the escaped spelling is read like the plain one.
+        for (text in listOf(
+            """{$ok,"cac${u}0068e":{"replaced":{"userGame":[$game]}}}""",
+            """{$ok,"cache":{"replac${u}0065d":{"userGame":[$game]}}}""",
+            """{$ok,"cache":{"replaced":{"userGame":[$game],"otherUser${u}0047ame":[{"userId":"3"}]}}}""",
+            """{$ok,"cache":{"replaced":{"userGame":[$game]},"updated":{"userFollow${u}0065r":[{"a":1}],"q":[{"id":1}]}}}""",
+        )) {
+            assertEquals(text, guarded(text), text)
+            assertSame(text)
+        }
     }
 
     @Test fun aBodyThatCannotBeParsedStillFails() {
