@@ -11,7 +11,7 @@ import kotlin.test.assertNotEquals
 class SupportScoreBlocksTest {
     @Test
     fun `native training rows reject near misses and count one digit blocks`() {
-        val root = File("../docs/reference-images/support-score-d2")
+        val root = RepoFiles.referenceImages.resolve("support-score-d2")
         val labels = Json.parseToJsonElement(File(root, "labels.json").readText()).jsonObject
         for (frame in labels.getValue("frames").jsonArray) {
             val f = frame.jsonObject
@@ -36,7 +36,7 @@ class SupportScoreBlocksTest {
 
     @Test
     fun `raw strokes of a discarded second digit make a single glyph count unknown`() {
-        val image = ImageIO.read(File("../docs/reference-images/Jp/support-scores/032.png"))
+        val image = ImageIO.read(RepoFiles.referenceImage("Jp/support-scores/032.png"))
         val pixels = ByteArray(image.width * image.height) { p ->
             val rgb = image.getRGB(p % image.width, p / image.width)
             (((rgb shr 16 and 255) * 299 + (rgb shr 8 and 255) * 587 + (rgb and 255) * 114 + 500) / 1000).toByte()

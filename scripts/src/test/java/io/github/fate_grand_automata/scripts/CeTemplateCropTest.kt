@@ -16,8 +16,8 @@ import kotlin.test.assertTrue
  * row 30, so a template taller than 25 rows (the height Support Image Maker and the Atlas crops use) stops matching.
  */
 class CeTemplateCropTest {
-    private val ceFolder = File("../app/src/main/assets/Support/ce")
-    private val referenceImages = File("../docs/reference-images")
+    private val ceFolder = RepoFiles.appAssets.resolve("Support/ce")
+    private val referenceImages = RepoFiles.referenceImages
 
     private class Best(val score: Double, val x: Int, val y: Int)
 

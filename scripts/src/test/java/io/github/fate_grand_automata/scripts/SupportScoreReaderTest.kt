@@ -461,8 +461,8 @@ class SupportScoreReaderTest {
     @Test
     fun `JP block recovery still obeys OCR and final digit vetoes while KR keeps its path`() {
         val f = Fixture()
-        val image = javax.imageio.ImageIO.read(java.io.File(
-            "../docs/reference-images/support-score-d2/scores/d2-1920x1080-01-row-2.png"))
+        val image = javax.imageio.ImageIO.read(RepoFiles.referenceImage(
+            "support-score-d2/scores/d2-1920x1080-01-row-2.png"))
         val pixels = ByteArray(image.width * image.height) { p ->
             val rgb = image.getRGB(p % image.width, p / image.width)
             (((rgb shr 16 and 255) * 299 + (rgb shr 8 and 255) * 587 + (rgb and 255) * 114 + 500) / 1000).toByte()
@@ -793,8 +793,8 @@ class SupportScoreReaderTest {
         assertThat(fDimNoGrand.reader.read(fDimNoGrand.bounds, true, true)).isEqualTo(SupportScores(62, null, SupportScoreDisplay.Compound))
 
         // C2 guard: no-glyph inks with D-2 grand16=Positive but no Grand16 template -> not exempt, clipped=true, grand unknown.
-        val d2Image = javax.imageio.ImageIO.read(java.io.File(
-            "../docs/reference-images/support-score-d2/scores/d2-1920x1080-01-row-2.png"))
+        val d2Image = javax.imageio.ImageIO.read(RepoFiles.referenceImage(
+            "support-score-d2/scores/d2-1920x1080-01-row-2.png"))
         val d2Pixels = ByteArray(d2Image.width * d2Image.height) { p ->
             val rgb = d2Image.getRGB(p % d2Image.width, p / d2Image.width)
             (((rgb shr 16 and 255) * 299 + (rgb shr 8 and 255) * 587 + (rgb and 255) * 114 + 500) / 1000).toByte()
