@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "suite": "supportLayout",
+  "cases": [
+    {
+      "name": "Jp-tablet-11-tab-recommended-empty",
+      "suite": "supportLayout",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/support/support-11-tab-recommended-tablet-empty.webp",
+      "expected": {
+        "anyDialogOpen": false,
+        "layout": 11,
+        "header": "compact",
+        "inSupport": true,
+        "tabCentres1440": {
+          "All": 301,
+          "Saber": 422,
+          "Caster": 910,
+          "Extra": 1274,
+          "Mix": 1395
+        },
+        "tabY1440": 257,
+        "tolerance1440": 5
+      },
+      "note": "#757 owner tablet HA29GCWH 3040x1904 JP, quest with the Recommended tab, empty follower list; 16:9 game area (y 100..1803) scaled to 720p. Tab centres measured by the planner at 1440p (Caster by the assistant from the same frame)."
+    },
+    {
+      "name": "Jp-16x9-10-tab",
+      "suite": "supportLayout",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/support/support-grand-bond-ce-16x9.png",
+      "expected": {
+        "anyDialogOpen": false,
+        "layout": 10,
+        "header": "standard",
+        "inSupport": true
+      }
+    },
+    {
+      "name": "Jp-wide-10-tab",
+      "suite": "supportLayout",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/support/support-grand-bond-ce-wide.png",
+      "expected": {
+        "anyDialogOpen": false,
+        "layout": 10,
+        "header": "standard",
+        "inSupport": true
+      }
+    },
+    {
+      "name": "Jp-21x9-10-tab",
+      "suite": "supportLayout",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/wide-21x9/05.webp",
+      "expected": {
+        "anyDialogOpen": false,
+        "layout": 10,
+        "header": "standard",
+        "inSupport": true
+      }
+    },
+    {
+      "name": "Kr-wide-2560-10-tab",
+      "suite": "supportLayout",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/wide-2560/27.webp",
+      "expected": {
+        "anyDialogOpen": false,
+        "layout": 10,
+        "header": "standard",
+        "inSupport": true
+      }
+    },
+    {
+      "name": "negative-En-friend-summon-inventory-full",
+      "suite": "supportLayout",
+      "server": "Jp",
+      "file": "docs/reference-images/En/friend-summon/friend_summon_inventory_full.png",
+      "expected": {
+        "inSupport": false
+      }
+    },
+    {
+      "name": "negative-Kr-servant-enhancement-no-servant",
+      "suite": "supportLayout",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/servant-enhancement/servant-enhancement-no-servant.png",
+      "expected": {
+        "inSupport": false
+      }
+    },
+    {
+      "name": "negative-Kr-fp-sell-23",
+      "suite": "supportLayout",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/fp-sell/23.png",
+      "expected": {
+        "inSupport": false
+      }
+    },
+    {
+      "name": "negative-Kr-fp-sell-22",
+      "suite": "supportLayout",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/fp-sell/22.png",
+      "expected": {
+        "inSupport": false
+      }
+    },
+    {
+      "name": "negative-Kr-ce-enhance-07",
+      "suite": "supportLayout",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/ce-enhance/07.webp",
+      "expected": {
+        "inSupport": false
+      }
+    },
+    {
+      "name": "negative-Kr-skill-level-12",
+      "suite": "supportLayout",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/skill-level/12.png",
+      "expected": {
+        "inSupport": false
+      }
+    },
+    {
+      "name": "negative-Kr-battle-screen",
+      "suite": "supportLayout",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/battle/battle-screen.png",
+      "expected": {
+        "inSupport": false
+      }
+    },
+    {
+      "name": "negative-Jp-bond-normal",
+      "suite": "supportLayout",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/bond-normal-jp.png",
+      "expected": {
+        "inSupport": false
+      }
+    }
+  ]
+}

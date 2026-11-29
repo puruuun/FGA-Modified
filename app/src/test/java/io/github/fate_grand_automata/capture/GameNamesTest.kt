@@ -542,4 +542,31 @@ class GameNamesTest {
         assertTrue(names.ensureChaldeaCollectionLists { stop })
         assertEquals(listOf("https://api.atlasacademy.io/export/KR/basic_equip.json"), urls)
     }
+
+    private val emberRun = RunGains(items = listOf(GainedItem(1, 9701500, 3), GainedItem(1, 100, 1)))
+    private fun svtDownload(urls: MutableList<String>) = { url: String ->
+        urls += url
+        when {
+            "/KR/basic_svt" in url -> """[{"id":9701500,"name":"예지의 업화","type":"combineMaterial","className":"saber"}]"""
+            "/KR/basic_servant" in url -> """[{"id":100,"name":"서번트","className":"saber"}]"""
+            else -> """[{"id":100,"name":"item"}]"""
+        }
+    }
+
+    @Test fun battleDropsRequestSvtDataOnlyWhenAskedAndNeverWhileAScriptRuns() = runBlocking {
+        val urls = mutableListOf<String>()
+        val without = GameNames(File(directory, "a"), svtDownload(urls), { 1000 }, { false }).resolve(listOf(emberRun))
+        assertTrue(urls.none { "basic_svt" in it })
+        assertTrue(without.svtData.isEmpty())
+
+        urls.clear()
+        val asked = GameNames(File(directory, "b"), svtDownload(urls), { 1000 }, { false }).resolve(listOf(emberRun), includeSvtData = true)
+        assertTrue(urls.any { "/KR/basic_svt" in it })
+        assertEquals("예지의 업화", asked.svtData[9701500]?.name)
+
+        urls.clear()
+        val running = GameNames(File(directory, "c"), svtDownload(urls), { 1000 }, { true }).resolve(listOf(emberRun), includeSvtData = true)
+        assertTrue(urls.none { "basic_svt" in it })
+        assertTrue(running.svtData.isEmpty())
+    }
 }

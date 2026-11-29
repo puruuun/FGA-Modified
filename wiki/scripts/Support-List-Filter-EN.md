@@ -57,7 +57,7 @@ Only servant slots that meet **all** set conditions stay.
 | Grand score +16 | The grand board (16 squares) of that servant's class is fully open: each of saber to berserker has its own, shielder, ruler, avenger and moon cancer use Extra I's, alter ego, foreigner, pretender and the beast classes use Extra II's. An unknown class stops the filter (see below). A person without that grand board does not match |
 | Bond CE effect preference | NP charge: a bond CE whose effect was switched to NP charge. Default effects: a bond CE whose effect was not switched. Ignore: not looked at |
 | Both CE slots match | The grand servant's normal CE slot and its bonus-up CE slot both hold a chosen CE (with MLB on, each MLB). Off: either one |
-| Friends only | People who are not friends are left out |
+| Friends only | People who are not friends are left out. Follow supports (shown in early main story quests) are filtered like other supports and count as friends |
 
 As in the script, final ascension, skills and appends apply only with at least one preferred servant. NP level and class score +62 show only with a preferred servant and switch off when the last one is removed. The grand conditions apply on the script's terms too: grand servant and grand score +16 only with a preferred servant, the bond CE effect and both CE slots only with a preferred servant and a preferred CE.
 
