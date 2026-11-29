@@ -161,6 +161,9 @@ class AccountState(
 
         private val json = Json
 
+        /** [reduce] ignores keys it does not know, so the login reader does too. Saved files stay strict. */
+        private val loginJson = Json { ignoreUnknownKeys = true }
+
         private fun parseArray(text: String): JsonArray = json.parseToJsonElement(text) as JsonArray
 
         /** Older saved states may still hold other players' tables; they are dropped on load. */
@@ -207,7 +210,7 @@ class AccountState(
          */
         @OptIn(ExperimentalSerializationApi::class)
         fun readLogin(input: InputStream, target: String): LoginRead {
-            val wire = json.decodeFromStream(LoginWire.serializer, input)
+            val wire = loginJson.decodeFromStream(LoginWire.serializer, LoginShapeGuard(input))
             val kind = CaptureNames.classify(target)
             val cache = wire.cache
             val userGame = cache?.replaced?.get("userGame")?.let(::parseArray)
@@ -328,7 +331,9 @@ class AccountState(
             override val descriptor: SerialDescriptor = tableMapDescriptor
             override fun serialize(encoder: Encoder, value: Map<String, String>) = throw UnsupportedOperationException()
             override fun deserialize(decoder: Decoder): Map<String, String> {
-                val out = LinkedHashMap<String, String>()
+                // A null keeps the key's place and means "last value was not an array": a repeated key keeps its last
+                // value, like the JsonObject [reduce] reads.
+                val out = LinkedHashMap<String, String?>()
                 val c = decoder.beginStructure(descriptor)
                 while (true) {
                     val keyIndex = c.decodeElementIndex(descriptor)
@@ -342,10 +347,13 @@ class AccountState(
                     }
                     val element = c.decodeSerializableElement(descriptor, valueIndex, JsonElement.serializer())
                     if (element is JsonArray) out[key] = element.toString()
-                    else check(!strict) { "table $key is not an array" }
+                    else {
+                        check(!strict) { "table $key is not an array" }
+                        out[key] = null
+                    }
                 }
                 c.endStructure(descriptor)
-                return out
+                return out.filterValues { it != null }.mapValues { it.value!! }
             }
         }
 
