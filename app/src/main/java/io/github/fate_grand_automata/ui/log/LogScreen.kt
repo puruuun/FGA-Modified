@@ -68,6 +68,7 @@ fun LogScreen(viewModel: LogViewModel = hiltViewModel()) {
             gains, itemIds + iconItemIds, includeCards = allOutside.isNotEmpty(),
             hasJpAccount = CaptureTracker.accounts.value.any { it.id in logAccounts && it.server == "JP" },
             cardIds = cardIds, extraServantIds = loginServantIds,
+            includeSvtData = gains.any { run -> run.items.any { it.type == 1 } },
         )
     }
     LogScreenContent(rememberCaptureLogEntries(entries), viewModel::delete, viewModel::clear, names,
