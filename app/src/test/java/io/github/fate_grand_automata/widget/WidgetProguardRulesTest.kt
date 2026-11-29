@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.widget
 
+import io.github.fate_grand_automata.repoInput
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -10,7 +11,7 @@ import java.io.File
  * ServiceWidget into ApWidget. The real check is the R8 mapping of a beta build.
  */
 class WidgetProguardRulesTest {
-    private val rules = File("proguard-rules.pro").readText()
+    private val rules = repoInput("fga.proguardRules").readText()
 
     @Test fun actionCallbacksKeepTheirConstructor() {
         assertTrue(rules.contains("-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }"))
@@ -30,7 +31,7 @@ class WidgetProguardRulesTest {
     }
 
     @Test fun stopReceiverIsNotExported() {
-        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val manifest = repoInput("fga.appManifest").readText()
         val block = manifest.substringAfter("android:name=\".widget.StopServiceReceiver\"").substringBefore("/>")
         assertTrue(block.contains("android:exported=\"false\""))
         val capture = manifest.substringAfter("android:name=\".widget.ToggleCaptureReceiver\"").substringBefore("/>")

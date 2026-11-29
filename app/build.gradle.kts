@@ -1426,6 +1426,23 @@ tasks.withType<Test>().configureEach {
         "fga.licenseAsset",
         layout.buildDirectory.file("generated/licenseAssets/LICENSE").get().asFile.path,
     )
+    // The copy and the root LICENSE it came from; the test compares the two.
+    inputs.file(layout.buildDirectory.file("generated/licenseAssets/LICENSE")).withPathSensitivity(PathSensitivity.NONE).withPropertyName("licenseAsset")
+    val rootLicense = rootProject.layout.projectDirectory.file("LICENSE")
+    systemProperty("fga.rootLicense", rootLicense.asFile.path)
+    inputs.file(rootLicense).withPathSensitivity(PathSensitivity.NONE).withPropertyName("rootLicense")
+
+    // Files that tests read from the module source tree by path (#687): the manifest and the keep rules
+    // are not on the test classpath, and an unchanged-input test task would otherwise stay UP-TO-DATE.
+    val appManifest = layout.projectDirectory.file("src/main/AndroidManifest.xml")
+    systemProperty("fga.appManifest", appManifest.asFile.path)
+    inputs.file(appManifest).withPathSensitivity(PathSensitivity.NONE).withPropertyName("appManifest")
+    val proguardRules = layout.projectDirectory.file("proguard-rules.pro")
+    systemProperty("fga.proguardRules", proguardRules.asFile.path)
+    inputs.file(proguardRules).withPathSensitivity(PathSensitivity.NONE).withPropertyName("proguardRules")
+    val servantNamesKo = layout.projectDirectory.file("src/main/assets/servant-names-ko.json")
+    systemProperty("fga.servantNamesKo", servantNamesKo.asFile.path)
+    inputs.file(servantNamesKo).withPathSensitivity(PathSensitivity.NONE).withPropertyName("servantNamesKo")
 
     /*
      * Triggers the task when the support assets change, so that the system property above is always
