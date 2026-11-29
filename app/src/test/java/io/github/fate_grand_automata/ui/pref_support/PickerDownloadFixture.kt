@@ -16,7 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import java.io.File
 
 /** No catalog or image request escapes this fake. Saved images use the real folder listing. */
-internal class PickerDownloadFixture(val kind: SupportCatalogKind = SupportCatalogKind.Servant, storageReady: Boolean = true) {
+internal class PickerDownloadFixture(val kind: SupportCatalogKind = SupportCatalogKind.Servant, val storageReady: Boolean = true) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val prefs = PrefsCore(PrefMaker(context.getSharedPreferences("picker-${System.nanoTime()}", Context.MODE_PRIVATE)), context)
     val title = context.getString(if (kind == SupportCatalogKind.Servant) R.string.p_battle_config_support_pref_servants else R.string.p_battle_config_support_pref_ces)
@@ -25,6 +25,8 @@ internal class PickerDownloadFixture(val kind: SupportCatalogKind = SupportCatal
     val support = SupportViewModel(storage)
     val preference = if (kind == SupportCatalogKind.Servant) prefs.forBattleConfig("test").support.preferredServants
         else prefs.forBattleConfig("test").support.preferredCEs
+    /** What the picker lists; SupportViewModel.refresh fills it on Dispatchers.IO, which Compose idling cannot see. */
+    val listed: Map<String, String> get() = if (kind == SupportCatalogKind.Servant) support.servants else support.ces
     var saved = 1
     var failure: PortraitImportError? = null
     var searches = 0

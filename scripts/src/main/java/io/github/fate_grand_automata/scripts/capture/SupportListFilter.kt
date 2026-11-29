@@ -38,7 +38,7 @@ data class SupportListCriteria(
     val classScore62: Boolean = false,
     /** svtId to the game's class id, for [classScore62]; a servant missing here never matches that condition. */
     val servantClassIds: Map<Long, Int> = emptyMap(),
-    /** Followers that are not friends (type 2) are left out. */
+    /** Followers that are not friends (type 2) are left out; follow supports (type 5) count as friends (#759). */
     val friendsOnly: Boolean = false,
     /** Only entries of `userSvtGrandHash` match (#704); a slot of the other hashes never does. */
     val grandServant: Boolean = false,
@@ -101,7 +101,7 @@ object DisplayedAscension {
 
 /**
  * Counts only, for the debug log and the settings line: no ids and no names. Slots are the filled ones
- * (svtId > 0) of the followers that are filtered (type 1 and 2), grand entries included. [slotsAfter] is the filled
+ * (svtId > 0) of the followers that are filtered (type 1, 2 and 5), grand entries included. [slotsAfter] is the filled
  * slots left in the kept followers: their matching slots, and the non-matching grand entries that stay because a kept
  * leader or event slot holds the same user servant. Any other non-matching slot is blanked and any other non-matching
  * grand entry is removed (#720).
@@ -148,7 +148,13 @@ object SupportListFilter {
     const val MAX_DECODED_BYTES = 4 * 1024 * 1024
 
     private val SLOT_HASHES = listOf("userSvtLeaderHash", "eventUserSvtLeaderHash", "userSvtGrandHash")
-    private val FILTERED_TYPES = setOf(1L, 2L)
+    private val FILTERED_TYPES = setOf(1L, 2L, 5L)
+
+    /**
+     * The types "friends only" keeps. 5 is a follow-only support: the game lends it like a friend's, so the filter must not
+     * drop it as a stranger (owner, 2026-11-30; #759).
+     */
+    private val FRIEND_TYPES = setOf(1L, 5L)
     private const val GRAND_HASH = "userSvtGrandHash"
 
     /** [wire] is the body as received (encoded as [contentEncoding] says). */
@@ -209,7 +215,7 @@ object SupportListFilter {
                     continue
                 }
                 before++
-                // Story quests may send other kinds (NPC, fixed support) that the game needs; only friends and non-friends are filtered.
+                // Story quests may send other kinds (NPC, fixed support) that the game needs; only friends, follow supports (type 5) and non-friends are filtered.
                 if (!isFilterable(candidate)) {
                     after++
                     kept += index to candidate
@@ -301,13 +307,13 @@ object SupportListFilter {
         return if (touched) JsonObject(entries) else follower
     }
 
-    /** type 1 (friend) and 2 (not a friend) as a JSON integer; a string "1" or a missing type is not. */
+    /** type 1 (friend), 2 (not a friend) and 5 (follow support) as a JSON integer; a string "1" or a missing type is not. */
     private fun isFilterable(follower: JsonObject): Boolean {
         val type = follower["type"] as? JsonPrimitive ?: return false
         return !type.isString && type.longOrNull in FILTERED_TYPES
     }
 
-    private fun isFriend(follower: JsonObject) = follower.long("type") == 1L
+    private fun isFriend(follower: JsonObject) = follower.long("type") in FRIEND_TYPES
 
     private class Reduced(val follower: JsonObject, val anyMatch: Boolean, val filledBefore: Int, val filledAfter: Int)
 
