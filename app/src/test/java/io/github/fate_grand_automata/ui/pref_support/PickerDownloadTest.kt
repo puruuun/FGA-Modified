@@ -34,7 +34,13 @@ class PickerDownloadTest {
     @Test @Config(qualifiers = "en-w360dp-h800dp-hdpi") fun directEnglishImportDialogRenders() = directImportDialogRenders()
     private fun open(f: PickerDownloadFixture, download: Boolean = true) {
         compose.setContent { FGATheme { Wide { f.Picker(download) } } }
+        if (f.storageReady) awaitListed(f, "기존 선택", "추가 선택")
         compose.onNodeWithText(f.title).performClick()
+    }
+    /** Waits for the real completion signal: the refresh result is posted back to the paused main looper, so each poll drains it. */
+    private fun awaitListed(f: PickerDownloadFixture, vararg folders: String) = compose.waitUntil(10_000) {
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        f.listed.keys.containsAll(folders.toList())
     }
     private fun save(f: PickerDownloadFixture) {
         compose.onNodeWithText("이미지 받기").performClick()
@@ -71,6 +77,7 @@ class PickerDownloadTest {
         compose.onNodeWithText("추가 선택").performClick()
         save(f)
         closeImport(f)
+        awaitListed(f, f.entry.folderName)
         compose.onNodeWithText(f.entry.folderName).assertIsDisplayed()
         compose.onAllNodes(isToggleable() and isOn()).assertCountEquals(3)
         compose.runOnIdle { assertEquals(setOf("기존 선택"), f.preference.get()); assertEquals(1, f.reloads) }
@@ -85,6 +92,7 @@ class PickerDownloadTest {
         compose.onNodeWithText(f.context.getString(android.R.string.cancel).uppercase()).performClick()
         compose.runOnIdle { assertEquals(setOf("기존 선택"), f.preference.get()) }
         compose.onNodeWithText(f.title).performClick()
+        awaitListed(f, f.entry.folderName)
         compose.onNodeWithText(f.entry.folderName).assertIsDisplayed()
         compose.onAllNodes(isToggleable() and isOn()).assertCountEquals(1)
     }
