@@ -256,4 +256,101 @@ class SupportTabBarLayoutTest {
         assertEquals(SupportSelectionResult.Refresh, result)
         assertEquals(f.patterns[Images.SupportScreen], f.vanishPatternSeen)
     }
+
+    @Test
+    fun `10-tab coordinates of every class stay pinned on 16x9 and wide screens`() {
+        val normal = SupportScreenLocations(transforms(2560))
+        val wide = SupportScreenLocations(transforms(3360))
+
+        val expected10 = mapOf(
+            SupportClass.All to 184,
+            SupportClass.Saber to 320,
+            SupportClass.Archer to 454,
+            SupportClass.Lancer to 568,
+            SupportClass.Rider to 724,
+            SupportClass.Caster to 858,
+            SupportClass.Assassin to 994,
+            SupportClass.Berserker to 1130,
+            SupportClass.Extra to 1264,
+            SupportClass.Mix to 1402,
+        )
+        for ((cls, x) in expected10) {
+            assertEquals(Location(x, 256), normal.locate(cls))
+            assertEquals(Location(x, 256), normal.locate(cls, hasRecommendedTab = false))
+            assertEquals(Location(x + WIDE_EDGE_INSET, 256), wide.locate(cls))
+        }
+        assertEquals(Location(0, 256), normal.locate(SupportClass.None))
+    }
+
+    @Test
+    fun `a compact Extra score just under minSimilarity is no match`() {
+        val f = ApiFixture()
+        f.minSimilarity = 0.80
+        f.standardExtraScore = null
+        f.compactExtraScore = 0.79
+        val screen = RealSupportScreen(f.api, f.swipe)
+
+        assertTrue(screen.isAnyDialogOpen())
+        screen.click(SupportClass.All)
+
+        assertEquals(listOf(Location(184, 256)), f.clicks)
+    }
+
+    @Test
+    fun `equal Extra scores pick the 10-tab layout`() {
+        val f = ApiFixture()
+        f.minSimilarity = 0.70
+        f.standardExtraScore = 0.90
+        f.compactExtraScore = 0.90
+        val screen = RealSupportScreen(f.api, f.swipe)
+
+        assertFalse(screen.isAnyDialogOpen())
+        screen.click(SupportClass.All)
+
+        assertEquals(listOf(Location(184, 256)), f.clicks)
+    }
+
+    @Test
+    fun `an open dialog keeps the remembered 11-tab layout for the click after it closes`() {
+        val f = ApiFixture()
+        val screen = RealSupportScreen(f.api, f.swipe)
+        f.compactExtraScore = 0.95
+        assertFalse(screen.isAnyDialogOpen())
+
+        f.compactExtraScore = null
+        f.standardExtraScore = null
+        assertTrue(screen.isAnyDialogOpen())
+        screen.click(SupportClass.All)
+
+        assertEquals(listOf(Location(300, 256)), f.clicks)
+    }
+
+    @Test
+    fun `an open dialog keeps the remembered 10-tab layout after an 11-tab quest was seen first`() {
+        val f = ApiFixture()
+        val screen = RealSupportScreen(f.api, f.swipe)
+        f.compactExtraScore = 0.95
+        assertFalse(screen.isAnyDialogOpen())
+        f.compactExtraScore = null
+        f.standardExtraScore = 0.96
+        assertFalse(screen.isAnyDialogOpen())
+
+        f.standardExtraScore = null
+        assertTrue(screen.isAnyDialogOpen())
+        screen.click(SupportClass.All)
+
+        assertEquals(listOf(Location(184, 256)), f.clicks)
+    }
+
+    @Test
+    fun `FirstSupportSelection waits on the standard header when neither header reaches 0_85`() {
+        val f = ApiFixture()
+        f.standardScreenScore = 0.80
+        f.compactScreenScore = 0.84
+        f.vanishResult = true
+
+        FirstSupportSelection(f.api).select()
+
+        assertEquals(f.patterns[Images.SupportScreen], f.vanishPatternSeen)
+    }
 }
