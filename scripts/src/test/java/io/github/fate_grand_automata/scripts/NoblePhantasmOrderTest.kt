@@ -13,6 +13,7 @@ import io.github.fate_grand_automata.scripts.supportSelection.ServantSelection
 import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
 import io.github.fate_grand_automata.scripts.supportSelection.SupportBoundsFinder
 import io.github.fate_grand_automata.scripts.supportSelection.SupportFriendChecker
+import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelReader
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpSelection
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreSelection
 import io.github.lib_automata.Region
@@ -102,5 +103,31 @@ class NoblePhantasmOrderTest {
         val f = Fixture(servants = emptyList(), ces = emptyList(), noblePhantasms = emptyList())
         every { f.prefs.score62Check } returns false
         assertFailsWith<AutoBattle.BattleExitException> { f.preferred.select() }
+    }
+
+    @Test
+    fun `the row's screen and index reach the NP level condition`() {
+        val f = Fixture()
+        val second = SupportBounds(Region(76, 836, 2356, 428))
+        every { f.boundsFinder.all() } returns listOf(f.bound, second)
+        every { f.servantSelection.check(any(), f.bound) } returns false
+        val screens = mutableListOf<Int>()
+        every { f.score.check(any(), capture(screens), any()) } returns true
+        f.preferred.select()
+        verify(exactly = 1) { f.npSelection.check(second, screens.single(), 1) }
+        verify(exactly = 0) { f.npSelection.check(f.bound, any(), any()) }
+    }
+
+    @Test
+    fun `the NP level condition hands the screen and row to the reader`() {
+        val api = mockk<IFgoAutomataApi>(relaxed = true)
+        val prefs = mockk<ISupportPreferences>(relaxed = true)
+        val reader = mockk<SupportNpLevelReader>()
+        every { prefs.npLevelCheck } returns true
+        every { prefs.minimumNpLevel } returns 3
+        every { reader.read(any(), any(), any()) } returns 4
+        val bound = SupportBounds(Region(76, 408, 2356, 428))
+        assertThat(SupportNpSelection(api, prefs, reader).check(bound, 2, 5)).isEqualTo(true)
+        verify(exactly = 1) { reader.read(bound, 2, 5) }
     }
 }

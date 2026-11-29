@@ -23,8 +23,10 @@ import kotlin.math.abs
  * The engine case (NP level, PR 2): in a build that carries the engine (`run.py --native`), each row is read again
  * by the engine-first reader on the app's own engine ([RustSupportScoreEngine.forApp], the packaged model), and every
  * engine answer is reported (`engineReads`: level or reason, text, confidences). It fails when the engine or the
- * engine-first reader gives a wrong level; an unknown is reported, not failed. Without the engine the rows report
- * `engine: unavailable` with the reason.
+ * engine-first reader gives a wrong level, when a row with engineRequired is not answered by the engine itself with
+ * its level, and when the engine was never loaded or ended failed (`engine` in the report: `loaded`, `never loaded`
+ * or `failed: <reason>`, read from the engine after the rows, not from the build flag). Without the engine in the
+ * build the report says `not in this build` and only the Tesseract checks run.
  */
 internal fun FixtureApi.verifyNpSqueeze(): JSONObject {
     val origin = case.getJSONArray("region720")
@@ -32,14 +34,27 @@ internal fun FixtureApi.verifyNpSqueeze(): JSONObject {
     val results = JSONArray()
     val problems = mutableListOf<String>()
     val engine = if (BuildConfig.NATIVE_READER) RustSupportScoreEngine.forApp(appContext) else null
-    try {
+    val engineState = try {
         verifyRows(origin, rows, results, problems, engine)
+        engine?.let { engineState(it) }
     } finally {
         engine?.close()
     }
+    if (engineState != null && engineState != ENGINE_LOADED) problems += "engine $engineState"
     check(problems.isEmpty()) { "${problems.joinToString()} | $results" }
-    return JSONObject().put("rows", results).put("engine", engine?.let { "available" } ?: "not in this build")
+    return JSONObject().put("rows", results).put("engine", engineState ?: "not in this build")
 }
+
+/**
+ * The engine's own state after the rows. [RustSupportScoreEngine.loadTime] is read first: asking
+ * [RustSupportScoreEngine.unavailableReason] of an engine that no row reached would load it here.
+ */
+private fun engineState(engine: RustSupportScoreEngine): String {
+    if (engine.loadTime == null) return "never loaded"
+    return engine.unavailableReason?.let { "failed: $it" } ?: ENGINE_LOADED
+}
+
+private const val ENGINE_LOADED = "loaded"
 
 /** Passes every read to the app's engine and keeps its answers for the report. */
 private class RecordingNpEngine(private val inner: SupportNpLevelEngine) : SupportNpLevelEngine by inner {
@@ -102,6 +117,9 @@ private fun FixtureApi.verifyRows(
             if (engineFirst != null && engineFirst != truth) problems += "row $rowY: wrong NP level from the engine-first reader"
             if (recorder.reads.any { it.field.levelOrNull?.let { read -> read != truth } == true }) {
                 problems += "row $rowY: the engine read a wrong NP level"
+            }
+            if (row.optBoolean("engineRequired") && recorder.reads.none { it.field.levelOrNull == truth }) {
+                problems += "row $rowY: the engine did not read the NP level"
             }
         }
     }

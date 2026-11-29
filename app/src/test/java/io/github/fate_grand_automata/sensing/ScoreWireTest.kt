@@ -5,6 +5,7 @@ import io.github.fate_grand_automata.scripts.supportSelection.EngineField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineUnknownReason
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 import java.io.File
 import kotlin.time.Duration.Companion.microseconds
@@ -151,6 +152,15 @@ class ScoreWireTest {
         assertEquals(EngineField.Value(62), score.classScore)
         assertNull(score.confidence)
         assertNull(score.minCharConfidence)
+    }
+
+    @Test fun `an NP level reply is an engine error for the score parser`() {
+        for (reply in listOf(NpLevelWireTest.GOLDEN_NP_LEVEL, NpLevelWireTest.GOLDEN_NP_UNKNOWN)) {
+            val score = ScoreWire.decode(reply, 0.milliseconds)
+            assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.classScore)
+            assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.grandScore)
+            assertTrue(score.detail!!.startsWith("malformed engine reply: magic"), score.detail)
+        }
     }
 
     @Test fun `malformed replies are engine errors, never values`() {

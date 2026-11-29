@@ -287,4 +287,43 @@ class SupportNpLevelEngineFirstTest {
         verify(exactly = 0) { off.captured.copy() }
         verify(exactly = 0) { off.white.tag }
     }
+
+    @Test
+    fun `diagnostics name who answered after a failed fast read`() {
+        // The engine on the recovery suffix after the fast Tesseract read failed: the engine.
+        val engineAnswers = Recorder()
+        Fixture(FakeEngine(listOf(REFUSALS[1], level(4))), engineAnswers).also { f ->
+            f.fastTesseractFails(recovery = 1)
+            assertThat(f.reader.read(f.bounds)).isEqualTo(4)
+        }
+        // Both refused: Tesseract's recovery reads answer.
+        val kotlinAnswers = Recorder()
+        Fixture(FakeEngine(listOf(REFUSALS[1], REFUSALS[2])), kotlinAnswers).also { f ->
+            f.fastTesseractFails(recovery = 1)
+            assertThat(f.reader.read(f.bounds)).isEqualTo(1)
+        }
+        // Nobody reads a level.
+        val noAnswer = Recorder()
+        Fixture(FakeEngine(listOf(REFUSALS[1], REFUSALS[2])), noAnswer).also { f ->
+            f.fastTesseractFails(recovery = null)
+            assertThat(f.reader.read(f.bounds)).isNull()
+        }
+        for ((recorder, answeredBy) in listOf(engineAnswers to "engine", kotlinAnswers to "kotlin", noAnswer to "none")) {
+            val json = recorder.records.single().third
+            assertTrue("\"answeredBy\":\"$answeredBy\"" in json, json)
+            assertTrue("\"path\":\"recovery\"" in json, json)
+        }
+    }
+
+    @Test
+    fun `the saved crops are closed when Tesseract throws with diagnostics on`() {
+        val f = Fixture(FakeEngine(listOf(REFUSALS[1])), Recorder())
+        val copies = mutableListOf<Pattern>()
+        every { f.captured.copy() } answers { mockk<Pattern>(relaxed = true).also { copies += it } }
+        every { f.ocr.detectTextLine(f.captured, any()) } throws IllegalStateException("OCR failed")
+        kotlin.test.assertFailsWith<IllegalStateException> { f.reader.read(f.bounds) }
+        assertThat(copies.size).isEqualTo(1)
+        copies.forEach { verify(exactly = 1) { it.close() } }
+        verify(exactly = 1) { f.captured.close() }
+    }
 }

@@ -414,6 +414,36 @@ class RustSupportScoreEngineTest {
         }
     }
 
+    @Test fun `an engine error in a score read ends the NP level read too`() = withWarnings { warnings ->
+        val inner = FakeNative()
+        val engine = engine(PanickingRead(inner))
+        assertEquals(engineError, engine.read(field).classScore)
+        val read = engine.readNpLevel(suffix)
+        assertEquals(npUnavailable, read.field)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, read.detail)
+        assertEquals(listOf("library", "load", "read", "unload"), inner.work)
+        assertEquals(1, warnings.messages.count { it.contains(PANIC) }, warnings.messages.toString())
+    }
+
+    @Test fun `a throw from the library in an NP level read is an engine error that ends the engine`() {
+        val native = FakeNative()
+        val engine = engine(object : ScoreNative by native {
+            override fun readNpLevel(pixels: ByteArray, width: Int, height: Int): IntArray? =
+                throw UnsatisfiedLinkError("No implementation found for readNpLevel")
+        })
+        val read = engine.readNpLevel(suffix)
+        assertEquals(npEngineError, read.field)
+        assertEquals("UnsatisfiedLinkError: No implementation found for readNpLevel", read.detail)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + read.detail, engine.unavailableReason)
+        assertEquals(unavailable, engine.read(field).classScore)
+        assertEquals(listOf("library", "load", "unload"), native.work)
+        assertFailsWith<OutOfMemoryError> {
+            engine(object : ScoreNative by FakeNative() {
+                override fun readNpLevel(pixels: ByteArray, width: Int, height: Int): IntArray? = throw OutOfMemoryError("test")
+            }).readNpLevel(suffix)
+        }
+    }
+
     @Test fun `an NP suffix without gray pixels is an engine error for that suffix only`() {
         val native = FakeNative()
         val engine = engine(native)
