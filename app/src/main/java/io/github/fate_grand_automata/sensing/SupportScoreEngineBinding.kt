@@ -2,7 +2,9 @@ package io.github.fate_grand_automata.sensing
 
 import android.content.Context
 import io.github.fate_grand_automata.BuildConfig
+import io.github.fate_grand_automata.scripts.supportSelection.NoSupportNpLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.NoSupportScoreEngine
+import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
 
 /**
@@ -18,3 +20,12 @@ fun supportScoreEngineFor(nativeReader: Boolean, create: () -> SupportScoreEngin
 /** [stopRequested] reaches only the real engine; it must answer without waiting. */
 fun supportScoreEngine(context: Context, stopRequested: () -> Boolean): SupportScoreEngine =
     supportScoreEngineFor(BuildConfig.NATIVE_READER) { RustSupportScoreEngine.forApp(context, stopRequested = stopRequested) }
+
+/**
+ * The NP level read is the score engine's model, so the run's score engine is also its NP level
+ * engine when it can read one ([RustSupportScoreEngine]); every other engine, [NoSupportScoreEngine]
+ * included, gives [NoSupportNpLevelEngine]. So the NP level engine exists exactly when the score
+ * engine does ([BuildConfig.NATIVE_READER]) and closes with it ([io.github.fate_grand_automata.runner.RunEngines]).
+ */
+fun supportNpLevelEngineFor(scoreEngine: SupportScoreEngine): SupportNpLevelEngine =
+    scoreEngine as? SupportNpLevelEngine ?: NoSupportNpLevelEngine

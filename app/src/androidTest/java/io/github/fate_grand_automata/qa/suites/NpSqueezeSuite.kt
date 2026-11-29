@@ -1,8 +1,14 @@
 package io.github.fate_grand_automata.qa.suites
 
+import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.qa.FixtureApi
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel
 import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
+import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelReader
+import io.github.fate_grand_automata.sensing.RustSupportScoreEngine
+import io.github.lib_automata.Pattern
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
@@ -13,12 +19,42 @@ import kotlin.math.abs
  * width within [WIDTH_TOLERANCE_720] of prefixWidth720 (the squeezed template width), and the level is the truth or
  * unknown, never another level. A row with readRequired must read the level: those are the lines whose suffix crop
  * is the same as before the width sweep and whose level Tesseract read on the device then.
+ *
+ * The engine case (NP level, PR 2): in a build that carries the engine (`run.py --native`), each row is read again
+ * by the engine-first reader on the app's own engine ([RustSupportScoreEngine.forApp], the packaged model), and every
+ * engine answer is reported (`engineReads`: level or reason, text, confidences). It fails when the engine or the
+ * engine-first reader gives a wrong level; an unknown is reported, not failed. Without the engine the rows report
+ * `engine: unavailable` with the reason.
  */
 internal fun FixtureApi.verifyNpSqueeze(): JSONObject {
     val origin = case.getJSONArray("region720")
     val rows = case.getJSONArray("rows")
     val results = JSONArray()
     val problems = mutableListOf<String>()
+    val engine = if (BuildConfig.NATIVE_READER) RustSupportScoreEngine.forApp(appContext) else null
+    try {
+        verifyRows(origin, rows, results, problems, engine)
+    } finally {
+        engine?.close()
+    }
+    check(problems.isEmpty()) { "${problems.joinToString()} | $results" }
+    return JSONObject().put("rows", results).put("engine", engine?.let { "available" } ?: "not in this build")
+}
+
+/** Passes every read to the app's engine and keeps its answers for the report. */
+private class RecordingNpEngine(private val inner: SupportNpLevelEngine) : SupportNpLevelEngine by inner {
+    val reads = mutableListOf<EngineNpLevel>()
+
+    override fun readNpLevel(suffix: Pattern): EngineNpLevel = inner.readNpLevel(suffix).also { reads += it }
+}
+
+private fun FixtureApi.verifyRows(
+    origin: JSONArray,
+    rows: JSONArray,
+    results: JSONArray,
+    problems: MutableList<String>,
+    engine: RustSupportScoreEngine?,
+) {
     for (index in 0 until rows.length()) {
         val row = rows.getJSONObject(index)
         val rowY = row.getInt("rowY720")
@@ -49,9 +85,26 @@ internal fun FixtureApi.verifyNpSqueeze(): JSONObject {
         }
         if (level != null && level != truth) problems += "row $rowY: wrong NP level"
         if (row.optBoolean("readRequired") && level != truth) problems += "row $rowY: NP level not read"
+        if (engine != null) {
+            val recorder = RecordingNpEngine(engine)
+            val engineFirst = useSameSnapIn { SupportNpLevelReader(this, ocr, engine = recorder).read(bound) }
+            result.put("engineFirst", engineFirst ?: JSONObject.NULL)
+            result.put("engineUnavailable", engine.unavailableReason ?: JSONObject.NULL)
+            result.put("engineReads", JSONArray(recorder.reads.map { read ->
+                JSONObject()
+                    .put("level", read.field.levelOrNull ?: JSONObject.NULL)
+                    .put("reason", (read.field as? EngineNpField.Unknown)?.reason?.name ?: JSONObject.NULL)
+                    .put("text", read.text)
+                    .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
+                    .put("digitConfidence", read.digitConfidence?.toDouble() ?: JSONObject.NULL)
+                    .put("detail", read.detail ?: JSONObject.NULL)
+            }))
+            if (engineFirst != null && engineFirst != truth) problems += "row $rowY: wrong NP level from the engine-first reader"
+            if (recorder.reads.any { it.field.levelOrNull?.let { read -> read != truth } == true }) {
+                problems += "row $rowY: the engine read a wrong NP level"
+            }
+        }
     }
-    check(problems.isEmpty()) { "${problems.joinToString()} | $results" }
-    return JSONObject().put("rows", results)
 }
 
 private const val PLACE_TOLERANCE_720 = 4

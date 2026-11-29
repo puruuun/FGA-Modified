@@ -218,7 +218,7 @@ class EngineFirstSelectionTest {
             val append = mockk<AppendSkillSelection>()
             every { append.enabled } returns false
             val np = mockk<SupportNpSelection>()
-            every { np.check(any()) } returns true
+            every { np.check(any(), any(), any()) } returns true
             val noblePhantasms = mockk<NoblePhantasmSelection>()
             every { noblePhantasms.check(any(), any()) } returns true
             preferred = PreferredSupportSelection(prefs, api, finder, mockk(relaxed = true), servants, ces, mockk(relaxed = true), append,

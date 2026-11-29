@@ -7,7 +7,9 @@ import dagger.hilt.InstallIn
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.accessibility.AccessibilityGestures
+import io.github.fate_grand_automata.sensing.supportNpLevelEngineFor
 import io.github.fate_grand_automata.sensing.supportScoreEngine
+import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
 import io.github.fate_grand_automata.imaging.TesseractOcrService
 import io.github.fate_grand_automata.util.StorageReaderDiagnostics
@@ -50,6 +52,13 @@ abstract class ScriptsModule {
         @Provides
         fun provideSupportScoreEngine(@ApplicationContext context: Context, exitManager: ExitManager): SupportScoreEngine =
             supportScoreEngine(context) { exitManager.isExitRequested }
+
+        // The NP level read shares the score engine's model and lifecycle: the same object when the
+        // engine can read it, so RunEngines' close of the score engine closes both.
+        @ScriptScope
+        @Provides
+        fun provideSupportNpLevelEngine(scoreEngine: SupportScoreEngine): SupportNpLevelEngine =
+            supportNpLevelEngineFor(scoreEngine)
     }
 
     @ScriptScope

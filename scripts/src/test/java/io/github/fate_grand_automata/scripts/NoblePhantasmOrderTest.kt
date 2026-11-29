@@ -54,7 +54,7 @@ class NoblePhantasmOrderTest {
             every { boundsFinder.all() } returns listOf(bound)
             every { servantSelection.check(any(), any()) } returns servantMatches
             every { ceSelection.check(any(), any()) } returns true
-            every { npSelection.check(any()) } returns true
+            every { npSelection.check(any(), any(), any()) } returns true
             every { noblePhantasm.check(any(), any()) } returns npMatches
             every { score.check(any(), any(), any()) } returns true
             preferred = PreferredSupportSelection(

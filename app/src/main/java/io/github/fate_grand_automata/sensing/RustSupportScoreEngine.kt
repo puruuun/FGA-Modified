@@ -3,8 +3,12 @@ package io.github.fate_grand_automata.sensing
 import android.content.Context
 import android.os.Looper
 import io.github.fate_grand_automata.scripts.supportSelection.EngineField
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
 import io.github.fate_grand_automata.scripts.supportSelection.EngineScore
 import io.github.fate_grand_automata.scripts.supportSelection.EngineUnknownReason
+import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
 import io.github.lib_automata.Pattern
 import timber.log.Timber
@@ -31,6 +35,11 @@ import kotlin.time.Duration.Companion.seconds
  * so an error says the engine is broken (a panic that dropped the model, a backend failure). A
  * field whose pattern has no gray pixels is the field's own problem and stays an engine error
  * for that row only. The next run builds a new engine and loads again.
+ *
+ * The same object is the run's [SupportNpLevelEngine]: [readNpLevel] reads the NP level digit on
+ * the model this engine loaded (one Rust slot, one load, one close). It follows every rule above:
+ * the first use of either read loads, an engine error in either ends the engine for both, and a
+ * suffix whose pattern has no gray pixels is an engine error for that suffix only.
  *
  * State machine. [work] guards `state`; only a thread that holds it loads, reads or unloads.
  *
@@ -84,7 +93,7 @@ class RustSupportScoreEngine(
     private val isMainThread: () -> Boolean = { Looper.myLooper() == Looper.getMainLooper() },
     private val slotWait: Duration = 3.seconds,
     private val stopRequested: () -> Boolean = { false },
-) : SupportScoreEngine {
+) : SupportScoreEngine, SupportNpLevelEngine {
     private sealed interface State {
         data object NotLoaded : State
         data object Loaded : State
@@ -136,6 +145,38 @@ class RustSupportScoreEngine(
                     }
                     if (score.classScore == ENGINE_ERROR) endAfterEngineError(score.detail)
                     score
+                }
+            }
+        }
+    }
+
+    override fun readNpLevel(suffix: Pattern): EngineNpLevel {
+        val started = System.nanoTime()
+        fun elapsed() = (System.nanoTime() - started).nanoseconds
+        return withWork(closed = { EngineNpLevel.unknown(EngineNpUnknownReason.Unavailable, CLOSED, elapsed()) }) {
+            val why = ensureLoaded()
+            if (why != null) {
+                EngineNpLevel.unknown(EngineNpUnknownReason.Unavailable, why, elapsed())
+            } else if (closeRequested) {
+                EngineNpLevel.unknown(EngineNpUnknownReason.Unavailable, CLOSED, elapsed())
+            } else {
+                val pixels = try {
+                    suffix.grayPixels()
+                } catch (t: Throwable) {
+                    rethrowIfFatal(t)
+                    return@withWork EngineNpLevel.unknown(EngineNpUnknownReason.EngineError, describe(t), elapsed())
+                }
+                if (pixels == null) {
+                    EngineNpLevel.unknown(EngineNpUnknownReason.EngineError, "the NP level suffix is not a grayscale image", elapsed())
+                } else {
+                    val read = try {
+                        NpLevelWire.decode(native.readNpLevel(pixels, suffix.width, suffix.height), elapsed())
+                    } catch (t: Throwable) {
+                        rethrowIfFatal(t)
+                        EngineNpLevel.unknown(EngineNpUnknownReason.EngineError, describe(t), elapsed())
+                    }
+                    if (read.field == NP_ENGINE_ERROR) endAfterEngineError(read.detail)
+                    read
                 }
             }
         }
@@ -283,6 +324,7 @@ class RustSupportScoreEngine(
         const val MODEL_NOT_PREPARED = "the OCR model could not be prepared: "
 
         private val ENGINE_ERROR = EngineField.Unknown(EngineUnknownReason.EngineError)
+        private val NP_ENGINE_ERROR = EngineNpField.Unknown(EngineNpUnknownReason.EngineError)
 
         private fun describe(t: Throwable) = "${t.javaClass.simpleName}: ${t.message}"
 

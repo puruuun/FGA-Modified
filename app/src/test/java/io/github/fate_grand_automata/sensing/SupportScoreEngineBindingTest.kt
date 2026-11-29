@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.di.script.ScriptsModule
+import io.github.fate_grand_automata.scripts.supportSelection.NoSupportNpLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.NoSupportScoreEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
 import org.junit.Test
@@ -50,6 +51,25 @@ class SupportScoreEngineBindingTest {
         } else {
             assertSame(NoSupportScoreEngine, engine)
             assertFalse(engine.available)
+        }
+    }
+
+    @Test fun `the NP level engine is the run's score engine when it reads levels, and none otherwise`() {
+        assertSame(NoSupportNpLevelEngine, supportNpLevelEngineFor(NoSupportScoreEngine))
+        assertSame(NoSupportNpLevelEngine, supportNpLevelEngineFor(object : SupportScoreEngine by NoSupportScoreEngine {}))
+        // Building the engine loads nothing.
+        val rust = RustSupportScoreEngine(RustScoreNative, { File("unused.onnx") })
+        assertSame<Any>(rust, supportNpLevelEngineFor(rust))
+    }
+
+    @Test fun `the script provider gives the NP level engine exactly when this build carries the engine`() {
+        val scoreEngine = ScriptsModule.provideSupportScoreEngine(context, ExitManager())
+        val npEngine = ScriptsModule.provideSupportNpLevelEngine(scoreEngine)
+        if (BuildConfig.NATIVE_READER) {
+            assertSame<Any>(scoreEngine, npEngine)
+            scoreEngine.close()
+        } else {
+            assertSame(NoSupportNpLevelEngine, npEngine)
         }
     }
 

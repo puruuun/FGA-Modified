@@ -111,7 +111,7 @@ class PreferredSupportSelection @Inject constructor(
             ceSelection.check(ces, bounds) &&
             (!supportPrefs.friendsOnly || friendSelection.check(friendNames, bounds)) &&
             // All snapshot-only conditions must finish before the slow Append display cycle.
-            npSelection.check(bounds)
+            npSelection.check(bounds, screen, row)
         ) {
             bounds.region
         } else null

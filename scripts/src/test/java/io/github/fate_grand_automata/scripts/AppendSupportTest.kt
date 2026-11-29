@@ -143,7 +143,7 @@ class AppendSupportTest {
                 true
             }
             every { ces.check(any(), any()) } returns true
-            every { npReader.read(any()) } answers {
+            every { npReader.read(any(), any(), any()) } answers {
                 assertTrue(snapshot, "NP must use the same candidate snapshot as the normal conditions")
                 assertThat(view).isEqualTo(SupportSkillDisplay.View.Normal)
                 5
@@ -406,7 +406,7 @@ class AppendSupportTest {
     @Test
     fun `NP below minimum skips the entire append cycle and examines the next candidate`() {
         val f = Fixture(npEnabled = true)
-        every { f.npReader.read(f.first) } returns 1
+        every { f.npReader.read(f.first, any(), any()) } returns 1
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
         assertThat(f.taps).isEqualTo(3)
         verify(exactly = 0) { f.reader.read(f.first, true) }
@@ -424,7 +424,7 @@ class AppendSupportTest {
             f.servants.check(any(), f.first)
             with(f.api) { SupportScoreLayout.numberRegion(f.first.region).exists(f.score, any(), any()) }
             f.ces.check(any(), f.first)
-            f.npReader.read(f.first)
+            f.npReader.read(f.first, any(), any())
             f.reader.read(f.first, true)
             with(f.api) { f.first.region.click(any()) }
         }
@@ -433,7 +433,7 @@ class AppendSupportTest {
     @Test
     fun `unreadable NP rejects all candidates without append switching or selection`() {
         val f = Fixture(npEnabled = true)
-        every { f.npReader.read(any()) } returns null
+        every { f.npReader.read(any(), any(), any()) } returns null
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.EarlyRefresh)
         assertThat(f.taps).isEqualTo(0)
         verify(exactly = 0) { f.reader.read(any(), any()) }
@@ -445,7 +445,7 @@ class AppendSupportTest {
     fun `disabled NP filter does not invoke OCR and preserves existing settings`() {
         val f = Fixture()
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
-        verify(exactly = 0) { f.npReader.read(any()) }
+        verify(exactly = 0) { f.npReader.read(any(), any(), any()) }
     }
 
     @Test
@@ -453,7 +453,7 @@ class AppendSupportTest {
         val f = Fixture(enabled = false, characters = emptyList(), ceNames = emptyList(), npEnabled = true, minimumNp = 3)
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
         assertThat(f.taps).isEqualTo(0)
-        verify(exactly = 1) { f.npReader.read(f.first) }
+        verify(exactly = 1) { f.npReader.read(f.first, any(), any()) }
     }
 
     @Test
@@ -461,9 +461,9 @@ class AppendSupportTest {
         val f = Fixture(npEnabled = true, scoreEnabled = true)
         every { with(f.api) { SupportScoreLayout.numberRegion(f.first.region).exists(f.score, any(), any()) } } returns false
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
-        verify(exactly = 0) { f.npReader.read(f.first) }
+        verify(exactly = 0) { f.npReader.read(f.first, any(), any()) }
         verify(exactly = 0) { f.reader.read(f.first, true) }
-        verify(exactly = 1) { f.npReader.read(f.second) }
+        verify(exactly = 1) { f.npReader.read(f.second, any(), any()) }
         assertThat(f.taps).isEqualTo(3)
     }
 
@@ -471,7 +471,7 @@ class AppendSupportTest {
     fun `append failure restores before reading the next candidate NP and never bypasses it`() {
         val f = Fixture(npEnabled = true)
         every { f.reader.read(f.first, true) } returns List(5) { false }
-        every { f.npReader.read(f.second) } answers {
+        every { f.npReader.read(f.second, any(), any()) } answers {
             assertTrue(f.snapshot)
             assertThat(f.view).isEqualTo(SupportSkillDisplay.View.Normal)
             1

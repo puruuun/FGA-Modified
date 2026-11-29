@@ -44,6 +44,12 @@ tasks.test {
     val scoreRowTrim = rootProject.layout.projectDirectory.file("native/fga-sensing/src/readers/support_score/row-trim.txt")
     systemProperty("fga.scoreRowTrim", scoreRowTrim.asFile.path)
     inputs.file(scoreRowTrim).withPathSensitivity(PathSensitivity.NONE).withPropertyName("scoreRowTrim")
+
+    // The NP level engine's crop sizes, which its Rust test checks too: every suffix the reader can
+    // cut must lie inside them.
+    val npCropSize = rootProject.layout.projectDirectory.file("native/fga-sensing/src/readers/np_level/crop-size.txt")
+    systemProperty("fga.npCropSize", npCropSize.asFile.path)
+    inputs.file(npCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("npCropSize")
 }
 
 // Unit tests run on the Gradle toolchain JVM (21) and never reach Android, so they may target a

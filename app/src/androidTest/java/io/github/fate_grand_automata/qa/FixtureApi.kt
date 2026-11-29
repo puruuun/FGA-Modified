@@ -100,6 +100,9 @@ internal class FixtureApi(
         AttackScreenLocations(transforms), BattleScreenLocations(transforms, MasterLocations(transforms, images, this, messages)),
         ServantLevelLocations(transforms), QuestItemLocations(transforms), BondLocations(transforms))
     internal val ocr = MeasuredOcr(TesseractOcrService(runner.targetContext))
+
+    /** The app's context, for suites that build an engine of the app (npSqueeze's engine case). */
+    internal val appContext get() = runner.targetContext
     internal fun fixtureText(file: String): String = runner.fixture(file).toString(Charsets.UTF_8)
 
     /** A second screen, decoded and scaled to 720p exactly as the case frame is (grayscale). */

@@ -1,7 +1,7 @@
 package io.github.fate_grand_automata.sensing
 
 /**
- * The calls of the Rust support-score engine (native/fga-ffi/src/score_engine), as
+ * The calls of the Rust support-score engine (native/fga-ffi/src/score_engine), the NP level read included, as
  * [RustSupportScoreEngine] uses them; a unit test replaces them with a fake.
  */
 interface ScoreNative {
@@ -13,6 +13,9 @@ interface ScoreNative {
 
     /** The reply layout of fga-ffi's `score_engine::wire`, parsed by [ScoreWire]; null on a JNI failure. */
     fun readScore(pixels: ByteArray, width: Int, height: Int): IntArray?
+
+    /** The reply layout of fga-ffi's `score_engine::np_wire`, parsed by [NpLevelWire]; null on a JNI failure. */
+    fun readNpLevel(pixels: ByteArray, width: Int, height: Int): IntArray?
 
     /** 1 dropped, 0 nothing was loaded, negative an error ([ScoreWire.CODE_ERROR], [ScoreWire.CODE_PENDING_EXCEPTION]). */
     fun unload(): Int
@@ -32,6 +35,7 @@ interface ScoreNative {
 object RustSensing {
     external fun load(modelPath: String?): String
     external fun readScore(pixels: ByteArray?, width: Int, height: Int): IntArray?
+    external fun readNpLevel(pixels: ByteArray?, width: Int, height: Int): IntArray?
     external fun unload(): Int
     external fun isLoaded(): Int
 }
@@ -47,6 +51,7 @@ object RustScoreNative : ScoreNative {
 
     override fun load(modelPath: String) = RustSensing.load(modelPath)
     override fun readScore(pixels: ByteArray, width: Int, height: Int) = RustSensing.readScore(pixels, width, height)
+    override fun readNpLevel(pixels: ByteArray, width: Int, height: Int) = RustSensing.readNpLevel(pixels, width, height)
     override fun unload() = RustSensing.unload()
     override fun isLoaded() = RustSensing.isLoaded()
 }

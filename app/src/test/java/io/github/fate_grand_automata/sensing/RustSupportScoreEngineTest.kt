@@ -1,6 +1,8 @@
 package io.github.fate_grand_automata.sensing
 
 import io.github.fate_grand_automata.scripts.supportSelection.EngineField
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
 import io.github.fate_grand_automata.scripts.supportSelection.EngineScore
 import io.github.fate_grand_automata.scripts.supportSelection.EngineUnknownReason
 import io.github.lib_automata.Match
@@ -84,6 +86,14 @@ class RustSupportScoreEngineTest {
             return if (loaded) ScoreWireTest.GOLDEN_COMPOUND else NOT_LOADED_REPLY
         }
 
+        /** What fga-ffi's readNpLevel answers on the same slot; [npReply] stands for another answer of it. */
+        @Volatile var npReply: IntArray? = null
+
+        override fun readNpLevel(pixels: ByteArray, width: Int, height: Int): IntArray? {
+            call("readNp")
+            return if (loaded) npReply ?: NpLevelWireTest.GOLDEN_NP_LEVEL else NP_NOT_LOADED_REPLY
+        }
+
         override fun unload(): Int {
             call("unload")
             events += "unload $name"
@@ -101,9 +111,11 @@ class RustSupportScoreEngineTest {
         }
     }
 
-    private class FakePattern(private val gray: () -> ByteArray?) : Pattern {
-        override val width = 60
-        override val height = 30
+    private class FakePattern(
+        override val width: Int = 60,
+        override val height: Int = 30,
+        private val gray: () -> ByteArray?,
+    ) : Pattern {
         override var tag = ""
         override fun grayPixels() = gray()
         override fun resize(size: Size): Pattern = error("unused")
@@ -122,6 +134,11 @@ class RustSupportScoreEngineTest {
     }
 
     private val field = FakePattern { ByteArray(1800) }
+
+    /** A KR NP level suffix at 720p. */
+    private val suffix = FakePattern(52, 28) { ByteArray(52 * 28) }
+    private val npUnavailable = EngineNpField.Unknown(EngineNpUnknownReason.Unavailable)
+    private val npEngineError = EngineNpField.Unknown(EngineNpUnknownReason.EngineError)
     private val model = File("model.onnx")
 
     private fun engine(
@@ -353,6 +370,72 @@ class RustSupportScoreEngineTest {
         }
     }
 
+    @Test fun `the NP level read uses the score engine's one load, either read first`() {
+        for (npFirst in listOf(true, false)) {
+            val native = FakeNative()
+            val engine = engine(native)
+            if (npFirst) assertEquals(EngineNpField.Level(5), engine.readNpLevel(suffix).field)
+            assertEquals(EngineField.Value(62), engine.read(field).classScore)
+            val read = engine.readNpLevel(suffix)
+            assertEquals(EngineNpField.Level(5), read.field)
+            assertEquals("Lv.5", read.text)
+            assertEquals(1234.microseconds, read.engineTime)
+            engine.close()
+            val reads = if (npFirst) listOf("readNp", "read", "readNp") else listOf("read", "readNp")
+            assertEquals(listOf("library", "load") + reads + "unload", native.work)
+        }
+    }
+
+    @Test fun `an engine error in an NP level read ends the engine for both reads`() = withWarnings { warnings ->
+        val native = FakeNative().also { it.npReply = NpLevelWireTest.reply(-1, 0, PANIC, status = 1) }
+        val engine = engine(native)
+        val read = engine.readNpLevel(suffix)
+        assertEquals(npEngineError, read.field)
+        assertEquals(PANIC, read.detail)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, engine.unavailableReason)
+        assertEquals(npUnavailable, engine.readNpLevel(suffix).field)
+        assertEquals(unavailable, engine.read(field).classScore)
+        engine.close()
+        assertEquals(listOf("library", "load", "readNp", "unload"), native.work)
+        assertEquals(1, warnings.messages.count { it.contains(PANIC) }, warnings.messages.toString())
+    }
+
+    @Test fun `a malformed NP level reply, a score reply included, is an engine error that ends the engine`() {
+        for (reply in listOf<IntArray?>(null, intArrayOf(0), ScoreWireTest.GOLDEN_COMPOUND)) {
+            val native = FakeNative().also { it.npReply = reply ?: intArrayOf() }
+            val engine = engine(if (reply == null) object : ScoreNative by native {
+                override fun readNpLevel(pixels: ByteArray, width: Int, height: Int): IntArray? = null
+            } else native)
+            val read = engine.readNpLevel(suffix)
+            assertEquals(npEngineError, read.field)
+            assertTrue(read.detail!!.startsWith("malformed engine reply"), read.detail)
+            assertEquals(RustSupportScoreEngine.READ_FAILED + read.detail, engine.unavailableReason)
+            assertEquals(unavailable, engine.read(field).classScore)
+        }
+    }
+
+    @Test fun `an NP suffix without gray pixels is an engine error for that suffix only`() {
+        val native = FakeNative()
+        val engine = engine(native)
+        val read = engine.readNpLevel(FakePattern(52, 28) { null })
+        assertEquals(npEngineError, read.field)
+        assertNull(engine.unavailableReason)
+        assertEquals(EngineNpField.Level(5), engine.readNpLevel(suffix).field)
+        assertEquals(listOf("library", "load", "readNp"), native.work)
+    }
+
+    @Test fun `an NP level read after close or before a failed load answers unavailable`() {
+        val native = FakeNative()
+        val engine = engine(native)
+        engine.close()
+        val read = engine.readNpLevel(suffix)
+        assertEquals(npUnavailable, read.field)
+        assertEquals(RustSupportScoreEngine.CLOSED, read.detail)
+        val failed = engine(FakeNative(loadAnswer = "ERR: inference backend: no such file"))
+        assertEquals(npUnavailable, failed.readNpLevel(suffix).field)
+        assertEquals(emptyList(), native.work)
+    }
+
     @Test fun `close unloads once and later reads are unavailable`() {
         val native = FakeNative()
         val engine = engine(native)
@@ -567,5 +650,6 @@ class RustSupportScoreEngineTest {
 
         /** wire.rs `encode_error(NOT_LOADED)`. */
         val NOT_LOADED_REPLY: IntArray = errorReply("the support-score engine is not loaded")
+        val NP_NOT_LOADED_REPLY: IntArray = NpLevelWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
     }
 }
