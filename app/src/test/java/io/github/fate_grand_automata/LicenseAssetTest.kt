@@ -17,8 +17,7 @@ class LicenseAssetTest {
     }
 
     @Test fun `bundled license is identical to the root LICENSE`() {
-        val root = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, "LICENSE") }.first { it.isFile }
+        val root = repoInput("fga.rootLicense")
         assertEquals(root.readText(), bundled.readText())
     }
 }

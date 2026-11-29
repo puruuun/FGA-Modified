@@ -65,17 +65,24 @@ internal fun battleResources(gains: RunGains): List<LogResource> = buildList {
 
 @Composable
 internal fun resourceName(type: Int, id: Long, names: GameNameMap): String = when (type) {
-    LogResource.SVT -> {
-        val row = names.svtData[id]
-        val name = row?.name?.takeIf { it.isNotBlank() }
-        if (name != null && row.type == "combineMaterial" && row.className != null) {
-            val label = if (row.className.equals("all", ignoreCase = true)) stringResource(R.string.capture_class_all) else dashboardClass(row.className)
-            "$name ($label)"
-        } else name ?: "#$id"
-    }
+    LogResource.SVT -> svtRowName(id, names) ?: "#$id"
+    // Embers and Fou are not in the playable-servant list, so a type 1 battle drop falls through to its `basic_svt` row.
+    1 -> names.servants[id] ?: svtRowName(id, names) ?: names.servant(id)
     LogResource.COMMAND_CODE -> names.commandCodeData[id]?.name?.takeIf { it.isNotBlank() } ?: "#$id"
     2 -> itemResourceName(id, names)
     else -> names.drop(type, id)
+}
+
+/** The `basic_svt` name of [id], with the class label for an ember (`combineMaterial`); null when the row has no name. */
+@Composable
+private fun svtRowName(id: Long, names: GameNameMap): String? {
+    val row = names.svtData[id]
+    val name = row?.name?.takeIf { it.isNotBlank() } ?: return null
+    if (row.type == "combineMaterial" && row.className != null) {
+        val label = if (row.className.equals("all", ignoreCase = true)) stringResource(R.string.capture_class_all) else dashboardClass(row.className)
+        return "$name ($label)"
+    }
+    return name
 }
 
 @Composable
@@ -114,12 +121,12 @@ internal fun ResourceIcon(type: Int, id: Long, names: GameNameMap, onAvailable: 
     val context = LocalContext.current
     val url = when (type) {
         2 -> names.itemIcons[id]
-        LogResource.SVT -> names.svtData[id]?.icon
+        1, LogResource.SVT -> names.svtData[id]?.icon
         LogResource.COMMAND_CODE -> names.commandCodeData[id]?.icon
         else -> null
     }
     val kind = when (type) {
-        LogResource.SVT -> "servants"
+        1, LogResource.SVT -> "servants"
         LogResource.COMMAND_CODE -> "commandCodes"
         else -> ""
     }
@@ -127,7 +134,7 @@ internal fun ResourceIcon(type: Int, id: Long, names: GameNameMap, onAvailable: 
     var failed by remember(type, id, url) { mutableStateOf(false) }
     var loaded by remember(type, id, url) { mutableStateOf(false) }
     LaunchedEffect(type, id, url) {
-        if (type == 2 || type == LogResource.SVT || type == LogResource.COMMAND_CODE) file = LogIconLoader.files(context, kind).resolve(id, url)
+        if (type == 2 || type == 1 || type == LogResource.SVT || type == LogResource.COMMAND_CODE) file = LogIconLoader.files(context, kind).resolve(id, url)
     }
     LaunchedEffect(file, failed) { onAvailable(file != null && !failed) }
     if (file != null && !failed) AsyncImage(model = file!!.toURI().toString(),

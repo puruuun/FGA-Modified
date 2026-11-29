@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.repoInput
 import android.app.Application
 import android.content.Context
 import android.content.pm.ApplicationInfo
@@ -115,7 +116,7 @@ class BackupRulesTest {
     fun manifestKeepsBackupEnabledAndReferencesBothRuleFiles() {
         assertTrue(context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP != 0)
 
-        val manifestFile = File("src/main/AndroidManifest.xml")
+        val manifestFile = repoInput("fga.appManifest")
         val doc = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
             .newDocumentBuilder().parse(manifestFile)
         val app = doc.getElementsByTagName("application").item(0)

@@ -20,14 +20,10 @@ class CardSwapTemplateReferenceTest {
         "E" to 768
     )
 
-    private fun resolveRepoFile(relativePath: String): File =
-        listOf(File(relativePath), File("../$relativePath")).firstOrNull { it.isFile }
-            ?: error("Missing reference file: $relativePath")
-
     private fun loadCardSwapTemplate(): Pair<Mat, Mat> {
         nu.pattern.OpenCV.loadLocally()
         val rgba = Imgcodecs.imread(
-            resolveRepoFile("app/src/main/assets/En/card_swap.png").absolutePath,
+            RepoFiles.appAsset("En/card_swap.png").absolutePath,
             Imgcodecs.IMREAD_UNCHANGED
         )
         check(!rgba.empty()) { "cannot read card_swap.png" }
@@ -53,7 +49,7 @@ class CardSwapTemplateReferenceTest {
 
     private fun loadGrayFrame(file: String): Mat {
         val mat = Imgcodecs.imread(
-            resolveRepoFile("docs/reference-images/Jp/battle/$file").absolutePath,
+            RepoFiles.referenceImage("Jp/battle/$file").absolutePath,
             Imgcodecs.IMREAD_GRAYSCALE
         )
         check(!mat.empty()) { "cannot read $file" }
