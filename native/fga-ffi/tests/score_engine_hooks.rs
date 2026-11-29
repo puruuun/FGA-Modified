@@ -9,9 +9,10 @@ mod hooks {
     use fga_ffi::run_guarded;
     use fga_ffi::score_engine::{
         ALREADY_LOADED, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, install_for_tests,
-        is_loaded_entry, load_entry, read_entry, unload_entry, wire,
+        is_loaded_entry, load_entry, np_wire, read_entry, read_np_level_entry, unload_entry, wire,
     };
     use fga_sensing::image::GrayImage;
+    use fga_sensing::readers::np_level::{Level, NpLevel, Observation as NpObservation};
     use fga_sensing::readers::support_score::{
         ClipReport, Display, Observation, Score, SupportScore,
     };
@@ -33,6 +34,20 @@ mod hooks {
                     min_char_confidence: Some(0.5),
                     char_confidences: vec![0.5, 1.0, 1.0, 0.5, 1.0, 0.5],
                     clip: ClipReport::default(),
+                    crop_size: (crop.width(), crop.height()),
+                    featureless: false,
+                },
+            })
+        }
+
+        fn read_np_level(&mut self, crop: &GrayImage) -> Result<NpLevel, String> {
+            Ok(NpLevel {
+                level: Level::Value(4),
+                observation: NpObservation {
+                    text: "Lv.4".to_owned(),
+                    confidence: 0.9,
+                    char_confidences: vec![0.9, 0.8, 0.95, 0.95],
+                    digit_confidence: Some(0.95),
                     crop_size: (crop.width(), crop.height()),
                     featureless: false,
                 },
@@ -73,11 +88,19 @@ mod hooks {
         let reply = read_entry(|n| Ok(vec![0; n]), 60, 30);
         assert_eq!(&reply[..4], &[wire::MAGIC, wire::STATUS_READ, 41, 7]);
         assert_eq!(text(&reply), "+41/+7");
+        // The NP level read goes to the same engine in the same slot.
+        let reply = read_np_level_entry(|n| Ok(vec![0; n]), 52, 28);
+        assert_eq!(
+            &reply[..4],
+            &[np_wire::MAGIC, wire::STATUS_READ, 4, wire::NO_REASON]
+        );
 
         // Only the engine's own unload drops it, once.
         assert_eq!(unload_entry(), CODE_YES);
         assert_eq!(unload_entry(), CODE_NO);
         assert_eq!(is_loaded_entry(), CODE_NO);
         assert_eq!(text(&read_entry(|n| Ok(vec![0; n]), 60, 30)), NOT_LOADED);
+        let reply = read_np_level_entry(|n| Ok(vec![0; n]), 52, 28);
+        assert_eq!(&reply[..2], &[np_wire::MAGIC, wire::STATUS_ERROR]);
     }
 }

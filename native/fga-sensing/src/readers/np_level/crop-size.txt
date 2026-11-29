@@ -1,0 +1,10 @@
+# The suffix crop sizes (720p, inclusive) the NP level reader accepts (np_level.rs, CROP_BOUNDS),
+# listed once for both sides. The Rust test (np_level/tests.rs, crop_bounds_match_the_shared_table)
+# checks CROP_BOUNDS and the default config against it; the Kotlin test of the suffix cut checks that
+# every suffix the app can cut (each "Lv." template unscaled, squeezed and uniformly scaled) lies
+# inside. A change on one side fails until this file and the other side follow.
+# One entry per line: name value.
+min_width 27
+max_width 64
+min_height 22
+max_height 33

@@ -18,9 +18,11 @@ mod poisoned {
     use fga_ffi::run_guarded;
     use fga_ffi::score_engine::{
         CODE_ERROR, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, install_for_tests, is_loaded_entry,
-        load_entry, poison_engine_lock_for_tests, read_entry, unload_entry, wire,
+        load_entry, np_wire, poison_engine_lock_for_tests, read_entry, read_np_level_entry,
+        unload_entry, wire,
     };
     use fga_sensing::image::GrayImage;
+    use fga_sensing::readers::np_level::{Level, NpLevel, Observation as NpObservation};
     use fga_sensing::readers::support_score::{
         ClipReport, Display, Observation, Reason, Score, SupportScore,
     };
@@ -30,6 +32,10 @@ mod poisoned {
 
     impl ScoreModel for Panicking {
         fn read(&mut self, _crop: &GrayImage) -> Result<SupportScore, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_np_level(&mut self, _crop: &GrayImage) -> Result<NpLevel, String> {
             panic!("the model panicked mid-read")
         }
     }
@@ -45,6 +51,10 @@ mod poisoned {
 
     impl ScoreModel for PanicsInDropToo {
         fn read(&mut self, _crop: &GrayImage) -> Result<SupportScore, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_np_level(&mut self, _crop: &GrayImage) -> Result<NpLevel, String> {
             panic!("the model panicked mid-read")
         }
     }
@@ -76,10 +86,31 @@ mod poisoned {
                 },
             })
         }
+
+        fn read_np_level(&mut self, crop: &GrayImage) -> Result<NpLevel, String> {
+            Ok(NpLevel {
+                level: Level::Value(4),
+                observation: NpObservation {
+                    text: "Lv.4".to_owned(),
+                    confidence: 0.9,
+                    char_confidences: vec![0.9, 0.8, 0.95, 0.95],
+                    digit_confidence: Some(0.95),
+                    crop_size: (crop.width(), crop.height()),
+                    featureless: false,
+                },
+            })
+        }
     }
 
     fn text(reply: &[i32]) -> String {
         reply[wire::HEADER_LEN..]
+            .iter()
+            .map(|c| char::from_u32(*c as u32).unwrap())
+            .collect()
+    }
+
+    fn np_text(reply: &[i32]) -> String {
+        reply[np_wire::HEADER_LEN..]
             .iter()
             .map(|c| char::from_u32(*c as u32).unwrap())
             .collect()
@@ -140,12 +171,29 @@ mod poisoned {
         assert_eq!(text(&read()), NOT_LOADED);
         assert_eq!(drops.load(Ordering::SeqCst), 3);
 
+        // A panic in an NP level read leaves the slot the same way, and the next score read
+        // finds it empty.
+        assert_eq!(
+            install_for_tests(Box::new(Panicking(drops.clone()))),
+            Ok("0".to_owned())
+        );
+        assert_eq!(
+            read_np_level_entry(|n| Ok(vec![0; n]), 52, 28),
+            np_wire::encode_error("panic: the model panicked mid-read")
+        );
+        assert_eq!(text(&read()), NOT_LOADED);
+        assert_eq!(drops.load(Ordering::SeqCst), 4);
+        assert_eq!(
+            np_text(&read_np_level_entry(|n| Ok(vec![0; n]), 52, 28)),
+            NOT_LOADED
+        );
+
         // Recovery through load first: the load runs (here it reaches the backend and fails on the
         // missing file, so nothing is loaded) instead of being refused as already loaded.
         panicking_read_leaves_the_slot(&drops);
         let answer = load_entry(|| Ok("no/such/model.onnx".to_owned()));
         assert!(answer.starts_with("ERR: inference backend: "), "{answer}");
-        assert_eq!(drops.load(Ordering::SeqCst), 4);
+        assert_eq!(drops.load(Ordering::SeqCst), 5);
         assert_eq!(is_loaded_entry(), CODE_NO);
 
         // A panic with nothing loaded.
@@ -160,6 +208,8 @@ mod poisoned {
         let reply = read();
         assert_eq!(&reply[..4], &[wire::MAGIC, wire::STATUS_READ, 41, 7]);
         assert_eq!(text(&reply), "+41/+7");
+        let reply = read_np_level_entry(|n| Ok(vec![0; n]), 52, 28);
+        assert_eq!(&reply[..3], &[np_wire::MAGIC, wire::STATUS_READ, 4]);
         // The size rule needs no lock and answers as before.
         assert_eq!(
             read_entry(|n| Ok(vec![0; n]), 59, 30),

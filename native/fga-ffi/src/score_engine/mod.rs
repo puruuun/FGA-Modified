@@ -1,5 +1,9 @@
 //! Issue #568: the support-score reader for product code (the Kotlin class
-//! `io.github.fate_grand_automata.sensing.RustSensing`), apart from the device probes.
+//! `io.github.fate_grand_automata.sensing.RustSensing`), apart from the device probes. Since the
+//! NP level reader, the same loaded engine also reads the support NP level digit
+//! ([`read_np_level`]): one model, one slot, one lifecycle, since both readers only differ in
+//! what they do with the recogniser's text. The slot holds the recogniser, not a reader, so a
+//! second reader needs no second load and no second object.
 //!
 //! Slot rule: the engine sits in its own static, not in the probes' recogniser slot. A probe load,
 //! read or unload never touches it, and a product load or unload never touches the probes. A
@@ -18,6 +22,7 @@
 //! the Java arguments included, inside the panic guard, so a host test can drive the guard
 //! through the same path as the export.
 
+pub mod np_wire;
 pub mod wire;
 
 use std::path::Path;
@@ -27,20 +32,27 @@ use std::time::Instant;
 use fga_sensing::Recognizer;
 use fga_sensing::backend::{TractBackend, TractSettings};
 use fga_sensing::image::GrayImage;
+use fga_sensing::readers::np_level::{self, CROP_BOUNDS, NpLevel, NpLevelConfig};
 use fga_sensing::readers::support_score::{
     EXPECTED_CROP_SIZE, Reason, ScoreConfig, SupportScore, read_with,
 };
 
 use crate::guard::{catch_panic, lock_slot, recover_slot, run_guarded};
 
-/// What the engine slot holds: something that reads one 60x30 crop with the default `ScoreConfig`.
+/// What the engine slot holds: something that reads one 60x30 score crop with the default
+/// `ScoreConfig` and one NP level suffix crop with the default `NpLevelConfig`.
 pub trait ScoreModel: Send {
     fn read(&mut self, crop: &GrayImage) -> Result<SupportScore, String>;
+    fn read_np_level(&mut self, crop: &GrayImage) -> Result<NpLevel, String>;
 }
 
 impl ScoreModel for Recognizer<TractBackend> {
     fn read(&mut self, crop: &GrayImage) -> Result<SupportScore, String> {
         read_with(self, &ScoreConfig::default(), crop).map_err(|e| e.to_string())
+    }
+
+    fn read_np_level(&mut self, crop: &GrayImage) -> Result<NpLevel, String> {
+        np_level::read_with(self, &NpLevelConfig::default(), crop).map_err(|e| e.to_string())
     }
 }
 
@@ -167,6 +179,26 @@ where
     Ok(wire::encode_score(&score, started.elapsed().as_micros()))
 }
 
+/// One NP level suffix crop, as [`read`] for a score field: `fetch` receives the only length a
+/// crop of `width` x `height` can have, and a size outside [`CROP_BOUNDS`] (the sizes the app
+/// cuts) is answered as unknown (`crop_size`) without touching the pixels, the lock or the model.
+pub fn read_np_level<F>(fetch: F, width: i32, height: i32) -> Result<Vec<i32>, String>
+where
+    F: FnOnce(usize) -> Result<Vec<u8>, String>,
+{
+    let size = match (usize::try_from(width), usize::try_from(height)) {
+        (Ok(w), Ok(h)) if CROP_BOUNDS.contains((w, h)) => (w, h),
+        _ => return Ok(np_wire::encode_unknown(np_level::Reason::CropSize)),
+    };
+    let pixels = fetch(size.0 * size.1)?;
+    let crop = GrayImage::new(size.0, size.1, pixels).map_err(|e| e.to_string())?;
+    let mut slot = engine();
+    let loaded = slot.as_mut().ok_or(NOT_LOADED)?;
+    let started = Instant::now();
+    let level = loaded.read_np_level(&crop)?;
+    Ok(np_wire::encode_level(&level, started.elapsed().as_micros()))
+}
+
 pub fn load_entry<F>(fetch_path: F) -> String
 where
     F: FnOnce() -> Result<String, String>,
@@ -187,6 +219,14 @@ fn code(result: Result<bool, String>) -> i32 {
         Ok(false) => CODE_NO,
         Err(_) => CODE_ERROR,
     }
+}
+
+pub fn read_np_level_entry<F>(fetch: F, width: i32, height: i32) -> Vec<i32>
+where
+    F: FnOnce(usize) -> Result<Vec<u8>, String>,
+{
+    catch_panic(|| read_np_level(fetch, width, height))
+        .unwrap_or_else(|e| np_wire::encode_error(&e))
 }
 
 pub fn unload_entry() -> i32 {
@@ -319,6 +359,84 @@ mod tests {
         let _slot = slot_test();
         assert_eq!(unload_entry(), CODE_NO);
         assert_eq!(is_loaded_entry(), CODE_NO);
+    }
+
+    fn np_text_of(reply: &[i32]) -> String {
+        reply[np_wire::HEADER_LEN..]
+            .iter()
+            .map(|c| char::from_u32(*c as u32).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn an_np_level_read_before_load_is_an_error() {
+        let _slot = slot_test();
+        let reply = read_np_level_entry(|n| Ok(vec![0; n]), 52, 28);
+        assert_eq!(&reply[..2], &[np_wire::MAGIC, wire::STATUS_ERROR]);
+        assert_eq!(np_text_of(&reply), NOT_LOADED);
+    }
+
+    #[test]
+    fn an_np_crop_outside_the_bounds_is_crop_size_without_touching_the_pixels() {
+        let b = CROP_BOUNDS;
+        let (w, h) = (b.min_width as i32, b.min_height as i32);
+        let (max_w, max_h) = (b.max_width as i32, b.max_height as i32);
+        for (width, height) in [
+            (w - 1, h),
+            (max_w + 1, h),
+            (w, h - 1),
+            (w, max_h + 1),
+            (0, 0),
+            (-52, 28),
+            (52, -28),
+            (i32::MAX, i32::MAX),
+            (60, 30 + 20),
+        ] {
+            let reply = read_np_level_entry(
+                |_| panic!("fetched pixels for {width}x{height}"),
+                width,
+                height,
+            );
+            assert_eq!(
+                reply,
+                np_wire::encode_unknown(np_level::Reason::CropSize),
+                "{width}x{height}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_np_fetch_gets_the_crop_length_and_its_error_is_kept() {
+        let reply = read_np_level_entry(
+            |n| {
+                assert_eq!(n, 52 * 28);
+                Err("pixels: array of 5 bytes, expected 1456".to_owned())
+            },
+            52,
+            28,
+        );
+        assert_eq!(reply[1], wire::STATUS_ERROR);
+        assert_eq!(
+            np_text_of(&reply),
+            "pixels: array of 5 bytes, expected 1456"
+        );
+    }
+
+    #[test]
+    fn a_short_array_for_an_np_crop_is_an_error() {
+        let reply = read_np_level_entry(|n| Ok(vec![0; n - 1]), 52, 28);
+        assert_eq!(reply[1], wire::STATUS_ERROR);
+        assert_eq!(
+            np_text_of(&reply),
+            "invalid image: 52x28 with 1455 pixel values"
+        );
+    }
+
+    #[test]
+    fn a_panic_in_an_np_read_is_an_error_reply() {
+        let reply = read_np_level_entry(|_| panic!("boom in np fetch"), 52, 28);
+        assert_eq!(&reply[..2], &[np_wire::MAGIC, wire::STATUS_ERROR]);
+        assert_eq!(np_text_of(&reply), "panic: boom in np fetch");
     }
 
     #[test]

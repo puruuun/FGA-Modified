@@ -72,7 +72,7 @@ fn field(score: Score) -> (i32, i32) {
     }
 }
 
-fn float_bits(value: Option<f64>) -> i32 {
+pub(crate) fn float_bits(value: Option<f64>) -> i32 {
     let value = value
         .filter(|v| v.is_finite())
         .map_or(f32::NAN, |v| v as f32);
@@ -80,7 +80,7 @@ fn float_bits(value: Option<f64>) -> i32 {
     value.to_bits() as i32
 }
 
-fn push_text(out: &mut Vec<i32>, text: &str, max: usize) {
+pub(crate) fn push_text(out: &mut Vec<i32>, text: &str, max: usize) {
     let chars: Vec<i32> = text
         .chars()
         .take(max)
@@ -304,6 +304,8 @@ mod tests {
                 "answer" => answers.push((fields[1].to_owned(), code)),
                 "layout" => layout.push((fields[1].to_owned(), code)),
                 "flag" => flags.push((fields[1].to_owned(), code)),
+                // The NP level reply's codes, checked in np_wire.rs.
+                "np_reason" | "np_layout" => {}
                 other => panic!("unknown kind {other}"),
             }
         }

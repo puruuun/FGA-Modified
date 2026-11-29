@@ -17,6 +17,7 @@ mod model {
         is_loaded_entry, load_entry, read_entry, unload_entry, wire,
     };
     use fga_sensing::image::GrayImage;
+    use fga_sensing::readers::np_level::NpLevel;
     use fga_sensing::readers::support_score::SupportScore;
     use serde_json::Value;
 
@@ -24,6 +25,10 @@ mod model {
 
     impl ScoreModel for Panicking {
         fn read(&mut self, _crop: &GrayImage) -> Result<SupportScore, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_np_level(&mut self, _crop: &GrayImage) -> Result<NpLevel, String> {
             panic!("the model panicked mid-read")
         }
     }

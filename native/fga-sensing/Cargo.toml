@@ -57,3 +57,8 @@ required-features = ["_backend"]
 [[example]]
 name = "width_decode_eval"
 required-features = ["tract"]
+
+# The support NP level reader on the research's suffix crops (docs/qa/np-level-engine.md).
+[[example]]
+name = "np_level_eval"
+required-features = ["tract"]
