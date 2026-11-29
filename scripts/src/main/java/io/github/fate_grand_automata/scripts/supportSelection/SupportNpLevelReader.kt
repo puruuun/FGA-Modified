@@ -127,10 +127,16 @@ class SupportNpLevelReader @Inject constructor(
     }
 
     private fun prefixTemplates(): List<Pattern> {
-        val servers = if (prefs.gameServer is GameServer.Jp)
-            listOf(prefs.gameServer, GameServers.default) else listOf(prefs.gameServer)
-        return servers.flatMap { server ->
-            listOf(Images.SupportNpLevelPrefix, Images.SupportNpLevelPrefixGold).map { images[it, server] }
+        val server = prefs.gameServer
+        return listOf(Images.SupportNpLevelPrefix, Images.SupportNpLevelPrefixGold).flatMap { image ->
+            // JP also tries the En marker. Without a JP file of its own the loader serves that same En file
+            // under the JP key, and matching it twice only doubles the work.
+            val servers = when {
+                server !is GameServer.Jp -> listOf(server)
+                images.hasOwnImage(image, server) -> listOf(server, GameServers.default)
+                else -> listOf(GameServers.default)
+            }
+            servers.map { images[image, it] }
         }
     }
 
