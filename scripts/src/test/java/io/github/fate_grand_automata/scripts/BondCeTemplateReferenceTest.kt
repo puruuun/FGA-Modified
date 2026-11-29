@@ -61,7 +61,7 @@ class BondCeTemplateReferenceTest {
 
     /** Game area at 720p: frames taller than 720 are scaled down, 2560x1080 becomes 1706x720. */
     private fun frame720(file: String): Mat {
-        val mat = gray("../docs/reference-images/$file")
+        val mat = gray(RepoFiles.referenceImage(file).path)
         if (mat.rows() == 720) return mat
         val out = Mat()
         Imgproc.resize(mat, out, Size((mat.cols() * 720 / mat.rows()).toDouble(), 720.0), 0.0, 0.0, Imgproc.INTER_AREA)
@@ -87,8 +87,8 @@ class BondCeTemplateReferenceTest {
     }
 
     @Test fun `bundled bond templates classify every Grand reference row at the bond effect similarity`() {
-        val np = gray("../app/src/main/assets/En/bond_ce_effect_np.png")
-        val default = gray("../app/src/main/assets/En/bond_ce_effect_default.png")
+        val np = gray(RepoFiles.appAsset("En/bond_ce_effect_np.png").path)
+        val default = gray(RepoFiles.appAsset("En/bond_ce_effect_default.png").path)
         assertEquals(55, SupportScreenLocations(transforms(2560)).bondCeRegion.height)
         for (row in rows) {
             val s = score(row, np, default)

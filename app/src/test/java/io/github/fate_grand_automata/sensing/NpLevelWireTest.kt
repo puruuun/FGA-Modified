@@ -1,9 +1,9 @@
 package io.github.fate_grand_automata.sensing
 
+import io.github.fate_grand_automata.repoInput
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
 import org.junit.Test
-import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.microseconds
@@ -82,7 +82,7 @@ class NpLevelWireTest {
 
     /** native/fga-ffi/src/score_engine/wire-codes.txt (kinds np_reason and np_layout), which np_wire.rs's test reads too. */
     @Test fun `codes match the table shared with np_wire_rs`() {
-        val table = File(System.getProperty("fga.scoreWireCodes")!!).readLines()
+        val table = repoInput("fga.scoreWireCodes").readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }
             .map { it.trim().split(' ', limit = 3) }
         fun camel(name: String) = name.split('_').joinToString("") { part -> part.replaceFirstChar { it.uppercase() } }

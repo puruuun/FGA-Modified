@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.util.portraits
 
+import io.github.fate_grand_automata.repoInput
 import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
@@ -287,7 +288,7 @@ class SupportImageLookupTest {
         }
     }
     @Test fun `bundled dictionary asset parses with the expected entries`() {
-        val file = java.io.File("src/main/assets/servant-names-ko.json")
+        val file = repoInput("fga.servantNamesKo")
         assertTrue(file.isFile, file.absolutePath)
         val parsed = SupportKoreanNames.parse(file.readText(Charsets.UTF_8))
         assertEquals(48, parsed.names.size)

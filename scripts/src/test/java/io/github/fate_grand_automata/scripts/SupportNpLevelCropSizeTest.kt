@@ -6,7 +6,6 @@ import io.github.fate_grand_automata.scripts.locations.SupportNpLayout
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelReader
 import io.github.lib_automata.Region
 import io.github.lib_automata.Size
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -17,7 +16,7 @@ import kotlin.test.assertTrue
  */
 class SupportNpLevelCropSizeTest {
     private fun bounds(): Map<String, Int> =
-        File(System.getProperty("fga.npCropSize")!!).readLines()
+        RepoFiles.npCropSize.readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }
             .associate { line -> line.trim().split(' ').let { it[0] to it[1].toInt() } }
 

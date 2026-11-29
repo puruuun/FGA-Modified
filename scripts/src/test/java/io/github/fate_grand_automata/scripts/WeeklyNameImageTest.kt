@@ -12,14 +12,22 @@ import kotlin.test.*
 
 /** D-42 (#130): the name-band picture of 93020303 (千手千眼) on the JP server, on saved device frames. */
 class WeeklyNameImageTest {
-    private val repo = "../"
+    private val ASSETS = "app/src/main/assets/"
+    private val IMAGES = "docs/reference-images/"
     private val senju = 93020303
 
     private fun load(path: String): Mat {
         nu.pattern.OpenCV.loadLocally()
-        val mat = Imgcodecs.imread(File(repo + path).absolutePath, Imgcodecs.IMREAD_GRAYSCALE)
+        val mat = Imgcodecs.imread(repoFile(path).absolutePath, Imgcodecs.IMREAD_GRAYSCALE)
         check(!mat.empty()) { "cannot read $path" }
         return mat
+    }
+
+    /** [path] starts with ASSETS or IMAGES, the two repository folders that the test task declares as inputs. */
+    private fun repoFile(path: String): File = when {
+        path.startsWith(ASSETS) -> RepoFiles.appAsset(path.removePrefix(ASSETS))
+        path.startsWith(IMAGES) -> RepoFiles.referenceImage(path.removePrefix(IMAGES))
+        else -> error("not a declared input folder: $path")
     }
 
     private fun bytes(mat: Mat): ByteArray = ByteArray(mat.rows() * mat.cols()).also { mat.get(0, 0, it) }
@@ -63,11 +71,11 @@ class WeeklyNameImageTest {
     }
 
     @Test fun `no other JP free quest panel comes near the threshold`() {
-        val skip = positives.map { File(repo + it).canonicalPath }.toSet()
+        val skip = positives.map { repoFile(it).canonicalPath }.toSet()
         var scored = 0; var highest = 0.0
-        File(repo + "docs/reference-images/Jp").walkTopDown().filter { it.extension in listOf("png", "webp") }
+        RepoFiles.referenceImages.resolve("Jp").walkTopDown().filter { it.extension in listOf("png", "webp") }
             .filter { it.canonicalPath !in skip }.forEach { file ->
-                val s = score(file.canonicalFile.relativeTo(File(repo).canonicalFile).path.replace('\\', '/')) ?: return@forEach
+                val s = score(IMAGES + file.canonicalFile.relativeTo(RepoFiles.referenceImages.canonicalFile).path.replace('\\', '/')) ?: return@forEach
                 scored++; highest = maxOf(highest, s)
                 assertTrue(s < QuestNameTemplates.SENJU_THRESHOLD - 0.2, "${file.name} scored $s")
             }

@@ -45,11 +45,21 @@ tasks.test {
     systemProperty("fga.scoreRowTrim", scoreRowTrim.asFile.path)
     inputs.file(scoreRowTrim).withPathSensitivity(PathSensitivity.NONE).withPropertyName("scoreRowTrim")
 
-    // The NP level engine's crop sizes, which its Rust test checks too: every suffix the reader can
-    // cut must lie inside them.
+    // The NP level engine's crop sizes (RepoFiles.npCropSize), which its Rust test checks too: every
+    // suffix the reader can cut must lie inside them.
     val npCropSize = rootProject.layout.projectDirectory.file("native/fga-sensing/src/readers/np_level/crop-size.txt")
     systemProperty("fga.npCropSize", npCropSize.asFile.path)
     inputs.file(npCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("npCropSize")
+
+    // Tests read saved device frames and the app's template images from the repository (RepoFiles.kt).
+    // Folders, not single files, so a test that picks a new file needs no build change; the cost is
+    // that any change in them reruns this task.
+    val referenceImages = rootProject.layout.projectDirectory.dir("docs/reference-images")
+    systemProperty("fga.referenceImages", referenceImages.asFile.path)
+    inputs.dir(referenceImages).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("referenceImages")
+    val appAssets = rootProject.layout.projectDirectory.dir("app/src/main/assets")
+    systemProperty("fga.appAssets", appAssets.asFile.path)
+    inputs.dir(appAssets).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("appAssets")
 }
 
 // Unit tests run on the Gradle toolchain JVM (21) and never reach Android, so they may target a
