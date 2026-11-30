@@ -34,8 +34,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
+// Upper bounds that only catch a hang. A test passes when the proxy's own signal arrives (a reply, a
+// closed socket, a seam callback), however slowly a loaded CPU delivers it; never when a clock runs out.
+private const val HANG_GUARD_MS = 30_000
+private const val HANG_GUARD_SECONDS = 30L
+private const val TEST_TIMEOUT_MS = 90_000L
+
 class ProxyServerTest {
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun outOfMemoryInHandlerDoesNotStopServerFromAcceptingNextConnection() {
         val server = ProxyServer(emptyMap())
         val port = server.start(0)
@@ -50,7 +56,7 @@ class ProxyServerTest {
         try {
             // First connection: triggers OOM in handle
             val client1 = Socket()
-            client1.connect(InetSocketAddress("127.0.0.1", port), 5000)
+            client1.connect(InetSocketAddress("127.0.0.1", port), HANG_GUARD_MS)
             client1.getOutputStream().write("CONNECT dummy:443 HTTP/1.1\r\n\r\n".toByteArray())
             client1.getOutputStream().flush()
             // Server will catch OOM and close client1 in finally
@@ -59,7 +65,7 @@ class ProxyServerTest {
 
             // Second connection: server must still accept and process normally
             val client2 = Socket()
-            client2.connect(InetSocketAddress("127.0.0.1", port), 5000)
+            client2.connect(InetSocketAddress("127.0.0.1", port), HANG_GUARD_MS)
             client2.getOutputStream().write("GET / HTTP/1.1\r\n\r\n".toByteArray())
             client2.getOutputStream().flush()
             val buf = ByteArray(1024)
@@ -73,7 +79,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun nonOomErrorInHandlerClosesClientReleasesSlotAndKeepsAccepting() {
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         val uncaught = AtomicReference<Throwable?>(null)
@@ -96,19 +102,19 @@ class ProxyServerTest {
 
         try {
             val client1 = Socket()
-            client1.connect(InetSocketAddress("127.0.0.1", port), 5000)
-            client1.soTimeout = 3000
+            client1.connect(InetSocketAddress("127.0.0.1", port), HANG_GUARD_MS)
+            client1.soTimeout = HANG_GUARD_MS
             client1.getOutputStream().write("CONNECT dummy:443 HTTP/1.1\r\n\r\n".toByteArray())
             client1.getOutputStream().flush()
             assertEquals(-1, client1.getInputStream().read())
             runCatching { client1.close() }
 
-            assertTrue(server.awaitOpenConnections(2000))
+            assertTrue(server.awaitOpenConnections(HANG_GUARD_MS.toLong()))
             assertTrue(firstClientSocket.get()?.isClosed == true)
 
             val client2 = Socket()
-            client2.connect(InetSocketAddress("127.0.0.1", port), 5000)
-            client2.soTimeout = 3000
+            client2.connect(InetSocketAddress("127.0.0.1", port), HANG_GUARD_MS)
+            client2.soTimeout = HANG_GUARD_MS
             client2.getOutputStream().write("GET / HTTP/1.1\r\n\r\n".toByteArray())
             client2.getOutputStream().flush()
             val buf = ByteArray(1024)
@@ -125,7 +131,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun startWithAllowFallbackFalseThrowsWhenPortIsOccupied() {
         val blocker = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         val occupiedPort = blocker.localPort
@@ -144,7 +150,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun socks5TunnelIpv4AndRejectsInvalidRequests() {
         val echoServer = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         val echoThread = Thread {
@@ -167,7 +173,7 @@ class ProxyServerTest {
         try {
             // Valid SOCKS5 IPv4 tunnel
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 out.write(byteArrayOf(0x05, 0x01, 0x00))
@@ -186,14 +192,14 @@ class ProxyServerTest {
 
             // Unsupported auth method -> 0x05 0xFF
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 s.getOutputStream().apply { write(byteArrayOf(0x05, 0x01, 0x02)); flush() }
                 assertContentEquals(byteArrayOf(0x05, 0xFF.toByte()), s.getInputStream().readNBytes(2))
             }
 
             // Unsupported command (UDP associate 0x03) -> reply 0x07
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 out.write(byteArrayOf(0x05, 0x01, 0x00))
@@ -207,7 +213,7 @@ class ProxyServerTest {
             // Domain CONNECT to dead local port -> SOCKS5 connection refused 0x05
             val deadPort = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { it.localPort }
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 out.write(byteArrayOf(0x05, 0x01, 0x00))
@@ -230,7 +236,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun nonTlsBytesToIpTargetTunnelIntactWithoutCountingAsGameHost() {
         val received = ByteArrayOutputStream()
         val latch = CountDownLatch(1)
@@ -255,7 +261,7 @@ class ProxyServerTest {
         val port = proxy.start(0)
         try {
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 out.write("CONNECT 127.0.0.1:${echoServer.localPort} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".toByteArray())
@@ -264,7 +270,7 @@ class ProxyServerTest {
                 assertEquals(200, head.status)
                 out.write("PLAIN!!\r\n".take(7).toByteArray())
                 out.flush()
-                assertTrue(latch.await(3, TimeUnit.SECONDS))
+                assertTrue(latch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
                 assertEquals("PLAIN!!", received.toString())
                 assertEquals("ACK", String(inp.readNBytes(3)))
             }
@@ -276,7 +282,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun ipConnectWithGameSniCompletesTlsHandshakeViaReplayWrapperAndReadsResponse() {
         val gameHost = CaptureNames.JP_HOST
         val upstreamCerts = SingleUseCa.issue(gameHost)
@@ -314,7 +320,7 @@ class ProxyServerTest {
                                 val req = r.readHead() ?: break
                                 if (req.target.contains("battle/result")) {
                                     req2InFlightAtServer.countDown()
-                                    allowReq2Response.await(5, TimeUnit.SECONDS)
+                                    allowReq2Response.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS)
                                 }
                                 val payload = """{"ok":true,"req":"${req.target}"}"""
                                 val resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${payload.length}\r\n\r\n$payload"
@@ -351,7 +357,7 @@ class ProxyServerTest {
 
         try {
             val raw = Socket("127.0.0.1", proxyPort)
-            raw.soTimeout = 5000
+            raw.soTimeout = HANG_GUARD_MS
             raw.getOutputStream().apply {
                 write("CONNECT 127.0.0.1:${mockServer.localPort} HTTP/1.1\r\nHost: 127.0.0.1:${mockServer.localPort}\r\n\r\n".toByteArray())
                 flush()
@@ -376,7 +382,7 @@ class ProxyServerTest {
             val body1 = reader.copyBody(head1, out1, isResponse = true, requestMethod = "GET")
             assertEquals(200, head1.status)
             assertTrue(String(body1.payload!!).contains("login/top"))
-            assertTrue(req1CapturedLatch.await(3, TimeUnit.SECONDS))
+            assertTrue(req1CapturedLatch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
             assertEquals(listOf("https://$gameHost/login/top"), capturedTargets.toList())
             assertEquals(1, gameConnects.get())
 
@@ -387,7 +393,7 @@ class ProxyServerTest {
                 write("GET /battle/result HTTP/1.1\r\nHost: $gameHost\r\n\r\n".toByteArray())
                 flush()
             }
-            assertTrue(req2InFlightAtServer.await(3, TimeUnit.SECONDS))
+            assertTrue(req2InFlightAtServer.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
             proxy.setContexts(emptyMap())
             allowReq2Response.countDown()
 
@@ -410,7 +416,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun maxConnectionsCapRejectsOverflowConnections() {
         val heldLatch = CountDownLatch(2)
         val releaseLatch = CountDownLatch(1)
@@ -420,18 +426,17 @@ class ProxyServerTest {
         )
         proxy.handleHookForTesting = {
             heldLatch.countDown()
-            releaseLatch.await(5, TimeUnit.SECONDS)
+            releaseLatch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS)
         }
         val port = proxy.start(0)
         val s1 = Socket("127.0.0.1", port)
         val s2 = Socket("127.0.0.1", port)
         try {
-            assertTrue(heldLatch.await(3, TimeUnit.SECONDS))
+            assertTrue(heldLatch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
             Socket("127.0.0.1", port).use { s3 ->
-                s3.soTimeout = 2000
-                // Capped immediately: stream hits EOF (-1)
-                val b = runCatching { s3.getInputStream().read() }.getOrDefault(-1)
-                assertEquals(-1, b)
+                s3.soTimeout = HANG_GUARD_MS
+                // Capped: the proxy closes it without a reply. A read timeout is not EOF and fails the test.
+                assertEquals(-1, readEofOrReset(s3.getInputStream()))
             }
         } finally {
             releaseLatch.countDown()
@@ -441,16 +446,18 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun tunnelIdleTimeoutClosesSilentTunnel() {
         val silentUpstream = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         val upstreamAccept = CountDownLatch(1)
+        val releaseUpstream = CountDownLatch(1)
         val t = Thread {
             runCatching {
                 silentUpstream.accept().use { s ->
                     s.getInputStream().readNBytes(4)
                     upstreamAccept.countDown()
-                    Thread.sleep(5000)
+                    // Stays open until the test ends, so EOF on the client can only come from the proxy's idle close.
+                    releaseUpstream.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS)
                 }
             }
         }.apply { isDaemon = true; start() }
@@ -462,7 +469,7 @@ class ProxyServerTest {
         val port = proxy.start(0)
         try {
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 s.getOutputStream().apply {
                     write("CONNECT 127.0.0.1:${silentUpstream.localPort} HTTP/1.1\r\n\r\n".toByteArray())
                     flush()
@@ -474,18 +481,19 @@ class ProxyServerTest {
                     write("PING".toByteArray())
                     flush()
                 }
-                assertTrue(upstreamAccept.await(2, TimeUnit.SECONDS))
+                assertTrue(upstreamAccept.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
                 // No further traffic in either direction -> proxy closes tunnel after ~150 ms
                 assertEquals(-1, s.getInputStream().read())
             }
         } finally {
+            releaseUpstream.countDown()
             proxy.stop()
             silentUpstream.close()
             t.join(1000)
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun upstreamFailureCounterIncrementsOnlyForGameHosts() {
         val failures = AtomicInteger(0)
         val connects = AtomicInteger(0)
@@ -500,7 +508,7 @@ class ProxyServerTest {
         try {
             // Non-game host failure must NOT increment game upstream failure counter
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 s.getOutputStream().apply {
                     write("CONNECT non-existent.invalid:443 HTTP/1.1\r\n\r\n".toByteArray())
                     flush()
@@ -514,7 +522,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun defaultOptionsTunnelIpAtOnceAndDoNotSniffSocks5() {
         val echoServer = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         val echoThread = Thread {
@@ -529,12 +537,13 @@ class ProxyServerTest {
             }
         }.apply { isDaemon = true; start() }
 
-        val proxy = ProxyServer(emptyMap())
+        // A tunnel that wrongly peeked would hold the probe for the whole sniff deadline, longer than the read guard below.
+        val proxy = ProxyServer(emptyMap()).apply { peerSniffTimeoutMsForTesting = HANG_GUARD_MS * 2 }
         val port = proxy.start(0)
         try {
-            // CONNECT to IP literal with TLS-like first byte 0x16 must tunnel immediately (no 3s peek delay).
+            // CONNECT to IP literal with TLS-like first byte 0x16 must tunnel immediately (no peek).
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 out.write("CONNECT 127.0.0.1:${echoServer.localPort} HTTP/1.1\r\n\r\n".toByteArray())
@@ -543,17 +552,14 @@ class ProxyServerTest {
                 assertTrue(resp.startsWith("HTTP/1.1 200"))
 
                 val probe = byteArrayOf(0x16, 0x03, 0x01)
-                val startedNs = System.nanoTime()
                 out.write(probe)
                 out.flush()
                 assertContentEquals(probe, inp.readNBytes(3))
-                val elapsedMs = (System.nanoTime() - startedNs) / 1_000_000L
-                assertTrue(elapsedMs < 1500, "Expected immediate tunnel without peek delay, took ${elapsedMs}ms")
             }
 
             // First byte 0x05 is NOT treated as SOCKS5 under default options (501 on HTTP line or close on EOF).
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 s.getOutputStream().apply {
                     write(byteArrayOf(0x05, 0x01, 0x00) + "\r\n\r\n".toByteArray())
                     flush()
@@ -562,7 +568,7 @@ class ProxyServerTest {
                 assertTrue(resp.startsWith("HTTP/1.1 501"), "Expected 501, got: $resp")
             }
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 s.getOutputStream().apply {
                     write(byteArrayOf(0x05, 0x01, 0x00))
                     flush()
@@ -577,7 +583,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun defaultOptionsConnectHostnameRoundTrip() {
         val echoServer = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         val echoThread = Thread {
@@ -600,7 +606,7 @@ class ProxyServerTest {
         val port = proxy.start(0)
         try {
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 out.write("CONNECT localhost:${echoServer.localPort} HTTP/1.1\r\nHost: localhost:${echoServer.localPort}\r\n\r\n".toByteArray())
@@ -623,7 +629,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun adGuardOptionsConnectHeadAndPayloadInOneWriteToIpTarget() {
         val received = ByteArrayOutputStream()
         val latch = CountDownLatch(1)
@@ -646,7 +652,7 @@ class ProxyServerTest {
         val port = proxy.start(0)
         try {
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 val combined = "CONNECT 127.0.0.1:${echoServer.localPort} HTTP/1.1\r\n\r\nPAYLOAD-123".toByteArray()
@@ -655,7 +661,7 @@ class ProxyServerTest {
 
                 val resp = readUntilBlankLine(inp)
                 assertTrue(resp.startsWith("HTTP/1.1 200"))
-                assertTrue(latch.await(3, TimeUnit.SECONDS))
+                assertTrue(latch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
                 assertEquals("PAYLOAD-123", received.toString())
                 assertEquals("PAYLOAD-123", String(inp.readNBytes(11)))
             }
@@ -666,7 +672,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun adGuardOptionsSocks5GreetingRequestAndPayloadInOneWrite() {
         val received = ByteArrayOutputStream()
         val latch = CountDownLatch(1)
@@ -689,7 +695,7 @@ class ProxyServerTest {
         val port = proxy.start(0)
         try {
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 val p = echoServer.localPort
@@ -701,7 +707,7 @@ class ProxyServerTest {
 
                 assertContentEquals(byteArrayOf(0x05, 0x00), inp.readNBytes(2))
                 assertContentEquals(Socks5.reply(Socks5.REP_SUCCEEDED), inp.readNBytes(10))
-                assertTrue(latch.await(3, TimeUnit.SECONDS))
+                assertTrue(latch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
                 assertEquals("ONESHOT!", received.toString())
                 assertEquals("ONESHOT!", String(inp.readNBytes(8)))
             }
@@ -712,7 +718,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun adGuardOptionsSocks5DomainConnectRoundTrip() {
         val echoServer = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         val t = Thread {
@@ -735,7 +741,7 @@ class ProxyServerTest {
         val port = proxy.start(0)
         try {
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 out.write(byteArrayOf(0x05, 0x01, 0x00))
@@ -766,9 +772,9 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 15000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun peekDeadlineIsTotalNotPerRead() {
-        val firstByteAtNs = java.util.concurrent.atomic.AtomicLong(0)
+        val startedAtNs = java.util.concurrent.atomic.AtomicLong(0)
         val upstreamSawNs = java.util.concurrent.atomic.AtomicLong(0)
         val seen = CountDownLatch(1)
         val echoServer = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
@@ -787,26 +793,32 @@ class ProxyServerTest {
         val port = proxy.start(0)
         try {
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 6000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
+                // Taken before the CONNECT so that the peek, which starts after the 200, cannot start earlier.
+                startedAtNs.set(System.nanoTime())
                 out.write("CONNECT 127.0.0.1:${echoServer.localPort} HTTP/1.1\r\n\r\n".toByteArray())
                 out.flush()
                 assertTrue(readUntilBlankLine(inp).startsWith("HTTP/1.1 200"))
 
                 // A TLS record header sent one byte per 1.2 s: no single read waits 3 s, but the
-                // total peek deadline (3 s) must still end the peek and start the tunnel.
+                // total peek deadline (3 s) must still end the peek and start the tunnel. A per-read
+                // deadline would start it only after the last byte, so the tunnel must start while
+                // the sender still has bytes left.
                 val header = byteArrayOf(0x16, 0x03, 0x01, 0x00, 0x20, 0x01)
-                firstByteAtNs.set(System.nanoTime())
+                var sent = 0
                 for (b in header) {
                     if (seen.count == 0L) break
                     out.write(byteArrayOf(b))
                     out.flush()
+                    sent++
                     if (seen.await(1200, TimeUnit.MILLISECONDS)) break
                 }
-                assertTrue(seen.await(3, TimeUnit.SECONDS), "tunnel must start")
-                val elapsedMs = TimeUnit.NANOSECONDS.toMillis(upstreamSawNs.get() - firstByteAtNs.get())
-                assertTrue(elapsedMs in 2800..4500, "Expected the tunnel after the ~3s total deadline, took ${elapsedMs}ms")
+                assertTrue(seen.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS), "tunnel must start")
+                assertTrue(sent < header.size, "Expected the tunnel before the last header byte was sent, sent=$sent")
+                val elapsedMs = TimeUnit.NANOSECONDS.toMillis(upstreamSawNs.get() - startedAtNs.get())
+                assertTrue(elapsedMs >= 3000, "Expected the tunnel no earlier than the 3s total deadline, took ${elapsedMs}ms")
             }
         } finally {
             proxy.stop()
@@ -815,18 +827,23 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 15000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun peekTimeoutReplaysAlreadyReadBytesInOrder() {
         val received = ByteArrayOutputStream()
         val latch = CountDownLatch(1)
+        val part1AtUpstream = CountDownLatch(1)
         val echoServer = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         val t = Thread {
             runCatching {
                 echoServer.accept().use { s ->
-                    val data = s.getInputStream().readNBytes(10)
-                    received.write(data)
+                    // The proxy forwards part 1 only after its peek timed out, so its arrival is the timeout signal.
+                    val first = s.getInputStream().readNBytes(3)
+                    received.write(first)
+                    part1AtUpstream.countDown()
+                    val rest = s.getInputStream().readNBytes(7)
+                    received.write(rest)
                     s.getOutputStream().apply {
-                        write(data)
+                        write(first + rest)
                         flush()
                     }
                     latch.countDown()
@@ -838,7 +855,7 @@ class ProxyServerTest {
         val port = proxy.start(0)
         try {
             Socket("127.0.0.1", port).use { s ->
-                s.soTimeout = 6000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 out.write("CONNECT 127.0.0.1:${echoServer.localPort} HTTP/1.1\r\n\r\n".toByteArray())
@@ -850,11 +867,11 @@ class ProxyServerTest {
                 val part2 = byteArrayOf(0x00, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05)
                 out.write(part1)
                 out.flush()
-                Thread.sleep(3300)
+                assertTrue(part1AtUpstream.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS), "peek must time out and replay part 1")
                 out.write(part2)
                 out.flush()
 
-                assertTrue(latch.await(5, TimeUnit.SECONDS))
+                assertTrue(latch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
                 val expected = part1 + part2
                 assertContentEquals(expected, received.toByteArray())
                 assertContentEquals(expected, inp.readNBytes(10))
@@ -866,7 +883,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun upstreamFailureCounterIncrementsForInterceptedGameHost() {
         val gameHost = CaptureNames.GAME_HOST
         val mitmCerts = SingleUseCa.issue(gameHost)
@@ -895,7 +912,7 @@ class ProxyServerTest {
         val proxyPort = proxy.start(0)
         try {
             val raw = Socket("127.0.0.1", proxyPort)
-            raw.soTimeout = 3000
+            raw.soTimeout = HANG_GUARD_MS
             raw.getOutputStream().apply {
                 write("CONNECT 127.0.0.1:${tlsDropServer.localPort} HTTP/1.1\r\n\r\n".toByteArray())
                 flush()
@@ -908,7 +925,7 @@ class ProxyServerTest {
             }
             tlsClient.startHandshake()
 
-            assertTrue(failureLatch.await(3, TimeUnit.SECONDS))
+            assertTrue(failureLatch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
             assertEquals(listOf(gameHost), failedHosts.toList())
             assertEquals(0, nonGameFailed.get())
             runCatching { tlsClient.close() }
@@ -919,7 +936,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun snapshotPersistsThroughTlsHandshakeAfterContextsClearedBeforeFirstRequest() {
         val gameHost = CaptureNames.JP_HOST
         val upstreamCerts = SingleUseCa.issue(gameHost)
@@ -977,7 +994,7 @@ class ProxyServerTest {
         val proxyPort = proxy.start(0)
         try {
             val raw = Socket("127.0.0.1", proxyPort)
-            raw.soTimeout = 5000
+            raw.soTimeout = HANG_GUARD_MS
             raw.getOutputStream().apply {
                 write("CONNECT 127.0.0.1:${mockServer.localPort} HTTP/1.1\r\n\r\n".toByteArray())
                 flush()
@@ -1024,60 +1041,64 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun maxConnectionsCapReleasesSlotWhenConnectionCloses() {
-        val entered = AtomicInteger(0)
+        // The pool may run the handler of the second connection first, so each handler is held by the
+        // client port of the connection it serves, not by the order in which the hooks are entered.
+        val firstPort = AtomicInteger(0)
+        val secondPort = AtomicInteger(0)
         val twoHeld = CountDownLatch(2)
         val releaseOne = CountDownLatch(1)
         val releaseSecond = CountDownLatch(1)
+        val slotReleased = CountDownLatch(1)
         val proxy = ProxyServer(
             emptyMap(),
             ProxyOptions(socks5 = true, ipSniff = true, maxConnections = 2),
         )
-        proxy.handleHookForTesting = {
-            when (entered.incrementAndGet()) {
-                1 -> {
+        proxy.onConnectionSlotReleasedForTesting = { slotReleased.countDown() }
+        proxy.handleHookForTesting = { client ->
+            when (client.port) {
+                firstPort.get() -> {
                     twoHeld.countDown()
-                    releaseOne.await(5, TimeUnit.SECONDS)
+                    releaseOne.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS)
                 }
-                2 -> {
+                secondPort.get() -> {
                     twoHeld.countDown()
-                    releaseSecond.await(5, TimeUnit.SECONDS)
+                    releaseSecond.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS)
                 }
             }
         }
         val port = proxy.start(0)
-        val s1 = Socket("127.0.0.1", port)
-        val s2 = Socket("127.0.0.1", port)
+        // Bound before connecting, so the ports are known before any handler can look at them.
+        val s1 = Socket().apply { bind(InetSocketAddress("127.0.0.1", 0)) }
+        val s2 = Socket().apply { bind(InetSocketAddress("127.0.0.1", 0)) }
+        firstPort.set(s1.localPort)
+        secondPort.set(s2.localPort)
+        s1.connect(InetSocketAddress("127.0.0.1", port))
+        s2.connect(InetSocketAddress("127.0.0.1", port))
         try {
-            assertTrue(twoHeld.await(3, TimeUnit.SECONDS))
+            assertTrue(twoHeld.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
             Socket("127.0.0.1", port).use { rejected ->
-                rejected.soTimeout = 2000
-                assertEquals(-1, runCatching { rejected.getInputStream().read() }.getOrDefault(-1))
+                rejected.soTimeout = HANG_GUARD_MS
+                assertEquals(-1, readEofOrReset(rejected.getInputStream()))
             }
 
             releaseOne.countDown()
             runCatching { s1.close() }
+            assertTrue(
+                slotReleased.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS),
+                "Expected the first handler to release its slot after its client closed",
+            )
 
-            var accepted = false
-            val deadlineNs = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
-            while (System.nanoTime() < deadlineNs && !accepted) {
-                Socket("127.0.0.1", port).use { candidate ->
-                    candidate.soTimeout = 1000
-                    runCatching {
-                        candidate.getOutputStream().apply {
-                            write("GET / HTTP/1.1\r\n\r\n".toByteArray())
-                            flush()
-                        }
-                        val resp = readUntilBlankLine(candidate.getInputStream())
-                        if (resp.startsWith("HTTP/1.1 501")) {
-                            accepted = true
-                        }
-                    }
+            Socket("127.0.0.1", port).use { candidate ->
+                candidate.soTimeout = HANG_GUARD_MS
+                candidate.getOutputStream().apply {
+                    write("GET / HTTP/1.1\r\n\r\n".toByteArray())
+                    flush()
                 }
-                if (!accepted) Thread.sleep(20)
+                val resp = readUntilBlankLine(candidate.getInputStream())
+                assertTrue(resp.startsWith("HTTP/1.1 501"), "Expected new connection to be accepted after slot was released, got: $resp")
             }
-            assertTrue(accepted, "Expected new connection to be accepted after slot was released")
         } finally {
             releaseOne.countDown()
             releaseSecond.countDown()
@@ -1087,7 +1108,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun transparentModeInterceptsGameHostSniAndCapturesResponse() {
         val gameHost = CaptureNames.JP_HOST
         val mitmCerts = SingleUseCa.issue(gameHost)
@@ -1140,7 +1161,7 @@ class ProxyServerTest {
         val proxyPort = proxy.start(0)
         try {
             val raw = Socket("127.0.0.1", proxyPort)
-            raw.soTimeout = 5000
+            raw.soTimeout = HANG_GUARD_MS
             val tlsClient = mitmClientCtx.socketFactory.createSocket(raw, gameHost, 443, true) as SSLSocket
             tlsClient.sslParameters = tlsClient.sslParameters.apply {
                 serverNames = listOf(SNIHostName(gameHost))
@@ -1167,7 +1188,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun transparentModeBlindTunnelsNonGameHostSniAndCountsNonGameUpstreamFailure() {
         val nonGameHost = "login.netmarble.com"
         val upstreamCerts = SingleUseCa.issue(nonGameHost)
@@ -1226,7 +1247,7 @@ class ProxyServerTest {
         try {
             // 1. Non-game SNI blind tunnel succeeds end-to-end with upstream's own TLS certificate
             val raw = Socket("127.0.0.1", proxyPort)
-            raw.soTimeout = 5000
+            raw.soTimeout = HANG_GUARD_MS
             val tlsClient = upstreamClientCtx.socketFactory.createSocket(raw, nonGameHost, 443, true) as SSLSocket
             tlsClient.sslParameters = tlsClient.sslParameters.apply {
                 serverNames = listOf(SNIHostName(nonGameHost))
@@ -1247,7 +1268,7 @@ class ProxyServerTest {
 
             // 2. Non-game SNI blind tunnel failure increments nonGameUpstreamFailures, NOT gameUpstreamFailures
             val raw2 = Socket("127.0.0.1", proxyPort)
-            raw2.soTimeout = 5000
+            raw2.soTimeout = HANG_GUARD_MS
             val tlsClient2 = upstreamClientCtx.socketFactory.createSocket(raw2, "dead.example.com", 443, true) as SSLSocket
             tlsClient2.sslParameters = tlsClient2.sslParameters.apply {
                 serverNames = listOf(SNIHostName("dead.example.com"))
@@ -1255,7 +1276,7 @@ class ProxyServerTest {
             runCatching { tlsClient2.startHandshake() }
             runCatching { tlsClient2.close() }
 
-            assertTrue(nonGameFailLatch.await(3, TimeUnit.SECONDS))
+            assertTrue(nonGameFailLatch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
             assertEquals(1, nonGameUpstreamFailures.get())
             assertEquals(0, gameUpstreamFailures.get())
             assertEquals(0, unexpectedCount.get())
@@ -1266,7 +1287,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun transparentModeClosesAndCountsNoSniOrNonTlsConnections() {
         val unexpectedCount = AtomicInteger(0)
         val latch = CountDownLatch(2)
@@ -1282,17 +1303,17 @@ class ProxyServerTest {
         try {
             // 1. Plain non-TLS HTTP bytes -> closed and counted as unexpected
             Socket("127.0.0.1", proxyPort).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 s.getOutputStream().apply {
                     write("GET / HTTP/1.1\r\n\r\n".toByteArray())
                     flush()
                 }
-                assertEquals(-1, runCatching { s.getInputStream().read() }.getOrDefault(-1))
+                assertEquals(-1, readEofOrReset(s.getInputStream()))
             }
 
             // 2. TLS ClientHello without SNI extension -> closed and counted as unexpected
             val raw = Socket("127.0.0.1", proxyPort)
-            raw.soTimeout = 3000
+            raw.soTimeout = HANG_GUARD_MS
             val tlsNoSni = SSLContext.getDefault().socketFactory.createSocket(raw, "127.0.0.1", proxyPort, true) as SSLSocket
             tlsNoSni.sslParameters = tlsNoSni.sslParameters.apply {
                 serverNames = emptyList()
@@ -1300,14 +1321,14 @@ class ProxyServerTest {
             runCatching { tlsNoSni.startHandshake() }
             runCatching { tlsNoSni.close() }
 
-            assertTrue(latch.await(3, TimeUnit.SECONDS))
+            assertTrue(latch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
             assertEquals(2, unexpectedCount.get())
         } finally {
             proxy.stop()
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun ipv6LoopbackListenerAcceptsConnectionsOnColonColonOne() {
         val unexpectedCount = AtomicInteger(0)
         val latch = CountDownLatch(1)
@@ -1325,22 +1346,22 @@ class ProxyServerTest {
                 return
             }
             Socket().use { s ->
-                s.connect(InetSocketAddress(InetAddress.getByName("::1"), port), 3000)
-                s.soTimeout = 3000
+                s.connect(InetSocketAddress(InetAddress.getByName("::1"), port), HANG_GUARD_MS)
+                s.soTimeout = HANG_GUARD_MS
                 s.getOutputStream().apply {
                     write("PLAIN\r\n".toByteArray())
                     flush()
                 }
-                assertEquals(-1, runCatching { s.getInputStream().read() }.getOrDefault(-1))
+                assertEquals(-1, readEofOrReset(s.getInputStream()))
             }
-            assertTrue(latch.await(3, TimeUnit.SECONDS))
+            assertTrue(latch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
             assertEquals(1, unexpectedCount.get())
         } finally {
             proxy.stop()
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun socks5IpTargetRefusedRepliesFailureBeforeSuccessAndCountsNonGame() {
         val deadPort = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val gameFailures = AtomicInteger(0)
@@ -1358,7 +1379,7 @@ class ProxyServerTest {
         val proxyPort = proxy.start(0)
         try {
             Socket("127.0.0.1", proxyPort).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 out.write(byteArrayOf(0x05, 0x01, 0x00))
@@ -1386,18 +1407,18 @@ class ProxyServerTest {
                 assertEquals(Socks5.VERSION, reply[0])
                 assertTrue(reply[1] != Socks5.REP_SUCCEEDED, "Expected non-zero SOCKS5 REP, got ${reply[1]}")
                 assertEquals(Socks5.REP_CONNECTION_REFUSED, reply[1])
-                assertEquals(-1, runCatching { inp.read() }.getOrDefault(-1))
+                assertEquals(-1, readEofOrReset(inp))
             }
-            assertTrue(nonGameLatch.await(3, TimeUnit.SECONDS))
+            assertTrue(nonGameLatch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
             assertEquals(listOf("127.0.0.1"), nonGameFailedHosts.toList())
             assertEquals(0, gameFailures.get())
-            assertTrue(proxy.awaitOpenConnections(2000))
+            assertTrue(proxy.awaitOpenConnections(HANG_GUARD_MS.toLong()))
         } finally {
             proxy.stop()
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun socks5IpTargetTimeoutOrUnreachableRepliesHostOrNetworkUnreachable() {
         val gameFailures = AtomicInteger(0)
         val nonGameFailedHosts = CopyOnWriteArrayList<String>()
@@ -1420,7 +1441,7 @@ class ProxyServerTest {
         val proxyPort = proxy.start(0)
         try {
             Socket("127.0.0.1", proxyPort).use { s ->
-                s.soTimeout = 5000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 out.write(byteArrayOf(0x05, 0x01, 0x00))
@@ -1438,18 +1459,18 @@ class ProxyServerTest {
                     reply[1] == Socks5.REP_HOST_UNREACHABLE || reply[1] == Socks5.REP_NETWORK_UNREACHABLE,
                     "Expected host/network unreachable REP, got ${reply[1]}"
                 )
-                assertEquals(-1, runCatching { inp.read() }.getOrDefault(-1))
+                assertEquals(-1, readEofOrReset(inp))
             }
-            assertTrue(nonGameLatch.await(3, TimeUnit.SECONDS))
+            assertTrue(nonGameLatch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
             assertEquals(listOf("2001:db8:0:0:0:0:0:1"), nonGameFailedHosts.toList())
             assertEquals(0, gameFailures.get())
-            assertTrue(proxy.awaitOpenConnections(2000))
+            assertTrue(proxy.awaitOpenConnections(HANG_GUARD_MS.toLong()))
         } finally {
             proxy.stop()
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun httpConnectIpTargetRefusedReturns502Without200() {
         val deadPort = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val gameFailures = AtomicInteger(0)
@@ -1467,7 +1488,7 @@ class ProxyServerTest {
         val proxyPort = proxy.start(0)
         try {
             Socket("127.0.0.1", proxyPort).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 out.write("CONNECT 127.0.0.1:$deadPort HTTP/1.1\r\nHost: 127.0.0.1:$deadPort\r\n\r\n".toByteArray())
@@ -1475,18 +1496,18 @@ class ProxyServerTest {
 
                 val resp = readUntilBlankLine(inp)
                 assertTrue(resp.startsWith("HTTP/1.1 502"), "Expected 502 response, got: $resp")
-                assertEquals(-1, runCatching { inp.read() }.getOrDefault(-1))
+                assertEquals(-1, readEofOrReset(inp))
             }
-            assertTrue(nonGameLatch.await(3, TimeUnit.SECONDS))
+            assertTrue(nonGameLatch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
             assertEquals(listOf("127.0.0.1"), nonGameFailedHosts.toList())
             assertEquals(0, gameFailures.get())
-            assertTrue(proxy.awaitOpenConnections(2000))
+            assertTrue(proxy.awaitOpenConnections(HANG_GUARD_MS.toLong()))
         } finally {
             proxy.stop()
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun socks5IpTargetWithGameSniInterceptsAndAcceptsSingleUpstreamConnection() {
         val gameHost = CaptureNames.JP_HOST
         val upstreamCerts = SingleUseCa.issue(gameHost)
@@ -1543,7 +1564,7 @@ class ProxyServerTest {
         val proxyPort = proxy.start(0)
         try {
             val raw = Socket("127.0.0.1", proxyPort)
-            raw.soTimeout = 5000
+            raw.soTimeout = HANG_GUARD_MS
             val out = raw.getOutputStream()
             val inp = raw.getInputStream()
             out.write(byteArrayOf(0x05, 0x01, 0x00))
@@ -1570,7 +1591,7 @@ class ProxyServerTest {
             assertEquals(200, head.status)
             val body = reader.copyBody(head, ByteArrayOutputStream(), isResponse = true, requestMethod = "GET")
             assertTrue(String(body.payload ?: ByteArray(0)).contains("login/top"))
-            assertTrue(capturedLatch.await(3, TimeUnit.SECONDS))
+            assertTrue(capturedLatch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
             assertEquals(listOf("https://$gameHost/login/top"), capturedTargets.toList())
             assertEquals(1, upstreamAcceptCount.get())
             tlsClient.close()
@@ -1581,7 +1602,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun socks5IpTargetWithNonGameSniTunnelsPeekedClientHelloAndDataWithSingleUpstreamConnection() {
         val gameHost = CaptureNames.JP_HOST
         val nonGameHost = "example.com"
@@ -1631,7 +1652,7 @@ class ProxyServerTest {
         val proxyPort = proxy.start(0)
         try {
             val raw = Socket("127.0.0.1", proxyPort)
-            raw.soTimeout = 5000
+            raw.soTimeout = HANG_GUARD_MS
             val out = raw.getOutputStream()
             val inp = raw.getInputStream()
             out.write(byteArrayOf(0x05, 0x01, 0x00))
@@ -1669,7 +1690,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun hostnameTargetRepliesOnlyAfterUpstreamConnect() {
         val echoServer = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         val echoThread = Thread {
@@ -1695,7 +1716,7 @@ class ProxyServerTest {
             transparentUpstreamOverrideForTesting = { host, _ ->
                 if (host == "delayed.example.com") {
                     connectEntered.countDown()
-                    releaseConnect.await(5, TimeUnit.SECONDS)
+                    releaseConnect.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS)
                     InetSocketAddress("127.0.0.1", echoServer.localPort)
                 } else {
                     InetSocketAddress("127.0.0.1", deadPort)
@@ -1711,14 +1732,14 @@ class ProxyServerTest {
                 out.write("CONNECT delayed.example.com:443 HTTP/1.1\r\nHost: delayed.example.com:443\r\n\r\n".toByteArray())
                 out.flush()
 
-                assertTrue(connectEntered.await(3, TimeUnit.SECONDS))
+                assertTrue(connectEntered.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
                 s.soTimeout = 150
                 assertFailsWith<java.net.SocketTimeoutException> {
                     inp.read()
                 }
 
                 releaseConnect.countDown()
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 val resp = readUntilBlankLine(inp)
                 assertTrue(resp.startsWith("HTTP/1.1 200"), "Expected 200 after connect, got: $resp")
 
@@ -1729,7 +1750,7 @@ class ProxyServerTest {
 
             // Hostname HTTP CONNECT to dead upstream closes without sending 200.
             Socket("127.0.0.1", proxyPort).use { s ->
-                s.soTimeout = 3000
+                s.soTimeout = HANG_GUARD_MS
                 s.getOutputStream().apply {
                     write("CONNECT dead.example.com:443 HTTP/1.1\r\nHost: dead.example.com:443\r\n\r\n".toByteArray())
                     flush()
@@ -1744,7 +1765,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun secondPumpThreadWithClosedSocketsEndsQuietlyWithoutUncaughtException() {
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         val uncaught = AtomicReference<Throwable?>(null)
@@ -1757,7 +1778,7 @@ class ProxyServerTest {
             val closedUp = Socket().apply { close() }
             val closedClient = Socket().apply { close() }
             val tBothClosed = proxy.startPumpThread(closedUp, closedClient, 0L, AtomicLong(0))
-            tBothClosed.join(5000)
+            tBothClosed.join(HANG_GUARD_MS.toLong())
             assertFalse(tBothClosed.isAlive)
             assertNull(uncaught.get())
             assertTrue(closedUp.isClosed)
@@ -1768,7 +1789,7 @@ class ProxyServerTest {
             accepted += server.accept()
             val closedClient2 = Socket().apply { close() }
             val tClientClosed = proxy.startPumpThread(openUp, closedClient2, 0L, AtomicLong(0))
-            tClientClosed.join(5000)
+            tClientClosed.join(HANG_GUARD_MS.toLong())
             assertFalse(tClientClosed.isAlive)
             assertNull(uncaught.get())
             assertTrue(openUp.isClosed)
@@ -1779,7 +1800,7 @@ class ProxyServerTest {
             val openClient = Socket("127.0.0.1", server.localPort)
             accepted += server.accept()
             val tUpClosed = proxy.startPumpThread(closedUp3, openClient, 0L, AtomicLong(0))
-            tUpClosed.join(5000)
+            tUpClosed.join(HANG_GUARD_MS.toLong())
             assertFalse(tUpClosed.isAlive)
             assertNull(uncaught.get())
             assertTrue(closedUp3.isClosed)
@@ -1792,7 +1813,7 @@ class ProxyServerTest {
         }
     }
 
-    @Test(timeout = 10000)
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun acceptLoopCatchesNonIoExceptionStopsAcceptingAndLeavesNoUncaughtException() {
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         val uncaught = AtomicReference<Throwable?>(null)
@@ -1807,7 +1828,7 @@ class ProxyServerTest {
             proxy.start(0)
             assertTrue(proxy.isAccepting)
             val t = proxy.startAcceptThread(failingSocket, "test-accept-failure")
-            t.join(5000)
+            t.join(HANG_GUARD_MS.toLong())
             assertFalse(t.isAlive)
             assertNull(uncaught.get())
             assertFalse(proxy.isAccepting)
@@ -1817,6 +1838,14 @@ class ProxyServerTest {
             proxy.stop()
         }
     }
+
+    // A closed peer is EOF, or a reset when it closed with unread data; a read timeout propagates.
+    private fun readEofOrReset(input: java.io.InputStream): Int =
+        try {
+            input.read()
+        } catch (_: java.net.SocketException) {
+            -1
+        }
 
     private fun readUntilBlankLine(input: java.io.InputStream): String {
         val sb = StringBuilder()
