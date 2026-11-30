@@ -94,6 +94,7 @@ fn observation(crop: Crop, text: &str, confidence: f32) -> Observation {
         char_confidences: text.chars().map(|_| confidence).collect(),
         crop_size: crop.size(),
         featureless: false,
+        ink_runs: Vec::new(),
     }
 }
 
@@ -190,16 +191,19 @@ fn parse_gain_names_only_the_digits() {
 
 #[test]
 fn every_level_is_read_and_others_are_refused() {
-    for level in 1..=99u8 {
+    for level in 2..=99u8 {
         assert_eq!(
             decided(Crop::Level, &level.to_string(), 0.99),
             Value::Level(level)
         );
     }
-    assert_eq!(
-        decided(Crop::Level, "0", 0.99),
-        Value::Unknown(Reason::Range)
-    );
+    for text in ["0", "1"] {
+        assert_eq!(
+            decided(Crop::Level, text, 0.99),
+            Value::Unknown(Reason::Range),
+            "{text}"
+        );
+    }
     for text in ["07", "100", "1 0", "—7", "A", "+7"] {
         assert_eq!(
             decided(Crop::Level, text, 0.99),
@@ -417,7 +421,8 @@ fn the_defaults_are_pinned() {
     );
     assert_eq!(GAIN_CHARACTERS, "+(),0123456789 ");
     assert_eq!(LEVEL_CHARACTERS, "0123456789");
-    assert_eq!(LEVELS, 1..=99);
+    assert_eq!(LEVELS, 2..=99);
+    assert_eq!(MIN_CUT_PLUS_GAP, 10);
 }
 
 #[test]
@@ -451,8 +456,87 @@ fn names_are_distinct() {
     let reasons: Vec<&str> = Reason::ALL.iter().map(|r| r.name()).collect();
     assert_eq!(
         reasons,
-        vec!["blank", "low_confidence", "format", "range", "crop_size"]
+        vec![
+            "blank",
+            "low_confidence",
+            "format",
+            "range",
+            "crop_size",
+            "truncated"
+        ]
     );
     let crops: Vec<&str> = Crop::ALL.iter().map(|c| c.name()).collect();
     assert_eq!(crops, vec!["gain", "level"]);
+}
+
+fn gain_with_runs(text: &str, runs: Vec<(usize, usize)>) -> Value {
+    let mut seen = observation(Crop::Gain, text, 0.99);
+    seen.ink_runs = runs;
+    decide(seen, Crop::Gain, &BondConfig::default()).value
+}
+
+#[test]
+fn a_gain_whose_ink_runs_into_a_side_is_truncated() {
+    // Ink in the last column: the right side runs on.
+    assert_eq!(
+        gain_with_runs("+25(+6)", vec![(60, 70), (80, 214)]),
+        Value::Unknown(Reason::Truncated)
+    );
+    assert_eq!(
+        gain_with_runs("+25(+6)", vec![(60, 70), (80, 213)]),
+        gain(25, 6)
+    );
+    // No `+` read: the left side must be a cut-off `+`, at the edge and a wide gap before the base.
+    assert_eq!(
+        gain_with_runs("1,098(+263)", vec![(0, 7), (26, 200)]),
+        gain(1098, 263)
+    );
+    assert_eq!(
+        gain_with_runs("1,098(+263)", vec![(1, 7), (18, 200)]),
+        gain(1098, 263)
+    );
+    for runs in [
+        vec![(0, 7), (16, 200)],
+        vec![(2, 7), (26, 200)],
+        vec![(3, 17), (19, 140)],
+        vec![(0, 200)],
+    ] {
+        assert_eq!(
+            gain_with_runs("830(+2,708)", runs.clone()),
+            Value::Unknown(Reason::Truncated),
+            "{runs:?}"
+        );
+    }
+    // A read `+` keeps the left side.
+    assert_eq!(
+        gain_with_runs("+830(+2,708)", vec![(3, 17), (19, 140)]),
+        gain(830, 2708)
+    );
+}
+
+#[test]
+fn ink_runs_follow_the_app_s_ink_bounds() {
+    let (w, h) = (40, 20);
+    let mut pixels = vec![10u8; w * h];
+    for y in 4..16 {
+        for x in (0..3).chain(10..14).chain(37..40) {
+            pixels[y * w + x] = 200;
+        }
+    }
+    let image = GrayImage::new(w, h, pixels).unwrap();
+    assert_eq!(ink_runs(&image), vec![(0, 2), (10, 13), (37, 39)]);
+    assert!(ink_runs(&GrayImage::new(w, h, vec![10; w * h]).unwrap()).is_empty());
+}
+
+#[test]
+fn a_level_crop_has_no_ink_runs_and_is_never_truncated() {
+    let read = read_with(
+        &mut recognizer(Scripted::text("12", 0.99)),
+        Crop::Level,
+        &BondConfig::default(),
+        &image(Crop::Level),
+    )
+    .unwrap();
+    assert!(read.observation.ink_runs.is_empty());
+    assert_eq!(read.value, Value::Level(12));
 }
