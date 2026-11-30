@@ -2,7 +2,9 @@ package io.github.fate_grand_automata.sensing
 
 import android.content.Context
 import io.github.fate_grand_automata.BuildConfig
+import io.github.fate_grand_automata.scripts.modules.NoNpTurnsEngine
 import io.github.fate_grand_automata.scripts.modules.NoSkillLevelEngine
+import io.github.fate_grand_automata.scripts.modules.NpTurnsEngine
 import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.NoSupportNpLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.NoSupportScoreEngine
@@ -43,3 +45,11 @@ fun supportNpLevelEngineFor(scoreEngine: SupportScoreEngine): SupportNpLevelEngi
  */
 fun skillLevelEngineFor(scoreEngine: SupportScoreEngine): SkillLevelEngine =
     scoreEngine as? SkillLevelEngine ?: NoSkillLevelEngine
+
+/**
+ * The NP type change banner's turns digit is read on the score engine's model too, so the run's score engine
+ * is its NP change turns engine when it can read one ([RustSupportScoreEngine]); every other engine gives
+ * [NoNpTurnsEngine]. It exists exactly when the score engine does and closes with it, as the NP level engine.
+ */
+fun npTurnsEngineFor(scoreEngine: SupportScoreEngine): NpTurnsEngine =
+    scoreEngine as? NpTurnsEngine ?: NoNpTurnsEngine

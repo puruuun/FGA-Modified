@@ -19,6 +19,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertNull
 import io.github.fate_grand_automata.scripts.modules.EngineSkillField
 import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
+import io.github.fate_grand_automata.scripts.modules.EngineTurnsField
+import io.github.fate_grand_automata.scripts.modules.EngineTurnsUnknownReason
+import io.github.fate_grand_automata.scripts.modules.NoNpTurnsEngine
 import io.github.fate_grand_automata.scripts.modules.NoSkillLevelEngine
 import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
 import org.junit.Test
@@ -103,6 +106,7 @@ class SupportScoreEngineBindingTest {
         assertIs<RustSupportScoreEngine>(scoreEngine)
         assertSame<Any>(scoreEngine, ScriptsModule.provideSupportNpLevelEngine(scoreEngine))
         assertSame<Any>(scoreEngine, ScriptsModule.provideSkillLevelEngine(scoreEngine))
+        assertSame<Any>(scoreEngine, ScriptsModule.provideNpTurnsEngine(scoreEngine))
         scoreEngine.close()
     }
 
@@ -114,6 +118,8 @@ class SupportScoreEngineBindingTest {
         assertSame(NoSupportNpLevelEngine, ScriptsModule.provideSupportNpLevelEngine(noNpLevels))
         assertSame(NoSkillLevelEngine, ScriptsModule.provideSkillLevelEngine(scoreEngine))
         assertSame(NoSkillLevelEngine, ScriptsModule.provideSkillLevelEngine(noNpLevels))
+        assertSame(NoNpTurnsEngine, ScriptsModule.provideNpTurnsEngine(scoreEngine))
+        assertSame(NoNpTurnsEngine, ScriptsModule.provideNpTurnsEngine(noNpLevels))
     }
 
     @Test fun `the flag the providers get is the build's`() {
@@ -129,6 +135,7 @@ class SupportScoreEngineBindingTest {
         val scoreEngine = ScriptsModule.provideSupportScoreEngine(context, ExitManager(), nativeReader = true)
         val npEngine = ScriptsModule.provideSupportNpLevelEngine(scoreEngine)
         val skillEngine = ScriptsModule.provideSkillLevelEngine(scoreEngine)
+        val turnsEngine = ScriptsModule.provideNpTurnsEngine(scoreEngine)
         val closes = AtomicInteger()
         val counted = object : SupportScoreEngine by scoreEngine {
             override fun close() {
@@ -150,6 +157,9 @@ class SupportScoreEngineBindingTest {
         val skill = skillEngine.readSkillLevel(unusedPattern, SkillLevelCrop.SkillPanel)
         assertEquals(EngineSkillField.Unknown(EngineSkillUnknownReason.Unavailable), skill.field)
         assertEquals(RustSupportScoreEngine.CLOSED, skill.detail)
+        val turns = turnsEngine.readNpTurns(unusedPattern)
+        assertEquals(EngineTurnsField.Unknown(EngineTurnsUnknownReason.Unavailable), turns.field)
+        assertEquals(RustSupportScoreEngine.CLOSED, turns.detail)
         assertNull(scoreEngine.loadTime)
     }
 

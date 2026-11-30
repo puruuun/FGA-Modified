@@ -62,6 +62,16 @@ class SkillLevelWireTest {
         assertEquals("not loaded", read.detail)
     }
 
+    @Test fun `an NP change turns reply is an engine error for the skill level parser`() {
+        for (reply in listOf(NpTurnsWireTest.GOLDEN_TURNS, NpTurnsWireTest.GOLDEN_TURNS_UNKNOWN)) {
+            for (kind in SkillLevelCrop.entries) {
+                val read = SkillLevelWire.decode(reply, kind, 0.milliseconds)
+                assertEquals(EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError), read.field, "${reply.toList()} as $kind")
+                assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
+            }
+        }
+    }
+
     @Test fun `anything off the layout is an engine error, never a level`() {
         isEngineError(null)
         isEngineError(IntArray(0))

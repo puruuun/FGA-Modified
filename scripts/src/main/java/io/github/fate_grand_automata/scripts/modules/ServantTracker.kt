@@ -22,11 +22,18 @@ class ServantTracker(
     api: IFgoAutomataApi,
     battleConfig: IBattleConfig,
     ocr: OcrService?,
-    chainShown: Boolean
+    chainShown: Boolean,
+    npTurnsEngine: NpTurnsEngine = NoNpTurnsEngine,
+    npTurnsRecorder: NpTurnsEngineRecorder = NpTurnsEngineRecorder.off(api),
 ) : IFgoAutomataApi by api, AutoCloseable {
     @Inject
-    constructor(api: IFgoAutomataApi, battleConfig: IBattleConfig, ocr: OcrService) :
-        this(api, battleConfig, ocr, ChainPriorityAvailability.SHOWN)
+    constructor(
+        api: IFgoAutomataApi,
+        battleConfig: IBattleConfig,
+        ocr: OcrService,
+        npTurnsEngine: NpTurnsEngine,
+        npTurnsRecorder: NpTurnsEngineRecorder,
+    ) : this(api, battleConfig, ocr, ChainPriorityAvailability.SHOWN, npTurnsEngine, npTurnsRecorder)
 
     /** Without OCR, for tests that never read the NP type banner. */
     constructor(api: IFgoAutomataApi, battleConfig: IBattleConfig) :
@@ -48,7 +55,7 @@ class ServantTracker(
     val readsNpCardTypes: Boolean = faceCardCheck.enabled &&
         FaceCardCheckPolicy.usesChainPriority(FaceCardCheckPolicy.Input.of(battleConfig, chainShown))
 
-    private val npReader = NpCardTypeReader(api, ocr)
+    private val npReader = NpCardTypeReader(api, ocr, npTurnsEngine, npTurnsRecorder)
 
     /**
      * Servants like Melusine and Ptolemaios change their NP type when they transform with their skill,

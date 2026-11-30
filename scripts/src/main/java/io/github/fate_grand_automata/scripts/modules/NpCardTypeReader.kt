@@ -12,14 +12,21 @@ import io.github.lib_automata.TextLineOcrOptions
  * Reads the NP card type in a Servant's details dialog (INFO tab) and the remaining-turns digit of the banner
  * that covers it after a type-changing skill, and matches face cards with NP card portraits. Shared by
  * [ServantTracker] and the `npType` device QA suite.
+ *
+ * The banner digit is first given to the Rust engine ([NpTurnsEngine]); a number from it is the answer. Whenever
+ * the engine gives none, the crop is read with Tesseract exactly as without an engine; the two are never mixed
+ * (design 0026, D-1). An unavailable engine is not asked and no crop is cut for it.
  */
 class NpCardTypeReader(
     api: IFgoAutomataApi,
-    private val ocr: OcrService?
+    private val ocr: OcrService?,
+    private val engine: NpTurnsEngine = NoNpTurnsEngine,
+    private val recorder: NpTurnsEngineRecorder = NpTurnsEngineRecorder.off(api),
 ) : IFgoAutomataApi by api {
     data class Reading(val type: CardTypeEnum?, val scores: Map<CardTypeEnum, Double>)
 
-    data class TurnsReading(val text: String, val turns: Int?)
+    /** [text] is the text of the reader that answered: the engine's when [answeredByEngine], else Tesseract's. */
+    data class TurnsReading(val text: String, val turns: Int?, val answeredByEngine: Boolean = false)
 
     // Loaded on the first read, so a run without Chain Priority never loads them.
     private val templates by lazy {
@@ -53,16 +60,41 @@ class NpCardTypeReader(
             it.findBestMatch(face, 0.0)?.score ?: 0.0
         }
 
-    /** The banner's remaining turns, or null without OCR. A text that is not a single positive number gives null turns. */
+    /**
+     * The banner's remaining turns: the engine's number, else Tesseract's read, or null when the engine gave none and
+     * there is no OCR. A Tesseract text that is not a single positive number gives null turns.
+     */
     fun readChangeTurns(): TurnsReading? {
-        val ocr = ocr ?: return null
-        val text = locations.battle.servantNpChangeTurnsRegion.getPattern("NP change turns").use { pattern ->
-            ocr.detectTextLine(pattern, TURN_DIGIT_OCR).text
+        val region = locations.battle.servantNpChangeTurnsRegion
+        val started = System.nanoTime()
+        val recording = recorder.enabled
+        val why = engine.unavailableReason
+        // The engine's crop is cut only when the engine or the record needs it.
+        val crop: Pattern? = if (why == null || recording) region.getPattern(ENGINE_TAG) else null
+        try {
+            val engineRead = if (why == null && crop != null) engine.readNpTurns(crop) else null
+            engineRead?.field?.turnsOrNull?.let { turns ->
+                if (recording) recorder.record(region, crop, engineRead, null, null, turns, true, started)
+                return TurnsReading(engineRead.text, turns, answeredByEngine = true)
+            }
+            val ocr = ocr ?: run {
+                if (recording) recorder.record(region, crop, engineRead, why, null, null, false, started)
+                return null
+            }
+            val text = region.getPattern("NP change turns").use { pattern ->
+                ocr.detectTextLine(pattern, TURN_DIGIT_OCR).text
+            }
+            val turns = parseNpChangeTurns(text)
+            if (recording) recorder.record(region, crop, engineRead, why, text, turns, false, started)
+            return TurnsReading(text, turns)
+        } finally {
+            crop?.close()
         }
-        return TurnsReading(text, parseNpChangeTurns(text))
     }
 
     companion object {
+        const val ENGINE_TAG = "np_turns_engine"
+
         /**
          * Equal to upstream's `detectText(upscale = true)` for this digit (#2087): the 720p crop enlarged 2x with
          * INTER_CUBIC, then thresholded at 0.5. Not tuned on our captures; only the planner's device run of the

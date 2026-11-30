@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.sensing
 
 import io.github.fate_grand_automata.scripts.modules.EngineSkillField
 import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
+import io.github.fate_grand_automata.scripts.modules.EngineTurnsField
+import io.github.fate_grand_automata.scripts.modules.EngineTurnsUnknownReason
 import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
 import io.github.fate_grand_automata.scripts.supportSelection.EngineField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
@@ -98,6 +100,14 @@ class RustSupportScoreEngineTest {
         override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? {
             call("readSkill")
             return if (loaded) skillReply ?: SkillLevelWireTest.GOLDEN_SKILL_PANEL else SKILL_NOT_LOADED_REPLY
+        }
+
+        /** What fga-ffi's readNpTurns answers on the same slot; [turnsReply] stands for another answer of it. */
+        @Volatile var turnsReply: IntArray? = null
+
+        override fun readNpTurns(pixels: ByteArray, width: Int, height: Int): IntArray? {
+            call("readTurns")
+            return if (loaded) turnsReply ?: NpTurnsWireTest.GOLDEN_TURNS else TURNS_NOT_LOADED_REPLY
         }
 
         override fun readNpLevel(pixels: ByteArray, width: Int, height: Int): IntArray? {
@@ -551,6 +561,73 @@ class RustSupportScoreEngineTest {
         assertEquals(listOf(SkillLevelCrop.SkillPanel.code), crops)
     }
 
+    /** An NP change turns crop at 720p (KR). */
+    private val turnsCrop = FakePattern(13, 17) { ByteArray(13 * 17) }
+    private val turnsEngineError = EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError)
+    private val turnsUnavailable = EngineTurnsField.Unknown(EngineTurnsUnknownReason.Unavailable)
+
+    @Test fun `the NP change turns read uses the same load as the other reads`() {
+        val native = FakeNative()
+        val engine = engine(native)
+        val read = engine.readNpTurns(turnsCrop)
+        assertEquals(EngineTurnsField.Turns(3), read.field)
+        assertEquals("3", read.text)
+        assertEquals(EngineField.Value(62), engine.read(field).classScore)
+        assertEquals(EngineSkillField.Level(10), engine.readSkillLevel(skillPanel, SkillLevelCrop.SkillPanel).field)
+        engine.close()
+        assertEquals(listOf("library", "load", "readTurns", "read", "readSkill", "unload"), native.work)
+    }
+
+    @Test fun `an engine error in an NP change turns read ends the engine for every read`() = withWarnings { warnings ->
+        val native = FakeNative().also { it.turnsReply = NpTurnsWireTest.reply(-1, 0, PANIC, status = 1) }
+        val engine = engine(native)
+        assertEquals(turnsEngineError, engine.readNpTurns(turnsCrop).field)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, engine.unavailableReason)
+        assertEquals(turnsUnavailable, engine.readNpTurns(turnsCrop).field)
+        assertEquals(skillUnavailable, engine.readSkillLevel(skillPanel, SkillLevelCrop.SkillPanel).field)
+        assertEquals(npUnavailable, engine.readNpLevel(suffix).field)
+        assertEquals(unavailable, engine.read(field).classScore)
+        assertEquals(listOf("library", "load", "readTurns", "unload"), native.work)
+        assertEquals(1, warnings.messages.count { it.contains(PANIC) }, warnings.messages.toString())
+    }
+
+    @Test fun `another read's engine error ends the NP change turns read too`() {
+        val engine = engine(PanickingRead(FakeNative()))
+        assertEquals(engineError, engine.read(field).classScore)
+        val read = engine.readNpTurns(turnsCrop)
+        assertEquals(turnsUnavailable, read.field)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, read.detail)
+    }
+
+    @Test fun `a malformed turns reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+        val cases: List<(FakeNative) -> ScoreNative> = listOf(
+            { n -> object : ScoreNative by n { override fun readNpTurns(pixels: ByteArray, width: Int, height: Int): IntArray? = null } },
+            { n -> n.also { it.turnsReply = SkillLevelWireTest.GOLDEN_SKILL_ZERO } },
+            { n -> n.also { it.turnsReply = NpLevelWireTest.GOLDEN_NP_LEVEL } },
+            { n -> n.also { it.turnsReply = NpTurnsWireTest.reply(0, 0, "0") } },
+            { n -> object : ScoreNative by n {
+                override fun readNpTurns(pixels: ByteArray, width: Int, height: Int): IntArray? =
+                    throw UnsatisfiedLinkError("No implementation found for readNpTurns")
+            } },
+        )
+        for (wrap in cases) {
+            val engine = engine(wrap(FakeNative()))
+            val read = engine.readNpTurns(turnsCrop)
+            assertEquals(turnsEngineError, read.field, read.detail)
+            assertEquals(RustSupportScoreEngine.READ_FAILED + read.detail, engine.unavailableReason)
+            assertEquals(unavailable, engine.read(field).classScore)
+        }
+    }
+
+    @Test fun `a turns crop without gray pixels is an engine error for that crop only`() {
+        val native = FakeNative()
+        val engine = engine(native)
+        assertEquals(turnsEngineError, engine.readNpTurns(FakePattern(13, 17) { null }).field)
+        assertNull(engine.unavailableReason)
+        assertEquals(EngineTurnsField.Turns(3), engine.readNpTurns(turnsCrop).field)
+        assertEquals(listOf("library", "load", "readTurns"), native.work)
+    }
+
     @Test fun `close unloads once and later reads are unavailable`() {
         val native = FakeNative()
         val engine = engine(native)
@@ -767,5 +844,6 @@ class RustSupportScoreEngineTest {
         val NOT_LOADED_REPLY: IntArray = errorReply("the support-score engine is not loaded")
         val SKILL_NOT_LOADED_REPLY: IntArray = SkillLevelWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
         val NP_NOT_LOADED_REPLY: IntArray = NpLevelWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
+        val TURNS_NOT_LOADED_REPLY: IntArray = NpTurnsWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
     }
 }

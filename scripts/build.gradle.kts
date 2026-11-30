@@ -57,6 +57,11 @@ tasks.test {
     systemProperty("fga.skillCropSize", skillCropSize.asFile.path)
     inputs.file(skillCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("skillCropSize")
 
+    // The NP change turns engine's crop sizes (RepoFiles.turnsCropSize), which its Rust test checks too.
+    val turnsCropSize = rootProject.layout.projectDirectory.file("native/fga-sensing/src/readers/np_turns/crop-size.txt")
+    systemProperty("fga.turnsCropSize", turnsCropSize.asFile.path)
+    inputs.file(turnsCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("turnsCropSize")
+
     // Tests read saved device frames and the app's template images from the repository (RepoFiles.kt).
     // Folders, not single files, so a test that picks a new file needs no build change; the cost is
     // that any change in them reruns this task.

@@ -2,9 +2,13 @@ package io.github.fate_grand_automata.sensing
 
 import android.content.Context
 import android.os.Looper
+import io.github.fate_grand_automata.scripts.modules.EngineNpTurns
 import io.github.fate_grand_automata.scripts.modules.EngineSkillField
 import io.github.fate_grand_automata.scripts.modules.EngineSkillLevel
 import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
+import io.github.fate_grand_automata.scripts.modules.EngineTurnsField
+import io.github.fate_grand_automata.scripts.modules.EngineTurnsUnknownReason
+import io.github.fate_grand_automata.scripts.modules.NpTurnsEngine
 import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
 import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.EngineField
@@ -46,7 +50,8 @@ import kotlin.time.Duration.Companion.seconds
  * the first use of either read loads, an engine error in either ends the engine for both, and a
  * suffix whose pattern has no gray pixels is an engine error for that suffix only. It is the run's
  * [SkillLevelEngine] the same way: [readSkillLevel] reads the skill level crops on the same model,
- * under the same rules.
+ * under the same rules, and its [NpTurnsEngine]: [readNpTurns] reads the NP type change banner's
+ * remaining-turns digit, again under the same rules.
  *
  * State machine. [work] guards `state`; only a thread that holds it loads, reads or unloads.
  *
@@ -100,7 +105,7 @@ class RustSupportScoreEngine(
     private val isMainThread: () -> Boolean = { Looper.myLooper() == Looper.getMainLooper() },
     private val slotWait: Duration = 3.seconds,
     private val stopRequested: () -> Boolean = { false },
-) : SupportScoreEngine, SupportNpLevelEngine, SkillLevelEngine {
+) : SupportScoreEngine, SupportNpLevelEngine, SkillLevelEngine, NpTurnsEngine {
     private sealed interface State {
         data object NotLoaded : State
         data object Loaded : State
@@ -215,6 +220,38 @@ class RustSupportScoreEngine(
                         EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, describe(t), elapsed())
                     }
                     if (read.field == SKILL_ENGINE_ERROR) endAfterEngineError(read.detail)
+                    read
+                }
+            }
+        }
+    }
+
+    override fun readNpTurns(crop: Pattern): EngineNpTurns {
+        val started = System.nanoTime()
+        fun elapsed() = (System.nanoTime() - started).nanoseconds
+        return withWork(closed = { EngineNpTurns.unknown(EngineTurnsUnknownReason.Unavailable, CLOSED, elapsed()) }) {
+            val why = ensureLoaded()
+            if (why != null) {
+                EngineNpTurns.unknown(EngineTurnsUnknownReason.Unavailable, why, elapsed())
+            } else if (closeRequested) {
+                EngineNpTurns.unknown(EngineTurnsUnknownReason.Unavailable, CLOSED, elapsed())
+            } else {
+                val pixels = try {
+                    crop.grayPixels()
+                } catch (t: Throwable) {
+                    rethrowIfFatal(t)
+                    return@withWork EngineNpTurns.unknown(EngineTurnsUnknownReason.EngineError, describe(t), elapsed())
+                }
+                if (pixels == null) {
+                    EngineNpTurns.unknown(EngineTurnsUnknownReason.EngineError, "the NP change turns crop is not a grayscale image", elapsed())
+                } else {
+                    val read = try {
+                        NpTurnsWire.decode(native.readNpTurns(pixels, crop.width, crop.height), elapsed())
+                    } catch (t: Throwable) {
+                        rethrowIfFatal(t)
+                        EngineNpTurns.unknown(EngineTurnsUnknownReason.EngineError, describe(t), elapsed())
+                    }
+                    if (read.field == TURNS_ENGINE_ERROR) endAfterEngineError(read.detail)
                     read
                 }
             }
@@ -365,6 +402,7 @@ class RustSupportScoreEngine(
         private val ENGINE_ERROR = EngineField.Unknown(EngineUnknownReason.EngineError)
         private val NP_ENGINE_ERROR = EngineNpField.Unknown(EngineNpUnknownReason.EngineError)
         private val SKILL_ENGINE_ERROR = EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError)
+        private val TURNS_ENGINE_ERROR = EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError)
 
         private fun describe(t: Throwable) = "${t.javaClass.simpleName}: ${t.message}"
 

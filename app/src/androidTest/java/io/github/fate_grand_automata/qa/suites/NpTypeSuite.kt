@@ -9,6 +9,10 @@ import org.json.JSONObject
 /**
  * NP card type in the Servant details dialog and the banner's remaining-turns digit (#654), read by the same
  * reader as the battle. A case with "turns" is a banner over the NP art: no type, and that digit.
+ *
+ * Every card type case also reads the banner crop again with the engine-first reader on the engine the providers
+ * give ([NpTurnsEngineCase]): a banner's turns must come out right, a crop without a banner must get no number
+ * from the engine, and `engineRequired` makes the engine's own answer of the banner's turns required.
  */
 internal fun FixtureApi.verifyNpType(): JSONObject =
     if (case.optString("kind") == "portrait") verifyNpPortraits() else verifyNpCardType()
@@ -35,6 +39,21 @@ private fun FixtureApi.verifyNpCardType(): JSONObject = useSameSnapIn {
             .put("turnsRegion", locations.battle.servantNpChangeTurnsRegion.toString())
         check(turns.turns == case.getInt("turns")) { "Turns '${turns.text}' -> ${turns.turns}, expected ${case.getInt("turns")}" }
     }
+    val expectedTurns = if (case.has("turns")) case.getInt("turns") else null
+    val engineCase = NpTurnsEngineCase(this)
+    val engineReport = JSONObject()
+    engineCase.engine?.let { engine ->
+        val first = NpCardTypeReader(this, ocr, engine).readChangeTurns()
+        engineReport.put("turns", first?.turns ?: JSONObject.NULL)
+            .put("text", first?.text ?: JSONObject.NULL)
+            .put("answeredBy", if (first?.answeredByEngine == true) "engine" else "kotlin")
+        if (expectedTurns != null) {
+            check(first?.turns == expectedTurns) { "engine-first turns ${first?.turns}, expected $expectedTurns | $engineReport" }
+        }
+    }
+    val problems = engineCase.finish(expectedTurns, case.optBoolean("engineRequired"), engineReport)
+    check(problems.isEmpty()) { "npType engine: ${problems.joinToString()} | $engineReport" }
+    result.put("engineCase", engineReport)
     result
 }
 
