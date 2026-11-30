@@ -16,6 +16,8 @@ import io.github.fate_grand_automata.scripts.models.ServantTarget
 import io.github.fate_grand_automata.scripts.models.Skill
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.modules.Caster
+import io.github.fate_grand_automata.scripts.modules.NpTurnsEngine
+import io.github.fate_grand_automata.scripts.modules.NpTurnsEngineRecorder
 import io.github.fate_grand_automata.scripts.modules.ServantTracker
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
@@ -296,6 +298,36 @@ class ChainPriorityOffStateTraceTest {
         val choice = trace.indexOf("== skill with a choice")
         val nextStep = trace.indexOf("== skill with three choices")
         assertThat(trace.subList(choice, nextStep).count { it == "click Location(x=324, y=810) x1" }).isEqualTo(1)
+    }
+
+    /**
+     * The tracker hands its NP change turns engine to the reader of the banner: with the NP type unreadable (the
+     * trace screen scores every type 0), the engine's 3 turns are the answer, Tesseract is never asked, and the next
+     * re-check comes three turns later. Both constructors: the one Hilt calls and the one with the availability.
+     */
+    @Test
+    fun `the banner's turns come from the tracker's engine and schedule the next re-check`() {
+        val builds: List<Pair<String, (IFgoAutomataApi, IBattleConfig, OcrService, NpTurnsEngine) -> ServantTracker>> = listOf(
+            "hilt" to { api, config, ocr, engine -> ServantTracker(api, config, ocr, engine, NpTurnsEngineRecorder.off(api)) },
+            "availability" to { api, config, ocr, engine ->
+                ServantTracker(api, config, ocr, true, engine, NpTurnsEngineRecorder.off(api))
+            },
+        )
+        for ((name, build) in builds) {
+            val api = TraceApi(prefs(), locations())
+            // Strict: any Tesseract call fails the test.
+            val ocr = mockk<OcrService>()
+            val engine = FakeTurnsEngine(List(2) { FakeTurnsEngine.turns(3) })
+            val tracker = build(api, config(listOf(false, true)), ocr, engine)
+            tracker.beginTurn()
+            assertThat(engine.reads, name).isEqualTo(0)
+            tracker.refreshNpCardType(FieldSlot.A)
+            assertThat(engine.reads, name).isEqualTo(1)
+            repeat(2) { tracker.beginTurn() }
+            assertThat(engine.reads, name).isEqualTo(1)
+            tracker.beginTurn()
+            assertThat(engine.reads, name).isEqualTo(2)
+        }
     }
 
     private companion object {
