@@ -13,8 +13,8 @@ mod model {
     use std::path::Path;
 
     use fga_ffi::score_engine::{
-        CODE_NO, CODE_YES, is_loaded_entry, load_entry, read_weekly_entry, unload_entry, weekly_wire,
-        wire,
+        CODE_NO, CODE_YES, is_loaded_entry, load_entry, read_weekly_entry, unload_entry,
+        weekly_wire, wire,
     };
     use fga_sensing::readers::weekly::Crop;
 
@@ -24,8 +24,18 @@ mod model {
         ("Jp/weekly-route/10.png", 819, 393, 21),
         ("Jp/weekly-route/33.png", 819, 205, 5),
         ("Jp/weekly-route/34.png", 819, 193, 5),
-        ("Jp/weekly-route/probe-beta7/11-q93000106-a0.png", 819, 205, 7),
-        ("Jp/weekly-route/probe-beta7/8-q93000103-a0.png", 819, 205, 7),
+        (
+            "Jp/weekly-route/probe-beta7/11-q93000106-a0.png",
+            819,
+            205,
+            7,
+        ),
+        (
+            "Jp/weekly-route/probe-beta7/8-q93000103-a0.png",
+            819,
+            205,
+            7,
+        ),
         ("Kr/weekly-route/30.png", 819, 204, 19),
     ];
 
@@ -99,10 +109,15 @@ mod model {
             assert!(digit >= 0.90, "{file}: digit {digit}");
         }
 
-        // The same crop as a name is read as text: the slot serves every crop kind.
+        // An AP crop given as a name is taller than the name band and is refused by its size.
         let (file, x, y, _) = CROPS[0];
-        let reply = read_weekly_entry(|_| Ok(cut(file, x, y)), weekly_wire::crop_code(Crop::Name), w as i32, h as i32);
-        assert_eq!(&reply[1..4], &[wire::STATUS_READ, wire::NO_VALUE, wire::NO_REASON]);
+        let reply = read_weekly_entry(
+            |_| Ok(cut(file, x, y)),
+            weekly_wire::crop_code(Crop::Name),
+            w as i32,
+            h as i32,
+        );
+        assert_eq!(&reply[1..4], &[wire::STATUS_READ, wire::NO_VALUE, 5]);
 
         assert_eq!(unload_entry(), CODE_YES);
         println!("weekly model test: {} AP crops read right", CROPS.len());

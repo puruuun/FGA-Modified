@@ -4,6 +4,8 @@ import io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.QuestPanelAnchor
 import io.github.fate_grand_automata.scripts.locations.QuestPanelLocations
+import io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations
+import io.github.fate_grand_automata.scripts.locations.WeeklyVaultAnchor
 import io.github.fate_grand_automata.scripts.modules.EngineWeekly
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
@@ -15,6 +17,7 @@ import io.github.fate_grand_automata.scripts.modules.SpotReading
 import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
 import io.github.fate_grand_automata.scripts.modules.WeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.WeeklyEngineRecorder
+import io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader
 import io.github.lib_automata.Location
 import io.github.lib_automata.OcrService
 import io.github.lib_automata.OcrText
@@ -229,6 +232,43 @@ class WeeklyEngineFirstTest {
         assertEquals(21, reader.readAnchored(GameServer.Jp.Original, f.anchor, catalogue).ap)
         assertEquals("赦免の城", reader.readAnchored(GameServer.Jp.Original, f.anchor, catalogue).nameText)
         assertEquals(listOf(WeeklyCrop.PanelAp), e.reads)
+    }
+
+    /** One vault panel at a fixed anchor; Tesseract reads "10" for the AP and a name for the name bands. */
+    private class VaultFixture {
+        val api = mockk<IFgoAutomataApi>(relaxed = true)
+        val loc = mockk<WeeklyRouteLocations>(relaxed = true)
+        val ocr = mockk<OcrService>()
+        val anchor = WeeklyVaultAnchor(Location(400, 400))
+        val apCrop = mockk<Pattern>(relaxed = true, name = "vaultAp").also { every { it.width } returns 35; every { it.height } returns 30 }
+        val ocrCalls = mutableListOf<Pattern>()
+
+        init {
+            every { api.prefs.gameServer } returns GameServer.Jp.Original
+            every { api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
+            every { api.useColor<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
+            every { loc.scriptArea } returns Region(0, 0, 2560, 1440)
+            every { loc.listArea } returns Region(100, 200, 1500, 1140)
+            every { with(api) { loc.listArea.findAll(any(), any()) } } returns listOf(io.github.lib_automata.Match(Region(400, 400, 40, 40), 0.95))
+            every { with(api) { anchor.ap.getPattern(any()) } } returns apCrop
+            every { ocr.detectTextLine(any(), any<TextLineOcrOptions>()) } answers {
+                val pattern = firstArg<Pattern>()
+                ocrCalls += pattern
+                OcrText(if (pattern === apCrop) "10" else "", 95)
+            }
+        }
+    }
+
+    @Test fun `the vault AP is the engine's, and a refusal leaves it to Tesseract`() {
+        val f = VaultFixture()
+        val e = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(40))))
+        assertEquals(listOf(40), WeeklyVaultReader(f.api, f.loc, f.ocr, engine = e).read().map { it.ap })
+        assertTrue(f.ocrCalls.none { it === f.apCrop })
+        val refused = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.LowConfidence, "40"))))
+        assertEquals(listOf(10), WeeklyVaultReader(f.api, f.loc, f.ocr, engine = refused).read().map { it.ap })
+        val off = FakeWeeklyEngine(why = "this run has no engine")
+        assertEquals(listOf(10), WeeklyVaultReader(f.api, f.loc, f.ocr, engine = off).read().map { it.ap })
+        assertTrue(off.reads.isEmpty())
     }
 
     @Test fun `diagnostics record each crop with who answered, and stop at the run's limit`() {
