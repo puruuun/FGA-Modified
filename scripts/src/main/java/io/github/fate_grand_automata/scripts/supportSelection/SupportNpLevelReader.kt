@@ -303,8 +303,11 @@ class SupportNpLevelReader @Inject constructor(
                 attempt?.crop = cropped.copy()
                 val level = askEngine(cropped, attempt)
                 if (level != null) {
-                    // Only the scan reads here too; the answer stays the engine's.
-                    if (alsoTesseract) attempt?.tesseract = profiles.map { options -> ocr.detectTextLine(cropped, options) }
+                    // Only the scan reads here too, whatever the trace is; the answer stays the engine's.
+                    if (alsoTesseract) {
+                        val results = profiles.map { options -> ocr.detectTextLine(cropped, options) }
+                        attempt?.tesseract = results
+                    }
                     SuffixRead.Engine(level)
                 } else {
                     val results = profiles.map { options -> ocr.detectTextLine(cropped, options) }

@@ -6,6 +6,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
+import io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.SupportNpLayout
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
@@ -50,6 +51,15 @@ class SupportNpLevelScanReadTest {
         }
     }
 
+    private class Recorder : IReaderDiagnostics {
+        override val enabled = true
+        override val runId = "run"
+        val jsons = mutableListOf<String>()
+        override fun record(reader: String, stem: String, images: Map<String, Pattern>, json: String) {
+            jsons += json
+        }
+    }
+
     private companion object {
         fun level(level: Int) = EngineNpLevel(
             field = EngineNpField.Level(level), text = "Lv.$level", confidence = 0.97f, digitConfidence = 0.999f,
@@ -66,7 +76,11 @@ class SupportNpLevelScanReadTest {
     }
 
     /** The KR fast-path setup of SupportNpLevelEngineFirstTest: one white "Lv." at full size, suffix 52x28. */
-    private class Fixture(val engine: SupportNpLevelEngine = NoSupportNpLevelEngine, fast: Boolean = true) {
+    private class Fixture(
+        val engine: SupportNpLevelEngine = NoSupportNpLevelEngine,
+        fast: Boolean = true,
+        diagnostics: IReaderDiagnostics? = null,
+    ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val ocr = mockk<OcrService>()
         val white = mockk<Pattern>(relaxed = true)
@@ -75,7 +89,8 @@ class SupportNpLevelScanReadTest {
         val bounds = SupportBounds(Region(76, 408, 2356, 428))
         val search = SupportNpLayout.nameRegion(bounds.region)
         val prefix = Match(Region(1300, 680, 62, 48), 0.95)
-        val reader = SupportNpLevelReader(api, ocr, engine = engine)
+        val reader = if (diagnostics == null) SupportNpLevelReader(api, ocr, engine = engine)
+            else SupportNpLevelReader(api, ocr, engine = engine, diagnostics = diagnostics)
 
         init {
             every { api.prefs.gameServer } returns GameServer.Kr
@@ -215,17 +230,37 @@ class SupportNpLevelScanReadTest {
 
     @Test
     fun `the scan gives the level and reader the selection would use`() {
-        val scenarios = listOf<() -> Fixture>(
-            { Fixture(FakeEngine(listOf(level(2)))) },
-            { Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.Range, "Lv.6")))) },
-            { Fixture() },
-            { Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.LowConfidence, "Lv.5"), level(3)))).also { it.fastTesseractFails(3) } },
+        val scenarios = listOf<(IReaderDiagnostics?) -> Fixture>(
+            { d -> Fixture(FakeEngine(listOf(level(2))), diagnostics = d) },
+            { d -> Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.Range, "Lv.6"))), diagnostics = d) },
+            { d -> Fixture(diagnostics = d) },
+            { d ->
+                Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.LowConfidence, "Lv.5"), level(3))), diagnostics = d)
+                    .also { it.fastTesseractFails(3) }
+            },
+            { d ->
+                Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.LowConfidence, "Lv.5"), refused(EngineNpUnknownReason.Blank, ""))), diagnostics = d)
+                    .also { it.fastTesseractFails(null) }
+            },
         )
+        val answeredBy = Regex("\"answeredBy\":\"([a-z]+)\"")
         for (make in scenarios) {
-            val scanned = make().let { it.reader.scan(it.bounds) }
-            val selected = make().let { it.reader.read(it.bounds) }
+            val scanned = make(null).let { it.reader.scan(it.bounds) }
+            // The selection's own read: its diagnostics record names who answered.
+            val recorder = Recorder()
+            val selected = make(recorder).let { it.reader.read(it.bounds) }
             assertThat(scanned.level).isEqualTo(selected)
+            assertThat(scanned.answeredBy).isEqualTo(answeredBy.find(recorder.jsons.single())!!.groupValues[1])
         }
+    }
+
+    @Test
+    fun `the selection read does not ask Tesseract after the engine answers, with diagnostics on too`() {
+        val recorder = Recorder()
+        val f = Fixture(FakeEngine(listOf(level(5))), diagnostics = recorder)
+        assertThat(f.reader.read(f.bounds)).isEqualTo(5)
+        assertThat(recorder.jsons.size).isEqualTo(1)
+        verify(exactly = 0) { f.ocr.detectTextLine(any(), any()) }
     }
 
     @Test

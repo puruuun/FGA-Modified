@@ -2166,4 +2166,53 @@ class SupportScoreScanTest {
         scan.run()
         assertThat(scan.world.gestures.toSet()).isEqualTo(setOf("scrollDown"))
     }
+
+    @Test
+    fun `each NP record carries the time of its score row`() {
+        val scan = Scan(total = 3)
+        scan.np = FakeNp(scan.world) { npRead(2, 2) }
+        val result = scan.run()
+        val scoreTimes = scan.lines(result).map { it.str("time") }
+        assertThat(scoreTimes.size).isEqualTo(3)
+        for (id in 0..2) assertThat(scan.npRow(result, 0, id).str("time")).isEqualTo(scoreTimes[id])
+    }
+
+    /** NP writes (crops, JSON, summary) throw [failure]; every other write is the real one. */
+    private fun Scan.failNpWrites(summary: Boolean = true, failure: () -> Exception) = hookFolders { real ->
+        object : FolderHook(real) {
+            override fun writeNp(fileName: String, bytes: ByteArray) { throw failure() }
+            override fun writeNpSummary(json: String) { if (summary) throw failure() else real.writeNpSummary(json) }
+        }
+    }
+
+    @Test
+    fun `a failing NP write is counted and leaves the score files and the result as without the NP part`() {
+        val without = Scan(total = 5)
+        val failing = Scan(total = 5, dirName = "failing")
+        failing.np = FakeNp(failing.world) { npRead(2, 2) }
+        failing.failNpWrites { java.io.IOException("disk full") }
+        val a = without.run()
+        val b = failing.run()
+
+        fun text(scan: Scan, result: ScoreScanResult, name: String) = File(scan.folder(result), name).readText()
+        assertThat(b.reason).isEqualTo(a.reason)
+        assertThat(b.rows).isEqualTo(a.rows)
+        assertThat(b.screens).isEqualTo(a.screens)
+        assertThat(text(failing, b, ScoreScanLog.LINES)).isEqualTo(text(without, a, ScoreScanLog.LINES))
+        assertThat(text(failing, b, ScoreScanLog.SUMMARY)).isEqualTo(text(without, a, ScoreScanLog.SUMMARY))
+        assertThat(failing.world.gestures).isEqualTo(without.world.gestures)
+        // Each of the six rows read fails at its first write, and the summary's write fails too.
+        assertThat(b.np!!.writeErrors).isEqualTo(7)
+        assertThat(b.np!!.lastWriteError).isEqualTo("java.io.IOException: disk full")
+        assertThat(b.np!!.errors).isEqualTo(0)
+    }
+
+    @Test
+    fun `a stop raised in an NP write still stops the scan`() {
+        val scan = Scan(total = 3)
+        scan.np = FakeNp(scan.world) { npRead(2, 2) }
+        scan.failNpWrites(summary = false) { io.github.lib_automata.ScriptAbortException() }
+        val result = scan.run()
+        assertThat(result.reason).isEqualTo(ScoreScanEndReason.UserStopped)
+    }
 }

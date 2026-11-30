@@ -226,6 +226,10 @@ data class ScoreScanNpCounts(
     val neither: Int = 0,
     /** Rows whose NP read threw; their score part is unaffected. */
     val errors: Int = 0,
+    /** NP file writes that failed (a row's crops and JSON, or `np-summary.json`); the score files are unaffected. */
+    val writeErrors: Int = 0,
+    /** The last failed write's exception text, null when none failed. */
+    val lastWriteError: String? = null,
 )
 
 class ScoreScanNpTally {
@@ -255,6 +259,10 @@ class ScoreScanNpTally {
 
     fun error() {
         counts = counts.copy(rows = counts.rows + 1, errors = counts.errors + 1)
+    }
+
+    fun writeFailed(why: String) {
+        counts = counts.copy(writeErrors = counts.writeErrors + 1, lastWriteError = why)
     }
 }
 
@@ -630,6 +638,8 @@ object ScoreScanLog {
                 "neither" to counts.neither,
             ),
             "errors" to counts.errors,
+            "writeErrors" to counts.writeErrors,
+            "lastWriteError" to counts.lastWriteError,
             "elapsedMs" to times(tally.elapsedMs),
         ))
 

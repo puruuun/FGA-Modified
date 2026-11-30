@@ -3,7 +3,8 @@ package io.github.fate_grand_automata.scripts.supportSelection
 /**
  * One row of the owner's NP level scan (the beta and rust build types): what [SupportNpLevelReader]
  * went through on the row, with both readers' answers on every suffix it cut. [level] and [answeredBy]
- * are what the support selection would use. [found] is false only when no "Lv." marker was found at all.
+ * are what the support selection would use. [found] is false only when no "Lv." marker was found at all:
+ * a marker that was found but is ambiguous counts as found, and [stopped] then says so.
  */
 data class NpLevelScanRead(
     val found: Boolean,
