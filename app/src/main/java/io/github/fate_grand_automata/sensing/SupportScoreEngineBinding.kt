@@ -17,9 +17,13 @@ import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
 fun supportScoreEngineFor(nativeReader: Boolean, create: () -> SupportScoreEngine): SupportScoreEngine =
     if (nativeReader) create() else NoSupportScoreEngine
 
-/** [stopRequested] reaches only the real engine; it must answer without waiting. */
-fun supportScoreEngine(context: Context, stopRequested: () -> Boolean): SupportScoreEngine =
-    supportScoreEngineFor(BuildConfig.NATIVE_READER) { RustSupportScoreEngine.forApp(context, stopRequested = stopRequested) }
+/**
+ * [nativeReader] is [BuildConfig.NATIVE_READER] in the app (`ScriptsModule.provideNativeReader`); a test passes
+ * either value, so the engine build's path is checked on the ci variant too (issue #774). [stopRequested]
+ * reaches only the real engine; it must answer without waiting.
+ */
+fun supportScoreEngine(context: Context, nativeReader: Boolean, stopRequested: () -> Boolean): SupportScoreEngine =
+    supportScoreEngineFor(nativeReader) { RustSupportScoreEngine.forApp(context, stopRequested = stopRequested) }
 
 /**
  * The NP level read is the score engine's model, so the run's score engine is also its NP level

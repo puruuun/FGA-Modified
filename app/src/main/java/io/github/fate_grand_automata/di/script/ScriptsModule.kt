@@ -6,6 +6,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.accessibility.AccessibilityGestures
 import io.github.fate_grand_automata.sensing.supportNpLevelEngineFor
 import io.github.fate_grand_automata.sensing.supportScoreEngine
@@ -29,6 +30,7 @@ import io.github.lib_automata.GestureService
 import io.github.lib_automata.OcrService
 import io.github.lib_automata.PlatformImpl
 import io.github.lib_automata.dagger.ScriptScope
+import javax.inject.Named
 
 @Module
 @InstallIn(ScriptComponent::class)
@@ -45,13 +47,24 @@ abstract class ScriptsModule {
                 offset = { platformImpl.windowRegion.location }
             )
 
+        /** Whether this build packages the Rust engine; a parameter of the engine provider so a test can pass either value (#774). */
+        const val NATIVE_READER = "nativeReader"
+
+        @Provides
+        @Named(NATIVE_READER)
+        fun provideNativeReader(): Boolean = BuildConfig.NATIVE_READER
+
         // Issue #568: one engine per run, unloaded by ScriptManager when the run's component ends.
         // exitManager is this component's scoped instance, the one the run's EntryPoint.stop() exits;
         // isExitRequested, unlike checkExitRequested, does not wait while the run is paused.
         @ScriptScope
         @Provides
-        fun provideSupportScoreEngine(@ApplicationContext context: Context, exitManager: ExitManager): SupportScoreEngine =
-            supportScoreEngine(context) { exitManager.isExitRequested }
+        fun provideSupportScoreEngine(
+            @ApplicationContext context: Context,
+            exitManager: ExitManager,
+            @Named(NATIVE_READER) nativeReader: Boolean,
+        ): SupportScoreEngine =
+            supportScoreEngine(context, nativeReader) { exitManager.isExitRequested }
 
         // The NP level read shares the score engine's model and lifecycle: the same object when the
         // engine can read it, so RunEngines' close of the score engine closes both.

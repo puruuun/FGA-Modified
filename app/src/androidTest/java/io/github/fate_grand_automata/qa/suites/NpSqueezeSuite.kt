@@ -1,13 +1,15 @@
 package io.github.fate_grand_automata.qa.suites
 
-import io.github.fate_grand_automata.BuildConfig
+import io.github.fate_grand_automata.di.script.ScriptsModule
 import io.github.fate_grand_automata.qa.FixtureApi
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel
 import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelEngine
+import io.github.fate_grand_automata.scripts.supportSelection.NoSupportNpLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelReader
 import io.github.fate_grand_automata.sensing.RustSupportScoreEngine
+import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Pattern
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,36 +22,50 @@ import kotlin.math.abs
  * unknown, never another level. A row with readRequired must read the level: those are the lines whose suffix crop
  * is the same as before the width sweep and whose level Tesseract read on the device then.
  *
- * The engine case (NP level, PR 2): in a build that carries the engine (`run.py --native`), each row is read again
- * by the engine-first reader on the app's own engine ([RustSupportScoreEngine.forApp], the packaged model), and every
- * engine answer is reported (`engineReads`: level or reason, text, confidences). It fails when the engine or the
- * engine-first reader gives a wrong level, when a row with engineRequired is not answered by the engine itself with
- * its level, and when the engine was never loaded or ended failed (`engine` in the report: `loaded`, `never loaded`
- * or `failed: <reason>`, read from the engine after the rows, not from the build flag). Without the engine in the
- * build the report says `not in this build` and only the Tesseract checks run.
+ * The engine case (NP level, PR 2; providers since #774): in a build that carries the engine (`run.py --native`), the
+ * engines come from the same `@Provides` methods Hilt calls for a script run ([ScriptsModule.provideNativeReader],
+ * [ScriptsModule.provideSupportScoreEngine] with the app's context, [ScriptsModule.provideSupportNpLevelEngine] on that
+ * score engine), not from [RustSupportScoreEngine.forApp], so a provider that stopped binding the engine or stopped
+ * handing it to the NP level read fails here. Each row is read again by the engine-first reader on the provided NP
+ * level engine, and every engine answer is reported (`engineReads`: level or reason, text, confidences) with
+ * `answeredBy` (`engine`, `kotlin` or `none`). It fails when the engine or the engine-first reader gives a wrong
+ * level, when a row with engineRequired is not answered by the engine itself with its level, when the flag provider
+ * disagrees with the model the APK packages, when the NP level provider gave no engine, when the engine was never loaded or ended failed (`engine` in the report: `loaded`,
+ * `never loaded` or `failed: <reason>`, read from the engine after the rows, not from the build flag), and when closing
+ * the score engine at the end, as `RunEngines` does at a run's end, did not close the NP level engine too. Without the
+ * engine in the build the report says `not in this build` and only the Tesseract checks run.
  */
 internal fun FixtureApi.verifyNpSqueeze(): JSONObject {
     val origin = case.getJSONArray("region720")
     val rows = case.getJSONArray("rows")
     val results = JSONArray()
     val problems = mutableListOf<String>()
-    val engine = if (BuildConfig.NATIVE_READER) RustSupportScoreEngine.forApp(appContext) else null
+    val nativeReader = ScriptsModule.provideNativeReader()
+    // The flag the providers get must match what this APK packages, or an engine build could report "not in this build".
+    val packaged = runCatching { appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
+    if (packaged != nativeReader) problems += "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
+    val scoreEngine = if (nativeReader) ScriptsModule.provideSupportScoreEngine(appContext, ExitManager(), nativeReader) else null
+    val npEngine = scoreEngine?.let { ScriptsModule.provideSupportNpLevelEngine(it) }
+    if (npEngine === NoSupportNpLevelEngine) problems += "the NP level provider gave no engine on an engine build"
     val engineState = try {
-        verifyRows(origin, rows, results, problems, engine)
-        engine?.let { engineState(it) }
+        verifyRows(origin, rows, results, problems, npEngine)
+        npEngine?.let { engineState(it) }
     } finally {
-        engine?.close()
+        scoreEngine?.close()
     }
     if (engineState != null && engineState != ENGINE_LOADED) problems += "engine $engineState"
+    if (npEngine != null && npEngine.unavailableReason != RustSupportScoreEngine.CLOSED) {
+        problems += "closing the score engine left the NP level engine open: ${npEngine.unavailableReason}"
+    }
     check(problems.isEmpty()) { "${problems.joinToString()} | $results" }
     return JSONObject().put("rows", results).put("engine", engineState ?: "not in this build")
 }
 
 /**
- * The engine's own state after the rows. [RustSupportScoreEngine.loadTime] is read first: asking
- * [RustSupportScoreEngine.unavailableReason] of an engine that no row reached would load it here.
+ * The engine's own state after the rows. [SupportNpLevelEngine.loadTime] is read first: asking
+ * [SupportNpLevelEngine.unavailableReason] of an engine that no row reached would load it here.
  */
-private fun engineState(engine: RustSupportScoreEngine): String {
+private fun engineState(engine: SupportNpLevelEngine): String {
     if (engine.loadTime == null) return "never loaded"
     return engine.unavailableReason?.let { "failed: $it" } ?: ENGINE_LOADED
 }
@@ -68,7 +84,7 @@ private fun FixtureApi.verifyRows(
     rows: JSONArray,
     results: JSONArray,
     problems: MutableList<String>,
-    engine: RustSupportScoreEngine?,
+    engine: SupportNpLevelEngine?,
 ) {
     for (index in 0 until rows.length()) {
         val row = rows.getJSONObject(index)
@@ -104,6 +120,8 @@ private fun FixtureApi.verifyRows(
             val recorder = RecordingNpEngine(engine)
             val engineFirst = useSameSnapIn { SupportNpLevelReader(this, ocr, engine = recorder).read(bound) }
             result.put("engineFirst", engineFirst ?: JSONObject.NULL)
+            val engineAnswered = engineFirst != null && recorder.reads.lastOrNull()?.field?.levelOrNull == engineFirst
+            result.put("answeredBy", if (engineFirst == null) "none" else if (engineAnswered) "engine" else "kotlin")
             result.put("engineUnavailable", engine.unavailableReason ?: JSONObject.NULL)
             result.put("engineReads", JSONArray(recorder.reads.map { read ->
                 JSONObject()
