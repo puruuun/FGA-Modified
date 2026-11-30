@@ -147,7 +147,13 @@ pub struct SkillLevelConfig {
     pub min_digit_confidence: f32,
     pub min_panel_confidence: f64,
     pub size_slack: usize,
+    /// Reads the four dialog crops with the recogniser restricted to [`DIALOG_CHARACTERS`]; the panel
+    /// is always read free, since `Lv.` and `/10` are part of its grammar.
+    pub dialog_digits_only: bool,
 }
+
+/// The only characters a dialog crop holds.
+pub const DIALOG_CHARACTERS: &str = "0123456789";
 
 impl Default for SkillLevelConfig {
     fn default() -> Self {
@@ -155,6 +161,12 @@ impl Default for SkillLevelConfig {
             min_digit_confidence: DEFAULT_MIN_DIGIT_CONFIDENCE,
             min_panel_confidence: DEFAULT_MIN_PANEL_CONFIDENCE,
             size_slack: SIZE_SLACK,
+            // Planner decision, 2026-11-30: KR next-level crops pick up background glyphs when read
+            // free (`7叶`, `7人`, a tablet `2X` with X at 0.49) while the digit reads at 0.99. With the
+            // digit set the range rules keep a fusion out: two digits are out of range everywhere but
+            // a next of 10, which needs a true next of 1, and a next of 1 cannot occur. Research with
+            // the digit set: 1,341 of 1,342 right, 1 unknown, 0 wrong.
+            dialog_digits_only: true,
         }
     }
 }
@@ -241,7 +253,12 @@ pub fn observe_with<B: Backend>(
 ) -> Result<Observation, Error> {
     let crop_size = (image.width(), image.height());
     let (text, confidence, char_confidences) = if config.fits(crop, crop_size) {
-        let decoded = recognizer.recognize(image, None)?;
+        let allowed = if config.dialog_digits_only && !crop.is_panel() {
+            Some(recognizer.allowed_set(DIALOG_CHARACTERS)?)
+        } else {
+            None
+        };
+        let decoded = recognizer.recognize(image, allowed.as_ref())?;
         (decoded.text, decoded.confidence, decoded.char_confidences)
     } else {
         (String::new(), 0.0, Vec::new())
@@ -266,7 +283,8 @@ pub fn read_with<B: Backend>(
 }
 
 /// Applies the rules in a fixed order: size, blank, panel text confidence, format, range, digit
-/// confidence. No lookalike is corrected and no character is restricted.
+/// confidence. No lookalike is corrected; only the recogniser's characters on the dialog are
+/// restricted ([`SkillLevelConfig::dialog_digits_only`]).
 pub fn decide(observation: Observation, crop: Crop, config: &SkillLevelConfig) -> SkillLevel {
     let (level, digit_confidence) = level_of(&observation, crop, config);
     SkillLevel {

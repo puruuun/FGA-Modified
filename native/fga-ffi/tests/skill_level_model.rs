@@ -31,8 +31,20 @@ mod model {
         ("Kr/skill-level/17.png", Crop::AppendNext, 748, 254, 6),
         ("Jp/skill-level/18.png", Crop::AppendCurrent, 537, 262, 1),
         ("Jp/skill-level/18.png", Crop::AppendNext, 748, 254, 2),
-        ("Jp/skill-level/0021/57-skill.png", Crop::SkillPanel, 538, 292, 7),
-        ("Kr/skill-level/0021/60-skill.png", Crop::SkillPanel, 1112, 292, 4),
+        (
+            "Jp/skill-level/0021/57-skill.png",
+            Crop::SkillPanel,
+            538,
+            292,
+            7,
+        ),
+        (
+            "Kr/skill-level/0021/60-skill.png",
+            Crop::SkillPanel,
+            1112,
+            292,
+            4,
+        ),
     ];
 
     /// Gray as the app's OpenCV conversion makes it (BT.601 weights in 14-bit fixed point).

@@ -432,6 +432,7 @@ fn the_defaults_are_pinned() {
             min_digit_confidence: 0.90,
             min_panel_confidence: 0.85,
             size_slack: 1,
+            dialog_digits_only: true,
         }
     );
 }
@@ -480,4 +481,39 @@ fn names_are_distinct() {
             "skill_panel"
         ]
     );
+}
+
+#[test]
+fn a_stray_letter_after_a_dialog_digit_is_dropped_only_by_the_digit_set() {
+    let script = || Scripted::new(vec![('2', 0.99), ('A', 0.6)]);
+    let free = SkillLevelConfig {
+        dialog_digits_only: false,
+        ..SkillLevelConfig::default()
+    };
+    for crop in DIALOG {
+        let read = read_with(&mut recognizer(script()), crop, &free, &image(crop)).unwrap();
+        assert_eq!(read.observation.text, "2A", "{crop:?}");
+        assert_eq!(read.level, Level::Unknown(Reason::Format), "{crop:?}");
+        let read = read_with(
+            &mut recognizer(script()),
+            crop,
+            &SkillLevelConfig::default(),
+            &image(crop),
+        )
+        .unwrap();
+        assert_eq!(read.observation.text, "2", "{crop:?}");
+        assert_eq!(read.level, Level::Value(2), "{crop:?}");
+    }
+}
+
+#[test]
+fn the_panel_is_read_free_whatever_the_dialog_setting() {
+    let read = read_with(
+        &mut recognizer(Scripted::text("Lv.4/10", 0.99)),
+        Crop::SkillPanel,
+        &SkillLevelConfig::default(),
+        &image(Crop::SkillPanel),
+    )
+    .unwrap();
+    assert_eq!(read.level, Level::Value(4));
 }
