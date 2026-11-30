@@ -19,10 +19,11 @@ mod poisoned {
     use fga_ffi::score_engine::{
         CODE_ERROR, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, install_for_tests, is_loaded_entry,
         load_entry, np_wire, poison_engine_lock_for_tests, read_entry, read_np_level_entry,
-        read_skill_level_entry, skill_wire, unload_entry, wire,
+        read_np_turns_entry, read_skill_level_entry, skill_wire, turns_wire, unload_entry, wire,
     };
     use fga_sensing::image::GrayImage;
     use fga_sensing::readers::np_level::{Level, NpLevel, Observation as NpObservation};
+    use fga_sensing::readers::np_turns::{NpTurns, Observation as TurnsObservation, Turns};
     use fga_sensing::readers::skill_level::{
         Crop, Level as SkillLevelValue, Observation as SkillObservation, SkillLevel,
     };
@@ -47,6 +48,10 @@ mod poisoned {
             _crop: &GrayImage,
             _kind: Crop,
         ) -> Result<SkillLevel, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_np_turns(&mut self, _crop: &GrayImage) -> Result<NpTurns, String> {
             panic!("the model panicked mid-read")
         }
     }
@@ -74,6 +79,10 @@ mod poisoned {
             _crop: &GrayImage,
             _kind: Crop,
         ) -> Result<SkillLevel, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_np_turns(&mut self, _crop: &GrayImage) -> Result<NpTurns, String> {
             panic!("the model panicked mid-read")
         }
     }
@@ -132,6 +141,20 @@ mod poisoned {
                     text: "7".to_owned(),
                     confidence: 0.99,
                     char_confidences: vec![0.99],
+                    crop_size: (crop.width(), crop.height()),
+                    featureless: false,
+                },
+            })
+        }
+
+        fn read_np_turns(&mut self, crop: &GrayImage) -> Result<NpTurns, String> {
+            Ok(NpTurns {
+                turns: Turns::Value(6),
+                digit_confidence: Some(0.98),
+                observation: TurnsObservation {
+                    text: "6".to_owned(),
+                    confidence: 0.98,
+                    char_confidences: vec![0.98],
                     crop_size: (crop.width(), crop.height()),
                     featureless: false,
                 },
@@ -237,12 +260,24 @@ mod poisoned {
         assert_eq!(text(&read()), NOT_LOADED);
         assert_eq!(drops.load(Ordering::SeqCst), 5);
 
+        // So does a panic in an NP change turns read.
+        assert_eq!(
+            install_for_tests(Box::new(Panicking(drops.clone()))),
+            Ok("0".to_owned())
+        );
+        assert_eq!(
+            read_np_turns_entry(|n| Ok(vec![0; n]), 13, 17),
+            turns_wire::encode_error("panic: the model panicked mid-read")
+        );
+        assert_eq!(text(&read()), NOT_LOADED);
+        assert_eq!(drops.load(Ordering::SeqCst), 6);
+
         // Recovery through load first: the load runs (here it reaches the backend and fails on the
         // missing file, so nothing is loaded) instead of being refused as already loaded.
         panicking_read_leaves_the_slot(&drops);
         let answer = load_entry(|| Ok("no/such/model.onnx".to_owned()));
         assert!(answer.starts_with("ERR: inference backend: "), "{answer}");
-        assert_eq!(drops.load(Ordering::SeqCst), 6);
+        assert_eq!(drops.load(Ordering::SeqCst), 7);
         assert_eq!(is_loaded_entry(), CODE_NO);
 
         // A panic with nothing loaded.

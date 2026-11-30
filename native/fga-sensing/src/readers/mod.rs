@@ -2,5 +2,6 @@
 //! the automation may act on. A recogniser says what it sees; a reader says what it is sure of.
 
 pub mod np_level;
+pub mod np_turns;
 pub mod skill_level;
 pub mod support_score;

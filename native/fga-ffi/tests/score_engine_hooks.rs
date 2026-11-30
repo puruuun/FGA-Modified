@@ -9,11 +9,12 @@ mod hooks {
     use fga_ffi::run_guarded;
     use fga_ffi::score_engine::{
         ALREADY_LOADED, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, install_for_tests,
-        is_loaded_entry, load_entry, np_wire, read_entry, read_np_level_entry,
-        read_skill_level_entry, skill_wire, unload_entry, wire,
+        is_loaded_entry, load_entry, np_wire, read_entry, read_np_level_entry, read_np_turns_entry,
+        read_skill_level_entry, skill_wire, turns_wire, unload_entry, wire,
     };
     use fga_sensing::image::GrayImage;
     use fga_sensing::readers::np_level::{Level, NpLevel, Observation as NpObservation};
+    use fga_sensing::readers::np_turns::{NpTurns, Observation as TurnsObservation, Turns};
     use fga_sensing::readers::skill_level::{
         Crop, Level as SkillLevelValue, Observation as SkillObservation, SkillLevel,
     };
@@ -75,6 +76,20 @@ mod hooks {
                 },
             })
         }
+
+        fn read_np_turns(&mut self, crop: &GrayImage) -> Result<NpTurns, String> {
+            Ok(NpTurns {
+                turns: Turns::Value(6),
+                digit_confidence: Some(0.98),
+                observation: TurnsObservation {
+                    text: "6".to_owned(),
+                    confidence: 0.98,
+                    char_confidences: vec![0.98],
+                    crop_size: (crop.width(), crop.height()),
+                    featureless: false,
+                },
+            })
+        }
     }
 
     fn text(reply: &[i32]) -> String {
@@ -122,6 +137,13 @@ mod hooks {
         assert_eq!(
             &reply[..4],
             &[skill_wire::MAGIC, wire::STATUS_READ, 7, wire::NO_REASON]
+        );
+
+        // And the NP change turns read.
+        let reply = read_np_turns_entry(|n| Ok(vec![0; n]), 13, 17);
+        assert_eq!(
+            &reply[..4],
+            &[turns_wire::MAGIC, wire::STATUS_READ, 6, wire::NO_REASON]
         );
 
         // Only the engine's own unload drops it, once.

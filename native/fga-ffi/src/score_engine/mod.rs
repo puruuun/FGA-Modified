@@ -1,8 +1,9 @@
 //! Issue #568: the support-score reader for product code (the Kotlin class
 //! `io.github.fate_grand_automata.sensing.RustSensing`), apart from the device probes. Since the
 //! NP level reader, the same loaded engine also reads the support NP level digit
-//! ([`read_np_level`]), and since the skill level reader the skill level crops ([`read_skill_level`]):
-//! one model, one slot, one lifecycle, since both readers only differ in
+//! ([`read_np_level`]), since the skill level reader the skill level crops ([`read_skill_level`]),
+//! and since the NP type change banner reader the banner's remaining turns ([`read_np_turns`]):
+//! one model, one slot, one lifecycle, since the readers only differ in
 //! what they do with the recogniser's text. The slot holds the recogniser, not a reader, so a
 //! second reader needs no second load and no second object.
 //!
@@ -25,6 +26,7 @@
 
 pub mod np_wire;
 pub mod skill_wire;
+pub mod turns_wire;
 pub mod wire;
 
 use std::path::Path;
@@ -35,6 +37,7 @@ use fga_sensing::Recognizer;
 use fga_sensing::backend::{TractBackend, TractSettings};
 use fga_sensing::image::GrayImage;
 use fga_sensing::readers::np_level::{self, CROP_BOUNDS, NpLevel, NpLevelConfig};
+use fga_sensing::readers::np_turns::{self, NpTurns, NpTurnsConfig};
 use fga_sensing::readers::skill_level::{self, Crop, SkillLevel, SkillLevelConfig};
 use fga_sensing::readers::support_score::{
     EXPECTED_CROP_SIZE, Reason, ScoreConfig, SupportScore, read_with,
@@ -43,12 +46,14 @@ use fga_sensing::readers::support_score::{
 use crate::guard::{catch_panic, lock_slot, recover_slot, run_guarded};
 
 /// What the engine slot holds: something that reads one 60x30 score crop with the default
-/// `ScoreConfig`, one NP level suffix crop with the default `NpLevelConfig` and one skill level
-/// crop of a given kind with the default `SkillLevelConfig`.
+/// `ScoreConfig`, one NP level suffix crop with the default `NpLevelConfig`, one skill level
+/// crop of a given kind with the default `SkillLevelConfig` and one NP type change banner turns
+/// crop with the default `NpTurnsConfig`.
 pub trait ScoreModel: Send {
     fn read(&mut self, crop: &GrayImage) -> Result<SupportScore, String>;
     fn read_np_level(&mut self, crop: &GrayImage) -> Result<NpLevel, String>;
     fn read_skill_level(&mut self, crop: &GrayImage, kind: Crop) -> Result<SkillLevel, String>;
+    fn read_np_turns(&mut self, crop: &GrayImage) -> Result<NpTurns, String>;
 }
 
 impl ScoreModel for Recognizer<TractBackend> {
@@ -63,6 +68,10 @@ impl ScoreModel for Recognizer<TractBackend> {
     fn read_skill_level(&mut self, crop: &GrayImage, kind: Crop) -> Result<SkillLevel, String> {
         skill_level::read_with(self, kind, &SkillLevelConfig::default(), crop)
             .map_err(|e| e.to_string())
+    }
+
+    fn read_np_turns(&mut self, crop: &GrayImage) -> Result<NpTurns, String> {
+        np_turns::read_with(self, &NpTurnsConfig::default(), crop).map_err(|e| e.to_string())
     }
 }
 
@@ -238,6 +247,30 @@ where
     ))
 }
 
+/// The remaining-turns digit of an NP type change banner. A size the app does not cut
+/// (`NpTurnsConfig::fits`) is answered as unknown (`crop_size`) without touching the pixels, the
+/// lock or the model; otherwise `fetch` receives the only length that size can have.
+pub fn read_np_turns<F>(fetch: F, width: i32, height: i32) -> Result<Vec<i32>, String>
+where
+    F: FnOnce(usize) -> Result<Vec<u8>, String>,
+{
+    let config = NpTurnsConfig::default();
+    let size = match (usize::try_from(width), usize::try_from(height)) {
+        (Ok(w), Ok(h)) if config.fits((w, h)) => (w, h),
+        _ => return Ok(turns_wire::encode_unknown(np_turns::Reason::CropSize)),
+    };
+    let pixels = fetch(size.0 * size.1)?;
+    let image = GrayImage::new(size.0, size.1, pixels).map_err(|e| e.to_string())?;
+    let mut slot = engine();
+    let loaded = slot.as_mut().ok_or(NOT_LOADED)?;
+    let started = Instant::now();
+    let turns = loaded.read_np_turns(&image)?;
+    Ok(turns_wire::encode_turns(
+        &turns,
+        started.elapsed().as_micros(),
+    ))
+}
+
 pub fn load_entry<F>(fetch_path: F) -> String
 where
     F: FnOnce() -> Result<String, String>,
@@ -274,6 +307,14 @@ where
 {
     catch_panic(|| read_skill_level(fetch, crop, width, height))
         .unwrap_or_else(|e| skill_wire::encode_error(&e))
+}
+
+pub fn read_np_turns_entry<F>(fetch: F, width: i32, height: i32) -> Vec<i32>
+where
+    F: FnOnce(usize) -> Result<Vec<u8>, String>,
+{
+    catch_panic(|| read_np_turns(fetch, width, height))
+        .unwrap_or_else(|e| turns_wire::encode_error(&e))
 }
 
 pub fn unload_entry() -> i32 {
@@ -575,6 +616,76 @@ mod tests {
         let reply = read_skill_level_entry(|_| panic!("boom in skill fetch"), 1, 82, 60);
         assert_eq!(&reply[..2], &[skill_wire::MAGIC, wire::STATUS_ERROR]);
         assert_eq!(skill_text_of(&reply), "panic: boom in skill fetch");
+    }
+
+    fn turns_text_of(reply: &[i32]) -> String {
+        reply[turns_wire::HEADER_LEN..]
+            .iter()
+            .map(|c| char::from_u32(*c as u32).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn an_np_turns_read_before_load_is_an_error() {
+        let _slot = slot_test();
+        let reply = read_np_turns_entry(|n| Ok(vec![0; n]), 13, 17);
+        assert_eq!(&reply[..2], &[turns_wire::MAGIC, wire::STATUS_ERROR]);
+        assert_eq!(turns_text_of(&reply), NOT_LOADED);
+    }
+
+    #[test]
+    fn an_np_turns_crop_of_another_size_is_crop_size_without_touching_the_pixels() {
+        for (width, height) in [
+            (11, 17),
+            (16, 17),
+            (13, 15),
+            (14, 19),
+            (26, 34),
+            (0, 0),
+            (-13, 17),
+            (13, -17),
+            (i32::MAX, i32::MAX),
+        ] {
+            let reply = read_np_turns_entry(
+                |_| panic!("fetched pixels for {width}x{height}"),
+                width,
+                height,
+            );
+            assert_eq!(
+                reply,
+                turns_wire::encode_unknown(np_turns::Reason::CropSize),
+                "{width}x{height}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_np_turns_fetch_gets_the_crop_length_and_its_error_is_kept() {
+        let reply = read_np_turns_entry(
+            |n| {
+                assert_eq!(n, 14 * 17);
+                Err("pixels: array of 5 bytes, expected 238".to_owned())
+            },
+            14,
+            17,
+        );
+        assert_eq!(reply[1], wire::STATUS_ERROR);
+        assert_eq!(
+            turns_text_of(&reply),
+            "pixels: array of 5 bytes, expected 238"
+        );
+        let reply = read_np_turns_entry(|n| Ok(vec![0; n - 1]), 13, 17);
+        assert_eq!(
+            turns_text_of(&reply),
+            "invalid image: 13x17 with 220 pixel values"
+        );
+    }
+
+    #[test]
+    fn a_panic_in_an_np_turns_read_is_an_error_reply() {
+        let reply = read_np_turns_entry(|_| panic!("boom in turns fetch"), 13, 17);
+        assert_eq!(&reply[..2], &[turns_wire::MAGIC, wire::STATUS_ERROR]);
+        assert_eq!(turns_text_of(&reply), "panic: boom in turns fetch");
     }
 
     #[test]

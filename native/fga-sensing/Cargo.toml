@@ -67,3 +67,8 @@ required-features = ["tract"]
 [[example]]
 name = "skill_level_eval"
 required-features = ["tract"]
+
+# The NP change turns reader on the research crops (docs/qa/np-turns-engine.md).
+[[example]]
+name = "np_turns_eval"
+required-features = ["tract"]

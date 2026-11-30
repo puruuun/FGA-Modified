@@ -1,0 +1,9 @@
+# The crop the NP type change banner reader reads (np_turns.rs, CROP_SIZES), at 720p, listed once for
+# both sides: BattleScreenLocations.servantNpChangeTurnsRegion is 26x34 on KR and 28x34 elsewhere at
+# 1440p. The Rust test (np_turns/tests.rs, crop_sizes_match_the_shared_table) checks CROP_SIZES and
+# SIZE_SLACK against it; the Kotlin test checks that the locations cut these sizes. A change on one
+# side fails until this file and the other side follow.
+# One entry per line: server width height, and `slack` with the pixels a side may differ.
+kr 13 17
+jp 14 17
+slack 1

@@ -7,7 +7,8 @@
 # word. `np_reason` and `np_layout` are the same for the NP level reply (np_wire.rs, checked by its
 # codes_match_the_shared_table and by the Kotlin NP level wire test). `skill_reason`, `skill_layout`
 # and `skill_crop` (the crop kind a skill level request names) belong to the skill level reply
-# (skill_wire.rs), checked the same way.
+# (skill_wire.rs), checked the same way. `turns_reason` and `turns_layout` belong to the NP type change
+# banner's turns reply (turns_wire.rs), checked the same way.
 reason blank 1
 reason low_confidence 2
 reason format 3
@@ -49,3 +50,11 @@ skill_crop skill_next 1
 skill_crop append_current 2
 skill_crop append_next 3
 skill_crop skill_panel 4
+turns_reason blank 1
+turns_reason low_confidence 2
+turns_reason format 3
+turns_reason range 4
+turns_reason crop_size 5
+turns_layout magic 0x464E5431
+turns_layout header_len 9
+turns_layout flags_index 7
