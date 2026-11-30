@@ -21,6 +21,9 @@ object RepoFiles {
     /** native/fga-sensing/src/readers/np_turns/crop-size.txt, the NP change turns engine's crop sizes. */
     val turnsCropSize: File get() = singleFile("fga.turnsCropSize")
 
+    /** native/fga-sensing/src/readers/bond/crop-size.txt, the bond engine's crop sizes. */
+    val bondCropSize: File get() = singleFile("fga.bondCropSize")
+
     fun referenceImage(relative: String): File = file(referenceImages, relative)
     fun appAsset(relative: String): File = file(appAssets, relative)
 

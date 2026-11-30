@@ -62,6 +62,11 @@ tasks.test {
     systemProperty("fga.turnsCropSize", turnsCropSize.asFile.path)
     inputs.file(turnsCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("turnsCropSize")
 
+    // The bond engine's crop sizes (RepoFiles.bondCropSize), which its Rust test checks too.
+    val bondCropSize = rootProject.layout.projectDirectory.file("native/fga-sensing/src/readers/bond/crop-size.txt")
+    systemProperty("fga.bondCropSize", bondCropSize.asFile.path)
+    inputs.file(bondCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("bondCropSize")
+
     // Tests read saved device frames and the app's template images from the repository (RepoFiles.kt).
     // Folders, not single files, so a test that picks a new file needs no build change; the cost is
     // that any change in them reruns this task.

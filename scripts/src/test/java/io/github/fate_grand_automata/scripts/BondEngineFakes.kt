@@ -107,6 +107,8 @@ internal class BondReaderFixture(
         val popupTitle = Region(2, 2, 2, 2)
         val popupArrow = Region(3, 3, 3, 3)
         val arrow = Region(1800, 724, 100, 60)
+        val template = mockk<Pattern>(relaxed = true).also { every { it.width } returns 40; every { it.height } returns 20 }
+        every { api.images[any(), any()] } returns template
         every { api.prefs.gameServer } returns GameServer.Kr
         every { api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
         every { api.locations.bond.resultTitle } returns resultTitle
