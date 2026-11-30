@@ -1,7 +1,8 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.FakeSkillEngine.Companion.REFUSALS
-import io.github.fate_grand_automata.scripts.FakeSkillEngine.Companion.engineError
+import io.github.fate_grand_automata.scripts.FakeSkillEngine.Companion.RUN_ENDING_ERRORS
+import io.github.fate_grand_automata.scripts.FakeSkillEngine.Companion.cropError
 import io.github.fate_grand_automata.scripts.FakeSkillEngine.Companion.level
 import io.github.fate_grand_automata.scripts.FakeSkillEngine.Companion.refused
 import io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics
@@ -105,15 +106,39 @@ class SkillLevelEngineFirstTest {
     }
 
     @Test fun `an engine error ends the engine for every later read of the run`() {
+        for (error in RUN_ENDING_ERRORS) {
+            val f = SkillReaderFixture()
+            val engine = engine(listOf(error), emptyList())
+            val d = digits(f, engine)
+            assertEquals(SkillLevelReading(4, 5), d.read(SkillLevelMode.Skill), "${error.detail}")
+            assertEquals(SkillLevelReading(4, 5), d.read(SkillLevelMode.Skill), "${error.detail}")
+            assertEquals(listOf(SkillLevelCrop.SkillCurrent), engine.reads, "${error.detail}")
+            val panel = SkillLevelPanelReader(f.api, f.loc, panelOcr("Lv.6/10"), engine = engine)
+            assertEquals(6, panel.read(SkillLevelMode.Skill, 0).level)
+            assertEquals(listOf(SkillLevelCrop.SkillCurrent), engine.reads, "${error.detail}")
+        }
+    }
+
+    @Test fun `a crop without gray pixels leaves only that crop to Tesseract and the engine keeps reading`() {
         val f = SkillReaderFixture()
-        val engine = engine(listOf(engineError()), emptyList())
+        val engine = FakeSkillEngine(mapOf(
+            SkillLevelCrop.SkillCurrent to listOf(cropError(), level(SkillLevelCrop.SkillCurrent, 6)),
+            SkillLevelCrop.SkillNext to listOf(level(SkillLevelCrop.SkillNext, 7), level(SkillLevelCrop.SkillNext, 7)),
+            SkillLevelCrop.SkillPanel to listOf(cropError(), level(SkillLevelCrop.SkillPanel, 8)),
+        ))
         val d = digits(f, engine)
-        assertEquals(SkillLevelReading(4, 5), d.read(SkillLevelMode.Skill))
-        assertEquals(SkillLevelReading(4, 5), d.read(SkillLevelMode.Skill))
-        assertEquals(listOf(SkillLevelCrop.SkillCurrent), engine.reads)
+        assertEquals(SkillLevelReading(4, 7), d.read(SkillLevelMode.Skill))
+        assertEquals(SkillLevelReading(6, 7), d.read(SkillLevelMode.Skill))
+        verify(exactly = 1) { d.readings(f.current, SkillLevelMode.Skill) }
+        verify(exactly = 0) { d.readings(f.next, SkillLevelMode.Skill) }
         val panel = SkillLevelPanelReader(f.api, f.loc, panelOcr("Lv.6/10"), engine = engine)
         assertEquals(6, panel.read(SkillLevelMode.Skill, 0).level)
-        assertEquals(listOf(SkillLevelCrop.SkillCurrent), engine.reads)
+        assertEquals(8, panel.read(SkillLevelMode.Skill, 0).level)
+        assertEquals(
+            listOf(SkillLevelCrop.SkillCurrent, SkillLevelCrop.SkillNext, SkillLevelCrop.SkillCurrent, SkillLevelCrop.SkillNext,
+                SkillLevelCrop.SkillPanel, SkillLevelCrop.SkillPanel),
+            engine.reads,
+        )
     }
 
     @Test fun `the engine and Tesseract are never mixed within a side`() {

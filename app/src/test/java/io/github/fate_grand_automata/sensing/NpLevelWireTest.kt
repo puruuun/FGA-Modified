@@ -68,6 +68,14 @@ class NpLevelWireTest {
         isEngineError(GOLDEN_NP_LEVEL.copyOf().also { it[9] = 0xD800 })
     }
 
+    @Test fun `a skill level reply is an engine error for the NP level parser`() {
+        for (reply in listOf(SkillLevelWireTest.GOLDEN_SKILL_PANEL, SkillLevelWireTest.GOLDEN_SKILL_ZERO, SkillLevelWireTest.GOLDEN_SKILL_UNKNOWN)) {
+            val read = NpLevelWire.decode(reply, 0.milliseconds)
+            assertEquals(EngineNpField.Unknown(EngineNpUnknownReason.EngineError), read.field, "${reply.toList()}")
+            assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
+        }
+    }
+
     @Test fun `infinite confidences count as absent`() {
         val read = NpLevelWire.decode(
             GOLDEN_NP_LEVEL.copyOf().also {

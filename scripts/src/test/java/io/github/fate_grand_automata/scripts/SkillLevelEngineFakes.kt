@@ -17,8 +17,10 @@ import kotlin.time.Duration.Companion.microseconds
 
 /**
  * Answers only what the Rust skill level engine can answer: per crop kind a queue of levels in the crop's range
- * (a current 0 included) with their text, reader refusals with a reason, or an engine error, after which it is
- * unavailable for the rest of the run, as the Rust engine ends itself.
+ * (a current 0 included) with their text, reader refusals with a reason, or an engine error. As in
+ * `RustSupportScoreEngine`, a crop without gray pixels ([cropError]) is an engine error for that crop only and the
+ * engine stays usable; any other engine error (an error reply, a malformed reply, a library throw) ends it for the
+ * rest of the run.
  */
 internal class FakeSkillEngine(
     answers: Map<SkillLevelCrop, List<EngineSkillLevel>> = emptyMap(),
@@ -34,7 +36,7 @@ internal class FakeSkillEngine(
         check(why == null) { "read while unavailable" }
         reads += kind
         val answer = queues[kind]?.removeFirstOrNull() ?: error("no scripted answer for $kind")
-        if (answer.field == EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError)) {
+        if (answer.field == EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError) && answer.detail != NOT_GRAY) {
             why = "the engine failed in a read and is not used again in this run: ${answer.detail}"
         }
         return answer
@@ -51,7 +53,19 @@ internal class FakeSkillEngine(
             if (text.isEmpty()) null else 0.8f, if (text.isEmpty()) null else 0.6f, 900.microseconds, 800.microseconds,
         )
 
-        fun engineError() = EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, "panic: boom")
+        /** The detail `RustSupportScoreEngine` gives a crop without gray pixels. */
+        const val NOT_GRAY = "the skill level crop is not a grayscale image"
+
+        fun engineError(detail: String = "panic: boom") = EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, detail)
+
+        /** The run-ending errors: an error reply of the library, a reply the wire refuses, a throw of the library. */
+        val RUN_ENDING_ERRORS = listOf(
+            engineError("panic: boom"),
+            engineError("malformed engine reply: magic 0"),
+            engineError("UnsatisfiedLinkError: readSkillLevel"),
+        )
+
+        fun cropError() = EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, NOT_GRAY)
 
         /** What the reader can refuse with, each with a text it can come with. */
         val REFUSALS = listOf(

@@ -163,6 +163,16 @@ class ScoreWireTest {
         }
     }
 
+    @Test fun `a skill level reply is an engine error for the score parser`() {
+        for (reply in listOf(SkillLevelWireTest.GOLDEN_SKILL_PANEL, SkillLevelWireTest.GOLDEN_SKILL_ZERO, SkillLevelWireTest.GOLDEN_SKILL_UNKNOWN)) {
+            val score = ScoreWire.decode(reply, 0.milliseconds)
+            assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.classScore)
+            assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.grandScore)
+            val why = if (reply.size >= ScoreWire.HEADER_LEN) "malformed engine reply: magic" else "malformed engine reply: ${reply.size} ints"
+            assertTrue(score.detail!!.startsWith(why), score.detail)
+        }
+    }
+
     @Test fun `malformed replies are engine errors, never values`() {
         assertEngineError(null)
         assertEngineError(IntArray(0))
