@@ -40,6 +40,7 @@ pub fn reason_code(reason: Reason) -> i32 {
         Reason::Format => 3,
         Reason::Range => 4,
         Reason::CropSize => 5,
+        Reason::Truncated => 6,
     }
 }
 
@@ -140,6 +141,7 @@ mod tests {
                 char_confidences: text.chars().map(|_| 0.5).collect(),
                 crop_size: (215, 38),
                 featureless: false,
+                ink_runs: Vec::new(),
             },
         }
     }
@@ -235,7 +237,8 @@ mod tests {
                 Some(Reason::LowConfidence) => Some(Reason::Format),
                 Some(Reason::Format) => Some(Reason::Range),
                 Some(Reason::Range) => Some(Reason::CropSize),
-                Some(Reason::CropSize) => None,
+                Some(Reason::CropSize) => Some(Reason::Truncated),
+                Some(Reason::Truncated) => None,
             }
         }
         std::iter::successors(after(None), |r| after(Some(*r))).collect()

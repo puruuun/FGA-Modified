@@ -66,6 +66,7 @@ bond_reason low_confidence 2
 bond_reason format 3
 bond_reason range 4
 bond_reason crop_size 5
+bond_reason truncated 6
 bond_layout magic 0x46424431
 bond_layout header_len 10
 bond_layout flags_index 8

@@ -48,12 +48,13 @@ import kotlin.time.Duration.Companion.seconds
  * An engine error in a read (an error reply, a malformed reply, a throw from the library) also
  * ends the engine for the run (issue #665): it is logged once, the model is unloaded at once and
  * the engine is unavailable with that reason, so later rows go straight to the existing reader
- * without cutting a field or calling the library. No such error is specific to one field: the
- * binding always hands Rust a 60x30 gray crop, and for that size every step of a read (the pixel
- * count, the preprocessing, the model run, the decoding) either works for every crop or for none,
- * so an error says the engine is broken (a panic that dropped the model, a backend failure). A
- * field whose pattern has no gray pixels is the field's own problem and stays an engine error
- * for that row only. The next run builds a new engine and loads again.
+ * without cutting a field or calling the library. No such error is specific to one crop: a crop
+ * of a size its reader does not take is answered as unknown (`crop_size`) before Rust fetches its
+ * pixels, and for an accepted size every step of a read (the pixel count, the preprocessing, the
+ * model run, the decoding) either works for every crop or for none, so an error says the engine is
+ * broken (a panic that dropped the model, a backend failure). A crop whose pattern has no gray
+ * pixels is that crop's own problem and stays an engine error for that read only. The next run
+ * builds a new engine and loads again.
  *
  * The same object is the run's [SupportNpLevelEngine]: [readNpLevel] reads the NP level digit on
  * the model this engine loaded (one Rust slot, one load, one close). It follows every rule above:

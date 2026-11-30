@@ -58,6 +58,7 @@ class BondEngineFirstTest {
         assertTrue(f.ocrCalls.isEmpty())
         assertEquals(List(5) { BondReader.ENGINE_REASON }, reader.lastColumns.map { it.reason })
         assertEquals(listOf(OcrText("+815(+600)", 99)), reader.lastColumns[0].candidates)
+        assertTrue(" engine=[+815(+600)@99*1]" in reader.lastColumns[0].compact(), reader.lastColumns[0].compact())
     }
 
     @Test fun `every refusal leaves that column to Tesseract exactly as without an engine`() {
@@ -154,6 +155,39 @@ class BondEngineFirstTest {
         val expected = reader(f, NoBondEngine).read()
         assertEquals(BondFrame.LevelUp(7, null, false), expected)
         assertEquals(expected, reader(f, refused).read())
+    }
+
+    @Test fun `an engine level must agree with the digit-width rule on the same crop`() {
+        // Two digits wide (50 px) but a one-digit level, and one digit wide (21 px) but a two-digit level: refused.
+        for ((width, level) in listOf(50 to 9, 21 to 12)) {
+            val f = BondReaderFixture(popup = true, levelPixels = levelCropPixels(width))
+            val engine = FakeBondEngine(mapOf(BondCrop.Level to listOf(FakeBondEngine.level(level))))
+            assertEquals(BondFrame.LevelUp(7, null, false), reader(f, engine).read(), "$width px, $level")
+            assertTrue(f.ocrCalls.isNotEmpty(), "$width px, $level")
+        }
+        // Agreeing: taken.
+        for ((width, level) in listOf(50 to 12, 21 to 9)) {
+            val f = BondReaderFixture(popup = true, levelPixels = levelCropPixels(width))
+            val engine = FakeBondEngine(mapOf(BondCrop.Level to listOf(FakeBondEngine.level(level))))
+            assertEquals(BondFrame.LevelUp(level, null, level >= 10), reader(f, engine).read(), "$width px, $level")
+            assertTrue(f.ocrCalls.isEmpty(), "$width px, $level")
+        }
+    }
+
+    @Test fun `an engine level of ten or more reaches the bond MAX stop`() {
+        val f = BondReaderFixture(popup = true)
+        every { f.api.prefs.bondTrackingFeatureEnabled } returns true
+        val config = mockk<IBattleConfig>()
+        every { config.trackBond } returns true
+        every { config.stopOnBondMax } returns true
+        every { config.bondMaxIgnoredCharacters } returns emptySet()
+        val engine = FakeBondEngine(mapOf(BondCrop.Level to List(2) { FakeBondEngine.level(11) }))
+        val state = BattleState()
+        val tracker = BondTracker(f.api, reader(f, engine), state, config)
+        tracker.beginBattle()
+        assertFailsWith<io.github.fate_grand_automata.scripts.entrypoints.AutoBattle.BattleExitException> { tracker.process() }
+        assertEquals(1, state.runs)
+        assertTrue(f.ocrCalls.isEmpty())
     }
 
     @Test fun `diagnostics record every crop with who answered, and stop at the run's limit`() {

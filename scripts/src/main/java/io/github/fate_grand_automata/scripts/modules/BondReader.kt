@@ -160,7 +160,9 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
     data class ColumnReading(val column: Int, val value: BondValue, val candidates: List<OcrText>, val reason: String?) {
         fun compact(): String = "c${column + 1}=$value" + (reason?.let { "($it)" } ?: "") +
             candidates.groupingBy { "${it.text.trim().replace(Regex("\\s+"), " ")}@${it.confidence}" }
-                .eachCount().entries.joinToString(prefix = " ocr=[", postfix = "]") { (text, count) -> "$text*$count" }
+                .eachCount().entries.joinToString(prefix = if (reason == ENGINE_REASON) " engine=[" else " ocr=[", postfix = "]") {
+                    (text, count) -> "$text*$count"
+                }
     }
     var lastColumns: List<ColumnReading> = emptyList()
         private set
@@ -196,7 +198,11 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
                 number(region) { pattern ->
                     val started = System.nanoTime()
                     val (engineRead, why) = engineRead(pattern, BondCrop.Level)
+                    // The engine's level must agree with the digit-width rule on the same crop: a one-digit level
+                    // where the width says two digits (or the reverse) is a cut or misplaced read (#788).
+                    val width = widthAtLeastTen(digitWidth(pattern.grayPixels(), pattern.width, pattern.height))
                     val engineLevel = (engineRead?.field as? EngineBondField.Level)?.level
+                        ?.takeIf { width == null || width == (it >= 10) }
                     val tesseract = mutableListOf<OcrText>()
                     val level = engineLevel ?: readLevel { ocr.detectTextLine(pattern, it).also(tesseract::add) }
                     if (recorder.enabled) {

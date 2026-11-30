@@ -205,6 +205,7 @@ mod poisoned {
                     char_confidences: vec![0.99; 10],
                     crop_size: (crop.width(), crop.height()),
                     featureless: false,
+                    ink_runs: Vec::new(),
                 },
             })
         }

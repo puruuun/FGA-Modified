@@ -88,6 +88,8 @@ internal class BondReaderFixture(
     var tesseract: String = "+815(+590)",
     var tesseractLevel: String = "7",
     popup: Boolean = false,
+    /** The level crop's gray pixels; all dark by default, which leaves the digit-width rule undecided. */
+    levelPixels: ByteArray = ByteArray(90 * 55),
 ) {
     val api = mockk<IFgoAutomataApi>(relaxed = true)
     val ocr = mockk<OcrService>()
@@ -98,7 +100,7 @@ internal class BondReaderFixture(
     val levelCrop = mockk<Pattern>(relaxed = true).also {
         every { it.width } returns 90
         every { it.height } returns 55
-        every { it.grayPixels() } returns ByteArray(90 * 55)
+        every { it.grayPixels() } returns levelPixels
     }
     val ocrCalls = mutableListOf<Pattern>()
 
@@ -136,4 +138,9 @@ internal class BondReaderFixture(
             OcrText(if (pattern === levelCrop) tesseractLevel else tesseract, 95)
         }
     }
+}
+
+/** A 90x55 level crop whose bright digits span [width] columns over 36 rows, as the digit-width rule measures them. */
+internal fun levelCropPixels(width: Int): ByteArray = ByteArray(90 * 55).also { pixels ->
+    for (y in 10 until 46) for (x in 20 until 20 + width) pixels[y * 90 + x] = 200.toByte()
 }

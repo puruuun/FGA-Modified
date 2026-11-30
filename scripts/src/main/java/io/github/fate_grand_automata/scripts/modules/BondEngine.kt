@@ -49,13 +49,16 @@ object NoBondEngine : BondEngine {
     override fun readBond(crop: Pattern, kind: BondCrop) = EngineBond.unknown(EngineBondUnknownReason.Unavailable, REASON)
 }
 
-/** Why the engine gave no value. The first five are the reader's own; the last two are the binding's. */
+/** Why the engine gave no value. The first six are the reader's own; the last two are the binding's. */
 enum class EngineBondUnknownReason {
     Blank,
     LowConfidence,
     Format,
     Range,
     CropSize,
+
+    /** A gain's ink runs into a side of the crop, so a digit may be missing. */
+    Truncated,
 
     /** The engine answered something malformed, or failed while reading. */
     EngineError,

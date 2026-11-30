@@ -55,8 +55,16 @@ impl Crop {
 pub const GAIN_CHARACTERS: &str = "+(),0123456789 ";
 pub const LEVEL_CHARACTERS: &str = "0123456789";
 
-/// The levels the popup can show, as the app's `confirmedLevel` accepts them.
-pub const LEVELS: std::ops::RangeInclusive<u8> = 1..=99;
+/// The levels the engine answers. The popup can show 1, but a lone `1` is also what a 10 to 19
+/// cut on the right reads as (the verifier's same-size shifted crops of #788 read 10, 11, 12 and
+/// 16 as `1` at 0.997 and more), and the MAX stop hangs on telling 1x from 1; a `1` goes to the
+/// app's own read, which has the digit-width rule.
+pub const LEVELS: std::ops::RangeInclusive<u8> = 2..=99;
+
+/// The narrowest gap after a cut-off `+` at the left edge of a gain crop: the space between the
+/// `+` and the base. On the real crops whose `+` was cut and not read it was 16 to 19 pixels
+/// (11 on a scaled copy); a digit cut at the edge leaves a gap of 1 to 8 to the next glyph.
+pub const MIN_CUT_PLUS_GAP: usize = 10;
 
 /// Why a value is unknown. Closed, so a caller can count the reasons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -71,15 +79,18 @@ pub enum Reason {
     Range,
     /// The crop is not the size the app cuts for its kind.
     CropSize,
+    /// The gain's ink runs into a side of the crop, so a digit may be missing (see [`truncated`]).
+    Truncated,
 }
 
 impl Reason {
-    pub const ALL: [Reason; 5] = [
+    pub const ALL: [Reason; 6] = [
         Reason::Blank,
         Reason::LowConfidence,
         Reason::Format,
         Reason::Range,
         Reason::CropSize,
+        Reason::Truncated,
     ];
 
     pub fn name(self) -> &'static str {
@@ -89,6 +100,7 @@ impl Reason {
             Reason::Format => "format",
             Reason::Range => "range",
             Reason::CropSize => "crop_size",
+            Reason::Truncated => "truncated",
         }
     }
 }
@@ -165,6 +177,77 @@ pub struct Observation {
     pub crop_size: (usize, usize),
     /// No texture anywhere in the crop: whatever the model read is noise.
     pub featureless: bool,
+    /// The crop's ink columns as runs of consecutive columns, `(first, last)`, left to right (see
+    /// [`ink_runs`]); empty when the crop has no bright glyph.
+    pub ink_runs: Vec<(usize, usize)>,
+}
+
+/// The bright-glyph columns of a crop as the app's `inkBounds` finds them (threshold at the median
+/// plus 0.6 of the way to the 99.5th percentile, a column counting with two bright pixels or more),
+/// grouped into runs of consecutive columns. Empty when the crop has too little contrast to hold a
+/// glyph.
+pub fn ink_runs(image: &GrayImage) -> Vec<(usize, usize)> {
+    let (width, height) = (image.width(), image.height());
+    let pixels = image.pixels();
+    let mut sorted: Vec<u8> = pixels.to_vec();
+    sorted.sort_unstable();
+    let (Some(&median), Some(&high)) = (
+        sorted.get(sorted.len() / 2),
+        sorted.get(((sorted.len() * 995) / 1000).min(sorted.len().saturating_sub(1))),
+    ) else {
+        return Vec::new();
+    };
+    if u16::from(high) < u16::from(median) + 40 {
+        return Vec::new();
+    }
+    let threshold = f64::from(median) + 0.6 * f64::from(high - median);
+    let inked: Vec<bool> = (0..width)
+        .map(|x| {
+            (0..height)
+                .filter(|&y| {
+                    pixels
+                        .get(y * width + x)
+                        .is_some_and(|&p| f64::from(p) >= threshold)
+                })
+                .count()
+                >= 2
+        })
+        .collect();
+    let mut runs = Vec::new();
+    let mut start = None;
+    for (x, &ink) in inked.iter().enumerate() {
+        match (ink, start) {
+            (true, None) => start = Some(x),
+            (false, Some(s)) => {
+                runs.push((s, x - 1));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(s) = start {
+        runs.push((s, width - 1));
+    }
+    runs
+}
+
+/// A gain read that may have lost a digit to a side of the crop (the verifier's same-size shifted
+/// crops of #788 read `830(+2,708)` for `1,830(+2,708)` at 0.9999): ink in the last column (the
+/// right side runs on), or, when the text does not start with `+`, a left side that is not a
+/// cut-off `+` (ink in the first two columns followed by a gap of [`MIN_CUT_PLUS_GAP`] or more).
+pub fn truncated(text: &str, width: usize, runs: &[(usize, usize)]) -> bool {
+    let (Some(&(first_start, first_end)), Some(&(_, last_end))) = (runs.first(), runs.last())
+    else {
+        return false;
+    };
+    if last_end + 1 >= width {
+        return true;
+    }
+    if text.trim_start().starts_with('+') {
+        return false;
+    }
+    let gap = runs.get(1).map(|&(next, _)| next - first_end - 1);
+    !(first_start <= 1 && gap.is_some_and(|g| g >= MIN_CUT_PLUS_GAP))
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -302,6 +385,11 @@ pub fn observe_with<B: Backend>(
         char_confidences,
         crop_size,
         featureless: is_featureless(image),
+        ink_runs: if crop == Crop::Gain {
+            ink_runs(image)
+        } else {
+            Vec::new()
+        },
     })
 }
 
@@ -315,8 +403,8 @@ pub fn read_with<B: Backend>(
     Ok(decide(observation, crop, config))
 }
 
-/// Applies the rules in a fixed order: size, blank, text confidence, format, range, digit
-/// confidence. No lookalike is corrected.
+/// Applies the rules in a fixed order: size, blank, text confidence, format, range, truncation
+/// (gain only), digit confidence. No lookalike is corrected.
 pub fn decide(observation: Observation, crop: Crop, config: &BondConfig) -> BondRead {
     let (value, digit_confidence) = value_of(&observation, crop, config);
     BondRead {
@@ -349,6 +437,15 @@ fn value_of(observation: &Observation, crop: Crop, config: &BondConfig) -> (Valu
         Ok(parsed) => parsed,
         Err(reason) => return (Value::Unknown(reason), None),
     };
+    if crop == Crop::Gain
+        && truncated(
+            &observation.text,
+            observation.crop_size.0,
+            &observation.ink_runs,
+        )
+    {
+        return (Value::Unknown(Reason::Truncated), None);
+    }
     let weakest = digit_confidence(&observation.text, &observation.char_confidences, &digits);
     if !weakest.is_some_and(|c| c >= config.min_digit_confidence) {
         return (Value::Unknown(Reason::LowConfidence), weakest);
