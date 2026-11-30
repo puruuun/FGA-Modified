@@ -60,6 +60,29 @@ private const val GRAND_DUEL_FIXTURE = """[
   "spots":[{"name":"冬木","quests":[{"id":93000001,"name":"教会跡","type":"free","flags":[],"recommendLv":"90","spotName":"教会跡"}]}]}
 ]"""
 
+/** Ids and names as in JP's export: copies of one Grand Duel quest, and two story quests of one war that are different quests. */
+private const val DUEL_COPIES_FIXTURE = """[
+ {"id":8395,"name":"冠位戴冠戦","longName":"冠位戴冠戦","parentWarId":0,"eventId":0,"eventName":"","spots":[]},
+ {"id":8396,"name":"冠位戴冠戦
+セイバー","longName":"冠位戴冠戦
+セイバー","parentWarId":8395,"eventId":0,"eventName":"",
+  "spots":[{"name":"冠位戴冠戦","quests":[
+    {"id":94145401,"name":"冠位研鑽戦〔セイバー〕 Ⅰ","type":"event","flags":[],"recommendLv":"100","spotName":"冠位戴冠戦"},
+    {"id":94145431,"name":"冠位研鑽戦〔セイバー〕 Ⅰ","type":"event","flags":[],"recommendLv":"100","spotName":"冠位戴冠戦"},
+    {"id":94145402,"name":"冠位研鑽戦〔セイバー〕 Ⅱ","type":"event","flags":[],"recommendLv":"100","spotName":"冠位戴冠戦"}]}]},
+ {"id":8407,"name":"冠位戴冠戦
+キャスター","longName":"冠位戴冠戦
+キャスター","parentWarId":8395,"eventId":0,"eventName":"",
+  "spots":[{"name":"冠位戴冠戦","quests":[
+    {"id":94151207,"name":"冠位研鑽戦〔キャスター〕 Ⅶ","type":"event","flags":[],"recommendLv":"100★★★","spotName":"冠位戴冠戦"},
+    {"id":94151217,"name":"冠位研鑽戦〔キャスター〕 Ⅶ","type":"event","flags":[],"recommendLv":"100★★★","spotName":"冠位戴冠戦"},
+    {"id":94151247,"name":"冠位研鑽戦〔キャスター〕 Ⅶ","type":"event","flags":[],"recommendLv":"100★★★","spotName":"冠位戴冠戦"}]}]},
+ {"id":311,"name":"空想樹海決戦","longName":"空想樹海決戦","parentWarId":0,"eventId":0,"eventName":"",
+  "spots":[{"name":"樹海","quests":[
+    {"id":3001401,"name":"空想樹海決戦","type":"main","flags":[],"recommendLv":"","spotName":"樹海"},
+    {"id":3001402,"name":"空想樹海決戦","type":"main","flags":[],"recommendLv":"","spotName":"樹海"}]}]}
+]"""
+
 private fun duelRow(id: Long) = row(id, 3)
 
 private fun row(id: Long, clears: Long, challenges: Long = clears, last: Long = 1_700_000_000, phase: Long = 3) =
@@ -206,6 +229,44 @@ class QuestRecordsTest {
         val read = readUserQuest("[" + row(93000001, 5, phase = 2) + "," + row(93000001, 9, phase = 3) + "," + row(93000001, 1, phase = 1) + "]")
         val single = questRecords(read, wars).single()
         assertEquals(9, single.clears)
+    }
+
+    private val duelWars by lazy { GameNames.summarizeWars(DUEL_COPIES_FIXTURE) }
+    private fun duelView(vararg rows: String, query: String = "") =
+        questView(questRecords(readUserQuest(rows.joinToString(",", "[", "]")), duelWars), QuestFilter.All, query, QuestSort.Clears)
+
+    @Test fun theCopiesOfAGrandDuelQuestAreOneRowAndTheTotalCountsThemOnce() {
+        val view = duelView(row(94151207, 12), row(94151217, 12), row(94151247, 12), row(94145401, 3), row(94145431, 3))
+        assertEquals(2, view.rows.size)
+        assertEquals(12L + 3, view.totalClears)
+        assertEquals(2, view.clearedQuests)
+        assertEquals(12L, view.rows.first().clears)
+    }
+
+    @Test fun copiesWithDifferentCountsShowTheMostClearsAndTheLatestStart() {
+        val view = duelView(row(94151207, 5, last = 1_763_900_000), row(94151217, 9, last = 1_763_100_000), row(94151247, 2, last = 1_763_500_000))
+        val record = view.rows.single()
+        assertEquals(94151217L, record.id)
+        assertEquals(9L, record.clears)
+        assertEquals(1_763_900_000L, record.lastStartedAt)
+        assertEquals(9L, view.totalClears)
+        // Equal clears: the copy started last is the one shown.
+        val tie = duelView(row(94145401, 4, last = 1_763_000_000), row(94145431, 4, last = 1_763_800_000)).rows.single()
+        assertEquals(94145431L, tie.id)
+    }
+
+    @Test fun aSearchByAnyIdOfTheCopiesFindsTheSingleRow() {
+        for (id in listOf(94151207L, 94151217L, 94151247L)) {
+            val rows = duelView(row(94151207, 5), row(94151217, 9), row(94151247, 2), row(94145401, 1), query = "#$id").rows
+            assertEquals(listOf(94151217L), rows.map { it.id }, "search #$id")
+        }
+    }
+
+    @Test fun anUnknownQuestAndDifferentQuestsAreNeverMerged() {
+        val view = duelView(row(99999991, 2), row(99999992, 3), row(94145401, 1), row(94145402, 1), row(3001401, 6), row(3001402, 6))
+        assertEquals(setOf(99999991L, 99999992L, 94145401L, 94145402L, 3001401L, 3001402L), view.rows.map { it.id }.toSet())
+        assertEquals(6, view.rows.size)
+        assertEquals(2L + 3 + 1 + 1 + 6 + 6, view.totalClears)
     }
 
     @Test fun sevenThousandRowsAreReadAndProjectedQuickly() {

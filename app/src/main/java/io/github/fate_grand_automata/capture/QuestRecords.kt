@@ -91,6 +91,12 @@ internal const val GRAND_DUEL_WAR = 8395L
  * One record per quest: the game keeps one `userQuest` row per quest, with `questPhase` as the furthest phase reached and
  * `clearNum` counting clears of the whole quest. A second row for the same quest (not seen) is not added up, which would
  * count the clears twice; the row with the furthest phase, then the most clears, is kept.
+ *
+ * Grand Duel quests are the exception that exists: the game lists several quest ids under one war and name (the copies of
+ * 〔キャスター〕 Ⅶ in war 8407 are 94151207, 94151217 and 94151247), all shown as one quest. Measured on the public JP export
+ * (2026-11-30): 77 such groups, all with the same spot and level. Outside the Grand Duel wars 1424 (JP) and 1388 (KR)
+ * groups share a war and a name but are different quests (story steps, the ORT battle stages), so only Grand Duel wars
+ * merge. Counts are not added: the copy with the most clears is shown, with the latest start of the group.
  */
 internal fun questRecords(read: TableRead<UserQuestRow>, wars: Collection<QuestWarSummary>): List<QuestRecord> {
     val byId = HashMap<Long, UserQuestRow>(read.rows.size * 2)
@@ -105,7 +111,18 @@ internal fun questRecords(read: TableRead<UserQuestRow>, wars: Collection<QuestW
     for (war in wars) for (quest in war.quests) {
         if (quest.id in byId && quest.id !in known) known[quest.id] = Known(war, quest)
     }
-    return byId.values.map { row ->
+    val groups = LinkedHashMap<Any, MutableList<UserQuestRow>>(byId.size * 2)
+    for (row in byId.values) {
+        val hit = known[row.questId]
+        val key: Any = if (hit != null && hit.war.parentWarId == GRAND_DUEL_WAR && !hit.quest.name.isNullOrBlank()) {
+            hit.war.id to hit.quest.name
+        } else {
+            row.questId
+        }
+        groups.getOrPut(key) { ArrayList(1) }.add(row)
+    }
+    return groups.values.map { copies ->
+        val row = copies.maxWith(compareBy<UserQuestRow> { it.clearNum }.thenBy { it.lastStartedAt })
         val hit = known[row.questId]
         val quest = hit?.quest
         val war = hit?.war
@@ -122,7 +139,7 @@ internal fun questRecords(read: TableRead<UserQuestRow>, wars: Collection<QuestW
                 }
             }
         }
-        val search = listOfNotNull("#${row.questId}", quest?.name, quest?.spot, war?.name, war?.longName, war?.eventName)
+        val search = (copies.map { "#${it.questId}" } + listOfNotNull(quest?.name, quest?.spot, war?.name, war?.longName, war?.eventName))
             .joinToString("\u0000").lowercase(Locale.ROOT)
         QuestRecord(
             id = row.questId,
@@ -131,7 +148,7 @@ internal fun questRecords(read: TableRead<UserQuestRow>, wars: Collection<QuestW
             spot = quest?.spot?.takeIf { it.isNotBlank() },
             clears = row.clearNum,
             challenges = row.challengeNum,
-            lastStartedAt = row.lastStartedAt.takeIf { it > 0 },
+            lastStartedAt = copies.maxOf { it.lastStartedAt }.takeIf { it > 0 },
             kinds = kinds,
             searchText = search,
         )
