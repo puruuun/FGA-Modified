@@ -134,6 +134,8 @@ class SupportScoreScanner(
     private val exitManager: ExitManager,
     private val server: GameServer,
     private val nativeFrames: ScoreScanNativeFrames,
+    /** Reads each row's NP level beside its score (the owner's NP level scan); null leaves the scan as it was. */
+    private val npReader: SupportNpLevelScanning? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val timeSource: TimeSource = TimeSource.Monotonic,
     private val maxScreens: Int = MAX_SCREENS,
@@ -167,6 +169,7 @@ class SupportScoreScanner(
     private val checkGrand = SupportScoreSelection.showsGrandScore(server)
     private val tally = ScoreScanTally()
     private val nativeTally = ScoreScanNativeTally()
+    private val npTally = ScoreScanNpTally()
     private var screens = 0
     private var restoreDetail: String? = null
     private var lookDetail: String? = null
@@ -204,7 +207,17 @@ class SupportScoreScanner(
                 else -> null
             }
             folder.writeSummary(summary(name, startTime, reason.wireName, detail))
-            return ScoreScanResult(reason, name, screens, tally.rows, tally.agree, tally.differ, detail)
+            val np = npReader?.let {
+                try {
+                    folder.writeNpSummary(ScoreScanLog.npSummary(npTally.counts(), npTally, "${ScoreScanLog.ROOT}/$name", reason.wireName))
+                } catch (e: ScriptAbortException) {
+                    throw e
+                } catch (e: Exception) {
+                    npTally.writeFailed(e.toString())
+                }
+                npTally.counts()
+            }
+            return ScoreScanResult(reason, name, screens, tally.rows, tally.agree, tally.differ, detail, np)
         } catch (e: Exception) {
             runCatching { folder.writeSummary(summary(name, startTime, ScoreScanLog.ERROR, e.toString())) }
             throw e
@@ -393,6 +406,7 @@ class SupportScoreScanner(
                 tally.add(record)
                 screens = index + 1
                 if (rust != null && ScoreScanLog.status(rust) == "unavailable") return ScreenOutcome.End(engineUnavailable())
+                npReader?.let { readNp(folder, it, index, row, rows[row], crop, record.time) }
                 logged += ScoreScanLoggedRow(
                     screen = index,
                     row = row,
@@ -405,6 +419,36 @@ class SupportScoreScanner(
             return ScreenOutcome.Read(keys, logged)
         } finally {
             fields.forEach { runCatching { it.close() } }
+        }
+    }
+
+    /**
+     * The NP level part of one row, on the same snapshot as its score. A failure of the NP read (not
+     * a stop) is written as that row's error and counted; it never ends the scan or touches the score
+     * part. It adds no clock reading to the score files (the record takes the score row's `time`; its `elapsedMs` is measured with `nanoTime` inside the reader), so the score lines carry the times they would without it. Crops go first and the JSON last, so a JSON on disk has its crops beside it.
+     */
+    private fun readNp(folder: ScoreScanFolder, reader: SupportNpLevelScanning, screen: Int, row: Int, bounds: SupportBounds, scoreCrop: String, time: Long) {
+        var read: NpLevelScanRead? = null
+        var error: String? = null
+        try {
+            read = reader.scan(bounds)
+        } catch (e: ScriptAbortException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.toString()
+        }
+        if (read != null) npTally.add(read) else npTally.error()
+        // A failed NP write is counted and never reaches the score part or ends the scan; a stop still does.
+        try {
+            for (attempt in read?.attempts.orEmpty()) {
+                attempt.crop?.let { folder.writeNp(ScoreScanLog.npCropName(screen, row, attempt.path), it) }
+            }
+            val record = ScoreScanNpRecord(time, serverName, screen, row, bounds, scoreCrop, read, error)
+            folder.writeNp(ScoreScanLog.npStem(screen, row) + ".json", ScoreScanLog.npRow(record).toByteArray(Charsets.UTF_8))
+        } catch (e: ScriptAbortException) {
+            throw e
+        } catch (e: Exception) {
+            npTally.writeFailed(e.toString())
         }
     }
 

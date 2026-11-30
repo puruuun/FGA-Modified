@@ -41,7 +41,7 @@ class SupportNpLevelReader @Inject constructor(
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     private val engine: SupportNpLevelEngine = NoSupportNpLevelEngine,
     private val diagnostics: IReaderDiagnostics = NoReaderDiagnostics,
-) : IFgoAutomataApi by api {
+) : IFgoAutomataApi by api, SupportNpLevelScanning {
     companion object {
         const val DIAGNOSTIC_READER = "support-np-level-engine"
         const val SUFFIX_TAG = "support_np_level"
@@ -134,7 +134,43 @@ class SupportNpLevelReader @Inject constructor(
         return level
     }
 
-    private fun readTraced(bounds: SupportBounds, trace: Trace?): Int? {
+    /**
+     * The owner's NP level scan (the beta and rust build types): the same read as [read], with the same
+     * finder and suffix cut, but Tesseract also reads each suffix the engine answered, so the two
+     * readers can be compared on the same crop. The level and [NpLevelScanRead.answeredBy] are what
+     * [read] gives; the extra reads change nothing else. Pure like [read]: no gesture, no wait.
+     */
+    override fun scan(bounds: SupportBounds): NpLevelScanRead {
+        val trace = Trace()
+        try {
+            val level = readTraced(bounds, trace, alsoTesseract = true)
+            val last = trace.attempts.lastOrNull()
+            return NpLevelScanRead(
+                found = trace.stopped != "noRecoveryMatch",
+                stopped = trace.stopped,
+                attempts = trace.attempts.map { it.toScan() },
+                level = level,
+                answeredBy = when {
+                    level == null -> "none"
+                    last?.engine?.field?.levelOrNull == level -> "engine"
+                    else -> "kotlin"
+                },
+                elapsedMs = (System.nanoTime() - trace.started) / 1_000_000,
+            )
+        } finally {
+            trace.close()
+        }
+    }
+
+    private fun Attempt.toScan() = NpScanAttempt(
+        path = path,
+        crop = crop?.let { c -> java.io.ByteArrayOutputStream().also { c.save(it) }.toByteArray() },
+        engineLevel = engine?.field?.levelOrNull,
+        tesseractLevel = tesseract?.let { if (path == "fast") parse(it.single()) else recoveryLevel(it) },
+        json = describe(),
+    )
+
+    private fun readTraced(bounds: SupportBounds, trace: Trace?, alsoTesseract: Boolean = false): Int? {
         val search = SupportNpLayout.nameRegion(bounds.region)
         val prefixes = prefixTemplates()
         val matches = prefixes.flatMap { template ->
@@ -144,7 +180,7 @@ class SupportNpLevelReader @Inject constructor(
         val best = matches.maxByOrNull { it.match.score }
         if (best != null) {
             if (ambiguous(matches.map { it.match }, best.match)) return trace.stop("ambiguousFast")
-            when (val read = readSuffix(search, best, listOf(OCR_OPTIONS), "fast", trace)) {
+            when (val read = readSuffix(search, best, listOf(OCR_OPTIONS), "fast", trace, alsoTesseract)) {
                 null -> return trace.stop("suffixCutFast")
                 is SuffixRead.Engine -> return read.level
                 is SuffixRead.Tesseract -> parse(read.results.single())?.let { return it }
@@ -154,7 +190,7 @@ class SupportNpLevelReader @Inject constructor(
         val recovery = recoveryMatches(search, prefixes)
         val recoveryBest = recovery.maxByOrNull { it.match.score } ?: return trace.stop("noRecoveryMatch")
         if (ambiguous(recovery.map { it.match }, recoveryBest.match)) return trace.stop("ambiguousRecovery")
-        return when (val read = readSuffix(search, recoveryBest, RECOVERY_OCR_OPTIONS, "recovery", trace)) {
+        return when (val read = readSuffix(search, recoveryBest, RECOVERY_OCR_OPTIONS, "recovery", trace, alsoTesseract)) {
             null -> trace.stop("suffixCutRecovery")
             is SuffixRead.Engine -> read.level
             is SuffixRead.Tesseract -> recoveryLevel(read.results)
@@ -247,6 +283,7 @@ class SupportNpLevelReader @Inject constructor(
         profiles: List<TextLineOcrOptions>,
         path: String,
         trace: Trace?,
+        alsoTesseract: Boolean,
     ): SuffixRead? {
         val suffix = SupportNpLayout.suffixRegion(prefix.match.region, prefix.digitWidth)
         val attempt = trace?.let { Attempt(path, prefix, suffix).also { a -> it.attempts += a } }
@@ -266,6 +303,11 @@ class SupportNpLevelReader @Inject constructor(
                 attempt?.crop = cropped.copy()
                 val level = askEngine(cropped, attempt)
                 if (level != null) {
+                    // Only the scan reads here too, whatever the trace is; the answer stays the engine's.
+                    if (alsoTesseract) {
+                        val results = profiles.map { options -> ocr.detectTextLine(cropped, options) }
+                        attempt?.tesseract = results
+                    }
                     SuffixRead.Engine(level)
                 } else {
                     val results = profiles.map { options -> ocr.detectTextLine(cropped, options) }

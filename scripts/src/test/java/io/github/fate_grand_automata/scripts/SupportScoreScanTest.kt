@@ -38,6 +38,9 @@ import io.github.fate_grand_automata.scripts.supportSelection.ScoreScanStorage
 import io.github.fate_grand_automata.scripts.supportSelection.ScoreScanTally
 import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
 import io.github.fate_grand_automata.scripts.supportSelection.SupportBoundsFinder
+import io.github.fate_grand_automata.scripts.supportSelection.NpLevelScanRead
+import io.github.fate_grand_automata.scripts.supportSelection.NpScanAttempt
+import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelScanning
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreDisplay
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreScanner
@@ -421,15 +424,17 @@ class SupportScoreScanTest {
         kotlin: (Int) -> SupportScores = ::kotlinScore,
         rust: (Int) -> EngineScore = ::rustScore,
         pitch: Int = 400,
+        dirName: String = ScoreScanLog.ROOT,
     ) {
         val world = World(total, perScreen, guestOnly, pitch)
         val time = TestTimeSource()
         val reader = Reader(world, time, kotlin)
         val engine = Engine(world, rust)
-        val root = File(dir, ScoreScanLog.ROOT)
+        val root = File(dir, dirName)
         val native = Native(world, time) { root.listFiles()?.singleOrNull()?.resolve(ScoreScanLog.LINES) }
         var storage: ScoreScanStorage = DirectoryScoreScanStorage(root) { free }
         var now = 1_790_000_000_000L
+        var np: SupportNpLevelScanning? = null
         val device = ScoreScanDevice("1.9.0-beta.1-rust.1", "Test Phone", "15 (API 35)")
 
         fun run(): ScoreScanResult = SupportScoreScanner(
@@ -442,6 +447,7 @@ class SupportScoreScanTest {
             exitManager = world.exitManager,
             server = server,
             nativeFrames = native,
+            npReader = np,
             clock = { now.also { now += 10 } },
             timeSource = time,
             maxScreens = maxScreens,
@@ -454,6 +460,48 @@ class SupportScoreScanTest {
         fun nativeLines(result: ScoreScanResult) = allLines(result).filter { (it["kind"] as JsonPrimitive).content == "native" }
         fun summary(result: ScoreScanResult) = Json.parseToJsonElement(File(folder(result), ScoreScanLog.SUMMARY).readText()).jsonObject
     }
+
+    /**
+     * The NP level reader of the scan: [answer] gives what the real reader can give for row id (see
+     * SupportNpLevelScanReadTest); it is asked inside a snapshot and records which one.
+     */
+    private class FakeNp(val world: World, val answer: (Int) -> NpLevelScanRead) : SupportNpLevelScanning {
+        val asked = mutableListOf<Pair<Int, Int>>()
+        var failAt: Int? = null
+        var stopAt: Int? = null
+        override fun scan(bounds: SupportBounds): NpLevelScanRead {
+            check(world.inSnap) { "NP read outside the snapshot" }
+            val id = world.rowsBounds.getValue(bounds.region.y)
+            asked += id to world.currentSnap
+            if (id == failAt) throw IllegalStateException("np boom")
+            if (id == stopAt) throw io.github.lib_automata.ScriptAbortException()
+            return answer(id)
+        }
+    }
+
+    private fun npAttempt(path: String, engine: Int?, tesseract: Int?) = NpScanAttempt(
+        path = path,
+        crop = byteArrayOf(1, 2, path.length.toByte()),
+        engineLevel = engine,
+        tesseractLevel = tesseract,
+        json = linkedMapOf<String, Any?>("path" to path),
+    )
+
+    private fun npRead(engine: Int?, tesseract: Int?, level: Int? = engine ?: tesseract) = NpLevelScanRead(
+        found = true,
+        stopped = null,
+        attempts = listOf(npAttempt("fast", engine, tesseract)),
+        level = level,
+        answeredBy = if (level == null) "none" else if (engine == level) "engine" else "kotlin",
+        elapsedMs = 12,
+    )
+
+    private val npNotFound = NpLevelScanRead(false, "noRecoveryMatch", emptyList(), null, "none", 3)
+
+    private fun Scan.npRow(result: ScoreScanResult, screen: Int, row: Int) =
+        Json.parseToJsonElement(File(File(folder(result), ScoreScanLog.NP), ScoreScanLog.npStem(screen, row) + ".json").readText()).jsonObject
+    private fun Scan.npSummary(result: ScoreScanResult) =
+        Json.parseToJsonElement(File(folder(result), ScoreScanLog.NP_SUMMARY).readText()).jsonObject
 
     private fun JsonObject.str(key: String) = (get(key) as JsonPrimitive).content
     private fun JsonObject.obj(key: String) = getValue(key).jsonObject
@@ -1993,5 +2041,178 @@ class SupportScoreScanTest {
         val found = checkAt(texture(1920, 1080), map, Region(600, 300, 60, 30), 5)
         assertThat(found.offset).isEqualTo(5)
         assertThat(kotlin.math.abs(found.best!! - 1.0) < 1e-9).isTrue()
+    }
+
+    @Test
+    fun `each row gets an NP part beside its score part with its crops, on the snapshot of its score read`() {
+        val scan = Scan(total = 3)
+        val np = FakeNp(scan.world) { id -> npRead(engine = 1 + id, tesseract = 1 + id) }
+        scan.np = np
+        val result = scan.run()
+
+        assertThat(np.asked.map { it.first }).containsExactly(0, 1, 2)
+        assertThat(np.asked.map { it.second }).isEqualTo(scan.reader.calls.take(3).map { it.third })
+        for (id in 0..2) {
+            val row = scan.npRow(result, 0, id)
+            assertThat(row.str("kind")).isEqualTo("np")
+            assertThat(row.int("screen")).isEqualTo(0)
+            assertThat(row.int("row")).isEqualTo(id)
+            assertThat(row.str("scoreCrop")).isEqualTo("crops/s000-r$id.png")
+            assertThat(row.str("level")).isEqualTo((1 + id).toString())
+            assertThat(row.str("answeredBy")).isEqualTo("engine")
+            assertThat(row.str("agreement")).isEqualTo("agree")
+            val attempt = (row.getValue("attempts") as kotlinx.serialization.json.JsonArray).single().jsonObject
+            assertThat(attempt.str("crop")).isEqualTo("np/s000-r$id-fast.png")
+            assertThat(File(scan.folder(result), attempt.str("crop")).readBytes().toList()).isEqualTo(listOf<Byte>(1, 2, 4))
+            assertThat(File(scan.folder(result), row.str("scoreCrop")).exists()).isTrue()
+        }
+    }
+
+    @Test
+    fun `the score part is the same with and without the NP part`() {
+        val without = Scan(total = 5)
+        val withNp = Scan(total = 5, dirName = "with")
+        withNp.np = FakeNp(withNp.world) { npRead(2, 2) }
+        val a = without.run()
+        val b = withNp.run()
+
+        fun text(scan: Scan, result: ScoreScanResult, name: String) = File(scan.folder(result), name).readText()
+        assertThat(text(withNp, b, ScoreScanLog.LINES)).isEqualTo(text(without, a, ScoreScanLog.LINES))
+        assertThat(text(withNp, b, ScoreScanLog.SUMMARY)).isEqualTo(text(without, a, ScoreScanLog.SUMMARY))
+        val cropsWithout = File(without.folder(a), ScoreScanLog.CROPS).listFiles()!!.sortedBy { it.name }
+        val cropsWith = File(withNp.folder(b), ScoreScanLog.CROPS).listFiles()!!.sortedBy { it.name }
+        assertThat(cropsWith.map { it.name }).isEqualTo(cropsWithout.map { it.name })
+        for ((x, y) in cropsWith.zip(cropsWithout)) assertThat(x.readBytes().contentEquals(y.readBytes())).isTrue()
+        assertThat(b.rows).isEqualTo(a.rows)
+        assertThat(b.agree).isEqualTo(a.agree)
+        assertThat(withNp.world.gestures).isEqualTo(without.world.gestures)
+        assertThat(File(without.folder(a), ScoreScanLog.NP).exists()).isFalse()
+        assertThat(File(without.folder(a), ScoreScanLog.NP_SUMMARY).exists()).isFalse()
+        assertThat(a.np).isNull()
+    }
+
+    @Test
+    fun `the NP summary counts found, who answered and the agreement classes, and the result carries them`() {
+        val scan = Scan(total = 7)
+        // Rows 2 and 4 are on two screens, so they are read twice.
+        val reads = listOf(
+            npRead(3, 3),
+            npRead(3, 4),
+            npRead(5, null),
+            npRead(null, 2),
+            npRead(null, null, level = null),
+            npNotFound,
+            npRead(1, 1),
+        )
+        scan.np = FakeNp(scan.world) { reads[it] }
+        val result = scan.run()
+
+        val counts = result.np!!
+        assertThat(counts.rows).isEqualTo(9)
+        assertThat(counts.found).isEqualTo(8)
+        assertThat(counts.notFound).isEqualTo(1)
+        assertThat(counts.engineAnswered).isEqualTo(5)
+        assertThat(counts.tesseractAnswered).isEqualTo(1)
+        assertThat(counts.noAnswer).isEqualTo(3)
+        assertThat(counts.agree).isEqualTo(2)
+        assertThat(counts.disagree).isEqualTo(1)
+        assertThat(counts.engineOnly).isEqualTo(2)
+        assertThat(counts.tesseractOnly).isEqualTo(1)
+        assertThat(counts.neither).isEqualTo(3)
+        assertThat(counts.errors).isEqualTo(0)
+
+        val summary = scan.npSummary(result)
+        assertThat(summary.int("rows")).isEqualTo(9)
+        assertThat(summary.int("notFound")).isEqualTo(1)
+        assertThat(summary.obj("agreement").int("disagree")).isEqualTo(1)
+        assertThat(summary.obj("answeredBy").int("engine")).isEqualTo(5)
+        assertThat(summary.str("endReason")).isEqualTo("bottom")
+        val missing = scan.npRow(result, 2, 1)
+        assertThat(missing.str("found")).isEqualTo("false")
+        assertThat(missing.str("stopped")).isEqualTo("noRecoveryMatch")
+        assertThat(File(File(scan.folder(result), ScoreScanLog.NP), "s002-r1-fast.png").exists()).isFalse()
+    }
+
+    @Test
+    fun `an NP read that throws is that row error, and the score part and the scan go on`() {
+        val scan = Scan(total = 3)
+        scan.np = FakeNp(scan.world) { npRead(2, 2) }.also { it.failAt = 1 }
+        val result = scan.run()
+
+        assertThat(result.reason).isEqualTo(ScoreScanEndReason.Bottom)
+        assertThat(result.rows).isEqualTo(3)
+        assertThat(scan.lines(result).size).isEqualTo(3)
+        assertThat(result.np!!.errors).isEqualTo(1)
+        assertThat(result.np!!.rows).isEqualTo(3)
+        val failed = scan.npRow(result, 0, 1)
+        assertThat(failed.str("error")).isEqualTo("java.lang.IllegalStateException: np boom")
+        assertThat(failed.str("agreement")).isEqualTo("null")
+        assertThat(scan.npRow(result, 0, 2).str("error")).isEqualTo("null")
+    }
+
+    @Test
+    fun `a stop during an NP read ends the scan as the user stop`() {
+        val scan = Scan(total = 3)
+        scan.np = FakeNp(scan.world) { npRead(2, 2) }.also { it.stopAt = 1 }
+        val result = scan.run()
+        assertThat(result.reason).isEqualTo(ScoreScanEndReason.UserStopped)
+        assertThat(result.np!!.errors).isEqualTo(0)
+    }
+
+    @Test
+    fun `the NP part adds no gesture beyond the scrolls`() {
+        val scan = Scan(total = 7)
+        scan.np = FakeNp(scan.world) { npRead(2, 2) }
+        scan.run()
+        assertThat(scan.world.gestures.toSet()).isEqualTo(setOf("scrollDown"))
+    }
+
+    @Test
+    fun `each NP record carries the time of its score row`() {
+        val scan = Scan(total = 3)
+        scan.np = FakeNp(scan.world) { npRead(2, 2) }
+        val result = scan.run()
+        val scoreTimes = scan.lines(result).map { it.str("time") }
+        assertThat(scoreTimes.size).isEqualTo(3)
+        for (id in 0..2) assertThat(scan.npRow(result, 0, id).str("time")).isEqualTo(scoreTimes[id])
+    }
+
+    /** NP writes (crops, JSON, summary) throw [failure]; every other write is the real one. */
+    private fun Scan.failNpWrites(summary: Boolean = true, failure: () -> Exception) = hookFolders { real ->
+        object : FolderHook(real) {
+            override fun writeNp(fileName: String, bytes: ByteArray) { throw failure() }
+            override fun writeNpSummary(json: String) { if (summary) throw failure() else real.writeNpSummary(json) }
+        }
+    }
+
+    @Test
+    fun `a failing NP write is counted and leaves the score files and the result as without the NP part`() {
+        val without = Scan(total = 5)
+        val failing = Scan(total = 5, dirName = "failing")
+        failing.np = FakeNp(failing.world) { npRead(2, 2) }
+        failing.failNpWrites { java.io.IOException("disk full") }
+        val a = without.run()
+        val b = failing.run()
+
+        fun text(scan: Scan, result: ScoreScanResult, name: String) = File(scan.folder(result), name).readText()
+        assertThat(b.reason).isEqualTo(a.reason)
+        assertThat(b.rows).isEqualTo(a.rows)
+        assertThat(b.screens).isEqualTo(a.screens)
+        assertThat(text(failing, b, ScoreScanLog.LINES)).isEqualTo(text(without, a, ScoreScanLog.LINES))
+        assertThat(text(failing, b, ScoreScanLog.SUMMARY)).isEqualTo(text(without, a, ScoreScanLog.SUMMARY))
+        assertThat(failing.world.gestures).isEqualTo(without.world.gestures)
+        // Each of the six rows read fails at its first write, and the summary's write fails too.
+        assertThat(b.np!!.writeErrors).isEqualTo(7)
+        assertThat(b.np!!.lastWriteError).isEqualTo("java.io.IOException: disk full")
+        assertThat(b.np!!.errors).isEqualTo(0)
+    }
+
+    @Test
+    fun `a stop raised in an NP write still stops the scan`() {
+        val scan = Scan(total = 3)
+        scan.np = FakeNp(scan.world) { npRead(2, 2) }
+        scan.failNpWrites(summary = false) { io.github.lib_automata.ScriptAbortException() }
+        val result = scan.run()
+        assertThat(result.reason).isEqualTo(ScoreScanEndReason.UserStopped)
     }
 }
