@@ -911,7 +911,11 @@
         "match": true,
         "ap": 5,
         "name": "骸彷徨う教会"
-      }
+      },
+      "engineRequired": [
+        "ap",
+        "name"
+      ]
     },
     {
       "name": "JP-10-anchored-free",
@@ -926,7 +930,11 @@
         "match": true,
         "ap": 21,
         "name": "赦免の城"
-      }
+      },
+      "engineRequired": [
+        "ap",
+        "name"
+      ]
     },
     {
       "name": "KR-30-anchored",
@@ -941,7 +949,10 @@
         "match": true,
         "ap": 19,
         "name": "피가끓어오르는광연"
-      }
+      },
+      "engineRequired": [
+        "ap"
+      ]
     },
     {
       "name": "JP-33-xe-anchored",
@@ -957,7 +968,11 @@
         "ap": 5,
         "name": "骸彷徨う教会",
         "anchorY": 155
-      }
+      },
+      "engineRequired": [
+        "ap",
+        "name"
+      ]
     },
     {
       "name": "JP-34-xe-shifted-anchored",
@@ -973,7 +988,11 @@
         "ap": 5,
         "name": "骸彷徨う教会",
         "anchorY": 143
-      }
+      },
+      "engineRequired": [
+        "ap",
+        "name"
+      ]
     },
     {
       "name": "JP-10-anchored-reject-mission",
@@ -1126,7 +1145,11 @@
         "found": true,
         "match": true,
         "name": "ロワールの畔"
-      }
+      },
+      "engineRequired": [
+        "ap",
+        "name"
+      ]
     },
     {
       "name": "JP-probe-beta7-09-spot-93000104",
@@ -1182,7 +1205,11 @@
         "found": true,
         "match": true,
         "name": "刃物の町"
-      }
+      },
+      "engineRequired": [
+        "ap",
+        "name"
+      ]
     },
     {
       "name": "JP-probe-beta7-12-spot-93000107",
@@ -5588,7 +5615,11 @@
         "name": "三界分立"
       },
       "targetName": "三界分立",
-      "targetAp": 21
+      "targetAp": 21,
+      "engineRequired": [
+        "ap",
+        "name"
+      ]
     },
     {
       "name": "JP-w2560-25-spot-ribbon",
@@ -6092,7 +6123,10 @@
         1197,
         332
       ],
-      "expectedAp": 10
+      "expectedAp": 10,
+      "engineRequired": [
+        "ap"
+      ]
     },
     {
       "name": "vault-Kr-01",
@@ -6138,7 +6172,10 @@
         881,
         330
       ],
-      "expectedAp": 10
+      "expectedAp": 10,
+      "engineRequired": [
+        "ap"
+      ]
     },
     {
       "name": "vault-Kr-12",

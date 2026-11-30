@@ -205,7 +205,7 @@ class WeeklyEngineFirstTest {
         assertEquals("テリトリー", QuestPanelMatch.engineCatalogueMatch("テリトリ", 0.90f, catalogue, norm))
         assertNull(QuestPanelMatch.engineCatalogueMatch("テリトリ", 0.8999f, catalogue, norm))
         assertNull(QuestPanelMatch.engineCatalogueMatch("テリト", 0.99f, catalogue, norm))
-        assertNull(QuestPanelMatch.engineCatalogueMatch("花の", 0.99f, catalogue, norm))
+        assertEquals("花の都", QuestPanelMatch.engineCatalogueMatch("花の", 0.99f, catalogue, norm))
         assertNull(QuestPanelMatch.engineCatalogueMatch("赦免の城", Float.NaN, catalogue, norm))
         assertNull(QuestPanelMatch.engineCatalogueMatch("赦免の城", null, catalogue, norm))
         assertNull(QuestPanelMatch.engineCatalogueMatch(" ", 0.99f, catalogue, norm))

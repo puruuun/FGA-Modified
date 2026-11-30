@@ -91,7 +91,7 @@ data class EngineWeekly(
     /** For an [EngineWeeklyUnknownReason.EngineError] or [EngineWeeklyUnknownReason.Unavailable] read: what went wrong. */
     val detail: String? = null,
 ) {
-    val apOrNull: Int? get() = (field as? EngineWeeklyField.Ap)?.ap
+    val apOrNull: Int? get() = (this.field as? EngineWeeklyField.Ap)?.ap
 
     companion object {
         fun unknown(reason: EngineWeeklyUnknownReason, detail: String?, duration: Duration = Duration.ZERO) = EngineWeekly(
