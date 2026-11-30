@@ -99,6 +99,10 @@ class ProxyServer(
     internal var upstreamHostnameVerifierForTesting: HostnameVerifier? = null
     internal var transparentUpstreamOverrideForTesting: ((String, Int) -> InetSocketAddress)? = null
     internal var ipPreconnectTimeoutMsForTesting: Int = IP_PRECONNECT_TIMEOUT_MS
+    internal var peerSniffTimeoutMsForTesting: Int = PEER_SNIFF_TIMEOUT_MS
+
+    /** Called by a connection handler after it gave its connection slot back (tests wait on this, not on a clock). */
+    internal var onConnectionSlotReleasedForTesting: (() -> Unit)? = null
 
     fun setContexts(contexts: Map<String, SSLContext>) {
         val filtered = contexts.filterKeys { it in CaptureNames.HOST_SERVERS }
@@ -285,6 +289,7 @@ class ProxyServer(
             live -= client
             activeConnections.decrementAndGet()
             runCatching { client.close() }
+            onConnectionSlotReleasedForTesting?.invoke()
         }
     }
 
@@ -479,7 +484,7 @@ class ProxyServer(
         val previousTimeout = client.soTimeout
         val collected = ByteArrayOutputStream()
         try {
-            val deadlineNs = System.nanoTime() + PEER_SNIFF_TIMEOUT_MS * 1_000_000L
+            val deadlineNs = System.nanoTime() + peerSniffTimeoutMsForTesting * 1_000_000L
             val firstTimeout = remainingTimeoutMs(deadlineNs)
             if (firstTimeout <= 0) return PeekedHello(EMPTY_BYTES, null)
             client.soTimeout = firstTimeout
