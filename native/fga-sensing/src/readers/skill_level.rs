@@ -130,7 +130,7 @@ impl Level {
 }
 
 /// Every level digit's own confidence, on the dialog and the panel (the owner's design, 2026-11-30).
-/// The weakest digit of a right read on the 1,342 research crops was 0.980; one right `9` at 0.897
+/// The weakest digit of a right read on the 1,991 measured crops was 0.979; one right `9` at 0.897
 /// is refused by it (docs/qa/skill-level-engine.md).
 pub const DEFAULT_MIN_DIGIT_CONFIDENCE: f32 = 0.90;
 
