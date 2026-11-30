@@ -212,6 +212,8 @@ class WeeklyEngineFirstTest {
         assertNull(QuestPanelMatch.engineCatalogueMatch("赦免の城", Float.NaN, catalogue, norm))
         assertNull(QuestPanelMatch.engineCatalogueMatch("赦免の城", null, catalogue, norm))
         assertNull(QuestPanelMatch.engineCatalogueMatch(" ", 0.99f, catalogue, norm))
+        // One edit from an entry shorter than three characters is too little to tell.
+        assertNull(QuestPanelMatch.engineCatalogueMatch("庵の", 0.99f, listOf("庵", "赦免の城"), QuestPanelMatch::normalizedSpot))
         // One edit from two entries is ambiguous.
         assertNull(QuestPanelMatch.engineCatalogueMatch("花の城", 0.99f, listOf("花の都", "花の街", "赦免の城"), norm))
         assertEquals("未確認座標X-A", QuestPanelMatch.engineCatalogueMatch("未確認座標Ｘ－Ａ>", 0.95f, spots, QuestPanelMatch::normalizedSpot))
