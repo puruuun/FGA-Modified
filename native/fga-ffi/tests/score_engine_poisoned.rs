@@ -19,8 +19,8 @@ mod poisoned {
     use fga_ffi::score_engine::{
         CODE_ERROR, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, bond_wire, install_for_tests,
         is_loaded_entry, load_entry, np_wire, poison_engine_lock_for_tests, read_bond_entry,
-        read_entry, read_np_level_entry, read_np_turns_entry, read_skill_level_entry, skill_wire,
-        turns_wire, unload_entry, wire,
+        read_entry, read_np_level_entry, read_np_turns_entry, read_skill_level_entry,
+        read_weekly_entry, skill_wire, turns_wire, unload_entry, weekly_wire, wire,
     };
     use fga_sensing::image::GrayImage;
     use fga_sensing::readers::bond::{
@@ -33,6 +33,9 @@ mod poisoned {
     };
     use fga_sensing::readers::support_score::{
         ClipReport, Display, Observation, Reason, Score, SupportScore,
+    };
+    use fga_sensing::readers::weekly::{
+        Crop as WeeklyCrop, Observation as WeeklyObservation, Value as WeeklyValue, WeeklyRead,
     };
 
     /// Panics in every read, as a model that breaks mid-read would, and counts its drops.
@@ -60,6 +63,14 @@ mod poisoned {
         }
 
         fn read_bond(&mut self, _crop: &GrayImage, _kind: BondCrop) -> Result<BondRead, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_weekly(
+            &mut self,
+            _crop: &GrayImage,
+            _kind: WeeklyCrop,
+        ) -> Result<WeeklyRead, String> {
             panic!("the model panicked mid-read")
         }
     }
@@ -95,6 +106,14 @@ mod poisoned {
         }
 
         fn read_bond(&mut self, _crop: &GrayImage, _kind: BondCrop) -> Result<BondRead, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_weekly(
+            &mut self,
+            _crop: &GrayImage,
+            _kind: WeeklyCrop,
+        ) -> Result<WeeklyRead, String> {
             panic!("the model panicked mid-read")
         }
     }
@@ -184,6 +203,24 @@ mod poisoned {
                     text: "+815(+590)".to_owned(),
                     confidence: 0.99,
                     char_confidences: vec![0.99; 10],
+                    crop_size: (crop.width(), crop.height()),
+                    featureless: false,
+                },
+            })
+        }
+
+        fn read_weekly(
+            &mut self,
+            crop: &GrayImage,
+            _kind: WeeklyCrop,
+        ) -> Result<WeeklyRead, String> {
+            Ok(WeeklyRead {
+                value: WeeklyValue::Ap(21),
+                weakest: Some(0.99),
+                observation: WeeklyObservation {
+                    text: "21".to_owned(),
+                    confidence: 0.99,
+                    char_confidences: vec![0.99; 2],
                     crop_size: (crop.width(), crop.height()),
                     featureless: false,
                 },
@@ -313,12 +350,24 @@ mod poisoned {
         assert_eq!(text(&read()), NOT_LOADED);
         assert_eq!(drops.load(Ordering::SeqCst), 7);
 
+        // So does a panic in a weekly route read.
+        assert_eq!(
+            install_for_tests(Box::new(Panicking(drops.clone()))),
+            Ok("0".to_owned())
+        );
+        assert_eq!(
+            read_weekly_entry(|n| Ok(vec![0; n]), 0, 50, 38),
+            weekly_wire::encode_error("panic: the model panicked mid-read")
+        );
+        assert_eq!(text(&read()), NOT_LOADED);
+        assert_eq!(drops.load(Ordering::SeqCst), 8);
+
         // Recovery through load first: the load runs (here it reaches the backend and fails on the
         // missing file, so nothing is loaded) instead of being refused as already loaded.
         panicking_read_leaves_the_slot(&drops);
         let answer = load_entry(|| Ok("no/such/model.onnx".to_owned()));
         assert!(answer.starts_with("ERR: inference backend: "), "{answer}");
-        assert_eq!(drops.load(Ordering::SeqCst), 8);
+        assert_eq!(drops.load(Ordering::SeqCst), 9);
         assert_eq!(is_loaded_entry(), CODE_NO);
 
         // A panic with nothing loaded.

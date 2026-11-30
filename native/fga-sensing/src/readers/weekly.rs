@@ -1,0 +1,298 @@
+//! The weekly route reader: from a gray crop of the quest list (720p) to an AP cost, or to the text
+//! of a quest name or spot ribbon, or to "unknown" with a reason. It reads the AP of a free quest
+//! panel and of a Chaldea Gate vault panel, and the JP quest name band and the enlarged spot ribbon
+//! as the app cuts them.
+//!
+//! AP is decided here, with the other readers' bar: never a wrong number. A name or a spot is only
+//! read here: the text and its confidences go back to the app, which maps them onto its catalogue
+//! of quest and spot names and accepts the result only under its own rule; an unmatched text is
+//! read by the existing Tesseract path. As in [`super::skill_level`], [`observe_with`] runs the
+//! recogniser and [`decide`] is a pure function of that [`Observation`], the [`Crop`] kind and a
+//! [`WeeklyConfig`].
+
+use crate::Error;
+use crate::backend::Backend;
+use crate::image::GrayImage;
+use crate::readers::support_score::is_featureless;
+use crate::recognizer::Recognizer;
+
+/// The crops the app cuts (`QuestPanelLocations`, `QuestPanelAnchor` and `WeeklyVaultAnchor` in
+/// Kotlin, 720p).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Crop {
+    /// A free quest panel's AP, `QuestPanelAnchor.ap`: 100x76 at 1440p.
+    PanelAp,
+    /// A Chaldea Gate vault panel's AP, `WeeklyVaultAnchor.ap`: 70x60 at 1440p.
+    VaultAp,
+    /// A JP free quest panel's name, the ink bounds inside `QuestPanelAnchor.name` (694x60 at 1440p).
+    Name,
+    /// The JP enlarged spot ribbon, the ink bounds inside `QuestPanelLocations.enlargedSpotName`
+    /// (700x64 at 1440p).
+    Spot,
+}
+
+impl Crop {
+    pub const ALL: [Crop; 4] = [Crop::PanelAp, Crop::VaultAp, Crop::Name, Crop::Spot];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Crop::PanelAp => "panel_ap",
+            Crop::VaultAp => "vault_ap",
+            Crop::Name => "name",
+            Crop::Spot => "spot",
+        }
+    }
+
+    pub fn is_ap(self) -> bool {
+        matches!(self, Crop::PanelAp | Crop::VaultAp)
+    }
+
+    /// For an AP crop, the size the app cuts; for a text crop, the band it is cut from, which
+    /// bounds the ink crop. Listed in `weekly/crop-size.txt` too.
+    pub fn size(self) -> (usize, usize) {
+        match self {
+            Crop::PanelAp => (50, 38),
+            Crop::VaultAp => (35, 30),
+            Crop::Name => (347, 30),
+            Crop::Spot => (350, 32),
+        }
+    }
+}
+
+/// The only characters an AP crop holds.
+pub const AP_CHARACTERS: &str = "0123456789";
+
+/// The costs a panel can show, as the app's `apConsensus` accepts them.
+pub const AP_VALUES: std::ops::RangeInclusive<u8> = 1..=99;
+
+/// Every AP digit's own confidence and the AP text's, as the other readers. On the research
+/// crops the weakest digit of a right AP read was 0.938 (shifted copies) and no read was wrong
+/// (docs/qa/weekly-engine.md).
+pub const DEFAULT_MIN_DIGIT_CONFIDENCE: f32 = 0.90;
+pub const DEFAULT_MIN_TEXT_CONFIDENCE: f64 = 0.90;
+
+/// Pixels an AP crop may differ from its kind's size in each direction, and a text crop may
+/// exceed its band: the 1440p regions are cut from a 720p frame. Listed in `weekly/crop-size.txt`.
+pub const SIZE_SLACK: usize = 1;
+
+/// The smallest ink crop a text read takes: below it there is no glyph to read.
+pub const MIN_TEXT_SIDE: usize = 4;
+
+/// Why there is no value. Closed, so a caller can count the reasons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Reason {
+    /// The recogniser found no text, or the crop has no texture to hold any.
+    Blank,
+    /// An AP text or one of its digits is below its confidence floor.
+    LowConfidence,
+    /// An AP text is not one or two digits without a leading zero.
+    Format,
+    /// An AP is 0.
+    Range,
+    /// The crop is not a size the app cuts for its kind.
+    CropSize,
+}
+
+impl Reason {
+    pub const ALL: [Reason; 5] = [
+        Reason::Blank,
+        Reason::LowConfidence,
+        Reason::Format,
+        Reason::Range,
+        Reason::CropSize,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Reason::Blank => "blank",
+            Reason::LowConfidence => "low_confidence",
+            Reason::Format => "format",
+            Reason::Range => "range",
+            Reason::CropSize => "crop_size",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Value {
+    /// An AP cost.
+    Ap(u8),
+    /// A name or spot text, in [`Observation::text`], for the app to match.
+    Text,
+    Unknown(Reason),
+}
+
+impl Value {
+    pub fn reason(self) -> Option<Reason> {
+        match self {
+            Value::Unknown(reason) => Some(reason),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WeeklyConfig {
+    pub min_digit_confidence: f32,
+    pub min_text_confidence: f64,
+    pub size_slack: usize,
+}
+
+impl Default for WeeklyConfig {
+    fn default() -> Self {
+        Self {
+            min_digit_confidence: DEFAULT_MIN_DIGIT_CONFIDENCE,
+            min_text_confidence: DEFAULT_MIN_TEXT_CONFIDENCE,
+            size_slack: SIZE_SLACK,
+        }
+    }
+}
+
+impl WeeklyConfig {
+    pub fn fits(&self, crop: Crop, (width, height): (usize, usize)) -> bool {
+        let (w, h) = crop.size();
+        if crop.is_ap() {
+            width.abs_diff(w) <= self.size_slack && height.abs_diff(h) <= self.size_slack
+        } else {
+            (MIN_TEXT_SIDE..=w + self.size_slack).contains(&width)
+                && (MIN_TEXT_SIDE..=h + self.size_slack).contains(&height)
+        }
+    }
+}
+
+/// What the recogniser and the pixels said about one crop, before any rule is applied.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Observation {
+    pub text: String,
+    pub confidence: f64,
+    /// One confidence per character of `text`, in order.
+    pub char_confidences: Vec<f32>,
+    pub crop_size: (usize, usize),
+    /// No texture anywhere in the crop: whatever the model read is noise.
+    pub featureless: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WeeklyRead {
+    pub value: Value,
+    /// The weakest character's confidence: of the AP digits, or of the whole text; `None` when
+    /// there is no character with a confidence.
+    pub weakest: Option<f32>,
+    pub observation: Observation,
+}
+
+/// An AP text: one or two ASCII digits and nothing else, no leading zero, in [`AP_VALUES`].
+pub fn parse_ap(text: &str) -> Result<u8, Reason> {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.is_empty()
+        || chars.len() > 2
+        || !chars.iter().all(char::is_ascii_digit)
+        || (chars.len() == 2 && chars[0] == '0')
+    {
+        return Err(Reason::Format);
+    }
+    let value = chars.iter().fold(0u8, |v, c| v * 10 + (*c as u8 - b'0'));
+    if !AP_VALUES.contains(&value) {
+        return Err(Reason::Range);
+    }
+    Ok(value)
+}
+
+/// Reads one crop on a recogniser somebody else holds (the engine's, shared with the other
+/// readers): an AP crop restricted to [`AP_CHARACTERS`], a text crop free. A crop that is not a
+/// size the app cuts is not read: [`decide`] refuses it by size.
+pub fn observe_with<B: Backend>(
+    recognizer: &mut Recognizer<B>,
+    crop: Crop,
+    config: &WeeklyConfig,
+    image: &GrayImage,
+) -> Result<Observation, Error> {
+    let crop_size = (image.width(), image.height());
+    let (text, confidence, char_confidences) = if config.fits(crop, crop_size) {
+        let allowed = if crop.is_ap() {
+            Some(recognizer.allowed_set(AP_CHARACTERS)?)
+        } else {
+            None
+        };
+        let decoded = recognizer.recognize(image, allowed.as_ref())?;
+        (decoded.text, decoded.confidence, decoded.char_confidences)
+    } else {
+        (String::new(), 0.0, Vec::new())
+    };
+    Ok(Observation {
+        text,
+        confidence,
+        char_confidences,
+        crop_size,
+        featureless: is_featureless(image),
+    })
+}
+
+pub fn read_with<B: Backend>(
+    recognizer: &mut Recognizer<B>,
+    crop: Crop,
+    config: &WeeklyConfig,
+    image: &GrayImage,
+) -> Result<WeeklyRead, Error> {
+    let observation = observe_with(recognizer, crop, config, image)?;
+    Ok(decide(observation, crop, config))
+}
+
+/// Applies the rules in a fixed order. For AP: size, blank, text confidence, format, range, digit
+/// confidence. For a text: size, blank; the text is the answer and the app judges it.
+pub fn decide(observation: Observation, crop: Crop, config: &WeeklyConfig) -> WeeklyRead {
+    let (value, weakest) = value_of(&observation, crop, config);
+    WeeklyRead {
+        value,
+        weakest,
+        observation,
+    }
+}
+
+fn value_of(observation: &Observation, crop: Crop, config: &WeeklyConfig) -> (Value, Option<f32>) {
+    if !config.fits(crop, observation.crop_size) {
+        return (Value::Unknown(Reason::CropSize), None);
+    }
+    if observation.text.trim().is_empty() || observation.featureless {
+        return (Value::Unknown(Reason::Blank), None);
+    }
+    let all: Vec<usize> = (0..observation.text.chars().count()).collect();
+    let weakest = weakest(&observation.text, &observation.char_confidences, &all);
+    if !crop.is_ap() {
+        return (Value::Text, weakest);
+    }
+    // Written so that a NaN confidence fails.
+    let text_confident = observation.confidence >= config.min_text_confidence;
+    if !text_confident {
+        return (Value::Unknown(Reason::LowConfidence), None);
+    }
+    let ap = match parse_ap(&observation.text) {
+        Ok(ap) => ap,
+        Err(reason) => return (Value::Unknown(reason), None),
+    };
+    if !weakest.is_some_and(|c| c >= config.min_digit_confidence) {
+        return (Value::Unknown(Reason::LowConfidence), weakest);
+    }
+    (Value::Ap(ap), weakest)
+}
+
+/// The weakest confidence of the characters at `positions`, or `None` when the confidence list
+/// does not have one value per character of `text` (the decoder always gives one; anything else
+/// fails closed), there are no positions, or a confidence is NaN (`f32::min` would skip it).
+fn weakest(text: &str, char_confidences: &[f32], positions: &[usize]) -> Option<f32> {
+    if char_confidences.len() != text.chars().count() || positions.is_empty() {
+        return None;
+    }
+    let mut weakest = f32::INFINITY;
+    for &i in positions {
+        let c = *char_confidences.get(i)?;
+        if c.is_nan() {
+            return None;
+        }
+        weakest = weakest.min(c);
+    }
+    Some(weakest)
+}
+
+#[cfg(test)]
+mod tests;

@@ -22,6 +22,7 @@ mod model {
     use fga_sensing::readers::np_turns::NpTurns;
     use fga_sensing::readers::skill_level::{Crop, SkillLevel};
     use fga_sensing::readers::support_score::SupportScore;
+    use fga_sensing::readers::weekly::{Crop as WeeklyCrop, WeeklyRead};
     use serde_json::Value;
 
     struct Panicking;
@@ -48,6 +49,14 @@ mod model {
         }
 
         fn read_bond(&mut self, _crop: &GrayImage, _kind: BondCrop) -> Result<BondRead, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_weekly(
+            &mut self,
+            _crop: &GrayImage,
+            _kind: WeeklyCrop,
+        ) -> Result<WeeklyRead, String> {
             panic!("the model panicked mid-read")
         }
     }

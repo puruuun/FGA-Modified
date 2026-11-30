@@ -1,0 +1,196 @@
+//! Runs the weekly route reader (`readers::weekly`) on local crops with the engine's model settings
+//! and prints, per set, crop kind and server: right / unknown / WRONG for AP crops, and for name
+//! and spot crops how many texts equal the truth once whitespace is removed (the app's
+//! catalogue match is applied to the output TSV, see docs/qa/weekly-engine.md), plus the median
+//! time per crop.
+//!
+//! cargo run --release -p fga-sensing --features tract --example weekly_eval -- \
+//!     <model.onnx> <index.tsv> <output.tsv> [width]
+//!
+//! `index.tsv` has a header and the columns `path set crop server truth`, `crop` being a
+//! `Crop::name`. `width` plans the model at another width than the engine's 320, for the width
+//! comparison only. The crops are local research data, never committed.
+
+#[path = "../tests/support/samples.rs"]
+mod samples;
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::time::Instant;
+
+use fga_sensing::Recognizer;
+use fga_sensing::backend::{TractBackend, TractSettings};
+use fga_sensing::readers::weekly::{Crop, Value, WeeklyConfig, decide, observe_with};
+
+struct Row {
+    path: PathBuf,
+    set: String,
+    crop: Crop,
+    server: String,
+    truth: String,
+}
+
+#[derive(Default)]
+struct Tally {
+    right: usize,
+    unknown: usize,
+    wrong: usize,
+    min_right: Option<f32>,
+}
+
+fn load_index(path: &Path) -> Result<Vec<Row>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    text.lines()
+        .skip(1)
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| {
+            let fields: Vec<&str> = line.split('\t').collect();
+            let [path, set, crop, server, truth] = fields.as_slice() else {
+                return Err(format!("bad index row: {line}"));
+            };
+            let crop = Crop::ALL
+                .into_iter()
+                .find(|c| c.name() == *crop)
+                .ok_or_else(|| format!("unknown crop {crop}"))?;
+            Ok(Row {
+                path: PathBuf::from(path),
+                set: (*set).to_owned(),
+                crop,
+                server: (*server).to_owned(),
+                truth: (*truth).to_owned(),
+            })
+        })
+        .collect()
+}
+
+fn squeeze(text: &str) -> String {
+    text.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
+fn run(model: &Path, index: &Path, output: &Path, width: usize) -> Result<(), String> {
+    let rows = load_index(index)?;
+    let settings = TractSettings {
+        min_width: width,
+        ..TractSettings::default()
+    };
+    let backend = TractBackend::load_file_with(model, settings).map_err(|e| e.to_string())?;
+    let mut recognizer = Recognizer::new(backend).map_err(|e| e.to_string())?;
+    let config = WeeklyConfig::default();
+    println!("config: {config:?}, model width {}", recognizer.min_width());
+
+    let mut tsv = String::from(
+        "path\tset\tcrop\tserver\ttruth\ttext\tconfidence\tweakest\tvalue\treason\tresult\tms\n",
+    );
+    let mut tallies: BTreeMap<(String, &'static str, String), Tally> = BTreeMap::new();
+    let mut wrong = Vec::new();
+    let mut times: BTreeMap<&'static str, Vec<f64>> = BTreeMap::new();
+    for row in &rows {
+        let image = samples::load_gray(&row.path)?;
+        let started = Instant::now();
+        let seen =
+            observe_with(&mut recognizer, row.crop, &config, &image).map_err(|e| e.to_string())?;
+        let ms = started.elapsed().as_secs_f64() * 1000.0;
+        times.entry(row.crop.name()).or_default().push(ms);
+        let read = decide(seen, row.crop, &config);
+        let tally = tallies
+            .entry((row.set.clone(), row.crop.name(), row.server.clone()))
+            .or_default();
+        let o = &read.observation;
+        let (value, result) = match read.value {
+            Value::Ap(ap) if ap.to_string() == row.truth => (ap.to_string(), "right"),
+            Value::Ap(ap) => (ap.to_string(), "WRONG"),
+            Value::Text if squeeze(&o.text) == squeeze(&row.truth) => (o.text.clone(), "right"),
+            Value::Text => (o.text.clone(), "other"),
+            Value::Unknown(_) => (String::new(), "unknown"),
+        };
+        match result {
+            "right" => {
+                tally.right += 1;
+                if let Some(w) = read.weakest {
+                    tally.min_right = Some(tally.min_right.map_or(w, |m| m.min(w)));
+                }
+            }
+            "unknown" => tally.unknown += 1,
+            _ => {
+                tally.wrong += 1;
+                if result == "WRONG" {
+                    wrong.push(format!(
+                        "  WRONG {} truth {} read {}",
+                        row.path.display(),
+                        row.truth,
+                        value
+                    ));
+                }
+            }
+        }
+        let _ = writeln!(
+            tsv,
+            "{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{}\t{}\t{}\t{}\t{ms:.2}",
+            row.path.display(),
+            row.set,
+            row.crop.name(),
+            row.server,
+            row.truth,
+            o.text,
+            o.confidence,
+            read.weakest.map_or_else(String::new, |w| format!("{w:.4}")),
+            value,
+            read.value.reason().map_or("", |r| r.name()),
+            result,
+        );
+    }
+    std::fs::write(output, tsv).map_err(|e| format!("{}: {e}", output.display()))?;
+
+    println!("set / crop / server: right unknown WRONG-or-other | weakest char of right reads");
+    for ((set, crop, server), t) in &tallies {
+        println!(
+            "  {set:6} {crop:9} {server} {:4} {:3} {:3} | {}",
+            t.right,
+            t.unknown,
+            t.wrong,
+            t.min_right
+                .map_or_else(|| "-".to_owned(), |w| format!("{w:.4}"))
+        );
+    }
+    println!("AP read WRONG:");
+    for line in &wrong {
+        println!("{line}");
+    }
+    for (crop, mut list) in times {
+        list.sort_by(f64::total_cmp);
+        if let Some(median) = list.get(list.len() / 2) {
+            println!(
+                "median ms per {crop} crop {median:.2} ({} crops)",
+                list.len()
+            );
+        }
+    }
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let (model, index, output, width) = match args.as_slice() {
+        [model, index, output] => (model, index, output, TractSettings::default().min_width),
+        [model, index, output, width] => match width.parse() {
+            Ok(width) => (model, index, output, width),
+            Err(e) => {
+                eprintln!("width {width}: {e}");
+                return ExitCode::FAILURE;
+            }
+        },
+        _ => {
+            eprintln!("usage: weekly_eval <model.onnx> <index.tsv> <output.tsv> [width]");
+            return ExitCode::FAILURE;
+        }
+    };
+    match run(Path::new(model), Path::new(index), Path::new(output), width) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}

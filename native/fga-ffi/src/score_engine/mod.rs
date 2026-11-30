@@ -3,7 +3,8 @@
 //! NP level reader, the same loaded engine also reads the support NP level digit
 //! ([`read_np_level`]), since the skill level reader the skill level crops ([`read_skill_level`]),
 //! since the NP type change banner reader the banner's remaining turns ([`read_np_turns`]), and
-//! since the bond reader the battle result's bond gains and level-up level ([`read_bond`]):
+//! since the bond reader the battle result's bond gains and level-up level ([`read_bond`]), and
+//! since the weekly route reader the quest list's AP and JP name and spot texts ([`read_weekly`]):
 //! one model, one slot, one lifecycle, since the readers only differ in
 //! what they do with the recogniser's text. The slot holds the recogniser, not a reader, so a
 //! second reader needs no second load and no second object.
@@ -29,6 +30,7 @@ pub mod bond_wire;
 pub mod np_wire;
 pub mod skill_wire;
 pub mod turns_wire;
+pub mod weekly_wire;
 pub mod wire;
 
 use std::path::Path;
@@ -45,20 +47,22 @@ use fga_sensing::readers::skill_level::{self, Crop, SkillLevel, SkillLevelConfig
 use fga_sensing::readers::support_score::{
     EXPECTED_CROP_SIZE, Reason, ScoreConfig, SupportScore, read_with,
 };
+use fga_sensing::readers::weekly::{self, WeeklyConfig, WeeklyRead};
 
 use crate::guard::{catch_panic, lock_slot, recover_slot, run_guarded};
 
 /// What the engine slot holds: something that reads one 60x30 score crop with the default
 /// `ScoreConfig`, one NP level suffix crop with the default `NpLevelConfig`, one skill level
 /// crop of a given kind with the default `SkillLevelConfig` and one NP type change banner turns
-/// crop with the default `NpTurnsConfig` and one bond crop of a given kind with the default
-/// `BondConfig`.
+/// crop with the default `NpTurnsConfig`, one bond crop of a given kind with the default
+/// `BondConfig` and one weekly route crop of a given kind with the default `WeeklyConfig`.
 pub trait ScoreModel: Send {
     fn read(&mut self, crop: &GrayImage) -> Result<SupportScore, String>;
     fn read_np_level(&mut self, crop: &GrayImage) -> Result<NpLevel, String>;
     fn read_skill_level(&mut self, crop: &GrayImage, kind: Crop) -> Result<SkillLevel, String>;
     fn read_np_turns(&mut self, crop: &GrayImage) -> Result<NpTurns, String>;
     fn read_bond(&mut self, crop: &GrayImage, kind: bond::Crop) -> Result<BondRead, String>;
+    fn read_weekly(&mut self, crop: &GrayImage, kind: weekly::Crop) -> Result<WeeklyRead, String>;
 }
 
 impl ScoreModel for Recognizer<TractBackend> {
@@ -81,6 +85,10 @@ impl ScoreModel for Recognizer<TractBackend> {
 
     fn read_bond(&mut self, crop: &GrayImage, kind: bond::Crop) -> Result<BondRead, String> {
         bond::read_with(self, kind, &BondConfig::default(), crop).map_err(|e| e.to_string())
+    }
+
+    fn read_weekly(&mut self, crop: &GrayImage, kind: weekly::Crop) -> Result<WeeklyRead, String> {
+        weekly::read_with(self, kind, &WeeklyConfig::default(), crop).map_err(|e| e.to_string())
     }
 }
 
@@ -303,6 +311,32 @@ where
     Ok(bond_wire::encode_read(&read, started.elapsed().as_micros()))
 }
 
+/// One weekly route crop of the kind `crop` names ([`weekly_wire::crop_code`]). An unknown kind is
+/// an error; a size its kind does not allow (`WeeklyConfig::fits`) is answered as unknown
+/// (`crop_size`) without touching the pixels, the lock or the model; otherwise `fetch` receives the
+/// only length that size can have.
+pub fn read_weekly<F>(fetch: F, crop: i32, width: i32, height: i32) -> Result<Vec<i32>, String>
+where
+    F: FnOnce(usize) -> Result<Vec<u8>, String>,
+{
+    let kind = weekly_wire::crop_of(crop).ok_or_else(|| format!("unknown weekly crop {crop}"))?;
+    let config = WeeklyConfig::default();
+    let size = match (usize::try_from(width), usize::try_from(height)) {
+        (Ok(w), Ok(h)) if config.fits(kind, (w, h)) => (w, h),
+        _ => return Ok(weekly_wire::encode_unknown(weekly::Reason::CropSize)),
+    };
+    let pixels = fetch(size.0 * size.1)?;
+    let image = GrayImage::new(size.0, size.1, pixels).map_err(|e| e.to_string())?;
+    let mut slot = engine();
+    let loaded = slot.as_mut().ok_or(NOT_LOADED)?;
+    let started = Instant::now();
+    let read = loaded.read_weekly(&image, kind)?;
+    Ok(weekly_wire::encode_read(
+        &read,
+        started.elapsed().as_micros(),
+    ))
+}
+
 pub fn load_entry<F>(fetch_path: F) -> String
 where
     F: FnOnce() -> Result<String, String>,
@@ -355,6 +389,14 @@ where
 {
     catch_panic(|| read_bond(fetch, crop, width, height))
         .unwrap_or_else(|e| bond_wire::encode_error(&e))
+}
+
+pub fn read_weekly_entry<F>(fetch: F, crop: i32, width: i32, height: i32) -> Vec<i32>
+where
+    F: FnOnce(usize) -> Result<Vec<u8>, String>,
+{
+    catch_panic(|| read_weekly(fetch, crop, width, height))
+        .unwrap_or_else(|e| weekly_wire::encode_error(&e))
 }
 
 pub fn unload_entry() -> i32 {
@@ -815,6 +857,101 @@ mod tests {
         let reply = read_bond_entry(|_| panic!("boom in bond fetch"), 0, 215, 38);
         assert_eq!(&reply[..2], &[bond_wire::MAGIC, wire::STATUS_ERROR]);
         assert_eq!(bond_text_of(&reply), "panic: boom in bond fetch");
+    }
+
+    fn weekly_text_of(reply: &[i32]) -> String {
+        reply[weekly_wire::HEADER_LEN..]
+            .iter()
+            .map(|c| char::from_u32(*c as u32).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_weekly_read_before_load_is_an_error() {
+        let _slot = slot_test();
+        let reply = read_weekly_entry(|n| Ok(vec![0; n]), 0, 50, 38);
+        assert_eq!(&reply[..2], &[weekly_wire::MAGIC, wire::STATUS_ERROR]);
+        assert_eq!(weekly_text_of(&reply), NOT_LOADED);
+    }
+
+    #[test]
+    fn an_unknown_weekly_crop_is_an_error_without_touching_the_pixels() {
+        for code in [-1, 4, i32::MAX] {
+            let reply = read_weekly_entry(|_| panic!("fetched for crop {code}"), code, 50, 38);
+            assert_eq!(
+                &reply[..2],
+                &[weekly_wire::MAGIC, wire::STATUS_ERROR],
+                "{code}"
+            );
+            assert_eq!(
+                weekly_text_of(&reply),
+                format!("unknown weekly crop {code}")
+            );
+        }
+    }
+
+    #[test]
+    fn a_weekly_crop_of_another_size_is_crop_size_without_touching_the_pixels() {
+        for crop in weekly::Crop::ALL {
+            let (w, h) = crop.size();
+            let (w, h) = (w as i32, h as i32);
+            let mut sizes = vec![
+                (w + 2, h),
+                (w, h + 2),
+                (0, 0),
+                (-w, h),
+                (w, -h),
+                (i32::MAX, i32::MAX),
+            ];
+            if crop.is_ap() {
+                sizes.extend([(w - 2, h), (w, h - 2)]);
+            } else {
+                sizes.extend([(3, h), (w, 3)]);
+            }
+            for (width, height) in sizes {
+                let reply = read_weekly_entry(
+                    |_| panic!("fetched pixels for {width}x{height}"),
+                    weekly_wire::crop_code(crop),
+                    width,
+                    height,
+                );
+                assert_eq!(
+                    reply,
+                    weekly_wire::encode_unknown(weekly::Reason::CropSize),
+                    "{crop:?} {width}x{height}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_weekly_fetch_gets_the_crop_length_and_its_error_is_kept() {
+        let reply = read_weekly_entry(
+            |n| {
+                assert_eq!(n, 76 * 21);
+                Err("pixels: array of 5 bytes, expected 1596".to_owned())
+            },
+            2,
+            76,
+            21,
+        );
+        assert_eq!(reply[1], wire::STATUS_ERROR);
+        assert_eq!(
+            weekly_text_of(&reply),
+            "pixels: array of 5 bytes, expected 1596"
+        );
+        let reply = read_weekly_entry(|n| Ok(vec![0; n - 1]), 0, 50, 38);
+        assert_eq!(
+            weekly_text_of(&reply),
+            "invalid image: 50x38 with 1899 pixel values"
+        );
+    }
+
+    #[test]
+    fn a_panic_in_a_weekly_read_is_an_error_reply() {
+        let reply = read_weekly_entry(|_| panic!("boom in weekly fetch"), 3, 120, 21);
+        assert_eq!(&reply[..2], &[weekly_wire::MAGIC, wire::STATUS_ERROR]);
+        assert_eq!(weekly_text_of(&reply), "panic: boom in weekly fetch");
     }
 
     #[test]
