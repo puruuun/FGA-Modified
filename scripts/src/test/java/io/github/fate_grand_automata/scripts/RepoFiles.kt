@@ -15,6 +15,9 @@ object RepoFiles {
     /** native/fga-sensing/src/readers/np_level/crop-size.txt, the NP level engine's crop sizes. */
     val npCropSize: File get() = singleFile("fga.npCropSize")
 
+    /** native/fga-sensing/src/readers/skill_level/crop-size.txt, the skill level engine's crop sizes. */
+    val skillCropSize: File get() = singleFile("fga.skillCropSize")
+
     fun referenceImage(relative: String): File = file(referenceImages, relative)
     fun appAsset(relative: String): File = file(appAssets, relative)
 

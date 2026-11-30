@@ -2,6 +2,11 @@ package io.github.fate_grand_automata.sensing
 
 import android.content.Context
 import android.os.Looper
+import io.github.fate_grand_automata.scripts.modules.EngineSkillField
+import io.github.fate_grand_automata.scripts.modules.EngineSkillLevel
+import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
+import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
+import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.EngineField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel
@@ -39,7 +44,9 @@ import kotlin.time.Duration.Companion.seconds
  * The same object is the run's [SupportNpLevelEngine]: [readNpLevel] reads the NP level digit on
  * the model this engine loaded (one Rust slot, one load, one close). It follows every rule above:
  * the first use of either read loads, an engine error in either ends the engine for both, and a
- * suffix whose pattern has no gray pixels is an engine error for that suffix only.
+ * suffix whose pattern has no gray pixels is an engine error for that suffix only. It is the run's
+ * [SkillLevelEngine] the same way: [readSkillLevel] reads the skill level crops on the same model,
+ * under the same rules.
  *
  * State machine. [work] guards `state`; only a thread that holds it loads, reads or unloads.
  *
@@ -93,7 +100,7 @@ class RustSupportScoreEngine(
     private val isMainThread: () -> Boolean = { Looper.myLooper() == Looper.getMainLooper() },
     private val slotWait: Duration = 3.seconds,
     private val stopRequested: () -> Boolean = { false },
-) : SupportScoreEngine, SupportNpLevelEngine {
+) : SupportScoreEngine, SupportNpLevelEngine, SkillLevelEngine {
     private sealed interface State {
         data object NotLoaded : State
         data object Loaded : State
@@ -176,6 +183,38 @@ class RustSupportScoreEngine(
                         EngineNpLevel.unknown(EngineNpUnknownReason.EngineError, describe(t), elapsed())
                     }
                     if (read.field == NP_ENGINE_ERROR) endAfterEngineError(read.detail)
+                    read
+                }
+            }
+        }
+    }
+
+    override fun readSkillLevel(crop: Pattern, kind: SkillLevelCrop): EngineSkillLevel {
+        val started = System.nanoTime()
+        fun elapsed() = (System.nanoTime() - started).nanoseconds
+        return withWork(closed = { EngineSkillLevel.unknown(EngineSkillUnknownReason.Unavailable, CLOSED, elapsed()) }) {
+            val why = ensureLoaded()
+            if (why != null) {
+                EngineSkillLevel.unknown(EngineSkillUnknownReason.Unavailable, why, elapsed())
+            } else if (closeRequested) {
+                EngineSkillLevel.unknown(EngineSkillUnknownReason.Unavailable, CLOSED, elapsed())
+            } else {
+                val pixels = try {
+                    crop.grayPixels()
+                } catch (t: Throwable) {
+                    rethrowIfFatal(t)
+                    return@withWork EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, describe(t), elapsed())
+                }
+                if (pixels == null) {
+                    EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, "the skill level crop is not a grayscale image", elapsed())
+                } else {
+                    val read = try {
+                        SkillLevelWire.decode(native.readSkillLevel(pixels, kind.code, crop.width, crop.height), kind, elapsed())
+                    } catch (t: Throwable) {
+                        rethrowIfFatal(t)
+                        EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, describe(t), elapsed())
+                    }
+                    if (read.field == SKILL_ENGINE_ERROR) endAfterEngineError(read.detail)
                     read
                 }
             }
@@ -325,6 +364,7 @@ class RustSupportScoreEngine(
 
         private val ENGINE_ERROR = EngineField.Unknown(EngineUnknownReason.EngineError)
         private val NP_ENGINE_ERROR = EngineNpField.Unknown(EngineNpUnknownReason.EngineError)
+        private val SKILL_ENGINE_ERROR = EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError)
 
         private fun describe(t: Throwable) = "${t.javaClass.simpleName}: ${t.message}"
 

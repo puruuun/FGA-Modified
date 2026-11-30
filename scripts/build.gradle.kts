@@ -51,6 +51,12 @@ tasks.test {
     systemProperty("fga.npCropSize", npCropSize.asFile.path)
     inputs.file(npCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("npCropSize")
 
+    // The skill level engine's crop sizes (RepoFiles.skillCropSize), which its Rust test checks too:
+    // SkillLevelLocations must cut exactly these sizes.
+    val skillCropSize = rootProject.layout.projectDirectory.file("native/fga-sensing/src/readers/skill_level/crop-size.txt")
+    systemProperty("fga.skillCropSize", skillCropSize.asFile.path)
+    inputs.file(skillCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("skillCropSize")
+
     // Tests read saved device frames and the app's template images from the repository (RepoFiles.kt).
     // Folders, not single files, so a test that picks a new file needs no build change; the cost is
     // that any change in them reruns this task.

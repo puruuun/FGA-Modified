@@ -17,6 +17,10 @@ import io.github.lib_automata.TextLineOcrOptions
 import java.lang.reflect.Proxy
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertNull
+import io.github.fate_grand_automata.scripts.modules.EngineSkillField
+import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
+import io.github.fate_grand_automata.scripts.modules.NoSkillLevelEngine
+import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -98,6 +102,7 @@ class SupportScoreEngineBindingTest {
         val scoreEngine = ScriptsModule.provideSupportScoreEngine(context, ExitManager(), nativeReader = true)
         assertIs<RustSupportScoreEngine>(scoreEngine)
         assertSame<Any>(scoreEngine, ScriptsModule.provideSupportNpLevelEngine(scoreEngine))
+        assertSame<Any>(scoreEngine, ScriptsModule.provideSkillLevelEngine(scoreEngine))
         scoreEngine.close()
     }
 
@@ -107,6 +112,8 @@ class SupportScoreEngineBindingTest {
         assertSame(NoSupportNpLevelEngine, ScriptsModule.provideSupportNpLevelEngine(scoreEngine))
         val noNpLevels = object : SupportScoreEngine by NoSupportScoreEngine {}
         assertSame(NoSupportNpLevelEngine, ScriptsModule.provideSupportNpLevelEngine(noNpLevels))
+        assertSame(NoSkillLevelEngine, ScriptsModule.provideSkillLevelEngine(scoreEngine))
+        assertSame(NoSkillLevelEngine, ScriptsModule.provideSkillLevelEngine(noNpLevels))
     }
 
     @Test fun `the flag the providers get is the build's`() {
@@ -121,6 +128,7 @@ class SupportScoreEngineBindingTest {
     @Test fun `one release at the run's end closes both ports of the provided engine`() {
         val scoreEngine = ScriptsModule.provideSupportScoreEngine(context, ExitManager(), nativeReader = true)
         val npEngine = ScriptsModule.provideSupportNpLevelEngine(scoreEngine)
+        val skillEngine = ScriptsModule.provideSkillLevelEngine(scoreEngine)
         val closes = AtomicInteger()
         val counted = object : SupportScoreEngine by scoreEngine {
             override fun close() {
@@ -138,6 +146,10 @@ class SupportScoreEngineBindingTest {
         assertEquals(EngineNpField.Unknown(EngineNpUnknownReason.Unavailable), read.field)
         assertEquals(RustSupportScoreEngine.CLOSED, read.detail)
         assertEquals(RustSupportScoreEngine.CLOSED, scoreEngine.unavailableReason)
+        assertEquals(RustSupportScoreEngine.CLOSED, skillEngine.unavailableReason)
+        val skill = skillEngine.readSkillLevel(unusedPattern, SkillLevelCrop.SkillPanel)
+        assertEquals(EngineSkillField.Unknown(EngineSkillUnknownReason.Unavailable), skill.field)
+        assertEquals(RustSupportScoreEngine.CLOSED, skill.detail)
         assertNull(scoreEngine.loadTime)
     }
 

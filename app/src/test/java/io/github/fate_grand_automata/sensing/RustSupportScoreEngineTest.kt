@@ -1,5 +1,8 @@
 package io.github.fate_grand_automata.sensing
 
+import io.github.fate_grand_automata.scripts.modules.EngineSkillField
+import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
+import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
 import io.github.fate_grand_automata.scripts.supportSelection.EngineField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
@@ -88,6 +91,14 @@ class RustSupportScoreEngineTest {
 
         /** What fga-ffi's readNpLevel answers on the same slot; [npReply] stands for another answer of it. */
         @Volatile var npReply: IntArray? = null
+
+        /** What fga-ffi's readSkillLevel answers on the same slot; [skillReply] stands for another answer of it. */
+        @Volatile var skillReply: IntArray? = null
+
+        override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? {
+            call("readSkill")
+            return if (loaded) skillReply ?: SkillLevelWireTest.GOLDEN_SKILL_PANEL else SKILL_NOT_LOADED_REPLY
+        }
 
         override fun readNpLevel(pixels: ByteArray, width: Int, height: Int): IntArray? {
             call("readNp")
@@ -466,6 +477,80 @@ class RustSupportScoreEngineTest {
         assertEquals(emptyList(), native.work)
     }
 
+    /** A skill panel crop at 720p. */
+    private val skillPanel = FakePattern(145, 34) { ByteArray(145 * 34) }
+    private val skillEngineError = EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError)
+    private val skillUnavailable = EngineSkillField.Unknown(EngineSkillUnknownReason.Unavailable)
+
+    @Test fun `the skill level read uses the same load as the other reads`() {
+        val native = FakeNative()
+        val engine = engine(native)
+        val read = engine.readSkillLevel(skillPanel, SkillLevelCrop.SkillPanel)
+        assertEquals(EngineSkillField.Level(10), read.field)
+        assertEquals("Lv.10/10", read.text)
+        assertEquals(EngineField.Value(62), engine.read(field).classScore)
+        assertEquals(EngineNpField.Level(5), engine.readNpLevel(suffix).field)
+        engine.close()
+        assertEquals(listOf("library", "load", "readSkill", "read", "readNp", "unload"), native.work)
+    }
+
+    @Test fun `an engine error in a skill level read ends the engine for every read`() = withWarnings { warnings ->
+        val native = FakeNative().also { it.skillReply = SkillLevelWireTest.reply(-1, 0, PANIC, status = 1) }
+        val engine = engine(native)
+        val read = engine.readSkillLevel(skillPanel, SkillLevelCrop.SkillPanel)
+        assertEquals(skillEngineError, read.field)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, engine.unavailableReason)
+        assertEquals(skillUnavailable, engine.readSkillLevel(skillPanel, SkillLevelCrop.SkillPanel).field)
+        assertEquals(npUnavailable, engine.readNpLevel(suffix).field)
+        assertEquals(unavailable, engine.read(field).classScore)
+        assertEquals(listOf("library", "load", "readSkill", "unload"), native.work)
+        assertEquals(1, warnings.messages.count { it.contains(PANIC) }, warnings.messages.toString())
+    }
+
+    @Test fun `a score or NP level read's engine error ends the skill level read too`() {
+        val engine = engine(PanickingRead(FakeNative()))
+        assertEquals(engineError, engine.read(field).classScore)
+        val read = engine.readSkillLevel(skillPanel, SkillLevelCrop.SkillPanel)
+        assertEquals(skillUnavailable, read.field)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, read.detail)
+    }
+
+    @Test fun `a malformed skill reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+        val cases: List<(FakeNative) -> ScoreNative> = listOf(
+            { n -> object : ScoreNative by n { override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? = null } },
+            { n -> n.also { it.skillReply = NpLevelWireTest.GOLDEN_NP_LEVEL } },
+            { n -> n.also { it.skillReply = SkillLevelWireTest.GOLDEN_SKILL_ZERO } },
+            { n -> object : ScoreNative by n {
+                override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? =
+                    throw UnsatisfiedLinkError("No implementation found for readSkillLevel")
+            } },
+        )
+        for (wrap in cases) {
+            val native = FakeNative()
+            val engine = engine(wrap(native))
+            // The panel cannot show 0, so the zero reply is malformed for it.
+            val read = engine.readSkillLevel(skillPanel, SkillLevelCrop.SkillPanel)
+            assertEquals(skillEngineError, read.field, read.detail)
+            assertEquals(RustSupportScoreEngine.READ_FAILED + read.detail, engine.unavailableReason)
+            assertEquals(unavailable, engine.read(field).classScore)
+        }
+    }
+
+    @Test fun `a skill crop without gray pixels is an engine error for that crop only and the request names the crop`() {
+        val native = FakeNative()
+        val crops = mutableListOf<Int>()
+        val engine = engine(object : ScoreNative by native {
+            override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? {
+                crops += crop
+                return native.readSkillLevel(pixels, crop, width, height)
+            }
+        })
+        assertEquals(skillEngineError, engine.readSkillLevel(FakePattern(145, 34) { null }, SkillLevelCrop.SkillPanel).field)
+        assertNull(engine.unavailableReason)
+        engine.readSkillLevel(skillPanel, SkillLevelCrop.SkillPanel)
+        assertEquals(listOf(SkillLevelCrop.SkillPanel.code), crops)
+    }
+
     @Test fun `close unloads once and later reads are unavailable`() {
         val native = FakeNative()
         val engine = engine(native)
@@ -680,6 +765,7 @@ class RustSupportScoreEngineTest {
 
         /** wire.rs `encode_error(NOT_LOADED)`. */
         val NOT_LOADED_REPLY: IntArray = errorReply("the support-score engine is not loaded")
+        val SKILL_NOT_LOADED_REPLY: IntArray = SkillLevelWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
         val NP_NOT_LOADED_REPLY: IntArray = NpLevelWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
     }
 }

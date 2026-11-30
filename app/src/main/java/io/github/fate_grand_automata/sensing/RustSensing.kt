@@ -17,6 +17,9 @@ interface ScoreNative {
     /** The reply layout of fga-ffi's `score_engine::np_wire`, parsed by [NpLevelWire]; null on a JNI failure. */
     fun readNpLevel(pixels: ByteArray, width: Int, height: Int): IntArray?
 
+    /** The reply layout of fga-ffi's `score_engine::skill_wire`, parsed by [SkillLevelWire]; [crop] is a `SkillLevelCrop.code`; null on a JNI failure. */
+    fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray?
+
     /** 1 dropped, 0 nothing was loaded, negative an error ([ScoreWire.CODE_ERROR], [ScoreWire.CODE_PENDING_EXCEPTION]). */
     fun unload(): Int
 
@@ -36,6 +39,7 @@ object RustSensing {
     external fun load(modelPath: String?): String
     external fun readScore(pixels: ByteArray?, width: Int, height: Int): IntArray?
     external fun readNpLevel(pixels: ByteArray?, width: Int, height: Int): IntArray?
+    external fun readSkillLevel(pixels: ByteArray?, crop: Int, width: Int, height: Int): IntArray?
     external fun unload(): Int
     external fun isLoaded(): Int
 }
@@ -52,6 +56,7 @@ object RustScoreNative : ScoreNative {
     override fun load(modelPath: String) = RustSensing.load(modelPath)
     override fun readScore(pixels: ByteArray, width: Int, height: Int) = RustSensing.readScore(pixels, width, height)
     override fun readNpLevel(pixels: ByteArray, width: Int, height: Int) = RustSensing.readNpLevel(pixels, width, height)
+    override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int) = RustSensing.readSkillLevel(pixels, crop, width, height)
     override fun unload() = RustSensing.unload()
     override fun isLoaded() = RustSensing.isLoaded()
 }

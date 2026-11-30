@@ -1365,7 +1365,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 3
+      "selectedSlot": 3,
+      "engineRequired": true
     },
     {
       "name": "Jp-18-Skill-2",
@@ -1380,7 +1381,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 3
+      "selectedSlot": 3,
+      "engineRequired": true
     },
     {
       "name": "Jp-18-Skill-3",
@@ -1395,7 +1397,8 @@
       },
       "layout": "native-wide",
       "selected": true,
-      "selectedSlot": 3
+      "selectedSlot": 3,
+      "engineRequired": true
     },
     {
       "name": "Jp-19-Skill-1",
@@ -1410,7 +1413,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 2
+      "selectedSlot": 2,
+      "engineRequired": true
     },
     {
       "name": "Jp-19-Skill-2",
@@ -1425,7 +1429,8 @@
       },
       "layout": "native-wide",
       "selected": true,
-      "selectedSlot": 2
+      "selectedSlot": 2,
+      "engineRequired": true
     },
     {
       "name": "Jp-19-Skill-3",
@@ -1440,7 +1445,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 2
+      "selectedSlot": 2,
+      "engineRequired": true
     },
     {
       "name": "Jp-20-Skill-1",
@@ -1455,7 +1461,8 @@
       },
       "layout": "native-wide",
       "selected": true,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-20-Skill-2",
@@ -1470,7 +1477,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-20-Skill-3",
@@ -1485,7 +1493,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-21-Skill-1",
@@ -1500,7 +1509,8 @@
       },
       "layout": "native-wide",
       "selected": true,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-21-Skill-2",
@@ -1515,7 +1525,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-21-Skill-3",
@@ -1530,7 +1541,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-22-Skill-1",
@@ -1545,7 +1557,8 @@
       },
       "layout": "native-wide",
       "selected": true,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-22-Skill-2",
@@ -1560,7 +1573,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-22-Skill-3",
@@ -1575,7 +1589,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-23-Skill-1",
@@ -1590,7 +1605,8 @@
       },
       "layout": "native-wide",
       "selected": true,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-23-Skill-2",
@@ -1605,7 +1621,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-23-Skill-3",
@@ -1620,7 +1637,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-24-Append-1",
@@ -3585,7 +3603,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 3
+      "selectedSlot": 3,
+      "engineRequired": true
     },
     {
       "name": "Kr-50-Skill-2",
@@ -3600,7 +3619,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 3
+      "selectedSlot": 3,
+      "engineRequired": true
     },
     {
       "name": "Kr-50-Skill-3",
@@ -3615,7 +3635,8 @@
       },
       "layout": "native-wide",
       "selected": true,
-      "selectedSlot": 3
+      "selectedSlot": 3,
+      "engineRequired": true
     },
     {
       "name": "Kr-51-Skill-1",
@@ -3630,7 +3651,8 @@
       },
       "layout": "native-wide",
       "selected": true,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-51-Skill-2",
@@ -3645,7 +3667,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-51-Skill-3",
@@ -3660,7 +3683,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-52-Skill-1",
@@ -3675,7 +3699,8 @@
       },
       "layout": "native-wide",
       "selected": true,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-52-Skill-2",
@@ -3690,7 +3715,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-52-Skill-3",
@@ -3705,7 +3731,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-53-Skill-1",
@@ -3720,7 +3747,8 @@
       },
       "layout": "native-wide",
       "selected": true,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-53-Skill-2",
@@ -3735,7 +3763,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-53-Skill-3",
@@ -3750,7 +3779,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-54-Skill-1",
@@ -3765,7 +3795,8 @@
       },
       "layout": "native-wide",
       "selected": true,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-54-Skill-2",
@@ -3780,7 +3811,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-54-Skill-3",
@@ -3795,7 +3827,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-55-Append-1",
@@ -3885,7 +3918,8 @@
       },
       "layout": "native-wide",
       "selected": true,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-56-Skill-2",
@@ -3900,7 +3934,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-56-Skill-3",
@@ -3915,7 +3950,8 @@
       },
       "layout": "native-wide",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-57-Skill-1",
@@ -3930,7 +3966,8 @@
       },
       "layout": "native-16:9",
       "selected": true,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-57-Skill-2",
@@ -3945,7 +3982,8 @@
       },
       "layout": "native-16:9",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-57-Skill-3",
@@ -3960,7 +3998,8 @@
       },
       "layout": "native-16:9",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Jp-58-Append-1",
@@ -4125,7 +4164,8 @@
       },
       "layout": "native-16:9",
       "selected": true,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-60-Skill-2",
@@ -4140,7 +4180,8 @@
       },
       "layout": "native-16:9",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-60-Skill-3",
@@ -4155,7 +4196,8 @@
       },
       "layout": "native-16:9",
       "selected": false,
-      "selectedSlot": 1
+      "selectedSlot": 1,
+      "engineRequired": true
     },
     {
       "name": "Kr-61-Append-1",
@@ -4231,6 +4273,543 @@
       "layout": "native-16:9",
       "selected": false,
       "selectedSlot": 4
+    },
+    {
+      "name": "Kr-owner48-Skill-1",
+      "suite": "skillLevelPanel",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/skill-level/panel-band/owner-48.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 0,
+      "screen": "skill",
+      "expected": {
+        "level": 10
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Kr-owner48-Skill-2",
+      "suite": "skillLevelPanel",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/skill-level/panel-band/owner-48.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 1,
+      "screen": "skill",
+      "expected": {
+        "level": 9
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Kr-owner48-Skill-3",
+      "suite": "skillLevelPanel",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/skill-level/panel-band/owner-48.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 2,
+      "screen": "skill",
+      "expected": {
+        "level": 9
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Kr-owner05-Skill-1",
+      "suite": "skillLevelPanel",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/skill-level/panel-band/owner-05.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 0,
+      "screen": "skill",
+      "expected": {
+        "level": 5
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Kr-owner05-Skill-2",
+      "suite": "skillLevelPanel",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/skill-level/panel-band/owner-05.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 1,
+      "screen": "skill",
+      "expected": {
+        "level": 4
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Kr-owner05-Skill-3",
+      "suite": "skillLevelPanel",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/skill-level/panel-band/owner-05.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 2,
+      "screen": "skill",
+      "expected": {
+        "level": 4
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-owner00-Skill-1",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/panel-band/owner-00.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 0,
+      "screen": "skill",
+      "expected": {
+        "level": 7
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-owner00-Skill-2",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/panel-band/owner-00.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 1,
+      "screen": "skill",
+      "expected": {
+        "level": 4
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-owner00-Skill-3",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/panel-band/owner-00.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 2,
+      "screen": "skill",
+      "expected": {
+        "level": 4
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-owner01-Skill-1",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/panel-band/owner-01.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 0,
+      "screen": "skill",
+      "expected": {
+        "level": 8
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-owner01-Skill-2",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/panel-band/owner-01.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 1,
+      "screen": "skill",
+      "expected": {
+        "level": 4
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-owner01-Skill-3",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/panel-band/owner-01.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 2,
+      "screen": "skill",
+      "expected": {
+        "level": 4
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-owner04-Skill-1",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/panel-band/owner-04.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 0,
+      "screen": "skill",
+      "expected": {
+        "level": 10
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-owner04-Skill-2",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/panel-band/owner-04.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 1,
+      "screen": "skill",
+      "expected": {
+        "level": 9
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-owner04-Skill-3",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/panel-band/owner-04.png",
+      "frame": "crop",
+      "region720": [
+        538,
+        292,
+        719,
+        34
+      ],
+      "mode": "Skill",
+      "slot": 2,
+      "screen": "skill",
+      "expected": {
+        "level": 10
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-07-Skill-1",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/07.png",
+      "mode": "Skill",
+      "slot": 0,
+      "screen": "skill",
+      "expected": {
+        "level": 9
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-07-Skill-2",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/07.png",
+      "mode": "Skill",
+      "slot": 1,
+      "screen": "skill",
+      "expected": {
+        "level": 9
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-07-Skill-3",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/07.png",
+      "mode": "Skill",
+      "slot": 2,
+      "screen": "skill",
+      "expected": {
+        "level": 10
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-02-Skill-1",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/02.png",
+      "mode": "Skill",
+      "slot": 0,
+      "screen": "skill",
+      "expected": {
+        "level": 3
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-02-Skill-2",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/02.png",
+      "mode": "Skill",
+      "slot": 1,
+      "screen": "skill",
+      "expected": {
+        "level": 1
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-02-Skill-3",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/02.png",
+      "mode": "Skill",
+      "slot": 2,
+      "screen": "skill",
+      "expected": {
+        "level": 1
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-06-Skill-1",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/06.png",
+      "mode": "Skill",
+      "slot": 0,
+      "screen": "skill",
+      "expected": {
+        "level": 4
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-06-Skill-2",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/06.png",
+      "mode": "Skill",
+      "slot": 1,
+      "screen": "skill",
+      "expected": {
+        "level": 4
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Jp-06-Skill-3",
+      "suite": "skillLevelPanel",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/skill-level/06.png",
+      "mode": "Skill",
+      "slot": 2,
+      "screen": "skill",
+      "expected": {
+        "level": 4
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Kr-15-Skill-1",
+      "suite": "skillLevelPanel",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/skill-level/15.png",
+      "mode": "Skill",
+      "slot": 0,
+      "screen": "skill",
+      "expected": {
+        "level": 8
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Kr-15-Skill-2",
+      "suite": "skillLevelPanel",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/skill-level/15.png",
+      "mode": "Skill",
+      "slot": 1,
+      "screen": "skill",
+      "expected": {
+        "level": 3
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
+    },
+    {
+      "name": "Kr-15-Skill-3",
+      "suite": "skillLevelPanel",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/skill-level/15.png",
+      "mode": "Skill",
+      "slot": 2,
+      "screen": "skill",
+      "expected": {
+        "level": 4
+      },
+      "layout": "native-16:9",
+      "selected": false,
+      "selectedSlot": null,
+      "engineRequired": true
     }
   ]
 }

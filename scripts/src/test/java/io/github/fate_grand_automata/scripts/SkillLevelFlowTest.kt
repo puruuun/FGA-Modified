@@ -1,6 +1,9 @@
 package io.github.fate_grand_automata.scripts
 
+import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
 import io.github.fate_grand_automata.scripts.modules.SkillLevelDigits
+import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
+import io.github.fate_grand_automata.scripts.modules.SkillLevelPanelReader
 import io.github.fate_grand_automata.scripts.modules.SkillLevelStep
 import io.github.fate_grand_automata.scripts.modules.SkillLevelFlow
 import io.github.fate_grand_automata.scripts.modules.SkillLevelPanel
@@ -9,6 +12,7 @@ import io.github.fate_grand_automata.scripts.modules.SlotResult
 import io.github.fate_grand_automata.scripts.modules.SkipResult
 import io.github.fate_grand_automata.scripts.modules.SlotStop
 import io.github.lib_automata.OcrText
+import io.mockk.mockk
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -816,5 +820,37 @@ class SkillLevelFlowTest {
         assertEquals(SlotStop.NoIncrease, result.stop)
         assertEquals(listOf(0), panel.selectedSlots)
         assertEquals(1, panel.confirms)
+    }
+
+    /** The real readers with an engine that answers what the Rust engine can, behind the flow's panel fake. */
+    private fun enginePanel(engine: FakeSkillEngine): FakePanel {
+        val f = SkillReaderFixture()
+        val digits = SkillLevelDigits(f.api, f.loc, mockk(), engine)
+        val panelReader = SkillLevelPanelReader(f.api, f.loc, mockk(), engine = engine)
+        return FakePanel(
+            mutableListOf(3),
+            panelRead = { panelReader.read(SkillLevelMode.Skill, 0).level },
+            read = { digits.read(SkillLevelMode.Skill) },
+        )
+    }
+
+    @Test fun `engine panel and dialog levels that differ still stop with PanelMismatch`() {
+        val panel = enginePanel(FakeSkillEngine(mapOf(
+            SkillLevelCrop.SkillPanel to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillPanel, 5)),
+            SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillCurrent, 7)),
+            SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 8)),
+        )))
+        assertEquals(SlotStop.PanelMismatch, SkillLevelFlow(panel).runAll(listOf(9)).single().stop)
+        assertEquals(0, panel.confirms)
+    }
+
+    @Test fun `an engine zero in the dialog stops at the visible-zero guard`() {
+        val panel = enginePanel(FakeSkillEngine(mapOf(
+            SkillLevelCrop.SkillPanel to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillPanel, 1)),
+            SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillCurrent, 0)),
+            SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 1)),
+        )))
+        assertEquals(SlotStop.Unreadable, SkillLevelFlow(panel).runAll(listOf(9)).single().stop)
+        assertEquals(0, panel.confirms)
     }
 }

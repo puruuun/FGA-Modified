@@ -5,6 +5,7 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.locations.SkillLevelLocations
 import io.github.lib_automata.OcrService
 import io.github.lib_automata.OcrText
+import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.github.lib_automata.TextLineOcrOptions
 import javax.inject.Inject
@@ -13,14 +14,22 @@ import javax.inject.Inject
  * D-11: reads `Lv.current > Lv.next` from the confirm dialog. The digits are large white (current) and yellow (next)
  * glyphs with a black outline, so several binarization profiles are tried and the reading only counts when the
  * confident ones agree.
+ *
+ * Each side is first given to the Rust engine ([SkillLevelEngine]); a level from it is that side's value, a 0 for the
+ * current side included, so the unlock guard sees it as it sees a Tesseract 0. Whenever the engine gives none, that
+ * side is read exactly as without an engine (the profiles, the consensus and the "9" template fallback); the two are
+ * never mixed within a side (design 0026, D-1). An unavailable engine is not asked and no crop is cut for it.
  */
 class SkillLevelDigits @Inject constructor(
     api: IFgoAutomataApi,
     private val loc: SkillLevelLocations,
-    private val ocr: OcrService
+    private val ocr: OcrService,
+    private val engine: SkillLevelEngine = NoSkillLevelEngine,
+    private val recorder: SkillLevelEngineRecorder = SkillLevelEngineRecorder.off(api),
 ) : IFgoAutomataApi by api {
     companion object {
         const val MIN_CONFIDENCE = 70
+        const val ENGINE_TAG = "skill_level_engine"
         /**
          * Native size (scale 1): Tesseract misses or misreads the 40 px tall glyphs once they are enlarged, and a
          * horizontal stretch of 1.2 or more turns "1" into "4". These profiles were picked on the owner dialogs
@@ -81,20 +90,46 @@ class SkillLevelDigits @Inject constructor(
         digit to (region.find(pattern, similarity = similarity)?.score ?: 0.0)
     }
 
-    private fun readDigit(region: Region, valid: IntRange, mode: SkillLevelMode): Int? {
+    private class TesseractDigit(val value: Int?, val readings: List<OcrText>, val template: String?)
+
+    private fun tesseractDigit(region: Region, valid: IntRange, mode: SkillLevelMode): TesseractDigit {
         val primary = readings(region, mode)
         // Preserve a confident zero as an unlock signal. Turning it into null would let the
         // panel fallback override it, including when another OCR profile disagrees.
-        if (primary.any { it.confidence >= MIN_CONFIDENCE && it.text.trim().toIntOrNull() == 0 }) return 0
-        if (!needsTemplateFallback(primary)) return consensus(primary, valid)
+        if (primary.any { it.confidence >= MIN_CONFIDENCE && it.text.trim().toIntOrNull() == 0 }) return TesseractDigit(0, primary, null)
+        if (!needsTemplateFallback(primary)) return TesseractDigit(consensus(primary, valid), primary, null)
         // The isolated glyph 9 is missed by Tesseract. Require a near-exact match that beats every other digit.
         val scores = templateScores(region)
-        if (scores.isEmpty()) return null
-        return templateNine(scores)?.takeIf { it in valid }
+        if (scores.isEmpty()) return TesseractDigit(null, primary, "no-templates")
+        val nine = templateNine(scores)?.takeIf { it in valid }
+        return TesseractDigit(nine, primary, if (nine == null) "no-nine" else "nine")
+    }
+
+    private fun readDigit(region: Region, valid: IntRange, mode: SkillLevelMode, kind: SkillLevelCrop): Int? {
+        val started = System.nanoTime()
+        val recording = recorder.enabled
+        val why = engine.unavailableReason
+        // The engine's crop is cut only when the engine or the record needs it.
+        val crop: Pattern? = if (why == null || recording) region.getPattern(ENGINE_TAG) else null
+        try {
+            val engineRead = if (why == null && crop != null) engine.readSkillLevel(crop, kind) else null
+            engineRead?.field?.levelOrNull?.let { level ->
+                if (recording) recorder.record(kind, region, crop, engineRead, null, null, null, level, true, started)
+                return level
+            }
+            val tesseract = tesseractDigit(region, valid, mode)
+            if (recording) recorder.record(kind, region, crop, engineRead, why, tesseract.readings, tesseract.template, tesseract.value, false, started)
+            return tesseract.value
+        } finally {
+            crop?.close()
+        }
     }
 
     /** Raw sides before inference. Next 1 is retained so an inferred current 0 reaches the unlock guard. */
     fun read(mode: SkillLevelMode): SkillLevelReading = useSameSnapIn {
-        SkillLevelReading(readDigit(loc.currentLevel(mode), 1..9, mode), readDigit(loc.nextLevel(mode), 1..10, mode))
+        SkillLevelReading(
+            readDigit(loc.currentLevel(mode), 1..9, mode, SkillLevelCrop.current(mode)),
+            readDigit(loc.nextLevel(mode), 1..10, mode, SkillLevelCrop.next(mode)),
+        )
     }
 }

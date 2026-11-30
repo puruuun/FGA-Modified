@@ -15,12 +15,22 @@ data class PanelLevelEvidence(
     val margin: Double, val reason: String, val readings: List<OcrText> = emptyList()
 )
 
-/** Reads a panel level conservatively without clicks; the flow cross-checks it against the dialog. */
+/**
+ * Reads a panel level conservatively without clicks; the flow cross-checks it against the dialog. A skill panel
+ * crop is first given to the Rust engine ([SkillLevelEngine]); a level from it is the evidence (reason "engine"),
+ * otherwise the crop is read with the Tesseract profiles exactly as without an engine, never mixed. The append
+ * panel stays with [PanelAppendMatcher].
+ */
 class SkillLevelPanelReader @Inject constructor(
     api: IFgoAutomataApi, private val loc: SkillLevelLocations, private val ocr: OcrService,
-    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
+    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
+    private val engine: SkillLevelEngine = NoSkillLevelEngine,
+    private val recorder: SkillLevelEngineRecorder = SkillLevelEngineRecorder.off(api),
 ) : IFgoAutomataApi by api {
     companion object {
+        /** [PanelLevelEvidence.reason] of a level the engine read; score and margin are then its weakest digit's confidence. */
+        const val ENGINE_REASON = "engine"
+
         fun parse(text: String): Int? = Regex("(?:Lv[.]?)?(10|[1-9])/10", RegexOption.IGNORE_CASE).matchEntire(text.filterNot { it.isWhitespace() })
             ?.groupValues?.get(1)?.toIntOrNull()
 
@@ -77,8 +87,23 @@ class SkillLevelPanelReader @Inject constructor(
                     else matcher.read(pixels, pattern.width, pattern.height, slot, addedTuning.skill)
                 }
             } }
-        } else loc.panelLevel(mode, slot).getPattern("panel-level").use { pattern ->
-            decide(skillProfiles.map { ocr.detectTextLine(pattern, it) })
+        } else {
+            val region = loc.panelLevel(mode, slot)
+            region.getPattern("panel-level").use { pattern ->
+                val started = System.nanoTime()
+                val why = engine.unavailableReason
+                val engineRead = if (why == null) engine.readSkillLevel(pattern, SkillLevelCrop.SkillPanel) else null
+                val level = engineRead?.field?.levelOrNull
+                val evidence = if (level != null) {
+                    val confidence = engineRead?.digitConfidence?.toDouble() ?: 0.0
+                    PanelLevelEvidence(level, false, level, confidence, confidence, ENGINE_REASON)
+                } else decide(skillProfiles.map { ocr.detectTextLine(pattern, it) })
+                if (recorder.enabled) {
+                    recorder.record(SkillLevelCrop.SkillPanel, region, pattern, engineRead, why,
+                        evidence.readings.takeIf { level == null }, null, evidence.level, level != null, started)
+                }
+                evidence
+            }
         }
     }
 }

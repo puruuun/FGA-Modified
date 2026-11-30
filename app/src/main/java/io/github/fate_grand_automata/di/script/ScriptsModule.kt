@@ -8,7 +8,9 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.accessibility.AccessibilityGestures
+import io.github.fate_grand_automata.sensing.skillLevelEngineFor
 import io.github.fate_grand_automata.sensing.supportNpLevelEngineFor
+import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
 import io.github.fate_grand_automata.sensing.supportScoreEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
@@ -72,6 +74,12 @@ abstract class ScriptsModule {
         @Provides
         fun provideSupportNpLevelEngine(scoreEngine: SupportScoreEngine): SupportNpLevelEngine =
             supportNpLevelEngineFor(scoreEngine)
+
+        // The skill level reads share the same model and lifecycle the same way.
+        @ScriptScope
+        @Provides
+        fun provideSkillLevelEngine(scoreEngine: SupportScoreEngine): SkillLevelEngine =
+            skillLevelEngineFor(scoreEngine)
     }
 
     @ScriptScope

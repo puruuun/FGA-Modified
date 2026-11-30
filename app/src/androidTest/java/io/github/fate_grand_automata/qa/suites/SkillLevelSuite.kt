@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.qa.suites
 import io.github.fate_grand_automata.qa.FixtureApi
 import io.github.fate_grand_automata.scripts.locations.SkillLevelLocations
 import io.github.fate_grand_automata.scripts.modules.SkillLevelDigits
+import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
 import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
 import io.github.fate_grand_automata.scripts.modules.SkillLevelScreens
 import org.json.JSONArray
@@ -14,6 +15,10 @@ import org.json.JSONObject
  * levels (OCR of `Lv.current > Lv.next`), locks (padlock per append slot), result,
  * notice (temporarily joined servant notice execute button), selected (#504: 1-based slot whose icon shows the selection
  * glow, 0 for none, plus how many glow sides each slot has).
+ *
+ * The levels view also reads both sides again with the engine-first reader on the engine the providers give
+ * ([SkillEngineCase]); `engineRequired` names the sides (`current`, `next`) the engine must answer itself. The
+ * Tesseract-only reading above and its expected values are checked as before.
  */
 internal fun FixtureApi.verifySkillLevel(): JSONObject {
     check(!live) { "skill level QA must never operate a live game" }
@@ -41,10 +46,31 @@ internal fun FixtureApi.verifySkillLevel(): JSONObject {
                     .put("bestOtherDigit", other?.first ?: JSONObject.NULL)
                     .put("bestOtherScore", other?.second ?: JSONObject.NULL)
             }
-            JSONObject().put("current", level.current ?: "unread").put("next", level.next ?: "unread")
+            val result = JSONObject().put("current", level.current ?: "unread").put("next", level.next ?: "unread")
                 .put("currentInferred", level.currentInferred).put("nextInferred", level.nextInferred)
                 .put("rawCurrent", raw(loc.currentLevel(mode()))).put("rawNext", raw(loc.nextLevel(mode())))
                 .put("templatesCurrent", scores(loc.currentLevel(mode()))).put("templatesNext", scores(loc.nextLevel(mode())))
+            val engineCase = SkillEngineCase(this)
+            val engineReport = JSONObject()
+            val engine = engineCase.engine
+            if (engine != null) {
+                val engineFirst = SkillLevelDigits(this, loc, ocr, engine).read(mode())
+                engineReport.put("current", engineFirst.current ?: JSONObject.NULL).put("next", engineFirst.next ?: JSONObject.NULL)
+            }
+            val expectedLevels = case.getJSONObject("expected")
+            val kinds = mapOf(
+                SkillLevelCrop.current(mode()) to expectedLevels.getInt("current"),
+                SkillLevelCrop.next(mode()) to expectedLevels.getInt("next"),
+            )
+            val requiredSides = case.optJSONArray("engineRequired")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+            val required = requiredSides.map { if (it == "current") SkillLevelCrop.current(mode()) else SkillLevelCrop.next(mode()) }.toSet()
+            val problems = engineCase.finish(kinds, required, engineReport).toMutableList()
+            for (side in listOf("current", "next")) {
+                val read = engineReport.opt(side)
+                if (read is Int && read != expectedLevels.getInt(side)) problems += "engine-first $side $read"
+            }
+            check(problems.isEmpty()) { "skillLevel engine: ${problems.joinToString()} | $engineReport" }
+            result.put("engineCase", engineReport)
         }
         "notice" -> {
             // Upstream's temporary servant check: Execute in tempServantEnhancementRegion. The match and the tap point must sit inside the 16:9 button.

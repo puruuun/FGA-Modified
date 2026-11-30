@@ -508,7 +508,11 @@
         "current": 4,
         "next": 5
       },
-      "slotMode": "Skill"
+      "slotMode": "Skill",
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "KR-16-levels",
@@ -520,7 +524,11 @@
         "current": 3,
         "next": 4
       },
-      "slotMode": "Skill"
+      "slotMode": "Skill",
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "KR-17-levels",
@@ -532,7 +540,11 @@
         "current": 5,
         "next": 6
       },
-      "slotMode": "Append"
+      "slotMode": "Append",
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "JP-18-levels",
@@ -544,7 +556,11 @@
         "current": 1,
         "next": 2
       },
-      "slotMode": "Append"
+      "slotMode": "Append",
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "JP-08-locks",
@@ -767,7 +783,11 @@
       "expected": {
         "current": 5,
         "next": 6
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "KR-26-dialog",
@@ -791,7 +811,11 @@
       "expected": {
         "current": 6,
         "next": 7
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "KR-27-dialog",
@@ -815,7 +839,11 @@
       "expected": {
         "current": 8,
         "next": 9
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "KR-28-dialog",
@@ -839,7 +867,11 @@
       "expected": {
         "current": 7,
         "next": 8
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "KR-29-dialog",
@@ -863,7 +895,11 @@
       "expected": {
         "current": 9,
         "next": 10
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "KR-30-dialog",
@@ -887,7 +923,11 @@
       "expected": {
         "current": 5,
         "next": 6
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "JP-31-dialog",
@@ -911,7 +951,11 @@
       "expected": {
         "current": 9,
         "next": 10
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "JP-32-dialog",
@@ -935,7 +979,11 @@
       "expected": {
         "current": 8,
         "next": 9
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "JP-33-dialog",
@@ -959,7 +1007,11 @@
       "expected": {
         "current": 7,
         "next": 8
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "JP-34-dialog",
@@ -983,7 +1035,11 @@
       "expected": {
         "current": 6,
         "next": 7
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "JP-wide-12-mode",
@@ -1094,7 +1150,11 @@
       "expected": {
         "current": 5,
         "next": 6
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "JP-w2560-16-result",
@@ -1257,7 +1317,11 @@
       "expected": {
         "current": 6,
         "next": 7
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "KR-w2560-35-append-result",
@@ -1304,7 +1368,11 @@
         "current": 2,
         "next": 3
       },
-      "slotMode": "Skill"
+      "slotMode": "Skill",
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "KR-36-levels",
@@ -1316,7 +1384,11 @@
         "current": 2,
         "next": 3
       },
-      "slotMode": "Skill"
+      "slotMode": "Skill",
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "JP-tablet-append-9-to-10",
@@ -1328,7 +1400,11 @@
       "expected": {
         "current": 9,
         "next": 10
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "KR-tablet-append-2-to-3",
@@ -1340,7 +1416,11 @@
       "expected": {
         "current": 2,
         "next": 3
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-01-append-7to8-kr-bluestacks-window",
@@ -1353,7 +1433,11 @@
       "expected": {
         "current": 7,
         "next": 8
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-jp-wide-01-1to2",
@@ -1366,7 +1450,11 @@
       "expected": {
         "current": 1,
         "next": 2
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-jp-wide-02-2to3",
@@ -1379,7 +1467,11 @@
       "expected": {
         "current": 2,
         "next": 3
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-jp-wide-03-3to4",
@@ -1392,7 +1484,11 @@
       "expected": {
         "current": 3,
         "next": 4
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-jp-wide-04-4to5",
@@ -1405,7 +1501,11 @@
       "expected": {
         "current": 4,
         "next": 5
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-jp-wide-05-5to6",
@@ -1418,7 +1518,11 @@
       "expected": {
         "current": 5,
         "next": 6
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-jp-wide-06-6to7",
@@ -1431,7 +1535,11 @@
       "expected": {
         "current": 6,
         "next": 7
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-jp-wide-07-7to8",
@@ -1444,7 +1552,11 @@
       "expected": {
         "current": 7,
         "next": 8
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-jp-wide-08-8to9",
@@ -1457,7 +1569,11 @@
       "expected": {
         "current": 8,
         "next": 9
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-jp-wide-09-9to10",
@@ -1470,7 +1586,11 @@
       "expected": {
         "current": 9,
         "next": 10
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-kr-wide-01-1to2",
@@ -1483,7 +1603,11 @@
       "expected": {
         "current": 1,
         "next": 2
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-kr-wide-02-2to3",
@@ -1496,7 +1620,11 @@
       "expected": {
         "current": 2,
         "next": 3
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-kr-wide-03-3to4",
@@ -1509,7 +1637,11 @@
       "expected": {
         "current": 3,
         "next": 4
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-kr-wide-04-4to5",
@@ -1522,7 +1654,11 @@
       "expected": {
         "current": 4,
         "next": 5
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-kr-wide-05-5to6",
@@ -1535,7 +1671,11 @@
       "expected": {
         "current": 5,
         "next": 6
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-kr-wide-06-6to7",
@@ -1548,7 +1688,11 @@
       "expected": {
         "current": 6,
         "next": 7
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-kr-wide-07-7to8",
@@ -1561,7 +1705,11 @@
       "expected": {
         "current": 7,
         "next": 8
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-kr-wide-08-8to9",
@@ -1574,7 +1722,11 @@
       "expected": {
         "current": 8,
         "next": 9
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "0019-kr-wide-09-9to10",
@@ -1587,7 +1739,11 @@
       "expected": {
         "current": 9,
         "next": 10
-      }
+      },
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "KR-w2560-skill-9to10-dialog",
@@ -1613,7 +1769,11 @@
         "current": 9,
         "next": 10
       },
-      "note": "Owner capture 2026-10-27, BlueStacks 2560x1080; issue #38; lossless WebP."
+      "note": "Owner capture 2026-10-27, BlueStacks 2560x1080; issue #38; lossless WebP.",
+      "engineRequired": [
+        "current",
+        "next"
+      ]
     },
     {
       "name": "JP-notice-temp-servant",

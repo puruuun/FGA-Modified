@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.sensing
 
 import android.content.Context
 import io.github.fate_grand_automata.BuildConfig
+import io.github.fate_grand_automata.scripts.modules.NoSkillLevelEngine
+import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.NoSupportNpLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.NoSupportScoreEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelEngine
@@ -33,3 +35,11 @@ fun supportScoreEngine(context: Context, nativeReader: Boolean, stopRequested: (
  */
 fun supportNpLevelEngineFor(scoreEngine: SupportScoreEngine): SupportNpLevelEngine =
     scoreEngine as? SupportNpLevelEngine ?: NoSupportNpLevelEngine
+
+/**
+ * The skill level reads use the score engine's model too, so the run's score engine is its skill level
+ * engine when it can read one ([RustSupportScoreEngine]); every other engine gives [NoSkillLevelEngine].
+ * It exists exactly when the score engine does and closes with it, as the NP level engine.
+ */
+fun skillLevelEngineFor(scoreEngine: SupportScoreEngine): SkillLevelEngine =
+    scoreEngine as? SkillLevelEngine ?: NoSkillLevelEngine
