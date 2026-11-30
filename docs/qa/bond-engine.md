@@ -61,10 +61,12 @@
 
 ## 라이브러리 크기 (strip 후)
 
-| ABI | 바뀌기 전 | 바뀐 뒤 | 차이 |
+| ABI | 바뀌기 전 (`feat/np-turns-engine` `7de558c3`) | 바뀐 뒤 | 차이 |
 |---|---|---|---|
-| arm64-v8a | SO_ARM64_BEFORE | SO_ARM64_AFTER | SO_ARM64_DIFF |
-| armeabi-v7a | SO_ARMV7_BEFORE | SO_ARMV7_AFTER | SO_ARMV7_DIFF |
+| arm64-v8a | 16,916,864 | 16,926,096 | +9,232 |
+| armeabi-v7a | 10,302,960 | 10,308,840 | +5,880 |
+
+- 같은 방법(`cargo ndk ... build --release -p fga-ffi`, NDK `llvm-strip`)으로 두 작업 폴더에서 각자 빌드해 잼. 내보내는 함수는 RustSensing 여덟 개(`readBond` 추가), crypto 프로브 없음
 
 ## 기기 QA (플래너가 실행)
 
