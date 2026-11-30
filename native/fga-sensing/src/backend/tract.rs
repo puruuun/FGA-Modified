@@ -224,6 +224,17 @@ fn plan_for(model: &InferenceModel, width: usize) -> Result<Plan, Error> {
         .map_err(backend_error)
 }
 
+/// The output's values in logical order. A contiguous view is one memcpy instead of an
+/// element-by-element collect of the `[40 x 18710]` output, about 7% of a read at width 320 on
+/// arm64; `as_slice` is `None` for any other layout, which is copied in logical order, so the
+/// data is the same either way.
+fn output_data(view: &tract_ndarray::ArrayViewD<'_, f32>) -> Vec<f32> {
+    match view.as_slice() {
+        Some(slice) => slice.to_vec(),
+        None => view.iter().copied().collect(),
+    }
+}
+
 impl Backend for TractBackend {
     fn load_file(path: &Path) -> Result<Self, Error> {
         Self::load_file_with(path, TractSettings::default())
@@ -250,7 +261,8 @@ impl Backend for TractBackend {
             .ok_or_else(|| Error::Backend("the model returned no output".into()))?;
         let view = output.to_plain_array_view::<f32>().map_err(backend_error)?;
         let shape = view.shape().to_vec();
-        probabilities_from(&shape, view.iter().copied().collect())
+        let data = output_data(&view);
+        probabilities_from(&shape, data)
     }
 
     fn characters(&self) -> &CharacterList {
@@ -268,6 +280,22 @@ mod tests {
 
     fn settings(min_width: usize, threads: usize) -> TractSettings {
         TractSettings { min_width, threads }
+    }
+
+    #[test]
+    fn output_data_is_the_same_for_a_contiguous_and_a_strided_view() {
+        let array =
+            tract_ndarray::ArrayD::from_shape_fn(vec![1, 3, 4], |i| (i[1] * 10 + i[2]) as f32);
+        let view = array.view();
+        assert!(view.as_slice().is_some());
+        let expected: Vec<f32> = view.iter().copied().collect();
+        assert_eq!(output_data(&view), expected);
+
+        let transposed = array.view().permuted_axes(vec![0, 2, 1]);
+        assert!(transposed.as_slice().is_none());
+        let expected: Vec<f32> = transposed.iter().copied().collect();
+        assert_eq!(output_data(&transposed), expected);
+        assert_eq!(expected.len(), 12);
     }
 
     #[test]
