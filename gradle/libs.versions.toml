@@ -122,6 +122,8 @@ tesseract4android = { module = "cz.adaptech.tesseract4android:tesseract4android"
 junit-bom = { group = "org.junit", name = "junit-bom", version.ref = "junit_bom_version" }
 # Robolectric runs on JUnit 4, so the JUnit Platform needs the vintage engine to find it
 junit-vintage-engine = { group = "org.junit.vintage", name = "junit-vintage-engine" }
+# The scripts tests register a JUnit Platform listener (MockRecordingCleanup); the BOM aligns its version
+junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher" }
 junit4 = { group = "junit", name = "junit", version.ref = "junit4_version" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric_version" }
 roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi_version" }
