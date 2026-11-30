@@ -8,6 +8,11 @@ import io.github.fate_grand_automata.scripts.modules.EngineBond
 import io.github.fate_grand_automata.scripts.modules.EngineBondField
 import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineNpTurns
+import io.github.fate_grand_automata.scripts.modules.EngineWeekly
+import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
+import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
+import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
+import io.github.fate_grand_automata.scripts.modules.WeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.EngineSkillField
 import io.github.fate_grand_automata.scripts.modules.EngineSkillLevel
 import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
@@ -57,7 +62,8 @@ import kotlin.time.Duration.Companion.seconds
  * [SkillLevelEngine] the same way: [readSkillLevel] reads the skill level crops on the same model,
  * under the same rules, its [NpTurnsEngine]: [readNpTurns] reads the NP type change banner's
  * remaining-turns digit, and its [BondEngine]: [readBond] reads the bond screen's gain columns and
- * level-up level, again under the same rules.
+ * level-up level, and its [WeeklyEngine]: [readWeekly] reads the weekly route's AP and JP name and
+ * spot crops, again under the same rules.
  *
  * State machine. [work] guards `state`; only a thread that holds it loads, reads or unloads.
  *
@@ -111,7 +117,7 @@ class RustSupportScoreEngine(
     private val isMainThread: () -> Boolean = { Looper.myLooper() == Looper.getMainLooper() },
     private val slotWait: Duration = 3.seconds,
     private val stopRequested: () -> Boolean = { false },
-) : SupportScoreEngine, SupportNpLevelEngine, SkillLevelEngine, NpTurnsEngine, BondEngine {
+) : SupportScoreEngine, SupportNpLevelEngine, SkillLevelEngine, NpTurnsEngine, BondEngine, WeeklyEngine {
     private sealed interface State {
         data object NotLoaded : State
         data object Loaded : State
@@ -296,6 +302,38 @@ class RustSupportScoreEngine(
         }
     }
 
+    override fun readWeekly(crop: Pattern, kind: WeeklyCrop): EngineWeekly {
+        val started = System.nanoTime()
+        fun elapsed() = (System.nanoTime() - started).nanoseconds
+        return withWork(closed = { EngineWeekly.unknown(EngineWeeklyUnknownReason.Unavailable, CLOSED, elapsed()) }) {
+            val why = ensureLoaded()
+            if (why != null) {
+                EngineWeekly.unknown(EngineWeeklyUnknownReason.Unavailable, why, elapsed())
+            } else if (closeRequested) {
+                EngineWeekly.unknown(EngineWeeklyUnknownReason.Unavailable, CLOSED, elapsed())
+            } else {
+                val pixels = try {
+                    crop.grayPixels()
+                } catch (t: Throwable) {
+                    rethrowIfFatal(t)
+                    return@withWork EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, describe(t), elapsed())
+                }
+                if (pixels == null) {
+                    EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, "the weekly crop is not a grayscale image", elapsed())
+                } else {
+                    val read = try {
+                        WeeklyWire.decode(native.readWeekly(pixels, kind.code, crop.width, crop.height), kind, elapsed())
+                    } catch (t: Throwable) {
+                        rethrowIfFatal(t)
+                        EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, describe(t), elapsed())
+                    }
+                    if (read.field == WEEKLY_ENGINE_ERROR) endAfterEngineError(read.detail)
+                    read
+                }
+            }
+        }
+    }
+
     override fun close() {
         closeRequested = true
         if (work.tryLock()) {
@@ -442,6 +480,7 @@ class RustSupportScoreEngine(
         private val SKILL_ENGINE_ERROR = EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError)
         private val TURNS_ENGINE_ERROR = EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError)
         private val BOND_ENGINE_ERROR = EngineBondField.Unknown(EngineBondUnknownReason.EngineError)
+        private val WEEKLY_ENGINE_ERROR = EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError)
 
         private fun describe(t: Throwable) = "${t.javaClass.simpleName}: ${t.message}"
 

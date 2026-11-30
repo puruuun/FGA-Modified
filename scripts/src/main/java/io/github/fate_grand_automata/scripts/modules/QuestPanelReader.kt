@@ -12,6 +12,7 @@ import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.github.lib_automata.TextLineOcrOptions
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 /**
  * What the uppermost panel of a spot shows. [nameCells] is the quest name's ink width in full-width glyph cells.
@@ -37,12 +38,20 @@ sealed class PanelVerdict {
 /**
  * Reads the Free Quest emblem, AP and actual JP/KR name text. Glyph widths remain a preliminary/legacy QA signal;
  * production navigation also requires exact normalized name characters supported by multiple OCR reads.
+ *
+ * The anchored panel's AP, and on JP its name and the spot ribbon, are first given to the Rust engine
+ * ([WeeklyEngine]) on the very crop Tesseract reads. An AP from it is the panel's AP; a name or spot text from it
+ * counts only when [QuestPanelMatch.engineCatalogueMatch] maps it onto exactly one catalogue entry. Otherwise the
+ * crop is read exactly as without an engine, and the two are never mixed within a crop (design 0026, D-1). KR names
+ * and spots are not given to the engine: its model has no Hangul. Every verdict after the read is unchanged.
  */
 class QuestPanelReader @Inject constructor(
     api: IFgoAutomataApi,
     private val loc: QuestPanelLocations,
     private val ocr: OcrService,
-    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
+    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
+    private val engine: WeeklyEngine = NoWeeklyEngine,
+    private val recorder: WeeklyEngineRecorder = WeeklyEngineRecorder.off(api),
 ) : IFgoAutomataApi by api {
     companion object {
         const val FREE_SIMILARITY = 0.75
@@ -56,6 +65,43 @@ class QuestPanelReader @Inject constructor(
     }
 
     private fun label(): Pattern? = runCatching { images[Images.FreeQuestLabel] }.getOrNull()
+
+    /** The engine's read of [crop], or null when it is unavailable (it is then not asked), with the reason. */
+    private fun engineRead(crop: Pattern, kind: WeeklyCrop): Pair<EngineWeekly?, String?> {
+        val why = engine.unavailableReason
+        return (if (why == null) engine.readWeekly(crop, kind) else null) to why
+    }
+
+    /** The engine's AP of [image] or, when it gives none, today's Tesseract consensus. */
+    private fun apOf(image: Pattern, kind: WeeklyCrop, profiles: List<TextLineOcrOptions>): Int? {
+        val started = System.nanoTime()
+        val (read, why) = engineRead(image, kind)
+        read?.apOrNull?.let { ap ->
+            if (recorder.enabled) recorder.record(kind, image, read, null, null, "$ap", true, started)
+            return ap
+        }
+        val reads = profiles.map { ocr.detectTextLine(image, it) }
+        val ap = QuestPanelMatch.apConsensus(reads)
+        if (recorder.enabled) recorder.record(kind, image, read, why, reads, ap?.toString(), false, started)
+        return ap
+    }
+
+    /**
+     * A JP name or spot crop through the engine: the catalogue entry its text maps onto with
+     * [QuestPanelMatch.engineCatalogueMatch], and the engine's text as the crop's one reading; null when the engine
+     * is unavailable or its text maps onto no single entry, so that Tesseract reads the crop.
+     */
+    private fun engineText(crop: Pattern, kind: WeeklyCrop, catalogue: Collection<String>,
+                           normalize: (String) -> String): Pair<String, OcrText>? {
+        if (catalogue.isEmpty()) return null
+        val started = System.nanoTime()
+        val (read, why) = engineRead(crop, kind)
+        val match = read?.takeIf { it.field == EngineWeeklyField.Text }?.let {
+            QuestPanelMatch.engineCatalogueMatch(it.text, it.confidence, catalogue, normalize)
+        }
+        if (recorder.enabled) recorder.record(kind, crop, read, why, null, match, match != null, started)
+        return match?.let { it to OcrText(read.text, ((read.confidence ?: 0f) * 100).roundToInt()) }
+    }
 
     /** Fresh emblem positions, independent of panel slots or horizontal placement. */
     fun anchors(): List<QuestPanelAnchor> = label()?.let { pattern ->
@@ -84,9 +130,7 @@ class QuestPanelReader @Inject constructor(
         val mark = label() ?: return@useSameSnapIn QuestPanel(false, null, null, null)
         if (!Region(anchor.mark.x, anchor.mark.y, mark.width * 2, mark.height * 2)
                 .exists(mark, similarity = addedTuning.weekly.similarity(FREE_SIMILARITY))) return@useSameSnapIn QuestPanel(false, null, null, null)
-        val ap = anchor.ap.getPattern("anchored_panel_ap").use { image ->
-            QuestPanelMatch.apConsensus(AP_PROFILES.map { ocr.detectTextLine(image, it) })
-        }
+        val ap = anchor.ap.getPattern("anchored_panel_ap").use { image -> apOf(image, WeeklyCrop.PanelAp, AP_PROFILES) }
         anchor.name.getPattern("anchored_panel_name").use { band ->
             val width = band.grayPixels()?.let { QuestPanelMatch.inkExtent(it, band.width, band.height) }
             val lang = if (server is GameServer.Kr) "kor_weekly" else "jpn_weekly"
@@ -94,8 +138,11 @@ class QuestPanelReader @Inject constructor(
             val scoped = QuestPanelMatch.spotScoped(spotQuestNames)
             fun choose(reads: List<OcrText>) = if (scoped.isNotEmpty()) QuestPanelMatch.canonicalSpotQuestName(reads, scoped)
                 else if (questNames.isEmpty()) QuestPanelMatch.nameConsensus(reads) else QuestPanelMatch.canonicalName(reads, questNames)
-            val reads = panelNameReadings(band, lang, ::choose)
-            val name = choose(reads)
+            val engineName = if (server is GameServer.Kr) null else inkCrop(band).use { crop ->
+                engineText(crop, WeeklyCrop.Name, scoped.ifEmpty { questNames }, QuestPanelMatch::normalizedName)
+            }
+            val reads = engineName?.let { listOf(it.second) } ?: panelNameReadings(band, lang, ::choose)
+            val name = engineName?.first ?: choose(reads)
             QuestPanel(true, ap, width?.let { QuestPanelMatch.cellsOf(it, server) }, width, name,
                 reads, spot?.text, spot?.raw.orEmpty(), nameBySpot = scoped.isNotEmpty() && name != null)
         }
@@ -124,6 +171,13 @@ class QuestPanelReader @Inject constructor(
             TextLineOcrOptions(scale = 4, threshold = 0.5, invert = true, padding = 12, language = lang)
         ).map { ocr.detectTextLine(image, it) }
 
+    /** The band cut to its ink bounds, the crop the primary Tesseract reads and the engine take. */
+    private fun inkCrop(band: Pattern): Pattern {
+        val bounds = band.grayPixels()?.let { QuestPanelMatch.inkBounds(it, band.width, band.height) }
+            ?: Region(0, 0, band.width, band.height)
+        return band.crop(bounds)
+    }
+
     /** Issue #103: tight crops lose thin kanji strokes. Retry unresolved JP names with a little more context.
      * Keep every primary vote: additional profiles cannot override a contradictory readable name. */
     private fun panelNameReadings(band: Pattern, lang: String, choose: (List<OcrText>) -> String?): List<OcrText> {
@@ -150,6 +204,11 @@ class QuestPanelReader @Inject constructor(
 
     /** D-29: the spot ribbon, canonicalized against the spot names of the quest's own chapter. */
     fun readSpot(server: GameServer, spotNames: Collection<String>): SpotReading {
+        if (server !is GameServer.Kr) {
+            loc.enlargedSpotName.getPattern("enlarged_spot_name_engine").use { band ->
+                inkCrop(band).use { crop -> engineText(crop, WeeklyCrop.Spot, spotNames, QuestPanelMatch::normalizedSpot) }
+            }?.let { (spot, read) -> return SpotReading(spot, listOf(read)) }
+        }
         val raw = spotReadings(server)
         return SpotReading(if (spotNames.isEmpty()) null else QuestPanelMatch.canonicalSpot(raw, spotNames), raw)
     }
@@ -411,6 +470,30 @@ object QuestPanelMatch {
         if (ys.isEmpty()) return null
         val left = maxOf(0, xs.first() - 2); val top = maxOf(0, ys.first() - 2)
         return Region(left, top, minOf(width, xs.last() + 3) - left, minOf(height, ys.last() + 3) - top)
+    }
+
+    /** An engine name or spot text that spells a catalogue entry counts from this text confidence. */
+    const val ENGINE_EXACT_MIN_CONFIDENCE = 0.80f
+
+    /** An engine text one edit from a catalogue entry counts from this text confidence (see [engineCatalogueMatch]). */
+    const val ENGINE_EDIT_MIN_CONFIDENCE = 0.90f
+
+    /**
+     * The catalogue entry (normalized by [normalize]) one engine read of a JP name or spot maps onto, or null. Unlike
+     * the Tesseract votes this is a single read, so the rule is stricter than [canonicalName]: the normalized text
+     * spells an entry at text confidence [ENGINE_EXACT_MIN_CONFIDENCE] or more; or, at [ENGINE_EDIT_MIN_CONFIDENCE]
+     * or more, it is exactly one edit from an entry of at least three characters while every other entry is at least
+     * three edits away. A NaN or missing confidence never counts.
+     */
+    fun engineCatalogueMatch(text: String, confidence: Float?, catalogue: Collection<String>, normalize: (String) -> String): String? {
+        val read = normalize(text)
+        if (read.isEmpty() || confidence == null) return null
+        val names = catalogue.map(normalize).filter { it.isNotEmpty() }.distinct()
+        if (read in names) return read.takeIf { confidence >= ENGINE_EXACT_MIN_CONFIDENCE }
+        if (!(confidence >= ENGINE_EDIT_MIN_CONFIDENCE)) return null
+        val ranked = names.map { it to fullEditDistance(read, it) }.sortedBy { it.second }
+        val best = ranked.firstOrNull() ?: return null
+        return best.first.takeIf { best.second == 1 && it.length >= 3 && (ranked.size == 1 || ranked[1].second >= 3) }
     }
 
     /** One value supported by at least two confident readings and contradicted by none. */

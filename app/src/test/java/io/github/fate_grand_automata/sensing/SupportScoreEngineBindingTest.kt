@@ -20,6 +20,10 @@ import kotlin.test.assertNull
 import io.github.fate_grand_automata.scripts.modules.EngineSkillField
 import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
 import io.github.fate_grand_automata.scripts.modules.BondCrop
+import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
+import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
+import io.github.fate_grand_automata.scripts.modules.NoWeeklyEngine
+import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
 import io.github.fate_grand_automata.scripts.modules.EngineBondField
 import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineTurnsField
@@ -112,6 +116,7 @@ class SupportScoreEngineBindingTest {
         assertSame<Any>(scoreEngine, ScriptsModule.provideSkillLevelEngine(scoreEngine))
         assertSame<Any>(scoreEngine, ScriptsModule.provideNpTurnsEngine(scoreEngine))
         assertSame<Any>(scoreEngine, ScriptsModule.provideBondEngine(scoreEngine))
+        assertSame<Any>(scoreEngine, ScriptsModule.provideWeeklyEngine(scoreEngine))
         scoreEngine.close()
     }
 
@@ -127,6 +132,8 @@ class SupportScoreEngineBindingTest {
         assertSame(NoNpTurnsEngine, ScriptsModule.provideNpTurnsEngine(noNpLevels))
         assertSame(NoBondEngine, ScriptsModule.provideBondEngine(scoreEngine))
         assertSame(NoBondEngine, ScriptsModule.provideBondEngine(noNpLevels))
+        assertSame(NoWeeklyEngine, ScriptsModule.provideWeeklyEngine(scoreEngine))
+        assertSame(NoWeeklyEngine, ScriptsModule.provideWeeklyEngine(noNpLevels))
     }
 
     @Test fun `the flag the providers get is the build's`() {
@@ -144,6 +151,7 @@ class SupportScoreEngineBindingTest {
         val skillEngine = ScriptsModule.provideSkillLevelEngine(scoreEngine)
         val turnsEngine = ScriptsModule.provideNpTurnsEngine(scoreEngine)
         val bondEngine = ScriptsModule.provideBondEngine(scoreEngine)
+        val weeklyEngine = ScriptsModule.provideWeeklyEngine(scoreEngine)
         val closes = AtomicInteger()
         val counted = object : SupportScoreEngine by scoreEngine {
             override fun close() {
@@ -171,6 +179,9 @@ class SupportScoreEngineBindingTest {
         val bond = bondEngine.readBond(unusedPattern, BondCrop.Gain)
         assertEquals(EngineBondField.Unknown(EngineBondUnknownReason.Unavailable), bond.field)
         assertEquals(RustSupportScoreEngine.CLOSED, bond.detail)
+        val weekly = weeklyEngine.readWeekly(unusedPattern, WeeklyCrop.Name)
+        assertEquals(EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.Unavailable), weekly.field)
+        assertEquals(RustSupportScoreEngine.CLOSED, weekly.detail)
         assertNull(scoreEngine.loadTime)
     }
 

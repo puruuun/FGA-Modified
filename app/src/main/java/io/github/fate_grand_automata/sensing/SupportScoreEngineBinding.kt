@@ -5,6 +5,8 @@ import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.scripts.modules.BondEngine
 import io.github.fate_grand_automata.scripts.modules.NoBondEngine
 import io.github.fate_grand_automata.scripts.modules.NoNpTurnsEngine
+import io.github.fate_grand_automata.scripts.modules.NoWeeklyEngine
+import io.github.fate_grand_automata.scripts.modules.WeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.NoSkillLevelEngine
 import io.github.fate_grand_automata.scripts.modules.NpTurnsEngine
 import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
@@ -63,3 +65,11 @@ fun npTurnsEngineFor(scoreEngine: SupportScoreEngine): NpTurnsEngine =
  */
 fun bondEngineFor(scoreEngine: SupportScoreEngine): BondEngine =
     scoreEngine as? BondEngine ?: NoBondEngine
+
+/**
+ * The weekly route's crops are read on the score engine's model too, so the run's score engine is its weekly route
+ * engine when it can read one ([RustSupportScoreEngine]); every other engine gives [NoWeeklyEngine]. It exists
+ * exactly when the score engine does and closes with it, as the NP level engine.
+ */
+fun weeklyEngineFor(scoreEngine: SupportScoreEngine): WeeklyEngine =
+    scoreEngine as? WeeklyEngine ?: NoWeeklyEngine

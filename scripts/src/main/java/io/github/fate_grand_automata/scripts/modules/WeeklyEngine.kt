@@ -1,0 +1,106 @@
+package io.github.fate_grand_automata.scripts.modules
+
+import io.github.lib_automata.Pattern
+import kotlin.time.Duration
+
+/**
+ * The crops the Rust weekly route reader reads (native/fga-sensing `readers::weekly::Crop`), with the code the
+ * engine's request names them by (`weekly_crop` in wire-codes.txt), sized as
+ * native/fga-sensing/src/readers/weekly/crop-size.txt lists them.
+ */
+enum class WeeklyCrop(val code: Int) {
+    /** A free quest panel's AP, `QuestPanelAnchor.ap`. */
+    PanelAp(0),
+
+    /** A Chaldea Gate vault panel's AP, `WeeklyVaultAnchor.ap`. */
+    VaultAp(1),
+
+    /** A JP free quest panel's name: the ink bounds inside `QuestPanelAnchor.name`. */
+    Name(2),
+
+    /** The JP enlarged spot ribbon: the ink bounds inside `QuestPanelLocations.enlargedSpotName`. */
+    Spot(3),
+}
+
+/**
+ * The Rust reader of the weekly route's quest list. [QuestPanelReader] and [WeeklyVaultReader] ask it first for each
+ * AP crop, and on JP for the quest name and the spot ribbon, and read that crop with Tesseract exactly as before
+ * whenever it gives no answer (design 0026, D-1: one reader answers a crop, the two are never mixed). AP comes back
+ * decided; a name or spot comes back as text, which [QuestPanelMatch.engineCatalogueMatch] maps onto the catalogue.
+ * It is the support-score engine's loaded model: the Rust implementation is the same object as the run's support
+ * score engine, so it loads, fails and closes with it. Builds without the engine bind [NoWeeklyEngine].
+ *
+ * None of its members throws, short of errors that leave the virtual machine unusable. The first
+ * [unavailableReason] or [readWeekly] loads the engine, so neither may run on the main thread.
+ */
+interface WeeklyEngine {
+    /** Why the engine cannot read, or null when it can. Loads the engine the first time. */
+    val unavailableReason: String?
+
+    /** How long the first load took, null before it ran. For the log. */
+    val loadTime: Duration?
+
+    /** [crop] is the gray 720p crop of [kind], as the app cuts it. */
+    fun readWeekly(crop: Pattern, kind: WeeklyCrop): EngineWeekly
+}
+
+/** The binding of every build that has no engine. */
+object NoWeeklyEngine : WeeklyEngine {
+    private const val REASON = "this build has no weekly route engine"
+
+    override val unavailableReason = REASON
+    override val loadTime: Duration? = null
+
+    override fun readWeekly(crop: Pattern, kind: WeeklyCrop) = EngineWeekly.unknown(EngineWeeklyUnknownReason.Unavailable, REASON)
+}
+
+/** Why the engine gave no answer. The first five are the reader's own; the last two are the binding's. */
+enum class EngineWeeklyUnknownReason {
+    Blank,
+    LowConfidence,
+    Format,
+    Range,
+    CropSize,
+
+    /** The engine answered something malformed, or failed while reading. */
+    EngineError,
+
+    /** No engine: not in this build, not packaged, its model missing, or it did not load. */
+    Unavailable,
+}
+
+/** An AP, a text for the catalogue match, or the reason there is none. */
+sealed interface EngineWeeklyField {
+    data class Ap(val ap: Int) : EngineWeeklyField
+    data object Text : EngineWeeklyField
+    data class Unknown(val reason: EngineWeeklyUnknownReason) : EngineWeeklyField
+}
+
+/**
+ * One read. For a [EngineWeeklyField.Text] answer [text], [confidence] and [weakest] (the weakest character's
+ * confidence) are what the catalogue match judges; otherwise they are for the log. [duration] is the whole call as
+ * the caller saw it; [engineTime] is the engine's own reading time, null when the engine did not read.
+ */
+data class EngineWeekly(
+    val field: EngineWeeklyField,
+    val text: String,
+    val confidence: Float?,
+    val weakest: Float?,
+    val duration: Duration,
+    val engineTime: Duration? = null,
+    /** For an [EngineWeeklyUnknownReason.EngineError] or [EngineWeeklyUnknownReason.Unavailable] read: what went wrong. */
+    val detail: String? = null,
+) {
+    val apOrNull: Int? get() = (field as? EngineWeeklyField.Ap)?.ap
+
+    companion object {
+        fun unknown(reason: EngineWeeklyUnknownReason, detail: String?, duration: Duration = Duration.ZERO) = EngineWeekly(
+            field = EngineWeeklyField.Unknown(reason),
+            text = "",
+            confidence = null,
+            weakest = null,
+            duration = duration,
+            detail = detail,
+        )
+    }
+}
