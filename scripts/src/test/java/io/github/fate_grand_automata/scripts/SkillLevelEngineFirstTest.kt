@@ -93,6 +93,17 @@ class SkillLevelEngineFirstTest {
         verify(exactly = 1) { none.templateScores(f.current, any()) }
     }
 
+    @Test fun `with diagnostics on an unavailable engine is still not asked, and the record says why`() {
+        val f = SkillReaderFixture()
+        val diagnostics = Recorder()
+        val engine = FakeSkillEngine(why = "this run has no engine")
+        val d = digits(f, engine, recorder = SkillLevelEngineRecorder(f.api, diagnostics))
+        assertEquals(SkillLevelReading(4, 5), d.read(SkillLevelMode.Skill))
+        assertTrue(engine.reads.isEmpty())
+        assertEquals(2, diagnostics.records.size)
+        assertTrue("\"engineUnavailable\":\"this run has no engine\"" in diagnostics.records[0].third, diagnostics.records[0].third)
+    }
+
     @Test fun `an engine error ends the engine for every later read of the run`() {
         val f = SkillReaderFixture()
         val engine = engine(listOf(engineError()), emptyList())
