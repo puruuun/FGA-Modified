@@ -8,12 +8,26 @@ import io.github.fate_grand_automata.scripts.models.*
 import io.github.lib_automata.*
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
+/**
+ * Reads the battle result's bond screen. Each gain column crop and the level-up popup's level crop is first given
+ * to the Rust engine ([BondEngine]); a value from it is that crop's value for the frame. Whenever the engine gives
+ * none, the crop is read exactly as without an engine (the profiles, the fallbacks, the majority); the two are
+ * never mixed within a crop (design 0026, D-1). Every guard after the read is unchanged: MAX by template, the
+ * column base cross-check (an engine column takes part with its text as its one piece of evidence), and in
+ * [BondTracker] the agreement of two adjacent frames and the four-frame schedule.
+ */
 @ScriptScope
 class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrService,
-    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
+    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
+    private val engine: BondEngine = NoBondEngine,
+    private val recorder: BondEngineRecorder = BondEngineRecorder.off(api),
 ) : IFgoAutomataApi by api {
     companion object {
+        /** The reason of a column the engine answered. */
+        const val ENGINE_REASON = "engine"
+
         const val TEXT_CONFIDENCE = 85
         const val VOTE_CONFIDENCE = 60
         const val IMAGE_SIMILARITY = 0.85
@@ -165,6 +179,12 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
     fun isScreen(): Boolean = matches(locations.bond.popupTitle, Images.BondPopupTitle).isNotEmpty() ||
         matches(locations.bond.resultTitle, Images.BondResultTitle).isNotEmpty()
 
+    /** The engine's value of [crop], or null when it gave none or was not asked (an unavailable engine is not). */
+    private fun engineRead(crop: Pattern, kind: BondCrop): Pair<EngineBond?, String?> {
+        val why = engine.unavailableReason
+        return (if (why == null) engine.readBond(crop, kind) else null) to why
+    }
+
     /** All text and image evidence belongs to this one frame. Never reuse across a click. */
     fun read(readGains: Boolean = true): BondFrame = useSameSnapIn {
         lastColumns = emptyList()
@@ -172,8 +192,17 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
             val arrow = matches(locations.bond.popupArrow, Images.Bond).maxByOrNull { it.score }
             var atLeastTen: Boolean? = null
             val level = arrow?.let { match ->
-                number(locations.bond.reachedLevel(match.region)) { pattern ->
-                    val level = readLevel { ocr.detectTextLine(pattern, it) }
+                val region = locations.bond.reachedLevel(match.region)
+                number(region) { pattern ->
+                    val started = System.nanoTime()
+                    val (engineRead, why) = engineRead(pattern, BondCrop.Level)
+                    val engineLevel = (engineRead?.field as? EngineBondField.Level)?.level
+                    val tesseract = mutableListOf<OcrText>()
+                    val level = engineLevel ?: readLevel { ocr.detectTextLine(pattern, it).also(tesseract::add) }
+                    if (recorder.enabled) {
+                        recorder.record(BondCrop.Level, null, region, pattern, engineRead, why,
+                            tesseract.takeIf { engineLevel == null }, level?.toString(), engineLevel != null, started)
+                    }
                     atLeastTen = level?.let { it >= 10 } ?: widthAtLeastTen(digitWidth(pattern.grayPixels(), pattern.width, pattern.height))
                     level
                 }
@@ -185,16 +214,38 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
         val columns = (0..4).map { index ->
             val candidates = mutableListOf<OcrText>()
             var reason: String? = null
+            var answeredByEngine = false
             val value = if (matches(locations.bond.gain(index), Images.BondMax).isNotEmpty()) BondValue.Max
             else if (readGains) number(locations.bond.gainText(index)) { pattern ->
-                readGain(if (prefs.gameServer is GameServer.Kr) GAIN_PROFILES else JP_GAIN_PROFILES) {
-                    ocr.detectTextLine(pattern, it).also(candidates::add)
+                val started = System.nanoTime()
+                val (engineRead, why) = engineRead(pattern, BondCrop.Gain)
+                val engineGain = (engineRead?.field as? EngineBondField.Gain)?.let { BondValue.Gain(it.base, it.bonus) }
+                val gain = if (engineGain != null) {
+                    // The engine's text is the column's one piece of evidence, so the base cross-check judges it
+                    // as it judges a Tesseract read.
+                    candidates += OcrText(engineRead.text, ((engineRead.confidence ?: 0f) * 100).roundToInt())
+                    answeredByEngine = true
+                    engineGain
+                } else {
+                    readGain(if (prefs.gameServer is GameServer.Kr) GAIN_PROFILES else JP_GAIN_PROFILES) {
+                        ocr.detectTextLine(pattern, it).also(candidates::add)
+                    }
                 }
+                if (recorder.enabled) {
+                    recorder.record(BondCrop.Gain, index, locations.bond.gainText(index), pattern, engineRead, why,
+                        candidates.takeUnless { answeredByEngine }, gain?.let { "${it.base}(${it.bonus})" },
+                        answeredByEngine, started)
+                }
+                gain
             } ?: BondValue.Unknown.also {
                 reason = if (candidates.isEmpty()) "crop clipped" else "OCR consensus failed"
             }
             else BondValue.Unknown.also { reason = "gain reading disabled" }
-            if (value is BondValue.Gain) reason = if (confirmedGain(candidates) == value) "consensus" else "majority"
+            if (value is BondValue.Gain) reason = when {
+                answeredByEngine -> ENGINE_REASON
+                confirmedGain(candidates) == value -> "consensus"
+                else -> "majority"
+            }
             ColumnReading(index, value, candidates, reason)
         }
         lastColumns = crossCheck(columns)

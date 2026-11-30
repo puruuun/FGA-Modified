@@ -12,6 +12,12 @@ import org.json.JSONObject
  * Bond suite: reads a full 16:9 frame with the production BondReader and compares it with the case labels.
  * kind: "normal" (five columns: [base, bonus], "MAX" or "UNKNOWN"), "popup" (level-up popup),
  * or "other" (a frame that is not a bond result).
+ *
+ * Every case also reads the frame again with the engine-first reader on the engine the providers give
+ * ([BondEngineCase]), reporting who answered each crop. The engine-first frame must match the labels as the
+ * Tesseract one does; `engineRequired` (the result columns, 0..4, of a normal case, or `true` for a popup's level)
+ * makes the engine's own answer of those crops required. Forced level-OCR-failure cases are about the width
+ * fallback and skip the engine pass.
  */
 internal fun FixtureApi.verifyBond(): JSONObject {
     val levelOcr = if (case.optBoolean("forceLevelOcrFailure")) object : OcrService by ocr {
@@ -60,7 +66,64 @@ internal fun FixtureApi.verifyBond(): JSONObject {
         "other" -> check(frame is BondFrame.Other) { "expected a non-bond frame, got $frame" }
         else -> error("Unknown bond kind ${case.getString("kind")}")
     }
+    if (case.optBoolean("forceLevelOcrFailure")) {
+        result.put("engineCase", JSONObject().put("engine", "skipped: forced level OCR failure"))
+    } else {
+        result.put("engineCase", verifyBondEngine())
+    }
     return result
+}
+
+/** The engine pass: the same frame through the engine-first reader, against the same labels. */
+private fun FixtureApi.verifyBondEngine(): JSONObject {
+    val engineCase = BondEngineCase(this)
+    val report = JSONObject()
+    val expected = mutableListOf<String?>()
+    val required = mutableSetOf<Int>()
+    when (case.getString("kind")) {
+        "normal" -> {
+            val labels = case.getJSONArray("expected")
+            val skipped = case.optJSONObject("skipColumns") ?: JSONObject()
+            val wanted = case.optJSONArray("engineRequired")?.let { list -> (0 until list.length()).map { list.getInt(it) }.toSet() }.orEmpty()
+            // The engine reads the columns that are not MAX, left to right.
+            for (index in 0..4) {
+                val label = labels.get(index)
+                if (label == "MAX") continue
+                if (index in wanted) required += expected.size
+                expected += label.toString().replace(" ", "").takeUnless { skipped.has(index.toString()) || label == "UNKNOWN" }
+            }
+        }
+        "popup" -> {
+            expected += case.optIntOrNull("expected_level")?.toString()
+            if (case.optBoolean("engineRequired")) required += 0
+        }
+    }
+    engineCase.engine?.let { engine ->
+        val first = BondReader(this, ocr, engine = engine)
+        val frame = first.read()
+        report.put("frame", frame::class.java.simpleName)
+        report.put("evidence", JSONArray(first.lastColumns.map { it.compact() }))
+        val labelsHold = when (case.getString("kind")) {
+            "normal" -> frame is BondFrame.Normal && (0..4).all { index ->
+                val skipped = case.optJSONObject("skipColumns") ?: JSONObject()
+                skipped.has(index.toString()) ||
+                    shown(frame.values[index]) == case.getJSONArray("expected").get(index).toString().replace(" ", "")
+            }
+            "popup" -> frame is BondFrame.LevelUp && frame.reachedLevel == case.optIntOrNull("expected_level") &&
+                frame.resultIndex == case.optIntOrNull("expected_column")
+            else -> frame is BondFrame.Other
+        }
+        check(labelsHold) { "engine-first frame $frame does not match the labels | ${first.lastColumns.map { it.compact() }}" }
+    }
+    val problems = engineCase.finish(expected, required, report)
+    check(problems.isEmpty()) { "bond engine: ${problems.joinToString()} | $report" }
+    return report
+}
+
+private fun shown(value: BondValue): String = when (value) {
+    is BondValue.Gain -> "[${value.base},${value.bonus}]"
+    BondValue.Max -> "MAX"
+    BondValue.Unknown -> "UNKNOWN"
 }
 
 private fun JSONObject.optIntOrNull(key: String): Int? = if (has(key) && !isNull(key)) getInt(key) else null

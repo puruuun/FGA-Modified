@@ -1,0 +1,8 @@
+# The crops the bond reader reads (bond.rs, Crop::size), at 720p, listed once for both sides:
+# BondLocations.gainText is 430x76 and reachedLevel 180x110 at 1440p. The Rust test (bond/tests.rs,
+# crop_sizes_match_the_shared_table) checks Crop::size and SIZE_SLACK against it; the Kotlin test checks
+# that BondLocations cuts these sizes. A change on one side fails until this file and the other side follow.
+# One entry per line: name width height, and `slack` with the pixels a side may differ.
+gain 215 38
+level 90 55
+slack 1

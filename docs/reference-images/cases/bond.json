@@ -23,6 +23,11 @@
           25,
           1
         ]
+      ],
+      "engineRequired": [
+        0,
+        3,
+        4
       ]
     },
     {
@@ -43,6 +48,10 @@
           43
         ],
         "MAX"
+      ],
+      "engineRequired": [
+        1,
+        3
       ]
     },
     {
@@ -60,6 +69,9 @@
         "MAX",
         "MAX",
         "MAX"
+      ],
+      "engineRequired": [
+        0
       ]
     },
     {
@@ -80,7 +92,8 @@
       "file": "docs/reference-images/Kr/bond-kr10.png",
       "expected_level": 10,
       "expected_column": null,
-      "expected_stop": true
+      "expected_stop": true,
+      "engineRequired": true
     },
     {
       "name": "kr11",
@@ -90,7 +103,8 @@
       "file": "docs/reference-images/Kr/bond-kr11.png",
       "expected_level": 11,
       "expected_column": null,
-      "expected_stop": true
+      "expected_stop": true,
+      "engineRequired": true
     },
     {
       "name": "jp12",
@@ -100,7 +114,8 @@
       "file": "docs/reference-images/Jp/bond-jp12.png",
       "expected_level": 12,
       "expected_column": 2,
-      "expected_stop": true
+      "expected_stop": true,
+      "engineRequired": true
     },
     {
       "name": "jp16",
@@ -110,7 +125,8 @@
       "file": "docs/reference-images/Jp/bond-jp16.png",
       "expected_level": 16,
       "expected_column": null,
-      "expected_stop": true
+      "expected_stop": true,
+      "engineRequired": true
     },
     {
       "name": "party-kr1-not-a-bond-result",
@@ -163,6 +179,13 @@
           3797,
           2519
         ]
+      ],
+      "engineRequired": [
+        0,
+        1,
+        2,
+        3,
+        4
       ]
     },
     {
@@ -189,6 +212,12 @@
           3797,
           8835
         ]
+      ],
+      "engineRequired": [
+        1,
+        2,
+        3,
+        4
       ]
     },
     {
@@ -218,6 +247,13 @@
           815,
           590
         ]
+      ],
+      "engineRequired": [
+        0,
+        1,
+        2,
+        3,
+        4
       ]
     },
     {
@@ -247,6 +283,13 @@
           4748,
           4632
         ]
+      ],
+      "engineRequired": [
+        0,
+        1,
+        2,
+        3,
+        4
       ]
     },
     {
@@ -276,6 +319,13 @@
           4748,
           4632
         ]
+      ],
+      "engineRequired": [
+        0,
+        1,
+        2,
+        3,
+        4
       ]
     },
     {
@@ -302,6 +352,12 @@
           1830,
           1976
         ]
+      ],
+      "engineRequired": [
+        1,
+        2,
+        3,
+        4
       ]
     },
     {
@@ -331,6 +387,13 @@
           815,
           590
         ]
+      ],
+      "engineRequired": [
+        0,
+        1,
+        2,
+        3,
+        4
       ]
     },
     {
@@ -360,6 +423,13 @@
           365,
           261
         ]
+      ],
+      "engineRequired": [
+        0,
+        1,
+        2,
+        3,
+        4
       ]
     },
     {
@@ -389,6 +459,13 @@
           365,
           261
         ]
+      ],
+      "engineRequired": [
+        0,
+        1,
+        2,
+        3,
+        4
       ]
     },
     {
@@ -418,6 +495,12 @@
           4748,
           3644
         ]
+      ],
+      "engineRequired": [
+        0,
+        1,
+        2,
+        4
       ]
     },
     {
@@ -475,6 +558,13 @@
           1318,
           1079
         ]
+      ],
+      "engineRequired": [
+        0,
+        1,
+        2,
+        3,
+        4
       ]
     },
     {

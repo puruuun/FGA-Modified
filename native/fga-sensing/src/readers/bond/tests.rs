@@ -1,0 +1,457 @@
+use std::path::Path;
+
+use super::*;
+use crate::charset::CharacterList;
+use crate::ctc::Probabilities;
+use crate::preprocess::InputTensor;
+
+/// Classes: 0 blank, 1..=10 "0".."9", 11 "+", 12 "(", 13 ")", 14 ",", 15 " ", 16 "A", 17 "—".
+const MODEL_CHARACTERS: &str = "0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n+\n(\n)\n,\n \nA\n—";
+
+fn class_of(c: char) -> usize {
+    match c {
+        '0'..='9' => 1 + (c as usize - '0' as usize),
+        '+' => 11,
+        '(' => 12,
+        ')' => 13,
+        ',' => 14,
+        ' ' => 15,
+        'A' => 16,
+        _ => 17,
+    }
+}
+
+/// One (character, probability) per emitted character with a blank step between two, as the other
+/// reader tests do. It counts its runs.
+struct Scripted {
+    characters: CharacterList,
+    script: Vec<(char, f32)>,
+    runs: usize,
+}
+
+impl Scripted {
+    fn new(script: Vec<(char, f32)>) -> Self {
+        Self {
+            characters: CharacterList::from_metadata(MODEL_CHARACTERS).unwrap(),
+            script,
+            runs: 0,
+        }
+    }
+
+    fn text(text: &str, probability: f32) -> Self {
+        Self::new(text.chars().map(|c| (c, probability)).collect())
+    }
+}
+
+impl Backend for Scripted {
+    fn load_file(_: &Path) -> Result<Self, Error> {
+        Ok(Self::new(Vec::new()))
+    }
+
+    fn load_bytes(_: &[u8]) -> Result<Self, Error> {
+        Ok(Self::new(Vec::new()))
+    }
+
+    fn run(&mut self, input: &InputTensor) -> Result<Probabilities, Error> {
+        self.runs += 1;
+        let steps = input.width() / 8;
+        let classes = self.characters.class_count();
+        let mut data = vec![0.0f32; steps * classes];
+        for step in 0..steps {
+            let row = &mut data[step * classes..(step + 1) * classes];
+            match (step % 2, self.script.get(step / 2)) {
+                (0, Some(&(c, p))) => {
+                    row.fill((1.0 - p) / (classes - 1) as f32);
+                    row[class_of(c)] = p;
+                }
+                _ => row[0] = 1.0,
+            }
+        }
+        Probabilities::new(steps, classes, data)
+    }
+
+    fn characters(&self) -> &CharacterList {
+        &self.characters
+    }
+}
+
+fn textured(width: usize, height: usize) -> GrayImage {
+    let pixels = (0..width * height)
+        .map(|i| 100 + ((i % width) * 7 + (i / width) * 13) as u8 % 50)
+        .collect();
+    GrayImage::new(width, height, pixels).unwrap()
+}
+
+fn image(crop: Crop) -> GrayImage {
+    let (w, h) = crop.size();
+    textured(w, h)
+}
+
+fn observation(crop: Crop, text: &str, confidence: f32) -> Observation {
+    Observation {
+        text: text.to_owned(),
+        confidence: f64::from(confidence),
+        char_confidences: text.chars().map(|_| confidence).collect(),
+        crop_size: crop.size(),
+        featureless: false,
+    }
+}
+
+fn decided(crop: Crop, text: &str, confidence: f32) -> Value {
+    decide(
+        observation(crop, text, confidence),
+        crop,
+        &BondConfig::default(),
+    )
+    .value
+}
+
+fn gain(base: u32, bonus: u32) -> Value {
+    Value::Gain { base, bonus }
+}
+
+fn recognizer(script: Scripted) -> Recognizer<Scripted> {
+    Recognizer::new(script).unwrap()
+}
+
+#[test]
+fn every_spelling_of_the_gain_grammar_is_read() {
+    for (text, value) in [
+        ("+25(+6)", gain(25, 6)),
+        ("25(6)", gain(25, 6)),
+        ("+ 1,830(+1,976)", gain(1830, 1976)),
+        ("1,098(+263)", gain(1098, 263)),
+        ("+4748(+4632)", gain(4748, 4632)),
+        ("+ 365 ( + 372 )", gain(365, 372)),
+        ("+0(+0)", gain(0, 0)),
+        ("+1,234,567(+12)", gain(1_234_567, 12)),
+    ] {
+        assert_eq!(decided(Crop::Gain, text, 0.99), value, "{text}");
+    }
+}
+
+#[test]
+fn a_gain_off_the_grammar_is_format() {
+    for text in [
+        "+25",
+        "(+6)",
+        "+25(+6",
+        "+25+6)",
+        "25(6)7",
+        "+25(+6)(+1)",
+        "++25(+6)",
+        "+25(++6)",
+        ",098(+263)",
+        "1,98(+263)",
+        "1,0981(+263)",
+        "12,34(+5)",
+        "+1,830,(+1)",
+        "-1,755(+1,400)",
+        "+25(+6)A",
+        "+()",
+        "+25()",
+        "A",
+    ] {
+        assert_eq!(
+            decided(Crop::Gain, text, 0.99),
+            Value::Unknown(Reason::Format),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_gain_beyond_an_int_is_range() {
+    assert_eq!(
+        decided(Crop::Gain, "+2147483647(+1)", 0.99),
+        gain(2_147_483_647, 1)
+    );
+    for text in ["+2147483648(+1)", "+1(+99999999999)"] {
+        assert_eq!(
+            decided(Crop::Gain, text, 0.99),
+            Value::Unknown(Reason::Range),
+            "{text}"
+        );
+    }
+    // A malformed side is format even when the other is out of range.
+    assert_eq!(
+        decided(Crop::Gain, "+99999999999(+1,2)", 0.99),
+        Value::Unknown(Reason::Format)
+    );
+}
+
+#[test]
+fn parse_gain_names_only_the_digits() {
+    let (base, bonus, digits) = parse_gain("+ 1,830(+1,976)").unwrap();
+    assert_eq!((base, bonus), (1830, 1976));
+    assert_eq!(digits, vec![2, 4, 5, 6, 9, 11, 12, 13]);
+}
+
+#[test]
+fn every_level_is_read_and_others_are_refused() {
+    for level in 1..=99u8 {
+        assert_eq!(
+            decided(Crop::Level, &level.to_string(), 0.99),
+            Value::Level(level)
+        );
+    }
+    assert_eq!(
+        decided(Crop::Level, "0", 0.99),
+        Value::Unknown(Reason::Range)
+    );
+    for text in ["07", "100", "1 0", "—7", "A", "+7"] {
+        assert_eq!(
+            decided(Crop::Level, text, 0.99),
+            Value::Unknown(Reason::Format),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_digit_below_the_floor_is_unknown_and_one_at_it_is_read() {
+    let config = BondConfig::default();
+    let mut seen = observation(Crop::Gain, "+25(+6)", 0.99);
+    seen.char_confidences = vec![0.2, 0.99, 0.99, 0.2, 0.2, 0.90, 0.2];
+    let read = decide(seen.clone(), Crop::Gain, &config);
+    assert_eq!(read.value, gain(25, 6));
+    assert!((read.digit_confidence.unwrap() - 0.90).abs() < 1e-6);
+    seen.char_confidences[5] = 0.899;
+    let read = decide(seen, Crop::Gain, &config);
+    assert_eq!(read.value, Value::Unknown(Reason::LowConfidence));
+    assert!((read.digit_confidence.unwrap() - 0.899).abs() < 1e-6);
+    let mut level = observation(Crop::Level, "7", 0.95);
+    level.char_confidences = vec![0.879];
+    assert_eq!(
+        decide(level, Crop::Level, &config).value,
+        Value::Unknown(Reason::LowConfidence)
+    );
+}
+
+#[test]
+fn a_text_below_its_floor_is_unknown_and_one_at_it_is_read() {
+    let config = BondConfig::default();
+    for crop in Crop::ALL {
+        let text = if crop == Crop::Gain { "+25(+6)" } else { "12" };
+        let mut seen = observation(crop, text, 0.99);
+        seen.confidence = 0.90;
+        assert_ne!(
+            decide(seen.clone(), crop, &config).value.reason(),
+            Some(Reason::LowConfidence)
+        );
+        seen.confidence = 0.8999;
+        assert_eq!(
+            decide(seen.clone(), crop, &config).value,
+            Value::Unknown(Reason::LowConfidence),
+            "{crop:?}"
+        );
+        seen.confidence = f64::NAN;
+        assert_eq!(
+            decide(seen, crop, &config).value,
+            Value::Unknown(Reason::LowConfidence),
+            "{crop:?}"
+        );
+    }
+}
+
+#[test]
+fn nan_or_mismatched_digit_confidences_fail_closed() {
+    let config = BondConfig::default();
+    let mut nan = observation(Crop::Gain, "+25(+6)", 0.99);
+    nan.char_confidences[1] = f32::NAN;
+    assert_eq!(
+        decide(nan, Crop::Gain, &config).value,
+        Value::Unknown(Reason::LowConfidence)
+    );
+    for confidences in [vec![], vec![0.99; 6], vec![0.99; 8]] {
+        let mut seen = observation(Crop::Gain, "+25(+6)", 0.99);
+        seen.char_confidences = confidences.clone();
+        assert_eq!(
+            decide(seen, Crop::Gain, &config).value,
+            Value::Unknown(Reason::LowConfidence),
+            "{confidences:?}"
+        );
+    }
+}
+
+#[test]
+fn an_empty_or_featureless_crop_is_blank() {
+    let config = BondConfig::default();
+    for crop in Crop::ALL {
+        for text in ["", "  "] {
+            assert_eq!(
+                decided(crop, text, 0.99),
+                Value::Unknown(Reason::Blank),
+                "{crop:?} {text:?}"
+            );
+        }
+        let mut flat = observation(crop, "12", 0.99);
+        flat.featureless = true;
+        assert_eq!(
+            decide(flat, crop, &config).value,
+            Value::Unknown(Reason::Blank)
+        );
+    }
+    let (w, h) = Crop::Gain.size();
+    let read = read_with(
+        &mut recognizer(Scripted::text("+25(+6)", 0.99)),
+        Crop::Gain,
+        &config,
+        &GrayImage::new(w, h, vec![30; w * h]).unwrap(),
+    )
+    .unwrap();
+    assert!(read.observation.featureless);
+    assert_eq!(read.value, Value::Unknown(Reason::Blank));
+}
+
+#[test]
+fn a_crop_of_another_size_is_unknown_and_not_read() {
+    let config = BondConfig::default();
+    for crop in Crop::ALL {
+        let (w, h) = crop.size();
+        for size in [(w - 2, h), (w + 2, h), (w, h - 2), (w, h + 2), (w - 40, h)] {
+            let mut recognizer = recognizer(Scripted::text("12", 0.99));
+            let read =
+                read_with(&mut recognizer, crop, &config, &textured(size.0, size.1)).unwrap();
+            assert_eq!(
+                read.value,
+                Value::Unknown(Reason::CropSize),
+                "{crop:?} {size:?}"
+            );
+            assert_eq!(recognizer.backend().runs, 0, "{crop:?} {size:?}");
+        }
+        let other = if crop == Crop::Gain {
+            Crop::Level
+        } else {
+            Crop::Gain
+        };
+        let mut seen = observation(crop, "12", 0.99);
+        seen.crop_size = other.size();
+        assert_eq!(
+            decide(seen, crop, &config).value,
+            Value::Unknown(Reason::CropSize)
+        );
+    }
+}
+
+#[test]
+fn a_crop_one_pixel_off_is_read() {
+    let config = BondConfig::default();
+    let (w, h) = Crop::Gain.size();
+    for size in [
+        (w - 1, h),
+        (w + 1, h),
+        (w, h - 1),
+        (w, h + 1),
+        (w + 1, h + 1),
+    ] {
+        let mut recognizer = recognizer(Scripted::text("+25(+6)", 0.99));
+        let read = read_with(
+            &mut recognizer,
+            Crop::Gain,
+            &config,
+            &textured(size.0, size.1),
+        )
+        .unwrap();
+        assert_eq!(read.value, gain(25, 6), "{size:?}");
+        assert_eq!(recognizer.backend().runs, 1, "{size:?}");
+    }
+}
+
+#[test]
+fn the_recogniser_is_restricted_to_the_crop_s_characters() {
+    let script = || Scripted::new(vec![('1', 0.99), ('2', 0.99), ('A', 0.95)]);
+    let free = BondConfig {
+        restricted: false,
+        ..BondConfig::default()
+    };
+    let read = read_with(
+        &mut recognizer(script()),
+        Crop::Level,
+        &free,
+        &image(Crop::Level),
+    )
+    .unwrap();
+    assert_eq!(read.observation.text, "12A");
+    assert_eq!(read.value, Value::Unknown(Reason::Format));
+    let read = read_with(
+        &mut recognizer(script()),
+        Crop::Level,
+        &BondConfig::default(),
+        &image(Crop::Level),
+    )
+    .unwrap();
+    assert_eq!(read.observation.text, "12");
+    assert_eq!(read.value, Value::Level(12));
+    // The gain set keeps its punctuation, the level set drops it.
+    let read = read_with(
+        &mut recognizer(Scripted::text("+25(+6)", 0.99)),
+        Crop::Gain,
+        &BondConfig::default(),
+        &image(Crop::Gain),
+    )
+    .unwrap();
+    assert_eq!(read.value, gain(25, 6));
+    let read = read_with(
+        &mut recognizer(Scripted::new(vec![('—', 0.99), ('7', 0.99)])),
+        Crop::Level,
+        &BondConfig::default(),
+        &image(Crop::Level),
+    )
+    .unwrap();
+    assert_eq!(read.observation.text.chars().last(), Some('7'));
+    assert_ne!(read.observation.text.chars().next(), Some('—'));
+}
+
+#[test]
+fn the_defaults_are_pinned() {
+    assert_eq!(
+        BondConfig::default(),
+        BondConfig {
+            min_digit_confidence: 0.90,
+            min_text_confidence: 0.90,
+            size_slack: 1,
+            restricted: true,
+        }
+    );
+    assert_eq!(GAIN_CHARACTERS, "+(),0123456789 ");
+    assert_eq!(LEVEL_CHARACTERS, "0123456789");
+    assert_eq!(LEVELS, 1..=99);
+}
+
+#[test]
+fn crop_sizes_match_the_shared_table() {
+    let mut sizes = Vec::new();
+    let mut slack = None;
+    for line in include_str!("crop-size.txt")
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+    {
+        let fields: Vec<&str> = line.split(' ').collect();
+        match fields.as_slice() {
+            ["slack", s] => slack = Some(s.parse::<usize>().unwrap()),
+            [name, w, h] => sizes.push((
+                (*name).to_owned(),
+                (w.parse::<usize>().unwrap(), h.parse::<usize>().unwrap()),
+            )),
+            _ => panic!("{line}"),
+        }
+    }
+    let ours: Vec<(String, (usize, usize))> = Crop::ALL
+        .iter()
+        .map(|c| (c.name().to_owned(), c.size()))
+        .collect();
+    assert_eq!(sizes, ours);
+    assert_eq!(slack, Some(SIZE_SLACK));
+}
+
+#[test]
+fn names_are_distinct() {
+    let reasons: Vec<&str> = Reason::ALL.iter().map(|r| r.name()).collect();
+    assert_eq!(
+        reasons,
+        vec!["blank", "low_confidence", "format", "range", "crop_size"]
+    );
+    let crops: Vec<&str> = Crop::ALL.iter().map(|c| c.name()).collect();
+    assert_eq!(crops, vec!["gain", "level"]);
+}

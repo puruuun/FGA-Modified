@@ -83,6 +83,14 @@ class NpTurnsWireTest {
         }
     }
 
+    @Test fun `a bond reply is an engine error for this parser`() {
+        for (reply in listOf(BondWireTest.GOLDEN_BOND_GAIN, BondWireTest.GOLDEN_BOND_LEVEL, BondWireTest.GOLDEN_BOND_UNKNOWN)) {
+            val read = NpTurnsWire.decode(reply, 0.milliseconds)
+            assertEquals(EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError), read.field, "${reply.toList()}")
+            assertTrue(read.detail!!.startsWith("malformed engine reply: magic"), read.detail)
+        }
+    }
+
     @Test fun `infinite confidences count as absent`() {
         val reply = GOLDEN_TURNS.copyOf().also {
             it[4] = Float.POSITIVE_INFINITY.toRawBits()

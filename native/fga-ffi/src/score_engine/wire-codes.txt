@@ -8,7 +8,8 @@
 # codes_match_the_shared_table and by the Kotlin NP level wire test). `skill_reason`, `skill_layout`
 # and `skill_crop` (the crop kind a skill level request names) belong to the skill level reply
 # (skill_wire.rs), checked the same way. `turns_reason` and `turns_layout` belong to the NP type change
-# banner's turns reply (turns_wire.rs), checked the same way.
+# banner's turns reply (turns_wire.rs), checked the same way. `bond_reason`, `bond_layout` and `bond_crop`
+# (the crop kind a bond request names) belong to the bond reply (bond_wire.rs), checked the same way.
 reason blank 1
 reason low_confidence 2
 reason format 3
@@ -58,3 +59,13 @@ turns_reason crop_size 5
 turns_layout magic 0x464E5431
 turns_layout header_len 9
 turns_layout flags_index 7
+bond_reason blank 1
+bond_reason low_confidence 2
+bond_reason format 3
+bond_reason range 4
+bond_reason crop_size 5
+bond_layout magic 0x46424431
+bond_layout header_len 10
+bond_layout flags_index 8
+bond_crop gain 0
+bond_crop level 1

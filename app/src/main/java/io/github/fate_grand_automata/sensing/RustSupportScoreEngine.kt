@@ -2,6 +2,11 @@ package io.github.fate_grand_automata.sensing
 
 import android.content.Context
 import android.os.Looper
+import io.github.fate_grand_automata.scripts.modules.BondCrop
+import io.github.fate_grand_automata.scripts.modules.BondEngine
+import io.github.fate_grand_automata.scripts.modules.EngineBond
+import io.github.fate_grand_automata.scripts.modules.EngineBondField
+import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineNpTurns
 import io.github.fate_grand_automata.scripts.modules.EngineSkillField
 import io.github.fate_grand_automata.scripts.modules.EngineSkillLevel
@@ -50,8 +55,9 @@ import kotlin.time.Duration.Companion.seconds
  * the first use of either read loads, an engine error in either ends the engine for both, and a
  * suffix whose pattern has no gray pixels is an engine error for that suffix only. It is the run's
  * [SkillLevelEngine] the same way: [readSkillLevel] reads the skill level crops on the same model,
- * under the same rules, and its [NpTurnsEngine]: [readNpTurns] reads the NP type change banner's
- * remaining-turns digit, again under the same rules.
+ * under the same rules, its [NpTurnsEngine]: [readNpTurns] reads the NP type change banner's
+ * remaining-turns digit, and its [BondEngine]: [readBond] reads the bond screen's gain columns and
+ * level-up level, again under the same rules.
  *
  * State machine. [work] guards `state`; only a thread that holds it loads, reads or unloads.
  *
@@ -105,7 +111,7 @@ class RustSupportScoreEngine(
     private val isMainThread: () -> Boolean = { Looper.myLooper() == Looper.getMainLooper() },
     private val slotWait: Duration = 3.seconds,
     private val stopRequested: () -> Boolean = { false },
-) : SupportScoreEngine, SupportNpLevelEngine, SkillLevelEngine, NpTurnsEngine {
+) : SupportScoreEngine, SupportNpLevelEngine, SkillLevelEngine, NpTurnsEngine, BondEngine {
     private sealed interface State {
         data object NotLoaded : State
         data object Loaded : State
@@ -258,6 +264,38 @@ class RustSupportScoreEngine(
         }
     }
 
+    override fun readBond(crop: Pattern, kind: BondCrop): EngineBond {
+        val started = System.nanoTime()
+        fun elapsed() = (System.nanoTime() - started).nanoseconds
+        return withWork(closed = { EngineBond.unknown(EngineBondUnknownReason.Unavailable, CLOSED, elapsed()) }) {
+            val why = ensureLoaded()
+            if (why != null) {
+                EngineBond.unknown(EngineBondUnknownReason.Unavailable, why, elapsed())
+            } else if (closeRequested) {
+                EngineBond.unknown(EngineBondUnknownReason.Unavailable, CLOSED, elapsed())
+            } else {
+                val pixels = try {
+                    crop.grayPixels()
+                } catch (t: Throwable) {
+                    rethrowIfFatal(t)
+                    return@withWork EngineBond.unknown(EngineBondUnknownReason.EngineError, describe(t), elapsed())
+                }
+                if (pixels == null) {
+                    EngineBond.unknown(EngineBondUnknownReason.EngineError, "the bond crop is not a grayscale image", elapsed())
+                } else {
+                    val read = try {
+                        BondWire.decode(native.readBond(pixels, kind.code, crop.width, crop.height), kind, elapsed())
+                    } catch (t: Throwable) {
+                        rethrowIfFatal(t)
+                        EngineBond.unknown(EngineBondUnknownReason.EngineError, describe(t), elapsed())
+                    }
+                    if (read.field == BOND_ENGINE_ERROR) endAfterEngineError(read.detail)
+                    read
+                }
+            }
+        }
+    }
+
     override fun close() {
         closeRequested = true
         if (work.tryLock()) {
@@ -403,6 +441,7 @@ class RustSupportScoreEngine(
         private val NP_ENGINE_ERROR = EngineNpField.Unknown(EngineNpUnknownReason.EngineError)
         private val SKILL_ENGINE_ERROR = EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError)
         private val TURNS_ENGINE_ERROR = EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError)
+        private val BOND_ENGINE_ERROR = EngineBondField.Unknown(EngineBondUnknownReason.EngineError)
 
         private fun describe(t: Throwable) = "${t.javaClass.simpleName}: ${t.message}"
 

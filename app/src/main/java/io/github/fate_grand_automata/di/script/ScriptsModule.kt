@@ -8,9 +8,11 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.accessibility.AccessibilityGestures
+import io.github.fate_grand_automata.sensing.bondEngineFor
 import io.github.fate_grand_automata.sensing.npTurnsEngineFor
 import io.github.fate_grand_automata.sensing.skillLevelEngineFor
 import io.github.fate_grand_automata.sensing.supportNpLevelEngineFor
+import io.github.fate_grand_automata.scripts.modules.BondEngine
 import io.github.fate_grand_automata.scripts.modules.NpTurnsEngine
 import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
 import io.github.fate_grand_automata.sensing.supportScoreEngine
@@ -88,6 +90,12 @@ abstract class ScriptsModule {
         @Provides
         fun provideNpTurnsEngine(scoreEngine: SupportScoreEngine): NpTurnsEngine =
             npTurnsEngineFor(scoreEngine)
+
+        // So do the bond reads.
+        @ScriptScope
+        @Provides
+        fun provideBondEngine(scoreEngine: SupportScoreEngine): BondEngine =
+            bondEngineFor(scoreEngine)
     }
 
     @ScriptScope

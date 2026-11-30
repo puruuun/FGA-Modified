@@ -304,9 +304,11 @@ mod tests {
                 "answer" => answers.push((fields[1].to_owned(), code)),
                 "layout" => layout.push((fields[1].to_owned(), code)),
                 "flag" => flags.push((fields[1].to_owned(), code)),
-                // The other replies' codes, checked in np_wire.rs, skill_wire.rs and turns_wire.rs.
+                // The other replies' codes, checked in np_wire.rs, skill_wire.rs, turns_wire.rs and
+                // bond_wire.rs.
                 "np_reason" | "np_layout" | "skill_reason" | "skill_layout" | "skill_crop"
-                | "turns_reason" | "turns_layout" => {}
+                | "turns_reason" | "turns_layout" | "bond_reason" | "bond_layout" | "bond_crop" => {
+                }
                 other => panic!("unknown kind {other}"),
             }
         }

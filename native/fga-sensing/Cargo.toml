@@ -72,3 +72,8 @@ required-features = ["tract"]
 [[example]]
 name = "np_turns_eval"
 required-features = ["tract"]
+
+# The bond reader on the research crops (docs/qa/bond-engine.md).
+[[example]]
+name = "bond_eval"
+required-features = ["tract"]

@@ -1,0 +1,146 @@
+package io.github.fate_grand_automata.sensing
+
+import io.github.fate_grand_automata.scripts.modules.BondCrop
+import io.github.fate_grand_automata.scripts.modules.EngineBondField
+import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
+import org.junit.Test
+import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.milliseconds
+
+class BondWireTest {
+    companion object {
+        /** bond_wire.rs `golden_gain_reply`: `+1,830(+1,976)`. */
+        val GOLDEN_BOND_GAIN = intArrayOf(0x46424431, 0, 1830, 1976, 0, 0x3F400000, 0x3F000000, 1234, 0, 14) +
+            "+1,830(+1,976)".map { it.code }.toIntArray()
+
+        /** bond_wire.rs `golden_level_reply`: level 12. */
+        val GOLDEN_BOND_LEVEL = intArrayOf(0x46424431, 0, 12, -1, 0, 0x3F400000, 0x3F000000, 3, 0, 2, 49, 50)
+
+        /** bond_wire.rs `golden_unknown_reply`: `+25`, format. */
+        val GOLDEN_BOND_UNKNOWN = intArrayOf(0x46424431, 0, -1, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 3, 43, 50, 53)
+
+        fun reply(first: Int, second: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray =
+            intArrayOf(BondWire.MAGIC, status, first, second, reason, Float.NaN.toRawBits(), Float.NaN.toRawBits(), 0, flags,
+                text.length) + text.map { it.code }.toIntArray()
+    }
+
+    private fun isEngineError(reply: IntArray?, kind: BondCrop) = assertEquals(
+        EngineBondField.Unknown(EngineBondUnknownReason.EngineError),
+        BondWire.decode(reply, kind, 0.milliseconds).field,
+        "${reply?.toList()} as $kind",
+    )
+
+    @Test fun `the golden replies decode`() {
+        val gain = BondWire.decode(GOLDEN_BOND_GAIN, BondCrop.Gain, 5.milliseconds)
+        assertEquals(EngineBondField.Gain(1830, 1976), gain.field)
+        assertEquals("+1,830(+1,976)", gain.text)
+        assertEquals(0.75f, gain.confidence)
+        assertEquals(0.5f, gain.digitConfidence)
+        assertEquals(1234.microseconds, gain.engineTime)
+        assertEquals(5.milliseconds, gain.duration)
+        assertEquals(EngineBondField.Level(12), BondWire.decode(GOLDEN_BOND_LEVEL, BondCrop.Level, 0.milliseconds).field)
+        for (kind in BondCrop.entries) {
+            val unknown = BondWire.decode(GOLDEN_BOND_UNKNOWN, kind, 0.milliseconds)
+            assertEquals(EngineBondField.Unknown(EngineBondUnknownReason.Format), unknown.field)
+            assertEquals("+25", unknown.text)
+        }
+    }
+
+    @Test fun `values decode only for their kind`() {
+        assertEquals(EngineBondField.Gain(0, 0), BondWire.decode(reply(0, 0, 0), BondCrop.Gain, 0.milliseconds).field)
+        assertEquals(EngineBondField.Gain(Int.MAX_VALUE, 1), BondWire.decode(reply(Int.MAX_VALUE, 1, 0), BondCrop.Gain, 0.milliseconds).field)
+        for (level in listOf(1, 10, 99)) {
+            assertEquals(EngineBondField.Level(level), BondWire.decode(reply(level, -1, 0), BondCrop.Level, 0.milliseconds).field)
+        }
+        isEngineError(GOLDEN_BOND_GAIN, BondCrop.Level)
+        isEngineError(GOLDEN_BOND_LEVEL, BondCrop.Gain)
+        isEngineError(reply(0, -1, 0), BondCrop.Level)
+        isEngineError(reply(100, -1, 0), BondCrop.Level)
+        isEngineError(reply(12, 3, 0), BondCrop.Level)
+        isEngineError(reply(-5, 3, 0), BondCrop.Gain)
+        isEngineError(reply(5, -3, 0), BondCrop.Gain)
+    }
+
+    @Test fun `an error reply is an engine error with its message`() {
+        val read = BondWire.decode(reply(-1, -1, 0, "not loaded", status = 1), BondCrop.Gain, 0.milliseconds)
+        assertEquals(EngineBondField.Unknown(EngineBondUnknownReason.EngineError), read.field)
+        assertEquals("not loaded", read.detail)
+    }
+
+    @Test fun `anything off the layout is an engine error, never a value`() {
+        for (kind in BondCrop.entries) {
+            isEngineError(null, kind)
+            isEngineError(IntArray(0), kind)
+            isEngineError(GOLDEN_BOND_UNKNOWN.copyOf(9), kind)
+            isEngineError(GOLDEN_BOND_UNKNOWN.copyOf().also { it[0] = NpTurnsWire.MAGIC }, kind)
+            isEngineError(reply(5, 3, 2), kind)
+            isEngineError(reply(-1, -1, 0), kind)
+            isEngineError(reply(-1, -1, 6), kind)
+            isEngineError(reply(-1, 3, 3), kind)
+            isEngineError(reply(-1, -1, 3, status = 2), kind)
+            isEngineError(reply(-1, -1, 3, flags = 1), kind)
+            isEngineError(GOLDEN_BOND_UNKNOWN.copyOf().also { it[7] = -1 }, kind)
+            isEngineError(GOLDEN_BOND_UNKNOWN.copyOf().also { it[9] = 5 }, kind)
+            isEngineError(GOLDEN_BOND_UNKNOWN + 0, kind)
+            isEngineError(GOLDEN_BOND_UNKNOWN.copyOf().also { it[10] = 0xD800 }, kind)
+        }
+    }
+
+    @Test fun `the other readers' replies are engine errors for this parser`() {
+        for (other in listOf(
+            ScoreWireTest.GOLDEN_COMPOUND,
+            NpLevelWireTest.GOLDEN_NP_LEVEL,
+            SkillLevelWireTest.GOLDEN_SKILL_PANEL,
+            SkillLevelWireTest.GOLDEN_SKILL_ZERO,
+            NpTurnsWireTest.GOLDEN_TURNS,
+            NpTurnsWireTest.GOLDEN_TURNS_UNKNOWN,
+        )) {
+            for (kind in BondCrop.entries) {
+                val read = BondWire.decode(other, kind, 0.milliseconds)
+                assertEquals(EngineBondField.Unknown(EngineBondUnknownReason.EngineError), read.field, "${other.toList()}")
+                assertTrue(read.detail!!.startsWith("malformed engine reply: magic"), read.detail)
+            }
+        }
+    }
+
+    @Test fun `infinite confidences count as absent`() {
+        val reply = GOLDEN_BOND_LEVEL.copyOf().also {
+            it[5] = Float.POSITIVE_INFINITY.toRawBits()
+            it[6] = Float.NEGATIVE_INFINITY.toRawBits()
+        }
+        val read = BondWire.decode(reply, BondCrop.Level, 0.milliseconds)
+        assertEquals(EngineBondField.Level(12), read.field)
+        assertNull(read.confidence)
+        assertNull(read.digitConfidence)
+    }
+
+    /** native/fga-ffi/src/score_engine/wire-codes.txt (kinds bond_reason, bond_layout, bond_crop), which bond_wire.rs's test reads too. */
+    @Test fun `codes match the table shared with bond_wire_rs`() {
+        val table = File(System.getProperty("fga.scoreWireCodes")!!).readLines()
+            .filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.trim().split(' ', limit = 3) }
+        fun camel(name: String) = name.split('_').joinToString("") { part -> part.replaceFirstChar { it.uppercase() } }
+        val reasons = table.filter { it[0] == "bond_reason" }
+        assertEquals(BondWire.REASONS.size, reasons.size)
+        val readerReasons = EngineBondUnknownReason.entries.toSet() -
+            setOf(EngineBondUnknownReason.EngineError, EngineBondUnknownReason.Unavailable)
+        assertEquals(readerReasons, BondWire.REASONS.toSet())
+        for ((_, name, code) in reasons) {
+            val reason = EngineBondUnknownReason.valueOf(camel(name))
+            assertEquals(reason, BondWire.REASONS[code.toInt() - 1], name)
+            assertEquals(EngineBondField.Unknown(reason), BondWire.decode(reply(-1, -1, code.toInt()), BondCrop.Gain, 0.milliseconds).field, name)
+        }
+        val crops = table.filter { it[0] == "bond_crop" }.associate { camel(it[1]) to it[2].toInt() }
+        assertEquals(BondCrop.entries.associate { it.name to it.code }, crops)
+        fun number(text: String) = if (text.startsWith("0x")) text.removePrefix("0x").toLong(16).toInt() else text.toInt()
+        val layout = table.filter { it[0] == "bond_layout" }.associate { it[1] to number(it[2]) }
+        assertEquals(
+            mapOf("magic" to BondWire.MAGIC, "header_len" to BondWire.HEADER_LEN, "flags_index" to BondWire.FLAGS_INDEX),
+            layout,
+        )
+    }
+}

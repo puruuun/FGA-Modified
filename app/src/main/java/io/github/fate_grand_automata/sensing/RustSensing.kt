@@ -1,8 +1,8 @@
 package io.github.fate_grand_automata.sensing
 
 /**
- * The calls of the Rust support-score engine (native/fga-ffi/src/score_engine), the NP level, skill level and NP
- * change turns reads included, as
+ * The calls of the Rust support-score engine (native/fga-ffi/src/score_engine), the NP level, skill level, NP
+ * change turns and bond reads included, as
  * [RustSupportScoreEngine] uses them; a unit test replaces them with a fake.
  */
 interface ScoreNative {
@@ -23,6 +23,9 @@ interface ScoreNative {
 
     /** The reply layout of fga-ffi's `score_engine::turns_wire`, parsed by [NpTurnsWire]; null on a JNI failure. */
     fun readNpTurns(pixels: ByteArray, width: Int, height: Int): IntArray?
+
+    /** The reply layout of fga-ffi's `score_engine::bond_wire`, parsed by [BondWire]; [crop] is a `BondCrop.code`; null on a JNI failure. */
+    fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray?
 
     /** 1 dropped, 0 nothing was loaded, negative an error ([ScoreWire.CODE_ERROR], [ScoreWire.CODE_PENDING_EXCEPTION]). */
     fun unload(): Int
@@ -45,6 +48,7 @@ object RustSensing {
     external fun readNpLevel(pixels: ByteArray?, width: Int, height: Int): IntArray?
     external fun readSkillLevel(pixels: ByteArray?, crop: Int, width: Int, height: Int): IntArray?
     external fun readNpTurns(pixels: ByteArray?, width: Int, height: Int): IntArray?
+    external fun readBond(pixels: ByteArray?, crop: Int, width: Int, height: Int): IntArray?
     external fun unload(): Int
     external fun isLoaded(): Int
 }
@@ -63,6 +67,7 @@ object RustScoreNative : ScoreNative {
     override fun readNpLevel(pixels: ByteArray, width: Int, height: Int) = RustSensing.readNpLevel(pixels, width, height)
     override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int) = RustSensing.readSkillLevel(pixels, crop, width, height)
     override fun readNpTurns(pixels: ByteArray, width: Int, height: Int) = RustSensing.readNpTurns(pixels, width, height)
+    override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int) = RustSensing.readBond(pixels, crop, width, height)
     override fun unload() = RustSensing.unload()
     override fun isLoaded() = RustSensing.isLoaded()
 }

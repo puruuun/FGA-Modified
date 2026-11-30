@@ -8,11 +8,14 @@ mod hooks {
     use fga_ffi::probes::{NOT_LOADED as PROBE_NOT_LOADED, ocr_read, ocr_unload};
     use fga_ffi::run_guarded;
     use fga_ffi::score_engine::{
-        ALREADY_LOADED, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, install_for_tests,
-        is_loaded_entry, load_entry, np_wire, read_entry, read_np_level_entry, read_np_turns_entry,
-        read_skill_level_entry, skill_wire, turns_wire, unload_entry, wire,
+        ALREADY_LOADED, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, bond_wire, install_for_tests,
+        is_loaded_entry, load_entry, np_wire, read_bond_entry, read_entry, read_np_level_entry,
+        read_np_turns_entry, read_skill_level_entry, skill_wire, turns_wire, unload_entry, wire,
     };
     use fga_sensing::image::GrayImage;
+    use fga_sensing::readers::bond::{
+        BondRead, Crop as BondCrop, Observation as BondObservation, Value as BondValue,
+    };
     use fga_sensing::readers::np_level::{Level, NpLevel, Observation as NpObservation};
     use fga_sensing::readers::np_turns::{NpTurns, Observation as TurnsObservation, Turns};
     use fga_sensing::readers::skill_level::{
@@ -90,6 +93,23 @@ mod hooks {
                 },
             })
         }
+
+        fn read_bond(&mut self, crop: &GrayImage, _kind: BondCrop) -> Result<BondRead, String> {
+            Ok(BondRead {
+                value: BondValue::Gain {
+                    base: 815,
+                    bonus: 590,
+                },
+                digit_confidence: Some(0.99),
+                observation: BondObservation {
+                    text: "+815(+590)".to_owned(),
+                    confidence: 0.99,
+                    char_confidences: vec![0.99; 10],
+                    crop_size: (crop.width(), crop.height()),
+                    featureless: false,
+                },
+            })
+        }
     }
 
     fn text(reply: &[i32]) -> String {
@@ -144,6 +164,19 @@ mod hooks {
         assert_eq!(
             &reply[..4],
             &[turns_wire::MAGIC, wire::STATUS_READ, 6, wire::NO_REASON]
+        );
+
+        // And the bond read.
+        let reply = read_bond_entry(|n| Ok(vec![0; n]), 0, 215, 38);
+        assert_eq!(
+            &reply[..5],
+            &[
+                bond_wire::MAGIC,
+                wire::STATUS_READ,
+                815,
+                590,
+                wire::NO_REASON
+            ]
         );
 
         // Only the engine's own unload drops it, once.

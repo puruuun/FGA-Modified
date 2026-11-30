@@ -72,6 +72,16 @@ class SkillLevelWireTest {
         }
     }
 
+    @Test fun `a bond reply is an engine error for the skill level parser`() {
+        for (reply in listOf(BondWireTest.GOLDEN_BOND_GAIN, BondWireTest.GOLDEN_BOND_LEVEL, BondWireTest.GOLDEN_BOND_UNKNOWN)) {
+            for (kind in SkillLevelCrop.entries) {
+                val read = SkillLevelWire.decode(reply, kind, 0.milliseconds)
+                assertEquals(EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError), read.field, "${reply.toList()} as $kind")
+                assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
+            }
+        }
+    }
+
     @Test fun `anything off the layout is an engine error, never a level`() {
         isEngineError(null)
         isEngineError(IntArray(0))

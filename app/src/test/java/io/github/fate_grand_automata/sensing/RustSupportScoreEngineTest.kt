@@ -1,5 +1,8 @@
 package io.github.fate_grand_automata.sensing
 
+import io.github.fate_grand_automata.scripts.modules.BondCrop
+import io.github.fate_grand_automata.scripts.modules.EngineBondField
+import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineSkillField
 import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineTurnsField
@@ -104,6 +107,14 @@ class RustSupportScoreEngineTest {
 
         /** What fga-ffi's readNpTurns answers on the same slot; [turnsReply] stands for another answer of it. */
         @Volatile var turnsReply: IntArray? = null
+
+        /** What fga-ffi's readBond answers on the same slot; [bondReply] stands for another answer of it. */
+        @Volatile var bondReply: IntArray? = null
+
+        override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? {
+            call("readBond")
+            return if (loaded) bondReply ?: BondWireTest.GOLDEN_BOND_GAIN else BOND_NOT_LOADED_REPLY
+        }
 
         override fun readNpTurns(pixels: ByteArray, width: Int, height: Int): IntArray? {
             call("readTurns")
@@ -628,6 +639,82 @@ class RustSupportScoreEngineTest {
         assertEquals(listOf("library", "load", "readTurns"), native.work)
     }
 
+    /** A bond gain crop at 720p. */
+    private val gainCrop = FakePattern(215, 38) { ByteArray(215 * 38) }
+    private val bondEngineError = EngineBondField.Unknown(EngineBondUnknownReason.EngineError)
+    private val bondUnavailable = EngineBondField.Unknown(EngineBondUnknownReason.Unavailable)
+
+    @Test fun `the bond read uses the same load as the other reads and names its crop`() {
+        val native = FakeNative()
+        val crops = mutableListOf<Int>()
+        val engine = engine(object : ScoreNative by native {
+            override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? {
+                crops += crop
+                return native.readBond(pixels, crop, width, height)
+            }
+        })
+        val read = engine.readBond(gainCrop, BondCrop.Gain)
+        assertEquals(EngineBondField.Gain(1830, 1976), read.field)
+        assertEquals("+1,830(+1,976)", read.text)
+        assertEquals(EngineField.Value(62), engine.read(field).classScore)
+        assertEquals(EngineTurnsField.Turns(3), engine.readNpTurns(turnsCrop).field)
+        engine.close()
+        assertEquals(listOf("library", "load", "readBond", "read", "readTurns", "unload"), native.work)
+        assertEquals(listOf(BondCrop.Gain.code), crops)
+    }
+
+    @Test fun `an engine error in a bond read ends the engine for every read`() = withWarnings { warnings ->
+        val native = FakeNative().also { it.bondReply = BondWireTest.reply(-1, -1, 0, PANIC, status = 1) }
+        val engine = engine(native)
+        assertEquals(bondEngineError, engine.readBond(gainCrop, BondCrop.Gain).field)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, engine.unavailableReason)
+        assertEquals(bondUnavailable, engine.readBond(gainCrop, BondCrop.Gain).field)
+        assertEquals(turnsUnavailable, engine.readNpTurns(turnsCrop).field)
+        assertEquals(skillUnavailable, engine.readSkillLevel(skillPanel, SkillLevelCrop.SkillPanel).field)
+        assertEquals(npUnavailable, engine.readNpLevel(suffix).field)
+        assertEquals(unavailable, engine.read(field).classScore)
+        assertEquals(listOf("library", "load", "readBond", "unload"), native.work)
+        assertEquals(1, warnings.messages.count { it.contains(PANIC) }, warnings.messages.toString())
+    }
+
+    @Test fun `another read's engine error ends the bond read too`() {
+        val engine = engine(PanickingRead(FakeNative()))
+        assertEquals(engineError, engine.read(field).classScore)
+        val read = engine.readBond(gainCrop, BondCrop.Gain)
+        assertEquals(bondUnavailable, read.field)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, read.detail)
+    }
+
+    @Test fun `a malformed bond reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+        val cases: List<(FakeNative) -> ScoreNative> = listOf(
+            { n -> object : ScoreNative by n { override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? = null } },
+            { n -> n.also { it.bondReply = NpTurnsWireTest.GOLDEN_TURNS } },
+            { n -> n.also { it.bondReply = SkillLevelWireTest.GOLDEN_SKILL_PANEL } },
+            { n -> n.also { it.bondReply = BondWireTest.GOLDEN_BOND_LEVEL } },
+            { n -> object : ScoreNative by n {
+                override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? =
+                    throw UnsatisfiedLinkError("No implementation found for readBond")
+            } },
+        )
+        for (wrap in cases) {
+            val engine = engine(wrap(FakeNative()))
+            // A level reply does not fit a gain crop, so it is malformed for it.
+            val read = engine.readBond(gainCrop, BondCrop.Gain)
+            assertEquals(bondEngineError, read.field, read.detail)
+            assertEquals(RustSupportScoreEngine.READ_FAILED + read.detail, engine.unavailableReason)
+            assertEquals(unavailable, engine.read(field).classScore)
+        }
+    }
+
+    @Test fun `a bond crop without gray pixels is an engine error for that crop only`() {
+        val native = FakeNative()
+        val engine = engine(native)
+        assertEquals(bondEngineError, engine.readBond(FakePattern(215, 38) { null }, BondCrop.Gain).field)
+        assertNull(engine.unavailableReason)
+        assertEquals(EngineBondField.Gain(1830, 1976), engine.readBond(gainCrop, BondCrop.Gain).field)
+        assertEquals(listOf("library", "load", "readBond"), native.work)
+    }
+
     @Test fun `close unloads once and later reads are unavailable`() {
         val native = FakeNative()
         val engine = engine(native)
@@ -845,5 +932,6 @@ class RustSupportScoreEngineTest {
         val SKILL_NOT_LOADED_REPLY: IntArray = SkillLevelWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
         val NP_NOT_LOADED_REPLY: IntArray = NpLevelWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
         val TURNS_NOT_LOADED_REPLY: IntArray = NpTurnsWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
+        val BOND_NOT_LOADED_REPLY: IntArray = BondWireTest.reply(-1, -1, 0, "the support-score engine is not loaded", status = 1)
     }
 }

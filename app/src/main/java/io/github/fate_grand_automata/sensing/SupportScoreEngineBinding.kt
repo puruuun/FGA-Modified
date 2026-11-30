@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.sensing
 
 import android.content.Context
 import io.github.fate_grand_automata.BuildConfig
+import io.github.fate_grand_automata.scripts.modules.BondEngine
+import io.github.fate_grand_automata.scripts.modules.NoBondEngine
 import io.github.fate_grand_automata.scripts.modules.NoNpTurnsEngine
 import io.github.fate_grand_automata.scripts.modules.NoSkillLevelEngine
 import io.github.fate_grand_automata.scripts.modules.NpTurnsEngine
@@ -53,3 +55,11 @@ fun skillLevelEngineFor(scoreEngine: SupportScoreEngine): SkillLevelEngine =
  */
 fun npTurnsEngineFor(scoreEngine: SupportScoreEngine): NpTurnsEngine =
     scoreEngine as? NpTurnsEngine ?: NoNpTurnsEngine
+
+/**
+ * The bond screen is read on the score engine's model too, so the run's score engine is its bond engine when it
+ * can read one ([RustSupportScoreEngine]); every other engine gives [NoBondEngine]. It exists exactly when the
+ * score engine does and closes with it, as the NP level engine.
+ */
+fun bondEngineFor(scoreEngine: SupportScoreEngine): BondEngine =
+    scoreEngine as? BondEngine ?: NoBondEngine

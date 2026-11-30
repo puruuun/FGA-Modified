@@ -17,11 +17,15 @@ mod poisoned {
     use fga_ffi::probes::{NOT_LOADED as PROBE_NOT_LOADED, ocr_load, ocr_read, ocr_unload};
     use fga_ffi::run_guarded;
     use fga_ffi::score_engine::{
-        CODE_ERROR, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, install_for_tests, is_loaded_entry,
-        load_entry, np_wire, poison_engine_lock_for_tests, read_entry, read_np_level_entry,
-        read_np_turns_entry, read_skill_level_entry, skill_wire, turns_wire, unload_entry, wire,
+        CODE_ERROR, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, bond_wire, install_for_tests,
+        is_loaded_entry, load_entry, np_wire, poison_engine_lock_for_tests, read_bond_entry,
+        read_entry, read_np_level_entry, read_np_turns_entry, read_skill_level_entry, skill_wire,
+        turns_wire, unload_entry, wire,
     };
     use fga_sensing::image::GrayImage;
+    use fga_sensing::readers::bond::{
+        BondRead, Crop as BondCrop, Observation as BondObservation, Value as BondValue,
+    };
     use fga_sensing::readers::np_level::{Level, NpLevel, Observation as NpObservation};
     use fga_sensing::readers::np_turns::{NpTurns, Observation as TurnsObservation, Turns};
     use fga_sensing::readers::skill_level::{
@@ -54,6 +58,10 @@ mod poisoned {
         fn read_np_turns(&mut self, _crop: &GrayImage) -> Result<NpTurns, String> {
             panic!("the model panicked mid-read")
         }
+
+        fn read_bond(&mut self, _crop: &GrayImage, _kind: BondCrop) -> Result<BondRead, String> {
+            panic!("the model panicked mid-read")
+        }
     }
 
     impl Drop for Panicking {
@@ -83,6 +91,10 @@ mod poisoned {
         }
 
         fn read_np_turns(&mut self, _crop: &GrayImage) -> Result<NpTurns, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_bond(&mut self, _crop: &GrayImage, _kind: BondCrop) -> Result<BondRead, String> {
             panic!("the model panicked mid-read")
         }
     }
@@ -155,6 +167,23 @@ mod poisoned {
                     text: "6".to_owned(),
                     confidence: 0.98,
                     char_confidences: vec![0.98],
+                    crop_size: (crop.width(), crop.height()),
+                    featureless: false,
+                },
+            })
+        }
+
+        fn read_bond(&mut self, crop: &GrayImage, _kind: BondCrop) -> Result<BondRead, String> {
+            Ok(BondRead {
+                value: BondValue::Gain {
+                    base: 815,
+                    bonus: 590,
+                },
+                digit_confidence: Some(0.99),
+                observation: BondObservation {
+                    text: "+815(+590)".to_owned(),
+                    confidence: 0.99,
+                    char_confidences: vec![0.99; 10],
                     crop_size: (crop.width(), crop.height()),
                     featureless: false,
                 },
@@ -272,12 +301,24 @@ mod poisoned {
         assert_eq!(text(&read()), NOT_LOADED);
         assert_eq!(drops.load(Ordering::SeqCst), 6);
 
+        // So does a panic in a bond read.
+        assert_eq!(
+            install_for_tests(Box::new(Panicking(drops.clone()))),
+            Ok("0".to_owned())
+        );
+        assert_eq!(
+            read_bond_entry(|n| Ok(vec![0; n]), 1, 90, 55),
+            bond_wire::encode_error("panic: the model panicked mid-read")
+        );
+        assert_eq!(text(&read()), NOT_LOADED);
+        assert_eq!(drops.load(Ordering::SeqCst), 7);
+
         // Recovery through load first: the load runs (here it reaches the backend and fails on the
         // missing file, so nothing is loaded) instead of being refused as already loaded.
         panicking_read_leaves_the_slot(&drops);
         let answer = load_entry(|| Ok("no/such/model.onnx".to_owned()));
         assert!(answer.starts_with("ERR: inference backend: "), "{answer}");
-        assert_eq!(drops.load(Ordering::SeqCst), 7);
+        assert_eq!(drops.load(Ordering::SeqCst), 8);
         assert_eq!(is_loaded_entry(), CODE_NO);
 
         // A panic with nothing loaded.
