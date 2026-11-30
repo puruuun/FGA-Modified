@@ -62,3 +62,8 @@ required-features = ["tract"]
 [[example]]
 name = "np_level_eval"
 required-features = ["tract"]
+
+# The skill level reader on the research crops (docs/qa/skill-level-engine.md).
+[[example]]
+name = "skill_level_eval"
+required-features = ["tract"]

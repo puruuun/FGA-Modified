@@ -305,7 +305,7 @@ mod tests {
                 "layout" => layout.push((fields[1].to_owned(), code)),
                 "flag" => flags.push((fields[1].to_owned(), code)),
                 // The NP level reply's codes, checked in np_wire.rs.
-                "np_reason" | "np_layout" => {}
+                "np_reason" | "np_layout" | "skill_reason" | "skill_layout" | "skill_crop" => {}
                 other => panic!("unknown kind {other}"),
             }
         }

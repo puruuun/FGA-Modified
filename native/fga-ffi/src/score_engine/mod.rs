@@ -1,7 +1,8 @@
 //! Issue #568: the support-score reader for product code (the Kotlin class
 //! `io.github.fate_grand_automata.sensing.RustSensing`), apart from the device probes. Since the
 //! NP level reader, the same loaded engine also reads the support NP level digit
-//! ([`read_np_level`]): one model, one slot, one lifecycle, since both readers only differ in
+//! ([`read_np_level`]), and since the skill level reader the skill level crops ([`read_skill_level`]):
+//! one model, one slot, one lifecycle, since both readers only differ in
 //! what they do with the recogniser's text. The slot holds the recogniser, not a reader, so a
 //! second reader needs no second load and no second object.
 //!
@@ -23,6 +24,7 @@
 //! through the same path as the export.
 
 pub mod np_wire;
+pub mod skill_wire;
 pub mod wire;
 
 use std::path::Path;
@@ -33,6 +35,7 @@ use fga_sensing::Recognizer;
 use fga_sensing::backend::{TractBackend, TractSettings};
 use fga_sensing::image::GrayImage;
 use fga_sensing::readers::np_level::{self, CROP_BOUNDS, NpLevel, NpLevelConfig};
+use fga_sensing::readers::skill_level::{self, Crop, SkillLevel, SkillLevelConfig};
 use fga_sensing::readers::support_score::{
     EXPECTED_CROP_SIZE, Reason, ScoreConfig, SupportScore, read_with,
 };
@@ -40,10 +43,12 @@ use fga_sensing::readers::support_score::{
 use crate::guard::{catch_panic, lock_slot, recover_slot, run_guarded};
 
 /// What the engine slot holds: something that reads one 60x30 score crop with the default
-/// `ScoreConfig` and one NP level suffix crop with the default `NpLevelConfig`.
+/// `ScoreConfig`, one NP level suffix crop with the default `NpLevelConfig` and one skill level
+/// crop of a given kind with the default `SkillLevelConfig`.
 pub trait ScoreModel: Send {
     fn read(&mut self, crop: &GrayImage) -> Result<SupportScore, String>;
     fn read_np_level(&mut self, crop: &GrayImage) -> Result<NpLevel, String>;
+    fn read_skill_level(&mut self, crop: &GrayImage, kind: Crop) -> Result<SkillLevel, String>;
 }
 
 impl ScoreModel for Recognizer<TractBackend> {
@@ -53,6 +58,11 @@ impl ScoreModel for Recognizer<TractBackend> {
 
     fn read_np_level(&mut self, crop: &GrayImage) -> Result<NpLevel, String> {
         np_level::read_with(self, &NpLevelConfig::default(), crop).map_err(|e| e.to_string())
+    }
+
+    fn read_skill_level(&mut self, crop: &GrayImage, kind: Crop) -> Result<SkillLevel, String> {
+        skill_level::read_with(self, kind, &SkillLevelConfig::default(), crop)
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -199,6 +209,35 @@ where
     Ok(np_wire::encode_level(&level, started.elapsed().as_micros()))
 }
 
+/// One skill level crop of the kind `crop` names ([`skill_wire::crop_code`]). An unknown kind is an
+/// error; a size its kind does not allow (`SkillLevelConfig::fits`) is answered as unknown
+/// (`crop_size`) without touching the pixels, the lock or the model; otherwise `fetch` receives the
+/// only length that size can have.
+pub fn read_skill_level<F>(fetch: F, crop: i32, width: i32, height: i32) -> Result<Vec<i32>, String>
+where
+    F: FnOnce(usize) -> Result<Vec<u8>, String>,
+{
+    let kind =
+        skill_wire::crop_of(crop).ok_or_else(|| format!("unknown skill level crop {crop}"))?;
+    let config = SkillLevelConfig::default();
+    let size = match (usize::try_from(width), usize::try_from(height)) {
+        (Ok(w), Ok(h)) if config.fits(kind, (w, h)) => (w, h),
+        _ => {
+            return Ok(skill_wire::encode_unknown(skill_level::Reason::CropSize));
+        }
+    };
+    let pixels = fetch(size.0 * size.1)?;
+    let image = GrayImage::new(size.0, size.1, pixels).map_err(|e| e.to_string())?;
+    let mut slot = engine();
+    let loaded = slot.as_mut().ok_or(NOT_LOADED)?;
+    let started = Instant::now();
+    let level = loaded.read_skill_level(&image, kind)?;
+    Ok(skill_wire::encode_level(
+        &level,
+        started.elapsed().as_micros(),
+    ))
+}
+
 pub fn load_entry<F>(fetch_path: F) -> String
 where
     F: FnOnce() -> Result<String, String>,
@@ -227,6 +266,14 @@ where
 {
     catch_panic(|| read_np_level(fetch, width, height))
         .unwrap_or_else(|e| np_wire::encode_error(&e))
+}
+
+pub fn read_skill_level_entry<F>(fetch: F, crop: i32, width: i32, height: i32) -> Vec<i32>
+where
+    F: FnOnce(usize) -> Result<Vec<u8>, String>,
+{
+    catch_panic(|| read_skill_level(fetch, crop, width, height))
+        .unwrap_or_else(|e| skill_wire::encode_error(&e))
 }
 
 pub fn unload_entry() -> i32 {
@@ -437,6 +484,97 @@ mod tests {
         let reply = read_np_level_entry(|_| panic!("boom in np fetch"), 52, 28);
         assert_eq!(&reply[..2], &[np_wire::MAGIC, wire::STATUS_ERROR]);
         assert_eq!(np_text_of(&reply), "panic: boom in np fetch");
+    }
+
+    fn skill_text_of(reply: &[i32]) -> String {
+        reply[skill_wire::HEADER_LEN..]
+            .iter()
+            .map(|c| char::from_u32(*c as u32).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_skill_level_read_before_load_is_an_error() {
+        let _slot = slot_test();
+        let reply = read_skill_level_entry(|n| Ok(vec![0; n]), 0, 52, 60);
+        assert_eq!(&reply[..2], &[skill_wire::MAGIC, wire::STATUS_ERROR]);
+        assert_eq!(skill_text_of(&reply), NOT_LOADED);
+    }
+
+    #[test]
+    fn an_unknown_skill_crop_is_an_error_without_touching_the_pixels() {
+        for code in [-1, 5, i32::MAX] {
+            let reply = read_skill_level_entry(|_| panic!("fetched for crop {code}"), code, 52, 60);
+            assert_eq!(
+                &reply[..2],
+                &[skill_wire::MAGIC, wire::STATUS_ERROR],
+                "{code}"
+            );
+            assert_eq!(
+                skill_text_of(&reply),
+                format!("unknown skill level crop {code}")
+            );
+        }
+    }
+
+    #[test]
+    fn a_skill_crop_of_another_size_is_crop_size_without_touching_the_pixels() {
+        for crop in Crop::ALL {
+            let (w, h) = crop.size();
+            let (w, h) = (w as i32, h as i32);
+            for (width, height) in [
+                (w - 2, h),
+                (w + 2, h),
+                (w, h - 2),
+                (w, h + 2),
+                (0, 0),
+                (-w, h),
+                (w, -h),
+                (i32::MAX, i32::MAX),
+            ] {
+                let reply = read_skill_level_entry(
+                    |_| panic!("fetched pixels for {width}x{height}"),
+                    skill_wire::crop_code(crop),
+                    width,
+                    height,
+                );
+                assert_eq!(
+                    reply,
+                    skill_wire::encode_unknown(skill_level::Reason::CropSize),
+                    "{crop:?} {width}x{height}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_skill_fetch_gets_the_crop_length_and_its_error_is_kept() {
+        let reply = read_skill_level_entry(
+            |n| {
+                assert_eq!(n, 53 * 60);
+                Err("pixels: array of 5 bytes, expected 3180".to_owned())
+            },
+            0,
+            53,
+            60,
+        );
+        assert_eq!(reply[1], wire::STATUS_ERROR);
+        assert_eq!(
+            skill_text_of(&reply),
+            "pixels: array of 5 bytes, expected 3180"
+        );
+        let reply = read_skill_level_entry(|n| Ok(vec![0; n - 1]), 4, 145, 34);
+        assert_eq!(
+            skill_text_of(&reply),
+            "invalid image: 145x34 with 4929 pixel values"
+        );
+    }
+
+    #[test]
+    fn a_panic_in_a_skill_read_is_an_error_reply() {
+        let reply = read_skill_level_entry(|_| panic!("boom in skill fetch"), 1, 82, 60);
+        assert_eq!(&reply[..2], &[skill_wire::MAGIC, wire::STATUS_ERROR]);
+        assert_eq!(skill_text_of(&reply), "panic: boom in skill fetch");
     }
 
     #[test]

@@ -291,6 +291,26 @@ py -3 tools/device-qa/run.py --build --native --suite ocrProbe --local-fixtures 
   cargo run --release -p fga-sensing --features tract --example np_level_eval -- "$FGA_OCR_MODEL" index.tsv ../build/np-level-eval.tsv
   ```
 
+### Skill level reader
+
+`fga_sensing::readers::skill_level` reads the skill enhance screens' level crops (gray, 720p) that `SkillLevelLocations` cuts: the enhance dialog's current and next level in skill and append mode (`SkillLevelDigits`) and a skill's `Lv. N/10` on the skill panel (`SkillLevelPanelReader`). The append panel is read by `PanelAppendMatcher` without OCR and is not covered. The answer is a level or "unknown" with a reason (`blank`, `low_confidence`, `format`, `range`, `crop_size`); an unknown crop is read by the existing Tesseract path of that crop, never mixed with the engine's answer.
+
+- **Crop kinds** (`Crop`, request code in `wire-codes.txt` `skill_crop`): `skill_current` 52x60, `skill_next` 82x60, `append_current` 32x60, `append_next` 96x68, `skill_panel` 145x34, each with one pixel of slack per side for rounding (`SIZE_SLACK`); the table is `readers/skill_level/crop-size.txt`, read by the Rust test `crop_sizes_match_the_shared_table` and the Kotlin crop size test. Any other size is `crop_size` before the model runs.
+- **Rules** (`decide`, fixed order: size, blank, panel text confidence, format, range, digit confidence; no lookalike correction, no character restriction, the support score's preprocessing on the engine's width 320):
+  - Dialog (`parse_dialog`): one or two ASCII digits and nothing else, no leading zero on two digits. Current 0..9, next 1..10 (`Crop::levels`). A current of 0 is returned as 0, so the app's visible-zero guard acts on it as on a Tesseract 0.
+  - Panel (`parse_panel`): after removing whitespace, the app's grammar `(Lv[.]?)?(10|[1-9])/10` with `Lv` in any case. Text confidence at least 0.85 (`DEFAULT_MIN_PANEL_CONFIDENCE`).
+  - Every level digit's own confidence at least 0.90 (`DEFAULT_MIN_DIGIT_CONFIDENCE`; on the panel only the level digits, not `Lv.` or `/10`). A confidence list that does not have one value per character, or a NaN, fails closed.
+- **Measured** (PC, release; [`docs/qa/skill-level-engine.md`](../qa/skill-level-engine.md)): 1,342 research crops (122 cut from the committed skill level cases, 1,220 shifted or scaled copies): 1,338 right, 4 unknown, 0 wrong; the weakest digit of a right read 0.980. Zero check (no committed dialog shows a 0, and the owner states the game never shows one): 531 synthetic current crops with the "0" of committed "10" crops: 529 read 0, 2 unknown, none another digit.
+- **Engine.** `ScoreModel::read_skill_level(crop, kind)` on the same loaded recogniser and slot as the score and NP level reads (`score_engine::read_skill_level`, `read_skill_level_entry`; JNI `RustSensing.readSkillLevel(pixels, crop, width, height)`). An unknown crop code is an error; a size the kind does not allow is `crop_size` before the pixels are fetched; the fetch gets exactly `width * height`.
+- **Wire.** `score_engine/skill_wire.rs`: magic `FSL1` (`0x46534C31`), header 9, flags at index 7 (always 0), level or `NO_VALUE`, reason or `NO_REASON`, text and weakest-digit confidence as `f32` bits, microseconds, the text (32 code points; errors 256). Codes and layout are the `skill_reason`, `skill_layout` and `skill_crop` lines of `wire-codes.txt`; golden vectors `golden_level_reply`, `golden_zero_reply` and `golden_unknown_reply` are decoded by the Kotlin test too.
+- **Tests:** `skill_level/tests.rs` (scripted backend: every level of every dialog kind, 0, 10, `Lv.10/10`, every panel spelling, format and range cases, leading and trailing characters, each floor at and below, NaN, length mismatch, blank and featureless, every size and one past the slack, the shared table, the defaults), `skill_wire.rs`, `score_engine/mod.rs` (size refusal without a fetch, unknown crop code, fetch length, panic, read before load), the marker engines of `tests/score_engine_hooks.rs` and `tests/score_engine_poisoned.rs`, and with `FGA_OCR_MODEL` `tests/skill_level_model.rs` (14 crops of committed 1280x720 frames, both servers, every kind):
+
+  ```bash
+  FGA_OCR_MODEL=... cargo test --release -p fga-ffi --test skill_level_model -- --nocapture
+  ```
+
+- **Evaluation:** `skill_level_eval <model> <index.tsv> <out.tsv>` (columns `path set crop server truth`) prints right / unknown / WRONG per set, crop kind and server.
+
 ### Which builds carry the engine (design 0026, issue #650)
 
 Since design [0026](../design/0026-rust-score-reader-release.md), D-6 to D-8 and D-10, the build type decides whether an APK carries the Rust engine: `libfga_ffi.so` for `arm64-v8a` and `armeabi-v7a`, the OCR model under `assets/ocr/` with its pin and notice, and `assets/ocr/THIRD_PARTY_NOTICES.txt`. One function in `app/build.gradle.kts`, `carriesEngine`, decides it per variant; the variant API then adds the native-library folder, the model and notices asset folders and `proguard-rust.pro` to those variants only, and sets both BuildConfig flags from the same answer. A second function, `offersScoreScan` (the `beta` and `rust` build types while they carry the engine, design 0026 PR C), sets `SCORE_SCAN` and adds the scan's source set, `app/src/scoreScan`, to the same variants.

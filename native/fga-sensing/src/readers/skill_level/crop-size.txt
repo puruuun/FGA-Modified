@@ -1,0 +1,11 @@
+# The crops the skill level reader reads (skill_level.rs, Crop::size), at 720p, listed once for both
+# sides. The Rust test (skill_level/tests.rs, crop_sizes_match_the_shared_table) checks Crop::size and
+# SIZE_SLACK against it; the Kotlin test checks that SkillLevelLocations cuts these sizes. A change on
+# one side fails until this file and the other side follow.
+# One entry per line: name width height, and `slack` with the pixels a side may differ.
+skill_current 52 60
+skill_next 82 60
+append_current 32 60
+append_next 96 68
+skill_panel 145 34
+slack 1

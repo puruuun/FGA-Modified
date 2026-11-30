@@ -18,6 +18,7 @@ mod model {
     };
     use fga_sensing::image::GrayImage;
     use fga_sensing::readers::np_level::NpLevel;
+    use fga_sensing::readers::skill_level::{Crop, SkillLevel};
     use fga_sensing::readers::support_score::SupportScore;
     use serde_json::Value;
 
@@ -29,6 +30,14 @@ mod model {
         }
 
         fn read_np_level(&mut self, _crop: &GrayImage) -> Result<NpLevel, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_skill_level(
+            &mut self,
+            _crop: &GrayImage,
+            _kind: Crop,
+        ) -> Result<SkillLevel, String> {
             panic!("the model panicked mid-read")
         }
     }

@@ -19,10 +19,13 @@ mod poisoned {
     use fga_ffi::score_engine::{
         CODE_ERROR, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, install_for_tests, is_loaded_entry,
         load_entry, np_wire, poison_engine_lock_for_tests, read_entry, read_np_level_entry,
-        unload_entry, wire,
+        read_skill_level_entry, skill_wire, unload_entry, wire,
     };
     use fga_sensing::image::GrayImage;
     use fga_sensing::readers::np_level::{Level, NpLevel, Observation as NpObservation};
+    use fga_sensing::readers::skill_level::{
+        Crop, Level as SkillLevelValue, Observation as SkillObservation, SkillLevel,
+    };
     use fga_sensing::readers::support_score::{
         ClipReport, Display, Observation, Reason, Score, SupportScore,
     };
@@ -36,6 +39,14 @@ mod poisoned {
         }
 
         fn read_np_level(&mut self, _crop: &GrayImage) -> Result<NpLevel, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_skill_level(
+            &mut self,
+            _crop: &GrayImage,
+            _kind: Crop,
+        ) -> Result<SkillLevel, String> {
             panic!("the model panicked mid-read")
         }
     }
@@ -55,6 +66,14 @@ mod poisoned {
         }
 
         fn read_np_level(&mut self, _crop: &GrayImage) -> Result<NpLevel, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_skill_level(
+            &mut self,
+            _crop: &GrayImage,
+            _kind: Crop,
+        ) -> Result<SkillLevel, String> {
             panic!("the model panicked mid-read")
         }
     }
@@ -95,6 +114,24 @@ mod poisoned {
                     confidence: 0.9,
                     char_confidences: vec![0.9, 0.8, 0.95, 0.95],
                     digit_confidence: Some(0.95),
+                    crop_size: (crop.width(), crop.height()),
+                    featureless: false,
+                },
+            })
+        }
+
+        fn read_skill_level(
+            &mut self,
+            crop: &GrayImage,
+            _kind: Crop,
+        ) -> Result<SkillLevel, String> {
+            Ok(SkillLevel {
+                level: SkillLevelValue::Value(7),
+                digit_confidence: Some(0.99),
+                observation: SkillObservation {
+                    text: "7".to_owned(),
+                    confidence: 0.99,
+                    char_confidences: vec![0.99],
                     crop_size: (crop.width(), crop.height()),
                     featureless: false,
                 },
@@ -188,12 +225,24 @@ mod poisoned {
             NOT_LOADED
         );
 
+        // A panic in a skill level read leaves the slot the same way.
+        assert_eq!(
+            install_for_tests(Box::new(Panicking(drops.clone()))),
+            Ok("0".to_owned())
+        );
+        assert_eq!(
+            read_skill_level_entry(|n| Ok(vec![0; n]), 4, 145, 34),
+            skill_wire::encode_error("panic: the model panicked mid-read")
+        );
+        assert_eq!(text(&read()), NOT_LOADED);
+        assert_eq!(drops.load(Ordering::SeqCst), 5);
+
         // Recovery through load first: the load runs (here it reaches the backend and fails on the
         // missing file, so nothing is loaded) instead of being refused as already loaded.
         panicking_read_leaves_the_slot(&drops);
         let answer = load_entry(|| Ok("no/such/model.onnx".to_owned()));
         assert!(answer.starts_with("ERR: inference backend: "), "{answer}");
-        assert_eq!(drops.load(Ordering::SeqCst), 5);
+        assert_eq!(drops.load(Ordering::SeqCst), 6);
         assert_eq!(is_loaded_entry(), CODE_NO);
 
         // A panic with nothing loaded.

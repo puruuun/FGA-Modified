@@ -9,10 +9,14 @@ mod hooks {
     use fga_ffi::run_guarded;
     use fga_ffi::score_engine::{
         ALREADY_LOADED, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, install_for_tests,
-        is_loaded_entry, load_entry, np_wire, read_entry, read_np_level_entry, unload_entry, wire,
+        is_loaded_entry, load_entry, np_wire, read_entry, read_np_level_entry,
+        read_skill_level_entry, skill_wire, unload_entry, wire,
     };
     use fga_sensing::image::GrayImage;
     use fga_sensing::readers::np_level::{Level, NpLevel, Observation as NpObservation};
+    use fga_sensing::readers::skill_level::{
+        Crop, Level as SkillLevelValue, Observation as SkillObservation, SkillLevel,
+    };
     use fga_sensing::readers::support_score::{
         ClipReport, Display, Observation, Score, SupportScore,
     };
@@ -48,6 +52,24 @@ mod hooks {
                     confidence: 0.9,
                     char_confidences: vec![0.9, 0.8, 0.95, 0.95],
                     digit_confidence: Some(0.95),
+                    crop_size: (crop.width(), crop.height()),
+                    featureless: false,
+                },
+            })
+        }
+
+        fn read_skill_level(
+            &mut self,
+            crop: &GrayImage,
+            _kind: Crop,
+        ) -> Result<SkillLevel, String> {
+            Ok(SkillLevel {
+                level: SkillLevelValue::Value(7),
+                digit_confidence: Some(0.99),
+                observation: SkillObservation {
+                    text: "7".to_owned(),
+                    confidence: 0.99,
+                    char_confidences: vec![0.99],
                     crop_size: (crop.width(), crop.height()),
                     featureless: false,
                 },
@@ -93,6 +115,13 @@ mod hooks {
         assert_eq!(
             &reply[..4],
             &[np_wire::MAGIC, wire::STATUS_READ, 4, wire::NO_REASON]
+        );
+
+        // So does the skill level read.
+        let reply = read_skill_level_entry(|n| Ok(vec![0; n]), 0, 52, 60);
+        assert_eq!(
+            &reply[..4],
+            &[skill_wire::MAGIC, wire::STATUS_READ, 7, wire::NO_REASON]
         );
 
         // Only the engine's own unload drops it, once.
