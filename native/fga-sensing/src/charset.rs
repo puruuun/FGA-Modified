@@ -23,6 +23,10 @@ pub struct CharacterList {
     /// Identifies these entries, so an [`crate::ctc::AllowedSet`] built for one model is not
     /// used with another whose class numbers mean other characters.
     fingerprint: u64,
+    /// The classes whose text is one ASCII digit, `0` first: the denominator of a digit's
+    /// confidence among the digit classes ([`crate::ctc::Decoded::char_digit_sums`]). Found once
+    /// here, since searching the 18,708 entries on every read would cost more than the sum.
+    digit_classes: Vec<usize>,
 }
 
 impl CharacterList {
@@ -36,10 +40,28 @@ impl CharacterList {
         // the value is never stored or compared across builds.
         let mut hasher = DefaultHasher::new();
         entries.hash(&mut hasher);
+        let mut digit_classes = Vec::new();
+        for digit in '0'..='9' {
+            let mut buffer = [0u8; 4];
+            let wanted: &str = digit.encode_utf8(&mut buffer);
+            digit_classes.extend(
+                entries
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, entry)| entry.as_str() == wanted)
+                    .map(|(i, _)| i + 1),
+            );
+        }
         Ok(Self {
             entries,
             fingerprint: hasher.finish(),
+            digit_classes,
         })
+    }
+
+    /// Every class whose text is one ASCII digit, `0` first.
+    pub fn digit_classes(&self) -> &[usize] {
+        &self.digit_classes
     }
 
     /// A 64-bit hash of the entries: two different lists get the same value only by a collision.
@@ -166,5 +188,17 @@ mod tests {
         let list = CharacterList::from_metadata("a\nb").unwrap();
         assert_eq!(list.classes_of(' '), vec![3]);
         assert!(list.classes_of('z').is_empty());
+    }
+
+    #[test]
+    fn digit_classes_are_the_single_digit_entries_in_digit_order() {
+        // A full-width digit, a digit with a suffix and a superscript are not ASCII digits.
+        let list = CharacterList::from_metadata("9\n+\n0\n４\n1a\n⁴\n4\n9").unwrap();
+        assert_eq!(list.digit_classes(), &[3, 7, 1, 8]);
+        for (class, digit) in [(3, "0"), (7, "4"), (1, "9"), (8, "9")] {
+            assert_eq!(list.symbol(class), Some(digit));
+        }
+        let none = CharacterList::from_metadata("a\nb").unwrap();
+        assert!(none.digit_classes().is_empty());
     }
 }

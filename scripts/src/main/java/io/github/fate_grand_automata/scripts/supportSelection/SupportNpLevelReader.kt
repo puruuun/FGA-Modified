@@ -419,6 +419,12 @@ class SupportNpLevelReader @Inject constructor(
                 "text" to it.text,
                 "confidence" to it.confidence,
                 "digitConfidence" to it.digitConfidence,
+                "digitConfidenceAmongDigits" to it.digitConfidenceAmongDigits,
+                "rule" to when {
+                    it.field is EngineNpField.Unknown -> null
+                    it.acceptedAmongDigits -> "amongDigits"
+                    else -> "floor"
+                },
                 "engineTimeUs" to it.engineTime?.inWholeMicroseconds,
                 "callTimeUs" to it.duration.inWholeMicroseconds,
                 "detail" to it.detail,

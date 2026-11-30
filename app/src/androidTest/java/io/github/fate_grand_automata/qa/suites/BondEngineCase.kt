@@ -73,6 +73,8 @@ internal class BondEngineCase(private val api: FixtureApi) {
                     .put("text", read.text)
                     .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
                     .put("digitConfidence", read.digitConfidence?.toDouble() ?: JSONObject.NULL)
+                    .put("digitConfidenceAmongDigits", read.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL)
+                    .put("acceptedAmongDigits", read.acceptedAmongDigits)
                     .put("detail", read.detail ?: JSONObject.NULL)
                     .put("answeredBy", if (shown(read.field) != null) "engine" else "kotlin")
             }))

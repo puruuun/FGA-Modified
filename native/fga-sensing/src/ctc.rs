@@ -105,6 +105,22 @@ pub struct Decoded {
     /// symbol came from. Every entry of the PP-OCRv6 list is one character, but the list format
     /// allows longer entries, and such an entry would still have one value.
     pub char_confidences: Vec<f32>,
+    /// One value per emitted class symbol, in text order: the summed probability of every digit
+    /// class ([`CharacterList::digit_classes`]) at the step that symbol came from, read from the
+    /// same output as `char_confidences` (no second inference). A digit's confidence among the
+    /// digit classes is its probability divided by this sum ([`among_digits`]).
+    pub char_digit_sums: Vec<f32>,
+}
+
+/// A digit's confidence among the digit classes: its probability over the summed probability of
+/// every digit class at its step. The softmax also gives mass to the blank and to every other
+/// character; on the real refused crops the missing mass had gone to the blank, not to another
+/// digit (docs/qa/engine-digit-recovery.md), and this measure leaves that mass out. `None` when
+/// the sum is not positive or either value is not finite. Only meaningful for a digit: for any
+/// other symbol the sum does not hold its own probability.
+pub fn among_digits(probability: f32, digit_sum: f32) -> Option<f32> {
+    let share = probability / digit_sum;
+    (probability.is_finite() && digit_sum > 0.0 && share.is_finite()).then_some(share)
 }
 
 /// Takes the best class per step, merges runs of the same class, and drops blanks. With an
@@ -127,6 +143,7 @@ pub fn decode(
     }
     let mut text = String::new();
     let mut char_confidences = Vec::new();
+    let mut char_digit_sums = Vec::new();
     let mut previous = None;
     for row in probabilities.rows() {
         let (class, probability) = match allowed {
@@ -139,6 +156,13 @@ pub fn decode(
         if previous != Some(class) && class != BLANK {
             text.push_str(characters.symbol(class).unwrap_or_default());
             char_confidences.push(probability);
+            char_digit_sums.push(
+                characters
+                    .digit_classes()
+                    .iter()
+                    .map(|&d| row.get(d).copied().unwrap_or(0.0))
+                    .sum(),
+            );
         }
         previous = Some(class);
     }
@@ -152,6 +176,7 @@ pub fn decode(
         text,
         confidence,
         char_confidences,
+        char_digit_sums,
     })
 }
 
@@ -217,6 +242,56 @@ mod tests {
         assert_eq!(decoded.text, "+662");
         assert_eq!(decoded.char_confidences, vec![0.8, 0.9, 0.6, 1.0]);
         assert_eq!(decoded.confidence, 0.825);
+    }
+
+    #[test]
+    fn digit_sums_come_from_the_emitting_step() {
+        // Step 0: "6" 0.6, blank 0.3, "2" 0.05, "A" 0.05. Step 1: "6" again (merged, not counted).
+        // Step 2: "+" 0.5, "2" 0.2, "6" 0.1, blank 0.2.
+        let mut data = vec![0.0f32; 21];
+        data[3] = 0.6;
+        data[0] = 0.3;
+        data[4] = 0.05;
+        data[5] = 0.05;
+        data[7 + 3] = 0.9;
+        data[7] = 0.1;
+        data[14 + 1] = 0.5;
+        data[14 + 4] = 0.2;
+        data[14 + 3] = 0.1;
+        data[14] = 0.2;
+        let output = Probabilities::new(3, 7, data).unwrap();
+        let decoded = decode(&output, &characters(), None).unwrap();
+        assert_eq!(decoded.text, "6+");
+        assert_eq!(decoded.char_confidences, vec![0.6, 0.5]);
+        assert_eq!(decoded.char_digit_sums.len(), 2);
+        assert!((decoded.char_digit_sums[0] - 0.65).abs() < 1e-6);
+        assert!((decoded.char_digit_sums[1] - 0.3).abs() < 1e-6);
+        let share = among_digits(decoded.char_confidences[0], decoded.char_digit_sums[0]).unwrap();
+        assert!((share - 0.6 / 0.65).abs() < 1e-6);
+    }
+
+    #[test]
+    fn digit_sums_are_the_same_with_an_allowed_set() {
+        let output = steps(&[(3, 0.7), (0, 0.9), (4, 0.8)]);
+        let list = characters();
+        let set = AllowedSet::new(&list, "62").unwrap();
+        let free = decode(&output, &list, None).unwrap();
+        let restricted = decode(&output, &list, Some(&set)).unwrap();
+        assert_eq!(free.char_digit_sums, restricted.char_digit_sums);
+        assert_eq!(free.char_digit_sums.len(), 2);
+    }
+
+    #[test]
+    fn among_digits_needs_a_positive_finite_sum() {
+        assert_eq!(among_digits(0.5, 0.5), Some(1.0));
+        assert_eq!(among_digits(0.3, 0.6), Some(0.5));
+        assert_eq!(among_digits(0.0, 0.0), None);
+        assert_eq!(among_digits(0.5, 0.0), None);
+        assert_eq!(among_digits(0.5, -0.1), None);
+        assert_eq!(among_digits(f32::NAN, 0.5), None);
+        assert_eq!(among_digits(0.5, f32::NAN), None);
+        // The quotient overflows to infinity.
+        assert_eq!(among_digits(0.5, f32::from_bits(1)), None);
     }
 
     #[test]

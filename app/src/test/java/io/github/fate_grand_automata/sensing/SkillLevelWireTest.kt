@@ -13,17 +13,20 @@ import kotlin.time.Duration.Companion.milliseconds
 class SkillLevelWireTest {
     companion object {
         /** skill_wire.rs `golden_level_reply`: `Lv.10/10` on the panel. */
-        val GOLDEN_SKILL_PANEL = intArrayOf(0x46534C31, 0, 10, 0, 0x3F400000, 0x3F000000, 1234, 0, 8, 76, 118, 46, 49, 48, 47, 49, 48)
+        val GOLDEN_SKILL_PANEL = intArrayOf(0x46534C31, 0, 10, 0, 0x3F400000, 0x3F000000, 1234, 0, 0x3F800000, 8, 76, 118, 46, 49, 48, 47, 49, 48)
 
         /** skill_wire.rs `golden_zero_reply`: a current level of 0. */
-        val GOLDEN_SKILL_ZERO = intArrayOf(0x46534C31, 0, 0, 0, 0x3F400000, 0x3F000000, 3, 0, 1, 48)
+        val GOLDEN_SKILL_ZERO = intArrayOf(0x46534C31, 0, 0, 0, 0x3F400000, 0x3F000000, 3, 0, 0x3F800000, 1, 48)
 
         /** skill_wire.rs `golden_unknown_reply`. */
-        val GOLDEN_SKILL_UNKNOWN = intArrayOf(0x46534C31, 0, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 2, 48, 53)
+        val GOLDEN_SKILL_UNKNOWN = intArrayOf(0x46534C31, 0, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 0x3F800000, 2, 48, 53)
+
+        /** skill_wire.rs `golden_among_digits_reply`: `7`, accepted by the among-digits rule. */
+        val GOLDEN_SKILL_AMONG_DIGITS = intArrayOf(0x46534C31, 0, 7, 0, 0x3F400000, 0x3F000000, 9, 1, 0x3F800000, 1, 55)
 
         fun reply(level: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray =
-            intArrayOf(SkillLevelWire.MAGIC, status, level, reason, Float.NaN.toRawBits(), Float.NaN.toRawBits(), 0, flags, text.length) +
-                text.map { it.code }.toIntArray()
+            intArrayOf(SkillLevelWire.MAGIC, status, level, reason, Float.NaN.toRawBits(), Float.NaN.toRawBits(), 0, flags,
+                Float.NaN.toRawBits(), text.length) + text.map { it.code }.toIntArray()
     }
 
     private fun isEngineError(reply: IntArray?, kind: SkillLevelCrop = SkillLevelCrop.SkillPanel) = assertEquals(
@@ -40,12 +43,30 @@ class SkillLevelWireTest {
         assertEquals(0.5f, panel.digitConfidence)
         assertEquals(1234.microseconds, panel.engineTime)
         assertNull(panel.detail)
+        assertEquals(1f, panel.digitConfidenceAmongDigits)
+        assertEquals(false, panel.acceptedAmongDigits)
         for (kind in listOf(SkillLevelCrop.SkillCurrent, SkillLevelCrop.AppendCurrent)) {
             assertEquals(EngineSkillField.Level(0), SkillLevelWire.decode(GOLDEN_SKILL_ZERO, kind, 0.milliseconds).field, "$kind")
         }
         val unknown = SkillLevelWire.decode(GOLDEN_SKILL_UNKNOWN, SkillLevelCrop.SkillNext, 0.milliseconds)
         assertEquals(EngineSkillField.Unknown(EngineSkillUnknownReason.Format), unknown.field)
         assertEquals("05", unknown.text)
+    }
+
+    @Test fun `the among-digits flag rides only on a level with its confidence`() {
+        for (kind in SkillLevelCrop.entries.filter { 7 in SkillLevelWire.levels(it) }) {
+            val read = SkillLevelWire.decode(GOLDEN_SKILL_AMONG_DIGITS, kind, 0.milliseconds)
+            assertEquals(EngineSkillField.Level(7), read.field, "$kind")
+            assertEquals(true, read.acceptedAmongDigits, "$kind")
+            assertEquals(1f, read.digitConfidenceAmongDigits, "$kind")
+        }
+        for (bits in listOf(Float.NaN, Float.POSITIVE_INFINITY).map { it.toRawBits() }) {
+            isEngineError(GOLDEN_SKILL_AMONG_DIGITS.copyOf().also { it[8] = bits }, SkillLevelCrop.SkillCurrent)
+        }
+        isEngineError(GOLDEN_SKILL_UNKNOWN.copyOf().also { it[SkillLevelWire.FLAGS_INDEX] = SkillLevelWire.FLAG_AMONG_DIGITS })
+        for (flags in listOf(2, 3, -1, Int.MIN_VALUE)) {
+            isEngineError(GOLDEN_SKILL_PANEL.copyOf().also { it[SkillLevelWire.FLAGS_INDEX] = flags })
+        }
     }
 
     @Test fun `a level outside the crop's range is an engine error, never a level`() {
@@ -85,7 +106,7 @@ class SkillLevelWireTest {
     @Test fun `anything off the layout is an engine error, never a level`() {
         isEngineError(null)
         isEngineError(IntArray(0))
-        isEngineError(GOLDEN_SKILL_PANEL.copyOf(8))
+        isEngineError(GOLDEN_SKILL_PANEL.copyOf(9))
         // The score and NP level replies are not skill level replies.
         isEngineError(ScoreWireTest.GOLDEN_COMPOUND)
         isEngineError(NpLevelWireTest.GOLDEN_NP_LEVEL)
@@ -94,11 +115,12 @@ class SkillLevelWireTest {
         isEngineError(reply(-1, 0))
         isEngineError(reply(-1, 6))
         isEngineError(reply(-1, 3, status = 2))
+        // The among-digits flag without the confidence it is sent with.
         isEngineError(reply(5, 0, flags = 1))
         isEngineError(GOLDEN_SKILL_PANEL.copyOf().also { it[6] = -1 })
-        isEngineError(GOLDEN_SKILL_PANEL.copyOf().also { it[8] = 5 })
+        isEngineError(GOLDEN_SKILL_PANEL.copyOf().also { it[9] = 5 })
         isEngineError(GOLDEN_SKILL_PANEL + 0)
-        isEngineError(GOLDEN_SKILL_PANEL.copyOf().also { it[9] = 0xD800 })
+        isEngineError(GOLDEN_SKILL_PANEL.copyOf().also { it[10] = 0xD800 })
     }
 
     @Test fun `infinite confidences count as absent`() {
@@ -114,7 +136,7 @@ class SkillLevelWireTest {
         assertNull(read.digitConfidence)
     }
 
-    /** native/fga-ffi/src/score_engine/wire-codes.txt (kinds skill_reason, skill_layout, skill_crop), which skill_wire.rs's test reads too. */
+    /** native/fga-ffi/src/score_engine/wire-codes.txt (kinds skill_reason, skill_layout, skill_flag, skill_crop), which skill_wire.rs's test reads too. */
     @Test fun `codes match the table shared with skill_wire_rs`() {
         val table = repoInput("fga.scoreWireCodes").readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }
@@ -137,6 +159,8 @@ class SkillLevelWireTest {
             mapOf("magic" to SkillLevelWire.MAGIC, "header_len" to SkillLevelWire.HEADER_LEN, "flags_index" to SkillLevelWire.FLAGS_INDEX),
             layout,
         )
+        val flags = table.filter { it[0] == "skill_flag" }.associate { it[1] to number(it[2]) }
+        assertEquals(mapOf("among_digits" to SkillLevelWire.FLAG_AMONG_DIGITS), flags)
         assertEquals(SkillLevelWire.MAGIC, GOLDEN_SKILL_PANEL[0])
     }
 }

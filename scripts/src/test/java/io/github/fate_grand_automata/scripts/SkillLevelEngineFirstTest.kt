@@ -221,11 +221,12 @@ class SkillLevelEngineFirstTest {
         val (_, images, kotlin) = diagnostics.records[0]
         assertEquals(setOf(""), images.keys)
         for (key in listOf("\"reader\":\"skillLevelEngineFirst\"", "\"crop\":\"SkillCurrent\"", "\"reason\":\"Format\"",
-            "\"text\":\"7叶\"", "\"tesseract\":[{\"text\":\"4\",\"confidence\":95}", "\"answeredBy\":\"kotlin\"", "\"value\":4")) {
+            "\"text\":\"7叶\"", "\"tesseract\":[{\"text\":\"4\",\"confidence\":95}", "\"answeredBy\":\"kotlin\"", "\"value\":4",
+            "\"rule\":null")) {
             assertTrue(key in kotlin, "$key in $kotlin")
         }
         val engineJson = diagnostics.records[1].third
-        for (key in listOf("\"level\":10", "\"tesseract\":null", "\"answeredBy\":\"engine\"", "\"value\":10")) {
+        for (key in listOf("\"level\":10", "\"tesseract\":null", "\"answeredBy\":\"engine\"", "\"value\":10", "\"rule\":\"floor\"")) {
             assertTrue(key in engineJson, "$key in $engineJson")
         }
         assertEquals(2, copies.size)

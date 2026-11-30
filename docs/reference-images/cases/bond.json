@@ -82,7 +82,8 @@
       "file": "docs/reference-images/Kr/bond-kr7.png",
       "expected_level": 7,
       "expected_column": null,
-      "expected_stop": false
+      "expected_stop": false,
+      "engineRequired": true
     },
     {
       "name": "kr10",
@@ -500,6 +501,7 @@
         0,
         1,
         2,
+        3,
         4
       ]
     },

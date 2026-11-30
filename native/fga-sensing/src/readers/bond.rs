@@ -12,7 +12,9 @@
 
 use crate::Error;
 use crate::backend::Backend;
+use crate::ctc::among_digits;
 use crate::image::GrayImage;
+use crate::readers::among_digits::{Acceptance, AmongDigitsRule, weakest_among_digits};
 use crate::readers::support_score::is_featureless;
 use crate::recognizer::Recognizer;
 
@@ -144,6 +146,9 @@ pub struct BondConfig {
     pub size_slack: usize,
     /// Restricts the recogniser to [`Crop::characters`].
     pub restricted: bool,
+    /// The second chance for a crop the floors refused for low confidence (see [`decide`]); `None`
+    /// turns it off, for the measurement of the floors alone.
+    pub among_digits: Option<AmongDigitsRule>,
 }
 
 impl Default for BondConfig {
@@ -156,6 +161,10 @@ impl Default for BondConfig {
             // the real crops and their shifts, fewer format refusals on faded and cut ones; the
             // field holds nothing else, and the app's Tesseract profiles use the same sets.
             restricted: true,
+            // Owner, 2026-12-01: the engine must read alone. It recovered the two real crops the
+            // floors refused and added no wrong read on the research sets; on the same-size cut
+            // crops of #788 it read two left-cut levels wrong (docs/qa/engine-digit-recovery.md).
+            among_digits: Some(AmongDigitsRule::default()),
         }
     }
 }
@@ -174,6 +183,9 @@ pub struct Observation {
     pub confidence: f64,
     /// One confidence per character of `text`, in order.
     pub char_confidences: Vec<f32>,
+    /// One value per character of `text`: the summed probability of the digit classes at its step
+    /// ([`crate::ctc::Decoded::char_digit_sums`]).
+    pub char_digit_sums: Vec<f32>,
     pub crop_size: (usize, usize),
     /// No texture anywhere in the crop: whatever the model read is noise.
     pub featureless: bool,
@@ -256,6 +268,10 @@ pub struct BondRead {
     /// The weakest confidence of the value's digits; `None` when there are no digits that could be
     /// checked.
     pub digit_confidence: Option<f32>,
+    /// The weakest of the same digits' confidences among the digit classes; `None` as above.
+    pub digit_confidence_among_digits: Option<f32>,
+    /// Which rule accepted the value; `None` for unknown.
+    pub accepted_by: Option<Acceptance>,
     pub observation: Observation,
 }
 
@@ -368,21 +384,27 @@ pub fn observe_with<B: Backend>(
     image: &GrayImage,
 ) -> Result<Observation, Error> {
     let crop_size = (image.width(), image.height());
-    let (text, confidence, char_confidences) = if config.fits(crop, crop_size) {
+    let (text, confidence, char_confidences, char_digit_sums) = if config.fits(crop, crop_size) {
         let allowed = if config.restricted {
             Some(recognizer.allowed_set(crop.characters())?)
         } else {
             None
         };
         let decoded = recognizer.recognize(image, allowed.as_ref())?;
-        (decoded.text, decoded.confidence, decoded.char_confidences)
+        (
+            decoded.text,
+            decoded.confidence,
+            decoded.char_confidences,
+            decoded.char_digit_sums,
+        )
     } else {
-        (String::new(), 0.0, Vec::new())
+        (String::new(), 0.0, Vec::new(), Vec::new())
     };
     Ok(Observation {
         text,
         confidence,
         char_confidences,
+        char_digit_sums,
         crop_size,
         featureless: is_featureless(image),
         ink_runs: if crop == Crop::Gain {
@@ -405,26 +427,78 @@ pub fn read_with<B: Backend>(
 
 /// Applies the rules in a fixed order: size, blank, text confidence, format, range, truncation
 /// (gain only), digit confidence. No lookalike is corrected.
+///
+/// A crop these rules refuse for low confidence, and only for that, is checked once more with
+/// [`BondConfig::among_digits`]: the same rules in the same order, except that every digit must
+/// pass the among-digits rule in place of the digit floor, and that a one-character level's text
+/// confidence is its digit's confidence among the digit classes (its text is that digit alone). A
+/// gain keeps its text confidence. Every other refusal (`format`, `range`, `truncated`, size,
+/// blank) refuses on both passes. The reason of a refused crop is the first pass's.
 pub fn decide(observation: Observation, crop: Crop, config: &BondConfig) -> BondRead {
-    let (value, digit_confidence) = value_of(&observation, crop, config);
+    let floors = value_of(&observation, crop, config, None);
+    let (step, accepted_by) = match (floors.value, config.among_digits.as_ref()) {
+        (Value::Unknown(Reason::LowConfidence), Some(rule)) => {
+            let second = value_of(&observation, crop, config, Some(rule));
+            if second.value.reason().is_none() {
+                (second, Some(Acceptance::AmongDigits))
+            } else {
+                let step = Step {
+                    value: floors.value,
+                    digit_confidence: floors.digit_confidence.or(second.digit_confidence),
+                    among_digits: floors.among_digits.or(second.among_digits),
+                };
+                (step, None)
+            }
+        }
+        (Value::Unknown(_), _) => (floors, None),
+        _ => (floors, Some(Acceptance::Floor)),
+    };
     BondRead {
-        value,
-        digit_confidence,
+        value: step.value,
+        digit_confidence: step.digit_confidence,
+        digit_confidence_among_digits: step.among_digits,
+        accepted_by,
         observation,
     }
 }
 
-fn value_of(observation: &Observation, crop: Crop, config: &BondConfig) -> (Value, Option<f32>) {
+struct Step {
+    value: Value,
+    digit_confidence: Option<f32>,
+    among_digits: Option<f32>,
+}
+
+impl Step {
+    fn unknown(reason: Reason) -> Self {
+        Self {
+            value: Value::Unknown(reason),
+            digit_confidence: None,
+            among_digits: None,
+        }
+    }
+}
+
+/// One pass of the rules: with `recovery`, the among-digits rule takes the digit floor's place.
+fn value_of(
+    observation: &Observation,
+    crop: Crop,
+    config: &BondConfig,
+    recovery: Option<&AmongDigitsRule>,
+) -> Step {
     if !config.fits(crop, observation.crop_size) {
-        return (Value::Unknown(Reason::CropSize), None);
+        return Step::unknown(Reason::CropSize);
     }
     if observation.text.trim().is_empty() || observation.featureless {
-        return (Value::Unknown(Reason::Blank), None);
+        return Step::unknown(Reason::Blank);
     }
+    let text_confidence = match (recovery, crop) {
+        (Some(_), Crop::Level) => level_text_among_digits(observation),
+        _ => observation.confidence,
+    };
     // Written so that a NaN confidence fails.
-    let text_confident = observation.confidence >= config.min_text_confidence;
+    let text_confident = text_confidence >= config.min_text_confidence;
     if !text_confident {
-        return (Value::Unknown(Reason::LowConfidence), None);
+        return Step::unknown(Reason::LowConfidence);
     }
     let parsed = match crop {
         Crop::Gain => parse_gain(&observation.text)
@@ -435,7 +509,7 @@ fn value_of(observation: &Observation, crop: Crop, config: &BondConfig) -> (Valu
     };
     let (value, digits) = match parsed {
         Ok(parsed) => parsed,
-        Err(reason) => return (Value::Unknown(reason), None),
+        Err(reason) => return Step::unknown(reason),
     };
     if crop == Crop::Gain
         && truncated(
@@ -444,13 +518,50 @@ fn value_of(observation: &Observation, crop: Crop, config: &BondConfig) -> (Valu
             &observation.ink_runs,
         )
     {
-        return (Value::Unknown(Reason::Truncated), None);
+        return Step::unknown(Reason::Truncated);
     }
     let weakest = digit_confidence(&observation.text, &observation.char_confidences, &digits);
-    if !weakest.is_some_and(|c| c >= config.min_digit_confidence) {
-        return (Value::Unknown(Reason::LowConfidence), weakest);
+    let among = weakest_among_digits(
+        &observation.text,
+        &observation.char_confidences,
+        &observation.char_digit_sums,
+        &digits,
+    );
+    let digits_confident = match recovery {
+        None => weakest.is_some_and(|c| c >= config.min_digit_confidence),
+        Some(rule) => rule.accepts(
+            &observation.text,
+            &observation.char_confidences,
+            &observation.char_digit_sums,
+            &digits,
+        ),
+    };
+    let value = if digits_confident {
+        value
+    } else {
+        Value::Unknown(Reason::LowConfidence)
+    };
+    Step {
+        value,
+        digit_confidence: weakest,
+        among_digits: among,
     }
-    (value, weakest)
+}
+
+/// A one-character level's text confidence on the second pass: its character's confidence among
+/// the digit classes, the measure the digit itself is judged by there. A longer text keeps the
+/// decoder's confidence, and a confidence that cannot be computed is NaN, which fails the floor.
+fn level_text_among_digits(observation: &Observation) -> f64 {
+    if observation.text.chars().count() != 1 {
+        return observation.confidence;
+    }
+    match (
+        observation.char_confidences.as_slice(),
+        observation.char_digit_sums.as_slice(),
+    ) {
+        ([emitted], [sum]) => among_digits(*emitted, *sum).map_or(f64::NAN, f64::from),
+        _ => f64::NAN,
+    }
 }
 
 /// The weakest confidence of the characters at `digits`, or `None` when the confidence list does

@@ -202,9 +202,11 @@ class BondEngineFirstTest {
         assertEquals(mapOf("" to f.crops[0]), images)
         assertTrue("\"answeredBy\":\"engine\"" in json, json)
         assertTrue("\"tesseract\":null" in json, json)
+        assertTrue("\"rule\":\"floor\"" in json, json)
         val kotlin = diagnostics.records[1].third
         assertTrue("\"answeredBy\":\"kotlin\"" in kotlin, kotlin)
         assertTrue("\"reason\":\"LowConfidence\"" in kotlin, kotlin)
+        assertTrue("\"rule\":null" in kotlin, kotlin)
 
         // The limit is the recorder's; a reader per frame would only repeat the screen mocks 100 times.
         val limited = Recorder()
@@ -216,6 +218,20 @@ class BondEngineFirstTest {
                 "815(590)", true, 0L)
         }
         assertEquals(n, limited.records.size)
+    }
+
+    @Test fun `diagnostics say when the among-digits rule accepted the engine's value`() {
+        val f = BondReaderFixture()
+        val diagnostics = Recorder()
+        val recorder = BondEngineRecorder(f.api, diagnostics)
+        val read = FakeBondEngine.level(7).copy(
+            confidence = 0.879f, digitConfidence = 0.879f, digitConfidenceAmongDigits = 0.996f, acceptedAmongDigits = true,
+        )
+        recorder.record(BondCrop.Level, null, f.gainText[0], f.crops[0], read, null, null, "7", true, 0L)
+        val json = diagnostics.records.single().third
+        for (key in listOf("\"digitConfidence\":0.879", "\"digitConfidenceAmongDigits\":0.996", "\"rule\":\"amongDigits\"")) {
+            assertTrue(key in json, "$key in $json")
+        }
     }
 
     @Test fun `the tracker's frames carry the engine's gains through the two-frame agreement into the ledger`() {

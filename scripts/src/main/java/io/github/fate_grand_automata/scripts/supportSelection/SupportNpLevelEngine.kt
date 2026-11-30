@@ -72,6 +72,13 @@ data class EngineNpLevel(
     val engineTime: Duration? = null,
     /** For an [EngineNpUnknownReason.EngineError] or [EngineNpUnknownReason.Unavailable] read: what went wrong. */
     val detail: String? = null,
+    /** The digit's confidence among the digit classes (native/fga-sensing `readers::among_digits`), for the log. */
+    val digitConfidenceAmongDigits: Float? = null,
+    /**
+     * The engine accepted the value by the among-digits rule after its digit floor refused it (the floors alone accepted it
+     * when false). For the log only: the value is the engine's answer either way.
+     */
+    val acceptedAmongDigits: Boolean = false,
 ) {
     companion object {
         fun unknown(reason: EngineNpUnknownReason, detail: String?, duration: Duration = Duration.ZERO) = EngineNpLevel(

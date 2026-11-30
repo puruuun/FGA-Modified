@@ -27,6 +27,9 @@ struct Scripted {
     characters: CharacterList,
     script: Vec<(char, f32)>,
     runs: usize,
+    /// The rest of each character's step goes to the blank instead of being spread over every
+    /// class, as on the real crops whose weak digit had lost its probability to the blank.
+    rest_on_blank: bool,
 }
 
 impl Scripted {
@@ -35,6 +38,14 @@ impl Scripted {
             characters: CharacterList::from_metadata(MODEL_CHARACTERS).unwrap(),
             script,
             runs: 0,
+            rest_on_blank: false,
+        }
+    }
+
+    fn on_blank(script: Vec<(char, f32)>) -> Self {
+        Self {
+            rest_on_blank: true,
+            ..Self::new(script)
         }
     }
 
@@ -61,7 +72,11 @@ impl Backend for Scripted {
             let row = &mut data[step * classes..(step + 1) * classes];
             match (step % 2, self.script.get(step / 2)) {
                 (0, Some(&(c, p))) => {
-                    row.fill((1.0 - p) / (classes - 1) as f32);
+                    if self.rest_on_blank {
+                        row[0] = 1.0 - p;
+                    } else {
+                        row.fill((1.0 - p) / (classes - 1) as f32);
+                    }
                     row[class_of(c)] = p;
                 }
                 _ => row[0] = 1.0,
@@ -92,6 +107,8 @@ fn observation(crop: Crop, text: &str, confidence: f32) -> Observation {
         text: text.to_owned(),
         confidence: f64::from(confidence),
         char_confidences: text.chars().map(|_| confidence).collect(),
+        // All of each step on the digit classes: the among-digits rule sees what the floor sees.
+        char_digit_sums: text.chars().map(|_| 1.0).collect(),
         crop_size: crop.size(),
         featureless: false,
         ink_runs: Vec::new(),
@@ -417,6 +434,10 @@ fn the_defaults_are_pinned() {
             min_text_confidence: 0.90,
             size_slack: 1,
             restricted: true,
+            among_digits: Some(crate::readers::among_digits::AmongDigitsRule {
+                min_among_digits: 0.95,
+                min_emitted: 0.5,
+            }),
         }
     );
     assert_eq!(GAIN_CHARACTERS, "+(),0123456789 ");
@@ -559,4 +580,254 @@ fn a_gain_crop_with_ink_in_its_last_column_is_read_as_truncated() {
     .unwrap();
     assert_eq!(read.observation.ink_runs, vec![(40, 49), (60, w - 1)]);
     assert_eq!(read.value, Value::Unknown(Reason::Truncated));
+}
+
+// The among-digits rule (crate::readers::among_digits).
+
+use crate::readers::among_digits::{Acceptance, AmongDigitsRule};
+
+/// An observation with each character's own confidence and digit-class sum.
+fn observed(crop: Crop, text: &str, confidence: f64, chars: &[(f32, f32)]) -> Observation {
+    assert_eq!(chars.len(), text.chars().count());
+    Observation {
+        text: text.to_owned(),
+        confidence,
+        char_confidences: chars.iter().map(|&(p, _)| p).collect(),
+        char_digit_sums: chars.iter().map(|&(_, s)| s).collect(),
+        crop_size: crop.size(),
+        featureless: false,
+        ink_runs: Vec::new(),
+    }
+}
+
+/// The research's JP wide gain `+ 4,748(+4,632)`: every digit at 0.999 or more except the bonus's
+/// first, 0.7264, whose missing probability was on the blank.
+fn jp_wide_gain(weak: (f32, f32)) -> Observation {
+    let digit = |p: f32| (p, p);
+    let other = |p: f32| (p, 0.0);
+    observed(
+        Crop::Gain,
+        "+ 4,748(+4,632)",
+        0.97796,
+        &[
+            other(0.9979),
+            other(0.9474),
+            digit(1.0),
+            other(0.9995),
+            digit(1.0),
+            digit(1.0),
+            digit(1.0),
+            other(0.9996),
+            other(0.9992),
+            weak,
+            other(0.9995),
+            digit(1.0),
+            digit(1.0),
+            digit(1.0),
+            other(0.9999),
+        ],
+    )
+}
+
+#[test]
+fn a_gain_refused_for_a_digit_whose_rest_went_to_the_blank_is_read() {
+    let read = decide(
+        jp_wide_gain((0.7264, 0.7264)),
+        Crop::Gain,
+        &BondConfig::default(),
+    );
+    assert_eq!(read.value, gain(4748, 4632));
+    assert_eq!(read.accepted_by, Some(Acceptance::AmongDigits));
+    assert_eq!(read.digit_confidence, Some(0.7264));
+    assert_eq!(read.digit_confidence_among_digits, Some(1.0));
+}
+
+#[test]
+fn the_floors_alone_refuse_it() {
+    let config = BondConfig {
+        among_digits: None,
+        ..BondConfig::default()
+    };
+    let read = decide(jp_wide_gain((0.7264, 0.7264)), Crop::Gain, &config);
+    assert_eq!(read.value, Value::Unknown(Reason::LowConfidence));
+    assert_eq!(read.accepted_by, None);
+    assert_eq!(read.digit_confidence, Some(0.7264));
+    assert_eq!(read.digit_confidence_among_digits, Some(1.0));
+}
+
+#[test]
+fn a_value_the_floors_accept_says_so() {
+    let read = decide(
+        observation(Crop::Gain, "+25(+6)", 0.99),
+        Crop::Gain,
+        &BondConfig::default(),
+    );
+    assert_eq!(read.value, gain(25, 6));
+    assert_eq!(read.accepted_by, Some(Acceptance::Floor));
+    assert_eq!(read.digit_confidence_among_digits, Some(0.99));
+}
+
+#[test]
+fn the_among_digits_floor_at_and_below_on_a_gain() {
+    // 0.59375 of 0.625 is exactly 0.95 (both exact in binary).
+    let at = decide(
+        jp_wide_gain((0.59375, 0.625)),
+        Crop::Gain,
+        &BondConfig::default(),
+    );
+    assert_eq!(at.value, gain(4748, 4632));
+    let below = decide(
+        jp_wide_gain((0.59375, 0.626)),
+        Crop::Gain,
+        &BondConfig::default(),
+    );
+    assert_eq!(below.value, Value::Unknown(Reason::LowConfidence));
+    assert_eq!(below.accepted_by, None);
+}
+
+#[test]
+fn the_emitted_floor_at_and_below_on_a_gain() {
+    let at = decide(jp_wide_gain((0.5, 0.5)), Crop::Gain, &BondConfig::default());
+    assert_eq!(at.value, gain(4748, 4632));
+    let below = decide(
+        jp_wide_gain((0.4999, 0.4999)),
+        Crop::Gain,
+        &BondConfig::default(),
+    );
+    assert_eq!(below.value, Value::Unknown(Reason::LowConfidence));
+}
+
+#[test]
+fn a_gain_keeps_its_text_confidence_floor() {
+    let mut seen = jp_wide_gain((0.7264, 0.7264));
+    seen.confidence = 0.8999;
+    let read = decide(seen, Crop::Gain, &BondConfig::default());
+    assert_eq!(read.value, Value::Unknown(Reason::LowConfidence));
+}
+
+#[test]
+fn other_refusals_are_not_recovered() {
+    let config = BondConfig::default();
+    let weak = (0.7, 0.7);
+    let strong = (1.0, 1.0);
+    let paren = (1.0, 0.0);
+    // Format: the bonus's closing parenthesis is missing.
+    let format = observed(Crop::Gain, "25(6", 0.95, &[weak, strong, paren, strong]);
+    assert_eq!(
+        decide(format, Crop::Gain, &config).value,
+        Value::Unknown(Reason::Format)
+    );
+    // Range: a lone 1 on a level, and a 0.
+    for text in ["1", "0"] {
+        let range = observed(Crop::Level, text, 0.95, &[weak]);
+        assert_eq!(
+            decide(range, Crop::Level, &config).value,
+            Value::Unknown(Reason::Range),
+            "{text}"
+        );
+    }
+    // Truncated: ink in the last column.
+    let mut cut = jp_wide_gain((0.7264, 0.7264));
+    cut.ink_runs = vec![(20, 30), (40, Crop::Gain.size().0 - 1)];
+    assert_eq!(
+        decide(cut, Crop::Gain, &config).value,
+        Value::Unknown(Reason::Truncated)
+    );
+    // Blank and size come first on both passes.
+    let mut flat = jp_wide_gain((0.7264, 0.7264));
+    flat.featureless = true;
+    assert_eq!(
+        decide(flat, Crop::Gain, &config).value,
+        Value::Unknown(Reason::Blank)
+    );
+    let mut small = jp_wide_gain((0.7264, 0.7264));
+    small.crop_size = (100, 38);
+    assert_eq!(
+        decide(small, Crop::Gain, &config).value,
+        Value::Unknown(Reason::CropSize)
+    );
+}
+
+/// The research's KR level-up popup `7`: 0.8793, with every digit class summing to 0.8826, so the
+/// whole text's confidence is below the text floor too.
+fn kr_level_seven() -> Observation {
+    observed(Crop::Level, "7", 0.8793, &[(0.8793, 0.8826)])
+}
+
+#[test]
+fn a_one_digit_level_takes_its_digit_s_share_as_its_text_confidence() {
+    let read = decide(kr_level_seven(), Crop::Level, &BondConfig::default());
+    assert_eq!(read.value, Value::Level(7));
+    assert_eq!(read.accepted_by, Some(Acceptance::AmongDigits));
+    let share = read.digit_confidence_among_digits.unwrap();
+    assert!((share - 0.8793 / 0.8826).abs() < 1e-6, "{share}");
+}
+
+#[test]
+fn a_one_digit_level_s_share_must_reach_the_text_floor() {
+    // The rule's own floor lowered, so only the recomputed text confidence can refuse it: 0.875 of
+    // 1.0 is below the text floor of 0.90, 0.9375 of 1.0 is not.
+    let config = BondConfig {
+        among_digits: Some(AmongDigitsRule {
+            min_among_digits: 0.5,
+            min_emitted: 0.5,
+        }),
+        ..BondConfig::default()
+    };
+    let below = observed(Crop::Level, "7", 0.89, &[(0.875, 1.0)]);
+    assert_eq!(
+        decide(below, Crop::Level, &config).value,
+        Value::Unknown(Reason::LowConfidence)
+    );
+    let at = observed(Crop::Level, "7", 0.89, &[(0.9375, 1.0)]);
+    assert_eq!(decide(at, Crop::Level, &config).value, Value::Level(7));
+}
+
+#[test]
+fn a_two_digit_level_keeps_its_text_confidence() {
+    let seen = observed(Crop::Level, "12", 0.85, &[(0.85, 0.85), (0.85, 0.85)]);
+    let read = decide(seen, Crop::Level, &BondConfig::default());
+    assert_eq!(read.value, Value::Unknown(Reason::LowConfidence));
+    // The same digits with the text above its floor.
+    let seen = observed(Crop::Level, "12", 0.92, &[(0.85, 0.85), (0.85, 0.85)]);
+    let read = decide(seen, Crop::Level, &BondConfig::default());
+    assert_eq!(read.value, Value::Level(12));
+    assert_eq!(read.accepted_by, Some(Acceptance::AmongDigits));
+}
+
+#[test]
+fn a_one_digit_level_without_a_usable_sum_stays_refused() {
+    for sums in [vec![0.0], vec![f32::NAN], vec![], vec![0.8826, 0.8826]] {
+        let mut seen = kr_level_seven();
+        seen.char_digit_sums = sums.clone();
+        assert_eq!(
+            decide(seen, Crop::Level, &BondConfig::default()).value,
+            Value::Unknown(Reason::LowConfidence),
+            "{sums:?}"
+        );
+    }
+}
+
+#[test]
+fn the_recogniser_s_digit_sums_reach_the_rule() {
+    // Rest on the blank: the share is 1 and the 0.8 digit is read.
+    let read = read_with(
+        &mut recognizer(Scripted::on_blank(vec![('7', 0.8)])),
+        Crop::Level,
+        &BondConfig::default(),
+        &image(Crop::Level),
+    )
+    .unwrap();
+    assert_eq!(read.value, Value::Level(7));
+    assert_eq!(read.accepted_by, Some(Acceptance::AmongDigits));
+    assert_eq!(read.observation.char_digit_sums.len(), 1);
+    // Rest spread over every class, nine other digits among them: 0.8 of about 0.906 is refused.
+    let read = read_with(
+        &mut recognizer(Scripted::text("7", 0.8)),
+        Crop::Level,
+        &BondConfig::default(),
+        &image(Crop::Level),
+    )
+    .unwrap();
+    assert_eq!(read.value, Value::Unknown(Reason::LowConfidence));
 }

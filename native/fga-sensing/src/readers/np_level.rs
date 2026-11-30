@@ -11,7 +11,9 @@
 
 use crate::Error;
 use crate::backend::Backend;
+use crate::ctc::among_digits;
 use crate::image::GrayImage;
+use crate::readers::among_digits::{Acceptance, AmongDigitsRule};
 use crate::readers::support_score::is_featureless;
 use crate::recognizer::Recognizer;
 
@@ -125,6 +127,9 @@ pub struct NpLevelConfig {
     /// Minimum confidence of the digit, the text's last character.
     pub min_digit_confidence: f32,
     pub crop_bounds: CropBounds,
+    /// The second chance for a crop refused for low confidence (see [`decide`]); `None` turns it
+    /// off, for the measurement of the floors alone.
+    pub among_digits: Option<AmongDigitsRule>,
 }
 
 impl Default for NpLevelConfig {
@@ -133,6 +138,10 @@ impl Default for NpLevelConfig {
             min_confidence: DEFAULT_MIN_CONFIDENCE,
             min_digit_confidence: DEFAULT_MIN_DIGIT_CONFIDENCE,
             crop_bounds: CROP_BOUNDS,
+            // Owner, 2026-12-01: the engine must read alone. No real crop needed it; it recovered
+            // the synthetic crops refused for a weak digit and added no wrong level
+            // (docs/qa/engine-digit-recovery.md).
+            among_digits: Some(AmongDigitsRule::default()),
         }
     }
 }
@@ -144,6 +153,9 @@ pub struct Observation {
     pub confidence: f64,
     /// One confidence per character of `text`, in order.
     pub char_confidences: Vec<f32>,
+    /// One value per character of `text`: the summed probability of the digit classes at its step
+    /// ([`crate::ctc::Decoded::char_digit_sums`]).
+    pub char_digit_sums: Vec<f32>,
     /// The confidence of the last character; `None` for an empty text or a confidence list that
     /// does not match the text, which fails the digit floor closed.
     pub digit_confidence: Option<f32>,
@@ -156,6 +168,11 @@ pub struct Observation {
 #[derive(Debug, Clone, PartialEq)]
 pub struct NpLevel {
     pub level: Level,
+    /// The digit's confidence among the digit classes; `None` when the text has no digit to check
+    /// or a list does not match the text.
+    pub digit_confidence_among_digits: Option<f32>,
+    /// Which rule accepted the level; `None` for unknown.
+    pub accepted_by: Option<Acceptance>,
     pub observation: Observation,
 }
 
@@ -185,17 +202,24 @@ pub fn observe_with<B: Backend>(
     crop: &GrayImage,
 ) -> Result<Observation, Error> {
     let crop_size = (crop.width(), crop.height());
-    let (text, confidence, char_confidences) = if config.crop_bounds.contains(crop_size) {
-        let decoded = recognizer.recognize(crop, None)?;
-        (decoded.text, decoded.confidence, decoded.char_confidences)
-    } else {
-        (String::new(), 0.0, Vec::new())
-    };
+    let (text, confidence, char_confidences, char_digit_sums) =
+        if config.crop_bounds.contains(crop_size) {
+            let decoded = recognizer.recognize(crop, None)?;
+            (
+                decoded.text,
+                decoded.confidence,
+                decoded.char_confidences,
+                decoded.char_digit_sums,
+            )
+        } else {
+            (String::new(), 0.0, Vec::new(), Vec::new())
+        };
     let digit_confidence = digit_confidence(&text, &char_confidences);
     Ok(Observation {
         text,
         confidence,
         char_confidences,
+        char_digit_sums,
         digit_confidence,
         crop_size,
         featureless: is_featureless(crop),
@@ -223,12 +247,52 @@ pub fn read_with<B: Backend>(
 
 /// Applies the rules in a fixed order: size, blank, text confidence, format, range, digit
 /// confidence. No lookalike is corrected: a text that is not `Lv.N` is unknown.
+///
+/// A crop these rules refuse for low confidence, and only for that, is checked once more with
+/// [`NpLevelConfig::among_digits`]: the same rules in the same order, the text floor included,
+/// except that the digit must pass the among-digits rule in place of the digit floor. The reason
+/// of a refused crop is the first pass's.
 pub fn decide(observation: Observation, config: &NpLevelConfig) -> NpLevel {
-    let level = level_of(&observation, config);
-    NpLevel { level, observation }
+    let floors = level_of(&observation, config, None);
+    let (level, accepted_by) = match (floors, config.among_digits.as_ref()) {
+        (Level::Unknown(Reason::LowConfidence), Some(rule)) => {
+            match level_of(&observation, config, Some(rule)) {
+                level @ Level::Value(_) => (level, Some(Acceptance::AmongDigits)),
+                Level::Unknown(_) => (floors, None),
+            }
+        }
+        (Level::Unknown(_), _) => (floors, None),
+        (level @ Level::Value(_), _) => (level, Some(Acceptance::Floor)),
+    };
+    let digit_confidence_among_digits =
+        match (observation.digit_confidence, digit_sum(&observation)) {
+            (Some(emitted), Some(sum)) => among_digits(emitted, sum),
+            _ => None,
+        };
+    NpLevel {
+        level,
+        digit_confidence_among_digits,
+        accepted_by,
+        observation,
+    }
 }
 
-fn level_of(observation: &Observation, config: &NpLevelConfig) -> Level {
+/// The digit classes' sum at the text's last character, the digit of `Lv.N`; `None` when the list
+/// does not have one value per character (fails closed, as [`Observation::digit_confidence`]).
+fn digit_sum(observation: &Observation) -> Option<f32> {
+    if observation.char_digit_sums.len() == observation.text.chars().count() {
+        observation.char_digit_sums.last().copied()
+    } else {
+        None
+    }
+}
+
+/// One pass of the rules: with `recovery`, the among-digits rule takes the digit floor's place.
+fn level_of(
+    observation: &Observation,
+    config: &NpLevelConfig,
+    recovery: Option<&AmongDigitsRule>,
+) -> Level {
     if !config.crop_bounds.contains(observation.crop_size) {
         return Level::Unknown(Reason::CropSize);
     }
@@ -246,9 +310,15 @@ fn level_of(observation: &Observation, config: &NpLevelConfig) -> Level {
     if !(MIN_LEVEL..=MAX_LEVEL).contains(&digit) {
         return Level::Unknown(Reason::Range);
     }
-    let digit_confident = observation
-        .digit_confidence
-        .is_some_and(|confidence| confidence >= config.min_digit_confidence);
+    let digit_confident = match recovery {
+        None => observation
+            .digit_confidence
+            .is_some_and(|confidence| confidence >= config.min_digit_confidence),
+        Some(rule) => match (observation.digit_confidence, digit_sum(observation)) {
+            (Some(emitted), Some(sum)) => rule.accepts_digit(emitted, sum),
+            _ => false,
+        },
+    };
     if !digit_confident {
         return Level::Unknown(Reason::LowConfidence);
     }

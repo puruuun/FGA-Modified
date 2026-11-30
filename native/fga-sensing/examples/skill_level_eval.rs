@@ -7,10 +7,14 @@
 //!
 //! `index.tsv` has a header and the columns `path set crop server truth`, `crop` being a
 //! `Crop::name`. The crops are local research data (docs/qa/skill-level-engine.md says how they
-//! were made), never committed.
+//! were made), never committed. Each crop is also decided with the floors alone (the among-digits
+//! rule off); both tables and every crop whose result the rule changed are printed.
 
 #[path = "../tests/support/samples.rs"]
 mod samples;
+
+#[path = "../tests/support/before_after.rs"]
+mod before_after;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -73,17 +77,23 @@ fn run(model: &Path, index: &Path, output: &Path) -> Result<(), String> {
     println!("config: {config:?}, model width {}", recognizer.min_width());
 
     let mut tsv = String::from(
-        "path\tset\tcrop\tserver\ttruth\ttext\tconfidence\tdigit\tchars\tlevel\treason\tresult\tms\n",
+        "path\tset\tcrop\tserver\ttruth\ttext\tconfidence\tdigit\tchars\tlevel\treason\tresult\tms\tamong\trule\tfloors\n",
     );
     let mut tallies: BTreeMap<(String, &'static str, String), Tally> = BTreeMap::new();
     let mut details = Vec::new();
     let mut times = Vec::new();
+    let floors_config = SkillLevelConfig {
+        among_digits: None,
+        ..config.clone()
+    };
+    let mut comparison = before_after::BeforeAfter::default();
     for row in &rows {
         let image = samples::load_gray(&row.path)?;
         let started = Instant::now();
         let seen =
             observe_with(&mut recognizer, row.crop, &config, &image).map_err(|e| e.to_string())?;
         times.push(started.elapsed().as_secs_f64() * 1000.0);
+        let floors = decide(seen.clone(), row.crop, &floors_config);
         let read = decide(seen, row.crop, &config);
         let tally = tallies
             .entry((row.set.clone(), row.crop.name(), row.server.clone()))
@@ -107,6 +117,25 @@ fn run(model: &Path, index: &Path, output: &Path) -> Result<(), String> {
             }
         };
         let o = &read.observation;
+        let floors_result = match floors.level {
+            Level::Value(v) if v == row.truth => "right",
+            Level::Value(_) => "WRONG",
+            Level::Unknown(_) => "unknown",
+        };
+        comparison.add(&row.set, floors_result, result, || {
+            format!(
+                "{} [{} {}] truth {} text {:?} conf {:.5} digit {:?} among {:?} rule {:?}",
+                row.path.display(),
+                row.crop.name(),
+                row.server,
+                row.truth,
+                o.text,
+                o.confidence,
+                read.digit_confidence,
+                read.digit_confidence_among_digits,
+                read.accepted_by.map(|a| a.name())
+            )
+        });
         if result != "right" {
             details.push(format!(
                 "  {result} {} [{} {} {}] truth {} text {:?} conf {:.5} digit {:?} reason {:?}",
@@ -128,7 +157,7 @@ fn run(model: &Path, index: &Path, output: &Path) -> Result<(), String> {
             .collect();
         let _ = writeln!(
             tsv,
-            "{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{}\t{}\t{}\t{}\t{}\t{:.2}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{}\t{}\t{}\t{}\t{}\t{:.2}\t{}\t{}\t{}",
             row.path.display(),
             row.set,
             row.crop.name(),
@@ -144,10 +173,15 @@ fn run(model: &Path, index: &Path, output: &Path) -> Result<(), String> {
                 .map_or_else(String::new, |v| v.to_string()),
             read.level.reason().map_or("", |r| r.name()),
             result,
-            times.last().copied().unwrap_or_default()
+            times.last().copied().unwrap_or_default(),
+            read.digit_confidence_among_digits
+                .map_or_else(String::new, |d| format!("{d:.4}")),
+            read.accepted_by.map_or("", |a| a.name()),
+            floors_result,
         );
     }
     std::fs::write(output, tsv).map_err(|e| format!("{}: {e}", output.display()))?;
+    comparison.print();
 
     println!(
         "set / crop / server: right unknown WRONG | min digit conf of right reads | unknown reasons"

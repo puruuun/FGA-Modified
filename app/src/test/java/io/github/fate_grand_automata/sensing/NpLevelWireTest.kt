@@ -12,14 +12,17 @@ import kotlin.time.Duration.Companion.milliseconds
 class NpLevelWireTest {
     companion object {
         /** np_wire.rs `golden_level_reply`. */
-        val GOLDEN_NP_LEVEL = intArrayOf(0x464E4C31, 0, 5, 0, 0x3F400000, 0x3F000000, 1234, 0, 4, 76, 118, 46, 53)
+        val GOLDEN_NP_LEVEL = intArrayOf(0x464E4C31, 0, 5, 0, 0x3F400000, 0x3F000000, 1234, 0, 0x3F800000, 4, 76, 118, 46, 53)
 
         /** np_wire.rs `golden_unknown_reply`. */
-        val GOLDEN_NP_UNKNOWN = intArrayOf(0x464E4C31, 0, -1, 4, 0x3F400000, 0x3F000000, 7, 0, 4, 76, 86, 46, 54)
+        val GOLDEN_NP_UNKNOWN = intArrayOf(0x464E4C31, 0, -1, 4, 0x3F400000, 0x3F000000, 7, 0, 0x3F800000, 4, 76, 86, 46, 54)
+
+        /** np_wire.rs `golden_among_digits_reply`: `Lv.4`, accepted by the among-digits rule. */
+        val GOLDEN_NP_AMONG_DIGITS = intArrayOf(0x464E4C31, 0, 4, 0, 0x3F400000, 0x3F000000, 9, 1, 0x3F800000, 4, 76, 118, 46, 52)
 
         fun reply(level: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray =
-            intArrayOf(NpLevelWire.MAGIC, status, level, reason, Float.NaN.toRawBits(), Float.NaN.toRawBits(), 0, flags, text.length) +
-                text.map { it.code }.toIntArray()
+            intArrayOf(NpLevelWire.MAGIC, status, level, reason, Float.NaN.toRawBits(), Float.NaN.toRawBits(), 0, flags,
+                Float.NaN.toRawBits(), text.length) + text.map { it.code }.toIntArray()
     }
 
     private fun isEngineError(reply: IntArray?) =
@@ -34,6 +37,22 @@ class NpLevelWireTest {
         assertEquals(1234.microseconds, read.engineTime)
         assertEquals(2.milliseconds, read.duration)
         assertNull(read.detail)
+        assertEquals(1f, read.digitConfidenceAmongDigits)
+        assertEquals(false, read.acceptedAmongDigits)
+    }
+
+    @Test fun `the among-digits flag rides only on a level with its confidence`() {
+        val read = NpLevelWire.decode(GOLDEN_NP_AMONG_DIGITS, 0.milliseconds)
+        assertEquals(EngineNpField.Level(4), read.field)
+        assertEquals(true, read.acceptedAmongDigits)
+        assertEquals(1f, read.digitConfidenceAmongDigits)
+        for (bits in listOf(Float.NaN, Float.POSITIVE_INFINITY).map { it.toRawBits() }) {
+            isEngineError(GOLDEN_NP_AMONG_DIGITS.copyOf().also { it[8] = bits })
+        }
+        isEngineError(GOLDEN_NP_UNKNOWN.copyOf().also { it[NpLevelWire.FLAGS_INDEX] = NpLevelWire.FLAG_AMONG_DIGITS })
+        for (flags in listOf(2, 3, -1, Int.MIN_VALUE)) {
+            isEngineError(GOLDEN_NP_LEVEL.copyOf().also { it[NpLevelWire.FLAGS_INDEX] = flags })
+        }
     }
 
     @Test fun `the golden unknown reply decodes as range with its text`() {
@@ -51,7 +70,7 @@ class NpLevelWireTest {
     @Test fun `anything off the layout is an engine error, never a level`() {
         isEngineError(null)
         isEngineError(IntArray(0))
-        isEngineError(GOLDEN_NP_LEVEL.copyOf(8))
+        isEngineError(GOLDEN_NP_LEVEL.copyOf(9))
         // A score reply is not an NP level reply.
         isEngineError(ScoreWireTest.GOLDEN_COMPOUND)
         isEngineError(GOLDEN_NP_LEVEL.copyOf().also { it[0] = ScoreWire.MAGIC })
@@ -61,11 +80,12 @@ class NpLevelWireTest {
         isEngineError(reply(-1, 0))
         isEngineError(reply(-1, 6))
         isEngineError(reply(-1, 3, status = 2))
+        // The among-digits flag without the confidence it is sent with.
         isEngineError(reply(5, 0, flags = 1))
         isEngineError(GOLDEN_NP_LEVEL.copyOf().also { it[6] = -1 })
-        isEngineError(GOLDEN_NP_LEVEL.copyOf().also { it[8] = 5 })
+        isEngineError(GOLDEN_NP_LEVEL.copyOf().also { it[9] = 5 })
         isEngineError(GOLDEN_NP_LEVEL + 0)
-        isEngineError(GOLDEN_NP_LEVEL.copyOf().also { it[9] = 0xD800 })
+        isEngineError(GOLDEN_NP_LEVEL.copyOf().also { it[10] = 0xD800 })
     }
 
     @Test fun `a skill level reply is an engine error for the NP level parser`() {
@@ -104,7 +124,7 @@ class NpLevelWireTest {
         assertNull(read.digitConfidence)
     }
 
-    /** native/fga-ffi/src/score_engine/wire-codes.txt (kinds np_reason and np_layout), which np_wire.rs's test reads too. */
+    /** native/fga-ffi/src/score_engine/wire-codes.txt (kinds np_reason, np_layout and np_flag), which np_wire.rs's test reads too. */
     @Test fun `codes match the table shared with np_wire_rs`() {
         val table = repoInput("fga.scoreWireCodes").readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }
@@ -125,6 +145,8 @@ class NpLevelWireTest {
             mapOf("magic" to NpLevelWire.MAGIC, "header_len" to NpLevelWire.HEADER_LEN, "flags_index" to NpLevelWire.FLAGS_INDEX),
             layout,
         )
+        val flags = table.filter { it[0] == "np_flag" }.associate { it[1] to number(it[2]) }
+        assertEquals(mapOf("among_digits" to NpLevelWire.FLAG_AMONG_DIGITS), flags)
         assertEquals(NpLevelWire.MAGIC, GOLDEN_NP_LEVEL[0])
     }
 }

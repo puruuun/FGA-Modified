@@ -22,6 +22,9 @@ struct Scripted {
     characters: CharacterList,
     script: Vec<(char, f32)>,
     runs: usize,
+    /// The rest of each character's step goes to the blank instead of being spread over every
+    /// class, as on the real crops whose weak digit had lost its probability to the blank.
+    rest_on_blank: bool,
 }
 
 impl Scripted {
@@ -30,6 +33,14 @@ impl Scripted {
             characters: CharacterList::from_metadata(MODEL_CHARACTERS).unwrap(),
             script,
             runs: 0,
+            rest_on_blank: false,
+        }
+    }
+
+    fn on_blank(script: Vec<(char, f32)>) -> Self {
+        Self {
+            rest_on_blank: true,
+            ..Self::new(script)
         }
     }
 
@@ -56,7 +67,11 @@ impl Backend for Scripted {
             let row = &mut data[step * classes..(step + 1) * classes];
             match (step % 2, self.script.get(step / 2)) {
                 (0, Some(&(c, p))) => {
-                    row.fill((1.0 - p) / (classes - 1) as f32);
+                    if self.rest_on_blank {
+                        row[0] = 1.0 - p;
+                    } else {
+                        row.fill((1.0 - p) / (classes - 1) as f32);
+                    }
                     row[class_of(c)] = p;
                 }
                 _ => row[0] = 1.0,
@@ -281,4 +296,19 @@ fn reason_names_are_distinct() {
         reasons,
         vec!["blank", "low_confidence", "format", "range", "crop_size"]
     );
+}
+
+#[test]
+fn a_weak_digit_is_refused_even_when_its_rest_went_to_the_blank() {
+    // The among-digits rule of the bond, NP level and skill level readers is not used here: crops
+    // without a banner are told apart by the digit's own confidence, and the rule read 4 of them
+    // as turns in the research (docs/qa/engine-digit-recovery.md).
+    let read = read_with(
+        &mut recognizer(Scripted::on_blank(vec![('3', 0.7)])),
+        &NpTurnsConfig::default(),
+        &textured(KR.0, KR.1),
+    )
+    .unwrap();
+    assert_eq!(read.observation.text, "3");
+    assert_eq!(read.turns, Turns::Unknown(Reason::LowConfidence));
 }

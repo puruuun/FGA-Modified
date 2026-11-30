@@ -10,6 +10,7 @@
 use crate::Error;
 use crate::backend::Backend;
 use crate::image::GrayImage;
+use crate::readers::among_digits::{Acceptance, AmongDigitsRule, weakest_among_digits};
 use crate::readers::support_score::is_featureless;
 use crate::recognizer::Recognizer;
 
@@ -150,6 +151,9 @@ pub struct SkillLevelConfig {
     /// Reads the four dialog crops with the recogniser restricted to [`DIALOG_CHARACTERS`]; the panel
     /// is always read free, since `Lv.` and `/10` are part of its grammar.
     pub dialog_digits_only: bool,
+    /// The second chance for a crop refused for low confidence (see [`decide`]); `None` turns it
+    /// off, for the measurement of the floors alone.
+    pub among_digits: Option<AmongDigitsRule>,
 }
 
 /// The only characters a dialog crop holds.
@@ -167,6 +171,10 @@ impl Default for SkillLevelConfig {
             // a next of 10, which needs a true next of 1, and a next of 1 cannot occur. Research with
             // the digit set: 1,341 of 1,342 right, 1 unknown, 0 wrong.
             dialog_digits_only: true,
+            // Owner, 2026-12-01: the engine must read alone. No real crop needed it; it recovered
+            // synthetic crops refused for a weak digit and added no wrong level
+            // (docs/qa/engine-digit-recovery.md).
+            among_digits: Some(AmongDigitsRule::default()),
         }
     }
 }
@@ -185,6 +193,9 @@ pub struct Observation {
     pub confidence: f64,
     /// One confidence per character of `text`, in order.
     pub char_confidences: Vec<f32>,
+    /// One value per character of `text`: the summed probability of the digit classes at its step
+    /// ([`crate::ctc::Decoded::char_digit_sums`]).
+    pub char_digit_sums: Vec<f32>,
     pub crop_size: (usize, usize),
     /// No texture anywhere in the crop: whatever the model read is noise.
     pub featureless: bool,
@@ -196,6 +207,10 @@ pub struct SkillLevel {
     /// The weakest confidence of the level's digits; `None` when the text has no level digits that
     /// could be checked.
     pub digit_confidence: Option<f32>,
+    /// The weakest of the same digits' confidences among the digit classes; `None` as above.
+    pub digit_confidence_among_digits: Option<f32>,
+    /// Which rule accepted the level; `None` for unknown.
+    pub accepted_by: Option<Acceptance>,
     pub observation: Observation,
 }
 
@@ -252,21 +267,27 @@ pub fn observe_with<B: Backend>(
     image: &GrayImage,
 ) -> Result<Observation, Error> {
     let crop_size = (image.width(), image.height());
-    let (text, confidence, char_confidences) = if config.fits(crop, crop_size) {
+    let (text, confidence, char_confidences, char_digit_sums) = if config.fits(crop, crop_size) {
         let allowed = if config.dialog_digits_only && !crop.is_panel() {
             Some(recognizer.allowed_set(DIALOG_CHARACTERS)?)
         } else {
             None
         };
         let decoded = recognizer.recognize(image, allowed.as_ref())?;
-        (decoded.text, decoded.confidence, decoded.char_confidences)
+        (
+            decoded.text,
+            decoded.confidence,
+            decoded.char_confidences,
+            decoded.char_digit_sums,
+        )
     } else {
-        (String::new(), 0.0, Vec::new())
+        (String::new(), 0.0, Vec::new(), Vec::new())
     };
     Ok(Observation {
         text,
         confidence,
         char_confidences,
+        char_digit_sums,
         crop_size,
         featureless: is_featureless(image),
     })
@@ -285,31 +306,73 @@ pub fn read_with<B: Backend>(
 /// Applies the rules in a fixed order: size, blank, panel text confidence, format, range, digit
 /// confidence. No lookalike is corrected; only the recogniser's characters on the dialog are
 /// restricted ([`SkillLevelConfig::dialog_digits_only`]).
+///
+/// A crop these rules refuse for low confidence, and only for that, is checked once more with
+/// [`SkillLevelConfig::among_digits`]: the same rules in the same order, the panel's text floor
+/// included, except that every level digit must pass the among-digits rule in place of the digit
+/// floor. The reason of a refused crop is the first pass's.
 pub fn decide(observation: Observation, crop: Crop, config: &SkillLevelConfig) -> SkillLevel {
-    let (level, digit_confidence) = level_of(&observation, crop, config);
+    let floors = level_of(&observation, crop, config, None);
+    let (step, accepted_by) = match (floors.level, config.among_digits.as_ref()) {
+        (Level::Unknown(Reason::LowConfidence), Some(rule)) => {
+            let second = level_of(&observation, crop, config, Some(rule));
+            if matches!(second.level, Level::Value(_)) {
+                (second, Some(Acceptance::AmongDigits))
+            } else {
+                let step = Step {
+                    level: floors.level,
+                    digit_confidence: floors.digit_confidence.or(second.digit_confidence),
+                    among_digits: floors.among_digits.or(second.among_digits),
+                };
+                (step, None)
+            }
+        }
+        (Level::Unknown(_), _) => (floors, None),
+        _ => (floors, Some(Acceptance::Floor)),
+    };
     SkillLevel {
-        level,
-        digit_confidence,
+        level: step.level,
+        digit_confidence: step.digit_confidence,
+        digit_confidence_among_digits: step.among_digits,
+        accepted_by,
         observation,
     }
 }
 
+struct Step {
+    level: Level,
+    digit_confidence: Option<f32>,
+    among_digits: Option<f32>,
+}
+
+impl Step {
+    fn unknown(reason: Reason) -> Self {
+        Self {
+            level: Level::Unknown(reason),
+            digit_confidence: None,
+            among_digits: None,
+        }
+    }
+}
+
+/// One pass of the rules: with `recovery`, the among-digits rule takes the digit floor's place.
 fn level_of(
     observation: &Observation,
     crop: Crop,
     config: &SkillLevelConfig,
-) -> (Level, Option<f32>) {
+    recovery: Option<&AmongDigitsRule>,
+) -> Step {
     if !config.fits(crop, observation.crop_size) {
-        return (Level::Unknown(Reason::CropSize), None);
+        return Step::unknown(Reason::CropSize);
     }
     if observation.text.is_empty() || observation.featureless {
-        return (Level::Unknown(Reason::Blank), None);
+        return Step::unknown(Reason::Blank);
     }
     if crop.is_panel() {
         // Written so that a NaN confidence fails.
         let text_confident = observation.confidence >= config.min_panel_confidence;
         if !text_confident {
-            return (Level::Unknown(Reason::LowConfidence), None);
+            return Step::unknown(Reason::LowConfidence);
         }
     }
     let parsed = if crop.is_panel() {
@@ -318,17 +381,37 @@ fn level_of(
         parse_dialog(&observation.text)
     };
     let Some((value, digits)) = parsed else {
-        return (Level::Unknown(Reason::Format), None);
+        return Step::unknown(Reason::Format);
     };
     if !crop.levels().contains(&value) {
-        return (Level::Unknown(Reason::Range), None);
+        return Step::unknown(Reason::Range);
     }
     let weakest = digit_confidence(&observation.text, &observation.char_confidences, &digits);
-    let digits_confident = weakest.is_some_and(|c| c >= config.min_digit_confidence);
-    if !digits_confident {
-        return (Level::Unknown(Reason::LowConfidence), weakest);
+    let among = weakest_among_digits(
+        &observation.text,
+        &observation.char_confidences,
+        &observation.char_digit_sums,
+        &digits,
+    );
+    let digits_confident = match recovery {
+        None => weakest.is_some_and(|c| c >= config.min_digit_confidence),
+        Some(rule) => rule.accepts(
+            &observation.text,
+            &observation.char_confidences,
+            &observation.char_digit_sums,
+            &digits,
+        ),
+    };
+    let level = if digits_confident {
+        Level::Value(value)
+    } else {
+        Level::Unknown(Reason::LowConfidence)
+    };
+    Step {
+        level,
+        digit_confidence: weakest,
+        among_digits: among,
     }
-    (Level::Value(value), weakest)
 }
 
 /// The weakest confidence of the characters at `digits`, or `None` when the confidence list does

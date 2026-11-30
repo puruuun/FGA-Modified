@@ -2,9 +2,10 @@
 //! of the committed PNG bond frames (docs/reference-images, the `bond` device-QA cases, KR and JP;
 //! the WebP wide frame is left out, since the test decodes PNG only), cut
 //! where the app cuts them (`BondLocations` at 720p), read through the same loaded engine as the
-//! support reads. Every crop the measurement read right must read right again; the one it left
-//! unknown here (the KR level 7 at digit 0.879) must give no other value. Needs
-//! only `FGA_OCR_MODEL`; without it the test says so and returns.
+//! support reads. Every crop must read right: all of them with every digit at 0.90 or more, except
+//! the KR level 7 (digit 0.879, the rest of its step on the blank), which only the among-digits
+//! rule accepts (docs/qa/engine-digit-recovery.md). Needs only `FGA_OCR_MODEL`; without it the
+//! test says so and returns.
 //!
 //! One test only: the loaded engine is process-wide state.
 
@@ -21,7 +22,7 @@ mod model {
     use fga_sensing::readers::bond::Crop as BondCrop;
 
     /// A committed frame (720 tall), the crop kind, where the app cuts it at 720p, and what it shows
-    /// (a gain's base and bonus, or a level and -1); `None` for the crops the measurement left unknown.
+    /// (a gain's base and bonus, or a level and -1); `None` for a crop that must give no value.
     type Case = (&'static str, BondCrop, usize, usize, Option<(i32, i32)>);
 
     const CROPS: [Case; 59] = [
@@ -403,7 +404,7 @@ mod model {
             488,
             Some((1318, 1079)),
         ),
-        ("Kr/bond-kr7.png", BondCrop::Level, 1069, 377, None),
+        ("Kr/bond-kr7.png", BondCrop::Level, 1069, 377, Some((7, -1))),
         (
             "Kr/bond-kr10.png",
             BondCrop::Level,
@@ -486,6 +487,7 @@ mod model {
         assert!(loaded.starts_with("OK: "), "{loaded}");
 
         let mut right = 0;
+        let mut among_digits = Vec::new();
         for (file, crop, x, y, value) in CROPS {
             let pixels = cut(file, crop, x, y);
             let (w, h) = crop.size();
@@ -509,7 +511,18 @@ mod model {
                         text(&reply)
                     );
                     let digit = f32::from_bits(reply[6] as u32);
-                    assert!(digit >= 0.90, "{file} {crop:?}: digit {digit}");
+                    let share = f32::from_bits(reply[9] as u32);
+                    match reply[bond_wire::FLAGS_INDEX] {
+                        0 => assert!(digit >= 0.90, "{file} {crop:?}: digit {digit}"),
+                        bond_wire::FLAG_AMONG_DIGITS => {
+                            assert!(
+                                digit >= 0.5 && share >= 0.95,
+                                "{file} {crop:?}: digit {digit} among digits {share}"
+                            );
+                            among_digits.push(file);
+                        }
+                        flags => panic!("{file} {crop:?}: flags {flags}"),
+                    }
                     right += 1;
                 }
                 None => {
@@ -523,6 +536,8 @@ mod model {
                 }
             }
         }
+
+        assert_eq!(among_digits, ["Kr/bond-kr7.png"]);
 
         // A gain crop given as a level is refused by its size, and the same slot still reads an NP
         // turns crop: one model serves all the readers.
@@ -538,8 +553,9 @@ mod model {
 
         assert_eq!(unload_entry(), CODE_YES);
         println!(
-            "bond model test: {right} of {} crops read right, the others unknown",
-            CROPS.len()
+            "bond model test: {right} of {} crops read right, {} by the among-digits rule",
+            CROPS.len(),
+            among_digits.len()
         );
     }
 }

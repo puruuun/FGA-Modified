@@ -64,6 +64,8 @@ internal class SkillEngineCase(private val api: FixtureApi) {
                     .put("text", read.text)
                     .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
                     .put("digitConfidence", read.digitConfidence?.toDouble() ?: JSONObject.NULL)
+                    .put("digitConfidenceAmongDigits", read.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL)
+                    .put("acceptedAmongDigits", read.acceptedAmongDigits)
                     .put("detail", read.detail ?: JSONObject.NULL)
                     .put("answeredBy", if (read.field.levelOrNull != null) "engine" else "kotlin")
             }))

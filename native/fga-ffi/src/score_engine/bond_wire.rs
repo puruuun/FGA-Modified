@@ -12,14 +12,17 @@
 //! | 5 | text confidence as `f32` bits, NaN when there is none |
 //! | 6 | the weakest digit's confidence as `f32` bits, NaN when there is none |
 //! | 7 | microseconds inside Rust, saturated at `i32::MAX` |
-//! | 8 | flags; none is defined yet, so always 0 and the Kotlin parser refuses any other |
-//! | 9 | n, the number of code points that follow |
-//! | 10.. | the recognised text, or the error message, as Unicode code points |
+//! | 8 | flags: [`FLAG_AMONG_DIGITS`] or 0; the Kotlin parser refuses any other bit |
+//! | 9 | the weakest digit's confidence among the digit classes as `f32` bits, NaN when there is none |
+//! | 10 | n, the number of code points that follow |
+//! | 11.. | the recognised text, or the error message, as Unicode code points |
 //!
 //! The request names its crop kind by a code ([`crop_code`]). The value and its reason travel
 //! separately, so an unknown can never read as a value. The codes are the `bond_reason`,
-//! `bond_layout` and `bond_crop` lines of `wire-codes.txt`, which the tests on both sides read.
+//! `bond_layout`, `bond_flag` and `bond_crop` lines of `wire-codes.txt`, which the tests on both
+//! sides read.
 
+use fga_sensing::readers::among_digits::Acceptance;
 use fga_sensing::readers::bond::{BondRead, Crop, Reason, Value};
 
 use super::wire::{MAX_ERROR_CHARS, NO_REASON, NO_VALUE, STATUS_ERROR, STATUS_READ};
@@ -27,8 +30,10 @@ use super::wire::{float_bits, push_text};
 
 /// `FBD1`.
 pub const MAGIC: i32 = 0x4642_4431;
-pub const HEADER_LEN: usize = 10;
+pub const HEADER_LEN: usize = 11;
 pub const FLAGS_INDEX: usize = 8;
+/// The value was accepted by the among-digits rule after the floors refused it.
+pub const FLAG_AMONG_DIGITS: i32 = 1;
 /// A gain line holds at most a few dozen characters; a longer text is a misread whose tail the log
 /// does not need.
 pub const MAX_TEXT_CHARS: usize = 48;
@@ -78,10 +83,18 @@ pub fn encode_read(read: &BondRead, micros: u128) -> Vec<i32> {
         float_bits(Some(observation.confidence)),
         float_bits(read.digit_confidence.map(f64::from)),
         i32::try_from(micros).unwrap_or(i32::MAX),
-        0,
+        flags(read),
+        float_bits(read.digit_confidence_among_digits.map(f64::from)),
     ]);
     push_text(&mut out, &observation.text, MAX_TEXT_CHARS);
     out
+}
+
+fn flags(read: &BondRead) -> i32 {
+    match read.accepted_by {
+        Some(Acceptance::AmongDigits) => FLAG_AMONG_DIGITS,
+        Some(Acceptance::Floor) | None => 0,
+    }
 }
 
 /// Unknown for `reason` without a model run: a crop of a size the app does not cut never
@@ -97,6 +110,7 @@ pub fn encode_unknown(reason: Reason) -> Vec<i32> {
         float_bits(None),
         0,
         0,
+        float_bits(None),
     ];
     push_text(&mut out, "", MAX_TEXT_CHARS);
     out
@@ -113,6 +127,7 @@ pub fn encode_error(message: &str) -> Vec<i32> {
         float_bits(None),
         0,
         0,
+        float_bits(None),
     ];
     push_text(&mut out, message, MAX_ERROR_CHARS);
     out
@@ -135,10 +150,16 @@ mod tests {
         BondRead {
             value,
             digit_confidence: if text.is_empty() { None } else { Some(0.5) },
+            digit_confidence_among_digits: if text.is_empty() { None } else { Some(1.0) },
+            accepted_by: match value {
+                Value::Unknown(_) => None,
+                _ => Some(Acceptance::Floor),
+            },
             observation: Observation {
                 text: text.to_owned(),
                 confidence: 0.75,
                 char_confidences: text.chars().map(|_| 0.5).collect(),
+                char_digit_sums: text.chars().map(|_| 0.5).collect(),
                 crop_size: (215, 38),
                 featureless: false,
                 ink_runs: Vec::new(),
@@ -176,6 +197,7 @@ mod tests {
             0x3F00_0000,
             1234,
             0,
+            0x3F80_0000,
             14,
         ];
         expected.extend("+1,830(+1,976)".chars().map(|c| c as i32));
@@ -198,6 +220,7 @@ mod tests {
                 0x3F00_0000,
                 3,
                 0,
+                0x3F80_0000,
                 2,
                 49,
                 50
@@ -221,12 +244,59 @@ mod tests {
                 0x3F00_0000,
                 7,
                 0,
+                0x3F80_0000,
                 3,
                 43,
                 50,
                 53
             ]
         );
+    }
+
+    /// Also decoded in the Kotlin wire test (`GOLDEN_BOND_AMONG_DIGITS`).
+    #[test]
+    fn golden_among_digits_reply() {
+        let mut level = read(Value::Level(7), "7");
+        level.accepted_by = Some(Acceptance::AmongDigits);
+        let wire = encode_read(&level, 9);
+        assert_eq!(
+            wire,
+            vec![
+                MAGIC,
+                0,
+                7,
+                -1,
+                0,
+                0x3F40_0000,
+                0x3F00_0000,
+                9,
+                FLAG_AMONG_DIGITS,
+                0x3F80_0000,
+                1,
+                55
+            ]
+        );
+        assert_eq!(FLAG_AMONG_DIGITS, 1);
+    }
+
+    #[test]
+    fn only_the_among_digits_rule_sets_the_flag() {
+        for (accepted_by, flag) in [
+            (Some(Acceptance::Floor), 0),
+            (Some(Acceptance::AmongDigits), FLAG_AMONG_DIGITS),
+        ] {
+            let mut gain = read(Value::Gain { base: 25, bonus: 6 }, "+25(+6)");
+            gain.accepted_by = accepted_by;
+            assert_eq!(encode_read(&gain, 0)[FLAGS_INDEX], flag);
+        }
+        for wire in [
+            encode_unknown(Reason::CropSize),
+            encode_error("no"),
+            encode_read(&read(Value::Unknown(Reason::LowConfidence), "+25(+6)"), 0),
+        ] {
+            assert_eq!(wire[FLAGS_INDEX], 0);
+        }
+        assert!(f32::from_bits(encode_unknown(Reason::CropSize)[9] as u32).is_nan());
     }
 
     fn every_reason() -> Vec<Reason> {
@@ -260,6 +330,7 @@ mod tests {
         let table = include_str!("wire-codes.txt");
         let mut reasons = Vec::new();
         let mut layout = Vec::new();
+        let mut flags = Vec::new();
         let mut crops = Vec::new();
         for line in table
             .lines()
@@ -274,6 +345,7 @@ mod tests {
             let target = match fields[0] {
                 "bond_reason" => &mut reasons,
                 "bond_layout" => &mut layout,
+                "bond_flag" => &mut flags,
                 "bond_crop" => &mut crops,
                 _ => continue,
             };
@@ -299,6 +371,7 @@ mod tests {
                 ("flags_index".to_owned(), FLAGS_INDEX as i32),
             ]
         );
+        assert_eq!(flags, vec![("among_digits".to_owned(), FLAG_AMONG_DIGITS)]);
         for other in [
             super::super::wire::MAGIC,
             super::super::np_wire::MAGIC,
@@ -335,7 +408,7 @@ mod tests {
     fn text_is_bounded_and_micros_saturate() {
         let long = "9".repeat(100);
         let wire = encode_read(&read(Value::Unknown(Reason::Format), &long), u128::MAX);
-        assert_eq!(wire[9], MAX_TEXT_CHARS as i32);
+        assert_eq!(wire[10], MAX_TEXT_CHARS as i32);
         assert_eq!(wire.len(), HEADER_LEN + MAX_TEXT_CHARS);
         assert_eq!(wire[7], i32::MAX);
     }

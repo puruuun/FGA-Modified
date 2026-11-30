@@ -262,12 +262,12 @@ class SupportNpLevelEngineFirstTest {
             "\"rowY1440\":408", "\"path\":\"fast\"", "\"score\":0.95", "\"template\":\"Kr/support_np_lv\"",
             "\"how\":\"fast\"", "\"digitWidth1440\":38", "\"cut\":\"ok\"", "\"cropSize\":[52,28]",
             "\"level\":3,\"reason\":null,\"text\":\"Lv.3\"", "\"digitConfidence\":0.999",
-            "\"tesseract\":null", "\"answeredBy\":\"engine\"",
+            "\"tesseract\":null", "\"answeredBy\":\"engine\"", "\"rule\":\"floor\"",
         )) assertTrue(key in engineJson, "$key in $engineJson")
         val kotlinJson = diagnostics.records[1].third
         for (key in listOf(
             "\"reason\":\"Format\"", "\"text\":\"Lo.1\"", "\"tesseract\":[{\"text\":\"Lv.5\\n\",\"confidence\":90}]",
-            "\"answeredBy\":\"kotlin\"", "\"level\":5",
+            "\"answeredBy\":\"kotlin\"", "\"level\":5", "\"rule\":null",
         )) assertTrue(key in kotlinJson, "$key in $kotlinJson")
         // The reader owns the copies it saved and closes each once; the screenshot crop is closed as before.
         assertThat(copies.size).isEqualTo(2)

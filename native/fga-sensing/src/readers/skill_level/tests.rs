@@ -27,6 +27,9 @@ struct Scripted {
     characters: CharacterList,
     script: Vec<(char, f32)>,
     runs: usize,
+    /// The rest of each character's step goes to the blank instead of being spread over every
+    /// class, as on the real crops whose weak digit had lost its probability to the blank.
+    rest_on_blank: bool,
 }
 
 impl Scripted {
@@ -35,6 +38,14 @@ impl Scripted {
             characters: CharacterList::from_metadata(CHARACTERS).unwrap(),
             script,
             runs: 0,
+            rest_on_blank: false,
+        }
+    }
+
+    fn on_blank(script: Vec<(char, f32)>) -> Self {
+        Self {
+            rest_on_blank: true,
+            ..Self::new(script)
         }
     }
 
@@ -61,7 +72,11 @@ impl Backend for Scripted {
             let row = &mut data[step * classes..(step + 1) * classes];
             match (step % 2, self.script.get(step / 2)) {
                 (0, Some(&(c, p))) => {
-                    row.fill((1.0 - p) / (classes - 1) as f32);
+                    if self.rest_on_blank {
+                        row[0] = 1.0 - p;
+                    } else {
+                        row.fill((1.0 - p) / (classes - 1) as f32);
+                    }
                     row[class_of(c)] = p;
                 }
                 _ => row[0] = 1.0,
@@ -92,6 +107,8 @@ fn observation(crop: Crop, text: &str, confidence: f32) -> Observation {
         text: text.to_owned(),
         confidence: f64::from(confidence),
         char_confidences: text.chars().map(|_| confidence).collect(),
+        // All of each step on the digit classes: the among-digits rule sees what the floor sees.
+        char_digit_sums: text.chars().map(|_| 1.0).collect(),
         crop_size: crop.size(),
         featureless: false,
     }
@@ -433,6 +450,10 @@ fn the_defaults_are_pinned() {
             min_panel_confidence: 0.85,
             size_slack: 1,
             dialog_digits_only: true,
+            among_digits: Some(crate::readers::among_digits::AmongDigitsRule {
+                min_among_digits: 0.95,
+                min_emitted: 0.5,
+            }),
         }
     );
 }
@@ -516,4 +537,144 @@ fn the_panel_is_read_free_whatever_the_dialog_setting() {
     )
     .unwrap();
     assert_eq!(read.level, Level::Value(4));
+}
+
+// The among-digits rule (crate::readers::among_digits).
+
+use crate::readers::among_digits::Acceptance;
+
+/// Strong characters, with the characters at `weak` given their own confidence and digit-class
+/// sum; the others' sums are 1 for a digit and 0 otherwise.
+fn weak_digits(crop: Crop, text: &str, weak: &[usize], digit: (f32, f32)) -> Observation {
+    let mut seen = observation(crop, text, 0.99);
+    for (i, c) in text.chars().enumerate() {
+        seen.char_digit_sums[i] = if c.is_ascii_digit() { 0.99 } else { 0.0 };
+    }
+    for &i in weak {
+        seen.char_confidences[i] = digit.0;
+        seen.char_digit_sums[i] = digit.1;
+    }
+    seen
+}
+
+#[test]
+fn a_level_refused_for_a_digit_whose_rest_went_to_the_blank_is_read() {
+    let config = SkillLevelConfig::default();
+    for (crop, text, weak, value) in [
+        (Crop::SkillCurrent, "7", vec![0], 7),
+        (Crop::AppendNext, "8", vec![0], 8),
+        (Crop::SkillNext, "10", vec![0, 1], 10),
+        (Crop::SkillPanel, "Lv.7/10", vec![3], 7),
+        (Crop::SkillPanel, "Lv.10/10", vec![3, 4], 10),
+    ] {
+        let read = decide(weak_digits(crop, text, &weak, (0.7, 0.7)), crop, &config);
+        assert_eq!(read.level, Level::Value(value), "{text}");
+        assert_eq!(read.accepted_by, Some(Acceptance::AmongDigits), "{text}");
+        assert_eq!(read.digit_confidence_among_digits, Some(1.0), "{text}");
+        let floors = SkillLevelConfig {
+            among_digits: None,
+            ..SkillLevelConfig::default()
+        };
+        let read = decide(weak_digits(crop, text, &weak, (0.7, 0.7)), crop, &floors);
+        assert_eq!(read.level, Level::Unknown(Reason::LowConfidence), "{text}");
+        assert_eq!(read.accepted_by, None, "{text}");
+    }
+}
+
+#[test]
+fn a_level_the_floors_accept_says_so() {
+    let read = decide(
+        observation(Crop::SkillCurrent, "4", 0.99),
+        Crop::SkillCurrent,
+        &SkillLevelConfig::default(),
+    );
+    assert_eq!(read.level, Level::Value(4));
+    assert_eq!(read.accepted_by, Some(Acceptance::Floor));
+}
+
+#[test]
+fn the_among_digits_floor_and_the_emitted_floor_at_and_below() {
+    let config = SkillLevelConfig::default();
+    let crop = Crop::SkillNext;
+    // 0.59375 of 0.625 is exactly 0.95 (both exact in binary).
+    for (digit, expected) in [
+        ((0.59375, 0.625), Level::Value(5)),
+        ((0.59375, 0.626), Level::Unknown(Reason::LowConfidence)),
+        ((0.5, 0.5), Level::Value(5)),
+        ((0.4999, 0.4999), Level::Unknown(Reason::LowConfidence)),
+    ] {
+        let read = decide(weak_digits(crop, "5", &[0], digit), crop, &config);
+        assert_eq!(read.level, expected, "{digit:?}");
+    }
+}
+
+#[test]
+fn every_digit_of_a_ten_must_pass_the_rule() {
+    let config = SkillLevelConfig::default();
+    for (crop, text, digits) in [
+        (Crop::SkillNext, "10", [0, 1]),
+        (Crop::SkillPanel, "Lv.10/10", [3, 4]),
+    ] {
+        for weak in digits {
+            let mut seen = weak_digits(crop, text, &digits, (0.7, 0.7));
+            seen.char_digit_sums[weak] = 0.8;
+            assert_eq!(
+                decide(seen, crop, &config).level,
+                Level::Unknown(Reason::LowConfidence),
+                "{text} {weak}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_panel_text_floor_and_the_other_rules_still_refuse() {
+    let config = SkillLevelConfig::default();
+    let mut low_text = weak_digits(Crop::SkillPanel, "Lv.7/10", &[3], (0.7, 0.7));
+    low_text.confidence = DEFAULT_MIN_PANEL_CONFIDENCE - 0.001;
+    assert_eq!(
+        decide(low_text, Crop::SkillPanel, &config).level,
+        Level::Unknown(Reason::LowConfidence)
+    );
+    for (crop, text, reason) in [
+        (Crop::SkillCurrent, "10", Reason::Range),
+        (Crop::SkillNext, "0", Reason::Range),
+        (Crop::SkillCurrent, "05", Reason::Format),
+        (Crop::SkillPanel, "Lv.7/1", Reason::Format),
+    ] {
+        let weak: Vec<usize> = text
+            .chars()
+            .enumerate()
+            .filter(|(_, c)| c.is_ascii_digit())
+            .map(|(i, _)| i)
+            .collect();
+        let seen = weak_digits(crop, text, &weak, (0.7, 0.7));
+        assert_eq!(
+            decide(seen, crop, &config).level,
+            Level::Unknown(reason),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn the_recogniser_s_digit_sums_reach_the_rule() {
+    let config = SkillLevelConfig::default();
+    let read = read_with(
+        &mut recognizer(Scripted::on_blank(vec![('6', 0.8)])),
+        Crop::SkillCurrent,
+        &config,
+        &image(Crop::SkillCurrent),
+    )
+    .unwrap();
+    assert_eq!(read.level, Level::Value(6));
+    assert_eq!(read.accepted_by, Some(Acceptance::AmongDigits));
+    let read = read_with(
+        &mut recognizer(Scripted::text("6", 0.8)),
+        Crop::SkillCurrent,
+        &config,
+        &image(Crop::SkillCurrent),
+    )
+    .unwrap();
+    assert_eq!(read.level, Level::Unknown(Reason::LowConfidence));
 }

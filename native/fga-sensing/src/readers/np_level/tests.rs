@@ -26,6 +26,9 @@ struct Scripted {
     characters: CharacterList,
     script: Vec<(char, f32)>,
     runs: usize,
+    /// The rest of each character's step goes to the blank instead of being spread over every
+    /// class, as on the real crops whose weak digit had lost its probability to the blank.
+    rest_on_blank: bool,
 }
 
 impl Scripted {
@@ -34,6 +37,14 @@ impl Scripted {
             characters: CharacterList::from_metadata(CHARACTERS).unwrap(),
             script,
             runs: 0,
+            rest_on_blank: false,
+        }
+    }
+
+    fn on_blank(script: Vec<(char, f32)>) -> Self {
+        Self {
+            rest_on_blank: true,
+            ..Self::new(script)
         }
     }
 
@@ -60,7 +71,11 @@ impl Backend for Scripted {
             let row = &mut data[step * classes..(step + 1) * classes];
             match (step % 2, self.script.get(step / 2)) {
                 (0, Some(&(c, p))) => {
-                    row.fill((1.0 - p) / (classes - 1) as f32);
+                    if self.rest_on_blank {
+                        row[0] = 1.0 - p;
+                    } else {
+                        row.fill((1.0 - p) / (classes - 1) as f32);
+                    }
                     row[class_of(c)] = p;
                 }
                 _ => row[0] = 1.0,
@@ -90,6 +105,8 @@ fn observation(text: &str, confidence: f64) -> Observation {
         text: text.to_owned(),
         confidence,
         char_confidences: text.chars().map(|_| confidence as f32).collect(),
+        // All of each step on the digit classes: the among-digits rule sees what the floor sees.
+        char_digit_sums: text.chars().map(|_| 1.0).collect(),
         digit_confidence: if text.is_empty() {
             None
         } else {
@@ -344,6 +361,10 @@ fn the_defaults_are_pinned() {
                 min_height: 22,
                 max_height: 33,
             },
+            among_digits: Some(crate::readers::among_digits::AmongDigitsRule {
+                min_among_digits: 0.95,
+                min_emitted: 0.5,
+            }),
         }
     );
     assert_eq!((MIN_LEVEL, MAX_LEVEL), (1, 5));
@@ -377,4 +398,113 @@ fn reason_names_are_distinct() {
         names,
         vec!["blank", "low_confidence", "format", "range", "crop_size"]
     );
+}
+
+// The among-digits rule (crate::readers::among_digits).
+
+use crate::readers::among_digits::Acceptance;
+
+/// `Lv.N` with strong letters and the digit's own confidence and digit-class sum.
+fn weak_digit(text: &str, confidence: f64, digit: (f32, f32)) -> Observation {
+    let mut seen = observation(text, confidence);
+    let last = seen.char_confidences.len() - 1;
+    seen.char_confidences.iter_mut().for_each(|c| *c = 0.99);
+    seen.char_digit_sums.iter_mut().for_each(|s| *s = 0.0);
+    seen.char_confidences[last] = digit.0;
+    seen.char_digit_sums[last] = digit.1;
+    seen.digit_confidence = Some(digit.0);
+    seen
+}
+
+#[test]
+fn a_level_refused_for_a_digit_whose_rest_went_to_the_blank_is_read() {
+    let read = decide(
+        weak_digit("Lv.4", 0.92, (0.7, 0.7)),
+        &NpLevelConfig::default(),
+    );
+    assert_eq!(read.level, Level::Value(4));
+    assert_eq!(read.accepted_by, Some(Acceptance::AmongDigits));
+    assert_eq!(read.digit_confidence_among_digits, Some(1.0));
+    let floors = NpLevelConfig {
+        among_digits: None,
+        ..NpLevelConfig::default()
+    };
+    let read = decide(weak_digit("Lv.4", 0.92, (0.7, 0.7)), &floors);
+    assert_eq!(read.level, Level::Unknown(Reason::LowConfidence));
+    assert_eq!(read.accepted_by, None);
+}
+
+#[test]
+fn a_level_the_floors_accept_says_so() {
+    let read = decide(observation("Lv.3", 0.97), &NpLevelConfig::default());
+    assert_eq!(read.level, Level::Value(3));
+    assert_eq!(read.accepted_by, Some(Acceptance::Floor));
+    assert_eq!(read.digit_confidence_among_digits, Some(0.97));
+}
+
+#[test]
+fn the_among_digits_floor_and_the_emitted_floor_at_and_below() {
+    let config = NpLevelConfig::default();
+    // 0.59375 of 0.625 is exactly 0.95 (both exact in binary).
+    let at = decide(weak_digit("Lv.4", 0.92, (0.59375, 0.625)), &config);
+    assert_eq!(at.level, Level::Value(4));
+    let below = decide(weak_digit("Lv.4", 0.92, (0.59375, 0.626)), &config);
+    assert_eq!(below.level, Level::Unknown(Reason::LowConfidence));
+    let at = decide(weak_digit("Lv.4", 0.92, (0.5, 0.5)), &config);
+    assert_eq!(at.level, Level::Value(4));
+    let below = decide(weak_digit("Lv.4", 0.92, (0.4999, 0.4999)), &config);
+    assert_eq!(below.level, Level::Unknown(Reason::LowConfidence));
+}
+
+#[test]
+fn the_text_floor_and_the_other_rules_still_refuse() {
+    let config = NpLevelConfig::default();
+    let low_text = decide(weak_digit("Lv.4", 0.77, (0.7, 0.7)), &config);
+    assert_eq!(low_text.level, Level::Unknown(Reason::LowConfidence));
+    let format = decide(weak_digit("Lo.1", 0.92, (0.7, 0.7)), &config);
+    assert_eq!(format.level, Level::Unknown(Reason::Format));
+    let range = decide(weak_digit("Lv.6", 0.92, (0.7, 0.7)), &config);
+    assert_eq!(range.level, Level::Unknown(Reason::Range));
+    let mut flat = weak_digit("Lv.4", 0.92, (0.7, 0.7));
+    flat.featureless = true;
+    assert_eq!(decide(flat, &config).level, Level::Unknown(Reason::Blank));
+    let mut small = weak_digit("Lv.4", 0.92, (0.7, 0.7));
+    small.crop_size = (20, H);
+    assert_eq!(
+        decide(small, &config).level,
+        Level::Unknown(Reason::CropSize)
+    );
+}
+
+#[test]
+fn a_digit_sum_list_that_does_not_match_the_text_stays_refused() {
+    for sums in [vec![], vec![0.0, 0.0, 0.0], vec![0.0, 0.0, 0.0, 0.7, 0.7]] {
+        let mut seen = weak_digit("Lv.4", 0.92, (0.7, 0.7));
+        seen.char_digit_sums = sums.clone();
+        let read = decide(seen, &NpLevelConfig::default());
+        assert_eq!(
+            read.level,
+            Level::Unknown(Reason::LowConfidence),
+            "{sums:?}"
+        );
+        assert_eq!(read.digit_confidence_among_digits, None, "{sums:?}");
+    }
+}
+
+#[test]
+fn the_recogniser_s_digit_sums_reach_the_rule() {
+    let script = |on_blank: bool| {
+        let chars = vec![('L', 0.99), ('v', 0.99), ('.', 0.99), ('4', 0.8)];
+        if on_blank {
+            Scripted::on_blank(chars)
+        } else {
+            Scripted::new(chars)
+        }
+    };
+    let config = NpLevelConfig::default();
+    let read = read_with(&mut recognizer(script(true)), &config, &panel(W, H)).unwrap();
+    assert_eq!(read.level, Level::Value(4));
+    assert_eq!(read.accepted_by, Some(Acceptance::AmongDigits));
+    let read = read_with(&mut recognizer(script(false)), &config, &panel(W, H)).unwrap();
+    assert_eq!(read.level, Level::Unknown(Reason::LowConfidence));
 }
