@@ -26,6 +26,7 @@ import io.github.lib_automata.Region
 import io.github.lib_automata.TextLineOcrOptions
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -173,10 +174,14 @@ class WeeklyEngineFirstTest {
         }
     }
 
-    @Test fun `an unavailable engine is not asked and the read equals a build without it`() {
+    @Test fun `an unavailable engine is not asked, no crop is cut for it, and the read equals a build without it`() {
         val e = FakeWeeklyEngine(why = "this run has no engine")
-        assertEquals(read(Fixture(), NoWeeklyEngine), read(Fixture(), e))
+        val without = Fixture()
+        val withEngine = Fixture()
+        assertEquals(read(without, NoWeeklyEngine), read(withEngine, e))
         assertTrue(e.reads.isEmpty())
+        verify(exactly = 0) { with(withEngine.api) { any<Region>().getPattern("enlarged_spot_name_engine") } }
+        for (f in listOf(without, withEngine)) verify(exactly = 1) { f.nameCrop.crop(any()) }
     }
 
     @Test fun `KR names and spots are never given to the engine and read exactly as before`() {

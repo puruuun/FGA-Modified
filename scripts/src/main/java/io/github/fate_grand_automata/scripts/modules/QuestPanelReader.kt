@@ -86,6 +86,9 @@ class QuestPanelReader @Inject constructor(
         return ap
     }
 
+    /** Whether a name or spot crop is cut for the engine: only when it can read, or the read is recorded. */
+    private fun engineWanted(): Boolean = engine.unavailableReason == null || recorder.enabled
+
     /**
      * A JP name or spot crop through the engine: the catalogue entry its text maps onto with
      * [QuestPanelMatch.engineCatalogueMatch], and the engine's text as the crop's one reading; null when the engine
@@ -138,8 +141,9 @@ class QuestPanelReader @Inject constructor(
             val scoped = QuestPanelMatch.spotScoped(spotQuestNames)
             fun choose(reads: List<OcrText>) = if (scoped.isNotEmpty()) QuestPanelMatch.canonicalSpotQuestName(reads, scoped)
                 else if (questNames.isEmpty()) QuestPanelMatch.nameConsensus(reads) else QuestPanelMatch.canonicalName(reads, questNames)
-            val engineName = if (server is GameServer.Kr) null else inkCrop(band).use { crop ->
-                engineText(crop, WeeklyCrop.Name, scoped.ifEmpty { questNames }, QuestPanelMatch::normalizedName)
+            val nameCatalogue = scoped.ifEmpty { questNames }
+            val engineName = if (server is GameServer.Kr || nameCatalogue.isEmpty() || !engineWanted()) null else inkCrop(band).use { crop ->
+                engineText(crop, WeeklyCrop.Name, nameCatalogue, QuestPanelMatch::normalizedName)
             }
             val reads = engineName?.let { listOf(it.second) } ?: panelNameReadings(band, lang, ::choose)
             val name = engineName?.first ?: choose(reads)
@@ -204,7 +208,7 @@ class QuestPanelReader @Inject constructor(
 
     /** D-29: the spot ribbon, canonicalized against the spot names of the quest's own chapter. */
     fun readSpot(server: GameServer, spotNames: Collection<String>): SpotReading {
-        if (server !is GameServer.Kr) {
+        if (server !is GameServer.Kr && spotNames.isNotEmpty() && engineWanted()) {
             loc.enlargedSpotName.getPattern("enlarged_spot_name_engine").use { band ->
                 inkCrop(band).use { crop -> engineText(crop, WeeklyCrop.Spot, spotNames, QuestPanelMatch::normalizedSpot) }
             }?.let { (spot, read) -> return SpotReading(spot, listOf(read)) }
