@@ -12,8 +12,8 @@ import kotlin.time.Duration.Companion.microseconds
  * are the `bond_reason`, `bond_layout` and `bond_crop` lines of wire-codes.txt). Anything that does not fit that
  * layout exactly is [EngineBondUnknownReason.EngineError], never a value: a wrong magic (another reader's reply
  * included) or length, an unknown status or reason code, a value that does not fit the crop kind (a gain side
- * below 0, a level outside 1..99, a bonus on a level), a value with a reason, an unknown without one, a flag bit,
- * or text that is not valid code points.
+ * below 0, a level outside 2..99, a bonus on a level), a value with a reason or without a finite confidence,
+ * an unknown without a reason, a flag bit, or text that is not valid code points.
  */
 object BondWire {
     /** `FBD1`. */
@@ -22,16 +22,17 @@ object BondWire {
     const val FLAGS_INDEX = 8
     private const val TEXT_LENGTH_INDEX = 9
 
-    /** The levels the popup can show, as the Rust reader's `LEVELS`. */
-    val LEVELS = 1..99
+    /** The levels the engine answers, as the Rust reader's `LEVELS` (a `1` goes to the app's own read). */
+    val LEVELS = 2..99
 
-    /** Rust's reason codes in order: 1 is Blank … 5 is CropSize. */
+    /** Rust's reason codes in order: 1 is Blank … 6 is Truncated. */
     val REASONS = listOf(
         EngineBondUnknownReason.Blank,
         EngineBondUnknownReason.LowConfidence,
         EngineBondUnknownReason.Format,
         EngineBondUnknownReason.Range,
         EngineBondUnknownReason.CropSize,
+        EngineBondUnknownReason.Truncated,
     )
 
     private class Malformed(message: String) : Exception(message)
@@ -74,6 +75,10 @@ object BondWire {
             first == ScoreWire.NO_VALUE && second == ScoreWire.NO_VALUE && reason in 1..REASONS.size ->
                 EngineBondField.Unknown(REASONS[reason - 1])
             else -> throw Malformed("values $first, $second with reason $reason for $kind")
+        }
+        // A value passed both confidence floors in Rust, so it always travels with both confidences.
+        if (field !is EngineBondField.Unknown && (confidence(reply[5]) == null || confidence(reply[6]) == null)) {
+            throw Malformed("a value without its confidences")
         }
         if (reply[7] < 0) throw Malformed("engine time ${reply[7]}")
         if (reply[FLAGS_INDEX] != 0) throw Malformed("flags ${reply[FLAGS_INDEX]}")

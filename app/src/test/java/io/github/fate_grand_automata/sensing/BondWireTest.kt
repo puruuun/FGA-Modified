@@ -23,9 +23,12 @@ class BondWireTest {
         /** bond_wire.rs `golden_unknown_reply`: `+25`, format. */
         val GOLDEN_BOND_UNKNOWN = intArrayOf(0x46424431, 0, -1, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 3, 43, 50, 53)
 
-        fun reply(first: Int, second: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray =
-            intArrayOf(BondWire.MAGIC, status, first, second, reason, Float.NaN.toRawBits(), Float.NaN.toRawBits(), 0, flags,
+        /** A value carries confidences, as Rust sends it; an unknown carries none. */
+        fun reply(first: Int, second: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray {
+            val confidence = (if (first == -1) Float.NaN else 0.99f).toRawBits()
+            return intArrayOf(BondWire.MAGIC, status, first, second, reason, confidence, confidence, 0, flags,
                 text.length) + text.map { it.code }.toIntArray()
+        }
     }
 
     private fun isEngineError(reply: IntArray?, kind: BondCrop) = assertEquals(
@@ -53,7 +56,7 @@ class BondWireTest {
     @Test fun `values decode only for their kind`() {
         assertEquals(EngineBondField.Gain(0, 0), BondWire.decode(reply(0, 0, 0), BondCrop.Gain, 0.milliseconds).field)
         assertEquals(EngineBondField.Gain(Int.MAX_VALUE, 1), BondWire.decode(reply(Int.MAX_VALUE, 1, 0), BondCrop.Gain, 0.milliseconds).field)
-        for (level in listOf(1, 10, 99)) {
+        for (level in listOf(2, 10, 99)) {
             assertEquals(EngineBondField.Level(level), BondWire.decode(reply(level, -1, 0), BondCrop.Level, 0.milliseconds).field)
         }
         isEngineError(GOLDEN_BOND_GAIN, BondCrop.Level)
@@ -79,7 +82,7 @@ class BondWireTest {
             isEngineError(GOLDEN_BOND_UNKNOWN.copyOf().also { it[0] = NpTurnsWire.MAGIC }, kind)
             isEngineError(reply(5, 3, 2), kind)
             isEngineError(reply(-1, -1, 0), kind)
-            isEngineError(reply(-1, -1, 6), kind)
+            isEngineError(reply(-1, -1, 7), kind)
             isEngineError(reply(-1, 3, 3), kind)
             isEngineError(reply(-1, -1, 3, status = 2), kind)
             isEngineError(reply(-1, -1, 3, flags = 1), kind)
@@ -107,15 +110,25 @@ class BondWireTest {
         }
     }
 
-    @Test fun `infinite confidences count as absent`() {
-        val reply = GOLDEN_BOND_LEVEL.copyOf().also {
+    @Test fun `a value without a finite confidence is an engine error, an unknown's count as absent`() {
+        for (bits in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY).map { it.toRawBits() }) {
+            for (index in listOf(5, 6)) {
+                isEngineError(GOLDEN_BOND_LEVEL.copyOf().also { it[index] = bits }, BondCrop.Level)
+                isEngineError(GOLDEN_BOND_GAIN.copyOf().also { it[index] = bits }, BondCrop.Gain)
+            }
+        }
+        val unknown = GOLDEN_BOND_UNKNOWN.copyOf().also {
             it[5] = Float.POSITIVE_INFINITY.toRawBits()
             it[6] = Float.NEGATIVE_INFINITY.toRawBits()
         }
-        val read = BondWire.decode(reply, BondCrop.Level, 0.milliseconds)
-        assertEquals(EngineBondField.Level(12), read.field)
+        val read = BondWire.decode(unknown, BondCrop.Gain, 0.milliseconds)
+        assertEquals(EngineBondField.Unknown(EngineBondUnknownReason.Format), read.field)
         assertNull(read.confidence)
         assertNull(read.digitConfidence)
+    }
+
+    @Test fun `a level of 1 is an engine error, never a level`() {
+        isEngineError(reply(1, -1, 0, "1"), BondCrop.Level)
     }
 
     /** native/fga-ffi/src/score_engine/wire-codes.txt (kinds bond_reason, bond_layout, bond_crop), which bond_wire.rs's test reads too. */

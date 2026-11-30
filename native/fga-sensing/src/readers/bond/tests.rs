@@ -540,3 +540,23 @@ fn a_level_crop_has_no_ink_runs_and_is_never_truncated() {
     assert!(read.observation.ink_runs.is_empty());
     assert_eq!(read.value, Value::Level(12));
 }
+
+#[test]
+fn a_gain_crop_with_ink_in_its_last_column_is_read_as_truncated() {
+    let (w, h) = Crop::Gain.size();
+    let mut pixels = vec![10u8; w * h];
+    for y in 8..30 {
+        for x in (40..50).chain(60..w) {
+            pixels[y * w + x] = 200;
+        }
+    }
+    let read = read_with(
+        &mut recognizer(Scripted::text("+25(+6)", 0.99)),
+        Crop::Gain,
+        &BondConfig::default(),
+        &GrayImage::new(w, h, pixels).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(read.observation.ink_runs, vec![(40, 49), (60, w - 1)]);
+    assert_eq!(read.value, Value::Unknown(Reason::Truncated));
+}
