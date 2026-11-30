@@ -198,10 +198,10 @@ fn turns_of(observation: &Observation, config: &NpTurnsConfig) -> (Turns, Option
         return (Turns::Unknown(Reason::Range), None);
     }
     let confidence = match observation.char_confidences.as_slice() {
-        [c] if !c.is_nan() => Some(*c),
+        [c] => Some(*c),
         _ => None,
     };
-    // Written so that a missing confidence fails.
+    // Written so that a missing or NaN confidence fails.
     if !confidence.is_some_and(|c| c >= config.min_digit_confidence) {
         return (Turns::Unknown(Reason::LowConfidence), confidence);
     }
