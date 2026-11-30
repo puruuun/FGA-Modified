@@ -50,7 +50,13 @@ class SupportScoreScanScript @Inject constructor() : OwnerTestScript {
                 "${ScoreScanLog.ROOT}/${result.folder}"
             )
         }
-        return if (result.detail != null) "$text\n${result.detail}" else text
+        val np = result.np?.let {
+            "\n" + context.getString(
+                R.string.support_score_scan_np_result, it.rows, it.found, it.notFound,
+                it.engineAnswered, it.tesseractAnswered, it.noAnswer, it.disagree, it.errors
+            )
+        } ?: ""
+        return if (result.detail != null) "$text$np\n${result.detail}" else text + np
     }
 
     private fun reasonText(reason: ScoreScanEndReason) = when (reason) {

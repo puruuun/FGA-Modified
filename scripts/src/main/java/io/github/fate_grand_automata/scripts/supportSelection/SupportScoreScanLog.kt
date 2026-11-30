@@ -37,6 +37,15 @@ interface ScoreScanFolder : AutoCloseable {
     /** Writes into `debug/`, created on first use: only a failed list check after a native capture writes there. */
     fun writeDebug(fileName: String, png: ByteArray)
 
+    /**
+     * Writes into `np/`, created on first use: the NP level part of the scan (a row's JSON and its suffix
+     * crops). It never touches the score files, so those stay as they are without it.
+     */
+    fun writeNp(fileName: String, bytes: ByteArray)
+
+    /** Writes `np-summary.json`, replacing an earlier one. */
+    fun writeNpSummary(json: String)
+
     /** Appends one line to `scan.jsonl` and flushes it, so a killed scan keeps what it read. */
     fun appendLine(json: String)
 
@@ -85,6 +94,14 @@ class DirectoryScoreScanStorage(
         override fun writeNativeCrop(fileName: String, png: ByteArray) =
             File(File(dir, ScoreScanNative.FOLDER), fileName).writeBytes(png)
 
+        override fun writeNp(fileName: String, bytes: ByteArray) {
+            val np = File(dir, ScoreScanLog.NP)
+            check(np.mkdirs() || np.isDirectory) { "cannot create $np" }
+            File(np, fileName).writeBytes(bytes)
+        }
+
+        override fun writeNpSummary(json: String) = writeAtomic(ScoreScanLog.NP_SUMMARY, json)
+
         override fun writeDebug(fileName: String, png: ByteArray) {
             val debug = File(dir, ScoreScanLog.DEBUG)
             check(debug.mkdirs() || debug.isDirectory) { "cannot create $debug" }
@@ -97,11 +114,13 @@ class DirectoryScoreScanStorage(
             lines.flush()
         }
 
-        override fun writeSummary(json: String) {
-            // Written beside and renamed, so a scan killed while writing never leaves half a summary.
-            val part = File(dir, ScoreScanLog.SUMMARY + ".part")
+        override fun writeSummary(json: String) = writeAtomic(ScoreScanLog.SUMMARY, json)
+
+        // Written beside and renamed, so a scan killed while writing never leaves half a summary.
+        private fun writeAtomic(fileName: String, json: String) {
+            val part = File(dir, "$fileName.part")
             part.writeText(json + "\n", Charsets.UTF_8)
-            val target = File(dir, ScoreScanLog.SUMMARY)
+            val target = File(dir, fileName)
             if (!part.renameTo(target)) {
                 target.delete()
                 check(part.renameTo(target)) { "cannot write $target" }
@@ -188,6 +207,67 @@ data class ScoreScanResult(
      * capture attempt, else null; an exception is rethrown and never reaches a result.
      */
     val detail: String?,
+    /** The NP level part of the scan; null when this scan did not read NP levels or never started. */
+    val np: ScoreScanNpCounts? = null,
+)
+
+/** What the NP level part of a scan read, for the result shown to the owner and `np-summary.json`. */
+data class ScoreScanNpCounts(
+    val rows: Int = 0,
+    val found: Int = 0,
+    val notFound: Int = 0,
+    val engineAnswered: Int = 0,
+    val tesseractAnswered: Int = 0,
+    val noAnswer: Int = 0,
+    val agree: Int = 0,
+    val disagree: Int = 0,
+    val engineOnly: Int = 0,
+    val tesseractOnly: Int = 0,
+    val neither: Int = 0,
+    /** Rows whose NP read threw; their score part is unaffected. */
+    val errors: Int = 0,
+)
+
+class ScoreScanNpTally {
+    private var counts = ScoreScanNpCounts()
+    val elapsedMs = mutableListOf<Long>()
+
+    fun counts() = counts
+
+    fun add(read: NpLevelScanRead) {
+        val c = counts
+        elapsedMs += read.elapsedMs
+        val agreement = read.agreement
+        counts = c.copy(
+            rows = c.rows + 1,
+            found = c.found + if (read.found) 1 else 0,
+            notFound = c.notFound + if (read.found) 0 else 1,
+            engineAnswered = c.engineAnswered + if (read.answeredBy == "engine") 1 else 0,
+            tesseractAnswered = c.tesseractAnswered + if (read.answeredBy == "kotlin") 1 else 0,
+            noAnswer = c.noAnswer + if (read.answeredBy == "none") 1 else 0,
+            agree = c.agree + if (agreement == NpAgreement.Agree) 1 else 0,
+            disagree = c.disagree + if (agreement == NpAgreement.Disagree) 1 else 0,
+            engineOnly = c.engineOnly + if (agreement == NpAgreement.EngineOnly) 1 else 0,
+            tesseractOnly = c.tesseractOnly + if (agreement == NpAgreement.TesseractOnly) 1 else 0,
+            neither = c.neither + if (agreement == NpAgreement.Neither) 1 else 0,
+        )
+    }
+
+    fun error() {
+        counts = counts.copy(rows = counts.rows + 1, errors = counts.errors + 1)
+    }
+}
+
+/** One row's NP part: [read] is null exactly when the read threw, and [error] says what. */
+data class ScoreScanNpRecord(
+    val time: Long,
+    val server: String,
+    val screen: Int,
+    val row: Int,
+    val bounds: SupportBounds,
+    val scoreCrop: String,
+    val read: NpLevelScanRead?,
+    val error: String? = null,
 )
 
 /** The counts of summary.json. Holds two lists of at most one time per row read, bounded by the screen limit. */
@@ -264,6 +344,12 @@ object ScoreScanLog {
     const val SUMMARY = "summary.json"
     const val CROPS = "crops"
     const val DEBUG = "debug"
+    const val NP = "np"
+    const val NP_SUMMARY = "np-summary.json"
+
+    /** Schema of `np/` and `np-summary.json`, which are separate files from the ones [SCHEMA] describes. */
+    const val NP_SCHEMA = 1
+    const val KIND_NP = "np"
 
     /** The summary's reason for an exception the scan did not expect; it is rethrown, so the owner sees the app's error dialog. */
     const val ERROR = "error"
@@ -481,6 +567,71 @@ object ScoreScanLog {
             "max" to n.maxLooks.takeIf { n.lookScreens > 0 },
         ),
     )
+
+    fun npStem(screen: Int, row: Int) = String.format(Locale.ROOT, "s%03d-r%d", screen, row)
+
+    /** The file name of a suffix crop of a row: `<stem>-fast.png` or `<stem>-recovery.png`. */
+    fun npCropName(screen: Int, row: Int, path: String) = "${npStem(screen, row)}-$path.png"
+
+    /**
+     * One row's NP part, `np/<stem>.json`, beside its suffix crops. The row id is the score part's
+     * (`screen`, `row`); `scoreCrop` is the score crop of the same row.
+     */
+    fun npRow(record: ScoreScanNpRecord): String {
+        val read = record.read
+        val last = read?.attempts?.lastOrNull()
+        val attempts = read?.attempts.orEmpty().map { a ->
+            LinkedHashMap(a.json).also {
+                it["crop"] = a.crop?.let { _ -> "$NP/${npCropName(record.screen, record.row, a.path)}" }
+                it["engineLevel"] = a.engineLevel
+                it["tesseractLevel"] = a.tesseractLevel
+            }
+        }
+        return DiagnosticJson.write(linkedMapOf(
+            "schema" to NP_SCHEMA,
+            "kind" to KIND_NP,
+            "time" to record.time,
+            "server" to record.server,
+            "screen" to record.screen,
+            "row" to record.row,
+            "bounds" to record.bounds.region.let { linkedMapOf("x" to it.x, "y" to it.y, "w" to it.width, "h" to it.height) },
+            "scoreCrop" to "$CROPS/${record.scoreCrop}",
+            "error" to record.error,
+            "found" to read?.found,
+            "stopped" to read?.stopped,
+            "attempts" to attempts,
+            "level" to read?.level,
+            "answeredBy" to (read?.answeredBy ?: "none"),
+            "engineLevel" to last?.engineLevel,
+            "tesseractLevel" to last?.tesseractLevel,
+            "agreement" to read?.agreement?.wireName,
+            "elapsedMs" to read?.elapsedMs,
+        ))
+    }
+
+    fun npSummary(counts: ScoreScanNpCounts, tally: ScoreScanNpTally, folder: String, reason: String): String =
+        DiagnosticJson.write(linkedMapOf(
+            "schema" to NP_SCHEMA,
+            "folder" to folder,
+            "endReason" to reason,
+            "rows" to counts.rows,
+            "found" to counts.found,
+            "notFound" to counts.notFound,
+            "answeredBy" to linkedMapOf(
+                "engine" to counts.engineAnswered,
+                "kotlin" to counts.tesseractAnswered,
+                "none" to counts.noAnswer,
+            ),
+            "agreement" to linkedMapOf(
+                "agree" to counts.agree,
+                "disagree" to counts.disagree,
+                "engineOnly" to counts.engineOnly,
+                "tesseractOnly" to counts.tesseractOnly,
+                "neither" to counts.neither,
+            ),
+            "errors" to counts.errors,
+            "elapsedMs" to times(tally.elapsedMs),
+        ))
 
     fun summary(s: ScoreScanSummary): String = DiagnosticJson.write(linkedMapOf(
         "schema" to SCHEMA,

@@ -8,6 +8,7 @@ import io.github.fate_grand_automata.scripts.supportSelection.ScoreScanNativeFra
 import io.github.fate_grand_automata.scripts.supportSelection.ScoreScanResult
 import io.github.fate_grand_automata.scripts.supportSelection.ScoreScanStorage
 import io.github.fate_grand_automata.scripts.supportSelection.SupportBoundsFinder
+import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelReader
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreReader
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreScanner
@@ -23,7 +24,8 @@ import javax.inject.Inject
  * [ScoreScanDevice] and [ScoreScanNativeFrames] are bound only in those build types, so no other build
  * can construct it. [reader] is the existing reader itself, not the selection's engine-first
  * [io.github.fate_grand_automata.scripts.supportSelection.ISupportScoreReader] binding, so the scan
- * keeps comparing the two readers.
+ * keeps comparing the two readers. [npReader] reads each row's NP level beside its score with both its
+ * readers on the same crop ([SupportNpLevelReader.scan]).
  */
 @ScriptScope
 class SupportScoreScan @Inject constructor(
@@ -33,6 +35,7 @@ class SupportScoreScan @Inject constructor(
     private val boundsFinder: SupportBoundsFinder,
     private val reader: SupportScoreReader,
     private val engine: SupportScoreEngine,
+    private val npReader: SupportNpLevelReader,
     private val storage: ScoreScanStorage,
     private val device: ScoreScanDevice,
     private val nativeFrames: ScoreScanNativeFrames,
@@ -51,6 +54,7 @@ class SupportScoreScan @Inject constructor(
             exitManager = exitManager,
             server = prefs.gameServer,
             nativeFrames = nativeFrames,
+            npReader = npReader,
         ).run()
         throw ExitException(result)
     }

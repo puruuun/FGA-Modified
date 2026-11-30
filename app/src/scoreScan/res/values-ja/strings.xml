@@ -2,6 +2,7 @@
     <string name="support_score_scan">サポートスコアスキャン</string>
     <string name="support_score_scan_not_started">サポートスコアスキャンを開始しませんでした: %1$s</string>
     <string name="support_score_scan_result">サポートスコアスキャン終了: %1$s\n画面: %2$d、読んだ行: %3$d\n2つの判定が一致: %4$d、不一致: %5$d\nフォルダ: %6$s</string>
+    <string name="support_score_scan_np_result">NPレベル: 読み取った行 %1$d、「Lv.」検出 %2$d、未検出 %3$d\nレベルの読み取り: 新リーダー %4$d、補助リーダー %5$d、読めず %6$d\n2つのリーダーの不一致: %7$d、エラー: %8$d</string>
     <string name="support_score_scan_reason_not_support_list_or_dialog">サポート一覧の画面ではないか、ダイアログが一覧を覆っています</string>
     <string name="support_score_scan_reason_list_not_loaded">サポート一覧がまだ読み込まれていません</string>
     <string name="support_score_scan_reason_no_rows">サポート一覧に読み取れるサポートがありません</string>
