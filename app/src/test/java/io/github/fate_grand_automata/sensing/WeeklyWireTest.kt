@@ -22,9 +22,12 @@ class WeeklyWireTest {
         /** weekly_wire.rs `golden_unknown_reply`: `05`, format. */
         val GOLDEN_WEEKLY_UNKNOWN = intArrayOf(0x46574B31, 0, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 2, 48, 53)
 
-        fun reply(value: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray =
-            intArrayOf(WeeklyWire.MAGIC, status, value, reason, Float.NaN.toRawBits(), Float.NaN.toRawBits(), 0, flags, text.length) +
+        /** An answer (an AP, or a text with no reason) carries confidences, as Rust sends it; an unknown carries none. */
+        fun reply(value: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray {
+            val confidence = (if (reason == 0 && status == 0) 0.99f else Float.NaN).toRawBits()
+            return intArrayOf(WeeklyWire.MAGIC, status, value, reason, confidence, confidence, 0, flags, text.length) +
                 text.map { it.code }.toIntArray()
+        }
     }
 
     private fun isEngineError(reply: IntArray?, kind: WeeklyCrop) = assertEquals(
@@ -113,13 +116,20 @@ class WeeklyWireTest {
         }
     }
 
-    @Test fun `infinite confidences count as absent`() {
-        val reply = GOLDEN_WEEKLY_AP.copyOf().also {
+    @Test fun `an answer without a finite confidence is an engine error, an unknown's count as absent`() {
+        for (bits in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY).map { it.toRawBits() }) {
+            for (index in listOf(4, 5)) isEngineError(GOLDEN_WEEKLY_AP.copyOf().also { it[index] = bits }, WeeklyCrop.PanelAp)
+            isEngineError(GOLDEN_WEEKLY_TEXT.copyOf().also { it[4] = bits }, WeeklyCrop.Name)
+            val noWeakest = WeeklyWire.decode(GOLDEN_WEEKLY_TEXT.copyOf().also { it[5] = bits }, WeeklyCrop.Spot, 0.milliseconds)
+            assertEquals(EngineWeeklyField.Text, noWeakest.field)
+            assertNull(noWeakest.weakest)
+        }
+        val unknown = GOLDEN_WEEKLY_UNKNOWN.copyOf().also {
             it[4] = Float.POSITIVE_INFINITY.toRawBits()
             it[5] = Float.NEGATIVE_INFINITY.toRawBits()
         }
-        val read = WeeklyWire.decode(reply, WeeklyCrop.PanelAp, 0.milliseconds)
-        assertEquals(EngineWeeklyField.Ap(21), read.field)
+        val read = WeeklyWire.decode(unknown, WeeklyCrop.PanelAp, 0.milliseconds)
+        assertEquals(EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.Format), read.field)
         assertNull(read.confidence)
         assertNull(read.weakest)
     }

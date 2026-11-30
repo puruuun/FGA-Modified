@@ -12,7 +12,8 @@ import kotlin.time.Duration.Companion.microseconds
  * are the `weekly_reason`, `weekly_layout` and `weekly_crop` lines of wire-codes.txt). Anything that does not fit
  * that layout exactly is [EngineWeeklyUnknownReason.EngineError], never an answer: a wrong magic (another reader's
  * reply included) or length, an unknown status or reason code, an AP outside 1..99 or on a text crop, a text answer
- * on an AP crop, a value with a reason, a flag bit, or text that is not valid code points. The text is
+ * on an AP crop, a value with a reason, an answer without a finite confidence, a flag bit, or text that is not
+ * valid code points. The text is
  * length-prefixed (index 8) and at most [ScoreWire.MAX_TEXT] code points, as every reply.
  */
 object WeeklyWire {
@@ -73,6 +74,12 @@ object WeeklyWire {
             value == ScoreWire.NO_VALUE && reason in 1..REASONS.size -> EngineWeeklyField.Unknown(REASONS[reason - 1])
             else -> throw Malformed("value $value with reason $reason for $kind")
         }
+        // An AP passed both confidence floors in Rust and a text always carries its text confidence, so an answer
+        // never travels without them (a text's weakest character can be absent).
+        if (field is EngineWeeklyField.Ap && (confidence(reply[4]) == null || confidence(reply[5]) == null)) {
+            throw Malformed("an AP without its confidences")
+        }
+        if (field == EngineWeeklyField.Text && confidence(reply[4]) == null) throw Malformed("a text without its confidence")
         if (reply[6] < 0) throw Malformed("engine time ${reply[6]}")
         if (reply[FLAGS_INDEX] != 0) throw Malformed("flags ${reply[FLAGS_INDEX]}")
         return EngineWeekly(
