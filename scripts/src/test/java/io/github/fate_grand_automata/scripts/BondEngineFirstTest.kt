@@ -172,11 +172,15 @@ class BondEngineFirstTest {
         assertTrue("\"answeredBy\":\"kotlin\"" in kotlin, kotlin)
         assertTrue("\"reason\":\"LowConfidence\"" in kotlin, kotlin)
 
+        // The limit is the recorder's; a reader per frame would only repeat the screen mocks 100 times.
         val limited = Recorder()
+        val limitedRecorder = BondEngineRecorder(f.api, limited)
         val n = BondEngineRecorder.MAX_DIAGNOSTIC_CANDIDATES
-        val many = gains(*Array(n + 5) { FakeBondEngine.gain(815, 590) })
-        val limitedReader = reader(f, many, BondEngineRecorder(f.api, limited))
-        repeat(n / 5 + 1) { limitedReader.read() }
+        reader(f, gains(*Array(5) { FakeBondEngine.gain(815, 590) }), limitedRecorder).read()
+        repeat(n) {
+            limitedRecorder.record(BondCrop.Gain, 0, f.gainText[0], f.crops[0], FakeBondEngine.gain(815, 590), null, null,
+                "815(590)", true, 0L)
+        }
         assertEquals(n, limited.records.size)
     }
 
