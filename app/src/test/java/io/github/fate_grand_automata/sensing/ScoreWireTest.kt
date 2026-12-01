@@ -191,6 +191,15 @@ class ScoreWireTest {
         }
     }
 
+    @Test fun `a weekly route reply is an engine error for the score parser`() {
+        for (reply in listOf(WeeklyWireTest.GOLDEN_WEEKLY_AP, WeeklyWireTest.GOLDEN_WEEKLY_TEXT, WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN)) {
+            val score = ScoreWire.decode(reply, 0.milliseconds)
+            assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.classScore)
+            assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.grandScore)
+            assertTrue(score.detail!!.startsWith("malformed engine reply: "), score.detail)
+        }
+    }
+
     @Test fun `malformed replies are engine errors, never values`() {
         assertEngineError(null)
         assertEngineError(IntArray(0))

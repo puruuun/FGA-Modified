@@ -40,6 +40,15 @@ internal class BondEngineCase(private val api: FixtureApi) {
     /** The engine to give the reader, or null without the engine in the build. */
     val engine: BondEngine? get() = recording
 
+    private var closed = false
+
+    /** Closes the engine once; [finish] does, and the suite calls it in a `finally` around the whole case. */
+    fun close() {
+        if (closed) return
+        closed = true
+        scoreEngine?.close()
+    }
+
     private fun shown(field: EngineBondField): String? = when (field) {
         is EngineBondField.Gain -> "[${field.base},${field.bonus}]"
         is EngineBondField.Level -> "${field.level}"
@@ -64,7 +73,10 @@ internal class BondEngineCase(private val api: FixtureApi) {
             // loadTime first: asking unavailableReason of an engine no crop reached would load it here.
             val state = if (recording.loadTime == null) "never loaded"
                 else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
-            if (state != "loaded" && (recording.reads.isNotEmpty() || required.isNotEmpty())) problems += "engine $state"
+            // A load that was tried and failed is a problem in every case, not only in those that require an answer.
+            if (state.startsWith("failed") || (state != "loaded" && (recording.reads.isNotEmpty() || required.isNotEmpty()))) {
+                problems += "engine $state"
+            }
             report.put("engine", state)
             report.put("engineReads", JSONArray(recording.reads.map { (kind, read) ->
                 JSONObject().put("crop", kind.name)
@@ -90,7 +102,7 @@ internal class BondEngineCase(private val api: FixtureApi) {
                 }
             }
         } finally {
-            scoreEngine?.close()
+            close()
         }
         return problems
     }

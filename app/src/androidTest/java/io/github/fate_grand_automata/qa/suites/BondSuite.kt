@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.qa.suites
 import io.github.fate_grand_automata.qa.FixtureApi
 import io.github.fate_grand_automata.scripts.models.BondFrame
 import io.github.fate_grand_automata.scripts.models.BondValue
+import io.github.fate_grand_automata.scripts.modules.BondEngine
 import io.github.fate_grand_automata.scripts.modules.BondReader
 import io.github.lib_automata.*
 import org.json.JSONArray
@@ -77,6 +78,15 @@ internal fun FixtureApi.verifyBond(): JSONObject {
 /** The engine pass: the same frame through the engine-first reader, against the same labels. */
 private fun FixtureApi.verifyBondEngine(): JSONObject {
     val engineCase = BondEngineCase(this)
+    // Whatever fails, from reading the case on, the engine is closed, so that one case's failure leaves no engine open.
+    try {
+        return verifyBondEngine(engineCase)
+    } finally {
+        engineCase.close()
+    }
+}
+
+private fun FixtureApi.verifyBondEngine(engineCase: BondEngineCase): JSONObject {
     val report = JSONObject()
     val expected = mutableListOf<String?>()
     val required = mutableSetOf<Int>()
@@ -98,26 +108,28 @@ private fun FixtureApi.verifyBondEngine(): JSONObject {
             if (case.optBoolean("engineRequired")) required += 0
         }
     }
-    engineCase.engine?.let { engine ->
-        val first = BondReader(this, ocr, engine = engine)
-        val frame = first.read()
-        report.put("frame", frame::class.java.simpleName)
-        report.put("evidence", JSONArray(first.lastColumns.map { it.compact() }))
-        val labelsHold = when (case.getString("kind")) {
-            "normal" -> frame is BondFrame.Normal && (0..4).all { index ->
-                val skipped = case.optJSONObject("skipColumns") ?: JSONObject()
-                skipped.has(index.toString()) ||
-                    shown(frame.values[index]) == case.getJSONArray("expected").get(index).toString().replace(" ", "")
-            }
-            "popup" -> frame is BondFrame.LevelUp && frame.reachedLevel == case.optIntOrNull("expected_level") &&
-                frame.resultIndex == case.optIntOrNull("expected_column")
-            else -> frame is BondFrame.Other
-        }
-        check(labelsHold) { "engine-first frame $frame does not match the labels | ${first.lastColumns.map { it.compact() }}" }
-    }
+    engineCase.engine?.let { engine -> verifyBondEnginePass(engine, report) }
     val problems = engineCase.finish(expected, required, report)
     check(problems.isEmpty()) { "bond engine: ${problems.joinToString()} | $report" }
     return report
+}
+
+private fun FixtureApi.verifyBondEnginePass(engine: BondEngine, report: JSONObject) {
+    val first = BondReader(this, ocr, engine = engine)
+    val frame = first.read()
+    report.put("frame", frame::class.java.simpleName)
+    report.put("evidence", JSONArray(first.lastColumns.map { it.compact() }))
+    val labelsHold = when (case.getString("kind")) {
+        "normal" -> frame is BondFrame.Normal && (0..4).all { index ->
+            val skipped = case.optJSONObject("skipColumns") ?: JSONObject()
+            skipped.has(index.toString()) ||
+                shown(frame.values[index]) == case.getJSONArray("expected").get(index).toString().replace(" ", "")
+        }
+        "popup" -> frame is BondFrame.LevelUp && frame.reachedLevel == case.optIntOrNull("expected_level") &&
+            frame.resultIndex == case.optIntOrNull("expected_column")
+        else -> frame is BondFrame.Other
+    }
+    check(labelsHold) { "engine-first frame $frame does not match the labels | ${first.lastColumns.map { it.compact() }}" }
 }
 
 private fun shown(value: BondValue): String = when (value) {

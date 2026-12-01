@@ -35,6 +35,7 @@ internal fun FixtureApi.verifyWeeklyVault(): JSONObject {
             .put("rawNames", JSONArray(panel.rawNames.map { "${it.text}@${it.confidence}" }))
     }))
     if (case.has("accepted")) check(panels.any { it.accepted } == case.getBoolean("accepted")) { actual.toString() }
+    if (case.has("accepted")) actual.put("engineCase", verifyWeeklyEngineVault(loc))
     if (case.has("tap720")) {
         val panel = panels.first { it.accepted }
         actual.put("rawAp", JSONArray(panel.anchor.ap.getPattern().use { image ->

@@ -104,6 +104,28 @@ pub fn prepare_crop_with(
     to_input_tensor_with(&resize_cubic(crop, width, height)?, min_width)
 }
 
+/// [`prepare_crop_with`], but the tensor is exactly `width` wide: a line wider than that at the
+/// model height is squeezed horizontally to fit (see [`to_input_tensor_fit`]).
+pub fn prepare_crop_fit(
+    crop: &GrayImage,
+    upscale: usize,
+    width: usize,
+) -> Result<InputTensor, Error> {
+    check_min_width(width)?;
+    check_limits(crop.width(), crop.height(), MAX_CROP_WIDTH, MAX_CROP_HEIGHT)?;
+    if upscale == 0 || upscale > MAX_UPSCALE {
+        return Err(Error::InvalidUpscale {
+            factor: upscale,
+            max: MAX_UPSCALE,
+        });
+    }
+    if upscale == 1 {
+        return to_input_tensor_fit(crop, width);
+    }
+    let (w, h) = (crop.width() * upscale, crop.height() * upscale);
+    to_input_tensor_fit(&resize_cubic(crop, w, h)?, width)
+}
+
 /// RapidOCR's `resize_norm_img` for a batch of one: scale to the model height keeping the aspect
 /// ratio, map 0..255 to -1..1, and pad on the right to at least [`MIN_MODEL_WIDTH`].
 pub fn to_input_tensor(image: &GrayImage) -> Result<InputTensor, Error> {
@@ -113,10 +135,25 @@ pub fn to_input_tensor(image: &GrayImage) -> Result<InputTensor, Error> {
 /// [`to_input_tensor`] padding to at least `min_width` instead of [`MIN_MODEL_WIDTH`]. Resize,
 /// normalisation and the padding value stay the same; only the number of padding columns changes.
 pub fn to_input_tensor_with(image: &GrayImage, min_width: usize) -> Result<InputTensor, Error> {
+    to_tensor(image, min_width, false)
+}
+
+/// [`to_input_tensor_with`] with the tensor exactly `width` wide: a line that would be wider at
+/// the model height is resized to `width` columns instead (PaddleOCR's own `resize_norm_img`
+/// does the same past its `imgW`), so a backend that planned `width` never plans another.
+pub fn to_input_tensor_fit(image: &GrayImage, width: usize) -> Result<InputTensor, Error> {
+    to_tensor(image, width, true)
+}
+
+fn to_tensor(image: &GrayImage, min_width: usize, fit: bool) -> Result<InputTensor, Error> {
     check_min_width(min_width)?;
     check_image(image)?;
     let ratio = image.width() as f64 / image.height() as f64;
-    let max_ratio = (min_width as f64 / MODEL_HEIGHT as f64).max(ratio);
+    let max_ratio = if fit {
+        min_width as f64 / MODEL_HEIGHT as f64
+    } else {
+        (min_width as f64 / MODEL_HEIGHT as f64).max(ratio)
+    };
     // `as` saturates on overflow, and the result is checked against the limit right away. For
     // every allowed minimum, 48 * (min_width / 48) truncates back to min_width.
     let width = (MODEL_HEIGHT as f64 * max_ratio) as usize;
@@ -533,6 +570,31 @@ mod tests {
         let tensor = to_input_tensor(&crop).unwrap();
         assert_eq!(tensor.width(), 480);
         assert!(tensor.data().iter().all(|&v| v == -1.0));
+    }
+
+    #[test]
+    fn a_fitted_tensor_keeps_its_width() {
+        // Ratio 10 would be 480 wide: squeezed into 320, every column picture, no padding.
+        let crop = image(100, 10, |_, _| 0);
+        let tensor = to_input_tensor_fit(&crop, 320).unwrap();
+        assert_eq!(tensor.width(), 320);
+        assert!(tensor.data().iter().all(|&v| v == -1.0));
+        // A narrower line is the same as without fitting.
+        let narrow = image(60, 30, |x, y| (x * 7 + y * 13) as u8);
+        assert_eq!(
+            to_input_tensor_fit(&narrow, 320).unwrap(),
+            to_input_tensor_with(&narrow, 320).unwrap()
+        );
+        assert_eq!(
+            prepare_crop_fit(&narrow, DEFAULT_UPSCALE, 320).unwrap(),
+            prepare_crop_with(&narrow, DEFAULT_UPSCALE, 320).unwrap()
+        );
+        assert_eq!(
+            prepare_crop_fit(&crop, DEFAULT_UPSCALE, 320)
+                .unwrap()
+                .width(),
+            320
+        );
     }
 
     #[test]

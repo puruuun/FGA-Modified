@@ -46,6 +46,7 @@ internal fun FixtureApi.verifyWeeklyNavigation(): JSONObject {
                     .put("rawSpots", JSONArray(panel.rawSpots.map { "${it.text.trim()}@${it.confidence}" })))
             }
             actual.put("match", by != null).put("by", by ?: "mismatch").put("found", panels.length() > 0).put("panels", panels)
+            actual.put("engineCase", verifyWeeklyEngineSpot(names, warSpots, spotQuests))
         }
         "evidence" -> useColor {
             // D-30: the picture the probe saves for a success: panel name band above the spot ribbon, doubled.
@@ -214,6 +215,7 @@ internal fun FixtureApi.verifyWeeklyNavigation(): JSONObject {
                 val verdict = QuestPanelMatch.strictVerdict(panel, case.getInt("targetAp"), case.getString("targetName"), prefs.gameServer)
                 actual.put("match", verdict == PanelVerdict.Match).put("ap", panel.ap ?: "unread")
                     .put("name", panel.nameText ?: "unread").put("anchorX", anchor.mark.x / 2).put("anchorY", anchor.mark.y / 2)
+                actual.put("engineCase", verifyWeeklyEngineAnchored(names))
             }
         }
         else -> error("unknown weekly navigation QA view")

@@ -3,7 +3,7 @@ use crate::backend::Backend;
 use crate::charset::CharacterList;
 use crate::ctc::{AllowedSet, Decoded, decode};
 use crate::image::GrayImage;
-use crate::preprocess::{DEFAULT_UPSCALE, check_min_width, prepare_crop_with};
+use crate::preprocess::{DEFAULT_UPSCALE, check_min_width, prepare_crop_fit, prepare_crop_with};
 
 /// A loaded model plus the steps around it: crop in, text out.
 pub struct Recognizer<B> {
@@ -61,6 +61,19 @@ impl<B: Backend> Recognizer<B> {
         allowed: Option<&AllowedSet>,
     ) -> Result<Decoded, Error> {
         let input = prepare_crop_with(crop, self.upscale, self.min_width)?;
+        let probabilities = self.backend.run(&input)?;
+        decode(&probabilities, self.backend.characters(), allowed)
+    }
+
+    /// [`Self::recognize`] with the model input exactly [`Self::min_width`] wide: a line wider
+    /// than that is squeezed to fit, so a backend that plans by width (tract) never plans another
+    /// width for it.
+    pub fn recognize_fitted(
+        &mut self,
+        crop: &GrayImage,
+        allowed: Option<&AllowedSet>,
+    ) -> Result<Decoded, Error> {
+        let input = prepare_crop_fit(crop, self.upscale, self.min_width)?;
         let probabilities = self.backend.run(&input)?;
         decode(&probabilities, self.backend.characters(), allowed)
     }
@@ -199,6 +212,16 @@ mod tests {
             recognizer.recognize(&crop(), None).unwrap();
             assert_eq!(recognizer.backend().widths, vec![width], "min {min}");
         }
+    }
+
+    #[test]
+    fn a_fitted_read_never_widens_the_input() {
+        let wide = GrayImage::new(300, 20, vec![200; 300 * 20]).unwrap();
+        let mut recognizer = Recognizer::new(WidthRecorder::planned(320)).unwrap();
+        recognizer.recognize_fitted(&wide, None).unwrap();
+        recognizer.recognize_fitted(&crop(), None).unwrap();
+        recognizer.recognize(&wide, None).unwrap();
+        assert_eq!(recognizer.backend().widths, vec![320, 320, 720]);
     }
 
     #[test]
