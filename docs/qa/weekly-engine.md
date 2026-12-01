@@ -207,7 +207,18 @@
 
 ### APK 크기
 
-APK_SIZE_PLACEHOLDER
+베타 APK(`assembleBeta -PfgaDebugSigning=true`, 두 모델은 로컬 복사본)를 이 브랜치와 바로 앞의 `rust`(b9e6478e)에서 각각 빌드해 비교함. 둘 다 `apk_check.py beta` 통과(이 브랜치는 항목 9개, 한국어 모델·고지·고정 파일 포함, arm64 16 KB 정렬).
+
+| | 바뀌기 전 | 바뀐 뒤 | 차이 |
+|---|---|---|---|
+| APK 전체 | 155,998,374 | 164,335,560 | +8,337,186 |
+| `assets/ocr/korean_PP-OCRv5_rec_mobile.onnx` (APK 안 압축, 원래 13,488,748) | - | 8,331,438 | +8,331,438 |
+| 한국어 고지 + 고정 파일 | - | 4,203 + 846 | +5,049 |
+| `lib/arm64-v8a/libfga_ffi.so` | 16,944,408 | 16,949,032 | +4,624 |
+| `lib/armeabi-v7a/libfga_ffi.so` | 10,322,008 | 10,324,704 | +2,696 |
+| `classes.dex` (압축) | 3,765,470 | 3,767,131 | +1,661 |
+
+- 늘어난 몫은 거의 다 한국어 모델(APK 안에서 약 8.3 MB). 기기에서는 처음 쓸 때 `noBackupFilesDir/ocr-model-kr/`에 13.5 MB 사본이 하나 더 생김
 
 ### 기기 QA (플래너가 실행)
 
