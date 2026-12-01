@@ -167,6 +167,10 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
     var lastColumns: List<ColumnReading> = emptyList()
         private set
 
+    /** Whether the last popup frame's level is the engine's, after the digit-width check (device QA reads it). */
+    var lastLevelByEngine: Boolean = false
+        private set
+
     private fun matches(region: Region, image: Images): List<Match> {
         val template = images[image]
         return IMAGE_SCALES.flatMap { scale ->
@@ -190,6 +194,7 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
     /** All text and image evidence belongs to this one frame. Never reuse across a click. */
     fun read(readGains: Boolean = true): BondFrame = useSameSnapIn {
         lastColumns = emptyList()
+        lastLevelByEngine = false
         if (matches(locations.bond.popupTitle, Images.BondPopupTitle).isNotEmpty()) {
             val arrow = matches(locations.bond.popupArrow, Images.Bond).maxByOrNull { it.score }
             var atLeastTen: Boolean? = null
@@ -200,16 +205,20 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
                     val (engineRead, why) = engineRead(pattern, BondCrop.Level)
                     // The engine's level must agree with the digit-width rule on the same crop: a one-digit level
                     // where the width says two digits (or the reverse) is a cut or misplaced read (#788).
-                    val width = widthAtLeastTen(digitWidth(pattern.grayPixels(), pattern.width, pattern.height))
+                    // Measured at most once, and only for an engine level to check or a level still unknown.
+                    val width by lazy(LazyThreadSafetyMode.NONE) {
+                        widthAtLeastTen(digitWidth(pattern.grayPixels(), pattern.width, pattern.height))
+                    }
                     val engineLevel = (engineRead?.field as? EngineBondField.Level)?.level
                         ?.takeIf { width == null || width == (it >= 10) }
                     val tesseract = mutableListOf<OcrText>()
+                    lastLevelByEngine = engineLevel != null
                     val level = engineLevel ?: readLevel { ocr.detectTextLine(pattern, it).also(tesseract::add) }
                     if (recorder.enabled) {
                         recorder.record(BondCrop.Level, null, region, pattern, engineRead, why,
                             tesseract.takeIf { engineLevel == null }, level?.toString(), engineLevel != null, started)
                     }
-                    atLeastTen = level?.let { it >= 10 } ?: widthAtLeastTen(digitWidth(pattern.grayPixels(), pattern.width, pattern.height))
+                    atLeastTen = level?.let { it >= 10 } ?: width
                     level
                 }
             }

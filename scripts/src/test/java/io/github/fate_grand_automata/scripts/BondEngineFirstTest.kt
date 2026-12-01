@@ -15,7 +15,9 @@ import io.github.fate_grand_automata.scripts.modules.NoBondEngine
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.OcrText
 import io.github.lib_automata.Pattern
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import kotlin.test.Test
@@ -259,5 +261,87 @@ class BondEngineFirstTest {
         assertFailsWith<OutOfMemoryError> { reader(f, throwing).read() }
         verify(exactly = 1) { f.crops[0].close() }
         assertNull(f.ocrCalls.firstOrNull())
+    }
+
+    @Test fun `the fake answers only what the reader can`() {
+        assertFailsWith<IllegalArgumentException> { FakeBondEngine.level(1) }
+        assertFailsWith<IllegalArgumentException> { FakeBondEngine.level(100) }
+        fun read(kind: BondCrop, answer: EngineBond) =
+            FakeBondEngine(mapOf(kind to listOf(answer))).readBond(mockk(), kind)
+        // The characters of the profile, per kind.
+        assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.gain(1, 2, "1(+2)x")) }
+        assertFailsWith<IllegalStateException> { read(BondCrop.Level, FakeBondEngine.refused(EngineBondUnknownReason.Format, "1,2")) }
+        // A gain is not a level crop's answer and the reverse.
+        assertFailsWith<IllegalStateException> { read(BondCrop.Level, FakeBondEngine.gain(1, 2)) }
+        assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.level(7)) }
+        assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.gain(-1, 2)) }
+        // Only a LowConfidence with a digit has a digit confidence, and then its text passed the text floor.
+        for (reason in listOf(EngineBondUnknownReason.Format, EngineBondUnknownReason.Range, EngineBondUnknownReason.Truncated)) {
+            assertNull(FakeBondEngine.refused(reason, "+25(+6)").digitConfidence, "$reason")
+            assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.refused(reason, "+25(+6)", digitConfidence = 0.6f)) }
+        }
+        assertFailsWith<IllegalStateException> {
+            read(BondCrop.Gain, FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "+25(+6)", confidence = 0.8f, digitConfidence = 0.6f))
+        }
+        assertFailsWith<IllegalStateException> {
+            read(BondCrop.Gain, FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "+25(+6)", confidence = 0.95f, digitConfidence = null))
+        }
+        // A refusal after a read always has a text confidence: blank and size give 0.0.
+        assertEquals(0.0f, FakeBondEngine.REFUSALS[0].confidence)
+        assertEquals(0.0f, FakeBondEngine.REFUSALS[4].confidence)
+        assertEquals(
+            EngineBondUnknownReason.entries.filter { it != EngineBondUnknownReason.EngineError && it != EngineBondUnknownReason.Unavailable }.toSet(),
+            FakeBondEngine.REFUSALS.map { (it.field as io.github.fate_grand_automata.scripts.modules.EngineBondField.Unknown).reason }.toSet(),
+        )
+    }
+
+    @Test fun `the tracker logs the engine as the rule of an engine column`() {
+        val f = BondReaderFixture()
+        every { f.api.prefs.bondTrackingFeatureEnabled } returns true
+        val config = mockk<IBattleConfig>()
+        every { config.trackBond } returns true
+        every { config.stopOnBondMax } returns false
+        val logs = mutableListOf<ScriptLog>()
+        every { f.api.messages.log(capture(logs)) } just Runs
+        val engine = gains(*Array(20) { FakeBondEngine.gain(815, 600 + it % 5) })
+        BondTracker(f.api, reader(f, engine), BattleState(), config).also { it.beginBattle() }.process()
+        val lines = logs.filterIsInstance<ScriptLog.Bond>().map { it.message }
+        for (column in 1..5) {
+            assertTrue(lines.any { "final c$column=" in it && "rule=engine" in it }, "c$column in $lines")
+        }
+    }
+
+    @Test fun `the reader says whether the popup level is the engine's after the digit-width check`() {
+        fun byEngine(width: Int?, answer: EngineBond?): Boolean {
+            val f = BondReaderFixture(popup = true, levelPixels = width?.let { levelCropPixels(it) } ?: ByteArray(90 * 55))
+            val reader = reader(f, answer?.let { FakeBondEngine(mapOf(BondCrop.Level to listOf(it))) } ?: NoBondEngine)
+            reader.read()
+            return reader.lastLevelByEngine
+        }
+        assertTrue(byEngine(null, FakeBondEngine.level(11)))
+        assertTrue(byEngine(50, FakeBondEngine.level(12)))
+        // A one-digit level on a two-digit width is the width rule's refusal: Tesseract answers.
+        assertEquals(false, byEngine(50, FakeBondEngine.level(9)))
+        assertEquals(false, byEngine(null, FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "7")))
+        assertEquals(false, byEngine(null, null))
+    }
+
+    @Test fun `the popup's gray pixels are measured once, and only when the width is needed`() {
+        // No engine and a level from Tesseract: the width is not needed.
+        val plain = BondReaderFixture(popup = true)
+        assertEquals(BondFrame.LevelUp(7, null, false), reader(plain, NoBondEngine).read())
+        verify(exactly = 0) { plain.levelCrop.grayPixels() }
+        // An engine level is checked against the width, once.
+        val answered = BondReaderFixture(popup = true)
+        reader(answered, FakeBondEngine(mapOf(BondCrop.Level to listOf(FakeBondEngine.level(11))))).read()
+        verify(exactly = 1) { answered.levelCrop.grayPixels() }
+        // Neither reader gives a level: the width decides the stop, from the one measurement.
+        val unread = BondReaderFixture(popup = true, tesseractLevel = "NEXT", levelPixels = levelCropPixels(50))
+        val refused = FakeBondEngine(mapOf(BondCrop.Level to listOf(FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "7"))))
+        assertEquals(BondFrame.LevelUp(null, null, true), reader(unread, refused).read())
+        verify(exactly = 1) { unread.levelCrop.grayPixels() }
+        val noEngine = BondReaderFixture(popup = true, tesseractLevel = "NEXT", levelPixels = levelCropPixels(50))
+        assertEquals(BondFrame.LevelUp(null, null, true), reader(noEngine, NoBondEngine).read())
+        verify(exactly = 1) { noEngine.levelCrop.grayPixels() }
     }
 }

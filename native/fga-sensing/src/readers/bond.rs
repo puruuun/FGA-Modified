@@ -275,7 +275,10 @@ pub fn truncated(text: &str, width: usize, runs: &[(usize, usize)]) -> bool {
     if text.trim_start().starts_with('+') {
         return false;
     }
-    let gap = runs.get(1).map(|&(next, _)| next - first_end - 1);
+    // Runs from `ink_runs` are ordered and apart; a caller's need not be, and a gap is never negative.
+    let gap = runs
+        .get(1)
+        .map(|&(next, _)| next.saturating_sub(first_end).saturating_sub(1));
     !(first_start <= 1 && gap.is_some_and(|g| g >= MIN_CUT_PLUS_GAP))
 }
 
@@ -521,8 +524,9 @@ fn value_of(
         (Some(_), Crop::Level) => level_text_among_digits(observation),
         _ => observation.confidence,
     };
-    // Written so that a NaN confidence fails.
-    let text_confident = text_confidence >= config.min_text_confidence;
+    // Written so that a NaN or infinite confidence fails.
+    let text_confident =
+        text_confidence.is_finite() && text_confidence >= config.min_text_confidence;
     if !text_confident {
         return Step::unknown(Reason::LowConfidence);
     }
@@ -592,7 +596,7 @@ fn level_text_among_digits(observation: &Observation) -> f64 {
 
 /// The weakest confidence of the characters at `digits`, or `None` when the confidence list does
 /// not have one value per character of `text` (the decoder always gives one; anything else fails
-/// closed), there are no digits, or a confidence is NaN (`f32::min` would skip it).
+/// closed), there are no digits, or a confidence is not finite (`f32::min` would skip a NaN).
 fn digit_confidence(text: &str, char_confidences: &[f32], digits: &[usize]) -> Option<f32> {
     if char_confidences.len() != text.chars().count() || digits.is_empty() {
         return None;
@@ -600,7 +604,7 @@ fn digit_confidence(text: &str, char_confidences: &[f32], digits: &[usize]) -> O
     let mut weakest = f32::INFINITY;
     for &i in digits {
         let c = *char_confidences.get(i)?;
-        if c.is_nan() {
+        if !c.is_finite() {
             return None;
         }
         weakest = weakest.min(c);

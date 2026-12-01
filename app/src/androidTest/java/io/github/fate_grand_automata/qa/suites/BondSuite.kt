@@ -108,13 +108,14 @@ private fun FixtureApi.verifyBondEngine(engineCase: BondEngineCase): JSONObject 
             if (case.optBoolean("engineRequired")) required += 0
         }
     }
-    engineCase.engine?.let { engine -> verifyBondEnginePass(engine, report) }
-    val problems = engineCase.finish(expected, required, report)
+    val accepted = engineCase.engine?.let { engine -> verifyBondEnginePass(engine, report) }.orEmpty()
+    val problems = engineCase.finish(expected, required, accepted, report)
     check(problems.isEmpty()) { "bond engine: ${problems.joinToString()} | $report" }
     return report
 }
 
-private fun FixtureApi.verifyBondEnginePass(engine: BondEngine, report: JSONObject) {
+/** Reads the frame on [engine]; returns, per engine read in reading order, whether the reader kept its value. */
+private fun FixtureApi.verifyBondEnginePass(engine: BondEngine, report: JSONObject): List<Boolean> {
     val first = BondReader(this, ocr, engine = engine)
     val frame = first.read()
     report.put("frame", frame::class.java.simpleName)
@@ -126,10 +127,13 @@ private fun FixtureApi.verifyBondEnginePass(engine: BondEngine, report: JSONObje
                 shown(frame.values[index]) == case.getJSONArray("expected").get(index).toString().replace(" ", "")
         }
         "popup" -> frame is BondFrame.LevelUp && frame.reachedLevel == case.optIntOrNull("expected_level") &&
-            frame.resultIndex == case.optIntOrNull("expected_column")
+            frame.resultIndex == case.optIntOrNull("expected_column") &&
+            (!case.has("expected_stop") || (frame.atLeastTen == true) == case.getBoolean("expected_stop"))
         else -> frame is BondFrame.Other
     }
     check(labelsHold) { "engine-first frame $frame does not match the labels | ${first.lastColumns.map { it.compact() }}" }
+    return if (frame is BondFrame.LevelUp) listOf(first.lastLevelByEngine)
+    else first.lastColumns.filter { it.value != BondValue.Max }.map { it.reason == BondReader.ENGINE_REASON }
 }
 
 private fun shown(value: BondValue): String = when (value) {
