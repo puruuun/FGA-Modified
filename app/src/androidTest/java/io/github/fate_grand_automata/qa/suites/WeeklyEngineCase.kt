@@ -110,18 +110,27 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
     }
 
     /**
-     * Issue #795: the Korean recogniser loads for a KR name or spot read and for nothing else, and the route's end
-     * ([WeeklyEngine.endRoute], what `WeeklyRouteDriver.close` calls) unloads it while the engine stays.
+     * Issue #795: the Korean recogniser loads on a KR case's name or spot read and on nothing else, and the route's end
+     * ([WeeklyEngine.endRoute], what `WeeklyRouteDriver.close` calls) unloads it, with the unload answering "dropped",
+     * while the engine stays. Whether this is a KR case comes from the case's server, not from what the readers did,
+     * so a JP case that asks for a Korean kind fails.
      */
     private fun finishKorean(rust: RustSupportScoreEngine, recording: Recording, required: Set<WeeklyCrop>, report: JSONObject): List<String> {
         val problems = mutableListOf<String>()
-        val koreanRead = recording.reads.any { it.first.isKorean }
+        val krCase = api.case.optString("server") == "Kr"
+        val koreanReads = recording.reads.count { it.first.isKorean }
         report.put("koreanLoadMs", rust.koreanLoadMillis ?: JSONObject.NULL)
         rust.koreanFailure?.let {
             report.put("koreanFailure", it)
             problems += "the Korean recogniser failed to load: $it"
         }
-        if (!koreanRead && required.none { it.isKorean }) {
+        if (!krCase) {
+            if (koreanReads > 0) problems += "$koreanReads Korean read(s) on a case that is not KR"
+            if (rust.koreanLoadMillis != null || rust.koreanFailure != null) problems += "the Korean recogniser was asked for on a case that is not KR"
+            return problems
+        }
+        val koreanExpected = koreanReads > 0 || required.any { it.isKorean }
+        if (!koreanExpected) {
             if (rust.koreanLoadMillis != null) problems += "the Korean recogniser loaded without a KR name or spot read"
             return problems
         }
@@ -130,6 +139,10 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
         val after = if (rust.koreanLoaded) "loaded" else "unloaded"
         report.put("koreanAfterRouteEnd", after)
         if (after == "loaded") problems += "the Korean recogniser stayed loaded after the route's end"
+        rust.koreanUnloadProblem?.let {
+            report.put("koreanUnloadProblem", it)
+            problems += it
+        }
         if (rust.unavailableReason != null) problems += "the engine is unavailable after the route's end: ${rust.unavailableReason}"
         return problems
     }

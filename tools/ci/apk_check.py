@@ -103,7 +103,8 @@ def expand_entries(abis, templates, model, korean_model=None):
         for abi in (abis if '{abi}' in template else [None]):
             entry = template.replace('{model_stem}', stem).replace('{model}', model)
             if korean_model is not None:
-                entry = entry.replace('{korean_model_stem}', korean_model[:-len(MODEL_EXTENSION)])                     .replace('{korean_model}', korean_model)
+                entry = entry.replace('{korean_model_stem}', korean_model[:-len(MODEL_EXTENSION)])
+                entry = entry.replace('{korean_model}', korean_model)
             if abi is not None:
                 entry = entry.replace('{abi}', abi)
             if '{' in entry or '}' in entry:

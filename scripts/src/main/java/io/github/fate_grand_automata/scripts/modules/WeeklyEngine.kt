@@ -43,7 +43,8 @@ enum class WeeklyCrop(val code: Int) {
  * The KR name and spot kinds ([WeeklyCrop.isKorean]) need a second model, the Korean recogniser (issue #795): the
  * engine loads it at the first [unavailableReason] or [readWeekly] of such a kind, keeps it until [endRoute], and
  * never loads it for any other kind. When it cannot load, those kinds are unavailable for the run and every other
- * kind is not affected.
+ * kind is not affected. A panic inside the Rust load drops the whole engine at the next call; the next read of any
+ * kind is then an engine error that ends the engine for the run, so every crop falls back to Tesseract, which is safe.
  *
  * None of its members throws, short of errors that leave the virtual machine unusable. The first
  * [unavailableReason] or [readWeekly] loads the engine, so neither may run on the main thread.

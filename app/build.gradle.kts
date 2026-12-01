@@ -786,7 +786,7 @@ abstract class CheckEngineApk : DefaultTask() {
  * UnsatisfiedLinkError the engine turns into "unavailable". So packaging the APK or bundle of a
  * minified variant that carries the engine fails unless R8's seeds file
  * (outputs/mapping/<variant>/seeds.txt, written next to the mapping file) lists the class, INSTANCE
- * and the nine natives, and the mapping file maps the class to its own name (design 0026, D-8).
+ * and the eleven natives, and the mapping file maps the class to its own name (design 0026, D-8).
  */
 abstract class CheckRustKeepRules : DefaultTask() {
     @get:InputFile

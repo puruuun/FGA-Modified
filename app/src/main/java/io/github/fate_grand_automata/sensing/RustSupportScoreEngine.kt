@@ -118,8 +118,13 @@ import kotlin.time.Duration.Companion.seconds
  * in a Korean read ends the whole engine for the run like any other read's.
  *
  *     korean: NotLoaded --first Korean ask, load ok--> Loaded --endRoute--> NotLoaded
- *     korean: NotLoaded --load failed--> Failed(why)
+ *     korean: NotLoaded --load failed, a stop or a close--> Failed(why)
  *     korean: Loaded --unload of the engine (close, engine error)--> NotLoaded
+ *     korean: Loaded --endRoute, unload error or throw--> NotLoaded, and the engine Failed for the run
+ *
+ * A panic inside Rust's Korean load answers `ERR: panic: ...` (Failed here) and drops the whole
+ * engine at the next call; the next read of any kind then gets "not loaded", an engine error that
+ * ends the engine for the run, so every crop falls back to the existing reader.
  *
  * [prepareModel] returns the model file to load, [prepareKoreanModel] the Korean one. [stopRequested]
  * tells whether the run was stopped
@@ -154,11 +159,15 @@ class RustSupportScoreEngine(
 
     @Volatile private var koreanLoadNanos: Long = -1
 
-    /** The Korean recogniser's last load in this run, copy and check included; null before one ran. For reports. */
+    /** The Korean recogniser's last successful load in this run, copy and check included; null before one. For reports. */
     val koreanLoadMillis: Long? get() = koreanLoadNanos.takeIf { it >= 0 }?.nanoseconds?.inWholeMilliseconds
 
     /** Whether the Korean recogniser is loaded now. For reports and tests; takes the lock unless a close was requested. */
     val koreanLoaded: Boolean get() = withWork(closed = { false }) { korean == KoreanState.Loaded }
+
+    /** What went wrong in the last unload of the Korean recogniser ([endRoute]), null when nothing did. For reports. */
+    @Volatile var koreanUnloadProblem: String? = null
+        private set
 
     /** Why the Korean recogniser failed to load in this run, null when it did not fail; never loads it. For reports. */
     val koreanFailure: String? get() = withWork(closed = { null }) { (korean as? KoreanState.Failed)?.why }
@@ -180,17 +189,33 @@ class RustSupportScoreEngine(
         ensureLoaded() ?: if (kind.isKorean) ensureKorean() else null
     }
 
+    /**
+     * Unloads a loaded Korean recogniser. An answer other than "dropped" is recorded in [koreanUnloadProblem]: "nothing
+     * was loaded" means Rust had already dropped it, so the Kotlin side only follows; an error code or a throw leaves
+     * the Rust side unknown, so the whole engine ends for the run, as after an engine error in a read, and nothing of
+     * either model is kept or used again.
+     */
     override fun endRoute() {
         withWork(closed = { }) {
             if (korean == KoreanState.Loaded) {
-                try {
-                    val code = native.unloadKorean()
-                    if (code != ScoreWire.CODE_YES) Timber.w("Rust Korean recogniser unload answered %d", code)
+                val code = try {
+                    native.unloadKorean()
                 } catch (t: Throwable) {
                     rethrowIfFatal(t)
-                    Timber.w(t, "Rust Korean recogniser unload failed")
-                } finally {
-                    korean = KoreanState.NotLoaded
+                    koreanUnloadProblem = "the Korean recogniser's unload threw ${describe(t)}"
+                    null
+                }
+                korean = KoreanState.NotLoaded
+                when (code) {
+                    ScoreWire.CODE_YES -> Unit
+                    ScoreWire.CODE_NO -> {
+                        koreanUnloadProblem = "the Korean recogniser's unload found none loaded"
+                        Timber.w("Rust Korean recogniser unload answered %d", code)
+                    }
+                    else -> {
+                        if (code != null) koreanUnloadProblem = "the Korean recogniser's unload answered $code"
+                        endAfterEngineError(koreanUnloadProblem)
+                    }
                 }
             }
         }
@@ -485,7 +510,8 @@ class RustSupportScoreEngine(
             rethrowIfFatal(t)
             describe(t)
         }
-        koreanLoadNanos = System.nanoTime() - started
+        // Only a load that worked has a load time: a report reads it as "the Korean recogniser was loaded".
+        if (failure == null) koreanLoadNanos = System.nanoTime() - started
         korean = if (failure == null) KoreanState.Loaded else KoreanState.Failed(failure)
         if (failure != null) Timber.w("Rust Korean recogniser unavailable: %s", failure)
         return failure
@@ -499,8 +525,9 @@ class RustSupportScoreEngine(
             rethrowIfFatal(t)
             return "$KOREAN_NOT_PREPARED${describe(t)}"
         }
-        // The copy takes long enough for the run to end meanwhile; a closed run loads nothing.
+        // The copy takes long enough for the run to end or stop meanwhile; then nothing is loaded.
         if (closeRequested) return CLOSED
+        if (stopRequested()) return KOREAN_STOPPED
         val answer = native.loadKorean(model.path)
         return if (answer.startsWith("OK: ")) null else "Korean model load failed: $answer"
     }
