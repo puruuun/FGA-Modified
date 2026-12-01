@@ -42,6 +42,15 @@ internal class FakeSkillEngine(
         if (field is EngineSkillField.Unknown && field.reason != EngineSkillUnknownReason.EngineError) {
             check(kind != SkillLevelCrop.SkillPanel || field.reason != EngineSkillUnknownReason.Range) { "a panel is never refused as Range" }
             check(kind == SkillLevelCrop.SkillPanel || answer.text.all { it in '0'..'9' }) { "a dialog crop reads digits only: '${answer.text}'" }
+            if (kind == SkillLevelCrop.SkillPanel && field.reason in PANEL_TEXT_RULES) {
+                // `level_of` checks a panel's text confidence first: below the floor it is LowConfidence without a
+                // digit confidence, and every other refusal got past it.
+                val textRefused = field.reason == EngineSkillUnknownReason.LowConfidence && answer.digitConfidence == null
+                val confidence = checkNotNull(answer.confidence) { "a panel refusal after a read has a text confidence" }
+                check(textRefused == (confidence < PANEL_TEXT_FLOOR)) {
+                    "a panel refusal ${field.reason} with text confidence $confidence and digit confidence ${answer.digitConfidence} is not one the reader gives"
+                }
+            }
         }
         if (answer.field == EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError) && answer.detail != NOT_GRAY) {
             why = "the engine failed in a read and is not used again in this run: ${answer.detail}"
@@ -50,6 +59,13 @@ internal class FakeSkillEngine(
     }
 
     companion object {
+        /** `DEFAULT_MIN_PANEL_CONFIDENCE` of the Rust reader. */
+        const val PANEL_TEXT_FLOOR = 0.85f
+
+        private val PANEL_TEXT_RULES = setOf(
+            EngineSkillUnknownReason.LowConfidence, EngineSkillUnknownReason.Format, EngineSkillUnknownReason.Range,
+        )
+
         /** The levels `Crop::levels` of the Rust reader accepts per kind. */
         fun levelsOf(kind: SkillLevelCrop): IntRange = when (kind) {
             SkillLevelCrop.SkillCurrent, SkillLevelCrop.AppendCurrent -> 0..9
@@ -69,7 +85,7 @@ internal class FakeSkillEngine(
         fun refused(
             reason: EngineSkillUnknownReason,
             text: String,
-            confidence: Float = if (text.isEmpty()) 0.0f else 0.8f,
+            confidence: Float = if (text.isEmpty()) 0.0f else 0.9f,
             digitConfidence: Float? = if (reason == EngineSkillUnknownReason.LowConfidence && text.isNotEmpty()) 0.6f else null,
         ) = EngineSkillLevel(
             EngineSkillField.Unknown(reason), text, confidence, digitConfidence, 900.microseconds, 800.microseconds,
@@ -102,7 +118,7 @@ internal class FakeSkillEngine(
         val PANEL_REFUSALS = listOf(
             refused(EngineSkillUnknownReason.Blank, ""),
             refused(EngineSkillUnknownReason.LowConfidence, "Lv.9/10", confidence = 0.7f, digitConfidence = null),
-            refused(EngineSkillUnknownReason.LowConfidence, "Lv.9/10", digitConfidence = 0.6f),
+            refused(EngineSkillUnknownReason.LowConfidence, "Lv.9/10", confidence = 0.9f, digitConfidence = 0.6f),
             refused(EngineSkillUnknownReason.Format, "Lv.0/10"),
             refused(EngineSkillUnknownReason.CropSize, ""),
         )

@@ -46,8 +46,12 @@ internal class NpTurnsEngineCase(private val api: FixtureApi) : AutoCloseable {
         scoreEngine?.close()
     }
 
-    /** [expected] is the turns the banner shows, null without a banner; [required] whether the engine must answer. */
-    fun finish(expected: Int?, required: Boolean, report: JSONObject): List<String> {
+    /**
+     * [expected] is the turns the banner shows, null without a banner; [required] whether the engine must answer;
+     * [answer] what the engine-first reader finally returned, which tells a refused crop that Tesseract read
+     * (`kotlin`) from one nobody read (`none`).
+     */
+    fun finish(expected: Int?, required: Boolean, report: JSONObject, answer: Int? = null): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
         if (packaged != nativeReader) problems += "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
@@ -72,7 +76,11 @@ internal class NpTurnsEngineCase(private val api: FixtureApi) : AutoCloseable {
                     .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
                     .put("digitConfidence", read.digitConfidence?.toDouble() ?: JSONObject.NULL)
                     .put("detail", read.detail ?: JSONObject.NULL)
-                    .put("answeredBy", if (read.field.turnsOrNull != null) "engine" else "kotlin")
+                    .put("answeredBy", when {
+                        read.field.turnsOrNull != null -> "engine"
+                        answer != null -> "kotlin"
+                        else -> "none"
+                    })
             }))
             for (read in recording.reads) {
                 val turns = read.field.turnsOrNull ?: continue

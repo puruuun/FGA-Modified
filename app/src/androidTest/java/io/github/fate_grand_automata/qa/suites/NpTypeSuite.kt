@@ -58,7 +58,7 @@ private fun FixtureApi.verifyNpCardType(): JSONObject = useSameSnapIn {
         }
         // The mismatch is a problem, not a throw here, so finish() still closes the engine and reports it.
         val problems = listOfNotNull(mismatch) +
-            engineCase.finish(expectedTurns, case.optBoolean("engineRequired"), engineReport)
+            engineCase.finish(expectedTurns, case.optBoolean("engineRequired"), engineReport, engineReport.opt("turns") as? Int)
         check(problems.isEmpty()) { "npType engine: ${problems.joinToString()} | $engineReport" }
         result.put("engineCase", engineReport)
     }

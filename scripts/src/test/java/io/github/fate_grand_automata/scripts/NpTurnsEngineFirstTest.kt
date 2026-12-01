@@ -58,7 +58,7 @@ internal class FakeTurnsEngine(answers: List<EngineNpTurns> = emptyList(), priva
         /** Only a refusal for the digit confidence carries one: `Format` and `Range` have none (`np_turns.rs`). */
         fun refused(reason: EngineTurnsUnknownReason, text: String) = EngineNpTurns(
             EngineTurnsField.Unknown(reason), text,
-            if (text.isEmpty()) null else 0.7f,
+            if (text.isEmpty()) 0.0f else 0.7f,
             if (text.isNotEmpty() && reason == EngineTurnsUnknownReason.LowConfidence) 0.7f else null,
             900.microseconds, 800.microseconds,
         )

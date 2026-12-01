@@ -73,6 +73,15 @@ class SkillLevelEngineFirstTest {
         assertFailsWith<IllegalStateException> {
             FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(glyph))).readSkillLevel(mockk(), SkillLevelCrop.SkillCurrent)
         }
+        // A panel's text confidence is checked first: these pairs are impossible.
+        val weakText = refused(EngineSkillUnknownReason.Format, "Lv.0/10", confidence = 0.7f)
+        assertFailsWith<IllegalStateException> {
+            FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(weakText))).readSkillLevel(mockk(), SkillLevelCrop.SkillPanel)
+        }
+        val strongText = refused(EngineSkillUnknownReason.LowConfidence, "Lv.9/10", confidence = 0.9f, digitConfidence = null)
+        assertFailsWith<IllegalStateException> {
+            FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(strongText))).readSkillLevel(mockk(), SkillLevelCrop.SkillPanel)
+        }
         assertEquals(0.0f, REFUSALS[0].confidence)
         assertEquals(null, REFUSALS[2].digitConfidence)
     }
