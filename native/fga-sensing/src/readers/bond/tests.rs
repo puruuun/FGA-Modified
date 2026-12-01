@@ -297,6 +297,45 @@ fn nan_or_mismatched_digit_confidences_fail_closed() {
 }
 
 #[test]
+fn infinite_confidences_are_unknown() {
+    // The recogniser never gives one (`Probabilities::new` refuses non-finite values); `decide` is a
+    // pure function and checks for itself.
+    let config = BondConfig::default();
+    for (crop, text, digit) in [(Crop::Gain, "+25(+6)", 1), (Crop::Level, "12", 0)] {
+        let mut text_inf = observation(crop, text, 0.99);
+        text_inf.confidence = f64::INFINITY;
+        assert_eq!(
+            decide(text_inf, crop, &config).value,
+            Value::Unknown(Reason::LowConfidence),
+            "{crop:?} text"
+        );
+        let mut digit_inf = observation(crop, text, 0.99);
+        digit_inf.char_confidences[digit] = f32::INFINITY;
+        assert_eq!(
+            decide(digit_inf, crop, &config).value,
+            Value::Unknown(Reason::LowConfidence),
+            "{crop:?} digit"
+        );
+    }
+}
+
+#[test]
+fn truncation_reads_runs_that_overlap_or_are_out_of_order_without_underflow() {
+    // `ink_runs` gives ordered runs with a gap between them; `truncated` is public and takes any list.
+    assert!(truncated("830(+2,708)", 215, &[(0, 20), (5, 8)]));
+    assert!(truncated("830(+2,708)", 215, &[(0, 7), (7, 200)]));
+    assert!(!truncated("830(+2,708)", 215, &[(0, 7), (26, 200)]));
+}
+
+#[test]
+fn a_gain_crop_without_ink_runs_is_not_truncated() {
+    // Measured (docs/qa/bond-engine.md): of 18,861 bond crops one has a contrast in 33..39, where the
+    // featureless rule no longer refuses and `ink_runs` is still empty; it is a level that was
+    // refused anyway, and no gain crop is in that band, so the rule is kept as it is.
+    assert!(!truncated("25(6)", 215, &[]));
+}
+
+#[test]
 fn an_empty_or_featureless_crop_is_blank() {
     let config = BondConfig::default();
     for crop in Crop::ALL {
