@@ -68,7 +68,6 @@ mod korean {
         Ok(fixed("가가"))
     }
 
-    #[expect(clippy::panic, reason = "a load that panics is what this checks")]
     fn panicking(_: &Path) -> Result<Recognizer<Fixed>, String> {
         panic!("boom in the Korean load")
     }
