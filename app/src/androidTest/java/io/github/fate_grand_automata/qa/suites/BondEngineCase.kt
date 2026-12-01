@@ -57,9 +57,11 @@ internal class BondEngineCase(private val api: FixtureApi) {
 
     /**
      * [expected] is what each engine read in reading order should show (`[base,bonus]` or the level), null where the
-     * case does not check it; [required] the positions in that order the engine must answer itself.
+     * case does not check it; [required] the positions in that order the engine must answer itself. [accepted] says,
+     * per engine read in the same order, whether the reader kept the engine's value as its final answer: an engine
+     * level that the digit-width check refused, or a gain the column cross-check dropped, is not the engine's answer.
      */
-    fun finish(expected: List<String?>, required: Set<Int>, report: JSONObject): List<String> {
+    fun finish(expected: List<String?>, required: Set<Int>, accepted: List<Boolean>, report: JSONObject): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
         if (packaged != nativeReader) problems += "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
@@ -78,7 +80,7 @@ internal class BondEngineCase(private val api: FixtureApi) {
                 problems += "engine $state"
             }
             report.put("engine", state)
-            report.put("engineReads", JSONArray(recording.reads.map { (kind, read) ->
+            report.put("engineReads", JSONArray(recording.reads.mapIndexed { index, (kind, read) ->
                 JSONObject().put("crop", kind.name)
                     .put("value", shown(read.field) ?: JSONObject.NULL)
                     .put("reason", (read.field as? EngineBondField.Unknown)?.reason?.name ?: JSONObject.NULL)
@@ -88,7 +90,7 @@ internal class BondEngineCase(private val api: FixtureApi) {
                     .put("digitConfidenceAmongDigits", read.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL)
                     .put("acceptedAmongDigits", read.acceptedAmongDigits)
                     .put("detail", read.detail ?: JSONObject.NULL)
-                    .put("answeredBy", if (shown(read.field) != null) "engine" else "kotlin")
+                    .put("answeredBy", if (shown(read.field) != null && accepted.getOrNull(index) == true) "engine" else "kotlin")
             }))
             recording.reads.forEachIndexed { index, (kind, read) ->
                 val value = shown(read.field) ?: return@forEachIndexed
@@ -97,7 +99,7 @@ internal class BondEngineCase(private val api: FixtureApi) {
             }
             for (index in required) {
                 val read = recording.reads.getOrNull(index)?.second
-                if (read == null || shown(read.field) != expected.getOrNull(index)) {
+                if (read == null || shown(read.field) != expected.getOrNull(index) || accepted.getOrNull(index) != true) {
                     problems += "the engine did not read crop ${index + 1} (${expected.getOrNull(index)})"
                 }
             }

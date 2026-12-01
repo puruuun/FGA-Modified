@@ -17,10 +17,13 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 
 /**
- * Answers only what the Rust bond engine can answer: per crop kind a queue of gains or levels with their text,
- * reader refusals with a reason, or an engine error. As in `RustSupportScoreEngine`, a crop without gray pixels
- * ([cropError]) is an engine error for that crop only and the engine stays usable; any other engine error (an error
- * reply, a malformed reply, a library throw) ends it for the rest of the run.
+ * Answers only what the Rust bond engine can answer: per crop kind a queue of gains or levels (a gain's sides not
+ * negative, a level in 2..99) with their text, reader refusals with a reason, or an engine error. A gain crop's text
+ * has only the characters of its profile and a level's only digits; a refusal carries a digit confidence only when
+ * it is a `LowConfidence` of a digit, which is also the only refusal whose text confidence is below the floor. As in
+ * `RustSupportScoreEngine`, a crop without gray pixels ([cropError]) is an engine error for that crop only and the
+ * engine stays usable; any other engine error (an error reply, a malformed reply, a library throw) ends it for the
+ * rest of the run.
  */
 internal class FakeBondEngine(
     answers: Map<BondCrop, List<EngineBond>> = emptyMap(),
@@ -36,6 +39,44 @@ internal class FakeBondEngine(
         check(why == null) { "read while unavailable" }
         reads += kind
         val answer = queues[kind]?.removeFirstOrNull() ?: error("no scripted answer for $kind")
+        val field = answer.field
+        if (field !is EngineBondField.Unknown || field.reason != EngineBondUnknownReason.EngineError) {
+            val characters = if (kind == BondCrop.Gain) GAIN_CHARACTERS else LEVEL_CHARACTERS
+            check(answer.text.all { it in characters }) { "a $kind crop is read with '$characters' only: '${answer.text}'" }
+        }
+        when (field) {
+            is EngineBondField.Gain -> {
+                check(kind == BondCrop.Gain && field.base >= 0 && field.bonus >= 0) { "a $kind crop never reads $field" }
+                check(parseGain(answer.text) == field.base to field.bonus) { "the text '${answer.text}' is not the gain $field" }
+            }
+            is EngineBondField.Level -> {
+                // `level()` refuses a level outside 2..99 too; this catches an `EngineBond` built by hand.
+                check(kind == BondCrop.Level && field.level in LEVELS) { "a $kind crop never reads $field" }
+                check(answer.text == field.level.toString()) { "the text '${answer.text}' is not the level $field" }
+            }
+            is EngineBondField.Unknown -> if (field.reason != EngineBondUnknownReason.EngineError) {
+                // The rules run in a fixed order, so what got past the text confidence has at least the floor.
+                val digits = answer.digitConfidence != null
+                val confidence = answer.confidence
+                check(confidence != null && confidence.isFinite()) { "a refusal after a read has a text confidence" }
+                val message = "a $kind refusal ${field.reason} with text confidence $confidence and digit confidence " +
+                    "${answer.digitConfidence} is not one the reader gives"
+                val pastTextFloor = field.reason == EngineBondUnknownReason.Format ||
+                    field.reason == EngineBondUnknownReason.Range ||
+                    // A level's left cut is checked before the text confidence, a gain's truncation after it.
+                    (field.reason == EngineBondUnknownReason.Truncated && kind == BondCrop.Gain)
+                when {
+                    pastTextFloor -> check(confidence >= TEXT_FLOOR && !digits) { message }
+                    field.reason == EngineBondUnknownReason.LowConfidence && answer.text.isNotEmpty() -> {
+                        // A one-digit level below the text floor is decided again with its digit's share as the text
+                        // confidence; passing that and failing the digit rule keeps the second pass's digit confidence.
+                        val oneDigitLevel = kind == BondCrop.Level && answer.text.length == 1
+                        check(if (confidence >= TEXT_FLOOR) digits else !digits || oneDigitLevel) { message }
+                    }
+                    else -> check(!digits) { message }
+                }
+            }
+        }
         if (answer.field == EngineBondField.Unknown(EngineBondUnknownReason.EngineError) && answer.detail != NOT_GRAY) {
             why = "the engine failed in a read and is not used again in this run: ${answer.detail}"
         }
@@ -43,18 +84,39 @@ internal class FakeBondEngine(
     }
 
     companion object {
+        /** The sides of a gain text as the reader's grammar allows, `+base(+bonus)` with thousands separators. */
+        private val GAIN_TEXT = Regex("""\+?([0-9]+(?:,[0-9]{3})*)\(\+?([0-9]+(?:,[0-9]{3})*)\)""")
+
+        fun parseGain(text: String): Pair<Int, Int>? {
+            val match = GAIN_TEXT.matchEntire(text.filterNot { it.isWhitespace() }) ?: return null
+            val (base, bonus) = match.destructured
+            return (base.replace(",", "").toIntOrNull() ?: return null) to (bonus.replace(",", "").toIntOrNull() ?: return null)
+        }
+
+        /** `DEFAULT_MIN_TEXT_CONFIDENCE` of the Rust reader. */
+        const val TEXT_FLOOR = 0.9f
+        const val GAIN_CHARACTERS = "+(),0123456789 "
+        const val LEVEL_CHARACTERS = "0123456789"
+        val LEVELS = 2..99
+
         /** The detail `RustSupportScoreEngine` gives a crop without gray pixels. */
         const val NOT_GRAY = "the bond crop is not a grayscale image"
 
         fun gain(base: Int, bonus: Int, text: String = "+$base(+$bonus)") =
             EngineBond(EngineBondField.Gain(base, bonus), text, 0.99f, 0.98f, 900.microseconds, 800.microseconds)
 
-        fun level(level: Int) =
-            EngineBond(EngineBondField.Level(level), "$level", 0.99f, 0.98f, 900.microseconds, 800.microseconds)
+        fun level(level: Int): EngineBond {
+            require(level in LEVELS) { "a level crop never reads $level" }
+            return EngineBond(EngineBondField.Level(level), "$level", 0.99f, 0.98f, 900.microseconds, 800.microseconds)
+        }
 
-        fun refused(reason: EngineBondUnknownReason, text: String) = EngineBond(
-            EngineBondField.Unknown(reason), text,
-            if (text.isEmpty()) null else 0.8f, if (text.isEmpty()) null else 0.6f, 900.microseconds, 800.microseconds,
+        fun refused(
+            reason: EngineBondUnknownReason,
+            text: String,
+            confidence: Float = if (text.isEmpty()) 0.0f else 0.95f,
+            digitConfidence: Float? = if (reason == EngineBondUnknownReason.LowConfidence && text.isNotEmpty()) 0.6f else null,
+        ) = EngineBond(
+            EngineBondField.Unknown(reason), text, confidence, digitConfidence, 900.microseconds, 800.microseconds,
         )
 
         fun engineError(detail: String) = EngineBond.unknown(EngineBondUnknownReason.EngineError, detail)
@@ -68,6 +130,7 @@ internal class FakeBondEngine(
             refused(EngineBondUnknownReason.Format, "+25(+6"),
             refused(EngineBondUnknownReason.Range, "+2147483648(+1)"),
             refused(EngineBondUnknownReason.CropSize, ""),
+            refused(EngineBondUnknownReason.Truncated, "830(+2,708)"),
         )
 
         /** The run-ending errors: an error reply of the library, a reply the wire refuses, a throw of the library. */
