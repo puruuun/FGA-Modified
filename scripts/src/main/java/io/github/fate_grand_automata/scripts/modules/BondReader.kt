@@ -16,7 +16,9 @@ import kotlin.math.roundToInt
  * none, the crop is read exactly as without an engine (the profiles, the fallbacks, the majority); the two are
  * never mixed within a crop (design 0026, D-1). Every guard after the read is unchanged: MAX by template, the
  * column base cross-check (an engine column takes part with its text as its one piece of evidence), and in
- * [BondTracker] the agreement of two adjacent frames and the four-frame schedule.
+ * [BondTracker] the frame schedule. A column the engine answered Blank (nothing in the crop) is not read by
+ * Tesseract either: it is reported with [BLANK_REASON] and left to the tracker, which takes it as an empty column
+ * when two reads of it are blank.
  */
 @ScriptScope
 class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrService,
@@ -27,6 +29,9 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
     companion object {
         /** The reason of a column the engine answered. */
         const val ENGINE_REASON = "engine"
+
+        /** The reason of a column the engine found empty; Tesseract is not asked for such a crop. */
+        const val BLANK_REASON = "blank"
 
         const val TEXT_CONFIDENCE = 85
         const val VOTE_CONFIDENCE = 60
@@ -188,7 +193,16 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
     }
 
     /** All text and image evidence belongs to this one frame. Never reuse across a click. */
-    fun read(readGains: Boolean = true): BondFrame = useSameSnapIn {
+    /**
+     * [only] limits a result frame to those columns (0..4); the others are not read and show [BondValue.Unknown], and
+     * [lastColumns] lists the columns read. [settled] holds the gains already accepted for the other columns: they
+     * take part in the base cross-check as evidence but are not read again.
+     */
+    fun read(
+        readGains: Boolean = true,
+        only: Set<Int>? = null,
+        settled: Map<Int, BondValue> = emptyMap(),
+    ): BondFrame = useSameSnapIn {
         lastColumns = emptyList()
         if (matches(locations.bond.popupTitle, Images.BondPopupTitle).isNotEmpty()) {
             val arrow = matches(locations.bond.popupArrow, Images.Bond).maxByOrNull { it.score }
@@ -217,10 +231,12 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
             return@useSameSnapIn BondFrame.LevelUp(level, columns.singleOrNull(), atLeastTen)
         }
         if (matches(locations.bond.resultTitle, Images.BondResultTitle).isEmpty()) return@useSameSnapIn BondFrame.Other
-        val columns = (0..4).map { index ->
+        val readIndexes = (0..4).filter { only == null || it in only }
+        val columns = readIndexes.map { index ->
             val candidates = mutableListOf<OcrText>()
             var reason: String? = null
             var answeredByEngine = false
+            var blankByEngine = false
             val value = if (matches(locations.bond.gain(index), Images.BondMax).isNotEmpty()) BondValue.Max
             else if (readGains) number(locations.bond.gainText(index)) { pattern ->
                 val started = System.nanoTime()
@@ -232,6 +248,10 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
                     candidates += OcrText(engineRead.text, ((engineRead.confidence ?: 0f) * 100).roundToInt())
                     answeredByEngine = true
                     engineGain
+                } else if ((engineRead?.field as? EngineBondField.Unknown)?.reason == EngineBondUnknownReason.Blank) {
+                    // An empty column has nothing for Tesseract to read; it costs seconds to find that out.
+                    blankByEngine = true
+                    null
                 } else {
                     readGain(if (prefs.gameServer is GameServer.Kr) GAIN_PROFILES else JP_GAIN_PROFILES) {
                         ocr.detectTextLine(pattern, it).also(candidates::add)
@@ -239,12 +259,13 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
                 }
                 if (recorder.enabled) {
                     recorder.record(BondCrop.Gain, index, locations.bond.gainText(index), pattern, engineRead, why,
-                        candidates.takeUnless { answeredByEngine }, gain?.let { "${it.base}(${it.bonus})" },
+                        candidates.takeUnless { answeredByEngine || blankByEngine }, gain?.let { "${it.base}(${it.bonus})" },
                         answeredByEngine, started)
                 }
                 gain
             } ?: BondValue.Unknown.also {
-                reason = if (candidates.isEmpty()) "crop clipped" else "OCR consensus failed"
+                reason = if (blankByEngine) BLANK_REASON
+                    else if (candidates.isEmpty()) "crop clipped" else "OCR consensus failed"
             }
             else BondValue.Unknown.also { reason = "gain reading disabled" }
             if (value is BondValue.Gain) reason = when {
@@ -254,8 +275,10 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
             }
             ColumnReading(index, value, candidates, reason)
         }
-        lastColumns = crossCheck(columns)
-        BondFrame.Normal(lastColumns.map { it.value })
+        val anchors = settled.filterKeys { it !in readIndexes }
+            .map { (index, value) -> ColumnReading(index, value, emptyList(), "settled") }
+        lastColumns = crossCheck(columns + anchors).filter { it.column in readIndexes }.sortedBy { it.column }
+        BondFrame.Normal((0..4).map { index -> lastColumns.firstOrNull { it.column == index }?.value ?: BondValue.Unknown })
     }
 
     private fun <T> number(region: Region, read: (Pattern) -> T?): T? =

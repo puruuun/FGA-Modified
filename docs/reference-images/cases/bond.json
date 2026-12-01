@@ -623,6 +623,406 @@
       "expected_column": null,
       "expected_stop": true,
       "forceLevelOcrFailure": true
+    },
+    {
+      "name": "empty-column-kr-1",
+      "suite": "bond",
+      "server": "Kr",
+      "kind": "normal",
+      "frame": "crop",
+      "pieces": [
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-title.png",
+          "region720": [
+            40,
+            140,
+            500,
+            90
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-popup-black.png",
+          "region720": [
+            640,
+            280,
+            610,
+            110
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-1-c1.png",
+          "region720": [
+            83,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-1-c2.png",
+          "region720": [
+            308,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-1-c3.png",
+          "region720": [
+            533,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-1-c4.png",
+          "region720": [
+            758,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-1-c5.png",
+          "region720": [
+            983,
+            488,
+            215,
+            46
+          ]
+        }
+      ],
+      "expected": [
+        [
+          1670,
+          1174
+        ],
+        [
+          1670,
+          1174
+        ],
+        [
+          1670,
+          723
+        ],
+        [
+          1670,
+          723
+        ],
+        "UNKNOWN"
+      ],
+      "engineRequired": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "engineBlank": [
+        4
+      ]
+    },
+    {
+      "name": "empty-column-kr-2",
+      "suite": "bond",
+      "server": "Kr",
+      "kind": "normal",
+      "frame": "crop",
+      "pieces": [
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-title.png",
+          "region720": [
+            40,
+            140,
+            500,
+            90
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-popup-black.png",
+          "region720": [
+            640,
+            280,
+            610,
+            110
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-2-c1.png",
+          "region720": [
+            83,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-2-c2.png",
+          "region720": [
+            308,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-2-c3.png",
+          "region720": [
+            533,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-2-c4.png",
+          "region720": [
+            758,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-2-c5.png",
+          "region720": [
+            983,
+            488,
+            215,
+            46
+          ]
+        }
+      ],
+      "expected": [
+        [
+          1670,
+          1174
+        ],
+        [
+          1670,
+          1174
+        ],
+        [
+          1670,
+          723
+        ],
+        [
+          1670,
+          723
+        ],
+        "UNKNOWN"
+      ],
+      "engineRequired": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "engineBlank": [
+        4
+      ]
+    },
+    {
+      "name": "empty-column-kr-3",
+      "suite": "bond",
+      "server": "Kr",
+      "kind": "normal",
+      "frame": "crop",
+      "pieces": [
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-title.png",
+          "region720": [
+            40,
+            140,
+            500,
+            90
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-popup-black.png",
+          "region720": [
+            640,
+            280,
+            610,
+            110
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-3-c1.png",
+          "region720": [
+            83,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-3-c2.png",
+          "region720": [
+            308,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-3-c3.png",
+          "region720": [
+            533,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-3-c4.png",
+          "region720": [
+            758,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-3-c5.png",
+          "region720": [
+            983,
+            488,
+            215,
+            46
+          ]
+        }
+      ],
+      "expected": [
+        [
+          1670,
+          1174
+        ],
+        [
+          1670,
+          1174
+        ],
+        [
+          1670,
+          723
+        ],
+        [
+          1670,
+          723
+        ],
+        "UNKNOWN"
+      ],
+      "engineRequired": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "engineBlank": [
+        4
+      ]
+    },
+    {
+      "name": "empty-column-kr-4",
+      "suite": "bond",
+      "server": "Kr",
+      "kind": "normal",
+      "frame": "crop",
+      "pieces": [
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-title.png",
+          "region720": [
+            40,
+            140,
+            500,
+            90
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-popup-black.png",
+          "region720": [
+            640,
+            280,
+            610,
+            110
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-4-c1.png",
+          "region720": [
+            83,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-4-c2.png",
+          "region720": [
+            308,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-4-c3.png",
+          "region720": [
+            533,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-4-c4.png",
+          "region720": [
+            758,
+            488,
+            215,
+            46
+          ]
+        },
+        {
+          "file": "docs/reference-images/Kr/bond-empty-kr-4-c5.png",
+          "region720": [
+            983,
+            488,
+            215,
+            46
+          ]
+        }
+      ],
+      "expected": [
+        [
+          1670,
+          1174
+        ],
+        [
+          1670,
+          1174
+        ],
+        [
+          1670,
+          723
+        ],
+        [
+          1670,
+          723
+        ],
+        "UNKNOWN"
+      ],
+      "engineRequired": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "engineBlank": [
+        4
+      ]
     }
   ]
 }
