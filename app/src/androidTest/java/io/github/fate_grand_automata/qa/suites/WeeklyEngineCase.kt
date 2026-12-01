@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.qa.suites
 
+import android.os.Debug
 import io.github.fate_grand_automata.di.script.ScriptsModule
 import io.github.fate_grand_automata.qa.FixtureApi
 import io.github.fate_grand_automata.scripts.modules.EngineWeekly
@@ -26,18 +27,51 @@ import org.json.JSONObject
  * exactly when a KR name or spot was read, did not fail, and was unloaded by the route's end with the engine still
  * there. Without the engine in the build it reports `not in this build`. The views close it with [close] whatever
  * happens.
+ *
+ * On a KR `anchoredPanel` case with the engine, it also records the process memory at five stages of the Korean
+ * recogniser's load policy (issue #795, the owner's memory decision; [memory]): before the engine loads, after the
+ * PP-OCRv6 engine read the AP, after the Korean recogniser read the name, after `endRoute()` unloaded it, and after
+ * the engine was closed. Only reported; no check fails on it.
  */
 internal class WeeklyEngineCase(private val api: FixtureApi) {
-    private class Recording(private val inner: WeeklyEngine) : WeeklyEngine by inner {
+    private class Recording(private val inner: WeeklyEngine, private val afterRead: (WeeklyCrop) -> Unit) : WeeklyEngine by inner {
         val reads = mutableListOf<Pair<WeeklyCrop, EngineWeekly>>()
-        override fun readWeekly(crop: Pattern, kind: WeeklyCrop): EngineWeekly = inner.readWeekly(crop, kind).also { reads += kind to it }
+        override fun readWeekly(crop: Pattern, kind: WeeklyCrop): EngineWeekly =
+            inner.readWeekly(crop, kind).also { reads += kind to it; afterRead(kind) }
     }
 
     private val nativeReader = ScriptsModule.provideNativeReader()
     private val scoreEngine: SupportScoreEngine? =
         if (nativeReader) ScriptsModule.provideSupportScoreEngine(api.appContext, ExitManager(), nativeReader) else null
     private val provided: WeeklyEngine? = scoreEngine?.let { ScriptsModule.provideWeeklyEngine(it) }
-    private val recording = provided?.let { Recording(it) }
+    /** The memory stages, recorded on a KR `anchoredPanel` case with the engine only; null otherwise. */
+    private val memory: JSONArray? = JSONArray().takeIf {
+        provided != null && api.case.optString("server") == "Kr" && api.case.optString("view") == "anchoredPanel"
+    }
+
+    private val recording = provided?.let { inner ->
+        Recording(inner) { kind ->
+            when (kind) {
+                WeeklyCrop.PanelAp -> sampleMemory("engineReadAp")
+                WeeklyCrop.KrName -> sampleMemory("koreanReadName")
+                else -> Unit
+            }
+        }
+    }
+
+    /** One memory sample per stage: PSS total and native PSS (KB, `Debug.getMemoryInfo`) and the native heap in use. */
+    private fun sampleMemory(stage: String) {
+        val stages = memory ?: return
+        if ((0 until stages.length()).any { stages.getJSONObject(it).getString("stage") == stage }) return
+        val info = Debug.MemoryInfo()
+        Debug.getMemoryInfo(info)
+        stages.put(JSONObject().put("stage", stage).put("totalPssKb", info.totalPss).put("nativePssKb", info.nativePss)
+            .put("nativeHeapAllocatedKb", Debug.getNativeHeapAllocatedSize() / 1024))
+    }
+
+    init {
+        sampleMemory("beforeEngine")
+    }
 
     /** The engine to give the readers, or null without the engine in the build. */
     val engine: WeeklyEngine? get() = recording
@@ -52,6 +86,7 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
         if (closed) return
         closed = true
         scoreEngine?.close()
+        sampleMemory("engineClosed")
     }
 
     /**
@@ -67,6 +102,7 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
         requiredMet: (WeeklyCrop) -> Boolean = { kind -> reads.indices.any { reads[it].first == kind && answered.getOrElse(it) { false } } },
     ): List<String> {
         val problems = mutableListOf<String>()
+        memory?.let { report.put("memory", it) }
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
         if (packaged != nativeReader) problems += "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
         val recording = recording
@@ -136,6 +172,7 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
         }
         if (rust.koreanLoadMillis == null) problems += "the Korean recogniser never loaded"
         recording.endRoute()
+        sampleMemory("koreanUnloaded")
         val after = if (rust.koreanLoaded) "loaded" else "unloaded"
         report.put("koreanAfterRouteEnd", after)
         if (after == "loaded") problems += "the Korean recogniser stayed loaded after the route's end"

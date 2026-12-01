@@ -312,6 +312,18 @@ def write_summary(report: dict, out_dir: Path, suite: str, serial: str, adb_vers
             default_score = (check.get("bondDefault") or {}).get("score")
             lines.append(f"| {name} / {y} | {check['effect']} | {np_score} | {default_score} | {check['matched']} |")
         lines.append("")
+    memory_rows = [
+        (result["name"], stage)
+        for result in results
+        for stage in ((result.get("actual") or {}).get("engineCase") or {}).get("memory") or []
+    ]
+    if memory_rows:
+        # Issue #795: the Korean recogniser's load policy on the device; reported only, never a failure.
+        lines += ["## 엔진 메모리 (주간 KR, 한국어 인식기 불러오기 정책)", "",
+                  "| 케이스 | 단계 | PSS 전체 KB | 네이티브 PSS KB | 네이티브 힙 사용 KB |", "|---|---|---:|---:|---:|"]
+        for name, stage in memory_rows:
+            lines.append(f"| {name} | {stage.get('stage')} | {stage.get('totalPssKb')} | {stage.get('nativePssKb')} | {stage.get('nativeHeapAllocatedKb')} |")
+        lines.append("")
     if native_skipped:
         lines += ["## Skip 케이스 (네이티브 라이브러리를 못 불러왔거나 ONNX Runtime, tract 스레드 또는 암호 프로브 기능이 없음, 항목마다 이유)", ""] + [f"- {r['name']}: {r['actual']['skipped']}" for r in native_skipped] + [""]
     top = sorted(results, key=lambda r: r.get("ocrMs", 0), reverse=True)[:10]

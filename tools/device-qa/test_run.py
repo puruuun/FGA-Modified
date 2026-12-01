@@ -77,6 +77,16 @@ class SummaryTest(unittest.TestCase):
         missing = result("ringProbe", {"test": "ringProbe", "skipped": "libfga_ffi.so is not packaged; build with -Pfga.native=true"})
         self.assertFalse(self.passes([missing], require_native=True))
 
+    def test_engine_memory_stages_are_listed_and_never_fail(self):
+        stages = [{"stage": "beforeEngine", "totalPssKb": 100, "nativePssKb": 10, "nativeHeapAllocatedKb": 5},
+                  {"stage": "koreanReadName", "totalPssKb": 190, "nativePssKb": 90, "nativeHeapAllocatedKb": 80}]
+        results = [{"name": "KR-30-anchored", "passed": True, "actual": {"engineCase": {"memory": stages}}}]
+        with tempfile.TemporaryDirectory() as out:
+            self.assertTrue(run.write_summary({"passed": True, "results": results}, Path(out), "weeklyRoute", "serial", "adb", []))
+            text = (Path(out) / "summary-weeklyRoute.md").read_text(encoding="utf-8")
+        self.assertIn("엔진 메모리", text)
+        self.assertIn("| KR-30-anchored | koreanReadName | 190 | 90 | 80 |", text)
+
     def test_native_crypto_passes_when_everything_ran(self):
         self.assertTrue(self.passes([PING, CRYPTO], require_native=True, require_crypto=True))
 
