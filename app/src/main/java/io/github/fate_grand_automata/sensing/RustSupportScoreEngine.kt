@@ -7,6 +7,10 @@ import io.github.fate_grand_automata.scripts.modules.BondEngine
 import io.github.fate_grand_automata.scripts.modules.EngineBond
 import io.github.fate_grand_automata.scripts.modules.EngineBondField
 import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
+import io.github.fate_grand_automata.scripts.modules.EngineGiftCount
+import io.github.fate_grand_automata.scripts.modules.EngineGiftField
+import io.github.fate_grand_automata.scripts.modules.EngineGiftUnknownReason
+import io.github.fate_grand_automata.scripts.modules.GiftCountEngine
 import io.github.fate_grand_automata.scripts.modules.EngineNpTurns
 import io.github.fate_grand_automata.scripts.modules.EngineWeekly
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
@@ -64,7 +68,8 @@ import kotlin.time.Duration.Companion.seconds
  * under the same rules, its [NpTurnsEngine]: [readNpTurns] reads the NP type change banner's
  * remaining-turns digit, and its [BondEngine]: [readBond] reads the bond screen's gain columns and
  * level-up level, and its [WeeklyEngine]: [readWeekly] reads the weekly route's AP and JP name and
- * spot crops, again under the same rules.
+ * spot crops, and its [GiftCountEngine]: [readGiftCount] reads a gold ember stack's count in the gift box,
+ * again under the same rules.
  *
  * State machine. [work] guards `state`; only a thread that holds it loads, reads or unloads.
  *
@@ -118,7 +123,7 @@ class RustSupportScoreEngine(
     private val isMainThread: () -> Boolean = { Looper.myLooper() == Looper.getMainLooper() },
     private val slotWait: Duration = 3.seconds,
     private val stopRequested: () -> Boolean = { false },
-) : SupportScoreEngine, SupportNpLevelEngine, SkillLevelEngine, NpTurnsEngine, BondEngine, WeeklyEngine {
+) : SupportScoreEngine, SupportNpLevelEngine, SkillLevelEngine, NpTurnsEngine, BondEngine, WeeklyEngine, GiftCountEngine {
     private sealed interface State {
         data object NotLoaded : State
         data object Loaded : State
@@ -265,6 +270,38 @@ class RustSupportScoreEngine(
                         EngineNpTurns.unknown(EngineTurnsUnknownReason.EngineError, describe(t), elapsed())
                     }
                     if (read.field == TURNS_ENGINE_ERROR) endAfterEngineError(read.detail)
+                    read
+                }
+            }
+        }
+    }
+
+    override fun readGiftCount(crop: Pattern): EngineGiftCount {
+        val started = System.nanoTime()
+        fun elapsed() = (System.nanoTime() - started).nanoseconds
+        return withWork(closed = { EngineGiftCount.unknown(EngineGiftUnknownReason.Unavailable, CLOSED, elapsed()) }) {
+            val why = ensureLoaded()
+            if (why != null) {
+                EngineGiftCount.unknown(EngineGiftUnknownReason.Unavailable, why, elapsed())
+            } else if (closeRequested) {
+                EngineGiftCount.unknown(EngineGiftUnknownReason.Unavailable, CLOSED, elapsed())
+            } else {
+                val pixels = try {
+                    crop.grayPixels()
+                } catch (t: Throwable) {
+                    rethrowIfFatal(t)
+                    return@withWork EngineGiftCount.unknown(EngineGiftUnknownReason.EngineError, describe(t), elapsed())
+                }
+                if (pixels == null) {
+                    EngineGiftCount.unknown(EngineGiftUnknownReason.EngineError, "the gift box count crop is not a grayscale image", elapsed())
+                } else {
+                    val read = try {
+                        GiftCountWire.decode(native.readGiftCount(pixels, crop.width, crop.height), elapsed())
+                    } catch (t: Throwable) {
+                        rethrowIfFatal(t)
+                        EngineGiftCount.unknown(EngineGiftUnknownReason.EngineError, describe(t), elapsed())
+                    }
+                    if (read.field == GIFT_ENGINE_ERROR) endAfterEngineError(read.detail)
                     read
                 }
             }
@@ -481,6 +518,7 @@ class RustSupportScoreEngine(
         private val SKILL_ENGINE_ERROR = EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError)
         private val TURNS_ENGINE_ERROR = EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError)
         private val BOND_ENGINE_ERROR = EngineBondField.Unknown(EngineBondUnknownReason.EngineError)
+        private val GIFT_ENGINE_ERROR = EngineGiftField.Unknown(EngineGiftUnknownReason.EngineError)
         private val WEEKLY_ENGINE_ERROR = EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError)
 
         private fun describe(t: Throwable) = "${t.javaClass.simpleName}: ${t.message}"

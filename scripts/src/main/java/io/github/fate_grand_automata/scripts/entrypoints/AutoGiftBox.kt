@@ -4,6 +4,9 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.modules.ConnectionRetry
+import io.github.fate_grand_automata.scripts.modules.GiftCountEngine
+import io.github.fate_grand_automata.scripts.modules.GiftCountEngineRecorder
+import io.github.fate_grand_automata.scripts.modules.GiftCountReader
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Location
@@ -18,8 +21,12 @@ class AutoGiftBox @Inject constructor(
     exitManager: ExitManager,
     api: IFgoAutomataApi,
     private val swipe: Swiper,
-    private val connectionRetry: ConnectionRetry
+    private val connectionRetry: ConnectionRetry,
+    engine: GiftCountEngine,
+    recorder: GiftCountEngineRecorder,
 ) : EntryPoint(exitManager), IFgoAutomataApi by api {
+    private val countReader = GiftCountReader(api, engine, recorder)
+
     sealed class ExitReason {
         object NoEmbersFound : ExitReason()
         class CannotSelectAnyMore(val pickedStacks: Int, val pickedGoldEmbers: Int) : ExitReason()
@@ -30,9 +37,19 @@ class AutoGiftBox @Inject constructor(
     companion object {
         const val maxClickCount = 99
         const val maxNullStreak = 3
+
+        /**
+         * The count text of the stack whose check box matched at [giftLocation]. 300x100 at 1440p, so 150x50 at
+         * 720p: the size native/fga-sensing's gift count reader accepts (`readers/gift_count/crop-size.txt`).
+         */
+        fun countRegion(server: GameServer, giftLocation: Location): Region = when (server) {
+            is GameServer.Jp, GameServer.Tw, GameServer.Cn -> -1000
+            is GameServer.En -> -830
+            GameServer.Kr -> -1010
+        }.let { x -> Region(x, -115, 300, 100) } + giftLocation
     }
 
-    private data class IterationResult(
+    internal data class IterationResult(
         val pickedStacks: Int = 0,
         val pickedGoldEmbers: Int = 0
     ) {
@@ -128,16 +145,12 @@ class AutoGiftBox @Inject constructor(
     }
 
     // Return number of selected gold cards
-    private fun pickGifts(checkRegion: Region): IterationResult {
+    internal fun pickGifts(checkRegion: Region): IterationResult {
         var clickCount = 0
         var selectedGoldCards = 0
 
         for (gift in checkRegion.findAll(images[Images.GiftBoxCheck]).sorted()) {
-            val countRegion = when (prefs.gameServer) {
-                is GameServer.Jp, GameServer.Tw, GameServer.Cn -> -1000
-                is GameServer.En -> -830
-                GameServer.Kr -> -1010
-            }.let { x -> Region(x, -115, 300, 100) } + gift.region.location
+            val countRegion = countRegion(prefs.gameServer, gift.region.location)
 
             val iconRegion = Region(-1480, -116, 300, 240) + gift.region.location
 
@@ -146,15 +159,7 @@ class AutoGiftBox @Inject constructor(
 
             if (gold || silver) {
                 if (gold) {
-                    val text = countRegion.detectText(true)
-                        // replace common OCR mistakes
-                        .replace("%", "x")
-                        .replace("S", "5")
-                        .replace("O", "0")
-                        .lowercase()
-                    val regex = Regex("""x ?(\d+)$""")
-                    // extract the count if it was found in the text
-                    val count = regex.find(text)?.groupValues?.getOrNull(1)?.toInt()
+                    val count = countReader.read(countRegion).count
 
                     if (count == null || count > prefs.maxGoldEmberStackSize) {
                         continue

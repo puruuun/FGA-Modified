@@ -195,4 +195,14 @@ class BondWireTest {
         val flags = table.filter { it[0] == "bond_flag" }.associate { it[1] to number(it[2]) }
         assertEquals(mapOf("among_digits" to BondWire.FLAG_AMONG_DIGITS), flags)
     }
+
+    @Test fun `a gift box count reply is an engine error for this parser`() {
+        for (reply in listOf(GiftCountWireTest.GOLDEN_GIFT_COUNT, GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS, GiftCountWireTest.GOLDEN_GIFT_UNKNOWN)) {
+            for (kind in BondCrop.entries) {
+                val read = BondWire.decode(reply, kind, 0.milliseconds)
+                assertEquals(EngineBondField.Unknown(EngineBondUnknownReason.EngineError), read.field, "${reply.toList()}")
+                assertTrue(read.detail!!.startsWith("malformed engine reply: magic"), read.detail)
+            }
+        }
+    }
 }

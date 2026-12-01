@@ -73,6 +73,11 @@ tasks.test {
     systemProperty("fga.weeklyCropSize", weeklyCropSize.asFile.path)
     inputs.file(weeklyCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("weeklyCropSize")
 
+    // The gift box count engine's crop size (RepoFiles.giftCropSize), which its Rust test checks too.
+    val giftCropSize = rootProject.layout.projectDirectory.file("native/fga-sensing/src/readers/gift_count/crop-size.txt")
+    systemProperty("fga.giftCropSize", giftCropSize.asFile.path)
+    inputs.file(giftCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("giftCropSize")
+
     // Tests read saved device frames and the app's template images from the repository (RepoFiles.kt).
     // Folders, not single files, so a test that picks a new file needs no build change; the cost is
     // that any change in them reruns this task.

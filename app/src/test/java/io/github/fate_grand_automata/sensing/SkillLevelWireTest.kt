@@ -176,4 +176,14 @@ class SkillLevelWireTest {
         assertEquals(mapOf("among_digits" to SkillLevelWire.FLAG_AMONG_DIGITS), flags)
         assertEquals(SkillLevelWire.MAGIC, GOLDEN_SKILL_PANEL[0])
     }
+
+    @Test fun `a gift box count reply is an engine error for the skill level parser`() {
+        for (reply in listOf(GiftCountWireTest.GOLDEN_GIFT_COUNT, GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS, GiftCountWireTest.GOLDEN_GIFT_UNKNOWN)) {
+            for (kind in SkillLevelCrop.entries) {
+                val read = SkillLevelWire.decode(reply, kind, 0.milliseconds)
+                assertEquals(EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError), read.field, "${reply.toList()} as $kind")
+                assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
+            }
+        }
+    }
 }

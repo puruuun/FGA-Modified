@@ -305,11 +305,11 @@ mod tests {
                 "layout" => layout.push((fields[1].to_owned(), code)),
                 "flag" => flags.push((fields[1].to_owned(), code)),
                 // The other replies' codes, checked in np_wire.rs, skill_wire.rs, turns_wire.rs,
-                // bond_wire.rs and weekly_wire.rs.
+                // bond_wire.rs, weekly_wire.rs and gift_wire.rs.
                 "np_reason" | "np_layout" | "np_flag" | "skill_reason" | "skill_layout"
                 | "skill_flag" | "skill_crop" | "turns_reason" | "turns_layout" | "bond_reason"
                 | "bond_layout" | "bond_flag" | "bond_crop" | "weekly_reason" | "weekly_layout"
-                | "weekly_crop" => {}
+                | "weekly_crop" | "gift_reason" | "gift_layout" | "gift_flag" => {}
                 other => panic!("unknown kind {other}"),
             }
         }

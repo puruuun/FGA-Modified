@@ -27,6 +27,9 @@ object RepoFiles {
     /** native/fga-sensing/src/readers/weekly/crop-size.txt, the weekly route engine's crop sizes. */
     val weeklyCropSize: File get() = singleFile("fga.weeklyCropSize")
 
+    /** native/fga-sensing/src/readers/gift_count/crop-size.txt, the gift box count engine's crop size. */
+    val giftCropSize: File get() = singleFile("fga.giftCropSize")
+
     fun referenceImage(relative: String): File = file(referenceImages, relative)
     fun appAsset(relative: String): File = file(appAssets, relative)
 

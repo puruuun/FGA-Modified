@@ -3,6 +3,7 @@
 
 pub mod among_digits;
 pub mod bond;
+pub mod gift_count;
 pub mod np_level;
 pub mod np_turns;
 pub mod skill_level;

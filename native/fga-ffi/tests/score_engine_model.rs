@@ -18,6 +18,7 @@ mod model {
     };
     use fga_sensing::image::GrayImage;
     use fga_sensing::readers::bond::{BondRead, Crop as BondCrop};
+    use fga_sensing::readers::gift_count::GiftCount;
     use fga_sensing::readers::np_level::NpLevel;
     use fga_sensing::readers::np_turns::NpTurns;
     use fga_sensing::readers::skill_level::{Crop, SkillLevel};
@@ -57,6 +58,10 @@ mod model {
             _crop: &GrayImage,
             _kind: WeeklyCrop,
         ) -> Result<WeeklyRead, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_gift_count(&mut self, _crop: &GrayImage) -> Result<GiftCount, String> {
             panic!("the model panicked mid-read")
         }
     }

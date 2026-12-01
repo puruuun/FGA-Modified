@@ -8,16 +8,17 @@ mod hooks {
     use fga_ffi::probes::{NOT_LOADED as PROBE_NOT_LOADED, ocr_read, ocr_unload};
     use fga_ffi::run_guarded;
     use fga_ffi::score_engine::{
-        ALREADY_LOADED, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, bond_wire, install_for_tests,
-        is_loaded_entry, load_entry, np_wire, read_bond_entry, read_entry, read_np_level_entry,
-        read_np_turns_entry, read_skill_level_entry, read_weekly_entry, skill_wire, turns_wire,
-        unload_entry, weekly_wire, wire,
+        ALREADY_LOADED, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, bond_wire, gift_wire,
+        install_for_tests, is_loaded_entry, load_entry, np_wire, read_bond_entry, read_entry,
+        read_gift_count_entry, read_np_level_entry, read_np_turns_entry, read_skill_level_entry,
+        read_weekly_entry, skill_wire, turns_wire, unload_entry, weekly_wire, wire,
     };
     use fga_sensing::image::GrayImage;
     use fga_sensing::readers::among_digits::Acceptance;
     use fga_sensing::readers::bond::{
         BondRead, Crop as BondCrop, Observation as BondObservation, Value as BondValue,
     };
+    use fga_sensing::readers::gift_count::{Count, GiftCount, Observation as GiftObservation};
     use fga_sensing::readers::np_level::{Level, NpLevel, Observation as NpObservation};
     use fga_sensing::readers::np_turns::{NpTurns, Observation as TurnsObservation, Turns};
     use fga_sensing::readers::skill_level::{
@@ -143,6 +144,24 @@ mod hooks {
                 },
             })
         }
+
+        fn read_gift_count(&mut self, crop: &GrayImage) -> Result<GiftCount, String> {
+            Ok(GiftCount {
+                count: Count::Value(16),
+                digit_confidence: Some(0.98),
+                digit_confidence_among_digits: Some(1.0),
+                accepted_by: Some(Acceptance::Floor),
+                observation: GiftObservation {
+                    text: "x16".to_owned(),
+                    confidence: 0.98,
+                    char_confidences: vec![0.98; 3],
+                    char_digit_sums: vec![0.0, 0.98, 0.98],
+                    crop_size: (crop.width(), crop.height()),
+                    featureless: false,
+                    ink_end: Some(60),
+                },
+            })
+        }
     }
 
     fn text(reply: &[i32]) -> String {
@@ -217,6 +236,13 @@ mod hooks {
         assert_eq!(
             &reply[..4],
             &[weekly_wire::MAGIC, wire::STATUS_READ, 21, wire::NO_REASON]
+        );
+
+        // And the gift box count read.
+        let reply = read_gift_count_entry(|n| Ok(vec![0; n]), 150, 50);
+        assert_eq!(
+            &reply[..4],
+            &[gift_wire::MAGIC, wire::STATUS_READ, 16, wire::NO_REASON]
         );
 
         // Only the engine's own unload drops it, once.

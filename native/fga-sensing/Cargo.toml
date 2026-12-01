@@ -82,3 +82,8 @@ required-features = ["tract"]
 [[example]]
 name = "weekly_eval"
 required-features = ["tract"]
+
+# The gift box count reader on the research crops (docs/qa/gift-count-engine.md).
+[[example]]
+name = "gift_count_eval"
+required-features = ["tract"]

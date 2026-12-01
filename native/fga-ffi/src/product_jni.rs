@@ -1,6 +1,6 @@
 //! JNI entry points for `io.github.fate_grand_automata.sensing.RustSensing`, the product binding
 //! of issue #568 (see [`crate::score_engine`]): the support score, NP level, skill level, NP
-//! change turns, bond and weekly route reads. Each export only hands its Java arguments to an `*_entry` function, which
+//! change turns, bond, weekly route and gift box count reads. Each export only hands its Java arguments to an `*_entry` function, which
 //! reads them inside the panic guard, and then turns the answer into a Java value after clearing
 //! any pending exception.
 
@@ -9,7 +9,9 @@ use jni::objects::{JByteArray, JObject, JString};
 use jni::sys::{jint, jintArray, jstring};
 
 use crate::jni_exports::to_java;
-use crate::score_engine::{self, bond_wire, np_wire, skill_wire, turns_wire, weekly_wire, wire};
+use crate::score_engine::{
+    self, bond_wire, gift_wire, np_wire, skill_wire, turns_wire, weekly_wire, wire,
+};
 
 /// As `to_java` for the probes: a pending exception (for example an OutOfMemoryError from the copy
 /// of the pixels) is cleared before any further JNI call, and the reply then says so instead of
@@ -190,6 +192,24 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_sensing_RustSensing_
         height,
     );
     to_java_ints(&mut env, reply, weekly_wire::after_pending_exception)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_fate_1grand_1automata_sensing_RustSensing_readGiftCount<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _this: JObject<'local>,
+    pixels: JByteArray<'local>,
+    width: jint,
+    height: jint,
+) -> jintArray {
+    let reply = score_engine::read_gift_count_entry(
+        |expected| fetch_pixels(&mut env, &pixels, expected),
+        width,
+        height,
+    );
+    to_java_ints(&mut env, reply, gift_wire::after_pending_exception)
 }
 
 #[unsafe(no_mangle)]

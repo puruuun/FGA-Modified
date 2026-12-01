@@ -184,4 +184,10 @@ class WeeklyWireTest {
             layout,
         )
     }
+
+    @Test fun `a gift box count reply is an engine error for this parser`() {
+        for (reply in listOf(GiftCountWireTest.GOLDEN_GIFT_COUNT, GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS, GiftCountWireTest.GOLDEN_GIFT_UNKNOWN)) {
+            for (kind in WeeklyCrop.entries) isEngineError(reply, kind)
+        }
+    }
 }

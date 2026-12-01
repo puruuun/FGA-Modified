@@ -1,0 +1,406 @@
+{
+  "schema": 1,
+  "suite": "giftBox",
+  "cases": [
+    {
+      "name": "JP-x10",
+      "suite": "giftBox",
+      "server": "Jp",
+      "frame": "crop",
+      "file": "docs/reference-images/Jp/gift-box/jp-x10.png",
+      "region720": [
+        320,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 10,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "JP-x200",
+      "suite": "giftBox",
+      "server": "Jp",
+      "frame": "crop",
+      "file": "docs/reference-images/Jp/gift-box/jp-x200.png",
+      "region720": [
+        320,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 200,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "JP-x100",
+      "suite": "giftBox",
+      "server": "Jp",
+      "frame": "crop",
+      "file": "docs/reference-images/Jp/gift-box/jp-x100.png",
+      "region720": [
+        320,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 100,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "JP-x16",
+      "suite": "giftBox",
+      "server": "Jp",
+      "frame": "crop",
+      "file": "docs/reference-images/Jp/gift-box/jp-x16.png",
+      "region720": [
+        320,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 16,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "JP-x28",
+      "suite": "giftBox",
+      "server": "Jp",
+      "frame": "crop",
+      "file": "docs/reference-images/Jp/gift-box/jp-x28.png",
+      "region720": [
+        320,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 28,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "JP-x8",
+      "suite": "giftBox",
+      "server": "Jp",
+      "frame": "crop",
+      "file": "docs/reference-images/Jp/gift-box/jp-x8.png",
+      "region720": [
+        320,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 8,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "JP-x16b",
+      "suite": "giftBox",
+      "server": "Jp",
+      "frame": "crop",
+      "file": "docs/reference-images/Jp/gift-box/jp-x16b.png",
+      "region720": [
+        320,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 16,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "JP-no-count-name-tail",
+      "suite": "giftBox",
+      "server": "Jp",
+      "frame": "crop",
+      "file": "docs/reference-images/Jp/gift-box/jp-no-count-name-tail.png",
+      "region720": [
+        320,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": null,
+      "engineRequired": false,
+      "note": "Issue #804: a count crop whose text is an item name (no count in it); the engine must give no count."
+    },
+    {
+      "name": "JP-x200-shift-right",
+      "suite": "giftBox",
+      "server": "Jp",
+      "frame": "crop",
+      "file": "docs/reference-images/Jp/gift-box/jp-x200-shift-right.png",
+      "region720": [
+        320,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 200,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "JP-x28-shift-left-down",
+      "suite": "giftBox",
+      "server": "Jp",
+      "frame": "crop",
+      "file": "docs/reference-images/Jp/gift-box/jp-x28-shift-left-down.png",
+      "region720": [
+        320,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 28,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "JP-x8-linear-resize",
+      "suite": "giftBox",
+      "server": "Jp",
+      "frame": "crop",
+      "file": "docs/reference-images/Jp/gift-box/jp-x8-linear-resize.png",
+      "region720": [
+        320,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 8,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "KR-x10",
+      "suite": "giftBox",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/gift-box/kr-x10.png",
+      "region720": [
+        315,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 10,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "KR-x15",
+      "suite": "giftBox",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/gift-box/kr-x15.png",
+      "region720": [
+        315,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 15,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "KR-x6",
+      "suite": "giftBox",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/gift-box/kr-x6.png",
+      "region720": [
+        315,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 6,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "KR-x100",
+      "suite": "giftBox",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/gift-box/kr-x100.png",
+      "region720": [
+        315,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 100,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "KR-no-count-ticket-name",
+      "suite": "giftBox",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/gift-box/kr-no-count-ticket-name.png",
+      "region720": [
+        315,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": null,
+      "engineRequired": false,
+      "note": "Issue #804: a count crop whose text is an item name (no count in it); the engine must give no count."
+    },
+    {
+      "name": "KR-no-count-ticket-name-b",
+      "suite": "giftBox",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/gift-box/kr-no-count-ticket-name-b.png",
+      "region720": [
+        315,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": null,
+      "engineRequired": false,
+      "note": "Issue #804: a count crop whose text is an item name (no count in it); the engine must give no count."
+    },
+    {
+      "name": "KR-x100-shift-right-up",
+      "suite": "giftBox",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/gift-box/kr-x100-shift-right-up.png",
+      "region720": [
+        315,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 100,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "KR-x6-shift-left",
+      "suite": "giftBox",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/gift-box/kr-x6-shift-left.png",
+      "region720": [
+        315,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 6,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "KR-x10-scaled-95",
+      "suite": "giftBox",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/gift-box/kr-x10-scaled-95.png",
+      "region720": [
+        315,
+        193,
+        150,
+        50
+      ],
+      "giftLocation1440": [
+        1640,
+        500
+      ],
+      "expected": 10,
+      "engineRequired": true,
+      "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    }
+  ]
+}

@@ -26,6 +26,7 @@
 //! through the same path as the export.
 
 pub mod bond_wire;
+pub mod gift_wire;
 pub mod np_wire;
 pub mod skill_wire;
 pub mod turns_wire;
@@ -40,6 +41,7 @@ use fga_sensing::Recognizer;
 use fga_sensing::backend::{TractBackend, TractSettings};
 use fga_sensing::image::GrayImage;
 use fga_sensing::readers::bond::{self, BondConfig, BondRead};
+use fga_sensing::readers::gift_count::{self, GiftCount, GiftCountConfig};
 use fga_sensing::readers::np_level::{self, CROP_BOUNDS, NpLevel, NpLevelConfig};
 use fga_sensing::readers::np_turns::{self, NpTurns, NpTurnsConfig};
 use fga_sensing::readers::skill_level::{self, Crop, SkillLevel, SkillLevelConfig};
@@ -54,7 +56,8 @@ use crate::guard::{catch_panic, lock_slot, recover_slot, run_guarded};
 /// `ScoreConfig`, one NP level suffix crop with the default `NpLevelConfig`, one skill level
 /// crop of a given kind with the default `SkillLevelConfig` and one NP type change banner turns
 /// crop with the default `NpTurnsConfig`, one bond crop of a given kind with the default
-/// `BondConfig` and one weekly route crop of a given kind with the default `WeeklyConfig`.
+/// `BondConfig`, one weekly route crop of a given kind with the default `WeeklyConfig` and one
+/// gift box count crop with the default `GiftCountConfig`.
 pub trait ScoreModel: Send {
     fn read(&mut self, crop: &GrayImage) -> Result<SupportScore, String>;
     fn read_np_level(&mut self, crop: &GrayImage) -> Result<NpLevel, String>;
@@ -62,6 +65,7 @@ pub trait ScoreModel: Send {
     fn read_np_turns(&mut self, crop: &GrayImage) -> Result<NpTurns, String>;
     fn read_bond(&mut self, crop: &GrayImage, kind: bond::Crop) -> Result<BondRead, String>;
     fn read_weekly(&mut self, crop: &GrayImage, kind: weekly::Crop) -> Result<WeeklyRead, String>;
+    fn read_gift_count(&mut self, crop: &GrayImage) -> Result<GiftCount, String>;
 }
 
 impl ScoreModel for Recognizer<TractBackend> {
@@ -88,6 +92,10 @@ impl ScoreModel for Recognizer<TractBackend> {
 
     fn read_weekly(&mut self, crop: &GrayImage, kind: weekly::Crop) -> Result<WeeklyRead, String> {
         weekly::read_with(self, kind, &WeeklyConfig::default(), crop).map_err(|e| e.to_string())
+    }
+
+    fn read_gift_count(&mut self, crop: &GrayImage) -> Result<GiftCount, String> {
+        gift_count::read_with(self, &GiftCountConfig::default(), crop).map_err(|e| e.to_string())
     }
 }
 
@@ -336,6 +344,30 @@ where
     ))
 }
 
+/// One gift box count crop (a gold ember stack's `×N`). A size the app does not cut
+/// (`GiftCountConfig::fits`) is answered as unknown (`crop_size`) without touching the pixels, the
+/// lock or the model; otherwise `fetch` receives the only length that size can have.
+pub fn read_gift_count<F>(fetch: F, width: i32, height: i32) -> Result<Vec<i32>, String>
+where
+    F: FnOnce(usize) -> Result<Vec<u8>, String>,
+{
+    let config = GiftCountConfig::default();
+    let size = match (usize::try_from(width), usize::try_from(height)) {
+        (Ok(w), Ok(h)) if config.fits((w, h)) => (w, h),
+        _ => return Ok(gift_wire::encode_unknown(gift_count::Reason::CropSize)),
+    };
+    let pixels = fetch(size.0 * size.1)?;
+    let image = GrayImage::new(size.0, size.1, pixels).map_err(|e| e.to_string())?;
+    let mut slot = engine();
+    let loaded = slot.as_mut().ok_or(NOT_LOADED)?;
+    let started = Instant::now();
+    let count = loaded.read_gift_count(&image)?;
+    Ok(gift_wire::encode_count(
+        &count,
+        started.elapsed().as_micros(),
+    ))
+}
+
 pub fn load_entry<F>(fetch_path: F) -> String
 where
     F: FnOnce() -> Result<String, String>,
@@ -396,6 +428,14 @@ where
 {
     catch_panic(|| read_weekly(fetch, crop, width, height))
         .unwrap_or_else(|e| weekly_wire::encode_error(&e))
+}
+
+pub fn read_gift_count_entry<F>(fetch: F, width: i32, height: i32) -> Vec<i32>
+where
+    F: FnOnce(usize) -> Result<Vec<u8>, String>,
+{
+    catch_panic(|| read_gift_count(fetch, width, height))
+        .unwrap_or_else(|e| gift_wire::encode_error(&e))
 }
 
 pub fn unload_entry() -> i32 {
@@ -952,6 +992,76 @@ mod tests {
         let reply = read_weekly_entry(|_| panic!("boom in weekly fetch"), 3, 120, 21);
         assert_eq!(&reply[..2], &[weekly_wire::MAGIC, wire::STATUS_ERROR]);
         assert_eq!(weekly_text_of(&reply), "panic: boom in weekly fetch");
+    }
+
+    fn gift_text_of(reply: &[i32]) -> String {
+        reply[gift_wire::HEADER_LEN..]
+            .iter()
+            .map(|c| char::from_u32(*c as u32).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_gift_count_read_before_load_is_an_error() {
+        let _slot = slot_test();
+        let reply = read_gift_count_entry(|n| Ok(vec![0; n]), 150, 50);
+        assert_eq!(&reply[..2], &[gift_wire::MAGIC, wire::STATUS_ERROR]);
+        assert_eq!(gift_text_of(&reply), NOT_LOADED);
+    }
+
+    #[test]
+    fn a_gift_count_crop_of_another_size_is_crop_size_without_touching_the_pixels() {
+        for (width, height) in [
+            (148, 50),
+            (152, 50),
+            (150, 48),
+            (150, 52),
+            (300, 100),
+            (0, 0),
+            (-150, 50),
+            (150, -50),
+            (i32::MAX, i32::MAX),
+        ] {
+            let reply = read_gift_count_entry(
+                |_| panic!("fetched pixels for {width}x{height}"),
+                width,
+                height,
+            );
+            assert_eq!(
+                reply,
+                gift_wire::encode_unknown(gift_count::Reason::CropSize),
+                "{width}x{height}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_gift_count_fetch_gets_the_crop_length_and_its_error_is_kept() {
+        let reply = read_gift_count_entry(
+            |n| {
+                assert_eq!(n, 151 * 49);
+                Err("pixels: array of 5 bytes, expected 7399".to_owned())
+            },
+            151,
+            49,
+        );
+        assert_eq!(reply[1], wire::STATUS_ERROR);
+        assert_eq!(
+            gift_text_of(&reply),
+            "pixels: array of 5 bytes, expected 7399"
+        );
+        let reply = read_gift_count_entry(|n| Ok(vec![0; n - 1]), 150, 50);
+        assert_eq!(
+            gift_text_of(&reply),
+            "invalid image: 150x50 with 7499 pixel values"
+        );
+    }
+
+    #[test]
+    fn a_panic_in_a_gift_count_read_is_an_error_reply() {
+        let reply = read_gift_count_entry(|_| panic!("boom in gift fetch"), 150, 50);
+        assert_eq!(&reply[..2], &[gift_wire::MAGIC, wire::STATUS_ERROR]);
+        assert_eq!(gift_text_of(&reply), "panic: boom in gift fetch");
     }
 
     #[test]

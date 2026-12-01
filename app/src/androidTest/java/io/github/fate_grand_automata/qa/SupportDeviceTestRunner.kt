@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.KeyEvent
+import io.github.fate_grand_automata.qa.suites.verifyGiftBox
 import io.github.fate_grand_automata.qa.suites.verifyBond
 import io.github.fate_grand_automata.qa.suites.verifyNoblePhantasm
 import io.github.fate_grand_automata.qa.suites.verifyQuestItems
@@ -98,6 +99,7 @@ class SupportDeviceTestRunner : Instrumentation() {
                             "cardSwap" -> api.verifyCardSwap()
                             "npType" -> api.verifyNpType()
                             "npSqueeze" -> api.verifyNpSqueeze()
+                            "giftBox" -> api.verifyGiftBox()
                             else -> error("Unknown suite")
                         })
                         api.checkCoverage()

@@ -1,0 +1,10 @@
+# The crop the gift box count reader reads (gift_count.rs, CROP_SIZE), at 720p, listed once for both
+# sides: AutoGiftBox cuts a 300x100 region at 1440p (x offset -1000 on JP, -1010 on KR, -115 in y,
+# from the check box match) on both servers. The Rust test (gift_count/tests.rs,
+# crop_size_matches_the_shared_table) checks CROP_SIZE and SIZE_SLACK against it; the Kotlin test
+# checks that AutoGiftBox cuts this size. A change on one side fails until this file and the other
+# side follow.
+# One entry per line: server width height, and `slack` with the pixels a side may differ.
+kr 150 50
+jp 150 50
+slack 1

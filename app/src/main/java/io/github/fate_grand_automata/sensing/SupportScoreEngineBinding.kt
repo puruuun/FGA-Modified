@@ -4,6 +4,8 @@ import android.content.Context
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.scripts.modules.BondEngine
 import io.github.fate_grand_automata.scripts.modules.NoBondEngine
+import io.github.fate_grand_automata.scripts.modules.GiftCountEngine
+import io.github.fate_grand_automata.scripts.modules.NoGiftCountEngine
 import io.github.fate_grand_automata.scripts.modules.NoNpTurnsEngine
 import io.github.fate_grand_automata.scripts.modules.NoWeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.WeeklyEngine
@@ -73,3 +75,11 @@ fun bondEngineFor(scoreEngine: SupportScoreEngine): BondEngine =
  */
 fun weeklyEngineFor(scoreEngine: SupportScoreEngine): WeeklyEngine =
     scoreEngine as? WeeklyEngine ?: NoWeeklyEngine
+
+/**
+ * A gold ember stack's count in the gift box is read on the score engine's model too, so the run's score engine is
+ * its gift box count engine when it can read one ([RustSupportScoreEngine]); every other engine gives
+ * [NoGiftCountEngine]. It exists exactly when the score engine does and closes with it, as the NP level engine.
+ */
+fun giftCountEngineFor(scoreEngine: SupportScoreEngine): GiftCountEngine =
+    scoreEngine as? GiftCountEngine ?: NoGiftCountEngine

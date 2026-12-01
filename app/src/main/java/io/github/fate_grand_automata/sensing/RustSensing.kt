@@ -2,7 +2,7 @@ package io.github.fate_grand_automata.sensing
 
 /**
  * The calls of the Rust support-score engine (native/fga-ffi/src/score_engine), the NP level, skill level, NP
- * change turns, bond and weekly route reads included, as
+ * change turns, bond, weekly route and gift box count reads included, as
  * [RustSupportScoreEngine] uses them; a unit test replaces them with a fake.
  */
 interface ScoreNative {
@@ -30,6 +30,9 @@ interface ScoreNative {
     /** The reply layout of fga-ffi's `score_engine::weekly_wire`, parsed by [WeeklyWire]; [crop] is a `WeeklyCrop.code`; null on a JNI failure. */
     fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray?
 
+    /** The reply layout of fga-ffi's `score_engine::gift_wire`, parsed by [GiftCountWire]; null on a JNI failure. */
+    fun readGiftCount(pixels: ByteArray, width: Int, height: Int): IntArray?
+
     /** 1 dropped, 0 nothing was loaded, negative an error ([ScoreWire.CODE_ERROR], [ScoreWire.CODE_PENDING_EXCEPTION]). */
     fun unload(): Int
 
@@ -53,6 +56,7 @@ object RustSensing {
     external fun readNpTurns(pixels: ByteArray?, width: Int, height: Int): IntArray?
     external fun readBond(pixels: ByteArray?, crop: Int, width: Int, height: Int): IntArray?
     external fun readWeekly(pixels: ByteArray?, crop: Int, width: Int, height: Int): IntArray?
+    external fun readGiftCount(pixels: ByteArray?, width: Int, height: Int): IntArray?
     external fun unload(): Int
     external fun isLoaded(): Int
 }
@@ -73,6 +77,7 @@ object RustScoreNative : ScoreNative {
     override fun readNpTurns(pixels: ByteArray, width: Int, height: Int) = RustSensing.readNpTurns(pixels, width, height)
     override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int) = RustSensing.readBond(pixels, crop, width, height)
     override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int) = RustSensing.readWeekly(pixels, crop, width, height)
+    override fun readGiftCount(pixels: ByteArray, width: Int, height: Int) = RustSensing.readGiftCount(pixels, width, height)
     override fun unload() = RustSensing.unload()
     override fun isLoaded() = RustSensing.isLoaded()
 }

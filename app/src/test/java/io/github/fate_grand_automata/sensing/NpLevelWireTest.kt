@@ -158,4 +158,12 @@ class NpLevelWireTest {
         assertEquals(mapOf("among_digits" to NpLevelWire.FLAG_AMONG_DIGITS), flags)
         assertEquals(NpLevelWire.MAGIC, GOLDEN_NP_LEVEL[0])
     }
+
+    @Test fun `a gift box count reply is an engine error for the NP level parser`() {
+        for (reply in listOf(GiftCountWireTest.GOLDEN_GIFT_COUNT, GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS, GiftCountWireTest.GOLDEN_GIFT_UNKNOWN)) {
+            val read = NpLevelWire.decode(reply, 0.milliseconds)
+            assertEquals(EngineNpField.Unknown(EngineNpUnknownReason.EngineError), read.field, "${reply.toList()}")
+            assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
+        }
+    }
 }

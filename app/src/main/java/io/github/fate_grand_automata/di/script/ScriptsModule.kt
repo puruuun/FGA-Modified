@@ -10,11 +10,13 @@ import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.accessibility.AccessibilityGestures
 import io.github.fate_grand_automata.sensing.bondEngineFor
 import io.github.fate_grand_automata.sensing.weeklyEngineFor
+import io.github.fate_grand_automata.sensing.giftCountEngineFor
 import io.github.fate_grand_automata.sensing.npTurnsEngineFor
 import io.github.fate_grand_automata.sensing.skillLevelEngineFor
 import io.github.fate_grand_automata.sensing.supportNpLevelEngineFor
 import io.github.fate_grand_automata.scripts.modules.BondEngine
 import io.github.fate_grand_automata.scripts.modules.WeeklyEngine
+import io.github.fate_grand_automata.scripts.modules.GiftCountEngine
 import io.github.fate_grand_automata.scripts.modules.NpTurnsEngine
 import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
 import io.github.fate_grand_automata.sensing.supportScoreEngine
@@ -104,6 +106,12 @@ abstract class ScriptsModule {
         @Provides
         fun provideWeeklyEngine(scoreEngine: SupportScoreEngine): WeeklyEngine =
             weeklyEngineFor(scoreEngine)
+
+        // So do the gift box count reads.
+        @ScriptScope
+        @Provides
+        fun provideGiftCountEngine(scoreEngine: SupportScoreEngine): GiftCountEngine =
+            giftCountEngineFor(scoreEngine)
     }
 
     @ScriptScope

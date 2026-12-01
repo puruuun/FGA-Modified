@@ -4,6 +4,8 @@ import io.github.fate_grand_automata.scripts.modules.BondCrop
 import io.github.fate_grand_automata.scripts.modules.EngineBondField
 import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineSkillField
+import io.github.fate_grand_automata.scripts.modules.EngineGiftField
+import io.github.fate_grand_automata.scripts.modules.EngineGiftUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
 import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
@@ -117,6 +119,14 @@ class RustSupportScoreEngineTest {
         override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? {
             call("readWeekly")
             return if (loaded) weeklyReply ?: WeeklyWireTest.GOLDEN_WEEKLY_AP else WEEKLY_NOT_LOADED_REPLY
+        }
+
+        /** What fga-ffi's readGiftCount answers on the same slot; [giftReply] stands for another answer of it. */
+        @Volatile var giftReply: IntArray? = null
+
+        override fun readGiftCount(pixels: ByteArray, width: Int, height: Int): IntArray? {
+            call("readGift")
+            return if (loaded) giftReply ?: GiftCountWireTest.GOLDEN_GIFT_COUNT else GIFT_NOT_LOADED_REPLY
         }
 
         /** What fga-ffi's readBond answers on the same slot; [bondReply] stands for another answer of it. */
@@ -798,6 +808,67 @@ class RustSupportScoreEngineTest {
         assertEquals(listOf("library", "load", "readWeekly"), native.work)
     }
 
+    /** A gift box count crop at 720p. */
+    private val giftCrop = FakePattern(150, 50) { ByteArray(150 * 50) }
+    private val giftEngineError = EngineGiftField.Unknown(EngineGiftUnknownReason.EngineError)
+    private val giftUnavailable = EngineGiftField.Unknown(EngineGiftUnknownReason.Unavailable)
+
+    @Test fun `the gift box count read uses the same load as the other reads`() {
+        val native = FakeNative()
+        val engine = engine(native)
+        assertEquals(EngineGiftField.Count(5), engine.readGiftCount(giftCrop).field)
+        assertEquals(EngineField.Value(62), engine.read(field).classScore)
+        engine.close()
+        assertEquals(listOf("library", "load", "readGift", "read", "unload"), native.work)
+    }
+
+    @Test fun `an engine error in a gift box count read ends the engine for every read`() = withWarnings { warnings ->
+        val native = FakeNative().also { it.giftReply = GiftCountWireTest.reply(-1, 0, PANIC, status = 1) }
+        val engine = engine(native)
+        assertEquals(giftEngineError, engine.readGiftCount(giftCrop).field)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, engine.unavailableReason)
+        assertEquals(giftUnavailable, engine.readGiftCount(giftCrop).field)
+        assertEquals(unavailable, engine.read(field).classScore)
+        assertEquals(listOf("library", "load", "readGift", "unload"), native.work)
+        assertEquals(1, warnings.messages.count { it.contains(PANIC) }, warnings.messages.toString())
+    }
+
+    @Test fun `another read's engine error ends the gift box count read too`() {
+        val engine = engine(PanickingRead(FakeNative()))
+        assertEquals(engineError, engine.read(field).classScore)
+        val read = engine.readGiftCount(giftCrop)
+        assertEquals(giftUnavailable, read.field)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, read.detail)
+    }
+
+    @Test fun `a malformed gift box count reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+        val cases: List<(FakeNative) -> ScoreNative> = listOf(
+            { n -> object : ScoreNative by n { override fun readGiftCount(pixels: ByteArray, width: Int, height: Int): IntArray? = null } },
+            { n -> n.also { it.giftReply = NpTurnsWireTest.GOLDEN_TURNS } },
+            { n -> n.also { it.giftReply = NpLevelWireTest.GOLDEN_NP_LEVEL } },
+            { n -> object : ScoreNative by n {
+                override fun readGiftCount(pixels: ByteArray, width: Int, height: Int): IntArray? =
+                    throw UnsatisfiedLinkError("No implementation found for readGiftCount")
+            } },
+        )
+        for (wrap in cases) {
+            val engine = engine(wrap(FakeNative()))
+            val read = engine.readGiftCount(giftCrop)
+            assertEquals(giftEngineError, read.field, read.detail)
+            assertEquals(RustSupportScoreEngine.READ_FAILED + read.detail, engine.unavailableReason)
+            assertEquals(unavailable, engine.read(field).classScore)
+        }
+    }
+
+    @Test fun `a gift box count crop without gray pixels is an engine error for that crop only`() {
+        val native = FakeNative()
+        val engine = engine(native)
+        assertEquals(giftEngineError, engine.readGiftCount(FakePattern(150, 50) { null }).field)
+        assertNull(engine.unavailableReason)
+        assertEquals(EngineGiftField.Count(5), engine.readGiftCount(giftCrop).field)
+        assertEquals(listOf("library", "load", "readGift"), native.work)
+    }
+
     @Test fun `close unloads once and later reads are unavailable`() {
         val native = FakeNative()
         val engine = engine(native)
@@ -1016,6 +1087,7 @@ class RustSupportScoreEngineTest {
         val NP_NOT_LOADED_REPLY: IntArray = NpLevelWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
         val TURNS_NOT_LOADED_REPLY: IntArray = NpTurnsWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
         val BOND_NOT_LOADED_REPLY: IntArray = BondWireTest.reply(-1, -1, 0, "the support-score engine is not loaded", status = 1)
+        val GIFT_NOT_LOADED_REPLY: IntArray = GiftCountWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
         val WEEKLY_NOT_LOADED_REPLY: IntArray = WeeklyWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
     }
 }

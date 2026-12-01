@@ -17,16 +17,18 @@ mod poisoned {
     use fga_ffi::probes::{NOT_LOADED as PROBE_NOT_LOADED, ocr_load, ocr_read, ocr_unload};
     use fga_ffi::run_guarded;
     use fga_ffi::score_engine::{
-        CODE_ERROR, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, bond_wire, install_for_tests,
-        is_loaded_entry, load_entry, np_wire, poison_engine_lock_for_tests, read_bond_entry,
-        read_entry, read_np_level_entry, read_np_turns_entry, read_skill_level_entry,
-        read_weekly_entry, skill_wire, turns_wire, unload_entry, weekly_wire, wire,
+        CODE_ERROR, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, bond_wire, gift_wire,
+        install_for_tests, is_loaded_entry, load_entry, np_wire, poison_engine_lock_for_tests,
+        read_bond_entry, read_entry, read_gift_count_entry, read_np_level_entry,
+        read_np_turns_entry, read_skill_level_entry, read_weekly_entry, skill_wire, turns_wire,
+        unload_entry, weekly_wire, wire,
     };
     use fga_sensing::image::GrayImage;
     use fga_sensing::readers::among_digits::Acceptance;
     use fga_sensing::readers::bond::{
         BondRead, Crop as BondCrop, Observation as BondObservation, Value as BondValue,
     };
+    use fga_sensing::readers::gift_count::{Count, GiftCount, Observation as GiftObservation};
     use fga_sensing::readers::np_level::{Level, NpLevel, Observation as NpObservation};
     use fga_sensing::readers::np_turns::{NpTurns, Observation as TurnsObservation, Turns};
     use fga_sensing::readers::skill_level::{
@@ -74,6 +76,10 @@ mod poisoned {
         ) -> Result<WeeklyRead, String> {
             panic!("the model panicked mid-read")
         }
+
+        fn read_gift_count(&mut self, _crop: &GrayImage) -> Result<GiftCount, String> {
+            panic!("the model panicked mid-read")
+        }
     }
 
     impl Drop for Panicking {
@@ -115,6 +121,10 @@ mod poisoned {
             _crop: &GrayImage,
             _kind: WeeklyCrop,
         ) -> Result<WeeklyRead, String> {
+            panic!("the model panicked mid-read")
+        }
+
+        fn read_gift_count(&mut self, _crop: &GrayImage) -> Result<GiftCount, String> {
             panic!("the model panicked mid-read")
         }
     }
@@ -234,6 +244,24 @@ mod poisoned {
                     char_confidences: vec![0.99; 2],
                     crop_size: (crop.width(), crop.height()),
                     featureless: false,
+                },
+            })
+        }
+
+        fn read_gift_count(&mut self, crop: &GrayImage) -> Result<GiftCount, String> {
+            Ok(GiftCount {
+                count: Count::Value(16),
+                digit_confidence: Some(0.98),
+                digit_confidence_among_digits: Some(1.0),
+                accepted_by: Some(Acceptance::Floor),
+                observation: GiftObservation {
+                    text: "x16".to_owned(),
+                    confidence: 0.98,
+                    char_confidences: vec![0.98; 3],
+                    char_digit_sums: vec![0.0, 0.98, 0.98],
+                    crop_size: (crop.width(), crop.height()),
+                    featureless: false,
+                    ink_end: Some(60),
                 },
             })
         }
@@ -373,12 +401,24 @@ mod poisoned {
         assert_eq!(text(&read()), NOT_LOADED);
         assert_eq!(drops.load(Ordering::SeqCst), 8);
 
+        // So does a panic in a gift box count read.
+        assert_eq!(
+            install_for_tests(Box::new(Panicking(drops.clone()))),
+            Ok("0".to_owned())
+        );
+        assert_eq!(
+            read_gift_count_entry(|n| Ok(vec![0; n]), 150, 50),
+            gift_wire::encode_error("panic: the model panicked mid-read")
+        );
+        assert_eq!(text(&read()), NOT_LOADED);
+        assert_eq!(drops.load(Ordering::SeqCst), 9);
+
         // Recovery through load first: the load runs (here it reaches the backend and fails on the
         // missing file, so nothing is loaded) instead of being refused as already loaded.
         panicking_read_leaves_the_slot(&drops);
         let answer = load_entry(|| Ok("no/such/model.onnx".to_owned()));
         assert!(answer.starts_with("ERR: inference backend: "), "{answer}");
-        assert_eq!(drops.load(Ordering::SeqCst), 9);
+        assert_eq!(drops.load(Ordering::SeqCst), 10);
         assert_eq!(is_loaded_entry(), CODE_NO);
 
         // A panic with nothing loaded.

@@ -133,4 +133,12 @@ class NpTurnsWireTest {
             layout,
         )
     }
+
+    @Test fun `a gift box count reply is an engine error for this parser`() {
+        for (reply in listOf(GiftCountWireTest.GOLDEN_GIFT_COUNT, GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS, GiftCountWireTest.GOLDEN_GIFT_UNKNOWN)) {
+            val read = NpTurnsWire.decode(reply, 0.milliseconds)
+            assertEquals(EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError), read.field, "${reply.toList()}")
+            assertTrue(read.detail!!.startsWith("malformed engine reply: magic"), read.detail)
+        }
+    }
 }

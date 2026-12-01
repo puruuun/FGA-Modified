@@ -253,4 +253,13 @@ class ScoreWireTest {
         /** wire.rs `golden_sign_corrected_reply`. */
         val GOLDEN_SIGN_CORRECTED = intArrayOf(0x46534332, 0, 62, 16, 1, 0, 0, 0x3F400000, 0x3F000000, 9, 1, 7, 43, 54, 50, 47, 45, 49, 54)
     }
+
+    @Test fun `a gift box count reply is an engine error for the score parser`() {
+        for (reply in listOf(GiftCountWireTest.GOLDEN_GIFT_COUNT, GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS, GiftCountWireTest.GOLDEN_GIFT_UNKNOWN)) {
+            val score = ScoreWire.decode(reply, 0.milliseconds)
+            assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.classScore)
+            assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.grandScore)
+            assertTrue(score.detail!!.startsWith("malformed engine reply: magic"), score.detail)
+        }
+    }
 }

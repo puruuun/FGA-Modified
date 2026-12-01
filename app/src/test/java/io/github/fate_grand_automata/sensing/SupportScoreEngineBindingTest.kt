@@ -20,8 +20,11 @@ import kotlin.test.assertNull
 import io.github.fate_grand_automata.scripts.modules.EngineSkillField
 import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
 import io.github.fate_grand_automata.scripts.modules.BondCrop
+import io.github.fate_grand_automata.scripts.modules.EngineGiftField
+import io.github.fate_grand_automata.scripts.modules.EngineGiftUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
+import io.github.fate_grand_automata.scripts.modules.NoGiftCountEngine
 import io.github.fate_grand_automata.scripts.modules.NoWeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
 import io.github.fate_grand_automata.scripts.modules.EngineBondField
@@ -117,6 +120,7 @@ class SupportScoreEngineBindingTest {
         assertSame<Any>(scoreEngine, ScriptsModule.provideNpTurnsEngine(scoreEngine))
         assertSame<Any>(scoreEngine, ScriptsModule.provideBondEngine(scoreEngine))
         assertSame<Any>(scoreEngine, ScriptsModule.provideWeeklyEngine(scoreEngine))
+        assertSame<Any>(scoreEngine, ScriptsModule.provideGiftCountEngine(scoreEngine))
         scoreEngine.close()
     }
 
@@ -134,6 +138,8 @@ class SupportScoreEngineBindingTest {
         assertSame(NoBondEngine, ScriptsModule.provideBondEngine(noNpLevels))
         assertSame(NoWeeklyEngine, ScriptsModule.provideWeeklyEngine(scoreEngine))
         assertSame(NoWeeklyEngine, ScriptsModule.provideWeeklyEngine(noNpLevels))
+        assertSame(NoGiftCountEngine, ScriptsModule.provideGiftCountEngine(scoreEngine))
+        assertSame(NoGiftCountEngine, ScriptsModule.provideGiftCountEngine(noNpLevels))
     }
 
     @Test fun `the flag the providers get is the build's`() {
@@ -152,6 +158,7 @@ class SupportScoreEngineBindingTest {
         val turnsEngine = ScriptsModule.provideNpTurnsEngine(scoreEngine)
         val bondEngine = ScriptsModule.provideBondEngine(scoreEngine)
         val weeklyEngine = ScriptsModule.provideWeeklyEngine(scoreEngine)
+        val giftEngine = ScriptsModule.provideGiftCountEngine(scoreEngine)
         val closes = AtomicInteger()
         val counted = object : SupportScoreEngine by scoreEngine {
             override fun close() {
@@ -182,6 +189,9 @@ class SupportScoreEngineBindingTest {
         val weekly = weeklyEngine.readWeekly(unusedPattern, WeeklyCrop.Name)
         assertEquals(EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.Unavailable), weekly.field)
         assertEquals(RustSupportScoreEngine.CLOSED, weekly.detail)
+        val gift = giftEngine.readGiftCount(unusedPattern)
+        assertEquals(EngineGiftField.Unknown(EngineGiftUnknownReason.Unavailable), gift.field)
+        assertEquals(RustSupportScoreEngine.CLOSED, gift.detail)
         assertNull(scoreEngine.loadTime)
     }
 

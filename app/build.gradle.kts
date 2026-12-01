@@ -805,6 +805,7 @@ abstract class CheckRustKeepRules : DefaultTask() {
             "$cls: int[] readNpTurns(byte[],int,int)",
             "$cls: int[] readBond(byte[],int,int,int)",
             "$cls: int[] readWeekly(byte[],int,int,int)",
+            "$cls: int[] readGiftCount(byte[],int,int)",
             "$cls: int unload()",
             "$cls: int isLoaded()",
         )
