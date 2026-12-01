@@ -54,6 +54,19 @@ pub const CHARACTERS: &str = "x×0123456789 ";
 /// Each digit's own confidence, as the other readers.
 pub const DEFAULT_MIN_DIGIT_CONFIDENCE: f32 = 0.90;
 
+/// The sign's own confidence. Measured on the 1,010 counted crops that read right (real, shifted, scaled,
+/// gamma, blur, contrast) the sign's confidence had a minimum of 0.224, 1st percentile 0.414, and on the 22
+/// real crops a minimum of 0.498; the 184 genuine counts found on random crops had a minimum of 0.264. A
+/// floor of 0.30 sits 0.198 under the weakest real crop and refuses 4 of the 1,010 (0.4%) and 1 of the 184;
+/// 0.50 would refuse 91 and 9, 0.70 would refuse 280 and 27 (docs/qa/gift-count-engine.md). It is a margin
+/// against a glyph the model hardly saw as a sign, not a boundary fitted to a crop.
+pub const DEFAULT_MIN_SIGN_CONFIDENCE: f32 = 0.30;
+
+/// The whole text's confidence (the mean over its characters). The same crops had a minimum of 0.573 and the
+/// real ones of 0.743, the 184 random genuine counts 0.635; a floor of 0.50 refuses none of them and leaves
+/// 0.073 under the weakest.
+pub const DEFAULT_MIN_TEXT_CONFIDENCE: f64 = 0.50;
+
 /// Why the count is unknown. Closed, so a caller can count the reasons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Reason {
@@ -119,6 +132,8 @@ impl Count {
 #[derive(Debug, Clone, PartialEq)]
 pub struct GiftCountConfig {
     pub min_digit_confidence: f32,
+    pub min_sign_confidence: f32,
+    pub min_text_confidence: f64,
     pub size_slack: usize,
     /// The rows the recogniser reads; the size and blank rules still judge the whole crop.
     pub row_trim: RowTrim,
@@ -131,6 +146,8 @@ impl Default for GiftCountConfig {
     fn default() -> Self {
         Self {
             min_digit_confidence: DEFAULT_MIN_DIGIT_CONFIDENCE,
+            min_sign_confidence: DEFAULT_MIN_SIGN_CONFIDENCE,
+            min_text_confidence: DEFAULT_MIN_TEXT_CONFIDENCE,
             size_slack: SIZE_SLACK,
             row_trim: ROW_TRIM,
             // Measured on the real and shifted crops: no wrong count with it, and it reads the 3 of
@@ -278,7 +295,8 @@ pub fn read_with<B: Backend>(
     Ok(decide(observation, config))
 }
 
-/// Applies the rules in a fixed order: size, blank, format, range, truncation, digit confidence. No lookalike
+/// Applies the rules in a fixed order: size, blank, format, range, truncation, sign, text and digit
+/// confidence. No lookalike
 /// is corrected.
 ///
 /// A crop these rules refuse for low confidence, and only for that, is checked once more with
@@ -302,12 +320,16 @@ pub fn decide(observation: Observation, config: &GiftCountConfig) -> GiftCount {
         if observation.char_confidences.len() != observation.text.chars().count() {
             return None;
         }
-        digits
-            .iter()
-            .map(|&i| observation.char_confidences.get(i).copied())
-            .collect::<Option<Vec<f32>>>()?
-            .into_iter()
-            .reduce(f32::min)
+        // Any missing or non-finite digit confidence leaves none: `f32::min` would skip a NaN.
+        let mut weakest = f32::INFINITY;
+        for &i in digits {
+            let c = *observation.char_confidences.get(i)?;
+            if !c.is_finite() {
+                return None;
+            }
+            weakest = weakest.min(c);
+        }
+        (!digits.is_empty()).then_some(weakest)
     });
     // Only a parsed digit has a digit-class sum to divide by: at any other character the sum is a
     // softmax tail and the share would be meaningless.
@@ -353,28 +375,36 @@ fn count_of(
     };
     if observation
         .ink_end
-        .is_some_and(|end| end + MIN_RIGHT_MARGIN >= observation.crop_size.0)
+        .is_some_and(|end| end.saturating_add(MIN_RIGHT_MARGIN) >= observation.crop_size.0)
     {
         return Count::Unknown(Reason::Truncated);
     }
     // Written so that a missing, NaN or infinite confidence fails.
-    let confident = match recovery {
-        None => {
-            observation.char_confidences.len() == observation.text.chars().count()
-                && digits.iter().all(|&i| {
-                    observation
-                        .char_confidences
-                        .get(i)
-                        .is_some_and(|c| c.is_finite() && *c >= config.min_digit_confidence)
-                })
-        }
-        Some(rule) => rule.accepts(
-            &observation.text,
-            &observation.char_confidences,
-            &observation.char_digit_sums,
-            &digits,
-        ),
-    };
+    let sign_and_text_confident = observation.char_confidences.len()
+        == observation.text.chars().count()
+        && observation
+            .char_confidences
+            .first()
+            .is_some_and(|c| c.is_finite() && *c >= config.min_sign_confidence)
+        && observation.confidence >= config.min_text_confidence;
+    let confident = sign_and_text_confident
+        && match recovery {
+            None => {
+                observation.char_confidences.len() == observation.text.chars().count()
+                    && digits.iter().all(|&i| {
+                        observation
+                            .char_confidences
+                            .get(i)
+                            .is_some_and(|c| c.is_finite() && *c >= config.min_digit_confidence)
+                    })
+            }
+            Some(rule) => rule.accepts(
+                &observation.text,
+                &observation.char_confidences,
+                &observation.char_digit_sums,
+                &digits,
+            ),
+        };
     if !confident {
         return Count::Unknown(Reason::LowConfidence);
     }

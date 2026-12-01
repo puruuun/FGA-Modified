@@ -394,6 +394,8 @@ fn the_defaults_are_pinned() {
         GiftCountConfig::default(),
         GiftCountConfig {
             min_digit_confidence: 0.90,
+            min_sign_confidence: 0.30,
+            min_text_confidence: 0.50,
             size_slack: 1,
             row_trim: RowTrim { top: 8, bottom: 14 },
             among_digits: Some(AmongDigitsRule {
@@ -668,4 +670,107 @@ fn the_reader_refuses_a_count_whose_ink_reaches_the_right_side() {
     )
     .unwrap();
     assert_eq!(read.count, Count::Value(1));
+}
+
+// The sign and the whole text.
+
+#[test]
+fn a_sign_below_its_floor_is_unknown_and_one_at_it_is_read() {
+    let mut below = observation("×16", 0.99);
+    below.char_confidences[0] = DEFAULT_MIN_SIGN_CONFIDENCE - 0.001;
+    assert_eq!(
+        decide(below, &GiftCountConfig::default()).count,
+        Count::Unknown(Reason::LowConfidence)
+    );
+    let mut at = observation("×16", 0.99);
+    at.char_confidences[0] = DEFAULT_MIN_SIGN_CONFIDENCE;
+    assert_eq!(
+        decide(at, &GiftCountConfig::default()).count,
+        Count::Value(16)
+    );
+}
+
+#[test]
+fn a_missing_nan_or_infinite_sign_confidence_is_unknown() {
+    for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        let mut seen = observation("×16", 0.99);
+        seen.char_confidences[0] = bad;
+        assert_eq!(
+            decide(seen, &GiftCountConfig::default()).count,
+            Count::Unknown(Reason::LowConfidence),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn a_text_below_its_floor_is_unknown_and_one_at_it_is_read() {
+    let mut below = observation("×16", 0.99);
+    below.confidence = DEFAULT_MIN_TEXT_CONFIDENCE - 0.001;
+    assert_eq!(
+        decide(below, &GiftCountConfig::default()).count,
+        Count::Unknown(Reason::LowConfidence)
+    );
+    let mut at = observation("×16", 0.99);
+    at.confidence = DEFAULT_MIN_TEXT_CONFIDENCE;
+    assert_eq!(
+        decide(at, &GiftCountConfig::default()).count,
+        Count::Value(16)
+    );
+    let mut nan = observation("×16", 0.99);
+    nan.confidence = f64::NAN;
+    assert_eq!(
+        decide(nan, &GiftCountConfig::default()).count,
+        Count::Unknown(Reason::LowConfidence)
+    );
+}
+
+#[test]
+fn the_among_digits_rule_does_not_lift_a_weak_sign_or_text() {
+    let mut weak_sign = weak_digit("×16", 2, (0.7264, 0.7264));
+    weak_sign.char_confidences[0] = 0.10;
+    assert_eq!(
+        decide(weak_sign, &GiftCountConfig::default()).count,
+        Count::Unknown(Reason::LowConfidence)
+    );
+    let mut weak_text = weak_digit("×16", 2, (0.7264, 0.7264));
+    weak_text.confidence = 0.40;
+    assert_eq!(
+        decide(weak_text, &GiftCountConfig::default()).count,
+        Count::Unknown(Reason::LowConfidence)
+    );
+}
+
+#[test]
+fn the_reported_digit_confidence_is_none_for_any_non_finite_digit() {
+    let read = decide(observation("×16", 0.99), &GiftCountConfig::default());
+    assert_eq!(read.digit_confidence, Some(0.99));
+    let mut nan_first = observation("×16", 0.99);
+    nan_first.char_confidences[1] = f32::NAN;
+    assert_eq!(
+        decide(nan_first, &GiftCountConfig::default()).digit_confidence,
+        None
+    );
+    let mut nan_last = observation("×16", 0.99);
+    nan_last.char_confidences[2] = f32::NAN;
+    assert_eq!(
+        decide(nan_last, &GiftCountConfig::default()).digit_confidence,
+        None
+    );
+    let mut infinite = observation("×16", 0.99);
+    infinite.char_confidences[2] = f32::INFINITY;
+    assert_eq!(
+        decide(infinite, &GiftCountConfig::default()).digit_confidence,
+        None
+    );
+}
+
+#[test]
+fn an_ink_column_at_the_end_of_the_address_space_does_not_overflow() {
+    let mut seen = observation("×16", 0.99);
+    seen.ink_end = Some(usize::MAX);
+    assert_eq!(
+        decide(seen, &GiftCountConfig::default()).count,
+        Count::Unknown(Reason::Truncated)
+    );
 }

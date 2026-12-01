@@ -55,13 +55,28 @@ internal class FakeGiftEngine(answers: List<EngineGiftCount> = emptyList(), priv
         fun count(value: Int) =
             EngineGiftCount(EngineGiftField.Count(value), "x$value", 0.99f, 0.99f, 900.microseconds, 800.microseconds)
 
-        /** Only a refusal for the digit confidence carries one: `Format` and `Range` have none (`gift_count.rs`). */
-        fun refused(reason: EngineGiftUnknownReason, text: String) = EngineGiftCount(
-            EngineGiftField.Unknown(reason), text,
-            if (text.isEmpty()) 0.0f else 0.7f,
-            if (text.isNotEmpty() && reason == EngineGiftUnknownReason.LowConfidence) 0.7f else null,
-            900.microseconds, 800.microseconds,
-        )
+        /**
+         * What the reader sends for a refusal (`gift_wire.rs`): `CropSize` comes without a model run, so it has no
+         * confidence at all (NaN on the wire); an empty text has the text confidence 0.0; the digits' confidences
+         * (weakest, and among the digit classes) come only when the text parses as a sign and digits, which is what
+         * `LowConfidence`, `Range` and `Truncated` are decided on; `Format` and `Blank` have none.
+         */
+        fun refused(reason: EngineGiftUnknownReason, text: String): EngineGiftCount {
+            val parsed = reason in listOf(
+                EngineGiftUnknownReason.LowConfidence, EngineGiftUnknownReason.Range, EngineGiftUnknownReason.Truncated,
+            )
+            return EngineGiftCount(
+                EngineGiftField.Unknown(reason), text,
+                when {
+                    reason == EngineGiftUnknownReason.CropSize -> null
+                    text.isEmpty() -> 0.0f
+                    else -> 0.7f
+                },
+                if (parsed) 0.7f else null,
+                900.microseconds, 800.microseconds,
+                digitConfidenceAmongDigits = if (parsed) 0.9f else null,
+            )
+        }
 
         fun engineError(detail: String) = EngineGiftCount.unknown(EngineGiftUnknownReason.EngineError, detail)
 

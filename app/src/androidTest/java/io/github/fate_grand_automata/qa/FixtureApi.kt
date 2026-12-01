@@ -176,7 +176,14 @@ internal class FixtureApi(
     override fun Region.waitVanish(image: Pattern, timeout: Duration, similarity: Double?) = !exists(image, timeout, similarity)
     override fun Region.isWhite() = getPattern().use { it.isWhite() }
     override fun Region.isBlack() = getPattern().use { it.isBlack() }
-    override fun Region.detectText(outlinedText: Boolean) = error("Not a support-reader operation")
+    /**
+     * As `StandardAutomataApi.detectText`: crop, threshold at 0.5, fill outlined text, then the OCR service (the measured one,
+     * so the case reports its OCR calls and time). The crop goes through [cropFrame], so coverage checks it too.
+     */
+    override fun Region.detectText(outlinedText: Boolean): String =
+        cropFrame().use { it.threshold(0.5) }
+            .let { thresholded -> if (outlinedText) thresholded.use { it.fillText() } else thresholded }
+            .use { ocr.detectText(it) }
     override fun Map<Pattern, Region>.exists(timeout: Duration, similarity: Double?, requireAll: Boolean) =
         if (requireAll) all { (p, r) -> r.exists(p, timeout, similarity) } else any { (p, r) -> r.exists(p, timeout, similarity) }
     /**
