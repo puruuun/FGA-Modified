@@ -106,9 +106,11 @@ pub struct Decoded {
     /// allows longer entries, and such an entry would still have one value.
     pub char_confidences: Vec<f32>,
     /// One value per emitted class symbol, in text order: the summed probability of every digit
-    /// class ([`CharacterList::digit_classes`]) at the step that symbol came from, read from the
-    /// same output as `char_confidences` (no second inference). A digit's confidence among the
-    /// digit classes is its probability divided by this sum ([`among_digits`]).
+    /// class ([`CharacterList::digit_classes`]: the ASCII digits and their fullwidth, superscript,
+    /// subscript and circled forms) at the step that symbol came from, read from the same output
+    /// as `char_confidences` (no second inference). The sum is over the whole softmax row, also
+    /// when an allowed set restricted which class could win the step. A digit's confidence among
+    /// the digit classes is its probability divided by this sum ([`among_digits`]).
     pub char_digit_sums: Vec<f32>,
 }
 
@@ -279,6 +281,25 @@ mod tests {
         let restricted = decode(&output, &list, Some(&set)).unwrap();
         assert_eq!(free.char_digit_sums, restricted.char_digit_sums);
         assert_eq!(free.char_digit_sums.len(), 2);
+    }
+
+    #[test]
+    fn a_fullwidth_competitor_counts_in_the_digit_sum() {
+        // Classes: 0 blank, 1 "1", 2 "７" (fullwidth 7), 3 "A". The model nearly read the `1`
+        // as a 7: its share among the digit forms is about 0.61, not 1.
+        let list = CharacterList::from_metadata("1\n７\nA").unwrap();
+        let output = Probabilities::new(1, 5, vec![0.01, 0.6, 0.39, 0.0, 0.0]).unwrap();
+        let set = AllowedSet::new(&list, "1").unwrap();
+        for decoded in [
+            decode(&output, &list, None).unwrap(),
+            decode(&output, &list, Some(&set)).unwrap(),
+        ] {
+            assert_eq!(decoded.text, "1");
+            assert_eq!(decoded.char_confidences, vec![0.6]);
+            assert!((decoded.char_digit_sums[0] - 0.99).abs() < 1e-6);
+            let share = among_digits(0.6, decoded.char_digit_sums[0]).unwrap();
+            assert!(share < 0.62, "{share}");
+        }
     }
 
     #[test]

@@ -434,6 +434,23 @@ mod tract {
 
     /// Issue #591: a default load plans the reader width, and a recogniser on it reads a score
     /// crop without planning another.
+    /// The among-digits denominator: the ten ASCII digits, ten superscripts, ten subscripts, nine
+    /// circled and ten fullwidth digits of the PP-OCRv6 small list.
+    #[test]
+    fn the_model_has_49_digit_classes() {
+        let Some(model) = std::env::var_os("FGA_OCR_MODEL") else {
+            println!("digit classes: skipped, FGA_OCR_MODEL is not set");
+            return;
+        };
+        let backend = TractBackend::load_file(Path::new(&model)).unwrap();
+        let characters = backend.characters();
+        let classes = characters.digit_classes();
+        assert_eq!(classes.len(), 49);
+        assert_eq!(&classes[..1], &[33]);
+        assert!(classes.contains(&17683)); // fullwidth 6
+        assert_eq!(characters.symbol(17684), Some("７"));
+    }
+
     #[test]
     fn the_default_load_reads_at_the_reader_width() {
         let Some(model) = std::env::var_os("FGA_OCR_MODEL") else {

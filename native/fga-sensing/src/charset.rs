@@ -23,9 +23,10 @@ pub struct CharacterList {
     /// Identifies these entries, so an [`crate::ctc::AllowedSet`] built for one model is not
     /// used with another whose class numbers mean other characters.
     fingerprint: u64,
-    /// The classes whose text is one ASCII digit, `0` first: the denominator of a digit's
-    /// confidence among the digit classes ([`crate::ctc::Decoded::char_digit_sums`]). Found once
-    /// here, since searching the 18,708 entries on every read would cost more than the sum.
+    /// The classes whose text is one character that NFKC maps to an ASCII digit ([`digit_form`]):
+    /// the denominator of a digit's confidence among the digit classes
+    /// ([`crate::ctc::Decoded::char_digit_sums`]). Found once here, since searching the 18,708
+    /// entries on every read would cost more than the sum.
     digit_classes: Vec<usize>,
 }
 
@@ -41,14 +42,12 @@ impl CharacterList {
         let mut hasher = DefaultHasher::new();
         entries.hash(&mut hasher);
         let mut digit_classes = Vec::new();
-        for digit in '0'..='9' {
-            let mut buffer = [0u8; 4];
-            let wanted: &str = digit.encode_utf8(&mut buffer);
+        for digit in 0..=9 {
             digit_classes.extend(
                 entries
                     .iter()
                     .enumerate()
-                    .filter(|(_, entry)| entry.as_str() == wanted)
+                    .filter(|(_, entry)| single_digit_form(entry) == Some(digit))
                     .map(|(i, _)| i + 1),
             );
         }
@@ -59,7 +58,10 @@ impl CharacterList {
         })
     }
 
-    /// Every class whose text is one ASCII digit, `0` first.
+    /// Every class whose text is one character with a digit form ([`digit_form`]), grouped by
+    /// that digit, `0` first. The PP-OCRv6 small list has 49: the ten ASCII digits, ten
+    /// superscripts (`¹²³`, U+2070, U+2074..U+2079), ten subscripts, nine circled digits (`①` to
+    /// `⑨`) and ten fullwidth digits.
     pub fn digit_classes(&self) -> &[usize] {
         &self.digit_classes
     }
@@ -92,6 +94,41 @@ impl CharacterList {
         (1..self.class_count())
             .filter(|&class| self.symbol(class) == Some(wanted))
             .collect()
+    }
+}
+
+/// The ASCII digit that NFKC maps `c` to, when it maps it to exactly one ASCII digit: the digits
+/// themselves and every compatibility form of one in Unicode 15.1 (superscript, subscript,
+/// circled, fullwidth, mathematical and segmented digits; 110 code points with the ASCII ones).
+/// A weak digit whose missing probability went to another digit's fullwidth or superscript form
+/// was nearly read as that digit, so these forms count as digits in the among-digits denominator.
+/// Listed here rather than normalised, so no Unicode table crate is needed.
+pub fn digit_form(c: char) -> Option<u8> {
+    let cp = u32::from(c);
+    let from = |base: u32| u8::try_from(cp - base).ok();
+    match cp {
+        0x30..=0x39 => from(0x30),
+        0xB2 => Some(2),
+        0xB3 => Some(3),
+        0xB9 => Some(1),
+        0x2070 => Some(0),
+        0x2074..=0x2079 => from(0x2070),
+        0x2080..=0x2089 => from(0x2080),
+        0x2460..=0x2468 => from(0x245F),
+        0x24EA => Some(0),
+        0xFF10..=0xFF19 => from(0xFF10),
+        0x1D7CE..=0x1D7FF => u8::try_from((cp - 0x1D7CE) % 10).ok(),
+        0x1FBF0..=0x1FBF9 => from(0x1FBF0),
+        _ => None,
+    }
+}
+
+/// [`digit_form`] of an entry that is exactly one character.
+fn single_digit_form(entry: &str) -> Option<u8> {
+    let mut chars = entry.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) => digit_form(c),
+        _ => None,
     }
 }
 
@@ -191,14 +228,45 @@ mod tests {
     }
 
     #[test]
-    fn digit_classes_are_the_single_digit_entries_in_digit_order() {
-        // A full-width digit, a digit with a suffix and a superscript are not ASCII digits.
-        let list = CharacterList::from_metadata("9\n+\n0\n４\n1a\n⁴\n4\n9").unwrap();
-        assert_eq!(list.digit_classes(), &[3, 7, 1, 8]);
-        for (class, digit) in [(3, "0"), (7, "4"), (1, "9"), (8, "9")] {
-            assert_eq!(list.symbol(class), Some(digit));
-        }
-        let none = CharacterList::from_metadata("a\nb").unwrap();
+    fn digit_classes_are_the_single_character_digit_forms_in_digit_order() {
+        // A digit with a suffix is no digit form; a fullwidth digit and a superscript are.
+        let list = CharacterList::from_metadata("9\n+\n0\n４\n1a\n⁴\n4\n9\n①").unwrap();
+        assert_eq!(list.digit_classes(), &[3, 9, 4, 6, 7, 1, 8]);
+        let none = CharacterList::from_metadata("a\nb\n10\n⑩").unwrap();
         assert!(none.digit_classes().is_empty());
+    }
+
+    #[test]
+    fn digit_forms_are_the_nfkc_digits_of_unicode_15_1() {
+        let forms: Vec<u8> = (0..=0x10FFFF)
+            .filter_map(char::from_u32)
+            .filter_map(digit_form)
+            .collect();
+        // Python 3.13, unicodedata 15.1: 110 code points NFKC-normalise to one ASCII digit,
+        // eleven for each digit.
+        assert_eq!(forms.len(), 110);
+        for d in 0..=9u8 {
+            assert_eq!(forms.iter().filter(|&&f| f == d).count(), 11, "{d}");
+        }
+        for (c, d) in [
+            ('０', 0),
+            ('７', 7),
+            ('¹', 1),
+            ('²', 2),
+            ('³', 3),
+            ('⁰', 0),
+            ('₉', 9),
+            ('①', 1),
+            ('⑨', 9),
+            ('⓪', 0),
+            ('𝟎', 0),
+            ('𝟿', 9),
+            ('🯹', 9),
+        ] {
+            assert_eq!(digit_form(c), Some(d), "{c}");
+        }
+        for c in ['a', '⑩', '⁺', '/', '٣', 'Ⅶ'] {
+            assert_eq!(digit_form(c), None, "{c}");
+        }
     }
 }
