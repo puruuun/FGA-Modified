@@ -505,6 +505,50 @@ class BondTrackingTest {
         f.tracker.process()
         verify(exactly = 4) { f.reader.read(false, null, emptyMap()) }
     }
+
+    @Test fun `without gain reading even an ignored column's MAX needs two adjacent frames`() {
+        val logs = mutableListOf<ScriptLog>()
+        val f = Fixture()
+        every { f.config.trackBond } returns false
+        every { f.config.bondMaxIgnoredCharacters } returns (1..5).toSet()
+        every { f.api.messages.log(capture(logs)) } just Runs
+        f.script(normal(m), normal(m), normal(m), normal(m))
+        f.tracker.process()
+        var lines = logs.filterIsInstance<ScriptLog.Bond>().map { it.message }
+        assertTrue(lines.any { "final c1=Max reason=agreed(reads=2,3)" in it }, lines.toString())
+        logs.clear()
+        val single = Fixture()
+        every { single.config.trackBond } returns false
+        every { single.config.bondMaxIgnoredCharacters } returns (1..5).toSet()
+        every { single.api.messages.log(capture(logs)) } just Runs
+        single.script(normal(m), normal(u), normal(u), normal(m))
+        single.tracker.process()
+        lines = logs.filterIsInstance<ScriptLog.Bond>().map { it.message }
+        assertTrue(lines.any { "final c1=Unknown" in it }, lines.toString())
+        assertTrue(lines.none { "final c1=Max" in it }, lines.toString())
+    }
+
+    @Test fun `a later frame that is not the result keeps the MAX and gains already settled`() {
+        // A watched MAX confirmed in frames 0 and 1 stops the run although column 2 is still unread and frame 2 is Other.
+        for (other in listOf(BondFrame.Other, BondFrame.LevelUp(7, null))) {
+            val f = Fixture(); f.start()
+            f.script(normal(gain, u, gain, gain, m), normal(m), other)
+            assertFailsWith<AutoBattle.BattleExitException> { f.tracker.process() }
+            assertEquals(1, f.state.runs)
+            assertEquals(listOf<Set<Int>?>(null, setOf(1, 4), setOf(1)), f.onlys)
+            val slots = f.tracker.summary()!!.slots
+            assertEquals(listOf(7408L, 0L, 7408L, 7408L, 0L), slots.map { it.total })
+            // A level-up popup hides the unread column's miss; a plain other screen leaves it counted.
+            assertEquals(listOf(0, if (other is BondFrame.Other) 1 else 0, 0, 0, 0), slots.map { it.missedRuns })
+        }
+        // Capture mode: MAX in two frames, then a frame that is not the result.
+        val capture = Fixture()
+        every { capture.config.trackBond } returns false
+        capture.script(normal(m), normal(m), BondFrame.Other)
+        val error = assertFailsWith<AutoBattle.BattleExitException> { capture.tracker.process() }
+        assertEquals((1..5).toList(), (error.reason as AutoBattle.ExitReason.BondMax).positions)
+        assertEquals(1, capture.state.runs)
+    }
     @Test fun `a watched MAX needs two consecutive frames and unknown gaps do not relax that`() {
         for (sequence in listOf(listOf(m, u, m, u), listOf(u, m, u, m), listOf(m, u, u, u))) {
             val f = Fixture()
