@@ -31,17 +31,18 @@ internal fun FixtureApi.verifySkillLevelPanel(): JSONObject {
         "panel $actual expected=$expected"
     }
     if (mode == SkillLevelMode.Skill) {
-        val engineCase = SkillEngineCase(this)
-        val engineReport = JSONObject()
-        engineCase.engine?.let { engine ->
-            val first = SkillLevelPanelReader(this, loc, ocr, engine = engine).read(mode, case.getInt("slot"))
-            engineReport.put("level", first.level ?: JSONObject.NULL).put("reason", first.reason)
-            check(first.level == null || first.level == expected) { "engine-first panel ${first.level} expected=$expected" }
+        SkillEngineCase(this).use { engineCase ->
+            val engineReport = JSONObject()
+            engineCase.engine?.let { engine ->
+                val first = SkillLevelPanelReader(this, loc, ocr, engine = engine).read(mode, case.getInt("slot"))
+                engineReport.put("level", first.level ?: JSONObject.NULL).put("reason", first.reason)
+                check(first.level == null || first.level == expected) { "engine-first panel ${first.level} expected=$expected" }
+            }
+            val required = if (case.optBoolean("engineRequired")) setOf(SkillLevelCrop.SkillPanel) else emptySet()
+            val problems = engineCase.finish(mapOf(SkillLevelCrop.SkillPanel to expected), required, engineReport, mapOf(SkillLevelCrop.SkillPanel to engineReport.opt("level") as? Int))
+            check(problems.isEmpty()) { "skillLevelPanel engine: ${problems.joinToString()} | $engineReport" }
+            actual.put("engineCase", engineReport)
         }
-        val required = if (case.optBoolean("engineRequired")) setOf(SkillLevelCrop.SkillPanel) else emptySet()
-        val problems = engineCase.finish(mapOf(SkillLevelCrop.SkillPanel to expected), required, engineReport)
-        check(problems.isEmpty()) { "skillLevelPanel engine: ${problems.joinToString()} | $engineReport" }
-        actual.put("engineCase", engineReport)
     }
     return actual
 }

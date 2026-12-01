@@ -309,6 +309,30 @@ fn nan_confidences_are_unknown() {
 }
 
 #[test]
+fn infinite_confidences_are_unknown() {
+    // The recogniser never gives one (`Probabilities::new` refuses non-finite values); `decide` is
+    // a pure function and checks for itself.
+    let config = SkillLevelConfig::default();
+    let mut text_inf = observation(Crop::SkillPanel, "Lv.4/10", 0.99);
+    text_inf.confidence = f64::INFINITY;
+    assert_eq!(
+        decide(text_inf, Crop::SkillPanel, &config).level,
+        Level::Unknown(Reason::LowConfidence)
+    );
+    for crop in [Crop::SkillNext, Crop::SkillPanel] {
+        let text = if crop.is_panel() { "Lv.4/10" } else { "4" };
+        let digit = if crop.is_panel() { 3 } else { 0 };
+        let mut digit_inf = observation(crop, text, 0.99);
+        digit_inf.char_confidences[digit] = f32::INFINITY;
+        assert_eq!(
+            decide(digit_inf, crop, &config).level,
+            Level::Unknown(Reason::LowConfidence),
+            "{crop:?}"
+        );
+    }
+}
+
+#[test]
 fn confidences_that_do_not_match_the_text_fail_closed() {
     assert_eq!(digit_confidence("12", &[0.99, 0.95], &[0, 1]), Some(0.95));
     assert_eq!(digit_confidence("12", &[0.99], &[0, 1]), None);
@@ -383,7 +407,12 @@ fn a_crop_of_another_size_is_unknown_and_not_read() {
 #[test]
 fn a_crop_one_pixel_off_is_read() {
     let config = SkillLevelConfig::default();
-    for crop in DIALOG {
+    for crop in Crop::ALL {
+        let (text, level) = if crop.is_panel() {
+            ("Lv.5/10", 5)
+        } else {
+            ("5", 5)
+        };
         let (w, h) = crop.size();
         for size in [
             (w - 1, h),
@@ -392,10 +421,10 @@ fn a_crop_one_pixel_off_is_read() {
             (w, h + 1),
             (w + 1, h + 1),
         ] {
-            let mut recognizer = recognizer(Scripted::text("5", 0.99));
+            let mut recognizer = recognizer(Scripted::text(text, 0.99));
             let read =
                 read_with(&mut recognizer, crop, &config, &panel_image(size.0, size.1)).unwrap();
-            assert_eq!(read.level, Level::Value(5), "{crop:?} {size:?}");
+            assert_eq!(read.level, Level::Value(level), "{crop:?} {size:?}");
             assert_eq!(recognizer.backend().runs, 1, "{crop:?} {size:?}");
         }
     }

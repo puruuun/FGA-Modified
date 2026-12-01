@@ -16,8 +16,10 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 
 /**
- * Answers only what the Rust skill level engine can answer: per crop kind a queue of levels in the crop's range
- * (a current 0 included) with their text, reader refusals with a reason, or an engine error. As in
+ * Answers only what the Rust skill level engine can answer (`native/fga-sensing/src/readers/skill_level.rs`): per
+ * crop kind a queue of levels in the crop's range (a current 0 included) with their text, reader refusals that
+ * the kind can have, or an engine error. A dialog crop is read with the digit set, so its text is digits only; a
+ * panel never refuses as `Range`; only a refusal for the digit confidence carries one. As in
  * `RustSupportScoreEngine`, a crop without gray pixels ([cropError]) is an engine error for that crop only and the
  * engine stays usable; any other engine error (an error reply, a malformed reply, a library throw) ends it for the
  * rest of the run.
@@ -36,6 +38,11 @@ internal class FakeSkillEngine(
         check(why == null) { "read while unavailable" }
         reads += kind
         val answer = queues[kind]?.removeFirstOrNull() ?: error("no scripted answer for $kind")
+        val field = answer.field
+        if (field is EngineSkillField.Unknown && field.reason != EngineSkillUnknownReason.EngineError) {
+            check(kind != SkillLevelCrop.SkillPanel || field.reason != EngineSkillUnknownReason.Range) { "a panel is never refused as Range" }
+            check(kind == SkillLevelCrop.SkillPanel || answer.text.all { it in '0'..'9' }) { "a dialog crop reads digits only: '${answer.text}'" }
+        }
         if (answer.field == EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError) && answer.detail != NOT_GRAY) {
             why = "the engine failed in a read and is not used again in this run: ${answer.detail}"
         }
@@ -43,14 +50,29 @@ internal class FakeSkillEngine(
     }
 
     companion object {
+        /** The levels `Crop::levels` of the Rust reader accepts per kind. */
+        fun levelsOf(kind: SkillLevelCrop): IntRange = when (kind) {
+            SkillLevelCrop.SkillCurrent, SkillLevelCrop.AppendCurrent -> 0..9
+            SkillLevelCrop.SkillNext, SkillLevelCrop.AppendNext, SkillLevelCrop.SkillPanel -> 1..10
+        }
+
         fun level(kind: SkillLevelCrop, value: Int): EngineSkillLevel {
+            require(value in levelsOf(kind)) { "$kind never reads $value" }
             val text = if (kind == SkillLevelCrop.SkillPanel) "Lv.$value/10" else "$value"
             return EngineSkillLevel(EngineSkillField.Level(value), text, 0.99f, 0.995f, 900.microseconds, 800.microseconds)
         }
 
-        fun refused(reason: EngineSkillUnknownReason, text: String) = EngineSkillLevel(
-            EngineSkillField.Unknown(reason), text,
-            if (text.isEmpty()) null else 0.8f, if (text.isEmpty()) null else 0.6f, 900.microseconds, 800.microseconds,
+        /**
+         * A reader refusal. An empty text has confidence 0.0 (never null); only a refusal for the digit confidence
+         * carries one (`LowConfidence` with a text; a panel refused for its text confidence has none).
+         */
+        fun refused(
+            reason: EngineSkillUnknownReason,
+            text: String,
+            confidence: Float = if (text.isEmpty()) 0.0f else 0.8f,
+            digitConfidence: Float? = if (reason == EngineSkillUnknownReason.LowConfidence && text.isNotEmpty()) 0.6f else null,
+        ) = EngineSkillLevel(
+            EngineSkillField.Unknown(reason), text, confidence, digitConfidence, 900.microseconds, 800.microseconds,
         )
 
         /** The detail `RustSupportScoreEngine` gives a crop without gray pixels. */
@@ -67,12 +89,21 @@ internal class FakeSkillEngine(
 
         fun cropError() = EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, NOT_GRAY)
 
-        /** What the reader can refuse with, each with a text it can come with. */
+        /** What a dialog crop can be refused with, each with a text it can come with (digits only). */
         val REFUSALS = listOf(
             refused(EngineSkillUnknownReason.Blank, ""),
             refused(EngineSkillUnknownReason.LowConfidence, "9"),
-            refused(EngineSkillUnknownReason.Format, "7叶"),
+            refused(EngineSkillUnknownReason.Format, "05"),
             refused(EngineSkillUnknownReason.Range, "11"),
+            refused(EngineSkillUnknownReason.CropSize, ""),
+        )
+
+        /** What the skill panel crop can be refused with: its grammar leaves no `Range`. */
+        val PANEL_REFUSALS = listOf(
+            refused(EngineSkillUnknownReason.Blank, ""),
+            refused(EngineSkillUnknownReason.LowConfidence, "Lv.9/10", confidence = 0.7f, digitConfidence = null),
+            refused(EngineSkillUnknownReason.LowConfidence, "Lv.9/10", digitConfidence = 0.6f),
+            refused(EngineSkillUnknownReason.Format, "Lv.0/10"),
             refused(EngineSkillUnknownReason.CropSize, ""),
         )
     }

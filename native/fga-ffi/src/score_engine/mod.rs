@@ -1,9 +1,8 @@
 //! Issue #568: the support-score reader for product code (the Kotlin class
-//! `io.github.fate_grand_automata.sensing.RustSensing`), apart from the device probes. Since the
-//! NP level reader, the same loaded engine also reads the support NP level digit
-//! ([`read_np_level`]), since the skill level reader the skill level crops ([`read_skill_level`]),
-//! since the NP type change banner reader the banner's remaining turns ([`read_np_turns`]), and
-//! since the bond reader the battle result's bond gains and level-up level ([`read_bond`]):
+//! `io.github.fate_grand_automata.sensing.RustSensing`), apart from the device probes. The same
+//! loaded engine also serves every later reader: the support NP level digit ([`read_np_level`]),
+//! the skill level crops ([`read_skill_level`]), the NP type change banner's remaining turns
+//! ([`read_np_turns`]) and the battle result's bond gains and level-up level ([`read_bond`]):
 //! one model, one slot, one lifecycle, since the readers only differ in
 //! what they do with the recogniser's text. The slot holds the recogniser, not a reader, so a
 //! second reader needs no second load and no second object.

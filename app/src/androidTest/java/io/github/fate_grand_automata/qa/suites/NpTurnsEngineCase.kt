@@ -23,7 +23,7 @@ import org.json.JSONObject
  * engine, and a crop marked `engineRequired` was answered by the engine itself with its turns. Without the engine in
  * the build it reports `not in this build` and checks nothing. The engine is closed at the end, as `RunEngines` does.
  */
-internal class NpTurnsEngineCase(private val api: FixtureApi) {
+internal class NpTurnsEngineCase(private val api: FixtureApi) : AutoCloseable {
     private class Recording(private val inner: NpTurnsEngine) : NpTurnsEngine by inner {
         val reads = mutableListOf<EngineNpTurns>()
         override fun readNpTurns(crop: Pattern): EngineNpTurns = inner.readNpTurns(crop).also { reads += it }
@@ -37,6 +37,14 @@ internal class NpTurnsEngineCase(private val api: FixtureApi) {
 
     /** The engine to give the reader, or null without the engine in the build. */
     val engine: NpTurnsEngine? get() = recording
+
+    /**
+     * Frees the process-wide engine slot. [finish] does it too; a suite wraps the case in `use` so a check that
+     * throws before [finish] cannot leave the slot loaded (every later case would fail with `SLOT_BUSY`).
+     */
+    override fun close() {
+        scoreEngine?.close()
+    }
 
     /** [expected] is the turns the banner shows, null without a banner; [required] whether the engine must answer. */
     fun finish(expected: Int?, required: Boolean, report: JSONObject): List<String> {
@@ -55,6 +63,7 @@ internal class NpTurnsEngineCase(private val api: FixtureApi) {
                 else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
             if (state != "loaded") problems += "engine $state"
             report.put("engine", state)
+            if (state == "loaded" && recording.reads.isEmpty()) problems += "the engine loaded but was asked no crop"
             report.put("engineReads", JSONArray(recording.reads.map { read ->
                 JSONObject()
                     .put("turns", read.field.turnsOrNull ?: JSONObject.NULL)
@@ -74,7 +83,7 @@ internal class NpTurnsEngineCase(private val api: FixtureApi) {
                 problems += "the engine did not read the banner's $expected"
             }
         } finally {
-            scoreEngine?.close()
+            close()
         }
         return problems
     }

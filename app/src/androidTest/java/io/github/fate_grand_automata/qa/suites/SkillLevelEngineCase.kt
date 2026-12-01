@@ -18,13 +18,15 @@ import org.json.JSONObject
  * The skill level engine case of the `skillLevel` (levels view) and `skillLevelPanel` suites: the engines come from
  * the same `@Provides` methods Hilt calls for a script run ([ScriptsModule.provideNativeReader],
  * [ScriptsModule.provideSupportScoreEngine] with the app's context, [ScriptsModule.provideSkillLevelEngine]), never
- * from [RustSupportScoreEngine.forApp]. [block] reads with the engine-first readers on [engine], which records every
+ * from [RustSupportScoreEngine.forApp]. The suite reads with the engine-first readers on [engine], which records every
  * engine answer. After it the case checks, on an engine build: the flag provider matches the model the APK
  * packages, the provider gave an engine, the engine loaded and did not fail, no engine answer is a wrong level, and
  * each crop kind in [required] was answered by the engine itself with its expected level. Without the engine in the
- * build it reports `not in this build` and checks nothing. The engine is closed at the end, as `RunEngines` does.
+ * build it reports `not in this build` and checks nothing. The engine is closed at the end, as `RunEngines` does:
+ * [finish] closes it, and a suite wraps the case in `use` so a check that throws before [finish] still frees the
+ * process-wide engine slot (a leaked slot makes every later case fail with `SLOT_BUSY`).
  */
-internal class SkillEngineCase(private val api: FixtureApi) {
+internal class SkillEngineCase(private val api: FixtureApi) : AutoCloseable {
     private class Recording(private val inner: SkillLevelEngine) : SkillLevelEngine by inner {
         val reads = mutableListOf<Pair<SkillLevelCrop, EngineSkillLevel>>()
         override fun readSkillLevel(crop: Pattern, kind: SkillLevelCrop): EngineSkillLevel =
@@ -40,8 +42,22 @@ internal class SkillEngineCase(private val api: FixtureApi) {
     /** The engine to give the readers, or null without the engine in the build. */
     val engine: SkillLevelEngine? get() = recording
 
-    /** [expected] is the level each crop kind shows; [required] the kinds the engine must answer itself. */
-    fun finish(expected: Map<SkillLevelCrop, Int>, required: Set<SkillLevelCrop>, report: JSONObject): List<String> {
+    /** Closing twice is harmless; the score engine's own close is idempotent. */
+    override fun close() {
+        scoreEngine?.close()
+    }
+
+    /**
+     * [expected] is the level each crop kind shows; [required] the kinds the engine must answer itself; [answers] what
+     * the engine-first reader finally returned per kind, which tells a refused crop that Tesseract read (`kotlin`)
+     * from one nobody read (`none`).
+     */
+    fun finish(
+        expected: Map<SkillLevelCrop, Int>,
+        required: Set<SkillLevelCrop>,
+        report: JSONObject,
+        answers: Map<SkillLevelCrop, Int?> = emptyMap(),
+    ): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
         if (packaged != nativeReader) problems += "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
@@ -65,7 +81,11 @@ internal class SkillEngineCase(private val api: FixtureApi) {
                     .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
                     .put("digitConfidence", read.digitConfidence?.toDouble() ?: JSONObject.NULL)
                     .put("detail", read.detail ?: JSONObject.NULL)
-                    .put("answeredBy", if (read.field.levelOrNull != null) "engine" else "kotlin")
+                    .put("answeredBy", when {
+                        read.field.levelOrNull != null -> "engine"
+                        answers[kind] != null -> "kotlin"
+                        else -> "none"
+                    })
             }))
             for ((kind, read) in recording.reads) {
                 val level = read.field.levelOrNull ?: continue
@@ -77,7 +97,7 @@ internal class SkillEngineCase(private val api: FixtureApi) {
                 }
             }
         } finally {
-            scoreEngine?.close()
+            close()
         }
         return problems
     }
