@@ -77,3 +77,8 @@ required-features = ["tract"]
 [[example]]
 name = "bond_eval"
 required-features = ["tract"]
+
+# The weekly route reader on the research crops (docs/qa/weekly-engine.md).
+[[example]]
+name = "weekly_eval"
+required-features = ["tract"]

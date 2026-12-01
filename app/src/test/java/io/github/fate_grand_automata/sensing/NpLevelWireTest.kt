@@ -92,6 +92,14 @@ class NpLevelWireTest {
         }
     }
 
+    @Test fun `a weekly route reply is an engine error for the NP level parser`() {
+        for (reply in listOf(WeeklyWireTest.GOLDEN_WEEKLY_AP, WeeklyWireTest.GOLDEN_WEEKLY_TEXT, WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN)) {
+            val read = NpLevelWire.decode(reply, 0.milliseconds)
+            assertEquals(EngineNpField.Unknown(EngineNpUnknownReason.EngineError), read.field, "${reply.toList()}")
+            assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
+        }
+    }
+
     @Test fun `infinite confidences count as absent`() {
         val read = NpLevelWire.decode(
             GOLDEN_NP_LEVEL.copyOf().also {

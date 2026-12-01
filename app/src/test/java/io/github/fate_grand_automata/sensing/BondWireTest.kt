@@ -110,6 +110,16 @@ class BondWireTest {
         }
     }
 
+    @Test fun `a weekly route reply is an engine error for this parser`() {
+        for (reply in listOf(WeeklyWireTest.GOLDEN_WEEKLY_AP, WeeklyWireTest.GOLDEN_WEEKLY_TEXT, WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN)) {
+            for (kind in BondCrop.entries) {
+                val read = BondWire.decode(reply, kind, 0.milliseconds)
+                assertEquals(EngineBondField.Unknown(EngineBondUnknownReason.EngineError), read.field, "${reply.toList()}")
+                assertTrue(read.detail!!.startsWith("malformed engine reply: "), read.detail)
+            }
+        }
+    }
+
     @Test fun `a value without a finite confidence is an engine error, an unknown's count as absent`() {
         for (bits in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY).map { it.toRawBits() }) {
             for (index in listOf(5, 6)) {

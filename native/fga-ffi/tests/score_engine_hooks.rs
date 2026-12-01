@@ -10,7 +10,8 @@ mod hooks {
     use fga_ffi::score_engine::{
         ALREADY_LOADED, CODE_NO, CODE_YES, NOT_LOADED, ScoreModel, bond_wire, install_for_tests,
         is_loaded_entry, load_entry, np_wire, read_bond_entry, read_entry, read_np_level_entry,
-        read_np_turns_entry, read_skill_level_entry, skill_wire, turns_wire, unload_entry, wire,
+        read_np_turns_entry, read_skill_level_entry, read_weekly_entry, skill_wire, turns_wire,
+        unload_entry, weekly_wire, wire,
     };
     use fga_sensing::image::GrayImage;
     use fga_sensing::readers::bond::{
@@ -23,6 +24,9 @@ mod hooks {
     };
     use fga_sensing::readers::support_score::{
         ClipReport, Display, Observation, Score, SupportScore,
+    };
+    use fga_sensing::readers::weekly::{
+        Crop as WeeklyCrop, Observation as WeeklyObservation, Value as WeeklyValue, WeeklyRead,
     };
 
     /// Answers +41/+7 for every crop, a value no real sample needs, so a reply from it is
@@ -111,6 +115,24 @@ mod hooks {
                 },
             })
         }
+
+        fn read_weekly(
+            &mut self,
+            crop: &GrayImage,
+            _kind: WeeklyCrop,
+        ) -> Result<WeeklyRead, String> {
+            Ok(WeeklyRead {
+                value: WeeklyValue::Ap(21),
+                weakest: Some(0.99),
+                observation: WeeklyObservation {
+                    text: "21".to_owned(),
+                    confidence: 0.99,
+                    char_confidences: vec![0.99; 2],
+                    crop_size: (crop.width(), crop.height()),
+                    featureless: false,
+                },
+            })
+        }
     }
 
     fn text(reply: &[i32]) -> String {
@@ -178,6 +200,13 @@ mod hooks {
                 590,
                 wire::NO_REASON
             ]
+        );
+
+        // And the weekly route read.
+        let reply = read_weekly_entry(|n| Ok(vec![0; n]), 0, 50, 38);
+        assert_eq!(
+            &reply[..4],
+            &[weekly_wire::MAGIC, wire::STATUS_READ, 21, wire::NO_REASON]
         );
 
         // Only the engine's own unload drops it, once.

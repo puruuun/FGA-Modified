@@ -41,10 +41,16 @@ data class VaultPanel(val anchor: WeeklyVaultAnchor, val color: VaultColor?, val
     val reason get() = if (accepted) "accepted" else "vault colour mismatch"
 }
 
-/** The first yellow panel is Beginner. Name and displayed campaign AP are log-only evidence. */
+/**
+ * The first yellow panel is Beginner. Name and displayed campaign AP are log-only evidence. Each vault panel's AP is
+ * first given to the Rust engine ([WeeklyEngine]); an AP from it is the panel's AP, and otherwise today's Tesseract
+ * consensus reads it (design 0026, D-1). The vault names stay on Tesseract.
+ */
 class WeeklyVaultReader @Inject constructor(
     api: IFgoAutomataApi, private val loc: WeeklyRouteLocations, private val ocr: OcrService,
-    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
+    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
+    private val engine: WeeklyEngine = NoWeeklyEngine,
+    private val recorder: WeeklyEngineRecorder = WeeklyEngineRecorder.off(api),
 ) : IFgoAutomataApi by api {
     companion object {
         const val ANCHOR_SIMILARITY = 0.85
@@ -63,6 +69,20 @@ class WeeklyVaultReader @Inject constructor(
         catch (e: InterruptedException) { throw e }
         catch (_: Exception) { null }
 
+    private fun apOf(image: io.github.lib_automata.Pattern): Int? {
+        val started = System.nanoTime()
+        val why = engine.unavailableReason
+        val read = if (why == null) engine.readWeekly(image, WeeklyCrop.VaultAp) else null
+        read?.apOrNull?.let { ap ->
+            if (recorder.enabled) recorder.record(WeeklyCrop.VaultAp, image, read, null, null, "$ap", true, started)
+            return ap
+        }
+        val reads = AP_PROFILES.map { ocr.detectTextLine(image, it) }
+        val ap = QuestPanelMatch.apConsensus(reads)
+        if (recorder.enabled) recorder.record(WeeklyCrop.VaultAp, image, read, why, reads, ap?.toString(), false, started)
+        return ap
+    }
+
     fun read(): List<VaultPanel> {
         val anchors = useSameSnapIn { anchors() }
         return anchors.map { anchor ->
@@ -78,9 +98,7 @@ class WeeklyVaultReader @Inject constructor(
                 } + anchor.tightName.getPattern().use { image ->
                     ocr.detectTextLine(image, TextLineOcrOptions(scale = 2, threshold = 0.75, invert = true, padding = 12, language = language))
                 } }.orEmpty()
-                val ap = diagnostic { anchor.ap.getPattern().use { image ->
-                    QuestPanelMatch.apConsensus(AP_PROFILES.map { ocr.detectTextLine(image, it) })
-                } }
+                val ap = diagnostic { anchor.ap.getPattern().use { image -> apOf(image) } }
                 reads to ap
             }
             val name = WeeklyVaultPolicy.consensus(reads)

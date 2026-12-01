@@ -4,6 +4,9 @@ import io.github.fate_grand_automata.scripts.modules.BondCrop
 import io.github.fate_grand_automata.scripts.modules.EngineBondField
 import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineSkillField
+import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
+import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
+import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
 import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineTurnsField
 import io.github.fate_grand_automata.scripts.modules.EngineTurnsUnknownReason
@@ -107,6 +110,14 @@ class RustSupportScoreEngineTest {
 
         /** What fga-ffi's readNpTurns answers on the same slot; [turnsReply] stands for another answer of it. */
         @Volatile var turnsReply: IntArray? = null
+
+        /** What fga-ffi's readWeekly answers on the same slot; [weeklyReply] stands for another answer of it. */
+        @Volatile var weeklyReply: IntArray? = null
+
+        override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? {
+            call("readWeekly")
+            return if (loaded) weeklyReply ?: WeeklyWireTest.GOLDEN_WEEKLY_AP else WEEKLY_NOT_LOADED_REPLY
+        }
 
         /** What fga-ffi's readBond answers on the same slot; [bondReply] stands for another answer of it. */
         @Volatile var bondReply: IntArray? = null
@@ -715,6 +726,78 @@ class RustSupportScoreEngineTest {
         assertEquals(listOf("library", "load", "readBond"), native.work)
     }
 
+    /** A panel AP crop at 720p. */
+    private val apCrop = FakePattern(50, 38) { ByteArray(50 * 38) }
+    private val weeklyEngineError = EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError)
+    private val weeklyUnavailable = EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.Unavailable)
+
+    @Test fun `the weekly read uses the same load as the other reads and names its crop`() {
+        val native = FakeNative()
+        val crops = mutableListOf<Int>()
+        val engine = engine(object : ScoreNative by native {
+            override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? {
+                crops += crop
+                return native.readWeekly(pixels, crop, width, height)
+            }
+        })
+        assertEquals(EngineWeeklyField.Ap(21), engine.readWeekly(apCrop, WeeklyCrop.PanelAp).field)
+        assertEquals(EngineField.Value(62), engine.read(field).classScore)
+        assertEquals(EngineBondField.Gain(1830, 1976), engine.readBond(gainCrop, BondCrop.Gain).field)
+        engine.close()
+        assertEquals(listOf("library", "load", "readWeekly", "read", "readBond", "unload"), native.work)
+        assertEquals(listOf(WeeklyCrop.PanelAp.code), crops)
+    }
+
+    @Test fun `an engine error in a weekly read ends the engine for every read`() = withWarnings { warnings ->
+        val native = FakeNative().also { it.weeklyReply = WeeklyWireTest.reply(-1, 0, PANIC, status = 1) }
+        val engine = engine(native)
+        assertEquals(weeklyEngineError, engine.readWeekly(apCrop, WeeklyCrop.PanelAp).field)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, engine.unavailableReason)
+        assertEquals(weeklyUnavailable, engine.readWeekly(apCrop, WeeklyCrop.PanelAp).field)
+        assertEquals(bondUnavailable, engine.readBond(gainCrop, BondCrop.Gain).field)
+        assertEquals(turnsUnavailable, engine.readNpTurns(turnsCrop).field)
+        assertEquals(unavailable, engine.read(field).classScore)
+        assertEquals(listOf("library", "load", "readWeekly", "unload"), native.work)
+        assertEquals(1, warnings.messages.count { it.contains(PANIC) }, warnings.messages.toString())
+    }
+
+    @Test fun `another read's engine error ends the weekly read too`() {
+        val engine = engine(PanickingRead(FakeNative()))
+        assertEquals(engineError, engine.read(field).classScore)
+        val read = engine.readWeekly(apCrop, WeeklyCrop.PanelAp)
+        assertEquals(weeklyUnavailable, read.field)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, read.detail)
+    }
+
+    @Test fun `a malformed weekly reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+        val cases: List<(FakeNative) -> ScoreNative> = listOf(
+            { n -> object : ScoreNative by n { override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? = null } },
+            { n -> n.also { it.weeklyReply = BondWireTest.GOLDEN_BOND_LEVEL } },
+            { n -> n.also { it.weeklyReply = WeeklyWireTest.GOLDEN_WEEKLY_TEXT } },
+            { n -> object : ScoreNative by n {
+                override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? =
+                    throw UnsatisfiedLinkError("No implementation found for readWeekly")
+            } },
+        )
+        for (wrap in cases) {
+            val engine = engine(wrap(FakeNative()))
+            // A text answer does not fit an AP crop, so it is malformed for it.
+            val read = engine.readWeekly(apCrop, WeeklyCrop.PanelAp)
+            assertEquals(weeklyEngineError, read.field, read.detail)
+            assertEquals(RustSupportScoreEngine.READ_FAILED + read.detail, engine.unavailableReason)
+            assertEquals(unavailable, engine.read(field).classScore)
+        }
+    }
+
+    @Test fun `a weekly crop without gray pixels is an engine error for that crop only`() {
+        val native = FakeNative()
+        val engine = engine(native)
+        assertEquals(weeklyEngineError, engine.readWeekly(FakePattern(50, 38) { null }, WeeklyCrop.PanelAp).field)
+        assertNull(engine.unavailableReason)
+        assertEquals(EngineWeeklyField.Ap(21), engine.readWeekly(apCrop, WeeklyCrop.PanelAp).field)
+        assertEquals(listOf("library", "load", "readWeekly"), native.work)
+    }
+
     @Test fun `close unloads once and later reads are unavailable`() {
         val native = FakeNative()
         val engine = engine(native)
@@ -933,5 +1016,6 @@ class RustSupportScoreEngineTest {
         val NP_NOT_LOADED_REPLY: IntArray = NpLevelWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
         val TURNS_NOT_LOADED_REPLY: IntArray = NpTurnsWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
         val BOND_NOT_LOADED_REPLY: IntArray = BondWireTest.reply(-1, -1, 0, "the support-score engine is not loaded", status = 1)
+        val WEEKLY_NOT_LOADED_REPLY: IntArray = WeeklyWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
     }
 }

@@ -1,0 +1,12 @@
+# The crops the weekly route reader reads (weekly.rs, Crop::size), at 720p, listed once for both sides:
+# QuestPanelAnchor.ap is 100x76, WeeklyVaultAnchor.ap 70x60, QuestPanelAnchor.name 694x60 and
+# QuestPanelLocations.enlargedSpotName 700x64 at 1440p. An AP crop must be its size; a name or spot crop is
+# the ink bounds inside its band and must fit the band. The Rust test (weekly/tests.rs,
+# crop_sizes_match_the_shared_table) checks Crop::size and SIZE_SLACK against it; the Kotlin test checks
+# that the locations cut these sizes. A change on one side fails until this file and the other side follow.
+# One entry per line: name width height, and `slack` with the pixels a side may differ.
+panel_ap 50 38
+vault_ap 35 30
+name 347 30
+spot 350 32
+slack 1
