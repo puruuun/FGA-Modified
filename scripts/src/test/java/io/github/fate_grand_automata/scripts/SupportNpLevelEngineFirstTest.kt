@@ -276,6 +276,23 @@ class SupportNpLevelEngineFirstTest {
     }
 
     @Test
+    fun `diagnostics say when the among-digits rule accepted the engine's level`() {
+        val diagnostics = Recorder()
+        // Text above the 0.78 text floor, the digit under its 0.90 floor with the rest of its probability on the blank.
+        val recovered = level(4).copy(
+            confidence = 0.92f, digitConfidence = 0.7f, digitConfidenceAmongDigits = 0.998f, acceptedAmongDigits = true,
+        )
+        val f = Fixture(FakeEngine(listOf(recovered)), diagnostics)
+        every { f.captured.copy() } answers { mockk<Pattern>(relaxed = true) }
+        assertThat(f.reader.read(f.bounds, screen = 2, row = 1)).isEqualTo(4)
+        val json = diagnostics.records.single().third
+        for (key in listOf(
+            "\"level\":4", "\"digitConfidence\":0.7", "\"digitConfidenceAmongDigits\":0.998",
+            "\"answeredBy\":\"engine\"", "\"rule\":\"amongDigits\"",
+        )) assertTrue(key in json, "$key in $json")
+    }
+
+    @Test
     fun `diagnostics stop at the run limit and cost nothing while off`() {
         val diagnostics = Recorder()
         val f = Fixture(FakeEngine(List(SupportNpLevelReader.MAX_DIAGNOSTIC_CANDIDATES + 3) { level(4) }), diagnostics)

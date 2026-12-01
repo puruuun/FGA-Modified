@@ -84,7 +84,8 @@ class SkillLevelWireTest {
     }
 
     @Test fun `an NP change turns reply is an engine error for the skill level parser`() {
-        for (reply in listOf(NpTurnsWireTest.GOLDEN_TURNS, NpTurnsWireTest.GOLDEN_TURNS_UNKNOWN)) {
+        // A crop-size unknown has no text: 9 ints, shorter than this header, and still named by its magic.
+        for (reply in listOf(NpTurnsWireTest.GOLDEN_TURNS, NpTurnsWireTest.GOLDEN_TURNS_UNKNOWN, NpTurnsWireTest.reply(-1, 5))) {
             for (kind in SkillLevelCrop.entries) {
                 val read = SkillLevelWire.decode(reply, kind, 0.milliseconds)
                 assertEquals(EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError), read.field, "${reply.toList()} as $kind")

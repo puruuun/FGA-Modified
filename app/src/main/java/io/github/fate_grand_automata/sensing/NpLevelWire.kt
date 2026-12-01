@@ -46,8 +46,10 @@ object NpLevelWire {
 
     private fun parse(reply: IntArray?, duration: Duration): EngineNpLevel {
         if (reply == null) throw Malformed("no reply (JNI failure)")
-        if (reply.size < HEADER_LEN) throw Malformed("${reply.size} ints, need at least $HEADER_LEN")
+        // The magic first: another reader's reply can be shorter than this header and must be named as such.
+        if (reply.isEmpty()) throw Malformed("0 ints, need at least $HEADER_LEN")
         if (reply[0] != MAGIC) throw Malformed("magic ${reply[0]}")
+        if (reply.size < HEADER_LEN) throw Malformed("${reply.size} ints, need at least $HEADER_LEN")
         val length = reply[TEXT_LENGTH_INDEX]
         if (length < 0 || length > ScoreWire.MAX_TEXT || reply.size != HEADER_LEN + length) {
             throw Malformed("text length $length for ${reply.size} ints")

@@ -477,6 +477,19 @@ fn the_text_floor_and_the_other_rules_still_refuse() {
 }
 
 #[test]
+fn a_text_that_is_not_lv_n_has_no_among_digits_confidence() {
+    // A last character that is not a digit has only a softmax tail for its digit-class sum.
+    for text in ["Lv.", "Lv.4x", "Lo.1"] {
+        let read = decide(
+            weak_digit(text, 0.92, (0.95, 5e-5)),
+            &NpLevelConfig::default(),
+        );
+        assert_eq!(read.level, Level::Unknown(Reason::Format), "{text}");
+        assert_eq!(read.digit_confidence_among_digits, None, "{text}");
+    }
+}
+
+#[test]
 fn a_digit_sum_list_that_does_not_match_the_text_stays_refused() {
     for sums in [vec![], vec![0.0, 0.0, 0.0], vec![0.0, 0.0, 0.0, 0.7, 0.7]] {
         let mut seen = weak_digit("Lv.4", 0.92, (0.7, 0.7));

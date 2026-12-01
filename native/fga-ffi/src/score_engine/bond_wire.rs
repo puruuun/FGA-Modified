@@ -377,6 +377,7 @@ mod tests {
             super::super::np_wire::MAGIC,
             super::super::skill_wire::MAGIC,
             super::super::turns_wire::MAGIC,
+            super::super::weekly_wire::MAGIC,
         ] {
             assert_ne!(MAGIC, other);
         }

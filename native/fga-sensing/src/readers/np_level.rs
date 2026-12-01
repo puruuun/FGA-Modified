@@ -168,8 +168,8 @@ pub struct Observation {
 #[derive(Debug, Clone, PartialEq)]
 pub struct NpLevel {
     pub level: Level,
-    /// The digit's confidence among the digit classes; `None` when the text has no digit to check
-    /// or a list does not match the text.
+    /// The digit's confidence among the digit classes; `None` when the text is not `Lv.N` (no
+    /// parsed digit to check) or a list does not match the text.
     pub digit_confidence_among_digits: Option<f32>,
     /// Which rule accepted the level; `None` for unknown.
     pub accepted_by: Option<Acceptance>,
@@ -264,11 +264,16 @@ pub fn decide(observation: Observation, config: &NpLevelConfig) -> NpLevel {
         (Level::Unknown(_), _) => (floors, None),
         (level @ Level::Value(_), _) => (level, Some(Acceptance::Floor)),
     };
-    let digit_confidence_among_digits =
-        match (observation.digit_confidence, digit_sum(&observation)) {
-            (Some(emitted), Some(sum)) => among_digits(emitted, sum),
-            _ => None,
-        };
+    // Only a parsed digit has a digit-class sum to divide by: at any other character the sum is a
+    // softmax tail and the share would be meaningless (bond.rs and skill_level.rs do the same).
+    let digit_confidence_among_digits = match (
+        parse(&observation.text),
+        observation.digit_confidence,
+        digit_sum(&observation),
+    ) {
+        (Some(_), Some(emitted), Some(sum)) => among_digits(emitted, sum),
+        _ => None,
+    };
     NpLevel {
         level,
         digit_confidence_among_digits,

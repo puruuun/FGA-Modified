@@ -97,7 +97,8 @@ class NpLevelWireTest {
     }
 
     @Test fun `an NP change turns reply is an engine error for the NP level parser`() {
-        for (reply in listOf(NpTurnsWireTest.GOLDEN_TURNS, NpTurnsWireTest.GOLDEN_TURNS_UNKNOWN)) {
+        // A crop-size unknown has no text: 9 ints, shorter than this header, and still named by its magic.
+        for (reply in listOf(NpTurnsWireTest.GOLDEN_TURNS, NpTurnsWireTest.GOLDEN_TURNS_UNKNOWN, NpTurnsWireTest.reply(-1, 5))) {
             val read = NpLevelWire.decode(reply, 0.milliseconds)
             assertEquals(EngineNpField.Unknown(EngineNpUnknownReason.EngineError), read.field, "${reply.toList()}")
             assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
