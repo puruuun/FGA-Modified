@@ -1,16 +1,18 @@
 //! The Korean recogniser of the KR weekly route (issue #795) on the real models, through the
 //! product entry points:
 //!
-//! - it loads into the loaded engine and reads the committed KR name and spot ribbon crops
-//!   (`docs/reference-images/Kr/weekly-engine/`, and the name band of `Kr/weekly-route/30.png`)
-//!   as the texts measured when it was added (docs/qa/weekly-engine.md, KR section);
+//! - it loads into the loaded engine and reads the name band of the committed
+//!   `Kr/weekly-route/30.png`, and with `FGA_OCR_SAMPLES_KR` the 16 local KR name and spot ribbon
+//!   crops (`name-01.png` .. `spot-08.png` and `index.tsv`, cut from the owner's captures and never
+//!   committed), as the texts measured when it was added (docs/qa/weekly-engine.md, KR section);
 //! - every other read of the engine gives the same reply, bit for bit apart from the time field,
 //!   before the Korean recogniser is loaded, while it is loaded and after it was unloaded: the
 //!   committed crops of the NP level, skill level, NP change turns, bond and weekly model tests,
 //!   the JP weekly name and spot bands, and with `FGA_OCR_SAMPLES` the 370 score samples.
 //!
 //! Needs `FGA_OCR_MODEL` (PP-OCRv6 small) and `FGA_OCR_MODEL_KR` (korean_PP-OCRv5_rec_mobile);
-//! without them it says so and returns. One test only: the loaded engine is process-wide state.
+//! without them it says so and returns. Without `FGA_OCR_SAMPLES_KR` or `FGA_OCR_SAMPLES` it
+//! leaves those crops out and says so. One test only: the loaded engine is process-wide state.
 
 #[cfg(test)]
 mod common;
@@ -195,8 +197,8 @@ mod model {
     /// The KR panel frame with a name; its AP is at (819, 204).
     const KR_FRAME: &str = "Kr/weekly-route/30.png";
 
-    /// What the Korean recogniser reads on each committed KR crop (`Kr/weekly-engine/index.tsv`),
-    /// as measured when it was added. The app's catalogue rule takes them from there: the ribbon's
+    /// What the Korean recogniser reads on each local KR crop of `FGA_OCR_SAMPLES_KR` (its
+    /// `index.tsv` gives the catalogue spelling), as measured when it was added. The app's catalogue rule takes them from there: the ribbon's
     /// outline marks `<` and `>` are trimmed, and `웍스 아일랜드` is one edit from `윅스아일랜드`
     /// with every other KR name three or more edits away.
     const KOREAN_TEXTS: [(&str, &str); 16] = [
@@ -222,10 +224,15 @@ mod model {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference-images")
     }
 
-    /// Gray as the app's OpenCV conversion makes it (BT.601 weights in 14-bit fixed point).
+    /// A committed frame, gray as [`gray_file`] makes it.
     fn gray_frame(file: &str) -> (Vec<u8>, usize, usize) {
-        let path = reference_images().join(file);
-        let mut decoder = png::Decoder::new(BufReader::new(File::open(&path).unwrap()));
+        gray_file(&reference_images().join(file))
+    }
+
+    /// Gray as the app's OpenCV conversion makes it (BT.601 weights in 14-bit fixed point); a gray
+    /// PNG as it is.
+    fn gray_file(path: &Path) -> (Vec<u8>, usize, usize) {
+        let mut decoder = png::Decoder::new(BufReader::new(File::open(path).unwrap()));
         decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
         let mut reader = decoder.read_info().unwrap();
         let mut buffer = vec![0u8; reader.output_buffer_size().unwrap()];
@@ -362,11 +369,19 @@ mod model {
         out
     }
 
-    /// The Korean reads: every committed KR crop, and the KR-30 name band's ink crop.
-    fn korean_reads() -> Vec<(String, String)> {
+    /// The KR-30 name band's ink crop, as the app cuts it.
+    fn kr30_name() -> (Vec<u8>, usize, usize) {
+        let (w, h) = WeeklyCrop::KrName.size();
+        let band = cut(KR_FRAME, 778, 135, w, h);
+        ink_crop(&band, w, h)
+    }
+
+    /// The Korean reads: the local KR crops when there are some, and the KR-30 name band's ink crop.
+    fn korean_reads(samples_kr: Option<&Path>) -> Vec<(String, String)> {
         let mut out = Vec::new();
-        for (file, _) in KOREAN_TEXTS {
-            let (pixels, w, h) = gray_frame(&format!("Kr/weekly-engine/{file}"));
+        for &(file, _) in samples_kr.map_or(&[][..], |_| &KOREAN_TEXTS[..]) {
+            let dir = samples_kr.unwrap();
+            let (pixels, w, h) = gray_file(&dir.join(file));
             let crop = if file.starts_with("name") {
                 WeeklyCrop::KrName
             } else {
@@ -385,9 +400,7 @@ mod model {
             );
             out.push((file.to_owned(), weekly_text(&reply)));
         }
-        let (w, h) = WeeklyCrop::KrName.size();
-        let band = cut(KR_FRAME, 778, 135, w, h);
-        let (pixels, w, h) = ink_crop(&band, w, h);
+        let (pixels, w, h) = kr30_name();
         let reply = weekly(&pixels, WeeklyCrop::KrName, w, h);
         out.push(("Kr/weekly-route/30.png".to_owned(), weekly_text(&reply)));
         out
@@ -403,6 +416,12 @@ mod model {
             return;
         };
         let samples = std::env::var_os("FGA_OCR_SAMPLES").map(PathBuf::from);
+        let samples_kr = std::env::var_os("FGA_OCR_SAMPLES_KR").map(PathBuf::from);
+        if samples_kr.is_none() {
+            println!(
+                "korean model test: FGA_OCR_SAMPLES_KR is not set; the 16 local KR crops are left out, KR-30's name is read"
+            );
+        }
         let model = model.to_str().unwrap().to_owned();
         let korean = korean.to_str().unwrap().to_owned();
 
@@ -440,19 +459,21 @@ mod model {
         let before = other_reads(samples.as_deref());
 
         // A KR crop before the route loads the Korean recogniser is an error reply.
-        let (pixels, w, h) = gray_frame("Kr/weekly-engine/name-01.png");
+        let (pixels, w, h) = kr30_name();
         let reply = weekly(&pixels, WeeklyCrop::KrName, w, h);
         assert_eq!(weekly_text(&reply), KOREAN_NOT_LOADED);
 
         let loaded = load_korean_entry(|| Ok(korean.clone()));
         assert!(loaded.starts_with("OK: "), "{loaded}");
-        let read = korean_reads();
+        let read = korean_reads(samples_kr.as_deref());
         let during = other_reads(samples.as_deref());
-        let again = korean_reads();
+        let again = korean_reads(samples_kr.as_deref());
         assert_eq!(unload_korean_entry(), CODE_YES);
         let after = other_reads(samples.as_deref());
 
-        let mut expected: Vec<(String, String)> = KOREAN_TEXTS
+        let mut expected: Vec<(String, String)> = samples_kr
+            .as_ref()
+            .map_or(&[][..], |_| &KOREAN_TEXTS[..])
             .iter()
             .map(|(f, t)| ((*f).to_owned(), (*t).to_owned()))
             .collect();

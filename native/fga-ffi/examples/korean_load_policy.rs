@@ -7,8 +7,9 @@
 //!
 //! cargo run --release -p fga-ffi --example korean_load_policy -- <PP-OCRv6 model> <Korean model>
 //!
-//! The crops are the committed KR name and spot crops (docs/reference-images/Kr/weekly-engine) and
-//! the panel AP crop of `Kr/weekly-route/30.png`.
+//! The KR crops are the 16 local name and spot crops of `FGA_OCR_SAMPLES_KR` (never committed);
+//! without it, the name band of the committed `Kr/weekly-route/30.png` is read 16 times instead.
+//! The AP crop is that frame's panel AP.
 
 use std::fs::File;
 use std::io::{BufRead, BufReader};
@@ -82,20 +83,39 @@ fn median(mut values: Vec<f64>) -> f64 {
 }
 
 fn run(model: &str, korean: &str) -> Result<(), String> {
+    let (frame, width, _) = gray(&reference_images().join("Kr/weekly-route/30.png"))?;
     let mut korean_crops = Vec::new();
-    for kind in ["name", "spot"] {
-        for i in 1..=8 {
-            let (pixels, w, h) =
-                gray(&reference_images().join(format!("Kr/weekly-engine/{kind}-{i:02}.png")))?;
-            let crop = if kind == "name" {
-                Crop::KrName
-            } else {
-                Crop::KrSpot
-            };
-            korean_crops.push((pixels, crop, w, h));
+    match std::env::var_os("FGA_OCR_SAMPLES_KR").map(PathBuf::from) {
+        Some(dir) => {
+            for kind in ["name", "spot"] {
+                for i in 1..=8 {
+                    let (pixels, w, h) = gray(&dir.join(format!("{kind}-{i:02}.png")))?;
+                    let crop = if kind == "name" {
+                        Crop::KrName
+                    } else {
+                        Crop::KrSpot
+                    };
+                    korean_crops.push((pixels, crop, w, h));
+                }
+            }
+        }
+        None => {
+            println!("FGA_OCR_SAMPLES_KR is not set: reading KR-30's name band 16 times");
+            let (w, h) = Crop::KrName.size();
+            let mut band = Vec::with_capacity(w * h);
+            for row in 135..135 + h {
+                let start = row * width + 778;
+                band.extend_from_slice(
+                    frame
+                        .get(start..start + w)
+                        .ok_or("the frame is too small")?,
+                );
+            }
+            for _ in 0..16 {
+                korean_crops.push((band.clone(), Crop::KrName, w, h));
+            }
         }
     }
-    let (frame, width, _) = gray(&reference_images().join("Kr/weekly-route/30.png"))?;
     let (w, h) = Crop::PanelAp.size();
     let mut ap = Vec::with_capacity(w * h);
     for row in 204..204 + h {
