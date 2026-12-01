@@ -88,8 +88,9 @@ private fun FixtureApi.verifyBondEngine(): JSONObject {
 
 private fun FixtureApi.verifyBondEngine(engineCase: BondEngineCase): JSONObject {
     val report = JSONObject()
-    val expected = mutableListOf<String?>()
-    val required = mutableSetOf<Int>()
+    // Per result column (0..4), or 0 for the popup's level; the reads are matched to them after the pass.
+    val expectedByColumn = mutableMapOf<Int, String?>()
+    val requiredColumns = mutableSetOf<Int>()
     when (case.getString("kind")) {
         "normal" -> {
             val labels = case.getJSONArray("expected")
@@ -99,23 +100,31 @@ private fun FixtureApi.verifyBondEngine(engineCase: BondEngineCase): JSONObject 
             for (index in 0..4) {
                 val label = labels.get(index)
                 if (label == "MAX") continue
-                if (index in wanted) required += expected.size
-                expected += label.toString().replace(" ", "").takeUnless { skipped.has(index.toString()) || label == "UNKNOWN" }
+                if (index in wanted) requiredColumns += index
+                expectedByColumn[index] = label.toString().replace(" ", "").takeUnless { skipped.has(index.toString()) || label == "UNKNOWN" }
             }
         }
         "popup" -> {
-            expected += case.optIntOrNull("expected_level")?.toString()
-            if (case.optBoolean("engineRequired")) required += 0
+            expectedByColumn[0] = case.optIntOrNull("expected_level")?.toString()
+            if (case.optBoolean("engineRequired")) requiredColumns += 0
         }
     }
-    val accepted = engineCase.engine?.let { engine -> verifyBondEnginePass(engine, report) }.orEmpty()
-    val problems = engineCase.finish(expected, required, accepted, report)
+    val pass = engineCase.engine?.let { engine -> verifyBondEnginePass(engine, report) }
+    // The engine is asked for the columns that are not MAX and not clipped, in column order: the n-th read belongs
+    // to the n-th such column, which is not the n-th column when one before it was clipped.
+    val columns = pass?.columns.orEmpty()
+    val expected = columns.map { expectedByColumn[it] }
+    val required = columns.indices.filter { columns[it] in requiredColumns }.toSet()
+    val problems = engineCase.finish(expected, required, pass?.accepted.orEmpty(), report) +
+        (if (pass == null) emptyList() else (requiredColumns - columns.toSet()).sorted().map { "the engine was not asked for column ${it + 1} (clipped or MAX)" })
     check(problems.isEmpty()) { "bond engine: ${problems.joinToString()} | $report" }
     return report
 }
 
-/** Reads the frame on [engine]; returns, per engine read in reading order, whether the reader kept its value. */
-private fun FixtureApi.verifyBondEnginePass(engine: BondEngine, report: JSONObject): List<Boolean> {
+/** The columns the engine was asked about, in reading order (0 for the popup's level), and per read whether the reader kept its value. */
+private class EnginePass(val columns: List<Int>, val accepted: List<Boolean>)
+
+private fun FixtureApi.verifyBondEnginePass(engine: BondEngine, report: JSONObject): EnginePass {
     val first = BondReader(this, ocr, engine = engine)
     val frame = first.read()
     report.put("frame", frame::class.java.simpleName)
@@ -132,8 +141,9 @@ private fun FixtureApi.verifyBondEnginePass(engine: BondEngine, report: JSONObje
         else -> frame is BondFrame.Other
     }
     check(labelsHold) { "engine-first frame $frame does not match the labels | ${first.lastColumns.map { it.compact() }}" }
-    return if (frame is BondFrame.LevelUp) listOf(first.lastLevelByEngine)
-    else first.lastColumns.filter { it.value != BondValue.Max }.map { it.reason == BondReader.ENGINE_REASON }
+    if (frame is BondFrame.LevelUp) return EnginePass(listOf(0), listOf(first.lastLevelByEngine))
+    val asked = first.lastColumns.filter { it.value != BondValue.Max && it.reason != BondReader.CLIPPED_REASON }
+    return EnginePass(asked.map { it.column }, asked.map { it.reason == BondReader.ENGINE_REASON })
 }
 
 private fun shown(value: BondValue): String = when (value) {

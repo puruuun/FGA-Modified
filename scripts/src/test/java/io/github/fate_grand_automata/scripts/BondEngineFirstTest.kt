@@ -10,6 +10,7 @@ import io.github.fate_grand_automata.scripts.modules.BondEngineRecorder
 import io.github.fate_grand_automata.scripts.modules.BondReader
 import io.github.fate_grand_automata.scripts.modules.BondTracker
 import io.github.fate_grand_automata.scripts.modules.EngineBond
+import io.github.fate_grand_automata.scripts.modules.EngineBondField
 import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
 import io.github.fate_grand_automata.scripts.modules.NoBondEngine
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
@@ -286,6 +287,34 @@ class BondEngineFirstTest {
         assertFailsWith<IllegalStateException> {
             read(BondCrop.Gain, FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "+25(+6)", confidence = 0.95f, digitConfidence = null))
         }
+        // Format, Range and a gain's Truncated come after the text-confidence check: below the floor they are not given.
+        for (reason in listOf(EngineBondUnknownReason.Format, EngineBondUnknownReason.Range)) {
+            for (kind in BondCrop.entries) {
+                assertFailsWith<IllegalStateException>("$reason $kind") {
+                    read(kind, FakeBondEngine.refused(reason, if (kind == BondCrop.Gain) "+25(+6)" else "12", confidence = 0.8f))
+                }
+            }
+        }
+        assertFailsWith<IllegalStateException> {
+            read(BondCrop.Gain, FakeBondEngine.refused(EngineBondUnknownReason.Truncated, "+25(+6)", confidence = 0.8f))
+        }
+        // A level's left cut is checked before it, so a low text confidence comes with it.
+        read(BondCrop.Level, FakeBondEngine.refused(EngineBondUnknownReason.Truncated, "6", confidence = 0.8f))
+        // A one-digit level below the text floor can still carry its digit's confidence (second pass failed the digit
+        // rule); a two-digit level or a gain cannot.
+        read(BondCrop.Level, FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "7", confidence = 0.8f, digitConfidence = 0.6f))
+        read(BondCrop.Level, FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "7", confidence = 0.8f, digitConfidence = null))
+        assertFailsWith<IllegalStateException> {
+            read(BondCrop.Level, FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "17", confidence = 0.8f, digitConfidence = 0.6f))
+        }
+        // The text of a value is the value.
+        assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.gain(25, 6, "+26(+6)")) }
+        assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.gain(1830, 6, "1,83(+6)")) }
+        assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.gain(25, 6, "+25(+6")) }
+        assertFailsWith<IllegalStateException> { read(BondCrop.Level, FakeBondEngine.level(7).copy(text = "8")) }
+        assertFailsWith<IllegalStateException> { read(BondCrop.Level, FakeBondEngine.level(7).copy(field = EngineBondField.Level(1), text = "1")) }
+        read(BondCrop.Gain, FakeBondEngine.gain(1830, 2708, "+1,830 (+2,708)"))
+        read(BondCrop.Gain, FakeBondEngine.gain(25, 6, "25(6)"))
         // A refusal after a read always has a text confidence: blank and size give 0.0.
         assertEquals(0.0f, FakeBondEngine.REFUSALS[0].confidence)
         assertEquals(0.0f, FakeBondEngine.REFUSALS[4].confidence)
@@ -343,5 +372,30 @@ class BondEngineFirstTest {
         val noEngine = BondReaderFixture(popup = true, tesseractLevel = "NEXT", levelPixels = levelCropPixels(50))
         assertEquals(BondFrame.LevelUp(null, null, true), reader(noEngine, NoBondEngine).read())
         verify(exactly = 1) { noEngine.levelCrop.grayPixels() }
+        // The engine's two-digit level on a one-digit width is refused by the width check, Tesseract reads nothing,
+        // and the stop is decided from that same measurement.
+        val refusedByWidth = BondReaderFixture(popup = true, tesseractLevel = "NEXT", levelPixels = levelCropPixels(21))
+        val twelve = FakeBondEngine(mapOf(BondCrop.Level to listOf(FakeBondEngine.level(12))))
+        assertEquals(BondFrame.LevelUp(null, null, false), reader(refusedByWidth, twelve).read())
+        assertTrue(refusedByWidth.ocrCalls.isNotEmpty())
+        verify(exactly = 1) { refusedByWidth.levelCrop.grayPixels() }
+    }
+
+    @Test fun `a later frame does not keep the earlier popup level as the engine's`() {
+        val f = BondReaderFixture(popup = true)
+        val engine = FakeBondEngine(mapOf(
+            BondCrop.Level to listOf(FakeBondEngine.level(11)),
+            BondCrop.Gain to List(5) { FakeBondEngine.gain(815, 590) },
+        ))
+        val reader = reader(f, engine)
+        assertEquals(BondFrame.LevelUp(11, null, true), reader.read())
+        assertTrue(reader.lastLevelByEngine)
+        // The same reader meets the result screen next.
+        val popupTitle = io.github.lib_automata.Region(2, 2, 2, 2)
+        val resultTitle = io.github.lib_automata.Region(1, 1, 1, 1)
+        every { with(f.api) { popupTitle.findAll(any(), any()) } } returns emptyList()
+        every { with(f.api) { resultTitle.findAll(any(), any()) } } returns listOf(io.github.lib_automata.Match(resultTitle, 0.99))
+        assertEquals(BondFrame.Normal(List(5) { BondValue.Gain(815, 590) }), reader.read())
+        assertEquals(false, reader.lastLevelByEngine)
     }
 }

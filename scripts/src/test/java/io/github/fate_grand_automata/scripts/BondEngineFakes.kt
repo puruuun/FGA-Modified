@@ -45,19 +45,35 @@ internal class FakeBondEngine(
             check(answer.text.all { it in characters }) { "a $kind crop is read with '$characters' only: '${answer.text}'" }
         }
         when (field) {
-            is EngineBondField.Gain -> check(kind == BondCrop.Gain && field.base >= 0 && field.bonus >= 0) { "a $kind crop never reads $field" }
-            is EngineBondField.Level -> check(kind == BondCrop.Level && field.level in LEVELS) { "a $kind crop never reads $field" }
+            is EngineBondField.Gain -> {
+                check(kind == BondCrop.Gain && field.base >= 0 && field.bonus >= 0) { "a $kind crop never reads $field" }
+                check(parseGain(answer.text) == field.base to field.bonus) { "the text '${answer.text}' is not the gain $field" }
+            }
+            is EngineBondField.Level -> {
+                // `level()` refuses a level outside 2..99 too; this catches an `EngineBond` built by hand.
+                check(kind == BondCrop.Level && field.level in LEVELS) { "a $kind crop never reads $field" }
+                check(answer.text == field.level.toString()) { "the text '${answer.text}' is not the level $field" }
+            }
             is EngineBondField.Unknown -> if (field.reason != EngineBondUnknownReason.EngineError) {
-                // The rules run in a fixed order: the text confidence first, so every other refusal got past it.
+                // The rules run in a fixed order, so what got past the text confidence has at least the floor.
                 val digits = answer.digitConfidence != null
                 val confidence = answer.confidence
                 check(confidence != null && confidence.isFinite()) { "a refusal after a read has a text confidence" }
-                if (field.reason == EngineBondUnknownReason.LowConfidence && answer.text.isNotEmpty()) {
-                    check(digits == (confidence >= TEXT_FLOOR)) {
-                        "a refusal ${field.reason} with text confidence $confidence and digit confidence ${answer.digitConfidence} is not one the reader gives"
+                val message = "a $kind refusal ${field.reason} with text confidence $confidence and digit confidence " +
+                    "${answer.digitConfidence} is not one the reader gives"
+                val pastTextFloor = field.reason == EngineBondUnknownReason.Format ||
+                    field.reason == EngineBondUnknownReason.Range ||
+                    // A level's left cut is checked before the text confidence, a gain's truncation after it.
+                    (field.reason == EngineBondUnknownReason.Truncated && kind == BondCrop.Gain)
+                when {
+                    pastTextFloor -> check(confidence >= TEXT_FLOOR && !digits) { message }
+                    field.reason == EngineBondUnknownReason.LowConfidence && answer.text.isNotEmpty() -> {
+                        // A one-digit level below the text floor is decided again with its digit's share as the text
+                        // confidence; passing that and failing the digit rule keeps the second pass's digit confidence.
+                        val oneDigitLevel = kind == BondCrop.Level && answer.text.length == 1
+                        check(if (confidence >= TEXT_FLOOR) digits else !digits || oneDigitLevel) { message }
                     }
-                } else {
-                    check(!digits) { "a refusal ${field.reason} has no digit confidence" }
+                    else -> check(!digits) { message }
                 }
             }
         }
@@ -68,6 +84,15 @@ internal class FakeBondEngine(
     }
 
     companion object {
+        /** The sides of a gain text as the reader's grammar allows, `+base(+bonus)` with thousands separators. */
+        private val GAIN_TEXT = Regex("""\+?([0-9]+(?:,[0-9]{3})*)\(\+?([0-9]+(?:,[0-9]{3})*)\)""")
+
+        fun parseGain(text: String): Pair<Int, Int>? {
+            val match = GAIN_TEXT.matchEntire(text.filterNot { it.isWhitespace() }) ?: return null
+            val (base, bonus) = match.destructured
+            return (base.replace(",", "").toIntOrNull() ?: return null) to (bonus.replace(",", "").toIntOrNull() ?: return null)
+        }
+
         /** `DEFAULT_MIN_TEXT_CONFIDENCE` of the Rust reader. */
         const val TEXT_FLOOR = 0.9f
         const val GAIN_CHARACTERS = "+(),0123456789 "

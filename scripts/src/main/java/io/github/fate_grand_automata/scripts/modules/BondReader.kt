@@ -28,6 +28,9 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
         /** The reason of a column the engine answered. */
         const val ENGINE_REASON = "engine"
 
+        /** The reason of a column whose crop was too small to read: no engine or Tesseract read happened for it. */
+        const val CLIPPED_REASON = "crop clipped"
+
         const val TEXT_CONFIDENCE = 85
         const val VOTE_CONFIDENCE = 60
         const val IMAGE_SIMILARITY = 0.85
@@ -253,7 +256,7 @@ class BondReader @Inject constructor(api: IFgoAutomataApi, private val ocr: OcrS
                 }
                 gain
             } ?: BondValue.Unknown.also {
-                reason = if (candidates.isEmpty()) "crop clipped" else "OCR consensus failed"
+                reason = if (candidates.isEmpty()) CLIPPED_REASON else "OCR consensus failed"
             }
             else BondValue.Unknown.also { reason = "gain reading disabled" }
             if (value is BondValue.Gain) reason = when {
