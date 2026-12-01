@@ -10,6 +10,7 @@ import io.github.fate_grand_automata.scripts.modules.BondEngineRecorder
 import io.github.fate_grand_automata.scripts.modules.BondReader
 import io.github.fate_grand_automata.scripts.modules.BondTracker
 import io.github.fate_grand_automata.scripts.modules.EngineBond
+import io.github.fate_grand_automata.scripts.modules.EngineBondField
 import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
 import io.github.fate_grand_automata.scripts.modules.NoBondEngine
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
@@ -61,8 +62,8 @@ class BondEngineFirstTest {
         assertTrue(" engine=[+815(+600)@99*1]" in reader.lastColumns[0].compact(), reader.lastColumns[0].compact())
     }
 
-    @Test fun `every refusal leaves that column to Tesseract exactly as without an engine`() {
-        for (refusal in FakeBondEngine.REFUSALS) {
+    @Test fun `every refusal but Blank leaves that column to Tesseract exactly as without an engine`() {
+        for (refusal in FakeBondEngine.REFUSALS.filter { it.field != EngineBondField.Unknown(EngineBondUnknownReason.Blank) }) {
             val f = BondReaderFixture()
             val none = reader(f, NoBondEngine)
             val expected = none.read()
@@ -75,6 +76,76 @@ class BondEngineFirstTest {
             assertEquals(expectedColumns, withEngine.lastColumns, "$refusal")
             assertEquals(callsWithout, f.ocrCalls.size, "$refusal")
         }
+    }
+
+    @Test fun `a column the engine found blank is not read by Tesseract and is reported blank`() {
+        val f = BondReaderFixture()
+        val blank = FakeBondEngine.refused(EngineBondUnknownReason.Blank, "")
+        val engine = gains(FakeBondEngine.gain(1670, 1174), FakeBondEngine.gain(1670, 723), FakeBondEngine.gain(1670, 723),
+            FakeBondEngine.gain(1670, 1174), blank)
+        val reader = reader(f, engine)
+        val frame = reader.read() as BondFrame.Normal
+        assertEquals(BondValue.Unknown, frame.values[4])
+        assertEquals(BondValue.Gain(1670, 723), frame.values[2])
+        assertTrue(f.ocrCalls.isEmpty())
+        assertEquals(BondReader.BLANK_REASON, reader.lastColumns[4].reason)
+        assertEquals(List(4) { BondReader.ENGINE_REASON }, reader.lastColumns.take(4).map { it.reason })
+    }
+
+    @Test fun `without an engine an empty column is read by Tesseract as before`() {
+        for (engine in listOf(NoBondEngine, FakeBondEngine(why = "this run has no engine"),
+            gains(*Array(5) { FakeBondEngine.engineError("panic: boom") }), gains(*Array(5) { FakeBondEngine.cropError() }))) {
+            val f = BondReaderFixture(tesseract = "")
+            val reader = reader(f, engine)
+            val frame = reader.read() as BondFrame.Normal
+            assertEquals(List(5) { BondValue.Unknown }, frame.values)
+            assertTrue(f.ocrCalls.isNotEmpty())
+            assertTrue(reader.lastColumns.none { it.reason == BondReader.BLANK_REASON })
+        }
+    }
+
+    @Test fun `a Blank column is read only by the columns asked for and the settled gains judge the others`() {
+        val f = BondReaderFixture()
+        val engine = gains(FakeBondEngine.refused(EngineBondUnknownReason.Blank, ""), FakeBondEngine.gain(830, 2708, "830(+2,708)"))
+        val reader = reader(f, engine)
+        val settled = mapOf(0 to BondValue.Gain(1830, 1976), 1 to BondValue.Gain(1830, 1000), 2 to BondValue.Gain(1830, 1100))
+        val frame = reader.read(true, setOf(3, 4), settled) as BondFrame.Normal
+        assertEquals(listOf(3, 4), reader.lastColumns.map { it.column })
+        assertEquals(List(5) { BondValue.Unknown }, frame.values)
+        assertEquals(BondReader.BLANK_REASON, reader.lastColumns[0].reason)
+        assertEquals("base conflict", reader.lastColumns[1].reason)
+        assertEquals(2, engine.reads.size)
+        assertTrue(f.ocrCalls.isEmpty())
+    }
+
+    @Test fun `an empty column in the tracker takes two frames with the engine and no Tesseract`() {
+        val f = BondReaderFixture()
+        every { f.api.prefs.bondTrackingFeatureEnabled } returns true
+        val config = mockk<IBattleConfig>()
+        every { config.trackBond } returns true
+        every { config.stopOnBondMax } returns false
+        val blank = FakeBondEngine.refused(EngineBondUnknownReason.Blank, "")
+        val engine = gains(*Array(4) { FakeBondEngine.gain(1670, 1174 + it) }, blank, blank)
+        val tracker = BondTracker(f.api, reader(f, engine), BattleState(), config)
+        tracker.beginBattle()
+        assertEquals(BondFrame.Normal(List(4) { BondValue.Gain(1670, 1174 + it) } + BondValue.Unknown), tracker.process())
+        tracker.finishResult()
+        assertEquals(6, engine.reads.size)
+        assertTrue(f.ocrCalls.isEmpty())
+        assertEquals(listOf(0, 0, 0, 0, 1), tracker.summary()!!.slots.map { it.missedRuns })
+    }
+
+    @Test fun `with an engine that is unavailable an empty column still takes four Tesseract frames`() {
+        val f = BondReaderFixture(tesseract = "")
+        every { f.api.prefs.bondTrackingFeatureEnabled } returns true
+        val config = mockk<IBattleConfig>()
+        every { config.trackBond } returns true
+        every { config.stopOnBondMax } returns false
+        val tracker = BondTracker(f.api, reader(f, FakeBondEngine(why = "this run has no engine")), BattleState(), config)
+        tracker.beginBattle()
+        tracker.process()
+        // Four frames of five columns, each read by all 18 profiles (no value, so every retry runs).
+        assertEquals(4 * 5 * 18, f.ocrCalls.size)
     }
 
     @Test fun `the engine and Tesseract are never mixed within a column`() {
@@ -234,7 +305,7 @@ class BondEngineFirstTest {
         }
     }
 
-    @Test fun `the tracker's frames carry the engine's gains through the two-frame agreement into the ledger`() {
+    @Test fun `the tracker's frame carries the engine's gains from one read into the ledger`() {
         val f = BondReaderFixture()
         every { f.api.prefs.bondTrackingFeatureEnabled } returns true
         val config = mockk<IBattleConfig>()
@@ -246,7 +317,7 @@ class BondEngineFirstTest {
         assertEquals(BondFrame.Normal((0..4).map { BondValue.Gain(815, 600 + it) }), tracker.process())
         tracker.finishResult()
         assertEquals((0..4).map { 815L + 600 + it }, tracker.summary()!!.slots.map { it.total })
-        assertEquals(20, engine.reads.size)
+        assertEquals(5, engine.reads.size)
         assertTrue(f.ocrCalls.isEmpty())
     }
 

@@ -39,30 +39,76 @@ class BondTracker @Inject constructor(
         if (enabled && battleRun == state.runs) ledger.ensure(state.runs)
     }
 
-    /** The last two confirmed gains must agree; unknown OCR frames supply no new value. */
+    /**
+     * One frame settles a column that reads as a gain, as MAX that cannot stop the run, or as empty; only the other
+     * columns are read again (0.35 s apart, four frames in all), and only those columns are cut. A MAX that would
+     * stop the run (a watched column) and a column the engine found blank still need a second frame: MAX in two
+     * consecutive reads of that column, blank in two. The count animation has finished by the first frame (1.2 s).
+     * Without gain reading (log capture) no column is ever settled early and MAX always needs two frames.
+     */
     fun process(): BondFrame {
         if (!enabled) return BondFrame.Other
         // Wait for the result animation before capturing a fresh frame. Keep the user's
         // requested 1.2 second delay independent of the general wait multiplier.
         addedTuning.bond.delay(1200.milliseconds).wait(applyMultiplier = false)
         val readGains = config.trackBond && !capturing
-        fun read(number: Int): BondFrame = reader.read(readGains).also { frame ->
-            messages.log(ScriptLog.Bond("run=${state.runs} read=$number ${frame::class.simpleName}"))
-            reader.lastColumns.forEach { column ->
-                messages.log(ScriptLog.Bond("run=${state.runs} read=$number ${column.compact()}"))
+        fun read(number: Int, only: Set<Int>? = null, settled: Map<Int, BondValue> = emptyMap()): BondFrame =
+            reader.read(readGains, only, settled).also { frame ->
+                messages.log(ScriptLog.Bond("run=${state.runs} read=$number ${frame::class.simpleName}"))
+                reader.lastColumns.forEach { column ->
+                    messages.log(ScriptLog.Bond("run=${state.runs} read=$number ${column.compact()}"))
+                }
+            }
+        val stable = MutableList<BondValue>(5) { BondValue.Unknown }
+        val done = BooleanArray(5)
+        val empty = BooleanArray(5)
+        val agreedReads = MutableList<List<Int>?>(5) { null }
+        val agreedRules = MutableList<String?>(5) { null }
+        val lastValue = MutableList<BondValue?>(5) { null }
+        val lastReason = MutableList<String?>(5) { null }
+        val maxSince = MutableList<Int?>(5) { null }
+        val blanks = IntArray(5)
+        fun needsTwoFrames(index: Int) = !readGains ||
+            (config.stopOnBondMax && index + 1 !in config.bondMaxIgnoredCharacters)
+        fun settle(index: Int, value: BondValue, reads: List<Int>, rule: String?) {
+            stable[index] = value
+            agreedReads[index] = reads
+            agreedRules[index] = rule
+            done[index] = readGains
+        }
+        fun apply(number: Int, frame: BondFrame.Normal, columns: List<BondReader.ColumnReading>) {
+            for (index in 0..4) {
+                if (done[index]) continue
+                val value = frame.values[index]
+                val column = columns.firstOrNull { it.column == index }
+                lastValue[index] = value
+                lastReason[index] = column?.reason
+                stable[index] = BondValue.Unknown
+                agreedReads[index] = null
+                agreedRules[index] = null
+                if (value != BondValue.Max) maxSince[index] = null
+                blanks[index] = if (column?.reason == BondReader.BLANK_REASON) blanks[index] + 1 else 0
+                when {
+                    value is BondValue.Gain -> settle(index, value, listOf(number), column?.reason)
+                    value == BondValue.Max -> {
+                        val first = maxSince[index]
+                        if (!needsTwoFrames(index)) settle(index, value, listOf(number), null)
+                        else if (first != null) settle(index, value, listOf(first, number), null)
+                        else maxSince[index] = number
+                        if (first != null) maxSince[index] = number
+                    }
+                    blanks[index] >= 2 -> { empty[index] = true; done[index] = true }
+                }
             }
         }
-        data class ConfirmedRead(val number: Int, val value: BondValue, val rule: String?)
-        val agreements = MutableList<Pair<Int, Int>?>(5) { null }
-        val agreedRules = MutableList<String?>(5) { null }
-        fun logStable(stable: List<BondValue>, latest: BondFrame.Normal?) {
+        fun logStable() {
             stable.forEachIndexed { index, value ->
-                val reason = if (value != BondValue.Unknown) {
-                    val reads = checkNotNull(agreements[index])
-                    "agreed(reads=${reads.first},${reads.second})"
-                } else when {
+                val reason = when {
+                    empty[index] -> "empty"
+                    value != BondValue.Unknown -> "agreed(reads=${checkNotNull(agreedReads[index]).joinToString(",")})"
                     !readGains -> "gain reading disabled"
-                    latest?.values?.getOrNull(index) == BondValue.Unknown -> "OCR consensus failed"
+                    lastReason[index] == BondReader.BLANK_REASON -> "blank in one read only"
+                    lastValue[index] == BondValue.Unknown -> "OCR consensus failed"
                     else -> "no agreement between reads"
                 }
                 val rule = agreedRules[index]
@@ -72,41 +118,28 @@ class BondTracker @Inject constructor(
         }
         var frame = read(0)
         if (frame is BondFrame.Normal) {
-            var previous: BondFrame.Normal = frame
-            val readings = mutableListOf(frame to reader.lastColumns)
-            val stable = MutableList<BondValue>(5) { BondValue.Unknown }
-            repeat(3) {
+            apply(0, frame, reader.lastColumns)
+            var number = 1
+            while (number <= 3) {
+                val pending = (0..4).filter { !done[it] }
+                if (pending.isEmpty()) break
                 addedTuning.bond.delay(350.milliseconds).wait()
-                frame = read(it + 1)
+                // With nothing settled the frame is the whole screen, exactly as the first.
+                val gains = (0..4).filter { done[it] && stable[it] is BondValue.Gain }.associateWith { stable[it] }
+                frame = read(number, pending.takeIf { it.size < 5 }?.toSet(), gains)
                 val current = frame as? BondFrame.Normal
                 if (current == null) {
-                    logStable(stable, null)
+                    logStable()
                     ledger.normal(state.runs, stable)
                     return record(frame)
                 }
-                readings += current to reader.lastColumns
-                current.values.forEachIndexed { index, value ->
-                    val confirmed = readings.mapIndexedNotNull { number, (reading, columns) ->
-                        reading.values.getOrNull(index)?.takeUnless { it == BondValue.Unknown }?.let {
-                            ConfirmedRead(number, it, columns.getOrNull(index)?.reason)
-                        }
-                    }.takeLast(2)
-                    // Unknown gain OCR cannot erase agreement, but a later different value can.
-                    // MAX still requires two adjacent frames, exactly as before.
-                    val agrees = confirmed.size == 2 && confirmed[0].value == confirmed[1].value
-                    val eligible = confirmed.lastOrNull()?.value is BondValue.Gain ||
-                        (value == BondValue.Max && previous.values.getOrNull(index) == BondValue.Max)
-                    stable[index] = if (agrees && eligible) confirmed.last().value else BondValue.Unknown
-                    agreements[index] = if (stable[index] != BondValue.Unknown)
-                        confirmed[0].number to confirmed[1].number else null
-                    agreedRules[index] = if (stable[index] != BondValue.Unknown) confirmed.last().rule else null
-                }
-                previous = current
+                apply(number, current, reader.lastColumns)
+                number++
             }
-            logStable(stable, previous)
+            logStable()
             ledger.normal(state.runs, stable)
             checkStop()
-            return frame
+            return BondFrame.Normal(stable.toList())
         }
         if (frame is BondFrame.LevelUp) {
             addedTuning.bond.delay(350.milliseconds).wait()
