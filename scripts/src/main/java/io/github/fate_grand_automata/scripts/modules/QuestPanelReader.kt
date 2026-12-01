@@ -42,8 +42,9 @@ sealed class PanelVerdict {
  * The anchored panel's AP, and on JP its name and the spot ribbon, are first given to the Rust engine
  * ([WeeklyEngine]) on the very crop Tesseract reads. An AP from it is the panel's AP; a name or spot text from it
  * counts only when [QuestPanelMatch.engineCatalogueMatch] maps it onto exactly one catalogue entry. Otherwise the
- * crop is read exactly as without an engine, and the two are never mixed within a crop (design 0026, D-1). KR names
- * and spots are not given to the engine: its model has no Hangul. Every verdict after the read is unchanged.
+ * crop is read exactly as without an engine, and the two are never mixed within a crop (design 0026, D-1). Names and
+ * spots go to the engine on JP ([GameServer.Jp]) only, the one server its catalogue rule was measured on: KR has
+ * Hangul, which its model lacks, and no other server was measured. Every verdict after the read is unchanged.
  */
 class QuestPanelReader @Inject constructor(
     api: IFgoAutomataApi,
@@ -91,19 +92,24 @@ class QuestPanelReader @Inject constructor(
 
     /**
      * A JP name or spot crop through the engine: the catalogue entry its text maps onto with
-     * [QuestPanelMatch.engineCatalogueMatch], and the engine's text as the crop's one reading; null when the engine
-     * is unavailable or its text maps onto no single entry, so that Tesseract reads the crop.
+     * [QuestPanelMatch.engineCatalogueMatch], and the engine's text as the crop's one reading. When the engine is
+     * unavailable or its text maps onto no single entry, [tesseract] reads the crop (from the band, which it may cut
+     * otherwise) and gives its readings and answer; the diagnostics record shows both.
      */
-    private fun engineText(crop: Pattern, kind: WeeklyCrop, catalogue: Collection<String>,
-                           normalize: (String) -> String): Pair<String, OcrText>? {
-        if (catalogue.isEmpty()) return null
+    private fun engineFirstText(crop: Pattern, kind: WeeklyCrop, catalogue: Collection<String>, normalize: (String) -> String,
+                                tesseract: () -> Pair<String?, List<OcrText>>): Pair<String?, List<OcrText>> {
         val started = System.nanoTime()
         val (read, why) = engineRead(crop, kind)
         val match = read?.takeIf { it.field == EngineWeeklyField.Text }?.let {
-            QuestPanelMatch.engineCatalogueMatch(it.text, it.confidence, catalogue, normalize)
+            QuestPanelMatch.engineCatalogueMatch(it.text, it.confidence, it.charConfidences, catalogue, normalize)
         }
-        if (recorder.enabled) recorder.record(kind, crop, read, why, null, match, match != null, started)
-        return match?.let { it to OcrText(read.text, ((read.confidence ?: 0f) * 100).roundToInt()) }
+        if (match != null) {
+            if (recorder.enabled) recorder.record(kind, crop, read, why, null, match, true, started)
+            return match to listOf(OcrText(read.text, ((read.confidence ?: 0f) * 100).roundToInt()))
+        }
+        val (value, reads) = tesseract()
+        if (recorder.enabled) recorder.record(kind, crop, read, why, reads, value, false, started)
+        return value to reads
     }
 
     /** Fresh emblem positions, independent of panel slots or horizontal placement. */
@@ -141,12 +147,14 @@ class QuestPanelReader @Inject constructor(
             val scoped = QuestPanelMatch.spotScoped(spotQuestNames)
             fun choose(reads: List<OcrText>) = if (scoped.isNotEmpty()) QuestPanelMatch.canonicalSpotQuestName(reads, scoped)
                 else if (questNames.isEmpty()) QuestPanelMatch.nameConsensus(reads) else QuestPanelMatch.canonicalName(reads, questNames)
-            val nameCatalogue = scoped.ifEmpty { questNames }
-            val engineName = if (server is GameServer.Kr || nameCatalogue.isEmpty() || !engineWanted()) null else inkCrop(band).use { crop ->
-                engineText(crop, WeeklyCrop.Name, nameCatalogue, QuestPanelMatch::normalizedName)
-            }
-            val reads = engineName?.let { listOf(it.second) } ?: panelNameReadings(band, lang, ::choose)
-            val name = engineName?.first ?: choose(reads)
+            // The engine's margins are measured against every name the panel may show, the spot's scope included: a
+            // read of another spot's quest stays that quest (a mismatch) instead of becoming its in-scope neighbour.
+            val nameCatalogue = (questNames + scoped).distinct()
+            val tesseract = { panelNameReadings(band, lang, ::choose).let { reads -> choose(reads) to reads } }
+            val (name, reads) = if (server !is GameServer.Jp || nameCatalogue.isEmpty() || !engineWanted()) tesseract()
+                else inkCrop(band).use { crop ->
+                    engineFirstText(crop, WeeklyCrop.Name, nameCatalogue, QuestPanelMatch::normalizedName, tesseract)
+                }
             QuestPanel(true, ap, width?.let { QuestPanelMatch.cellsOf(it, server) }, width, name,
                 reads, spot?.text, spot?.raw.orEmpty(), nameBySpot = scoped.isNotEmpty() && name != null)
         }
@@ -208,13 +216,15 @@ class QuestPanelReader @Inject constructor(
 
     /** D-29: the spot ribbon, canonicalized against the spot names of the quest's own chapter. */
     fun readSpot(server: GameServer, spotNames: Collection<String>): SpotReading {
-        if (server !is GameServer.Kr && spotNames.isNotEmpty() && engineWanted()) {
-            loc.enlargedSpotName.getPattern("enlarged_spot_name_engine").use { band ->
-                inkCrop(band).use { crop -> engineText(crop, WeeklyCrop.Spot, spotNames, QuestPanelMatch::normalizedSpot) }
-            }?.let { (spot, read) -> return SpotReading(spot, listOf(read)) }
+        val tesseract = {
+            val raw = spotReadings(server)
+            (if (spotNames.isEmpty()) null else QuestPanelMatch.canonicalSpot(raw, spotNames)) to raw
         }
-        val raw = spotReadings(server)
-        return SpotReading(if (spotNames.isEmpty()) null else QuestPanelMatch.canonicalSpot(raw, spotNames), raw)
+        val (spot, raw) = if (server !is GameServer.Jp || spotNames.isEmpty() || !engineWanted()) tesseract()
+            else loc.enlargedSpotName.getPattern("enlarged_spot_name_engine").use { band ->
+                inkCrop(band).use { crop -> engineFirstText(crop, WeeklyCrop.Spot, spotNames, QuestPanelMatch::normalizedSpot, tesseract) }
+            }
+        return SpotReading(spot, raw)
     }
 
     /**
@@ -479,25 +489,104 @@ object QuestPanelMatch {
     /** An engine name or spot text that spells a catalogue entry counts from this text confidence. */
     const val ENGINE_EXACT_MIN_CONFIDENCE = 0.80f
 
-    /** An engine text one edit from a catalogue entry counts from this text confidence (see [engineCatalogueMatch]). */
+    /**
+     * An engine text one edit from a catalogue entry counts from this text confidence (see [engineCatalogueMatch]), and
+     * a character that tells an entry from a close neighbour counts from this confidence of its own.
+     */
     const val ENGINE_EDIT_MIN_CONFIDENCE = 0.90f
+
+    /** Entries at most this many edits apart are neighbours: the characters that tell them apart need their own confidence. */
+    const val ENGINE_NEIGHBOUR_EDITS = 2
+
+    /**
+     * Variant kanji the engine reads for the form the catalogue (Atlas) spells. Measured on the research and the
+     * verifiers' crops: 絶佳峡谷 read as 絕佳峡谷 and 豊穣祈願 as 豊穰祈願 (every time, with that one character), and
+     * 獣 as 獸. No two JP quest or spot names differ only by these (WeeklyEngineFirstTest checks the catalogue).
+     */
+    val ENGINE_VARIANTS = mapOf('絕' to '絶', '穰' to '穣', '獸' to '獣')
+
+    /** [s] with [ENGINE_VARIANTS] folded: the form the engine match compares. */
+    fun engineFold(s: String): String = s.map { ENGINE_VARIANTS[it] ?: it }.joinToString("")
+
+    /**
+     * [normalize] of [text] with each character's confidence, from one confidence per code point of [text]; null when
+     * the confidences do not fit [text] or [normalize] does not work character by character on it (NFKC composing two
+     * characters, a stray symbol inside a spot name).
+     */
+    private fun normalizedWithConfidences(text: String, confidences: List<Float>, normalize: (String) -> String): List<Pair<Char, Float>>? {
+        val codePoints = text.codePoints().toArray()
+        if (codePoints.size != confidences.size) return null
+        val pieces = codePoints.indices.flatMap { i ->
+            normalize(String(Character.toChars(codePoints[i]))).map { it to confidences[i] }
+        }
+        return pieces.takeIf { it.map { p -> p.first }.joinToString("") == normalize(text) }
+    }
+
+    /**
+     * The positions of [entry] that some optimal alignment to [other] (by edit distance) substitutes or deletes: the
+     * characters a misread of [entry] could turn into [other].
+     */
+    internal fun differingPositions(entry: String, other: String): Set<Int> {
+        val n = entry.length
+        val m = other.length
+        val forward = Array(n + 1) { IntArray(m + 1) }
+        for (i in 0..n) for (j in 0..m) forward[i][j] = when {
+            i == 0 -> j
+            j == 0 -> i
+            else -> minOf(forward[i - 1][j] + 1, forward[i][j - 1] + 1, forward[i - 1][j - 1] + if (entry[i - 1] == other[j - 1]) 0 else 1)
+        }
+        val backward = Array(n + 1) { IntArray(m + 1) }
+        for (i in n downTo 0) for (j in m downTo 0) backward[i][j] = when {
+            i == n -> m - j
+            j == m -> n - i
+            else -> minOf(backward[i + 1][j] + 1, backward[i][j + 1] + 1, backward[i + 1][j + 1] + if (entry[i] == other[j]) 0 else 1)
+        }
+        val total = forward[n][m]
+        return (0 until n).filter { i ->
+            (0..m).any { j ->
+                val deleted = forward[i][j] + 1 + backward[i + 1][j] == total
+                val substituted = j < m && entry[i] != other[j] && forward[i][j] + 1 + backward[i + 1][j + 1] == total
+                deleted || substituted
+            }
+        }.toSet()
+    }
 
     /**
      * The catalogue entry (normalized by [normalize]) one engine read of a JP name or spot maps onto, or null. Unlike
-     * the Tesseract votes this is a single read, so the rule is stricter than [canonicalName]: the normalized text
-     * spells an entry at text confidence [ENGINE_EXACT_MIN_CONFIDENCE] or more; or, at [ENGINE_EDIT_MIN_CONFIDENCE]
-     * or more, it is exactly one edit from an entry of at least three characters while every other entry is at least
-     * three edits away. A NaN or missing confidence never counts.
+     * the Tesseract votes this is a single read, so the rule is stricter than [canonicalName]. Both sides are compared
+     * after [engineFold].
+     * - The text spells an entry: that entry, at text confidence [ENGINE_EXACT_MIN_CONFIDENCE] or more, when every
+     *   character that tells it from a neighbour of at most [ENGINE_NEIGHBOUR_EDITS] edits ([differingPositions]) has
+     *   a confidence of its own of [ENGINE_EDIT_MIN_CONFIDENCE] or more. One weak character at 壁/梟 would otherwise
+     *   turn 梟の村 into its sibling 壁の村. A text that spells an entry is never mapped onto another one.
+     * - Otherwise, at [ENGINE_EDIT_MIN_CONFIDENCE] or more, it is exactly one edit from an entry of at least three
+     *   characters while every other entry is at least three edits away.
+     * [catalogue] is every name the panel may show, the scope of a spot included: the margins are measured against all
+     * of them, and the answer can be outside a spot's scope (the caller then sees a different name and stops). A NaN or
+     * missing confidence never counts.
      */
-    fun engineCatalogueMatch(text: String, confidence: Float?, catalogue: Collection<String>, normalize: (String) -> String): String? {
-        val read = normalize(text)
-        if (read.isEmpty() || confidence == null) return null
-        val names = catalogue.map(normalize).filter { it.isNotEmpty() }.distinct()
-        if (read in names) return read.takeIf { confidence >= ENGINE_EXACT_MIN_CONFIDENCE }
+    fun engineCatalogueMatch(text: String, confidence: Float?, charConfidences: List<Float>, catalogue: Collection<String>,
+                             normalize: (String) -> String): String? {
+        if (confidence == null) return null
+        val read = engineFold(normalize(text))
+        if (read.isEmpty()) return null
+        val entries = catalogue.map(normalize).filter { it.isNotEmpty() }.distinct().groupBy(::engineFold)
+        val keys = entries.keys.toList()
+        val spelled = entries[read]
+        if (spelled != null) {
+            if (spelled.size != 1 || !(confidence >= ENGINE_EXACT_MIN_CONFIDENCE)) return null
+            val chars = normalizedWithConfidences(text, charConfidences, normalize)
+            val weak = keys.filter { it != read && fullEditDistance(read, it) <= ENGINE_NEIGHBOUR_EDITS }
+                .flatMap { differingPositions(read, it) }.toSet()
+            if (weak.isEmpty()) return spelled.single()
+            if (chars == null || chars.size != read.length) return null
+            return spelled.single().takeIf { weak.all { chars[it].second >= ENGINE_EDIT_MIN_CONFIDENCE } }
+        }
         if (!(confidence >= ENGINE_EDIT_MIN_CONFIDENCE)) return null
-        val ranked = names.map { it to fullEditDistance(read, it) }.sortedBy { it.second }
+        val ranked = keys.map { it to fullEditDistance(read, it) }.sortedBy { it.second }
         val best = ranked.firstOrNull() ?: return null
-        return best.first.takeIf { best.second == 1 && it.length >= 3 && (ranked.size == 1 || ranked[1].second >= 3) }
+        val entry = entries[best.first]?.singleOrNull() ?: return null
+        return entry.takeIf { best.second == 1 && best.first.length >= 3 && (ranked.size == 1 || ranked[1].second >= 3) }
     }
 
     /** One value supported by at least two confident readings and contradicted by none. */

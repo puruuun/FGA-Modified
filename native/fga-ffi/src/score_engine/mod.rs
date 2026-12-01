@@ -860,7 +860,8 @@ mod tests {
     }
 
     fn weekly_text_of(reply: &[i32]) -> String {
-        reply[weekly_wire::HEADER_LEN..]
+        let n = reply[weekly_wire::HEADER_LEN - 1] as usize;
+        reply[weekly_wire::HEADER_LEN..weekly_wire::HEADER_LEN + n]
             .iter()
             .map(|c| char::from_u32(*c as u32).unwrap())
             .collect()

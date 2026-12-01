@@ -16,7 +16,9 @@ import org.json.JSONObject
  * engine-first readers on the engine the providers give ([WeeklyEngineCase]). An engine-accepted name or spot is
  * the reader's one reading ([io.github.fate_grand_automata.scripts.modules.QuestPanel.rawNames] or
  * [io.github.fate_grand_automata.scripts.modules.SpotReading.raw] of size one), which is how `answeredBy` is told.
- * `engineRequired` lists crop kinds (`ap`, `name`, `spot`) the engine must answer itself on an engine build.
+ * `engineRequired` lists crop kinds (`ap`, `name`, `spot`) the engine must answer itself on an engine build. A
+ * `spotPanel` case's `ribbon` is the spot name its ribbon shows: the engine-first spot read must be that or nothing.
+ * Every pass closes its engine even when one of its own checks fails, so a failure does not leave it open.
  */
 private fun FixtureApi.required(): Set<WeeklyCrop> = case.optJSONArray("engineRequired")?.let { list ->
     (0 until list.length()).map {
@@ -35,6 +37,16 @@ private fun FixtureApi.finishEngine(engineCase: WeeklyEngineCase, expectedAp: In
     return report
 }
 
+/** Runs [pass] on the case's engine, closing the engine when [pass] throws ([WeeklyEngineCase.finish] closes it otherwise). */
+private inline fun passOn(engineCase: WeeklyEngineCase, pass: (io.github.fate_grand_automata.scripts.modules.WeeklyEngine) -> Unit) {
+    try {
+        engineCase.engine?.let(pass)
+    } catch (e: Throwable) {
+        engineCase.close()
+        throw e
+    }
+}
+
 /** `anchoredPanel`: the engine-first panel must give the verdict the case expects; its AP is checked when it matches. */
 internal fun FixtureApi.verifyWeeklyEngineAnchored(names: List<String>): JSONObject {
     val engineCase = WeeklyEngineCase(this)
@@ -42,7 +54,7 @@ internal fun FixtureApi.verifyWeeklyEngineAnchored(names: List<String>): JSONObj
     val accepted = mutableSetOf<WeeklyCrop>()
     val expected = case.getJSONObject("expected")
     val expectMatch = expected.optBoolean("match", false)
-    engineCase.engine?.let { engine ->
+    passOn(engineCase) { engine ->
         useSameSnapIn {
             val reader = QuestPanelReader(this, QuestPanelLocations(locations), ocr, engine = engine)
             val anchor = checkNotNull(reader.anchors().getOrNull(case.optInt("anchorIndex", 0))) { "engine pass found no anchor" }
@@ -63,11 +75,16 @@ internal fun FixtureApi.verifyWeeklyEngineSpot(names: List<String>, warSpots: Li
     val report = JSONObject()
     val accepted = mutableSetOf<WeeklyCrop>()
     val expected = case.getJSONObject("expected")
-    engineCase.engine?.let { engine ->
+    passOn(engineCase) { engine ->
         useSameSnapIn {
             val reader = QuestPanelReader(this, QuestPanelLocations(locations), ocr, engine = engine)
             val spot = reader.readSpot(prefs.gameServer, warSpots)
             if (spot.text != null && spot.raw.size == 1) accepted += WeeklyCrop.Spot
+            report.put("answeredBy", JSONObject().put("spot", if (WeeklyCrop.Spot in accepted) "engine" else "kotlin"))
+            if (case.has("ribbon")) {
+                val ribbon = QuestPanelMatch.normalizedSpot(case.getString("ribbon"))
+                check(spot.text == null || spot.text == ribbon) { "engine-first spot ${spot.text}, the ribbon shows $ribbon | ${spot.raw}" }
+            }
             val only = if (case.has("anchorIndex")) case.getInt("anchorIndex") else null
             var by: String? = null
             val panels = JSONArray()
@@ -78,6 +95,9 @@ internal fun FixtureApi.verifyWeeklyEngineSpot(names: List<String>, warSpots: Li
                 if (panel.nameText != null && panel.rawNames.size == 1) accepted += WeeklyCrop.Name
                 val found = QuestPanelMatch.matchBy(panel, case.getString("targetName"), case.getString("targetSpot"), case.getInt("freeQuests"))
                 if (found != null && by == null) by = found
+                if (found != null && case.has("targetAp") && panel.ap != null) {
+                    check(panel.ap == case.getInt("targetAp")) { "engine-first AP ${panel.ap} of the matched panel, expected ${case.getInt("targetAp")}" }
+                }
                 panels.put(JSONObject().put("name", panel.nameText ?: "unread").put("spot", panel.spotText ?: "unread")
                     .put("ap", panel.ap ?: "unread").put("by", found ?: "mismatch"))
             }
@@ -96,7 +116,7 @@ internal fun FixtureApi.verifyWeeklyEngineSpot(names: List<String>, warSpots: Li
 internal fun FixtureApi.verifyWeeklyEngineVault(loc: WeeklyRouteLocations): JSONObject {
     val engineCase = WeeklyEngineCase(this)
     val report = JSONObject()
-    engineCase.engine?.let { engine ->
+    passOn(engineCase) { engine ->
         val panels = WeeklyVaultReader(this, loc, ocr, engine = engine).read()
         report.put("aps", JSONArray(panels.map { it.ap ?: JSONObject.NULL }))
         if (case.has("accepted")) check(panels.any { it.accepted } == case.getBoolean("accepted")) { "engine-first vault $report" }

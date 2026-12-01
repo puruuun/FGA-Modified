@@ -39,6 +39,15 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
     /** The engine to give the readers, or null without the engine in the build. */
     val engine: WeeklyEngine? get() = recording
 
+    private var closed = false
+
+    /** Closes the engine once; [finish] does, and the views call it as well when their own checks fail first. */
+    fun close() {
+        if (closed) return
+        closed = true
+        scoreEngine?.close()
+    }
+
     /**
      * [accepted] are the text crop kinds whose engine text the view's reader accepted (its `answeredBy` is the engine);
      * [required] the crop kinds the engine must answer itself.
@@ -80,7 +89,7 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
                 if (!answered) problems += "the engine did not answer $kind"
             }
         } finally {
-            scoreEngine?.close()
+            close()
         }
         return problems
     }

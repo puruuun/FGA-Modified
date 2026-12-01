@@ -13,6 +13,13 @@
 //! | 7 | flags; none is defined yet, so always 0 and the Kotlin parser refuses any other |
 //! | 8 | n, the number of code points that follow (the length prefix of the text field) |
 //! | 9.. | the recognised text, or the error message, as Unicode code points |
+//! | 9 + n | m, the number of character confidences that follow: n or 0 |
+//! | 10 + n.. | each character's own confidence as `f32` bits, in text order |
+//!
+//! The character confidences let the app hold a catalogue entry that differs from another entry
+//! in one character to that character's own confidence. They are sent (m = n) whenever the
+//! recogniser gave one finite confidence per character of the sent text, and otherwise not
+//! (m = 0): an error message or an unread crop has none.
 //!
 //! A name or spot answer is its text: the value word is [`NO_VALUE`] and the reason [`NO_REASON`],
 //! and only the app's catalogue match turns it into a name. The text field is length-prefixed and
@@ -21,7 +28,7 @@
 //! its crop kind by a code ([`crop_code`]). The codes are the `weekly_reason`, `weekly_layout` and
 //! `weekly_crop` lines of `wire-codes.txt`, which the tests on both sides read.
 
-use fga_sensing::readers::weekly::{Crop, Reason, Value, WeeklyRead};
+use fga_sensing::readers::weekly::{Crop, Observation, Reason, Value, WeeklyRead};
 
 use super::wire::{MAX_ERROR_CHARS, NO_REASON, NO_VALUE, STATUS_ERROR, STATUS_READ};
 use super::wire::{float_bits, push_text};
@@ -76,7 +83,26 @@ pub fn encode_read(read: &WeeklyRead, micros: u128) -> Vec<i32> {
         0,
     ]);
     push_text(&mut out, &observation.text, MAX_TEXT_CHARS);
+    push_char_confidences(&mut out, observation);
     out
+}
+
+/// The confidences of the characters [`push_text`] sent, or none when the recogniser did not give
+/// one finite value per character.
+fn push_char_confidences(out: &mut Vec<i32>, observation: &Observation) {
+    let sent = observation.text.chars().take(MAX_TEXT_CHARS).count();
+    let aligned = observation.char_confidences.len() == observation.text.chars().count()
+        && observation.char_confidences.iter().all(|c| c.is_finite());
+    if !aligned || sent == 0 {
+        out.push(0);
+        return;
+    }
+    out.push(i32::try_from(sent).unwrap_or(i32::MAX));
+    out.extend(
+        observation.char_confidences[..sent]
+            .iter()
+            .map(|c| c.to_bits() as i32),
+    );
 }
 
 /// Unknown for `reason` without a model run: a crop of a size the app does not cut never
@@ -93,6 +119,7 @@ pub fn encode_unknown(reason: Reason) -> Vec<i32> {
         0,
     ];
     push_text(&mut out, "", MAX_TEXT_CHARS);
+    out.push(0);
     out
 }
 
@@ -108,6 +135,7 @@ pub fn encode_error(message: &str) -> Vec<i32> {
         0,
     ];
     push_text(&mut out, message, MAX_ERROR_CHARS);
+    out.push(0);
     out
 }
 
@@ -122,7 +150,6 @@ pub fn after_pending_exception(wire: &[i32]) -> Vec<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fga_sensing::readers::weekly::Observation;
 
     fn read(value: Value, text: &str) -> WeeklyRead {
         WeeklyRead {
@@ -139,7 +166,8 @@ mod tests {
     }
 
     fn text_of(wire: &[i32]) -> String {
-        wire[HEADER_LEN..]
+        let n = wire[HEADER_LEN - 1] as usize;
+        wire[HEADER_LEN..HEADER_LEN + n]
             .iter()
             .map(|c| char::from_u32(*c as u32).unwrap())
             .collect()
@@ -162,7 +190,10 @@ mod tests {
                 0,
                 2,
                 50,
-                49
+                49,
+                2,
+                0x3F00_0000,
+                0x3F00_0000
             ]
         );
     }
@@ -186,7 +217,12 @@ mod tests {
                 0x8D66,
                 0x514D,
                 0x306E,
-                0x57CE
+                0x57CE,
+                4,
+                0x3F00_0000,
+                0x3F00_0000,
+                0x3F00_0000,
+                0x3F00_0000
             ]
         );
     }
@@ -197,7 +233,22 @@ mod tests {
         let wire = encode_read(&read(Value::Unknown(Reason::Format), "05"), 7);
         assert_eq!(
             wire,
-            vec![MAGIC, 0, -1, 3, 0x3F40_0000, 0x3F00_0000, 7, 0, 2, 48, 53]
+            vec![
+                MAGIC,
+                0,
+                -1,
+                3,
+                0x3F40_0000,
+                0x3F00_0000,
+                7,
+                0,
+                2,
+                48,
+                53,
+                2,
+                0x3F00_0000,
+                0x3F00_0000
+            ]
         );
     }
 
@@ -300,7 +351,8 @@ mod tests {
             assert_eq!(wire[2], NO_VALUE, "{reason:?}");
             assert_eq!(wire[3], reason_code(reason), "{reason:?}");
             assert_ne!(wire[3], NO_REASON);
-            assert_eq!(wire.len(), HEADER_LEN);
+            assert_eq!(wire.len(), HEADER_LEN + 1);
+            assert_eq!(wire[HEADER_LEN], 0);
             assert_eq!(wire[FLAGS_INDEX], 0);
         }
     }
@@ -310,18 +362,35 @@ mod tests {
         let long = "城".repeat(100);
         let wire = encode_read(&read(Value::Text, &long), u128::MAX);
         assert_eq!(wire[8], MAX_TEXT_CHARS as i32);
-        assert_eq!(wire.len(), HEADER_LEN + MAX_TEXT_CHARS);
+        assert_eq!(wire[HEADER_LEN + MAX_TEXT_CHARS], MAX_TEXT_CHARS as i32);
+        assert_eq!(wire.len(), HEADER_LEN + 2 * MAX_TEXT_CHARS + 1);
         assert_eq!(wire[6], i32::MAX);
+    }
+
+    #[test]
+    fn character_confidences_travel_only_when_there_is_one_finite_value_per_character() {
+        let mut odd = read(Value::Text, "の城");
+        odd.observation.char_confidences = vec![0.9];
+        let wire = encode_read(&odd, 0);
+        assert_eq!(wire.len(), HEADER_LEN + 2 + 1);
+        assert_eq!(wire[HEADER_LEN + 2], 0);
+        odd.observation.char_confidences = vec![0.9, f32::NAN];
+        assert_eq!(encode_read(&odd, 0)[HEADER_LEN + 2], 0);
+        odd.observation.char_confidences = vec![0.25, 0.75];
+        let wire = encode_read(&odd, 0);
+        assert_eq!(&wire[HEADER_LEN + 2..], &[2, 0x3E80_0000, 0x3F40_0000]);
     }
 
     #[test]
     fn crop_size_and_error_replies() {
         let wire = encode_unknown(Reason::CropSize);
         assert_eq!(&wire[..4], &[MAGIC, STATUS_READ, -1, 5]);
-        assert_eq!(wire.len(), HEADER_LEN);
+        assert_eq!(wire.len(), HEADER_LEN + 1);
         let wire = encode_error("no");
         assert_eq!(&wire[..4], &[MAGIC, STATUS_ERROR, -1, NO_REASON]);
         assert_eq!(text_of(&wire), "no");
+        assert_eq!(wire.len(), HEADER_LEN + 2 + 1);
+        assert_eq!(wire[HEADER_LEN + 2], 0);
         let wire = after_pending_exception(&encode_read(&read(Value::Ap(5), "5"), 1));
         assert_eq!(wire[1], STATUS_ERROR);
         assert!(text_of(&wire).starts_with("a Java exception was pending"));

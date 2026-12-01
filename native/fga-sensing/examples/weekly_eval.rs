@@ -10,6 +10,10 @@
 //! `index.tsv` has a header and the columns `path set crop server truth`, `crop` being a
 //! `Crop::name`. `width` plans the model at another width than the engine's 320, for the width
 //! comparison only. The crops are local research data, never committed.
+//!
+//! For a name or spot crop the output also has every character's own confidence and, at the
+//! output step the weakest character came from, the blank's probability and the two strongest
+//! other classes: where the probability the weakest character lacks went.
 
 #[path = "../tests/support/samples.rs"]
 mod samples;
@@ -21,7 +25,10 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use fga_sensing::Recognizer;
-use fga_sensing::backend::{TractBackend, TractSettings};
+use fga_sensing::backend::{Backend, TractBackend, TractSettings};
+use fga_sensing::charset::BLANK;
+use fga_sensing::image::GrayImage;
+use fga_sensing::preprocess::{DEFAULT_UPSCALE, prepare_crop_fit};
 use fga_sensing::readers::weekly::{Crop, Value, WeeklyConfig, decide, observe_with};
 
 struct Row {
@@ -69,6 +76,59 @@ fn squeeze(text: &str) -> String {
     text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
+/// At the step the weakest of the decoded characters came from: that character, its probability,
+/// the blank's, and the two strongest other classes. The decoding is the plain one the reader
+/// uses for a text crop (best class per step, runs merged, blanks dropped).
+fn weakest_step(
+    probe: &mut TractBackend,
+    width: usize,
+    image: &GrayImage,
+) -> Result<String, String> {
+    let input = prepare_crop_fit(image, DEFAULT_UPSCALE, width).map_err(|e| e.to_string())?;
+    let probabilities = probe.run(&input).map_err(|e| e.to_string())?;
+    let characters = probe.characters();
+    let symbol = |class: usize| characters.symbol(class).unwrap_or("?").to_owned();
+    let mut previous = None;
+    let mut weakest: Option<(usize, usize, f32)> = None;
+    for step in 0..probabilities.steps() {
+        let row = probabilities.row(step).ok_or("no row")?;
+        let (class, p) =
+            row.iter()
+                .copied()
+                .enumerate()
+                .fold(
+                    (BLANK, f32::NEG_INFINITY),
+                    |b, (c, p)| if p > b.1 { (c, p) } else { b },
+                );
+        if previous != Some(class) && class != BLANK && weakest.is_none_or(|w| p < w.2) {
+            weakest = Some((step, class, p));
+        }
+        previous = Some(class);
+    }
+    let Some((step, class, p)) = weakest else {
+        return Ok(String::new());
+    };
+    let row = probabilities.row(step).ok_or("no row")?;
+    let mut others: Vec<(usize, f32)> = row
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|(c, _)| *c != class && *c != BLANK)
+        .collect();
+    others.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let others: Vec<String> = others
+        .iter()
+        .take(2)
+        .map(|(c, q)| format!("{}:{q:.3}", symbol(*c)))
+        .collect();
+    Ok(format!(
+        "{}:{p:.3} blank:{:.3} {}",
+        symbol(class),
+        row.get(BLANK).copied().unwrap_or(f32::NAN),
+        others.join(" ")
+    ))
+}
+
 fn run(model: &Path, index: &Path, output: &Path, width: usize) -> Result<(), String> {
     let rows = load_index(index)?;
     let settings = TractSettings {
@@ -77,11 +137,12 @@ fn run(model: &Path, index: &Path, output: &Path, width: usize) -> Result<(), St
     };
     let backend = TractBackend::load_file_with(model, settings).map_err(|e| e.to_string())?;
     let mut recognizer = Recognizer::new(backend).map_err(|e| e.to_string())?;
+    let mut probe = TractBackend::load_file_with(model, settings).map_err(|e| e.to_string())?;
     let config = WeeklyConfig::default();
     println!("config: {config:?}, model width {}", recognizer.min_width());
 
     let mut tsv = String::from(
-        "path\tset\tcrop\tserver\ttruth\ttext\tconfidence\tweakest\tvalue\treason\tresult\tms\n",
+        "path\tset\tcrop\tserver\ttruth\ttext\tconfidence\tweakest\tvalue\treason\tresult\tms\tchars\tweak_step\n",
     );
     let mut tallies: BTreeMap<(String, &'static str, String), Tally> = BTreeMap::new();
     let mut wrong = Vec::new();
@@ -125,9 +186,19 @@ fn run(model: &Path, index: &Path, output: &Path, width: usize) -> Result<(), St
                 }
             }
         }
+        let chars: Vec<String> = o
+            .char_confidences
+            .iter()
+            .map(|c| format!("{c:.4}"))
+            .collect();
+        let weak_step = if row.crop.is_ap() || o.text.is_empty() {
+            String::new()
+        } else {
+            weakest_step(&mut probe, recognizer.min_width(), &image)?
+        };
         let _ = writeln!(
             tsv,
-            "{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{}\t{}\t{}\t{}\t{ms:.2}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{}\t{}\t{}\t{}\t{ms:.2}\t{}\t{}",
             row.path.display(),
             row.set,
             row.crop.name(),
@@ -139,6 +210,8 @@ fn run(model: &Path, index: &Path, output: &Path, width: usize) -> Result<(), St
             value,
             read.value.reason().map_or("", |r| r.name()),
             result,
+            chars.join(","),
+            weak_step,
         );
     }
     std::fs::write(output, tsv).map_err(|e| format!("{}: {e}", output.display()))?;

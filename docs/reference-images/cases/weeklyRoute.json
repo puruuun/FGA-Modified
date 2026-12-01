@@ -1276,6 +1276,10 @@
         "未確認座標Ｘ－Ｅ",
         "未確認座標Ｘ－Ｆ",
         "未確認座標Ｘ－Ｇ"
+      ],
+      "ribbon": "未確認座標Ｘ－Ａ",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1301,6 +1305,10 @@
         "未確認座標Ｘ－Ｅ",
         "未確認座標Ｘ－Ｆ",
         "未確認座標Ｘ－Ｇ"
+      ],
+      "ribbon": "未確認座標Ｘ－Ｅ",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1331,6 +1339,10 @@
         "荒れた道",
         "連合首都",
         "隠し砦"
+      ],
+      "ribbon": "フロレンティア",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1361,6 +1373,10 @@
         "荒れた道",
         "連合首都",
         "隠し砦"
+      ],
+      "ribbon": "形ある島",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1389,6 +1405,10 @@
         "群島",
         "翼竜の島",
         "豊かな海"
+      ],
+      "ribbon": "暗礁海域",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1442,6 +1462,10 @@
         "ハイドパーク",
         "ホワイトチャペル",
         "リージェントパーク"
+      ],
+      "ribbon": "ホワイトチャペル",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1468,6 +1492,10 @@
         "ハイドパーク",
         "ホワイトチャペル",
         "リージェントパーク"
+      ],
+      "ribbon": "ソーホー",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1506,6 +1534,10 @@
         "西の村",
         "西の村跡",
         "隠れ村"
+      ],
+      "ribbon": "砂嵐の砂漠",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1544,6 +1576,10 @@
         "西の村",
         "西の村跡",
         "隠れ村"
+      ],
+      "ribbon": "明けの砂丘",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1656,6 +1692,10 @@
         "西の村",
         "西の村跡",
         "隠れ村"
+      ],
+      "ribbon": "隠れ村",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1696,6 +1736,10 @@
         "高原",
         "鮮血神殿",
         "黒い杉の森"
+      ],
+      "ribbon": "北の高台",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1736,6 +1780,10 @@
         "高原",
         "鮮血神殿",
         "黒い杉の森"
+      ],
+      "ribbon": "エビフ山",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1776,6 +1824,10 @@
         "高原",
         "鮮血神殿",
         "黒い杉の森"
+      ],
+      "ribbon": "葦の原",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1816,6 +1868,10 @@
         "高原",
         "鮮血神殿",
         "黒い杉の森"
+      ],
+      "ribbon": "北壁",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1850,6 +1906,10 @@
         "日陰通り",
         "歌舞伎町",
         "裏通り"
+      ],
+      "ribbon": "代々木ニ丁目",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1884,6 +1944,10 @@
         "日陰通り",
         "歌舞伎町",
         "裏通り"
+      ],
+      "ribbon": "国道20号",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1916,6 +1980,10 @@
         "竜宮城",
         "野営地",
         "黄金神殿"
+      ],
+      "ribbon": "竜宮城",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1947,6 +2015,10 @@
         "迂回路",
         "道中",
         "里"
+      ],
+      "ribbon": "庵",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -1978,6 +2050,10 @@
         "迂回路",
         "道中",
         "里"
+      ],
+      "ribbon": "合戦場",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2009,6 +2085,10 @@
         "迂回路",
         "道中",
         "里"
+      ],
+      "ribbon": "土気城",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2051,6 +2131,10 @@
         "雪間の道",
         "静かな雪原",
         "風穴氷窟"
+      ],
+      "ribbon": "ヤガ・リャザン",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2093,6 +2177,10 @@
         "雪間の道",
         "静かな雪原",
         "風穴氷窟"
+      ],
+      "ribbon": "叛逆軍の砦",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2135,6 +2223,10 @@
         "雪間の道",
         "静かな雪原",
         "風穴氷窟"
+      ],
+      "ribbon": "ヤガ・スィチョーフカ",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2177,6 +2269,10 @@
         "雪間の道",
         "静かな雪原",
         "風穴氷窟"
+      ],
+      "ribbon": "ヤガ・トゥーラ",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2208,6 +2304,10 @@
         "薄氷の丘",
         "雪と氷の城",
         "？？？"
+      ],
+      "ribbon": "果てへと至る道",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2239,6 +2339,10 @@
         "薄氷の丘",
         "雪と氷の城",
         "？？？"
+      ],
+      "ribbon": "炎の館",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2303,6 +2407,10 @@
         "鄙びた街道",
         "隠遁窟",
         "静かな原野"
+      ],
+      "ribbon": "ディーヴァール",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2340,6 +2448,10 @@
         "鄙びた街道",
         "隠遁窟",
         "静かな原野"
+      ],
+      "ribbon": "神の空岩跡",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2377,6 +2489,10 @@
         "鄙びた街道",
         "隠遁窟",
         "静かな原野"
+      ],
+      "ribbon": "無窮の地",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2408,6 +2524,10 @@
         "都市山脈・上空",
         "離宮",
         "？？？"
+      ],
+      "ribbon": "空中庭園",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2520,6 +2640,10 @@
         "霧の海岸",
         "駐留地点",
         "？？？"
+      ],
+      "ribbon": "キャメロット",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2546,6 +2670,10 @@
         "ハイドパーク",
         "ホワイトチャペル",
         "リージェントパーク"
+      ],
+      "ribbon": "ホワイトチャペル",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2572,6 +2700,10 @@
         "ハイドパーク",
         "ホワイトチャペル",
         "リージェントパーク"
+      ],
+      "ribbon": "ホワイトチャペル",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2614,6 +2746,10 @@
         "雪間の道",
         "静かな雪原",
         "風穴氷窟"
+      ],
+      "ribbon": "ヤガ・リャザン",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2648,6 +2784,10 @@
         "日陰通り",
         "歌舞伎町",
         "裏通り"
+      ],
+      "ribbon": "国道20号",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2686,6 +2826,10 @@
         "西の村",
         "西の村跡",
         "隠れ村"
+      ],
+      "ribbon": "明けの砂丘",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2724,6 +2868,10 @@
         "西の村",
         "西の村跡",
         "隠れ村"
+      ],
+      "ribbon": "隠れ村",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2749,6 +2897,10 @@
         "未確認座標Ｘ－Ｅ",
         "未確認座標Ｘ－Ｆ",
         "未確認座標Ｘ－Ｇ"
+      ],
+      "ribbon": "未確認座標Ｘ－Ａ",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -2789,6 +2941,10 @@
         "高原",
         "鮮血神殿",
         "黒い杉の森"
+      ],
+      "ribbon": "北壁",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3226,6 +3382,10 @@
       "spotQuests": [
         "震える霊峰",
         "大江山盗賊団"
+      ],
+      "ribbon": "エビフ山",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3270,6 +3430,10 @@
       "spotQuests": [
         "震える霊峰",
         "大江山盗賊団"
+      ],
+      "ribbon": "エビフ山",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3376,6 +3540,10 @@
       "spotQuests": [
         "屋敷跡",
         "牢獄跡"
+      ],
+      "ribbon": "未確認座標Ｘ－Ａ",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3405,6 +3573,10 @@
       "spotQuests": [
         "屋敷跡",
         "牢獄跡"
+      ],
+      "ribbon": "未確認座標Ｘ－Ａ",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3439,6 +3611,10 @@
       "spotQuests": [
         "花の都",
         "雨の都"
+      ],
+      "ribbon": "フロレンティア",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3473,6 +3649,10 @@
       "spotQuests": [
         "花の都",
         "雨の都"
+      ],
+      "ribbon": "フロレンティア",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3507,6 +3687,10 @@
       "spotQuests": [
         "女神の洞窟",
         "神の膝元"
+      ],
+      "ribbon": "形ある島",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3541,6 +3725,10 @@
       "spotQuests": [
         "女神の洞窟",
         "神の膝元"
+      ],
+      "ribbon": "形ある島",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3573,6 +3761,10 @@
       "spotQuests": [
         "船の墓場",
         "古戦場"
+      ],
+      "ribbon": "暗礁海域",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3605,6 +3797,10 @@
       "spotQuests": [
         "船の墓場",
         "古戦場"
+      ],
+      "ribbon": "暗礁海域",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3635,6 +3831,10 @@
       "spotQuests": [
         "魅惑の繁華街",
         "死者の街"
+      ],
+      "ribbon": "ソーホー",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3665,6 +3865,10 @@
       "spotQuests": [
         "魅惑の繁華街",
         "死者の街"
+      ],
+      "ribbon": "ソーホー",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3707,6 +3911,10 @@
       "spotQuests": [
         "神獣の庭",
         "神々の庭"
+      ],
+      "ribbon": "砂嵐の砂漠",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3749,6 +3957,10 @@
       "spotQuests": [
         "神獣の庭",
         "神々の庭"
+      ],
+      "ribbon": "砂嵐の砂漠",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3793,6 +4005,10 @@
       "spotQuests": [
         "戦禍の眺望",
         "三叉の野原"
+      ],
+      "ribbon": "北の高台",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3837,6 +4053,10 @@
       "spotQuests": [
         "戦禍の眺望",
         "三叉の野原"
+      ],
+      "ribbon": "北の高台",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3881,6 +4101,10 @@
       "spotQuests": [
         "豊穣祈願",
         "ホテル街"
+      ],
+      "ribbon": "葦の原",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3925,6 +4149,10 @@
       "spotQuests": [
         "豊穣祈願",
         "ホテル街"
+      ],
+      "ribbon": "葦の原",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -3969,6 +4197,10 @@
       "spotQuests": [
         "魔獣戦線跡地",
         "魔獣の住処"
+      ],
+      "ribbon": "北壁",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4013,6 +4245,10 @@
       "spotQuests": [
         "魔獣戦線跡地",
         "魔獣の住処"
+      ],
+      "ribbon": "北壁",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4051,6 +4287,10 @@
       "spotQuests": [
         "雑居ビル街",
         "ホテル街"
+      ],
+      "ribbon": "代々木ニ丁目",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4089,6 +4329,10 @@
       "spotQuests": [
         "雑居ビル街",
         "ホテル街"
+      ],
+      "ribbon": "代々木ニ丁目",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4127,6 +4371,10 @@
       "spotQuests": [
         "テリトリー",
         "コートルーム"
+      ],
+      "ribbon": "国道20号",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4165,6 +4413,10 @@
       "spotQuests": [
         "テリトリー",
         "コートルーム"
+      ],
+      "ribbon": "国道20号",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4201,6 +4453,10 @@
       "spotQuests": [
         "湖中楼閣",
         "ホテル街"
+      ],
+      "ribbon": "竜宮城",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4237,6 +4493,10 @@
       "spotQuests": [
         "湖中楼閣",
         "ホテル街"
+      ],
+      "ribbon": "竜宮城",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4272,6 +4532,10 @@
       "spotQuests": [
         "兵どもが夢の跡",
         "いつもの通い道"
+      ],
+      "ribbon": "合戦場",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4307,6 +4571,10 @@
       "spotQuests": [
         "兵どもが夢の跡",
         "いつもの通い道"
+      ],
+      "ribbon": "合戦場",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4353,6 +4621,10 @@
       "spotQuests": [
         "崖上の城塞",
         "雪渓の城塞"
+      ],
+      "ribbon": "叛逆軍の砦",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4399,6 +4671,10 @@
       "spotQuests": [
         "崖上の城塞",
         "雪渓の城塞"
+      ],
+      "ribbon": "叛逆軍の砦",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4434,6 +4710,10 @@
       "spotQuests": [
         "絶佳峡谷",
         "ホテル街"
+      ],
+      "ribbon": "果てへと至る道",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4469,6 +4749,10 @@
       "spotQuests": [
         "絶佳峡谷",
         "ホテル街"
+      ],
+      "ribbon": "果てへと至る道",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4504,6 +4788,10 @@
       "spotQuests": [
         "霜息吹く山脈",
         "水紫山明"
+      ],
+      "ribbon": "炎の館",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4539,6 +4827,10 @@
       "spotQuests": [
         "霜息吹く山脈",
         "水紫山明"
+      ],
+      "ribbon": "炎の館",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4580,6 +4872,10 @@
       "spotQuests": [
         "壁の村",
         "梟の村"
+      ],
+      "ribbon": "ディーヴァール",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4621,6 +4917,10 @@
       "spotQuests": [
         "壁の村",
         "梟の村"
+      ],
+      "ribbon": "ディーヴァール",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4662,6 +4962,10 @@
       "spotQuests": [
         "悪魔の縄張り",
         "獄犬の縄張り"
+      ],
+      "ribbon": "神の空岩跡",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4703,6 +5007,10 @@
       "spotQuests": [
         "悪魔の縄張り",
         "獄犬の縄張り"
+      ],
+      "ribbon": "神の空岩跡",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4744,6 +5052,10 @@
       "spotQuests": [
         "大龍の寝床",
         "皇帝の寝床"
+      ],
+      "ribbon": "無窮の地",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4785,6 +5097,10 @@
       "spotQuests": [
         "大龍の寝床",
         "皇帝の寝床"
+      ],
+      "ribbon": "無窮の地",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4820,6 +5136,10 @@
       "spotQuests": [
         "神々の庭",
         "神獣の庭"
+      ],
+      "ribbon": "空中庭園",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -4855,6 +5175,10 @@
       "spotQuests": [
         "神々の庭",
         "神獣の庭"
+      ],
+      "ribbon": "空中庭園",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -5035,6 +5359,10 @@
       "spotQuests": [
         "赦免の城",
         "貴船の城"
+      ],
+      "ribbon": "キャメロット",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -5095,6 +5423,10 @@
       "spotQuests": [
         "赦免の城",
         "貴船の城"
+      ],
+      "ribbon": "キャメロット",
+      "engineRequired": [
+        "spot"
       ]
     },
     {
@@ -6351,7 +6683,11 @@
         "found": true,
         "match": true,
         "by": "name-image"
-      }
+      },
+      "ribbon": "庵",
+      "engineRequired": [
+        "spot"
+      ]
     },
     {
       "name": "JP-issue130-21x9-name-image",

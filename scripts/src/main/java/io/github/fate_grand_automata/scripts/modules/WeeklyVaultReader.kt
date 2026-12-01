@@ -41,10 +41,10 @@ data class VaultPanel(val anchor: WeeklyVaultAnchor, val color: VaultColor?, val
     val reason get() = if (accepted) "accepted" else "vault colour mismatch"
 }
 
-/** The first yellow panel is Beginner. Name and displayed campaign AP are log-only evidence. */
 /**
- * Each vault panel's AP is first given to the Rust engine ([WeeklyEngine]); an AP from it is the panel's AP, and
- * otherwise today's Tesseract consensus reads it (design 0026, D-1). The vault names stay on Tesseract.
+ * The first yellow panel is Beginner. Name and displayed campaign AP are log-only evidence. Each vault panel's AP is
+ * first given to the Rust engine ([WeeklyEngine]); an AP from it is the panel's AP, and otherwise today's Tesseract
+ * consensus reads it (design 0026, D-1). The vault names stay on Tesseract.
  */
 class WeeklyVaultReader @Inject constructor(
     api: IFgoAutomataApi, private val loc: WeeklyRouteLocations, private val ocr: OcrService,

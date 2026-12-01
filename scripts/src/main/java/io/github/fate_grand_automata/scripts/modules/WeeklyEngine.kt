@@ -77,9 +77,10 @@ sealed interface EngineWeeklyField {
 }
 
 /**
- * One read. For a [EngineWeeklyField.Text] answer [text], [confidence] and [weakest] (the weakest character's
- * confidence) are what the catalogue match judges; otherwise they are for the log. [duration] is the whole call as
- * the caller saw it; [engineTime] is the engine's own reading time, null when the engine did not read.
+ * One read. For a [EngineWeeklyField.Text] answer [text], [confidence] and [charConfidences] (one per code point of
+ * [text], in order) are what the catalogue match judges; otherwise they and [weakest] (the weakest character's
+ * confidence) are for the log. [duration] is the whole call as the caller saw it; [engineTime] is the engine's own
+ * reading time, null when the engine did not read.
  */
 data class EngineWeekly(
     val field: EngineWeeklyField,
@@ -90,6 +91,7 @@ data class EngineWeekly(
     val engineTime: Duration? = null,
     /** For an [EngineWeeklyUnknownReason.EngineError] or [EngineWeeklyUnknownReason.Unavailable] read: what went wrong. */
     val detail: String? = null,
+    val charConfidences: List<Float> = emptyList(),
 ) {
     val apOrNull: Int? get() = (this.field as? EngineWeeklyField.Ap)?.ap
 

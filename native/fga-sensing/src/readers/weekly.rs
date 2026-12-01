@@ -199,8 +199,11 @@ pub fn parse_ap(text: &str) -> Result<u8, Reason> {
 }
 
 /// Reads one crop on a recogniser somebody else holds (the engine's, shared with the other
-/// readers): an AP crop restricted to [`AP_CHARACTERS`], a text crop free. A crop that is not a
-/// size the app cuts is not read: [`decide`] refuses it by size.
+/// readers): an AP crop restricted to [`AP_CHARACTERS`], a text crop free. A text crop is read
+/// with [`Recognizer::recognize_fitted`]: a long name or spot ribbon is wider than the engine's
+/// one planned width at the model height, and the owner's decision is that single plan (a plan
+/// per width costs about 25 MB and 110 ms the first time). A crop that is not a size the app cuts
+/// is not read: [`decide`] refuses it by size.
 pub fn observe_with<B: Backend>(
     recognizer: &mut Recognizer<B>,
     crop: Crop,
@@ -214,7 +217,11 @@ pub fn observe_with<B: Backend>(
         } else {
             None
         };
-        let decoded = recognizer.recognize(image, allowed.as_ref())?;
+        let decoded = if crop.is_ap() {
+            recognizer.recognize(image, allowed.as_ref())?
+        } else {
+            recognizer.recognize_fitted(image, None)?
+        };
         (decoded.text, decoded.confidence, decoded.char_confidences)
     } else {
         (String::new(), 0.0, Vec::new())

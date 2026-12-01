@@ -27,6 +27,13 @@ import io.github.lib_automata.TextLineOcrOptions
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -64,12 +71,28 @@ internal class FakeWeeklyEngine(
     companion object {
         const val NOT_GRAY = "the weekly crop is not a grayscale image"
 
-        fun ap(ap: Int) = EngineWeekly(EngineWeeklyField.Ap(ap), "$ap", 0.99f, 0.99f, 900.microseconds, 800.microseconds)
-        fun text(text: String, confidence: Float = 0.99f) =
-            EngineWeekly(EngineWeeklyField.Text, text, confidence, confidence, 900.microseconds, 800.microseconds)
-        fun refused(reason: EngineWeeklyUnknownReason, text: String = "") = EngineWeekly(
-            EngineWeeklyField.Unknown(reason), text, if (text.isEmpty()) null else 0.8f, if (text.isEmpty()) null else 0.6f,
-            900.microseconds, 800.microseconds)
+        fun ap(ap: Int) = EngineWeekly(EngineWeeklyField.Ap(ap), "$ap", 0.99f, 0.99f, 900.microseconds, 800.microseconds,
+            charConfidences = List("$ap".length) { 0.99f })
+
+        /** [chars] is each character's own confidence; by default every one is [confidence]. */
+        fun text(text: String, confidence: Float = 0.99f, chars: List<Float> = List(text.codePointCount(0, text.length)) { confidence }) =
+            EngineWeekly(EngineWeeklyField.Text, text, confidence, chars.minOrNull(), 900.microseconds, 800.microseconds,
+                charConfidences = chars)
+
+        /**
+         * As Rust refuses an AP: no text is blank (text confidence 0); a crop of another size is not read (no
+         * confidence); a low confidence is a text below the 0.90 floor; a format or range refusal comes after that floor.
+         */
+        fun refused(reason: EngineWeeklyUnknownReason, text: String = ""): EngineWeekly {
+            val confidence = when {
+                reason == EngineWeeklyUnknownReason.CropSize -> null
+                text.isEmpty() -> 0f
+                reason == EngineWeeklyUnknownReason.LowConfidence -> 0.8f
+                else -> 0.95f
+            }
+            return EngineWeekly(EngineWeeklyField.Unknown(reason), text, confidence, null, 900.microseconds, 800.microseconds,
+                charConfidences = if (confidence == null) emptyList() else List(text.length) { confidence })
+        }
         fun engineError(detail: String) = EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, detail)
         fun cropError() = EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, NOT_GRAY)
     }
@@ -206,22 +229,110 @@ class WeeklyEngineFirstTest {
         assertTrue(panel.rawNames.all { it.text == "" })
     }
 
+    /** The engine catalogue match of [text] with every character at [confidence] unless [chars] says otherwise. */
+    private fun match(text: String, confidence: Float?, catalogue: Collection<String>,
+                      normalize: (String) -> String = QuestPanelMatch::normalizedName,
+                      chars: List<Float> = List(text.codePointCount(0, text.length)) { confidence ?: 0f }) =
+        QuestPanelMatch.engineCatalogueMatch(text, confidence, chars, catalogue, normalize)
+
     @Test fun `the catalogue rule takes an exact spelling or one clear edit, and nothing else`() {
-        val norm = QuestPanelMatch::normalizedName
-        assertEquals("赦免の城", QuestPanelMatch.engineCatalogueMatch("赦免の城", 0.80f, catalogue, norm))
-        assertNull(QuestPanelMatch.engineCatalogueMatch("赦免の城", 0.7999f, catalogue, norm))
-        assertEquals("テリトリー", QuestPanelMatch.engineCatalogueMatch("テリトリ", 0.90f, catalogue, norm))
-        assertNull(QuestPanelMatch.engineCatalogueMatch("テリトリ", 0.8999f, catalogue, norm))
-        assertNull(QuestPanelMatch.engineCatalogueMatch("テリト", 0.99f, catalogue, norm))
-        assertEquals("花の都", QuestPanelMatch.engineCatalogueMatch("花の", 0.99f, catalogue, norm))
-        assertNull(QuestPanelMatch.engineCatalogueMatch("赦免の城", Float.NaN, catalogue, norm))
-        assertNull(QuestPanelMatch.engineCatalogueMatch("赦免の城", null, catalogue, norm))
-        assertNull(QuestPanelMatch.engineCatalogueMatch(" ", 0.99f, catalogue, norm))
+        assertEquals("赦免の城", match("赦免の城", 0.80f, catalogue))
+        assertNull(match("赦免の城", 0.7999f, catalogue))
+        assertEquals("テリトリー", match("テリトリ", 0.90f, catalogue))
+        assertNull(match("テリトリ", 0.8999f, catalogue))
+        assertNull(match("テリト", 0.99f, catalogue))
+        assertEquals("花の都", match("花の", 0.99f, catalogue))
+        assertNull(match("赦免の城", Float.NaN, catalogue))
+        assertNull(match("赦免の城", null, catalogue))
+        assertNull(match(" ", 0.99f, catalogue))
         // One edit from an entry shorter than three characters is too little to tell.
-        assertNull(QuestPanelMatch.engineCatalogueMatch("庵の", 0.99f, listOf("庵", "赦免の城"), QuestPanelMatch::normalizedSpot))
+        assertNull(match("庵の", 0.99f, listOf("庵", "赦免の城"), QuestPanelMatch::normalizedSpot))
         // One edit from two entries is ambiguous.
-        assertNull(QuestPanelMatch.engineCatalogueMatch("花の城", 0.99f, listOf("花の都", "花の街", "赦免の城"), norm))
-        assertEquals("未確認座標X-A", QuestPanelMatch.engineCatalogueMatch("未確認座標Ｘ－Ａ>", 0.95f, spots, QuestPanelMatch::normalizedSpot))
+        assertNull(match("花の城", 0.99f, listOf("花の都", "花の街", "赦免の城")))
+        assertEquals("未確認座標X-A", match("未確認座標Ｘ－Ａ>", 0.95f, spots, QuestPanelMatch::normalizedSpot))
+    }
+
+    @Test fun `a character that tells an entry from a close neighbour needs its own confidence`() {
+        val village = listOf("壁の村", "梟の村", "悴む教会")
+        val weak = listOf(0.75f, 0.99f, 0.99f)
+        assertNull(match("梟の村", 0.91f, village, chars = weak))
+        assertNull(match("梟の村", 0.91f, village, chars = listOf(0.8999f, 0.99f, 0.99f)))
+        assertEquals("梟の村", match("梟の村", 0.91f, village, chars = listOf(0.90f, 0.5f, 0.99f)))
+        // Without the neighbour the same weak character tells nothing apart, and the text confidence decides.
+        assertEquals("梟の村", match("梟の村", 0.91f, listOf("梟の村", "悴む教会"), chars = weak))
+        // An entry two edits from a neighbour holds both differing characters to the floor.
+        val two = listOf("花の都", "雨の京", "赦免の城")
+        assertNull(match("花の都", 0.95f, two, chars = listOf(0.99f, 0.99f, 0.85f)))
+        assertEquals("花の都", match("花の都", 0.95f, two, chars = listOf(0.99f, 0.5f, 0.99f)))
+        // Confidences that do not fit the text count as weak wherever a character must be strong.
+        assertNull(match("梟の村", 0.99f, village, chars = listOf(0.99f, 0.99f)))
+        assertEquals("赦免の城", match("赦免の城", 0.99f, catalogue, chars = emptyList()))
+    }
+
+    @Test fun `the differing positions are every character some optimal alignment changes`() {
+        assertEquals(setOf(0), QuestPanelMatch.differingPositions("梟の村", "壁の村"))
+        assertEquals(setOf(4), QuestPanelMatch.differingPositions("テリトリー", "テリトリ"))
+        assertEquals(emptySet(), QuestPanelMatch.differingPositions("テリトリ", "テリトリー"))
+        assertEquals(setOf(0, 1), QuestPanelMatch.differingPositions("aab", "ab"))
+        assertEquals(setOf(1, 2), QuestPanelMatch.differingPositions("花の都", "花都京"))
+    }
+
+    @Test fun `a text that spells an entry outside a spot's scope stays that entry and is a mismatch`() {
+        val scope = listOf("壁の村", "悴む教会")
+        val whole = listOf("壁の村", "悴む教会", "梟の村", "赦免の城")
+        val f = Fixture()
+        val reader = f.reader(engine(listOf(FakeWeeklyEngine.ap(21)), listOf(FakeWeeklyEngine.text("梟の村", 0.95f))))
+        val panel = reader.readAnchored(GameServer.Jp.Original, f.anchor, whole, null, scope)
+        assertEquals("梟の村", panel.nameText)
+        assertNull(QuestPanelMatch.matchBy(panel, "壁の村", "", 2))
+        assertEquals("NameMismatch", QuestPanelMatch.label(QuestPanelMatch.strictVerdict(panel, 21, "壁の村", GameServer.Jp.Original)))
+        assertTrue(f.ocrCalls.none { it === f.nameCrop })
+        // The edit rule's margin counts the entries outside the scope too: 花の is one edit from 花の都 in the scope
+        // and two from 雨の都 outside it, so it maps onto neither.
+        assertNull(match("花の", 0.99f, listOf("花の都", "赦免の城", "雨の都")))
+    }
+
+    @Test fun `variant kanji the engine reads fold onto the catalogue's spelling`() {
+        val names = listOf("絶佳峡谷", "豊穣祈願", "大地と豊穣の都", "赦免の城")
+        assertEquals("絶佳峡谷", match("絕佳峡谷", 0.95f, names))
+        assertEquals("豊穣祈願", match("豊穰祈願", 0.88f, names))
+        assertEquals("大地と豊穣の都", match("大地と豊穰の", 0.95f, names))
+        assertEquals("神獣の庭", match("神獸の庭", 0.95f, listOf("神獣の庭", "赦免の城")))
+    }
+
+    @Test fun `no two JP quest or spot names fold onto the same spelling`() {
+        val root = File(System.getProperty("fga.referenceImages")!!)
+        val json = Json { ignoreUnknownKeys = true }
+        val names = json.parseToJsonElement(File(root, "atlas/weekly-route/JP-quest-names.json").readText()).jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(302, names.size)
+        val spots = mutableSetOf<String>()
+        fun collect(e: JsonElement) {
+            when (e) {
+                is JsonObject -> e.forEach { (key, value) ->
+                    if (key == "spotNames") spots += value.jsonArray.map { it.jsonPrimitive.content } else collect(value)
+                }
+                is JsonArray -> e.forEach(::collect)
+                else -> Unit
+            }
+        }
+        collect(json.parseToJsonElement(File(root, "cases/weeklyRoute.json").readText()))
+        assertTrue(spots.size >= 30, "${spots.size} spot names")
+        for ((list, normalize) in listOf(names to QuestPanelMatch::normalizedName, spots to QuestPanelMatch::normalizedSpot)) {
+            val normalized = list.map(normalize).distinct()
+            assertEquals(normalized.size, normalized.map(QuestPanelMatch::engineFold).distinct().size)
+        }
+    }
+
+    @Test fun `names and spots go to the engine on JP only`() {
+        for (server in listOf(GameServer.Cn, GameServer.Tw, GameServer.En.Original, GameServer.Kr)) {
+            val f = Fixture(server)
+            val e = engine(ap = listOf(FakeWeeklyEngine.ap(21)))
+            read(f, e, server)
+            assertEquals(listOf(WeeklyCrop.PanelAp), e.reads, "$server")
+        }
+        val e = engine(listOf(FakeWeeklyEngine.ap(21)), listOf(FakeWeeklyEngine.text("赦免の城")), listOf(FakeWeeklyEngine.text("庵")))
+        read(Fixture(GameServer.Jp.BetterFGO), e, GameServer.Jp.BetterFGO)
+        assertEquals(listOf(WeeklyCrop.Spot, WeeklyCrop.PanelAp, WeeklyCrop.Name), e.reads)
     }
 
     @Test fun `a spot-scoped panel maps the engine's name among the spot's own quests`() {
@@ -285,8 +396,12 @@ class WeeklyEngineFirstTest {
         read(f, engine(listOf(FakeWeeklyEngine.ap(9)), listOf(FakeWeeklyEngine.text("見知らぬ城")),
             listOf(FakeWeeklyEngine.text("庵"))), recorder = recorder)
         assertEquals(listOf("weekly-engine/1-Spot", "weekly-engine/2-PanelAp", "weekly-engine/3-Name"), diagnostics.records.map { it.first })
+        assertTrue("\"answeredBy\":\"engine\"" in diagnostics.records[0].third)
         assertTrue("\"answeredBy\":\"engine\"" in diagnostics.records[1].third)
-        assertTrue("\"answeredBy\":\"none\"" in diagnostics.records[2].third)
+        // The engine's name maps onto nothing; Tesseract then reads 赦免の城, and the record says so.
+        assertTrue("\"answeredBy\":\"kotlin\"" in diagnostics.records[2].third, diagnostics.records[2].third)
+        assertTrue("\"value\":\"赦免の城\"" in diagnostics.records[2].third)
+        assertTrue("\"tesseract\":[{" in diagnostics.records[2].third)
         val n = WeeklyEngineRecorder.MAX_DIAGNOSTIC_CANDIDATES
         repeat(n) { recorder.record(WeeklyCrop.PanelAp, f.apCrop, FakeWeeklyEngine.ap(9), null, null, "9", true, 0L) }
         assertEquals(n, diagnostics.records.size)

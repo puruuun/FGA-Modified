@@ -12,9 +12,10 @@ import kotlin.time.Duration.Companion.microseconds
  * are the `weekly_reason`, `weekly_layout` and `weekly_crop` lines of wire-codes.txt). Anything that does not fit
  * that layout exactly is [EngineWeeklyUnknownReason.EngineError], never an answer: a wrong magic (another reader's
  * reply included) or length, an unknown status or reason code, an AP outside 1..99 or on a text crop, a text answer
- * on an AP crop, a value with a reason, an answer without a finite confidence, a flag bit, or text that is not
- * valid code points. The text is
- * length-prefixed (index 8) and at most [ScoreWire.MAX_TEXT] code points, as every reply.
+ * on an AP crop, a value with a reason, an answer without a finite confidence, a flag bit, text that is not valid
+ * code points, or character confidences that are not one finite value per code point (a text answer must carry
+ * them). The text is length-prefixed (index 8) and at most [ScoreWire.MAX_TEXT] code points, as every reply; the
+ * character confidences follow it, prefixed by their count, n or 0.
  */
 object WeeklyWire {
     /** `FWK1`. */
@@ -51,11 +52,19 @@ object WeeklyWire {
         if (reply.size < HEADER_LEN) throw Malformed("${reply.size} ints, need at least $HEADER_LEN")
         if (reply[0] != MAGIC) throw Malformed("magic ${reply[0]}")
         val length = reply[TEXT_LENGTH_INDEX]
-        if (length < 0 || length > ScoreWire.MAX_TEXT || reply.size != HEADER_LEN + length) {
+        if (length < 0 || length > ScoreWire.MAX_TEXT || reply.size < HEADER_LEN + length + 1) {
             throw Malformed("text length $length for ${reply.size} ints")
         }
+        val countIndex = HEADER_LEN + length
+        val count = reply[countIndex]
+        if ((count != 0 && count != length) || reply.size != countIndex + 1 + count) {
+            throw Malformed("$count character confidences for $length characters in ${reply.size} ints")
+        }
+        val charConfidences = (countIndex + 1 until reply.size).map {
+            confidence(reply[it]) ?: throw Malformed("character confidence bits ${reply[it]}")
+        }
         val text = buildString {
-            for (i in HEADER_LEN until reply.size) {
+            for (i in HEADER_LEN until countIndex) {
                 val codePoint = reply[i]
                 if (codePoint !in 0..0x10FFFF || codePoint in 0xD800..0xDFFF) throw Malformed("code point $codePoint")
                 appendCodePoint(codePoint)
@@ -80,6 +89,7 @@ object WeeklyWire {
             throw Malformed("an AP without its confidences")
         }
         if (field == EngineWeeklyField.Text && confidence(reply[4]) == null) throw Malformed("a text without its confidence")
+        if (field == EngineWeeklyField.Text && charConfidences.size != length) throw Malformed("a text without its character confidences")
         if (reply[6] < 0) throw Malformed("engine time ${reply[6]}")
         if (reply[FLAGS_INDEX] != 0) throw Malformed("flags ${reply[FLAGS_INDEX]}")
         return EngineWeekly(
@@ -89,6 +99,7 @@ object WeeklyWire {
             weakest = confidence(reply[5]),
             duration = duration,
             engineTime = reply[6].microseconds,
+            charConfidences = charConfidences,
         )
     }
 

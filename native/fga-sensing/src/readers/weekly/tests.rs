@@ -23,6 +23,7 @@ struct Scripted {
     characters: CharacterList,
     script: Vec<(char, f32)>,
     runs: usize,
+    widths: Vec<usize>,
 }
 
 impl Scripted {
@@ -31,6 +32,7 @@ impl Scripted {
             characters: CharacterList::from_metadata(MODEL_CHARACTERS).unwrap(),
             script,
             runs: 0,
+            widths: Vec::new(),
         }
     }
 
@@ -50,6 +52,7 @@ impl Backend for Scripted {
 
     fn run(&mut self, input: &InputTensor) -> Result<Probabilities, Error> {
         self.runs += 1;
+        self.widths.push(input.width());
         let steps = input.width() / 8;
         let classes = self.characters.class_count();
         let mut data = vec![0.0f32; steps * classes];
@@ -280,6 +283,25 @@ fn a_text_crop_must_fit_its_band() {
             assert_eq!(read.observation.text, "の城");
         }
     }
+}
+
+#[test]
+fn a_wide_text_crop_is_read_at_the_planned_width() {
+    let mut recognizer = recognizer(Scripted::text("の城", 0.99));
+    let config = WeeklyConfig::default();
+    for crop in [Crop::Name, Crop::Spot] {
+        let (w, h) = crop.size();
+        read_with(&mut recognizer, crop, &config, &textured(w, h)).unwrap();
+    }
+    read_with(
+        &mut recognizer,
+        Crop::PanelAp,
+        &config,
+        &image(Crop::PanelAp),
+    )
+    .unwrap();
+    let min = recognizer.min_width();
+    assert_eq!(recognizer.backend().widths, vec![min, min, min]);
 }
 
 #[test]

@@ -40,6 +40,15 @@ internal class BondEngineCase(private val api: FixtureApi) {
     /** The engine to give the reader, or null without the engine in the build. */
     val engine: BondEngine? get() = recording
 
+    private var closed = false
+
+    /** Closes the engine once; [finish] does, and the suite calls it as well when its own check fails first. */
+    fun close() {
+        if (closed) return
+        closed = true
+        scoreEngine?.close()
+    }
+
     private fun shown(field: EngineBondField): String? = when (field) {
         is EngineBondField.Gain -> "[${field.base},${field.bonus}]"
         is EngineBondField.Level -> "${field.level}"
@@ -88,7 +97,7 @@ internal class BondEngineCase(private val api: FixtureApi) {
                 }
             }
         } finally {
-            scoreEngine?.close()
+            close()
         }
         return problems
     }

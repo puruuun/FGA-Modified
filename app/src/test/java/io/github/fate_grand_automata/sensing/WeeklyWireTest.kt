@@ -14,19 +14,25 @@ import kotlin.time.Duration.Companion.milliseconds
 class WeeklyWireTest {
     companion object {
         /** weekly_wire.rs `golden_ap_reply`: 21. */
-        val GOLDEN_WEEKLY_AP = intArrayOf(0x46574B31, 0, 21, 0, 0x3F400000, 0x3F000000, 1234, 0, 2, 50, 49)
+        val GOLDEN_WEEKLY_AP = intArrayOf(0x46574B31, 0, 21, 0, 0x3F400000, 0x3F000000, 1234, 0, 2, 50, 49, 2, 0x3F000000, 0x3F000000)
 
         /** weekly_wire.rs `golden_text_reply`: `赦免の城`. */
-        val GOLDEN_WEEKLY_TEXT = intArrayOf(0x46574B31, 0, -1, 0, 0x3F400000, 0x3F000000, 3, 0, 4, 0x8D66, 0x514D, 0x306E, 0x57CE)
+        val GOLDEN_WEEKLY_TEXT = intArrayOf(0x46574B31, 0, -1, 0, 0x3F400000, 0x3F000000, 3, 0, 4, 0x8D66, 0x514D, 0x306E, 0x57CE,
+            4, 0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000)
 
         /** weekly_wire.rs `golden_unknown_reply`: `05`, format. */
-        val GOLDEN_WEEKLY_UNKNOWN = intArrayOf(0x46574B31, 0, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 2, 48, 53)
+        val GOLDEN_WEEKLY_UNKNOWN = intArrayOf(0x46574B31, 0, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 2, 48, 53, 2, 0x3F000000, 0x3F000000)
 
-        /** An answer (an AP, or a text with no reason) carries confidences, as Rust sends it; an unknown carries none. */
+        /**
+         * An answer (an AP, or a text with no reason) carries confidences, one per character included, as Rust sends
+         * it; an unknown and an error carry none.
+         */
         fun reply(value: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray {
-            val confidence = (if (reason == 0 && status == 0) 0.99f else Float.NaN).toRawBits()
+            val answer = reason == 0 && status == 0
+            val confidence = (if (answer) 0.99f else Float.NaN).toRawBits()
+            val chars = if (answer && text.isNotEmpty()) intArrayOf(text.length) + IntArray(text.length) { confidence } else intArrayOf(0)
             return intArrayOf(WeeklyWire.MAGIC, status, value, reason, confidence, confidence, 0, flags, text.length) +
-                text.map { it.code }.toIntArray()
+                text.map { it.code }.toIntArray() + chars
         }
     }
 
@@ -53,6 +59,7 @@ class WeeklyWireTest {
             val read = WeeklyWire.decode(GOLDEN_WEEKLY_TEXT, kind, 0.milliseconds)
             assertEquals(EngineWeeklyField.Text, read.field)
             assertEquals("赦免の城", read.text)
+            assertEquals(List(4) { 0.5f }, read.charConfidences)
             assertNull(read.apOrNull)
         }
         for (kind in WeeklyCrop.entries) {
@@ -97,6 +104,20 @@ class WeeklyWireTest {
             isEngineError(GOLDEN_WEEKLY_UNKNOWN + 0, kind)
             isEngineError(GOLDEN_WEEKLY_UNKNOWN.copyOf().also { it[9] = 0xD800 }, kind)
         }
+    }
+
+    @Test fun `character confidences are one finite value per character or none, and a text needs them`() {
+        val noConfidences = GOLDEN_WEEKLY_TEXT.copyOf(14).also { it[13] = 0 }
+        for (kind in text) {
+            isEngineError(noConfidences, kind)
+            isEngineError(GOLDEN_WEEKLY_TEXT.copyOf(17).also { it[13] = 3 }, kind)
+            isEngineError(GOLDEN_WEEKLY_TEXT.copyOf().also { it[15] = Float.NaN.toRawBits() }, kind)
+            isEngineError(GOLDEN_WEEKLY_TEXT + 0x3F000000, kind)
+            isEngineError(GOLDEN_WEEKLY_TEXT.copyOf(13), kind)
+        }
+        val unknown = GOLDEN_WEEKLY_UNKNOWN.copyOf(12).also { it[11] = 0 }
+        assertEquals(EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.Format), WeeklyWire.decode(unknown, WeeklyCrop.Name, 0.milliseconds).field)
+        assertEquals(emptyList(), WeeklyWire.decode(unknown, WeeklyCrop.Name, 0.milliseconds).charConfidences)
     }
 
     @Test fun `the other readers' replies are engine errors for this parser`() {
