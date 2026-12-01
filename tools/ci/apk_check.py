@@ -429,7 +429,7 @@ def main(argv):
             print('apk_check: %d APK(s) without %s or a %s model, %s' % (len(paths), LIBRARY, MODEL_EXTENSION, scan))
         else:
             print('apk_check: %d APK(s) with the %d entries of app/engine-apk-entries.txt (%s); '
-                  'arm64-v8a 16 KB aligned; no crypto probes; %s' % (len(paths), len(required), model, scan))
+                  'arm64-v8a 16 KB aligned; no crypto probes; %s' % (len(paths), len(required), model + ', ' + pinned_model(KOREAN_PIN), scan))
     return 1 if problems else 0
 
 

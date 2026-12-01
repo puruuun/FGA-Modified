@@ -28,6 +28,8 @@ mod model {
         read_skill_level_entry, read_weekly_entry, skill_wire, unload_entry, unload_korean_entry,
         weekly_wire, wire,
     };
+    use fga_sensing::backend::{Backend, TractBackend};
+    use fga_sensing::charset::digit_form;
     use fga_sensing::readers::bond::Crop as BondCrop;
     use fga_sensing::readers::skill_level::Crop as SkillCrop;
     use fga_sensing::readers::weekly::Crop as WeeklyCrop;
@@ -403,6 +405,34 @@ mod model {
         let samples = std::env::var_os("FGA_OCR_SAMPLES").map(PathBuf::from);
         let model = model.to_str().unwrap().to_owned();
         let korean = korean.to_str().unwrap().to_owned();
+
+        // Each model's character list finds its own digit classes (the among-digits denominator of
+        // the bond, NP level and skill readers); the weekly text reads do not use them.
+        let lists = [&model, &korean].map(|path| {
+            TractBackend::load_file(Path::new(path.as_str()))
+                .unwrap()
+                .characters()
+                .clone()
+        });
+        assert_eq!(lists[0].digit_classes().len(), 49);
+        assert!(!lists[1].digit_classes().is_empty());
+        assert_ne!(lists[0].fingerprint(), lists[1].fingerprint());
+        for list in &lists {
+            for &class in list.digit_classes() {
+                let symbol = list.symbol(class).unwrap();
+                assert!(
+                    symbol.chars().count() == 1
+                        && digit_form(symbol.chars().next().unwrap()).is_some(),
+                    "{symbol}"
+                );
+            }
+        }
+        println!(
+            "korean model test: digit classes {} (PP-OCRv6) and {} (Korean)",
+            lists[0].digit_classes().len(),
+            lists[1].digit_classes().len()
+        );
+
         assert_eq!(is_loaded_entry(), CODE_NO);
         let loaded = load_entry(|| Ok(model.clone()));
         assert!(loaded.starts_with("OK: "), "{loaded}");
