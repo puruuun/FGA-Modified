@@ -10,8 +10,8 @@
                                 rust APK.
 
 Carrying the engine: the APK holds each entry of app/engine-apk-entries.txt, the list that the
-build's checkEngineApk<V> reads too (libfga_ffi.so for both shipped ABIs, the pinned OCR model, its
-pin file, its notice and the third-party notices), and its arm64-v8a library is 16 KB page aligned:
+build's checkEngineApk<V> reads too (libfga_ffi.so for both shipped ABIs, the pinned OCR model and the
+pinned Korean model of issue #795, each with its pin file and notice, and the third-party notices), and its arm64-v8a library is 16 KB page aligned:
 a 64-bit little-endian ELF file whose every LOAD segment is aligned to a non-zero multiple of 0x4000
 and, when the library is stored uncompressed, whose data starts at a 16 KB boundary of the APK.
 No libfga_ffi.so of a beta or stable APK exports the stage 1-0 crypto probes (design 0026 PR D):
@@ -42,6 +42,8 @@ MODEL_EXTENSION = '.onnx'
 PAGE = 0x4000
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 PIN = os.path.join(ROOT, 'native', 'ocr-model', 'model.properties')
+# Issue #795: the Korean recogniser of the KR weekly route, packaged beside the PP-OCRv6 model.
+KOREAN_PIN = os.path.join(ROOT, 'native', 'ocr-model', 'korean-model.properties')
 ENTRIES = os.path.join(ROOT, 'app', 'engine-apk-entries.txt')
 # app/src/scoreScan/res/values/strings.xml: the launcher entry's label and the scan's result text.
 SCAN_RESOURCES = ('support_score_scan', 'support_score_scan_result')
@@ -94,12 +96,15 @@ def read_entry_list(text):
     return abis, templates
 
 
-def expand_entries(abis, templates, model):
+def expand_entries(abis, templates, model, korean_model=None):
     stem = model[:-len(MODEL_EXTENSION)]
     out = []
     for template in templates:
         for abi in (abis if '{abi}' in template else [None]):
             entry = template.replace('{model_stem}', stem).replace('{model}', model)
+            if korean_model is not None:
+                entry = entry.replace('{korean_model_stem}', korean_model[:-len(MODEL_EXTENSION)])
+                entry = entry.replace('{korean_model}', korean_model)
             if abi is not None:
                 entry = entry.replace('{abi}', abi)
             if '{' in entry or '}' in entry:
@@ -108,10 +113,11 @@ def expand_entries(abis, templates, model):
     return out
 
 
-def required_entries(model, entries_path=ENTRIES):
+def required_entries(model, entries_path=ENTRIES, korean_model=None):
+    """The entry list for `model`; the Korean model is the pinned one unless `korean_model` names another."""
     with open(entries_path, encoding='utf-8') as f:
         abis, templates = read_entry_list(f.read())
-    return expand_entries(abis, templates, model)
+    return expand_entries(abis, templates, model, korean_model or pinned_model(KOREAN_PIN))
 
 
 def load_alignments(elf):
@@ -424,7 +430,7 @@ def main(argv):
             print('apk_check: %d APK(s) without %s or a %s model, %s' % (len(paths), LIBRARY, MODEL_EXTENSION, scan))
         else:
             print('apk_check: %d APK(s) with the %d entries of app/engine-apk-entries.txt (%s); '
-                  'arm64-v8a 16 KB aligned; no crypto probes; %s' % (len(paths), len(required), model, scan))
+                  'arm64-v8a 16 KB aligned; no crypto probes; %s' % (len(paths), len(required), model + ', ' + pinned_model(KOREAN_PIN), scan))
     return 1 if problems else 0
 
 

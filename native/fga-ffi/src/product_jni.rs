@@ -1,8 +1,8 @@
 //! JNI entry points for `io.github.fate_grand_automata.sensing.RustSensing`, the product binding
 //! of issue #568 (see [`crate::score_engine`]): the support score, NP level, skill level, NP
-//! change turns, bond and weekly route reads. Each export only hands its Java arguments to an `*_entry` function, which
-//! reads them inside the panic guard, and then turns the answer into a Java value after clearing
-//! any pending exception.
+//! change turns, bond and weekly route reads, and the load and unload of the Korean recogniser.
+//! Each export only hands its Java arguments to an `*_entry` function, which reads them inside the
+//! panic guard, and then turns the answer into a Java value after clearing any pending exception.
 
 use jni::JNIEnv;
 use jni::objects::{JByteArray, JObject, JString};
@@ -198,6 +198,33 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_sensing_RustSensing_
     _this: JObject<'local>,
 ) -> jint {
     let code = score_engine::unload_entry();
+    to_java_code(&mut env, code)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_fate_1grand_1automata_sensing_RustSensing_loadKorean<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _this: JObject<'local>,
+    model_path: JString<'local>,
+) -> jstring {
+    let text = score_engine::load_korean_entry(|| {
+        env.get_string(&model_path)
+            .map(String::from)
+            .map_err(|e| format!("modelPath: {e}"))
+    });
+    to_java(&mut env, text)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_fate_1grand_1automata_sensing_RustSensing_unloadKorean<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _this: JObject<'local>,
+) -> jint {
+    let code = score_engine::unload_korean_entry();
     to_java_code(&mut env, code)
 }
 

@@ -2,7 +2,7 @@ package io.github.fate_grand_automata.sensing
 
 /**
  * The calls of the Rust support-score engine (native/fga-ffi/src/score_engine), the NP level, skill level, NP
- * change turns, bond and weekly route reads included, as
+ * change turns, bond and weekly route reads and the Korean recogniser's load and unload included, as
  * [RustSupportScoreEngine] uses them; a unit test replaces them with a fake.
  */
 interface ScoreNative {
@@ -33,6 +33,15 @@ interface ScoreNative {
     /** 1 dropped, 0 nothing was loaded, negative an error ([ScoreWire.CODE_ERROR], [ScoreWire.CODE_PENDING_EXCEPTION]). */
     fun unload(): Int
 
+    /**
+     * Loads the Korean recogniser into the loaded engine for the KR weekly crops (issue #795): `OK: <load ms>` or
+     * `ERR: <message>`; refused while the engine is not loaded or a Korean recogniser is.
+     */
+    fun loadKorean(modelPath: String): String
+
+    /** Drops the Korean recogniser and keeps the engine: 1 dropped, 0 none was loaded, negative an error. */
+    fun unloadKorean(): Int
+
     /** 1 loaded, 0 not, 2 busy (another call holds the engine lock; answered without waiting), negative an error. */
     fun isLoaded(): Int
 }
@@ -55,6 +64,8 @@ object RustSensing {
     external fun readWeekly(pixels: ByteArray?, crop: Int, width: Int, height: Int): IntArray?
     external fun unload(): Int
     external fun isLoaded(): Int
+    external fun loadKorean(modelPath: String?): String
+    external fun unloadKorean(): Int
 }
 
 /** [ScoreNative] on the real library. */
@@ -75,4 +86,6 @@ object RustScoreNative : ScoreNative {
     override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int) = RustSensing.readWeekly(pixels, crop, width, height)
     override fun unload() = RustSensing.unload()
     override fun isLoaded() = RustSensing.isLoaded()
+    override fun loadKorean(modelPath: String) = RustSensing.loadKorean(modelPath)
+    override fun unloadKorean() = RustSensing.unloadKorean()
 }

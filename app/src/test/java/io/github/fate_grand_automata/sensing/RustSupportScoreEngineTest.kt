@@ -116,7 +116,40 @@ class RustSupportScoreEngineTest {
 
         override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? {
             call("readWeekly")
-            return if (loaded) weeklyReply ?: WeeklyWireTest.GOLDEN_WEEKLY_AP else WEEKLY_NOT_LOADED_REPLY
+            val korean = crop == WeeklyCrop.KrName.code || crop == WeeklyCrop.KrSpot.code
+            return when {
+                !loaded -> WEEKLY_NOT_LOADED_REPLY
+                korean && !koreanLoaded -> KOREAN_NOT_LOADED_REPLY
+                korean -> koreanReply ?: WeeklyWireTest.GOLDEN_WEEKLY_TEXT
+                else -> weeklyReply ?: WeeklyWireTest.GOLDEN_WEEKLY_AP
+            }
+        }
+
+        /** fga-ffi's Korean recogniser inside the loaded engine: `unload` drops it with the engine. */
+        @Volatile var koreanLoaded = false
+
+        /** What fga-ffi's loadKorean answers when it may load; an `ERR: ` stands for a model it cannot load. */
+        @Volatile var koreanAnswer: String = "OK: 7"
+
+        /** What a Korean read answers while the Korean recogniser is loaded. */
+        @Volatile var koreanReply: IntArray? = null
+
+        val koreanPaths: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+        override fun loadKorean(modelPath: String): String {
+            call("loadKorean")
+            koreanPaths += modelPath
+            if (!loaded) return "ERR: the support-score engine is not loaded"
+            if (koreanLoaded) return "ERR: the Korean recogniser is already loaded; unload it before loading again"
+            if (koreanAnswer.startsWith("OK: ")) koreanLoaded = true
+            return koreanAnswer
+        }
+
+        override fun unloadKorean(): Int {
+            call("unloadKorean")
+            val had = loaded && koreanLoaded
+            koreanLoaded = false
+            return if (had) ScoreWire.CODE_YES else ScoreWire.CODE_NO
         }
 
         /** What fga-ffi's readBond answers on the same slot; [bondReply] stands for another answer of it. */
@@ -140,6 +173,7 @@ class RustSupportScoreEngineTest {
         override fun unload(): Int {
             call("unload")
             events += "unload $name"
+            koreanLoaded = false
             return if (slot.getAndSet(false)) ScoreWire.CODE_YES else ScoreWire.CODE_NO
         }
 
@@ -789,6 +823,210 @@ class RustSupportScoreEngineTest {
         }
     }
 
+    /** A KR name ink crop at 720p. */
+    private val krNameCrop = FakePattern(120, 21) { ByteArray(120 * 21) }
+    private val koreanModel = File("korean.onnx")
+
+    private fun koreanEngine(native: ScoreNative, prepared: MutableList<String> = mutableListOf(), mainThread: Boolean = false,
+                             stopRequested: () -> Boolean = { false }, prepareKorean: () -> File = { koreanModel }) =
+        RustSupportScoreEngine(native, { prepared += "model"; model }, isMainThread = { mainThread }, slotWait = 5.seconds,
+            stopRequested = stopRequested, prepareKoreanModel = { prepared += "korean"; prepareKorean() })
+
+    @Test fun `a stop before or during the Korean model's copy loads nothing and is final for the run`() {
+        for (stopDuringCopy in listOf(false, true)) {
+            val native = FakeNative()
+            var stop = false
+            val prepared = mutableListOf<String>()
+            val engine = koreanEngine(native, prepared, stopRequested = { stop }, prepareKorean = {
+                if (stopDuringCopy) stop = true
+                koreanModel
+            })
+            assertNull(engine.unavailableReason(WeeklyCrop.PanelAp))
+            if (!stopDuringCopy) stop = true
+            assertEquals(RustSupportScoreEngine.KOREAN_STOPPED, engine.unavailableReason(WeeklyCrop.KrName), "$stopDuringCopy")
+            assertEquals(RustSupportScoreEngine.KOREAN_STOPPED, engine.unavailableReason(WeeklyCrop.KrSpot), "$stopDuringCopy")
+            assertFalse("loadKorean" in native.work, "$stopDuringCopy")
+            assertEquals(if (stopDuringCopy) listOf("model", "korean") else listOf("model"), prepared)
+            assertNull(engine.koreanLoadMillis)
+            assertEquals(RustSupportScoreEngine.KOREAN_STOPPED, engine.koreanFailure)
+        }
+    }
+
+    @Test fun `a close during the Korean model's copy loads nothing and closes the engine after it`() {
+        val native = FakeNative()
+        val copying = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val engine = koreanEngine(native, prepareKorean = {
+            copying.countDown()
+            release.await(10, TimeUnit.SECONDS)
+            koreanModel
+        })
+        assertNull(engine.unavailableReason(WeeklyCrop.PanelAp))
+        var why: String? = null
+        val worker = thread { why = engine.unavailableReason(WeeklyCrop.KrName) }
+        assertTrue(copying.await(10, TimeUnit.SECONDS))
+        engine.close()
+        release.countDown()
+        worker.join(10_000)
+        assertEquals(RustSupportScoreEngine.CLOSED, why)
+        assertFalse("loadKorean" in native.work)
+        assertFalse(native.loaded)
+        assertNull(engine.koreanLoadMillis)
+        assertEquals(RustSupportScoreEngine.CLOSED, engine.unavailableReason(WeeklyCrop.KrName))
+    }
+
+    @Test fun `a failed Korean load has no load time`() {
+        val native = FakeNative().also { it.koreanAnswer = "ERR: broken" }
+        val engine = koreanEngine(native)
+        assertNotNull(engine.unavailableReason(WeeklyCrop.KrName))
+        assertNull(engine.koreanLoadMillis)
+        assertEquals("Korean model load failed: ERR: broken", engine.koreanFailure)
+    }
+
+    @Test fun `an unload of the Korean recogniser that does not answer dropped is reported, and an error ends the engine`() {
+        // Rust found none: the Kotlin side follows, the engine stays.
+        val none = FakeNative()
+        val engine = koreanEngine(object : ScoreNative by none {
+            override fun unloadKorean(): Int = none.unloadKorean().let { ScoreWire.CODE_NO }
+        })
+        assertNull(engine.unavailableReason(WeeklyCrop.KrName))
+        engine.endRoute()
+        assertEquals("the Korean recogniser's unload found none loaded", engine.koreanUnloadProblem)
+        assertFalse(engine.koreanLoaded)
+        assertNull(engine.unavailableReason)
+        assertEquals(EngineWeeklyField.Ap(21), engine.readWeekly(apCrop, WeeklyCrop.PanelAp).field)
+        // An error code or a throw: the Rust side is unknown, so the whole engine ends for the run.
+        for ((what, unload) in listOf<Pair<String, (FakeNative) -> Int>>(
+            "error code" to { _ -> ScoreWire.CODE_ERROR },
+            "throw" to { _ -> throw UnsatisfiedLinkError("No implementation found for unloadKorean") },
+        )) {
+            val native = FakeNative()
+            val failing = koreanEngine(object : ScoreNative by native {
+                override fun unloadKorean(): Int = unload(native)
+            })
+            assertNull(failing.unavailableReason(WeeklyCrop.KrName), what)
+            failing.endRoute()
+            assertNotNull(failing.koreanUnloadProblem, what)
+            assertFalse(failing.koreanLoaded, what)
+            assertFalse(native.loaded, what)
+            assertTrue(failing.unavailableReason!!.startsWith(RustSupportScoreEngine.READ_FAILED), "$what: ${failing.unavailableReason}")
+            assertEquals(weeklyUnavailable, failing.readWeekly(apCrop, WeeklyCrop.PanelAp).field, what)
+        }
+    }
+
+    @Test fun `only a Korean kind loads the Korean recogniser, once, on the loaded engine`() {
+        val native = FakeNative()
+        val prepared = mutableListOf<String>()
+        val engine = koreanEngine(native, prepared)
+        for (kind in WeeklyCrop.entries.filter { !it.isKorean }) assertNull(engine.unavailableReason(kind), "$kind")
+        assertEquals(EngineWeeklyField.Ap(21), engine.readWeekly(apCrop, WeeklyCrop.PanelAp).field)
+        assertEquals(EngineField.Value(62), engine.read(field).classScore)
+        assertEquals(listOf("library", "load", "readWeekly", "read"), native.work)
+        assertEquals(listOf("model"), prepared)
+        assertFalse(engine.koreanLoaded)
+
+        assertNull(engine.unavailableReason(WeeklyCrop.KrName))
+        assertTrue(engine.koreanLoaded)
+        assertNotNull(engine.koreanLoadMillis)
+        assertEquals(listOf(koreanModel.path), native.koreanPaths)
+        val read = engine.readWeekly(krNameCrop, WeeklyCrop.KrName)
+        assertEquals(EngineWeeklyField.Text, read.field, read.detail)
+        assertNull(engine.unavailableReason(WeeklyCrop.KrSpot))
+        assertEquals(EngineWeeklyField.Text, engine.readWeekly(krNameCrop, WeeklyCrop.KrSpot).field)
+        assertEquals(listOf("model", "korean"), prepared)
+        assertEquals(1, native.work.count { it == "loadKorean" })
+    }
+
+    @Test fun `a Korean read loads the Korean recogniser itself when nothing asked first`() {
+        val native = FakeNative()
+        val engine = koreanEngine(native)
+        assertEquals(EngineWeeklyField.Text, engine.readWeekly(krNameCrop, WeeklyCrop.KrName).field)
+        assertEquals(listOf("library", "load", "loadKorean", "readWeekly"), native.work)
+    }
+
+    @Test fun `the route's end unloads the Korean recogniser and keeps the engine`() {
+        val native = FakeNative()
+        val engine = koreanEngine(native)
+        engine.endRoute()
+        assertEquals(emptyList(), native.work)
+        assertNull(engine.unavailableReason(WeeklyCrop.KrSpot))
+        engine.endRoute()
+        engine.endRoute()
+        assertFalse(engine.koreanLoaded)
+        assertFalse(native.koreanLoaded)
+        assertTrue(native.loaded)
+        assertEquals(EngineWeeklyField.Ap(21), engine.readWeekly(apCrop, WeeklyCrop.PanelAp).field)
+        assertEquals(listOf("library", "load", "loadKorean", "unloadKorean", "readWeekly"), native.work)
+        // A later route of the same run loads it again.
+        assertNull(engine.unavailableReason(WeeklyCrop.KrName))
+        assertEquals(2, native.work.count { it == "loadKorean" })
+    }
+
+    @Test fun `closing the engine drops the Korean recogniser with it`() {
+        val native = FakeNative()
+        val engine = koreanEngine(native)
+        assertNull(engine.unavailableReason(WeeklyCrop.KrName))
+        engine.close()
+        assertFalse(native.loaded)
+        assertFalse(native.koreanLoaded)
+        assertFalse(engine.koreanLoaded)
+        engine.endRoute()
+        assertEquals(RustSupportScoreEngine.CLOSED, engine.unavailableReason(WeeklyCrop.KrName))
+        assertEquals(listOf("library", "load", "loadKorean", "unload"), native.work)
+    }
+
+    @Test fun `a Korean model that cannot be prepared or loaded leaves only the Korean kinds unavailable, for the run`() {
+        for ((what, setUp) in listOf<Pair<String, (FakeNative) -> (() -> File)>>(
+            "missing asset" to { _ -> { throw FileNotFoundException("ocr/korean-ocr-model.properties") } },
+            "load error" to { n -> n.koreanAnswer = "ERR: Translating node #1 \"x\" Unimplemented(Attention)"; { koreanModel } },
+        )) {
+            val native = FakeNative()
+            val prepared = mutableListOf<String>()
+            val engine = koreanEngine(native, prepared, prepareKorean = setUp(native))
+            val why = engine.unavailableReason(WeeklyCrop.KrName)
+            assertNotNull(why, what)
+            assertTrue(
+                why.startsWith(RustSupportScoreEngine.KOREAN_NOT_PREPARED) || why.startsWith("Korean model load failed: ERR: "),
+                "$what: $why",
+            )
+            assertEquals(why, engine.unavailableReason(WeeklyCrop.KrSpot), what)
+            val read = engine.readWeekly(krNameCrop, WeeklyCrop.KrName)
+            assertEquals(weeklyUnavailable, read.field, what)
+            assertEquals(why, read.detail, what)
+            // Nothing else is affected, and nothing is retried.
+            assertNull(engine.unavailableReason, what)
+            assertNull(engine.unavailableReason(WeeklyCrop.Name), what)
+            assertEquals(EngineWeeklyField.Ap(21), engine.readWeekly(apCrop, WeeklyCrop.PanelAp).field, what)
+            assertEquals(1, prepared.count { it == "korean" }, what)
+            assertEquals(1, native.work.count { it == "readWeekly" }, "$what: ${native.work}")
+        }
+    }
+
+    @Test fun `the Korean recogniser never loads on the main thread or after a close`() {
+        val native = FakeNative()
+        val main = koreanEngine(native, mainThread = true)
+        assertNotNull(main.unavailableReason(WeeklyCrop.KrName))
+        assertEquals(emptyList(), native.work)
+        val closed = koreanEngine(FakeNative())
+        closed.close()
+        assertEquals(RustSupportScoreEngine.CLOSED, closed.unavailableReason(WeeklyCrop.KrName))
+    }
+
+    @Test fun `an engine error in a Korean read ends the whole engine for the run`() = withWarnings { warnings ->
+        val native = FakeNative().also { it.koreanReply = WeeklyWireTest.reply(-1, 0, PANIC, status = 1) }
+        val engine = koreanEngine(native)
+        assertEquals(weeklyEngineError, engine.readWeekly(krNameCrop, WeeklyCrop.KrName).field)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, engine.unavailableReason)
+        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, engine.unavailableReason(WeeklyCrop.KrSpot))
+        assertEquals(weeklyUnavailable, engine.readWeekly(apCrop, WeeklyCrop.PanelAp).field)
+        assertEquals(unavailable, engine.read(field).classScore)
+        assertFalse(native.loaded)
+        assertFalse(engine.koreanLoaded)
+        engine.endRoute()
+        assertEquals(listOf("library", "load", "loadKorean", "readWeekly", "unload"), native.work)
+        assertEquals(1, warnings.messages.count { it.contains(PANIC) }, warnings.messages.toString())
+    }
+
     @Test fun `a weekly crop without gray pixels is an engine error for that crop only`() {
         val native = FakeNative()
         val engine = engine(native)
@@ -1017,5 +1255,6 @@ class RustSupportScoreEngineTest {
         val TURNS_NOT_LOADED_REPLY: IntArray = NpTurnsWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
         val BOND_NOT_LOADED_REPLY: IntArray = BondWireTest.reply(-1, -1, 0, "the support-score engine is not loaded", status = 1)
         val WEEKLY_NOT_LOADED_REPLY: IntArray = WeeklyWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
+        val KOREAN_NOT_LOADED_REPLY: IntArray = WeeklyWireTest.reply(-1, 0, "the Korean recogniser is not loaded", status = 1)
     }
 }

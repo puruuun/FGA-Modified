@@ -203,4 +203,16 @@ class SupportScoreEngineBindingTest {
         val packaged = context.assets.list("ocr").orEmpty().contains(model)
         assertEquals(packaged, BuildConfig.NATIVE_READER)
     }
+
+    /** Issue #795: the Korean recogniser goes with the engine, never without it. */
+    @Test fun `the Korean model is packaged exactly when NATIVE_READER is true`() {
+        val pin = Properties().apply { File(System.getProperty("fga.koreanOcrModelPin")!!).inputStream().use { load(it) } }
+        val model = pin.getProperty("file")!!.trim()
+        val assets = context.assets.list("ocr").orEmpty()
+        assertEquals(assets.contains(model), BuildConfig.NATIVE_READER)
+        assertEquals(assets.contains("korean-ocr-model.properties"), BuildConfig.NATIVE_READER)
+        assertEquals("ocr/korean-ocr-model.properties", RustSupportScoreEngine.KOREAN_PIN_ASSET)
+        // OcrModelInstaller empties the folder it installs into of every other file.
+        assertFalse(RustSupportScoreEngine.modelDir(context) == RustSupportScoreEngine.koreanModelDir(context))
+    }
 }

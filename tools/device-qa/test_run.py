@@ -77,6 +77,16 @@ class SummaryTest(unittest.TestCase):
         missing = result("ringProbe", {"test": "ringProbe", "skipped": "libfga_ffi.so is not packaged; build with -Pfga.native=true"})
         self.assertFalse(self.passes([missing], require_native=True))
 
+    def test_engine_memory_stages_are_listed_and_never_fail(self):
+        stages = [{"stage": "beforeEngine", "totalPssKb": 100, "nativePssKb": 10, "nativeHeapAllocatedKb": 5},
+                  {"stage": "koreanReadName", "totalPssKb": 190, "nativePssKb": 90, "nativeHeapAllocatedKb": 80}]
+        results = [{"name": "KR-30-anchored", "passed": True, "actual": {"engineCase": {"memory": stages}}}]
+        with tempfile.TemporaryDirectory() as out:
+            self.assertTrue(run.write_summary({"passed": True, "results": results}, Path(out), "weeklyRoute", "serial", "adb", []))
+            text = (Path(out) / "summary-weeklyRoute.md").read_text(encoding="utf-8")
+        self.assertIn("엔진 메모리", text)
+        self.assertIn("| KR-30-anchored | koreanReadName | 190 | 90 | 80 |", text)
+
     def test_native_crypto_passes_when_everything_ran(self):
         self.assertTrue(self.passes([PING, CRYPTO], require_native=True, require_crypto=True))
 
@@ -123,6 +133,17 @@ class GradleCommandTest(unittest.TestCase):
     def test_model_without_native_stops(self):
         with self.assertRaises(SystemExit):
             self.command(native=False, ocr_model=Path("m.onnx"))
+
+    def test_korean_model_path_is_passed_absolute_and_needs_native(self):
+        self.assertFalse(any(a.startswith("-Pfga.ocr.model.kr") for a in self.command(native=True)))
+        cmd = self.command(native=True, ocr_model=Path("build/m.onnx"), ocr_model_kr=Path("build/k.onnx"))
+        korean = [a for a in cmd if a.startswith("-Pfga.ocr.model.kr=")]
+        self.assertEqual(len(korean), 1)
+        self.assertTrue(Path(korean[0].split("=", 1)[1]).is_absolute())
+        self.assertTrue(korean[0].endswith("k.onnx"))
+        self.assertEqual(len([a for a in cmd if a.startswith("-Pfga.ocr.model=")]), 1)
+        with self.assertRaises(SystemExit):
+            self.command(native=False, ocr_model_kr=Path("k.onnx"))
 
 
 class Completed:

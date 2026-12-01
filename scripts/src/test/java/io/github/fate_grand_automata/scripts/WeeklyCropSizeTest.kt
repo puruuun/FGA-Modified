@@ -49,7 +49,11 @@ class WeeklyCropSizeTest {
             WeeklyCrop.VaultAp to WeeklyVaultAnchor(Location(400, 400)).ap,
             WeeklyCrop.Name to anchor.name,
             WeeklyCrop.Spot to spot,
+            // KR reads the same two bands on the Korean recogniser.
+            WeeklyCrop.KrName to anchor.name,
+            WeeklyCrop.KrSpot to spot,
         )
+        assertThat(regions.map { it.first }.toSet()).isEqualTo(WeeklyCrop.entries.toSet())
         for ((crop, region) in regions) {
             assertThat(listOf(region.width / 2, region.height / 2), "$crop").isEqualTo(table.getValue(name(crop)))
         }

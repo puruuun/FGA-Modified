@@ -16,13 +16,19 @@ SCAN_STRINGS_XML = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 's
 SCAN_LOG_KT = os.path.join(os.path.dirname(__file__), '..', '..', 'scripts', 'src', 'main', 'java', 'io', 'github',
                            'fate_grand_automata', 'scripts', 'supportSelection', 'SupportScoreScanLog.kt')
 MODEL = a.pinned_model()
+KOREAN_MODEL = a.pinned_model(a.KOREAN_PIN)
+KOREAN = [
+    'assets/ocr/' + KOREAN_MODEL,
+    'assets/ocr/' + KOREAN_MODEL[:-len('.onnx')] + '.NOTICE.txt',
+    'assets/ocr/korean-ocr-model.properties',
+]
 ENGINE = [
     'lib/armeabi-v7a/libfga_ffi.so',
     'assets/ocr/' + MODEL,
     'assets/ocr/' + MODEL[:-len('.onnx')] + '.NOTICE.txt',
     'assets/ocr/ocr-model.properties',
     'assets/ocr/THIRD_PARTY_NOTICES.txt',
-]
+] + KOREAN
 ARM64 = 'lib/arm64-v8a/libfga_ffi.so'
 
 
@@ -259,7 +265,7 @@ class ApkCheckTest(unittest.TestCase):
     def test_missing_notices_or_model_fails(self):
         for left_out in ('assets/ocr/THIRD_PARTY_NOTICES.txt', 'assets/ocr/' + MODEL,
                          'assets/ocr/' + MODEL[:-len('.onnx')] + '.NOTICE.txt',
-                         'assets/ocr/ocr-model.properties'):
+                         'assets/ocr/ocr-model.properties') + tuple(KOREAN):
             apk = self.apk('x.apk', BASE + [e for e in ENGINE if e != left_out], arm64=elf([0x4000]), scan=True)
             code, out = self.run_cli('beta', apk)
             self.assertEqual(code, 1, left_out)
@@ -336,6 +342,17 @@ class ApkCheckTest(unittest.TestCase):
                 a.read_entry_list(bad)
         with self.assertRaises(ValueError):
             a.expand_entries(['x'], ['a/{other}'], 'm.onnx')
+        self.assertEqual(a.expand_entries(['x'], ['a/{korean_model}', 'a/{korean_model_stem}.N'], 'm.onnx', 'k.onnx'),
+                         ['a/k.onnx', 'a/k.N'])
+        # A Korean placeholder without a Korean model is unknown, never left in an entry name.
+        with self.assertRaises(ValueError):
+            a.expand_entries(['x'], ['a/{korean_model}'], 'm.onnx')
+
+    def test_the_korean_model_is_pinned_and_required(self):
+        self.assertEqual(KOREAN_MODEL, 'korean_PP-OCRv5_rec_mobile.onnx')
+        self.assertNotEqual(KOREAN_MODEL, MODEL)
+        for entry in KOREAN:
+            self.assertIn(entry, a.required_entries(MODEL))
 
     def test_unreadable_entry_list_fails_the_cli(self):
         missing = os.path.join(self.tmp.name, 'no-list.txt')

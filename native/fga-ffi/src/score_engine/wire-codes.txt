@@ -87,3 +87,5 @@ weekly_crop panel_ap 0
 weekly_crop vault_ap 1
 weekly_crop name 2
 weekly_crop spot 3
+weekly_crop kr_name 4
+weekly_crop kr_spot 5

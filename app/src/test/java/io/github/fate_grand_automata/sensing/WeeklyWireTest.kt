@@ -43,7 +43,12 @@ class WeeklyWireTest {
     )
 
     private val ap = listOf(WeeklyCrop.PanelAp, WeeklyCrop.VaultAp)
-    private val text = listOf(WeeklyCrop.Name, WeeklyCrop.Spot)
+    private val text = listOf(WeeklyCrop.Name, WeeklyCrop.Spot, WeeklyCrop.KrName, WeeklyCrop.KrSpot)
+
+    @Test fun `every crop kind is an AP kind or a text kind`() {
+        assertEquals(WeeklyCrop.entries.toSet(), (ap + text).toSet())
+        assertEquals(ap.size + text.size, WeeklyCrop.entries.size)
+    }
 
     @Test fun `the golden replies decode`() {
         for (kind in ap) {
