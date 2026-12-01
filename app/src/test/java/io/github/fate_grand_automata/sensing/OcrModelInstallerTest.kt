@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class OcrModelInstallerTest {
@@ -101,5 +102,26 @@ class OcrModelInstallerTest {
         for (bad in listOf("file=a.onnx\nsha256=xyz\nsize=1", "file=../a.onnx\nsha256=${pin.sha256}\nsize=1", "file=a.onnx\nsha256=${pin.sha256}\nsize=0", "sha256=${pin.sha256}\nsize=1")) {
             assertFailsWith<IOException>(bad) { OcrModelPin.parse(bad.byteInputStream()) }
         }
+    }
+
+    /** Issue #795: the owner's decision of 2026-12-01 pins this file, URL host and hash. */
+    @Test fun `the Korean pin file parses to the decided model`() {
+        val file = File(System.getProperty("fga.koreanOcrModelPin")!!)
+        val parsed = OcrModelPin.parse(file.inputStream())
+        assertEquals(OcrModelPin("korean_PP-OCRv5_rec_mobile.onnx", "cd6e2ea50f6943ca7271eb8c56a877a5a90720b7047fe9c41a2e541a25773c9b", 13488748), parsed)
+        assertNotEquals(OcrModelInstaller.fileName(parsed), OcrModelInstaller.fileName(OcrModelPin.parse(File(System.getProperty("fga.ocrModelPin")!!).inputStream())))
+    }
+
+    @Test fun `the two models install into folders of their own and keep each other`() {
+        val main = File(dir, "ocr-model")
+        val korean = File(dir, "ocr-model-kr")
+        val koreanPin = OcrModelPin("k.onnx", sha256(model), model.size.toLong())
+        val first = OcrModelInstaller.install(pin, main, asset(model))
+        val second = OcrModelInstaller.install(koreanPin, korean, asset(model))
+        // A later load of either model leaves the other's copy alone.
+        OcrModelInstaller.install(pin, main, asset(model))
+        assertTrue(second.isFile)
+        OcrModelInstaller.install(koreanPin, korean, asset(model))
+        assertTrue(first.isFile)
     }
 }

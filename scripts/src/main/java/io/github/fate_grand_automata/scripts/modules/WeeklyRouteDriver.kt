@@ -100,7 +100,12 @@ class WeeklyRouteDriver @Inject constructor(
         messages.log(ScriptLog.WeeklyRoute(if (session.run?.probe == true) "mode=probe $message" else message))
     }
 
+    /**
+     * The route's end, every way it ends (AutoWeeklyRoute calls it in its `finally`): also unloads the Korean
+     * recogniser a KR route loaded for its names and spots (issue #795), first, so a failure below cannot keep it.
+     */
     override fun close() {
+        reader.endRoute()
         diagnostics.flushMapLog()
         banners.values.forEach { it?.close() }
         banners.clear()

@@ -1,0 +1,22 @@
+# KR weekly route name and spot ribbon crops (issue #795), for the Korean recogniser's model test
+# (native/fga-ffi/tests/weekly_korean_model.rs). Cut at 720p from the owner's MuMu captures of
+# 2026-11-30 (1280x720, the topmost free quest panel) where the app cuts them: the ink bounds inside
+# QuestPanelAnchor.name and QuestPanelLocations.enlargedSpotName, gray. Only the name band and the
+# ribbon are kept; the captures themselves are not committed. One line per crop: file, kind, truth
+# (the catalogue spelling, NFKC, spaces removed), tab-separated.
+name-01.png	kr_name	집터
+name-02.png	kr_name	태고의숲
+name-03.png	kr_name	고대의항구
+name-04.png	kr_name	방황하는유령선
+name-05.png	kr_name	치유의우물
+name-06.png	kr_name	윅스아일랜드
+name-07.png	kr_name	무정한잔영
+name-08.png	kr_name	어머니인바다
+spot-01.png	kr_spot	미확인좌표X-A
+spot-02.png	kr_spot	쥐라
+spot-03.png	kr_spot	마실리아
+spot-04.png	kr_spot	폭풍우의해역
+spot-05.png	kr_spot	클러큰웰
+spot-06.png	kr_spot	알렉산드리아
+spot-07.png	kr_spot	서쪽마을옛터
+spot-08.png	kr_spot	관측소

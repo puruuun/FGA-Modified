@@ -9,14 +9,20 @@
 //! what they do with the recogniser's text. The slot holds the recogniser, not a reader, so a
 //! second reader needs no second load and no second object.
 //!
+//! The one exception is the Korean recogniser of issue #795: PP-OCRv6 has no Hangul, so a KR
+//! weekly route loads a second model for its quest name and spot crops ([`load_korean`]) into the
+//! same engine object, and unloads it when the route ends ([`unload_korean`]). It lives inside the
+//! loaded engine, under the same lock, so it can only be loaded while the engine is, it goes with
+//! the engine on `unload` and after a panic, and no other read ever runs on it.
+//!
 //! Slot rule: the engine sits in its own static, not in the probes' recogniser slot. A probe load,
 //! read or unload never touches it, and a product load or unload never touches the probes. A
-//! second load while one is loaded is refused and keeps the loaded engine, so two models never
+//! second load while one is loaded is refused and keeps the loaded engine, so two engines never
 //! sit in memory together and nobody's engine is swapped under them; the owner unloads first.
 //!
-//! The slot holds a [`ScoreModel`], the real one being the PP-OCRv6 recogniser; the trait exists so
-//! that host tests (the `test-hooks` feature) can put a marker engine into the slot without a model
-//! file, which CI does not have.
+//! The slot holds a [`ScoreModel`], the real one being [`Engine`] with the PP-OCRv6 recogniser; the
+//! trait exists so that host tests (the `test-hooks` feature) can put a marker engine into the slot
+//! without a model file, which CI does not have.
 //!
 //! A call that panics while it holds the engine lock answers with an error like any other failure,
 //! and the model it was using is dropped: the next call finds the slot empty (see
@@ -38,7 +44,7 @@ use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::Instant;
 
 use fga_sensing::Recognizer;
-use fga_sensing::backend::{TractBackend, TractSettings};
+use fga_sensing::backend::{Backend, TractBackend, TractSettings};
 use fga_sensing::image::GrayImage;
 use fga_sensing::readers::bond::{self, BondConfig, BondRead};
 use fga_sensing::readers::np_level::{self, CROP_BOUNDS, NpLevel, NpLevelConfig};
@@ -55,40 +61,109 @@ use crate::guard::{catch_panic, lock_slot, recover_slot, run_guarded};
 /// `ScoreConfig`, one NP level suffix crop with the default `NpLevelConfig`, one skill level
 /// crop of a given kind with the default `SkillLevelConfig` and one NP type change banner turns
 /// crop with the default `NpTurnsConfig`, one bond crop of a given kind with the default
-/// `BondConfig` and one weekly route crop of a given kind with the default `WeeklyConfig`.
+/// `BondConfig` and one weekly route crop of a given kind with the default `WeeklyConfig`, and
+/// that can hold the Korean recogniser of the KR weekly crops.
 pub trait ScoreModel: Send {
     fn read(&mut self, crop: &GrayImage) -> Result<SupportScore, String>;
     fn read_np_level(&mut self, crop: &GrayImage) -> Result<NpLevel, String>;
     fn read_skill_level(&mut self, crop: &GrayImage, kind: Crop) -> Result<SkillLevel, String>;
     fn read_np_turns(&mut self, crop: &GrayImage) -> Result<NpTurns, String>;
     fn read_bond(&mut self, crop: &GrayImage, kind: bond::Crop) -> Result<BondRead, String>;
+    /// A Korean kind ([`weekly::Crop::is_korean`]) is read by the Korean recogniser, and is an
+    /// error ([`KOREAN_NOT_LOADED`]) while none is loaded; every other kind by the engine's own.
     fn read_weekly(&mut self, crop: &GrayImage, kind: weekly::Crop) -> Result<WeeklyRead, String>;
+
+    /// Loads the Korean recogniser from `path`; refused ([`KOREAN_ALREADY_LOADED`]) while one is
+    /// loaded. The tests' marker engines that do not need it keep this default.
+    fn load_korean(&mut self, _path: &Path) -> Result<(), String> {
+        Err(NO_KOREAN.to_owned())
+    }
+
+    /// Drops the Korean recogniser; whether there was one.
+    fn unload_korean(&mut self) -> bool {
+        false
+    }
 }
 
-impl ScoreModel for Recognizer<TractBackend> {
+/// The product engine: the PP-OCRv6 recogniser every read uses, and the Korean recogniser that a
+/// KR weekly route loads for its name and spot crops and unloads when the route ends. The two
+/// share nothing (tract builds a model and its plan per file), so every read of a kind that is not
+/// Korean runs on exactly the recogniser it runs on without the Korean one. Generic over the
+/// backend and the Korean loader so the routing is tested without model files.
+pub struct Engine<B> {
+    main: Recognizer<B>,
+    korean: Option<Recognizer<B>>,
+    korean_loader: fn(&Path) -> Result<Recognizer<B>, String>,
+}
+
+impl<B: Backend> Engine<B> {
+    pub fn new(
+        main: Recognizer<B>,
+        korean_loader: fn(&Path) -> Result<Recognizer<B>, String>,
+    ) -> Self {
+        Self {
+            main,
+            korean: None,
+            korean_loader,
+        }
+    }
+
+    pub fn has_korean(&self) -> bool {
+        self.korean.is_some()
+    }
+}
+
+/// The tract recogniser at [`settings`]: the engine's model and the Korean one alike.
+fn tract_recognizer(path: &Path) -> Result<Recognizer<TractBackend>, String> {
+    let backend = TractBackend::load_file_with(path, settings()).map_err(|e| e.to_string())?;
+    Recognizer::new(backend).map_err(|e| e.to_string())
+}
+
+impl<B: Backend + Send> ScoreModel for Engine<B> {
     fn read(&mut self, crop: &GrayImage) -> Result<SupportScore, String> {
-        read_with(self, &ScoreConfig::default(), crop).map_err(|e| e.to_string())
+        read_with(&mut self.main, &ScoreConfig::default(), crop).map_err(|e| e.to_string())
     }
 
     fn read_np_level(&mut self, crop: &GrayImage) -> Result<NpLevel, String> {
-        np_level::read_with(self, &NpLevelConfig::default(), crop).map_err(|e| e.to_string())
+        np_level::read_with(&mut self.main, &NpLevelConfig::default(), crop)
+            .map_err(|e| e.to_string())
     }
 
     fn read_skill_level(&mut self, crop: &GrayImage, kind: Crop) -> Result<SkillLevel, String> {
-        skill_level::read_with(self, kind, &SkillLevelConfig::default(), crop)
+        skill_level::read_with(&mut self.main, kind, &SkillLevelConfig::default(), crop)
             .map_err(|e| e.to_string())
     }
 
     fn read_np_turns(&mut self, crop: &GrayImage) -> Result<NpTurns, String> {
-        np_turns::read_with(self, &NpTurnsConfig::default(), crop).map_err(|e| e.to_string())
+        np_turns::read_with(&mut self.main, &NpTurnsConfig::default(), crop)
+            .map_err(|e| e.to_string())
     }
 
     fn read_bond(&mut self, crop: &GrayImage, kind: bond::Crop) -> Result<BondRead, String> {
-        bond::read_with(self, kind, &BondConfig::default(), crop).map_err(|e| e.to_string())
+        bond::read_with(&mut self.main, kind, &BondConfig::default(), crop)
+            .map_err(|e| e.to_string())
     }
 
     fn read_weekly(&mut self, crop: &GrayImage, kind: weekly::Crop) -> Result<WeeklyRead, String> {
-        weekly::read_with(self, kind, &WeeklyConfig::default(), crop).map_err(|e| e.to_string())
+        let recognizer = if kind.is_korean() {
+            self.korean.as_mut().ok_or(KOREAN_NOT_LOADED)?
+        } else {
+            &mut self.main
+        };
+        weekly::read_with(recognizer, kind, &WeeklyConfig::default(), crop)
+            .map_err(|e| e.to_string())
+    }
+
+    fn load_korean(&mut self, path: &Path) -> Result<(), String> {
+        if self.korean.is_some() {
+            return Err(KOREAN_ALREADY_LOADED.to_owned());
+        }
+        self.korean = Some((self.korean_loader)(path)?);
+        Ok(())
+    }
+
+    fn unload_korean(&mut self) -> bool {
+        self.korean.take().is_some()
     }
 }
 
@@ -99,6 +174,11 @@ static ENGINE: Mutex<Slot> = Mutex::new(None);
 pub const NOT_LOADED: &str = "the support-score engine is not loaded";
 pub const ALREADY_LOADED: &str =
     "the support-score engine is already loaded; unload it before loading again";
+pub const KOREAN_NOT_LOADED: &str = "the Korean recogniser is not loaded";
+pub const KOREAN_ALREADY_LOADED: &str =
+    "the Korean recogniser is already loaded; unload it before loading again";
+/// What a [`ScoreModel`] that cannot hold a Korean recogniser answers (the tests' marker engines).
+pub const NO_KOREAN: &str = "this engine has no Korean recogniser";
 
 /// `unload` and `isLoaded` answer with these; anything else is an error on the Kotlin side.
 pub const CODE_NO: i32 = 0;
@@ -166,16 +246,34 @@ pub fn load(model_path: &str) -> Result<String, String> {
         return Err(ALREADY_LOADED.to_owned());
     }
     let started = Instant::now();
-    let backend = TractBackend::load_file_with(Path::new(model_path), settings())
-        .map_err(|e| e.to_string())?;
-    *slot = Some(Box::new(
-        Recognizer::new(backend).map_err(|e| e.to_string())?,
-    ));
+    let main = tract_recognizer(Path::new(model_path))?;
+    *slot = Some(Box::new(Engine::new(main, tract_recognizer)));
     Ok(started.elapsed().as_millis().to_string())
 }
 
+/// Drops the engine, a Korean recogniser in it included.
 pub fn unload() -> Result<bool, String> {
     Ok(engine().take().is_some())
+}
+
+/// Loads the Korean recogniser at `model_path` into the loaded engine (issue #795), with the tract
+/// backend at [`settings`]. Refused while the engine is not loaded ([`NOT_LOADED`]) and while a
+/// Korean recogniser is ([`KOREAN_ALREADY_LOADED`]); a failed load leaves the engine as it was.
+/// Returns the load time in milliseconds.
+pub fn load_korean(model_path: &str) -> Result<String, String> {
+    let mut slot = engine();
+    let loaded = slot.as_mut().ok_or(NOT_LOADED)?;
+    let started = Instant::now();
+    loaded.load_korean(Path::new(model_path))?;
+    Ok(started.elapsed().as_millis().to_string())
+}
+
+/// Drops the Korean recogniser and keeps the engine; whether there was one (none while nothing is
+/// loaded).
+pub fn unload_korean() -> Result<bool, String> {
+    Ok(engine()
+        .as_mut()
+        .is_some_and(|loaded| loaded.unload_korean()))
 }
 
 /// `Some(filled)`, or `None` when another call holds the lock. It never waits: Kotlin polls it
@@ -401,6 +499,17 @@ where
 
 pub fn unload_entry() -> i32 {
     code(catch_panic(unload))
+}
+
+pub fn load_korean_entry<F>(fetch_path: F) -> String
+where
+    F: FnOnce() -> Result<String, String>,
+{
+    run_guarded(|| load_korean(&fetch_path()?))
+}
+
+pub fn unload_korean_entry() -> i32 {
+    code(catch_panic(unload_korean))
 }
 
 pub fn is_loaded_entry() -> i32 {
@@ -877,7 +986,7 @@ mod tests {
 
     #[test]
     fn an_unknown_weekly_crop_is_an_error_without_touching_the_pixels() {
-        for code in [-1, 4, i32::MAX] {
+        for code in [-1, 6, i32::MAX] {
             let reply = read_weekly_entry(|_| panic!("fetched for crop {code}"), code, 50, 38);
             assert_eq!(
                 &reply[..2],
@@ -953,6 +1062,188 @@ mod tests {
         let reply = read_weekly_entry(|_| panic!("boom in weekly fetch"), 3, 120, 21);
         assert_eq!(&reply[..2], &[weekly_wire::MAGIC, wire::STATUS_ERROR]);
         assert_eq!(weekly_text_of(&reply), "panic: boom in weekly fetch");
+    }
+
+    /// A backend that reads every crop as `text`, one character per two output steps at 0.99, so
+    /// the engine's recogniser and the Korean one answer differently on the same crop.
+    struct Fixed {
+        characters: fga_sensing::charset::CharacterList,
+        text: &'static str,
+    }
+
+    impl Fixed {
+        fn recognizer(text: &'static str) -> Recognizer<Fixed> {
+            let characters = fga_sensing::charset::CharacterList::from_metadata(
+                "0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n+\n/\n(\n)\n,\nL\nv\n.\nの\n가",
+            )
+            .unwrap();
+            Recognizer::new(Fixed { characters, text }).unwrap()
+        }
+    }
+
+    impl Backend for Fixed {
+        fn load_file(_: &Path) -> Result<Self, fga_sensing::Error> {
+            unreachable!("built by Fixed::recognizer")
+        }
+
+        fn load_bytes(_: &[u8]) -> Result<Self, fga_sensing::Error> {
+            unreachable!("built by Fixed::recognizer")
+        }
+
+        fn run(
+            &mut self,
+            input: &fga_sensing::preprocess::InputTensor,
+        ) -> Result<fga_sensing::ctc::Probabilities, fga_sensing::Error> {
+            let steps = input.width() / 8;
+            let classes = self.characters.class_count();
+            let mut data = vec![0.0f32; steps * classes];
+            let symbols: Vec<char> = self.text.chars().collect();
+            for step in 0..steps {
+                let row = &mut data[step * classes..(step + 1) * classes];
+                match (step % 2, symbols.get(step / 2)) {
+                    (0, Some(&c)) => {
+                        row.fill(0.01 / (classes - 1) as f32);
+                        row[self.characters.classes_of(c)[0]] = 0.99;
+                    }
+                    _ => row[0] = 1.0,
+                }
+            }
+            fga_sensing::ctc::Probabilities::new(steps, classes, data)
+        }
+
+        fn characters(&self) -> &fga_sensing::charset::CharacterList {
+            &self.characters
+        }
+    }
+
+    fn korean_loader(_: &Path) -> Result<Recognizer<Fixed>, String> {
+        Ok(Fixed::recognizer("가가"))
+    }
+
+    fn broken_loader(_: &Path) -> Result<Recognizer<Fixed>, String> {
+        Err("broken Korean model".to_owned())
+    }
+
+    fn textured(width: usize, height: usize) -> GrayImage {
+        let pixels = (0..width * height)
+            .map(|i| 100 + ((i % width) * 7 + (i / width) * 13) as u8 % 50)
+            .collect();
+        GrayImage::new(width, height, pixels).unwrap()
+    }
+
+    /// Every read of the engine that is not a Korean kind, as text, so two runs compare whole.
+    fn other_reads(engine: &mut Engine<Fixed>) -> Vec<String> {
+        let mut out = vec![
+            format!("{:?}", engine.read(&textured(60, 30))),
+            format!("{:?}", engine.read_np_level(&textured(52, 28))),
+            format!(
+                "{:?}",
+                engine.read_skill_level(&textured(52, 60), Crop::SkillCurrent)
+            ),
+            format!("{:?}", engine.read_np_turns(&textured(13, 17))),
+            format!(
+                "{:?}",
+                engine.read_bond(&textured(215, 38), bond::Crop::Gain)
+            ),
+        ];
+        for kind in weekly::Crop::ALL.into_iter().filter(|k| !k.is_korean()) {
+            let (w, h) = kind.size();
+            out.push(format!("{:?}", engine.read_weekly(&textured(w, h), kind)));
+        }
+        out
+    }
+
+    fn weekly_text(engine: &mut Engine<Fixed>, kind: weekly::Crop) -> Result<String, String> {
+        let (w, h) = kind.size();
+        engine
+            .read_weekly(&textured(w, h), kind)
+            .map(|read| read.observation.text)
+    }
+
+    #[test]
+    fn korean_kinds_read_on_the_korean_recogniser_only_while_it_is_loaded() {
+        let mut engine = Engine::new(Fixed::recognizer("の21"), korean_loader);
+        let before = other_reads(&mut engine);
+        for kind in [weekly::Crop::KrName, weekly::Crop::KrSpot] {
+            assert_eq!(
+                weekly_text(&mut engine, kind),
+                Err(KOREAN_NOT_LOADED.to_owned())
+            );
+        }
+
+        assert_eq!(engine.load_korean(Path::new("kr.onnx")), Ok(()));
+        assert!(engine.has_korean());
+        for kind in [weekly::Crop::KrName, weekly::Crop::KrSpot] {
+            assert_eq!(weekly_text(&mut engine, kind), Ok("가가".to_owned()));
+        }
+        assert_eq!(
+            weekly_text(&mut engine, weekly::Crop::Name),
+            Ok("の21".to_owned())
+        );
+        // Every other read gives exactly what it gave without the Korean recogniser.
+        assert_eq!(other_reads(&mut engine), before);
+
+        assert_eq!(
+            engine.load_korean(Path::new("kr.onnx")),
+            Err(KOREAN_ALREADY_LOADED.to_owned())
+        );
+        assert!(engine.has_korean());
+
+        assert!(engine.unload_korean());
+        assert!(!engine.unload_korean());
+        assert_eq!(
+            weekly_text(&mut engine, weekly::Crop::KrName),
+            Err(KOREAN_NOT_LOADED.to_owned())
+        );
+        assert_eq!(other_reads(&mut engine), before);
+        // A route that comes again in the same engine loads it again.
+        assert_eq!(engine.load_korean(Path::new("kr.onnx")), Ok(()));
+        assert_eq!(
+            weekly_text(&mut engine, weekly::Crop::KrSpot),
+            Ok("가가".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_failed_korean_load_leaves_the_engine_as_it_was() {
+        let mut engine = Engine::new(Fixed::recognizer("の21"), broken_loader);
+        let before = other_reads(&mut engine);
+        assert_eq!(
+            engine.load_korean(Path::new("kr.onnx")),
+            Err("broken Korean model".to_owned())
+        );
+        assert!(!engine.has_korean());
+        assert_eq!(
+            weekly_text(&mut engine, weekly::Crop::KrName),
+            Err(KOREAN_NOT_LOADED.to_owned())
+        );
+        assert_eq!(other_reads(&mut engine), before);
+    }
+
+    #[test]
+    fn the_korean_calls_need_a_loaded_engine() {
+        let _slot = slot_test();
+        assert_eq!(
+            load_korean_entry(|| Ok("no/such/korean.onnx".to_owned())),
+            format!("ERR: {NOT_LOADED}")
+        );
+        assert_eq!(unload_korean_entry(), CODE_NO);
+        let reply = read_weekly_entry(
+            |n| Ok(vec![0; n]),
+            weekly_wire::crop_code(weekly::Crop::KrName),
+            120,
+            21,
+        );
+        assert_eq!(&reply[..2], &[weekly_wire::MAGIC, wire::STATUS_ERROR]);
+        assert_eq!(weekly_text_of(&reply), NOT_LOADED);
+    }
+
+    #[test]
+    fn a_panic_while_fetching_the_korean_path_is_an_error() {
+        assert_eq!(
+            load_korean_entry(|| panic!("boom in the path")),
+            "ERR: panic: boom in the path"
+        );
     }
 
     #[test]

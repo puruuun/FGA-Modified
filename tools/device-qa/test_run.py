@@ -124,6 +124,17 @@ class GradleCommandTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.command(native=False, ocr_model=Path("m.onnx"))
 
+    def test_korean_model_path_is_passed_absolute_and_needs_native(self):
+        self.assertFalse(any(a.startswith("-Pfga.ocr.model.kr") for a in self.command(native=True)))
+        cmd = self.command(native=True, ocr_model=Path("build/m.onnx"), ocr_model_kr=Path("build/k.onnx"))
+        korean = [a for a in cmd if a.startswith("-Pfga.ocr.model.kr=")]
+        self.assertEqual(len(korean), 1)
+        self.assertTrue(Path(korean[0].split("=", 1)[1]).is_absolute())
+        self.assertTrue(korean[0].endswith("k.onnx"))
+        self.assertEqual(len([a for a in cmd if a.startswith("-Pfga.ocr.model=")]), 1)
+        with self.assertRaises(SystemExit):
+            self.command(native=False, ocr_model_kr=Path("k.onnx"))
+
 
 class Completed:
     def __init__(self, returncode=0, stdout="", stderr=""):

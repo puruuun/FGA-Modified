@@ -275,6 +275,9 @@ class EngineApkJobTest(unittest.TestCase):
             self.assertIn('-PfgaDebugSigning=true', args)
             self.assertIn(model, runs[0])
             self.assertIn('MODEL_FILE: ${{ steps.model.outputs.file }}', steps[i])
+            # Issue #795: the Korean recogniser's model, packaged beside the first.
+            self.assertIn('"-Pfga.ocr.model.kr=$HOME/fga-ocr-model/$KR_MODEL_FILE"', runs[0])
+            self.assertIn('KR_MODEL_FILE: ${{ steps.model.outputs.kr_file }}', steps[i])
         self.assertIn('-Pfga.native=true', re.findall(r'run: (\./gradlew .*)', steps[stable_build])[0].split())
         self.assertNotIn('fga.native', steps[beta_build])
 

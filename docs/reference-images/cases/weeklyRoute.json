@@ -951,7 +951,8 @@
         "name": "피가끓어오르는광연"
       },
       "engineRequired": [
-        "ap"
+        "ap",
+        "name"
       ]
     },
     {

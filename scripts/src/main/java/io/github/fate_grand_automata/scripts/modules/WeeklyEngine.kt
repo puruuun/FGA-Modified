@@ -20,15 +20,30 @@ enum class WeeklyCrop(val code: Int) {
 
     /** The JP enlarged spot ribbon: the ink bounds inside `QuestPanelLocations.enlargedSpotName`. */
     Spot(3),
+
+    /** A KR free quest panel's name, cut as [Name]; read by the Korean recogniser (issue #795). */
+    KrName(4),
+
+    /** The KR enlarged spot ribbon, cut as [Spot]; read by the Korean recogniser. */
+    KrSpot(5),
+    ;
+
+    /** Read by the Korean recogniser, which the engine loads only for these (Rust `Crop::is_korean`). */
+    val isKorean: Boolean get() = this == KrName || this == KrSpot
 }
 
 /**
  * The Rust reader of the weekly route's quest list. [QuestPanelReader] and [WeeklyVaultReader] ask it first for each
- * AP crop, and on JP for the quest name and the spot ribbon, and read that crop with Tesseract exactly as before
- * whenever it gives no answer (design 0026, D-1: one reader answers a crop, the two are never mixed). AP comes back
- * decided; a name or spot comes back as text, which [QuestPanelMatch.engineCatalogueMatch] maps onto the catalogue.
- * It is the support-score engine's loaded model: the Rust implementation is the same object as the run's support
- * score engine, so it loads, fails and closes with it. Builds without the engine bind [NoWeeklyEngine].
+ * AP crop, and on JP and KR for the quest name and the spot ribbon, and read that crop with Tesseract exactly as
+ * before whenever it gives no answer (design 0026, D-1: one reader answers a crop, the two are never mixed). AP comes
+ * back decided; a name or spot comes back as text, which [QuestPanelMatch.engineCatalogueMatch] maps onto the
+ * catalogue. It is the support-score engine's loaded model: the Rust implementation is the same object as the run's
+ * support score engine, so it loads, fails and closes with it. Builds without the engine bind [NoWeeklyEngine].
+ *
+ * The KR name and spot kinds ([WeeklyCrop.isKorean]) need a second model, the Korean recogniser (issue #795): the
+ * engine loads it at the first [unavailableReason] or [readWeekly] of such a kind, keeps it until [endRoute], and
+ * never loads it for any other kind. When it cannot load, those kinds are unavailable for the run and every other
+ * kind is not affected.
  *
  * None of its members throws, short of errors that leave the virtual machine unusable. The first
  * [unavailableReason] or [readWeekly] loads the engine, so neither may run on the main thread.
@@ -40,8 +55,17 @@ interface WeeklyEngine {
     /** How long the first load took, null before it ran. For the log. */
     val loadTime: Duration?
 
+    /**
+     * Why the engine cannot read [kind], or null when it can: [unavailableReason], and for a Korean kind also the
+     * Korean recogniser's, which the first such ask loads.
+     */
+    fun unavailableReason(kind: WeeklyCrop): String? = unavailableReason
+
     /** [crop] is the gray 720p crop of [kind], as the app cuts it. */
     fun readWeekly(crop: Pattern, kind: WeeklyCrop): EngineWeekly
+
+    /** The weekly route ended: unloads the Korean recogniser if it was loaded. The engine itself stays for the run. */
+    fun endRoute() = Unit
 }
 
 /** The binding of every build that has no engine. */
@@ -65,7 +89,7 @@ enum class EngineWeeklyUnknownReason {
     /** The engine answered something malformed, or failed while reading. */
     EngineError,
 
-    /** No engine: not in this build, not packaged, its model missing, or it did not load. */
+    /** No engine: not in this build, not packaged, its model missing, or it (or the Korean recogniser) did not load. */
     Unavailable,
 }
 

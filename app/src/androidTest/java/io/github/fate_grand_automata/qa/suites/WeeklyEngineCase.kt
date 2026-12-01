@@ -22,8 +22,10 @@ import org.json.JSONObject
  * each read whether the reader used its answer. [finish] then checks, on an engine build: the flag provider matches
  * the model the APK packages, the provider gave an engine, the engine did not fail to load (whatever the case
  * requires) and loaded when anything was read, no engine AP differs from the expected AP when the view gives one, and
- * every crop kind in `required` was answered by the engine itself. Without the engine in the build it reports
- * `not in this build`. The views close it with [close] whatever happens.
+ * every crop kind in `required` was answered by the engine itself, and (issue #795) the Korean recogniser loaded
+ * exactly when a KR name or spot was read, did not fail, and was unloaded by the route's end with the engine still
+ * there. Without the engine in the build it reports `not in this build`. The views close it with [close] whatever
+ * happens.
  */
 internal class WeeklyEngineCase(private val api: FixtureApi) {
     private class Recording(private val inner: WeeklyEngine) : WeeklyEngine by inner {
@@ -103,6 +105,32 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
         for (kind in required) {
             if (!requiredMet(kind)) problems += "the engine did not answer $kind"
         }
+        (scoreEngine as? RustSupportScoreEngine)?.let { problems += finishKorean(it, recording, required, report) }
+        return problems
+    }
+
+    /**
+     * Issue #795: the Korean recogniser loads for a KR name or spot read and for nothing else, and the route's end
+     * ([WeeklyEngine.endRoute], what `WeeklyRouteDriver.close` calls) unloads it while the engine stays.
+     */
+    private fun finishKorean(rust: RustSupportScoreEngine, recording: Recording, required: Set<WeeklyCrop>, report: JSONObject): List<String> {
+        val problems = mutableListOf<String>()
+        val koreanRead = recording.reads.any { it.first.isKorean }
+        report.put("koreanLoadMs", rust.koreanLoadMillis ?: JSONObject.NULL)
+        rust.koreanFailure?.let {
+            report.put("koreanFailure", it)
+            problems += "the Korean recogniser failed to load: $it"
+        }
+        if (!koreanRead && required.none { it.isKorean }) {
+            if (rust.koreanLoadMillis != null) problems += "the Korean recogniser loaded without a KR name or spot read"
+            return problems
+        }
+        if (rust.koreanLoadMillis == null) problems += "the Korean recogniser never loaded"
+        recording.endRoute()
+        val after = if (rust.koreanLoaded) "loaded" else "unloaded"
+        report.put("koreanAfterRouteEnd", after)
+        if (after == "loaded") problems += "the Korean recogniser stayed loaded after the route's end"
+        if (rust.unavailableReason != null) problems += "the engine is unavailable after the route's end: ${rust.unavailableReason}"
         return problems
     }
 }

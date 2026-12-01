@@ -1,7 +1,8 @@
 //! The weekly route reader: from a gray crop of the quest list (720p) to an AP cost, or to the text
 //! of a quest name or spot ribbon, or to "unknown" with a reason. It reads the AP of a free quest
-//! panel and of a Chaldea Gate vault panel, and the JP quest name band and the enlarged spot ribbon
-//! as the app cuts them.
+//! panel and of a Chaldea Gate vault panel, and the quest name band and the enlarged spot ribbon as
+//! the app cuts them: JP on the engine's own recogniser, KR on the Korean recogniser the engine
+//! loads for a KR weekly route ([`Crop::is_korean`]; issue #795).
 //!
 //! AP is decided here, with the other readers' bar: never a wrong number. A name or a spot is only
 //! read here: the text and its confidences go back to the app, which maps them onto its catalogue
@@ -29,10 +30,21 @@ pub enum Crop {
     /// The JP enlarged spot ribbon, the ink bounds inside `QuestPanelLocations.enlargedSpotName`
     /// (700x64 at 1440p).
     Spot,
+    /// A KR free quest panel's name, cut as [`Crop::Name`]; read by the Korean recogniser.
+    KrName,
+    /// The KR enlarged spot ribbon, cut as [`Crop::Spot`]; read by the Korean recogniser.
+    KrSpot,
 }
 
 impl Crop {
-    pub const ALL: [Crop; 4] = [Crop::PanelAp, Crop::VaultAp, Crop::Name, Crop::Spot];
+    pub const ALL: [Crop; 6] = [
+        Crop::PanelAp,
+        Crop::VaultAp,
+        Crop::Name,
+        Crop::Spot,
+        Crop::KrName,
+        Crop::KrSpot,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -40,11 +52,19 @@ impl Crop {
             Crop::VaultAp => "vault_ap",
             Crop::Name => "name",
             Crop::Spot => "spot",
+            Crop::KrName => "kr_name",
+            Crop::KrSpot => "kr_spot",
         }
     }
 
     pub fn is_ap(self) -> bool {
         matches!(self, Crop::PanelAp | Crop::VaultAp)
+    }
+
+    /// Read by the Korean recogniser, not by the engine's PP-OCRv6 one: PP-OCRv6 has no Hangul.
+    /// The reading itself is the same as for the JP kind it mirrors.
+    pub fn is_korean(self) -> bool {
+        matches!(self, Crop::KrName | Crop::KrSpot)
     }
 
     /// For an AP crop, the size the app cuts; for a text crop, the band it is cut from, which
@@ -53,8 +73,8 @@ impl Crop {
         match self {
             Crop::PanelAp => (50, 38),
             Crop::VaultAp => (35, 30),
-            Crop::Name => (347, 30),
-            Crop::Spot => (350, 32),
+            Crop::Name | Crop::KrName => (347, 30),
+            Crop::Spot | Crop::KrSpot => (350, 32),
         }
     }
 }

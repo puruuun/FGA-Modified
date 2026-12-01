@@ -57,6 +57,8 @@ pub fn crop_code(crop: Crop) -> i32 {
         Crop::VaultAp => 1,
         Crop::Name => 2,
         Crop::Spot => 3,
+        Crop::KrName => 4,
+        Crop::KrSpot => 5,
     }
 }
 
@@ -273,7 +275,9 @@ mod tests {
                 Some(Crop::PanelAp) => Some(Crop::VaultAp),
                 Some(Crop::VaultAp) => Some(Crop::Name),
                 Some(Crop::Name) => Some(Crop::Spot),
-                Some(Crop::Spot) => None,
+                Some(Crop::Spot) => Some(Crop::KrName),
+                Some(Crop::KrName) => Some(Crop::KrSpot),
+                Some(Crop::KrSpot) => None,
             }
         }
         std::iter::successors(after(None), |c| after(Some(*c))).collect()
@@ -339,7 +343,7 @@ mod tests {
         for crop in Crop::ALL {
             assert_eq!(crop_of(crop_code(crop)), Some(crop));
         }
-        for code in [-1, 4, 99, i32::MIN, i32::MAX] {
+        for code in [-1, 6, 99, i32::MIN, i32::MAX] {
             assert_eq!(crop_of(code), None, "{code}");
         }
     }

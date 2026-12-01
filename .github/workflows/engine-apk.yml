@@ -113,42 +113,55 @@ jobs:
       - name: Install cargo-ndk
         if: steps.cargo-ndk.outputs.cache-hit != 'true'
         run: cargo install cargo-ndk --locked --version "$CARGO_NDK_VERSION"
-      - name: Read the OCR model pin
+      - name: Read the OCR model pins
+        # model.properties pins the PP-OCRv6 model, korean-model.properties the Korean recogniser
+        # of the KR weekly route (issue #795), which every engine APK packages beside it.
         id: model
         run: |
           set -eu
-          pin=native/ocr-model/model.properties
-          file=$(sed -n 's/^file=//p' "$pin")
-          sha256=$(sed -n 's/^sha256=//p' "$pin")
-          url=$(sed -n 's/^url=//p' "$pin")
-          echo "$sha256" | grep -Eq '^[0-9a-f]{64}$'
-          { echo "file=$file"; echo "sha256=$sha256"; echo "url=$url"; } >> "$GITHUB_OUTPUT"
-      - name: Cache the OCR model by its SHA-256
+          for pin in model korean-model; do
+            props="native/ocr-model/$pin.properties"
+            file=$(sed -n 's/^file=//p' "$props")
+            sha256=$(sed -n 's/^sha256=//p' "$props")
+            url=$(sed -n 's/^url=//p' "$props")
+            echo "$sha256" | grep -Eq '^[0-9a-f]{64}$'
+            if [ "$pin" = model ]; then prefix=""; else prefix="kr_"; fi
+            { echo "${prefix}file=$file"; echo "${prefix}sha256=$sha256"; echo "${prefix}url=$url"; } >> "$GITHUB_OUTPUT"
+          done
+      - name: Cache the OCR models by their SHA-256
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/fga-ocr-model
-          key: ocr-model-${{ steps.model.outputs.sha256 }}
-      - name: Download the model on a cache miss and check it either way
+          key: ocr-model-${{ steps.model.outputs.sha256 }}-${{ steps.model.outputs.kr_sha256 }}
+      - name: Download the models on a cache miss and check them either way
         env:
           MODEL_FILE: ${{ steps.model.outputs.file }}
           MODEL_SHA256: ${{ steps.model.outputs.sha256 }}
           MODEL_URL: ${{ steps.model.outputs.url }}
+          KR_MODEL_FILE: ${{ steps.model.outputs.kr_file }}
+          KR_MODEL_SHA256: ${{ steps.model.outputs.kr_sha256 }}
+          KR_MODEL_URL: ${{ steps.model.outputs.kr_url }}
         run: |
           set -eu
           dir="$HOME/fga-ocr-model"
           mkdir -p "$dir"
-          if [ ! -f "$dir/$MODEL_FILE" ]; then
-            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors \
-              --output "$dir/$MODEL_FILE.part" "$MODEL_URL"
-            mv "$dir/$MODEL_FILE.part" "$dir/$MODEL_FILE"
-          fi
-          echo "$MODEL_SHA256  $dir/$MODEL_FILE" | sha256sum --check
+          fetch() {
+            if [ ! -f "$dir/$1" ]; then
+              curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors \
+                --output "$dir/$1.part" "$3"
+              mv "$dir/$1.part" "$dir/$1"
+            fi
+            echo "$2  $dir/$1" | sha256sum --check
+          }
+          fetch "$MODEL_FILE" "$MODEL_SHA256" "$MODEL_URL"
+          fetch "$KR_MODEL_FILE" "$KR_MODEL_SHA256" "$KR_MODEL_URL"
       - name: Build the beta APK with the engine
         # checkRustKeepRulesBeta and checkEngineApkBeta are part of assembleBeta; ANDROID_NDK_HOME is
         # the pinned NDK from the step above.
         env:
           MODEL_FILE: ${{ steps.model.outputs.file }}
-        run: ./gradlew :app:assembleBeta -PfgaDebugSigning=true "-Pfga.ocr.model=$HOME/fga-ocr-model/$MODEL_FILE"
+          KR_MODEL_FILE: ${{ steps.model.outputs.kr_file }}
+        run: ./gradlew :app:assembleBeta -PfgaDebugSigning=true "-Pfga.ocr.model=$HOME/fga-ocr-model/$MODEL_FILE" "-Pfga.ocr.model.kr=$HOME/fga-ocr-model/$KR_MODEL_FILE"
       - name: The APK carries the engine and the support score scan
         # Design 0026, PR C: the beta offers the owner's support score scan; the stable ci APK must
         # not (apk_check.py stable, run below on the stable form and by the release procedure on the
@@ -180,7 +193,8 @@ jobs:
         # out of it (offersScoreScan), which only apk_check.py stable below can tell.
         env:
           MODEL_FILE: ${{ steps.model.outputs.file }}
-        run: ./gradlew :app:assembleCi -Pfga.native=true -PfgaDebugSigning=true "-Pfga.ocr.model=$HOME/fga-ocr-model/$MODEL_FILE"
+          KR_MODEL_FILE: ${{ steps.model.outputs.kr_file }}
+        run: ./gradlew :app:assembleCi -Pfga.native=true -PfgaDebugSigning=true "-Pfga.ocr.model=$HOME/fga-ocr-model/$MODEL_FILE" "-Pfga.ocr.model.kr=$HOME/fga-ocr-model/$KR_MODEL_FILE"
       - name: The stable APK carries the engine and not the support score scan
         # The ci output folder is AGP's own (outputs/apk/ci), apart from the beta's; it must hold
         # exactly the APK this job just built, named as signCiRotated names it.

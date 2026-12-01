@@ -49,19 +49,34 @@ import kotlin.time.Duration.Companion.microseconds
 internal class FakeWeeklyEngine(
     answers: Map<WeeklyCrop, List<EngineWeekly>> = emptyMap(),
     private var why: String? = null,
+    /** Why the Korean recogniser cannot load, as `RustSupportScoreEngine` answers for the Korean kinds only. */
+    private val koreanWhy: String? = null,
 ) : WeeklyEngine {
     private val queues = answers.mapValues { ArrayDeque(it.value) }
     val reads = mutableListOf<WeeklyCrop>()
 
+    /** Every kind [unavailableReason] was asked about: a Korean kind there is what loads the Korean recogniser. */
+    val asked = mutableListOf<WeeklyCrop>()
+    var routesEnded = 0
+
     override val unavailableReason: String? get() = why
     override val loadTime: Duration? = null
 
+    override fun unavailableReason(kind: WeeklyCrop): String? {
+        asked += kind
+        return why ?: koreanWhy?.takeIf { kind.isKorean }
+    }
+
+    override fun endRoute() {
+        routesEnded++
+    }
+
     override fun readWeekly(crop: Pattern, kind: WeeklyCrop): EngineWeekly {
-        check(why == null) { "read while unavailable" }
+        check((why ?: koreanWhy?.takeIf { kind.isKorean }) == null) { "read while unavailable" }
         reads += kind
         val answer = queues[kind]?.removeFirstOrNull() ?: error("no scripted answer for $kind")
         check((answer.field is EngineWeeklyField.Ap) <= (kind == WeeklyCrop.PanelAp || kind == WeeklyCrop.VaultAp))
-        check((answer.field == EngineWeeklyField.Text) <= (kind == WeeklyCrop.Name || kind == WeeklyCrop.Spot))
+        check((answer.field == EngineWeeklyField.Text) <= (kind == WeeklyCrop.Name || kind == WeeklyCrop.Spot || kind.isKorean))
         if (answer.field == EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError) && answer.detail != NOT_GRAY) {
             why = "the engine failed in a read and is not used again in this run: ${answer.detail}"
         }
@@ -166,6 +181,20 @@ class WeeklyEngineFirstTest {
                        spot: List<EngineWeekly> = emptyList()) =
         FakeWeeklyEngine(mapOf(WeeklyCrop.PanelAp to ap, WeeklyCrop.Name to name, WeeklyCrop.Spot to spot))
 
+    /** A KR catalogue with KR-30's name and close pairs the KR catalogue holds (issue #795). */
+    private val krCatalogue = listOf("피가 끓어오르는 광연", "꽃의 도시", "비의 도시", "윅스 아일랜드", "영역", "한계 영역")
+    private val krSpots = listOf("미확인좌표 X-A", "미확인좌표 X-B", "광장", "서쪽 마을", "서쪽 마을 옛터")
+
+    private fun readKr(f: Fixture, engine: WeeklyEngine): Pair<QuestPanel, SpotReading> {
+        val reader = f.reader(engine)
+        val spot = reader.readSpot(GameServer.Kr, krSpots)
+        return reader.readAnchored(GameServer.Kr, f.anchor, krCatalogue, spot) to spot
+    }
+
+    private fun krEngine(name: List<EngineWeekly> = emptyList(), spot: List<EngineWeekly> = emptyList(), koreanWhy: String? = null) =
+        FakeWeeklyEngine(mapOf(WeeklyCrop.PanelAp to listOf(FakeWeeklyEngine.ap(19)), WeeklyCrop.KrName to name,
+            WeeklyCrop.KrSpot to spot), koreanWhy = koreanWhy)
+
     @Test fun `the engine's AP, name and spot are the panel's and Tesseract is not asked`() {
         val f = Fixture()
         val e = engine(listOf(FakeWeeklyEngine.ap(9)), listOf(FakeWeeklyEngine.text("千手千眼")), listOf(FakeWeeklyEngine.text("未確認座標X-E")))
@@ -207,17 +236,104 @@ class WeeklyEngineFirstTest {
         for (f in listOf(without, withEngine)) verify(exactly = 1) { f.nameCrop.crop(any()) }
     }
 
-    @Test fun `KR names and spots are never given to the engine and read exactly as before`() {
-        val kr = { Fixture(GameServer.Kr, nameText = "피가 끓어오르는 광연", spotText = "광장") }
-        val none = kr()
-        val expected = read(none, NoWeeklyEngine, GameServer.Kr)
+    private val kr = { Fixture(GameServer.Kr, apText = "19", nameText = "피가 끓어오르는 광연", spotText = "광장") }
+
+    @Test fun `KR names and spots go to the Korean recogniser and Tesseract is not asked`() {
         val f = kr()
-        val e = engine(ap = listOf(FakeWeeklyEngine.ap(21)))
-        val actual = read(f, e, GameServer.Kr)
-        assertEquals(expected.first.copy(ap = 21), actual.first)
+        val e = krEngine(listOf(FakeWeeklyEngine.text("피가 끓어오르는 광연")), listOf(FakeWeeklyEngine.text("<미확인좌표 X-A>")))
+        val (panel, spot) = readKr(f, e)
+        assertEquals(19, panel.ap)
+        assertEquals("피가끓어오르는광연", panel.nameText)
+        assertEquals("미확인좌표X-A", spot.text)
+        assertEquals(listOf(WeeklyCrop.KrSpot, WeeklyCrop.PanelAp, WeeklyCrop.KrName), e.reads)
+        assertTrue(f.ocrCalls.isEmpty())
+        assertEquals("quest-name", QuestPanelMatch.matchBy(panel, "피가 끓어오르는 광연", "미확인좌표 X-A", 1))
+    }
+
+    @Test fun `KR names and spots the engine does not answer are read exactly as without it`() {
+        val none = kr()
+        val expected = readKr(none, NoWeeklyEngine)
+        assertEquals("피가끓어오르는광연", expected.first.nameText)
+        for (answers in listOf(
+            FakeWeeklyEngine.text("피가 끓어오르는 광연", 0.79f) to FakeWeeklyEngine.text("광장", 0.79f),
+            FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank) to FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.CropSize),
+            FakeWeeklyEngine.text("없는 이름") to FakeWeeklyEngine.text("어딘가"),
+        )) {
+            val f = kr()
+            val actual = readKr(f, krEngine(listOf(answers.first), listOf(answers.second)))
+            assertEquals(expected.first.copy(ap = 19), actual.first, "$answers")
+            assertEquals(expected.second, actual.second, "$answers")
+            assertEquals(none.ocrCalls.filter { it !== none.apCrop }.size, f.ocrCalls.size, "$answers")
+        }
+    }
+
+    @Test fun `without the Korean recogniser KR names and spots are not asked and read exactly as without an engine`() {
+        val none = kr()
+        val expected = readKr(none, NoWeeklyEngine)
+        val f = kr()
+        val e = krEngine(koreanWhy = "the Korean OCR model could not be prepared: FileNotFoundException: ocr/korean-ocr-model.properties")
+        val actual = readKr(f, e)
+        assertEquals(expected.first.copy(ap = 19), actual.first)
         assertEquals(expected.second, actual.second)
+        // The AP still comes from the engine; the Korean kinds were asked about and never read, and no crop was cut.
         assertEquals(listOf(WeeklyCrop.PanelAp), e.reads)
-        assertEquals(none.ocrCalls.filter { it !== none.apCrop }.size, f.ocrCalls.size)
+        assertEquals(listOf(WeeklyCrop.KrSpot, WeeklyCrop.KrName), e.asked.filter { it.isKorean })
+        verify(exactly = 0) { with(f.api) { any<Region>().getPattern("enlarged_spot_name_engine") } }
+        for (fixture in listOf(none, f)) verify(exactly = 1) { fixture.nameCrop.crop(any()) }
+    }
+
+    @Test fun `the KR catalogue rule keeps close KR names apart`() {
+        fun kr(text: String, confidence: Float, catalogue: Collection<String>, chars: List<Float>? = null,
+               normalize: (String) -> String = QuestPanelMatch::normalizedName) =
+            QuestPanelMatch.engineCatalogueMatch(text, confidence, chars ?: List(text.codePointCount(0, text.length)) { confidence },
+                catalogue, normalize, QuestPanelMatch.KR_ENGINE_VARIANTS)
+        // 꽃의도시 and 비의도시 differ in one syllable: that syllable must hold the floor on its own.
+        assertEquals("꽃의도시", kr("꽃의 도시", 0.95f, krCatalogue))
+        assertNull(kr("꽃의 도시", 0.95f, krCatalogue, listOf(0.89f, 0.99f, 0.99f, 0.99f, 0.99f)))
+        assertEquals("꽃의도시", kr("꽃의 도시", 0.95f, krCatalogue, listOf(0.90f, 0.99f, 0.99f, 0.5f, 0.99f)))
+        // 영역 is 한계영역 with characters left out: a read of 영역 could be a cut 한계 영역.
+        assertNull(kr("영역", 0.99f, krCatalogue))
+        assertEquals("한계영역", kr("한계 영역", 0.99f, krCatalogue))
+        // The measured 윅 to 웍 confusion is one edit from its name and three or more from every other.
+        assertEquals("윅스아일랜드", kr("웍스 아일랜드", 0.98755f, krCatalogue))
+        assertNull(kr("웍스 아일랜드", 0.8999f, krCatalogue))
+        // The ribbon's outline marks are trimmed, and X-A against X-B needs the letter's own confidence.
+        assertEquals("미확인좌표X-A", kr("<미확인좌표 X-A>", 0.95f, krSpots, normalize = QuestPanelMatch::normalizedSpot))
+        assertNull(kr("<미확인좌표 X-A>", 0.95f, krSpots, List(11) { if (it == 9) 0.6f else 0.99f }, QuestPanelMatch::normalizedSpot))
+        assertNull(kr("서쪽 마을", 0.99f, krSpots, normalize = QuestPanelMatch::normalizedSpot))
+        // No KR variant fold yet: a JP variant form is not an exact spelling on KR, so below the edit floor it maps onto
+        // nothing, where the JP fold takes it from the exact floor.
+        assertNull(kr("絕佳峡谷", 0.88f, listOf("絶佳峡谷", "赦免の城")))
+        assertEquals("絶佳峡谷", match("絕佳峡谷", 0.88f, listOf("絶佳峡谷", "赦免の城")))
+        assertEquals(emptyMap(), QuestPanelMatch.KR_ENGINE_VARIANTS)
+    }
+
+    @Test fun `no two KR quest names collide after normalization`() {
+        val root = File(System.getProperty("fga.referenceImages")!!)
+        val json = Json { ignoreUnknownKeys = true }
+        val names = json.parseToJsonElement(File(root, "atlas/weekly-route/KR-quest-names.json").readText()).jsonArray.map { it.jsonPrimitive.content }
+        assertTrue(names.size >= 280, "${names.size} KR names")
+        val normalized = names.map(QuestPanelMatch::normalizedName).distinct()
+        assertEquals(normalized.size, normalized.map { QuestPanelMatch.engineFold(it, QuestPanelMatch.KR_ENGINE_VARIANTS) }.distinct().size)
+        assertTrue("피가끓어오르는광연" in normalized)
+    }
+
+    @Test fun `the route driver's close ends the route on the reader before anything that can fail`() {
+        val reader = mockk<QuestPanelReader>(relaxed = true)
+        val diagnostics = mockk<io.github.fate_grand_automata.scripts.weekly.IWeeklyPanelDiagnostics>(relaxed = true)
+        every { diagnostics.flushMapLog() } throws IllegalStateException("disk full")
+        val driver = io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver(mockk(relaxed = true), mockk(relaxed = true),
+            mockk(relaxed = true), reader, mockk(relaxed = true), mockk(relaxed = true),
+            io.github.fate_grand_automata.scripts.models.battle.BattleState(), mockk(relaxed = true), mockk(relaxed = true),
+            diagnostics, mockk(relaxed = true))
+        kotlin.test.assertFailsWith<IllegalStateException> { driver.close() }
+        verify(exactly = 1) { reader.endRoute() }
+    }
+
+    @Test fun `the route's end reaches the engine through the reader`() {
+        val e = krEngine()
+        kr().reader(e).endRoute()
+        assertEquals(1, e.routesEnded)
     }
 
     @Test fun `the engine and Tesseract are never mixed within a crop`() {
@@ -338,8 +454,8 @@ class WeeklyEngineFirstTest {
         }
     }
 
-    @Test fun `names and spots go to the engine on JP only`() {
-        for (server in listOf(GameServer.Cn, GameServer.Tw, GameServer.En.Original, GameServer.Kr)) {
+    @Test fun `names and spots go to the engine on JP and KR only`() {
+        for (server in listOf(GameServer.Cn, GameServer.Tw, GameServer.En.Original)) {
             val f = Fixture(server)
             val e = engine(ap = listOf(FakeWeeklyEngine.ap(21)))
             read(f, e, server)

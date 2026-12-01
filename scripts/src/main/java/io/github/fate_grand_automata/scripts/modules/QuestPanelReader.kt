@@ -43,12 +43,14 @@ sealed class PanelVerdict {
  * Reads the Free Quest emblem, AP and actual JP/KR name text. Glyph widths remain a preliminary/legacy QA signal;
  * production navigation also requires exact normalized name characters supported by multiple OCR reads.
  *
- * The anchored panel's AP, and on JP its name and the spot ribbon, are first given to the Rust engine
+ * The anchored panel's AP, and on JP and KR its name and the spot ribbon, are first given to the Rust engine
  * ([WeeklyEngine]) on the very crop Tesseract reads. An AP from it is the panel's AP; a name or spot text from it
  * counts only when [QuestPanelMatch.engineCatalogueMatch] maps it onto exactly one catalogue entry. Otherwise the
  * crop is read exactly as without an engine, and the two are never mixed within a crop (design 0026, D-1). Names and
- * spots go to the engine on JP ([GameServer.Jp]) only, the one server its catalogue rule was measured on: KR has
- * Hangul, which its model lacks, and no other server was measured. Every verdict after the read is unchanged.
+ * spots go to the engine on JP ([GameServer.Jp], [WeeklyCrop.Name] and [WeeklyCrop.Spot]) and on KR
+ * ([GameServer.Kr], [WeeklyCrop.KrName] and [WeeklyCrop.KrSpot], read by the Korean recogniser the engine loads for
+ * them, issue #795), the servers the catalogue rule was measured on; no other server was measured. Every verdict
+ * after the read is unchanged. [endRoute] unloads the Korean recogniser when the route ends.
  */
 class QuestPanelReader @Inject constructor(
     api: IFgoAutomataApi,
@@ -71,11 +73,24 @@ class QuestPanelReader @Inject constructor(
 
     private fun label(): Pattern? = runCatching { images[Images.FreeQuestLabel] }.getOrNull()
 
-    /** The engine's read of [crop], or null when it is unavailable (it is then not asked), with the reason. */
+    /** The engine's read of [crop], or null when it is unavailable for [kind] (it is then not asked), with the reason. */
     private fun engineRead(crop: Pattern, kind: WeeklyCrop): Pair<EngineWeekly?, String?> {
-        val why = engine.unavailableReason
+        val why = engine.unavailableReason(kind)
         return (if (why == null) engine.readWeekly(crop, kind) else null) to why
     }
+
+    /**
+     * The engine's kind for a name ([WeeklyCrop.Name]) or spot ([WeeklyCrop.Spot]) crop on [server], or null where
+     * names and spots are not given to the engine. KR reads them on the Korean recogniser (issue #795).
+     */
+    private fun textKind(server: GameServer, jp: WeeklyCrop): WeeklyCrop? = when (server) {
+        is GameServer.Jp -> jp
+        is GameServer.Kr -> if (jp == WeeklyCrop.Name) WeeklyCrop.KrName else WeeklyCrop.KrSpot
+        else -> null
+    }
+
+    /** The route ended: the engine drops the Korean recogniser it may have loaded for KR names and spots. */
+    fun endRoute() = engine.endRoute()
 
     /** The engine's AP of [image] or, when it gives none, today's Tesseract consensus. */
     private fun apOf(image: Pattern, kind: WeeklyCrop, profiles: List<TextLineOcrOptions>): Int? {
@@ -91,11 +106,14 @@ class QuestPanelReader @Inject constructor(
         return ap
     }
 
-    /** Whether a name or spot crop is cut for the engine: only when it can read, or the read is recorded. */
-    private fun engineWanted(): Boolean = engine.unavailableReason == null || recorder.enabled
+    /**
+     * Whether a name or spot crop of [kind] is cut for the engine: only when it can read that kind (for a Korean kind
+     * this asks for, and so loads, the Korean recogniser), or the read is recorded.
+     */
+    private fun engineWanted(kind: WeeklyCrop): Boolean = engine.unavailableReason(kind) == null || recorder.enabled
 
     /**
-     * A JP name or spot crop through the engine: the catalogue entry its text maps onto with
+     * A name or spot crop through the engine: the catalogue entry its text maps onto with
      * [QuestPanelMatch.engineCatalogueMatch], and the engine's text as the crop's one reading. When the engine is
      * unavailable or its text maps onto no single entry, [tesseract] reads the crop (from the band, which it may cut
      * otherwise) and gives its readings and answer; the diagnostics record shows both.
@@ -104,8 +122,9 @@ class QuestPanelReader @Inject constructor(
                                 tesseract: () -> Pair<String?, List<OcrText>>): Pair<String?, List<OcrText>> {
         val started = System.nanoTime()
         val (read, why) = engineRead(crop, kind)
+        val variants = if (kind.isKorean) QuestPanelMatch.KR_ENGINE_VARIANTS else QuestPanelMatch.ENGINE_VARIANTS
         val match = read?.takeIf { it.field == EngineWeeklyField.Text }?.let {
-            QuestPanelMatch.engineCatalogueMatch(it.text, it.confidence, it.charConfidences, catalogue, normalize)
+            QuestPanelMatch.engineCatalogueMatch(it.text, it.confidence, it.charConfidences, catalogue, normalize, variants)
         }
         if (match != null) {
             if (recorder.enabled) recorder.record(kind, crop, read, why, null, match, true, started)
@@ -155,9 +174,10 @@ class QuestPanelReader @Inject constructor(
             // read of another spot's quest stays that quest (a mismatch) instead of becoming its in-scope neighbour.
             val nameCatalogue = (questNames + scoped).distinct()
             val tesseract = { panelNameReadings(band, lang, ::choose).let { reads -> choose(reads) to reads } }
-            val (name, reads) = if (server !is GameServer.Jp || nameCatalogue.isEmpty() || !engineWanted()) tesseract()
+            val kind = textKind(server, WeeklyCrop.Name)
+            val (name, reads) = if (kind == null || nameCatalogue.isEmpty() || !engineWanted(kind)) tesseract()
                 else inkCrop(band).use { crop ->
-                    engineFirstText(crop, WeeklyCrop.Name, nameCatalogue, QuestPanelMatch::normalizedName, tesseract)
+                    engineFirstText(crop, kind, nameCatalogue, QuestPanelMatch::normalizedName, tesseract)
                 }
             QuestPanel(true, ap, width?.let { QuestPanelMatch.cellsOf(it, server) }, width, name,
                 reads, spot?.text, spot?.raw.orEmpty(), nameBySpot = scoped.isNotEmpty() && name != null)
@@ -225,10 +245,11 @@ class QuestPanelReader @Inject constructor(
     /** D-29: the spot ribbon, canonicalized against the spot names of the quest's own chapter. */
     fun readSpot(server: GameServer, spotNames: Collection<String>): SpotReading {
         fun vote(raw: List<OcrText>) = (if (spotNames.isEmpty()) null else QuestPanelMatch.canonicalSpot(raw, spotNames)) to raw
-        val (spot, raw) = if (server !is GameServer.Jp || spotNames.isEmpty() || !engineWanted()) vote(spotReadings(server))
+        val kind = textKind(server, WeeklyCrop.Spot)
+        val (spot, raw) = if (kind == null || spotNames.isEmpty() || !engineWanted(kind)) vote(spotReadings(server))
             else loc.enlargedSpotName.getPattern("enlarged_spot_name_engine").use { band ->
                 inkCrop(band).use { crop ->
-                    engineFirstText(crop, WeeklyCrop.Spot, spotNames, QuestPanelMatch::normalizedSpot) { vote(spotReadingsOf(band, server)) }
+                    engineFirstText(crop, kind, spotNames, QuestPanelMatch::normalizedSpot) { vote(spotReadingsOf(band, server)) }
                 }
             }
         return SpotReading(spot, raw)
@@ -512,8 +533,15 @@ object QuestPanelMatch {
      */
     val ENGINE_VARIANTS = mapOf('絕' to '絶', '穰' to '穣', '獸' to '獣')
 
-    /** [s] with [ENGINE_VARIANTS] folded: the form the engine match compares. */
-    fun engineFold(s: String): String = s.map { ENGINE_VARIANTS[it] ?: it }.joinToString("")
+    /**
+     * The same table for the Korean recogniser's KR reads (issue #795): empty, since the research crops showed no
+     * variant form (its one systematic confusion, 윅 read as 웍, is a different syllable, which the one-edit rule
+     * handles). A measured variant goes here, after checking that no two KR quest or spot names collide after it.
+     */
+    val KR_ENGINE_VARIANTS: Map<Char, Char> = emptyMap()
+
+    /** [s] with [variants] folded: the form the engine match compares. */
+    fun engineFold(s: String, variants: Map<Char, Char> = ENGINE_VARIANTS): String = s.map { variants[it] ?: it }.joinToString("")
 
     /**
      * [normalize] of [text] with each character's confidence, from one confidence per code point of [text]; null when
@@ -566,9 +594,9 @@ object QuestPanelMatch {
     }
 
     /**
-     * The catalogue entry (normalized by [normalize]) one engine read of a JP name or spot maps onto, or null. Unlike
-     * the Tesseract votes this is a single read, so the rule is stricter than [canonicalName]. Both sides are compared
-     * after [engineFold].
+     * The catalogue entry (normalized by [normalize]) one engine read of a JP or KR name or spot maps onto, or null.
+     * Unlike the Tesseract votes this is a single read, so the rule is stricter than [canonicalName]. Both sides are
+     * compared after [engineFold] with [variants] ([ENGINE_VARIANTS] for JP, [KR_ENGINE_VARIANTS] for KR).
      * - The text spells an entry: that entry, at text confidence [ENGINE_EXACT_MIN_CONFIDENCE] or more, when every
      *   character that tells it from a neighbour of at most [ENGINE_NEIGHBOUR_EDITS] edits ([differingPositions]) has
      *   a confidence of its own of [ENGINE_EDIT_MIN_CONFIDENCE] or more. One weak character at 壁/梟 would otherwise
@@ -582,11 +610,11 @@ object QuestPanelMatch {
      * missing confidence never counts.
      */
     fun engineCatalogueMatch(text: String, confidence: Float?, charConfidences: List<Float>, catalogue: Collection<String>,
-                             normalize: (String) -> String): String? {
+                             normalize: (String) -> String, variants: Map<Char, Char> = ENGINE_VARIANTS): String? {
         if (confidence == null) return null
-        val read = engineFold(normalize(text))
+        val read = engineFold(normalize(text), variants)
         if (read.isEmpty()) return null
-        val entries = catalogue.map(normalize).filter { it.isNotEmpty() }.distinct().groupBy(::engineFold)
+        val entries = catalogue.map(normalize).filter { it.isNotEmpty() }.distinct().groupBy { engineFold(it, variants) }
         val keys = entries.keys.toList()
         val spelled = entries[read]
         if (spelled != null) {
