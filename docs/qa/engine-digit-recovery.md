@@ -13,7 +13,7 @@
 
 ## 규칙
 
-- 디코더: 글자마다, 그 글자가 나온 시간 단계에서 숫자 클래스(`0`~`9`) 확률의 합을 같이 냄(`Decoded::char_digit_sums`). 같은 모델 출력에서 계산하므로 추가 추론 없음. 지금까지의 글·신뢰도·글자별 신뢰도는 그대로
+- 디코더: 글자마다, 그 글자가 나온 시간 단계에서 숫자 꼴 클래스 49개(ASCII `0`~`9`와 그 전각·위첨자·아래첨자·원문자 꼴, 아래 "분모에 숫자 꼴 포함") 확률의 합을 같이 냄(`Decoded::char_digit_sums`). 같은 모델 출력에서 계산하므로 추가 추론 없음. 지금까지의 글·신뢰도·글자별 신뢰도는 그대로
 - 숫자끼리 신뢰도 = 그 숫자의 확률 / 숫자 클래스 확률의 합. 빈칸이나 다른 글자로 간 몫은 빼고, 숫자끼리의 경쟁(잘못 읽기는 이것)만 봄
 - 받는 조건: 숫자끼리 신뢰도 0.95 이상이고, 그 숫자 자신의 확률이 0.5 이상(모델이 거의 못 본 숫자는 계속 거절)
 - 적용 방법: 기존 기준이 **신뢰도 때문에만** 거절한 자르기를 같은 규칙, 같은 순서로 한 번 더 판정하면서 숫자 기준 자리에 이 조건을 넣음. 크기·빈 영역·형식·범위·잘림(`truncated`)은 두 번 모두 그대로 먼저 돌고, 그중 하나라도 거절하면 모름. 거절 이유는 첫 판정의 것
@@ -158,4 +158,4 @@
 - 고침: NFKC로 ASCII 숫자 하나가 되는 글자(유니코드 15.1에서 ASCII 포함 110개, `charset::digit_form`에 범위로 적음, 크레이트 없음)를 문자표에서 한 번 찾아 분모에 모두 넣음. PP-OCRv6 small에는 49개: ASCII 10, 위첨자 10, 아래첨자 10, 원문자 9(`①`~`⑨`), 전각 10. 분자는 그대로 내보낸 숫자의 확률이라 규칙이 더 엄격해지기만 함
 - 허용 문자 집합(숫자만 읽기)과의 관계: 합은 소프트맥스 행 전체에서 구함. 허용 집합은 어느 클래스가 이길지만 정하므로 전각 꼴은 출력되지 않아도 분모에 들어감. 기존 값(글, 신뢰도, 글자별 신뢰도)은 그대로
 - 재측정(같은 모델 출력, 규칙 없음 → 규칙 있음): 인연 연구 3,085개, harsh2 15,776개, NP 레벨 2,047개, 스킬 레벨 1,344개 모두 이전과 **판정이 하나도 바뀌지 않음**(위 표 그대로). 맞은 판독의 숫자끼리 신뢰도는 최대 0.0015(인연), 0.0006(harsh2), 0.0047(NP 레벨), 0.0198(스킬 레벨) 내려감
-- 테스트: `a_fullwidth_competitor_counts_in_the_digit_sum`(전각 `７` 경쟁자, 허용 집합 있음·없음 모두 몫 약 0.61), `digit_classes_are_the_single_character_digit_forms_in_digit_order`, `digit_forms_are_the_nfkc_digits_of_unicode_15_1`, 모델 테스트 `the_model_has_49_digit_classes`. 가드: 숫자 꼴을 ASCII로만 제한하면 앞의 두 테스트가 실패
+- 테스트: `a_fullwidth_competitor_counts_in_the_digit_sum`(전각 `７` 경쟁자, 허용 집합 있음·없음 모두 몫 약 0.61), `digit_classes_are_the_single_character_digit_forms_in_digit_order`, `digit_forms_are_the_nfkc_digits_of_unicode_15_1`, 모델 테스트 `the_model_has_49_digit_classes`. 가드: 숫자 꼴을 ASCII로만 제한하면 `a_fullwidth_competitor_counts_in_the_digit_sum`, `digit_classes_are_the_single_character_digit_forms_in_digit_order`, 모델 테스트 `the_model_has_49_digit_classes` 세 개가 실패

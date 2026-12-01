@@ -432,8 +432,6 @@ mod tract {
         );
     }
 
-    /// Issue #591: a default load plans the reader width, and a recogniser on it reads a score
-    /// crop without planning another.
     /// The among-digits denominator: the ten ASCII digits, ten superscripts, ten subscripts, nine
     /// circled and ten fullwidth digits of the PP-OCRv6 small list.
     #[test]
@@ -451,6 +449,8 @@ mod tract {
         assert_eq!(characters.symbol(17684), Some("７"));
     }
 
+    /// Issue #591: a default load plans the reader width, and a recogniser on it reads a score
+    /// crop without planning another.
     #[test]
     fn the_default_load_reads_at_the_reader_width() {
         let Some(model) = std::env::var_os("FGA_OCR_MODEL") else {
