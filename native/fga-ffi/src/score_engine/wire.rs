@@ -309,7 +309,8 @@ mod tests {
                 "np_reason" | "np_layout" | "np_flag" | "skill_reason" | "skill_layout"
                 | "skill_flag" | "skill_crop" | "turns_reason" | "turns_layout" | "bond_reason"
                 | "bond_layout" | "bond_flag" | "bond_crop" | "weekly_reason" | "weekly_layout"
-                | "weekly_crop" | "weekly_candidate" | "gift_reason" | "gift_layout" | "gift_flag" => {}
+                | "weekly_crop" | "weekly_candidate" | "gift_reason" | "gift_layout"
+                | "gift_flag" => {}
                 other => panic!("unknown kind {other}"),
             }
         }

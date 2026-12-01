@@ -327,13 +327,13 @@
 
 ### APK
 
-베타 APK(`assembleBeta -PfgaDebugSigning=true`, 두 모델은 로컬 복사본)를 빌드해 `apk_check.py beta` 통과(항목 9개, arm64 16 KB 정렬, crypto 프로브 없음, 점수 스캔 있음). `Jp/weekly_name_senju.png`은 APK에 없음. 바뀌기 전 값은 2부 기록(KR 인식기 브랜치의 베타)이라 같은 기준은 아님.
+베타 APK(`assembleBeta -PfgaDebugSigning=true`, 두 모델은 로컬 복사본, `rust` 94bee3ed 위로 리베이스한 뒤)를 빌드해 `apk_check.py beta` 통과(항목 9개, arm64 16 KB 정렬, crypto 프로브 없음, 점수 스캔 있음). `Jp/weekly_name_senju.png`은 APK에 없음. 같은 기준의 바뀌기 전 APK는 빌드하지 않았음(그 사이 `rust`에 선물함 판독기 #804가 들어와 2부 기록과는 비교할 수 없음). 리베이스 전 같은 변경의 빌드는 2부 기록보다 APK +14,739, arm64 라이브러리 +3,816, armeabi-v7a +2,416바이트였음.
 
-| | 2부 기록 | 이번 | 차이 |
-|---|---|---|---|
-| APK 전체 | 164,335,560 | 164,350,299 | +14,739 |
-| `lib/arm64-v8a/libfga_ffi.so` | 16,949,032 | 16,952,848 | +3,816 |
-| `lib/armeabi-v7a/libfga_ffi.so` | 10,324,704 | 10,327,120 | +2,416 |
+| | 이번 |
+|---|---|
+| APK 전체 | 164,366,683 |
+| `lib/arm64-v8a/libfga_ffi.so` | 16,961,824 |
+| `lib/armeabi-v7a/libfga_ffi.so` | 10,333,432 |
 
 ### 못 한 것
 
