@@ -91,6 +91,7 @@ fn observation(crop: Crop, text: &str, confidence: f32) -> Observation {
         text: text.to_owned(),
         confidence: f64::from(confidence),
         char_confidences: text.chars().map(|_| confidence).collect(),
+        char_candidates: Vec::new(),
         crop_size: crop.size(),
         featureless: false,
     }
@@ -325,6 +326,46 @@ fn an_ap_is_read_with_digits_only_and_a_text_free() {
     .unwrap();
     assert_eq!(read.observation.text, "21A");
     assert_eq!(read.value, Value::Text);
+}
+
+#[test]
+fn a_text_read_carries_each_characters_candidates_and_an_ap_read_none() {
+    let script = || Scripted::new(vec![('の', 0.7), ('城', 0.99)]);
+    for crop in [Crop::Name, Crop::Spot, Crop::KrName, Crop::KrSpot] {
+        let read = read_with(
+            &mut recognizer(script()),
+            crop,
+            &WeeklyConfig::default(),
+            &textured(60, 21),
+        )
+        .unwrap();
+        let o = &read.observation;
+        assert_eq!(o.text, "の城");
+        assert_eq!(o.char_candidates.len(), 2);
+        for ((c, candidates), confidence) in o
+            .text
+            .chars()
+            .zip(&o.char_candidates)
+            .zip(&o.char_confidences)
+        {
+            // The character itself first; the rest of the step is spread evenly, so the blank and
+            // "0", the two lowest classes, follow it.
+            assert_eq!(candidates[0].symbol, CandidateSymbol::Char(c));
+            assert_eq!(candidates[0].probability, *confidence);
+            assert_eq!(candidates[1].symbol, CandidateSymbol::Blank);
+            assert_eq!(candidates[2].symbol, CandidateSymbol::Char('0'));
+            assert!(candidates[1].probability >= candidates[2].probability);
+        }
+    }
+    let read = read_with(
+        &mut recognizer(Scripted::text("21", 0.99)),
+        Crop::PanelAp,
+        &WeeklyConfig::default(),
+        &image(Crop::PanelAp),
+    )
+    .unwrap();
+    assert_eq!(read.value, Value::Ap(21));
+    assert!(read.observation.char_candidates.is_empty());
 }
 
 #[test]

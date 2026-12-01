@@ -40,7 +40,8 @@ class WeeklyEngineRecorder @Inject constructor(
     /**
      * [engine] is the engine's answer, null when it was not asked ([engineUnavailable] says why); [tesseract] the
      * Tesseract reads when they ran; [value] the crop's answer (an AP, or the catalogue name), null without one, and
-     * [answeredByEngine] whether the engine gave it.
+     * [answeredByEngine] whether the engine gave it; [rule] the catalogue rule that accepted the engine's name or spot
+     * ([QuestPanelMatch.EngineRule.label]), null otherwise.
      */
     fun record(
         kind: WeeklyCrop,
@@ -51,10 +52,12 @@ class WeeklyEngineRecorder @Inject constructor(
         value: String?,
         answeredByEngine: Boolean,
         startedNanos: Long,
+        rule: String? = null,
     ) {
         if (!enabled) return
         val json = DiagnosticJson.write(linkedMapOf(
-            "schema" to 1,
+            // 2 since issue #803: `rule` and the engine's character candidates.
+            "schema" to 2,
             "reader" to "weeklyEngineFirst",
             "server" to prefs.gameServer.simple,
             "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
@@ -72,6 +75,10 @@ class WeeklyEngineRecorder @Inject constructor(
                     "engineTimeUs" to it.engineTime?.inWholeMicroseconds,
                     "callTimeUs" to it.duration.inWholeMicroseconds,
                     "detail" to it.detail,
+                    "charConfidences" to it.charConfidences.takeIf { c -> c.isNotEmpty() },
+                    "candidates" to it.charCandidates.takeIf { c -> c.isNotEmpty() }?.map { step ->
+                        step.map { c -> listOf(c.codePoint, c.probability) }
+                    },
                 )
             },
             "tesseract" to tesseract?.map { linkedMapOf("text" to it.text, "confidence" to it.confidence) },
@@ -81,6 +88,7 @@ class WeeklyEngineRecorder @Inject constructor(
                 else -> "kotlin"
             },
             "value" to value,
+            "rule" to rule,
             "elapsedMs" to (System.nanoTime() - startedNanos) / 1_000_000,
         ))
         val stem = "${recorded + 1}-${kind.name}"

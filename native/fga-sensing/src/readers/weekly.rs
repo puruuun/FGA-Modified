@@ -13,6 +13,8 @@
 
 use crate::Error;
 use crate::backend::Backend;
+use crate::charset::{BLANK, CharacterList};
+use crate::ctc::{CANDIDATES, Candidate};
 use crate::image::GrayImage;
 use crate::readers::support_score::is_featureless;
 use crate::recognizer::Recognizer;
@@ -187,9 +189,56 @@ pub struct Observation {
     pub confidence: f64,
     /// One confidence per character of `text`, in order.
     pub char_confidences: Vec<f32>,
+    /// For a name or spot crop, one entry per character of `text`: the three most probable
+    /// classes at the step it came from ([`crate::ctc::Decoded::char_candidates`]), the first being
+    /// the character itself. Empty for an AP crop, which the app decides from the value alone.
+    pub char_candidates: Vec<[TextCandidate; CANDIDATES]>,
     pub crop_size: (usize, usize),
     /// No texture anywhere in the crop: whatever the model read is noise.
     pub featureless: bool,
+}
+
+/// What a candidate class is, as the app compares it with its catalogue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CandidateSymbol {
+    /// The CTC blank: a candidate that the step emits nothing.
+    Blank,
+    /// A class whose text is this one character.
+    Char(char),
+    /// A class whose text is not exactly one character (the model lists allow it; neither of the
+    /// engine's two models has one). Its probability still counts, as no character.
+    Other,
+}
+
+/// One of a character's candidate classes ([`Observation::char_candidates`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextCandidate {
+    pub symbol: CandidateSymbol,
+    pub probability: f32,
+}
+
+fn text_candidates(
+    characters: &CharacterList,
+    candidates: &[[Candidate; CANDIDATES]],
+) -> Vec<[TextCandidate; CANDIDATES]> {
+    candidates
+        .iter()
+        .map(|step| {
+            step.map(|c| TextCandidate {
+                symbol: if c.class == BLANK {
+                    CandidateSymbol::Blank
+                } else {
+                    let symbol = characters.symbol(c.class).unwrap_or_default();
+                    let mut chars = symbol.chars();
+                    match (chars.next(), chars.next()) {
+                        (Some(one), None) => CandidateSymbol::Char(one),
+                        _ => CandidateSymbol::Other,
+                    }
+                },
+                probability: c.probability,
+            })
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -231,25 +280,34 @@ pub fn observe_with<B: Backend>(
     image: &GrayImage,
 ) -> Result<Observation, Error> {
     let crop_size = (image.width(), image.height());
-    let (text, confidence, char_confidences) = if config.fits(crop, crop_size) {
-        let allowed = if crop.is_ap() {
-            Some(recognizer.allowed_set(AP_CHARACTERS)?)
+    let (text, confidence, char_confidences, char_candidates) = if config.fits(crop, crop_size) {
+        if crop.is_ap() {
+            let allowed = recognizer.allowed_set(AP_CHARACTERS)?;
+            let decoded = recognizer.recognize(image, Some(&allowed))?;
+            (
+                decoded.text,
+                decoded.confidence,
+                decoded.char_confidences,
+                Vec::new(),
+            )
         } else {
-            None
-        };
-        let decoded = if crop.is_ap() {
-            recognizer.recognize(image, allowed.as_ref())?
-        } else {
-            recognizer.recognize_fitted(image, None)?
-        };
-        (decoded.text, decoded.confidence, decoded.char_confidences)
+            let decoded = recognizer.recognize_fitted(image, None)?;
+            let candidates = text_candidates(recognizer.characters(), &decoded.char_candidates);
+            (
+                decoded.text,
+                decoded.confidence,
+                decoded.char_confidences,
+                candidates,
+            )
+        }
     } else {
-        (String::new(), 0.0, Vec::new())
+        (String::new(), 0.0, Vec::new(), Vec::new())
     };
     Ok(Observation {
         text,
         confidence,
         char_confidences,
+        char_candidates,
         crop_size,
         featureless: is_featureless(image),
     })

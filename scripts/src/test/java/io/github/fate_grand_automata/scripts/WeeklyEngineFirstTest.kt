@@ -6,6 +6,7 @@ import io.github.fate_grand_automata.scripts.locations.QuestPanelAnchor
 import io.github.fate_grand_automata.scripts.locations.QuestPanelLocations
 import io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations
 import io.github.fate_grand_automata.scripts.locations.WeeklyVaultAnchor
+import io.github.fate_grand_automata.scripts.modules.EngineCandidate
 import io.github.fate_grand_automata.scripts.modules.EngineWeekly
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
@@ -90,9 +91,21 @@ internal class FakeWeeklyEngine(
             charConfidences = List("$ap".length) { 0.99f })
 
         /** [chars] is each character's own confidence; by default every one is [confidence]. */
-        fun text(text: String, confidence: Float = 0.99f, chars: List<Float> = List(text.codePointCount(0, text.length)) { confidence }) =
+        fun text(text: String, confidence: Float = 0.99f, chars: List<Float> = List(text.codePointCount(0, text.length)) { confidence },
+                 candidates: List<List<EngineCandidate>> = candidatesOf(text, chars)) =
             EngineWeekly(EngineWeeklyField.Text, text, confidence, chars.minOrNull(), 900.microseconds, 800.microseconds,
-                charConfidences = chars)
+                charConfidences = chars, charCandidates = candidates)
+
+        /**
+         * Each character's three candidates as the engine gives them: the character at its confidence, then the rest
+         * shared 60/40 by the blank and 〇 (a character no catalogue entry holds), most probable first.
+         */
+        fun candidatesOf(text: String, chars: List<Float>): List<List<EngineCandidate>> =
+            text.codePoints().toArray().zip(chars).map { (codePoint, p) ->
+                listOf(EngineCandidate(codePoint, p)) +
+                    listOf(EngineCandidate(EngineCandidate.BLANK, (1 - p) * 0.6f), EngineCandidate('〇'.code, (1 - p) * 0.4f))
+                        .sortedByDescending { it.probability }
+            }
 
         /**
          * As Rust refuses an AP: no text is blank (text confidence 0); a crop of another size is not read (no
@@ -284,13 +297,28 @@ class WeeklyEngineFirstTest {
 
     @Test fun `the KR catalogue rule keeps close KR names apart`() {
         fun kr(text: String, confidence: Float, catalogue: Collection<String>, chars: List<Float>? = null,
-               normalize: (String) -> String = QuestPanelMatch::normalizedName) =
-            QuestPanelMatch.engineCatalogueMatch(text, confidence, chars ?: List(text.codePointCount(0, text.length)) { confidence },
-                catalogue, normalize, QuestPanelMatch.KR_ENGINE_VARIANTS)
-        // 꽃의도시 and 비의도시 differ in one syllable: that syllable must hold the floor on its own.
+               normalize: (String) -> String = QuestPanelMatch::normalizedName,
+               candidates: List<List<EngineCandidate>>? = null): String? {
+            val c = chars ?: List(text.codePointCount(0, text.length)) { confidence }
+            return QuestPanelMatch.engineCatalogueMatch(text, confidence, c, candidates ?: FakeWeeklyEngine.candidatesOf(text, c),
+                catalogue, normalize, QuestPanelMatch.KR_ENGINE_VARIANTS)?.entry
+        }
+        // 꽃의도시 and 비의도시 differ in one syllable: that syllable is weighed against 비 at its step.
         assertEquals("꽃의도시", kr("꽃의 도시", 0.95f, krCatalogue))
-        assertNull(kr("꽃의 도시", 0.95f, krCatalogue, listOf(0.89f, 0.99f, 0.99f, 0.99f, 0.99f)))
-        assertEquals("꽃의도시", kr("꽃의 도시", 0.95f, krCatalogue, listOf(0.90f, 0.99f, 0.99f, 0.5f, 0.99f)))
+        val flower = FakeWeeklyEngine.candidatesOf("꽃의 도시", List(5) { 0.99f })
+        assertNull(kr("꽃의 도시", 0.95f, krCatalogue, listOf(0.89f, 0.99f, 0.99f, 0.99f, 0.99f),
+            candidates = listOf(step('꽃' to 0.89f, '비' to 0.10f, null to 0.01f)) + flower.drop(1)))
+        assertEquals("꽃의도시", kr("꽃의 도시", 0.95f, krCatalogue, listOf(0.89f, 0.99f, 0.99f, 0.5f, 0.99f),
+            candidates = listOf(step('꽃' to 0.89f, '꽂' to 0.10f, null to 0.01f)) + flower.drop(1)))
+        // The jamo pairs of one KR chapter (해적선 / 해적섬): the neighbour's syllable as the second candidate at
+        // 0.10 to 0.45 is never taken, at any own probability left.
+        val ships = listOf("해적선", "해적섬", "광장")
+        for (q in listOf(0.10f, 0.25f, 0.45f)) {
+            val (chars, steps) = candidates("해적선", 0.99f, 2 to step('선' to 0.99f - q, '섬' to q, null to 0.01f))
+            assertNull(kr("해적선", 0.99f, ships, chars, QuestPanelMatch::normalizedSpot, steps), "$q")
+        }
+        val (shipChars, shipSteps) = candidates("해적선", 0.99f, 2 to step('선' to 0.95f, '신' to 0.04f, '섬' to 0.005f))
+        assertEquals("해적선", kr("해적선", 0.99f, ships, shipChars, QuestPanelMatch::normalizedSpot, shipSteps))
         // 영역 is 한계영역 with characters left out: a read of 영역 could be a cut 한계 영역.
         assertNull(kr("영역", 0.99f, krCatalogue))
         assertEquals("한계영역", kr("한계 영역", 0.99f, krCatalogue))
@@ -299,7 +327,15 @@ class WeeklyEngineFirstTest {
         assertNull(kr("웍스 아일랜드", 0.8999f, krCatalogue))
         // The ribbon's outline marks are trimmed, and X-A against X-B needs the letter's own confidence.
         assertEquals("미확인좌표X-A", kr("<미확인좌표 X-A>", 0.95f, krSpots, normalize = QuestPanelMatch::normalizedSpot))
-        assertNull(kr("<미확인좌표 X-A>", 0.95f, krSpots, List(11) { if (it == 9) 0.6f else 0.99f }, QuestPanelMatch::normalizedSpot))
+        val xa = FakeWeeklyEngine.candidatesOf("<미확인좌표 X-A>", List(11) { 0.99f }).toMutableList()
+        xa[9] = step('A' to 0.6f, 'B' to 0.38f, null to 0.01f)
+        assertNull(kr("<미확인좌표 X-A>", 0.95f, krSpots, List(11) { if (it == 9) 0.6f else 0.99f }, QuestPanelMatch::normalizedSpot, xa))
+        // The measured ribbon <쥐라 (쥐 0.873, its rest on 뛰 and 뒤): 리옹 and 파리 are two edits away, and neither
+        // 리 nor 파 is a candidate.
+        val jura = listOf(step('<' to 0.883848f, null to 0.085485f, '«' to 0.019421f), step('쥐' to 0.873453f, '뛰' to 0.043113f,
+            '뒤' to 0.023718f), step('라' to 0.997579f, '리' to 0.001458f, '락' to 0.000226f))
+        val chapter = listOf("쥐라", "리옹", "파리", "광장")
+        assertEquals("쥐라", kr("<쥐라", 0.91829f, chapter, jura.map { it[0].probability }, QuestPanelMatch::normalizedSpot, jura))
         assertNull(kr("서쪽 마을", 0.99f, krSpots, normalize = QuestPanelMatch::normalizedSpot))
         // No KR variant fold yet: a JP variant form is not an exact spelling on KR, so below the edit floor it maps onto
         // nothing, where the JP fold takes it from the exact floor.
@@ -345,11 +381,33 @@ class WeeklyEngineFirstTest {
         assertTrue(panel.rawNames.all { it.text == "" })
     }
 
-    /** The engine catalogue match of [text] with every character at [confidence] unless [chars] says otherwise. */
+    /**
+     * The engine catalogue match of [text] with every character at [confidence] unless [chars] says otherwise, and
+     * the candidates the engine gives with them unless [candidates] says otherwise.
+     */
+    private fun matched(text: String, confidence: Float?, catalogue: Collection<String>,
+                        normalize: (String) -> String = QuestPanelMatch::normalizedName,
+                        chars: List<Float> = List(text.codePointCount(0, text.length)) { confidence ?: 0f },
+                        candidates: List<List<EngineCandidate>> = FakeWeeklyEngine.candidatesOf(text, chars)) =
+        QuestPanelMatch.engineCatalogueMatch(text, confidence, chars, candidates, catalogue, normalize)
+
     private fun match(text: String, confidence: Float?, catalogue: Collection<String>,
                       normalize: (String) -> String = QuestPanelMatch::normalizedName,
-                      chars: List<Float> = List(text.codePointCount(0, text.length)) { confidence ?: 0f }) =
-        QuestPanelMatch.engineCatalogueMatch(text, confidence, chars, catalogue, normalize)
+                      chars: List<Float> = List(text.codePointCount(0, text.length)) { confidence ?: 0f },
+                      candidates: List<List<EngineCandidate>> = FakeWeeklyEngine.candidatesOf(text, chars)) =
+        matched(text, confidence, catalogue, normalize, chars, candidates)?.entry
+
+    /** One character's candidates: [own] first, then [rest] (a character, or null for the blank). */
+    private fun step(own: Pair<Char, Float>, vararg rest: Pair<Char?, Float>) =
+        listOf(EngineCandidate(own.first.code, own.second)) + rest.map { (c, p) -> EngineCandidate(c?.code ?: EngineCandidate.BLANK, p) }
+
+    /** [text]'s candidates as [candidatesOf] gives them, with the steps of [at] replaced. */
+    private fun candidates(text: String, confidence: Float, vararg at: Pair<Int, List<EngineCandidate>>): Pair<List<Float>, List<List<EngineCandidate>>> {
+        val replaced = at.toMap()
+        val base = FakeWeeklyEngine.candidatesOf(text, List(text.length) { confidence })
+        val steps = base.indices.map { replaced[it] ?: base[it] }
+        return steps.map { it[0].probability } to steps
+    }
 
     @Test fun `the catalogue rule takes an exact spelling or one clear edit, and nothing else`() {
         assertEquals("赦免の城", match("赦免の城", 0.80f, catalogue))
@@ -368,21 +426,74 @@ class WeeklyEngineFirstTest {
         assertEquals("未確認座標X-A", match("未確認座標Ｘ－Ａ>", 0.95f, spots, QuestPanelMatch::normalizedSpot))
     }
 
-    @Test fun `a character that tells an entry from a close neighbour needs its own confidence`() {
+    @Test fun `a character that tells an entry from a close neighbour is weighed against the neighbour's`() {
         val village = listOf("壁の村", "梟の村", "悴む教会")
-        val weak = listOf(0.75f, 0.99f, 0.99f)
-        assertNull(match("梟の村", 0.91f, village, chars = weak))
-        assertNull(match("梟の村", 0.91f, village, chars = listOf(0.8999f, 0.99f, 0.99f)))
-        assertEquals("梟の村", match("梟の村", 0.91f, village, chars = listOf(0.90f, 0.5f, 0.99f)))
+        // The measured real crop: 梟 0.718, its rest on 泉 (not a catalogue character) and 枭; 壁 is not a candidate,
+        // so it counts at most the third candidate's 0.021: a share of 0.972.
+        val real = step('梟' to 0.717785f, '泉' to 0.216018f, '枭' to 0.020648f)
+        val (chars, steps) = candidates("梟の村", 0.99f, 0 to real)
+        assertEquals(QuestPanelMatch.EngineCatalogueMatch("梟の村", QuestPanelMatch.EngineRule.ExactSeparated),
+            matched("梟の村", 0.90581f, village, chars = chars, candidates = steps))
+        // The same character with its rest on the neighbour's 壁, at 0.10 to 0.45, is never taken.
+        for (q in listOf(0.10f, 0.20f, 0.30f, 0.45f)) {
+            val (c, s) = candidates("梟の村", 0.99f, 0 to step('梟' to 0.99f - q, '壁' to q, '泉' to 0.01f))
+            assertNull(match("梟の村", 0.95f, village, chars = c, candidates = s), "$q")
+        }
+        // A share just below 0.95: 壁 absent, its upper bound the third candidate.
+        val (c1, s1) = candidates("梟の村", 0.99f, 0 to step('梟' to 0.75f, '泉' to 0.21f, '枭' to 0.04f))
+        assertNull(match("梟の村", 0.95f, village, chars = c1, candidates = s1))
+        // Its own probability below 0.5 is not taken even when the share would hold.
+        val (c2, s2) = candidates("梟の村", 0.99f, 0 to step('梟' to 0.49f, '泉' to 0.48f, '枭' to 0.01f))
+        assertNull(match("梟の村", 0.95f, village, chars = c2, candidates = s2))
+        val (c3, s3) = candidates("梟の村", 0.99f, 0 to step('梟' to 0.51f, '泉' to 0.48f, '枭' to 0.01f))
+        assertEquals("梟の村", match("梟の村", 0.95f, village, chars = c3, candidates = s3))
         // Without the neighbour the same weak character tells nothing apart, and the text confidence decides.
-        assertEquals("梟の村", match("梟の村", 0.91f, listOf("梟の村", "悴む教会"), chars = weak))
-        // An entry two edits from a neighbour holds both differing characters to the floor.
+        assertEquals(QuestPanelMatch.EngineCatalogueMatch("梟の村", QuestPanelMatch.EngineRule.Exact),
+            matched("梟の村", 0.91f, listOf("梟の村", "悴む教会"), chars = c1, candidates = s1))
+        // An entry two edits from a neighbour weighs both differing characters.
         val two = listOf("花の都", "雨の京", "赦免の城")
-        assertNull(match("花の都", 0.95f, two, chars = listOf(0.99f, 0.99f, 0.85f)))
-        assertEquals("花の都", match("花の都", 0.95f, two, chars = listOf(0.99f, 0.5f, 0.99f)))
-        // Confidences that do not fit the text count as weak wherever a character must be strong.
+        val (c4, s4) = candidates("花の都", 0.99f, 2 to step('都' to 0.85f, '京' to 0.14f, null to 0.01f))
+        assertNull(match("花の都", 0.95f, two, chars = c4, candidates = s4))
+        val (c5, s5) = candidates("花の都", 0.99f, 1 to step('の' to 0.5f, 'ノ' to 0.49f, null to 0.01f))
+        assertEquals("花の都", match("花の都", 0.95f, two, chars = c5, candidates = s5))
+        // Where the neighbour lacks the character (花の都 against 花都), the blank is its rival.
+        val short = listOf("花の都", "花都", "赦免の城")
+        val (c6, s6) = candidates("花の都", 0.99f, 1 to step('の' to 0.80f, null to 0.19f, 'ノ' to 0.01f))
+        assertNull(match("花の都", 0.95f, short, chars = c6, candidates = s6))
+        val (c7, s7) = candidates("花の都", 0.99f, 1 to step('の' to 0.80f, 'ノ' to 0.19f, null to 0.01f))
+        assertEquals("花の都", match("花の都", 0.95f, short, chars = c7, candidates = s7))
+        // Confidences or candidates that do not fit the text never separate.
         assertNull(match("梟の村", 0.99f, village, chars = listOf(0.99f, 0.99f)))
-        assertEquals("赦免の城", match("赦免の城", 0.99f, catalogue, chars = emptyList()))
+        assertNull(match("梟の村", 0.99f, village, candidates = emptyList()))
+        assertNull(match("梟の村", 0.99f, village, candidates = steps.take(2)))
+        // Two candidates leave nothing to bound the classes not listed: 0.99 against 0.009 is not taken.
+        val twoSteps = listOf(step('梟' to 0.99f, '泉' to 0.009f)) + steps.drop(1)
+        assertNull(match("梟の村", 0.99f, village, chars = twoSteps.map { it[0].probability }, candidates = twoSteps))
+        val threeSteps = listOf(step('梟' to 0.99f, '泉' to 0.009f, '枭' to 0.001f)) + steps.drop(1)
+        assertEquals("梟の村", match("梟の村", 0.99f, village, chars = threeSteps.map { it[0].probability }, candidates = threeSteps))
+        assertEquals("赦免の城", match("赦免の城", 0.99f, catalogue, chars = emptyList(), candidates = emptyList()))
+    }
+
+    @Test fun `a variant form among the candidates counts as the character itself`() {
+        // The measured real ribbon 涙の河: 涙 0.881, 淚 0.095. Its chapter neighbour 秋の河 is one edit away.
+        val river = listOf("涙の河", "秋の河", "森")
+        val real = step('涙' to 0.881403f, '淚' to 0.095184f, '浜' to 0.010447f)
+        val (chars, steps) = candidates("涙の河", 0.99f, 0 to real)
+        assertEquals("涙の河", match("涙の河", 0.96046f, river, QuestPanelMatch::normalizedSpot, chars, steps))
+        // With its rest on the neighbour's 秋 it is not taken, whatever its variant form adds.
+        val (c1, s1) = candidates("涙の河", 0.99f, 0 to step('涙' to 0.50f, '淚' to 0.40f, '秋' to 0.10f))
+        assertNull(match("涙の河", 0.96f, river, QuestPanelMatch::normalizedSpot, c1, s1))
+        // The variant sum is what lifts a character over the own floor: 0.45 + 0.45 against a 0.01 third.
+        val (c2, s2) = candidates("涙の河", 0.99f, 0 to step('涙' to 0.45f, '淚' to 0.45f, '浜' to 0.01f))
+        assertEquals("涙の河", match("涙の河", 0.96f, river, QuestPanelMatch::normalizedSpot, c2, s2))
+        val (c3, s3) = candidates("涙の河", 0.99f, 0 to step('涙' to 0.45f, '浜' to 0.45f, '淚' to 0.01f))
+        assertNull(match("涙の河", 0.96f, river, QuestPanelMatch::normalizedSpot, c3, s3))
+        // A variant form of the neighbour's character counts for the neighbour.
+        val stairs = listOf("隠れ村", "涙れ村", "森")
+        val (c4, s4) = candidates("隠れ村", 0.99f, 0 to step('隠' to 0.90f, '淚' to 0.09f, '浜' to 0.01f))
+        assertNull(match("隠れ村", 0.96f, stairs, QuestPanelMatch::normalizedSpot, c4, s4))
+        val (c5, s5) = candidates("隠れ村", 0.99f, 0 to step('隠' to 0.90f, '隱' to 0.09f, '隐' to 0.01f))
+        assertEquals("隠れ村", match("隠れ村", 0.96f, stairs, QuestPanelMatch::normalizedSpot, c5, s5))
     }
 
     @Test fun `a text whose neighbour adds characters to it is not answered`() {
@@ -406,6 +517,9 @@ class WeeklyEngineFirstTest {
         assertEquals(emptySet(), QuestPanelMatch.differingPositions("テリトリ", "テリトリー"))
         assertEquals(setOf(0, 1), QuestPanelMatch.differingPositions("aab", "ab"))
         assertEquals(setOf(1, 2), QuestPanelMatch.differingPositions("花の都", "花都京"))
+        assertEquals(mapOf(0 to setOf<Char?>('壁')), QuestPanelMatch.separatingRivals("梟の村", "壁の村"))
+        assertEquals(mapOf(4 to setOf<Char?>(null)), QuestPanelMatch.separatingRivals("テリトリー", "テリトリ"))
+        assertEquals(mapOf(0 to setOf<Char?>(null), 1 to setOf<Char?>(null)), QuestPanelMatch.separatingRivals("aab", "ab"))
     }
 
     @Test fun `a text that spells an entry outside a spot's scope stays that entry and is a mismatch`() {
@@ -429,6 +543,10 @@ class WeeklyEngineFirstTest {
         assertEquals("豊穣祈願", match("豊穰祈願", 0.88f, names))
         assertEquals("大地と豊穣の都", match("大地と豊穰の", 0.95f, names))
         assertEquals("神獣の庭", match("神獸の庭", 0.95f, listOf("神獣の庭", "赦免の城")))
+        assertEquals("涙の河", match("淚の河", 0.95f, listOf("涙の河", "森"), QuestPanelMatch::normalizedSpot))
+        assertEquals("隠れ村", match("隱れ村", 0.95f, listOf("隠れ村", "森"), QuestPanelMatch::normalizedSpot))
+        assertEquals("古戦場", match("古戰場", 0.95f, listOf("古戦場", "赦免の城")))
+        assertEquals(mapOf('絕' to '絶', '穰' to '穣', '獸' to '獣', '淚' to '涙', '隱' to '隠', '戰' to '戦'), QuestPanelMatch.ENGINE_VARIANTS)
     }
 
     @Test fun `no two JP quest or spot names fold onto the same spelling`() {
@@ -452,6 +570,25 @@ class WeeklyEngineFirstTest {
             val normalized = list.map(normalize).distinct()
             assertEquals(normalized.size, normalized.map(QuestPanelMatch::engineFold).distinct().size)
         }
+    }
+
+    @Test fun `a panel matches by its name or its ribbon only, never by a picture`() {
+        val driver = io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver
+        fun quest(id: Int, name: String, spot: String, ap: Int, free: Int) =
+            io.github.fate_grand_automata.scripts.weekly.RouteQuest(id, 303, 303, "", spot, name, ap, "free", "repeatLast", spotFreeQuests = free)
+        val senju = quest(93020303, "千手千眼", "庵", 21, 1)
+        val others = listOf(quest(93020305, "合戦場", "合戦場", 21, 1), quest(93000709, "豊穣祈願", "豊かな海", 9, 2),
+            quest(93031004, "涙の河", "涙の河", 40, 1))
+        val panels = listOf(QuestPanel(true, 21, null, null), QuestPanel(true, null, null, null),
+            QuestPanel(true, 21, 4.0, 73, spotText = "庵"), QuestPanel(true, 20, 4.0, 73, nameText = "千手千眼"),
+            QuestPanel(false, 21, 4.0, 73, nameText = "千手千眼"), QuestPanel(true, 40, 3.0, 55, nameText = "涙の河"),
+            QuestPanel(true, 9, 4.0, 73, nameText = "豊穣祈願", nameBySpot = true), QuestPanel(true, 21, 4.0, 73, nameText = "戦戦恐恐"))
+        for (q in others + senju) for (panel in panels) {
+            assertEquals(QuestPanelMatch.matchBy(panel, q.name, q.spot, q.spotFreeQuests), driver.panelMatchBy(panel, q), "${q.id} $panel")
+        }
+        // The panel the D-42 picture matched: 千手千眼, name unread, AP 21, no ribbon read. Now nothing matches it.
+        assertNull(driver.panelMatchBy(QuestPanel(true, 21, 4.0, 73), senju))
+        assertEquals("quest-name", driver.panelMatchBy(QuestPanel(true, 20, 4.0, 73, nameText = "千手千眼"), senju))
     }
 
     @Test fun `names and spots go to the engine on JP and KR only`() {
@@ -528,11 +665,16 @@ class WeeklyEngineFirstTest {
             listOf(FakeWeeklyEngine.text("庵"))), recorder = recorder)
         assertEquals(listOf("weekly-engine/1-Spot", "weekly-engine/2-PanelAp", "weekly-engine/3-Name"), diagnostics.records.map { it.first })
         assertTrue("\"answeredBy\":\"engine\"" in diagnostics.records[0].third)
+        assertTrue("\"rule\":\"exact\"" in diagnostics.records[0].third, diagnostics.records[0].third)
+        assertTrue("\"schema\":2" in diagnostics.records[0].third)
+        assertTrue("\"candidates\":[[[24245," in diagnostics.records[0].third, diagnostics.records[0].third)
         assertTrue("\"answeredBy\":\"engine\"" in diagnostics.records[1].third)
+        assertTrue("\"rule\":null" in diagnostics.records[1].third)
         // The engine's name maps onto nothing; Tesseract then reads 赦免の城, and the record says so.
         assertTrue("\"answeredBy\":\"kotlin\"" in diagnostics.records[2].third, diagnostics.records[2].third)
         assertTrue("\"value\":\"赦免の城\"" in diagnostics.records[2].third)
         assertTrue("\"tesseract\":[{" in diagnostics.records[2].third)
+        assertTrue("\"rule\":null" in diagnostics.records[2].third)
         val n = WeeklyEngineRecorder.MAX_DIAGNOSTIC_CANDIDATES
         repeat(n) { recorder.record(WeeklyCrop.PanelAp, f.apCrop, FakeWeeklyEngine.ap(9), null, null, "9", true, 0L) }
         assertEquals(n, diagnostics.records.size)

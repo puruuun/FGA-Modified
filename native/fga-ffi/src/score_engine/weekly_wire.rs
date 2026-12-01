@@ -15,11 +15,23 @@
 //! | 9.. | the recognised text, or the error message, as Unicode code points |
 //! | 9 + n | m, the number of character confidences that follow: n or 0 |
 //! | 10 + n.. | each character's own confidence as `f32` bits, in text order |
+//! | 10 + n + m | k, the number of characters whose candidates follow: n or 0 |
+//! | 11 + n + m.. | per character, [`CANDIDATES`] pairs: a candidate's code point ([`CANDIDATE_BLANK`] for the CTC blank, [`CANDIDATE_OTHER`] for a class that is not one character) and its probability as `f32` bits, most probable first |
 //!
 //! The character confidences let the app hold a catalogue entry that differs from another entry
 //! in one character to that character's own confidence. They are sent (m = n) whenever the
 //! recogniser gave one finite confidence per character of the sent text, and otherwise not
 //! (m = 0): an error message or an unread crop has none.
+//!
+//! The candidates (issue #803) are the three most probable classes of the output step each
+//! character came from, read from the same output: the app adds a variant form's probability to
+//! the character's own and weighs the character against the one a close catalogue neighbour has
+//! at that place, taking the third candidate's probability for a character that is not listed
+//! (no class outside the three is more probable). They travel (k = n) only with a text answer
+//! whose confidences travel and whose every character's first candidate is that character with
+//! that confidence (the decoder makes it so for a text crop, which has no allowed set); otherwise
+//! k = 0. At most [`MAX_TEXT_CHARS`] characters, so a reply holds at most
+//! 11 + 8 x [`MAX_TEXT_CHARS`] values.
 //!
 //! A name or spot answer is its text: the value word is [`NO_VALUE`] and the reason [`NO_REASON`],
 //! and only the app's catalogue match turns it into a name. The text field is length-prefixed and
@@ -28,7 +40,10 @@
 //! its crop kind by a code ([`crop_code`]). The codes are the `weekly_reason`, `weekly_layout` and
 //! `weekly_crop` lines of `wire-codes.txt`, which the tests on both sides read.
 
-use fga_sensing::readers::weekly::{Crop, Observation, Reason, Value, WeeklyRead};
+use fga_sensing::ctc::CANDIDATES;
+use fga_sensing::readers::weekly::{
+    CandidateSymbol, Crop, Observation, Reason, TextCandidate, Value, WeeklyRead,
+};
 
 use super::wire::{MAX_ERROR_CHARS, NO_REASON, NO_VALUE, STATUS_ERROR, STATUS_READ};
 use super::wire::{float_bits, push_text};
@@ -39,6 +54,10 @@ pub const HEADER_LEN: usize = 9;
 pub const FLAGS_INDEX: usize = 7;
 /// A JP quest or spot name holds at most about twenty characters.
 pub const MAX_TEXT_CHARS: usize = 64;
+/// The code point word of a candidate that is the CTC blank.
+pub const CANDIDATE_BLANK: i32 = -1;
+/// The code point word of a candidate class whose text is not exactly one character.
+pub const CANDIDATE_OTHER: i32 = -2;
 
 pub fn reason_code(reason: Reason) -> i32 {
     match reason {
@@ -85,26 +104,75 @@ pub fn encode_read(read: &WeeklyRead, micros: u128) -> Vec<i32> {
         0,
     ]);
     push_text(&mut out, &observation.text, MAX_TEXT_CHARS);
-    push_char_confidences(&mut out, observation);
+    let confidences_sent = push_char_confidences(&mut out, observation);
+    push_candidates(
+        &mut out,
+        observation,
+        confidences_sent && read.value == Value::Text,
+    );
     out
 }
 
 /// The confidences of the characters [`push_text`] sent, or none when the recogniser did not give
-/// one finite value per character.
-fn push_char_confidences(out: &mut Vec<i32>, observation: &Observation) {
+/// one finite value per character. Whether they were sent.
+fn push_char_confidences(out: &mut Vec<i32>, observation: &Observation) -> bool {
     let sent = observation.text.chars().take(MAX_TEXT_CHARS).count();
     let aligned = observation.char_confidences.len() == observation.text.chars().count()
         && observation.char_confidences.iter().all(|c| c.is_finite());
     if !aligned || sent == 0 {
         out.push(0);
-        return;
+        return false;
     }
     out.push(i32::try_from(sent).unwrap_or(i32::MAX));
     out.extend(
-        observation.char_confidences[..sent]
+        observation
+            .char_confidences
             .iter()
+            .take(sent)
             .map(|c| c.to_bits() as i32),
     );
+    true
+}
+
+fn candidate_code(candidate: &TextCandidate) -> i32 {
+    match candidate.symbol {
+        CandidateSymbol::Blank => CANDIDATE_BLANK,
+        CandidateSymbol::Char(c) => u32::from(c) as i32,
+        CandidateSymbol::Other => CANDIDATE_OTHER,
+    }
+}
+
+/// The candidates of the characters [`push_text`] sent, when `wanted` and they fit the text: one
+/// list per character, finite probabilities, and each list led by its character with that
+/// character's confidence. Otherwise none.
+fn push_candidates(out: &mut Vec<i32>, observation: &Observation, wanted: bool) {
+    let sent = observation.text.chars().take(MAX_TEXT_CHARS).count();
+    let fits = wanted
+        && sent > 0
+        && observation.char_candidates.len() == observation.text.chars().count()
+        && observation
+            .text
+            .chars()
+            .zip(&observation.char_candidates)
+            .zip(&observation.char_confidences)
+            .all(|((c, candidates), confidence)| {
+                candidates.iter().all(|k| k.probability.is_finite())
+                    && candidates.first().is_some_and(|first| {
+                        first.symbol == CandidateSymbol::Char(c)
+                            && first.probability.to_bits() == confidence.to_bits()
+                    })
+            });
+    if !fits {
+        out.push(0);
+        return;
+    }
+    out.push(i32::try_from(sent).unwrap_or(i32::MAX));
+    for candidates in observation.char_candidates.iter().take(sent) {
+        for candidate in candidates.iter().take(CANDIDATES) {
+            out.push(candidate_code(candidate));
+            out.push(candidate.probability.to_bits() as i32);
+        }
+    }
 }
 
 /// Unknown for `reason` without a model run: a crop of a size the app does not cut never
@@ -121,7 +189,7 @@ pub fn encode_unknown(reason: Reason) -> Vec<i32> {
         0,
     ];
     push_text(&mut out, "", MAX_TEXT_CHARS);
-    out.push(0);
+    out.extend([0, 0]);
     out
 }
 
@@ -137,7 +205,7 @@ pub fn encode_error(message: &str) -> Vec<i32> {
         0,
     ];
     push_text(&mut out, message, MAX_ERROR_CHARS);
-    out.push(0);
+    out.extend([0, 0]);
     out
 }
 
@@ -153,6 +221,8 @@ pub fn after_pending_exception(wire: &[i32]) -> Vec<i32> {
 mod tests {
     use super::*;
 
+    /// Each character's candidates: itself at 0.5, the blank at 0.25 and a class that is not one
+    /// character at 0.125, as the reader gives them for a text crop.
     fn read(value: Value, text: &str) -> WeeklyRead {
         WeeklyRead {
             value,
@@ -161,10 +231,34 @@ mod tests {
                 text: text.to_owned(),
                 confidence: 0.75,
                 char_confidences: text.chars().map(|_| 0.5).collect(),
+                char_candidates: text
+                    .chars()
+                    .map(|c| {
+                        [
+                            candidate(CandidateSymbol::Char(c), 0.5),
+                            candidate(CandidateSymbol::Blank, 0.25),
+                            candidate(CandidateSymbol::Other, 0.125),
+                        ]
+                    })
+                    .collect(),
                 crop_size: (50, 38),
                 featureless: false,
             },
         }
+    }
+
+    fn candidate(symbol: CandidateSymbol, probability: f32) -> TextCandidate {
+        TextCandidate {
+            symbol,
+            probability,
+        }
+    }
+
+    /// Where the candidate count stands: after the text and the character confidences.
+    fn candidates_at(wire: &[i32]) -> usize {
+        let n = wire[HEADER_LEN - 1] as usize;
+        let m = wire[HEADER_LEN + n] as usize;
+        HEADER_LEN + n + 1 + m
     }
 
     fn text_of(wire: &[i32]) -> String {
@@ -195,7 +289,8 @@ mod tests {
                 49,
                 2,
                 0x3F00_0000,
-                0x3F00_0000
+                0x3F00_0000,
+                0
             ]
         );
     }
@@ -224,7 +319,32 @@ mod tests {
                 0x3F00_0000,
                 0x3F00_0000,
                 0x3F00_0000,
-                0x3F00_0000
+                0x3F00_0000,
+                4,
+                0x8D66,
+                0x3F00_0000,
+                -1,
+                0x3E80_0000,
+                -2,
+                0x3E00_0000,
+                0x514D,
+                0x3F00_0000,
+                -1,
+                0x3E80_0000,
+                -2,
+                0x3E00_0000,
+                0x306E,
+                0x3F00_0000,
+                -1,
+                0x3E80_0000,
+                -2,
+                0x3E00_0000,
+                0x57CE,
+                0x3F00_0000,
+                -1,
+                0x3E80_0000,
+                -2,
+                0x3E00_0000
             ]
         );
     }
@@ -249,7 +369,8 @@ mod tests {
                 53,
                 2,
                 0x3F00_0000,
-                0x3F00_0000
+                0x3F00_0000,
+                0
             ]
         );
     }
@@ -289,6 +410,7 @@ mod tests {
         let mut reasons = Vec::new();
         let mut layout = Vec::new();
         let mut crops = Vec::new();
+        let mut candidates = Vec::new();
         for line in table
             .lines()
             .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
@@ -303,6 +425,7 @@ mod tests {
                 "weekly_reason" => &mut reasons,
                 "weekly_layout" => &mut layout,
                 "weekly_crop" => &mut crops,
+                "weekly_candidate" => &mut candidates,
                 _ => continue,
             };
             target.push((fields[1].to_owned(), number(fields[2].trim())));
@@ -325,6 +448,14 @@ mod tests {
                 ("magic".to_owned(), MAGIC),
                 ("header_len".to_owned(), HEADER_LEN as i32),
                 ("flags_index".to_owned(), FLAGS_INDEX as i32),
+                ("candidates".to_owned(), CANDIDATES as i32),
+            ]
+        );
+        assert_eq!(
+            candidates,
+            vec![
+                ("blank".to_owned(), CANDIDATE_BLANK),
+                ("other".to_owned(), CANDIDATE_OTHER),
             ]
         );
         for other in [
@@ -355,8 +486,9 @@ mod tests {
             assert_eq!(wire[2], NO_VALUE, "{reason:?}");
             assert_eq!(wire[3], reason_code(reason), "{reason:?}");
             assert_ne!(wire[3], NO_REASON);
-            assert_eq!(wire.len(), HEADER_LEN + 1);
+            assert_eq!(wire.len(), HEADER_LEN + 2);
             assert_eq!(wire[HEADER_LEN], 0);
+            assert_eq!(wire[HEADER_LEN + 1], 0);
             assert_eq!(wire[FLAGS_INDEX], 0);
         }
     }
@@ -367,7 +499,15 @@ mod tests {
         let wire = encode_read(&read(Value::Text, &long), u128::MAX);
         assert_eq!(wire[8], MAX_TEXT_CHARS as i32);
         assert_eq!(wire[HEADER_LEN + MAX_TEXT_CHARS], MAX_TEXT_CHARS as i32);
-        assert_eq!(wire.len(), HEADER_LEN + 2 * MAX_TEXT_CHARS + 1);
+        assert_eq!(
+            wire[HEADER_LEN + 2 * MAX_TEXT_CHARS + 1],
+            MAX_TEXT_CHARS as i32
+        );
+        assert_eq!(
+            wire.len(),
+            HEADER_LEN + 2 * MAX_TEXT_CHARS + 2 + 2 * CANDIDATES * MAX_TEXT_CHARS
+        );
+        assert_eq!(wire.len(), 11 + 8 * MAX_TEXT_CHARS);
         assert_eq!(wire[6], i32::MAX);
     }
 
@@ -376,25 +516,76 @@ mod tests {
         let mut odd = read(Value::Text, "の城");
         odd.observation.char_confidences = vec![0.9];
         let wire = encode_read(&odd, 0);
-        assert_eq!(wire.len(), HEADER_LEN + 2 + 1);
+        assert_eq!(wire.len(), HEADER_LEN + 2 + 2);
         assert_eq!(wire[HEADER_LEN + 2], 0);
+        assert_eq!(wire[HEADER_LEN + 3], 0, "no confidences, no candidates");
         odd.observation.char_confidences = vec![0.9, f32::NAN];
         assert_eq!(encode_read(&odd, 0)[HEADER_LEN + 2], 0);
         odd.observation.char_confidences = vec![0.25, 0.75];
+        odd.observation.char_candidates[0][0].probability = 0.25;
+        odd.observation.char_candidates[1][0].probability = 0.75;
         let wire = encode_read(&odd, 0);
-        assert_eq!(&wire[HEADER_LEN + 2..], &[2, 0x3E80_0000, 0x3F40_0000]);
+        assert_eq!(
+            &wire[HEADER_LEN + 2..HEADER_LEN + 5],
+            &[2, 0x3E80_0000, 0x3F40_0000]
+        );
+    }
+
+    #[test]
+    fn candidates_travel_only_with_a_text_answer_that_they_fit() {
+        let good = read(Value::Text, "の城");
+        let wire = encode_read(&good, 0);
+        let at = candidates_at(&wire);
+        assert_eq!(wire[at], 2);
+        assert_eq!(wire.len(), at + 1 + 2 * 2 * CANDIDATES);
+        assert_eq!(&wire[at + 1..at + 3], &[0x306E, 0x3F00_0000]);
+
+        // An AP and an unknown reply carry none.
+        let ap = encode_read(&read(Value::Ap(21), "21"), 0);
+        assert_eq!(ap[candidates_at(&ap)], 0);
+        assert_eq!(ap.len(), candidates_at(&ap) + 1);
+        let unknown = encode_read(&read(Value::Unknown(Reason::Blank), "の城"), 0);
+        assert_eq!(unknown[candidates_at(&unknown)], 0);
+        assert_eq!(unknown.len(), candidates_at(&unknown) + 1);
+
+        let mut cases: Vec<(&str, WeeklyRead)> = Vec::new();
+        let mut missing = good.clone();
+        missing.observation.char_candidates.pop();
+        cases.push(("one character short", missing));
+        let mut other_first = good.clone();
+        other_first.observation.char_candidates[1][0].symbol = CandidateSymbol::Char('域');
+        cases.push(("led by another character", other_first));
+        let mut blank_first = good.clone();
+        blank_first.observation.char_candidates[0][0].symbol = CandidateSymbol::Blank;
+        cases.push(("led by the blank", blank_first));
+        let mut other_probability = good.clone();
+        other_probability.observation.char_candidates[0][0].probability = 0.6;
+        cases.push(("led with another probability", other_probability));
+        let mut nan = good.clone();
+        nan.observation.char_candidates[1][2].probability = f32::NAN;
+        cases.push(("a NaN candidate", nan));
+        let mut no_confidences = good.clone();
+        no_confidences.observation.char_confidences = vec![0.5];
+        cases.push(("no character confidences", no_confidences));
+        for (why, case) in cases {
+            let wire = encode_read(&case, 0);
+            let at = candidates_at(&wire);
+            assert_eq!(wire[at], 0, "{why}");
+            assert_eq!(wire.len(), at + 1, "{why}");
+        }
     }
 
     #[test]
     fn crop_size_and_error_replies() {
         let wire = encode_unknown(Reason::CropSize);
         assert_eq!(&wire[..4], &[MAGIC, STATUS_READ, -1, 5]);
-        assert_eq!(wire.len(), HEADER_LEN + 1);
+        assert_eq!(wire.len(), HEADER_LEN + 2);
+        assert_eq!(&wire[HEADER_LEN..], &[0, 0]);
         let wire = encode_error("no");
         assert_eq!(&wire[..4], &[MAGIC, STATUS_ERROR, -1, NO_REASON]);
         assert_eq!(text_of(&wire), "no");
-        assert_eq!(wire.len(), HEADER_LEN + 2 + 1);
-        assert_eq!(wire[HEADER_LEN + 2], 0);
+        assert_eq!(wire.len(), HEADER_LEN + 2 + 2);
+        assert_eq!(&wire[HEADER_LEN + 2..], &[0, 0]);
         let wire = after_pending_exception(&encode_read(&read(Value::Ap(5), "5"), 1));
         assert_eq!(wire[1], STATUS_ERROR);
         assert!(text_of(&wire).starts_with("a Java exception was pending"));

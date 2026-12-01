@@ -6696,7 +6696,7 @@
       "acceptedIndex": 1
     },
     {
-      "name": "JP-issue130-16x9-name-image",
+      "name": "JP-issue130-16x9-engine-name",
       "suite": "weeklyRoute",
       "server": "Jp",
       "file": "docs/reference-images/Jp/weekly-route/probe-beta8/21-q93020303-a0.webp",
@@ -6704,24 +6704,28 @@
       "targetName": "千手千眼",
       "targetSpot": "庵",
       "targetAp": 21,
-      "questId": 93020303,
       "freeQuests": 1,
-      "forceNullName": true,
       "spotNames": [
         "庵"
       ],
       "expected": {
         "found": true,
         "match": true,
-        "by": "name-image"
+        "by": "quest-name"
       },
       "ribbon": "庵",
       "engineRequired": [
-        "spot"
-      ]
+        "spot",
+        "name"
+      ],
+      "note": "Issue #803 removed the D-42 name-band picture: the engine pass must read 千手千眼 itself. Tesseract reads the name on this frame too (case JP-beta8-21-q93020303-a0).",
+      "engineExpected": {
+        "match": true,
+        "by": "quest-name"
+      }
     },
     {
-      "name": "JP-issue130-21x9-name-image",
+      "name": "JP-issue130-21x9-engine-name",
       "suite": "weeklyRoute",
       "server": "Jp",
       "file": "docs/reference-images/Jp/weekly-route/beta9-shimousa.webp",
@@ -6729,20 +6733,28 @@
       "targetName": "千手千眼",
       "targetSpot": "庵",
       "targetAp": 21,
-      "questId": 93020303,
       "freeQuests": 1,
-      "forceNullName": true,
       "spotNames": [
         "庵"
       ],
       "expected": {
         "found": true,
         "match": true,
-        "by": "name-image"
-      }
+        "by": "quest-name"
+      },
+      "note": "Issue #803 removed the D-42 name-band picture: the engine pass must read 千手千眼 itself. Tesseract reads the name on this frame too (case JP-beta9-shimousa-anchored-name).",
+      "engineExpected": {
+        "match": true,
+        "by": "quest-name"
+      },
+      "engineRequired": [
+        "spot",
+        "name"
+      ],
+      "ribbon": "庵"
     },
     {
-      "name": "JP-issue130-19.5x9-name-image",
+      "name": "JP-issue130-19.5x9-engine-name",
       "suite": "weeklyRoute",
       "server": "Jp",
       "file": "docs/reference-images/Jp/weekly-route/issue130/10-q93020303-a0.webp",
@@ -6750,20 +6762,26 @@
       "targetName": "千手千眼",
       "targetSpot": "庵",
       "targetAp": 21,
-      "questId": 93020303,
       "freeQuests": 1,
-      "forceNullName": true,
       "spotNames": [
         "庵"
       ],
       "expected": {
-        "found": true,
+        "found": true
+      },
+      "note": "Issue #803 removed the D-42 name-band picture: the engine pass must read 千手千眼 itself. Before, this case nulled the name and matched by the picture, so the Tesseract name on this frame was never checked; the Tesseract pass checks only that a panel is found, and the planner records its verdict at device QA.",
+      "engineExpected": {
         "match": true,
-        "by": "name-image"
-      }
+        "by": "quest-name"
+      },
+      "engineRequired": [
+        "spot",
+        "name"
+      ],
+      "ribbon": "庵"
     },
     {
-      "name": "JP-issue130-sibling-spot-not-name-image",
+      "name": "JP-issue130-sibling-spot-not-match",
       "suite": "weeklyRoute",
       "server": "Jp",
       "file": "docs/reference-images/Jp/weekly-route/probe-beta8/16-q93000709-a0.webp",
@@ -6771,7 +6789,6 @@
       "targetName": "千手千眼",
       "targetSpot": "庵",
       "targetAp": 21,
-      "questId": 93020303,
       "freeQuests": 1,
       "forceNullName": true,
       "spotNames": [
@@ -6781,7 +6798,8 @@
         "found": true,
         "match": false,
         "by": "mismatch"
-      }
+      },
+      "note": "Issue #803: the name-band picture is gone; with the name forced away the ribbon alone must not match 千手千眼."
     },
     {
       "name": "JP-11-fuyuki-map-motion-drag-down-40",

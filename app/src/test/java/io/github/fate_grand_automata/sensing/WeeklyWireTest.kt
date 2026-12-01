@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.sensing
 
+import io.github.fate_grand_automata.scripts.modules.EngineCandidate
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
 import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
@@ -14,26 +15,37 @@ import kotlin.time.Duration.Companion.milliseconds
 class WeeklyWireTest {
     companion object {
         /** weekly_wire.rs `golden_ap_reply`: 21. */
-        val GOLDEN_WEEKLY_AP = intArrayOf(0x46574B31, 0, 21, 0, 0x3F400000, 0x3F000000, 1234, 0, 2, 50, 49, 2, 0x3F000000, 0x3F000000)
+        val GOLDEN_WEEKLY_AP = intArrayOf(0x46574B31, 0, 21, 0, 0x3F400000, 0x3F000000, 1234, 0, 2, 50, 49, 2, 0x3F000000, 0x3F000000, 0)
 
-        /** weekly_wire.rs `golden_text_reply`: `赦免の城`. */
+        /**
+         * weekly_wire.rs `golden_text_reply`: `赦免の城`, each character's candidates itself at 0.5, the blank at 0.25
+         * and a class that is not one character at 0.125. Indices: 13 the confidence count, 18 the candidate count,
+         * 19 + 6 x character + 2 x candidate its code point.
+         */
         val GOLDEN_WEEKLY_TEXT = intArrayOf(0x46574B31, 0, -1, 0, 0x3F400000, 0x3F000000, 3, 0, 4, 0x8D66, 0x514D, 0x306E, 0x57CE,
-            4, 0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000)
+            4, 0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000, 4) +
+            intArrayOf(0x8D66, 0x514D, 0x306E, 0x57CE).flatMap { listOf(it, 0x3F000000, -1, 0x3E800000, -2, 0x3E000000) }.toIntArray()
 
         /** weekly_wire.rs `golden_unknown_reply`: `05`, format. */
-        val GOLDEN_WEEKLY_UNKNOWN = intArrayOf(0x46574B31, 0, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 2, 48, 53, 2, 0x3F000000, 0x3F000000)
+        val GOLDEN_WEEKLY_UNKNOWN = intArrayOf(0x46574B31, 0, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 2, 48, 53, 2, 0x3F000000, 0x3F000000, 0)
 
         /**
          * An answer (an AP, or a text with no reason) carries confidences, one per character included, as Rust sends
-         * it; an unknown and an error carry none.
+         * it, and a text answer each character's candidates (itself at 0.99, the blank, a class that is not one
+         * character); an unknown and an error carry none.
          */
         fun reply(value: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray {
             val answer = reason == 0 && status == 0
             val confidence = (if (answer) 0.99f else Float.NaN).toRawBits()
             val chars = if (answer && text.isNotEmpty()) intArrayOf(text.length) + IntArray(text.length) { confidence } else intArrayOf(0)
+            val candidates = if (answer && text.isNotEmpty() && value == -1) {
+                intArrayOf(text.length) + text.flatMap { listOf(it.code, confidence, -1, 0.006f.toRawBits(), -2, 0.004f.toRawBits()) }
+            } else intArrayOf(0)
             return intArrayOf(WeeklyWire.MAGIC, status, value, reason, confidence, confidence, 0, flags, text.length) +
-                text.map { it.code }.toIntArray() + chars
+                text.map { it.code }.toIntArray() + chars + candidates
         }
+
+        private fun IntArray.with(index: Int, value: Int) = copyOf().also { it[index] = value }
     }
 
     private fun isEngineError(reply: IntArray?, kind: WeeklyCrop) = assertEquals(
@@ -65,6 +77,8 @@ class WeeklyWireTest {
             assertEquals(EngineWeeklyField.Text, read.field)
             assertEquals("赦免の城", read.text)
             assertEquals(List(4) { 0.5f }, read.charConfidences)
+            assertEquals("赦免の城".map { listOf(EngineCandidate(it.code, 0.5f), EngineCandidate(EngineCandidate.BLANK, 0.25f),
+                EngineCandidate(EngineCandidate.OTHER, 0.125f)) }, read.charCandidates)
             assertNull(read.apOrNull)
         }
         for (kind in WeeklyCrop.entries) {
@@ -112,17 +126,53 @@ class WeeklyWireTest {
     }
 
     @Test fun `character confidences are one finite value per character or none, and a text needs them`() {
-        val noConfidences = GOLDEN_WEEKLY_TEXT.copyOf(14).also { it[13] = 0 }
+        val noConfidences = GOLDEN_WEEKLY_TEXT.copyOf(15).also { it[13] = 0; it[14] = 0 }
         for (kind in text) {
             isEngineError(noConfidences, kind)
-            isEngineError(GOLDEN_WEEKLY_TEXT.copyOf(17).also { it[13] = 3 }, kind)
-            isEngineError(GOLDEN_WEEKLY_TEXT.copyOf().also { it[15] = Float.NaN.toRawBits() }, kind)
+            isEngineError(GOLDEN_WEEKLY_TEXT.with(13, 3), kind)
+            isEngineError(GOLDEN_WEEKLY_TEXT.with(15, Float.NaN.toRawBits()), kind)
             isEngineError(GOLDEN_WEEKLY_TEXT + 0x3F000000, kind)
             isEngineError(GOLDEN_WEEKLY_TEXT.copyOf(13), kind)
+            isEngineError(GOLDEN_WEEKLY_TEXT.copyOf(18), kind)
         }
-        val unknown = GOLDEN_WEEKLY_UNKNOWN.copyOf(12).also { it[11] = 0 }
+        val unknown = GOLDEN_WEEKLY_UNKNOWN.copyOf(13).also { it[11] = 0; it[12] = 0 }
         assertEquals(EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.Format), WeeklyWire.decode(unknown, WeeklyCrop.Name, 0.milliseconds).field)
         assertEquals(emptyList(), WeeklyWire.decode(unknown, WeeklyCrop.Name, 0.milliseconds).charConfidences)
+    }
+
+    @Test fun `a text answer needs its characters' candidates, led by each character, and nothing else carries any`() {
+        val first = 19
+        fun candidate(character: Int, k: Int) = first + 6 * character + 2 * k
+        for (kind in text) {
+            // None, or not one list per character.
+            isEngineError(GOLDEN_WEEKLY_TEXT.copyOf(19).also { it[18] = 0 }, kind)
+            isEngineError(GOLDEN_WEEKLY_TEXT.with(18, 3).copyOf(first + 18), kind)
+            isEngineError(GOLDEN_WEEKLY_TEXT.copyOf(GOLDEN_WEEKLY_TEXT.size - 1), kind)
+            isEngineError(GOLDEN_WEEKLY_TEXT + 0, kind)
+            // Not led by its character with that character's confidence.
+            isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(2, 0), 0x57CE), kind)
+            isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(1, 0), EngineCandidate.BLANK), kind)
+            isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(0, 0) + 1, 0.6f.toRawBits()), kind)
+            // Out of order, or a probability that is not one.
+            isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(3, 2) + 1, 0.3f.toRawBits()), kind)
+            for (bits in listOf(Float.NaN, Float.POSITIVE_INFINITY, -0.01f, 1.01f).map { it.toRawBits() }) {
+                isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(1, 2) + 1, bits), kind)
+            }
+            // A code point that is neither a character nor one of the two markers.
+            for (code in listOf(-3, 0xD800, 0x110000)) isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(0, 1), code), kind)
+            // A tie and an ordinary character as a later candidate are fine.
+            val tie = WeeklyWire.decode(GOLDEN_WEEKLY_TEXT.with(candidate(0, 2) + 1, 0x3E800000).with(candidate(0, 2), '淚'.code),
+                kind, 0.milliseconds)
+            assertEquals(EngineCandidate('淚'.code, 0.25f), tie.charCandidates[0][2])
+        }
+        // An AP or an unknown with candidates.
+        val apWithCandidates = GOLDEN_WEEKLY_AP.copyOf(GOLDEN_WEEKLY_AP.size - 1) + intArrayOf(2) +
+            listOf('2'.code, '1'.code).flatMap { listOf(it, 0x3F000000, -1, 0x3E800000, -2, 0x3E000000) }
+        for (kind in ap) isEngineError(apWithCandidates, kind)
+        val unknownWithCandidates = GOLDEN_WEEKLY_UNKNOWN.copyOf(GOLDEN_WEEKLY_UNKNOWN.size - 1) + intArrayOf(2) +
+            listOf('0'.code, '5'.code).flatMap { listOf(it, 0x3F000000, -1, 0x3E800000, -2, 0x3E000000) }
+        for (kind in WeeklyCrop.entries) isEngineError(unknownWithCandidates, kind)
+        assertEquals(emptyList(), WeeklyWire.decode(GOLDEN_WEEKLY_AP, WeeklyCrop.PanelAp, 0.milliseconds).charCandidates)
     }
 
     @Test fun `the other readers' replies are engine errors for this parser`() {
@@ -164,7 +214,10 @@ class WeeklyWireTest {
         assertNull(read.weakest)
     }
 
-    /** native/fga-ffi/src/score_engine/wire-codes.txt (kinds weekly_reason, weekly_layout, weekly_crop), which weekly_wire.rs's test reads too. */
+    /**
+     * native/fga-ffi/src/score_engine/wire-codes.txt (kinds weekly_reason, weekly_layout, weekly_crop, weekly_candidate),
+     * which weekly_wire.rs's test reads too.
+     */
     @Test fun `codes match the table shared with weekly_wire_rs`() {
         val table = File(System.getProperty("fga.scoreWireCodes")!!).readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }
@@ -185,9 +238,12 @@ class WeeklyWireTest {
         fun number(text: String) = if (text.startsWith("0x")) text.removePrefix("0x").toLong(16).toInt() else text.toInt()
         val layout = table.filter { it[0] == "weekly_layout" }.associate { it[1] to number(it[2]) }
         assertEquals(
-            mapOf("magic" to WeeklyWire.MAGIC, "header_len" to WeeklyWire.HEADER_LEN, "flags_index" to WeeklyWire.FLAGS_INDEX),
+            mapOf("magic" to WeeklyWire.MAGIC, "header_len" to WeeklyWire.HEADER_LEN, "flags_index" to WeeklyWire.FLAGS_INDEX,
+                "candidates" to WeeklyWire.CANDIDATES),
             layout,
         )
+        val candidates = table.filter { it[0] == "weekly_candidate" }.associate { it[1] to it[2].toInt() }
+        assertEquals(mapOf("blank" to EngineCandidate.BLANK, "other" to EngineCandidate.OTHER), candidates)
     }
 
     @Test fun `a gift box count reply is an engine error for this parser`() {
