@@ -8,8 +8,12 @@ use crate::preprocess::InputTensor;
 /// Classes: 0 blank, 1 "+", 2 "/", 3..=12 "0".."9", 13 "A", 14 "-", 15 space.
 const CHARACTERS: &str = "+\n/\n0\n1\n2\n3\n4\n5\n6\n7\n8\n9\nA\n-";
 
+/// Stands for the blank class in a script entry.
+const BLANK_STEP: char = '\u{0}';
+
 fn class_of(c: char) -> usize {
     match c {
+        BLANK_STEP => 0,
         '+' => 1,
         '/' => 2,
         '0'..='9' => 3 + (c as usize - '0' as usize),
@@ -1039,4 +1043,20 @@ fn the_reader_corrects_a_sign_from_the_recogniser() {
         answer(&score),
         (Some(62), Some(16), Display::Compound, true)
     );
+}
+
+#[test]
+fn a_weak_digit_whose_rest_went_to_the_blank_still_counts_against_the_text() {
+    // The among-digits rule of the bond, NP level and skill level readers is not used for the
+    // score (docs/qa/engine-digit-recovery.md).
+    let script = Scripted::new(vec![
+        vec![('+', 1.0)],
+        vec![('6', 1.0)],
+        vec![('2', 0.6), (BLANK_STEP, 0.4)],
+    ]);
+    let mut reader = reader(script, config());
+    let score = reader.read(&crop(panel())).unwrap();
+    assert_eq!(score.observation.text, "+62");
+    assert_eq!(values(&score), (None, None));
+    assert_eq!(score.class, Score::Unknown(Reason::LowConfidence));
 }

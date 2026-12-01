@@ -102,3 +102,9 @@
 - 파일: 스캔 폴더의 `np/s<화면>-r<줄>.json`과 그 옆의 `-fast.png`/`-recovery.png`, 그리고 `np-summary.json`. 점수 쪽 파일(`scan.jsonl`, `summary.json`, `crops/`)은 NP 부분이 없을 때와 바이트 단위로 같음(단위 테스트로 확인). 형식과 읽는 법은 `docs/agents/rust-native.md`의 "The NP level part"
 - 읽는 순서: `np-summary.json`의 개수 → `agreement`가 `disagree`/`tesseract_only`/`neither`이거나 `found`가 false인 줄의 JSON과 그림. 그림의 숫자와 `level`이 다르면 오판독
 - 기기 실행은 소유자가 함. 에이전트는 실행하지 않았고, 단위 테스트와 빌드 확인만 했음
+
+## 숫자끼리 신뢰도 규칙 (2026-12-01)
+
+- 엔진만으로 읽어야 한다는 소유자 방향에 따라, 신뢰도 때문에만 거절된 접미 자르기를 같은 규칙으로 한 번 더 판정하면서 숫자 기준(0.90) 자리에 숫자끼리 신뢰도 규칙(숫자끼리 0.95 이상, 그 숫자 자신 0.5 이상)을 넣음. 전체 신뢰도 기준 0.78과 형식·범위·크기는 그대로
+- 결과(연구 자르기 2,047개, 태블릿 실제 265개 포함): 맞음 2,042 → 2,045, 모름 5 → 2, 틀림 0 → 0. 위의 숫자 기준 미달 3개(`s013_w29` 두 묶음, `s027_w18`)가 맞음으로 바뀜. `Lo.1` 2개는 형식 불일치라 그대로 모름. 자세한 내용: [`engine-digit-recovery.md`](engine-digit-recovery.md)
+- 진단 기록의 엔진 답에 `digitConfidenceAmongDigits`와 `rule`(`floor`, `amongDigits`)이 추가됨

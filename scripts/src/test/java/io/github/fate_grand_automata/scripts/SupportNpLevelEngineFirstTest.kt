@@ -262,17 +262,34 @@ class SupportNpLevelEngineFirstTest {
             "\"rowY1440\":408", "\"path\":\"fast\"", "\"score\":0.95", "\"template\":\"Kr/support_np_lv\"",
             "\"how\":\"fast\"", "\"digitWidth1440\":38", "\"cut\":\"ok\"", "\"cropSize\":[52,28]",
             "\"level\":3,\"reason\":null,\"text\":\"Lv.3\"", "\"digitConfidence\":0.999",
-            "\"tesseract\":null", "\"answeredBy\":\"engine\"",
+            "\"tesseract\":null", "\"answeredBy\":\"engine\"", "\"rule\":\"floor\"",
         )) assertTrue(key in engineJson, "$key in $engineJson")
         val kotlinJson = diagnostics.records[1].third
         for (key in listOf(
             "\"reason\":\"Format\"", "\"text\":\"Lo.1\"", "\"tesseract\":[{\"text\":\"Lv.5\\n\",\"confidence\":90}]",
-            "\"answeredBy\":\"kotlin\"", "\"level\":5",
+            "\"answeredBy\":\"kotlin\"", "\"level\":5", "\"rule\":null",
         )) assertTrue(key in kotlinJson, "$key in $kotlinJson")
         // The reader owns the copies it saved and closes each once; the screenshot crop is closed as before.
         assertThat(copies.size).isEqualTo(2)
         copies.forEach { verify(exactly = 1) { it.close() } }
         verify(exactly = 2) { f.captured.close() }
+    }
+
+    @Test
+    fun `diagnostics say when the among-digits rule accepted the engine's level`() {
+        val diagnostics = Recorder()
+        // Text above the 0.78 text floor, the digit under its 0.90 floor with the rest of its probability on the blank.
+        val recovered = level(4).copy(
+            confidence = 0.92f, digitConfidence = 0.7f, digitConfidenceAmongDigits = 0.998f, acceptedAmongDigits = true,
+        )
+        val f = Fixture(FakeEngine(listOf(recovered)), diagnostics)
+        every { f.captured.copy() } answers { mockk<Pattern>(relaxed = true) }
+        assertThat(f.reader.read(f.bounds, screen = 2, row = 1)).isEqualTo(4)
+        val json = diagnostics.records.single().third
+        for (key in listOf(
+            "\"level\":4", "\"digitConfidence\":0.7", "\"digitConfidenceAmongDigits\":0.998",
+            "\"answeredBy\":\"engine\"", "\"rule\":\"amongDigits\"",
+        )) assertTrue(key in json, "$key in $json")
     }
 
     @Test

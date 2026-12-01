@@ -247,15 +247,34 @@ class SkillLevelEngineFirstTest {
         val (_, images, kotlin) = diagnostics.records[0]
         assertEquals(setOf(""), images.keys)
         for (key in listOf("\"reader\":\"skillLevelEngineFirst\"", "\"crop\":\"SkillCurrent\"", "\"reason\":\"Format\"",
-            "\"text\":\"05\"", "\"tesseract\":[{\"text\":\"4\",\"confidence\":95}", "\"answeredBy\":\"kotlin\"", "\"value\":4")) {
+            "\"text\":\"05\"", "\"tesseract\":[{\"text\":\"4\",\"confidence\":95}", "\"answeredBy\":\"kotlin\"", "\"value\":4",
+            "\"rule\":null")) {
             assertTrue(key in kotlin, "$key in $kotlin")
         }
         val engineJson = diagnostics.records[1].third
-        for (key in listOf("\"level\":10", "\"tesseract\":null", "\"answeredBy\":\"engine\"", "\"value\":10")) {
+        for (key in listOf("\"level\":10", "\"tesseract\":null", "\"answeredBy\":\"engine\"", "\"value\":10", "\"rule\":\"floor\"")) {
             assertTrue(key in engineJson, "$key in $engineJson")
         }
         assertEquals(2, copies.size)
         copies.forEach { verify(exactly = 1) { it.close() } }
+    }
+
+    @Test fun `diagnostics say when the among-digits rule accepted the engine's level`() {
+        val f = SkillReaderFixture()
+        val diagnostics = Recorder()
+        val recorder = SkillLevelEngineRecorder(f.api, diagnostics)
+        every { with(f.api) { any<Region>().getPattern(SkillLevelDigits.ENGINE_TAG) } } answers { mockk<Pattern>(relaxed = true) }
+        // The measured recovery: a dialog `9` at 0.897 (a dialog crop has no text floor, so the text confidence is the digit's).
+        val recovered = level(SkillLevelCrop.SkillCurrent, 9).copy(
+            confidence = 0.897f, digitConfidence = 0.897f, digitConfidenceAmongDigits = 0.999f, acceptedAmongDigits = true,
+        )
+        assertEquals(SkillLevelReading(9, 10), digits(f, engine(listOf(recovered), listOf(10)), recorder = recorder).read(SkillLevelMode.Skill))
+        val json = diagnostics.records[0].third
+        for (key in listOf("\"level\":9", "\"digitConfidence\":0.897", "\"digitConfidenceAmongDigits\":0.999",
+            "\"answeredBy\":\"engine\"", "\"rule\":\"amongDigits\"")) {
+            assertTrue(key in json, "$key in $json")
+        }
+        assertTrue("\"rule\":\"floor\"" in diagnostics.records[1].third, diagnostics.records[1].third)
     }
 
     @Test fun `diagnostics stop at the run's limit, shared by the dialog and the panel`() {

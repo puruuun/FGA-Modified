@@ -7,11 +7,16 @@
 //!
 //! `index.tsv` has a header and the columns `path set crop server truth`, `crop` being a
 //! `Crop::name` and `truth` `base(bonus)` for a gain or the level. `free` reads without the
-//! character restriction, for the comparison the default was chosen from. The crops are local
-//! research data (docs/qa/bond-engine.md says how they were made), never committed.
+//! character restriction, for the comparison the default was chosen from. It also decides each
+//! crop with the floors alone (the among-digits rule off) and prints both tables and every crop
+//! whose result the rule changed. The crops are local research data (docs/qa/bond-engine.md says
+//! how they were made), never committed.
 
 #[path = "../tests/support/samples.rs"]
 mod samples;
+
+#[path = "../tests/support/before_after.rs"]
+mod before_after;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -86,11 +91,16 @@ fn run(model: &Path, index: &Path, output: &Path, free: bool) -> Result<(), Stri
     println!("config: {config:?}, model width {}", recognizer.min_width());
 
     let mut tsv = String::from(
-        "path\tset\tcrop\tserver\ttruth\ttext\tconfidence\tdigit\tvalue\treason\tresult\tms\n",
+        "path\tset\tcrop\tserver\ttruth\ttext\tconfidence\tdigit\tvalue\treason\tresult\tms\tamong\trule\tfloors\tink\n",
     );
     let mut tallies: BTreeMap<(String, &'static str, String), Tally> = BTreeMap::new();
     let mut details = Vec::new();
     let mut times: BTreeMap<&'static str, Vec<f64>> = BTreeMap::new();
+    let floors_config = BondConfig {
+        among_digits: None,
+        ..config.clone()
+    };
+    let mut comparison = before_after::BeforeAfter::default();
     for row in &rows {
         let image = samples::load_gray(&row.path)?;
         let started = Instant::now();
@@ -98,6 +108,7 @@ fn run(model: &Path, index: &Path, output: &Path, free: bool) -> Result<(), Stri
             observe_with(&mut recognizer, row.crop, &config, &image).map_err(|e| e.to_string())?;
         let ms = started.elapsed().as_secs_f64() * 1000.0;
         times.entry(row.crop.name()).or_default().push(ms);
+        let floors = decide(seen.clone(), row.crop, &floors_config);
         let read = decide(seen, row.crop, &config);
         let tally = tallies
             .entry((row.set.clone(), row.crop.name(), row.server.clone()))
@@ -127,6 +138,25 @@ fn run(model: &Path, index: &Path, output: &Path, free: bool) -> Result<(), Stri
             }
         };
         let o = &read.observation;
+        let floors_result = match shown(floors.value) {
+            Some(v) if v == row.truth => "right",
+            Some(_) => "WRONG",
+            None => "unknown",
+        };
+        comparison.add(&row.set, floors_result, result, || {
+            format!(
+                "{} [{} {}] truth {} text {:?} conf {:.5} digit {:?} among {:?} rule {:?}",
+                row.path.display(),
+                row.crop.name(),
+                row.server,
+                row.truth,
+                o.text,
+                o.confidence,
+                read.digit_confidence,
+                read.digit_confidence_among_digits,
+                read.accepted_by.map(|a| a.name())
+            )
+        });
         if result != "right" {
             details.push(format!(
                 "  {result} {} [{} {} {}] truth {} text {:?} conf {:.5} digit {:?} reason {:?}",
@@ -143,7 +173,7 @@ fn run(model: &Path, index: &Path, output: &Path, free: bool) -> Result<(), Stri
         }
         let _ = writeln!(
             tsv,
-            "{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{}\t{}\t{}\t{}\t{ms:.2}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{}\t{}\t{}\t{}\t{ms:.2}\t{}\t{}\t{}\t{}",
             row.path.display(),
             row.set,
             row.crop.name(),
@@ -156,9 +186,19 @@ fn run(model: &Path, index: &Path, output: &Path, free: bool) -> Result<(), Stri
             value.unwrap_or_default(),
             read.value.reason().map_or("", |r| r.name()),
             result,
+            read.digit_confidence_among_digits
+                .map_or_else(String::new, |d| format!("{d:.4}")),
+            read.accepted_by.map_or("", |a| a.name()),
+            floors_result,
+            o.ink_runs
+                .iter()
+                .map(|(a, b)| format!("{a}-{b}"))
+                .collect::<Vec<_>>()
+                .join(","),
         );
     }
     std::fs::write(output, tsv).map_err(|e| format!("{}: {e}", output.display()))?;
+    comparison.print();
 
     println!(
         "set / crop / server: right unknown WRONG | min digit, min text of right | unknown reasons"

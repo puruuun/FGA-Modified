@@ -9,18 +9,23 @@ import kotlin.time.Duration.Companion.microseconds
 
 /**
  * Reads the reply of `RustSensing.readBond`, laid out by native/fga-ffi/src/score_engine/bond_wire.rs (its codes
- * are the `bond_reason`, `bond_layout` and `bond_crop` lines of wire-codes.txt). Anything that does not fit that
- * layout exactly is [EngineBondUnknownReason.EngineError], never a value: a wrong magic (another reader's reply
- * included) or length, an unknown status or reason code, a value that does not fit the crop kind (a gain side
+ * are the `bond_reason`, `bond_layout`, `bond_flag` and `bond_crop` lines of wire-codes.txt). Anything that does not
+ * fit that layout exactly is [EngineBondUnknownReason.EngineError], never a value: a wrong magic (another reader's
+ * reply included) or length, an unknown status or reason code, a value that does not fit the crop kind (a gain side
  * below 0, a level outside 2..99, a bonus on a level), a value with a reason or without a finite confidence,
- * an unknown without a reason, a flag bit, or text that is not valid code points.
+ * an unknown without a reason, a flag bit other than [FLAG_AMONG_DIGITS], that flag on an unknown or without its
+ * confidence, or text that is not valid code points.
  */
 object BondWire {
     /** `FBD1`. */
     const val MAGIC = 0x46424431
-    const val HEADER_LEN = 10
+    const val HEADER_LEN = 11
     const val FLAGS_INDEX = 8
-    private const val TEXT_LENGTH_INDEX = 9
+
+    /** bond_wire.rs `FLAG_AMONG_DIGITS`: the engine accepted the value by the among-digits rule after its digit floor refused it. */
+    const val FLAG_AMONG_DIGITS = 1
+    private const val AMONG_DIGITS_INDEX = 9
+    private const val TEXT_LENGTH_INDEX = 10
 
     /** The levels the engine answers, as the Rust reader's `LEVELS` (a `1` goes to the app's own read). */
     val LEVELS = 2..99
@@ -46,8 +51,10 @@ object BondWire {
 
     private fun parse(reply: IntArray?, kind: BondCrop, duration: Duration): EngineBond {
         if (reply == null) throw Malformed("no reply (JNI failure)")
-        if (reply.size < HEADER_LEN) throw Malformed("${reply.size} ints, need at least $HEADER_LEN")
+        // The magic first: another reader's reply can be shorter than this header and must be named as such.
+        if (reply.isEmpty()) throw Malformed("0 ints, need at least $HEADER_LEN")
         if (reply[0] != MAGIC) throw Malformed("magic ${reply[0]}")
+        if (reply.size < HEADER_LEN) throw Malformed("${reply.size} ints, need at least $HEADER_LEN")
         val length = reply[TEXT_LENGTH_INDEX]
         if (length < 0 || length > ScoreWire.MAX_TEXT || reply.size != HEADER_LEN + length) {
             throw Malformed("text length $length for ${reply.size} ints")
@@ -81,7 +88,13 @@ object BondWire {
             throw Malformed("a value without its confidences")
         }
         if (reply[7] < 0) throw Malformed("engine time ${reply[7]}")
-        if (reply[FLAGS_INDEX] != 0) throw Malformed("flags ${reply[FLAGS_INDEX]}")
+        val flags = reply[FLAGS_INDEX]
+        if (flags and FLAG_AMONG_DIGITS.inv() != 0) throw Malformed("flags $flags")
+        val amongDigits = flags and FLAG_AMONG_DIGITS != 0
+        // Rust sets the flag only on a value it accepted by the rule, and that value always has its confidence.
+        if (amongDigits && (field is EngineBondField.Unknown || confidence(reply[AMONG_DIGITS_INDEX]) == null)) {
+            throw Malformed("the among-digits flag on $field without its confidence")
+        }
         return EngineBond(
             field = field,
             text = text,
@@ -89,6 +102,8 @@ object BondWire {
             digitConfidence = confidence(reply[6]),
             duration = duration,
             engineTime = reply[7].microseconds,
+            digitConfidenceAmongDigits = confidence(reply[AMONG_DIGITS_INDEX]),
+            acceptedAmongDigits = amongDigits,
         )
     }
 

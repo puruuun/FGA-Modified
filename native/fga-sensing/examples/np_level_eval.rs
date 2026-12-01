@@ -8,10 +8,14 @@
 //! `index.tsv` has a header and the columns `path set server band truth` (truth 1..=5). The crops
 //! are the research's (local, never committed; docs/qa/np-level-engine.md says how the index was
 //! built). The output has one row per crop with what the recogniser read and what the reader
-//! decided.
+//! decided. Each crop is also decided with the floors alone (the among-digits rule off); both
+//! tables and every crop whose result the rule changed are printed.
 
 #[path = "../tests/support/samples.rs"]
 mod samples;
+
+#[path = "../tests/support/before_after.rs"]
+mod before_after;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -86,7 +90,7 @@ fn run(model: &Path, index: &Path, output: &Path) -> Result<(), String> {
     );
 
     let mut tsv = String::from(
-        "path\tset\tserver\tband\ttruth\twidth\theight\ttext\tconfidence\tdigit\tchars\tlevel\treason\tresult\tms\n",
+        "path\tset\tserver\tband\ttruth\twidth\theight\ttext\tconfidence\tdigit\tchars\tlevel\treason\tresult\tms\tamong\trule\tfloors\n",
     );
     let mut tallies: BTreeMap<(String, String, String), Tally> = BTreeMap::new();
     let mut details = Vec::new();
@@ -95,6 +99,11 @@ fn run(model: &Path, index: &Path, output: &Path) -> Result<(), String> {
     let mut lowest_right_digit: Option<f32> = None;
     let mut wrong_valid: Vec<String> = Vec::new();
     let mut times = Vec::new();
+    let floors_config = NpLevelConfig {
+        among_digits: None,
+        ..config.clone()
+    };
+    let mut comparison = before_after::BeforeAfter::default();
 
     for crop in &crops {
         let image = samples::load_gray(&crop.path)?;
@@ -120,6 +129,7 @@ fn run(model: &Path, index: &Path, output: &Path) -> Result<(), String> {
                 ));
             }
         }
+        let floors = decide(seen.clone(), &floors_config);
         let decided = decide(seen, &config);
         let observation = &decided.observation;
         let tally = tallies
@@ -144,6 +154,25 @@ fn run(model: &Path, index: &Path, output: &Path) -> Result<(), String> {
                 "unknown"
             }
         };
+        let floors_result = match floors.level {
+            Level::Value(level) if level == crop.truth => "right",
+            Level::Value(_) => "WRONG",
+            Level::Unknown(_) => "unknown",
+        };
+        comparison.add(&crop.set, floors_result, result, || {
+            format!(
+                "{} [{} {}] truth {} text {:?} conf {:.5} digit {:?} among {:?} rule {:?}",
+                crop.path.display(),
+                crop.server,
+                crop.band,
+                crop.truth,
+                observation.text,
+                observation.confidence,
+                observation.digit_confidence,
+                decided.digit_confidence_among_digits,
+                decided.accepted_by.map(|a| a.name())
+            )
+        });
         if result != "right" {
             details.push(format!(
                 "  {result} {} [{} {} {}] truth {} text {:?} conf {:.5} digit {:?} reason {:?}",
@@ -165,7 +194,7 @@ fn run(model: &Path, index: &Path, output: &Path) -> Result<(), String> {
             .collect();
         let _ = writeln!(
             tsv,
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{}\t{}\t{}\t{}\t{}\t{:.2}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{}\t{}\t{}\t{}\t{}\t{:.2}\t{}\t{}\t{}",
             crop.path.display(),
             crop.set,
             crop.server,
@@ -185,10 +214,16 @@ fn run(model: &Path, index: &Path, output: &Path) -> Result<(), String> {
                 .map_or_else(String::new, |v| v.to_string()),
             decided.level.reason().map_or("", |r| r.name()),
             result,
-            ms
+            ms,
+            decided
+                .digit_confidence_among_digits
+                .map_or_else(String::new, |d| format!("{d:.4}")),
+            decided.accepted_by.map_or("", |a| a.name()),
+            floors_result,
         );
     }
     std::fs::write(output, tsv).map_err(|e| format!("{}: {e}", output.display()))?;
+    comparison.print();
 
     println!(
         "set / server / band: right unknown WRONG | min digit conf, min text conf of right reads | unknown reasons"

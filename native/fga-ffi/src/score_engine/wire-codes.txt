@@ -4,14 +4,14 @@
 # side fails on the other. One entry per line: kind, the name as fga-sensing writes it, the code;
 # for `text`, the rest of the line is the text. `layout` is the reply's shape (wire.rs's table:
 # the magic, in hex, the header length and the index of the flags word) and `flag` a bit of that
-# word. `np_reason` and `np_layout` are the same for the NP level reply (np_wire.rs, checked by its
-# codes_match_the_shared_table and by the Kotlin NP level wire test). `skill_reason`, `skill_layout`
-# and `skill_crop` (the crop kind a skill level request names) belong to the skill level reply
-# (skill_wire.rs), checked the same way. `turns_reason` and `turns_layout` belong to the NP type change
-# banner's turns reply (turns_wire.rs), checked the same way. `bond_reason`, `bond_layout` and `bond_crop`
-# (the crop kind a bond request names) belong to the bond reply (bond_wire.rs), checked the same way.
-# `weekly_reason`, `weekly_layout` and `weekly_crop` belong to the weekly route reply (weekly_wire.rs),
-# checked the same way.
+# word. `np_reason`, `np_layout` and `np_flag` are the same for the NP level reply (np_wire.rs, checked
+# by its codes_match_the_shared_table and by the Kotlin NP level wire test). `skill_reason`,
+# `skill_layout`, `skill_flag` and `skill_crop` (the crop kind a skill level request names) belong to
+# the skill level reply (skill_wire.rs), checked the same way. `turns_reason` and `turns_layout` belong
+# to the NP type change banner's turns reply (turns_wire.rs), checked the same way. `bond_reason`,
+# `bond_layout`, `bond_flag` and `bond_crop` (the crop kind a bond request names) belong to the bond
+# reply (bond_wire.rs), checked the same way. `weekly_reason`, `weekly_layout` and `weekly_crop`
+# belong to the weekly route reply (weekly_wire.rs), checked the same way.
 reason blank 1
 reason low_confidence 2
 reason format 3
@@ -38,16 +38,18 @@ np_reason format 3
 np_reason range 4
 np_reason crop_size 5
 np_layout magic 0x464E4C31
-np_layout header_len 9
+np_layout header_len 10
 np_layout flags_index 7
+np_flag among_digits 1
 skill_reason blank 1
 skill_reason low_confidence 2
 skill_reason format 3
 skill_reason range 4
 skill_reason crop_size 5
 skill_layout magic 0x46534C31
-skill_layout header_len 9
+skill_layout header_len 10
 skill_layout flags_index 7
+skill_flag among_digits 1
 skill_crop skill_current 0
 skill_crop skill_next 1
 skill_crop append_current 2
@@ -68,8 +70,9 @@ bond_reason range 4
 bond_reason crop_size 5
 bond_reason truncated 6
 bond_layout magic 0x46424431
-bond_layout header_len 10
+bond_layout header_len 11
 bond_layout flags_index 8
+bond_flag among_digits 1
 bond_crop gain 0
 bond_crop level 1
 weekly_reason blank 1

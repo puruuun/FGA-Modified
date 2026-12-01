@@ -128,6 +128,10 @@ class WeeklyWireTest {
             NpTurnsWireTest.GOLDEN_TURNS,
             BondWireTest.GOLDEN_BOND_GAIN,
             BondWireTest.GOLDEN_BOND_LEVEL,
+            // The replies with the among-digits flag set.
+            BondWireTest.GOLDEN_BOND_AMONG_DIGITS,
+            NpLevelWireTest.GOLDEN_NP_AMONG_DIGITS,
+            SkillLevelWireTest.GOLDEN_SKILL_AMONG_DIGITS,
         )) {
             for (kind in WeeklyCrop.entries) {
                 val read = WeeklyWire.decode(other, kind, 0.milliseconds)

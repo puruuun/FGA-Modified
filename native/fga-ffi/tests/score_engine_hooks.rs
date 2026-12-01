@@ -14,6 +14,7 @@ mod hooks {
         unload_entry, weekly_wire, wire,
     };
     use fga_sensing::image::GrayImage;
+    use fga_sensing::readers::among_digits::Acceptance;
     use fga_sensing::readers::bond::{
         BondRead, Crop as BondCrop, Observation as BondObservation, Value as BondValue,
     };
@@ -55,10 +56,13 @@ mod hooks {
         fn read_np_level(&mut self, crop: &GrayImage) -> Result<NpLevel, String> {
             Ok(NpLevel {
                 level: Level::Value(4),
+                digit_confidence_among_digits: Some(1.0),
+                accepted_by: Some(Acceptance::Floor),
                 observation: NpObservation {
                     text: "Lv.4".to_owned(),
                     confidence: 0.9,
                     char_confidences: vec![0.9, 0.8, 0.95, 0.95],
+                    char_digit_sums: vec![0.0, 0.0, 0.0, 0.95],
                     digit_confidence: Some(0.95),
                     crop_size: (crop.width(), crop.height()),
                     featureless: false,
@@ -74,10 +78,13 @@ mod hooks {
             Ok(SkillLevel {
                 level: SkillLevelValue::Value(7),
                 digit_confidence: Some(0.99),
+                digit_confidence_among_digits: Some(1.0),
+                accepted_by: Some(Acceptance::Floor),
                 observation: SkillObservation {
                     text: "7".to_owned(),
                     confidence: 0.99,
                     char_confidences: vec![0.99],
+                    char_digit_sums: vec![0.99],
                     crop_size: (crop.width(), crop.height()),
                     featureless: false,
                 },
@@ -105,10 +112,13 @@ mod hooks {
                     bonus: 590,
                 },
                 digit_confidence: Some(0.99),
+                digit_confidence_among_digits: Some(1.0),
+                accepted_by: Some(Acceptance::Floor),
                 observation: BondObservation {
                     text: "+815(+590)".to_owned(),
                     confidence: 0.99,
                     char_confidences: vec![0.99; 10],
+                    char_digit_sums: vec![0.99, 0.99, 0.99, 0.99, 0.0, 0.0, 0.99, 0.99, 0.99, 0.0],
                     crop_size: (crop.width(), crop.height()),
                     featureless: false,
                     ink_runs: Vec::new(),

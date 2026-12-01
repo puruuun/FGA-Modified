@@ -130,6 +130,8 @@ private fun FixtureApi.verifyRows(
                     .put("text", read.text)
                     .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
                     .put("digitConfidence", read.digitConfidence?.toDouble() ?: JSONObject.NULL)
+                    .put("digitConfidenceAmongDigits", read.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL)
+                    .put("acceptedAmongDigits", read.acceptedAmongDigits)
                     .put("detail", read.detail ?: JSONObject.NULL)
             }))
             if (engineFirst != null && engineFirst != truth) problems += "row $rowY: wrong NP level from the engine-first reader"
