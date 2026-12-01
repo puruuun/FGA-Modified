@@ -50,6 +50,7 @@ class GeneratorTest(unittest.TestCase):
         self.add('beta', '0.2.1', 'Apache-2.0 AND ISC', {'LICENSE': APACHE, 'LICENSE-ISC': ISC})
         self.add('gamma', '3.1.0', 'MIT', {})
         self.notice = self.write('NOTICE.txt', 'The model, under Apache-2.0.\n\n' + APACHE)
+        self.korean = self.write('korean-NOTICE.txt', 'The Korean model, under Apache-2.0.\n\n' + APACHE)
         self.output = os.path.join(self.root, 'THIRD_PARTY_NOTICES.txt')
         self.toolchain = TOOLCHAIN
 
@@ -85,7 +86,7 @@ class GeneratorTest(unittest.TestCase):
         meta_path = self.write('metadata.json', json.dumps(metadata or self.metadata()))
         tree_path = self.write('tree.txt', '\n'.join(tree or self.tree()) + '\n')
         p = subprocess.run([sys.executable, SCRIPT, mode, '--metadata', meta_path, '--tree', tree_path,
-                            '--output', self.output, '--model-notice', self.notice,
+                            '--output', self.output, '--model-notice', self.notice, '--korean-notice', self.korean,
                             '--toolchain', self.write('rust-toolchain.toml', self.toolchain)], capture_output=True)
         return p.returncode, (p.stdout + p.stderr).decode('utf-8', 'replace')
 
@@ -176,6 +177,22 @@ class GeneratorTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('NOTICE.txt', out)
 
+    def test_the_korean_notice_is_part_1b(self):
+        text = n.build(self.metadata(), self.tree(), n.read_text(self.notice), TOOLCHAIN, n.read_text(self.korean))
+        self.assertIn('1. the recognition models;', text)
+        self.assertIn('1b. Korean PP-OCRv5 text recognition model', text)
+        self.assertLess(text.index('The model, under'), text.index('The Korean model, under'))
+        self.assertLess(text.index('The Korean model, under'), text.index('2. Rust crates'))
+
+    def test_a_korean_notice_without_the_apache_text_fails(self):
+        with self.assertRaises(n.NoticeError) as raised:
+            n.build(self.metadata(), self.tree(), n.read_text(self.notice), TOOLCHAIN, 'Korean, Apache-2.0.\n')
+        self.assertIn('korean-NOTICE.txt', str(raised.exception))
+        self.write('korean-NOTICE.txt', 'Korean, Apache-2.0.\n')
+        code, out = self.run_cli('generate')
+        self.assertEqual(code, 1)
+        self.assertIn('korean-NOTICE.txt', out)
+
 
 class CommittedFileTest(unittest.TestCase):
     def test_committed_file_has_unix_line_ends_and_the_model_notice(self):
@@ -184,6 +201,14 @@ class CommittedFileTest(unittest.TestCase):
         self.assertNotIn(b'\r', data)
         with open(n.MODEL_NOTICE, 'rb') as f:
             notice = f.read()
+        self.assertIn(notice.rstrip(b'\n'), data)
+
+    def test_committed_file_has_the_korean_model_notice(self):
+        with open(n.OUTPUT, 'rb') as f:
+            data = f.read()
+        with open(n.KOREAN_NOTICE, 'rb') as f:
+            notice = f.read()
+        self.assertIn(b'korean_PP-OCRv5_rec_mobile.onnx', notice)
         self.assertIn(notice.rstrip(b'\n'), data)
 
 

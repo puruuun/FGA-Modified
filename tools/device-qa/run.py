@@ -3,7 +3,7 @@
 Development aid. The authoritative check is `tools/device-qa/run.py`.
 
 Usage:
-    py -3 tools/device-qa/run.py [--build] [--native] [--native-ort] [--native-threads] [--native-crypto] [--ocr-model PATH] [--serial 127.0.0.1:5555] [--suite support] [--cases FILE]
+    py -3 tools/device-qa/run.py [--build] [--native] [--native-ort] [--native-threads] [--native-crypto] [--ocr-model PATH] [--ocr-model-kr PATH] [--serial 127.0.0.1:5555] [--suite support] [--cases FILE]
 
 Python only moves files and calls adb/gradle. Reader logic stays in the app's androidTest code.
 """
@@ -108,7 +108,8 @@ def exit_code(overall: bool, not_run: list[str]) -> int:
     return 0 if overall else 1
 
 
-def gradle_command(native: bool, native_ort: bool = False, native_threads: bool = False, ocr_model: Path | None = None, native_crypto: bool = False) -> list[str]:
+def gradle_command(native: bool, native_ort: bool = False, native_threads: bool = False, ocr_model: Path | None = None, native_crypto: bool = False,
+                   ocr_model_kr: Path | None = None) -> list[str]:
     gradlew = REPO / ("gradlew.bat" if os.name == "nt" else "gradlew")
     cmd = [str(gradlew), "-PfgaDeviceTests=true", ":app:assembleDeviceTest", ":app:assembleDeviceTestAndroidTest", "--console=plain"]
     if native:
@@ -129,11 +130,18 @@ def gradle_command(native: bool, native_ort: bool = False, native_threads: bool 
         # Issue #568: a native build packages the pinned OCR model; without a local copy Gradle
         # downloads it. Gradle checks either against the pinned size and SHA-256.
         cmd.insert(2, f"-Pfga.ocr.model={Path(ocr_model).resolve()}")
+    if ocr_model_kr is not None:
+        if not native:
+            sys.exit("--ocr-model-kr needs --native: only a native build packages the model")
+        # Issue #795: the Korean recogniser of the KR weekly route, packaged beside the first model and
+        # checked the same way against native/ocr-model/korean-model.properties.
+        cmd.insert(2, f"-Pfga.ocr.model.kr={Path(ocr_model_kr).resolve()}")
     return cmd
 
 
-def gradle_build(native: bool, native_ort: bool = False, native_threads: bool = False, ocr_model: Path | None = None, native_crypto: bool = False) -> None:
-    if subprocess.run(gradle_command(native, native_ort, native_threads, ocr_model, native_crypto), cwd=REPO).returncode != 0:
+def gradle_build(native: bool, native_ort: bool = False, native_threads: bool = False, ocr_model: Path | None = None, native_crypto: bool = False,
+                 ocr_model_kr: Path | None = None) -> None:
+    if subprocess.run(gradle_command(native, native_ort, native_threads, ocr_model, native_crypto, ocr_model_kr), cwd=REPO).returncode != 0:
         sys.exit("gradle build failed")
 
 
@@ -304,6 +312,18 @@ def write_summary(report: dict, out_dir: Path, suite: str, serial: str, adb_vers
             default_score = (check.get("bondDefault") or {}).get("score")
             lines.append(f"| {name} / {y} | {check['effect']} | {np_score} | {default_score} | {check['matched']} |")
         lines.append("")
+    memory_rows = [
+        (result["name"], stage)
+        for result in results
+        for stage in ((result.get("actual") or {}).get("engineCase") or {}).get("memory") or []
+    ]
+    if memory_rows:
+        # Issue #795: the Korean recogniser's load policy on the device; reported only, never a failure.
+        lines += ["## 엔진 메모리 (주간 KR, 한국어 인식기 불러오기 정책)", "",
+                  "| 케이스 | 단계 | PSS 전체 KB | 네이티브 PSS KB | 네이티브 힙 사용 KB |", "|---|---|---:|---:|---:|"]
+        for name, stage in memory_rows:
+            lines.append(f"| {name} | {stage.get('stage')} | {stage.get('totalPssKb')} | {stage.get('nativePssKb')} | {stage.get('nativeHeapAllocatedKb')} |")
+        lines.append("")
     if native_skipped:
         lines += ["## Skip 케이스 (네이티브 라이브러리를 못 불러왔거나 ONNX Runtime, tract 스레드 또는 암호 프로브 기능이 없음, 항목마다 이유)", ""] + [f"- {r['name']}: {r['actual']['skipped']}" for r in native_skipped] + [""]
     top = sorted(results, key=lambda r: r.get("ocrMs", 0), reverse=True)[:10]
@@ -323,6 +343,7 @@ def main() -> int:
     parser.add_argument("--native-threads", action="store_true", help="as --native, with tract's multi-threaded kernels (-Pfga.native.threads=true); a skipped tract-threads case then fails the run too")
     parser.add_argument("--native-crypto", action="store_true", help="as --native, with the crypto and TLS probes (-Pfga.native.crypto=true); a skipped crypto probe then fails the run too")
     parser.add_argument("--ocr-model", type=Path, help="with --build and --native: a local copy of the pinned OCR model, so Gradle does not download it (-Pfga.ocr.model)")
+    parser.add_argument("--ocr-model-kr", type=Path, help="with --build and --native: a local copy of the pinned Korean OCR model (-Pfga.ocr.model.kr)")
     parser.add_argument("--suite", default="support,bond,questItems,noblePhantasm,fpSell,skillLevel,weeklyRoute,rankUp,supportLayout", help="comma-separated suites (default: all)")
     parser.add_argument("--cases", help="repo-relative case JSON to use instead of the suite default")
     parser.add_argument("--local-fixtures", type=Path, help="local folder with device-only fixture images; files for paths under the device QA root are pushed before each suite")
@@ -331,7 +352,7 @@ def main() -> int:
         args.native = True
 
     if args.build:
-        gradle_build(args.native, args.native_ort, args.native_threads, args.ocr_model, args.native_crypto)
+        gradle_build(args.native, args.native_ort, args.native_threads, args.ocr_model, args.native_crypto, args.ocr_model_kr)
     adb_path = find_adb()
     adb_version = adb(adb_path, args.serial, "version", retry=True).splitlines()[0]
     print(f"adb: {adb_path} ({adb_version})")

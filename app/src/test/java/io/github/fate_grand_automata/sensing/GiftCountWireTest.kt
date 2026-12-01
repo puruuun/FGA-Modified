@@ -116,6 +116,8 @@ class GiftCountWireTest {
             WeeklyWireTest.GOLDEN_WEEKLY_AP,
             WeeklyWireTest.GOLDEN_WEEKLY_TEXT,
             WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN,
+            // The KR name and spot answers are the same `FWK1` layout under the KR crop kinds.
+            WeeklyWireTest.reply(-1, 0, "가가"),
         )
         for (other in others) {
             val read = GiftCountWire.decode(other, 0.milliseconds)

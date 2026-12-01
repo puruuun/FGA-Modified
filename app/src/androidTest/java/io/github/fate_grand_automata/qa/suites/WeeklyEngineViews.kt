@@ -16,7 +16,8 @@ import org.json.JSONObject
  * engine-first readers on the engine the providers give ([WeeklyEngineCase]). An engine-accepted name or spot is
  * the reader's one reading ([io.github.fate_grand_automata.scripts.modules.QuestPanel.rawNames] or
  * [io.github.fate_grand_automata.scripts.modules.SpotReading.raw] of size one), which is how `answeredBy` is told.
- * `engineRequired` lists crop kinds (`ap`, `name`, `spot`) the engine must answer itself on an engine build. A
+ * `engineRequired` lists crop kinds (`ap`, `name`, `spot`; on a KR case `name` and `spot` are the Korean
+ * recogniser's [WeeklyCrop.KrName] and [WeeklyCrop.KrSpot]) the engine must answer itself on an engine build. A
  * `spotPanel` case's `ribbon` is the spot name its ribbon shows: the engine-first spot read must be that or nothing.
  * Every pass closes its engine in a `finally` around the whole case, so a failure anywhere does not leave it loaded.
  */
@@ -24,8 +25,9 @@ private fun FixtureApi.required(): Set<WeeklyCrop> = case.optJSONArray("engineRe
     (0 until list.length()).map {
         when (val kind = list.getString(it)) {
             "ap" -> if (case.optString("view") == "vault") WeeklyCrop.VaultAp else WeeklyCrop.PanelAp
-            "name" -> WeeklyCrop.Name
-            "spot" -> WeeklyCrop.Spot
+            // KR names and spots are read by the Korean recogniser (issue #795).
+            "name" -> if (case.optString("server") == "Kr") WeeklyCrop.KrName else WeeklyCrop.Name
+            "spot" -> if (case.optString("server") == "Kr") WeeklyCrop.KrSpot else WeeklyCrop.Spot
             else -> error("unknown engineRequired kind $kind")
         }
     }.toSet()

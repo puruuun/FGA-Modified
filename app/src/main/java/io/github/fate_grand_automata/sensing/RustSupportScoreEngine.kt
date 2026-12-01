@@ -67,9 +67,10 @@ import kotlin.time.Duration.Companion.seconds
  * [SkillLevelEngine] the same way: [readSkillLevel] reads the skill level crops on the same model,
  * under the same rules, its [NpTurnsEngine]: [readNpTurns] reads the NP type change banner's
  * remaining-turns digit, and its [BondEngine]: [readBond] reads the bond screen's gain columns and
- * level-up level, and its [WeeklyEngine]: [readWeekly] reads the weekly route's AP and JP name and
- * spot crops, and its [GiftCountEngine]: [readGiftCount] reads a gold ember stack's count in the gift box,
- * again under the same rules.
+ * level-up level, and its [WeeklyEngine]: [readWeekly] reads the weekly route's AP and the JP and
+ * KR name and spot crops, and its [GiftCountEngine]: [readGiftCount] reads a gold ember stack's count in
+ * the gift box, again under the same rules. The gift box count is always read by the engine's own model,
+ * never by the Korean recogniser, and never loads or unloads it.
  *
  * State machine. [work] guards `state`; only a thread that holds it loads, reads or unloads.
  *
@@ -112,7 +113,27 @@ import kotlin.time.Duration.Companion.seconds
  * its text in the detail. A [VirtualMachineError] (out of memory, stack overflow, an internal VM
  * error) and [ThreadDeath] propagate, because the process cannot be trusted to go on after them.
  *
- * [prepareModel] returns the model file to load. [stopRequested] tells whether the run was stopped
+ * The Korean recogniser (issue #795). The KR weekly route's name and spot crops
+ * ([WeeklyCrop.isKorean]) are read by a second model, packaged beside the first. It is loaded into
+ * the loaded engine (`native.loadKorean`) at the first [unavailableReason] (with a kind) or
+ * [readWeekly] of such a kind, from [prepareKoreanModel]'s checked copy, and unloaded
+ * (`native.unloadKorean`) by [endRoute] when the route ends; `native.unload` (a close, an engine
+ * error) drops it with the engine. Nothing else ever loads it, so a JP run, a run without a weekly
+ * route and every other script never hold it. A Korean load that fails makes only the Korean kinds
+ * unavailable, for the rest of the run, with the reason; every other read goes on. An engine error
+ * in a Korean read ends the whole engine for the run like any other read's.
+ *
+ *     korean: NotLoaded --first Korean ask, load ok--> Loaded --endRoute--> NotLoaded
+ *     korean: NotLoaded --load failed, a stop or a close--> Failed(why)
+ *     korean: Loaded --unload of the engine (close, engine error)--> NotLoaded
+ *     korean: Loaded --endRoute, unload error or throw--> NotLoaded, and the engine Failed for the run
+ *
+ * A panic inside Rust's Korean load answers `ERR: panic: ...` (Failed here) and drops the whole
+ * engine at the next call; the next read of any kind then gets "not loaded", an engine error that
+ * ends the engine for the run, so every crop falls back to the existing reader.
+ *
+ * [prepareModel] returns the model file to load, [prepareKoreanModel] the Korean one. [stopRequested]
+ * tells whether the run was stopped
  * (the script component's `ExitManager.isExitRequested`, wired in ScriptsModule); it must answer at
  * once and never wait, so a paused run's stop still ends the wait. [isMainThread] exists for the
  * unit tests, which have no Android looper, and [slotWait] for the test of an expiring wait.
@@ -123,6 +144,7 @@ class RustSupportScoreEngine(
     private val isMainThread: () -> Boolean = { Looper.myLooper() == Looper.getMainLooper() },
     private val slotWait: Duration = 3.seconds,
     private val stopRequested: () -> Boolean = { false },
+    private val prepareKoreanModel: () -> File = { throw java.io.FileNotFoundException("no Korean model in this engine") },
 ) : SupportScoreEngine, SupportNpLevelEngine, SkillLevelEngine, NpTurnsEngine, BondEngine, WeeklyEngine, GiftCountEngine {
     private sealed interface State {
         data object NotLoaded : State
@@ -131,8 +153,30 @@ class RustSupportScoreEngine(
         data object Closed : State
     }
 
+    private sealed interface KoreanState {
+        data object NotLoaded : KoreanState
+        data object Loaded : KoreanState
+        data class Failed(val why: String) : KoreanState
+    }
+
     private val work = ReentrantLock()
     private var state: State = State.NotLoaded
+    private var korean: KoreanState = KoreanState.NotLoaded
+
+    @Volatile private var koreanLoadNanos: Long = -1
+
+    /** The Korean recogniser's last successful load in this run, copy and check included; null before one. For reports. */
+    val koreanLoadMillis: Long? get() = koreanLoadNanos.takeIf { it >= 0 }?.nanoseconds?.inWholeMilliseconds
+
+    /** Whether the Korean recogniser is loaded now. For reports and tests; takes the lock unless a close was requested. */
+    val koreanLoaded: Boolean get() = withWork(closed = { false }) { korean == KoreanState.Loaded }
+
+    /** What went wrong in the last unload of the Korean recogniser ([endRoute]), null when nothing did. For reports. */
+    @Volatile var koreanUnloadProblem: String? = null
+        private set
+
+    /** Why the Korean recogniser failed to load in this run, null when it did not fail; never loads it. For reports. */
+    val koreanFailure: String? get() = withWork(closed = { null }) { (korean as? KoreanState.Failed)?.why }
 
     @Volatile private var closeRequested = false
 
@@ -146,6 +190,42 @@ class RustSupportScoreEngine(
 
     override val unavailableReason: String?
         get() = withWork(closed = { CLOSED }) { ensureLoaded() }
+
+    override fun unavailableReason(kind: WeeklyCrop): String? = withWork(closed = { CLOSED }) {
+        ensureLoaded() ?: if (kind.isKorean) ensureKorean() else null
+    }
+
+    /**
+     * Unloads a loaded Korean recogniser. An answer other than "dropped" is recorded in [koreanUnloadProblem]: "nothing
+     * was loaded" means Rust had already dropped it, so the Kotlin side only follows; an error code or a throw leaves
+     * the Rust side unknown, so the whole engine ends for the run, as after an engine error in a read, and nothing of
+     * either model is kept or used again.
+     */
+    override fun endRoute() {
+        withWork(closed = { }) {
+            if (korean == KoreanState.Loaded) {
+                val code = try {
+                    native.unloadKorean()
+                } catch (t: Throwable) {
+                    rethrowIfFatal(t)
+                    koreanUnloadProblem = "the Korean recogniser's unload threw ${describe(t)}"
+                    null
+                }
+                korean = KoreanState.NotLoaded
+                when (code) {
+                    ScoreWire.CODE_YES -> Unit
+                    ScoreWire.CODE_NO -> {
+                        koreanUnloadProblem = "the Korean recogniser's unload found none loaded"
+                        Timber.w("Rust Korean recogniser unload answered %d", code)
+                    }
+                    else -> {
+                        if (code != null) koreanUnloadProblem = "the Korean recogniser's unload answered $code"
+                        endAfterEngineError(koreanUnloadProblem)
+                    }
+                }
+            }
+        }
+    }
 
     override fun read(field: Pattern): EngineScore {
         val started = System.nanoTime()
@@ -344,7 +424,7 @@ class RustSupportScoreEngine(
         val started = System.nanoTime()
         fun elapsed() = (System.nanoTime() - started).nanoseconds
         return withWork(closed = { EngineWeekly.unknown(EngineWeeklyUnknownReason.Unavailable, CLOSED, elapsed()) }) {
-            val why = ensureLoaded()
+            val why = ensureLoaded() ?: if (kind.isKorean) ensureKorean() else null
             if (why != null) {
                 EngineWeekly.unknown(EngineWeeklyUnknownReason.Unavailable, why, elapsed())
             } else if (closeRequested) {
@@ -414,6 +494,7 @@ class RustSupportScoreEngine(
                 unload()
             } finally {
                 state = State.Closed
+                if (korean == KoreanState.Loaded) korean = KoreanState.NotLoaded
             }
         }
         state = State.Closed
@@ -442,7 +523,51 @@ class RustSupportScoreEngine(
             unload()
         } finally {
             state = State.Failed("$READ_FAILED$detail")
+            // Rust's unload dropped the Korean recogniser with the engine.
+            if (korean == KoreanState.Loaded) korean = KoreanState.NotLoaded
         }
+    }
+
+    /**
+     * Null when the Korean recogniser is loaded, otherwise why the Korean kinds cannot be read. Loads it the first
+     * time; called with the lock held, and only after [ensureLoaded] answered null, so the engine is loaded. A failed
+     * load is final for the run: nothing is retried, as for the engine.
+     */
+    private fun ensureKorean(): String? {
+        when (val current = korean) {
+            KoreanState.Loaded -> return null
+            is KoreanState.Failed -> return current.why
+            KoreanState.NotLoaded -> Unit
+        }
+        // A 13 MB copy and a model load would freeze the UI, so the main thread never starts one.
+        if (isMainThread()) return "the Korean recogniser cannot load on the main thread"
+        val started = System.nanoTime()
+        val failure = try {
+            loadKorean()
+        } catch (t: Throwable) {
+            rethrowIfFatal(t)
+            describe(t)
+        }
+        // Only a load that worked has a load time: a report reads it as "the Korean recogniser was loaded".
+        if (failure == null) koreanLoadNanos = System.nanoTime() - started
+        korean = if (failure == null) KoreanState.Loaded else KoreanState.Failed(failure)
+        if (failure != null) Timber.w("Rust Korean recogniser unavailable: %s", failure)
+        return failure
+    }
+
+    private fun loadKorean(): String? {
+        if (stopRequested()) return KOREAN_STOPPED
+        val model = try {
+            prepareKoreanModel()
+        } catch (t: Throwable) {
+            rethrowIfFatal(t)
+            return "$KOREAN_NOT_PREPARED${describe(t)}"
+        }
+        // The copy takes long enough for the run to end or stop meanwhile; then nothing is loaded.
+        if (closeRequested) return CLOSED
+        if (stopRequested()) return KOREAN_STOPPED
+        val answer = native.loadKorean(model.path)
+        return if (answer.startsWith("OK: ")) null else "Korean model load failed: $answer"
     }
 
     /** Null when loaded, otherwise why the engine cannot read. Called with the lock held. */
@@ -512,6 +637,9 @@ class RustSupportScoreEngine(
         const val SLOT_POLL_MS = 20L
         const val READ_FAILED = "the engine failed in a read and is not used again in this run: "
         const val MODEL_NOT_PREPARED = "the OCR model could not be prepared: "
+        const val KOREAN_PIN_ASSET = "$ASSET_DIR/korean-ocr-model.properties"
+        const val KOREAN_NOT_PREPARED = "the Korean OCR model could not be prepared: "
+        const val KOREAN_STOPPED = "the run was stopped before the Korean recogniser loaded; nothing was loaded"
 
         private val ENGINE_ERROR = EngineField.Unknown(EngineUnknownReason.EngineError)
         private val NP_ENGINE_ERROR = EngineNpField.Unknown(EngineNpUnknownReason.EngineError)
@@ -528,21 +656,38 @@ class RustSupportScoreEngine(
             if (t is VirtualMachineError || t is ThreadDeath) throw t
         }
 
-        /** The engine on the model packaged in the app's assets, copied by [OcrModelInstaller]. */
+        /** The engine on the models packaged in the app's assets, copied by [OcrModelInstaller]. */
         fun forApp(
             context: Context,
             native: ScoreNative = RustScoreNative,
             stopRequested: () -> Boolean = { false },
         ): RustSupportScoreEngine {
             val appContext = context.applicationContext ?: context
-            return RustSupportScoreEngine(native, prepareModel = { installedModel(appContext) }, stopRequested = stopRequested)
+            return RustSupportScoreEngine(
+                native,
+                prepareModel = { installedModel(appContext) },
+                stopRequested = stopRequested,
+                prepareKoreanModel = { installedKoreanModel(appContext) },
+            )
         }
 
         fun modelDir(context: Context) = File(context.noBackupFilesDir, "ocr-model")
 
+        /**
+         * The Korean model's copy has a folder of its own: [OcrModelInstaller] deletes every other file in the folder
+         * it installs into, so the two models in one folder would delete each other's copies at every load.
+         */
+        fun koreanModelDir(context: Context) = File(context.noBackupFilesDir, "ocr-model-kr")
+
         fun installedModel(context: Context): File {
             val pin = context.assets.open(PIN_ASSET).use { OcrModelPin.parse(it) }
             return OcrModelInstaller.install(pin, modelDir(context)) { context.assets.open("$ASSET_DIR/${pin.file}") }
+        }
+
+        /** The checked copy of the Korean model (native/ocr-model/korean-model.properties), as [installedModel]. */
+        fun installedKoreanModel(context: Context): File {
+            val pin = context.assets.open(KOREAN_PIN_ASSET).use { OcrModelPin.parse(it) }
+            return OcrModelInstaller.install(pin, koreanModelDir(context)) { context.assets.open("$ASSET_DIR/${pin.file}") }
         }
     }
 }

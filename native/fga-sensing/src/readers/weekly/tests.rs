@@ -110,7 +110,7 @@ fn recognizer(script: Scripted) -> Recognizer<Scripted> {
 }
 
 const AP: [Crop; 2] = [Crop::PanelAp, Crop::VaultAp];
-const TEXT: [Crop; 2] = [Crop::Name, Crop::Spot];
+const TEXT: [Crop; 4] = [Crop::Name, Crop::Spot, Crop::KrName, Crop::KrSpot];
 
 #[test]
 fn every_ap_is_read_and_others_are_refused() {
@@ -289,7 +289,7 @@ fn a_text_crop_must_fit_its_band() {
 fn a_wide_text_crop_is_read_at_the_planned_width() {
     let mut recognizer = recognizer(Scripted::text("の城", 0.99));
     let config = WeeklyConfig::default();
-    for crop in [Crop::Name, Crop::Spot] {
+    for crop in TEXT {
         let (w, h) = crop.size();
         read_with(&mut recognizer, crop, &config, &textured(w, h)).unwrap();
     }
@@ -301,7 +301,7 @@ fn a_wide_text_crop_is_read_at_the_planned_width() {
     )
     .unwrap();
     let min = recognizer.min_width();
-    assert_eq!(recognizer.backend().widths, vec![min, min, min]);
+    assert_eq!(recognizer.backend().widths, vec![min; 5]);
 }
 
 #[test]
@@ -376,5 +376,31 @@ fn names_are_distinct() {
         vec!["blank", "low_confidence", "format", "range", "crop_size"]
     );
     let crops: Vec<&str> = Crop::ALL.iter().map(|c| c.name()).collect();
-    assert_eq!(crops, vec!["panel_ap", "vault_ap", "name", "spot"]);
+    assert_eq!(
+        crops,
+        vec!["panel_ap", "vault_ap", "name", "spot", "kr_name", "kr_spot"]
+    );
+}
+
+#[test]
+fn only_the_kr_text_kinds_are_korean_and_they_read_as_their_jp_twins() {
+    let korean: Vec<Crop> = Crop::ALL.into_iter().filter(|c| c.is_korean()).collect();
+    assert_eq!(korean, vec![Crop::KrName, Crop::KrSpot]);
+    for (kr, jp) in [(Crop::KrName, Crop::Name), (Crop::KrSpot, Crop::Spot)] {
+        assert_eq!(kr.size(), jp.size());
+        assert!(!kr.is_ap());
+        let (w, h) = kr.size();
+        let config = WeeklyConfig::default();
+        let read = |crop| {
+            read_with(
+                &mut recognizer(Scripted::text("の城", 0.99)),
+                crop,
+                &config,
+                &textured(w, h),
+            )
+            .unwrap()
+        };
+        assert_eq!(read(kr), read(jp));
+        assert_eq!(read(kr).value, Value::Text);
+    }
 }

@@ -514,11 +514,20 @@ if (nativeOrtEnabled) {
  * `-Pfga.ocr.model=<path>` or, without it, from the pinned URL; either way a file whose size or
  * SHA-256 differs stops the build, and nothing that failed the check is left where a later build
  * could pick it up. With -Pfga.native=false, none of this is registered.
+ *
+ * Issue #795: the Korean recogniser of the KR weekly route is a second model, pinned in
+ * native/ocr-model/korean-model.properties with its notice native/ocr-model/korean-NOTICE.txt and
+ * provided the same way by a second task of this class (provideKoreanOcrModel) from
+ * `-Pfga.ocr.model.kr=<path>` or its pinned URL, into assets/ocr/ beside the first.
  */
 abstract class ProvideOcrModel : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val pinFile: RegularFileProperty
+
+    /** The name the pin gets beside the model in assets/ocr/, which the app opens. */
+    @get:Input
+    abstract val pinAssetName: Property<String>
 
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -570,7 +579,7 @@ abstract class ProvideOcrModel : DefaultTask() {
             part.delete()
             throw e
         }
-        Files.copy(pinFile.get().asFile.toPath(), File(dir, "ocr-model.properties").toPath())
+        Files.copy(pinFile.get().asFile.toPath(), File(dir, pinAssetName.get()).toPath())
         Files.copy(noticeFile.get().asFile.toPath(), File(dir, name.removeSuffix(".onnx") + ".NOTICE.txt").toPath())
     }
 
@@ -687,6 +696,10 @@ val ocrModelPath: File? = providers.gradleProperty("fga.ocr.model").orNull?.let 
 if (ocrModelPath != null && !engineRegistered) {
     throw GradleException("-Pfga.ocr.model has no use with -Pfga.native=false: no variant packages the model")
 }
+val koreanOcrModelPath: File? = providers.gradleProperty("fga.ocr.model.kr").orNull?.let { rootProject.file(it) }
+if (koreanOcrModelPath != null && !engineRegistered) {
+    throw GradleException("-Pfga.ocr.model.kr has no use with -Pfga.native=false: no variant packages the model")
+}
 
 /*
  * Design 0026, D-10: the notices of the model and of every crate linked into libfga_ffi.so, kept in
@@ -773,7 +786,7 @@ abstract class CheckEngineApk : DefaultTask() {
  * UnsatisfiedLinkError the engine turns into "unavailable". So packaging the APK or bundle of a
  * minified variant that carries the engine fails unless R8's seeds file
  * (outputs/mapping/<variant>/seeds.txt, written next to the mapping file) lists the class, INSTANCE
- * and the nine natives, and the mapping file maps the class to its own name (design 0026, D-8).
+ * and the twelve natives, and the mapping file maps the class to its own name (design 0026, D-8).
  */
 abstract class CheckRustKeepRules : DefaultTask() {
     @get:InputFile
@@ -808,6 +821,8 @@ abstract class CheckRustKeepRules : DefaultTask() {
             "$cls: int[] readGiftCount(byte[],int,int)",
             "$cls: int unload()",
             "$cls: int isLoaded()",
+            "$cls: java.lang.String loadKorean(java.lang.String)",
+            "$cls: int unloadKorean()",
         )
         val missing = wanted.filterNot { it in seedLines }
         val renamed = mappingFile.get().asFile.useLines { lines ->
@@ -824,10 +839,12 @@ abstract class CheckRustKeepRules : DefaultTask() {
     }
 }
 
-// The model's file name, for the content check; ProvideOcrModel checks the pin itself.
-val ocrModelFileName: String = Properties().apply {
-    rootProject.file("native/ocr-model/model.properties").inputStream().use { load(it) }
-}.getProperty("file")?.trim() ?: throw GradleException("native/ocr-model/model.properties has no file")
+// The models' file names, for the content check; ProvideOcrModel checks the pins themselves.
+fun pinnedModelFile(pin: String): String = Properties().apply {
+    rootProject.file(pin).inputStream().use { load(it) }
+}.getProperty("file")?.trim() ?: throw GradleException("$pin has no file")
+val ocrModelFileName: String = pinnedModelFile("native/ocr-model/model.properties")
+val koreanOcrModelFileName: String = pinnedModelFile("native/ocr-model/korean-model.properties")
 // app/engine-apk-entries.txt is the one list of what a carrying APK holds; tools/ci/apk_check.py
 // stable and beta read the same file, so the build's check and the release check cannot disagree.
 val engineApkEntries: List<String> = run {
@@ -848,9 +865,11 @@ val engineApkEntries: List<String> = run {
         throw GradleException("The abi lines of ${listFile.path} ($abis) must equal shippedAbis ($shippedAbis)")
     }
     val stem = ocrModelFileName.removeSuffix(".onnx")
+    val koreanStem = koreanOcrModelFileName.removeSuffix(".onnx")
     templates.flatMap { template ->
         (if ("{abi}" in template) abis.map { it as String? } else listOf(null)).map { abi ->
             val named = template.replace("{model_stem}", stem).replace("{model}", ocrModelFileName)
+                .replace("{korean_model_stem}", koreanStem).replace("{korean_model}", koreanOcrModelFileName)
             val entry = if (abi != null) named.replace("{abi}", abi) else named
             if ('{' in entry || '}' in entry) throw GradleException("Unknown placeholder in ${listFile.path}: $template")
             entry
@@ -864,10 +883,22 @@ if (engineRegistered) {
         // A build that is going to stop for a missing Rust tool must not download 21 MB first.
         dependsOn("checkRustTools")
         pinFile.set(rootProject.layout.projectDirectory.file("native/ocr-model/model.properties"))
+        pinAssetName.set("ocr-model.properties")
         noticeFile.set(rootProject.layout.projectDirectory.file("native/ocr-model/NOTICE.txt"))
         if (ocrModelPath != null) localModel.set(ocrModelPath)
         cacheDir.set(File(gradle.gradleUserHomeDir, "caches/fga-ocr-model"))
         outputDir.set(layout.buildDirectory.dir("generated/ocrModelAssets"))
+    }
+    val provideKoreanOcrModel = tasks.register<ProvideOcrModel>("provideKoreanOcrModel") {
+        description = "Provides the pinned Korean OCR model of the KR weekly route (checked by size and SHA-256) as an APK asset."
+        dependsOn("checkRustTools")
+        pinFile.set(rootProject.layout.projectDirectory.file("native/ocr-model/korean-model.properties"))
+        // RustSupportScoreEngine.KOREAN_PIN_ASSET.
+        pinAssetName.set("korean-ocr-model.properties")
+        noticeFile.set(rootProject.layout.projectDirectory.file("native/ocr-model/korean-NOTICE.txt"))
+        if (koreanOcrModelPath != null) localModel.set(koreanOcrModelPath)
+        cacheDir.set(File(gradle.gradleUserHomeDir, "caches/fga-ocr-model"))
+        outputDir.set(layout.buildDirectory.dir("generated/koreanOcrModelAssets"))
     }
     val copyEngineNotices = tasks.register<CopyEngineNotices>("copyEngineNotices") {
         description = "Copies native/THIRD_PARTY_NOTICES.txt into the assets of the variants that carry the engine."
@@ -879,6 +910,7 @@ if (engineRegistered) {
             if (!carriesEngine(variant.buildType)) return@onVariants
             val cap = variant.name.replaceFirstChar { it.uppercase() }
             variant.sources.assets?.addGeneratedSourceDirectory(provideOcrModel, ProvideOcrModel::outputDir)
+            variant.sources.assets?.addGeneratedSourceDirectory(provideKoreanOcrModel, ProvideOcrModel::outputDir)
             variant.sources.assets?.addGeneratedSourceDirectory(copyEngineNotices, CopyEngineNotices::outputDir)
             // JNI finds RustSensing's native methods by name (proguard-rust.pro); a build without the
             // engine does not need the class at all, and R8 removes it there.
@@ -1421,6 +1453,9 @@ tasks.withType<Test>().configureEach {
     val ocrModelPin = rootProject.layout.projectDirectory.file("native/ocr-model/model.properties")
     systemProperty("fga.ocrModelPin", ocrModelPin.asFile.path)
     inputs.file(ocrModelPin).withPathSensitivity(PathSensitivity.NONE).withPropertyName("ocrModelPin")
+    val koreanOcrModelPin = rootProject.layout.projectDirectory.file("native/ocr-model/korean-model.properties")
+    systemProperty("fga.koreanOcrModelPin", koreanOcrModelPin.asFile.path)
+    inputs.file(koreanOcrModelPin).withPathSensitivity(PathSensitivity.NONE).withPropertyName("koreanOcrModelPin")
     // The reply codes of the Rust support-score engine, which the Rust test checks too.
     val scoreWireCodes = rootProject.layout.projectDirectory.file("native/fga-ffi/src/score_engine/wire-codes.txt")
     systemProperty("fga.scoreWireCodes", scoreWireCodes.asFile.path)
