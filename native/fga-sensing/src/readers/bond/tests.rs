@@ -438,8 +438,10 @@ fn the_defaults_are_pinned() {
                 min_among_digits: 0.95,
                 min_emitted: 0.5,
             }),
+            level_left_cut: Some(17),
         }
     );
+    assert_eq!(LEVEL_LEFT_CUT_LAST_COLUMN, 17);
     assert_eq!(GAIN_CHARACTERS, "+(),0123456789 ");
     assert_eq!(LEVEL_CHARACTERS, "0123456789");
     assert_eq!(LEVELS, 2..=99);
@@ -550,7 +552,7 @@ fn ink_runs_follow_the_app_s_ink_bounds() {
 }
 
 #[test]
-fn a_level_crop_has_no_ink_runs_and_is_never_truncated() {
+fn a_level_crop_without_contrast_has_no_ink_runs() {
     let read = read_with(
         &mut recognizer(Scripted::text("12", 0.99)),
         Crop::Level,
@@ -560,6 +562,81 @@ fn a_level_crop_has_no_ink_runs_and_is_never_truncated() {
     .unwrap();
     assert!(read.observation.ink_runs.is_empty());
     assert_eq!(read.value, Value::Level(12));
+}
+
+/// A level crop, dark, with one bright block from column `start` 12 columns wide.
+fn level_with_ink_from(start: usize) -> GrayImage {
+    let (w, h) = Crop::Level.size();
+    let mut pixels = vec![10u8; w * h];
+    for y in 15..40 {
+        for x in start..start + 12 {
+            pixels[y * w + x] = 200;
+        }
+    }
+    GrayImage::new(w, h, pixels).unwrap()
+}
+
+#[test]
+fn a_level_whose_ink_starts_near_the_left_edge_is_truncated() {
+    let config = BondConfig::default();
+    for start in [0, 1, 9, LEVEL_LEFT_CUT_LAST_COLUMN] {
+        let read = read_with(
+            &mut recognizer(Scripted::text("6", 0.9999)),
+            Crop::Level,
+            &config,
+            &level_with_ink_from(start),
+        )
+        .unwrap();
+        assert_eq!(read.observation.ink_runs.first().map(|r| r.0), Some(start));
+        assert_eq!(read.value, Value::Unknown(Reason::Truncated), "{start}");
+        assert_eq!(read.accepted_by, None, "{start}");
+    }
+    for start in [LEVEL_LEFT_CUT_LAST_COLUMN + 1, 24, 40] {
+        let read = read_with(
+            &mut recognizer(Scripted::text("16", 0.9999)),
+            Crop::Level,
+            &config,
+            &level_with_ink_from(start),
+        )
+        .unwrap();
+        assert_eq!(read.value, Value::Level(16), "{start}");
+    }
+}
+
+#[test]
+fn the_left_cut_rule_also_holds_for_the_among_digits_pass() {
+    let mut seen = kr_level_seven();
+    seen.ink_runs = vec![(5, 16)];
+    assert_eq!(
+        decide(seen, Crop::Level, &BondConfig::default()).value,
+        Value::Unknown(Reason::Truncated)
+    );
+}
+
+#[test]
+fn the_left_cut_rule_is_the_level_s_only() {
+    let config = BondConfig {
+        level_left_cut: None,
+        ..BondConfig::default()
+    };
+    let read = read_with(
+        &mut recognizer(Scripted::text("6", 0.9999)),
+        Crop::Level,
+        &config,
+        &level_with_ink_from(0),
+    )
+    .unwrap();
+    assert_eq!(read.value, Value::Level(6));
+    // A gain's left side is the gain's own truncation rule: a `+` read at the start passes it.
+    let mut gain = observation(Crop::Gain, "+25(+6)", 0.99);
+    gain.ink_runs = vec![(0, 5), (20, 60), (80, 100)];
+    assert_eq!(
+        decide(gain, Crop::Gain, &BondConfig::default()).value,
+        Value::Gain { base: 25, bonus: 6 }
+    );
+    assert!(level_cut_on_the_left(&[(17, 20)], 17));
+    assert!(!level_cut_on_the_left(&[(18, 20)], 17));
+    assert!(!level_cut_on_the_left(&[], 17));
 }
 
 #[test]

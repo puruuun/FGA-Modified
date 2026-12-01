@@ -57,7 +57,7 @@ enum class EngineBondUnknownReason {
     Range,
     CropSize,
 
-    /** A gain's ink runs into a side of the crop, so a digit may be missing. */
+    /** A gain's ink runs into a side of the crop, or a level's ink starts at its left edge, so a digit may be missing. */
     Truncated,
 
     /** The engine answered something malformed, or failed while reading. */

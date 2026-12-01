@@ -91,7 +91,7 @@ fn run(model: &Path, index: &Path, output: &Path, free: bool) -> Result<(), Stri
     println!("config: {config:?}, model width {}", recognizer.min_width());
 
     let mut tsv = String::from(
-        "path\tset\tcrop\tserver\ttruth\ttext\tconfidence\tdigit\tvalue\treason\tresult\tms\tamong\trule\tfloors\n",
+        "path\tset\tcrop\tserver\ttruth\ttext\tconfidence\tdigit\tvalue\treason\tresult\tms\tamong\trule\tfloors\tink\n",
     );
     let mut tallies: BTreeMap<(String, &'static str, String), Tally> = BTreeMap::new();
     let mut details = Vec::new();
@@ -173,7 +173,7 @@ fn run(model: &Path, index: &Path, output: &Path, free: bool) -> Result<(), Stri
         }
         let _ = writeln!(
             tsv,
-            "{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{}\t{}\t{}\t{}\t{ms:.2}\t{}\t{}\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{}\t{}\t{}\t{}\t{ms:.2}\t{}\t{}\t{}\t{}",
             row.path.display(),
             row.set,
             row.crop.name(),
@@ -190,6 +190,11 @@ fn run(model: &Path, index: &Path, output: &Path, free: bool) -> Result<(), Stri
                 .map_or_else(String::new, |d| format!("{d:.4}")),
             read.accepted_by.map_or("", |a| a.name()),
             floors_result,
+            o.ink_runs
+                .iter()
+                .map(|(a, b)| format!("{a}-{b}"))
+                .collect::<Vec<_>>()
+                .join(","),
         );
     }
     std::fs::write(output, tsv).map_err(|e| format!("{}: {e}", output.display()))?;

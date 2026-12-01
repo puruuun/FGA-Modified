@@ -68,6 +68,14 @@ pub const LEVELS: std::ops::RangeInclusive<u8> = 2..=99;
 /// (11 on a scaled copy); a digit cut at the edge leaves a gap of 1 to 8 to the next glyph.
 pub const MIN_CUT_PLUS_GAP: usize = 10;
 
+/// The last column a level's ink may start in and still be refused as cut on the left: a level whose
+/// first ink column is at most this is `truncated`. A 10 to 19 moved left until its `1` is cut or
+/// gone reads as its second digit alone (`jp16-lv-L43` to `L59` of the #788 sweep read `6`); its
+/// ink then starts anywhere from column 0 to 17. The real popups and their shifted copies start at
+/// column 24 or later (docs/qa/engine-digit-recovery.md), so 17 refuses every such wrong read of the
+/// sweeps and leaves 7 columns to the nearest real one.
+pub const LEVEL_LEFT_CUT_LAST_COLUMN: usize = 17;
+
 /// Why a value is unknown. Closed, so a caller can count the reasons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Reason {
@@ -81,7 +89,8 @@ pub enum Reason {
     Range,
     /// The crop is not the size the app cuts for its kind.
     CropSize,
-    /// The gain's ink runs into a side of the crop, so a digit may be missing (see [`truncated`]).
+    /// The gain's ink runs into a side of the crop, or a level's ink starts at its left edge, so a
+    /// digit may be missing (see [`truncated`], [`level_cut_on_the_left`]).
     Truncated,
 }
 
@@ -149,6 +158,9 @@ pub struct BondConfig {
     /// The second chance for a crop the floors refused for low confidence (see [`decide`]); `None`
     /// turns it off, for the measurement of the floors alone.
     pub among_digits: Option<AmongDigitsRule>,
+    /// [`LEVEL_LEFT_CUT_LAST_COLUMN`] for the level's left-cut rule ([`level_cut_on_the_left`]);
+    /// `None` turns it off, for the measurement.
+    pub level_left_cut: Option<usize>,
 }
 
 impl Default for BondConfig {
@@ -163,8 +175,12 @@ impl Default for BondConfig {
             restricted: true,
             // Owner, 2026-12-01: the engine must read alone. It recovered the two real crops the
             // floors refused and added no wrong read on the research sets; on the same-size cut
-            // crops of #788 it read two left-cut levels wrong (docs/qa/engine-digit-recovery.md).
+            // crops of #788 it read two left-cut levels wrong, which `level_left_cut` refuses
+            // (docs/qa/engine-digit-recovery.md).
             among_digits: Some(AmongDigitsRule::default()),
+            // Planner, 2026-12-01 (PR #790): refuse a level whose leading digit may be cut on the
+            // left, as `truncated` does for the gain.
+            level_left_cut: Some(LEVEL_LEFT_CUT_LAST_COLUMN),
         }
     }
 }
@@ -190,7 +206,8 @@ pub struct Observation {
     /// No texture anywhere in the crop: whatever the model read is noise.
     pub featureless: bool,
     /// The crop's ink columns as runs of consecutive columns, `(first, last)`, left to right (see
-    /// [`ink_runs`]); empty when the crop has no bright glyph.
+    /// [`ink_runs`]); empty when the crop has no bright glyph. Both kinds: the gain's truncation and
+    /// the level's left-cut rule read it.
     pub ink_runs: Vec<(usize, usize)>,
 }
 
@@ -260,6 +277,12 @@ pub fn truncated(text: &str, width: usize, runs: &[(usize, usize)]) -> bool {
     }
     let gap = runs.get(1).map(|&(next, _)| next - first_end - 1);
     !(first_start <= 1 && gap.is_some_and(|g| g >= MIN_CUT_PLUS_GAP))
+}
+
+/// A level crop whose ink starts at or before `last_column`: its leading digit may be cut off or
+/// lie outside the crop. An empty run list (no ink found) is not a cut.
+pub fn level_cut_on_the_left(runs: &[(usize, usize)], last_column: usize) -> bool {
+    runs.first().is_some_and(|&(start, _)| start <= last_column)
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -407,11 +430,7 @@ pub fn observe_with<B: Backend>(
         char_digit_sums,
         crop_size,
         featureless: is_featureless(image),
-        ink_runs: if crop == Crop::Gain {
-            ink_runs(image)
-        } else {
-            Vec::new()
-        },
+        ink_runs: ink_runs(image),
     })
 }
 
@@ -425,8 +444,8 @@ pub fn read_with<B: Backend>(
     Ok(decide(observation, crop, config))
 }
 
-/// Applies the rules in a fixed order: size, blank, text confidence, format, range, truncation
-/// (gain only), digit confidence. No lookalike is corrected.
+/// Applies the rules in a fixed order: size, blank, left cut (level only), text confidence,
+/// format, range, truncation (gain only), digit confidence. No lookalike is corrected.
 ///
 /// A crop these rules refuse for low confidence, and only for that, is checked once more with
 /// [`BondConfig::among_digits`]: the same rules in the same order, except that every digit must
@@ -490,6 +509,13 @@ fn value_of(
     }
     if observation.text.trim().is_empty() || observation.featureless {
         return Step::unknown(Reason::Blank);
+    }
+    if crop == Crop::Level
+        && config
+            .level_left_cut
+            .is_some_and(|last| level_cut_on_the_left(&observation.ink_runs, last))
+    {
+        return Step::unknown(Reason::Truncated);
     }
     let text_confidence = match (recovery, crop) {
         (Some(_), Crop::Level) => level_text_among_digits(observation),
