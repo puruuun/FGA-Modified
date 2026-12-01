@@ -269,6 +269,21 @@ class WeeklyEngineFirstTest {
         assertEquals("赦免の城", match("赦免の城", 0.99f, catalogue, chars = emptyList()))
     }
 
+    @Test fun `a text whose neighbour adds characters to it is not answered`() {
+        val spots = listOf("西の村", "西の村跡", "隠れ村", "アトラス院")
+        assertNull(match("西の村", 0.99f, spots, QuestPanelMatch::normalizedSpot))
+        assertEquals("西の村跡", match("西の村跡", 0.99f, spots, QuestPanelMatch::normalizedSpot))
+        assertEquals("隠れ村", match("隠れ村", 0.99f, spots, QuestPanelMatch::normalizedSpot))
+        val names = listOf("テリトリ", "テリトリー", "赦免の城")
+        assertNull(match("テリトリ", 0.99f, names))
+        assertEquals("テリトリー", match("テリトリー", 0.99f, names))
+        // Two added characters are still a neighbour; three are not.
+        assertNull(match("大穴", 0.99f, listOf("大穴", "大穴東側", "赦免の城"), QuestPanelMatch::normalizedSpot))
+        assertEquals("大穴", match("大穴", 0.99f, listOf("大穴", "大穴東側口", "赦免の城"), QuestPanelMatch::normalizedSpot))
+        assertTrue(QuestPanelMatch.isSubsequence("西の村", "西の村跡"))
+        assertTrue(!QuestPanelMatch.isSubsequence("西の村跡", "西の村"))
+    }
+
     @Test fun `the differing positions are every character some optimal alignment changes`() {
         assertEquals(setOf(0), QuestPanelMatch.differingPositions("梟の村", "壁の村"))
         assertEquals(setOf(4), QuestPanelMatch.differingPositions("テリトリー", "テリトリ"))

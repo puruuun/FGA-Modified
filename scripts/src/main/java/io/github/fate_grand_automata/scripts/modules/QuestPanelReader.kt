@@ -522,6 +522,13 @@ object QuestPanelMatch {
         return pieces.takeIf { it.map { p -> p.first }.joinToString("") == normalize(text) }
     }
 
+    /** Whether [short] is [long] with characters left out, in order. */
+    internal fun isSubsequence(short: String, long: String): Boolean {
+        var i = 0
+        for (c in long) if (i < short.length && short[i] == c) i++
+        return i == short.length
+    }
+
     /**
      * The positions of [entry] that some optimal alignment to [other] (by edit distance) substitutes or deletes: the
      * characters a misread of [entry] could turn into [other].
@@ -558,7 +565,9 @@ object QuestPanelMatch {
      * - The text spells an entry: that entry, at text confidence [ENGINE_EXACT_MIN_CONFIDENCE] or more, when every
      *   character that tells it from a neighbour of at most [ENGINE_NEIGHBOUR_EDITS] edits ([differingPositions]) has
      *   a confidence of its own of [ENGINE_EDIT_MIN_CONFIDENCE] or more. One weak character at 壁/梟 would otherwise
-     *   turn 梟の村 into its sibling 壁の村. A text that spells an entry is never mapped onto another one.
+     *   turn 梟の村 into its sibling 壁の村. When such a neighbour is the text with one or two characters added
+     *   (西の村 and 西の村跡), the engine gives no answer: a dropped character has no confidence to check. A text that
+     *   spells an entry is never mapped onto another one.
      * - Otherwise, at [ENGINE_EDIT_MIN_CONFIDENCE] or more, it is exactly one edit from an entry of at least three
      *   characters while every other entry is at least three edits away.
      * [catalogue] is every name the panel may show, the scope of a spot included: the margins are measured against all
@@ -576,8 +585,11 @@ object QuestPanelMatch {
         if (spelled != null) {
             if (spelled.size != 1 || !(confidence >= ENGINE_EXACT_MIN_CONFIDENCE)) return null
             val chars = normalizedWithConfidences(text, charConfidences, normalize)
-            val weak = keys.filter { it != read && fullEditDistance(read, it) <= ENGINE_NEIGHBOUR_EDITS }
-                .flatMap { differingPositions(read, it) }.toSet()
+            val neighbours = keys.filter { it != read && fullEditDistance(read, it) <= ENGINE_NEIGHBOUR_EDITS }
+            // A neighbour that is the text with characters added (西の村 / 西の村跡) could have been read by dropping
+            // them, and a dropped character has no confidence to check.
+            if (neighbours.any { it.length > read.length && isSubsequence(read, it) }) return null
+            val weak = neighbours.flatMap { differingPositions(read, it) }.toSet()
             if (weak.isEmpty()) return spelled.single()
             if (chars == null || chars.size != read.length) return null
             return spelled.single().takeIf { weak.all { chars[it].second >= ENGINE_EDIT_MIN_CONFIDENCE } }
