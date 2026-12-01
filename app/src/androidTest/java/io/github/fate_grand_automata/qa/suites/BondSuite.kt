@@ -18,7 +18,8 @@ import org.json.JSONObject
  * ([BondEngineCase]), reporting who answered each crop. The engine-first frame must match the labels as the
  * Tesseract one does; `engineRequired` (the result columns, 0..4, of a normal case, or `true` for a popup's level)
  * makes the engine's own answer of those crops required. Forced level-OCR-failure cases are about the width
- * fallback and skip the engine pass.
+ * fallback and skip the engine pass. `engineBlank` (result columns, 0..4) names the empty columns of a normal case: the
+ * engine must answer them Blank, and with `engineRequired` covering the other columns Tesseract is not asked at all.
  */
 internal fun FixtureApi.verifyBond(): JSONObject {
     val levelOcr = if (case.optBoolean("forceLevelOcrFailure")) object : OcrService by ocr {
@@ -126,6 +127,7 @@ private class EnginePass(val columns: List<Int>, val accepted: List<Boolean>)
 
 private fun FixtureApi.verifyBondEnginePass(engine: BondEngine, report: JSONObject): EnginePass {
     val first = BondReader(this, ocr, engine = engine)
+    val callsBefore = ocr.calls
     val frame = first.read()
     report.put("frame", frame::class.java.simpleName)
     report.put("evidence", JSONArray(first.lastColumns.map { it.compact() }))
@@ -139,6 +141,17 @@ private fun FixtureApi.verifyBondEnginePass(engine: BondEngine, report: JSONObje
             frame.resultIndex == case.optIntOrNull("expected_column") &&
             (!case.has("expected_stop") || (frame.atLeastTen == true) == case.getBoolean("expected_stop"))
         else -> frame is BondFrame.Other
+    }
+    // An empty column (`engineBlank`, the result columns 0..4) is answered Blank by the engine and never reaches Tesseract.
+    val blank = case.optJSONArray("engineBlank")?.let { list -> (0 until list.length()).map { list.getInt(it) } }.orEmpty()
+    for (index in blank) {
+        check(first.lastColumns.firstOrNull { it.column == index }?.reason == BondReader.BLANK_REASON) {
+            "column ${index + 1} was not read blank by the engine | ${first.lastColumns.map { it.compact() }}"
+        }
+    }
+    if (blank.isNotEmpty()) {
+        report.put("tesseractCalls", ocr.calls - callsBefore)
+        check(ocr.calls == callsBefore) { "Tesseract was asked ${ocr.calls - callsBefore} times for a frame the engine reads | ${first.lastColumns.map { it.compact() }}" }
     }
     check(labelsHold) { "engine-first frame $frame does not match the labels | ${first.lastColumns.map { it.compact() }}" }
     if (frame is BondFrame.LevelUp) return EnginePass(listOf(0), listOf(first.lastLevelByEngine))
