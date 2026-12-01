@@ -50,27 +50,40 @@ internal fun FixtureApi.verifySkillLevel(): JSONObject {
                 .put("currentInferred", level.currentInferred).put("nextInferred", level.nextInferred)
                 .put("rawCurrent", raw(loc.currentLevel(mode()))).put("rawNext", raw(loc.nextLevel(mode())))
                 .put("templatesCurrent", scores(loc.currentLevel(mode()))).put("templatesNext", scores(loc.nextLevel(mode())))
-            val engineCase = SkillEngineCase(this)
-            val engineReport = JSONObject()
-            val engine = engineCase.engine
-            if (engine != null) {
-                val engineFirst = SkillLevelDigits(this, loc, ocr, engine).read(mode())
-                engineReport.put("current", engineFirst.current ?: JSONObject.NULL).put("next", engineFirst.next ?: JSONObject.NULL)
+            SkillEngineCase(this).use { engineCase ->
+                val engineReport = JSONObject()
+                val engine = engineCase.engine
+                if (engine != null) {
+                    val engineFirst = SkillLevelDigits(this, loc, ocr, engine).read(mode())
+                    engineReport.put("current", engineFirst.current ?: JSONObject.NULL).put("next", engineFirst.next ?: JSONObject.NULL)
+                }
+                val expectedLevels = case.getJSONObject("expected")
+                val kinds = mapOf(
+                    SkillLevelCrop.current(mode()) to expectedLevels.getInt("current"),
+                    SkillLevelCrop.next(mode()) to expectedLevels.getInt("next"),
+                )
+                val requiredSides = case.optJSONArray("engineRequired")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+                val required = requiredSides.map {
+                    when (it) {
+                        "current" -> SkillLevelCrop.current(mode())
+                        "next" -> SkillLevelCrop.next(mode())
+                        else -> error("unknown engineRequired side '$it'")
+                    }
+                }.toSet()
+                val problems = engineCase.finish(
+                    kinds, required, engineReport,
+                    mapOf(
+                        SkillLevelCrop.current(mode()) to engineReport.opt("current") as? Int,
+                        SkillLevelCrop.next(mode()) to engineReport.opt("next") as? Int,
+                    ),
+                ).toMutableList()
+                for (side in listOf("current", "next")) {
+                    val read = engineReport.opt(side)
+                    if (read is Int && read != expectedLevels.getInt(side)) problems += "engine-first $side $read"
+                }
+                check(problems.isEmpty()) { "skillLevel engine: ${problems.joinToString()} | $engineReport" }
+                result.put("engineCase", engineReport)
             }
-            val expectedLevels = case.getJSONObject("expected")
-            val kinds = mapOf(
-                SkillLevelCrop.current(mode()) to expectedLevels.getInt("current"),
-                SkillLevelCrop.next(mode()) to expectedLevels.getInt("next"),
-            )
-            val requiredSides = case.optJSONArray("engineRequired")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
-            val required = requiredSides.map { if (it == "current") SkillLevelCrop.current(mode()) else SkillLevelCrop.next(mode()) }.toSet()
-            val problems = engineCase.finish(kinds, required, engineReport).toMutableList()
-            for (side in listOf("current", "next")) {
-                val read = engineReport.opt(side)
-                if (read is Int && read != expectedLevels.getInt(side)) problems += "engine-first $side $read"
-            }
-            check(problems.isEmpty()) { "skillLevel engine: ${problems.joinToString()} | $engineReport" }
-            result.put("engineCase", engineReport)
         }
         "notice" -> {
             // Upstream's temporary servant check: Execute in tempServantEnhancementRegion. The match and the tap point must sit inside the 16:9 button.

@@ -201,8 +201,8 @@ fn turns_of(observation: &Observation, config: &NpTurnsConfig) -> (Turns, Option
         [c] => Some(*c),
         _ => None,
     };
-    // Written so that a missing or NaN confidence fails.
-    if !confidence.is_some_and(|c| c >= config.min_digit_confidence) {
+    // Written so that a missing, NaN or infinite confidence fails.
+    if !confidence.is_some_and(|c| c.is_finite() && c >= config.min_digit_confidence) {
         return (Turns::Unknown(Reason::LowConfidence), confidence);
     }
     (Turns::Value(value), confidence)

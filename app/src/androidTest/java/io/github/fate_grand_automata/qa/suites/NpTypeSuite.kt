@@ -40,20 +40,28 @@ private fun FixtureApi.verifyNpCardType(): JSONObject = useSameSnapIn {
         check(turns.turns == case.getInt("turns")) { "Turns '${turns.text}' -> ${turns.turns}, expected ${case.getInt("turns")}" }
     }
     val expectedTurns = if (case.has("turns")) case.getInt("turns") else null
-    val engineCase = NpTurnsEngineCase(this)
-    val engineReport = JSONObject()
-    engineCase.engine?.let { engine ->
-        val first = NpCardTypeReader(this, ocr, engine).readChangeTurns()
-        engineReport.put("turns", first?.turns ?: JSONObject.NULL)
-            .put("text", first?.text ?: JSONObject.NULL)
-            .put("answeredBy", if (first?.answeredByEngine == true) "engine" else "kotlin")
-        if (expectedTurns != null) {
-            check(first?.turns == expectedTurns) { "engine-first turns ${first?.turns}, expected $expectedTurns | $engineReport" }
+    NpTurnsEngineCase(this).use { engineCase ->
+        val engineReport = JSONObject()
+        var mismatch: String? = null
+        engineCase.engine?.let { engine ->
+            val first = NpCardTypeReader(this, ocr, engine).readChangeTurns()
+            engineReport.put("turns", first?.turns ?: JSONObject.NULL)
+                .put("text", first?.text ?: JSONObject.NULL)
+                .put("answeredBy", when {
+                    first?.answeredByEngine == true -> "engine"
+                    first?.turns != null -> "kotlin"
+                    else -> "none"
+                })
+            if (expectedTurns != null && first?.turns != expectedTurns) {
+                mismatch = "engine-first turns ${first?.turns}, expected $expectedTurns"
+            }
         }
+        // The mismatch is a problem, not a throw here, so finish() still closes the engine and reports it.
+        val problems = listOfNotNull(mismatch) +
+            engineCase.finish(expectedTurns, case.optBoolean("engineRequired"), engineReport, engineReport.opt("turns") as? Int)
+        check(problems.isEmpty()) { "npType engine: ${problems.joinToString()} | $engineReport" }
+        result.put("engineCase", engineReport)
     }
-    val problems = engineCase.finish(expectedTurns, case.optBoolean("engineRequired"), engineReport)
-    check(problems.isEmpty()) { "npType engine: ${problems.joinToString()} | $engineReport" }
-    result.put("engineCase", engineReport)
     result
 }
 
