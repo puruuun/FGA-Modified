@@ -78,6 +78,15 @@ internal fun FixtureApi.verifyBond(): JSONObject {
 /** The engine pass: the same frame through the engine-first reader, against the same labels. */
 private fun FixtureApi.verifyBondEngine(): JSONObject {
     val engineCase = BondEngineCase(this)
+    // Whatever fails, from reading the case on, the engine is closed, so that one case's failure leaves no engine open.
+    try {
+        return verifyBondEngine(engineCase)
+    } finally {
+        engineCase.close()
+    }
+}
+
+private fun FixtureApi.verifyBondEngine(engineCase: BondEngineCase): JSONObject {
     val report = JSONObject()
     val expected = mutableListOf<String?>()
     val required = mutableSetOf<Int>()
@@ -99,13 +108,7 @@ private fun FixtureApi.verifyBondEngine(): JSONObject {
             if (case.optBoolean("engineRequired")) required += 0
         }
     }
-    // A failed check closes the engine too, so that one case's failure leaves no engine open for the next.
-    try {
-        engineCase.engine?.let { engine -> verifyBondEnginePass(engine, report) }
-    } catch (e: Throwable) {
-        engineCase.close()
-        throw e
-    }
+    engineCase.engine?.let { engine -> verifyBondEnginePass(engine, report) }
     val problems = engineCase.finish(expected, required, report)
     check(problems.isEmpty()) { "bond engine: ${problems.joinToString()} | $report" }
     return report

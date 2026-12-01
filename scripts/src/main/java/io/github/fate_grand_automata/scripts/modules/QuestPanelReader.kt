@@ -20,7 +20,11 @@ import kotlin.math.roundToInt
  */
 data class QuestPanel(val free: Boolean, val ap: Int?, val nameCells: Double?, val nameWidthPx: Int?, val nameText: String? = null,
     val rawNames: List<OcrText> = emptyList(), val spotText: String? = null, val rawSpots: List<OcrText> = emptyList(),
-    /** D-37: [nameText] was chosen among the tapped spot's own free quests (2 or more), not among the whole regional list. */
+    /**
+     * D-37: the tapped spot has two or more free quests and a name was read. Tesseract chooses that name among the
+     * spot's own quests; the engine maps among every regional name too, so its name can be outside them, which then
+     * matches nothing.
+     */
     val nameBySpot: Boolean = false)
 
 /** The enlarged spot ribbon read once per frame: the canonical spot name (normalized) or null, and every OCR candidate. */
@@ -209,20 +213,23 @@ class QuestPanelReader @Inject constructor(
     }
 
     fun spotReadings(server: GameServer): List<OcrText> = loc.enlargedSpotName.getPattern("enlarged_spot_name").use { band ->
+        spotReadingsOf(band, server)
+    }
+
+    private fun spotReadingsOf(band: Pattern, server: GameServer): List<OcrText> {
         val lang = if (server is GameServer.Kr) "kor_weekly" else "jpn_weekly"
         val bounds = band.grayPixels()?.let { QuestPanelMatch.inkBounds(it, band.width, band.height) }
-        band.crop(bounds ?: Region(0, 0, band.width, band.height)).use { textReadings(it, lang) }
+        return band.crop(bounds ?: Region(0, 0, band.width, band.height)).use { textReadings(it, lang) }
     }
 
     /** D-29: the spot ribbon, canonicalized against the spot names of the quest's own chapter. */
     fun readSpot(server: GameServer, spotNames: Collection<String>): SpotReading {
-        val tesseract = {
-            val raw = spotReadings(server)
-            (if (spotNames.isEmpty()) null else QuestPanelMatch.canonicalSpot(raw, spotNames)) to raw
-        }
-        val (spot, raw) = if (server !is GameServer.Jp || spotNames.isEmpty() || !engineWanted()) tesseract()
+        fun vote(raw: List<OcrText>) = (if (spotNames.isEmpty()) null else QuestPanelMatch.canonicalSpot(raw, spotNames)) to raw
+        val (spot, raw) = if (server !is GameServer.Jp || spotNames.isEmpty() || !engineWanted()) vote(spotReadings(server))
             else loc.enlargedSpotName.getPattern("enlarged_spot_name_engine").use { band ->
-                inkCrop(band).use { crop -> engineFirstText(crop, WeeklyCrop.Spot, spotNames, QuestPanelMatch::normalizedSpot, tesseract) }
+                inkCrop(band).use { crop ->
+                    engineFirstText(crop, WeeklyCrop.Spot, spotNames, QuestPanelMatch::normalizedSpot) { vote(spotReadingsOf(band, server)) }
+                }
             }
         return SpotReading(spot, raw)
     }

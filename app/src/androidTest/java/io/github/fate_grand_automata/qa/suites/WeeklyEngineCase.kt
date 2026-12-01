@@ -18,11 +18,12 @@ import org.json.JSONObject
  * The weekly route engine case of the `weeklyRoute` suite: the engines come from the same `@Provides` methods Hilt
  * calls for a script run ([ScriptsModule.provideNativeReader], [ScriptsModule.provideSupportScoreEngine] with the
  * app's context, [ScriptsModule.provideWeeklyEngine]), never from [RustSupportScoreEngine.forApp]. The views read
- * the frame again with engine-first readers on [engine], which records every engine answer, and report who answered
- * each crop. [finish] then checks, on an engine build: the flag provider matches the model the APK packages, the
- * provider gave an engine, the engine loaded and did not fail, no engine AP differs from [expectedAp] when the case
- * knows it, and every crop kind in `required` got an answer from the engine itself (an AP, or a text the view
- * reports as accepted in [accepted]). Without the engine in the build it reports `not in this build`.
+ * the frame again with engine-first readers on [engine], which records every engine answer in [reads], and tell for
+ * each read whether the reader used its answer. [finish] then checks, on an engine build: the flag provider matches
+ * the model the APK packages, the provider gave an engine, the engine did not fail to load (whatever the case
+ * requires) and loaded when anything was read, no engine AP differs from the expected AP when the view gives one, and
+ * every crop kind in `required` was answered by the engine itself. Without the engine in the build it reports
+ * `not in this build`. The views close it with [close] whatever happens.
  */
 internal class WeeklyEngineCase(private val api: FixtureApi) {
     private class Recording(private val inner: WeeklyEngine) : WeeklyEngine by inner {
@@ -39,9 +40,12 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
     /** The engine to give the readers, or null without the engine in the build. */
     val engine: WeeklyEngine? get() = recording
 
+    /** Every engine answer so far, in order. */
+    val reads: List<Pair<WeeklyCrop, EngineWeekly>> get() = recording?.reads.orEmpty()
+
     private var closed = false
 
-    /** Closes the engine once; [finish] does, and the views call it as well when their own checks fail first. */
+    /** Closes the engine once; the views call it in a `finally` around the whole case. */
     fun close() {
         if (closed) return
         closed = true
@@ -49,10 +53,17 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
     }
 
     /**
-     * [accepted] are the text crop kinds whose engine text the view's reader accepted (its `answeredBy` is the engine);
-     * [required] the crop kinds the engine must answer itself.
+     * [answered] says, read by read in [reads] order, whether the view's reader used that read's answer (`answeredBy`
+     * engine). [expectedAp] is checked against every engine AP the reader used. [requiredMet] tells whether a kind in
+     * [required] was answered by the engine itself; by default, when any read of that kind was.
      */
-    fun finish(expectedAp: Int?, accepted: Set<WeeklyCrop>, required: Set<WeeklyCrop>, report: JSONObject): List<String> {
+    fun finish(
+        expectedAp: Int?,
+        answered: List<Boolean>,
+        required: Set<WeeklyCrop>,
+        report: JSONObject,
+        requiredMet: (WeeklyCrop) -> Boolean = { kind -> reads.indices.any { reads[it].first == kind && answered.getOrElse(it) { false } } },
+    ): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
         if (packaged != nativeReader) problems += "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
@@ -61,35 +72,36 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
             report.put("engine", "not in this build")
             return problems
         }
-        try {
-            if (provided === NoWeeklyEngine) problems += "the weekly route provider gave no engine on an engine build"
-            // loadTime first: asking unavailableReason of an engine no crop reached would load it here.
-            val state = if (recording.loadTime == null) "never loaded"
-                else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
-            if (state != "loaded" && (recording.reads.isNotEmpty() || required.isNotEmpty())) problems += "engine $state"
-            report.put("engine", state)
-            report.put("engineReads", JSONArray(recording.reads.map { (kind, read) ->
-                JSONObject().put("crop", kind.name)
-                    .put("ap", read.apOrNull ?: JSONObject.NULL)
-                    .put("reason", (read.field as? EngineWeeklyField.Unknown)?.reason?.name ?: JSONObject.NULL)
-                    .put("text", read.text)
-                    .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
-                    .put("weakest", read.weakest?.toDouble() ?: JSONObject.NULL)
-                    .put("detail", read.detail ?: JSONObject.NULL)
-                    .put("answeredBy", if (read.apOrNull != null || kind in accepted) "engine" else "kotlin")
-            }))
-            if (expectedAp != null) {
-                for ((kind, read) in recording.reads) {
-                    val ap = read.apOrNull ?: continue
-                    if (ap != expectedAp) problems += "the engine read $kind as $ap, expected $expectedAp"
-                }
+        if (provided === NoWeeklyEngine) problems += "the weekly route provider gave no engine on an engine build"
+        // loadTime first: asking unavailableReason of an engine no crop reached would load it here.
+        val state = if (recording.loadTime == null) "never loaded"
+            else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
+        // A load that was tried and failed is a problem in every case, not only in those that require an answer.
+        if (state.startsWith("failed") || (state != "loaded" && (recording.reads.isNotEmpty() || required.isNotEmpty()))) {
+            problems += "engine $state"
+        }
+        report.put("engine", state)
+        if (answered.size != recording.reads.size) {
+            problems += "${answered.size} answeredBy entries for ${recording.reads.size} engine reads"
+        }
+        report.put("engineReads", JSONArray(recording.reads.mapIndexed { index, (kind, read) ->
+            JSONObject().put("crop", kind.name)
+                .put("ap", read.apOrNull ?: JSONObject.NULL)
+                .put("reason", (read.field as? EngineWeeklyField.Unknown)?.reason?.name ?: JSONObject.NULL)
+                .put("text", read.text)
+                .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
+                .put("weakest", read.weakest?.toDouble() ?: JSONObject.NULL)
+                .put("detail", read.detail ?: JSONObject.NULL)
+                .put("answeredBy", if (answered.getOrElse(index) { false }) "engine" else "kotlin")
+        }))
+        if (expectedAp != null) {
+            for ((index, pair) in recording.reads.withIndex()) {
+                val ap = pair.second.apOrNull ?: continue
+                if (answered.getOrElse(index) { false } && ap != expectedAp) problems += "the engine read ${pair.first} as $ap, expected $expectedAp"
             }
-            for (kind in required) {
-                val answered = recording.reads.any { (k, read) -> k == kind && (read.apOrNull != null || kind in accepted) }
-                if (!answered) problems += "the engine did not answer $kind"
-            }
-        } finally {
-            close()
+        }
+        for (kind in required) {
+            if (!requiredMet(kind)) problems += "the engine did not answer $kind"
         }
         return problems
     }

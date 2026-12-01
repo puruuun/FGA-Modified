@@ -1466,7 +1466,12 @@
       "ribbon": "ホワイトチャペル",
       "engineRequired": [
         "spot"
-      ]
+      ],
+      "engineExpected": {
+        "match": true,
+        "by": "quest-name"
+      },
+      "note": "The engine reads the name (the target), so it matches by quest-name; expected keeps the Tesseract path, which reads no name and matches by spot-name+cells."
     },
     {
       "name": "JP-beta8-8-q93000404-a0",
@@ -1580,7 +1585,12 @@
       "ribbon": "明けの砂丘",
       "engineRequired": [
         "spot"
-      ]
+      ],
+      "engineExpected": {
+        "match": true,
+        "by": "quest-name"
+      },
+      "note": "The engine reads the name (the target), so it matches by quest-name; expected keeps the Tesseract path, which reads no name and matches by spot-name+cells."
     },
     {
       "name": "JP-beta8-11-q93000607-a0",
@@ -1784,7 +1794,12 @@
       "ribbon": "エビフ山",
       "engineRequired": [
         "spot"
-      ]
+      ],
+      "engineExpected": {
+        "match": true,
+        "by": "quest-name"
+      },
+      "note": "The engine reads the name (震える霊峰, the target), so its match is correct; expected keeps the Tesseract path, which reads no name and refuses spot-name+cells at a spot with two free quests."
     },
     {
       "name": "JP-beta8-16-q93000709-a0",
@@ -2135,7 +2150,12 @@
       "ribbon": "ヤガ・リャザン",
       "engineRequired": [
         "spot"
-      ]
+      ],
+      "engineExpected": {
+        "match": true,
+        "by": "quest-name"
+      },
+      "note": "The engine reads the name (the target), so it matches by quest-name; expected keeps the Tesseract path, which reads no name and matches by spot-name+cells."
     },
     {
       "name": "JP-beta8-25-q93030204-a0",
@@ -2273,7 +2293,12 @@
       "ribbon": "ヤガ・トゥーラ",
       "engineRequired": [
         "spot"
-      ]
+      ],
+      "engineExpected": {
+        "match": true,
+        "by": "quest-name"
+      },
+      "note": "The engine reads the name (the target), so it matches by quest-name; expected keeps the Tesseract path, which reads no name and matches by spot-name+cells."
     },
     {
       "name": "JP-beta8-28-q93030307-a0",
@@ -2704,7 +2729,12 @@
       "ribbon": "ホワイトチャペル",
       "engineRequired": [
         "spot"
-      ]
+      ],
+      "engineExpected": {
+        "match": true,
+        "by": "quest-name"
+      },
+      "note": "The engine reads the name (貧民窟, the target), so its match is correct; expected keeps testing that the Tesseract path refuses spot-name+cells when the spot has two free quests."
     },
     {
       "name": "JP-beta8-24-q93030214-a0-neg-other-spot",
