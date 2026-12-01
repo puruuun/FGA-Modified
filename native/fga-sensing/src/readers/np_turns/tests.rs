@@ -158,6 +158,18 @@ fn a_digit_below_the_floor_is_unknown_and_one_at_it_is_read() {
 }
 
 #[test]
+fn an_infinite_confidence_is_unknown() {
+    // The recogniser never gives one (`Probabilities::new` refuses non-finite values); `decide` is
+    // a pure function and checks for itself.
+    let mut inf = observation("3", 0.99);
+    inf.char_confidences = vec![f32::INFINITY];
+    assert_eq!(
+        decide(inf, &NpTurnsConfig::default()).turns,
+        Turns::Unknown(Reason::LowConfidence)
+    );
+}
+
+#[test]
 fn a_nan_or_missing_confidence_is_unknown() {
     let mut nan = observation("3", 0.99);
     nan.char_confidences = vec![f32::NAN];

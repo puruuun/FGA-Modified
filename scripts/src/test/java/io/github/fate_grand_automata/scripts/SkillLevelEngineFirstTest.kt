@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.scripts
 
+import io.github.fate_grand_automata.scripts.FakeSkillEngine.Companion.PANEL_REFUSALS
 import io.github.fate_grand_automata.scripts.FakeSkillEngine.Companion.REFUSALS
 import io.github.fate_grand_automata.scripts.FakeSkillEngine.Companion.RUN_ENDING_ERRORS
 import io.github.fate_grand_automata.scripts.FakeSkillEngine.Companion.cropError
@@ -59,6 +60,31 @@ class SkillLevelEngineFirstTest {
         SkillLevelCrop.SkillCurrent to current.map { if (it is Int) level(SkillLevelCrop.SkillCurrent, it) else it as io.github.fate_grand_automata.scripts.modules.EngineSkillLevel },
         SkillLevelCrop.SkillNext to next.map { if (it is Int) level(SkillLevelCrop.SkillNext, it) else it as io.github.fate_grand_automata.scripts.modules.EngineSkillLevel },
     ))
+
+    @Test fun `the fake answers only what the reader can`() {
+        assertFailsWith<IllegalArgumentException> { level(SkillLevelCrop.SkillNext, 0) }
+        assertFailsWith<IllegalArgumentException> { level(SkillLevelCrop.AppendCurrent, 10) }
+        assertFailsWith<IllegalArgumentException> { level(SkillLevelCrop.SkillPanel, 0) }
+        val range = refused(EngineSkillUnknownReason.Range, "11")
+        assertFailsWith<IllegalStateException> {
+            FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(range))).readSkillLevel(mockk(), SkillLevelCrop.SkillPanel)
+        }
+        val glyph = refused(EngineSkillUnknownReason.Format, "7叶")
+        assertFailsWith<IllegalStateException> {
+            FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(glyph))).readSkillLevel(mockk(), SkillLevelCrop.SkillCurrent)
+        }
+        // A panel's text confidence is checked first: these pairs are impossible.
+        val weakText = refused(EngineSkillUnknownReason.Format, "Lv.0/10", confidence = 0.7f)
+        assertFailsWith<IllegalStateException> {
+            FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(weakText))).readSkillLevel(mockk(), SkillLevelCrop.SkillPanel)
+        }
+        val strongText = refused(EngineSkillUnknownReason.LowConfidence, "Lv.9/10", confidence = 0.9f, digitConfidence = null)
+        assertFailsWith<IllegalStateException> {
+            FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(strongText))).readSkillLevel(mockk(), SkillLevelCrop.SkillPanel)
+        }
+        assertEquals(0.0f, REFUSALS[0].confidence)
+        assertEquals(null, REFUSALS[2].digitConfidence)
+    }
 
     @Test fun `the engine's levels are the dialog's and Tesseract is not asked`() {
         val f = SkillReaderFixture()
@@ -184,7 +210,7 @@ class SkillLevelEngineFirstTest {
     }
 
     @Test fun `a panel refusal or an unavailable engine leaves the panel to Tesseract exactly as without an engine`() {
-        for (engine in REFUSALS.map { FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(it))) } +
+        for (engine in PANEL_REFUSALS.map { FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(it))) } +
             FakeSkillEngine(why = "this run has no engine")) {
             val f = SkillReaderFixture()
             val ocr = panelOcr("Lv.6/10")
@@ -221,7 +247,7 @@ class SkillLevelEngineFirstTest {
         val (_, images, kotlin) = diagnostics.records[0]
         assertEquals(setOf(""), images.keys)
         for (key in listOf("\"reader\":\"skillLevelEngineFirst\"", "\"crop\":\"SkillCurrent\"", "\"reason\":\"Format\"",
-            "\"text\":\"7叶\"", "\"tesseract\":[{\"text\":\"4\",\"confidence\":95}", "\"answeredBy\":\"kotlin\"", "\"value\":4",
+            "\"text\":\"05\"", "\"tesseract\":[{\"text\":\"4\",\"confidence\":95}", "\"answeredBy\":\"kotlin\"", "\"value\":4",
             "\"rule\":null")) {
             assertTrue(key in kotlin, "$key in $kotlin")
         }

@@ -369,8 +369,9 @@ fn level_of(
         return Step::unknown(Reason::Blank);
     }
     if crop.is_panel() {
-        // Written so that a NaN confidence fails.
-        let text_confident = observation.confidence >= config.min_panel_confidence;
+        // Written so that a NaN or infinite confidence fails.
+        let text_confident = observation.confidence.is_finite()
+            && observation.confidence >= config.min_panel_confidence;
         if !text_confident {
             return Step::unknown(Reason::LowConfidence);
         }
@@ -416,7 +417,7 @@ fn level_of(
 
 /// The weakest confidence of the characters at `digits`, or `None` when the confidence list does
 /// not have one value per character of `text` (the decoder always gives one; anything else fails
-/// closed) or a confidence is NaN.
+/// closed) or a confidence is not finite.
 fn digit_confidence(text: &str, char_confidences: &[f32], digits: &[usize]) -> Option<f32> {
     if char_confidences.len() != text.chars().count() || digits.is_empty() {
         return None;
@@ -424,7 +425,7 @@ fn digit_confidence(text: &str, char_confidences: &[f32], digits: &[usize]) -> O
     let mut weakest = f32::INFINITY;
     for &i in digits {
         let c = *char_confidences.get(i)?;
-        if c.is_nan() {
+        if !c.is_finite() {
             return None;
         }
         weakest = weakest.min(c);

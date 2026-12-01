@@ -72,8 +72,10 @@ class SkillLevelWireTest {
     @Test fun `a level outside the crop's range is an engine error, never a level`() {
         // A 0 is a level only where the reader can answer it, a 10 only where it can.
         isEngineError(GOLDEN_SKILL_ZERO, SkillLevelCrop.SkillNext)
+        isEngineError(GOLDEN_SKILL_ZERO, SkillLevelCrop.AppendNext)
         isEngineError(GOLDEN_SKILL_ZERO, SkillLevelCrop.SkillPanel)
         isEngineError(GOLDEN_SKILL_PANEL, SkillLevelCrop.SkillCurrent)
+        isEngineError(GOLDEN_SKILL_PANEL, SkillLevelCrop.AppendCurrent)
         isEngineError(reply(11, 0), SkillLevelCrop.SkillNext)
     }
 
