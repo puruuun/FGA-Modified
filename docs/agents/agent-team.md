@@ -22,6 +22,23 @@ Owner decision, 2026-10-26. The backlog lives in GitHub issues on `puruuun/FGA-M
 - Each issue covers the symptom, the reproduction conditions (server, device, resolution, settings), the evidence (logs and measurements; captures are not committed, so give their local path), the suspected cause with file names, and the proposed work.
 - Filing an issue does not start the work. Start only when the owner asks.
 
+### Design note before implementation
+
+Owner decision, 2026-12-01. Before the agent prompt goes out, the planner adds a short design note (five to ten lines) to the issue, in English, so that scope and risk are decided before the code is written, not discovered in review:
+
+- **Approach:** how the change is made, in one or two lines.
+- **Existing code it touches:** name the files and say whether any of them is on an automation or screen-reading path that the real runs use (support selection, battle, taps, readers). A change described as a diagnostic, a scan or a test that restructures such code is still an automation change.
+- **Risk class and checks:** risky or not by the list in `AGENTS.md`; the number of verifiers and their models ([`verification.md`](verification.md)); the device QA suites, if any.
+- **Measure first:** what has to be measured or looked up before the code is fixed (for example how many cases a rule would catch outside its target).
+- **Done when:** the tests and guard checks, and any limit on speed, memory or size that the result must stay within.
+
+Rules:
+
+- A large feature (as defined in "Design stays with the planner") keeps its walkthrough, design review and, where needed, a design document under `docs/design/`; the note is its summary on the issue.
+- Skipped for typo, wording and string fixes, version bumps, validation records and test-only changes with no production code.
+- The agent prompt refers to the note. When the implementer or a verifier finds that the change touches more than the note says, the planner updates the note and the risk class before merging, and tells the owner if the walkthrough changes.
+- The Rust session writes the same note for its units, on the issue or in the unit's record.
+
 ### PR review
 
 Owner decision, 2026-11-01. A green CI and the implementer's report are not enough; check the diff against these points before merging:
