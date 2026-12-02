@@ -134,8 +134,9 @@ fn run(model: &Path, index: &Path, output: &Path, width: usize) -> Result<(), St
     };
     let backend = TractBackend::load_file_with(model, settings).map_err(|e| e.to_string())?;
     let mut recognizer = Recognizer::new(backend).map_err(|e| e.to_string())?;
-    // The reader's step check is off here, so every crop is read; the `steps` column reports what
-    // it would see (issue #803).
+    // The sum part of the reader's step check is off here, so a crop whose rows sum off 1 is still
+    // read (a value below 0 or above 1 stays an error); the `steps` column reports what the whole
+    // check would see (issue #803).
     let config = WeeklyConfig {
         max_step_sum_deviation: f32::INFINITY,
         ..WeeklyConfig::default()

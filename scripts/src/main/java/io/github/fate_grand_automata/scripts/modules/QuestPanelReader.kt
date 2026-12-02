@@ -509,6 +509,12 @@ object QuestPanelMatch {
     const val ENGINE_NEIGHBOUR_EDITS = 2
 
     /**
+     * The shortest cut image [engineCatalogueMatch] counts: a part of another entry a crop edge can leave, down to one
+     * character, since a crop cut that far cannot be told from whole text either (PR #812, round 7).
+     */
+    const val ENGINE_CUT_IMAGE_MIN_LENGTH = 1
+
+    /**
      * Issue #803: a character that tells an entry from a neighbour counts when its own probability (with its variant
      * forms, [engineCatalogueMatch]) is at least this.
      */
@@ -639,11 +645,30 @@ object QuestPanelMatch {
         return walk(0, 0)
     }
 
+    /**
+     * The cut images of the [keys] other than [except] within [ENGINE_NEIGHBOUR_EDITS] edits of [read]: each a proper
+     * contiguous part of an entry, at least [ENGINE_CUT_IMAGE_MIN_LENGTH] long, as a crop cut on the left, the right or
+     * both leaves it.
+     */
+    private fun nearCutImages(read: String, keys: Collection<String>, except: String): Set<String> {
+        val near = mutableSetOf<String>()
+        for (key in keys) {
+            if (key == except) continue
+            for (length in maxOf(ENGINE_CUT_IMAGE_MIN_LENGTH, read.length - ENGINE_NEIGHBOUR_EDITS)..minOf(key.length - 1, read.length + ENGINE_NEIGHBOUR_EDITS)) {
+                for (start in 0..key.length - length) {
+                    val image = key.substring(start, start + length)
+                    if (image !in near && fullEditDistance(read, image) <= ENGINE_NEIGHBOUR_EDITS) near += image
+                }
+            }
+        }
+        return near
+    }
+
     /** How [engineCatalogueMatch] accepted a text, for the diagnostics. */
     enum class EngineRule(val label: String) {
         /**
-         * The text spells an entry and no neighbour differs from it at one of its characters: none is within
-         * [ENGINE_NEIGHBOUR_EDITS] edits, or every one only has characters added inside it.
+         * The text spells an entry and no neighbour (an entry or a cut image of one) differs from it at one of its
+         * characters: none is within [ENGINE_NEIGHBOUR_EDITS] edits, or every one only has characters added inside it.
          */
         Exact("exact"),
 
@@ -732,7 +757,8 @@ object QuestPanelMatch {
      *   ([rivalProbability]) is every neighbour's character at that position together with nothing emitted. Against
      *   each neighbour, every position of every way it could have been read ([alignmentPositions]) holds a share of
      *   at least [ENGINE_SEPARATING_MIN_SHARE] on its own, and the product of the own probabilities over a way's
-     *   positions, set against the rivals' products summed over the ways, holds it too.
+     *   positions, set against the rivals' products summed over the ways, holds it too. A cut image within
+     *   [ENGINE_NEIGHBOUR_EDITS] edits (see below) is a neighbour like an entry.
      * - A neighbour that is the text with characters added inside it (黒い森 and 黒い杉の森; 梟の村 and 辺境の村
      *   beyond its 梟) is weighed only at the read's positions it changes: a character the engine dropped leaves no
      *   step to weigh. Owner decision (2026-12-02): characters dropped inside the crop are not guarded; on the
@@ -740,13 +766,15 @@ object QuestPanelMatch {
      *   and JP before a stable release is the check. The opposite, a character the engine added, is a position of
      *   the read and is weighed.
      * - Otherwise, at [ENGINE_EDIT_MIN_CONFIDENCE] or more, it is exactly one edit from an entry of at least three
-     *   characters while every other entry is at least three edits away.
+     *   characters while every other entry, and every cut image of another entry, is at least three edits away.
      * A text that spells an entry is never mapped onto another one.
-     * - The owner's exception, text that runs out of the crop: an entry that another entry contains, at its start, its
-     *   end or inside it, by any number of characters (西の村 in 西の村跡, 영역 in 한계영역, テリトリー in
-     *   ループステリトリー), is never the answer, by any of the three rules, since a band or ribbon cut at its edge
-     *   drops exactly those characters (神の空岩跡 cut on the right reads 神の空岩 at 1.0) and a misread can follow the
-     *   cut (서쪽마을옛터 cut to 서족마을). The crop alone does not tell a cut from whole text: ink reaches the crop
+     * - The owner's exception, text that runs out of the crop: an entry that another entry contains as a contiguous
+     *   substring, at the start, the end or both sides, by any number of characters (西の村 in 西の村跡, 영역 in
+     *   한계영역, テリトリー in ループステリトリー), is never the answer, by any of the three rules, since a band or
+     *   ribbon cut at its edge drops exactly those characters (神の空岩跡 cut on the right reads 神の空岩 at 1.0) and a
+     *   misread can follow the cut (서쪽마을옛터 cut to 서족마을). Every other entry's proper contiguous parts, its cut
+     *   images ([nearCutImages]), are what a cut leaves of it, and count as above: a cut that lands near another entry
+     *   without being part of it (荒涼たる世界 cut to る世界, one edit from 銀世界) gives no answer either. The crop alone does not tell a cut from whole text: ink reaches the crop
      *   edge on whole crops and stays clear of it on cut ones, and name bands are cut on the left as well as the right
      *   (real name text starts as close as 3 px, JP, and 0 px, KR, to the band's left edge, so a left cut leaves no
      *   margin to tell it by; measured in docs/qa/weekly-engine.md). Such an entry stays with Tesseract.
@@ -766,7 +794,8 @@ object QuestPanelMatch {
         val spelled = entries[read]
         if (spelled != null) {
             if (spelled.size != 1 || !(confidence >= ENGINE_EXACT_MIN_CONFIDENCE) || cutFromAnother(read)) return null
-            val neighbours = keys.filter { it != read && fullEditDistance(read, it) <= ENGINE_NEIGHBOUR_EDITS }
+            val near = keys.filter { it != read && fullEditDistance(read, it) <= ENGINE_NEIGHBOUR_EDITS }
+            val neighbours = near + (nearCutImages(read, keys, read) - near.toSet() - read)
             val rivals = mutableMapOf<Int, MutableSet<Char?>>()
             for (neighbour in neighbours) for ((i, chars) in separatingRivals(read, neighbour)) rivals.getOrPut(i) { mutableSetOf() } += chars
             if (rivals.isEmpty()) return EngineCatalogueMatch(spelled.single(), EngineRule.Exact)
@@ -797,7 +826,8 @@ object QuestPanelMatch {
         val ranked = keys.map { it to fullEditDistance(read, it) }.sortedBy { it.second }
         val best = ranked.firstOrNull() ?: return null
         val entry = entries[best.first]?.singleOrNull() ?: return null
-        if (cutFromAnother(best.first)) return null
+        // An answer another entry contains is one of that entry's cut images, so this refuses it as well.
+        if (nearCutImages(read, keys, best.first).isNotEmpty()) return null
         return EngineCatalogueMatch(entry, EngineRule.Edit)
             .takeIf { best.second == 1 && best.first.length >= 3 && (ranked.size == 1 || ranked[1].second >= 3) }
     }

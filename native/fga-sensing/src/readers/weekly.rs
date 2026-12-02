@@ -99,9 +99,9 @@ pub const SIZE_SLACK: usize = 1;
 
 /// How far from 1 the softmax row of a read name or spot character may sum. The app bounds every
 /// class it is not sent by 1 minus the candidates it is sent, which holds only for a probability
-/// distribution, so a row that is not one (a value below 0, or a sum off by more than float
-/// rounding) is refused as an error rather than weighed (issue #803). Measured on every weekly
-/// crop of both models: the largest deviation is in docs/qa/weekly-engine.md.
+/// distribution, so a row that is not one (a value below 0 or above 1, or a sum off by more than
+/// float rounding) is refused as an error rather than weighed (issue #803). Measured on every
+/// weekly crop of both models: the largest deviation and value are in docs/qa/weekly-engine.md.
 pub const MAX_STEP_SUM_DEVIATION: f32 = 1e-3;
 
 /// The smallest ink crop a text read takes: below it there is no glyph to read.

@@ -419,7 +419,9 @@ class WeeklyEngineFirstTest {
         assertEquals("テリトリー", match("テリトリ", 0.90f, catalogue))
         assertNull(match("テリトリ", 0.8999f, catalogue))
         assertNull(match("テリト", 0.99f, catalogue))
-        assertEquals("花の都", match("花の", 0.99f, catalogue))
+        // 花の is two edits from の城, what a cut leaves of 赦免の城 (and from any one character of another entry).
+        assertNull(match("花の", 0.99f, catalogue))
+        assertEquals("花の都", match("花の", 0.99f, listOf("花の都")))
         assertNull(match("赦免の城", Float.NaN, catalogue))
         assertNull(match("赦免の城", null, catalogue))
         assertNull(match(" ", 0.99f, catalogue))
@@ -533,8 +535,7 @@ class WeeklyEngineFirstTest {
         // Three characters added: no neighbour within two edits, so the plain exact rule would answer.
         val far = listOf("大穴", "大穴東側口", "赦免の城")
         assertNull(match("大穴", 0.99f, far, QuestPanelMatch::normalizedSpot))
-        assertEquals(QuestPanelMatch.EngineCatalogueMatch("大穴", QuestPanelMatch.EngineRule.Exact),
-            matched("大穴", 0.99f, listOf("大穴", "大東側口", "赦免の城"), QuestPanelMatch::normalizedSpot))
+        assertEquals("大穴", match("大穴", 0.99f, listOf("大穴", "大東側口", "赦免の城"), QuestPanelMatch::normalizedSpot))
         assertNull(match("空岩", 0.99f, listOf("空岩", "神の空岩跡", "森"), QuestPanelMatch::normalizedSpot))
         assertEquals("神の空岩跡", match("神の空岩跡", 0.99f, listOf("空岩", "神の空岩跡", "森"), QuestPanelMatch::normalizedSpot))
     }
@@ -542,17 +543,49 @@ class WeeklyEngineFirstTest {
     @Test fun `an entry another entry contains is never the answer one edit away`() {
         // 서쪽마을옛터 cut to 서쪽마을 and misread 쪽 as 족: one edit from 서쪽마을, three from every other.
         val kr = listOf("서쪽 마을", "서쪽 마을 옛터", "광장")
-        assertNull(QuestPanelMatch.engineCatalogueMatch("서족 마을", 0.99f, List(4) { 0.99f }, FakeWeeklyEngine.candidatesOf("서족마을", List(4) { 0.99f }),
+        val misread = List(5) { 0.99f }
+        assertNull(QuestPanelMatch.engineCatalogueMatch("서족 마을", 0.99f, misread, FakeWeeklyEngine.candidatesOf("서족 마을", misread),
             kr, QuestPanelMatch::normalizedSpot, QuestPanelMatch.KR_ENGINE_VARIANTS))
         assertEquals(QuestPanelMatch.EngineCatalogueMatch("서쪽마을", QuestPanelMatch.EngineRule.Edit),
-            QuestPanelMatch.engineCatalogueMatch("서족 마을", 0.99f, List(4) { 0.99f }, FakeWeeklyEngine.candidatesOf("서족마을", List(4) { 0.99f }),
-                listOf("서쪽 마을", "동쪽 마을 옛터", "광장"), QuestPanelMatch::normalizedSpot, QuestPanelMatch.KR_ENGINE_VARIANTS))
+            QuestPanelMatch.engineCatalogueMatch("서족 마을", 0.99f, misread, FakeWeeklyEngine.candidatesOf("서족 마을", misread),
+                listOf("서쪽 마을", "동녘 들판 옛터", "광장"), QuestPanelMatch::normalizedSpot, QuestPanelMatch.KR_ENGINE_VARIANTS))
         assertNull(match("オフイス街", 0.99f, listOf("オフィス街", "オフィス街北区", "森"), QuestPanelMatch::normalizedSpot))
         // ループステリトリー cut by four on the left reads テリトリ(ー): neither is answered.
         val territory = listOf("テリトリー", "ループステリトリー", "赦免の城")
         assertNull(match("テリトリ", 0.99f, territory))
         assertNull(match("テリトリー", 0.99f, territory))
         assertEquals("テリトリー", match("テリトリ", 0.99f, listOf("テリトリー", "赦免の城")))
+    }
+
+    @Test fun `a read one or two edits from what a cut leaves of another entry is never the answer one edit away`() {
+        // 荒涼たる世界 cut by three on the left reads る世界, one edit from 銀世界 and four from its own entry.
+        val world = listOf("荒涼たる世界", "銀世界", "赦免の城")
+        assertNull(match("る世界", 0.99f, world))
+        assertEquals("銀世界", match("る世界", 0.99f, listOf("銀世界", "赦免の城")))
+        // Cut, then one character misread: 未確認領域 to 認領域 to 界領域, one edit from 限界領域.
+        assertNull(match("界領域", 0.99f, listOf("未確認領域", "限界領域", "赦免の城")))
+        assertEquals("限界領域", match("界領域", 0.99f, listOf("未確認座標", "限界領域", "赦免の城")))
+        assertNull(QuestPanelMatch.engineCatalogueMatch("빛세계", 0.99f, List(3) { 0.99f }, FakeWeeklyEngine.candidatesOf("빛세계", List(3) { 0.99f }),
+            listOf("황량한 세계", "은빛 세계", "광장"), QuestPanelMatch::normalizedName, QuestPanelMatch.KR_ENGINE_VARIANTS))
+        // Two edits from a cut image is as close as two from an entry.
+        assertNull(match("る出外", 0.99f, listOf("荒涼たる世界", "銀出外", "赦免の城")))
+        assertEquals("銀出外", match("る出外", 0.99f, listOf("銀出外", "赦免の城")))
+        // Down to one character: 京橋 cut to 京 is two edits from 花の京, so 花の京 is not taken as 花の都.
+        assertNull(match("花の京", 0.99f, listOf("花の都", "京橋")))
+        assertEquals("花の都", match("花の京", 0.99f, listOf("花の都", "橋梁")))
+    }
+
+    @Test fun `a cut image of another entry is weighed like a neighbour when the text spells an entry`() {
+        // 銀世界 spelled: 荒涼たる世界 cut to る世界 is one substitution away, so 銀 is weighed against る.
+        val world = listOf("荒涼たる世界", "銀世界", "赦免の城")
+        val sure = candidates("銀世界", 0.99f, 0 to step('銀' to 0.99f, '鋭' to 0.005f, null to 0.005f))
+        assertEquals(QuestPanelMatch.EngineCatalogueMatch("銀世界", QuestPanelMatch.EngineRule.ExactSeparated),
+            matched("銀世界", 0.99f, world, chars = sure.first, candidates = sure.second))
+        val cut = candidates("銀世界", 0.99f, 0 to step('銀' to 0.89f, 'る' to 0.10f, null to 0.01f))
+        assertNull(match("銀世界", 0.95f, world, chars = cut.first, candidates = cut.second))
+        // Without the longer entry there is nothing to weigh it against.
+        assertEquals(QuestPanelMatch.EngineCatalogueMatch("銀世界", QuestPanelMatch.EngineRule.Exact),
+            matched("銀世界", 0.95f, listOf("銀世界", "赦免の城"), chars = cut.first, candidates = cut.second))
     }
 
     @Test fun `a quest name another one contains is not answered on either side, since bands are cut on the left too`() {
@@ -719,12 +752,13 @@ class WeeklyEngineFirstTest {
         assertNull(match("神の村岩", 0.99f, marks, QuestPanelMatch::normalizedSpot, inner.first, inner.second))
         val clear = candidates("神の村岩", 0.99f, 2 to step('村' to 0.98f, '林' to 0.01f, '.' to 0.005f))
         assertEquals("神の村岩", match("神の村岩", 0.99f, marks, QuestPanelMatch::normalizedSpot, clear.first, clear.second))
-        // The same mark where the neighbour has another character (神の林岩) rather than none.
-        val swapped = listOf("神の村岩", "神の林岩", "森")
-        assertNull(match("神の村岩", 0.99f, swapped, QuestPanelMatch::normalizedSpot, inner.first, inner.second))
-        assertEquals("神の村岩", match("神の村岩", 0.99f, swapped, QuestPanelMatch::normalizedSpot,
-            candidates("神の村岩", 0.99f, 2 to step('村' to 0.98f, '杉' to 0.015f, '.' to 0.005f)).first,
-            candidates("神の村岩", 0.99f, 2 to step('村' to 0.98f, '杉' to 0.015f, '.' to 0.005f)).second))
+        // The same mark where the neighbour has another character (天空の林岩跡) rather than none, in a text long
+        // enough that no cut image drops that character.
+        val swapped = listOf("天空の村岩跡", "天空の林岩跡", "森")
+        val mark = candidates("天空の村岩跡", 0.99f, 3 to step('村' to 0.69f, '.' to 0.30f, null to 0.01f))
+        assertNull(match("天空の村岩跡", 0.99f, swapped, QuestPanelMatch::normalizedSpot, mark.first, mark.second))
+        val plain = candidates("天空の村岩跡", 0.99f, 3 to step('村' to 0.98f, '杉' to 0.015f, '.' to 0.005f))
+        assertEquals("天空の村岩跡", match("天空の村岩跡", 0.99f, swapped, QuestPanelMatch::normalizedSpot, plain.first, plain.second))
     }
 
     @Test fun `every position holds on its own as well as jointly`() {
@@ -753,7 +787,7 @@ class WeeklyEngineFirstTest {
     @Test fun `variant kanji the engine reads fold onto the catalogue's spelling`() {
         val names = listOf("絶佳峡谷", "豊穣祈願", "大地と豊穣の都", "赦免の城")
         assertEquals("絶佳峡谷", match("絕佳峡谷", 0.95f, names))
-        assertEquals("豊穣祈願", match("豊穰祈願", 0.88f, names))
+        assertEquals("豊穣祈願", match("豊穰祈願", 0.88f, names, chars = List(4) { 0.99f }))
         assertEquals("大地と豊穣の都", match("大地と豊穰の", 0.95f, names))
         assertEquals("神獣の庭", match("神獸の庭", 0.95f, listOf("神獣の庭", "赦免の城")))
         assertEquals("涙の河", match("淚の河", 0.95f, listOf("涙の河", "森"), QuestPanelMatch::normalizedSpot))
@@ -878,7 +912,7 @@ class WeeklyEngineFirstTest {
             listOf(FakeWeeklyEngine.text("庵"))), recorder = recorder)
         assertEquals(listOf("weekly-engine/1-Spot", "weekly-engine/2-PanelAp", "weekly-engine/3-Name"), diagnostics.records.map { it.first })
         assertTrue("\"answeredBy\":\"engine\"" in diagnostics.records[0].third)
-        assertTrue("\"rule\":\"exact\"" in diagnostics.records[0].third, diagnostics.records[0].third)
+        assertTrue("\"rule\":\"exact-separated\"" in diagnostics.records[0].third, diagnostics.records[0].third)
         assertTrue("\"schema\":2" in diagnostics.records[0].third)
         assertTrue("\"candidates\":[[[24245," in diagnostics.records[0].third, diagnostics.records[0].third)
         assertTrue("\"answeredBy\":\"engine\"" in diagnostics.records[1].third)
