@@ -159,10 +159,15 @@ class WeeklyWireTest {
             isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(1, 0), EngineCandidate.BLANK), kind)
             isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(0, 0) + 1, 0.6f.toRawBits()), kind)
             // Out of order, or a probability that is not one.
-            isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(3, 2) + 1, 0.3f.toRawBits()), kind)
+            isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(3, 1) + 1, 0.1f.toRawBits()).with(candidate(3, 2) + 1, 0.2f.toRawBits()), kind)
             for (bits in listOf(Float.NaN, Float.POSITIVE_INFINITY, -0.01f, 1.01f).map { it.toRawBits() }) {
                 isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(1, 2) + 1, bits), kind)
             }
+            // Three that sum above 1 are not a distribution's (rounding aside).
+            isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(2, 1) + 1, 0x3F000000).with(candidate(2, 2) + 1, 0x3E000000), kind)
+            val rounding = WeeklyWire.decode(GOLDEN_WEEKLY_TEXT.with(candidate(2, 1) + 1, 0.2504f.toRawBits())
+                .with(candidate(2, 2) + 1, 0.2504f.toRawBits()), kind, 0.milliseconds)
+            assertEquals(EngineWeeklyField.Text, rounding.field)
             // A code point that is neither a character nor one of the two markers.
             for (code in listOf(-3, 0xD800, 0x110000)) isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(0, 1), code), kind)
             // A tie and an ordinary character as a later candidate are fine.

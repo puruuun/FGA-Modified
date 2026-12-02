@@ -122,6 +122,13 @@ pub struct Decoded {
     /// so the app can count a variant form of a character with it and weigh a character against
     /// the one a close catalogue neighbour has there (issue #803).
     pub char_candidates: Vec<[Candidate; CANDIDATES]>,
+    /// One entry per emitted class symbol, in text order: the sum of the whole softmax row of the
+    /// step that symbol came from, which a sound output holds at 1 up to rounding.
+    pub char_step_sums: Vec<f32>,
+    /// One entry per emitted class symbol: the smallest value of that step's row, which a sound
+    /// output never has below 0. With [`Self::char_step_sums`], what a reader that weighs the
+    /// candidates checks before it trusts them (issue #803).
+    pub char_step_mins: Vec<f32>,
 }
 
 /// How many classes [`Decoded::char_candidates`] keeps per character.
@@ -167,6 +174,8 @@ pub fn decode(
     let mut char_confidences = Vec::new();
     let mut char_digit_sums = Vec::new();
     let mut char_candidates = Vec::new();
+    let mut char_step_sums = Vec::new();
+    let mut char_step_mins = Vec::new();
     let mut previous = None;
     for row in probabilities.rows() {
         let (class, probability) = match allowed {
@@ -187,6 +196,8 @@ pub fn decode(
                     .sum(),
             );
             char_candidates.push(top_candidates(row));
+            char_step_sums.push(row.iter().sum());
+            char_step_mins.push(row.iter().copied().fold(f32::INFINITY, f32::min));
         }
         previous = Some(class);
     }
@@ -202,6 +213,8 @@ pub fn decode(
         char_confidences,
         char_digit_sums,
         char_candidates,
+        char_step_sums,
+        char_step_mins,
     })
 }
 

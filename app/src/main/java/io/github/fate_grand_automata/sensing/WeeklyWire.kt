@@ -4,6 +4,7 @@ import io.github.fate_grand_automata.scripts.modules.EngineCandidate
 import io.github.fate_grand_automata.scripts.modules.EngineWeekly
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
+import io.github.fate_grand_automata.scripts.modules.QuestPanelMatch
 import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
@@ -19,7 +20,8 @@ import kotlin.time.Duration.Companion.microseconds
  * character confidences follow it, prefixed by their count, n or 0; then the characters' candidates (issue #803),
  * prefixed by their count, n or 0, [CANDIDATES] pairs of a code point ([EngineCandidate.BLANK],
  * [EngineCandidate.OTHER] or a character) and a probability per character. A text answer must carry them, each list
- * led by its character with that character's confidence, every probability finite, 0..1 and most probable first; any
+ * led by its character with that character's confidence, every probability finite, 0..1 and most probable first, the
+ * three together not above 1 beyond [QuestPanelMatch.ENGINE_CANDIDATE_SUM_TOLERANCE]; any
  * other reply must carry none.
  */
 object WeeklyWire {
@@ -124,6 +126,9 @@ object WeeklyWire {
         val codePoints = text.codePoints().toArray()
         for ((i, list) in charCandidates.withIndex()) {
             if (list.zipWithNext().any { (a, b) -> a.probability < b.probability }) throw Malformed("candidates of character $i out of order")
+            if (list.sumOf { it.probability.toDouble() } > 1.0 + QuestPanelMatch.ENGINE_CANDIDATE_SUM_TOLERANCE) {
+                throw Malformed("candidates of character $i sum above 1")
+            }
             if (list[0].codePoint != codePoints[i] || list[0].probability.toBits() != charConfidences[i].toBits()) {
                 throw Malformed("candidates of character $i not led by that character and its confidence")
             }

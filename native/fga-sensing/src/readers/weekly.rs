@@ -97,6 +97,13 @@ pub const DEFAULT_MIN_TEXT_CONFIDENCE: f64 = 0.90;
 /// exceed its band: the 1440p regions are cut from a 720p frame. Listed in `weekly/crop-size.txt`.
 pub const SIZE_SLACK: usize = 1;
 
+/// How far from 1 the softmax row of a read name or spot character may sum. The app bounds every
+/// class it is not sent by 1 minus the candidates it is sent, which holds only for a probability
+/// distribution, so a row that is not one (a value below 0, or a sum off by more than float
+/// rounding) is refused as an error rather than weighed (issue #803). Measured on every weekly
+/// crop of both models: the largest deviation is in docs/qa/weekly-engine.md.
+pub const MAX_STEP_SUM_DEVIATION: f32 = 1e-3;
+
 /// The smallest ink crop a text read takes: below it there is no glyph to read.
 pub const MIN_TEXT_SIDE: usize = 4;
 
@@ -158,6 +165,8 @@ pub struct WeeklyConfig {
     pub min_digit_confidence: f32,
     pub min_text_confidence: f64,
     pub size_slack: usize,
+    /// How far from 1 the softmax row of a name or spot character may sum (issue #803).
+    pub max_step_sum_deviation: f32,
 }
 
 impl Default for WeeklyConfig {
@@ -166,6 +175,7 @@ impl Default for WeeklyConfig {
             min_digit_confidence: DEFAULT_MIN_DIGIT_CONFIDENCE,
             min_text_confidence: DEFAULT_MIN_TEXT_CONFIDENCE,
             size_slack: SIZE_SLACK,
+            max_step_sum_deviation: MAX_STEP_SUM_DEVIATION,
         }
     }
 }
@@ -241,6 +251,26 @@ fn text_candidates(
         .collect()
 }
 
+/// Refuses a text read whose emitted characters' rows are not probability distributions: the
+/// app's bound for the classes it is not sent would not hold for them. A NaN fails too.
+fn check_steps(decoded: &crate::ctc::Decoded, max_deviation: f32) -> Result<(), Error> {
+    for (character, (&sum, &min)) in decoded
+        .char_step_sums
+        .iter()
+        .zip(&decoded.char_step_mins)
+        .enumerate()
+    {
+        if !(min >= 0.0 && (sum - 1.0).abs() <= max_deviation) {
+            return Err(Error::InvalidStepProbabilities {
+                character,
+                sum_bits: sum.to_bits(),
+                min_bits: min.to_bits(),
+            });
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct WeeklyRead {
     pub value: Value,
@@ -292,6 +322,7 @@ pub fn observe_with<B: Backend>(
             )
         } else {
             let decoded = recognizer.recognize_fitted(image, None)?;
+            check_steps(&decoded, config.max_step_sum_deviation)?;
             let candidates = text_candidates(recognizer.characters(), &decoded.char_candidates);
             (
                 decoded.text,

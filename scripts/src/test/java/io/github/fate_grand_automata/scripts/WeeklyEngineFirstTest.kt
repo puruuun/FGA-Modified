@@ -322,8 +322,8 @@ class WeeklyEngineFirstTest {
         }
         val (shipChars, shipSteps) = candidates("해적선", 0.99f, 2 to step('선' to 0.95f, '신' to 0.04f, '섬' to 0.005f))
         assertEquals("해적선", kr("해적선", 0.99f, ships, shipChars, QuestPanelMatch::normalizedSpot, shipSteps))
-        // 영역 is 한계영역 with characters left out: a read of 영역 could be a cut 한계 영역.
-        assertNull(kr("영역", 0.99f, krCatalogue))
+        // 영역 is 한계영역 with characters left out; dropped characters are not guarded (owner, 2026-12-02).
+        assertEquals("영역", kr("영역", 0.99f, krCatalogue))
         assertEquals("한계영역", kr("한계 영역", 0.99f, krCatalogue))
         // The measured 윅 to 웍 confusion is one edit from its name and three or more from every other.
         assertEquals("윅스아일랜드", kr("웍스 아일랜드", 0.98755f, krCatalogue))
@@ -334,12 +334,12 @@ class WeeklyEngineFirstTest {
         xa[9] = step('A' to 0.6f, 'B' to 0.38f, null to 0.01f)
         assertNull(kr("<미확인좌표 X-A>", 0.95f, krSpots, List(11) { if (it == 9) 0.6f else 0.99f }, QuestPanelMatch::normalizedSpot, xa))
         // The measured ribbon <쥐라 (쥐 0.873, its rest on 뛰 and 뒤): 리옹 and 파리 are two edits away, and neither
-        // 리 nor 파 is a candidate.
+        // 리 nor 파 is a candidate, but the 0.060 the three leave out is against 쥐 on its own: a share of 0.936.
         val jura = listOf(step('<' to 0.883848f, null to 0.085485f, '«' to 0.019421f), step('쥐' to 0.873453f, '뛰' to 0.043113f,
             '뒤' to 0.023718f), step('라' to 0.997579f, '리' to 0.001458f, '락' to 0.000226f))
         val chapter = listOf("쥐라", "리옹", "파리", "광장")
-        assertEquals("쥐라", kr("<쥐라", 0.91829f, chapter, jura.map { it[0].probability }, QuestPanelMatch::normalizedSpot, jura))
-        assertNull(kr("서쪽 마을", 0.99f, krSpots, normalize = QuestPanelMatch::normalizedSpot))
+        assertNull(kr("<쥐라", 0.91829f, chapter, jura.map { it[0].probability }, QuestPanelMatch::normalizedSpot, jura))
+        assertEquals("서쪽마을", kr("서쪽 마을", 0.99f, krSpots, normalize = QuestPanelMatch::normalizedSpot))
         // No KR variant fold yet: a JP variant form is not an exact spelling on KR, so below the edit floor it maps onto
         // nothing, where the JP fold takes it from the exact floor.
         assertNull(kr("絕佳峡谷", 0.88f, listOf("絶佳峡谷", "赦免の城")))
@@ -458,10 +458,10 @@ class WeeklyEngineFirstTest {
         // Without the neighbour the same weak character tells nothing apart, and the text confidence decides.
         assertEquals(QuestPanelMatch.EngineCatalogueMatch("梟の村", QuestPanelMatch.EngineRule.Exact),
             matched("梟の村", 0.91f, listOf("梟の村", "悴む教会"), chars = c1, candidates = s1))
-        // A neighbour two edits away must be misread at both positions: one weak position is not enough, both are.
+        // A neighbour two edits away is weighed at each of its positions on its own as well: one weak position fails.
         val two = listOf("花の都", "雨の京", "赦免の城")
         val (c4, s4) = candidates("花の都", 0.99f, 2 to step('都' to 0.60f, '京' to 0.39f, null to 0.01f))
-        assertEquals("花の都", match("花の都", 0.95f, two, chars = c4, candidates = s4))
+        assertNull(match("花の都", 0.95f, two, chars = c4, candidates = s4))
         val (c5, s5) = candidates("花の都", 0.99f, 0 to step('花' to 0.60f, '雨' to 0.39f, null to 0.01f),
             2 to step('都' to 0.60f, '京' to 0.39f, null to 0.01f))
         assertNull(match("花の都", 0.95f, two, chars = c5, candidates = s5))
@@ -505,19 +505,20 @@ class WeeklyEngineFirstTest {
         assertEquals("隠れ村", match("隠れ村", 0.96f, stairs, QuestPanelMatch::normalizedSpot, c5, s5))
     }
 
-    @Test fun `a text whose neighbour adds characters to it is not answered`() {
+    @Test fun `a character the engine dropped is not weighed, one it added is`() {
+        // Owner decision (2026-12-02): a neighbour that is the read with characters added gives nothing to weigh.
         val spots = listOf("西の村", "西の村跡", "隠れ村", "アトラス院")
-        assertNull(match("西の村", 0.99f, spots, QuestPanelMatch::normalizedSpot))
+        assertEquals("西の村", match("西の村", 0.99f, spots, QuestPanelMatch::normalizedSpot))
         assertEquals("西の村跡", match("西の村跡", 0.99f, spots, QuestPanelMatch::normalizedSpot))
-        assertEquals("隠れ村", match("隠れ村", 0.99f, spots, QuestPanelMatch::normalizedSpot))
         val names = listOf("テリトリ", "テリトリー", "赦免の城")
-        assertNull(match("テリトリ", 0.99f, names))
-        assertEquals("テリトリー", match("テリトリー", 0.99f, names))
-        // Two added characters are still a neighbour; three are not.
-        assertNull(match("大穴", 0.99f, listOf("大穴", "大穴東側", "赦免の城"), QuestPanelMatch::normalizedSpot))
-        assertEquals("大穴", match("大穴", 0.99f, listOf("大穴", "大穴東側口", "赦免の城"), QuestPanelMatch::normalizedSpot))
-        assertTrue(QuestPanelMatch.isSubsequence("西の村", "西の村跡"))
-        assertTrue(!QuestPanelMatch.isSubsequence("西の村跡", "西の村"))
+        assertEquals("テリトリ", match("テリトリ", 0.99f, names))
+        assertEquals("大穴", match("大穴", 0.99f, listOf("大穴", "大穴東側", "赦免の城"), QuestPanelMatch::normalizedSpot))
+        // 西の村跡 read where the ribbon is 西の村: at 跡's step 村 (the character before it, which the decoder would
+        // merge into its run) at 0.30 emits nothing, so 跡 is weighed against it.
+        val merged = candidates("西の村跡", 0.99f, 3 to step('跡' to 0.69f, '村' to 0.30f, null to 0.01f))
+        assertNull(match("西の村跡", 0.99f, spots, QuestPanelMatch::normalizedSpot, merged.first, merged.second))
+        val sure = candidates("西の村跡", 0.99f, 3 to step('跡' to 0.97f, '路' to 0.02f, '村' to 0.01f))
+        assertEquals("西の村跡", match("西の村跡", 0.99f, spots, QuestPanelMatch::normalizedSpot, sure.first, sure.second))
     }
 
     @Test fun `the differing positions are every character some optimal alignment changes`() {
@@ -648,20 +649,57 @@ class WeeklyEngineFirstTest {
         assertEquals(setOf(setOf(1), setOf(2)), QuestPanelMatch.alignmentPositions("ウルル", "ウル"))
     }
 
-    @Test fun `a neighbour that needs an inserted character keeps the old floor`() {
-        // 壁の村 becomes 辺境の村 with 壁 read as 境 and 辺 added, which no step holds.
+    @Test fun `a neighbour with an added character is weighed at the read's positions only`() {
+        // 壁の村 becomes 辺境の村 with 壁 read as 境 (or 辺) and the other character added: weighed at 壁 only.
         val names = listOf("壁の村", "辺境の村", "赦免の城")
-        assertTrue(QuestPanelMatch.needsInsertion("壁の村", "辺境の村"))
-        val weak = candidates("壁の村", 0.99f, 0 to step('壁' to 0.89f, '璧' to 0.10f, null to 0.01f))
+        val firm = candidates("壁の村", 0.99f, 0 to step('壁' to 0.89f, '璧' to 0.10f, null to 0.01f))
+        assertEquals("壁の村", match("壁の村", 0.95f, names, chars = firm.first, candidates = firm.second))
+        val weak = candidates("壁の村", 0.99f, 0 to step('壁' to 0.80f, '境' to 0.19f, null to 0.01f))
         assertNull(match("壁の村", 0.95f, names, chars = weak.first, candidates = weak.second))
-        val sure = candidates("壁の村", 0.99f, 0 to step('壁' to 0.95f, '璧' to 0.04f, null to 0.01f))
-        assertEquals("壁の村", match("壁の村", 0.95f, names, chars = sure.first, candidates = sure.second))
-        // Without such a neighbour the same 0.89 is weighed by the share alone.
-        assertEquals("壁の村", match("壁の村", 0.95f, listOf("壁の村", "東の村", "赦免の城"), chars = weak.first, candidates = weak.second))
-        assertTrue(!QuestPanelMatch.needsInsertion("梟の村", "壁の村"))
         assertEquals(setOf(setOf(1), setOf(1, 2)), QuestPanelMatch.alignmentPositions("花の都", "花都京"))
         assertEquals(setOf(setOf(0), setOf(1), setOf(0, 1)), QuestPanelMatch.alignmentPositions("ab", "ba"))
         assertEquals(setOf(setOf(0, 2)), QuestPanelMatch.alignmentPositions("梟の村", "獣の街"))
+        assertEquals(setOf(setOf(0)), QuestPanelMatch.alignmentPositions("壁の村", "辺境の村"))
+        assertEquals(setOf(emptySet<Int>()), QuestPanelMatch.alignmentPositions("西の村", "西の村跡"))
+    }
+
+    @Test fun `nothing emitted counts against a substituted character too`() {
+        // 梟 0.51 with the blank 0.48: a step next to it that the blank won may hold 壁, so the share is 0.51.
+        val village = listOf("壁の村", "梟の村", "悴む教会")
+        val blank = candidates("梟の村", 0.99f, 0 to step('梟' to 0.51f, null to 0.48f, '泉' to 0.01f))
+        assertNull(match("梟の村", 0.95f, village, chars = blank.first, candidates = blank.second))
+        // The character next to it (の) as a candidate is a repeat the decoder would merge: nothing as well.
+        val repeat = candidates("梟の村", 0.99f, 0 to step('梟' to 0.90f, 'の' to 0.09f, '泉' to 0.01f))
+        assertNull(match("梟の村", 0.95f, village, chars = repeat.first, candidates = repeat.second))
+        // A ribbon mark the normalization removes is nothing at an inner character's step too.
+        val marks = listOf("神の村岩", "神の岩", "森")
+        val inner = candidates("神の村岩", 0.99f, 2 to step('村' to 0.69f, '.' to 0.30f, null to 0.01f))
+        assertNull(match("神の村岩", 0.99f, marks, QuestPanelMatch::normalizedSpot, inner.first, inner.second))
+        val clear = candidates("神の村岩", 0.99f, 2 to step('村' to 0.98f, '林' to 0.01f, '.' to 0.005f))
+        assertEquals("神の村岩", match("神の村岩", 0.99f, marks, QuestPanelMatch::normalizedSpot, clear.first, clear.second))
+    }
+
+    @Test fun `every position holds on its own as well as jointly`() {
+        // Two positions against 雨の京: (0.95, 0.51) passes the product barely, (0.82, 0.82) passes it at 0.954; each
+        // position alone does not.
+        val two = listOf("花の都", "雨の京", "赦免の城")
+        val a = candidates("花の都", 0.99f, 0 to step('花' to 0.95f, '雨' to 0.04f, null to 0.01f), 2 to step('都' to 0.51f, '京' to 0.48f, null to 0.01f))
+        assertNull(match("花の都", 0.95f, two, chars = a.first, candidates = a.second))
+        val b = candidates("花の都", 0.99f, 0 to step('花' to 0.82f, '雨' to 0.18f, '〇' to 0.0f), 2 to step('都' to 0.82f, '京' to 0.18f, '〇' to 0.0f))
+        assertNull(match("花の都", 0.95f, two, chars = b.first, candidates = b.second))
+        val c = candidates("花の都", 0.99f, 0 to step('花' to 0.96f, '雨' to 0.04f, '〇' to 0.0f), 2 to step('都' to 0.96f, '京' to 0.04f, '〇' to 0.0f))
+        assertEquals("花の都", match("花の都", 0.95f, two, chars = c.first, candidates = c.second))
+    }
+
+    @Test fun `candidates that are not a distribution give no answer`() {
+        val village = listOf("壁の村", "梟の村", "悴む教会")
+        val above = candidates("梟の村", 0.99f, 0 to step('梟' to 0.60f, '泉' to 0.50f, '枭' to 0.10f))
+        assertNull(match("梟の村", 0.95f, village, chars = above.first, candidates = above.second))
+        val negative = candidates("梟の村", 0.99f, 0 to step('梟' to 0.99f, '泉' to 0.02f, '枭' to -0.01f))
+        assertNull(match("梟の村", 0.95f, village, chars = negative.first, candidates = negative.second))
+        // Float rounding just above 1 is a distribution, and nothing is left out.
+        val rounding = candidates("梟の村", 0.99f, 0 to step('梟' to 0.97f, '泉' to 0.0305f, '枭' to 0.0f))
+        assertEquals("梟の村", match("梟の村", 0.95f, village, chars = rounding.first, candidates = rounding.second))
     }
 
     @Test fun `variant kanji the engine reads fold onto the catalogue's spelling`() {

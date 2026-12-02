@@ -27,7 +27,10 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use fga_sensing::Recognizer;
-use fga_sensing::backend::{TractBackend, TractSettings};
+use fga_sensing::backend::{Backend, TractBackend, TractSettings};
+use fga_sensing::ctc::decode;
+use fga_sensing::image::GrayImage;
+use fga_sensing::preprocess::{DEFAULT_UPSCALE, prepare_crop_fit};
 use fga_sensing::readers::weekly::{
     CandidateSymbol, Crop, Observation, Value, WeeklyConfig, decide, observe_with,
 };
@@ -77,6 +80,25 @@ fn squeeze(text: &str) -> String {
     text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
+/// The largest |row sum - 1| and the smallest row value over the steps the decoded characters came
+/// from, on a second backend (measurement only): what the reader's step check judges.
+fn step_check(probe: &mut TractBackend, width: usize, image: &GrayImage) -> Result<String, String> {
+    let input = prepare_crop_fit(image, DEFAULT_UPSCALE, width).map_err(|e| e.to_string())?;
+    let probabilities = probe.run(&input).map_err(|e| e.to_string())?;
+    let decoded = decode(&probabilities, probe.characters(), None).map_err(|e| e.to_string())?;
+    let deviation = decoded
+        .char_step_sums
+        .iter()
+        .map(|s| (s - 1.0).abs())
+        .fold(0.0f32, f32::max);
+    let min = decoded
+        .char_step_mins
+        .iter()
+        .copied()
+        .fold(f32::INFINITY, f32::min);
+    Ok(format!("{deviation:.3e},{min:.3e}"))
+}
+
 fn candidates_json(observation: &Observation) -> String {
     let steps: Vec<String> = observation
         .char_candidates
@@ -107,11 +129,17 @@ fn run(model: &Path, index: &Path, output: &Path, width: usize) -> Result<(), St
     };
     let backend = TractBackend::load_file_with(model, settings).map_err(|e| e.to_string())?;
     let mut recognizer = Recognizer::new(backend).map_err(|e| e.to_string())?;
-    let config = WeeklyConfig::default();
+    // The reader's step check is off here, so every crop is read; the `steps` column reports what
+    // it would see (issue #803).
+    let config = WeeklyConfig {
+        max_step_sum_deviation: f32::INFINITY,
+        ..WeeklyConfig::default()
+    };
+    let mut probe = TractBackend::load_file_with(model, settings).map_err(|e| e.to_string())?;
     println!("config: {config:?}, model width {}", recognizer.min_width());
 
     let mut tsv = String::from(
-        "path\tset\tcrop\tserver\ttruth\ttext\tconfidence\tweakest\tvalue\treason\tresult\tms\tchars\tcands\n",
+        "path\tset\tcrop\tserver\ttruth\ttext\tconfidence\tweakest\tvalue\treason\tresult\tms\tchars\tcands\tsteps\n",
     );
     let mut tallies: BTreeMap<(String, &'static str, String), Tally> = BTreeMap::new();
     let mut wrong = Vec::new();
@@ -160,6 +188,11 @@ fn run(model: &Path, index: &Path, output: &Path, width: usize) -> Result<(), St
             .iter()
             .map(|c| format!("{c:.4}"))
             .collect();
+        let steps = if row.crop.is_ap() {
+            String::new()
+        } else {
+            step_check(&mut probe, recognizer.min_width(), &image)?
+        };
         let cands = if row.crop.is_ap() {
             String::new()
         } else {
@@ -167,7 +200,7 @@ fn run(model: &Path, index: &Path, output: &Path, width: usize) -> Result<(), St
         };
         let _ = writeln!(
             tsv,
-            "{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{}\t{}\t{}\t{}\t{ms:.2}\t{}\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{}\t{}\t{}\t{}\t{ms:.2}\t{}\t{}\t{}",
             row.path.display(),
             row.set,
             row.crop.name(),
@@ -181,6 +214,7 @@ fn run(model: &Path, index: &Path, output: &Path, width: usize) -> Result<(), St
             result,
             chars.join(","),
             cands,
+            steps,
         );
     }
     std::fs::write(output, tsv).map_err(|e| format!("{}: {e}", output.display()))?;

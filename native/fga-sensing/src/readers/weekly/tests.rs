@@ -24,6 +24,10 @@ struct Scripted {
     script: Vec<(char, f32)>,
     runs: usize,
     widths: Vec<usize>,
+    /// Every row multiplied by this, and with `negative` one value of each emitting row moved
+    /// below 0 (the row still sums to `row_scale`): outputs a broken kernel could give.
+    row_scale: f32,
+    negative: bool,
 }
 
 impl Scripted {
@@ -33,6 +37,8 @@ impl Scripted {
             script,
             runs: 0,
             widths: Vec::new(),
+            row_scale: 1.0,
+            negative: false,
         }
     }
 
@@ -62,9 +68,14 @@ impl Backend for Scripted {
                 (0, Some(&(c, p))) => {
                     row.fill((1.0 - p) / (classes - 1) as f32);
                     row[class_of(c)] = p;
+                    if self.negative {
+                        row[classes - 1] -= 0.01;
+                        row[0] += 0.01;
+                    }
                 }
                 _ => row[0] = 1.0,
             }
+            row.iter_mut().for_each(|v| *v *= self.row_scale);
         }
         Probabilities::new(steps, classes, data)
     }
@@ -369,6 +380,42 @@ fn a_text_read_carries_each_characters_candidates_and_an_ap_read_none() {
 }
 
 #[test]
+fn a_text_read_whose_rows_are_not_distributions_is_an_error() {
+    let read = |scale: f32, negative: bool, crop: Crop, image: &GrayImage| {
+        let mut script = Scripted::text("21", 0.9);
+        script.row_scale = scale;
+        script.negative = negative;
+        read_with(
+            &mut recognizer(script),
+            crop,
+            &WeeklyConfig::default(),
+            image,
+        )
+    };
+    let text = textured(60, 21);
+    for crop in [Crop::Name, Crop::Spot, Crop::KrName, Crop::KrSpot] {
+        assert!(read(1.0, false, crop, &text).is_ok(), "{crop:?}");
+        assert!(read(1.0009, false, crop, &text).is_ok(), "{crop:?}");
+        assert!(read(0.9991, false, crop, &text).is_ok(), "{crop:?}");
+        for (scale, negative) in [(1.002, false), (0.998, false), (1.0, true)] {
+            match read(scale, negative, crop, &text) {
+                Err(Error::InvalidStepProbabilities { character, .. }) => {
+                    assert_eq!(character, 0, "{crop:?}")
+                }
+                other => panic!("{crop:?} {scale} {negative}: {other:?}"),
+            }
+        }
+    }
+    // An AP read weighs no candidates and keeps its own rules.
+    assert_eq!(
+        read(1.002, false, Crop::PanelAp, &image(Crop::PanelAp))
+            .unwrap()
+            .value,
+        Value::Ap(21)
+    );
+}
+
+#[test]
 fn the_defaults_are_pinned() {
     assert_eq!(
         WeeklyConfig::default(),
@@ -376,6 +423,7 @@ fn the_defaults_are_pinned() {
             min_digit_confidence: 0.90,
             min_text_confidence: 0.90,
             size_slack: 1,
+            max_step_sum_deviation: 1e-3,
         }
     );
     assert_eq!(AP_CHARACTERS, "0123456789");
