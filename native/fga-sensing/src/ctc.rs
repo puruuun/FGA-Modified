@@ -117,8 +117,8 @@ pub struct Decoded {
     /// included, and every class also when an allowed set restricted which could win), most
     /// probable first, a tie to the lower class number as in [`decode`]. Read from the same
     /// output as `char_confidences` (no second inference). Without an allowed set the first
-    /// candidate is the emitted class with its `char_confidences` value, and a class that is not
-    /// listed has at most the last candidate's probability. The weekly route reader sends them,
+    /// candidate is the emitted class with its `char_confidences` value, and the classes that are
+    /// not listed have 1 minus the three probabilities between them. The weekly route reader sends them,
     /// so the app can count a variant form of a character with it and weigh a character against
     /// the one a close catalogue neighbour has there (issue #803).
     pub char_candidates: Vec<[Candidate; CANDIDATES]>,

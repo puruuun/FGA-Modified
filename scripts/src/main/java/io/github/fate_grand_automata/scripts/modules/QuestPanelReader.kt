@@ -510,17 +510,25 @@ object QuestPanelMatch {
 
     /**
      * Issue #803: a character that tells an entry from a neighbour counts when its own probability (with its variant
-     * forms, [engineCatalogueMatch]) is at least this...
+     * forms, [engineCatalogueMatch]) is at least this, and the read holds against every neighbour with a joint share
+     * of at least [ENGINE_SEPARATING_MIN_SHARE].
      */
     const val ENGINE_SEPARATING_MIN_OWN = 0.5f
 
     /**
-     * ...and its share against the neighbour's character there, own / (own + neighbour's), at least this. The
-     * weakest share of a right read on the real crops was 0.959 (熱 of 灼熱の頂 at 0.911, its neighbour's り not a
-     * candidate), 梟 of 梟の村 0.972 (0.718, the rest on 泉); a neighbour's character as the second candidate at 0.10
-     * or more always falls below it (docs/qa/weekly-engine.md, issue #803).
+     * The joint share a read must hold against each neighbour: the product of its own probabilities at the positions
+     * that tell them apart against the product of the rivals' probabilities there (summed over the ways the
+     * neighbour could have been read). A one-edit neighbour's character as the second candidate at 0.10 or more always
+     * falls below it (docs/qa/weekly-engine.md, issue #803).
      */
     const val ENGINE_SEPARATING_MIN_SHARE = 0.95f
+
+    /**
+     * A neighbour that the read becomes only with a character inserted (壁の村 and 辺境の村) has a character no step
+     * can be weighed for, so the characters that tell the read from it also keep this floor of their own (the floor
+     * before issue #803).
+     */
+    const val ENGINE_INSERTION_NEIGHBOUR_MIN_CONFIDENCE = 0.90f
 
     /**
      * Variant kanji the engine reads for the form the catalogue (Atlas) spells. Measured on the research and the
@@ -542,25 +550,34 @@ object QuestPanelMatch {
     /** [s] with [variants] folded: the form the engine match compares. */
     fun engineFold(s: String, variants: Map<Char, Char> = ENGINE_VARIANTS): String = s.map { variants[it] ?: it }.joinToString("")
 
-    /** One character of a normalized engine text, with the confidence and candidates of the code point it came from. */
+    /**
+     * One character of a normalized and folded engine text, with the confidence and candidates of the code point it
+     * came from.
+     */
     private class Piece(val char: Char, val confidence: Float, val candidates: List<EngineCandidate>?)
 
     /**
-     * [normalize] of [text] as [Piece]s, from one confidence (and, when given, one candidate list) per code point of
-     * [text]; null when they do not fit [text] or [normalize] does not work character by character on it (NFKC
-     * composing two characters, a stray symbol inside a spot name). A code point's candidates count only when there
-     * are [EngineCandidate.PER_CHARACTER] of them: the last one bounds every class not listed.
+     * [normalize] and [engineFold] of [text] as [Piece]s, from one confidence (and, when given, one candidate list) per
+     * code point of [text]; null when they do not fit [text] or the normalization does not map each code point onto at
+     * most one character on its own (NFKC composing two characters or expanding one into several, Ⅱ to II; a
+     * character outside the Basic Multilingual Plane; a stray symbol inside a spot name): one code point's candidates
+     * then cannot be told apart per character. A code point's candidates count only when there are
+     * [EngineCandidate.PER_CHARACTER] of them, the classes the residual bound of [rivalProbability] leaves out.
      */
     private fun normalizedPieces(text: String, confidences: List<Float>, candidates: List<List<EngineCandidate>>,
-                                 normalize: (String) -> String): List<Piece>? {
+                                 normalize: (String) -> String, variants: Map<Char, Char>): List<Piece>? {
         val codePoints = text.codePoints().toArray()
         if (codePoints.size != confidences.size) return null
         val withCandidates = candidates.size == codePoints.size
-        val pieces = codePoints.indices.flatMap { i ->
+        val pieces = mutableListOf<Piece>()
+        for (i in codePoints.indices) {
+            // A surrogate pair is two chars too.
+            val form = engineFold(normalize(String(Character.toChars(codePoints[i]))), variants)
+            if (form.length > 1) return null
             val steps = candidates.getOrNull(i)?.takeIf { withCandidates && it.size == EngineCandidate.PER_CHARACTER }
-            normalize(String(Character.toChars(codePoints[i]))).map { Piece(it, confidences[i], steps) }
+            form.forEach { pieces += Piece(it, confidences[i], steps) }
         }
-        return pieces.takeIf { it.map { p -> p.char }.joinToString("") == normalize(text) }
+        return pieces.takeIf { it.map { p -> p.char }.joinToString("") == engineFold(normalize(text), variants) }
     }
 
     /** Whether [short] is [long] with characters left out, in order. */
@@ -604,6 +621,51 @@ object QuestPanelMatch {
     /** The positions of [entry] that tell it from [other] ([separatingRivals]). */
     internal fun differingPositions(entry: String, other: String): Set<Int> = separatingRivals(entry, other).keys
 
+    private fun alignmentTables(entry: String, other: String): Triple<Array<IntArray>, Array<IntArray>, Int> {
+        val n = entry.length
+        val m = other.length
+        val forward = Array(n + 1) { IntArray(m + 1) }
+        for (i in 0..n) for (j in 0..m) forward[i][j] = when {
+            i == 0 -> j
+            j == 0 -> i
+            else -> minOf(forward[i - 1][j] + 1, forward[i][j - 1] + 1, forward[i - 1][j - 1] + if (entry[i - 1] == other[j - 1]) 0 else 1)
+        }
+        val backward = Array(n + 1) { IntArray(m + 1) }
+        for (i in n downTo 0) for (j in m downTo 0) backward[i][j] = when {
+            i == n -> m - j
+            j == m -> n - i
+            else -> minOf(backward[i + 1][j] + 1, backward[i][j + 1] + 1, backward[i + 1][j + 1] + if (entry[i] == other[j]) 0 else 1)
+        }
+        return Triple(forward, backward, forward[n][m])
+    }
+
+    /**
+     * Every optimal alignment of [entry] to [other] as the set of [entry]'s positions it substitutes or deletes: the
+     * steps that must all be misread for that alignment. 花の都 to 花都京 is {1} (の dropped, 京 added) or {1, 2}.
+     */
+    internal fun alignmentPositions(entry: String, other: String): Set<Set<Int>> {
+        val (forward, backward, total) = alignmentTables(entry, other)
+        val memo = HashMap<Pair<Int, Int>, Set<Set<Int>>>()
+        fun walk(i: Int, j: Int): Set<Set<Int>> = memo.getOrPut(i to j) {
+            if (i == entry.length && j == other.length) return@getOrPut setOf(emptySet())
+            val here = forward[i][j]
+            val out = mutableSetOf<Set<Int>>()
+            if (i < entry.length && j < other.length && here + backward[i + 1][j + 1] + (if (entry[i] == other[j]) 0 else 1) == total) {
+                out += walk(i + 1, j + 1).map { if (entry[i] == other[j]) it else it + i }
+            }
+            if (i < entry.length && here + 1 + backward[i + 1][j] == total) out += walk(i + 1, j).map { it + i }
+            if (j < other.length && here + 1 + backward[i][j + 1] == total) out += walk(i, j + 1)
+            out
+        }
+        return walk(0, 0)
+    }
+
+    /** Whether some optimal alignment of [entry] to [other] adds a character of [other], one no step of [entry] holds. */
+    internal fun needsInsertion(entry: String, other: String): Boolean {
+        val (forward, backward, total) = alignmentTables(entry, other)
+        return (0..entry.length).any { i -> other.indices.any { j -> forward[i][j] + 1 + backward[i][j + 1] == total } }
+    }
+
     /** How [engineCatalogueMatch] accepted a text, for the diagnostics. */
     enum class EngineRule(val label: String) {
         /** The text spells an entry that has no neighbour. */
@@ -619,40 +681,37 @@ object QuestPanelMatch {
     data class EngineCatalogueMatch(val entry: String, val rule: EngineRule)
 
     /**
+     * What [candidate] reads as after [normalize] and [variants]: one character; "" for the blank and for a class the
+     * normalization removes (a space, U+3000, a ribbon edge such as `<`), which emit nothing; null for a class that may
+     * stand for more than one character (a class whose text is not one character, or one that NFKC expands, Ⅳ to IV),
+     * which counts against every rival.
+     */
+    private fun candidateForm(candidate: EngineCandidate, normalize: (String) -> String, variants: Map<Char, Char>): String? = when {
+        candidate.codePoint == EngineCandidate.BLANK -> ""
+        candidate.codePoint < 0 -> null
+        else -> engineFold(normalize(String(Character.toChars(candidate.codePoint))), variants).takeIf { it.length <= 1 }
+    }
+
+    /**
      * The probability [piece] has as its own character: its confidence plus every other candidate that is the same
-     * character after [normalize] and [variants] (涙 with 淚). Null without candidates.
+     * character after [normalize] and [variants] (涙 with 淚, whichever of the two the engine put first).
      */
-    private fun ownProbability(piece: Piece, normalize: (String) -> String, variants: Map<Char, Char>): Float? {
-        val candidates = piece.candidates ?: return null
-        return piece.confidence + candidates.drop(1).filter { foldsTo(it, piece.char, normalize, variants) }.sumOf { it.probability.toDouble() }.toFloat()
-    }
-
-    private fun foldsTo(candidate: EngineCandidate, char: Char?, normalize: (String) -> String, variants: Map<Char, Char>): Boolean =
-        if (char == null) candidate.codePoint == EngineCandidate.BLANK
-        else candidate.codePoint >= 0 && engineFold(normalize(String(Character.toChars(candidate.codePoint))), variants) == char.toString()
+    private fun ownProbability(piece: Piece, candidates: List<EngineCandidate>, normalize: (String) -> String, variants: Map<Char, Char>): Double =
+        piece.confidence.toDouble() + candidates.drop(1).filter { candidateForm(it, normalize, variants) == piece.char.toString() }
+            .sumOf { it.probability.toDouble() }
 
     /**
-     * The probability of [rival] (a neighbour's character, or null for the blank) at [piece]'s step: the candidates
-     * that are it, or when none is, the third candidate's, which no class outside the three exceeds (an upper bound).
+     * The probability [rivals] (the neighbours' characters at one position, null for nothing emitted) have together at
+     * a step: every listed candidate that is one of them or may stand for more than one character, plus the
+     * probability of every class not listed, 1 minus the three listed, which bounds every absent rival however many
+     * classes it has (A and Ａ, ン and ﾝ, a variant form).
      */
-    private fun rivalProbability(piece: Piece, rival: Char?, normalize: (String) -> String, variants: Map<Char, Char>): Float? {
-        val candidates = piece.candidates ?: return null
-        val listed = candidates.filter { foldsTo(it, rival, normalize, variants) }
-        return if (listed.isEmpty()) candidates.lastOrNull()?.probability
-        else listed.sumOf { it.probability.toDouble() }.toFloat()
-    }
-
-    /**
-     * Whether [piece] holds against every one of [rivals]: its own probability at least [ENGINE_SEPARATING_MIN_OWN] and
-     * its share against each rival at least [ENGINE_SEPARATING_MIN_SHARE]. A NaN never counts.
-     */
-    private fun separates(piece: Piece, rivals: Set<Char?>, normalize: (String) -> String, variants: Map<Char, Char>): Boolean {
-        val own = ownProbability(piece, normalize, variants) ?: return false
-        if (!(own >= ENGINE_SEPARATING_MIN_OWN)) return false
-        return rivals.all { rival ->
-            val other = rivalProbability(piece, rival, normalize, variants) ?: return@all false
-            own / (own + other) >= ENGINE_SEPARATING_MIN_SHARE
-        }
+    private fun rivalProbability(candidates: List<EngineCandidate>, rivals: Set<Char?>, normalize: (String) -> String, variants: Map<Char, Char>): Double {
+        val targets = rivals.map { it?.toString() ?: "" }.toSet()
+        val listed = candidates.drop(1).filter { candidateForm(it, normalize, variants).let { form -> form == null || form in targets } }
+            .sumOf { it.probability.toDouble() }
+        val residual = (1.0 - candidates.sumOf { it.probability.toDouble() }).coerceAtLeast(0.0)
+        return listed + residual
     }
 
     /**
@@ -660,15 +719,18 @@ object QuestPanelMatch {
      * rule that took it, or null. Unlike the Tesseract votes this is a single read, so the rule is stricter than
      * [canonicalName]. Both sides are compared after [engineFold] with [variants] ([ENGINE_VARIANTS] for JP,
      * [KR_ENGINE_VARIANTS] for KR).
-     * - The text spells an entry: that entry, at text confidence [ENGINE_EXACT_MIN_CONFIDENCE] or more, when every
-     *   character that tells it from a neighbour of at most [ENGINE_NEIGHBOUR_EDITS] edits ([separatingRivals])
-     *   holds against what the neighbour has there (issue #803): its own probability, with the candidates that are
-     *   its variant forms added, at least [ENGINE_SEPARATING_MIN_OWN], and its share against the neighbour's
-     *   character (or against the blank, where the neighbour lacks it) at least [ENGINE_SEPARATING_MIN_SHARE], the
-     *   neighbour's character taken at the third candidate's probability when it is not a candidate. One weak 梟
-     *   whose rest went to 泉 is 梟の村; one that went to 壁 would be its sibling 壁の村. When such a neighbour is the
-     *   text with one or two characters added (西の村 and 西の村跡), the engine gives no answer: a dropped character
-     *   leaves no step to weigh. A text that spells an entry is never mapped onto another one.
+     * - The text spells an entry: that entry, at text confidence [ENGINE_EXACT_MIN_CONFIDENCE] or more, when it holds
+     *   against every neighbour of at most [ENGINE_NEIGHBOUR_EDITS] edits (issue #803). At each position that tells
+     *   it from one ([separatingRivals]) its own probability, with the candidates that are the same character after
+     *   the fold added, is at least [ENGINE_SEPARATING_MIN_OWN], and the rivals there are every neighbour's character
+     *   at that position together (nothing emitted, where a neighbour lacks it: the blank or a class the normalization
+     *   removes), weighed by [rivalProbability]. Against each neighbour the product of the own probabilities over its
+     *   positions, set against the rivals' products summed over the ways it could have been read
+     *   ([alignmentPositions]), is a share of at least [ENGINE_SEPARATING_MIN_SHARE]; a neighbour that needs an
+     *   inserted character ([needsInsertion], 壁の村 and 辺境の村) also needs every such position's own confidence at
+     *   [ENGINE_INSERTION_NEIGHBOUR_MIN_CONFIDENCE]. When a neighbour is the text with one or two characters added
+     *   (西の村 and 西の村跡), the engine gives no answer: a dropped character leaves no step to weigh. A text that
+     *   spells an entry is never mapped onto another one.
      * - Otherwise, at [ENGINE_EDIT_MIN_CONFIDENCE] or more, it is exactly one edit from an entry of at least three
      *   characters while every other entry is at least three edits away.
      * [catalogue] is every name the panel may show, the scope of a spot included: the margins are measured against all
@@ -693,10 +755,28 @@ object QuestPanelMatch {
             val rivals = mutableMapOf<Int, MutableSet<Char?>>()
             for (neighbour in neighbours) for ((i, chars) in separatingRivals(read, neighbour)) rivals.getOrPut(i) { mutableSetOf() } += chars
             if (rivals.isEmpty()) return EngineCatalogueMatch(spelled.single(), EngineRule.Exact)
-            val pieces = normalizedPieces(text, charConfidences, charCandidates, normalize)
+            val pieces = normalizedPieces(text, charConfidences, charCandidates, normalize, variants)
             if (pieces == null || pieces.size != read.length) return null
-            val separated = rivals.all { (i, chars) -> separates(pieces[i], chars, normalize, variants) }
-            return EngineCatalogueMatch(spelled.single(), EngineRule.ExactSeparated).takeIf { separated }
+            val own = HashMap<Int, Double>()
+            val rival = HashMap<Int, Double>()
+            for ((i, chars) in rivals) {
+                val candidates = pieces[i].candidates ?: return null
+                own[i] = ownProbability(pieces[i], candidates, normalize, variants)
+                if (!(own.getValue(i) >= ENGINE_SEPARATING_MIN_OWN)) return null
+                rival[i] = rivalProbability(candidates, chars, normalize, variants)
+            }
+            for (neighbour in neighbours) {
+                val ways = alignmentPositions(read, neighbour)
+                // A way with no position of the read to weigh is only insertions, which the supersequence check
+                // above already refused; anything else unscorable gives no answer.
+                if (ways.isEmpty() || ways.any { it.isEmpty() || it.any { i -> i !in rival } }) return null
+                if (needsInsertion(read, neighbour) &&
+                    ways.flatten().any { !(pieces[it].confidence >= ENGINE_INSERTION_NEIGHBOUR_MIN_CONFIDENCE) }) return null
+                val ownJoint = ways.minOf { way -> way.fold(1.0) { p, i -> p * own.getValue(i) } }
+                val rivalJoint = ways.sumOf { way -> way.fold(1.0) { p, i -> p * rival.getValue(i) } }
+                if (!(ownJoint / (ownJoint + rivalJoint) >= ENGINE_SEPARATING_MIN_SHARE)) return null
+            }
+            return EngineCatalogueMatch(spelled.single(), EngineRule.ExactSeparated)
         }
         if (!(confidence >= ENGINE_EDIT_MIN_CONFIDENCE)) return null
         val ranked = keys.map { it to fullEditDistance(read, it) }.sortedBy { it.second }

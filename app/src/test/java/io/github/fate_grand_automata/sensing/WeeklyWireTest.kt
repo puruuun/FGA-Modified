@@ -106,6 +106,11 @@ class WeeklyWireTest {
         val read = WeeklyWire.decode(reply(-1, 0, "not loaded", status = 1), WeeklyCrop.Name, 0.milliseconds)
         assertEquals(EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError), read.field)
         assertEquals("not loaded", read.detail)
+        // An error reply carries no character data; one that does is not Rust's layout (still an engine error).
+        val withData = GOLDEN_WEEKLY_TEXT.copyOf().also { it[1] = 1 }
+        val malformed = WeeklyWire.decode(withData, WeeklyCrop.Name, 0.milliseconds)
+        assertEquals(EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError), malformed.field)
+        assertTrue(malformed.detail!!.startsWith("malformed engine reply: an error reply with character data"), malformed.detail)
     }
 
     @Test fun `anything off the layout is an engine error, never an answer`() {

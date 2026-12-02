@@ -97,7 +97,11 @@ object WeeklyWire {
         }
         when (reply[1]) {
             ScoreWire.STATUS_READ -> Unit
-            ScoreWire.STATUS_ERROR -> return EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, text, duration)
+            ScoreWire.STATUS_ERROR -> {
+                // Rust sends an error with neither confidences nor candidates; anything else is not its layout.
+                if (charConfidences.isNotEmpty() || charCandidates.isNotEmpty()) throw Malformed("an error reply with character data")
+                return EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, text, duration)
+            }
             else -> throw Malformed("status ${reply[1]}")
         }
         val value = reply[2]

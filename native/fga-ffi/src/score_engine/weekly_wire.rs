@@ -25,9 +25,9 @@
 //!
 //! The candidates (issue #803) are the three most probable classes of the output step each
 //! character came from, read from the same output: the app adds a variant form's probability to
-//! the character's own and weighs the character against the one a close catalogue neighbour has
-//! at that place, taking the third candidate's probability for a character that is not listed
-//! (no class outside the three is more probable). They travel (k = n) only with a text answer
+//! the character's own and weighs the character against what close catalogue neighbours have at
+//! that place, counting 1 minus the three probabilities for every class that is not listed. They
+//! travel (k = n) only with a text answer
 //! whose confidences travel and whose every character's first candidate is that character with
 //! that confidence (the decoder makes it so for a text crop, which has no allowed set); otherwise
 //! k = 0. At most [`MAX_TEXT_CHARS`] characters, so a reply holds at most
@@ -464,6 +464,7 @@ mod tests {
             super::super::skill_wire::MAGIC,
             super::super::turns_wire::MAGIC,
             super::super::bond_wire::MAGIC,
+            super::super::gift_wire::MAGIC,
         ] {
             assert_ne!(MAGIC, other);
         }
