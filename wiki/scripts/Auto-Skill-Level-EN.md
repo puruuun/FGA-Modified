@@ -46,6 +46,8 @@ slot=1 panel=3 dialog=unread verdict=panel-only reason=cancelled score=0.9 margi
 | `no-dialog` | No dialog after tapping Enhance (`reason=max` or `no-response`) |
 | `locked` | Locked |
 
+With `both-unread` the line ends with `unread=[panel: …; current: …; next: …]`: what the panel and the dialog's current and next reads gave, or the OCR engine's reason for a read it could not make (see "When a level cannot be read" below).
+
 `panel=abstain:<reason>` means panel reading abstained, `dialog=unread` means no valid level was read from the open dialog, and `dialog=-` means the dialog did not open or was not opened. `reason=unexpected-dialog` means the dialog was canceled because it was not an enhancement confirmation dialog, and `cancel-failed` means the run stopped because canceling failed.
 
 **If you get `mismatch` or `both-unread`**, please send: app version, KR/JP server, Skill/Append mode, slot number, actual level, screen resolution, raw screenshots of the enhancement screen showing the selected slot and (if possible) the confirmation dialog, plus the full `SkillLevel` log and exit summary from that run. Do not tap Confirm enhancement to reproduce it.
@@ -84,7 +86,8 @@ At exit, each slot displays `Slot N: Lv.<start> → Lv.<end> (target <target>) <
 | `max level` | Already Lv. 10 and cannot be raised further. |
 | `cannot enhance` | No confirmation dialog appeared. Materials, QP, and coins are not distinguished separately; check the game screen. |
 | `locked, skipped` | Locked Append slot. It was not unlocked. |
-| `level not read, nothing was enhanced` | Could not obtain a usable level from the panel or dialog, or read `0` in the dialog. |
+| `level not read (panel: …; current: …; next: …), not enhanced further` | No read of the panel or the dialog determined the level, so the slot was not confirmed and the dialog was canceled. The parentheses give what each read gave or why it gave nothing (see "When a level cannot be read"). The other slots go on. |
+| `level not read, nothing was enhanced` | Read `0` in the dialog (unlock guard). |
 | `panel and dialog levels differ, canceled` | Canceled because the two readings differed. Do not auto-retry; check the actual level in-game and send the diagnostics listed below. |
 | `level did not go up, stopped` | Confirm was tapped, but the level did not increase. Check the game screen. |
 | `unexpected dialog, canceled` | Canceled because it was not an enhancement confirmation dialog. |
@@ -95,7 +98,16 @@ At exit, each slot displays `Slot N: Lv.<start> → Lv.<end> (target <target>) <
 
 The overall message begins with one of: `Finished.`, `No servant is selected…`, `The skill / append skill enhancement screen is not showing. Stopped.`, `Every slot is off. Nothing to do.`, or `Stopped by the user.`.
 
-When the OCR engine cannot be used (model preparation or loading failed, an engine error), the levels cannot be read, so the run stops with an "OCR engine could not be used" message and the reason before it presses Enhance. If the engine is lost during the run, or it answers a read with an error (even when it is still loaded), the run stops at that level read with the same message and never presses confirm. A level that is merely blurry or unclear is not an error and is handled by the existing rules (if no level can be confirmed, nothing is enhanced). It does not carry on with another reader.
+When the OCR engine cannot be used (model preparation or loading failed, an engine error), the levels cannot be read, so the run stops with an "OCR engine could not be used" message and the reason before it presses Enhance. If the engine is lost during the run, or it answers a read with an error (even when it is still loaded), the run stops at that level read with the same message and never presses confirm. It does not carry on with another reader.
+
+### When a level cannot be read
+
+The skill panel's `Lv. N/10` and the dialog's current and next levels are read by the OCR engine alone (the Append panel is read separately from the digit shapes). When a digit is blurry or unclear and the engine is not sure of a read, that read is "not read", not an error: QP is never spent on a guessed level.
+
+- When the other reads determine the level, the slot goes on as before: an unread panel with a consistent dialog, one dialog side inferred as ±1 from the other, or a reliable panel level when neither dialog side was read. The panel/dialog mismatch check and the dialog `0` check are unchanged.
+- When no read determines the level, the slot is **not confirmed**: the dialog is canceled and the run moves to the next slot. This also holds on a later round after the slot was already enhanced; confirm is not pressed again for that slot.
+- The exit message shows what each read gave or the engine's reason, for example `level not read (panel: LowConfidence text='Lv.9/10'; current: Blank; next: 5), not enhanced further`. The reasons are `Blank` (empty), `LowConfidence` (not sure enough), `Format` (not a level number), `Range` (a level that cannot be), `CropSize` (the cut area has the wrong size); `text='…'` is what the engine saw.
+- Check that slot's level in the game and run again if needed. If it keeps happening, report it with the diagnostics below.
 
 ## Diagnostic Logs
 
@@ -119,11 +131,11 @@ summary slot=1 step=ocr target=4 start=3 end=4 reason=Reached
 
 Even on errors or manual stops, the summary for the active slot is preserved. `slot` is 1-based; `slot=0` in pre-start checks means no slot had started yet. If an error occurs, collect logs using the command above and verify the actual enhancement result in-game.
 
-Each round logs `panel=<level|abstain:<reason>|locked> dialog=<level|unread> source=<dialog|panel|both>`, and Append slots also log panel `score` and `margin`. `abstain` means panel reading was not used. For rounds that stopped before opening the dialog, `dialog=unread source=panel` means the dialog was not read. Rounds where both failed to read still log `source=panel`, without enhancing.
+Each round logs `panel=<level|abstain:<reason>|locked> dialog=<level|unread> source=<dialog|panel|both>`, and Append slots also log panel `score` and `margin`. `abstain` means panel reading was not used. For rounds that stopped before opening the dialog, `dialog=unread source=panel` means the dialog was not read. Rounds where both failed to read still log `source=panel`, without enhancing; such a round also logs `slot=1 step=ocr unread panel: …; current: …; next: …` with what each read gave or the engine's reason. The diagnostics records (`skill-level-engine`) keep each read's engine answer and `unknownReason`.
 
 **If a mismatch occurs**, send the app version, KR/JP server, Skill/Append mode, slot number, target and actual levels, screen resolution, raw screenshots of the enhancement screen showing the selected slot and (if possible) the confirmation dialog, plus the full `SkillLevel` log and exit summary from that run. You do not need to press Confirm enhancement to reproduce the dialog.
 
 ## Known Limitations
 
-- When a semi-transparent confirmation dialog cannot be reliably read, FGA falls back to a reliable panel level (1–9) when available. When both readings are confirmed, they must agree; otherwise it cancels without enhancing. For digit `9` in the dialog, shape matching assists if OCR misses and is rejected if ambiguous.
+- When a semi-transparent confirmation dialog cannot be reliably read, FGA falls back to a reliable panel level (1–9) when available. When both readings are confirmed, they must agree; otherwise it cancels without enhancing. A digit the engine could not read is never read again another way (the former Tesseract reader or the digit `9` shape match).
 - Depending on screen aspect ratio and resolution (such as Append slot 4 on 16:9), panel reading may abstain; whenever readings are uncertain or disagree, the script safely cancels or stops rather than guessing.

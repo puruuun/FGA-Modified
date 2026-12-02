@@ -24,12 +24,11 @@ enum class SkillLevelCrop(val code: Int) {
 }
 
 /**
- * The Rust reader of the skill level crops. [SkillLevelDigits] and [SkillLevelPanelReader] ask it
- * first for each crop and read that crop with Tesseract exactly as before whenever it gives no
- * level (design 0026, D-1: one reader answers a crop, the two are never mixed). It is the
- * support-score engine's loaded model: the Rust implementation is the same object as the run's
- * support score engine, so it loads, fails and closes with it. Builds without the engine bind
- * [NoSkillLevelEngine].
+ * The Rust reader of the skill level crops. [SkillLevelDigits] and [SkillLevelPanelReader] read
+ * every crop with it alone (issue #811 step 3c): a crop it gives no level for is unread, and the
+ * flow never confirms on a level no read determined. It is the support-score engine's loaded
+ * model: the Rust implementation is the same object as the run's support score engine, so it
+ * loads, fails and closes with it. Builds without the engine bind [NoSkillLevelEngine].
  *
  * None of its members throws, short of errors that leave the virtual machine unusable. The first
  * [unavailableReason] or [readSkillLevel] loads the engine, so neither may run on the main thread.

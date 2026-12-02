@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.scripts
 
+import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
+import io.github.fate_grand_automata.scripts.modules.PanelLevelEvidence
 import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
 import io.github.fate_grand_automata.scripts.modules.SkillLevelDigits
 import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
@@ -11,8 +13,6 @@ import io.github.fate_grand_automata.scripts.modules.SkillLevelReading
 import io.github.fate_grand_automata.scripts.modules.SlotResult
 import io.github.fate_grand_automata.scripts.modules.SkipResult
 import io.github.fate_grand_automata.scripts.modules.SlotStop
-import io.github.lib_automata.OcrText
-import io.mockk.mockk
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -47,6 +47,8 @@ private class FakePanel(
     /** Execute taps needed before the notice gives way to the enhancement dialog. */
     private val noticeTaps: Int = 1,
     private val panelRead: (trueLevel: Int) -> Int? = { null },
+    /** The real panel reader; when set, [readPanelLevel] gives its level and keeps its evidence, as [SkillLevelDevice] does. */
+    private val panelEvidence: (() -> PanelLevelEvidence)? = null,
     private val read: (trueLevel: Int) -> SkillLevelReading = { SkillLevelReading(it, it + 1) }
 ) : SkillLevelPanel {
     var selected = -1
@@ -68,9 +70,12 @@ private class FakePanel(
     override fun select(slot: Int) { selected = slot; selectedSlots += slot }
     override fun unlockButtonVisible() = selected in unlockLabel || selected in locked
     override fun maxButtonVisible() = maxLabel
+    override var panelLevelEvidence: PanelLevelEvidence? = null
+        private set
     override fun readPanelLevel(slot: Int): Int? {
         check(slot == selected)
         panelReads++
+        panelEvidence?.let { read -> return read().also { panelLevelEvidence = it }.level }
         return panelRead(levels[slot])
     }
     override fun pressEnhance() {
@@ -519,17 +524,6 @@ class SkillLevelFlowTest {
         assertEquals(listOf(1, 7, 1, 1, 10), panel.levels)
     }
 
-    @Test fun `digit consensus needs two confident readings and no contradiction`() {
-        val c = { text: String, conf: Int -> OcrText(text, conf) }
-        assertEquals(4, SkillLevelDigits.consensus(listOf(c("4", 95), c("4", 90), c("", 10)), 1..9))
-        assertNull(SkillLevelDigits.consensus(listOf(c("4", 95)), 1..9))
-        assertNull(SkillLevelDigits.consensus(listOf(c("4", 95), c("1", 90), c("4", 90)), 1..9))
-        assertNull(SkillLevelDigits.consensus(listOf(c("4", 40), c("4", 40)), 1..9))
-        assertNull(SkillLevelDigits.consensus(listOf(c("0", 95), c("0", 95)), 1..9))
-        assertNull(SkillLevelDigits.consensus(listOf(c("10", 95), c("10", 95)), 1..9))
-        assertEquals(10, SkillLevelDigits.consensus(listOf(c("10", 95), c(" 10\n", 90)), 2..10))
-    }
-
     @Test fun `nine to two digit ten confirms exactly once when the target is ten`() {
         val panel = FakePanel(mutableListOf(9), read = { SkillLevelReading(9, 10) })
         val result = run(panel, 10).single()
@@ -612,24 +606,6 @@ class SkillLevelFlowTest {
             assertEquals(1, noIncrease.confirms)
             assertEquals(1, noIncrease.cancels)
         }
-    }
-
-    @Test fun `template fallback never replaces confident invalid or conflicting primary digits`() {
-        assertTrue(SkillLevelDigits.needsTemplateFallback(listOf(OcrText("", 0), OcrText("9", 69))))
-        assertFalse(SkillLevelDigits.needsTemplateFallback(listOf(OcrText("9", 95))))
-        assertFalse(SkillLevelDigits.needsTemplateFallback(listOf(OcrText("0", 95))))
-        assertFalse(SkillLevelDigits.needsTemplateFallback(listOf(OcrText("123", 95))))
-        assertFalse(SkillLevelDigits.needsTemplateFallback(listOf(OcrText("9", 95), OcrText("6", 95))))
-        assertNull(SkillLevelDigits.consensus(listOf(OcrText("9", 95), OcrText("6", 95)), 1..9))
-    }
-
-    @Test fun `nine template fallback requires a clear match and margin against competing digits`() {
-        assertEquals(9, SkillLevelDigits.templateNine(listOf(9 to 0.99, 8 to 0.75, 0 to 0.8)))
-        assertNull(SkillLevelDigits.templateNine(listOf(9 to 0.95, 8 to 0.7)))
-        assertNull(SkillLevelDigits.templateNine(listOf(9 to 0.99, 8 to 0.92)))
-        assertNull(SkillLevelDigits.templateNine(listOf(8 to 1.0, 9 to 0.98)))
-        assertNull(SkillLevelDigits.templateNine(listOf(9 to 1.0)))
-        assertNull(SkillLevelDigits.templateNine(listOf(9 to Double.NaN, 8 to 0.1)))
     }
 
     @Test fun `every successful stage and cancellation is visible in the step log`() {
@@ -823,15 +799,84 @@ class SkillLevelFlowTest {
     }
 
     /** The real readers with an engine that answers what the Rust engine can, behind the flow's panel fake. */
-    private fun enginePanel(engine: FakeSkillEngine): FakePanel {
+    private fun enginePanel(engine: FakeSkillEngine, levels: MutableList<Int> = mutableListOf(3)): FakePanel {
         val f = SkillReaderFixture()
-        val digits = SkillLevelDigits(f.api, f.loc, mockk(), engine)
-        val panelReader = SkillLevelPanelReader(f.api, f.loc, mockk(), engine = engine)
+        val digits = SkillLevelDigits(f.api, f.loc, engine)
+        val panelReader = SkillLevelPanelReader(f.api, f.loc, engine = engine)
         return FakePanel(
-            mutableListOf(3),
-            panelRead = { panelReader.read(SkillLevelMode.Skill, 0).level },
+            levels,
+            panelEvidence = { panelReader.read(SkillLevelMode.Skill, 0) },
             read = { digits.read(SkillLevelMode.Skill) },
         )
+    }
+
+    private val blank = FakeSkillEngine.refused(EngineSkillUnknownReason.Blank, "")
+    private val weakNine = FakeSkillEngine.refused(EngineSkillUnknownReason.LowConfidence, "9")
+    private val weakPanel = FakeSkillEngine.refused(EngineSkillUnknownReason.LowConfidence, "Lv.9/10", confidence = 0.7f, digitConfidence = null)
+
+    private fun skillEngine(panel: List<Any>, current: List<Any>, next: List<Any>): FakeSkillEngine {
+        fun answers(kind: SkillLevelCrop, list: List<Any>) = list.map {
+            if (it is Int) FakeSkillEngine.level(kind, it) else it as io.github.fate_grand_automata.scripts.modules.EngineSkillLevel
+        }
+        return FakeSkillEngine(mapOf(
+            SkillLevelCrop.SkillPanel to answers(SkillLevelCrop.SkillPanel, panel),
+            SkillLevelCrop.SkillCurrent to answers(SkillLevelCrop.SkillCurrent, current),
+            SkillLevelCrop.SkillNext to answers(SkillLevelCrop.SkillNext, next),
+        ))
+    }
+
+    @Test fun `a slot whose reads the engine all refuses is not enhanced, says why, and the next slot goes on`() {
+        val engine = skillEngine(panel = listOf(weakPanel, 3, 4), current = listOf(blank, 3), next = listOf(weakNine, 4))
+        val panel = enginePanel(engine, mutableListOf(5, 3))
+        val logs = mutableListOf<String>()
+        val results = SkillLevelFlow(panel) { logs += it }.runAll(listOf(9, 4))
+        assertEquals(SlotStop.Unreadable, results[0].stop)
+        assertEquals("panel: LowConfidence text='Lv.9/10'; current: Blank; next: LowConfidence text='9'", results[0].unread)
+        assertEquals(listOf(5, 4), panel.levels)
+        assertEquals(1, panel.confirms)
+        assertEquals(SlotStop.Reached, results[1].stop)
+        assertNull(results[1].unread)
+        assertTrue("slot=1 step=ocr unread panel: LowConfidence text='Lv.9/10'; current: Blank; next: LowConfidence text='9'" in logs, "$logs")
+        assertTrue(logs.any { it == "stop slot=1 step=ocr reason=Unreadable" }, "$logs")
+    }
+
+    @Test fun `refused reads go on as before when the other reads determine the level`() {
+        val cases = listOf(
+            skillEngine(panel = listOf(weakPanel, 4), current = listOf(3), next = listOf(4)),
+            skillEngine(panel = listOf(3, 4), current = listOf(blank), next = listOf(4)),
+            skillEngine(panel = listOf(3, 4), current = listOf(3), next = listOf(weakNine)),
+            skillEngine(panel = listOf(weakPanel, 4), current = listOf(blank), next = listOf(4)),
+            skillEngine(panel = listOf(3, 4), current = listOf(blank), next = listOf(weakNine)),
+        )
+        for ((i, engine) in cases.withIndex()) {
+            val panel = enginePanel(engine)
+            val result = SkillLevelFlow(panel).runAll(listOf(4)).single()
+            assertEquals(SlotStop.Reached, result.stop, "case $i")
+            assertEquals(1, panel.confirms, "case $i")
+            assertEquals(4, panel.levels[0], "case $i")
+            assertNull(result.unread, "case $i")
+        }
+    }
+
+    @Test fun `refused reads after a confirm end the slot without another confirm`() {
+        val engine = skillEngine(panel = listOf(3, weakPanel), current = listOf(3, blank), next = listOf(4, blank))
+        val panel = enginePanel(engine)
+        val result = SkillLevelFlow(panel).runAll(listOf(6)).single()
+        assertEquals(SlotStop.Unreadable, result.stop)
+        assertEquals(1, panel.confirms)
+        assertEquals(1, panel.cancels)
+        assertEquals(3, result.startLevel)
+        assertEquals(4, result.endLevel)
+        assertEquals("panel: LowConfidence text='Lv.9/10'; current: Blank; next: Blank", result.unread)
+    }
+
+    @Test fun `contradicting engine reads with no refusal still end unreadable and say what was read`() {
+        val engine = skillEngine(panel = listOf(weakPanel), current = listOf(4), next = listOf(7))
+        val panel = enginePanel(engine)
+        val result = SkillLevelFlow(panel).runAll(listOf(9)).single()
+        assertEquals(SlotStop.Unreadable, result.stop)
+        assertEquals(0, panel.confirms)
+        assertEquals("panel: LowConfidence text='Lv.9/10'; current: 4; next: 7", result.unread)
     }
 
     @Test fun `engine panel and dialog levels that differ still stop with PanelMismatch`() {

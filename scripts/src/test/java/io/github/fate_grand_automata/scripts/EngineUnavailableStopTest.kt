@@ -118,17 +118,12 @@ class EngineUnavailableStopTest {
         assertIs<SkillLevelScript.ExitReason.Unexpected>(run.exit().reason)
     }
 
-    private fun digits(f: SkillReaderFixture, engine: FakeSkillEngine) =
-        spyk(SkillLevelDigits(f.api, f.loc, mockk(), engine)).also {
-            every { it.readings(any(), any()) } returns listOf(OcrText("4", 95), OcrText("4", 95))
-            every { it.templateScores(any(), any()) } returns emptyList()
-        }
+    private fun digits(f: SkillReaderFixture, engine: FakeSkillEngine) = SkillLevelDigits(f.api, f.loc, engine)
 
-    @Test fun `the dialog reader ends the run when the engine is gone and does not read with Tesseract`() {
+    @Test fun `the dialog reader ends the run when the engine is gone`() {
         val f = SkillReaderFixture()
         val reader = digits(f, FakeSkillEngine(why = lost))
         assertEquals(lost, assertFailsWith<EngineUnavailableException> { reader.read(SkillLevelMode.Skill) }.reason)
-        verify(exactly = 0) { reader.readings(any(), any()) }
     }
 
     @Test fun `the dialog reader ends the run when a read itself loses the engine`() {
@@ -136,17 +131,17 @@ class EngineUnavailableStopTest {
         val engine = FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.engineError("panic: boom"))))
         val reader = digits(f, engine)
         assertFailsWith<EngineUnavailableException> { reader.read(SkillLevelMode.Skill) }
-        verify(exactly = 0) { reader.readings(any(), any()) }
     }
 
-    @Test fun `a refusal of the reader is still an unknown that the existing path reads`() {
+    @Test fun `a refusal of the reader is an unread side, not a stop`() {
         val f = SkillReaderFixture()
         val engine = FakeSkillEngine(mapOf(
             SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.refused(EngineSkillUnknownReason.Blank, "")),
             SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 5)),
         ))
         val reading = digits(f, engine).read(SkillLevelMode.Skill)
-        assertEquals(4, reading.current)
+        assertEquals(null, reading.current)
+        assertEquals("Blank", reading.currentUnread)
         assertEquals(5, reading.next)
     }
 
@@ -155,7 +150,6 @@ class EngineUnavailableStopTest {
         val engine = FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.cropError())))
         val reader = digits(f, engine)
         assertEquals(FakeSkillEngine.NOT_GRAY, assertFailsWith<EngineUnavailableException> { reader.read(SkillLevelMode.Skill) }.reason)
-        verify(exactly = 0) { reader.readings(any(), any()) }
     }
 
     private class RecordingSink : io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics {
@@ -169,10 +163,10 @@ class EngineUnavailableStopTest {
         val f = SkillReaderFixture()
         val sink = RecordingSink()
         val recorder = io.github.fate_grand_automata.scripts.modules.SkillLevelEngineRecorder(f.api, sink)
-        val reader = spyk(SkillLevelDigits(f.api, f.loc, mockk(), FakeSkillEngine(why = lost), recorder))
+        val reader = SkillLevelDigits(f.api, f.loc, FakeSkillEngine(why = lost), recorder)
         assertFailsWith<EngineUnavailableException> { reader.read(SkillLevelMode.Skill) }
         assertEquals(1, sink.records)
-        val panel = SkillLevelPanelReader(f.api, f.loc, mockk(), engine = FakeSkillEngine(why = lost), recorder = recorder)
+        val panel = SkillLevelPanelReader(f.api, f.loc, engine = FakeSkillEngine(why = lost), recorder = recorder)
         assertFailsWith<EngineUnavailableException> { panel.read(SkillLevelMode.Skill, 0) }
         assertEquals(2, sink.records)
     }
@@ -182,19 +176,19 @@ class EngineUnavailableStopTest {
         val sink = RecordingSink()
         val recorder = io.github.fate_grand_automata.scripts.modules.SkillLevelEngineRecorder(f.api, sink)
         val engine = FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.cropError())))
-        assertFailsWith<EngineUnavailableException> { SkillLevelDigits(f.api, f.loc, mockk(), engine, recorder).read(SkillLevelMode.Skill) }
+        assertFailsWith<EngineUnavailableException> { SkillLevelDigits(f.api, f.loc, engine, recorder).read(SkillLevelMode.Skill) }
     }
 
     @Test fun `the panel reader ends the run when the engine is gone`() {
         val f = SkillReaderFixture()
-        val reader = SkillLevelPanelReader(f.api, f.loc, mockk(), engine = FakeSkillEngine(why = lost))
+        val reader = SkillLevelPanelReader(f.api, f.loc, engine = FakeSkillEngine(why = lost))
         assertFailsWith<EngineUnavailableException> { reader.read(SkillLevelMode.Skill, 0) }
     }
 
     @Test fun `the panel reader ends the run when its own read loses the engine`() {
         val f = SkillReaderFixture()
         val engine = FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(FakeSkillEngine.engineError("panic: boom"))))
-        val reader = SkillLevelPanelReader(f.api, f.loc, mockk(), engine = engine)
+        val reader = SkillLevelPanelReader(f.api, f.loc, engine = engine)
         assertFailsWith<EngineUnavailableException> { reader.read(SkillLevelMode.Skill, 0) }
     }
 

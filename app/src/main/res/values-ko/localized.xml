@@ -868,6 +868,7 @@
     <string name="skill_level_stop_cannot">강화 불가</string>
     <string name="skill_level_stop_locked">잠김, 건너뜀</string>
     <string name="skill_level_stop_unreadable">레벨 확인 실패, 강화하지 않음</string>
+    <string name="skill_level_stop_unreadable_reason">레벨 확인 실패(%1$s), 더 강화하지 않음</string>
     <string name="skill_level_stop_panel_mismatch">패널과 확인창 레벨 불일치, 취소함</string>
     <string name="skill_level_stop_no_increase">레벨이 오르지 않아 정지</string>
     <string name="skill_level_stop_dialog">예상 밖의 확인창, 취소함</string>

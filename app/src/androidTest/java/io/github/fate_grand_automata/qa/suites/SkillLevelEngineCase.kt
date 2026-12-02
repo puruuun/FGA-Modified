@@ -18,8 +18,8 @@ import org.json.JSONObject
  * The skill level engine case of the `skillLevel` (levels view) and `skillLevelPanel` suites: the engines come from
  * the same `@Provides` methods Hilt calls for a script run ([ScriptsModule.provideNativeReader],
  * [ScriptsModule.provideSupportScoreEngine] with the app's context, [ScriptsModule.provideSkillLevelEngine]), never
- * from [RustSupportScoreEngine.forApp]. The suite reads with the engine-first readers on [engine], which records every
- * engine answer. After it the case checks, on an engine build: the flag provider matches the model the APK
+ * from [RustSupportScoreEngine.forApp]. The suite reads with the production readers on [engine], which read the skill
+ * level crops alone (issue #811 step 3c) and record every engine answer. After it the case checks, on an engine build: the flag provider matches the model the APK
  * packages, the provider gave an engine, the engine loaded and did not fail, no engine answer is a wrong level, and
  * each crop kind in [required] was answered by the engine itself with its expected level. Without the engine in the
  * build it reports `not in this build` and checks nothing. The engine is closed at the end, as `RunEngines` does:
@@ -47,16 +47,11 @@ internal class SkillEngineCase(private val api: FixtureApi) : AutoCloseable {
         scoreEngine?.close()
     }
 
-    /**
-     * [expected] is the level each crop kind shows; [required] the kinds the engine must answer itself; [answers] what
-     * the engine-first reader finally returned per kind, which tells a refused crop that Tesseract read (`kotlin`)
-     * from one nobody read (`none`).
-     */
+    /** [expected] is the level each crop kind shows; [required] the kinds the engine must answer itself. */
     fun finish(
         expected: Map<SkillLevelCrop, Int>,
         required: Set<SkillLevelCrop>,
         report: JSONObject,
-        answers: Map<SkillLevelCrop, Int?> = emptyMap(),
     ): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
@@ -73,6 +68,7 @@ internal class SkillEngineCase(private val api: FixtureApi) : AutoCloseable {
                 else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
             if (state != "loaded") problems += "engine $state"
             report.put("engine", state)
+            if (state == "loaded" && recording.reads.isEmpty()) problems += "the engine loaded but was asked no crop"
             report.put("engineReads", JSONArray(recording.reads.map { (kind, read) ->
                 JSONObject().put("crop", kind.name)
                     .put("level", read.field.levelOrNull ?: JSONObject.NULL)
@@ -83,11 +79,7 @@ internal class SkillEngineCase(private val api: FixtureApi) : AutoCloseable {
                     .put("digitConfidenceAmongDigits", read.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL)
                     .put("acceptedAmongDigits", read.acceptedAmongDigits)
                     .put("detail", read.detail ?: JSONObject.NULL)
-                    .put("answeredBy", when {
-                        read.field.levelOrNull != null -> "engine"
-                        answers[kind] != null -> "kotlin"
-                        else -> "none"
-                    })
+                    .put("answeredBy", if (read.field.levelOrNull != null) "engine" else "none")
             }))
             for ((kind, read) in recording.reads) {
                 val level = read.field.levelOrNull ?: continue
@@ -102,5 +94,10 @@ internal class SkillEngineCase(private val api: FixtureApi) : AutoCloseable {
             close()
         }
         return problems
+    }
+
+    companion object {
+        const val NOT_IN_BUILD =
+            "the OCR engine is not in this build (run.py --native); skill levels are read by the engine only (issue #811)"
     }
 }

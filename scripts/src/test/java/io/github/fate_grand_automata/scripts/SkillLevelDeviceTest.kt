@@ -50,19 +50,14 @@ class SkillLevelDeviceTest {
         assertEquals(evidence, run.device.panelLevelEvidence)
         verify(exactly = 1) { run.panelReader.read(SkillLevelMode.Skill, 1) }
     }
-    @Test fun `real dialog reader preserves confident zero even in conflicting primary OCR`() {
-        val run = Run()
-        val current = Region(1, 2, 3, 4)
-        val next = Region(5, 6, 7, 8)
-        every { run.loc.currentLevel(SkillLevelMode.Skill) } returns current
-        every { run.loc.nextLevel(SkillLevelMode.Skill) } returns next
-        val digits = spyk(SkillLevelDigits(run.api, run.loc, mockk(), RefusingSkillEngine))
-        every { digits.readings(current, SkillLevelMode.Skill) } returns listOf(OcrText("0", 95), OcrText("3", 95))
-        every { digits.readings(next, SkillLevelMode.Skill) } returns listOf(OcrText("4", 95), OcrText("4", 95))
-        assertEquals(SkillLevelReading(0, 4), digits.read(SkillLevelMode.Skill))
-        every { digits.readings(current, SkillLevelMode.Skill) } returns listOf(OcrText("3", 95), OcrText("3", 95))
-        every { digits.readings(next, SkillLevelMode.Skill) } returns listOf(OcrText("0", 95), OcrText("4", 95))
-        assertEquals(SkillLevelReading(3, 0), digits.read(SkillLevelMode.Skill))
+    @Test fun `the real dialog reader gives an engine zero to the unlock guard`() {
+        val f = SkillReaderFixture()
+        val engine = FakeSkillEngine(mapOf(
+            SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillCurrent, 0)),
+            SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 1)),
+        ))
+        val device = SkillLevelDevice(f.api, SkillLevelMode.Skill, f.loc, mockk(relaxed = true), SkillLevelDigits(f.api, f.loc, engine), mockk())
+        assertEquals(SkillLevelReading(0, 1), device.readLevels())
     }
     @Test fun `confirm taps once with no added wait before the skip flow`() {
         val run=Run()
@@ -70,24 +65,18 @@ class SkillLevelDeviceTest {
         verify(exactly=1) { with(run.api) { run.confirm.click(1) } }
         verify(exactly=0) { with(run.api) { any<Duration>().wait(any()) } }
     }
-    @Test fun `real dialog reader retains next one for inferred zero without relaxing consensus`() {
-        val run = Run()
-        val current = Region(1, 2, 3, 4)
-        val next = Region(5, 6, 7, 8)
-        every { run.loc.currentLevel(SkillLevelMode.Skill) } returns current
-        every { run.loc.nextLevel(SkillLevelMode.Skill) } returns next
-        val digits = spyk(SkillLevelDigits(run.api, run.loc, mockk(), RefusingSkillEngine))
-        every { digits.readings(current, SkillLevelMode.Skill) } returns listOf(OcrText("", 0))
-        every { digits.templateScores(current, any()) } returns emptyList()
-        every { digits.readings(next, SkillLevelMode.Skill) } returns listOf(OcrText("1", 95), OcrText("1", 95))
-        val inferred = digits.read(SkillLevelMode.Skill).inferMissing()
+    @Test fun `the real dialog reader leaves a refused side unread with its reason and keeps next one for an inferred zero`() {
+        val f = SkillReaderFixture()
+        val engine = FakeSkillEngine(mapOf(
+            SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.refused(EngineSkillUnknownReason.Blank, "")),
+            SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 1)),
+        ))
+        val device = SkillLevelDevice(f.api, SkillLevelMode.Skill, f.loc, mockk(relaxed = true), SkillLevelDigits(f.api, f.loc, engine), mockk())
+        val inferred = device.readLevels().inferMissing()
         assertEquals(0, inferred.current)
         assertTrue(inferred.currentInferred)
+        assertEquals("Blank", inferred.currentUnread)
         assertNull(inferred.dialogLevel)
-        every { digits.readings(next, SkillLevelMode.Skill) } returns listOf(OcrText("1", 95))
-        assertEquals(SkillLevelReading(null, null), digits.read(SkillLevelMode.Skill).inferMissing())
-        every { digits.readings(next, SkillLevelMode.Skill) } returns listOf(OcrText("1", 95), OcrText("2", 95))
-        assertEquals(SkillLevelReading(null, null), digits.read(SkillLevelMode.Skill).inferMissing())
     }
     @Test fun `the last unlock guard still prevents both the enhance tap and its delay`() {
         val run=Run()
