@@ -237,7 +237,7 @@ class EngineApkJobTest(unittest.TestCase):
 
     def test_builds_and_checks_the_beta(self):
         self.assertIn('./gradlew :app:assembleBeta -PfgaDebugSigning=true', self.job)
-        self.assertIn('python3 tools/ci/apk_check.py engine "$@"', self.job)
+        self.assertIn('python3 tools/ci/apk_check.py beta "$@"', self.job)
 
     def steps(self):
         """The text of each step of the job (comments removed), in order."""
@@ -257,14 +257,14 @@ class EngineApkJobTest(unittest.TestCase):
     def test_builds_and_checks_both_forms_in_order(self):
         steps = self.steps()
         beta_build = self.one_step(steps, ':app:assembleBeta')
-        beta_check = self.one_step(steps, 'apk_check.py engine "$@"')
+        beta_check = self.one_step(steps, 'apk_check.py beta')
         stable_build = self.one_step(steps, ':app:assembleCi')
-        stable_check = self.one_step(steps, 'apk_check.py engine "$apk"')
+        stable_check = self.one_step(steps, 'apk_check.py stable')
         self.assertLess(beta_build, beta_check)
         self.assertLess(beta_check, stable_build)
         self.assertLess(stable_build, stable_check)
         modes = re.findall(r'apk_check\.py (\S+)', self.job)
-        self.assertEqual(modes, ['engine', 'engine'])
+        self.assertEqual(sorted(modes), ['beta', 'stable'])
 
         model = '"-Pfga.ocr.model=$HOME/fga-ocr-model/$MODEL_FILE"'
         for i, task in ((beta_build, ':app:assembleBeta'), (stable_build, ':app:assembleCi')):
@@ -286,13 +286,13 @@ class EngineApkJobTest(unittest.TestCase):
         self.assertIn('dir=app/build/outputs/apk/ci\n', steps[stable_check])
         self.assertIn('apk="$dir/app-ci.apk"', steps[stable_check])
         self.assertIn('[ "$found" = "$apk" ]', steps[stable_check])
-        self.assertIn('python3 tools/ci/apk_check.py engine "$apk"', steps[stable_check])
+        self.assertIn('python3 tools/ci/apk_check.py stable "$apk"', steps[stable_check])
         self.assertNotIn('apk/beta', steps[stable_check])
 
     def test_no_build_or_check_step_is_switched_off(self):
         steps = self.steps()
         builds = [self.one_step(steps, ':app:assembleBeta'), self.one_step(steps, ':app:assembleCi')]
-        checks = [self.one_step(steps, 'apk_check.py engine "$@"'), self.one_step(steps, 'apk_check.py engine "$apk"')]
+        checks = [self.one_step(steps, 'apk_check.py beta'), self.one_step(steps, 'apk_check.py stable')]
         for i in builds + checks:
             self.assertNotRegex(steps[i], r'(?m)^\s*(?:-\s+)?continue-on-error\s*:', steps[i])
             self.assertNotRegex(steps[i], r'(?m)^\s*(?:-\s+)?if\s*:', steps[i])
@@ -307,7 +307,7 @@ class EngineApkJobTest(unittest.TestCase):
 
 
 class MainCiApkCheckTest(unittest.TestCase):
-    def test_checks_the_ci_apk_without_the_engine(self):
+    def test_checks_the_ci_apk_without_engine_and_scan(self):
         job = job_block(read(MAIN_CI), 'test-and-build')
         self.assertRegex(job, r'run: \./gradlew :app:assembleCi\s*\n')
         self.assertIn('python3 tools/ci/apk_check.py absent "$@"', job)

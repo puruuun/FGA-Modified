@@ -115,7 +115,6 @@ class ScriptMessages @Inject constructor(
             }
             is ScriptLog.MaxAppendSkills -> Timber.d("Append skills: %s", item.required.zip(item.detected)
                 .joinToString("/") { (required, detected) -> if (!required) "x" else if (detected) "10" else "f" })
-            is ScriptLog.SupportScore62 -> Timber.d("Support score +62: %s", item.matched)
             is ScriptLog.SupportScoreConditions -> Timber.tag(SUPPORT_SCORE_TAG).i(
                 "Support Class/Grand: %s/%s, required: %s/%s, display: %s, matched: %s%s",
                 item.classScore ?: "unknown", item.grandScore ?: "unknown",
@@ -128,9 +127,6 @@ class ScriptMessages @Inject constructor(
             )
             is ScriptLog.GrandScoreIgnored -> Timber.tag(SUPPORT_SCORE_TAG).i(
                 "Grand score is not shown on %s servers, so the +16 condition is ignored", item.server
-            )
-            is ScriptLog.SupportDiagnosticsLimit -> Timber.tag("FGA.Diagnostics").w(
-                "Support score diagnostics stopped after %d candidates in this run", item.limit
             )
 
             ScriptLog.DefaultMasterOffset -> {

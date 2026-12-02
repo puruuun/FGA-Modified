@@ -40,7 +40,7 @@ class SupportNpLevelReader @Inject constructor(
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     private val engine: SupportNpLevelEngine = NoSupportNpLevelEngine,
     private val diagnostics: IReaderDiagnostics = NoReaderDiagnostics,
-) : IFgoAutomataApi by api {
+) : IFgoAutomataApi by api, SupportNpLevelScanning {
     companion object {
         const val DIAGNOSTIC_READER = "support-np-level-engine"
         const val SUFFIX_TAG = "support_np_level"
@@ -106,7 +106,37 @@ class SupportNpLevelReader @Inject constructor(
         return NpLevelRead(level, if (level == null) trace.unknownReason() else null)
     }
 
-    private fun readTraced(bounds: SupportBounds, trace: Trace): Int? {
+    /**
+     * The owner's NP level scan (the beta and rust build types): the same read as [read], with the same
+     * finder and suffix cut. The level and [NpLevelScanRead.answeredBy] are what [read] gives. Unlike
+     * [read] it does not end the run when the engine cannot read: it records why and goes on. Pure like
+     * [read]: no gesture, no wait.
+     */
+    override fun scan(bounds: SupportBounds): NpLevelScanRead {
+        val trace = Trace(keepCrops = true)
+        try {
+            val level = readTraced(bounds, trace, scan = true)
+            return NpLevelScanRead(
+                found = trace.stopped != "noRecoveryMatch",
+                stopped = trace.stopped,
+                attempts = trace.attempts.map { it.toScan() },
+                level = level,
+                answeredBy = if (level == null) "none" else "engine",
+                elapsedMs = (System.nanoTime() - trace.started) / 1_000_000,
+            )
+        } finally {
+            trace.close()
+        }
+    }
+
+    private fun Attempt.toScan() = NpScanAttempt(
+        path = path,
+        crop = crop?.let { c -> java.io.ByteArrayOutputStream().also { c.save(it) }.toByteArray() },
+        engineLevel = engine?.field?.levelOrNull,
+        json = describe(),
+    )
+
+    private fun readTraced(bounds: SupportBounds, trace: Trace, scan: Boolean = false): Int? {
         val search = SupportNpLayout.nameRegion(bounds.region)
         val prefixes = prefixTemplates()
         val matches = prefixes.flatMap { template ->
@@ -116,7 +146,7 @@ class SupportNpLevelReader @Inject constructor(
         val best = matches.maxByOrNull { it.match.score }
         if (best != null) {
             if (ambiguous(matches.map { it.match }, best.match)) return trace.stop("ambiguousFast")
-            when (val read = readSuffix(search, best, "fast", trace)) {
+            when (val read = readSuffix(search, best, "fast", trace, scan)) {
                 SuffixRead.NotCut -> return trace.stop("suffixCutFast")
                 is SuffixRead.Level -> return read.level
                 SuffixRead.NoLevel -> Unit
@@ -126,7 +156,7 @@ class SupportNpLevelReader @Inject constructor(
         val recovery = recoveryMatches(search, prefixes)
         val recoveryBest = recovery.maxByOrNull { it.match.score } ?: return trace.stop("noRecoveryMatch")
         if (ambiguous(recovery.map { it.match }, recoveryBest.match)) return trace.stop("ambiguousRecovery")
-        return when (val read = readSuffix(search, recoveryBest, "recovery", trace)) {
+        return when (val read = readSuffix(search, recoveryBest, "recovery", trace, scan)) {
             SuffixRead.NotCut -> trace.stop("suffixCutRecovery")
             is SuffixRead.Level -> read.level
             SuffixRead.NoLevel -> null
@@ -220,6 +250,7 @@ class SupportNpLevelReader @Inject constructor(
         prefix: RecoveryMatch,
         path: String,
         trace: Trace,
+        scan: Boolean,
     ): SuffixRead {
         val suffix = SupportNpLayout.suffixRegion(prefix.match.region, prefix.digitWidth)
         val attempt = Attempt(path, prefix, suffix).also { trace.attempts += it }
@@ -237,7 +268,7 @@ class SupportNpLevelReader @Inject constructor(
                 SuffixRead.NotCut
             } else {
                 if (trace.keepCrops) attempt.crop = cropped.copy()
-                val level = askEngine(cropped, attempt)
+                val level = askEngine(cropped, attempt, scan)
                 if (level != null) SuffixRead.Level(level) else SuffixRead.NoLevel
             }
         }
@@ -245,22 +276,26 @@ class SupportNpLevelReader @Inject constructor(
 
     /**
      * The engine's level for [suffix], or null when it refuses it. An engine that cannot read ends
-     * the run ([EngineUnavailableException]).
+     * the run ([EngineUnavailableException]); only the [scan] records it and goes on.
      */
-    private fun askEngine(suffix: Pattern, attempt: Attempt): Int? {
+    private fun askEngine(suffix: Pattern, attempt: Attempt, scan: Boolean): Int? {
         val why = engine.unavailableReason
         if (why != null) {
             attempt.engineUnavailable = why
-            throw EngineUnavailableException(why)
+            if (!scan) throw EngineUnavailableException(why)
+            return null
         }
         val read = engine.readNpLevel(suffix)
         attempt.engine = read
-        read.failure()?.let { failure -> throw EngineUnavailableException(failure) }
+        read.failure()?.let { failure ->
+            if (!scan) throw EngineUnavailableException(failure)
+            return null
+        }
         return read.field.levelOrNull
     }
 
     /**
-     * What one read went through, for the log and the diagnostics record. Copies the
+     * What one read went through, for the log, the diagnostics record and the scan. Copies the
      * suffix crops only when [keepCrops], and owns the copies.
      */
     private class Trace(val keepCrops: Boolean) : AutoCloseable {

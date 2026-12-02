@@ -61,7 +61,6 @@ sealed class ScriptLog {
         val isSkillMaxed: List<Boolean>
     ) : ScriptLog()
     class MaxAppendSkills(val required: List<Boolean>, val detected: List<Boolean>) : ScriptLog()
-    class SupportScore62(val matched: Boolean) : ScriptLog()
     class SupportScoreConditions(
         val classScore: Int?, val grandScore: Int?, val checkClass: Boolean,
         val checkGrand: Boolean, val display: String, val matched: Boolean,
@@ -73,7 +72,6 @@ sealed class ScriptLog {
         /** Why the engine read no level for this row (issue #811), null when it read one. */
         val unknownReason: String? = null
     ) : ScriptLog()
-    class SupportDiagnosticsLimit(val limit: Int) : ScriptLog()
     class GrandScoreIgnored(val server: String) : ScriptLog()
     class SupportNoblePhantasm(val matched: Boolean, val bestScore: Double?) : ScriptLog()
 

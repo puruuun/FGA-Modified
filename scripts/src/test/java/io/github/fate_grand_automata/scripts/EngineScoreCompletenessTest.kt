@@ -96,9 +96,9 @@ class EngineScoreCompletenessTest {
     }
 
     /**
-     * The selection must decide on an engine answer exactly as it would on the existing reader's
-     * answer for the same true field: that reader gives Ordinary with no Grand for "+NN" and
-     * Compound with both values for "+NN/+MM" when it reads them (SupportScoreReaderTest).
+     * The selection decides on an engine answer by the policy of [SupportScoreSelection.matches]: an
+     * ordinary "+NN" has no Grand value and never passes a Grand condition, a compound "+NN/+MM"
+     * passes the class condition at NN 62 and the Grand condition at MM 16.
      */
     @Test
     fun `matches decides the engine answer as it decides the existing reader's answer of the same field`() {

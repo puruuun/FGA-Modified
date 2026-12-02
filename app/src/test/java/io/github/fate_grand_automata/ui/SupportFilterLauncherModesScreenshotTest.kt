@@ -4,10 +4,13 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.capture.CaptureLauncherFixture
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.runner.OwnerTestScript
+import io.github.fate_grand_automata.di.script.ScriptComponent
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.ui.launcher.LauncherPanel
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncher
+import io.github.lib_automata.EntryPoint
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +32,13 @@ class SupportFilterLauncherModesScreenshotTest(private val width: Int) {
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
+    private class ScanButton : OwnerTestScript {
+        override fun offeredFor(mode: ScriptModeEnum) = mode == ScriptModeEnum.SupportImageMaker
+        override fun label(context: Context) = "서포트 점수 스캔"
+        override fun entryPoint(component: ScriptComponent): EntryPoint = error("not started in this test")
+        override fun exitMessage(context: Context, e: Exception): String? = null
+    }
+
     private fun shootImageMaker(name: String, panel: LauncherPanel) {
         context.getSharedPreferences(PrefsCore.MANUAL_SUPPORT_FILTER_FILE, Context.MODE_PRIVATE).edit().clear().commit()
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
@@ -36,7 +46,7 @@ class SupportFilterLauncherModesScreenshotTest(private val width: Int) {
         compose.shoot("ui728", name, width, 480, locale = "ko") {
             ScriptLauncher(
                 ScriptModeEnum.SupportImageMaker, {}, fixture.prefs, fixture.core,
-                initialPanel = panel
+                ownerTests = listOf(ScanButton()), initialPanel = panel
             )
         }
     }
