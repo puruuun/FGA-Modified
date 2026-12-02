@@ -485,6 +485,8 @@
 - `JP-issue130-16x9-name-image`, `-21x9-`, `-19.5x9-` → `JP-issue130-*-engine-name`: `questId`와 `forceNullName`을 빼고 `engineExpected` `{match: true, by: quest-name}`, `engineRequired` `[spot, name]`, `ribbon` `庵`. Tesseract 패스의 `expected`: 16:9와 21:9는 같은 화면의 다른 케이스(`JP-beta8-21-q93020303-a0`, `JP-beta9-shimousa-anchored-name`)가 Tesseract로 `quest-name`이므로 `quest-name`. 19.5:9는 예전에 이름을 지우고 그림으로 맞췄기 때문에 Tesseract의 이름 판정을 확인한 적이 없어 `found`만 확인하고, 플래너가 기기 QA에서 그 결과를 기록
 - `JP-issue130-sibling-spot-not-name-image` → `-sibling-spot-not-match`: `questId`만 뺌(이름을 지워도 리본이 `庵`이 아니어서 불일치)
 - 추가한 이미지 없음
+- 7차 뒤 기기 QA(MuMu, dd807ddf, 플래너 실행): weeklyRoute 345/346. 실패한 `JP-beta8-26-q93030205-a0`(梟の村)는 엔진이 몫 0.90에서 이름을 읽어 `quest-name`으로 맞춘 것(예상은 엔진이 梟の村을 거절하던 때 쓴 `spot-name+cells`). 그래서 `engineExpected` `{match: true, by: quest-name}`과 이유를 더함(PC 측정: 梟 0.718, 잔여 0.046, 몫 0.940). Tesseract 패스의 `expected`는 그대로
+- 같은 이유로 쓰였을 수 있는 다른 케이스를 찾음(목표·스팟·리본이 梟の村, 쥐라, 未確認座標X-A, 다른 항목에 든 이름(西の村, 新宿, テリトリー, 영역 등), 砂嵐の砂漠인 케이스 17개): 엔진 답이 PC 측정에서 바뀐 것은 없음. `JP-beta8-19`·`scoped-19`(テリトリー)는 이미 `quest-name`이고 엔진도 그렇게 답함(4ff55564에서만 거절), `JP-beta8-24-neg-other-spot`·`scoped-31-sibling-target`(목표 梟の村)은 그 화면의 이름이 다른 퀘스트라 불일치 그대로, 未確認座標X-A·神の空岩跡·砂嵐の砂漠 리본 케이스는 그대로 맞음, `JP-beta8-11`은 `found: false`. KR 케이스에는 리본이 보이는 화면이 없어 쥐라 케이스가 없음. 바꾼 케이스는 하나뿐
 
 ### 시간과 크기
 

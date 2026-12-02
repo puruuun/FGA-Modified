@@ -2248,7 +2248,12 @@
       "ribbon": "ヤガ・スィチョーフカ",
       "engineRequired": [
         "spot"
-      ]
+      ],
+      "engineExpected": {
+        "match": true,
+        "by": "quest-name"
+      },
+      "note": "Since PR #812 (owner decision 2026-12-02, separating share 0.95 -> 0.90) the engine reads the name 梟の村 (梟 0.718 against a residual of 0.046, a share of 0.940), so it matches by quest-name; expected keeps the Tesseract path, which matches by spot-name+cells."
     },
     {
       "name": "JP-beta8-27-q93030209-a0",
