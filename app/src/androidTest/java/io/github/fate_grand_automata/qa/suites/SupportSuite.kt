@@ -90,7 +90,6 @@ private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject
         useSameSnapIn {
             if (readsNp && np != null) {
                 val read = np.readLevel(bound)
-
                 values.put("np", read.level ?: JSONObject.NULL).put("npUnknownReason", read.unknownReason ?: JSONObject.NULL)
             }
             if (readsScore && score != null) {
