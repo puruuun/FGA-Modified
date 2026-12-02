@@ -37,7 +37,9 @@ import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelRead
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpSelection
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreSelection
 import io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionProvider
+import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Pattern
+import io.github.lib_automata.ScriptAbortException
 import io.github.lib_automata.Region
 import io.mockk.every
 import io.mockk.mockk
@@ -79,6 +81,8 @@ class SupportEngineStopTest {
         npEngineReason: String? = null,
         answers: List<EngineScore> = emptyList(),
         val fallback: SupportSelectionModeEnum = SupportSelectionModeEnum.First,
+        /** When set, the NP level is read by the real [SupportNpLevelReader] on this engine (a KR "Lv." on every row). */
+        npFake: FakeNpEngine? = null,
     ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val messages = mockk<IScriptMessages>(relaxed = true)
@@ -89,7 +93,8 @@ class SupportEngineStopTest {
         private val queue = ArrayDeque(answers)
         val engine = FakeSupportScoreEngine(engineReason) { queue.removeFirst() }
         val npEngine = NpEngine(npEngineReason)
-        val npReader = mockk<SupportNpLevelReader>()
+        val npReader: SupportNpLevelReader = if (npFake != null) SupportNpLevelReader(api, mockk(), engine = npFake) else mockk()
+        val exitManager = ExitManager()
         val screen = mockk<SupportScreen>(relaxed = true)
         val refresher = mockk<SupportScreenRefresher>(relaxed = true)
         val classPicker = mockk<SupportClassPicker>(relaxed = true)
@@ -113,6 +118,7 @@ class SupportEngineStopTest {
             every { prefs.minimumNpLevel } returns 3
             every { prefs.selectionMode } returns SupportSelectionModeEnum.Preferred
             every { prefs.fallbackTo } returns fallback
+            if (npFake != null) npRows()
             rows.forEachIndexed { i, row ->
                 every { fields[i].width } returns 60
                 every { fields[i].height } returns 30
@@ -141,7 +147,29 @@ class SupportEngineStopTest {
             every { common.maxUpdates } returns 1
             every { classPicker.shouldAlsoCheckAll() } returns false
             val loop = SupportSelectionLoop(screen, common, refresher, classPicker)
-            support = Support(decider, loop, prefs, SupportEngineCheck(api, prefs, engine, npEngine))
+            support = Support(decider, loop, prefs, SupportEngineCheck(api, prefs, engine, npFake ?: npEngine), exitManager)
+        }
+
+        /** The KR fast-path setup of SupportNpLevelReaderTest on every row: one white "Lv." at full size, suffix 52x28. */
+        private fun npRows() {
+            val white = mockk<Pattern>(relaxed = true)
+            val gold = mockk<Pattern>(relaxed = true)
+            for (template in listOf(white, gold)) {
+                every { template.width } returns 31
+                every { template.height } returns 24
+            }
+            every { api.images[io.github.fate_grand_automata.scripts.Images.SupportNpLevelPrefix, GameServer.Kr] } returns white
+            every { api.images[io.github.fate_grand_automata.scripts.Images.SupportNpLevelPrefixGold, GameServer.Kr] } returns gold
+            val suffix = mockk<Pattern>(relaxed = true)
+            every { suffix.width } returns 52
+            every { suffix.height } returns 28
+            every { with(api) { any<Region>().getPattern(any()) } } returns suffix
+            every { with(api) { any<Region>().findAll(any(), any()) } } returns emptyList()
+            for (row in rows) {
+                val search = io.github.fate_grand_automata.scripts.locations.SupportNpLayout.nameRegion(row.region)
+                every { with(api) { search.findAll(white, any()) } } returns
+                    listOf(io.github.lib_automata.Match(Region(1300, row.region.y + 272, 62, 48), 0.95))
+            }
         }
 
         fun stop(): AutoBattle.ExitReason.SupportEngineUnavailable {
@@ -289,5 +317,40 @@ class SupportEngineStopTest {
         }
         assertEquals(null, EngineAnswers.compound(62, 16).failure())
         assertEquals(null, EngineAnswers.ordinaryOutOfRange().failure())
+    }
+
+    @Test
+    fun `a stop pressed while the engine loaded ends as the user's stop, at the start and on a row`() {
+        val stopped = "the run was stopped before the engine loaded; nothing was loaded"
+        val start = Run(class62 = true, engineReason = stopped)
+        start.exitManager.exit()
+        assertFailsWith<ScriptAbortException> { start.support.selectSupport() }
+        start.untouched()
+
+        val row = Run(class62 = true, answers = listOf(EngineAnswers.refused(EngineUnknownReason.Clipped), EngineAnswers.unavailable(stopped)))
+        every { row.refresher.waitForSupportScreenToLoad() } answers { row.exitManager.exit() }
+        assertFailsWith<ScriptAbortException> { row.support.selectSupport() }
+        row.noClick()
+    }
+
+    @Test
+    fun `with the real NP level reader on the engine a refused row is passed over and a lost engine stops the selection`() {
+        val refusing = FakeNpEngine(listOf(
+            NpAnswers.refused(EngineNpUnknownReason.LowConfidence), NpAnswers.refused(EngineNpUnknownReason.Format), NpAnswers.level(4),
+        ))
+        val run = Run(GameServer.Kr, npLevel = true, servants = listOf("servant"), npFake = refusing)
+        run.support.selectSupport()
+        verify(exactly = 0) { with(run.api) { run.rows[0].region.click(any()) } }
+        run.clicks(1)
+        assertThat(run.logs.filterIsInstance<ScriptLog.SupportNpLevel>().map { it.unknownReason })
+            .containsExactly("fast=LowConfidence recovery=Format", null)
+
+        val losing = FakeNpEngine(listOf(NpAnswers.level(2), NpAnswers.engineError("panic: boom")))
+        val lost = Run(GameServer.Kr, npLevel = true, servants = listOf("servant"), npFake = losing)
+        assertEquals("panic: boom", lost.stop().reason)
+        lost.noClick()
+        verify(exactly = 0) { lost.refresher.refreshSupportList() }
+        verify(exactly = 0) { lost.screen.scrollDown() }
+        assertThat(losing.reads.size).isEqualTo(2)
     }
 }

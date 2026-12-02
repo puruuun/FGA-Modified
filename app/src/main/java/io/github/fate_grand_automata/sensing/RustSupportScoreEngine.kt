@@ -51,8 +51,9 @@ import kotlin.time.Duration.Companion.seconds
  *
  * An engine error in a read (an error reply, a malformed reply, a throw from the library) also
  * ends the engine for the run (issue #665): it is logged once, the model is unloaded at once and
- * the engine is unavailable with that reason, so later rows go straight to the existing reader
- * without cutting a field or calling the library. No such error is specific to one crop: a crop
+ * the engine is unavailable with that reason, so later reads cut no crop and call no library: the
+ * readers that need the engine (the support selection, the skill level-up, the weekly route; issue
+ * #811) end the run, the others read with their existing reader. No such error is specific to one crop: a crop
  * of a size its reader does not take is answered as unknown (`crop_size`) before Rust fetches its
  * pixels, and for an accepted size every step of a read (the pixel count, the preprocessing, the
  * model run, the decoding) either works for every crop or for none, so an error says the engine is
@@ -130,7 +131,7 @@ import kotlin.time.Duration.Companion.seconds
  *
  * A panic inside Rust's Korean load answers `ERR: panic: ...` (Failed here) and drops the whole
  * engine at the next call; the next read of any kind then gets "not loaded", an engine error that
- * ends the engine for the run, so every crop falls back to the existing reader.
+ * ends the engine for the run, with the outcome above for every later read.
  *
  * [prepareModel] returns the model file to load, [prepareKoreanModel] the Korean one. [stopRequested]
  * tells whether the run was stopped
@@ -518,7 +519,7 @@ class RustSupportScoreEngine(
      * rest of the run does not keep it in memory and [close] has nothing left to unload.
      */
     private fun endAfterEngineError(detail: String?) {
-        Timber.w("Rust support-score engine error in a read; the existing reader answers for the rest of the run: %s", detail)
+        Timber.w("Rust support-score engine error in a read; the engine is not used again in this run: %s", detail)
         try {
             unload()
         } finally {

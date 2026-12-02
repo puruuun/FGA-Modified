@@ -1,5 +1,8 @@
 package io.github.fate_grand_automata.scripts.modules
 
+import io.github.lib_automata.ExitManager
+import io.github.lib_automata.ScriptAbortException
+
 import io.github.fate_grand_automata.scripts.supportSelection.EngineField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel
@@ -13,6 +16,17 @@ import io.github.fate_grand_automata.scripts.supportSelection.EngineUnknownReaso
  * deliberately not caught by the flows' own error handling, which treats a failure as a stop of one slot or one quest.
  */
 class EngineUnavailableException(val reason: String) : RuntimeException("OCR engine unavailable: $reason")
+
+/**
+ * A stop pressed while the engine loads leaves it unavailable for the run with its own "stopped" reason, so the next
+ * engine check sees an unavailable engine. That is the user's stop, not the engine's failure: it ends the run as a
+ * stop ([ScriptAbortException]), silently as before the engine checks. [ExitManager.isExitRequested] tells the two apart
+ * without reading the reason's text, and does not wait while the run is paused. Call it where an unavailable engine is
+ * about to end a run.
+ */
+fun ExitManager.throwIfStopped() {
+    if (isExitRequested) throw ScriptAbortException()
+}
 
 /**
  * What a required read of a spending feature (skill level, weekly route) answered when it gave the reader no value

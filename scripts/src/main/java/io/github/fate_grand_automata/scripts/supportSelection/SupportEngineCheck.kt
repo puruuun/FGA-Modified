@@ -33,11 +33,14 @@ class SupportEngineCheck @Inject constructor(
     }
 
     /**
-     * As [unavailableReason], for a run whose support selection can use the preferred mode (its mode or its
-     * fallback); null without asking any engine otherwise, since the conditions are read only there.
+     * As [unavailableReason], for a run whose support selection can use the preferred mode: its mode, or its
+     * fallback when the mode can fall back (the manual mode never does); null without asking any engine otherwise,
+     * since the conditions are read only there.
      */
-    fun runUnavailableReason(): String? =
-        if (supportPrefs.selectionMode == SupportSelectionModeEnum.Preferred || supportPrefs.fallbackTo == SupportSelectionModeEnum.Preferred) {
-            unavailableReason()
-        } else null
+    fun runUnavailableReason(): String? {
+        val mode = supportPrefs.selectionMode
+        val usesPreferred = mode == SupportSelectionModeEnum.Preferred ||
+            (mode != SupportSelectionModeEnum.Manual && supportPrefs.fallbackTo == SupportSelectionModeEnum.Preferred)
+        return if (usesPreferred) unavailableReason() else null
+    }
 }

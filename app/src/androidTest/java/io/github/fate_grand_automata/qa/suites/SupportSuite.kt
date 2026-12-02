@@ -68,7 +68,10 @@ private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject
         }
     }
     val np = engines.npLevel?.let { SupportNpLevelReader(this, ocr, engine = it) }
+    // The combined read records the row's diagnostics; the single-condition reads on the same engine record nothing,
+    // so a row has one record, as in a selection.
     val score = engines.score?.let { EngineSupportScoreReader(this, it, scoreDiagnostics) }
+    val scoreUnrecorded = engines.score?.let { EngineSupportScoreReader(this, it) }
     val skills = SupportSkillLevelReader(this)
     var engineReadsLeftOut = false
     var engineReadsMade = false
@@ -92,8 +95,8 @@ private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject
                 val read = np.readLevel(bound)
                 values.put("np", read.level ?: JSONObject.NULL).put("npUnknownReason", read.unknownReason ?: JSONObject.NULL)
             }
-            if (readsScore && score != null) {
-                scoreReads = listOf(true to false, false to true, true to true).map { (c, g) -> score.read(bound, c, g) }
+            if (readsScore && score != null && scoreUnrecorded != null) {
+                scoreReads = listOf(scoreUnrecorded.read(bound, true, false), scoreUnrecorded.read(bound, false, true), score.read(bound, true, true))
             }
             val k = if (full || row.has("skills")) skills.read(bound, view == SupportSkillDisplay.View.Append) else emptyList()
             values.put("skills", JSONArray(k))

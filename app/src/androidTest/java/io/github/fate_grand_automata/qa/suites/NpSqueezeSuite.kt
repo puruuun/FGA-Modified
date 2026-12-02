@@ -21,8 +21,9 @@ import kotlin.math.abs
  * The level is read by the engine alone (issue #811 step 3a) on the engines the providers give ([SupportEngineCase]).
  * Every engine answer is reported (`engineReads`: level or reason, text, confidences) with `answeredBy` (`engine` or
  * `none`) and the reader's `unknownReason`. A level is the truth or unknown, never another level, and a row with
- * readRequired or engineRequired must be read (every row of the case file has both since the Tesseract reader is
- * gone: readRequired named the lines Tesseract read on the device, engineRequired the lines the engine read). It
+ * readRequired or engineRequired must be read (in the case file all 52 rows have engineRequired, the lines the engine
+ * read, and 17 also readRequired, the lines Tesseract read on the device; with the Tesseract reader gone both mean
+ * the engine must read the row). It
  * also fails when the flag provider disagrees with the model the APK packages, when the NP level provider gave no
  * engine, when the engine was never loaded or ended failed (`engine` in the report), and when closing the score engine
  * at the end, as `RunEngines` does at a run's end, did not close the NP level engine too. Without the engine in the

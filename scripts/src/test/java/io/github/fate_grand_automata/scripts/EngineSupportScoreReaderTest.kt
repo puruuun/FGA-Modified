@@ -79,6 +79,18 @@ class EngineSupportScoreReaderTest {
     }
 
     @Test
+    fun `a sign corrected engine answer is used like any other and recorded as corrected`() {
+        val corrected = EngineAnswers.compound(62, 16).copy(text = "+62/-16", signCorrected = true)
+        val diagnostics = Recording(true)
+        val scores = reader(FakeSupportScoreEngine { corrected }, diagnostics).read(bounds, true, true, 1, 0)
+        assertThat(scores).isEqualTo(SupportScores(62, 16, SupportScoreDisplay.Compound))
+        val record = diagnostics.records.single().json
+        assertThat(record).contains("\"text\":\"+62/-16\"")
+        assertThat(record).contains("\"signCorrected\":true")
+        assertThat(record).contains("\"answeredBy\":\"engine\"")
+    }
+
+    @Test
     fun `every refusal of the reader leaves the row without values and with the engine's reason`() {
         for (refusal in EngineAnswers.REFUSALS) {
             val scores = reader(FakeSupportScoreEngine { EngineAnswers.refused(refusal) }).read(bounds, true, true)
@@ -122,6 +134,17 @@ class EngineSupportScoreReaderTest {
         val stop = assertFailsWith<EngineUnavailableException> { reader(engine).read(bounds, true, true, 0, 0) }
         assertEquals("the score field is not a grayscale image", stop.reason)
         verify(exactly = 1) { field.close() }
+    }
+
+    @Test
+    fun `after an engine error the next row ends the run without a cut or a read`() {
+        val engine = FakeSupportScoreEngine { EngineAnswers.engineError("panic: boom") }
+        val reader = reader(engine)
+        assertFailsWith<EngineUnavailableException> { reader.read(bounds, true, true, 0, 0) }
+        val next = assertFailsWith<EngineUnavailableException> { reader.read(bounds, true, true, 0, 1) }
+        assertEquals("the engine failed in a read and is not used again in this run: panic: boom", next.reason)
+        assertThat(engine.reads.size).isEqualTo(1)
+        fieldCuts(1)
     }
 
     @Test

@@ -311,13 +311,15 @@ class AutoBattle @Inject constructor(
      */
     private fun menu() {
         if (routeQuest) throw BattleExitException(ExitReason.StopAfterThisRun)
-        // The quest tap can open the AP refill: a run whose engine was lost spends nothing more (issue #811).
-        support.requireEngine()
         // In case the repeat loop breaks and we end up in menu (like withdrawing from quests)
         isContinuing = false
         turnLimitRetreat.onQuestListSeen()
 
         battle.resetState()
+
+        // After the finished run is counted and its normal end (run limit, stop after this run) is decided, before
+        // the quest tap, which can open the AP refill: a run whose engine was lost spends nothing more (issue #811).
+        support.requireEngine()
 
         capture?.beginBattle()
 
@@ -469,8 +471,6 @@ class AutoBattle @Inject constructor(
     private fun isRepeatScreen() = findRepeatButton() != null
 
     private fun repeatQuest() {
-        // Continue can open the AP refill: a run whose engine was lost spends nothing more (issue #811).
-        support.requireEngine()
         bonds.finishResult()
         // Needed to show we don't need to enter the "StartQuest" function
         isContinuing = true
@@ -478,6 +478,10 @@ class AutoBattle @Inject constructor(
 
         // Pressing Continue option after completing a quest, resetting the state as would occur in "Menu" function
         battle.resetState()
+
+        // After the finished run is counted and its normal end is decided, before the mission popup taps and
+        // Continue, which can open the AP refill: a run whose engine was lost spends nothing more (issue #811).
+        support.requireEngine()
 
         capture?.beginBattle()
 

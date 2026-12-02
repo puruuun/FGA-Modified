@@ -21,8 +21,9 @@ class AutoBattleFlowTest {
         val supportPrefs = mockk<io.github.fate_grand_automata.scripts.prefs.ISupportPreferences>(relaxed = true)
         val scoreEngine = FakeSupportScoreEngine { EngineAnswers.compound(62, 16) }
         val npEngine = FakeNpEngine(otherwise = NpAnswers.level(5))
+        val exitManager = ExitManager()
         val support = spyk(Support(mockk(), mockk(), supportPrefs,
-            io.github.fate_grand_automata.scripts.supportSelection.SupportEngineCheck(api, supportPrefs, scoreEngine, npEngine)))
+            io.github.fate_grand_automata.scripts.supportSelection.SupportEngineCheck(api, supportPrefs, scoreEngine, npEngine), exitManager))
         val refill = mockk<Refill>(relaxed = true)
         val party = mockk<PartySelection>(relaxed = true)
         val items = mockk<QuestItems>(relaxed = true)
@@ -381,5 +382,72 @@ class AutoBattleFlowTest {
         val f = Fixture().apply { conditions(class62 = true, npLevel = true); screen = "menu" }
         assertEquals(AutoBattle.ExitReason.Abort, f.run().reason)
         assertEquals("quest:0", f.trace.first())
+    }
+
+    /**
+     * A run that finished with the engine lost during it: the script started with the engine (a dialog closed first),
+     * the engine is lost while the battle runs, and the next screen is the quest list or the repeat screen.
+     */
+    private fun lostAfterFinishedRun(start: String, setUp: Fixture.() -> Unit = {}) = Fixture().apply {
+        conditions(class62 = true)
+        screen = "dialog"
+        repeatVisible = true
+        state.nextStage()
+        setUp()
+        onLoopWait = { scoreEngine.reason = lost; screen = start; onLoopWait = null }
+    }
+
+    private fun Fixture.taps() = trace.filter { it.startsWith("quest") || it.startsWith("click") || it.startsWith("popup") }
+
+    @Test fun `a finished run is counted before the check, and its normal end wins over the engine stop`() {
+        for (start in listOf("menu", "repeat")) {
+            val lost = lostAfterFinishedRun(start)
+            val exit = lost.run()
+            assertIs<AutoBattle.ExitReason.SupportEngineUnavailable>(exit.reason, start)
+            // The run is counted, so the battle log keeps it (timesRan >= 1).
+            assertEquals(1, exit.state.timesRan, start)
+            assertEquals(1, lost.state.runs, start)
+            assertEquals(emptyList(), lost.taps(), start)
+            verify(exactly = 0) { lost.refill.refill() }
+
+            val limit = lostAfterFinishedRun(start) {
+                every { api.prefs.selectedServerConfigPref.shouldLimitRuns } returns true
+                every { api.prefs.selectedServerConfigPref.limitRuns } returns 1
+            }
+            val limited = limit.run()
+            assertEquals(1, assertIs<AutoBattle.ExitReason.LimitRuns>(limited.reason, start).count, start)
+            assertEquals(1, limited.state.timesRan, start)
+
+            val stopAfter = lostAfterFinishedRun(start) { every { api.prefs.stopAfterThisRun } returns true }
+            assertEquals(AutoBattle.ExitReason.StopAfterThisRun, stopAfter.run().reason, start)
+            assertEquals(1, stopAfter.state.runs, start)
+        }
+    }
+
+    @Test fun `the fallback mode needs the engine only when the main mode can fall back`() {
+        val manual = Fixture().apply { conditions(class62 = true); screen = "menu" }
+        every { manual.supportPrefs.selectionMode } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Manual
+        every { manual.supportPrefs.fallbackTo } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Preferred
+        manual.scoreEngine.reason = notLoaded
+        assertEquals(AutoBattle.ExitReason.Abort, manual.run().reason)
+        assertEquals(0, manual.scoreEngine.reasonAsks)
+
+        val first = Fixture().apply { conditions(class62 = true); screen = "menu" }
+        every { first.supportPrefs.selectionMode } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.First
+        every { first.supportPrefs.fallbackTo } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Preferred
+        first.scoreEngine.reason = notLoaded
+        assertEquals(notLoaded, assertIs<AutoBattle.ExitReason.SupportEngineUnavailable>(first.run().reason).reason)
+        assertEquals(emptyList(), first.trace)
+    }
+
+    @Test fun `a stop pressed while the engine loaded ends the run as the user's stop, before any tap`() {
+        for (start in listOf("menu", "repeat", "dialog")) {
+            val f = Fixture().apply { conditions(class62 = true); screen = start; repeatVisible = true }
+            // RustSupportScoreEngine's answer after a stop during its load.
+            f.scoreEngine.reason = "the run was stopped before the engine loaded; nothing was loaded"
+            f.exitManager.exit()
+            assertEquals(AutoBattle.ExitReason.Abort, f.run().reason, start)
+            assertEquals(emptyList(), f.trace.filter { it != "find:repeat" }, start)
+        }
     }
 }

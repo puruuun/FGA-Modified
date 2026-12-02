@@ -6,6 +6,7 @@ import io.github.fate_grand_automata.scripts.prefs.ISupportPreferences
 import io.github.fate_grand_automata.scripts.supportSelection.ManualSupportSelection
 import io.github.fate_grand_automata.scripts.supportSelection.SupportEngineCheck
 import io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionProvider
+import io.github.lib_automata.ExitManager
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 
@@ -15,6 +16,7 @@ class Support @Inject constructor(
     private val loop: SupportSelectionLoop,
     private val supportPrefs: ISupportPreferences,
     private val engineCheck: SupportEngineCheck,
+    private val exitManager: ExitManager,
 ) {
     companion object {
         const val supportRegionToolSimilarity = 0.75
@@ -29,7 +31,7 @@ class Support @Inject constructor(
         try {
             select(selectionMode)
         } catch (e: EngineUnavailableException) {
-            throw AutoBattle.BattleExitException(AutoBattle.ExitReason.SupportEngineUnavailable(e.reason))
+            engineStop(e.reason)
         }
     }
 
@@ -40,9 +42,13 @@ class Support @Inject constructor(
      * check as the last line.
      */
     fun requireEngine() {
-        engineCheck.runUnavailableReason()?.let {
-            throw AutoBattle.BattleExitException(AutoBattle.ExitReason.SupportEngineUnavailable(it))
-        }
+        engineCheck.runUnavailableReason()?.let { engineStop(it) }
+    }
+
+    /** A stop pressed while the engine loaded is the user's stop; anything else is the engine's. */
+    private fun engineStop(reason: String): Nothing {
+        exitManager.throwIfStopped()
+        throw AutoBattle.BattleExitException(AutoBattle.ExitReason.SupportEngineUnavailable(reason))
     }
 
     private fun select(selectionMode: SupportSelectionModeEnum) {
