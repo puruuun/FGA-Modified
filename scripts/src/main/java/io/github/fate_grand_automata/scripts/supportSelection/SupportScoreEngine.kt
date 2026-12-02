@@ -35,9 +35,12 @@ interface SupportScoreEngine : AutoCloseable {
 }
 
 /**
- * The engine's input: the row's score number region from the caller's current snapshot. The engine
- * was measured on exactly this crop, 60x30 grayscale at 720p. Whether a field goes to the engine is
- * decided here, in [refusal]: the selection gives the engine no field that [refusal] refuses.
+ * The engine's input, cut the same way by the selection and the score scan: the row's score number
+ * region from the caller's current snapshot. The engine was measured on exactly this crop, 60x30
+ * grayscale at 720p. Whether a field goes to the engine is decided here, in [refusal], for both:
+ * the selection gives the engine no field that [refusal] refuses; the scan gives it every crop of
+ * another size (a row cut by the screen edge) and logs the engine's `CropSize` refusal, and does
+ * not give it a field under the bottom band.
  */
 object SupportScoreEngineField {
     const val WIDTH = 60

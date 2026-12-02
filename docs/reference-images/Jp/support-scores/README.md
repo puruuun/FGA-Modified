@@ -4,15 +4,12 @@ These anonymous 55×30 crops come from the numeric score region of actual BlueSt
 JP support screens, normalized from 1920×1080 to FGA's 1280×720 matching space.
 No account, friend name or servant portrait is included.
 
-`manifest.json` labels each crop independently of OCR. `grand16` is true only for
+`manifest.json` labels each crop independently of any reader. `grand16` is true only for
 a complete compound `Class/+16` field. `compactClass62` is true only for a complete
 `+62/Grand` field. Ordinary `+62`, `+51`, `+9`, Grand `+0`, obscured/empty regions
-and clipped digits are negative examples for these **compound template fallbacks**.
-They are not a test of the unchanged ordinary-score OCR/legacy matcher.
-
-`ordinaryClass62` additionally labels the ordinary +62 examples. The policy checks
-combine the unchanged ordinary +62 matcher and the compound fields: Class only
-accepts both forms, while any enabled Grand condition rejects ordinary displays.
+and clipped digits are negative examples. `ordinaryClass62` additionally labels the ordinary +62
+examples. The selection policy over these labels: Class only accepts both forms, while any enabled
+Grand condition rejects ordinary displays (`SupportScoreSelection.matches`).
 
 The crops are device QA's labelled support score fixtures (`cases/support.json`): the engine reads
 them through the product binding and the case checks each field against its label. They include Grand
