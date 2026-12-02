@@ -292,6 +292,43 @@ class EngineUnavailableStopTest {
         assertIs<AutoWeeklyRoute.ExitReason.EngineUnavailable>(route.exit())
     }
 
+    private val koreanStopped = "the run was stopped before the Korean recogniser loaded; nothing was loaded"
+
+    /** The route's log lines, from here on. */
+    private fun Route.routeLog(): List<String> {
+        val lines = mutableListOf<String>()
+        val messages = mockk<IScriptMessages>(relaxed = true)
+        every { messages.log(any()) } answers { (firstArg<ScriptLog>() as? ScriptLog.WeeklyRoute)?.let { lines += it.message } }
+        every { api.messages } returns messages
+        return lines
+    }
+
+    @Test fun `a stop during the Korean recogniser's load in the middle of the route is the user's stop`() {
+        val route = Route(FakeWeeklyEngine(), items())
+        val log = route.routeLog()
+        every { route.driver.openSpot(any()) } answers {
+            route.exitManager.exit()
+            throw EngineUnavailableException(koreanStopped)
+        }
+        val reason = assertIs<AutoWeeklyRoute.ExitReason.Finished>(route.exit())
+        assertTrue(reason.userStopped)
+        assertTrue(log.none { "EngineUnavailable" in it }, log.toString())
+        verify(exactly = 0) { route.driver.battle(any(), any()) }
+        assertNull(route.session.run)
+    }
+
+    @Test fun `a stop during the Korean recogniser's load in the middle of the probe is the user's stop`() {
+        val route = Route(FakeWeeklyEngine(), items(), probe = true)
+        val log = route.routeLog()
+        every { route.driver.probeSpot(any()) } answers {
+            route.exitManager.exit()
+            throw EngineUnavailableException(koreanStopped)
+        }
+        val reason = assertIs<AutoWeeklyRoute.ExitReason.Probed>(route.exit())
+        assertTrue(reason.userStopped)
+        assertTrue(log.none { "EngineUnavailable" in it }, log.toString())
+    }
+
     @Test fun `any other failure of the route is still a navigation error that ends it with its results`() {
         val route = Route(FakeWeeklyEngine(), items())
         every { route.driver.openSpot(any()) } throws IllegalStateException("map")
