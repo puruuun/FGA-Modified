@@ -727,11 +727,17 @@ object QuestPanelMatch {
      *   each neighbour, every position of every way it could have been read ([alignmentPositions]) holds a share of
      *   at least [ENGINE_SEPARATING_MIN_SHARE] on its own, and the product of the own probabilities over a way's
      *   positions, set against the rivals' products summed over the ways, holds it too.
-     * - A neighbour that is the text with characters added (西の村 and 西の村跡; 梟の村 and 辺境の村 beyond its 梟)
-     *   is weighed only at the read's positions it changes: a character the engine dropped leaves no step to weigh.
-     *   Owner decision (2026-12-02): dropped characters are not guarded; on the measured crops 614 reads dropped a
-     *   character and none spelled another entry, and the full weekly scan on KR and JP before a stable release is
-     *   the check. The opposite, a character the engine added, is a position of the read and is weighed.
+     * - A neighbour that is the text with characters added inside it (黒い森 and 黒い杉の森; 梟の村 and 辺境の村
+     *   beyond its 梟) is weighed only at the read's positions it changes: a character the engine dropped leaves no
+     *   step to weigh. Owner decision (2026-12-02): characters dropped inside the crop are not guarded; on the
+     *   measured crops 614 reads dropped a character and none spelled another entry, and the full weekly scan on KR
+     *   and JP before a stable release is the check. The opposite, a character the engine added, is a position of
+     *   the read and is weighed.
+     * - The owner's exception, text that runs out of the crop: a neighbour that is the text with characters added at
+     *   its start or end (西の村 and 西の村跡, 영역 and 한계영역) gives no answer, since a band or ribbon cut at its
+     *   edge drops exactly those (神の空岩跡 cut on the right reads 神の空岩 at 1.0). The crop alone does not tell a
+     *   cut from whole text: ink reaches the crop edge on whole crops and stays clear of it on cut ones (measured on
+     *   every name and spot crop, docs/qa/weekly-engine.md).
      * A text that spells an entry is never mapped onto another one.
      * - Otherwise, at [ENGINE_EDIT_MIN_CONFIDENCE] or more, it is exactly one edit from an entry of at least three
      *   characters while every other entry is at least three edits away.
@@ -751,6 +757,7 @@ object QuestPanelMatch {
         if (spelled != null) {
             if (spelled.size != 1 || !(confidence >= ENGINE_EXACT_MIN_CONFIDENCE)) return null
             val neighbours = keys.filter { it != read && fullEditDistance(read, it) <= ENGINE_NEIGHBOUR_EDITS }
+            if (neighbours.any { it.length > read.length && it.contains(read) }) return null
             val rivals = mutableMapOf<Int, MutableSet<Char?>>()
             for (neighbour in neighbours) for ((i, chars) in separatingRivals(read, neighbour)) rivals.getOrPut(i) { mutableSetOf() } += chars
             if (rivals.isEmpty()) return EngineCatalogueMatch(spelled.single(), EngineRule.Exact)

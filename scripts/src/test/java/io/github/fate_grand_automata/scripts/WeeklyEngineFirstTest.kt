@@ -323,8 +323,8 @@ class WeeklyEngineFirstTest {
         }
         val (shipChars, shipSteps) = candidates("해적선", 0.99f, 2 to step('선' to 0.95f, '신' to 0.04f, '섬' to 0.005f))
         assertEquals("해적선", kr("해적선", 0.99f, ships, shipChars, QuestPanelMatch::normalizedSpot, shipSteps))
-        // 영역 is 한계영역 with characters left out; dropped characters are not guarded (owner, 2026-12-02).
-        assertEquals("영역", kr("영역", 0.99f, krCatalogue))
+        // 영역 is 한계영역 with characters cut off at the start, as a crop edge cuts: no answer (owner's exception).
+        assertNull(kr("영역", 0.99f, krCatalogue))
         assertEquals("한계영역", kr("한계 영역", 0.99f, krCatalogue))
         // The measured 윅 to 웍 confusion is one edit from its name and three or more from every other.
         assertEquals("윅스아일랜드", kr("웍스 아일랜드", 0.98755f, krCatalogue))
@@ -340,7 +340,7 @@ class WeeklyEngineFirstTest {
             '뒤' to 0.023718f), step('라' to 0.997579f, '리' to 0.001458f, '락' to 0.000226f))
         val chapter = listOf("쥐라", "리옹", "파리", "광장")
         assertNull(kr("<쥐라", 0.91829f, chapter, jura.map { it[0].probability }, QuestPanelMatch::normalizedSpot, jura))
-        assertEquals("서쪽마을", kr("서쪽 마을", 0.99f, krSpots, normalize = QuestPanelMatch::normalizedSpot))
+        assertNull(kr("서쪽 마을", 0.99f, krSpots, normalize = QuestPanelMatch::normalizedSpot))
         // No KR variant fold yet: a JP variant form is not an exact spelling on KR, so below the edit floor it maps onto
         // nothing, where the JP fold takes it from the exact floor.
         assertNull(kr("絕佳峡谷", 0.88f, listOf("絶佳峡谷", "赦免の城")))
@@ -507,13 +507,21 @@ class WeeklyEngineFirstTest {
     }
 
     @Test fun `a character the engine dropped is not weighed, one it added is`() {
-        // Owner decision (2026-12-02): a neighbour that is the read with characters added gives nothing to weigh.
+        // Owner decision (2026-12-02): a neighbour that is the read with characters added inside it gives nothing to
+        // weigh.
+        val inside = listOf("黒い森", "黒い杉の森", "赦免の城")
+        assertEquals("黒い森", match("黒い森", 0.99f, inside))
+        // With another neighbour to weigh (白い森), the inside addition still adds nothing to weigh.
+        assertEquals("黒い森", match("黒い森", 0.99f, inside + "白い森"))
+        // The owner's exception: characters added at the start or end are what a crop edge cuts off. No answer.
         val spots = listOf("西の村", "西の村跡", "隠れ村", "アトラス院")
-        assertEquals("西の村", match("西の村", 0.99f, spots, QuestPanelMatch::normalizedSpot))
+        assertNull(match("西の村", 0.99f, spots, QuestPanelMatch::normalizedSpot))
         assertEquals("西の村跡", match("西の村跡", 0.99f, spots, QuestPanelMatch::normalizedSpot))
-        val names = listOf("テリトリ", "テリトリー", "赦免の城")
-        assertEquals("テリトリ", match("テリトリ", 0.99f, names))
-        assertEquals("大穴", match("大穴", 0.99f, listOf("大穴", "大穴東側", "赦免の城"), QuestPanelMatch::normalizedSpot))
+        assertNull(match("神の空岩", 1.0f, listOf("神の空岩", "神の空岩跡", "森"), QuestPanelMatch::normalizedSpot))
+        assertNull(match("テリトリ", 0.99f, listOf("テリトリ", "テリトリー", "赦免の城")))
+        assertNull(match("領域", 0.99f, listOf("領域", "限界領域", "赦免の城")))
+        assertNull(match("大穴", 0.99f, listOf("大穴", "大穴東側", "赦免の城"), QuestPanelMatch::normalizedSpot))
+        assertEquals("大穴", match("大穴", 0.99f, listOf("大穴", "大穴東側口", "赦免の城"), QuestPanelMatch::normalizedSpot))
         // 西の村跡 read where the ribbon is 西の村: at 跡's step 村 (the character before it, which the decoder would
         // merge into its run) at 0.30 emits nothing, so 跡 is weighed against it.
         val merged = candidates("西の村跡", 0.99f, 3 to step('跡' to 0.69f, '村' to 0.30f, null to 0.01f))
