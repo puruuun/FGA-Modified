@@ -22,7 +22,7 @@ import javax.inject.Inject
  * Issue #568: the owner's support score scan, started only from the launcher of the beta and rust
  * build types (no [io.github.fate_grand_automata.scripts.enums.ScriptModeEnum] value). [ScoreScanStorage],
  * [ScoreScanDevice] and [ScoreScanNativeFrames] are bound only in those build types, so no other build
- * can construct it. [reader] is the existing reader itself, not the selection's engine-first
+ * can construct it. [reader] is the Tesseract reader, not the selection's engine-only
  * [io.github.fate_grand_automata.scripts.supportSelection.ISupportScoreReader] binding, so the scan
  * keeps comparing the two readers. [npReader] reads each row's NP level beside its score with both its
  * readers on the same crop ([SupportNpLevelReader.scan]).
