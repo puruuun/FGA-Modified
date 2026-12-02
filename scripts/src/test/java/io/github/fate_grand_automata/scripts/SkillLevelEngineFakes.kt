@@ -125,15 +125,10 @@ internal class FakeSkillEngine(
     }
 }
 
-/** An engine that is up and reads nothing: every crop is refused as blank, so the reader falls to its own path. */
-internal object RefusingSkillEngine : SkillLevelEngine {
-    override val unavailableReason: String? = null
-    override val loadTime: Duration? = null
-    override fun readSkillLevel(crop: Pattern, kind: SkillLevelCrop): EngineSkillLevel =
-        FakeSkillEngine.refused(EngineSkillUnknownReason.Blank, "")
-}
-
-/** A KR skill-mode api and locations whose regions are fixed, with snapshots that just run their block. */
+/**
+ * A KR skill-mode api and locations whose regions are fixed, with snapshots that just run their block. The api's OCR
+ * throws: the skill level reads never reach it (issue #811 step 3c).
+ */
 internal class SkillReaderFixture {
     val api = mockk<IFgoAutomataApi>(relaxed = true)
     val loc = mockk<SkillLevelLocations>(relaxed = true)
@@ -144,6 +139,7 @@ internal class SkillReaderFixture {
     init {
         every { api.prefs.gameServer } returns GameServer.Kr
         every { api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
+        every { with(api) { any<Region>().detectText(any()) } } throws AssertionError("OCR was asked")
         every { loc.currentLevel(SkillLevelMode.Skill) } returns current
         every { loc.nextLevel(SkillLevelMode.Skill) } returns next
         every { loc.panelLevel(SkillLevelMode.Skill, any()) } returns panel

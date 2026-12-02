@@ -5,24 +5,21 @@ import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.locations.SkillLevelLocations
-import io.github.lib_automata.OcrService
-import io.github.lib_automata.OcrText
-import io.github.lib_automata.TextLineOcrOptions
 import javax.inject.Inject
 
 data class PanelLevelEvidence(
     val level: Int?, val locked: Boolean, val candidate: Int?, val score: Double,
-    val margin: Double, val reason: String, val readings: List<OcrText> = emptyList()
+    val margin: Double, val reason: String
 )
 
 /**
  * Reads a panel level conservatively without clicks; the flow cross-checks it against the dialog. A skill panel
- * crop is first given to the Rust engine ([SkillLevelEngine]); a level from it is the evidence (reason "engine"),
- * otherwise the crop is read with the Tesseract profiles exactly as without an engine, never mixed. The append
- * panel stays with [PanelAppendMatcher].
+ * crop is read by the Rust engine ([SkillLevelEngine]) alone (issue #811 step 3c): a level from it is the evidence
+ * (reason [ENGINE_REASON]); a crop it refuses gives no level, with the engine's reason after [REFUSED_PREFIX], and the
+ * flow decides from the dialog as for any abstaining panel. The append panel stays with [PanelAppendMatcher].
  */
 class SkillLevelPanelReader @Inject constructor(
-    api: IFgoAutomataApi, private val loc: SkillLevelLocations, private val ocr: OcrService,
+    api: IFgoAutomataApi, private val loc: SkillLevelLocations,
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     private val engine: SkillLevelEngine = NoSkillLevelEngine,
     private val recorder: SkillLevelEngineRecorder = SkillLevelEngineRecorder.off(api),
@@ -31,30 +28,8 @@ class SkillLevelPanelReader @Inject constructor(
         /** [PanelLevelEvidence.reason] of a level the engine read; score and margin are then its weakest digit's confidence. */
         const val ENGINE_REASON = "engine"
 
-        fun parse(text: String): Int? = Regex("(?:Lv[.]?)?(10|[1-9])/10", RegexOption.IGNORE_CASE).matchEntire(text.filterNot { it.isWhitespace() })
-            ?.groupValues?.get(1)?.toIntOrNull()
-
-        fun decide(readings: List<OcrText>): PanelLevelEvidence {
-            val confident = readings.filter { it.confidence >= 80 }
-            val groups = confident.mapNotNull { r -> parse(r.text)?.let { it to r.confidence } }
-                .groupBy({ it.first }, { it.second }).mapValues { it.value.min() / 100.0 }
-                .toList().sortedByDescending { it.second }
-            val candidate = groups.firstOrNull()?.first
-            val score = groups.firstOrNull()?.second ?: 0.0
-            val margin = score - (groups.getOrNull(1)?.second ?: 0.0)
-            val accepted = confident.size >= 3 && candidate != null && confident.all { parse(it.text) == candidate }
-            return PanelLevelEvidence(if (accepted) candidate else null, false, candidate, score, margin,
-                if (accepted) "ocr-consensus" else "unread-or-conflict", readings)
-        }
-
-        // Whitelisting Lv./slash can force a correct-looking string at confidence zero.
-        // Unrestricted OCR on the complete row retains the real confidence; parse validates its grammar.
-        val skillProfiles: List<TextLineOcrOptions> = listOf(2, 3).flatMap { scale ->
-            listOf(false, true).map { gray ->
-                TextLineOcrOptions(scale = scale, threshold = 0.6, rawGrayscale = gray, padding = 8)
-            }
-        }
-
+        /** Starts [PanelLevelEvidence.reason] of a skill panel the engine refused; the engine's reason follows. */
+        const val REFUSED_PREFIX = "engine-refused: "
     }
 
     private val appendMatcher by lazy {
@@ -89,27 +64,29 @@ class SkillLevelPanelReader @Inject constructor(
             } }
         } else {
             val region = loc.panelLevel(mode, slot)
+            val started = System.nanoTime()
+            val why = engine.unavailableReason
             region.getPattern("panel-level").use { pattern ->
-                val started = System.nanoTime()
-                val why = engine.unavailableReason
-                val engineRead = if (why == null) engine.readSkillLevel(pattern, SkillLevelCrop.SkillPanel) else null
                 // The panel level decides the QP spend: an engine that is gone, or that answers an error (whether or not
                 // it survives it), ends the run. The record, when one is kept, is written first and never decides the stop.
-                val failure = why ?: engineRead?.failure(null)
-                if (failure != null) {
-                    if (recorder.enabled) recorder.record(SkillLevelCrop.SkillPanel, region, pattern, engineRead, why, null, null, null, false, started)
-                    throw EngineUnavailableException(failure)
+                if (why != null) {
+                    if (recorder.enabled) recorder.record(SkillLevelCrop.SkillPanel, region, pattern, null, why, null, EngineUnknownReason.unavailable(why), started)
+                    throw EngineUnavailableException(why)
                 }
-                val level = engineRead?.field?.levelOrNull
-                val evidence = if (level != null) {
-                    val confidence = engineRead?.digitConfidence?.toDouble() ?: 0.0
+                val read = engine.readSkillLevel(pattern, SkillLevelCrop.SkillPanel)
+                val level = read.field.levelOrNull
+                val failure = read.failure(null)
+                val unread = when {
+                    level != null -> null
+                    failure != null -> failure
+                    else -> EngineUnknownReason.refused((read.field as EngineSkillField.Unknown).reason, read.text, read.detail)
+                }
+                if (recorder.enabled) recorder.record(SkillLevelCrop.SkillPanel, region, pattern, read, null, level, unread, started)
+                if (failure != null) throw EngineUnavailableException(failure)
+                if (level != null) {
+                    val confidence = read.digitConfidence?.toDouble() ?: 0.0
                     PanelLevelEvidence(level, false, level, confidence, confidence, ENGINE_REASON)
-                } else decide(skillProfiles.map { ocr.detectTextLine(pattern, it) })
-                if (recorder.enabled) {
-                    recorder.record(SkillLevelCrop.SkillPanel, region, pattern, engineRead, why,
-                        evidence.readings.takeIf { level == null }, null, evidence.level, level != null, started)
-                }
-                evidence
+                } else PanelLevelEvidence(null, false, null, 0.0, 0.0, REFUSED_PREFIX + unread)
             }
         }
     }

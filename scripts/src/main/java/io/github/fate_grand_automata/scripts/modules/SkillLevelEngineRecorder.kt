@@ -5,7 +5,6 @@ import io.github.fate_grand_automata.scripts.diagnostics.DiagnosticJson
 import io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics
 import io.github.fate_grand_automata.scripts.diagnostics.NoReaderDiagnostics
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreReader
-import io.github.lib_automata.OcrText
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.github.lib_automata.dagger.ScriptScope
@@ -15,7 +14,7 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * The diagnostics records of the engine-first skill level reads ([SkillLevelDigits], [SkillLevelPanelReader]):
+ * The diagnostics records of the skill level reads ([SkillLevelDigits], [SkillLevelPanelReader]):
  * one per crop, under [DIAGNOSTIC_READER], with the crop as `<stem>.png`. One instance per run, so the dialog
  * and the panel reads share the run's limit. Nothing is built or copied while diagnostics are off.
  */
@@ -39,9 +38,8 @@ class SkillLevelEngineRecorder @Inject constructor(
     val enabled: Boolean get() = diagnostics.enabled && recorded < MAX_DIAGNOSTIC_CANDIDATES
 
     /**
-     * [engine] is the engine's answer, null when it was not asked ([engineUnavailable] says why); [tesseract]
-     * the Tesseract reads when they ran, [template] the "9" template fallback's answer when it ran; [value] the
-     * crop's answer and [answeredByEngine] whether the engine gave it.
+     * [engine] is the engine's answer, null when it was not asked ([engineUnavailable] says why); [value] the
+     * crop's level and [unknownReason] why there is none.
      */
     fun record(
         kind: SkillLevelCrop,
@@ -49,16 +47,14 @@ class SkillLevelEngineRecorder @Inject constructor(
         crop: Pattern?,
         engine: EngineSkillLevel?,
         engineUnavailable: String?,
-        tesseract: List<OcrText>?,
-        template: String?,
         value: Int?,
-        answeredByEngine: Boolean,
+        unknownReason: String?,
         startedNanos: Long,
     ) {
         if (!enabled) return
         val json = DiagnosticJson.write(linkedMapOf(
-            "schema" to 1,
-            "reader" to "skillLevelEngineFirst",
+            "schema" to 2,
+            "reader" to "skillLevelEngine",
             "server" to prefs.gameServer.simple,
             "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
             "run" to diagnostics.runId,
@@ -84,14 +80,9 @@ class SkillLevelEngineRecorder @Inject constructor(
                     "detail" to it.detail,
                 )
             },
-            "tesseract" to tesseract?.map { linkedMapOf("text" to it.text, "confidence" to it.confidence) },
-            "template" to template,
-            "answeredBy" to when {
-                value == null -> "none"
-                answeredByEngine -> "engine"
-                else -> "kotlin"
-            },
+            "answeredBy" to if (value == null) "none" else "engine",
             "value" to value,
+            "unknownReason" to unknownReason,
             "elapsedMs" to (System.nanoTime() - startedNanos) / 1_000_000,
         ))
         val stem = "${recorded + 1}-${kind.name}"

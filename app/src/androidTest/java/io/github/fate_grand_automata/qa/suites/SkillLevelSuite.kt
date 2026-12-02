@@ -12,13 +12,15 @@ import org.json.JSONObject
 /**
  * Offline fixtures of the 0008 skill / append level screens: production readers on the owner captures, no gestures.
  * Views: mode (centre label + servant selected), button (bottom-right button label), dialog (confirm dialog),
- * levels (OCR of `Lv.current > Lv.next`), locks (padlock per append slot), result,
+ * levels (`Lv.current > Lv.next`, read by the engine), locks (padlock per append slot), result,
  * notice (temporarily joined servant notice execute button), selected (#504: 1-based slot whose icon shows the selection
  * glow, 0 for none, plus how many glow sides each slot has).
  *
- * The levels view also reads both sides again with the engine-first reader on the engine the providers give
- * ([SkillEngineCase]); `engineRequired` names the sides (`current`, `next`) the engine must answer itself. The
- * Tesseract-only reading above and its expected values are checked as before.
+ * The levels view reads both sides with the production reader on the engine the providers give ([SkillEngineCase]),
+ * which reads them alone (issue #811 step 3c), and checks the expected levels after `inferMissing` as the flow uses
+ * them; `engineRequired` names the sides (`current`, `next`) the engine must answer itself. Without the engine in the
+ * build the case reports itself skipped with [SkillEngineCase.NOT_IN_BUILD] (`run.py --native` turns that into a
+ * failure).
  */
 internal fun FixtureApi.verifySkillLevel(): JSONObject {
     check(!live) { "skill level QA must never operate a live game" }
@@ -31,33 +33,26 @@ internal fun FixtureApi.verifySkillLevel(): JSONObject {
         "button" -> JSONObject().put("unlockButton", screens.unlockButtonVisible()).put("maxButton", screens.maxButtonVisible())
         "dialog" -> JSONObject().put("dialog", screens.dialogVisible()).put("enhanceTitle", screens.dialogIsEnhance(mode()))
         "levels" -> {
-            val digits = SkillLevelDigits(this, loc, ocr, TesseractOnlySkillEngine)
-            val level = digits.read(mode()).inferMissing()
-            fun raw(region: io.github.lib_automata.Region) = JSONArray(digits.readings(region, mode()).map { "${it.text.trim()}@${it.confidence}" })
-            fun scores(region: io.github.lib_automata.Region): JSONObject {
-                // A positive floor lets the matcher finish after it suppresses a match to zero.
-                // Scores below 0.01 are reported as zero; this diagnostic never accepts a digit.
-                val scores = digits.templateScores(region, similarity = 0.01)
-                val nines = scores.filter { it.first == 9 }
-                val other = scores.filter { it.first != 9 }.maxByOrNull { it.second }
-                return JSONObject().put("SkillLevelDigit9", nines.getOrNull(0)?.second ?: JSONObject.NULL)
-                    .put("SkillLevelDigit9Kr", nines.getOrNull(1)?.second ?: JSONObject.NULL)
-                    .put("SkillLevelDigit9Next", nines.getOrNull(2)?.second ?: JSONObject.NULL)
-                    .put("bestOtherDigit", other?.first ?: JSONObject.NULL)
-                    .put("bestOtherScore", other?.second ?: JSONObject.NULL)
-            }
-            val result = JSONObject().put("current", level.current ?: "unread").put("next", level.next ?: "unread")
-                .put("currentInferred", level.currentInferred).put("nextInferred", level.nextInferred)
-                .put("rawCurrent", raw(loc.currentLevel(mode()))).put("rawNext", raw(loc.nextLevel(mode())))
-                .put("templatesCurrent", scores(loc.currentLevel(mode()))).put("templatesNext", scores(loc.nextLevel(mode())))
+            val result = JSONObject()
             SkillEngineCase(this).use { engineCase ->
                 val engineReport = JSONObject()
-                val engine = engineCase.engine
-                if (engine != null) {
-                    val engineFirst = SkillLevelDigits(this, loc, ocr, engine).read(mode())
-                    engineReport.put("current", engineFirst.current ?: JSONObject.NULL).put("next", engineFirst.next ?: JSONObject.NULL)
-                }
                 val expectedLevels = case.getJSONObject("expected")
+                val engine = engineCase.engine
+                var mismatch: String? = null
+                if (engine != null) {
+                    val reading = SkillLevelDigits(this, loc, engine).read(mode())
+                    val level = reading.inferMissing()
+                    result.put("current", level.current ?: "unread").put("next", level.next ?: "unread")
+                        .put("currentInferred", level.currentInferred).put("nextInferred", level.nextInferred)
+                    engineReport.put("current", reading.current ?: JSONObject.NULL).put("next", reading.next ?: JSONObject.NULL)
+                        .put("currentUnread", reading.currentUnread ?: JSONObject.NULL)
+                        .put("nextUnread", reading.nextUnread ?: JSONObject.NULL)
+                    for (side in listOf("current", "next")) {
+                        if (result.get(side).toString() != expectedLevels.get(side).toString()) {
+                            mismatch = (mismatch?.let { "$it, " } ?: "") + "$side ${result.get(side)}, expected ${expectedLevels.get(side)}"
+                        }
+                    }
+                }
                 val kinds = mapOf(
                     SkillLevelCrop.current(mode()) to expectedLevels.getInt("current"),
                     SkillLevelCrop.next(mode()) to expectedLevels.getInt("next"),
@@ -70,20 +65,13 @@ internal fun FixtureApi.verifySkillLevel(): JSONObject {
                         else -> error("unknown engineRequired side '$it'")
                     }
                 }.toSet()
-                val problems = engineCase.finish(
-                    kinds, required, engineReport,
-                    mapOf(
-                        SkillLevelCrop.current(mode()) to engineReport.opt("current") as? Int,
-                        SkillLevelCrop.next(mode()) to engineReport.opt("next") as? Int,
-                    ),
-                ).toMutableList()
-                for (side in listOf("current", "next")) {
-                    val read = engineReport.opt(side)
-                    if (read is Int && read != expectedLevels.getInt(side)) problems += "engine-first $side $read"
-                }
+                // The mismatch is a problem, not a throw here, so finish() still closes the engine and reports it.
+                val problems = listOfNotNull(mismatch) + engineCase.finish(kinds, required, engineReport)
                 check(problems.isEmpty()) { "skillLevel engine: ${problems.joinToString()} | $engineReport" }
                 result.put("engineCase", engineReport)
+                if (engine == null) result.put("skipped", SkillEngineCase.NOT_IN_BUILD)
             }
+            result
         }
         "notice" -> {
             // Upstream's temporary servant check: Execute in tempServantEnhancementRegion. The match and the tap point must sit inside the 16:9 button.
@@ -107,19 +95,8 @@ internal fun FixtureApi.verifySkillLevel(): JSONObject {
         }
         else -> error("unknown skillLevel view")
     }
+    if (actual.has("skipped")) return actual
     val expected = case.getJSONObject("expected")
     for (key in expected.keys()) check(actual.get(key).toString() == expected.get(key).toString()) { "skillLevel $key: $actual != $expected" }
     return actual
-}
-
-/**
- * The Tesseract baseline of these suites: an engine that is up and refuses every crop, so the readers take their own
- * Tesseract path. Without an engine the product readers end the run (issue #811), which a baseline must not do.
- */
-internal object TesseractOnlySkillEngine : io.github.fate_grand_automata.scripts.modules.SkillLevelEngine {
-    override val unavailableReason: String? = null
-    override val loadTime: kotlin.time.Duration? = null
-    override fun readSkillLevel(crop: io.github.lib_automata.Pattern, kind: SkillLevelCrop) =
-        io.github.fate_grand_automata.scripts.modules.EngineSkillLevel.unknown(
-            io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason.Blank, null)
 }

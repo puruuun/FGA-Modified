@@ -8,12 +8,14 @@ enum class SkillLevelCheckVerdict(val token: String) {
     BothUnread("both-unread"), NoDialog("no-dialog"), Locked("locked")
 }
 
+/** [unread] is set when the dialog was read and no read determined the level ([unreadLevels]). */
 data class SkillLevelCheckReport(
     val panel: String, val dialog: String, val verdict: SkillLevelCheckVerdict,
-    val reason: String, val evidence: PanelLevelEvidence? = null
+    val reason: String, val evidence: PanelLevelEvidence? = null, val unread: String? = null
 ) {
     fun line(slot: Int): String = "slot=${slot + 1} panel=$panel dialog=$dialog verdict=${verdict.token} reason=$reason" +
-        (evidence?.let { " score=${it.score} margin=${it.margin}" } ?: "")
+        (evidence?.let { " score=${it.score} margin=${it.margin}" } ?: "") +
+        (unread?.let { " unread=[$it]" } ?: "")
 }
 
 /** A second safety boundary: even an accidental call from the check flow cannot reach the device confirm tap. */
@@ -102,7 +104,8 @@ class SkillLevelCheckFlow(panel: SkillLevelPanel, private val log: (String) -> U
                 dialogLevel != null -> SkillLevelCheckVerdict.DialogOnly
                 else -> SkillLevelCheckVerdict.BothUnread
             }
-            report = report.copy(dialog = reading.dialogText, verdict = verdict, reason = "cancelled")
+            report = report.copy(dialog = reading.dialogText, verdict = verdict, reason = "cancelled",
+                unread = if (verdict == SkillLevelCheckVerdict.BothUnread) unreadLevels(panelLevel, evidence, reading) else null)
             stop = SlotStop.Reached
         } finally {
             val cause = activeStep

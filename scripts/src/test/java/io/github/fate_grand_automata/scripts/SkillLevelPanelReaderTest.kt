@@ -3,8 +3,6 @@ package io.github.fate_grand_automata.scripts
 import io.github.fate_grand_automata.scripts.modules.PanelOutlineMatcher
 import io.github.fate_grand_automata.scripts.modules.PanelAppendMatcher
 import io.github.fate_grand_automata.scripts.modules.PanelLevelEvidence
-import io.github.fate_grand_automata.scripts.modules.SkillLevelPanelReader
-import io.github.lib_automata.OcrText
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -122,19 +120,5 @@ class SkillLevelPanelReaderTest {
         assertNull(matcher.read(ByteArray(w * h) { 120 }, w, h, 1).level)
         assertNull(matcher.read(ByteArray(3), w, h, 1).level)
         assertNull(matcher.read(ByteArray(20 * h) { 120 }, 20, h, 1).level)
-    }
-
-    @Test fun `OCR keeps the denominator and rejects unsupported ranges`() {
-        assertEquals(10, SkillLevelPanelReader.parse("Lv. 10/10\n"))
-        for (s in listOf("0/10", "11/10", "5/19", "510", "5", "Lv. 5/10 extra"))
-            assertNull(SkillLevelPanelReader.parse(s), s)
-    }
-
-    @Test fun `zero confidence and conflicting confident readings never authorize a level`() {
-        assertNull(SkillLevelPanelReader.decide(List(8) { OcrText("5/10", 0) }).level)
-        val votes = List(4) { OcrText("5/10", 96) }
-        assertEquals(5, SkillLevelPanelReader.decide(votes).level)
-        assertNull(SkillLevelPanelReader.decide(votes + OcrText("9/10", 90)).level)
-        assertNull(SkillLevelPanelReader.decide(votes + OcrText("5/19", 90)).level)
     }
 }

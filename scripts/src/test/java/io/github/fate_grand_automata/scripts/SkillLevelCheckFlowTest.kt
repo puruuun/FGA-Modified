@@ -35,6 +35,26 @@ class SkillLevelCheckFlowTest {
         }
     }
 
+    @Test fun `a check with no read that determines the level lists each read's engine reason`() {
+        val refused = PanelLevelEvidence(null, false, null, 0.0, 0.0, SkillLevelPanelReader.REFUSED_PREFIX + "Blank")
+        val panel = Panel(level = null, reading = SkillLevelReading(null, null, currentUnread = "Blank", nextUnread = "LowConfidence text='9'"),
+            panelLevelEvidence = refused)
+        val logs = mutableListOf<String>()
+        val results = SkillLevelCheckFlow(panel, logs::add).runAll(SkillLevelMode.Skill)
+        val report = checkNotNull(results.first().check)
+        assertEquals(SkillLevelCheckVerdict.BothUnread, report.verdict)
+        assertEquals("panel: Blank; current: Blank; next: LowConfidence text='9'", report.unread)
+        assertTrue(report.line(0).endsWith(" unread=[panel: Blank; current: Blank; next: LowConfidence text='9']"), report.line(0))
+        assertTrue("check ${report.line(0)}" in logs)
+        assertEquals(0, panel.confirms)
+        assertEquals(3, panel.cancels)
+
+        val onePanel = Panel(level = 4, reading = SkillLevelReading(null, null, currentUnread = "Blank", nextUnread = "Blank"))
+        val panelOnly = checkNotNull(SkillLevelCheckFlow(onePanel).runAll(SkillLevelMode.Skill).first().check)
+        assertEquals(SkillLevelCheckVerdict.PanelOnly, panelOnly.verdict)
+        assertNull(panelOnly.unread)
+    }
+
     private class Panel(
         var level: Int? = 3,
         var reading: SkillLevelReading = SkillLevelReading(3, 4),

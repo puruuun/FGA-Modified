@@ -8,10 +8,14 @@ enum class SkillLevelMode(val slots: Int) {
     Append(5)
 }
 
-/** The two levels read from the confirm dialog (`Lv.current > Lv.next`). Null means not read. */
+/**
+ * The two levels read from the confirm dialog (`Lv.current > Lv.next`). Null means not read; [currentUnread] and
+ * [nextUnread] then say why (the engine's reason), and stay set when [inferMissing] fills that side.
+ */
 data class SkillLevelReading(
     val current: Int?, val next: Int?,
-    val currentInferred: Boolean = false, val nextInferred: Boolean = false
+    val currentInferred: Boolean = false, val nextInferred: Boolean = false,
+    val currentUnread: String? = null, val nextUnread: String? = null,
 ) {
     /** Fill only an unread side. Read zeroes and contradictory pairs must reach the existing guards unchanged. */
     fun inferMissing(): SkillLevelReading = when {
@@ -42,7 +46,7 @@ enum class SlotStop {
     CannotEnhance,
     /** Locked append slot, never unlocked. */
     Locked,
-    /** Neither source supplied a usable level, or the dialog contained zero. */
+    /** Neither source supplied a usable level, or the dialog showed or implied zero; [SlotResult.unread] is null only for a 0 read in the dialog. */
     Unreadable,
     /** The panel and enhancement dialog read different current levels. */
     PanelMismatch,
@@ -61,10 +65,29 @@ enum class SlotStop {
 }
 
 /**
- * [startLevel] is the first accepted level; [endLevel] the last known one (null when never read).
+ * [startLevel] is the first accepted level; [endLevel] the last known one (null when never read). [unread] is set when
+ * the slot ended [SlotStop.Unreadable] because no read determined the level or because its 0 was inferred, not read:
+ * what each read gave, the engine's reason for a read it refused.
  */
 data class SlotResult(val slot: Int, val target: Int, val startLevel: Int?, val endLevel: Int?, val stop: SlotStop,
-    val step: SkillLevelStep = SkillLevelStep.Select, val check: SkillLevelCheckReport? = null)
+    val step: SkillLevelStep = SkillLevelStep.Select, val check: SkillLevelCheckReport? = null, val unread: String? = null)
+
+/**
+ * What the panel and the two dialog sides gave when no read determined a slot's level, or when the only 0 was inferred,
+ * for the result and the log: each read's level, or why it has none (the engine's reason for a crop it refused, the
+ * matcher's for an append panel), with the value [SkillLevelReading.inferMissing] put in its place (`Blank, inferred 0`).
+ */
+fun unreadLevels(panelLevel: Int?, evidence: PanelLevelEvidence?, reading: SkillLevelReading): String {
+    val panel = panelLevel?.toString() ?: evidence?.reason?.removePrefix(SkillLevelPanelReader.REFUSED_PREFIX) ?: "unread"
+    fun side(value: Int?, inferred: Boolean, unread: String?, text: String) = when {
+        unread == null -> text
+        inferred && value != null -> "$unread, inferred $value"
+        else -> unread
+    }
+    val current = side(reading.current, reading.currentInferred, reading.currentUnread, reading.currentText)
+    val next = side(reading.next, reading.nextInferred, reading.nextUnread, reading.nextText)
+    return "panel: $panel; current: $current; next: $next"
+}
 
 /** Common progress exposed to the end-of-run dialog, including interrupted runs. */
 interface SkillLevelRun {
@@ -165,7 +188,8 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
         var start: Int? = null
         var previous: Int? = null
         var known: Int? = null
-        fun snapshot(stop: SlotStop) = SlotResult(slot, target, start, known, stop, activeStep)
+        var unread: String? = null
+        fun snapshot(stop: SlotStop) = SlotResult(slot, target, start, known, stop, activeStep, unread = unread)
         fun remember() { partial = snapshot(SlotStop.Error) }
         fun finish(stop: SlotStop): SlotResult {
             val result = snapshot(stop)
@@ -256,12 +280,24 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
                 else -> "panel"
             }
             readings(panelText, reading.dialogText, source, evidence)
-            // A visible zero remains an unlock guard even with a confident panel reading.
-            if (reading.current == 0 || reading.next == 0) return finish(closeDialog(SlotStop.Unreadable))
+            // A visible zero remains an unlock guard even with a confident panel reading. A 0 inferred from a next of 1
+            // (the current side refused) is reported with that side's reason, so the result tells it from a 0 read.
+            if (reading.current == 0 || reading.next == 0) {
+                if ((reading.current == 0 && reading.currentInferred) || (reading.next == 0 && reading.nextInferred)) {
+                    unread = unreadLevels(panelLevel, evidence, reading)
+                    line("unread $unread")
+                }
+                return finish(closeDialog(SlotStop.Unreadable))
+            }
             if (panelLevel != null && dialogLevel != null && panelLevel != dialogLevel)
                 return finish(closeDialog(SlotStop.PanelMismatch))
-            val current = dialogLevel ?: panelLevel?.takeIf { it in 1..9 }
-                ?: return finish(closeDialog(SlotStop.Unreadable))
+            // No read determined the level (each one refused by the engine or contradicting the others): this slot is
+            // not enhanced on a guess. The dialog is cancelled and the run goes on with the next slot.
+            val current = dialogLevel ?: panelLevel?.takeIf { it in 1..9 } ?: run {
+                unread = unreadLevels(panelLevel, evidence, reading)
+                line("unread $unread")
+                return finish(closeDialog(SlotStop.Unreadable))
+            }
             if (start == null) start = current
             known = current
             remember()
