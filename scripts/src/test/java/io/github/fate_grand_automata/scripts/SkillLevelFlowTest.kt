@@ -895,7 +895,21 @@ class SkillLevelFlowTest {
             SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillCurrent, 0)),
             SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 1)),
         )))
-        assertEquals(SlotStop.Unreadable, SkillLevelFlow(panel).runAll(listOf(9)).single().stop)
+        val result = SkillLevelFlow(panel).runAll(listOf(9)).single()
+        assertEquals(SlotStop.Unreadable, result.stop)
+        assertNull(result.unread)
         assertEquals(0, panel.confirms)
+    }
+
+    @Test fun `a zero inferred from a refused current is reported with the engine's reason`() {
+        val engine = skillEngine(panel = listOf(weakPanel), current = listOf(blank), next = listOf(1))
+        val panel = enginePanel(engine)
+        val logs = mutableListOf<String>()
+        val result = SkillLevelFlow(panel) { logs += it }.runAll(listOf(9)).single()
+        assertEquals(SlotStop.Unreadable, result.stop)
+        assertEquals("panel: LowConfidence text='Lv.9/10'; current: Blank, inferred 0; next: 1", result.unread)
+        assertEquals(0, panel.confirms)
+        assertEquals(1, panel.cancels)
+        assertTrue("slot=1 step=ocr unread ${result.unread}" in logs, "$logs")
     }
 }

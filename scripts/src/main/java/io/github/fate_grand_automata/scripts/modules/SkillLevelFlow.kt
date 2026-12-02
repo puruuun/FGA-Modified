@@ -46,7 +46,7 @@ enum class SlotStop {
     CannotEnhance,
     /** Locked append slot, never unlocked. */
     Locked,
-    /** Neither source supplied a usable level ([SlotResult.unread] says why), or the dialog contained zero. */
+    /** Neither source supplied a usable level, or the dialog showed or implied zero; [SlotResult.unread] is null only for a 0 read in the dialog. */
     Unreadable,
     /** The panel and enhancement dialog read different current levels. */
     PanelMismatch,
@@ -66,20 +66,27 @@ enum class SlotStop {
 
 /**
  * [startLevel] is the first accepted level; [endLevel] the last known one (null when never read). [unread] is set when
- * the slot ended [SlotStop.Unreadable] because no read determined the level: what each read gave, the engine's reason
- * for a read it refused.
+ * the slot ended [SlotStop.Unreadable] because no read determined the level or because its 0 was inferred, not read:
+ * what each read gave, the engine's reason for a read it refused.
  */
 data class SlotResult(val slot: Int, val target: Int, val startLevel: Int?, val endLevel: Int?, val stop: SlotStop,
     val step: SkillLevelStep = SkillLevelStep.Select, val check: SkillLevelCheckReport? = null, val unread: String? = null)
 
 /**
- * What the panel and the two dialog sides gave when no read determined a slot's level, for the result and the log:
- * each read's level, or why it has none (the engine's reason for a crop it refused, the matcher's for an append panel).
+ * What the panel and the two dialog sides gave when no read determined a slot's level, or when the only 0 was inferred,
+ * for the result and the log: each read's level, or why it has none (the engine's reason for a crop it refused, the
+ * matcher's for an append panel), with the value [SkillLevelReading.inferMissing] put in its place (`Blank, inferred 0`).
  */
-fun unreadLevels(panelLevel: Int?, evidence: PanelLevelEvidence?, reading: SkillLevelReading?): String {
+fun unreadLevels(panelLevel: Int?, evidence: PanelLevelEvidence?, reading: SkillLevelReading): String {
     val panel = panelLevel?.toString() ?: evidence?.reason?.removePrefix(SkillLevelPanelReader.REFUSED_PREFIX) ?: "unread"
-    if (reading == null) return "panel: $panel"
-    return "panel: $panel; current: ${reading.currentUnread ?: reading.currentText}; next: ${reading.nextUnread ?: reading.nextText}"
+    fun side(value: Int?, inferred: Boolean, unread: String?, text: String) = when {
+        unread == null -> text
+        inferred && value != null -> "$unread, inferred $value"
+        else -> unread
+    }
+    val current = side(reading.current, reading.currentInferred, reading.currentUnread, reading.currentText)
+    val next = side(reading.next, reading.nextInferred, reading.nextUnread, reading.nextText)
+    return "panel: $panel; current: $current; next: $next"
 }
 
 /** Common progress exposed to the end-of-run dialog, including interrupted runs. */
@@ -273,8 +280,15 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
                 else -> "panel"
             }
             readings(panelText, reading.dialogText, source, evidence)
-            // A visible zero remains an unlock guard even with a confident panel reading.
-            if (reading.current == 0 || reading.next == 0) return finish(closeDialog(SlotStop.Unreadable))
+            // A visible zero remains an unlock guard even with a confident panel reading. A 0 inferred from a next of 1
+            // (the current side refused) is reported with that side's reason, so the result tells it from a 0 read.
+            if (reading.current == 0 || reading.next == 0) {
+                if ((reading.current == 0 && reading.currentInferred) || (reading.next == 0 && reading.nextInferred)) {
+                    unread = unreadLevels(panelLevel, evidence, reading)
+                    line("unread $unread")
+                }
+                return finish(closeDialog(SlotStop.Unreadable))
+            }
             if (panelLevel != null && dialogLevel != null && panelLevel != dialogLevel)
                 return finish(closeDialog(SlotStop.PanelMismatch))
             // No read determined the level (each one refused by the engine or contradicting the others): this slot is

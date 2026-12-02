@@ -86,8 +86,8 @@ At exit, each slot displays `Slot N: Lv.<start> → Lv.<end> (target <target>) <
 | `max level` | Already Lv. 10 and cannot be raised further. |
 | `cannot enhance` | No confirmation dialog appeared. Materials, QP, and coins are not distinguished separately; check the game screen. |
 | `locked, skipped` | Locked Append slot. It was not unlocked. |
-| `level not read (panel: …; current: …; next: …), not enhanced further` | No read of the panel or the dialog determined the level, so the slot was not confirmed and the dialog was canceled. The parentheses give what each read gave or why it gave nothing (see "When a level cannot be read"). The other slots go on. |
-| `level not read, nothing was enhanced` | Read `0` in the dialog (unlock guard). |
+| `level not read (panel: …; current: …; next: …), not enhanced further` | No read of the panel or the dialog determined the level, so the slot was not confirmed and the dialog was canceled. The parentheses give what each read gave or why it gave nothing (see "When a level cannot be read"). The other slots go on. With `inferred 0`, as in `current: Blank, inferred 0`, the current level was not read and the next was 1, so the current was inferred as 0; the dialog may unlock the slot, so it was canceled. |
+| `the dialog showed Lv.0, canceled without enhancing (never unlocks)` | The dialog itself showed 0. It may unlock the slot, so it was canceled without confirming. |
 | `panel and dialog levels differ, canceled` | Canceled because the two readings differed. Do not auto-retry; check the actual level in-game and send the diagnostics listed below. |
 | `level did not go up, stopped` | Confirm was tapped, but the level did not increase. Check the game screen. |
 | `unexpected dialog, canceled` | Canceled because it was not an enhancement confirmation dialog. |
@@ -105,6 +105,7 @@ When the OCR engine cannot be used (model preparation or loading failed, an engi
 The skill panel's `Lv. N/10` and the dialog's current and next levels are read by the OCR engine alone (the Append panel is read separately from the digit shapes). When a digit is blurry or unclear and the engine is not sure of a read, that read is "not read", not an error: QP is never spent on a guessed level.
 
 - When the other reads determine the level, the slot goes on as before: an unread panel with a consistent dialog, one dialog side inferred as ±1 from the other, or a reliable panel level when neither dialog side was read. The panel/dialog mismatch check and the dialog `0` check are unchanged.
+- When the current level is not read and the next is 1, the current is inferred as 0 and the zero check (never unlock) cancels the slot without confirming. The exit message then shows the engine's reason and the inferred value, as in `current: Blank, inferred 0`, so it is told apart from a 0 the dialog itself showed.
 - When no read determines the level, the slot is **not confirmed**: the dialog is canceled and the run moves to the next slot. This also holds on a later round after the slot was already enhanced; confirm is not pressed again for that slot.
 - The exit message shows what each read gave or the engine's reason, for example `level not read (panel: LowConfidence text='Lv.9/10'; current: Blank; next: 5), not enhanced further`. The reasons are `Blank` (empty), `LowConfidence` (not sure enough), `Format` (not a level number), `Range` (a level that cannot be), `CropSize` (the cut area has the wrong size); `text='…'` is what the engine saw.
 - Check that slot's level in the game and run again if needed. If it keeps happening, report it with the diagnostics below.
