@@ -11,7 +11,6 @@ import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.skills
 import io.github.fate_grand_automata.scripts.models.toFieldSlot
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
-import io.github.lib_automata.OcrService
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
@@ -21,7 +20,6 @@ import kotlin.time.Duration.Companion.milliseconds
 class ServantTracker(
     api: IFgoAutomataApi,
     battleConfig: IBattleConfig,
-    ocr: OcrService?,
     chainShown: Boolean,
     npTurnsEngine: NpTurnsEngine = NoNpTurnsEngine,
     npTurnsRecorder: NpTurnsEngineRecorder = NpTurnsEngineRecorder.off(api),
@@ -30,14 +28,13 @@ class ServantTracker(
     constructor(
         api: IFgoAutomataApi,
         battleConfig: IBattleConfig,
-        ocr: OcrService,
         npTurnsEngine: NpTurnsEngine,
         npTurnsRecorder: NpTurnsEngineRecorder,
-    ) : this(api, battleConfig, ocr, ChainPriorityAvailability.SHOWN, npTurnsEngine, npTurnsRecorder)
+    ) : this(api, battleConfig, ChainPriorityAvailability.SHOWN, npTurnsEngine, npTurnsRecorder)
 
-    /** Without OCR, for tests that never read the NP type banner. */
+    /** Without an engine, for tests that never read the NP type banner. */
     constructor(api: IFgoAutomataApi, battleConfig: IBattleConfig) :
-        this(api, battleConfig, null, ChainPriorityAvailability.SHOWN)
+        this(api, battleConfig, ChainPriorityAvailability.SHOWN)
 
     private val servantQueue = mutableListOf<TeamSlot>()
     private val _deployed = mutableMapOf<FieldSlot, TeamSlot>()
@@ -55,7 +52,7 @@ class ServantTracker(
     val readsNpCardTypes: Boolean = faceCardCheck.enabled &&
         FaceCardCheckPolicy.usesChainPriority(FaceCardCheckPolicy.Input.of(battleConfig, chainShown))
 
-    private val npReader = NpCardTypeReader(api, ocr, npTurnsEngine, npTurnsRecorder)
+    private val npReader = NpCardTypeReader(api, npTurnsEngine, npTurnsRecorder)
 
     /**
      * Servants like Melusine and Ptolemaios change their NP type when they transform with their skill,
@@ -292,7 +289,7 @@ class ServantTracker(
             messages.log(
                 ScriptLog.NpCardTypeReading(
                     teamSlot, reading.type, reading.scores, prefs.npCardTypeSimilarity, "skill",
-                    turnsText = turns?.text, turns = turns?.turns
+                    turnsText = turns?.text, turns = turns?.turns, turnsUnknownReason = turns?.unknownReason
                 )
             )
             reading.type to turns?.turns

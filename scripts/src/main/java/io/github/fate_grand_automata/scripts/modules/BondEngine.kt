@@ -18,11 +18,10 @@ enum class BondCrop(val code: Int) {
 }
 
 /**
- * The Rust reader of the bond screen's crops. [BondReader] asks it first for each gain column and for the
- * level-up popup's level, and reads that crop with Tesseract exactly as before whenever it gives no value
- * (design 0026, D-1: one reader answers a crop, the two are never mixed). Every guard after the read stays: an
- * engine value is checked by the column base cross-check and the two-frame agreement like a Tesseract value. It is
- * the support-score engine's loaded model: the Rust implementation is the same object as the run's support score
+ * The Rust reader of the bond screen's crops. [BondReader] reads each gain column and the level-up popup's level
+ * with it alone (issue #811 step 3b): a crop it gives no value for is unknown. Every guard after the read stays: an
+ * engine value is checked by the column base cross-check, the level's digit-width check and the two-frame
+ * agreement. It is the support-score engine's loaded model: the Rust implementation is the same object as the run's support score
  * engine, so it loads, fails and closes with it. Builds without the engine bind [NoBondEngine].
  *
  * None of its members throws, short of errors that leave the virtual machine unusable. The first
@@ -75,8 +74,7 @@ sealed interface EngineBondField {
 }
 
 /**
- * One read. [text], the confidences, [engineTime] and [detail] are for the log only, except that [BondReader]
- * keeps [text] and [confidence] as the column's evidence for the base cross-check. [duration] is the whole call as
+ * One read. [text], the confidences, [engineTime] and [detail] are for the log only. [duration] is the whole call as
  * the caller saw it; [engineTime] is the engine's own reading time, null when the engine did not read.
  */
 data class EngineBond(

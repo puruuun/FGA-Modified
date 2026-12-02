@@ -16,8 +16,8 @@ import org.json.JSONObject
 /**
  * The NP change turns engine case of the `npType` suite: the engines come from the same `@Provides` methods Hilt
  * calls for a script run ([ScriptsModule.provideNativeReader], [ScriptsModule.provideSupportScoreEngine] with the
- * app's context, [ScriptsModule.provideNpTurnsEngine]), never from [RustSupportScoreEngine.forApp]. The case reads
- * the banner crop with the engine-first reader on [engine], which records every engine answer. [finish] then checks,
+ * app's context, [ScriptsModule.provideNpTurnsEngine]), never from [RustSupportScoreEngine.forApp]. The suite reads
+ * the banner crop with the production reader on [engine], which records every engine answer. [finish] then checks,
  * on an engine build: the flag provider matches the model the APK packages, the provider gave an engine, the engine
  * loaded and did not fail, no engine answer is a wrong number, a crop without a banner got no number from the
  * engine, and a crop marked `engineRequired` was answered by the engine itself with its turns. Without the engine in
@@ -46,12 +46,8 @@ internal class NpTurnsEngineCase(private val api: FixtureApi) : AutoCloseable {
         scoreEngine?.close()
     }
 
-    /**
-     * [expected] is the turns the banner shows, null without a banner; [required] whether the engine must answer;
-     * [answer] what the engine-first reader finally returned, which tells a refused crop that Tesseract read
-     * (`kotlin`) from one nobody read (`none`).
-     */
-    fun finish(expected: Int?, required: Boolean, report: JSONObject, answer: Int? = null): List<String> {
+    /** [expected] is the turns the banner shows, null without a banner; [required] whether the engine must answer. */
+    fun finish(expected: Int?, required: Boolean, report: JSONObject): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
         if (packaged != nativeReader) problems += "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
@@ -76,11 +72,7 @@ internal class NpTurnsEngineCase(private val api: FixtureApi) : AutoCloseable {
                     .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
                     .put("digitConfidence", read.digitConfidence?.toDouble() ?: JSONObject.NULL)
                     .put("detail", read.detail ?: JSONObject.NULL)
-                    .put("answeredBy", when {
-                        read.field.turnsOrNull != null -> "engine"
-                        answer != null -> "kotlin"
-                        else -> "none"
-                    })
+                    .put("answeredBy", if (read.field.turnsOrNull != null) "engine" else "none")
             }))
             for (read in recording.reads) {
                 val turns = read.field.turnsOrNull ?: continue
@@ -94,5 +86,10 @@ internal class NpTurnsEngineCase(private val api: FixtureApi) : AutoCloseable {
             close()
         }
         return problems
+    }
+
+    companion object {
+        const val NOT_IN_BUILD =
+            "the OCR engine is not in this build (run.py --native); NP change turns are read by the engine only (issue #811)"
     }
 }

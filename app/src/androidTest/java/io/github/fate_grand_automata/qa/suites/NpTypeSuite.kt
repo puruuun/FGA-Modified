@@ -10,15 +10,17 @@ import org.json.JSONObject
  * NP card type in the Servant details dialog and the banner's remaining-turns digit (#654), read by the same
  * reader as the battle. A case with "turns" is a banner over the NP art: no type, and that digit.
  *
- * Every card type case also reads the banner crop again with the engine-first reader on the engine the providers
- * give ([NpTurnsEngineCase]): a banner's turns must come out right, a crop without a banner must get no number
- * from the engine, and `engineRequired` makes the engine's own answer of the banner's turns required.
+ * The banner digit is read by the engine alone (issue #811 step 3b), on the engine the providers give
+ * ([NpTurnsEngineCase]). Every card type case reads the banner crop with it: a banner's turns must come out right, a
+ * crop without a banner must get no number, and `engineRequired` makes the engine's own answer of the banner's turns
+ * required. Without the engine in the build a "turns" case reports itself skipped with [NpTurnsEngineCase.NOT_IN_BUILD]
+ * (`run.py --native` turns that into a failure); the type itself is a template match and is checked on every build.
  */
 internal fun FixtureApi.verifyNpType(): JSONObject =
     if (case.optString("kind") == "portrait") verifyNpPortraits() else verifyNpCardType()
 
 private fun FixtureApi.verifyNpCardType(): JSONObject = useSameSnapIn {
-    val reader = NpCardTypeReader(this, ocr)
+    val reader = NpCardTypeReader(this)
     val reading = reader.readType(case.getDouble("similarity"))
     val expected = case.getString("type").takeIf { it.isNotEmpty() }?.let { CardTypeEnum.valueOf(it) }
     val scores = reading.scores.entries.joinToString { (type, score) -> "$type=%.3f".format(score) }
@@ -33,34 +35,31 @@ private fun FixtureApi.verifyNpCardType(): JSONObject = useSameSnapIn {
         .put("type", reading.type?.name ?: "")
         .put("scores", JSONObject(reading.scores.mapKeys { it.key.name }))
         .put("region", locations.battle.servantNpCardTypeRegion.toString())
-    if (case.has("turns")) {
-        val turns = checkNotNull(reader.readChangeTurns())
-        result.put("turnsText", turns.text).put("turns", turns.turns ?: JSONObject.NULL)
-            .put("turnsRegion", locations.battle.servantNpChangeTurnsRegion.toString())
-        check(turns.turns == case.getInt("turns")) { "Turns '${turns.text}' -> ${turns.turns}, expected ${case.getInt("turns")}" }
-    }
     val expectedTurns = if (case.has("turns")) case.getInt("turns") else null
     NpTurnsEngineCase(this).use { engineCase ->
         val engineReport = JSONObject()
         var mismatch: String? = null
-        engineCase.engine?.let { engine ->
-            val first = NpCardTypeReader(this, ocr, engine).readChangeTurns()
-            engineReport.put("turns", first?.turns ?: JSONObject.NULL)
-                .put("text", first?.text ?: JSONObject.NULL)
-                .put("answeredBy", when {
-                    first?.answeredByEngine == true -> "engine"
-                    first?.turns != null -> "kotlin"
-                    else -> "none"
-                })
-            if (expectedTurns != null && first?.turns != expectedTurns) {
-                mismatch = "engine-first turns ${first?.turns}, expected $expectedTurns"
+        val engine = engineCase.engine
+        if (engine != null) {
+            val turns = NpCardTypeReader(this, engine).readChangeTurns()
+            engineReport.put("turns", turns.turns ?: JSONObject.NULL)
+                .put("text", turns.text)
+                .put("unknownReason", turns.unknownReason ?: JSONObject.NULL)
+                .put("answeredBy", if (turns.turns != null) "engine" else "none")
+            if (expectedTurns != null) {
+                result.put("turnsText", turns.text).put("turns", turns.turns ?: JSONObject.NULL)
+                    .put("turnsRegion", locations.battle.servantNpChangeTurnsRegion.toString())
+                if (turns.turns != expectedTurns) {
+                    mismatch = "turns '${turns.text}' -> ${turns.turns} (${turns.unknownReason}), expected $expectedTurns"
+                }
             }
         }
         // The mismatch is a problem, not a throw here, so finish() still closes the engine and reports it.
         val problems = listOfNotNull(mismatch) +
-            engineCase.finish(expectedTurns, case.optBoolean("engineRequired"), engineReport, engineReport.opt("turns") as? Int)
+            engineCase.finish(expectedTurns, case.optBoolean("engineRequired"), engineReport)
         check(problems.isEmpty()) { "npType engine: ${problems.joinToString()} | $engineReport" }
         result.put("engineCase", engineReport)
+        if (engine == null && expectedTurns != null) result.put("skipped", NpTurnsEngineCase.NOT_IN_BUILD)
     }
     result
 }
@@ -71,7 +70,7 @@ private fun FixtureApi.verifyNpCardType(): JSONObject = useSameSnapIn {
  * Every score is reported, own and others, also when the case fails.
  */
 private fun FixtureApi.verifyNpPortraits(): JSONObject = useSameSnapIn {
-    val reader = NpCardTypeReader(this, ocr)
+    val reader = NpCardTypeReader(this)
     val similarity = case.getDouble("similarity")
     val faces = case.getJSONArray("faces")
     val result = JSONObject()

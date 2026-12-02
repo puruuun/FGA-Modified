@@ -8,7 +8,6 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.BattleScreenLocations
 import io.github.fate_grand_automata.scripts.locations.IScriptAreaTransforms
 import io.github.fate_grand_automata.scripts.modules.NpCardTypeReader
-import io.github.fate_grand_automata.scripts.modules.parseNpChangeTurns
 import io.github.lib_automata.Location
 import io.github.lib_automata.Match
 import io.github.lib_automata.Pattern
@@ -63,7 +62,7 @@ class NpCardTypeReaderTest {
             val score = scores.getValue(name.name)
             Match(Region(0, 0, 50, 25), score)
         }
-        return NpCardTypeReader(api, null) to crop
+        return NpCardTypeReader(api) to crop
     }
 
     @Test
@@ -80,13 +79,5 @@ class NpCardTypeReaderTest {
     fun `a banner over the art gives no type`() {
         val (reader, crop) = reader(mapOf("NpBuster" to -0.01, "NpArts" to 0.10, "NpQuick" to -0.06))
         assertThat(reader.readType(crop, 0.5).type).isNull()
-    }
-
-    @Test
-    fun `the turn counter accepts only digits`() {
-        assertThat(parseNpChangeTurns("3")).isEqualTo(3)
-        for (text in listOf("턴", "앞3", "3턴", "로", "")) {
-            assertThat(parseNpChangeTurns(text), text).isNull()
-        }
     }
 }

@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.entrypoints
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.modules.ConnectionRetry
 import io.github.fate_grand_automata.scripts.modules.GiftCountEngine
@@ -159,9 +160,14 @@ class AutoGiftBox @Inject constructor(
 
             if (gold || silver) {
                 if (gold) {
-                    val count = countReader.read(countRegion).count
+                    val reading = countReader.read(countRegion)
+                    val count = reading.count
 
-                    if (count == null || count > prefs.maxGoldEmberStackSize) {
+                    if (count == null) {
+                        // Owner, 2026-12-02 (#811): a card is never collected on a guessed count.
+                        messages.log(ScriptLog.GiftBox("gold ember card at ${gift.region.location} skipped, count unknown: ${reading.unknownReason}"))
+                        continue
+                    } else if (count > prefs.maxGoldEmberStackSize) {
                         continue
                     } else {
                         selectedGoldCards += count

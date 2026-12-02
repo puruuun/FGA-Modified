@@ -5,9 +5,8 @@ import kotlin.time.Duration
 
 /**
  * The Rust reader of a gold ember stack's count in the gift box (native/fga-sensing `readers::gift_count`).
- * [GiftCountReader] asks it first for each count crop and reads that crop with Tesseract exactly as before
- * whenever it gives no count (design 0026, D-1: one reader answers a crop, the two are never mixed). It is the
- * support-score engine's loaded model: the Rust implementation is the same object as the run's support score
+ * [GiftCountReader] reads every count crop with it alone (issue #811 step 3b): a crop it gives no count for has no
+ * count, and the gift box skips that card. It is the support-score engine's loaded model: the Rust implementation is the same object as the run's support score
  * engine, so it loads, fails and closes with it. Builds without the engine bind [NoGiftCountEngine].
  *
  * A port of its own, as the other engine readers have, so `scripts` code that reads the count depends on this

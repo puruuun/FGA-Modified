@@ -18,15 +18,6 @@ class NpCardTypeRechecksTest {
     }
 
     @Test
-    fun parsesOnlyAnUnambiguousPositiveCounter() {
-        assertEquals(1, parseNpChangeTurns(" １\n"))
-        assertEquals(12, parseNpChangeTurns("12"))
-        for (text in listOf("", "0", "-1", "+2", "I", "1 2", "1ターン", "999999999999")) {
-            assertNull(parseNpChangeTurns(text), text)
-        }
-    }
-
-    @Test
     fun countsTurnStartsAndKeepsBenchedServantsDue() {
         val checks = NpCardTypeRechecks()
         checks.schedule(TeamSlot.A, 1)

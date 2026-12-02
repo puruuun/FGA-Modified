@@ -7,8 +7,6 @@ import io.github.fate_grand_automata.scripts.modules.EngineBond
 import io.github.fate_grand_automata.scripts.modules.EngineBondField
 import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
 import io.github.lib_automata.Match
-import io.github.lib_automata.OcrService
-import io.github.lib_automata.OcrText
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.mockk.every
@@ -142,20 +140,14 @@ internal class FakeBondEngine(
     }
 }
 
-/**
- * A KR api whose bond screen shows a result frame (or the level-up popup) with fixed regions, MAX on the columns
- * in [max], and Tesseract answering [tesseract] for every gain profile and [tesseractLevel] for every level profile.
- */
+/** A KR api whose bond screen shows a result frame (or the level-up popup) with fixed regions and MAX on the columns in [max]. */
 internal class BondReaderFixture(
     val max: Set<Int> = emptySet(),
-    var tesseract: String = "+815(+590)",
-    var tesseractLevel: String = "7",
     popup: Boolean = false,
     /** The level crop's gray pixels; all dark by default, which leaves the digit-width rule undecided. */
     levelPixels: ByteArray = ByteArray(90 * 55),
 ) {
     val api = mockk<IFgoAutomataApi>(relaxed = true)
-    val ocr = mockk<OcrService>()
     val gainText = (0..4).map { Region(100 + it * 450, 976, 430, 76) }
     val gain = (0..4).map { Region(100 + it * 450, 976, 430, 92) }
     val levelRegion = Region(2000, 700, 180, 110)
@@ -165,7 +157,6 @@ internal class BondReaderFixture(
         every { it.height } returns 55
         every { it.grayPixels() } returns levelPixels
     }
-    val ocrCalls = mutableListOf<Pattern>()
 
     init {
         val resultTitle = Region(1, 1, 1, 1)
@@ -195,11 +186,6 @@ internal class BondReaderFixture(
             every { with(api) { resultTitle.findAll(any(), any()) } } returns listOf(Match(resultTitle, 0.99))
         }
         for (i in max) every { with(api) { gain[i].findAll(any(), any()) } } returns listOf(Match(gain[i], 0.99))
-        every { ocr.detectTextLine(any(), any()) } answers {
-            val pattern = firstArg<Pattern>()
-            ocrCalls += pattern
-            OcrText(if (pattern === levelCrop) tesseractLevel else tesseract, 95)
-        }
     }
 }
 

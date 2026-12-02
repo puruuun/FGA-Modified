@@ -10,8 +10,6 @@ import io.github.fate_grand_automata.scripts.modules.NpCardTypeReader
 import io.github.fate_grand_automata.scripts.modules.NpCardTypeReader.TurnsReading
 import io.github.fate_grand_automata.scripts.modules.NpTurnsEngine
 import io.github.fate_grand_automata.scripts.modules.NpTurnsEngineRecorder
-import io.github.lib_automata.OcrService
-import io.github.lib_automata.OcrText
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.mockk.every
@@ -85,11 +83,8 @@ internal class FakeTurnsEngine(answers: List<EngineNpTurns> = emptyList(), priva
     }
 }
 
-/**
- * The engine-first NP change turns read: the engine first, the existing Tesseract read exactly as before whenever
- * it gives no number, never mixed.
- */
-class NpTurnsEngineFirstTest {
+/** The NP change turns read by the engine alone (issue #811 step 3b): its number, or unknown with its reason. */
+class NpTurnsEngineOnlyTest {
     private class Recorder : IReaderDiagnostics {
         override val enabled = true
         override val runId = "run"
@@ -99,89 +94,88 @@ class NpTurnsEngineFirstTest {
         }
     }
 
-    private class Fixture(tesseract: String = "2") {
+    private class Fixture {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val region = Region(670, 764, 26, 34)
         val engineCrop = mockk<Pattern>(relaxed = true)
-        val tesseractCrop = mockk<Pattern>(relaxed = true)
-        val ocr = mockk<OcrService>()
 
         init {
             every { api.prefs.gameServer } returns GameServer.Kr
             every { api.locations.battle.servantNpChangeTurnsRegion } returns region
             every { with(api) { region.getPattern(NpCardTypeReader.ENGINE_TAG) } } returns engineCrop
-            every { with(api) { region.getPattern("NP change turns") } } returns tesseractCrop
-            every { ocr.detectTextLine(tesseractCrop, NpCardTypeReader.TURN_DIGIT_OCR) } returns OcrText(tesseract, 90)
         }
 
         fun reader(
             engine: NpTurnsEngine,
-            ocr: OcrService? = this.ocr,
             recorder: NpTurnsEngineRecorder = NpTurnsEngineRecorder.off(api),
-        ) = NpCardTypeReader(api, ocr, engine, recorder)
+        ) = NpCardTypeReader(api, engine, recorder)
+
+        /** The reader cuts no crop but the engine's: no other reader reads the banner. */
+        fun onlyEngineCrops() = verify(exactly = 0) { with(api) { any<Region>().getPattern(neq(NpCardTypeReader.ENGINE_TAG)) } }
     }
 
-    @Test fun `the engine's number is the answer and Tesseract is not asked`() {
+    @Test fun `the engine's number is the answer`() {
         val f = Fixture()
         val engine = FakeTurnsEngine(listOf(FakeTurnsEngine.turns(3)))
-        assertEquals(TurnsReading("3", 3, answeredByEngine = true), f.reader(engine).readChangeTurns())
+        assertEquals(TurnsReading("3", 3), f.reader(engine).readChangeTurns())
         assertEquals(1, engine.reads)
-        verify(exactly = 0) { f.ocr.detectTextLine(any(), any()) }
         verify(exactly = 1) { f.engineCrop.close() }
+        f.onlyEngineCrops()
     }
 
-    @Test fun `every refusal leaves the crop to Tesseract exactly as without an engine`() {
+    @Test fun `every refusal gives unknown turns with the engine's reason`() {
         for (refusal in FakeTurnsEngine.REFUSALS) {
             val f = Fixture()
-            val expected = f.reader(NoNpTurnsEngine).readChangeTurns()
-            assertEquals(TurnsReading("2", 2), expected)
-            assertEquals(expected, f.reader(FakeTurnsEngine(listOf(refusal))).readChangeTurns(), "$refusal")
-            verify(exactly = 2) { f.ocr.detectTextLine(f.tesseractCrop, NpCardTypeReader.TURN_DIGIT_OCR) }
+            val reason = (refusal.field as EngineTurnsField.Unknown).reason.name +
+                if (refusal.text.isEmpty()) "" else " text='${refusal.text}'"
+            assertEquals(TurnsReading(refusal.text, null, reason), f.reader(FakeTurnsEngine(listOf(refusal))).readChangeTurns())
+            f.onlyEngineCrops()
         }
     }
 
-    @Test fun `an unavailable engine is not asked, no crop is cut for it, and the read equals a build without it`() {
-        val f = Fixture()
-        val engine = FakeTurnsEngine(why = "this run has no engine")
-        assertEquals(f.reader(NoNpTurnsEngine).readChangeTurns(), f.reader(engine).readChangeTurns())
-        assertEquals(0, engine.reads)
-        verify(exactly = 0) { with(f.api) { any<Region>().getPattern(NpCardTypeReader.ENGINE_TAG) } }
+    @Test fun `an unavailable engine is not asked, no crop is cut, and the turns are unknown with its reason`() {
+        for (engine in listOf(NoNpTurnsEngine, FakeTurnsEngine(why = "this run has no engine"))) {
+            val f = Fixture()
+            assertEquals(TurnsReading("", null, "Unavailable: ${engine.unavailableReason}"), f.reader(engine).readChangeTurns())
+            if (engine is FakeTurnsEngine) assertEquals(0, engine.reads)
+            verify(exactly = 0) { with(f.api) { any<Region>().getPattern(any()) } }
+        }
     }
 
     @Test fun `with diagnostics on an unavailable engine is still not asked, and the record says why`() {
         val f = Fixture()
         val diagnostics = Recorder()
         val engine = FakeTurnsEngine(why = "this run has no engine")
-        val reading = f.reader(engine, recorder = NpTurnsEngineRecorder(f.api, diagnostics)).readChangeTurns()
-        assertEquals(TurnsReading("2", 2), reading)
+        val reading = f.reader(engine, NpTurnsEngineRecorder(f.api, diagnostics)).readChangeTurns()
+        assertEquals(TurnsReading("", null, "Unavailable: this run has no engine"), reading)
         assertEquals(0, engine.reads)
         val json = diagnostics.records.single().third
-        assertTrue("\"engineUnavailable\":\"this run has no engine\"" in json, json)
-        assertTrue("\"answeredBy\":\"kotlin\"" in json, json)
-        assertTrue("\"tesseract\":\"2\"" in json, json)
+        for (key in listOf("\"engineUnavailable\":\"this run has no engine\"", "\"answeredBy\":\"none\"",
+            "\"unknownReason\":\"Unavailable: this run has no engine\"")) {
+            assertTrue(key in json, "$key in $json")
+        }
+        verify(exactly = 1) { f.engineCrop.close() }
     }
 
     @Test fun `the record of an engine answer names the engine and keeps the crop`() {
         val f = Fixture()
         val diagnostics = Recorder()
-        val reader = f.reader(FakeTurnsEngine(listOf(FakeTurnsEngine.turns(4))), recorder = NpTurnsEngineRecorder(f.api, diagnostics))
+        val reader = f.reader(FakeTurnsEngine(listOf(FakeTurnsEngine.turns(4))), NpTurnsEngineRecorder(f.api, diagnostics))
         reader.readChangeTurns()
         val (name, images, json) = diagnostics.records.single()
         assertEquals("${NpTurnsEngineRecorder.DIAGNOSTIC_READER}/1-turns", name)
         assertEquals(mapOf("" to f.engineCrop), images)
-        assertTrue("\"answeredBy\":\"engine\"" in json, json)
-        assertTrue("\"tesseract\":null" in json, json)
-        assertTrue("\"value\":4" in json, json)
+        for (key in listOf("\"schema\":2", "\"reader\":\"npTurnsEngine\"", "\"answeredBy\":\"engine\"", "\"value\":4")) {
+            assertTrue(key in json, "$key in $json")
+        }
+        assertTrue("tesseract" !in json, json)
     }
 
     @Test fun `diagnostics stop at the run's limit`() {
         val f = Fixture()
         val diagnostics = Recorder()
         val n = NpTurnsEngineRecorder.MAX_DIAGNOSTIC_CANDIDATES
-        val reader = f.reader(
-            FakeTurnsEngine(List(n + 3) { FakeTurnsEngine.turns(1) }),
-            recorder = NpTurnsEngineRecorder(f.api, diagnostics),
-        )
+        val reader = f.reader(FakeTurnsEngine(List(n + 3) { FakeTurnsEngine.turns(1) }), NpTurnsEngineRecorder(f.api, diagnostics))
         repeat(n + 3) { reader.readChangeTurns() }
         assertEquals(n, diagnostics.records.size)
     }
@@ -191,35 +185,21 @@ class NpTurnsEngineFirstTest {
             val f = Fixture()
             val engine = FakeTurnsEngine(listOf(error))
             val reader = f.reader(engine)
-            assertEquals(TurnsReading("2", 2), reader.readChangeTurns(), "${error.detail}")
-            assertEquals(TurnsReading("2", 2), reader.readChangeTurns(), "${error.detail}")
+            assertEquals(TurnsReading("", null, "EngineError: ${error.detail}"), reader.readChangeTurns(), "${error.detail}")
+            val later = reader.readChangeTurns()
+            assertNull(later.turns)
+            assertTrue(later.unknownReason!!.startsWith("Unavailable: the engine failed in a read"), later.unknownReason)
             assertEquals(1, engine.reads, "${error.detail}")
         }
     }
 
-    @Test fun `a crop without gray pixels leaves only that read to Tesseract and the engine keeps reading`() {
+    @Test fun `a crop without gray pixels leaves only that read unknown and the engine keeps reading`() {
         val f = Fixture()
         val engine = FakeTurnsEngine(listOf(FakeTurnsEngine.cropError(), FakeTurnsEngine.turns(5)))
         val reader = f.reader(engine)
-        assertEquals(TurnsReading("2", 2), reader.readChangeTurns())
-        assertEquals(TurnsReading("5", 5, answeredByEngine = true), reader.readChangeTurns())
+        assertEquals(TurnsReading("", null, "EngineError: ${FakeTurnsEngine.NOT_GRAY}"), reader.readChangeTurns())
+        assertEquals(TurnsReading("5", 5), reader.readChangeTurns())
         assertEquals(2, engine.reads)
-        verify(exactly = 1) { f.ocr.detectTextLine(any(), any()) }
-    }
-
-    @Test fun `the engine and Tesseract are never mixed`() {
-        // A weak engine "3" and a Tesseract text that is no number give no turns, not the engine's 3.
-        val f = Fixture(tesseract = "턴")
-        val weak = FakeTurnsEngine.refused(EngineTurnsUnknownReason.LowConfidence, "3")
-        assertEquals(TurnsReading("턴", null), f.reader(FakeTurnsEngine(listOf(weak))).readChangeTurns())
-    }
-
-    @Test fun `without OCR the engine's number is still the answer, and a refusal gives null as before`() {
-        val f = Fixture()
-        assertEquals(TurnsReading("6", 6, answeredByEngine = true), f.reader(FakeTurnsEngine(listOf(FakeTurnsEngine.turns(6))), ocr = null).readChangeTurns())
-        val refusal = FakeTurnsEngine.REFUSALS[1]
-        assertNull(f.reader(FakeTurnsEngine(listOf(refusal)), ocr = null).readChangeTurns())
-        assertNull(f.reader(NoNpTurnsEngine, ocr = null).readChangeTurns())
     }
 
     @Test fun `the engine crop is closed when the engine throws a fatal error`() {

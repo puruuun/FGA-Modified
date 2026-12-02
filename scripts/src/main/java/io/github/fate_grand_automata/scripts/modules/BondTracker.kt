@@ -54,7 +54,11 @@ class BondTracker @Inject constructor(
         val readGains = config.trackBond && !capturing
         fun read(number: Int, only: Set<Int>? = null, settled: Map<Int, BondValue> = emptyMap()): BondFrame =
             reader.read(readGains, only, settled).also { frame ->
-                messages.log(ScriptLog.Bond("run=${state.runs} read=$number ${frame::class.simpleName}"))
+                val level = if (frame is BondFrame.LevelUp) {
+                    " level=${frame.reachedLevel ?: "unknown"} atLeastTen=${frame.atLeastTen ?: "unknown"}" +
+                        (reader.lastLevelUnknownReason?.let { " unknown: $it" } ?: "")
+                } else ""
+                messages.log(ScriptLog.Bond("run=${state.runs} read=$number ${frame::class.simpleName}$level"))
                 reader.lastColumns.forEach { column ->
                     messages.log(ScriptLog.Bond("run=${state.runs} read=$number ${column.compact()}"))
                 }
@@ -108,11 +112,11 @@ class BondTracker @Inject constructor(
                     value != BondValue.Unknown -> "agreed(reads=${checkNotNull(agreedReads[index]).joinToString(",")})"
                     !readGains -> "gain reading disabled"
                     lastReason[index] == BondReader.BLANK_REASON -> "blank in one read only"
-                    lastValue[index] == BondValue.Unknown -> "OCR consensus failed"
+                    // The last read's unknown, with the engine's reason: never a value from an earlier read.
+                    lastValue[index] == BondValue.Unknown -> "unknown: ${lastReason[index] ?: "not read"}"
                     else -> "no agreement between reads"
                 }
-                val rule = agreedRules[index]
-                    ?.takeIf { it in setOf("consensus", "majority", "majority+base", "unanimous+base", BondReader.ENGINE_REASON) }
+                val rule = agreedRules[index]?.takeIf { it == BondReader.ENGINE_REASON }
                 messages.log(ScriptLog.Bond("run=${state.runs} final c${index + 1}=$value reason=$reason rule=${rule ?: "none"}"))
             }
         }
