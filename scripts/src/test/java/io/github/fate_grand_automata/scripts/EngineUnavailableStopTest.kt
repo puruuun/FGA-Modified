@@ -310,7 +310,11 @@ class EngineUnavailableStopTest {
         assertNull(fake.unavailableReason)
     }
 
-    @Test fun `the decorator ends the run when a read answers unavailable, but not for the Korean recogniser alone`() {
+    /**
+     * Conservative path: Rust answers `Unavailable` only for the Korean recogniser, so a non-Korean `Unavailable` with the
+     * engine up is not a state the real engine gives; the decorator ends the run on it anyway.
+     */
+    @Test fun `the decorator conservatively ends the run on a non-Korean unavailable answer, but not for the Korean recogniser alone`() {
         val unavailable = io.github.fate_grand_automata.scripts.modules.EngineWeekly.unknown(EngineWeeklyUnknownReason.Unavailable, "no engine")
         val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.PanelAp to listOf(unavailable), WeeklyCrop.KrName to listOf(unavailable)))
         val engine = RunEndingWeeklyEngine(fake)

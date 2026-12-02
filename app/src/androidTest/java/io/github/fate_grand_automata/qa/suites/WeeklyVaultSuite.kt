@@ -27,7 +27,7 @@ internal fun FixtureApi.verifyWeeklyVault(): JSONObject {
         actual.put(name, score)
         check((score >= threshold) == case.getBoolean(name)) { "$name score=$score" }
     }
-    val panels = if (case.has("accepted")) WeeklyVaultReader(this, loc, ocr).read() else emptyList()
+    val panels = if (case.has("accepted")) WeeklyVaultReader(this, loc, ocr, engine = TesseractOnlyWeeklyEngine).read() else emptyList()
     actual.put("panels", JSONArray(panels.map { panel ->
         JSONObject().put("hue", panel.color?.hue).put("saturation", panel.color?.saturation).put("yellow", panel.color?.yellow)
             .put("name", panel.name).put("ap", panel.ap).put("accepted", panel.accepted).put("reason", panel.reason)
@@ -53,4 +53,17 @@ internal fun FixtureApi.verifyWeeklyVault(): JSONObject {
         check(panels.indexOfFirst { it.accepted } == case.getInt("acceptedIndex")) { actual.toString() }
     }
     return actual
+}
+
+/**
+ * The Tesseract baseline of the vault suite: an engine that is up and refuses every read, so the reader takes its own
+ * Tesseract path. Without an engine the product reader ends the run (issue #811), which a baseline must not do; the
+ * engine's own vault reads are measured by `verifyWeeklyEngineVault`.
+ */
+internal object TesseractOnlyWeeklyEngine : io.github.fate_grand_automata.scripts.modules.WeeklyEngine {
+    override val unavailableReason: String? = null
+    override val loadTime: kotlin.time.Duration? = null
+    override fun readWeekly(crop: io.github.lib_automata.Pattern, kind: io.github.fate_grand_automata.scripts.modules.WeeklyCrop) =
+        io.github.fate_grand_automata.scripts.modules.EngineWeekly.unknown(
+            io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason.Blank, null)
 }

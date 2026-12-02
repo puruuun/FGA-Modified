@@ -100,7 +100,6 @@ class ScriptManager @Inject constructor(
 
     fun releaseOcrService() = runEngines.release()
 
-    /** D-25: saves the probe's CSV below the FGA storage root, remembers the successes and builds the summary text. */
     private fun StringBuilder.appendWeeklyResults(context: Context, results: List<io.github.fate_grand_automata.scripts.weekly.StopResult>) {
         results.forEach { result ->
             val status = when (result.status) {
@@ -115,6 +114,7 @@ class ScriptManager @Inject constructor(
         }
     }
 
+    /** D-25: saves the probe's CSV below the FGA storage root, remembers the successes and builds the summary text. */
     private fun probeSummary(context: Context, reason: AutoWeeklyRoute.ExitReason.Probed): String {
         val results = reason.results
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
