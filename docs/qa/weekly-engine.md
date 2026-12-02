@@ -493,11 +493,11 @@
 
 ### APK
 
-베타 APK(`assembleBeta -PfgaDebugSigning=true`, 두 모델은 로컬 복사본, 4차 코드, `rust` 717b54b1을 병합한 뒤)를 빌드해 `apk_check.py beta` 통과(항목 9개, arm64 16 KB 정렬, crypto 프로브 없음, 점수 스캔 있음). `Jp/weekly_name_senju.png`은 APK에 없음. 같은 기준의 바뀌기 전 APK는 빌드하지 않았음(그 사이 `rust`에 선물함 판독기 #804가 들어와 2부 기록과는 비교할 수 없음). 리베이스 전 같은 변경의 빌드는 2부 기록보다 APK +14,739, arm64 라이브러리 +3,816, armeabi-v7a +2,416바이트였음.
+베타 APK(`assembleBeta -PfgaDebugSigning=true`, 두 모델은 로컬 복사본, 7차 코드, `rust` ef552d5f를 병합한 뒤; 그 사이 `rust`에서 스킬 템플릿이 빠져 APK가 줄었음)를 빌드해 `apk_check.py beta` 통과(항목 9개, arm64 16 KB 정렬, crypto 프로브 없음, 점수 스캔 있음). `Jp/weekly_name_senju.png`은 APK에 없음. 같은 기준의 바뀌기 전 APK는 빌드하지 않았음(그 사이 `rust`에 선물함 판독기 #804가 들어와 2부 기록과는 비교할 수 없음). 리베이스 전 같은 변경의 빌드는 2부 기록보다 APK +14,739, arm64 라이브러리 +3,816, armeabi-v7a +2,416바이트였음.
 
 | | 이번 |
 |---|---|
-| APK 전체 | 164,368,007 |
+| APK 전체 | 164,336,171 |
 | `lib/arm64-v8a/libfga_ffi.so` | 16,963,616 |
 | `lib/armeabi-v7a/libfga_ffi.so` | 10,334,344 |
 
