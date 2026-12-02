@@ -157,7 +157,7 @@ class AppendSupportTest {
             selector = AppendSkillSelection(api, prefs, display, reader)
             preferred = PreferredSupportSelection(prefs, api, boundsFinder, friends, servants, ces, mockk(relaxed = true), selector,
                 SupportScoreSelection(api, prefs, SupportScoreReader(api, scoreOcr)), SupportNpSelection(api, prefs, npReader),
-                NoblePhantasmSelection(api))
+                NoblePhantasmSelection(api), display)
         }
     }
 
@@ -255,7 +255,7 @@ class AppendSupportTest {
     }
 
     @Test
-    fun `empty list with the append check on is refreshed like any no match screen without touching the display`() {
+    fun `empty list with the append check on is refreshed like any no match screen without a tap`() {
         for (friendsOnly in listOf(false, true)) for (friendOnScreen in listOf(false, true)) for (top in listOf(true, false)) {
             val f = Fixture()
             f.view = SupportSkillDisplay.View.Unknown
@@ -270,7 +270,20 @@ class AppendSupportTest {
                 else if (top) SupportSelectionResult.ScrollDown else SupportSelectionResult.EarlyRefresh
             )
             assertThat(f.taps).isEqualTo(0)
-            verify(exactly = 0) { with(f.api) { f.labels.exists(any(), any(), any()) } }
+            verify(exactly = 0) { with(f.api) { any<Region>().click(any()) } }
+            verify(exactly = 0) { with(f.api) { f.button.click(any()) } }
+        }
+    }
+
+    @Test
+    fun `no card found but skill labels in append or combined display still normalizes the display first`() {
+        for ((view, taps) in listOf(SupportSkillDisplay.View.Both to 1, SupportSkillDisplay.View.Append to 2)) {
+            val f = Fixture()
+            f.view = view
+            f.withEmptyList(scrollBarAtTop = false)
+            assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.EarlyRefresh)
+            assertThat(f.taps).isEqualTo(taps)
+            assertThat(f.view).isEqualTo(SupportSkillDisplay.View.Normal)
         }
     }
 

@@ -206,12 +206,13 @@ private fun FixtureApi.verifyAppendEmptyList(bounds: List<SupportBounds>): JSONO
         if (it in listOf("getPreferredCEs", "getFriendNames", "getPreferredNoblePhantasms")) emptyList<String>()
         else ISupportPreferences::class.java.getMethod(it).invoke(base)
     }
-    val appendSelection = AppendSkillSelection(recorder, prefs, SupportSkillDisplay(recorder), skills)
+    val display = SupportSkillDisplay(recorder)
+    val appendSelection = AppendSkillSelection(recorder, prefs, display, skills)
     check(appendSelection.enabled) { "The append check must be on for this case" }
     val selection = PreferredSupportSelection(prefs, recorder, SupportBoundsFinder(recorder),
         SupportFriendChecker(recorder), ServantSelection(recorder, prefs, star, grand, skills), CESelection(recorder, prefs, star, grand),
         FriendSelection(recorder), appendSelection, SupportScoreSelection(recorder, prefs, SupportScoreReader(recorder, ocr)),
-        SupportNpSelection(recorder, prefs, SupportNpLevelReader(recorder, ocr)), NoblePhantasmSelection(recorder))
+        SupportNpSelection(recorder, prefs, SupportNpLevelReader(recorder, ocr)), NoblePhantasmSelection(recorder), display)
     val actual = selection.select()
     check(taps.isEmpty()) { "Taps on an empty list: $taps" }
     val expected = case.getString("appendEmptyList")

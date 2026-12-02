@@ -62,7 +62,7 @@ class NoblePhantasmOrderTest {
                 prefs, api, boundsFinder, mockk<SupportFriendChecker>(relaxed = true), servantSelection, ceSelection,
                 mockk<FriendSelection>(relaxed = true),
                 mockk<AppendSkillSelection>(relaxed = true).also { every { it.enabled } returns false },
-                score, npSelection, noblePhantasm
+                score, npSelection, noblePhantasm, mockk(relaxed = true)
             )
         }
     }

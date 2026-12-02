@@ -20,7 +20,8 @@ class PreferredSupportSelection @Inject constructor(
     private val appendSelection: AppendSkillSelection,
     private val scoreSelection: SupportScoreSelection,
     private val npSelection: SupportNpSelection,
-    private val noblePhantasmSelection: NoblePhantasmSelection
+    private val noblePhantasmSelection: NoblePhantasmSelection,
+    private val display: SupportSkillDisplay
 ) : SupportSelectionProvider, IFgoAutomataApi by api {
     private val servants = supportPrefs.preferredServants
     private val ces = supportPrefs.preferredCEs
@@ -72,11 +73,14 @@ class PreferredSupportSelection @Inject constructor(
     }
 
     private fun selectWithAppendSkills(screen: Int): SupportSelectionResult {
-        // An empty list has no skill labels, so its display reads as Unknown. Only a list with cards can be in
-        // append or combined display, so the display is touched only then.
-        useSameSnapIn {
-            if (boundsFinder.all().isEmpty()) noCardResult() else null
-        }?.let { return it }
+        // An empty list has no skill labels, so its display reads Unknown. With any label, or with a card, the
+        // display is normalized first. The bounds are read in a snapshot of their own because the display read is
+        // not re-entrant.
+        if (display.read() == SupportSkillDisplay.View.Unknown) {
+            useSameSnapIn {
+                if (boundsFinder.all().isEmpty()) noCardResult() else null
+            }?.let { return it }
+        }
 
         appendSelection.ensureNormal()
         val bounds = useSameSnapIn {

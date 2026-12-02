@@ -222,7 +222,7 @@ class EngineFirstSelectionTest {
             val noblePhantasms = mockk<NoblePhantasmSelection>()
             every { noblePhantasms.check(any(), any()) } returns true
             preferred = PreferredSupportSelection(prefs, api, finder, mockk(relaxed = true), servants, ces, mockk(relaxed = true), append,
-                SupportScoreSelection(api, prefs, EngineFirstSupportScoreReader(api, engine, existing)), np, noblePhantasms)
+                SupportScoreSelection(api, prefs, EngineFirstSupportScoreReader(api, engine, existing)), np, noblePhantasms, mockk(relaxed = true))
         }
 
         fun clicked(row: Int) = verify(exactly = 1) { with(api) { rows[row].region.click(any()) } }
