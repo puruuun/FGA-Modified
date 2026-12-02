@@ -66,4 +66,4 @@ internal fun initGlobalUiState() {
 /** Same production policy, with an explicit debug flag so non-debug logging is unit-testable. */
 internal fun isFgaLoggable(tag: String?, priority: Int, debug: Boolean, beta: Boolean = false): Boolean =
     if (tag in setOf(BOND_TAG, SUPPORT_CE_TAG, FACE_CARDS_TAG)) beta && priority >= Log.INFO else debug || priority > Log.INFO ||
-        (priority >= Log.INFO && tag in setOf("FGA.SupportScore", "FGA.DirectCards", FP_SELL_TAG, SKILL_LEVEL_TAG, WEEKLY_ROUTE_TAG))
+        (priority >= Log.INFO && tag in setOf(SUPPORT_SCORE_TAG, "FGA.DirectCards", FP_SELL_TAG, SKILL_LEVEL_TAG, WEEKLY_ROUTE_TAG))

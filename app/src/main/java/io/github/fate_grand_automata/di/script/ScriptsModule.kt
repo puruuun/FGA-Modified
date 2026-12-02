@@ -34,7 +34,7 @@ import io.github.fate_grand_automata.scripts.locations.ScriptAreaTransforms
 import io.github.fate_grand_automata.scripts.modules.RealSupportScreen
 import io.github.fate_grand_automata.scripts.modules.SupportScreen
 import io.github.fate_grand_automata.scripts.supportSelection.ISupportScoreReader
-import io.github.fate_grand_automata.scripts.supportSelection.EngineFirstSupportScoreReader
+import io.github.fate_grand_automata.scripts.supportSelection.EngineSupportScoreReader
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.GameAreaManager
 import io.github.lib_automata.GestureService
@@ -147,12 +147,12 @@ abstract class ScriptsModule {
     @Binds
     abstract fun bindReaderDiagnostics(diagnostics: StorageReaderDiagnostics): IReaderDiagnostics
 
-    // Design 0026, D-3: the selection reads with the engine first and falls back to the run's one
-    // scoped SupportScoreReader, which stays injectable as itself (the support score scan compares
-    // that reader, not this one, with the engine).
+    // Issue #811 step 3a: the selection reads scores with the engine alone. The Tesseract
+    // SupportScoreReader stays injectable as itself only for the owner's support score scan, which
+    // compares it with the engine.
     @ScriptScope
     @Binds
-    abstract fun bindSupportScoreReader(reader: EngineFirstSupportScoreReader): ISupportScoreReader
+    abstract fun bindSupportScoreReader(reader: EngineSupportScoreReader): ISupportScoreReader
 
     @ScriptScope
     @Binds

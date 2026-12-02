@@ -68,7 +68,9 @@ data class SupportScoreReadProfile(
 data class SupportScores(
     val classScore: Int? = null,
     val grandScore: Int? = null,
-    val display: SupportScoreDisplay = if (grandScore != null) SupportScoreDisplay.Compound else SupportScoreDisplay.Unknown
+    val display: SupportScoreDisplay = if (grandScore != null) SupportScoreDisplay.Compound else SupportScoreDisplay.Unknown,
+    /** Why the reader gave no answer for the asked conditions, for the selection's log (issue #811); null when it answered. */
+    val unknownReason: String? = null,
 )
 
 @ScriptScope

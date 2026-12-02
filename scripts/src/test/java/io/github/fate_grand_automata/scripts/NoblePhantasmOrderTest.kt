@@ -125,9 +125,9 @@ class NoblePhantasmOrderTest {
         val reader = mockk<SupportNpLevelReader>()
         every { prefs.npLevelCheck } returns true
         every { prefs.minimumNpLevel } returns 3
-        every { reader.read(any(), any(), any()) } returns 4
+        every { reader.readLevel(any(), any(), any()) } returns io.github.fate_grand_automata.scripts.supportSelection.NpLevelRead(4, null)
         val bound = SupportBounds(Region(76, 408, 2356, 428))
         assertThat(SupportNpSelection(api, prefs, reader).check(bound, 2, 5)).isEqualTo(true)
-        verify(exactly = 1) { reader.read(bound, 2, 5) }
+        verify(exactly = 1) { reader.readLevel(bound, 2, 5) }
     }
 }

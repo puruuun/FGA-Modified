@@ -62,9 +62,15 @@ sealed class ScriptLog {
     class SupportScore62(val matched: Boolean) : ScriptLog()
     class SupportScoreConditions(
         val classScore: Int?, val grandScore: Int?, val checkClass: Boolean,
-        val checkGrand: Boolean, val display: String, val matched: Boolean
+        val checkGrand: Boolean, val display: String, val matched: Boolean,
+        /** Why the engine gave no answer for this row (issue #811), null when it answered. */
+        val unknownReason: String? = null
     ) : ScriptLog()
-    class SupportNpLevel(val required: Int, val detected: Int?, val matched: Boolean) : ScriptLog()
+    class SupportNpLevel(
+        val required: Int, val detected: Int?, val matched: Boolean,
+        /** Why the engine read no level for this row (issue #811), null when it read one. */
+        val unknownReason: String? = null
+    ) : ScriptLog()
     class SupportDiagnosticsLimit(val limit: Int) : ScriptLog()
     class GrandScoreIgnored(val server: String) : ScriptLog()
     class SupportNoblePhantasm(val matched: Boolean, val bestScore: Double?) : ScriptLog()

@@ -9,6 +9,8 @@ import io.github.fate_grand_automata.scripts.diagnostics.NoReaderDiagnostics
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.locations.SupportNpLayout
+import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
+import io.github.fate_grand_automata.scripts.modules.failure
 import io.github.lib_automata.Match
 import io.github.lib_automata.OcrService
 import io.github.lib_automata.OcrText
@@ -26,11 +28,15 @@ import kotlin.math.abs
 
 /**
  * Reads a support row's NP level: finds "Lv." by template, cuts the suffix after it and reads the
- * digit. On each suffix it cuts (the fast path's, then the recovery path's) the Rust engine
- * ([SupportNpLevelEngine]) is asked first; a level from it is the answer, and whenever it gives
- * none the suffix is read with Tesseract exactly as without an engine (1 call on the fast path, 4
- * on the recovery path). An answer always comes from one reader alone (design 0026, D-1). Without
- * an engine, or once it is unavailable for the run, only Tesseract reads.
+ * digit with the Rust engine ([SupportNpLevelEngine]) alone (issue #811 step 3a; owner, 2026-12-02).
+ * The fast path's suffix is read first and, when the engine gives no level there, the recovery
+ * path's. A suffix the engine refuses leaves the row without a level ([NpLevelRead.unknownReason]
+ * says why), so the selection does not match it. An engine that cannot read (unavailable, or a read
+ * that answers [EngineNpUnknownReason.Unavailable] or [EngineNpUnknownReason.EngineError]) ends the
+ * run: [read] throws [EngineUnavailableException].
+ *
+ * [ocr] serves only the owner's NP level scan ([scan]), which compares Tesseract with the engine on
+ * the same suffixes; the selection never runs OCR.
  *
  * With diagnostics on, each [read] writes one record under [DIAGNOSTIC_READER] (see [record]).
  */
@@ -61,10 +67,10 @@ class SupportNpLevelReader @Inject constructor(
             padding = OCR_PADDING, allowedCharacters = "LlvV.0123456789"
         )
         // Recover smaller NP-name fonts and resampling differences only after the fast read fails.
-        // The lower search threshold proposes a crop; it never accepts an NP level on its own.
+        // The lower search threshold proposes a crop; it never accepts an NP level on its own: the engine reads it.
         const val RECOVERY_PREFIX_SIMILARITY = 0.75
         // KR white Lv markers have different outline sampling on the blue name panel.
-        // This only proposes a suffix; two exact, high-confidence OCR reads still decide.
+        // This only proposes a suffix; the engine's read still decides.
         const val KR_RECOVERY_PREFIX_SIMILARITY = 0.72
         const val MIN_RECOVERY_OCR_CONFIDENCE = 85
         const val MIN_RECOVERY_AGREEMENT = 2
@@ -93,6 +99,8 @@ class SupportNpLevelReader @Inject constructor(
         fun squeezedDigitWidth(templateWidth: Int, matchedWidth: Int): Int =
             (2 * SupportNpLayout.DIGIT_WIDTH * matchedWidth + templateWidth) / (2 * templateWidth)
 
+        // The Tesseract profiles, [parse] and [recoveryLevel] serve only the owner's NP level scan, which
+        // compares Tesseract with the engine; the selection reads with the engine alone (issue #811).
         val RECOVERY_OCR_OPTIONS = listOf(
             OCR_OPTIONS,
             OCR_OPTIONS.copy(threshold = RECOVERY_BRIGHT_THRESHOLD),
@@ -122,39 +130,44 @@ class SupportNpLevelReader @Inject constructor(
      * Pure read of the caller's candidate snapshot. No taps, waits or display changes. [screen]
      * and [row] only name the diagnostics record.
      */
-    fun read(bounds: SupportBounds, screen: Int = -1, row: Int = -1): Int? {
-        val trace = if (diagnostics.enabled && diagnosticCandidates < MAX_DIAGNOSTIC_CANDIDATES) Trace() else null
+    fun read(bounds: SupportBounds, screen: Int = -1, row: Int = -1): Int? = readLevel(bounds, screen, row).level
+
+    /** [read] with the reason for a row without a level, for the selection's log. */
+    fun readLevel(bounds: SupportBounds, screen: Int = -1, row: Int = -1): NpLevelRead {
+        val record = diagnostics.enabled && diagnosticCandidates < MAX_DIAGNOSTIC_CANDIDATES
+        val trace = Trace(keepCrops = record)
         val level = try {
             readTraced(bounds, trace)
+        } catch (e: EngineUnavailableException) {
+            // The record is written first and never decides the stop.
+            trace.use { if (record) record(bounds, screen, row, null, it) }
+            throw e
         } catch (e: Throwable) {
-            trace?.close()
+            trace.close()
             throw e
         }
-        trace?.use { record(bounds, screen, row, level, it) }
-        return level
+        trace.use { if (record) record(bounds, screen, row, level, it) }
+        return NpLevelRead(level, if (level == null) trace.unknownReason() else null)
     }
 
     /**
      * The owner's NP level scan (the beta and rust build types): the same read as [read], with the same
-     * finder and suffix cut, but Tesseract also reads each suffix the engine answered, so the two
+     * finder and suffix cut, but Tesseract also reads each suffix the engine was given, so the two
      * readers can be compared on the same crop. The level and [NpLevelScanRead.answeredBy] are what
-     * [read] gives; the extra reads change nothing else. Pure like [read]: no gesture, no wait.
+     * [read] gives; Tesseract's reads decide nothing. Unlike [read] it does not end the run when the
+     * engine cannot read: it records why and goes on with Tesseract's reads alone. Pure like [read]: no
+     * gesture, no wait.
      */
     override fun scan(bounds: SupportBounds): NpLevelScanRead {
-        val trace = Trace()
+        val trace = Trace(keepCrops = true)
         try {
-            val level = readTraced(bounds, trace, alsoTesseract = true)
-            val last = trace.attempts.lastOrNull()
+            val level = readTraced(bounds, trace, scan = true)
             return NpLevelScanRead(
                 found = trace.stopped != "noRecoveryMatch",
                 stopped = trace.stopped,
                 attempts = trace.attempts.map { it.toScan() },
                 level = level,
-                answeredBy = when {
-                    level == null -> "none"
-                    last?.engine?.field?.levelOrNull == level -> "engine"
-                    else -> "kotlin"
-                },
+                answeredBy = if (level == null) "none" else "engine",
                 elapsedMs = (System.nanoTime() - trace.started) / 1_000_000,
             )
         } finally {
@@ -170,7 +183,7 @@ class SupportNpLevelReader @Inject constructor(
         json = describe(),
     )
 
-    private fun readTraced(bounds: SupportBounds, trace: Trace?, alsoTesseract: Boolean = false): Int? {
+    private fun readTraced(bounds: SupportBounds, trace: Trace, scan: Boolean = false): Int? {
         val search = SupportNpLayout.nameRegion(bounds.region)
         val prefixes = prefixTemplates()
         val matches = prefixes.flatMap { template ->
@@ -180,20 +193,20 @@ class SupportNpLevelReader @Inject constructor(
         val best = matches.maxByOrNull { it.match.score }
         if (best != null) {
             if (ambiguous(matches.map { it.match }, best.match)) return trace.stop("ambiguousFast")
-            when (val read = readSuffix(search, best, listOf(OCR_OPTIONS), "fast", trace, alsoTesseract)) {
-                null -> return trace.stop("suffixCutFast")
-                is SuffixRead.Engine -> return read.level
-                is SuffixRead.Tesseract -> parse(read.results.single())?.let { return it }
+            when (val read = readSuffix(search, best, listOf(OCR_OPTIONS), "fast", trace, scan)) {
+                SuffixRead.NotCut -> return trace.stop("suffixCutFast")
+                is SuffixRead.Level -> return read.level
+                SuffixRead.NoLevel -> Unit
             }
         }
 
         val recovery = recoveryMatches(search, prefixes)
         val recoveryBest = recovery.maxByOrNull { it.match.score } ?: return trace.stop("noRecoveryMatch")
         if (ambiguous(recovery.map { it.match }, recoveryBest.match)) return trace.stop("ambiguousRecovery")
-        return when (val read = readSuffix(search, recoveryBest, RECOVERY_OCR_OPTIONS, "recovery", trace, alsoTesseract)) {
-            null -> trace.stop("suffixCutRecovery")
-            is SuffixRead.Engine -> read.level
-            is SuffixRead.Tesseract -> recoveryLevel(read.results)
+        return when (val read = readSuffix(search, recoveryBest, RECOVERY_OCR_OPTIONS, "recovery", trace, scan)) {
+            SuffixRead.NotCut -> trace.stop("suffixCutRecovery")
+            is SuffixRead.Level -> read.level
+            SuffixRead.NoLevel -> null
         }
     }
 
@@ -272,73 +285,89 @@ class SupportNpLevelReader @Inject constructor(
     }
 
     private sealed interface SuffixRead {
-        data class Engine(val level: Int) : SuffixRead
-        data class Tesseract(val results: List<OcrText>) : SuffixRead
+        /** The suffix cannot be cut whole; nothing reads it. */
+        data object NotCut : SuffixRead
+        data class Level(val level: Int) : SuffixRead
+        data object NoLevel : SuffixRead
     }
 
-    /** Null when the suffix cannot be cut whole; then neither the engine nor Tesseract is asked. */
+    /**
+     * Cuts and reads one suffix. [profiles] are Tesseract's, run only by the [scan], on every suffix it
+     * gives the engine, so the scan compares the two on the same crop.
+     */
     private fun readSuffix(
         search: Region,
         prefix: RecoveryMatch,
         profiles: List<TextLineOcrOptions>,
         path: String,
-        trace: Trace?,
-        alsoTesseract: Boolean,
-    ): SuffixRead? {
+        trace: Trace,
+        scan: Boolean,
+    ): SuffixRead {
         val suffix = SupportNpLayout.suffixRegion(prefix.match.region, prefix.digitWidth)
-        val attempt = trace?.let { Attempt(path, prefix, suffix).also { a -> it.attempts += a } }
+        val attempt = Attempt(path, prefix, suffix).also { trace.attempts += it }
         val allowed = search.copy(width = search.width + SupportNpLayout.SUFFIX_RIGHT_OVERHANG)
         if (suffix !in allowed) {
-            attempt?.cut = "outsideNameRegion"
-            return null
+            attempt.cut = "outsideNameRegion"
+            return SuffixRead.NotCut
         }
         return suffix.getPattern(SUFFIX_TAG).use { cropped ->
-            attempt?.cropSize = listOf(cropped.width, cropped.height)
+            attempt.cropSize = listOf(cropped.width, cropped.height)
             // Script coordinates are 1440p; matching patterns are 720p. A screen-edge crop
             // must not silently remove part of the number after the prefix has matched.
             if (cropped.width * 2 < suffix.width - 1 || cropped.height * 2 < suffix.height - 1) {
-                attempt?.cut = "screenEdge"
-                null
+                attempt.cut = "screenEdge"
+                SuffixRead.NotCut
             } else {
-                attempt?.crop = cropped.copy()
-                val level = askEngine(cropped, attempt)
-                if (level != null) {
-                    // Only the scan reads here too, whatever the trace is; the answer stays the engine's.
-                    if (alsoTesseract) {
-                        val results = profiles.map { options -> ocr.detectTextLine(cropped, options) }
-                        attempt?.tesseract = results
-                    }
-                    SuffixRead.Engine(level)
-                } else {
-                    val results = profiles.map { options -> ocr.detectTextLine(cropped, options) }
-                    attempt?.tesseract = results
-                    SuffixRead.Tesseract(results)
-                }
+                if (trace.keepCrops) attempt.crop = cropped.copy()
+                val level = askEngine(cropped, attempt, scan)
+                if (scan) attempt.tesseract = profiles.map { options -> ocr.detectTextLine(cropped, options) }
+                if (level != null) SuffixRead.Level(level) else SuffixRead.NoLevel
             }
         }
     }
 
     /**
-     * The engine's level for [suffix], or null when it gives none. An engine error ends the engine
-     * for the run on its side (it answers [SupportNpLevelEngine.unavailableReason] from then on),
-     * so later suffixes go straight to Tesseract.
+     * The engine's level for [suffix], or null when it refuses it. An engine that cannot read ends
+     * the run ([EngineUnavailableException]); only the [scan] records it and goes on.
      */
-    private fun askEngine(suffix: Pattern, attempt: Attempt?): Int? {
+    private fun askEngine(suffix: Pattern, attempt: Attempt, scan: Boolean): Int? {
         val why = engine.unavailableReason
         if (why != null) {
-            attempt?.engineUnavailable = why
+            attempt.engineUnavailable = why
+            if (!scan) throw EngineUnavailableException(why)
             return null
         }
         val read = engine.readNpLevel(suffix)
-        attempt?.engine = read
+        attempt.engine = read
+        read.failure()?.let { failure ->
+            if (!scan) throw EngineUnavailableException(failure)
+            return null
+        }
         return read.field.levelOrNull
     }
 
-    /** What one read went through, for the diagnostics record. Owns the crops it copied. */
-    private class Trace : AutoCloseable {
+    /**
+     * What one read went through, for the log, the diagnostics record and the scan. Copies the
+     * suffix crops only when [keepCrops], and owns the copies.
+     */
+    private class Trace(val keepCrops: Boolean) : AutoCloseable {
         val started = System.nanoTime()
         val attempts = mutableListOf<Attempt>()
         var stopped: String? = null
+
+        /**
+         * The selection log's reason for a row without a level: one `<path>=<why>` per suffix (the
+         * engine's refusal, or `outsideNameRegion` / `screenEdge` when it could not be cut), then
+         * `stopped=<where>` when the read ended without a suffix; `stopped=noRecoveryMatch` alone
+         * means no "Lv." was found.
+         */
+        fun unknownReason(): String = (attempts.map { attempt ->
+            val why = when {
+                attempt.cut != "ok" -> attempt.cut
+                else -> (attempt.engine?.field as? EngineNpField.Unknown)?.reason?.name ?: "noLevel"
+            }
+            "${attempt.path}=$why"
+        } + listOfNotNull(stopped?.let { "stopped=$it" })).joinToString(" ")
 
         override fun close() = attempts.forEach { it.crop?.close() }
     }
@@ -352,29 +381,25 @@ class SupportNpLevelReader @Inject constructor(
         var tesseract: List<OcrText>? = null
     }
 
-    private fun Trace?.stop(why: String): Int? {
-        this?.stopped = why
+    private fun Trace.stop(why: String): Int? {
+        stopped = why
         return null
     }
 
     /**
      * One record per read: where the row is, each suffix that was cut (the path, the "Lv." match
      * with its template, squeeze width or uniform scale, the suffix region and whether it could be
-     * cut, the engine's answer or why it was not asked, the Tesseract reads if they ran), where the
-     * read stopped without a suffix, which reader answered and the level. The suffix crops are saved
-     * beside it as `<stem>-fast.png` and `<stem>-recovery.png`.
+     * cut, the engine's answer or why it was not asked), where the read stopped without a suffix,
+     * the level and, without one, the log's reason. The suffix crops are saved beside it as
+     * `<stem>-fast.png` and `<stem>-recovery.png`. A read that ends the run is recorded too, with
+     * `stopsRun` true and the engine's reason in its attempt.
      */
     private fun record(bounds: SupportBounds, screen: Int, row: Int, level: Int?, trace: Trace) {
         val elapsedMs = (System.nanoTime() - trace.started) / 1_000_000
-        val last = trace.attempts.lastOrNull()
-        val answeredBy = when {
-            level == null -> "none"
-            last?.engine?.field?.levelOrNull == level && last.tesseract == null -> "engine"
-            else -> "kotlin"
-        }
+        val stopsRun = trace.attempts.any { it.engineUnavailable != null || it.engine?.failure() != null }
         val json = DiagnosticJson.write(linkedMapOf(
-            "schema" to 1,
-            "reader" to "supportNpLevelEngineFirst",
+            "schema" to 2,
+            "reader" to "supportNpLevelEngine",
             "server" to prefs.gameServer.simple,
             "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
             "run" to diagnostics.runId,
@@ -383,8 +408,10 @@ class SupportNpLevelReader @Inject constructor(
             "rowY1440" to bounds.region.y,
             "attempts" to trace.attempts.map { it.describe() },
             "stopped" to trace.stopped,
-            "answeredBy" to answeredBy,
+            "stopsRun" to stopsRun,
+            "answeredBy" to if (level == null) "none" else "engine",
             "level" to level,
+            "unknownReason" to if (level == null && !stopsRun) trace.unknownReason() else null,
             "engineLoadMs" to engine.loadTime?.inWholeMilliseconds,
             "elapsedMs" to elapsedMs,
         ))
@@ -433,3 +460,6 @@ class SupportNpLevelReader @Inject constructor(
         "tesseract" to tesseract?.map { linkedMapOf("text" to it.text, "confidence" to it.confidence) },
     )
 }
+
+/** One row's NP level as [SupportNpLevelReader.readLevel] read it; [unknownReason] is set exactly when [level] is null. */
+data class NpLevelRead(val level: Int?, val unknownReason: String?)

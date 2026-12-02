@@ -87,6 +87,8 @@ class AutoBattle @Inject constructor(
         data object SupportSelectionManual : ExitReason()
         data object SupportSelectionPreferredNotSet : ExitReason()
         data object SupportSkillDisplayFailed : ExitReason()
+        /** The OCR engine cannot read the preferred support conditions (issue #811); [reason] is the engine's own text. */
+        class SupportEngineUnavailable(val reason: String) : ExitReason()
         data object QuestItemSettingFailed : ExitReason()
         class BondMax(val positions: List<Int>) : ExitReason()
         class DirectCardsUnavailable(val sequence: String) : ExitReason()
@@ -169,6 +171,8 @@ class AutoBattle @Inject constructor(
 
     private fun runLoop(selectedQuest: Boolean = false): Nothing {
         try {
+            // Before the first tap: the score and NP level conditions need the OCR engine (issue #811).
+            support.requireEngine()
             capture?.start()
             if (selectedQuest) { battle.resetState(); capture?.beginBattle(); afterSelectingQuest() }
             loop()
@@ -312,6 +316,10 @@ class AutoBattle @Inject constructor(
         turnLimitRetreat.onQuestListSeen()
 
         battle.resetState()
+
+        // After the finished run is counted and its normal end (run limit, stop after this run) is decided, before
+        // the quest tap, which can open the AP refill: a run whose engine was lost spends nothing more (issue #811).
+        support.requireEngine()
 
         capture?.beginBattle()
 
@@ -470,6 +478,10 @@ class AutoBattle @Inject constructor(
 
         // Pressing Continue option after completing a quest, resetting the state as would occur in "Menu" function
         battle.resetState()
+
+        // After the finished run is counted and its normal end is decided, before the mission popup taps and
+        // Continue, which can open the AP refill: a run whose engine was lost spends nothing more (issue #811).
+        support.requireEngine()
 
         capture?.beginBattle()
 

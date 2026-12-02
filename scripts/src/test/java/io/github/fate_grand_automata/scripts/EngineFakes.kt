@@ -67,7 +67,10 @@ object EngineAnswers {
         EngineScore.unknown(EngineUnknownReason.Unavailable, detail)
 }
 
-/** An engine whose availability and answers a test scripts; it counts what the reader asks. */
+/**
+ * An engine whose availability and answers a test scripts; it counts what the reader asks. As the real engine, an
+ * engine error ends it for the run, except the one a crop without gray pixels gives, which is that crop's own.
+ */
 class FakeSupportScoreEngine(
     var reason: String? = null,
     override val loadTime: Duration? = 120.milliseconds,
@@ -86,6 +89,15 @@ class FakeSupportScoreEngine(
         reads += field
         // The real engine answers a read after a failed load or a close the same way.
         reason?.let { return EngineAnswers.unavailable(it) }
-        return answer(field)
+        return answer(field).also {
+            if (it.classScore == EngineField.Unknown(EngineUnknownReason.EngineError) && it.detail != NOT_GRAY) {
+                reason = "the engine failed in a read and is not used again in this run: ${it.detail}"
+            }
+        }
+    }
+
+    companion object {
+        /** RustSupportScoreEngine's detail for a field whose pattern has no gray pixels. */
+        const val NOT_GRAY = "the score field is not a grayscale image"
     }
 }

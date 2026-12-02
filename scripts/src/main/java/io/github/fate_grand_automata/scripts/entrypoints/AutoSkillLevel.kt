@@ -7,6 +7,7 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.SkillLevelLocations
 import io.github.fate_grand_automata.scripts.modules.ConnectionRetry
 import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
+import io.github.fate_grand_automata.scripts.modules.throwIfStopped
 import io.github.fate_grand_automata.scripts.modules.NoSkillLevelEngine
 import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
 import io.github.fate_grand_automata.scripts.modules.SkillLevelDevice
@@ -73,15 +74,21 @@ abstract class SkillLevelScript(
             log("stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${e.step.token} reason=${e.reason.logName}")
             throw e
         } catch (e: EngineUnavailableException) {
+            // A stop pressed while the engine loaded is the user's stop, not the engine's failure.
+            if (exitManager.isExitRequested) throw aborted()
             log("stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=EngineUnavailable detail=${e.reason}")
             throw ExitException(ExitReason.EngineUnavailable(e.reason, flow?.results.orEmpty()), mode, flow?.activeStep ?: SkillLevelStep.Select)
         } catch (e: ScriptAbortException) {
-            log("stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=Abort")
-            throw ExitException(ExitReason.Abort(flow?.results.orEmpty()), mode, flow?.activeStep ?: SkillLevelStep.Select)
+            throw aborted()
         } catch (e: Exception) {
             log("stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=Unexpected error=${e.message}")
             throw ExitException(ExitReason.Unexpected(e, flow?.results.orEmpty()), mode, flow?.activeStep ?: SkillLevelStep.Select)
         }
+    }
+
+    private fun aborted(): ExitException {
+        log("stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=Abort")
+        return ExitException(ExitReason.Abort(flow?.results.orEmpty()), mode, flow?.activeStep ?: SkillLevelStep.Select)
     }
 
     /** Best scores of the screen checks, so a "wrong screen" report can be diagnosed from the log alone. */
@@ -102,6 +109,7 @@ abstract class SkillLevelScript(
         if (!selected) return logScores(ExitReason.NoServantSelected)
         // Every tap from here on can lead to a confirm that spends QP on a level this engine reads.
         engine.unavailableReason?.let { reason ->
+            exitManager.throwIfStopped()
             log("engine unavailable detail=$reason")
             return ExitReason.EngineUnavailable(reason)
         }

@@ -4,6 +4,7 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
+import io.github.fate_grand_automata.scripts.modules.throwIfStopped
 import io.github.fate_grand_automata.scripts.modules.NoWeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.WeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver
@@ -80,9 +81,15 @@ class AutoWeeklyRoute @Inject constructor(
             machine.interrupt("user stopped")
         } catch (e: EngineUnavailableException) {
             driver.abortDiagnostic()
-            log("stop reason=EngineUnavailable detail=${e.reason}")
-            machine.interrupt("OCR engine unavailable")
-            engineLost = e
+            // A stop pressed while the engine loaded is the user's stop, not the engine's failure.
+            if (exitManager.isExitRequested) {
+                userStopped = true
+                machine.interrupt("user stopped")
+            } else {
+                log("stop reason=EngineUnavailable detail=${e.reason}")
+                machine.interrupt("OCR engine unavailable")
+                engineLost = e
+            }
         } catch (e: Exception) {
             driver.abortDiagnostic()
             log("stop reason=navigationError detail=${e.message}")
@@ -109,10 +116,12 @@ class AutoWeeklyRoute @Inject constructor(
      */
     private fun requireEngine() {
         val reason = engine.unavailableReason ?: return
-        log("stop reason=EngineUnavailable detail=$reason")
         driver.abortDiagnostic()
         driver.close()
         session.run = null
+        // A stop pressed while the engine loaded is the user's stop: it ends silently, as a stop before the route did.
+        exitManager.throwIfStopped()
+        log("stop reason=EngineUnavailable detail=$reason")
         throw ExitException(ExitReason.EngineUnavailable(reason))
     }
 
@@ -140,9 +149,15 @@ class AutoWeeklyRoute @Inject constructor(
             machine.interrupt("user stopped")
         } catch (e: EngineUnavailableException) {
             driver.abortDiagnostic()
-            log("stop reason=EngineUnavailable detail=${e.reason}")
-            machine.interrupt("OCR engine unavailable")
-            engineLost = e
+            // A stop pressed while the engine loaded is the user's stop, not the engine's failure.
+            if (exitManager.isExitRequested) {
+                userStopped = true
+                machine.interrupt("user stopped")
+            } else {
+                log("stop reason=EngineUnavailable detail=${e.reason}")
+                machine.interrupt("OCR engine unavailable")
+                engineLost = e
+            }
         } catch (e: Exception) {
             driver.abortDiagnostic()
             log("stop reason=navigationError detail=${e.message}")

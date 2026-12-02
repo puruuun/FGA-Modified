@@ -44,7 +44,7 @@ class SupportScoreSelection @Inject constructor(
         val matched = matches(scores, checkClass, checkGrand)
         messages.log(ScriptLog.SupportScoreConditions(
             scores.classScore, scores.grandScore, checkClass, checkGrand,
-            scores.display.name, matched
+            scores.display.name, matched, scores.unknownReason
         ))
         return matched
     }

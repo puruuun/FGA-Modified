@@ -20,9 +20,10 @@ import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
 /**
  * Owner decision (issue #568, kept by design 0026): users of the public app see nothing of the
  * Rust engine, no setting, text or mode. A build that packages the engine ([BuildConfig.NATIVE_READER]:
- * the beta, the stable build made with -Pfga.native=true, and the rust build type) gives the support selection the real engine, which falls
- * back to the existing reader without a word when it cannot load. Every other build gets
- * [NoSupportScoreEngine], and [create] (the only path to `System.loadLibrary`) is never called there.
+ * the beta, the stable build made with -Pfga.native=true, and the rust build type) gives the support selection the real engine.
+ * When it cannot load, a run whose score or NP level condition needs it stops with the engine's reason (issue #811), and the
+ * other readers use their existing reader. Every other build gets [NoSupportScoreEngine], and [create] (the only path to
+ * `System.loadLibrary`) is never called there.
  */
 fun supportScoreEngineFor(nativeReader: Boolean, create: () -> SupportScoreEngine): SupportScoreEngine =
     if (nativeReader) create() else NoSupportScoreEngine

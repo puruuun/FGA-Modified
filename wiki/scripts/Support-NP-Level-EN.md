@@ -23,11 +23,16 @@ Score +62 and NP level checks run before Append Skill checks.
 ## Recognition method
 
 - Uses the existing support row finder to locate a candidate, then searches for `Lv.` inside the NP name region without fixing the horizontal coordinate of the number.
-- Crops only the detected `Lv.` and digit, and reads it using the existing Tesseract engine and bundled English data. The NP-level OCR config is separate from the Gift Box OCR config.
-- If the initial read succeeds, it is used immediately. Only on failure does FGA search for the reference `Lv.` template across multiple sizes and re-read using preprocessing with different scale factors and brightness thresholds.
-- Retry recovery only passes if two or more high-confidence readings agree on the same level. If another level is also read with high confidence, the location is ambiguous, or the digit is clipped, the candidate is rejected.
-- The confirmed `Lv.1`–`Lv.5` is compared against the configured minimum level. If it remains uncertain, FGA moves on to the next support.
+- Crops only the detected `Lv.` and digit, and reads it with the app's OCR engine.
+- If the engine confirms a level, it is used. Only when it does not does FGA search for the reference `Lv.` template again across several sizes and horizontally squeezed widths, and read the digit at that place with the engine once more.
+- An ambiguous place or a clipped digit is not read. The confirmed `Lv.1`–`Lv.5` is compared against the configured minimum level; if no level is confirmed, the support does not meet the condition and FGA moves on to the next one. It is not read again another way.
 
 Existing KR and English reference images are used, and the JP server uses the English defaults.
+
+## When the OCR engine cannot be used
+
+When the NP level check is on and the OCR engine cannot be used (a build without the engine, the model could not be prepared or loaded, an engine error), FGA stops before it enters a quest and shows an "OCR engine could not be used" message with the reason. It checks at the start of the script and before every tap on the quest list or Continue (the taps that can open the AP refill and spend an apple), so nothing is spent. If the engine is lost during a battle, it stops with the same message before the next quest is entered. If the engine is lost while a support is being chosen, or answers a read with an error, it stops at that row with the same message. It then chooses no support and does not refresh the list, scroll or switch to the fallback mode. The engine is needed only when the selection mode is Preferred, or the fallback is Preferred and the mode can fall back (Manual never does). With the check off the engine is not needed.
+
+In the log, every row without a level ends its `Support NP: …` line with `unknown: …` and the reason: `fast=…`/`recovery=…` say why the engine refused the first read and the re-search read (or `screenEdge`/`outsideNameRegion`: the digit was cut off), `stopped=…` where the read stopped (`noRecoveryMatch`: no `Lv.` found, `ambiguous…`: the place was ambiguous).
 
 To have the support list itself show only matching supports while log collection runs, see [Support list filter](Support-List-Filter-EN.md).

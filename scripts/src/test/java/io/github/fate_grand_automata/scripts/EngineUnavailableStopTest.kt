@@ -50,7 +50,8 @@ class EngineUnavailableStopTest {
         val loc = mockk<SkillLevelLocations>(relaxed = true)
         val screens = mockk<SkillLevelScreens>(relaxed = true)
         val panelReader = mockk<SkillLevelPanelReader>()
-        val script = object : SkillLevelScript(mockk<ExitManager>(), api, loc, screens, mockk<SkillLevelDigits>(relaxed = true), panelReader, mode, engine) {}
+        val exitManager = ExitManager()
+        val script = object : SkillLevelScript(exitManager, api, loc, screens, mockk<SkillLevelDigits>(relaxed = true), panelReader, mode, engine) {}
 
         init {
             every { api.prefs.gameServer } returns GameServer.Kr
@@ -73,6 +74,22 @@ class EngineUnavailableStopTest {
             verify(exactly = 0) { with(run.api) { any<Location>().click(any()) } }
             verify(exactly = 0) { run.screens.unlockButtonVisible() }
         }
+    }
+
+    private val stopped = "the run was stopped before the engine loaded; nothing was loaded"
+
+    @Test fun `a stop pressed while the engine loaded ends the level-up as the user's stop`() {
+        val run = SkillRun(FakeSkillEngine(why = stopped))
+        run.exitManager.exit()
+        assertIs<SkillLevelScript.ExitReason.Abort>(run.exit().reason)
+        verify(exactly = 0) { with(run.api) { any<Location>().click(any()) } }
+
+        val lostOnRead = SkillRun(FakeSkillEngine())
+        every { lostOnRead.panelReader.read(any(), any()) } answers {
+            lostOnRead.exitManager.exit()
+            throw EngineUnavailableException(stopped)
+        }
+        assertIs<SkillLevelScript.ExitReason.Abort>(lostOnRead.exit().reason)
     }
 
     @Test fun `append level-up does not start with an unavailable engine either`() {
@@ -198,7 +215,8 @@ class EngineUnavailableStopTest {
         val session = object : IWeeklyRouteSession {
             override var run: WeeklyRouteRun? = WeeklyRouteRun("JP", items, emptyList(), emptyMap(), File("unused")).copy(probe = probe)
         }
-        val script = AutoWeeklyRoute(mockk<ExitManager>(), api, session, driver, battle, RunEndingWeeklyEngine(engine))
+        val exitManager = ExitManager()
+        val script = AutoWeeklyRoute(exitManager, api, session, driver, battle, RunEndingWeeklyEngine(engine))
 
         init {
             every { config.limitRuns } answers { limit }
@@ -225,6 +243,16 @@ class EngineUnavailableStopTest {
             verify(exactly = 0) { route.driver.openList(any()) }
             verify(exactly = 0) { route.driver.openSpot(any()) }
             verify(exactly = 0) { route.driver.battle(any(), any()) }
+            assertNull(route.session.run)
+        }
+    }
+
+    @Test fun `a stop pressed while the engine loaded ends the route as the user's stop, silently`() {
+        for (probe in listOf(false, true)) {
+            val route = Route(FakeWeeklyEngine(why = stopped), items(), probe = probe)
+            route.exitManager.exit()
+            assertFailsWith<io.github.lib_automata.ScriptAbortException> { route.script.script() }
+            verify(exactly = 0) { route.driver.openList(any()) }
             assertNull(route.session.run)
         }
     }
@@ -262,6 +290,43 @@ class EngineUnavailableStopTest {
         val route = Route(FakeWeeklyEngine(), items(), probe = true)
         every { route.driver.probeSpot(any()) } throws EngineUnavailableException(lost)
         assertIs<AutoWeeklyRoute.ExitReason.EngineUnavailable>(route.exit())
+    }
+
+    private val koreanStopped = "the run was stopped before the Korean recogniser loaded; nothing was loaded"
+
+    /** The route's log lines, from here on. */
+    private fun Route.routeLog(): List<String> {
+        val lines = mutableListOf<String>()
+        val messages = mockk<IScriptMessages>(relaxed = true)
+        every { messages.log(any()) } answers { (firstArg<ScriptLog>() as? ScriptLog.WeeklyRoute)?.let { lines += it.message } }
+        every { api.messages } returns messages
+        return lines
+    }
+
+    @Test fun `a stop during the Korean recogniser's load in the middle of the route is the user's stop`() {
+        val route = Route(FakeWeeklyEngine(), items())
+        val log = route.routeLog()
+        every { route.driver.openSpot(any()) } answers {
+            route.exitManager.exit()
+            throw EngineUnavailableException(koreanStopped)
+        }
+        val reason = assertIs<AutoWeeklyRoute.ExitReason.Finished>(route.exit())
+        assertTrue(reason.userStopped)
+        assertTrue(log.none { "EngineUnavailable" in it }, log.toString())
+        verify(exactly = 0) { route.driver.battle(any(), any()) }
+        assertNull(route.session.run)
+    }
+
+    @Test fun `a stop during the Korean recogniser's load in the middle of the probe is the user's stop`() {
+        val route = Route(FakeWeeklyEngine(), items(), probe = true)
+        val log = route.routeLog()
+        every { route.driver.probeSpot(any()) } answers {
+            route.exitManager.exit()
+            throw EngineUnavailableException(koreanStopped)
+        }
+        val reason = assertIs<AutoWeeklyRoute.ExitReason.Probed>(route.exit())
+        assertTrue(reason.userStopped)
+        assertTrue(log.none { "EngineUnavailable" in it }, log.toString())
     }
 
     @Test fun `any other failure of the route is still a navigation error that ends it with its results`() {

@@ -1,11 +1,32 @@
 package io.github.fate_grand_automata.scripts.modules
 
+import io.github.lib_automata.ExitManager
+import io.github.lib_automata.ScriptAbortException
+
+import io.github.fate_grand_automata.scripts.supportSelection.EngineField
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
+import io.github.fate_grand_automata.scripts.supportSelection.EngineScore
+import io.github.fate_grand_automata.scripts.supportSelection.EngineUnknownReason
+
 /**
  * The OCR engine cannot be used and the feature that is running spends something (QP, AP) on what it reads. The run
  * must end before its next tap instead of reading with a lesser reader or skipping the read (issue #811). It is
  * deliberately not caught by the flows' own error handling, which treats a failure as a stop of one slot or one quest.
  */
 class EngineUnavailableException(val reason: String) : RuntimeException("OCR engine unavailable: $reason")
+
+/**
+ * A stop pressed while the engine loads leaves it unavailable for the run with its own "stopped" reason, so the next
+ * engine check sees an unavailable engine. That is the user's stop, not the engine's failure: it ends the run as a
+ * stop ([ScriptAbortException]), silently as before the engine checks. [ExitManager.isExitRequested] tells the two apart
+ * without reading the reason's text, and does not wait while the run is paused. Call it where an unavailable engine is
+ * about to end a run.
+ */
+fun ExitManager.throwIfStopped() {
+    if (isExitRequested) throw ScriptAbortException()
+}
 
 /**
  * What a required read of a spending feature (skill level, weekly route) answered when it gave the reader no value
@@ -51,4 +72,24 @@ class RunEndingWeeklyEngine(val engine: WeeklyEngine) : WeeklyEngine by engine {
         read.failure(kind, engine.unavailableReason)?.let { throw EngineUnavailableException(it) }
         return read
     }
+}
+
+/**
+ * As [EngineSkillLevel.failure], for a support score: either field [EngineUnknownReason.Unavailable] or
+ * [EngineUnknownReason.EngineError]. The support selection reads scores with the engine only, so such an answer ends
+ * the run before a support is chosen (issue #811 step 3a).
+ */
+internal fun EngineScore.failure(): String? {
+    val failed = listOf(classScore, grandScore).any {
+        it == EngineField.Unknown(EngineUnknownReason.Unavailable) || it == EngineField.Unknown(EngineUnknownReason.EngineError)
+    }
+    return if (failed) detail ?: "the support score engine could not read" else null
+}
+
+/** As [EngineSkillLevel.failure], for a support NP level. */
+internal fun EngineNpLevel.failure(): String? {
+    val field = field
+    if (field !is EngineNpField.Unknown) return null
+    if (field.reason != EngineNpUnknownReason.Unavailable && field.reason != EngineNpUnknownReason.EngineError) return null
+    return detail ?: "the NP level engine could not read"
 }

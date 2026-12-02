@@ -7,11 +7,12 @@ import io.github.lib_automata.Pattern
 import kotlin.time.Duration
 
 /**
- * The Rust reader of one support score field (issue #568). The support selection asks it first
- * through [EngineFirstSupportScoreReader] and falls back to [SupportScoreReader] (design 0026, D-1),
- * and the owner's support score scan compares the two. Builds without the engine bind
- * [NoSupportScoreEngine], so they read with [SupportScoreReader] alone. Like [ISupportScoreReader]
- * it says what it read and keeps its thresholds to itself (design 0025, D-3).
+ * The Rust reader of one support score field (issue #568). The support selection reads scores with
+ * it alone through [EngineSupportScoreReader] (issue #811 step 3a), and the owner's support score
+ * scan compares it with the Tesseract [SupportScoreReader]. Builds without the engine bind
+ * [NoSupportScoreEngine]: there a score condition stops the run before a support is chosen
+ * ([SupportEngineCheck]). Like [ISupportScoreReader] it says what it read and keeps its thresholds
+ * to itself (design 0025, D-3).
  *
  * None of its members throws, short of errors that leave the virtual machine unusable: an engine
  * that is missing, failed to load or answered something unexpected reads every field as unknown
@@ -70,10 +71,10 @@ object SupportScoreEngineField {
      * a flat band, not a textured one. So a field is refused by its position when the band, at its
      * lowest measured top, can reach a row the recogniser reads: bounds.y above 1056. It is not
      * refused for touching the band at all (bounds.y above 1048), because the third row of every
-     * first screen of a list lies at 1050 to 1066 and would then always go to the existing reader.
-     * A refused row is read by the existing reader like any row the engine does not answer; the
-     * selection reads it again with the engine once a swipe has moved it up (not in a list of three
-     * supports or fewer, or with no swipes).
+     * first screen of a list lies at 1050 to 1066 and would then never be read.
+     * A refused row is not matched, like any row the engine does not answer; the selection reads it
+     * with the engine once a swipe has moved it up (not in a list of three supports or fewer, or
+     * with no swipes).
      */
     fun coveredByBottomBand(bounds: SupportBounds): Boolean =
         recognisedEndY(bounds) > SupportScreenLocations.BOTTOM_BAND_TOP_Y

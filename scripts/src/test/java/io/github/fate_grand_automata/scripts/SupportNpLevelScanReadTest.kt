@@ -32,8 +32,10 @@ import kotlin.time.Duration.Companion.microseconds
 
 /**
  * [SupportNpLevelReader.scan], the reader seam of the owner's NP level scan: the same finder, suffix
- * cut and selection as [SupportNpLevelReader.read], with Tesseract also reading each suffix the
- * engine answered. The fake engine answers only what the Rust engine can answer.
+ * cut and engine read as [SupportNpLevelReader.read], with Tesseract also reading each suffix the
+ * engine was given. The level is the engine's alone (issue #811 step 3a); unlike the selection's
+ * read the scan goes on when the engine cannot read. The fake engine answers only what the Rust
+ * engine can answer.
  */
 class SupportNpLevelScanReadTest {
     private class FakeEngine(answers: List<EngineNpLevel> = emptyList(), private var why: String? = null) : SupportNpLevelEngine {
@@ -157,37 +159,44 @@ class SupportNpLevelScanReadTest {
     }
 
     @Test
-    fun `an engine refusal leaves the answer to Tesseract and records the refusal`() {
-        val f = Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.Format, "Lo.1"))))
+    fun `an engine refusal is no answer and Tesseract's reads are recorded beside it`() {
+        val f = Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.Format, "Lo.1"), refused(EngineNpUnknownReason.Format, "Lo.1"))))
+        f.fastTesseractFails(recovery = 5)
         val read = f.reader.scan(f.bounds)
-        assertThat(read.level).isEqualTo(5)
-        assertThat(read.answeredBy).isEqualTo("kotlin")
+        assertThat(read.level).isNull()
+        assertThat(read.answeredBy).isEqualTo("none")
         assertThat(read.agreement).isEqualTo(NpAgreement.TesseractOnly)
-        val engineJson = read.attempts.single().json["engine"] as Map<*, *>
+        assertThat(read.attempts.map { it.path }).containsExactly("fast", "recovery")
+        val engineJson = read.attempts.first().json["engine"] as Map<*, *>
         assertThat(engineJson["reason"]).isEqualTo("Format")
         assertThat(engineJson["text"]).isEqualTo("Lo.1")
+        assertThat(read.attempts[1].tesseractLevel).isEqualTo(5)
     }
 
     @Test
-    fun `an engine error ends the engine for the run and Tesseract answers this and the next row`() {
+    fun `an engine error ends the engine for the run, and the scan records it and goes on`() {
         val f = Fixture(FakeEngine(listOf(engineError())))
+        f.fastTesseractFails(recovery = 5)
         val first = f.reader.scan(f.bounds)
-        assertThat(first.level).isEqualTo(5)
-        assertThat(first.answeredBy).isEqualTo("kotlin")
+        assertThat(first.level).isNull()
+        assertThat(first.answeredBy).isEqualTo("none")
         assertThat(first.agreement).isEqualTo(NpAgreement.TesseractOnly)
+        assertThat((first.attempts[0].json["engine"] as Map<*, *>)["reason"]).isEqualTo("EngineError")
+        assertThat(first.attempts[1].json["engineUnavailable"] != null).isTrue()
         val second = f.reader.scan(f.bounds)
-        assertThat(second.answeredBy).isEqualTo("kotlin")
-        assertThat(second.attempts.single().json["engineUnavailable"] != null).isTrue()
+        assertThat(second.answeredBy).isEqualTo("none")
+        assertThat(second.attempts.first().json["engineUnavailable"] != null).isTrue()
     }
 
     @Test
-    fun `an unavailable engine is recorded and Tesseract alone reads`() {
+    fun `an unavailable engine is recorded and the scan goes on with Tesseract's reads alone`() {
         val f = Fixture()
+        f.fastTesseractFails(recovery = 5)
         val read = f.reader.scan(f.bounds)
-        assertThat(read.level).isEqualTo(5)
-        assertThat(read.answeredBy).isEqualTo("kotlin")
+        assertThat(read.level).isNull()
+        assertThat(read.answeredBy).isEqualTo("none")
         assertThat(read.agreement).isEqualTo(NpAgreement.TesseractOnly)
-        assertThat(read.attempts.single().json["engineUnavailable"] != null).isTrue()
+        assertThat(read.attempts.all { it.json["engineUnavailable"] != null }).isTrue()
     }
 
     @Test
@@ -232,8 +241,10 @@ class SupportNpLevelScanReadTest {
     fun `the scan gives the level and reader the selection would use`() {
         val scenarios = listOf<(IReaderDiagnostics?) -> Fixture>(
             { d -> Fixture(FakeEngine(listOf(level(2))), diagnostics = d) },
-            { d -> Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.Range, "Lv.6"))), diagnostics = d) },
-            { d -> Fixture(diagnostics = d) },
+            { d ->
+                Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.Range, "Lv.6"), refused(EngineNpUnknownReason.Range, "Lv.6"))), diagnostics = d)
+                    .also { it.fastTesseractFails(5) }
+            },
             { d ->
                 Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.LowConfidence, "Lv.5"), level(3))), diagnostics = d)
                     .also { it.fastTesseractFails(3) }
@@ -252,6 +263,13 @@ class SupportNpLevelScanReadTest {
             assertThat(scanned.level).isEqualTo(selected)
             assertThat(scanned.answeredBy).isEqualTo(answeredBy.find(recorder.jsons.single())!!.groupValues[1])
         }
+    }
+
+    @Test
+    fun `the selection read never asks Tesseract, also where the scan would`() {
+        val f = Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.LowConfidence, "Lv.5"), refused(EngineNpUnknownReason.Blank, ""))))
+        assertThat(f.reader.read(f.bounds)).isNull()
+        verify(exactly = 0) { f.ocr.detectTextLine(any(), any()) }
     }
 
     @Test

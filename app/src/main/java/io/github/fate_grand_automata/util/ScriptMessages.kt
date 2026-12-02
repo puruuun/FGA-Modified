@@ -32,6 +32,16 @@ const val BOND_TAG = "Bond"
 const val FACE_CARDS_TAG = "FaceCards"
 const val SUPPORT_CE_TAG = "FGA.SupportCe"
 
+/** The support score and NP level condition lines, INFO in every build ([isFgaLoggable]); unknown rows carry their reason (issue #811). */
+const val SUPPORT_SCORE_TAG = "FGA.SupportScore"
+
+/** The NP level condition line; shares [SUPPORT_SCORE_TAG] so its reason reaches beta and release logs. */
+internal fun logSupportNpLevel(item: ScriptLog.SupportNpLevel) = Timber.tag(SUPPORT_SCORE_TAG).i(
+    "Support NP: %s, minimum: %d, matched: %s%s",
+    item.detected ?: "unreadable", item.required, item.matched,
+    item.unknownReason?.let { ", unknown: $it" } ?: ""
+)
+
 @ServiceScoped
 class ScriptMessages @Inject constructor(
     service: Service,
@@ -102,17 +112,17 @@ class ScriptMessages @Inject constructor(
             is ScriptLog.MaxAppendSkills -> Timber.d("Append skills: %s", item.required.zip(item.detected)
                 .joinToString("/") { (required, detected) -> if (!required) "x" else if (detected) "10" else "f" })
             is ScriptLog.SupportScore62 -> Timber.d("Support score +62: %s", item.matched)
-            is ScriptLog.SupportScoreConditions -> Timber.tag("FGA.SupportScore").i(
-                "Support Class/Grand: %s/%s, required: %s/%s, display: %s, matched: %s",
+            is ScriptLog.SupportScoreConditions -> Timber.tag(SUPPORT_SCORE_TAG).i(
+                "Support Class/Grand: %s/%s, required: %s/%s, display: %s, matched: %s%s",
                 item.classScore ?: "unknown", item.grandScore ?: "unknown",
-                item.checkClass, item.checkGrand, item.display, item.matched
+                item.checkClass, item.checkGrand, item.display, item.matched,
+                item.unknownReason?.let { ", unknown: $it" } ?: ""
             )
-            is ScriptLog.SupportNpLevel -> Timber.d("Support NP: %s, minimum: %d, matched: %s",
-                item.detected ?: "unreadable", item.required, item.matched)
+            is ScriptLog.SupportNpLevel -> logSupportNpLevel(item)
             is ScriptLog.SupportNoblePhantasm -> Timber.tag("FGA.SupportNp").i(
                 "NP name best score: %s, matched: %s", item.bestScore ?: "none", item.matched
             )
-            is ScriptLog.GrandScoreIgnored -> Timber.tag("FGA.SupportScore").i(
+            is ScriptLog.GrandScoreIgnored -> Timber.tag(SUPPORT_SCORE_TAG).i(
                 "Grand score is not shown on %s servers, so the +16 condition is ignored", item.server
             )
             is ScriptLog.SupportDiagnosticsLimit -> Timber.tag("FGA.Diagnostics").w(
