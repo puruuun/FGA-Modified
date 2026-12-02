@@ -33,6 +33,18 @@ class Support @Inject constructor(
         }
     }
 
+    /**
+     * The same stop before a quest is entered: the battle script asks it before its first tap and before each tap
+     * that enters a quest (the quest list, Continue), since either can open the AP refill and spend an apple, so a
+     * run with an engine that cannot be used spends nothing (planner, 2026-12-02). [selectSupport] keeps its own
+     * check as the last line.
+     */
+    fun requireEngine() {
+        engineCheck.runUnavailableReason()?.let {
+            throw AutoBattle.BattleExitException(AutoBattle.ExitReason.SupportEngineUnavailable(it))
+        }
+    }
+
     private fun select(selectionMode: SupportSelectionModeEnum) {
         if (!loop.select(provider(selectionMode))) {
             if (!loop.select(provider(supportPrefs.fallbackTo))) {

@@ -418,7 +418,7 @@
     <string name="skill_maker_direct_np">서번트 %1$d 보구</string>
     <string name="direct_cards_unavailable">고정 공격 %1$s에 필요한 카드를 확인하지 못했습니다. 카드는 선택하지 않았습니다. 현재 카드와 전열 서번트를 확인해 주세요.</string>
     <string name="support_skill_display_failed">서포트 스킬 표시를 확인하지 못했습니다. 일반 스킬 표시로 돌린 뒤 다시 실행해 주세요.</string>
-    <string name="support_engine_unavailable">OCR 엔진을 사용할 수 없어 서포트 점수와 보구 레벨 조건을 읽지 못하므로, 서포트를 고르기 전에 정지했습니다. 이유: %1$s</string>
+    <string name="support_engine_unavailable">OCR 엔진을 사용할 수 없어 서포트 점수와 보구 레벨 조건을 읽지 못하므로, 퀘스트에 들어가거나 서포트를 고르기 전에 정지했습니다. 이유: %1$s</string>
     <string name="p_more_options">"더 많은 옵션"</string>
     <string name="p_not_set">"설정 안함"</string>
     <string name="p_rearrange_cards">"카드 재배열"</string>

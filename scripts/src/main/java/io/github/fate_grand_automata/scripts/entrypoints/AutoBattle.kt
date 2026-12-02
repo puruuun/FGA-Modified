@@ -171,6 +171,8 @@ class AutoBattle @Inject constructor(
 
     private fun runLoop(selectedQuest: Boolean = false): Nothing {
         try {
+            // Before the first tap: the score and NP level conditions need the OCR engine (issue #811).
+            support.requireEngine()
             capture?.start()
             if (selectedQuest) { battle.resetState(); capture?.beginBattle(); afterSelectingQuest() }
             loop()
@@ -309,6 +311,8 @@ class AutoBattle @Inject constructor(
      */
     private fun menu() {
         if (routeQuest) throw BattleExitException(ExitReason.StopAfterThisRun)
+        // The quest tap can open the AP refill: a run whose engine was lost spends nothing more (issue #811).
+        support.requireEngine()
         // In case the repeat loop breaks and we end up in menu (like withdrawing from quests)
         isContinuing = false
         turnLimitRetreat.onQuestListSeen()
@@ -465,6 +469,8 @@ class AutoBattle @Inject constructor(
     private fun isRepeatScreen() = findRepeatButton() != null
 
     private fun repeatQuest() {
+        // Continue can open the AP refill: a run whose engine was lost spends nothing more (issue #811).
+        support.requireEngine()
         bonds.finishResult()
         // Needed to show we don't need to enter the "StartQuest" function
         isContinuing = true

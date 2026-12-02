@@ -17,7 +17,12 @@ class AutoBattleFlowTest {
     private class Fixture(server: GameServer = GameServer.Kr) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val state = BattleState()
-        val support = spyk(Support(mockk(), mockk(), mockk(relaxed = true), mockk(relaxed = true)))
+        // The support conditions and their engines (issue #811); by default the preferred mode with no condition on.
+        val supportPrefs = mockk<io.github.fate_grand_automata.scripts.prefs.ISupportPreferences>(relaxed = true)
+        val scoreEngine = FakeSupportScoreEngine { EngineAnswers.compound(62, 16) }
+        val npEngine = FakeNpEngine(otherwise = NpAnswers.level(5))
+        val support = spyk(Support(mockk(), mockk(), supportPrefs,
+            io.github.fate_grand_automata.scripts.supportSelection.SupportEngineCheck(api, supportPrefs, scoreEngine, npEngine)))
         val refill = mockk<Refill>(relaxed = true)
         val party = mockk<PartySelection>(relaxed = true)
         val items = mockk<QuestItems>(relaxed = true)
@@ -47,6 +52,11 @@ class AutoBattleFlowTest {
         val entry: AutoBattle
 
         init {
+            every { supportPrefs.selectionMode } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Preferred
+            every { supportPrefs.fallbackTo } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Manual
+            every { supportPrefs.score62Check } returns false
+            every { supportPrefs.grandScore16Check } returns false
+            every { supportPrefs.npLevelCheck } returns false
             every { api.prefs.gameServer } returns server
             every { api.prefs.boostItemSelectionMode } answers { boostMode }
             every { api.prefs.missionPopupClear } answers { missionPopupClear }
@@ -272,5 +282,104 @@ class AutoBattleFlowTest {
             ),
             f.trace,
         )
+    }
+
+    // ---- issue #811: the OCR engine is checked before anything can be spent
+
+    private val notLoaded = "UnsatisfiedLinkError: libfga_ffi.so did not load"
+    private val lost = "the engine failed in a read and is not used again in this run: panic: boom"
+
+    private fun Fixture.conditions(class62: Boolean = false, grand16: Boolean = false, npLevel: Boolean = false) {
+        every { supportPrefs.score62Check } returns class62
+        every { supportPrefs.grandScore16Check } returns grand16
+        every { supportPrefs.npLevelCheck } returns npLevel
+    }
+
+    @Test fun `with a score or NP level condition and no engine the battle script taps and refills nothing`() {
+        val cases = listOf<Pair<GameServer, Fixture.() -> Unit>>(
+            GameServer.Kr to { conditions(class62 = true) },
+            GameServer.Jp.Original to { conditions(grand16 = true) },
+            GameServer.Kr to { conditions(npLevel = true) },
+        )
+        for ((server, setUp) in cases) for (start in listOf("menu", "repeat")) {
+            val f = Fixture(server).apply { setUp(); screen = start; repeatVisible = true }
+            f.scoreEngine.reason = notLoaded
+            f.npEngine.why = notLoaded
+            val stop = assertIs<AutoBattle.ExitReason.SupportEngineUnavailable>(f.run().reason)
+            assertEquals(notLoaded, stop.reason)
+            assertEquals(emptyList(), f.trace.filter { it != "find:repeat" })
+            verify(exactly = 0) { with(f.api) { any<Location>().click(any()) } }
+            verify(exactly = 0) { with(f.api) { any<Region>().click(any()) } }
+            verify(exactly = 0) { f.refill.refill() }
+        }
+    }
+
+    @Test fun `the start check comes before any tap on any screen, the weekly route's selected quest included`() {
+        // A dialog to close is a tap the quest checks would not see.
+        val dialog = Fixture().apply { conditions(class62 = true); screen = "dialog" }
+        dialog.scoreEngine.reason = notLoaded
+        assertIs<AutoBattle.ExitReason.SupportEngineUnavailable>(dialog.run().reason)
+        assertEquals(emptyList(), dialog.trace)
+        // The weekly route tapped its panel itself; the refill after it must not run.
+        val route = Fixture().apply { conditions(npLevel = true) }
+        route.npEngine.why = notLoaded
+        val exit = assertFailsWith<AutoBattle.ExitException> { route.entry.runSelectedQuest() }
+        assertIs<AutoBattle.ExitReason.SupportEngineUnavailable>(exit.reason)
+        verify(exactly = 0) { route.refill.refill() }
+        assertEquals(emptyList(), route.trace)
+    }
+
+    @Test fun `an engine lost during a run stops the next run before its quest tap and refill`() {
+        val f = Fixture().apply { conditions(class62 = true); screen = "menu" }
+        // Run N enters its quest and refills; during it the engine fails a read and ends itself for the run.
+        var refills = 0
+        every { f.refill.refill() } answers {
+            if (++refills > 1) throw AutoBattle.BattleExitException(AutoBattle.ExitReason.Abort)
+            f.scoreEngine.reason = lost; f.screen = "menu"
+        }
+        val stop = assertIs<AutoBattle.ExitReason.SupportEngineUnavailable>(f.run().reason)
+        assertEquals(lost, stop.reason)
+        assertEquals(listOf("quest:0", "wait:2.5s"), f.trace.filter { it != "wait:500ms" })
+        verify(exactly = 1) { f.refill.refill() }
+    }
+
+    @Test fun `an engine lost during a run stops the next Continue before its tap and refill`() {
+        val f = Fixture().apply { conditions(npLevel = true); screen = "repeat"; repeatVisible = true }
+        var refills = 0
+        every { f.refill.refill() } answers {
+            if (++refills > 1) throw AutoBattle.BattleExitException(AutoBattle.ExitReason.Abort)
+            f.npEngine.why = lost
+        }
+        val stop = assertIs<AutoBattle.ExitReason.SupportEngineUnavailable>(f.run().reason)
+        assertEquals(lost, stop.reason)
+        assertEquals(1, f.trace.count { it == "click:repeat" })
+        verify(exactly = 1) { f.refill.refill() }
+    }
+
+    @Test fun `without a condition, or without the preferred mode, no engine is asked`() {
+        val noCondition = Fixture().apply { screen = "menu" }
+        noCondition.scoreEngine.reason = notLoaded
+        assertEquals(AutoBattle.ExitReason.Abort, noCondition.run().reason)
+        assertEquals("quest:0", noCondition.trace.first())
+        assertEquals(0, noCondition.scoreEngine.reasonAsks)
+
+        val firstMode = Fixture().apply { conditions(class62 = true, npLevel = true); screen = "menu" }
+        every { firstMode.supportPrefs.selectionMode } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.First
+        firstMode.scoreEngine.reason = notLoaded
+        firstMode.npEngine.why = notLoaded
+        assertEquals(AutoBattle.ExitReason.Abort, firstMode.run().reason)
+        assertEquals("quest:0", firstMode.trace.first())
+        assertEquals(0, firstMode.scoreEngine.reasonAsks)
+
+        val krGrand = Fixture(GameServer.Kr).apply { conditions(grand16 = true); screen = "menu" }
+        krGrand.scoreEngine.reason = notLoaded
+        assertEquals(AutoBattle.ExitReason.Abort, krGrand.run().reason)
+        assertEquals(0, krGrand.scoreEngine.reasonAsks)
+    }
+
+    @Test fun `an available engine lets the run go on as before`() {
+        val f = Fixture().apply { conditions(class62 = true, npLevel = true); screen = "menu" }
+        assertEquals(AutoBattle.ExitReason.Abort, f.run().reason)
+        assertEquals("quest:0", f.trace.first())
     }
 }

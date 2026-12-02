@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.scripts.supportSelection
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
+import io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum
 import io.github.fate_grand_automata.scripts.prefs.ISupportPreferences
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
@@ -30,4 +31,13 @@ class SupportEngineCheck @Inject constructor(
         if (supportPrefs.npLevelCheck) npLevelEngine.unavailableReason?.let { return it }
         return null
     }
+
+    /**
+     * As [unavailableReason], for a run whose support selection can use the preferred mode (its mode or its
+     * fallback); null without asking any engine otherwise, since the conditions are read only there.
+     */
+    fun runUnavailableReason(): String? =
+        if (supportPrefs.selectionMode == SupportSelectionModeEnum.Preferred || supportPrefs.fallbackTo == SupportSelectionModeEnum.Preferred) {
+            unavailableReason()
+        } else null
 }

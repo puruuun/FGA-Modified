@@ -181,7 +181,7 @@ Skills"</string>
     <string name="p_np_min_level">Minimum NP level</string>
     <string name="p_np_min_level_entry">Lv.%1$d or higher</string>
     <string name="support_skill_display_failed">Could not confirm the support skill display. Restore the normal skill display and retry.</string>
-    <string name="support_engine_unavailable">The OCR engine could not be used, so the support score and NP level conditions cannot be read. Stopped before choosing a support. Reason: %1$s</string>
+    <string name="support_engine_unavailable">The OCR engine could not be used, so the support score and NP level conditions cannot be read. Stopped before a quest was entered or a support was chosen. Reason: %1$s</string>
     <string name="p_game_server">"Game Server"</string>
     <string name="p_game_server_auto_detect">"Auto-detect"</string>
     <string name="p_spam_summary">"Danger mode requires Auto-targeting"</string>
