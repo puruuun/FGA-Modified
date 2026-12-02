@@ -75,7 +75,7 @@ impl Crop {
         match self {
             Crop::PanelAp => (50, 38),
             Crop::VaultAp => (35, 30),
-            Crop::Name | Crop::KrName => (347, 30),
+            Crop::Name | Crop::KrName => (320, 30),
             Crop::Spot | Crop::KrSpot => (350, 32),
         }
     }

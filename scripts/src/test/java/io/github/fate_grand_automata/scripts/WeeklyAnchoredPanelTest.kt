@@ -11,7 +11,7 @@ class WeeklyAnchoredPanelTest {
     @Test fun `original and shifted emblems move AP name and tap together`() {
         val a = QuestPanelAnchor(Location(1304, 310))
         assertEquals(Region(1638, 410, 100, 76), a.ap)
-        assertEquals(Region(1556, 272, 694, 60), a.name)
+        assertEquals(Region(1556, 272, 640, 60), a.name)
         assertEquals(Location(1760, 384), a.tap)
         val b = QuestPanelAnchor(Location(1304, 286))
         assertEquals(a.ap + Location(0, -24), b.ap)

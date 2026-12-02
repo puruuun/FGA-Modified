@@ -159,7 +159,7 @@ class WeeklyEngineFirstTest {
             every { it.crop(any()) } returns it
         }
         val apCrop = crop("ap", 50, 38)
-        val nameCrop = crop("name", 347, 30)
+        val nameCrop = crop("name", 320, 30)
         val spotCrop = crop("spot", 350, 32)
         val ocrCalls = mutableListOf<Pattern>()
 

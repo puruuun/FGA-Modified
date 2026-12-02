@@ -519,8 +519,9 @@ object QuestPanelMatch {
      * on its own, and over all of a way's positions together (the products of own and rival, the rivals summed over
      * the ways the neighbour could have been read). Owner decision (2026-12-02): the clearly higher-scoring entry
      * wins, own at least nine times its rival bound; the real captures are the pass criterion (梟の村 at 0.940 and the
-     * KR ribbon <쥐라 at 0.936 are taken). A one-edit neighbour's character as the second candidate at 0.10 or more,
-     * with at most 0.01 left, still falls below it (docs/qa/weekly-engine.md, issue #803).
+     * KR ribbon <쥐라 at 0.936 are taken). A share of exactly 0.90 is taken: a one-edit neighbour's character as the
+     * second candidate at 0.10 with nothing left (0.90 / 0.10) passes, at 0.10 with 0.01 left (0.89 / 0.10 / 0.01) or
+     * more it does not (docs/qa/weekly-engine.md, issue #803).
      */
     const val ENGINE_SEPARATING_MIN_SHARE = 0.90f
 

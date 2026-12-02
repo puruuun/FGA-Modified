@@ -37,8 +37,16 @@ class QuestPanelLocations @Inject constructor(transforms: IScriptAreaTransforms)
     /** Digits of "AP 5" only, the "AP" letters are left of this region. Up to two digits. */
     val apDigits = panel(Region(-922, 410, 100, 76))
 
-    /** Quest name band, up to the recommended-level column. */
-    val name = panel(Region(-1004, 272, 694, 60))
+    /**
+     * Quest name band, stopping short of the recommended-level column ("推奨 Lv." / "추천 Lv.") right of the name.
+     * Measured on every real capture (JP and KR, 16:9 to 21:9, 56 panels, normalized as the app does), from the band's
+     * left edge: the column starts at 700 px on device captures and at 678 px at the least (three owner PC
+     * screenshots); the names' right ink edge is at most 336 px, and the longest names at used spots come to about
+     * 580 px by their glyph widths. At 640 the band ends 38 px before the nearest column and about 60 px after the
+     * longest name. Owner decision (2026-12-03, PR #812): at 694 the band took in the column's "L" on those
+     * screenshots, read as a trailing `Li`.
+     */
+    val name = panel(Region(-1004, 272, 640, 60))
 }
 
 /** Offsets from the matched Free Quest template's top-left, in 1440p script coordinates.
@@ -47,7 +55,8 @@ class QuestPanelLocations @Inject constructor(transforms: IScriptAreaTransforms)
  */
 data class QuestPanelAnchor(val mark: io.github.lib_automata.Location) {
     val ap = Region(mark.x + 334, mark.y + 100, 100, 76)
-    val name = Region(mark.x + 252, mark.y - 38, 694, 60)
+    /** The same quest name band as [QuestPanelLocations.name], 640 wide to stay clear of the recommended-level column. */
+    val name = Region(mark.x + 252, mark.y - 38, 640, 60)
     val tap = mark + io.github.lib_automata.Location(456, 74)
     /** Name/progress area, well left of the reward/info buttons. Finger moves down 100px at 720p, never a tap. */
     val resetLane = Region(mark.x + 600, mark.y - 40, 100, 220)

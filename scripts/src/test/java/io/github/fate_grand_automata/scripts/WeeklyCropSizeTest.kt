@@ -24,6 +24,19 @@ class WeeklyCropSizeTest {
 
     private fun name(crop: WeeklyCrop) = crop.name.replace(Regex("([a-z])([A-Z])"), "$1_$2").lowercase()
 
+    private val transforms = object : IScriptAreaTransforms {
+        override val scriptArea = Region(0, 0, 2560, 1440)
+        override val isWide = false
+        override val gameServer: GameServer = GameServer.Jp.Original
+        override val canLongSwipe = false
+        override fun Location.xFromCenter() = this + Location(scriptArea.center.x, 0)
+        override fun Region.xFromCenter() = this + Location(scriptArea.center.x, 0)
+        override fun Location.xFromRight() = this + Location(scriptArea.right, 0)
+        override fun Region.xFromRight() = this + Location(scriptArea.right, 0)
+        override fun Location.yFromBottom() = this + Location(0, scriptArea.bottom)
+        override fun Region.yFromBottom() = this + Location(0, scriptArea.bottom)
+    }
+
     @Test fun `every crop kind is in the table, with a one pixel slack`() {
         assertThat(table().keys).isEqualTo(WeeklyCrop.entries.map(::name).toSet() + "slack")
         assertThat(table().getValue("slack")).isEqualTo(listOf(1))
@@ -32,18 +45,7 @@ class WeeklyCropSizeTest {
     @Test fun `the regions the app cuts are the table's sizes`() {
         val table = table()
         val anchor = QuestPanelAnchor(Location(1300, 300))
-        val spot = QuestPanelLocations(object : IScriptAreaTransforms {
-            override val scriptArea = Region(0, 0, 2560, 1440)
-            override val isWide = false
-            override val gameServer: GameServer = GameServer.Jp.Original
-            override val canLongSwipe = false
-            override fun Location.xFromCenter() = this + Location(scriptArea.center.x, 0)
-            override fun Region.xFromCenter() = this + Location(scriptArea.center.x, 0)
-            override fun Location.xFromRight() = this + Location(scriptArea.right, 0)
-            override fun Region.xFromRight() = this + Location(scriptArea.right, 0)
-            override fun Location.yFromBottom() = this + Location(0, scriptArea.bottom)
-            override fun Region.yFromBottom() = this + Location(0, scriptArea.bottom)
-        }).enlargedSpotName
+        val spot = QuestPanelLocations(transforms).enlargedSpotName
         val regions = listOf(
             WeeklyCrop.PanelAp to anchor.ap,
             WeeklyCrop.VaultAp to WeeklyVaultAnchor(Location(400, 400)).ap,
@@ -57,5 +59,12 @@ class WeeklyCropSizeTest {
         for ((crop, region) in regions) {
             assertThat(listOf(region.width / 2, region.height / 2), "$crop").isEqualTo(table.getValue(name(crop)))
         }
+    }
+
+    @Test fun `the slot name band is the anchored one's size`() {
+        // Both stop short of the recommended-level column (PR #812, owner decision 2026-12-03).
+        val slot = QuestPanelLocations(transforms).name
+        val anchored = QuestPanelAnchor(Location(1300, 300)).name
+        assertThat(listOf(slot.width, slot.height)).isEqualTo(listOf(anchored.width, anchored.height))
     }
 }
