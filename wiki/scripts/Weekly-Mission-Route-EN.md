@@ -75,6 +75,8 @@ If not on the main screen, nothing is tapped and you are prompted to start from 
 adb -s 127.0.0.1:5555 logcat -s WeeklyRoute
 ```
 
+When the OCR engine cannot be used (model preparation or loading failed, an engine error), the route spends AP on what it reads, so it does not start and shows an "OCR engine could not be used" message with the reason. A vault-only route is the same. If the engine is lost during the route, it stops at the next read with the same message, and nothing more is tapped.
+
 ## Navigation Probe Mode (Beta Only)
 
 A **beta-only** mode for testing whether quests across all chapter maps can be found in-game without spending AP (hidden in Stable builds, which also omit diagnostic files).

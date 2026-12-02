@@ -125,6 +125,14 @@ internal class FakeSkillEngine(
     }
 }
 
+/** An engine that is up and reads nothing: every crop is refused as blank, so the reader falls to its own path. */
+internal object RefusingSkillEngine : SkillLevelEngine {
+    override val unavailableReason: String? = null
+    override val loadTime: Duration? = null
+    override fun readSkillLevel(crop: Pattern, kind: SkillLevelCrop): EngineSkillLevel =
+        FakeSkillEngine.refused(EngineSkillUnknownReason.Blank, "")
+}
+
 /** A KR skill-mode api and locations whose regions are fixed, with snapshots that just run their block. */
 internal class SkillReaderFixture {
     val api = mockk<IFgoAutomataApi>(relaxed = true)

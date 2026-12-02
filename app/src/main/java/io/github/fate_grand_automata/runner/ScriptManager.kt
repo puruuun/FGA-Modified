@@ -367,6 +367,10 @@ class ScriptManager @Inject constructor(
                     SkillLevelScript.ExitReason.WrongScreen -> context.getString(R.string.skill_level_wrong_screen)
                     SkillLevelScript.ExitReason.UnsupportedServer -> context.getString(R.string.skill_level_unsupported_server)
                     SkillLevelScript.ExitReason.NothingSelected -> context.getString(R.string.skill_level_nothing_selected)
+                    is SkillLevelScript.ExitReason.EngineUnavailable ->
+                        context.getString(R.string.skill_level_engine_unavailable, reason.reason) + "\n" +
+                            skillLevelSummary(context, reason.results)
+
                     is SkillLevelScript.ExitReason.Abort ->
                         context.getString(R.string.skill_level_aborted) + "\n" + skillLevelSummary(context, reason.results)
 
@@ -387,6 +391,7 @@ class ScriptManager @Inject constructor(
                 val msg = when (val reason = e.reason) {
                     AutoWeeklyRoute.ExitReason.NoRoute -> context.getString(R.string.weekly_route_stop_no_route)
                     AutoWeeklyRoute.ExitReason.NotOnMainScreen -> context.getString(R.string.weekly_route_stop_not_main)
+                    is AutoWeeklyRoute.ExitReason.EngineUnavailable -> context.getString(R.string.weekly_route_stop_engine_unavailable, reason.reason)
                     is AutoWeeklyRoute.ExitReason.Probed -> probeSummary(context, reason)
                     is AutoWeeklyRoute.ExitReason.Finished -> buildString {
                         append(context.getString(when {

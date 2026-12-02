@@ -3,6 +3,9 @@ package io.github.fate_grand_automata.scripts.entrypoints
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.GameServer
+import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
+import io.github.fate_grand_automata.scripts.modules.NoWeeklyEngine
+import io.github.fate_grand_automata.scripts.modules.WeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver
 import io.github.fate_grand_automata.scripts.weekly.IWeeklyRouteSession
 import io.github.fate_grand_automata.scripts.weekly.RouteScreen
@@ -28,11 +31,14 @@ class AutoWeeklyRoute @Inject constructor(
     api: IFgoAutomataApi,
     private val session: IWeeklyRouteSession,
     private val driver: WeeklyRouteDriver,
-    private val battle: AutoBattle
+    private val battle: AutoBattle,
+    private val engine: WeeklyEngine = NoWeeklyEngine
 ) : EntryPoint(exitManager), IFgoAutomataApi by api {
     sealed class ExitReason {
         data object NoRoute : ExitReason()
         data object NotOnMainScreen : ExitReason()
+        /** The OCR engine cannot be used, so no tap that spends AP was made or goes on; [reason] is the engine's own text. */
+        class EngineUnavailable(val reason: String) : ExitReason()
         /** The route ended: [results] has every quest, [stop] is the battle exit when a battle ended it. */
         /** D-25: the navigation probe ended. [results] has every selected quest (unreached ones as not run). */
         class Probed(val server: String, val results: List<io.github.fate_grand_automata.scripts.weekly.ProbeResult>, val userStopped: Boolean) : ExitReason()
@@ -59,8 +65,10 @@ class AutoWeeklyRoute @Inject constructor(
 
         val visits = WeeklyVisitOrder.order(run.server, run.items)
         log("visits " + visits.joinToString(" ") { "${it.warId}:${it.list}[${it.stops.size}]" })
+        requireEngine()
         val machine = WeeklyRouteMachine(driver, run.server)
         var userStopped = false
+        var engineLost: EngineUnavailableException? = null
         val limits = prefs.selectedServerConfigPref
         val oldLimit = limits.limitRuns
         val oldShouldLimit = limits.shouldLimitRuns
@@ -70,6 +78,11 @@ class AutoWeeklyRoute @Inject constructor(
             driver.abortDiagnostic()
             userStopped = true
             machine.interrupt("user stopped")
+        } catch (e: EngineUnavailableException) {
+            driver.abortDiagnostic()
+            log("stop reason=EngineUnavailable detail=${e.reason}")
+            machine.interrupt("OCR engine unavailable")
+            engineLost = e
         } catch (e: Exception) {
             driver.abortDiagnostic()
             log("stop reason=navigationError detail=${e.message}")
@@ -85,8 +98,21 @@ class AutoWeeklyRoute @Inject constructor(
 
         val results = completed(run.items, machine.results)
         results.forEach { log("result quest=${it.item.quest.id} planned=${it.item.count} done=${it.done} status=${it.status}${if (it.note.isNotEmpty()) " note=${it.note}" else ""}") }
+        engineLost?.let { throw ExitException(ExitReason.EngineUnavailable(it.reason)) }
         val stop = driver.battleStop?.takeIf { it.reason !is AutoBattle.ExitReason.Abort }
         throw ExitException(ExitReason.Finished(results, run.manual, stop, userStopped || driver.battleStop?.reason is AutoBattle.ExitReason.Abort))
+    }
+
+    /**
+     * The route spends AP on what the engine reads, the vault-only route included, so it does not start without the
+     * engine (the Korean recogniser's own failure stays per read). The probe taps no quest but navigates on the same reads.
+     */
+    private fun requireEngine() {
+        val reason = engine.unavailableReason ?: return
+        log("stop reason=EngineUnavailable detail=$reason")
+        driver.close()
+        session.run = null
+        throw ExitException(ExitReason.EngineUnavailable(reason))
     }
 
     /** D-25: the same navigation as the route up to the panel verdict. No battle, no AP, no panel tap. */
@@ -99,16 +125,23 @@ class AutoWeeklyRoute @Inject constructor(
             driver.abortDiagnostic()
             throw ExitException(ExitReason.NotOnMainScreen)
         }
+        requireEngine()
         val visits = WeeklyVisitOrder.order(run.server, run.items)
         log("visits " + visits.joinToString(" ") { "${it.warId}:${it.list}[${it.stops.size}]" })
         val machine = WeeklyRouteMachine(driver, run.server, probe = true)
         var userStopped = false
+        var engineLost: EngineUnavailableException? = null
         try {
             machine.run(visits)
         } catch (_: ScriptAbortException) {
             driver.abortDiagnostic()
             userStopped = true
             machine.interrupt("user stopped")
+        } catch (e: EngineUnavailableException) {
+            driver.abortDiagnostic()
+            log("stop reason=EngineUnavailable detail=${e.reason}")
+            machine.interrupt("OCR engine unavailable")
+            engineLost = e
         } catch (e: Exception) {
             driver.abortDiagnostic()
             log("stop reason=navigationError detail=${e.message}")
@@ -117,6 +150,7 @@ class AutoWeeklyRoute @Inject constructor(
             driver.close()
             session.run = null
         }
+        engineLost?.let { throw ExitException(ExitReason.EngineUnavailable(it.reason)) }
         // Every selected quest has one result, in visit order; quests never reached count as not run.
         val ordered = visits.flatMap { it.stops }.map { item ->
             machine.probeResults.lastOrNull { it.quest.id == item.quest.id }

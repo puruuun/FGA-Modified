@@ -95,29 +95,24 @@ class SkillLevelEngineFirstTest {
         verify(exactly = 0) { d.readings(any(), any()) }
     }
 
-    @Test fun `every refusal leaves that side to Tesseract exactly as without an engine`() {
+    @Test fun `every refusal leaves that side to the existing Tesseract path`() {
         for (refusal in REFUSALS) {
             val f = SkillReaderFixture()
             val withEngine = digits(f, engine(listOf(refusal), listOf(refusal)))
-            val none = digits(f, NoSkillLevelEngine)
-            val expected = none.read(SkillLevelMode.Skill)
-            assertEquals(SkillLevelReading(4, 5), expected)
-            assertEquals(expected, withEngine.read(SkillLevelMode.Skill), "$refusal")
+            assertEquals(SkillLevelReading(4, 5), withEngine.read(SkillLevelMode.Skill), "$refusal")
             verify(exactly = 1) { withEngine.readings(f.current, SkillLevelMode.Skill) }
             verify(exactly = 1) { withEngine.readings(f.next, SkillLevelMode.Skill) }
         }
     }
 
-    @Test fun `an unavailable engine is not asked, no crop is cut for it, and the reads equal a build without it`() {
+    @Test fun `an unavailable engine is not asked, no crop is cut for it, and the run ends instead of reading`() {
         val f = SkillReaderFixture()
         val engine = FakeSkillEngine(why = "this run has no engine")
         val withEngine = digits(f, engine, current = listOf(OcrText("", 0)))
-        val none = digits(f, NoSkillLevelEngine, current = listOf(OcrText("", 0)))
-        assertEquals(none.read(SkillLevelMode.Skill), withEngine.read(SkillLevelMode.Skill))
+        assertFailsWith<io.github.fate_grand_automata.scripts.modules.EngineUnavailableException> { withEngine.read(SkillLevelMode.Skill) }
         assertTrue(engine.reads.isEmpty())
         verify(exactly = 0) { with(f.api) { any<Region>().getPattern(SkillLevelDigits.ENGINE_TAG) } }
-        verify(exactly = 1) { withEngine.templateScores(f.current, any()) }
-        verify(exactly = 1) { none.templateScores(f.current, any()) }
+        verify(exactly = 0) { withEngine.readings(any(), any()) }
     }
 
     @Test fun `with diagnostics on an unavailable engine is still not asked, and the record says why`() {
@@ -131,16 +126,16 @@ class SkillLevelEngineFirstTest {
         assertTrue("\"engineUnavailable\":\"this run has no engine\"" in diagnostics.records[0].third, diagnostics.records[0].third)
     }
 
-    @Test fun `an engine error ends the engine for every later read of the run`() {
+    @Test fun `an engine error ends the run at that read and at every later read`() {
         for (error in RUN_ENDING_ERRORS) {
             val f = SkillReaderFixture()
             val engine = engine(listOf(error), emptyList())
             val d = digits(f, engine)
-            assertEquals(SkillLevelReading(4, 5), d.read(SkillLevelMode.Skill), "${error.detail}")
-            assertEquals(SkillLevelReading(4, 5), d.read(SkillLevelMode.Skill), "${error.detail}")
+            assertFailsWith<io.github.fate_grand_automata.scripts.modules.EngineUnavailableException>("${error.detail}") { d.read(SkillLevelMode.Skill) }
+            assertFailsWith<io.github.fate_grand_automata.scripts.modules.EngineUnavailableException>("${error.detail}") { d.read(SkillLevelMode.Skill) }
             assertEquals(listOf(SkillLevelCrop.SkillCurrent), engine.reads, "${error.detail}")
             val panel = SkillLevelPanelReader(f.api, f.loc, panelOcr("Lv.6/10"), engine = engine)
-            assertEquals(6, panel.read(SkillLevelMode.Skill, 0).level)
+            assertFailsWith<io.github.fate_grand_automata.scripts.modules.EngineUnavailableException> { panel.read(SkillLevelMode.Skill, 0) }
             assertEquals(listOf(SkillLevelCrop.SkillCurrent), engine.reads, "${error.detail}")
         }
     }
@@ -209,18 +204,19 @@ class SkillLevelEngineFirstTest {
         verify(exactly = 0) { ocr.detectTextLine(any(), any()) }
     }
 
-    @Test fun `a panel refusal or an unavailable engine leaves the panel to Tesseract exactly as without an engine`() {
-        for (engine in PANEL_REFUSALS.map { FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(it))) } +
-            FakeSkillEngine(why = "this run has no engine")) {
+    @Test fun `a panel refusal leaves the panel to the existing Tesseract path and an unavailable engine ends the run`() {
+        for (engine in PANEL_REFUSALS.map { FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(it))) }) {
             val f = SkillReaderFixture()
             val ocr = panelOcr("Lv.6/10")
-            val noneOcr = panelOcr("Lv.6/10")
-            val withEngine = SkillLevelPanelReader(f.api, f.loc, ocr, engine = engine).read(SkillLevelMode.Skill, 1)
-            val none = SkillLevelPanelReader(f.api, f.loc, noneOcr).read(SkillLevelMode.Skill, 1)
-            assertEquals(none, withEngine)
+            val evidence = SkillLevelPanelReader(f.api, f.loc, ocr, engine = engine).read(SkillLevelMode.Skill, 1)
+            assertEquals(6, evidence.level)
             verify(exactly = SkillLevelPanelReader.skillProfiles.size) { ocr.detectTextLine(any(), any()) }
-            verify(exactly = SkillLevelPanelReader.skillProfiles.size) { noneOcr.detectTextLine(any(), any()) }
         }
+        val f = SkillReaderFixture()
+        val ocr = panelOcr("Lv.6/10")
+        val unavailable = SkillLevelPanelReader(f.api, f.loc, ocr, engine = FakeSkillEngine(why = "this run has no engine"))
+        assertFailsWith<io.github.fate_grand_automata.scripts.modules.EngineUnavailableException> { unavailable.read(SkillLevelMode.Skill, 1) }
+        verify(exactly = 0) { ocr.detectTextLine(any(), any()) }
     }
 
     @Test fun `the append panel is never given to the engine`() {

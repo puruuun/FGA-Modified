@@ -854,6 +854,7 @@
     <string name="skill_level_off">끔</string>
     <string name="skill_level_select_servant">서번트가 선택되지 않았습니다. 스킬 강화 화면에서 서번트를 먼저 선택하세요.</string>
     <string name="skill_level_wrong_screen">스킬 강화 / 어펜드 스킬 강화 화면이 아니어서 정지했습니다.</string>
+    <string name="skill_level_engine_unavailable">OCR 엔진을 사용할 수 없어 레벨을 읽지 못하므로, 이 시점부터는 아무것도 소비하지 않았습니다. 이유: %1$s</string>
     <string name="skill_level_unsupported_server">스킬 자동 강화는 KR, JP 서버에서만 지원합니다.</string>
     <string name="skill_level_nothing_selected">모든 칸이 꺼져 있어 할 일이 없습니다.</string>
     <string name="skill_level_done">완료했습니다.</string>
@@ -895,6 +896,7 @@
     <string name="weekly_route_battle_config">전투 설정</string>
     <string name="weekly_route_run">경로 실행</string>
     <string name="weekly_route_stop_no_route">확인된 주간 경로가 없습니다.</string>
+    <string name="weekly_route_stop_engine_unavailable">OCR 엔진을 사용할 수 없어 AP를 더 소비하기 전에 루트를 멈췄습니다. 이유: %1$s</string>
     <string name="weekly_route_stop_not_main">메인 화면을 찾지 못했습니다. 왼쪽 위에 공지 버튼이 있는 메인 화면에서 시작하세요. 아무것도 누르지 않았습니다.</string>
     <string name="weekly_route_summary_finished">주간 경로가 끝났습니다.</string>
     <string name="weekly_route_summary_battle">주간 경로가 멈췄습니다. 전투가 정지 사유로 끝났습니다(다음에 표시).</string>

@@ -859,6 +859,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="skill_level_off">Off</string>
     <string name="skill_level_select_servant">No servant is selected. Select a servant on the skill enhancement screen first.</string>
     <string name="skill_level_wrong_screen">The skill / append skill enhancement screen is not showing. Stopped.</string>
+    <string name="skill_level_engine_unavailable">The OCR engine could not be used, so the levels cannot be read and nothing was spent after this point. Reason: %1$s</string>
     <string name="skill_level_unsupported_server">Auto skill level supports the KR and JP servers only.</string>
     <string name="skill_level_nothing_selected">Every slot is off. Nothing to do.</string>
     <string name="skill_level_done">Finished.</string>
@@ -900,6 +901,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="weekly_route_battle_config">Battle config</string>
     <string name="weekly_route_run">Run route</string>
     <string name="weekly_route_stop_no_route">No weekly route was confirmed.</string>
+    <string name="weekly_route_stop_engine_unavailable">The OCR engine could not be used, so the route stopped before any more AP was spent. Reason: %1$s</string>
     <string name="weekly_route_stop_not_main">The main screen was not found. Start the weekly route from the main screen (the one with the notice button at the top left). Nothing was tapped.</string>
     <string name="weekly_route_summary_finished">Weekly route finished.</string>
     <string name="weekly_route_summary_battle">Weekly route stopped: a battle ended with a stop reason (shown next).</string>

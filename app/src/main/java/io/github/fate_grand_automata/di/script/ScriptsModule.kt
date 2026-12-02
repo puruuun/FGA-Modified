@@ -15,6 +15,7 @@ import io.github.fate_grand_automata.sensing.npTurnsEngineFor
 import io.github.fate_grand_automata.sensing.skillLevelEngineFor
 import io.github.fate_grand_automata.sensing.supportNpLevelEngineFor
 import io.github.fate_grand_automata.scripts.modules.BondEngine
+import io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.WeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.GiftCountEngine
 import io.github.fate_grand_automata.scripts.modules.NpTurnsEngine
@@ -101,11 +102,11 @@ abstract class ScriptsModule {
         fun provideBondEngine(scoreEngine: SupportScoreEngine): BondEngine =
             bondEngineFor(scoreEngine)
 
-        // So do the weekly route reads.
+        // So do the weekly route reads. The route spends AP, so a lost engine ends its run (issue #811).
         @ScriptScope
         @Provides
         fun provideWeeklyEngine(scoreEngine: SupportScoreEngine): WeeklyEngine =
-            weeklyEngineFor(scoreEngine)
+            RunEndingWeeklyEngine(weeklyEngineFor(scoreEngine))
 
         // So do the gift box count reads.
         @ScriptScope
