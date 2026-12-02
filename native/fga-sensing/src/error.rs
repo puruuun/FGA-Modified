@@ -53,13 +53,15 @@ pub enum Error {
     AllowedSetMismatch,
     /// The model output holds NaN or infinity, first at this step and class.
     NonFiniteOutput { step: usize, class: usize },
-    /// The row a read character came from is not a probability distribution: a value below 0, or
-    /// a sum off 1 by more than the reader allows. `character` counts the emitted characters; the
-    /// row's sum and smallest value are kept as `f32` bits, so the error stays `Eq`.
+    /// The row a read character came from is not a probability distribution: a value below 0 or
+    /// above 1, or a sum off 1 by more than the reader allows. `character` counts the emitted
+    /// characters; the row's sum, smallest and largest value are kept as `f32` bits, so the error
+    /// stays `Eq`.
     InvalidStepProbabilities {
         character: usize,
         sum_bits: u32,
         min_bits: u32,
+        max_bits: u32,
     },
     /// The inference runtime failed to load or run the model.
     Backend(String),
@@ -131,11 +133,13 @@ impl fmt::Display for Error {
                 character,
                 sum_bits,
                 min_bits,
+                max_bits,
             } => write!(
                 f,
-                "the output step of character {character} is not a probability distribution (sum {}, smallest value {})",
+                "the output step of character {character} is not a probability distribution (sum {}, smallest value {}, largest value {})",
                 f32::from_bits(*sum_bits),
-                f32::from_bits(*min_bits)
+                f32::from_bits(*min_bits),
+                f32::from_bits(*max_bits)
             ),
             Error::NonFiniteOutput { step, class } => write!(
                 f,

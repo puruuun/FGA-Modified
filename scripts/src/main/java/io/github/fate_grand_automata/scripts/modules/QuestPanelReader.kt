@@ -641,7 +641,10 @@ object QuestPanelMatch {
 
     /** How [engineCatalogueMatch] accepted a text, for the diagnostics. */
     enum class EngineRule(val label: String) {
-        /** The text spells an entry that has no neighbour. */
+        /**
+         * The text spells an entry and no neighbour differs from it at one of its characters: none is within
+         * [ENGINE_NEIGHBOUR_EDITS] edits, or every one only has characters added inside it.
+         */
         Exact("exact"),
 
         /** The text spells an entry, and every character that tells it from a neighbour is weighed against it. */
@@ -700,8 +703,11 @@ object QuestPanelMatch {
      *
      * Nothing counts at every position, a substitution as well as a deletion, because only the emitting step's
      * candidates are sent: the decoder may also have read the neighbour's character at a step next to it that the
-     * blank or a repeat won. Such a step's rival probability is at most its winner's, so the path through it is at
-     * most p(nothing here) / p(own) of the read's: counting the nothing mass bounds it (issue #803, PR #812 review).
+     * blank or a repeat won. For one such step next to the emitting one, and one class there, that class's
+     * probability is at most the winner's, so the path through it is at most p(nothing here) / p(own) of the read's,
+     * and counting the nothing mass bounds it (issue #803, PR #812 review). That is all it bounds: several blank or
+     * repeat steps, or the rival spread over several classes, can exceed it, and the three candidates per character
+     * do not show those steps. Counting nothing at every position is the best guard one step's candidates give.
      */
     private fun rivalProbability(candidates: List<EngineCandidate>, rivals: Set<Char?>, read: String, i: Int,
                                  normalize: (String) -> String, variants: Map<Char, Char>): Double {
@@ -733,14 +739,17 @@ object QuestPanelMatch {
      *   measured crops 614 reads dropped a character and none spelled another entry, and the full weekly scan on KR
      *   and JP before a stable release is the check. The opposite, a character the engine added, is a position of
      *   the read and is weighed.
-     * - The owner's exception, text that runs out of the crop: a neighbour that is the text with characters added at
-     *   its start or end (西の村 and 西の村跡, 영역 and 한계영역) gives no answer, since a band or ribbon cut at its
-     *   edge drops exactly those (神の空岩跡 cut on the right reads 神の空岩 at 1.0). The crop alone does not tell a
-     *   cut from whole text: ink reaches the crop edge on whole crops and stays clear of it on cut ones (measured on
-     *   every name and spot crop, docs/qa/weekly-engine.md).
-     * A text that spells an entry is never mapped onto another one.
      * - Otherwise, at [ENGINE_EDIT_MIN_CONFIDENCE] or more, it is exactly one edit from an entry of at least three
      *   characters while every other entry is at least three edits away.
+     * A text that spells an entry is never mapped onto another one.
+     * - The owner's exception, text that runs out of the crop: an entry that another entry contains, at its start, its
+     *   end or inside it, by any number of characters (西の村 in 西の村跡, 영역 in 한계영역, テリトリー in
+     *   ループステリトリー), is never the answer, by any of the three rules, since a band or ribbon cut at its edge
+     *   drops exactly those characters (神の空岩跡 cut on the right reads 神の空岩 at 1.0) and a misread can follow the
+     *   cut (서쪽마을옛터 cut to 서족마을). The crop alone does not tell a cut from whole text: ink reaches the crop
+     *   edge on whole crops and stays clear of it on cut ones, and name bands are cut on the left as well as the right
+     *   (real name text starts as close as 3 px, JP, and 0 px, KR, to the band's left edge, so a left cut leaves no
+     *   margin to tell it by; measured in docs/qa/weekly-engine.md). Such an entry stays with Tesseract.
      * [catalogue] is every name the panel may show, the scope of a spot included: the margins are measured against all
      * of them, and the answer can be outside a spot's scope (the caller then sees a different name and stops). A NaN or
      * missing confidence never counts; a character without its three candidates never separates.
@@ -753,11 +762,11 @@ object QuestPanelMatch {
         if (read.isEmpty()) return null
         val entries = catalogue.map(normalize).filter { it.isNotEmpty() }.distinct().groupBy { engineFold(it, variants) }
         val keys = entries.keys.toList()
+        fun cutFromAnother(key: String) = keys.any { it.length > key.length && it.contains(key) }
         val spelled = entries[read]
         if (spelled != null) {
-            if (spelled.size != 1 || !(confidence >= ENGINE_EXACT_MIN_CONFIDENCE)) return null
+            if (spelled.size != 1 || !(confidence >= ENGINE_EXACT_MIN_CONFIDENCE) || cutFromAnother(read)) return null
             val neighbours = keys.filter { it != read && fullEditDistance(read, it) <= ENGINE_NEIGHBOUR_EDITS }
-            if (neighbours.any { it.length > read.length && it.contains(read) }) return null
             val rivals = mutableMapOf<Int, MutableSet<Char?>>()
             for (neighbour in neighbours) for ((i, chars) in separatingRivals(read, neighbour)) rivals.getOrPut(i) { mutableSetOf() } += chars
             if (rivals.isEmpty()) return EngineCatalogueMatch(spelled.single(), EngineRule.Exact)
@@ -788,6 +797,7 @@ object QuestPanelMatch {
         val ranked = keys.map { it to fullEditDistance(read, it) }.sortedBy { it.second }
         val best = ranked.firstOrNull() ?: return null
         val entry = entries[best.first]?.singleOrNull() ?: return null
+        if (cutFromAnother(best.first)) return null
         return EngineCatalogueMatch(entry, EngineRule.Edit)
             .takeIf { best.second == 1 && best.first.length >= 3 && (ranked.size == 1 || ranked[1].second >= 3) }
     }

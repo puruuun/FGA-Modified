@@ -381,8 +381,8 @@ fn a_text_read_carries_each_characters_candidates_and_an_ap_read_none() {
 
 #[test]
 fn a_text_read_whose_rows_are_not_distributions_is_an_error() {
-    let read = |scale: f32, negative: bool, crop: Crop, image: &GrayImage| {
-        let mut script = Scripted::text("21", 0.9);
+    let read_at = |probability: f32, scale: f32, negative: bool, crop: Crop, image: &GrayImage| {
+        let mut script = Scripted::text("21", probability);
         script.row_scale = scale;
         script.negative = negative;
         read_with(
@@ -392,8 +392,20 @@ fn a_text_read_whose_rows_are_not_distributions_is_an_error() {
             image,
         )
     };
+    let read = |scale: f32, negative: bool, crop: Crop, image: &GrayImage| {
+        read_at(0.9, scale, negative, crop, image)
+    };
     let text = textured(60, 21);
     for crop in [Crop::Name, Crop::Spot, Crop::KrName, Crop::KrSpot] {
+        // A value above 1 within the sum's tolerance: refused, as the app's wire parser would.
+        assert!(read_at(1.0, 1.0, false, crop, &text).is_ok(), "{crop:?}");
+        assert!(read_at(0.9, 1.0005, false, crop, &text).is_ok(), "{crop:?}");
+        match read_at(1.0, 1.0005, false, crop, &text) {
+            Err(Error::InvalidStepProbabilities { character, .. }) => {
+                assert_eq!(character, 0, "{crop:?}")
+            }
+            other => panic!("{crop:?} above 1: {other:?}"),
+        }
         assert!(read(1.0, false, crop, &text).is_ok(), "{crop:?}");
         assert!(read(1.0009, false, crop, &text).is_ok(), "{crop:?}");
         assert!(read(0.9991, false, crop, &text).is_ok(), "{crop:?}");

@@ -252,19 +252,24 @@ fn text_candidates(
 }
 
 /// Refuses a text read whose emitted characters' rows are not probability distributions: the
-/// app's bound for the classes it is not sent would not hold for them. A NaN fails too.
+/// app's bound for the classes it is not sent would not hold for them. A NaN fails too. A value
+/// above 1 fails as well (the largest is the first candidate), as the app's wire parser refuses
+/// one: within the sum's tolerance a row could otherwise hold one.
 fn check_steps(decoded: &crate::ctc::Decoded, max_deviation: f32) -> Result<(), Error> {
-    for (character, (&sum, &min)) in decoded
+    for (character, ((&sum, &min), candidates)) in decoded
         .char_step_sums
         .iter()
         .zip(&decoded.char_step_mins)
+        .zip(&decoded.char_candidates)
         .enumerate()
     {
-        if !(min >= 0.0 && (sum - 1.0).abs() <= max_deviation) {
+        let max = candidates[0].probability;
+        if !(min >= 0.0 && max <= 1.0 && (sum - 1.0).abs() <= max_deviation) {
             return Err(Error::InvalidStepProbabilities {
                 character,
                 sum_bits: sum.to_bits(),
                 min_bits: min.to_bits(),
+                max_bits: max.to_bits(),
             });
         }
     }

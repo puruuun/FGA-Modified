@@ -80,8 +80,8 @@ fn squeeze(text: &str) -> String {
     text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
-/// The largest |row sum - 1| and the smallest row value over the steps the decoded characters came
-/// from, on a second backend (measurement only): what the reader's step check judges.
+/// The largest |row sum - 1|, the smallest row value and the largest value over the steps the decoded
+/// characters came from, on a second backend (measurement only): what the reader's step check judges.
 fn step_check(probe: &mut TractBackend, width: usize, image: &GrayImage) -> Result<String, String> {
     let input = prepare_crop_fit(image, DEFAULT_UPSCALE, width).map_err(|e| e.to_string())?;
     let probabilities = probe.run(&input).map_err(|e| e.to_string())?;
@@ -96,7 +96,12 @@ fn step_check(probe: &mut TractBackend, width: usize, image: &GrayImage) -> Resu
         .iter()
         .copied()
         .fold(f32::INFINITY, f32::min);
-    Ok(format!("{deviation:.3e},{min:.3e}"))
+    let max = decoded
+        .char_candidates
+        .iter()
+        .map(|c| c[0].probability)
+        .fold(0.0f32, f32::max);
+    Ok(format!("{deviation:.3e},{min:.3e},{max:?}"))
 }
 
 fn candidates_json(observation: &Observation) -> String {

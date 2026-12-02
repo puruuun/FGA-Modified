@@ -513,21 +513,54 @@ class WeeklyEngineFirstTest {
         assertEquals("黒い森", match("黒い森", 0.99f, inside))
         // With another neighbour to weigh (白い森), the inside addition still adds nothing to weigh.
         assertEquals("黒い森", match("黒い森", 0.99f, inside + "白い森"))
-        // The owner's exception: characters added at the start or end are what a crop edge cuts off. No answer.
         val spots = listOf("西の村", "西の村跡", "隠れ村", "アトラス院")
-        assertNull(match("西の村", 0.99f, spots, QuestPanelMatch::normalizedSpot))
-        assertEquals("西の村跡", match("西の村跡", 0.99f, spots, QuestPanelMatch::normalizedSpot))
-        assertNull(match("神の空岩", 1.0f, listOf("神の空岩", "神の空岩跡", "森"), QuestPanelMatch::normalizedSpot))
-        assertNull(match("テリトリ", 0.99f, listOf("テリトリ", "テリトリー", "赦免の城")))
-        assertNull(match("領域", 0.99f, listOf("領域", "限界領域", "赦免の城")))
-        assertNull(match("大穴", 0.99f, listOf("大穴", "大穴東側", "赦免の城"), QuestPanelMatch::normalizedSpot))
-        assertEquals("大穴", match("大穴", 0.99f, listOf("大穴", "大穴東側口", "赦免の城"), QuestPanelMatch::normalizedSpot))
         // 西の村跡 read where the ribbon is 西の村: at 跡's step 村 (the character before it, which the decoder would
         // merge into its run) at 0.30 emits nothing, so 跡 is weighed against it.
         val merged = candidates("西の村跡", 0.99f, 3 to step('跡' to 0.69f, '村' to 0.30f, null to 0.01f))
         assertNull(match("西の村跡", 0.99f, spots, QuestPanelMatch::normalizedSpot, merged.first, merged.second))
         val sure = candidates("西の村跡", 0.99f, 3 to step('跡' to 0.97f, '路' to 0.02f, '村' to 0.01f))
         assertEquals("西の村跡", match("西の村跡", 0.99f, spots, QuestPanelMatch::normalizedSpot, sure.first, sure.second))
+    }
+
+    @Test fun `an entry another entry contains is never spelled out as the answer, however much is cut`() {
+        // The owner's exception: what a crop edge cuts off, at the start, the end or both, by any number of characters.
+        val spots = listOf("西の村", "西の村跡", "隠れ村", "アトラス院")
+        assertNull(match("西の村", 0.99f, spots, QuestPanelMatch::normalizedSpot))
+        assertEquals("西の村跡", match("西の村跡", 0.99f, spots, QuestPanelMatch::normalizedSpot))
+        assertNull(match("神の空岩", 1.0f, listOf("神の空岩", "神の空岩跡", "森"), QuestPanelMatch::normalizedSpot))
+        assertNull(match("テリトリ", 0.99f, listOf("テリトリ", "テリトリー", "赦免の城")))
+        assertNull(match("領域", 0.99f, listOf("領域", "限界領域", "赦免の城")))
+        // Three characters added: no neighbour within two edits, so the plain exact rule would answer.
+        val far = listOf("大穴", "大穴東側口", "赦免の城")
+        assertNull(match("大穴", 0.99f, far, QuestPanelMatch::normalizedSpot))
+        assertEquals(QuestPanelMatch.EngineCatalogueMatch("大穴", QuestPanelMatch.EngineRule.Exact),
+            matched("大穴", 0.99f, listOf("大穴", "大東側口", "赦免の城"), QuestPanelMatch::normalizedSpot))
+        assertNull(match("空岩", 0.99f, listOf("空岩", "神の空岩跡", "森"), QuestPanelMatch::normalizedSpot))
+        assertEquals("神の空岩跡", match("神の空岩跡", 0.99f, listOf("空岩", "神の空岩跡", "森"), QuestPanelMatch::normalizedSpot))
+    }
+
+    @Test fun `an entry another entry contains is never the answer one edit away`() {
+        // 서쪽마을옛터 cut to 서쪽마을 and misread 쪽 as 족: one edit from 서쪽마을, three from every other.
+        val kr = listOf("서쪽 마을", "서쪽 마을 옛터", "광장")
+        assertNull(QuestPanelMatch.engineCatalogueMatch("서족 마을", 0.99f, List(4) { 0.99f }, FakeWeeklyEngine.candidatesOf("서족마을", List(4) { 0.99f }),
+            kr, QuestPanelMatch::normalizedSpot, QuestPanelMatch.KR_ENGINE_VARIANTS))
+        assertEquals(QuestPanelMatch.EngineCatalogueMatch("서쪽마을", QuestPanelMatch.EngineRule.Edit),
+            QuestPanelMatch.engineCatalogueMatch("서족 마을", 0.99f, List(4) { 0.99f }, FakeWeeklyEngine.candidatesOf("서족마을", List(4) { 0.99f }),
+                listOf("서쪽 마을", "동쪽 마을 옛터", "광장"), QuestPanelMatch::normalizedSpot, QuestPanelMatch.KR_ENGINE_VARIANTS))
+        assertNull(match("オフイス街", 0.99f, listOf("オフィス街", "オフィス街北区", "森"), QuestPanelMatch::normalizedSpot))
+        // ループステリトリー cut by four on the left reads テリトリ(ー): neither is answered.
+        val territory = listOf("テリトリー", "ループステリトリー", "赦免の城")
+        assertNull(match("テリトリ", 0.99f, territory))
+        assertNull(match("テリトリー", 0.99f, territory))
+        assertEquals("テリトリー", match("テリトリ", 0.99f, listOf("テリトリー", "赦免の城")))
+    }
+
+    @Test fun `a quest name another one contains is not answered on either side, since bands are cut on the left too`() {
+        // Real name text starts 3 px (JP) and 0 px (KR) from the band's left edge: a left cut is as likely as a right one.
+        assertNull(match("テリトリー", 0.99f, listOf("テリトリー", "ループステリトリー", "赦免の城")))
+        assertNull(match("赦免の城", 0.99f, listOf("赦免の城", "赦免の城塞", "花の都")))
+        assertNull(match("の城", 0.99f, listOf("の城", "赦免の城塞", "花の都")))
+        assertEquals("赦免の城", match("赦免の城", 0.99f, listOf("赦免の城", "免の城塞", "花の都")))
     }
 
     @Test fun `the differing positions are every character some optimal alignment changes`() {
@@ -686,6 +719,12 @@ class WeeklyEngineFirstTest {
         assertNull(match("神の村岩", 0.99f, marks, QuestPanelMatch::normalizedSpot, inner.first, inner.second))
         val clear = candidates("神の村岩", 0.99f, 2 to step('村' to 0.98f, '林' to 0.01f, '.' to 0.005f))
         assertEquals("神の村岩", match("神の村岩", 0.99f, marks, QuestPanelMatch::normalizedSpot, clear.first, clear.second))
+        // The same mark where the neighbour has another character (神の林岩) rather than none.
+        val swapped = listOf("神の村岩", "神の林岩", "森")
+        assertNull(match("神の村岩", 0.99f, swapped, QuestPanelMatch::normalizedSpot, inner.first, inner.second))
+        assertEquals("神の村岩", match("神の村岩", 0.99f, swapped, QuestPanelMatch::normalizedSpot,
+            candidates("神の村岩", 0.99f, 2 to step('村' to 0.98f, '杉' to 0.015f, '.' to 0.005f)).first,
+            candidates("神の村岩", 0.99f, 2 to step('村' to 0.98f, '杉' to 0.015f, '.' to 0.005f)).second))
     }
 
     @Test fun `every position holds on its own as well as jointly`() {
