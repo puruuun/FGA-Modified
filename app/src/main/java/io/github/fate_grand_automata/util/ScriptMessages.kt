@@ -28,7 +28,10 @@ const val SKILL_LEVEL_TAG = "SkillLevel"
 
 const val BOND_TAG = "Bond"
 
-/** Beta-only logcat tag of the command card to servant grouping: `adb logcat -s FaceCards`. */
+/** Fixed logcat tag of the gift box run: `adb logcat -s GiftBox`. */
+const val GIFT_BOX_TAG = "GiftBox"
+
+/** Logcat tag of the command card to servant grouping, INFO in beta only and WARN in every build: `adb logcat -s FaceCards`. */
 const val FACE_CARDS_TAG = "FaceCards"
 const val SUPPORT_CE_TAG = "FGA.SupportCe"
 
@@ -84,6 +87,7 @@ class ScriptMessages @Inject constructor(
                 Unit
             }
             is ScriptLog.FpSell -> Timber.tag(FP_SELL_TAG).i(item.message)
+            is ScriptLog.GiftBox -> Timber.tag(GIFT_BOX_TAG).i(item.message)
             is ScriptLog.SkillLevel -> Timber.tag(SKILL_LEVEL_TAG).i(item.message)
             is ScriptLog.WeeklyRoute -> Timber.tag(WEEKLY_ROUTE_TAG).i(item.message)
             is ScriptLog.FpSellSelection -> Timber.i(fpSellSummary(context, item.summary))
@@ -192,7 +196,10 @@ class ScriptMessages @Inject constructor(
 
             is ScriptLog.NpCardTypeReading -> {
                 val scores = item.scores.entries.joinToString(" ") { (type, score) -> "$type=%.2f".format(score) }
-                val turns = if (item.turnsText != null) " turnsText='${item.turnsText}' turns=${item.turns ?: "none"}" else ""
+                val turns = if (item.turnsText != null) {
+                    " turnsText='${item.turnsText}' turns=${item.turns ?: "none"}" +
+                        (item.turnsUnknownReason?.let { " unknown: $it" } ?: "")
+                } else ""
                 // Warning level when nothing matched, so it also shows up in release builds, as upstream.
                 val needs = "%.2f".format(item.minSimilarity)
                 val line = "NP type ${item.servant} (${item.reason}): ${item.type ?: "none"} | $scores | needs $needs$turns"

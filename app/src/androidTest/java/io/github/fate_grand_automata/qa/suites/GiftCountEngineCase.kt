@@ -16,8 +16,8 @@ import org.json.JSONObject
 /**
  * The gift box count engine case of the `giftBox` suite: the engines come from the same `@Provides` methods Hilt
  * calls for a script run ([ScriptsModule.provideNativeReader], [ScriptsModule.provideSupportScoreEngine] with the
- * app's context, [ScriptsModule.provideGiftCountEngine]), never from [RustSupportScoreEngine.forApp]. The case reads
- * the count crop with the engine-first reader on [engine], which records every engine answer. [finish] then checks,
+ * app's context, [ScriptsModule.provideGiftCountEngine]), never from [RustSupportScoreEngine.forApp]. The suite reads
+ * the count crop with the production reader on [engine], which records every engine answer. [finish] then checks,
  * on an engine build: the flag provider matches the model the APK packages, the provider gave an engine, the engine
  * loaded and did not fail (a load that was tried and failed is a problem in every case), no engine answer is a wrong
  * count, a crop without a count got no count from the engine, and a crop marked `engineRequired` was answered by the
@@ -47,12 +47,8 @@ internal class GiftCountEngineCase(private val api: FixtureApi) : AutoCloseable 
         scoreEngine?.close()
     }
 
-    /**
-     * [expected] is the count the crop shows, null when it shows none; [required] whether the engine must answer;
-     * [answer] what the engine-first reader finally returned, which tells a refused crop that Tesseract read
-     * (`kotlin`) from one nobody read (`none`).
-     */
-    fun finish(expected: Int?, required: Boolean, report: JSONObject, answer: Int? = null): List<String> {
+    /** [expected] is the count the crop shows, null when it shows none; [required] whether the engine must answer. */
+    fun finish(expected: Int?, required: Boolean, report: JSONObject): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
         if (packaged != nativeReader) problems += "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
@@ -79,11 +75,7 @@ internal class GiftCountEngineCase(private val api: FixtureApi) : AutoCloseable 
                     .put("digitConfidenceAmongDigits", read.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL)
                     .put("acceptedAmongDigits", read.acceptedAmongDigits)
                     .put("detail", read.detail ?: JSONObject.NULL)
-                    .put("answeredBy", when {
-                        read.field.countOrNull != null -> "engine"
-                        answer != null -> "kotlin"
-                        else -> "none"
-                    })
+                    .put("answeredBy", if (read.field.countOrNull != null) "engine" else "none")
             }))
             for (read in recording.reads) {
                 val count = read.field.countOrNull ?: continue
@@ -97,5 +89,10 @@ internal class GiftCountEngineCase(private val api: FixtureApi) : AutoCloseable 
             close()
         }
         return problems
+    }
+
+    companion object {
+        const val NOT_IN_BUILD =
+            "the OCR engine is not in this build (run.py --native); gift box counts are read by the engine only (issue #811)"
     }
 }

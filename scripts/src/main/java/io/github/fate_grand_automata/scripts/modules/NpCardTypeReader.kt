@@ -4,29 +4,26 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import io.github.fate_grand_automata.scripts.models.CommandCard
-import io.github.lib_automata.OcrService
 import io.github.lib_automata.Pattern
-import io.github.lib_automata.TextLineOcrOptions
 
 /**
  * Reads the NP card type in a Servant's details dialog (INFO tab) and the remaining-turns digit of the banner
  * that covers it after a type-changing skill, and matches face cards with NP card portraits. Shared by
  * [ServantTracker] and the `npType` device QA suite.
  *
- * The banner digit is first given to the Rust engine ([NpTurnsEngine]); a number from it is the answer. Whenever
- * the engine gives none, the crop is read with Tesseract exactly as without an engine; the two are never mixed
- * (design 0026, D-1). An unavailable engine is not asked and no crop is cut for it.
+ * The banner digit is read by the Rust engine ([NpTurnsEngine]) alone (issue #811 step 3b; owner, 2026-12-02): a
+ * crop the engine refuses, or an engine that cannot read, gives no turns, with [TurnsReading.unknownReason] saying
+ * why. An unavailable engine is not asked, and no crop is cut for it unless diagnostics record the read.
  */
 class NpCardTypeReader(
     api: IFgoAutomataApi,
-    private val ocr: OcrService?,
     private val engine: NpTurnsEngine = NoNpTurnsEngine,
     private val recorder: NpTurnsEngineRecorder = NpTurnsEngineRecorder.off(api),
 ) : IFgoAutomataApi by api {
     data class Reading(val type: CardTypeEnum?, val scores: Map<CardTypeEnum, Double>)
 
-    /** [text] is the text of the reader that answered: the engine's when [answeredByEngine], else Tesseract's. */
-    data class TurnsReading(val text: String, val turns: Int?, val answeredByEngine: Boolean = false)
+    /** [text] is the engine's text; [unknownReason] is set exactly when [turns] is null. */
+    data class TurnsReading(val text: String, val turns: Int?, val unknownReason: String? = null)
 
     // Loaded on the first read, so a run without Chain Priority never loads them.
     private val templates by lazy {
@@ -60,46 +57,31 @@ class NpCardTypeReader(
             it.findBestMatch(face, 0.0)?.score ?: 0.0
         }
 
-    /**
-     * The banner's remaining turns: the engine's number, else Tesseract's read, or null when the engine gave none and
-     * there is no OCR. A Tesseract text that is not a single positive number gives null turns.
-     */
-    fun readChangeTurns(): TurnsReading? {
+    /** The banner's remaining turns as the engine reads them. */
+    fun readChangeTurns(): TurnsReading {
         val region = locations.battle.servantNpChangeTurnsRegion
         val started = System.nanoTime()
-        val recording = recorder.enabled
         val why = engine.unavailableReason
-        // The engine's crop is cut only when the engine or the record needs it.
-        val crop: Pattern? = if (why == null || recording) region.getPattern(ENGINE_TAG) else null
-        try {
-            val engineRead = if (why == null && crop != null) engine.readNpTurns(crop) else null
-            engineRead?.field?.turnsOrNull?.let { turns ->
-                if (recording) recorder.record(region, crop, engineRead, null, null, turns, true, started)
-                return TurnsReading(engineRead.text, turns, answeredByEngine = true)
+        if (why != null) {
+            val reason = EngineUnknownReason.unavailable(why)
+            if (recorder.enabled) {
+                region.getPattern(ENGINE_TAG).use { crop -> recorder.record(region, crop, null, why, null, reason, started) }
             }
-            val ocr = ocr ?: run {
-                if (recording) recorder.record(region, crop, engineRead, why, null, null, false, started)
-                return null
+            return TurnsReading("", null, reason)
+        }
+        return region.getPattern(ENGINE_TAG).use { crop ->
+            val read = engine.readNpTurns(crop)
+            val turns = read.field.turnsOrNull
+            val reason = if (turns != null) null else {
+                val field = read.field as EngineTurnsField.Unknown
+                EngineUnknownReason.refused(field.reason, read.text, read.detail)
             }
-            val text = region.getPattern("NP change turns").use { pattern ->
-                ocr.detectTextLine(pattern, TURN_DIGIT_OCR).text
-            }
-            val turns = parseNpChangeTurns(text)
-            if (recording) recorder.record(region, crop, engineRead, why, text, turns, false, started)
-            return TurnsReading(text, turns)
-        } finally {
-            crop?.close()
+            if (recorder.enabled) recorder.record(region, crop, read, null, turns, reason, started)
+            TurnsReading(read.text, turns, reason)
         }
     }
 
     companion object {
         const val ENGINE_TAG = "np_turns_engine"
-
-        /**
-         * Equal to upstream's `detectText(upscale = true)` for this digit (#2087): the 720p crop enlarged 2x with
-         * INTER_CUBIC, then thresholded at 0.5. Not tuned on our captures; only the planner's device run of the
-         * npType suite shows that Tesseract reads the KR and JP digits with it.
-         */
-        val TURN_DIGIT_OCR = TextLineOcrOptions(scale = 2, threshold = 0.5)
     }
 }

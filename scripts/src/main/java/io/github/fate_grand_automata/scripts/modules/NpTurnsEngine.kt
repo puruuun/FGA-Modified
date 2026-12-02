@@ -5,9 +5,9 @@ import kotlin.time.Duration
 
 /**
  * The Rust reader of the NP type change banner's remaining-turns digit (native/fga-sensing
- * `readers::np_turns`). [NpCardTypeReader.readChangeTurns] asks it first and reads the crop with
- * Tesseract exactly as before whenever it gives no number (design 0026, D-1: one reader answers a
- * crop, the two are never mixed). It is the support-score engine's loaded model: the Rust
+ * `readers::np_turns`). [NpCardTypeReader.readChangeTurns] reads the banner with it alone (issue
+ * #811 step 3b): a crop it gives no number for has unknown turns. It is the support-score engine's
+ * loaded model: the Rust
  * implementation is the same object as the run's support score engine, so it loads, fails and
  * closes with it. Builds without the engine bind [NoNpTurnsEngine].
  *

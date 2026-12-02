@@ -570,7 +570,7 @@
       ]
     },
     {
-      "name": "kr7-ocr-failure",
+      "name": "kr7-engine-unavailable",
       "suite": "bond",
       "server": "Kr",
       "kind": "popup",
@@ -578,10 +578,10 @@
       "expected_level": null,
       "expected_column": null,
       "expected_stop": false,
-      "forceLevelOcrFailure": true
+      "engineUnavailable": true
     },
     {
-      "name": "kr10-ocr-failure",
+      "name": "kr10-engine-unavailable",
       "suite": "bond",
       "server": "Kr",
       "kind": "popup",
@@ -589,10 +589,10 @@
       "expected_level": null,
       "expected_column": null,
       "expected_stop": true,
-      "forceLevelOcrFailure": true
+      "engineUnavailable": true
     },
     {
-      "name": "kr11-ocr-failure",
+      "name": "kr11-engine-unavailable",
       "suite": "bond",
       "server": "Kr",
       "kind": "popup",
@@ -600,10 +600,10 @@
       "expected_level": null,
       "expected_column": null,
       "expected_stop": true,
-      "forceLevelOcrFailure": true
+      "engineUnavailable": true
     },
     {
-      "name": "jp12-ocr-failure",
+      "name": "jp12-engine-unavailable",
       "suite": "bond",
       "server": "Jp",
       "kind": "popup",
@@ -611,10 +611,10 @@
       "expected_level": null,
       "expected_column": 2,
       "expected_stop": true,
-      "forceLevelOcrFailure": true
+      "engineUnavailable": true
     },
     {
-      "name": "jp16-ocr-failure",
+      "name": "jp16-engine-unavailable",
       "suite": "bond",
       "server": "Jp",
       "kind": "popup",
@@ -622,7 +622,7 @@
       "expected_level": null,
       "expected_column": null,
       "expected_stop": true,
-      "forceLevelOcrFailure": true
+      "engineUnavailable": true
     },
     {
       "name": "empty-column-kr-1",

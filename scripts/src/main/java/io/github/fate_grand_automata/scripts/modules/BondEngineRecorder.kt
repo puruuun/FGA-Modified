@@ -5,7 +5,6 @@ import io.github.fate_grand_automata.scripts.diagnostics.DiagnosticJson
 import io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics
 import io.github.fate_grand_automata.scripts.diagnostics.NoReaderDiagnostics
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreReader
-import io.github.lib_automata.OcrText
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.github.lib_automata.dagger.ScriptScope
@@ -15,7 +14,7 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * The diagnostics records of the engine-first bond reads ([BondReader]): one per gain column crop and per
+ * The diagnostics records of the bond reads ([BondReader]): one per gain column crop and per
  * level-up popup crop, under [DIAGNOSTIC_READER], with the crop as `<stem>.png`. One instance per run, so every
  * frame of the run shares its limit. Nothing is built or copied while diagnostics are off.
  */
@@ -40,8 +39,8 @@ class BondEngineRecorder @Inject constructor(
 
     /**
      * [column] is the result column (0..4), null for the level popup; [engine] the engine's answer, null when it was
-     * not asked ([engineUnavailable] says why); [tesseract] the Tesseract reads when they ran; [value] the crop's
-     * answer as the log writes it, null without one, and [answeredByEngine] whether the engine gave it.
+     * not asked ([engineUnavailable] says why); [value] the crop's answer as the log writes it, null without one, and
+     * [unknownReason] why there is none.
      */
     fun record(
         kind: BondCrop,
@@ -50,15 +49,14 @@ class BondEngineRecorder @Inject constructor(
         crop: Pattern?,
         engine: EngineBond?,
         engineUnavailable: String?,
-        tesseract: List<OcrText>?,
         value: String?,
-        answeredByEngine: Boolean,
+        unknownReason: String?,
         startedNanos: Long,
     ) {
         if (!enabled) return
         val json = DiagnosticJson.write(linkedMapOf(
-            "schema" to 1,
-            "reader" to "bondEngineFirst",
+            "schema" to 2,
+            "reader" to "bondEngine",
             "server" to prefs.gameServer.simple,
             "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
             "run" to diagnostics.runId,
@@ -88,13 +86,9 @@ class BondEngineRecorder @Inject constructor(
                     "detail" to it.detail,
                 )
             },
-            "tesseract" to tesseract?.map { linkedMapOf("text" to it.text, "confidence" to it.confidence) },
-            "answeredBy" to when {
-                value == null -> "none"
-                answeredByEngine -> "engine"
-                else -> "kotlin"
-            },
+            "answeredBy" to if (value == null) "none" else "engine",
             "value" to value,
+            "unknownReason" to unknownReason,
             "elapsedMs" to (System.nanoTime() - startedNanos) / 1_000_000,
         ))
         val stem = "${recorded + 1}-${column?.let { "c${it + 1}" } ?: "level"}"

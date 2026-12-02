@@ -7,8 +7,6 @@ import io.github.fate_grand_automata.scripts.modules.EngineBond
 import io.github.fate_grand_automata.scripts.modules.EngineBondField
 import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
 import io.github.lib_automata.Match
-import io.github.lib_automata.OcrService
-import io.github.lib_automata.OcrText
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.mockk.every
@@ -54,7 +52,12 @@ internal class FakeBondEngine(
                 check(kind == BondCrop.Level && field.level in LEVELS) { "a $kind crop never reads $field" }
                 check(answer.text == field.level.toString()) { "the text '${answer.text}' is not the level $field" }
             }
-            is EngineBondField.Unknown -> if (field.reason != EngineBondUnknownReason.EngineError) {
+            // A size refusal comes before the model runs: no text and no confidence at all (NaN on the wire).
+            is EngineBondField.Unknown -> if (field.reason == EngineBondUnknownReason.CropSize) {
+                check(answer.text.isEmpty() && answer.confidence == null && answer.digitConfidence == null) {
+                    "a crop_size refusal has no text and no confidence"
+                }
+            } else if (field.reason != EngineBondUnknownReason.EngineError) {
                 // The rules run in a fixed order, so what got past the text confidence has at least the floor.
                 val digits = answer.digitConfidence != null
                 val confidence = answer.confidence
@@ -113,7 +116,11 @@ internal class FakeBondEngine(
         fun refused(
             reason: EngineBondUnknownReason,
             text: String,
-            confidence: Float = if (text.isEmpty()) 0.0f else 0.95f,
+            confidence: Float? = when {
+                reason == EngineBondUnknownReason.CropSize -> null
+                text.isEmpty() -> 0.0f
+                else -> 0.95f
+            },
             digitConfidence: Float? = if (reason == EngineBondUnknownReason.LowConfidence && text.isNotEmpty()) 0.6f else null,
         ) = EngineBond(
             EngineBondField.Unknown(reason), text, confidence, digitConfidence, 900.microseconds, 800.microseconds,
@@ -142,20 +149,14 @@ internal class FakeBondEngine(
     }
 }
 
-/**
- * A KR api whose bond screen shows a result frame (or the level-up popup) with fixed regions, MAX on the columns
- * in [max], and Tesseract answering [tesseract] for every gain profile and [tesseractLevel] for every level profile.
- */
+/** A KR api whose bond screen shows a result frame (or the level-up popup) with fixed regions and MAX on the columns in [max]. */
 internal class BondReaderFixture(
     val max: Set<Int> = emptySet(),
-    var tesseract: String = "+815(+590)",
-    var tesseractLevel: String = "7",
     popup: Boolean = false,
     /** The level crop's gray pixels; all dark by default, which leaves the digit-width rule undecided. */
     levelPixels: ByteArray = ByteArray(90 * 55),
 ) {
     val api = mockk<IFgoAutomataApi>(relaxed = true)
-    val ocr = mockk<OcrService>()
     val gainText = (0..4).map { Region(100 + it * 450, 976, 430, 76) }
     val gain = (0..4).map { Region(100 + it * 450, 976, 430, 92) }
     val levelRegion = Region(2000, 700, 180, 110)
@@ -165,7 +166,6 @@ internal class BondReaderFixture(
         every { it.height } returns 55
         every { it.grayPixels() } returns levelPixels
     }
-    val ocrCalls = mutableListOf<Pattern>()
 
     init {
         val resultTitle = Region(1, 1, 1, 1)
@@ -195,11 +195,6 @@ internal class BondReaderFixture(
             every { with(api) { resultTitle.findAll(any(), any()) } } returns listOf(Match(resultTitle, 0.99))
         }
         for (i in max) every { with(api) { gain[i].findAll(any(), any()) } } returns listOf(Match(gain[i], 0.99))
-        every { ocr.detectTextLine(any(), any()) } answers {
-            val pattern = firstArg<Pattern>()
-            ocrCalls += pattern
-            OcrText(if (pattern === levelCrop) tesseractLevel else tesseract, 95)
-        }
     }
 }
 

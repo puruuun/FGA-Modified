@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
 import io.github.fate_grand_automata.scripts.enums.BraveChainEnum
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
@@ -16,6 +17,7 @@ import io.github.fate_grand_automata.scripts.models.ServantTarget
 import io.github.fate_grand_automata.scripts.models.Skill
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.modules.Caster
+import io.github.fate_grand_automata.scripts.modules.EngineTurnsUnknownReason
 import io.github.fate_grand_automata.scripts.modules.NpTurnsEngine
 import io.github.fate_grand_automata.scripts.modules.NpTurnsEngineRecorder
 import io.github.fate_grand_automata.scripts.modules.ServantTracker
@@ -24,7 +26,6 @@ import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.lib_automata.AutomataApi
 import io.github.lib_automata.Location
 import io.github.lib_automata.Match
-import io.github.lib_automata.OcrService
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.mockk.every
@@ -61,6 +62,7 @@ class ChainPriorityOffStateTraceTest {
         override val locations: Locations
     ) : IFgoAutomataApi {
         val trace = mutableListOf<String>()
+        val logs = mutableListOf<ScriptLog>()
         private val names = mutableMapOf<Pattern, String>()
         private var captures = 0
         private var depth = 0
@@ -81,6 +83,7 @@ class ChainPriorityOffStateTraceTest {
         override val messages: IScriptMessages = object : IScriptMessages {
             override fun log(item: ScriptLog) {
                 trace += "log ${item::class.simpleName}"
+                logs += item
             }
 
             override fun notify(action: ScriptNotify) {
@@ -249,7 +252,7 @@ class ChainPriorityOffStateTraceTest {
     @Test
     fun `a support change with chain priority shown but off matches the recorded trace`() {
         assertMatchesFixture(
-            runSupportChange { api, config -> ServantTracker(api, config, mockk<OcrService>(), chainShown = true) },
+            runSupportChange { api, config -> ServantTracker(api, config, chainShown = true) },
             SUPPORT_FIXTURE
         )
     }
@@ -259,7 +262,7 @@ class ChainPriorityOffStateTraceTest {
     fun `a stored Always while the feature is hidden matches the recorded trace`() {
         assertMatchesFixture(
             run(
-                { api, config -> ServantTracker(api, config, mockk<OcrService>(), chainShown = false) },
+                { api, config -> ServantTracker(api, config, chainShown = false) },
                 config(braveChains = listOf(BraveChainEnum.Always))
             ),
             ALWAYS_FIXTURE
@@ -269,20 +272,20 @@ class ChainPriorityOffStateTraceTest {
     @Test
     fun `a stored chain priority on changes nothing while the feature is hidden`() {
         assertMatchesFixture(
-            run({ api, config -> ServantTracker(api, config, mockk<OcrService>(), chainShown = false) }, config(listOf(true)))
+            run({ api, config -> ServantTracker(api, config, chainShown = false) }, config(listOf(true)))
         )
     }
 
     @Test
     fun `shown chain priority that is off in every entry changes nothing`() {
         assertMatchesFixture(
-            run({ api, config -> ServantTracker(api, config, mockk<OcrService>(), chainShown = true) }, config(listOf(false, false)))
+            run({ api, config -> ServantTracker(api, config, chainShown = true) }, config(listOf(false, false)))
         )
     }
 
     @Test
     fun `shown chain priority that is on reads the NP type in the same frame as the face`() {
-        val trace = run({ api, config -> ServantTracker(api, config, mockk<OcrService>(relaxed = true), chainShown = true) }, config(listOf(false, true)))
+        val trace = run({ api, config -> ServantTracker(api, config, chainShown = true) }, config(listOf(false, true)))
 
         val face = trace.indexOf("capture Region(x=595, y=410, width=110, height=60) 'Face [1]'")
         assertThat(trace.subList(face - 1, face + 4)).isEqualTo(
@@ -302,23 +305,21 @@ class ChainPriorityOffStateTraceTest {
 
     /**
      * The tracker hands its NP change turns engine to the reader of the banner: with the NP type unreadable (the
-     * trace screen scores every type 0), the engine's 3 turns are the answer, Tesseract is never asked, and the next
-     * re-check comes three turns later. Both constructors: the one Hilt calls and the one with the availability.
+     * trace screen scores every type 0), the engine's 3 turns are the answer and the next re-check comes three turns
+     * later. Both constructors: the one Hilt calls and the one with the availability.
      */
     @Test
     fun `the banner's turns come from the tracker's engine and schedule the next re-check`() {
-        val builds: List<Pair<String, (IFgoAutomataApi, IBattleConfig, OcrService, NpTurnsEngine) -> ServantTracker>> = listOf(
-            "hilt" to { api, config, ocr, engine -> ServantTracker(api, config, ocr, engine, NpTurnsEngineRecorder.off(api)) },
-            "availability" to { api, config, ocr, engine ->
-                ServantTracker(api, config, ocr, true, engine, NpTurnsEngineRecorder.off(api))
+        val builds: List<Pair<String, (IFgoAutomataApi, IBattleConfig, NpTurnsEngine) -> ServantTracker>> = listOf(
+            "hilt" to { api, config, engine -> ServantTracker(api, config, engine, NpTurnsEngineRecorder.off(api)) },
+            "availability" to { api, config, engine ->
+                ServantTracker(api, config, true, engine, NpTurnsEngineRecorder.off(api))
             },
         )
         for ((name, build) in builds) {
             val api = TraceApi(prefs(), locations())
-            // Strict: any Tesseract call fails the test.
-            val ocr = mockk<OcrService>()
             val engine = FakeTurnsEngine(List(2) { FakeTurnsEngine.turns(3) })
-            val tracker = build(api, config(listOf(false, true)), ocr, engine)
+            val tracker = build(api, config(listOf(false, true)), engine)
             tracker.beginTurn()
             assertThat(engine.reads, name).isEqualTo(0)
             tracker.refreshNpCardType(FieldSlot.A)
@@ -327,6 +328,32 @@ class ChainPriorityOffStateTraceTest {
             assertThat(engine.reads, name).isEqualTo(1)
             tracker.beginTurn()
             assertThat(engine.reads, name).isEqualTo(2)
+        }
+    }
+
+    /**
+     * Unknown turns (a refusal, or an engine that cannot read) are logged with the engine's reason and never become
+     * a number: the banner is checked again on the next turn, as an unreadable counter always was, and the battle goes
+     * on.
+     */
+    @Test
+    fun `unknown turns are logged with the engine's reason and the banner is checked again next turn`() {
+        val refusal = FakeTurnsEngine.refused(EngineTurnsUnknownReason.LowConfidence, "3")
+        for ((engine, reason) in listOf(
+            FakeTurnsEngine(listOf(refusal, FakeTurnsEngine.turns(2))) to "LowConfidence text='3'",
+            FakeTurnsEngine(why = "this run has no engine") to "Unavailable: this run has no engine",
+        )) {
+            val api = TraceApi(prefs(), locations())
+            val tracker = ServantTracker(api, config(listOf(false, true)), engine, NpTurnsEngineRecorder.off(api))
+            tracker.beginTurn()
+            tracker.refreshNpCardType(FieldSlot.A)
+            val reading = api.logs.filterIsInstance<ScriptLog.NpCardTypeReading>().last()
+            assertThat(reading.turns, reason).isNull()
+            assertThat(reading.turnsUnknownReason, reason).isEqualTo(reason)
+            val opened = api.trace.count { it.startsWith("capture") && "'NP type [1]'" in it }
+            tracker.beginTurn()
+            // The next turn opens the details again for the banner.
+            assertThat(api.trace.count { it.startsWith("capture") && "'NP type [1]'" in it }, reason).isEqualTo(opened + 1)
         }
     }
 

@@ -17,9 +17,9 @@ import org.json.JSONObject
 /**
  * The bond engine case of the `bond` suite: the engines come from the same `@Provides` methods Hilt calls for a
  * script run ([ScriptsModule.provideNativeReader], [ScriptsModule.provideSupportScoreEngine] with the app's
- * context, [ScriptsModule.provideBondEngine]), never from [RustSupportScoreEngine.forApp]. The case reads the frame
- * again with the engine-first reader on [engine], which records every engine answer in reading order (the gain
- * columns that are not MAX, left to right, or the popup's level). [finish] then checks, on an engine build: the
+ * context, [ScriptsModule.provideBondEngine]), never from [RustSupportScoreEngine.forApp]. The suite reads the frame
+ * with the production reader on [engine], which records every engine answer in reading order (the gain columns that
+ * are not MAX, left to right, or the popup's level). [finish] then checks, on an engine build: the
  * flag provider matches the model the APK packages, the provider gave an engine, the engine loaded and did not
  * fail, no engine answer is a wrong value, and every crop in `required` was answered by the engine itself with its
  * expected value. Without the engine in the build it reports `not in this build` and checks nothing. The engine is
@@ -90,7 +90,7 @@ internal class BondEngineCase(private val api: FixtureApi) {
                     .put("digitConfidenceAmongDigits", read.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL)
                     .put("acceptedAmongDigits", read.acceptedAmongDigits)
                     .put("detail", read.detail ?: JSONObject.NULL)
-                    .put("answeredBy", if (shown(read.field) != null && accepted.getOrNull(index) == true) "engine" else "kotlin")
+                    .put("answeredBy", if (shown(read.field) != null && accepted.getOrNull(index) == true) "engine" else "none")
             }))
             recording.reads.forEachIndexed { index, (kind, read) ->
                 val value = shown(read.field) ?: return@forEachIndexed
@@ -107,5 +107,10 @@ internal class BondEngineCase(private val api: FixtureApi) {
             close()
         }
         return problems
+    }
+
+    companion object {
+        const val NOT_IN_BUILD =
+            "the OCR engine is not in this build (run.py --native); the bond screen is read by the engine only (issue #811)"
     }
 }

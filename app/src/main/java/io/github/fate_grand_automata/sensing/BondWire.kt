@@ -27,7 +27,7 @@ object BondWire {
     private const val AMONG_DIGITS_INDEX = 9
     private const val TEXT_LENGTH_INDEX = 10
 
-    /** The levels the engine answers, as the Rust reader's `LEVELS` (a `1` goes to the app's own read). */
+    /** The levels the engine answers, as the Rust reader's `LEVELS` (a `1` is unknown: a 10 to 19 cut on the right reads as one). */
     val LEVELS = 2..99
 
     /** Rust's reason codes in order: 1 is Blank … 6 is Truncated. */

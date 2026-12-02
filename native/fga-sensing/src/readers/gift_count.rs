@@ -3,8 +3,9 @@
 //! decides whether `AutoGiftBox` picks the stack and when it stops, so a wrong number is the one
 //! thing this reader must never give.
 //!
-//! The bar is the other readers': never a wrong count. An unknown count sends the crop to the
-//! existing Tesseract read of the app, so every rule below only ever turns a count into "unknown".
+//! The bar is the other readers': never a wrong count. The app reads the count with this reader
+//! alone (issue #811): a stack whose count is unknown is skipped, so every rule below only ever
+//! turns a count into "unknown".
 //! As in [`super::np_level`], [`observe_with`] runs the recogniser and [`decide`] is a pure
 //! function of that [`Observation`] and a [`GiftCountConfig`].
 

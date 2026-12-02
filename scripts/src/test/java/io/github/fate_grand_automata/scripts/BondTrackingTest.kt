@@ -5,7 +5,6 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.models.*
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.modules.*
-import io.github.lib_automata.OcrText
 import io.github.lib_automata.TextLineOcrOptions
 import io.mockk.*
 import kotlin.test.*
@@ -13,158 +12,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 class BondTrackingTest {
-    @Test fun `tablet beta7b exact four reads confirm unanimously with independent shared bases`() {
-        val lines = javaClass.getResource("/bond/tablet-beta7b-c1.txt")!!.readText().lineSequence().filter { it.isNotBlank() }
-        val anchors = (1..3).map { index -> BondReader.ColumnReading(index,
-            BondValue.Gain(3797, 8835), List(2) { OcrText("3797(+8835)", 95) }, "consensus") }
-        for (line in lines) {
-            val readings = Regex("(.+?)@([0-9]+)\\*([0-9]+)(?:, |$)").findAll(line.substringAfter("ocr=[").removeSuffix("]"))
-                .flatMap { m -> List(m.groupValues[3].toInt()) { OcrText(m.groupValues[1], m.groupValues[2].toInt()) } }.toList()
-            assertEquals(18, readings.size)
-            val primary = BondReader.confirmedGain(readings) ?: BondReader.majorityGain(readings)
-            val column = BondReader.ColumnReading(0, primary ?: BondValue.Unknown, readings, if (primary == null) null else "majority")
-            val result = BondReader.crossCheck(listOf(column) + anchors).first()
-            assertEquals(BondValue.Gain(3797, 11267), result.value)
-            assertEquals(if (primary == null) "unanimous+base" else "majority", result.reason)
-        }
-    }
-
-    @Test fun `unanimous base fallback rejects conflicts insufficient votes and insufficient independent bases`() {
-        val votes = List(6) { OcrText("3797(+11267)", 60) }
-        fun anchor(index: Int, base: Int = 3797) = BondReader.ColumnReading(index,
-            BondValue.Gain(base, 8835), emptyList(), "consensus")
-        fun weak(candidates: List<OcrText> = votes) = BondReader.ColumnReading(0, BondValue.Unknown, candidates, null)
-        for (candidates in listOf(votes.take(5), votes + OcrText("3797(+11268)", 60),
-                votes + OcrText("3798(+11267)", 60), votes + OcrText("bad", 60))) {
-            assertEquals(BondValue.Unknown, BondReader.crossCheck(listOf(weak(candidates), anchor(1), anchor(2))).first().value)
-        }
-        assertEquals(BondValue.Unknown, BondReader.crossCheck(listOf(weak(), anchor(1))).first().value)
-        assertEquals(BondValue.Unknown, BondReader.crossCheck(listOf(weak(), anchor(1, 42), anchor(2, 42))).first().value)
-        val original = listOf(weak(), anchor(1), anchor(2))
-        assertEquals(BondReader.crossCheck(original).reversed(), BondReader.crossCheck(original.reversed()))
-    }
-
     private val gain = BondValue.Gain(4748, 2660)
-
-    @Test fun `gain parsing sums base and bonus and never uses NEXT`() {
-        assertEquals(7408L, BondReader.parseGain("+ 4,748 (+ 2,660)")?.total)
-        assertEquals(31L, BondReader.parseGain("+25(+6)")?.total)
-        assertEquals(4_294_967_294L, BondReader.parseGain("+2,147,483,647(+2,147,483,647)")?.total)
-        for (text in listOf("NEXT 1,015,293", "4,748", "+4,748 2,660", "+4,748(+2,660) NEXT 10", "1,23(+5)", "MAX"))
-            assertNull(BondReader.parseGain(text))
-    }
-
-    @Test fun `OCR needs two strong agreeing complete readings and rejects strong conflicts`() {
-        val good = OcrText("+1,098(+263)", 93)
-        assertNull(BondReader.confirmedGain(listOf(good)))
-        assertNull(BondReader.confirmedGain(listOf(good, good.copy(confidence = 84))))
-        assertEquals(1361L, BondReader.confirmedGain(listOf(good, good, OcrText("+1,098(+45)", 59)))?.total)
-        assertNull(BondReader.confirmedGain(listOf(good, good, OcrText("+1,098(+45)", 92))))
-        for (level in listOf(7, 10, 12, 16)) assertEquals(level, BondReader.confirmedLevel(List(2) { OcrText("$level", 95) }))
-        assertNull(BondReader.confirmedLevel(listOf(OcrText("9 > 10", 99), OcrText("9 > 10", 99))))
-    }
-
-    @Test fun `gain width retry recovers thin digits without lowering confidence`() {
-        val seen = mutableListOf<TextLineOcrOptions>()
-        val result = BondReader.readGain(BondReader.GAIN_PROFILES) { options ->
-            seen += options
-            OcrText("+3,797(+11,267)", if (options.horizontalScale > 1.0) 92 else 84)
-        }
-        assertEquals(BondValue.Gain(3797, 11267), result)
-        assertTrue(seen.any { it.horizontalScale > 1.0 })
-        assertTrue(seen.filter { it.horizontalScale > 1.0 }.all { it.allowedCharacters == "+(),0123456789 " })
-    }
-
-    @Test fun `already confirmed gains skip width retries`() {
-        var calls = 0
-        val result = BondReader.readGain(BondReader.JP_GAIN_PROFILES) { options ->
-            calls++
-            assertEquals(1.0, options.horizontalScale)
-            OcrText("+815(+590)", 95)
-        }
-        assertEquals(BondValue.Gain(815, 590), result)
-        assertEquals(BondReader.JP_GAIN_PROFILES.size, calls)
-    }
-
-    @Test fun `majority fallback retains primary votes and requires a strong winner`() {
-        var primary = 0
-        assertEquals(BondValue.Gain(1830, 1976), BondReader.readGain(BondReader.GAIN_PROFILES) { options ->
-            if (options.horizontalScale == 1.0 && primary++ == 0) OcrText("+1,830(+1,970)", 92)
-            else OcrText("+1,830(+1,976)", 95)
-        })
-        var calls = 0
-        assertEquals(BondValue.Gain(815, 590), BondReader.readGain(BondReader.GAIN_PROFILES) {
-            OcrText("+815(+590)", if (calls++ == 0) 95 else 84)
-        })
-        assertNull(BondReader.readGain(BondReader.GAIN_PROFILES) { OcrText("NEXT 1,338,294", 99) })
-    }
-
-    @Test fun `compact gain retry recovers JP parentheses while preserving confidence and conflicts`() {
-        for (bonus in listOf(372, 374)) {
-            val result = BondReader.readGain(BondReader.JP_GAIN_PROFILES) { options ->
-                if (options.horizontalScale < 1.0) OcrText("+365(+$bonus)", 91)
-                else OcrText("+365(4+$bonus)", 90) // Incomplete pair is never repaired by text substitution.
-            }
-            assertEquals(BondValue.Gain(365, bonus), result)
-        }
-        assertNull(BondReader.readGain(BondReader.JP_GAIN_PROFILES) { options ->
-            OcrText("+365(+372)", if (options.horizontalScale < 1.0) 84 else 40)
-        })
-        var calls = 0
-        assertEquals(BondValue.Gain(365, 372), BondReader.readGain(BondReader.JP_GAIN_PROFILES) { options ->
-            when {
-                calls++ == 0 -> OcrText("+365(+374)", 91)
-                options.horizontalScale < 1.0 -> OcrText("+365(+372)", 91)
-                else -> OcrText("", 0)
-            }
-        })
-    }
-
-    @Test fun `majority rejects near ties weak winners and fewer than three votes`() {
-        fun votes(good: Int, bad: Int, confidence: Int = 85) =
-            List(good) { OcrText("1318(+805)", confidence) } + List(bad) { OcrText("18(+805)", 90) }
-        for ((good, bad) in listOf(2 to 1, 3 to 2, 4 to 3, 5 to 3, 3 to 3))
-            assertNull(BondReader.majorityGain(votes(good, bad)), "$good versus $bad")
-        assertNull(BondReader.majorityGain(votes(8, 0, 84)))
-        assertNull(BondReader.majorityGain(votes(1, 0) + votes(9, 0, 59)))
-        assertEquals(BondValue.Gain(1318, 805), BondReader.majorityGain(votes(3, 1)))
-        assertEquals(BondValue.Gain(1318, 805), BondReader.majorityGain(votes(4, 2)))
-        assertEquals(BondValue.Gain(1318, 805), BondReader.majorityGain(votes(1, 0) + votes(2, 0, 60)))
-    }
-
-    @Test fun `base check rejects even consensus conflicts without inventing a gain`() {
-        fun column(index: Int, base: Int, bonus: Int = 805) = BondReader.ColumnReading(index,
-            BondValue.Gain(base, bonus), List(3) { OcrText("$base(+$bonus)", 90) }, "consensus")
-        val anchors = listOf(column(0, 1318), column(1, 1318))
-        val wrong = column(2, 18)
-        assertEquals(BondValue.Unknown, BondReader.crossCheck(anchors + wrong)[2].value)
-        assertEquals(wrong, BondReader.crossCheck(listOf(anchors[0], wrong))[1])
-        val weak = wrong.copy(value = BondValue.Unknown,
-            candidates = wrong.candidates + List(2) { OcrText("1318(+805)", 90) })
-        assertEquals(BondValue.Unknown, BondReader.crossCheck(anchors + weak)[2].value)
-        val recovered = weak.copy(candidates = weak.candidates + OcrText("1318(+805)", 60))
-        val result = BondReader.crossCheck(anchors + recovered)[2]
-        assertEquals(BondValue.Gain(1318, 805), result.value)
-        assertEquals("majority+base", result.reason)
-        val sameBaseTie = weak.copy(candidates = List(3) { OcrText("1318(+805)", 90) } +
-            List(2) { OcrText("1318(+806)", 90) } + OcrText("18(+805)", 90))
-        assertEquals(BondValue.Unknown, BondReader.crossCheck(anchors + sameBaseTie)[2].value)
-        val ambiguous = anchors + listOf(column(2, 18), column(3, 18), column(4, 99))
-        assertEquals(BondValue.Unknown, BondReader.crossCheck(ambiguous)[4].value)
-        assertEquals(BondReader.crossCheck(anchors + recovered).reversed(),
-            BondReader.crossCheck((anchors + recovered).reversed()))
-    }
-
-    @Test fun `level width retry preserves two strong reads and refuses conflicting cap levels`() {
-        assertEquals(7, BondReader.readLevel { OcrText("7", if (it.horizontalScale > 1.0) 92 else 80) })
-        assertEquals(9, BondReader.readLevel { OcrText(if (it.horizontalScale > 1.0) "10" else "9", 95) })
-        var calls = 0
-        assertNull(BondReader.readLevel { options ->
-            if (options.horizontalScale == 1.0 && calls++ == 0) OcrText("9", 95)
-            else if (options.horizontalScale == 1.0) OcrText("", 0)
-            else OcrText("10", 95)
-        })
-    }
 
     @Test fun `OCR width correction defaults to one and rejects invalid factors`() {
         assertEquals(1.0, TextLineOcrOptions().horizontalScale)
@@ -276,7 +124,7 @@ class BondTrackingTest {
         assertTrue(f.tracker.enabled)
     }
 
-    @Test fun `bond logs distinguish OCR failure from a column settled by one frame`() {
+    @Test fun `bond logs distinguish an unknown column from a column settled by one frame`() {
         val f = Fixture()
         every { f.config.stopOnBondMax } returns false
         val logs = mutableListOf<ScriptLog>()
@@ -286,7 +134,7 @@ class BondTrackingTest {
         val lines = logs.filterIsInstance<ScriptLog.Bond>().map { it.message }
         for (read in 0..3) assertTrue(lines.any { "read=$read Normal" in it })
         assertTrue(lines.any { "final c1=${BondValue.Gain(10, 1)} reason=agreed(reads=0)" in it })
-        assertTrue(lines.any { "final c2=Unknown reason=OCR consensus failed" in it })
+        assertTrue(lines.any { "final c2=Unknown reason=unknown: not read" in it })
         assertTrue(lines.any { "final c3=" in it && "reason=agreed(reads=0)" in it })
         assertTrue(lines.any { "final c4=Max reason=agreed(reads=0)" in it })
         assertEquals(listOf(null, setOf(1), setOf(1), setOf(1)), f.onlys)
@@ -294,7 +142,10 @@ class BondTrackingTest {
     }
     private class Fixture {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
-        val reader = mockk<BondReader>().also { every { it.lastColumns } returns emptyList() }
+        val reader = mockk<BondReader>().also {
+            every { it.lastColumns } returns emptyList()
+            every { it.lastLevelUnknownReason } returns null
+        }
         val state = BattleState()
         val config = mockk<io.github.fate_grand_automata.scripts.prefs.IBattleConfig>()
         val tracker = BondTracker(api, reader, state, config)
@@ -328,7 +179,7 @@ class BondTrackingTest {
                 if (raw is BondFrame.Normal) {
                     val asked = (0..4).filter { only == null || it in only }
                     val frame = BondFrame.Normal((0..4).map { if (it in asked) raw.values[it] else BondValue.Unknown })
-                    columns = asked.map { BondReader.ColumnReading(it, frame.values[it], emptyList(), reasons[read]?.get(it)) }
+                    columns = asked.map { BondReader.ColumnReading(it, frame.values[it], null, reasons[read]?.get(it)) }
                     frame
                 } else {
                     columns = emptyList()
@@ -485,7 +336,7 @@ class BondTrackingTest {
         f.tracker.process()
         assertEquals(4, f.onlys.size)
         val lines = logs.filterIsInstance<ScriptLog.Bond>().map { it.message }
-        assertTrue(lines.any { "final c1=Unknown reason=OCR consensus failed" in it })
+        assertTrue(lines.any { "final c1=Unknown reason=unknown: not read" in it })
         assertTrue(lines.none { "reason=empty" in it })
     }
 

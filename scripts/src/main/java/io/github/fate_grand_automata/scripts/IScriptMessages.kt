@@ -44,6 +44,8 @@ sealed class ScriptLog {
     class FriendRequest(val sent: Boolean, val fallbackReject: Boolean) : ScriptLog()
     /** Beta-only per-frame bond evidence and final agreement. */
     class Bond(val message: String) : ScriptLog()
+    /** A line for `adb logcat -s GiftBox`: a gold ember card skipped because its count is unknown, with the engine's reason. */
+    class GiftBox(val message: String) : ScriptLog()
     /** A line for `adb logcat -s FpSell`: one per evaluated sell tile, plus the stop step and reason. */
     class FpSell(val message: String) : ScriptLog()
     /** A line for `adb logcat -s SkillLevel`: the start, one per slot decision and the stop. */
@@ -134,7 +136,9 @@ sealed class ScriptLog {
      *
      * @param type The best type at or above [minSimilarity], or null when none is.
      * @param scores Best match score per type.
-     * @param turnsText OCR text of the banner's remaining-turns digit, read only when no type matched after a skill.
+     * @param turnsText The engine's text of the banner's remaining-turns digit, read only when no type matched after a
+     * skill.
+     * @param turnsUnknownReason Why the engine gave no turns for that read (issue #811), null when it gave them.
      */
     class NpCardTypeReading(
         val servant: TeamSlot,
@@ -143,7 +147,8 @@ sealed class ScriptLog {
         val minSimilarity: Double,
         val reason: String,
         val turnsText: String? = null,
-        val turns: Int? = null
+        val turns: Int? = null,
+        val turnsUnknownReason: String? = null
     ) : ScriptLog()
 
     class FaceCardReadings(

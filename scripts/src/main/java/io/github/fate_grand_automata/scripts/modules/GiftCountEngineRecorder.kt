@@ -14,7 +14,7 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * The diagnostics records of the engine-first gift box count reads ([GiftCountReader]): one per read, under
+ * The diagnostics records of the gift box count reads ([GiftCountReader]): one per read, under
  * [DIAGNOSTIC_READER], with the crop as `<stem>.png`. One instance per run, so every read of the run shares its
  * limit. Nothing is built or copied while diagnostics are off.
  */
@@ -38,23 +38,22 @@ class GiftCountEngineRecorder @Inject constructor(
     val enabled: Boolean get() = diagnostics.enabled && recorded < MAX_DIAGNOSTIC_CANDIDATES
 
     /**
-     * [engine] is the engine's answer, null when it was not asked ([engineUnavailable] says why); [tesseract] the
-     * Tesseract text when it ran; [value] the read's answer and [answeredByEngine] whether the engine gave it.
+     * [engine] is the engine's answer, null when it was not asked ([engineUnavailable] says why); [value] the read's
+     * count and [unknownReason] why there is none.
      */
     fun record(
         region: Region,
         crop: Pattern?,
         engine: EngineGiftCount?,
         engineUnavailable: String?,
-        tesseract: String?,
         value: Int?,
-        answeredByEngine: Boolean,
+        unknownReason: String?,
         startedNanos: Long,
     ) {
         if (!enabled) return
         val json = DiagnosticJson.write(linkedMapOf(
-            "schema" to 1,
-            "reader" to "giftCountEngineFirst",
+            "schema" to 2,
+            "reader" to "giftCountEngine",
             "server" to prefs.gameServer.simple,
             "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
             "run" to diagnostics.runId,
@@ -75,13 +74,9 @@ class GiftCountEngineRecorder @Inject constructor(
                     "detail" to it.detail,
                 )
             },
-            "tesseract" to tesseract,
-            "answeredBy" to when {
-                value == null -> "none"
-                answeredByEngine -> "engine"
-                else -> "kotlin"
-            },
+            "answeredBy" to if (value == null) "none" else "engine",
             "value" to value,
+            "unknownReason" to unknownReason,
             "elapsedMs" to (System.nanoTime() - startedNanos) / 1_000_000,
         ))
         val stem = "${recorded + 1}-count"
