@@ -26,6 +26,7 @@ import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
 import io.github.fate_grand_automata.scripts.modules.NoGiftCountEngine
 import io.github.fate_grand_automata.scripts.modules.NoWeeklyEngine
+import io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
 import io.github.fate_grand_automata.scripts.modules.EngineBondField
 import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
@@ -119,7 +120,7 @@ class SupportScoreEngineBindingTest {
         assertSame<Any>(scoreEngine, ScriptsModule.provideSkillLevelEngine(scoreEngine))
         assertSame<Any>(scoreEngine, ScriptsModule.provideNpTurnsEngine(scoreEngine))
         assertSame<Any>(scoreEngine, ScriptsModule.provideBondEngine(scoreEngine))
-        assertSame<Any>(scoreEngine, ScriptsModule.provideWeeklyEngine(scoreEngine))
+        assertSame<Any>(scoreEngine, (ScriptsModule.provideWeeklyEngine(scoreEngine) as RunEndingWeeklyEngine).engine)
         assertSame<Any>(scoreEngine, ScriptsModule.provideGiftCountEngine(scoreEngine))
         scoreEngine.close()
     }
@@ -136,8 +137,8 @@ class SupportScoreEngineBindingTest {
         assertSame(NoNpTurnsEngine, ScriptsModule.provideNpTurnsEngine(noNpLevels))
         assertSame(NoBondEngine, ScriptsModule.provideBondEngine(scoreEngine))
         assertSame(NoBondEngine, ScriptsModule.provideBondEngine(noNpLevels))
-        assertSame(NoWeeklyEngine, ScriptsModule.provideWeeklyEngine(scoreEngine))
-        assertSame(NoWeeklyEngine, ScriptsModule.provideWeeklyEngine(noNpLevels))
+        assertSame(NoWeeklyEngine, (ScriptsModule.provideWeeklyEngine(scoreEngine) as RunEndingWeeklyEngine).engine)
+        assertSame(NoWeeklyEngine, (ScriptsModule.provideWeeklyEngine(noNpLevels) as RunEndingWeeklyEngine).engine)
         assertSame(NoGiftCountEngine, ScriptsModule.provideGiftCountEngine(scoreEngine))
         assertSame(NoGiftCountEngine, ScriptsModule.provideGiftCountEngine(noNpLevels))
     }
@@ -157,7 +158,7 @@ class SupportScoreEngineBindingTest {
         val skillEngine = ScriptsModule.provideSkillLevelEngine(scoreEngine)
         val turnsEngine = ScriptsModule.provideNpTurnsEngine(scoreEngine)
         val bondEngine = ScriptsModule.provideBondEngine(scoreEngine)
-        val weeklyEngine = ScriptsModule.provideWeeklyEngine(scoreEngine)
+        val weeklyEngine = (ScriptsModule.provideWeeklyEngine(scoreEngine) as RunEndingWeeklyEngine).engine
         val giftEngine = ScriptsModule.provideGiftCountEngine(scoreEngine)
         val closes = AtomicInteger()
         val counted = object : SupportScoreEngine by scoreEngine {

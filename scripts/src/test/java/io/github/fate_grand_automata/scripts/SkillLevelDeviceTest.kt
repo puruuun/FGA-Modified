@@ -56,7 +56,7 @@ class SkillLevelDeviceTest {
         val next = Region(5, 6, 7, 8)
         every { run.loc.currentLevel(SkillLevelMode.Skill) } returns current
         every { run.loc.nextLevel(SkillLevelMode.Skill) } returns next
-        val digits = spyk(SkillLevelDigits(run.api, run.loc, mockk()))
+        val digits = spyk(SkillLevelDigits(run.api, run.loc, mockk(), RefusingSkillEngine))
         every { digits.readings(current, SkillLevelMode.Skill) } returns listOf(OcrText("0", 95), OcrText("3", 95))
         every { digits.readings(next, SkillLevelMode.Skill) } returns listOf(OcrText("4", 95), OcrText("4", 95))
         assertEquals(SkillLevelReading(0, 4), digits.read(SkillLevelMode.Skill))
@@ -76,7 +76,7 @@ class SkillLevelDeviceTest {
         val next = Region(5, 6, 7, 8)
         every { run.loc.currentLevel(SkillLevelMode.Skill) } returns current
         every { run.loc.nextLevel(SkillLevelMode.Skill) } returns next
-        val digits = spyk(SkillLevelDigits(run.api, run.loc, mockk()))
+        val digits = spyk(SkillLevelDigits(run.api, run.loc, mockk(), RefusingSkillEngine))
         every { digits.readings(current, SkillLevelMode.Skill) } returns listOf(OcrText("", 0))
         every { digits.templateScores(current, any()) } returns emptyList()
         every { digits.readings(next, SkillLevelMode.Skill) } returns listOf(OcrText("1", 95), OcrText("1", 95))

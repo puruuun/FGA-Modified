@@ -24,7 +24,7 @@ class WeeklyBattleLifecycleTest {
         every { driver.battle(any(),any()) } answers { limit=99;enabled=true;BattleOutcome(secondArg(),true) }
         val items=(1..2).map { RouteItem(RouteQuest(it,100,100,"chapter","spot","name",5,"free","repeatLast"),2) }
         val session=object:IWeeklyRouteSession { override var run:WeeklyRouteRun?=WeeklyRouteRun("JP",items,emptyList(),emptyMap(),File("unused")) }
-        val script=AutoWeeklyRoute(mockk<ExitManager>(),api,session,driver,battle)
+        val script=AutoWeeklyRoute(mockk<ExitManager>(),api,session,driver,battle,FakeWeeklyEngine())
         val exit=assertFailsWith<AutoWeeklyRoute.ExitException> { script.script() }
         assertTrue((exit.reason as AutoWeeklyRoute.ExitReason.Finished).results.all { it.done==2 && it.status==StopStatus.Done })
         verify(exactly=1) { battle.finishRun(false) };verify(exactly=2) { driver.battle(any(),2) }

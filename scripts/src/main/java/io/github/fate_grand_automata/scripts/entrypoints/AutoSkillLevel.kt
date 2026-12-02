@@ -6,6 +6,9 @@ import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.SkillLevelLocations
 import io.github.fate_grand_automata.scripts.modules.ConnectionRetry
+import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
+import io.github.fate_grand_automata.scripts.modules.NoSkillLevelEngine
+import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
 import io.github.fate_grand_automata.scripts.modules.SkillLevelDevice
 import io.github.fate_grand_automata.scripts.modules.SkillLevelDigits
 import io.github.fate_grand_automata.scripts.modules.SkillLevelFlow
@@ -34,6 +37,7 @@ abstract class SkillLevelScript(
     private val digits: SkillLevelDigits,
     private val panelReader: SkillLevelPanelReader,
     val mode: SkillLevelMode,
+    private val engine: SkillLevelEngine = NoSkillLevelEngine,
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     private val connectionRetry: ConnectionRetry = ConnectionRetry(api)
 ) : EntryPoint(exitManager), IFgoAutomataApi by api {
@@ -50,6 +54,8 @@ abstract class SkillLevelScript(
         data object UnsupportedServer : ExitReason("UnsupportedServer")
         /** Every slot is set to 0 (off). */
         data object NothingSelected : ExitReason("NothingSelected")
+        /** The OCR engine cannot be used, so nothing that spends QP ran or goes on; [reason] is the engine's own text. */
+        class EngineUnavailable(val reason: String, val results: List<SlotResult> = emptyList()) : ExitReason("EngineUnavailable")
         class Abort(val results: List<SlotResult>) : ExitReason("Abort")
         class Unexpected(val exception: Exception, val results: List<SlotResult>) : ExitReason("Unexpected")
     }
@@ -66,6 +72,9 @@ abstract class SkillLevelScript(
         } catch (e: ExitException) {
             log("stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${e.step.token} reason=${e.reason.logName}")
             throw e
+        } catch (e: EngineUnavailableException) {
+            log("stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=EngineUnavailable detail=${e.reason}")
+            throw ExitException(ExitReason.EngineUnavailable(e.reason, flow?.results.orEmpty()), mode, flow?.activeStep ?: SkillLevelStep.Select)
         } catch (e: ScriptAbortException) {
             log("stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=Abort")
             throw ExitException(ExitReason.Abort(flow?.results.orEmpty()), mode, flow?.activeStep ?: SkillLevelStep.Select)
@@ -91,6 +100,11 @@ abstract class SkillLevelScript(
         val (onScreen, selected) = useSameSnapIn { screens.onLabel(mode) to screens.servantSelected() }
         if (!onScreen) return logScores(ExitReason.WrongScreen)
         if (!selected) return logScores(ExitReason.NoServantSelected)
+        // Every tap from here on can lead to a confirm that spends QP on a level this engine reads.
+        engine.unavailableReason?.let { reason ->
+            log("engine unavailable detail=$reason")
+            return ExitReason.EngineUnavailable(reason)
+        }
         val device = SkillLevelDevice(api, mode, loc, screens, digits, panelReader, addedTuning, connectionRetry)
         if (checkOnly) {
             log("check-only=true targets=ignored")
@@ -106,14 +120,16 @@ abstract class SkillLevelScript(
 class AutoSkillLevel @Inject constructor(
     exitManager: ExitManager, api: IFgoAutomataApi, loc: SkillLevelLocations,
     screens: SkillLevelScreens, digits: SkillLevelDigits, panelReader: SkillLevelPanelReader,
+    engine: SkillLevelEngine = NoSkillLevelEngine,
     addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     connectionRetry: ConnectionRetry = ConnectionRetry(api)
-) : SkillLevelScript(exitManager, api, loc, screens, digits, panelReader, SkillLevelMode.Skill, addedTuning, connectionRetry)
+) : SkillLevelScript(exitManager, api, loc, screens, digits, panelReader, SkillLevelMode.Skill, engine, addedTuning, connectionRetry)
 
 @ScriptScope
 class AutoAppendLevel @Inject constructor(
     exitManager: ExitManager, api: IFgoAutomataApi, loc: SkillLevelLocations,
     screens: SkillLevelScreens, digits: SkillLevelDigits, panelReader: SkillLevelPanelReader,
+    engine: SkillLevelEngine = NoSkillLevelEngine,
     addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     connectionRetry: ConnectionRetry = ConnectionRetry(api)
-) : SkillLevelScript(exitManager, api, loc, screens, digits, panelReader, SkillLevelMode.Append, addedTuning, connectionRetry)
+) : SkillLevelScript(exitManager, api, loc, screens, digits, panelReader, SkillLevelMode.Append, engine, addedTuning, connectionRetry)

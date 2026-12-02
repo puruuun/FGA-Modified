@@ -95,6 +95,8 @@ At exit, each slot displays `Slot N: Lv.<start> → Lv.<end> (target <target>) <
 
 The overall message begins with one of: `Finished.`, `No servant is selected…`, `The skill / append skill enhancement screen is not showing. Stopped.`, `Every slot is off. Nothing to do.`, or `Stopped by the user.`.
 
+When the OCR engine cannot be used (model preparation or loading failed, an engine error), the levels cannot be read, so the run stops with an "OCR engine could not be used" message and the reason before it presses Enhance. If the engine is lost during the run, or it answers a read with an error (even when it is still loaded), the run stops at that level read with the same message and never presses confirm. A level that is merely blurry or unclear is not an error and is handled by the existing rules (if no level can be confirmed, nothing is enhanced). It does not carry on with another reader.
+
 ## Diagnostic Logs
 
 The log tag is `SkillLevel`. Even in beta, it writes INFO logs, recording slot selection, panel reading, Enhance tap, dialog presence, current/next levels, confirm/cancel, and skip/return step by step. Stop messages and per-slot summaries also show the step: **Select / Enhance / Dialog / OCR / Confirm / cancel / Skip / return**.

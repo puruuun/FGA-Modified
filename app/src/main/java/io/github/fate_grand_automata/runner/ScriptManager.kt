@@ -100,6 +100,20 @@ class ScriptManager @Inject constructor(
 
     fun releaseOcrService() = runEngines.release()
 
+    private fun StringBuilder.appendWeeklyResults(context: Context, results: List<io.github.fate_grand_automata.scripts.weekly.StopResult>) {
+        results.forEach { result ->
+            val status = when (result.status) {
+                io.github.fate_grand_automata.scripts.weekly.StopStatus.Done -> context.getString(R.string.weekly_route_status_done)
+                io.github.fate_grand_automata.scripts.weekly.StopStatus.NotFound -> context.getString(R.string.weekly_route_status_not_found, context.getString(R.string.weekly_route_check_log))
+                io.github.fate_grand_automata.scripts.weekly.StopStatus.Aborted -> context.getString(R.string.weekly_route_status_aborted, context.getString(R.string.weekly_route_check_log))
+                io.github.fate_grand_automata.scripts.weekly.StopStatus.NotRun -> context.getString(R.string.weekly_route_status_not_run)
+            }
+            append("\n")
+            append(context.getString(R.string.weekly_route_summary_line, result.item.quest.chapter, result.item.quest.name,
+                result.item.quest.ap, result.done, result.item.count, status))
+        }
+    }
+
     /** D-25: saves the probe's CSV below the FGA storage root, remembers the successes and builds the summary text. */
     private fun probeSummary(context: Context, reason: AutoWeeklyRoute.ExitReason.Probed): String {
         val results = reason.results
@@ -367,6 +381,10 @@ class ScriptManager @Inject constructor(
                     SkillLevelScript.ExitReason.WrongScreen -> context.getString(R.string.skill_level_wrong_screen)
                     SkillLevelScript.ExitReason.UnsupportedServer -> context.getString(R.string.skill_level_unsupported_server)
                     SkillLevelScript.ExitReason.NothingSelected -> context.getString(R.string.skill_level_nothing_selected)
+                    is SkillLevelScript.ExitReason.EngineUnavailable ->
+                        context.getString(R.string.skill_level_engine_unavailable, reason.reason) + "\n" +
+                            skillLevelSummary(context, reason.results)
+
                     is SkillLevelScript.ExitReason.Abort ->
                         context.getString(R.string.skill_level_aborted) + "\n" + skillLevelSummary(context, reason.results)
 
@@ -387,6 +405,10 @@ class ScriptManager @Inject constructor(
                 val msg = when (val reason = e.reason) {
                     AutoWeeklyRoute.ExitReason.NoRoute -> context.getString(R.string.weekly_route_stop_no_route)
                     AutoWeeklyRoute.ExitReason.NotOnMainScreen -> context.getString(R.string.weekly_route_stop_not_main)
+                    is AutoWeeklyRoute.ExitReason.EngineUnavailable -> buildString {
+                        append(context.getString(R.string.weekly_route_stop_engine_unavailable, reason.reason))
+                        appendWeeklyResults(context, reason.results)
+                    }
                     is AutoWeeklyRoute.ExitReason.Probed -> probeSummary(context, reason)
                     is AutoWeeklyRoute.ExitReason.Finished -> buildString {
                         append(context.getString(when {
@@ -395,17 +417,7 @@ class ScriptManager @Inject constructor(
                             reason.results.any { it.status in setOf(io.github.fate_grand_automata.scripts.weekly.StopStatus.Aborted,io.github.fate_grand_automata.scripts.weekly.StopStatus.NotRun) } -> R.string.weekly_route_summary_stopped
                             else -> R.string.weekly_route_summary_finished
                         }))
-                        reason.results.forEach { result ->
-                            val status = when (result.status) {
-                                io.github.fate_grand_automata.scripts.weekly.StopStatus.Done -> context.getString(R.string.weekly_route_status_done)
-                                io.github.fate_grand_automata.scripts.weekly.StopStatus.NotFound -> context.getString(R.string.weekly_route_status_not_found,context.getString(R.string.weekly_route_check_log))
-                                io.github.fate_grand_automata.scripts.weekly.StopStatus.Aborted -> context.getString(R.string.weekly_route_status_aborted,context.getString(R.string.weekly_route_check_log))
-                                io.github.fate_grand_automata.scripts.weekly.StopStatus.NotRun -> context.getString(R.string.weekly_route_status_not_run)
-                            }
-                            append("\n")
-                            append(context.getString(R.string.weekly_route_summary_line,result.item.quest.chapter,result.item.quest.name,
-                                result.item.quest.ap,result.done,result.item.count,status))
-                        }
+                        appendWeeklyResults(context, reason.results)
                         if(reason.manual.isNotEmpty()) append("\n"+context.getString(R.string.weekly_route_summary_manual,reason.manual.joinToString("\n")))
                     }
                 }

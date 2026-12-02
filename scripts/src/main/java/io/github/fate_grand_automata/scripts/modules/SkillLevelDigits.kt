@@ -18,7 +18,9 @@ import javax.inject.Inject
  * Each side is first given to the Rust engine ([SkillLevelEngine]); a level from it is that side's value, a 0 for the
  * current side included, so the unlock guard sees it as it sees a Tesseract 0. Whenever the engine gives none, that
  * side is read exactly as without an engine (the profiles, the consensus and the "9" template fallback); the two are
- * never mixed within a side (design 0026, D-1). An unavailable engine is not asked and no crop is cut for it.
+ * never mixed within a side (design 0026, D-1). An unavailable engine ends the run with [EngineUnavailableException]:
+ * the level read decides a QP spend, so it is neither skipped nor read by a lesser reader (issue #811). Only a recorded
+ * QA read goes on to Tesseract to compare.
  */
 class SkillLevelDigits @Inject constructor(
     api: IFgoAutomataApi,
@@ -113,6 +115,13 @@ class SkillLevelDigits @Inject constructor(
         val crop: Pattern? = if (why == null || recording) region.getPattern(ENGINE_TAG) else null
         try {
             val engineRead = if (why == null && crop != null) engine.readSkillLevel(crop, kind) else null
+            // The level read decides a QP spend: an engine that is gone, or that answers an error (whether or not it
+            // survives it), ends the run. The record, when one is kept, is written first and never decides the stop.
+            val failure = why ?: engineRead?.failure(null)
+            if (failure != null) {
+                if (recording) recorder.record(kind, region, crop, engineRead, why, null, null, null, false, started)
+                throw EngineUnavailableException(failure)
+            }
             engineRead?.field?.levelOrNull?.let { level ->
                 if (recording) recorder.record(kind, region, crop, engineRead, null, null, null, level, true, started)
                 return level
