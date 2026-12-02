@@ -8,10 +8,37 @@ package io.github.fate_grand_automata.scripts.modules
 class EngineUnavailableException(val reason: String) : RuntimeException("OCR engine unavailable: $reason")
 
 /**
- * The weekly route's engine, made to end the run when it is lost. The route spends AP, so a read of its panel with an
- * engine that has become unavailable must not fall back to a lesser reader: [unavailableReason] with a kind and
+ * What a required read of a spending feature (skill level, weekly route) answered when it gave the reader no value
+ * because the engine could not read: [EngineSkillUnknownReason.Unavailable] or [EngineSkillUnknownReason.EngineError],
+ * whether or not the engine object survived the error (a crop that is not grayscale or a throw of the library leaves it
+ * loaded). A plain refusal of the reader (blank, low confidence, format, range, size) is not one.
+ */
+internal fun EngineSkillLevel.failure(engineReason: String?): String? {
+    val field = field
+    if (field !is EngineSkillField.Unknown) return null
+    if (field.reason != EngineSkillUnknownReason.Unavailable && field.reason != EngineSkillUnknownReason.EngineError) return null
+    return detail ?: engineReason ?: "the skill level engine could not read"
+}
+
+/** As [EngineSkillLevel.failure], for a weekly crop of [kind]; a Korean kind's `Unavailable` with the engine itself up is the recogniser's own failure and stays per read. */
+internal fun EngineWeekly.failure(kind: WeeklyCrop, engineReason: String?): String? {
+    val field = field
+    if (field !is EngineWeeklyField.Unknown) return null
+    val failed = when (field.reason) {
+        EngineWeeklyUnknownReason.EngineError -> true
+        EngineWeeklyUnknownReason.Unavailable -> engineReason != null || !kind.isKorean
+        else -> false
+    }
+    return if (failed) detail ?: engineReason ?: "the weekly route engine could not read" else null
+}
+
+/**
+ * The weekly route's engine, made to end the run when it cannot read. The route spends AP, so a read of its panel or
+ * vault with an engine that is gone, or one that answers [EngineWeeklyUnknownReason.Unavailable] or
+ * [EngineWeeklyUnknownReason.EngineError], must not fall back to a lesser reader: [unavailableReason] with a kind and
  * [readWeekly] throw [EngineUnavailableException] then. The property [unavailableReason] stays the plain answer, which
- * the route asks once before it taps. The Korean recogniser's own failure is not the engine's and stays per read.
+ * the route asks once before it taps. The Korean recogniser's own failure is not the engine's and stays per read:
+ * a Korean kind that answers `Unavailable` while the engine itself is up falls to the existing reader.
  */
 class RunEndingWeeklyEngine(val engine: WeeklyEngine) : WeeklyEngine by engine {
     override fun unavailableReason(kind: WeeklyCrop): String? {
@@ -21,11 +48,7 @@ class RunEndingWeeklyEngine(val engine: WeeklyEngine) : WeeklyEngine by engine {
 
     override fun readWeekly(crop: io.github.lib_automata.Pattern, kind: WeeklyCrop): EngineWeekly {
         val read = engine.readWeekly(crop, kind)
-        val field = read.field
-        if (field is EngineWeeklyField.Unknown &&
-            (field.reason == EngineWeeklyUnknownReason.Unavailable || field.reason == EngineWeeklyUnknownReason.EngineError)) {
-            engine.unavailableReason?.let { throw EngineUnavailableException(it) }
-        }
+        read.failure(kind, engine.unavailableReason)?.let { throw EngineUnavailableException(it) }
         return read
     }
 }

@@ -92,13 +92,13 @@ class SkillLevelPanelReader @Inject constructor(
             region.getPattern("panel-level").use { pattern ->
                 val started = System.nanoTime()
                 val why = engine.unavailableReason
-                // The panel level decides the QP spend, so a lost engine ends the run; only a recorded QA read goes on to compare.
-                if (why != null && !recorder.enabled) throw EngineUnavailableException(why)
                 val engineRead = if (why == null) engine.readSkillLevel(pattern, SkillLevelCrop.SkillPanel) else null
-                val engineField = engineRead?.field
-                if (!recorder.enabled && engineField is EngineSkillField.Unknown &&
-                    (engineField.reason == EngineSkillUnknownReason.Unavailable || engineField.reason == EngineSkillUnknownReason.EngineError)) {
-                    engine.unavailableReason?.let { throw EngineUnavailableException(it) }
+                // The panel level decides the QP spend: an engine that is gone, or that answers an error (whether or not
+                // it survives it), ends the run. The record, when one is kept, is written first and never decides the stop.
+                val failure = why ?: engineRead?.failure(null)
+                if (failure != null) {
+                    if (recorder.enabled) recorder.record(SkillLevelCrop.SkillPanel, region, pattern, engineRead, why, null, null, null, false, started)
+                    throw EngineUnavailableException(failure)
                 }
                 val level = engineRead?.field?.levelOrNull
                 val evidence = if (level != null) {

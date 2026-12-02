@@ -31,7 +31,7 @@ internal fun FixtureApi.verifySkillLevel(): JSONObject {
         "button" -> JSONObject().put("unlockButton", screens.unlockButtonVisible()).put("maxButton", screens.maxButtonVisible())
         "dialog" -> JSONObject().put("dialog", screens.dialogVisible()).put("enhanceTitle", screens.dialogIsEnhance(mode()))
         "levels" -> {
-            val digits = SkillLevelDigits(this, loc, ocr)
+            val digits = SkillLevelDigits(this, loc, ocr, TesseractOnlySkillEngine)
             val level = digits.read(mode()).inferMissing()
             fun raw(region: io.github.lib_automata.Region) = JSONArray(digits.readings(region, mode()).map { "${it.text.trim()}@${it.confidence}" })
             fun scores(region: io.github.lib_automata.Region): JSONObject {
@@ -110,4 +110,16 @@ internal fun FixtureApi.verifySkillLevel(): JSONObject {
     val expected = case.getJSONObject("expected")
     for (key in expected.keys()) check(actual.get(key).toString() == expected.get(key).toString()) { "skillLevel $key: $actual != $expected" }
     return actual
+}
+
+/**
+ * The Tesseract baseline of these suites: an engine that is up and refuses every crop, so the readers take their own
+ * Tesseract path. Without an engine the product readers end the run (issue #811), which a baseline must not do.
+ */
+internal object TesseractOnlySkillEngine : io.github.fate_grand_automata.scripts.modules.SkillLevelEngine {
+    override val unavailableReason: String? = null
+    override val loadTime: kotlin.time.Duration? = null
+    override fun readSkillLevel(crop: io.github.lib_automata.Pattern, kind: SkillLevelCrop) =
+        io.github.fate_grand_automata.scripts.modules.EngineSkillLevel.unknown(
+            io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason.Blank, null)
 }

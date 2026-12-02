@@ -133,13 +133,39 @@ class EngineUnavailableStopTest {
         assertEquals(5, reading.next)
     }
 
-    @Test fun `a crop without gray pixels is a read error of that crop only and the run goes on`() {
+    @Test fun `a crop without gray pixels ends the run although the engine stays loaded`() {
         val f = SkillReaderFixture()
-        val engine = FakeSkillEngine(mapOf(
-            SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.cropError()),
-            SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 5)),
-        ))
-        assertEquals(4, digits(f, engine).read(SkillLevelMode.Skill).current)
+        val engine = FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.cropError())))
+        val reader = digits(f, engine)
+        assertEquals(FakeSkillEngine.NOT_GRAY, assertFailsWith<EngineUnavailableException> { reader.read(SkillLevelMode.Skill) }.reason)
+        verify(exactly = 0) { reader.readings(any(), any()) }
+    }
+
+    private class RecordingSink : io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics {
+        override val enabled = true
+        override val runId = "run"
+        var records = 0
+        override fun record(reader: String, stem: String, images: Map<String, Pattern>, json: String) { records++ }
+    }
+
+    @Test fun `with the reader diagnostics switch on a gone engine still ends the dialog and panel reads, after the record`() {
+        val f = SkillReaderFixture()
+        val sink = RecordingSink()
+        val recorder = io.github.fate_grand_automata.scripts.modules.SkillLevelEngineRecorder(f.api, sink)
+        val reader = spyk(SkillLevelDigits(f.api, f.loc, mockk(), FakeSkillEngine(why = lost), recorder))
+        assertFailsWith<EngineUnavailableException> { reader.read(SkillLevelMode.Skill) }
+        assertEquals(1, sink.records)
+        val panel = SkillLevelPanelReader(f.api, f.loc, mockk(), engine = FakeSkillEngine(why = lost), recorder = recorder)
+        assertFailsWith<EngineUnavailableException> { panel.read(SkillLevelMode.Skill, 0) }
+        assertEquals(2, sink.records)
+    }
+
+    @Test fun `with the reader diagnostics switch on an error answer still ends the dialog read`() {
+        val f = SkillReaderFixture()
+        val sink = RecordingSink()
+        val recorder = io.github.fate_grand_automata.scripts.modules.SkillLevelEngineRecorder(f.api, sink)
+        val engine = FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.cropError())))
+        assertFailsWith<EngineUnavailableException> { SkillLevelDigits(f.api, f.loc, mockk(), engine, recorder).read(SkillLevelMode.Skill) }
     }
 
     @Test fun `the panel reader ends the run when the engine is gone`() {
@@ -207,6 +233,8 @@ class EngineUnavailableStopTest {
         val route = Route(FakeWeeklyEngine(why = notLoaded), items(), probe = true)
         assertIs<AutoWeeklyRoute.ExitReason.EngineUnavailable>(route.exit())
         verify(exactly = 0) { route.driver.openList(any()) }
+        verify(exactly = 1) { route.driver.abortDiagnostic() }
+        verify(exactly = 1) { route.driver.close() }
     }
 
     @Test fun `the Korean recogniser failing alone does not stop the route`() {
@@ -221,6 +249,8 @@ class EngineUnavailableStopTest {
         every { route.driver.openSpot(any()) } throws EngineUnavailableException(lost)
         val reason = assertIs<AutoWeeklyRoute.ExitReason.EngineUnavailable>(route.exit())
         assertEquals(lost, reason.reason)
+        assertEquals(2, reason.results.size)
+        assertTrue(reason.results.all { it.done == 0 })
         verify(exactly = 1) { route.driver.openSpot(any()) }
         verify(exactly = 0) { route.driver.battle(any(), any()) }
         verify(exactly = 1) { route.battle.finishRun(false) }
@@ -263,14 +293,105 @@ class EngineUnavailableStopTest {
         assertFailsWith<EngineUnavailableException> { RunEndingWeeklyEngine(fake).readWeekly(crop, WeeklyCrop.PanelAp) }
     }
 
-    @Test fun `the decorator passes refusals, crop errors and a failing Korean recogniser through`() {
+    @Test fun `the decorator passes refusals and a failing Korean recogniser through`() {
         val fake = FakeWeeklyEngine(mapOf(
-            WeeklyCrop.PanelAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank), FakeWeeklyEngine.cropError(), FakeWeeklyEngine.ap(21)),
+            WeeklyCrop.PanelAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank), FakeWeeklyEngine.ap(21)),
         ), koreanWhy = "the Korean recogniser did not load")
         val engine = RunEndingWeeklyEngine(fake)
         assertNull(engine.readWeekly(crop, WeeklyCrop.PanelAp).apOrNull)
-        assertNull(engine.readWeekly(crop, WeeklyCrop.PanelAp).apOrNull)
         assertEquals(21, engine.readWeekly(crop, WeeklyCrop.PanelAp).apOrNull)
         assertEquals("the Korean recogniser did not load", engine.unavailableReason(WeeklyCrop.KrName))
+    }
+
+    @Test fun `the decorator ends the run on a crop error although the engine stays loaded`() {
+        val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.PanelAp to listOf(FakeWeeklyEngine.cropError())))
+        val error = assertFailsWith<EngineUnavailableException> { RunEndingWeeklyEngine(fake).readWeekly(crop, WeeklyCrop.PanelAp) }
+        assertEquals(FakeWeeklyEngine.NOT_GRAY, error.reason)
+        assertNull(fake.unavailableReason)
+    }
+
+    @Test fun `the decorator ends the run when a read answers unavailable, but not for the Korean recogniser alone`() {
+        val unavailable = io.github.fate_grand_automata.scripts.modules.EngineWeekly.unknown(EngineWeeklyUnknownReason.Unavailable, "no engine")
+        val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.PanelAp to listOf(unavailable), WeeklyCrop.KrName to listOf(unavailable)))
+        val engine = RunEndingWeeklyEngine(fake)
+        assertFailsWith<EngineUnavailableException> { engine.readWeekly(crop, WeeklyCrop.PanelAp) }
+        assertEquals(EngineWeeklyUnknownReason.Unavailable, (engine.readWeekly(crop, WeeklyCrop.KrName).field as io.github.fate_grand_automata.scripts.modules.EngineWeeklyField.Unknown).reason)
+    }
+
+    // ---- the vault, through the real reader and driver
+
+    private class Vault(engine: io.github.fate_grand_automata.scripts.modules.WeeklyEngine, recorder: io.github.fate_grand_automata.scripts.modules.WeeklyEngineRecorder? = null) {
+        val api = mockk<IFgoAutomataApi>(relaxed = true)
+        val loc = mockk<io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations>(relaxed = true)
+        val ocr = mockk<io.github.lib_automata.OcrService>()
+        val anchor = io.github.fate_grand_automata.scripts.locations.WeeklyVaultAnchor(Location(400, 400))
+        val apCrop = mockk<Pattern>(relaxed = true, name = "vaultAp")
+        val colorCrop = mockk<Pattern>(relaxed = true, name = "vaultColor")
+        val reader: io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader
+        val driver: WeeklyRouteDriver
+
+        init {
+            every { api.prefs.gameServer } returns GameServer.Jp.Original
+            every { api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
+            every { api.useColor<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
+            every { loc.scriptArea } returns io.github.lib_automata.Region(0, 0, 2560, 1440)
+            every { loc.listArea } returns io.github.lib_automata.Region(100, 200, 1500, 1140)
+            every { with(api) { loc.listArea.findAll(any(), any()) } } returns listOf(io.github.lib_automata.Match(io.github.lib_automata.Region(400, 400, 40, 40), 0.95))
+            every { with(api) { anchor.ap.getPattern(any()) } } returns apCrop
+            every { with(api) { anchor.color.getPattern(any()) } } returns colorCrop
+            every { colorCrop.meanColor() } returns io.github.lib_automata.MeanColor(255.0, 190.0, 0.0)
+            every { ocr.detectTextLine(any(), any<io.github.lib_automata.TextLineOcrOptions>()) } answers {
+                io.github.lib_automata.OcrText(if (firstArg<Pattern>() === apCrop) "10" else "", 95)
+            }
+            reader = if (recorder == null) io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(api, loc, ocr, engine = engine)
+                else io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(api, loc, ocr, engine = engine, recorder = recorder)
+            driver = spyk(WeeklyRouteDriver(api, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+                mockk(relaxed = true), mockk(relaxed = true), io.github.fate_grand_automata.scripts.models.battle.BattleState(), mockk(relaxed = true),
+                mockk(relaxed = true), mockk(relaxed = true), reader))
+            every { driver.screen() } returns RouteScreen.List
+            every { driver.dailyList() } returns true
+        }
+
+        fun taps() = io.mockk.verify(exactly = 0) { with(api) { any<Location>().click(any()) } }
+    }
+
+    @Test fun `a vault read after the engine is lost ends the route and the yellow panel is not tapped`() {
+        for (probe in listOf(false, true)) {
+            val vault = Vault(RunEndingWeeklyEngine(FakeWeeklyEngine(why = lost)))
+            assertFailsWith<EngineUnavailableException> { if (probe) vault.driver.probeSpot(vaultQuest.copy(ap = 5)) else vault.driver.openSpot(vaultQuest.copy(ap = 5)) }
+            vault.taps()
+        }
+    }
+
+    @Test fun `an engine lost by the first vault read ends the route and the yellow panel is not tapped`() {
+        val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.engineError("panic: boom"))))
+        val vault = Vault(RunEndingWeeklyEngine(fake))
+        assertFailsWith<EngineUnavailableException> { vault.driver.openSpot(vaultQuest) }
+        vault.taps()
+    }
+
+    @Test fun `a crop error on the vault read ends the route even though the engine stays loaded`() {
+        val vault = Vault(RunEndingWeeklyEngine(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.cropError())))))
+        assertFailsWith<EngineUnavailableException> { vault.driver.openSpot(vaultQuest) }
+        vault.taps()
+    }
+
+    @Test fun `the vault reader itself ends the route on a gone engine or an error answer, without the decorator`() {
+        assertFailsWith<EngineUnavailableException> { Vault(FakeWeeklyEngine(why = lost)).reader.read() }
+        assertFailsWith<EngineUnavailableException> {
+            Vault(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.cropError())))).reader.read()
+        }
+    }
+
+    @Test fun `with the reader diagnostics switch on a gone engine still ends the vault read`() {
+        val sink = RecordingSink()
+        val recorder = io.github.fate_grand_automata.scripts.modules.WeeklyEngineRecorder(mockk<IFgoAutomataApi>(relaxed = true), sink)
+        assertFailsWith<EngineUnavailableException> { Vault(FakeWeeklyEngine(why = lost), recorder).reader.read() }
+    }
+
+    @Test fun `an available engine reads the vault AP and the yellow panel is tapped`() {
+        val vault = Vault(RunEndingWeeklyEngine(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))))))
+        assertEquals(SpotOutcome.Started, vault.driver.openSpot(vaultQuest))
+        io.mockk.verify(exactly = 1) { with(vault.api) { vault.anchor.tap.click(1) } }
     }
 }

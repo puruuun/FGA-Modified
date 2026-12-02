@@ -44,12 +44,15 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
     private val scoreEngine: SupportScoreEngine? =
         if (nativeReader) ScriptsModule.provideSupportScoreEngine(api.appContext, ExitManager(), nativeReader) else null
     private val provided: WeeklyEngine? = scoreEngine?.let { ScriptsModule.provideWeeklyEngine(it) }
+    // The route's provider wraps the engine so that a lost engine ends a run. The suite measures the engine's own
+    // answers (an unknown is a record here, not a stop), so it reads through the wrapped engine.
+    private val providedEngine: WeeklyEngine? = (provided as? io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine)?.engine ?: provided
     /** The memory stages, recorded on a KR `anchoredPanel` case with the engine only; null otherwise. */
     private val memory: JSONArray? = JSONArray().takeIf {
         provided != null && api.case.optString("server") == "Kr" && api.case.optString("view") == "anchoredPanel"
     }
 
-    private val recording = provided?.let { inner ->
+    private val recording = providedEngine?.let { inner ->
         Recording(inner) { kind ->
             when (kind) {
                 WeeklyCrop.PanelAp -> sampleMemory("engineReadAp")
@@ -110,7 +113,7 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
             report.put("engine", "not in this build")
             return problems
         }
-        if (provided === NoWeeklyEngine) problems += "the weekly route provider gave no engine on an engine build"
+        if (providedEngine === NoWeeklyEngine || provided !is io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine) problems += "the weekly route provider gave no engine on an engine build"
         // loadTime first: asking unavailableReason of an engine no crop reached would load it here.
         val state = if (recording.loadTime == null) "never loaded"
             else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"

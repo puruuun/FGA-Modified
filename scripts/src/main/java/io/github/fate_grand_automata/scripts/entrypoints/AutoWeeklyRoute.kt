@@ -38,7 +38,7 @@ class AutoWeeklyRoute @Inject constructor(
         data object NoRoute : ExitReason()
         data object NotOnMainScreen : ExitReason()
         /** The OCR engine cannot be used, so no tap that spends AP was made or goes on; [reason] is the engine's own text. */
-        class EngineUnavailable(val reason: String) : ExitReason()
+        class EngineUnavailable(val reason: String, val results: List<StopResult> = emptyList()) : ExitReason()
         /** The route ended: [results] has every quest, [stop] is the battle exit when a battle ended it. */
         /** D-25: the navigation probe ended. [results] has every selected quest (unreached ones as not run). */
         class Probed(val server: String, val results: List<io.github.fate_grand_automata.scripts.weekly.ProbeResult>, val userStopped: Boolean) : ExitReason()
@@ -98,7 +98,7 @@ class AutoWeeklyRoute @Inject constructor(
 
         val results = completed(run.items, machine.results)
         results.forEach { log("result quest=${it.item.quest.id} planned=${it.item.count} done=${it.done} status=${it.status}${if (it.note.isNotEmpty()) " note=${it.note}" else ""}") }
-        engineLost?.let { throw ExitException(ExitReason.EngineUnavailable(it.reason)) }
+        engineLost?.let { throw ExitException(ExitReason.EngineUnavailable(it.reason, results)) }
         val stop = driver.battleStop?.takeIf { it.reason !is AutoBattle.ExitReason.Abort }
         throw ExitException(ExitReason.Finished(results, run.manual, stop, userStopped || driver.battleStop?.reason is AutoBattle.ExitReason.Abort))
     }
@@ -110,6 +110,7 @@ class AutoWeeklyRoute @Inject constructor(
     private fun requireEngine() {
         val reason = engine.unavailableReason ?: return
         log("stop reason=EngineUnavailable detail=$reason")
+        driver.abortDiagnostic()
         driver.close()
         session.run = null
         throw ExitException(ExitReason.EngineUnavailable(reason))

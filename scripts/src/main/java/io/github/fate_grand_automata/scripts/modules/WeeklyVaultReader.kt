@@ -67,12 +67,23 @@ class WeeklyVaultReader @Inject constructor(
     private fun <T> diagnostic(read: () -> T): T? = try { read() }
         catch (e: ScriptAbortException) { throw e }
         catch (e: InterruptedException) { throw e }
+        catch (e: EngineUnavailableException) { throw e }
         catch (_: Exception) { null }
 
     private fun apOf(image: io.github.lib_automata.Pattern): Int? {
         val started = System.nanoTime()
         val why = engine.unavailableReason
-        val read = if (why == null) engine.readWeekly(image, WeeklyCrop.VaultAp) else null
+        // The vault panel is accepted by colour and tapped after this read, so a gone engine ends the route here; an
+        // error answer does too, through the route's engine (RunEndingWeeklyEngine). The record is written first.
+        if (why != null) {
+            if (recorder.enabled) recorder.record(WeeklyCrop.VaultAp, image, null, why, null, null, false, started)
+            throw EngineUnavailableException(why)
+        }
+        val read = engine.readWeekly(image, WeeklyCrop.VaultAp)
+        read.failure(WeeklyCrop.VaultAp, engine.unavailableReason)?.let { failure ->
+            if (recorder.enabled) recorder.record(WeeklyCrop.VaultAp, image, read, why, null, null, false, started)
+            throw EngineUnavailableException(failure)
+        }
         read?.apOrNull?.let { ap ->
             if (recorder.enabled) recorder.record(WeeklyCrop.VaultAp, image, read, null, null, "$ap", true, started)
             return ap

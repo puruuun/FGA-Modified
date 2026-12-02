@@ -115,14 +115,15 @@ class SkillLevelEngineFirstTest {
         verify(exactly = 0) { withEngine.readings(any(), any()) }
     }
 
-    @Test fun `with diagnostics on an unavailable engine is still not asked, and the record says why`() {
+    @Test fun `with diagnostics on an unavailable engine is not asked, the record says why, and the run still ends`() {
         val f = SkillReaderFixture()
         val diagnostics = Recorder()
         val engine = FakeSkillEngine(why = "this run has no engine")
         val d = digits(f, engine, recorder = SkillLevelEngineRecorder(f.api, diagnostics))
-        assertEquals(SkillLevelReading(4, 5), d.read(SkillLevelMode.Skill))
+        assertFailsWith<io.github.fate_grand_automata.scripts.modules.EngineUnavailableException> { d.read(SkillLevelMode.Skill) }
         assertTrue(engine.reads.isEmpty())
-        assertEquals(2, diagnostics.records.size)
+        verify(exactly = 0) { d.readings(any(), any()) }
+        assertEquals(1, diagnostics.records.size)
         assertTrue("\"engineUnavailable\":\"this run has no engine\"" in diagnostics.records[0].third, diagnostics.records[0].third)
     }
 
@@ -140,26 +141,19 @@ class SkillLevelEngineFirstTest {
         }
     }
 
-    @Test fun `a crop without gray pixels leaves only that crop to Tesseract and the engine keeps reading`() {
+    @Test fun `a crop without gray pixels ends the run even though the engine stays loaded`() {
         val f = SkillReaderFixture()
         val engine = FakeSkillEngine(mapOf(
-            SkillLevelCrop.SkillCurrent to listOf(cropError(), level(SkillLevelCrop.SkillCurrent, 6)),
-            SkillLevelCrop.SkillNext to listOf(level(SkillLevelCrop.SkillNext, 7), level(SkillLevelCrop.SkillNext, 7)),
-            SkillLevelCrop.SkillPanel to listOf(cropError(), level(SkillLevelCrop.SkillPanel, 8)),
+            SkillLevelCrop.SkillCurrent to listOf(cropError()),
+            SkillLevelCrop.SkillPanel to listOf(cropError()),
         ))
         val d = digits(f, engine)
-        assertEquals(SkillLevelReading(4, 7), d.read(SkillLevelMode.Skill))
-        assertEquals(SkillLevelReading(6, 7), d.read(SkillLevelMode.Skill))
-        verify(exactly = 1) { d.readings(f.current, SkillLevelMode.Skill) }
-        verify(exactly = 0) { d.readings(f.next, SkillLevelMode.Skill) }
-        val panel = SkillLevelPanelReader(f.api, f.loc, panelOcr("Lv.6/10"), engine = engine)
-        assertEquals(6, panel.read(SkillLevelMode.Skill, 0).level)
-        assertEquals(8, panel.read(SkillLevelMode.Skill, 0).level)
-        assertEquals(
-            listOf(SkillLevelCrop.SkillCurrent, SkillLevelCrop.SkillNext, SkillLevelCrop.SkillCurrent, SkillLevelCrop.SkillNext,
-                SkillLevelCrop.SkillPanel, SkillLevelCrop.SkillPanel),
-            engine.reads,
-        )
+        assertFailsWith<io.github.fate_grand_automata.scripts.modules.EngineUnavailableException> { d.read(SkillLevelMode.Skill) }
+        assertEquals(null, engine.unavailableReason)
+        verify(exactly = 0) { d.readings(any(), any()) }
+        val ocr = panelOcr("Lv.6/10")
+        assertFailsWith<io.github.fate_grand_automata.scripts.modules.EngineUnavailableException> { SkillLevelPanelReader(f.api, f.loc, ocr, engine = engine).read(SkillLevelMode.Skill, 0) }
+        verify(exactly = 0) { ocr.detectTextLine(any(), any()) }
     }
 
     @Test fun `the engine and Tesseract are never mixed within a side`() {

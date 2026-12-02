@@ -17,7 +17,7 @@ internal fun FixtureApi.verifySkillLevelPanel(): JSONObject {
     check(!live) { "Offline panels only" }
     val mode = SkillLevelMode.valueOf(case.getString("mode"))
     val loc = SkillLevelLocations(locations)
-    val e = SkillLevelPanelReader(this, loc, ocr).read(mode, case.getInt("slot"))
+    val e = SkillLevelPanelReader(this, loc, ocr, engine = TesseractOnlySkillEngine).read(mode, case.getInt("slot"))
     val expected = case.getJSONObject("expected").getInt("level")
     val status = if (expected == 0 && e.locked && e.level == null) "locked"
         else if (e.level == expected) "correct" else if (e.level == null) "abstained" else "wrong"

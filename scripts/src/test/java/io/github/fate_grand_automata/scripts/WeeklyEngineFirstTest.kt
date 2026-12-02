@@ -36,6 +36,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -508,7 +509,7 @@ class WeeklyEngineFirstTest {
         }
     }
 
-    @Test fun `the vault AP is the engine's, and a refusal leaves it to Tesseract`() {
+    @Test fun `the vault AP is the engine's, a refusal leaves it to Tesseract, and a gone engine ends the route`() {
         val f = VaultFixture()
         val e = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(40))))
         assertEquals(listOf(40), WeeklyVaultReader(f.api, f.loc, f.ocr, engine = e).read().map { it.ap })
@@ -516,7 +517,7 @@ class WeeklyEngineFirstTest {
         val refused = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.LowConfidence, "40"))))
         assertEquals(listOf(10), WeeklyVaultReader(f.api, f.loc, f.ocr, engine = refused).read().map { it.ap })
         val off = FakeWeeklyEngine(why = "this run has no engine")
-        assertEquals(listOf(10), WeeklyVaultReader(f.api, f.loc, f.ocr, engine = off).read().map { it.ap })
+        assertFailsWith<io.github.fate_grand_automata.scripts.modules.EngineUnavailableException> { WeeklyVaultReader(f.api, f.loc, f.ocr, engine = off).read() }
         assertTrue(off.reads.isEmpty())
     }
 

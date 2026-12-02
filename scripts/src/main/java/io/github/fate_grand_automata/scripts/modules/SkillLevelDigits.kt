@@ -107,24 +107,21 @@ class SkillLevelDigits @Inject constructor(
         return TesseractDigit(nine, primary, if (nine == null) "no-nine" else "nine")
     }
 
-    private fun failIfEngineLost(read: EngineSkillLevel) {
-        val field = read.field
-        if (field is EngineSkillField.Unknown && (field.reason == EngineSkillUnknownReason.Unavailable || field.reason == EngineSkillUnknownReason.EngineError)) {
-            engine.unavailableReason?.let { throw EngineUnavailableException(it) }
-        }
-    }
-
     private fun readDigit(region: Region, valid: IntRange, mode: SkillLevelMode, kind: SkillLevelCrop): Int? {
         val started = System.nanoTime()
         val recording = recorder.enabled
         val why = engine.unavailableReason
-        // A level read feeds the QP spend, so a lost engine ends the run; only a recorded QA read goes on to compare.
-        if (why != null && !recording) throw EngineUnavailableException(why)
         // The engine's crop is cut only when the engine or the record needs it.
         val crop: Pattern? = if (why == null || recording) region.getPattern(ENGINE_TAG) else null
         try {
             val engineRead = if (why == null && crop != null) engine.readSkillLevel(crop, kind) else null
-            if (engineRead != null && !recording) failIfEngineLost(engineRead)
+            // The level read decides a QP spend: an engine that is gone, or that answers an error (whether or not it
+            // survives it), ends the run. The record, when one is kept, is written first and never decides the stop.
+            val failure = why ?: engineRead?.failure(null)
+            if (failure != null) {
+                if (recording) recorder.record(kind, region, crop, engineRead, why, null, null, null, false, started)
+                throw EngineUnavailableException(failure)
+            }
             engineRead?.field?.levelOrNull?.let { level ->
                 if (recording) recorder.record(kind, region, crop, engineRead, null, null, null, level, true, started)
                 return level

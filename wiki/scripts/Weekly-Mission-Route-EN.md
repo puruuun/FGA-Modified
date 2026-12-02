@@ -75,7 +75,7 @@ If not on the main screen, nothing is tapped and you are prompted to start from 
 adb -s 127.0.0.1:5555 logcat -s WeeklyRoute
 ```
 
-When the OCR engine cannot be used (model preparation or loading failed, an engine error), the route spends AP on what it reads, so it does not start and shows an "OCR engine could not be used" message with the reason. A vault-only route is the same. If the engine is lost during the route, it stops at the next read with the same message, and nothing more is tapped.
+When the OCR engine cannot be used (model preparation or loading failed, an engine error), the route spends AP on what it reads, so it does not start and shows an "OCR engine could not be used" message with the reason. A vault-only route is the same. If the engine is lost during the route, or it answers an AP, name or vault read with an error (even when it is still loaded), the route stops at that read with the same message and nothing more is tapped. The quests finished so far are listed in the message. The vault panel is the same: even though it is picked by colour, it is not tapped when its AP read cannot use the engine.
 
 ## Navigation Probe Mode (Beta Only)
 
