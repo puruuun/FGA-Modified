@@ -16,9 +16,10 @@ class SupportNpSelection @Inject constructor(
     fun check(bounds: SupportBounds, screen: Int = -1, row: Int = -1): Boolean {
         if (!supportPrefs.npLevelCheck) return true
         val required = supportPrefs.minimumNpLevel
-        val detected = reader.read(bounds, screen, row)
+        val read = reader.readLevel(bounds, screen, row)
+        val detected = read.level
         val matched = required in 1..5 && detected != null && detected in required..5
-        messages.log(ScriptLog.SupportNpLevel(required, detected, matched))
+        messages.log(ScriptLog.SupportNpLevel(required, detected, matched, read.unknownReason))
         return matched
     }
 }

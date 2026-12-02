@@ -125,6 +125,7 @@ fun AutoBattle.ExitReason.battleLogKey(): String = when (this) {
     AutoBattle.ExitReason.SupportSelectionManual -> "support_selection_manual"
     AutoBattle.ExitReason.SupportSelectionPreferredNotSet -> "support_selection_preferred_not_set"
     AutoBattle.ExitReason.SupportSkillDisplayFailed -> "support_skill_display_failed"
+    is AutoBattle.ExitReason.SupportEngineUnavailable -> "support_engine_unavailable"
     AutoBattle.ExitReason.QuestItemSettingFailed -> "quest_item_setting_failed"
     is AutoBattle.ExitReason.BondMax -> "bond_max"
     is AutoBattle.ExitReason.DirectCardsUnavailable -> "direct_cards_unavailable"

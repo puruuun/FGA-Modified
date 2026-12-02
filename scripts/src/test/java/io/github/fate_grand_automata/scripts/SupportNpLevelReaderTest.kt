@@ -1,12 +1,17 @@
 package io.github.fate_grand_automata.scripts
 
 import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.locations.SupportNpLayout
+import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
 import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
+import io.github.fate_grand_automata.scripts.supportSelection.NpLevelRead
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelReader
 import io.github.lib_automata.Match
 import io.github.lib_automata.OcrService
@@ -19,10 +24,15 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlin.test.Test
 
+/**
+ * The "Lv." finder, the suffix cut and the read of [SupportNpLevelReader] with the engine alone (issue #811 step 3a).
+ * The engine answers level 5 unless a test scripts it; the strict OCR mock fails any Tesseract call.
+ */
 class SupportNpLevelReaderTest {
     private class Fixture(server: GameServer = GameServer.Kr, jpHasOwnFiles: Boolean = false) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val ocr = mockk<OcrService>()
+        var engine = FakeNpEngine(otherwise = NpAnswers.level(5))
         // KR "Lv." templates are 31x24 at 720p, the En ones (used by JP) 38x25.
         val white = template(if (server is GameServer.Kr) 31 else 38, if (server is GameServer.Kr) 24 else 25)
         val gold = template(white.width, white.height)
@@ -32,7 +42,7 @@ class SupportNpLevelReaderTest {
         val bounds = SupportBounds(Region(76, 408, 2356, 428))
         val search = SupportNpLayout.nameRegion(bounds.region)
         val prefix = match(1300, 680, white.size(), 0.95)
-        val reader = SupportNpLevelReader(api, ocr)
+        var reader = SupportNpLevelReader(api, ocr, engine = engine)
         init {
             every { api.prefs.gameServer } returns server
             val templateServer = if (server is GameServer.Jp) GameServers.default else server
@@ -50,8 +60,11 @@ class SupportNpLevelReaderTest {
             // A KR full-width suffix (62 + 38 + 4) x (48 + 8) at 1440p is 52x28 at 720p.
             every { captured.width } returns 52
             every { captured.height } returns 28
-            every { ocr.detectTextLine(captured, SupportNpLevelReader.OCR_OPTIONS) } returns OcrText("Lv.5\n", 90)
         }
+
+        /** The engine's next answers, then level 5. */
+        fun answers(vararg answers: io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel) =
+            FakeNpEngine(answers.toList(), otherwise = NpAnswers.level(5)).also { engine = it; reader = SupportNpLevelReader(api, ocr, engine = it) }
 
         fun copy(template: Pattern, size: Size): Pattern = copies.getOrPut(template to size) { mockk(relaxed = true) }
         fun swept(template: Pattern, width: Int) = copy(template, Size(width, template.height))
@@ -105,11 +118,11 @@ class SupportNpLevelReaderTest {
     }
 
     @Test
-    fun `missing Lv marker avoids OCR entirely`() {
+    fun `missing Lv marker reads nothing and says so`() {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
-        assertThat(f.reader.read(f.bounds)).isNull()
-        verify(exactly = 0) { f.ocr.detectTextLine(any(), any()) }
+        assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, "stopped=noRecoveryMatch"))
+        assertThat(f.engine.reads).isEmpty()
     }
 
     @Test
@@ -118,16 +131,16 @@ class SupportNpLevelReaderTest {
         every { with(f.api) { f.search.findAll(f.gold, any()) } } returns listOf(Match(f.prefix.region.copy(x = 1302), 0.94))
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
         every { with(f.api) { f.search.findAll(f.gold, any()) } } returns listOf(Match(f.prefix.region.copy(x = 1100), 0.94))
-        assertThat(f.reader.read(f.bounds)).isNull()
-        verify(exactly = 1) { f.ocr.detectTextLine(any(), any()) }
+        assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, "stopped=ambiguousFast"))
+        assertThat(f.engine.reads.size).isEqualTo(1)
     }
 
     @Test
     fun `a suffix cut off by the candidate region is not read as another level`() {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns listOf(Match(f.prefix.region.copy(x = f.search.right - 70), 0.95))
-        assertThat(f.reader.read(f.bounds)).isNull()
-        verify(exactly = 0) { f.ocr.detectTextLine(any(), any()) }
+        assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, "fast=outsideNameRegion stopped=suffixCutFast"))
+        assertThat(f.engine.reads).isEmpty()
     }
 
     @Test
@@ -139,10 +152,21 @@ class SupportNpLevelReaderTest {
     }
 
     @Test
-    fun `OCR exceptions still release the screenshot crop`() {
+    fun `an engine that fails in the read ends the run and still releases the screenshot crop`() {
         val f = Fixture()
-        every { f.ocr.detectTextLine(any(), any()) } throws IllegalStateException("OCR failed")
-        kotlin.test.assertFailsWith<IllegalStateException> { f.reader.read(f.bounds) }
+        f.answers(NpAnswers.engineError("the NP level suffix is not a grayscale image"))
+        val stop = kotlin.test.assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds) }
+        assertThat(stop.reason).isEqualTo("the NP level suffix is not a grayscale image")
+        verify(exactly = 1) { f.captured.close() }
+    }
+
+    @Test
+    fun `an unavailable engine ends the run at the first suffix without reading it`() {
+        val f = Fixture()
+        f.engine.why = "this build has no NP level engine"
+        val stop = kotlin.test.assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds) }
+        assertThat(stop.reason).isEqualTo("this build has no NP level engine")
+        assertThat(f.engine.reads).isEmpty()
         verify(exactly = 1) { f.captured.close() }
     }
 
@@ -150,8 +174,8 @@ class SupportNpLevelReaderTest {
     fun `screen edge clipping after a prefix match rejects the candidate without OCR`() {
         val f = Fixture()
         every { f.captured.height } returns 24
-        assertThat(f.reader.read(f.bounds)).isNull()
-        verify(exactly = 0) { f.ocr.detectTextLine(any(), any()) }
+        assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, "fast=screenEdge stopped=suffixCutFast"))
+        assertThat(f.engine.reads).isEmpty()
         verify(exactly = 1) { f.captured.close() }
     }
 
@@ -159,7 +183,7 @@ class SupportNpLevelReaderTest {
     fun `successful fast reads skip recovery and never release borrowed templates`() {
         val f = Fixture()
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
-        verify(exactly = 1) { f.ocr.detectTextLine(any(), any()) }
+        assertThat(f.engine.reads.size).isEqualTo(1)
         verify(exactly = 0) { f.white.resize(any()) }
         verify(exactly = 0) { f.gold.resize(any()) }
         verify(exactly = 0) { f.captured.resize(any()) }
@@ -169,28 +193,26 @@ class SupportNpLevelReaderTest {
     }
 
     @Test
-    fun `weak prefix requires multiple confident OCR profiles before recovery accepts it`() {
+    fun `a weak prefix found only by the recovery search is read once by the engine`() {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, SupportNpLevelReader.PREFIX_SIMILARITY) } } returns emptyList()
         every { with(f.api) { f.search.findAll(f.white, SupportNpLevelReader.KR_RECOVERY_PREFIX_SIMILARITY) } } returns
             listOf(f.prefix.copy(score = 0.73))
-        every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.3", 92)
+        f.answers(NpAnswers.level(3))
         assertThat(f.reader.read(f.bounds)).isEqualTo(3)
-        SupportNpLevelReader.RECOVERY_OCR_OPTIONS.forEach {
-            verify(exactly = 1) { f.ocr.detectTextLine(f.captured, it) }
-        }
+        assertThat(f.engine.reads).containsExactly(f.captured)
         verify(exactly = 1) { f.captured.close() }
         f.verifyCopiesClosedOnce(42)
     }
 
     @Test
-    fun `KR white marker recovery never accepts weak OCR consensus`() {
+    fun `KR white marker recovery leaves a suffix the engine refuses without a level`() {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, SupportNpLevelReader.PREFIX_SIMILARITY) } } returns emptyList()
         every { with(f.api) { f.search.findAll(f.white, SupportNpLevelReader.KR_RECOVERY_PREFIX_SIMILARITY) } } returns
             listOf(f.prefix.copy(score = 0.73))
-        every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.1", 84)
-        assertThat(f.reader.read(f.bounds)).isNull()
+        f.answers(NpAnswers.refused(EngineNpUnknownReason.LowConfidence))
+        assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, "recovery=LowConfidence"))
         verify(exactly = 1) { f.captured.close() }
     }
 
@@ -200,7 +222,6 @@ class SupportNpLevelReaderTest {
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
         val smallPrefix = match(1440, 694, Size(26, 20), 0.79)
         f.uniform(f.white, 0.85).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(smallPrefix) }
-        every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.5", 91)
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
         verify(exactly = 1) {
             with(f.api) { SupportNpLayout.suffixRegion(smallPrefix.region).getPattern("support_np_level") }
@@ -208,15 +229,14 @@ class SupportNpLevelReaderTest {
     }
 
     @Test
-    fun `low confidence fast OCR is recovered with agreeing alternative preprocessing`() {
-        val f = Fixture()
-        every { f.ocr.detectTextLine(f.captured, any()) } returnsMany listOf(
-            OcrText("Lv.1", 74), // fast read
-            OcrText("Lv.1", 74), OcrText("Lv.1", 91), OcrText("Lv.1", 90), OcrText("Lv.1", 85)
-        )
-        assertThat(f.reader.read(f.bounds)).isEqualTo(1)
-        verify(exactly = 5) { f.ocr.detectTextLine(f.captured, any()) }
-        verify(exactly = 2) { f.captured.close() }
+    fun `a fast suffix the engine refuses is read again on the recovery path`() {
+        for (refusal in NpAnswers.REFUSALS) {
+            val f = Fixture()
+            f.answers(refusal, NpAnswers.level(1))
+            assertThat(f.reader.read(f.bounds), "${refusal.field}").isEqualTo(1)
+            assertThat(f.engine.reads.size).isEqualTo(2)
+            verify(exactly = 2) { f.captured.close() }
+        }
     }
 
     @Test
@@ -242,14 +262,11 @@ class SupportNpLevelReaderTest {
     }
 
     @Test
-    fun `a late recovery disagreement does not accept an incorrect higher level`() {
+    fun `both suffixes refused leave the row without a level and name both refusals`() {
         val f = Fixture()
-        every { f.ocr.detectTextLine(f.captured, any()) } returnsMany listOf(
-            OcrText("Lv.5", 74),
-            OcrText("Lv.5", 92), OcrText("Lv.5", 91), OcrText("Lv.5", 90), OcrText("Lv.2", 88)
-        )
-        assertThat(f.reader.read(f.bounds)).isNull()
-        verify(exactly = 5) { f.ocr.detectTextLine(f.captured, any()) }
+        f.answers(NpAnswers.refused(EngineNpUnknownReason.LowConfidence), NpAnswers.refused(EngineNpUnknownReason.Range))
+        assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, "fast=LowConfidence recovery=Range"))
+        assertThat(f.engine.reads.size).isEqualTo(2)
         verify(exactly = 2) { f.captured.close() }
     }
 
@@ -261,8 +278,8 @@ class SupportNpLevelReaderTest {
             listOf(match(1300, 680, Size(29, 23), 0.79)) }
         f.uniform(f.gold, 0.95).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns
             listOf(match(1100, 680, Size(29, 23), 0.78)) }
-        assertThat(f.reader.read(f.bounds)).isNull()
-        verify(exactly = 0) { f.ocr.detectTextLine(any(), any()) }
+        assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, "stopped=ambiguousRecovery"))
+        assertThat(f.engine.reads).isEmpty()
         f.verifyCopiesClosedOnce(42)
     }
 
@@ -279,17 +296,15 @@ class SupportNpLevelReaderTest {
     }
 
     @Test
-    fun `recovery OCR exceptions still release the suffix crop`() {
+    fun `an engine lost on the recovery suffix ends the run and still releases both crops`() {
         val f = Fixture()
-        every { f.ocr.detectTextLine(f.captured, SupportNpLevelReader.OCR_OPTIONS) } returns OcrText("Lv.1", 74)
-        every { f.ocr.detectTextLine(f.captured, SupportNpLevelReader.RECOVERY_OCR_OPTIONS[1]) } throws
-            IllegalStateException("recovery OCR failed")
-        kotlin.test.assertFailsWith<IllegalStateException> { f.reader.read(f.bounds) }
+        f.answers(NpAnswers.refused(EngineNpUnknownReason.LowConfidence), NpAnswers.engineError())
+        kotlin.test.assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds) }
         verify(exactly = 2) { f.captured.close() }
     }
 
     @Test
-    fun `recovery suffix within right overhang is read while 1px past overhang is rejected without OCR`() {
+    fun `recovery suffix within right overhang is read while 1px past overhang is rejected without a read`() {
         // The 0.95 uniform copy of the 31x24 template is 29x23: 58x46 at 1440p, read with the full digit width.
         val prefixSize = Size(29, 23)
         val f = Fixture()
@@ -298,7 +313,6 @@ class SupportNpLevelReaderTest {
             (prefixSize.width * 2 + SupportNpLayout.DIGIT_WIDTH)
         val insidePrefix = match(maxInsideX, 680, prefixSize, 0.78)
         f.uniform(f.white, 0.95).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(insidePrefix) }
-        every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.5", 92)
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
         verify(exactly = 1) {
             with(f.api) { SupportNpLayout.suffixRegion(insidePrefix.region).getPattern("support_np_level") }
@@ -310,7 +324,7 @@ class SupportNpLevelReaderTest {
         outside.uniform(outside.white, 0.95).let { copy -> every { with(outside.api) { outside.search.findAll(copy, any()) } } returns
             listOf(outsidePrefix) }
         assertThat(outside.reader.read(outside.bounds)).isNull()
-        verify(exactly = 0) { outside.ocr.detectTextLine(any(), any()) }
+        assertThat(outside.engine.reads).isEmpty()
     }
 
     @Test
@@ -325,7 +339,6 @@ class SupportNpLevelReaderTest {
         // Search right is 1620 at 1440p. Suffix right = prefix.x + 58 + 38 = 1536 + 96 = 1632 = 1620 + 12.
         val edgePrefix = match(1536, 680, Size(29, 23), 0.78)
         f.uniform(f.white, 0.95).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(edgePrefix) }
-        every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.5", 92)
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
         verify(exactly = 1) {
             with(f.api) { SupportNpLayout.suffixRegion(edgePrefix.region).getPattern("support_np_level") }
@@ -333,29 +346,27 @@ class SupportNpLevelReaderTest {
     }
 
     @Test
-    fun `suffix ending 13 px past the NP search right edge is rejected without OCR`() {
+    fun `suffix ending 13 px past the NP search right edge is rejected without a read`() {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
         // Suffix right = 1537 + 58 + 38 = 1633 = 1620 + 13.
         val pastEdgePrefix = match(1537, 680, Size(29, 23), 0.78)
         f.uniform(f.white, 0.95).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(pastEdgePrefix) }
         assertThat(f.reader.read(f.bounds)).isNull()
-        verify(exactly = 0) { f.ocr.detectTextLine(any(), any()) }
+        assertThat(f.engine.reads).isEmpty()
     }
 
     @Test
-    fun `width-only recovery match OCRs unresized crop and closes all resized template copies`() {
+    fun `width-only recovery match reads the unresized crop and closes all resized template copies`() {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
         val squeezedPrefix = match(1300, 680, Size(26, 24), 0.88)
         f.swept(f.white, 26).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(squeezedPrefix) }
-        every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.4", 91)
+        f.answers(NpAnswers.level(4))
 
         assertThat(f.reader.read(f.bounds)).isEqualTo(4)
         verify(exactly = 0) { f.captured.resize(any()) }
-        SupportNpLevelReader.RECOVERY_OCR_OPTIONS.forEach {
-            verify(exactly = 1) { f.ocr.detectTextLine(f.captured, it) }
-        }
+        assertThat(f.engine.reads).containsExactly(f.captured)
         // 38 * 26 / 31 = 31.9 at 1440p
         verify(exactly = 1) {
             with(f.api) { SupportNpLayout.suffixRegion(squeezedPrefix.region, 32).getPattern("support_np_level") }
@@ -366,12 +377,12 @@ class SupportNpLevelReaderTest {
     }
 
     @Test
-    fun `weak OCR on a width-only recovery match is rejected`() {
+    fun `an engine refusal on a width-only recovery match leaves no level`() {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
         f.swept(f.white, 28).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns
             listOf(match(1300, 680, Size(28, 24), 0.87)) }
-        every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.4", 84)
+        f.answers(NpAnswers.refused(EngineNpUnknownReason.LowConfidence))
 
         assertThat(f.reader.read(f.bounds)).isNull()
         verify(exactly = 0) { f.captured.resize(any()) }
@@ -380,12 +391,11 @@ class SupportNpLevelReaderTest {
     }
 
     @Test
-    fun `heavily squeezed prefix at 20 of 31 px scales digit width, OCRs unresized crop and closes copies`() {
+    fun `heavily squeezed prefix at 20 of 31 px scales digit width, reads the unresized crop and closes copies`() {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
         val squeezedPrefix = match(1542, 680, Size(20, 24), 0.78)
         f.swept(f.gold, 20).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(squeezedPrefix) }
-        every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.5", 91)
 
         // 38 * 20 / 31 = 24.5 at 1440p
         val expectedSuffix = SupportNpLayout.suffixRegion(squeezedPrefix.region, 25)
@@ -396,9 +406,7 @@ class SupportNpLevelReaderTest {
             with(f.api) { SupportNpLayout.suffixRegion(squeezedPrefix.region).getPattern(any()) }
         }
         verify(exactly = 0) { f.captured.resize(any()) }
-        SupportNpLevelReader.RECOVERY_OCR_OPTIONS.forEach {
-            verify(exactly = 1) { f.ocr.detectTextLine(f.captured, it) }
-        }
+        assertThat(f.engine.reads).containsExactly(f.captured)
         verify(exactly = 1) { f.captured.close() }
         f.verifyCopiesClosedOnce(42)
         assertThat(f.reader.findLevelPrefix(f.bounds)).isEqualTo(squeezedPrefix.region)
@@ -415,7 +423,6 @@ class SupportNpLevelReaderTest {
         val maxInsideX = f.search.right + SupportNpLayout.SUFFIX_RIGHT_OVERHANG - (prefixSize.width * 2 + scaledDigitWidth)
         val insidePrefix = match(maxInsideX, 680, prefixSize, 0.78)
         f.swept(f.gold, 20).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(insidePrefix) }
-        every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.5", 92)
 
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
         verify(exactly = 0) { f.captured.resize(any()) }
@@ -431,37 +438,21 @@ class SupportNpLevelReaderTest {
         outside.swept(outside.gold, 20).let { copy -> every { with(outside.api) { outside.search.findAll(copy, any()) } } returns
             listOf(outsidePrefix) }
         assertThat(outside.reader.read(outside.bounds)).isNull()
-        verify(exactly = 0) { outside.ocr.detectTextLine(any(), any()) }
+        assertThat(outside.engine.reads).isEmpty()
     }
 
     @Test
-    fun `weak or conflicting OCR on a heavily squeezed width-only match is rejected`() {
+    fun `an engine refusal on a heavily squeezed width-only match leaves no level`() {
         val weak = Fixture()
         every { with(weak.api) { weak.search.findAll(weak.white, any()) } } returns emptyList()
         weak.swept(weak.gold, 20).let { copy -> every { with(weak.api) { weak.search.findAll(copy, any()) } } returns
             listOf(match(1542, 680, Size(20, 24), 0.78)) }
-        every { weak.ocr.detectTextLine(weak.captured, any()) } returns OcrText("Lv.5", 84)
+        weak.answers(NpAnswers.refused(EngineNpUnknownReason.LowConfidence))
 
         assertThat(weak.reader.read(weak.bounds)).isNull()
         verify(exactly = 0) { weak.captured.resize(any()) }
         verify(exactly = 1) { weak.captured.close() }
         weak.verifyCopiesClosedOnce(42)
-
-        val conflicting = Fixture()
-        every { with(conflicting.api) { conflicting.search.findAll(conflicting.white, any()) } } returns emptyList()
-        conflicting.swept(conflicting.gold, 20).let { copy -> every { with(conflicting.api) { conflicting.search.findAll(copy, any()) } } returns
-            listOf(match(1542, 680, Size(20, 24), 0.78)) }
-        every { conflicting.ocr.detectTextLine(conflicting.captured, any()) } returnsMany listOf(
-            OcrText("Lv.5", 92),
-            OcrText("Lv.5", 91),
-            OcrText("Lv.3", 75),
-            OcrText("Lv.5", 93)
-        )
-
-        assertThat(conflicting.reader.read(conflicting.bounds)).isNull()
-        verify(exactly = 0) { conflicting.captured.resize(any()) }
-        verify(exactly = 1) { conflicting.captured.close() }
-        conflicting.verifyCopiesClosedOnce(42)
     }
 
     @Test
@@ -498,7 +489,7 @@ class SupportNpLevelReaderTest {
             every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
             f.swept(f.white, 26).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(wideMatch) }
             f.swept(f.white, 24).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(narrowMatch) }
-            every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.3", 92)
+            f.answers(NpAnswers.level(3))
 
             assertThat(f.reader.read(f.bounds)).isEqualTo(3)
             // 38 * 24 / 31 = 29.4 and 38 * 26 / 31 = 31.9 at 1440p
@@ -518,7 +509,7 @@ class SupportNpLevelReaderTest {
         f.swept(f.white, 29).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns
             listOf(match(1301, 680, Size(29, 24), 0.85)) }
         f.uniform(f.white, 0.95).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(uniformMatch) }
-        every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.2", 92)
+        f.answers(NpAnswers.level(2))
 
         assertThat(f.reader.read(f.bounds)).isEqualTo(2)
         verify(exactly = 1) {
@@ -537,7 +528,7 @@ class SupportNpLevelReaderTest {
             every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
             f.swept(f.white, 26).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(whiteMatch) }
             f.swept(f.gold, 27).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(goldMatch) }
-            every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.5", 92)
+            f.answers(NpAnswers.level(5))
 
             assertThat(f.reader.read(f.bounds)).isEqualTo(5)
             // 38 * 27 / 31 = 33.1 and 38 * 26 / 31 = 31.9 at 1440p
@@ -557,7 +548,7 @@ class SupportNpLevelReaderTest {
         // A JP suffix (52 + 26 + 4) x (50 + 8) at 1440p is 41x29 at 720p.
         every { f.captured.width } returns 41
         every { f.captured.height } returns 29
-        every { f.ocr.detectTextLine(f.captured, any()) } returns OcrText("Lv.4", 92)
+        f.answers(NpAnswers.level(4))
 
         assertThat(f.reader.read(f.bounds)).isEqualTo(4)
         verify(exactly = 1) {

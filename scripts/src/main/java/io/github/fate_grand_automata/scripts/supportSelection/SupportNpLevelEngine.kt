@@ -5,11 +5,11 @@ import kotlin.time.Duration
 
 /**
  * The Rust reader of the support NP level digit (native/fga-sensing `readers::np_level`).
- * [SupportNpLevelReader] asks it first on the suffix crop it cut after "Lv." and reads with
- * Tesseract as before whenever it gives no level (design 0026, D-1: one reader answers a row, the
- * two are never mixed). It is the support-score engine's loaded model: the Rust implementation is
- * the same object as the run's [SupportScoreEngine], so it loads, fails and closes with it. Builds
- * without the engine bind [NoSupportNpLevelEngine].
+ * [SupportNpLevelReader] reads the suffix crop it cut after "Lv." with it alone (issue #811 step
+ * 3a). It is the support-score engine's loaded model: the Rust implementation is the same object as
+ * the run's [SupportScoreEngine], so it loads, fails and closes with it. Builds without the engine
+ * bind [NoSupportNpLevelEngine]: there an NP level condition stops the run before a support is
+ * chosen ([SupportEngineCheck]).
  *
  * None of its members throws, short of errors that leave the virtual machine unusable. The first
  * [unavailableReason] or [readNpLevel] loads the engine, so neither may run on the main thread.

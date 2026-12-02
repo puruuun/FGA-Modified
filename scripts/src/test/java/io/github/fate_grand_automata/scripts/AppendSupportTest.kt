@@ -6,8 +6,6 @@ import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.SupportSkillLayout
 import io.github.fate_grand_automata.scripts.locations.SupportScoreLayout
-import io.github.lib_automata.OcrService
-import io.github.lib_automata.OcrText
 import io.github.fate_grand_automata.scripts.prefs.ISupportPreferences
 import io.github.fate_grand_automata.scripts.supportSelection.*
 import io.github.lib_automata.Location
@@ -39,9 +37,9 @@ class AppendSupportTest {
         val prefs = mockk<ISupportPreferences>(relaxed = true)
         val normal = mockk<Pattern>()
         val append = mockk<Pattern>()
-        val score = mockk<Pattern>()
-        val scoreOcr = mockk<OcrService>(relaxed = true)
-        val scoreCrop = mockk<Pattern>(relaxed = true)
+        /** The engine's answer per row; by default a +62 (with Grand +16 conditions, a +0/+16), as the engine reads them. */
+        val scoreAnswers = mutableMapOf<SupportBounds, io.github.fate_grand_automata.scripts.supportSelection.EngineScore>()
+        val scoreEngine = mockk<SupportScoreEngine>()
         val labels = Region(1644, 332, 500, 1091)
         val button = Location(1695, 260)
         var view = SupportSkillDisplay.View.Normal
@@ -71,24 +69,20 @@ class AppendSupportTest {
             every { prefs.preferredCEs } returns ceNames
             every { prefs.score62Check } returns scoreEnabled
             every { prefs.grandScore16Check } returns grandScoreEnabled
-            every { scoreCrop.width } returns 60
-            every { scoreCrop.height } returns 30
-            val scaled = mockk<Pattern>(relaxed = true)
-            val binary = mockk<Pattern>(relaxed = true)
-            every { scoreCrop.resize(any()) } returns scaled
-            every { scaled.threshold(any()) } returns binary
-            every { binary.grayPixels() } returns null
-            every { binary.fillText() } returns scaled
-            every { scaled.width } returns 60
-            every { scaled.height } returns 30
-            every { scaled.grayPixels() } returns scoreInk()
-
-            for (bound in listOf(first, second)) {
-                every { with(api) { SupportScoreLayout.numberRegion(bound.region).getPattern("support_class_grand_scores") } } returns scoreCrop
+            val fields = listOf(first, second).associateWith { bound ->
+                mockk<Pattern>(relaxed = true).also { field ->
+                    every { field.width } returns 60
+                    every { field.height } returns 30
+                    every { with(api) { SupportScoreLayout.numberRegion(bound.region).getPattern(EngineSupportScoreReader.FIELD_TAG) } } returns field
+                    scoreAnswers[bound] = if (grandScoreEnabled) EngineAnswers.compound(0, 16) else EngineAnswers.ordinary(62)
+                }
             }
-            every { scoreOcr.detectTextLine(scoreCrop, any()) } answers {
-                assertTrue(snapshot, "Score OCR must use the candidate snapshot before Append switching")
-                if (grandScoreEnabled) OcrText("+0/+16", 92) else OcrText("", 0)
+            every { scoreEngine.unavailableReason } returns null
+            every { scoreEngine.loadTime } returns null
+            every { scoreEngine.read(any()) } answers {
+                assertTrue(snapshot, "The score must be read in the candidate snapshot before Append switching")
+                val field = firstArg<Pattern>()
+                scoreAnswers.getValue(fields.entries.single { it.value === field }.key)
             }
             every { prefs.npLevelCheck } returns npEnabled
             every { prefs.minimumNpLevel } returns minimumNp
@@ -98,11 +92,6 @@ class AppendSupportTest {
             every { api.locations.support.skillDisplaySwitchClick } returns button
             every { api.images[Images.SupportNormalSkills, null] } returns normal
             every { api.images[Images.SupportAppendSkills, null] } returns append
-            every { api.images[Images.SupportScore62, null] } returns score
-            every { with(api) { any<Region>().exists(score, any(), any()) } } answers {
-                assertTrue(snapshot, "Score must use the same candidate frame as the other preferred checks")
-                true
-            }
             every { api.useColor<Any?>(any()) } answers {
                 color = true
                 try { firstArg<() -> Any?>().invoke() } finally { color = false }
@@ -143,15 +132,15 @@ class AppendSupportTest {
                 true
             }
             every { ces.check(any(), any()) } returns true
-            every { npReader.read(any(), any(), any()) } answers {
+            every { npReader.readLevel(any(), any(), any()) } answers {
                 assertTrue(snapshot, "NP must use the same candidate snapshot as the normal conditions")
                 assertThat(view).isEqualTo(SupportSkillDisplay.View.Normal)
-                5
+                NpLevelRead(5, null)
             }
             display = SupportSkillDisplay(api)
             selector = AppendSkillSelection(api, prefs, display, reader)
             preferred = PreferredSupportSelection(prefs, api, boundsFinder, mockk(relaxed = true), servants, ces, mockk(relaxed = true), selector,
-                SupportScoreSelection(api, prefs, SupportScoreReader(api, scoreOcr)), SupportNpSelection(api, prefs, npReader),
+                SupportScoreSelection(api, prefs, EngineSupportScoreReader(api, scoreEngine)), SupportNpSelection(api, prefs, npReader),
                 NoblePhantasmSelection(api))
         }
     }
@@ -291,7 +280,7 @@ class AppendSupportTest {
     @Test
     fun `score check rejects the first candidate and selects the next plus 62 without toggling skills`() {
         val f = Fixture(enabled = false, scoreEnabled = true)
-        every { with(f.api) { SupportScoreLayout.numberRegion(f.first.region).exists(f.score, any(), any()) } } returns false
+        f.scoreAnswers[f.first] = EngineAnswers.ordinary(40)
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
         assertThat(f.taps).isEqualTo(0)
         verify(exactly = 0) { with(f.api) { f.first.region.click(any()) } }
@@ -303,15 +292,14 @@ class AppendSupportTest {
         val f = Fixture(enabled = false, characters = emptyList(), ceNames = emptyList(), grandScoreEnabled = true)
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
         verify(exactly = 1) { with(f.api) { f.first.region.click(any()) } }
-        verify(atLeast = 1) { f.api.images[Images.SupportScore62, null] }
+        verify(exactly = 1) { f.scoreEngine.read(any()) }
         assertThat(f.taps).isEqualTo(0)
     }
 
     @Test
     fun `failed grand score skips Append and a matching second candidate switches only once`() {
         val f = Fixture(grandScoreEnabled = true)
-        every { f.scoreOcr.detectTextLine(f.scoreCrop, any()) } returnsMany
-            (List(4) { OcrText("+62/+0", 92) } + List(4) { OcrText("+0/+16", 92) })
+        f.scoreAnswers[f.first] = EngineAnswers.compound(62, 0)
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
         verify(exactly = 0) { f.reader.read(f.first, true) }
         verify(exactly = 1) { f.reader.read(f.second, true) }
@@ -322,8 +310,8 @@ class AppendSupportTest {
     @Test
     fun `both score conditions skip ordinary 62 and select the next 62 16 candidate`() {
         val f = Fixture(enabled = false, scoreEnabled = true, grandScoreEnabled = true)
-        every { f.scoreOcr.detectTextLine(f.scoreCrop, any()) } returnsMany
-            (List(4) { OcrText("+62", 92) } + List(4) { OcrText("+62/+16", 92) })
+        f.scoreAnswers[f.first] = EngineAnswers.ordinary(62)
+        f.scoreAnswers[f.second] = EngineAnswers.compound(62, 16)
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
         verify(exactly = 0) { with(f.api) { f.first.region.click(any()) } }
         verify(exactly = 1) { with(f.api) { f.second.region.click(any()) } }
@@ -334,21 +322,21 @@ class AppendSupportTest {
         val f = Fixture(enabled = false, scoreEnabled = true)
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
         verify(exactly = 1) { with(f.api) { f.first.region.click(any()) } }
-        verify(exactly = 4) { f.scoreOcr.detectTextLine(any(), any()) }
+        verify(exactly = 1) { f.scoreEngine.read(any()) }
     }
 
     @Test
-    fun `disabled score check does not load or match the score template`() {
+    fun `disabled score check does not ask the engine`() {
         val f = Fixture(enabled = false)
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
-        verify(exactly = 0) { f.api.images[Images.SupportScore62, null] }
-        verify(exactly = 0) { with(f.api) { any<Region>().exists(f.score, any(), any()) } }
+        verify(exactly = 0) { f.scoreEngine.unavailableReason }
+        verify(exactly = 0) { f.scoreEngine.read(any()) }
     }
 
     @Test
     fun `score and append enabled require both and score failure skips append switching`() {
         val f = Fixture(scoreEnabled = true)
-        every { with(f.api) { SupportScoreLayout.numberRegion(f.first.region).exists(f.score, any(), any()) } } returns false
+        f.scoreAnswers[f.first] = EngineAnswers.ordinary(40)
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
         assertThat(f.taps).isEqualTo(3)
         verify(exactly = 0) { f.reader.read(f.first, true) }
@@ -359,10 +347,10 @@ class AppendSupportTest {
     fun `passing score does not bypass failed append and restores before next score check`() {
         val f = Fixture(scoreEnabled = true)
         every { f.reader.read(f.first, true) } returns List(5) { false }
-        every { with(f.api) { SupportScoreLayout.numberRegion(f.second.region).exists(f.score, any(), any()) } } answers {
+        every { f.scoreEngine.read(any()) } answers {
             assertTrue(f.snapshot)
             assertThat(f.view).isEqualTo(SupportSkillDisplay.View.Normal)
-            false
+            EngineAnswers.ordinary(if (f.taps == 0) 62 else 40)
         }
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.EarlyRefresh)
         assertThat(f.taps).isEqualTo(3)
@@ -382,7 +370,8 @@ class AppendSupportTest {
     @Test
     fun `unreadable or non 62 scores reject all candidates and request another page`() {
         val f = Fixture(enabled = false, scoreEnabled = true)
-        every { with(f.api) { any<Region>().exists(f.score, any(), any()) } } returns false
+        f.scoreAnswers[f.first] = EngineAnswers.refused(EngineUnknownReason.LowConfidence)
+        f.scoreAnswers[f.second] = EngineAnswers.ordinary(40)
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.EarlyRefresh)
         verify(exactly = 0) { with(f.api) { f.first.region.click(any()) } }
         verify(exactly = 0) { with(f.api) { f.second.region.click(any()) } }
@@ -406,7 +395,7 @@ class AppendSupportTest {
     @Test
     fun `NP below minimum skips the entire append cycle and examines the next candidate`() {
         val f = Fixture(npEnabled = true)
-        every { f.npReader.read(f.first, any(), any()) } returns 1
+        every { f.npReader.readLevel(f.first, any(), any()) } returns NpLevelRead(1, null)
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
         assertThat(f.taps).isEqualTo(3)
         verify(exactly = 0) { f.reader.read(f.first, true) }
@@ -422,9 +411,9 @@ class AppendSupportTest {
         assertThat(f.taps).isEqualTo(3)
         io.mockk.verifyOrder {
             f.servants.check(any(), f.first)
-            with(f.api) { SupportScoreLayout.numberRegion(f.first.region).exists(f.score, any(), any()) }
+            f.scoreEngine.read(any())
             f.ces.check(any(), f.first)
-            f.npReader.read(f.first, any(), any())
+            f.npReader.readLevel(f.first, any(), any())
             f.reader.read(f.first, true)
             with(f.api) { f.first.region.click(any()) }
         }
@@ -433,7 +422,7 @@ class AppendSupportTest {
     @Test
     fun `unreadable NP rejects all candidates without append switching or selection`() {
         val f = Fixture(npEnabled = true)
-        every { f.npReader.read(any(), any(), any()) } returns null
+        every { f.npReader.readLevel(any(), any(), any()) } returns NpLevelRead(null, "fast=LowConfidence recovery=LowConfidence")
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.EarlyRefresh)
         assertThat(f.taps).isEqualTo(0)
         verify(exactly = 0) { f.reader.read(any(), any()) }
@@ -442,10 +431,10 @@ class AppendSupportTest {
     }
 
     @Test
-    fun `disabled NP filter does not invoke OCR and preserves existing settings`() {
+    fun `disabled NP filter does not read and preserves existing settings`() {
         val f = Fixture()
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
-        verify(exactly = 0) { f.npReader.read(any(), any(), any()) }
+        verify(exactly = 0) { f.npReader.readLevel(any(), any(), any()) }
     }
 
     @Test
@@ -453,17 +442,17 @@ class AppendSupportTest {
         val f = Fixture(enabled = false, characters = emptyList(), ceNames = emptyList(), npEnabled = true, minimumNp = 3)
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
         assertThat(f.taps).isEqualTo(0)
-        verify(exactly = 1) { f.npReader.read(f.first, any(), any()) }
+        verify(exactly = 1) { f.npReader.readLevel(f.first, any(), any()) }
     }
 
     @Test
-    fun `score failure skips both NP OCR and append and all enabled conditions must pass`() {
+    fun `score failure skips both the NP read and append and all enabled conditions must pass`() {
         val f = Fixture(npEnabled = true, scoreEnabled = true)
-        every { with(f.api) { SupportScoreLayout.numberRegion(f.first.region).exists(f.score, any(), any()) } } returns false
+        f.scoreAnswers[f.first] = EngineAnswers.ordinary(40)
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
-        verify(exactly = 0) { f.npReader.read(f.first, any(), any()) }
+        verify(exactly = 0) { f.npReader.readLevel(f.first, any(), any()) }
         verify(exactly = 0) { f.reader.read(f.first, true) }
-        verify(exactly = 1) { f.npReader.read(f.second, any(), any()) }
+        verify(exactly = 1) { f.npReader.readLevel(f.second, any(), any()) }
         assertThat(f.taps).isEqualTo(3)
     }
 
@@ -471,10 +460,10 @@ class AppendSupportTest {
     fun `append failure restores before reading the next candidate NP and never bypasses it`() {
         val f = Fixture(npEnabled = true)
         every { f.reader.read(f.first, true) } returns List(5) { false }
-        every { f.npReader.read(f.second, any(), any()) } answers {
+        every { f.npReader.readLevel(f.second, any(), any()) } answers {
             assertTrue(f.snapshot)
             assertThat(f.view).isEqualTo(SupportSkillDisplay.View.Normal)
-            1
+            NpLevelRead(1, null)
         }
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.EarlyRefresh)
         assertThat(f.taps).isEqualTo(3)

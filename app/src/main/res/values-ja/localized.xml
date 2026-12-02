@@ -612,6 +612,7 @@
     <string name="support_menu_extract_default_support_images">"デフォルトのサポート画像を抽出"</string>
     <string name="support_selection_manual">"サポート選択を手動に設定"</string>
     <string name="support_selection_preferred_not_set">"サポート選択に優先を使用する場合、サーヴァントか概念礼装を1つ以上選択してください。"</string>
+    <string name="support_engine_unavailable">OCRエンジンを使用できないため、サポートのスコアと宝具レベルの条件を読み取れません。サポートを選ぶ前に停止しました。理由: %1$s</string>
     <string name="tapper_service_description">"このアクセシビリティサービスは、rootなしでクリックやスワイプを実行するために使用されます。 また、使用しているアプリのAPK名からFGOのバージョン（NA/JP/CN/TW/KR）を自動判別します。 万が一、不具合が発生した場合は、一度OFFにしてから再度ONにしてみてください。 それでもうまくいかない場合は、デバイスのアプリのバッテリー使用最適化設定を変更する必要があるかもしれません。"</string>
     <string name="times_ran">"%d 回実行"</string>
     <string name="times_ran_out_of">"%2$d 回中 %1$d 回実行"</string>

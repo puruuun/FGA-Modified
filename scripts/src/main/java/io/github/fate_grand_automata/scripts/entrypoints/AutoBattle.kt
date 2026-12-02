@@ -87,6 +87,8 @@ class AutoBattle @Inject constructor(
         data object SupportSelectionManual : ExitReason()
         data object SupportSelectionPreferredNotSet : ExitReason()
         data object SupportSkillDisplayFailed : ExitReason()
+        /** The OCR engine cannot read the preferred support conditions (issue #811); [reason] is the engine's own text. */
+        class SupportEngineUnavailable(val reason: String) : ExitReason()
         data object QuestItemSettingFailed : ExitReason()
         class BondMax(val positions: List<Int>) : ExitReason()
         class DirectCardsUnavailable(val sequence: String) : ExitReason()

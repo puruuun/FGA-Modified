@@ -85,7 +85,7 @@ class EngineScoreCompletenessTest {
     }
 
     @Test
-    fun `every answer the engine sends is used or handed to the existing reader by the rule`() = check(realAnswers)
+    fun `every answer the engine sends is used or left unmatched by the rule`() = check(realAnswers)
 
     @Test
     fun `shapes only the wire can carry are decided by the same rule`() = check(wireOnly)

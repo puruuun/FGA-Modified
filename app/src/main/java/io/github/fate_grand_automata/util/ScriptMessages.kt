@@ -103,12 +103,14 @@ class ScriptMessages @Inject constructor(
                 .joinToString("/") { (required, detected) -> if (!required) "x" else if (detected) "10" else "f" })
             is ScriptLog.SupportScore62 -> Timber.d("Support score +62: %s", item.matched)
             is ScriptLog.SupportScoreConditions -> Timber.tag("FGA.SupportScore").i(
-                "Support Class/Grand: %s/%s, required: %s/%s, display: %s, matched: %s",
+                "Support Class/Grand: %s/%s, required: %s/%s, display: %s, matched: %s%s",
                 item.classScore ?: "unknown", item.grandScore ?: "unknown",
-                item.checkClass, item.checkGrand, item.display, item.matched
+                item.checkClass, item.checkGrand, item.display, item.matched,
+                item.unknownReason?.let { ", unknown: $it" } ?: ""
             )
-            is ScriptLog.SupportNpLevel -> Timber.d("Support NP: %s, minimum: %d, matched: %s",
-                item.detected ?: "unreadable", item.required, item.matched)
+            is ScriptLog.SupportNpLevel -> Timber.d("Support NP: %s, minimum: %d, matched: %s%s",
+                item.detected ?: "unreadable", item.required, item.matched,
+                item.unknownReason?.let { ", unknown: $it" } ?: "")
             is ScriptLog.SupportNoblePhantasm -> Timber.tag("FGA.SupportNp").i(
                 "NP name best score: %s, matched: %s", item.bestScore ?: "none", item.matched
             )

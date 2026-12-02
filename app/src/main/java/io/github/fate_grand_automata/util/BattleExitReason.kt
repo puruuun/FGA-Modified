@@ -23,6 +23,7 @@ fun AutoBattle.ExitReason.displayText(context: Context): String = when (this) {
     AutoBattle.ExitReason.SupportSelectionManual -> context.getString(R.string.support_selection_manual)
     AutoBattle.ExitReason.SupportSelectionPreferredNotSet -> context.getString(R.string.support_selection_preferred_not_set)
     AutoBattle.ExitReason.SupportSkillDisplayFailed -> context.getString(R.string.support_skill_display_failed)
+    is AutoBattle.ExitReason.SupportEngineUnavailable -> context.getString(R.string.support_engine_unavailable, reason)
     AutoBattle.ExitReason.QuestItemSettingFailed -> context.getString(R.string.quest_item_setting_failed)
     is AutoBattle.ExitReason.BondMax -> if (positions.isEmpty()) context.getString(R.string.bond_max_popup_stop)
         else context.getString(R.string.bond_max_stop, positions.joinToString(", "))

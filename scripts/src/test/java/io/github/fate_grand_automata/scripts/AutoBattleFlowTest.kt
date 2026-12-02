@@ -17,7 +17,7 @@ class AutoBattleFlowTest {
     private class Fixture(server: GameServer = GameServer.Kr) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val state = BattleState()
-        val support = spyk(Support(mockk(), mockk(), mockk(relaxed = true)))
+        val support = spyk(Support(mockk(), mockk(), mockk(relaxed = true), mockk(relaxed = true)))
         val refill = mockk<Refill>(relaxed = true)
         val party = mockk<PartySelection>(relaxed = true)
         val items = mockk<QuestItems>(relaxed = true)

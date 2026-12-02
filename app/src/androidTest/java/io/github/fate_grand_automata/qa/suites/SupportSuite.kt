@@ -26,9 +26,28 @@ private fun supportPrefs(minimum: Int = 2) = properties<ISupportPreferences> {
  * Support-screen suite. Full-screen cases read every row with the production readers and compare with the labels.
  * Crop cases (frame "crop") place one row fragment at a fixed position, so only the reads the case asks for run;
  * their `policy` expectations use the same rule as tools/validate_support_scores.py.
+ *
+ * Scores and NP levels are read by the engine alone (issue #811 step 3a), on the engines the providers give
+ * ([SupportEngineCase]); without the engine in the build those reads are left out and a case that needs one reports
+ * itself skipped. The labels are the truth (they predate the engine; `protectiveUnknown` marks a field the Tesseract
+ * reader had to leave unknown). The engine's bar is the owner's: never a wrong value, and every +62 and +16 read
+ * (measured on about 2,300 crops before this change). So each score field is its label or unknown, a labelled class
+ * 62 or Grand 16 must be read unless the field is in `protectiveUnknown`, a display is its label or `Unknown` when
+ * the engine gave no values, and each condition matches exactly when its `policy` says so, except that a policy the
+ * engine misses only through a `protectiveUnknown` field is allowed. Each condition is read as the selection reads it
+ * (class only, Grand only, both), since an engine answer covers only the fields it was asked for. An NP level label is
+ * matched exactly, the unknown `null` included.
  */
 internal fun FixtureApi.verifySupport(): JSONObject {
     if (case.optString("view") == "CESelection") return verifySupportCe()
+    return SupportEngineCase(this).use { engines ->
+        val problems = engines.providerProblems()
+        check(problems.isEmpty()) { problems.joinToString() }
+        verifySupportRows(engines)
+    }
+}
+
+private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject {
     val result = JSONObject(); val display = SupportSkillDisplay(this)
     val full = !isCrop
     var view = SupportSkillDisplay.View.Normal
@@ -48,7 +67,11 @@ internal fun FixtureApi.verifySupport(): JSONObject {
             scoreEvidence.put(JSONObject(json))
         }
     }
-    val np = SupportNpLevelReader(this, ocr); val score = SupportScoreReader(this, ocr, scoreDiagnostics); val skills = SupportSkillLevelReader(this)
+    val np = engines.npLevel?.let { SupportNpLevelReader(this, ocr, engine = it) }
+    val score = engines.score?.let { EngineSupportScoreReader(this, it, scoreDiagnostics) }
+    val skills = SupportSkillLevelReader(this)
+    var engineReadsLeftOut = false
+    var engineReadsMade = false
     for (i in 0 until expected.length()) {
         val row = expected.getJSONObject(i)
         val y = if (full) row.getInt("y") else row.getInt("rowY720")
@@ -57,53 +80,38 @@ internal fun FixtureApi.verifySupport(): JSONObject {
                 check(abs(it.region.y / 2 - y) <= 2) { "Missing row $y: $bounds" }
             }
         } else SupportBounds(locations.support.defaultBounds.copy(y = y * 2))
-        val values = useSameSnapIn {
-            val n = if (full || row.has("np")) np.read(bound) else null
-            val readsScore = full || row.optBoolean("readScore") || row.has("class") || row.has("grand") || row.has("policy")
-            val s = if (readsScore) score.read(bound, true, true) else null
+        val readsNp = full || row.has("np")
+        val readsScore = full || row.optBoolean("readScore") || row.has("class") || row.has("grand") || row.has("policy")
+        if ((readsNp && np == null) || (readsScore && score == null)) engineReadsLeftOut = true
+        if ((readsNp && np != null) || (readsScore && score != null)) engineReadsMade = true
+        val values = JSONObject()
+        // One read per condition set, as the selection reads it: (class only, Grand only, both).
+        var scoreReads: List<SupportScores>? = null
+        useSameSnapIn {
+            if (readsNp && np != null) {
+                val read = np.readLevel(bound)
+
+                values.put("np", read.level ?: JSONObject.NULL).put("npUnknownReason", read.unknownReason ?: JSONObject.NULL)
+            }
+            if (readsScore && score != null) {
+                scoreReads = listOf(true to false, false to true, true to true).map { (c, g) -> score.read(bound, c, g) }
+            }
             val k = if (full || row.has("skills")) skills.read(bound, view == SupportSkillDisplay.View.Append) else emptyList()
-            JSONObject().put("np", n ?: JSONObject.NULL).put("class", s?.classScore ?: JSONObject.NULL)
-                .put("grand", s?.grandScore ?: JSONObject.NULL).put("display", s?.display?.name ?: "Unknown").put("skills", JSONArray(k))
+            values.put("skills", JSONArray(k))
         }
         rows.put(values)
-        // D-1 may intentionally veto a previously readable field. Preserve its ground-truth
-        // label and require an actual null, rather than relabelling the image or skipping it.
-        val unknownFields = row.optJSONArray("protectiveUnknown")?.let { fields ->
-            (0 until fields.length()).map { fields.getString(it) }.toSet()
-        } ?: emptySet()
-        require(unknownFields.all { it == "class" || it == "grand" })
-        for (key in unknownFields) check(values.isNull(key)) { "Expected protective unknown $key at $y: $values" }
-        for (key in listOf("np", "class", "grand", "display")) if (row.has(key)) {
-            if (key in unknownFields) continue
-            // Keep the ground-truth Grand label while asserting a protective unknown is allowed.
-            val allowed = if (key == "grand") row.optJSONArray("grandAllowed") else null
-            val actual = values.get(key).toString()
-            check(if (allowed == null) actual == row.get(key).toString() else
-                (0 until allowed.length()).any { allowed.get(it).toString() == actual }) {
-                "$key at $y: $values != $row"
-            }
-        }
         if (row.has("skills")) check(values.getJSONArray("skills").toString() == row.getJSONArray("skills").toString()) { "Skills at $y: $values != $row" }
-        val npChecks = JSONArray()
-        if (row.has("np") && !row.isNull("np")) for (minimum in 1..5) {
-            val pass = useSameSnapIn { SupportNpSelection(this, supportPrefs(minimum), np).check(bound) }
-            check(pass == (row.getInt("np") >= minimum)) { "NP minimum $minimum at $y" }; npChecks.put(pass)
-        }
-        values.put("npMinimumChecks", npChecks)
-        val scores = SupportScores(if (values.isNull("class")) null else values.getInt("class"),
-            if (values.isNull("grand")) null else values.getInt("grand"), SupportScoreDisplay.valueOf(values.getString("display")))
-        values.put("classOnly", SupportScoreSelection.matches(scores, true, false))
-            .put("grandOnly", SupportScoreSelection.matches(scores, false, true)).put("bothScores", SupportScoreSelection.matches(scores, true, true))
-        if (row.has("policy")) {
-            val policy = row.getJSONObject("policy")
-            for (key in listOf("classOnly", "grandOnly", "bothScores")) {
-                val veto = when (key) {
-                    "classOnly" -> "class" in unknownFields
-                    "grandOnly" -> "grand" in unknownFields
-                    else -> unknownFields.isNotEmpty()
-                }
-                check(values.getBoolean(key) == (policy.getBoolean(key) && !veto)) { "$key at $y: $values != $policy" }
+        if (readsNp && np != null) {
+            if (row.has("np")) check(values.get("np").toString() == row.get("np").toString()) { "np at $y: $values != $row" }
+            val npChecks = JSONArray()
+            if (row.has("np") && !row.isNull("np")) for (minimum in 1..5) {
+                val pass = useSameSnapIn { SupportNpSelection(this, supportPrefs(minimum), np).check(bound) }
+                check(pass == (row.getInt("np") >= minimum)) { "NP minimum $minimum at $y" }; npChecks.put(pass)
             }
+            values.put("npMinimumChecks", npChecks)
+        }
+        scoreReads?.let { (classRead, grandRead, both) ->
+            checkEngineScores(row, y, values, classRead, grandRead, both)
         }
         if (live && case.optBoolean("appendCycle")) {
             val pass = AppendSkillSelection(this, supportPrefs(), display, skills).check(bound)
@@ -125,7 +133,57 @@ internal fun FixtureApi.verifySupport(): JSONObject {
         values.put("importMatches", checks)
     }
     if (scoreDiagnostics.enabled) result.put("scoreDiagnostics", scoreEvidence)
+    val state = engines.state()
+    result.put("engine", state)
+    if (engineReadsMade) check(state == SupportEngineCase.LOADED) { "engine $state" }
+    if (engineReadsLeftOut) result.put("skipped", SupportEngineCase.NOT_IN_BUILD)
     return result.put("rows", rows)
+}
+
+/**
+ * The engine's score reads of one row against its labels (see [verifySupport]). [classRead], [grandRead] and [both]
+ * are the reads for the class-only, Grand-only and combined conditions.
+ */
+private fun checkEngineScores(row: JSONObject, y: Int, values: JSONObject, classRead: SupportScores, grandRead: SupportScores, both: SupportScores) {
+    val protective = row.optJSONArray("protectiveUnknown")?.let { fields ->
+        (0 until fields.length()).map { fields.getString(it) }.toSet()
+    } ?: emptySet()
+    require(protective.all { it == "class" || it == "grand" })
+    values.put("class", classRead.classScore ?: JSONObject.NULL).put("grand", grandRead.grandScore ?: JSONObject.NULL)
+        .put("display", both.display.name)
+        .put("scoreUnknownReasons", JSONArray(listOf(classRead, grandRead, both).map { it.unknownReason ?: JSONObject.NULL }))
+    for ((key, actual) in listOf("class" to classRead.classScore, "grand" to grandRead.grandScore)) {
+        if (!row.has(key)) continue
+        val label = if (row.isNull(key)) null else row.getInt(key)
+        // grandAllowed holds the label and the unknown Tesseract was allowed; either is what the engine may answer.
+        check(actual == null || actual == label) { "$key at $y: the engine read $actual, the label is $label | $values" }
+        val acted = (key == "class" && label == 62) || (key == "grand" && label == 16)
+        if (acted && key !in protective) check(actual == label) { "$key at $y: the engine did not read the labelled $label | $values" }
+    }
+    if (row.has("display")) {
+        val noValues = both.classScore == null && both.grandScore == null
+        check(both.display.name == row.getString("display") || (noValues && both.display == SupportScoreDisplay.Unknown)) {
+            "display at $y: ${both.display} != ${row.getString("display")} | $values"
+        }
+    }
+    val matched = mapOf(
+        "classOnly" to SupportScoreSelection.matches(classRead, true, false),
+        "grandOnly" to SupportScoreSelection.matches(grandRead, false, true),
+        "bothScores" to SupportScoreSelection.matches(both, true, true),
+    )
+    for ((key, value) in matched) values.put(key, value)
+    if (row.has("policy")) {
+        val policy = row.getJSONObject("policy")
+        for ((key, value) in matched) {
+            val missedThroughProtective = when (key) {
+                "classOnly" -> "class" in protective && classRead.classScore == null
+                "grandOnly" -> "grand" in protective && grandRead.grandScore == null
+                else -> protective.isNotEmpty() && both.classScore == null && both.grandScore == null
+            }
+            val expected = policy.getBoolean(key)
+            check(value == expected || (expected && !value && missedThroughProtective)) { "$key at $y: $values != $policy" }
+        }
+    }
 }
 
 /** Owner Grand CE settings through CESelection.check, with the product ImageLoader and OpenCV. No gestures. */

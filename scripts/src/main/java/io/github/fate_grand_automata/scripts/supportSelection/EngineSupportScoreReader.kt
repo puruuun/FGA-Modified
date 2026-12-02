@@ -5,6 +5,8 @@ import io.github.fate_grand_automata.scripts.diagnostics.DiagnosticJson
 import io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics
 import io.github.fate_grand_automata.scripts.diagnostics.NoReaderDiagnostics
 import io.github.fate_grand_automata.scripts.locations.SupportScreenLocations
+import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
+import io.github.fate_grand_automata.scripts.modules.failure
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.dagger.ScriptScope
 import java.text.SimpleDateFormat
@@ -13,13 +15,11 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * Design 0026, D-1: when the engine's answer decides every condition the caller asked for, it is
- * the answer; otherwise null, and the whole row goes to the existing reader. The two readers'
- * fields are never combined, because no sample ever validated such a mix.
+ * Design 0026, D-1: the engine's answer when it decides every condition the caller asked for,
+ * otherwise null, and the row is not matched.
  *
- * An ordinary display with a class value is the definite "no Grand score", as the existing
- * reader's [SupportScoreDisplay.Ordinary] is: [SupportScoreSelection.matches] rejects it under a
- * Grand condition either way.
+ * An ordinary display with a class value is the definite "no Grand score":
+ * [SupportScoreSelection.matches] rejects it under a Grand condition.
  */
 object EngineScoreCompleteness {
     fun answer(score: EngineScore, checkClass: Boolean, checkGrand: Boolean): SupportScores? {
@@ -44,43 +44,40 @@ object EngineScoreCompleteness {
 }
 
 /**
- * The support selection's score reader (design 0026, D-3): the Rust engine first, the existing
- * [SupportScoreReader] for every row the engine cannot decide and for every run without an engine.
- * Like the existing reader it reads only within the caller's snapshot.
+ * The support selection's score reader: the Rust engine alone (issue #811 step 3a; owner, 2026-12-02).
+ * Like every reader it reads only within the caller's snapshot.
  *
- * [SupportScoreEngine.unavailableReason] is asked once per row. The engine keeps a failed load,
- * and its close, as its final state and never retries, so after the first row this costs one
- * uncontended lock; the first ask loads the engine, on the script thread.
+ * - A row the engine cannot decide (a refusal of the reader, a field of another size, a field the
+ *   bottom band can cover) is answered with no values and [SupportScores.unknownReason], so the
+ *   selection does not match it and goes on with the next row.
+ * - An engine that cannot read ([SupportScoreEngine.unavailableReason], or a read that answers
+ *   [EngineUnknownReason.Unavailable] or [EngineUnknownReason.EngineError], whether or not the
+ *   engine survives it) ends the run: [read] throws [EngineUnavailableException], which the
+ *   support selection turns into its stop before any support is chosen. A missed row only costs a
+ *   refresh, but a run that goes on without the engine never matches a row and refreshes the list
+ *   to its limit and then falls back to another selection mode.
  *
- * With diagnostics on, each row also gets a record under [DIAGNOSTIC_READER] saying which reader
- * answered and why the engine did not. The existing reader's own record is unchanged and kept in
- * its own folder, so nothing that reads those records sees a new shape.
+ * [SupportScoreEngine.unavailableReason] is asked once per row. The engine keeps a failed load and
+ * its close as its final state, so after the first row this costs one uncontended lock; the first
+ * ask loads the engine, on the script thread.
+ *
+ * With diagnostics on, each row gets a record under [DIAGNOSTIC_READER], written before a stop.
  */
 @ScriptScope
-class EngineFirstSupportScoreReader(
+class EngineSupportScoreReader @Inject constructor(
     private val api: IFgoAutomataApi,
     private val engine: SupportScoreEngine,
-    private val fallback: ISupportScoreReader,
     private val diagnostics: IReaderDiagnostics = NoReaderDiagnostics,
 ) : ISupportScoreReader {
-    @Inject constructor(
-        api: IFgoAutomataApi,
-        engine: SupportScoreEngine,
-        fallback: SupportScoreReader,
-        diagnostics: IReaderDiagnostics,
-    ) : this(api, engine, fallback as ISupportScoreReader, diagnostics)
-
     companion object {
         const val DIAGNOSTIC_READER = "support-score-engine"
         const val FIELD_TAG = "support_score_engine_field"
-
-        // Fallback rows get a record here and one from the existing reader, so the two folders
-        // stop at the same row and stay comparable.
         const val MAX_DIAGNOSTIC_CANDIDATES = SupportScoreReader.MAX_DIAGNOSTIC_CANDIDATES
     }
 
     private sealed interface Outcome {
         data class Unavailable(val reason: String) : Outcome
+        data class Failed(val score: EngineScore, val reason: String) : Outcome
         data class FieldSize(val width: Int, val height: Int) : Outcome
         data class BottomBand(val recognisedEndY: Int) : Outcome
         data class Incomplete(val score: EngineScore) : Outcome
@@ -90,44 +87,53 @@ class EngineFirstSupportScoreReader(
     private var diagnosticCandidates = 0
 
     override fun read(bounds: SupportBounds, checkClass: Boolean, checkGrand: Boolean, screen: Int, row: Int): SupportScores {
-        if (!checkClass && !checkGrand) return fallback.read(bounds, checkClass, checkGrand, screen, row)
+        if (!checkClass && !checkGrand) return SupportScores()
         val record = diagnostics.enabled && diagnosticCandidates < MAX_DIAGNOSTIC_CANDIDATES
         val started = if (record) System.nanoTime() else 0L
 
         val why = engine.unavailableReason
         if (why != null) {
-            val scores = fallback.read(bounds, checkClass, checkGrand, screen, row)
-            if (record) record(bounds, checkClass, checkGrand, screen, row, Outcome.Unavailable(why), scores, null, started)
-            return scores
+            if (record) record(bounds, checkClass, checkGrand, screen, row, Outcome.Unavailable(why), null, null, started)
+            throw EngineUnavailableException(why)
         }
 
         return SupportScoreEngineField.cut(api, bounds, FIELD_TAG).use { field ->
-            val outcome: Outcome
-            val scores: SupportScores
-            when (SupportScoreEngineField.refusal(bounds, field)) {
-                EngineFieldRefusal.CropSize -> {
-                    outcome = Outcome.FieldSize(field.width, field.height)
-                    scores = fallback.read(bounds, checkClass, checkGrand, screen, row)
-                }
-                EngineFieldRefusal.BottomBand -> {
-                    outcome = Outcome.BottomBand(SupportScoreEngineField.recognisedEndY(bounds))
-                    scores = fallback.read(bounds, checkClass, checkGrand, screen, row)
-                }
+            val outcome: Outcome = when (SupportScoreEngineField.refusal(bounds, field)) {
+                EngineFieldRefusal.CropSize -> Outcome.FieldSize(field.width, field.height)
+                EngineFieldRefusal.BottomBand -> Outcome.BottomBand(SupportScoreEngineField.recognisedEndY(bounds))
                 null -> {
                     val score = engine.read(field)
-                    val answer = EngineScoreCompleteness.answer(score, checkClass, checkGrand)
-                    if (answer != null) {
-                        outcome = Outcome.Answered(score)
-                        scores = answer
-                    } else {
-                        outcome = Outcome.Incomplete(score)
-                        scores = fallback.read(bounds, checkClass, checkGrand, screen, row)
+                    val failure = score.failure()
+                    when {
+                        failure != null -> Outcome.Failed(score, failure)
+                        EngineScoreCompleteness.answer(score, checkClass, checkGrand) != null -> Outcome.Answered(score)
+                        else -> Outcome.Incomplete(score)
                     }
                 }
             }
+            if (outcome is Outcome.Failed) {
+                if (record) record(bounds, checkClass, checkGrand, screen, row, outcome, null, field, started)
+                throw EngineUnavailableException(outcome.reason)
+            }
+            val scores = (outcome as? Outcome.Answered)?.let { EngineScoreCompleteness.answer(it.score, checkClass, checkGrand) }
+                ?: SupportScores(unknownReason = unknownReason(outcome))
             if (record) record(bounds, checkClass, checkGrand, screen, row, outcome, scores, field, started)
             scores
         }
+    }
+
+    /**
+     * The selection log's reason for a row the engine did not decide: `crop_size WxH`,
+     * `bottom_band recognisedEndY1440=Y bandTopY1440=Y`, or `engine class=C grand=G display=D`
+     * with each field's value or the engine's reason for it.
+     */
+    private fun unknownReason(outcome: Outcome): String = when (outcome) {
+        is Outcome.FieldSize -> "crop_size ${outcome.width}x${outcome.height}"
+        is Outcome.BottomBand ->
+            "bottom_band recognisedEndY1440=${outcome.recognisedEndY} bandTopY1440=${SupportScreenLocations.BOTTOM_BAND_TOP_Y}"
+        is Outcome.Incomplete ->
+            "engine class=${outcome.score.classScore.describe()} grand=${outcome.score.grandScore.describe()} display=${outcome.score.display.name}"
+        is Outcome.Answered, is Outcome.Unavailable, is Outcome.Failed -> error("no unknown reason for $outcome")
     }
 
     private fun record(
@@ -137,7 +143,7 @@ class EngineFirstSupportScoreReader(
         screen: Int,
         row: Int,
         outcome: Outcome,
-        scores: SupportScores,
+        scores: SupportScores?,
         field: Pattern?,
         started: Long,
     ) {
@@ -145,11 +151,13 @@ class EngineFirstSupportScoreReader(
         val engineScore = when (outcome) {
             is Outcome.Answered -> outcome.score
             is Outcome.Incomplete -> outcome.score
+            is Outcome.Failed -> outcome.score
             else -> null
         }
-        val fallbackWhy: Map<String, Any?>? = when (outcome) {
+        val unknown: Map<String, Any?>? = when (outcome) {
             is Outcome.Answered -> null
             is Outcome.Unavailable -> linkedMapOf("why" to "unavailable", "detail" to outcome.reason)
+            is Outcome.Failed -> linkedMapOf("why" to "engineFailure", "detail" to outcome.reason)
             is Outcome.FieldSize -> linkedMapOf("why" to "fieldSize", "size" to listOf(outcome.width, outcome.height))
             is Outcome.BottomBand -> linkedMapOf(
                 "why" to "bottomBand",
@@ -165,8 +173,8 @@ class EngineFirstSupportScoreReader(
             )
         }
         val json = DiagnosticJson.write(linkedMapOf(
-            "schema" to 1,
-            "reader" to "supportScoreEngineFirst",
+            "schema" to 2,
+            "reader" to "supportScoreEngine",
             "server" to api.prefs.gameServer.simple,
             "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
             "run" to diagnostics.runId,
@@ -175,8 +183,9 @@ class EngineFirstSupportScoreReader(
             "rowY1440" to bounds.region.y,
             "checkClass" to checkClass,
             "checkGrand" to checkGrand,
-            "answeredBy" to if (outcome is Outcome.Answered) "engine" else "kotlin",
-            "fallback" to fallbackWhy,
+            "answeredBy" to if (outcome is Outcome.Answered) "engine" else "none",
+            "unknown" to unknown,
+            "stopsRun" to (outcome is Outcome.Unavailable || outcome is Outcome.Failed),
             "engine" to engineScore?.let {
                 linkedMapOf(
                     "class" to it.classScore.describe(),
@@ -192,17 +201,19 @@ class EngineFirstSupportScoreReader(
                 )
             },
             "engineLoadMs" to engine.loadTime?.inWholeMilliseconds,
-            "result" to linkedMapOf(
-                "class" to scores.classScore,
-                "grand" to scores.grandScore,
-                "display" to scores.display.name,
-            ),
-            "matched" to SupportScoreSelection.matches(scores, checkClass, checkGrand),
+            "result" to scores?.let {
+                linkedMapOf(
+                    "class" to it.classScore,
+                    "grand" to it.grandScore,
+                    "display" to it.display.name,
+                    "unknownReason" to it.unknownReason,
+                )
+            },
+            "matched" to (scores?.let { SupportScoreSelection.matches(it, checkClass, checkGrand) } ?: false),
             "elapsedMs" to elapsedMs,
         ))
-        // The engine's own crop goes with the records it answered; a row the existing reader
-        // answered already has its crops in that reader's record.
-        val images = if (outcome is Outcome.Answered && field != null) mapOf("" to field) else emptyMap()
+        // The engine's crop goes with every record the engine read, so a refused row can be looked at too.
+        val images = if (engineScore != null && field != null) mapOf("" to field) else emptyMap()
         diagnostics.record(DIAGNOSTIC_READER, "$screen-$row", images, json)
         ++diagnosticCandidates
     }

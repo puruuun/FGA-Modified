@@ -1,5 +1,12 @@
 package io.github.fate_grand_automata.scripts.modules
 
+import io.github.fate_grand_automata.scripts.supportSelection.EngineField
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
+import io.github.fate_grand_automata.scripts.supportSelection.EngineScore
+import io.github.fate_grand_automata.scripts.supportSelection.EngineUnknownReason
+
 /**
  * The OCR engine cannot be used and the feature that is running spends something (QP, AP) on what it reads. The run
  * must end before its next tap instead of reading with a lesser reader or skipping the read (issue #811). It is
@@ -51,4 +58,24 @@ class RunEndingWeeklyEngine(val engine: WeeklyEngine) : WeeklyEngine by engine {
         read.failure(kind, engine.unavailableReason)?.let { throw EngineUnavailableException(it) }
         return read
     }
+}
+
+/**
+ * As [EngineSkillLevel.failure], for a support score: either field [EngineUnknownReason.Unavailable] or
+ * [EngineUnknownReason.EngineError]. The support selection reads scores with the engine only, so such an answer ends
+ * the run before a support is chosen (issue #811 step 3a).
+ */
+internal fun EngineScore.failure(): String? {
+    val failed = listOf(classScore, grandScore).any {
+        it == EngineField.Unknown(EngineUnknownReason.Unavailable) || it == EngineField.Unknown(EngineUnknownReason.EngineError)
+    }
+    return if (failed) detail ?: "the support score engine could not read" else null
+}
+
+/** As [EngineSkillLevel.failure], for a support NP level. */
+internal fun EngineNpLevel.failure(): String? {
+    val field = field
+    if (field !is EngineNpField.Unknown) return null
+    if (field.reason != EngineNpUnknownReason.Unavailable && field.reason != EngineNpUnknownReason.EngineError) return null
+    return detail ?: "the NP level engine could not read"
 }
