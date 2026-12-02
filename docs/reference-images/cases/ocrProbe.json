@@ -2,7 +2,6 @@
   "schema": 1,
   "suite": "ocrProbe",
   "cases": [
-    { "name": "tesseract-baseline", "suite": "ocrProbe", "test": "tesseract-baseline", "samples": "/sdcard/Download/fga-device-qa/ocr/samples" },
     { "name": "tract-memory", "suite": "ocrProbe", "test": "tract-memory", "model": "/sdcard/Download/fga-device-qa/ocr/PP-OCRv6_rec_small.onnx", "samples": "/sdcard/Download/fga-device-qa/ocr/samples" },
     { "name": "tract-recognise", "suite": "ocrProbe", "test": "tract-recognise", "model": "/sdcard/Download/fga-device-qa/ocr/PP-OCRv6_rec_small.onnx", "samples": "/sdcard/Download/fga-device-qa/ocr/samples", "allowed": "", "minEqual": 370 },
     { "name": "tract-recognise-allowed", "suite": "ocrProbe", "test": "tract-recognise-allowed", "model": "/sdcard/Download/fga-device-qa/ocr/PP-OCRv6_rec_small.onnx", "samples": "/sdcard/Download/fga-device-qa/ocr/samples", "allowed": "+/0123456789", "minEqual": 366 },
@@ -10,7 +9,6 @@
     { "name": "ort-recognise", "suite": "ocrProbe", "test": "ort-recognise", "model": "/sdcard/Download/fga-device-qa/ocr/PP-OCRv6_rec_small.onnx", "samples": "/sdcard/Download/fga-device-qa/ocr/samples", "allowed": "", "minEqual": 370, "threads": 0 },
     { "name": "ort-recognise-allowed", "suite": "ocrProbe", "test": "ort-recognise-allowed", "model": "/sdcard/Download/fga-device-qa/ocr/PP-OCRv6_rec_small.onnx", "samples": "/sdcard/Download/fga-device-qa/ocr/samples", "allowed": "+/0123456789", "minEqual": 366, "threads": 0 },
     { "name": "ort-recognise-1thread", "suite": "ocrProbe", "test": "ort-recognise-1thread", "model": "/sdcard/Download/fga-device-qa/ocr/PP-OCRv6_rec_small.onnx", "samples": "/sdcard/Download/fga-device-qa/ocr/samples", "allowed": "", "minEqual": 370, "threads": 1 },
-    { "name": "kotlin-reader", "suite": "ocrProbe", "test": "kotlin-reader", "samples": "/sdcard/Download/fga-device-qa/ocr/samples" },
     { "name": "rust-reader", "suite": "ocrProbe", "test": "rust-reader", "model": "/sdcard/Download/fga-device-qa/ocr/PP-OCRv6_rec_small.onnx", "samples": "/sdcard/Download/fga-device-qa/ocr/samples", "minRead62": 86, "minRead16": 167 },
     { "name": "rust-engine", "suite": "ocrProbe", "test": "rust-engine", "samples": "/sdcard/Download/fga-device-qa/ocr/samples", "minRead62": 86, "minRead16": 167 },
     { "name": "rust-engine-damaged-model", "suite": "ocrProbe", "test": "rust-engine-damaged-model", "samples": "/sdcard/Download/fga-device-qa/ocr/samples", "minRead62": 86, "minRead16": 167 },

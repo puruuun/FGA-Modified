@@ -19,7 +19,6 @@ import io.github.fate_grand_automata.scripts.supportSelection.NoSupportScoreEngi
 import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreDisplay
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
-import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreReader
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreSelection
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScores
 import io.github.lib_automata.Pattern
@@ -275,6 +274,6 @@ class EngineSupportScoreReaderTest {
         val diagnostics = Recording(true)
         val reader = reader(FakeSupportScoreEngine { EngineAnswers.compound(62, 16) }, diagnostics)
         repeat(EngineSupportScoreReader.MAX_DIAGNOSTIC_CANDIDATES + 2) { reader.read(bounds, true, true, 0, it) }
-        assertThat(diagnostics.records.size).isEqualTo(SupportScoreReader.MAX_DIAGNOSTIC_CANDIDATES)
+        assertThat(diagnostics.records.size).isEqualTo(EngineSupportScoreReader.MAX_DIAGNOSTIC_CANDIDATES)
     }
 }

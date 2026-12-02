@@ -25,7 +25,7 @@ private fun supportPrefs(minimum: Int = 2) = properties<ISupportPreferences> {
 /**
  * Support-screen suite. Full-screen cases read every row with the production readers and compare with the labels.
  * Crop cases (frame "crop") place one row fragment at a fixed position, so only the reads the case asks for run;
- * their `policy` expectations use the same rule as tools/validate_support_scores.py.
+ * their `policy` expectations use the selection rule (`SupportScoreSelection.matches`).
  *
  * Scores and NP levels are read by the engine alone (issue #811 step 3a), on the engines the providers give
  * ([SupportEngineCase]); without the engine in the build those reads are left out and a case that needs one reports
@@ -67,7 +67,7 @@ private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject
             scoreEvidence.put(JSONObject(json))
         }
     }
-    val np = engines.npLevel?.let { SupportNpLevelReader(this, ocr, engine = it) }
+    val np = engines.npLevel?.let { SupportNpLevelReader(this, engine = it) }
     // The combined read records the row's diagnostics; the single-condition reads on the same engine record nothing,
     // so a row has one record, as in a selection.
     val score = engines.score?.let { EngineSupportScoreReader(this, it, scoreDiagnostics) }

@@ -147,9 +147,7 @@ abstract class ScriptsModule {
     @Binds
     abstract fun bindReaderDiagnostics(diagnostics: StorageReaderDiagnostics): IReaderDiagnostics
 
-    // Issue #811 step 3a: the selection reads scores with the engine alone. The Tesseract
-    // SupportScoreReader stays injectable as itself only for the owner's support score scan, which
-    // compares it with the engine.
+    // Issue #811 step 3a: the selection reads scores with the engine alone.
     @ScriptScope
     @Binds
     abstract fun bindSupportScoreReader(reader: EngineSupportScoreReader): ISupportScoreReader

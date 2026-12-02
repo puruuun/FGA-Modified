@@ -8,8 +8,7 @@ import kotlin.time.Duration
 
 /**
  * The Rust reader of one support score field (issue #568). The support selection reads scores with
- * it alone through [EngineSupportScoreReader] (issue #811 step 3a), and the owner's support score
- * scan compares it with the Tesseract [SupportScoreReader]. Builds without the engine bind
+ * it alone through [EngineSupportScoreReader] (issue #811 step 3a). Builds without the engine bind
  * [NoSupportScoreEngine]: there a score condition stops the run before a support is chosen
  * ([SupportEngineCheck]). Like [ISupportScoreReader] it says what it read and keeps its thresholds
  * to itself (design 0025, D-3).
@@ -36,12 +35,9 @@ interface SupportScoreEngine : AutoCloseable {
 }
 
 /**
- * The engine's input, cut the same way by the selection and the score scan: the row's score number
- * region from the caller's current snapshot. The engine was measured on exactly this crop, 60x30
- * grayscale at 720p. Whether a field goes to the engine is decided here, in [refusal], for both:
- * the selection gives the engine no field that [refusal] refuses; the scan gives it every crop of
- * another size (a row cut by the screen edge) and logs the engine's `CropSize` refusal, and does
- * not give it a field under the bottom band.
+ * The engine's input: the row's score number region from the caller's current snapshot. The engine
+ * was measured on exactly this crop, 60x30 grayscale at 720p. Whether a field goes to the engine is
+ * decided here, in [refusal]: the selection gives the engine no field that [refusal] refuses.
  */
 object SupportScoreEngineField {
     const val WIDTH = 60

@@ -14,8 +14,6 @@ import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
 import io.github.fate_grand_automata.scripts.supportSelection.NpLevelRead
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelReader
 import io.github.lib_automata.Match
-import io.github.lib_automata.OcrService
-import io.github.lib_automata.OcrText
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.github.lib_automata.Size
@@ -26,12 +24,11 @@ import kotlin.test.Test
 
 /**
  * The "Lv." finder, the suffix cut and the read of [SupportNpLevelReader] with the engine alone (issue #811 step 3a).
- * The engine answers level 5 unless a test scripts it; the strict OCR mock fails any Tesseract call.
+ * The engine answers level 5 unless a test scripts it.
  */
 class SupportNpLevelReaderTest {
     private class Fixture(server: GameServer = GameServer.Kr, jpHasOwnFiles: Boolean = false) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
-        val ocr = mockk<OcrService>()
         var engine = FakeNpEngine(otherwise = NpAnswers.level(5))
         // KR "Lv." templates are 31x24 at 720p, the En ones (used by JP) 38x25.
         val white = template(if (server is GameServer.Kr) 31 else 38, if (server is GameServer.Kr) 24 else 25)
@@ -42,7 +39,7 @@ class SupportNpLevelReaderTest {
         val bounds = SupportBounds(Region(76, 408, 2356, 428))
         val search = SupportNpLayout.nameRegion(bounds.region)
         val prefix = match(1300, 680, white.size(), 0.95)
-        var reader = SupportNpLevelReader(api, ocr, engine = engine)
+        var reader = SupportNpLevelReader(api, engine = engine)
         init {
             every { api.prefs.gameServer } returns server
             val templateServer = if (server is GameServer.Jp) GameServers.default else server
@@ -64,7 +61,7 @@ class SupportNpLevelReaderTest {
 
         /** The engine's next answers, then level 5. */
         fun answers(vararg answers: io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel) =
-            FakeNpEngine(answers.toList(), otherwise = NpAnswers.level(5)).also { engine = it; reader = SupportNpLevelReader(api, ocr, engine = it) }
+            FakeNpEngine(answers.toList(), otherwise = NpAnswers.level(5)).also { engine = it; reader = SupportNpLevelReader(api, engine = it) }
 
         fun copy(template: Pattern, size: Size): Pattern = copies.getOrPut(template to size) { mockk(relaxed = true) }
         fun swept(template: Pattern, width: Int) = copy(template, Size(width, template.height))
@@ -90,18 +87,6 @@ class SupportNpLevelReaderTest {
         /** A match as `findAll` returns it: the 720p template size doubled at 1440p. */
         fun match(x: Int, y: Int, templateSize: Size, score: Double) =
             Match(Region(x, y, templateSize.width * 2, templateSize.height * 2), score)
-    }
-
-    @Test
-    fun `all five NP levels parse while invalid or low confidence text stays unknown`() {
-        for (level in 1..5) {
-            assertThat(SupportNpLevelReader.parse(OcrText("Lv.$level\n", 90))).isEqualTo(level)
-        }
-        for (text in listOf("", "Lv.0", "Lv.6", "Lv.10", "Lv.124", "Lv.I", "Lv.S", "name Lv.5", "Lv.5 Lv.1")) {
-            assertThat(SupportNpLevelReader.parse(OcrText(text, 95))).isNull()
-        }
-        assertThat(SupportNpLevelReader.parse(OcrText("Lv.5", 74))).isNull()
-        assertThat(SupportNpLevelReader.parse(OcrText("lv 3", 75))).isEqualTo(3)
     }
 
     @Test
@@ -237,28 +222,6 @@ class SupportNpLevelReaderTest {
             assertThat(f.engine.reads.size).isEqualTo(2)
             verify(exactly = 2) { f.captured.close() }
         }
-    }
-
-    @Test
-    fun `recovery consensus rejects conflicting levels even after two strong agreeing reads`() {
-        assertThat(SupportNpLevelReader.recoveryLevel(listOf(
-            OcrText("Lv.3", 92), OcrText("Lv.3", 91), OcrText("Lv.5", 75), OcrText("Lv.3", 93)
-        ))).isNull()
-        assertThat(SupportNpLevelReader.recoveryLevel(listOf(
-            OcrText("Lv.3", 92), OcrText("Lv.3", 91), OcrText("Lv.5", 74)
-        ))).isEqualTo(3)
-    }
-
-    @Test
-    fun `a single confident read or agreement below recovery confidence stays unknown`() {
-        for (results in listOf(
-            listOf(OcrText("Lv.4", 95)),
-            listOf(OcrText("Lv.4", 95), OcrText("Lv.4", 84)),
-            listOf(OcrText("Lv.4", 84), OcrText("Lv.4", 84)),
-            listOf(OcrText("Lv.124", 95), OcrText("Lv.124", 95))
-        )) assertThat(SupportNpLevelReader.recoveryLevel(results)).isNull()
-        assertThat(SupportNpLevelReader.recoveryLevel(listOf(OcrText("Lv.4", 85), OcrText("lv 4", 85))))
-            .isEqualTo(4)
     }
 
     @Test

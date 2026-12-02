@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefsCore
-import io.github.fate_grand_automata.runner.OwnerTestScript
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
@@ -44,7 +43,6 @@ fun ScriptLauncher(
     onSidePanelExpanded: (Float) -> Unit = {},
     prepareWeekly: (AtlasRouteRepository.Dataset, List<RouteItem>, List<String>) -> Unit = { _, _, _ -> },
     prepareProbe: (AtlasRouteRepository.Dataset, List<RouteItem>, Boolean) -> Unit = { _, _, _ -> },
-    ownerTests: List<OwnerTestScript> = emptyList(),
     /** A test opens a panel from the start. */
     initialPanel: LauncherPanel = LauncherPanel.None,
 ) {
@@ -127,12 +125,6 @@ fun ScriptLauncher(
                     if (scriptMode == ScriptModeEnum.SupportImageMaker) {
                         TextButton(onClick = { onResponse(ScriptLauncherResponse.SupportImageMaker) }) {
                             Text(stringResource(R.string.p_script_mode_support_image_maker))
-                        }
-                    }
-                    // Issue #568: empty outside the beta and rust build types (BuildConfig.SCORE_SCAN).
-                    ownerTests.filter { it.offeredFor(scriptMode) }.forEach { test ->
-                        TextButton(onClick = { onResponse(ScriptLauncherResponse.OwnerTest(test)) }) {
-                            Text(test.label(LocalContext.current))
                         }
                     }
 

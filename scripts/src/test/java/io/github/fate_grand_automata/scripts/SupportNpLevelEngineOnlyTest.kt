@@ -16,7 +16,6 @@ import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelReader
 import io.github.lib_automata.Match
-import io.github.lib_automata.OcrService
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.mockk.every
@@ -30,7 +29,7 @@ import kotlin.test.assertTrue
 /**
  * [SupportNpLevelReader.read] with the engine alone (issue #811 step 3a): an engine level is the answer, a refusal
  * sends the read to the recovery suffix and then leaves the row without a level, and an engine that cannot read ends
- * the run. Tesseract is never asked: the OCR mock is strict, so any call fails the test.
+ * the run.
  */
 class SupportNpLevelEngineOnlyTest {
     private class Recorder : IReaderDiagnostics {
@@ -49,15 +48,14 @@ class SupportNpLevelEngineOnlyTest {
         diagnostics: IReaderDiagnostics? = null,
     ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
-        val ocr = mockk<OcrService>()
         val white = mockk<Pattern>(relaxed = true)
         val gold = mockk<Pattern>(relaxed = true)
         val captured = mockk<Pattern>(relaxed = true)
         val bounds = SupportBounds(Region(76, 408, 2356, 428))
         val search = SupportNpLayout.nameRegion(bounds.region)
         val prefix = Match(Region(1300, 680, 62, 48), 0.95)
-        val reader = if (diagnostics == null) SupportNpLevelReader(api, ocr, engine = engine)
-            else SupportNpLevelReader(api, ocr, engine = engine, diagnostics = diagnostics)
+        val reader = if (diagnostics == null) SupportNpLevelReader(api, engine = engine)
+            else SupportNpLevelReader(api, engine = engine, diagnostics = diagnostics)
         init {
             every { api.prefs.gameServer } returns GameServer.Kr
             every { api.images[Images.SupportNpLevelPrefix, GameServer.Kr] } returns white
@@ -74,7 +72,6 @@ class SupportNpLevelEngineOnlyTest {
             every { captured.height } returns 28
         }
 
-        fun noOcr() = verify(exactly = 0) { ocr.detectTextLine(any(), any()) }
     }
 
     @Test
@@ -83,7 +80,6 @@ class SupportNpLevelEngineOnlyTest {
         val f = Fixture(engine)
         assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(3, null))
         assertThat(engine.reads).containsExactly(f.captured)
-        f.noOcr()
         verify(exactly = 1) { f.captured.close() }
     }
 
@@ -96,7 +92,6 @@ class SupportNpLevelEngineOnlyTest {
                 "recovery=${(recovery.field as io.github.fate_grand_automata.scripts.supportSelection.EngineNpField.Unknown).reason}"
             assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, reason))
             assertThat(engine.reads.size).isEqualTo(2)
-            f.noOcr()
         }
     }
 
@@ -105,7 +100,6 @@ class SupportNpLevelEngineOnlyTest {
         val engine = FakeNpEngine(listOf(NpAnswers.refused(EngineNpUnknownReason.LowConfidence), NpAnswers.level(4)))
         val f = Fixture(engine)
         assertThat(f.reader.read(f.bounds)).isEqualTo(4)
-        f.noOcr()
     }
 
     @Test
@@ -115,7 +109,6 @@ class SupportNpLevelEngineOnlyTest {
             val stop = assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds) }
             assertEquals(engine.unavailableReason, stop.reason)
             if (engine is FakeNpEngine) assertThat(engine.reads).isEmpty()
-            f.noOcr()
         }
     }
 
@@ -132,7 +125,6 @@ class SupportNpLevelEngineOnlyTest {
             val next = assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds) }
             assertEquals("the engine failed in a read and is not used again in this run: panic: boom", next.reason)
             assertThat(engine.reads.size).isEqualTo(answers.size)
-            f.noOcr()
         }
     }
 
@@ -158,7 +150,6 @@ class SupportNpLevelEngineOnlyTest {
         every { f.captured.width } returns 20
         assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, "fast=screenEdge stopped=suffixCutFast"))
         assertThat(engine.reads).isEmpty()
-        f.noOcr()
     }
 
     @Test
@@ -182,20 +173,19 @@ class SupportNpLevelEngineOnlyTest {
             "\"rowY1440\":408", "\"path\":\"fast\"", "\"score\":0.95", "\"template\":\"Kr/support_np_lv\"",
             "\"how\":\"fast\"", "\"digitWidth1440\":38", "\"cut\":\"ok\"", "\"cropSize\":[52,28]",
             "\"level\":3,\"reason\":null,\"text\":\"Lv.3\"", "\"digitConfidence\":0.999",
-            "\"tesseract\":null", "\"stopsRun\":false", "\"answeredBy\":\"engine\"", "\"rule\":\"floor\"",
+            "\"stopsRun\":false", "\"answeredBy\":\"engine\"", "\"rule\":\"floor\"",
             "\"unknownReason\":null",
         )) assertTrue(key in engineJson, "$key in $engineJson")
         val (_, refusedImages, refusedJson) = diagnostics.records[1]
         assertThat(refusedImages.keys.toList()).containsExactly("-fast", "-recovery")
         for (key in listOf(
-            "\"reason\":\"Format\"", "\"text\":\"Lo.1\"", "\"reason\":\"Blank\"", "\"tesseract\":null",
+            "\"reason\":\"Format\"", "\"text\":\"Lo.1\"", "\"reason\":\"Blank\"",
             "\"answeredBy\":\"none\"", "\"level\":null", "\"unknownReason\":\"fast=Format recovery=Blank\"",
         )) assertTrue(key in refusedJson, "$key in $refusedJson")
         // The reader owns the copies it saved and closes each once; the screenshot crop is closed as before.
         assertThat(copies.size).isEqualTo(3)
         copies.forEach { verify(exactly = 1) { it.close() } }
         verify(exactly = 3) { f.captured.close() }
-        f.noOcr()
     }
 
     @Test

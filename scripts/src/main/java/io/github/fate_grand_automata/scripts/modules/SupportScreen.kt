@@ -56,8 +56,8 @@ class RealSupportScreen @Inject constructor(
 
     /**
      * Checks whether the Extra class tab is visible in [extraRegion] and which tab-bar scale is shown.
-     * Matches both templates on one crop instead of nesting useSameSnapIn, because SupportScoreScanner
-     * calls isAnyDialogOpen inside its own sameSnap block and useSameSnapIn is not re-entrant.
+     * Matches both templates on one crop instead of nesting useSameSnapIn, because callers may call
+     * isAnyDialogOpen inside their own sameSnap block and useSameSnapIn is not re-entrant.
      * Comparing both scores avoids misclassifying 10-tab vs 11-tab if the user lowers minSimilarity.
      */
     private fun detectHasRecommendedTab(): Boolean? =

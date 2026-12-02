@@ -21,9 +21,7 @@ import kotlin.math.abs
  * The level is read by the engine alone (issue #811 step 3a) on the engines the providers give ([SupportEngineCase]).
  * Every engine answer is reported (`engineReads`: level or reason, text, confidences) with `answeredBy` (`engine` or
  * `none`) and the reader's `unknownReason`. A level is the truth or unknown, never another level, and a row with
- * readRequired or engineRequired must be read (in the case file all 52 rows have engineRequired, the lines the engine
- * read, and 17 also readRequired, the lines Tesseract read on the device; with the Tesseract reader gone both mean
- * the engine must read the row). It
+ * engineRequired must be read (in the case file all 52 rows have it: the lines the engine read). It
  * also fails when the flag provider disagrees with the model the APK packages, when the NP level provider gave no
  * engine, when the engine was never loaded or ended failed (`engine` in the report), and when closing the score engine
  * at the end, as `RunEngines` does at a run's end, did not close the NP level engine too. Without the engine in the
@@ -69,7 +67,7 @@ private fun FixtureApi.verifyRows(
         val row = rows.getJSONObject(index)
         val rowY = row.getInt("rowY720")
         val bound = SupportBounds(locations.support.defaultBounds.copy(y = rowY * 2))
-        val prefix = useSameSnapIn { SupportNpLevelReader(this, ocr).findLevelPrefix(bound) }
+        val prefix = useSameSnapIn { SupportNpLevelReader(this).findLevelPrefix(bound) }
         val truth = row.getInt("np")
         val expected = row.getJSONArray("prefix720")
         val expectedWidth = row.getInt("prefixWidth720")
@@ -92,7 +90,7 @@ private fun FixtureApi.verifyRows(
         }
         if (engine == null) continue
         val recorder = RecordingNpEngine(engine)
-        val read = useSameSnapIn { SupportNpLevelReader(this, ocr, engine = recorder).readLevel(bound) }
+        val read = useSameSnapIn { SupportNpLevelReader(this, engine = recorder).readLevel(bound) }
         val level = read.level
         result.put("np", level ?: JSONObject.NULL)
         result.put("answeredBy", if (level == null) "none" else "engine")
@@ -112,7 +110,7 @@ private fun FixtureApi.verifyRows(
         if (recorder.reads.any { it.field.levelOrNull?.let { value -> value != truth } == true }) {
             problems += "row $rowY: the engine read a wrong NP level"
         }
-        if ((row.optBoolean("readRequired") || row.optBoolean("engineRequired")) && level != truth) {
+        if (row.optBoolean("engineRequired") && level != truth) {
             problems += "row $rowY: NP level not read"
         }
     }

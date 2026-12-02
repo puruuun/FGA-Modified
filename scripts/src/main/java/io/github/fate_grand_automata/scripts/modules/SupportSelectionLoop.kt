@@ -14,7 +14,7 @@ class SupportSelectionLoop @Inject constructor(
     private val supportClassPicker: SupportClassPicker
 ) {
     companion object {
-        /** The wait after each scroll of the support list; the support score scan waits the same. */
+        /** The wait after each scroll of the support list. */
         val SCROLL_SETTLE = 0.3.seconds
     }
 

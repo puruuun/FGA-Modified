@@ -28,7 +28,7 @@ internal fun FixtureApi.verifyNoblePhantasm(): JSONObject {
         val bound = findRow(bounds, row)
         if (row.has("crop720")) {
             useSameSnapIn {
-                val prefix = checkNotNull(SupportNpLevelReader(this, ocr).findLevelPrefix(bound)) { "Missing Lv. marker" }
+                val prefix = checkNotNull(SupportNpLevelReader(this).findLevelPrefix(bound)) { "Missing Lv. marker" }
                 val crop = SupportNpLayout.noblePhantasmCrop(bound.region, row.getBoolean("grand"), prefix) * 0.5
                 val expectedCrop = row.getJSONArray("crop720")
                 check(listOf(crop.x, crop.y, crop.width, crop.height) == (0..3).map(expectedCrop::getInt)) {

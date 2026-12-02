@@ -12,9 +12,6 @@ import apk_check as a
 SCRIPT = os.path.join(os.path.dirname(__file__), 'apk_check.py')
 
 BASE = ['AndroidManifest.xml', 'classes.dex', 'lib/arm64-v8a/libopencv_java5.so', 'resources.arsc']
-SCAN_STRINGS_XML = os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'src', 'scoreScan', 'res', 'values', 'strings.xml')
-SCAN_LOG_KT = os.path.join(os.path.dirname(__file__), '..', '..', 'scripts', 'src', 'main', 'java', 'io', 'github',
-                           'fate_grand_automata', 'scripts', 'supportSelection', 'SupportScoreScanLog.kt')
 MODEL = a.pinned_model()
 KOREAN_MODEL = a.pinned_model(a.KOREAN_PIN)
 KOREAN = [
@@ -98,80 +95,16 @@ def elf32(symbols=PRODUCT_SYMBOLS, undefined=()):
     return bytes(header + data + headers)
 
 
-def string_pool(strings, utf8=True):
-    """A ResStringPool chunk as aapt2 writes it (lengths below 128, so one length byte or unit)."""
-    data = bytearray()
-    offsets = []
-    for text in strings:
-        offsets.append(len(data))
-        if utf8:
-            raw = text.encode('utf-8')
-            data += bytes([len(text), len(raw)]) + raw + b'\0'
-        else:
-            data += struct.pack('<H', len(text)) + text.encode('utf-16-le') + b'\0\0'
-    data += b'\0' * (-len(data) % 4)
-    start = 28 + 4 * len(strings)
-    header = struct.pack('<HHIIIIII', 0x0001, 28, start + len(data), len(strings), 0,
-                         0x100 if utf8 else 0, start, 0)
-    return header + b''.join(struct.pack('<I', o) for o in offsets) + bytes(data)
-
-
-def arsc(keys, utf8=True):
-    """A resources.arsc with one package whose key pool holds keys."""
-    types = string_pool(['string'], utf8)
-    key_pool = string_pool(keys, utf8)
-    package_header = 288
-    body = types + key_pool
-    package = struct.pack('<HHII', 0x0200, package_header, package_header + len(body), 0x7f)
-    package += 'io.example'.encode('utf-16-le').ljust(256, b'\0')
-    package += struct.pack('<IIIII', package_header, 1, package_header + len(types), len(keys), 0)
-    package += body
-    values = string_pool(['x'], utf8)
-    return struct.pack('<HHII', 0x0002, 12, 12 + len(values) + len(package), 1) + values + package
-
-
-def uleb(n):
-    out = bytearray()
-    while True:
-        b = n & 0x7f
-        n >>= 7
-        out.append(b | (0x80 if n else 0))
-        if not n:
-            return bytes(out)
-
-
-def dex(strings):
-    """A dex file reduced to its header and string pool."""
-    header = bytearray(0x70)
-    header[:8] = b'dex\n035\0'
-    data = bytearray()
-    offsets = []
-    base = 0x70 + 4 * len(strings)
-    for text in strings:
-        offsets.append(base + len(data))
-        data += uleb(len(text)) + text + b'\0'
-    struct.pack_into('<II', header, 0x38, len(strings), 0x70)
-    return bytes(header) + b''.join(struct.pack('<I', o) for o in offsets) + bytes(data)
-
-
-PLAIN = {'resources.arsc': arsc(['app_name', 'support_score_scan_other']), 'classes.dex': dex([b'Lx;', b'support-score'])}
-SCAN = {'resources.arsc': arsc(['app_name'] + list(a.SCAN_RESOURCES)), 'classes2.dex': dex([b'Ly;', a.SCAN_DEX_STRING])}
-
-
 class ApkCheckTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
-    def apk(self, name, entries, arm64=None, align_stored=True, compress=False, scan=False, files=None):
-        """entries get b'x' unless PLAIN, SCAN (with scan) or files give their bytes; with scan, SCAN's
-        entries are added; a file given as None is left out. arm64 (ELF bytes) is written last,
-        stored and 16 KB aligned unless told otherwise."""
-        contents = dict(PLAIN)
+    def apk(self, name, entries, arm64=None, align_stored=True, compress=False, files=None):
+        """entries get b'x' unless files give their bytes; a file given as None is left out. arm64 (ELF
+        bytes) is written last, stored and 16 KB aligned unless told otherwise."""
+        contents = {}
         entries = list(entries)
-        if scan:
-            contents.update(SCAN)
-            entries += [e for e in SCAN if e not in entries]
         contents.update(files or {})
         entries += [e for e in (files or {}) if e not in entries]
         path = os.path.join(self.tmp.name, name)
@@ -191,10 +124,10 @@ class ApkCheckTest(unittest.TestCase):
                 z.writestr(info, arm64)
         return path
 
-    def engine_apk(self, name='e.apk', scan=True, armv7=None, **kwargs):
+    def engine_apk(self, name='e.apk', armv7=None, **kwargs):
         files = dict(kwargs.pop('files', None) or {})
         files.setdefault('lib/armeabi-v7a/libfga_ffi.so', armv7 if armv7 is not None else elf32())
-        return self.apk(name, BASE + ENGINE, arm64=kwargs.pop('arm64', elf([0x4000, 0x4000])), scan=scan,
+        return self.apk(name, BASE + ENGINE, arm64=kwargs.pop('arm64', elf([0x4000, 0x4000])),
                         files=files, **kwargs)
 
     def run_cli(self, *args):
@@ -235,30 +168,29 @@ class ApkCheckTest(unittest.TestCase):
     def test_engine_apk_fails_absent(self):
         self.assertEqual(self.run_cli('absent', self.engine_apk())[0], 1)
 
-    # --- the engine, checked in mode beta (the beta and the rust APK); mode stable shares the check ---
+    # --- the engine, checked in mode engine (the beta, the rust APK and the stable ci APK) ---
 
     def test_engine_apk_passes_present(self):
-        code, out = self.run_cli('beta', self.engine_apk())
+        code, out = self.run_cli('engine', self.engine_apk())
         self.assertEqual(code, 0, out)
 
     def test_required_entries_are_the_shared_list(self):
         self.assertEqual(sorted(a.required_entries(MODEL)), sorted(ENGINE + [ARM64]))
 
     def test_plain_apk_fails_present_naming_every_missing_file(self):
-        for mode, scan in (('beta', True), ('stable', False)):
-            code, out = self.run_cli(mode, self.apk('p.apk', BASE, scan=scan))
-            self.assertEqual(code, 1, mode)
-            for entry in [ARM64] + ENGINE:
-                self.assertIn('lacks ' + entry, out, mode)
+        code, out = self.run_cli('engine', self.apk('p.apk', BASE))
+        self.assertEqual(code, 1)
+        for entry in [ARM64] + ENGINE:
+            self.assertIn('lacks ' + entry, out)
 
     def test_only_one_abi_fails(self):
-        apk = self.apk('o.apk', BASE + [e for e in ENGINE if 'armeabi-v7a' not in e], arm64=elf([0x4000]), scan=True)
-        code, out = self.run_cli('beta', apk)
+        apk = self.apk('o.apk', BASE + [e for e in ENGINE if 'armeabi-v7a' not in e], arm64=elf([0x4000]))
+        code, out = self.run_cli('engine', apk)
         self.assertEqual(code, 1)
         self.assertIn('lacks lib/armeabi-v7a/libfga_ffi.so', out)
         self.assertNotIn('lacks ' + ARM64, out)
-        apk = self.apk('o2.apk', BASE + ENGINE, scan=True)
-        code, out = self.run_cli('beta', apk)
+        apk = self.apk('o2.apk', BASE + ENGINE)
+        code, out = self.run_cli('engine', apk)
         self.assertEqual(code, 1)
         self.assertIn('lacks ' + ARM64, out)
 
@@ -266,32 +198,32 @@ class ApkCheckTest(unittest.TestCase):
         for left_out in ('assets/ocr/THIRD_PARTY_NOTICES.txt', 'assets/ocr/' + MODEL,
                          'assets/ocr/' + MODEL[:-len('.onnx')] + '.NOTICE.txt',
                          'assets/ocr/ocr-model.properties') + tuple(KOREAN):
-            apk = self.apk('x.apk', BASE + [e for e in ENGINE if e != left_out], arm64=elf([0x4000]), scan=True)
-            code, out = self.run_cli('beta', apk)
+            apk = self.apk('x.apk', BASE + [e for e in ENGINE if e != left_out], arm64=elf([0x4000]))
+            code, out = self.run_cli('engine', apk)
             self.assertEqual(code, 1, left_out)
             self.assertIn('lacks ' + left_out, out)
 
     def test_4k_aligned_segment_fails(self):
-        code, out = self.run_cli('beta', self.engine_apk(arm64=elf([0x4000, 0x1000])))
+        code, out = self.run_cli('engine', self.engine_apk(arm64=elf([0x4000, 0x1000])))
         self.assertEqual(code, 1)
         self.assertIn('0x1000', out)
 
     def test_stored_library_off_a_16k_boundary_fails(self):
-        code, out = self.run_cli('beta', self.engine_apk(align_stored=False))
+        code, out = self.run_cli('engine', self.engine_apk(align_stored=False))
         self.assertEqual(code, 1)
         self.assertIn('16 KB boundary', out)
 
     def test_compressed_library_needs_no_zip_alignment(self):
-        self.assertEqual(self.run_cli('beta', self.engine_apk(compress=True))[0], 0)
+        self.assertEqual(self.run_cli('engine', self.engine_apk(compress=True))[0], 0)
 
     def test_zero_or_small_alignment_fails(self):
         for aligns in ([0], [1], [0x4000, 0], [0x2000]):
-            code, out = self.run_cli('beta', self.engine_apk(arm64=elf(aligns)))
+            code, out = self.run_cli('engine', self.engine_apk(arm64=elf(aligns)))
             self.assertEqual(code, 1, aligns)
             self.assertIn('not 0x4000', out, aligns)
 
     def test_larger_page_multiple_passes(self):
-        self.assertEqual(self.run_cli('beta', self.engine_apk(arm64=elf([0x10000, 0x4000])))[0], 0)
+        self.assertEqual(self.run_cli('engine', self.engine_apk(arm64=elf([0x10000, 0x4000])))[0], 0)
 
     def test_32_bit_big_endian_and_truncated_elf_fail_with_a_message(self):
         good = elf([0x4000])
@@ -303,7 +235,7 @@ class ApkCheckTest(unittest.TestCase):
             'no program headers': elf([]),
         }
         for label, data in cases.items():
-            code, out = self.run_cli('beta', self.engine_apk(arm64=data))
+            code, out = self.run_cli('engine', self.engine_apk(arm64=data))
             self.assertEqual(code, 1, label)
             self.assertIn('cannot read ' + ARM64, out, label)
             self.assertNotIn('Traceback', out, label)
@@ -327,7 +259,7 @@ class ApkCheckTest(unittest.TestCase):
             pos += 4
         with open(path, 'wb') as f:
             f.write(data)
-        code, out = self.run_cli('beta', path)
+        code, out = self.run_cli('engine', path)
         self.assertEqual(code, 1)
         self.assertIn(ARM64, out)
         self.assertNotIn('Traceback', out)
@@ -360,17 +292,18 @@ class ApkCheckTest(unittest.TestCase):
             a.required_entries(MODEL, missing)
 
     def test_library_that_is_not_elf_fails(self):
-        code, out = self.run_cli('beta', self.engine_apk(arm64=b'not an elf'))
+        code, out = self.run_cli('engine', self.engine_apk(arm64=b'not an elf'))
         self.assertEqual(code, 1)
         self.assertIn('cannot read', out)
-        self.assertEqual(self.run_cli('beta', self.engine_apk(arm64=elf([0x4000], load=False)))[0], 1)
+        self.assertEqual(self.run_cli('engine', self.engine_apk(arm64=elf([0x4000], load=False)))[0], 1)
 
     # --- arguments and files ---
 
     def test_mode_is_required(self):
         apk = self.apk('a.apk', BASE)
-        # present was the mode for every APK with the engine before the score scan reached the beta.
-        for args in ((apk,), ('ABSENT', apk), ('', apk), (), ('present', self.engine_apk('p.apk', scan=False)), ('Beta', self.engine_apk('b.apk'))):
+        # Older mode names are gone: present, beta and stable.
+        for args in ((apk,), ('ABSENT', apk), ('', apk), (), ('present', self.engine_apk('p.apk')), ('beta', self.engine_apk('b.apk')),
+                     ('stable', self.engine_apk('s.apk')), ('Engine', self.engine_apk('c.apk'))):
             self.assertEqual(self.run_cli(*args)[0], 1, args)
 
     def test_no_apk_fails(self):
@@ -393,78 +326,7 @@ class ApkCheckTest(unittest.TestCase):
         bad = self.apk('h.apk', BASE + ['lib/arm64-v8a/libfga_ffi.so'])
         self.assertEqual(self.run_cli('absent', good, bad)[0], 1)
         self.assertEqual(a.check_apk(good, 'absent'), [])
-        self.assertEqual(self.run_cli('beta', self.engine_apk('e1.apk'), self.apk('p.apk', BASE))[0], 1)
-
-    # --- the support score scan: absent and stable refuse it, beta needs it ---
-
-    def test_markers_are_the_scan_s_own(self):
-        with open(SCAN_STRINGS_XML, encoding='utf-8') as f:
-            strings = f.read()
-        for name in a.SCAN_RESOURCES:
-            self.assertIn('<string name="%s">' % name, strings)
-        with open(SCAN_LOG_KT, encoding='utf-8') as f:
-            self.assertIn('const val ROOT = "%s"' % a.SCAN_DEX_STRING.decode(), f.read())
-
-    def test_stable_engine_apk_without_the_scan_passes_stable_only(self):
-        apk = self.engine_apk('s.apk', scan=False)
-        code, out = self.run_cli('stable', apk)
-        self.assertEqual(code, 0, out)
-        self.assertIn('without the support score scan', out)
-        code, out = self.run_cli('beta', apk)
-        self.assertEqual(code, 1)
-        self.assertIn("lacks the support score scan's string resource support_score_scan", out)
-        self.assertIn("lacks the support score scan's dex string support-score-scan", out)
-
-    def test_scan_in_a_stable_apk_fails_by_each_marker(self):
-        cases = {
-            'resources': {'resources.arsc': SCAN['resources.arsc']},
-            'dex': {'classes2.dex': SCAN['classes2.dex']},
-            'both': dict(SCAN),
-        }
-        for label, files in cases.items():
-            code, out = self.run_cli('stable', self.engine_apk('s.apk', scan=False, files=files))
-            self.assertEqual(code, 1, label)
-            self.assertIn("contains the support score scan's", out, label)
-
-    def test_scan_in_an_apk_without_the_engine_fails_absent(self):
-        for files in ({'resources.arsc': SCAN['resources.arsc']}, {'classes2.dex': SCAN['classes2.dex']}):
-            code, out = self.run_cli('absent', self.apk('a.apk', BASE, files=files))
-            self.assertEqual(code, 1, files)
-            self.assertIn("contains the support score scan's", out)
-
-    def test_beta_needs_both_markers(self):
-        for label, files in (('resources only', {'classes2.dex': None}),
-                             ('dex only', {'resources.arsc': PLAIN['resources.arsc']})):
-            code, out = self.run_cli('beta', self.engine_apk('b.apk', files=files))
-            self.assertEqual(code, 1, label)
-            self.assertIn("lacks the support score scan's", out, label)
-
-    def test_marker_names_match_whole(self):
-        # PLAIN holds support_score_scan_other and support-score: neither is a marker.
-        self.assertEqual(a.scan_markers(zipfile.ZipFile(self.apk('w.apk', BASE))), ([], False))
-
-    def test_utf16_key_pool_and_marker_in_any_dex(self):
-        files = {'resources.arsc': arsc(['app_name'] + list(a.SCAN_RESOURCES), utf8=False),
-                 'classes2.dex': None, 'classes5.dex': SCAN['classes2.dex']}
-        self.assertEqual(self.run_cli('beta', self.engine_apk('u.apk', files=files))[0], 0)
-        nested = {'classes2.dex': None, 'assets/classes2.dex': SCAN['classes2.dex']}
-        self.assertEqual(self.run_cli('beta', self.engine_apk('n.apk', files=nested))[0], 1)
-
-    def test_unreadable_marker_places_fail_every_mode(self):
-        bad = {
-            'no resources.arsc': {'resources.arsc': None},
-            'garbage resources.arsc': {'resources.arsc': b'x'},
-            'truncated resources.arsc': {'resources.arsc': PLAIN['resources.arsc'][:300]},
-            'no dex': {'classes.dex': None},
-            'garbage dex': {'classes.dex': b'dex\n035\0'},
-        }
-        for label, files in bad.items():
-            for mode, apk in (('absent', self.apk('g.apk', BASE, files=files)),
-                              ('stable', self.engine_apk('g.apk', scan=False, files=files))):
-                code, out = self.run_cli(mode, apk)
-                self.assertEqual(code, 1, (label, mode))
-                self.assertIn('cannot look for the support score scan', out, (label, mode))
-                self.assertNotIn('Traceback', out, (label, mode))
+        self.assertEqual(self.run_cli('engine', self.engine_apk('e1.apk'), self.apk('p.apk', BASE))[0], 1)
 
     # --- the crypto probes (design 0026 PR D) ---
 
@@ -472,20 +334,19 @@ class ApkCheckTest(unittest.TestCase):
         self.assertEqual(a.defined_dynamic_symbols(elf([0x4000])), set(PRODUCT_SYMBOLS))
         self.assertEqual(a.defined_dynamic_symbols(elf32(undefined=['malloc'])), set(PRODUCT_SYMBOLS))
 
-    def test_crypto_probe_in_either_abi_fails_beta_and_stable(self):
+    def test_crypto_probe_in_either_abi_fails(self):
         for symbol in a.CRYPTO_PROBE_SYMBOLS:
             with_probe = PRODUCT_SYMBOLS + [symbol]
-            for mode, scan in (('beta', True), ('stable', False)):
-                for label, kwargs in (('arm64', {'arm64': elf([0x4000], symbols=with_probe)}),
-                                      ('armv7', {'armv7': elf32(symbols=with_probe)})):
-                    code, out = self.run_cli(mode, self.engine_apk('c.apk', scan=scan, **kwargs))
-                    self.assertEqual(code, 1, (symbol, mode, label))
-                    self.assertIn('exports the crypto probe ' + symbol, out, (symbol, mode, label))
+            for label, kwargs in (('arm64', {'arm64': elf([0x4000], symbols=with_probe)}),
+                                  ('armv7', {'armv7': elf32(symbols=with_probe)})):
+                code, out = self.run_cli('engine', self.engine_apk('c.apk', **kwargs))
+                self.assertEqual(code, 1, (symbol, label))
+                self.assertIn('exports the crypto probe ' + symbol, out, (symbol, label))
 
     def test_an_undefined_probe_name_or_another_probe_passes(self):
         apk = self.engine_apk('u.apk', armv7=elf32(symbols=PRODUCT_SYMBOLS + [a.PROBE_PREFIX + 'ringProbeX'],
                                                     undefined=list(a.CRYPTO_PROBE_SYMBOLS)))
-        code, out = self.run_cli('beta', apk)
+        code, out = self.run_cli('engine', apk)
         self.assertEqual(code, 0, out)
         self.assertIn('no crypto probes', out)
 
@@ -497,7 +358,7 @@ class ApkCheckTest(unittest.TestCase):
             'truncated armv7': {'armv7': elf32()[:60]},
         }
         for label, kwargs in bad.items():
-            code, out = self.run_cli('stable', self.engine_apk('t.apk', scan=False, **kwargs))
+            code, out = self.run_cli('engine', self.engine_apk('t.apk', **kwargs))
             self.assertEqual(code, 1, label)
             self.assertIn('cannot read the dynamic symbols', out, label)
             self.assertNotIn('Traceback', out, label)
