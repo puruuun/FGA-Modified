@@ -19,6 +19,8 @@ For example, `x / 10 / x / x / 10` passes if only slots 2 and 5 are level 10. Lo
 
 If FGA cannot confirm the display switch or restoration, it stops without selecting a support (`"Could not confirm the support skill display. Restore the normal skill display and retry."`). To ensure conditions are strictly enforced, do not set **Fallback** to **First**, as it can bypass preferred conditions.
 
+The stop applies only when support cards are shown and the display cannot be confirmed. An empty list has no cards, so FGA does not touch the display and refreshes it like any screen with no match.
+
 ## Notes
 
 - Reads digits and display icons using templates from KR and JP screens; blurry or low-resolution screens may fail to read and skip candidates.

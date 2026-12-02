@@ -55,6 +55,9 @@ class AppendSupportTest {
         val boundsFinder = mockk<SupportBoundsFinder>()
         val servants = mockk<ServantSelection>()
         val ces = mockk<CESelection>()
+        val friends = mockk<SupportFriendChecker>(relaxed = true)
+        val topScrollbar = mockk<Pattern>()
+        val topScrollbarRegion = Region(2100, 300, 60, 120)
         val first = SupportBounds(Region(76, 408, 2356, 428))
         val second = SupportBounds(Region(76, 808, 2356, 428))
         val display: SupportSkillDisplay
@@ -96,6 +99,8 @@ class AppendSupportTest {
             every { prefs.friendsOnly } returns false
             every { api.locations.support.skillDisplayLabelsRegion } returns labels
             every { api.locations.support.skillDisplaySwitchClick } returns button
+            every { api.locations.support.topScrollbarRegion } returns topScrollbarRegion
+            every { api.images[Images.SupportScrollBarTop, null] } returns topScrollbar
             every { api.images[Images.SupportNormalSkills, null] } returns normal
             every { api.images[Images.SupportAppendSkills, null] } returns append
             every { api.images[Images.SupportScore62, null] } returns score
@@ -150,7 +155,7 @@ class AppendSupportTest {
             }
             display = SupportSkillDisplay(api)
             selector = AppendSkillSelection(api, prefs, display, reader)
-            preferred = PreferredSupportSelection(prefs, api, boundsFinder, mockk(relaxed = true), servants, ces, mockk(relaxed = true), selector,
+            preferred = PreferredSupportSelection(prefs, api, boundsFinder, friends, servants, ces, mockk(relaxed = true), selector,
                 SupportScoreSelection(api, prefs, SupportScoreReader(api, scoreOcr)), SupportNpSelection(api, prefs, npReader),
                 NoblePhantasmSelection(api))
         }
@@ -240,6 +245,44 @@ class AppendSupportTest {
             verify(exactly = 0) { with(f.api) { f.first.region.click(any()) } }
             verify(exactly = 0) { with(f.api) { f.second.region.click(any()) } }
         }
+    }
+
+    private fun Fixture.withEmptyList(scrollBarAtTop: Boolean, friendsOnly: Boolean = false, friendOnScreen: Boolean = false) {
+        every { boundsFinder.all() } returns emptyList()
+        every { prefs.friendsOnly } returns friendsOnly
+        every { friends.isFriend(any()) } returns friendOnScreen
+        every { with(api) { topScrollbarRegion.contains(topScrollbar) } } returns scrollBarAtTop
+    }
+
+    @Test
+    fun `empty list with the append check on is refreshed like any no match screen without touching the display`() {
+        for (friendsOnly in listOf(false, true)) for (friendOnScreen in listOf(false, true)) for (top in listOf(true, false)) {
+            val f = Fixture()
+            f.view = SupportSkillDisplay.View.Unknown
+            f.withEmptyList(top, friendsOnly, friendOnScreen)
+            val result = f.preferred.select()
+
+            val legacy = Fixture(enabled = false)
+            legacy.withEmptyList(top, friendsOnly, friendOnScreen)
+            assertThat(result).isEqualTo(legacy.preferred.select())
+            assertThat(result).isEqualTo(
+                if (friendsOnly && !friendOnScreen) SupportSelectionResult.Refresh
+                else if (top) SupportSelectionResult.ScrollDown else SupportSelectionResult.EarlyRefresh
+            )
+            assertThat(f.taps).isEqualTo(0)
+            verify(exactly = 0) { with(f.api) { f.labels.exists(any(), any(), any()) } }
+        }
+    }
+
+    @Test
+    fun `cards in an unknown display still stop even when friends only finds no friend`() {
+        val f = Fixture()
+        f.view = SupportSkillDisplay.View.Unknown
+        every { f.prefs.friendsOnly } returns true
+        every { f.friends.isFriend(any()) } returns false
+        val error = assertFailsWith<AutoBattle.BattleExitException> { f.preferred.select() }
+        assertThat(error.reason).isEqualTo(AutoBattle.ExitReason.SupportSkillDisplayFailed)
+        assertThat(f.taps).isEqualTo(0)
     }
 
     @Test

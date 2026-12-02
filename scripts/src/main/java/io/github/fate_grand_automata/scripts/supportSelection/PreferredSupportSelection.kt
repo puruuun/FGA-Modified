@@ -72,6 +72,12 @@ class PreferredSupportSelection @Inject constructor(
     }
 
     private fun selectWithAppendSkills(screen: Int): SupportSelectionResult {
+        // An empty list has no skill labels, so its display reads as Unknown. Only a list with cards can be in
+        // append or combined display, so the display is touched only then.
+        useSameSnapIn {
+            if (boundsFinder.all().isEmpty()) noCardResult() else null
+        }?.let { return it }
+
         appendSelection.ensureNormal()
         val bounds = useSameSnapIn {
             if (supportPrefs.friendsOnly && !friendChecker.isFriend()) null else boundsFinder.all()
@@ -87,6 +93,11 @@ class PreferredSupportSelection @Inject constructor(
         }
         return useSameSnapIn { readScrollBarState().resultWhenNoMatch() }
     }
+
+    // What select() returns without append checks when the frame holds no card.
+    private fun noCardResult(): SupportSelectionResult =
+        if (supportPrefs.friendsOnly && !friendChecker.isFriend()) SupportSelectionResult.Refresh
+        else readScrollBarState().resultWhenNoMatch()
 
     private fun readScrollBarState(): ScrollBarState {
         val topScrollbar = images[Images.SupportScrollBarTop] in locations.support.topScrollbarRegion
