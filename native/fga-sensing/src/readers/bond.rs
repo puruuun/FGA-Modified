@@ -2,11 +2,11 @@
 //! "unknown" with a reason. It reads a result column's gain line, `+base(+bonus)`, and the level-up
 //! popup's reached level. MAX columns are found by a template in Kotlin and never reach it.
 //!
-//! The bar is the other readers': never a wrong value. An unknown crop is read by the app's
-//! existing Tesseract path for that crop, so every rule below only ever turns a value into
-//! "unknown". The app keeps every guard after the read (the column base cross-check, the agreement
-//! of two adjacent frames, the four-frame schedule), so a value from here is one more vote those
-//! guards check, not a final answer. As in [`super::skill_level`], [`observe_with`] runs the
+//! The bar is the other readers': never a wrong value. The app reads these crops with this reader
+//! alone (issue #811): an unknown crop leaves that column, or the level, unknown, so every rule
+//! below only ever turns a value into "unknown". The app keeps every guard after the read (the
+//! column base cross-check, the level's digit-width check, the agreement of two adjacent frames,
+//! the four-frame schedule), so a value from here is checked by those guards, not a final answer. As in [`super::skill_level`], [`observe_with`] runs the
 //! recogniser and [`decide`] is a pure function of that [`Observation`], the [`Crop`] kind and a
 //! [`BondConfig`].
 
@@ -133,8 +133,8 @@ impl Value {
 }
 
 /// Every digit's own confidence, as the other readers. On the research crops the weakest digit of
-/// a right gain read was 0.726 and no gain read was wrong, so the floor sends a few right reads to
-/// Tesseract and separates nothing; it is kept at the other readers' value
+/// a right gain read was 0.726 and no gain read was wrong, so the floor leaves a few right reads
+/// unknown and separates nothing; it is kept at the other readers' value
 /// (docs/qa/bond-engine.md).
 pub const DEFAULT_MIN_DIGIT_CONFIDENCE: f32 = 0.90;
 

@@ -44,7 +44,8 @@ class BondTracker @Inject constructor(
      * columns are read again (0.35 s apart, four frames in all), and only those columns are cut. A MAX that would
      * stop the run (a watched column) and a column the engine found blank still need a second frame: MAX in two
      * consecutive reads of that column, blank in two. The count animation has finished by the first frame (1.2 s).
-     * Without gain reading (log capture) no column is ever settled early and MAX always needs two frames.
+     * Without gain reading (log capture) no column is ever settled early and MAX always needs two frames. The frames
+     * stop early when every column left is unknown because the engine cannot read.
      */
     fun process(): BondFrame {
         if (!enabled) return BondFrame.Other
@@ -127,6 +128,9 @@ class BondTracker @Inject constructor(
             while (number <= 3) {
                 val pending = (0..4).filter { !done[it] }
                 if (pending.isEmpty()) break
+                // An engine that cannot read gives nothing in another frame, so an engine-off run does not wait for
+                // three more (#811). A MAX still to be seen twice has no such reason and keeps the frames going.
+                if (pending.all { EngineUnknownReason.isUnavailable(lastReason[it]) }) break
                 addedTuning.bond.delay(350.milliseconds).wait()
                 // With nothing settled the frame is the whole screen, exactly as the first.
                 val gains = (0..4).filter { done[it] && stable[it] is BondValue.Gain }.associateWith { stable[it] }

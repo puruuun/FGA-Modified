@@ -6,7 +6,12 @@ package io.github.fate_grand_automata.scripts.modules
  * error. A read whose engine was not asked is [unavailable], with the engine's own reason.
  */
 internal object EngineUnknownReason {
-    fun unavailable(why: String) = "Unavailable: $why"
+    private const val UNAVAILABLE = "Unavailable"
+
+    fun unavailable(why: String) = "$UNAVAILABLE: $why"
+
+    /** Whether [reason] says the engine could not read at all (not asked, or its read answered `Unavailable`). */
+    fun isUnavailable(reason: String?) = reason != null && reason.startsWith(UNAVAILABLE)
 
     fun refused(reason: Enum<*>, text: String, detail: String?): String = buildString {
         append(reason.name)

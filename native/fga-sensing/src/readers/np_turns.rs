@@ -3,9 +3,9 @@
 //! covers the NP card art for a few turns after a skill that changes the NP type; the app reads its
 //! digit only when the card type itself could not be read.
 //!
-//! The bar is the other readers': never a wrong number. An unknown number sends the crop to the
-//! existing Tesseract read of the app, so every rule below only ever turns a number into
-//! "unknown". Most details dialogs show no banner, and the crop then holds part of the NP card art:
+//! The bar is the other readers': never a wrong number. The app reads the banner with this reader
+//! alone (issue #811): an unknown number leaves the turns unknown and the banner is checked again
+//! the next turn, so every rule below only ever turns a number into "unknown". Most details dialogs show no banner, and the crop then holds part of the NP card art:
 //! the rules must refuse it. As in [`super::skill_level`], [`observe_with`] runs the recogniser and
 //! [`decide`] is a pure function of that [`Observation`] and an [`NpTurnsConfig`].
 

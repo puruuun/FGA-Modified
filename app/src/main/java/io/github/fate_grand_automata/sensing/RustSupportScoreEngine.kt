@@ -53,7 +53,7 @@ import kotlin.time.Duration.Companion.seconds
  * ends the engine for the run (issue #665): it is logged once, the model is unloaded at once and
  * the engine is unavailable with that reason, so later reads cut no crop and call no library: the
  * readers that need the engine (the support selection, the skill level-up, the weekly route; issue
- * #811) end the run, the others read with their existing reader. No such error is specific to one crop: a crop
+ * #811) end the run, and the log reads (bond, NP change turns, the gift box count) answer unknown. No such error is specific to one crop: a crop
  * of a size its reader does not take is answered as unknown (`crop_size`) before Rust fetches its
  * pixels, and for an accepted size every step of a read (the pixel count, the preprocessing, the
  * model run, the decoding) either works for every crop or for none, so an error says the engine is

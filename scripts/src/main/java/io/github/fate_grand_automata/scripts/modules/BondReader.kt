@@ -125,10 +125,10 @@ class BondReader @Inject constructor(api: IFgoAutomataApi,
         if (read == null) EngineUnknownReason.unavailable(checkNotNull(why))
         else EngineUnknownReason.refused((read.field as EngineBondField.Unknown).reason, read.text, read.detail)
 
-    /** All text and image evidence belongs to this one frame. Never reuse across a click. */
     /**
-     * [only] limits a result frame to those columns (0..4); the others are not read and show [BondValue.Unknown], and
-     * [lastColumns] lists the columns read. [settled] holds the gains already accepted for the other columns: they
+     * All text and image evidence belongs to this one frame. Never reuse across a click. [only] limits a result frame
+     * to those columns (0..4); the others are not read and show [BondValue.Unknown], and [lastColumns] lists the
+     * columns read. [settled] holds the gains already accepted for the other columns: they
      * take part in the base cross-check as evidence but are not read again.
      */
     fun read(
@@ -176,33 +176,70 @@ class BondReader @Inject constructor(api: IFgoAutomataApi,
         }
         if (matches(locations.bond.resultTitle, Images.BondResultTitle).isEmpty()) return@useSameSnapIn BondFrame.Other
         val readIndexes = (0..4).filter { only == null || it in only }
-        val columns = readIndexes.map { index ->
-            var text: String? = null
-            var reason: String? = null
-            val value = if (matches(locations.bond.gain(index), Images.BondMax).isNotEmpty()) BondValue.Max
-            else if (readGains) number(locations.bond.gainText(index)) { pattern ->
-                val started = System.nanoTime()
-                val (engineRead, why) = engineRead(pattern, BondCrop.Gain)
-                val gain = (engineRead?.field as? EngineBondField.Gain)?.let { BondValue.Gain(it.base, it.bonus) }
-                reason = when {
-                    gain != null -> ENGINE_REASON
-                    (engineRead?.field as? EngineBondField.Unknown)?.reason == EngineBondUnknownReason.Blank -> BLANK_REASON
-                    else -> unknownReason(engineRead, why)
+        // With diagnostics on, each gain crop stays open until the cross-check has given the column its final verdict.
+        val records = mutableListOf<GainRecord>()
+        try {
+            val columns = readIndexes.map { index ->
+                var text: String? = null
+                var reason: String? = null
+                val value = if (matches(locations.bond.gain(index), Images.BondMax).isNotEmpty()) BondValue.Max
+                else if (!readGains) BondValue.Unknown.also { reason = "gain reading disabled" }
+                // An engine that cannot read gets no crop, unless diagnostics record the read.
+                else if (!recorder.enabled && engine.unavailableReason != null) {
+                    BondValue.Unknown.also { reason = EngineUnknownReason.unavailable(checkNotNull(engine.unavailableReason)) }
+                } else {
+                    val region = locations.bond.gainText(index)
+                    val pattern = cut(region)
+                    if (pattern == null) BondValue.Unknown.also { reason = CLIPPED_REASON }
+                    else {
+                        val record = if (recorder.enabled) GainRecord(index, region, pattern, System.nanoTime()) else null
+                        try {
+                            val (engineRead, asked) = engineRead(pattern, BondCrop.Gain)
+                            record?.read = engineRead
+                            record?.why = asked
+                            val gain = (engineRead?.field as? EngineBondField.Gain)?.let { BondValue.Gain(it.base, it.bonus) }
+                            reason = when {
+                                gain != null -> ENGINE_REASON
+                                (engineRead?.field as? EngineBondField.Unknown)?.reason == EngineBondUnknownReason.Blank -> BLANK_REASON
+                                else -> unknownReason(engineRead, asked)
+                            }
+                            if (gain != null) text = engineRead?.text
+                            gain ?: BondValue.Unknown
+                        } finally {
+                            if (record == null) pattern.close() else records += record
+                        }
+                    }
                 }
-                if (gain != null) text = engineRead?.text
-                if (recorder.enabled) {
-                    recorder.record(BondCrop.Gain, index, locations.bond.gainText(index), pattern, engineRead, why,
-                        gain?.let { "${it.base}(${it.bonus})" }, reason.takeIf { gain == null }, started)
-                }
-                gain
-            } ?: BondValue.Unknown.also { if (reason == null) reason = CLIPPED_REASON }
-            else BondValue.Unknown.also { reason = "gain reading disabled" }
-            ColumnReading(index, value, text, reason)
+                ColumnReading(index, value, text, reason)
+            }
+            val anchors = settled.filterKeys { it !in readIndexes }
+                .map { (index, value) -> ColumnReading(index, value, null, "settled") }
+            lastColumns = crossCheck(columns + anchors).filter { it.column in readIndexes }.sortedBy { it.column }
+            for (record in records) {
+                val column = lastColumns.first { it.column == record.column }
+                val gain = column.value as? BondValue.Gain
+                recorder.record(BondCrop.Gain, record.column, record.region, record.crop, record.read, record.why,
+                    gain?.let { "${it.base}(${it.bonus})" }, column.reason.takeIf { gain == null }, record.started)
+            }
+        } finally {
+            records.forEach { it.crop.close() }
         }
-        val anchors = settled.filterKeys { it !in readIndexes }
-            .map { (index, value) -> ColumnReading(index, value, null, "settled") }
-        lastColumns = crossCheck(columns + anchors).filter { it.column in readIndexes }.sortedBy { it.column }
         BondFrame.Normal((0..4).map { index -> lastColumns.firstOrNull { it.column == index }?.value ?: BondValue.Unknown })
+    }
+
+    private class GainRecord(val column: Int, val region: Region, val crop: Pattern, val started: Long) {
+        var read: EngineBond? = null
+        var why: String? = null
+    }
+
+    /** The crop of [region], or null (and closed) when the screen cut it too small to read. */
+    private fun cut(region: Region): Pattern? {
+        val pattern = region.getPattern("bond_text")
+        if (pattern.width * 2 < region.width - 2 || pattern.height * 2 < region.height - 2) {
+            pattern.close()
+            return null
+        }
+        return pattern
     }
 
     private fun <T> number(region: Region, read: (Pattern) -> T?): T? =

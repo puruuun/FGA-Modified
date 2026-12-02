@@ -63,7 +63,14 @@ internal fun initGlobalUiState() {
     TapperService.serviceStarted.value
 }
 
-/** Same production policy, with an explicit debug flag so non-debug logging is unit-testable. */
-internal fun isFgaLoggable(tag: String?, priority: Int, debug: Boolean, beta: Boolean = false): Boolean =
-    if (tag in setOf(BOND_TAG, SUPPORT_CE_TAG, FACE_CARDS_TAG)) beta && priority >= Log.INFO else debug || priority > Log.INFO ||
-        (priority >= Log.INFO && tag in setOf(SUPPORT_SCORE_TAG, "FGA.DirectCards", FP_SELL_TAG, SKILL_LEVEL_TAG, WEEKLY_ROUTE_TAG))
+/**
+ * Same production policy, with an explicit debug flag so non-debug logging is unit-testable. Bond and Grand CE evidence
+ * is beta-only. Face card evidence is beta-only at INFO, but a WARN (an NP card type read that matched nothing, with
+ * the banner's unknown turns and their reason; issue #811) reaches every build, as upstream logs it.
+ */
+internal fun isFgaLoggable(tag: String?, priority: Int, debug: Boolean, beta: Boolean = false): Boolean = when (tag) {
+    FACE_CARDS_TAG -> priority >= Log.WARN || (beta && priority >= Log.INFO)
+    BOND_TAG, SUPPORT_CE_TAG -> beta && priority >= Log.INFO
+    else -> debug || priority > Log.INFO || (priority >= Log.INFO &&
+        tag in setOf(SUPPORT_SCORE_TAG, "FGA.DirectCards", FP_SELL_TAG, SKILL_LEVEL_TAG, WEEKLY_ROUTE_TAG, GIFT_BOX_TAG))
+}

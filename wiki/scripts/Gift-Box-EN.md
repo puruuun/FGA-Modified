@@ -8,4 +8,4 @@ Gold ember counts are read by the app's OCR recognition engine only. Tesseract n
 
 - **A card whose count cannot be read is skipped, not picked.** No count is guessed, and a skipped card does not count toward **Max Gold ember total count**.
 - **When the engine cannot be used** (a build without the engine, a model that could not be prepared or loaded, an engine error during the run) every gold ember card is skipped and only silver embers are picked. The run does not stop and no message is shown. Servers other than KR and official JP behave the same way.
-- Each skipped card and its reason (the engine's refusal reason, an engine error, or why the engine cannot be used) is written in the `GiftBox` lines of the log (`gold ember card at ... skipped, count unknown: ...`).
+- Each skipped card and its reason (the engine's refusal reason, an engine error, or why the engine cannot be used) is written in the `GiftBox` lines of the log (`gold ember card at ... skipped, count unknown: ...`). These lines are logged **in every build** (release and beta).

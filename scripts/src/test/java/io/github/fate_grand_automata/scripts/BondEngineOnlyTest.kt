@@ -109,7 +109,16 @@ class BondEngineOnlyTest {
             val why = engine.unavailableReason
             assertEquals(List(5) { "Unavailable: $why" }, reader.lastColumns.map { it.reason })
             if (engine is FakeBondEngine) assertTrue(engine.reads.isEmpty())
+            // No gain crop is cut for an engine that cannot read.
+            verify(exactly = 0) { with(f.api) { any<Region>().getPattern(any()) } }
         }
+    }
+
+    @Test fun `without an engine the popup's level crop is still cut for the digit-width rule`() {
+        val f = BondReaderFixture(popup = true, levelPixels = levelCropPixels(50))
+        assertEquals(BondFrame.LevelUp(null, null, true), reader(f, NoBondEngine).read())
+        verify(exactly = 1) { with(f.api) { f.levelRegion.getPattern("bond_text") } }
+        verify(exactly = 1) { f.levelCrop.close() }
     }
 
     @Test fun `an engine error ends the engine for every later read of the run and the run goes on`() {
@@ -238,7 +247,7 @@ class BondEngineOnlyTest {
             "${logs.bondLines()}")
     }
 
-    @Test fun `with the engine unavailable the tracker reads four frames, asks no engine and records every column unknown`() {
+    @Test fun `with the engine unavailable the tracker reads one frame, asks no engine and records every column unknown`() {
         val f = BondReaderFixture()
         val (config, logs) = tracking(f)
         val engine = FakeBondEngine(why = "this run has no engine")
@@ -249,8 +258,33 @@ class BondEngineOnlyTest {
         assertTrue(engine.reads.isEmpty())
         assertEquals(List(5) { 1 }, tracker.summary()!!.slots.map { it.missedRuns })
         val lines = logs.bondLines()
-        assertEquals(4, lines.count { "Normal" in it })
+        assertEquals(1, lines.count { "Normal" in it })
+        // Only the 1.2 s wait before the first frame; none of the 0.35 s waits between frames.
+        verify(exactly = 1) { with(f.api) { any<kotlin.time.Duration>().wait(any()) } }
         assertTrue(lines.any { "final c1=Unknown reason=unknown: Unavailable: this run has no engine" in it }, "$lines")
+    }
+
+    @Test fun `an engine lost in the first frame ends the frames once every column left is unavailable`() {
+        val f = BondReaderFixture()
+        val (config, logs) = tracking(f)
+        val engine = gains(FakeBondEngine.gain(815, 600), FakeBondEngine.engineError("panic: boom"))
+        val tracker = BondTracker(f.api, reader(f, engine), BattleState(), config)
+        tracker.beginBattle()
+        assertEquals(BondFrame.Normal(listOf(BondValue.Gain(815, 600)) + List(4) { BondValue.Unknown }), tracker.process())
+        // The column that met the error is read once more; then every column left is unavailable.
+        assertEquals(2, logs.bondLines().count { "Normal" in it })
+        assertEquals(2, engine.reads.size)
+    }
+
+    @Test fun `with the engine unavailable a watched MAX still gets its second frame and stops the run`() {
+        val f = BondReaderFixture(max = setOf(1))
+        val (config, logs) = tracking(f, stopOnMax = true)
+        val state = BattleState()
+        val tracker = BondTracker(f.api, reader(f, NoBondEngine), state, config)
+        tracker.beginBattle()
+        assertFailsWith<AutoBattle.BattleExitException> { tracker.process() }
+        assertEquals(1, state.runs)
+        assertEquals(2, logs.bondLines().count { "Normal" in it })
     }
 
     @Test fun `the popup level is the engine's, and a refusal leaves it unknown with the reason`() {
@@ -339,6 +373,28 @@ class BondEngineOnlyTest {
                 "815(590)", null, 0L)
         }
         assertEquals(n, limited.records.size)
+    }
+
+    @Test fun `diagnostics record the cross-check's verdict, not the engine's answer before it`() {
+        val f = BondReaderFixture()
+        val diagnostics = Recorder()
+        val engine = gains(
+            FakeBondEngine.gain(830, 2708, "830(+2,708)"),
+            FakeBondEngine.gain(1830, 1976),
+            FakeBondEngine.gain(1830, 1000),
+            FakeBondEngine.gain(1830, 1100),
+            FakeBondEngine.gain(1830, 1200),
+        )
+        reader(f, engine, BondEngineRecorder(f.api, diagnostics)).read()
+        val (name, images, json) = diagnostics.records[0]
+        assertEquals("${BondEngineRecorder.DIAGNOSTIC_READER}/1-c1", name)
+        assertEquals(mapOf("" to f.crops[0]), images)
+        for (key in listOf("\"answeredBy\":\"none\"", "\"value\":null", "\"unknownReason\":\"${BondReader.BASE_CONFLICT_REASON}\"", "\"base\":830")) {
+            assertTrue(key in json, "$key in $json")
+        }
+        assertTrue("\"answeredBy\":\"engine\"" in diagnostics.records[1].third)
+        // The crops stay open until they are recorded, then each is closed once.
+        for (crop in f.crops) verify(exactly = 1) { crop.close() }
     }
 
     @Test fun `with diagnostics on an unavailable engine is still not asked, and the record says why`() {
@@ -440,9 +496,13 @@ class BondEngineOnlyTest {
         assertFailsWith<IllegalStateException> { read(BondCrop.Level, FakeBondEngine.level(7).copy(field = EngineBondField.Level(1), text = "1")) }
         read(BondCrop.Gain, FakeBondEngine.gain(1830, 2708, "+1,830 (+2,708)"))
         read(BondCrop.Gain, FakeBondEngine.gain(25, 6, "25(6)"))
-        // A refusal after a read always has a text confidence: blank and size give 0.0.
+        // A refusal after a read always has a text confidence (blank gives 0.0); a size refusal comes before any read.
         assertEquals(0.0f, FakeBondEngine.REFUSALS[0].confidence)
-        assertEquals(0.0f, FakeBondEngine.REFUSALS[4].confidence)
+        assertNull(FakeBondEngine.REFUSALS[4].confidence)
+        assertFailsWith<IllegalStateException> {
+            read(BondCrop.Gain, FakeBondEngine.refused(EngineBondUnknownReason.CropSize, "", confidence = 0.0f))
+        }
+        read(BondCrop.Gain, FakeBondEngine.REFUSALS[4])
         assertEquals(
             EngineBondUnknownReason.entries.filter { it != EngineBondUnknownReason.EngineError && it != EngineBondUnknownReason.Unavailable }.toSet(),
             FakeBondEngine.REFUSALS.map { (it.field as EngineBondField.Unknown).reason }.toSet(),

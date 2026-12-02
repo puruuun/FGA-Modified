@@ -31,7 +31,7 @@ const val BOND_TAG = "Bond"
 /** Fixed logcat tag of the gift box run: `adb logcat -s GiftBox`. */
 const val GIFT_BOX_TAG = "GiftBox"
 
-/** Beta-only logcat tag of the command card to servant grouping: `adb logcat -s FaceCards`. */
+/** Logcat tag of the command card to servant grouping, INFO in beta only and WARN in every build: `adb logcat -s FaceCards`. */
 const val FACE_CARDS_TAG = "FaceCards"
 const val SUPPORT_CE_TAG = "FGA.SupportCe"
 

@@ -52,7 +52,12 @@ internal class FakeBondEngine(
                 check(kind == BondCrop.Level && field.level in LEVELS) { "a $kind crop never reads $field" }
                 check(answer.text == field.level.toString()) { "the text '${answer.text}' is not the level $field" }
             }
-            is EngineBondField.Unknown -> if (field.reason != EngineBondUnknownReason.EngineError) {
+            // A size refusal comes before the model runs: no text and no confidence at all (NaN on the wire).
+            is EngineBondField.Unknown -> if (field.reason == EngineBondUnknownReason.CropSize) {
+                check(answer.text.isEmpty() && answer.confidence == null && answer.digitConfidence == null) {
+                    "a crop_size refusal has no text and no confidence"
+                }
+            } else if (field.reason != EngineBondUnknownReason.EngineError) {
                 // The rules run in a fixed order, so what got past the text confidence has at least the floor.
                 val digits = answer.digitConfidence != null
                 val confidence = answer.confidence
@@ -111,7 +116,11 @@ internal class FakeBondEngine(
         fun refused(
             reason: EngineBondUnknownReason,
             text: String,
-            confidence: Float = if (text.isEmpty()) 0.0f else 0.95f,
+            confidence: Float? = when {
+                reason == EngineBondUnknownReason.CropSize -> null
+                text.isEmpty() -> 0.0f
+                else -> 0.95f
+            },
             digitConfidence: Float? = if (reason == EngineBondUnknownReason.LowConfidence && text.isNotEmpty()) 0.6f else null,
         ) = EngineBond(
             EngineBondField.Unknown(reason), text, confidence, digitConfidence, 900.microseconds, 800.microseconds,
