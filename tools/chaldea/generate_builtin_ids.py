@@ -130,7 +130,8 @@ def generate():
         record = match_ce(file, na_equips, kr_equips, jp_equips)
         rows.append(row("ce", file.name, record, jp_equips))
     (ASSETS / "builtin-ids.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    table = ["# 내장 개념예장 연결표", "", "Atlas NA/KR/JP 데이터로 검증된 내장 개념예장 23종 연결표입니다. 번호는 JP 도감 번호 기준입니다.", "",
+    ce_count = sum(1 for r in rows if r["kind"] == "ce")
+    table = ["# 내장 개념예장 연결표", "", f"Atlas NA/KR/JP 데이터로 검증된 내장 개념예장 {ce_count}종 연결표입니다. 번호는 JP 도감 번호 기준입니다.", "",
              "| 폴더(파일) | collection No | Atlas name |", "|---|---|---|"]
     for item in rows:
         if item["kind"] == "ce":

@@ -50,7 +50,7 @@ object SupportNameResources {
 
     /**
      * Maps English CE file names to their localized string resource IDs.
-     * Only contains the 23 default CEs shipped with the app.
+     * Only contains the default CEs shipped with the app.
      */
     internal val ceNameResIds: Map<String, Int> = mapOf(
         "Bella Lisa" to R.string.ce_name_bella_lisa,
