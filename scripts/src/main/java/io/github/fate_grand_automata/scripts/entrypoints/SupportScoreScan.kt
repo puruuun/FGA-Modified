@@ -10,7 +10,6 @@ import io.github.fate_grand_automata.scripts.supportSelection.ScoreScanStorage
 import io.github.fate_grand_automata.scripts.supportSelection.SupportBoundsFinder
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelReader
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
-import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreReader
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreScanner
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
@@ -22,10 +21,8 @@ import javax.inject.Inject
  * Issue #568: the owner's support score scan, started only from the launcher of the beta and rust
  * build types (no [io.github.fate_grand_automata.scripts.enums.ScriptModeEnum] value). [ScoreScanStorage],
  * [ScoreScanDevice] and [ScoreScanNativeFrames] are bound only in those build types, so no other build
- * can construct it. [reader] is the Tesseract reader, not the selection's engine-only
- * [io.github.fate_grand_automata.scripts.supportSelection.ISupportScoreReader] binding, so the scan
- * keeps comparing the two readers. [npReader] reads each row's NP level beside its score with both its
- * readers on the same crop ([SupportNpLevelReader.scan]).
+ * can construct it. The scan records the engine's answers only (issue #811 step 4): the score
+ * field through [engine] and each row's NP level beside it through [npReader] ([SupportNpLevelReader.scan]).
  */
 @ScriptScope
 class SupportScoreScan @Inject constructor(
@@ -33,7 +30,6 @@ class SupportScoreScan @Inject constructor(
     private val api: IFgoAutomataApi,
     private val screen: SupportScreen,
     private val boundsFinder: SupportBoundsFinder,
-    private val reader: SupportScoreReader,
     private val engine: SupportScoreEngine,
     private val npReader: SupportNpLevelReader,
     private val storage: ScoreScanStorage,
@@ -47,7 +43,6 @@ class SupportScoreScan @Inject constructor(
         val result = SupportScoreScanner(
             screen = screen,
             frames = ApiScoreScanFrames(api, boundsFinder, transformer),
-            reader = reader,
             engine = engine,
             storage = storage,
             device = device,

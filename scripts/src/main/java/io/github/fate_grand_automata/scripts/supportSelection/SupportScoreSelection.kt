@@ -15,8 +15,6 @@ class SupportScoreSelection @Inject constructor(
     private val reader: ISupportScoreReader
 ) : IFgoAutomataApi by api {
     companion object {
-        const val SCORE_SIMILARITY = 0.90
-
         /**
          * Servers whose support list shows Grand scores such as "+62/+16". Elsewhere a +16
          * condition could never pass, so the reader ignores it there (0005 D-10). Add a server

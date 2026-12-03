@@ -67,8 +67,6 @@ class AddedFeatureTuningTest {
         check(defaults.support, listOf(
             NoblePhantasmSelection.NP_NAME_SIMILARITY to 0.85, SupportNpLevelReader.PREFIX_SIMILARITY to 0.80,
             SupportNpLevelReader.RECOVERY_PREFIX_SIMILARITY to 0.75, SupportNpLevelReader.KR_RECOVERY_PREFIX_SIMILARITY to 0.72,
-            SupportScoreSelection.SCORE_SIMILARITY to 0.9, SupportScoreBlocks.SIMILARITY to 0.9,
-            SupportScoreReader.COMPACT_FIELD_SIMILARITY to 0.94, SupportScoreReader.GRAND_FIELD_SIMILARITY to 0.90,
             SupportSkillDisplay.LABEL_SIMILARITY to 0.9, SupportSkillLevelReader.MAX_LEVEL_SIMILARITY to 0.68
         ))
     }

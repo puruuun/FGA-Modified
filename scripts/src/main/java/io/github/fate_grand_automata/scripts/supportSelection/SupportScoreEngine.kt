@@ -8,8 +8,7 @@ import kotlin.time.Duration
 
 /**
  * The Rust reader of one support score field (issue #568). The support selection reads scores with
- * it alone through [EngineSupportScoreReader] (issue #811 step 3a), and the owner's support score
- * scan compares it with the Tesseract [SupportScoreReader]. Builds without the engine bind
+ * it alone through [EngineSupportScoreReader] (issue #811 step 3a). Builds without the engine bind
  * [NoSupportScoreEngine]: there a score condition stops the run before a support is chosen
  * ([SupportEngineCheck]). Like [ISupportScoreReader] it says what it read and keeps its thresholds
  * to itself (design 0025, D-3).

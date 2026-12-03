@@ -3,8 +3,8 @@
          these (the scoreScan source set). Owner decision: no engine, Rust or OCR model in this text. -->
     <string name="support_score_scan">Support score scan</string>
     <string name="support_score_scan_not_started">The support score scan did not start: %1$s</string>
-    <string name="support_score_scan_result">Support score scan ended: %1$s\nScreens: %2$d, rows read: %3$d\nReaders agree: %4$d, differ: %5$d\nFolder: %6$s</string>
-    <string name="support_score_scan_np_result">NP level: rows %1$d, \"Lv.\" found %2$d, not found %3$d\nLevel read by the new reader: %4$d, by the fallback reader: %5$d, not read: %6$d\nNew and fallback readers differ: %7$d, errors: %8$d</string>
+    <string name="support_score_scan_result">Support score scan ended: %1$s\nScreens: %2$d, rows read: %3$d\nRead: %4$d, unknown: %5$d\nFolder: %6$s</string>
+    <string name="support_score_scan_np_result">NP level: rows %1$d, \"Lv.\" found %2$d, not found %3$d\nLevel read: %4$d, not read: %5$d\nErrors: %6$d</string>
     <string name="support_score_scan_reason_not_support_list_or_dialog">the support list is not on screen, or a dialog covers it</string>
     <string name="support_score_scan_reason_list_not_loaded">the support list has not loaded</string>
     <string name="support_score_scan_reason_no_rows">the support list has no support to read</string>

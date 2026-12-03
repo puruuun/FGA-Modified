@@ -93,7 +93,7 @@ class SupportEngineStopTest {
         private val queue = ArrayDeque(answers)
         val engine = FakeSupportScoreEngine(engineReason) { queue.removeFirst() }
         val npEngine = NpEngine(npEngineReason)
-        val npReader: SupportNpLevelReader = if (npFake != null) SupportNpLevelReader(api, mockk(), engine = npFake) else mockk()
+        val npReader: SupportNpLevelReader = if (npFake != null) SupportNpLevelReader(api, engine = npFake) else mockk()
         val exitManager = ExitManager()
         val screen = mockk<SupportScreen>(relaxed = true)
         val refresher = mockk<SupportScreenRefresher>(relaxed = true)

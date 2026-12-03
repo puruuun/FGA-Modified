@@ -72,7 +72,8 @@ class EngineSupportScoreReader @Inject constructor(
     companion object {
         const val DIAGNOSTIC_READER = "support-score-engine"
         const val FIELD_TAG = "support_score_engine_field"
-        const val MAX_DIAGNOSTIC_CANDIDATES = SupportScoreReader.MAX_DIAGNOSTIC_CANDIDATES
+        /** Diagnostics stop recording after this many candidates in one run. */
+        const val MAX_DIAGNOSTIC_CANDIDATES = 500
     }
 
     private sealed interface Outcome {

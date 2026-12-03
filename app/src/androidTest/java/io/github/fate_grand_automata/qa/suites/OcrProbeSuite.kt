@@ -4,22 +4,17 @@ import android.graphics.BitmapFactory
 import android.os.Debug
 import android.util.Log
 import io.github.fate_grand_automata.imaging.DroidCvPattern
-import io.github.fate_grand_automata.imaging.TesseractOcrService
 import io.github.fate_grand_automata.qa.FixtureApi
-import io.github.fate_grand_automata.qa.MeasuredOcr
 import io.github.fate_grand_automata.qa.NativeProbe
 import io.github.fate_grand_automata.qa.SupportDeviceTestRunner
 import io.github.fate_grand_automata.sensing.OcrModelPin
 import io.github.fate_grand_automata.sensing.RustSupportScoreEngine
-import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.locations.SupportScoreLayout
 import io.github.fate_grand_automata.scripts.supportSelection.EngineDisplay
 import io.github.fate_grand_automata.scripts.supportSelection.EngineField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineScore
 import io.github.fate_grand_automata.scripts.supportSelection.EngineUnknownReason
 import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
-import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreReader
-import io.github.fate_grand_automata.scripts.supportSelection.SupportScores
 import org.json.JSONArray
 import org.json.JSONObject
 import org.opencv.core.CvType
@@ -32,8 +27,8 @@ import java.security.MessageDigest
 import kotlin.math.ceil
 
 /**
- * ocrProbe suite (issue #530): the PP-OCRv6 recogniser through libfga_ffi.so (tract backend) and,
- * for comparison, the Tesseract engine the app uses today, on the 370 labelled support-score crops.
+ * ocrProbe suite (issue #530): the PP-OCRv6 recogniser through libfga_ffi.so (tract backend) on the
+ * 370 labelled support-score crops.
  * Issue #535 adds the same recogniser with ONNX Runtime (`ort-*` cases), which needs a library
  * built with `-Pfga.native.ort=true`; without it those cases report themselves skipped.
  *
@@ -46,8 +41,6 @@ import kotlin.math.ceil
  */
 internal fun runOcrProbeCase(runner: SupportDeviceTestRunner, case: JSONObject): JSONObject {
     val test = case.getString("test")
-    // Issue #549: the current Kotlin reader needs no Rust library.
-    if (test == "kotlin-reader") return kotlinReader(runner, case).also { Log.i(TAG, "$test: $it") }.put("test", test)
     // Design 0026, completion criterion 3: these use the product binding, which must answer
     // unavailable with a reason, not crash, also in an APK without libfga_ffi.so.
     when (test) {
@@ -60,7 +53,6 @@ internal fun runOcrProbeCase(runner: SupportDeviceTestRunner, case: JSONObject):
         return JSONObject().put("test", test).put("skipped", reason)
     }
     val actual = when (test) {
-        "tesseract-baseline" -> tesseractBaseline(runner, case)
         "tract-memory" -> engineMemory(runner, case, TRACT)
         "tract-recognise", "tract-recognise-allowed" -> engineRecognise(runner, case, TRACT)
         "rust-reader" -> rustReader(runner, case)
@@ -111,7 +103,7 @@ private class Engine(
 private val oneThreadTexts = mutableMapOf<String, List<String?>>()
 
 private const val HWM_NOTE =
-    "vmHwmKb is the process-wide peak; an earlier case (tesseract-baseline) may already have set it, so it moves only when this case goes higher"
+    "vmHwmKb is the process-wide peak; an earlier case may already have set it, so it moves only when this case goes higher"
 
 /**
  * The width the Python results (`py_text`, `py_conf`) were read at, RapidOCR's. The tract-memory
@@ -138,7 +130,7 @@ private fun ortEngine(threads: Int) = Engine(
     { NativeProbe.ocrLoadOrt(it, threads) },
     NativeProbe::ocrReadOrt,
     NativeProbe::ocrUnloadOrt,
-    memoryNote = "vmHwmKb is the process-wide peak; the tesseract-baseline and tract cases run first and may already have set it, so it moves only when this case goes higher. " +
+    memoryNote = "vmHwmKb is the process-wide peak; the tract cases run first and may already have set it, so it moves only when this case goes higher. " +
         "libonnxruntime.so is mapped when libfga_ffi.so loads, before beforeLoad, so the library itself is in every reading. " +
         "The ONNX Runtime environment is built on the first load and stays for the life of the process, so afterUnloadAndGc cannot return to beforeLoad",
 ) { load, threadsAround ->
@@ -239,7 +231,7 @@ private fun samples(runner: SupportDeviceTestRunner, dir: String): List<Sample> 
 
 /**
  * The PNG's first channel (red), as the PC tool and the Rust host test take it. The samples are the
- * gray crops the Kotlin reader gets, stored with equal R, G and B, so any channel is the gray value;
+ * gray crops of the score field, stored with equal R, G and B, so any channel is the gray value;
  * that is checked here instead of assumed. OpenCV decodes without the colour management that
  * BitmapFactory may apply.
  */
@@ -372,40 +364,6 @@ private class ThreadCpu {
     }
 }
 
-private fun tesseractBaseline(runner: SupportDeviceTestRunner, case: JSONObject): JSONObject {
-    val samples = samples(runner, case.getString("samples"))
-    val readings = mutableListOf<JSONObject>()
-    val micros = mutableListOf<Long>()
-    collectGarbage()
-    readings += memory("beforeCreate")
-    // The same construction FixtureApi uses for every reader case.
-    val ocr = TesseractOcrService(runner.targetContext)
-    readings += memory("afterCreate")
-    try {
-        for (sample in samples) {
-            val mat = Mat(sample.height, sample.width, CvType.CV_8UC1).apply { put(0, 0, sample.gray) }
-            DroidCvPattern(mat).use { pattern ->
-                // The support score reader's first profile, the one it always runs (OCR_PROFILES[0]).
-                val started = System.nanoTime()
-                ocr.detectTextLine(pattern, SupportScoreReader.OCR_OPTIONS)
-                micros += (System.nanoTime() - started) / 1000
-            }
-        }
-        readings += memory("afterReadingAll")
-    } finally {
-        ocr.close()
-    }
-    collectGarbage()
-    readings += memory("afterCloseAndGc")
-    return JSONObject()
-        .put("samples", samples.size)
-        .put("note", "TesseractOcrService creates its engine on the first call, so afterCreate holds no engine and firstCallUs includes the engine start")
-        .put("firstCallUs", micros.firstOrNull())
-        .put("perCall", timing(micros))
-        .put("perCallAfterFirst", timing(micros.drop(1)))
-        .put("memory", memoryReport(readings))
-}
-
 private fun engineMemory(runner: SupportDeviceTestRunner, case: JSONObject, engine: Engine): JSONObject {
     val samples = samples(runner, case.getString("samples"))
     val model = modelFile(runner, case.getString("model"))
@@ -488,7 +446,7 @@ private fun engineRecognise(runner: SupportDeviceTestRunner, case: JSONObject, e
         engine.unload()
     }
     val report = JSONObject()
-        .put("note", "perCrop is timed inside Rust around recognize only; perJniCall is the whole call from Kotlin and is the one to compare with tesseract-baseline perCall (whole detectTextLine with its preprocessing)" +
+        .put("note", "perCrop is timed inside Rust around recognize only; perJniCall is the whole call from Kotlin" +
             if (allowed.isEmpty()) "" else ". The allowed set is rebuilt on every call, outside the perCrop span but inside perJniCall")
         .put("allowed", allowed)
         .put("samples", samples.size)
@@ -570,7 +528,7 @@ private const val SCORE_CROP_WIDTH = 60
 private const val SCORE_CROP_HEIGHT = 30
 
 /**
- * A sample for [kotlinReader] and [rustReader]: present, and exactly the score region's size. The crop path pads a
+ * A sample for [rustReader]: present, and exactly the score region's size. The crop path pads a
  * smaller crop with the black canvas, where the full-frame path would have refused it.
  */
 private fun checkScoreCrop(runner: SupportDeviceTestRunner, path: String) {
@@ -583,179 +541,13 @@ private fun checkScoreCrop(runner: SupportDeviceTestRunner, path: String) {
     }
 }
 
-private class ReaderRun(val scores: SupportScores, val micros: Long, val ocrCalls: Int)
-
-/**
- * One field through the crop path of SupportSuite: FixtureApi places the crop on a black 1280x720
- * frame at the score region of row y 200, and SupportScoreReader reads that row with the row
- * server's profile. Only read() is timed: the frame is composed and the asset templates are
- * loaded before the clock starts.
- */
-private fun readField(runner: SupportDeviceTestRunner, ocr: MeasuredOcr, path: String, server: String): ReaderRun {
-    val fixture = JSONObject().put("name", path).put("suite", "support").put("frame", "crop")
-        .put("file", path).put("region720", JSONArray(SCORE_CROP_REGION_720)).put("server", server)
-    val api = FixtureApi(runner, fixture, JSONObject())
-    try {
-        val run = with(api) {
-            val bound = SupportBounds(locations.support.defaultBounds.copy(y = SCORE_CROP_ROW_Y_720 * 2))
-            for (image in listOf(Images.SupportScore62) + SupportScoreReader.COMPACT_CLASS_TEMPLATES + SupportScoreReader.GRAND_TEMPLATES) {
-                images[image]
-            }
-            val reader = SupportScoreReader(api, ocr)
-            useSameSnapIn {
-                SupportScoreLayout.numberRegion(bound.region).getPattern("frame-warm-up").close()
-                val callsBefore = ocr.calls
-                val started = System.nanoTime()
-                val read = reader.read(bound, true, true)
-                ReaderRun(read, (System.nanoTime() - started) / 1000, ocr.calls - callsBefore)
-            }
-        }
-        api.checkCoverage()
-        return run
-    } finally {
-        api.close()
-    }
-}
-
-/**
- * Issue #549: the real cost of the current reader per field. Each sample is the 60x30 gray crop
- * the reader got in the stage 0 replay (docs/qa/0025-stage-0-baseline.md 4.1), read through
- * [readField] with every OCR profile, the dark retry and the template matches, as in production.
- *
- * Before the timed loop, one JP and one KR field are read untimed: they start the shared Tesseract
- * engine, load SupportScoreBlocks' templates and make the KR profile's first use, none of which
- * is a per-field cost.
- *
- * The case fails on what a correctly driven reader always does, and reports the rest:
- * - every field made at least one OCR call: the reader runs its primary OCR profiles on every
- *   score region that is not clipped, and a 60x30 crop at this region never is, so a field
- *   without a call means the crop did not reach the reader;
- * - no false accept on a labelled row: the stage 0 replay of these crops had none, and the reader
- *   is built to answer "unknown" rather than a wrong value, so one is a finding to look at.
- * Agreement with the stage 0 result is only reported. The crop path hands the reader the same
- * pixels, but stage 0 ran on MuMu, and Tesseract on another CPU may round differently; there is no
- * measurement that would justify any allowed number of differences.
- */
-private fun kotlinReader(runner: SupportDeviceTestRunner, case: JSONObject): JSONObject {
-    val dir = case.getString("samples")
-    val indexBytes = runner.fixture("$dir/index.json")
-    check(indexBytes.isNotEmpty()) { "$dir/index.json is missing on the device; push the OCR samples first (docs/agents/rust-native.md)" }
-    val index = JSONArray(indexBytes.toString(Charsets.UTF_8))
-    val rows = (0 until index.length()).map { index.getJSONObject(it) }
-    for (row in rows) {
-        val file = row.getString("file")
-        // An explicit null is "stage 0 read nothing"; a missing key would read as null too and
-        // count as agreement, so it is refused.
-        check(row.has("kt_cls") && row.has("kt_grand")) { "$dir/index.json: $file has no kt_cls or kt_grand" }
-        // Without is62 and is16 a row would never count as a false accept, so the rule would hold
-        // vacuously; an explicit null is a row without a label.
-        check(row.has("is62") && row.has("is16")) { "$dir/index.json: $file has no is62 or is16" }
-        checkScoreCrop(runner, "$dir/$file")
-    }
-    val threadsBefore = processThreads()
-    val ocr = MeasuredOcr(TesseractOcrService(runner.targetContext))
-    val micros = mutableListOf<Long>()
-    val ocrCalls = mutableListOf<Int>()
-    val byServer = mutableMapOf<String, MutableList<Long>>()
-    val differences = JSONArray()
-    var differenceCount = 0
-    var sameValue = 0
-    var bothNothing = 0
-    val noOcr = mutableListOf<String>()
-    val falseAccepts = mutableListOf<String>()
-    val tally = mutableMapOf<String, Int>()
-    fun count(key: String) { tally[key] = (tally[key] ?: 0) + 1 }
-    fun tallied(key: String) = tally[key] ?: 0
-    // SupportScoreBlocks loads its templates (a gzip resource) only when a JP read reaches the
-    // two-digit block path, which a +62 that stage 0 read as 62 certainly does; a KR row pays the
-    // first use of the KR profile (dark retry). Both warm-up reads are untimed.
-    val jpWarmUp = rows.firstOrNull { it.getString("server") == "Jp" && it.boolOrNull("is62") == true && it.intOrNull("kt_cls") == 62 }
-    val warmUps = listOfNotNull(
-        (jpWarmUp ?: rows.firstOrNull { it.getString("server") == "Jp" })?.let { it to if (jpWarmUp != null) "Jp row labelled +62 that stage 0 read as 62" else "first Jp row: no Jp row is labelled +62 and read as 62 in stage 0, so the block templates may still load inside the timed span" },
-        rows.firstOrNull { it.getString("server") == "Kr" }?.let { it to "first Kr row" },
-    )
-    val warmUpReport = JSONArray()
-    try {
-        for ((row, why) in warmUps) {
-            val run = readField(runner, ocr, "$dir/${row.getString("file")}", row.getString("server"))
-            warmUpReport.put(JSONObject().put("file", row.getString("file")).put("server", row.getString("server"))
-                .put("why", why).put("us", run.micros).put("ocrCalls", run.ocrCalls))
-        }
-        for (row in rows) {
-            val file = row.getString("file")
-            val server = row.getString("server")
-            val run = readField(runner, ocr, "$dir/$file", server)
-            micros += run.micros
-            ocrCalls += run.ocrCalls
-            byServer.getOrPut(server) { mutableListOf() } += run.micros
-            if (run.ocrCalls == 0) noOcr += file
-            val cls = run.scores.classScore
-            val grand = run.scores.grandScore
-            when (row.boolOrNull("is62")) {
-                true -> { count("positives62"); if (cls == 62) count("read62") }
-                false -> if (cls == 62) { count("falseAccepts62"); falseAccepts += "$file +62" }
-                null -> Unit
-            }
-            when (row.boolOrNull("is16")) {
-                true -> { count("positives16"); if (grand == 16) count("read16") }
-                false -> if (grand == 16) { count("falseAccepts16"); falseAccepts += "$file +16" }
-                null -> Unit
-            }
-            row.intOrNull("cls")?.let { label -> count("classLabels"); if (cls == label) count("classValueEqual") }
-            // kt_cls and kt_grand are what the reader returned in the stage 0 replay the crops were cut from.
-            val stage0Class = row.intOrNull("kt_cls")
-            val stage0Grand = row.intOrNull("kt_grand")
-            when {
-                cls != stage0Class || grand != stage0Grand -> {
-                    differenceCount++
-                    if (differences.length() < MAX_LISTED) differences.put(JSONObject().put("file", file).put("case", row.optString("case"))
-                        .put("stage0", JSONObject().put("class", stage0Class ?: JSONObject.NULL).put("grand", stage0Grand ?: JSONObject.NULL))
-                        .put("now", JSONObject().put("class", cls ?: JSONObject.NULL).put("grand", grand ?: JSONObject.NULL)))
-                }
-                cls == null && grand == null -> bothNothing++
-                else -> sameValue++
-            }
-        }
-    } finally {
-        ocr.close()
-    }
-    val perField = timing(micros)
-    val calls = counts(ocrCalls)
-    Log.i(TAG, "kotlin-reader: +62 read ${tallied("read62")} of ${tallied("positives62")} (stage 0: 74 of 86), " +
-        "+16 read ${tallied("read16")} of ${tallied("positives16")} (stage 0: 142 of 167), " +
-        "false accepts +62 ${tallied("falseAccepts62")} +16 ${tallied("falseAccepts16")}, " +
-        "OCR calls per field median ${calls.opt("median")} max ${calls.opt("max")}, " +
-        "time per field median ${perField.opt("medianUs")} us p90 ${perField.opt("p90Us")} us max ${perField.opt("maxUs")} us, " +
-        "stage 0 same value $sameValue, both nothing $bothNothing, differ $differenceCount")
-    val report = JSONObject()
-        .put("note", "SupportScoreReader.read(bound, true, true) through the crop path of SupportSuite (FixtureApi frame crop, region720 $SCORE_CROP_REGION_720, row y720 $SCORE_CROP_ROW_Y_720) with the profile of the row server; perField times read() alone, after untimed warm-up reads of one JP and one KR field (Tesseract start, SupportScoreBlocks templates, first KR profile use; see warmUp) and with the frame composed and the asset templates loaded beforehand")
-        .put("samples", rows.size)
-        .put("warmUp", warmUpReport)
-        .put("perField", perField)
-        .put("perFieldByServer", JSONObject().apply { for ((server, list) in byServer) put(server, timing(list)) })
-        .put("ocrCallsPerField", calls)
-        .put("stage0", JSONObject().put("sameValue", sameValue).put("bothNothing", bothNothing).put("differ", differenceCount)
-            .put("differences", differences)
-            .put("note", "reported, not checked: the same pixels, but stage 0 ran on MuMu and Tesseract may round differently on another CPU"))
-        .put("plus62", JSONObject().put("positives", tallied("positives62")).put("read", tallied("read62"))
-            .put("falseAccepts", tallied("falseAccepts62")).put("stage0", "74 of 86 read, 0 false accepts"))
-        .put("plus16", JSONObject().put("positives", tallied("positives16")).put("read", tallied("read16"))
-            .put("falseAccepts", tallied("falseAccepts16")).put("stage0", "142 of 167 read, 0 false accepts"))
-        .put("classValue", JSONObject().put("labelled", tallied("classLabels")).put("equal", tallied("classValueEqual")))
-        .put("processThreads", JSONObject().put("before", threadsBefore.takeIf { it >= 0 }).put("after", processThreads().takeIf { it >= 0 }))
-    if (noOcr.isNotEmpty() || falseAccepts.isNotEmpty()) {
-        throw AssertionError("kotlin-reader: fields without an OCR call ${noOcr.take(MAX_LISTED)}, false accepts ${falseAccepts.take(MAX_LISTED)}. $report")
-    }
-    return report
-}
-
 /**
  * Issue #555: the Rust support-score reader (`supportScoreRead`: the PP-OCRv6 recogniser plus the
- * rules of fga-sensing's `SupportScoreReader`) on the same 370 crops as [kotlinReader], with the
- * same definitions: a field is read when the reader returns 62 (class) or 16 (Grand), missed
+ * rules of fga-sensing's `SupportScoreReader`) on the 370 crops, with the
+ * definitions: a field is read when the reader returns 62 (class) or 16 (Grand), missed
  * when a labelled positive is not, and a false accept when a row labelled not-62 or not-16 is
- * returned as 62 or 16. The labels and the stage 0 results (`kt_cls`, `kt_grand`) are the ones
- * [kotlinReader] uses.
+ * returned as 62 or 16. The labels and the stage 0 results (`kt_cls`, `kt_grand`) are in the
+ * samples' index.
  *
  * The case fails when a call returns `ERR`, on a false accept, and on a wrong value: a labelled
  * class or Grand value read as another number, and also an `is62` row that reads a class value
@@ -764,7 +556,7 @@ private fun kotlinReader(runner: SupportDeviceTestRunner, case: JSONObject): JSO
  * fewer +62 or +16 than `minRead62` and `minRead16` of the case file, the PC counts of the final
  * reader: the texts are the same on a device, so a lower count is a regression to investigate,
  * not a number to lower, and a reader that returns nothing cannot pass. Misses above those
- * floors are reported next to the Kotlin reader's, which is what the comparison is for.
+ * floors are reported next to the stage 0 reader's.
  */
 private fun rustReader(runner: SupportDeviceTestRunner, case: JSONObject): JSONObject {
     val dir = case.getString("samples")

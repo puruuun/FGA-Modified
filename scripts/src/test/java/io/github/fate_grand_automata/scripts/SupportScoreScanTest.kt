@@ -18,7 +18,6 @@ import io.github.fate_grand_automata.scripts.supportSelection.EngineDisplay
 import io.github.fate_grand_automata.scripts.supportSelection.EngineField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineScore
 import io.github.fate_grand_automata.scripts.supportSelection.EngineUnknownReason
-import io.github.fate_grand_automata.scripts.supportSelection.ISupportScoreReader
 import io.github.fate_grand_automata.scripts.supportSelection.ScoreScanDevice
 import io.github.fate_grand_automata.scripts.supportSelection.ScoreScanEndReason
 import io.github.fate_grand_automata.scripts.supportSelection.ScoreScanFolder
@@ -355,22 +354,20 @@ class SupportScoreScanTest {
         }
     }
 
-    private class Reader(val world: World, val time: TestTimeSource, val score: (Int) -> SupportScores) : ISupportScoreReader {
+    /** What the engine's reads record for the tests: the row, that the read is in a snapshot, and which one. */
+    private class Reader(val world: World, val time: TestTimeSource, val needsSnap: Boolean = true) {
         val calls = mutableListOf<Triple<Int, Boolean, Int>>()
         var onRead: (Int) -> Unit = {}
-        override fun read(bounds: SupportBounds, checkClass: Boolean, checkGrand: Boolean, screen: Int, row: Int): SupportScores {
-            check(checkClass)
-            check(world.inSnap) { "Kotlin read outside the snapshot" }
-            val id = world.rowsBounds.getValue(bounds.region.y)
-            calls += Triple(id, checkGrand, world.currentSnap)
+        fun record(id: Int) {
+            if (needsSnap) check(world.inSnap) { "engine read outside the snapshot" }
+            calls += Triple(id, true, world.currentSnap)
             time += 1500.microseconds
             onRead(calls.size)
-            return score(id)
         }
     }
 
     /** Like the real engine, it answers Unavailable from read only once unavailableReason says so. */
-    private class Engine(val world: World, val score: (Int) -> EngineScore) : SupportScoreEngine {
+    private class Engine(val world: World, val reader: Reader, val score: (Int) -> EngineScore) : SupportScoreEngine {
         var reason: String? = null
         var asked = 0
         val reads = mutableListOf<Pair<ByteArray, Int>>()
@@ -397,11 +394,10 @@ class SupportScoreScanTest {
             if (field.width != 60 || field.height != 30) return EngineAnswers.refused(EngineUnknownReason.CropSize)
             if (reason != null) return EngineScore.unknown(EngineUnknownReason.Unavailable, reason)
             val id = (0 until 1000).first { FieldPattern.of(it).grayPixels().contentEquals(pixels) }
+            reader.record(id)
             return score(id).also { onReturned(reads.size) }
         }
     }
-
-    private fun kotlinScore(id: Int) = SupportScores(classScore = 50 + id, display = SupportScoreDisplay.Ordinary)
 
     private fun rustScore(id: Int) = EngineScore(
         classScore = EngineField.Value(50 + id),
@@ -421,15 +417,14 @@ class SupportScoreScanTest {
         val server: GameServer = GameServer.Kr,
         var free: Long = Long.MAX_VALUE,
         val maxScreens: Int = SupportScoreScanner.MAX_SCREENS,
-        kotlin: (Int) -> SupportScores = ::kotlinScore,
         rust: (Int) -> EngineScore = ::rustScore,
         pitch: Int = 400,
         dirName: String = ScoreScanLog.ROOT,
     ) {
         val world = World(total, perScreen, guestOnly, pitch)
         val time = TestTimeSource()
-        val reader = Reader(world, time, kotlin)
-        val engine = Engine(world, rust)
+        val reader = Reader(world, time)
+        val engine = Engine(world, reader, rust)
         val root = File(dir, dirName)
         val native = Native(world, time) { root.listFiles()?.singleOrNull()?.resolve(ScoreScanLog.LINES) }
         var storage: ScoreScanStorage = DirectoryScoreScanStorage(root) { free }
@@ -440,7 +435,6 @@ class SupportScoreScanTest {
         fun run(): ScoreScanResult = SupportScoreScanner(
             screen = world.screen,
             frames = world.frames,
-            reader = reader,
             engine = engine,
             storage = storage,
             device = device,
@@ -479,20 +473,19 @@ class SupportScoreScanTest {
         }
     }
 
-    private fun npAttempt(path: String, engine: Int?, tesseract: Int?) = NpScanAttempt(
+    private fun npAttempt(path: String, engine: Int?) = NpScanAttempt(
         path = path,
         crop = byteArrayOf(1, 2, path.length.toByte()),
         engineLevel = engine,
-        tesseractLevel = tesseract,
         json = linkedMapOf<String, Any?>("path" to path),
     )
 
-    private fun npRead(engine: Int?, tesseract: Int?, level: Int? = engine ?: tesseract) = NpLevelScanRead(
+    private fun npRead(engine: Int?) = NpLevelScanRead(
         found = true,
         stopped = null,
-        attempts = listOf(npAttempt("fast", engine, tesseract)),
-        level = level,
-        answeredBy = if (level == null) "none" else if (engine == level) "engine" else "kotlin",
+        attempts = listOf(npAttempt("fast", engine)),
+        level = engine,
+        answeredBy = if (engine == null) "none" else "engine",
         elapsedMs = 12,
     )
 
@@ -539,10 +532,7 @@ class SupportScoreScanTest {
         every { api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
         every { with(api) { any<Region>().getPattern(any()) } } answers { FieldPattern.of(firstArg<Region>().y) }
         val world = World(total = 2)
-        val engine = Engine(world) { rustScore(it) }
-        val reader = object : ISupportScoreReader {
-            override fun read(bounds: SupportBounds, checkClass: Boolean, checkGrand: Boolean, screen: Int, row: Int) = SupportScores()
-        }
+        val engine = Engine(world, Reader(world, TestTimeSource(), needsSnap = false)) { rustScore(it) }
         val transformer = mockk<Transformer>()
         every { transformer.toImage(any()) } answers { firstArg<Region>() * 0.5 }
         val native = object : ScoreScanNativeFrames {
@@ -553,7 +543,7 @@ class SupportScoreScanTest {
             }
         }
         val result = SupportScoreScanner(
-            world.screen, ApiScoreScanFrames(api, finder, transformer), reader, engine,
+            world.screen, ApiScoreScanFrames(api, finder, transformer), engine,
             DirectoryScoreScanStorage(File(dir, "api")) { Long.MAX_VALUE },
             ScoreScanDevice("v", "m", "a"), world.exitManager, GameServer.Kr, native,
         ).run()
@@ -570,7 +560,7 @@ class SupportScoreScanTest {
     }
 
     @Test
-    fun `both readers read each row once on the snapshot of its screen`() {
+    fun `the engine reads each row once on the snapshot of its screen`() {
         val scan = Scan(total = 5)
         val result = scan.run()
 
@@ -591,11 +581,16 @@ class SupportScoreScanTest {
     }
 
     @Test
-    fun `Grand is read where the server shows it`() {
-        val kr = Scan(total = 1).also { it.run() }
-        assertThat(kr.reader.calls.map { it.second }).containsExactly(false)
-        val jp = Scan(total = 1, server = GameServer.Jp.Original).also { it.run() }
-        assertThat(jp.reader.calls.map { it.second }).containsExactly(true)
+    fun `the engine's Grand answer is logged on every server, also where the server does not show Grand`() {
+        for (server in listOf(GameServer.Kr, GameServer.Jp.Original)) {
+            val scan = Scan(total = 1, server = server, rust = { EngineAnswers.compound(62, 16) })
+            val result = scan.run()
+            val rust = scan.lines(result).single().obj("rust")
+            assertThat(rust.str("classScore")).isEqualTo("62")
+            assertThat(rust.str("grandScore")).isEqualTo("16")
+            assertThat(scan.summary(result).obj("counts").int("grandRead")).isEqualTo(1)
+            assertThat(scan.summary(result).obj("counts").int("rustGrand16")).isEqualTo(1)
+        }
     }
 
     private fun assertNotStarted(scan: Scan, result: ScoreScanResult, reason: ScoreScanEndReason) {
@@ -933,7 +928,6 @@ class SupportScoreScanTest {
         val scan = Scan(
             total = 2,
             server = GameServer.Jp.Original,
-            kotlin = { id -> if (id == 0) SupportScores(62, 16, SupportScoreDisplay.Compound) else SupportScores() },
             rust = { id ->
                 if (id == 0) EngineScore(
                     EngineField.Value(62), EngineField.Value(16), EngineDisplay.Compound, "+62/+16", 0.98f, 0.91f,
@@ -951,17 +945,13 @@ class SupportScoreScanTest {
 
         fun json(text: String): JsonElement = Json.parseToJsonElement(text)
         assertThat(lines[0]).isEqualTo(json("""
-            {"schema":3,"kind":"row","time":1790000000010,"server":"Jp","screen":0,"row":0,
+            {"schema":4,"kind":"row","time":1790000000010,"server":"Jp","screen":0,"row":0,
              "bounds":{"x":76,"y":200,"w":2356,"h":428},"crop":"crops/s000-r0.png","cropSha256":"${ScoreScanLog.sha256(crop0)}",
-             "kotlin":{"classScore":62,"grandScore":16,"display":"compound","checkGrand":true,"micros":1500},
              "rust":{"status":"read","classScore":62,"grandScore":16,"display":"compound","classReason":null,"grandReason":null,
-                     "confidence":0.98,"minCharConfidence":0.91,"signCorrected":false,"text":"+62/+16","detail":null,"micros":3500,"callMicros":5000},
-             "agree":true}
+                     "confidence":0.98,"minCharConfidence":0.91,"signCorrected":false,"text":"+62/+16","detail":null,"micros":3500,"callMicros":5000}}
         """))
-        assertThat(lines[1].obj("kotlin")).isEqualTo(json("""{"classScore":null,"grandScore":null,"display":"unknown","checkGrand":true,"micros":1500}"""))
         assertThat(lines[1].obj("rust").str("grandReason")).isEqualTo("not_shown")
         assertThat(lines[1].obj("rust").str("classScore")).isEqualTo("41")
-        assertThat(lines[1].str("agree")).isEqualTo("false")
         assertThat(lines[1].str("crop")).isEqualTo("crops/s000-r1.png")
 
         val natives = scan.nativeLines(result)
@@ -975,14 +965,14 @@ class SupportScoreScanTest {
         fun withoutMatch(line: JsonObject) =
             JsonObject(line + ("native" to JsonObject(line.obj("native") - "match")) + ("frameCheck" to JsonObject(line.obj("frameCheck") - "match" - "best")))
         assertThat(withoutMatch(natives[0])).isEqualTo(json("""
-            {"schema":3,"kind":"native","time":1790000000030,"server":"Jp","screen":0,"row":0,"cropSha256":"${ScoreScanLog.sha256(crop0)}",
+            {"schema":4,"kind":"native","time":1790000000030,"server":"Jp","screen":0,"row":0,"cropSha256":"${ScoreScanLog.sha256(crop0)}",
              "native":{"crop":"native/s000-r0.png","cropSha256":"${ScoreScanLog.sha256(native0)}","frame":{"w":2560,"h":1440},
                        "scale":{"x":2.0,"y":2.0},"region":{"x":1996,"y":160,"w":200,"h":140},"field":{"x":40,"y":40,"w":120,"h":60},
                        "clamped":[],"captureMicros":30000,"fieldOffset":0},
              "reason":null,"detail":null,"captureMicros":30000,"postNativeLooks":1,"frameCheck":{"offset":0},"nativeFrames":1}
         """))
         assertThat(withoutMatch(natives[1])).isEqualTo(json("""
-            {"schema":3,"kind":"native","time":1790000000040,"server":"Jp","screen":0,"row":1,"cropSha256":"${ScoreScanLog.sha256(crop1)}",
+            {"schema":4,"kind":"native","time":1790000000040,"server":"Jp","screen":0,"row":1,"cropSha256":"${ScoreScanLog.sha256(crop1)}",
              "native":{"crop":"native/s000-r1.png","cropSha256":"${ScoreScanLog.sha256(native1)}","frame":{"w":2560,"h":1440},
                        "scale":{"x":2.0,"y":2.0},"region":{"x":1996,"y":560,"w":200,"h":140},"field":{"x":40,"y":40,"w":120,"h":60},
                        "clamped":[],"captureMicros":30000,"fieldOffset":0},
@@ -1003,13 +993,11 @@ class SupportScoreScanTest {
              "postNativeLooks":{"screens":1,"moreThanOne":0,"max":1}}
         """))
         assertThat(JsonObject(summary - "native")).isEqualTo(json("""
-            {"schema":3,"appVersion":"1.9.0-beta.1-rust.1","deviceModel":"Test Phone","androidVersion":"15 (API 35)",
+            {"schema":4,"appVersion":"1.9.0-beta.1-rust.1","deviceModel":"Test Phone","androidVersion":"15 (API 35)",
              "server":"Jp","folder":"support-score-scan/${result.folder}","startTime":1790000000000,"endTime":1790000000050,
              "endReason":"bottom","detail":null,"screens":1,"rows":2,
-             "counts":{"agree":1,"differ":1,"kotlinOnly":0,"rustOnly":1,"bothUnknown":0,"notAsked":0,
-                       "kotlinClass62":1,"rustClass62":1,"kotlinGrand16":1,"rustGrand16":1},
+             "counts":{"read":2,"unknown":0,"notAsked":0,"classRead":2,"grandRead":1,"rustClass62":1,"rustGrand16":1},
              "engineLoadMicros":420000,
-             "kotlinMicros":{"count":2,"median":1500,"max":1500},
              "rustMicros":{"count":2,"median":3500,"max":4500},
              "engineUnavailableReason":null}
         """))
@@ -1017,11 +1005,11 @@ class SupportScoreScanTest {
     }
 
     @Test
-    fun `a field under the bottom band is read by the Kotlin reader only and logged as not asked`() {
+    fun `a field under the bottom band is saved as a crop and logged as not asked`() {
         // Rows at 200, 630 and 1060: the third is a whole 60x30 field under the band.
         val scan = Scan(total = 3, pitch = 430)
         val result = scan.run()
-        assertThat(scan.reader.calls.map { it.first }).containsExactly(0, 1, 2)
+        assertThat(scan.reader.calls.map { it.first }).containsExactly(0, 1)
         assertThat(scan.engine.reads.size).isEqualTo(2)
         val lines = scan.lines(result)
         assertThat(lines.map { it.obj("bounds").int("y") }).containsExactly(200, 630, 1060)
@@ -1029,16 +1017,12 @@ class SupportScoreScanTest {
             {"status":"not_asked","classScore":null,"grandScore":null,"display":"unknown","classReason":"bottom_band",
              "grandReason":"bottom_band","confidence":null,"minCharConfidence":null,"signCorrected":false,"text":"","detail":null,"micros":null,"callMicros":null}
         """))
-        assertThat(lines[2].getValue("agree")).isEqualTo(JsonNull)
-        assertThat(lines[2].obj("kotlin").int("classScore")).isEqualTo(52)
         assertThat(lines[1].obj("rust").str("status")).isEqualTo("read")
         assertThat(File(scan.folder(result), lines[2].str("crop")).isFile).isTrue()
-        assertThat(listOf(result.rows, result.agree, result.differ)).containsExactly(3, 2, 0)
+        assertThat(listOf(result.rows, result.read, result.unknown)).containsExactly(3, 2, 0)
         val counts = scan.summary(result).obj("counts")
-        assertThat(listOf("agree", "differ", "notAsked", "kotlinOnly", "bothUnknown", "kotlinClass62").map { counts.int(it) })
-            .containsExactly(2, 0, 1, 0, 0, 0)
+        assertThat(listOf("read", "unknown", "notAsked").map { counts.int(it) }).containsExactly(2, 0, 1)
         assertThat(scan.summary(result).obj("rustMicros").int("count")).isEqualTo(2)
-        assertThat(scan.summary(result).obj("kotlinMicros").int("count")).isEqualTo(3)
     }
 
     @Test
@@ -1057,11 +1041,10 @@ class SupportScoreScanTest {
     }
 
     @Test
-    fun `at the band's boundary the scan asks the engine at 1056 and not at 1058, and a not-asked row still counts for the Kotlin reader`() {
-        // JP rows at 200, 628 and 1056 or 1058; the third shows +62/+16, which the Kotlin reader reads there.
+    fun `at the band's boundary the scan asks the engine at 1056 and not at 1058, and the not-asked row keeps its crop`() {
+        // JP rows at 200, 628 and 1056 or 1058; the third shows +62/+16.
         fun scan(pitch: Int) = Scan(
             total = 3, pitch = pitch, server = GameServer.Jp.Original,
-            kotlin = { id -> if (id == 2) SupportScores(62, 16, SupportScoreDisplay.Compound) else kotlinScore(id) },
             rust = { id -> if (id == 2) EngineAnswers.compound(62, 16) else rustScore(id) },
         )
         val asked = scan(428)
@@ -1076,14 +1059,14 @@ class SupportScoreScanTest {
         assertThat(skipped.engine.reads.size).isEqualTo(2)
         assertThat(skipped.lines(result)[2].obj("rust").str("status")).isEqualTo("not_asked")
         val counts = skipped.summary(result).obj("counts")
-        assertThat(listOf("notAsked", "kotlinClass62", "kotlinGrand16", "rustClass62", "rustGrand16", "agree", "differ").map { counts.int(it) })
-            .containsExactly(1, 1, 1, 0, 0, 2, 0)
-        assertThat(skipped.summary(result).obj("kotlinMicros").int("count")).isEqualTo(3)
+        assertThat(listOf("notAsked", "rustClass62", "rustGrand16", "read", "unknown").map { counts.int(it) })
+            .containsExactly(1, 0, 0, 2, 0)
+        assertThat(File(skipped.folder(result), skipped.lines(result)[2].str("crop")).isFile).isTrue()
     }
 
-    private fun record(kotlin: SupportScores, rust: EngineScore) = ScoreScanRecord(
+    private fun record(rust: EngineScore) = ScoreScanRecord(
         time = 1, server = "Kr", screen = 0, row = 0, bounds = SupportBounds(Region(1, 2, 3, 4)),
-        crop = "s000-r0.png", cropSha256 = "00", kotlin = kotlin, kotlinCheckGrand = false, kotlinMicros = 7, rust = rust,
+        crop = "s000-r0.png", cropSha256 = "00", rust = rust,
     )
 
     @Test
@@ -1093,7 +1076,7 @@ class SupportScoreScanTest {
             EngineField.Unknown(EngineUnknownReason.Format), EngineField.Unknown(EngineUnknownReason.Format),
             EngineDisplay.Unknown, text, Float.NaN, Float.POSITIVE_INFINITY, 1.milliseconds, 900.microseconds, detail = text,
         )
-        val line = ScoreScanLog.line(record(SupportScores(), rust))
+        val line = ScoreScanLog.line(record(rust))
         assertThat(line.contains('\n')).isFalse()
         val parsed = Json.parseToJsonElement(line).jsonObject.obj("rust")
         assertThat(parsed.str("text")).isEqualTo(text)
@@ -1108,7 +1091,7 @@ class SupportScoreScanTest {
             EngineField.Value(62), EngineField.Value(16), EngineDisplay.Compound, "+62/-16", 0.95f, 0.61f,
             1.milliseconds, 900.microseconds, signCorrected = true,
         )
-        val parsed = Json.parseToJsonElement(ScoreScanLog.line(record(SupportScores(), rust))).jsonObject.obj("rust")
+        val parsed = Json.parseToJsonElement(ScoreScanLog.line(record(rust))).jsonObject.obj("rust")
         assertThat(parsed.getValue("signCorrected")).isEqualTo(JsonPrimitive(true))
         assertThat(parsed.str("text")).isEqualTo("+62/-16")
     }
@@ -1117,7 +1100,7 @@ class SupportScoreScanTest {
     fun `an engine error is recorded with its status`() {
         val rust = EngineScore.unknown(EngineUnknownReason.EngineError, "malformed engine reply: magic 0")
         assertThat(ScoreScanLog.status(rust)).isEqualTo("engine_error")
-        val parsed = Json.parseToJsonElement(ScoreScanLog.line(record(SupportScores(), rust))).jsonObject.obj("rust")
+        val parsed = Json.parseToJsonElement(ScoreScanLog.line(record(rust))).jsonObject.obj("rust")
         assertThat(parsed.str("status")).isEqualTo("engine_error")
         assertThat(parsed.str("classReason")).isEqualTo("engine_error")
         assertThat(parsed.str("detail")).isEqualTo("malformed engine reply: magic 0")
@@ -1125,26 +1108,15 @@ class SupportScoreScanTest {
     }
 
     @Test
-    fun `the tally counts reads that only one reader or neither made`() {
+    fun `the tally counts rows the engine read and rows it left unknown`() {
         val tally = ScoreScanTally()
         val unknown = EngineScore.unknown(EngineUnknownReason.LowConfidence, null)
-        tally.add(record(SupportScores(62, display = SupportScoreDisplay.Ordinary), unknown))
-        tally.add(record(SupportScores(), unknown))
-        tally.add(record(SupportScores(), unknown))
-        tally.add(record(SupportScores(), rustScore(12)))
-        tally.add(record(SupportScores(62, display = SupportScoreDisplay.Ordinary), rustScore(12)))
-        assertThat(listOf(tally.kotlinOnly, tally.rustOnly, tally.bothUnknown, tally.agree, tally.differ))
-            .containsExactly(1, 1, 2, 3, 2)
-        assertThat(listOf(tally.kotlinClass62, tally.rustClass62)).containsExactly(2, 2)
-    }
-
-    @Test
-    fun `agreement treats an unknown as equal only to an unknown`() {
-        val unknownRust = EngineScore.unknown(EngineUnknownReason.LowConfidence, null)
-        assertThat(ScoreScanLog.agree(SupportScores(), unknownRust)).isTrue()
-        assertThat(ScoreScanLog.agree(SupportScores(0, display = SupportScoreDisplay.Unknown), unknownRust)).isFalse()
-        assertThat(ScoreScanLog.agree(SupportScores(62, display = SupportScoreDisplay.Ordinary), rustScore(12))).isTrue()
-        assertThat(ScoreScanLog.agree(SupportScores(62, display = SupportScoreDisplay.Compound), rustScore(12))).isFalse()
+        tally.add(record(unknown))
+        tally.add(record(unknown))
+        tally.add(record(rustScore(12)))
+        tally.add(record(EngineAnswers.compound(62, 16)))
+        assertThat(listOf(tally.read, tally.unknown, tally.classRead, tally.grandRead)).containsExactly(2, 2, 2, 1)
+        assertThat(listOf(tally.rustClass62, tally.rustGrand16)).containsExactly(2, 1)
     }
 
     @Test
@@ -1379,7 +1351,7 @@ class SupportScoreScanTest {
     @Test
     fun `a native line with cut sides and no match, field by field`() {
         val expected = Json.parseToJsonElement("""
-            {"schema":3,"kind":"native","time":5,"server":"Kr","screen":1,"row":2,"cropSha256":"aa",
+            {"schema":4,"kind":"native","time":5,"server":"Kr","screen":1,"row":2,"cropSha256":"aa",
              "native":{"crop":"native/s001-r2.png","cropSha256":"bb","frame":{"w":2560,"h":1440},"scale":{"x":2.0,"y":2.0},
                        "region":{"x":0,"y":0,"w":170,"h":110},"field":{"x":10,"y":10,"w":120,"h":60},
                        "clamped":["left","top"],"match":null,"captureMicros":9,"fieldOffset":-2},
@@ -2046,7 +2018,7 @@ class SupportScoreScanTest {
     @Test
     fun `each row gets an NP part beside its score part with its crops, on the snapshot of its score read`() {
         val scan = Scan(total = 3)
-        val np = FakeNp(scan.world) { id -> npRead(engine = 1 + id, tesseract = 1 + id) }
+        val np = FakeNp(scan.world) { id -> npRead(1 + id) }
         scan.np = np
         val result = scan.run()
 
@@ -2060,7 +2032,7 @@ class SupportScoreScanTest {
             assertThat(row.str("scoreCrop")).isEqualTo("crops/s000-r$id.png")
             assertThat(row.str("level")).isEqualTo((1 + id).toString())
             assertThat(row.str("answeredBy")).isEqualTo("engine")
-            assertThat(row.str("agreement")).isEqualTo("agree")
+            assertThat(row.str("engineLevel")).isEqualTo((1 + id).toString())
             val attempt = (row.getValue("attempts") as kotlinx.serialization.json.JsonArray).single().jsonObject
             assertThat(attempt.str("crop")).isEqualTo("np/s000-r$id-fast.png")
             assertThat(File(scan.folder(result), attempt.str("crop")).readBytes().toList()).isEqualTo(listOf<Byte>(1, 2, 4))
@@ -2072,7 +2044,7 @@ class SupportScoreScanTest {
     fun `the score part is the same with and without the NP part`() {
         val without = Scan(total = 5)
         val withNp = Scan(total = 5, dirName = "with")
-        withNp.np = FakeNp(withNp.world) { npRead(2, 2) }
+        withNp.np = FakeNp(withNp.world) { npRead(2) }
         val a = without.run()
         val b = withNp.run()
 
@@ -2084,7 +2056,7 @@ class SupportScoreScanTest {
         assertThat(cropsWith.map { it.name }).isEqualTo(cropsWithout.map { it.name })
         for ((x, y) in cropsWith.zip(cropsWithout)) assertThat(x.readBytes().contentEquals(y.readBytes())).isTrue()
         assertThat(b.rows).isEqualTo(a.rows)
-        assertThat(b.agree).isEqualTo(a.agree)
+        assertThat(b.read).isEqualTo(a.read)
         assertThat(withNp.world.gestures).isEqualTo(without.world.gestures)
         assertThat(File(without.folder(a), ScoreScanLog.NP).exists()).isFalse()
         assertThat(File(without.folder(a), ScoreScanLog.NP_SUMMARY).exists()).isFalse()
@@ -2092,17 +2064,17 @@ class SupportScoreScanTest {
     }
 
     @Test
-    fun `the NP summary counts found, who answered and the agreement classes, and the result carries them`() {
+    fun `the NP summary counts found and who answered, and the result carries them`() {
         val scan = Scan(total = 7)
         // Rows 2 and 4 are on two screens, so they are read twice.
         val reads = listOf(
-            npRead(3, 3),
-            npRead(3, 4),
-            npRead(5, null),
-            npRead(null, 2),
-            npRead(null, null, level = null),
+            npRead(3),
+            npRead(3),
+            npRead(5),
+            npRead(null),
+            npRead(null),
             npNotFound,
-            npRead(1, 1),
+            npRead(1),
         )
         scan.np = FakeNp(scan.world) { reads[it] }
         val result = scan.run()
@@ -2112,19 +2084,13 @@ class SupportScoreScanTest {
         assertThat(counts.found).isEqualTo(8)
         assertThat(counts.notFound).isEqualTo(1)
         assertThat(counts.engineAnswered).isEqualTo(5)
-        assertThat(counts.tesseractAnswered).isEqualTo(1)
-        assertThat(counts.noAnswer).isEqualTo(3)
-        assertThat(counts.agree).isEqualTo(2)
-        assertThat(counts.disagree).isEqualTo(1)
-        assertThat(counts.engineOnly).isEqualTo(2)
-        assertThat(counts.tesseractOnly).isEqualTo(1)
-        assertThat(counts.neither).isEqualTo(3)
+        assertThat(counts.noAnswer).isEqualTo(4)
         assertThat(counts.errors).isEqualTo(0)
 
         val summary = scan.npSummary(result)
         assertThat(summary.int("rows")).isEqualTo(9)
         assertThat(summary.int("notFound")).isEqualTo(1)
-        assertThat(summary.obj("agreement").int("disagree")).isEqualTo(1)
+        assertThat(summary.obj("answeredBy").int("none")).isEqualTo(4)
         assertThat(summary.obj("answeredBy").int("engine")).isEqualTo(5)
         assertThat(summary.str("endReason")).isEqualTo("bottom")
         val missing = scan.npRow(result, 2, 1)
@@ -2136,7 +2102,7 @@ class SupportScoreScanTest {
     @Test
     fun `an NP read that throws is that row error, and the score part and the scan go on`() {
         val scan = Scan(total = 3)
-        scan.np = FakeNp(scan.world) { npRead(2, 2) }.also { it.failAt = 1 }
+        scan.np = FakeNp(scan.world) { npRead(2) }.also { it.failAt = 1 }
         val result = scan.run()
 
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.Bottom)
@@ -2146,14 +2112,14 @@ class SupportScoreScanTest {
         assertThat(result.np!!.rows).isEqualTo(3)
         val failed = scan.npRow(result, 0, 1)
         assertThat(failed.str("error")).isEqualTo("java.lang.IllegalStateException: np boom")
-        assertThat(failed.str("agreement")).isEqualTo("null")
+        assertThat(failed.str("engineLevel")).isEqualTo("null")
         assertThat(scan.npRow(result, 0, 2).str("error")).isEqualTo("null")
     }
 
     @Test
     fun `a stop during an NP read ends the scan as the user stop`() {
         val scan = Scan(total = 3)
-        scan.np = FakeNp(scan.world) { npRead(2, 2) }.also { it.stopAt = 1 }
+        scan.np = FakeNp(scan.world) { npRead(2) }.also { it.stopAt = 1 }
         val result = scan.run()
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.UserStopped)
         assertThat(result.np!!.errors).isEqualTo(0)
@@ -2162,7 +2128,7 @@ class SupportScoreScanTest {
     @Test
     fun `the NP part adds no gesture beyond the scrolls`() {
         val scan = Scan(total = 7)
-        scan.np = FakeNp(scan.world) { npRead(2, 2) }
+        scan.np = FakeNp(scan.world) { npRead(2) }
         scan.run()
         assertThat(scan.world.gestures.toSet()).isEqualTo(setOf("scrollDown"))
     }
@@ -2170,7 +2136,7 @@ class SupportScoreScanTest {
     @Test
     fun `each NP record carries the time of its score row`() {
         val scan = Scan(total = 3)
-        scan.np = FakeNp(scan.world) { npRead(2, 2) }
+        scan.np = FakeNp(scan.world) { npRead(2) }
         val result = scan.run()
         val scoreTimes = scan.lines(result).map { it.str("time") }
         assertThat(scoreTimes.size).isEqualTo(3)
@@ -2189,7 +2155,7 @@ class SupportScoreScanTest {
     fun `a failing NP write is counted and leaves the score files and the result as without the NP part`() {
         val without = Scan(total = 5)
         val failing = Scan(total = 5, dirName = "failing")
-        failing.np = FakeNp(failing.world) { npRead(2, 2) }
+        failing.np = FakeNp(failing.world) { npRead(2) }
         failing.failNpWrites { java.io.IOException("disk full") }
         val a = without.run()
         val b = failing.run()
@@ -2210,7 +2176,7 @@ class SupportScoreScanTest {
     @Test
     fun `a stop raised in an NP write still stops the scan`() {
         val scan = Scan(total = 3)
-        scan.np = FakeNp(scan.world) { npRead(2, 2) }
+        scan.np = FakeNp(scan.world) { npRead(2) }
         scan.failNpWrites(summary = false) { io.github.lib_automata.ScriptAbortException() }
         val result = scan.run()
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.UserStopped)

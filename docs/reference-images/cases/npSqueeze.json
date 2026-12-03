@@ -26,7 +26,6 @@
       168,
       10
      ],
-     "readRequired": true,
      "prefixWidth720": 38,
      "engineRequired": true
     }
@@ -54,7 +53,6 @@
       150,
       10
      ],
-     "readRequired": true,
      "prefixWidth720": 34,
      "engineRequired": true
     }
@@ -82,7 +80,6 @@
       133,
       10
      ],
-     "readRequired": true,
      "prefixWidth720": 30,
      "engineRequired": true
     }
@@ -110,7 +107,6 @@
       115,
       10
      ],
-     "readRequired": false,
      "prefixWidth720": 26,
      "engineRequired": true
     }
@@ -138,7 +134,6 @@
       97,
       10
      ],
-     "readRequired": false,
      "prefixWidth720": 22,
      "engineRequired": true
     }
@@ -166,7 +161,6 @@
       84,
       10
      ],
-     "readRequired": false,
      "prefixWidth720": 19,
      "engineRequired": true
     }
@@ -194,7 +188,6 @@
       302,
       23
      ],
-     "readRequired": true,
      "prefixWidth720": 38,
      "engineRequired": true
     }
@@ -222,7 +215,6 @@
       270,
       23
      ],
-     "readRequired": true,
      "prefixWidth720": 34,
      "engineRequired": true
     }
@@ -250,7 +242,6 @@
       238,
       23
      ],
-     "readRequired": true,
      "prefixWidth720": 30,
      "engineRequired": true
     }
@@ -278,7 +269,6 @@
       207,
       23
      ],
-     "readRequired": false,
      "prefixWidth720": 26,
      "engineRequired": true
     }
@@ -306,7 +296,6 @@
       175,
       23
      ],
-     "readRequired": false,
      "prefixWidth720": 22,
      "engineRequired": true
     }
@@ -334,7 +323,6 @@
       151,
       23
      ],
-     "readRequired": false,
      "prefixWidth720": 19,
      "engineRequired": true
     }
@@ -362,7 +350,6 @@
       326,
       24
      ],
-     "readRequired": true,
      "prefixWidth720": 38,
      "engineRequired": true
     }
@@ -390,7 +377,6 @@
       292,
       24
      ],
-     "readRequired": false,
      "prefixWidth720": 34,
      "engineRequired": true
     }
@@ -418,7 +404,6 @@
       257,
       24
      ],
-     "readRequired": false,
      "prefixWidth720": 30,
      "engineRequired": true
     }
@@ -446,7 +431,6 @@
       223,
       24
      ],
-     "readRequired": false,
      "prefixWidth720": 26,
      "engineRequired": true
     }
@@ -474,7 +458,6 @@
       189,
       24
      ],
-     "readRequired": false,
      "prefixWidth720": 22,
      "engineRequired": true
     }
@@ -502,7 +485,6 @@
       163,
       24
      ],
-     "readRequired": false,
      "prefixWidth720": 19,
      "engineRequired": true
     }
@@ -530,7 +512,6 @@
       236,
       9
      ],
-     "readRequired": true,
      "prefixWidth720": 38,
      "engineRequired": true
     }
@@ -558,7 +539,6 @@
       211,
       9
      ],
-     "readRequired": true,
      "prefixWidth720": 34,
      "engineRequired": true
     }
@@ -586,7 +566,6 @@
       186,
       9
      ],
-     "readRequired": true,
      "prefixWidth720": 30,
      "engineRequired": true
     }
@@ -614,7 +593,6 @@
       161,
       9
      ],
-     "readRequired": true,
      "prefixWidth720": 26,
      "engineRequired": true
     }
@@ -642,7 +620,6 @@
       137,
       9
      ],
-     "readRequired": false,
      "prefixWidth720": 22,
      "engineRequired": true
     }
@@ -670,7 +647,6 @@
       118,
       9
      ],
-     "readRequired": false,
      "prefixWidth720": 19,
      "engineRequired": true
     }
@@ -698,7 +674,6 @@
       215,
       20
      ],
-     "readRequired": true,
      "prefixWidth720": 31,
      "engineRequired": true
     }
@@ -726,7 +701,6 @@
       187,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 27,
      "engineRequired": true
     }
@@ -754,7 +728,6 @@
       160,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 23,
      "engineRequired": true
     }
@@ -782,7 +755,6 @@
       132,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 19,
      "engineRequired": true
     }
@@ -810,7 +782,6 @@
       111,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 16,
      "engineRequired": true
     }
@@ -838,7 +809,6 @@
       314,
       20
      ],
-     "readRequired": true,
      "prefixWidth720": 31,
      "engineRequired": true
     }
@@ -866,7 +836,6 @@
       273,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 27,
      "engineRequired": true
     }
@@ -894,7 +863,6 @@
       233,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 23,
      "engineRequired": true
     }
@@ -922,7 +890,6 @@
       192,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 19,
      "engineRequired": true
     }
@@ -950,7 +917,6 @@
       162,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 16,
      "engineRequired": true
     }
@@ -978,7 +944,6 @@
       109,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 31,
      "engineRequired": true
     }
@@ -1006,7 +971,6 @@
       95,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 27,
      "engineRequired": true
     }
@@ -1034,7 +998,6 @@
       81,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 23,
      "engineRequired": true
     }
@@ -1062,7 +1025,6 @@
       67,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 19,
      "engineRequired": true
     }
@@ -1090,7 +1052,6 @@
       56,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 16,
      "engineRequired": true
     }
@@ -1118,7 +1079,6 @@
       254,
       20
      ],
-     "readRequired": true,
      "prefixWidth720": 31,
      "engineRequired": true
     }
@@ -1146,7 +1106,6 @@
       221,
       20
      ],
-     "readRequired": true,
      "prefixWidth720": 27,
      "engineRequired": true
     }
@@ -1174,7 +1133,6 @@
       188,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 23,
      "engineRequired": true
     }
@@ -1202,7 +1160,6 @@
       156,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 19,
      "engineRequired": true
     }
@@ -1230,7 +1187,6 @@
       131,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 16,
      "engineRequired": true
     }
@@ -1258,7 +1214,6 @@
       394,
       23
      ],
-     "readRequired": true,
      "prefixWidth720": 36,
      "engineRequired": true
     }
@@ -1286,7 +1241,6 @@
       408,
       24
      ],
-     "readRequired": false,
      "prefixWidth720": 26,
      "engineRequired": true
     }
@@ -1314,7 +1268,6 @@
       366,
       20
      ],
-     "readRequired": false,
      "prefixWidth720": 27,
      "engineRequired": true
     }
@@ -1342,7 +1295,6 @@
       408,
       9
      ],
-     "readRequired": false,
      "prefixWidth720": 26,
      "engineRequired": true
     }
@@ -1370,7 +1322,6 @@
       394,
       23
      ],
-     "readRequired": true,
      "prefixWidth720": 36,
      "engineRequired": true
     }
@@ -1398,7 +1349,6 @@
       411,
       10
      ],
-     "readRequired": false,
      "prefixWidth720": 24,
      "engineRequired": true
     }
@@ -1426,7 +1376,6 @@
       400,
       10
      ],
-     "readRequired": false,
      "prefixWidth720": 31,
      "engineRequired": true
     }
@@ -1454,7 +1403,6 @@
       406,
       23
      ],
-     "readRequired": false,
      "prefixWidth720": 28,
      "engineRequired": true
     }

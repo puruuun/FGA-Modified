@@ -139,7 +139,7 @@ private fun File.usableSpaceOfExistingParent(): Long {
 }
 
 /**
- * One row as both readers saw it. [rust] is null exactly when the scan did not give the field to the
+ * One row as the engine saw it. [rust] is null exactly when the scan did not give the field to the
  * engine, and [notAsked] then says why.
  */
 data class ScoreScanRecord(
@@ -150,18 +150,12 @@ data class ScoreScanRecord(
     val bounds: SupportBounds,
     val crop: String,
     val cropSha256: String,
-    val kotlin: SupportScores,
-    val kotlinCheckGrand: Boolean,
-    val kotlinMicros: Long,
     val rust: EngineScore?,
     val notAsked: EngineFieldRefusal? = null,
 ) {
     init {
         require((rust == null) == (notAsked != null)) { "a row has an engine answer or a reason it has none" }
     }
-
-    /** Null when the engine was not asked: there is nothing to compare. */
-    val agree: Boolean? get() = rust?.let { ScoreScanLog.agree(kotlin, it) }
 }
 
 /**
@@ -198,8 +192,10 @@ data class ScoreScanResult(
     val folder: String?,
     val screens: Int,
     val rows: Int,
-    val agree: Int,
-    val differ: Int,
+    /** Rows the engine gave a class or Grand value. */
+    val read: Int,
+    /** Rows the engine was asked and gave no value (see `rust.classReason`, `rust.grandReason`). */
+    val unknown: Int,
     /**
      * The engine's unavailableReason for an [ScoreScanEndReason.EngineUnavailable] end, what the capture
      * said for a [ScoreScanEndReason.NativeRestoreFailed] end, what the last look measured for a
@@ -217,13 +213,7 @@ data class ScoreScanNpCounts(
     val found: Int = 0,
     val notFound: Int = 0,
     val engineAnswered: Int = 0,
-    val tesseractAnswered: Int = 0,
     val noAnswer: Int = 0,
-    val agree: Int = 0,
-    val disagree: Int = 0,
-    val engineOnly: Int = 0,
-    val tesseractOnly: Int = 0,
-    val neither: Int = 0,
     /** Rows whose NP read threw; their score part is unaffected. */
     val errors: Int = 0,
     /** NP file writes that failed (a row's crops and JSON, or `np-summary.json`); the score files are unaffected. */
@@ -241,19 +231,12 @@ class ScoreScanNpTally {
     fun add(read: NpLevelScanRead) {
         val c = counts
         elapsedMs += read.elapsedMs
-        val agreement = read.agreement
         counts = c.copy(
             rows = c.rows + 1,
             found = c.found + if (read.found) 1 else 0,
             notFound = c.notFound + if (read.found) 0 else 1,
             engineAnswered = c.engineAnswered + if (read.answeredBy == "engine") 1 else 0,
-            tesseractAnswered = c.tesseractAnswered + if (read.answeredBy == "kotlin") 1 else 0,
             noAnswer = c.noAnswer + if (read.answeredBy == "none") 1 else 0,
-            agree = c.agree + if (agreement == NpAgreement.Agree) 1 else 0,
-            disagree = c.disagree + if (agreement == NpAgreement.Disagree) 1 else 0,
-            engineOnly = c.engineOnly + if (agreement == NpAgreement.EngineOnly) 1 else 0,
-            tesseractOnly = c.tesseractOnly + if (agreement == NpAgreement.TesseractOnly) 1 else 0,
-            neither = c.neither + if (agreement == NpAgreement.Neither) 1 else 0,
         )
     }
 
@@ -281,39 +264,27 @@ data class ScoreScanNpRecord(
 /** The counts of summary.json. Holds two lists of at most one time per row read, bounded by the screen limit. */
 class ScoreScanTally {
     var rows = 0; private set
-    var agree = 0; private set
-    var differ = 0; private set
-    var kotlinOnly = 0; private set
-    var rustOnly = 0; private set
-    var bothUnknown = 0; private set
+    var read = 0; private set
+    var unknown = 0; private set
 
-    /** Rows the engine was not given (issue #657); they are in neither [agree] nor [differ]. */
+    /** Rows the engine was not given (issue #657); they are in neither [read] nor [unknown]. */
     var notAsked = 0; private set
-    var kotlinClass62 = 0; private set
+    var classRead = 0; private set
+    var grandRead = 0; private set
     var rustClass62 = 0; private set
-    var kotlinGrand16 = 0; private set
     var rustGrand16 = 0; private set
-    val kotlinMicros = mutableListOf<Long>()
     val rustMicros = mutableListOf<Long>()
 
     fun add(record: ScoreScanRecord) {
         rows++
-        if (record.kotlin.classScore == 62) kotlinClass62++
-        if (record.kotlin.grandScore == 16) kotlinGrand16++
-        kotlinMicros += record.kotlinMicros
         val rust = record.rust
         if (rust == null) {
             notAsked++
             return
         }
-        if (record.agree == true) agree++ else differ++
-        val kotlinRead = record.kotlin.classScore != null || record.kotlin.grandScore != null
-        val rustRead = rust.classScore.valueOrNull != null || rust.grandScore.valueOrNull != null
-        when {
-            kotlinRead && !rustRead -> kotlinOnly++
-            rustRead && !kotlinRead -> rustOnly++
-            !kotlinRead && !rustRead -> bothUnknown++
-        }
+        if (rust.classScore.valueOrNull != null) classRead++
+        if (rust.grandScore.valueOrNull != null) grandRead++
+        if (rust.classScore.valueOrNull != null || rust.grandScore.valueOrNull != null) read++ else unknown++
         if (rust.classScore.valueOrNull == 62) rustClass62++
         if (rust.grandScore.valueOrNull == 16) rustGrand16++
         rust.engineTime?.let { rustMicros += it.inWholeMicroseconds }
@@ -342,8 +313,12 @@ object ScoreScanLog {
      * (issue #657) adds the row whose field the engine was not given: `rust.status` `not_asked`,
      * `agree` null, and the summary's `counts.notAsked`. A new version because a schema 2 reader
      * may take every row's `rust` part for an engine answer and count every row as agree or differ.
+     * Schema 4 (issue #811 step 4) leaves out everything Tesseract: the row's `kotlin` object and `agree`,
+     * and the summary's `agree`, `differ`, `kotlinOnly`, `rustOnly`, `bothUnknown`, `kotlinClass62`,
+     * `kotlinGrand16` and `kotlinMicros`; the summary gains `read`, `unknown`, `classRead` and `grandRead`.
+     * The `rust` object keeps its name and fields.
      */
-    const val SCHEMA = 3
+    const val SCHEMA = 4
     const val NOT_ASKED = "not_asked"
     const val KIND_ROW = "row"
     const val KIND_NATIVE = "native"
@@ -356,7 +331,7 @@ object ScoreScanLog {
     const val NP_SUMMARY = "np-summary.json"
 
     /** Schema of `np/` and `np-summary.json`, which are separate files from the ones [SCHEMA] describes. */
-    const val NP_SCHEMA = 1
+    const val NP_SCHEMA = 2
     const val KIND_NP = "np"
 
     /** The summary's reason for an exception the scan did not expect; it is rethrown, so the owner sees the app's error dialog. */
@@ -433,12 +408,6 @@ object ScoreScanLog {
     fun SupportScoreDisplay.wireName() = name.lowercase()
     fun EngineDisplay.wireName() = name.lowercase()
 
-    /** Class, Grand and display equal; an unknown equals only an unknown, whatever its reason. */
-    fun agree(kotlin: SupportScores, rust: EngineScore) =
-        kotlin.classScore == rust.classScore.valueOrNull &&
-            kotlin.grandScore == rust.grandScore.valueOrNull &&
-            kotlin.display.wireName() == rust.display.wireName()
-
     private fun Float?.json(): Float? = this?.takeIf { it.isFinite() }
 
     fun line(record: ScoreScanRecord): String = DiagnosticJson.write(linkedMapOf(
@@ -451,13 +420,6 @@ object ScoreScanLog {
         "bounds" to record.bounds.region.let { linkedMapOf("x" to it.x, "y" to it.y, "w" to it.width, "h" to it.height) },
         "crop" to "$CROPS/${record.crop}",
         "cropSha256" to record.cropSha256,
-        "kotlin" to linkedMapOf(
-            "classScore" to record.kotlin.classScore,
-            "grandScore" to record.kotlin.grandScore,
-            "display" to record.kotlin.display.wireName(),
-            "checkGrand" to record.kotlinCheckGrand,
-            "micros" to record.kotlinMicros,
-        ),
         "rust" to record.rust.let { rust ->
             if (rust == null) return@let notAsked(record.notAsked)
             linkedMapOf(
@@ -476,7 +438,6 @@ object ScoreScanLog {
                 "callMicros" to rust.duration.inWholeMicroseconds,
             )
         },
-        "agree" to record.agree,
     ))
 
     /** The same keys as an engine answer, so a reader of the row finds every field it expects. */
@@ -592,7 +553,6 @@ object ScoreScanLog {
             LinkedHashMap(a.json).also {
                 it["crop"] = a.crop?.let { _ -> "$NP/${npCropName(record.screen, record.row, a.path)}" }
                 it["engineLevel"] = a.engineLevel
-                it["tesseractLevel"] = a.tesseractLevel
             }
         }
         return DiagnosticJson.write(linkedMapOf(
@@ -611,8 +571,6 @@ object ScoreScanLog {
             "level" to read?.level,
             "answeredBy" to (read?.answeredBy ?: "none"),
             "engineLevel" to last?.engineLevel,
-            "tesseractLevel" to last?.tesseractLevel,
-            "agreement" to read?.agreement?.wireName,
             "elapsedMs" to read?.elapsedMs,
         ))
     }
@@ -627,15 +585,7 @@ object ScoreScanLog {
             "notFound" to counts.notFound,
             "answeredBy" to linkedMapOf(
                 "engine" to counts.engineAnswered,
-                "kotlin" to counts.tesseractAnswered,
                 "none" to counts.noAnswer,
-            ),
-            "agreement" to linkedMapOf(
-                "agree" to counts.agree,
-                "disagree" to counts.disagree,
-                "engineOnly" to counts.engineOnly,
-                "tesseractOnly" to counts.tesseractOnly,
-                "neither" to counts.neither,
             ),
             "errors" to counts.errors,
             "writeErrors" to counts.writeErrors,
@@ -657,19 +607,15 @@ object ScoreScanLog {
         "screens" to s.screens,
         "rows" to s.tally.rows,
         "counts" to linkedMapOf(
-            "agree" to s.tally.agree,
-            "differ" to s.tally.differ,
-            "kotlinOnly" to s.tally.kotlinOnly,
-            "rustOnly" to s.tally.rustOnly,
-            "bothUnknown" to s.tally.bothUnknown,
+            "read" to s.tally.read,
+            "unknown" to s.tally.unknown,
             "notAsked" to s.tally.notAsked,
-            "kotlinClass62" to s.tally.kotlinClass62,
+            "classRead" to s.tally.classRead,
+            "grandRead" to s.tally.grandRead,
             "rustClass62" to s.tally.rustClass62,
-            "kotlinGrand16" to s.tally.kotlinGrand16,
             "rustGrand16" to s.tally.rustGrand16,
         ),
         "engineLoadMicros" to s.engineLoadMicros,
-        "kotlinMicros" to times(s.tally.kotlinMicros),
         "rustMicros" to times(s.tally.rustMicros),
         "engineUnavailableReason" to s.engineUnavailableReason,
         "native" to native(s.native),

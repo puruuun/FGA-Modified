@@ -78,7 +78,7 @@ class ApiScoreScanFrames(
 
     override fun rows() = boundsFinder.all()
 
-    // The same crop as the rust-engine device case and the Kotlin reader's own number region.
+    // The same crop as the rust-engine device case.
     override fun field(bounds: SupportBounds): Pattern = SupportScoreEngineField.cut(api, bounds, FIELD_TAG)
 
     // getPattern crops the snapshot at exactly this region.
@@ -105,12 +105,13 @@ class ApiScoreScanFrames(
 
 /**
  * The owner's support score scan (issue #568, the beta and rust build types only): reads every score field of
- * the support list with the Kotlin reader and the Rust engine and logs both; a field the support
- * selection would not give the engine for the bottom band ([SupportScoreEngineField.refusal]) is
- * read by the Kotlin reader only and logged as not asked. Neither answer decides
+ * the support list with the Rust engine and logs its answer, on every server and for both the class and
+ * the Grand part of the field (a Grand score the server does not show is the engine's `not_shown`); a field
+ * the support selection would not give the engine for the bottom band ([SupportScoreEngineField.refusal])
+ * is saved as a crop and logged as not asked. No answer decides
  * anything. Its only gesture is [SupportScreen.scrollDown]; it never taps, refreshes or opens
  * anything, so it cannot enter a quest or spend anything. Reading a screen's rows takes a while
- * (the Kotlin reader runs OCR several times per row), so the stop and the screen are looked at
+ * (a row's native crops and NP read), so the stop and the screen are looked at
  * again, on a new snapshot, right before every scroll.
  *
  * End of the list: the rows of a screen, by their y and the SHA-256 of their crop, equal the
@@ -127,7 +128,6 @@ class ApiScoreScanFrames(
 class SupportScoreScanner(
     private val screen: SupportScreen,
     private val frames: ScoreScanFrames,
-    private val reader: ISupportScoreReader,
     private val engine: SupportScoreEngine,
     private val storage: ScoreScanStorage,
     private val device: ScoreScanDevice,
@@ -166,7 +166,6 @@ class SupportScoreScanner(
     }
 
     private val serverName = server.serialize()
-    private val checkGrand = SupportScoreSelection.showsGrandScore(server)
     private val tally = ScoreScanTally()
     private val nativeTally = ScoreScanNativeTally()
     private val npTally = ScoreScanNpTally()
@@ -217,7 +216,7 @@ class SupportScoreScanner(
                 }
                 npTally.counts()
             }
-            return ScoreScanResult(reason, name, screens, tally.rows, tally.agree, tally.differ, detail, np)
+            return ScoreScanResult(reason, name, screens, tally.rows, tally.read, tally.unknown, detail, np)
         } catch (e: Exception) {
             runCatching { folder.writeSummary(summary(name, startTime, ScoreScanLog.ERROR, e.toString())) }
             throw e
@@ -378,13 +377,10 @@ class SupportScoreScanner(
                 exitManager.checkExitRequested()
                 if (!engine.available) return ScreenOutcome.End(engineUnavailable())
 
-                val kotlinStart = timeSource.markNow()
-                val kotlin = reader.read(rows[row], true, checkGrand, index, row)
-                val kotlinMicros = kotlinStart.elapsedNow().inWholeMicroseconds
                 val notAsked = SupportScoreEngineField.refusal(rows[row], fields[row])
                     ?.takeIf { it == EngineFieldRefusal.BottomBand }
                 val rust = if (notAsked == null) engine.read(fields[row]) else null
-                // After both reads, so a read that fails leaves neither; a failing appendLine, or a
+                // After the read, so a read that fails leaves nothing; a failing appendLine, or a
                 // process killed between the two writes, can still leave a crop without its line.
                 val crop = ScoreScanLog.cropName(index, row)
                 folder.writeCrop(crop, pngs[row])
@@ -396,9 +392,6 @@ class SupportScoreScanner(
                     bounds = rows[row],
                     crop = crop,
                     cropSha256 = keys[row].sha256,
-                    kotlin = kotlin,
-                    kotlinCheckGrand = checkGrand,
-                    kotlinMicros = kotlinMicros,
                     rust = rust,
                     notAsked = notAsked,
                 )

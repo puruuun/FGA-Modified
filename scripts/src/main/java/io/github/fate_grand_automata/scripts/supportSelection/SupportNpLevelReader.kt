@@ -12,12 +12,9 @@ import io.github.fate_grand_automata.scripts.locations.SupportNpLayout
 import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
 import io.github.fate_grand_automata.scripts.modules.failure
 import io.github.lib_automata.Match
-import io.github.lib_automata.OcrService
-import io.github.lib_automata.OcrText
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.github.lib_automata.Size
-import io.github.lib_automata.TextLineOcrOptions
 import io.github.lib_automata.dagger.ScriptScope
 import io.github.lib_automata.size
 import java.text.SimpleDateFormat
@@ -35,15 +32,11 @@ import kotlin.math.abs
  * that answers [EngineNpUnknownReason.Unavailable] or [EngineNpUnknownReason.EngineError]) ends the
  * run: [read] throws [EngineUnavailableException].
  *
- * [ocr] serves only the owner's NP level scan ([scan]), which compares Tesseract with the engine on
- * the same suffixes; the selection never runs OCR.
- *
  * With diagnostics on, each [read] writes one record under [DIAGNOSTIC_READER] (see [record]).
  */
 @ScriptScope
 class SupportNpLevelReader @Inject constructor(
     api: IFgoAutomataApi,
-    private val ocr: OcrService,
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     private val engine: SupportNpLevelEngine = NoSupportNpLevelEngine,
     private val diagnostics: IReaderDiagnostics = NoReaderDiagnostics,
@@ -53,30 +46,17 @@ class SupportNpLevelReader @Inject constructor(
         const val SUFFIX_TAG = "support_np_level"
 
         // As the support-score readers: a run records at most this many rows.
-        const val MAX_DIAGNOSTIC_CANDIDATES = SupportScoreReader.MAX_DIAGNOSTIC_CANDIDATES
+        const val MAX_DIAGNOSTIC_CANDIDATES = EngineSupportScoreReader.MAX_DIAGNOSTIC_CANDIDATES
 
         const val PREFIX_SIMILARITY = 0.80
-        const val MIN_OCR_CONFIDENCE = 75
         const val AMBIGUITY_SCORE_GAP = 0.05
         const val SAME_PREFIX_DISTANCE = 8
-        const val OCR_SCALE = 4
-        const val OCR_THRESHOLD = 100.0 / 255.0
-        const val OCR_PADDING = 12
-        val OCR_OPTIONS = TextLineOcrOptions(
-            scale = OCR_SCALE, threshold = OCR_THRESHOLD, fillOutline = true,
-            padding = OCR_PADDING, allowedCharacters = "LlvV.0123456789"
-        )
         // Recover smaller NP-name fonts and resampling differences only after the fast read fails.
         // The lower search threshold proposes a crop; it never accepts an NP level on its own: the engine reads it.
         const val RECOVERY_PREFIX_SIMILARITY = 0.75
         // KR white Lv markers have different outline sampling on the blue name panel.
         // This only proposes a suffix; the engine's read still decides.
         const val KR_RECOVERY_PREFIX_SIMILARITY = 0.72
-        const val MIN_RECOVERY_OCR_CONFIDENCE = 85
-        const val MIN_RECOVERY_AGREEMENT = 2
-        const val RECOVERY_BRIGHT_THRESHOLD = 110.0 / 255.0
-        const val RECOVERY_DARK_THRESHOLD = 80.0 / 255.0
-        const val RECOVERY_OCR_SCALE = 6
         // Uniform scales are for smaller name fonts and device resampling, not for the squeeze. The
         // squeeze measurement (960 lines) never needed them, but it holds no other screen sizes, so
         // they stay. The unscaled template is the first width of the squeeze sweep.
@@ -98,30 +78,6 @@ class SupportNpLevelReader @Inject constructor(
          */
         fun squeezedDigitWidth(templateWidth: Int, matchedWidth: Int): Int =
             (2 * SupportNpLayout.DIGIT_WIDTH * matchedWidth + templateWidth) / (2 * templateWidth)
-
-        // The Tesseract profiles, [parse] and [recoveryLevel] serve only the owner's NP level scan, which
-        // compares Tesseract with the engine; the selection reads with the engine alone (issue #811).
-        val RECOVERY_OCR_OPTIONS = listOf(
-            OCR_OPTIONS,
-            OCR_OPTIONS.copy(threshold = RECOVERY_BRIGHT_THRESHOLD),
-            OCR_OPTIONS.copy(threshold = RECOVERY_DARK_THRESHOLD),
-            OCR_OPTIONS.copy(scale = RECOVERY_OCR_SCALE)
-        )
-        private val levelText = Regex("""Lv\.?\s*([1-5])""", RegexOption.IGNORE_CASE)
-
-        fun parse(result: OcrText): Int? =
-            if (result.confidence < MIN_OCR_CONFIDENCE) null
-            else levelText.matchEntire(result.text.trim())?.groupValues?.get(1)?.toInt()
-
-        fun recoveryLevel(results: List<OcrText>): Int? {
-            // Inspect every profile, including the later ones: two agreeing reads must not
-            // hide a third confident result that names a different level.
-            val level = results.mapNotNull(::parse).distinct().singleOrNull() ?: return null
-            return level.takeIf {
-                results.count { it.confidence >= MIN_RECOVERY_OCR_CONFIDENCE && parse(it) == level } >=
-                    MIN_RECOVERY_AGREEMENT
-            }
-        }
     }
 
     private var diagnosticCandidates = 0
@@ -152,11 +108,9 @@ class SupportNpLevelReader @Inject constructor(
 
     /**
      * The owner's NP level scan (the beta and rust build types): the same read as [read], with the same
-     * finder and suffix cut, but Tesseract also reads each suffix the engine was given, so the two
-     * readers can be compared on the same crop. The level and [NpLevelScanRead.answeredBy] are what
-     * [read] gives; Tesseract's reads decide nothing. Unlike [read] it does not end the run when the
-     * engine cannot read: it records why and goes on with Tesseract's reads alone. Pure like [read]: no
-     * gesture, no wait.
+     * finder and suffix cut. The level and [NpLevelScanRead.answeredBy] are what [read] gives. Unlike
+     * [read] it does not end the run when the engine cannot read: it records why and goes on. Pure like
+     * [read]: no gesture, no wait.
      */
     override fun scan(bounds: SupportBounds): NpLevelScanRead {
         val trace = Trace(keepCrops = true)
@@ -179,7 +133,6 @@ class SupportNpLevelReader @Inject constructor(
         path = path,
         crop = crop?.let { c -> java.io.ByteArrayOutputStream().also { c.save(it) }.toByteArray() },
         engineLevel = engine?.field?.levelOrNull,
-        tesseractLevel = tesseract?.let { if (path == "fast") parse(it.single()) else recoveryLevel(it) },
         json = describe(),
     )
 
@@ -193,7 +146,7 @@ class SupportNpLevelReader @Inject constructor(
         val best = matches.maxByOrNull { it.match.score }
         if (best != null) {
             if (ambiguous(matches.map { it.match }, best.match)) return trace.stop("ambiguousFast")
-            when (val read = readSuffix(search, best, listOf(OCR_OPTIONS), "fast", trace, scan)) {
+            when (val read = readSuffix(search, best, "fast", trace, scan)) {
                 SuffixRead.NotCut -> return trace.stop("suffixCutFast")
                 is SuffixRead.Level -> return read.level
                 SuffixRead.NoLevel -> Unit
@@ -203,7 +156,7 @@ class SupportNpLevelReader @Inject constructor(
         val recovery = recoveryMatches(search, prefixes)
         val recoveryBest = recovery.maxByOrNull { it.match.score } ?: return trace.stop("noRecoveryMatch")
         if (ambiguous(recovery.map { it.match }, recoveryBest.match)) return trace.stop("ambiguousRecovery")
-        return when (val read = readSuffix(search, recoveryBest, RECOVERY_OCR_OPTIONS, "recovery", trace, scan)) {
+        return when (val read = readSuffix(search, recoveryBest, "recovery", trace, scan)) {
             SuffixRead.NotCut -> trace.stop("suffixCutRecovery")
             is SuffixRead.Level -> read.level
             SuffixRead.NoLevel -> null
@@ -291,14 +244,10 @@ class SupportNpLevelReader @Inject constructor(
         data object NoLevel : SuffixRead
     }
 
-    /**
-     * Cuts and reads one suffix. [profiles] are Tesseract's, run only by the [scan], on every suffix it
-     * gives the engine, so the scan compares the two on the same crop.
-     */
+    /** Cuts one suffix and asks the engine for its level. */
     private fun readSuffix(
         search: Region,
         prefix: RecoveryMatch,
-        profiles: List<TextLineOcrOptions>,
         path: String,
         trace: Trace,
         scan: Boolean,
@@ -320,7 +269,6 @@ class SupportNpLevelReader @Inject constructor(
             } else {
                 if (trace.keepCrops) attempt.crop = cropped.copy()
                 val level = askEngine(cropped, attempt, scan)
-                if (scan) attempt.tesseract = profiles.map { options -> ocr.detectTextLine(cropped, options) }
                 if (level != null) SuffixRead.Level(level) else SuffixRead.NoLevel
             }
         }
@@ -378,7 +326,6 @@ class SupportNpLevelReader @Inject constructor(
         var crop: Pattern? = null
         var engineUnavailable: String? = null
         var engine: EngineNpLevel? = null
-        var tesseract: List<OcrText>? = null
     }
 
     private fun Trace.stop(why: String): Int? {
@@ -457,7 +404,6 @@ class SupportNpLevelReader @Inject constructor(
                 "detail" to it.detail,
             )
         },
-        "tesseract" to tesseract?.map { linkedMapOf("text" to it.text, "confidence" to it.confidence) },
     )
 }
 

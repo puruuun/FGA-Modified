@@ -16,7 +16,21 @@ sys.dont_write_bytecode = True
 import cv2
 import numpy as np
 from verify_support_append_images import ROOT, SCRIPTS, constants, rounded, score
-from verify_support_np_images import matches
+
+
+def matches(roi, template, threshold):
+    if roi.shape[0] < template.shape[0] or roi.shape[1] < template.shape[1]:
+        return []
+    response = cv2.matchTemplate(roi, template, cv2.TM_CCOEFF_NORMED)
+    found = []
+    while True:
+        _, similarity, _, (x, y) = cv2.minMaxLoc(response)
+        if similarity < threshold:
+            break
+        found.append((similarity, x, y, template.shape[1], template.shape[0]))
+        cv2.floodFill(response, None, (x, y), 0, loDiff=.3, upDiff=.3, flags=4+cv2.FLOODFILL_FIXED_RANGE)
+    return found
+
 
 CASES = {
     'kr 버튼 off 스톰포드.png': ('Kr', 'StormPod', False, None),

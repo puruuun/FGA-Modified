@@ -6,7 +6,7 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.prefs.ISupportPreferences
 import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreDisplay
-import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreReader
+import io.github.fate_grand_automata.scripts.supportSelection.ISupportScoreReader
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreSelection
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScores
 import io.github.lib_automata.Region
@@ -19,7 +19,7 @@ class GrandScoreServerTest {
     private class Fixture(server: GameServer, class62: Boolean, grand16: Boolean) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val prefs = mockk<ISupportPreferences>(relaxed = true)
-        val reader = mockk<SupportScoreReader>()
+        val reader = mockk<ISupportScoreReader>()
         val messages = mockk<IScriptMessages>(relaxed = true)
         val bounds = SupportBounds(Region(76, 408, 2356, 428))
         val selection: SupportScoreSelection

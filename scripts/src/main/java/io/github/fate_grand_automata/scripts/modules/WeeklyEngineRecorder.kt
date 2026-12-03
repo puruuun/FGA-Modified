@@ -4,7 +4,7 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.diagnostics.DiagnosticJson
 import io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics
 import io.github.fate_grand_automata.scripts.diagnostics.NoReaderDiagnostics
-import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreReader
+import io.github.fate_grand_automata.scripts.supportSelection.EngineSupportScoreReader
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.dagger.ScriptScope
 import java.text.SimpleDateFormat
@@ -26,7 +26,7 @@ class WeeklyEngineRecorder @Inject constructor(
         const val DIAGNOSTIC_READER = "weekly-engine"
 
         // As the support readers: a run records at most this many crops.
-        const val MAX_DIAGNOSTIC_CANDIDATES = SupportScoreReader.MAX_DIAGNOSTIC_CANDIDATES
+        const val MAX_DIAGNOSTIC_CANDIDATES = EngineSupportScoreReader.MAX_DIAGNOSTIC_CANDIDATES
 
         /** For the readers' default arguments: records nothing. */
         fun off(api: IFgoAutomataApi) = WeeklyEngineRecorder(api, NoReaderDiagnostics)

@@ -20,7 +20,9 @@ py -3 tools/device-qa/run.py --build --suite support,bond,questItems
 
 The following scripts read Python-side labels and run on the PC with OpenCV/Tesseract. The labels they use now live in `docs/reference-images/cases/` and are checked on the device.
 
-- `verify_support_score_images.py`, `verify_support_grand_score_images.py`, `verify_support_np_images.py`, `validate_support_np.py`, `validate_support_scores.py`, `verify_support_append_images.py`
+- `verify_support_append_images.py`
 - `verify_quest_item_images.py`, `verify_imported_ce_images.py`
+
+`verify_support_score_images.py`, `verify_support_grand_score_images.py`, `validate_support_scores.py`, `verify_support_np_images.py` and `validate_support_np.py` were removed when the support score and the NP level became engine-only (issue #811 step 4): they read the Tesseract profiles out of `SupportScoreReader.kt` and `SupportNpLevelReader.kt`, and their labels live on in `docs/reference-images/cases/`.
 
 `verify_bond_images.py` and its labels `bond-image-cases.json` were removed when the bond screen became engine-only (issue #811 step 3b): the script read the Tesseract profiles out of `BondReader.kt`, and its labels live on in `docs/reference-images/cases/bond.json` (design 0004, D-7).
