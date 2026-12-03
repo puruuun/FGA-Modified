@@ -107,4 +107,5 @@ skip의 이유:
 - `tools/ci/repo_guard.py`의 `.traineddata` 거부: 파일이 저장소에 다시 들어오는 것을 막는다. 허용 목록 항목 3개만 지웠다.
 - `docs/agents/upstream-sync.md`: 업스트림 FGA는 아직 Tesseract를 쓰므로 동기화 지침에 Tesseract가 남는다.
 - 스키마 이력 주석(`WeeklyEngineRecorder.kt`, `SupportScoreScanLog.kt`): 예전 기록 형식을 읽을 때 필요하다.
+- `tools/device-qa/report_panel_levels.py`: 1단계 역사 기록 `panel-level-reader-phase1.md`(Tesseract 시기의 측정)를 만든 생성기이므로 역사로 남긴다.
 - 점수/NP 레벨 스캔 도구: Tesseract 부분을 뺀 채 남겼다(4단계).
