@@ -17,7 +17,22 @@ PR 본문에 단계별 기기 QA 숫자는 없다. 각 PR은 "기기 QA는 플�
 | 4 | [#817](https://github.com/puruuun/FGA-Modified/pull/817) | `a4fd3cb9` | 점수/NP 레벨 스캔 도구가 Tesseract 판독기 없이 엔진의 답만 기록. `SupportScoreReader`와 그 템플릿 13개, PC 도구 5개 삭제 | `support`, `npSqueeze`, `ocrProbe` 19개 중 통과 11, skip 8 |
 | 5 | [#822](https://github.com/puruuun/FGA-Modified/pull/822) | `98afdc02` | 앱에서 Tesseract 제거: `tesseract4android`, `tessdata/`, `TesseractOcrService`, `OcrService`, `Region.detectText`, 라이선스 고지, 기기 QA의 Tesseract 코드 | 모든 스위트 (아래) |
 
-단계 3a~3d의 판독기별 측정은 기존 기록에 있다: 지원 점수·NP 레벨 [`np-level-engine.md`](np-level-engine.md), 인연 [`bond-engine.md`](bond-engine.md), NP 턴 [`np-turns-engine.md`](np-turns-engine.md), 선물함 [`gift-count-engine.md`](gift-count-engine.md), 스킬 레벨 [`skill-level-engine.md`](skill-level-engine.md), 주간 루트 [`weekly-engine.md`](weekly-engine.md), 자릿수 회복 [`engine-digit-recovery.md`](engine-digit-recovery.md).
+단계 3a~3d의 판독기별 측정은 기존 기록에 있다: 지원 점수 [`0025-stage-0-baseline.md`](0025-stage-0-baseline.md) 4.15, NP 레벨 [`np-level-engine.md`](np-level-engine.md), 인연 [`bond-engine.md`](bond-engine.md), NP 턴 [`np-turns-engine.md`](np-turns-engine.md), 선물함 [`gift-count-engine.md`](gift-count-engine.md), 스킬 레벨 [`skill-level-engine.md`](skill-level-engine.md), 주간 루트 [`weekly-engine.md`](weekly-engine.md), 자릿수 회복 [`engine-digit-recovery.md`](engine-digit-recovery.md).
+
+### 지원 점수 측정의 합계 ("약 2,300장")
+
+이슈 #811 3a 설계 노트와 `SupportSuite` KDoc의 "약 2,300 크롭"은 [`0025-stage-0-baseline.md`](0025-stage-0-baseline.md) 4.15의 확정 설정 표를 합한 것이다. 각 표본에서 틀린 값, 거짓 62, 거짓 16은 0이다.
+
+| 표본 | 칸 수 | 비고 |
+|---|---:|---|
+| 저장 표본 | 370 | +62 86/86, +16 167/167 |
+| MuMu 스캔 | 831 | |
+| 태블릿 스캔 | 535 | |
+| 태블릿 JP | 391 | |
+| 태블릿 KR | 221 | |
+| **합계** | **2,348** | 370 + 831 + 535 + 391 + 221 |
+
+같은 칸이 여러 표본에 겹쳐 들어갔는지는 4.15에 적혀 있지 않아, 2,348은 표의 칸 수를 더한 값이다. 이슈의 "약 2,300"과 같은 규모다.
 
 ## 5단계(#822) 결과
 
@@ -99,6 +114,18 @@ skip의 이유:
 ## 이 PR의 ocrProbe 변경
 
 `OcrProbeSuite.damagedModelCase`는 핀 에셋(`RustSupportScoreEngine.PIN_ASSET`)이 없으면 skip으로 끝난다. 이유는 "the OCR model is not packaged in this build (run.py --native)"이고 다른 ocrProbe 케이스와 같은 `skipped` 키를 쓰므로 `run.py --native`는 이 skip을 실패로 센다. 모델은 있고 라이브러리만 없는 APK(설계 0026의 경로)는 그대로 `unavailable` 결과를 검사한다. `rust-engine-after-close`는 핀 에셋을 열지 않고 엔진의 이유를 보므로 같은 문제가 없다. 엔진 없는 빌드의 위 실행에서도 통과했다.
+
+## Kotlin(Tesseract) 판독기와의 비교
+
+판독기마다 이전 Tesseract 판독기와 한 비교가 어디에 있는지 적는다. 숫자는 `docs/qa/`의 기록과 이슈 #811 댓글(3a, 3b 설계 노트)에서만 가져왔고, 기록이 없는 비교는 없다고 적는다.
+
+- **지원 점수:** 실게임 스캔 465칸을 두 판독기가 모두 읽어 서로 다른 값을 낸 칸이 0이다. +62는 Rust 114, Kotlin 112이고 +16은 둘 다 63이다. JP에서 Kotlin이 못 읽고 Rust만 읽은 칸은 82개다. 저장 표본 370장에서는 Rust +62 86/86, +16 167/167, Kotlin +62 74/86, +16 142/167이다(태블릿, rust.7). 출처: [`0025-stage-0-baseline.md`](0025-stage-0-baseline.md) 4.15.
+- **NP 레벨:** 이슈 #811 3a 설계 노트는 "엔진만 2,045/2,047(2개는 합성 squeeze), 지금의 Tesseract는 JP 숫자 집합에서 37개를 놓치고 3개를 잘못 받는다"고 적는다. 측정 표는 [`np-level-engine.md`](np-level-engine.md)와 [`engine-digit-recovery.md`](engine-digit-recovery.md)에 있다. 37과 3은 이슈 노트의 값이며 이 기록들에서 다시 확인하지 않았다.
+- **인연:** 이슈 #811 3b 설계 노트의 기기 보고: "인연 59칸 엔진 / Tesseract 0". 같은 크기로 옮긴 가혹한 크롭에서는 약 718개가 모름이고 그중 194개를 Tesseract가 읽었다(같은 노트). [`bond-engine.md`](bond-engine.md)의 "#788 검증" 항목은 같은 194개를 "맞게 읽던 194개가 Tesseract로 감"으로 적는다(1,378개 중 엔진의 틀린 값 0).
+- **선물함 개수:** 이슈 #811 3b 설계 노트의 기기 보고: "선물함 17개 엔진 / Tesseract만 읽은 것 0". [`gift-count-engine.md`](gift-count-engine.md)는 PC에서 Tesseract를 돌릴 수 없어 같은 크롭의 Tesseract 판독 비교를 하지 못했다고 적는다. PR #810 본문의 Tesseract 일치 기록은 이 기록을 쓸 때 읽을 수 없어 옮기지 않았다.
+- **스킬·어펜드 레벨:** Tesseract 판독을 직접 돌린 수치는 없다. 케이스 단위로 "지금 Tesseract가 답하고 엔진만으로는 읽지 못하게 되는 케이스 0"(레벨업 40케이스, 패널 69케이스 모두 엔진이 읽음)이고, 엔진 측정은 1,597개 중 1,597개 맞음(틀림 0)이다. 출처: [`skill-level-engine.md`](skill-level-engine.md).
+- **주간 루트:** 엔진 우선 판독의 판정을 `spotPanel` 101개와 `anchoredPanel` 10개 케이스의 `expected`(Tesseract 시기의 판정)와 비교했다. 6개가 달랐고 모두 케이스 파일의 빈틈(엔진이 목표 이름을 `quest-name`으로 맞게 읽음)이었다. 이름 그림 케이스 3개는 엔진이 리본 `庵`으로 맞게 일치시켰다. `anchoredPanel`은 모두 같았다. 출처: [`weekly-engine.md`](weekly-engine.md)의 "기기 QA (MuMu, 4b56ed14)".
+- **NP 변경 턴:** 비교 기록이 없다. 엔진은 배너 33/33을 읽었지만 실제 배너는 3개뿐이고 Tesseract와 맞대어 본 기록은 없다. 출처: 이슈 #811 3b 설계 노트.
 
 ## 일부러 남긴 것
 
