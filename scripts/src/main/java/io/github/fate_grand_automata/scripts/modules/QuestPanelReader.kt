@@ -44,8 +44,8 @@ sealed class PanelVerdict {
  * The anchored panel's AP, and on JP and KR its name and the spot ribbon, are read by the Rust engine ([WeeklyEngine])
  * and by nothing else (issue #811 step 3d). An AP from it is the panel's AP; a name or spot text counts only when
  * [QuestPanelMatch.engineCatalogueMatch] maps it onto exactly one catalogue entry. A plain refusal, or a text that maps
- * onto nothing, gives no value, and the verdicts treat that as an unread value: no AP means [PanelVerdict.ApUnreadable]
- * where the route compares it, no name or spot means no match, so the panel is never tapped on a guess. Names and
+ * onto nothing, gives no value, and the verdicts treat that as an unread value: the AP is only logged (nothing
+ * compares it and [QuestPanelMatch.verdict] never returns [PanelVerdict.ApUnreadable]), no name or spot means no match, so the panel is never tapped on a guess. Names and
  * spots go to the engine on JP ([GameServer.Jp], [WeeklyCrop.Name] and [WeeklyCrop.Spot]) and on KR ([GameServer.Kr],
  * [WeeklyCrop.KrName] and [WeeklyCrop.KrSpot], read by the Korean recogniser the engine loads for them, issue #795),
  * the servers the catalogue rule was measured on; on any other server they read as no value. An engine that is gone,

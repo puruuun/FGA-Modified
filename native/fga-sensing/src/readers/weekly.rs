@@ -94,7 +94,7 @@ impl Crop {
 /// The only characters an AP crop holds.
 pub const AP_CHARACTERS: &str = "0123456789";
 
-/// The costs a panel can show, as the app's `apConsensus` accepts them.
+/// The costs a panel can show: 1 to 99, anything else is refused as a range or format error.
 pub const AP_VALUES: std::ops::RangeInclusive<u8> = 1..=99;
 
 /// Every AP digit's own confidence and the AP text's, as the other readers. On the research

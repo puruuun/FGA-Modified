@@ -2730,8 +2730,8 @@
       "freeQuests": 0,
       "expected": {
         "found": true,
-        "match": true,
-        "by": "quest-name"
+        "match": false,
+        "by": "mismatch"
       },
       "spotNames": [
         "アトラス院",
@@ -2759,7 +2759,9 @@
       "ribbon": "隠れ村",
       "engineRequired": [
         "spot"
-      ]
+      ],
+      "forceNullName": true,
+      "note": "The name is forced away and the free quest count is unknown (0): a ribbon alone must not match, so nothing matches and nothing is tapped (D-29)."
     },
     {
       "name": "JP-beta8-1-q93000001-a0-neg-other-readable-name",

@@ -1,4 +1,6 @@
-# 주간 미션 최단 루트 (1부: JP와 AP, 2부: KR 이름과 스팟, 3부: 거절된 이름의 회복): 엔진 판독기 측정
+# 주간 미션 최단 루트 (1부: JP와 AP, 2부: KR 이름과 스팟, 3부: 거절된 이름의 회복, 4부: 엔진 전용): 엔진 판독기 측정
+
+> 1~3부는 #811 3d단계 이전의 기록이다. 거기 적힌 "엔진이 답하지 않으면 Tesseract가 읽음", "금고 이름은 Tesseract", `answeredBy: kotlin`은 그때의 상태이고, 지금은 4부와 같다(엔진만 읽음, 금고 이름도 엔진, `answeredBy`는 `engine`/`none`, 기록 schema 3).
 
 - 날짜: 2026-12-01
 - 대상: `fga_sensing::readers::weekly` (다른 판독기와 같은 PP-OCRv6 small, tract, 폭 320, 같은 엔진 객체), 브랜치 `feat/weekly-engine-jp`
@@ -111,9 +113,9 @@
 ## 앱 쪽
 
 - 퀘스트 패널: AP(JP, KR), 이름(JP), 스팟 리본(JP)을 엔진에 먼저 물음. AP는 받으면 그 값, 이름·스팟은 위 규칙으로 받아들여지면 그 항목이고 엔진 글이 그 자르기의 판독 1개(로그의 rawNames/rawSpots)
-- 금고: AP만 엔진 먼저, 금고 이름은 지금처럼 Tesseract
+- 금고: AP만 엔진 먼저, 금고 이름은 그때는 Tesseract(3d단계 이후 엔진, 4부)
 - 바뀌지 않은 것: `matchBy`, D-37 스팟 범위, `QuestNameTemplates.matchBy`와 AP 거부, D-30 증거 그림, 불일치 시 멈춤. 예전 슬롯 판독(`read`, `readAp`, `readName`)과 `spotReadings`는 엔진을 쓰지 않음
-- 진단을 켜면 엔진이 답할 수 있는 자르기마다 기록 1개(`weekly-engine`, 실행당 최대 500개). 엔진이 답하지 않아 Tesseract가 답하면 그 판독과 함께 `answeredBy`가 `kotlin`
+- 진단을 켜면 엔진이 답할 수 있는 자르기마다 기록 1개(`weekly-engine`, 실행당 최대 500개). 그때는 엔진이 답하지 않아 Tesseract가 답하면 그 판독과 함께 `answeredBy`가 `kotlin`(3d단계 이후 `none`)
 
 ## 라이브러리 크기 (strip 후)
 
@@ -556,7 +558,7 @@
 | 자르기 | JP (10) | KR (7) | 가장 약한 글자 신뢰도(JP, 맞은 것 중) |
 |---|---|---|---|
 | 띠 `name` 330x28의 잉크 경계 | 10 / 10 | 7 / 7 | 0.525 |
-| 띠 `tightName` 330x20의 잉크 경계 | 10 / 10 | 6 / 7 (`종화`를 `총화`로) | 0.542 |
+| 띠 `tightName`(지금은 없앰) 330x20의 잉크 경계 | 10 / 10 | 6 / 7 (`종화`를 `총화`로) | 0.542 |
 | `tightName` 그대로 | 10 / 10 | 7 / 7 | 0.506 |
 
   선택: `name` 띠(330x28). 같은 잉크 자르기를 이름·리본 읽기가 쓰고, KR에서 틀린 글자가 없음. Tesseract의 금고 이름은 `玉物庫の万を開け極級`처럼 틀린 것도 있었음. KR 글은 괄호가 `《》` 대신 `<>`/`«»`로, 가운뎃점이 `・` 대신 `·`로 읽히고 글자는 모두 같음(로그에만 쓰므로 그대로)
@@ -584,7 +586,7 @@
 | `vault-Jp-06`, `-07`, `-08`, `vault-Jp-beta9-clear-new`, `vault-Kr-11`, `-12`, `-13` | `vaultNames` 추가 | 엔진의 금고 이름이 판 제목과 글자·숫자까지 같아야 함(이 문서의 1단계 표) |
 | `KR-30-anchored-reject-name` | 없음 → 추가 | KR 음성 `anchoredPanel`(KR-30 화면에 틀린 목표 이름, `match: false`). 제거한 `KR-30-wrong-name`을 대신함 |
 
-케이스는 346 → 332.
+케이스는 346 → 332. `forceNullName` 음성은 `JP-beta8-13-q93000609-a0-neg-unknown-free-count`(프리 퀘스트 수 모름 + 이름 없음 → 리본만으로 불일치)도 포함해 셋.
 
 기기에서 실행하지 않았음(adb 금지). `:app:compileDeviceTestAndroidTestKotlin`만 확인. 플래너가 `weeklyRoute` 스위트를 `--native`로 돌려 케이스 기대값과 금고 이름을 확인해야 함.
 
