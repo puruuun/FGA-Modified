@@ -419,6 +419,49 @@ class WeeklyEngineFirstTest {
         assertEquals("未確認座標X-A", match("未確認座標Ｘ－Ａ>", 0.95f, spots, QuestPanelMatch::normalizedSpot))
     }
 
+    @Test fun `the text floors see the compared characters, not the blanks and ribbon glyphs the comparison drops`() {
+        // Issue #836, the tablet's 93000703 (real reads): 마수의 둥지 read as 등지 at 0.897 over all six code points, 0.902
+        // over the five that stay after the blank goes; the ribbon <검은삼나무숲 at 0.790 over seven, 0.833 over the six.
+        val name = "마수의 등지"
+        val nameChars = listOf(0.9984995f, 0.9995352f, 0.9999788f, 0.8740213f, 0.5128368f, 0.99901235f)
+        assertEquals("마수의둥지", match(name, 0.89732f, listOf("마수의둥지", "검은삼나무숲", "고요한숲"), chars = nameChars))
+        val ribbon = "<검은삼나무숲"
+        val ribbonChars = listOf(0.53349626f, 0.9853871f, 0.98425424f, 0.7788888f, 0.97452843f, 0.9921258f, 0.28044412f)
+        assertEquals("검은삼나무숲", match(ribbon, 0.78988f, listOf("검은삼나무숲", "고요한숲"), QuestPanelMatch::normalizedSpot, ribbonChars))
+        // A glyph or blank that scores low no longer holds a good read back, and one that scores high no longer lifts a weak one.
+        assertEquals("赦免の城", match("<赦免の城>", 0.767f, catalogue, QuestPanelMatch::normalizedSpot,
+            listOf(0.5f, 0.9f, 0.9f, 0.9f, 0.9f, 0.5f)))
+        assertNull(match("<赦免の城>", 0.85f, catalogue, QuestPanelMatch::normalizedSpot,
+            listOf(0.99f, 0.78f, 0.78f, 0.78f, 0.78f, 0.99f)))
+        // The edit floor (0.90) reads the same base: 0.88 over the characters that stay, with a blank at 0.99 around them.
+        assertNull(match("テリトリ ", 0.91f, catalogue, chars = listOf(0.88f, 0.88f, 0.88f, 0.88f, 0.99f)))
+        assertEquals("テリトリー", match("テリトリ ", 0.85f, catalogue, chars = listOf(0.92f, 0.92f, 0.92f, 0.92f, 0.1f)))
+        // A dash fold maps the character onto another one; it does not drop it from the mean (0.742 with it, 0.82 without).
+        assertNull(match("未確認座標Ｘ－Ａ", 0.80f, listOf("未確認座標X-A", "庵"), QuestPanelMatch::normalizedSpot,
+            listOf(0.82f, 0.82f, 0.82f, 0.82f, 0.82f, 0.82f, 0.2f, 0.82f)))
+    }
+
+    @Test fun `without per-character confidences that line up with the text the whole-text confidence stays`() {
+        // A list of another length is no per-character reading: neither rescues a low read nor sinks a good one.
+        assertEquals("赦免の城", match("赦免の城", 0.85f, catalogue, chars = listOf(0.1f, 0.1f, 0.1f)))
+        assertNull(match("赦免の城", 0.75f, catalogue, chars = listOf(0.99f, 0.99f, 0.99f)))
+        assertEquals("赦免の城", match("赦免の城", 0.85f, catalogue, chars = emptyList()))
+        assertNull(match("赦免の城", 0.75f, catalogue, chars = emptyList()))
+    }
+
+    @Test fun `the compared base moves only the text floors, and a jamo pair still has to be separated`() {
+        // KR spots one jamo apart (war 103). The compared mean of 해적섬 below is 0.86, over the exact floor, so only the
+        // separating rule is left to refuse it: 섬 0.60 against 선 0.35 is a share of 0.63.
+        val pair = listOf("해적선", "해적섬")
+        val (weakChars, weakSteps) = candidates("해적섬", 0.99f, 2 to step('섬' to 0.60f, '선' to 0.35f, '샘' to 0.02f))
+        assertNull(match("<해적섬", 0.80f, pair, QuestPanelMatch::normalizedSpot, listOf(0.3f) + weakChars, listOf(step('<' to 0.3f, null to 0.3f)) + weakSteps))
+        // The real read of 해적선 (선 0.976, 신 0.0136, 션 0.0033) is taken, with the glyph at 0.752 left out of the mean.
+        val real = listOf(0.7523f, 0.9932f, 0.9763f, 0.976f)
+        val realSteps = listOf(step('<' to 0.7523f, null to 0.1513f, '«' to 0.0783f), step('해' to 0.9932f, 'H' to 0.0031f, '행' to 0.0011f),
+            step('적' to 0.9763f, '직' to 0.0044f, null to 0.0041f), step('선' to 0.976f, '신' to 0.0136f, '션' to 0.0033f))
+        assertEquals("해적선", match("<해적선", 0.92446f, pair, QuestPanelMatch::normalizedSpot, real, realSteps))
+    }
+
     @Test fun `a character that tells an entry from a close neighbour is weighed against the neighbour's`() {
         val village = listOf("壁の村", "梟の村", "悴む教会")
         // The measured real crop: 梟 0.718, its rest on 泉 (not a catalogue character) and 枭. 壁 is not listed, so the

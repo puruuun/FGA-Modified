@@ -106,6 +106,12 @@ internal fun FixtureApi.verifyWeeklyNavigation(): JSONObject {
                 .put("duration",gesture.getStroke(0).duration).put("converges",plan.endSpan<plan.startSpan)
         }
         "screen" -> actual.put("screen",WeeklyRouteScreens(this,loc).read().name)
+        // Issue #836: the panel is closed when the top-left button is not 닫기 and no Free Quest emblem is shown.
+        "panelClosed" -> useSameSnapIn {
+            val anchors = QuestPanelReader(this, QuestPanelLocations(locations)).anchors().size
+            actual.put("panelClosed", WeeklyRouteScreens.panelClosed(WeeklyRouteScreens(this, loc).read(), anchors))
+        }
+        "engineText" -> verifyWeeklyEngineText(actual)
         "repeatExit" -> {
             actual.put("visible", WeeklyRepeatDialog(this, loc).visible())
                 .put("closeX", loc.repeatDialogClose.x / 2)

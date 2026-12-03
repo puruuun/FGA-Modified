@@ -24,6 +24,7 @@ import io.github.fate_grand_automata.scripts.weekly.PlaceholderMap
 import io.github.fate_grand_automata.scripts.weekly.ScreenPoint
 import io.github.fate_grand_automata.scripts.weekly.RouteDriver
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import io.github.fate_grand_automata.scripts.weekly.Retap
 import io.github.fate_grand_automata.scripts.weekly.RouteScreen
 import io.github.fate_grand_automata.scripts.weekly.SpotOutcome
 import io.github.fate_grand_automata.scripts.weekly.WarInfo
@@ -114,6 +115,7 @@ class WeeklyRouteDriver @Inject constructor(
      * recogniser a KR route loaded for its names and spots (issue #795), first, so a failure below cannot keep it.
      */
     override fun close() {
+        forgetMap()
         reader.endRoute()
         diagnostics.flushMapLog()
         banners.values.forEach { it?.close() }
@@ -124,6 +126,58 @@ class WeeklyRouteDriver @Inject constructor(
 
     private fun topLeft(image: Images) = loc.topLeftButton.exists(images[image],
         similarity = addedTuning.weekly.defaultSimilarity { prefs.platformPrefs.minSimilarity })
+
+    /**
+     * The map crop as it was when the route last had positive evidence of the map (issue #836: the KR map shows 돌아가기
+     * instead of 터미널 after a panel closes). A frame that shows the same unmoved view of it is the map, whatever the
+     * top-left button reads. Closed when the route leaves the map and with the driver.
+     */
+    private var mapReference: Pattern? = null
+
+    private fun rememberMap() {
+        mapReference?.close()
+        mapReference = loc.mapMotion.getPattern("map reference")
+    }
+
+    private fun forgetMap() {
+        mapReference?.close()
+        mapReference = null
+    }
+
+    /**
+     * Positive evidence that the screen is the map, before any tap or swipe that assumes it: the 터미널 button, or an
+     * unknown top-left button with no panel anchors and the same unmoved view as [mapReference] (the SIFT fit of
+     * [MapLocalizer], at least 18 consistent correspondences). Home, the chapter list and any other screen fail it.
+     */
+    private fun onMap(): Boolean = useSameSnapIn {
+        when (screen()) {
+            RouteScreen.Map -> { rememberMap(); true }
+            RouteScreen.Unknown -> sameMapView()
+            else -> false
+        }
+    }
+
+    private fun sameMapView(): Boolean {
+        val reference = mapReference ?: return false.also { log("map view no reference") }
+        if (reader.anchors().isNotEmpty()) return false.also { log("map view panel anchors shown") }
+        val same = loc.mapMotion.getPattern("map view").use { now ->
+            val fit = MapLocalizer.fit(reference.featureMatches(now, Region(0, 0, now.width, now.height)), 0.98..1.02)
+            log("map view inliers=${fit?.inliers} originX=${fit?.originX} originY=${fit?.originY}")
+            MapLocalizer.sameView(fit)
+        }
+        return same
+    }
+
+    /** The quest panel is gone: [WeeklyRouteScreens.panelClosed]. */
+    private fun panelClosed(): Boolean = useSameSnapIn { WeeklyRouteScreens.panelClosed(screen(), reader.anchors().size) }
+
+    private fun waitPanelClosed(timeout: Int): Boolean {
+        repeat(timeout * 2) {
+            if (panelClosed()) return true
+            500.milliseconds.wait()
+        }
+        return false
+    }
 
     override fun screen(): RouteScreen = useSameSnapIn {
         val (notice, terminal, close) = WeeklyRouteScreens(this, loc, addedTuning).scores()
@@ -230,6 +284,7 @@ class WeeklyRouteDriver @Inject constructor(
     private fun bannerFor(war: WarInfo): Pattern? = banners.getOrPut(war.id) { assets.banner(server, war) }
 
     override fun openChapter(warId: Int): Boolean {
+        forgetMap()
         if (warId == AtlasWeekly.CHALDEA_GATE_DAILY_WAR) {
             if (screen() != RouteScreen.List) return false
             val template = useColor { images[Images.WeeklyDaily] }
@@ -273,8 +328,10 @@ class WeeklyRouteDriver @Inject constructor(
             addedTuning.weekly.delay(2.seconds).wait()
             return waitScreen(RouteScreen.List)
         }
-        if (screen() != RouteScreen.Map) return false.also { log("terminal button not visible") }
+        // The map's top-left button reads 터미널 or 돌아가기 and both leave the map: tap it on positive map evidence only.
+        if (!onMap()) return false.also { log("terminal button not visible") }
         loc.topLeftButton.click()
+        forgetMap()
         addedTuning.weekly.delay(io.github.fate_grand_automata.scripts.weekly.WeeklyPanelFlow.leaveMapWait).wait()
         return waitScreen(RouteScreen.List, RouteScreen.Home).also { log("terminal returned=$it") }
     }
@@ -283,13 +340,13 @@ class WeeklyRouteDriver @Inject constructor(
         if (dailyList()) return true
         return io.github.fate_grand_automata.scripts.weekly.WeeklyPanelClose.run(
         tap = { if (screen() == RouteScreen.List) { loc.topLeftButton.click(); true } else false },
-        waitMap = { waitScreen(RouteScreen.Map, timeout = 3) },
+        waitMap = { waitPanelClosed(3) },
         diagnostic = { abortDiagnostic() },
         recover = {
             // D-19: choose the action from the current screen.
-            when (screen()) {
-                RouteScreen.Map -> true
-                RouteScreen.List -> { loc.topLeftButton.click(); waitScreen(RouteScreen.Map, timeout = 3) }
+            when {
+                panelClosed() -> true
+                screen() == RouteScreen.List -> { loc.topLeftButton.click(); waitPanelClosed(3) }
                 else -> false
             }
         }
@@ -309,7 +366,7 @@ class WeeklyRouteDriver @Inject constructor(
     // ---- map -----------------------------------------------------------------------------------------------------
 
     private fun pinchOut(): Boolean {
-        if (screen() != RouteScreen.Map) return false
+        if (!onMap()) return false
         log("pinch before screen=Map")
         val ok = swipe.pinch(PinchGesture.zoomOut(loc.pinchBounds))
         addedTuning.weekly.delay(1.seconds).wait()
@@ -586,7 +643,7 @@ class WeeklyRouteDriver @Inject constructor(
     private fun open(quest: RouteQuest, tap: Boolean): SpotOutcome {
         if (quest.warId == AtlasWeekly.CHALDEA_GATE_DAILY_WAR) return openVault(quest, tap)
         val war = run.wars[quest.warId] ?: return SpotOutcome.NotFound("no chapter data")
-        if (screen() != RouteScreen.Map) return SpotOutcome.NotFound("not on the map")
+        if (!onMap()) return SpotOutcome.NotFound("not on the map")
         // Issue #111: the map is located by edge geometry from its size; no map image is needed.
         val map = war.maps.firstOrNull { it.id == quest.mapId } ?: return SpotOutcome.NotFound("map ${quest.mapId} image unavailable", skipChapter = true)
         val width = loc.scriptArea.width / 2
@@ -599,6 +656,7 @@ class WeeklyRouteDriver @Inject constructor(
             val (spot, why) = if (recoveredSpot != null) recoveredSpot to "ok" else locateSpot(quest, map, width, height, centre, edgeFirst)
             if (spot == null) { problem = why; return false }
             log("tap step=spot quest=${quest.id} centre=$centre point=$spot")
+            rememberMap()
             spot.click()
             addedTuning.weekly.delay(2.seconds).wait()
             if (!waitScreen(RouteScreen.List, timeout = 4)) {
@@ -606,16 +664,26 @@ class WeeklyRouteDriver @Inject constructor(
                 log("no panel quest=${quest.id} retap=true point=$spot")
                 if (!tap) probeDiagnostic(quest.id, 1)
                 addedTuning.weekly.delay(1.seconds).wait()
-                spot.click()
-                addedTuning.weekly.delay(2.seconds).wait()
-                if (!waitScreen(RouteScreen.List, timeout = 4)) { problem = "no panel at the spot"; return false }
+                // The map reference is the one taken before the first tap (nothing moved the map since): a stuck screen the
+                // first tap may have raised is never taken as the map.
+                val decision = Retap.decide(screen(), onMap())
+                log("retap quest=${quest.id} decision=$decision")
+                when (decision) {
+                    Retap.Opened -> Unit
+                    Retap.GiveUp -> { problem = "not on the map"; return false }
+                    Retap.Tap -> {
+                        spot.click()
+                        addedTuning.weekly.delay(2.seconds).wait()
+                        if (!waitScreen(RouteScreen.List, timeout = 4)) { problem = "no panel at the spot"; return false }
+                    }
+                }
             }
             failure.panelOpened()
             return true
         }
         var opened = openPanel(false)
         val edge = edgeDrag
-        if (!opened && problem == "no panel at the spot" && edge != null && screen() == RouteScreen.Map) {
+        if (!opened && problem == "no panel at the spot" && edge != null && onMap()) {
             log("edge recovery quest=${quest.id} opposite=true")
             val actualDelta = if (mapPlacement != null) measuredMapDrag(ScreenPoint(0.0, -edge.y), width, height) else null
             val recovered = mapPlacement?.let { (geometry, fit) ->
@@ -648,7 +716,7 @@ class WeeklyRouteDriver @Inject constructor(
             },
             recenter = {
                 log("panel recovery step=centre quest=${quest.id}")
-                closePanel() && openPanel(true)
+                closePanel() && onMap() && openPanel(true)
             }
         )
         if (matched) return SpotOutcome.Started

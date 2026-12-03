@@ -12,6 +12,13 @@ class WeeklyRouteScreens @Inject constructor(api: IFgoAutomataApi, private val l
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
 ) : IFgoAutomataApi by api {
     companion object {
+        /**
+         * The quest panel is closed when the top-left button is no longer its close button and no Free Quest emblem is
+         * shown. The map's own button is not asked for: the KR map shows 돌아가기 instead of 터미널 after a panel closes
+         * (issue #836).
+         */
+        fun panelClosed(screen: RouteScreen, anchors: Int): Boolean = screen != RouteScreen.List && anchors == 0
+
         fun classify(notice: Double, terminal: Double, close: Double, tuning: FeatureTuning = FeatureTuning()): RouteScreen {
             val candidates = listOf(RouteScreen.Home to notice, RouteScreen.Map to terminal, RouteScreen.List to close)
                 .sortedByDescending { it.second }

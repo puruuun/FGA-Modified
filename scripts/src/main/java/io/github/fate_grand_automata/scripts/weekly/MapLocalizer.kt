@@ -29,6 +29,16 @@ class MapLocalizer {
             f.score >= MIN_RATIO && f.inliers >= MIN_INLIERS && f.rms <= MAX_RMS && f.spanX >= 160 && f.spanY >= 100 &&
             f.scaleX in 0.35..3.5 && f.scaleY in 0.35..3.5 && abs(f.scaleX/f.scaleY-1) <= 0.15
 
+        /** The largest origin shift, in 720p pixels, between two frames of an unmoved map that still counts as the same view. */
+        const val SAME_VIEW_SHIFT = 2.0
+
+        /**
+         * Whether [f], fitted between two frames of the map crop with the scale range 0.98..1.02, says the two show the same
+         * unmoved map view: a fit that passed [accepts] (at least [MIN_INLIERS] correspondences on a consistent
+         * transformation) with no shift. Another screen has too few correspondences and gives no fit.
+         */
+        fun sameView(f: MapFit?): Boolean = f != null && abs(f.originX) <= SAME_VIEW_SHIFT && abs(f.originY) <= SAME_VIEW_SHIFT
+
         /** Public pure math, exercised with known transformations and adversarial/degenerate correspondences. */
         fun fit(points: List<ImageFeatureMatch>, range: ClosedFloatingPointRange<Double> = 0.35..3.5): MapFit? {
             val p = points.filter { listOf(it.mapX,it.mapY,it.screenX,it.screenY).all(Double::isFinite) }

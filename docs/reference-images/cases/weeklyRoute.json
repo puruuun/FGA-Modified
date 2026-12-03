@@ -6807,6 +6807,121 @@
         "withinTolerance": true,
         "atMinimum": true
       }
+    },
+    {
+      "name": "KR-mumu-map-back-screen",
+      "suite": "weeklyRoute",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/weekly-route/mumu-map-back-topleft.png",
+      "frame": "crop",
+      "region720": [
+        5,
+        15,
+        190,
+        70
+      ],
+      "view": "screen",
+      "expected": {
+        "screen": "Unknown"
+      },
+      "note": "Issue #836: no template reads 돌아가기, so the screen stays Unknown; the route judges the map by the panel and the unmoved view, not by this button."
+    },
+    {
+      "name": "KR-24-panel-closed",
+      "suite": "weeklyRoute",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/weekly-route/24.webp",
+      "view": "panelClosed",
+      "expected": {
+        "panelClosed": true
+      }
+    },
+    {
+      "name": "KR-26-chapter-list-panel-not-closed",
+      "suite": "weeklyRoute",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/weekly-route/26.webp",
+      "view": "panelClosed",
+      "expected": {
+        "panelClosed": false
+      },
+      "note": "Negative: the top-left button is 닫기."
+    },
+    {
+      "name": "KR-29-map-panel-closed",
+      "suite": "weeklyRoute",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/weekly-route/29.webp",
+      "view": "panelClosed",
+      "expected": {
+        "panelClosed": true
+      }
+    },
+    {
+      "name": "KR-30-panel-open-not-closed",
+      "suite": "weeklyRoute",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/weekly-route/30.png",
+      "view": "panelClosed",
+      "expected": {
+        "panelClosed": false
+      },
+      "note": "Negative: the quest panel is open (닫기 and the Free Quest emblem)."
+    },
+    {
+      "name": "KR-tablet-93000703-name-engine",
+      "suite": "weeklyRoute",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/weekly-route/tablet-93000703-name.png",
+      "view": "engineText",
+      "crop": "name",
+      "expected": {
+        "entry": "마수의둥지"
+      },
+      "engineRequired": [
+        "name"
+      ],
+      "note": "Issue #836: the name crop the engine read as 마수의 등지 (0.897) on the tablet; 마수의 둥지 by the edit rule over the compared characters. Name crop only, no account data."
+    },
+    {
+      "name": "KR-tablet-93000703-ribbon-engine",
+      "suite": "weeklyRoute",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/weekly-route/tablet-93000703-ribbon.png",
+      "view": "engineText",
+      "crop": "spot",
+      "spotNames": [
+        "폐도 바빌론",
+        "북쪽 언덕",
+        "검은 삼나무 숲",
+        "고원",
+        "우루크 시가지",
+        "지구라트",
+        "대사관",
+        "습지",
+        "우르",
+        "관측소",
+        "갈대밭",
+        "쿠타",
+        "쿠타@명계",
+        "북벽",
+        "니푸르",
+        "니푸르@붕괴",
+        "에비흐산",
+        "에리두",
+        "선혈신전",
+        "페르시아만",
+        "티아마트",
+        "하늘의 언덕",
+        "우루크"
+      ],
+      "expected": {
+        "entry": "검은삼나무숲"
+      },
+      "engineRequired": [
+        "spot"
+      ],
+      "note": "Issue #836: the ribbon crop the engine read as <검은삼나무숲 (0.790) on the tablet; 검은 삼나무 숲 by the exact rule over the compared characters (war 107's spots). Ribbon crop only, no account data."
     }
   ],
   "imports": {
