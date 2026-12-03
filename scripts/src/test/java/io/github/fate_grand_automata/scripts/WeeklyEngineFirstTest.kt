@@ -821,7 +821,7 @@ class WeeklyEngineFirstTest {
         assertEquals(40, panel.ap)
         assertEquals("宝物庫の扉を開け 極級", panel.name)
         assertEquals(listOf(OcrText("宝物庫の扉を開け 極級", 97)), panel.rawNames)
-        assertEquals(listOf(WeeklyCrop.VaultAp, WeeklyCrop.VaultName), e.reads)
+        assertEquals(listOf(WeeklyCrop.VaultName, WeeklyCrop.VaultAp), e.reads)
         val refused = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.LowConfidence, "40")),
             WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank))))
         val none = f.reader(refused).read().single()
@@ -842,15 +842,57 @@ class WeeklyEngineFirstTest {
         assertTrue(f.reader(refused).read().single().accepted)
     }
 
-    @Test fun `a KR vault name goes to the Korean recogniser and a failure of it ends the route`() {
+    @Test fun `a KR vault name goes to the Korean recogniser`() {
         val f = VaultFixture(GameServer.Kr)
         val e = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10)),
             WeeklyCrop.KrVaultName to listOf(FakeWeeklyEngine.text("보물창고의 문을 열어라《초급》"))))
         assertEquals("보물창고의 문을 열어라《초급》", f.reader(e).read().single().name)
-        assertEquals(listOf(WeeklyCrop.VaultAp, WeeklyCrop.KrVaultName), e.reads)
+        assertEquals(listOf(WeeklyCrop.KrVaultName, WeeklyCrop.VaultAp), e.reads)
+    }
+
+    @Test fun `a failed Korean recogniser leaves a KR vault without a name, and its AP and colour acceptance go on`() {
+        val f = VaultFixture(GameServer.Kr)
+        val yellow = io.github.lib_automata.MeanColor(255.0, 190.0, 0.0)
+        every { with(f.api) { f.anchor.color.getPattern(any()) } } returns mockk<Pattern>(relaxed = true).also { every { it.meanColor() } returns yellow }
         val why = "the Korean OCR model could not be prepared"
-        val failed = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))), koreanWhy = why)
-        assertEquals(why, assertFailsWith<EngineUnavailableException> { f.reader(failed).read() }.reason)
+        val diagnostics = Recorder()
+        val recorder = WeeklyEngineRecorder(f.api, diagnostics)
+        val e = RunEndingWeeklyEngine(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))), koreanWhy = why))
+        val panel = WeeklyVaultReader(f.api, f.loc, engine = e, recorder = recorder).read().single()
+        assertNull(panel.name)
+        assertEquals(10, panel.ap)
+        assertTrue(panel.accepted)
+        assertEquals(listOf("weekly-engine/1-KrVaultName", "weekly-engine/2-VaultAp"), diagnostics.records.map { it.first })
+        assertTrue(why in diagnostics.records[0].third)
+    }
+
+    @Test fun `an error answer on the vault name gives no name, and the AP read then ends the route`() {
+        val f = VaultFixture()
+        val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.engineError("panic: boom")),
+            WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))))
+        assertFailsWith<EngineUnavailableException> { f.reader(RunEndingWeeklyEngine(fake)).read() }
+        assertEquals(listOf(WeeklyCrop.VaultName), fake.reads)
+    }
+
+    @Test fun `a gone engine gives the vault name nothing, and the AP read ends the route after both records`() {
+        val f = VaultFixture()
+        val diagnostics = Recorder()
+        val recorder = WeeklyEngineRecorder(f.api, diagnostics)
+        val gone = RunEndingWeeklyEngine(FakeWeeklyEngine(why = "the engine is gone"))
+        assertFailsWith<EngineUnavailableException> { WeeklyVaultReader(f.api, f.loc, engine = gone, recorder = recorder).read() }
+        assertEquals(listOf("weekly-engine/1-VaultName", "weekly-engine/2-VaultAp"), diagnostics.records.map { it.first })
+    }
+
+    @Test fun `a user stop during the vault name read ends the read, and one during the engine load ends the AP read`() {
+        val f = VaultFixture()
+        val aborting = object : WeeklyEngine by FakeWeeklyEngine() {
+            override fun readWeekly(crop: Pattern, kind: WeeklyCrop): EngineWeekly = throw io.github.lib_automata.ScriptAbortException()
+        }
+        assertFailsWith<io.github.lib_automata.ScriptAbortException> { f.reader(aborting).read() }
+        // A stop while the engine loads leaves it unavailable with a "stopped" reason: the AP read raises it, and the
+        // route turns it into the user's stop (AutoWeeklyRoute, `isExitRequested`).
+        val stopped = RunEndingWeeklyEngine(FakeWeeklyEngine(why = "the run was stopped before the engine loaded"))
+        assertFailsWith<EngineUnavailableException> { f.reader(stopped).read() }
     }
 
     @Test fun `no other server has a vault name kind`() {

@@ -38,9 +38,11 @@ data class VaultPanel(val anchor: WeeklyVaultAnchor, val color: VaultColor?, val
 /**
  * The first yellow panel is Beginner. Name and displayed campaign AP are log-only evidence, both read by the Rust
  * engine ([WeeklyEngine]) and by nothing else (issue #811 step 3d). The vault is accepted by colour alone. A refusal of
- * one read leaves that value null; a gone engine, an engine error or (on KR) a failed Korean recogniser ends the route
- * before the vault is tapped. The name is the engine's text ([WeeklyCrop.VaultName] on JP, [WeeklyCrop.KrVaultName]
- * on KR; no name on another server), not matched against any catalogue.
+ * one read leaves that value null. The AP read is where a gone engine or an engine error ends the route before the
+ * vault is tapped. The name is the engine's text ([WeeklyCrop.VaultName] on JP, [WeeklyCrop.KrVaultName] on KR; no
+ * name on another server), not matched against any catalogue, and a log-only read goes unknown and continues (owner,
+ * 2026-12-02): any engine failure on it, the Korean recogniser's own included, gives no name and never ends the route.
+ * Only a user stop ([ScriptAbortException]) and an interrupt pass through it.
  */
 class WeeklyVaultReader @Inject constructor(
     api: IFgoAutomataApi, private val loc: WeeklyRouteLocations,
@@ -64,13 +66,15 @@ class WeeklyVaultReader @Inject constructor(
         catch (_: Exception) { null }
 
     /**
-     * The engine's read of [image] of [kind], with its record written first. The vault panel is accepted by colour and
-     * tapped after these reads, so a gone engine (or, for a KR name, a failed Korean recogniser) ends the route here;
-     * an error answer does too, through the route's engine (RunEndingWeeklyEngine).
+     * The engine's read of [image] of [kind], with its record written first; a gone engine, an error answer (through
+     * the route's engine, RunEndingWeeklyEngine) or a failed Korean recogniser throws [EngineUnavailableException].
+     * The vault panel is accepted by colour and tapped after these reads, so the AP read lets that end the route;
+     * the name read does not.
      */
     private fun engineRead(image: io.github.lib_automata.Pattern, kind: WeeklyCrop, value: (EngineWeekly) -> String?): EngineWeekly {
         val started = System.nanoTime()
-        val why = engine.unavailableReason(kind)
+        // The route's engine throws from the kind-specific ask; the reason is wanted here to write the record first.
+        val why = engine.unavailableReason ?: try { engine.unavailableReason(kind) } catch (e: EngineUnavailableException) { e.reason }
         if (why != null) {
             if (recorder.enabled) recorder.record(kind, image, null, why, null, started)
             throw EngineUnavailableException(why)
@@ -91,13 +95,20 @@ class WeeklyVaultReader @Inject constructor(
         else -> null
     }
 
-    /** The engine's text of the name band, or null (no kind for the server, or a refusal), with the reading for the log. */
+    /**
+     * The engine's text of the name band, or null (no kind for the server, a refusal, or any engine failure: the
+     * record was written first), with the reading for the log. It never throws [EngineUnavailableException].
+     */
     private fun nameOf(band: io.github.lib_automata.Pattern): Pair<String?, List<OcrText>> {
         val kind = nameKind() ?: return null to emptyList()
-        return QuestPanelMatch.inkCrop(band).use { crop ->
-            val read = engineRead(crop, kind, ::textOf)
-            val text = textOf(read)
-            text to listOfNotNull(text?.let { OcrText(it, ((read.confidence ?: 0f) * 100).roundToInt()) })
+        return try {
+            QuestPanelMatch.inkCrop(band).use { crop ->
+                val read = engineRead(crop, kind, ::textOf)
+                val text = textOf(read)
+                text to listOfNotNull(text?.let { OcrText(it, ((read.confidence ?: 0f) * 100).roundToInt()) })
+            }
+        } catch (_: EngineUnavailableException) {
+            null to emptyList()
         }
     }
 
@@ -108,8 +119,8 @@ class WeeklyVaultReader @Inject constructor(
         return anchors.map { anchor ->
             val color = useColor { anchor.color.getPattern().use { it.meanColor()?.let(WeeklyVaultPolicy::color) } }
             val (name, reads, ap) = useSameSnapIn {
-                val ap = diagnostic { anchor.ap.getPattern().use { image -> apOf(image) } }
                 val (name, reads) = diagnostic { anchor.name.getPattern().use { band -> nameOf(band) } } ?: (null to emptyList())
+                val ap = diagnostic { anchor.ap.getPattern().use { image -> apOf(image) } }
                 Triple(name, reads, ap)
             }
             VaultPanel(anchor, color, name, reads, ap,

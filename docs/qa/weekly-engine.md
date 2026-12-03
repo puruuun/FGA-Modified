@@ -529,7 +529,7 @@
 
 - 엔진의 단순 거절(빈 글, 낮은 신뢰도, 카탈로그의 한 항목으로 안 정해짐)은 값이 없음. 퀘스트 판의 `ap`/`nameText`/`spotText`가 null이고 `matchBy`는 이름과 리본이 없으면 null, `verdict`는 `NameMismatch`라서 판을 누르지 않음. AP는 두 소비처(`WeeklyRouteDriver`의 판 로그와 금고 판독) 어디서도 비교에 쓰이지 않고 로그의 `ap=null`로만 남음(`PanelVerdict.ApUnreadable`은 `verdict()`가 돌려주지 않음)
 - 엔진이 없거나 잃거나 오류 답이면 #813처럼 다음 탭 전에 멈춤. 새로 KR에서 한국어 인식기가 불러와지지 않거나 `Unavailable`로 답하면(예전에는 읽을 때마다 Tesseract로 떨어졌음) KR 루트도 멈춤
-- 금고 이름: 새 읽기 종류 `vault_name`(6, JP)과 `kr_vault_name`(7, KR, 한국어 인식기), 330x28(`WeeklyVaultAnchor.name`의 720p 띠, 잉크 경계로 자름). 카탈로그 없이 엔진의 글을 로그에만 남기고, 거절이면 이름 없음. 금고 선택은 예전처럼 색
+- 금고 이름(로그용이라 어떤 엔진 실패도 이름 없음으로 두고 계속함, AP 읽기가 엔진 없음·오류로 루트를 멈추는 자리. 소유자 2026-12-02): 새 읽기 종류 `vault_name`(6, JP)과 `kr_vault_name`(7, KR, 한국어 인식기), 330x28(`WeeklyVaultAnchor.name`의 720p 띠, 잉크 경계로 자름). 카탈로그 없이 엔진의 글을 로그에만 남기고, 거절이면 이름 없음. 금고 선택은 예전처럼 색
 - 글자 폭 칸(`inkExtent`, `cellsOf`, `spot-name+cells`)은 OCR이 아니라 그대로
 - 다른 서버: 주간 루트는 JP(공식, BetterFGO)와 KR에서만 열림(`ScriptLauncher`의 서버 조건, `AtlasRouteRepository`의 `require(server in setOf("JP","KR"))`). NA, CN, TW에서는 시작할 수 없고, 읽기 코드는 그 서버에서 이름·리본·금고 이름 종류가 없어 값 없음으로 답함. 추가한 것 없음
 
