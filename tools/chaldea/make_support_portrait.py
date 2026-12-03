@@ -3,6 +3,11 @@
 Requires opencv-python and numpy. Run --check first. A failed check never writes an asset.
 Usage: python tools/chaldea/make_support_portrait.py --check
        python tools/chaldea/make_support_portrait.py f_40001300.png OUTPUT.png
+       python tools/chaldea/make_support_portrait.py --ce LOCAL_EquipFaces.png OUTPUT.png
+
+--ce reproduces SupportCETemplate on an Atlas EquipFaces image that is already on disk. It reads no URL
+and has no real-frame gate: a CE has no costume pipeline to compare with, so its result is checked against the
+frame by hand.
 """
 import argparse
 import re
@@ -15,6 +20,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 KOTLIN = ROOT / "app/src/main/java/io/github/fate_grand_automata/util/portraits/ServantPortraitMetadata.kt"
 BLOCK = KOTLIN.read_text(encoding="utf-8").split("object SupportPortraitCrop {", 1)[1].split("}", 1)[0]
+KOTLIN_IMPORTER = ROOT / "app/src/main/java/io/github/fate_grand_automata/util/portraits/ServantPortraitImporter.kt"
 CONSTANTS = {name: int(value) for name, value in re.findall(r"const val (\w+) = (\d+)", BLOCK)}
 
 
@@ -28,6 +34,21 @@ def portrait(face):
         raise ValueError("Unexpected Atlas face dimensions")
     # Same bilinear upscaling and 720p crop as SupportPortraitTemplate.create in ServantPortraitImporter.kt.
     resized = cv2.resize(source, (c["RESIZED_SIZE"], c["RESIZED_SIZE"]), interpolation=cv2.INTER_LINEAR)
+    return resized[c["Y"]:c["Y"] + c["HEIGHT"], c["X"]:c["X"] + c["WIDTH"]]
+
+
+def ce_template(path):
+    """Same bilinear scale and crop as SupportCETemplate.create; Bitmap.compress(PNG) keeps the alpha channel."""
+    block = KOTLIN_IMPORTER.read_text(encoding="utf-8").split("object SupportCECrop {", 1)[1].split("}", 1)[0]
+    c = {name: int(value) for name, value in re.findall(r"const val (\w+) = (\d+)", block)}
+    source = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    if source is None or source.shape[:2] != (c["SOURCE_HEIGHT"], c["SOURCE_WIDTH"]):
+        raise ValueError("Unexpected CE source dimensions")
+    if source.ndim == 2:
+        source = cv2.cvtColor(source, cv2.COLOR_GRAY2BGRA)
+    elif source.shape[2] == 3:
+        source = cv2.cvtColor(source, cv2.COLOR_BGR2BGRA)
+    resized = cv2.resize(source, (c["RESIZED_WIDTH"], c["RESIZED_HEIGHT"]), interpolation=cv2.INTER_LINEAR)
     return resized[c["Y"]:c["Y"] + c["HEIGHT"], c["X"]:c["X"] + c["WIDTH"]]
 
 
@@ -47,9 +68,16 @@ def check_pipeline():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--ce", action="store_true", help="face is a local EquipFaces file; no network, no gate")
     parser.add_argument("face", nargs="?")
     parser.add_argument("output", type=Path, nargs="?")
     args = parser.parse_args()
+    if args.ce:
+        if not args.face or not args.output:
+            parser.error("face and output are required with --ce")
+        if not cv2.imwrite(str(args.output), ce_template(Path(args.face))):
+            raise SystemExit("Could not write CE template")
+        return
     check_pipeline()
     if not args.check:
         if not args.face or not args.output:
