@@ -2557,7 +2557,8 @@
       "ribbon": "ホワイトチャペル",
       "engineRequired": [
         "spot"
-      ]
+      ],
+      "forceNullName": true
     },
     {
       "name": "JP-beta8-7-q93000402-a0-neg-two-free-quests",
@@ -2635,7 +2636,8 @@
       "ribbon": "ヤガ・リャザン",
       "engineRequired": [
         "spot"
-      ]
+      ],
+      "forceNullName": true
     },
     {
       "name": "JP-beta8-19-q93020102-a0-neg-other-spot",
@@ -2673,7 +2675,8 @@
       "ribbon": "国道20号",
       "engineRequired": [
         "spot"
-      ]
+      ],
+      "forceNullName": true
     },
     {
       "name": "JP-beta8-10-q93000602-a0-neg-name-too-wide",

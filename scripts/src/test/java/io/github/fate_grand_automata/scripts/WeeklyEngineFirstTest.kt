@@ -810,7 +810,8 @@ class WeeklyEngineFirstTest {
             every { with(api) { anchor.name.getPattern(any()) } } returns nameBand
         }
 
-        fun reader(engine: WeeklyEngine) = WeeklyVaultReader(api, loc, engine = engine)
+        fun reader(engine: WeeklyEngine, exitManager: io.github.lib_automata.ExitManager = io.github.lib_automata.ExitManager()) =
+            WeeklyVaultReader(api, loc, exitManager, engine = engine)
     }
 
     @Test fun `the vault AP and name are the engine's, a refusal leaves them empty, and a gone engine ends the route`() {
@@ -896,16 +897,45 @@ class WeeklyEngineFirstTest {
         assertEquals(listOf("weekly-engine/1-VaultName", "weekly-engine/2-VaultAp"), diagnostics.records.map { it.first })
     }
 
-    @Test fun `a user stop during the vault name read ends the read, and one during the engine load ends the AP read`() {
-        val f = VaultFixture()
-        val aborting = object : WeeklyEngine by FakeWeeklyEngine() {
-            override fun readWeekly(crop: Pattern, kind: WeeklyCrop): EngineWeekly = throw io.github.lib_automata.ScriptAbortException()
+    @Test fun `a user stop or an interrupt while the vault name crop is cut ends the read`() {
+        for (stop in listOf<Throwable>(io.github.lib_automata.ScriptAbortException(), InterruptedException())) {
+            val f = VaultFixture()
+            every { with(f.api) { f.anchor.name.getPattern(any()) } } throws stop
+            val e = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))))
+            val thrown = assertFailsWith<Throwable> { f.reader(e).read() }
+            assertEquals(stop::class, thrown::class)
+            assertTrue(e.reads.isEmpty())
         }
-        assertFailsWith<io.github.lib_automata.ScriptAbortException> { f.reader(aborting).read() }
         // A stop while the engine loads leaves it unavailable with a "stopped" reason: the AP read raises it, and the
         // route turns it into the user's stop (AutoWeeklyRoute, `isExitRequested`).
         val stopped = RunEndingWeeklyEngine(FakeWeeklyEngine(why = "the run was stopped before the engine loaded"))
-        assertFailsWith<EngineUnavailableException> { f.reader(stopped).read() }
+        assertFailsWith<EngineUnavailableException> { VaultFixture().reader(stopped).read() }
+    }
+
+    @Test fun `a user stop during the Korean recogniser's load on a vault name ends the run before any AP read`() {
+        val f = VaultFixture(GameServer.Kr)
+        val diagnostics = Recorder()
+        val stopped = "the run was stopped before the Korean recogniser loaded; nothing was loaded"
+        val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))), koreanWhy = stopped)
+        val exit = io.github.lib_automata.ExitManager().also { it.exit() }
+        assertFailsWith<io.github.lib_automata.ScriptAbortException> {
+            WeeklyVaultReader(f.api, f.loc, exit, engine = RunEndingWeeklyEngine(fake), recorder = WeeklyEngineRecorder(f.api, diagnostics)).read()
+        }
+        assertTrue(fake.reads.isEmpty())
+        assertEquals(listOf("weekly-engine/1-KrVaultName"), diagnostics.records.map { it.first })
+    }
+
+    @Test fun `a crop error on the vault name that the engine survives gives no name, and the AP is read and the panel accepted`() {
+        val f = VaultFixture()
+        val yellow = io.github.lib_automata.MeanColor(255.0, 190.0, 0.0)
+        every { with(f.api) { f.anchor.color.getPattern(any()) } } returns mockk<Pattern>(relaxed = true).also { every { it.meanColor() } returns yellow }
+        val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.cropError()),
+            WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))))
+        val panel = f.reader(RunEndingWeeklyEngine(fake)).read().single()
+        assertNull(panel.name)
+        assertEquals(10, panel.ap)
+        assertTrue(panel.accepted)
+        assertEquals(listOf(WeeklyCrop.VaultName, WeeklyCrop.VaultAp), fake.reads)
     }
 
     @Test fun `no other server has a vault name kind`() {

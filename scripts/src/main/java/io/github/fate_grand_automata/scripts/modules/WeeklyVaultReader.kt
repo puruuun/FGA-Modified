@@ -6,6 +6,7 @@ import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations
 import io.github.fate_grand_automata.scripts.locations.WeeklyVaultAnchor
+import io.github.lib_automata.ExitManager
 import io.github.lib_automata.MeanColor
 import io.github.lib_automata.OcrText
 import io.github.lib_automata.ScriptAbortException
@@ -46,6 +47,7 @@ data class VaultPanel(val anchor: WeeklyVaultAnchor, val color: VaultColor?, val
  */
 class WeeklyVaultReader @Inject constructor(
     api: IFgoAutomataApi, private val loc: WeeklyRouteLocations,
+    private val exitManager: ExitManager = ExitManager(),
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     private val engine: WeeklyEngine = NoWeeklyEngine,
     private val recorder: WeeklyEngineRecorder = WeeklyEngineRecorder.off(api),
@@ -69,7 +71,8 @@ class WeeklyVaultReader @Inject constructor(
      * The engine's read of [image] of [kind], with its record written first; a gone engine, an error answer (through
      * the route's engine, RunEndingWeeklyEngine) or a failed Korean recogniser throws [EngineUnavailableException].
      * The vault panel is accepted by colour and tapped after these reads, so the AP read lets that end the route;
-     * the name read does not.
+     * the name read does not. An error answer that ends the route has no answer to record: its record has the
+     * reason only (`engine` null).
      */
     private fun engineRead(image: io.github.lib_automata.Pattern, kind: WeeklyCrop, value: (EngineWeekly) -> String?): EngineWeekly {
         val started = System.nanoTime()
@@ -114,6 +117,9 @@ class WeeklyVaultReader @Inject constructor(
                 text to listOfNotNull(text?.let { OcrText(it, ((read.confidence ?: 0f) * 100).roundToInt()) })
             }
         } catch (_: EngineUnavailableException) {
+            // A stop during the Korean recogniser's load leaves only that kind unavailable ("stopped") while the AP
+            // read still works: the stop must end the run here, not be swallowed with the name (#813's rule).
+            exitManager.throwIfStopped()
             null to emptyList()
         }
     }

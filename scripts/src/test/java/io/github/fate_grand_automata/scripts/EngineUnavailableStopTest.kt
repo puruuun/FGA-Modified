@@ -438,15 +438,15 @@ class EngineUnavailableStopTest {
         }
     }
 
-    @Test fun `an engine lost by the first vault read ends the route and the yellow panel is not tapped`() {
-        val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.engineError("panic: boom"))))
+    @Test fun `an engine error on the vault AP read, after the name read, ends the route and the yellow panel is not tapped`() {
+        val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.text("宝物庫の扉を開け 初級")), WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.engineError("panic: boom"))))
         val vault = Vault(RunEndingWeeklyEngine(fake))
         assertFailsWith<EngineUnavailableException> { vault.driver.openSpot(vaultQuest) }
         vault.taps()
     }
 
     @Test fun `a crop error on the vault read ends the route even though the engine stays loaded`() {
-        val vault = Vault(RunEndingWeeklyEngine(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.cropError())))))
+        val vault = Vault(RunEndingWeeklyEngine(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.text("宝物庫の扉を開け 初級")), WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.cropError())))))
         assertFailsWith<EngineUnavailableException> { vault.driver.openSpot(vaultQuest) }
         vault.taps()
     }
@@ -454,7 +454,8 @@ class EngineUnavailableStopTest {
     @Test fun `the vault reader itself ends the route on a gone engine or an error answer, without the decorator`() {
         assertFailsWith<EngineUnavailableException> { Vault(FakeWeeklyEngine(why = lost)).reader.read() }
         assertFailsWith<EngineUnavailableException> {
-            Vault(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.cropError())))).reader.read()
+            Vault(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank)),
+                WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.cropError())))).reader.read()
         }
     }
 
