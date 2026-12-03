@@ -149,12 +149,13 @@ class WeeklyRouteDriver @Inject constructor(
      * unknown top-left button with no panel anchors and the same unmoved view as [mapReference] (the SIFT fit of
      * [MapLocalizer], at least 18 consistent correspondences). Home, the chapter list and any other screen fail it.
      */
-    private fun onMap(): Boolean = useSameSnapIn {
-        when (screen()) {
-            RouteScreen.Map -> { rememberMap(); true }
-            RouteScreen.Unknown -> sameMapView()
-            else -> false
-        }
+    private fun onMap(): Boolean = useSameSnapIn { onMapIn(screenInFrame()) }
+
+    /** [onMap] for a [screen] read from the frame that is already held; takes no capture of its own. */
+    private fun onMapIn(screen: RouteScreen): Boolean = when (screen) {
+        RouteScreen.Map -> { rememberMap(); true }
+        RouteScreen.Unknown -> sameMapView()
+        else -> false
     }
 
     private fun sameMapView(): Boolean {
@@ -179,9 +180,12 @@ class WeeklyRouteDriver @Inject constructor(
         return false
     }
 
-    override fun screen(): RouteScreen = useSameSnapIn {
+    override fun screen(): RouteScreen = useSameSnapIn { screenInFrame() }
+
+    /** ScreenshotManager.useSameSnapIn is not re-entrant (an inner call takes a new frame and ends the outer one), so a caller that needs one frame holds it and calls this. */
+    private fun screenInFrame(): RouteScreen {
         val (notice, terminal, close) = WeeklyRouteScreens(this, loc, addedTuning).scores()
-        WeeklyRouteScreens.classify(notice, terminal, close, addedTuning.weekly).also {
+        return WeeklyRouteScreens.classify(notice, terminal, close, addedTuning.weekly).also {
             log("screen detected=$it notice=$notice terminal=$terminal close=$close")
         }
     }
@@ -329,7 +333,8 @@ class WeeklyRouteDriver @Inject constructor(
             return waitScreen(RouteScreen.List)
         }
         // The map's top-left button reads 터미널 or 돌아가기 and both leave the map: tap it on positive map evidence only.
-        if (!onMap()) return false.also { log("terminal button not visible") }
+        // Issue #844: a quest panel left open (by a map pinch or a late tap) hides the map: close it first.
+        if (!ensureMap("terminal", needEmblems = true)) return false.also { log("terminal button not visible") }
         loc.topLeftButton.click()
         forgetMap()
         addedTuning.weekly.delay(io.github.fate_grand_automata.scripts.weekly.WeeklyPanelFlow.leaveMapWait).wait()
@@ -365,13 +370,66 @@ class WeeklyRouteDriver @Inject constructor(
 
     // ---- map -----------------------------------------------------------------------------------------------------
 
-    private fun pinchOut(): Boolean {
-        if (!onMap()) return false
+    /**
+     * Issue #844: map evidence, or else the map under a quest panel that is shown: the panel is closed by its close button
+     * (only on the list screen; with [needEmblems] only when its emblems show too, where the list could be the chapter list)
+     * and the evidence is asked for again. On the Korean map, whose button reads 돌아가기, that evidence is the comparison with
+     * [mapReference]; closing a panel is assumed not to move the map (not confirmed on a device), so the reference is assumed to still hold.
+     */
+    private fun ensureMap(step: String, needEmblems: Boolean = false): Boolean =
+        io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.mapOrClosePanel(::onMap) {
+            var closeResult: Boolean? = null
+            val shown = if (needEmblems) {
+                io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leaveShown(::screen, { useSameSnapIn { reader.anchors().isNotEmpty() } }) { closeResult = closePanel() }
+            } else {
+                io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leave(::screen) { closeResult = closePanel() }
+            }
+            if (shown) log("panel shown step=$step close result=$closeResult")
+            shown
+        }
+
+    private enum class Pinch { Failed, Done, PanelOpened }
+
+    /**
+     * A pinch that starts or ends on a quest icon opens its panel (JP tablet, Shinjuku, 2026-12-04). One shown before the
+     * pinch is closed first; one opened by it is closed after it and the pinch is reported as [Pinch.PanelOpened].
+     */
+    private fun pinchOut(): Pinch {
+        if (!ensureMap("pinch")) return Pinch.Failed
         log("pinch before screen=Map")
         val ok = swipe.pinch(PinchGesture.zoomOut(loc.pinchBounds))
         addedTuning.weekly.delay(1.seconds).wait()
         log("pinch after completed=$ok")
-        return ok
+        if (!ok) return Pinch.Failed
+        var closeResult: Boolean? = null
+        val opened = io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leave(::screen) { closeResult = closePanel() }
+        if (opened) log("pinch opened a quest panel close result=$closeResult")
+        return if (opened) Pinch.PanelOpened else Pinch.Done
+    }
+
+    /**
+     * After a pinch opened a quest panel and it was closed: the frame is the map when the top-left button is the 터미널 one,
+     * or when it fits [mapReference] (a frame that had map evidence when it was taken: the last [onMap] on the 터미널 button
+     * or the last refresh) at a zoom-out scale ([MapZoom.sameMapAfterPanel]) with the usual consistent correspondences, and no
+     * panel emblems show. [before] of the pinch is not the base: it may show a panel. The fit is then the evidence for the new
+     * reference; the pinch itself stays unmeasured.
+     */
+    private fun mapAfterPanel(): Boolean = useSameSnapIn {
+        when (screenInFrame()) {
+            RouteScreen.Map -> { rememberMap(); true }
+            RouteScreen.Unknown -> {
+                val reference = mapReference
+                if (reference == null || reader.anchors().isNotEmpty()) return@useSameSnapIn false.also { log("map after panel no reference or panel shown") }
+                loc.mapMotion.getPattern("map after panel").use { now ->
+                    val fit = MapLocalizer.fit(reference.featureMatches(now, Region(0, 0, now.width, now.height)), MapZoom.AFTER_PANEL_RANGE)
+                    log("map after panel inliers=${fit?.inliers} scaleX=${fit?.scaleX} scaleY=${fit?.scaleY}")
+                    val same = fit != null && MapZoom.sameMapAfterPanel(fit.scaleX, fit.scaleY)
+                    if (same) { mapReference?.close(); mapReference = now.copy() }
+                    same
+                }
+            }
+            else -> false
+        }
     }
 
     /** Scale between two frames of the map motion crop, or null when they cannot be fitted. */
@@ -387,8 +445,23 @@ class WeeklyRouteDriver @Inject constructor(
         val history = mutableListOf<Double?>()
         repeat(MapZoom.MAX_PINCHES) {
             val scale = loc.mapMotion.getPattern("map zoom before").use { before ->
-                if (!pinchOut()) return false
-                loc.mapMotion.getPattern("map zoom after").use { after -> frameScale(before, after) }
+                val pinch = pinchOut()
+                if (pinch == Pinch.Failed) return false
+                // The frame of a panel that was open (or being closed) is not trusted: the pinch counts as unmeasured and the loop goes on.
+                if (pinch == Pinch.PanelOpened && !mapAfterPanel()) return false
+                loc.mapMotion.getPattern("map zoom after").use { after ->
+                    val measured = frameScale(before, after)
+                    // The zoom changed the view, so the reference of the Korean map (a 돌아가기 button, no 터미널) is stale. The
+                    // frame after a measured pinch is tied by the fit to the frame before it. That frame is not itself map
+                    // evidence (it is taken before the pinch, and may show a panel that ensureMap then closed), but the pinch
+                    // started only after ensureMap had the evidence, on the screen that frame was taken from. An unmeasured
+                    // pinch keeps the old reference; one that opened a panel goes through mapAfterPanel.
+                    if (measured != null && pinch == Pinch.Done) {
+                        mapReference?.close()
+                        mapReference = after.copy()
+                    }
+                    MapZoom.reading(measured, pinch == Pinch.PanelOpened)
+                }
             }
             history += scale
             log("zoom pinch=${history.size} scale=${scale?.let { "%.3f".format(it) }}")
@@ -643,7 +716,7 @@ class WeeklyRouteDriver @Inject constructor(
     private fun open(quest: RouteQuest, tap: Boolean): SpotOutcome {
         if (quest.warId == AtlasWeekly.CHALDEA_GATE_DAILY_WAR) return openVault(quest, tap)
         val war = run.wars[quest.warId] ?: return SpotOutcome.NotFound("no chapter data")
-        if (!onMap()) return SpotOutcome.NotFound("not on the map")
+        if (!ensureMap("open")) return SpotOutcome.NotFound("not on the map")
         // Issue #111: the map is located by edge geometry from its size; no map image is needed.
         val map = war.maps.firstOrNull { it.id == quest.mapId } ?: return SpotOutcome.NotFound("map ${quest.mapId} image unavailable", skipChapter = true)
         val width = loc.scriptArea.width / 2
@@ -666,7 +739,7 @@ class WeeklyRouteDriver @Inject constructor(
                 addedTuning.weekly.delay(1.seconds).wait()
                 // The map reference is the one taken before the first tap (nothing moved the map since): a stuck screen the
                 // first tap may have raised is never taken as the map.
-                val decision = Retap.decide(screen(), onMap())
+                val decision = useSameSnapIn { Retap.decideInFrame(::screenInFrame, ::onMapIn) }
                 log("retap quest=${quest.id} decision=$decision")
                 when (decision) {
                     Retap.Opened -> Unit
@@ -683,7 +756,7 @@ class WeeklyRouteDriver @Inject constructor(
         }
         var opened = openPanel(false)
         val edge = edgeDrag
-        if (!opened && problem == "no panel at the spot" && edge != null && onMap()) {
+        if (!opened && problem == "no panel at the spot" && edge != null && ensureMap("edge recovery")) {
             log("edge recovery quest=${quest.id} opposite=true")
             val actualDelta = if (mapPlacement != null) measuredMapDrag(ScreenPoint(0.0, -edge.y), width, height) else null
             val recovered = mapPlacement?.let { (geometry, fit) ->
@@ -698,6 +771,9 @@ class WeeklyRouteDriver @Inject constructor(
         }
         if (!opened) {
             if (!tap) probeDiagnostic(quest.id)
+            // Issue #844: a panel that opened after the last look must not stay open for the quests that follow.
+            var lateClose: Boolean? = null
+            if (io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leave(::screen) { lateClose = closePanel() }) log("late panel quest=${quest.id} close result=$lateClose")
             return SpotOutcome.NotFound(problem, skipChapter = problem in setOf("map not recognized", "pinch failed"))
         }
         val matched = io.github.fate_grand_automata.scripts.weekly.WeeklyPanelFlow.run(
