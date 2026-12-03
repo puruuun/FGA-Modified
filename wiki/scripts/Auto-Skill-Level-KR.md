@@ -100,7 +100,7 @@ slot=1 panel=3 dialog=unread verdict=panel-only reason=cancelled score=0.9 margi
 
 OCR 엔진을 사용할 수 없으면(모델 준비 실패, 불러오기 실패, 엔진 오류 등) 레벨을 읽을 수 없으므로, 강화를 누르기 전에 `OCR 엔진을 사용할 수 없어…` 메시지와 이유를 보여 주고 멈춥니다. 실행 도중 엔진을 잃거나 엔진이 레벨 판독에서 오류를 답하면(엔진이 살아 있어도), 그 판독에서 같은 메시지로 멈추며 결정을 누르지 않습니다. 레벨을 다른 방법으로 읽어 이어 가지 않습니다.
 
-엔진이 판독 한 번에 10초, 모델 불러오기에 30초 안에 답하지 않아도 같은 메시지로 멈추며, 이유에 `the engine did not answer … FGA must be restarted before the engine can be used again`이 나옵니다. 이때는 FGA를 완전히 종료한 뒤 다시 실행해야 엔진을 다시 쓸 수 있습니다. 다시 시작하기 전에는 다음 실행도 같은 안내와 함께 시작하지 않습니다.
+엔진이 판독 한 번에 10초, 모델 불러오기에 30초 안에 답하지 않아도 같은 메시지로 멈추며, 이유에 `the engine did not answer … FGA must be restarted before the engine can be used again`이 나옵니다. 이때는 안드로이드 설정의 **강제 종료**로 FGA를 완전히 종료한 뒤 다시 실행해야 엔진을 다시 쓸 수 있습니다. 최근 앱 목록에서 밀어 내는 것만으로는 FGA가 종료되지 않을 수 있습니다. 다시 시작하기 전에는 다음 실행도 같은 안내와 함께 시작하지 않습니다.
 
 ### 레벨을 읽지 못했을 때
 

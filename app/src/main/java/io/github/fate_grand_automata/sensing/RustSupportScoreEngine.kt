@@ -110,17 +110,23 @@ import kotlin.time.Duration.Companion.seconds
  *   that timed out answers an engine error with that reason, which ends the run of a spending reader like any engine
  *   error (#665); a load that timed out ends like a failed load.
  * - **A late return.** If the stuck call returns later, its answer is dropped (the cancelled task keeps no result) and
- *   only a warning is logged. Whatever it holds stays loaded: unloading it then could race with the next run's load,
- *   which finds the slot free in the instant between the late call's end and that unload, and drop the next run's model.
- *   So the model stays until the process ends, and the reason tells the user to restart FGA.
+ *   only a warning is logged; nothing is unloaded. A late read or load that worked leaves the slot loaded, so no other
+ *   run can load into it meanwhile. But a late call can also leave the slot empty: a panic (Rust recovers its poisoned
+ *   lock and drops the model) or a load that failed. Then a later run may already have loaded its own model into the
+ *   slot, and an unload made on the late return would drop that run's model; Kotlin cannot tell the two cases apart
+ *   without racing the next run. So the slot is left as the late call left it until the process ends, and the reason
+ *   tells the user to restart FGA.
  * - **The next run in the same process.** While the call is stuck `isLoaded` answers busy, and after a late return
- *   it answers loaded; either way the bounded slot wait below ends and that run is unavailable with
- *   [SLOT_BUSY_AFTER_TIMEOUT], which also asks for a restart because [abandonedCalls] says this process abandoned a
- *   call. Without such a call the wait still ends with plain [SLOT_BUSY].
+ *   that kept its model it answers loaded; either way the bounded slot wait below ends and that run is unavailable
+ *   with [SLOT_BUSY_AFTER_TIMEOUT], which also asks for a restart because [abandonedCalls] says this process abandoned
+ *   a call. Without such a call the wait still ends with plain [SLOT_BUSY]. A late return that emptied the slot lets
+ *   the next run load as usual.
  * - **A stop during a call.** A stop takes effect after the call returns, as before: the caller keeps waiting for the
- *   call's own answer up to its deadline, since a normal read answers in under 200 ms and cutting it would abandon a
- *   healthy engine. So a stop during a call that hangs takes effect at the deadline at the latest. An interrupt of the
- *   waiting thread does not end the wait either; the flag is set again when the call has answered or timed out.
+ *   call's own answer up to its deadline, since a healthy read can be slow (the slowest measured on a device took
+ *   398 ms, on MuMu, and six of its reads took more than 200 ms) and cutting it would abandon a healthy engine. So a
+ *   stop during a call that hangs takes effect at the deadline at the latest, and the run then ends as for an engine
+ *   error (#665), with the engine's message and the restart hint, not as a silent stop. An interrupt of the waiting
+ *   thread does not end the wait either; the flag is set again when the call has answered or timed out.
  *
  * [close] runs on the main thread (`startScript` releases the previous run's engines there, and
  * the service's `onDestroy`) or on `Dispatchers.Default` (`onScriptExit` after the script ends,
@@ -184,8 +190,10 @@ import kotlin.time.Duration.Companion.seconds
  * (the script component's `ExitManager.isExitRequested`, wired in ScriptsModule); it must answer at
  * once and never wait, so a paused run's stop still ends the wait. [isMainThread] exists for the
  * unit tests, which have no Android looper, [slotWait] for the test of an expiring wait, [readLimit] and [loadLimit]
- * for the tests of a deadline (the app keeps [READ_LIMIT] and [LOAD_LIMIT]), and [abandonedCalls] so that a test does
- * not share the process's record.
+ * for the tests of a deadline (the app keeps [READ_LIMIT] and [LOAD_LIMIT]), [abandonedCalls] so that a test does
+ * not share the process's record, [workerKeepAlive] for the test of the worker's idle end (the app keeps
+ * [WORKER_KEEP_ALIVE]), and [atDeadline] for the test of a call that answers between the timed-out wait and the cancel
+ * (it gets the call's future; the app passes nothing).
  */
 class RustSupportScoreEngine(
     private val native: ScoreNative,
@@ -197,6 +205,8 @@ class RustSupportScoreEngine(
     private val readLimit: Duration = READ_LIMIT,
     private val loadLimit: Duration = LOAD_LIMIT,
     private val abandonedCalls: AbandonedCalls = AbandonedCalls.process,
+    private val workerKeepAlive: Duration = WORKER_KEEP_ALIVE,
+    private val atDeadline: (java.util.concurrent.Future<*>) -> Unit = {},
 ) : SupportScoreEngine, SupportNpLevelEngine, SkillLevelEngine, NpTurnsEngine, BondEngine, WeeklyEngine, GiftCountEngine {
     private sealed interface State {
         data object NotLoaded : State
@@ -612,6 +622,7 @@ class RustSupportScoreEngine(
                     // the wait goes on, and the flag is set again at the end.
                     interrupted = true
                 } catch (e: TimeoutException) {
+                    atDeadline(task)
                     // The cancel decides atomically: it fails only if the call answered in the meantime, and then the
                     // next get returns that answer as a normal one.
                     if (task.cancel(false)) throw abandon(call, limit)
@@ -625,7 +636,7 @@ class RustSupportScoreEngine(
     }
 
     private fun worker(): ThreadPoolExecutor = worker ?: ThreadPoolExecutor(
-        1, 1, WORKER_IDLE_SECONDS, TimeUnit.SECONDS, LinkedBlockingQueue(),
+        1, 1, workerKeepAlive.inWholeMilliseconds, TimeUnit.MILLISECONDS, LinkedBlockingQueue(),
     ) { runnable -> Thread(runnable, "fga-engine-$id").apply { isDaemon = true } }
         .apply { allowCoreThreadTimeOut(true) }
         .also { worker = it }
@@ -790,7 +801,8 @@ class RustSupportScoreEngine(
         /** The deadline of each model load, `load` and `loadKorean` (owner, 2026-12-04). */
         val LOAD_LIMIT: Duration = 30.seconds
 
-        private const val WORKER_IDLE_SECONDS = 60L
+        /** How long the worker thread stays without a call before it ends; the next call starts a new one. */
+        val WORKER_KEEP_ALIVE: Duration = 60.seconds
         private val ids = AtomicInteger()
 
         /** Why the engine ends when [call] passed its deadline [limit]; every later answer of the engine carries it. */

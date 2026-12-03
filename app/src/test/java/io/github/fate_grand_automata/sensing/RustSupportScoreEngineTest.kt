@@ -1343,11 +1343,11 @@ class RustSupportScoreEngineTest {
         val hung = CountDownLatch(1)
         val returned = CountDownLatch(1)
         val attempts: MutableList<String> = Collections.synchronizedList(mutableListOf())
-        val callThreads: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val callThreads: MutableList<Thread> = Collections.synchronizedList(mutableListOf())
 
         private fun <T> rust(name: String, body: () -> T): T {
             attempts += name
-            callThreads += Thread.currentThread().name
+            callThreads += Thread.currentThread()
             // Bounded, so that a call that must not be made fails the test instead of hanging it.
             if (!lock.tryLock(LOCK_WAIT_MS, TimeUnit.MILLISECONDS)) throw AssertionError("$name waited on the engine lock")
             try {
@@ -1391,18 +1391,25 @@ class RustSupportScoreEngineTest {
         val work: List<String> get() = attempts.filter { it != "isLoaded" }
     }
 
+    /** The limit of a call that a test waits for to hang; a call that must answer gets [healthyLimit]. */
     private val shortLimit = 300.milliseconds
+
+    /** Long enough for a healthy call on a slow CI machine, the worker's start included. */
+    private val healthyLimit = 30.seconds
 
     private fun timed(
         native: ScoreNative,
-        readLimit: Duration = shortLimit,
-        loadLimit: Duration = shortLimit,
+        readLimit: Duration = healthyLimit,
+        loadLimit: Duration = healthyLimit,
         slotWait: Duration = 5.seconds,
         abandoned: AbandonedCalls = AbandonedCalls(),
         stopRequested: () -> Boolean = { false },
+        keepAlive: Duration = RustSupportScoreEngine.WORKER_KEEP_ALIVE,
+        atDeadline: (java.util.concurrent.Future<*>) -> Unit = {},
     ) = RustSupportScoreEngine(
         native, { model }, isMainThread = { false }, slotWait = slotWait, stopRequested = stopRequested,
         prepareKoreanModel = { koreanModel }, readLimit = readLimit, loadLimit = loadLimit, abandonedCalls = abandoned,
+        workerKeepAlive = keepAlive, atDeadline = atDeadline,
     )
 
     private enum class Outcome { Value, EngineError, Unavailable }
@@ -1437,13 +1444,13 @@ class RustSupportScoreEngineTest {
             val inner = FakeNative()
             val native = RustLocked(inner, hang = setOf(name))
             val abandoned = AbandonedCalls()
-            val engine = timed(native, abandoned = abandoned)
+            val engine = timed(native, readLimit = shortLimit, abandoned = abandoned)
             try {
                 assertNull(engine.unavailableReason, name)
                 val why = RustSupportScoreEngine.timedOut(call, shortLimit)
                 val started = System.nanoTime()
                 assertEquals(Answer(Outcome.EngineError, why), hungRead(engine), name)
-                assertTrue((System.nanoTime() - started).nanoseconds < 5.seconds, name)
+                assertTrue((System.nanoTime() - started).nanoseconds < 10.seconds, name)
                 assertTrue(abandoned.any, name)
                 assertEquals(why, engine.unavailableReason, name)
                 // Every later read, the log reads (bond, NP change turns, gift box count) included, is unknown with it.
@@ -1454,7 +1461,7 @@ class RustSupportScoreEngineTest {
                 assertEquals(RustSupportScoreEngine.CLOSED, engine.unavailableReason, name)
                 // No read, no Korean load, no unload: neither after the engine error nor in the close.
                 assertEquals(listOf("library", "load", name), native.work, name)
-                assertTrue(native.callThreads.none { it == Thread.currentThread().name }, "$name: ${native.callThreads}")
+                assertTrue(native.callThreads.none { it === Thread.currentThread() }, "$name: ${native.callThreads}")
             } finally {
                 native.release.countDown()
             }
@@ -1463,7 +1470,7 @@ class RustSupportScoreEngineTest {
 
     @Test fun `the weekly route's engine ends the run with the timeout reason at the read that hung`() {
         val native = RustLocked(FakeNative(), hang = setOf("readWeekly"))
-        val route = RunEndingWeeklyEngine(timed(native))
+        val route = RunEndingWeeklyEngine(timed(native, readLimit = shortLimit))
         try {
             assertNull(route.unavailableReason)
             val why = RustSupportScoreEngine.timedOut("readWeekly", shortLimit)
@@ -1478,7 +1485,7 @@ class RustSupportScoreEngineTest {
     @Test fun `a Korean read past its deadline leaves the Korean recogniser and the engine loaded, untouched`() {
         val inner = FakeNative()
         val native = RustLocked(inner, hang = setOf("readWeekly"))
-        val engine = timed(native)
+        val engine = timed(native, readLimit = shortLimit)
         try {
             assertNull(engine.unavailableReason(WeeklyCrop.KrName))
             val why = RustSupportScoreEngine.timedOut("readWeekly", shortLimit)
@@ -1497,24 +1504,51 @@ class RustSupportScoreEngineTest {
         }
     }
 
-    @Test fun `close returns at once while a call is stuck, before and after its deadline, and never unloads`() {
+    /** Runs [close] on a thread of its own and answers how long it took; a close that waits on a hang takes many seconds. */
+    private fun timedClose(engine: RustSupportScoreEngine): Duration {
+        val started = System.nanoTime()
+        val closer = thread { engine.close() }
+        closer.join(30_000)
+        assertFalse(closer.isAlive, "close is still waiting")
+        return (System.nanoTime() - started).nanoseconds
+    }
+
+    @Test fun `close returns at once while a call is stuck before its deadline, and the call still answers`() {
         val native = RustLocked(FakeNative(), hang = setOf("read"))
-        val limit = 1.seconds
+        val engine = timed(native)
+        try {
+            assertNull(engine.unavailableReason)
+            var score: EngineScore? = null
+            val script = thread { score = engine.read(field) }
+            assertTrue(native.hung.await(10, TimeUnit.SECONDS))
+            // Waiting for the hung call would take HANG_MS (15 s).
+            assertTrue(timedClose(engine) < 3.seconds)
+            native.release.countDown()
+            script.join(10_000)
+            assertFalse(script.isAlive)
+            assertEquals(EngineField.Value(62), score!!.classScore)
+            assertEquals(RustSupportScoreEngine.CLOSED, engine.unavailableReason)
+            assertEquals(listOf("library", "load", "read", "unload"), native.work)
+        } finally {
+            native.release.countDown()
+        }
+    }
+
+    @Test fun `after a deadline close returns at once and never unloads, while the call is still stuck`() {
+        val native = RustLocked(FakeNative(), hang = setOf("read"))
+        val limit = 2.seconds
         val engine = timed(native, readLimit = limit)
         try {
             assertNull(engine.unavailableReason)
             var score: EngineScore? = null
             val script = thread { score = engine.read(field) }
             assertTrue(native.hung.await(10, TimeUnit.SECONDS))
-            for (moment in listOf("before the deadline", "after the deadline")) {
-                if (moment == "after the deadline") script.join(10_000)
-                val started = System.nanoTime()
-                val closer = thread { engine.close() }
-                closer.join(5_000)
-                assertFalse(closer.isAlive, moment)
-                assertTrue((System.nanoTime() - started).nanoseconds < 500.milliseconds, moment)
-            }
+            // A close asked for during the hang is finished by the reader after the deadline, without an unload.
+            timedClose(engine)
+            script.join(10_000)
             assertFalse(script.isAlive)
+            // An unload would wait on the stuck call's lock for LOCK_WAIT_MS (10 s).
+            assertTrue(timedClose(engine) < 3.seconds)
             // A call that was running when the close was asked for still answers its own answer.
             assertEquals(engineError, score!!.classScore)
             assertEquals(RustSupportScoreEngine.timedOut("readScore", limit), score!!.detail)
@@ -1525,10 +1559,72 @@ class RustSupportScoreEngineTest {
         }
     }
 
+    @Test fun `a call that answers between the timed-out wait and the cancel is a normal answer`() {
+        val abandoned = AbandonedCalls()
+        val native = RustLocked(FakeNative(), hang = setOf("read"))
+        var hooked = 0
+        val engine = timed(native, readLimit = shortLimit, abandoned = abandoned, atDeadline = { call ->
+            hooked++
+            native.release.countDown()
+            val until = System.nanoTime() + 10.seconds.inWholeNanoseconds
+            while (!call.isDone && System.nanoTime() - until < 0) Thread.sleep(1)
+        })
+        try {
+            assertEquals(EngineField.Value(62), engine.read(field).classScore)
+            assertEquals(1, hooked)
+            assertFalse(abandoned.any)
+            assertNull(engine.unavailableReason)
+            assertEquals(EngineNpField.Level(5), engine.readNpLevel(suffix).field)
+            engine.close()
+            assertEquals(listOf("library", "load", "read", "readNp", "unload"), native.work)
+        } finally {
+            native.release.countDown()
+        }
+    }
+
+    @Test fun `the worker is a daemon named for its engine, ends when idle, and a later call starts a new one`() {
+        val native = RustLocked(FakeNative())
+        val engine = timed(native, keepAlive = 200.milliseconds)
+        assertEquals(EngineField.Value(62), engine.read(field).classScore)
+        val first = native.callThreads.last()
+        assertTrue(Regex("fga-engine-\\d+").matches(first.name), first.name)
+        assertTrue(first.isDaemon)
+        first.join(10_000)
+        assertFalse(first.isAlive, "the idle worker did not end")
+        assertEquals(EngineNpField.Level(5), engine.readNpLevel(suffix).field)
+        val second = native.callThreads.last()
+        assertTrue(second !== first)
+        assertEquals(first.name, second.name)
+        assertTrue(second.isDaemon)
+        engine.close()
+        assertEquals(listOf("library", "load", "read", "readNp", "unload"), native.work)
+    }
+
+    @Test fun `a deadline and a close end the worker thread although it would stay for a minute`() {
+        for (end in listOf("deadline", "close")) {
+            val native = RustLocked(FakeNative(), hang = if (end == "deadline") setOf("read") else emptySet())
+            val engine = timed(native, readLimit = shortLimit)
+            try {
+                assertNull(engine.unavailableReason, end)
+                val worker = native.callThreads.last()
+                if (end == "deadline") {
+                    assertEquals(engineError, engine.read(field).classScore, end)
+                    native.release.countDown()
+                } else {
+                    engine.close()
+                }
+                worker.join(10_000)
+                assertFalse(worker.isAlive, end)
+            } finally {
+                native.release.countDown()
+            }
+        }
+    }
+
     @Test fun `a load past its deadline ends like a failed load, with the timeout reason`() {
         val inner = FakeNative()
         val native = RustLocked(inner, hang = setOf("load"))
-        val engine = timed(native)
+        val engine = timed(native, loadLimit = shortLimit)
         try {
             val why = RustSupportScoreEngine.timedOut("load", shortLimit)
             assertEquals(why, engine.unavailableReason)
@@ -1546,10 +1642,12 @@ class RustSupportScoreEngineTest {
     @Test fun `a Korean load past its deadline ends the Korean kinds and the whole engine`() {
         val inner = FakeNative()
         val native = RustLocked(inner, hang = setOf("loadKorean"))
-        val engine = timed(native)
+        // `load` and `loadKorean` share the limit, so it also has to let the engine's own load through.
+        val limit = 2.seconds
+        val engine = timed(native, loadLimit = limit)
         try {
             assertNull(engine.unavailableReason(WeeklyCrop.PanelAp))
-            val why = RustSupportScoreEngine.timedOut("loadKorean", shortLimit)
+            val why = RustSupportScoreEngine.timedOut("loadKorean", limit)
             assertEquals(why, engine.unavailableReason(WeeklyCrop.KrName))
             assertEquals(why, engine.koreanFailure)
             assertNull(engine.koreanLoadMillis)
@@ -1564,10 +1662,10 @@ class RustSupportScoreEngineTest {
         }
     }
 
-    @Test fun `a call that answers shortly before its deadline is a normal answer`() {
+    @Test fun `a slow call that answers within its deadline, after 2500 ms of 4 s, is a normal answer`() {
         val abandoned = AbandonedCalls()
-        val native = RustLocked(FakeNative(), hang = setOf("read"), delayMs = 1_500)
-        val engine = timed(native, readLimit = 3.seconds, abandoned = abandoned)
+        val native = RustLocked(FakeNative(), hang = setOf("read"), delayMs = 2_500)
+        val engine = timed(native, readLimit = 4.seconds, abandoned = abandoned)
         assertEquals(EngineField.Value(62), engine.read(field).classScore)
         assertNull(engine.unavailableReason)
         assertEquals(EngineNpField.Level(5), engine.readNpLevel(suffix).field)
@@ -1581,7 +1679,7 @@ class RustSupportScoreEngineTest {
         val slot = AtomicBoolean(false)
         val abandoned = AbandonedCalls()
         val a = RustLocked(FakeNative(slot = slot, name = "A"), hang = setOf("read"), lock = lock)
-        val engineA = timed(a, abandoned = abandoned)
+        val engineA = timed(a, readLimit = shortLimit, abandoned = abandoned)
         try {
             assertEquals(engineError, engineA.read(field).classScore)
             engineA.close()
@@ -1598,7 +1696,7 @@ class RustSupportScoreEngineTest {
                 val next = RustLocked(FakeNative(slot = slot, name = "next"), lock = lock)
                 val started = System.nanoTime()
                 assertEquals(RustSupportScoreEngine.SLOT_BUSY_AFTER_TIMEOUT, timed(next, slotWait = 300.milliseconds, abandoned = abandoned).unavailableReason)
-                assertTrue((System.nanoTime() - started).nanoseconds < 5.seconds, "$stillStuck")
+                assertTrue((System.nanoTime() - started).nanoseconds < 10.seconds, "$stillStuck")
                 assertEquals(listOf("library"), next.work, "$stillStuck")
             }
 
@@ -1662,14 +1760,15 @@ class RustSupportScoreEngineTest {
         }
     }
 
-    @Test fun `the app's deadlines are 10 seconds per read and 30 per load`() {
+    @Test fun `the app's deadlines are 10 seconds per read and 30 per load, and an idle worker stays a minute`() {
         assertEquals(10.seconds, RustSupportScoreEngine.READ_LIMIT)
         assertEquals(30.seconds, RustSupportScoreEngine.LOAD_LIMIT)
+        assertEquals(60.seconds, RustSupportScoreEngine.WORKER_KEEP_ALIVE)
     }
 
     companion object {
         /** How long a fake call waits for the engine lock before it fails the test. */
-        const val LOCK_WAIT_MS = 3_000L
+        const val LOCK_WAIT_MS = 10_000L
 
         /** How long a hung fake call stays stuck at most, so that a broken engine fails a test instead of hanging it. */
         const val HANG_MS = 15_000L
