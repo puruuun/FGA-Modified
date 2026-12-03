@@ -114,6 +114,34 @@ class SupportRefreshTemplateReferenceTest {
         }
     }
 
+    /**
+     * The KR cooldown and loading captures (owner's wide 2560x1080 device) are committed only as the 88x83
+     * `refreshRegion` crop at 720p, so they are matched directly. A faded arrow while the list loads must not
+     * count as available.
+     */
+    private fun cropScore(file: String, template: Mat): Double {
+        val color = Imgcodecs.imread(RepoFiles.referenceImage(file).absolutePath)
+        check(!color.empty()) { "cannot read $file" }
+        val gray = Mat()
+        Imgproc.cvtColor(color, gray, Imgproc.COLOR_BGR2GRAY)
+        val result = Mat()
+        Imgproc.matchTemplate(gray, template, result, Imgproc.TM_CCOEFF_NORMED)
+        return Core.minMaxLoc(result).maxVal
+    }
+
+    @Test
+    fun `Kr template matches the available button crop but not the cooldown or loading crops`() {
+        val t = template("Kr/support_refresh.png")
+        val available = cropScore("Kr/support-refresh/available.png", t)
+        println("SUPPORT_REFRESH crop available $available")
+        assertTrue(available >= similarity, "available expected >= $similarity, got $available")
+        for (name in listOf("cooldown-9", "cooldown-worst", "loading-worst")) {
+            val s = cropScore("Kr/support-refresh/$name.png", t)
+            println("SUPPORT_REFRESH crop $name $s")
+            assertTrue(s < similarity, "$name expected < $similarity, got $s")
+        }
+    }
+
     private companion object {
         val krAuditFrames = setOf(
             162, 167, 168, 169, 170, 174, 175, 184, 185, 186, 191, 192, 193, 195, 196,
