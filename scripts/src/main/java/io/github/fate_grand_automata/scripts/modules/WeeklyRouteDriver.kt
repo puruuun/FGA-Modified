@@ -62,6 +62,15 @@ class WeeklyRouteDriver @Inject constructor(
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
 ) : RouteDriver, IFgoAutomataApi by api, AutoCloseable {
     companion object {
+        /**
+         * How a read panel matches [quest]: its name, or for an unread name its spot ribbon ([QuestPanelMatch.matchBy]),
+         * and nothing else. Issue #803 removed the D-42 name-band picture of 93020303 (千手千眼), which the engine
+         * reads on every capture, and with it the AP veto that only served it: no quest is matched by a picture, and
+         * no other quest's verdict changed, since the picture applied to that quest alone.
+         */
+        fun panelMatchBy(panel: QuestPanel, quest: RouteQuest): String? =
+            QuestPanelMatch.matchBy(panel, quest.name, quest.spot, quest.spotFreeQuests)
+
         /** Chapter banner match score: the corrected opaque crop scores above 0.90 on owner captures; absent chapters below 0.61. */
         const val BANNER_SIMILARITY = 0.85
         /** Main record button match score (colour, 525x70 px). */
@@ -504,17 +513,11 @@ class WeeklyRouteDriver @Inject constructor(
                 val spot = if (anchors.isEmpty() || spotNames.isEmpty()) null else reader.readSpot(prefs.gameServer, spotNames)
                 for (anchor in anchors) {
                     val panel = reader.readAnchored(prefs.gameServer, anchor, run.questNames, spot, spotQuestNames)
-                    var by = QuestPanelMatch.matchBy(panel, quest.name, quest.spot, quest.spotFreeQuests)
-                    var imageScore: Double? = null
-                    if (by == null && panel.free) {
-                        // D-42 (#130): only quests with a name template, only after the OCR did not match.
-                        imageScore = reader.nameImageScore(prefs.gameServer, anchor, quest.id)
-                        by = QuestNameTemplates.matchBy(panel, imageScore, QuestNameTemplates.entry(prefs.gameServer, quest.id), quest.ap)
-                    }
+                    val by = panelMatchBy(panel, quest)
                     val verdict = if (by != null) PanelVerdict.Match else QuestPanelMatch.strictVerdict(panel, quest.ap, quest.name, prefs.gameServer)
                     failure.verdict(QuestPanelMatch.label(verdict))
                     log("panel quest=${quest.id} anchor=${anchor.mark} attempt=$attempt ap=${panel.ap} name=${panel.nameText} spot=${panel.spotText} " +
-                        "cells=${panel.nameCells?.let { "%.2f".format(it) }} by=${by ?: "none"}${imageScore?.let { " nameImage=${"%.3f".format(it)}" }.orEmpty()} verdict=${QuestPanelMatch.label(verdict)}")
+                        "cells=${panel.nameCells?.let { "%.2f".format(it) }} by=${by ?: "none"} verdict=${QuestPanelMatch.label(verdict)}")
                     log("panel quest=${quest.id} attempt=$attempt rawNames=[${rawText(panel.rawNames)}] rawSpots=[${rawText(panel.rawSpots)}]")
                     if (verdict != PanelVerdict.Match) {
                         failure.panelRead(panel.nameText, panel.spotText)

@@ -1,8 +1,10 @@
 package io.github.fate_grand_automata.sensing
 
+import io.github.fate_grand_automata.scripts.modules.EngineCandidate
 import io.github.fate_grand_automata.scripts.modules.EngineWeekly
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
 import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
+import io.github.fate_grand_automata.scripts.modules.QuestPanelMatch
 import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
@@ -15,7 +17,12 @@ import kotlin.time.Duration.Companion.microseconds
  * on an AP crop, a value with a reason, an answer without a finite confidence, a flag bit, text that is not valid
  * code points, or character confidences that are not one finite value per code point (a text answer must carry
  * them). The text is length-prefixed (index 8) and at most [ScoreWire.MAX_TEXT] code points, as every reply; the
- * character confidences follow it, prefixed by their count, n or 0.
+ * character confidences follow it, prefixed by their count, n or 0; then the characters' candidates (issue #803),
+ * prefixed by their count, n or 0, [CANDIDATES] pairs of a code point ([EngineCandidate.BLANK],
+ * [EngineCandidate.OTHER] or a character) and a probability per character. A text answer must carry them, each list
+ * led by its character with that character's confidence, every probability finite, 0..1 and most probable first, the
+ * three together not above 1 beyond [QuestPanelMatch.ENGINE_CANDIDATE_SUM_TOLERANCE]; any
+ * other reply must carry none.
  */
 object WeeklyWire {
     /** `FWK1`. */
@@ -23,6 +30,9 @@ object WeeklyWire {
     const val HEADER_LEN = 9
     const val FLAGS_INDEX = 7
     private const val TEXT_LENGTH_INDEX = 8
+
+    /** Candidates per character (Rust `CANDIDATES`). */
+    const val CANDIDATES = EngineCandidate.PER_CHARACTER
 
     /** The costs a panel can show, as the Rust reader's `AP_VALUES`. */
     val AP_VALUES = 1..99
@@ -57,11 +67,28 @@ object WeeklyWire {
         }
         val countIndex = HEADER_LEN + length
         val count = reply[countIndex]
-        if ((count != 0 && count != length) || reply.size != countIndex + 1 + count) {
+        val candidatesIndex = countIndex + 1 + count
+        if ((count != 0 && count != length) || reply.size < candidatesIndex + 1) {
             throw Malformed("$count character confidences for $length characters in ${reply.size} ints")
         }
-        val charConfidences = (countIndex + 1 until reply.size).map {
+        val charConfidences = (countIndex + 1 until candidatesIndex).map {
             confidence(reply[it]) ?: throw Malformed("character confidence bits ${reply[it]}")
+        }
+        val candidateCount = reply[candidatesIndex]
+        if ((candidateCount != 0 && (candidateCount != length || count != length)) ||
+            reply.size != candidatesIndex + 1 + candidateCount * CANDIDATES * 2) {
+            throw Malformed("$candidateCount candidate lists for $length characters and $count confidences in ${reply.size} ints")
+        }
+        val charCandidates = (0 until candidateCount).map { c ->
+            (0 until CANDIDATES).map { k ->
+                val at = candidatesIndex + 1 + (c * CANDIDATES + k) * 2
+                val codePoint = reply[at]
+                if (codePoint != EngineCandidate.BLANK && codePoint != EngineCandidate.OTHER &&
+                    (codePoint !in 0..0x10FFFF || codePoint in 0xD800..0xDFFF)) throw Malformed("candidate code point $codePoint")
+                val probability = Float.fromBits(reply[at + 1])
+                if (!probability.isFinite() || probability !in 0f..1f) throw Malformed("candidate probability bits ${reply[at + 1]}")
+                EngineCandidate(codePoint, probability)
+            }
         }
         val text = buildString {
             for (i in HEADER_LEN until countIndex) {
@@ -72,7 +99,11 @@ object WeeklyWire {
         }
         when (reply[1]) {
             ScoreWire.STATUS_READ -> Unit
-            ScoreWire.STATUS_ERROR -> return EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, text, duration)
+            ScoreWire.STATUS_ERROR -> {
+                // Rust sends an error with neither confidences nor candidates; anything else is not its layout.
+                if (charConfidences.isNotEmpty() || charCandidates.isNotEmpty()) throw Malformed("an error reply with character data")
+                return EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, text, duration)
+            }
             else -> throw Malformed("status ${reply[1]}")
         }
         val value = reply[2]
@@ -90,6 +121,18 @@ object WeeklyWire {
         }
         if (field == EngineWeeklyField.Text && confidence(reply[4]) == null) throw Malformed("a text without its confidence")
         if (field == EngineWeeklyField.Text && charConfidences.size != length) throw Malformed("a text without its character confidences")
+        if (field == EngineWeeklyField.Text && charCandidates.size != length) throw Malformed("a text without its character candidates")
+        if (field != EngineWeeklyField.Text && charCandidates.isNotEmpty()) throw Malformed("candidates without a text answer")
+        val codePoints = text.codePoints().toArray()
+        for ((i, list) in charCandidates.withIndex()) {
+            if (list.zipWithNext().any { (a, b) -> a.probability < b.probability }) throw Malformed("candidates of character $i out of order")
+            if (list.sumOf { it.probability.toDouble() } > 1.0 + QuestPanelMatch.ENGINE_CANDIDATE_SUM_TOLERANCE) {
+                throw Malformed("candidates of character $i sum above 1")
+            }
+            if (list[0].codePoint != codePoints[i] || list[0].probability.toBits() != charConfidences[i].toBits()) {
+                throw Malformed("candidates of character $i not led by that character and its confidence")
+            }
+        }
         if (reply[6] < 0) throw Malformed("engine time ${reply[6]}")
         if (reply[FLAGS_INDEX] != 0) throw Malformed("flags ${reply[FLAGS_INDEX]}")
         return EngineWeekly(
@@ -100,6 +143,7 @@ object WeeklyWire {
             duration = duration,
             engineTime = reply[6].microseconds,
             charConfidences = charConfidences,
+            charCandidates = charCandidates,
         )
     }
 

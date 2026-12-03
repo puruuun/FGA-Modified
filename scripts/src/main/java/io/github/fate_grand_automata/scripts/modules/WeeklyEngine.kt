@@ -102,9 +102,25 @@ sealed interface EngineWeeklyField {
 }
 
 /**
- * One read. For a [EngineWeeklyField.Text] answer [text], [confidence] and [charConfidences] (one per code point of
- * [text], in order) are what the catalogue match judges; otherwise they and [weakest] (the weakest character's
- * confidence) are for the log. [duration] is the whole call as the caller saw it; [engineTime] is the engine's own
+ * One of a character's three candidate classes at the model output step it came from (Rust `TextCandidate`, issue
+ * #803): a character's [codePoint], or [BLANK] for the CTC blank, or [OTHER] for a class whose text is not one
+ * character, with its [probability].
+ */
+data class EngineCandidate(val codePoint: Int, val probability: Float) {
+    companion object {
+        const val BLANK = -1
+        const val OTHER = -2
+
+        /** Candidates per character (Rust `CANDIDATES`). */
+        const val PER_CHARACTER = 3
+    }
+}
+
+/**
+ * One read. For a [EngineWeeklyField.Text] answer [text], [confidence], [charConfidences] (one per code point of
+ * [text], in order) and [charCandidates] (per code point, its three candidates, most probable first, the first being
+ * that character with its confidence) are what the catalogue match judges; otherwise they and [weakest] (the weakest
+ * character's confidence) are for the log. [duration] is the whole call as the caller saw it; [engineTime] is the engine's own
  * reading time, null when the engine did not read.
  */
 data class EngineWeekly(
@@ -117,6 +133,7 @@ data class EngineWeekly(
     /** For an [EngineWeeklyUnknownReason.EngineError] or [EngineWeeklyUnknownReason.Unavailable] read: what went wrong. */
     val detail: String? = null,
     val charConfidences: List<Float> = emptyList(),
+    val charCandidates: List<List<EngineCandidate>> = emptyList(),
 ) {
     val apOrNull: Int? get() = (this.field as? EngineWeeklyField.Ap)?.ap
 

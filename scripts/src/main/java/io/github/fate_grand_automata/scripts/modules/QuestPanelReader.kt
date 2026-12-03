@@ -124,11 +124,11 @@ class QuestPanelReader @Inject constructor(
         val (read, why) = engineRead(crop, kind)
         val variants = if (kind.isKorean) QuestPanelMatch.KR_ENGINE_VARIANTS else QuestPanelMatch.ENGINE_VARIANTS
         val match = read?.takeIf { it.field == EngineWeeklyField.Text }?.let {
-            QuestPanelMatch.engineCatalogueMatch(it.text, it.confidence, it.charConfidences, catalogue, normalize, variants)
+            QuestPanelMatch.engineCatalogueMatch(it.text, it.confidence, it.charConfidences, it.charCandidates, catalogue, normalize, variants)
         }
         if (match != null) {
-            if (recorder.enabled) recorder.record(kind, crop, read, why, null, match, true, started)
-            return match to listOf(OcrText(read.text, ((read.confidence ?: 0f) * 100).roundToInt()))
+            if (recorder.enabled) recorder.record(kind, crop, read, why, null, match.entry, true, started, match.rule.label)
+            return match.entry to listOf(OcrText(read.text, ((read.confidence ?: 0f) * 100).roundToInt()))
         }
         val (value, reads) = tesseract()
         if (recorder.enabled) recorder.record(kind, crop, read, why, reads, value, false, started)
@@ -181,21 +181,6 @@ class QuestPanelReader @Inject constructor(
                 }
             QuestPanel(true, ap, width?.let { QuestPanelMatch.cellsOf(it, server) }, width, name,
                 reads, spot?.text, spot?.raw.orEmpty(), nameBySpot = scoped.isNotEmpty() && name != null)
-        }
-    }
-
-    /**
-     * D-42 (#130): best correlation of the quest's name-band template inside the tapped panel's name band, or null when the
-     * quest has no template on this server. Call only when the OCR did not match.
-     */
-    fun nameImageScore(server: GameServer, anchor: QuestPanelAnchor, questId: Int): Double? {
-        val entry = QuestNameTemplates.entry(server, questId) ?: return null
-        if (!anchor.fits(loc.scriptArea)) return null
-        val template = runCatching { images[entry.image] }.getOrNull() ?: return null
-        val tplPixels = template.grayPixels() ?: return null
-        return anchor.name.getPattern("anchored_panel_name_image").use { band ->
-            val pixels = band.grayPixels() ?: return@use null
-            QuestNameTemplates.bestScore(pixels, band.width, band.height, tplPixels, template.width, template.height)
         }
     }
 
@@ -517,26 +502,50 @@ object QuestPanelMatch {
     /** An engine name or spot text that spells a catalogue entry counts from this text confidence. */
     const val ENGINE_EXACT_MIN_CONFIDENCE = 0.80f
 
-    /**
-     * An engine text one edit from a catalogue entry counts from this text confidence (see [engineCatalogueMatch]), and
-     * a character that tells an entry from a close neighbour counts from this confidence of its own.
-     */
+    /** An engine text one edit from a catalogue entry counts from this text confidence (see [engineCatalogueMatch]). */
     const val ENGINE_EDIT_MIN_CONFIDENCE = 0.90f
 
-    /** Entries at most this many edits apart are neighbours: the characters that tell them apart need their own confidence. */
+    /** Entries at most this many edits apart are neighbours: the characters that tell them apart are weighed. */
     const val ENGINE_NEIGHBOUR_EDITS = 2
+
+    /**
+     * Issue #803: a character that tells an entry from a neighbour counts when its own probability (with its variant
+     * forms, [engineCatalogueMatch]) is at least this.
+     */
+    const val ENGINE_SEPARATING_MIN_OWN = 0.5f
+
+    /**
+     * The share a read must hold against each neighbour, own / (own + rival): at every position that tells them apart
+     * on its own, and over all of a way's positions together (the products of own and rival, the rivals summed over
+     * the ways the neighbour could have been read). Owner decision (2026-12-02): the clearly higher-scoring entry
+     * wins, own at least nine times its rival bound; the real captures are the pass criterion (梟の村 at 0.940 and the
+     * KR ribbon <쥐라 at 0.936 are taken). A share of exactly 0.90 is taken: a one-edit neighbour's character as the
+     * second candidate at 0.10 with nothing left (0.90 / 0.10) passes, at 0.10 with 0.01 left (0.89 / 0.10 / 0.01) or
+     * more it does not (docs/qa/weekly-engine.md, issue #803).
+     */
+    const val ENGINE_SEPARATING_MIN_SHARE = 0.90f
+
+    /**
+     * How far above 1 the three candidates of a character may sum, for float rounding: more, or a value below 0, is
+     * not a probability distribution, and the rule gives no answer rather than bound the classes it is not sent by
+     * 1 minus them (the engine refuses such a row before it sends it; issue #803).
+     */
+    const val ENGINE_CANDIDATE_SUM_TOLERANCE = 1e-3
 
     /**
      * Variant kanji the engine reads for the form the catalogue (Atlas) spells. Measured on the research and the
      * verifiers' crops: 絶佳峡谷 read as 絕佳峡谷 and 豊穣祈願 as 豊穰祈願 (every time, with that one character), and
-     * 獣 as 獸. No two JP quest or spot names differ only by these (WeeklyEngineFirstTest checks the catalogue).
+     * 獣 as 獸; issue #803 added the forms that the candidates show beside the catalogue's (涙 with 淚 up to 0.43, 隠
+     * with 隱 up to 0.35, 戦 with 戰 up to 0.35 and read as 戰 three times). No two JP quest or spot names differ
+     * only by these (WeeklyEngineFirstTest checks the catalogue).
      */
-    val ENGINE_VARIANTS = mapOf('絕' to '絶', '穰' to '穣', '獸' to '獣')
+    val ENGINE_VARIANTS = mapOf('絕' to '絶', '穰' to '穣', '獸' to '獣', '淚' to '涙', '隱' to '隠', '戰' to '戦')
 
     /**
-     * The same table for the Korean recogniser's KR reads (issue #795): empty, since the research crops showed no
-     * variant form (its one systematic confusion, 윅 read as 웍, is a different syllable, which the one-edit rule
-     * handles). A measured variant goes here, after checking that no two KR quest or spot names collide after it.
+     * The same table for the Korean recogniser's KR reads (issue #795): empty, since neither the research crops nor
+     * the candidates of issue #803 showed a variant form (its one systematic confusion, 윅 read as 웍, is a different
+     * syllable, which the one-edit rule handles). A measured variant goes here, after checking that no two KR quest
+     * or spot names collide after it.
      */
     val KR_ENGINE_VARIANTS: Map<Char, Char> = emptyMap()
 
@@ -544,31 +553,57 @@ object QuestPanelMatch {
     fun engineFold(s: String, variants: Map<Char, Char> = ENGINE_VARIANTS): String = s.map { variants[it] ?: it }.joinToString("")
 
     /**
-     * [normalize] of [text] with each character's confidence, from one confidence per code point of [text]; null when
-     * the confidences do not fit [text] or [normalize] does not work character by character on it (NFKC composing two
-     * characters, a stray symbol inside a spot name).
+     * One character of a normalized and folded engine text, with the confidence and candidates of the code point it
+     * came from.
      */
-    private fun normalizedWithConfidences(text: String, confidences: List<Float>, normalize: (String) -> String): List<Pair<Char, Float>>? {
+    private class Piece(val char: Char, val confidence: Float, val candidates: List<EngineCandidate>?)
+
+    /**
+     * [normalize] and [engineFold] of [text] as [Piece]s, from one confidence (and, when given, one candidate list) per
+     * code point of [text]; null when they do not fit [text] or the normalization does not map each code point onto at
+     * most one character on its own (NFKC composing two characters or expanding one into several, Ⅱ to II; a
+     * character outside the Basic Multilingual Plane that NFKC keeps as two chars; a stray symbol inside a spot name):
+     * one code point's candidates then cannot be told apart per character. One that NFKC maps onto a single character
+     * (𝑢 to u) lines up like any other. A code point's candidates count only when there are
+     * [EngineCandidate.PER_CHARACTER] of them, the classes the residual bound of [rivalProbability] leaves out.
+     */
+    private fun normalizedPieces(text: String, confidences: List<Float>, candidates: List<List<EngineCandidate>>,
+                                 normalize: (String) -> String, variants: Map<Char, Char>): List<Piece>? {
         val codePoints = text.codePoints().toArray()
         if (codePoints.size != confidences.size) return null
-        val pieces = codePoints.indices.flatMap { i ->
-            normalize(String(Character.toChars(codePoints[i]))).map { it to confidences[i] }
+        val withCandidates = candidates.size == codePoints.size
+        val pieces = mutableListOf<Piece>()
+        for (i in codePoints.indices) {
+            // A surrogate pair is two chars too.
+            val form = engineFold(normalize(String(Character.toChars(codePoints[i]))), variants)
+            if (form.length > 1) return null
+            val steps = candidates.getOrNull(i)?.takeIf { withCandidates && it.size == EngineCandidate.PER_CHARACTER }
+            form.forEach { pieces += Piece(it, confidences[i], steps) }
         }
-        return pieces.takeIf { it.map { p -> p.first }.joinToString("") == normalize(text) }
-    }
-
-    /** Whether [short] is [long] with characters left out, in order. */
-    internal fun isSubsequence(short: String, long: String): Boolean {
-        var i = 0
-        for (c in long) if (i < short.length && short[i] == c) i++
-        return i == short.length
+        return pieces.takeIf { it.map { p -> p.char }.joinToString("") == engineFold(normalize(text), variants) }
     }
 
     /**
-     * The positions of [entry] that some optimal alignment to [other] (by edit distance) substitutes or deletes: the
-     * characters a misread of [entry] could turn into [other].
+     * For each position of [entry] that some optimal alignment to [other] (by edit distance) substitutes or deletes,
+     * what [other] has there: its character for a substitution, null (the CTC blank: nothing emitted) for a deletion.
+     * These are the characters a misread of [entry] could turn into [other].
      */
-    internal fun differingPositions(entry: String, other: String): Set<Int> {
+    internal fun separatingRivals(entry: String, other: String): Map<Int, Set<Char?>> {
+        val (forward, backward, total) = alignmentTables(entry, other)
+        val rivals = sortedMapOf<Int, MutableSet<Char?>>()
+        for (i in entry.indices) for (j in 0..other.length) {
+            if (forward[i][j] + 1 + backward[i + 1][j] == total) rivals.getOrPut(i) { mutableSetOf() } += null
+            if (j < other.length && entry[i] != other[j] && forward[i][j] + 1 + backward[i + 1][j + 1] == total) {
+                rivals.getOrPut(i) { mutableSetOf() } += other[j]
+            }
+        }
+        return rivals
+    }
+
+    /** The positions of [entry] that tell it from [other] ([separatingRivals]). */
+    internal fun differingPositions(entry: String, other: String): Set<Int> = separatingRivals(entry, other).keys
+
+    private fun alignmentTables(entry: String, other: String): Triple<Array<IntArray>, Array<IntArray>, Int> {
         val n = entry.length
         val m = other.length
         val forward = Array(n + 1) { IntArray(m + 1) }
@@ -583,34 +618,142 @@ object QuestPanelMatch {
             j == m -> n - i
             else -> minOf(backward[i + 1][j] + 1, backward[i][j + 1] + 1, backward[i + 1][j + 1] + if (entry[i] == other[j]) 0 else 1)
         }
-        val total = forward[n][m]
-        return (0 until n).filter { i ->
-            (0..m).any { j ->
-                val deleted = forward[i][j] + 1 + backward[i + 1][j] == total
-                val substituted = j < m && entry[i] != other[j] && forward[i][j] + 1 + backward[i + 1][j + 1] == total
-                deleted || substituted
-            }
-        }.toSet()
+        return Triple(forward, backward, forward[n][m])
     }
 
     /**
-     * The catalogue entry (normalized by [normalize]) one engine read of a JP or KR name or spot maps onto, or null.
-     * Unlike the Tesseract votes this is a single read, so the rule is stricter than [canonicalName]. Both sides are
-     * compared after [engineFold] with [variants] ([ENGINE_VARIANTS] for JP, [KR_ENGINE_VARIANTS] for KR).
-     * - The text spells an entry: that entry, at text confidence [ENGINE_EXACT_MIN_CONFIDENCE] or more, when every
-     *   character that tells it from a neighbour of at most [ENGINE_NEIGHBOUR_EDITS] edits ([differingPositions]) has
-     *   a confidence of its own of [ENGINE_EDIT_MIN_CONFIDENCE] or more. One weak character at 壁/梟 would otherwise
-     *   turn 梟の村 into its sibling 壁の村. When such a neighbour is the text with one or two characters added
-     *   (西の村 and 西の村跡), the engine gives no answer: a dropped character has no confidence to check. A text that
-     *   spells an entry is never mapped onto another one.
+     * Every optimal alignment of [entry] to [other] as the set of [entry]'s positions it substitutes or deletes: the
+     * steps that must all be misread for that alignment. 花の都 to 花都京 is {1} (の dropped, 京 added) or {1, 2}.
+     */
+    internal fun alignmentPositions(entry: String, other: String): Set<Set<Int>> {
+        val (forward, backward, total) = alignmentTables(entry, other)
+        val memo = HashMap<Pair<Int, Int>, Set<Set<Int>>>()
+        fun walk(i: Int, j: Int): Set<Set<Int>> = memo.getOrPut(i to j) {
+            if (i == entry.length && j == other.length) return@getOrPut setOf(emptySet())
+            val here = forward[i][j]
+            val out = mutableSetOf<Set<Int>>()
+            if (i < entry.length && j < other.length && here + backward[i + 1][j + 1] + (if (entry[i] == other[j]) 0 else 1) == total) {
+                out += walk(i + 1, j + 1).map { if (entry[i] == other[j]) it else it + i }
+            }
+            if (i < entry.length && here + 1 + backward[i + 1][j] == total) out += walk(i + 1, j).map { it + i }
+            if (j < other.length && here + 1 + backward[i][j + 1] == total) out += walk(i, j + 1)
+            out
+        }
+        return walk(0, 0)
+    }
+
+    /** How [engineCatalogueMatch] accepted a text, for the diagnostics. */
+    enum class EngineRule(val label: String) {
+        /**
+         * The text spells an entry and no neighbour differs from it at one of its characters: none is within
+         * [ENGINE_NEIGHBOUR_EDITS] edits, or every one only has characters added to it.
+         */
+        Exact("exact"),
+
+        /** The text spells an entry, and every character that tells it from a neighbour is weighed against it. */
+        ExactSeparated("exact-separated"),
+
+        /** The text is one edit from an entry and three or more from every other. */
+        Edit("edit"),
+    }
+
+    data class EngineCatalogueMatch(val entry: String, val rule: EngineRule)
+
+    /**
+     * What [candidate] reads as after [normalize] and [variants]: one character; "" for the blank and for a class the
+     * normalization removes (a space, U+3000, a ribbon edge such as `<`), which emit nothing; null for a class that may
+     * stand for more than one character (a class whose text is not one character, or one that NFKC expands, Ⅳ to IV),
+     * which counts against every rival.
+     */
+    private fun candidateForm(candidate: EngineCandidate, normalize: (String) -> String, variants: Map<Char, Char>): String? = when {
+        candidate.codePoint == EngineCandidate.BLANK -> ""
+        candidate.codePoint < 0 -> null
+        else -> engineFold(normalize(String(Character.toChars(candidate.codePoint))), variants).takeIf { it.length <= 1 }
+    }
+
+    /**
+     * Whether [candidates] are a probability distribution's three largest values: none below 0 and together not above
+     * 1 beyond [ENGINE_CANDIDATE_SUM_TOLERANCE].
+     */
+    private fun distribution(candidates: List<EngineCandidate>): Boolean =
+        candidates.all { it.probability >= 0f } && candidates.sumOf { it.probability.toDouble() } <= 1.0 + ENGINE_CANDIDATE_SUM_TOLERANCE
+
+    /**
+     * Whether a candidate of form [form] (see [candidateForm]) at the step of the read's character [i] emits nothing:
+     * the blank or a class the normalization removes (""), or the character next to it in [read], which the CTC
+     * decoder merges into that character's run.
+     */
+    private fun emitsNothing(form: String?, read: String, i: Int): Boolean =
+        form == "" || (form != null && ((i > 0 && form == read[i - 1].toString()) || (i + 1 < read.length && form == read[i + 1].toString())))
+
+    /**
+     * The probability [piece] (the read's character [i]) has as its own character: its confidence plus every other
+     * candidate that is the same character after [normalize] and [variants] (涙 with 淚, whichever of the two the
+     * engine put first), unless that is also the character next to it, which [rivalProbability] counts instead.
+     */
+    private fun ownProbability(piece: Piece, candidates: List<EngineCandidate>, read: String, i: Int,
+                               normalize: (String) -> String, variants: Map<Char, Char>): Double =
+        piece.confidence.toDouble() + candidates.drop(1).filter {
+            candidateForm(it, normalize, variants).let { form -> form == piece.char.toString() && !emitsNothing(form, read, i) }
+        }.sumOf { it.probability.toDouble() }
+
+    /**
+     * The probability that the step of the read's character [i] reads as one of [rivals] (the neighbours' characters
+     * there) or as nothing at all, each listed candidate counted once: a rival character; a class that emits nothing
+     * ([emitsNothing]); a class that may stand for more than one character; and the residual, 1 minus the three
+     * listed, the whole mass of the classes not listed, which bounds an absent rival however many classes it has (A
+     * and Ａ, ン and ﾝ, a variant form).
+     *
+     * Nothing counts at every position, a substitution as well as a deletion, because only the emitting step's
+     * candidates are sent: the decoder may also have read the neighbour's character at a step next to it that the
+     * blank or a repeat won. For one such step next to the emitting one, and one class there, that class's
+     * probability is at most the winner's, so the path through it is at most p(nothing here) / p(own) of the read's,
+     * and counting the nothing mass bounds it (issue #803, PR #812 review). That is all it bounds: several blank or
+     * repeat steps, or the rival spread over several classes, can exceed it, and the three candidates per character
+     * do not show those steps. Counting nothing at every position is the best guard one step's candidates give.
+     */
+    private fun rivalProbability(candidates: List<EngineCandidate>, rivals: Set<Char?>, read: String, i: Int,
+                                 normalize: (String) -> String, variants: Map<Char, Char>): Double {
+        val targets = rivals.filterNotNull().map { it.toString() }.toSet()
+        val listed = candidates.drop(1).filter {
+            candidateForm(it, normalize, variants).let { form -> form == null || form in targets || emitsNothing(form, read, i) }
+        }.sumOf { it.probability.toDouble() }
+        // Within the tolerance [distribution] allows, the three may sum just above 1: then nothing is left out.
+        val residual = maxOf(0.0, 1.0 - candidates.sumOf { it.probability.toDouble() })
+        return listed + residual
+    }
+
+    /**
+     * The catalogue entry (normalized by [normalize]) one engine read of a JP or KR name or spot maps onto, with the
+     * rule that took it, or null. Unlike the Tesseract votes this is a single read, so the rule is stricter than
+     * [canonicalName]. Both sides are compared after [engineFold] with [variants] ([ENGINE_VARIANTS] for JP,
+     * [KR_ENGINE_VARIANTS] for KR).
+     * - The text spells an entry: that entry, at text confidence [ENGINE_EXACT_MIN_CONFIDENCE] or more, when it holds
+     *   against every neighbour of at most [ENGINE_NEIGHBOUR_EDITS] edits (issue #803). At each position that tells
+     *   it from one ([separatingRivals]) its own probability, with the candidates that are the same character after
+     *   the fold added, is at least [ENGINE_SEPARATING_MIN_OWN], and the rival probability there
+     *   ([rivalProbability]) is every neighbour's character at that position together with nothing emitted. Against
+     *   each neighbour, every position of every way it could have been read ([alignmentPositions]) holds a share of
+     *   at least [ENGINE_SEPARATING_MIN_SHARE] on its own, and the product of the own probabilities over a way's
+     *   positions, set against the rivals' products summed over the ways, holds it too.
+     * - A neighbour that is the text with characters added (西の村 and 西の村跡; 梟の村 and 辺境の村 beyond its 梟)
+     *   is weighed only at the read's positions it changes: a character the engine dropped leaves no step to weigh.
+     *   Owner decision (2026-12-02): dropped characters are not guarded; on the measured crops 614 reads dropped a
+     *   character and none spelled another entry, and the full weekly scan on KR and JP before a stable release is
+     *   the check. The opposite, a character the engine added, is a position of the read and is weighed.
      * - Otherwise, at [ENGINE_EDIT_MIN_CONFIDENCE] or more, it is exactly one edit from an entry of at least three
      *   characters while every other entry is at least three edits away.
+     * A text that spells an entry is never mapped onto another one. Text running out of the crop is not guarded (owner
+     * decision, 2026-12-02): the name band and the enlarged ribbon are the crops that read every weekly quest before
+     * the engine, sized against all quests when the feature was built, and the ribbon grows and shrinks with its
+     * text, so an entry another contains (西の村 in 西の村跡) is answered like any other.
      * [catalogue] is every name the panel may show, the scope of a spot included: the margins are measured against all
      * of them, and the answer can be outside a spot's scope (the caller then sees a different name and stops). A NaN or
-     * missing confidence never counts.
+     * missing confidence never counts; a character without its three candidates never separates.
      */
-    fun engineCatalogueMatch(text: String, confidence: Float?, charConfidences: List<Float>, catalogue: Collection<String>,
-                             normalize: (String) -> String, variants: Map<Char, Char> = ENGINE_VARIANTS): String? {
+    fun engineCatalogueMatch(text: String, confidence: Float?, charConfidences: List<Float>,
+                             charCandidates: List<List<EngineCandidate>>, catalogue: Collection<String>,
+                             normalize: (String) -> String, variants: Map<Char, Char> = ENGINE_VARIANTS): EngineCatalogueMatch? {
         if (confidence == null) return null
         val read = engineFold(normalize(text), variants)
         if (read.isEmpty()) return null
@@ -619,21 +762,39 @@ object QuestPanelMatch {
         val spelled = entries[read]
         if (spelled != null) {
             if (spelled.size != 1 || !(confidence >= ENGINE_EXACT_MIN_CONFIDENCE)) return null
-            val chars = normalizedWithConfidences(text, charConfidences, normalize)
             val neighbours = keys.filter { it != read && fullEditDistance(read, it) <= ENGINE_NEIGHBOUR_EDITS }
-            // A neighbour that is the text with characters added (西の村 / 西の村跡) could have been read by dropping
-            // them, and a dropped character has no confidence to check.
-            if (neighbours.any { it.length > read.length && isSubsequence(read, it) }) return null
-            val weak = neighbours.flatMap { differingPositions(read, it) }.toSet()
-            if (weak.isEmpty()) return spelled.single()
-            if (chars == null || chars.size != read.length) return null
-            return spelled.single().takeIf { weak.all { chars[it].second >= ENGINE_EDIT_MIN_CONFIDENCE } }
+            val rivals = mutableMapOf<Int, MutableSet<Char?>>()
+            for (neighbour in neighbours) for ((i, chars) in separatingRivals(read, neighbour)) rivals.getOrPut(i) { mutableSetOf() } += chars
+            if (rivals.isEmpty()) return EngineCatalogueMatch(spelled.single(), EngineRule.Exact)
+            val pieces = normalizedPieces(text, charConfidences, charCandidates, normalize, variants)
+            if (pieces == null || pieces.size != read.length) return null
+            val own = HashMap<Int, Double>()
+            val rival = HashMap<Int, Double>()
+            for ((i, chars) in rivals) {
+                val candidates = pieces[i].candidates ?: return null
+                if (!distribution(candidates)) return null
+                own[i] = ownProbability(pieces[i], candidates, read, i, normalize, variants)
+                if (!(own.getValue(i) >= ENGINE_SEPARATING_MIN_OWN)) return null
+                rival[i] = rivalProbability(candidates, chars, read, i, normalize, variants)
+                if (!(own.getValue(i) / (own.getValue(i) + rival.getValue(i)) >= ENGINE_SEPARATING_MIN_SHARE)) return null
+            }
+            for (neighbour in neighbours) {
+                // Only insertions (the text with characters added) leave nothing of the read to weigh; see above.
+                val ways = alignmentPositions(read, neighbour).filter { it.isNotEmpty() }
+                if (ways.isEmpty()) continue
+                if (ways.any { way -> way.any { i -> i !in rival } }) return null
+                val ownJoint = ways.minOf { way -> way.fold(1.0) { p, i -> p * own.getValue(i) } }
+                val rivalJoint = ways.sumOf { way -> way.fold(1.0) { p, i -> p * rival.getValue(i) } }
+                if (!(ownJoint / (ownJoint + rivalJoint) >= ENGINE_SEPARATING_MIN_SHARE)) return null
+            }
+            return EngineCatalogueMatch(spelled.single(), EngineRule.ExactSeparated)
         }
         if (!(confidence >= ENGINE_EDIT_MIN_CONFIDENCE)) return null
         val ranked = keys.map { it to fullEditDistance(read, it) }.sortedBy { it.second }
         val best = ranked.firstOrNull() ?: return null
         val entry = entries[best.first]?.singleOrNull() ?: return null
-        return entry.takeIf { best.second == 1 && best.first.length >= 3 && (ranked.size == 1 || ranked[1].second >= 3) }
+        return EngineCatalogueMatch(entry, EngineRule.Edit)
+            .takeIf { best.second == 1 && best.first.length >= 3 && (ranked.size == 1 || ranked[1].second >= 3) }
     }
 
     /** One value supported by at least two confident readings and contradicted by none. */

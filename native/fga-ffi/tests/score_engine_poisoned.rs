@@ -242,6 +242,7 @@ mod poisoned {
                     text: "21".to_owned(),
                     confidence: 0.99,
                     char_confidences: vec![0.99; 2],
+                    char_candidates: Vec::new(),
                     crop_size: (crop.width(), crop.height()),
                     featureless: false,
                 },

@@ -112,6 +112,33 @@ pub struct Decoded {
     /// when an allowed set restricted which class could win the step. A digit's confidence among
     /// the digit classes is its probability divided by this sum ([`among_digits`]).
     pub char_digit_sums: Vec<f32>,
+    /// One entry per emitted class symbol, in text order: the [`CANDIDATES`] most probable
+    /// classes of the step that symbol came from, over the whole softmax row (the blank
+    /// included, and every class also when an allowed set restricted which could win), most
+    /// probable first, a tie to the lower class number as in [`decode`]. Read from the same
+    /// output as `char_confidences` (no second inference). Without an allowed set the first
+    /// candidate is the emitted class with its `char_confidences` value, and the classes that are
+    /// not listed have 1 minus the three probabilities between them. The weekly route reader sends them,
+    /// so the app can count a variant form of a character with it and weigh a character against
+    /// the one a close catalogue neighbour has there (issue #803).
+    pub char_candidates: Vec<[Candidate; CANDIDATES]>,
+    /// One entry per emitted class symbol, in text order: the sum of the whole softmax row of the
+    /// step that symbol came from, which a sound output holds at 1 up to rounding.
+    pub char_step_sums: Vec<f32>,
+    /// One entry per emitted class symbol: the smallest value of that step's row, which a sound
+    /// output never has below 0. With [`Self::char_step_sums`], what a reader that weighs the
+    /// candidates checks before it trusts them (issue #803).
+    pub char_step_mins: Vec<f32>,
+}
+
+/// How many classes [`Decoded::char_candidates`] keeps per character.
+pub const CANDIDATES: usize = 3;
+
+/// A class and its probability at one output step.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Candidate {
+    pub class: usize,
+    pub probability: f32,
 }
 
 /// A digit's confidence among the digit classes: its probability over the summed probability of
@@ -146,6 +173,9 @@ pub fn decode(
     let mut text = String::new();
     let mut char_confidences = Vec::new();
     let mut char_digit_sums = Vec::new();
+    let mut char_candidates = Vec::new();
+    let mut char_step_sums = Vec::new();
+    let mut char_step_mins = Vec::new();
     let mut previous = None;
     for row in probabilities.rows() {
         let (class, probability) = match allowed {
@@ -165,6 +195,9 @@ pub fn decode(
                     .map(|&d| row.get(d).copied().unwrap_or(0.0))
                     .sum(),
             );
+            char_candidates.push(top_candidates(row));
+            char_step_sums.push(row.iter().sum());
+            char_step_mins.push(row.iter().copied().fold(f32::INFINITY, f32::min));
         }
         previous = Some(class);
     }
@@ -179,6 +212,38 @@ pub fn decode(
         confidence,
         char_confidences,
         char_digit_sums,
+        char_candidates,
+        char_step_sums,
+        char_step_mins,
+    })
+}
+
+/// The [`CANDIDATES`] most probable classes of `row`, most probable first; the earlier class wins
+/// a tie, as in [`best_of`]. A row shorter than that (no real model has one) is padded with the
+/// blank at probability 0.
+fn top_candidates(row: &[f32]) -> [Candidate; CANDIDATES] {
+    let mut top = [Candidate {
+        class: BLANK,
+        probability: f32::NEG_INFINITY,
+    }; CANDIDATES];
+    for (class, &probability) in row.iter().enumerate() {
+        let Some(at) = top.iter().position(|c| probability > c.probability) else {
+            continue;
+        };
+        top.copy_within(at..CANDIDATES - 1, at + 1);
+        if let Some(slot) = top.get_mut(at) {
+            *slot = Candidate { class, probability };
+        }
+    }
+    top.map(|c| {
+        if c.probability == f32::NEG_INFINITY {
+            Candidate {
+                class: BLANK,
+                probability: 0.0,
+            }
+        } else {
+            c
+        }
     })
 }
 
@@ -270,6 +335,99 @@ mod tests {
         assert!((decoded.char_digit_sums[1] - 0.3).abs() < 1e-6);
         let share = among_digits(decoded.char_confidences[0], decoded.char_digit_sums[0]).unwrap();
         assert!((share - 0.6 / 0.65).abs() < 1e-6);
+    }
+
+    #[test]
+    fn candidates_are_the_three_strongest_classes_of_the_emitting_step() {
+        // Step 0: "6" 0.6, blank 0.25, "2" 0.1, "A" 0.05. Step 1: "6" again (merged, not counted).
+        // Step 2: "+" 0.5, "2" 0.2 and "6" 0.2 (tie: the lower class first), blank 0.1.
+        let mut data = vec![0.0f32; 21];
+        data[3] = 0.6;
+        data[0] = 0.25;
+        data[4] = 0.1;
+        data[5] = 0.05;
+        data[7 + 3] = 0.9;
+        data[7] = 0.1;
+        data[14 + 1] = 0.5;
+        data[14 + 4] = 0.2;
+        data[14 + 3] = 0.2;
+        data[14] = 0.1;
+        let output = Probabilities::new(3, 7, data).unwrap();
+        let decoded = decode(&output, &characters(), None).unwrap();
+        assert_eq!(decoded.text, "6+");
+        let candidate = |class, probability| Candidate { class, probability };
+        assert_eq!(
+            decoded.char_candidates,
+            vec![
+                [candidate(3, 0.6), candidate(0, 0.25), candidate(4, 0.1)],
+                [candidate(1, 0.5), candidate(3, 0.2), candidate(4, 0.2)],
+            ]
+        );
+        for (candidates, confidence) in decoded
+            .char_candidates
+            .iter()
+            .zip(&decoded.char_confidences)
+        {
+            assert_eq!(candidates[0].probability, *confidence);
+        }
+    }
+
+    #[test]
+    fn candidates_cover_the_whole_row_with_an_allowed_set() {
+        // "A" leads the step, "2" is emitted under the allowed set: the candidates still name "A".
+        let mut data = vec![0.0f32; 7];
+        data[5] = 0.5;
+        data[4] = 0.3;
+        data[0] = 0.2;
+        let output = Probabilities::new(1, 7, data).unwrap();
+        let list = characters();
+        let set = AllowedSet::new(&list, "62").unwrap();
+        let decoded = decode(&output, &list, Some(&set)).unwrap();
+        assert_eq!(decoded.text, "2");
+        let classes: Vec<usize> = decoded.char_candidates[0].iter().map(|c| c.class).collect();
+        assert_eq!(classes, vec![5, 4, 0]);
+    }
+
+    #[test]
+    fn a_row_shorter_than_the_candidates_pads_with_a_zero_blank() {
+        let list = CharacterList::from_metadata("A").unwrap();
+        // Classes: 0 blank, 1 "A", 2 space; only three, so all of them are candidates.
+        let output = Probabilities::new(1, 3, vec![0.1, 0.8, 0.1]).unwrap();
+        let decoded = decode(&output, &list, None).unwrap();
+        assert_eq!(
+            decoded.char_candidates[0],
+            [
+                Candidate {
+                    class: 1,
+                    probability: 0.8
+                },
+                Candidate {
+                    class: 0,
+                    probability: 0.1
+                },
+                Candidate {
+                    class: 2,
+                    probability: 0.1
+                },
+            ]
+        );
+        assert_eq!(
+            top_candidates(&[0.7, 0.3]),
+            [
+                Candidate {
+                    class: 0,
+                    probability: 0.7
+                },
+                Candidate {
+                    class: 1,
+                    probability: 0.3
+                },
+                Candidate {
+                    class: BLANK,
+                    probability: 0.0
+                },
+            ]
+        );
     }
 
     #[test]

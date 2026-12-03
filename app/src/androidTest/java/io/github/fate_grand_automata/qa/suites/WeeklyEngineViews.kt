@@ -128,11 +128,8 @@ internal fun FixtureApi.verifyWeeklyEngineSpot(names: List<String>, warSpots: Li
                         .put("nameAnsweredBy", if (nameByEngine) "engine" else "kotlin"))
                 }
                 report.put("panels", panels).put("spot", spot.text ?: "unread")
-                // A case that needed the name-band template cannot be compared on the OCR verdict alone.
-                if (!case.has("questId")) {
-                    if (expected.has("match")) check((by != null) == expected.getBoolean("match")) { "engine-first match ${by != null} | $report" }
-                    if (expected.has("by") && by != null) check(by == expected.getString("by")) { "engine-first by $by | $report" }
-                }
+                if (expected.has("match")) check((by != null) == expected.getBoolean("match")) { "engine-first match ${by != null} | $report" }
+                if (expected.has("by") && by != null) check(by == expected.getString("by")) { "engine-first by $by | $report" }
             }
         }
         return finishEngine(engineCase, null, answered, report)
