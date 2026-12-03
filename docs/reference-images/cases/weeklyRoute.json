@@ -6884,6 +6884,21 @@
       "note": "Issue #836: the name crop the engine read as 마수의 등지 (0.897) on the tablet; 마수의 둥지 by the edit rule over the compared characters. Name crop only, no account data."
     },
     {
+      "name": "KR-mumu-93020309-name-engine",
+      "suite": "weeklyRoute",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/weekly-route/mumu-93020309-name.png",
+      "view": "engineText",
+      "crop": "name",
+      "expected": {
+        "entry": "전전긍긍"
+      },
+      "engineRequired": [
+        "name"
+      ],
+      "note": "MuMu KR probe on 1.8.3-beta.5: the name crop the engine read as 전전긍금 (0.827 over four characters); 전전긍긍 by the edit rule at the 0.80 floor. Name crop only, no account data."
+    },
+    {
       "name": "KR-tablet-93000703-ribbon-engine",
       "suite": "weeklyRoute",
       "server": "Kr",

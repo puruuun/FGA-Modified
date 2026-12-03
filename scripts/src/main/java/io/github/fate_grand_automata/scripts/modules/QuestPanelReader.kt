@@ -301,8 +301,13 @@ object QuestPanelMatch {
     /** An engine name or spot text that spells a catalogue entry counts from this confidence over its compared characters ([comparedConfidence]). */
     const val ENGINE_EXACT_MIN_CONFIDENCE = 0.80f
 
-    /** An engine text one edit from a catalogue entry counts from this confidence over its compared characters (see [engineCatalogueMatch]). */
-    const val ENGINE_EDIT_MIN_CONFIDENCE = 0.90f
+    /**
+     * An engine text one edit from a catalogue entry counts from this confidence over its compared characters (see
+     * [engineCatalogueMatch]). Owner decision (2026-12-04), down from 0.90: the real MuMu KR 전전긍금 for 전전긍긍 (0.827) was
+     * refused. Replayed on every real set at 0.90, 0.85, 0.80 and 0.0, no read was wrong at any floor; the rule's
+     * structural conditions (one edit, three characters, no entry within two edits) are what keep it safe.
+     */
+    const val ENGINE_EDIT_MIN_CONFIDENCE = 0.80f
 
     /** Entries at most this many edits apart are neighbours: the characters that tell them apart are weighed. */
     const val ENGINE_NEIGHBOUR_EDITS = 2
