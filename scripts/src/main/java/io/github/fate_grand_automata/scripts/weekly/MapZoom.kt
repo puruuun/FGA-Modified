@@ -18,8 +18,9 @@ object MapZoom {
 
     /**
      * The zoom a pinch can leave behind relative to the reference frame, for [sameMapAfterPanel]: zooming out never enlarges
-     * (1.0 plus the same tolerance as [atMinimum]), and the lower end is the default fit range of MapLocalizer (0.35); the
-     * measured pinches on the JP tablet were 0.500 and 0.533, and a reference that missed one unmeasured pinch spans two.
+     * (1.0 plus the same tolerance as [atMinimum]), and the lower end is the default fit range of MapLocalizer (0.35), which
+     * covers the scale of one measured pinch (0.500 and 0.533 on the JP tablet). A reference two pinches old is out of range
+     * (about 0.27), and such a path is stopped earlier by ensureMap.
      */
     val AFTER_PANEL_RANGE = 0.35..(1.0 + TOLERANCE)
 

@@ -382,7 +382,7 @@ class WeeklyRouteDriver @Inject constructor(
             val shown = if (needEmblems) {
                 io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leaveShown(::screen, { useSameSnapIn { reader.anchors().isNotEmpty() } }) { closeResult = closePanel() }
             } else {
-                io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leave(::screen) { closePanel() }
+                io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leave(::screen) { closeResult = closePanel() }
             }
             if (shown) log("panel shown step=$step close result=$closeResult")
             shown
