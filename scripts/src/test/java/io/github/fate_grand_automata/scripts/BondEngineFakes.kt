@@ -81,7 +81,7 @@ internal class FakeBondEngine(
             }
         }
         if (answer.field == EngineBondField.Unknown(EngineBondUnknownReason.EngineError) && answer.detail != NOT_GRAY) {
-            why = "the engine failed in a read and is not used again in this run: ${answer.detail}"
+            why = reasonAfterEngineError(answer.detail)
         }
         return answer
     }

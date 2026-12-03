@@ -112,6 +112,19 @@ class EngineUnavailableStopTest {
         verify(exactly = 0) { run.loc.dialogConfirm(any()) }
     }
 
+    @Test fun `a skill level read that did not answer within its deadline ends the level-up with the restart reason`() {
+        val timedOut = engineTimedOut("readSkillLevel")
+        val engine = FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(FakeSkillEngine.engineError(timedOut))))
+        val f = SkillReaderFixture()
+        val panel = SkillLevelPanelReader(f.api, f.loc, engine = engine)
+        val run = SkillRun(FakeSkillEngine())
+        every { run.panelReader.read(any(), any()) } answers { panel.read(SkillLevelMode.Skill, 0) }
+        val stop = assertIs<SkillLevelScript.ExitReason.EngineUnavailable>(run.exit().reason)
+        assertEquals(timedOut, stop.reason)
+        verify(exactly = 0) { run.loc.dialogConfirm(any()) }
+        assertEquals(timedOut, engine.unavailableReason)
+    }
+
     @Test fun `an available engine starts the level-up as before`() {
         val run = SkillRun(FakeSkillEngine())
         every { run.panelReader.read(any(), any()) } throws IllegalStateException("past the engine check")
@@ -283,6 +296,22 @@ class EngineUnavailableStopTest {
         verify(exactly = 0) { route.driver.battle(any(), any()) }
         verify(exactly = 1) { route.battle.finishRun(false) }
         assertEquals(17, route.limit)
+        assertNull(route.session.run)
+    }
+
+    @Test fun `a weekly read that did not answer within its deadline ends the route with the restart reason`() {
+        val timedOut = engineTimedOut("readWeekly")
+        val engine = FakeWeeklyEngine(mapOf(WeeklyCrop.PanelAp to listOf(FakeWeeklyEngine.engineError(timedOut))))
+        val route = Route(engine, items())
+        every { route.driver.openSpot(any()) } answers {
+            RunEndingWeeklyEngine(engine).readWeekly(crop, WeeklyCrop.PanelAp)
+            SpotOutcome.Started
+        }
+        val reason = assertIs<AutoWeeklyRoute.ExitReason.EngineUnavailable>(route.exit())
+        assertEquals(timedOut, reason.reason)
+        verify(exactly = 1) { route.driver.openSpot(any()) }
+        verify(exactly = 0) { route.driver.battle(any(), any()) }
+        assertEquals(timedOut, engine.unavailableReason)
         assertNull(route.session.run)
     }
 

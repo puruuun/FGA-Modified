@@ -353,4 +353,24 @@ class SupportEngineStopTest {
         verify(exactly = 0) { lost.screen.scrollDown() }
         assertThat(losing.reads.size).isEqualTo(2)
     }
+
+    @Test
+    fun `a score or NP level read that did not answer within its deadline stops the selection with the restart reason`() {
+        val score = engineTimedOut("readScore")
+        val run = Run(class62 = true, grand16 = true, answers = listOf(EngineAnswers.engineError(score), EngineAnswers.compound(62, 16)))
+        assertEquals(score, run.stop().reason)
+        run.noClick()
+        verify(exactly = 0) { run.screen.scrollDown() }
+        verify(exactly = 0) { run.refresher.refreshSupportList() }
+        verify(exactly = 0) { run.decider.decide(SupportSelectionModeEnum.First) }
+        assertEquals(score, run.engine.unavailableReason)
+
+        val np = engineTimedOut("readNpLevel")
+        val hung = FakeNpEngine(listOf(NpAnswers.engineError(np)))
+        val npRun = Run(GameServer.Kr, npLevel = true, servants = listOf("servant"), npFake = hung)
+        assertEquals(np, npRun.stop().reason)
+        npRun.noClick()
+        verify(exactly = 0) { npRun.refresher.refreshSupportList() }
+        assertEquals(np, hung.unavailableReason)
+    }
 }

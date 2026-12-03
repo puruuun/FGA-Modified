@@ -42,7 +42,7 @@ class SupportNpLevelScanReadTest {
             check(why == null) { "read while unavailable" }
             val answer = queue.removeFirst()
             if (answer.field == EngineNpField.Unknown(EngineNpUnknownReason.EngineError)) {
-                why = "the engine failed in a read and is not used again in this run: ${answer.detail}"
+                why = reasonAfterEngineError(answer.detail)
             }
             return answer
         }

@@ -46,7 +46,7 @@ internal class FakeGiftEngine(answers: List<EngineGiftCount> = emptyList(), priv
         reads++
         val answer = queue.removeFirstOrNull() ?: error("no scripted answer")
         if (answer.field == EngineGiftField.Unknown(EngineGiftUnknownReason.EngineError) && answer.detail != NOT_GRAY) {
-            why = "the engine failed in a read and is not used again in this run: ${answer.detail}"
+            why = reasonAfterEngineError(answer.detail)
         }
         return answer
     }

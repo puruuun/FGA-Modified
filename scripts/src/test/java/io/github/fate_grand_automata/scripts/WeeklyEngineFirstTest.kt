@@ -80,7 +80,7 @@ internal class FakeWeeklyEngine(
         check((answer.field is EngineWeeklyField.Ap) <= (kind == WeeklyCrop.PanelAp || kind == WeeklyCrop.VaultAp))
         check((answer.field == EngineWeeklyField.Text) <= (kind == WeeklyCrop.Name || kind == WeeklyCrop.Spot || kind == WeeklyCrop.VaultName || kind.isKorean))
         if (answer.field == EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError) && answer.detail != NOT_GRAY) {
-            why = "the engine failed in a read and is not used again in this run: ${answer.detail}"
+            why = reasonAfterEngineError(answer.detail)
         }
         return answer
     }

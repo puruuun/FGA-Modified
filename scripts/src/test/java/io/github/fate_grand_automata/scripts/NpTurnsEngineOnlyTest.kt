@@ -41,7 +41,7 @@ internal class FakeTurnsEngine(answers: List<EngineNpTurns> = emptyList(), priva
         reads++
         val answer = queue.removeFirstOrNull() ?: error("no scripted answer")
         if (answer.field == EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError) && answer.detail != NOT_GRAY) {
-            why = "the engine failed in a read and is not used again in this run: ${answer.detail}"
+            why = reasonAfterEngineError(answer.detail)
         }
         return answer
     }

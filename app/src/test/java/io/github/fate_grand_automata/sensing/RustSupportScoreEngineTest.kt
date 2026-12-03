@@ -1,6 +1,8 @@
 package io.github.fate_grand_automata.sensing
 
 import io.github.fate_grand_automata.scripts.modules.BondCrop
+import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
+import io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.EngineBondField
 import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineSkillField
@@ -30,6 +32,7 @@ import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,6 +44,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
 class RustSupportScoreEngineTest {
@@ -1319,7 +1323,357 @@ class RustSupportScoreEngineTest {
         assertEquals(listOf("library"), native.work)
     }
 
+    // ---- deadlines of the native calls (issue #673)
+
+    /**
+     * fga-ffi's engine lock around a [FakeNative]: every call but `isLoaded` takes it, waiting as Rust does, and
+     * `isLoaded` answers busy while another call holds it. A call named in [hang] holds the lock and does not return
+     * until [release] opens (or [HANG_MS] passed), as a native call that hangs; with [delayMs] it returns after that
+     * time instead. [lock] is
+     * the process's one engine lock, so the fakes of two runs share it. [attempts] records every call made, one still
+     * waiting for the lock included.
+     */
+    private class RustLocked(
+        val inner: FakeNative,
+        val hang: Set<String> = emptySet(),
+        val lock: ReentrantLock = ReentrantLock(),
+        val delayMs: Long = 0,
+    ) : ScoreNative {
+        val release = CountDownLatch(1)
+        val hung = CountDownLatch(1)
+        val returned = CountDownLatch(1)
+        val attempts: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val callThreads: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+        private fun <T> rust(name: String, body: () -> T): T {
+            attempts += name
+            callThreads += Thread.currentThread().name
+            // Bounded, so that a call that must not be made fails the test instead of hanging it.
+            if (!lock.tryLock(LOCK_WAIT_MS, TimeUnit.MILLISECONDS)) throw AssertionError("$name waited on the engine lock")
+            try {
+                if (name in hang) {
+                    hung.countDown()
+                    if (delayMs > 0) Thread.sleep(delayMs) else release.await(HANG_MS, TimeUnit.MILLISECONDS)
+                }
+                return body()
+            } finally {
+                lock.unlock()
+                if (name in hang) returned.countDown()
+            }
+        }
+
+        override fun loadLibrary(): String? = inner.loadLibrary().also { attempts += "library" }
+        override fun load(modelPath: String) = rust("load") { inner.load(modelPath) }
+        override fun readScore(pixels: ByteArray, width: Int, height: Int) = rust("read") { inner.readScore(pixels, width, height) }
+        override fun readNpLevel(pixels: ByteArray, width: Int, height: Int) = rust("readNp") { inner.readNpLevel(pixels, width, height) }
+        override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int) =
+            rust("readSkill") { inner.readSkillLevel(pixels, crop, width, height) }
+        override fun readNpTurns(pixels: ByteArray, width: Int, height: Int) = rust("readTurns") { inner.readNpTurns(pixels, width, height) }
+        override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int) = rust("readBond") { inner.readBond(pixels, crop, width, height) }
+        override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int) =
+            rust("readWeekly") { inner.readWeekly(pixels, crop, width, height) }
+        override fun readGiftCount(pixels: ByteArray, width: Int, height: Int) = rust("readGift") { inner.readGiftCount(pixels, width, height) }
+        override fun unload() = rust("unload") { inner.unload() }
+        override fun loadKorean(modelPath: String) = rust("loadKorean") { inner.loadKorean(modelPath) }
+        override fun unloadKorean() = rust("unloadKorean") { inner.unloadKorean() }
+
+        override fun isLoaded(): Int {
+            attempts += "isLoaded"
+            if (!lock.tryLock()) return ScoreWire.CODE_BUSY
+            try {
+                return inner.isLoaded()
+            } finally {
+                lock.unlock()
+            }
+        }
+
+        /** The calls without the `isLoaded` polls, whose number depends on timing. */
+        val work: List<String> get() = attempts.filter { it != "isLoaded" }
+    }
+
+    private val shortLimit = 300.milliseconds
+
+    private fun timed(
+        native: ScoreNative,
+        readLimit: Duration = shortLimit,
+        loadLimit: Duration = shortLimit,
+        slotWait: Duration = 5.seconds,
+        abandoned: AbandonedCalls = AbandonedCalls(),
+        stopRequested: () -> Boolean = { false },
+    ) = RustSupportScoreEngine(
+        native, { model }, isMainThread = { false }, slotWait = slotWait, stopRequested = stopRequested,
+        prepareKoreanModel = { koreanModel }, readLimit = readLimit, loadLimit = loadLimit, abandonedCalls = abandoned,
+    )
+
+    private enum class Outcome { Value, EngineError, Unavailable }
+
+    private data class Answer(val outcome: Outcome, val detail: String?)
+
+    private fun outcome(field: Any, engineError: Any, unavailable: Any) = when (field) {
+        engineError -> Outcome.EngineError
+        unavailable -> Outcome.Unavailable
+        else -> Outcome.Value
+    }
+
+    /** Each read: the fake's name of its native call, the call's name in the reason, and the read itself. */
+    private fun readKinds(): List<Triple<String, String, (RustSupportScoreEngine) -> Answer>> = listOf(
+        Triple("read", "readScore") { e -> e.read(field).let { Answer(outcome(it.classScore, engineError, unavailable), it.detail) } },
+        Triple("readNp", "readNpLevel") { e -> e.readNpLevel(suffix).let { Answer(outcome(it.field, npEngineError, npUnavailable), it.detail) } },
+        Triple("readSkill", "readSkillLevel") { e ->
+            e.readSkillLevel(skillPanel, SkillLevelCrop.SkillPanel).let { Answer(outcome(it.field, skillEngineError, skillUnavailable), it.detail) }
+        },
+        Triple("readTurns", "readNpTurns") { e -> e.readNpTurns(turnsCrop).let { Answer(outcome(it.field, turnsEngineError, turnsUnavailable), it.detail) } },
+        Triple("readBond", "readBond") { e ->
+            e.readBond(gainCrop, BondCrop.Gain).let { Answer(outcome(it.field, bondEngineError, bondUnavailable), it.detail) }
+        },
+        Triple("readWeekly", "readWeekly") { e ->
+            e.readWeekly(apCrop, WeeklyCrop.PanelAp).let { Answer(outcome(it.field, weeklyEngineError, weeklyUnavailable), it.detail) }
+        },
+        Triple("readGift", "readGiftCount") { e -> e.readGiftCount(giftCrop).let { Answer(outcome(it.field, giftEngineError, giftUnavailable), it.detail) } },
+    )
+
+    @Test fun `a read past its deadline is an engine error with the timeout reason, and the engine makes no call again`() {
+        for ((name, call, hungRead) in readKinds()) {
+            val inner = FakeNative()
+            val native = RustLocked(inner, hang = setOf(name))
+            val abandoned = AbandonedCalls()
+            val engine = timed(native, abandoned = abandoned)
+            try {
+                assertNull(engine.unavailableReason, name)
+                val why = RustSupportScoreEngine.timedOut(call, shortLimit)
+                val started = System.nanoTime()
+                assertEquals(Answer(Outcome.EngineError, why), hungRead(engine), name)
+                assertTrue((System.nanoTime() - started).nanoseconds < 5.seconds, name)
+                assertTrue(abandoned.any, name)
+                assertEquals(why, engine.unavailableReason, name)
+                // Every later read, the log reads (bond, NP change turns, gift box count) included, is unknown with it.
+                for ((other, _, read) in readKinds()) assertEquals(Answer(Outcome.Unavailable, why), read(engine), "$name, then $other")
+                assertEquals(why, engine.unavailableReason(WeeklyCrop.KrName), name)
+                engine.endRoute()
+                engine.close()
+                assertEquals(RustSupportScoreEngine.CLOSED, engine.unavailableReason, name)
+                // No read, no Korean load, no unload: neither after the engine error nor in the close.
+                assertEquals(listOf("library", "load", name), native.work, name)
+                assertTrue(native.callThreads.none { it == Thread.currentThread().name }, "$name: ${native.callThreads}")
+            } finally {
+                native.release.countDown()
+            }
+        }
+    }
+
+    @Test fun `the weekly route's engine ends the run with the timeout reason at the read that hung`() {
+        val native = RustLocked(FakeNative(), hang = setOf("readWeekly"))
+        val route = RunEndingWeeklyEngine(timed(native))
+        try {
+            assertNull(route.unavailableReason)
+            val why = RustSupportScoreEngine.timedOut("readWeekly", shortLimit)
+            assertEquals(why, assertFailsWith<EngineUnavailableException> { route.readWeekly(apCrop, WeeklyCrop.PanelAp) }.reason)
+            assertEquals(why, assertFailsWith<EngineUnavailableException> { route.unavailableReason(WeeklyCrop.Name) }.reason)
+            assertEquals(why, route.unavailableReason)
+        } finally {
+            native.release.countDown()
+        }
+    }
+
+    @Test fun `a Korean read past its deadline leaves the Korean recogniser and the engine loaded, untouched`() {
+        val inner = FakeNative()
+        val native = RustLocked(inner, hang = setOf("readWeekly"))
+        val engine = timed(native)
+        try {
+            assertNull(engine.unavailableReason(WeeklyCrop.KrName))
+            val why = RustSupportScoreEngine.timedOut("readWeekly", shortLimit)
+            val read = engine.readWeekly(krNameCrop, WeeklyCrop.KrName)
+            assertEquals(weeklyEngineError, read.field)
+            assertEquals(why, read.detail)
+            assertEquals(why, engine.unavailableReason(WeeklyCrop.KrSpot))
+            assertEquals(why, engine.koreanFailure)
+            engine.endRoute()
+            engine.close()
+            assertEquals(listOf("library", "load", "loadKorean", "readWeekly"), native.work)
+            assertTrue(inner.koreanLoaded)
+            assertTrue(inner.loaded)
+        } finally {
+            native.release.countDown()
+        }
+    }
+
+    @Test fun `close returns at once while a call is stuck, before and after its deadline, and never unloads`() {
+        val native = RustLocked(FakeNative(), hang = setOf("read"))
+        val limit = 1.seconds
+        val engine = timed(native, readLimit = limit)
+        try {
+            assertNull(engine.unavailableReason)
+            var score: EngineScore? = null
+            val script = thread { score = engine.read(field) }
+            assertTrue(native.hung.await(10, TimeUnit.SECONDS))
+            for (moment in listOf("before the deadline", "after the deadline")) {
+                if (moment == "after the deadline") script.join(10_000)
+                val started = System.nanoTime()
+                val closer = thread { engine.close() }
+                closer.join(5_000)
+                assertFalse(closer.isAlive, moment)
+                assertTrue((System.nanoTime() - started).nanoseconds < 500.milliseconds, moment)
+            }
+            assertFalse(script.isAlive)
+            // A call that was running when the close was asked for still answers its own answer.
+            assertEquals(engineError, score!!.classScore)
+            assertEquals(RustSupportScoreEngine.timedOut("readScore", limit), score!!.detail)
+            assertEquals(RustSupportScoreEngine.CLOSED, engine.unavailableReason)
+            assertEquals(listOf("library", "load", "read"), native.work)
+        } finally {
+            native.release.countDown()
+        }
+    }
+
+    @Test fun `a load past its deadline ends like a failed load, with the timeout reason`() {
+        val inner = FakeNative()
+        val native = RustLocked(inner, hang = setOf("load"))
+        val engine = timed(native)
+        try {
+            val why = RustSupportScoreEngine.timedOut("load", shortLimit)
+            assertEquals(why, engine.unavailableReason)
+            assertFalse(engine.available)
+            val score = engine.read(field)
+            assertEquals(unavailable, score.classScore)
+            assertEquals(why, score.detail)
+            engine.close()
+            assertEquals(listOf("library", "load"), native.work)
+        } finally {
+            native.release.countDown()
+        }
+    }
+
+    @Test fun `a Korean load past its deadline ends the Korean kinds and the whole engine`() {
+        val inner = FakeNative()
+        val native = RustLocked(inner, hang = setOf("loadKorean"))
+        val engine = timed(native)
+        try {
+            assertNull(engine.unavailableReason(WeeklyCrop.PanelAp))
+            val why = RustSupportScoreEngine.timedOut("loadKorean", shortLimit)
+            assertEquals(why, engine.unavailableReason(WeeklyCrop.KrName))
+            assertEquals(why, engine.koreanFailure)
+            assertNull(engine.koreanLoadMillis)
+            // Its call still holds Rust's engine lock, so nothing else is read either.
+            assertEquals(why, engine.unavailableReason)
+            assertEquals(weeklyUnavailable, engine.readWeekly(apCrop, WeeklyCrop.PanelAp).field)
+            engine.endRoute()
+            engine.close()
+            assertEquals(listOf("library", "load", "loadKorean"), native.work)
+        } finally {
+            native.release.countDown()
+        }
+    }
+
+    @Test fun `a call that answers shortly before its deadline is a normal answer`() {
+        val abandoned = AbandonedCalls()
+        val native = RustLocked(FakeNative(), hang = setOf("read"), delayMs = 1_500)
+        val engine = timed(native, readLimit = 3.seconds, abandoned = abandoned)
+        assertEquals(EngineField.Value(62), engine.read(field).classScore)
+        assertNull(engine.unavailableReason)
+        assertEquals(EngineNpField.Level(5), engine.readNpLevel(suffix).field)
+        engine.close()
+        assertFalse(abandoned.any)
+        assertEquals(listOf("library", "load", "read", "readNp", "unload"), native.work)
+    }
+
+    @Test fun `a stuck call's late return is dropped and leaves its model, and later runs end their wait asking for a restart`() {
+        val lock = ReentrantLock()
+        val slot = AtomicBoolean(false)
+        val abandoned = AbandonedCalls()
+        val a = RustLocked(FakeNative(slot = slot, name = "A"), hang = setOf("read"), lock = lock)
+        val engineA = timed(a, abandoned = abandoned)
+        try {
+            assertEquals(engineError, engineA.read(field).classScore)
+            engineA.close()
+
+            // While A's call is stuck, Rust answers busy: the next run's wait ends at its bound and loads nothing.
+            for (stillStuck in listOf(true, false)) {
+                if (!stillStuck) {
+                    a.release.countDown()
+                    assertTrue(a.returned.await(10, TimeUnit.SECONDS))
+                    // The late answer is dropped and A's model stays loaded; A made no call after it.
+                    assertTrue(slot.get())
+                    assertEquals(listOf("library", "load", "read"), a.work)
+                }
+                val next = RustLocked(FakeNative(slot = slot, name = "next"), lock = lock)
+                val started = System.nanoTime()
+                assertEquals(RustSupportScoreEngine.SLOT_BUSY_AFTER_TIMEOUT, timed(next, slotWait = 300.milliseconds, abandoned = abandoned).unavailableReason)
+                assertTrue((System.nanoTime() - started).nanoseconds < 5.seconds, "$stillStuck")
+                assertEquals(listOf("library"), next.work, "$stillStuck")
+            }
+
+            // A process that abandoned no call keeps the plain reason for a slot that stays filled.
+            val plain = RustLocked(FakeNative(slot = slot), lock = lock)
+            assertEquals(RustSupportScoreEngine.SLOT_BUSY, timed(plain, slotWait = 300.milliseconds).unavailableReason)
+        } finally {
+            a.release.countDown()
+        }
+    }
+
+    @Test fun `a stop during a healthy read still gets the read's answer`() {
+        val stopped = AtomicBoolean(false)
+        val abandoned = AbandonedCalls()
+        val native = RustLocked(FakeNative(), hang = setOf("read"))
+        val engine = timed(native, readLimit = 30.seconds, abandoned = abandoned, stopRequested = { stopped.get() })
+        try {
+            assertNull(engine.unavailableReason)
+            var score: EngineScore? = null
+            val script = thread { score = engine.read(field) }
+            assertTrue(native.hung.await(10, TimeUnit.SECONDS))
+            stopped.set(true)
+            Thread.sleep(100)
+            native.release.countDown()
+            script.join(10_000)
+            assertEquals(EngineField.Value(62), score!!.classScore)
+            assertFalse(abandoned.any)
+            // As before the deadlines, the stop ends the run at the script's next exit check, not in the engine.
+            engine.close()
+            assertEquals(listOf("library", "load", "read", "unload"), native.work)
+        } finally {
+            native.release.countDown()
+        }
+    }
+
+    @Test fun `an interrupt during a healthy read keeps both the answer and the interrupt`() {
+        val abandoned = AbandonedCalls()
+        val native = RustLocked(FakeNative(), hang = setOf("read"))
+        val engine = timed(native, readLimit = 30.seconds, abandoned = abandoned)
+        try {
+            assertNull(engine.unavailableReason)
+            var score: EngineScore? = null
+            var stillInterrupted = false
+            val script = thread {
+                score = engine.read(field)
+                stillInterrupted = Thread.currentThread().isInterrupted
+            }
+            assertTrue(native.hung.await(10, TimeUnit.SECONDS))
+            script.interrupt()
+            Thread.sleep(100)
+            native.release.countDown()
+            script.join(10_000)
+            assertEquals(EngineField.Value(62), score!!.classScore)
+            assertTrue(stillInterrupted)
+            assertFalse(abandoned.any)
+            assertNull(engine.unavailableReason)
+            engine.close()
+            assertEquals(listOf("library", "load", "read", "unload"), native.work)
+        } finally {
+            native.release.countDown()
+        }
+    }
+
+    @Test fun `the app's deadlines are 10 seconds per read and 30 per load`() {
+        assertEquals(10.seconds, RustSupportScoreEngine.READ_LIMIT)
+        assertEquals(30.seconds, RustSupportScoreEngine.LOAD_LIMIT)
+    }
+
     companion object {
+        /** How long a fake call waits for the engine lock before it fails the test. */
+        const val LOCK_WAIT_MS = 3_000L
+
+        /** How long a hung fake call stays stuck at most, so that a broken engine fails a test instead of hanging it. */
+        const val HANG_MS = 15_000L
+
         const val PANIC = "panic: the model panicked mid-read"
 
         /** wire.rs `encode_error(text)`. */

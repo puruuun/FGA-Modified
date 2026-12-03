@@ -91,7 +91,7 @@ class FakeSupportScoreEngine(
         reason?.let { return EngineAnswers.unavailable(it) }
         return answer(field).also {
             if (it.classScore == EngineField.Unknown(EngineUnknownReason.EngineError) && it.detail != NOT_GRAY) {
-                reason = "the engine failed in a read and is not used again in this run: ${it.detail}"
+                reason = reasonAfterEngineError(it.detail)
             }
         }
     }
@@ -101,3 +101,15 @@ class FakeSupportScoreEngine(
         const val NOT_GRAY = "the score field is not a grayscale image"
     }
 }
+
+/**
+ * `RustSupportScoreEngine.timedOut(call, 10.seconds)`: the detail of a read that did not answer within its deadline,
+ * and the reason the engine gives from then on (issue #673).
+ */
+fun engineTimedOut(call: String) =
+    "the engine did not answer $call within 10s and is not used again; FGA must be restarted before the engine can be used again"
+
+/** The reason the real engine gives after an engine error with [detail]: a read past its deadline keeps its own text. */
+fun reasonAfterEngineError(detail: String?) =
+    if (detail != null && detail.startsWith("the engine did not answer ")) detail
+    else "the engine failed in a read and is not used again in this run: $detail"

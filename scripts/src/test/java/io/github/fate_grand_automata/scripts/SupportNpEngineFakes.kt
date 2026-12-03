@@ -66,7 +66,7 @@ class FakeNpEngine(
         why?.let { return EngineNpLevel.unknown(EngineNpUnknownReason.Unavailable, it) }
         val answer = queue.removeFirstOrNull() ?: checkNotNull(otherwise) { "no answer scripted" }
         if (answer.field == EngineNpField.Unknown(EngineNpUnknownReason.EngineError)) {
-            why = "the engine failed in a read and is not used again in this run: ${answer.detail}"
+            why = reasonAfterEngineError(answer.detail)
         }
         return answer
     }

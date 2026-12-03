@@ -36,6 +36,14 @@ import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
 import io.github.lib_automata.Pattern
 import timber.log.Timber
 import java.io.File
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.nanoseconds
@@ -79,6 +87,40 @@ import kotlin.time.Duration.Companion.seconds
  *     Loaded --engine error in a read (unload)--> Failed(why) --close--> Closed
  *     NotLoaded --load failed--> Failed(why) --close--> Closed
  *     NotLoaded --close--> Closed
+ *     NotLoaded or Loaded --a load or read past its deadline (no unload)--> Failed(timed out) --close (no unload)--> Closed
+ *
+ * Deadlines (issue #673; owner, 2026-12-04). Each single read ([READ_LIMIT], 10 s) and each load of a model
+ * ([LOAD_LIMIT], 30 s: `load` and `loadKorean`) has its own deadline; nothing counts time across calls, so a run that
+ * reads all the time is never cut while each read answers. The slowest measured calls were 398 ms for a read and about
+ * 1 s for a load (docs/qa/engine-call-deadline.md). A native call cannot be cancelled from Kotlin, and Rust holds its
+ * engine lock while the call runs, so every later call of the engine (`unload` included) would wait on a call that
+ * never returns. Therefore:
+ * - **The thread.** Those nine calls run on one worker thread of this instance ([worker]: daemon, named
+ *   `fga-engine-<n>`, created at the first load, ended at [close], after a deadline, or after a minute with no call),
+ *   and the calling (script) thread waits for the answer up to the deadline. One thread is enough because [work]
+ *   already lets one call run at a time, and a thread of the instance's own means a stuck call of an earlier run never
+ *   holds up this run's calls in a queue. Everything else stays on the calling thread and under the same rules: [work],
+ *   [closeRequested], [stopRequested], the main-thread check of a load (made on the calling thread; the worker is never
+ *   the main thread), the model copy, `loadLibrary`, `isLoaded` (Rust answers busy without waiting) and both unloads.
+ *   An unload gets no deadline: it runs only with this instance's own model loaded and none of its calls stuck, and a
+ *   call of an earlier run that is stuck keeps the slot filled, so this instance never loaded and never unloads.
+ * - **A deadline passes.** The instance is abandoned ([abandon]): the state becomes Failed with [timedOut]'s reason
+ *   (the Korean recogniser too), and it never makes another native call, no `unload` in [close] or after an engine
+ *   error included ([endAfterEngineError] returns at once), so [close] on the main thread returns at once. The read
+ *   that timed out answers an engine error with that reason, which ends the run of a spending reader like any engine
+ *   error (#665); a load that timed out ends like a failed load.
+ * - **A late return.** If the stuck call returns later, its answer is dropped (the cancelled task keeps no result) and
+ *   only a warning is logged. Whatever it holds stays loaded: unloading it then could race with the next run's load,
+ *   which finds the slot free in the instant between the late call's end and that unload, and drop the next run's model.
+ *   So the model stays until the process ends, and the reason tells the user to restart FGA.
+ * - **The next run in the same process.** While the call is stuck `isLoaded` answers busy, and after a late return
+ *   it answers loaded; either way the bounded slot wait below ends and that run is unavailable with
+ *   [SLOT_BUSY_AFTER_TIMEOUT], which also asks for a restart because [abandonedCalls] says this process abandoned a
+ *   call. Without such a call the wait still ends with plain [SLOT_BUSY].
+ * - **A stop during a call.** A stop takes effect after the call returns, as before: the caller keeps waiting for the
+ *   call's own answer up to its deadline, since a normal read answers in under 200 ms and cutting it would abandon a
+ *   healthy engine. So a stop during a call that hangs takes effect at the deadline at the latest. An interrupt of the
+ *   waiting thread does not end the wait either; the flag is set again when the call has answered or timed out.
  *
  * [close] runs on the main thread (`startScript` releases the previous run's engines there, and
  * the service's `onDestroy`) or on `Dispatchers.Default` (`onScriptExit` after the script ends,
@@ -106,8 +148,8 @@ import kotlin.time.Duration.Companion.seconds
  * finishes must cost the next run its engine, not its script thread. A close, a stop
  * ([stopRequested]) or an interrupt during the wait ends it without a load, and a run already
  * stopped before its first use loads neither the library nor the model. The model copy and
- * `native.load` themselves cannot be cut short; they take up to several hundred milliseconds, and
- * a stop that arrives during them takes effect after them.
+ * `native.load` themselves cannot be cut short; they take up to about a second, and a stop that
+ * arrives during them takes effect after them (for `native.load`, at its deadline at the latest).
  *
  * Errors: every Throwable from the library or the model copy (an `UnsatisfiedLinkError` from a
  * library that does not match this class included) becomes "unavailable" or "engine error" with
@@ -128,6 +170,10 @@ import kotlin.time.Duration.Companion.seconds
  *     korean: NotLoaded --load failed, a stop or a close--> Failed(why)
  *     korean: Loaded --unload of the engine (close, engine error)--> NotLoaded
  *     korean: Loaded --endRoute, unload error or throw--> NotLoaded, and the engine Failed for the run
+ *     korean: any --a load or read past its deadline (the Korean load included)--> Failed(timed out), the engine too
+ *
+ * A Korean load past its deadline fails the whole engine, not only the Korean kinds: its call still holds Rust's
+ * engine lock, so no other read could be made.
  *
  * A panic inside Rust's Korean load answers `ERR: panic: ...` (Failed here) and drops the whole
  * engine at the next call; the next read of any kind then gets "not loaded", an engine error that
@@ -137,7 +183,9 @@ import kotlin.time.Duration.Companion.seconds
  * tells whether the run was stopped
  * (the script component's `ExitManager.isExitRequested`, wired in ScriptsModule); it must answer at
  * once and never wait, so a paused run's stop still ends the wait. [isMainThread] exists for the
- * unit tests, which have no Android looper, and [slotWait] for the test of an expiring wait.
+ * unit tests, which have no Android looper, [slotWait] for the test of an expiring wait, [readLimit] and [loadLimit]
+ * for the tests of a deadline (the app keeps [READ_LIMIT] and [LOAD_LIMIT]), and [abandonedCalls] so that a test does
+ * not share the process's record.
  */
 class RustSupportScoreEngine(
     private val native: ScoreNative,
@@ -146,6 +194,9 @@ class RustSupportScoreEngine(
     private val slotWait: Duration = 3.seconds,
     private val stopRequested: () -> Boolean = { false },
     private val prepareKoreanModel: () -> File = { throw java.io.FileNotFoundException("no Korean model in this engine") },
+    private val readLimit: Duration = READ_LIMIT,
+    private val loadLimit: Duration = LOAD_LIMIT,
+    private val abandonedCalls: AbandonedCalls = AbandonedCalls.process,
 ) : SupportScoreEngine, SupportNpLevelEngine, SkillLevelEngine, NpTurnsEngine, BondEngine, WeeklyEngine, GiftCountEngine {
     private sealed interface State {
         data object NotLoaded : State
@@ -180,6 +231,14 @@ class RustSupportScoreEngine(
     val koreanFailure: String? get() = withWork(closed = { null }) { (korean as? KoreanState.Failed)?.why }
 
     @Volatile private var closeRequested = false
+
+    /** Set once a call passed its deadline; from then on this instance makes no native call. Guarded by [work]. */
+    private var abandoned = false
+
+    /** The worker of the native calls; created by the first one. Guarded by [work]. */
+    private var worker: ThreadPoolExecutor? = null
+
+    private val id = ids.incrementAndGet()
 
     @Volatile private var loadNanos: Long = -1
 
@@ -249,7 +308,7 @@ class RustSupportScoreEngine(
                     EngineScore.unknown(EngineUnknownReason.EngineError, "the score field is not a grayscale image", elapsed())
                 } else {
                     val score = try {
-                        ScoreWire.decode(native.readScore(pixels, field.width, field.height), elapsed())
+                        ScoreWire.decode(onWorker("readScore", readLimit) { native.readScore(pixels, field.width, field.height) }, elapsed())
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineScore.unknown(EngineUnknownReason.EngineError, describe(t), elapsed())
@@ -281,7 +340,7 @@ class RustSupportScoreEngine(
                     EngineNpLevel.unknown(EngineNpUnknownReason.EngineError, "the NP level suffix is not a grayscale image", elapsed())
                 } else {
                     val read = try {
-                        NpLevelWire.decode(native.readNpLevel(pixels, suffix.width, suffix.height), elapsed())
+                        NpLevelWire.decode(onWorker("readNpLevel", readLimit) { native.readNpLevel(pixels, suffix.width, suffix.height) }, elapsed())
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineNpLevel.unknown(EngineNpUnknownReason.EngineError, describe(t), elapsed())
@@ -313,7 +372,7 @@ class RustSupportScoreEngine(
                     EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, "the skill level crop is not a grayscale image", elapsed())
                 } else {
                     val read = try {
-                        SkillLevelWire.decode(native.readSkillLevel(pixels, kind.code, crop.width, crop.height), kind, elapsed())
+                        SkillLevelWire.decode(onWorker("readSkillLevel", readLimit) { native.readSkillLevel(pixels, kind.code, crop.width, crop.height) }, kind, elapsed())
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, describe(t), elapsed())
@@ -345,7 +404,7 @@ class RustSupportScoreEngine(
                     EngineNpTurns.unknown(EngineTurnsUnknownReason.EngineError, "the NP change turns crop is not a grayscale image", elapsed())
                 } else {
                     val read = try {
-                        NpTurnsWire.decode(native.readNpTurns(pixels, crop.width, crop.height), elapsed())
+                        NpTurnsWire.decode(onWorker("readNpTurns", readLimit) { native.readNpTurns(pixels, crop.width, crop.height) }, elapsed())
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineNpTurns.unknown(EngineTurnsUnknownReason.EngineError, describe(t), elapsed())
@@ -377,7 +436,7 @@ class RustSupportScoreEngine(
                     EngineGiftCount.unknown(EngineGiftUnknownReason.EngineError, "the gift box count crop is not a grayscale image", elapsed())
                 } else {
                     val read = try {
-                        GiftCountWire.decode(native.readGiftCount(pixels, crop.width, crop.height), elapsed())
+                        GiftCountWire.decode(onWorker("readGiftCount", readLimit) { native.readGiftCount(pixels, crop.width, crop.height) }, elapsed())
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineGiftCount.unknown(EngineGiftUnknownReason.EngineError, describe(t), elapsed())
@@ -409,7 +468,7 @@ class RustSupportScoreEngine(
                     EngineBond.unknown(EngineBondUnknownReason.EngineError, "the bond crop is not a grayscale image", elapsed())
                 } else {
                     val read = try {
-                        BondWire.decode(native.readBond(pixels, kind.code, crop.width, crop.height), kind, elapsed())
+                        BondWire.decode(onWorker("readBond", readLimit) { native.readBond(pixels, kind.code, crop.width, crop.height) }, kind, elapsed())
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineBond.unknown(EngineBondUnknownReason.EngineError, describe(t), elapsed())
@@ -441,7 +500,7 @@ class RustSupportScoreEngine(
                     EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, "the weekly crop is not a grayscale image", elapsed())
                 } else {
                     val read = try {
-                        WeeklyWire.decode(native.readWeekly(pixels, kind.code, crop.width, crop.height), kind, elapsed())
+                        WeeklyWire.decode(onWorker("readWeekly", readLimit) { native.readWeekly(pixels, kind.code, crop.width, crop.height) }, kind, elapsed())
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, describe(t), elapsed())
@@ -490,6 +549,7 @@ class RustSupportScoreEngine(
     }
 
     private fun finishClose() {
+        // An abandoned instance is Failed, never Loaded, so a close never waits on its stuck call.
         if (state == State.Loaded) {
             try {
                 unload()
@@ -499,6 +559,7 @@ class RustSupportScoreEngine(
             }
         }
         state = State.Closed
+        worker?.shutdown()
     }
 
     /** Never throws except for [rethrowIfFatal]'s errors. Called with the lock held. */
@@ -519,6 +580,9 @@ class RustSupportScoreEngine(
      * rest of the run does not keep it in memory and [close] has nothing left to unload.
      */
     private fun endAfterEngineError(detail: String?) {
+        // A read past its deadline answers an engine error too; [abandon] has already ended the engine, and an unload
+        // would wait on the stuck call's Rust lock.
+        if (abandoned) return
         Timber.w("Rust support-score engine error in a read; the engine is not used again in this run: %s", detail)
         try {
             unload()
@@ -527,6 +591,59 @@ class RustSupportScoreEngine(
             // Rust's unload dropped the Korean recogniser with the engine.
             if (korean == KoreanState.Loaded) korean = KoreanState.NotLoaded
         }
+    }
+
+    /**
+     * Runs one native load or read on [worker] and waits for its answer for at most [limit]. A throw of the call is
+     * thrown here; past the deadline the instance is abandoned and [CallTimedOut] is thrown. Called with the lock held.
+     */
+    private fun <T> onWorker(call: String, limit: Duration, body: () -> T): T {
+        val task = NativeCall(call, id, body)
+        worker().execute(task)
+        val deadline = System.nanoTime() + limit.inWholeNanoseconds
+        var interrupted = false
+        try {
+            while (true) {
+                try {
+                    // nanoTime may wrap, so only the difference is used.
+                    return task.get(maxOf(0L, deadline - System.nanoTime()), TimeUnit.NANOSECONDS)
+                } catch (e: InterruptedException) {
+                    // Nothing in a run interrupts this thread, and giving up on a healthy call would abandon the engine:
+                    // the wait goes on, and the flag is set again at the end.
+                    interrupted = true
+                } catch (e: TimeoutException) {
+                    // The cancel decides atomically: it fails only if the call answered in the meantime, and then the
+                    // next get returns that answer as a normal one.
+                    if (task.cancel(false)) throw abandon(call, limit)
+                } catch (e: ExecutionException) {
+                    throw e.cause ?: e
+                }
+            }
+        } finally {
+            if (interrupted) Thread.currentThread().interrupt()
+        }
+    }
+
+    private fun worker(): ThreadPoolExecutor = worker ?: ThreadPoolExecutor(
+        1, 1, WORKER_IDLE_SECONDS, TimeUnit.SECONDS, LinkedBlockingQueue(),
+    ) { runnable -> Thread(runnable, "fga-engine-$id").apply { isDaemon = true } }
+        .apply { allowCoreThreadTimeOut(true) }
+        .also { worker = it }
+
+    /**
+     * Ends the instance after [call] passed its deadline: no native call is made again, the engine and the Korean
+     * recogniser are Failed with the timeout reason, and the process remembers it for the next run's slot wait. The
+     * worker is shut down, so its thread ends when the stuck call returns. Called with the lock held.
+     */
+    private fun abandon(call: String, limit: Duration): CallTimedOut {
+        val why = timedOut(call, limit)
+        abandoned = true
+        abandonedCalls.any = true
+        state = State.Failed(why)
+        korean = KoreanState.Failed(why)
+        worker?.shutdown()
+        Timber.w("Rust support-score engine: %s did not answer within %s; the engine makes no further call", call, limit)
+        return CallTimedOut(why)
     }
 
     /**
@@ -567,7 +684,7 @@ class RustSupportScoreEngine(
         // The copy takes long enough for the run to end or stop meanwhile; then nothing is loaded.
         if (closeRequested) return CLOSED
         if (stopRequested()) return KOREAN_STOPPED
-        val answer = native.loadKorean(model.path)
+        val answer = onWorker("loadKorean", loadLimit) { native.loadKorean(model.path) }
         return if (answer.startsWith("OK: ")) null else "Korean model load failed: $answer"
     }
 
@@ -613,12 +730,12 @@ class RustSupportScoreEngine(
             if (stopRequested()) return STOPPED
             val slot = native.isLoaded()
             if (slot != ScoreWire.CODE_YES && slot != ScoreWire.CODE_BUSY) {
-                val answer = native.load(model.path)
+                val answer = onWorker("load", loadLimit) { native.load(model.path) }
                 if (answer.startsWith("OK: ")) return null
                 if (answer != ScoreWire.ALREADY_LOADED_REPLY) return "model load failed: $answer"
             }
             // nanoTime may wrap, so only the difference is compared.
-            if (System.nanoTime() - deadline >= 0) return SLOT_BUSY
+            if (System.nanoTime() - deadline >= 0) return if (abandonedCalls.any) SLOT_BUSY_AFTER_TIMEOUT else SLOT_BUSY
             try {
                 Thread.sleep(SLOT_POLL_MS)
             } catch (e: InterruptedException) {
@@ -629,11 +746,55 @@ class RustSupportScoreEngine(
         }
     }
 
+    /** A native call that passed its deadline; its message is the reason the engine gives from then on. */
+    private class CallTimedOut(val reason: String) : Exception(reason)
+
+    /**
+     * One native call on the worker. Its answer is dropped when the caller gave up on it (the cancel), and then the
+     * late return is logged; nothing else happens on it (see the class KDoc, "A late return").
+     */
+    private class NativeCall<T>(private val call: String, private val engine: Int, body: () -> T) : FutureTask<T>(Callable(body)) {
+        private val started = System.nanoTime()
+
+        override fun set(v: T) {
+            super.set(v)
+            logIfLate()
+        }
+
+        override fun setException(t: Throwable) {
+            super.setException(t)
+            logIfLate()
+        }
+
+        private fun logIfLate() {
+            if (isCancelled) {
+                Timber.w("Rust support-score engine %d: %s returned after %d ms, past its deadline; its answer is dropped",
+                    engine, call, (System.nanoTime() - started).nanoseconds.inWholeMilliseconds)
+            }
+        }
+    }
+
     companion object {
         const val ASSET_DIR = "ocr"
         const val PIN_ASSET = "$ASSET_DIR/ocr-model.properties"
         const val CLOSED = "the engine was closed at the end of the run"
         const val SLOT_BUSY = "an earlier run's engine was still loaded when the wait for it ended; this run has no engine"
+        const val RESTART = "FGA must be restarted before the engine can be used again"
+
+        /** [SLOT_BUSY] when this process abandoned a native call at its deadline (issue #673): the slot stays filled until a restart. */
+        const val SLOT_BUSY_AFTER_TIMEOUT = "$SLOT_BUSY; an engine of this process did not answer within its time limit, so $RESTART"
+
+        /** The deadline of each single read (owner, 2026-12-04): 25 times the slowest read measured on a device (398 ms). */
+        val READ_LIMIT: Duration = 10.seconds
+
+        /** The deadline of each model load, `load` and `loadKorean` (owner, 2026-12-04). */
+        val LOAD_LIMIT: Duration = 30.seconds
+
+        private const val WORKER_IDLE_SECONDS = 60L
+        private val ids = AtomicInteger()
+
+        /** Why the engine ends when [call] passed its deadline [limit]; every later answer of the engine carries it. */
+        fun timedOut(call: String, limit: Duration) = "the engine did not answer $call within $limit and is not used again; $RESTART"
         const val STOPPED = "the run was stopped before the engine loaded; nothing was loaded"
         const val SLOT_POLL_MS = 20L
         const val READ_FAILED = "the engine failed in a read and is not used again in this run: "
@@ -650,7 +811,7 @@ class RustSupportScoreEngine(
         private val GIFT_ENGINE_ERROR = EngineGiftField.Unknown(EngineGiftUnknownReason.EngineError)
         private val WEEKLY_ENGINE_ERROR = EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError)
 
-        private fun describe(t: Throwable) = "${t.javaClass.simpleName}: ${t.message}"
+        private fun describe(t: Throwable) = if (t is CallTimedOut) t.reason else "${t.javaClass.simpleName}: ${t.message}"
 
         @Suppress("DEPRECATION")
         private fun rethrowIfFatal(t: Throwable) {
@@ -690,5 +851,19 @@ class RustSupportScoreEngine(
             val pin = context.assets.open(KOREAN_PIN_ASSET).use { OcrModelPin.parse(it) }
             return OcrModelInstaller.install(pin, koreanModelDir(context)) { context.assets.open("$ASSET_DIR/${pin.file}") }
         }
+    }
+}
+
+/**
+ * Whether an engine of this process abandoned a native call at its deadline (issue #673). The call may still hold
+ * Rust's engine lock or its model, so a later run's slot wait that ends tells the user to restart FGA
+ * ([RustSupportScoreEngine.SLOT_BUSY_AFTER_TIMEOUT]). The app uses [process]; a test makes its own.
+ */
+class AbandonedCalls {
+    @Volatile var any: Boolean = false
+        internal set
+
+    companion object {
+        val process = AbandonedCalls()
     }
 }
