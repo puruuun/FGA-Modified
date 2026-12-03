@@ -64,7 +64,11 @@ class SupportRefreshTemplateReferenceTest {
         return gray
     }
 
-    /** Game area at 720p, as `FgoGameAreaManager` cuts it: wider than 18:9 is full-bleed, otherwise 16:9 centred. */
+    /**
+     * Game area at 720p for frames up to 21:9: wider than 18:9 is full-bleed, otherwise 16:9 centred. Frames wider
+     * than 21:9 would first lose their blue side borders in `FgoGameAreaManager`; none of these frames is that wide
+     * (the 2560x1080 MuMu captures are committed only as already-trimmed crops).
+     */
     private fun gameArea(file: String): Mat {
         val color = Imgcodecs.imread(RepoFiles.referenceImage(file).absolutePath)
         check(!color.empty()) { "cannot read $file" }
