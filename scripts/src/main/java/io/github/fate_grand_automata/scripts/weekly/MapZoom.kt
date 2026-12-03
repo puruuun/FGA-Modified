@@ -13,6 +13,9 @@ object MapZoom {
     const val CONFIRMATIONS = 2
     const val MAX_PINCHES = 6
 
+    /** A frame pair that shows a quest panel opening is not a zoom measurement: it counts as unmeasured. */
+    fun reading(scale: Double?, panelOpened: Boolean): Double? = if (panelOpened) null else scale
+
     fun atMinimum(scale: Double?) = scale != null && scale.isFinite() && abs(scale - 1.0) <= TOLERANCE
 
     /** [history] holds the measured frame-to-frame scale of each pinch so far, null when it could not be measured. */

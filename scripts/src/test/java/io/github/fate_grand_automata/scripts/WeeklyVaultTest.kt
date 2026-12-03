@@ -111,6 +111,59 @@ class WeeklyVaultTest {
         assertEquals(Retap.GiveUp, Retap.decide(RouteScreen.Home, onMap = false))
     }
 
+    @Test fun `the re-tap decision reads one frame, and judges the map evidence on the screen of that frame`() {
+        var frames = 0
+        // A panel that opens after the first look would give Map first and List second; one frame never sees the second.
+        val sequence = listOf(RouteScreen.Map, RouteScreen.List)
+        val judged = mutableListOf<RouteScreen>()
+        val decision = Retap.decideInFrame({ sequence[frames++] }) { screen -> judged += screen; screen == RouteScreen.Map }
+        assertEquals(1, frames)
+        assertEquals(listOf(RouteScreen.Map), judged)
+        assertEquals(Retap.Tap, decision)
+        assertEquals(Retap.Opened, Retap.decideInFrame({ RouteScreen.List }) { false })
+        assertEquals(Retap.GiveUp, Retap.decideInFrame({ RouteScreen.Home }) { false })
+    }
+
+    @Test fun `a quest panel that is still shown when the route gives up is closed, and nothing else is tapped`() {
+        var closed = 0
+        assertTrue(WeeklyLatePanel.leave({ RouteScreen.List }) { closed++ })
+        assertEquals(1, closed)
+        for (screen in listOf(RouteScreen.Map, RouteScreen.Unknown, RouteScreen.Home)) {
+            assertFalse(WeeklyLatePanel.leave({ screen }) { closed++ })
+        }
+        assertEquals(1, closed)
+    }
+
+    @Test fun `a panel shown where the chapter list could be is closed only with its emblems, and a pinch that opened one is unmeasured`() {
+        var closed = 0
+        assertTrue(WeeklyLatePanel.leaveShown({ RouteScreen.List }, { true }) { closed++ })
+        assertFalse(WeeklyLatePanel.leaveShown({ RouteScreen.List }, { false }) { closed++ })
+        assertFalse(WeeklyLatePanel.leaveShown({ RouteScreen.Map }, { true }) { closed++ })
+        assertEquals(1, closed)
+        assertEquals(null, MapZoom.reading(1.0, panelOpened = true))
+        assertEquals(0.5, MapZoom.reading(0.5, panelOpened = false))
+        // Two readings at the minimum confirm the zoom only when neither is the frame of an opened panel.
+        assertFalse(MapZoom.confirmed(listOf(0.5, MapZoom.reading(1.0, panelOpened = true))))
+        assertTrue(MapZoom.confirmed(listOf(0.5, 1.0, 1.0)))
+    }
+
+    @Test fun `the map is asked for again only after a panel was closed, and the panel is closed only when there was no map evidence`() {
+        var closes = 0
+        var onMap = false
+        // Evidence at once: nothing is closed.
+        assertTrue(WeeklyLatePanel.mapOrClosePanel({ true }) { closes++; true })
+        assertEquals(0, closes)
+        // No evidence, a panel closed, evidence after it.
+        assertTrue(WeeklyLatePanel.mapOrClosePanel({ onMap }) { closes++; onMap = true; true })
+        assertEquals(1, closes)
+        // No evidence and no panel to close: no second ask is answered by luck.
+        onMap = false
+        assertFalse(WeeklyLatePanel.mapOrClosePanel({ onMap }) { closes++; false })
+        // A panel closed but still no evidence (another screen under it): not the map.
+        assertFalse(WeeklyLatePanel.mapOrClosePanel({ false }) { closes++; true })
+        assertEquals(3, closes)
+    }
+
     @Test fun `an unmoved view of the map is the map, and a frame with no consistent correspondences is not`() {
         fun fit(originX: Double, originY: Double, inliers: Int = 400) =
             io.github.fate_grand_automata.scripts.weekly.MapFit(0.9, 1.0, 1.0, originX, originY, inliers, 0.4, 900.0, 250.0)
