@@ -43,5 +43,26 @@
     "resampling": "LANCZOS",
     "file": "docs/reference-images/Kr/weekly-route/38.webp",
     "sha256": "8a00f7af15b6ddab57d78e864e0bca51f6c63dcd09baf4053a06ec2f1266dea7"
+  },
+  {
+    "source": "build/orchestration/rust/mumu1204/1796310198808/abort-35992816211324.png (local MuMu KR run abort frame, 1680x720 game area at 720p)",
+    "file": "docs/reference-images/Kr/weekly-route/mumu-map-back-topleft.png",
+    "sha256": "73c9a78f486eee18942d9eef50168d5874992af41ed641e787488b311b6553c2",
+    "crop720": [
+      90,
+      15,
+      190,
+      70
+    ]
+  },
+  {
+    "source": "build/orchestration/rust/tablet1203/weekly-engine/242-KrName.png (tablet engine crop, ink crop)",
+    "file": "docs/reference-images/Kr/weekly-route/tablet-93000703-name.png",
+    "sha256": "0850e260a39275264f9dee7f01fbab751cbf1804ac9b9d514f810452dc8d7517"
+  },
+  {
+    "source": "build/orchestration/rust/tablet1203/weekly-engine/240-KrSpot.png (tablet engine crop, ink crop)",
+    "file": "docs/reference-images/Kr/weekly-route/tablet-93000703-ribbon.png",
+    "sha256": "d8f0cfd63e2fb9ca224add834b2fab5e26747e399105c72e13f2e22b93121f7c"
   }
 ]

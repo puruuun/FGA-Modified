@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.qa.suites
 import io.github.fate_grand_automata.qa.FixtureApi
 import io.github.fate_grand_automata.scripts.locations.QuestPanelLocations
 import io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations
+import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
 import io.github.fate_grand_automata.scripts.modules.PanelVerdict
 import io.github.fate_grand_automata.scripts.modules.QuestPanelMatch
 import io.github.fate_grand_automata.scripts.modules.QuestPanelReader
@@ -141,6 +142,41 @@ internal fun FixtureApi.verifyWeeklyEngineSpot(names: List<String>, warSpots: Li
             actual.put("match", by != null).put("by", by ?: "mismatch").put("found", panels.length() > 0).put("panels", panels)
         }
         actual.put("engineCase", finishEngine(engineCase, null, answered, report))
+    } finally {
+        engineCase.close()
+    }
+}
+
+/**
+ * `engineText`: one name or ribbon crop, as the reader sends it to the engine (the ink crop), through the engine and the
+ * catalogue rule of [QuestPanelReader]. `crop` is `name` (catalogue: the `names:` import of the server) or `spot`
+ * (catalogue: the case's `spotNames`, the quest's chapter). The accepted entry goes into [actual] as `entry` (`none`
+ * for a refusal). The crop holds a quest name or a spot name only, never account data (issue #836).
+ */
+internal fun FixtureApi.verifyWeeklyEngineText(actual: JSONObject) {
+    val engineCase = WeeklyEngineCase(this)
+    try {
+        val engine = engineCase.engine
+        if (engine == null) {
+            actual.put("skipped", WeeklyEngineCase.NOT_IN_BUILD)
+            return
+        }
+        val kr = case.optString("server") == "Kr"
+        val isName = case.getString("crop") == "name"
+        val kind = if (isName) (if (kr) WeeklyCrop.KrName else WeeklyCrop.Name) else (if (kr) WeeklyCrop.KrSpot else WeeklyCrop.Spot)
+        val catalogue = if (isName) {
+            val lexicon = JSONArray(fixtureText(imports.getJSONArray("names:${if (kr) "KR" else "JP"}").getString(0)))
+            (0 until lexicon.length()).map { lexicon.getString(it) }
+        } else case.getJSONArray("spotNames").let { list -> (0 until list.length()).map { list.getString(it) } }
+        val variants = if (kr) QuestPanelMatch.KR_ENGINE_VARIANTS else QuestPanelMatch.ENGINE_VARIANTS
+        val normalize: (String) -> String = if (isName) QuestPanelMatch::normalizedName else QuestPanelMatch::normalizedSpot
+        val read = fixturePattern(case.getString("file")).use { engine.readWeekly(it, kind) }
+        val text = read.takeIf { it.field == EngineWeeklyField.Text }
+        val match = text?.let {
+            QuestPanelMatch.engineCatalogueMatch(it.text, it.confidence, it.charConfidences, it.charCandidates, catalogue, normalize, variants)
+        }
+        actual.put("entry", match?.entry ?: "none").put("rule", match?.rule?.label ?: "none").put("text", text?.text ?: "none")
+        actual.put("engineCase", finishEngine(engineCase, null, listOf(match != null), JSONObject()))
     } finally {
         engineCase.close()
     }

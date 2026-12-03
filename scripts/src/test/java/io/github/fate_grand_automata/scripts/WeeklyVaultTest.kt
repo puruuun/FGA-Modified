@@ -92,6 +92,29 @@ class WeeklyVaultTest {
         assertFalse(VaultColor(44.0, 0.799).yellow)
     }
 
+    @Test fun `the panel is closed when the top-left button is not its close button and no emblem is shown`() {
+        // MuMu 21:9 abort frame (issue #836): the map's top-left button reads 돌아가기, so the screen is Unknown.
+        assertEquals(RouteScreen.Unknown, WeeklyRouteScreens.classify(0.586, 0.372, 0.580))
+        assertTrue(WeeklyRouteScreens.panelClosed(RouteScreen.Unknown, 0))
+        assertTrue(WeeklyRouteScreens.panelClosed(RouteScreen.Map, 0))
+        // The close button, or an emblem, is a panel (or a chapter list): never closed.
+        assertFalse(WeeklyRouteScreens.panelClosed(RouteScreen.List, 0))
+        assertFalse(WeeklyRouteScreens.panelClosed(RouteScreen.Unknown, 1))
+        assertFalse(WeeklyRouteScreens.panelClosed(RouteScreen.Map, 2))
+    }
+
+    @Test fun `an unmoved view of the map is the map, and a frame with no consistent correspondences is not`() {
+        fun fit(originX: Double, originY: Double, inliers: Int = 400) =
+            io.github.fate_grand_automata.scripts.weekly.MapFit(0.9, 1.0, 1.0, originX, originY, inliers, 0.4, 900.0, 250.0)
+        assertTrue(MapLocalizer.sameView(fit(0.3, -0.4)))
+        assertTrue(MapLocalizer.sameView(fit(2.0, 2.0)))
+        assertFalse(MapLocalizer.sameView(fit(0.0, 3.0)))
+        assertFalse(MapLocalizer.sameView(fit(-2.5, 0.0)))
+        // Another screen gives no fit at all (19 of 2,900 correspondences, none near the identity, on the real list frame).
+        assertFalse(MapLocalizer.sameView(null))
+        assertNull(MapLocalizer.fit(List(17) { io.github.lib_automata.ImageFeatureMatch(it * 40.0, it * 10.0, it * 40.0, it * 10.0) }))
+    }
+
     @Test fun `only top-left scores classify Home Map List and ambiguous frames stay unknown`() {
         assertEquals(RouteScreen.Home, WeeklyRouteScreens.classify(0.95, 0.2, 0.3))
         assertEquals(RouteScreen.Map, WeeklyRouteScreens.classify(0.2, 0.95, 0.3))

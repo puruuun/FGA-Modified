@@ -298,10 +298,10 @@ object QuestPanelMatch {
         return band.crop(bounds)
     }
 
-    /** An engine name or spot text that spells a catalogue entry counts from this text confidence. */
+    /** An engine name or spot text that spells a catalogue entry counts from this confidence over its compared characters ([comparedConfidence]). */
     const val ENGINE_EXACT_MIN_CONFIDENCE = 0.80f
 
-    /** An engine text one edit from a catalogue entry counts from this text confidence (see [engineCatalogueMatch]). */
+    /** An engine text one edit from a catalogue entry counts from this confidence over its compared characters (see [engineCatalogueMatch]). */
     const val ENGINE_EDIT_MIN_CONFIDENCE = 0.90f
 
     /** Entries at most this many edits apart are neighbours: the characters that tell them apart are weighed. */
@@ -381,6 +381,17 @@ object QuestPanelMatch {
         }
         return pieces.takeIf { it.map { p -> p.char }.joinToString("") == engineFold(normalize(text), variants) }
     }
+
+    /**
+     * The confidence the text floors ([ENGINE_EXACT_MIN_CONFIDENCE], [ENGINE_EDIT_MIN_CONFIDENCE]) see: the mean of the
+     * confidences of the characters that survive the comparison's normalization (blanks, and the ribbon glyphs
+     * `normalizedSpot` trims, are not compared), not the engine's whole-text confidence, which also counts them (issue
+     * #836: 마수의 둥지 read 0.897 in all, 0.902 over its compared characters). A dash fold maps a character onto another
+     * one and keeps it. Without [pieces] (the confidences do not line up with the text, or one code point does not
+     * normalize on its own) the whole-text [confidence] stays.
+     */
+    private fun comparedConfidence(pieces: List<Piece>?, confidence: Float): Float =
+        if (pieces.isNullOrEmpty()) confidence else (pieces.sumOf { it.confidence.toDouble() } / pieces.size).toFloat()
 
     /**
      * For each position of [entry] that some optimal alignment to [other] (by edit distance) substitutes or deletes,
@@ -527,7 +538,7 @@ object QuestPanelMatch {
      * rule that took it, or null. It is one read, so no second reading can confirm it: the margins below decide. Both
      * sides are compared after [engineFold] with [variants] ([ENGINE_VARIANTS] for JP,
      * [KR_ENGINE_VARIANTS] for KR).
-     * - The text spells an entry: that entry, at text confidence [ENGINE_EXACT_MIN_CONFIDENCE] or more, when it holds
+     * - The text spells an entry: that entry, at confidence [ENGINE_EXACT_MIN_CONFIDENCE] over the compared characters or more, when it holds
      *   against every neighbour of at most [ENGINE_NEIGHBOUR_EDITS] edits (issue #803). At each position that tells
      *   it from one ([separatingRivals]) its own probability, with the candidates that are the same character after
      *   the fold added, is at least [ENGINE_SEPARATING_MIN_OWN], and the rival probability there
@@ -559,13 +570,14 @@ object QuestPanelMatch {
         val entries = catalogue.map(normalize).filter { it.isNotEmpty() }.distinct().groupBy { engineFold(it, variants) }
         val keys = entries.keys.toList()
         val spelled = entries[read]
+        val pieces = normalizedPieces(text, charConfidences, charCandidates, normalize, variants)
+        val compared = comparedConfidence(pieces, confidence)
         if (spelled != null) {
-            if (spelled.size != 1 || !(confidence >= ENGINE_EXACT_MIN_CONFIDENCE)) return null
+            if (spelled.size != 1 || !(compared >= ENGINE_EXACT_MIN_CONFIDENCE)) return null
             val neighbours = keys.filter { it != read && fullEditDistance(read, it) <= ENGINE_NEIGHBOUR_EDITS }
             val rivals = mutableMapOf<Int, MutableSet<Char?>>()
             for (neighbour in neighbours) for ((i, chars) in separatingRivals(read, neighbour)) rivals.getOrPut(i) { mutableSetOf() } += chars
             if (rivals.isEmpty()) return EngineCatalogueMatch(spelled.single(), EngineRule.Exact)
-            val pieces = normalizedPieces(text, charConfidences, charCandidates, normalize, variants)
             if (pieces == null || pieces.size != read.length) return null
             val own = HashMap<Int, Double>()
             val rival = HashMap<Int, Double>()
@@ -588,7 +600,7 @@ object QuestPanelMatch {
             }
             return EngineCatalogueMatch(spelled.single(), EngineRule.ExactSeparated)
         }
-        if (!(confidence >= ENGINE_EDIT_MIN_CONFIDENCE)) return null
+        if (!(compared >= ENGINE_EDIT_MIN_CONFIDENCE)) return null
         val ranked = keys.map { it to fullEditDistance(read, it) }.sortedBy { it.second }
         val best = ranked.firstOrNull() ?: return null
         val entry = entries[best.first]?.singleOrNull() ?: return null
