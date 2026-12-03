@@ -64,5 +64,10 @@
     "source": "build/orchestration/rust/tablet1203/weekly-engine/240-KrSpot.png (tablet engine crop, ink crop)",
     "file": "docs/reference-images/Kr/weekly-route/tablet-93000703-ribbon.png",
     "sha256": "d8f0cfd63e2fb9ca224add834b2fab5e26747e399105c72e13f2e22b93121f7c"
+  },
+  {
+    "source": "build/orchestration/rust/mumu1204b/weekly-engine/367-KrName.png (MuMu KR engine crop, ink crop)",
+    "file": "docs/reference-images/Kr/weekly-route/mumu-93020309-name.png",
+    "sha256": "11371a7436ec1cfc181f9201963543d4e69aa9a9763b5561bff9c28217ad39ab"
   }
 ]

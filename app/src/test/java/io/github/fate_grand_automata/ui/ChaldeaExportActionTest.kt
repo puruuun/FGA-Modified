@@ -56,7 +56,7 @@ class ChaldeaExportActionTest {
         compose.onNodeWithText("저장했습니다. Chaldea에서 이 파일을 선택하세요",substring=true).assertExists()
         compose.onNodeWithText("sample.json",substring=true).assertExists()
         compose.onNodeWithText("FGA/capture/sample.json",substring=true).assertExists()
-        compose.onNodeWithText("HTTPS 스니핑",substring=true).assertExists()
+        compose.onNodeWithText("이외의 불러오는 방법 → Https 스나이핑 → 소스 파일 가져오기",substring=true).assertExists()
         compose.onNodeWithText("Chaldea로 이동").assertExists()
         assertNull(shadowOf(context as android.app.Application).nextStartedActivity)
         assertEquals(0,ShadowToast.shownToastCount())

@@ -111,7 +111,7 @@ internal class FakeWeeklyEngine(
 
         /**
          * As Rust refuses an AP: no text is blank (text confidence 0); a crop of another size is not read (no
-         * confidence); a low confidence is a text below the 0.90 floor; a format or range refusal comes after that floor.
+         * confidence); a low confidence is a text below the 0.80 floor; a format or range refusal comes after that floor.
          */
         fun refused(reason: EngineWeeklyUnknownReason, text: String = ""): EngineWeekly {
             val confidence = when {
@@ -317,7 +317,7 @@ class WeeklyEngineFirstTest {
         assertEquals("한계영역", kr("한계 영역", 0.99f, krCatalogue))
         // The measured 윅 to 웍 confusion is one edit from its name and three or more from every other.
         assertEquals("윅스아일랜드", kr("웍스 아일랜드", 0.98755f, krCatalogue))
-        assertNull(kr("웍스 아일랜드", 0.8999f, krCatalogue))
+        assertNull(kr("웍스 아일랜드", 0.7999f, krCatalogue))
         // The ribbon's outline marks are trimmed, and X-A against X-B needs the letter's own confidence.
         assertEquals("미확인좌표X-A", kr("<미확인좌표 X-A>", 0.95f, krSpots, normalize = QuestPanelMatch::normalizedSpot))
         val xa = FakeWeeklyEngine.candidatesOf("<미확인좌표 X-A>", List(11) { 0.99f }).toMutableList()
@@ -332,10 +332,14 @@ class WeeklyEngineFirstTest {
         val weakJura = listOf(jura[0], step('쥐' to 0.80f, '뛰' to 0.06f, '뒤' to 0.04f), jura[2])
         assertNull(kr("<쥐라", 0.9f, chapter, weakJura.map { it[0].probability }, QuestPanelMatch::normalizedSpot, weakJura))
         assertEquals("서쪽마을", kr("서쪽 마을", 0.99f, krSpots, normalize = QuestPanelMatch::normalizedSpot))
-        // No KR variant fold yet: a JP variant form is not an exact spelling on KR, so below the edit floor it maps onto
-        // nothing, where the JP fold takes it from the exact floor.
-        assertNull(kr("絕佳峡谷", 0.88f, listOf("絶佳峡谷", "赦免の城")))
-        assertEquals("絶佳峡谷", match("絕佳峡谷", 0.88f, listOf("絶佳峡谷", "赦免の城")))
+        // No KR variant fold yet: a JP variant form is not an exact spelling on KR, so it is one edit from its entry
+        // (the edit rule); the JP fold spells it exactly.
+        val variantCatalogue = listOf("絶佳峡谷", "赦免の城")
+        val variantChars = List(4) { 0.88f }
+        val variantSteps = FakeWeeklyEngine.candidatesOf("絕佳峡谷", variantChars)
+        assertEquals(QuestPanelMatch.EngineRule.Edit, QuestPanelMatch.engineCatalogueMatch("絕佳峡谷", 0.88f, variantChars,
+            variantSteps, variantCatalogue, QuestPanelMatch::normalizedName, QuestPanelMatch.KR_ENGINE_VARIANTS)?.rule)
+        assertEquals("絶佳峡谷", match("絕佳峡谷", 0.88f, variantCatalogue))
         assertEquals(emptyMap(), QuestPanelMatch.KR_ENGINE_VARIANTS)
     }
 
@@ -402,11 +406,37 @@ class WeeklyEngineFirstTest {
         return steps.map { it[0].probability } to steps
     }
 
+    /**
+     * The real MuMu KR read of the 93020309 name (1.8.3-beta.5, record 367-KrName): 전전긍긍 read as 전전긍금 twelve times at
+     * 0.827 over its four characters. The first 긍 is 0.527 against 금 at 0.457, the last 긍 is 0.782 against 긍 at 0.167.
+     */
+    private val jeonjeonChars = listOf(0.99962807f, 0.9993819f, 0.52737266f, 0.78155094f)
+    private val jeonjeonSteps = listOf(
+        listOf(EngineCandidate(51204, 0.99962807f), EngineCandidate(51200, 1.1063395E-4f), EngineCandidate(51652, 6.8525165E-5f)),
+        listOf(EngineCandidate(51204, 0.9993819f), EngineCandidate(51652, 1.5077612E-4f), EngineCandidate(51312, 9.469123E-5f)),
+        listOf(EngineCandidate(44557, 0.52737266f), EngineCandidate(44552, 0.45700052f), EngineCandidate(44277, 0.006670086f)),
+        listOf(EngineCandidate(44552, 0.78155094f), EngineCandidate(44557, 0.16718182f), EngineCandidate(44277, 0.045790836f)),
+    )
+
+    @Test fun `the edit floor 0 point 80 takes the real read that 0 point 90 refused, and keeps its other refusals`() {
+        val names = krCatalogue + "전전긍긍"
+        fun read(text: String, chars: List<Float>, catalogue: Collection<String> = names): QuestPanelMatch.EngineCatalogueMatch? =
+            QuestPanelMatch.engineCatalogueMatch(text, chars.average().toFloat(), chars, jeonjeonSteps, catalogue,
+                QuestPanelMatch::normalizedName, QuestPanelMatch.KR_ENGINE_VARIANTS)
+        assertEquals(QuestPanelMatch.EngineCatalogueMatch("전전긍긍", QuestPanelMatch.EngineRule.Edit), read("전전긍금", jeonjeonChars))
+        // Under the floor the same read is refused: the compared mean is 0.79 here.
+        assertNull(read("전전긍금", listOf(0.99962807f, 0.9993819f, 0.4f, 0.76f)))
+        // A second entry two edits from the read is a near neighbour: the one-edit rule does not choose between them.
+        assertNull(read("전전긍금", jeonjeonChars, names + "전진긍극"))
+        // An entry three edits away is not near.
+        assertEquals("전전긍긍", read("전전긍금", jeonjeonChars, names + "전진긍극해")?.entry)
+    }
+
     @Test fun `the catalogue rule takes an exact spelling or one clear edit, and nothing else`() {
         assertEquals("赦免の城", match("赦免の城", 0.80f, catalogue))
         assertNull(match("赦免の城", 0.7999f, catalogue))
-        assertEquals("テリトリー", match("テリトリ", 0.90f, catalogue))
-        assertNull(match("テリトリ", 0.8999f, catalogue))
+        assertEquals("テリトリー", match("テリトリ", 0.80f, catalogue))
+        assertNull(match("テリトリ", 0.7999f, catalogue))
         assertNull(match("テリト", 0.99f, catalogue))
         assertEquals("花の都", match("花の", 0.99f, catalogue))
         assertNull(match("赦免の城", Float.NaN, catalogue))
@@ -433,8 +463,8 @@ class WeeklyEngineFirstTest {
             listOf(0.5f, 0.9f, 0.9f, 0.9f, 0.9f, 0.5f)))
         assertNull(match("<赦免の城>", 0.85f, catalogue, QuestPanelMatch::normalizedSpot,
             listOf(0.99f, 0.78f, 0.78f, 0.78f, 0.78f, 0.99f)))
-        // The edit floor (0.90) reads the same base: 0.88 over the characters that stay, with a blank at 0.99 around them.
-        assertNull(match("テリトリ ", 0.91f, catalogue, chars = listOf(0.88f, 0.88f, 0.88f, 0.88f, 0.99f)))
+        // The edit floor (0.80) reads the same base: 0.78 over the characters that stay, with a blank at 0.99 around them.
+        assertNull(match("テリトリ ", 0.91f, catalogue, chars = listOf(0.78f, 0.78f, 0.78f, 0.78f, 0.99f)))
         assertEquals("テリトリー", match("テリトリ ", 0.85f, catalogue, chars = listOf(0.92f, 0.92f, 0.92f, 0.92f, 0.1f)))
         // A dash fold maps the character onto another one; it does not drop it from the mean (0.742 with it, 0.82 without).
         assertNull(match("未確認座標Ｘ－Ａ", 0.80f, listOf("未確認座標X-A", "庵"), QuestPanelMatch::normalizedSpot,
