@@ -32,7 +32,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.opencv.android.OpenCVLoader
 
-/** Manual Android tests using the production readers, selectors, ImageLoader and OCR.
+/** Manual Android tests using the production readers, selectors and ImageLoader.
  * Live reader cases can only tap the skill-display switch. An explicit inputText
  * fixture can paste Unicode into a focused field for manual name-search tests.
  * The 16:9 capture/coordinate adapter is test code; no test controls ship in the app.

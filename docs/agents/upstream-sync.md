@@ -61,6 +61,7 @@ unless the table says otherwise.
 
 ## Keeping future syncs cheap
 
+- The fork has no Tesseract (issue #811). An upstream change that adds or uses it (the library, tessdata, an OCR service or `detectText`) is not merged as is: port it to the engine or leave it out, and ask the owner.
 - Put fork features in new files or packages and keep edits to upstream files to the minimal
   hook.
 - Do not reformat or reorder upstream code you are not changing.

@@ -43,7 +43,10 @@ class AutomataApplication : Application() {
         CaptureController.ensureProxy(this)
         io.github.fate_grand_automata.capture.SupportListFilterController.init(this, prefsCore)
 
-        CoroutineScope(Dispatchers.IO).launch { deleteLegacyEventCache(File(filesDir, "capture/names")) }
+        CoroutineScope(Dispatchers.IO).launch {
+            deleteLegacyEventCache(File(filesDir, "capture/names"))
+            deleteLegacyTessdata(File(filesDir, "tessdata"))
+        }
     }
 
     private fun initLogging() {

@@ -31,7 +31,7 @@ def refused(entries, allow=()):
 
 class RuleTest(unittest.TestCase):
     def test_each_model_pattern_is_refused(self):
-        for ext in ('onnx', 'ort', 'tflite', 'pt', 'pth', 'safetensors', 'pb',
+        for ext in ('onnx', 'ort', 'tflite', 'pt', 'pth', 'safetensors', 'pb', 'traineddata',
                     'pcap', 'pcapng', 'har'):
             path = 'some/dir/file.' + ext
             self.assertEqual(refused([(path, 10)]), [path], ext)

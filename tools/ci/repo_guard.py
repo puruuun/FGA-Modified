@@ -28,6 +28,7 @@ MODEL_EXTENSIONS = {
     '.pth': 'PyTorch model',
     '.safetensors': 'model weights',
     '.pb': 'TensorFlow protobuf model',
+    '.traineddata': 'Tesseract language data',
     '.pcap': 'packet capture (may hold account traffic)',
     '.pcapng': 'packet capture (may hold account traffic)',
     '.har': 'HTTP archive (may hold account traffic)',
