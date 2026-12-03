@@ -73,3 +73,13 @@ jobs:
           :prefs:testCiUnitTest --tests '*ExecutionProfileCoreTest'
           :scripts:test --tests '*SupportSelectionTest'
           :libautomata:test
+      - name: Resolve what Build CI APK needs
+        # Issue #769: "Build CI APK" (:app:assembleCi) resolves two things the unit tests never do, and a pull
+        # request job that finds them missing downloads them from Maven Central, where a 429 failed the job.
+        # Measured with a fresh Gradle home, the test commands above and then `assembleCi --offline`:
+        # :app:produceCiComposeMapping resolves org.jetbrains.kotlin:compose-group-mapping, and
+        # :app:lintVitalAnalyzeCi resolves the lint tool jars and the lint-check classpath (the -desktop
+        # artifacts of the Compose BOM). Both run after the test task above has compiled the ci variant, so they
+        # cost about two minutes; with them a local `assembleCi --offline` passed, so a full assembleCi (R8, packaging,
+        # signing) is not needed. test_ci_workflows.py fails when either task is dropped.
+        run: ./gradlew :app:produceCiComposeMapping :app:lintVitalAnalyzeCi

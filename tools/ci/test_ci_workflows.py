@@ -197,7 +197,7 @@ class EnginePathsTest(unittest.TestCase):
 
     def test_filter_is_code_classification(self):
         self.assertEqual(self.filters(),
-                         ['**'] + ['!' + p for p in g.DOC_PATTERNS] + list(g.NATIVE_PATTERNS))
+                         ['**'] + ['!' + p for p in g.DOC_PATTERNS] + list(g.CODE_PATTERNS) + list(g.NATIVE_PATTERNS))
 
     def test_filter_agrees_with_classify_on_every_tracked_file_and_samples(self):
         r = subprocess.run(['git', 'ls-files', '-z'], cwd=REPO, capture_output=True)
@@ -206,7 +206,8 @@ class EnginePathsTest(unittest.TestCase):
         self.assertGreater(len(paths), 100)
         paths += ['README.md', 'docs/a.md', 'native/AGENTS.md', 'native/README.md', 'sub/AGENTS.md',
                   'app/src/A.kt', '.github/workflows/engine-apk.yml', '.gitattributes', 'wiki/x/y.png',
-                  'app/README.md', 'LICENSE', 'LICENSE.txt']
+                  'app/README.md', 'LICENSE', 'LICENSE.txt', 'docs/reference-images/Jp/x.png',
+                  'docs/reference-images/cases/a.json', 'docs/qa/x.md']
         patterns = self.filters()
         for path in paths:
             self.assertEqual(github_paths_match(patterns, path), g.needs_build([path]), path)
@@ -564,6 +565,18 @@ class MainCiGradleCacheTest(unittest.TestCase):
                      for f in fs if f == cls + '.kt']
             self.assertTrue(found, 'test class %s of %s does not exist' % (cls, module))
         self.assertNotIn('assembleCi', self.job)
+
+    def test_it_also_resolves_what_build_ci_apk_needs(self):
+        # Issue #769: the unit-test tasks never resolve compose-group-mapping (produceCiComposeMapping) or the lint
+        # tool and lint-check classpaths (lintVitalAnalyzeCi), so a pull request's "Build CI APK" downloaded them.
+        runs = re.findall(r'(?m)^\s+run: (\./gradlew [^\n]+)$', self.job)
+        self.assertEqual(len(runs), 1)
+        words = runs[0].split()
+        self.assertEqual(words[0], './gradlew')
+        self.assertEqual(words[1:], [':app:produceCiComposeMapping', ':app:lintVitalAnalyzeCi'])
+        # It is a step of the same job, after the test step that compiles the ci variant, and no retry wraps it.
+        self.assertLess(self.job.index('Resolve what the unit tests need'), self.job.index('Resolve what Build CI APK needs'))
+        self.assertNotRegex(self.job, r'(?i)retry|continue-on-error|\|\||until ')
 
     def test_it_is_not_part_of_the_gate_and_main_ci_still_has_no_push_to_main(self):
         main = strip_comments(self.main_raw)
