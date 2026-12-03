@@ -164,6 +164,15 @@ class WeeklyVaultTest {
         assertEquals(3, closes)
     }
 
+    @Test fun `the map after a pinch that opened a panel is the same map at a zoom-out scale, with one scale on both axes`() {
+        assertTrue(MapZoom.sameMapAfterPanel(0.5, 0.5))
+        assertTrue(MapZoom.sameMapAfterPanel(1.0, 1.01))
+        assertFalse(MapZoom.sameMapAfterPanel(1.2, 1.2))
+        assertFalse(MapZoom.sameMapAfterPanel(0.2, 0.2))
+        assertFalse(MapZoom.sameMapAfterPanel(0.5, 0.6))
+        assertFalse(MapZoom.sameMapAfterPanel(null, 0.5))
+    }
+
     @Test fun `an unmoved view of the map is the map, and a frame with no consistent correspondences is not`() {
         fun fit(originX: Double, originY: Double, inliers: Int = 400) =
             io.github.fate_grand_automata.scripts.weekly.MapFit(0.9, 1.0, 1.0, originX, originY, inliers, 0.4, 900.0, 250.0)

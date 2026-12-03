@@ -16,6 +16,17 @@ object MapZoom {
     /** A frame pair that shows a quest panel opening is not a zoom measurement: it counts as unmeasured. */
     fun reading(scale: Double?, panelOpened: Boolean): Double? = if (panelOpened) null else scale
 
+    /**
+     * The zoom a pinch can leave behind relative to the reference frame, for [sameMapAfterPanel]: zooming out never enlarges
+     * (1.0 plus the same tolerance as [atMinimum]), and the lower end is the default fit range of MapLocalizer (0.35); the
+     * measured pinches on the JP tablet were 0.500 and 0.533, and a reference that missed one unmeasured pinch spans two.
+     */
+    val AFTER_PANEL_RANGE = 0.35..(1.0 + TOLERANCE)
+
+    /** The frame after a pinch that opened a panel is the same map at a new zoom: a fit with one scale on both axes in [AFTER_PANEL_RANGE]. */
+    fun sameMapAfterPanel(scaleX: Double?, scaleY: Double?): Boolean =
+        scaleX != null && scaleY != null && scaleX in AFTER_PANEL_RANGE && scaleY in AFTER_PANEL_RANGE && abs(scaleX / scaleY - 1) <= 0.05
+
     fun atMinimum(scale: Double?) = scale != null && scale.isFinite() && abs(scale - 1.0) <= TOLERANCE
 
     /** [history] holds the measured frame-to-frame scale of each pinch so far, null when it could not be measured. */

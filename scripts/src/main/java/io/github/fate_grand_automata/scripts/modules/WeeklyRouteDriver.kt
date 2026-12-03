@@ -374,16 +374,17 @@ class WeeklyRouteDriver @Inject constructor(
      * Issue #844: map evidence, or else the map under a quest panel that is shown: the panel is closed by its close button
      * (only on the list screen; with [needEmblems] only when its emblems show too, where the list could be the chapter list)
      * and the evidence is asked for again. On the Korean map, whose button reads 돌아가기, that evidence is the comparison with
-     * [mapReference]; closing a panel does not move the map, so the reference still holds.
+     * [mapReference]; closing a panel is assumed not to move the map (not confirmed on a device), so the reference is assumed to still hold.
      */
     private fun ensureMap(step: String, needEmblems: Boolean = false): Boolean =
         io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.mapOrClosePanel(::onMap) {
+            var closeResult: Boolean? = null
             val shown = if (needEmblems) {
-                io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leaveShown(::screen, { useSameSnapIn { reader.anchors().isNotEmpty() } }) { closePanel() }
+                io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leaveShown(::screen, { useSameSnapIn { reader.anchors().isNotEmpty() } }) { closeResult = closePanel() }
             } else {
                 io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leave(::screen) { closePanel() }
             }
-            if (shown) log("panel shown step=$step closed")
+            if (shown) log("panel shown step=$step close result=$closeResult")
             shown
         }
 
@@ -400,9 +401,35 @@ class WeeklyRouteDriver @Inject constructor(
         addedTuning.weekly.delay(1.seconds).wait()
         log("pinch after completed=$ok")
         if (!ok) return Pinch.Failed
-        val opened = io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leave(::screen) { closePanel() }
-        if (opened) log("pinch opened a quest panel")
+        var closeResult: Boolean? = null
+        val opened = io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leave(::screen) { closeResult = closePanel() }
+        if (opened) log("pinch opened a quest panel close result=$closeResult")
         return if (opened) Pinch.PanelOpened else Pinch.Done
+    }
+
+    /**
+     * After a pinch opened a quest panel and it was closed: the frame is the map when the top-left button is the 터미널 one,
+     * or when it fits [mapReference] (a frame that had map evidence when it was taken: the last [onMap] on the 터미널 button
+     * or the last refresh) at a zoom-out scale ([MapZoom.sameMapAfterPanel]) with the usual consistent correspondences, and no
+     * panel emblems show. [before] of the pinch is not the base: it may show a panel. The fit is then the evidence for the new
+     * reference; the pinch itself stays unmeasured.
+     */
+    private fun mapAfterPanel(): Boolean = useSameSnapIn {
+        when (screenInFrame()) {
+            RouteScreen.Map -> { rememberMap(); true }
+            RouteScreen.Unknown -> {
+                val reference = mapReference
+                if (reference == null || reader.anchors().isNotEmpty()) return@useSameSnapIn false.also { log("map after panel no reference or panel shown") }
+                loc.mapMotion.getPattern("map after panel").use { now ->
+                    val fit = MapLocalizer.fit(reference.featureMatches(now, Region(0, 0, now.width, now.height)), MapZoom.AFTER_PANEL_RANGE)
+                    log("map after panel inliers=${fit?.inliers} scaleX=${fit?.scaleX} scaleY=${fit?.scaleY}")
+                    val same = fit != null && MapZoom.sameMapAfterPanel(fit.scaleX, fit.scaleY)
+                    if (same) { mapReference?.close(); mapReference = now.copy() }
+                    same
+                }
+            }
+            else -> false
+        }
     }
 
     /** Scale between two frames of the map motion crop, or null when they cannot be fitted. */
@@ -421,12 +448,14 @@ class WeeklyRouteDriver @Inject constructor(
                 val pinch = pinchOut()
                 if (pinch == Pinch.Failed) return false
                 // The frame of a panel that was open (or being closed) is not trusted: the pinch counts as unmeasured and the loop goes on.
-                if (pinch == Pinch.PanelOpened && !onMap()) return false
+                if (pinch == Pinch.PanelOpened && !mapAfterPanel()) return false
                 loc.mapMotion.getPattern("map zoom after").use { after ->
                     val measured = frameScale(before, after)
                     // The zoom changed the view, so the reference of the Korean map (a 돌아가기 button, no 터미널) is stale. The
-                    // frame after a measured pinch is tied by the fit to the frame before it, which had map evidence: that chain
-                    // is the evidence for the new reference. An unmeasured pinch, or one that opened a panel, keeps the old one.
+                    // frame after a measured pinch is tied by the fit to the frame before it. That frame is not itself map
+                    // evidence (it is taken before the pinch, and may show a panel that ensureMap then closed), but the pinch
+                    // started only after ensureMap had the evidence, on the screen that frame was taken from. An unmeasured
+                    // pinch keeps the old reference; one that opened a panel goes through mapAfterPanel.
                     if (measured != null && pinch == Pinch.Done) {
                         mapReference?.close()
                         mapReference = after.copy()
@@ -743,7 +772,8 @@ class WeeklyRouteDriver @Inject constructor(
         if (!opened) {
             if (!tap) probeDiagnostic(quest.id)
             // Issue #844: a panel that opened after the last look must not stay open for the quests that follow.
-            if (io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leave(::screen) { closePanel() }) log("late panel closed quest=${quest.id}")
+            var lateClose: Boolean? = null
+            if (io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leave(::screen) { lateClose = closePanel() }) log("late panel quest=${quest.id} close result=$lateClose")
             return SpotOutcome.NotFound(problem, skipChapter = problem in setOf("map not recognized", "pinch failed"))
         }
         val matched = io.github.fate_grand_automata.scripts.weekly.WeeklyPanelFlow.run(
