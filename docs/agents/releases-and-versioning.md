@@ -73,8 +73,8 @@ published (unless the owner explicitly requests an immediate stable release):
      decision): build with `-Pfga.native=false`, check the staged file with `apk_check.py absent`
      instead, and say in the release note or the hand-over that this build has no Rust reader. It
      has no support score scan either: the scan needs the engine, so that build leaves it out.
-   - Install onto BlueStacks (`adb -s 127.0.0.1:5555 install -r ...`) and/or provide the APK path
-     to the owner for tablet testing.
+   - Install onto an app player that `adb devices -l` lists (`adb -s <serial> install -r ...`; see
+     `devices-and-safety.md`) and/or provide the APK path to the owner for tablet testing.
    - Do **not** publish beta APKs to GitHub Releases unless the owner explicitly asks.
 4. **Wait for owner verification before promoting to Stable**:
    - Only after the owner confirms the beta build (or explicitly asks to cut the stable release)

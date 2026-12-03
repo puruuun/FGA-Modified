@@ -4680,6 +4680,14 @@
       ]
     },
     {
+      "name": "Jp-tablet-11-tab-recommended-empty-append-check",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/support/support-11-tab-recommended-tablet-empty.webp",
+      "view": "Unknown",
+      "appendEmptyList": "EarlyRefresh",
+      "rows": []
+    },
+    {
       "name": "native-holdout-1920x1080-01-row-1",
       "server": "Jp",
       "frame": "crop",

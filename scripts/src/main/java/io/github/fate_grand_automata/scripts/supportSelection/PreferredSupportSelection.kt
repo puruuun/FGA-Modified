@@ -20,7 +20,8 @@ class PreferredSupportSelection @Inject constructor(
     private val appendSelection: AppendSkillSelection,
     private val scoreSelection: SupportScoreSelection,
     private val npSelection: SupportNpSelection,
-    private val noblePhantasmSelection: NoblePhantasmSelection
+    private val noblePhantasmSelection: NoblePhantasmSelection,
+    private val display: SupportSkillDisplay
 ) : SupportSelectionProvider, IFgoAutomataApi by api {
     private val servants = supportPrefs.preferredServants
     private val ces = supportPrefs.preferredCEs
@@ -72,6 +73,15 @@ class PreferredSupportSelection @Inject constructor(
     }
 
     private fun selectWithAppendSkills(screen: Int): SupportSelectionResult {
+        // An empty list has no skill labels, so its display reads Unknown. With any label, or with a card, the
+        // display is normalized first. The bounds are read in a snapshot of their own because the display read is
+        // not re-entrant.
+        if (display.read() == SupportSkillDisplay.View.Unknown) {
+            useSameSnapIn {
+                if (boundsFinder.all().isEmpty()) noCardResult() else null
+            }?.let { return it }
+        }
+
         appendSelection.ensureNormal()
         val bounds = useSameSnapIn {
             if (supportPrefs.friendsOnly && !friendChecker.isFriend()) null else boundsFinder.all()
@@ -87,6 +97,11 @@ class PreferredSupportSelection @Inject constructor(
         }
         return useSameSnapIn { readScrollBarState().resultWhenNoMatch() }
     }
+
+    // What select() returns without append checks when the frame holds no card.
+    private fun noCardResult(): SupportSelectionResult =
+        if (supportPrefs.friendsOnly && !friendChecker.isFriend()) SupportSelectionResult.Refresh
+        else readScrollBarState().resultWhenNoMatch()
 
     private fun readScrollBarState(): ScrollBarState {
         val topScrollbar = images[Images.SupportScrollBarTop] in locations.support.topScrollbarRegion

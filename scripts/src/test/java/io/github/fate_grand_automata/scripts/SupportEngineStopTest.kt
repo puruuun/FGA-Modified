@@ -137,7 +137,7 @@ class SupportEngineStopTest {
             val preferred = PreferredSupportSelection(
                 prefs, api, finder, mockk(relaxed = true), servantSelection, ces, mockk(relaxed = true), append,
                 SupportScoreSelection(api, prefs, EngineSupportScoreReader(api, engine)), SupportNpSelection(api, prefs, npReader),
-                noblePhantasms,
+                noblePhantasms, mockk(relaxed = true),
             )
             every { decider.decide(SupportSelectionModeEnum.Preferred) } returns preferred
             every { decider.decide(SupportSelectionModeEnum.First) } returns first

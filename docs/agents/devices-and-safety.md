@@ -6,22 +6,31 @@ in-game resources or a working emulator before.
 
 ## Devices
 
-- **BlueStacks** on the work PC runs FGO (KR and JP), logged in, with FGA installed. Its serial is
-  `127.0.0.1:5555`. If `adb devices` does not list it, the only allowed fix is
+Serials are not fixed: the same app player can show up under another serial after the adb server
+restarts (MuMu has been both `127.0.0.1:16416` and `emulator-5556`). Pick devices by what `adb
+devices -l` lists now, not by a serial written in a prompt or in this file.
+
+- **BlueStacks** on the work PC runs FGO (KR and JP), logged in, with FGA installed. Its usual serial
+  is `127.0.0.1:5555`, model `PIXEL_2_XL`. If no adb device is BlueStacks, the only allowed fix is
   `adb connect 127.0.0.1:5555`.
+- **MuMu Player 15** on the work PC: Android 15, model `SM_A528B`, rooted with KernelSU, FGO KR and
+  JP installed. Seen as `127.0.0.1:16416` or `emulator-5556`.
 - **`emulator-5554`** is not ours to use: never install to it, read from it or send it commands.
-- **MuMu Player 15** on the work PC: serial `127.0.0.1:16416`, Android 15, rooted with KernelSU,
-  FGO KR and JP installed.
-- **The owner's tablet** (Lenovo Legion Y700, 3040×1904, 16:10) is used only when the owner has
-  connected it and asks for it. Then installs, logs and read-only screencaps are allowed.
+- **The owner's tablet** (Lenovo Legion Y700, 3040×1904, 16:10, serial `HA29GCWH`) is used only
+  when the owner has connected it and asks for it. Then installs, logs and read-only screencaps are
+  allowed.
 
-### Choosing the device (owner decision, 2026-11-16)
+### Choosing the device (owner decisions, 2026-11-16 and 2026-12-03)
 
-For device QA and beta installs, pick by yourself any app player that `adb devices` already lists
-(BlueStacks, MuMu, …), as long as it meets what the check needs: capture features need Android 10+
-(API 29), the root capture mode needs root. Check `getprop ro.build.version.release` first. Ask the
-owner only when the check needs a device that is not connected, for example Android 15 or root while
-MuMu is off. Say in the report which device ran the check.
+For device QA and beta installs, pick by yourself any app player that `adb devices -l` already lists
+(BlueStacks, MuMu, …), except `emulator-5554` and the tablet, as long as it meets what the check
+needs: capture features need Android 10+ (API 29), the root capture mode needs root. Check `getprop
+ro.build.version.release` first. Ask the owner only when the check needs a device that is not
+connected, for example Android 15 or root while MuMu is off.
+
+Pass the serial you picked to every command (`adb -s`, `run.py --serial`), even when a prompt names
+another one. Say in the report, and in the message to any session that shares the device, which
+device ran the check: the serial as listed and the model.
 
 ## adb
 

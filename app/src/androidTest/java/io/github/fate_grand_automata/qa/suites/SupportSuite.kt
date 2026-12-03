@@ -58,6 +58,7 @@ private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject
     }
     val bounds = if (full) useSameSnapIn { SupportBoundsFinder(this).all() } else emptyList()
     if (full) result.put("bounds", JSONArray(bounds.map { it.region.y / 2.0 }))
+    if (case.has("appendEmptyList")) result.put("emptyList", verifyAppendEmptyList(bounds))
     val expected = case.getJSONArray("rows"); val rows = JSONArray()
     val scoreEvidence = JSONArray()
     val scoreDiagnostics = object : io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics {
@@ -243,4 +244,39 @@ private fun FixtureApi.verifySupportCe(): JSONObject {
         rows.put(JSONObject().put("y", y).put("grand", isGrand).put("checks", checks))
     }
     return JSONObject().put("view", "CESelection").put("rows", rows)
+}
+
+/**
+ * #818: an empty follower list under the append skill check must come back as the no-match result of the append-off
+ * path, with no stop and no tap. The recorder swallows taps so a tap shows up as a count, not as a gesture.
+ */
+private fun FixtureApi.verifyAppendEmptyList(bounds: List<SupportBounds>): JSONObject {
+    check(!live && !isCrop) { "Empty list QA requires a saved full frame" }
+    check(bounds.isEmpty()) { "Expected no card, found $bounds" }
+    val taps = mutableListOf<Location>()
+    val delegate: IFgoAutomataApi = this
+    val recorder = object : IFgoAutomataApi by delegate {
+        override fun Location.click(times: Int) { taps += this }
+    }
+    val skills = SupportSkillLevelReader(recorder)
+    val star = SupportSelectionStarChecker(recorder); val grand = SupportSelectionGrandChecker(recorder)
+    val base = supportPrefs()
+    // supportPrefs answers false to every other name, which a list-typed property cannot take.
+    val prefs = properties<ISupportPreferences> {
+        if (it in listOf("getPreferredCEs", "getFriendNames", "getPreferredNoblePhantasms")) emptyList<String>()
+        else ISupportPreferences::class.java.getMethod(it).invoke(base)
+    }
+    val display = SupportSkillDisplay(recorder)
+    val appendSelection = AppendSkillSelection(recorder, prefs, display, skills)
+    check(appendSelection.enabled) { "The append check must be on for this case" }
+    val selection = PreferredSupportSelection(prefs, recorder, SupportBoundsFinder(recorder),
+        SupportFriendChecker(recorder), ServantSelection(recorder, prefs, star, grand, skills), CESelection(recorder, prefs, star, grand),
+        // An empty list reads no score or NP level, so the readers need no engine.
+        FriendSelection(recorder), appendSelection, SupportScoreSelection(recorder, prefs, EngineSupportScoreReader(recorder, NoSupportScoreEngine)),
+        SupportNpSelection(recorder, prefs, SupportNpLevelReader(recorder)), NoblePhantasmSelection(recorder), display)
+    val actual = selection.select()
+    check(taps.isEmpty()) { "Taps on an empty list: $taps" }
+    val expected = case.getString("appendEmptyList")
+    check(actual::class.simpleName == expected) { "Empty list result $actual != $expected" }
+    return JSONObject().put("result", actual::class.simpleName).put("taps", taps.size)
 }
