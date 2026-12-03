@@ -24,13 +24,32 @@ class ClassifyTest(unittest.TestCase):
         self.doc('.github/copilot-instructions.md')
         self.doc('.gitignore')
         self.doc('README.md')
-        self.doc('LICENSE')
         self.doc('custom-game-area/a.json')
         self.doc('wiki/a/b.png')
         self.doc('docs/x.kt')
         self.doc('.claude/rules/x.md')
         self.doc('AGENTS.md')
         self.doc('sub/dir/AGENTS.md')
+
+    def test_files_that_tests_read_are_code(self):
+        self.code('docs/reference-images/Jp/x.png')
+        self.code('docs/reference-images/cases/skillLevelPanel.json')
+        self.code('docs/reference-images/x.md')
+
+    def test_license_is_code(self):
+        self.code('LICENSE')
+
+    def test_other_docs_folders_stay_documentation(self):
+        self.doc('docs/qa/x.md')
+        self.doc('docs/design/x.md')
+        self.doc('docs/agents/x.md')
+        self.doc('docs/releases/x.md')
+        self.doc('wiki/x.md')
+        self.doc('docs/reference-images-notes.md')
+
+    def test_reference_images_mixed(self):
+        self.code('docs/reference-images/Jp/x.png', 'docs/qa/x.md')
+        self.code('LICENSE', 'wiki/x.md')
 
     def test_near_misses(self):
         self.code('app/README.md')
