@@ -661,6 +661,7 @@ class ClassifyStepTest(unittest.TestCase):
         self.git('add', '-A')
         self.git('commit', '-q', '-m', 'base')
         self.base = self.git('rev-parse', 'HEAD').strip()
+        self.git('update-ref', 'refs/remotes/origin/main', self.base)
 
     def git(self, *args):
         r = subprocess.run(['git', *args], cwd=self.repo, capture_output=True, text=True)
@@ -680,13 +681,13 @@ class ClassifyStepTest(unittest.TestCase):
         self.git('commit', '-q', '-m', 'change')
         return self.git('rev-parse', 'HEAD').strip()
 
-    def run_step(self, event='pull_request', base='', head='', before='', after=''):
+    def run_step(self, event='pull_request', base='', head='', before='', after='', base_ref='', ref=''):
         out = os.path.join(self.tmp, 'github-output')
         open(out, 'w').close()
         env = dict(os.environ)
         env.update({
             'RUNNER_TEMP': self.runner_temp, 'GITHUB_OUTPUT': out, 'EVENT_NAME': event,
-            'PR_BASE': base, 'PR_HEAD': head, 'PUSH_BEFORE': before, 'PUSH_AFTER': after,
+            'PR_BASE': base, 'PR_HEAD': head, 'PR_BASE_REF': base_ref, 'PUSH_REF': ref, 'PUSH_BEFORE': before, 'PUSH_AFTER': after,
             'PATH': self.shim + os.pathsep + env.get('PATH', ''),
         })
         r = subprocess.run(['sh', '-e', '-c', self.script], cwd=self.repo, env=env, capture_output=True)
@@ -739,6 +740,67 @@ class ClassifyStepTest(unittest.TestCase):
         v = self.run_step(base='1' * 40, head='2' * 40)
         self.assertEqual((v.get('code'), v.get('native')), ('true', 'true'))
         self.assertEqual(v.get('range'), '%s...%s' % ('1' * 40, '2' * 40))
+
+    def rust_head(self, code_ahead, docs_head):
+        """A rust branch: optionally one Kotlin commit ahead of main, then a documentation commit."""
+        self.git('checkout', '-q', '-f', '-B', 'rust', self.base)
+        if code_ahead:
+            self.write('app/src/main/A.kt', 'rust only\n')
+            self.git('add', '-A')
+            self.git('commit', '-q', '-m', 'rust code')
+        rust_base = self.git('rev-parse', 'HEAD').strip()
+        if docs_head:
+            self.write('docs/x.md', 'rust docs\n')
+            self.git('add', '-A')
+            self.git('commit', '-q', '-m', 'rust docs')
+        return rust_base, self.git('rev-parse', 'HEAD').strip()
+
+    def test_rust_pr_documentation_on_top_of_rust_code_builds(self):
+        # Issue #831: against rust's own base this is documentation only; against main it holds code.
+        rust_base, head = self.rust_head(True, True)
+        v = self.run_step(base=rust_base, head=head, base_ref='rust')
+        self.assertEqual((v.get('code'), v.get('native')), ('true', 'false'), v)
+        self.assertEqual(v.get('range'), '%s...%s' % (self.base, head))
+
+    def test_rust_push_documentation_on_top_of_rust_code_builds(self):
+        rust_base, head = self.rust_head(True, True)
+        v = self.run_step(event='push', before=rust_base, after=head, ref='refs/heads/rust')
+        self.assertEqual((v.get('code'), v.get('native')), ('true', 'false'), v)
+        self.assertEqual(v.get('range'), '%s...%s' % (self.base, head))
+
+    def test_rust_equal_to_main_plus_documentation_keeps_the_fast_path(self):
+        rust_base, head = self.rust_head(False, True)
+        v = self.run_step(base=rust_base, head=head, base_ref='rust')
+        self.assertEqual((v.get('code'), v.get('native')), ('false', 'false'), v)
+        v = self.run_step(event='push', before=rust_base, after=head, ref='refs/heads/rust')
+        self.assertEqual((v.get('code'), v.get('native')), ('false', 'false'), v)
+
+    def test_pr_into_main_keeps_its_own_base_even_when_origin_main_differs(self):
+        rust_base, head = self.rust_head(True, True)
+        v = self.run_step(base=rust_base, head=head, base_ref='main')
+        self.assertEqual((v.get('code'), v.get('native')), ('false', 'false'), v)
+        self.assertEqual(v.get('range'), '%s...%s' % (rust_base, head))
+
+    def test_push_to_another_branch_keeps_its_own_before(self):
+        rust_base, head = self.rust_head(True, True)
+        v = self.run_step(event='push', before=rust_base, after=head, ref='refs/heads/other')
+        self.assertEqual(v.get('range'), '%s..%s' % (rust_base, head))
+
+    def test_rust_run_without_origin_main_builds(self):
+        rust_base, head = self.rust_head(False, True)
+        self.git('update-ref', '-d', 'refs/remotes/origin/main')
+        for kwargs in ({'base': rust_base, 'head': head, 'base_ref': 'rust'},
+                       {'event': 'push', 'before': rust_base, 'after': head, 'ref': 'refs/heads/rust'}):
+            v = self.run_step(**kwargs)
+            self.assertEqual((v.get('code'), v.get('native'), v.get('range')), ('true', 'true', ''), kwargs)
+
+    def test_rust_run_without_a_merge_base_builds(self):
+        rust_base, head = self.rust_head(False, True)
+        self.git('checkout', '-q', '--orphan', 'unrelated')
+        self.git('commit', '-q', '--allow-empty', '-m', 'unrelated')
+        self.git('update-ref', 'refs/remotes/origin/main', self.git('rev-parse', 'HEAD').strip())
+        v = self.run_step(base=rust_base, head=head, base_ref='rust')
+        self.assertEqual((v.get('code'), v.get('native'), v.get('range')), ('true', 'true', ''), v)
 
     def broken_script(self, body):
         with open(os.path.join(self.repo, 'tools', 'ci', 'ci_gate.py'), 'w', newline='\n') as f:
