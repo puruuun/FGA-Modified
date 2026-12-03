@@ -138,7 +138,7 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
                 .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
                 .put("weakest", read.weakest?.toDouble() ?: JSONObject.NULL)
                 .put("detail", read.detail ?: JSONObject.NULL)
-                .put("answeredBy", if (answered.getOrElse(index) { false }) "engine" else "kotlin")
+                .put("answeredBy", if (answered.getOrElse(index) { false }) "engine" else "none")
         }))
         if (expectedAp != null) {
             for ((index, pair) in recording.reads.withIndex()) {

@@ -160,7 +160,11 @@ internal fun FixtureApi.verifyWeeklyEngineVault(loc: WeeklyRouteLocations): Pair
         var acceptedIndex: Int? = null
         val engine = engineCase.engine ?: return report to null
         val panels = WeeklyVaultReader(this, loc, engine = engine).read()
-        tie(engineCase, 0, true, answered)
+        // The vault reader reads every panel's name and AP; a read is answered when the engine gave a value.
+        for ((kind, read) in engineCase.reads) {
+            answered += if (kind == WeeklyCrop.VaultAp) read.apOrNull != null
+                else read.field == io.github.fate_grand_automata.scripts.modules.EngineWeeklyField.Text
+        }
         val apReads = engineCase.reads.filter { it.first == WeeklyCrop.VaultAp }
         check(apReads.size == panels.size) { "${apReads.size} engine AP reads for ${panels.size} vault panels" }
         report.put("aps", JSONArray(panels.map { it.ap ?: JSONObject.NULL }))

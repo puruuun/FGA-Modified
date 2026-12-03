@@ -874,6 +874,19 @@ class WeeklyEngineFirstTest {
         assertEquals(listOf(WeeklyCrop.VaultName), fake.reads)
     }
 
+    @Test fun `an error answer on the vault AP through the route's engine ends the read after its record`() {
+        val f = VaultFixture()
+        val diagnostics = Recorder()
+        val recorder = WeeklyEngineRecorder(f.api, diagnostics)
+        val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank)),
+            WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.engineError("panic: boom"))))
+        assertFailsWith<EngineUnavailableException> {
+            WeeklyVaultReader(f.api, f.loc, engine = RunEndingWeeklyEngine(fake), recorder = recorder).read()
+        }
+        assertEquals(listOf("weekly-engine/1-VaultName", "weekly-engine/2-VaultAp"), diagnostics.records.map { it.first })
+        assertTrue("panic: boom" in diagnostics.records[1].third, diagnostics.records[1].third)
+    }
+
     @Test fun `a gone engine gives the vault name nothing, and the AP read ends the route after both records`() {
         val f = VaultFixture()
         val diagnostics = Recorder()

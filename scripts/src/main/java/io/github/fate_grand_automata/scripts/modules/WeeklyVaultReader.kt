@@ -79,7 +79,13 @@ class WeeklyVaultReader @Inject constructor(
             if (recorder.enabled) recorder.record(kind, image, null, why, null, started)
             throw EngineUnavailableException(why)
         }
-        val read = engine.readWeekly(image, kind)
+        // The route's engine throws from the read itself on an error answer: the record is written before it goes on.
+        val read = try {
+            engine.readWeekly(image, kind)
+        } catch (e: EngineUnavailableException) {
+            if (recorder.enabled) recorder.record(kind, image, null, e.reason, null, started)
+            throw e
+        }
         val failure = read.failure(engine.unavailableReason)
         if (recorder.enabled) recorder.record(kind, image, read, null, if (failure == null) value(read) else null, started)
         if (failure != null) throw EngineUnavailableException(failure)

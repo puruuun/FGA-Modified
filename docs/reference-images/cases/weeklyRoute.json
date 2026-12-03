@@ -813,6 +813,20 @@
       ]
     },
     {
+      "name": "KR-30-anchored-reject-name",
+      "suite": "weeklyRoute",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/weekly-route/30.png",
+      "view": "anchoredPanel",
+      "targetName": "꽃의 도시",
+      "targetAp": 19,
+      "expected": {
+        "found": true,
+        "match": false
+      },
+      "note": "A wrong target name on the KR-30 frame: the engine reads 피가 끓어오르는 광연, so the panel does not match (as JP-33-anchored-reject-name does for JP)."
+    },
+    {
       "name": "JP-33-xe-anchored",
       "suite": "weeklyRoute",
       "server": "Jp",
@@ -1310,7 +1324,7 @@
       "expected": {
         "found": true,
         "match": true,
-        "by": "quest-name"
+        "by": "spot-name+cells"
       },
       "spotNames": [
         "ウェストミンスター",
@@ -1327,7 +1341,8 @@
       "engineRequired": [
         "spot"
       ],
-      "note": "The engine reads the name (the target), so it matches by quest-name; expected keeps the Tesseract path, which reads no name and matches by spot-name+cells."
+      "note": "The name is forced away (forceNullName), so only the ribbon, the spot's single free quest and the name's ink width decide: spot-name+cells. This keeps the D-29 rule covered now that the engine reads the name on this frame (it matches by quest-name without the force).",
+      "forceNullName": true
     },
     {
       "name": "JP-beta8-8-q93000404-a0",
@@ -1413,7 +1428,7 @@
       "expected": {
         "found": true,
         "match": true,
-        "by": "quest-name"
+        "by": "spot-name+cells"
       },
       "spotNames": [
         "アトラス院",
@@ -1442,7 +1457,8 @@
       "engineRequired": [
         "spot"
       ],
-      "note": "The engine reads the name (the target), so it matches by quest-name; expected keeps the Tesseract path, which reads no name and matches by spot-name+cells."
+      "note": "The name is forced away (forceNullName), so only the ribbon, the spot's single free quest and the name's ink width decide: spot-name+cells. This keeps the D-29 rule covered now that the engine reads the name on this frame (it matches by quest-name without the force).",
+      "forceNullName": true
     },
     {
       "name": "JP-beta8-11-q93000607-a0",
@@ -1647,7 +1663,7 @@
       "engineRequired": [
         "spot"
       ],
-      "note": "The engine reads the name (震える霊峰, the target), so its match is correct; expected keeps the Tesseract path, which reads no name and refuses spot-name+cells at a spot with two free quests."
+      "note": "The engine reads the name 震える霊峰 (the target) at a spot with two free quests, so it matches by quest-name; with no readable name a spot with two free quests is never matched by its ribbon (see JP-beta8-7-q93000402-a0-neg-two-free-quests)."
     },
     {
       "name": "JP-beta8-16-q93000709-a0",
@@ -1966,7 +1982,7 @@
       "expected": {
         "found": true,
         "match": true,
-        "by": "quest-name"
+        "by": "spot-name+cells"
       },
       "spotNames": [
         "アンカーポイント",
@@ -1999,7 +2015,8 @@
       "engineRequired": [
         "spot"
       ],
-      "note": "The engine reads the name (the target), so it matches by quest-name; expected keeps the Tesseract path, which reads no name and matches by spot-name+cells."
+      "note": "The name is forced away (forceNullName), so only the ribbon, the spot's single free quest and the name's ink width decide: spot-name+cells. This keeps the D-29 rule covered now that the engine reads the name on this frame (it matches by quest-name without the force).",
+      "forceNullName": true
     },
     {
       "name": "JP-beta8-25-q93030204-a0",
@@ -2092,7 +2109,7 @@
       "engineRequired": [
         "spot"
       ],
-      "note": "Since PR #812 (owner decision 2026-12-02, separating share 0.95 -> 0.90) the engine reads the name 梟の村 (梟 0.718 against a residual of 0.046, a share of 0.940), so it matches by quest-name; expected keeps the Tesseract path, which matches by spot-name+cells."
+      "note": "Since PR #812 (owner decision 2026-12-02, separating share 0.95 -> 0.90) the engine reads the name 梟の村 (梟 0.718 against a residual of 0.046, a share of 0.940), so it matches by quest-name. Before that the engine refused it and the ribbon with the ink width decided (spot-name+cells, now covered by JP-beta8-7-q93000402-a0)."
     },
     {
       "name": "JP-beta8-27-q93030209-a0",
@@ -2139,7 +2156,7 @@
       "engineRequired": [
         "spot"
       ],
-      "note": "The engine reads the name (the target), so it matches by quest-name; expected keeps the Tesseract path, which reads no name and matches by spot-name+cells."
+      "note": "The engine reads the name (the target), so it matches by quest-name."
     },
     {
       "name": "JP-beta8-28-q93030307-a0",
@@ -2553,8 +2570,8 @@
       "freeQuests": 2,
       "expected": {
         "found": true,
-        "match": true,
-        "by": "quest-name"
+        "match": false,
+        "by": "mismatch"
       },
       "spotNames": [
         "ウェストミンスター",
@@ -2571,7 +2588,8 @@
       "engineRequired": [
         "spot"
       ],
-      "note": "The engine reads the name (貧民窟, the target), so its match is correct; expected keeps testing that the Tesseract path refuses spot-name+cells when the spot has two free quests."
+      "note": "The name is forced away and the spot has two free quests: a ribbon alone must not pick one of them (D-37), so nothing matches and nothing is tapped.",
+      "forceNullName": true
     },
     {
       "name": "JP-beta8-24-q93030214-a0-neg-other-spot",
@@ -2697,7 +2715,9 @@
       "ribbon": "明けの砂丘",
       "engineRequired": [
         "spot"
-      ]
+      ],
+      "forceNullName": true,
+      "note": "The name is forced away: the right ribbon alone does not match when the name's ink width does not fit the target's glyph cells (the cells check of D-29)."
     },
     {
       "name": "JP-beta8-13-q93000609-a0-neg-unknown-free-count",
@@ -6542,7 +6562,7 @@
         "spot",
         "name"
       ],
-      "note": "Issue #803 removed the D-42 name-band picture: the engine pass must read 千手千眼 itself. Tesseract reads the name on this frame too (case JP-beta8-21-q93020303-a0)."
+      "note": "Issue #803 removed the D-42 name-band picture: the engine must read 千手千眼 itself. The same frame is JP-beta8-21-q93020303-a0."
     },
     {
       "name": "JP-issue130-21x9-engine-name",
@@ -6562,7 +6582,7 @@
         "match": true,
         "by": "quest-name"
       },
-      "note": "Issue #803 removed the D-42 name-band picture: the engine pass must read 千手千眼 itself. Tesseract reads the name on this frame too (case JP-beta9-shimousa-anchored-name).",
+      "note": "Issue #803 removed the D-42 name-band picture: the engine must read 千手千眼 itself. The same frame is JP-beta9-shimousa-anchored-name.",
       "engineRequired": [
         "spot",
         "name"
@@ -6587,7 +6607,7 @@
         "match": true,
         "by": "quest-name"
       },
-      "note": "Issue #803 removed the D-42 name-band picture: the engine pass must read 千手千眼 itself. Before, this case nulled the name and matched by the picture, so the Tesseract name on this frame was never checked; the Tesseract pass checks only that a panel is found, and the planner records its verdict at device QA.",
+      "note": "Issue #803 removed the D-42 name-band picture: the engine must read 千手千眼 itself on this 19.5:9 frame, which the picture used to match with the name nulled.",
       "engineRequired": [
         "spot",
         "name"

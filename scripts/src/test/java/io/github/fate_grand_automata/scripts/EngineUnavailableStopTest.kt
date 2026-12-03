@@ -379,12 +379,22 @@ class EngineUnavailableStopTest {
         assertNull(fake.unavailableReason)
     }
 
-    @Test fun `the decorator ends the run on an unavailable answer of any kind, the Korean recogniser's included`() {
+    /** What the real engine answers: `Unavailable` is the engine being gone (any kind) or, with it up, the Korean recogniser's failure. */
+    private fun answering(why: String?, answer: io.github.fate_grand_automata.scripts.modules.EngineWeekly) =
+        object : io.github.fate_grand_automata.scripts.modules.WeeklyEngine {
+            override val unavailableReason = why
+            override val loadTime: kotlin.time.Duration? = null
+            override fun readWeekly(crop: Pattern, kind: WeeklyCrop) = answer
+        }
+
+    @Test fun `the decorator ends the run on an unavailable answer of a gone engine, and of the Korean recogniser with the engine up`() {
         val unavailable = io.github.fate_grand_automata.scripts.modules.EngineWeekly.unknown(EngineWeeklyUnknownReason.Unavailable, "no engine")
-        val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.PanelAp to listOf(unavailable), WeeklyCrop.KrName to listOf(unavailable)))
-        val engine = RunEndingWeeklyEngine(fake)
-        assertFailsWith<EngineUnavailableException> { engine.readWeekly(crop, WeeklyCrop.PanelAp) }
-        assertFailsWith<EngineUnavailableException> { engine.readWeekly(crop, WeeklyCrop.KrName) }
+        // The engine is gone: any kind answers `Unavailable`, and the plain answer says why.
+        val gone = RunEndingWeeklyEngine(answering("the engine is gone", unavailable))
+        assertFailsWith<EngineUnavailableException> { gone.readWeekly(crop, WeeklyCrop.PanelAp) }
+        // The engine is up and only the Korean recogniser failed in the read.
+        val korean = RunEndingWeeklyEngine(answering(null, unavailable))
+        assertFailsWith<EngineUnavailableException> { korean.readWeekly(crop, WeeklyCrop.KrName) }
     }
 
     // ---- the vault, through the real reader and driver

@@ -566,7 +566,7 @@
 
 - Kotlin: `QuestPanelReader`와 `WeeklyVaultReader`에서 Tesseract 경로와 `OcrService` 생성자 인자 제거. `QuestPanelMatch`의 Tesseract 투표(`nameConsensus`, `canonicalName`, `canonicalSpot`, `canonicalSpotQuestName`, `editDistance`, `apConsensus`와 문턱 상수)와 `AP_PROFILES`, 슬롯 읽기(`read`, `readName`, `nameReadings`, `readAp`, `apReadings`, `nameWidthPx`, `spotReadings`)와 `WeeklyVaultPolicy.consensus`/`normalize` 제거. `EngineWeekly.failure`는 `Unavailable`을 종류와 관계없이 실패로 보고, `RunEndingWeeklyEngine.unavailableReason(kind)`는 한국어 인식기 이유도 던짐. 기록 schema 3
 - Rust: `Crop::VaultName`(6), `Crop::KrVaultName`(7), `wire-codes.txt`, `crop-size.txt`, Kotlin `WeeklyCrop`
-- 기기 QA: `TesseractOnlyWeeklyEngine`과 Tesseract 쪽 필드 제거. 엔진이 없는 빌드는 케이스를 skip(`run.py --native`가 실패로 셈). 케이스 346 → 331
+- 기기 QA: `TesseractOnlyWeeklyEngine`과 Tesseract 쪽 필드 제거. 엔진이 없는 빌드는 케이스를 skip(`run.py --native`가 실패로 셈). 케이스 346 → 332
 
 ### 기기 QA 케이스 바뀜 (기대값은 엔진의 답)
 
@@ -576,11 +576,15 @@
 | `JP-01-strict-name-slot0-True`, `-False`, `JP-10-strict-name-slot0-False`, `JP-10-strict-name-slot1-True`, `KR-30-strict-name-slot0-True` | 있음 → 제거 | `strictPanel`은 슬롯 Tesseract 읽기. `anchoredPanel`로 덮임 |
 | `JP-beta8-1-q93000001-a0-legacy-beta8-reads`, `JP-beta8-7-...`, `JP-beta8-13-...` | 있음 → 제거 | `spotLegacy`는 beta.8의 Tesseract 두 판독을 재현하던 원인 조사용 |
 | `JP-probe-beta7-08-panel-93000103`, `JP-probe-beta7-11-panel-93000106` | AP unread 기대 없음 → `ap: 7` | Tesseract가 못 읽던 AP를 엔진이 읽음 |
-| `JP-beta8-7-q93000402-a0`, `-10-q93000602-a0`, `-24-q93030214-a0`, `-26-q93030205-a0`, `-27-q93030209-a0` | `by: spot-name+cells` → `quest-name` | Tesseract가 못 읽던 이름을 엔진이 읽음(`engineExpected`를 `expected`로 합침) |
-| `JP-beta8-15-q93000713-a0` | `match: false` → `true`, `by: quest-name` | 같음(Tesseract는 이름도 못 읽어 불일치였음) |
-| `JP-beta8-7-q93000402-a0-neg-two-free-quests` | `match: false` → `true`, `by: quest-name` | 같음. 이름이 읽혀서 이 음성 케이스의 전제(이름 미판독)가 없어짐 |
+| `JP-beta8-7-q93000402-a0`, `-10-q93000602-a0`, `-24-q93030214-a0` | `by: spot-name+cells` 그대로, `forceNullName: true` 추가 | 엔진이 이름을 읽어 `quest-name`으로 맞으므로, 이름을 지워 D-29의 리본 + 단일 프리 퀘스트 + 이름 폭 규칙(`spot-name+cells`)을 계속 덮음. 양성 케이스는 이 셋(JP 화면만 있고 KR 리본 화면은 없음) |
+| `JP-beta8-26-q93030205-a0`, `-27-q93030209-a0` | `by: spot-name+cells` → `quest-name` | 엔진이 이름을 읽음(`梟の村`은 PR #812의 몫 0.90). 리본 규칙은 위 세 케이스가 덮음 |
+| `JP-beta8-15-q93000713-a0` | `match: false` → `true`, `by: quest-name` | Tesseract는 이름도 못 읽어 불일치였음 |
+| `JP-beta8-7-q93000402-a0-neg-two-free-quests`, `JP-beta8-10-q93000602-a0-neg-name-too-wide` | 예전 음성 기대(`match: false`) 그대로, `forceNullName: true` 추가 | 이름이 읽혀 전제가 사라지지 않도록 이름을 지워 D-37(프리 퀘스트 2개 이상인 지점은 리본만으로 못 고름)과 이름 폭 검사를 계속 지킴 |
 | `JP-issue130-16x9-engine-name`, `-21x9-`, `-19.5x9-engine-name` | `engineExpected`를 `expected`로 합침(19.5x9는 `found`만 → `found`, `match`, `by: quest-name`) | Tesseract 패스가 없어짐 |
 | `vault-Jp-06`, `-07`, `-08`, `vault-Jp-beta9-clear-new`, `vault-Kr-11`, `-12`, `-13` | `vaultNames` 추가 | 엔진의 금고 이름이 판 제목과 글자·숫자까지 같아야 함(이 문서의 1단계 표) |
+| `KR-30-anchored-reject-name` | 없음 → 추가 | KR 음성 `anchoredPanel`(KR-30 화면에 틀린 목표 이름, `match: false`). 제거한 `KR-30-wrong-name`을 대신함 |
+
+케이스는 346 → 332.
 
 기기에서 실행하지 않았음(adb 금지). `:app:compileDeviceTestAndroidTestKotlin`만 확인. 플래너가 `weeklyRoute` 스위트를 `--native`로 돌려 케이스 기대값과 금고 이름을 확인해야 함.
 

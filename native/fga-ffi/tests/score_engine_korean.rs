@@ -103,9 +103,11 @@ mod korean {
         assert!(install_for_tests(Box::new(Engine::new(fixed("の21"), korean))).is_ok());
 
         // Before the route loads it, a KR crop is an error reply, and the engine stays.
-        let reply = read(Crop::KrName);
-        assert_eq!(&reply[..2], &[weekly_wire::MAGIC, wire::STATUS_ERROR]);
-        assert_eq!(text(&reply), KOREAN_NOT_LOADED);
+        for crop in [Crop::KrName, Crop::KrVaultName] {
+            let reply = read(crop);
+            assert_eq!(&reply[..2], &[weekly_wire::MAGIC, wire::STATUS_ERROR]);
+            assert_eq!(text(&reply), KOREAN_NOT_LOADED, "{crop:?}");
+        }
         assert_eq!(is_loaded_entry(), CODE_YES);
         assert_eq!(unload_korean_entry(), CODE_NO);
 
@@ -115,12 +117,12 @@ mod korean {
             load_korean_entry(|| Ok("kr.onnx".to_owned())),
             format!("ERR: {KOREAN_ALREADY_LOADED}")
         );
-        for crop in [Crop::KrName, Crop::KrSpot] {
+        for crop in [Crop::KrName, Crop::KrSpot, Crop::KrVaultName] {
             let reply = read(crop);
             assert_eq!(&reply[..2], &[weekly_wire::MAGIC, wire::STATUS_READ]);
             assert_eq!(text(&reply), "가가", "{crop:?}");
         }
-        for crop in [Crop::Name, Crop::Spot] {
+        for crop in [Crop::Name, Crop::Spot, Crop::VaultName] {
             assert_eq!(text(&read(crop)), "の21", "{crop:?}");
         }
 
