@@ -889,7 +889,7 @@
     <string name="capture_chaldea_create">"Chaldeaファイルを作成"</string>
     <string name="capture_chaldea_saved">保存しました。Chaldeaでこのファイルを選択してください</string>
     <string name="capture_chaldea_open">Chaldeaを開く</string>
-    <string name="capture_chaldea_guide">"%1$sに保存しました。Chaldea → インポート → HTTPSスニッフィング → ファイルから → %2$sを選択してください。"</string>
+    <string name="capture_chaldea_guide">"%1$sに保存しました。Chaldea → インポート → 他のインポート方法 → Httpsスニッフィング → ソースデータをインポート → ファイルから → %2$sを選択してください。"</string>
     <string name="capture_chaldea_not_installed">"Chaldeaが未インストールか、開けませんでした。ファイルは%1$sに保存しました。"</string>
     <string name="capture_chaldea_failed">"Chaldeaファイルの保存または以前のファイルの削除に失敗しました。もう一度お試しください。"</string>
     <string name="capture_chaldea_delete_failed">"書き出したChaldeaファイルを削除できませんでした。もう一度お試しください。"</string>
