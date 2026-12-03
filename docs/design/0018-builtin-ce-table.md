@@ -1,6 +1,6 @@
 # 내장 개념예장 연결표
 
-Atlas NA/KR/JP 데이터로 검증된 내장 개념예장 23종 연결표입니다. 번호는 JP 도감 번호 기준입니다.
+Atlas NA/KR/JP 데이터로 검증된 내장 개념예장 24종 연결표입니다. 번호는 JP 도감 번호 기준입니다.
 
 | 폴더(파일) | collection No | Atlas name |
 |---|---|---|
@@ -19,6 +19,7 @@ Atlas NA/KR/JP 데이터로 검증된 내장 개념예장 23종 연결표입니�
 | Gun Dealer.png | 2701 | ガン・ディーラー |
 | Kaleidoscope.png | 34 | Kaleidoscope |
 | Marshal of the Sorcerors.png | 1458 | 마도원수 |
+| Merciless and Complete.png | 2722 | 容赦なく完全に |
 | Mona Lisa.png | 80 | Mona Lisa |
 | Needle of Sincerity.png | 2209 | 지성의 한 땀 |
 | Report Check.png | 2052 | 리포트 체크 |

@@ -26,7 +26,7 @@ If catalog metadata cannot be loaded, support import is skipped and only the com
 
 ### Built-in Servant and Craft Essence Mapping Tables
 
-Entries verified against Atlas NA, KR, and JP data are linked here; remaining entries stay unlinked and are downloaded when needed. Currently 24 Servants are linked (0 unlinked) and 23 Craft Essences are linked (0 unlinked). Servant folders without internal IDs, such as `asc1.png`, are linked via a verified explicit mapping table.
+Entries verified against Atlas NA, KR, and JP data are linked here; remaining entries stay unlinked and are downloaded when needed. Currently 24 Servants are linked (0 unlinked) and 24 Craft Essences are linked (0 unlinked). Servant folders without internal IDs, such as `asc1.png`, are linked via a verified explicit mapping table.
 
 Built-in U-Olga Marie images include the 4 regular ascension portraits and the Costume portrait (`f_40001300.png`).
 
@@ -81,6 +81,7 @@ Built-in U-Olga Marie images include the 4 regular ascension portraits and the C
 | Gun Dealer.png | 2701 | ガン・ディーラー |
 | Kaleidoscope.png | 34 | Kaleidoscope |
 | Marshal of the Sorcerors.png | 1458 | 마도원수 |
+| Merciless and Complete.png | 2722 | 容赦なく完全に |
 | Mona Lisa.png | 80 | Mona Lisa |
 | Needle of Sincerity.png | 2209 | 지성의 한 땀 |
 | Report Check.png | 2052 | 리포트 체크 |

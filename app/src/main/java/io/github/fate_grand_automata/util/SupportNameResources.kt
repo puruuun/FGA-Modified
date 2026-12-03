@@ -68,6 +68,7 @@ object SupportNameResources {
         "Gun Dealer" to R.string.ce_name_gun_dealer,
         "Kaleidoscope" to R.string.ce_name_kaleidoscope,
         "Marshal of the Sorcerors" to R.string.ce_name_marshal_of_the_sorcerors,
+        "Merciless and Complete" to R.string.ce_name_merciless_and_complete,
         "Mona Lisa" to R.string.ce_name_mona_lisa,
         "Needle of Sincerity" to R.string.ce_name_needle_of_sincerity,
         "Report Check" to R.string.ce_name_report_check,

@@ -177,7 +177,7 @@ class ChaldeaSupportImportTest {
         }
         assertEquals(24, rows.count { it.kind == "servant" && it.id != null })
         assertEquals(0, rows.count { it.kind == "servant" && it.id == null })
-        assertEquals(23, rows.count { it.kind == "ce" && it.id != null })
+        assertEquals(24, rows.count { it.kind == "ce" && it.id != null })
         assertEquals(0, rows.count { it.kind == "ce" && it.id == null })
         val explicit = mapOf(
             "Artoria (Caster)" to (504500 to 284),

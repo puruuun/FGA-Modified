@@ -50,6 +50,7 @@ JP_CE_MATCHES = {
     "Foreign God.png": (2437, 9408800),
     "Great Library of Memories.png": (2583, 9409210),
     "Gun Dealer.png": (2701, 9409490),
+    "Merciless and Complete.png": (2722, 9409790),
     "Sword Saints of Wandering.png": (2607, 9409320),
 }
 

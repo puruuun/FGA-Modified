@@ -26,7 +26,7 @@
 
 ### 내장 서번트·개념예장 연결표
 
-Atlas NA·KR·JP 데이터로 검증된 항목을 연결합니다. 나머지는 미연결 상태로 두며 필요하면 다운로드합니다. 현재 서번트 24개 연결·0개 미연결, 예장 23개 연결·0개 미연결입니다. `asc1.png`처럼 내부 ID가 없는 서번트 폴더는 검증된 명시적 연결표로 연결합니다.
+Atlas NA·KR·JP 데이터로 검증된 항목을 연결합니다. 나머지는 미연결 상태로 두며 필요하면 다운로드합니다. 현재 서번트 24개 연결·0개 미연결, 예장 24개 연결·0개 미연결입니다. `asc1.png`처럼 내부 ID가 없는 서번트 폴더는 검증된 명시적 연결표로 연결합니다.
 
 내장 U-올가마리 이미지는 기존 재림 초상화 4장과 영의 초상화(`f_40001300.png`)를 포함합니다.
 
@@ -81,6 +81,7 @@ Atlas NA·KR·JP 데이터로 검증된 항목을 연결합니다. 나머지는 
 | Gun Dealer.png | 2701 | ガン・ディーラー |
 | Kaleidoscope.png | 34 | Kaleidoscope |
 | Marshal of the Sorcerors.png | 1458 | 마도원수 |
+| Merciless and Complete.png | 2722 | 容赦なく完全に |
 | Mona Lisa.png | 80 | Mona Lisa |
 | Needle of Sincerity.png | 2209 | 지성의 한 땀 |
 | Report Check.png | 2052 | 리포트 체크 |
