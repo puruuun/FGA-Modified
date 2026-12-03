@@ -23,7 +23,6 @@ DOC_PATTERNS = [
     '.github/copilot-instructions.md',
     '.gitignore',
     '*.md',
-    'LICENSE',
     'custom-game-area/**',
     'wiki/**',
     'docs/**',
@@ -51,6 +50,14 @@ def _glob_to_regex(pattern):
     return re.compile('(?s)' + ''.join(out) + r'\Z')
 
 
+# Under a documentation folder but read by unit tests (:scripts:test reads the saved device frames
+# of docs/reference-images through RepoFiles.kt; the Rust model tests read them too), so a change
+# to them is code. The most specific rule wins: these beat DOC_PATTERNS (docs/** stays
+# documentation). engine-apk.yml lists them after the '!' lines, which GitHub reads in order.
+CODE_PATTERNS = [
+    'docs/reference-images/**',
+]
+
 # Must equal the paths: filter of native-ci.yml (test_ci_workflows.py compares them): the gate runs
 # the Rust checks (format, clippy, tests, cargo-deny, the Android lint and build, the third-party
 # notices) for exactly these changes, the inputs of those checks. Everything else that is code
@@ -63,10 +70,13 @@ NATIVE_PATTERNS = [
 ]
 
 _DOC_REGEXES = [_glob_to_regex(p) for p in DOC_PATTERNS]
+_CODE_REGEXES = [_glob_to_regex(p) for p in CODE_PATTERNS]
 _NATIVE_REGEXES = [_glob_to_regex(p) for p in NATIVE_PATTERNS]
 
 
 def is_doc_path(path):
+    if any(r.match(path) for r in _CODE_REGEXES):
+        return False
     return any(r.match(path) for r in _DOC_REGEXES)
 
 

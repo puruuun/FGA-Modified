@@ -5,7 +5,7 @@ name: Engine APK
 # The owner's decision: it runs for every change that is not documentation only, the same rule as
 # Main CI's build (ci_gate.py classify), since any Kotlin or resource change can change what the
 # engine variant packages or what R8 keeps. The push paths below are that rule written as a filter:
-# everything, minus DOC_PATTERNS, plus NATIVE_PATTERNS, which are never documentation
+# everything, minus DOC_PATTERNS, plus CODE_PATTERNS and NATIVE_PATTERNS, which are never documentation
 # (test_ci_workflows.py compares them with ci_gate.py).
 #
 # Pull requests do not trigger this workflow directly: Main CI calls it (workflow_call), so the job
@@ -20,12 +20,12 @@ on:
       - '!.github/copilot-instructions.md'
       - '!.gitignore'
       - '!*.md'
-      - '!LICENSE'
       - '!custom-game-area/**'
       - '!wiki/**'
       - '!docs/**'
       - '!.claude/**'
       - '!**/AGENTS.md'
+      - 'docs/reference-images/**'
       - 'native/**'
       - '.github/workflows/native-ci.yml'
       - '.github/workflows/main-ci.yml'
