@@ -4,6 +4,7 @@ Real OpenCV checks against KR/JP normal and append support screenshots.
 
 Uses production Kotlin layout/threshold constants and the bundled templates.
 Full player screenshots stay local; anonymous cropped UI references live in docs/.
+Requirements: tools/append-skill-vision-requirements.txt (the desktop OpenCV pin).
 """
 import argparse
 import hashlib

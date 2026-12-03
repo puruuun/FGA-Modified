@@ -1,1 +1,2 @@
-opencv-python-headless==4.11.0.86
+# The app uses OpenCV 5.1.0; the desktop tools use the closest installed wheel and their reports record cv2.__version__.
+opencv-python-headless==5.0.0.93
