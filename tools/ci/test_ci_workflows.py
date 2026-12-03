@@ -197,7 +197,7 @@ class EnginePathsTest(unittest.TestCase):
 
     def test_filter_is_code_classification(self):
         self.assertEqual(self.filters(),
-                         ['**'] + ['!' + p for p in g.DOC_PATTERNS] + list(g.NATIVE_PATTERNS))
+                         ['**'] + ['!' + p for p in g.DOC_PATTERNS] + list(g.CODE_PATTERNS) + list(g.NATIVE_PATTERNS))
 
     def test_filter_agrees_with_classify_on_every_tracked_file_and_samples(self):
         r = subprocess.run(['git', 'ls-files', '-z'], cwd=REPO, capture_output=True)
@@ -206,7 +206,8 @@ class EnginePathsTest(unittest.TestCase):
         self.assertGreater(len(paths), 100)
         paths += ['README.md', 'docs/a.md', 'native/AGENTS.md', 'native/README.md', 'sub/AGENTS.md',
                   'app/src/A.kt', '.github/workflows/engine-apk.yml', '.gitattributes', 'wiki/x/y.png',
-                  'app/README.md', 'LICENSE', 'LICENSE.txt']
+                  'app/README.md', 'LICENSE', 'LICENSE.txt', 'docs/reference-images/Jp/x.png',
+                  'docs/reference-images/cases/a.json', 'docs/qa/x.md']
         patterns = self.filters()
         for path in paths:
             self.assertEqual(github_paths_match(patterns, path), g.needs_build([path]), path)
