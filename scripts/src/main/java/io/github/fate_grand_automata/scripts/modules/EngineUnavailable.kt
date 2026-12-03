@@ -41,35 +41,33 @@ internal fun EngineSkillLevel.failure(engineReason: String?): String? {
     return detail ?: engineReason ?: "the skill level engine could not read"
 }
 
-/** As [EngineSkillLevel.failure], for a weekly crop of [kind]; a Korean kind's `Unavailable` with the engine itself up is the recogniser's own failure and stays per read. */
-internal fun EngineWeekly.failure(kind: WeeklyCrop, engineReason: String?): String? {
+/**
+ * As [EngineSkillLevel.failure], for a weekly crop. The Korean recogniser's own failure (`Unavailable` of a Korean kind
+ * with the engine itself up) is one too: nothing else reads KR names and ribbons (issue #811 step 3d).
+ */
+internal fun EngineWeekly.failure(engineReason: String?): String? {
     val field = field
     if (field !is EngineWeeklyField.Unknown) return null
-    val failed = when (field.reason) {
-        EngineWeeklyUnknownReason.EngineError -> true
-        EngineWeeklyUnknownReason.Unavailable -> engineReason != null || !kind.isKorean
-        else -> false
-    }
-    return if (failed) detail ?: engineReason ?: "the weekly route engine could not read" else null
+    if (field.reason != EngineWeeklyUnknownReason.EngineError && field.reason != EngineWeeklyUnknownReason.Unavailable) return null
+    return detail ?: engineReason ?: "the weekly route engine could not read"
 }
 
 /**
  * The weekly route's engine, made to end the run when it cannot read. The route spends AP, so a read of its panel or
- * vault with an engine that is gone, or one that answers [EngineWeeklyUnknownReason.Unavailable] or
- * [EngineWeeklyUnknownReason.EngineError], must not fall back to a lesser reader: [unavailableReason] with a kind and
- * [readWeekly] throw [EngineUnavailableException] then. The property [unavailableReason] stays the plain answer, which
- * the route asks once before it taps. The Korean recogniser's own failure is not the engine's and stays per read:
- * a Korean kind that answers `Unavailable` while the engine itself is up falls to the existing reader.
+ * vault with an engine that is gone, with the Korean recogniser failed on a KR route, or one that answers
+ * [EngineWeeklyUnknownReason.Unavailable] or [EngineWeeklyUnknownReason.EngineError], must not go on: [unavailableReason]
+ * with a kind and [readWeekly] throw [EngineUnavailableException] then. The property [unavailableReason] stays the
+ * plain answer, which the route asks once before it taps.
  */
 class RunEndingWeeklyEngine(val engine: WeeklyEngine) : WeeklyEngine by engine {
     override fun unavailableReason(kind: WeeklyCrop): String? {
-        engine.unavailableReason?.let { throw EngineUnavailableException(it) }
-        return engine.unavailableReason(kind)
+        engine.unavailableReason(kind)?.let { throw EngineUnavailableException(it) }
+        return null
     }
 
     override fun readWeekly(crop: io.github.lib_automata.Pattern, kind: WeeklyCrop): EngineWeekly {
         val read = engine.readWeekly(crop, kind)
-        read.failure(kind, engine.unavailableReason)?.let { throw EngineUnavailableException(it) }
+        read.failure(engine.unavailableReason)?.let { throw EngineUnavailableException(it) }
         return read
     }
 }

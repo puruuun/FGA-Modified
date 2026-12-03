@@ -36,16 +36,23 @@ pub enum Crop {
     KrName,
     /// The KR enlarged spot ribbon, cut as [`Crop::Spot`]; read by the Korean recogniser.
     KrSpot,
+    /// A JP Chaldea Gate vault panel's name, the ink bounds inside `WeeklyVaultAnchor.name`
+    /// (660x56 at 1440p). The app only logs its text.
+    VaultName,
+    /// A KR vault panel's name, cut as [`Crop::VaultName`]; read by the Korean recogniser.
+    KrVaultName,
 }
 
 impl Crop {
-    pub const ALL: [Crop; 6] = [
+    pub const ALL: [Crop; 8] = [
         Crop::PanelAp,
         Crop::VaultAp,
         Crop::Name,
         Crop::Spot,
         Crop::KrName,
         Crop::KrSpot,
+        Crop::VaultName,
+        Crop::KrVaultName,
     ];
 
     pub fn name(self) -> &'static str {
@@ -56,6 +63,8 @@ impl Crop {
             Crop::Spot => "spot",
             Crop::KrName => "kr_name",
             Crop::KrSpot => "kr_spot",
+            Crop::VaultName => "vault_name",
+            Crop::KrVaultName => "kr_vault_name",
         }
     }
 
@@ -66,7 +75,7 @@ impl Crop {
     /// Read by the Korean recogniser, not by the engine's PP-OCRv6 one: PP-OCRv6 has no Hangul.
     /// The reading itself is the same as for the JP kind it mirrors.
     pub fn is_korean(self) -> bool {
-        matches!(self, Crop::KrName | Crop::KrSpot)
+        matches!(self, Crop::KrName | Crop::KrSpot | Crop::KrVaultName)
     }
 
     /// For an AP crop, the size the app cuts; for a text crop, the band it is cut from, which
@@ -77,6 +86,7 @@ impl Crop {
             Crop::VaultAp => (35, 30),
             Crop::Name | Crop::KrName => (320, 30),
             Crop::Spot | Crop::KrSpot => (350, 32),
+            Crop::VaultName | Crop::KrVaultName => (330, 28),
         }
     }
 }

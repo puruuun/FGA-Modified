@@ -112,7 +112,8 @@ class AutoWeeklyRoute @Inject constructor(
 
     /**
      * The route spends AP on what the engine reads, the vault-only route included, so it does not start without the
-     * engine (the Korean recogniser's own failure stays per read). The probe taps no quest but navigates on the same reads.
+     * engine. A Korean recogniser that fails later ends a KR route at the read that needs it, before the next tap
+     * (RunEndingWeeklyEngine). The probe taps no quest but navigates on the same reads.
      */
     private fun requireEngine() {
         val reason = engine.unavailableReason ?: return

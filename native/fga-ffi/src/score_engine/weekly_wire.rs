@@ -78,6 +78,8 @@ pub fn crop_code(crop: Crop) -> i32 {
         Crop::Spot => 3,
         Crop::KrName => 4,
         Crop::KrSpot => 5,
+        Crop::VaultName => 6,
+        Crop::KrVaultName => 7,
     }
 }
 
@@ -398,7 +400,9 @@ mod tests {
                 Some(Crop::Name) => Some(Crop::Spot),
                 Some(Crop::Spot) => Some(Crop::KrName),
                 Some(Crop::KrName) => Some(Crop::KrSpot),
-                Some(Crop::KrSpot) => None,
+                Some(Crop::KrSpot) => Some(Crop::VaultName),
+                Some(Crop::VaultName) => Some(Crop::KrVaultName),
+                Some(Crop::KrVaultName) => None,
             }
         }
         std::iter::successors(after(None), |c| after(Some(*c))).collect()

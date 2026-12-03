@@ -5,7 +5,6 @@ import io.github.fate_grand_automata.scripts.diagnostics.DiagnosticJson
 import io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics
 import io.github.fate_grand_automata.scripts.diagnostics.NoReaderDiagnostics
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreReader
-import io.github.lib_automata.OcrText
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.dagger.ScriptScope
 import java.text.SimpleDateFormat
@@ -14,7 +13,7 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * The diagnostics records of the engine-first weekly route reads ([QuestPanelReader], [WeeklyVaultReader]): one per
+ * The diagnostics records of the weekly route reads ([QuestPanelReader], [WeeklyVaultReader]): one per
  * crop the engine could answer, under [DIAGNOSTIC_READER], with the crop as `<stem>.png`. One instance per run, so
  * every panel of the run shares its limit. Nothing is built or copied while diagnostics are off.
  */
@@ -38,26 +37,24 @@ class WeeklyEngineRecorder @Inject constructor(
     val enabled: Boolean get() = diagnostics.enabled && recorded < MAX_DIAGNOSTIC_CANDIDATES
 
     /**
-     * [engine] is the engine's answer, null when it was not asked ([engineUnavailable] says why); [tesseract] the
-     * Tesseract reads when they ran; [value] the crop's answer (an AP, or the catalogue name), null without one, and
-     * [answeredByEngine] whether the engine gave it; [rule] the catalogue rule that accepted the engine's name or spot
-     * ([QuestPanelMatch.EngineRule.label]), null otherwise.
+     * [engine] is the engine's answer, null when it was not asked ([engineUnavailable] says why); [value] the crop's
+     * answer (an AP, the catalogue name, or a vault name's text), null without one; [rule] the catalogue rule that
+     * accepted the engine's name or spot ([QuestPanelMatch.EngineRule.label]), null otherwise.
      */
     fun record(
         kind: WeeklyCrop,
         crop: Pattern?,
         engine: EngineWeekly?,
         engineUnavailable: String?,
-        tesseract: List<OcrText>?,
         value: String?,
-        answeredByEngine: Boolean,
         startedNanos: Long,
         rule: String? = null,
     ) {
         if (!enabled) return
         val json = DiagnosticJson.write(linkedMapOf(
-            // 2 since issue #803: `rule` and the engine's character candidates.
-            "schema" to 2,
+            // 2 since issue #803: `rule` and the engine's character candidates. 3 since issue #811: no Tesseract
+            // reads, and `answeredBy` is `engine` or `none`.
+            "schema" to 3,
             "reader" to "weeklyEngineFirst",
             "server" to prefs.gameServer.simple,
             "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
@@ -81,12 +78,7 @@ class WeeklyEngineRecorder @Inject constructor(
                     },
                 )
             },
-            "tesseract" to tesseract?.map { linkedMapOf("text" to it.text, "confidence" to it.confidence) },
-            "answeredBy" to when {
-                value == null -> "none"
-                answeredByEngine -> "engine"
-                else -> "kotlin"
-            },
+            "answeredBy" to if (value == null) "none" else "engine",
             "value" to value,
             "rule" to rule,
             "elapsedMs" to (System.nanoTime() - startedNanos) / 1_000_000,

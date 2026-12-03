@@ -26,25 +26,33 @@ enum class WeeklyCrop(val code: Int) {
 
     /** The KR enlarged spot ribbon, cut as [Spot]; read by the Korean recogniser. */
     KrSpot(5),
+
+    /** A JP vault panel's name: the ink bounds inside `WeeklyVaultAnchor.name`. Log-only evidence. */
+    VaultName(6),
+
+    /** A KR vault panel's name, cut as [VaultName]; read by the Korean recogniser. */
+    KrVaultName(7),
     ;
 
     /** Read by the Korean recogniser, which the engine loads only for these (Rust `Crop::is_korean`). */
-    val isKorean: Boolean get() = this == KrName || this == KrSpot
+    val isKorean: Boolean get() = this == KrName || this == KrSpot || this == KrVaultName
 }
 
 /**
- * The Rust reader of the weekly route's quest list. [QuestPanelReader] and [WeeklyVaultReader] ask it first for each
- * AP crop, and on JP and KR for the quest name and the spot ribbon, and read that crop with Tesseract exactly as
- * before whenever it gives no answer (design 0026, D-1: one reader answers a crop, the two are never mixed). AP comes
- * back decided; a name or spot comes back as text, which [QuestPanelMatch.engineCatalogueMatch] maps onto the
- * catalogue. It is the support-score engine's loaded model: the Rust implementation is the same object as the run's
- * support score engine, so it loads, fails and closes with it. Builds without the engine bind [NoWeeklyEngine].
+ * The Rust reader of the weekly route's quest list, the only reader of its crops: [QuestPanelReader] and
+ * [WeeklyVaultReader] give it each AP crop, the vault name, and on JP and KR the quest name and the spot ribbon
+ * (issue #811). An AP comes back decided; a name or spot comes back as text, which
+ * [QuestPanelMatch.engineCatalogueMatch] maps onto the catalogue. A plain refusal of one read gives no value, and the
+ * route's verdicts treat it as an unread value (nothing is tapped on it). It is the support-score engine's loaded
+ * model: the Rust implementation is the same object as the run's support score engine, so it loads, fails and closes
+ * with it. Builds without the engine bind [NoWeeklyEngine], and the route does not run on them.
  *
- * The KR name and spot kinds ([WeeklyCrop.isKorean]) need a second model, the Korean recogniser (issue #795): the
- * engine loads it at the first [unavailableReason] or [readWeekly] of such a kind, keeps it until [endRoute], and
- * never loads it for any other kind. When it cannot load, those kinds are unavailable for the run and every other
- * kind is not affected. A panic inside the Rust load drops the whole engine at the next call; the next read of any
- * kind is then an engine error that ends the engine for the run, so every crop falls back to Tesseract, which is safe.
+ * The KR kinds ([WeeklyCrop.isKorean]) need a second model, the Korean recogniser (issue #795): the engine loads it at
+ * the first [unavailableReason] or [readWeekly] of such a kind, keeps it until [endRoute], and never loads it for any
+ * other kind. When it cannot load, those kinds are unavailable for the run and every other kind is not affected, but
+ * nothing else can read KR names and ribbons, so the route's engine ([RunEndingWeeklyEngine]) ends a KR route there. A
+ * panic inside the Rust load drops the whole engine at the next call; the next read of any kind is then an engine
+ * error that ends the route the same way.
  *
  * None of its members throws, short of errors that leave the virtual machine unusable. The first
  * [unavailableReason] or [readWeekly] loads the engine, so neither may run on the main thread.

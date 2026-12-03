@@ -7,22 +7,16 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations
 import io.github.fate_grand_automata.scripts.locations.WeeklyVaultAnchor
 import io.github.lib_automata.MeanColor
-import io.github.lib_automata.OcrService
 import io.github.lib_automata.OcrText
 import io.github.lib_automata.ScriptAbortException
-import io.github.lib_automata.TextLineOcrOptions
-import java.text.Normalizer
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 data class VaultColor(val hue: Double, val saturation: Double) {
     val yellow get() = hue in 38.0..52.0 && saturation >= 0.80
 }
 
 object WeeklyVaultPolicy {
-    fun normalize(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).replace(Regex("[\\s\\p{P}\\p{S}]"), "")
-    fun consensus(reads: List<OcrText>): String? = reads.filter { it.text.isNotBlank() && it.confidence >= 50 }
-        .groupBy { normalize(it.text) }.filter { it.value.size >= 2 }.maxByOrNull { it.value.size }?.key
-
     fun color(rgb: MeanColor): VaultColor {
         val r = rgb.red / 255; val g = rgb.green / 255; val b = rgb.blue / 255
         val max = maxOf(r, g, b); val min = minOf(r, g, b); val d = max - min
@@ -42,21 +36,20 @@ data class VaultPanel(val anchor: WeeklyVaultAnchor, val color: VaultColor?, val
 }
 
 /**
- * The first yellow panel is Beginner. Name and displayed campaign AP are log-only evidence. Each vault panel's AP is
- * first given to the Rust engine ([WeeklyEngine]); an AP from it is the panel's AP, and otherwise today's Tesseract
- * consensus reads it (design 0026, D-1). The vault names stay on Tesseract.
+ * The first yellow panel is Beginner. Name and displayed campaign AP are log-only evidence, both read by the Rust
+ * engine ([WeeklyEngine]) and by nothing else (issue #811 step 3d). The vault is accepted by colour alone. A refusal of
+ * one read leaves that value null; a gone engine, an engine error or (on KR) a failed Korean recogniser ends the route
+ * before the vault is tapped. The name is the engine's text ([WeeklyCrop.VaultName] on JP, [WeeklyCrop.KrVaultName]
+ * on KR; no name on another server), not matched against any catalogue.
  */
 class WeeklyVaultReader @Inject constructor(
-    api: IFgoAutomataApi, private val loc: WeeklyRouteLocations, private val ocr: OcrService,
+    api: IFgoAutomataApi, private val loc: WeeklyRouteLocations,
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     private val engine: WeeklyEngine = NoWeeklyEngine,
     private val recorder: WeeklyEngineRecorder = WeeklyEngineRecorder.off(api),
 ) : IFgoAutomataApi by api {
     companion object {
         const val ANCHOR_SIMILARITY = 0.85
-        // White cost digits on the dark arrow: inverted reads agree on 10 on JP/KR.
-        // The opposite polarity misreads the thin 1 as 4, contradicting otherwise correct reads.
-        val AP_PROFILES = QuestPanelReader.AP_PROFILES.filter { it.invert }
     }
 
     fun anchorMatches() = loc.listArea.findAll(images[Images.WeeklyDailyQuest], addedTuning.weekly.similarity(ANCHOR_SIMILARITY))
@@ -70,49 +63,55 @@ class WeeklyVaultReader @Inject constructor(
         catch (e: EngineUnavailableException) { throw e }
         catch (_: Exception) { null }
 
-    private fun apOf(image: io.github.lib_automata.Pattern): Int? {
+    /**
+     * The engine's read of [image] of [kind], with its record written first. The vault panel is accepted by colour and
+     * tapped after these reads, so a gone engine (or, for a KR name, a failed Korean recogniser) ends the route here;
+     * an error answer does too, through the route's engine (RunEndingWeeklyEngine).
+     */
+    private fun engineRead(image: io.github.lib_automata.Pattern, kind: WeeklyCrop, value: (EngineWeekly) -> String?): EngineWeekly {
         val started = System.nanoTime()
-        val why = engine.unavailableReason
-        // The vault panel is accepted by colour and tapped after this read, so a gone engine ends the route here; an
-        // error answer does too, through the route's engine (RunEndingWeeklyEngine). The record is written first.
+        val why = engine.unavailableReason(kind)
         if (why != null) {
-            if (recorder.enabled) recorder.record(WeeklyCrop.VaultAp, image, null, why, null, null, false, started)
+            if (recorder.enabled) recorder.record(kind, image, null, why, null, started)
             throw EngineUnavailableException(why)
         }
-        val read = engine.readWeekly(image, WeeklyCrop.VaultAp)
-        read.failure(WeeklyCrop.VaultAp, engine.unavailableReason)?.let { failure ->
-            if (recorder.enabled) recorder.record(WeeklyCrop.VaultAp, image, read, why, null, null, false, started)
-            throw EngineUnavailableException(failure)
-        }
-        read?.apOrNull?.let { ap ->
-            if (recorder.enabled) recorder.record(WeeklyCrop.VaultAp, image, read, null, null, "$ap", true, started)
-            return ap
-        }
-        val reads = AP_PROFILES.map { ocr.detectTextLine(image, it) }
-        val ap = QuestPanelMatch.apConsensus(reads)
-        if (recorder.enabled) recorder.record(WeeklyCrop.VaultAp, image, read, why, reads, ap?.toString(), false, started)
-        return ap
+        val read = engine.readWeekly(image, kind)
+        val failure = read.failure(engine.unavailableReason)
+        if (recorder.enabled) recorder.record(kind, image, read, null, if (failure == null) value(read) else null, started)
+        if (failure != null) throw EngineUnavailableException(failure)
+        return read
     }
+
+    private fun apOf(image: io.github.lib_automata.Pattern): Int? =
+        engineRead(image, WeeklyCrop.VaultAp) { it.apOrNull?.toString() }.apOrNull
+
+    private fun nameKind(): WeeklyCrop? = when (prefs.gameServer) {
+        is GameServer.Jp -> WeeklyCrop.VaultName
+        is GameServer.Kr -> WeeklyCrop.KrVaultName
+        else -> null
+    }
+
+    /** The engine's text of the name band, or null (no kind for the server, or a refusal), with the reading for the log. */
+    private fun nameOf(band: io.github.lib_automata.Pattern): Pair<String?, List<OcrText>> {
+        val kind = nameKind() ?: return null to emptyList()
+        return QuestPanelMatch.inkCrop(band).use { crop ->
+            val read = engineRead(crop, kind, ::textOf)
+            val text = textOf(read)
+            text to listOfNotNull(text?.let { OcrText(it, ((read.confidence ?: 0f) * 100).roundToInt()) })
+        }
+    }
+
+    private fun textOf(read: EngineWeekly): String? = read.text.trim().takeIf { read.field == EngineWeeklyField.Text && it.isNotEmpty() }
 
     fun read(): List<VaultPanel> {
         val anchors = useSameSnapIn { anchors() }
         return anchors.map { anchor ->
             val color = useColor { anchor.color.getPattern().use { it.meanColor()?.let(WeeklyVaultPolicy::color) } }
-            val (reads, ap) = useSameSnapIn {
-                val language = if (prefs.gameServer is GameServer.Kr) "kor_weekly" else "jpn_weekly"
-                val reads = diagnostic { anchor.name.getPattern().use { image ->
-                    listOf(
-                        TextLineOcrOptions(scale = 3, threshold = 0.85, invert = true, padding = 12, language = language),
-                        TextLineOcrOptions(scale = 4, threshold = 0.85, invert = true, padding = 12, language = language),
-                        TextLineOcrOptions(scale = 3, threshold = 0.75, invert = true, padding = 12, language = language)
-                    ).map { ocr.detectTextLine(image, it) }
-                } + anchor.tightName.getPattern().use { image ->
-                    ocr.detectTextLine(image, TextLineOcrOptions(scale = 2, threshold = 0.75, invert = true, padding = 12, language = language))
-                } }.orEmpty()
+            val (name, reads, ap) = useSameSnapIn {
                 val ap = diagnostic { anchor.ap.getPattern().use { image -> apOf(image) } }
-                reads to ap
+                val (name, reads) = diagnostic { anchor.name.getPattern().use { band -> nameOf(band) } } ?: (null to emptyList())
+                Triple(name, reads, ap)
             }
-            val name = WeeklyVaultPolicy.consensus(reads)
             VaultPanel(anchor, color, name, reads, ap,
                 color?.yellow == true)
         }

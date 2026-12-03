@@ -122,7 +122,14 @@ fn recognizer(script: Scripted) -> Recognizer<Scripted> {
 }
 
 const AP: [Crop; 2] = [Crop::PanelAp, Crop::VaultAp];
-const TEXT: [Crop; 4] = [Crop::Name, Crop::Spot, Crop::KrName, Crop::KrSpot];
+const TEXT: [Crop; 6] = [
+    Crop::Name,
+    Crop::Spot,
+    Crop::KrName,
+    Crop::KrSpot,
+    Crop::VaultName,
+    Crop::KrVaultName,
+];
 
 #[test]
 fn every_ap_is_read_and_others_are_refused() {
@@ -313,7 +320,7 @@ fn a_wide_text_crop_is_read_at_the_planned_width() {
     )
     .unwrap();
     let min = recognizer.min_width();
-    assert_eq!(recognizer.backend().widths, vec![min; 5]);
+    assert_eq!(recognizer.backend().widths, vec![min; TEXT.len() + 1]);
 }
 
 #[test]
@@ -342,7 +349,14 @@ fn an_ap_is_read_with_digits_only_and_a_text_free() {
 #[test]
 fn a_text_read_carries_each_characters_candidates_and_an_ap_read_none() {
     let script = || Scripted::new(vec![('の', 0.7), ('城', 0.99)]);
-    for crop in [Crop::Name, Crop::Spot, Crop::KrName, Crop::KrSpot] {
+    for crop in [
+        Crop::Name,
+        Crop::Spot,
+        Crop::KrName,
+        Crop::KrSpot,
+        Crop::VaultName,
+        Crop::KrVaultName,
+    ] {
         let read = read_with(
             &mut recognizer(script()),
             crop,
@@ -396,7 +410,14 @@ fn a_text_read_whose_rows_are_not_distributions_is_an_error() {
         read_at(0.9, scale, negative, crop, image)
     };
     let text = textured(60, 21);
-    for crop in [Crop::Name, Crop::Spot, Crop::KrName, Crop::KrSpot] {
+    for crop in [
+        Crop::Name,
+        Crop::Spot,
+        Crop::KrName,
+        Crop::KrSpot,
+        Crop::VaultName,
+        Crop::KrVaultName,
+    ] {
         // A value above 1 within the sum's tolerance: refused, as the app's wire parser would.
         assert!(read_at(1.0, 1.0, false, crop, &text).is_ok(), "{crop:?}");
         assert!(read_at(0.9, 1.0005, false, crop, &text).is_ok(), "{crop:?}");
@@ -479,15 +500,28 @@ fn names_are_distinct() {
     let crops: Vec<&str> = Crop::ALL.iter().map(|c| c.name()).collect();
     assert_eq!(
         crops,
-        vec!["panel_ap", "vault_ap", "name", "spot", "kr_name", "kr_spot"]
+        vec![
+            "panel_ap",
+            "vault_ap",
+            "name",
+            "spot",
+            "kr_name",
+            "kr_spot",
+            "vault_name",
+            "kr_vault_name"
+        ]
     );
 }
 
 #[test]
 fn only_the_kr_text_kinds_are_korean_and_they_read_as_their_jp_twins() {
     let korean: Vec<Crop> = Crop::ALL.into_iter().filter(|c| c.is_korean()).collect();
-    assert_eq!(korean, vec![Crop::KrName, Crop::KrSpot]);
-    for (kr, jp) in [(Crop::KrName, Crop::Name), (Crop::KrSpot, Crop::Spot)] {
+    assert_eq!(korean, vec![Crop::KrName, Crop::KrSpot, Crop::KrVaultName]);
+    for (kr, jp) in [
+        (Crop::KrName, Crop::Name),
+        (Crop::KrSpot, Crop::Spot),
+        (Crop::KrVaultName, Crop::VaultName),
+    ] {
         assert_eq!(kr.size(), jp.size());
         assert!(!kr.is_ap());
         let (w, h) = kr.size();
