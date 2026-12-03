@@ -479,7 +479,7 @@ mod tests {
         for crop in Crop::ALL {
             assert_eq!(crop_of(crop_code(crop)), Some(crop));
         }
-        for code in [-1, 6, 99, i32::MIN, i32::MAX] {
+        for code in [-1, 8, 99, i32::MIN, i32::MAX] {
             assert_eq!(crop_of(code), None, "{code}");
         }
     }

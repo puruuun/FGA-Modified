@@ -118,7 +118,7 @@ class RustSupportScoreEngineTest {
 
         override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? {
             call("readWeekly")
-            val korean = crop == WeeklyCrop.KrName.code || crop == WeeklyCrop.KrSpot.code
+            val korean = WeeklyCrop.entries.any { it.code == crop && it.isKorean }
             return when {
                 !loaded -> WEEKLY_NOT_LOADED_REPLY
                 korean && !koreanLoaded -> KOREAN_NOT_LOADED_REPLY

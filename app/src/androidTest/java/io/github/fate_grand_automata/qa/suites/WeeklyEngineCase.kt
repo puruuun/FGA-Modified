@@ -62,6 +62,11 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
         }
     }
 
+    companion object {
+        /** Without the engine in the build the weekly route has no reader (issue #811): the case is skipped, which `run.py --native` fails. */
+        const val NOT_IN_BUILD = "this build has no OCR engine, and the weekly route reads with it only"
+    }
+
     /** One memory sample per stage: PSS total and native PSS (KB, `Debug.getMemoryInfo`) and the native heap in use. */
     private fun sampleMemory(stage: String) {
         val stages = memory ?: return

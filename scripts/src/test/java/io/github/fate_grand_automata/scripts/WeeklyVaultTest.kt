@@ -79,12 +79,6 @@ class WeeklyVaultTest {
         assertEquals(ProbeStatus.Mismatch, ProbeStatus.classify("vault name mismatch"))
     }
 
-    @Test fun `name consensus remains diagnostic only`() {
-        assertNull(WeeklyVaultPolicy.consensus(listOf(OcrText("宝物庫 初級", 90))))
-        assertEquals("宝物庫初級", WeeklyVaultPolicy.consensus(listOf(OcrText("宝物庫 初級", 90), OcrText("宝物庫《初級》", 85))))
-        assertNull(WeeklyVaultPolicy.consensus(listOf(OcrText("宝物庫 初級", 90), OcrText("宝物庫 超級", 90))))
-    }
-
     @Test fun `measured yellow green and red backgrounds only accept yellow`() {
         val yellow = WeeklyVaultPolicy.color(MeanColor(218.69, 159.04, 1.20))
         assertTrue(yellow.yellow); assertTrue(yellow.hue in 43.0..44.0)

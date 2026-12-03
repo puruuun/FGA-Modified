@@ -3,45 +3,6 @@
   "suite": "weeklyRoute",
   "cases": [
     {
-      "name": "JP-01-free-panel-match",
-      "suite": "weeklyRoute",
-      "server": "Jp",
-      "file": "docs/reference-images/Jp/weekly-route/01.png",
-      "targetName": "骸彷徨う教会",
-      "targetAp": 5,
-      "expected": {
-        "free": true,
-        "ap": 5,
-        "verdict": "Match"
-      }
-    },
-    {
-      "name": "JP-01-wrong-ap",
-      "suite": "weeklyRoute",
-      "server": "Jp",
-      "file": "docs/reference-images/Jp/weekly-route/01.png",
-      "targetName": "骸彷徨う教会",
-      "targetAp": 9,
-      "expected": {
-        "free": true,
-        "ap": 5,
-        "verdict": "Match"
-      }
-    },
-    {
-      "name": "JP-01-wrong-name",
-      "suite": "weeklyRoute",
-      "server": "Jp",
-      "file": "docs/reference-images/Jp/weekly-route/01.png",
-      "targetName": "特異点Fの長い別のクエスト名",
-      "targetAp": 5,
-      "expected": {
-        "free": true,
-        "ap": 5,
-        "verdict": "NameMismatch"
-      }
-    },
-    {
       "name": "JP-10-mission-quest-on-top",
       "suite": "weeklyRoute",
       "server": "Jp",
@@ -63,45 +24,6 @@
       "expected": {
         "free": false,
         "verdict": "NotFree"
-      }
-    },
-    {
-      "name": "KR-30-free-panel-match",
-      "suite": "weeklyRoute",
-      "server": "Kr",
-      "file": "docs/reference-images/Kr/weekly-route/30.png",
-      "targetName": "피가 끓어오르는 광연",
-      "targetAp": 19,
-      "expected": {
-        "free": true,
-        "ap": 19,
-        "verdict": "Match"
-      }
-    },
-    {
-      "name": "KR-30-wrong-ap",
-      "suite": "weeklyRoute",
-      "server": "Kr",
-      "file": "docs/reference-images/Kr/weekly-route/30.png",
-      "targetName": "피가 끓어오르는 광연",
-      "targetAp": 21,
-      "expected": {
-        "free": true,
-        "ap": 19,
-        "verdict": "Match"
-      }
-    },
-    {
-      "name": "KR-30-wrong-name",
-      "suite": "weeklyRoute",
-      "server": "Kr",
-      "file": "docs/reference-images/Kr/weekly-route/30.png",
-      "targetName": "카멜롯",
-      "targetAp": 19,
-      "expected": {
-        "free": true,
-        "ap": 19,
-        "verdict": "NameMismatch"
       }
     },
     {
@@ -785,71 +707,6 @@
       "asset": "banner:KR-308"
     },
     {
-      "name": "JP-01-strict-name-slot0-True",
-      "suite": "weeklyRoute",
-      "server": "Jp",
-      "file": "docs/reference-images/Jp/weekly-route/01.png",
-      "view": "strictPanel",
-      "expected": {
-        "match": true
-      },
-      "slot": 0,
-      "targetName": "骸彷徨う教会",
-      "targetAp": 5
-    },
-    {
-      "name": "JP-10-strict-name-slot0-False",
-      "suite": "weeklyRoute",
-      "server": "Jp",
-      "file": "docs/reference-images/Jp/weekly-route/10.png",
-      "view": "strictPanel",
-      "expected": {
-        "match": false
-      },
-      "slot": 0,
-      "targetName": "ミッションクエスト",
-      "targetAp": 5
-    },
-    {
-      "name": "JP-10-strict-name-slot1-True",
-      "suite": "weeklyRoute",
-      "server": "Jp",
-      "file": "docs/reference-images/Jp/weekly-route/10.png",
-      "view": "strictPanel",
-      "expected": {
-        "match": true
-      },
-      "slot": 1,
-      "targetName": "赦免の城",
-      "targetAp": 21
-    },
-    {
-      "name": "KR-30-strict-name-slot0-True",
-      "suite": "weeklyRoute",
-      "server": "Kr",
-      "file": "docs/reference-images/Kr/weekly-route/30.png",
-      "view": "strictPanel",
-      "expected": {
-        "match": true
-      },
-      "slot": 0,
-      "targetName": "피가 끓어오르는 광연",
-      "targetAp": 19
-    },
-    {
-      "name": "JP-01-strict-name-slot0-False",
-      "suite": "weeklyRoute",
-      "server": "Jp",
-      "file": "docs/reference-images/Jp/weekly-route/01.png",
-      "view": "strictPanel",
-      "expected": {
-        "match": false
-      },
-      "slot": 0,
-      "targetName": "未確認の教会",
-      "targetAp": 5
-    },
-    {
       "name": "API24-two-stroke-pinch-build-only",
       "suite": "weeklyRoute",
       "server": "Jp",
@@ -1145,7 +1002,8 @@
       "expected": {
         "found": true,
         "match": true,
-        "name": "ロワールの畔"
+        "name": "ロワールの畔",
+        "ap": 7
       },
       "engineRequired": [
         "ap",
@@ -1205,7 +1063,8 @@
       "expected": {
         "found": true,
         "match": true,
-        "name": "刃物の町"
+        "name": "刃物の町",
+        "ap": 7
       },
       "engineRequired": [
         "ap",
@@ -1451,7 +1310,7 @@
       "expected": {
         "found": true,
         "match": true,
-        "by": "spot-name+cells"
+        "by": "quest-name"
       },
       "spotNames": [
         "ウェストミンスター",
@@ -1468,10 +1327,6 @@
       "engineRequired": [
         "spot"
       ],
-      "engineExpected": {
-        "match": true,
-        "by": "quest-name"
-      },
       "note": "The engine reads the name (the target), so it matches by quest-name; expected keeps the Tesseract path, which reads no name and matches by spot-name+cells."
     },
     {
@@ -1558,7 +1413,7 @@
       "expected": {
         "found": true,
         "match": true,
-        "by": "spot-name+cells"
+        "by": "quest-name"
       },
       "spotNames": [
         "アトラス院",
@@ -1587,10 +1442,6 @@
       "engineRequired": [
         "spot"
       ],
-      "engineExpected": {
-        "match": true,
-        "by": "quest-name"
-      },
       "note": "The engine reads the name (the target), so it matches by quest-name; expected keeps the Tesseract path, which reads no name and matches by spot-name+cells."
     },
     {
@@ -1764,8 +1615,8 @@
       "freeQuests": 2,
       "expected": {
         "found": true,
-        "match": false,
-        "by": "mismatch"
+        "match": true,
+        "by": "quest-name"
       },
       "spotNames": [
         "ウル",
@@ -1796,10 +1647,6 @@
       "engineRequired": [
         "spot"
       ],
-      "engineExpected": {
-        "match": true,
-        "by": "quest-name"
-      },
       "note": "The engine reads the name (震える霊峰, the target), so its match is correct; expected keeps the Tesseract path, which reads no name and refuses spot-name+cells at a spot with two free quests."
     },
     {
@@ -2119,7 +1966,7 @@
       "expected": {
         "found": true,
         "match": true,
-        "by": "spot-name+cells"
+        "by": "quest-name"
       },
       "spotNames": [
         "アンカーポイント",
@@ -2152,10 +1999,6 @@
       "engineRequired": [
         "spot"
       ],
-      "engineExpected": {
-        "match": true,
-        "by": "quest-name"
-      },
       "note": "The engine reads the name (the target), so it matches by quest-name; expected keeps the Tesseract path, which reads no name and matches by spot-name+cells."
     },
     {
@@ -2216,7 +2059,7 @@
       "expected": {
         "found": true,
         "match": true,
-        "by": "spot-name+cells"
+        "by": "quest-name"
       },
       "spotNames": [
         "アンカーポイント",
@@ -2249,10 +2092,6 @@
       "engineRequired": [
         "spot"
       ],
-      "engineExpected": {
-        "match": true,
-        "by": "quest-name"
-      },
       "note": "Since PR #812 (owner decision 2026-12-02, separating share 0.95 -> 0.90) the engine reads the name 梟の村 (梟 0.718 against a residual of 0.046, a share of 0.940), so it matches by quest-name; expected keeps the Tesseract path, which matches by spot-name+cells."
     },
     {
@@ -2267,7 +2106,7 @@
       "expected": {
         "found": true,
         "match": true,
-        "by": "spot-name+cells"
+        "by": "quest-name"
       },
       "spotNames": [
         "アンカーポイント",
@@ -2300,10 +2139,6 @@
       "engineRequired": [
         "spot"
       ],
-      "engineExpected": {
-        "match": true,
-        "by": "quest-name"
-      },
       "note": "The engine reads the name (the target), so it matches by quest-name; expected keeps the Tesseract path, which reads no name and matches by spot-name+cells."
     },
     {
@@ -2718,8 +2553,8 @@
       "freeQuests": 2,
       "expected": {
         "found": true,
-        "match": false,
-        "by": "mismatch"
+        "match": true,
+        "by": "quest-name"
       },
       "spotNames": [
         "ウェストミンスター",
@@ -2736,10 +2571,6 @@
       "engineRequired": [
         "spot"
       ],
-      "engineExpected": {
-        "match": true,
-        "by": "quest-name"
-      },
       "note": "The engine reads the name (貧民窟, the target), so its match is correct; expected keeps testing that the Tesseract path refuses spot-name+cells when the spot has two free quests."
     },
     {
@@ -2982,36 +2813,6 @@
       "engineRequired": [
         "spot"
       ]
-    },
-    {
-      "name": "JP-beta8-1-q93000001-a0-legacy-beta8-reads",
-      "suite": "weeklyRoute",
-      "server": "Jp",
-      "file": "docs/reference-images/Jp/weekly-route/probe-beta8/1-q93000001-a0.webp",
-      "view": "spotLegacy",
-      "expected": {
-        "found": true
-      }
-    },
-    {
-      "name": "JP-beta8-7-q93000402-a0-legacy-beta8-reads",
-      "suite": "weeklyRoute",
-      "server": "Jp",
-      "file": "docs/reference-images/Jp/weekly-route/probe-beta8/7-q93000402-a0.webp",
-      "view": "spotLegacy",
-      "expected": {
-        "found": true
-      }
-    },
-    {
-      "name": "JP-beta8-13-q93000609-a0-legacy-beta8-reads",
-      "suite": "weeklyRoute",
-      "server": "Jp",
-      "file": "docs/reference-images/Jp/weekly-route/probe-beta8/13-q93000609-a0.webp",
-      "view": "spotLegacy",
-      "expected": {
-        "found": true
-      }
     },
     {
       "name": "JP-beta8-6-okeanos-icon-visible-part",
@@ -6464,7 +6265,12 @@
       "screen": "List",
       "gate": false,
       "daily": false,
-      "accepted": false
+      "accepted": false,
+      "vaultNames": [
+        "日替り 種火集め<弓・術編> 初級",
+        "日替り 種火集め<弓・術編> 中級",
+        "日替り 種火集め<弓・術編> 上級"
+      ]
     },
     {
       "name": "vault-Jp-07",
@@ -6475,7 +6281,10 @@
       "screen": "List",
       "gate": false,
       "daily": false,
-      "accepted": true
+      "accepted": true,
+      "vaultNames": [
+        "宝物庫の扉を開け 極級"
+      ]
     },
     {
       "name": "vault-Jp-08",
@@ -6494,6 +6303,11 @@
       "expectedAp": 10,
       "engineRequired": [
         "ap"
+      ],
+      "vaultNames": [
+        "日替り 槍の修練場 極級",
+        "宝物庫の扉を開け 初級",
+        "宝物庫の扉を開け 中級"
       ]
     },
     {
@@ -6543,6 +6357,11 @@
       "expectedAp": 10,
       "engineRequired": [
         "ap"
+      ],
+      "vaultNames": [
+        "[라이더 강화 응원] 기의 수련장《극급》",
+        "보물창고의 문을 열어라《초급》",
+        "보물창고의 문을 열어라《중급》"
       ]
     },
     {
@@ -6554,7 +6373,12 @@
       "screen": "List",
       "gate": false,
       "daily": false,
-      "accepted": false
+      "accepted": false,
+      "vaultNames": [
+        "종화 수집<궁・술 편>《초급》",
+        "종화 수집<궁・술 편>《중급》",
+        "종화 수집<궁・술 편>《상급》"
+      ]
     },
     {
       "name": "vault-Kr-13",
@@ -6565,7 +6389,10 @@
       "screen": "List",
       "gate": false,
       "daily": false,
-      "accepted": true
+      "accepted": true,
+      "vaultNames": [
+        "보물창고의 문을 열어라《극급》"
+      ]
     },
     {
       "name": "vault-Kr-14",
@@ -6658,19 +6485,6 @@
       }
     },
     {
-      "name": "JP-beta9-shimousa-free-panel-match",
-      "suite": "weeklyRoute",
-      "server": "Jp",
-      "file": "docs/reference-images/Jp/weekly-route/beta9-shimousa.webp",
-      "targetName": "千手千眼",
-      "targetAp": 21,
-      "expected": {
-        "free": true,
-        "name": "千手千眼",
-        "verdict": "Match"
-      }
-    },
-    {
       "name": "JP-beta9-shimousa-anchored-name",
       "suite": "weeklyRoute",
       "server": "Jp",
@@ -6698,7 +6512,12 @@
       "gate": false,
       "daily": false,
       "accepted": true,
-      "acceptedIndex": 1
+      "acceptedIndex": 1,
+      "vaultNames": [
+        "日替り 騎の修練場 極級",
+        "宝物庫の扉を開け 初級",
+        "宝物庫の扉を開け 中級"
+      ]
     },
     {
       "name": "JP-issue130-16x9-engine-name",
@@ -6723,11 +6542,7 @@
         "spot",
         "name"
       ],
-      "note": "Issue #803 removed the D-42 name-band picture: the engine pass must read 千手千眼 itself. Tesseract reads the name on this frame too (case JP-beta8-21-q93020303-a0).",
-      "engineExpected": {
-        "match": true,
-        "by": "quest-name"
-      }
+      "note": "Issue #803 removed the D-42 name-band picture: the engine pass must read 千手千眼 itself. Tesseract reads the name on this frame too (case JP-beta8-21-q93020303-a0)."
     },
     {
       "name": "JP-issue130-21x9-engine-name",
@@ -6748,10 +6563,6 @@
         "by": "quest-name"
       },
       "note": "Issue #803 removed the D-42 name-band picture: the engine pass must read 千手千眼 itself. Tesseract reads the name on this frame too (case JP-beta9-shimousa-anchored-name).",
-      "engineExpected": {
-        "match": true,
-        "by": "quest-name"
-      },
       "engineRequired": [
         "spot",
         "name"
@@ -6772,13 +6583,11 @@
         "庵"
       ],
       "expected": {
-        "found": true
-      },
-      "note": "Issue #803 removed the D-42 name-band picture: the engine pass must read 千手千眼 itself. Before, this case nulled the name and matched by the picture, so the Tesseract name on this frame was never checked; the Tesseract pass checks only that a panel is found, and the planner records its verdict at device QA.",
-      "engineExpected": {
+        "found": true,
         "match": true,
         "by": "quest-name"
       },
+      "note": "Issue #803 removed the D-42 name-band picture: the engine pass must read 千手千眼 itself. Before, this case nulled the name and matched by the picture, so the Tesseract name on this frame was never checked; the Tesseract pass checks only that a panel is found, and the planner records its verdict at device QA.",
       "engineRequired": [
         "spot",
         "name"

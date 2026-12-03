@@ -520,3 +520,70 @@
 
 - 기기 측정(시간, 메모리)과 기기 QA는 플래너가 실행
 - 표본은 1·2부와 같음(KR 리본 원본 8개). KR 자모 쌍의 실제 리본은 없어 강제 경쟁자 시험으로만 확인
+
+## 4부 (이슈 #811 3d단계): 주간 루트는 엔진으로만 읽음
+
+위 1~3부의 "엔진이 답하지 않으면 Tesseract가 그대로 읽음"은 이 단계에서 끝났다. 이제 AP, 퀘스트 이름, 스팟 리본, 금고 AP와 금고 이름은 엔진만 읽는다. 소유자 규칙: 엔진 교체만 한다(화면 흐름, 자르기, 판정 논리, 템플릿 그대로), 실제 캡처에서 본 문제만 고친다, 통과 기준은 실제 캡처 틀림 0.
+
+### 판정 규칙 (바뀐 것)
+
+- 엔진의 단순 거절(빈 글, 낮은 신뢰도, 카탈로그의 한 항목으로 안 정해짐)은 값이 없음. 퀘스트 판의 `ap`/`nameText`/`spotText`가 null이고 `matchBy`는 이름과 리본이 없으면 null, `verdict`는 `NameMismatch`라서 판을 누르지 않음. AP는 두 소비처(`WeeklyRouteDriver`의 판 로그와 금고 판독) 어디서도 비교에 쓰이지 않고 로그의 `ap=null`로만 남음(`PanelVerdict.ApUnreadable`은 `verdict()`가 돌려주지 않음)
+- 엔진이 없거나 잃거나 오류 답이면 #813처럼 다음 탭 전에 멈춤. 새로 KR에서 한국어 인식기가 불러와지지 않거나 `Unavailable`로 답하면(예전에는 읽을 때마다 Tesseract로 떨어졌음) KR 루트도 멈춤
+- 금고 이름: 새 읽기 종류 `vault_name`(6, JP)과 `kr_vault_name`(7, KR, 한국어 인식기), 330x28(`WeeklyVaultAnchor.name`의 720p 띠, 잉크 경계로 자름). 카탈로그 없이 엔진의 글을 로그에만 남기고, 거절이면 이름 없음. 금고 선택은 예전처럼 색
+- 글자 폭 칸(`inkExtent`, `cellsOf`, `spot-name+cells`)은 OCR이 아니라 그대로
+- 다른 서버: 주간 루트는 JP(공식, BetterFGO)와 KR에서만 열림(`ScriptLauncher`의 서버 조건, `AtlasRouteRepository`의 `require(server in setOf("JP","KR"))`). NA, CN, TW에서는 시작할 수 없고, 읽기 코드는 그 서버에서 이름·리본·금고 이름 종류가 없어 값 없음으로 답함. 추가한 것 없음
+
+### 1단계 측정: 엔진만으로 실제 캡처 (PC, release, `rust` 9454a7c0의 판독기 + 금고 이름 종류)
+
+방법: `weekly_eval`(제품 디코더)에 실제 캡처에서 자른 모음을 넣고 제품 카탈로그 규칙(Python 거울, 3부의 `sim.py` r9)으로 판정. 이름·리본은 3부의 실제 모음을 현재 머리에서 다시 돌림(`build/orchestration/rust/weeklyonly/`의 `mkindex.py`, `judge.py`). 기기 `weeklyRoute` 보고(MuMu, dd807ddf, `qa812b-final`)의 엔진 읽기(AP 124건, 이름 107건, 리본 101건)도 같은 판정으로 대조.
+
+| 실제 캡처 | 수 | 맞음 / 답 없음 / 틀림 |
+|---|---|---|
+| 퀘스트 패널 AP (JP 44, KR 1) | 45 | 45 / 0 / 0 |
+| 금고 AP (JP 10, KR 7) | 17 | 17 / 0 / 0 |
+| JP 이름 (세 자르기 묶음 x 44화면) | 132 | 132 / 0 / 0 |
+| JP 이름, 이름 띠 640 폭으로 다시 자른 것 | 45 | 45 / 0 / 0 |
+| JP 리본 (세 묶음, 표본 정정 뒤) | 115 | 111 / 4 / 0 |
+| KR 이름 (원본 10, 로컬 표본 8), 640 폭으로 다시 자른 것 | 18 + 11 | 17 / 1 / 0, 11 / 0 / 0 |
+| KR 리본 (원본 8, 로컬 표본 8) | 16 | 16 / 0 / 0 |
+
+- 답 없음: JP 리본 `砂嵐の砂漠` 2화면 x 2묶음(작은 지점 이름이 잘려 들어와 `岗の砂漠` 0.845, 글 신뢰도 0.90 미만), KR 이름 1(연구 표본에 `Lv`가 들어온 자르기, 앱에서는 나오지 않는 자르기. 그 이름의 640 폭 자르기는 맞음)
+- AP 정답 근거: `index-ap-real.tsv`의 손으로 단 정답(54 + 8), 그리고 기기 보고에서 같은 퀘스트 이름의 AP가 모든 케이스에서 같은 값(37개 이름, 불일치 0)
+- 추가 쓸어 보기(정답 없이): 저장소의 JP·KR 주간 화면 전체와 소유자 캡처 폴더(읽기 전용)에서 앱의 문턱 0.75로 Free Quest 표시를 찾아 앱과 같은 AP 자리(50x38)로 자른 패널 55개(화면 165장 중). 엔진은 55개 모두 답했고(답 없음 0) 값은 5, 7, 9, 3, 15, 16, 17, 18, 19, 20, 21로 모두 이 경로의 퀘스트 AP 값. 정답이 없는 것이라 틀림은 판정하지 못하고, 위 45개와 기기 보고의 이름별 일관성이 근거
+- Tesseract가 답하는데 엔진이 못 읽는 케이스: 기기 보고의 이름·리본·AP 읽기 중 없음. 엔진이 안 읽은 5건은 모두 Tesseract도 못 읽음(`JP-beta8-6`, `JP-beta8-30`은 리본 글이 없는 캡처, `JP-beta8-11`, `-12`는 `砂嵐の砂漠`, `JP-issue130-sibling-spot-not-match`는 그 장의 스팟 목록에 없는 리본이라 둘 다 읽지 않음). 반대로 엔진만 읽는 것은 많음(Tesseract 이름 unread 후 리본으로 맞던 6건과 AP unread 2건)
+- 금고 이름(17판, 소유자 캡처가 아니라 저장소의 금고 화면 `docs/reference-images/{Jp,Kr}/weekly-vault`의 판 제목, 정답은 내가 잘라낸 그림을 눈으로 읽어 단 것): 아래 표. 비교는 글자와 숫자만(괄호, 점은 뺌)
+
+| 자르기 | JP (10) | KR (7) | 가장 약한 글자 신뢰도(JP, 맞은 것 중) |
+|---|---|---|---|
+| 띠 `name` 330x28의 잉크 경계 | 10 / 10 | 7 / 7 | 0.525 |
+| 띠 `tightName` 330x20의 잉크 경계 | 10 / 10 | 6 / 7 (`종화`를 `총화`로) | 0.542 |
+| `tightName` 그대로 | 10 / 10 | 7 / 7 | 0.506 |
+
+  선택: `name` 띠(330x28). 같은 잉크 자르기를 이름·리본 읽기가 쓰고, KR에서 틀린 글자가 없음. Tesseract의 금고 이름은 `玉物庫の万を開け極級`처럼 틀린 것도 있었음. KR 글은 괄호가 `《》` 대신 `<>`/`«»`로, 가운뎃점이 `・` 대신 `·`로 읽히고 글자는 모두 같음(로그에만 쓰므로 그대로)
+- 틀림 0이라 멈추지 않고 2단계로 갔음
+
+### 2단계: 바꾼 것
+
+- Kotlin: `QuestPanelReader`와 `WeeklyVaultReader`에서 Tesseract 경로와 `OcrService` 생성자 인자 제거. `QuestPanelMatch`의 Tesseract 투표(`nameConsensus`, `canonicalName`, `canonicalSpot`, `canonicalSpotQuestName`, `editDistance`, `apConsensus`와 문턱 상수)와 `AP_PROFILES`, 슬롯 읽기(`read`, `readName`, `nameReadings`, `readAp`, `apReadings`, `nameWidthPx`, `spotReadings`)와 `WeeklyVaultPolicy.consensus`/`normalize` 제거. `EngineWeekly.failure`는 `Unavailable`을 종류와 관계없이 실패로 보고, `RunEndingWeeklyEngine.unavailableReason(kind)`는 한국어 인식기 이유도 던짐. 기록 schema 3
+- Rust: `Crop::VaultName`(6), `Crop::KrVaultName`(7), `wire-codes.txt`, `crop-size.txt`, Kotlin `WeeklyCrop`
+- 기기 QA: `TesseractOnlyWeeklyEngine`과 Tesseract 쪽 필드 제거. 엔진이 없는 빌드는 케이스를 skip(`run.py --native`가 실패로 셈). 케이스 346 → 331
+
+### 기기 QA 케이스 바뀜 (기대값은 엔진의 답)
+
+| 케이스 | 예전 → 새 | 이유 |
+|---|---|---|
+| `JP-01-free-panel-match`, `JP-01-wrong-ap`, `JP-01-wrong-name`, `KR-30-free-panel-match`, `KR-30-wrong-ap`, `KR-30-wrong-name`, `JP-beta9-shimousa-free-panel-match` | 있음 → 제거 | 슬롯 기준 Tesseract 읽기(`read(slot)`)가 없어짐. 같은 화면의 `anchoredPanel` 케이스(`JP-01-anchored`, `JP-33-anchored-reject-name`, `KR-30-anchored`, `JP-beta9-shimousa-anchored-name` 등)가 엔진으로 같은 것을 확인 |
+| `JP-01-strict-name-slot0-True`, `-False`, `JP-10-strict-name-slot0-False`, `JP-10-strict-name-slot1-True`, `KR-30-strict-name-slot0-True` | 있음 → 제거 | `strictPanel`은 슬롯 Tesseract 읽기. `anchoredPanel`로 덮임 |
+| `JP-beta8-1-q93000001-a0-legacy-beta8-reads`, `JP-beta8-7-...`, `JP-beta8-13-...` | 있음 → 제거 | `spotLegacy`는 beta.8의 Tesseract 두 판독을 재현하던 원인 조사용 |
+| `JP-probe-beta7-08-panel-93000103`, `JP-probe-beta7-11-panel-93000106` | AP unread 기대 없음 → `ap: 7` | Tesseract가 못 읽던 AP를 엔진이 읽음 |
+| `JP-beta8-7-q93000402-a0`, `-10-q93000602-a0`, `-24-q93030214-a0`, `-26-q93030205-a0`, `-27-q93030209-a0` | `by: spot-name+cells` → `quest-name` | Tesseract가 못 읽던 이름을 엔진이 읽음(`engineExpected`를 `expected`로 합침) |
+| `JP-beta8-15-q93000713-a0` | `match: false` → `true`, `by: quest-name` | 같음(Tesseract는 이름도 못 읽어 불일치였음) |
+| `JP-beta8-7-q93000402-a0-neg-two-free-quests` | `match: false` → `true`, `by: quest-name` | 같음. 이름이 읽혀서 이 음성 케이스의 전제(이름 미판독)가 없어짐 |
+| `JP-issue130-16x9-engine-name`, `-21x9-`, `-19.5x9-engine-name` | `engineExpected`를 `expected`로 합침(19.5x9는 `found`만 → `found`, `match`, `by: quest-name`) | Tesseract 패스가 없어짐 |
+| `vault-Jp-06`, `-07`, `-08`, `vault-Jp-beta9-clear-new`, `vault-Kr-11`, `-12`, `-13` | `vaultNames` 추가 | 엔진의 금고 이름이 판 제목과 글자·숫자까지 같아야 함(이 문서의 1단계 표) |
+
+기기에서 실행하지 않았음(adb 금지). `:app:compileDeviceTestAndroidTestKotlin`만 확인. 플래너가 `weeklyRoute` 스위트를 `--native`로 돌려 케이스 기대값과 금고 이름을 확인해야 함.
+
+### 남은 것 (5단계)
+
+`OcrService`, `TesseractOcrService`, `Region.detectText`, `OcrText`(`QuestPanel.rawNames`/`rawSpots`, `VaultPanel.rawNames`가 아직 씀), Tesseract 라이브러리와 traineddata는 다른 기능이 아직 쓰므로 5단계에서 지움. 주간 경로에서 호출하는 곳은 없음.

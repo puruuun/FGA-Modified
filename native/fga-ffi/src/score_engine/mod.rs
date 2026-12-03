@@ -1026,7 +1026,7 @@ mod tests {
 
     #[test]
     fn an_unknown_weekly_crop_is_an_error_without_touching_the_pixels() {
-        for code in [-1, 6, i32::MAX] {
+        for code in [-1, 8, i32::MAX] {
             let reply = read_weekly_entry(|_| panic!("fetched for crop {code}"), code, 50, 38);
             assert_eq!(
                 &reply[..2],
@@ -1206,7 +1206,11 @@ mod tests {
     fn korean_kinds_read_on_the_korean_recogniser_only_while_it_is_loaded() {
         let mut engine = Engine::new(Fixed::recognizer("の21"), korean_loader);
         let before = other_reads(&mut engine);
-        for kind in [weekly::Crop::KrName, weekly::Crop::KrSpot] {
+        for kind in [
+            weekly::Crop::KrName,
+            weekly::Crop::KrSpot,
+            weekly::Crop::KrVaultName,
+        ] {
             assert_eq!(
                 weekly_text(&mut engine, kind),
                 Err(KOREAN_NOT_LOADED.to_owned())
@@ -1215,7 +1219,11 @@ mod tests {
 
         assert_eq!(engine.load_korean(Path::new("kr.onnx")), Ok(()));
         assert!(engine.has_korean());
-        for kind in [weekly::Crop::KrName, weekly::Crop::KrSpot] {
+        for kind in [
+            weekly::Crop::KrName,
+            weekly::Crop::KrSpot,
+            weekly::Crop::KrVaultName,
+        ] {
             assert_eq!(weekly_text(&mut engine, kind), Ok("가가".to_owned()));
         }
         assert_eq!(

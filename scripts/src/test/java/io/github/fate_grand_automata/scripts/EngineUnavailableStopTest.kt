@@ -259,11 +259,17 @@ class EngineUnavailableStopTest {
         verify(exactly = 1) { route.driver.close() }
     }
 
-    @Test fun `the Korean recogniser failing alone does not stop the route`() {
-        val route = Route(FakeWeeklyEngine(koreanWhy = "the Korean recogniser did not load"), items())
-        every { route.driver.openSpot(any()) } returns SpotOutcome.Started
-        val reason = assertIs<AutoWeeklyRoute.ExitReason.Finished>(route.exit())
-        assertTrue(reason.results.all { it.status == StopStatus.Done })
+    @Test fun `the Korean recogniser failing ends a KR route at the read that needs it, before the next tap`() {
+        val why = "the Korean recogniser did not load"
+        val route = Route(FakeWeeklyEngine(koreanWhy = why), items())
+        // The reader asks the route's engine for its Korean kind before it reads a name, and the decorator throws.
+        every { route.driver.openSpot(any()) } answers {
+            RunEndingWeeklyEngine(FakeWeeklyEngine(koreanWhy = why)).unavailableReason(WeeklyCrop.KrName)
+            SpotOutcome.Started
+        }
+        val reason = assertIs<AutoWeeklyRoute.ExitReason.EngineUnavailable>(route.exit())
+        assertEquals(why, reason.reason)
+        verify(exactly = 0) { route.driver.battle(any(), any()) }
     }
 
     @Test fun `an engine lost in the middle of the route ends it at that read and is not a navigation error`() {
@@ -352,14 +358,18 @@ class EngineUnavailableStopTest {
         assertFailsWith<EngineUnavailableException> { RunEndingWeeklyEngine(fake).readWeekly(crop, WeeklyCrop.PanelAp) }
     }
 
-    @Test fun `the decorator passes refusals and a failing Korean recogniser through`() {
+    @Test fun `the decorator passes refusals through and ends the run on a failing Korean recogniser`() {
+        val why = "the Korean recogniser did not load"
         val fake = FakeWeeklyEngine(mapOf(
             WeeklyCrop.PanelAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank), FakeWeeklyEngine.ap(21)),
-        ), koreanWhy = "the Korean recogniser did not load")
+        ), koreanWhy = why)
         val engine = RunEndingWeeklyEngine(fake)
         assertNull(engine.readWeekly(crop, WeeklyCrop.PanelAp).apOrNull)
         assertEquals(21, engine.readWeekly(crop, WeeklyCrop.PanelAp).apOrNull)
-        assertEquals("the Korean recogniser did not load", engine.unavailableReason(WeeklyCrop.KrName))
+        assertNull(engine.unavailableReason(WeeklyCrop.PanelAp))
+        for (kind in listOf(WeeklyCrop.KrName, WeeklyCrop.KrSpot, WeeklyCrop.KrVaultName)) {
+            assertEquals(why, assertFailsWith<EngineUnavailableException> { engine.unavailableReason(kind) }.reason, "$kind")
+        }
     }
 
     @Test fun `the decorator ends the run on a crop error although the engine stays loaded`() {
@@ -369,16 +379,12 @@ class EngineUnavailableStopTest {
         assertNull(fake.unavailableReason)
     }
 
-    /**
-     * Conservative path: Rust answers `Unavailable` only for the Korean recogniser, so a non-Korean `Unavailable` with the
-     * engine up is not a state the real engine gives; the decorator ends the run on it anyway.
-     */
-    @Test fun `the decorator conservatively ends the run on a non-Korean unavailable answer, but not for the Korean recogniser alone`() {
+    @Test fun `the decorator ends the run on an unavailable answer of any kind, the Korean recogniser's included`() {
         val unavailable = io.github.fate_grand_automata.scripts.modules.EngineWeekly.unknown(EngineWeeklyUnknownReason.Unavailable, "no engine")
         val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.PanelAp to listOf(unavailable), WeeklyCrop.KrName to listOf(unavailable)))
         val engine = RunEndingWeeklyEngine(fake)
         assertFailsWith<EngineUnavailableException> { engine.readWeekly(crop, WeeklyCrop.PanelAp) }
-        assertEquals(EngineWeeklyUnknownReason.Unavailable, (engine.readWeekly(crop, WeeklyCrop.KrName).field as io.github.fate_grand_automata.scripts.modules.EngineWeeklyField.Unknown).reason)
+        assertFailsWith<EngineUnavailableException> { engine.readWeekly(crop, WeeklyCrop.KrName) }
     }
 
     // ---- the vault, through the real reader and driver
@@ -386,7 +392,6 @@ class EngineUnavailableStopTest {
     private class Vault(engine: io.github.fate_grand_automata.scripts.modules.WeeklyEngine, recorder: io.github.fate_grand_automata.scripts.modules.WeeklyEngineRecorder? = null) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val loc = mockk<io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations>(relaxed = true)
-        val ocr = mockk<io.github.lib_automata.OcrService>()
         val anchor = io.github.fate_grand_automata.scripts.locations.WeeklyVaultAnchor(Location(400, 400))
         val apCrop = mockk<Pattern>(relaxed = true, name = "vaultAp")
         val colorCrop = mockk<Pattern>(relaxed = true, name = "vaultColor")
@@ -403,11 +408,8 @@ class EngineUnavailableStopTest {
             every { with(api) { anchor.ap.getPattern(any()) } } returns apCrop
             every { with(api) { anchor.color.getPattern(any()) } } returns colorCrop
             every { colorCrop.meanColor() } returns io.github.lib_automata.MeanColor(255.0, 190.0, 0.0)
-            every { ocr.detectTextLine(any(), any<io.github.lib_automata.TextLineOcrOptions>()) } answers {
-                io.github.lib_automata.OcrText(if (firstArg<Pattern>() === apCrop) "10" else "", 95)
-            }
-            reader = if (recorder == null) io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(api, loc, ocr, engine = engine)
-                else io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(api, loc, ocr, engine = engine, recorder = recorder)
+            reader = if (recorder == null) io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(api, loc, engine = engine)
+                else io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(api, loc, engine = engine, recorder = recorder)
             driver = spyk(WeeklyRouteDriver(api, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), io.github.fate_grand_automata.scripts.models.battle.BattleState(), mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), reader))
@@ -453,7 +455,7 @@ class EngineUnavailableStopTest {
     }
 
     @Test fun `an available engine reads the vault AP and the yellow panel is tapped`() {
-        val vault = Vault(RunEndingWeeklyEngine(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))))))
+        val vault = Vault(RunEndingWeeklyEngine(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10)), WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.text("宝物庫の扉を開け 初級"))))))
         assertEquals(SpotOutcome.Started, vault.driver.openSpot(vaultQuest))
         io.mockk.verify(exactly = 1) { with(vault.api) { vault.anchor.tap.click(1) } }
     }

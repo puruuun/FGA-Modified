@@ -14,17 +14,17 @@ import io.github.fate_grand_automata.scripts.modules.NoWeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.QuestPanel
 import io.github.fate_grand_automata.scripts.modules.QuestPanelMatch
 import io.github.fate_grand_automata.scripts.modules.QuestPanelReader
+import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
+import io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.SpotReading
 import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
 import io.github.fate_grand_automata.scripts.modules.WeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.WeeklyEngineRecorder
 import io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader
 import io.github.lib_automata.Location
-import io.github.lib_automata.OcrService
 import io.github.lib_automata.OcrText
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
-import io.github.lib_automata.TextLineOcrOptions
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -78,7 +78,7 @@ internal class FakeWeeklyEngine(
         reads += kind
         val answer = queues[kind]?.removeFirstOrNull() ?: error("no scripted answer for $kind")
         check((answer.field is EngineWeeklyField.Ap) <= (kind == WeeklyCrop.PanelAp || kind == WeeklyCrop.VaultAp))
-        check((answer.field == EngineWeeklyField.Text) <= (kind == WeeklyCrop.Name || kind == WeeklyCrop.Spot || kind.isKorean))
+        check((answer.field == EngineWeeklyField.Text) <= (kind == WeeklyCrop.Name || kind == WeeklyCrop.Spot || kind == WeeklyCrop.VaultName || kind.isKorean))
         if (answer.field == EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError) && answer.detail != NOT_GRAY) {
             why = "the engine failed in a read and is not used again in this run: ${answer.detail}"
         }
@@ -129,8 +129,8 @@ internal class FakeWeeklyEngine(
 }
 
 /**
- * The engine-first weekly route reads: AP, and on JP the quest name and the spot ribbon, from the engine first; the
- * existing Tesseract path exactly as before whenever it gives no accepted answer; KR names and spots never asked.
+ * The weekly route reads: AP, the quest name and the spot ribbon (JP and KR) and the vault name come from the engine
+ * and from nothing else. A refusal, or a text that maps onto no catalogue entry, gives no value (no tap follows).
  */
 class WeeklyEngineFirstTest {
     private class Recorder : IReaderDiagnostics {
@@ -145,12 +145,10 @@ class WeeklyEngineFirstTest {
     private val catalogue = listOf("赦免の城", "骸彷徨う教会", "千手千眼", "テリトリー", "花の都")
     private val spots = listOf("未確認座標X-A", "未確認座標X-E", "庵")
 
-    /** One JP or KR panel on a fixed anchor; Tesseract answers [apText], [nameText] and [spotText] for every profile. */
-    private class Fixture(server: GameServer = GameServer.Jp.Original, var apText: String = "21",
-                          var nameText: String = "赦免の城", var spotText: String = "庵") {
+    /** One JP or KR panel on a fixed anchor. */
+    private class Fixture(server: GameServer = GameServer.Jp.Original) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val loc = mockk<QuestPanelLocations>(relaxed = true)
-        val ocr = mockk<OcrService>()
         val anchor = QuestPanelAnchor(Location(1300, 300))
         private fun crop(name: String, w: Int, h: Int) = mockk<Pattern>(relaxed = true, name = name).also {
             every { it.width } returns w
@@ -161,8 +159,6 @@ class WeeklyEngineFirstTest {
         val apCrop = crop("ap", 50, 38)
         val nameCrop = crop("name", 320, 30)
         val spotCrop = crop("spot", 350, 32)
-        val ocrCalls = mutableListOf<Pattern>()
-
         init {
             val mark = mockk<Pattern>(relaxed = true).also { every { it.width } returns 100; every { it.height } returns 80 }
             every { api.images[Images.FreeQuestLabel, any()] } returns mark
@@ -174,15 +170,10 @@ class WeeklyEngineFirstTest {
             every { with(api) { anchor.ap.getPattern(any()) } } returns apCrop
             every { with(api) { anchor.name.getPattern(any()) } } returns nameCrop
             every { with(api) { Region(400, 936, 700, 64).getPattern(any()) } } returns spotCrop
-            every { ocr.detectTextLine(any(), any<TextLineOcrOptions>()) } answers {
-                val pattern = firstArg<Pattern>()
-                ocrCalls += pattern
-                OcrText(when (pattern) { apCrop -> apText; spotCrop -> spotText; else -> nameText }, 95)
-            }
         }
 
         fun reader(engine: WeeklyEngine, recorder: WeeklyEngineRecorder = WeeklyEngineRecorder.off(api)) =
-            QuestPanelReader(api, loc, ocr, engine = engine, recorder = recorder)
+            QuestPanelReader(api, loc, engine = engine, recorder = recorder)
     }
 
     private fun read(f: Fixture, engine: WeeklyEngine, server: GameServer = GameServer.Jp.Original,
@@ -210,7 +201,7 @@ class WeeklyEngineFirstTest {
         FakeWeeklyEngine(mapOf(WeeklyCrop.PanelAp to listOf(FakeWeeklyEngine.ap(19)), WeeklyCrop.KrName to name,
             WeeklyCrop.KrSpot to spot), koreanWhy = koreanWhy)
 
-    @Test fun `the engine's AP, name and spot are the panel's and Tesseract is not asked`() {
+    @Test fun `the engine's AP, name and spot are the panel's`() {
         val f = Fixture()
         val e = engine(listOf(FakeWeeklyEngine.ap(9)), listOf(FakeWeeklyEngine.text("千手千眼")), listOf(FakeWeeklyEngine.text("未確認座標X-E")))
         val (panel, spot) = read(f, e)
@@ -218,14 +209,10 @@ class WeeklyEngineFirstTest {
         assertEquals("千手千眼", panel.nameText)
         assertEquals("未確認座標X-E", spot.text)
         assertEquals(listOf(OcrText("千手千眼", 99)), panel.rawNames)
-        assertTrue(f.ocrCalls.isEmpty())
         assertEquals("quest-name", QuestPanelMatch.matchBy(panel, "千手千眼", "未確認座標X-E", 1))
     }
 
-    @Test fun `every refusal or unmatched text leaves that crop to Tesseract exactly as without an engine`() {
-        val expected = Fixture().let { f -> read(f, NoWeeklyEngine) }
-        assertEquals(21, expected.first.ap)
-        assertEquals("赦免の城", expected.first.nameText)
+    @Test fun `every refusal or unmatched text gives no value, and a panel with none is never matched`() {
         for (answers in listOf(
             Triple(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.LowConfidence, "21"),
                 FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank), FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.CropSize)),
@@ -234,26 +221,29 @@ class WeeklyEngineFirstTest {
             Triple(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Range, "0"),
                 FakeWeeklyEngine.text("赦免の城", 0.79f), FakeWeeklyEngine.text("庵", 0.79f)),
         )) {
-            val f = Fixture()
-            val none = read(Fixture(), NoWeeklyEngine)
-            val withEngine = read(f, engine(listOf(answers.first), listOf(answers.second), listOf(answers.third)))
-            assertEquals(none, withEngine, "$answers")
+            val (panel, spot) = read(Fixture(), engine(listOf(answers.first), listOf(answers.second), listOf(answers.third)))
+            assertNull(panel.ap, "$answers")
+            assertNull(panel.nameText, "$answers")
+            assertNull(spot.text, "$answers")
+            // The panel's verdicts: no name and no spot is no match, whatever the target.
+            for (target in catalogue) {
+                assertNull(QuestPanelMatch.matchBy(panel, target, "庵", 1), target)
+                assertEquals("NameMismatch", QuestPanelMatch.label(QuestPanelMatch.strictVerdict(panel, 21, target, GameServer.Jp.Original)))
+            }
         }
     }
 
-    @Test fun `an unavailable engine is not asked, no crop is cut for it, and the read equals a build without it`() {
+    @Test fun `an unavailable engine is not asked and every value is empty`() {
         val e = FakeWeeklyEngine(why = "this run has no engine")
-        val without = Fixture()
-        val withEngine = Fixture()
-        assertEquals(read(without, NoWeeklyEngine), read(withEngine, e))
+        val (panel, spot) = read(Fixture(), e)
+        assertEquals(QuestPanel(true, null, null, null), panel.copy(nameCells = null, nameWidthPx = null))
+        assertNull(spot.text)
         assertTrue(e.reads.isEmpty())
-        verify(exactly = 0) { with(withEngine.api) { any<Region>().getPattern("enlarged_spot_name_engine") } }
-        for (f in listOf(without, withEngine)) verify(exactly = 1) { f.nameCrop.crop(any()) }
     }
 
-    private val kr = { Fixture(GameServer.Kr, apText = "19", nameText = "피가 끓어오르는 광연", spotText = "광장") }
+    private val kr = { Fixture(GameServer.Kr) }
 
-    @Test fun `KR names and spots go to the Korean recogniser and Tesseract is not asked`() {
+    @Test fun `KR names and spots go to the Korean recogniser`() {
         val f = kr()
         val e = krEngine(listOf(FakeWeeklyEngine.text("피가 끓어오르는 광연")), listOf(FakeWeeklyEngine.text("<미확인좌표 X-A>")))
         val (panel, spot) = readKr(f, e)
@@ -261,40 +251,39 @@ class WeeklyEngineFirstTest {
         assertEquals("피가끓어오르는광연", panel.nameText)
         assertEquals("미확인좌표X-A", spot.text)
         assertEquals(listOf(WeeklyCrop.KrSpot, WeeklyCrop.PanelAp, WeeklyCrop.KrName), e.reads)
-        assertTrue(f.ocrCalls.isEmpty())
         assertEquals("quest-name", QuestPanelMatch.matchBy(panel, "피가 끓어오르는 광연", "미확인좌표 X-A", 1))
     }
 
-    @Test fun `KR names and spots the engine does not answer are read exactly as without it`() {
-        val none = kr()
-        val expected = readKr(none, NoWeeklyEngine)
-        assertEquals("피가끓어오르는광연", expected.first.nameText)
+    @Test fun `KR names and spots the engine does not answer give no value`() {
         for (answers in listOf(
             FakeWeeklyEngine.text("피가 끓어오르는 광연", 0.79f) to FakeWeeklyEngine.text("광장", 0.79f),
             FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank) to FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.CropSize),
             FakeWeeklyEngine.text("없는 이름") to FakeWeeklyEngine.text("어딘가"),
         )) {
-            val f = kr()
-            val actual = readKr(f, krEngine(listOf(answers.first), listOf(answers.second)))
-            assertEquals(expected.first.copy(ap = 19), actual.first, "$answers")
-            assertEquals(expected.second, actual.second, "$answers")
-            assertEquals(none.ocrCalls.filter { it !== none.apCrop }.size, f.ocrCalls.size, "$answers")
+            val (panel, spot) = readKr(kr(), krEngine(listOf(answers.first), listOf(answers.second)))
+            assertEquals(19, panel.ap, "$answers")
+            assertNull(panel.nameText, "$answers")
+            assertNull(spot.text, "$answers")
         }
     }
 
-    @Test fun `without the Korean recogniser KR names and spots are not asked and read exactly as without an engine`() {
-        val none = kr()
-        val expected = readKr(none, NoWeeklyEngine)
-        val f = kr()
+    @Test fun `without the Korean recogniser KR names and spots are not asked and give no value`() {
         val e = krEngine(koreanWhy = "the Korean OCR model could not be prepared: FileNotFoundException: ocr/korean-ocr-model.properties")
-        val actual = readKr(f, e)
-        assertEquals(expected.first.copy(ap = 19), actual.first)
-        assertEquals(expected.second, actual.second)
-        // The AP still comes from the engine; the Korean kinds were asked about and never read, and no crop was cut.
+        val (panel, spot) = readKr(kr(), e)
+        // The AP still comes from the engine; the Korean kinds were asked about and never read.
+        assertEquals(19, panel.ap)
+        assertNull(panel.nameText)
+        assertNull(spot.text)
         assertEquals(listOf(WeeklyCrop.PanelAp), e.reads)
         assertEquals(listOf(WeeklyCrop.KrSpot, WeeklyCrop.KrName), e.asked.filter { it.isKorean })
-        verify(exactly = 0) { with(f.api) { any<Region>().getPattern("enlarged_spot_name_engine") } }
-        for (fixture in listOf(none, f)) verify(exactly = 1) { fixture.nameCrop.crop(any()) }
+    }
+
+    @Test fun `with the route's engine a failed Korean recogniser ends the KR read before any value is used`() {
+        val why = "the Korean OCR model could not be prepared"
+        val e = RunEndingWeeklyEngine(krEngine(koreanWhy = why))
+        val f = kr()
+        assertEquals(why, assertFailsWith<EngineUnavailableException> { f.reader(e).readSpot(GameServer.Kr, krSpots) }.reason)
+        assertEquals(why, assertFailsWith<EngineUnavailableException> { f.reader(e).readAnchored(GameServer.Kr, f.anchor, krCatalogue) }.reason)
     }
 
     @Test fun `the KR catalogue rule keeps close KR names apart`() {
@@ -378,13 +367,11 @@ class WeeklyEngineFirstTest {
         assertEquals(1, e.routesEnded)
     }
 
-    @Test fun `the engine and Tesseract are never mixed within a crop`() {
-        // A weak engine name and Tesseract reads that never agree give no name, not the engine's.
-        val f = Fixture(nameText = "")
-        val (panel, _) = read(f, engine(listOf(FakeWeeklyEngine.ap(21)), listOf(FakeWeeklyEngine.text("千手千眼", 0.5f)),
+    @Test fun `a weak engine name gives no name, and its text stays in the reading for the log`() {
+        val (panel, _) = read(Fixture(), engine(listOf(FakeWeeklyEngine.ap(21)), listOf(FakeWeeklyEngine.text("千手千眼", 0.5f)),
             listOf(FakeWeeklyEngine.text("庵"))))
         assertNull(panel.nameText)
-        assertTrue(panel.rawNames.all { it.text == "" })
+        assertEquals(listOf(OcrText("千手千眼", 50)), panel.rawNames)
     }
 
     /**
@@ -554,7 +541,6 @@ class WeeklyEngineFirstTest {
         assertEquals("梟の村", panel.nameText)
         assertNull(QuestPanelMatch.matchBy(panel, "壁の村", "", 2))
         assertEquals("NameMismatch", QuestPanelMatch.label(QuestPanelMatch.strictVerdict(panel, 21, "壁の村", GameServer.Jp.Original)))
-        assertTrue(f.ocrCalls.none { it === f.nameCrop })
         // The edit rule's margin counts the entries outside the scope too: 花の is one edit from 花の都 in the scope
         // and two from 雨の都 outside it, so it maps onto neither.
         assertNull(match("花の", 0.99f, listOf("花の都", "赦免の城", "雨の都")))
@@ -789,53 +775,92 @@ class WeeklyEngineFirstTest {
         assertTrue(panel.nameBySpot)
     }
 
-    @Test fun `an engine error ends the engine for every later read of the run`() {
+    @Test fun `an engine error ends the engine for every later read of the run, and no value follows`() {
         val f = Fixture()
         val e = engine(listOf(FakeWeeklyEngine.engineError("panic: boom")))
         val reader = f.reader(e)
-        assertEquals(21, reader.readAnchored(GameServer.Jp.Original, f.anchor, catalogue).ap)
-        assertEquals("赦免の城", reader.readAnchored(GameServer.Jp.Original, f.anchor, catalogue).nameText)
+        assertNull(reader.readAnchored(GameServer.Jp.Original, f.anchor, catalogue).ap)
+        assertNull(reader.readAnchored(GameServer.Jp.Original, f.anchor, catalogue).nameText)
         assertEquals(listOf(WeeklyCrop.PanelAp), e.reads)
+        // With the route's engine the same error ends the route at the read.
+        val ended = engine(listOf(FakeWeeklyEngine.engineError("panic: boom")))
+        assertFailsWith<EngineUnavailableException> { f.reader(RunEndingWeeklyEngine(ended)).readAnchored(GameServer.Jp.Original, f.anchor, catalogue) }
     }
 
-    /** One vault panel at a fixed anchor; Tesseract reads "10" for the AP and a name for the name bands. */
-    private class VaultFixture {
+    /** One vault panel at a fixed anchor. */
+    private class VaultFixture(server: GameServer = GameServer.Jp.Original) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val loc = mockk<WeeklyRouteLocations>(relaxed = true)
-        val ocr = mockk<OcrService>()
         val anchor = WeeklyVaultAnchor(Location(400, 400))
         val apCrop = mockk<Pattern>(relaxed = true, name = "vaultAp").also { every { it.width } returns 35; every { it.height } returns 30 }
-        val ocrCalls = mutableListOf<Pattern>()
+        val nameBand = mockk<Pattern>(relaxed = true, name = "vaultName").also {
+            every { it.width } returns 330; every { it.height } returns 28
+            every { it.grayPixels() } returns null
+            every { it.crop(any()) } returns it
+        }
 
         init {
-            every { api.prefs.gameServer } returns GameServer.Jp.Original
+            every { api.prefs.gameServer } returns server
             every { api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
             every { api.useColor<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
             every { loc.scriptArea } returns Region(0, 0, 2560, 1440)
             every { loc.listArea } returns Region(100, 200, 1500, 1140)
             every { with(api) { loc.listArea.findAll(any(), any()) } } returns listOf(io.github.lib_automata.Match(Region(400, 400, 40, 40), 0.95))
             every { with(api) { anchor.ap.getPattern(any()) } } returns apCrop
-            every { ocr.detectTextLine(any(), any<TextLineOcrOptions>()) } answers {
-                val pattern = firstArg<Pattern>()
-                ocrCalls += pattern
-                OcrText(if (pattern === apCrop) "10" else "", 95)
-            }
+            every { with(api) { anchor.name.getPattern(any()) } } returns nameBand
         }
+
+        fun reader(engine: WeeklyEngine) = WeeklyVaultReader(api, loc, engine = engine)
     }
 
-    @Test fun `the vault AP is the engine's, a refusal leaves it to Tesseract, and a gone engine ends the route`() {
+    @Test fun `the vault AP and name are the engine's, a refusal leaves them empty, and a gone engine ends the route`() {
         val f = VaultFixture()
-        val e = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(40))))
-        assertEquals(listOf(40), WeeklyVaultReader(f.api, f.loc, f.ocr, engine = e).read().map { it.ap })
-        assertTrue(f.ocrCalls.none { it === f.apCrop })
-        val refused = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.LowConfidence, "40"))))
-        assertEquals(listOf(10), WeeklyVaultReader(f.api, f.loc, f.ocr, engine = refused).read().map { it.ap })
+        val e = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(40)),
+            WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.text("宝物庫の扉を開け 極級", 0.97f))))
+        val panel = f.reader(e).read().single()
+        assertEquals(40, panel.ap)
+        assertEquals("宝物庫の扉を開け 極級", panel.name)
+        assertEquals(listOf(OcrText("宝物庫の扉を開け 極級", 97)), panel.rawNames)
+        assertEquals(listOf(WeeklyCrop.VaultAp, WeeklyCrop.VaultName), e.reads)
+        val refused = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.LowConfidence, "40")),
+            WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank))))
+        val none = f.reader(refused).read().single()
+        assertNull(none.ap)
+        assertNull(none.name)
+        assertTrue(none.rawNames.isEmpty())
         val off = FakeWeeklyEngine(why = "this run has no engine")
-        assertFailsWith<io.github.fate_grand_automata.scripts.modules.EngineUnavailableException> { WeeklyVaultReader(f.api, f.loc, f.ocr, engine = off).read() }
+        assertFailsWith<EngineUnavailableException> { f.reader(off).read() }
         assertTrue(off.reads.isEmpty())
     }
 
-    @Test fun `diagnostics record each crop with who answered, and stop at the run's limit`() {
+    @Test fun `the vault is accepted by colour whatever the engine read`() {
+        val f = VaultFixture()
+        val yellow = io.github.lib_automata.MeanColor(255.0, 190.0, 0.0)
+        every { with(f.api) { f.anchor.color.getPattern(any()) } } returns mockk<Pattern>(relaxed = true).also { every { it.meanColor() } returns yellow }
+        val refused = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank)),
+            WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank))))
+        assertTrue(f.reader(refused).read().single().accepted)
+    }
+
+    @Test fun `a KR vault name goes to the Korean recogniser and a failure of it ends the route`() {
+        val f = VaultFixture(GameServer.Kr)
+        val e = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10)),
+            WeeklyCrop.KrVaultName to listOf(FakeWeeklyEngine.text("보물창고의 문을 열어라《초급》"))))
+        assertEquals("보물창고의 문을 열어라《초급》", f.reader(e).read().single().name)
+        assertEquals(listOf(WeeklyCrop.VaultAp, WeeklyCrop.KrVaultName), e.reads)
+        val why = "the Korean OCR model could not be prepared"
+        val failed = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))), koreanWhy = why)
+        assertEquals(why, assertFailsWith<EngineUnavailableException> { f.reader(failed).read() }.reason)
+    }
+
+    @Test fun `no other server has a vault name kind`() {
+        val f = VaultFixture(GameServer.Cn)
+        val e = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))))
+        assertNull(f.reader(e).read().single().name)
+        assertEquals(listOf(WeeklyCrop.VaultAp), e.reads)
+    }
+
+    @Test fun `diagnostics record each crop with its value, and stop at the run's limit`() {
         val f = Fixture()
         val diagnostics = Recorder()
         val recorder = WeeklyEngineRecorder(f.api, diagnostics)
@@ -844,17 +869,16 @@ class WeeklyEngineFirstTest {
         assertEquals(listOf("weekly-engine/1-Spot", "weekly-engine/2-PanelAp", "weekly-engine/3-Name"), diagnostics.records.map { it.first })
         assertTrue("\"answeredBy\":\"engine\"" in diagnostics.records[0].third)
         assertTrue("\"rule\":\"exact\"" in diagnostics.records[0].third, diagnostics.records[0].third)
-        assertTrue("\"schema\":2" in diagnostics.records[0].third)
+        assertTrue("\"schema\":3" in diagnostics.records[0].third)
         assertTrue("\"candidates\":[[[24245," in diagnostics.records[0].third, diagnostics.records[0].third)
         assertTrue("\"answeredBy\":\"engine\"" in diagnostics.records[1].third)
         assertTrue("\"rule\":null" in diagnostics.records[1].third)
-        // The engine's name maps onto nothing; Tesseract then reads 赦免の城, and the record says so.
-        assertTrue("\"answeredBy\":\"kotlin\"" in diagnostics.records[2].third, diagnostics.records[2].third)
-        assertTrue("\"value\":\"赦免の城\"" in diagnostics.records[2].third)
-        assertTrue("\"tesseract\":[{" in diagnostics.records[2].third)
-        assertTrue("\"rule\":null" in diagnostics.records[2].third)
+        // The engine's name maps onto nothing: no value, and the record says so.
+        assertTrue("\"answeredBy\":\"none\"" in diagnostics.records[2].third, diagnostics.records[2].third)
+        assertTrue("\"value\":null" in diagnostics.records[2].third)
+        assertTrue("tesseract" !in diagnostics.records[2].third)
         val n = WeeklyEngineRecorder.MAX_DIAGNOSTIC_CANDIDATES
-        repeat(n) { recorder.record(WeeklyCrop.PanelAp, f.apCrop, FakeWeeklyEngine.ap(9), null, null, "9", true, 0L) }
+        repeat(n) { recorder.record(WeeklyCrop.PanelAp, f.apCrop, FakeWeeklyEngine.ap(9), null, "9", 0L) }
         assertEquals(n, diagnostics.records.size)
     }
 }

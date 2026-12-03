@@ -6,8 +6,8 @@
 //!
 //! AP is decided here, with the other readers' bar: never a wrong number. A name or a spot is only
 //! read here: the text and its confidences go back to the app, which maps them onto its catalogue
-//! of quest and spot names and accepts the result only under its own rule; an unmatched text is
-//! read by the existing Tesseract path. As in [`super::skill_level`], [`observe_with`] runs the
+//! of quest and spot names and accepts the result only under its own rule; an unmatched text gives
+//! no value. A vault panel's name is only logged, so its text goes back as it is. As in [`super::skill_level`], [`observe_with`] runs the
 //! recogniser and [`decide`] is a pure function of that [`Observation`], the [`Crop`] kind and a
 //! [`WeeklyConfig`].
 

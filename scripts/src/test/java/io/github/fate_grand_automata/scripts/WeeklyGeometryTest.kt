@@ -51,21 +51,6 @@ class WeeklyGeometryTest {
         assertNotEquals(PanelVerdict.Match,QuestPanelMatch.strictVerdict(panel,5,"骸彷徨う教会",GameServer.Jp.Original))
         assertNotEquals(PanelVerdict.Match,QuestPanelMatch.strictVerdict(panel.copy(nameText=null),5,"骸彷徨う教会",GameServer.Jp.Original))
     }
-    @Test fun `name OCR consensus requires two agreeing confident full reads`() {
-        assertEquals("피가끓어오르는광연",QuestPanelMatch.nameConsensus(listOf(OcrText("피가 끓어오르는 광연",90),OcrText("피가끓어오르는광연",80))))
-        assertNull(QuestPanelMatch.nameConsensus(listOf(OcrText("name",90))))
-        assertNull(QuestPanelMatch.nameConsensus(listOf(OcrText("name",90),OcrText("other",90))))
-    }
-    @Test fun `whole-catalogue correction needs a unique margin and two readings and never favours the target`() {
-        val reads=listOf(OcrText("骸入径う教会",48),OcrText("骸徳径う教会",49))
-        assertEquals("骸彷徨う教会",QuestPanelMatch.canonicalName(reads,listOf("骸彷徨う教会","別の神殿","他の原野")))
-        // If the observed spelling is itself a legitimate quest, it is never silently changed to the planned quest.
-        assertNull(QuestPanelMatch.canonicalName(reads,listOf("骸彷徨う教会","骸入径う教会")))
-        assertNull(QuestPanelMatch.canonicalName(reads.take(1),listOf("骸彷徨う教会")))
-        assertNull(QuestPanelMatch.canonicalName(reads.map { it.copy(confidence=44) },listOf("骸彷徨う教会")))
-        assertNull(QuestPanelMatch.canonicalName(listOf(OcrText("ABC",90),OcrText("ABC",90)),listOf("ABD","ABE")))
-    }
-
     @Test fun `both drag directions start and end inside the map safe area`() {
         for(width in listOf(960,1280,1680)) for(x in listOf(100.0,width - 100.0)) for(y in listOf(-2000.0,3000.0)) {
             val drag=assertNotNull(MapView.dragToward(x,y,width,720))

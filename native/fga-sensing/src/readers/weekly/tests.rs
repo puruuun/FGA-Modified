@@ -539,3 +539,25 @@ fn only_the_kr_text_kinds_are_korean_and_they_read_as_their_jp_twins() {
         assert_eq!(read(kr).value, Value::Text);
     }
 }
+
+#[test]
+fn a_vault_name_is_read_as_text_inside_its_band_and_refused_outside() {
+    let config = WeeklyConfig::default();
+    for crop in [Crop::VaultName, Crop::KrVaultName] {
+        assert_eq!(crop.size(), (330, 28));
+        let fits = |w: usize, h: usize| {
+            read_with(
+                &mut recognizer(Scripted::text("宝物庫", 0.99)),
+                crop,
+                &config,
+                &textured(w, h),
+            )
+            .unwrap()
+            .value
+        };
+        assert_eq!(fits(330, 28), Value::Text, "{crop:?}");
+        assert_eq!(fits(331, 29), Value::Text, "{crop:?}");
+        assert_eq!(fits(332, 28), Value::Unknown(Reason::CropSize), "{crop:?}");
+        assert_eq!(fits(330, 30), Value::Unknown(Reason::CropSize), "{crop:?}");
+    }
+}
