@@ -186,13 +186,13 @@ def summarize(report_path, baseline_path, before_path):
 
 ## 판독과 안전한 기권
 
-스킬은 `Lv. N/10` 전체 행을 실제 Tesseract eng로 읽습니다. scale 2/3 × 이진화 0.6/원본 grayscale, padding 8의 네 프로필이며 whitelist는 사용하지 않습니다. Lv. 접두사(선택), 1–10, `/10`의 전체 문법을 검사합니다. 신뢰도 80 이상 판독이 최소 3개이고 모두 같은 유효 값일 때만 반환합니다. 신뢰도 0을 합의만으로 승격하지 않습니다.
+스킬은 `Lv. N/10` 크롭을 Rust 엔진(`SkillLevelPanelReader`가 `SkillLevelEngine`으로)이 읽습니다. 엔진이 거절한 크롭은 레벨 없이 이유와 함께 기권하며, 다른 판독기로 넘기지 않습니다.
 
-어펜드는 기존 SkillLevelScreens.slotLocked/slotLock(0.85)을 먼저 확인합니다. 잠금은 level=null, locked=true이며 숫자를 읽지 않습니다. 열린 슬롯은 33×21 숫자 열의 Laplacian 윤곽 특징과 동결된 셀의 NCC를 계산합니다. 최고 점수 ≥0.70, 서로 다른 레벨의 1·2위 차이 ≥0.10일 때만 반환합니다. 2번 슬롯은 템플릿 출처에서 제외했고 대상과 같은 출처 슬롯의 셀도 항상 제외합니다. 누락 에셋·저대비·낮은 점수/마진·OCR 충돌은 증거와 함께 null을 반환합니다. 클릭이나 강화 호출은 없습니다.
+어펜드는 기존 SkillLevelScreens.slotLocked/slotLock(0.85)을 먼저 확인합니다. 잠금은 level=null, locked=true이며 숫자를 읽지 않습니다. 열린 슬롯은 33×21 숫자 열의 Laplacian 윤곽 특징과 동결된 셀의 NCC를 계산합니다. 최고 점수 ≥0.70, 서로 다른 레벨의 1·2위 차이 ≥0.10일 때만 반환합니다. 2번 슬롯은 템플릿 출처에서 제외했고 대상과 같은 출처 슬롯의 셀도 항상 제외합니다. 누락 에셋·저대비·낮은 점수/마진은 증거와 함께 null을 반환합니다. 클릭이나 강화 호출은 없습니다.
 
 ## 실제 기기 acceptance
 
-BlueStacks **127.0.0.1:5555**, 실제 ImageLoader/OpenCV/Tesseract 및 제품 좌표를 사용했습니다. 호스트 분류기 수치를 acceptance로 쓰지 않았습니다. strict QA는 오독·잠금 오인식·스킬 기권을 실패로 처리합니다. **282건 통과, 실패 0, skip 0**입니다. 아래 정답/기권/오독은 열린 슬롯만 세며 잠금 정답은 별도 열입니다.
+BlueStacks **127.0.0.1:5555**, 실제 ImageLoader/OpenCV/엔진 및 제품 좌표를 사용했습니다. 호스트 분류기 수치를 acceptance로 쓰지 않았습니다. strict QA는 오독·잠금 오인식·스킬 기권을 실패로 처리합니다. **282건 통과, 실패 0, skip 0**입니다. 아래 정답/기권/오독은 열린 슬롯만 세며 잠금 정답은 별도 열입니다.
 
 {totals(rows)}
 
@@ -206,7 +206,7 @@ BlueStacks **127.0.0.1:5555**, 실제 ImageLoader/OpenCV/Tesseract 및 제품 �
 
 ### score / margin 분포
 
-열린 슬롯의 정답·기권을 모두 포함하고 잠금은 제외합니다. 스킬 score는 유효 후보 그룹의 최소 OCR 신뢰도/100, margin은 차순위 후보 그룹과의 차이(차순위가 없으면 0 기준)입니다. 어펜드는 NCC와 서로 다른 레벨 간 차이입니다. 서로 다른 지표를 확률로 해석하지 않습니다. 모든 슬롯의 개별 점수·마진·원문·좌표·선택 여부는 [per-case JSON](panel-level-reader-phase1-cases.json)에 있습니다.
+열린 슬롯의 정답·기권을 모두 포함하고 잠금은 제외합니다. 스킬 score와 margin은 엔진이 읽은 숫자 중 가장 약한 숫자의 신뢰도입니다. 어펜드는 NCC와 서로 다른 레벨 간 차이입니다. 서로 다른 지표를 확률로 해석하지 않습니다. 모든 슬롯의 개별 점수·마진·원문·좌표·선택 여부는 [per-case JSON](panel-level-reader-phase1-cases.json)에 있습니다.
 
 {table(["레이아웃","모드","서버","지표","min","p05","median","p95","max"],distributions)}
 

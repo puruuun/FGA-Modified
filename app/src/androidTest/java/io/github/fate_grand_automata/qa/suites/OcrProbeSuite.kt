@@ -1071,6 +1071,25 @@ private fun sha256(file: File): String {
 private fun modelPin(runner: SupportDeviceTestRunner): OcrModelPin =
     runner.targetContext.assets.open(RustSupportScoreEngine.PIN_ASSET).use { OcrModelPin.parse(it) }
 
+/**
+ * A build made with `-Pfga.native=false` packages no model, so the pin asset is missing and there is
+ * no installed copy to damage. A missing asset is not the library-less path of design 0026 (there the
+ * model is packaged and only the library is absent), so the case reports itself skipped and
+ * `run.py --native` fails a run that skipped it.
+ */
+private fun modelNotPackagedSkip(runner: SupportDeviceTestRunner, test: String): JSONObject? {
+    val packaged = try {
+        runner.targetContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close()
+        true
+    } catch (_: java.io.FileNotFoundException) {
+        false
+    }
+    if (packaged) return null
+    val reason = "the OCR model is not packaged in this build (run.py --native)"
+    Log.w(TAG, "$test: skipped, $reason")
+    return JSONObject().put("skipped", reason)
+}
+
 /** Offsets inside the 21 MB model, where a size check cannot see a change. */
 private val DAMAGE_OFFSETS = listOf(1_000_000L, 5_000_000L, 10_000_000L, 15_000_000L, 20_000_000L)
 
@@ -1101,6 +1120,7 @@ private fun checkUnavailableWithoutLibrary(test: String, available: Boolean, rea
  * (and the backup in the cache folder): the next engine load finds it does not match and replaces it.
  */
 private fun damagedModelCase(runner: SupportDeviceTestRunner, case: JSONObject, test: String): JSONObject {
+    modelNotPackagedSkip(runner, test)?.let { return it }
     val context = runner.targetContext
     val libraryLoads = NativeProbe.loaded
     val pin = modelPin(runner)
