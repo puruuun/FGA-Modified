@@ -605,7 +605,7 @@
 - 소유자 결정(2026-12-04): 돌아가기 템플릿은 쓰지 않음(처음 넣었던 `Kr/weekly_back.png`와 그 분류, 테스트는 뺌). 지도에는 상태가 둘뿐: 퀘스트 패널이 열려 있거나 아니거나. "패널이 닫혔다"는 패널로 판정하고, 닫은 뒤 왼쪽 위가 터미널이기를 요구하지 않음
   - `WeeklyRouteScreens.panelClosed(screen, anchors)`: 왼쪽 위 단추가 더는 닫기(`List`)가 아니고 Free Quest 표시(앵커)가 없음. `closePanel`의 기다림(`waitPanelClosed`)과 복구가 이것을 씀. 새 템플릿 없음
   - 지도 증거(탭이나 밀기 전): `onMap()` = 단추가 터미널(`Map`), 또는 단추를 모르고(`Unknown`) 패널 앵커가 없고 지도 자르기(`mapMotion`)가 지난번 확인한 지도와 **같은 움직이지 않은 모습**(`MapLocalizer.fit`, 크기 0.98~1.02, 최소 일치 18개, 이동 2 px 이하). 기준 자르기(`mapReference`)는 단추가 터미널일 때와 스팟을 탭하기 바로 전에 저장하고, 장을 떠나거나(`terminal`, `openChapter`, `close`) 새 장에서 지움. 기준이 없으면 증거 없음
-  - 실제 캡처 확인(파이썬 SIFT로 같은 방법): 같은 지도의 중단 화면 쌍 3개는 일치 2,701~2,969개 중 이동 3 px 이하가 2,683~2,956개. 본기록 목록 화면(`닫기`)과는 일치 19개, 이동 3 px 이하 0개라 맞춤이 나오지 않음. 이 값은 파이썬 SIFT이고 앱 안의 값은 기기 QA가 확인
+  - 실제 캡처 확인(파이썬 SIFT로 같은 방법): 같은 지도의 중단 화면 쌍 3개는 일치 2,701~2,969개 중 이동 3 px 이하가 2,683~2,956개. 본기록 목록 화면(`닫기`)과는 날 일치 19개(비율 검사만 통과한 후보), 이동 3 px 이하 0개. 맞춤의 "최소 18"은 날 일치가 아니라 한 변환에 일관된 대응 수를 셈(`MapLocalizer.MIN_INLIERS`)이라, 지도가 아닌 프레임의 일관 묶음은 Opus 재계산에서 2개 이하이고 맞춤이 나오지 않음. 이 값은 파이썬 SIFT이고 앱 안의 값은 기기 QA가 확인
 - 지도를 기다리거나 지도를 가정하는 자리(전부):
 
 | 자리 | 전 | 후 | 까닭 |
@@ -627,6 +627,7 @@
   - **소유자 가정과 다른 점**: `geometry.range <= 0`인 지도는 `pushToEdge`가 측정 없이 돌아가고(`DEFAULT_GAIN`), 이미 원하는 자리면 `movement.next`가 null이라 맞춤 없이 `tapPoint`까지 갈 수 있음. 이때 탭 전 증거는 `open()`의 `onMap()`뿐. 그래서 `open()` 맨 앞의 `onMap()`을 두었음
   - 밀기(탭 아님)는 `pushToEdge`의 긴 밀기가 첫 맞춤 전에 일어나므로 `onMap()`을 통과한 뒤에만 지도 위에서 일어남
 - 그대로: `terminal()`에서 `dailyList()`의 길, 목록·홈 분류, 점수 계산
+- 스팟 탭 뒤 4초에 패널이 안 열리면(D-33) 같은 점을 한 번 더 탭하는데, 이제 다시 찍은 기준이 아니라 첫 탭 전 기준으로 지도 증거를 요구함(`Retap.decide`): 목록이면 탭 없이 열린 것으로 진행, 지도면 재탭, 둘 다 아니면 탭 없이 `problem` = "not on the map"으로 포기(`skipChapter` 아님, 가장자리 복구는 "no panel at the spot"일 때만이라 들어가지 않음, 다음 퀘스트는 `open()`의 `onMap()`에서 각각 멈춤)
 - 못 한 것: 앱 안에서 `onMap()`의 맞춤 값, 스팟을 탭하는 순간부터 패널이 닫힐 때까지 지도가 움직이지 않는다는 것(움직였다면 맞춤이 실패해 "not on the map"으로 멈춤, 틀린 곳을 누르지는 않음), 돌아가기 탭으로 장을 떠나 목록·홈에 닿는지(`leaveMap`)는 기기 QA(플래너). 돌아가기가 나타나는 조건은 모름
 
 ### 2. 글 문턱이 보는 신뢰도: 비교에 남는 글자의 평균
@@ -665,11 +666,14 @@
 
 ### 기기 QA 케이스 (플래너가 실행)
 
-- `weeklyRoute`에 11건. 새 보기 `panelClosed`(`WeeklyRouteScreens.panelClosed`의 판정): MuMu 돌아가기 지도 크롭(`Kr/weekly-route/mumu-map-back-topleft.png` 190x70, 16:9 자리에 놓음) → 참(양성), KR 홈 24와 지도 29 → 참, KR 장 목록 26(닫기)와 패널이 열린 30 → 거짓(음성). 같은 크롭의 `screen`은 `Unknown`(템플릿이 돌아가기를 읽지 않음). 새 `engineText` 보기 둘: 태블릿 이름 크롭 `tablet-93000703-name.png` → `마수의둥지`(`engineRequired` name), 리본 크롭 `tablet-93000703-ribbon.png`과 장 107의 스팟 → `검은삼나무숲`(`engineRequired` spot). 크롭은 단추 영역과 퀘스트 이름, 스팟 리본뿐이라 계정 정보 없음
-- 돌아가기 크롭은 중단 화면에서 자른 것이고 검은 바탕이라 앵커가 없어 위 케이스는 왼쪽 위 규칙만 확인함. 지도 증거(`onMap()`의 맞춤)는 두 프레임이 필요해 기기 QA 케이스가 아니라 위 파이썬 확인과 기기 실행으로 봄
+- `weeklyRoute`에 7건(원래 332건 → 339건). 새 보기 `panelClosed`(`WeeklyRouteScreens.panelClosed`의 판정): KR 홈 24와 지도 29 → 참, KR 장 목록 26(닫기)와 패널이 열린 30 → 거짓(음성). MuMu 돌아가기 크롭(`Kr/weekly-route/mumu-map-back-topleft.png` 190x70, 16:9 자리에 놓음)의 `screen` 케이스는 `Unknown`(템플릿이 돌아가기를 읽지 않음). 그 크롭으로 한 `panelClosed` 케이스는 MuMu 기기 실행에서 앵커 읽기 영역(`Region(12, 80, 1256, 580)`)이 크롭 밖이라 `fixture does not cover region`으로 실패해 뺐음. MuMu 전체 프레임으로 바꾸지 않음: 레벨·AP·성정석이 보이고 앵커 영역이 그 상자와 겹쳐 `masked720`로 가릴 수 없음. 새 `engineText` 보기 둘: 태블릿 이름 크롭 `tablet-93000703-name.png` → `마수의둥지`(`engineRequired` name), 리본 크롭 `tablet-93000703-ribbon.png`과 장 107의 스팟 → `검은삼나무숲`(`engineRequired` spot). 크롭은 단추 영역과 퀘스트 이름, 스팟 리본뿐이라 계정 정보 없음
+- 돌아가기 지도가 `panelClosed`로 닫힘이 되는 것은 단위 테스트(`panelClosed(Unknown, 0)`)와 아래 기기 실행으로 봄. 지도 증거(`onMap()`의 맞춤)는 두 프레임이 필요해 기기 QA 케이스가 아니라 위 파이썬 확인과 기기 실행으로 봄
 - 확인한 것: `py -3 -I tools/device-qa/run.py --help`, `py -3 -m unittest discover -s tools/device-qa -p "test_*.py"`(34건), 케이스 파일을 같은 로더로 읽어 파일 존재와 기기 경로 규칙을 확인, `:app:compileDeviceTestAndroidTestKotlin -PfgaDeviceTests=true`. 기기에서는 실행하지 않음
 - 실행: `py -3 tools/device-qa/run.py --build --native --suite weeklyRoute`
 
-### 못 한 것
+### 못 한 것과 남은 위험
 
 - 위 1부 "못 한 것"의 기기 확인 전부(플래너의 기기 QA)
+- (a) 지도 위 모달 대화상자: 어두워진 지도 위의 대화상자가 지도 증거를 통과함. 합성 시험(밝기 35~50%, 가운데 상자)에서 일관 일치 294~876개. 기존 터미널 템플릿도 통과하므로(어둡게 한 `29.webp`에서 TM_CCOEFF_NORMED 0.9999) 이 PR이 만든 약점은 아님. 후속 이슈는 플래너가 엶
+- (b) 전투 뒤 게임이 지도를 다른 위치로 다시 그리면, 단추가 돌아가기인 KR 지도는 기준과 같은 모습이 아니라 증거가 없어 그 장이 끝남. 안전한 쪽의 실패이며 실제 실행에서 확인해야 함
+- (c) `locateSpot`의 `MapMeasurementFailed` 재시도는 새 `onMap()` 없이 다시 밀음. 탭이 아니라 밀기이고 변경 전과 같음

@@ -103,6 +103,14 @@ class WeeklyVaultTest {
         assertFalse(WeeklyRouteScreens.panelClosed(RouteScreen.Map, 2))
     }
 
+    @Test fun `a spot tap that showed no panel is tapped again only on the map, and never on a screen it cannot name`() {
+        assertEquals(Retap.Opened, Retap.decide(RouteScreen.List, onMap = false))
+        assertEquals(Retap.Tap, Retap.decide(RouteScreen.Map, onMap = true))
+        assertEquals(Retap.Tap, Retap.decide(RouteScreen.Unknown, onMap = true))
+        assertEquals(Retap.GiveUp, Retap.decide(RouteScreen.Unknown, onMap = false))
+        assertEquals(Retap.GiveUp, Retap.decide(RouteScreen.Home, onMap = false))
+    }
+
     @Test fun `an unmoved view of the map is the map, and a frame with no consistent correspondences is not`() {
         fun fit(originX: Double, originY: Double, inliers: Int = 400) =
             io.github.fate_grand_automata.scripts.weekly.MapFit(0.9, 1.0, 1.0, originX, originY, inliers, 0.4, 900.0, 250.0)

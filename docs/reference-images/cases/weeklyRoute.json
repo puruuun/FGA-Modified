@@ -6809,24 +6809,6 @@
       }
     },
     {
-      "name": "KR-mumu-map-back-panel-closed",
-      "suite": "weeklyRoute",
-      "server": "Kr",
-      "file": "docs/reference-images/Kr/weekly-route/mumu-map-back-topleft.png",
-      "frame": "crop",
-      "region720": [
-        5,
-        15,
-        190,
-        70
-      ],
-      "view": "panelClosed",
-      "expected": {
-        "panelClosed": true
-      },
-      "note": "Issue #836: the KR map's top-left button reads 돌아가기 after a panel closes (MuMu 21:9, 720p game area); button-area crop only, no account data, placed at the 16:9 position. The canvas is black elsewhere, so no emblem: the case checks the top-left rule (not the close button)."
-    },
-    {
       "name": "KR-mumu-map-back-screen",
       "suite": "weeklyRoute",
       "server": "Kr",

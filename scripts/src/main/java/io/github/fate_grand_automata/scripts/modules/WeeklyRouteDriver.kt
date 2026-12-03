@@ -24,6 +24,7 @@ import io.github.fate_grand_automata.scripts.weekly.PlaceholderMap
 import io.github.fate_grand_automata.scripts.weekly.ScreenPoint
 import io.github.fate_grand_automata.scripts.weekly.RouteDriver
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import io.github.fate_grand_automata.scripts.weekly.Retap
 import io.github.fate_grand_automata.scripts.weekly.RouteScreen
 import io.github.fate_grand_automata.scripts.weekly.SpotOutcome
 import io.github.fate_grand_automata.scripts.weekly.WarInfo
@@ -663,10 +664,19 @@ class WeeklyRouteDriver @Inject constructor(
                 log("no panel quest=${quest.id} retap=true point=$spot")
                 if (!tap) probeDiagnostic(quest.id, 1)
                 addedTuning.weekly.delay(1.seconds).wait()
-                rememberMap()
-                spot.click()
-                addedTuning.weekly.delay(2.seconds).wait()
-                if (!waitScreen(RouteScreen.List, timeout = 4)) { problem = "no panel at the spot"; return false }
+                // The map reference is the one taken before the first tap (nothing moved the map since): a stuck screen the
+                // first tap may have raised is never taken as the map.
+                val decision = Retap.decide(screen(), onMap())
+                log("retap quest=${quest.id} decision=$decision")
+                when (decision) {
+                    Retap.Opened -> Unit
+                    Retap.GiveUp -> { problem = "not on the map"; return false }
+                    Retap.Tap -> {
+                        spot.click()
+                        addedTuning.weekly.delay(2.seconds).wait()
+                        if (!waitScreen(RouteScreen.List, timeout = 4)) { problem = "no panel at the spot"; return false }
+                    }
+                }
             }
             failure.panelOpened()
             return true
