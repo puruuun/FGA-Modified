@@ -565,6 +565,18 @@ class MainCiGradleCacheTest(unittest.TestCase):
             self.assertTrue(found, 'test class %s of %s does not exist' % (cls, module))
         self.assertNotIn('assembleCi', self.job)
 
+    def test_it_also_resolves_what_build_ci_apk_needs(self):
+        # Issue #769: the unit-test tasks never resolve compose-group-mapping (produceCiComposeMapping) or the lint
+        # tool and lint-check classpaths (lintVitalAnalyzeCi), so a pull request's "Build CI APK" downloaded them.
+        runs = re.findall(r'(?m)^\s+run: (\./gradlew [^\n]+)$', self.job)
+        self.assertEqual(len(runs), 1)
+        words = runs[0].split()
+        self.assertEqual(words[0], './gradlew')
+        self.assertEqual(words[1:], [':app:produceCiComposeMapping', ':app:lintVitalAnalyzeCi'])
+        # It is a step of the same job, after the test step that compiles the ci variant, and no retry wraps it.
+        self.assertLess(self.job.index('Resolve what the unit tests need'), self.job.index('Resolve what Build CI APK needs'))
+        self.assertNotRegex(self.job, r'(?i)retry|continue-on-error|\|\||until ')
+
     def test_it_is_not_part_of_the_gate_and_main_ci_still_has_no_push_to_main(self):
         main = strip_comments(self.main_raw)
         self.assertNotIn('gradle-cache', main)
