@@ -1108,7 +1108,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_chaldea_create">"Create Chaldea file"</string>
     <string name="capture_chaldea_saved">Saved. Select this file in Chaldea.</string>
     <string name="capture_chaldea_open">Open Chaldea</string>
-    <string name="capture_chaldea_guide">"Saved to %1$s. In Chaldea: Import → HTTPS sniffing → From file → pick %2$s."</string>
+    <string name="capture_chaldea_guide">"Saved to %1$s. In Chaldea: Import → More import methods → Https Sniffing → Import Source File → From File → pick %2$s."</string>
     <string name="capture_chaldea_not_installed">"Chaldea is not installed or could not be opened. The file is saved: %1$s."</string>
     <string name="capture_chaldea_failed">"Could not save the Chaldea file or remove earlier exports. Please try again."</string>
     <string name="capture_chaldea_delete_failed">"Could not delete the exported Chaldea files. Please try again."</string>
