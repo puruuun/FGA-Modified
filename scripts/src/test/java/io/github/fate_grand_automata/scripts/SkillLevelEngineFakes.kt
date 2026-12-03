@@ -139,7 +139,6 @@ internal class SkillReaderFixture {
     init {
         every { api.prefs.gameServer } returns GameServer.Kr
         every { api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
-        every { with(api) { any<Region>().detectText(any()) } } throws AssertionError("OCR was asked")
         every { loc.currentLevel(SkillLevelMode.Skill) } returns current
         every { loc.nextLevel(SkillLevelMode.Skill) } returns next
         every { loc.panelLevel(SkillLevelMode.Skill, any()) } returns panel

@@ -99,7 +99,6 @@ class SupportNpLevelReaderTest {
             verify(exactly = 1) { with(f.api) { SupportNpLayout.suffixRegion(prefix.region).getPattern("support_np_level") } }
         }
         verify(exactly = 3) { f.captured.close() }
-        verify(exactly = 0) { with(f.api) { any<Region>().detectText(any()) } }
     }
 
     @Test

@@ -108,7 +108,7 @@ class SupportDeviceTestRunner : Instrumentation() {
                 } catch (error: Throwable) { result.put("passed", false).put("error", error.stackTraceToString()) }
                 finally {
                     result.put("elapsedMs", SystemClock.elapsedRealtime() - started)
-                    api?.let { result.put("ocrCalls", it.ocr.calls).put("ocrMs", it.ocr.totalMs); it.close() }
+                    api?.close()
                 }
                 results.put(result)
             }

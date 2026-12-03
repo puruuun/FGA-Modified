@@ -29,7 +29,7 @@ private fun supportPrefs(minimum: Int = 2) = properties<ISupportPreferences> {
  *
  * Scores and NP levels are read by the engine alone (issue #811 step 3a), on the engines the providers give
  * ([SupportEngineCase]); without the engine in the build those reads are left out and a case that needs one reports
- * itself skipped. The labels are the truth (they predate the engine; `protectiveUnknown` marks a field the Tesseract
+ * itself skipped. The labels are the truth (they predate the engine; `protectiveUnknown` marks a field the earlier
  * reader had to leave unknown). The engine's bar is the owner's: never a wrong value, and every +62 and +16 read
  * (measured on about 2,300 crops before this change). So each score field is its label or unknown, a labelled class
  * 62 or Grand 16 must be read unless the field is in `protectiveUnknown`, a display is its label or `Unknown` when
@@ -157,7 +157,7 @@ private fun checkEngineScores(row: JSONObject, y: Int, values: JSONObject, class
     for ((key, actual) in listOf("class" to classRead.classScore, "grand" to grandRead.grandScore)) {
         if (!row.has(key)) continue
         val label = if (row.isNull(key)) null else row.getInt(key)
-        // grandAllowed holds the label and the unknown Tesseract was allowed; either is what the engine may answer.
+        // grandAllowed holds the label and the unknown the earlier reader was allowed; either is what the engine may answer.
         check(actual == null || actual == label) { "$key at $y: the engine read $actual, the label is $label | $values" }
         val acted = (key == "class" && label == 62) || (key == "grand" && label == 16)
         if (acted && key !in protective) check(actual == label) { "$key at $y: the engine did not read the labelled $label | $values" }

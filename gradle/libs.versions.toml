@@ -43,7 +43,6 @@ onnxruntime_android_version = "1.31.0"
 nav3_core_version = "1.2.2"
 
 reorderable_version = "3.1.0"
-tesseract4android_version = "4.9.0"
 
 timber_version = "5.0.1"
 shizuku_version = "13.1.5"
@@ -117,7 +116,6 @@ androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayo
 
 opencv = { group = "org.opencv", name = "opencv", version.ref = "opencv_version" }
 onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime_android_version" }
-tesseract4android = { module = "cz.adaptech.tesseract4android:tesseract4android", version.ref = "tesseract4android_version" }
 
 junit-bom = { group = "org.junit", name = "junit-bom", version.ref = "junit_bom_version" }
 # Robolectric runs on JUnit 4, so the JUnit Platform needs the vintage engine to find it

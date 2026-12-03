@@ -326,10 +326,6 @@ def write_summary(report: dict, out_dir: Path, suite: str, serial: str, adb_vers
         lines.append("")
     if native_skipped:
         lines += ["## Skip 케이스 (네이티브 라이브러리를 못 불러왔거나 ONNX Runtime, tract 스레드 또는 암호 프로브 기능이 없음, 항목마다 이유)", ""] + [f"- {r['name']}: {r['actual']['skipped']}" for r in native_skipped] + [""]
-    top = sorted(results, key=lambda r: r.get("ocrMs", 0), reverse=True)[:10]
-    lines += ["## OCR 비용 상위 10개", "", "| 케이스 | OCR 호출 | OCR ms | 전체 ms |", "|---|---|---|---|"]
-    for r in top:
-        lines.append(f"| {r['name']} | {r.get('ocrCalls', '-')} | {r.get('ocrMs', '-')} | {r.get('elapsedMs', '-')} |")
     (out_dir / f"summary-{suite}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return not report.get("error") and not failed and not native_missing and bool(report.get("passed"))
 

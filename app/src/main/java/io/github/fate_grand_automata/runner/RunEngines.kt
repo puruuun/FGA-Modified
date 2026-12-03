@@ -1,54 +1,44 @@
 package io.github.fate_grand_automata.runner
 
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
-import io.github.lib_automata.OcrService
 import timber.log.Timber
 
 /**
- * The engines of one script run's component, which [ScriptManager] frees as soon as the run ends
- * instead of waiting on a finalizer: the Tesseract OCR service (its native context) and the Rust
- * support-score engine (issue #568, its model).
+ * The engine of one script run's component, which [ScriptManager] frees as soon as the run ends
+ * instead of waiting on a finalizer: the Rust support-score engine (issue #568, its model).
  *
  * [release] and [attach] are called from the main thread (`startScript`, the service's
  * `onDestroy`) and from `Dispatchers.Default` (`onScriptExit` and the early exits inside the
- * launched start), and those calls can overlap. Closing can take long: `TesseractOcrService.close`
- * waits on its own lock for an OCR call that is still running. So the monitor guards only the two
- * fields; whoever takes an engine out of them closes it, after leaving the monitor. Each engine is
+ * launched start), and those calls can overlap. Closing can take long. So the monitor guards only
+ * the field; whoever takes the engine out of it closes it, after leaving the monitor. The engine is
  * taken out once, so it is closed exactly once, and no caller waits for another caller's close.
  */
 class RunEngines {
-    private var ocrService: OcrService? = null
     private var supportScoreEngine: SupportScoreEngine? = null
 
     /**
-     * Holds the engines of a new run. Whatever an earlier run left is swapped out under the monitor
-     * and closed after leaving it, so the new engines are already held while the old ones close.
+     * Holds the engine of a new run. Whatever an earlier run left is swapped out under the monitor
+     * and closed after leaving it, so the new engine is already held while the old one closes.
      */
-    fun attach(ocrService: OcrService, supportScoreEngine: SupportScoreEngine) {
+    fun attach(supportScoreEngine: SupportScoreEngine) {
         val old = synchronized(this) {
-            val taken = this.ocrService to this.supportScoreEngine
-            this.ocrService = ocrService
+            val taken = this.supportScoreEngine
             this.supportScoreEngine = supportScoreEngine
             taken
         }
-        close(old.first, old.second)
+        close(old)
     }
 
     fun release() {
         val taken = synchronized(this) {
-            val taken = ocrService to supportScoreEngine
-            ocrService = null
+            val taken = supportScoreEngine
             supportScoreEngine = null
             taken
         }
-        close(taken.first, taken.second)
+        close(taken)
     }
 
-    private fun close(ocrService: OcrService?, supportScoreEngine: SupportScoreEngine?) {
-        ocrService?.let {
-            runCatching { it.close() }
-                .onFailure { e -> Timber.w(e, "Failed to release the OCR service") }
-        }
+    private fun close(supportScoreEngine: SupportScoreEngine?) {
         supportScoreEngine?.let {
             runCatching { it.close() }
                 .onFailure { e -> Timber.w(e, "Failed to release the support-score engine") }

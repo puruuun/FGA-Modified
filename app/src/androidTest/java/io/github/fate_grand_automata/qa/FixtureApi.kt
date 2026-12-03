@@ -5,10 +5,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.os.ParcelFileDescriptor
-import android.os.SystemClock
 import io.github.fate_grand_automata.IStorageProvider
 import io.github.fate_grand_automata.imaging.DroidCvPattern
-import io.github.fate_grand_automata.imaging.TesseractOcrService
 import io.github.fate_grand_automata.scripts.*
 import io.github.fate_grand_automata.scripts.enums.*
 import io.github.fate_grand_automata.scripts.locations.*
@@ -99,7 +97,6 @@ internal class FixtureApi(
     override val locations = Locations(transforms, FPLocations(transforms), LotteryLocations(transforms), SupportScreenLocations(transforms),
         AttackScreenLocations(transforms), BattleScreenLocations(transforms, MasterLocations(transforms, images, this, messages)),
         ServantLevelLocations(transforms), QuestItemLocations(transforms), BondLocations(transforms))
-    internal val ocr = MeasuredOcr(TesseractOcrService(runner.targetContext))
 
     /** The app's context, for suites that build an engine of the app (npSqueeze's engine case). */
     internal val appContext get() = runner.targetContext
@@ -176,14 +173,6 @@ internal class FixtureApi(
     override fun Region.waitVanish(image: Pattern, timeout: Duration, similarity: Double?) = !exists(image, timeout, similarity)
     override fun Region.isWhite() = getPattern().use { it.isWhite() }
     override fun Region.isBlack() = getPattern().use { it.isBlack() }
-    /**
-     * As `StandardAutomataApi.detectText`: crop, threshold at 0.5, fill outlined text, then the OCR service (the measured one,
-     * so the case reports its OCR calls and time). The crop goes through [cropFrame], so coverage checks it too.
-     */
-    override fun Region.detectText(outlinedText: Boolean): String =
-        cropFrame().use { it.threshold(0.5) }
-            .let { thresholded -> if (outlinedText) thresholded.use { it.fillText() } else thresholded }
-            .use { ocr.detectText(it) }
     override fun Map<Pattern, Region>.exists(timeout: Duration, similarity: Double?, requireAll: Boolean) =
         if (requireAll) all { (p, r) -> r.exists(p, timeout, similarity) } else any { (p, r) -> r.exists(p, timeout, similarity) }
     /**
@@ -233,22 +222,7 @@ internal class FixtureApi(
 
     private fun JSONArray.toRegion() = Region(getInt(0), getInt(1), getInt(2), getInt(3))
 
-    override fun close() { clearFrame(); images.clearImageCache(); ocr.close() }
-}
-
-/** Counts OCR calls and their wall time so each fixture case reports its reader cost. */
-internal class MeasuredOcr(private val delegate: OcrService) : OcrService {
-    var calls = 0; private set
-    var totalMs = 0L; private set
-
-    override fun detectText(pattern: Pattern): String = measure { delegate.detectText(pattern) }
-    override fun detectTextLine(pattern: Pattern, options: TextLineOcrOptions): OcrText = measure { delegate.detectTextLine(pattern, options) }
-    override fun close() = delegate.close()
-
-    private inline fun <T> measure(block: () -> T): T {
-        val started = SystemClock.elapsedRealtime()
-        try { return block() } finally { calls++; totalMs += SystemClock.elapsedRealtime() - started }
-    }
+    override fun close() { clearFrame(); images.clearImageCache() }
 }
 
 private const val MIN_SIMILARITY = 0.8

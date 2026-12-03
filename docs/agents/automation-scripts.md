@@ -10,7 +10,7 @@ Each *run* gets its own Hilt component: `ScriptComponent` (`@ScriptScope`, child
 `ServiceComponent`, built via `ScriptComponentBuilder` with the live `ScreenshotService`
 bound in). `ScriptManager` builds it, pulls the chosen `EntryPoint` out through the
 `ScriptEntryPoint` Hilt entry point, runs it on its own thread, and tears the component
-down at exit (including explicitly closing the Tesseract `OcrService`). Consequences:
+down at exit (`ScriptManager.releaseEngines` closes the run's Rust engine). Consequences:
 
 - `ScriptScope` singletons (`Locations`, `ScriptAreaTransforms`, `ScreenshotManager`,
   `FgoAutomataApi`, …) are recreated per run, so screen-geometry values are computed once

@@ -23,7 +23,6 @@ import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
 import io.github.fate_grand_automata.sensing.supportScoreEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
-import io.github.fate_grand_automata.imaging.TesseractOcrService
 import io.github.fate_grand_automata.util.StorageReaderDiagnostics
 import io.github.fate_grand_automata.scripts.FgoAutomataApi
 import io.github.fate_grand_automata.scripts.FgoGameAreaManager
@@ -38,7 +37,6 @@ import io.github.fate_grand_automata.scripts.supportSelection.EngineSupportScore
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.GameAreaManager
 import io.github.lib_automata.GestureService
-import io.github.lib_automata.OcrService
 import io.github.lib_automata.PlatformImpl
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Named
@@ -130,10 +128,6 @@ abstract class ScriptsModule {
     @ScriptScope
     @Binds
     abstract fun supportScreen(screen: RealSupportScreen): SupportScreen
-
-    @ScriptScope
-    @Binds
-    abstract fun bindOcrService(ocrService: TesseractOcrService): OcrService
 
     @ScriptScope
     @Binds

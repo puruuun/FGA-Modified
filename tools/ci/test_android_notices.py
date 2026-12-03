@@ -1,4 +1,3 @@
-import hashlib
 import json
 import os
 import shutil
@@ -8,9 +7,6 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
 import android_notices as a
-
-DATA = b'trained data'
-DATA_SHA = hashlib.sha256(DATA).hexdigest()
 
 CATALOG = '''[versions]
 opencv_version = "4.11.0"
@@ -40,10 +36,9 @@ MANIFEST = {
         {'id': 'androidx', 'name': 'AndroidX', 'version': 'various', 'covers': ['androidx.*']},
         {'id': 'bundled', 'name': 'libjpeg-turbo', 'version': '3.0.3'},
     ],
-    'data_files': [{'file': 'eng.traineddata', 'sha256': DATA_SHA, 'component': 'bundled'}],
 }
 
-NOTICES = 'OpenCV 4.11.0\nTimber 5.0.1\nAndroidX various\nlibjpeg-turbo 3.0.3\neng.traineddata\n'
+NOTICES = 'OpenCV 4.11.0\nTimber 5.0.1\nAndroidX various\nlibjpeg-turbo 3.0.3\n'
 
 
 class Tree:
@@ -56,7 +51,6 @@ class Tree:
         self.write('app/build.gradle.kts', BUILD)
         self.write('tools/ci/android_notices_manifest.json', json.dumps(MANIFEST))
         self.write(MANIFEST['notices_file'], NOTICES)
-        self.write('app/src/main/assets/tessdata/eng.traineddata', DATA, binary=True)
 
     def write(self, rel, content, binary=False):
         path = os.path.join(self.root, *rel.split('/'))
@@ -96,34 +90,6 @@ class CheckTest(unittest.TestCase):
         t = Tree(self)
         t.write('gradle/libs.versions.toml', CATALOG.replace('timber_version = "5.0.1"\n', ''))
         self.assertTrue(any('timber_version' in p for p in t.problems()))
-
-    def test_a_new_traineddata_file_fails(self):
-        t = Tree(self)
-        t.write('app/src/main/assets/tessdata/fra.traineddata', b'other', binary=True)
-        problems = t.problems()
-        self.assertTrue(any('fra.traineddata' in p and 'no entry' in p for p in problems), problems)
-
-    def test_a_changed_traineddata_file_fails(self):
-        t = Tree(self)
-        t.write('app/src/main/assets/tessdata/eng.traineddata', b'a newer model', binary=True)
-        problems = t.problems()
-        self.assertEqual(len(problems), 1, problems)
-        self.assertIn('SHA-256', problems[0])
-
-    def test_a_traineddata_file_not_named_in_the_notices_fails(self):
-        t = Tree(self)
-        t.write(MANIFEST['notices_file'], NOTICES.replace('eng.traineddata\n', ''))
-        self.assertTrue(any('not named in the notices' in p for p in t.problems()))
-
-    def test_a_manifest_entry_without_a_file_fails(self):
-        t = Tree(self)
-        os.remove(os.path.join(t.root, 'app', 'src', 'main', 'assets', 'tessdata', 'eng.traineddata'))
-        self.assertTrue(any('not under app/src/main/assets' in p for p in t.problems()))
-
-    def test_a_traineddata_file_in_another_asset_folder_is_found(self):
-        t = Tree(self)
-        t.write('app/src/main/assets/Kr/x.traineddata', b'x', binary=True)
-        self.assertTrue(any('x.traineddata' in p for p in t.problems()))
 
     def test_a_new_runtime_dependency_without_a_notice_fails(self):
         t = Tree(self)

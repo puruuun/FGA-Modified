@@ -61,8 +61,7 @@
   armeabi-v7a and x86. The 32-bit ones are 4 KB aligned, as the extracted copy was. The 16 KB
   requirement applies to 64-bit libraries only. The `ci`, `beta`, `deviceTest` and `rust` builds carry
   arm64-v8a and armeabi-v7a only (`shippedAbis`); `debug` and `release` have no ABI filter and carry all
-  four ABIs of the AAR. Nothing else in the APK ships a `libc++_shared.so`: Tesseract4Android does not, and
-  ONNX Runtime links its C++ runtime in.
+  four ABIs of the AAR. Nothing else in the APK ships a `libc++_shared.so`: ONNX Runtime links its C++ runtime in.
 - The JVM unit tests use openpnp OpenCV 4.9.0 (`opencv_jvm_version`), a separate artifact that never
   reaches the APK. It stays at 4.9.0: the `scripts` tests use only `core`, `imgproc` and `imgcodecs`,
   and they compile and pass on it unchanged. What 5.1.0 does on Android is checked by device QA, not by them.
@@ -91,8 +90,6 @@ never from memory. `tools/ci/android_notices.py check` runs in Main CI through
 
 - a component's `version_ref` differs from `gradle/libs.versions.toml`, or `<name> <version>` is not in
   the notices file as whole tokens (a notices file that says "Shizuku API 13.1.5" does not mention 13.1);
-- a `*.traineddata` file under `assets/` has no `data_files` entry (name and SHA-256) or is not named in
-  the notices file;
 - a runtime dependency of `app`, `prefs`, `scripts` or `libautomata` matches no component's `covers`
   pattern (`group:artifact`, `*` allowed), or cannot be read. Runtime means `implementation`, `api`,
   `runtimeOnly` and their variant forms (`betaImplementation`, `ciRuntimeOnly`, quoted
@@ -113,8 +110,8 @@ never from memory. `tools/ci/android_notices.py check` runs in Main CI through
 
 What the check cannot see, so a reviewer must:
 
-- **What is statically inside a native library.** The third-party list of `libopencv_java5.so` and of
-  Tesseract4Android's libraries changes with their versions; the check compares versions only where the
+- **What is statically inside a native library.** The third-party list of `libopencv_java5.so`
+  changes with its version; the check compares versions only where the
   catalog has a key.
 - **Transitive dependencies.** A new transitive dependency of a covered library raises no alarm; add its
   component by hand when a bump brings one (read `:app:dependencies --configuration ciRuntimeClasspath`).
@@ -125,7 +122,7 @@ What the check cannot see, so a reviewer must:
   its component carries `opencv_version`.
 - Whether a copied text still equals its upstream file: the manifest has the SHA-256 for a reviewer.
 
-- **A bump of OpenCV or Tesseract4Android: redo the bundled list from the library's build string and
+- **A bump of OpenCV: redo the bundled list from the library's build string and
   `3rdparty/` at that tag.** For OpenCV, read the **whole** `cv::getBuildInformation()` text of the new
   `libopencv_java5.so` (for example `strings` on it): the "3rdparty dependencies" line, the "Extra
   dependencies" line (a library the binary links from the device, such as `z`, is not redistributed and
@@ -137,11 +134,9 @@ What the check cannot see, so a reviewer must:
   `modules/features`), and confirm in the binary that each one is linked in. For each library that is built in, take
   its licence file and version from `3rdparty/<dir>` (5.x: also `hal/carotene`, `hal/kleidicv`,
   `modules/imgproc/fonts`) at the tag, plus the oneTBB and KleidiCV versions the build downloads
-  (`3rdparty/tbb/CMakeLists.txt`, `hal/kleidicv/kleidicv.cmake`). For Tesseract4Android, read its README
-  (Tesseract, Leptonica, libjpeg, libpng versions) and the vendored `cpp/*/src` licence files at the tag.
+  (`3rdparty/tbb/CMakeLists.txt`, `hal/kleidicv/kleidicv.cmake`).
   Update the notices file and the manifest (components, source URLs, SHA-256) together. The libc++
-  component moves with `opencv_version`. A new runtime dependency or a
-  new `*.traineddata` file needs its entry in the same PR. Copy a header comment or a section whole: check
+  component moves with `opencv_version`. A new runtime dependency needs its entry in the same PR. Copy a header comment or a section whole: check
   the end of the excerpt in the source, not only the start.
 
 ## Bump order

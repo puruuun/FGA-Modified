@@ -5,7 +5,6 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.models.*
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.modules.*
-import io.github.lib_automata.TextLineOcrOptions
 import io.mockk.*
 import kotlin.test.*
 import kotlin.time.Duration
@@ -13,13 +12,6 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class BondTrackingTest {
     private val gain = BondValue.Gain(4748, 2660)
-
-    @Test fun `OCR width correction defaults to one and rejects invalid factors`() {
-        assertEquals(1.0, TextLineOcrOptions().horizontalScale)
-        for (factor in listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
-            assertFailsWith<IllegalArgumentException> { TextLineOcrOptions(horizontalScale = factor) }
-        }
-    }
 
     @Test fun `result columns are always characters one through five with no party mapping`() {
         val ledger = BondLedger()

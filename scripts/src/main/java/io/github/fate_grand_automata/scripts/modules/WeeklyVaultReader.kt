@@ -47,7 +47,7 @@ data class VaultPanel(val anchor: WeeklyVaultAnchor, val color: VaultColor?, val
  */
 class WeeklyVaultReader @Inject constructor(
     api: IFgoAutomataApi, private val loc: WeeklyRouteLocations,
-    private val exitManager: ExitManager = ExitManager(),
+    private val exitManager: ExitManager,
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     private val engine: WeeklyEngine = NoWeeklyEngine,
     private val recorder: WeeklyEngineRecorder = WeeklyEngineRecorder.off(api),

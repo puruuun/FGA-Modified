@@ -4,7 +4,7 @@ This file holds what every agent in this repository must follow. Path-specific a
 
 ## What this is
 
-Fate/Grand Automata (FGA) — an Android app that automates farming in the game *Fate/Grand Order*. It does **not** touch the game process: it reads the screen via MediaProjection, matches templates with OpenCV (plus Tesseract OCR), and taps/swipes through an AccessibilityService. Android 7+ (minSdk 24), no root required (root screenshots are an optional path).
+Fate/Grand Automata (FGA) — an Android app that automates farming in the game *Fate/Grand Order*. It does **not** touch the game process: it reads the screen via MediaProjection, matches templates with OpenCV (plus an on-device Rust OCR engine, `native/`), and taps/swipes through an AccessibilityService. Android 7+ (minSdk 24), no root required (root screenshots are an optional path).
 
 ## Topic guides — read before touching these paths
 
@@ -96,7 +96,7 @@ app  ──▶ scripts ──▶ libautomata
  └──▶ prefs ──▶ scripts
 ```
 
-- **`libautomata/`** — pure JVM Kotlin (no Android deps). Game-agnostic automation primitives: `Region`, `Location`, `Size`, `Pattern`, `AutomataApi`/`StandardAutomataApi`, `ScreenshotManager`, `ImageMatcher`, `Clicker`, `Swiper`, `Waiter`, `Scale`, `GameAreaManager`, `EntryPoint`, `ExitManager`. Everything platform-specific is an interface (`ScreenshotService`, `GestureService`, `OcrService`, `PlatformImpl`, `PlatformPrefs`) implemented in `app`.
+- **`libautomata/`** — pure JVM Kotlin (no Android deps). Game-agnostic automation primitives: `Region`, `Location`, `Size`, `Pattern`, `AutomataApi`/`StandardAutomataApi`, `ScreenshotManager`, `ImageMatcher`, `Clicker`, `Swiper`, `Waiter`, `Scale`, `GameAreaManager`, `EntryPoint`, `ExitManager`. Everything platform-specific is an interface (`ScreenshotService`, `GestureService`, `PlatformImpl`, `PlatformPrefs`) implemented in `app`.
 - **`scripts/`** — pure JVM Kotlin. All FGO knowledge: entry points, per-screen modules, coordinates, image names, prefs *interfaces*. This is where automation logic belongs. Its tests run on the plain JVM because the module has no Android dependency — keep it that way.
 - **`prefs/`** — Android library implementing the `I*Preferences` interfaces from `scripts` on top of `flow-preferences`. `PrefsCore` holds the raw `Pref<T>` delegates; `PreferencesImpl` adapts them to the script-facing interfaces.
 - **`app/`** — Compose UI, Hilt wiring, the two services, and the Android implementations of the `libautomata` interfaces (`imaging/`, `accessibility/`, `root/`, `util/`).
@@ -106,7 +106,7 @@ app  ──▶ scripts ──▶ libautomata
 - Target servers: new features and fixes are designed, specified and tested for **KR and official JP (`GameServer.Jp.Original`)**. The owner plays both. Do not add branches, tests or walkthrough steps for NA, BetterFGO, CN or TW, and do not ask the owner about them; see [`docs/agents/servers-and-assets.md`](docs/agents/servers-and-assets.md). Existing upstream code for those servers stays, and upstream syncs keep merging it.
 - Kotlin official code style; `kotlin.time.Duration` is used everywhere for waits.
 - Comments:
-  - Write comments for *why*: constraints, external facts (for example 1440p coordinates or the 1px `fillText` border) and owner decisions.
+  - Write comments for *why*: constraints, external facts (for example 1440p coordinates or the 1px outline of game text) and owner decisions.
   - Do not restate what the code does, and do not explain inside a test why it passes.
   - When code changes, update or delete the comments next to it in the same commit.
 - Hilt + KSP for DI; Compose (BOM-managed) with several `ExperimentalX` opt-ins already enabled in `app/build.gradle.kts`.

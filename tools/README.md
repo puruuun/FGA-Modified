@@ -18,7 +18,7 @@ py -3 tools/device-qa/run.py --build --suite support,bond,questItems
 
 ## Python validators (development aids)
 
-The following scripts read Python-side labels and run on the PC with OpenCV/Tesseract. The labels they use now live in `docs/reference-images/cases/` and are checked on the device.
+The following scripts read Python-side labels and run on the PC with OpenCV. The labels they use now live in `docs/reference-images/cases/` and are checked on the device.
 
 - `verify_support_append_images.py`
 - `verify_quest_item_images.py`, `verify_imported_ce_images.py`

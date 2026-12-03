@@ -95,10 +95,10 @@ class ScriptManager @Inject constructor(
     var scriptState: ScriptState = ScriptState.Stopped
         private set
 
-    /** The OCR and support-score engines of the current [ScriptComponent]. */
+    /** The support-score engine of the current [ScriptComponent]. */
     private val runEngines = RunEngines()
 
-    fun releaseOcrService() = runEngines.release()
+    fun releaseEngines() = runEngines.release()
 
     private fun StringBuilder.appendWeeklyResults(context: Context, results: List<io.github.fate_grand_automata.scripts.weekly.StopResult>) {
         results.forEach { result ->
@@ -211,7 +211,7 @@ class ScriptManager @Inject constructor(
             cleanup = {
                 uiStateHolder.isPlayButtonEnabled = false
                 imageLoader.clearSupportCache()
-                releaseOcrService()
+                releaseEngines()
             }
         )
 
@@ -578,9 +578,9 @@ class ScriptManager @Inject constructor(
 
         val hiltEntryPoint = EntryPoints.get(scriptComponent, ScriptEntryPoint::class.java)
 
-        // A fresh ScriptComponent means a fresh OCR engine; drop the previous one first
-        releaseOcrService()
-        runEngines.attach(hiltEntryPoint.ocrService(), hiltEntryPoint.supportScoreEngine())
+        // A fresh ScriptComponent means a fresh engine; drop the previous one first
+        releaseEngines()
+        runEngines.attach(hiltEntryPoint.supportScoreEngine())
 
         scope.launch {
             val previewWasVisible = withContext(Dispatchers.Main) { gameAreaPreview.beginScript() }
@@ -601,7 +601,7 @@ class ScriptManager @Inject constructor(
                     else "${context.getString(R.string.unexpected_error)}: ${e.message}"
 
                     uiStateHolder.isPlayButtonEnabled = true
-                    releaseOcrService()
+                    releaseEngines()
 
                     messageBox.show(context.getString(R.string.unexpected_error), msg)
 
@@ -613,7 +613,7 @@ class ScriptManager @Inject constructor(
                     !hiltEntryPoint.autoDetect().skillServantSelected()
                 ) {
                     uiStateHolder.isPlayButtonEnabled = true
-                    releaseOcrService()
+                    releaseEngines()
 
                     messageBox.show(
                         context.getString(R.string.script_exited),
@@ -645,7 +645,7 @@ class ScriptManager @Inject constructor(
                     )
                 } else {
                     // onScriptExit never runs on this path
-                    releaseOcrService()
+                    releaseEngines()
                 }
             } finally {
                 if (scriptState is ScriptState.Stopped) {

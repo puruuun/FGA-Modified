@@ -32,7 +32,7 @@ class GiftCountCropSizeTest {
         }
     }
 
-    @Test fun `the region keeps the offsets the Tesseract read has always used`() {
+    @Test fun `the region keeps the offsets the count read has always used`() {
         val check = Location(1700, 600)
         assertThat(AutoGiftBox.countRegion(GameServer.Jp.Original, check).let { listOf(it.x, it.y) }).isEqualTo(listOf(700, 485))
         assertThat(AutoGiftBox.countRegion(GameServer.Kr, check).let { listOf(it.x, it.y) }).isEqualTo(listOf(690, 485))

@@ -1363,7 +1363,6 @@ dependencies {
     implementation(libs.androidx.constraintlayout)
 
     implementation(libs.opencv)
-    implementation(libs.tesseract4android)
 
     implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.lifecycle.viewmodel.savedstate)

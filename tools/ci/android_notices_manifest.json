@@ -115,13 +115,6 @@
       "use": "not reproduced: the Apache-2.0 text of part 3 (identical to it); read to confirm the licence"
     },
     {
-      "id": "tesseract4android-readme",
-      "url": "https://raw.githubusercontent.com/adaptech-cz/Tesseract4Android/4.9.0/README.md",
-      "sha256": "6c88b5458deb45c9f994e7bcc115b07c2f884b5086d7bb0bcd0a00591e55aa7e",
-      "bytes": 6982,
-      "use": "copyright line (License section, line 149)"
-    },
-    {
       "id": "pom-jsr305",
       "url": "https://repo1.maven.org/maven2/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.pom",
       "sha256": "19889dbdf1b254b2601a5ee645b8147a974644882297684c798afe5d63d78dfe",
@@ -246,48 +239,6 @@
       "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b",
       "bytes": 16703,
       "use": "not reproduced: object-form redistribution is exempt from the attribution conditions; read to confirm the licence"
-    },
-    {
-      "id": "tesseract4android-license",
-      "url": "https://raw.githubusercontent.com/adaptech-cz/Tesseract4Android/4.9.0/LICENSE",
-      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
-      "bytes": 11357,
-      "use": "not reproduced: the Apache-2.0 text of part 3"
-    },
-    {
-      "id": "tesseract-license",
-      "url": "https://raw.githubusercontent.com/adaptech-cz/Tesseract4Android/4.9.0/tesseract4android/src/main/cpp/tesseract/src/LICENSE",
-      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-      "bytes": 11358,
-      "use": "not reproduced: the Apache-2.0 text of part 3 (Tesseract 5.5.1 as vendored by Tesseract4Android 4.9.0)"
-    },
-    {
-      "id": "leptonica-license",
-      "url": "https://raw.githubusercontent.com/adaptech-cz/Tesseract4Android/4.9.0/tesseract4android/src/main/cpp/leptonica/src/leptonica-license.txt",
-      "sha256": "87829abb5bbb00b55a107365da89e9a33f86c4250169e5a1e5588505be7d5806",
-      "bytes": 1521,
-      "use": "whole file (Leptonica 1.85.0 as vendored by Tesseract4Android 4.9.0)"
-    },
-    {
-      "id": "libjpeg-v9f-readme",
-      "url": "https://raw.githubusercontent.com/adaptech-cz/Tesseract4Android/4.9.0/tesseract4android/src/main/cpp/libjpeg/src/README",
-      "sha256": "7c25493a9f64fed34d01445467341bda77bc1cdbeccbe33558659ef173fb9ff2",
-      "bytes": 18719,
-      "use": "excerpt: section LEGAL ISSUES up to REFERENCES (libjpeg 9f as vendored by Tesseract4Android 4.9.0)"
-    },
-    {
-      "id": "libpng-1648-license",
-      "url": "https://raw.githubusercontent.com/adaptech-cz/Tesseract4Android/4.9.0/tesseract4android/src/main/cpp/libpng/src/LICENSE",
-      "sha256": "16d9daaafbf63a31a5bdc91d4600972548fef5aaa1244202393288dbd079c49a",
-      "bytes": 5345,
-      "use": "whole file (libpng 1.6.48 as vendored by Tesseract4Android 4.9.0)"
-    },
-    {
-      "id": "tessdata-fast-license",
-      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/LICENSE",
-      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-      "bytes": 11358,
-      "use": "not reproduced: the Apache-2.0 text of part 3; read to confirm the licence"
     },
     {
       "id": "shizuku-license",
@@ -562,72 +513,6 @@
       "version_ref": "opencv_version"
     },
     {
-      "id": "tesseract4android",
-      "name": "Tesseract4Android",
-      "version": "4.9.0",
-      "licence": "Apache-2.0",
-      "sources": [
-        "tesseract4android-license",
-        "tesseract4android-readme"
-      ],
-      "version_ref": "tesseract4android_version",
-      "covers": [
-        "cz.adaptech.tesseract4android:*"
-      ]
-    },
-    {
-      "id": "tesseract",
-      "name": "Tesseract OCR",
-      "version": "5.5.1",
-      "licence": "Apache-2.0",
-      "sources": [
-        "tesseract-license"
-      ]
-    },
-    {
-      "id": "leptonica",
-      "name": "Leptonica",
-      "version": "1.85.0",
-      "licence": "Leptonica licence (BSD-style)",
-      "sources": [
-        "leptonica-license"
-      ]
-    },
-    {
-      "id": "libjpeg",
-      "name": "libjpeg (IJG)",
-      "version": "v9f",
-      "licence": "IJG License",
-      "sources": [
-        "libjpeg-v9f-readme"
-      ]
-    },
-    {
-      "id": "libpng",
-      "name": "libpng",
-      "version": "1.6.48",
-      "licence": "PNG Reference Library License version 2",
-      "sources": [
-        "libpng-1648-license"
-      ]
-    },
-    {
-      "id": "tessdata-fast",
-      "name": "Tesseract trained data tessdata_fast (eng.traineddata)",
-      "version": "4.1.0",
-      "licence": "Apache-2.0",
-      "sources": [
-        "tessdata-fast-license"
-      ]
-    },
-    {
-      "id": "tessdata-best",
-      "name": "Tesseract trained data tessdata_best (jpn_weekly.traineddata, kor_weekly.traineddata)",
-      "version": "4.1.0",
-      "licence": "Apache-2.0",
-      "sources": []
-    },
-    {
       "id": "androidx",
       "name": "AndroidX and Jetpack Compose libraries",
       "version": "various",
@@ -821,23 +706,6 @@
         "glance-protobuf-license"
       ],
       "version_ref": "glance_version"
-    }
-  ],
-  "data_files": [
-    {
-      "file": "eng.traineddata",
-      "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
-      "component": "tessdata-fast"
-    },
-    {
-      "file": "jpn_weekly.traineddata",
-      "sha256": "36bdf9ac823f5911e624c30d0553e890b8abc7c31a65b3ef14da943658c40b79",
-      "component": "tessdata-best"
-    },
-    {
-      "file": "kor_weekly.traineddata",
-      "sha256": "f888d4038348a0c3d25151e7f452bda0d74ca275b18cab146798bcbb94084fff",
-      "component": "tessdata-best"
     }
   ]
 }

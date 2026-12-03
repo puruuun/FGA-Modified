@@ -128,7 +128,6 @@ class GiftCountEngineOnlyTest {
         init {
             every { api.prefs.gameServer } returns GameServer.Kr
             every { with(api) { region.getPattern(GiftCountReader.ENGINE_TAG) } } returns engineCrop
-            every { with(api) { any<Region>().detectText(any()) } } throws AssertionError("OCR was asked")
         }
 
         fun reader(
@@ -269,7 +268,6 @@ class GiftCountEngineOnlyTest {
             every { with(api) { checkRegion.findAll(check, any()) } } returns listOf(Match(giftRegion, 0.9))
             every { with(api) { iconRegion.contains(gold) } } returns true
             every { with(api) { countRegion.getPattern(GiftCountReader.ENGINE_TAG) } } returns engineCrop
-            every { with(api) { any<Region>().detectText(any()) } } throws AssertionError("OCR was asked")
             every { api.messages.log(capture(logs)) } just Runs
         }
 

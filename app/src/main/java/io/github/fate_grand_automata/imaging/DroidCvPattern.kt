@@ -6,12 +6,10 @@ import io.github.lib_automata.MeanColor
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.github.lib_automata.Size
-import io.github.lib_automata.TextLineOcrOptions
 import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.MatOfByte
-import org.opencv.core.MatOfPoint
 import org.opencv.core.Point
 import org.opencv.core.Rect
 import org.opencv.core.Scalar
@@ -374,42 +372,6 @@ class DroidCvPattern(
     }
 
     /**
-     * Fills in outlined text. Only use this on binary images produced by [threshold].
-     */
-    override fun fillText(): Pattern {
-        check(mask == null) { "masked template: fillText not supported" }
-        val mask = Mat.zeros(org.opencv.core.Size(width + 2.0, height + 2.0), mat.type())
-
-        for (point in getPointInHoles(this.mat)) {
-            mat.floodFillMask(point, 255.0, mask)
-        }
-
-        Core.bitwise_not(mask, mask)
-        return DroidCvPattern(mask)
-    }
-
-    /** Enlarge a small outlined label without changing the shared OCR preprocessing. */
-    fun prepareTextLine(options: TextLineOcrOptions): DroidCvPattern {
-        check(mask == null) { "masked template: prepareTextLine not supported" }
-        val enlarged = Mat()
-        Imgproc.resize(mat, enlarged, CvSize(width * options.scale * options.horizontalScale, height * options.scale.toDouble()),
-            0.0, 0.0, Imgproc.INTER_CUBIC)
-        return DroidCvPattern(enlarged).use { scaled ->
-            (if (options.rawGrayscale) scaled.copy() else scaled.threshold(options.threshold)).use { binary ->
-                val text = if (options.fillOutline) binary.fillText() else binary.copy()
-                text.use {
-                    if (options.invert) Core.bitwise_not((it as DroidCvPattern).mat, it.mat)
-                    val padded = Mat()
-                    Core.copyMakeBorder((it as DroidCvPattern).mat, padded,
-                        options.padding, options.padding, options.padding, options.padding,
-                        Core.BORDER_CONSTANT, Scalar(255.0))
-                    DroidCvPattern(padded)
-                }
-            }
-        }
-    }
-
-    /**
      * Flood fills the mat.
      */
     private fun Mat.floodFill(startingPoint: Point, maxDiff: Double, newValue: Double) {
@@ -421,51 +383,5 @@ class DroidCvPattern(
                 Imgproc.FLOODFILL_FIXED_RANGE
             )
         }
-    }
-
-    /**
-     * Flood fills the mask instead of the mat.
-     */
-    private fun Mat.floodFillMask(startingPoint: Point, newValue: Double, mask: Mat) {
-        Imgproc.floodFill(
-            this, mask, startingPoint, Scalar(newValue),
-            Rect(), Scalar(0.0), Scalar(0.0),
-            4 + (newValue.toInt() shl 8) + Imgproc.FLOODFILL_MASK_ONLY
-        )
-
-    }
-
-    /**
-     * Identifies the point in the hole with the lowest y value.
-     */
-    private fun findTopHolePoint(holePoints: MatOfPoint): Point {
-        var topPoint = Point(0.0, Double.MAX_VALUE)
-        for (point in holePoints.toList()) {
-            if (point.y < topPoint.y) {
-                topPoint = point
-            }
-        }
-        return Point(topPoint.x, topPoint.y + 1.0)
-    }
-
-    /**
-     * Finds holes in outlined text and returns a list of [Point]s to be used as starting point for [floodFill].
-     */
-    private fun getPointInHoles(img: Mat): List<Point> {
-        val work = Mat()
-        Core.bitwise_not(img, work)
-        val contours = mutableListOf<MatOfPoint>()
-        val hierarchy = Mat()
-        Imgproc.findContours(work, contours, hierarchy, Imgproc.RETR_TREE, Imgproc.CHAIN_APPROX_SIMPLE)
-        val holePoints = mutableListOf<Point>()
-        contours.forEachIndexed { index, matOfPoint ->
-            val parent = hierarchy[0, index][3].toInt()
-            // top level holes have a parent but no grandparent...
-            if ((parent >= 0) && (hierarchy[0, parent][3] < 0)) {
-                holePoints.add(findTopHolePoint(matOfPoint))
-            }
-
-        }
-        return holePoints
     }
 }

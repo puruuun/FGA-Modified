@@ -10,10 +10,7 @@ import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
 import io.github.fate_grand_automata.runner.RunEngines
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
-import io.github.lib_automata.OcrService
-import io.github.lib_automata.OcrText
 import io.github.lib_automata.Pattern
-import io.github.lib_automata.TextLineOcrOptions
 import java.lang.reflect.Proxy
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertNull
@@ -168,7 +165,7 @@ class SupportScoreEngineBindingTest {
             }
         }
         val runEngines = RunEngines()
-        runEngines.attach(NoOcr, counted)
+        runEngines.attach(counted)
         runEngines.release()
         runEngines.release()
         assertEquals(1, closes.get())
@@ -194,12 +191,6 @@ class SupportScoreEngineBindingTest {
         assertEquals(EngineGiftField.Unknown(EngineGiftUnknownReason.Unavailable), gift.field)
         assertEquals(RustSupportScoreEngine.CLOSED, gift.detail)
         assertNull(scoreEngine.loadTime)
-    }
-
-    private object NoOcr : OcrService {
-        override fun detectText(pattern: Pattern): String = error("unused")
-        override fun detectTextLine(pattern: Pattern, options: TextLineOcrOptions): OcrText = error("unused")
-        override fun close() = Unit
     }
 
     /** A closed engine answers before it looks at the crop. */

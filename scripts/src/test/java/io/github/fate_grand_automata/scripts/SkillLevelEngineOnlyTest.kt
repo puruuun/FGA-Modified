@@ -18,7 +18,6 @@ import io.github.fate_grand_automata.scripts.modules.SkillLevelEngineRecorder
 import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
 import io.github.fate_grand_automata.scripts.modules.SkillLevelPanelReader
 import io.github.fate_grand_automata.scripts.modules.SkillLevelReading
-import io.github.lib_automata.OcrService
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.mockk.every
@@ -80,12 +79,6 @@ class SkillLevelEngineOnlyTest {
         }
         assertEquals(0.0f, REFUSALS[0].confidence)
         assertEquals(null, REFUSALS[2].digitConfidence)
-    }
-
-    @Test fun `neither reader can reach an OCR service`() {
-        for (type in listOf(SkillLevelDigits::class.java, SkillLevelPanelReader::class.java)) {
-            assertTrue(type.constructors.all { c -> c.parameterTypes.none { OcrService::class.java.isAssignableFrom(it) } }, "$type")
-        }
     }
 
     @Test fun `the engine's levels are the dialog's`() {

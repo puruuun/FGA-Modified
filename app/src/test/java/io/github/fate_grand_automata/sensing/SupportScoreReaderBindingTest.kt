@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 
 /**
  * Issue #811 step 3a: the run's [ISupportScoreReader] is the engine-only reader on the run's engine,
- * with no Tesseract reader behind it; the score scan reads with the engine itself. Hilt builds the graph from these declarations, so the test reads
+ * with no other reader behind it; the score scan reads with the engine itself. Hilt builds the graph from these declarations, so the test reads
  * them.
  */
 class SupportScoreReaderBindingTest {

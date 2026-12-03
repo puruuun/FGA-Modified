@@ -80,8 +80,6 @@ interface Pattern : AutoCloseable {
 
     fun floodFill(x: Double, y: Double, maxDiff: Double, newValue: Double): Pattern
 
-    fun fillText(): Pattern
-
     /**
      * Mean colour of the whole image, or `null` when the image is not a colour image
      * (grayscale captures carry no hue; take the screenshot inside [AutomataApi.useColor]).

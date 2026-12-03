@@ -138,5 +138,5 @@ Each round logs `panel=<level|abstain:<reason>|locked> dialog=<level|unread> sou
 
 ## Known Limitations
 
-- When a semi-transparent confirmation dialog cannot be reliably read, FGA falls back to a reliable panel level (1–9) when available. When both readings are confirmed, they must agree; otherwise it cancels without enhancing. A digit the engine could not read is never read again another way (the former Tesseract reader or the digit `9` shape match).
+- When a semi-transparent confirmation dialog cannot be reliably read, FGA falls back to a reliable panel level (1–9) when available. When both readings are confirmed, they must agree; otherwise it cancels without enhancing. A digit the engine could not read is never read again another way (such as a digit `9` shape match).
 - Depending on screen aspect ratio and resolution (such as Append slot 4 on 16:9), panel reading may abstain; whenever readings are uncertain or disagree, the script safely cancels or stops rather than guessing.

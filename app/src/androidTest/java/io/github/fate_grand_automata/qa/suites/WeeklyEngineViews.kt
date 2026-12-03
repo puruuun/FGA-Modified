@@ -159,7 +159,7 @@ internal fun FixtureApi.verifyWeeklyEngineVault(loc: WeeklyRouteLocations): Pair
         val answered = mutableListOf<Boolean>()
         var acceptedIndex: Int? = null
         val engine = engineCase.engine ?: return report to null
-        val panels = WeeklyVaultReader(this, loc, engine = engine).read()
+        val panels = WeeklyVaultReader(this, loc, engineCase.exitManager, engine = engine).read()
         // The vault reader reads every panel's name and AP; a read is answered when the engine gave a value.
         for ((kind, read) in engineCase.reads) {
             answered += if (kind == WeeklyCrop.VaultAp) read.apOrNull != null

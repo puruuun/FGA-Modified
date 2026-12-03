@@ -859,7 +859,7 @@ class WeeklyEngineFirstTest {
         val diagnostics = Recorder()
         val recorder = WeeklyEngineRecorder(f.api, diagnostics)
         val e = RunEndingWeeklyEngine(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))), koreanWhy = why))
-        val panel = WeeklyVaultReader(f.api, f.loc, engine = e, recorder = recorder).read().single()
+        val panel = WeeklyVaultReader(f.api, f.loc, io.github.lib_automata.ExitManager(), engine = e, recorder = recorder).read().single()
         assertNull(panel.name)
         assertEquals(10, panel.ap)
         assertTrue(panel.accepted)
@@ -882,7 +882,7 @@ class WeeklyEngineFirstTest {
         val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank)),
             WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.engineError("panic: boom"))))
         assertFailsWith<EngineUnavailableException> {
-            WeeklyVaultReader(f.api, f.loc, engine = RunEndingWeeklyEngine(fake), recorder = recorder).read()
+            WeeklyVaultReader(f.api, f.loc, io.github.lib_automata.ExitManager(), engine = RunEndingWeeklyEngine(fake), recorder = recorder).read()
         }
         assertEquals(listOf("weekly-engine/1-VaultName", "weekly-engine/2-VaultAp"), diagnostics.records.map { it.first })
         assertTrue("panic: boom" in diagnostics.records[1].third, diagnostics.records[1].third)
@@ -893,7 +893,7 @@ class WeeklyEngineFirstTest {
         val diagnostics = Recorder()
         val recorder = WeeklyEngineRecorder(f.api, diagnostics)
         val gone = RunEndingWeeklyEngine(FakeWeeklyEngine(why = "the engine is gone"))
-        assertFailsWith<EngineUnavailableException> { WeeklyVaultReader(f.api, f.loc, engine = gone, recorder = recorder).read() }
+        assertFailsWith<EngineUnavailableException> { WeeklyVaultReader(f.api, f.loc, io.github.lib_automata.ExitManager(), engine = gone, recorder = recorder).read() }
         assertEquals(listOf("weekly-engine/1-VaultName", "weekly-engine/2-VaultAp"), diagnostics.records.map { it.first })
     }
 
@@ -906,8 +906,10 @@ class WeeklyEngineFirstTest {
             assertEquals(stop::class, thrown::class)
             assertTrue(e.reads.isEmpty())
         }
-        // A stop while the engine loads leaves it unavailable with a "stopped" reason: the AP read raises it, and the
-        // route turns it into the user's stop (AutoWeeklyRoute, `isExitRequested`).
+    }
+
+    @Test fun `a stop while the engine loads leaves it unavailable, and the vault AP read raises that`() {
+        // The route turns it into the user's stop (AutoWeeklyRoute, `isExitRequested`).
         val stopped = RunEndingWeeklyEngine(FakeWeeklyEngine(why = "the run was stopped before the engine loaded"))
         assertFailsWith<EngineUnavailableException> { VaultFixture().reader(stopped).read() }
     }

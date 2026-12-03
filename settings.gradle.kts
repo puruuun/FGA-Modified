@@ -36,10 +36,8 @@ dependencyResolutionManagement {
         }
         // fallback for the rest of the dependencies
         mavenCentral()
-        // tesseract4android is published nowhere else
         maven("https://jitpack.io") {
             content {
-                includeGroup("cz.adaptech.tesseract4android")
                 // libsu (root service for the Chaldea sync) is published on JitPack only
                 includeGroup("com.github.topjohnwu.libsu")
             }

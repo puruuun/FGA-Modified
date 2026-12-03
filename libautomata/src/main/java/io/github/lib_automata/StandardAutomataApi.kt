@@ -10,8 +10,7 @@ class StandardAutomataApi @Inject constructor(
     private val imageMatcher: ImageMatcher,
     private val transform: Transformer,
     private val colorManager: ColorManager,
-    private val wait: Waiter,
-    private val ocrService: OcrService
+    private val wait: Waiter
 ) : AutomataApi {
 
     override fun Region.getPattern(tag: String): Pattern =
@@ -54,27 +53,6 @@ class StandardAutomataApi @Inject constructor(
     override fun Region.isWhite() = imageMatcher.isWhite(this)
 
     override fun Region.isBlack() = imageMatcher.isBlack(this)
-
-    override fun Region.detectText(outlinedText: Boolean): String {
-        screenshotManager.getScreenshot()
-            .crop(transform.toImage(this))
-            /*
-            threshold produces a new image, so the result of crop is no longer needed and can be
-            released
-             */
-            .use { it.threshold(0.5) }
-            .let {
-                if (outlinedText) {
-                    it.use {
-                        it.fillText()
-                    }
-                } else it
-            }
-            .also { highlight(this, HighlightColor.Info) }
-            .use {
-                return ocrService.detectText(it)
-            }
-    }
 
     override fun Map<Pattern, Region>.exists(
         timeout: Duration, similarity: Double?, requireAll: Boolean,

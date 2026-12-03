@@ -152,11 +152,6 @@ class ChainPriorityOffStateTraceTest {
             return false
         }
 
-        override fun Region.detectText(outlinedText: Boolean): String {
-            trace += "detectText $this $outlinedText"
-            return ""
-        }
-
         override fun Map<Pattern, Region>.exists(timeout: Duration, similarity: Double?, requireAll: Boolean): Boolean {
             trace += "existsMap ${entries.joinToString { "${it.key.name()}@${it.value}" }} $timeout"
             return true

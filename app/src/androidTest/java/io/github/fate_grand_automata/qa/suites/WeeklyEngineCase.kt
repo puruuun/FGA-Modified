@@ -40,9 +40,11 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
             inner.readWeekly(crop, kind).also { reads += kind to it; afterRead(kind) }
     }
 
+    /** The case's one exit manager: the engine and the vault reader of the case both stop with it, as the run's do. */
+    internal val exitManager = ExitManager()
     private val nativeReader = ScriptsModule.provideNativeReader()
     private val scoreEngine: SupportScoreEngine? =
-        if (nativeReader) ScriptsModule.provideSupportScoreEngine(api.appContext, ExitManager(), nativeReader) else null
+        if (nativeReader) ScriptsModule.provideSupportScoreEngine(api.appContext, exitManager, nativeReader) else null
     private val provided: WeeklyEngine? = scoreEngine?.let { ScriptsModule.provideWeeklyEngine(it) }
     // The route's provider wraps the engine so that a lost engine ends a run. The suite measures the engine's own
     // answers (an unknown is a record here, not a stop), so it reads through the wrapped engine.

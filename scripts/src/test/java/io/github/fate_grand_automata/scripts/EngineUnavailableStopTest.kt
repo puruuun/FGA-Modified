@@ -418,8 +418,8 @@ class EngineUnavailableStopTest {
             every { with(api) { anchor.ap.getPattern(any()) } } returns apCrop
             every { with(api) { anchor.color.getPattern(any()) } } returns colorCrop
             every { colorCrop.meanColor() } returns io.github.lib_automata.MeanColor(255.0, 190.0, 0.0)
-            reader = if (recorder == null) io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(api, loc, engine = engine)
-                else io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(api, loc, engine = engine, recorder = recorder)
+            reader = if (recorder == null) io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(api, loc, io.github.lib_automata.ExitManager(), engine = engine)
+                else io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(api, loc, io.github.lib_automata.ExitManager(), engine = engine, recorder = recorder)
             driver = spyk(WeeklyRouteDriver(api, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), io.github.fate_grand_automata.scripts.models.battle.BattleState(), mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), reader))

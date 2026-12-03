@@ -90,7 +90,6 @@ class SupportScoreScanTest {
         override fun isWhite() = false
         override fun isBlack() = false
         override fun floodFill(x: Double, y: Double, maxDiff: Double, newValue: Double): Pattern = throw UnsupportedOperationException()
-        override fun fillText(): Pattern = throw UnsupportedOperationException()
         override fun meanColor(): MeanColor? = null
         override fun grayPixels(): ByteArray = pixels.copyOf()
         override fun close() { closed = true }
@@ -264,7 +263,6 @@ class SupportScoreScanTest {
         override fun isWhite() = false
         override fun isBlack() = false
         override fun floodFill(x: Double, y: Double, maxDiff: Double, newValue: Double): Pattern = throw UnsupportedOperationException()
-        override fun fillText(): Pattern = throw UnsupportedOperationException()
         override fun meanColor(): MeanColor? = null
         override fun grayPixels(): ByteArray = pixels.copyOf()
         override fun close() { closed = true }

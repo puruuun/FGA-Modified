@@ -49,7 +49,6 @@ class GameAreaCalibrationTest {
         override fun isWhite() = error("unused")
         override fun isBlack() = error("unused")
         override fun floodFill(x: Double, y: Double, maxDiff: Double, newValue: Double): Pattern = error("unused")
-        override fun fillText(): Pattern = error("unused")
         override fun meanColor(): MeanColor? = null
     }
 
