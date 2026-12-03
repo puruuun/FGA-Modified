@@ -684,6 +684,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="ce_name_gun_dealer">Gun Dealer</string>
     <string name="ce_name_kaleidoscope">Kaleidoscope</string>
     <string name="ce_name_marshal_of_the_sorcerors">Marshal of the Sorcerors</string>
+    <string name="ce_name_merciless_and_complete">Merciless and Complete</string>
     <string name="ce_name_mona_lisa">Mona Lisa</string>
     <string name="ce_name_needle_of_sincerity">Needle of Sincerity</string>
     <string name="ce_name_report_check">Report Check</string>

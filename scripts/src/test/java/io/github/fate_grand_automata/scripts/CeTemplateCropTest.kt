@@ -48,7 +48,7 @@ class CeTemplateCropTest {
     @Test
     fun `every built-in CE template is at most 25 rows high`() {
         val files = ceFolder.listFiles { f -> f.extension == "png" }!!.sortedBy { it.name }
-        assertTrue(files.size >= 23, "built-in CE templates not found under ${ceFolder.absolutePath}")
+        assertTrue(files.size >= 24, "built-in CE templates not found under ${ceFolder.absolutePath}")
         val tall = files.filter { gray(it).rows() > 25 }.map { it.name }
         assertTrue(tall.isEmpty(), "taller than 25 rows: $tall")
     }
