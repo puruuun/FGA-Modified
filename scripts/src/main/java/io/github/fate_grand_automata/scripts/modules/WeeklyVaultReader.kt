@@ -18,6 +18,13 @@ data class VaultColor(val hue: Double, val saturation: Double) {
 }
 
 object WeeklyVaultPolicy {
+    /**
+     * The topmost accepted panel: Beginner, the first of the five yellow vault panels at the bottom of the daily list.
+     * The order of [panels] is not trusted; the lowest y wins. Anchors whose title bar, colour sample or AP lie outside
+     * the screen are never read ([WeeklyVaultReader.anchorMatches] drops them), so a panel cut by an edge is not a candidate.
+     */
+    fun topmostAccepted(panels: List<VaultPanel>): VaultPanel? = panels.filter { it.accepted }.minByOrNull { it.anchor.mark.y }
+
     fun color(rgb: MeanColor): VaultColor {
         val r = rgb.red / 255; val g = rgb.green / 255; val b = rgb.blue / 255
         val max = maxOf(r, g, b); val min = minOf(r, g, b); val d = max - min

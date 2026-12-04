@@ -25,6 +25,8 @@ class WeeklyRouteLocations @Inject constructor(transforms: IScriptAreaTransforms
     /** The scrolling button column of the main screen and the chapter lists: everything right of the portrait, below the title. */
     val listArea = Region(-1500, 200, 1500, 1140).xFromRight()
     val homeOtherBanner = listArea.copy(height = 360)
+    /** The list without the scrollbar rail (-82..-8 from the right edge, moved in on wide screens) and its animation: what a scroll must change. */
+    val listMotionArea = Region(-1500, 200, 1400, 1140).xFromRightEdge()
 
     /**
      * End windows sized to the rail (beta.6, #90): the measured end positions of the upstream end templates (28x11 at

@@ -496,7 +496,15 @@ class EngineUnavailableStopTest {
 
     @Test fun `an available engine reads the vault AP and the yellow panel is tapped`() {
         val vault = Vault(RunEndingWeeklyEngine(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10)), WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.text("宝物庫の扉を開け 初級"))))))
-        assertEquals(SpotOutcome.Started, vault.driver.openSpot(vaultQuest))
+        // The daily list opens at its top; the vault scan accepts nothing before it knows that.
+        io.mockk.mockkObject(io.github.fate_grand_automata.scripts.weekly.ListScrollbar)
+        try {
+            every { io.github.fate_grand_automata.scripts.weekly.ListScrollbar.read(any<IFgoAutomataApi>(), any(), any()) } returns
+                io.github.fate_grand_automata.scripts.weekly.ListScrollbar.State(top = true, bottom = false)
+            assertEquals(SpotOutcome.Started, vault.driver.openSpot(vaultQuest))
+        } finally {
+            io.mockk.unmockkObject(io.github.fate_grand_automata.scripts.weekly.ListScrollbar)
+        }
         io.mockk.verify(exactly = 1) { with(vault.api) { vault.anchor.tap.click(1) } }
     }
 }

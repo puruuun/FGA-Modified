@@ -76,6 +76,7 @@ class WeeklyRouteDriver @Inject constructor(
         const val BANNER_SIMILARITY = 0.85
         /** Main record button match score (colour, 525x70 px). */
         const val BUTTON_SIMILARITY = 0.8
+        /** Every list scan but the treasure vault's, which has no cap ([scanListToEnd]). */
         const val MAX_LIST_SCROLLS = 14
         const val MAX_MAP_SCROLLS = 16
         /** Largest requested drag of one measured step: the motion crop is 300 px tall, so at least 100 px overlap stay at a 1:1 gain. */
@@ -236,24 +237,48 @@ class WeeklyRouteDriver @Inject constructor(
         }
     }
 
+    private fun <T> captureFrame(expected: RouteScreen, withSignature: Boolean, find: () -> T?): io.github.fate_grand_automata.scripts.weekly.ListScanFrame<T> {
+        val valid = screen() == expected
+        // Colour banner matching finishes before the separate grayscale end-template snapshot.
+        val match = if (valid) find() else null
+        val bar = if (valid) io.github.fate_grand_automata.scripts.weekly.ListScrollbar.read(this, loc, addedTuning.weekly)
+            else io.github.fate_grand_automata.scripts.weekly.ListScrollbar.State(false, false)
+        val signature = if (valid && withSignature) listSignature() else null
+        return io.github.fate_grand_automata.scripts.weekly.ListScanFrame(valid, match, bar, signature)
+    }
+
+    private fun listSignature(): io.github.fate_grand_automata.scripts.weekly.ListSignature? = useSameSnapIn {
+        loc.listMotionArea.getPattern("weekly list motion").use { image ->
+            image.grayPixels()?.let { io.github.fate_grand_automata.scripts.weekly.ListSignature(image.width, image.height, it) }
+        }
+    }
+
     /** Search lower content first, then upper content; never leave the expected list or exceed either bound. */
     private fun <T> scanList(onEnd: (ListSearchDirection) -> Unit = {}, find: () -> T?): T? {
         val expected = screen()
         if (expected !in setOf(RouteScreen.Home, RouteScreen.List)) return null
         return io.github.fate_grand_automata.scripts.weekly.WeeklyListScan.run(
             maxScrolls = MAX_LIST_SCROLLS,
-            capture = {
-                val valid = screen() == expected
-                // Colour banner matching finishes before the separate grayscale end-template snapshot.
-                val match = if (valid) find() else null
-                val bar = if (valid) io.github.fate_grand_automata.scripts.weekly.ListScrollbar.read(this, loc, addedTuning.weekly)
-                    else io.github.fate_grand_automata.scripts.weekly.ListScrollbar.State(false, false)
-                io.github.fate_grand_automata.scripts.weekly.ListScanFrame(valid, match, bar)
-            },
+            capture = { captureFrame(expected, false, find) },
             scroll = { direction, count -> scrollList(direction, count) },
             onEnd = onEnd,
             log = ::log
         )
+    }
+
+    /** The vault scan: no scroll cap, ends at the scrollbar bottom or an unmoved list; the result goes to map.log (owner, 2026-12-04). */
+    private fun <T> scanListToEnd(find: () -> T?): T? {
+        val expected = screen()
+        if (expected != RouteScreen.List) return null
+        val result = io.github.fate_grand_automata.scripts.weekly.WeeklyListScan.runToEnd(
+            capture = { captureFrame(expected, true, find) },
+            scroll = { direction, count -> scrollList(direction, count) },
+            log = ::log
+        )
+        val bar = result.scrollbar
+        log("vault scan scrolls=${result.downScrolls} upScrolls=${result.upScrolls} end=${result.end.label} " +
+            "topScore=${bar.topScore} bottomScore=${bar.bottomScore} top=${bar.top} bottom=${bar.bottom}")
+        return result.match
     }
 
     override fun openList(list: ChapterList): Boolean {
@@ -817,11 +842,11 @@ class WeeklyRouteDriver @Inject constructor(
         }
         val problem = "vault panel not found"
         var vaultRead = ""
-        val panel = scanList {
+        val panel = scanListToEnd {
             val panels = readVault()
             panels.firstOrNull { it.color?.yellow == true }?.let { vaultRead = it.name.orEmpty() }
             if (vaultRead.isEmpty()) vaultRead = panels.firstOrNull()?.name.orEmpty()
-            panels.firstOrNull { it.accepted }
+            WeeklyVaultPolicy.topmostAccepted(panels)
         }
         if (panel == null) {
             panelDiagnostic(quest.id, 0)

@@ -28,7 +28,14 @@ class WeeklyVaultTest {
             every { driver.screen() } returns RouteScreen.List
             every { driver.dailyList() } returns true
             val quest = item(1002).quest
-            assertEquals(SpotOutcome.Started, if (probe) driver.probeSpot(quest) else driver.openSpot(quest))
+            // The daily list opens at its top; the vault scan accepts nothing before it knows that.
+            mockkObject(ListScrollbar)
+            every { ListScrollbar.read(any<IFgoAutomataApi>(), any(), any()) } returns ListScrollbar.State(top = true, bottom = false)
+            try {
+                assertEquals(SpotOutcome.Started, if (probe) driver.probeSpot(quest) else driver.openSpot(quest))
+            } finally {
+                unmockkObject(ListScrollbar)
+            }
             verify(exactly = if (probe) 0 else 1) { with(api) { panel.anchor.tap.click(1) } }
             verify(exactly = 0) { with(api) { later.anchor.tap.click(any()) } }
             if (probe) verify(exactly = 0) { with(api) { any<Location>().click(any()) } }
