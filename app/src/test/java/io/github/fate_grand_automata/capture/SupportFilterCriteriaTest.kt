@@ -162,9 +162,15 @@ class SupportFilterCriteriaTest {
     }
 
     @Test fun theGrandConditionsApplyOnTheScriptsTerms() {
-        // Without a preferred servant: none of them.
+        // Without a preferred servant: grand servant and the CE conditions stay, +16 needs the servant's class.
         val noServant = buildSupportFilter(grandAll.copy(servants = emptySet()), full).applied!!
-        assertEquals(SupportListCriteria(ceIds = setOf(9400480)), noServant)
+        assertEquals(
+            SupportListCriteria(
+                ceIds = setOf(9400480), grandServant = true, bondCeEffect = BondCEEffectEnum.NP, bothCeSlots = true,
+            ),
+            noServant,
+        )
+        assertFalse(noServant.grandScore16)
         // Without a preferred CE: the bond CE effect and both CE slots are left out.
         val noCe = buildSupportFilter(grandAll.copy(ces = emptySet()), full).applied!!
         assertTrue(noCe.grandServant)
@@ -182,5 +188,15 @@ class SupportFilterCriteriaTest {
         assertEquals(SupportFilterBuild.UnknownClass(listOf("No.900 beast")), build)
         // Without +16 the class is not needed.
         assertTrue(buildSupportFilter(grandAll.copy(servants = setOf("No.900 beast"), grandScore16 = false), full).applied!!.grandServant)
+    }
+
+    @Test fun grandServantWithOnlyCesKeepsGrandAndLeavesPlus16ToAServant() {
+        val onlyCes = on.copy(ces = setOf("Black Grail.png"), grandServant = true, grandScore16 = true)
+        // No servant list is needed: +16 is dropped without a servant, so no class is read.
+        val c = buildSupportFilter(onlyCes, lookup()).applied!!
+        assertTrue(c.grandServant)
+        assertFalse(c.grandScore16)
+        assertTrue(c.servantIds.isEmpty())
+        assertTrue(c.servantClassIds.isEmpty())
     }
 }

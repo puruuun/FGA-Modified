@@ -245,7 +245,7 @@ class SupportListFilterUiTest {
         compose.onNodeWithText(context.getString(R.string.p_battle_config_support_friend_names)).assertDoesNotExist()
     }
 
-    @Test fun withoutAPreferredServantTheGrandCeItemsAreNotMarkedAsFiltered() {
+    @Test fun withoutAPreferredServantTheGrandSwitchAndCeItemsAreMarkedAsFiltered() {
         val prefs = prefs()
         val profile = prefs.addSupportFilterProfile("Grand", "p4")
         profile.support.preferredCEs.set(setOf("Black Grail.png"))
@@ -262,10 +262,13 @@ class SupportListFilterUiTest {
             return compose.onAllNodesWithText("필터 적용").fetchSemanticsNodes()
                 .any { it.positionInRoot.y >= itemBottom && it.positionInRoot.y <= itemBottom + reach }
         }
+        // The switch is outside the servants block: it shows with no preferred servant.
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(grandServant))
+        compose.onNodeWithText(grandServant).assertExists()
         compose.runOnIdle { profile.support.grandServant.set(true) }
         compose.waitForIdle()
-        assertFalse(labelRightUnderBoth())
-        // With a preferred servant the filter applies them, and the label shows.
+        // The filter applies the grand CE items with a preferred CE alone, and the label shows.
+        assertTrue(labelRightUnderBoth())
         compose.runOnIdle { profile.support.preferredServants.set(setOf("Arcueid")) }
         compose.waitForIdle()
         assertTrue(labelRightUnderBoth())
@@ -362,16 +365,17 @@ class SupportListFilterUiTest {
         panel(prefs)
         val lines = listOf("관위 서번트", "그랜드 스코어 +16", "인연예장: NP 충전", "일반·보상 예장 모두 일치")
         for (line in lines) compose.onNodeWithText(line).assertExists()
+        // Without a preferred servant only +16 drops out: the grand supports with the CE are still wanted.
+        compose.runOnIdle { active.preferredServants.set(emptySet()) }
+        compose.waitForIdle()
+        for (line in lines - "그랜드 스코어 +16") compose.onNodeWithText(line).assertExists()
+        compose.onNodeWithText("그랜드 스코어 +16").assertDoesNotExist()
         // Without a preferred CE the two CE conditions do not apply, and the panel does not list them.
         compose.runOnIdle { active.preferredCEs.set(emptySet()) }
         compose.waitForIdle()
         compose.onNodeWithText("관위 서번트").assertExists()
         compose.onNodeWithText("인연예장: NP 충전").assertDoesNotExist()
         compose.onNodeWithText("일반·보상 예장 모두 일치").assertDoesNotExist()
-        // Without a preferred servant none of them applies.
-        compose.runOnIdle { active.preferredServants.set(emptySet()) }
-        compose.waitForIdle()
-        for (line in lines) compose.onNodeWithText(line).assertDoesNotExist()
     }
 
     @Test fun takingFromTheSelectedConfigCopiesTheGrandConditions() {
