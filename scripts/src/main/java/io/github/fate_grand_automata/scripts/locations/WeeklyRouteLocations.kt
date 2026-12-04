@@ -27,10 +27,14 @@ class WeeklyRouteLocations @Inject constructor(transforms: IScriptAreaTransforms
     val homeOtherBanner = listArea.copy(height = 360)
     /**
      * What a list scroll must change: the panel column of the daily list, 20 px inside its edges (KR 16:9 capture:
-     * panels from 655 to 50 px at 720p from the right edge). It leaves out everything that moves on its own on a
-     * still list: the character art, the Chaldeas hologram and the mission board at the left (about 0.03-0.07 share
-     * between two KR daily-list captures in x 530-625 at 720p), and the scrollbar rail (-82..-8). Wide screens move
-     * the panels in by the edge inset like the rail, so the area follows [xFromRightEdge].
+     * panels from 655 to 50 px at 720p from the right edge). It leaves out the Chaldeas hologram and the mission board
+     * at the left (about 0.03-0.07 share between two KR daily-list captures in x 530-625 at 720p) and the scrollbar
+     * rail (-82..-8). Wide screens move the panels in by the edge inset like the rail, so the area follows
+     * [xFromRightEdge].
+     *
+     * The background still shows between and below the panels: on 16:9 some still character art and the sky and snow,
+     * which changed 0.027 between two KR captures in rows y 300-670. On an end screen with much background the
+     * unmoved signal may then not fire, and the scrollbar bottom ends the scan instead.
      */
     val listMotionArea = Region(-1290, 200, 1170, 1140).xFromRightEdge()
 
