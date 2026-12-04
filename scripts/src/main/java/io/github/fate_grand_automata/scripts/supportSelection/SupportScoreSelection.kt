@@ -19,8 +19,12 @@ class SupportScoreSelection @Inject constructor(
          * Servers whose support list shows Grand scores such as "+62/+16". Elsewhere a +16
          * condition could never pass, so the reader ignores it there (0005 D-10). Add a server
          * here once it ships Grand scores.
+         *
+         * KR is on before it shows any Grand score (owner decision, 2026-12-04, issue #859): the
+         * fork follows JP, so a +16 condition on KR finds no support until Grand supports reach it.
+         * The KR frames are to be measured then and the reading adjusted in a patch.
          */
-        fun showsGrandScore(server: GameServer): Boolean = server is GameServer.Jp
+        fun showsGrandScore(server: GameServer): Boolean = server is GameServer.Jp || server is GameServer.Kr
 
         fun matches(scores: SupportScores, checkClass: Boolean, checkGrand: Boolean): Boolean =
             (!checkClass || scores.classScore == 62) &&

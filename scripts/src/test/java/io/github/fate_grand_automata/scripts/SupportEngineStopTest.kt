@@ -225,8 +225,15 @@ class SupportEngineStopTest {
     }
 
     @Test
+    fun `a +16 condition on Korean servers needs the engine`() {
+        val run = Run(GameServer.Kr, grand16 = true, servants = listOf("servant"), engineReason = notLoaded)
+        assertEquals(notLoaded, run.stop().reason)
+        run.noClick()
+    }
+
+    @Test
     fun `a +16 condition where Grand scores are not shown needs no engine`() {
-        val run = Run(GameServer.Kr, grand16 = true, servants = listOf("servant"), engineReason = notLoaded, npEngineReason = notLoaded)
+        val run = Run(GameServer.En.Original, grand16 = true, servants = listOf("servant"), engineReason = notLoaded, npEngineReason = notLoaded)
         run.support.selectSupport()
         run.clicks(0)
         assertThat(run.engine.reasonAsks).isEqualTo(0)
