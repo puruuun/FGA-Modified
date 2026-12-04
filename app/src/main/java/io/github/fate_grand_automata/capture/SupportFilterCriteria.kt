@@ -224,10 +224,10 @@ sealed interface SupportFilterBuild {
 /**
  * The criteria for [settings]. Conditions the script applies only together with a preferred servant (final ascension,
  * skills, appends) are applied by the filter on the same terms, so the filter never hides a support the script would
- * take. NP level and the class score are applied as stored; the support screen shows them only with a preferred servant
- * and clears them when the last one is removed. The grand conditions (#704) apply on the script's terms too: "grand
- * servant" on its own (the script takes any grand support whose CE matches), "+16" only with a preferred servant (it
- * reads the servant's class), and the bond CE effect and "both CE slots" only with a preferred CE. Friend names, NP images and the class tab are left to the script's screen reading.
+ * take. NP level is applied as stored; the support screen shows it only with a preferred servant and clears it when the
+ * last one is removed. The class score "+62" needs no preferred servant: it reads each listed support's own class. The
+ * grand conditions (#704) apply on the script's terms too: "grand servant" on its own (the script takes any grand
+ * support whose CE matches), "+16" whenever grand servant is on (it reads each listed support's class), and the bond CE effect and "both CE slots" only with a preferred CE. Friend names, NP images and the class tab are left to the script's screen reading.
  */
 fun buildSupportFilter(settings: SupportFilterSettings, lookup: SupportIdLookup): SupportFilterBuild {
     val servantIds = settings.servants.associateWith(lookup::servantId)
@@ -239,9 +239,9 @@ fun buildSupportFilter(settings: SupportFilterSettings, lookup: SupportIdLookup)
     }
     val hasServants = servantIds.isNotEmpty()
     val grand = settings.grandServant
-    val grandScore16 = grand && hasServants && settings.grandScore16
+    val grandScore16 = grand && settings.grandScore16
     val grandCes = grand && ceIds.isNotEmpty()
-    // "+16" reads the servant's class like "+62" and stops the filter on the same terms.
+    // "+16" reads the class of each listed support like "+62" and stops the filter on the same terms.
     val needsClass = settings.score62 || grandScore16
     if (needsClass && lookup.servantClassIds.isEmpty()) return SupportFilterBuild.NoClassList
     if (needsClass) {

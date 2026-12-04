@@ -345,7 +345,7 @@ class SmallUi613Test {
         assertTrue(pref.get().isEmpty())
     }
 
-    // Checks that need a preferred servant
+    // Checks that need a preferred servant (NP level) and checks that do not (+62, and +16 with Grand Servant)
 
     private fun support(name: String) = prefsCore(name).let { it to it.forBattleConfig("t").support }
 
@@ -369,25 +369,26 @@ class SmallUi613Test {
         config.grandServant.set(grand)
         render(prefs)
         visible(np, servants)
-        visible(score62, servants)
-        visible(grand16, servants && grand)
+        visible(score62, true)
+        visible(grand16, grand)
     }
 
-    @Test fun `no servant hides the np, class score and grand score checks`() = combo(servants = false, grand = true)
+    @Test fun `no servant hides only the np check`() = combo(servants = false, grand = true)
+    @Test fun `no servant and no grand shows the class score alone`() = combo(servants = false, grand = false)
     @Test fun `a servant without grand shows np and class score but not grand score`() = combo(servants = true, grand = false)
     @Test fun `a servant with grand shows all three checks`() = combo(servants = true, grand = true)
 
     @Test
-    fun `preferred ces alone do not show the checks`() {
+    fun `preferred ces alone show the class score but not the np check`() {
         val (prefs, config) = support("chk613_ce")
         config.preferredCEs.set(setOf("Craft"))
         render(prefs)
         visible(np, false)
-        visible(score62, false)
+        visible(score62, true)
     }
 
     @Test
-    fun `opening the screen turns off checks that a stored config has without a servant`() {
+    fun `opening the screen turns off only the np check that a stored config has without a servant`() {
         val (prefs, config) = support("chk613_open1")
         config.npLevelCheck.set(true)
         config.score62Check.set(true)
@@ -395,8 +396,19 @@ class SmallUi613Test {
         config.grandServant.set(true)
         render(prefs)
         assertFalse(config.npLevelCheck.get())
-        assertFalse(config.score62Check.get())
+        assertTrue(config.score62Check.get())
+        assertTrue(config.grandScore16Check.get())
+    }
+
+    @Test
+    fun `opening the screen turns off grand score without a servant when grand is off`() {
+        val (prefs, config) = support("chk613_open3")
+        config.score62Check.set(true)
+        config.grandScore16Check.set(true)
+        config.grandServant.set(false)
+        render(prefs)
         assertFalse(config.grandScore16Check.get())
+        assertTrue(config.score62Check.get())
     }
 
     @Test
@@ -428,7 +440,7 @@ class SmallUi613Test {
     }
 
     @Test
-    fun `emptying the servants turns the checks off and they come back off`() {
+    fun `emptying the servants turns only the np check off and it comes back off`() {
         val (prefs, config) = support("chk613_empty")
         config.preferredServants.set(setOf("Alpha"))
         config.grandServant.set(true)
@@ -439,15 +451,15 @@ class SmallUi613Test {
         compose.runOnIdle { config.preferredServants.set(emptySet()) }
         compose.waitForIdle()
         assertFalse(config.npLevelCheck.get())
-        assertFalse(config.score62Check.get())
-        assertFalse(config.grandScore16Check.get())
+        assertTrue(config.score62Check.get())
+        assertTrue(config.grandScore16Check.get())
         visible(np, false)
 
         compose.runOnIdle { config.preferredServants.set(setOf("Alpha")) }
         compose.waitForIdle()
         visible(np, true)
         assertFalse(config.npLevelCheck.get())
-        assertFalse(config.score62Check.get())
+        assertTrue(config.score62Check.get())
     }
 
     @Test

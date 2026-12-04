@@ -251,14 +251,14 @@ internal fun supportFilterLines(settings: SupportFilterSettings): List<String> {
 }
 
 /**
- * The grand conditions (#704) on the criteria builder's terms: grand servant on its own, +16 only with a preferred
- * servant, the bond CE effect and both CE slots only with a preferred CE.
+ * The grand conditions (#704) on the criteria builder's terms: grand servant on its own, +16 whenever grand servant is
+ * on (it needs no preferred servant), the bond CE effect and both CE slots only with a preferred CE.
  */
 @Composable
 private fun grandParts(settings: SupportFilterSettings): List<String> {
     if (!settings.grandServant) return emptyList()
     val parts = mutableListOf(stringResource(R.string.p_battle_config_support_grand_servant))
-    if (settings.grandScore16 && settings.servants.isNotEmpty()) parts += stringResource(R.string.support_list_filter_part_grand_score)
+    if (settings.grandScore16) parts += stringResource(R.string.support_list_filter_part_grand_score)
     if (settings.ces.isNotEmpty()) {
         if (settings.bondCeEffect != BondCEEffectEnum.Ignore) {
             parts += stringResource(R.string.support_list_filter_part_bond_ce, stringResource(settings.bondCeEffect.stringRes))

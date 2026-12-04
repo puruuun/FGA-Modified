@@ -117,13 +117,15 @@ internal fun supportImageDelete(
     )
 }
 
-/** Turns off the checks the screen hides for this state. Only writes a check that is on. */
+/**
+ * Turns off the checks the screen hides for this state. Only writes a check that is on. "+62" is never hidden and
+ * "+16" follows Grand Servant alone: both read the class of each listed support, so no preferred servant is needed.
+ */
 internal fun SupportPrefsCore.clearHiddenChecks(hasServants: Boolean, grandServant: Boolean) {
     if (!hasServants) {
         if (npLevelCheck.get()) npLevelCheck.set(false)
-        if (score62Check.get()) score62Check.set(false)
     }
-    if (!hasServants || !grandServant) {
+    if (!grandServant) {
         if (grandScore16Check.get()) grandScore16Check.set(false)
     }
 }
@@ -299,17 +301,21 @@ internal fun PreferredSupport(
                                 )
                             }
                             scope(applied = true)
-                            config.score62Check.SwitchPreference(
-                                title = stringResource(R.string.p_score_62_check)
+                        }
+                        // Not gated on a servant: with none, any support whose class score is 62 (or any grand
+                        // support with +16) is taken.
+                        config.score62Check.SwitchPreference(
+                            title = stringResource(R.string.p_score_62_check)
+                        )
+                        scope(applied = true)
+                        // The game shows +16 only for Grand servants.
+                        if (grandServant) {
+                            config.grandScore16Check.SwitchPreference(
+                                title = stringResource(R.string.p_grand_score_16_check)
                             )
                             scope(applied = true)
-                            // The game shows +16 only for Grand servants.
-                            if (grandServant) {
-                                config.grandScore16Check.SwitchPreference(
-                                    title = stringResource(R.string.p_grand_score_16_check)
-                                )
-                                scope(applied = true)
-                            }
+                        }
+                        if (prefServants.isNotEmpty()) {
                             config.appendSkillCheck.SwitchPreference(
                                 title = stringResource(R.string.p_append_skill_check)
                             )

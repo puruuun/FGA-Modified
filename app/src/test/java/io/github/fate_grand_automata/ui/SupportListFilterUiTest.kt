@@ -365,11 +365,16 @@ class SupportListFilterUiTest {
         panel(prefs)
         val lines = listOf("관위 서번트", "그랜드 스코어 +16", "인연예장: NP 충전", "일반·보상 예장 모두 일치")
         for (line in lines) compose.onNodeWithText(line).assertExists()
-        // Without a preferred servant only +16 drops out: the grand supports with the CE are still wanted.
+        // +16 needs no preferred servant: it stays listed while Grand Servant is on.
         compose.runOnIdle { active.preferredServants.set(emptySet()) }
         compose.waitForIdle()
-        for (line in lines - "그랜드 스코어 +16") compose.onNodeWithText(line).assertExists()
+        for (line in lines) compose.onNodeWithText(line).assertExists()
+        // With Grand Servant off the whole grand block drops out.
+        compose.runOnIdle { active.grandServant.set(false) }
+        compose.waitForIdle()
         compose.onNodeWithText("그랜드 스코어 +16").assertDoesNotExist()
+        compose.runOnIdle { active.grandServant.set(true) }
+        compose.waitForIdle()
         // Without a preferred CE the two CE conditions do not apply, and the panel does not list them.
         compose.runOnIdle { active.preferredCEs.set(emptySet()) }
         compose.waitForIdle()
