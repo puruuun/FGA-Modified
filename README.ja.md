@@ -10,7 +10,7 @@
 
 ## ダウンロード・アップデート
 
-**正式版 1.8.2** — サポート一覧フィルター、カードの優先順位のチェイン優先、セクションに分かれた新しいアカウントダッシュボード（クエスト記録・ショップ付き）、日付別のログ表示を追加しました。[変更内容（韓国語）](wiki/releases/1.8.2-KR.md)
+**正式版 1.8.3** — 画面の読み取りをアプリに入っている読み取りエンジンに切り替え、グランドサーヴァントとクラススコア +62 を優先サーヴァントなしで使えるようにし、週間ミッション経路を改善しました。[変更内容（韓国語）](wiki/releases/1.8.3-KR.md)
 
 | 配布版 | APK | Obtainium |
 |---|---|---|
@@ -47,14 +47,14 @@ Android 7以降のARM端末（arm64-v8a / armeabi-v7a）に対応しています
 | [ゲームエリア](wiki/scripts/Game-Area-Preview-JA.md) | 分割画面のゲームエリアをプレビューしながら調整し、スクリーンショットから自動調整します。 |
 | [追加機能の微調整](wiki/scripts/Added-Features-Fine-Tune-JA.md) | 修正版機能の待機時間と認識の類似度を機能ごとに調整します。 |
 | [クエスト後のフレンド申請](wiki/scripts/Modified-Features-JA.md#auto-friend-request) | フレンド以外のサポートを使用した後、フレンド申請を送ります。 |
-| [グランドサポート礼装](wiki/scripts/Support-Grand-CE-JA.md) | グランドサポートの通常枠・報酬枠の概念礼装と絆礼装の効果を確認します。 |
+| [グランドサポート礼装](wiki/scripts/Support-Grand-CE-JA.md) | 優先サーヴァントなしで概念礼装だけでグランドサポートを選び、通常枠・報酬枠の概念礼装と絆礼装の効果を確認します。 |
 | [サーヴァント図鑑番号での画像作成](wiki/scripts/Servant-Number-Portraits-JA.md) | 図鑑番号・名前からサポート画像を作成して保存し、選択するサーヴァント・礼装の選択画面から直接取得でき、長押しで保存した画像を削除できます。 |
 | [オリジナルFGAのデータを取り込む](wiki/scripts/Original-FGA-Import-JA.md) | オリジナルFGAのスクリプトとサポート画像を取り込みます。 |
 | [Chaldeaリンクからコマンド入力](wiki/scripts/Chaldea-Import-JA.md) | 共有リンクの戦闘行動をコマンドに変換し、クエストのウェーブ数に応じてウェーブとターンを分割します。 |
 | [カード条件でコマンド開始](wiki/scripts/Card-Count-Start-JA.md) | カード色別の条件行（AND/OR）を満たしたときのみコマンドを開始し、サーヴァント条件は最大3対象まで設定できます。 |
 | [1ターン目シャッフル](wiki/scripts/Modified-Features-JA.md#first-turn-shuffle) | 開始条件を満たしていない場合、シャッフルしてから再判定します。 |
 | [サポートのアペンドスキル](wiki/scripts/Support-Append-Skills-JA.md) | アペンドスキルがLv.10のサポートを選択します。 |
-| [サポートのスコア判定](wiki/scripts/Support-Score-62-JA.md) | クラス +62・グランド +16のサポートを選択します。 |
+| [サポートのスコア判定](wiki/scripts/Support-Score-62-JA.md) | クラス +62・グランド +16のサポートを選択します。優先サーヴァントなしでも使えます。 |
 | [サポートの宝具レベル](wiki/scripts/Support-NP-Level-JA.md) | 設定した最小宝具レベル以上のサポートを選択します。 |
 | [サポート一覧フィルター](wiki/scripts/Support-List-Filter-JA.md) | ログ収集中、ゲームが受け取るサポート一覧から、条件（サーヴァント・礼装・+62・グランド・グランド +16 など）に合わないサポートを除いて表示します。 |
 | [再臨の区別](wiki/scripts/Ascension-Select-JA.md) | 再臨段階が異なるサーヴァントを「サーヴァント名＋宝具」画像で区別して選択します。 |
@@ -75,6 +75,6 @@ FGA(mod)が役に立ちましたら、[Ko-fi](https://ko-fi.com/puruuun)から�
 
 [オリジナルリポジトリ](https://github.com/Fate-Grand-Automata/FGA) · [オリジナル版ガイド](https://github.com/Fate-Grand-Automata/FGA/wiki) · [MITライセンス](LICENSE)
 
-ベースバージョン: 公式 FGA v3081 ([基準コミット](https://github.com/Fate-Grand-Automata/FGA/commit/3852388b685d1ce35be8aa17b26e8e212af910c7))。オリジナル開発チームの著作権表示を保持しています。追加・修正部分の著作権は puruuun に帰属し、同じ MIT ライセンスで配布されます。
+ベースバージョン: 公式 FGA v3088 ([基準コミット](https://github.com/Fate-Grand-Automata/FGA/commit/52367e5956bb1d9f77a25c9e4f9e94c49eb04dfe))。オリジナル開発チームの著作権表示を保持しています。追加・修正部分の著作権は puruuun に帰属し、同じ MIT ライセンスで配布されます。
 
 参照: 「Chaldeaリンクからコマンド入力」の変換ルールは [Unic31/fgo-converter](https://github.com/Unic31/fgo-converter)（コミット `1c95510`）の変換ロジックを参考に Kotlin へ移植しています。

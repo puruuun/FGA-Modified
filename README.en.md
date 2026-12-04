@@ -9,7 +9,7 @@ A modified version of [Fate/Grand Automata (FGA)](https://github.com/Fate-Grand-
 ## Download and updates
 
 - [Latest APK](https://github.com/puruuun/FGA-Modified/releases/latest)
-- [Release notes (Korean)](wiki/releases/1.8.2-KR.md)
+- [Release notes (Korean)](wiki/releases/1.8.3-KR.md)
 - [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522io.github.fate_grand_automata.cardcount%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fpuruuun%252FFGA-Modified%2522%252C%2522author%2522%253A%2522puruuun%2522%252C%2522name%2522%253A%2522FGA%2528mod%2529%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522includePrereleases%255C%2522%253Afalse%252C%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522%255EFGA-mod-.%252A-arm%255C%255C%255C%255C.apk%2524%255C%2522%257D%2522%257D)
 - [Details](wiki/scripts/Modified-Features-EN.md#installation)
 
@@ -40,14 +40,14 @@ Install source: do not install APKs from anywhere other than GitHub Releases and
 | [Game area](wiki/scripts/Game-Area-Preview-EN.md) | Previews the split-screen game area while adjusting it, with auto-fit from a screenshot. |
 | [Added-features fine tune](wiki/scripts/Added-Features-Fine-Tune-EN.md) | Adjusts waits and match similarity of the fork's features per area. |
 | [Friend request after quest](wiki/scripts/Modified-Features-EN.md#auto-friend-request) | Sends a friend request after using a non-friend support. |
-| [Grand support CE](wiki/scripts/Support-Grand-CE-EN.md) | Checks the normal and reward slot CEs and the bond CE effect of Grand supports. |
+| [Grand support CE](wiki/scripts/Support-Grand-CE-EN.md) | Picks a Grand support by its CEs alone, with no preferred servant, and checks the normal and reward slot CEs and the bond CE effect of Grand supports. |
 | [Servant number images](wiki/scripts/Servant-Number-Portraits-EN.md) | Creates and saves support images by number or name, also straight from the Preferred Servant / CE picker, where a long press deletes a saved image. |
 | [Import original FGA data](wiki/scripts/Original-FGA-Import-EN.md) | Imports scripts and support images from the original FGA. |
 | [Chaldea command import](wiki/scripts/Chaldea-Import-EN.md) | Converts a Chaldea share link into script commands, splitting waves and turns by the quest's wave count. |
 | [Card-count command start](wiki/scripts/Card-Count-Start-EN.md) | Starts the command only when the per-colour condition rows (AND/OR) are met; Servant conditions take up to three targets. |
 | [First-turn shuffle](wiki/scripts/Modified-Features-EN.md#first-turn-shuffle) | Shuffles and rechecks when first-turn conditions are not met. |
 | [Support Append Skills](wiki/scripts/Support-Append-Skills-EN.md) | Picks supports whose Append Skills are level 10. |
-| [Support scores](wiki/scripts/Support-Score-62-EN.md) | Picks Class +62 / Grand +16 supports. |
+| [Support scores](wiki/scripts/Support-Score-62-EN.md) | Picks Class +62 / Grand +16 supports, also without a preferred servant. |
 | [Support NP level](wiki/scripts/Support-NP-Level-EN.md) | Picks supports at or above a minimum NP level. |
 | [Support list filter](wiki/scripts/Support-List-Filter-EN.md) | While log collection is on, leaves supports that do not meet your conditions (Servants, CEs, +62, Grand, Grand +16 and more) out of the support list the game shows. |
 | [Ascension select](wiki/scripts/Ascension-Select-EN.md) | Tells ascensions apart by Servant name and NP image. |
@@ -68,6 +68,6 @@ If FGA(mod) helps you, you can leave a tip on [Ko-fi](https://ko-fi.com/puruuun)
 
 [Upstream repository](https://github.com/Fate-Grand-Automata/FGA) · [Original documentation](https://github.com/Fate-Grand-Automata/FGA/wiki) · [MIT license](LICENSE)
 
-Based on official FGA v3081 ([source commit](https://github.com/Fate-Grand-Automata/FGA/commit/3852388b685d1ce35be8aa17b26e8e212af910c7)). Upstream copyright notices are retained. Additions and changes are Copyright (c) 2026 puruuun and are distributed under the same MIT license.
+Based on official FGA v3088 ([source commit](https://github.com/Fate-Grand-Automata/FGA/commit/52367e5956bb1d9f77a25c9e4f9e94c49eb04dfe)). Upstream copyright notices are retained. Additions and changes are Copyright (c) 2026 puruuun and are distributed under the same MIT license.
 
 Credit: the conversion rules behind "Chaldea command import" follow the logic of [Unic31/fgo-converter](https://github.com/Unic31/fgo-converter) (commit `1c95510`), ported to Kotlin.

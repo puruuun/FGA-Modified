@@ -12,7 +12,8 @@
 3. **베타 APK 설치.** 이 PC에서 `./gradlew :app:assembleBeta`로 만듭니다(오너 키로 서명). 블루스택에 업데이트로 설치합니다(`install --no-streaming -r`). `.sha256` 파일은 만들지 않습니다.
 4. **기기 검사.** 정규판 전에는 블루스택에서 11개 suite 전체(`support,bond,questItems,noblePhantasm,fpSell,skillLevel,weeklyRoute,rankUp,skillLevelPanel,ceEnhance,hakunoShuffle`)를 `py -3 tools/device-qa/run.py --build --serial 127.0.0.1:5555 --suite …`로 실행합니다. 모든 suite가 실패 없이 끝나야 합니다. skip은 `docs/reference-images/README.md`의 목록과 같아야 합니다.
 5. **실제 게임 수동 확인 (소유자).** 범위와 결과를 검증 리포트에 적습니다.
-6. **정규 APK 만들기.** 릴리스 PR을 병합한 `main`에서 `./gradlew :app:assembleCi`로 만듭니다. `aapt2`로 패키지·버전·앱 이름·ABI를, `apksigner`로 서명(v3 오너 키, v2 `fgadebug`, lineage 인증서 2개)을, `zipalign -c -P 16 4`를 확인합니다. 블루스택의 이전 정규판 위에 업데이트로 설치되는지 확인합니다.
+6. **정규 APK 만들기.** 릴리스 PR을 병합한 `main`에서 `./gradlew :app:assembleCi -Pfga.native=true`(두 OCR 모델 경로 포함)로 만듭니다. `aapt2`로 패키지·버전·앱 이름·ABI를, `apksigner`로 서명(v3 오너 키, v2 `fgadebug`, lineage 인증서 2개)을, `zipalign -c -P 16 4`를 확인합니다. 블루스택의 이전 정규판 위에 업데이트로 설치되는지 확인합니다.
+   - strip 전 엔진 라이브러리(`libfga_ffi.so`, ABI별)를 `build/release-assets/native-symbols/<versionCode>/`에 보관하고, APK와 같은지 확인합니다. 방법은 [`docs/agents/releases-and-versioning.md`](../agents/releases-and-versioning.md)의 "Kept engine libraries"를 따릅니다.
 7. **문서 작성.** `docs/releases/<버전>-validation.md`와 `wiki/releases/<버전>-KR.md`를 작성합니다. 게시 직전에 `README.md`(한국어), `README.en.md`(영어), `README.ja.md`(일본어)를 이번 정규판에 맞춥니다. README는 베타 동안 바꾸지 않고 이 단계에서만 바꿉니다.
    - 세 파일의 **추가·수정된 기능 표**를 같은 순서로 고칩니다. 근거는 릴리스 노트와 `git diff v<직전 정규판>..HEAD -- wiki/scripts`입니다.
    - 한국어·일본어 정규판 줄과 영문 릴리스 노트 링크를 바꿉니다.

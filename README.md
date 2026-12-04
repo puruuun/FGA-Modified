@@ -10,7 +10,7 @@
 
 ## 다운로드·업데이트
 
-**정규판 1.8.2** — 서포트 목록 필터, 카드 우선순위의 체인 우선순위, 섹션으로 나뉜 새 계정 대시보드(퀘스트 기록·상점 포함), 날짜별 로그 보기를 넣었습니다. [변경 사항](wiki/releases/1.8.2-KR.md).
+**정규판 1.8.3** — 화면 판독을 앱에 들어 있는 판독 엔진으로 바꾸고, 그랜드 서번트와 클래스 스코어 +62를 선호 서번트 없이 쓸 수 있게 했으며, 주간 미션 경로를 고쳤습니다. [변경 사항](wiki/releases/1.8.3-KR.md).
 
 | 배포판 | APK | Obtainium |
 |---|---|---|
@@ -47,14 +47,14 @@ Android 7 이상 ARM 기기(arm64-v8a / armeabi-v7a)를 지원합니다. 기존 
 | [게임 영역](wiki/scripts/Game-Area-Preview-KR.md) | 분할 화면의 게임 영역을 미리 보며 맞추고, 스크린샷으로 자동 맞춤합니다. |
 | [추가 기능 미세 조정](wiki/scripts/Added-Features-Fine-Tune-KR.md) | 수정판 기능의 대기 시간과 인식 유사도를 구역별로 조정합니다. |
 | [퀘스트 후 친구 신청](wiki/scripts/Modified-Features-KR.md#auto-friend-request) | 친구가 아닌 서포트를 쓴 뒤 친구 신청을 보냅니다. |
-| [그랜드 서포트 예장](wiki/scripts/Support-Grand-CE-KR.md) | 그랜드 서포트의 일반·보상 슬롯 예장과 인연 예장 효과를 확인합니다. |
+| [그랜드 서포트 예장](wiki/scripts/Support-Grand-CE-KR.md) | 선호 서번트 없이 예장만으로 그랜드 서포트를 고르고, 일반·보상 슬롯 예장과 인연 예장 효과를 확인합니다. |
 | [서번트 번호 이미지 생성](wiki/scripts/Servant-Number-Portraits-KR.md) | 도감 번호·이름으로 서포트 이미지를 만들어 저장하고, 선호 서번트·예장 선택창에서 바로 받거나 길게 눌러 지웁니다. |
 | [원본 FGA 데이터 가져오기](wiki/scripts/Original-FGA-Import-KR.md) | 원본 FGA의 스크립트·서포트 이미지를 가져옵니다. |
 | [Chaldea 링크로 커맨드 입력](wiki/scripts/Chaldea-Import-KR.md) | 공유 링크의 전투 행동을 커맨드로 변환하고, 퀘스트의 웨이브 수로 웨이브와 턴을 나눕니다. |
 | [카드 조건으로 커맨드 시작](wiki/scripts/Card-Count-Start-KR.md) | 색별 조건 줄(AND/OR)을 만족할 때만 커맨드를 시작하고, 서번트 조건은 최대 세 대상까지 둡니다. |
 | [첫 턴 셔플](wiki/scripts/Modified-Features-KR.md#first-turn-shuffle) | 시작 조건이 부족하면 셔플 후 다시 검사합니다. |
 | [서포트 어펜드 스킬](wiki/scripts/Support-Append-Skills-KR.md) | 어펜드 스킬이 레벨 10인 서포트를 고릅니다. |
-| [서포트 스코어](wiki/scripts/Support-Score-62-KR.md) | 클래스 +62·그랜드 +16 서포트를 고릅니다. |
+| [서포트 스코어](wiki/scripts/Support-Score-62-KR.md) | 클래스 +62·그랜드 +16 서포트를 고릅니다. 선호 서번트 없이도 쓸 수 있습니다. |
 | [서포트 보구 레벨](wiki/scripts/Support-NP-Level-KR.md) | 설정한 최소 보구 레벨 이상의 서포트를 선택합니다. |
 | [서포트 목록 필터](wiki/scripts/Support-List-Filter-KR.md) | 로그 수집 중 게임이 받는 서포트 목록에서 조건(서번트, 예장, +62, 관위, 그랜드 +16 등)에 맞지 않는 서포트를 빼고 보여 줍니다. |
 | [재림 구분](wiki/scripts/Ascension-Select-KR.md) | 재림이 다른 서번트를 이름+보구 그림으로 구분해 고릅니다. |
@@ -75,6 +75,6 @@ FGA(mod)가 도움이 되었다면 [Ko-fi](https://ko-fi.com/puruuun)에서 후�
 
 [원본 저장소](https://github.com/Fate-Grand-Automata/FGA) · [원본 사용 안내](https://github.com/Fate-Grand-Automata/FGA/wiki) · [MIT 라이선스](LICENSE)
 
-수정 기준: 공식 FGA v3081 ([기준 커밋](https://github.com/Fate-Grand-Automata/FGA/commit/3852388b685d1ce35be8aa17b26e8e212af910c7)). 원본 개발팀의 저작권 고지를 유지합니다. 추가·수정한 부분의 저작권은 puruuun에게 있으며, 같은 MIT 라이선스로 배포합니다.
+수정 기준: 공식 FGA v3088 ([기준 커밋](https://github.com/Fate-Grand-Automata/FGA/commit/52367e5956bb1d9f77a25c9e4f9e94c49eb04dfe)). 원본 개발팀의 저작권 고지를 유지합니다. 추가·수정한 부분의 저작권은 puruuun에게 있으며, 같은 MIT 라이선스로 배포합니다.
 
 참조: Chaldea 링크로 커맨드 입력의 변환 규칙은 [Unic31/fgo-converter](https://github.com/Unic31/fgo-converter)(커밋 `1c95510`)의 변환 로직을 참조해 Kotlin으로 옮겼습니다.

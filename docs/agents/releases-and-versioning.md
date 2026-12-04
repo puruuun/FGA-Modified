@@ -52,7 +52,7 @@ published (unless the owner explicitly requests an immediate stable release):
      `checkRustTools` with its name; it never builds an APK without the engine.
    - From `main`, build the beta APK (the beta build type carries the engine by default):
      ```bash
-     ./gradlew :app:assembleBeta -Pfga.ocr.model=build/orchestration/rust/ocr/models/PP-OCRv6_rec_small.onnx
+     ./gradlew :app:assembleBeta -Pfga.ocr.model=build/orchestration/rust/ocr/models/PP-OCRv6_rec_small.onnx -Pfga.ocr.model.kr=build/orchestration/rust/ocr/models/korean_PP-OCRv5_rec_mobile.onnx
      ```
      The build checks its own APK before the signing step re-signs it (`checkEngineApkBeta`,
      `checkRustKeepRulesBeta`).
@@ -69,6 +69,7 @@ published (unless the owner explicitly requests an immediate stable release):
      If it fails, **stop**: delete the staged file, do not install or hand it out, and report the
      output. The signing happens inside the Gradle build (the `signBetaRotated` finalizer), so the
      check runs on the signed file, the exact one that is shipped.
+   - **Keep the engine libraries** before the build folder is removed (see "Kept engine libraries" below).
    - **Emergency build without the engine** (the risk table of design 0026; only on the planner's
      decision): build with `-Pfga.native=false`, check the staged file with `apk_check.py absent`
      instead, and say in the release note or the hand-over that this build has no Rust reader. It
@@ -107,7 +108,7 @@ When promoting to stable `X.Y.Z`:
    `-Pfga.native=true` (without it, `ci` is what Main CI builds and has no engine; design 0026,
    D-6). The build PC needs what the beta needs (step 3 of the beta workflow above):
    ```bash
-   ./gradlew :app:assembleCi -Pfga.native=true -Pfga.ocr.model=build/orchestration/rust/ocr/models/PP-OCRv6_rec_small.onnx
+   ./gradlew :app:assembleCi -Pfga.native=true -Pfga.ocr.model=build/orchestration/rust/ocr/models/PP-OCRv6_rec_small.onnx -Pfga.ocr.model.kr=build/orchestration/rust/ocr/models/korean_PP-OCRv5_rec_mobile.onnx
    ```
    The build checks its own APK before `signCiRotated` re-signs it (`checkEngineApkCi`,
    `checkRustKeepRulesCi`). Forgetting `-Pfga.native=true` builds a stable APK without the
@@ -131,9 +132,21 @@ When promoting to stable `X.Y.Z`:
      `./gradlew :app:assembleCi` without the property, check the staged file with
      `apk_check.py absent`, and say in the release note (`wiki/releases/<version>-KR.md` and the
      GitHub Release text) that this release has no Rust reader.
-6. Verify with `apksigner` / `aapt2`, install onto BlueStacks, record
+6. Keep the engine libraries (see "Kept engine libraries" below). Verify with `apksigner` / `aapt2`, install onto BlueStacks, record
    `docs/releases/<version>-validation.md` (with the `apk_check.py` output), and publish the
    GitHub Release `v<version>`.
+
+## Kept engine libraries
+
+Every beta and stable build keeps the engine library as it was before the build stripped it ([`rust-native.md`](rust-native.md), "Crash reports"). Without it, a native crash trace from a user's device cannot be read.
+
+1. Before the build folder is removed, copy `app/build/generated/rustJniLibs/<abi>/libfga_ffi.so` for `arm64-v8a` and `armeabi-v7a` to `build/release-assets/native-symbols/<versionCode>/<abi>/`. This is the default path, with `fga.native.ort` off.
+2. Check that the kept file belongs to the APK, using the NDK's `toolchains/llvm/prebuilt/<host>/bin`:
+   - `llvm-strip --strip-unneeded` of the kept file has the same SHA-256 as `lib/<abi>/libfga_ffi.so` in the APK. The library carries no GNU build-id, so this byte match is the check.
+   - `llvm-nm` lists symbols in the kept file, not zero.
+3. Record both results, per ABI, in the validation record.
+
+The files stay local, like the APKs, and are not attached to a GitHub Release.
 
 ## Release signing
 
