@@ -34,31 +34,50 @@ class GrandScoreServerTest {
     }
 
     @Test
-    fun `only Japanese servers show Grand scores`() {
+    fun `Japanese and Korean servers show Grand scores`() {
         assertThat(SupportScoreSelection.showsGrandScore(GameServer.Jp.Original)).isEqualTo(true)
         assertThat(SupportScoreSelection.showsGrandScore(GameServer.Jp.BetterFGO)).isEqualTo(true)
-        for (server in listOf(GameServer.Kr, GameServer.En.Original, GameServer.En.BetterFGO, GameServer.Cn, GameServer.Tw)) {
+        assertThat(SupportScoreSelection.showsGrandScore(GameServer.Kr)).isEqualTo(true)
+        for (server in listOf(GameServer.En.Original, GameServer.En.BetterFGO, GameServer.Cn, GameServer.Tw)) {
             assertThat(SupportScoreSelection.showsGrandScore(server)).isEqualTo(false)
         }
     }
 
     @Test
-    fun `Korean +16 only is ignored so the candidate passes without reading`() {
+    fun `Korean +16 only reads Grand and rejects a support without the compound display`() {
         val f = Fixture(GameServer.Kr, class62 = false, grand16 = true)
-        assertThat(f.selection.check(f.bounds)).isEqualTo(true)
-        verify(exactly = 0) { f.reader.read(any(), any(), any(), any(), any()) }
+        every { f.reader.read(f.bounds, false, true, -1, -1) } returns SupportScores(null, null, SupportScoreDisplay.Ordinary)
+        assertThat(f.selection.check(f.bounds)).isEqualTo(false)
+        verify(exactly = 1) { f.reader.read(f.bounds, false, true, -1, -1) }
+        verify(exactly = 0) { f.messages.notify(any()) }
     }
 
     @Test
-    fun `Korean with both switches checks Class 62 only`() {
-        val f = Fixture(GameServer.Kr, class62 = true, grand16 = true)
-        every { f.reader.read(f.bounds, true, false, -1, -1) } returns SupportScores(62)
+    fun `Korean +16 accepts the compound display with Grand 16`() {
+        val f = Fixture(GameServer.Kr, class62 = false, grand16 = true)
+        every { f.reader.read(f.bounds, false, true, -1, -1) } returns SupportScores(null, 16, SupportScoreDisplay.Compound)
         assertThat(f.selection.check(f.bounds)).isEqualTo(true)
-        verify(exactly = 1) { f.reader.read(f.bounds, true, false, -1, -1) }
+    }
+
+    @Test
+    fun `Korean with both switches checks Class 62 and Grand 16`() {
+        val f = Fixture(GameServer.Kr, class62 = true, grand16 = true)
+        every { f.reader.read(f.bounds, true, true, -1, -1) } returns SupportScores(62, 16, SupportScoreDisplay.Compound)
+        assertThat(f.selection.check(f.bounds)).isEqualTo(true)
+        verify(exactly = 1) { f.reader.read(f.bounds, true, true, -1, -1) }
 
         val other = Fixture(GameServer.Kr, class62 = true, grand16 = true)
-        every { other.reader.read(other.bounds, true, false, -1, -1) } returns SupportScores(0)
+        every { other.reader.read(other.bounds, true, true, -1, -1) } returns SupportScores(62, null, SupportScoreDisplay.Ordinary)
         assertThat(other.selection.check(other.bounds)).isEqualTo(false)
+    }
+
+    @Test
+    fun `English, Chinese and Taiwanese +16 only is ignored so the candidate passes without reading`() {
+        for (server in listOf(GameServer.En.Original, GameServer.Cn, GameServer.Tw)) {
+            val f = Fixture(server, class62 = false, grand16 = true)
+            assertThat(f.selection.check(f.bounds)).isEqualTo(true)
+            verify(exactly = 0) { f.reader.read(any(), any(), any(), any(), any()) }
+        }
     }
 
     @Test
@@ -72,7 +91,7 @@ class GrandScoreServerTest {
 
     @Test
     fun `the Grand-ignored notice and log are raised once per run`() {
-        val f = Fixture(GameServer.Kr, class62 = false, grand16 = true)
+        val f = Fixture(GameServer.En.Original, class62 = false, grand16 = true)
         repeat(3) { assertThat(f.selection.check(f.bounds)).isEqualTo(true) }
         verify(exactly = 1) { f.messages.notify(ScriptNotify.GrandScoreNotSupported) }
         verify(exactly = 1) { f.messages.log(any()) }

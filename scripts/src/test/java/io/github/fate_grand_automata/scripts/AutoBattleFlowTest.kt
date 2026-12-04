@@ -300,6 +300,7 @@ class AutoBattleFlowTest {
         val cases = listOf<Pair<GameServer, Fixture.() -> Unit>>(
             GameServer.Kr to { conditions(class62 = true) },
             GameServer.Jp.Original to { conditions(grand16 = true) },
+            GameServer.Kr to { conditions(grand16 = true) },
             GameServer.Kr to { conditions(npLevel = true) },
         )
         for ((server, setUp) in cases) for (start in listOf("menu", "repeat")) {
@@ -372,10 +373,10 @@ class AutoBattleFlowTest {
         assertEquals("quest:0", firstMode.trace.first())
         assertEquals(0, firstMode.scoreEngine.reasonAsks)
 
-        val krGrand = Fixture(GameServer.Kr).apply { conditions(grand16 = true); screen = "menu" }
-        krGrand.scoreEngine.reason = notLoaded
-        assertEquals(AutoBattle.ExitReason.Abort, krGrand.run().reason)
-        assertEquals(0, krGrand.scoreEngine.reasonAsks)
+        val enGrand = Fixture(GameServer.En.Original).apply { conditions(grand16 = true); screen = "menu" }
+        enGrand.scoreEngine.reason = notLoaded
+        assertEquals(AutoBattle.ExitReason.Abort, enGrand.run().reason)
+        assertEquals(0, enGrand.scoreEngine.reasonAsks)
     }
 
     @Test fun `an available engine lets the run go on as before`() {
