@@ -256,14 +256,15 @@ internal fun PreferredSupport(
                             scope(applied = false)
                         }
 
+                        // Not gated on a servant: with only preferred CEs it takes any grand support that has the CE.
+                        config.grandServant.SwitchPreference(
+                            title = stringResource(R.string.p_battle_config_support_grand_servant)
+                        )
+                        scope(applied = true)
+
                         if (prefServants.isNotEmpty()) {
                             config.maxAscended.SwitchPreference(
                                 title = stringResource(R.string.p_battle_config_support_max_ascended)
-                            )
-                            scope(applied = true)
-
-                            config.grandServant.SwitchPreference(
-                                title = stringResource(R.string.p_battle_config_support_grand_servant)
                             )
                             scope(applied = true)
 
@@ -372,8 +373,7 @@ internal fun PreferredSupport(
                                     config.requireBothNormalAndRewardMatch.SwitchPreference(
                                         title = stringResource(R.string.p_battle_config_support_require_both_normal_and_reward_match)
                                     )
-                                    // The filter applies these two only with a preferred servant as well (#704).
-                                    if (prefServants.isNotEmpty()) scope(applied = true)
+                                    scope(applied = true)
                                 }
                             }
                         }

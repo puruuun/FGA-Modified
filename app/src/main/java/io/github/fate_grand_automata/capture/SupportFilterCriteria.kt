@@ -226,8 +226,8 @@ sealed interface SupportFilterBuild {
  * skills, appends) are applied by the filter on the same terms, so the filter never hides a support the script would
  * take. NP level and the class score are applied as stored; the support screen shows them only with a preferred servant
  * and clears them when the last one is removed. The grand conditions (#704) apply on the script's terms too: "grand
- * servant" only with a preferred servant, "+16" only with it, and the bond CE effect and "both CE slots" only with it and
- * a preferred CE. Friend names, NP images and the class tab are left to the script's screen reading.
+ * servant" on its own (the script takes any grand support whose CE matches), "+16" only with a preferred servant (it
+ * reads the servant's class), and the bond CE effect and "both CE slots" only with a preferred CE. Friend names, NP images and the class tab are left to the script's screen reading.
  */
 fun buildSupportFilter(settings: SupportFilterSettings, lookup: SupportIdLookup): SupportFilterBuild {
     val servantIds = settings.servants.associateWith(lookup::servantId)
@@ -238,8 +238,8 @@ fun buildSupportFilter(settings: SupportFilterSettings, lookup: SupportIdLookup)
         return SupportFilterBuild.Unmapped(unmappedServants, unmappedCes)
     }
     val hasServants = servantIds.isNotEmpty()
-    val grand = settings.grandServant && hasServants
-    val grandScore16 = grand && settings.grandScore16
+    val grand = settings.grandServant
+    val grandScore16 = grand && hasServants && settings.grandScore16
     val grandCes = grand && ceIds.isNotEmpty()
     // "+16" reads the servant's class like "+62" and stops the filter on the same terms.
     val needsClass = settings.score62 || grandScore16
