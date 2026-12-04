@@ -12,7 +12,8 @@ import javax.inject.Inject
  * before the support screen is touched (owner, 2026-12-02). With neither on, no engine is asked.
  *
  * A +16 condition on a server without Grand scores is ignored by [SupportScoreSelection], so it needs
- * no engine either.
+ * no engine either. Likewise a +16 condition with Grand Servant off: the game shows +16 only for grand
+ * servants, the screen and the filter tie it to Grand Servant, and the run ignores it (#870).
  */
 @ScriptScope
 class SupportEngineCheck @Inject constructor(
@@ -23,7 +24,7 @@ class SupportEngineCheck @Inject constructor(
 ) {
     private val readsScore: Boolean
         get() = supportPrefs.score62Check ||
-            (supportPrefs.grandScore16Check && SupportScoreSelection.showsGrandScore(api.prefs.gameServer))
+            (supportPrefs.grandScore16Check && supportPrefs.grandServant && SupportScoreSelection.showsGrandScore(api.prefs.gameServer))
 
     /** Why a condition that is on cannot be read, or null when every one can (or none is on). Loads the engine. */
     fun unavailableReason(): String? {

@@ -293,6 +293,7 @@ class AutoBattleFlowTest {
     private fun Fixture.conditions(class62: Boolean = false, grand16: Boolean = false, npLevel: Boolean = false) {
         every { supportPrefs.score62Check } returns class62
         every { supportPrefs.grandScore16Check } returns grand16
+        every { supportPrefs.grandServant } returns true
         every { supportPrefs.npLevelCheck } returns npLevel
     }
 

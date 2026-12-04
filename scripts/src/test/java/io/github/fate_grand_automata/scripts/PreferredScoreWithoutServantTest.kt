@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.prefs.ISupportPreferences
 import io.github.fate_grand_automata.scripts.supportSelection.AppendSkillSelection
 import io.github.fate_grand_automata.scripts.supportSelection.CESelection
@@ -20,10 +21,16 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 
 /** The class score (#867): with no preferred servant and no CE, the score check alone picks the support. */
 class PreferredScoreWithoutServantTest {
-    private class Fixture(vararg scoreRows: Boolean) {
+    private class Fixture(
+        vararg scoreRows: Boolean,
+        class62: Boolean = true,
+        grand16: Boolean = false,
+        grandServant: Boolean = false,
+    ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val prefs = mockk<ISupportPreferences>(relaxed = true)
         val rows = scoreRows.indices.map { SupportBounds(Region(76, 408 + it * 428, 2356, 428)) }
@@ -34,8 +41,9 @@ class PreferredScoreWithoutServantTest {
             every { prefs.preferredServants } returns emptyList()
             every { prefs.preferredCEs } returns emptyList()
             every { prefs.preferredNoblePhantasms } returns emptyList()
-            every { prefs.score62Check } returns true
-            every { prefs.grandServant } returns false
+            every { prefs.score62Check } returns class62
+            every { prefs.grandScore16Check } returns grand16
+            every { prefs.grandServant } returns grandServant
             every { prefs.friendsOnly } returns false
             every { prefs.friendNames } returns emptyList()
             val finder = mockk<SupportBoundsFinder>()
@@ -65,6 +73,13 @@ class PreferredScoreWithoutServantTest {
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
         verify(exactly = 1) { with(f.api) { f.rows[1].region.click(any()) } }
         verify(exactly = 0) { with(f.api) { f.rows[0].region.click(any()) } }
+    }
+
+    @Test
+    fun `only +16 on with Grand Servant off stops as preferred not set`() {
+        val f = Fixture(false, class62 = false, grand16 = true, grandServant = false)
+        val stop = assertFailsWith<AutoBattle.BattleExitException> { f.preferred.select() }
+        assertThat(stop.reason).isEqualTo(AutoBattle.ExitReason.SupportSelectionPreferredNotSet)
     }
 
     @Test

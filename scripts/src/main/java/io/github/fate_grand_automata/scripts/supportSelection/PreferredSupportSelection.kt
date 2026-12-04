@@ -44,9 +44,13 @@ class PreferredSupportSelection @Inject constructor(
         }
     }
 
+    /**
+     * The "preferred not set" stop counts +16 only with Grand Servant on, as [SupportScoreSelection] does: the
+     * game shows +16 only for grand servants, so a stored +16 with Grand Servant off is no condition (#870).
+     */
     override fun select(): SupportSelectionResult {
         if (servants.isEmpty() && ces.isEmpty() && noblePhantasms.isEmpty() && !supportPrefs.score62Check &&
-            !supportPrefs.grandScore16Check && !supportPrefs.npLevelCheck) {
+            !(supportPrefs.grandScore16Check && supportPrefs.grandServant) && !supportPrefs.npLevelCheck) {
             throw AutoBattle.BattleExitException(AutoBattle.ExitReason.SupportSelectionPreferredNotSet)
         }
 

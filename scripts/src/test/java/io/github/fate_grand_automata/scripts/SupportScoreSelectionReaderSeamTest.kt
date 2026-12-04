@@ -32,6 +32,7 @@ class SupportScoreSelectionReaderSeamTest {
         every { api.prefs.gameServer } returns GameServer.Jp.Original
         every { prefs.score62Check } returns class62
         every { prefs.grandScore16Check } returns grand16
+        every { prefs.grandServant } returns true
         return SupportScoreSelection(api, prefs, reader)
     }
 

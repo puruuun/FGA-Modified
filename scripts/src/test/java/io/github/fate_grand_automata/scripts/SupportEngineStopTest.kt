@@ -20,6 +20,7 @@ import io.github.fate_grand_automata.scripts.prefs.ISupportPreferences
 import io.github.fate_grand_automata.scripts.prefs.ISupportPreferencesCommon
 import io.github.fate_grand_automata.scripts.supportSelection.AppendSkillSelection
 import io.github.fate_grand_automata.scripts.supportSelection.CESelection
+import io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionGrandChecker
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
 import io.github.fate_grand_automata.scripts.supportSelection.EngineScore
@@ -75,6 +76,7 @@ class SupportEngineStopTest {
         server: GameServer = GameServer.Jp.Original,
         class62: Boolean = false,
         grand16: Boolean = false,
+        grandServant: Boolean = true,
         npLevel: Boolean = false,
         servants: List<String> = emptyList(),
         engineReason: String? = null,
@@ -114,6 +116,7 @@ class SupportEngineStopTest {
             every { prefs.friendsOnly } returns false
             every { prefs.score62Check } returns class62
             every { prefs.grandScore16Check } returns grand16
+            every { prefs.grandServant } returns grandServant
             every { prefs.npLevelCheck } returns npLevel
             every { prefs.minimumNpLevel } returns 3
             every { prefs.selectionMode } returns SupportSelectionModeEnum.Preferred
@@ -135,7 +138,7 @@ class SupportEngineStopTest {
             val noblePhantasms = mockk<NoblePhantasmSelection>()
             every { noblePhantasms.check(any(), any()) } returns true
             val preferred = PreferredSupportSelection(
-                prefs, api, finder, mockk(relaxed = true), mockk(relaxed = true), servantSelection, ces, mockk(relaxed = true), append,
+                prefs, api, finder, mockk(relaxed = true), mockk<SupportSelectionGrandChecker>().also { every { it.isGrand(any()) } returns true }, servantSelection, ces, mockk(relaxed = true), append,
                 SupportScoreSelection(api, prefs, EngineSupportScoreReader(api, engine)), SupportNpSelection(api, prefs, npReader),
                 noblePhantasms, mockk(relaxed = true),
             )
@@ -236,6 +239,14 @@ class SupportEngineStopTest {
         val run = Run(GameServer.En.Original, grand16 = true, servants = listOf("servant"), engineReason = notLoaded, npEngineReason = notLoaded)
         run.support.selectSupport()
         run.clicks(0)
+        assertThat(run.engine.reasonAsks).isEqualTo(0)
+        assertThat(run.npEngine.asks).isEqualTo(0)
+    }
+
+    @Test
+    fun `a +16 condition with Grand Servant off needs no engine`() {
+        val run = Run(GameServer.Jp.Original, grand16 = true, grandServant = false, servants = listOf("servant"), engineReason = notLoaded, npEngineReason = notLoaded)
+        run.support.selectSupport()
         assertThat(run.engine.reasonAsks).isEqualTo(0)
         assertThat(run.npEngine.asks).isEqualTo(0)
     }

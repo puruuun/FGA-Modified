@@ -16,7 +16,7 @@ import io.mockk.verify
 import kotlin.test.Test
 
 class GrandScoreServerTest {
-    private class Fixture(server: GameServer, class62: Boolean, grand16: Boolean) {
+    private class Fixture(server: GameServer, class62: Boolean, grand16: Boolean, grandServant: Boolean = true) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val prefs = mockk<ISupportPreferences>(relaxed = true)
         val reader = mockk<ISupportScoreReader>()
@@ -29,6 +29,7 @@ class GrandScoreServerTest {
             every { api.prefs.gameServer } returns server
             every { prefs.score62Check } returns class62
             every { prefs.grandScore16Check } returns grand16
+            every { prefs.grandServant } returns grandServant
             selection = SupportScoreSelection(api, prefs, reader)
         }
     }
@@ -87,6 +88,24 @@ class GrandScoreServerTest {
         assertThat(f.selection.check(f.bounds)).isEqualTo(true)
         verify(exactly = 1) { f.reader.read(f.bounds, false, true, -1, -1) }
         verify(exactly = 0) { f.messages.notify(any()) }
+    }
+
+    @Test
+    fun `+16 with Grand Servant off is not read, raises no notice and a support without the compound display passes`() {
+        for (server in listOf(GameServer.Jp.Original, GameServer.Kr)) {
+            val f = Fixture(server, class62 = false, grand16 = true, grandServant = false)
+            assertThat(f.selection.check(f.bounds)).isEqualTo(true)
+            verify(exactly = 0) { f.reader.read(any(), any(), any(), any(), any()) }
+            verify(exactly = 0) { f.messages.notify(any()) }
+        }
+    }
+
+    @Test
+    fun `+16 with Grand Servant off leaves the class score check unchanged`() {
+        val f = Fixture(GameServer.Jp.Original, class62 = true, grand16 = true, grandServant = false)
+        every { f.reader.read(f.bounds, true, false, -1, -1) } returns SupportScores(62, null, SupportScoreDisplay.Ordinary)
+        assertThat(f.selection.check(f.bounds)).isEqualTo(true)
+        verify(exactly = 1) { f.reader.read(f.bounds, true, false, -1, -1) }
     }
 
     @Test

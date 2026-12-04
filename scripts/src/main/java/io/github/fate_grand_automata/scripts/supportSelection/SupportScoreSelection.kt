@@ -35,10 +35,17 @@ class SupportScoreSelection @Inject constructor(
     // One notice per run: this selection is scoped to a single script run.
     private var grandIgnoredNoticeShown = false
 
-    /** Pure read within the caller's snapshot, restricted to this candidate's score number. */
+    /**
+     * Pure read within the caller's snapshot, restricted to this candidate's score number.
+     *
+     * +16 counts only with Grand Servant on: the game shows +16 only for grand servants, and the settings
+     * screen and the support list filter already tie it to Grand Servant. A stored config can still hold +16
+     * with Grand Servant off (config copy, import, profile copy); asking for it then would match no support
+     * and the run would scroll and refresh without end (#870).
+     */
     fun check(bounds: SupportBounds, screen: Int = -1, row: Int = -1): Boolean {
         val checkClass = supportPrefs.score62Check
-        val grandRequested = supportPrefs.grandScore16Check
+        val grandRequested = supportPrefs.grandScore16Check && supportPrefs.grandServant
         if (grandRequested && !showsGrandScore(prefs.gameServer)) noticeGrandIgnored()
         val checkGrand = grandRequested && showsGrandScore(prefs.gameServer)
         if (!checkClass && !checkGrand) return true

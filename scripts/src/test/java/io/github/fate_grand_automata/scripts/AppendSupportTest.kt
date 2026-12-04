@@ -72,6 +72,7 @@ class AppendSupportTest {
             every { prefs.preferredCEs } returns ceNames
             every { prefs.score62Check } returns scoreEnabled
             every { prefs.grandScore16Check } returns grandScoreEnabled
+            every { prefs.grandServant } returns grandScoreEnabled
             val fields = listOf(first, second).associateWith { bound ->
                 mockk<Pattern>(relaxed = true).also { field ->
                     every { field.width } returns 60
@@ -144,7 +145,7 @@ class AppendSupportTest {
             }
             display = SupportSkillDisplay(api)
             selector = AppendSkillSelection(api, prefs, display, reader)
-            preferred = PreferredSupportSelection(prefs, api, boundsFinder, friends, mockk(relaxed = true), servants, ces, mockk(relaxed = true), selector,
+            preferred = PreferredSupportSelection(prefs, api, boundsFinder, friends, mockk<SupportSelectionGrandChecker>().also { every { it.isGrand(any()) } returns true }, servants, ces, mockk(relaxed = true), selector,
                 SupportScoreSelection(api, prefs, EngineSupportScoreReader(api, scoreEngine)), SupportNpSelection(api, prefs, npReader),
                 NoblePhantasmSelection(api), display)
         }
