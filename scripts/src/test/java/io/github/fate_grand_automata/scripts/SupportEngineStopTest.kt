@@ -135,7 +135,7 @@ class SupportEngineStopTest {
             val noblePhantasms = mockk<NoblePhantasmSelection>()
             every { noblePhantasms.check(any(), any()) } returns true
             val preferred = PreferredSupportSelection(
-                prefs, api, finder, mockk(relaxed = true), servantSelection, ces, mockk(relaxed = true), append,
+                prefs, api, finder, mockk(relaxed = true), mockk(relaxed = true), servantSelection, ces, mockk(relaxed = true), append,
                 SupportScoreSelection(api, prefs, EngineSupportScoreReader(api, engine)), SupportNpSelection(api, prefs, npReader),
                 noblePhantasms, mockk(relaxed = true),
             )

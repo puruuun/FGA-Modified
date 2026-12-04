@@ -14,6 +14,7 @@ class PreferredSupportSelection @Inject constructor(
     api: IFgoAutomataApi,
     private val boundsFinder: SupportBoundsFinder,
     private val friendChecker: SupportFriendChecker,
+    private val grandChecker: SupportSelectionGrandChecker,
     private val servantSelection: ServantSelection,
     private val ceSelection: CESelection,
     private val friendSelection: FriendSelection,
@@ -120,6 +121,7 @@ class PreferredSupportSelection @Inject constructor(
         }
 
         return if (
+            (!supportPrefs.grandServant || grandChecker.isGrand(bounds)) &&
             servantSelection.check(servants, bounds) &&
             noblePhantasmSelection.check(noblePhantasms, bounds) &&
             scoreSelection.check(bounds, screen, row) &&

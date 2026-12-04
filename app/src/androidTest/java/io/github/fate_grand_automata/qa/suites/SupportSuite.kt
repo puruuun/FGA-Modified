@@ -127,7 +127,7 @@ private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject
         for (j in 0 until items.length()) {
             val item = items.getJSONObject(j); val name = item.getString("name")
             val pass = useSameSnapIn {
-                if (item.getString("kind") == "Servant") ServantSelection(this, supportPrefs(), star, grand, skills).check(listOf(name), bound)
+                if (item.getString("kind") == "Servant") ServantSelection(this, supportPrefs(), star, skills).check(listOf(name), bound)
                 else CESelection(this, supportPrefs(), star, grand).check(listOf(name), bound)
             }
             checks.put(JSONObject().put("name", name).put("kind", item.getString("kind")).put("matched", pass))
@@ -270,7 +270,7 @@ private fun FixtureApi.verifyAppendEmptyList(bounds: List<SupportBounds>): JSONO
     val appendSelection = AppendSkillSelection(recorder, prefs, display, skills)
     check(appendSelection.enabled) { "The append check must be on for this case" }
     val selection = PreferredSupportSelection(prefs, recorder, SupportBoundsFinder(recorder),
-        SupportFriendChecker(recorder), ServantSelection(recorder, prefs, star, grand, skills), CESelection(recorder, prefs, star, grand),
+        SupportFriendChecker(recorder), grand, ServantSelection(recorder, prefs, star, skills), CESelection(recorder, prefs, star, grand),
         // An empty list reads no score or NP level, so the readers need no engine.
         FriendSelection(recorder), appendSelection, SupportScoreSelection(recorder, prefs, EngineSupportScoreReader(recorder, NoSupportScoreEngine)),
         SupportNpSelection(recorder, prefs, SupportNpLevelReader(recorder)), NoblePhantasmSelection(recorder), display)

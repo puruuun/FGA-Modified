@@ -144,7 +144,7 @@ class AppendSupportTest {
             }
             display = SupportSkillDisplay(api)
             selector = AppendSkillSelection(api, prefs, display, reader)
-            preferred = PreferredSupportSelection(prefs, api, boundsFinder, friends, servants, ces, mockk(relaxed = true), selector,
+            preferred = PreferredSupportSelection(prefs, api, boundsFinder, friends, mockk(relaxed = true), servants, ces, mockk(relaxed = true), selector,
                 SupportScoreSelection(api, prefs, EngineSupportScoreReader(api, scoreEngine)), SupportNpSelection(api, prefs, npReader),
                 NoblePhantasmSelection(api), display)
         }

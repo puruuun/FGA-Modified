@@ -45,7 +45,7 @@ class CESelection @Inject constructor(
             return !searchRegion.exists(images[Images.SupportBlankCE])
         }
 
-        if (isGrandServant(grandSearchRegion)) {
+        if (grandChecker.isGrand(bounds)) {
             val matched = ces
                 .flatMap { entry -> images.loadSupportPattern(SupportImageKind.CE, entry) }
                 .mapNotNull {
@@ -99,13 +99,6 @@ class CESelection @Inject constructor(
             .copy(y = craftEssence.y)
 
         return starChecker.isStarPresent(limitBreakRegion)
-    }
-
-    private fun isGrandServant(ces: Region): Boolean {
-        val multiCeLabelRegion = locations.support.grandCeLabelRegion
-            .copy(y = ces.y + 40)
-
-        return grandChecker.isGrandPresent(multiCeLabelRegion)
     }
 
     private fun isGrandLimitBroken(craftEssence: Region): Boolean {

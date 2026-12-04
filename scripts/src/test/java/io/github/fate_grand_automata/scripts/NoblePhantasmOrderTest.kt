@@ -59,7 +59,7 @@ class NoblePhantasmOrderTest {
             every { noblePhantasm.check(any(), any()) } returns npMatches
             every { score.check(any(), any(), any()) } returns true
             preferred = PreferredSupportSelection(
-                prefs, api, boundsFinder, mockk<SupportFriendChecker>(relaxed = true), servantSelection, ceSelection,
+                prefs, api, boundsFinder, mockk<SupportFriendChecker>(relaxed = true), mockk(relaxed = true), servantSelection, ceSelection,
                 mockk<FriendSelection>(relaxed = true),
                 mockk<AppendSkillSelection>(relaxed = true).also { every { it.enabled } returns false },
                 score, npSelection, noblePhantasm, mockk(relaxed = true)

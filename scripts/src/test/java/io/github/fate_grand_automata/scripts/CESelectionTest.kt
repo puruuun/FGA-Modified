@@ -54,7 +54,7 @@ class CESelectionTest {
             every { prefs.requireBothNormalAndRewardMatch } answers { requireBoth }
             every { prefs.grandServant } answers { grandServant }
             every { prefs.bondCEEffect } answers { effect }
-            every { grand.isGrandPresent(any()) } answers { grandOnScreen }
+            every { grand.isGrand(any()) } answers { grandOnScreen }
             every { star.isStarPresent(any()) } answers { mlb }
             val crop = mockk<Pattern>(relaxed = true)
             every { crop.width } returns 1000
