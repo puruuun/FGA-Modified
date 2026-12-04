@@ -98,13 +98,31 @@ class WeeklyVaultScanTest {
         assertEquals(0, result.upScrolls + result.downScrolls)
     }
 
-    @Test fun `going up ends at an unmoved list when the top template is missed`() {
-        val rest = sig(same = 3000)
+    @Test fun `a match seen while going up is not taken`() {
         val directions = mutableListOf<ListSearchDirection>()
-        val frames = listOf(frame(), frame(signature = rest), frame(signature = rest), frame(signature = rest, match = "Beginner"))
+        val frames = listOf(frame(), frame(match = "Advanced"), frame(top = true), frame(match = "Beginner"))
         val result = scan(frames, directions)
         assertEquals("Beginner", result.match)
+        assertEquals(listOf(up, up, down), directions)
+    }
+
+    @Test fun `two unmoved scrolls up in the middle of the list do not confirm the top and nothing is accepted`() {
+        val rest = sig(same = 3000)
+        val directions = mutableListOf<ListSearchDirection>()
+        val frames = listOf(frame(), frame(signature = rest), frame(signature = rest), frame(signature = rest, match = "Advanced"),
+            frame(match = "Beginner"))
+        val result = scan(frames, directions)
+        assertNull(result.match)
+        assertEquals(WeeklyListScan.EndReason.TopNotConfirmed, result.end)
         assertEquals(listOf(up, up, up), directions)
+        assertEquals(3, result.upScrolls)
+        assertEquals(0, result.downScrolls)
+    }
+
+    @Test fun `an unmoved list going up that shows the top template is confirmed`() {
+        val rest = sig(same = 3100)
+        val frames = listOf(frame(), frame(signature = rest), frame(signature = rest), frame(signature = rest, top = true, match = "Beginner"))
+        assertEquals("Beginner", scan(frames).match)
     }
 
     @Test fun `the other scans keep the fourteen scroll cap`() {
@@ -170,9 +188,9 @@ class WeeklyVaultScanTest {
         val mat = org.opencv.imgcodecs.Imgcodecs.imread(File(RepoFiles.referenceImage("Kr/weekly-vault/$name.webp").path).absolutePath,
             org.opencv.imgcodecs.Imgcodecs.IMREAD_GRAYSCALE)
         check(!mat.empty())
-        // 720p list area without the rail: the production listMotionArea (-1500..-100 px of 1440p) halved.
+        // 720p panel column: the production listMotionArea (-1290..-120 px of 1440p from the right edge) halved.
         val rows = 100 until 670
-        return Array(rows.count()) { r -> ByteArray(705) { c -> mat.get(rows.first + r, mat.cols() - 750 + c)[0].toInt().toByte() } }
+        return Array(rows.count()) { r -> ByteArray(585) { c -> mat.get(rows.first + r, mat.cols() - 645 + c)[0].toInt().toByte() } }
     }
     private fun signature(rows: List<ByteArray>) = ListSignature(rows[0].size, rows.size, ByteArray(rows.size * rows[0].size).also { out -> rows.forEachIndexed { i, r -> r.copyInto(out, i * r.size) } })
 
@@ -184,11 +202,11 @@ class WeeklyVaultScanTest {
             val random = Random(5)
             val jittered = rows.map { r -> ByteArray(r.size) { i -> (((r[i].toInt() and 255) + random.nextInt(-3, 4)).coerceIn(0, 255)).toByte() } }
             assertTrue(ListMotion.unmoved(a, signature(jittered)), name)
-            for (shift in listOf(2, 4, 40, 295)) {
+            for (shift in listOf(1, 2, 4, 40, 290)) {
                 val moved = signature(rows.toList().drop(shift))
                 val before = signature(rows.toList().dropLast(shift))
                 assertFalse(ListMotion.unmoved(before, moved), "$name shift=$shift")
-                assertTrue(ListMotion.changedShare(before, moved)!! >= 0.10, "$name shift=$shift")
+                assertTrue(ListMotion.changedShare(before, moved)!! >= 0.05, "$name shift=$shift")
             }
         }
     }

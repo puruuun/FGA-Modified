@@ -24,16 +24,18 @@ object ListScrollbar {
 data class ListScanFrame<T>(val valid: Boolean, val match: T?, val scrollbar: ListScrollbar.State,
     val signature: ListSignature? = null)
 
-/** Grayscale pixels of the list area without the scrollbar rail, kept only to tell whether a scroll moved the list. */
+/** Grayscale pixels of the daily list's panel column (listMotionArea), kept only to tell whether a scroll moved the list. */
 class ListSignature(val width: Int, val height: Int, val gray: ByteArray)
 
 /**
- * Whether two captures of the list show the same content: the end signal for a list whose bottom template is not
- * matched. The share of sampled pixels (every second row and column) that differ by more than [LEVEL] levels is
- * measured on owner KR daily-list captures (docs/qa/weekly-vault-scan.md): a list shifted by only 2 px at 720p
- * (4 px at 1440p) scores 0.14..0.31 and one 295 px apart 0.80..0.90, the same frame with every pixel jittered by
- * +-3 levels scores 0.0. [UNMOVED_BELOW] sits 7x under the smallest shift and above jitter; no pair of real captures
- * at rest was available, so a device must confirm that the rest noise stays under it.
+ * Whether two captures of the panel column show the same content: the end signal for a list whose bottom template is
+ * not matched. The share of sampled pixels (every second row and column) that differ by more than [LEVEL] levels is
+ * measured on owner KR daily-list captures in the narrowed area (docs/qa/weekly-vault-scan.md): a list shifted by
+ * 1 px at 720p (2 px at 1440p) scores 0.07-0.23, by 2 px 0.14-0.33, by a real step (280-305 px) 0.77-0.90, and the
+ * same frame with every pixel jittered by +-3 levels 0.0. [UNMOVED_BELOW] is 3.7 times under the smallest 1 px shift.
+ * The area leaves out what moves on a still list (art, hologram, mission board: 0.03-0.07 between two captures, which
+ * the earlier wider area included). No pair of real captures of one still list was available, so a device must confirm
+ * that the rest noise of the panel column stays under it.
  */
 object ListMotion {
     const val LEVEL = 16
@@ -101,7 +103,8 @@ object WeeklyListScan {
 
     /** Why [runToEnd] stopped; the names are written to map.log. */
     enum class EndReason(val label: String) {
-        Found("found"), ScrollbarBottom("scrollbar-bottom"), UnmovedList("unmoved-list"), LeftList("left-list")
+        Found("found"), ScrollbarBottom("scrollbar-bottom"), UnmovedList("unmoved-list"), LeftList("left-list"),
+        TopNotConfirmed("top-not-confirmed")
     }
 
     /** [downScrolls] counts the scrolls toward the bottom, [upScrolls] those spent first reaching the top. */
@@ -113,10 +116,15 @@ object WeeklyListScan {
     /**
      * The treasure vault scan (owner, 2026-12-04): no scroll count cap. It goes down until the scrollbar shows the
      * bottom or the list stops moving, and the end without a match is the failure. The route must take the topmost
-     * yellow panel, so nothing is accepted unless the list is known to be at its top: when the first frame is not
-     * at the top (the scrollbar's top template, or an unmoved list after scrolling up), the scan first goes up.
-     * Frames seen on the way up are never accepted. Down only afterwards: the vault is at the bottom of the list.
-     * A user stop ends the scan from inside [scroll], whose swipe and wait throw it.
+     * yellow panel, so nothing is accepted unless the scrollbar's top template was seen on a frame of this scan, the
+     * first frame or the last frame of the upward phase. When the first frame is not at the top, the scan goes up
+     * first and accepts nothing seen on the way. The upward phase also stops after [UNMOVED_CONFIRMATIONS] unmoved
+     * scrolls so that it never scrolls forever; then the top is not confirmed and the scan ends as
+     * [EndReason.TopNotConfirmed] (not found): two dropped swipes in the middle of the list must not pass for the top,
+     * or a lower, dearer vault panel could be tapped. A screen whose top template never matches therefore leaves the
+     * vault unfound, which is the safe side; the 2026-12-04 KR log shows the template matching at the start.
+     * Down only afterwards: the vault is at the bottom of the list. In the downward phase an unmoved list only ends
+     * the search. A user stop ends the scan from inside [scroll], whose swipe and wait throw it.
      */
     fun <T> runToEnd(capture: () -> ListScanFrame<T>, scroll: (ListSearchDirection, Int) -> Unit, log: (String) -> Unit = {}): ToEnd<T> {
         var frame = capture()
@@ -136,6 +144,7 @@ object WeeklyListScan {
                 unmoved = if (ListMotion.unmoved(before.signature, frame.signature)) unmoved + 1 else 0
                 if (unmoved >= UNMOVED_CONFIRMATIONS) break
             }
+            if (!frame.scrollbar.top) return end(null, EndReason.TopNotConfirmed)
         }
         frame.match?.let { return end(it, EndReason.Found) }
         if (frame.scrollbar.bottom) return end(null, EndReason.ScrollbarBottom)

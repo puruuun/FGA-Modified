@@ -25,8 +25,14 @@ class WeeklyRouteLocations @Inject constructor(transforms: IScriptAreaTransforms
     /** The scrolling button column of the main screen and the chapter lists: everything right of the portrait, below the title. */
     val listArea = Region(-1500, 200, 1500, 1140).xFromRight()
     val homeOtherBanner = listArea.copy(height = 360)
-    /** The list without the scrollbar rail (-82..-8 from the right edge, moved in on wide screens) and its animation: what a scroll must change. */
-    val listMotionArea = Region(-1500, 200, 1400, 1140).xFromRightEdge()
+    /**
+     * What a list scroll must change: the panel column of the daily list, 20 px inside its edges (KR 16:9 capture:
+     * panels from 655 to 50 px at 720p from the right edge). It leaves out everything that moves on its own on a
+     * still list: the character art, the Chaldeas hologram and the mission board at the left (about 0.03-0.07 share
+     * between two KR daily-list captures in x 530-625 at 720p), and the scrollbar rail (-82..-8). Wide screens move
+     * the panels in by the edge inset like the rail, so the area follows [xFromRightEdge].
+     */
+    val listMotionArea = Region(-1290, 200, 1170, 1140).xFromRightEdge()
 
     /**
      * End windows sized to the rail (beta.6, #90): the measured end positions of the upstream end templates (28x11 at
