@@ -59,7 +59,7 @@ Only servant slots that meet **all** set conditions stay.
 | Both CE slots match | The grand servant's normal CE slot and its bonus-up CE slot both hold a chosen CE (with MLB on, each MLB). Off: either one |
 | Friends only | People who are not friends are left out. Follow supports (shown in early main story quests) are filtered like other supports and count as friends |
 
-As in the script, final ascension, skills and appends apply only with at least one preferred servant. NP level and class score +62 show only with a preferred servant and switch off when the last one is removed. The grand conditions apply on the script's terms too: grand servant and grand score +16 only with a preferred servant, the bond CE effect and both CE slots only with a preferred servant and a preferred CE.
+As in the script, final ascension, skills and appends apply only with at least one preferred servant. NP level and class score +62 show only with a preferred servant and switch off when the last one is removed. The grand conditions apply on the script's terms too: grand servant on its own (with only preferred CEs the filter keeps grand supports that hold the CE), grand score +16 only with a preferred servant, the bond CE effect and both CE slots only with a preferred CE.
 
 **Screen reading only** conditions (friend names, ascension by servant name + NP, the support class tab) are not applied by the filter.
 
