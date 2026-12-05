@@ -96,11 +96,24 @@ jobs:
         run: sh tools/ci/run_repo_guard.sh
       - name: Refuse comments outside the allow-list
         env:
-          RANGE: ${{ steps.classify.outputs.range }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -eu
-          range="$RANGE"
+          range=""
+          case "$EVENT_NAME" in
+            pull_request)
+              if [ -n "$PR_BASE" ] && [ -n "$PR_HEAD" ]; then range="$PR_BASE...$PR_HEAD"; fi ;;
+            push)
+              case "$PUSH_BEFORE" in
+                ''|*[!0-9a-f]*) ;;
+                *[!0]*) range="$PUSH_BEFORE..$PUSH_AFTER" ;;
+              esac ;;
+          esac
           if [ -z "$range" ]; then
             base=$(git merge-base origin/main HEAD)
             range="$base...HEAD"

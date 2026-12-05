@@ -24,8 +24,16 @@ def comment_texts(path, text):
     return [c.text for c in analyzed(path, text).comments]
 
 
-def refused_texts(path, text):
-    return [c.text for c in cc.refused(analyzed(path, text))]
+KNOWN_PATHS = {'docs', 'docs/qa', 'docs/agents', 'native', 'AGENTS.md', 'docs/agents/rust-native.md',
+               'docs/qa/0025-stage-0-baseline.md'}
+
+
+def known(path):
+    return path in KNOWN_PATHS
+
+
+def refused_texts(path, text, exists=known):
+    return [c.text for c in cc.refused(analyzed(path, text), exists)]
 
 
 def run(args, env=None, cwd=None):
@@ -243,6 +251,35 @@ class AllowListTest(unittest.TestCase):
         self.assert_refused('a.rs', lines)
         self.assert_refused('a.py', ['# ' + l[3:] if l.startswith('// ') else '#' + l[2:] for l in lines])
 
+    def test_a_path_reference_must_exist(self):
+        self.assert_allowed('A.kt', ['// docs/agents/', '// docs/agents/rust-native.md', '// AGENTS.md',
+                                     '// #849, docs/agents/', '// owner 2026-12-04, AGENTS.md'])
+        self.assert_refused('A.kt', [
+            '// docs/agents/missing.md',
+            '// docs/missing/',
+            '// Missing.md',
+            '// #849, docs/agents/missing.md',
+            '// docs/agents/rust-native.md, tolerance.high',
+        ])
+        self.assertEqual(refused_texts('a.py', '# AGENTS.md\n'), [])
+        self.assertEqual(refused_texts('a.py', '# Missing.md\n'), ['# Missing.md'])
+
+    def test_words_with_dots_or_slashes_are_not_references(self):
+        self.assert_refused('A.kt', [
+            '// tolerance.high',
+            '// value.ok, threshold.safe',
+            '// and/or/',
+            '// never/throws/',
+            '// e.g',
+        ])
+        self.assert_refused('a.rs', ['// tolerance.high', '// and/or/', '// e.g'])
+        self.assert_refused('a.py', ['# tolerance.high', '# and/or/', '# e.g'])
+
+    def test_references_other_than_paths_need_no_file(self):
+        nothing = lambda path: False
+        for src in ('// owner 2026-12-04, #849\n', '// FGA #3\n', '// https://example.com/a/b.md\n'):
+            self.assertEqual(refused_texts('A.kt', src, nothing), [], src)
+
     def test_doc_and_block_comments_are_always_refused(self):
         self.assert_refused('A.kt', ['/** doc */', '/* #849 */', '/* x */ val a = 1', '/// #849', '//! #849'])
         self.assert_refused('a.rs', ['/// #849', '//! #849', '/** #849 */', '/* #849 */'])
@@ -417,6 +454,32 @@ class CheckTest(RepoCase):
         code, out, err = self.check()
         self.assertEqual((code, err), (0, ''))
         self.assertIn('passed', out)
+
+    def test_a_path_reference_must_exist_in_the_head_commit(self):
+        self.write('docs/agents/a.md', 'a\n')
+        self.commit('docs')
+        self.change('Foo.kt', BASE_KT.replace('val a = 1', 'val a = 1 // docs/agents/a.md, docs/agents/'))
+        self.assertEqual(self.check()[0], 0)
+        self.change('Foo.kt', BASE_KT.replace('val a = 1', 'val a = 1 // docs/agents/missing.md'))
+        code, out, err = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn('// docs/agents/missing.md', out)
+
+    def test_a_path_that_exists_only_in_the_working_tree_is_refused(self):
+        self.write('later.md', 'x\n')
+        self.change('Foo.kt', BASE_KT.replace('val a = 1', 'val a = 1 // later.md'))
+        self.assertEqual(self.check()[0], 1)
+        self.write('later.md', 'x\n')
+        self.commit('add it')
+        self.assertEqual(self.check()[0], 0)
+
+    def test_a_path_deleted_in_the_head_commit_is_refused(self):
+        self.write('gone.md', 'x\n')
+        self.commit('add')
+        self.write('Foo.kt', BASE_KT.replace('val a = 1', 'val a = 1 // gone.md'))
+        self.git('rm', '-q', 'gone.md')
+        self.commit('use then delete')
+        self.assertEqual(self.check()[0], 1)
 
     def test_added_trailing_comment_is_reported(self):
         self.change('Foo.kt', BASE_KT.replace('val a = 1', 'val a = 1 // why'))
@@ -745,6 +808,14 @@ class TouchedTest(RepoCase):
         self.assertEqual((code, err), (0, ''))
         self.assertEqual(out, 'A.kt:3: // fork comment\n')
 
+    def test_a_path_reference_is_judged_by_the_right_hand_commit(self):
+        self.write('B.kt', 'val a = 1 // later.md\nval b = 2 // there.md\n')
+        self.write('there.md', 'x\n')
+        self.commit('edit')
+        self.write('later.md', 'x\n')
+        code, out, err = self.touched()
+        self.assertEqual(out, 'B.kt:1: // later.md\n')
+
     def test_the_whole_file_is_listed_not_only_added_lines(self):
         self.write('B.kt', 'val old = 1 // fork comment before the range\nval new = 2\n')
         self.commit('edit')
@@ -830,7 +901,8 @@ class SelfTest(unittest.TestCase):
         for path in (SCRIPT, TEST_FILE):
             with open(path, 'rb') as f:
                 a = cc.analyze(path, f.read())
-            self.assertEqual([(c.line, c.text) for c in cc.refused(a)], [], path)
+            exists = cc.working_tree_exists(os.path.join(HERE, '..', '..'))
+            self.assertEqual([(c.line, c.text) for c in cc.refused(a, exists)], [], path)
 
     def test_the_usage_text_is_a_constant_not_a_docstring(self):
         with open(SCRIPT, encoding='utf-8') as f:

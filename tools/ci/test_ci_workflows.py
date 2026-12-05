@@ -864,10 +864,16 @@ class CommentCheckStepStructureTest(unittest.TestCase):
         guard = names.index('- name: Refuse model files, large files and build output')
         self.assertEqual(names.index('- name: ' + COMMENT_CHECK_STEP), guard + 1)
 
-    def test_the_step_reads_the_classify_range_and_the_head_ref(self):
+    def test_the_step_forms_its_own_range_and_reads_the_head_ref(self):
         step = '\n'.join(step_named(self.steps, COMMENT_CHECK_STEP))
-        self.assertIn('RANGE: ${{ steps.classify.outputs.range }}', step)
-        self.assertIn('HEAD_REF: ${{ github.head_ref }}', step)
+        self.assertNotIn('steps.classify', step)
+        for want in ('EVENT_NAME: ${{ github.event_name }}',
+                     'PR_BASE: ${{ github.event.pull_request.base.sha }}',
+                     'PR_HEAD: ${{ github.event.pull_request.head.sha }}',
+                     'PUSH_BEFORE: ${{ github.event.before }}',
+                     'PUSH_AFTER: ${{ github.sha }}',
+                     'HEAD_REF: ${{ github.head_ref }}'):
+            self.assertIn(want, step)
         self.assertIn('python3 tools/ci/comment_check.py check "$range"', step)
         self.assertIn('git merge-base origin/main HEAD', step)
 
@@ -931,57 +937,109 @@ class CommentCheckStepRunTest(unittest.TestCase):
         self.git('commit', '-q', '-m', message)
         return self.git('rev-parse', 'HEAD').strip()
 
-    def run_step(self, range_text, head_ref=''):
+    def run_step(self, event='pull_request', base='', head='', before='', after='', head_ref=''):
         env = dict(os.environ)
         env.pop('HEAD_REF', None)
-        env.update({'RANGE': range_text, 'HEAD_REF': head_ref, 'PATH': self.shim + os.pathsep + env.get('PATH', '')})
+        env.update({'EVENT_NAME': event, 'PR_BASE': base, 'PR_HEAD': head, 'PUSH_BEFORE': before,
+                    'PUSH_AFTER': after, 'HEAD_REF': head_ref,
+                    'PATH': self.shim + os.pathsep + env.get('PATH', '')})
         r = subprocess.run(['sh', '-e', '-c', self.script], cwd=self.repo, env=env, capture_output=True)
         return r.returncode, r.stdout.decode('utf-8', 'replace'), r.stderr.decode('utf-8', 'replace')
+
+    def pr(self, base, head, **kwargs):
+        return self.run_step('pull_request', base=base, head=head, **kwargs)
 
     def test_a_clean_change_passes(self):
         self.write('A.kt', 'val a = 2 // owner 2026-12-04, #849\n')
         head = self.commit('change')
-        code, out, err = self.run_step('%s...%s' % (self.base, head))
+        code, out, err = self.pr(self.base, head)
         self.assertEqual(code, 0, err)
         self.assertIn('passed', out)
 
     def test_a_new_comment_fails_the_step(self):
         self.write('A.kt', 'val a = 2 // explain\n')
         head = self.commit('change')
-        code, out, err = self.run_step('%s...%s' % (self.base, head))
+        code, out, err = self.pr(self.base, head)
         self.assertEqual(code, 1)
         self.assertIn('A.kt:1: // explain', out)
+
+    def test_a_pull_request_is_judged_by_its_own_range(self):
+        self.write('A.kt', 'val a = 2 // explain\n')
+        older = self.commit('older, already on the base branch')
+        self.write('A.kt', 'val a = 3 // explain\nval b = 1\n')
+        head = self.commit('change')
+        code, out, err = self.pr(older, head)
+        self.assertEqual(code, 1)
+        self.assertIn('A.kt:1: // explain', out)
+        self.write('A.kt', 'val a = 3 // explain\nval b = 2\n')
+        clean = self.commit('only the code')
+        code, out, err = self.pr(head, clean)
+        self.assertEqual(code, 0, err)
+
+    def test_a_pull_request_onto_rust_ignores_comments_that_only_rust_holds(self):
+        self.git('checkout', '-q', '-b', 'rust')
+        self.write('R.kt', 'val r = 1 // merged before the rule\n')
+        rust_tip = self.commit('rust only')
+        self.git('checkout', '-q', '-b', 'work')
+        self.write('A.kt', 'val a = 2\n')
+        head = self.commit('work')
+        code, out, err = self.pr(rust_tip, head)
+        self.assertEqual(code, 0, err)
+        self.assertIn('passed', out)
+        code, out, err = self.run_step('workflow_dispatch')
+        self.assertEqual(code, 1)
+        self.assertIn('R.kt:1:', out)
+
+    def test_a_push_is_judged_by_the_pushed_range(self):
+        self.write('A.kt', 'val a = 2 // explain\n')
+        older = self.commit('older')
+        self.write('A.kt', 'val a = 2 // explain\nval b = 1\n')
+        head = self.commit('push')
+        code, out, err = self.run_step('push', before=older, after=head)
+        self.assertEqual(code, 0, err)
+        self.assertIn('passed', out)
+        code, out, err = self.run_step('push', before=self.base, after=head)
+        self.assertEqual(code, 1)
+        self.assertIn('A.kt:1: // explain', out)
+
+    def test_a_push_without_a_usable_before_falls_back_to_the_merge_base(self):
+        self.write('A.kt', 'val a = 2 // explain\n')
+        head = self.commit('change')
+        for before in ('0' * 40, '0', '', 'not-a-sha', 'ABCDEF', head[:-1] + 'g'):
+            code, out, err = self.run_step('push', before=before, after=head)
+            self.assertEqual(code, 1, before)
+            self.assertIn('A.kt:1: // explain', out, before)
 
     def test_an_empty_range_falls_back_to_the_merge_base_with_origin_main(self):
         self.write('A.kt', 'val a = 2 // explain\n')
         self.commit('change')
-        code, out, err = self.run_step('')
+        code, out, err = self.run_step('workflow_dispatch')
         self.assertEqual(code, 1)
         self.assertIn('A.kt:1: // explain', out)
         self.git('checkout', '-q', '-B', 'clean', self.base)
         self.write('A.kt', 'val a = 3\n')
         self.commit('clean change')
-        code, out, err = self.run_step('')
+        code, out, err = self.run_step('workflow_dispatch')
         self.assertEqual(code, 0, err)
         self.assertIn('passed', out)
 
     def test_an_empty_range_without_origin_main_fails_the_step(self):
         self.git('update-ref', '-d', 'refs/remotes/origin/main')
-        code, out, err = self.run_step('')
+        code, out, err = self.run_step('workflow_dispatch')
         self.assertNotEqual(code, 0)
         self.assertNotIn('passed', out)
 
     def test_an_empty_range_without_a_merge_base_fails_the_step(self):
         self.git('checkout', '-q', '--orphan', 'unrelated')
         self.git('commit', '-q', '--allow-empty', '-m', 'unrelated')
-        code, out, err = self.run_step('')
+        code, out, err = self.run_step('workflow_dispatch')
         self.assertNotEqual(code, 0)
         self.assertNotIn('passed', out)
 
     def test_an_upstream_sync_branch_is_skipped(self):
         self.write('A.kt', 'val a = 2 // explain\n')
         head = self.commit('change')
-        code, out, err = self.run_step('%s...%s' % (self.base, head), head_ref='sync/upstream-2026-12-05')
+        code, out, err = self.pr(self.base, head, head_ref='sync/upstream-2026-12-05')
         self.assertEqual(code, 0, err)
         self.assertIn('skipped', out)
 
@@ -989,11 +1047,11 @@ class CommentCheckStepRunTest(unittest.TestCase):
         self.write('A.kt', 'val a = 2\n')
         head = self.commit('change')
         os.remove(os.path.join(self.repo, 'tools', 'ci', 'comment_check.py'))
-        code, out, err = self.run_step('%s...%s' % (self.base, head))
+        code, out, err = self.pr(self.base, head)
         self.assertNotEqual(code, 0)
 
     def test_an_unusable_range_fails_the_step(self):
-        code, out, err = self.run_step('1' * 40 + '...' + '2' * 40)
+        code, out, err = self.pr('1' * 40, '2' * 40)
         self.assertEqual(code, 1)
         self.assertNotIn('passed', out)
 

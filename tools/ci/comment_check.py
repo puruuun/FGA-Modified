@@ -311,8 +311,9 @@ PATH_REFERENCE = (r'(?:%(s)s/)+|(?:%(s)s/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?=[A-Z
                   % {'s': PATH_SEGMENT})
 REFERENCE = r'(?:owner \d{4}-\d{2}-\d{2}|FGA #\d+|#\d+|https://\S+|%s)' % PATH_REFERENCE
 MARKER_BODY = r'%s(?:, %s)*' % (REFERENCE, REFERENCE)
-SLASH_MARKER = re.compile(r'^// ' + MARKER_BODY + r'$')
-HASH_MARKER = re.compile(r'^# ' + MARKER_BODY + r'$')
+SLASH_MARKER = re.compile(r'^// (' + MARKER_BODY + r')$')
+HASH_MARKER = re.compile(r'^# (' + MARKER_BODY + r')$')
+NON_PATH_REFERENCE = re.compile(r'owner \d{4}-\d{2}-\d{2}|FGA #\d+|#\d+|https://\S+')
 SLASH_DIRECTIVES = [re.compile(p) for p in (
     r'^//noinspection [\w, ]+$',
     r'^// ?language=\S+(?: (?:prefix|suffix)=\S+)*$',
@@ -355,27 +356,55 @@ def rust_safety_allowed(a):
     return allowed
 
 
-def allowed_indexes(a):
+def marker_allowed(pattern, text, exists):
+    m = pattern.match(text)
+    if not m:
+        return False
+    return all(NON_PATH_REFERENCE.fullmatch(ref) or exists(ref.rstrip('/')) for ref in m.group(1).split(', '))
+
+
+def allowed_indexes(a, exists):
     allowed = set()
     for i, c in enumerate(a.comments):
         if c.kind != 'line':
             continue
         if a.lang == 'python':
-            if HASH_MARKER.match(c.text) or any(p.match(c.text) for p in HASH_DIRECTIVES):
+            if marker_allowed(HASH_MARKER, c.text, exists) or any(p.match(c.text) for p in HASH_DIRECTIVES):
                 allowed.add(i)
             elif c.start == 0 and c.text.startswith('#!'):
                 allowed.add(i)
             elif c.line <= 2 and c.standalone and CODING_LINE.match(c.text):
                 allowed.add(i)
-        elif SLASH_MARKER.match(c.text) or any(p.match(c.text) for p in SLASH_DIRECTIVES):
+        elif marker_allowed(SLASH_MARKER, c.text, exists) or any(p.match(c.text) for p in SLASH_DIRECTIVES):
             allowed.add(i)
     if a.lang == 'rust':
         allowed |= rust_safety_allowed(a)
     return allowed
 
 
-def refused(a):
-    ok = allowed_indexes(a)
+def working_tree_exists(cwd):
+    return lambda path: os.path.exists(os.path.join(cwd or '.', path))
+
+
+def tree_exists(rev, cwd):
+    known = []
+
+    def exists(path):
+        if not known:
+            names = git(['ls-tree', '-r', '--name-only', '-z', rev], cwd).decode('utf-8').split('\0')
+            paths = set()
+            for name in names:
+                while name:
+                    paths.add(name)
+                    name = name.rpartition('/')[0]
+            known.append(paths)
+        return path in known[0]
+
+    return exists
+
+
+def refused(a, exists=None):
+    ok = allowed_indexes(a, working_tree_exists(None) if exists is None else exists)
     return [c for i, c in enumerate(a.comments) if i not in ok]
 
 
@@ -451,6 +480,7 @@ def check_command(args, environ, out, err, cwd):
     except (GitError, UnicodeDecodeError) as e:
         err.write('comment check failed: %s\n' % e)
         return 1
+    exists = tree_exists(rng[1], cwd)
     findings = 0
     errors = 0
     checked = 0
@@ -461,11 +491,12 @@ def check_command(args, environ, out, err, cwd):
         try:
             added = added_lines(rng, path, cwd)
             a = analyze(path, blob(rng[1], path, cwd))
+            bad = refused(a, exists)
         except (GitError, LexError, UnicodeDecodeError) as e:
             err.write('%s: error: %s\n' % (path, e))
             errors += 1
             continue
-        for c in refused(a):
+        for c in bad:
             if any(ln in added for ln in range(c.line, c.end_line + 1)):
                 out.write('%s:%d: %s\n' % (path, c.line, first_line(c)))
                 findings += 1
@@ -592,12 +623,14 @@ def touched_command(args, environ, out, err, cwd):
     except GitError:
         have_upstream = False
         err.write('note: upstream ref %s not found; listing every comment\n' % upstream)
+    exists = tree_exists(rng[1], cwd)
     errors = 0
     for status, path in files:
         if status == 'D' or language_of(path) is None:
             continue
         try:
             a = analyze(path, blob(rng[1], path, cwd))
+            bad = refused(a, exists)
         except (GitError, LexError, UnicodeDecodeError) as e:
             err.write('%s: error: %s\n' % (path, e))
             errors += 1
@@ -608,7 +641,7 @@ def touched_command(args, environ, out, err, cwd):
                 held = {normalised(c) for c in analyze(path, blob(upstream, path, cwd)).comments}
             except (GitError, LexError, UnicodeDecodeError):
                 err.write('note: %s is missing or unreadable in %s; listing every comment of it\n' % (path, upstream))
-        for c in refused(a):
+        for c in bad:
             if normalised(c) not in held:
                 out.write('%s:%d: %s\n' % (path, c.line, first_line(c)))
     return 1 if errors else 0
