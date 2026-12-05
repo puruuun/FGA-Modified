@@ -1,3 +1,6 @@
+use crate::budget::{Budget, OutOfMemory};
+use std::hash::{BuildHasher, RandomState};
+
 pub const OBJ: u8 = 1;
 pub const ARR: u8 = 2;
 pub const STR: u8 = 3;
@@ -9,40 +12,50 @@ pub const END: u8 = 0xFF;
 pub const LIVE: u32 = 0;
 pub const DEAD: u32 = u32::MAX;
 
-pub struct Store {
+pub const TAPE_STEP: usize = 64 * 1024;
+
+pub struct Store<'b> {
     pub tape: Vec<u8>,
-    index_bytes: usize,
-    peak: usize,
+    budget: &'b Budget,
+    hasher: RandomState,
 }
 
-impl Store {
-    pub fn new() -> Store {
+impl<'b> Store<'b> {
+    pub fn new(budget: &'b Budget) -> Store<'b> {
         Store {
             tape: Vec::new(),
-            index_bytes: 0,
-            peak: 0,
+            budget,
+            hasher: RandomState::new(),
         }
     }
 
-    pub fn held(&self) -> usize {
-        self.peak
-            .max(self.tape.capacity().saturating_add(self.index_bytes))
-    }
-
-    pub fn note(&mut self) {
-        self.peak = self.held();
+    pub fn budget(&self) -> &'b Budget {
+        self.budget
     }
 
     pub fn len(&self) -> usize {
         self.tape.len()
     }
 
-    pub fn push(&mut self, byte: u8) {
-        self.tape.push(byte);
+    fn room(&mut self, n: usize) -> Result<(), OutOfMemory> {
+        let len = self.tape.len();
+        if len.saturating_add(n) <= self.tape.capacity() {
+            return Ok(());
+        }
+        let step = (len / 4).max(TAPE_STEP).max(n);
+        self.budget.reserve_exact(&mut self.tape, step)
     }
 
-    pub fn push_u32(&mut self, value: u32) {
+    pub fn push(&mut self, byte: u8) -> Result<(), OutOfMemory> {
+        self.room(1)?;
+        self.tape.push(byte);
+        Ok(())
+    }
+
+    pub fn push_u32(&mut self, value: u32) -> Result<(), OutOfMemory> {
+        self.room(4)?;
         self.tape.extend_from_slice(&value.to_le_bytes());
+        Ok(())
     }
 
     pub fn truncate(&mut self, len: usize) {
@@ -55,28 +68,23 @@ impl Store {
         }
     }
 
-    pub fn push_char(&mut self, c: u32) {
+    pub fn push_char(&mut self, c: u32) -> Result<(), OutOfMemory> {
         if c == crate::text::REPL {
-            self.tape.push(REPL_BYTE);
-            return;
+            return self.push(REPL_BYTE);
         }
         let mut buf = [0u8; 4];
         let encoded = match char::from_u32(c) {
             Some(ch) => ch.encode_utf8(&mut buf).len(),
             None => encode_surrogate(c, &mut buf),
         };
+        self.room(encoded)?;
         self.tape
             .extend_from_slice(buf.get(..encoded).unwrap_or_default());
+        Ok(())
     }
 
-    pub fn index_grew(&mut self, added: usize) {
-        self.index_bytes = self.index_bytes.saturating_add(added);
-        self.note();
-    }
-
-    pub fn index_freed(&mut self, freed: usize) {
-        self.note();
-        self.index_bytes = self.index_bytes.saturating_sub(freed);
+    pub fn free_index(&self, index: KeyIndex) {
+        self.budget.free(index.slots);
     }
 }
 
@@ -106,13 +114,8 @@ pub struct KeyIndex {
     count: usize,
 }
 
-fn hash(key: &[u8]) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for &b in key {
-        h ^= u64::from(b);
-        h = h.wrapping_mul(0x0100_0000_01b3);
-    }
-    h
+fn slot_of(hash: u64, len: usize) -> usize {
+    ((u128::from(hash) * len as u128) >> 64) as usize
 }
 
 impl KeyIndex {
@@ -123,57 +126,61 @@ impl KeyIndex {
         }
     }
 
-    pub fn bytes(&self) -> usize {
-        self.slots.capacity() * 4
-    }
-
     fn entry_key(tape: &[u8], entry: usize) -> &[u8] {
         let start = entry.saturating_add(4);
         tape.get(start..key_end(tape, start)).unwrap_or_default()
     }
 
-    pub fn find_or_insert(&mut self, store: &mut Store, entry: usize) -> Option<usize> {
-        if (self.count + 1) * 4 > self.slots.len() * 3 {
-            self.grow(store);
+    pub fn find_or_insert(
+        &mut self,
+        store: &Store<'_>,
+        entry: usize,
+    ) -> Result<Option<usize>, OutOfMemory> {
+        if (self.count + 1) * 5 > self.slots.len() * 4 {
+            self.grow(store)?;
         }
         let tape = &store.tape;
         let key = Self::entry_key(tape, entry);
-        let mask = self.slots.len().saturating_sub(1);
-        let mut at = (hash(key) as usize) & mask;
-        loop {
+        let len = self.slots.len();
+        let mut at = slot_of(store.hasher.hash_one(key), len);
+        for _ in 0..len {
             let slot = self.slots.get(at).copied().unwrap_or(0);
             if slot == 0 {
                 if let Some(s) = self.slots.get_mut(at) {
                     *s = (entry as u32).wrapping_add(1);
                 }
                 self.count += 1;
-                return None;
+                return Ok(None);
             }
             let other = (slot - 1) as usize;
             if Self::entry_key(tape, other) == key {
-                return Some(other);
+                return Ok(Some(other));
             }
-            at = (at + 1) & mask;
+            at = if at + 1 == len { 0 } else { at + 1 };
         }
+        Err(OutOfMemory)
     }
 
-    fn grow(&mut self, store: &mut Store) {
-        let old = std::mem::take(&mut self.slots);
-        let size = (old.len() * 2).max(8);
-        store.index_grew(size * 4);
-        let mut slots = vec![0u32; size];
-        let mask = size - 1;
-        for slot in old.iter().copied().filter(|&s| s != 0) {
+    fn grow(&mut self, store: &Store<'_>) -> Result<(), OutOfMemory> {
+        let old_len = self.slots.len();
+        let size = if old_len == 0 {
+            8
+        } else {
+            old_len + old_len / 2
+        };
+        let mut slots = store.budget.filled(size, 0u32)?;
+        for slot in self.slots.iter().copied().filter(|&s| s != 0) {
             let key = Self::entry_key(&store.tape, (slot - 1) as usize);
-            let mut at = (hash(key) as usize) & mask;
-            while slots.get(at).copied().unwrap_or(1) != 0 {
-                at = (at + 1) & mask;
+            let mut at = slot_of(store.hasher.hash_one(key), size);
+            while slots.get(at).copied().unwrap_or(0) != 0 {
+                at = if at + 1 == size { 0 } else { at + 1 };
             }
             if let Some(s) = slots.get_mut(at) {
                 *s = slot;
             }
         }
-        store.index_freed(old.capacity() * 4);
-        self.slots = slots;
+        let old = std::mem::replace(&mut self.slots, slots);
+        store.budget.free(old);
+        Ok(())
     }
 }

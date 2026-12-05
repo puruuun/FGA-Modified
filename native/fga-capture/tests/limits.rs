@@ -1,6 +1,9 @@
 #[cfg(test)]
 mod checks {
-    use fga_capture::{MAX_DECODED, MAX_NESTING, MAX_OUTPUT, Refusal, parse, parse_detailed};
+    use fga_capture::{
+        MAX_DECODED, MAX_NESTING, MAX_OUTPUT, MAX_STEPS, Options, Refusal, parse, parse_detailed,
+        parse_with,
+    };
     use flate2::Compression;
     use flate2::write::{DeflateEncoder, ZlibEncoder};
     use std::io::Write;
@@ -231,5 +234,164 @@ mod checks {
         );
         let fine = format!("{{\"a\":{}}}", nest(MAX_NESTING - 1, "[", "]"));
         assert!(parse("follower/list", fine.as_bytes(), None).is_ok());
+    }
+
+    fn nested_gzip(data: &[u8], layers: usize) -> Vec<u8> {
+        let mut payload = data.to_vec();
+        for _ in 0..layers {
+            payload = gzip(&payload);
+        }
+        payload
+    }
+
+    fn gzip_header(layers: usize) -> String {
+        vec!["gzip"; layers].join(", ")
+    }
+
+    #[test]
+    fn sixteen_nested_gzip_layers_decode_and_seventeen_are_refused() {
+        let body = br#"{"cache":{"replaced":{"t":[1,2,3]}}}"#;
+        let expected = parse("follower/list", body, None).unwrap();
+        let sixteen = nested_gzip(body, MAX_STEPS);
+        let header = gzip_header(MAX_STEPS);
+        assert_eq!(
+            parse("follower/list", &sixteen, Some(&header)).unwrap(),
+            expected
+        );
+        let padded = format!("identity, ,{header},, identity");
+        assert_eq!(
+            parse("follower/list", &sixteen, Some(&padded)).unwrap(),
+            expected
+        );
+        let seventeen = nested_gzip(body, MAX_STEPS + 1);
+        let parsed = parse_detailed(
+            "follower/list",
+            &seventeen,
+            Some(&gzip_header(MAX_STEPS + 1)),
+            8192,
+        );
+        assert_eq!(parsed.result, Err(Refusal::TooManyEncodings));
+        assert_eq!(parsed.held_peak, 0);
+        assert_eq!(parsed.decoded_bytes, 0);
+    }
+
+    #[test]
+    fn a_header_of_13107_tokens_returns_at_once_on_a_small_stack() {
+        let header = vec!["gzip"; 13_107].join(",");
+        let worker = std::thread::Builder::new()
+            .stack_size(64 * 1024)
+            .spawn(move || {
+                let started = std::time::Instant::now();
+                let parsed = parse_detailed("home/top", b"{}", Some(&header), 8192);
+                (parsed.result, parsed.held_peak, started.elapsed())
+            })
+            .unwrap();
+        let (result, held, took) = worker.join().unwrap();
+        println!("13107 tokens: held={held} took={took:?}");
+        assert_eq!(result, Err(Refusal::TooManyEncodings));
+        assert_eq!(held, 0);
+        assert!(took < std::time::Duration::from_secs(1));
+    }
+
+    fn limited(payload: &[u8], encoding: Option<&str>, held_limit: usize) -> fga_capture::Parsed {
+        parse_with(
+            "home/top",
+            payload,
+            encoding,
+            Options {
+                read_size: 8192,
+                held_limit,
+            },
+        )
+    }
+
+    fn assert_peak_is_the_limit(label: &str, payload: &[u8], encoding: Option<&str>) -> usize {
+        let free = limited(payload, encoding, usize::MAX);
+        let peak = free.held_peak;
+        println!("{label}: held_peak={peak}");
+        assert!(free.result.is_ok());
+        assert_eq!(
+            limited(payload, encoding, peak - 1).result,
+            Err(Refusal::OutOfMemory)
+        );
+        assert!(limited(payload, encoding, peak).result.is_ok());
+        peak
+    }
+
+    #[test]
+    fn held_limit_refuses_the_tape_with_out_of_memory() {
+        let mut body = br#"{"cache":{"updated":{"userGame":[{"name":""#.to_vec();
+        body.resize(1024 * 1024, b'x');
+        body.extend_from_slice(br#""}]}}}"#);
+        let out = limited(&body, None, usize::MAX)
+            .result
+            .map(|o| o.len())
+            .unwrap();
+        let peak = assert_peak_is_the_limit("tape", &body, None);
+        assert!(peak >= body.len() + out);
+        assert_eq!(
+            limited(&body, None, body.len() / 2).result,
+            Err(Refusal::OutOfMemory)
+        );
+    }
+
+    fn many_keys(count: usize) -> String {
+        let mut body = String::from(r#"{"cache":{"updated":{"#);
+        for i in 0..count {
+            if i > 0 {
+                body.push(',');
+            }
+            body.push_str(&format!(r#""k{i}":{i}"#));
+        }
+        body.push_str("}}}");
+        body
+    }
+
+    #[test]
+    fn held_limit_refuses_the_key_index_with_out_of_memory() {
+        let body = many_keys(20_000);
+        let peak = assert_peak_is_the_limit("index", body.as_bytes(), None);
+        assert!(peak >= body.len() + 20_000 * 4);
+    }
+
+    #[test]
+    fn held_limit_refuses_the_decoders_with_out_of_memory() {
+        let body = br#"{"a":1}"#;
+        let payload = nested_gzip(body, 2);
+        let peak = assert_peak_is_the_limit("decoders", &payload, Some("gzip, gzip"));
+        let identity = limited(body, None, usize::MAX).held_peak;
+        let tape_step = 64 * 1024;
+        let text_buffer = 8192 + 4;
+        assert!(identity >= tape_step + text_buffer);
+        let window = 32 * 1024;
+        let fast_tables = 3 * 1024 * 2;
+        let input = 8192;
+        assert_eq!(peak - identity, 2 * (window + fast_tables + input));
+        assert_eq!(
+            limited(&payload, Some("gzip, gzip"), 16 * 1024).result,
+            Err(Refusal::OutOfMemory)
+        );
+        assert_eq!(
+            limited(&payload, Some("br, gzip, gzip"), 16 * 1024).result,
+            Err(Refusal::OutOfMemory)
+        );
+        assert_eq!(limited(body, None, 0).result, Err(Refusal::OutOfMemory));
+    }
+
+    #[test]
+    fn held_limit_refuses_the_output_with_out_of_memory() {
+        let mut body = String::from(r#"{"cache":{"updated":{"userSvt":["#);
+        for i in 0..20_000 {
+            if i > 0 {
+                body.push(',');
+            }
+            body.push_str(&format!(r#"{{"id":{i}}}"#));
+        }
+        body.push_str("]}}}");
+        let free = limited(body.as_bytes(), None, usize::MAX);
+        let out = free.result.as_ref().map(Vec::len).unwrap();
+        println!("output: out={out} held_peak={}", free.held_peak);
+        assert!(free.held_peak >= body.len() + out);
+        assert_peak_is_the_limit("output", body.as_bytes(), None);
     }
 }

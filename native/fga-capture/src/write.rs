@@ -2,7 +2,7 @@ use crate::store::{
     ABSENT, ARR, DEAD, LIT, LIVE, MISMATCH, OBJ, REPL_BYTE, STR, Store, key_end, read_u32,
 };
 use crate::view::{OTHER_PLAYER_TABLES, Selection, ViewNode};
-use crate::{MAX_OUTPUT, Refusal, SCHEMA};
+use crate::{MAX_NESTING, MAX_OUTPUT, Refusal, SCHEMA};
 
 trait Sink {
     fn put(&mut self, bytes: &[u8]);
@@ -38,7 +38,7 @@ impl Sink for Quoted<'_> {
     }
 }
 
-pub fn output(store: &Store, selection: &Selection) -> Result<Vec<u8>, Refusal> {
+pub fn output(store: &Store<'_>, selection: &Selection) -> Result<Vec<u8>, Refusal> {
     let tape = store.tape.as_slice();
     if tape.first() != Some(&OBJ) {
         return Err(Refusal::NotAnObject);
@@ -49,7 +49,11 @@ pub fn output(store: &Store, selection: &Selection) -> Result<Vec<u8>, Refusal> 
         return Err(Refusal::OutputTooLarge);
     }
     let size = usize::try_from(count.0).map_err(|_| Refusal::Internal)?;
-    let mut out: Vec<u8> = Vec::with_capacity(size);
+    let mut out: Vec<u8> = Vec::new();
+    store
+        .budget()
+        .reserve_exact(&mut out, size)
+        .map_err(|_| Refusal::OutOfMemory)?;
     golden(tape, selection, &mut out);
     if out.len() != size {
         return Err(Refusal::Internal);
@@ -193,6 +197,7 @@ fn key(bytes: &[u8], sink: &mut dyn Sink) {
     sink.put(b"\":");
 }
 
+#[derive(Clone, Copy)]
 struct Open {
     obj: bool,
     next: usize,
@@ -200,7 +205,37 @@ struct Open {
     first: bool,
 }
 
-fn open(tape: &[u8], at: usize, sink: &mut dyn Sink, stack: &mut Vec<Open>) {
+const CLOSED: Open = Open {
+    obj: false,
+    next: 0,
+    end: 0,
+    first: false,
+};
+
+struct Stack {
+    items: [Open; MAX_NESTING + 1],
+    len: usize,
+}
+
+impl Stack {
+    fn push(&mut self, open: Open) {
+        if let Some(slot) = self.items.get_mut(self.len) {
+            *slot = open;
+            self.len += 1;
+        }
+    }
+
+    fn last_mut(&mut self) -> Option<&mut Open> {
+        let top = self.len.checked_sub(1)?;
+        self.items.get_mut(top)
+    }
+
+    fn pop(&mut self) {
+        self.len = self.len.saturating_sub(1);
+    }
+}
+
+fn open(tape: &[u8], at: usize, sink: &mut dyn Sink, stack: &mut Stack) {
     match tag(tape, at) {
         OBJ | ARR => {
             let obj = tag(tape, at) == OBJ;
@@ -218,7 +253,10 @@ fn open(tape: &[u8], at: usize, sink: &mut dyn Sink, stack: &mut Vec<Open>) {
 }
 
 fn value(tape: &[u8], at: usize, sink: &mut dyn Sink) {
-    let mut stack: Vec<Open> = Vec::new();
+    let mut stack = Stack {
+        items: [CLOSED; MAX_NESTING + 1],
+        len: 0,
+    };
     open(tape, at, sink, &mut stack);
     while let Some(top) = stack.last_mut() {
         if top.next >= top.end {

@@ -1,3 +1,4 @@
+use crate::budget::{Budget, OutOfMemory};
 use crate::decode::{DecodeError, Source};
 
 pub const REPL: u32 = 0xFFFD;
@@ -15,10 +16,14 @@ pub struct Text<'a> {
 }
 
 impl<'a> Text<'a> {
-    pub fn new(source: Box<dyn Source + 'a>, read_size: usize) -> Text<'a> {
-        Text {
+    pub fn new(
+        source: Box<dyn Source + 'a>,
+        read_size: usize,
+        budget: &Budget,
+    ) -> Result<Text<'a>, OutOfMemory> {
+        Ok(Text {
             source,
-            buf: vec![0; read_size.saturating_add(4)],
+            buf: budget.filled(read_size.saturating_add(4), 0u8)?,
             pos: 0,
             len: 0,
             read_size,
@@ -26,7 +31,7 @@ impl<'a> Text<'a> {
             ended: false,
             consumed: 0,
             peeked: None,
-        }
+        })
     }
 
     pub fn consumed(&self) -> u64 {

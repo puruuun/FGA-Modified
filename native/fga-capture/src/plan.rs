@@ -8,6 +8,7 @@ pub enum Step {
 pub struct Plan {
     pub steps: Vec<Step>,
     pub unsupported: bool,
+    pub too_many: bool,
     pub identity_first: bool,
 }
 
@@ -15,6 +16,7 @@ impl Plan {
     pub fn new(content_encoding: Option<&str>) -> Plan {
         let mut steps = Vec::new();
         let mut unsupported = false;
+        let mut too_many = false;
         let mut identity_first = false;
         for token in content_encoding.unwrap_or("").split(',').rev() {
             let token = kotlin_trim(token);
@@ -33,11 +35,16 @@ impl Plan {
                 unsupported = true;
                 break;
             };
+            if steps.len() == crate::MAX_STEPS {
+                too_many = true;
+                break;
+            }
             steps.push(step);
         }
         Plan {
             steps,
             unsupported,
+            too_many,
             identity_first,
         }
     }

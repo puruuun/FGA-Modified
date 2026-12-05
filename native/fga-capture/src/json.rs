@@ -1,3 +1,4 @@
+use crate::budget::OutOfMemory;
 use crate::decode::DecodeError;
 use crate::store::{ABSENT, ARR, DEAD, END, KeyIndex, LIT, LIVE, MISMATCH, OBJ, STR, Store};
 use crate::text::Text;
@@ -9,6 +10,7 @@ pub enum Fail {
     Malformed,
     Nesting,
     Internal,
+    OutOfMemory,
 }
 
 impl Fail {
@@ -18,7 +20,14 @@ impl Fail {
             Fail::Malformed => Refusal::MalformedJson,
             Fail::Nesting => Refusal::NestingTooDeep,
             Fail::Internal => Refusal::Internal,
+            Fail::OutOfMemory => Refusal::OutOfMemory,
         }
+    }
+}
+
+impl From<OutOfMemory> for Fail {
+    fn from(_: OutOfMemory) -> Fail {
+        Fail::OutOfMemory
     }
 }
 
@@ -89,14 +98,14 @@ struct Frame {
     count: u32,
 }
 
-struct Parser<'p, 'a> {
+struct Parser<'p, 'a, 'b> {
     text: &'p mut Text<'a>,
-    store: &'p mut Store,
+    store: &'p mut Store<'b>,
     selection: &'p Selection,
     frames: Vec<Frame>,
 }
 
-pub fn read(text: &mut Text<'_>, store: &mut Store, selection: &Selection) -> Result<(), Fail> {
+pub fn read(text: &mut Text<'_>, store: &mut Store<'_>, selection: &Selection) -> Result<(), Fail> {
     let mut parser = Parser {
         text,
         store,
@@ -104,7 +113,8 @@ pub fn read(text: &mut Text<'_>, store: &mut Store, selection: &Selection) -> Re
         frames: Vec::new(),
     };
     let result = parser.run();
-    parser.store.note();
+    let frames = std::mem::take(&mut parser.frames);
+    parser.store.budget().free(frames);
     result
 }
 
@@ -115,7 +125,7 @@ fn position(at: usize) -> Result<u32, Fail> {
         .ok_or(Fail::Internal)
 }
 
-impl Parser<'_, '_> {
+impl Parser<'_, '_, '_> {
     fn run(&mut self) -> Result<(), Fail> {
         self.value(ValueMode::Node(0))?;
         while let Some(frame) = self.frames.last() {
@@ -216,20 +226,20 @@ impl Parser<'_, '_> {
                 && let Some(h) = high.take()
             {
                 let scalar = 0x10000 + ((h - 0xD800) << 10) + (unit - 0xDC00);
-                self.store.push_char(scalar);
+                self.store.push_char(scalar)?;
                 continue;
             }
             if let Some(h) = high.take() {
-                self.store.push_char(h);
+                self.store.push_char(h)?;
             }
             if (0xD800..=0xDBFF).contains(&unit) {
                 high = Some(unit);
             } else {
-                self.store.push_char(unit);
+                self.store.push_char(unit)?;
             }
         }
         if let Some(h) = high {
-            self.store.push_char(h);
+            self.store.push_char(h)?;
         }
         Ok(())
     }
@@ -241,7 +251,7 @@ impl Parser<'_, '_> {
             }
             self.text.next()?;
             if keep {
-                self.store.push_char(c);
+                self.store.push_char(c)?;
             }
         }
         Ok(())
@@ -249,7 +259,7 @@ impl Parser<'_, '_> {
 
     fn value(&mut self, mode: ValueMode) -> Result<(), Fail> {
         if mode == ValueMode::Absent {
-            self.store.push(ABSENT);
+            self.store.push(ABSENT)?;
             return self.value(ValueMode::Skip);
         }
         let token = self.peek_token()?;
@@ -257,7 +267,7 @@ impl Parser<'_, '_> {
             Tok::Str | Tok::Other => {
                 let keep = mode != ValueMode::Skip;
                 if keep {
-                    self.store.push(if token == Tok::Str { STR } else { LIT });
+                    self.store.push(if token == Tok::Str { STR } else { LIT })?;
                 }
                 if token == Tok::Str {
                     self.text.next()?;
@@ -266,7 +276,7 @@ impl Parser<'_, '_> {
                     self.literal(keep)?;
                 }
                 if keep {
-                    self.store.push(END);
+                    self.store.push(END)?;
                 }
                 Ok(())
             }
@@ -289,7 +299,7 @@ impl Parser<'_, '_> {
                         } else if !obj && node.first.is_some() {
                             Mode::First(n)
                         } else {
-                            self.store.push(MISMATCH);
+                            self.store.push(MISMATCH)?;
                             Mode::Skip
                         }
                     }
@@ -298,14 +308,18 @@ impl Parser<'_, '_> {
                 let mut index = None;
                 if frame_mode != Mode::Skip {
                     position(start)?;
-                    self.store.push(if obj { OBJ } else { ARR });
-                    self.store.push_u32(0);
+                    self.store.push(if obj { OBJ } else { ARR })?;
+                    self.store.push_u32(0)?;
                     if obj {
                         index = Some(KeyIndex::new());
                     }
                 }
                 if self.peek_token()? == Tok::Comma {
                     return Err(Fail::Malformed);
+                }
+                if self.frames.len() == self.frames.capacity() {
+                    let more = self.frames.capacity().max(8);
+                    self.store.budget().reserve_exact(&mut self.frames, more)?;
                 }
                 self.frames.push(Frame {
                     obj,
@@ -328,7 +342,7 @@ impl Parser<'_, '_> {
             self.store.set_u32(frame.start + 1, end);
         }
         if let Some(index) = frame.index {
-            self.store.index_freed(index.bytes());
+            self.store.free_index(index);
         }
         Ok(())
     }
@@ -372,9 +386,9 @@ impl Parser<'_, '_> {
         }
         let entry = self.store.len();
         position(entry)?;
-        self.store.push_u32(LIVE);
+        self.store.push_u32(LIVE)?;
         self.string(true)?;
-        self.store.push(END);
+        self.store.push(END)?;
         self.colon()?;
         let child = match mode {
             Mode::Sel(n) => {
@@ -417,10 +431,11 @@ impl Parser<'_, '_> {
         if let Some(frame) = self.frames.last_mut() {
             frame.index = Some(index);
         }
+        let head = head?;
         if let Some(head) = head {
             self.store.truncate(entry);
-            self.store.push_u32(DEAD);
-            self.store.push(END);
+            self.store.push_u32(DEAD)?;
+            self.store.push(END)?;
             let value = position(self.store.len())?;
             self.store.set_u32(head, value);
         }

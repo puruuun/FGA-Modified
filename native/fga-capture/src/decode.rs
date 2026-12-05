@@ -1,3 +1,4 @@
+use crate::budget::{Budget, OutOfMemory};
 use crate::inflate::Inflater;
 use crate::{MAX_DECODED, Refusal};
 
@@ -7,6 +8,7 @@ const INPUT_BUFFER: usize = 8192;
 pub enum ErrorKind {
     Corrupt,
     TooLarge,
+    OutOfMemory,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,10 +25,18 @@ impl DecodeError {
         }
     }
 
+    pub fn out_of_memory(step: usize) -> DecodeError {
+        DecodeError {
+            step,
+            kind: ErrorKind::OutOfMemory,
+        }
+    }
+
     pub fn refusal(self) -> Refusal {
         match self.kind {
             ErrorKind::Corrupt => Refusal::DecompressionFailed,
             ErrorKind::TooLarge => Refusal::DecodedTooLarge,
+            ErrorKind::OutOfMemory => Refusal::OutOfMemory,
         }
     }
 }
@@ -35,9 +45,17 @@ pub trait Source {
     fn read(&mut self, out: &mut [u8]) -> Result<usize, DecodeError>;
 }
 
-pub fn drain(source: &mut dyn Source) -> Result<(), DecodeError> {
-    let mut scratch = [0u8; 4096];
-    while source.read(&mut scratch)? != 0 {}
+pub fn drain(source: &mut dyn Source, budget: &Budget, step: usize) -> Result<(), DecodeError> {
+    let mut scratch = budget
+        .filled(INPUT_BUFFER, 0u8)
+        .map_err(|OutOfMemory| DecodeError::out_of_memory(step))?;
+    let result = drain_into(source, &mut scratch);
+    budget.free(scratch);
+    result
+}
+
+fn drain_into(source: &mut dyn Source, scratch: &mut [u8]) -> Result<(), DecodeError> {
+    while source.read(scratch)? != 0 {}
     Ok(())
 }
 
@@ -65,6 +83,8 @@ impl Source for SliceSource<'_> {
 
 pub struct Input<'a> {
     lower: Box<dyn Source + 'a>,
+    budget: &'a Budget,
+    step: usize,
     buf: Vec<u8>,
     pos: usize,
     len: usize,
@@ -74,9 +94,11 @@ pub struct Input<'a> {
 }
 
 impl<'a> Input<'a> {
-    fn new(lower: Box<dyn Source + 'a>) -> Input<'a> {
+    fn new(lower: Box<dyn Source + 'a>, budget: &'a Budget, step: usize) -> Input<'a> {
         Input {
             lower,
+            budget,
+            step,
             buf: Vec::new(),
             pos: 0,
             len: 0,
@@ -91,9 +113,7 @@ impl<'a> Input<'a> {
             if self.eof {
                 return Ok(None);
             }
-            if self.buf.is_empty() {
-                self.buf = vec![0; INPUT_BUFFER];
-            }
+            self.ensure_buffer()?;
             let n = self.lower.read(&mut self.buf)?;
             self.pos = 0;
             self.len = n;
@@ -105,6 +125,16 @@ impl<'a> Input<'a> {
         let byte = self.buf.get(self.pos).copied();
         self.pos += 1;
         Ok(byte)
+    }
+
+    fn ensure_buffer(&mut self) -> Result<(), DecodeError> {
+        if self.buf.is_empty() {
+            self.buf = self
+                .budget
+                .filled(INPUT_BUFFER, 0u8)
+                .map_err(|OutOfMemory| DecodeError::out_of_memory(self.step))?;
+        }
+        Ok(())
     }
 
     pub fn fill(&mut self, want: u32) -> Result<u32, DecodeError> {
@@ -148,7 +178,8 @@ impl<'a> Input<'a> {
         self.nbits = 0;
         self.pos = self.len;
         if !self.eof {
-            drain(self.lower.as_mut())?;
+            self.ensure_buffer()?;
+            drain_into(self.lower.as_mut(), &mut self.buf)?;
             self.eof = true;
         }
         Ok(())
@@ -187,9 +218,14 @@ pub struct Layer<'a> {
 }
 
 impl<'a> Layer<'a> {
-    pub fn new(lower: Box<dyn Source + 'a>, step: usize, wrap: Wrap) -> Layer<'a> {
+    pub fn new(
+        lower: Box<dyn Source + 'a>,
+        step: usize,
+        wrap: Wrap,
+        budget: &'a Budget,
+    ) -> Layer<'a> {
         Layer {
-            input: Input::new(lower),
+            input: Input::new(lower, budget, step),
             step,
             wrap,
             state: State::Start,
@@ -349,10 +385,13 @@ impl<'a> Layer<'a> {
                 State::Start => self.start()?,
                 State::End => return Ok(0),
                 State::Member => {
-                    let step = self.step;
-                    let inflater = self
-                        .inflater
-                        .get_or_insert_with(|| Box::new(Inflater::new(step)));
+                    if self.inflater.is_none() {
+                        let inflater = Inflater::new(self.step, self.input.budget)?;
+                        self.inflater = Some(Box::new(inflater));
+                    }
+                    let Some(inflater) = self.inflater.as_mut() else {
+                        return Err(self.corrupt());
+                    };
                     let n = inflater.read(&mut self.input, out)?;
                     if n > 0 {
                         let done = out.get(..n).unwrap_or_default();
@@ -397,7 +436,7 @@ impl Source for Layer<'_> {
             Ok(n) => Ok(n),
             Err(error) => {
                 self.state = State::End;
-                if error.step == self.step {
+                if error.step == self.step && error.kind != ErrorKind::OutOfMemory {
                     self.input.drain()?;
                 }
                 Err(error)

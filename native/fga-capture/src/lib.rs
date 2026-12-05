@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::indexing_slicing)]
 
+mod budget;
 mod decode;
 mod inflate;
 mod json;
@@ -15,6 +16,7 @@ pub use view::VIEW_TABLE;
 pub const MAX_DECODED: usize = 32 * 1024 * 1024;
 pub const MAX_OUTPUT: usize = 64 * 1024 * 1024;
 pub const MAX_NESTING: usize = 400;
+pub const MAX_STEPS: usize = 16;
 pub const SCHEMA: u32 = 2;
 pub const DEFAULT_READ_SIZE: usize = 8192;
 
@@ -29,6 +31,8 @@ pub enum Refusal {
     MalformedJson,
     NotAnObject,
     Internal,
+    TooManyEncodings,
+    OutOfMemory,
 }
 
 impl Refusal {
@@ -43,6 +47,8 @@ impl Refusal {
             Refusal::MalformedJson => 7,
             Refusal::NotAnObject => 8,
             Refusal::Internal => 9,
+            Refusal::TooManyEncodings => 10,
+            Refusal::OutOfMemory => 11,
         }
     }
 }
@@ -62,20 +68,46 @@ pub fn parse(
     parse_detailed(path, payload, content_encoding, DEFAULT_READ_SIZE).result
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Options {
+    pub read_size: usize,
+    pub held_limit: usize,
+}
+
+impl Default for Options {
+    fn default() -> Options {
+        Options {
+            read_size: DEFAULT_READ_SIZE,
+            held_limit: usize::MAX,
+        }
+    }
+}
+
 pub fn parse_detailed(
     path: &str,
     payload: &[u8],
     content_encoding: Option<&str>,
     read_size: usize,
 ) -> Parsed {
+    let options = Options {
+        read_size,
+        ..Options::default()
+    };
+    parse_with(path, payload, content_encoding, options)
+}
+
+pub fn parse_with(
+    path: &str,
+    payload: &[u8],
+    content_encoding: Option<&str>,
+    options: Options,
+) -> Parsed {
     let mut stats = Stats::default();
-    let result = run(
-        path,
-        payload,
-        content_encoding,
-        read_size.max(1),
-        &mut stats,
-    );
+    let options = Options {
+        read_size: options.read_size.max(1),
+        ..options
+    };
+    let result = run(path, payload, content_encoding, options, &mut stats);
     Parsed {
         result,
         decoded_bytes: stats.decoded,
@@ -98,22 +130,31 @@ fn run(
     path: &str,
     payload: &[u8],
     content_encoding: Option<&str>,
-    read_size: usize,
+    options: Options,
     stats: &mut Stats,
 ) -> Result<Vec<u8>, Refusal> {
     if path == "login/top" || path == "friend/top" {
         return Err(Refusal::NotYet);
     }
     let plan = plan::Plan::new(content_encoding);
+    if plan.too_many {
+        return Err(Refusal::TooManyEncodings);
+    }
     if plan.identity_first && payload.len() > MAX_DECODED {
         return Err(Refusal::DecodedTooLarge);
     }
     let selection = view::Selection::for_path(path);
     let mut raw = vec![false; plan.steps.len()];
     loop {
-        match attempt(&plan, &raw, payload, &selection, read_size, stats) {
+        let budget = budget::Budget::new(options.held_limit);
+        let result = attempt(&plan, &raw, payload, &selection, options, &budget, stats);
+        stats.held_peak = stats.held_peak.max(budget.peak());
+        match result {
             Ok(out) => return Ok(out),
             Err(Failure::Refused(refusal)) => return Err(refusal),
+            Err(Failure::Decode(error)) if error.kind == decode::ErrorKind::OutOfMemory => {
+                return Err(Refusal::OutOfMemory);
+            }
             Err(Failure::Decode(error)) => {
                 let retry = plan.steps.get(error.step) == Some(&plan::Step::Deflate);
                 match raw.get_mut(error.step) {
@@ -125,15 +166,16 @@ fn run(
     }
 }
 
-fn attempt(
+fn attempt<'a>(
     plan: &plan::Plan,
     raw: &[bool],
-    payload: &[u8],
+    payload: &'a [u8],
     selection: &view::Selection,
-    read_size: usize,
+    options: Options,
+    budget: &'a budget::Budget,
     stats: &mut Stats,
 ) -> Result<Vec<u8>, Failure> {
-    let mut chain: Box<dyn decode::Source + '_> = Box::new(decode::SliceSource::new(payload));
+    let mut chain: Box<dyn decode::Source + 'a> = Box::new(decode::SliceSource::new(payload));
     for (index, step) in plan.steps.iter().enumerate() {
         let wrap = match step {
             plan::Step::Gzip => decode::Wrap::Gzip,
@@ -146,26 +188,25 @@ fn attempt(
                 }
             }
         };
-        chain = Box::new(decode::Layer::new(chain, index, wrap));
+        chain = Box::new(decode::Layer::new(chain, index, wrap, budget));
     }
     if plan.unsupported {
-        decode::drain(chain.as_mut()).map_err(Failure::Decode)?;
+        decode::drain(chain.as_mut(), budget, plan.steps.len()).map_err(Failure::Decode)?;
         return Err(Failure::Refused(Refusal::UnsupportedEncoding));
     }
-    let mut text = text::Text::new(chain, read_size);
-    let mut store = store::Store::new();
+    let mut text = text::Text::new(chain, options.read_size, budget)
+        .map_err(|_| Failure::Refused(Refusal::OutOfMemory))?;
+    let mut store = store::Store::new(budget);
     let read = json::read(&mut text, &mut store, selection);
     stats.decoded = text.consumed();
-    stats.held_peak = store.held();
     match read {
         Ok(()) => {}
         Err(json::Fail::Decode(error)) => return Err(Failure::Decode(error)),
+        Err(json::Fail::OutOfMemory) => return Err(Failure::Refused(Refusal::OutOfMemory)),
         Err(other) => {
             text.drain().map_err(Failure::Decode)?;
             return Err(Failure::Refused(other.refusal()));
         }
     }
-    let out = write::output(&store, selection).map_err(Failure::Refused)?;
-    stats.held_peak = store.held().saturating_add(out.capacity());
-    Ok(out)
+    write::output(&store, selection).map_err(Failure::Refused)
 }

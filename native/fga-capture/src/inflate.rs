@@ -1,3 +1,4 @@
+use crate::budget::{Budget, OutOfMemory};
 use crate::decode::{DecodeError, Input};
 
 const WINDOW: usize = 32768;
@@ -35,12 +36,12 @@ struct Huffman {
 }
 
 impl Huffman {
-    fn empty() -> Huffman {
-        Huffman {
+    fn empty(budget: &Budget) -> Result<Huffman, OutOfMemory> {
+        Ok(Huffman {
             counts: [0; 16],
             symbols: [0; 288],
-            fast: vec![0; 1 << FAST_BITS],
-        }
+            fast: budget.filled(1 << FAST_BITS, 0u16)?,
+        })
     }
 
     fn build(&mut self, lengths: &[u8], kind: Kind) -> bool {
@@ -169,18 +170,19 @@ pub struct Inflater {
 }
 
 impl Inflater {
-    pub fn new(step: usize) -> Inflater {
-        Inflater {
+    pub fn new(step: usize, budget: &Budget) -> Result<Inflater, DecodeError> {
+        let oom = |OutOfMemory| DecodeError::out_of_memory(step);
+        Ok(Inflater {
             step,
             state: State::Block,
             last: false,
-            window: vec![0; WINDOW],
+            window: budget.filled(WINDOW, 0u8).map_err(oom)?,
             wpos: 0,
             total: 0,
-            lit: Huffman::empty(),
-            dist: Huffman::empty(),
-            codes: Huffman::empty(),
-        }
+            lit: Huffman::empty(budget).map_err(oom)?,
+            dist: Huffman::empty(budget).map_err(oom)?,
+            codes: Huffman::empty(budget).map_err(oom)?,
+        })
     }
 
     pub fn reset(&mut self) {
