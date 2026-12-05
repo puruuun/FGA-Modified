@@ -386,6 +386,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fga-capture"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+]
+
+[[package]]
 name = "fga-ffi"
 version = "0.1.0"
 dependencies = [

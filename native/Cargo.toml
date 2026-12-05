@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["fga-ffi", "fga-sensing"]
+members = ["fga-capture", "fga-ffi", "fga-sensing"]
 
 [workspace.package]
 edition = "2024"
