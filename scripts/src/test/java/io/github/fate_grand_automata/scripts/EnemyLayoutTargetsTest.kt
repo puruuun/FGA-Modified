@@ -52,7 +52,6 @@ class EnemyLayoutTargetsTest {
             "tB" to EnemyTarget.RaidMiddle, "tC" to EnemyTarget.RaidRight,
             "tD" to EnemyTarget.RaidLowerLeft, "tE" to EnemyTarget.RaidLowerMiddle,
             "tF" to EnemyTarget.RaidLowerRight,
-            // Beta-only two digit aliases
             "t10" to EnemyTarget.RaidLeft, "t11" to EnemyTarget.RaidMiddle, "t12" to EnemyTarget.RaidRight
         )
         for ((code, target) in expected) {
@@ -94,7 +93,6 @@ class EnemyLayoutTargetsTest {
     }
 
     @Test fun `t13 and t15 keep their old meaning`() {
-        // t1 followed by the next action; '3' is not an action, so t13 is still a parse error.
         val error = assertFailsWith<AutoBattle.BattleExitException> { parse("t13") }
         assertIs<AutoBattle.ExitReason.SkillCommandParseError>(error.reason)
         val actions = parse("t15")

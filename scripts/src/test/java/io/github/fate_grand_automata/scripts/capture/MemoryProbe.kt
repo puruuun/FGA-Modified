@@ -3,10 +3,7 @@ package io.github.fate_grand_automata.scripts.capture
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
-/**
- * Runs in a child JVM with a small max heap (issue 258). args: mode (new|old), size in MB, what (login|resident).
- * Prints OK <peak MB> or RESIDENT <MB>, or dies with an OutOfMemoryError. The peak is sampled, so it is a lower bound.
- */
+// #258
 object MemoryProbe {
     @Volatile private var peak = 0L
 
@@ -27,7 +24,6 @@ object MemoryProbe {
         return peak
     }
 
-    /** Heap held by one parsed state after a full GC, as the resident cost of an account. */
     private fun resident(mode: String, text: String): Long {
         System.gc(); System.gc()
         val before = used()

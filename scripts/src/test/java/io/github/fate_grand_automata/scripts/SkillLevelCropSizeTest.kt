@@ -14,18 +14,12 @@ import io.github.lib_automata.Region
 import io.github.lib_automata.Size
 import kotlin.test.Test
 
-/**
- * The skill level engine refuses a crop outside the sizes listed in
- * native/fga-sensing/src/readers/skill_level/crop-size.txt (its Rust test reads the same file), so
- * every region [SkillLevelLocations] cuts for a [SkillLevelCrop] must be that size at 720p, on 16:9, wide and
- * letterboxed 16:10 screens.
- */
+// native/fga-sensing/src/readers/skill_level/crop-size.txt
 class SkillLevelCropSizeTest {
     private fun table(): Map<String, List<Int>> = RepoFiles.skillCropSize.readLines()
         .filter { it.isNotBlank() && !it.startsWith("#") }
         .associate { line -> line.trim().split(' ').let { it[0] to it.drop(1).map(String::toInt) } }
 
-    /** The script area [io.github.fate_grand_automata.scripts.locations.ScriptAreaTransforms] derives from a screen. */
     private fun scriptAreaOf(screen: Size): Size {
         val manager = FgoGameAreaManager(screen) { Location() }
         return manager.gameArea.size * (1 / RealScale(manager).scriptToScreen)

@@ -28,12 +28,6 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 
-/**
- * Answers only what the Rust gift box count engine can answer: a queue of counts 1..999 with their text, reader
- * refusals with a reason, or an engine error. As in `RustSupportScoreEngine`, a crop without gray pixels
- * ([cropError]) is an engine error for that crop only and the engine stays usable; any other engine error (an
- * error reply, a malformed reply, a library throw) ends it for the rest of the run.
- */
 internal class FakeGiftEngine(answers: List<EngineGiftCount> = emptyList(), private var why: String? = null) : GiftCountEngine {
     private val queue = ArrayDeque(answers)
     var reads = 0
@@ -52,18 +46,11 @@ internal class FakeGiftEngine(answers: List<EngineGiftCount> = emptyList(), priv
     }
 
     companion object {
-        /** The detail `RustSupportScoreEngine` gives a crop without gray pixels. */
         const val NOT_GRAY = "the gift box count crop is not a grayscale image"
 
         fun count(value: Int) =
             EngineGiftCount(EngineGiftField.Count(value), "x$value", 0.99f, 0.99f, 900.microseconds, 800.microseconds)
 
-        /**
-         * What the reader sends for a refusal (`gift_wire.rs`): `CropSize` comes without a model run, so it has no
-         * confidence at all (NaN on the wire); an empty text has the text confidence 0.0; the digits' confidences
-         * (weakest, and among the digit classes) come only when the text parses as a sign and digits, which is what
-         * `LowConfidence`, `Range` and `Truncated` are decided on; `Format` and `Blank` have none.
-         */
         fun refused(reason: EngineGiftUnknownReason, text: String): EngineGiftCount {
             val parsed = reason in listOf(
                 EngineGiftUnknownReason.LowConfidence, EngineGiftUnknownReason.Range, EngineGiftUnknownReason.Truncated,
@@ -85,7 +72,6 @@ internal class FakeGiftEngine(answers: List<EngineGiftCount> = emptyList(), priv
 
         fun cropError() = EngineGiftCount.unknown(EngineGiftUnknownReason.EngineError, NOT_GRAY)
 
-        /** What the reader can refuse with, each with a text it can come with. */
         val REFUSALS = listOf(
             refused(EngineGiftUnknownReason.Blank, ""),
             refused(EngineGiftUnknownReason.LowConfidence, "x16"),
@@ -95,7 +81,6 @@ internal class FakeGiftEngine(answers: List<EngineGiftCount> = emptyList(), priv
             refused(EngineGiftUnknownReason.Truncated, "x1"),
         )
 
-        /** The run-ending errors: an error reply of the library, a reply the wire refuses, a throw of the library. */
         val RUN_ENDING_ERRORS = listOf(
             engineError("panic: boom"),
             engineError("malformed engine reply: magic 0"),
@@ -105,11 +90,7 @@ internal class FakeGiftEngine(answers: List<EngineGiftCount> = emptyList(), priv
 }
 
 
-/**
- * The gift box count read by the engine alone (issue #811 step 3b): its count, or unknown with its reason, and the
- * script's hand-over: a gold ember card whose count is unknown is skipped and logged, never collected on a guess.
- * No OCR: the api's text read fails the test if it is called.
- */
+// #811
 class GiftCountEngineOnlyTest {
     private class Recorder : IReaderDiagnostics {
         override val enabled = true
@@ -243,8 +224,6 @@ class GiftCountEngineOnlyTest {
         assertFailsWith<OutOfMemoryError> { f.reader(throwing).read(f.region) }
         verify(exactly = 1) { f.engineCrop.close() }
     }
-
-    // The script's hand-over: AutoGiftBox gives each gold ember count crop to the engine.
 
     private class Script(val engine: FakeGiftEngine, server: GameServer = GameServer.Kr) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)

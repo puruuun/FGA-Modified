@@ -30,7 +30,6 @@ class WidgetLaunchRequestsTest {
         assertFalse(intent.hasExtra(WidgetIntents.EXTRA_WIDGET_START))
         assertEquals(true, requests.takeStart())
         assertFalse(requests.takeStart())
-        // Delivering the same (stripped) intent again requests nothing.
         requests.consume(intent)
         assertFalse(requests.takeStart())
     }
@@ -75,7 +74,7 @@ class WidgetLaunchRequestsTest {
         var tick by mutableIntStateOf(0)
         requests.requestStart()
         compose.setContent {
-            tick // forces recompositions
+            tick
             WidgetStartEffect(requests, serviceStarted = { false }) { toggles++ }
         }
         compose.waitForIdle()
@@ -86,7 +85,6 @@ class WidgetLaunchRequestsTest {
     }
 
     @Test fun aScreenRecreatedWithTheSameRequestsDoesNotToggleAgain() {
-        // Rotation keeps the view model, so the recreated screen sees the same, already consumed, requests.
         val requests = WidgetLaunchRequests()
         var toggles = 0
         var generation by mutableIntStateOf(0)

@@ -11,7 +11,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.junit.Assert.*
 
-/** Exercises real tracker/service hooks; no VPN, devices, networking or game operations. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class CaptureOutsideHooksTest {
@@ -64,7 +63,7 @@ class CaptureOutsideHooksTest {
         val next = CaptureTracker.openOutsideEntries.value.single()
         assertNotEquals(id, next.id)
         assertEquals(-1L, next.period.total.items[100])
-        CaptureTracker.deleteOutsideEntry(id) // A stale dialog cannot delete the new period.
+        CaptureTracker.deleteOutsideEntry(id)
         assertEquals(next.id, CaptureTracker.openOutsideEntries.value.single().id)
         CaptureTracker.clearOutsideEntries()
         CaptureTracker.setRunning(false)

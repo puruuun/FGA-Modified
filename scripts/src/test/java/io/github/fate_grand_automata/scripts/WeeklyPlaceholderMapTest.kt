@@ -6,12 +6,11 @@ import io.github.fate_grand_automata.scripts.weekly.WarMap
 import kotlin.math.abs
 import kotlin.test.*
 
-/** Design 0009 D-31: Shin (war 303) has no Atlas map picture; its spots are placed from the display-map geometry. */
+// docs/design/0009-weekly-mission-route.md
 class WeeklyPlaceholderMapTest {
     private val shin = WarMap(30301, "", 2048, 1440)
     private val geometry = assertNotNull(PlaceholderMap.geometry(shin, 1280, 720))
 
-    /** Spot icons as owner frame 30 (beta.8, map at the top border) shows them, 720p, within the few pixels an icon centre can be read to. */
     private val frame30 = mapOf(
         "咸陽" to (736.0 to 341.0 to (460.0 to 212.0)),
         "大坪峪" to (515.0 to 587.0 to (322.0 to 362.0)),
@@ -40,11 +39,11 @@ class WeeklyPlaceholderMapTest {
     @Test fun `a spot behind the gift box at the top border is placed on the bottom border instead`() {
         val top = assertNotNull(geometry.target(736.0, 341.0))
         assertEquals(PlaceholderMap.Edge.Top, top.edge)
-        val cold = assertNotNull(geometry.target(953.0, 1047.0)) // top border: (596, 654) lies in the gift box zone
+        val cold = assertNotNull(geometry.target(953.0, 1047.0))
         assertEquals(PlaceholderMap.Edge.Bottom, cold.edge)
         assertTrue(MapView.isTappable(cold.point.x, cold.point.y, 1280, 720))
         assertEquals(953.0 * 0.625, cold.point.x, 0.001)
-        // Issue #91: the spot point plans the placement as in beta.4; the final tap (resolveTap) then goes to the icon centre.
+        // #91
         assertEquals("spot", cold.plan)
         assertEquals(1047.0 * 0.625 - 180, cold.point.y, 0.001)
         val iconY = (1047.0 - MapView.ICON_OFFSET_MAP) * 0.625 - 180

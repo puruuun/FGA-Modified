@@ -68,8 +68,6 @@ class SkillLevelPanelReaderTest {
         val own = PanelOutlineMatcher(pixels, w * 5, h * 10, ownSlot = true)
         assertEquals(6, own.read(patch(61), w, h, 1).level)
         assertNull(own.read(patch(61), w, h, 0).level)
-        // One frame can contribute multiple slots and levels, and duplicate frames can contribute
-        // additional cells: the exclusion is a set of all their atlas cells, not a target-slot filter.
         val excluded = PanelOutlineMatcher(pixels, w * 5, h * 10, true, setOf(25, 26, 27, 28, 29, 31))
         assertNull(excluded.read(patch(61), w, h, 1).level)
         assertNull(excluded.read(patch(62), w, h, 2).level)

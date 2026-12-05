@@ -19,10 +19,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Before/after set for the card priority row restyle (#611). Images land in
- * `build/outputs/roborazzi/cardpriority611/`. Recorded by `:app:recordRoborazziCi`, never part of the CI run.
- */
+// #611
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -68,7 +65,7 @@ class CardPriority611ScreenshotTest(private val dark: Boolean) {
     @Test fun threeWaves360() = shot(3, 360)
     @Test fun threeWaves1280() = shot(3, 1280)
     @Test fun fiveWaves360() = shot(5, 360)
-    // #721: Chain Priority is shown, so the plain shots above carry the off switch; these have it on.
+    // #721
     @Test fun chainPriority360() = shot(2, 360, chainOn = true, name = "ChainPriority")
     @Test fun chainPriority1280() = shot(2, 1280, chainOn = true, name = "ChainPriority")
     @Test fun chainPriority360Ja() = shot(2, 360, chainOn = true, name = "ChainPriorityJa", locale = "ja")

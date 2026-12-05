@@ -17,13 +17,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Renders the battle config screen at 360/600/840/1280/1600 dp in English and Korean, plus the dark
- * theme in English. Real prefs classes over Robolectric's in-memory SharedPreferences stand in for
- * user data. Images land in `build/outputs/roborazzi/adaptive/`, named
- * `battle_config_<W>x<H>dp[_ko][_dark].png`. Recorded by `:app:recordRoborazziCi`, never part of
- * the CI run.
- */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -70,7 +63,7 @@ class AdaptiveLayoutScreenshotTest(
 
     @Test
     fun battleConfigDark() {
-        if (locale != null) return // dark mode is covered in English only
+        if (locale != null) return
 
         shoot("adaptive_battle_config_dark", dark = true)
     }
@@ -85,7 +78,6 @@ class AdaptiveLayoutScreenshotTest(
     }
 }
 
-/** Records the capped screens at 1600 dp, in English and Korean, for planner review. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])

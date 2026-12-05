@@ -6,16 +6,7 @@ import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.modules.NpCardTypeReader
 import org.json.JSONObject
 
-/**
- * NP card type in the Servant details dialog and the banner's remaining-turns digit (#654), read by the same
- * reader as the battle. A case with "turns" is a banner over the NP art: no type, and that digit.
- *
- * The banner digit is read by the engine alone (issue #811 step 3b), on the engine the providers give
- * ([NpTurnsEngineCase]). Every card type case reads the banner crop with it: a banner's turns must come out right, a
- * crop without a banner must get no number, and `engineRequired` makes the engine's own answer of the banner's turns
- * required. Without the engine in the build a "turns" case reports itself skipped with [NpTurnsEngineCase.NOT_IN_BUILD]
- * (`run.py --native` turns that into a failure); the type itself is a template match and is checked on every build.
- */
+// #654, #811
 internal fun FixtureApi.verifyNpType(): JSONObject =
     if (case.optString("kind") == "portrait") verifyNpPortraits() else verifyNpCardType()
 
@@ -54,7 +45,6 @@ private fun FixtureApi.verifyNpCardType(): JSONObject = useSameSnapIn {
                 }
             }
         }
-        // The mismatch is a problem, not a throw here, so finish() still closes the engine and reports it.
         val problems = listOfNotNull(mismatch) +
             engineCase.finish(expectedTurns, case.optBoolean("engineRequired"), engineReport)
         check(problems.isEmpty()) { "npType engine: ${problems.joinToString()} | $engineReport" }
@@ -64,11 +54,7 @@ private fun FixtureApi.verifyNpCardType(): JSONObject = useSameSnapIn {
     result
 }
 
-/**
- * Spam NP detection (#654): each face card, cut from a details-window capture where the battle cuts it, against
- * the portraits of the three NP cards on a card screen. Its own NP must reach the similarity and the others not.
- * Every score is reported, own and others, also when the case fails.
- */
+// #654
 private fun FixtureApi.verifyNpPortraits(): JSONObject = useSameSnapIn {
     val reader = NpCardTypeReader(this)
     val similarity = case.getDouble("similarity")

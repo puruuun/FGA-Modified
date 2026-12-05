@@ -29,7 +29,6 @@ import java.io.OutputStream
 import java.util.Calendar
 import java.util.GregorianCalendar
 
-/** In-memory capture folder whose failures can be switched on one by one. */
 private class FakeFolder : CaptureFolder {
     override val label = "FGA/capture"
     val files = linkedMapOf<String, ByteArray>()
@@ -76,8 +75,6 @@ class CaptureFolderExportTest {
         listOf("leaf.p12", "ca.cer", "leaf.p12.tmp", "ca.cer.tmp", "leaf.p12.bak", "ca.cer.bak").forEach { File(CertStore.directory(context), it).delete() }
     }
 
-    // ---- layers of the save ----
-
     @Test fun fixedNameIsReplacedSoTwoExportsLeaveOneFile() {
         val folder = FakeFolder()
         val first = CaptureFileSaver.save(folder, "a.crt", "a-1.crt", "x/y", byteArrayOf(1))
@@ -94,7 +91,6 @@ class CaptureFolderExportTest {
             val dir = DocumentFile.fromFile(root)
             val folder = DocumentCaptureFolder(dir, { FileOutputStream(File(it.uri.path!!)) }, "FGA")
             val der = byteArrayOf(9, 8, 7)
-            // Raw file documents append an extension for a known MIME type, so use an unmapped one here.
             val a = CaptureFileSaver.save(folder, "fga-capture-ca.crt", "fga-capture-ca-1.crt", "x/y", der)
             val b = CaptureFileSaver.save(folder, "fga-capture-ca.crt", "fga-capture-ca-1.crt", "x/y", der)
             assertTrue(a is SaveOutcome.Saved && b is SaveOutcome.Saved)
@@ -145,7 +141,6 @@ class CaptureFolderExportTest {
 
     @Test fun unsetOrUnusableFolderOpensTheSaveDialog() {
         assertTrue(CertStore.save(null, byteArrayOf(1), now) is SaveOutcome.NeedsDialog)
-        // No folder was picked in onboarding in a fresh test app.
         assertNull(CaptureFolders.open(context))
         assertNull(CaptureFolders.open(context, null))
     }
@@ -153,8 +148,6 @@ class CaptureFolderExportTest {
     @Test fun timestampedKeepsExtension() {
         assertEquals("fga-capture-ca-20261111-0234.crt", CaptureFileSaver.timestamped("fga-capture-ca.crt", now))
     }
-
-    // ---- certificate lifecycle ----
 
     @Test fun reExportKeepsTheSameCaBytes() {
         clear()
@@ -186,7 +179,6 @@ class CaptureFolderExportTest {
         assertNotNull(pending)
         assertArrayEquals(ca, CertStore.caBytes(context))
         assertArrayEquals(leafBytes, leaf().readBytes())
-        // Cancelling the dialog simply drops the pending pair; saving it commits the new pair.
         CertStore.commit(context, pending)
         assertFalse(ca.contentEquals(CertStore.caBytes(context)))
         assertArrayEquals(pending.caDer, CertStore.caBytes(context))
@@ -201,8 +193,6 @@ class CaptureFolderExportTest {
         assertArrayEquals(pending.caDer, folder.files["fga-capture-ca.crt"])
         assertTrue(CertStore.exists(context))
     }
-
-    // ---- Chaldea export ----
 
     @Test fun chaldeaExportLandsInCaptureFolderAndKeepsNewestPerAccount() {
         val folder = FakeFolder()
@@ -254,8 +244,6 @@ class CaptureFolderExportTest {
         assertTrue(ChaldeaExportStore.deleteAccount(context, "7002", folder))
         assertEquals(setOf("fga-capture-ca.crt", "chaldea-account-7003-20261111-0100.json"), folder.names().toSet())
     }
-
-    // ---- certificate section ----
 
     private fun content(state: GainsTrackerUiState, onNew: () -> Unit, onExport: () -> Unit) = compose.setContent {
         FGATheme {

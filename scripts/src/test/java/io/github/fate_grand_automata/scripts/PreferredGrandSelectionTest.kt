@@ -21,7 +21,6 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlin.test.Test
 
-/** Grand Servant with preferred CEs only (upstream v3088): the grand label decides, no servant is needed. */
 class PreferredGrandSelectionTest {
     private class Fixture(grandServant: Boolean, vararg grandRows: Boolean) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)

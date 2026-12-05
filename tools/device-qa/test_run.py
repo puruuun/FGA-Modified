@@ -1,4 +1,4 @@
-"""Checks the skipped-case rule of run.py's summary: `py -3 -m unittest tools/device-qa/test_run.py`."""
+# tools/device-qa/test_run.py
 
 import os
 import sys
@@ -219,7 +219,6 @@ class AdbRetryTest(unittest.TestCase):
 
 class RunSuitesTest(unittest.TestCase):
     def run_suites(self, outcomes):
-        """outcomes: suite -> True/False (summary written), or None (stops with an error before any summary)."""
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
 

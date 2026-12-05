@@ -10,12 +10,7 @@ import io.github.lib_automata.Region
 import io.mockk.mockk
 import kotlin.test.Test
 
-/**
- * The NP change turns engine refuses a crop outside the sizes listed in
- * native/fga-sensing/src/readers/np_turns/crop-size.txt (its Rust test reads the same file), so the region
- * [BattleScreenLocations.servantNpChangeTurnsRegion] cuts must be the listed size of its server at 720p, on 16:9
- * and wide screens.
- */
+// native/fga-sensing/src/readers/np_turns/crop-size.txt
 class NpTurnsCropSizeTest {
     private fun table(): Map<String, List<Int>> = RepoFiles.turnsCropSize.readLines()
         .filter { it.isNotBlank() && !it.startsWith("#") }

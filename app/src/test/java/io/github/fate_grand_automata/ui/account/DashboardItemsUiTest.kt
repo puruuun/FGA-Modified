@@ -94,7 +94,6 @@ class DashboardItemsUiTest {
         compose.onNodeWithTag("item-row:9999").assertDoesNotExist()
         group(InventoryGroup.Materials).assertExists()
         group(InventoryGroup.Gems).assertExists()
-        // Reopening starts with an empty field: the old query was dropped, not hidden.
         openSearch()
         assertEquals("", compose.onNodeWithTag("items-search").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         compose.onNodeWithTag("items-no-match").assertDoesNotExist()

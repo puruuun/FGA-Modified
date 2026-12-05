@@ -10,7 +10,6 @@ import io.github.fate_grand_automata.scripts.capture.BattleGains
 import io.github.fate_grand_automata.scripts.capture.GainedItem
 import io.github.fate_grand_automata.scripts.capture.RunGains
 
-/** Handwritten examples; no captured game/account data. Names verified against Atlas KR exports. */
 internal val gainsNamesFixture = GameNameMap(
     items = mapOf(6510L to "무간의 톱니바퀴", 6001L to "검의 휘석"),
     servants = mapOf(100100L to "알트리아 펜드래곤"),

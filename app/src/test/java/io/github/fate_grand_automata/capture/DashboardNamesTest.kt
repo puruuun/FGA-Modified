@@ -262,13 +262,11 @@ class DashboardNamesTest {
         assertEquals("kr1", File(directory, "basic_svt_details.hash").readText())
         assertEquals("jp1", File(directory, "jp_basic_svt_details.hash").readText())
 
-        // Same hashes 2 days later -> only /info is fetched, no list downloads.
         urls.clear()
         time += 2 * 86_400_000L
         GameNames(directory, downloader) { time }.dashboard(listOf(state), hasJpAccount = true)
         assertEquals(listOf(AtlasVersions.INFO_URL), urls)
 
-        // Hash changes after 1 hour -> refreshed.
         urls.clear()
         time += AtlasVersions.CHECK_INTERVAL_MS
         krHash = "kr2"
@@ -372,7 +370,6 @@ class DashboardNamesTest {
             "userGacha" to """[{"gachaId":1,"num":5}]""",
         )
 
-        // KR account fetches only KR summaries and never downloads JP exports.
         val gameNames = GameNames(directory, downloader) { time }
         val krFirst = gameNames.dashboard(listOf(state), hasJpAccount = false)
         assertEquals(1, urls.count { it.endsWith("/KR/nice_class_board.json") })
@@ -384,7 +381,6 @@ class DashboardNamesTest {
         assertEquals("kr1", File(directory, "nice_gacha_summary.hash").readText())
         assertFalse(File(directory, "jp_nice_class_board_summary.json").exists())
 
-        // Same instance reads summaries from disk when reloaded (not pinned in an in-memory cache).
         val editedBoard = File(directory, "nice_class_board_summary.json").readText().replace("KR 보드 kr1", "디스크 수정 보드")
         File(directory, "nice_class_board_summary.json").writeText(editedBoard)
         urls.clear()
@@ -393,7 +389,6 @@ class DashboardNamesTest {
         assertEquals(listOf(AtlasVersions.INFO_URL), urls)
         assertEquals("디스크 수정 보드", krFromDisk.classBoards[1]?.name)
 
-        // Opening JP account downloads JP summaries under jp_ prefixes; hash change refreshes after cooldown.
         urls.clear()
         val jpFirst = gameNames.dashboard(listOf(state), hasJpAccount = true)
         assertEquals(1, urls.count { it.endsWith("/JP/nice_class_board.json") })

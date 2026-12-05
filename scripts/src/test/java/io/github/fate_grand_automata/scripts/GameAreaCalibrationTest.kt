@@ -15,7 +15,6 @@ import java.io.OutputStream
 import kotlin.math.roundToInt
 import kotlin.test.*
 
-/** Native JVM OpenCV, with the same resize (INTER_CUBIC when enlarging, INTER_AREA otherwise) and TM_CCOEFF_NORMED as DroidCvPattern. */
 class GameAreaCalibrationTest {
     companion object { init { nu.pattern.OpenCV.loadLocally() } }
 

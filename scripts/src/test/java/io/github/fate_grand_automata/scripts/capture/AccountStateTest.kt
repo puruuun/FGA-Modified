@@ -126,9 +126,7 @@ class AccountStateTest {
         val loginWith = AccountState.reduce(null, "/login/top", login(tables.dropLast(1) + ",$rows}"), 5)!!
         for (state in listOfNotNull(replaced, updated, loginWith)) assertTrue(others.none { it in state.tables.keys })
         assertEquals("9", items(replaced)["100"])
-        // A response that only carries other players' rows changes nothing at all.
         assertSame(s, AccountState.reduce(s, "friend/top", obj("""{"cache":{"updated":{$rows}}}"""), 80))
-        // Deleting other players' rows is ignored the same way.
         assertSame(s, AccountState.reduce(s, "friend/top", obj("""{"cache":{"deleted":{$rows}}}"""), 90))
     }
 

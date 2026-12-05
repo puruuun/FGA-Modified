@@ -90,7 +90,6 @@ class CardSwapSettingAndUiTest {
 
         compose.onNode(swapSwitch, useUnmergedTree = true).assertIsOn()
         assertTrue(prefsCore.forBattleConfig("cfg_ui").cardSwapDetection.get())
-        // Shared across profiles: profile 0 sees the same switch state.
         val vmProfile1 = CardPriorityViewModel(prefsCore, "cfg_ui", profileIndex = 0)
         assertTrue(vmProfile1.cardSwapDetection.get())
     }

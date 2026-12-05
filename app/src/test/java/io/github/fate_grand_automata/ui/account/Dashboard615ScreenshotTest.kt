@@ -13,10 +13,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * After shots of #615: the Overview with the in-progress block, Formations with parties, and Servants with command codes
- * and card boost. The before shots come from the same file on `origin/main`, where the AFTER-ONLY lines are removed.
- */
+// #615
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -33,23 +30,19 @@ class Dashboard615ScreenshotTest(private val width: Int, private val height: Int
         compose.shoot("dashboard-615", if (server == "JP") "${name}_JP" else name, width, height, dark, "ko", beforeCapture = {
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("dashboard-icon-ready").fetchSemanticsNodes().isNotEmpty() ||
                 compose.onAllNodesWithTag("dashboard-section:3").fetchSemanticsNodes().isEmpty() }
-            // The tab is opened by its tag so the page starts at its top, the same on every revision.
             section?.let { compose.onNodeWithTag("dashboard-nav:$it").performClick(); compose.waitForIdle() }
-            // The servant list fills in after the tab opens; shooting too early gave an empty page.
             if (section == "Servants") compose.waitUntil(10_000) { compose.onAllNodesWithTag("dashboard-servant-row").fetchSemanticsNodes().isNotEmpty() }
             scrollTo?.let { compose.onNodeWithTag(it).performScrollTo() }
             compose.waitForIdle()
         }) {
             fixture.case.fixture.Icons { CompositionLocalProvider(LocalNavigateBack provides {}) {
                 AccountDashboardContent(fixture.data(), fixture.names, "샘플 별명", {}, {}, userId = "synthetic",
-                    friendCount = 24, server = server, progress = fixture.progress) // AFTER-ONLY: progress
+                    friendCount = 24, server = server, progress = fixture.progress)
             } }
         }
 
     @Test fun overview() = shot("Overview")
-    // AFTER-ONLY: on narrow the block is below the first screen, so this view scrolls to it.
     @Test fun overviewProgress() = shot("OverviewProgress", scrollTo = "overview-progress")
-    // AFTER-ONLY: the login cells sit in the account block at the bottom of the Overview.
     @Test fun overviewAccount() = shot("OverviewAccount", scrollTo = "overview-account")
     @Test fun formations() = shot("Formations", "Formations")
     @Test fun servants() = shot("Servants", "Servants")

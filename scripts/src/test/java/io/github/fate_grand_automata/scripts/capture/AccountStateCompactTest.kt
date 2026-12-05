@@ -5,7 +5,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.test.*
 
-/** Issue 258: the compact AccountState must give exactly what the tree-based one did. */
+// #258
 class AccountStateCompactTest {
     private val login = "https://x/login/top"
     private fun obj(s: String) = Json.parseToJsonElement(s).jsonObject
@@ -47,7 +47,6 @@ class AccountStateCompactTest {
             state = both("https://x$path", text, state, now++)
             assertEqualStates(state.first, state.second)
         }
-        // A failed login merges into the previous state, a login without userGame changes nothing.
         val failed = """{"response":[{"nid":"login","resCode":"99"}],"cache":{"replaced":{"userItem":[{"userId":"7001","itemId":3,"num":3}]}}}"""
         state = both(login, failed, state, 90)
         assertEqualStates(state.first, state.second)
@@ -68,7 +67,6 @@ class AccountStateCompactTest {
         assertTrue(dropped)
         assertEquals(text, loaded.toJson())
         assertEquals(OldAccountState.fromJson(legacy).tables, loaded.tables.toMap())
-        // Also without a server time and with an explicit null one.
         val noTime = text.replace(",\"serverTime\":1800000000", "")
         assertEquals(noTime, AccountState.fromJson(noTime).toJson())
         assertNull(AccountState.fromJson(noTime.replace("\"snapshotTime\"", "\"serverTime\":null,\"snapshotTime\"")).serverTime)
@@ -156,7 +154,6 @@ class AccountStateCompactTest {
     }
 
     @Test fun largeLoginIsProcessedUnderASmallHeapWhereTheTreeVersionRunsOut() {
-        // 12 MB of JSON: the old way needs the String plus the tree (about 10x), far above 64 MB.
         val (newExit, newOut) = probe(64, "new", "12", "login")
         assertEquals(0, newExit, newOut)
         assertTrue(newOut.contains("OK"), newOut)
@@ -168,7 +165,6 @@ class AccountStateCompactTest {
         fun heap(text: String) = Regex("""(\d+) MB heap""").find(text)!!.groupValues[1].toLong()
         val newResident = probe(1024, "new", "5", "resident").second.trim()
         val oldResident = probe(1024, "old", "5", "resident").second.trim()
-        // The smallest max heap in which a 5 MB login/top is processed; a sampled peak is too noisy to trust.
         fun smallest(mode: String) = listOf(16, 24, 32, 40, 48, 64, 80, 96, 128, 160, 192, 256, 384).first { probe(it, mode, "5", "login").first == 0 }
         val newPeak = "smallest heap for a 5 MB login/top, new: " + smallest("new") + " MB"
         val oldPeak = "smallest heap for a 5 MB login/top, old: " + smallest("old") + " MB"

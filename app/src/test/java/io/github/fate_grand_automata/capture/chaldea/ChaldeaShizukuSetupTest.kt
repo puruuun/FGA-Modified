@@ -16,7 +16,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Issue #358: the user service arguments, the always-enabled provider and the "switch off touches nothing" rule. */
+// #358
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class ChaldeaShizukuSetupTest {
@@ -33,7 +33,6 @@ class ChaldeaShizukuSetupTest {
         assertEquals(false, field(args, "daemon"))
         assertEquals(true, field(args, "debuggable"))
         assertEquals(7, field(args, "versionCode"))
-        // forAdd() throws IllegalArgumentException("process name suffix must not be null") without the suffix.
         val forAdd = args.javaClass.getDeclaredMethod("forAdd").also { it.isAccessible = true }
         forAdd.invoke(args)
     }

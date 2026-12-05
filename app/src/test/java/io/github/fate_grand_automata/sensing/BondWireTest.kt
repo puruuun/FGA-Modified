@@ -13,20 +13,15 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class BondWireTest {
     companion object {
-        /** bond_wire.rs `golden_gain_reply`: `+1,830(+1,976)`. */
         val GOLDEN_BOND_GAIN = intArrayOf(0x46424431, 0, 1830, 1976, 0, 0x3F400000, 0x3F000000, 1234, 0, 0x3F800000, 14) +
             "+1,830(+1,976)".map { it.code }.toIntArray()
 
-        /** bond_wire.rs `golden_level_reply`: level 12. */
         val GOLDEN_BOND_LEVEL = intArrayOf(0x46424431, 0, 12, -1, 0, 0x3F400000, 0x3F000000, 3, 0, 0x3F800000, 2, 49, 50)
 
-        /** bond_wire.rs `golden_unknown_reply`: `+25`, format. */
         val GOLDEN_BOND_UNKNOWN = intArrayOf(0x46424431, 0, -1, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 0x3F800000, 3, 43, 50, 53)
 
-        /** bond_wire.rs `golden_among_digits_reply`: level 7, accepted by the among-digits rule. */
         val GOLDEN_BOND_AMONG_DIGITS = intArrayOf(0x46424431, 0, 7, -1, 0, 0x3F400000, 0x3F000000, 9, 1, 0x3F800000, 1, 55)
 
-        /** A value carries confidences, as Rust sends it; an unknown carries none. */
         fun reply(first: Int, second: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray {
             val confidence = (if (first == -1) Float.NaN else 0.99f).toRawBits()
             return intArrayOf(BondWire.MAGIC, status, first, second, reason, confidence, confidence, 0, flags, confidence,
@@ -158,7 +153,6 @@ class BondWireTest {
         for (flags in listOf(2, 3, -1, Int.MIN_VALUE)) {
             isEngineError(reply(25, 6, 0, flags = flags), BondCrop.Gain)
         }
-        // Without the flag the confidence is for the log only, and none is allowed.
         val plain = BondWire.decode(GOLDEN_BOND_LEVEL.copyOf().also { it[9] = Float.NaN.toRawBits() }, BondCrop.Level, 0.milliseconds)
         assertEquals(EngineBondField.Level(12), plain.field)
         assertNull(plain.digitConfidenceAmongDigits)
@@ -168,7 +162,7 @@ class BondWireTest {
         isEngineError(reply(1, -1, 0, "1"), BondCrop.Level)
     }
 
-    /** native/fga-ffi/src/score_engine/wire-codes.txt (kinds bond_reason, bond_layout, bond_flag, bond_crop), which bond_wire.rs's test reads too. */
+    // native/fga-ffi/src/score_engine/wire-codes.txt
     @Test fun `codes match the table shared with bond_wire_rs`() {
         val table = File(System.getProperty("fga.scoreWireCodes")!!).readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }

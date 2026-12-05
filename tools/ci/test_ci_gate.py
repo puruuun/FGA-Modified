@@ -102,8 +102,6 @@ class NativeClassifyTest(unittest.TestCase):
         self.assertTrue(g.needs_native(['app/src/A.kt', 'native/Cargo.lock']))
 
     def test_non_native_paths(self):
-        # Kotlin, the build scripts, the engine APK workflow and the other CI scripts need the build and
-        # the engine APK (classify), not the Rust checks.
         for p in ('app/src/A.kt', 'docs/a.md', 'native', 'nativex/a.rs', 'sub/native/a.rs',
                   '.github/workflows/native-advisories.yml', '.github/workflows/pr-build.yml',
                   '.github/workflows/engine-apk.yml', 'app/engine-apk-entries.txt',
@@ -190,7 +188,6 @@ class GateTest(unittest.TestCase):
         self.assertTrue(ok('success', 'true', 'true', 'success', 'success', 'success'))
         self.assertTrue(ok('success', 'true', 'false', 'success', 'skipped', 'success'))
         self.assertTrue(ok('success', 'false', 'false', 'skipped', 'skipped', 'skipped'))
-        # The engine APK is required for every code change, with or without Rust paths.
         self.assertFalse(ok('success', 'true', 'false', 'success', 'skipped', 'skipped'))
         self.assertFalse(ok('success', 'true', 'false', 'success', 'skipped', 'failure'))
         self.assertFalse(ok('success', 'true', 'true', 'success', 'success', 'cancelled'))

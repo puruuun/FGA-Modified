@@ -17,7 +17,7 @@ class AutoBattleFlowTest {
     private class Fixture(server: GameServer = GameServer.Kr) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val state = BattleState()
-        // The support conditions and their engines (issue #811); by default the preferred mode with no condition on.
+        // #811
         val supportPrefs = mockk<io.github.fate_grand_automata.scripts.prefs.ISupportPreferences>(relaxed = true)
         val scoreEngine = FakeSupportScoreEngine { EngineAnswers.compound(62, 16) }
         val npEngine = FakeNpEngine(otherwise = NpAnswers.level(5))
@@ -127,7 +127,6 @@ class AutoBattleFlowTest {
                     if (duration == 5.seconds) throw AutoBattle.BattleExitException(AutoBattle.ExitReason.Abort)
                 }
             }
-            // Real resetState, including its stage guard, is what counts the completed run.
             battle = Battle(api, mockk(relaxed = true), state, mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
@@ -194,7 +193,6 @@ class AutoBattleFlowTest {
 
     @Test fun `continuing after support does not select a party or launch again`() {
         val f = Fixture(); f.screen = "support"
-        // Enter the same support handler state established by repeatQuest.
         AutoBattle::class.java.getDeclaredField("isContinuing").apply { isAccessible = true }.set(f.entry, true)
         every { with(f.api) { 0.5.seconds.wait() } } answers { throw AutoBattle.BattleExitException(AutoBattle.ExitReason.Abort) }
         assertEquals(AutoBattle.ExitReason.Abort, f.run().reason)
@@ -285,7 +283,7 @@ class AutoBattleFlowTest {
         )
     }
 
-    // ---- issue #811: the OCR engine is checked before anything can be spent
+    // #811
 
     private val notLoaded = "UnsatisfiedLinkError: libfga_ffi.so did not load"
     private val lost = "the engine failed in a read and is not used again in this run: panic: boom"
@@ -318,12 +316,10 @@ class AutoBattleFlowTest {
     }
 
     @Test fun `the start check comes before any tap on any screen, the weekly route's selected quest included`() {
-        // A dialog to close is a tap the quest checks would not see.
         val dialog = Fixture().apply { conditions(class62 = true); screen = "dialog" }
         dialog.scoreEngine.reason = notLoaded
         assertIs<AutoBattle.ExitReason.SupportEngineUnavailable>(dialog.run().reason)
         assertEquals(emptyList(), dialog.trace)
-        // The weekly route tapped its panel itself; the refill after it must not run.
         val route = Fixture().apply { conditions(npLevel = true) }
         route.npEngine.why = notLoaded
         val exit = assertFailsWith<AutoBattle.ExitException> { route.entry.runSelectedQuest() }
@@ -334,7 +330,6 @@ class AutoBattleFlowTest {
 
     @Test fun `an engine lost during a run stops the next run before its quest tap and refill`() {
         val f = Fixture().apply { conditions(class62 = true); screen = "menu" }
-        // Run N enters its quest and refills; during it the engine fails a read and ends itself for the run.
         var refills = 0
         every { f.refill.refill() } answers {
             if (++refills > 1) throw AutoBattle.BattleExitException(AutoBattle.ExitReason.Abort)
@@ -386,10 +381,6 @@ class AutoBattleFlowTest {
         assertEquals("quest:0", f.trace.first())
     }
 
-    /**
-     * A run that finished with the engine lost during it: the script started with the engine (a dialog closed first),
-     * the engine is lost while the battle runs, and the next screen is the quest list or the repeat screen.
-     */
     private fun lostAfterFinishedRun(start: String, setUp: Fixture.() -> Unit = {}) = Fixture().apply {
         conditions(class62 = true)
         screen = "dialog"
@@ -406,7 +397,6 @@ class AutoBattleFlowTest {
             val lost = lostAfterFinishedRun(start)
             val exit = lost.run()
             assertIs<AutoBattle.ExitReason.SupportEngineUnavailable>(exit.reason, start)
-            // The run is counted, so the battle log keeps it (timesRan >= 1).
             assertEquals(1, exit.state.timesRan, start)
             assertEquals(1, lost.state.runs, start)
             assertEquals(emptyList(), lost.taps(), start)
@@ -445,7 +435,6 @@ class AutoBattleFlowTest {
     @Test fun `a stop pressed while the engine loaded ends the run as the user's stop, before any tap`() {
         for (start in listOf("menu", "repeat", "dialog")) {
             val f = Fixture().apply { conditions(class62 = true); screen = start; repeatVisible = true }
-            // RustSupportScoreEngine's answer after a stop during its load.
             f.scoreEngine.reason = "the run was stopped before the engine loaded; nothing was loaded"
             f.exitManager.exit()
             assertEquals(AutoBattle.ExitReason.Abort, f.run().reason, start)

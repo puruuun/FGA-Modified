@@ -19,7 +19,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** Only generated icons and fictional counts. Never contacts Atlas or a device. */
 internal fun cardCountNames(context: Context): GameNameMap {
     val names = localIconNames(context)
     listOf("servants" to 9700100L, "servants" to 9400010L, "commandCodes" to 10L).forEach { (kind, id) ->

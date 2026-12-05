@@ -15,11 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Replays `SupportScreen.refreshAvailable()` (grayscale 720p game area, `refreshRegion`, TM_CCOEFF_NORMED,
- * default similarity 0.8) with the bundled Kr `support_refresh.png`. The En arrow scores only 0.64-0.68 on KR
- * because the KR button has a different frame and label, so KR needs its own template (#771).
- */
+// #771
 class SupportRefreshTemplateReferenceTest {
     private val similarity = 0.8
 
@@ -27,7 +23,6 @@ class SupportRefreshTemplateReferenceTest {
         (162..216).filter { it in krAuditFrames }.map { "support-score-audit/$it.png" } +
             listOf("Kr/wide-2560/27.webp", "Kr/wide-2560/28.webp")
 
-    // Frames that are not the support screen, or the support screen while the refresh button is cooling down.
     private val negativeFrames = listOf(
         "Kr/fp-sell/22.png", "Kr/fp-sell/23.png", "Kr/fp-sell/15.png", "Kr/fp-sell/38.png",
         "Kr/skill-level/12.png", "Kr/skill-level/10.png", "Kr/skill-level/23.png",
@@ -38,7 +33,6 @@ class SupportRefreshTemplateReferenceTest {
         "Kr/friend-summon/friend_summon_free.png", "Kr/friend-summon/friend_summon_result.png",
         "Kr/weekly-route/25.webp", "Kr/weekly-route/26.webp", "Kr/weekly-route/38.webp",
         "Kr/wide-2560/29.webp", "Kr/wide-2560/31.webp", "Kr/wide-2560/39.webp", "Kr/wide-2560/40.webp",
-        // JP cooldown: the button shows a countdown number instead of the arrow.
         "support-score-audit/180.png"
     )
 
@@ -64,11 +58,6 @@ class SupportRefreshTemplateReferenceTest {
         return gray
     }
 
-    /**
-     * Game area at 720p for frames up to 21:9: wider than 18:9 is full-bleed, otherwise 16:9 centred. Frames wider
-     * than 21:9 would first lose their blue side borders in `FgoGameAreaManager`; none of these frames is that wide
-     * (the 2560x1080 MuMu captures are committed only as already-trimmed crops).
-     */
     private fun gameArea(file: String): Mat {
         val color = Imgcodecs.imread(RepoFiles.referenceImage(file).absolutePath)
         check(!color.empty()) { "cannot read $file" }
@@ -118,11 +107,6 @@ class SupportRefreshTemplateReferenceTest {
         }
     }
 
-    /**
-     * The KR cooldown and loading captures (owner's wide 2560x1080 device) are committed only as the 88x83
-     * `refreshRegion` crop at 720p, so they are matched directly. A faded arrow while the list loads must not
-     * count as available.
-     */
     private fun cropScore(file: String, template: Mat): Double {
         val color = Imgcodecs.imread(RepoFiles.referenceImage(file).absolutePath)
         check(!color.empty()) { "cannot read $file" }

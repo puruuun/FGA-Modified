@@ -11,12 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/**
- * Tests the [RunEngines] helper on its own. [ScriptManager]'s call sites (which paths call
- * `releaseEngines` and when) are not covered here.
- */
 class RunEnginesTest {
-    /** [closeGate] stands for the engine's close waiting for a read that is still running. */
     private class FakeEngine(
         val log: MutableList<String>,
         val name: String,

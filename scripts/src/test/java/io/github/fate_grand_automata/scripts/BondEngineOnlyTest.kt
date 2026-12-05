@@ -28,10 +28,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The bond reads by the engine alone (issue #811 step 3b): the engine's value per crop, its reason for an unknown,
- * no other reader, and every guard after the read unchanged; and the tracker's frame schedule on unknowns.
- */
+// #811
 class BondEngineOnlyTest {
     private class Recorder : IReaderDiagnostics {
         override val enabled = true
@@ -109,7 +106,6 @@ class BondEngineOnlyTest {
             val why = engine.unavailableReason
             assertEquals(List(5) { "Unavailable: $why" }, reader.lastColumns.map { it.reason })
             if (engine is FakeBondEngine) assertTrue(engine.reads.isEmpty())
-            // No gain crop is cut for an engine that cannot read.
             verify(exactly = 0) { with(f.api) { any<Region>().getPattern(any()) } }
         }
     }
@@ -158,7 +154,6 @@ class BondEngineOnlyTest {
 
     @Test fun `an engine gain whose base two other columns contradict is refused by the base cross-check`() {
         val f = BondReaderFixture()
-        // The research's harsh cut: "830" for 1,830 at 0.9999. The others agree on base 1830.
         val engine = gains(
             FakeBondEngine.gain(830, 2708, "830(+2,708)"),
             FakeBondEngine.gain(1830, 1976),
@@ -177,12 +172,10 @@ class BondEngineOnlyTest {
         fun column(index: Int, base: Int, reason: String = BondReader.ENGINE_REASON) =
             BondReader.ColumnReading(index, BondValue.Gain(base, 805), "+$base(+805)", reason)
         val anchors = listOf(column(0, 1318), column(1, 1318))
-        // Only one other column with the base is not a shared base.
         assertEquals(column(2, 18), BondReader.crossCheck(listOf(anchors[0], column(2, 18)))[1])
         val ambiguous = anchors + listOf(column(2, 18), column(3, 18), column(4, 99))
         assertEquals(BondReader.CONFLICTING_BASES_REASON, BondReader.crossCheck(ambiguous)[4].reason)
         assertEquals(BondValue.Unknown, BondReader.crossCheck(ambiguous)[4].value)
-        // An unknown column keeps the engine's reason, and a settled gain is evidence, never judged.
         val unknown = BondReader.ColumnReading(2, BondValue.Unknown, null, "LowConfidence text='+18(+805)'")
         assertEquals(unknown, BondReader.crossCheck(anchors + unknown)[2])
         val settled = column(2, 18, "settled")
@@ -237,7 +230,6 @@ class BondEngineOnlyTest {
         tracker.beginBattle()
         assertEquals(BondFrame.Normal((0..3).map { BondValue.Gain(815, 600 + it) } + BondValue.Unknown), tracker.process())
         tracker.finishResult()
-        // Four frames: the first read every column, the other three only the unknown one.
         assertEquals(8, engine.reads.size)
         val summary = tracker.summary()!!.slots
         assertEquals(listOf(0, 0, 0, 0, 1), summary.map { it.missedRuns })
@@ -259,7 +251,6 @@ class BondEngineOnlyTest {
         assertEquals(List(5) { 1 }, tracker.summary()!!.slots.map { it.missedRuns })
         val lines = logs.bondLines()
         assertEquals(1, lines.count { "Normal" in it })
-        // Only the 1.2 s wait before the first frame; none of the 0.35 s waits between frames.
         verify(exactly = 1) { with(f.api) { any<kotlin.time.Duration>().wait(any()) } }
         assertTrue(lines.any { "final c1=Unknown reason=unknown: Unavailable: this run has no engine" in it }, "$lines")
     }
@@ -271,7 +262,6 @@ class BondEngineOnlyTest {
         val tracker = BondTracker(f.api, reader(f, engine), BattleState(), config)
         tracker.beginBattle()
         assertEquals(BondFrame.Normal(listOf(BondValue.Gain(815, 600)) + List(4) { BondValue.Unknown }), tracker.process())
-        // The column that met the error is read once more; then every column left is unavailable.
         assertEquals(2, logs.bondLines().count { "Normal" in it })
         assertEquals(2, engine.reads.size)
     }
@@ -303,7 +293,6 @@ class BondEngineOnlyTest {
     }
 
     @Test fun `an engine level must agree with the digit-width rule on the same crop`() {
-        // Two digits wide (50 px) but a one-digit level, and one digit wide (21 px) but a two-digit level: refused.
         for ((width, level) in listOf(50 to 9, 21 to 12)) {
             val f = BondReaderFixture(popup = true, levelPixels = levelCropPixels(width))
             val engine = FakeBondEngine(mapOf(BondCrop.Level to listOf(FakeBondEngine.level(level))))
@@ -311,7 +300,6 @@ class BondEngineOnlyTest {
             assertEquals(BondFrame.LevelUp(null, null, width == 50), reader.read(), "$width px, $level")
             assertTrue(reader.lastLevelUnknownReason!!.startsWith(BondReader.LEVEL_WIDTH_REASON), "$width px, $level")
         }
-        // Agreeing: taken.
         for ((width, level) in listOf(50 to 12, 21 to 9)) {
             val f = BondReaderFixture(popup = true, levelPixels = levelCropPixels(width))
             val engine = FakeBondEngine(mapOf(BondCrop.Level to listOf(FakeBondEngine.level(level))))
@@ -393,7 +381,6 @@ class BondEngineOnlyTest {
             assertTrue(key in json, "$key in $json")
         }
         assertTrue("\"answeredBy\":\"engine\"" in diagnostics.records[1].third)
-        // The crops stay open until they are recorded, then each is closed once.
         for (crop in f.crops) verify(exactly = 1) { crop.close() }
     }
 
@@ -450,14 +437,11 @@ class BondEngineOnlyTest {
         assertFailsWith<IllegalArgumentException> { FakeBondEngine.level(100) }
         fun read(kind: BondCrop, answer: EngineBond) =
             FakeBondEngine(mapOf(kind to listOf(answer))).readBond(mockk(), kind)
-        // The characters of the profile, per kind.
         assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.gain(1, 2, "1(+2)x")) }
         assertFailsWith<IllegalStateException> { read(BondCrop.Level, FakeBondEngine.refused(EngineBondUnknownReason.Format, "1,2")) }
-        // A gain is not a level crop's answer and the reverse.
         assertFailsWith<IllegalStateException> { read(BondCrop.Level, FakeBondEngine.gain(1, 2)) }
         assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.level(7)) }
         assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.gain(-1, 2)) }
-        // Only a LowConfidence with a digit has a digit confidence, and then its text passed the text floor.
         for (reason in listOf(EngineBondUnknownReason.Format, EngineBondUnknownReason.Range, EngineBondUnknownReason.Truncated)) {
             assertNull(FakeBondEngine.refused(reason, "+25(+6)").digitConfidence, "$reason")
             assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.refused(reason, "+25(+6)", digitConfidence = 0.6f)) }
@@ -468,7 +452,6 @@ class BondEngineOnlyTest {
         assertFailsWith<IllegalStateException> {
             read(BondCrop.Gain, FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "+25(+6)", confidence = 0.95f, digitConfidence = null))
         }
-        // Format, Range and a gain's Truncated come after the text-confidence check: below the floor they are not given.
         for (reason in listOf(EngineBondUnknownReason.Format, EngineBondUnknownReason.Range)) {
             for (kind in BondCrop.entries) {
                 assertFailsWith<IllegalStateException>("$reason $kind") {
@@ -479,16 +462,12 @@ class BondEngineOnlyTest {
         assertFailsWith<IllegalStateException> {
             read(BondCrop.Gain, FakeBondEngine.refused(EngineBondUnknownReason.Truncated, "+25(+6)", confidence = 0.8f))
         }
-        // A level's left cut is checked before it, so a low text confidence comes with it.
         read(BondCrop.Level, FakeBondEngine.refused(EngineBondUnknownReason.Truncated, "6", confidence = 0.8f))
-        // A one-digit level below the text floor can still carry its digit's confidence (second pass failed the digit
-        // rule); a two-digit level or a gain cannot.
         read(BondCrop.Level, FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "7", confidence = 0.8f, digitConfidence = 0.6f))
         read(BondCrop.Level, FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "7", confidence = 0.8f, digitConfidence = null))
         assertFailsWith<IllegalStateException> {
             read(BondCrop.Level, FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "17", confidence = 0.8f, digitConfidence = 0.6f))
         }
-        // The text of a value is the value.
         assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.gain(25, 6, "+26(+6)")) }
         assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.gain(1830, 6, "1,83(+6)")) }
         assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.gain(25, 6, "+25(+6")) }
@@ -496,7 +475,6 @@ class BondEngineOnlyTest {
         assertFailsWith<IllegalStateException> { read(BondCrop.Level, FakeBondEngine.level(7).copy(field = EngineBondField.Level(1), text = "1")) }
         read(BondCrop.Gain, FakeBondEngine.gain(1830, 2708, "+1,830 (+2,708)"))
         read(BondCrop.Gain, FakeBondEngine.gain(25, 6, "25(6)"))
-        // A refusal after a read always has a text confidence (blank gives 0.0); a size refusal comes before any read.
         assertEquals(0.0f, FakeBondEngine.REFUSALS[0].confidence)
         assertNull(FakeBondEngine.REFUSALS[4].confidence)
         assertFailsWith<IllegalStateException> {
@@ -552,7 +530,6 @@ class BondEngineOnlyTest {
         val reader = reader(f, engine)
         assertEquals(BondFrame.LevelUp(11, null, true), reader.read())
         assertTrue(reader.lastLevelByEngine)
-        // The same reader meets the result screen next.
         val popupTitle = Region(2, 2, 2, 2)
         val resultTitle = Region(1, 1, 1, 1)
         every { with(f.api) { popupTitle.findAll(any(), any()) } } returns emptyList()

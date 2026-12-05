@@ -2,7 +2,7 @@ package io.github.fate_grand_automata.scripts.capture.chaldea
 
 import kotlin.test.*
 
-/** Minimal dumps rebuilt from the five tablet situations (REF-0023 11.3.1). Package and ids are synthetic. */
+// docs/design/0023-chaldea-direct-sync-research.md
 class ChaldeaStateParserTest {
     private val pkg = "cc.narumi.chaldea"
     private val fdroid = "cc.narumi.chaldea.fdroid"
@@ -21,7 +21,6 @@ class ChaldeaStateParserTest {
         val v = chaldeaVisible?.let { "visible=$it visibleRequested=$it " } ?: ""
         appendLine("  * Task{bb22 #9 type=standard A=10061:$who U=0 ${v}mode=$mode translucent=false sz=1}")
         appendLine("    mActivityComponent=$who/.MainActivity")
-        // Real dumps also reference the task without a visible= field; these must not count as records.
         appendLine("      rootOfTask=true task=Task{bb22 #9 type=standard A=10061:$who}")
         appendLine("        (fullscreen) Task{bb22 #9 type=standard A=10061:$who}")
         if (extra.isNotEmpty()) appendLine(extra)
@@ -66,7 +65,6 @@ class ChaldeaStateParserTest {
     }
 
     @Test fun otherPackagesVisibleTaskDoesNotCount() {
-        // Only the other game is visible; Chaldea's task and window say false.
         val a = activity("com.other.game", "false", "fullscreen")
         assertEquals(ChaldeaRunState.Background, parse(a, window("false")))
     }
@@ -75,7 +73,6 @@ class ChaldeaStateParserTest {
         val a = activity("com.other.game", "true", "multi-window", who = fdroid)
         val w = window("true", who = fdroid)
         assertEquals(ChaldeaRunState.Visible, parse(a, w, p = fdroid))
-        // The Play package name must not match the fdroid lines, so only absence is seen: Unknown (pid but no task).
         assertEquals(ChaldeaRunState.Unknown, parse(a, w, p = pkg))
     }
 
@@ -112,8 +109,6 @@ class ChaldeaStateParserTest {
     @Test fun pidofNonZeroWithPidIsUnknown() {
         assertEquals(ChaldeaRunState.Unknown, parse(activity("x.y", "false", "fullscreen"), window("false"), exit = 3))
     }
-
-    // ---- real MuMu dump (Android 15), trimmed; indentation as in the dump ----
 
     private val mumuActivities = """
         |ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)
@@ -206,11 +201,8 @@ class ChaldeaStateParserTest {
             |        (multi-window) Task{8d32ca0 #5 type=standard I=cc.narumi.chaldea/.MainActivity}
         """.trimMargin() + "\n"
         assertEquals(ChaldeaRunState.Visible, parse(a, mumuWindows, pid = mumuPid))
-        // Same nested record, not visible: Background.
         assertEquals(ChaldeaRunState.Background, parse(a.replace("visible=true visibleRequested=true mode=multi-window", "visible=false visibleRequested=false mode=multi-window").replace("ca05488 #3 type=undefined U=0 visible=true visibleRequested=true", "ca05488 #3 type=undefined U=0 visible=false visibleRequested=false"), mumuWindows, pid = mumuPid))
     }
-
-    // ---- poll after forceStop ----
 
     @Test fun pollReturnsAsSoonAsNotRunning() {
         var now = 0L
@@ -235,8 +227,6 @@ class ChaldeaStateParserTest {
         assertEquals(ChaldeaRunState.Unknown, r)
     }
 
-    // ---- Shizuku state ----
-
     private fun facts(
         installed: Boolean = true, alive: Boolean = true, outdated: Boolean = false,
         granted: Boolean = false, denied: Boolean = false,
@@ -250,11 +240,8 @@ class ChaldeaStateParserTest {
         assertEquals(ShizukuState.Ready, facts(granted = true))
         assertEquals(ShizukuState.Denied, facts(denied = true))
         assertEquals(ShizukuState.NeedsPermission, facts())
-        // A binder without the app (installed=false but alive) is still usable.
         assertEquals(ShizukuState.NeedsPermission, facts(installed = false))
     }
-
-    // ---- package choice ----
 
     @Test fun packageChoiceTakesNewestFileOrPlayDefault() {
         assertEquals(ChaldeaPackages.PLAY, ChaldeaPackages.choose(mapOf(ChaldeaPackages.PLAY to 5L)))
@@ -263,8 +250,6 @@ class ChaldeaStateParserTest {
         assertEquals(ChaldeaPackages.PLAY, ChaldeaPackages.choose(mapOf(ChaldeaPackages.PLAY to 9L, ChaldeaPackages.FDROID to 5L)))
         assertEquals(ChaldeaPackages.PLAY, ChaldeaPackages.choose(emptyMap()))
     }
-
-    // ---- game state JSON & package combining ----
 
     @Test fun gameStateJsonRoundTripsAndSurvivesGarbage() {
         val visible = ChaldeaGameStateResult(visible = true, packageName = ChaldeaGamePackages.KR)

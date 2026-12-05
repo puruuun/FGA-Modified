@@ -75,7 +75,6 @@ class SupportScoreScanTest {
     @TempDir
     lateinit var dir: File
 
-    /** A 60x[height] gray field; save writes its pixels, as a lossless encoder keeps them. */
     private class FieldPattern(private val pixels: ByteArray, override val height: Int = 30) : Pattern {
         override val width = 60
         override var tag = ""
@@ -99,16 +98,6 @@ class SupportScoreScanTest {
         }
     }
 
-    /**
-     * A support list of [total] rows, [perScreen] on screen; each scroll moves it by two rows until
-     * the last row is on screen, after which a scroll changes nothing (the bottom).
-     *
-     * The checks answer as RealSupportScreen's do. isAnyDialogOpen is "the SupportExtra tab is not in
-     * its region", so it is true on any other screen ([onSupportScreen] false) as well as under a
-     * dialog. someSupportsPresent is a confirm-setup button or a guest in the friend region; a
-     * [guestOnly] list has the latter without a confirm-setup button, so it has no rows to find.
-     * noSupportsPresent is the list's "not found" text.
-     */
     private class World(val total: Int, val perScreen: Int = 3, var guestOnly: Boolean = false, val pitch: Int = 400) {
         val exitManager = ExitManager()
         var offset = 0
@@ -121,16 +110,10 @@ class SupportScoreScanTest {
         val gestures = mutableListOf<String>()
         val delays = mutableListOf<Duration>()
         val patterns = mutableListOf<FieldPattern>()
-        /** 1-based scroll numbers that the game drops: the list does not move. */
         val droppedScrolls = mutableSetOf<Int>()
         var onScroll: (Int) -> Unit = {}
         var onDelay: () -> Unit = {}
         var onSnap: (Int) -> Unit = {}
-        /**
-         * What the next snapshots show instead of the screen, one per snapshot: a frame the capture
-         * delivers right after its restore. A blank frame has no SupportExtra tab (the dialog answer);
-         * one with the tab but without the list's rows answers as rows lost.
-         */
         val badFrames = ArrayDeque<ScoreScanEndReason>()
         val failingSnaps = mutableSetOf<Int>()
         var badNow: ScoreScanEndReason? = null
@@ -167,7 +150,6 @@ class SupportScoreScanTest {
             override fun <T> sameSnap(block: () -> T): T {
                 currentSnap = snaps++
                 onSnap(currentSnap)
-                // What MediaProjectionScreenshotService throws once the projection has stopped.
                 if (currentSnap in failingSnaps) throw IllegalStateException("screen capture stopped")
                 badNow = badFrames.removeFirstOrNull()
                 inSnap = true
@@ -180,7 +162,6 @@ class SupportScoreScanTest {
             }
             override fun field(bounds: SupportBounds): Pattern {
                 check(inSnap) { "field outside a snapshot" }
-                // As getPattern crops it: a field below the game area's 1440 loses its lower rows (2 script px a row).
                 val height = minOf(30, (1440 - (bounds.region.y + 310)) / 2)
                 return FieldPattern.of(rowsBounds.getValue(bounds.region.y), height).also { patterns += it }
             }
@@ -190,7 +171,6 @@ class SupportScoreScanTest {
                 check(inSnap) { "tab outside a snapshot" }
                 return GrayPattern(65, 65, ByteArray(65 * 65) { (it % 7).toByte() }).also { tabs += it }
             }
-            // A blank buffer is all black; one that only lost the rows still shows the rest of the screen.
             override fun frameStats(): ScoreScanFrameStats? {
                 check(inSnap) { "stats outside a snapshot" }
                 return if (badNow == ScoreScanEndReason.NotSupportListOrDialog) ScoreScanFrameStats(0.0, 0, 0) else ScoreScanFrameStats.of(screen720())
@@ -202,15 +182,10 @@ class SupportScoreScanTest {
         }
         val tabs = mutableListOf<GrayPattern>()
 
-        /** A row position whose field the frames place partly outside the display, as a wrong geometry would. */
         var outsidePosition: Int? = null
 
         fun position(bounds: SupportBounds) = (bounds.region.y - 200) / pitch
 
-        /**
-         * What the display shows now at 720p: a textured background with each visible row's field where
-         * [fieldImage] says, so a 2x frame of it area-averages back to the pixels the engine read.
-         */
         fun screen720(): ByteArray {
             val pixels = ByteArray(1280 * 720) { ((it % 1280) * 3 + (it / 1280) * 5).mod(251).toByte() }
             for ((position, id) in visible().withIndex()) {
@@ -224,12 +199,10 @@ class SupportScoreScanTest {
         }
 
         companion object {
-            /** 720p image coordinates inside the game area; a 2560x1440 display, so the frame is 2x. */
             fun fieldImage(position: Int) = Region(1018, 100 + 200 * position, 60, 30)
         }
     }
 
-    /** A gray image whose crop, resize (area average), save and pixels behave like the app's. */
     private class GrayPattern(override val width: Int, override val height: Int, val pixels: ByteArray) : Pattern {
         override var tag = ""
         var closed = false
@@ -268,34 +241,20 @@ class SupportScoreScanTest {
         override fun close() { closed = true }
     }
 
-    /**
-     * What one full-size frame of the capture shows: the world's screen at the 2x display scale, moved
-     * by [dx], [dy] native px; [zoom] 4 is other content magnified (a frame not composed for the full
-     * size); the fields of the row positions in [noise] show unrelated pixels.
-     */
     data class Kind(val dx: Int = 0, val dy: Int = 0, val zoom: Int = 2, val noise: Set<Int> = emptySet(), val flat: Set<Int> = emptySet())
 
-    /**
-     * The full-display port as HolderScoreScanNativeFrames answers it: the full-size frames of [kinds]
-     * through the same ScoreScanNativeFrameLoop (a null kind is "the reader received nothing new"),
-     * or the failures that class returns. Every call is recorded with what was on disk and how many
-     * snapshots and gestures had happened.
-     */
     private class Native(val world: World, val time: TestTimeSource, val linesFile: () -> File?) : ScoreScanNativeFrames {
         data class Call(val rowLines: Int, val nativeLines: Int, val snaps: Int, val gestures: Int)
         val calls = mutableListOf<Call>()
         val frames = mutableListOf<GrayPattern>()
-        /** Per 1-based call: what to answer instead of a frame. */
         var answer: (Int) -> ScoreScanNativeCapture? = { null }
         var took: Duration = 30.milliseconds
-        /** Per 1-based call, the frames the reader receives in order; the last repeats. */
         var kinds: (Int) -> List<Kind?> = { listOf(Kind()) }
         var onCapture: (Int) -> Unit = {}
         val waits = mutableListOf<Duration>()
         var onWait: (Int) -> Unit = {}
         var judged = 0
         var restores = 0
-        /** Per 1-based call: the restore after the frames throws, as the service's finally can. */
         var restoreFails: (Int) -> Boolean = { false }
 
         fun render(kind: Kind): GrayPattern {
@@ -344,7 +303,6 @@ class SupportScoreScanTest {
                 }, { waits += it; onWait(waits.size) }, counting)
             } finally { restores++ }
             if (restoreFails(calls.size)) {
-                // HolderScoreScanNativeFrames drops the frame when the states before and after differ.
                 frame.close()
                 return ScoreScanNativeCapture.RestoreFailed("before 1280x720, after 2560x1440")
             }
@@ -352,7 +310,6 @@ class SupportScoreScanTest {
         }
     }
 
-    /** What the engine's reads record for the tests: the row, that the read is in a snapshot, and which one. */
     private class Reader(val world: World, val time: TestTimeSource, val needsSnap: Boolean = true) {
         val calls = mutableListOf<Triple<Int, Boolean, Int>>()
         var onRead: (Int) -> Unit = {}
@@ -364,14 +321,12 @@ class SupportScoreScanTest {
         }
     }
 
-    /** Like the real engine, it answers Unavailable from read only once unavailableReason says so. */
     private class Engine(val world: World, val reader: Reader, val score: (Int) -> EngineScore) : SupportScoreEngine {
         var reason: String? = null
         var asked = 0
         val reads = mutableListOf<Pair<ByteArray, Int>>()
         var onRead: (Int) -> Unit = {}
         var onAsked: () -> Unit = {}
-        /** Runs after a read has returned its score: the engine closes between two reads. */
         var onReturned: (Int) -> Unit = {}
         override val unavailableReason: String? get() {
             loaded = true
@@ -379,7 +334,6 @@ class SupportScoreScanTest {
             onAsked()
             return reason
         }
-        /** Null until the first ask or read, which loads the real engine, whether that load works or not. */
         private var loaded = false
         override val loadTime: Duration? get() = if (loaded) 420.milliseconds else null
         override fun read(field: Pattern): EngineScore {
@@ -388,7 +342,6 @@ class SupportScoreScanTest {
             val pixels = field.grayPixels()!!
             reads += pixels to world.currentSnap
             onRead(reads.size)
-            // The real engine answers another size before it looks at the pixels (wire.rs encode_unknown).
             if (field.width != 60 || field.height != 30) return EngineAnswers.refused(EngineUnknownReason.CropSize)
             if (reason != null) return EngineScore.unknown(EngineUnknownReason.Unavailable, reason)
             val id = (0 until 1000).first { FieldPattern.of(it).grayPixels().contentEquals(pixels) }
@@ -453,10 +406,6 @@ class SupportScoreScanTest {
         fun summary(result: ScoreScanResult) = Json.parseToJsonElement(File(folder(result), ScoreScanLog.SUMMARY).readText()).jsonObject
     }
 
-    /**
-     * The NP level reader of the scan: [answer] gives what the real reader can give for row id (see
-     * SupportNpLevelScanReadTest); it is asked inside a snapshot and records which one.
-     */
     private class FakeNp(val world: World, val answer: (Int) -> NpLevelScanRead) : SupportNpLevelScanning {
         val asked = mutableListOf<Pair<Int, Int>>()
         var failAt: Int? = null
@@ -504,7 +453,6 @@ class SupportScoreScanTest {
         val result = scan.run()
 
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.Bottom)
-        // Offsets 0, 2, 4, then two scrolls that leave offset 4 as it was.
         assertThat(result.screens).isEqualTo(3)
         assertThat(result.rows).isEqualTo(9)
         assertThat(scan.world.gestures).containsExactly("scrollDown", "scrollDown", "scrollDown", "scrollDown")
@@ -553,7 +501,6 @@ class SupportScoreScanTest {
         verify(exactly = 1) { transformer.toImage(Region(76 + 1960, 640 + 310, 120, 60)) }
         verify(exactly = 0) { with(api) { any<Location>().click(any()) } }
         verify(exactly = 0) { with(api) { any<Region>().click(any()) } }
-        // The field is the score number region of each row: one read screen and two unchanged ones.
         verify(exactly = 3) { with(api) { Region(76 + 1960, 200 + 310, 120, 60).getPattern(any()) } }
     }
 
@@ -563,8 +510,6 @@ class SupportScoreScanTest {
         val result = scan.run()
 
         assertThat(result.screens).isEqualTo(2)
-        // The start's look at the rows, then per loop the screen's snapshot and the look before the scroll.
-        // Screens 1 and 3 are read, 5 and 7 unchanged.
         assertThat(scan.world.snaps).isEqualTo(8)
         assertThat(scan.reader.calls.map { it.first }).containsExactly(0, 1, 2, 2, 3, 4)
         assertThat(scan.reader.calls.map { it.third }).containsExactly(1, 1, 1, 3, 3, 3)
@@ -703,7 +648,6 @@ class SupportScoreScanTest {
     fun `the real bottom ends after exactly two extra scrolls`() {
         val scan = Scan(total = 9)
         val result = scan.run()
-        // Offsets 0, 2, 4, 6 read with three scrolls, then two scrolls that change nothing.
         assertThat(result.screens).isEqualTo(4)
         assertThat(scan.scrolls).isEqualTo(3 + 2)
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.Bottom)
@@ -725,7 +669,6 @@ class SupportScoreScanTest {
         val scan = Scan(total = 13)
         scan.world.droppedScrolls += setOf(2, 4)
         val result = scan.run()
-        // Offsets 0, 2, (2), 4, (4), 6, 8, 10, then two scrolls that leave offset 10 as it was.
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.Bottom)
         assertThat(result.screens).isEqualTo(6)
         assertThat(scan.scrolls).isEqualTo(9)
@@ -859,7 +802,6 @@ class SupportScoreScanTest {
         val result = scan.run()
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.UserStopped)
         assertThat(result.screens).isEqualTo(1)
-        // The start's look at the rows, the first screen and the look before its scroll.
         assertThat(scan.world.snaps).isEqualTo(3)
     }
 
@@ -976,7 +918,6 @@ class SupportScoreScanTest {
                        "clamped":[],"captureMicros":30000,"fieldOffset":0},
              "reason":null,"detail":null,"captureMicros":30000,"postNativeLooks":1,"frameCheck":{"offset":0},"nativeFrames":1}
         """))
-        // 200x140 at 2x of the 100x70 region around the field: a 4-byte size header and the pixels.
         assertThat(native0.size).isEqualTo(4 + 200 * 140)
 
         val summary = scan.summary(result)
@@ -1004,7 +945,6 @@ class SupportScoreScanTest {
 
     @Test
     fun `a field under the bottom band is saved as a crop and logged as not asked`() {
-        // Rows at 200, 630 and 1060: the third is a whole 60x30 field under the band.
         val scan = Scan(total = 3, pitch = 430)
         val result = scan.run()
         assertThat(scan.reader.calls.map { it.first }).containsExactly(0, 1)
@@ -1025,7 +965,6 @@ class SupportScoreScanTest {
 
     @Test
     fun `a field cut by the bottom of the game area still goes to the engine and is logged with its crop_size answer`() {
-        // Rows at 200, 640 and 1080: the third field ends below 1440 and is cut to 60x25.
         val scan = Scan(total = 3, pitch = 440)
         val result = scan.run()
         assertThat(scan.engine.reads.size).isEqualTo(3)
@@ -1040,7 +979,6 @@ class SupportScoreScanTest {
 
     @Test
     fun `at the band's boundary the scan asks the engine at 1056 and not at 1058, and the not-asked row keeps its crop`() {
-        // JP rows at 200, 628 and 1056 or 1058; the third shows +62/+16.
         fun scan(pitch: Int) = Scan(
             total = 3, pitch = pitch, server = GameServer.Jp.Original,
             rust = { id -> if (id == 2) EngineAnswers.compound(62, 16) else rustScore(id) },
@@ -1180,8 +1118,6 @@ class SupportScoreScanTest {
         val scan = Scan(total = 7)
         val result = scan.run()
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.Bottom)
-        // Three screens read (offsets 0, 2, 4), then two unchanged ones without a capture.
-        // Snapshots: the start, then per screen its own one; the pre-scroll look comes after the capture.
         assertThat(scan.native.calls).containsExactly(
             Native.Call(rowLines = 3, nativeLines = 0, snaps = 2, gestures = 0),
             Native.Call(rowLines = 6, nativeLines = 3, snaps = 4, gestures = 1),
@@ -1285,7 +1221,6 @@ class SupportScoreScanTest {
         assertThat(result.screens).isEqualTo(2)
         assertThat(result.rows).isEqualTo(6)
         assertThat(scan.world.gestures).containsExactly("scrollDown")
-        // The start, two screens and the look before the first scroll; none after the failed restore.
         assertThat(scan.world.snaps).isEqualTo(4)
         val natives = scan.nativeLines(result)
         assertThat(natives.map { it.getValue("native") is JsonObject }).containsExactly(true, true, true, false, false, false)
@@ -1462,7 +1397,6 @@ class SupportScoreScanTest {
     @Test
     fun `a screen without a native capture gets one look and no wait`() {
         val scan = Scan(total = 2)
-        // Snapshots: 0 the start, 1 the first screen, 2 its look, 3 the unchanged screen, 4 its look.
         scan.world.onSnap = { if (it == 4) scan.world.dialogOpen = true }
         val result = scan.run()
 
@@ -1481,7 +1415,6 @@ class SupportScoreScanTest {
         assertThat(ScoreScanFrameStats(71.25, 0, 255).toString()).isEqualTo("mean 71.3, min 0, max 255")
     }
 
-    /** A storage whose folders pass through [hook] (to fail or observe writes as a real disk can). */
     private fun Scan.hookFolders(hook: (ScoreScanFolder) -> ScoreScanFolder) {
         val real = storage
         storage = object : ScoreScanStorage by real {
@@ -1501,7 +1434,6 @@ class SupportScoreScanTest {
     @Test
     fun `a look counts only once its snapshot was taken and checked`() {
         val first = Scan(total = 7)
-        // Snapshots: 0 the start, 1 the first screen, 2 its first look.
         first.world.failingSnaps += 2
         assertFailsWith<IllegalStateException> { first.run() }
         assertThat(first.linesOnDisk().natives().map { it.getValue("postNativeLooks") }).containsExactly(JsonNull, JsonNull, JsonNull)
@@ -1736,7 +1668,6 @@ class SupportScoreScanTest {
         assertThat(nearLines.map { it.obj("native").int("fieldOffset") }).containsExactly(reach, reach)
         assertThat(nearLines.all { it.best() > 0.99 && it.obj("frameCheck").int("offset") == reach }).isTrue()
         assertThat(near.nativeFiles(nearResult)).containsExactly("s000-r0.png", "s000-r1.png")
-        // The saved region is the mapped one, not moved by the offset.
         assertThat(nearLines[0].obj("native").obj("region")).isEqualTo(Json.parseToJsonElement("""{"x":1996,"y":160,"w":200,"h":140}"""))
 
         val moving = Scan(total = 2)
@@ -1953,7 +1884,6 @@ class SupportScoreScanTest {
         assertThat(scan.nativeFiles(result)).containsExactly("s000-r0.png", "s000-r2.png")
     }
 
-    /** A frame of random texture whose rows repeat every [period] px (0: no repeat). */
     private fun texture(width: Int, height: Int, period: Int = 0): GrayPattern {
         val random = kotlin.random.Random(11)
         val rows = if (period > 0) period else height
@@ -1961,7 +1891,6 @@ class SupportScoreScanTest {
         return GrayPattern(width, height, ByteArray(width * height) { table[(it / width) % rows][it % width] })
     }
 
-    /** The 720p pixels a read would have had for the native field at [field]. */
     private fun readAt(frame: GrayPattern, field: Region) = frame.crop(field).resize(Size(60, 30)).grayPixels()!!
 
     private fun checkAt(frame: GrayPattern, map: ScoreScanNativeMap, fieldImage: Region, trueOffset: Int): io.github.fate_grand_automata.scripts.supportSelection.ScoreScanFrameCheck {
@@ -1987,7 +1916,6 @@ class SupportScoreScanTest {
         assertThat(kotlin.math.abs(bottom.match!! - 1.0) < 1e-9).isTrue()
         val belowTop = checkAt(frame, map, Region(600, 0, 60, 30), 4)
         assertThat(belowTop.offset).isEqualTo(4)
-        // A read that only a field reaching above the frame would match: crop clips, so that offset must be skipped.
         val topCrop = ScoreScanNative.crop(map, Region(600, 0, 60, 30))!!
         val aboveTop = ScoreScanNative.check(frame, map, topCrop, readAt(frame, Region(1200, -6, 120, 60)), Size(60, 30))
         assertThat(aboveTop.offset!! >= 0).isTrue()
@@ -2006,7 +1934,6 @@ class SupportScoreScanTest {
 
     @Test
     fun `the search reach is rounded up for a scale that is not whole`() {
-        // 1080 / 720 = 1.5 native px a 720p px, so 3 px reach 4.5 and the search goes to 5.
         val map = ScoreScanNativeMap(Size(1920, 1080), Size(1280, 720), Location(0, 0))
         val found = checkAt(texture(1920, 1080), map, Region(600, 300, 60, 30), 5)
         assertThat(found.offset).isEqualTo(5)
@@ -2064,7 +1991,6 @@ class SupportScoreScanTest {
     @Test
     fun `the NP summary counts found and who answered, and the result carries them`() {
         val scan = Scan(total = 7)
-        // Rows 2 and 4 are on two screens, so they are read twice.
         val reads = listOf(
             npRead(3),
             npRead(3),
@@ -2141,7 +2067,6 @@ class SupportScoreScanTest {
         for (id in 0..2) assertThat(scan.npRow(result, 0, id).str("time")).isEqualTo(scoreTimes[id])
     }
 
-    /** NP writes (crops, JSON, summary) throw [failure]; every other write is the real one. */
     private fun Scan.failNpWrites(summary: Boolean = true, failure: () -> Exception) = hookFolders { real ->
         object : FolderHook(real) {
             override fun writeNp(fileName: String, bytes: ByteArray) { throw failure() }
@@ -2165,7 +2090,6 @@ class SupportScoreScanTest {
         assertThat(text(failing, b, ScoreScanLog.LINES)).isEqualTo(text(without, a, ScoreScanLog.LINES))
         assertThat(text(failing, b, ScoreScanLog.SUMMARY)).isEqualTo(text(without, a, ScoreScanLog.SUMMARY))
         assertThat(failing.world.gestures).isEqualTo(without.world.gestures)
-        // Each of the six rows read fails at its first write, and the summary's write fails too.
         assertThat(b.np!!.writeErrors).isEqualTo(7)
         assertThat(b.np!!.lastWriteError).isEqualTo("java.io.IOException: disk full")
         assertThat(b.np!!.errors).isEqualTo(0)

@@ -1,4 +1,4 @@
-"""Tests for the Robolectric jar cache of Main CI (issue #658). Standard library only."""
+# #658
 import hashlib
 import http.server
 import os
@@ -15,7 +15,6 @@ import robolectric_offline as r
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..', '..')
 
-# Build.VERSION_CODES names the tests use in @Config(sdk = [...]).
 NAMED_SDKS = {'VANILLA_ICE_CREAM': 35}
 
 
@@ -25,8 +24,7 @@ def read(*parts):
 
 
 def sdks_used_by_tests():
-    """Every SDK level named in an @Config(sdk = [...]) of app/src/test, plus targetSdk, which Robolectric
-    uses for a test without one."""
+    # app/src/test/
     used = set()
     test_root = os.path.join(REPO, 'app', 'src', 'test')
     for base, _, files in os.walk(test_root):
@@ -82,7 +80,6 @@ class ManifestTest(unittest.TestCase):
 
 
 class _Server:
-    """Serves {path: bytes}; the first `fail_first` requests of every path answer 503."""
 
     def __init__(self, files, fail_first=0, truncate_first=0):
         self.files = files
@@ -102,8 +99,6 @@ class _Server:
                     return
                 self.send_response(200)
                 if n <= outer.truncate_first:
-                    # A chunked response that ends before its last chunk: http.client raises IncompleteRead,
-                    # which is an HTTPException and not an OSError.
                     half = body[:len(body) // 2]
                     self.send_header('Transfer-Encoding', 'chunked')
                     self.end_headers()

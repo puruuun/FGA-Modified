@@ -62,7 +62,6 @@ class SingleUseCaTest {
         val privateKeyFields = IssuedCerts::class.java.declaredFields.filter { PrivateKey::class.java.isAssignableFrom(it.type) }
         assertEquals(listOf("leafKey"), privateKeyFields.map { it.name })
         assertTrue(IssuedCerts::class.java.declaredFields.none { it.type == java.security.KeyPair::class.java })
-        // the exposed key is the leaf's, not the CA's
         val sig = java.security.Signature.getInstance("SHA256withRSA")
         sig.initSign(issued.leafKey); sig.update(byteArrayOf(1))
         val s = sig.sign()

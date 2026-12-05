@@ -31,7 +31,6 @@ internal fun resourceLogFixture(keys: Set<String>): List<CaptureLogItem> {
     return listOf(CaptureLogItem(outside = outsideFixture().copy(period = period)))
 }
 
-/** Robolectric runs on Windows: decode local files explicitly, and prohibit every network request. */
 internal fun localIconLoader(context: Context) = ImageLoader.Builder(context).components {
     add(object : Interceptor {
         override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
@@ -46,7 +45,6 @@ internal fun localIconLoader(context: Context) = ImageLoader.Builder(context).co
     })
 }.build()
 
-/** Generated local test images; no game assets, real accounts or network calls. */
 internal fun localIconNames(context: Context): GameNameMap {
     val ids = iconItemIds + listOf(6510L, 6001L)
     val icons = ids.associateWith { id ->

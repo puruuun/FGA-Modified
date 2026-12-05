@@ -223,7 +223,6 @@ class DashboardAccountCardsUiTest {
                 assertTrue("section $section: block ${blocks[i]} (top=${tops[i]}) above ${blocks[i + 1]} (top=${tops[i + 1]})", tops[i] < tops[i + 1])
             }
         }
-        // Recent activity is in Overview now, not a block of its own.
         compose.onNodeWithTag("dashboard-section:6").assertDoesNotExist()
     }
 
@@ -349,7 +348,6 @@ class DashboardAccountCardsUiTest {
         compose.onNodeWithText("#111").assertExists()
         compose.onNodeWithText("픽업 12").assertExists()
 
-        // Recent log starts collapsed and expands on tap.
         compose.onNodeWithTag("dashboard-summons-log-toggle").assertTextEquals("+ 최근 소환 내역 (2)")
         compose.onNodeWithTag("dashboard-summons-log").assertDoesNotExist()
         compose.onNodeWithTag("dashboard-summons-log-toggle").performScrollTo().performClick()

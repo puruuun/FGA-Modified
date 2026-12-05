@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** #613: the overlay dialogs have the same small corners whatever `dialogCornerRadius` the system theme has. */
+// #613
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.VANILLA_ICE_CREAM], qualifiers = "w800dp-h360dp-xhdpi")
 class OverlayDialogShapeTest {

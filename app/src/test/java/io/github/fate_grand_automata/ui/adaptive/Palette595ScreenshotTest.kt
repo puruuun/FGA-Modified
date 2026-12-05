@@ -13,11 +13,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Before/after set for the palette change: the screens the colour roles reach, at phone width in
- * the light and dark theme. Images land in `build/outputs/roborazzi/palette595/`. Recorded by
- * `:app:recordRoborazziCi`, never part of the CI run.
- */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])

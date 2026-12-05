@@ -6,12 +6,7 @@ import java.io.InputStream
 import java.util.Random
 import kotlin.test.*
 
-/**
- * The guard copies runs in bulk. This compares it with a plain byte-at-a-time version of the same rules on random
- * bodies, cut into reads of different sizes, so the fast paths and the chunk boundaries cannot change the output.
- */
 class LoginShapeGuardOracleTest {
-    /** One byte at a time, no run copying; the rules are those documented on [LoginShapeGuard]. */
     private fun reference(input: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()
         val held = ByteArrayOutputStream()
@@ -123,7 +118,6 @@ class LoginShapeGuardOracleTest {
         } + ws() + "}"
     }
 
-    /** Biased towards the shapes the guard cares about: known keys at the right depths with right and wrong value types. */
     private fun Random.body(): String {
         fun table(name: String) = "\"$name\":" + ws() +
             (if (nextInt(3) == 0) value(3) else "[" + (0 until nextInt(3)).joinToString(",") { "{\"id\":${nextInt(9)}}" } + "]")
@@ -162,7 +156,6 @@ class LoginShapeGuardOracleTest {
         var runs = 0
         repeat(4000) {
             var text = random.body().toByteArray(Charsets.UTF_8)
-            // A third of the cases are damaged: the guard only transforms bytes, so it must agree on garbage too.
             if (random.nextInt(3) == 0 && text.isNotEmpty()) {
                 val damaged = text.toMutableList()
                 repeat(1 + random.nextInt(3)) {

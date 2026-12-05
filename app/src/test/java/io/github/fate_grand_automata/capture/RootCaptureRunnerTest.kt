@@ -48,7 +48,6 @@ class RootCaptureRunnerTest {
         val events: MutableList<String> = CopyOnWriteArrayList(),
         val failingPorts: MutableSet<Int> = mutableSetOf(),
         var alive: Boolean = true,
-        /** When set, awaitOpenConnections blocks for the whole slice and reports connections still open. */
         var slowAwait: Boolean = false,
     ) : RootCaptureRunner.ProxyController {
         var listeningPort: Int? = null
@@ -165,7 +164,6 @@ class RootCaptureRunnerTest {
                 stdin.contains("-A FGA_CAP_10999") -> {
                     events += "shell:apply"
                     assertTrue(flag.isSet(), "Flag must be set before apply runs")
-                    // K2: one script, apply first and the watchdog start after it.
                     assertTrue(stdin.indexOf("-A FGA_CAP_10999") < stdin.indexOf("setsid nohup sh"))
                     events += "shell:startWatchdog"
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
@@ -545,16 +543,13 @@ class RootCaptureRunnerTest {
         drainExecutor()
 
         runner.requestStopReading()
-        // Wait for first cleanup attempt (which fails)
         val firstBatch = CountDownLatch(1)
         executor.execute { firstBatch.countDown() }
         assertTrue(firstBatch.await(2, TimeUnit.SECONDS))
 
-        // After first failure, listener is still accepting and flag is still set
         assertEquals(RootCaptureRunner.CLEANUP_RETRY_MESSAGE, callbacks.cleanupRetryMessage)
         assertTrue(flag.isSet())
 
-        // Wait for retry to succeed
         assertTrue(retryDone.await(3, TimeUnit.SECONDS))
         drainExecutor()
 
@@ -581,13 +576,11 @@ class RootCaptureRunnerTest {
             executor = executor,
         )
 
-        // Flag clear -> 0 shell calls
         assertFalse(flag.isSet())
         runner.cleanupIfFlagSet()
         drainExecutor()
         assertEquals(0, shellCalls)
 
-        // Flag set -> cleanup called and flag cleared
         flag.markMaybeActive()
         assertTrue(flag.isSet())
         runner.cleanupIfFlagSet()
@@ -712,7 +705,6 @@ class RootCaptureRunnerTest {
             ),
             order,
         )
-        // The port change is not a stop: nothing reports the rules or the service as finished.
         assertFalse(events.contains("onCleanupSucceeded"))
         assertFalse(events.contains("onRulesRemoved"))
         assertEquals(9001, callbacks.appliedPort)
@@ -759,7 +751,6 @@ class RootCaptureRunnerTest {
         assertNull(proxy.listeningPort)
         assertTrue(runner.isIdle())
         assertFalse(events.any { it.startsWith("apply:") || it.startsWith("watchdog:") })
-        // The old rules were taken away before the new port was tried.
         assertTrue(events.indexOf("shell:cleanup") < events.indexOf("listen:9001"))
     }
 
@@ -832,7 +823,6 @@ class RootCaptureRunnerTest {
         assertEquals(8899, callbacks.appliedPort)
         assertTrue(runner.isReadingWanted())
         assertEquals(1, callbacks.cleanupGenerations.size)
-        // The completion of the interrupted stop is stale: the service must not stop itself on it.
         assertFalse(
             RootCaptureRunner.shouldStopServiceAfterCleanup(
                 callbacks.cleanupGenerations.single(),
@@ -875,7 +865,6 @@ class RootCaptureRunnerTest {
 
         assertEquals(1, events.count { it == "closeProxy" })
         assertEquals(1, events.count { it == "onCleanupSucceeded" })
-        // A newer stop does not make the completion stale: the service still stops on it.
         assertTrue(
             RootCaptureRunner.shouldStopServiceAfterCleanup(
                 callbacks.cleanupGenerations.single(),
@@ -902,7 +891,6 @@ class RootCaptureRunnerTest {
         runner.requestShutdown()
         drainExecutor()
 
-        // K1: nothing to close, but the service completion still arrives, once for two stops (H3).
         assertEquals(listOf("onCleanupSucceeded"), events.toList())
         assertEquals(0, shellCalls)
         assertTrue(
@@ -958,7 +946,6 @@ class RootCaptureRunnerTest {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK))
                 stdin.contains("-A FGA_CAP_10999") -> {
-                    // A failing apply exits before the watchdog part of the script, so no watchdog marker appears.
                     RootShellOutput(1, listOf("FGA_FAIL_STEP=3"))
                 }
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
@@ -1107,7 +1094,6 @@ class RootCaptureRunnerTest {
             Thread.sleep(10)
         }
 
-        // Draining has started: rules are gone and reading is already reported off, listener not closed yet.
         assertTrue(events.indexOf("onRulesRemoved") >= 0)
         assertTrue(events.indexOf("clearContexts") < events.indexOf("onRulesRemoved"))
         assertTrue(events.indexOf("onRulesRemoved") < events.indexOf("stopAccepting"))
@@ -1171,12 +1157,10 @@ class RootCaptureRunnerTest {
         drainExecutor()
         events.clear()
 
-        // Chain present -> no re-apply
         runner.requestPeriodicCheck()
         drainExecutor()
         assertEquals(listOf("checkChains:true"), events.toList())
 
-        // Chain missing -> re-applies
         events.clear()
         chainPresent = false
         runner.requestPeriodicCheck()
@@ -1229,13 +1213,11 @@ class RootCaptureRunnerTest {
             executor = executor,
         )
 
-        // Inspect state immediately after the first batch completes before the retry timer fires
         runner.requestStartReading(8899)
         val firstBatch = CountDownLatch(1)
         executor.execute { firstBatch.countDown() }
         assertTrue(firstBatch.await(2, TimeUnit.SECONDS))
 
-        // After failed apply + failed rollback cleanup: listener open, retry scheduled, onApplyFailed reports retrying, flag set
         assertEquals(8899, proxy.listeningPort)
         assertTrue(proxy.accepting)
         assertTrue(callbacks.lastApplyFailedRetrying)
@@ -1246,7 +1228,6 @@ class RootCaptureRunnerTest {
             "Retry state must be scheduled before onApplyFailed is posted",
         )
 
-        // Wait for retry to succeed
         assertTrue(retryDone.await(3, TimeUnit.SECONDS))
         drainExecutor()
 
@@ -1367,14 +1348,12 @@ class RootCaptureRunnerTest {
         executor.execute { firstBatch.countDown() }
         assertTrue(firstBatch.await(2, TimeUnit.SECONDS))
 
-        // First shutdown cleanup failed -> listener kept, retry scheduled, flag still set
         assertEquals(8899, proxy.listeningPort)
         assertTrue(proxy.accepting)
         assertTrue(flag.isSet())
         assertEquals(RootCaptureRunner.CLEANUP_RETRY_MESSAGE, callbacks.cleanupRetryMessage)
         assertFalse(events.contains("onCleanupSucceeded"))
 
-        // Retry succeeds -> proxy closed, flag cleared
         assertTrue(retryDone.await(3, TimeUnit.SECONDS))
         drainExecutor()
 
@@ -1424,7 +1403,6 @@ class RootCaptureRunnerTest {
             executor = executor,
         )
 
-        // 1. Success -> flag cleared and proxy closed
         cleanupMode = "ok"
         runner.requestStartReading(8899)
         drainExecutor()
@@ -1433,7 +1411,6 @@ class RootCaptureRunnerTest {
         assertFalse(flag.isSet())
         assertNull(proxy.listeningPort)
 
-        // 2. Cleanup failure -> flag stays set
         cleanupMode = "fail"
         runner.requestStartReading(8899)
         drainExecutor()
@@ -1441,7 +1418,6 @@ class RootCaptureRunnerTest {
         runner.onDestroyCleanup(maxWaitMs = 2_000L)
         assertTrue(flag.isSet(), "Flag must remain set when onDestroyCleanup fails")
 
-        // 3. Timeout -> returns after maxWaitMs and leaves flag set
         cleanupMode = "timeout"
         flag.markMaybeActive()
         runner.onDestroyCleanup(maxWaitMs = 25L)
@@ -1513,7 +1489,6 @@ class RootCaptureRunnerTest {
             executor = executor,
         )
 
-        // Hold executor while start and stop are queued back-to-back
         val gate = CountDownLatch(1)
         executor.execute { gate.await(2, TimeUnit.SECONDS) }
         runner.requestStartReading(8899)
@@ -1525,7 +1500,6 @@ class RootCaptureRunnerTest {
         assertFalse(flag.isSet())
         assertNull(proxy.listeningPort)
 
-        // Also verify stop queued while startListening is in flight drops apply and closes listener
         events.clear()
         proxy.onStartListeningHook = {
             runner.requestStopReading()
@@ -1822,7 +1796,6 @@ class RootCaptureRunnerTest {
         assertTrue(flag.isSet())
     }
 
-    /** Fake shell for the conflict-check tests; each script kind answers from the settings below. */
     private inner class ConflictShell(val ran: MutableList<String>) : RootShell {
         var detect: RootShellOutput = RootShellOutput(0, listOf(RootRedirectScripts.MARKER_GUARD_OK))
         var check: RootShellOutput = RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK))
@@ -1909,7 +1882,6 @@ class RootCaptureRunnerTest {
         events.clear()
 
         shell.detect = otherAppLive
-        // The chain is gone too, so a re-apply would follow if the conflict were not decided first.
         shell.check = RootShellOutput(1, listOf("FGA_FAIL_STEP=1"))
         runner.requestPeriodicCheck()
         drainExecutor()
@@ -1974,7 +1946,6 @@ class RootCaptureRunnerTest {
         assertTrue(ran.contains(expected), "the re-apply must carry the watchdog start: $ran")
         assertEquals("onApplied:8899:1:1:false", events.last())
 
-        // The watchdog does not come up after the re-apply: rules never stay without their watchdog (K2).
         ran.clear()
         events.clear()
         shell.applyAndWatchdog = RootShellOutput(

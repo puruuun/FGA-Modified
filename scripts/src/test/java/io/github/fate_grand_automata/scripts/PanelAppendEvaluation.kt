@@ -7,7 +7,6 @@ import java.security.MessageDigest
 import javax.imageio.ImageIO
 import kotlinx.serialization.json.*
 
-/** Host measurement only. No Python reimplementation of features, channels, gates or bank decisions. */
 object PanelAppendEvaluation {
     @JvmStatic fun main(args: Array<String>) {
         val root = File(args[0])
@@ -33,7 +32,6 @@ object PanelAppendEvaluation {
                 (pixel shr (16 - i % 3 * 8)).toByte()
             }
         }
-        // Decoded full-frame RGB identifies duplicates even when PNG encodings differ.
         val hashes = images.keys.associateWith { path ->
             MessageDigest.getInstance("SHA-256").digest(rgb(path)).joinToString("") { "%02x".format(it) }
         }
@@ -51,7 +49,7 @@ object PanelAppendEvaluation {
                 val server = case.str("server")
                 val slot = case.num("slot")
                 val expected = case.getValue("expected").jsonObject.num("level")
-                if (expected == 0) continue // Lock recognition is validated by the device suite.
+                if (expected == 0) continue
                 val file = case.str("file")
                 val (cross, own) = banks.getValue(server)
                 val heldOut = if (lofo) hashes.filterValues { it == hashes.getValue(file) }.keys else emptySet()

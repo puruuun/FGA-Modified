@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.milliseconds
 
-/** Upstream's four Chain Priority fine-tune settings (#654): its keys and defaults. */
+// #654
 class ChainPriorityFineTunePrefsTest {
     @Test
     fun `defaults are upstream's, and the two waits equal the fixed waits they replace`() {
@@ -38,8 +38,6 @@ class ChainPriorityFineTunePrefsTest {
     }
 
     private fun preferencesWith(values: Map<String, Int>): PreferencesImpl {
-        // Startup migrations write their done flags into this store; the writes are dropped because
-        // these tests only read the setting keys back.
         val editor = Proxy.newProxyInstance(
             SharedPreferences.Editor::class.java.classLoader,
             arrayOf(SharedPreferences.Editor::class.java)
@@ -48,7 +46,6 @@ class ChainPriorityFineTunePrefsTest {
             SharedPreferences::class.java.classLoader,
             arrayOf(SharedPreferences::class.java)
         ) { _, method, args ->
-            // Only the given keys are stored; every other key reads its default, as SharedPreferences does.
             when (method.name) {
                 "getInt" -> values[args[0] as String] ?: args[1]
                 "getString", "getStringSet", "getBoolean", "getLong", "getFloat" -> args[1]
@@ -57,7 +54,6 @@ class ChainPriorityFineTunePrefsTest {
                 else -> throw UnsupportedOperationException(method.name)
             }
         } as SharedPreferences
-        // PrefsCore only touches its Context inside functions that these tests never call.
         val prefs = PrefsCore(PrefMaker(store), ContextWrapper(null))
         return PreferencesImpl(prefs, CompletedRunsHolder())
     }

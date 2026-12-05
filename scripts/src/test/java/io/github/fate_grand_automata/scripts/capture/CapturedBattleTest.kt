@@ -3,7 +3,6 @@ package io.github.fate_grand_automata.scripts.capture
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
-/** Handwritten fictional ids and values, matching only the observed KR field structure. */
 class CapturedBattleTest {
     private fun body(success: String, updated: String = "{}") = Json.parseToJsonElement(
         """{"response":[{"success":$success}],"cache":{"updated":$updated}}""").jsonObject
@@ -63,13 +62,13 @@ class CapturedBattleTest {
             assertNull(CapturedBattle.parse(body("""{"resultDropInfos":$drops}"""), null)!!.drops)
         }
         val unknown = CapturedBattle.parse(body("""{"myDeck":{"svts":[{"id":901}]}}"""), null)!!.bond!!.single()
-        assertNull(unknown.svtId) // Battle-local id must never become a public servant id.
+        assertNull(unknown.svtId)
         assertNull(unknown.cap); assertNull(unknown.gained)
     }
 
     @Test fun `cap and ten plus rank ups stop only watched result slots`() {
         val battle = CapturedBattle(null, listOf(
-            CapturedBond(1, 901, 10, 10, 11, 5), // Ten with room to grow is not MAX.
+            CapturedBond(1, 901, 10, 10, 11, 5),
             CapturedBond(2, 902, 9, 10, 11, 5),
             CapturedBond(3, 903, 11, 12, 13, 5),
             CapturedBond(4, 904, 12, 12, 12, 0),

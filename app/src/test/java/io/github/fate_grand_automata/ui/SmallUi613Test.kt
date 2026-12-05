@@ -72,7 +72,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.math.abs
 
-/** #613: the small UI fixes. Each one keeps what its control does and stores. */
+// #613
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [32], qualifiers = "en-w360dp-h800dp-hdpi")
@@ -89,8 +89,6 @@ class SmallUi613Test {
         shared.edit().clear().commit()
         return PrefsCore(PrefMaker(shared), context)
     }
-
-    // Build chip
 
     @Test
     fun `build chip has no leading icon and still opens the build info`() {
@@ -110,13 +108,10 @@ class SmallUi613Test {
         assertEquals(1, opened)
     }
 
-    // Collection button
-
     private fun buttonColour(running: Boolean, dark: Boolean): Int {
         compose.setContent { FGATheme(darkTheme = dark) { CaptureMainButton(running) {} } }
         compose.waitForIdle()
         val image = compose.onNode(hasClickAction()).captureToImage().asAndroidBitmap()
-        // Left of the icon, inside the container.
         return image.getPixel((6 * 1.5f).toInt(), image.height / 2)
     }
 
@@ -139,8 +134,6 @@ class SmallUi613Test {
 
     @Test fun `start button is primary in the dark theme`() =
         assertColour(md_theme_dark_primary, buttonColour(running = false, dark = true))
-
-    // Support class picker
 
     @Test
     @Config(qualifiers = "en-w1280dp-h800dp-hdpi")
@@ -169,9 +162,6 @@ class SmallUi613Test {
         assertEquals(SupportClass.Archer, selected)
     }
 
-    // Thumbnail index
-
-    // The index only looks at names, so the files need no real image data.
     private fun pngFile(file: File, @Suppress("UNUSED_PARAMETER") color: Int) {
         file.parentFile!!.mkdirs()
         file.writeBytes(byteArrayOf(1))
@@ -237,8 +227,6 @@ class SmallUi613Test {
         }
     }
 
-    // Support picker
-
     private fun faceFixture(): Triple<File, Map<String, String>, FaceThumbnails> {
         val root = supportRoot()
         pngFile(File(root, "support/servant/Alpha/a.png"), 0xFFFF0000.toInt())
@@ -246,7 +234,6 @@ class SmallUi613Test {
         File(root, "support/servant/Beta").mkdirs()
         val index = index(root)
         return Triple(root, linkedMapOf("Alpha" to "Alpha", "Beta" to "Beta", "Gamma" to "Gamma"), FaceThumbnails { name ->
-            // A real file Uri would make Coil decode on its own thread, which aborts the JVM under Robolectric on Linux.
             index.thumbnail(name)?.let { android.graphics.drawable.ColorDrawable(0xFF3F51B5.toInt()) }
         })
     }
@@ -306,8 +293,6 @@ class SmallUi613Test {
         assertEquals(setOf("One"), pref.get())
     }
 
-    // Materials dialog
-
     @Test
     fun `materials dialog shows the item icons, toggles, stores the same set and clears all`() {
         val pref = prefsCore("mat613").forBattleConfig("t").materials
@@ -315,7 +300,6 @@ class SmallUi613Test {
         val second = MaterialEnum.entries[1]
         pref.set(setOf(first))
         compose.setContent { FGATheme { pref.Materials() } }
-        // The summary strip shows the icons too, so the dialog's own are the ones under the dialog root.
         compose.onNodeWithText(context.getString(R.string.p_mats).uppercase()).performClick()
         val firstName = context.getString(first.stringRes)
         val icon = compose.onNode(hasContentDescription(firstName) and hasAnyAncestor(isDialog()), useUnmergedTree = true)
@@ -344,8 +328,6 @@ class SmallUi613Test {
         compose.onNodeWithText("OK").performClick()
         assertTrue(pref.get().isEmpty())
     }
-
-    // Checks that need a preferred servant (NP level) and checks that do not (+62, and +16 with Grand Servant)
 
     private fun support(name: String) = prefsCore(name).let { it to it.forBattleConfig("t").support }
 

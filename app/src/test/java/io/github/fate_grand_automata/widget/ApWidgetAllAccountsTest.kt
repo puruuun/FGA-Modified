@@ -49,8 +49,6 @@ class ApWidgetAllAccountsTest {
 
     private fun cells(host: View): List<View> = host.findViewById<ViewGroup>(R.id.ap_all_cells).let { g -> (0 until g.childCount).map(g::getChildAt) }
 
-    // --- settings -------------------------------------------------------------------------------
-
     @Test fun defaultsKeepTheOldLookExceptTheLogButton() {
         val defaults = WidgetSettings()
         assertEquals(WidgetDisplayStyle.OneAccount, defaults.displayStyle)
@@ -79,8 +77,6 @@ class ApWidgetAllAccountsTest {
         assertFalse(read.showLogButton)
     }
 
-    // --- how many cells fit ------------------------------------------------------------------------
-
     @Test fun cellCountFollowsTheWidthAndTheTiles() {
         assertEquals(1, allAccountsCellCount(150, showLog = false, showService = true, accountCount = 5))
         assertEquals(2, allAccountsCellCount(272, showLog = false, showService = true, accountCount = 5))
@@ -88,21 +84,18 @@ class ApWidgetAllAccountsTest {
         assertEquals(2, allAccountsCellCount(300, showLog = false, showService = true, accountCount = 5))
         assertEquals(1, allAccountsCellCount(272, showLog = true, showService = true, accountCount = 5))
         assertEquals(4, allAccountsCellCount(400, showLog = false, showService = true, accountCount = 5))
-        // No age label any more: log + service tiles on a phone 4x1 keep one cell below 292 dp, two from there on.
         assertEquals(1, allAccountsCellCount(291, showLog = true, showService = true, accountCount = 5))
         assertEquals(2, allAccountsCellCount(292, showLog = true, showService = true, accountCount = 5))
         assertEquals(2, allAccountsCellCount(360, showLog = true, showService = true, accountCount = 5))
         assertEquals(3, allAccountsCellCount(400, showLog = true, showService = true, accountCount = 5))
         assertEquals(4, allAccountsCellCount(400, showLog = false, showService = false, accountCount = 5))
         assertEquals(5, allAccountsCellCount(900, showLog = true, showService = true, accountCount = 5))
-        // Never more than there are accounts, never fewer than one.
         assertEquals(2, allAccountsCellCount(900, showLog = true, showService = true, accountCount = 2))
         assertEquals(1, allAccountsCellCount(10, showLog = true, showService = true, accountCount = 3))
     }
 
     @Test fun oneTwoThreeAndFiveAccountsAtSeveralWidths() {
         val cases = listOf(
-            // accounts, width, expected cells (service tile on, log off)
             Triple(1, 250, 1), Triple(1, 600, 1),
             Triple(2, 250, 2), Triple(2, 300, 2), Triple(2, 600, 2),
             Triple(3, 300, 2), Triple(3, 400, 3), Triple(3, 700, 3),
@@ -112,7 +105,6 @@ class ApWidgetAllAccountsTest {
             val host = host(data(n), width = width)
             assertEquals(expected, cells(host).size, "accounts=$n width=$width")
             assertEquals(View.VISIBLE, host.findViewById<View>(R.id.ap_all).visibility)
-            // The shown cells are the first ones, in model order.
             assertEquals((1..expected).map { "계정$it" }, cells(host).map { it.findViewById<TextView>(R.id.ap_all_name).text.toString() })
         }
     }
@@ -136,7 +128,6 @@ class ApWidgetAllAccountsTest {
                             val visible = android.graphics.Rect()
                             assertTrue(view.getGlobalVisibleRect(visible), "width=$width height=$height id=$id")
                             assertEquals(view.height, visible.height(), "Clipped control at width=$width height=$height id=$id")
-                            // The circle keeps its normal round 30 dp shape at every height.
                             assertEquals((30 * density).toInt(), view.width, "width=$width height=$height id=$id")
                             assertEquals(view.width, view.height, "width=$width height=$height id=$id")
                         }
@@ -166,8 +157,6 @@ class ApWidgetAllAccountsTest {
         assertEquals(View.VISIBLE, root.findViewById<View>(R.id.ap_tile_label).visibility)
         assertEquals((8 * context.resources.displayMetrics.density).toInt(), root.paddingTop)
     }
-
-    // --- cell contents --------------------------------------------------------------------------------
 
     @Test fun cellShowsNameApAndFullTimeWithoutBarOrNavigation() {
         val host = host(data(2), width = 400)
@@ -235,8 +224,6 @@ class ApWidgetAllAccountsTest {
         assertEquals("7002", intent.getStringExtra(WidgetIntents.EXTRA_OPEN_ACCOUNT))
     }
 
-    // --- tiles ---------------------------------------------------------------------------------------
-
     @Test fun serviceTileCanBeHiddenInBothStyles() {
         for (style in WidgetDisplayStyle.entries) {
             val base = WidgetSettings(displayStyle = style, showLogButton = false)
@@ -255,7 +242,6 @@ class ApWidgetAllAccountsTest {
         assertEquals(View.VISIBLE, host(data(2), settings, width = 300, logAvailable = true).findViewById<View>(R.id.ap_log_tile).visibility)
         assertEquals(View.GONE, host(data(2), settings, width = 200, logAvailable = true).findViewById<View>(R.id.ap_log_tile).visibility)
         assertEquals(View.GONE, host(data(2), settings, width = 300, logAvailable = false).findViewById<View>(R.id.ap_log_tile).visibility)
-        // A visible log tile takes room from the cells.
         assertEquals(3, cells(host(data(5), settings, width = 400, logAvailable = true)).size)
         assertEquals(4, cells(host(data(5), all.copy(showLogButton = false), width = 400)).size)
     }
@@ -282,8 +268,6 @@ class ApWidgetAllAccountsTest {
             shadowOf(icon.drawable).createdFromResId,
         )
     }
-
-    // --- change observer -------------------------------------------------------------------------------
 
     @Test fun badgeTextHelper() {
         assertEquals("JP", serverBadgeText(true, " jp "))

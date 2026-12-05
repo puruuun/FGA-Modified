@@ -12,10 +12,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class NpTurnsWireTest {
     companion object {
-        /** turns_wire.rs `golden_turns_reply`: 3 turns. */
         val GOLDEN_TURNS = intArrayOf(0x464E5431, 0, 3, 0, 0x3F400000, 0x3F000000, 1234, 0, 1, 51)
 
-        /** turns_wire.rs `golden_unknown_reply`: `12`, format. */
         val GOLDEN_TURNS_UNKNOWN = intArrayOf(0x464E5431, 0, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 2, 49, 50)
 
         fun reply(turns: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray =
@@ -110,7 +108,7 @@ class NpTurnsWireTest {
         assertNull(read.digitConfidence)
     }
 
-    /** native/fga-ffi/src/score_engine/wire-codes.txt (kinds turns_reason and turns_layout), which turns_wire.rs's test reads too. */
+    // native/fga-ffi/src/score_engine/wire-codes.txt
     @Test fun `codes match the table shared with turns_wire_rs`() {
         val table = File(System.getProperty("fga.scoreWireCodes")!!).readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }

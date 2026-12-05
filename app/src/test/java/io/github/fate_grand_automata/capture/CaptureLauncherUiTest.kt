@@ -50,7 +50,6 @@ class CaptureLauncherUiTest {
         val label = compose.onNodeWithText(context.getString(R.string.p_bond_position, 1), useUnmergedTree = true).getUnclippedBoundsInRoot()
         val box = compose.onNodeWithTag("${LauncherBondIgnoreBoxTagPrefix}1", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("title to label ${label.top - title.bottom}", label.top - title.bottom >= 6.dp)
-        // The checkbox draws a 20dp square at the centre of its node.
         val drawnTop = (box.top + box.bottom) / 2 - 10.dp
         assertTrue("label to box ${drawnTop - label.bottom}", drawnTop - label.bottom <= 8.dp)
         val slot = compose.onNodeWithTag("${LauncherBondIgnoreTagPrefix}1")
@@ -77,7 +76,6 @@ class CaptureLauncherUiTest {
         val track = compose.onNodeWithText(context.getString(R.string.p_bond_track))
         if (running) track.assertDoesNotExist() else track.assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.p_bond_ignore_characters)).assertIsDisplayed()
-        // Running is snapshotted when this window opens, even after a later recomposition.
         compose.runOnIdle { CaptureTracker.setRunning(!running); redraw.value++ }
         if (running) track.assertDoesNotExist() else track.assertIsDisplayed()
         compose.runOnIdle { response.build() }

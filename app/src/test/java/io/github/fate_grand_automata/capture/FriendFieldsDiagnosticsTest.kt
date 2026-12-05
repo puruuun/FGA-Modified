@@ -5,7 +5,6 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.*
 
-/** Synthetic private values must never reach schema diagnostics. */
 class FriendFieldsDiagnosticsTest {
     @TempDir lateinit var directory: File
     private fun body(text: String) = Json.parseToJsonElement(text).jsonObject

@@ -30,7 +30,6 @@ class FriendFilterPanelScreenshotTest {
         compose.onNodeWithTag("friends-deck-main").performClick()
     }) { FriendManagerContent(syntheticRoster(), friendTestNames(), FRIEND_NOW) }
 
-    /** Scrolled to the last-login row, with the unit dropdown open to see that it is not clipped. */
     private fun login(width: Int, height: Int) = compose.shoot("friend-filter-side", "FilterPanelLogin", width, height, locale = "ko", beforeCapture = {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("friends-row").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("friends-filter").performClick()

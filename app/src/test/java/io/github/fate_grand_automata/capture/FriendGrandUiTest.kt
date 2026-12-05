@@ -48,7 +48,6 @@ class FriendGrandUiTest {
         awaitRows(5)
         compose.onNodeWithTag("friends-filter").performClick()
         compose.onNodeWithTag("friends-deck-grand").performClick()
-        // Wide windows apply every change at once and close with 닫기; narrow ones apply with "N칸 보기".
         compose.onNodeWithTag(if (width >= 600) "friends-close" else "friends-apply").performClick()
         awaitRows(3)
         compose.onNodeWithText("인연: NP 차지", useUnmergedTree = true).assertIsDisplayed()
@@ -67,7 +66,6 @@ class FriendGrandUiTest {
         val bounds = compose.onNodeWithTag("friends-filter-panel").fetchSemanticsNode().boundsInRoot
         val density = compose.density.density
         if (width >= 600) {
-            // Wide windows: a 360 dp side panel on the right at full height; the list stays visible on the left.
             assertEquals(360 * density, bounds.width, 2f)
             assertEquals(width * density, bounds.right, 2f)
             assertEquals(0f, bounds.top, 1f)
@@ -76,11 +74,10 @@ class FriendGrandUiTest {
             assertTrue(list.right <= bounds.left + 1f)
         } else {
             assertEquals(0f, bounds.top, 1f)
-            // Full width on phones.
             assertEquals(width * density, bounds.width, 2f)
         }
         compose.onNodeWithTag("friends-login-amount").performScrollTo().assertTextEquals("3")
-        // One column at every width (owner, 2026-11-10): the CE section sits below the name field, not beside it.
+        // owner 2026-11-10
         val name = compose.onNodeWithTag("friends-name").fetchSemanticsNode()
         val ce = compose.onNodeWithTag("friends-ce").fetchSemanticsNode()
         assertTrue(ce.positionInRoot.y >= name.positionInRoot.y + name.size.height)

@@ -126,7 +126,6 @@ class CaptureBattleTrackingTest {
         every { with(f.api) { f.api.locations.scriptArea.findAll(proofPattern, any()) } } returns emptyList()
 
         f.materials.parseMaterials()
-        // Screen match found 1 Bone and 0 Proofs. Captured drops (3 Bones, 2 Proofs) are ignored.
         assertEquals(mapOf(MaterialEnum.Bone to 1), f.materials.farmed)
         verify(exactly = 2) { f.api.images.loadMaterial(any()) }
         assertTrue(f.feed.tokens.isEmpty())
@@ -175,7 +174,6 @@ class CaptureBattleTrackingTest {
 
     private fun checkOcrBondStop(server: GameServer) {
         val max = BondFrame.Normal(List(5) { if (it == 1) BondValue.Max else BondValue.Unknown })
-        // A captured MAX that CaptureBondStop would stop on must not stop by itself.
         val captured = Fixture(server)
         every { captured.config.trackBond } returns true
         every { captured.config.stopOnBondMax } returns true
@@ -190,7 +188,6 @@ class CaptureBattleTrackingTest {
         assertEquals(1, logs.count { it is ScriptLog.Bond && it.message.contains("comparison only)=[2]") })
         verify { captured.reader wasNot Called }
 
-        // Two adjacent OCR MAX frames in a watched slot stop with BondMax; gains are not read.
         val f = Fixture(server)
         every { f.config.trackBond } returns true
         every { f.config.stopOnBondMax } returns true
@@ -202,7 +199,6 @@ class CaptureBattleTrackingTest {
         verify(exactly = 0) { f.reader.read(true) }
         assertNull(f.bonds.summary())
 
-        // An ignored slot does not stop.
         val ignored = Fixture(server)
         every { ignored.config.stopOnBondMax } returns true
         every { ignored.config.bondMaxIgnoredCharacters } returns setOf(2)
@@ -210,7 +206,6 @@ class CaptureBattleTrackingTest {
         ignored.capture.start()
         assertEquals(max, ignored.bonds.process()); assertEquals(0, ignored.state.runs)
 
-        // A level-up to 10+ stops.
         val levelUp = Fixture(server)
         every { levelUp.config.stopOnBondMax } returns true
         every { levelUp.reader.read(false) } returns BondFrame.LevelUp(10, null, true)

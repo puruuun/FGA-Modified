@@ -148,7 +148,7 @@ class CommandStartGateTest {
     @Test
     fun `delayed command resets the turn offset on subsequent waves`() {
         val gate = gate()
-        gate.startAt(1, 2) // actual wave 2 turn 3
+        gate.startAt(1, 2)
         assertThat(gate.position(1, 2)).isEqualTo(CommandPosition(0, 0))
         assertThat(gate.position(1, 3)).isEqualTo(CommandPosition(0, 1))
         assertThat(gate.position(2, 0)).isEqualTo(CommandPosition(1, 0))
@@ -385,7 +385,6 @@ class CommandStartGateTest {
         assertThat(gate.check(hand(3), deployed)).isEqualTo(readyResult(3))
     }
 
-    /** Servant A holds [a] cards, B [b] and C the rest; every card is Buster. */
     private fun triHand(a: Int, b: Int) = CommandCard.Face.list.mapIndexed { index, card ->
         ParsedCard(card, when {
             index < a -> TeamSlot.A

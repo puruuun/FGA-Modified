@@ -26,23 +26,10 @@ import java.io.RandomAccessFile
 import java.security.MessageDigest
 import kotlin.math.ceil
 
-/**
- * ocrProbe suite (issue #530): the PP-OCRv6 recogniser through libfga_ffi.so (tract backend) on the
- * 370 labelled support-score crops.
- * Issue #535 adds the same recogniser with ONNX Runtime (`ort-*` cases), which needs a library
- * built with `-Pfga.native.ort=true`; without it those cases report themselves skipped.
- *
- * The model and the samples are local-only data (docs/agents/rust-native.md, "Test data"), so
- * they are pushed to the device before the run; the case file names their device paths. All cases
- * run in one process, so the case file puts each engine's memory case before its other cases.
- * Issue #568's `rust-engine` case is the exception: it loads the model packaged in the APK through
- * the product binding, so it needs no pushed model, and it runs after `rust-reader`, whose reads it
- * must equal.
- */
+// #530, #535, docs/agents/rust-native.md, #568
 internal fun runOcrProbeCase(runner: SupportDeviceTestRunner, case: JSONObject): JSONObject {
     val test = case.getString("test")
-    // Design 0026, completion criterion 3: these use the product binding, which must answer
-    // unavailable with a reason, not crash, also in an APK without libfga_ffi.so.
+    // docs/design/0026-rust-score-reader-release.md
     when (test) {
         "rust-engine-damaged-model", "rust-engine-short-model" -> return damagedModelCase(runner, case, test).also { Log.i(TAG, "$test: $it") }.put("test", test)
         "rust-engine-after-close" -> return afterCloseCase(runner, case).also { Log.i(TAG, "$test: $it") }.put("test", test)
@@ -63,7 +50,7 @@ internal fun runOcrProbeCase(runner: SupportDeviceTestRunner, case: JSONObject):
             val engine = ortEngine(case.optInt("threads", 0))
             if (test == "ort-memory") engineMemory(runner, case, engine) else engineRecognise(runner, case, engine)
         }
-        // Issue #549: tract with a chosen minimum width and kernel thread count.
+        // #549
         else -> if (test.startsWith("tract-width-") || test.startsWith("tract-threads-")) {
             val threads = case.optInt("threads", 1)
             if (threads > 1 && !tractThreadsBuilt()) return tractThreadsSkipped(test)
@@ -76,40 +63,25 @@ internal fun runOcrProbeCase(runner: SupportDeviceTestRunner, case: JSONObject):
 
 private const val TAG = "FgaOcrProbe"
 
-/**
- * tools/device-qa/run.py reads `requires`: with `--native` alone an ONNX Runtime case may be
- * skipped, with `--native-ort` it may not.
- */
+// tools/device-qa/run.py
 private fun ortSkipped(test: String): JSONObject = JSONObject().put("test", test).put("requires", "ort")
     .put("skipped", "libfga_ffi.so was built without the ort-probe feature; build with -Pfga.native=true -Pfga.native.ort=true")
 
-/** One recogniser backend behind libfga_ffi.so: its three calls and what its report adds. */
 private class Engine(
     val loadCall: String,
     val load: (String) -> String,
     val read: (ByteArray, Int, Int, String) -> String,
     val unload: () -> String,
     val memoryNote: String = HWM_NOTE,
-    /** tract only: (minimum width, threads), so a thread case can be held to the one-thread texts. */
     val tract: Pair<Int, Int>? = null,
     val extra: (load: JSONObject, threadsAround: List<Int>) -> Map<String, Any?> = { _, _ -> emptyMap() },
 )
 
-/**
- * The texts of each one-thread tract case of this run, by minimum width and allowed set. A
- * multi-threaded case must read exactly these: the PC found no difference, and tract splits its
- * work without changing the order of any sum (tract-linalg's multithread.rs).
- */
 private val oneThreadTexts = mutableMapOf<String, List<String?>>()
 
 private const val HWM_NOTE =
     "vmHwmKb is the process-wide peak; an earlier case may already have set it, so it moves only when this case goes higher"
 
-/**
- * The width the Python results (`py_text`, `py_conf`) were read at, RapidOCR's. The tract-memory
- * and tract-recognise cases load at it, as the thread cases at 320 do, so `minEqual` keeps
- * comparing with Python; ocrLoad plans the reader's width, which is 320 as well.
- */
 private const val PYTHON_WIDTH = 320
 
 private val TRACT = Engine(
@@ -120,11 +92,6 @@ private val TRACT = Engine(
     tract = PYTHON_WIDTH to 1,
 )
 
-/**
- * [threads] 0 is ONNX Runtime's default, which by its documentation is one intra-op thread per
- * physical core; the API cannot report the number it picked, so the report gives the processor
- * count and the process's thread count before loading, after loading and after reading.
- */
 private fun ortEngine(threads: Int) = Engine(
     "ocrLoadOrt",
     { NativeProbe.ocrLoadOrt(it, threads) },
@@ -146,23 +113,14 @@ private fun ortEngine(threads: Int) = Engine(
     )
 }
 
-/** The process's thread counts around a load (before it, after it, after reading). */
 private fun threadReport(threadsAround: List<Int>): Map<String, Any?> = mapOf(
     "availableProcessors" to Runtime.getRuntime().availableProcessors(),
-    // processThreads() is -1 when /proc/self/task cannot be read; such a reading is left out
-    // (JSONObject.put drops a null), so no difference is made from it.
     "processThreads" to JSONObject().put("beforeLoad", threadsAround.known(0)).put("afterLoad", threadsAround.known(1))
         .put("afterReading", threadsAround.known(2)),
-    // Reported, not checked: ART may start or end its own threads during the load, so a failing
-    // rule on this count could not be justified.
     "threadsCreatedByLoad" to threadsAround.known(1)?.let { after -> threadsAround.known(0)?.let { after - it } },
 )
 
-/**
- * Issue #549: tract with [minWidth] (the input every short crop is padded to; the Python results used 320)
- * and [threads] for its matrix kernels. 0 and 1 run them on the calling thread; more builds a
- * rayon pool of that many threads at load, so the load should create [threads] threads.
- */
+// #549
 private fun tractEngine(minWidth: Int, threads: Int) = Engine(
     "ocrLoadTract",
     { NativeProbe.ocrLoadTract(it, minWidth, threads) },
@@ -183,14 +141,12 @@ private fun tractEngine(minWidth: Int, threads: Int) = Engine(
     )
 }
 
-/** Whether libfga_ffi.so was built with fga-ffi's tract-threads feature. */
 private fun tractThreadsBuilt(): Boolean = okJson("ocrTractFeatures", NativeProbe.ocrTractFeatures()).getBoolean("threadsBuilt")
 
-/** tools/device-qa/run.py reads `requires`, as for the ONNX Runtime cases, with `--native-threads`. */
+// tools/device-qa/run.py
 private fun tractThreadsSkipped(test: String): JSONObject = JSONObject().put("test", test).put("requires", "tract-threads")
     .put("skipped", "libfga_ffi.so was built without the tract-threads feature; build with -Pfga.native=true -Pfga.native.threads=true")
 
-/** The ONNX Runtime functions exist only in a library built with the ort-probe feature. */
 private fun ortPackaged(): Boolean = try {
     NativeProbe.ocrUnloadOrt()
     true
@@ -198,17 +154,13 @@ private fun ortPackaged(): Boolean = try {
     false
 }
 
-/** Threads of this process, from the kernel; -1 when the kernel's list cannot be read. */
 private fun processThreads(): Int = File("/proc/self/task").list()?.size ?: -1
 
-/** The reading at [index], or null when it is missing or could not be taken. */
 private fun List<Int>.known(index: Int): Int? = getOrNull(index)?.takeIf { it >= 0 }
-/** Lists in a report stay short so the whole report stays under the runner's 256 KB limit. */
 private const val MAX_LISTED = 20
 
 private class Sample(val file: String, val pyText: String, val gray: ByteArray, val width: Int, val height: Int)
 
-/** Decoded once per process: every case reads the same crops, and decoding is not engine cost. */
 private var loadedSamples: Pair<String, List<Sample>>? = null
 private var copiedModel: Pair<String, File>? = null
 
@@ -222,19 +174,12 @@ private fun samples(runner: SupportDeviceTestRunner, dir: String): List<Sample> 
         val file = row.getString("file")
         val png = runner.fixture("$dir/$file")
         check(png.isNotEmpty()) { "$dir/$file is missing on the device; push the OCR samples first" }
-        // A null py_text means Python read nothing, as on the PC side.
         decodeGray(file, if (row.isNull("py_text")) "" else row.getString("py_text"), png)
     }
     loadedSamples = dir to list
     return list
 }
 
-/**
- * The PNG's first channel (red), as the PC tool and the Rust host test take it. The samples are the
- * gray crops of the score field, stored with equal R, G and B, so any channel is the gray value;
- * that is checked here instead of assumed. OpenCV decodes without the colour management that
- * BitmapFactory may apply.
- */
 private fun decodeGray(file: String, pyText: String, png: ByteArray): Sample {
     val encoded = MatOfByte(*png)
     val mat = try { Imgcodecs.imdecode(encoded, Imgcodecs.IMREAD_UNCHANGED) } finally { encoded.release() }
@@ -246,7 +191,6 @@ private fun decodeGray(file: String, pyText: String, png: ByteArray): Sample {
         mat.get(0, 0, raw)
         val gray = ByteArray(mat.rows() * mat.cols()) { i ->
             if (channels == 1) raw[i] else {
-                // OpenCV orders colour channels B, G, R(, A): index 2 is the PNG's first channel.
                 val b = raw[i * channels]; val g = raw[i * channels + 1]; val r = raw[i * channels + 2]
                 check(r == g && g == b) {
                     "$file pixel $i is not gray (R ${r.toInt() and 0xFF}, G ${g.toInt() and 0xFF}, B ${b.toInt() and 0xFF})"
@@ -260,10 +204,6 @@ private fun decodeGray(file: String, pyText: String, png: ByteArray): Sample {
 
 private fun copyDir(runner: SupportDeviceTestRunner) = File(runner.targetContext.cacheDir, "ocr-probe")
 
-/**
- * Rust opens the model by path, and the app process cannot read /sdcard/Download directly. The
- * copy is shared by the tract and ONNX Runtime cases of one run and removed by [removeOcrProbeCopies].
- */
 private fun modelFile(runner: SupportDeviceTestRunner, devicePath: String): File {
     copiedModel?.let { (path, file) -> if (path == devicePath && file.isFile) return file }
     val target = File(copyDir(runner), devicePath.substringAfterLast('/'))
@@ -277,19 +217,11 @@ private fun modelFile(runner: SupportDeviceTestRunner, devicePath: String): File
     return target
 }
 
-/**
- * Files copied for a check are removed afterwards (docs/agents/devices-and-safety.md). The runner
- * calls this once when its whole run ends, pass, fail or exception, so the tract and ONNX Runtime cases share one
- * copy; the fixtures under /sdcard/Download/fga-device-qa/ stay. `deleteRecursively` reports a
- * failure only by returning false (and returns true for a missing folder), so a failure throws
- * here and the runner records it as `cleanupError`.
- */
+// docs/agents/devices-and-safety.md
 internal fun removeOcrProbeCopies(runner: SupportDeviceTestRunner) {
     copiedModel = null
     val dir = copyDir(runner)
     check(dir.deleteRecursively()) { "could not delete ${dir.path}" }
-    // The rust-engine case's copy of the packaged model: the product keeps it between runs, a
-    // check run does not leave it behind.
     val engineCopy = RustSupportScoreEngine.modelDir(runner.targetContext)
     check(engineCopy.deleteRecursively()) { "could not delete ${engineCopy.path}" }
 }
@@ -303,7 +235,6 @@ private fun collectGarbage() {
     repeat(2) { Runtime.getRuntime().gc(); System.runFinalization() }
 }
 
-/** One reading: the kernel's counters from Rust, and Android's PSS split by heap. */
 private fun memory(point: String): JSONObject {
     val reading = JSONObject().put("point", point)
     val status = NativeProbe.memoryStatus()
@@ -318,7 +249,6 @@ private fun memory(point: String): JSONObject {
 
 private val MEMORY_KEYS = listOf("vmRssKb", "vmHwmKb", "vmSizeKb", "pssKb", "nativePssKb", "dalvikPssKb", "otherPssKb")
 
-/** Each reading with its change since the first reading and since the one before. */
 private fun memoryReport(readings: List<JSONObject>): JSONArray {
     fun diff(a: JSONObject, b: JSONObject) = JSONObject().apply {
         for (key in MEMORY_KEYS) if (a.has(key) && b.has(key)) put(key, a.getLong(key) - b.getLong(key))
@@ -331,7 +261,6 @@ private fun memoryReport(readings: List<JSONObject>): JSONArray {
     }
 }
 
-/** Nearest-rank percentiles, in microseconds. */
 private fun timing(micros: List<Long>): JSONObject {
     if (micros.isEmpty()) return JSONObject().put("calls", 0)
     val sorted = micros.sorted()
@@ -339,12 +268,7 @@ private fun timing(micros: List<Long>): JSONObject {
     return JSONObject().put("calls", sorted.size).put("medianUs", rank(0.5)).put("p90Us", rank(0.9)).put("maxUs", sorted.last())
 }
 
-/**
- * CPU time of the calling thread, in microseconds, from Debug.threadCpuTimeNanos (the thread's
- * CLOCK_THREAD_CPUTIME_ID clock, read in nanoseconds; -1 where the platform does not support it).
- * Beside the wall time it lets two builds be compared on a device whose host is busy (design 0026
- * PR D): other processes take wall time from a read but not the reading thread's CPU time.
- */
+// docs/design/0026-rust-score-reader-release.md
 private class ThreadCpu {
     private val micros = mutableListOf<Long>()
     private var unsupported = false
@@ -458,17 +382,11 @@ private fun engineRecognise(runner: SupportDeviceTestRunner, case: JSONObject, e
         .put("errors", errors)
         .put("loadMs", load.getLong("loadMs"))
         .put("classes", load.getInt("classes"))
-        // Inside Rust around recognize only; the JNI figure adds the array copy and the string round trip.
         .put("perCrop", timing(engineMicros))
         .put("perJniCall", timing(callMicros))
-        // Pool threads (ONNX Runtime's default intra-op threads, tract-threads) are not counted.
         .put("perJniCallThreadCpu", callCpu.report())
     for ((key, value) in engine.extra(load, threadsAround)) report.put(key, value)
-    // summary-ocrProbe.md lists only failed cases, so the count is logged for passing ones too.
-    // Issue #549: an observation case confirms a PC count on the device. Its minEqual is that PC
-    // count, and a different count is reported, not failed; an ERR still fails.
-    // A multi-threaded tract case must read exactly what the one-thread case at the same width and
-    // allowed set read in this run; without that reading, or with one of another length, it fails.
+    // #549
     var referenceProblem: String? = null
     val tract = engine.tract
     val referenceKey = tract?.let { (minWidth, _) -> "$minWidth|$allowed" }
@@ -503,19 +421,16 @@ private fun engineRecognise(runner: SupportDeviceTestRunner, case: JSONObject, e
     if (errorCount > 0 || (equal < minEqual && !observation) || referenceProblem != null) {
         throw AssertionError("$test: $equal of ${samples.size} texts equal py_text (need $minEqual), $errorCount ERR${referenceProblem?.let { ", $it" } ?: ""}. $report")
     }
-    // Only a one-thread case that passed its own checks becomes the reference.
     if (tract != null && tract.second <= 1 && referenceKey != null) oneThreadTexts[referenceKey] = texts.toList()
     return report
 }
 
-/** Where SupportSuite's crop cases (support-score-d2.json) put a score crop: the score region of a row at y 200 (720p). */
 private val SCORE_CROP_REGION_720 = listOf(1018, 355, 60, 30)
 private const val SCORE_CROP_ROW_Y_720 = 200
 
 private fun JSONObject.intOrNull(key: String): Int? = if (!has(key) || isNull(key)) null else getInt(key)
 private fun JSONObject.boolOrNull(key: String): Boolean? = if (!has(key) || isNull(key)) null else getBoolean(key)
 
-/** Nearest-rank median and maximum of whole counts. */
 private fun counts(values: List<Int>): JSONObject {
     if (values.isEmpty()) return JSONObject().put("fields", 0)
     val sorted = values.sorted()
@@ -523,14 +438,9 @@ private fun counts(values: List<Int>): JSONObject {
         .put("max", sorted.last()).put("total", sorted.sum())
 }
 
-/** The decoded crop size the crop path needs (SupportScoreLayout's 120x60 score region at 720p). */
 private const val SCORE_CROP_WIDTH = 60
 private const val SCORE_CROP_HEIGHT = 30
 
-/**
- * A sample for [rustReader]: present, and exactly the score region's size. The crop path pads a
- * smaller crop with the black canvas, where the full-frame path would have refused it.
- */
 private fun checkScoreCrop(runner: SupportDeviceTestRunner, path: String) {
     val png = runner.fixture(path)
     check(png.isNotEmpty()) { "$path is missing on the device; push the OCR samples first (docs/agents/rust-native.md)" }
@@ -541,36 +451,18 @@ private fun checkScoreCrop(runner: SupportDeviceTestRunner, path: String) {
     }
 }
 
-/**
- * Issue #555: the Rust support-score reader (`supportScoreRead`: the PP-OCRv6 recogniser plus the
- * rules of fga-sensing's `SupportScoreReader`) on the 370 crops, with the
- * definitions: a field is read when the reader returns 62 (class) or 16 (Grand), missed
- * when a labelled positive is not, and a false accept when a row labelled not-62 or not-16 is
- * returned as 62 or 16. The labels and the stage 0 results (`kt_cls`, `kt_grand`) are in the
- * samples' index.
- *
- * The case fails when a call returns `ERR`, on a false accept, and on a wrong value: a labelled
- * class or Grand value read as another number, and also an `is62` row that reads a class value
- * other than 62 or an `is16` row that reads a Grand value other than 16, whether or not the
- * number itself is labelled (111 rows have `is16` and no `grand`). It also fails when it reads
- * fewer +62 or +16 than `minRead62` and `minRead16` of the case file, the PC counts of the final
- * reader: the texts are the same on a device, so a lower count is a regression to investigate,
- * not a number to lower, and a reader that returns nothing cannot pass. Misses above those
- * floors are reported next to the stage 0 reader's.
- */
+// #555
 private fun rustReader(runner: SupportDeviceTestRunner, case: JSONObject): JSONObject {
     val dir = case.getString("samples")
     val indexBytes = runner.fixture("$dir/index.json")
     check(indexBytes.isNotEmpty()) { "$dir/index.json is missing on the device; push the OCR samples first (docs/agents/rust-native.md)" }
     val index = JSONArray(indexBytes.toString(Charsets.UTF_8))
     val rows = (0 until index.length()).map { index.getJSONObject(it) }
-    // With no rows every tally is zero, so a lowered floor would pass an empty index.
     check(rows.isNotEmpty()) { "$dir/index.json has no rows" }
     for (row in rows) {
         val file = row.getString("file")
         check(row.has("kt_cls") && row.has("kt_grand")) { "$dir/index.json: $file has no kt_cls or kt_grand" }
         check(row.has("is62") && row.has("is16")) { "$dir/index.json: $file has no is62 or is16" }
-        // A missing value label would read as "no label" and let a wrong value pass.
         check(row.has("cls") && row.has("grand")) { "$dir/index.json: $file has no cls or grand" }
         checkScoreCrop(runner, "$dir/$file")
     }
@@ -715,13 +607,11 @@ private fun rustReader(runner: SupportDeviceTestRunner, case: JSONObject): JSONO
     return report
 }
 
-/** What rust-reader read for one sample in this run, and the bytes it fed, for [rustEngine]. */
 private class RustReaderRead(val json: JSONObject, val gray: ByteArray)
 
 private val rustReaderReads = mutableMapOf<String, RustReaderRead>()
 private var rustReaderPassed = false
 
-/** fga-sensing's reason names, as supportScoreRead writes them. */
 private fun EngineUnknownReason.wireName(): String? = when (this) {
     EngineUnknownReason.Blank -> "blank"
     EngineUnknownReason.LowConfidence -> "low_confidence"
@@ -738,7 +628,6 @@ private fun EngineField.reasonName(): String? = (this as? EngineField.Unknown)?.
 private fun JSONObject.stringOrNull(key: String): String? = if (!has(key) || isNull(key)) null else getString(key)
 private fun JSONObject.floatOrNull(key: String): Float? = if (!has(key) || isNull(key)) null else getDouble(key).toFloat()
 
-/** The fields of [score] that differ from rust-reader's JSON for the same sample. */
 private fun differencesFrom(score: EngineScore, probe: JSONObject): List<String> {
     val pairs = listOf(
         "class" to (score.classScore.valueOrNull to probe.intOrNull("class")),
@@ -747,7 +636,6 @@ private fun differencesFrom(score: EngineScore, probe: JSONObject): List<String>
         "classReason" to (score.classScore.reasonName() to probe.stringOrNull("classReason")),
         "grandReason" to (score.grandScore.reasonName() to probe.stringOrNull("grandReason")),
         "text" to (score.text to probe.getString("text")),
-        // The engine sends f32; the probe's JSON holds the f64 the f32 came from.
         "confidence" to (score.confidence to probe.floatOrNull("confidence")),
         "minCharConfidence" to (score.minCharConfidence to probe.floatOrNull("minCharConfidence")),
         "signCorrected" to (score.signCorrected to probe.getBoolean("signCorrected")),
@@ -755,7 +643,6 @@ private fun differencesFrom(score: EngineScore, probe: JSONObject): List<String>
     return pairs.filter { (_, values) -> values.first != values.second }.map { (key, values) -> "$key ${values.first} != ${values.second}" }
 }
 
-/** VmRSS and VmHWM of this process in kB, from the kernel; -1 when a line is missing. */
 private fun procStatus(): Map<String, Long> {
     val text = File("/proc/self/status").readText()
     return listOf("VmRSS", "VmHWM").associateWith { key ->
@@ -787,29 +674,13 @@ private class PeakSampler : Thread() {
     }
 }
 
-/**
- * Samples the Java heap and VmRSS every few milliseconds while [block] runs, so the report has the
- * highest values during the load and not only the values after it.
- */
 private fun <T> sampledPeaks(block: () -> T): Pair<T, JSONObject> {
     val sampler = PeakSampler().apply { isDaemon = true; start() }
     val result = try { block() } finally { sampler.running = false; sampler.join() }
     return result to JSONObject().put("maxJavaHeapKb", sampler.maxHeapKb).put("maxVmRssKb", sampler.maxRssKb).put("samples", sampler.samples)
 }
 
-/**
- * Issue #568: the product binding (RustSupportScoreEngine, as the rust build type's Hilt provider
- * builds it) on the model packaged in this APK's assets, reading the 370 crops through the Pattern
- * path a script uses: FixtureApi's crop frame, SupportScoreLayout.numberRegion of a row at y 200,
- * getPattern. The case needs no model on the device.
- *
- * It fails when the engine is not available (a library that is loaded but a model asset that is
- * missing or does not load is a failure, not a skip), when any read is an engine error, when the
- * bytes the Pattern holds differ from the bytes rust-reader fed for the same sample (the two
- * paths must give the reader the same pixels), when any field differs from rust-reader's read of
- * the same sample, which must have passed earlier in this run, and on rust-reader's own rules: a
- * false accept, a wrong value, or fewer than minRead62 / minRead16 reads.
- */
+// #568
 private fun rustEngine(runner: SupportDeviceTestRunner, case: JSONObject): JSONObject {
     val dir = case.getString("samples")
     check(rustReaderPassed) { "rust-engine compares with rust-reader, which must pass earlier in the same run" }
@@ -823,8 +694,6 @@ private fun rustEngine(runner: SupportDeviceTestRunner, case: JSONObject): JSONO
     val context = runner.targetContext
     val copyDir = RustSupportScoreEngine.modelDir(context)
     val copyBefore = copyDir.listFiles()?.map { it.name } ?: emptyList()
-    // VmHWM is the process peak since start; writing 5 to clear_refs resets it to the current RSS
-    // (Linux 4.0+), so the value after the load is the load's own peak. Reported if it is refused.
     val hwmReset = try { File("/proc/self/clear_refs").writeText("5"); true } catch (_: Exception) { false }
     val readings = mutableListOf<JSONObject>()
     collectGarbage()
@@ -866,14 +735,7 @@ private fun rustEngine(runner: SupportDeviceTestRunner, case: JSONObject): JSONO
     return report
 }
 
-/**
- * QA 0025, section 4.19: the owner's tablet read `+62/+16` and `+58/+16` as `+62/-16` and
- * `+58/-16` (the separator line of the list crosses the plus before 16), and the reader now reads
- * such a sign as `+`. The five committed crops (`docs/reference-images/support-score-sign`, pushed
- * by run.py from the case file's imports) go through the product binding on the packaged model,
- * like rust-engine, and each must give its labelled class, Grand score and display with the sign
- * correction marked. It needs neither rust-reader nor a pushed model.
- */
+// docs/reference-images/support-score-sign/
 private fun rustEngineSign(runner: SupportDeviceTestRunner, case: JSONObject): JSONObject {
     val dir = case.getString("samples")
     val indexBytes = runner.fixture("$dir/index.json")
@@ -921,7 +783,6 @@ private fun rustEngineSign(runner: SupportDeviceTestRunner, case: JSONObject): J
     return report
 }
 
-/** What [readSamples] found, with rust-engine's rules for a pass. */
 private class EngineReads {
     val tally = mutableMapOf<String, Int>()
     fun count(key: String) { tally[key] = (tally[key] ?: 0) + 1 }
@@ -955,7 +816,6 @@ private class EngineReads {
         "false accepts ${falseAccepts.size}, wrong ${wrong.size}, pixel mismatch ${pixelMismatch.size}, field mismatch ${fieldMismatch.size} of $compared, " +
         "engine errors ${engineErrors.size}"
 
-    /** Null when every rule of rust-engine holds. */
     fun failure(rows: Int, minRead62: Int, minRead16: Int): String? {
         val belowFloor = tallied("read62") < minRead62 || tallied("read16") < minRead16
         if (engineErrors.isEmpty() && pixelMismatch.isEmpty() && fieldMismatch.isEmpty() && compared == rows &&
@@ -965,10 +825,6 @@ private class EngineReads {
     }
 }
 
-/**
- * Reads every sample of [rows] with [engine] through the Pattern path a script uses and compares
- * each with rust-reader's read of the same sample, as rust-engine does.
- */
 private fun EngineReads.readSamples(runner: SupportDeviceTestRunner, dir: String, rows: List<JSONObject>, engine: RustSupportScoreEngine, tag: String) {
     for (row in rows) {
         val file = row.getString("file")
@@ -1032,7 +888,6 @@ private fun EngineReads.readSamples(runner: SupportDeviceTestRunner, dir: String
     }
 }
 
-/** The rows of the samples' index, checked against what rust-reader read earlier in this run. */
 private fun engineRows(runner: SupportDeviceTestRunner, case: JSONObject, test: String): List<JSONObject> {
     val dir = case.getString("samples")
     check(rustReaderPassed) { "$test compares with rust-reader, which must pass earlier in the same run" }
@@ -1043,7 +898,6 @@ private fun engineRows(runner: SupportDeviceTestRunner, case: JSONObject, test: 
     return rows
 }
 
-/** Reads the samples with [engine] and fails on rust-engine's rules; the counts go into [report]. */
 private fun checkSampleReads(runner: SupportDeviceTestRunner, case: JSONObject, test: String, engine: RustSupportScoreEngine, report: JSONObject) {
     val rows = engineRows(runner, case, test)
     val minRead62 = case.getInt("minRead62")
@@ -1071,12 +925,7 @@ private fun sha256(file: File): String {
 private fun modelPin(runner: SupportDeviceTestRunner): OcrModelPin =
     runner.targetContext.assets.open(RustSupportScoreEngine.PIN_ASSET).use { OcrModelPin.parse(it) }
 
-/**
- * A build made with `-Pfga.native=false` packages no model, so the pin asset is missing and there is
- * no installed copy to damage. A missing asset is not the library-less path of design 0026 (there the
- * model is packaged and only the library is absent), so the case reports itself skipped and
- * `run.py --native` fails a run that skipped it.
- */
+// docs/design/0026-rust-score-reader-release.md
 private fun modelNotPackagedSkip(runner: SupportDeviceTestRunner, test: String): JSONObject? {
     val packaged = try {
         runner.targetContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close()
@@ -1090,41 +939,26 @@ private fun modelNotPackagedSkip(runner: SupportDeviceTestRunner, test: String):
     return JSONObject().put("skipped", reason)
 }
 
-/** Offsets inside the 21 MB model, where a size check cannot see a change. */
 private val DAMAGE_OFFSETS = listOf(1_000_000L, 5_000_000L, 10_000_000L, 15_000_000L, 20_000_000L)
 
-/** What a call into the product binding answered; an exception out of it fails the case. */
 private inline fun <T> noThrow(test: String, what: String, block: () -> T): T = try {
     block()
 } catch (error: Throwable) {
     throw AssertionError("$test: $what threw out of the engine: $error", error)
 }
 
-/** In an APK without libfga_ffi.so: the engine must be unavailable with the loader's reason. */
 private fun checkUnavailableWithoutLibrary(test: String, available: Boolean, reason: String?) {
     check(!available && reason != null && reason.startsWith("libfga_ffi.so did not load")) {
         "$test: without the library the engine must be unavailable with the loader's reason; available $available, reason $reason"
     }
 }
 
-/**
- * Design 0026, completion criterion 3, on the installed copy of the model (issue #665).
- * `rust-engine-damaged-model` inverts a few bytes inside the copy (same size), `rust-engine-short-model`
- * cuts it to half. The rule (OcrModelInstaller) is that the engine's first use finds the copy does not
- * match the pin, copies it again from the asset and loads: so with the library the case fails unless
- * the engine is available, the copy matches the pin again afterwards and the stored samples read as in
- * rust-engine. Without the library (an APK repackaged without libfga_ffi.so) it fails unless the engine
- * is unavailable with the loader's reason. An exception out of the engine fails it either way.
- *
- * The copy is restored from a backup in `finally`. A run killed in between leaves the damaged copy
- * (and the backup in the cache folder): the next engine load finds it does not match and replaces it.
- */
+// #665, docs/design/0026-rust-score-reader-release.md
 private fun damagedModelCase(runner: SupportDeviceTestRunner, case: JSONObject, test: String): JSONObject {
     modelNotPackagedSkip(runner, test)?.let { return it }
     val context = runner.targetContext
     val libraryLoads = NativeProbe.loaded
     val pin = modelPin(runner)
-    // The intact copy an earlier run leaves; the copy needs no library.
     val installed = RustSupportScoreEngine.installedModel(context)
     val backup = File(copyDir(runner), "engine-model-backup.onnx")
     checkNotNull(backup.parentFile).mkdirs()
@@ -1146,7 +980,6 @@ private fun damagedModelCase(runner: SupportDeviceTestRunner, case: JSONObject, 
         val damage = if (test == "rust-engine-short-model") "cut to ${installed.length()} of ${pin.size} bytes" else "${DAMAGE_OFFSETS.size} bytes inverted, size ${installed.length()}"
         val damagedMatches = sha256(installed) == pin.sha256
         report.put("damage", damage).put("damagedCopyMatchesPin", damagedMatches)
-        // A case whose damage did not reach the file would pass without testing anything.
         check(!damagedMatches && (test != "rust-engine-short-model" || installed.length() < pin.size)) { "$test: the damage was not applied: $report" }
         val engine = RustSupportScoreEngine.forApp(context)
         try {
@@ -1176,12 +1009,7 @@ private fun damagedModelCase(runner: SupportDeviceTestRunner, case: JSONObject, 
     return report
 }
 
-/**
- * Issue #665: an engine that was closed reads every field as unavailable and says why, and a new
- * engine in the same process loads into the slot the closed one unloaded and reads the stored
- * samples as in rust-engine. Without the library both engines are unavailable with the loader's
- * reason, and the closed one still answers unavailable.
- */
+// #665
 private fun afterCloseCase(runner: SupportDeviceTestRunner, case: JSONObject): JSONObject {
     val test = "rust-engine-after-close"
     val context = runner.targetContext

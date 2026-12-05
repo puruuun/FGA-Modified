@@ -7,13 +7,7 @@ import io.github.lib_automata.*
 import io.mockk.*
 import kotlin.test.*
 
-/**
- * Issue #111 (after #102): every weekly spot of the main-story chapters (JP and KR Atlas exports, `weekly/map-spots.csv`) on
- * every phone ratio from 16:9 to 22:9 and three start origins, driven through the real locate flow with no map picture.
- * The fake device moves the map by a random fraction (0.66..1.00, fixed seed) of every requested drag, clamps it at the
- * ends, and answers every frame-to-frame measurement with the true motion plus up to 2 px of noise. The zoom is the true
- * minimum scale. A new failure here means a spot the route cannot tap on some phone.
- */
+// #111, #102
 class WeeklyMapSimulationTest {
     private class Spot(val warId: Int, val mapId: Int, val mapW: Int, val mapH: Int, val spotId: Int, val x: Double, val y: Double)
 
@@ -21,17 +15,14 @@ class WeeklyMapSimulationTest {
 
     private val widths = listOf(1152, 1280, 1440, 1560, 1600, 1680, 1707, 1760)
 
-    /** Spots that truly cannot be tapped on a ratio, keyed "width/warId/spotId". Keep empty; every entry needs a reason. */
     private val allowList = emptyMap<String, String>()
 
-    /** How far the origin the flow believes in may be from the true one at the tap (the 12 px ring of MapView.isTappable). */
     private val originTolerance = 12.0
 
     private fun spots(): List<Spot> = checkNotNull(javaClass.getResource("/weekly/map-spots.csv")).readText().lines().drop(1)
         .filter { it.isNotBlank() }.map { it.trim().split(',') }
         .map { Spot(it[0].toInt(), it[1].toInt(), it[2].toInt(), it[3].toInt(), it[4].toInt(), it[5].toDouble(), it[6].toDouble()) }
 
-    /** A frame that remembers the true origin it was taken at; everything else is the relaxed mock. */
     private class Frame(val origin: Double, val noise: () -> Double, val failing: () -> Boolean, delegate: Pattern) : Pattern by delegate {
         override val width = 1000
         override val height = 300
@@ -48,12 +39,10 @@ class WeeklyMapSimulationTest {
 
     private class Outcome(val tap: ScreenPoint?, val why: String, val estimatedError: Double, val measuredSteps: Int)
 
-    /** One driver reused for every case: the fake screen follows these fields. */
     private inner class Harness {
         var range = 0.0
         var origin = 0.0
         var drags = 0
-        /** Measurement numbers (1-based, per case) that find no features at all. */
         var failMeasurements = emptySet<Int>()
         val logs = mutableListOf<String>()
         private val random = kotlin.random.Random(111)
@@ -66,7 +55,6 @@ class WeeklyMapSimulationTest {
 
         private fun stubFrames() {
             every { with(api) { any<Region>().getPattern(any()) } } answers {
-                // Frames come in pairs (before, after); the pair's number is the measurement number.
                 frames++
                 val number = (frames + 1) / 2
                 Frame(origin, { random.nextDouble(-2.0, 2.0) }, { number in failMeasurements }, blank)
@@ -91,7 +79,6 @@ class WeeklyMapSimulationTest {
             Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
             Boolean::class.javaPrimitiveType).apply { isAccessible = true }
 
-        /** Runs one case; returns the tap in 720p, or the failure reason. */
         fun run(w: Int, mapW: Int, mapH: Int, spotX: Double, spotY: Double, start: Double): Outcome {
             val scale = w / mapW.toDouble()
             range = (mapH * scale - 720).coerceAtLeast(0.0)
@@ -99,7 +86,6 @@ class WeeklyMapSimulationTest {
             drags = 0
             frames = 0
             logs.clear()
-            // Thousands of cases: do not let the mocks keep every recorded call (keeps the stubbing).
             clearMocks(api, swipe, diagnostics, blank, answers = false, recordedCalls = true, childMocks = true)
             val quest = RouteQuest(1, 100, 0, "", "", "", 3, "free", "repeatLast", spotX = spotX, spotY = spotY)
             @Suppress("UNCHECKED_CAST")
@@ -162,7 +148,7 @@ class WeeklyMapSimulationTest {
     }
 
     @Test fun `a failed measurement goes back to the map end once and then succeeds`() {
-        // Middle spot of the tall map 405 at 1760: pushed to an end, then moved by measured drags.
+        // docs/qa/1.7.0-beta.10-weekly-edge-geometry.md
         val s = Spot(405, 40501, 2048, 3440, 0, 1000.0, 1700.0)
         val h = Harness()
         h.failMeasurements = setOf(3)
@@ -195,7 +181,7 @@ class WeeklyMapSimulationTest {
     }
 
     @Test fun `tablet 16 to 9 Fuyuki X-G knife edge is tapped from every start`() {
-        // Measured on the tablet: x 243, spot y 589, icon y 572 at origin -2, range 107 (map 1920x1240, scale 0.667).
+        // #102
         val s = Spot(100, 100, 1920, 1240, 0, 243.0 / (1280 / 1920.0), 591.0 / (1280 / 1920.0))
         val h = Harness()
         for (start in listOf(-2.0, 0.0, -50.0, -107.0)) assertNull(check(h, 1280, s, start), "start $start")

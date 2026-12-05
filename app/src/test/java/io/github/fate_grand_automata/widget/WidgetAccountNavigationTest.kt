@@ -70,17 +70,14 @@ class WidgetAccountNavigationTest {
         val id = shadowOf(manager).createWidget(ApWidgetReceiver::class.java, R.layout.widget_ap_root)
         ApWidgetShown.set(context, id, shown ?: models.first().accountId)
         val views = buildApWidgetViews(context, id, ApWidgetState.Data(models), WidgetSettings(), false, 400, shown)
-        // The stock shadow's reapply path has no AppWidgetHostView parent for collection adapters.
         shadowOf(manager).setAlwaysRecreateViewsDuringUpdate(true)
         manager.updateAppWidget(id, views)
         shadowOf(manager).setAlwaysRecreateViewsDuringUpdate(false)
         shadowOf(Looper.getMainLooper()).idle()
         val host = shadowOf(manager).getViewFor(id) as ViewGroup
-        // View.post only runs once the view is attached to a window, and a tap performs its click through post.
         Robolectric.buildActivity(Activity::class.java).setup().get()
             .addContentView(host, ViewGroup.LayoutParams(600, 120))
         shadowOf(Looper.getMainLooper()).idle()
-        // Lay out the actual host so touch dispatch exercises the visible full-card target.
         host.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY))
         host.layout(0, 0, 600, 120)
         return id to host
@@ -90,10 +87,8 @@ class WidgetAccountNavigationTest {
 
     private fun tapCard(host: ViewGroup, expectedId: String) {
         val flipper = host.findViewById<AdapterViewFlipper>(R.id.ap_flipper)
-        // Collection items are applied asynchronously: drain the background work and the main looper.
         settleMainLooperAndAsyncTasks()
         val card = assertNotNull(flipper.currentView?.let { findById(it, R.id.ap_item_root) })
-        // A root-only fill-in tag has no listener and fails this assertion on the old layout.
         assertTrue(card.hasOnClickListeners())
         assertTrue(card.isClickable)
         val bounds = Rect(0, 0, card.width, card.height)
@@ -137,7 +132,6 @@ class WidgetAccountNavigationTest {
         ApWidgetRenderer.loader = { ApWidgetState.Data(models) }
         tapCard(host, "7001")
         assertDashboard("7001")
-        // Production step() remembers the shown account; Robolectric cannot apply the partial update, so the displayed child it sets is applied here.
         for ((direction, expected) in listOf(1 to "jp:7002", 1 to "7003", -1 to "jp:7002", -1 to "7001", -1 to "7003")) {
             ApWidgetRenderer.step(context, id, direction)
             host.findViewById<AdapterViewFlipper>(R.id.ap_flipper).displayedChild = models.indexOfFirst { it.accountId == expected }

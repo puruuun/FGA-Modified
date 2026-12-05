@@ -8,22 +8,7 @@ import io.github.fate_grand_automata.scripts.modules.NoBondEngine
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Bond suite: reads a full 16:9 frame with the production BondReader and compares it with the case labels.
- * kind: "normal" (five columns: [base, bonus], "MAX" or "UNKNOWN"), "popup" (level-up popup),
- * or "other" (a frame that is not a bond result).
- *
- * The bond screen is read by the engine alone (issue #811 step 3b), on the engine the providers give
- * ([BondEngineCase]). Without the engine in the build a normal or popup case reports itself skipped with
- * [BondEngineCase.NOT_IN_BUILD], which `run.py --native` turns into a failure; an "other" frame is read without an
- * engine, since nothing on it is read. `engineRequired` (the result columns, 0..4, of a normal case, or `true` for a
- * popup's level) makes the engine's own answer of those crops required. `engineBlank` (result columns, 0..4) names the
- * empty columns of a normal case: the engine must answer them Blank.
- *
- * An `engineUnavailable` popup case reads the frame as a run whose engine is unavailable does ([NoBondEngine], the
- * binding of a build without the engine): the level is unknown with the engine's reason, and the MAX stop follows the
- * digit-width rule alone (`expected_stop`). It runs on every build.
- */
+// #811
 internal fun FixtureApi.verifyBond(): JSONObject {
     if (case.optBoolean("engineUnavailable")) return verifyBondEngineUnavailable()
     if (case.getString("kind") == "other") {
@@ -32,7 +17,6 @@ internal fun FixtureApi.verifyBond(): JSONObject {
         return JSONObject().put("frame", frame::class.java.simpleName)
     }
     val engineCase = BondEngineCase(this)
-    // Whatever fails, from reading the case on, the engine is closed, so that one case's failure leaves no engine open.
     try {
         return verifyBondRead(engineCase)
     } finally {
@@ -52,7 +36,6 @@ private fun FixtureApi.verifyBondRead(engineCase: BondEngineCase): JSONObject {
     val frame = reader.read()
     result.put("frame", frame::class.java.simpleName)
     result.put("evidence", JSONArray(reader.lastColumns.map { it.compact() }))
-    // Per result column (0..4), or 0 for the popup's level; the engine's reads are matched to them below.
     val expectedByColumn = mutableMapOf<Int, String?>()
     val requiredColumns = mutableSetOf<Int>()
     when (case.getString("kind")) {
@@ -85,7 +68,6 @@ private fun FixtureApi.verifyBondRead(engineCase: BondEngineCase): JSONObject {
                 if (index in wanted) requiredColumns += index
                 expectedByColumn[index] = label.toString().replace(" ", "").takeUnless { skipped.has(index.toString()) || label == "UNKNOWN" }
             }
-            // An empty column (`engineBlank`, the result columns 0..4) is answered Blank by the engine.
             val blank = case.optJSONArray("engineBlank")?.let { list -> (0 until list.length()).map { list.getInt(it) } }.orEmpty()
             for (index in blank) {
                 check(reader.lastColumns.firstOrNull { it.column == index }?.reason == BondReader.BLANK_REASON) {
@@ -101,8 +83,6 @@ private fun FixtureApi.verifyBondRead(engineCase: BondEngineCase): JSONObject {
         }
         else -> error("Unknown bond kind ${case.getString("kind")}")
     }
-    // The engine is asked for the columns that are not MAX and not clipped, in column order: the n-th read belongs
-    // to the n-th such column, which is not the n-th column when one before it was clipped.
     val (columns, accepted) = if (frame is BondFrame.LevelUp) listOf(0) to listOf(reader.lastLevelByEngine) else {
         val asked = reader.lastColumns.filter { it.value != BondValue.Max && it.reason != BondReader.CLIPPED_REASON }
         asked.map { it.column } to asked.map { it.reason == BondReader.ENGINE_REASON }
@@ -116,7 +96,6 @@ private fun FixtureApi.verifyBondRead(engineCase: BondEngineCase): JSONObject {
     return result.put("engineCase", report)
 }
 
-/** A popup read with no engine: the level is unknown with its reason, and the width rule alone decides the stop. */
 private fun FixtureApi.verifyBondEngineUnavailable(): JSONObject {
     check(case.getString("kind") == "popup") { "engineUnavailable is a popup case" }
     val reader = BondReader(this, engine = NoBondEngine)

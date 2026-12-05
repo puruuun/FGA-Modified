@@ -21,7 +21,6 @@ class JpCertificateTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
     @Test fun subjectHashMatchesPinnedOpenSslFixture() {
-        // Locally computed: openssl x509 -in subject-hash-old.pem -subject_hash_old -noout
         val cert = javaClass.getResourceAsStream("/capture/subject-hash-old.pem")!!.use {
             CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
         }
@@ -51,7 +50,6 @@ class JpCertificateTest {
         leaf.verify(CertStore.jpCertificate(context).publicKey)
         assertEquals(1, ks.aliases().toList().size)
         assertNotNull(CertStore.jpServerContext(context))
-        // The wrapper also fails this test on any attempt to access MediaStore.
         assertEquals(setOf("leaf.p12", "ca.cer", "leaf-jp.p12", "ca-jp.cer"), dir.list()!!.toSet())
     }
 }

@@ -9,7 +9,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** `ExitManager.isExitRequested`, which the rust build type's engine reads during its slot wait. */
 class ExitRequestedTest {
     @Test fun `it is false before exit and true after`() {
         val exitManager = ExitManager()

@@ -4,13 +4,12 @@ import kotlinx.serialization.json.*
 import kotlin.random.Random
 import kotlin.test.*
 
-/** Issue #733: the linear merge of `cache.updated` must give exactly what the per-row scan gave. */
+// #733
 class AccountStateLinearMergeTest {
     private val seed = 733
     private val cases = 1500
     private val stepsPerCase = 6
 
-    /** Table name to the key field it uses; null means the sorted `*Id` fallback, "" means rows have no key field. */
     private val tableKinds = linkedMapOf(
         "userGame" to "userId", "tblUserGame" to "userId", "userLogin" to "userId",
         "userItem" to "itemId",
@@ -56,7 +55,6 @@ class AccountStateLinearMergeTest {
         }
         fields["num"] = JsonPrimitive(nextInt(3))
         if (nextInt(4) == 0) fields["flag"] = JsonPrimitive(nextBoolean())
-        // Key order changes the stored text but not the key.
         val ordered = if (nextInt(5) == 0) fields.entries.reversed().associate { it.toPair() } else fields
         return JsonObject(ordered)
     }
@@ -67,7 +65,6 @@ class AccountStateLinearMergeTest {
         val names = tableKinds.keys.shuffled(this).take(nextInt(maxTables + 1))
         val out = LinkedHashMap<String, JsonElement>()
         force.forEach { (k, v) -> out[k] = v }
-        // The stream reader discards other players' tables row by row and fails on a non-array one; reduce ignores it.
         for (name in names) out[name] = if (nextInt(25) == 0 && name !in AccountState.OTHER_PLAYER_TABLES) JsonPrimitive("notAnArray")
             else rows(name, maxRows)
         return JsonObject(out)
@@ -91,7 +88,6 @@ class AccountStateLinearMergeTest {
             if (nextInt(5) > 0) cache["updated"] = section(5, 25)
             if (nextInt(3) == 0) {
                 val updated = cache["updated"] as? JsonObject
-                // Often the same table and the same rows as in `updated`, so that one key is in both.
                 val echo = updated?.entries?.firstOrNull { it.value is JsonArray }?.takeIf { nextBoolean() }
                 cache["deleted"] = if (echo != null) JsonObject(mapOf(echo.key to JsonArray((echo.value as JsonArray).take(3))))
                     else section(3, 6)
@@ -149,7 +145,6 @@ class AccountStateLinearMergeTest {
             var new: AccountState? = null
             var reference: AccountState? = null
             if (random.nextInt(4) > 0) {
-                // A base that already holds rows, with duplicate keys among them.
                 val tables = tableKinds.keys.filter { random.nextBoolean() && it !in AccountState.OTHER_PLAYER_TABLES }
                     .associateWith { random.rows(it, 15).toString() }
                 val loginResponse = """[{"nid":"login","resCode":"00"}]"""

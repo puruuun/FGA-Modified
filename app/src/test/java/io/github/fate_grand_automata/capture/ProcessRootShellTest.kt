@@ -17,7 +17,6 @@ import kotlin.test.assertTrue
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class ProcessRootShellTest {
-    /** A `su` that waits for its dialog: it never exits by itself and its stdout ends only when it is destroyed. */
     private class WaitingProcess : Process() {
         val destroyed = CountDownLatch(1)
         private val stdout = object : InputStream() {

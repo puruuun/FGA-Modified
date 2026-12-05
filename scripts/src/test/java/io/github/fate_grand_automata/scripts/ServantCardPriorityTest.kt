@@ -60,7 +60,6 @@ class ServantCardPriorityTest {
         isStunned = stunned
     )
 
-    /** 1B, 2A, 1A, 3Q, 2B */
     private val hand = listOf(
         card(A, FieldSlot.A, CardTypeEnum.Buster),
         card(B, FieldSlot.B, CardTypeEnum.Arts),
@@ -74,7 +73,6 @@ class ServantCardPriorityTest {
 
     private fun sorter(list: ServantCardPriorityPerWave) = FaceCardPriority(
         CardPriorityPerWave.default,
-        // The toggle is on but must be ignored.
         ServantPriorityPerWave.default,
         CardPriorityStyle.Servant,
         list
@@ -86,7 +84,6 @@ class ServantCardPriorityTest {
     fun `cards interleave across servants in list order`() {
         val sorted = sorter(servantPriority(interleaved)).sort(hand, 0).map { it.card }
 
-        // 1B, 2B, 1A, 3Q, 2A
         assertThat(sorted).containsExactly(A, E, C, D, B)
     }
 
@@ -132,7 +129,6 @@ class ServantCardPriorityTest {
         val sorter = sorter(list)
 
         assertThat(sorter.sort(hand, 0).map { it.card }).containsExactly(A, E, C, D, B)
-        // 3Q, 2B, 2A, 1B, 1A
         assertThat(sorter.sort(hand, 1).map { it.card }).containsExactly(D, E, B, A, C)
         assertThat(sorter.sort(hand, 9).map { it.card }).containsExactly(D, E, B, A, C)
     }
@@ -151,8 +147,6 @@ class ServantCardPriorityTest {
         assertThat(affinity.sort(FaceCardPriorityTest.lineup1, 0).map { it.card })
             .containsExactly(CommandCard.Face.A, CommandCard.Face.E, CommandCard.Face.B, CommandCard.Face.C, CommandCard.Face.D)
     }
-
-    // ---- storage ----
 
     @Test
     fun `lists round trip through their stored text`() {
@@ -185,7 +179,6 @@ class ServantCardPriorityTest {
 
     @Test
     fun `old affinity text is rejected so settings fall back to the default`() {
-        // The prefs serializer catches this and uses the default.
         for (text in listOf(
             "WB, WA, WQ, B, A, Q, RB, RA, RQ",
             "1B,1A,1Q,2B,2A,2Q,3B,3A",
@@ -204,8 +197,6 @@ class ServantCardPriorityTest {
         assertThat(ServantCardKey(3, CardTypeEnum.Quick).toString()).isEqualTo("3Q")
         assertThat(ServantCardKey.all.size).isEqualTo(9)
     }
-
-    // ---- ignored settings ----
 
     private val profile = TestExecutionProfile(
         cardPriorityStyle = CardPriorityStyle.Servant,
@@ -253,11 +244,8 @@ class ServantCardPriorityTest {
 
         assertThat(active.braveChainAt(0)).isEqualTo(affinity.braveChains[0])
         assertThat(active.rearrangeAt(0)).isEqualTo(affinity.rearrangeCards[0])
-        // Servant priority 3, 2, 1: the third servant's card first.
         assertThat(active.priority.sort(hand, 0).first().card).isEqualTo(D)
     }
-
-    // ---- click order ----
 
     private fun clicked(profile: TestExecutionProfile, npUsage: NPUsage = NPUsage.none): List<CommandCard> {
         val taps = mutableListOf<CommandCard>()
@@ -293,7 +281,6 @@ class ServantCardPriorityTest {
     fun `affinity style still rearranges`() {
         val p = TestExecutionProfile(rearrangeCards = listOf(true))
 
-        // Default priority sorts the hand to 1B, 2B (Buster slot B), then arts; rearrange swaps the last two.
         val plain = clicked(TestExecutionProfile())
         val rearranged = clicked(p)
 

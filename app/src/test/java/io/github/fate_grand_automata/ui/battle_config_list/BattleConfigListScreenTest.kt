@@ -198,11 +198,9 @@ class BattleConfigListScreenTest {
         val folderBounds = composeRule.onNodeWithText("F1").getBoundsInRoot()
         val jpItemBounds = composeRule.onNodeWithText("JpUnfiled").getBoundsInRoot()
 
-        // Header band is full-bleed across the grid width (0..900dp)
         assertDpClose(jpHeader.left, gridBounds.left)
         assertDpClose(jpHeader.right, gridBounds.right)
 
-        // Header text starts on the same horizontal line as item text below it
         val context = ApplicationProvider.getApplicationContext<Context>()
         val jpLabel = context.getString(R.string.game_server_jp)
         val headerTextBounds = composeRule
@@ -213,7 +211,6 @@ class BattleConfigListScreenTest {
         val itemTextBounds = composeRule.onNodeWithText("JpUnfiled", useUnmergedTree = true).getBoundsInRoot()
         assertDpClose(headerTextBounds.left, itemTextBounds.left)
 
-        // Folder box spans full content width (across both columns), with 8dp padding around the folder row
         assertDpClose(boxBounds.left - gridBounds.left, 16.dp)
         assertDpClose(gridBounds.right - boxBounds.right, 16.dp)
         assertDpClose(folderBounds.left - boxBounds.left, 8.dp)
@@ -287,7 +284,6 @@ class BattleConfigListScreenTest {
         val b3 = composeRule.onNodeWithText("ThirdInFolder").onParent().getBoundsInRoot()
         val u1 = composeRule.onNodeWithText("UnfiledItem").onParent().getBoundsInRoot()
 
-        // First two folder items are side by side inside the 8dp-padded box; odd third item takes one cell width
         assertDpClose(b1.top, b2.top)
         assertDpClose(b2.left - b1.right, 12.dp)
         assertDpClose(b1.left - boxBounds.left, 8.dp)
@@ -295,7 +291,6 @@ class BattleConfigListScreenTest {
         assertThat(b3.top).isGreaterThan(b1.bottom)
         assertDpClose(b3.width, b1.width)
 
-        // Unfiled item starts below the folder box on a fresh row
         assertThat(u1.top).isGreaterThan(boxBounds.bottom)
         assertDpClose(u1.left, boxBounds.left)
     }
@@ -374,11 +369,9 @@ class BattleConfigListScreenTest {
         }
         composeRule.waitForIdle()
 
-        // Tap opens edit
         composeRule.onNodeWithText("SoloConfig").performClick()
         assertThat(edited).isEqualTo(listOf("u1"))
 
-        // Folder toggle expands and collapses
         composeRule.onNodeWithText("FolderConfig").assertDoesNotExist()
         composeRule.onNodeWithText("Farm").performClick()
         composeRule.waitForIdle()
@@ -388,7 +381,6 @@ class BattleConfigListScreenTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("FolderConfig").assertDoesNotExist()
 
-        // Long-press starts selection mode
         composeRule.onNodeWithText("SoloConfig").performTouchInput { longClick() }
         composeRule.waitForIdle()
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -423,7 +415,6 @@ class BattleConfigListScreenTest {
 
         val gridNode = composeRule.onNodeWithTag(ConfigGridTag)
         val gridTop = gridNode.getBoundsInRoot().top
-        // Scroll partway through the JP configs so JP_01 scrolls off-screen, while JP header stays pinned
         gridNode.performScrollToIndex(12)
         composeRule.waitForIdle()
 
@@ -460,7 +451,6 @@ class BattleConfigListScreenTest {
 
         val boxNode = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer")
         boxNode.assertIsDisplayed()
-        // FolderRow + 3 BattleConfigListItem cards are inside the folder box
         boxNode.onChildren().assertCountEquals(4)
         listOf("Alpha", "Beta", "Gamma").forEach { name ->
             boxNode.onChildren().filterToOne(hasAnyDescendant(hasText(name))).assertIsDisplayed()
@@ -502,7 +492,6 @@ class BattleConfigListScreenTest {
 
         val boxNode = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer")
         boxNode.assertIsDisplayed()
-        // Only the FolderRow child is inside the collapsed box
         boxNode.onChildren().assertCountEquals(1)
         composeRule.onNodeWithText("Alpha").assertDoesNotExist()
         composeRule.onNodeWithText("Beta").assertDoesNotExist()
@@ -600,7 +589,6 @@ class BattleConfigListScreenTest {
         assertDpClose(b3.top - b1.bottom, 10.dp)
         assertDpClose(b3.width, b1.width)
         assertDpClose(u1.top - boxBounds.bottom, 10.dp)
-        // Grid has only the folder box and the unfiled card (no pad spacer)
         composeRule.onNodeWithTag(ConfigGridTag).onChildren().assertCountEquals(2)
     }
 
@@ -639,7 +627,6 @@ class BattleConfigListScreenTest {
         assertDpClose(b2.top - b1.bottom, 10.dp)
         assertDpClose(b3.top - b2.bottom, 10.dp)
         assertDpClose(u1.top - boxBounds.bottom, 10.dp)
-        // Grid has only the folder box and the unfiled card (no pad spacer)
         composeRule.onNodeWithTag(ConfigGridTag).onChildren().assertCountEquals(2)
     }
 }

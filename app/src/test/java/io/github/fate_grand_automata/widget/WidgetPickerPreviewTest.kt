@@ -16,7 +16,6 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The widget picker shows each provider's own preview, and nothing else. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32], qualifiers = "ko")
 class WidgetPickerPreviewTest {
@@ -31,7 +30,6 @@ class WidgetPickerPreviewTest {
 
     private fun inflate(layout: Int) = LayoutInflater.from(context).inflate(layout, null)
 
-    /** Reads the provider info XML: the attribute resource ids of the root tag. */
     private fun provider(xml: Int): Map<String, Int> {
         val parser = context.resources.getXml(xml)
         while (parser.eventType != android.content.res.XmlResourceParser.START_TAG) parser.next()
@@ -40,7 +38,6 @@ class WidgetPickerPreviewTest {
 
     @Test fun serviceEntryPreviewIsOnlyTheStartStopTile() {
         val view = inflate(R.layout.widget_picker_service)
-        // Just the label of the tile: no account name, AP, full time, age or bar.
         assertEquals(listOf(context.getString(R.string.widget_service_off)), texts(view))
         assertEquals(0, bars(view))
     }

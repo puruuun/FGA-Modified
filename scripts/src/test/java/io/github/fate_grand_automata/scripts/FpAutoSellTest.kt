@@ -141,7 +141,6 @@ class FpAutoSellTest {
         verify(exactly = 0) { banner.restore() }
     }
 
-    /** The same fixture exercises the complete final-confirmation control flow without physical gestures. */
     private class SellRun(val sellFound: Boolean = true, val sevenColumns: Boolean = true,
         val dry: Boolean = true, lock: Lock = Lock.Unknown) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)

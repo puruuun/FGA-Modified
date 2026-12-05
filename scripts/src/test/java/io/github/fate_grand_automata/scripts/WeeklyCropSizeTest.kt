@@ -12,11 +12,7 @@ import io.github.lib_automata.Location
 import io.github.lib_automata.Region
 import kotlin.test.Test
 
-/**
- * The weekly route engine refuses a crop outside the sizes listed in
- * native/fga-sensing/src/readers/weekly/crop-size.txt (its Rust test reads the same file): an AP crop must be its size
- * and a name or spot ink crop must fit its band, so the regions the app cuts must be those sizes at 720p.
- */
+// native/fga-sensing/src/readers/weekly/crop-size.txt
 class WeeklyCropSizeTest {
     private fun table(): Map<String, List<Int>> = RepoFiles.weeklyCropSize.readLines()
         .filter { it.isNotBlank() && !it.startsWith("#") }
@@ -51,7 +47,6 @@ class WeeklyCropSizeTest {
             WeeklyCrop.VaultAp to WeeklyVaultAnchor(Location(400, 400)).ap,
             WeeklyCrop.Name to anchor.name,
             WeeklyCrop.Spot to spot,
-            // KR reads the same two bands on the Korean recogniser.
             WeeklyCrop.KrName to anchor.name,
             WeeklyCrop.KrSpot to spot,
             WeeklyCrop.VaultName to WeeklyVaultAnchor(Location(400, 400)).name,
@@ -64,7 +59,7 @@ class WeeklyCropSizeTest {
     }
 
     @Test fun `the slot name band is the anchored one's size`() {
-        // Both stop short of the recommended-level column (PR #812, owner decision 2026-12-03).
+        // #812, owner 2026-12-03
         val slot = QuestPanelLocations(transforms).name
         val anchored = QuestPanelAnchor(Location(1300, 300)).name
         assertThat(listOf(slot.width, slot.height)).isEqualTo(listOf(anchored.width, anchored.height))

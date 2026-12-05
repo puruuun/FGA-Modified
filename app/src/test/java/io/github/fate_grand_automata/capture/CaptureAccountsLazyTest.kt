@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.*
 
-/** Issue 258: one resident state, summaries from disk, rosters on demand, and files written by today's code. */
+// #258
 class CaptureAccountsLazyTest {
     @TempDir lateinit var directory: File
     private fun kr(path: String) = "https://yfgo-game.netmarble.com/$path"
@@ -27,14 +27,12 @@ class CaptureAccountsLazyTest {
         val store = store()
         store.apply(kr("login/top"), login(7001), 10)
         store.apply(kr("login/top"), login(7002), 20)
-        // Both wait for their save, so both are kept.
         assertNotNull(store.residentState("7001"))
         store.save()
         assertNull(store.residentState("7001"))
         assertNotNull(store.residentState("7002"))
         val summaries = store.accounts(100)
         assertEquals(setOf("7001", "7002"), summaries.map { it.id }.toSet())
-        // A response for the non-current account reads it from disk, switches to it, and drops the other one after saving.
         val response = assertNotNull(store.apply(kr("item/use"), item(7001, 2), 30))
         assertEquals(5, response.previous!!.tables.getValue("userItem").first().jsonObject["num"]!!.jsonPrimitive.int)
         assertEquals("7001", store.currentId)
@@ -83,7 +81,6 @@ class CaptureAccountsLazyTest {
         assertEquals("#7002", light.displayName("7002"))
         assertEquals("Farm", light.displayName("7001"))
         assertNull(light.residentState("7002"))
-        // Time passes: the AP of the saved summary regenerates exactly as a fresh summary would.
         assertEquals(100, light.accounts(5000).first().summary.ap)
     }
 
@@ -95,7 +92,7 @@ class CaptureAccountsLazyTest {
         first.applyFriends("7001", kr("friend/top"), top(7001), 25)
         first.save()
         val expected = first.accounts(100).map { it.copy(revision = 0) }
-        // Pre-#258 builds wrote only account-state.json, account.json, friends.json and current (without summary.json).
+        // #258
         directory.walkTopDown().filter { it.name == "summary.json" }.toList().forEach { assertTrue(it.delete()) }
         val widget = store(migrate = false)
         assertTrue(widget.accounts(100).isEmpty(), "the widget path never parses a state")
@@ -123,7 +120,6 @@ class CaptureAccountsLazyTest {
             assertEquals("Renamed", store.roster("7001")!!.friends.getValue("11").name)
             store.applyFriends("7001", kr("friend/top"), top(7001), 20)
         }
-        // Nothing to apply: no roster change.
         assertFalse(store.applyFriends("7001", kr("follower/list"), body("""{"cache":{"updated":{"userItem":[]}}}"""), 50))
         assertEquals(store.roster("7001"), FriendRoster.fromJson(File(directory, "accounts/7001/friends.json").readText()))
         store.save()

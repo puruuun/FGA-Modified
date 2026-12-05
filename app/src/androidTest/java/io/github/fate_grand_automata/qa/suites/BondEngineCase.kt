@@ -14,17 +14,6 @@ import io.github.lib_automata.Pattern
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * The bond engine case of the `bond` suite: the engines come from the same `@Provides` methods Hilt calls for a
- * script run ([ScriptsModule.provideNativeReader], [ScriptsModule.provideSupportScoreEngine] with the app's
- * context, [ScriptsModule.provideBondEngine]), never from [RustSupportScoreEngine.forApp]. The suite reads the frame
- * with the production reader on [engine], which records every engine answer in reading order (the gain columns that
- * are not MAX, left to right, or the popup's level). [finish] then checks, on an engine build: the
- * flag provider matches the model the APK packages, the provider gave an engine, the engine loaded and did not
- * fail, no engine answer is a wrong value, and every crop in `required` was answered by the engine itself with its
- * expected value. Without the engine in the build it reports `not in this build` and checks nothing. The engine is
- * closed at the end, as `RunEngines` does.
- */
 internal class BondEngineCase(private val api: FixtureApi) {
     private class Recording(private val inner: BondEngine) : BondEngine by inner {
         val reads = mutableListOf<Pair<BondCrop, EngineBond>>()
@@ -37,12 +26,10 @@ internal class BondEngineCase(private val api: FixtureApi) {
     private val provided: BondEngine? = scoreEngine?.let { ScriptsModule.provideBondEngine(it) }
     private val recording = provided?.let { Recording(it) }
 
-    /** The engine to give the reader, or null without the engine in the build. */
     val engine: BondEngine? get() = recording
 
     private var closed = false
 
-    /** Closes the engine once; [finish] does, and the suite calls it in a `finally` around the whole case. */
     fun close() {
         if (closed) return
         closed = true
@@ -55,12 +42,6 @@ internal class BondEngineCase(private val api: FixtureApi) {
         is EngineBondField.Unknown -> null
     }
 
-    /**
-     * [expected] is what each engine read in reading order should show (`[base,bonus]` or the level), null where the
-     * case does not check it; [required] the positions in that order the engine must answer itself. [accepted] says,
-     * per engine read in the same order, whether the reader kept the engine's value as its final answer: an engine
-     * level that the digit-width check refused, or a gain the column cross-check dropped, is not the engine's answer.
-     */
     fun finish(expected: List<String?>, required: Set<Int>, accepted: List<Boolean>, report: JSONObject): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
@@ -72,10 +53,8 @@ internal class BondEngineCase(private val api: FixtureApi) {
         }
         try {
             if (provided === NoBondEngine) problems += "the bond provider gave no engine on an engine build"
-            // loadTime first: asking unavailableReason of an engine no crop reached would load it here.
             val state = if (recording.loadTime == null) "never loaded"
                 else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
-            // A load that was tried and failed is a problem in every case, not only in those that require an answer.
             if (state.startsWith("failed") || (state != "loaded" && (recording.reads.isNotEmpty() || required.isNotEmpty()))) {
                 problems += "engine $state"
             }

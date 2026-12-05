@@ -14,10 +14,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Records the battle config with all three command start targets on, in Korean, at phone and tablet width.
- * Images land in `build/outputs/roborazzi/command-start-third/`. Recorded by `:app:recordRoborazziCi`.
- */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])

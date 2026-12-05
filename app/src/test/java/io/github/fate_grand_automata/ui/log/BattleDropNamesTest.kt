@@ -14,7 +14,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 
-/** Synthetic ids and names only. */
 internal val battleDropNames = GameNameMap(
     servants = mapOf(100L to "플레이어블 서번트"),
     svtData = mapOf(

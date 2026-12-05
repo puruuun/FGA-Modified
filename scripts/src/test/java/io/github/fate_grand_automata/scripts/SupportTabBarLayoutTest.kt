@@ -143,13 +143,11 @@ class SupportTabBarLayoutTest {
         f.minSimilarity = 0.70
         val screen = RealSupportScreen(f.api, f.swipe)
 
-        // 11-tab frame with lowered minSimilarity: standard matches ~0.72, compact matches ~0.95.
         f.standardExtraScore = 0.72
         f.compactExtraScore = 0.95
         assertFalse(screen.isAnyDialogOpen())
         screen.click(SupportClass.All)
 
-        // Next quest is 10-tab: standard matches ~0.96, compact matches ~0.71; must revert to 10-tab.
         f.standardExtraScore = 0.96
         f.compactExtraScore = 0.71
         assertFalse(screen.isAnyDialogOpen())

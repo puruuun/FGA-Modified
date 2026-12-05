@@ -20,12 +20,10 @@ internal fun FixtureApi.verifyWeeklyNavigation(): JSONObject {
         "spotPanel" -> {
             val names = JSONArray(fixtureText(imports.getJSONArray("names:JP").getString(0))).let { a -> (0 until a.length()).map { a.getString(it) } }
             val warSpots = case.getJSONArray("spotNames").let { a -> (0 until a.length()).map { a.getString(it) } }
-            // D-37: the tapped spot's own free quests; absent in the older cases, which keep the chapter-wide map.
             val spotQuests = case.optJSONArray("spotQuests")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
             verifyWeeklyEngineSpot(names, warSpots, spotQuests, actual)
         }
         "evidence" -> useColor {
-            // D-30: the picture the probe saves for a success: panel name band above the spot ribbon, doubled.
             val reader = QuestPanelReader(this, QuestPanelLocations(locations))
             val anchor = reader.anchors().firstOrNull()
             val image = anchor?.let { reader.evidence(it) }
@@ -50,9 +48,7 @@ internal fun FixtureApi.verifyWeeklyNavigation(): JSONObject {
                 .put("screen", WeeklyRouteScreens(this, loc).read().name)
         }
         "mapMotion" -> useSameSnapIn {
-            // #653: the real SIFT path (DroidCvPattern.featureMatches) and MapLocalizer.fit, used as WeeklyRouteDriver uses them
-            // (measuredMapDrag, frameScale). The repository holds no map pair with a measured motion, so the second frame is
-            // made from the first: the crop of the region moved by -shift (the map moved by +shift), then resized by `scale`.
+            // #653
             val shiftX = case.optInt("shiftX720", 0)
             val shiftY = case.optInt("shiftY720", 0)
             val scale = case.optDouble("scale", 1.0)
@@ -63,7 +59,6 @@ internal fun FixtureApi.verifyWeeklyNavigation(): JSONObject {
                 }
                 after.use {
                     val matches = before.featureMatches(after, io.github.lib_automata.Region(0, 0, after.width, after.height))
-                    // The pixel-centre convention of resize: after = (before + 0.5) * scale - 0.5, plus the shift at that scale.
                     val expectedScaleX = after.width.toDouble() / before.width
                     val expectedScaleY = after.height.toDouble() / before.height
                     val expectedOriginX = (shiftX + 0.5) * expectedScaleX - 0.5
@@ -71,8 +66,6 @@ internal fun FixtureApi.verifyWeeklyNavigation(): JSONObject {
                     actual.put("matches", matches.size).put("width", before.width).put("height", before.height)
                         .put("expectedScaleX", "%.4f".format(expectedScaleX)).put("expectedScaleY", "%.4f".format(expectedScaleY))
                         .put("expectedOriginX", "%.2f".format(expectedOriginX)).put("expectedOriginY", "%.2f".format(expectedOriginY))
-                    // measuredMapDrag fits with 0.98..1.02 and uses originY when |originX| <= 2; frameScale fits with the default
-                    // range and uses the mean scale when the two scales agree within 5 %.
                     val drag = case.optString("use") == "drag"
                     val fit = if (drag) MapLocalizer.fit(matches, 0.98..1.02) else MapLocalizer.fit(matches)
                     actual.put("fit", fit != null)
@@ -80,9 +73,6 @@ internal fun FixtureApi.verifyWeeklyNavigation(): JSONObject {
                         actual.put("inliers", fit.inliers).put("ratio", "%.3f".format(fit.score)).put("rms", "%.3f".format(fit.rms))
                             .put("scaleX", "%.4f".format(fit.scaleX)).put("scaleY", "%.4f".format(fit.scaleY))
                             .put("originX", "%.2f".format(fit.originX)).put("originY", "%.2f".format(fit.originY))
-                        // Tolerances: 1 px for an origin is a third of MapLocalizer.INLIER_DISTANCE (3 px), so a fit that passes
-                        // has the motion right to well inside what the driver's inlier rule already accepts; 0.01 for a scale is
-                        // half of MapZoom.TOLERANCE (0.02), so the zoom check cannot flip on the error.
                         if (drag) {
                             val dragY = fit.takeIf { kotlin.math.abs(it.originX) <= 2.0 }?.originY
                             actual.put("dragY", dragY?.let { "%.2f".format(it) } ?: "none")
@@ -106,7 +96,7 @@ internal fun FixtureApi.verifyWeeklyNavigation(): JSONObject {
                 .put("duration",gesture.getStroke(0).duration).put("converges",plan.endSpan<plan.startSpan)
         }
         "screen" -> actual.put("screen",WeeklyRouteScreens(this,loc).read().name)
-        // Issue #836: the panel is closed when the top-left button is not 닫기 and no Free Quest emblem is shown.
+        // #836
         "panelClosed" -> useSameSnapIn {
             val anchors = QuestPanelReader(this, QuestPanelLocations(locations)).anchors().size
             actual.put("panelClosed", WeeklyRouteScreens.panelClosed(WeeklyRouteScreens(this, loc).read(), anchors))
@@ -123,7 +113,6 @@ internal fun FixtureApi.verifyWeeklyNavigation(): JSONObject {
             actual.put("match",score>=WeeklyRouteDriver.BUTTON_SIMILARITY).put("score",score)
         }
         "bannerRaw" -> useColor {
-            // D-35: the Atlas banner as the app prepares it (AtlasAssets.banner: body crop, 1.25x), against a list frame.
             fixturePattern(imports.getJSONArray(case.getString("asset")).getString(0),true).use { full ->
                 full.crop(AtlasAssets.BANNER_BODY).use { body ->
                     body.resize(io.github.lib_automata.Size((body.width * AtlasAssets.BANNER_SCALE).toInt(), (body.height * AtlasAssets.BANNER_SCALE).toInt())).use { pattern ->
@@ -147,7 +136,6 @@ internal fun FixtureApi.verifyWeeklyNavigation(): JSONObject {
         }
         else -> error("unknown weekly navigation QA view")
     }
-    // Without the engine in the build the case is skipped, not failed here: `run.py --native` fails it.
     if(actual.has("skipped")) return actual
     val expected=case.getJSONObject("expected")
     for(key in expected.keys()) check(actual.get(key).toString()==expected.get(key).toString()) { "weekly navigation $key actual=$actual expected=$expected" }

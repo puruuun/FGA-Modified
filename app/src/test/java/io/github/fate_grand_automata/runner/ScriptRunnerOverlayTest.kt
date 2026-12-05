@@ -94,9 +94,6 @@ class ScriptRunnerOverlayTest {
         assertThat(Shadows.shadowOf(service.application).nextStartedActivity).isNotNull()
         assertThat(controller.projectionRestart.isPending).isTrue()
 
-        // In Robolectric there is no live system MediaProjection for a dummy token, so
-        // prepareScreenshotService() leaves screenshotService == null. Pending must clear
-        // without re-opening ProjectionConsentActivity (no loop).
         ScriptRunnerService.mediaProjectionToken = Intent("test.media.projection.TOKEN")
 
         assertThat(controller.projectionRestart.isPending).isFalse()

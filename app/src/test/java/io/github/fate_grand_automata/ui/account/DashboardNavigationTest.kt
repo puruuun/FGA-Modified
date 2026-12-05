@@ -138,7 +138,6 @@ class DashboardNavigationTest(private val width: Int) {
             select(section)
             blocks.forEach { compose.onNodeWithTag("dashboard-section:$it").assertExists() }
         }
-        // Recent activity has no block of its own; it is part of Overview.
         compose.onNodeWithTag("dashboard-section:6").assertDoesNotExist()
     }
 
@@ -208,13 +207,11 @@ class DashboardNavigationTest(private val width: Int) {
 
     @Test fun overviewListsApInTheHeaderAndTheResourcesInTheOwnersOrder() {
         show()
-        // AP lives in the header, so Overview has no headline row any more.
         compose.onNodeWithTag("header-ap").assertExists()
         listOf("overview-ap", "overview-quartz", "overview-qp").forEach { compose.onNodeWithTag(it).assertDoesNotExist() }
         compose.onNode(hasText("무료 100 · 유료 23") and hasAnyAncestor(hasTestTag("overview-resource:2"))).assertExists()
         compose.onNode(hasText("123,456,789") and hasAnyAncestor(hasTestTag("overview-resource:1"))).assertExists()
 
-        // The fruit row wraps when an icon has not loaded and its name is drawn instead, so compare reading order.
         val fruitPos = listOf(100, 101, 104, 102).map {
             compose.onNodeWithTag("overview-fruit:$it").getUnclippedBoundsInRoot().let { b -> b.top.value to b.left.value }
         }

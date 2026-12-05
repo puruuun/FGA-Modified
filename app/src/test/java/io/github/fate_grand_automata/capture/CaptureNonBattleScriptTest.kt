@@ -18,7 +18,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 
-/** Issue #311: only battle scripts pause the outside log; other FGA scripts are recorded like manual play. */
+// #311
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class CaptureNonBattleScriptTest {
@@ -79,7 +79,6 @@ class CaptureNonBattleScriptTest {
         CaptureAutoStart.onScriptStart(context, prefs, GameServer.Jp.Original, battle = false)
         CaptureTracker.onGameResponse(jpHost + "gacha/draw",
             outsideFriendPointSummon(9800, includeCards = false, id = "fictionalJp").toString().toByteArray(), null)
-        // A KR response while the JP script runs is not marked as script-made.
         summon(9800)
         val jpEntry = open.single { it.accountId == "fictionalJp" }
         val krEntry = open.single { it.accountId == "fictionalA" }
@@ -109,7 +108,6 @@ class CaptureNonBattleScriptTest {
         assertTrue(open.isEmpty())
         CaptureAutoStart.onScriptEnd()
         assertEquals(1, CaptureTracker.finishRun()?.capturedBattles)
-        // The run ended: later changes are outside again.
         fruit(5)
         assertEquals(1, open.size)
     }
@@ -128,7 +126,6 @@ class CaptureNonBattleScriptTest {
         ShadowToast.reset()
         start(battle = false)
         shadowOf(Looper.getMainLooper()).idle()
-        // Not running, so the start path reaches the consent/certificate step and reports through a toast.
         assertNotNull(ShadowToast.getTextOfLatestToast())
     }
 }
