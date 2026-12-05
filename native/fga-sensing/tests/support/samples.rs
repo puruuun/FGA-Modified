@@ -1,8 +1,5 @@
-//! Reads the local OCR samples (`FGA_OCR_SAMPLES`): `NNNN.png` crops and their `index.json`.
-//! Shared by the model tests and the evaluation tool. The samples hold real-play crops, so they
-//! stay under `build/` and are never committed (docs/agents/rust-native.md, "Test data").
+// docs/agents/rust-native.md
 
-// The model tests and the evaluation tool each read a different subset of the fields.
 #![allow(dead_code)]
 
 use std::fs::File;
@@ -21,7 +18,7 @@ pub struct Sample {
     pub is16: Option<bool>,
     pub cls: Option<u8>,
     pub grand: Option<u8>,
-    /// What the Kotlin reader returned in the stage 0 replay of this crop.
+    // docs/agents/rust-native.md
     pub kt_cls: Option<u8>,
     pub kt_grand: Option<u8>,
     pub known_miss: bool,
@@ -67,8 +64,7 @@ pub fn load_index(dir: &Path) -> Result<Vec<Sample>, String> {
         .collect()
 }
 
-/// Decodes a PNG to gray with OpenCV's `cvtColor` weights, as `cv2.imread(..., IMREAD_GRAYSCALE)`
-/// did in the Python check. The samples have equal R, G and B, which this maps to themselves.
+// docs/agents/rust-native.md
 pub fn load_gray(path: &Path) -> Result<GrayImage, String> {
     let file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut decoder = png::Decoder::new(BufReader::new(file));
@@ -106,10 +102,7 @@ fn median(mut values: Vec<u8>) -> u8 {
     values.get(values.len() / 2).copied().unwrap_or(0)
 }
 
-/// A crop moved inside its own size by `dx` columns (right when positive) and `dy` rows (down
-/// when positive), as the cut sweep of the evaluation does it. SYNTHETIC: what moves out is lost,
-/// as in a real cut, and what moves in is not game content but the median gray of its row (for
-/// columns) or of its column (for rows), which looks like panel background.
+// docs/agents/rust-native.md
 pub fn shifted(image: &GrayImage, dx: isize, dy: isize) -> Result<GrayImage, String> {
     let (w, h) = (image.width(), image.height());
     let px = |x: usize, y: usize| image.pixels().get(y * w + x).copied().unwrap_or(0);

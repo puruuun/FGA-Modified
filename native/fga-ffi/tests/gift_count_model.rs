@@ -1,10 +1,4 @@
-//! The gift box count read of the product engine on the real model: the count crops of the `giftBox`
-//! device QA case file (`docs/reference-images/cases/giftBox.json`, KR and JP, 150x50 at 720p, crops of
-//! the owner's captures with no account data), read through the same loaded engine as the support
-//! reads. A crop that shows a count must read as that count, and one that shows none must give no
-//! count. Needs only `FGA_OCR_MODEL`; without it the test says so and returns.
-//!
-//! One test only: the loaded engine is process-wide state.
+// docs/reference-images/cases/giftBox.json, docs/qa/gift-count-engine.md, docs/agents/rust-native.md
 
 #[cfg(test)]
 mod model {
@@ -20,7 +14,7 @@ mod model {
 
     const REFERENCE: &str = "../../docs/reference-images";
 
-    /// The crop as the app's gray conversion makes it (BT.601 weights in 14-bit fixed point).
+    // docs/agents/rust-native.md
     fn gray_crop(path: &Path) -> (Vec<u8>, usize, usize) {
         let mut decoder = png::Decoder::new(BufReader::new(File::open(path).unwrap()));
         decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -103,7 +97,6 @@ mod model {
             }
         }
 
-        // The same slot still reads another reader's crop: one model serves all the readers.
         let reply = read_np_turns_entry(|_| Ok(vec![128; 13 * 17]), 13, 17);
         assert_eq!(reply[1], wire::STATUS_READ);
 

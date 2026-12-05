@@ -1,10 +1,4 @@
-//! A file that is not a valid model, given to the product engine's load through the same entry the
-//! JNI export calls, is an error: never a panic, never an abort, and the slot stays empty. The
-//! cases without the real model run in CI: an empty file, random bytes of the pinned model's size,
-//! valid ONNX models that are not the recogniser (a small graph built here, with and without the
-//! character list), and every truncation of those. With `FGA_OCR_MODEL` set, the real model cut
-//! at several lengths and with its first bytes overwritten is loaded too. The slot is
-//! process-wide, so this file is its own test binary with one test.
+// docs/agents/rust-native.md
 
 #[cfg(test)]
 mod common;
@@ -18,10 +12,9 @@ mod invalid {
         CODE_NO, CODE_YES, is_loaded_entry, load_entry, read_entry, unload_entry, wire,
     };
 
-    /// The pinned model's size (native/ocr-model/model.properties), so a same-size file is tried.
+    // native/ocr-model/
     const MODEL_SIZE: usize = 21_234_383;
 
-    /// Loads `bytes` as a model file and returns the answer; the caller checks the slot.
     fn load_bytes(name: &str, bytes: &[u8]) -> String {
         let path = onnx::write("score_engine_invalid_model", name, bytes);
         let answer = load_entry(|| Ok(path.clone()));
@@ -29,7 +22,6 @@ mod invalid {
         answer
     }
 
-    /// The load must be refused with an error, not a panic, and leave the slot empty.
     fn assert_refused(name: &str, bytes: &[u8]) -> String {
         let answer = load_bytes(name, bytes);
         assert!(answer.starts_with("ERR: "), "{name}: {answer}");
@@ -52,8 +44,6 @@ mod invalid {
         assert!(answer.contains("character"), "{answer}");
         println!("identity, no character list: {answer}");
 
-        // Graphs with a character list: whatever the load says, the slot must either stay empty
-        // with an error or hold a model the read rejects without a panic.
         for op in ["Identity", "Relu", "NoSuchOp"] {
             let model = onnx::model(op, Some("0\n1\n+\n/\n"));
             let answer = load_bytes(&format!("{op}.onnx"), &model);

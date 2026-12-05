@@ -1,32 +1,22 @@
-//! What counts as a wrong value in the evaluation, in one place: the cut sweep of the evaluation
-//! tool and its unit tests share it. Needs `crate::samples` at the root of the including crate.
-
 #![allow(dead_code)]
 
 use crate::samples::Sample;
 
-/// What the class and Grand fields of a sample are supposed to read.
 pub type Truth = (Option<u8>, Option<u8>);
 
-/// What a read is judged against: the truth of both fields, and whether the field has no Grand
-/// score at all (an ordinary `+NN`), in which case any Grand value is wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Expect {
     pub truth: Truth,
     pub no_grand: bool,
 }
 
-/// What the unshifted read of a sample said, when there was one.
 #[derive(Debug, Clone, Copy)]
 pub struct BaseRead {
     pub class: Option<u8>,
     pub grand: Option<u8>,
-    /// The read was an ordinary `+NN`, so the field has no Grand score.
     pub ordinary: bool,
 }
 
-/// What a read of `sample` is judged against. Without an unshifted read the sample's own labels
-/// still decide.
 pub fn expect(sample: &Sample, base: Option<BaseRead>) -> Expect {
     match base {
         Some(b) => Expect {
@@ -40,9 +30,7 @@ pub fn expect(sample: &Sample, base: Option<BaseRead>) -> Expect {
     }
 }
 
-/// The label where it gives the number, the special value (62, 16) where only the flag is true,
-/// else what the reader itself returned on the unshifted crop (no wrong value was ever seen
-/// there), else nothing is known. `py_text`, the Python reading, is deliberately not used.
+// docs/agents/rust-native.md
 pub fn truth(sample: &Sample, base_class: Option<u8>, base_grand: Option<u8>) -> Truth {
     let class = sample
         .cls
@@ -55,8 +43,6 @@ pub fn truth(sample: &Sample, base_class: Option<u8>, base_grand: Option<u8>) ->
     (class, grand)
 }
 
-/// A returned value is wrong when it differs from a known truth, or is the special value of a field
-/// labelled as not having it.
 pub fn wrong_field(value: Option<u8>, truth: Option<u8>, flag: Option<bool>, special: u8) -> bool {
     match value {
         None => false,
@@ -64,14 +50,7 @@ pub fn wrong_field(value: Option<u8>, truth: Option<u8>, flag: Option<bool>, spe
     }
 }
 
-/// The values of one read, split by what the automation does with them. It acts only on class 62
-/// and a compound's Grand 16, so a wrong 62 (`f62`) or 16 (`f16`) is a wrong pick and any other
-/// wrong number (`other`) is a miss. The three partition the wrong fields by the one definition of
-/// "wrong" above, where a Grand value of any size on a field with no Grand score is wrong too.
-///
-/// A 62 or 16 that is not wrong is either `correct` (the truth is known and equal) or `no_truth`
-/// (nothing is known about the field: no label, no flag, and the unshifted read was unknown), so
-/// no such value is counted nowhere.
+// docs/agents/rust-native.md
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Kinds {
     pub f62: usize,
@@ -87,9 +66,6 @@ impl Kinds {
     }
 }
 
-/// `truth` must come from [`truth`] (or [`expect`]), which puts the label, the flag and the
-/// unshifted-read fallback in one place; a hand-made truth would make the kinds disagree with the
-/// rest of the evaluation.
 pub fn classify(
     sample: &Sample,
     truth: Truth,
@@ -114,7 +90,6 @@ pub fn classify(
     }
 }
 
-/// The counts of [`Kinds`] in the order of the columns of the sweep's TSV.
 pub fn counts(kinds: &Kinds) -> [usize; 5] {
     [
         kinds.f62,
@@ -125,12 +100,9 @@ pub fn counts(kinds: &Kinds) -> [usize; 5] {
     ]
 }
 
-/// Where the sweep's TSV keeps the direction and the first of the five count columns.
 pub const DIRECTION_COLUMN: usize = 1;
 pub const COUNT_COLUMN: usize = 8;
 
-/// The five count columns of the sweep's TSV summed per direction, so the file can be checked
-/// against the printed table.
 pub fn sum_rows(tsv: &str) -> Result<std::collections::BTreeMap<String, [usize; 5]>, String> {
     let mut sums: std::collections::BTreeMap<String, [usize; 5]> = Default::default();
     for (n, line) in tsv.lines().enumerate().skip(1) {

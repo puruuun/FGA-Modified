@@ -1,9 +1,4 @@
-//! The NP level read of the product engine on the real model: the suffix crops of eight committed
-//! support NP lines (docs/reference-images, both servers, levels 1 to 5), cut where the app cuts
-//! them after its "Lv." find, read through the same loaded engine as the support score. Needs only
-//! `FGA_OCR_MODEL`, since the lines are in the repository; without it the test says so and returns.
-//!
-//! One test only: the loaded engine is process-wide state.
+// docs/reference-images/, docs/agents/rust-native.md
 
 #[cfg(test)]
 mod common;
@@ -18,8 +13,7 @@ mod model {
         unload_entry, wire,
     };
 
-    /// A committed NP line (the app's `nameRegion` at 720p), where the app's suffix crop sits in it
-    /// (found as the exact sub-image of the research's crops of the same lines), and its level.
+    // docs/agents/rust-native.md
     const LINES: [(&str, usize, usize, usize, usize, i32); 8] = [
         ("Kr/support-np-20261017/009.png", 266, 18, 52, 28, 1),
         ("Kr/support-np-20261017/005.png", 213, 18, 52, 28, 2),
@@ -76,8 +70,6 @@ mod model {
             assert!(digit >= 0.90, "{file}: digit {digit}");
         }
 
-        // A crop of a size the app does not cut is refused, and the engine still reads a score
-        // field in the same slot: one model serves both readers.
         let (file, x, y, _, _, _) = LINES[0];
         let wide = cut(file, x, y, 60, 30);
         let reply = read_np_level_entry(|_| Ok(wide.clone()), 60, 30 + 10);

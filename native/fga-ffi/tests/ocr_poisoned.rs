@@ -1,7 +1,4 @@
-//! After a panic while the recogniser lock was held, every OCR probe works again: the first call
-//! after the panic drops the recogniser the panicking call held and clears the poison, as for the
-//! product engine (score_engine_poisoned.rs). A small stand-in model fills the slot, so this holds
-//! without the real model. Poisoning is process-wide, so this file is its own test binary.
+// docs/agents/rust-native.md
 
 #[cfg(test)]
 mod common;
@@ -32,8 +29,6 @@ mod poisoned {
         let load = || assert!(run_guarded(|| ocr_load(&stand_in)).starts_with("OK: "));
         let not_loaded = format!("ERR: {NOT_LOADED}");
 
-        // Without a panic, a read on the stand-in is an error of its own, not "not loaded", so a
-        // "not loaded" below shows that the recovery dropped it.
         load();
         let filled = run_guarded(|| ocr_read(vec![0; 1800], 60, 30, ""));
         assert!(
@@ -47,7 +42,6 @@ mod poisoned {
         );
         assert_eq!(run_guarded(ocr_unload), DROPPED);
 
-        // ocrRead first.
         load();
         poison();
         assert_eq!(
@@ -56,7 +50,6 @@ mod poisoned {
         );
         assert_eq!(run_guarded(ocr_unload), NOTHING);
 
-        // supportScoreRead first.
         load();
         poison();
         assert_eq!(
@@ -65,14 +58,11 @@ mod poisoned {
         );
         assert_eq!(run_guarded(ocr_unload), NOTHING);
 
-        // ocrUnload first.
         load();
         poison();
         assert_eq!(run_guarded(ocr_unload), NOTHING);
         assert_eq!(run_guarded(ocr_unload), NOTHING);
 
-        // ocrLoad and ocrLoadTract first: the load must also clear the poison, or the next call
-        // would drop the recogniser it just loaded.
         load();
         poison();
         load();
@@ -82,8 +72,6 @@ mod poisoned {
         assert!(run_guarded(|| ocr_load_tract(&stand_in, 320, 1)).starts_with("OK: "));
         assert_eq!(run_guarded(ocr_unload), DROPPED);
 
-        // The size and the arguments are checked before the lock is taken, so a poisoned lock is
-        // neither met nor cleared by them.
         load();
         poison();
         assert_eq!(
@@ -94,13 +82,11 @@ mod poisoned {
             run_guarded(|| ocr_load_tract("no/such/model.onnx", 7, 1)),
             "ERR: minimum model width 7 is not in 8..=4096"
         );
-        // Issue #568: the product engine keeps its own lock, and its calls leave the probes'
-        // poison for the probes' next call, which then drops the stand-in.
+        // #568
         assert_eq!(is_loaded_entry(), CODE_NO);
         assert_eq!(unload_entry(), CODE_NO);
         assert_eq!(run_guarded(ocr_unload), NOTHING);
 
-        // With the local model: the real recogniser is dropped the same way and loads again.
         let Some(model) = std::env::var_os("FGA_OCR_MODEL") else {
             println!("ocr poisoned test: the real-model part skipped, FGA_OCR_MODEL is not set");
             return;

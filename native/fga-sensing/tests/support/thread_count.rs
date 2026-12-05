@@ -1,17 +1,11 @@
-//! Thread-count arithmetic for ort_threads.rs, free of any OS or runtime so that it is tested
-//! everywhere (ort_thread_helpers.rs).
-
 #![allow(dead_code)]
 
 use std::time::Duration;
 
-/// Signed, so a count that went down says so instead of overflowing.
 pub fn difference(before: usize, after: usize) -> i64 {
     after as i64 - before as i64
 }
 
-/// Reads `count` until it is back at `baseline` or below, at most `attempts` times with
-/// `pause` between, and returns that count.
 pub fn settle(
     mut count: impl FnMut() -> usize,
     baseline: usize,

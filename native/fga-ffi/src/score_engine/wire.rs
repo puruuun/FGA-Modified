@@ -1,48 +1,19 @@
-//! The answer of `RustSensing.readScore` as one Java `int[]`, so the Kotlin side reads a score on
-//! the hot path without a JSON parser and without a second call for the text.
-//!
-//! | Index | Meaning |
-//! |---|---|
-//! | 0 | [`MAGIC`] |
-//! | 1 | [`STATUS_READ`] or [`STATUS_ERROR`] |
-//! | 2 | class score 0..=62, or [`NO_VALUE`] |
-//! | 3 | Grand score 0..=16, or [`NO_VALUE`] |
-//! | 4 | display form ([`display_code`]) |
-//! | 5 | class reason ([`reason_code`]), [`NO_REASON`] with a value |
-//! | 6 | Grand reason, as index 5 |
-//! | 7 | text confidence as `f32` bits, NaN when there is none |
-//! | 8 | weakest character confidence as `f32` bits, NaN when there is none |
-//! | 9 | microseconds inside Rust, saturated at `i32::MAX` |
-//! | 10 | flags: [`FLAG_SIGN_CORRECTED`], 0 otherwise |
-//! | 11 | n, the number of code points that follow |
-//! | 12.. | the recognised text, or the error message, as Unicode code points |
-//!
-//! A value and its reason travel separately, so an unknown field (`NO_VALUE` with a reason) can
-//! never read as 0, and a value always comes with [`NO_REASON`]. The Kotlin parser
-//! (`ScoreWire.kt`) refuses every other combination. The codes are part of the contract: the
-//! tests on both sides pin the same numbers.
-//!
-//! Index 10 came with the sign correction (QA 0025, section 4.19), and with it the magic changed
-//! from `FSC1` to `FSC2`, so a library and a parser of different layouts cannot meet without the
-//! parser refusing the reply (an engine error, which sends the row to the existing reader).
+// docs/qa/0025-stage-0-baseline.md, native/fga-ffi/src/score_engine/wire-codes.txt, docs/agents/rust-native.md
 
 use fga_sensing::readers::support_score::{Display, Reason, Score, SupportScore};
 
 pub const MAGIC: i32 = 0x4653_4332;
 pub const HEADER_LEN: usize = 12;
-/// Where the flags word sits in a reply.
 pub const FLAGS_INDEX: usize = 10;
 pub const STATUS_READ: i32 = 0;
 pub const STATUS_ERROR: i32 = 1;
 pub const NO_VALUE: i32 = -1;
 pub const NO_REASON: i32 = 0;
-/// The reader decided on the text with a misread sign read as `+`; the text in the reply is the one
-/// the recogniser read. For the diagnostics records only: the values mean the same either way.
+// docs/qa/0025-stage-0-baseline.md, docs/agents/rust-native.md
 pub const FLAG_SIGN_CORRECTED: i32 = 1;
-/// A score text holds at most `+NN/+MM`; a longer one is a misread whose tail the log does not
-/// need, and the bound keeps the Java array small whatever the model emits.
+// docs/agents/rust-native.md
 pub const MAX_TEXT_CHARS: usize = 64;
-/// Error messages name a path or a size; longer ones are cut.
+// docs/agents/rust-native.md
 pub const MAX_ERROR_CHARS: usize = 256;
 
 pub fn reason_code(reason: Reason) -> i32 {
@@ -76,7 +47,6 @@ pub(crate) fn float_bits(value: Option<f64>) -> i32 {
     let value = value
         .filter(|v| v.is_finite())
         .map_or(f32::NAN, |v| v as f32);
-    // Reinterpreted, not converted: Kotlin rebuilds the float with Float.fromBits.
     value.to_bits() as i32
 }
 
@@ -86,7 +56,6 @@ pub(crate) fn push_text(out: &mut Vec<i32>, text: &str, max: usize) {
         .take(max)
         .map(|c| u32::from(c) as i32)
         .collect();
-    // `max` is far below i32::MAX, so the length always fits.
     out.push(i32::try_from(chars.len()).unwrap_or(i32::MAX));
     out.extend(chars);
 }
@@ -117,8 +86,6 @@ pub fn encode_score(score: &SupportScore, micros: u128) -> Vec<i32> {
     out
 }
 
-/// Both fields unknown for `reason` without a model run: a crop of the wrong size never reaches
-/// the recogniser, as the reader's own size rule would have decided anyway.
 pub fn encode_unknown(reason: Reason) -> Vec<i32> {
     let code = reason_code(reason);
     let mut out = vec![
@@ -156,8 +123,6 @@ pub fn encode_error(message: &str) -> Vec<i32> {
     out
 }
 
-/// What a reply becomes when a Java exception was pending after it was built: an error that says
-/// so, never the read itself, because the JNI calls that produced it may have failed half-way.
 pub fn after_pending_exception(wire: &[i32]) -> Vec<i32> {
     encode_error(&format!(
         "a Java exception was pending and has been cleared (reply status {})",
@@ -188,7 +153,7 @@ mod tests {
         }
     }
 
-    /// The same vector is decoded in app/src/test/.../ScoreWireTest.kt (`GOLDEN_COMPOUND`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/ScoreWireTest.kt
     #[test]
     fn golden_compound_reply() {
         let wire = encode_score(
@@ -226,7 +191,7 @@ mod tests {
         );
     }
 
-    /// Also decoded in ScoreWireTest.kt (`GOLDEN_ORDINARY`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/ScoreWireTest.kt
     #[test]
     fn golden_ordinary_reply() {
         let wire = encode_score(
@@ -259,9 +224,6 @@ mod tests {
         );
     }
 
-    /// Every `Display` variant, walked through a match without a wildcard: a new variant does not
-    /// compile here until it is chained in, and the table test then fails until wire-codes.txt
-    /// gives it a code. Rust cannot list an enum's variants on its own.
     fn every_display() -> Vec<Display> {
         fn after(display: Option<Display>) -> Option<Display> {
             match display {
@@ -304,8 +266,6 @@ mod tests {
                 "answer" => answers.push((fields[1].to_owned(), code)),
                 "layout" => layout.push((fields[1].to_owned(), code)),
                 "flag" => flags.push((fields[1].to_owned(), code)),
-                // The other replies' codes, checked in np_wire.rs, skill_wire.rs, turns_wire.rs,
-                // bond_wire.rs, weekly_wire.rs and gift_wire.rs.
                 "np_reason" | "np_layout" | "np_flag" | "skill_reason" | "skill_layout"
                 | "skill_flag" | "skill_crop" | "turns_reason" | "turns_layout" | "bond_reason"
                 | "bond_layout" | "bond_flag" | "bond_crop" | "weekly_reason" | "weekly_layout"
@@ -447,7 +407,7 @@ mod tests {
         assert_eq!(wire.len(), HEADER_LEN + MAX_TEXT_CHARS);
     }
 
-    /// Also decoded in ScoreWireTest.kt (`GOLDEN_SIGN_CORRECTED`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/ScoreWireTest.kt
     #[test]
     fn golden_sign_corrected_reply() {
         let mut corrected = score(

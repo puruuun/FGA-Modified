@@ -1,6 +1,4 @@
-//! After a panic while the ONNX Runtime recogniser lock was held, every ONNX Runtime probe works
-//! again, as ocr_poisoned.rs checks for tract, on the same stand-in model. Its own test binary,
-//! because poisoning is process-wide.
+// docs/agents/rust-native.md
 
 #[cfg(all(test, feature = "ort-probe"))]
 mod common;
@@ -41,7 +39,6 @@ mod poisoned {
         );
         assert_eq!(run_guarded(ocr_unload_ort), DROPPED);
 
-        // ocrReadOrt first.
         load();
         poison();
         assert_eq!(
@@ -50,19 +47,16 @@ mod poisoned {
         );
         assert_eq!(run_guarded(ocr_unload_ort), NOTHING);
 
-        // ocrUnloadOrt first.
         load();
         poison();
         assert_eq!(run_guarded(ocr_unload_ort), NOTHING);
         assert_eq!(run_guarded(ocr_unload_ort), NOTHING);
 
-        // ocrLoadOrt first: it clears the poison, so the next call keeps what it loaded.
         load();
         poison();
         load();
         assert_eq!(run_guarded(ocr_unload_ort), DROPPED);
 
-        // The tract probes' slot keeps its own lock while this one is poisoned.
         load();
         poison();
         assert_eq!(run_guarded(ocr_unload), NOTHING);
