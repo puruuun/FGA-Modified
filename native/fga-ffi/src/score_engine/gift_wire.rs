@@ -1,24 +1,4 @@
-//! The answer of `RustSensing.readGiftCount` as one Java `int[]`, laid out like the score reply of
-//! [`super::wire`] (magic, status, values, flags, text) under a magic of its own, so a score
-//! parser never takes a gift box count reply for a score or the reverse.
-//!
-//! | Index | Meaning |
-//! |---|---|
-//! | 0 | [`MAGIC`] |
-//! | 1 | [`STATUS_READ`] or [`STATUS_ERROR`] |
-//! | 2 | count 1..=999, or [`NO_VALUE`] |
-//! | 3 | reason ([`reason_code`]), [`NO_REASON`] with a count |
-//! | 4 | text confidence as `f32` bits, NaN when there is none |
-//! | 5 | the weakest digit's confidence as `f32` bits, NaN when there is none |
-//! | 6 | microseconds inside Rust, saturated at `i32::MAX` |
-//! | 7 | flags: [`FLAG_AMONG_DIGITS`] or 0; the Kotlin parser refuses any other bit |
-//! | 8 | the digit's confidence among the digit classes as `f32` bits, NaN when there is none |
-//! | 9 | n, the number of code points that follow |
-//! | 10.. | the recognised text, or the error message, as Unicode code points |
-//!
-//! The count and its reason travel separately, so an unknown count can never read as a count, and
-//! the codes are listed in `wire-codes.txt` (kinds `gift_reason`, `gift_layout` and `gift_flag`), which
-//! the tests on both sides read.
+// native/fga-ffi/src/score_engine/wire-codes.txt, docs/agents/rust-native.md
 
 use fga_sensing::readers::among_digits::Acceptance;
 use fga_sensing::readers::gift_count::{Count, GiftCount, Reason};
@@ -26,13 +6,11 @@ use fga_sensing::readers::gift_count::{Count, GiftCount, Reason};
 use super::wire::{MAX_ERROR_CHARS, NO_REASON, NO_VALUE, STATUS_ERROR, STATUS_READ};
 use super::wire::{float_bits, push_text};
 
-/// `FGC1`.
 pub const MAGIC: i32 = 0x4647_4331;
 pub const HEADER_LEN: usize = 10;
 pub const FLAGS_INDEX: usize = 7;
-/// The count was accepted by the among-digits rule after the digit floor refused it.
 pub const FLAG_AMONG_DIGITS: i32 = 1;
-/// A count text holds `x` and at most three digits; a longer one is a misread whose tail the log does not need.
+// docs/agents/rust-native.md
 pub const MAX_TEXT_CHARS: usize = 32;
 
 pub fn reason_code(reason: Reason) -> i32 {
@@ -75,8 +53,6 @@ fn flags(read: &GiftCount) -> i32 {
     }
 }
 
-/// Unknown for `reason` without a model run: a crop of a size the app does not cut never
-/// reaches the recogniser, as the reader's own size rule would have decided anyway.
 pub fn encode_unknown(reason: Reason) -> Vec<i32> {
     let mut out = vec![
         MAGIC,
@@ -109,7 +85,6 @@ pub fn encode_error(message: &str) -> Vec<i32> {
     out
 }
 
-/// As [`super::wire::after_pending_exception`]: never the read itself after a pending exception.
 pub fn after_pending_exception(wire: &[i32]) -> Vec<i32> {
     encode_error(&format!(
         "a Java exception was pending and has been cleared (reply status {})",
@@ -150,7 +125,7 @@ mod tests {
             .collect()
     }
 
-    /// The same vector is decoded in the Kotlin wire test (`GOLDEN_GIFT_COUNT`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/GiftCountWireTest.kt
     #[test]
     fn golden_count_reply() {
         let wire = encode_count(&read(Count::Value(5), "x5"), 1234);
@@ -173,7 +148,7 @@ mod tests {
         );
     }
 
-    /// Also decoded in the Kotlin wire test (`GOLDEN_GIFT_AMONG_DIGITS`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/GiftCountWireTest.kt
     #[test]
     fn golden_among_digits_reply() {
         let mut count = read(Count::Value(4), "x4");
@@ -199,7 +174,7 @@ mod tests {
         assert_eq!(FLAG_AMONG_DIGITS, 1);
     }
 
-    /// Also decoded in the Kotlin wire test (`GOLDEN_GIFT_UNKNOWN`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/GiftCountWireTest.kt
     #[test]
     fn golden_unknown_reply() {
         let wire = encode_count(&read(Count::Unknown(Reason::Range), "x0"), 7);
@@ -222,8 +197,6 @@ mod tests {
         );
     }
 
-    /// Every `Reason` through a match without a wildcard: a new variant does not compile here
-    /// until it is chained in, and the table test then fails until wire-codes.txt gives it a code.
     fn every_reason() -> Vec<Reason> {
         fn after(reason: Option<Reason>) -> Option<Reason> {
             match reason {

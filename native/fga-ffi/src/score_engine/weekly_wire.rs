@@ -1,44 +1,4 @@
-//! The answer of `RustSensing.readWeekly` as one Java `int[]`, laid out like the skill level reply
-//! of [`super::skill_wire`] under a magic of its own, so no other parser takes it for its reply.
-//!
-//! | Index | Meaning |
-//! |---|---|
-//! | 0 | [`MAGIC`] |
-//! | 1 | [`STATUS_READ`] or [`STATUS_ERROR`] |
-//! | 2 | an AP (1..=99), or [`NO_VALUE`] for a text and for unknown |
-//! | 3 | reason ([`reason_code`]); [`NO_REASON`] with an AP and with a text |
-//! | 4 | text confidence as `f32` bits, NaN when there is none |
-//! | 5 | the weakest character's confidence as `f32` bits, NaN when there is none |
-//! | 6 | microseconds inside Rust, saturated at `i32::MAX` |
-//! | 7 | flags; none is defined yet, so always 0 and the Kotlin parser refuses any other |
-//! | 8 | n, the number of code points that follow (the length prefix of the text field) |
-//! | 9.. | the recognised text, or the error message, as Unicode code points |
-//! | 9 + n | m, the number of character confidences that follow: n or 0 |
-//! | 10 + n.. | each character's own confidence as `f32` bits, in text order |
-//! | 10 + n + m | k, the number of characters whose candidates follow: n or 0 |
-//! | 11 + n + m.. | per character, [`CANDIDATES`] pairs: a candidate's code point ([`CANDIDATE_BLANK`] for the CTC blank, [`CANDIDATE_OTHER`] for a class that is not one character) and its probability as `f32` bits, most probable first |
-//!
-//! The character confidences let the app hold a catalogue entry that differs from another entry
-//! in one character to that character's own confidence. They are sent (m = n) whenever the
-//! recogniser gave one finite confidence per character of the sent text, and otherwise not
-//! (m = 0): an error message or an unread crop has none.
-//!
-//! The candidates (issue #803) are the three most probable classes of the output step each
-//! character came from, read from the same output: the app adds a variant form's probability to
-//! the character's own and weighs the character against what close catalogue neighbours have at
-//! that place, counting 1 minus the three probabilities for every class that is not listed. They
-//! travel (k = n) only with a text answer
-//! whose confidences travel and whose every character's first candidate is that character with
-//! that confidence (the decoder makes it so for a text crop, which has no allowed set); otherwise
-//! k = 0. At most [`MAX_TEXT_CHARS`] characters, so a reply holds at most
-//! 11 + 8 x [`MAX_TEXT_CHARS`] values.
-//!
-//! A name or spot answer is its text: the value word is [`NO_VALUE`] and the reason [`NO_REASON`],
-//! and only the app's catalogue match turns it into a name. The text field is length-prefixed and
-//! bounded like every reply of [`super::wire`] ([`MAX_TEXT_CHARS`], errors [`MAX_ERROR_CHARS`]);
-//! a longer text is cut, so a cut name can only fail the app's catalogue match. The request names
-//! its crop kind by a code ([`crop_code`]). The codes are the `weekly_reason`, `weekly_layout` and
-//! `weekly_crop` lines of `wire-codes.txt`, which the tests on both sides read.
+// #803, native/fga-ffi/src/score_engine/wire-codes.txt, docs/agents/rust-native.md
 
 use fga_sensing::ctc::CANDIDATES;
 use fga_sensing::readers::weekly::{
@@ -48,15 +8,12 @@ use fga_sensing::readers::weekly::{
 use super::wire::{MAX_ERROR_CHARS, NO_REASON, NO_VALUE, STATUS_ERROR, STATUS_READ};
 use super::wire::{float_bits, push_text};
 
-/// `FWK1`.
 pub const MAGIC: i32 = 0x4657_4B31;
 pub const HEADER_LEN: usize = 9;
 pub const FLAGS_INDEX: usize = 7;
-/// A JP quest or spot name holds at most about twenty characters.
+// docs/agents/rust-native.md
 pub const MAX_TEXT_CHARS: usize = 64;
-/// The code point word of a candidate that is the CTC blank.
 pub const CANDIDATE_BLANK: i32 = -1;
-/// The code point word of a candidate class whose text is not exactly one character.
 pub const CANDIDATE_OTHER: i32 = -2;
 
 pub fn reason_code(reason: Reason) -> i32 {
@@ -69,7 +26,6 @@ pub fn reason_code(reason: Reason) -> i32 {
     }
 }
 
-/// The request's code for a crop kind.
 pub fn crop_code(crop: Crop) -> i32 {
     match crop {
         Crop::PanelAp => 0,
@@ -115,8 +71,6 @@ pub fn encode_read(read: &WeeklyRead, micros: u128) -> Vec<i32> {
     out
 }
 
-/// The confidences of the characters [`push_text`] sent, or none when the recogniser did not give
-/// one finite value per character. Whether they were sent.
 fn push_char_confidences(out: &mut Vec<i32>, observation: &Observation) -> bool {
     let sent = observation.text.chars().take(MAX_TEXT_CHARS).count();
     let aligned = observation.char_confidences.len() == observation.text.chars().count()
@@ -144,9 +98,6 @@ fn candidate_code(candidate: &TextCandidate) -> i32 {
     }
 }
 
-/// The candidates of the characters [`push_text`] sent, when `wanted` and they fit the text: one
-/// list per character, finite probabilities, and each list led by its character with that
-/// character's confidence. Otherwise none.
 fn push_candidates(out: &mut Vec<i32>, observation: &Observation, wanted: bool) {
     let sent = observation.text.chars().take(MAX_TEXT_CHARS).count();
     let fits = wanted
@@ -177,8 +128,6 @@ fn push_candidates(out: &mut Vec<i32>, observation: &Observation, wanted: bool) 
     }
 }
 
-/// Unknown for `reason` without a model run: a crop of a size the app does not cut never
-/// reaches the recogniser, as the reader's own size rule would have decided anyway.
 pub fn encode_unknown(reason: Reason) -> Vec<i32> {
     let mut out = vec![
         MAGIC,
@@ -211,7 +160,6 @@ pub fn encode_error(message: &str) -> Vec<i32> {
     out
 }
 
-/// As [`super::wire::after_pending_exception`]: never the read itself after a pending exception.
 pub fn after_pending_exception(wire: &[i32]) -> Vec<i32> {
     encode_error(&format!(
         "a Java exception was pending and has been cleared (reply status {})",
@@ -223,8 +171,6 @@ pub fn after_pending_exception(wire: &[i32]) -> Vec<i32> {
 mod tests {
     use super::*;
 
-    /// Each character's candidates: itself at 0.5, the blank at 0.25 and a class that is not one
-    /// character at 0.125, as the reader gives them for a text crop.
     fn read(value: Value, text: &str) -> WeeklyRead {
         WeeklyRead {
             value,
@@ -256,7 +202,6 @@ mod tests {
         }
     }
 
-    /// Where the candidate count stands: after the text and the character confidences.
     fn candidates_at(wire: &[i32]) -> usize {
         let n = wire[HEADER_LEN - 1] as usize;
         let m = wire[HEADER_LEN + n] as usize;
@@ -271,7 +216,7 @@ mod tests {
             .collect()
     }
 
-    /// The same vector is decoded in the Kotlin wire test (`GOLDEN_WEEKLY_AP`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/WeeklyWireTest.kt
     #[test]
     fn golden_ap_reply() {
         let wire = encode_read(&read(Value::Ap(21), "21"), 1234);
@@ -297,7 +242,7 @@ mod tests {
         );
     }
 
-    /// Also decoded in the Kotlin wire test (`GOLDEN_WEEKLY_TEXT`): `赦免の城`.
+    // app/src/test/java/io/github/fate_grand_automata/sensing/WeeklyWireTest.kt
     #[test]
     fn golden_text_reply() {
         let wire = encode_read(&read(Value::Text, "赦免の城"), 3);
@@ -351,7 +296,7 @@ mod tests {
         );
     }
 
-    /// Also decoded in the Kotlin wire test (`GOLDEN_WEEKLY_UNKNOWN`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/WeeklyWireTest.kt
     #[test]
     fn golden_unknown_reply() {
         let wire = encode_read(&read(Value::Unknown(Reason::Format), "05"), 7);
@@ -545,7 +490,6 @@ mod tests {
         assert_eq!(wire.len(), at + 1 + 2 * 2 * CANDIDATES);
         assert_eq!(&wire[at + 1..at + 3], &[0x306E, 0x3F00_0000]);
 
-        // An AP and an unknown reply carry none.
         let ap = encode_read(&read(Value::Ap(21), "21"), 0);
         assert_eq!(ap[candidates_at(&ap)], 0);
         assert_eq!(ap.len(), candidates_at(&ap) + 1);

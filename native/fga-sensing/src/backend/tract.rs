@@ -16,26 +16,16 @@ type Plan = Arc<TypedRunnableModel>;
 
 const MAX_PLANS: usize = 3;
 
-/// The largest thread count accepted, the same bound as the ONNX Runtime probe's: above the core
-/// count of current phone CPUs, while a mistaken argument cannot ask for thousands of threads.
+// docs/agents/rust-native.md
 pub const MAX_TRACT_THREADS: usize = 16;
 
-/// The input width the support-score reader plans at load: RapidOCR's 320. The reader gives the
-/// model the crop without its label rows (issue #639), and only with that trim and this width did
-/// every real device crop of both servers read under shifted and rescaled copies as well;
-/// narrower widths lose reads (docs/agents/rust-native.md).
+// #639, docs/agents/rust-native.md
 pub const READER_MIN_WIDTH: usize = 320;
 
-/// How a [`TractBackend`] is set up (issue #549). The default is what [`Backend::load_file`]
-/// gives: the [`READER_MIN_WIDTH`] plan at load and tract's single-threaded kernels.
+// #549
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TractSettings {
-    /// The input width planned at load time. `Recognizer::new` pads short crops to it; a
-    /// recogniser given another width with `with_min_width` makes the backend plan that one too.
     pub min_width: usize,
-    /// Threads for tract's matrix kernels; 1 runs them on the calling thread. More than one needs
-    /// the `tract-threads` feature, which builds tract-linalg with `multithread-mm` and gives the
-    /// backend a rayon pool of this many threads of its own.
     pub threads: usize,
 }
 
@@ -49,7 +39,6 @@ impl Default for TractSettings {
 }
 
 impl TractSettings {
-    /// Both values are checked before any file is read or any thread is started.
     pub fn check(&self) -> Result<(), Error> {
         check_min_width(self.min_width)?;
         if self.threads == 0 || self.threads > MAX_TRACT_THREADS {
@@ -67,13 +56,7 @@ impl TractSettings {
     }
 }
 
-/// The model through `tract-onnx`.
-///
-/// The input width is pinned per plan: tract also runs the model with a symbolic width, but on the
-/// PC that took 59 ms per crop against 25 ms pinned (issue #524). Every crop narrower than the
-/// minimum width at its height gives that width, which is planned at load time and which
-/// [`Backend::min_width`] reports, so a recogniser pads to it; wider crops get a plan of their own
-/// on first use, kept for later calls.
+// #524, docs/agents/rust-native.md
 pub struct TractBackend {
     model: InferenceModel,
     plans: PlanCache<Plan>,
@@ -102,12 +85,10 @@ impl TractBackend {
         Self::from_proto(&proto, settings)
     }
 
-    /// The thread count the kernels run on, as set at load.
     pub fn threads(&self) -> usize {
         self.threads
     }
 
-    /// The input widths that have a plan, the load-time one first.
     pub fn planned_widths(&self) -> Vec<usize> {
         self.plans.widths()
     }
@@ -120,8 +101,7 @@ impl TractBackend {
             .map(|entry| entry.value.as_str())
             .ok_or(Error::MissingCharacterList)?;
         let characters = CharacterList::from_metadata(text)?;
-        // The export records intermediate shapes with its own symbols (`DynamicDimension.0`);
-        // tract cannot unify those with a pinned input shape, so it re-infers them instead.
+        // docs/agents/rust-native.md
         let model = tract_onnx::onnx()
             .with_ignore_value_info(true)
             .model_for_proto_model(proto)
@@ -133,7 +113,6 @@ impl TractBackend {
             characters,
             min_width: settings.min_width,
             threads: settings.threads,
-            // Last, so a model that fails to load starts no threads.
             #[cfg(feature = "tract-threads")]
             executor: executor(settings.threads)?,
         })
@@ -146,9 +125,7 @@ impl TractBackend {
     }
 }
 
-/// Plans by input width, at most [`MAX_PLANS`]. Each plan carries its own optimised graph, so only
-/// a few stay; the load-time one (the width every short crop gets) is never dropped, and of the
-/// others the oldest goes first.
+// docs/agents/rust-native.md
 struct PlanCache<P> {
     entries: Vec<(usize, P)>,
 }
@@ -181,26 +158,18 @@ impl<P: Clone> PlanCache<P> {
     }
 }
 
-/// Runs `run` with `executor` installed for this thread. tract-linalg's `multithread_tract_scope`
-/// puts the thread's previous executor back only when its closure returns, so a panic inside
-/// tract would leave this pool installed on the calling (JNI) thread for every later tract call
-/// there that sets none of its own. The panic is therefore caught inside the scope, so that the
-/// scope returns and restores, and raised again after it.
+// docs/agents/rust-native.md
 #[cfg(feature = "tract-threads")]
 fn in_scope<T>(executor: &Executor, run: impl FnOnce() -> TractResult<T>) -> Result<T, Error> {
     use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
     match multithread_tract_scope(executor.clone(), || catch_unwind(AssertUnwindSafe(run))) {
         Ok(result) => result.map_err(backend_error),
-        // Not a new panic: the one tract raised continues, as it does in a build without the
-        // feature, so the caller's panic guard reports it and fga-ffi drops the recogniser that
-        // stopped mid-run (its lock is poisoned) instead of using it again.
+        // docs/agents/rust-native.md
         Err(payload) => resume_unwind(payload),
     }
 }
 
-/// One thread is tract's own single-threaded path, so a build with the feature runs one thread
-/// exactly as a build without it. tract-linalg's `Executor::multithread` panics when the pool
-/// cannot be built, so the pool is built here, where that is an error.
+// docs/agents/rust-native.md
 #[cfg(feature = "tract-threads")]
 fn executor(threads: usize) -> Result<Executor, Error> {
     if threads <= 1 {
@@ -224,10 +193,7 @@ fn plan_for(model: &InferenceModel, width: usize) -> Result<Plan, Error> {
         .map_err(backend_error)
 }
 
-/// The output's values in logical order. A contiguous view is one memcpy instead of an
-/// element-by-element collect of the `[40 x 18710]` output, about 7% of a read at width 320 on
-/// arm64; `as_slice` is `None` for any other layout, which is copied in logical order, so the
-/// data is the same either way.
+// docs/agents/rust-native.md
 fn output_data(view: &tract_ndarray::ArrayViewD<'_, f32>) -> Vec<f32> {
     match view.as_slice() {
         Some(slice) => slice.to_vec(),
@@ -248,10 +214,7 @@ impl Backend for TractBackend {
         let plan = self.plan(input.width())?;
         let tensor = Tensor::from_shape(&input.shape(), input.data()).map_err(backend_error)?;
         let inputs = tvec!(tensor.into_tvalue());
-        // tract-linalg reads the executor from a thread-local override first, so it is set per
-        // call and per thread, for the one-thread backend too (`SingleThread`), and no other
-        // tract model in the process changes how it runs. Without the feature nothing here sets
-        // an override, so tract runs on its process default, `SingleThread`.
+        // docs/agents/rust-native.md
         #[cfg(feature = "tract-threads")]
         let outputs = in_scope(&self.executor, || plan.run(inputs))?;
         #[cfg(not(feature = "tract-threads"))]
@@ -337,7 +300,6 @@ mod tests {
                 Err(Error::ThreadsNotBuilt { threads })
             );
         }
-        // Refused before the file is opened: the path does not exist.
         assert!(matches!(
             TractBackend::load_file_with(Path::new("no/such/model.onnx"), settings(320, 2)),
             Err(Error::ThreadsNotBuilt { threads: 2 })
@@ -369,7 +331,6 @@ mod tests {
                 .unwrap();
             assert_eq!(plan, if width == 320 { "load" } else { "planned" });
         }
-        // 400 was reused, then dropped for 560; 480 was dropped for 640.
         assert_eq!(made, vec![400, 480, 560, 640]);
         assert_eq!(cache.widths(), vec![320, 560, 640]);
     }
@@ -421,7 +382,6 @@ mod tests {
     #[test]
     fn a_panic_inside_the_scope_restores_the_executor() {
         use tract_linalg::multithread::current_tract_executor;
-        // Whatever reaches the caller, the pool must not stay installed on this thread.
         let _ = panic_inside_scope();
         assert!(matches!(current_tract_executor(), Executor::SingleThread));
         let Ok(pool) = executor(2) else {

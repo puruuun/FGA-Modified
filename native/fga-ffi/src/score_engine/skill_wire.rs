@@ -1,24 +1,4 @@
-//! The answer of `RustSensing.readSkillLevel` as one Java `int[]`, laid out like the NP level reply
-//! of [`super::np_wire`] under a magic of its own, so no other parser takes it for its reply.
-//!
-//! | Index | Meaning |
-//! |---|---|
-//! | 0 | [`MAGIC`] |
-//! | 1 | [`STATUS_READ`] or [`STATUS_ERROR`] |
-//! | 2 | level in the crop's range (0..=10), or [`NO_VALUE`] |
-//! | 3 | reason ([`reason_code`]), [`NO_REASON`] with a level |
-//! | 4 | text confidence as `f32` bits, NaN when there is none |
-//! | 5 | the weakest level digit's confidence as `f32` bits, NaN when there is none |
-//! | 6 | microseconds inside Rust, saturated at `i32::MAX` |
-//! | 7 | flags: [`FLAG_AMONG_DIGITS`] or 0; the Kotlin parser refuses any other bit |
-//! | 8 | the weakest level digit's confidence among the digit classes as `f32` bits, NaN when there is none |
-//! | 9 | n, the number of code points that follow |
-//! | 10.. | the recognised text, or the error message, as Unicode code points |
-//!
-//! The request names its crop kind by a code ([`crop_code`]). The level and its reason travel
-//! separately, so an unknown level can never read as a level, and a current level of 0 travels as
-//! the value 0 with [`NO_REASON`]. The codes are the `skill_reason`, `skill_layout`, `skill_flag`
-//! and `skill_crop` lines of `wire-codes.txt`, which the tests on both sides read.
+// native/fga-ffi/src/score_engine/wire-codes.txt, docs/agents/rust-native.md
 
 use fga_sensing::readers::among_digits::Acceptance;
 use fga_sensing::readers::skill_level::{Crop, Level, Reason, SkillLevel};
@@ -26,13 +6,11 @@ use fga_sensing::readers::skill_level::{Crop, Level, Reason, SkillLevel};
 use super::wire::{MAX_ERROR_CHARS, NO_REASON, NO_VALUE, STATUS_ERROR, STATUS_READ};
 use super::wire::{float_bits, push_text};
 
-/// `FSL1`.
 pub const MAGIC: i32 = 0x4653_4C31;
 pub const HEADER_LEN: usize = 10;
 pub const FLAGS_INDEX: usize = 7;
-/// The level was accepted by the among-digits rule after the digit floor refused it.
 pub const FLAG_AMONG_DIGITS: i32 = 1;
-/// A level text holds at most `Lv.10/10`; a longer one is a misread whose tail the log does not need.
+// docs/agents/rust-native.md
 pub const MAX_TEXT_CHARS: usize = 32;
 
 pub fn reason_code(reason: Reason) -> i32 {
@@ -45,7 +23,6 @@ pub fn reason_code(reason: Reason) -> i32 {
     }
 }
 
-/// The request's code for a crop kind.
 pub fn crop_code(crop: Crop) -> i32 {
     match crop {
         Crop::SkillCurrent => 0,
@@ -89,8 +66,6 @@ fn flags(read: &SkillLevel) -> i32 {
     }
 }
 
-/// Unknown for `reason` without a model run: a crop of a size the app does not cut never
-/// reaches the recogniser, as the reader's own size rule would have decided anyway.
 pub fn encode_unknown(reason: Reason) -> Vec<i32> {
     let mut out = vec![
         MAGIC,
@@ -123,7 +98,6 @@ pub fn encode_error(message: &str) -> Vec<i32> {
     out
 }
 
-/// As [`super::wire::after_pending_exception`]: never the read itself after a pending exception.
 pub fn after_pending_exception(wire: &[i32]) -> Vec<i32> {
     encode_error(&format!(
         "a Java exception was pending and has been cleared (reply status {})",
@@ -163,7 +137,7 @@ mod tests {
             .collect()
     }
 
-    /// The same vector is decoded in the Kotlin wire test (`GOLDEN_SKILL_PANEL`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/SkillLevelWireTest.kt
     #[test]
     fn golden_level_reply() {
         let wire = encode_level(&read(Level::Value(10), "Lv.10/10"), 1234);
@@ -192,7 +166,7 @@ mod tests {
         );
     }
 
-    /// Also decoded in the Kotlin wire test (`GOLDEN_SKILL_ZERO`): a current of 0 is a level.
+    // app/src/test/java/io/github/fate_grand_automata/sensing/SkillLevelWireTest.kt
     #[test]
     fn golden_zero_reply() {
         let wire = encode_level(&read(Level::Value(0), "0"), 3);
@@ -214,7 +188,7 @@ mod tests {
         );
     }
 
-    /// Also decoded in the Kotlin wire test (`GOLDEN_SKILL_AMONG_DIGITS`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/SkillLevelWireTest.kt
     #[test]
     fn golden_among_digits_reply() {
         let mut level = read(Level::Value(7), "7");
@@ -239,7 +213,7 @@ mod tests {
         assert_eq!(FLAG_AMONG_DIGITS, 1);
     }
 
-    /// Also decoded in the Kotlin wire test (`GOLDEN_SKILL_UNKNOWN`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/SkillLevelWireTest.kt
     #[test]
     fn golden_unknown_reply() {
         let wire = encode_level(&read(Level::Unknown(Reason::Format), "05"), 7);

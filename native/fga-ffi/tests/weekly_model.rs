@@ -1,10 +1,4 @@
-//! The weekly route read of the product engine on the real model: the AP crops of the committed PNG
-//! quest panel frames (docs/reference-images, the `weeklyRoute` cases; the WebP frames are left out
-//! since the test decodes PNG only), cut where the app cuts them (`QuestPanelAnchor.ap` at 720p), read
-//! through the same loaded engine as the support reads. Every crop must give its AP with each digit
-//! at 0.90 or more. Needs only `FGA_OCR_MODEL`; without it the test says so and returns.
-//!
-//! One test only: the loaded engine is process-wide state.
+// docs/reference-images/, docs/agents/rust-native.md
 
 #[cfg(test)]
 mod model {
@@ -18,7 +12,7 @@ mod model {
     };
     use fga_sensing::readers::weekly::Crop;
 
-    /// A committed 1280x720 frame, where the app cuts the panel AP at 720p, and the AP it shows.
+    // docs/agents/rust-native.md
     const CROPS: [(&str, usize, usize, i32); 7] = [
         ("Jp/weekly-route/01.png", 819, 205, 5),
         ("Jp/weekly-route/10.png", 819, 393, 21),
@@ -39,7 +33,7 @@ mod model {
         ("Kr/weekly-route/30.png", 819, 204, 19),
     ];
 
-    /// Gray as the app's OpenCV conversion makes it (BT.601 weights in 14-bit fixed point).
+    // docs/agents/rust-native.md
     fn gray_frame(path: &Path) -> (Vec<u8>, usize) {
         let mut decoder = png::Decoder::new(BufReader::new(File::open(path).unwrap()));
         decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -110,7 +104,6 @@ mod model {
             assert!(digit >= 0.90, "{file}: digit {digit}");
         }
 
-        // An AP crop given as a name is taller than the name band and is refused by its size.
         let (file, x, y, _) = CROPS[0];
         let reply = read_weekly_entry(
             |_| Ok(cut(file, x, y)),

@@ -1,11 +1,5 @@
-//! The OCR probe functions the JNI layer calls, run on the real model and local samples. Needs
-//! `FGA_OCR_MODEL` and `FGA_OCR_SAMPLES`, as fga-sensing's model tests do; without both it says
-//! so and returns, because neither file may be committed (docs/agents/rust-native.md, "Test data").
-//!
-//! One test only: the loaded model is process-wide state, and a second test in this binary would
-//! race with it.
+// docs/agents/rust-native.md
 
-// Clippy allows unwrap and panic only in test code; the helpers in common run only from the test.
 #[cfg(test)]
 mod common;
 
@@ -30,12 +24,10 @@ mod model {
         let loaded = ok_json(&run_guarded(|| ocr_load(&model_path)));
         assert_eq!(loaded["classes"], 18710);
         assert_eq!(loaded["minWidth"], 320);
-        // A second load replaces the first.
         let reloaded = ok_json(&run_guarded(|| ocr_load(&model_path)));
         assert_eq!(reloaded["classes"], 18710);
 
-        // Issue #549: ocrLoadTract fills the same slot. The Python results used 320, and the
-        // confidences depend on the padded width, so they are compared at 320.
+        // #549
         let loaded = ok_json(&run_guarded(|| ocr_load_tract(&model_path, 320, 0)));
         assert_eq!(loaded["minWidth"], 320);
         assert_eq!(loaded["threads"], 1);
@@ -43,7 +35,6 @@ mod model {
             run_guarded(|| ocr_read(pixels, width, height, ""))
         });
 
-        // The allowed set reaches the decoder: a score read keeps only score characters.
         let (pixels, width, height) = first_channel(&dir.join("0002.png"));
         let limited = ok_json(&run_guarded(|| {
             ocr_read(pixels, width, height, "+/0123456789")
@@ -71,8 +62,7 @@ mod model {
         );
         assert_eq!(ok_json(&run_guarded(ocr_unload))["dropped"], false);
 
-        // Issue #555: the support-score reader uses the recogniser ocrLoad loaded, and none
-        // after ocrUnload.
+        // #555
         let (pixels, width, height) = first_channel(&dir.join("0183.png"));
         assert_eq!(
             run_guarded(|| support_score_read(pixels, width, height)),
@@ -82,8 +72,6 @@ mod model {
         for (file, class, grand, reason) in [
             ("0183.png", Some(62), Some(16), None),
             ("0070.png", None, None, Some("clipped")),
-            // A compound with a faint leading plus, read; no stored sample is refused for its
-            // format at the default.
             ("0168.png", Some(62), Some(16), None),
         ] {
             let (pixels, width, height) = first_channel(&dir.join(file));
@@ -95,13 +83,11 @@ mod model {
         }
         assert_eq!(ok_json(&run_guarded(ocr_unload))["dropped"], true);
 
-        // A failed load leaves no model behind, even after a good one.
         ok_json(&run_guarded(|| ocr_load(&model_path)));
         assert!(run_guarded(|| ocr_load("no/such/model.onnx")).starts_with("ERR: "));
         assert_eq!(ok_json(&run_guarded(ocr_unload))["dropped"], false);
 
-        // A narrower input changes the confidences, so only the texts are compared; on these 25
-        // samples the PC evaluation found them unchanged at 160.
+        // docs/agents/rust-native.md
         let loaded = ok_json(&run_guarded(|| ocr_load_tract(&model_path, 160, 1)));
         assert_eq!(loaded["minWidth"], 160);
         for &i in &FIXED {
@@ -114,9 +100,7 @@ mod model {
                 "{file}"
             );
         }
-        // ocrLoad reads at the reader width. The padded width changes every confidence, so
-        // ocrLoad's read of a crop must equal the one at 320 to the last bit and differ from the
-        // one at 256. Whether the reader accepts the crop plays no part, so only texts are printed.
+        // docs/agents/rust-native.md
         let (pixels, width, height) = first_channel(&dir.join("0299.png"));
         let mut reads = Vec::new();
         for (call, min_width) in [

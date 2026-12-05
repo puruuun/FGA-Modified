@@ -1,13 +1,4 @@
-//! The bond read of the product engine on the real model: the gain column and level-up popup crops
-//! of the committed PNG bond frames (docs/reference-images, the `bond` device-QA cases, KR and JP;
-//! the WebP wide frame is left out, since the test decodes PNG only), cut
-//! where the app cuts them (`BondLocations` at 720p), read through the same loaded engine as the
-//! support reads. Every crop must read right: all of them with every digit at 0.90 or more, except
-//! the KR level 7 (digit 0.879, the rest of its step on the blank), which only the among-digits
-//! rule accepts (docs/qa/engine-digit-recovery.md). Needs only `FGA_OCR_MODEL`; without it the
-//! test says so and returns.
-//!
-//! One test only: the loaded engine is process-wide state.
+// docs/reference-images/, docs/qa/engine-digit-recovery.md, docs/agents/rust-native.md
 
 #[cfg(test)]
 mod model {
@@ -21,8 +12,7 @@ mod model {
     };
     use fga_sensing::readers::bond::Crop as BondCrop;
 
-    /// A committed frame (720 tall), the crop kind, where the app cuts it at 720p, and what it shows
-    /// (a gain's base and bonus, or a level and -1); `None` for a crop that must give no value.
+    // docs/agents/rust-native.md
     type Case = (&'static str, BondCrop, usize, usize, Option<(i32, i32)>);
 
     const CROPS: [Case; 59] = [
@@ -435,7 +425,7 @@ mod model {
         ),
     ];
 
-    /// Gray as the app's OpenCV conversion makes it (BT.601 weights in 14-bit fixed point).
+    // docs/agents/rust-native.md
     fn gray_frame(path: &Path) -> (Vec<u8>, usize) {
         let mut decoder = png::Decoder::new(BufReader::new(File::open(path).unwrap()));
         decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -539,8 +529,6 @@ mod model {
 
         assert_eq!(among_digits, ["Kr/bond-kr7.png"]);
 
-        // A gain crop given as a level is refused by its size, and the same slot still reads an NP
-        // turns crop: one model serves all the readers.
         let (file, crop, x, y, _) = CROPS[0];
         let pixels = cut(file, crop, x, y);
         let reply = read_bond_entry(|_| Ok(pixels.clone()), 1, 215, 38);

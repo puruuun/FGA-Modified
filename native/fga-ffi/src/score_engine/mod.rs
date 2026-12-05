@@ -1,35 +1,4 @@
-//! Issue #568: the support-score reader for product code (the Kotlin class
-//! `io.github.fate_grand_automata.sensing.RustSensing`), apart from the device probes. The same
-//! loaded engine also serves every later reader: the support NP level digit ([`read_np_level`]),
-//! the skill level crops ([`read_skill_level`]), the NP type change banner's remaining turns
-//! ([`read_np_turns`]), the battle result's bond gains and level-up level ([`read_bond`]) and the
-//! weekly route's quest list texts ([`read_weekly`]):
-//! one model, one slot, one lifecycle, since the readers only differ in
-//! what they do with the recogniser's text. The slot holds the recogniser, not a reader, so a
-//! second reader needs no second load and no second object.
-//!
-//! The one exception is the Korean recogniser of issue #795: PP-OCRv6 has no Hangul, so a KR
-//! weekly route loads a second model for its quest name and spot crops ([`load_korean`]) into the
-//! same engine object, and unloads it when the route ends ([`unload_korean`]). It lives inside the
-//! loaded engine, under the same lock, so it can only be loaded while the engine is, it goes with
-//! the engine on `unload` and after a panic, and no other read ever runs on it.
-//!
-//! Slot rule: the engine sits in its own static, not in the probes' recogniser slot. A probe load,
-//! read or unload never touches it, and a product load or unload never touches the probes. A
-//! second load while one is loaded is refused and keeps the loaded engine, so two engines never
-//! sit in memory together and nobody's engine is swapped under them; the owner unloads first.
-//!
-//! The slot holds a [`ScoreModel`], the real one being [`Engine`] with the PP-OCRv6 recogniser; the
-//! trait exists so that host tests (the `test-hooks` feature) can put a marker engine into the slot
-//! without a model file, which CI does not have.
-//!
-//! A call that panics while it holds the engine lock answers with an error like any other failure,
-//! and the model it was using is dropped: the next call finds the slot empty (see
-//! `guard::lock_slot`), so `unload` answers that nothing was loaded and a later `load` loads again.
-//!
-//! The `*_entry` functions are what the JNI exports call: each runs the whole call, the reading of
-//! the Java arguments included, inside the panic guard, so a host test can drive the guard
-//! through the same path as the export.
+// #568, #795, docs/agents/rust-native.md
 
 pub mod bond_wire;
 pub mod gift_wire;
@@ -58,41 +27,24 @@ use fga_sensing::readers::weekly::{self, WeeklyConfig, WeeklyRead};
 
 use crate::guard::{catch_panic, lock_slot, recover_slot, run_guarded};
 
-/// What the engine slot holds: something that reads one 60x30 score crop with the default
-/// `ScoreConfig`, one NP level suffix crop with the default `NpLevelConfig`, one skill level
-/// crop of a given kind with the default `SkillLevelConfig` and one NP type change banner turns
-/// crop with the default `NpTurnsConfig`, one bond crop of a given kind with the default
-/// `BondConfig`, one weekly route crop of a given kind with the default `WeeklyConfig` and one
-/// gift box count crop with the default `GiftCountConfig`, and that can hold the Korean recogniser of
-/// the KR weekly crops.
 pub trait ScoreModel: Send {
     fn read(&mut self, crop: &GrayImage) -> Result<SupportScore, String>;
     fn read_np_level(&mut self, crop: &GrayImage) -> Result<NpLevel, String>;
     fn read_skill_level(&mut self, crop: &GrayImage, kind: Crop) -> Result<SkillLevel, String>;
     fn read_np_turns(&mut self, crop: &GrayImage) -> Result<NpTurns, String>;
     fn read_bond(&mut self, crop: &GrayImage, kind: bond::Crop) -> Result<BondRead, String>;
-    /// A Korean kind ([`weekly::Crop::is_korean`]) is read by the Korean recogniser, and is an
-    /// error ([`KOREAN_NOT_LOADED`]) while none is loaded; every other kind by the engine's own.
     fn read_weekly(&mut self, crop: &GrayImage, kind: weekly::Crop) -> Result<WeeklyRead, String>;
     fn read_gift_count(&mut self, crop: &GrayImage) -> Result<GiftCount, String>;
 
-    /// Loads the Korean recogniser from `path`; refused ([`KOREAN_ALREADY_LOADED`]) while one is
-    /// loaded. The tests' marker engines that do not need it keep this default.
     fn load_korean(&mut self, _path: &Path) -> Result<(), String> {
         Err(NO_KOREAN.to_owned())
     }
 
-    /// Drops the Korean recogniser; whether there was one.
     fn unload_korean(&mut self) -> bool {
         false
     }
 }
 
-/// The product engine: the PP-OCRv6 recogniser every read uses, and the Korean recogniser that a
-/// KR weekly route loads for its name and spot crops and unloads when the route ends. The two
-/// share nothing (tract builds a model and its plan per file), so every read of a kind that is not
-/// Korean runs on exactly the recogniser it runs on without the Korean one. Generic over the
-/// backend and the Korean loader so the routing is tested without model files.
 pub struct Engine<B> {
     main: Recognizer<B>,
     korean: Option<Recognizer<B>>,
@@ -116,7 +68,6 @@ impl<B: Backend> Engine<B> {
     }
 }
 
-/// The tract recogniser at [`settings`]: the engine's model and the Korean one alike.
 fn tract_recognizer(path: &Path) -> Result<Recognizer<TractBackend>, String> {
     let backend = TractBackend::load_file_with(path, settings()).map_err(|e| e.to_string())?;
     Recognizer::new(backend).map_err(|e| e.to_string())
@@ -185,26 +136,18 @@ pub const ALREADY_LOADED: &str =
 pub const KOREAN_NOT_LOADED: &str = "the Korean recogniser is not loaded";
 pub const KOREAN_ALREADY_LOADED: &str =
     "the Korean recogniser is already loaded; unload it before loading again";
-/// What a [`ScoreModel`] that cannot hold a Korean recogniser answers (the tests' marker engines).
 pub const NO_KOREAN: &str = "this engine has no Korean recogniser";
 
-/// `unload` and `isLoaded` answer with these; anything else is an error on the Kotlin side.
 pub const CODE_NO: i32 = 0;
 pub const CODE_YES: i32 = 1;
-/// `isLoaded` only: another call holds the engine lock (a load or a read), so the slot is in use.
 pub const CODE_BUSY: i32 = 2;
-/// A caught panic.
 pub const CODE_ERROR: i32 = -1;
-/// The call left a Java exception pending, which the export cleared.
 pub const CODE_PENDING_EXCEPTION: i32 = -2;
 
 fn engine() -> MutexGuard<'static, Slot> {
     lock_slot(&ENGINE)
 }
 
-/// Only for tests/score_engine_poisoned.rs: a panic while holding the lock with nothing loaded;
-/// the `test-hooks` feature keeps it out of every build but the tests, as `poison_lock_for_tests`
-/// for the probes.
 #[cfg(feature = "test-hooks")]
 #[doc(hidden)]
 #[expect(
@@ -216,8 +159,6 @@ pub fn poison_engine_lock_for_tests() -> Result<String, String> {
     panic!("poisoning the support-score engine lock")
 }
 
-/// Only for tests/score_engine_busy.rs: runs `body` while this thread holds the engine lock, as a
-/// load or a read would.
 #[cfg(feature = "test-hooks")]
 #[doc(hidden)]
 pub fn with_engine_locked_for_tests<R>(body: impl FnOnce() -> R) -> Result<R, String> {
@@ -225,8 +166,6 @@ pub fn with_engine_locked_for_tests<R>(body: impl FnOnce() -> R) -> Result<R, St
     Ok(body())
 }
 
-/// Only for tests/score_engine_hooks.rs: fills the slot with `model` as `load` would, refusing a
-/// filled slot as `load` does, so the slot rules can be checked without a model file.
 #[cfg(feature = "test-hooks")]
 #[doc(hidden)]
 pub fn install_for_tests(model: Box<dyn ScoreModel>) -> Result<String, String> {
@@ -238,16 +177,11 @@ pub fn install_for_tests(model: Box<dyn ScoreModel>) -> Result<String, String> {
     Ok("0".to_owned())
 }
 
-/// The tract backend's defaults: the reader width (320) on one thread, the setting the stored
-/// samples, the device probe and the live scans were measured with (docs/qa/0025-stage-0-baseline.md,
-/// sections 4.15 and 4.16). A test pins the settings, so a change of the default reaches the
-/// product only on purpose.
+// docs/qa/0025-stage-0-baseline.md
 pub fn settings() -> TractSettings {
     TractSettings::default()
 }
 
-/// Loads the model at `model_path` with the tract backend at [`settings`]; the recogniser pads to
-/// the width the backend planned. Returns the load time in milliseconds.
 pub fn load(model_path: &str) -> Result<String, String> {
     let mut slot = engine();
     if slot.is_some() {
@@ -259,15 +193,11 @@ pub fn load(model_path: &str) -> Result<String, String> {
     Ok(started.elapsed().as_millis().to_string())
 }
 
-/// Drops the engine, a Korean recogniser in it included.
 pub fn unload() -> Result<bool, String> {
     Ok(engine().take().is_some())
 }
 
-/// Loads the Korean recogniser at `model_path` into the loaded engine (issue #795), with the tract
-/// backend at [`settings`]. Refused while the engine is not loaded ([`NOT_LOADED`]) and while a
-/// Korean recogniser is ([`KOREAN_ALREADY_LOADED`]); a failed load leaves the engine as it was.
-/// Returns the load time in milliseconds.
+// #795
 pub fn load_korean(model_path: &str) -> Result<String, String> {
     let mut slot = engine();
     let loaded = slot.as_mut().ok_or(NOT_LOADED)?;
@@ -276,17 +206,12 @@ pub fn load_korean(model_path: &str) -> Result<String, String> {
     Ok(started.elapsed().as_millis().to_string())
 }
 
-/// Drops the Korean recogniser and keeps the engine; whether there was one (none while nothing is
-/// loaded).
 pub fn unload_korean() -> Result<bool, String> {
     Ok(engine()
         .as_mut()
         .is_some_and(|loaded| loaded.unload_korean()))
 }
 
-/// `Some(filled)`, or `None` when another call holds the lock. It never waits: Kotlin polls it
-/// while an earlier run's engine may still be loading or reading, and a wait here would make that
-/// poll as slow as the call it waits for.
 pub fn is_loaded() -> Result<Option<bool>, String> {
     match ENGINE.try_lock() {
         Ok(slot) => Ok(Some(slot.is_some())),
@@ -297,9 +222,6 @@ pub fn is_loaded() -> Result<Option<bool>, String> {
     }
 }
 
-/// One score field. `fetch` copies the pixels out of Java; it receives the only length a 60x30
-/// crop can have and refuses any other before it allocates. A crop of another size is answered
-/// as unknown (`crop_size`) without touching the pixels, the lock or the model.
 pub fn read<F>(fetch: F, width: i32, height: i32) -> Result<Vec<i32>, String>
 where
     F: FnOnce(usize) -> Result<Vec<u8>, String>,
@@ -321,9 +243,6 @@ where
     Ok(wire::encode_score(&score, started.elapsed().as_micros()))
 }
 
-/// One NP level suffix crop, as [`read`] for a score field: `fetch` receives the only length a
-/// crop of `width` x `height` can have, and a size outside [`CROP_BOUNDS`] (the sizes the app
-/// cuts) is answered as unknown (`crop_size`) without touching the pixels, the lock or the model.
 pub fn read_np_level<F>(fetch: F, width: i32, height: i32) -> Result<Vec<i32>, String>
 where
     F: FnOnce(usize) -> Result<Vec<u8>, String>,
@@ -341,10 +260,6 @@ where
     Ok(np_wire::encode_level(&level, started.elapsed().as_micros()))
 }
 
-/// One skill level crop of the kind `crop` names ([`skill_wire::crop_code`]). An unknown kind is an
-/// error; a size its kind does not allow (`SkillLevelConfig::fits`) is answered as unknown
-/// (`crop_size`) without touching the pixels, the lock or the model; otherwise `fetch` receives the
-/// only length that size can have.
 pub fn read_skill_level<F>(fetch: F, crop: i32, width: i32, height: i32) -> Result<Vec<i32>, String>
 where
     F: FnOnce(usize) -> Result<Vec<u8>, String>,
@@ -370,9 +285,6 @@ where
     ))
 }
 
-/// The remaining-turns digit of an NP type change banner. A size the app does not cut
-/// (`NpTurnsConfig::fits`) is answered as unknown (`crop_size`) without touching the pixels, the
-/// lock or the model; otherwise `fetch` receives the only length that size can have.
 pub fn read_np_turns<F>(fetch: F, width: i32, height: i32) -> Result<Vec<i32>, String>
 where
     F: FnOnce(usize) -> Result<Vec<u8>, String>,
@@ -394,10 +306,6 @@ where
     ))
 }
 
-/// One bond crop of the kind `crop` names ([`bond_wire::crop_code`]). An unknown kind is an error;
-/// a size its kind does not allow (`BondConfig::fits`) is answered as unknown (`crop_size`) without
-/// touching the pixels, the lock or the model; otherwise `fetch` receives the only length that size
-/// can have.
 pub fn read_bond<F>(fetch: F, crop: i32, width: i32, height: i32) -> Result<Vec<i32>, String>
 where
     F: FnOnce(usize) -> Result<Vec<u8>, String>,
@@ -417,10 +325,6 @@ where
     Ok(bond_wire::encode_read(&read, started.elapsed().as_micros()))
 }
 
-/// One weekly route crop of the kind `crop` names ([`weekly_wire::crop_code`]). An unknown kind is
-/// an error; a size its kind does not allow (`WeeklyConfig::fits`) is answered as unknown
-/// (`crop_size`) without touching the pixels, the lock or the model; otherwise `fetch` receives the
-/// only length that size can have.
 pub fn read_weekly<F>(fetch: F, crop: i32, width: i32, height: i32) -> Result<Vec<i32>, String>
 where
     F: FnOnce(usize) -> Result<Vec<u8>, String>,
@@ -443,9 +347,6 @@ where
     ))
 }
 
-/// One gift box count crop (a gold ember stack's `×N`). A size the app does not cut
-/// (`GiftCountConfig::fits`) is answered as unknown (`crop_size`) without touching the pixels, the
-/// lock or the model; otherwise `fetch` receives the only length that size can have.
 pub fn read_gift_count<F>(fetch: F, width: i32, height: i32) -> Result<Vec<i32>, String>
 where
     F: FnOnce(usize) -> Result<Vec<u8>, String>,
@@ -560,19 +461,15 @@ pub fn is_loaded_entry() -> i32 {
     }
 }
 
-/// What an `int` answer becomes when a Java exception was pending after the call.
 pub fn after_pending_exception_code(_code: i32) -> i32 {
     CODE_PENDING_EXCEPTION
 }
 
-// Tests that load the real model are in tests/score_engine_model.rs, a process of their own; the
-// ones here never load one, so they can share the static.
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Held by every test here that takes the engine lock or asks `is_loaded`, which answers busy
-    /// instead of waiting while another test holds the lock (issue #591).
+    // #591
     static SLOT_TESTS: Mutex<()> = Mutex::new(());
 
     fn slot_test() -> MutexGuard<'static, ()> {
@@ -1104,8 +1001,6 @@ mod tests {
         assert_eq!(weekly_text_of(&reply), "panic: boom in weekly fetch");
     }
 
-    /// A backend that reads every crop as `text`, one character per two output steps at 0.99, so
-    /// the engine's recogniser and the Korean one answer differently on the same crop.
     struct Fixed {
         characters: fga_sensing::charset::CharacterList,
         text: &'static str,
@@ -1171,7 +1066,6 @@ mod tests {
         GrayImage::new(width, height, pixels).unwrap()
     }
 
-    /// Every read of the engine that is not a Korean kind, as text, so two runs compare whole.
     fn other_reads(engine: &mut Engine<Fixed>) -> Vec<String> {
         let mut out = vec![
             format!("{:?}", engine.read(&textured(60, 30))),
@@ -1185,7 +1079,6 @@ mod tests {
                 "{:?}",
                 engine.read_bond(&textured(215, 38), bond::Crop::Gain)
             ),
-            // The gift box count stays on the engine's own recogniser, whatever the Korean one holds.
             format!("{:?}", engine.read_gift_count(&textured(150, 50))),
         ];
         for kind in weekly::Crop::ALL.into_iter().filter(|k| !k.is_korean()) {
@@ -1230,7 +1123,6 @@ mod tests {
             weekly_text(&mut engine, weekly::Crop::Name),
             Ok("の21".to_owned())
         );
-        // Every other read gives exactly what it gave without the Korean recogniser.
         assert_eq!(other_reads(&mut engine), before);
 
         assert_eq!(
@@ -1246,7 +1138,6 @@ mod tests {
             Err(KOREAN_NOT_LOADED.to_owned())
         );
         assert_eq!(other_reads(&mut engine), before);
-        // A route that comes again in the same engine loads it again.
         assert_eq!(engine.load_korean(Path::new("kr.onnx")), Ok(()));
         assert_eq!(
             weekly_text(&mut engine, weekly::Crop::KrSpot),

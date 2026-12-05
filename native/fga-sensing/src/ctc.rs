@@ -1,10 +1,9 @@
-//! Greedy CTC decoding of the recognition model's output, as RapidOCR's `CTCLabelDecode` does it.
+// docs/agents/rust-native.md
 
 use crate::Error;
 use crate::charset::{BLANK, CharacterList};
 
-/// Per-step class probabilities for one crop: `steps` rows of `classes` values. The PaddleOCR
-/// export ends in a softmax, so each row already sums to one.
+// docs/agents/rust-native.md
 #[derive(Debug, Clone, PartialEq)]
 pub struct Probabilities {
     steps: usize,
@@ -13,10 +12,7 @@ pub struct Probabilities {
 }
 
 impl Probabilities {
-    /// Refuses NaN and infinity here rather than in [`decode`], so no `Probabilities` value can
-    /// hold one: NaN loses every comparison, so a row of it would decode as the blank and the
-    /// crop would read as empty. A broken SIMD kernel on an emulator is the expected cause, and
-    /// it has to surface as an error. The scan costs far less than the inference.
+    // docs/agents/rust-native.md
     pub fn new(steps: usize, classes: usize, data: Vec<f32>) -> Result<Self, Error> {
         if classes == 0 || steps.checked_mul(classes) != Some(data.len()) {
             return Err(Error::InvalidOutput {
@@ -46,8 +42,7 @@ impl Probabilities {
         self.classes
     }
 
-    /// One step's class probabilities; `None` past the last step. Read-only access for the
-    /// measurement examples (issue #570), which decode the same output under other rules.
+    // #570
     pub fn row(&self, step: usize) -> Option<&[f32]> {
         self.data.chunks_exact(self.classes).nth(step)
     }
@@ -57,20 +52,14 @@ impl Probabilities {
     }
 }
 
-/// The classes allowed to win a step, besides the blank. A reader that only wants a score passes
-/// `+/0123456789`, and the decoded text then cannot hold anything else.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AllowedSet {
     classes: Vec<usize>,
-    /// The list the class numbers belong to. Models for different servers (Japanese and digits,
-    /// Korean) number their classes differently, and [`decode`] refuses a set from another list.
     class_count: usize,
     fingerprint: u64,
 }
 
 impl AllowedSet {
-    /// Fails on a character the model cannot produce, so a typo cannot silently shrink the set.
-    /// The set is only valid with `characters`.
     pub fn new(characters: &CharacterList, allowed: &str) -> Result<Self, Error> {
         let mut classes = Vec::new();
         for c in allowed.chars() {
@@ -96,64 +85,32 @@ impl AllowedSet {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Decoded {
-    /// Empty when every step was the blank; that is a normal result, not an error.
     pub text: String,
-    /// RapidOCR's score: the mean of the kept steps' probabilities, each rounded to five
-    /// decimals, the mean rounded again; 0 for an empty text.
+    // docs/agents/rust-native.md
     pub confidence: f64,
-    /// One value per emitted class symbol, in text order: the probability of the step that
-    /// symbol came from. Every entry of the PP-OCRv6 list is one character, but the list format
-    /// allows longer entries, and such an entry would still have one value.
     pub char_confidences: Vec<f32>,
-    /// One value per emitted class symbol, in text order: the summed probability of every digit
-    /// class ([`CharacterList::digit_classes`]: the ASCII digits and their fullwidth, superscript,
-    /// subscript and circled forms) at the step that symbol came from, read from the same output
-    /// as `char_confidences` (no second inference). The sum is over the whole softmax row, also
-    /// when an allowed set restricted which class could win the step. A digit's confidence among
-    /// the digit classes is its probability divided by this sum ([`among_digits`]).
     pub char_digit_sums: Vec<f32>,
-    /// One entry per emitted class symbol, in text order: the [`CANDIDATES`] most probable
-    /// classes of the step that symbol came from, over the whole softmax row (the blank
-    /// included, and every class also when an allowed set restricted which could win), most
-    /// probable first, a tie to the lower class number as in [`decode`]. Read from the same
-    /// output as `char_confidences` (no second inference). Without an allowed set the first
-    /// candidate is the emitted class with its `char_confidences` value, and the classes that are
-    /// not listed have 1 minus the three probabilities between them. The weekly route reader sends them,
-    /// so the app can count a variant form of a character with it and weigh a character against
-    /// the one a close catalogue neighbour has there (issue #803).
+    // #803
     pub char_candidates: Vec<[Candidate; CANDIDATES]>,
-    /// One entry per emitted class symbol, in text order: the sum of the whole softmax row of the
-    /// step that symbol came from, which a sound output holds at 1 up to rounding.
     pub char_step_sums: Vec<f32>,
-    /// One entry per emitted class symbol: the smallest value of that step's row, which a sound
-    /// output never has below 0. With [`Self::char_step_sums`], what a reader that weighs the
-    /// candidates checks before it trusts them (issue #803).
+    // #803
     pub char_step_mins: Vec<f32>,
 }
 
-/// How many classes [`Decoded::char_candidates`] keeps per character.
 pub const CANDIDATES: usize = 3;
 
-/// A class and its probability at one output step.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Candidate {
     pub class: usize,
     pub probability: f32,
 }
 
-/// A digit's confidence among the digit classes: its probability over the summed probability of
-/// every digit class at its step. The softmax also gives mass to the blank and to every other
-/// character; on the real refused crops the missing mass had gone to the blank, not to another
-/// digit (docs/qa/engine-digit-recovery.md), and this measure leaves that mass out. `None` when
-/// the sum is not positive or either value is not finite. Only meaningful for a digit: for any
-/// other symbol the sum does not hold its own probability.
+// docs/qa/engine-digit-recovery.md
 pub fn among_digits(probability: f32, digit_sum: f32) -> Option<f32> {
     let share = probability / digit_sum;
     (probability.is_finite() && digit_sum > 0.0 && share.is_finite()).then_some(share)
 }
 
-/// Takes the best class per step, merges runs of the same class, and drops blanks. With an
-/// allowed set only the blank and the allowed classes compete at each step.
 pub fn decode(
     probabilities: &Probabilities,
     characters: &CharacterList,
@@ -218,9 +175,6 @@ pub fn decode(
     })
 }
 
-/// The [`CANDIDATES`] most probable classes of `row`, most probable first; the earlier class wins
-/// a tie, as in [`best_of`]. A row shorter than that (no real model has one) is padded with the
-/// blank at probability 0.
 fn top_candidates(row: &[f32]) -> [Candidate; CANDIDATES] {
     let mut top = [Candidate {
         class: BLANK,
@@ -247,7 +201,7 @@ fn top_candidates(row: &[f32]) -> [Candidate; CANDIDATES] {
     })
 }
 
-/// numpy's `argmax`: the first of equal maxima wins.
+// docs/agents/rust-native.md
 fn best_of(row: &[f32], candidates: impl Iterator<Item = usize>) -> (usize, f32) {
     let mut best = (BLANK, f32::NEG_INFINITY);
     for class in candidates {
@@ -260,7 +214,7 @@ fn best_of(row: &[f32], candidates: impl Iterator<Item = usize>) -> (usize, f32)
     best
 }
 
-/// numpy's `round(5)`: scale, round half to even, scale back.
+// docs/agents/rust-native.md
 fn round5(value: f64) -> f64 {
     (value * 1e5).round_ties_even() / 1e5
 }
@@ -278,12 +232,10 @@ mod tests {
         assert_eq!(probabilities.row(usize::MAX), None);
     }
 
-    /// Classes: 0 blank, 1 "+", 2 "/", 3 "6", 4 "2", 5 "A", 6 space.
     fn characters() -> CharacterList {
         CharacterList::from_metadata("+\n/\n6\n2\nA").unwrap()
     }
 
-    /// One step per entry, each a one-hot-ish row that gives `p` to its class and spreads the rest.
     fn steps(winners: &[(usize, f32)]) -> Probabilities {
         let classes = 7;
         let mut data = Vec::new();
@@ -313,8 +265,6 @@ mod tests {
 
     #[test]
     fn digit_sums_come_from_the_emitting_step() {
-        // Step 0: "6" 0.6, blank 0.3, "2" 0.05, "A" 0.05. Step 1: "6" again (merged, not counted).
-        // Step 2: "+" 0.5, "2" 0.2, "6" 0.1, blank 0.2.
         let mut data = vec![0.0f32; 21];
         data[3] = 0.6;
         data[0] = 0.3;
@@ -339,8 +289,6 @@ mod tests {
 
     #[test]
     fn candidates_are_the_three_strongest_classes_of_the_emitting_step() {
-        // Step 0: "6" 0.6, blank 0.25, "2" 0.1, "A" 0.05. Step 1: "6" again (merged, not counted).
-        // Step 2: "+" 0.5, "2" 0.2 and "6" 0.2 (tie: the lower class first), blank 0.1.
         let mut data = vec![0.0f32; 21];
         data[3] = 0.6;
         data[0] = 0.25;
@@ -374,7 +322,6 @@ mod tests {
 
     #[test]
     fn candidates_cover_the_whole_row_with_an_allowed_set() {
-        // "A" leads the step, "2" is emitted under the allowed set: the candidates still name "A".
         let mut data = vec![0.0f32; 7];
         data[5] = 0.5;
         data[4] = 0.3;
@@ -391,7 +338,6 @@ mod tests {
     #[test]
     fn a_row_shorter_than_the_candidates_pads_with_a_zero_blank() {
         let list = CharacterList::from_metadata("A").unwrap();
-        // Classes: 0 blank, 1 "A", 2 space; only three, so all of them are candidates.
         let output = Probabilities::new(1, 3, vec![0.1, 0.8, 0.1]).unwrap();
         let decoded = decode(&output, &list, None).unwrap();
         assert_eq!(
@@ -443,8 +389,6 @@ mod tests {
 
     #[test]
     fn a_fullwidth_competitor_counts_in_the_digit_sum() {
-        // Classes: 0 blank, 1 "1", 2 "７" (fullwidth 7), 3 "A". The model nearly read the `1`
-        // as a 7: its share among the digit forms is about 0.61, not 1.
         let list = CharacterList::from_metadata("1\n７\nA").unwrap();
         let output = Probabilities::new(1, 5, vec![0.01, 0.6, 0.39, 0.0, 0.0]).unwrap();
         let set = AllowedSet::new(&list, "1").unwrap();
@@ -469,7 +413,6 @@ mod tests {
         assert_eq!(among_digits(0.5, -0.1), None);
         assert_eq!(among_digits(f32::NAN, 0.5), None);
         assert_eq!(among_digits(0.5, f32::NAN), None);
-        // The quotient overflows to infinity.
         assert_eq!(among_digits(0.5, f32::from_bits(1)), None);
     }
 
@@ -502,7 +445,6 @@ mod tests {
 
     #[test]
     fn allowed_set_falls_back_to_the_best_allowed_class() {
-        // Step 2: "A" leads with 0.5, "2" is the best allowed class with 0.3, blank has 0.2.
         let mut data = vec![0.0f32; 21];
         data[3] = 1.0;
         data[7 + 5] = 0.5;
@@ -520,8 +462,6 @@ mod tests {
 
     #[test]
     fn allowed_set_falls_back_to_the_blank() {
-        // Step 2: "A" leads, the blank beats every allowed class, so nothing is emitted there
-        // and the two "6" steps on either side stay separate characters.
         let mut data = vec![0.0f32; 21];
         data[3] = 1.0;
         data[7 + 5] = 0.6;
@@ -548,7 +488,6 @@ mod tests {
 
     #[test]
     fn allowed_set_from_a_list_of_the_same_length_is_refused() {
-        // Same five entries in another order: "6" and "2" have other class numbers here.
         let other = CharacterList::from_metadata("2\n6\n/\n+\nA").unwrap();
         assert_eq!(other.class_count(), characters().class_count());
         let set = AllowedSet::new(&other, "+/62").unwrap();
@@ -561,7 +500,6 @@ mod tests {
 
     #[test]
     fn allowed_set_from_an_equal_list_is_accepted() {
-        // Built from a separately parsed copy of the same text, as a second load of a model gives.
         let set = AllowedSet::new(&characters(), "+/62").unwrap();
         let output = steps(&[(3, 0.9), (0, 0.9), (4, 0.9)]);
         assert_eq!(

@@ -1,9 +1,4 @@
-//! The skill level read of the product engine on the real model: crops of committed 1280x720 skill
-//! level frames (docs/reference-images, both servers, dialog skill and append, skill panel), cut
-//! where the app cuts them (`SkillLevelLocations` at 720p), read through the same loaded engine as
-//! the support reads. Needs only `FGA_OCR_MODEL`; without it the test says so and returns.
-//!
-//! One test only: the loaded engine is process-wide state.
+// docs/reference-images/, docs/agents/rust-native.md
 
 #[cfg(test)]
 mod model {
@@ -17,7 +12,6 @@ mod model {
     };
     use fga_sensing::readers::skill_level::Crop;
 
-    /// A committed frame, the crop kind, where the app cuts it at 720p, and the level it shows.
     const CROPS: [(&str, Crop, usize, usize, i32); 14] = [
         ("Jp/skill-level/04.png", Crop::SkillCurrent, 536, 312, 4),
         ("Jp/skill-level/04.png", Crop::SkillNext, 748, 312, 5),
@@ -47,7 +41,7 @@ mod model {
         ),
     ];
 
-    /// Gray as the app's OpenCV conversion makes it (BT.601 weights in 14-bit fixed point).
+    // docs/agents/rust-native.md
     fn gray_frame(path: &Path) -> (Vec<u8>, usize) {
         let mut decoder = png::Decoder::new(BufReader::new(File::open(path).unwrap()));
         decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -118,8 +112,6 @@ mod model {
             assert!(digit >= 0.90, "{file} {crop:?}: digit {digit}");
         }
 
-        // A dialog crop given as another kind is refused by its size, and the same slot still reads
-        // an NP level crop: one model serves all the readers.
         let (file, crop, x, y, _) = CROPS[0];
         let pixels = cut(file, crop, x, y);
         let reply = read_skill_level_entry(

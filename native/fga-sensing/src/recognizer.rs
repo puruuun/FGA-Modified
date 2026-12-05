@@ -5,7 +5,6 @@ use crate::ctc::{AllowedSet, Decoded, decode};
 use crate::image::GrayImage;
 use crate::preprocess::{DEFAULT_UPSCALE, check_min_width, prepare_crop_fit, prepare_crop_with};
 
-/// A loaded model plus the steps around it: crop in, text out.
 pub struct Recognizer<B> {
     backend: B,
     upscale: usize,
@@ -13,14 +12,11 @@ pub struct Recognizer<B> {
 }
 
 impl<B: Backend> Recognizer<B> {
-    /// Uses the 4x upscale of the measured Python path.
+    // docs/agents/rust-native.md
     pub fn new(backend: B) -> Result<Self, Error> {
         Self::with_upscale(backend, DEFAULT_UPSCALE)
     }
 
-    /// Pads short crops to the backend's [`Backend::min_width`], checked here as
-    /// [`Self::with_min_width`] checks its argument, so a backend that reports a width out of
-    /// range fails at construction and not at its first crop.
     pub fn with_upscale(backend: B, upscale: usize) -> Result<Self, Error> {
         let min_width = backend.min_width();
         check_min_width(min_width)?;
@@ -31,8 +27,7 @@ impl<B: Backend> Recognizer<B> {
         })
     }
 
-    /// Pads crops to at least `min_width` columns instead of the backend's width (issue #549, a
-    /// measurement: the Python result the model was chosen on used 320).
+    // #549
     pub fn with_min_width(mut self, min_width: usize) -> Result<Self, Error> {
         check_min_width(min_width)?;
         self.min_width = min_width;
@@ -65,9 +60,6 @@ impl<B: Backend> Recognizer<B> {
         decode(&probabilities, self.backend.characters(), allowed)
     }
 
-    /// [`Self::recognize`] with the model input exactly [`Self::min_width`] wide: a line wider
-    /// than that is squeezed to fit, so a backend that plans by width (tract) never plans another
-    /// width for it.
     pub fn recognize_fitted(
         &mut self,
         crop: &GrayImage,
@@ -87,8 +79,6 @@ mod tests {
     use crate::ctc::Probabilities;
     use crate::preprocess::{InputTensor, MIN_MODEL_WIDTH, MODEL_HEIGHT};
 
-    /// Records the width of every tensor it is given, as a real backend would see it.
-    /// `planned` stands for a backend that plans its width at load, as tract does.
     struct WidthRecorder {
         characters: CharacterList,
         widths: Vec<usize>,
@@ -126,7 +116,6 @@ mod tests {
             self.widths.push(input.width());
             let steps = input.width() / 8;
             let classes = self.characters.class_count();
-            // Every step on the blank: decodes to an empty text.
             let mut data = vec![0.0f32; steps * classes];
             for step in 0..steps {
                 data[step * classes] = 1.0;
@@ -143,7 +132,6 @@ mod tests {
         }
     }
 
-    /// A backend that leaves [`Backend::min_width`] to the trait's default.
     struct Unplanned(WidthRecorder);
 
     impl Backend for Unplanned {

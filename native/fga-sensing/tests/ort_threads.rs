@@ -1,13 +1,4 @@
-//! The intra-op thread count reaches ONNX Runtime (issue #535). ONNX Runtime's threading
-//! documentation: the intra-op pool of N threads counts the calling thread, so a session built
-//! with N creates N - 1 threads of its own, kept until the session is dropped. This counts the
-//! process's threads in /proc/self/task around a load and a read; the counting runs on Linux (CI)
-//! and Android only. Elsewhere the same loads and reads run with a fixed counter. It needs no
-//! local files: the model is a tiny one built here.
-//!
-//! One test only: the thread count is process-wide, and the test harness runs every test on a
-//! thread of its own, so a second test here would change the count while this one measures.
-//! The counting helpers are tested in ort_thread_helpers.rs for that reason.
+// #535, docs/agents/rust-native.md
 
 #![cfg(feature = "ort")]
 
@@ -27,13 +18,11 @@ mod threads {
 
     use super::thread_count::{difference, settle};
 
-    /// How long a dropped session's threads may stay listed. `pthread_join` can return before
-    /// the kernel removes the thread's /proc/self/task entry, so a count read right after a drop
-    /// can still include them.
+    // docs/agents/rust-native.md
     const SETTLE_ATTEMPTS: usize = 100;
     const SETTLE_PAUSE: Duration = Duration::from_millis(20);
 
-    /// Protobuf wire format, just enough for the ONNX messages below.
+    // docs/agents/rust-native.md
     fn varint(mut value: u64, out: &mut Vec<u8>) {
         loop {
             let byte = (value & 0x7f) as u8;
@@ -57,29 +46,29 @@ mod threads {
         out.extend_from_slice(value);
     }
 
-    /// ValueInfoProto for a float tensor of shape [1, 3, 48, "width"], the recogniser's input.
+    // docs/agents/rust-native.md
     fn value_info(name: &str) -> Vec<u8> {
         let mut shape = Vec::new();
         for dim in [1u64, 3, 48] {
             let mut d = Vec::new();
-            int_field(1, dim, &mut d); // dim_value
-            bytes_field(1, &d, &mut shape); // TensorShapeProto.dim
+            int_field(1, dim, &mut d);
+            bytes_field(1, &d, &mut shape);
         }
         let mut width = Vec::new();
-        bytes_field(2, b"width", &mut width); // dim_param
+        bytes_field(2, b"width", &mut width);
         bytes_field(1, &width, &mut shape);
         let mut tensor = Vec::new();
-        int_field(1, 1, &mut tensor); // elem_type FLOAT
+        int_field(1, 1, &mut tensor);
         bytes_field(2, &shape, &mut tensor);
         let mut ty = Vec::new();
-        bytes_field(1, &tensor, &mut ty); // TypeProto.tensor_type
+        bytes_field(1, &tensor, &mut ty);
         let mut info = Vec::new();
         bytes_field(1, name.as_bytes(), &mut info);
         bytes_field(2, &ty, &mut info);
         info
     }
 
-    /// One Identity node, with the character list the backend requires in its metadata.
+    // docs/agents/rust-native.md
     fn tiny_model() -> Vec<u8> {
         let mut node = Vec::new();
         bytes_field(1, b"x", &mut node);
@@ -100,14 +89,13 @@ mod threads {
         );
         bytes_field(2, b"0\n1", &mut metadata);
         let mut model = Vec::new();
-        int_field(1, 8, &mut model); // ir_version
+        int_field(1, 8, &mut model);
         bytes_field(7, &graph, &mut model);
         bytes_field(8, &opset, &mut model);
         bytes_field(14, &metadata, &mut model);
         model
     }
 
-    /// The model file, removed however the test ends.
     struct TempModel(PathBuf);
 
     impl TempModel {
@@ -125,10 +113,7 @@ mod threads {
         }
     }
 
-    /// Threads added by a load and still there after a read, against the settled count before
-    /// the load. ONNX Runtime's documentation says nothing of creating pool threads later, and a
-    /// thread is listed in /proc/self/task as soon as the call that creates it returns, so the
-    /// counts after the load and the read are taken without waiting.
+    // docs/agents/rust-native.md
     fn created_by(
         model: &Path,
         threads: Option<NonZeroUsize>,
@@ -140,8 +125,6 @@ mod threads {
             Recognizer::new(OrtBackend::load_file_with_threads(model, threads).unwrap()).unwrap();
         let after_load = count();
         let crop = GrayImage::new(40, 20, vec![128; 800]).unwrap();
-        // Identity's output is not [1, steps, classes], so the read fails, but only after the
-        // session has run.
         let read = recognizer.recognize(&crop, None).err().unwrap().to_string();
         assert!(read.contains("expected an output of shape"), "{read}");
         let after_read = count();
@@ -163,22 +146,18 @@ mod threads {
         let model = TempModel::new();
         let mut count = process_threads;
 
-        // The first load also builds the process's ONNX Runtime environment. With one thread
-        // it starts no pool thread, so the count after it is the baseline for every measurement.
+        // docs/agents/rust-native.md
         drop(OrtBackend::load_file_with_threads(&model.0, NonZeroUsize::new(1)).unwrap());
         let baseline = count();
 
         let one = created_by(&model.0, NonZeroUsize::new(1), baseline, &mut count);
         let three = created_by(&model.0, NonZeroUsize::new(3), baseline, &mut count);
         let default = created_by(&model.0, None, baseline, &mut count);
-        // An observation only: the default is one thread per physical core as ONNX Runtime
-        // detects it, which neither std nor a container's CPU quota tells reliably.
+        // docs/agents/rust-native.md
         println!(
             "threads created (load, read) over baseline {baseline}: one {one:?}, three {three:?}, default {default:?}"
         );
 
-        // One intra-op thread is the calling thread: no pool thread. Three: two pool threads.
-        // Ignoring the argument gives the default pool for both, which cannot be 0 and 2 at once.
         assert_eq!(one, (0, 0), "one intra-op thread");
         assert_eq!(three, (2, 2), "three intra-op threads");
     }
@@ -186,8 +165,6 @@ mod threads {
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     #[test]
     fn intra_op_thread_count_reaches_onnx_runtime() {
-        // No thread list to read here: the same loads and reads run with a fixed count, so the
-        // model, the loads and the read assertions are checked on every platform.
         let model = TempModel::new();
         let mut count = || 7;
         for threads in [NonZeroUsize::new(1), NonZeroUsize::new(3), None] {
