@@ -3,7 +3,6 @@ package io.github.fate_grand_automata.scripts.capture
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
-/** Synthetic data, including independent normal/event and Grand equipment. */
 class FriendGrandTest {
     private fun obj(text: String) = Json.parseToJsonElement(text).jsonObject
     private val grand = """{"grandGraphId":10002,"svtId":500,"lv":120,"treasureDeviceLv":5,
@@ -131,7 +130,7 @@ class FriendGrandTest {
             }
         }
         val grandFilter = FriendFilter(formation = FriendFormation.Grand, ceIds = setOf(9001), ceLimit = FriendCeLimit.Max)
-        assertTrue(selected(grandFilter).isEmpty()) // Grand 500 has an unrelated max CE1.
+        assertTrue(selected(grandFilter).isEmpty())
         assertEquals(listOf(506L, 500L), selected(grandFilter.copy(ceLimit = FriendCeLimit.NotMax)))
         assertEquals(listOf(505L, 500L), selected(grandFilter.copy(ceIds = emptySet())))
     }
@@ -153,7 +152,6 @@ class FriendGrandTest {
             val expected = rows.filter { level == 0 || it.slot.lv <= level }.map { it.slot.svtId }.toSet()
             assertEquals(expected, selected(FriendFilter(formation = formation, minLevel = level, levelAtMost = true)).toSet())
         }
-        // "all" ignores the direction; at-most is inclusive of the exact level and excludes higher ones.
         assertEquals(selected(FriendFilter()), selected(FriendFilter(levelAtMost = true)))
         assertEquals(setOf(502L, 503L), selected(FriendFilter(minLevel = 80, levelAtMost = true)).toSet())
         assertEquals(setOf(500L, 502L, 503L), selected(FriendFilter(minLevel = 90, levelAtMost = true)).toSet())

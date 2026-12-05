@@ -64,7 +64,6 @@ class TlsClientHelloTest {
         ): ByteArray {
             val extensions = ByteArrayOutputStream()
             if (includeGreaseExtension) {
-                // Unknown extension 0x0017 (extended_master_secret), 0 bytes
                 extensions.write(byteArrayOf(0x00, 0x17, 0x00, 0x00))
             }
             if (serverName != null) {
@@ -77,7 +76,7 @@ class TlsClientHelloTest {
                 extensions.write(extPayloadLen and 0xFF)
                 extensions.write((serverNameListLen ushr 8) and 0xFF)
                 extensions.write(serverNameListLen and 0xFF)
-                extensions.write(0x00) // host_name
+                extensions.write(0x00)
                 extensions.write((hostBytes.size ushr 8) and 0xFF)
                 extensions.write(hostBytes.size and 0xFF)
                 extensions.write(hostBytes)
@@ -85,16 +84,11 @@ class TlsClientHelloTest {
             val extBytes = extensions.toByteArray()
 
             val body = ByteArrayOutputStream()
-            // Legacy version TLS 1.2
             body.write(byteArrayOf(0x03, 0x03))
-            // Random (32 bytes)
             body.write(ByteArray(32) { it.toByte() })
-            // Session ID (4 bytes)
             body.write(4)
             body.write(byteArrayOf(1, 2, 3, 4))
-            // Cipher suites (2 suites = 4 bytes)
             body.write(byteArrayOf(0x00, 0x04, 0x13, 0x01, 0x13, 0x02))
-            // Compression methods (1 byte null)
             body.write(byteArrayOf(0x01, 0x00))
             if (extBytes.isNotEmpty()) {
                 body.write((extBytes.size ushr 8) and 0xFF)

@@ -30,7 +30,6 @@ class NoblePhantasmLayoutTest {
 
     @Test
     fun `the grand row icon sits to the right of the normal row icon by the panel shift`() {
-        // Owner normal rows measured at x=336, grand x=448.5 (720p), relative to row origin x=38.
         val shift = SupportNpLayout.GRAND_ICON_X - SupportNpLayout.NORMAL_ICON_X
         assertThat(shift).isEqualTo(225)
     }
@@ -58,7 +57,6 @@ class NoblePhantasmLayoutTest {
 
     @Test
     fun `owner normal row with a low Lv marker keeps the whole maker crop inside the band`() {
-        // 10.webp row 0 at 720p: row y=215, Lv=(641,368,38,25), crop bottom=398.
         val bounds = Region(76, 430, 2356, 428)
         val crop = SupportNpLayout.noblePhantasmCrop(bounds, false, Region(1282, 736, 76, 50))
         assertThat(crop in SupportNpLayout.noblePhantasmBand(bounds)).isEqualTo(true)

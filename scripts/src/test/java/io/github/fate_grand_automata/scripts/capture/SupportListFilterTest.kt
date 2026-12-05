@@ -17,11 +17,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SupportListFilterTest {
-    /** One slot as the server sends it; svtId 0 is an empty slot. */
     private fun slot(svt: Long, deck: Int, cls: Int, ce: Long = 0, ce2: Long = 0) =
         """{"supportDeckId":$deck,"classId":$cls,"svtId":$svt,"lv":90,"equipTarget1":{"svtId":$ce,"limitCount":4,"lv":100},"equipTarget2":{"svtId":$ce2}}"""
 
-    /** 3 decks x classes 0..8 (27 slots), all empty except the ones in [set] keyed by (deck, class). */
     private fun hash(set: Map<Pair<Int, Int>, String> = emptyMap()): List<String> =
         (1..3).flatMap { d -> (0..8).map { c -> set[d to c] ?: slot(0, d, c) } }
 
@@ -72,9 +70,8 @@ class SupportListFilterTest {
     }
 
     @Test fun emptySlotNeverMatches() {
-        // Even an id of 0 in the chosen set must not keep a follower whose slots are all empty.
         val c = SupportListCriteria(setOf(0L, 100L))
-        // Nobody matches, so only the first stays, with no servant to show (#740).
+        // #740
         assertEquals(listOf("e1"), ids(run(body(friend("e1"), friend("e2")), c)!!))
         assertEquals(listOf("a"), ids(run(body(friend("a", main = hit(100)), friend("empty")), c)!!))
     }
@@ -91,7 +88,6 @@ class SupportListFilterTest {
         val leader = a["userSvtLeaderHash"]!!.jsonArray
         assertEquals(SupportListFilter.blankSlot(Json.parseToJsonElement(slot(300, 1, 1)).jsonObject), leader[1])
         assertTrue(leader.all { it.jsonObject["svtId"]!!.jsonPrimitive.content == "0" })
-        // Everything but the blanked slot is as received.
         val expected = Json.parseToJsonElement(friend("a", main = hit(300))).jsonObject
         assertEquals(expected - "userSvtLeaderHash", a - "userSvtLeaderHash")
         val text = String(r.wire)
@@ -136,11 +132,10 @@ class SupportListFilterTest {
         val npc = friend("npc", type = 3)
         val noHash = """{"type":4,"userId":"fixed"}"""
         val r = run(body(friend("a"), npc, friend("b", type = 2), noHash))!!
-        // The first judged follower stays in its place without servants (#740).
+        // #740
         assertEquals(listOf("a", "npc", "fixed"), ids(r))
         assertEquals(listOf(friend("a"), npc, noHash).map { Json.parseToJsonElement(it) }, infos(r).toList())
         assertEquals(SupportListCounts(4, 2, placeholderKept = true), r.counts)
-        // Only other types: nothing is a candidate, so nothing is removed.
         assertNull(run(body(npc, noHash)))
     }
 
@@ -149,7 +144,6 @@ class SupportListFilterTest {
         val text = """{"type":"1","userId":"s"}"""
         val dec = """{"type":1.5,"userId":"d"}"""
         val nul = """{"type":null,"userId":"n"}"""
-        // "a" has a servant that does not match, so the list is really filtered (its slot is blanked).
         val r = run(body(friend("a", main = hit(300)), missing, text, dec, nul))!!
         assertEquals(listOf("a", "m", "s", "d", "n"), ids(r))
         assertEquals(listOf(missing, text, dec, nul).map { Json.parseToJsonElement(it) }, infos(r).drop(1))
@@ -234,7 +228,6 @@ class SupportListFilterTest {
             d.end()
             val r = run("", encoding = "deflate", wire = wire)!!
             assertEquals(1, infos(r, "deflate").size)
-            // The same flavour goes back: raw stays raw, zlib stays zlib.
             val zlibHeader = (r.wire[0].toInt() and 0x0F) == 8 &&
                 (((r.wire[0].toInt() and 0xFF) shl 8) or (r.wire[1].toInt() and 0xFF)) % 31 == 0
             assertEquals(!raw, zlibHeader)
@@ -251,7 +244,6 @@ class SupportListFilterTest {
                 assertNull(run(body(good, friend("b"), shape)), shape)
             }
         }
-        // Keys that are present but hold only empty lists are a known shape: the follower has nothing to show.
         val empty = """{"type":1,"userId":"x","userSvtLeaderHash":[]}"""
         assertEquals(listOf("a"), ids(run(body(good, empty))!!))
     }
@@ -268,7 +260,6 @@ class SupportListFilterTest {
         val text = body(friend("a", main = hit()), friend("b")).replace("fictional a", """x\ud800y""")
         assertNull(run(text))
         assertNull(run(text.replace("""\ud800""", """\udc00""")))
-        // A proper pair is fine.
         assertNotNull(run(text.replace("""\ud800""", """😀""")))
     }
 
@@ -276,7 +267,6 @@ class SupportListFilterTest {
         val text = body(friend("a", main = hit()), friend("b"))
         assertNull(run(text.replace(""""serverTime":99""", """"serverTime":99,"serverTime":100""")))
         assertNull(run(text.replace(""""type":1,""", """"type":1,"type":2,""")))
-        // The same key in different objects is not a duplicate.
         assertNotNull(run(text))
     }
 
@@ -294,10 +284,8 @@ class SupportListFilterTest {
         assertNull(SupportListFilter.rewriteHead("HTTP/1.1 200 OK\r\nA: b\r\n".toByteArray(), 1))
     }
 
-    /** The five keys the server sets to 1 in a slot with no servant. */
     private val limitKeys = listOf("dispLimitCount", "imageLimitCount", "commandCardLimitCount", "iconLimitCount", "portraitLimitCount")
 
-    /** A filled slot of userSvtLeaderHash in the real key order; JP adds transformVal. */
     private fun realSlot(svt: Long, deck: Int, cls: Int, ce: Long = 0, jp: Boolean = false, user: Long = 555, at: Long = 1708036772, rich: Boolean = false): String {
         val parts = mutableListOf<String>()
         parts += if (rich) """"afterTransformSvtInfo":{"svtId":5,"lv":3,"addSkills":[1]}""" else """"afterTransformSvtInfo":null"""
@@ -312,19 +300,12 @@ class SupportListFilterTest {
         return "{" + parts.joinToString(",") + "}"
     }
 
-    /** One CE as the server sends it in a slot; svtId 0 is no CE, which the server sends with zero values. */
     private fun equip(ce: Long, limit: Int = 4, lv: Int = 100) = if (ce == 0L) {
         """{"userId":0,"userSvtId":0,"svtId":0,"limitCount":0,"lv":0,"exp":0,"hp":0,"atk":0,"skillId1":0,"skillLv1":0,"skillId2":0,"skillLv2":0,"skillId3":0,"skillLv3":0,"addSkills":[],"updatedAt":0}"""
     } else {
         """{"userId":9,"userSvtId":8,"svtId":$ce,"limitCount":$limit,"lv":$lv,"exp":7,"hp":1,"atk":2,"skillId1":3,"skillLv1":4,"skillId2":0,"skillLv2":0,"skillId3":0,"skillLv3":0,"addSkills":[],"updatedAt":12}"""
     }
 
-    /**
-     * One entry of userSvtGrandHash with the keys of a real JP entry (read 2026-11-25, structure only): no supportDeckId
-     * and no classId, but grandGraphId, three CEs (equipTarget2 is the bond CE at level 80), isSetClassBoardBaseIds, and
-     * a script that always holds isSetClassBoardBaseIds (empty in 170 of 172) and, for some, equipTarget2SkillChange.
-     * Every real entry has grandSvt 1, limitCount 4 and skill levels 10; battleVoice is 0.
-     */
     private fun realGrand(svt: Long, ce1: Long = 0, bond: Long = 0, ce3: Long = 0, graph: Long = 10001, npCharge: Boolean = false): String {
         val parts = mutableListOf<String>()
         parts += """"afterTransformSvtInfo":null"""
@@ -340,7 +321,6 @@ class SupportListFilterTest {
         return "{" + parts.joinToString(",") + "}"
     }
 
-    /** What the server sends for a slot with nobody in it, with the same optional keys as [realSlot]. */
     private fun serverEmptySlot(deck: Int, cls: Int, jp: Boolean = false, user: Long = 555, at: Long = 1708036772): String {
         val parts = mutableListOf<String>()
         parts += """"afterTransformSvtInfo":null"""
@@ -357,7 +337,6 @@ class SupportListFilterTest {
 
     private fun canonical(text: String) = Json.parseToJsonElement(text).toString()
 
-    /** 3 decks x 9 classes of real-shaped slots: empty except [set]. */
     private fun realHash(set: Map<Pair<Int, Int>, String>) =
         (1..3).flatMap { d -> (0..8).map { c -> set[d to c] ?: serverEmptySlot(d, c) } }
 
@@ -403,7 +382,6 @@ class SupportListFilterTest {
         val list = out["userSvtGrandHash"]!!.jsonArray
         assertEquals(1, list.size)
         assertSame(before["userSvtGrandHash"]!!.jsonArray[0], list[0])
-        // The non-matching normal slot is blanked as before.
         assertEquals("0", out["userSvtLeaderHash"]!!.jsonArray[2].jsonObject["svtId"]!!.toString())
     }
 
@@ -423,7 +401,6 @@ class SupportListFilterTest {
         assertEquals(listOf("a", "b"), ids(r))
         for (info in infos(r)) assertEquals(JsonArray(emptyList()), info.jsonObject["userSvtGrandHash"])
         assertEquals(SupportListCounts(2, 2, 5, 2), r.counts)
-        // With every grand entry matching too, nothing changes.
         assertNull(run(body(realFollower("a", main = mapOf((1 to 1) to realSlot(100, 1, 1)), grand = listOf(realGrand(100), realGrand(200))))))
     }
 
@@ -446,7 +423,6 @@ class SupportListFilterTest {
         val stays = realFollower("stays", main = mapOf((1 to 1) to realSlot(100, 1, 1)), grand = listOf(realGrand(996)))
         val r = run(body(gone, stays))!!
         assertEquals(listOf("stays"), ids(r))
-        // Before: 3 + 2 filled; after: only the kept follower's normal match, its grand entry is removed.
         assertEquals(SupportListCounts(2, 1, 5, 1), r.counts)
         assertEquals(JsonArray(emptyList()), infos(r)[0].jsonObject["userSvtGrandHash"])
     }
@@ -505,10 +481,8 @@ class SupportListFilterTest {
             val slot = realSlot(100, 1, 1, ce = 8).replace(""""equipTarget1":{"userId":9,"userSvtId":8,"svtId":8""", """"equipTarget1":{"userId":9,"userSvtId":8,"svtId":$bad""")
             assertNull(run(body(ok, realFollower("x", main = mapOf((1 to 1) to slot))), c), bad)
         }
-        // A CE target that is a string is not an object either.
         val notObject = realSlot(100, 1, 1).replace(""""equipTarget1":{""", """"equipTarget1":"x","unused":{""")
         assertNull(run(body(ok, realFollower("y", main = mapOf((1 to 1) to notObject))), c))
-        // The same shapes in a slot whose servant is not chosen are never read.
         val unread = realSlot(999, 1, 3).replace(""""svtId":0,"limitCount":4,"lv":100""", """"svtId":"9400000","limitCount":4,"lv":100""")
         assertNotNull(run(body(ok, realFollower("z", main = mapOf((1 to 3) to unread))), c))
     }

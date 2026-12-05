@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Every condition of #685, alone and combined, on fictional data in the real shape (3 decks x 9 classes). */
+// #685
 class SupportListFilterConditionsTest {
     private data class Svt(
         val id: Long,
@@ -37,7 +37,6 @@ class SupportListFilterConditionsTest {
 
     private fun empty(deck: Int, cls: Int) = slot(Svt(0, limit = 0, disp = 1, skills = listOf(0, 0, 0), np = 0, ceLimit = 0), deck, cls)
 
-    /** One filled slot at deck 1, class 1; every other of the 27 slots empty. */
     private fun follower(id: String, svt: Svt?, type: Int = 1, boards: String? = null): String {
         val hash = (1..3).flatMap { d -> (0..8).map { c -> if (d == 1 && c == 1 && svt != null) slot(svt, d, c) else empty(d, c) } }
         val boardPart = boards?.let { ""","userClassBoardInfo":$it""" }.orEmpty()
@@ -55,7 +54,6 @@ class SupportListFilterConditionsTest {
     }
 
     @Test fun anyServantWithoutAServantListKeepsEveryFilledSlot() {
-        // Only friends: the non-friend goes, every filled slot of a friend stays.
         assertEquals(listOf("a"), kept(body(follower("a", Svt(100)), follower("n", Svt(200), type = 2)), SupportListCriteria(friendsOnly = true)))
         assertEquals(listOf("a", "n"), kept(body(follower("a", Svt(100)), follower("n", Svt(200), type = 2), follower("e", null)), SupportListCriteria(skillsMax = listOf(true, false, false))))
     }
@@ -106,7 +104,6 @@ class SupportListFilterConditionsTest {
     }
 
     @Test fun appendsUseFriendRosterNumbering() {
-        // 3001000 is append 1, 3002000 append 2, any other id append 3 (class attack up), 3033000 append 4, 3034000 append 5.
         val c = SupportListCriteria(setOf(100), appendsMax = listOf(false, true, true, false, false))
         val text = body(
             follower("both", Svt(100, appends = listOf(3002000L to 10, 3112000L to 10))),
@@ -139,10 +136,7 @@ class SupportListFilterConditionsTest {
         assertEquals(listOf("saber62", "ruler62"), kept(text, c))
     }
 
-    /**
-     * JP's shape (#695): boards 1 to 9 with the classes they release, then nine boards with large base ids. [full] are
-     * the class boards with all 62 squares; [large] is what each large board lists, with [largeSquares] squares.
-     */
+    // #695
     private fun jpBoards(full: Set<Int>, large: List<Int> = listOf(1), largeSquares: Int = 16): String {
         val released = (1..7).associateWith { listOf(it) } + mapOf(8 to listOf(8, 9, 11, 23), 9 to listOf(10, 25, 28, 33, 38, 40))
         val classBoards = released.map { (base, classes) ->
@@ -159,7 +153,6 @@ class SupportListFilterConditionsTest {
         val c = SupportListCriteria(classScore62 = true, servantClassIds = mapOf(100L to 1, 108L to 8, 109L to 9, 133L to 33))
         val text = body(
             follower("saberFull", Svt(100), boards = jpBoards(full = setOf(1))),
-            // A large board that lists saber with 62 squares is still not the saber board.
             follower("saberLargeOnly", Svt(100), boards = jpBoards(full = emptySet(), large = listOf(1), largeSquares = 62)),
             follower("shielder", Svt(108), boards = jpBoards(full = setOf(8))),
             follower("ruler", Svt(109), boards = jpBoards(full = setOf(8))),
@@ -208,7 +201,6 @@ class SupportListFilterConditionsTest {
             val text = body(follower("full", Svt(100), boards = full), follower("other", Svt(200), boards = full), follower("odd", Svt(100), boards = shape))
             assertNull(kept(text, c), name)
         }
-        // Without the class score condition the boards are not read.
         val text = body(follower("a", Svt(100), boards = """{"a":1}"""), follower("b", Svt(200)))
         assertEquals(listOf("a"), kept(text, SupportListCriteria(setOf(100))))
     }
@@ -246,7 +238,6 @@ class SupportListFilterConditionsTest {
     @Test fun aFieldASetConditionNeedsInAnUnknownShapeLeavesEverythingUnchanged() {
         val text = body(follower("a", Svt(100)), follower("b", Svt(200))).replaceFirst(""""skillLv2":10""", """"skillLv2":"10"""")
         assertNull(kept(text, SupportListCriteria(setOf(100), skillsMax = listOf(false, true, false))))
-        // The same field is not read without its condition.
         assertEquals(listOf("a"), kept(text, SupportListCriteria(setOf(100))))
     }
 

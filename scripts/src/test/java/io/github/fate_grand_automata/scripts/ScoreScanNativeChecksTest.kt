@@ -52,7 +52,6 @@ class ScoreScanNativeChecksTest {
         assertThat(map.frame).isEqualTo(display)
         assertThat(map.capture).isEqualTo(Size(1280, 720))
         assertThat(map.origin).isEqualTo(Location(0, 0))
-        // A display reported in portrait is the same landscape frame.
         assertThat(after(shown = Size(1440, 2560))).isInstanceOf(Verdict.Keep::class)
     }
 

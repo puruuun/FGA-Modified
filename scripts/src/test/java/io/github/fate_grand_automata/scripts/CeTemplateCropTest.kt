@@ -10,11 +10,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Built-in support CE templates are matched the way DroidCvPattern does it (grayscale, 720p, TM_CCOEFF_NORMED,
- * best match). During an event the game draws the bonus label over the bottom of the CE strip from about
- * row 30, so a template taller than 25 rows (the height Support Image Maker and the Atlas crops use) stops matching.
- */
 class CeTemplateCropTest {
     private val ceFolder = RepoFiles.appAssets.resolve("Support/ce")
     private val referenceImages = RepoFiles.referenceImages
@@ -53,10 +48,6 @@ class CeTemplateCropTest {
         assertTrue(tall.isEmpty(), "taller than 25 rows: $tall")
     }
 
-    /**
-     * Left portrait column of a JP tablet (16:10) support list at 720p during an event; the first CE strip
-     * (Chaldea Teatime) carries the "+100%" bonus label under it. The column starts at y=100 of the frame.
-     */
     private val bonusSample = File(referenceImages, "Jp/ce-bonus/jp-tablet-bonus-portraits-720.png")
 
     @Test
@@ -87,7 +78,6 @@ class CeTemplateCropTest {
         assertTrue(hits.isEmpty(), "false positives: $hits")
     }
 
-    /** Frames without a bonus label: the cropped file still matches, at the position the full-height file had. */
     private data class Frame(val ce: String, val file: String)
 
     private val cleanFrames = listOf(
@@ -101,11 +91,6 @@ class CeTemplateCropTest {
         Frame("Black Grail", "Jp/support/support-grand-bond-ce-16x9.png")
     )
 
-    /**
-     * Every match at or above the default similarity whose top-left lies inside the support list, best first per
-     * row. The list starts at y=332 of the 1440p `listRegion` (166 at 720p); above it is the screen header. A frame
-     * may hold the same CE on several rows with equal scores, so one global best is not a stable position.
-     */
     private fun listMatches(frame: Mat, template: Mat): List<Best> {
         val result = Mat()
         Imgproc.matchTemplate(frame, template, result, Imgproc.TM_CCOEFF_NORMED)
@@ -146,6 +131,5 @@ class CeTemplateCropTest {
         }
     }
 
-    /** The five files as they were before the crop (41, 41, 45, 45 and 29 rows). */
     private fun beforeCrop(name: String) = gray(File("src/test/resources/ce-bonus/$name.png"))
 }

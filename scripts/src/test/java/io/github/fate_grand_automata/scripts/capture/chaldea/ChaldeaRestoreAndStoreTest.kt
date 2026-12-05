@@ -4,7 +4,6 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.*
 
-/** Backup bundle, restore op, persisted store, backup folders and the Shizuku permission policy. Synthetic data only. */
 class ChaldeaRestoreAndStoreTest {
     private lateinit var dir: File
 
@@ -30,8 +29,6 @@ class ChaldeaRestoreAndStoreTest {
     private val origJson = """{"version":4,"users":[],"a":1}""".toByteArray()
     private val origBak = """{"version":4,"users":[],"a":2,"older":true}""".toByteArray()
     private fun bundle(json: ByteArray? = origJson, bak: ByteArray? = origBak) = ChaldeaBackupBundle.encode(json, bak)
-
-    // ---- bundle ----
 
     @Test fun bundleRoundTripsBothFilesAndAbsentOnes() {
         for ((j, b) in listOf(origJson to origBak, origJson to null, null to origBak, null to null)) {
@@ -81,8 +78,6 @@ class ChaldeaRestoreAndStoreTest {
         assertNull(ChaldeaBackupBundle.decode(bad))
     }
 
-    // ---- commit re-checks both files (review S-1) ----
-
     private fun userJson() = """{"id":"u1","name":"N","region":"kr","lastImportId":"123456789","items":{"100":1}}"""
     private fun fileText() = """{"version":4,"curUserKey":1,"users":[${userJson()}]}"""
     private val patch = ChaldeaPatch("123456789", ChaldeaServer.Kr, "Nick", null, mapOf(100L to 5L), null, null)
@@ -108,10 +103,7 @@ class ChaldeaRestoreAndStoreTest {
         assertTrue(File(dir, "userdata.json").readText().contains(""""100":5"""))
     }
 
-    // ---- restore ----
-
     @Test fun restoreGivesEachFileItsOwnOriginalAndLeavesTheIntactOneAlone() {
-        // A crash cut userdata.json short; userdata.json.bak still holds its own, different original.
         File(dir, "userdata.json").writeText("""{"version":4,"us""")
         File(dir, "userdata.json.bak").writeBytes(origBak)
         val access = Recording(JavaChaldeaFileAccess(dir))
@@ -161,8 +153,6 @@ class ChaldeaRestoreAndStoreTest {
         assertEquals(false, File(dir, "userdata.json.bak").exists(), "a missing .bak is not created either")
     }
 
-    // ---- backup folders ----
-
     @Test fun adoptKeepsBothFilesInTheFirstOriginalAndTheRotatingCopies() {
         val store = ChaldeaBackupStore(File(dir, "bk"))
         for (n in 1..5) {
@@ -202,8 +192,6 @@ class ChaldeaRestoreAndStoreTest {
         assertEquals(sha256Hex(b), rec.sha256)
         assertEquals(b.size.toLong(), rec.size)
     }
-
-    // ---- store ----
 
     @Test fun storeRoundTripsAndSurvivesGarbage() {
         val store = ChaldeaSyncStore(File(dir, "s"))
@@ -252,8 +240,6 @@ class ChaldeaRestoreAndStoreTest {
         assertFalse(ChaldeaSyncResult.fromJson(ChaldeaSyncResult(ChaldeaSyncCode.Ok).toJson()).bothPackages)
     }
 
-    // ---- Shizuku permission policy (review B1) ----
-
     @Test fun permissionIsRequestedWhenTheSwitchIsTurnedOnAndShizukuNeedsIt() {
         val p = ShizukuPermissionRequester()
         assertFalse(p.shouldRequest(ShizukuState.NeedsPermission), "not asked for: the user did not turn the switch on")
@@ -287,7 +273,7 @@ class ChaldeaRestoreAndStoreTest {
         val p = ShizukuPermissionRequester()
         p.arm()
         assertTrue(p.shouldRequest(ShizukuState.NeedsPermission))
-        p.released() // the screen was resumed and no result ever arrived
+        p.released()
         assertTrue(p.shouldRequest(ShizukuState.NeedsPermission))
         p.released()
         assertFalse(p.shouldRequest(ShizukuState.NeedsPermission), "at most two requests per switch-on")

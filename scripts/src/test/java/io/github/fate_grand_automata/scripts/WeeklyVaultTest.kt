@@ -18,7 +18,6 @@ class WeeklyVaultTest {
             every { api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>()() }
             every { api.useColor<Any?>(any()) } answers { firstArg<() -> Any?>()() }
             val reader = mockk<WeeklyVaultReader>(relaxed = true)
-            // OCR can be blank or report a different difficulty; neither name nor AP vetoes yellow.
             val panel = VaultPanel(WeeklyVaultAnchor(Location(2194, 700)), VaultColor(43.5, 0.99), null, emptyList(), null, true)
             val later = panel.copy(anchor = WeeklyVaultAnchor(Location(2194, 1000)), name = "中級", ap = 40)
             every { reader.read() } returns listOf(panel, later)
@@ -28,7 +27,6 @@ class WeeklyVaultTest {
             every { driver.screen() } returns RouteScreen.List
             every { driver.dailyList() } returns true
             val quest = item(1002).quest
-            // The daily list opens at its top; the vault scan accepts nothing before it knows that.
             mockkObject(ListScrollbar)
             every { ListScrollbar.read(any<IFgoAutomataApi>(), any(), any()) } returns ListScrollbar.State(top = true, bottom = false)
             try {
@@ -100,11 +98,10 @@ class WeeklyVaultTest {
     }
 
     @Test fun `the panel is closed when the top-left button is not its close button and no emblem is shown`() {
-        // MuMu 21:9 abort frame (issue #836): the map's top-left button reads 돌아가기, so the screen is Unknown.
+        // #836
         assertEquals(RouteScreen.Unknown, WeeklyRouteScreens.classify(0.586, 0.372, 0.580))
         assertTrue(WeeklyRouteScreens.panelClosed(RouteScreen.Unknown, 0))
         assertTrue(WeeklyRouteScreens.panelClosed(RouteScreen.Map, 0))
-        // The close button, or an emblem, is a panel (or a chapter list): never closed.
         assertFalse(WeeklyRouteScreens.panelClosed(RouteScreen.List, 0))
         assertFalse(WeeklyRouteScreens.panelClosed(RouteScreen.Unknown, 1))
         assertFalse(WeeklyRouteScreens.panelClosed(RouteScreen.Map, 2))
@@ -120,7 +117,6 @@ class WeeklyVaultTest {
 
     @Test fun `the re-tap decision reads one frame, and judges the map evidence on the screen of that frame`() {
         var frames = 0
-        // A panel that opens after the first look would give Map first and List second; one frame never sees the second.
         val sequence = listOf(RouteScreen.Map, RouteScreen.List)
         val judged = mutableListOf<RouteScreen>()
         val decision = Retap.decideInFrame({ sequence[frames++] }) { screen -> judged += screen; screen == RouteScreen.Map }
@@ -149,7 +145,6 @@ class WeeklyVaultTest {
         assertEquals(1, closed)
         assertEquals(null, MapZoom.reading(1.0, panelOpened = true))
         assertEquals(0.5, MapZoom.reading(0.5, panelOpened = false))
-        // Two readings at the minimum confirm the zoom only when neither is the frame of an opened panel.
         assertFalse(MapZoom.confirmed(listOf(0.5, MapZoom.reading(1.0, panelOpened = true))))
         assertTrue(MapZoom.confirmed(listOf(0.5, 1.0, 1.0)))
     }
@@ -157,16 +152,12 @@ class WeeklyVaultTest {
     @Test fun `the map is asked for again only after a panel was closed, and the panel is closed only when there was no map evidence`() {
         var closes = 0
         var onMap = false
-        // Evidence at once: nothing is closed.
         assertTrue(WeeklyLatePanel.mapOrClosePanel({ true }) { closes++; true })
         assertEquals(0, closes)
-        // No evidence, a panel closed, evidence after it.
         assertTrue(WeeklyLatePanel.mapOrClosePanel({ onMap }) { closes++; onMap = true; true })
         assertEquals(1, closes)
-        // No evidence and no panel to close: no second ask is answered by luck.
         onMap = false
         assertFalse(WeeklyLatePanel.mapOrClosePanel({ onMap }) { closes++; false })
-        // A panel closed but still no evidence (another screen under it): not the map.
         assertFalse(WeeklyLatePanel.mapOrClosePanel({ false }) { closes++; true })
         assertEquals(3, closes)
     }
@@ -187,7 +178,6 @@ class WeeklyVaultTest {
         assertTrue(MapLocalizer.sameView(fit(2.0, 2.0)))
         assertFalse(MapLocalizer.sameView(fit(0.0, 3.0)))
         assertFalse(MapLocalizer.sameView(fit(-2.5, 0.0)))
-        // Another screen gives no fit at all (19 of 2,900 correspondences, none near the identity, on the real list frame).
         assertFalse(MapLocalizer.sameView(null))
         assertNull(MapLocalizer.fit(List(17) { io.github.lib_automata.ImageFeatureMatch(it * 40.0, it * 10.0, it * 40.0, it * 10.0) }))
     }

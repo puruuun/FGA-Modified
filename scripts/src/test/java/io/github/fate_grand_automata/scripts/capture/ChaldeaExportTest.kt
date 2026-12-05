@@ -3,7 +3,6 @@ package io.github.fate_grand_automata.scripts.capture
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
-/** Entirely synthetic: no captured account or login data. */
 class ChaldeaExportTest {
     private fun obj(body: String) = Json.parseToJsonElement(body).jsonObject
 

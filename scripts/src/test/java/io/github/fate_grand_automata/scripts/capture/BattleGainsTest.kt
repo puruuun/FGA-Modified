@@ -72,7 +72,6 @@ class BattleGainsTest {
         assertTrue(result.bond.isEmpty())
     }
 
-    // Synthetic ids only. Servants 10 and 20 are own, 30 is a support, 40 is an NPC follower.
     private fun deckResult(old: String, new: String, deck: String = DECK) = parse(
         """{"myDeck":{"svts":$deck},"oldUserSvtCollection":$old}""", """{"userSvtCollection":$new}""")
 

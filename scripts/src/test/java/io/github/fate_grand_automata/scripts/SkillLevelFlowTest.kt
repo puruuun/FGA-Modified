@@ -19,35 +19,26 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** A game that levels up one level per confirmed enhancement; every knob models one way the real screen can misbehave. */
 private class FakePanel(
     val levels: MutableList<Int>,
     private val locked: Set<Int> = emptySet(),
     private val iconLockVisible: Set<Int> = emptySet(),
     private val unlockLabel: Set<Int> = emptySet(),
     private val maxLabel: Boolean = false,
-    /** Whether the game takes a confirmed enhancement. False models a swallowed tap. */
     private val confirmWorks: Boolean = true,
     private val dialogOpens: Boolean = true,
     private val enhanceTitle: Boolean = true,
     private val skipReturns: Boolean = true,
     private val skipConnectionFailed: Boolean = false,
     private val skipRetries: Int = 0,
-    /** The game keeps the last tapped slot selected, so the glow read confirms it on later passes. */
     private val keepsSelection: Boolean = false,
-    /** The game deselects the servant once every skill is 10. */
     private val skipDeselectsAtTen: Boolean = false,
     private val cancelCloses: Boolean = true,
-    /** The notice of a temporarily joined servant comes before the enhancement dialog. */
     private val notice: Boolean = false,
-    /** The notice's execute button matches. */
     private val executeMatches: Boolean = true,
-    /** Tapping execute shows nothing (no dialog). */
     private val executeOpensNothing: Boolean = false,
-    /** Execute taps needed before the notice gives way to the enhancement dialog. */
     private val noticeTaps: Int = 1,
     private val panelRead: (trueLevel: Int) -> Int? = { null },
-    /** The real panel reader; when set, [readPanelLevel] gives its level and keeps its evidence, as [SkillLevelDevice] does. */
     private val panelEvidence: (() -> PanelLevelEvidence)? = null,
     private val read: (trueLevel: Int) -> SkillLevelReading = { SkillLevelReading(it, it + 1) }
 ) : SkillLevelPanel {
@@ -147,7 +138,6 @@ class SkillLevelFlowTest {
         val panel = FakePanel(mutableListOf(3), notice = true)
         val result = SkillLevelFlow(panel, logs::add).runAll(listOf(4)).single()
         assertEquals(SlotResult(0, 4, 3, 4, SlotStop.Reached, SkillLevelStep.Ocr), result)
-        // Two Enhance presses (3 -> 4, then the dialog at the target): one execute tap each, one confirm.
         assertEquals(2, panel.executes)
         assertEquals(1, panel.confirms)
         assertEquals(1, panel.cancels)
@@ -177,7 +167,6 @@ class SkillLevelFlowTest {
         val panel = FakePanel(mutableListOf(3), notice = true, noticeTaps = 2)
         val result = SkillLevelFlow(panel).runSlot(0, 4)
         assertEquals(SlotStop.Reached, result.stop)
-        // Two Enhance presses (3 -> 4, then the dialog at the target), two execute taps each.
         assertEquals(4, panel.executes)
         assertEquals(1, panel.confirms)
         assertEquals(4, panel.levels[0])
@@ -368,7 +357,6 @@ class SkillLevelFlowTest {
     }
 
     @Test fun `wide KR append capture with four locks only enhances slot two`() {
-        // Capture 33: slots 1, 3, 4, 5 locked; slot 2 is Lv.6/10. Requesting all slots must never unlock one.
         val locks = setOf(0, 2, 3, 4)
         val panel = FakePanel(mutableListOf(0, 6, 0, 0, 0), locked = locks, iconLockVisible = locks)
         val results = run(panel, 7, 7, 7, 7, 7)
@@ -729,7 +717,7 @@ class SkillLevelFlowTest {
         assertTrue(logs.any { it == "slot=1 step=skip return=true retries=1" }, logs.toString())
     }
 
-    // ---- #504: the slot tap is skipped on later passes only while the slot reads selected ----
+    // #504
 
     @Test fun `a slot leveled several times is tapped once when it stays selected`() {
         val logs = mutableListOf<String>()
@@ -798,7 +786,6 @@ class SkillLevelFlowTest {
         assertEquals(1, panel.confirms)
     }
 
-    /** The real readers with an engine that answers what the Rust engine can, behind the flow's panel fake. */
     private fun enginePanel(engine: FakeSkillEngine, levels: MutableList<Int> = mutableListOf(3)): FakePanel {
         val f = SkillReaderFixture()
         val digits = SkillLevelDigits(f.api, f.loc, engine)

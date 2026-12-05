@@ -21,7 +21,6 @@ fun main(args: Array<String>) {
     }
 }
 
-/** Worst-case style synthetic week (many overlapping enemy-count missions) to check solver headroom. */
 object WeeklyRouteStress {
     @JvmStatic fun main(args: Array<String>) {
         val data = AtlasRouteRepository(File(args[0])).load("JP")

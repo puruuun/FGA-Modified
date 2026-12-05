@@ -8,7 +8,7 @@ import io.mockk.*
 import kotlin.math.abs
 import kotlin.test.*
 
-/** The locate flow of issue #111 with a constant finger-to-map gain: when it taps early, when it keeps moving, when it gives up. */
+// #111
 class WeeklyMapEarlyTapTest {
     private class Frame(val origin: Double, delegate: Pattern) : Pattern by delegate {
         override val width = 1000
@@ -23,7 +23,6 @@ class WeeklyMapEarlyTapTest {
         }
     }
 
-    /** The map starts at [start] (the flow pushes it to an end first); every drag moves it by [gain] of the request. */
     private class Fixture(
         val width: Int = 1280,
         val mapHeight: Int = 1800,
@@ -43,7 +42,6 @@ class WeeklyMapEarlyTapTest {
         private val quest = RouteQuest(96, 100, 0, "chapter", "spot", "quest", 3, "free", "repeatLast",
             spotX = spotX, spotY = spotY)
 
-        /** Measured steps: the drags that follow the push to the end. */
         val steps get() = logs.count { it.startsWith("step quest=") && it.contains("drag=") }
 
         init {
@@ -63,7 +61,6 @@ class WeeklyMapEarlyTapTest {
                 diagnostics, mockk(relaxed = true))
         }
 
-        // Keep the locator private: the fixture supplies the measurements, while the production loop decides when to stop.
         @Suppress("UNCHECKED_CAST")
         fun locate(centre: Boolean = false, edgeFirst: Boolean = true): Pair<Location?, String> =
             WeeklyRouteDriver::class.java.getDeclaredMethod("locateSpot", RouteQuest::class.java, WarMap::class.java,
@@ -71,7 +68,6 @@ class WeeklyMapEarlyTapTest {
                 Boolean::class.javaPrimitiveType).apply { isAccessible = true }
                 .invoke(driver, quest, map, width, 720, centre, edgeFirst) as Pair<Location?, String>
 
-        /** The tap is the one MapView resolves at the true origin (the gain is constant and the measurements exact). */
         fun assertTap(result: Pair<Location?, String>, reason: String): String {
             assertEquals("ok", result.second)
             val point = assertNotNull(result.first)
@@ -90,7 +86,6 @@ class WeeklyMapEarlyTapTest {
     }
 
     @Test fun `a middle spot starts from the nearer end and moves in measured steps`() {
-        // Map 1920x3000 at 1280: scale 0.667, range 1280. Spot row 1700 is off the screen at both ends and nearer the bottom end.
         val f = Fixture(mapHeight = 3000, spotY = 1700.0, start = -600.0)
         f.assertTap(f.locate(), "early")
         assertTrue(f.logs.single { it.startsWith("edge quest=") }.contains("edge=Bottom"))
@@ -99,7 +94,6 @@ class WeeklyMapEarlyTapTest {
 
     @Test fun `centre retry keeps moving until its original target converges`() {
         val f = Fixture(mapHeight = 3000, spotY = 1700.0)
-        // The target is planned from the end the flow starts at (the bottom one for this spot).
         val target = assertNotNull(MapView.planOrigin(f.x, f.spotY * f.scale,
             (f.spotY - MapView.ICON_OFFSET_MAP) * f.scale, -f.range, f.range, f.width, 720, centre = true)).target
         f.assertTap(f.locate(centre = true), "converged")
@@ -108,7 +102,6 @@ class WeeklyMapEarlyTapTest {
     }
 
     @Test fun `clear tap inside the top edge margin keeps moving only while the edge-first rule asks for it`() {
-        // At the top end the icon of this spot is clear but less than 60 px from the top and the map cannot move further.
         val f = Fixture(spotY = 90.0, start = -400.0)
         f.assertTap(f.locate(), "converged")
         assertEquals(0, f.steps)

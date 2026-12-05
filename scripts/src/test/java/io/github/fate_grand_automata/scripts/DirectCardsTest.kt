@@ -255,7 +255,6 @@ class DirectCardsTest {
         for ((code, wanted) in expected) {
             assertThat(DirectCardSequence.parse(code).resolve(cards)).isEqualTo(wanted)
         }
-        // A scarce repeated color is reserved for the earlier slot, even with reverse priority.
         assertThat(DirectCardSequence.parse("?aaa").resolve(cards) { it.reversed() })
             .isEqualTo(listOf(CommandCard.Face.A, CommandCard.Face.E, CommandCard.Face.D))
     }
@@ -360,7 +359,6 @@ class DirectCardsTest {
     @Test
     fun `unselected slots at front middle and back are filled by priority after fixed slots`() {
         val cards = hand()
-        // b reserves C (Normal beats Resist A); p takes the first remaining card by priority.
         assertThat(DirectCardSequence.parse("?pb4").resolve(cards, byIndex))
             .isEqualTo(faces(CommandCard.Face.A, CommandCard.Face.C, CommandCard.NP.A))
         assertThat(DirectCardSequence.parse("?bp4").resolve(cards, byIndex))
@@ -377,7 +375,6 @@ class DirectCardsTest {
 
     @Test
     fun `colour reservation beats an earlier unselected slot and cards are never picked twice`() {
-        // Only one Arts card (A) is in the hand, so slot 2 must get it even though slot 1 is unselected.
         assertThat(DirectCardSequence.parse("?pa4").resolve(artsAndQuicks(), byIndex))
             .isEqualTo(faces(CommandCard.Face.B, CommandCard.Face.A, CommandCard.NP.A))
         for (code in listOf("?ppp", "?pap", "?qpp", "?pp4", "?pqa")) {
@@ -389,7 +386,6 @@ class DirectCardsTest {
     @Test
     fun `colour shortage and unselected slots share one priority sort in slot order`() {
         val noQuick = hand().map { if (it.type == CardTypeEnum.Quick) it.copy(type = CardTypeEnum.Arts) else it }
-        // slot 1 (q) is missing and slot 2 is unselected: they take priority 1 and 2 in slot order.
         assertThat(DirectCardSequence.parse("?qp4").resolve(noQuick, byIndex))
             .isEqualTo(faces(CommandCard.Face.A, CommandCard.Face.B, CommandCard.NP.A))
         assertThat(DirectCardSequence.parse("?qp4").resolve(noQuick) { r -> r.sortedByDescending { it.card.index } })

@@ -5,7 +5,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.*
 
-/** Synthetic bodies only: made-up ids, names and codes. */
 class FriendRosterTest {
     @Test fun grandFlagAcceptsPositiveNumbersAndDefaultsToFalse() {
         for ((extra, expected) in listOf(
@@ -75,7 +74,6 @@ class FriendRosterTest {
         assertEquals("111222333", friend.friendCode)
         assertEquals(listOf(101L, 102L, 103L), friend.mainDeckIds)
         assertEquals(listOf(201L, 202L, 203L), friend.eventDeckIds)
-        // svtId 0 is dropped; the main and event slots stay.
         assertEquals(listOf(500L, 600L), friend.slots.map { it.svtId })
         assertEquals(listOf(10, 9, 8), friend.slots.first().skills)
         assertEquals(5, friend.slots.first().np)
@@ -101,7 +99,6 @@ class FriendRosterTest {
 
     @Test fun lastLoginIsMaximumOverMainAndEventAndIgnoresZero() {
         val roster = FriendRoster.fromFriendTop(twoFriends)!!
-        // The empty slot (svtId 0) carries the newest time and still counts as a sign of activity.
         assertEquals(4000, roster.friends.getValue("11").lastLogin)
         assertEquals(900, roster.friends.getValue("12").lastLogin)
         val zero = FriendRoster.fromFriendTop(top(listOf(friendRow("13", "1", listOf(slot(101, 1, 500, 0)), listOf(slot(201, 1, 500, 0))))))!!
@@ -123,7 +120,6 @@ class FriendRosterTest {
     private fun followers(vararg infos: String) =
         obj("""{"cache":{"updated":{"userFollower":[{"followerInfo":[${infos.joinToString(",")}]}]}}}""")
 
-    /** The real shape: a followerInfo is a user whose slots sit in nested leader hashes. No friendCode. */
     private fun info(type: Int, id: String, main: List<String>, event: List<String> = emptyList(), name: String = "Friend $id",
         lv: Int = 120, mainIds: String = "[101,102,103]", eventIds: String = "[201,202,203]") =
         """{"type":$type,"userId":"$id","userName":"$name","userLv":$lv,"message":"PRIVATE-MESSAGE",
@@ -142,7 +138,6 @@ class FriendRosterTest {
         assertEquals("Renamed", old.name)
         assertEquals(121, old.lv)
         assertEquals(4500, old.lastLogin)
-        // The listed main decks are replaced; the stored event slot stays because the event hash was empty.
         assertEquals(setOf(501L, 600L), old.slots.map { it.svtId }.toSet())
         val added = merged.friends.getValue("99")
         assertNull(added.friendCode)
@@ -160,12 +155,10 @@ class FriendRosterTest {
     }
 
     @Test fun followerUpdateChangesASlotAndRemovesAMissingOneOfTheSameMainDeck() {
-        // Friend 11 stores deck 101 with class 1 (svt 500) and class 3 (svt 510); the new list only has class 1 changed.
         val roster = FriendRoster.fromFriendTop(top(listOf(friendRow("11", "111222333",
             listOf(slot(101, 1, 500, 1000), slot(101, 3, 510, 1000), slot(102, 2, 520, 1000)), listOf(slot(201, 5, 600, 2000))))))!!
         val merged = FriendRoster.mergeFollowers(roster, followers(info(1, "11", listOf(slot(101, 1, 501, 5000, ce = 9000, limit = 4)))))
         val friend = merged.friends.getValue("11")
-        // Deck 101 now holds only the new servant; the other main deck and the event deck are replaced/kept as listed.
         assertEquals(listOf(501L), friend.slots.filter { it.deckId == 101L }.map { it.svtId })
         assertEquals(4, friend.slots.first { it.svtId == 501L }.ceLimitCount)
         assertEquals(5000, friend.lastLogin)
@@ -188,11 +181,10 @@ class FriendRosterTest {
         ))
         val friend = merged.friends.getValue("11")
         assertEquals(listOf(111L, 112L, 113L), friend.mainDeckIds)
-        assertEquals(listOf(201L, 202L, 203L), friend.eventDeckIds) // an empty list never replaces
-        assertEquals(8000, friend.lastLogin) // the empty slot's time counts too
+        assertEquals(listOf(201L, 202L, 203L), friend.eventDeckIds)
+        assertEquals(8000, friend.lastLogin)
         assertEquals(listOf(121L, 122L, 123L), merged.friends.getValue("99").mainDeckIds)
         assertEquals(listOf(221L, 222L, 223L), merged.friends.getValue("99").eventDeckIds)
-        // Deck 101's old slot is not among the listed decks, so it stays.
         assertTrue(friend.slots.any { it.deckId == 101L && it.svtId == 500L })
     }
 
@@ -214,7 +206,6 @@ class FriendRosterTest {
         assertNull(FriendRoster.update(null, "follower/list", body, 1))
         val roster = FriendRoster.update(null, "friend/top", twoFriends, 1)
         assertSame(roster, FriendRoster.update(roster, "shop/purchase", twoFriends, 2))
-        // An older slot time never moves the last login backwards.
         assertEquals(4000, FriendRoster.update(roster, "battle/result", body, 2)!!.friends.getValue("11").lastLogin)
     }
 
@@ -226,7 +217,6 @@ class FriendRosterTest {
         assertSame(roster, FriendRoster.update(roster, "follower/list", obj("""{"cache":{"updated":{"userFollower":7}}}"""), 9))
         val broken: JsonObject = obj("""{"cache":{"updated":{"otherUserGame":[1,"a",null,{"userId":{"x":1}}]}}}""")
         assertSame(roster, FriendRoster.update(roster, "friend/top", broken, 9))
-        // A genuinely empty friend list is a valid replacement.
         assertTrue(FriendRoster.update(roster, "friend/top", top(emptyList()), 9)!!.friends.isEmpty())
     }
 

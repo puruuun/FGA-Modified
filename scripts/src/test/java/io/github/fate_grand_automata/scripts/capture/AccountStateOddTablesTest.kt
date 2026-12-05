@@ -5,7 +5,7 @@ import java.io.ByteArrayInputStream
 import java.io.InputStream
 import kotlin.test.*
 
-/** Issue #747: a login body with a value of the wrong type is applied by the streaming reader as [AccountState.reduce] applies it. */
+// #747
 class AccountStateOddTablesTest {
     private val login = "https://x/login/top"
     private val ok = """"response":[{"nid":"login","resCode":"00"}]"""
@@ -22,7 +22,6 @@ class AccountStateOddTablesTest {
             assertEquals(expected?.toJson(), read.reducer(before, 9)?.toJson(), label)
             assertEquals(AccountRouting.userId(login, Json.parseToJsonElement(text).jsonObject, "cur"),
                 AccountRouting.userId(login, read.routing, "cur"), label)
-            // The same bytes one at a time must give the same result: the guard keeps state across reads.
             val slow = AccountState.readLogin(object : InputStream() {
                 private val bytes = ByteArrayInputStream(text.toByteArray())
                 override fun read() = bytes.read()
@@ -84,7 +83,6 @@ class AccountStateOddTablesTest {
     }
 
     @Test fun theGuardDoesNotTouchNamesDeeperInTheRows() {
-        // A row field called "cache" or "otherUserGame" is data.
         assertSame("""{$ok,"cache":{"replaced":{"userGame":[{"userId":"7","cache":"s","otherUserGame":5,"replaced":"t"}],"q":[{"cache":"x"}]}}}""")
         assertSame("""{$ok,"cache":{"replaced":{"userGame":[$game],"q":[{"id":1}]},"updated":{"q":[{"id":2,"cache":{"replaced":"s"}}]}}}""")
         assertSame("""{$ok , "cache" : { "replaced" : { "userGame" : [ $game ] , "otherUserGame" : "s" } } }""")
@@ -95,7 +93,6 @@ class AccountStateOddTablesTest {
     private fun guarded(text: String) = LoginShapeGuard(text.byteInputStream()).use { String(it.readBytes(), Charsets.UTF_8) }
 
     @Test fun aKeyWrittenWithEscapesIsNeverRenamedByTheGuard() {
-        // Names that only look like a known name until their escape is skipped: the guard must not rename them.
         val lookalikes = listOf(
             """{$ok,"c\"ache":"s"}""",
             """{$ok,"cache":{"re\"placed":"s"}}""",
@@ -106,8 +103,6 @@ class AccountStateOddTablesTest {
             assertEquals(text, guarded(text), text)
             assertSame(text)
         }
-        // A known name spelled with a \u escape is not recognised by the guard either. Known and accepted difference:
-        // with a wrong value type reduce ignores it and the stream decoder unescapes the name and then throws.
         val u = "\\u"
         val spelled = listOf(
             """{$ok,"cac${u}0068e":"s"}""",
@@ -120,7 +115,6 @@ class AccountStateOddTablesTest {
             AccountState.reduce(null, login, Json.parseToJsonElement(text).jsonObject, 9)
             assertFailsWith<Exception>(text) { AccountState.readLogin(text.byteInputStream(), login) }
         }
-        // With the right value type the escaped spelling is read like the plain one.
         for (text in listOf(
             """{$ok,"cac${u}0068e":{"replaced":{"userGame":[$game]}}}""",
             """{$ok,"cache":{"replac${u}0065d":{"userGame":[$game]}}}""",

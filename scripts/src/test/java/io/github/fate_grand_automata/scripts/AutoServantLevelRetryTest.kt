@@ -37,7 +37,6 @@ class AutoServantLevelRetryTest {
         val banner = Region(900, 900, 10, 10)
         val returnToLevel = Region(1000, 1000, 10, 10)
 
-        /** Taps on the enhancement button while [Screen.Servant] or [Screen.Ascension] was shown. */
         var retryTaps = 0
         val confirmationMaps = mutableListOf<Map<Pattern, Region>>()
         private var frames = 0

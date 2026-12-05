@@ -40,7 +40,7 @@ class CardWaitingTest {
         val state = BattleState()
         state.nextStage()
         state.nextStage()
-        state.nextStage() // actual wave 3, shifted command wave 1
+        state.nextStage()
         state.commandPosition = CommandPosition(0, 0)
         val caster = mockk<Caster>(relaxed = true)
         every { caster.canSpam(SpamEnum.Spam) } returns true

@@ -14,7 +14,7 @@ class AccountRoutingTest {
 
     @Test fun friendOwnerNeedsExactlyOneCommonIdAndAtLeastTwoRows() {
         assertNull(owner("""[{"userId":7001,"friendId":11},{"userId":7002,"friendId":12}]"""))
-        assertNull(owner("""[{"userId":7001,"friendId":11}]""")) // two possible ids
+        assertNull(owner("""[{"userId":7001,"friendId":11}]"""))
         assertNull(owner("[]"))
         assertNull(owner("""[{"userId":7001,"friendId":11},{"userId":11,"friendId":7001}]"""))
         assertNull(owner("""[{"userId":7001,"friendId":11},null]"""))

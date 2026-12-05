@@ -26,12 +26,7 @@ import kotlin.test.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 
-/**
- * [SupportNpLevelReader.scan], the reader seam of the owner's NP level scan: the same finder, suffix
- * cut and engine read as [SupportNpLevelReader.read]. The level is the engine's alone (issue #811 step 3a); unlike the selection's
- * read the scan goes on when the engine cannot read. The fake engine answers only what the Rust
- * engine can answer.
- */
+// #811
 class SupportNpLevelScanReadTest {
     private class FakeEngine(answers: List<EngineNpLevel> = emptyList(), private var why: String? = null) : SupportNpLevelEngine {
         private val queue = ArrayDeque(answers)
@@ -72,7 +67,6 @@ class SupportNpLevelScanReadTest {
         fun engineError() = EngineNpLevel.unknown(EngineNpUnknownReason.EngineError, "panic: boom")
     }
 
-    /** The KR fast-path setup of SupportNpLevelEngineFirstTest: one white "Lv." at full size, suffix 52x28. */
     private class Fixture(
         val engine: SupportNpLevelEngine = NoSupportNpLevelEngine,
         fast: Boolean = true,
@@ -199,7 +193,6 @@ class SupportNpLevelScanReadTest {
         val answeredBy = Regex("\"answeredBy\":\"([a-z]+)\"")
         for (make in scenarios) {
             val scanned = make(null).let { it.reader.scan(it.bounds) }
-            // The selection's own read: its diagnostics record names who answered.
             val recorder = Recorder()
             val selected = make(recorder).let { it.reader.read(it.bounds) }
             assertThat(scanned.level).isEqualTo(selected)

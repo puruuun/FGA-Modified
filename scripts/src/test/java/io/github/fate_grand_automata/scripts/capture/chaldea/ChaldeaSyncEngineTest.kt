@@ -6,7 +6,6 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.*
 
-/** Runs the write sequence against a real temp folder. Entirely synthetic data. */
 class ChaldeaSyncEngineTest {
     private lateinit var dir: File
 
@@ -152,7 +151,6 @@ class ChaldeaSyncEngineTest {
 
     @Test fun failedRestoreIsReported() {
         put("userdata.json", fileText()); put("userdata.json.bak", fileText())
-        // The bak write fails and so does every later write to userdata.json (the restore).
         val flaky = Flaky(JavaChaldeaFileAccess(dir), failWrite = { n, nth ->
             (n == "userdata.json.bak" && nth == 1) || (n == "userdata.json" && nth >= 2)
         })
@@ -169,7 +167,7 @@ class ChaldeaSyncEngineTest {
         assertEquals(ChaldeaSyncCode.VerifyFailed, r.cause)
         assertEquals(orig, String(get("userdata.json")))
         assertEquals(orig, String(get("userdata.json.bak")))
-        assertEquals(listOf("userdata.json", "userdata.json"), flaky.writes) // bak never touched
+        assertEquals(listOf("userdata.json", "userdata.json"), flaky.writes)
     }
 
     @Test fun truncatedJsonWithValidBakUsesBakAndWritesBoth() {
@@ -280,8 +278,6 @@ class ChaldeaSyncEngineTest {
         assertTrue(heldDuringWrite)
         assertFalse(e.lock.isLocked)
     }
-
-    // ---- wire formats and the backup pipe ----
 
     @Test fun resultJsonRoundTripsAndBadTextBecomesServiceError() {
         val r = ChaldeaSyncResult(

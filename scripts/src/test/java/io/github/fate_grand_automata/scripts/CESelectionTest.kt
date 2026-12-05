@@ -119,7 +119,6 @@ class CESelectionTest {
         assertTrue(f.check())
         f.mlb = false
         assertFalse(f.check())
-        // Plain find: no similarity argument, so the support fine-tune offset never reaches the Grand CE slots
         verify { with(f.api) { any<Region>().find(f.first, null) } }
         verify { with(f.api) { any<Region>().find(f.third, null) } }
     }
@@ -132,7 +131,6 @@ class CESelectionTest {
         verify(exactly = 0) { with(f.api) { any<Region>().find(f.default, any()) } }
         verify(exactly = 0) { with(f.api) { any<Region>().getPattern(any()) } }
         verify(exactly = 0) { f.messages.log(any()) }
-        // A selected effect with diagnostics off does no extra scoring either
         f.effect = BondCEEffectEnum.NP
         assertTrue(f.check())
         verify(exactly = 0) { with(f.api) { any<Region>().getPattern(any()) } }
@@ -150,7 +148,6 @@ class CESelectionTest {
         every { crop.findMatches(any(), 0.01) } answers {
             sequence {
                 openScans++
-                // Log-only scores deliberately disagree with the find result used for the decision
                 try { yield(Match(Region(0, 0, 10, 10), if (firstArg<Pattern>() == f.np) 0.30 else 0.95)) } finally { openScans-- }
             }
         }
@@ -173,7 +170,6 @@ class CESelectionTest {
         assertTrue(f.check())
         f.effect = BondCEEffectEnum.Default
         assertTrue(f.check())
-        // A missing CE still fails, so only the leftover options stopped mattering
         f.ceScore = 0.79
         assertFalse(f.check())
     }
@@ -195,11 +191,10 @@ class CESelectionTest {
     @Test fun `Grand support with Grand Servant off treats bond effect as Ignore and one slot as enough`() {
         val f = Fixture()
         f.grandServant = false
-        f.effect = BondCEEffectEnum.Default // would fail: only the NP icon scores high
+        f.effect = BondCEEffectEnum.Default
         f.requireBoth = true
         assertTrue(f.check())
         verify(exactly = 0) { with(f.api) { any<Region>().getPattern(any()) } }
-        // requireBoth is off too: with only the reward slot found, the check still passes
         every { with(f.api) { any<Region>().find(f.first, any()) } } returns null
         assertTrue(f.check())
     }

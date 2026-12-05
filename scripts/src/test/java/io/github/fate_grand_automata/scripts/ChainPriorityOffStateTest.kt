@@ -38,11 +38,7 @@ import java.io.File
 import kotlin.random.Random
 import kotlin.test.Test
 
-/**
- * Issue #654: with Chain Priority off, the cards clicked must stay what the code before the feature clicked.
- * The fixture was recorded from `origin/main` before any production change (set FGA_RECORD_CHAIN654=1 to
- * re-record, which is only correct on that code).
- */
+// #654
 class ChainPriorityOffStateTest {
     private val fixturePath = "src/test/resources/chain654/off-state-card-choices.txt"
     private val EXTRA_FIXTURE = "src/test/resources/chain654/off-state-card-choices-extra.txt"
@@ -110,7 +106,6 @@ class ChainPriorityOffStateTest {
         }
     }
 
-    /** Shared by every clicker: mocks are slow to create and keep their calls, so there is one of each. */
     private object Mocks {
         val taps = mutableListOf<CommandCard>()
         var spam = false
@@ -121,7 +116,6 @@ class ChainPriorityOffStateTest {
             every { caster.canSpam(any()) } answers { spam && firstArg<SpamEnum>() == SpamEnum.Spam }
         }
 
-        // Strict: the off state may ask the tracker only for the deployed servants, as before.
         val tracker = mockk<ServantTracker>().also { tracker ->
             every { tracker.deployed } returns mapOf(
                 FieldSlot.A to TeamSlot.A, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.C
@@ -193,7 +187,6 @@ class ChainPriorityOffStateTest {
     private fun NPUsage.label() =
         nps.joinToString("") { "${it.autoSkillCode}" } + "/" + cardsBeforeNP + (directCards?.let { "/$it" } ?: "")
 
-    /** [chain] is the stored Chain Priority switch of every entry; [chainShown] the feature's availability. */
     private fun record(chainShown: Boolean = ChainPriorityAvailability.SHOWN, chain: List<Boolean> = emptyList()): List<String> {
         val random = Random(654)
         val lines = mutableListOf<String>()
@@ -204,7 +197,6 @@ class ChainPriorityOffStateTest {
         )
         val braves = listOf(BraveChainEnum.None, BraveChainEnum.WithNP, BraveChainEnum.Avoid)
 
-        // Wave entries of the primary profile, with and without NP Spam.
         for (styles in styleSets) for (servantPriority in listOf(false, true)) for (brave in braves)
             for (rearrange in listOf(false, true)) for (spam in listOf(false, true)) {
                 val clicker = Clicker(
@@ -220,7 +212,6 @@ class ChainPriorityOffStateTest {
                 }
             }
 
-        // Turn entries, and the second and third card-count profiles.
         for (brave in braves) for (rearrange in listOf(false, true)) {
             val primary = profile(listOf(CardPriorityStyle.Affinity), false, brave, rearrange, CardPrioritySplit.Turn, chain = chain)
             val secondary = profile(listOf(CardPriorityStyle.Servant, CardPriorityStyle.Affinity), true, brave, !rearrange, rotate = 1, chain = chain)
@@ -237,7 +228,6 @@ class ChainPriorityOffStateTest {
             }
         }
 
-        // Direct cards, strict and with the priority fallback.
         val directCodes = listOf("baq", "b4a", "?b4a", "4ab", "?qq5", "?aaa", "?456", "ab6", "?b5b")
         for (styles in styleSets) for (servantPriority in listOf(false, true)) for (brave in braves) {
             val clicker = Clicker(configOf(profile(styles, servantPriority, brave, true, chain = chain), spam = true), null, true, chainShown)
@@ -254,10 +244,6 @@ class ChainPriorityOffStateTest {
         return lines
     }
 
-    /**
-     * Stored Brave Chains [storedAlways] (Always on this branch; recorded on main with None, which is how main reads a
-     * stored Always) and direct cards with unselected `p` places.
-     */
     private fun recordExtra(storedAlways: BraveChainEnum): List<String> {
         val random = Random(2654)
         val lines = mutableListOf<String>()

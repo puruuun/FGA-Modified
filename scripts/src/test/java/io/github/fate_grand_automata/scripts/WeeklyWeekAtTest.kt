@@ -5,12 +5,10 @@ import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.*
 
-/** `weekAt` is what the account dashboard uses to name the weekly set an account's mission rows belong to. */
 class WeeklyWeekAtTest {
     private fun set(id: Int, start: Long, end: Long, vararg missions: Int, type: String = "weekly") =
         """{"id":$id,"startedAt":$start,"endedAt":$end,"missions":[${missions.joinToString(",") { """{"id":$it,"name":"m$it","type":"$type","conds":[]}""" }}]}"""
 
-    // Every folder is removed after the test, also when an assertion fails halfway.
     private val made = mutableListOf<File>()
     private fun dir() = createTempDirectory("week-at").toFile().also(made::add)
     @AfterTest fun removeFolders() { made.forEach { it.deleteRecursively() }; made.clear() }
@@ -67,14 +65,12 @@ class WeeklyWeekAtTest {
         dir.deleteRecursively()
     }
 
-    // The weekly route and the dashboard may download the same list at the same time.
     @Test fun weekAtUsesItsOwnDownloadFileSoARunningWeeklyLoadStillSucceeds() {
         val dir = dir()
         val dashboard = repo(dir, mutableListOf())
         val route = AtlasRouteRepository(dir, fetch = { path, target ->
             if (path.endsWith("nice_master_mission.json")) {
                 target.writeText(master)
-                // The dashboard looks the week up after the route's download and before the route reads it.
                 dashboard.weekAt("KR", 500, download = true)
             } else error("stop after the missions")
         })
@@ -83,7 +79,6 @@ class WeeklyWeekAtTest {
         dir.deleteRecursively()
     }
 
-    // An account whose snapshot is older than the sets in the master must not download it on every opening.
     @Test fun aFailedOrNonCoveringAttemptIsNotRepeatedForTheSameSnapshotWithinADay() {
         val dir = dir()
         val calls = mutableListOf<String>()
@@ -93,12 +88,10 @@ class WeeklyWeekAtTest {
         assertEquals(1, calls.size)
         assertNull(repo.weekAt("KR", 5000, download = true, now = t0 + 3600))
         assertEquals(1, calls.size)
-        // Another snapshot, and the same one a day later, are tried.
         repo.weekAt("KR", 6000, download = true, now = t0 + 3600)
         assertEquals(2, calls.size)
         repo.weekAt("KR", 5000, download = true, now = t0 + 24 * 3600 + 1)
         assertEquals(3, calls.size)
-        // A server has its own marker.
         repo.weekAt("JP", 5000, download = true, now = t0 + 3600)
         assertEquals(4, calls.size)
         dir.deleteRecursively()
@@ -110,20 +103,17 @@ class WeeklyWeekAtTest {
         assertNull(repo(dir, failing, body = null).weekAt("KR", 500, download = true, now = 100))
         assertNull(repo(dir, failing, body = null).weekAt("KR", 500, download = true, now = 200))
         assertEquals(1, failing.size)
-        // Later it works, and the marker is gone.
         assertEquals(1, repo(dir, mutableListOf()).weekAt("KR", 500, download = true, now = 100 + 25 * 3600)!!.id)
         assertFalse(File(dir, "KR-missions-attempt.json").exists())
         dir.deleteRecursively()
     }
 
-    // The master is large, so a later opening is answered from the small side file.
     @Test fun aLaterOpeningDoesNotParseTheMasterAgain() {
         val dir = dir()
         val repo = repo(dir, mutableListOf())
         assertEquals(listOf(11, 12, 13), repo.weekAt("KR", 500, download = true)!!.missions.map { it.id })
         val master = dir.resolve("KR-missions.json")
         val stamp = master.lastModified()
-        // Unreadable content of the same size and time: only the side file can still answer.
         master.writeText("x".repeat(master.length().toInt()))
         master.setLastModified(stamp)
         val week = repo.weekAt("KR", 700, download = false)!!
@@ -146,7 +136,6 @@ class WeeklyWeekAtTest {
         val repo = repo(dir, mutableListOf())
         repo.weekAt("KR", 500, download = true)
         assertNull(repo.weekAt("KR", 5000, download = false))
-        // Same size and time, but now a set covers 5000: only the remembered miss still answers null.
         val master = dir.resolve("KR-missions.json")
         val stamp = master.lastModified()
         master.writeText(("[" + set(7, 4000, 6000, 71) + "]").padEnd(master.length().toInt()))
@@ -156,7 +145,6 @@ class WeeklyWeekAtTest {
         dir.deleteRecursively()
     }
 
-    // Leaving the dashboard and coming back can start a second pass while the first one is still downloading.
     @Test fun twoOverlappingPassesBothGetTheWeekAndLeaveNoPartFile() {
         val dir = dir()
         val barrier = java.util.concurrent.CyclicBarrier(2)
@@ -164,7 +152,6 @@ class WeeklyWeekAtTest {
         fun repo() = AtlasRouteRepository(dir, fetch = { _, target ->
             fetches.incrementAndGet()
             target.writeText(master)
-            // Without a lock both passes would sit here together, sharing one part file.
             runCatching { barrier.await(500, java.util.concurrent.TimeUnit.MILLISECONDS) }
         })
         val results = java.util.concurrent.ConcurrentLinkedQueue<Int?>()

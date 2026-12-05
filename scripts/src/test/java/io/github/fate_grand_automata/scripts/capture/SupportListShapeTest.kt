@@ -16,7 +16,6 @@ import kotlin.test.assertTrue
 class SupportListShapeTest {
     private fun parse(text: String) = Json.parseToJsonElement(text).jsonObject
 
-    // Fictional values that must never reach the output. Small ones are chosen so that no count or length can equal them.
     private val forbidden = listOf(
         "PRIVATE-USER-ID", "PRIVATE-NAME", "PRIVATE-MESSAGE", "987654321", "PRIVATE-STR", "PRIVATE-KEY-NAME",
         "7654", "7655", "4321", "1700000123", "777", "778", "779", "888", "889", "SECRET-CODE",
@@ -108,7 +107,6 @@ class SupportListShapeTest {
     }
 
     @Test fun slotHistogramsAreSeparatePerHash() {
-        // 3 followers x 27 slots, of which 3 are filled
         assertEquals(mapOf("true" to 78, "false" to 3), values("userSvtLeaderHash", "svtId.isZero"))
         assertEquals(mapOf("true" to 81), values("eventUserSvtLeaderHash", "svtId.isZero"))
         assertEquals(mapOf("false" to 3, "true" to 2), values("userSvtGrandHash", "svtId.isZero"))
@@ -187,7 +185,6 @@ class SupportListShapeTest {
         assertEquals(counts.followersBefore, before["counts"]!!.jsonObject["followerInfo"]!!.jsonPrimitive.int)
         val filled = before["counts"]!!.jsonObject["filledSlots"]!!.jsonObject.values.sumOf { it.jsonPrimitive.int }
         assertEquals(counts.slotsBefore, filled)
-        // The filter built a new tree; the original is untouched and still describes every follower.
         assertEquals(built, before)
         val after = SupportListShape.build(filtered, "KR", 55)!!
         assertTrue(after["counts"]!!.jsonObject["followerInfo"]!!.jsonPrimitive.int < counts.followersBefore)

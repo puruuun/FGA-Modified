@@ -234,7 +234,6 @@ class BattleExecutionTest {
         }
     }
 
-    // The expectations are repeated in CardPriorityShortListsTest (app), which pins the screen to the same table.
     @Test
     fun `brave chains and rearrange cards of a short list repeat the last value and an empty list reads as off`() {
         val none = BraveChainEnum.None
