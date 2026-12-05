@@ -13,12 +13,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * The shared capture corpus (design 0027, C-5, C-9, C1-2a): synthetic responses with the Kotlin parser's output as
- * golden files, which the Rust parser must reproduce byte for byte. [corpusMatchesTheKotlinParser] runs in CI, so a
- * change of the Kotlin parser or of kotlinx that alters any output fails here; the Rust side then follows the new
- * output, or the bump waits (docs/agents/dependencies.md).
- */
 class CaptureCorpusTest {
     private val folder = File(requireNotNull(System.getProperty("fga.captureCorpus")) { "fga.captureCorpus" })
     private val parser = KotlinCaptureParser()

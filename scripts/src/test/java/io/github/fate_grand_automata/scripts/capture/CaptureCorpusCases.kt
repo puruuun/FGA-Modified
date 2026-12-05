@@ -5,38 +5,25 @@ import java.util.zip.CRC32
 import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
 
-/** One synthetic game response of the shared capture corpus (design 0027, C1-2a). */
 internal class CorpusCase(val name: String, val path: String, val body: ByteArray, val contentEncoding: String?)
 
-/**
- * The one list of the corpus cases. Every body is fictional: written by hand or generated here, never taken from a
- * recording. The Kotlin parser's output for each case is the golden that the Rust parser must reproduce byte for byte
- * (design 0027, C-5, C-9). [CaptureCorpusTest] writes the files from this list and checks them on every CI run.
- *
- * A JSON body that is not about one reader is added on a tree path (`home/top`), on `login/top` and on `friend/top`,
- * with the suffix `-tree`, `-login` and `-friend`.
- */
 internal object CaptureCorpusCases {
     const val TREE = "home/top"
     const val LOGIN = "login/top"
     const val FRIEND = "friend/top"
 
-    /** The largest `n` (arrays nested `n` deep inside the value) that a reader accepts, found by bisection on 2026-12-05. */
     object Nesting {
         const val TREE_KEPT = 396
         const val TREE_SKIPPED = 398
         const val LOGIN_KEPT = 395
 
-        /** The streaming readers only count brackets in a skipped value: still accepted at 20,000, the cap of the bisection. */
         const val STREAM_SKIPPED_PROBED = 1_000
         const val FRIEND_KEPT = 396
     }
 
     val all: List<CorpusCase> by lazy { Builder().also(::build).cases }
 
-    // ---- building blocks ---------------------------------------------------------------------------------------
 
-    /** Strings are written as UTF-8, a ByteArray as it is, an Int as one raw byte. */
     fun b(vararg parts: Any): ByteArray {
         val out = ByteArrayOutputStream()
         for (part in parts) when (part) {
@@ -52,16 +39,13 @@ internal object CaptureCorpusCases {
         ByteArray(list.size) { list[it].toByte() }
     }
 
-    /** The value [lit] in the places each reader keeps (a stored table, a friend row, an updated row). */
     fun kept(lit: ByteArray): ByteArray = b(
         """{"cache":{"replaced":{"userItem":[{"itemId":""", lit, """}],"tblFriend":[{"friendId":""", lit,
         """}]},"updated":{"userItem":[{"itemId":""", lit, """}]}}}""",
     )
 
-    /** The value [lit] under an unknown key, which the streaming readers only skip. */
     fun skipped(lit: ByteArray): ByteArray = b("""{"unk":""", lit, ""","cache":{"updated":{"userItem":[{"itemId":1}]}}}""")
 
-    /** A body that every path reads without trouble, with a login that has its own userGame. */
     const val BASE = """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":"1"}],""" +
         """"userItem":[{"itemId":1}],"tblFriend":[{"friendId":2}]},"updated":{"userItem":[{"itemId":3}]},"serverTime":1800000000}}"""
 
@@ -82,7 +66,6 @@ internal object CaptureCorpusCases {
         return out.toByteArray()
     }
 
-    /** A gzip member written by hand, so that the header does not depend on the JDK. */
     fun gzip(data: ByteArray): ByteArray {
         val crc = CRC32().also { it.update(data) }.value
         return b(hex("1f 8b 08 00 00 00 00 00 00 ff"), rawDeflate(data), le32(crc), le32(data.size.toLong()))
@@ -90,10 +73,8 @@ internal object CaptureCorpusCases {
 
     private fun le32(value: Long) = ByteArray(4) { (value shr (8 * it)).toByte() }
 
-    /** `repeat` copies of `[` around nothing, closed again. */
     fun nest(depth: Int): String = "[".repeat(depth) + "]".repeat(depth)
 
-    // ---- the list ----------------------------------------------------------------------------------------------
 
     private class Builder {
         val cases = ArrayList<CorpusCase>()
@@ -142,7 +123,6 @@ internal object CaptureCorpusCases {
             "underscore" to "1_000", "infinity" to "Infinity", "nan" to "NaN", "e400" to "1e400",
             "true" to "true", "false" to "false", "null" to "null", "int" to "1", "float-exp" to "-1.5e3",
             "float-long" to "0.1000000000000000055511151231257827",
-            // Characters that end a literal, and characters that fail inside one.
             "space" to "a b", "tab" to "a\tb", "quote" to "a\"b", "backslash" to "a\\b", "ctrl" to "a\u0001b",
             "apostrophe" to "a'b", "slash" to "a/b", "hash" to "a#b", "non-ascii" to "a\u00e9b", "colon" to "a:b",
             "lbrace" to "a{b", "lbracket" to "a[b", "comma-pair" to "a,b", "star" to "a*b", "percent" to "a%b",
@@ -152,7 +132,6 @@ internal object CaptureCorpusCases {
             c.tri("lit-$slug-kept", kept(lit))
             if (slug in SKIPPED_LITERALS) c.tri("lit-$slug-skipped", skipped(lit))
         }
-        // The same literal as a key, a table name, and in the other value positions.
         c.tri("lit-key-row", """{"cache":{"updated":{"userItem":[{abc:1}]}}}""")
         c.tri("lit-key-table", """{"cache":{"updated":{abc:[{"itemId":1}]}}}""")
         c.tri("lit-key-top", """{abc:1,"cache":{"updated":{$ROWS}}}""")
@@ -362,7 +341,6 @@ internal object CaptureCorpusCases {
             }
         }
         pair("friend-kept", FRIEND, Nesting.FRIEND_KEPT, ::friendKept)
-        // The same depth with objects and with a mix, on the kept position of each reader.
         fun objects(n: Int) = "{\"a\":".repeat(n) + "1" + "}".repeat(n)
         fun mixed(n: Int) = "[{\"a\":".repeat(n) + "1" + "}]".repeat(n)
         for ((path, ok) in listOf(TREE to Nesting.TREE_KEPT, LOGIN to Nesting.LOGIN_KEPT, FRIEND to Nesting.FRIEND_KEPT)) {
@@ -373,7 +351,6 @@ internal object CaptureCorpusCases {
                 c.add("nest-$reader-mixed-$n", path, """{"cache":{"$array":[${mixed(n)}]}}}""".toByteArray())
             }
         }
-        // Deep and unbalanced.
         c.tri("nest-unclosed-skipped", "{\"unk\":" + "[".repeat(50) + ",\"cache\":{\"updated\":{$ROWS}}}")
         c.tri("nest-extra-close-skipped", "{\"unk\":[1]],\"cache\":{\"updated\":{$ROWS}}}")
     }
@@ -419,7 +396,6 @@ internal object CaptureCorpusCases {
             "c3", "e3-81", "f0-9f-98", "80", "c0-af", "c1-bf", "ed-a0-80", "ed-bf-bf", "ed-9f-bf", "f4-90-80-80",
             "f5-80-80-80", "f8-88-80-80-80", "ff", "fe", "e3-81-41", "f0-9f-41-41", "e0-80-80", "e0-9f-bf", "f0-80-80-80",
             "f0-8f-bf-bf", "c3-c3-a9", "e3-e3-81-82", "80-80", "ed-a0-80-ed-b0-80",
-            // Valid ones as a control.
             "c3-a9", "e3-81-82", "f0-9f-98-80", "f4-8f-bf-bf", "ef-bf-bd",
         )
         for (slug in sequences) {
@@ -499,8 +475,6 @@ internal object CaptureCorpusCases {
         add("deflate-raw-level0", rawDeflate(plain, 0), "deflate")
         add("deflate-raw-level1", rawDeflate(plain, 1), "deflate")
         add("deflate-gzip-body", gzip(plain), "deflate")
-        // A raw stream whose first two bytes pass the zlib header check: a stored block of 29 bytes (0x08 0x1d), where
-        // decode() fails as zlib and retries raw, but decodeStream() commits to zlib.
         add("deflate-raw-looks-like-zlib", rawLookingLikeZlib(plain), "deflate")
         add("deflate-raw-looks-like-zlib-gzip-hdr", b(rawLookingLikeZlib(plain)), "gzip")
         add("deflate-corrupt-block-type", hex("ff ff ff ff ff ff"), "deflate")
@@ -529,7 +503,6 @@ internal object CaptureCorpusCases {
         add("deflate-of-empty", rawDeflate(ByteArray(0)), "deflate")
         add("zlib-of-empty", zlib(ByteArray(0)), "zlib")
         add("deflate-of-whitespace", rawDeflate(" ".toByteArray()), "deflate")
-        // Decoding that ends in a body that is not an object, or in a valid body after a decoded layer.
         add("gzip-of-array", gzip("[1]".toByteArray()), "gzip")
         add("deflate-of-bad-json", rawDeflate("{\"a\":".toByteArray()), "deflate")
         add("deflate-split-utf8", rawDeflate(b("""{"cache":{"updated":{"userItem":[{"itemId":"""", hex("f0 9f 98 80"), """"}]}}}""")), "deflate")
@@ -547,7 +520,6 @@ internal object CaptureCorpusCases {
         )
     }
 
-    /** A JSON body of exactly [size] bytes: an unknown key with a long string, then a small cache. */
     private fun padded(size: Int): ByteArray {
         val head = """{"unk":""""
         val tail = """","cache":{"updated":{"userItem":[{"itemId":1}]}}}"""
@@ -564,7 +536,6 @@ internal object CaptureCorpusCases {
 
     private fun decodedLimit(c: Builder) {
         val max = BodyDecoder.MAX_DECODED
-        // login/top stands for both streaming paths: they share decodeStream and its limit.
         for ((suffix, path) in listOf("tree" to TREE, "login" to LOGIN)) {
             c.add("limit-exact-deflate-$suffix", path, rawDeflate(padded(max)), "deflate")
             c.add("limit-over-deflate-$suffix", path, rawDeflate(padded(max + 1)), "deflate")
@@ -574,7 +545,6 @@ internal object CaptureCorpusCases {
 
     }
 
-    // ---- view table and sections -------------------------------------------------------------------------------
 
     private class Node {
         val children = LinkedHashMap<String, Node>()
@@ -623,7 +593,6 @@ internal object CaptureCorpusCases {
         c.add("view-table-account-prefix-upper", "netmarbleuserdataservice/x", viewBody(CaptureView.TABLE.getValue(CaptureView.DEFAULT)).toByteArray())
         c.add("view-table-empty-path", "", """{"cache":{"updated":{"userGame":[{"userId":"1"}]}}}""".toByteArray())
 
-        // [0] with several elements, and the wrong kind on the way.
         val wrong = listOf(
             "response-number" to """{"response":5,"cache":{"updated":{"userGame":[{"userId":"1"}]}}}""",
             "response-string" to """{"response":"s","cache":{"updated":{"userGame":[{"userId":"1"}]}}}""",
@@ -690,7 +659,6 @@ internal object CaptureCorpusCases {
             for ((slug, value) in listOf("string" to "\"x\"", "object" to "{\"a\":[1]}", "null" to "null", "array" to "[{\"id\":1}]")) {
                 c.tri("sec-$section-table-$slug", """{"cache":{"$section":{"userItem":$value,"userSvt":[{"svtId":2}]}}}""")
             }
-            // Other players' tables.
             for ((slug, value) in listOf("array" to "[{\"userId\":\"9\",\"a\":1}]", "string" to "\"x\"",
                 "object" to "{\"a\":[1]}", "null" to "null")) {
                 c.tri("sec-$section-other-user-game-$slug", """{"cache":{"$section":{"otherUserGame":$value,"userItem":[{"itemId":1}]}}}""")
@@ -803,7 +771,6 @@ internal object CaptureCorpusCases {
         login("unknown-keys-everywhere", """{"a":1,"response":[$ok],"b":[1,{"c":2}],"cache":{"x":1,"replaced":{"userGame":[{"userId":"1"}],"y":[1]},"updated":{$ROWS},"serverTime":5,"z":{}},"d":null}""")
         login("sections-tables-in-every-section", """{"response":[$ok],"cache":{"replaced":{"userGame":[{"userId":"1"}],"userItem":[{"itemId":1}]},"updated":{"userItem":[{"itemId":2}],"userSvt":[{"svtId":3}]},"deleted":{"userItem":[{"itemId":1}]},"serverTime":1800000000}}""")
 
-        // LoginShapeGuard: every wrong kind its KDoc lists, at each level, and the keys it cannot see.
         val kinds = listOf("string" to "\"x\"", "array" to "[1]", "empty-array" to "[]", "number" to "5", "true" to "true", "false" to "false",
             "null" to "null", "empty-string" to "\"\"", "object-ok" to "{}")
         for ((slug, value) in kinds) {

@@ -16,13 +16,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/** Design 0027, C1-1: the parser seam gives the same account state as the code it replaced. Synthetic data only. */
 class CaptureParserTest {
     private val parser = KotlinCaptureParser()
     private fun url(path: String) = "https://${CaptureNames.GAME_HOST}/$path"
     private fun obj(text: String) = Json.parseToJsonElement(text).jsonObject
 
-    /** The game sends raw deflate (docs/qa/capture-c1.md). */
     private fun rawDeflate(text: String): ByteArray {
         val out = ByteArrayOutputStream()
         DeflaterOutputStream(out, Deflater(Deflater.DEFAULT_COMPRESSION, true)).use { it.write(text.toByteArray()) }
@@ -82,7 +80,6 @@ class CaptureParserTest {
         assertNull(loginParsed.sections)
     }
 
-    /** C1-2a: only a login carries the response text; the merge reads it for a login only. */
     @Test fun responseTextIsForLoginOnlyAndTheStateIsUnchanged() {
         val text = """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":"7001"}]},
             "updated":{"userItem":[{"userId":"7001","itemId":1,"num":2}]}}}"""
@@ -98,7 +95,6 @@ class CaptureParserTest {
         assertEquals("""[{"nid":"login","resCode":"00"}]""", loginParsed.responseText)
         assertTrue(loginParsed.replacesAccount)
         assertEquals(reduced(null, "login/top", text)?.toJson(), AccountState.applyParsed(null, url("login/top"), loginParsed, 50)?.toJson())
-        // A non-login parse never gives a login snapshot, even when its body looks like a login.
         assertNull(AccountState.applyParsed(null, url("home/top"), assertNotNull(parser.parse(url("home/top"), text.toByteArray(), null)), 50))
     }
 
@@ -147,7 +143,6 @@ class CaptureParserTest {
         assertEquals(JsonNull, CaptureView.cut("home/top", obj("""{"cache":[]}"""))["cache"])
     }
 
-    /** Decision 3: a change to the list is deliberate. */
     @Test fun viewPathListIsPinned() {
         val own = listOf("userGame", "userItem", "userSvt", "userSvtCollection", "userQuest", "userEquip", "userEvent", "userCommandCode")
         val routing = listOf("replaced", "updated", "deleted").flatMap { s -> own.map { "cache.$s.$it" } }
