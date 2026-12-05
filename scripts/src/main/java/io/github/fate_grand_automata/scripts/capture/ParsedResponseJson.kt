@@ -13,15 +13,17 @@ import kotlinx.serialization.json.intOrNull
  * The golden file format of a [ParsedResponse], and the contract for the Rust parser of design 0027 (C1-2):
  *
  * ```
- * {"schema":1,"view":{…},"responseText":"…"|null,"sections":null|{"replaced":{"<table>":"<exact table text>",…},
+ * {"schema":2,"view":{…},"responseText":"…"|null,"sections":null|{"replaced":{"<table>":"<exact table text>",…},
  *  "updated":{"<table>":[…],…},"deleted":{"<table>":[…],…},"serverTime":<json>|null},"replacesAccount":true|false}
  * ```
+ *
+ * Schema 2: `responseText` is non-null for `login/top` only (schema 1 also carried it for every other path).
  *
  * Compact kotlinx output, keys in this order, maps in the order the parser produced them. `replaced` values are strings
  * because the account state stores that table text verbatim (design 0027, C-5). A refused response is `null`.
  */
 object ParsedResponseJson {
-    const val SCHEMA = 1
+    const val SCHEMA = 2
 
     fun encode(parsed: ParsedResponse?): String {
         parsed ?: return "null"

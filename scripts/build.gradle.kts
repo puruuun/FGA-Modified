@@ -84,6 +84,10 @@ tasks.test {
     val referenceImages = rootProject.layout.projectDirectory.dir("docs/reference-images")
     systemProperty("fga.referenceImages", referenceImages.asFile.path)
     inputs.dir(referenceImages).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("referenceImages")
+    // The shared capture corpus (design 0027, C1-2a): the Kotlin parser's goldens that the Rust parser must match.
+    val captureCorpus = rootProject.layout.projectDirectory.dir("native/fga-capture/tests/corpus")
+    systemProperty("fga.captureCorpus", captureCorpus.asFile.path)
+    inputs.dir(captureCorpus).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("captureCorpus")
     val appAssets = rootProject.layout.projectDirectory.dir("app/src/main/assets")
     systemProperty("fga.appAssets", appAssets.asFile.path)
     inputs.dir(appAssets).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("appAssets")

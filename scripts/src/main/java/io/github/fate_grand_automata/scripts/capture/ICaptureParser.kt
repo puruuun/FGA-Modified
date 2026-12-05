@@ -10,6 +10,7 @@ interface ICaptureParser {
     /**
      * Null means "record nothing": the payload could not be decoded or is not a JSON object. An [Error] such as
      * [OutOfMemoryError] is not caught here, so the caller's guard still counts it as a dropped response.
+     * [ParsedResponse.responseText] is set for `login/top` only.
      */
     fun parse(target: String, payload: ByteArray, contentEncoding: String?): ParsedResponse?
 }
@@ -18,7 +19,9 @@ interface ICaptureParser {
  * One parsed response.
  *
  * @property view what the capture consumers read instead of the whole body; see [CaptureView].
- * @property responseText the `response` array as text, or null when the body has none.
+ * @property responseText the `response` array as text, for `login/top` only; null for every other path, and for a
+ * login body that has no `response` array. The account merge reads the response only for a login, and a
+ * game-data body can carry tens of MB of it (design 0027, C1-2a).
  * @property sections the cache sections for [AccountState.applyParsed], or null when the body has no `cache` object.
  * @property replacesAccount true for a successful login with its own userGame, which does not depend on the previous
  * account state.

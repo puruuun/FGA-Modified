@@ -10,7 +10,7 @@ class KotlinCaptureParser(private val viewTable: Map<String, List<String>> = Cap
             "friend/top" -> {
                 // Issue #254: the body is tens of MB decoded, so only the roster slices are ever kept.
                 val view = BodyDecoder.decodeStream(payload, contentEncoding).use { FriendTopStream.parse(it) }
-                val (response, sections) = AccountState.reduceInputs(view)
+                val (response, sections) = AccountState.reduceInputs(view, withResponse = false)
                 ParsedResponse(view, response, sections, replacesAccount = false)
             }
             "login/top" -> {
@@ -18,9 +18,10 @@ class KotlinCaptureParser(private val viewTable: Map<String, List<String>> = Cap
                 val read = BodyDecoder.decodeStream(payload, contentEncoding).use { AccountState.readLogin(it, target) }
                 ParsedResponse(read.routing, read.responseText, read.sections, read.replacesAccount)
             }
+            // The response text is for login/top only, and the tree path never builds it (design 0027, C1-2a).
             else -> (Json.parseToJsonElement(String(BodyDecoder.decode(payload, contentEncoding), Charsets.UTF_8)) as? JsonObject)
                 ?.let { body ->
-                    val (response, sections) = AccountState.reduceInputs(body)
+                    val (response, sections) = AccountState.reduceInputs(body, withResponse = false)
                     ParsedResponse(CaptureView.cut(path, body, viewTable), response, sections, replacesAccount = false)
                 }
         }

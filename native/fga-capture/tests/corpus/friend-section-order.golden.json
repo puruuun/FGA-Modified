@@ -1,0 +1,1 @@
+{"schema":2,"view":{"cache":{"replaced":{"tblFriend":[{"friendId":"1"}]},"updated":{"tblFriend":[{"friendId":"2"}]},"deleted":{}}},"responseText":null,"sections":{"replaced":{"tblFriend":"[{\"friendId\":\"1\"}]"},"updated":{"tblFriend":[{"friendId":"2"}]},"deleted":{},"serverTime":null},"replacesAccount":false}

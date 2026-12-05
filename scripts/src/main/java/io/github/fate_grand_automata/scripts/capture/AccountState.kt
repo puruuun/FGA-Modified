@@ -191,7 +191,7 @@ class AccountState(
 
         /** Before a successful login snapshot, deltas cannot form an account. */
         fun reduce(previous: AccountState?, target: String, body: JsonObject, now: Long): AccountState? {
-            val (response, sections) = reduceInputs(body)
+            val (response, sections) = reduceInputs(body, CaptureNames.classify(target) == CaptureNames.ApiPath.Login)
             return applySections(previous, target, response, sections, now)
         }
 
@@ -202,9 +202,12 @@ class AccountState(
         /**
          * What [reduce] takes from [body]: the `response` array as text, and the cache sections, or null sections when
          * the body has no `cache` object.
+         *
+         * The merge reads the response only for a login (the success check and `loginResponse`), so the text is built
+         * only when [withResponse] is true. For KR `gamedata/top` that array is 18 MB (design 0027, C1-2a).
          */
-        internal fun reduceInputs(body: JsonObject): Pair<String?, Sections?> {
-            val response = (body["response"] as? JsonArray)?.toString()
+        internal fun reduceInputs(body: JsonObject, withResponse: Boolean): Pair<String?, Sections?> {
+            val response = if (withResponse) (body["response"] as? JsonArray)?.toString() else null
             val cache = body["cache"] as? JsonObject ?: return response to null
             val replaced = (cache["replaced"] as? JsonObject).sectionTables()
             val updated = (cache["updated"] as? JsonObject).sectionArrays()
@@ -257,7 +260,8 @@ class AccountState(
 
         /** The part of [reduce] that does not depend on how the body was parsed. */
         private fun reduceCache(previous: AccountState?, kind: CaptureNames.ApiPath, response: String?, sections: Sections, now: Long): AccountState? {
-            val responseArray = response?.let(::parseArray)
+            // Only a login reads the response; for every other kind the text is not touched.
+            val responseArray = if (kind == CaptureNames.ApiPath.Login) response?.let(::parseArray) else null
             val login = kind == CaptureNames.ApiPath.Login && isLoginSuccess(responseArray)
             // A login without its own userGame is not a new account snapshot.
             if (login && sections.replaced["userGame"]?.let(::parseArray)?.any { it is JsonObject } != true) return previous

@@ -76,10 +76,30 @@ class CaptureParserTest {
         val previous = reduced(null, "login/top", login)
         val parsed = assertNotNull(parser.parse(url("home/top"), """{"response":[{"nid":"home"}]}""".toByteArray(), null))
         assertNull(parsed.sections)
-        assertEquals("""[{"nid":"home"}]""", parsed.responseText)
+        assertNull(parsed.responseText)
         assertSame(previous, AccountState.applyParsed(previous, url("home/top"), parsed, 60))
         val loginParsed = assertNotNull(parser.parse(url("login/top"), """{"response":[]}""".toByteArray(), null))
         assertNull(loginParsed.sections)
+    }
+
+    /** C1-2a: only a login carries the response text; the merge reads it for a login only. */
+    @Test fun responseTextIsForLoginOnlyAndTheStateIsUnchanged() {
+        val text = """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":"7001"}]},
+            "updated":{"userItem":[{"userId":"7001","itemId":1,"num":2}]}}}"""
+        val previous = reduced(null, "login/top", login)
+        for (path in listOf("home/top", "present/receive", "battle/result", "gamedata/top")) {
+            val parsed = assertNotNull(parser.parse(url(path), text.toByteArray(), null), path)
+            assertNull(parsed.responseText, path)
+            for (before in listOf(null, previous)) {
+                assertEquals(reduced(before, path, text)?.toJson(), AccountState.applyParsed(before, url(path), parsed, 50)?.toJson(), path)
+            }
+        }
+        val loginParsed = assertNotNull(parser.parse(url("login/top"), text.toByteArray(), null))
+        assertEquals("""[{"nid":"login","resCode":"00"}]""", loginParsed.responseText)
+        assertTrue(loginParsed.replacesAccount)
+        assertEquals(reduced(null, "login/top", text)?.toJson(), AccountState.applyParsed(null, url("login/top"), loginParsed, 50)?.toJson())
+        // A non-login parse never gives a login snapshot, even when its body looks like a login.
+        assertNull(AccountState.applyParsed(null, url("home/top"), assertNotNull(parser.parse(url("home/top"), text.toByteArray(), null)), 50))
     }
 
     @Test fun anAccountPathNeverChangesTheState() {
@@ -165,24 +185,24 @@ class CaptureParserTest {
     }
 
     @Test fun goldenFormatIsPinned() {
-        val parsed = parser.parse(url("present/receive"),
+        val parsed = parser.parse(url("login/top"),
             """{"response":[{"r":"é\n"}],"cache":{"replaced":{"t":[{"a":1.50,"b":"😀"}],"u":{"x":1}},"updated":{"v":[]},"serverTime":12}}""".toByteArray(), null)
         assertEquals(
-            """{"schema":1,"view":{"cache":{"replaced":{},"updated":{}}},"responseText":"[{\"r\":\"é\\n\"}]",""" +
+            """{"schema":2,"view":{"cache":{}},"responseText":"[{\"r\":\"é\\n\"}]",""" +
                 """"sections":{"replaced":{"t":"[{\"a\":1.50,\"b\":\"😀\"}]"},"updated":{"v":[]},"deleted":{},"serverTime":12},""" +
                 """"replacesAccount":false}""",
             ParsedResponseJson.encode(parsed))
         val noCache = parser.parse(url("home/top"), "{}".toByteArray(), null)
-        assertEquals("""{"schema":1,"view":{},"responseText":null,"sections":null,"replacesAccount":false}""", ParsedResponseJson.encode(noCache))
+        assertEquals("""{"schema":2,"view":{},"responseText":null,"sections":null,"replacesAccount":false}""", ParsedResponseJson.encode(noCache))
     }
 
     @Test fun decodeRejectsWhatEncodeCannotWrite() {
-        val good = """{"schema":1,"view":{},"responseText":null,"sections":null,"replacesAccount":false}"""
+        val good = """{"schema":2,"view":{},"responseText":null,"sections":null,"replacesAccount":false}"""
         assertNotNull(ParsedResponseJson.decode(good))
         for (bad in listOf(
-            good.replace("\"schema\":1", "\"schema\":2"),
+            good.replace("\"schema\":2", "\"schema\":1"),
             good.replace("\"replacesAccount\":false", "\"replacesAccount\":\"false\""),
-            """{"view":{},"schema":1,"responseText":null,"sections":null,"replacesAccount":false}""",
+            """{"view":{},"schema":2,"responseText":null,"sections":null,"replacesAccount":false}""",
             good.replace("\"sections\":null", """"sections":{"replaced":{"t":[1]},"updated":{},"deleted":{},"serverTime":null}"""),
             good.replace("\"responseText\":null", "\"responseText\":[1]"),
         )) kotlin.test.assertFails(bad) { ParsedResponseJson.decode(bad) }
