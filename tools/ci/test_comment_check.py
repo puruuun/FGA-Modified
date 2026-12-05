@@ -466,8 +466,8 @@ class CheckTest(RepoCase):
         self.assertIn('// docs/agents/missing.md', out)
 
     def test_a_path_that_exists_only_in_the_working_tree_is_refused(self):
-        self.write('later.md', 'x\n')
         self.change('Foo.kt', BASE_KT.replace('val a = 1', 'val a = 1 // later.md'))
+        self.write('later.md', 'x\n')
         self.assertEqual(self.check()[0], 1)
         self.write('later.md', 'x\n')
         self.commit('add it')
