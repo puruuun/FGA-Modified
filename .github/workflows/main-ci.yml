@@ -137,7 +137,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6
       - name: Restore the Robolectric jars
         # #658
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.ROBOLECTRIC_OFFLINE_DIR }}
           key: robolectric-android-all-${{ hashFiles('tools/ci/robolectric_android_all.json') }}

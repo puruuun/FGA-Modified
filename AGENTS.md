@@ -109,7 +109,8 @@ app  ──▶ scripts ──▶ libautomata
   - Only these are allowed:
     - a **source marker**: one line that holds only references (`owner YYYY-MM-DD`, `#N`, `FGA #N` for upstream, a repository path, an `https://` URL), for example `// owner 2026-12-04, #849`. It may trail code on the same line;
     - Rust `// SAFETY:` before an `unsafe` block;
-    - tool directives (`//noinspection`, `# noqa` and the others that `tools/ci/comment_check.py` lists).
+    - tool directives (`//noinspection`, `# noqa` and the others that `tools/ci/comment_check.py` lists);
+    - in workflow files, a version label after an action pinned to a commit sha (`uses: actions/cache/restore@<sha> # v6.1.0`).
   - There are no doc comments (KDoc, `///`, `//!`, Python docstrings) and no block comments. Tests follow the same list: a test's name says what it checks.
   - The why, owner decisions and measurements go in the issue, the PR description, `docs/design/`, `docs/agents/` or `docs/qa/`. A test pins the behaviour that a decision protects.
   - A change removes the fork's comments outside the list from every file it touches. `py tools/ci/comment_check.py touched <base>...HEAD` lists them. Upstream's own comments stay, so that upstream syncs keep merging.
