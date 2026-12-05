@@ -1,8 +1,8 @@
-// docs/qa/engine-digit-recovery.md
+// owner 2026-12-01, docs/qa/engine-digit-recovery.md, docs/agents/rust-native.md
 
 use crate::ctc::among_digits;
 
-// docs/qa/engine-digit-recovery.md
+// docs/qa/engine-digit-recovery.md, docs/agents/rust-native.md
 pub const DEFAULT_MIN_AMONG_DIGITS: f32 = 0.95;
 
 pub const DEFAULT_MIN_EMITTED: f32 = 0.5;
@@ -107,9 +107,9 @@ mod tests {
     #[test]
     fn a_digit_whose_missing_mass_went_to_the_blank_is_accepted() {
         let rule = AmongDigitsRule::default();
-        // docs/qa/engine-digit-recovery.md
+        // docs/qa/engine-digit-recovery.md, docs/agents/rust-native.md
         assert!(rule.accepts("4", &[0.7264], &[0.7264], &[0]));
-        // docs/qa/engine-digit-recovery.md
+        // docs/qa/engine-digit-recovery.md, docs/agents/rust-native.md
         assert!(rule.accepts("7", &[0.8793], &[0.8826], &[0]));
     }
 

@@ -103,7 +103,6 @@ class CaptureParserReplayTest {
             val body = runCatching {
                 Json.parseToJsonElement(String(BodyDecoder.decode(r.payload, r.encoding), Charsets.UTF_8)) as? JsonObject
             }.getOrNull() ?: continue
-            // docs/design/0027-capture-rust.md
             val loadPrevious = CaptureNames.path(r.target) != "login/top" ||
                 !BodyDecoder.decodeStream(r.payload, r.encoding).use { AccountState.readLogin(it, r.target) }.replacesAccount
             harness.feed(r.target, body, loadPrevious) { AccountState.reduce(it, r.target, body, harness.time) }

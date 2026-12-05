@@ -17,7 +17,9 @@ pub const DEFAULT_UPSCALE: usize = 4;
 pub const MAX_CROP_WIDTH: usize = 2048;
 // docs/agents/rust-native.md
 pub const MAX_CROP_HEIGHT: usize = 256;
+// docs/agents/rust-native.md
 pub const MAX_UPSCALE: usize = 8;
+// docs/agents/rust-native.md
 pub const MAX_IMAGE_WIDTH: usize = MAX_CROP_WIDTH * MAX_UPSCALE;
 pub const MAX_IMAGE_HEIGHT: usize = MAX_CROP_HEIGHT * MAX_UPSCALE;
 // docs/agents/rust-native.md

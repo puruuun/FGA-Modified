@@ -26,6 +26,7 @@ pub const READER_MIN_WIDTH: usize = 320;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TractSettings {
     pub min_width: usize,
+    // docs/agents/rust-native.md
     pub threads: usize,
 }
 

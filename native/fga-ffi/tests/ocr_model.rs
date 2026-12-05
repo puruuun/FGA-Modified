@@ -72,6 +72,7 @@ mod model {
         for (file, class, grand, reason) in [
             ("0183.png", Some(62), Some(16), None),
             ("0070.png", None, None, Some("clipped")),
+            // docs/agents/rust-native.md
             ("0168.png", Some(62), Some(16), None),
         ] {
             let (pixels, width, height) = first_channel(&dir.join(file));

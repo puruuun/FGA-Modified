@@ -13,6 +13,7 @@ pub const NO_REASON: i32 = 0;
 pub const FLAG_SIGN_CORRECTED: i32 = 1;
 // docs/agents/rust-native.md
 pub const MAX_TEXT_CHARS: usize = 64;
+// docs/agents/rust-native.md
 pub const MAX_ERROR_CHARS: usize = 256;
 
 pub fn reason_code(reason: Reason) -> i32 {
