@@ -9,14 +9,7 @@ import io.github.fate_grand_automata.scripts.modules.SkillLevelPanelReader
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Native captures (and, since the skill level engine, crops of the panel row band). Product coordinates and image
- * path, with no synthetic ROI adapter. The append panel is read by [io.github.fate_grand_automata.scripts.modules.PanelAppendMatcher]
- * without OCR. A skill panel is read by the engine alone (issue #811 step 3c): the production reader on the engine the
- * providers give ([SkillEngineCase]) must give the expected level, and `engineRequired` makes the engine's own answer
- * of it required. Without the engine in the build a skill panel case reports itself skipped with
- * [SkillEngineCase.NOT_IN_BUILD] (`run.py --native` turns that into a failure).
- */
+// #811
 internal fun FixtureApi.verifySkillLevelPanel(): JSONObject {
     check(!live) { "Offline panels only" }
     val mode = SkillLevelMode.valueOf(case.getString("mode"))
@@ -49,7 +42,6 @@ internal fun FixtureApi.verifySkillLevelPanel(): JSONObject {
             if (actual.getString("status") != "correct") mismatch = "panel $actual expected=$expected"
         }
         val required = if (case.optBoolean("engineRequired")) setOf(SkillLevelCrop.SkillPanel) else emptySet()
-        // The mismatch is a problem, not a throw here, so finish() still closes the engine and reports it.
         val problems = listOfNotNull(mismatch) + engineCase.finish(mapOf(SkillLevelCrop.SkillPanel to expected), required, engineReport)
         check(problems.isEmpty()) { "skillLevelPanel engine: ${problems.joinToString()} | $engineReport" }
         actual.put("engineCase", engineReport)

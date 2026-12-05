@@ -38,8 +38,6 @@ class ChaldeaAccessTest {
         }
     }
 
-    // ---- probe parsing ----
-
     @Test fun uidZeroWithExitZeroIsGranted() {
         assertEquals(RootState.Granted, RootProbe.parse(0, listOf("uid=0(root) gid=0(root) groups=0(root)"), false))
     }
@@ -59,8 +57,6 @@ class ChaldeaAccessTest {
     @Test fun emptyOutputIsUnavailable() {
         assertEquals(RootState.Unavailable, RootProbe.parse(0, emptyList(), false))
     }
-
-    // ---- probe policy ----
 
     private class Fx(flag: Boolean = false) {
         var stored = flag
@@ -113,9 +109,9 @@ class ChaldeaAccessTest {
 
     @Test fun silentGrantedAlsoSetsTheFlag() {
         val f = Fx(true)
-        f.stored = false // cannot happen with onSettingsOn, but a grant must always store it
+        f.stored = false
         val t = ProbeTicket(ProbeKind.Silent, 0)
-        f.policy.onUserTurnedOn() // running, epoch 0
+        f.policy.onUserTurnedOn()
         f.policy.onProbeResult(t, RootState.Granted)
         assertTrue(f.stored)
     }
@@ -157,7 +153,7 @@ class ChaldeaAccessTest {
         val f = Fx(false)
         val granted = f.policy.onUserTurnedOn()!!
         f.policy.onProbeResult(granted, RootState.Granted)
-        val running = f.policy.onSyncNow() // Granted: nothing
+        val running = f.policy.onSyncNow()
         assertNull(running)
         f.policy.onSwitchedOff()
         assertEquals(RootState.Unchecked, f.policy.state)
@@ -214,19 +210,16 @@ class ChaldeaAccessTest {
         val f = Fx(false)
         f.policy.onProbeResult(f.policy.onUserTurnedOn()!!, RootState.Granted)
 
-        // First bind failure -> silent re-probe succeeds -> root session opens -> count resets.
         f.policy.onRootBindFailed()
         f.policy.onProbeResult(f.policy.onRound()!!, RootState.Granted)
         f.policy.onRootBindSucceeded()
 
-        // Next failure is failure #1 again, so it still gets a silent re-probe instead of capping.
         f.policy.onRootBindFailed()
         assertEquals(RootState.Unchecked, f.policy.state)
         val reprobe = f.policy.onRound()
         assertEquals(ProbeKind.Silent, reprobe?.kind)
         f.policy.onProbeResult(reprobe!!, RootState.Granted)
 
-        // Second consecutive failure after that re-probe hits the cap.
         f.policy.onRootBindFailed()
         assertEquals(RootState.Unavailable, f.policy.state)
         assertNull(f.policy.onRound())
@@ -246,7 +239,6 @@ class ChaldeaAccessTest {
         assertTrue(f.policy.onProbeResult(syncNow!!, RootState.Granted))
         assertEquals(RootState.Granted, f.policy.state)
 
-        // Failure count was reset by the interactive grant, so one failure re-probes again.
         f.policy.onRootBindFailed()
         assertEquals(RootState.Unchecked, f.policy.state)
         assertEquals(ProbeKind.Silent, f.policy.onRound()?.kind)
@@ -287,8 +279,6 @@ class ChaldeaAccessTest {
         assertTrue(f.policy.shouldRequestShizukuPermission(requester, ShizukuState.NeedsPermission))
         assertFalse(f.policy.shouldRequestShizukuPermission(requester, ShizukuState.NeedsPermission), "no second dialog while one is open")
     }
-
-    // ---- ownership guard ----
 
     private val owner = ChaldeaFileOwner(10123, 10123, 0x81b0)
 

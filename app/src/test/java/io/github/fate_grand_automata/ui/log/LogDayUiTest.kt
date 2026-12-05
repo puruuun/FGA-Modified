@@ -108,7 +108,6 @@ class LogDayUiTest {
         rule.onNode(line1.and(hasText("11월 11일", substring = true)), useUnmergedTree = true).assertExists()
         rule.onNode(line1.and(hasText("샘플")), useUnmergedTree = true).assertExists()
         rule.onNode(line1.and(hasText("JP")), useUnmergedTree = true).assertExists()
-        // The gift box period starts first (09:00), then the script battle (10:00); no count anywhere.
         rule.onNode(hasTestTag("log-day-line2:2026-11-11/a:A"), useUnmergedTree = true).assertTextEquals("선물함 · 전투")
         rule.onNode(hasText("전투 1", substring = true), useUnmergedTree = true).assertDoesNotExist()
         rule.onNode(hasText("전투 0", substring = true), useUnmergedTree = true).assertDoesNotExist()
@@ -143,7 +142,6 @@ class LogDayUiTest {
             it.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
         }
         assertEquals(listOf(false, false, true), results.map { it.isLineEllipsized(0) })
-        // The name gives way: it ends before the server starts, and the server keeps its whole text.
         assertTrue(name.boundsInRoot.right <= server.boundsInRoot.left, "n=${name.boundsInRoot} s=${server.boundsInRoot} d=${date.boundsInRoot}")
         assertTrue(server.boundsInRoot.width >= results[1].getLineRight(0) - results[1].getLineLeft(0), "w=${server.boundsInRoot.width} t=${results[1].getLineRight(0)}")
         assertTrue(server.boundsInRoot.right <= with(rule.density) { 200.dp.toPx() })

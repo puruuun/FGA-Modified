@@ -25,7 +25,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The ring AP header, the one bar style and the account block of the Overview (#625). */
+// #625
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [32])
@@ -280,7 +280,6 @@ class DashboardRingHeaderUiTest {
         val bar = compose.onNodeWithTag("overview-rarity-bar:5").performScrollTo().captureToImage().asAndroidBitmap()
         val y = bar.height / 2
         val track = bar.getPixel(bar.width - 8, y)
-        // M3 draws a gap of its own between the parts; a segmented bar has the fill run straight into the track.
         val changes = (8 until bar.width - 8).count { bar.getPixel(it, y) != bar.getPixel(it - 1, y) }
         assertEquals(1, changes)
         assertNotEquals(track, bar.getPixel(8, y))

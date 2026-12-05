@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The two-pane layout reuses the detail composable when another entry is selected (issue #280 review). */
+// #280
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [32], qualifiers = "en-w1000dp-h800dp-hdpi")
@@ -38,13 +38,11 @@ class BattleLogTwoPaneBreakdownTest {
         composeRule.setContent { FGATheme(darkTheme = false) {
             LogScreenContent(listOf(a, b), {}, {}, loadBattles = { id -> listOf(BattleGains(time = 1, questId = quests[id])) })
         } }
-        // A is selected by default.
         composeRule.onNodeWithText(context.getString(R.string.capture_gains_breakdown)).performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Quest 111", substring = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onAllNodesWithText("Beta farm")[0].performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("Quest 111", substring = true).assertCountEquals(0)
-        // Expanding B shows B's battles.
         composeRule.onNodeWithText(context.getString(R.string.capture_gains_breakdown)).performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Quest 222", substring = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onAllNodesWithText("Quest 111", substring = true).assertCountEquals(0)

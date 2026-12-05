@@ -8,7 +8,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GitHubUpdateCheckerTest {
-    // Relevant fields from the public FGA-Modified latest-release response, captured 2026-10-14.
     private val published = javaClass.getResource("/github/latest-stable.json")!!.readText()
 
     @Test fun `the real stable release offers an update to an older install only`() {

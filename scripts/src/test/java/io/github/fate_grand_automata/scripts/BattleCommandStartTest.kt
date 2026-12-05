@@ -279,14 +279,14 @@ class BattleCommandStartTest {
     fun `crossing a wave while waiting shifts the command wave and resets later turn offsets`() {
         val f = Fixture()
         every { f.card.readCommandCards() } returns hand(1)
-        f.battle.performBattle() // actual wave 1 turn 1
+        f.battle.performBattle()
         f.state.nextStage()
-        f.battle.performBattle() // actual wave 2 turn 1
+        f.battle.performBattle()
         every { f.card.readCommandCards() } returns hand(3)
-        f.battle.performBattle() // actual wave 2 turn 2 -> command wave 1 turn 1
-        f.battle.performBattle() // actual wave 2 turn 3 -> command wave 1 turn 2
+        f.battle.performBattle()
+        f.battle.performBattle()
         f.state.nextStage()
-        f.battle.performBattle() // actual wave 3 turn 1 -> command wave 2 turn 1
+        f.battle.performBattle()
 
         verify(exactly = 1) { f.autoSkill.execute(0, 0) }
         verify(exactly = 1) { f.autoSkill.execute(0, 1) }
@@ -366,11 +366,11 @@ class BattleCommandStartTest {
     @Test
     fun `second ready hand selects second settings and never switches back`() {
         val f = Fixture(dual = true)
-        every { f.card.readCommandCards() } returns hand(1) // B owns four cards
+        every { f.card.readCommandCards() } returns hand(1)
         f.battle.performBattle()
         assertThat(f.execution.selectedIndex).isEqualTo(1)
         assertThat(f.gate.selectedProfile).isEqualTo(1)
-        every { f.card.readCommandCards() } returns hand(4) // A is ready next turn
+        every { f.card.readCommandCards() } returns hand(4)
         f.battle.performBattle()
         assertThat(f.execution.selectedIndex).isEqualTo(1)
         verify(exactly = 1) { f.autoSkill.execute(0, 0) }
@@ -385,7 +385,7 @@ class BattleCommandStartTest {
     @Test
     fun `both ready chooses only the first settings`() {
         val f = Fixture(dual = true)
-        every { f.card.readCommandCards() } returns hand(2) // A two, B three
+        every { f.card.readCommandCards() } returns hand(2)
         f.battle.performBattle()
         assertThat(f.execution.selectedIndex).isEqualTo(0)
         verify(exactly = 1) { f.autoSkill.execute(0, 0) }
@@ -450,7 +450,6 @@ class BattleCommandStartTest {
         val newHand = hand(0, 1)
         every { f.card.readCommandCards() } returnsMany listOf(original, newHand, newHand)
         f.battle.performBattle()
-        // ParsedCard equality compares only card positions, not the recognized owner.
         verify(exactly = 1) { f.card.clickCommandCards(match { it.map { card -> card.servant } == newHand.map { card -> card.servant } }, NPUsage.none, false) }
         verify(exactly = 0) { f.card.clickCommandCards(match { it.map { card -> card.servant } == original.map { card -> card.servant } }, any(), any()) }
         assertThat(f.gate.waitingTurns).isEqualTo(1)

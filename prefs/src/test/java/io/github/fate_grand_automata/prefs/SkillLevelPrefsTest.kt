@@ -18,8 +18,6 @@ class SkillLevelPrefsTest {
     }
     @Test
     fun `a fresh prefs object starts with every slot off and nothing is written to disk`() {
-        // Only an in-memory hand-over exists (D-18); a different instance of the same process sees the same
-        // values, a new process sees none.
         val a = SkillLevelPrefs()
         a.setTargets(SkillLevelMode.Skill, listOf(5, 0, 10))
         assertEquals(listOf(5, 0, 10), SkillLevelPrefs().targets(SkillLevelMode.Skill))

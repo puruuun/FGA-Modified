@@ -22,7 +22,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
 
-/** Only a local fake launch activity is registered; no installed app is opened. */
 internal fun installFakeChaldea(context: Context, pkg: String = "cc.narumi.chaldea") {
     val manager = shadowOf(context.packageManager)
     manager.addActivityIfNotPresent(ComponentName(pkg,"$pkg.MainActivity"))

@@ -3,9 +3,9 @@ package io.github.fate_grand_automata.scripts
 import io.github.fate_grand_automata.scripts.weekly.*
 import kotlin.test.*
 
-/** Issue #78: tap the spot icon, never a point under the mission or limited-time bubble. */
+// #78
 class WeeklyIconTapTest {
-    // KR Okeanos (war 103) 1920x1240 map on the 1707x720 wide frame, scrolled to its bottom end.
+    // #102
     private val scale = 1707.0 / 1920.0
     private val origin = -(1240 * scale - 720)
     private fun sx(x: Double) = x * scale
@@ -19,7 +19,7 @@ class WeeklyIconTapTest {
         val choice = assertNotNull(MapView.resolveTap(x, iconY, x, spotY, 1707, 720))
         assertEquals("icon", choice.kind)
         assertTrue(MapView.isTappable(choice.point.x, choice.point.y, 1707, 720))
-        // Measured bubbles at 720p: mission x587..691 y>=519; limited-time x476..580 y>=529. Icon at about y 473..520.
+        // #78
         assertTrue(choice.point.y < 507 && choice.point.y in 473.0..520.0, "y=${choice.point.y}")
         assertFalse(choice.point.x in 587.0..691.0 && choice.point.y >= 519.0)
     }
@@ -38,15 +38,12 @@ class WeeklyIconTapTest {
     }
 
     @Test fun `covered icon falls back to its visible part then to a clear spot point then to null`() {
-        // Icon just inside the gift-box zone at the bottom: shifted up.
         val shifted = assertNotNull(MapView.resolveTap(430.0, 560.0, 430.0, 600.0, 1280, 720))
         assertEquals("icon-shifted", shifted.kind)
         assertTrue(MapView.isTappable(shifted.point.x, shifted.point.y, 1280, 720))
-        // Icon far inside a zone (no visible part within the shift): clear spot point is used.
         val spot = assertNotNull(MapView.resolveTap(100.0, 700.0, 640.0, 360.0, 1280, 720))
         assertEquals("spot", spot.kind)
         assertEquals(ScreenPoint(640.0, 360.0), spot.point)
-        // Everything covered: nothing is tapped.
         assertNull(MapView.resolveTap(100.0, 700.0, 100.0, 710.0, 1280, 720))
     }
 }

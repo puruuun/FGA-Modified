@@ -32,11 +32,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.time.Duration
 
-/**
- * The support selection's score reader with the engine alone (issue #811 step 3a). The fake engine answers what
- * `RustSupportScoreEngine` answers: a value, a reader refusal on both fields, `EngineError` (an error reply, a malformed
- * reply, a throw, a crop that is not gray) or `Unavailable` (no build, no load, closed) on both fields with a detail.
- */
+// #811
 class EngineSupportScoreReaderTest {
     @kotlin.test.AfterTest
     fun releaseMocks() = io.mockk.clearAllMocks()
@@ -102,7 +98,6 @@ class EngineSupportScoreReaderTest {
 
     @Test
     fun `a partial answer is no answer and names the field it lacks`() {
-        // A class value with a Grand the engine could not read, a shape ScoreWire can carry.
         val partial = EngineScore(
             EngineField.Value(62), EngineField.Unknown(EngineUnknownReason.Range), EngineDisplay.Compound,
             "+62/+99", 0.98f, 0.95f, Duration.ZERO,
@@ -111,7 +106,6 @@ class EngineSupportScoreReaderTest {
             val scores = reader(FakeSupportScoreEngine { partial }).read(bounds, checkClass, true)
             assertThat(scores).isEqualTo(SupportScores(unknownReason = "engine class=62 grand=Range display=Compound"))
         }
-        // Without a Grand condition the class value decides.
         assertThat(reader(FakeSupportScoreEngine { partial }).read(bounds, true, false))
             .isEqualTo(SupportScores(62, null, SupportScoreDisplay.Compound))
     }

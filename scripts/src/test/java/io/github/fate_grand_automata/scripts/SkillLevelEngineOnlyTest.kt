@@ -29,7 +29,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The skill level reads by the engine alone (issue #811 step 3c): a refused crop is unread with the engine's reason. */
+// #811
 class SkillLevelEngineOnlyTest {
     private class Recorder : IReaderDiagnostics {
         override val enabled = true
@@ -68,7 +68,6 @@ class SkillLevelEngineOnlyTest {
         assertFailsWith<IllegalStateException> {
             FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(glyph))).readSkillLevel(mockk(), SkillLevelCrop.SkillCurrent)
         }
-        // A panel's text confidence is checked first: these pairs are impossible.
         val weakText = refused(EngineSkillUnknownReason.Format, "Lv.0/10", confidence = 0.7f)
         assertFailsWith<IllegalStateException> {
             FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(weakText))).readSkillLevel(mockk(), SkillLevelCrop.SkillPanel)
@@ -238,7 +237,7 @@ class SkillLevelEngineOnlyTest {
         val diagnostics = Recorder()
         val recorder = SkillLevelEngineRecorder(f.api, diagnostics)
         every { with(f.api) { any<Region>().getPattern(SkillLevelDigits.ENGINE_TAG) } } answers { mockk<Pattern>(relaxed = true) }
-        // The measured recovery: a dialog `9` at 0.897 (a dialog crop has no text floor, so the text confidence is the digit's).
+        // docs/qa/engine-digit-recovery.md
         val recovered = level(SkillLevelCrop.SkillCurrent, 9).copy(
             confidence = 0.897f, digitConfidence = 0.897f, digitConfidenceAmongDigits = 0.999f, acceptedAmongDigits = true,
         )

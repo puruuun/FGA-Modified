@@ -32,22 +32,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.opencv.android.OpenCVLoader
 
-/** Manual Android tests using the production readers, selectors and ImageLoader.
- * Live reader cases can only tap the skill-display switch. An explicit inputText
- * fixture can paste Unicode into a focused field for manual name-search tests.
- * The 16:9 capture/coordinate adapter is test code; no test controls ship in the app.
- */
 class SupportDeviceTestRunner : Instrumentation() {
     private lateinit var arguments: Bundle
     override fun onCreate(arguments: Bundle) { super.onCreate(arguments); this.arguments = arguments; start() }
     internal fun fixture(path: String): ByteArray = fixtureStream(path).use { it.readBytes() }
-    /** Streams a fixture into [target] without holding it in the heap; returns the bytes copied (0 when it is missing). */
     internal fun copyFixture(path: String, target: java.io.File): Long =
         fixtureStream(path).use { input -> target.outputStream().use { input.copyTo(it) } }
     private fun fixtureStream(path: String): java.io.InputStream {
         require(Regex("/sdcard/Download/fga-device-qa/[A-Za-z0-9._/-]+").matches(path) && ".." !in path)
         return ParcelFileDescriptor.AutoCloseInputStream(
-            // UiAutomation tokenizes a command directly; shell quotes would become part of the path.
             uiAutomation.executeShellCommand("cat $path")
         )
     }
@@ -56,7 +49,6 @@ class SupportDeviceTestRunner : Instrumentation() {
         try {
             check(OpenCVLoader.initLocal())
             val input = JSONObject(fixture(arguments.getString("cases")!!).toString(Charsets.UTF_8))
-            // Unicode test input through Android's normal paste shortcut; no IME or OS setting changes.
             if (input.has("inputText")) {
                 (targetContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                     .setPrimaryClip(ClipData.newPlainText("FGA device test", input.getString("inputText")))
@@ -76,7 +68,6 @@ class SupportDeviceTestRunner : Instrumentation() {
                 val started = SystemClock.elapsedRealtime()
                 var api: FixtureApi? = null
                 try {
-                    // Native probes read no screenshot, so they bypass the fixture API.
                     if (case.optString("suite") == "nativeProbe") {
                         result.put("actual", runNativeProbeCase(case)).put("passed", true)
                     } else if (case.optString("suite") == "ocrProbe") {
@@ -115,7 +106,6 @@ class SupportDeviceTestRunner : Instrumentation() {
             report.put("results", results).put("passed", (0 until results.length()).all { results.getJSONObject(it).getBoolean("passed") })
         } catch (error: Throwable) { report.put("passed", false).put("error", error.stackTraceToString()) }
         finally {
-            // ocrProbe's model copy is shared by its cases, so it is removed only when the whole run ends.
             try { removeOcrProbeCopies(this) } catch (error: Throwable) { report.put("cleanupError", error.toString()) }
         }
         finish(Activity.RESULT_OK, Bundle().apply { putString("report", report.toString()) })

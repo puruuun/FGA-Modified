@@ -67,7 +67,6 @@ class OutsideLoginBreakdownUiTest {
         composeRule.onNode(hasTestTag("login-0-top-event")).assertTextContains("None")
         composeRule.onNode(hasTestTag("login-0-top-grand")).assertTextContains("Fictional Ruler")
         composeRule.onNode(hasTestTag("login-0-top-grand")).assertTextContains("+20")
-        // One login needs no time heading.
         composeRule.onNodeWithTag("login-time:0").assertDoesNotExist()
     }
 

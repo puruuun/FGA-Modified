@@ -7,10 +7,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * One test per stage 1-0 probe. The device QA runner has no JUnit runner, so the `nativeProbe`
- * suite runs these methods through JUnitCore (see [runNativeProbeCase]).
- */
 class NativeProbeTest {
     @Before
     fun libraryPackaged() {
@@ -45,7 +41,7 @@ class NativeProbeTest {
         assertTrue(result, result.startsWith("OK:"))
     }
 
-    /** The crypto probes exist only in a library built with `-Pfga.native.crypto=true` (design 0026 PR D). */
+    // docs/design/0026-rust-score-reader-release.md
     private fun cryptoProbe(name: String, call: () -> String): String = try {
         probe(name, call)
     } catch (_: UnsatisfiedLinkError) {
@@ -59,14 +55,13 @@ class NativeProbeTest {
         assertTrue(result, result.startsWith("OK:"))
     }
 
-    /** A failed argument read must come back as text with no Java exception left pending (#533). */
+    // #533
     @Test
     fun ocrLoadNullPath() {
         val result = probe("ocrLoadNullPath") { NativeProbe.ocrLoad(null) }
         assertTrue(result, result.startsWith("ERR: modelPath: "))
     }
 
-    /** Evidence for diagnosing a crash elsewhere, not a pass/fail check. */
     @Test
     fun cpuProbe() {
         probe("cpuProbe", NativeProbe::cpuProbe)

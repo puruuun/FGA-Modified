@@ -3,7 +3,6 @@ package io.github.fate_grand_automata.scripts.capture
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
-/** Synthetic account ids and values, using the KR and official JP capture field structure. */
 class BondDeckResolutionTest {
     private data class Fixture(val body: JsonObject, val state: AccountState)
 

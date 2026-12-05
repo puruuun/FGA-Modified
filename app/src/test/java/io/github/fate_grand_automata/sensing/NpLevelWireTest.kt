@@ -11,13 +11,10 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class NpLevelWireTest {
     companion object {
-        /** np_wire.rs `golden_level_reply`. */
         val GOLDEN_NP_LEVEL = intArrayOf(0x464E4C31, 0, 5, 0, 0x3F400000, 0x3F000000, 1234, 0, 0x3F800000, 4, 76, 118, 46, 53)
 
-        /** np_wire.rs `golden_unknown_reply`. */
         val GOLDEN_NP_UNKNOWN = intArrayOf(0x464E4C31, 0, -1, 4, 0x3F400000, 0x3F000000, 7, 0, 0x3F800000, 4, 76, 86, 46, 54)
 
-        /** np_wire.rs `golden_among_digits_reply`: `Lv.4`, accepted by the among-digits rule. */
         val GOLDEN_NP_AMONG_DIGITS = intArrayOf(0x464E4C31, 0, 4, 0, 0x3F400000, 0x3F000000, 9, 1, 0x3F800000, 4, 76, 118, 46, 52)
 
         fun reply(level: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray =
@@ -71,7 +68,6 @@ class NpLevelWireTest {
         isEngineError(null)
         isEngineError(IntArray(0))
         isEngineError(GOLDEN_NP_LEVEL.copyOf(9))
-        // A score reply is not an NP level reply.
         isEngineError(ScoreWireTest.GOLDEN_COMPOUND)
         isEngineError(GOLDEN_NP_LEVEL.copyOf().also { it[0] = ScoreWire.MAGIC })
         isEngineError(reply(0, 0))
@@ -80,7 +76,6 @@ class NpLevelWireTest {
         isEngineError(reply(-1, 0))
         isEngineError(reply(-1, 6))
         isEngineError(reply(-1, 3, status = 2))
-        // The among-digits flag without the confidence it is sent with.
         isEngineError(reply(5, 0, flags = 1))
         isEngineError(GOLDEN_NP_LEVEL.copyOf().also { it[6] = -1 })
         isEngineError(GOLDEN_NP_LEVEL.copyOf().also { it[9] = 5 })
@@ -97,7 +92,6 @@ class NpLevelWireTest {
     }
 
     @Test fun `an NP change turns reply is an engine error for the NP level parser`() {
-        // A crop-size unknown has no text: 9 ints, shorter than this header, and still named by its magic.
         for (reply in listOf(NpTurnsWireTest.GOLDEN_TURNS, NpTurnsWireTest.GOLDEN_TURNS_UNKNOWN, NpTurnsWireTest.reply(-1, 5))) {
             val read = NpLevelWire.decode(reply, 0.milliseconds)
             assertEquals(EngineNpField.Unknown(EngineNpUnknownReason.EngineError), read.field, "${reply.toList()}")
@@ -133,7 +127,7 @@ class NpLevelWireTest {
         assertNull(read.digitConfidence)
     }
 
-    /** native/fga-ffi/src/score_engine/wire-codes.txt (kinds np_reason, np_layout and np_flag), which np_wire.rs's test reads too. */
+    // native/fga-ffi/src/score_engine/wire-codes.txt
     @Test fun `codes match the table shared with np_wire_rs`() {
         val table = repoInput("fga.scoreWireCodes").readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }

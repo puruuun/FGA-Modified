@@ -24,7 +24,6 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// Match the interactive Log tests' native runtime. API 36 remains in the isolated screenshot suite.
 @Config(sdk=[32],qualifiers="en-w840dp-h800dp-hdpi")
 class DashboardRound4UiTest {
     private val compose=createComposeRule()

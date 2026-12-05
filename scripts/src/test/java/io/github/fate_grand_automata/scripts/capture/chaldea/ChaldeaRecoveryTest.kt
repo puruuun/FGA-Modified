@@ -13,10 +13,6 @@ import kotlin.test.*
 
 private const val PACKAGE = "cc.narumi.chaldea"
 
-/**
- * Crash recovery against the real [ChaldeaSyncEngine] on a real folder: the session is a thin adapter, so what the
- * scheduler concludes and what ends up in the files is what the production code would do. Synthetic data only.
- */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChaldeaRecoveryTest {
     private lateinit var tmp: File
@@ -115,7 +111,6 @@ class ChaldeaRecoveryTest {
             store.update { it.copy(pending = it.pending + id) }
         }
 
-        /** What a write that died halfway leaves behind: the backup taken, the record persisted, the files as given. */
         fun interrupted(
             origJson: ByteArray,
             origBak: ByteArray?,
@@ -205,7 +200,6 @@ class ChaldeaRecoveryTest {
     }
 
     @Test fun validJsonWithABakStillAtItsOriginalIsFinishedToo() = world {
-        // The process died after userdata.json was written and before .bak was touched.
         interrupted(origJson, origBak, newJson, origBak)
         run()
         assertContentEquals(newJson, json("userdata.json"))
@@ -275,7 +269,6 @@ class ChaldeaRecoveryTest {
         interrupted(origJson, origBak, nowJson = null, nowBak = "{broken".toByteArray())
         run()
         assertEquals(1, sessions.sumOf { it.restores })
-        // restoreFromBackup never creates a missing userdata.json (restoreNeverCreatesAMissingFile).
         assertFalse(File(chaldea, "userdata.json").exists())
         assertContentEquals(origBak, json("userdata.json.bak"))
         assertIs<ChaldeaSyncStatus.RestoreFailed>(sch.status.value)
@@ -358,7 +351,6 @@ class ChaldeaRecoveryTest {
         assertContentEquals(cut, json("userdata.json"))
         assertNotNull(store.readInflight())
 
-        // Corrupt the stored bundle hash so bundle integrity check rejects restore.
         val prev = store.readInflight()!!
         store.writeInflight(prev.copy(packageName = PACKAGE, bundleSha256 = "00"))
         File(backups.inflightDir(PACKAGE), "userdata.json").apply {

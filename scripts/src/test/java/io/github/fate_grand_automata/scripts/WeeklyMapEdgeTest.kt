@@ -6,12 +6,12 @@ import kotlin.test.*
 
 class WeeklyMapEdgeTest {
     @Test fun `measured portrait diamonds and AP blocks include twelve pixel margins`() {
-        // KR 2560x1080 scaled to 720: diamond x102..321 y454..679; status x284..483 y570..676.
-        assertFalse(MapView.isTappable(273.0, 486.0, 1707, 720)) // Okeanos 군도, inside the portrait.
+        // docs/qa/1.7.0-beta.3-validation.md
+        assertFalse(MapView.isTappable(273.0, 486.0, 1707, 720))
         assertFalse(MapView.isTappable(332.0, 454.0, 1707, 720))
         assertFalse(MapView.isTappable(200.0, 443.0, 1707, 720))
         assertFalse(MapView.isTappable(494.0, 600.0, 1707, 720))
-        // JP weekly-route/11.png, 1280x720: diamond x0..226 y496..720; status x178..390 y609..720.
+        // docs/qa/1.7.0-beta.3-validation.md
         assertFalse(MapView.isTappable(237.0, 510.0, 1280, 720))
         assertFalse(MapView.isTappable(115.0, 485.0, 1280, 720))
         assertFalse(MapView.isTappable(401.0, 610.0, 1280, 720))
@@ -20,7 +20,6 @@ class WeeklyMapEdgeTest {
     }
 
     @Test fun `Traum 93031211 at 1083 696 reaches safe target with half distance gestures`() {
-        // Owner beta.7 log: initial edge request -36 moved only -18; the map later reaches -179.
         val target = assertNotNull(MapView.targetOrigin(1083.0, 696.0, 0.0, 180.0, 1280, 720))
         assertTrue(target in -180.0..0.0)
         val controller = VerticalMapDrag(target, 1280, 720)
@@ -56,7 +55,7 @@ class WeeklyMapEdgeTest {
     @Test fun `small actual movement is compensated and only a stationary origin stops the controller`() {
         val controller = VerticalMapDrag(-20.0, 1280, 720)
         assertNotNull(controller.next(0.0))
-        assertNotNull(controller.next(-2.0)) // Old four-pixel motion floor must not stop progress.
+        assertNotNull(controller.next(-2.0))
         assertFalse(controller.stationary)
         assertNull(controller.next(-2.0))
         assertTrue(controller.stationary)

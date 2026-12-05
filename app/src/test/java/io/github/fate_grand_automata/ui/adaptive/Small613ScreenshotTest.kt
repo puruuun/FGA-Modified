@@ -33,7 +33,7 @@ import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.ScreenshotDir
 import io.github.fate_grand_automata.ui.battle_config_item.Materials
 import io.github.fate_grand_automata.ui.battle_config_item.SupportClassPicker
-import io.github.fate_grand_automata.ui.dialog.FaceThumbnails // THUMBS613
+import io.github.fate_grand_automata.ui.dialog.FaceThumbnails
 import io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag
 import io.github.fate_grand_automata.ui.launcher.battleLauncher
 import io.github.fate_grand_automata.ui.main.MainBuildStatusRow
@@ -43,7 +43,7 @@ import io.github.fate_grand_automata.ui.pref_support.SupportViewModel
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
 import io.github.fate_grand_automata.util.StorageProvider
-import io.github.fate_grand_automata.util.SupportThumbnailIndex // THUMBS613
+import io.github.fate_grand_automata.util.SupportThumbnailIndex
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,10 +53,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/**
- * Before/after set for #613 at 360x800dp and 1280x800dp, light and dark. Images land in
- * `build/outputs/roborazzi/ui613/`. Recorded by `:app:recordRoborazziCi`, never part of the CI run.
- */
+// #613
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -128,13 +125,12 @@ class Small613ScreenshotTest(private val dark: Boolean, private val width: Int) 
         val colors = listOf(0xFF3F51B5, 0xFF009688, 0xFFE91E63, 0xFFFF9800, 0xFF795548)
         names.dropLast(1).forEachIndexed { i, n -> png(File(root, "support/servant/$n/face.png"), colors[i].toInt()) }
         File(root, "support/servant/${names.last()}").mkdirs()
-        val index = SupportThumbnailIndex { DocumentFile.fromFile(File(root, "support/servant")) } // THUMBS613
-        // Robolectric on Windows cannot run ImageDecoder, so the files are resolved by the real index but drawn from a bitmap.
-        val faces = FaceThumbnails { name -> index.thumbnail(name)?.let { android.graphics.drawable.BitmapDrawable(context.resources, Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(colors[names.indexOf(name) % colors.size].toInt()) }) } } // THUMBS613
+        val index = SupportThumbnailIndex { DocumentFile.fromFile(File(root, "support/servant")) }
+        val faces = FaceThumbnails { name -> index.thumbnail(name)?.let { android.graphics.drawable.BitmapDrawable(context.resources, Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(colors[names.indexOf(name) % colors.size].toInt()) }) } }
         val pref = prefs("s613").forBattleConfig("t").support.preferredServants
         pref.set(setOf(names[1], names[3]))
         shootDialog("ServantPicker", open = { composeRule.onNodeWithText("서번트 선호").performClick() }) {
-            pref.SupportSelectPreference("서번트 선호", names.associateWith { it }, thumbnails = faces) // THUMBS613
+            pref.SupportSelectPreference("서번트 선호", names.associateWith { it }, thumbnails = faces)
         }
     }
 

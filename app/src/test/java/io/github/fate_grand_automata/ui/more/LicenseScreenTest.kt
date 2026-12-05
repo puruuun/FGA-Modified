@@ -83,10 +83,6 @@ class LicenseScreenTest {
         if (!latch.await(LATCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)) throw AssertionError("Timed out after ${LATCH_TIMEOUT_SECONDS}s: $message")
     }
 
-    /**
-     * Leaving the screen cancels the load while an asset is being read. The caller is cancelled from the
-     * test thread, as `produceState` does on leaving, and the read is released afterwards.
-     */
     private fun cancelWhileReading(names: List<String>, onLoaded: (List<String>) -> Unit): List<String> {
         val reading = CountDownLatch(1)
         val release = CountDownLatch(1)

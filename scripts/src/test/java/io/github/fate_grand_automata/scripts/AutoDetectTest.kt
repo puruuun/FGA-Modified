@@ -32,7 +32,6 @@ class AutoDetectTest {
             }
             every { with(api) { any<Region>().exists(any<Pattern>(), any(), any()) } } returns false
             every { screens.detectMode() } returns null
-            // The result screen offers Continue, but that signal must never select FP.
             every { api.findImage(any(), Images.FPSummonContinue) } returns true
         }
     }

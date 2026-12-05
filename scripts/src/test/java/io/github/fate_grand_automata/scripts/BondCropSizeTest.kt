@@ -10,11 +10,7 @@ import io.github.lib_automata.Location
 import io.github.lib_automata.Region
 import kotlin.test.Test
 
-/**
- * The bond engine refuses a crop outside the sizes listed in native/fga-sensing/src/readers/bond/crop-size.txt (its
- * Rust test reads the same file), so every region [BondLocations] cuts for a [BondCrop] must be that size at 720p,
- * on 16:9 and wide screens.
- */
+// native/fga-sensing/src/readers/bond/crop-size.txt
 class BondCropSizeTest {
     private fun table(): Map<String, List<Int>> = RepoFiles.bondCropSize.readLines()
         .filter { it.isNotBlank() && !it.startsWith("#") }

@@ -17,6 +17,6 @@ class SkillLevelCheckAvailabilityTest {
     }
 
     @Test fun `CI uses the same disabled gate as stable`() {
-        assertFalse(skillLevelCheckAvailable()) // CI unit tests use the ci build.
+        assertFalse(skillLevelCheckAvailable())
     }
 }

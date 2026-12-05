@@ -59,7 +59,6 @@ class ChaldeaGameDataTest {
             data.costumes,
         )
         assertEquals(mapOf(505600L to 505700L, 505700L to 505600L), data.transforms)
-        // Gap at servants.3.json stops before reading servants.4.json
         assertFalse("servants.4.json" in fa.reads)
     }
 
@@ -86,23 +85,17 @@ class ChaldeaGameDataTest {
             return assertIs<ChaldeaGameDataResult.Error>(ChaldeaGameDataReader.parseResponse(raw)).code
         }
 
-        // Missing folder
         assertEquals(ChaldeaSyncCode.NotFound.name, err(FakeFileAccess(), dirExists = false))
-        // Missing version.json
         assertEquals(ChaldeaSyncCode.NotFound.name, err(FakeFileAccess()))
-        // Missing servants.1.json
         assertEquals(ChaldeaSyncCode.NotFound.name, err(FakeFileAccess(mapOf("version.json" to ver))))
-        // Invalid JSON in servants.1.json
         assertEquals(
             ChaldeaSyncCode.InvalidJson.name,
             err(FakeFileAccess(mapOf("version.json" to ver, "servants.1.json" to "{not-array".toByteArray()))),
         )
-        // Not an array in servants.1.json
         assertEquals(
             ChaldeaSyncCode.UnexpectedShape.name,
             err(FakeFileAccess(mapOf("version.json" to ver, "servants.1.json" to "{}".toByteArray()))),
         )
-        // Oversized servant file (> 16 MB)
         assertEquals(
             ChaldeaSyncCode.TooLarge.name,
             err(
@@ -112,7 +105,6 @@ class ChaldeaGameDataTest {
                 ),
             ),
         )
-        // Oversized serialized response (> 128,000 chars)
         val hugeServants = buildString {
             append('[')
             for (i in 1..4000) {
@@ -159,7 +151,6 @@ class ChaldeaGameDataTest {
         )
         val round = ChaldeaGameData.fromJson(data.toJson())
         assertEquals(data, round)
-        // Numeric keys sorted in JSON
         val obj = Json.parseToJsonElement(data.toJson()).jsonObject
         assertEquals(listOf("1", "2"), obj["costumes"]!!.jsonObject["100100"]!!.jsonObject.keys.toList())
     }

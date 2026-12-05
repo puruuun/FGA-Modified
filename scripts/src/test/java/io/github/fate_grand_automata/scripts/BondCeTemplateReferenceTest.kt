@@ -17,14 +17,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Real Grand support frames scored with the bundled bond templates, the way CESelection scores them
- * (one grayscale 720p crop of the bond region, TM_CCOEFF_NORMED, best match per template, threshold
- * [CESelection.BOND_EFFECT_SIMILARITY]; the opposite icon must stay below it).
- *
- * Frames: the owner's JP 2560x1080 capture (1706x720 game area, as the device QA does) and upstream's
- * 16:9 and wide JP captures (upstream sync v3070, `bond_ce_effect_np.png` replaced upstream).
- */
 class BondCeTemplateReferenceTest {
     private data class Row(val file: String, val boundY: Int, val expected: String)
 
@@ -59,7 +51,6 @@ class BondCeTemplateReferenceTest {
         return mat
     }
 
-    /** Game area at 720p: frames taller than 720 are scaled down, 2560x1080 becomes 1706x720. */
     private fun frame720(file: String): Mat {
         val mat = gray(RepoFiles.referenceImage(file).path)
         if (mat.rows() == 720) return mat

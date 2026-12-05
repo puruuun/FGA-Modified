@@ -44,7 +44,7 @@ class JpNamesTest {
         assertEquals(cache.dashboard(listOf(krState)), kr)
         assertTrue(urls.all { "/export/KR/" in it })
         assertEquals(listOf(10L), dashboardData(krState, kr).servants!!.map { it.id })
-        cache.dashboard(hasJpAccount = true) // Leave JP files on disk, as after deleting a JP account.
+        cache.dashboard(hasJpAccount = true)
         urls.clear()
         assertEquals(kr, cache.dashboard(listOf(krState), hasJpAccount = false))
         assertTrue(urls.isEmpty())
@@ -52,13 +52,11 @@ class JpNamesTest {
 
     @Test fun missingJpIdsFallBackToJpListsEvenWhenAccountIsLabelledKrOrNoJpAccountExists() = runBlocking {
         val cache = GameNames(directory, JpNamesFixture::download) { 1000 }
-        // Dashboard: state has JP-only servant 20 and CE 40, while hasJpAccount is false (wrong label or no JP account).
         val dashboardNames = cache.dashboard(listOf(JpNamesFixture.state), hasJpAccount = false)
         assertEquals("日本の騎士", dashboardNames.servant(20))
         assertEquals("日本の礼装", dashboardNames.equip(40))
         assertEquals(listOf(10L, 20L), dashboardData(JpNamesFixture.state, dashboardNames).servants!!.map { it.id })
 
-        // Friends: JP-only servant 20 and CE 40 resolve even when hasJpAccount is false.
         val friendNames = GameNames(File(directory, "friends"), JpNamesFixture::download) { 1000 }
             .friends(listOf(10, 20), listOf(30, 40), hasJpAccount = false)
         assertEquals("한국 기사", friendNames.servant(10))
@@ -66,7 +64,6 @@ class JpNamesTest {
         assertEquals("한국 예장", friendNames.equip(30))
         assertEquals("日本の礼装", friendNames.equip(40))
 
-        // Log resolve: JP-only servant 20, CE 40, and item 200 resolve even when hasJpAccount is false.
         val run = RunGains(items = listOf(GainedItem(1, 20, 1), GainedItem(3, 40, 1), GainedItem(2, 200, 1)),
             bond = mapOf(20L to 1))
         val logNames = GameNames(File(directory, "logs"), JpNamesFixture::download) { 1000 }

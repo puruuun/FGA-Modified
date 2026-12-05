@@ -18,7 +18,6 @@ import java.util.Collections
 import kotlin.system.measureTimeMillis
 import kotlin.test.*
 
-/** Hand-made exports in the shape of Atlas's `nice_shop.json` and `nice_event.json`, with fields the summaries must drop. */
 internal const val NICE_SHOP_FIXTURE = """[
  {"id":1,"baseShopId":1,"shopType":"none","eventId":0,"name":"친구 포인트 소환","detail":"x","payType":"friendPoint",
   "cost":{"item":{"id":4,"name":"친구 포인트","icon":"https://static.atlasacademy.io/KR/Items/12.png","uses":[]},"amount":200},
@@ -208,8 +207,6 @@ class ShopRecordsTest {
         val state = AccountState(mapOf("userGame" to """[{"name":"x","lv":1}]""", "userShop" to "not json {"), "[]", null, 100, 200)
         assertTrue(dashboardData(state, GameNameMap()).hasShopRecords)
     }
-
-    // --- The name lists ---
 
     private fun names(script: () -> Boolean = { false }, time: () -> Long = { 1000L }, download: (String) -> String) =
         GameNames(directory, download, time, script)

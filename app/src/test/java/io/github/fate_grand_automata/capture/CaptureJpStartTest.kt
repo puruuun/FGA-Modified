@@ -45,7 +45,6 @@ class CaptureJpStartTest {
     }
 
     private fun install(name: String) = shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = name })
-    // KR readiness validates the pair; JP fixtures here only exercise its separate presence check.
     private fun certificate(jp: Boolean) {
         if (!jp) {
             CertStore.commit(context, CertStore.prepare())

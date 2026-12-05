@@ -14,7 +14,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlin.test.Test
 
-/** The selection must decide from whatever engine answers behind the interface (design 0025, D-3). */
+// docs/design/0025-rust-engine-migration.md
 class SupportScoreSelectionReaderSeamTest {
     private class FakeReader(private val result: SupportScores) : ISupportScoreReader {
         var calls = 0

@@ -7,11 +7,6 @@ import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreSelect
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScores
 import kotlin.test.Test
 
-/**
- * The selection's score policy as a table, whatever read the scores: a class condition needs class 62; a Grand
- * condition needs a compound display with Grand 16, so an ordinary "+NN" never passes it; no condition always passes.
- * Each row gives the result for (no condition, class only, Grand only, both).
- */
 class SupportScoreMatchesPolicyTest {
     private val table = listOf(
         SupportScores(62, null, SupportScoreDisplay.Ordinary) to listOf(true, true, false, false),

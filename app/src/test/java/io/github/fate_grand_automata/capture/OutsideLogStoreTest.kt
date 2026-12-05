@@ -102,7 +102,7 @@ class OutsideLogStoreTest {
         store.add(outsideFixture("middle", 2000))
         val battles = BattleLogRepository(directory).entries.first()
         assertEquals(listOf("after", "outside:middle", "before"), mixedCaptureLogs(battles, store.entries).map { it.id })
-        // The old file is migrated once into battle-log/ (issue #280) and then removed.
+        // #280
         assertFalse(File(directory, "battle-log.json").exists())
         assertTrue(File(directory, "battle-log/index.json").exists())
         store.clear()

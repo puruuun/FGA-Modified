@@ -40,7 +40,7 @@ class LogInteractionsTest {
         rule.onNodeWithText("Delete selected").performClick()
         assertTrue(deleted.isEmpty())
         rule.onNodeWithText("Delete 2 selected records?").assertIsDisplayed()
-        rule.onAllNodesWithText("Cancel").onLast().performClick() // Dismiss confirmation only.
+        rule.onAllNodesWithText("Cancel").onLast().performClick()
         rule.onNodeWithText("Delete selected").performClick()
         rule.onNodeWithText("Delete").performClick()
         assertEquals(setOf("battle", "outside:${live.id}"), deleted.toSet())

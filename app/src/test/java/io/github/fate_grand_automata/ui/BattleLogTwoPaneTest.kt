@@ -43,7 +43,6 @@ class BattleLogTwoPaneTest {
         composeRule.onNodeWithText(context.getString(R.string.battle_log_delete)).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.battle_log_delete_all)).assertDoesNotExist()
         composeRule.onAllNodesWithText(old.configName)[0].assertIsDisplayed()
-        // The newest entry has the bond section; it is the one selected by default.
         composeRule.onNodeWithText(bondTotals).assertIsDisplayed()
         composeRule.onAllNodesWithText(recent.configName).assertCountEquals(2)
     }

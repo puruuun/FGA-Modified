@@ -34,8 +34,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
-// Upper bounds that only catch a hang. A test passes when the proxy's own signal arrives (a reply, a
-// closed socket, a seam callback), however slowly a loaded CPU delivers it; never when a clock runs out.
 private const val HANG_GUARD_MS = 30_000
 private const val HANG_GUARD_SECONDS = 30L
 private const val TEST_TIMEOUT_MS = 90_000L
@@ -54,16 +52,13 @@ class ProxyServerTest {
         }
 
         try {
-            // First connection: triggers OOM in handle
             val client1 = Socket()
             client1.connect(InetSocketAddress("127.0.0.1", port), HANG_GUARD_MS)
             client1.getOutputStream().write("CONNECT dummy:443 HTTP/1.1\r\n\r\n".toByteArray())
             client1.getOutputStream().flush()
-            // Server will catch OOM and close client1 in finally
             client1.getInputStream().read()
             runCatching { client1.close() }
 
-            // Second connection: server must still accept and process normally
             val client2 = Socket()
             client2.connect(InetSocketAddress("127.0.0.1", port), HANG_GUARD_MS)
             client2.getOutputStream().write("GET / HTTP/1.1\r\n\r\n".toByteArray())
@@ -171,7 +166,6 @@ class ProxyServerTest {
         val proxy = ProxyServer(emptyMap(), ProxyOptions(socks5 = true, ipSniff = true))
         val port = proxy.start(0)
         try {
-            // Valid SOCKS5 IPv4 tunnel
             Socket("127.0.0.1", port).use { s ->
                 s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
@@ -190,14 +184,12 @@ class ProxyServerTest {
                 assertEquals("HELLO", String(inp.readNBytes(5)))
             }
 
-            // Unsupported auth method -> 0x05 0xFF
             Socket("127.0.0.1", port).use { s ->
                 s.soTimeout = HANG_GUARD_MS
                 s.getOutputStream().apply { write(byteArrayOf(0x05, 0x01, 0x02)); flush() }
                 assertContentEquals(byteArrayOf(0x05, 0xFF.toByte()), s.getInputStream().readNBytes(2))
             }
 
-            // Unsupported command (UDP associate 0x03) -> reply 0x07
             Socket("127.0.0.1", port).use { s ->
                 s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
@@ -210,7 +202,6 @@ class ProxyServerTest {
                 assertContentEquals(Socks5.reply(Socks5.REP_COMMAND_NOT_SUPPORTED), inp.readNBytes(10))
             }
 
-            // Domain CONNECT to dead local port -> SOCKS5 connection refused 0x05
             val deadPort = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { it.localPort }
             Socket("127.0.0.1", port).use { s ->
                 s.soTimeout = HANG_GUARD_MS
@@ -386,9 +377,6 @@ class ProxyServerTest {
             assertEquals(listOf("https://$gameHost/login/top"), capturedTargets.toList())
             assertEquals(1, gameConnects.get())
 
-            // Start request 2 while reading is ON, pause at upstream so it is genuinely in-flight,
-            // turn reading OFF, then let upstream respond: client receives full response,
-            // onGameResponse is NOT called, and connection closes cleanly on next boundary.
             tlsClient.getOutputStream().apply {
                 write("GET /battle/result HTTP/1.1\r\nHost: $gameHost\r\n\r\n".toByteArray())
                 flush()
@@ -404,7 +392,6 @@ class ProxyServerTest {
             assertTrue(String(body2.payload!!).contains("battle/result"))
             assertEquals(1, capturedTargets.size, "Expected onGameResponse NOT to be called after reading turned off")
 
-            // Next boundary should be closed cleanly by proxy
             val eof = runCatching { reader.readHead() }.getOrNull()
             assertEquals(null, eof)
             assertEquals(1, upstreamAcceptCount.get())
@@ -435,7 +422,6 @@ class ProxyServerTest {
             assertTrue(heldLatch.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
             Socket("127.0.0.1", port).use { s3 ->
                 s3.soTimeout = HANG_GUARD_MS
-                // Capped: the proxy closes it without a reply. A read timeout is not EOF and fails the test.
                 assertEquals(-1, readEofOrReset(s3.getInputStream()))
             }
         } finally {
@@ -456,7 +442,6 @@ class ProxyServerTest {
                 silentUpstream.accept().use { s ->
                     s.getInputStream().readNBytes(4)
                     upstreamAccept.countDown()
-                    // Stays open until the test ends, so EOF on the client can only come from the proxy's idle close.
                     releaseUpstream.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS)
                 }
             }
@@ -476,13 +461,11 @@ class ProxyServerTest {
                 }
                 val resp = readUntilBlankLine(s.getInputStream())
                 assertTrue(resp.startsWith("HTTP/1.1 200"))
-                // Send non-TLS probe so peek exits immediately and the tunnel is established, then go idle.
                 s.getOutputStream().apply {
                     write("PING".toByteArray())
                     flush()
                 }
                 assertTrue(upstreamAccept.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))
-                // No further traffic in either direction -> proxy closes tunnel after ~150 ms
                 assertEquals(-1, s.getInputStream().read())
             }
         } finally {
@@ -506,7 +489,6 @@ class ProxyServerTest {
         proxy.setContexts(emptyMap())
         val port = proxy.start(0)
         try {
-            // Non-game host failure must NOT increment game upstream failure counter
             Socket("127.0.0.1", port).use { s ->
                 s.soTimeout = HANG_GUARD_MS
                 s.getOutputStream().apply {
@@ -537,11 +519,9 @@ class ProxyServerTest {
             }
         }.apply { isDaemon = true; start() }
 
-        // A tunnel that wrongly peeked would hold the probe for the whole sniff deadline, longer than the read guard below.
         val proxy = ProxyServer(emptyMap()).apply { peerSniffTimeoutMsForTesting = HANG_GUARD_MS * 2 }
         val port = proxy.start(0)
         try {
-            // CONNECT to IP literal with TLS-like first byte 0x16 must tunnel immediately (no peek).
             Socket("127.0.0.1", port).use { s ->
                 s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
@@ -557,7 +537,6 @@ class ProxyServerTest {
                 assertContentEquals(probe, inp.readNBytes(3))
             }
 
-            // First byte 0x05 is NOT treated as SOCKS5 under default options (501 on HTTP line or close on EOF).
             Socket("127.0.0.1", port).use { s ->
                 s.soTimeout = HANG_GUARD_MS
                 s.getOutputStream().apply {
@@ -796,16 +775,11 @@ class ProxyServerTest {
                 s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
-                // Taken before the CONNECT so that the peek, which starts after the 200, cannot start earlier.
                 startedAtNs.set(System.nanoTime())
                 out.write("CONNECT 127.0.0.1:${echoServer.localPort} HTTP/1.1\r\n\r\n".toByteArray())
                 out.flush()
                 assertTrue(readUntilBlankLine(inp).startsWith("HTTP/1.1 200"))
 
-                // A TLS record header sent one byte per 1.2 s: no single read waits 3 s, but the
-                // total peek deadline (3 s) must still end the peek and start the tunnel. A per-read
-                // deadline would start it only after the last byte, so the tunnel must start while
-                // the sender still has bytes left.
                 val header = byteArrayOf(0x16, 0x03, 0x01, 0x00, 0x20, 0x01)
                 var sent = 0
                 for (b in header) {
@@ -836,7 +810,6 @@ class ProxyServerTest {
         val t = Thread {
             runCatching {
                 echoServer.accept().use { s ->
-                    // The proxy forwards part 1 only after its peek timed out, so its arrival is the timeout signal.
                     val first = s.getInputStream().readNBytes(3)
                     received.write(first)
                     part1AtUpstream.countDown()
@@ -889,7 +862,6 @@ class ProxyServerTest {
         val mitmCerts = SingleUseCa.issue(gameHost)
         val mitmServerCtx = serverSslContext(mitmCerts)
         val mitmClientCtx = clientTrustContext(mitmCerts)
-        // Accept TCP so preconnect succeeds, then close immediately to trigger a TLS-stage upstream failure.
         val tlsDropServer = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         val acceptThread = Thread {
             runCatching {
@@ -1001,7 +973,6 @@ class ProxyServerTest {
             }
             assertTrue(readUntilBlankLine(raw.getInputStream()).startsWith("HTTP/1.1 200"))
 
-            // Turn reading off before the TLS handshake and first request; connection keeps its snapshot.
             proxy.setContexts(emptyMap())
 
             val tlsClient = mitmClientCtx.socketFactory.createSocket(raw, "127.0.0.1", mockServer.localPort, true) as SSLSocket
@@ -1014,8 +985,6 @@ class ProxyServerTest {
                 write("GET /login/top HTTP/1.1\r\nHost: $gameHost\r\n\r\n".toByteArray())
                 flush()
             }
-            // Reading is off: the request still reaches the upstream and the client gets the
-            // response, but nothing is recorded; then the connection is closed.
             val reader = HttpReader(tlsClient.getInputStream())
             val head = reader.readHead()
             assertTrue(head != null && head.status == 200, "client must get the upstream response")
@@ -1023,7 +992,6 @@ class ProxyServerTest {
             assertEquals("""{"ok":true,"req":"/login/top"}""", String(body.payload ?: ByteArray(0)))
             assertEquals(listOf("/login/top"), upstreamTargets.toList())
             assertEquals(emptyList(), capturedTargets.toList())
-            // Closed means EOF or a close-type socket/TLS exception; anything else fails the test.
             val closed = try {
                 tlsClient.getInputStream().read()
             } catch (_: java.net.SocketException) {
@@ -1043,8 +1011,6 @@ class ProxyServerTest {
 
     @Test(timeout = TEST_TIMEOUT_MS)
     fun maxConnectionsCapReleasesSlotWhenConnectionCloses() {
-        // The pool may run the handler of the second connection first, so each handler is held by the
-        // client port of the connection it serves, not by the order in which the hooks are entered.
         val firstPort = AtomicInteger(0)
         val secondPort = AtomicInteger(0)
         val twoHeld = CountDownLatch(2)
@@ -1069,7 +1035,6 @@ class ProxyServerTest {
             }
         }
         val port = proxy.start(0)
-        // Bound before connecting, so the ports are known before any handler can look at them.
         val s1 = Socket().apply { bind(InetSocketAddress("127.0.0.1", 0)) }
         val s2 = Socket().apply { bind(InetSocketAddress("127.0.0.1", 0)) }
         firstPort.set(s1.localPort)
@@ -1245,7 +1210,6 @@ class ProxyServerTest {
         }
         val proxyPort = proxy.start(0)
         try {
-            // 1. Non-game SNI blind tunnel succeeds end-to-end with upstream's own TLS certificate
             val raw = Socket("127.0.0.1", proxyPort)
             raw.soTimeout = HANG_GUARD_MS
             val tlsClient = upstreamClientCtx.socketFactory.createSocket(raw, nonGameHost, 443, true) as SSLSocket
@@ -1266,7 +1230,6 @@ class ProxyServerTest {
             assertEquals(0, unexpectedCount.get())
             runCatching { tlsClient.close() }
 
-            // 2. Non-game SNI blind tunnel failure increments nonGameUpstreamFailures, NOT gameUpstreamFailures
             val raw2 = Socket("127.0.0.1", proxyPort)
             raw2.soTimeout = HANG_GUARD_MS
             val tlsClient2 = upstreamClientCtx.socketFactory.createSocket(raw2, "dead.example.com", 443, true) as SSLSocket
@@ -1301,7 +1264,6 @@ class ProxyServerTest {
         )
         val proxyPort = proxy.start(0)
         try {
-            // 1. Plain non-TLS HTTP bytes -> closed and counted as unexpected
             Socket("127.0.0.1", proxyPort).use { s ->
                 s.soTimeout = HANG_GUARD_MS
                 s.getOutputStream().apply {
@@ -1311,7 +1273,6 @@ class ProxyServerTest {
                 assertEquals(-1, readEofOrReset(s.getInputStream()))
             }
 
-            // 2. TLS ClientHello without SNI extension -> closed and counted as unexpected
             val raw = Socket("127.0.0.1", proxyPort)
             raw.soTimeout = HANG_GUARD_MS
             val tlsNoSni = SSLContext.getDefault().socketFactory.createSocket(raw, "127.0.0.1", proxyPort, true) as SSLSocket
@@ -1434,7 +1395,6 @@ class ProxyServerTest {
         ).apply {
             ipPreconnectTimeoutMsForTesting = 150
             transparentUpstreamOverrideForTesting = { _, _ ->
-                // TEST-NET-1 (RFC 5737): unroutable so connect either times out or fails unreachable.
                 InetSocketAddress("192.0.2.1", 443)
             }
         }
@@ -1664,7 +1624,6 @@ class ProxyServerTest {
             out.flush()
             assertContentEquals(Socks5.reply(Socks5.REP_SUCCEEDED), inp.readNBytes(10))
 
-            // TLS handshake verifies the peeked ClientHello bytes were forwarded intact to upstream.
             val tlsClient = upstreamClientCtx.socketFactory.createSocket(raw, nonGameHost, p, true) as SSLSocket
             tlsClient.sslParameters = tlsClient.sslParameters.apply {
                 serverNames = listOf(SNIHostName(nonGameHost))
@@ -1725,7 +1684,6 @@ class ProxyServerTest {
         }
         val proxyPort = proxy.start(0)
         try {
-            // Hostname HTTP CONNECT must not send 200 before upstream connect completes.
             Socket("127.0.0.1", proxyPort).use { s ->
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
@@ -1748,7 +1706,6 @@ class ProxyServerTest {
                 assertEquals("ECHO", String(inp.readNBytes(4)))
             }
 
-            // Hostname HTTP CONNECT to dead upstream closes without sending 200.
             Socket("127.0.0.1", proxyPort).use { s ->
                 s.soTimeout = HANG_GUARD_MS
                 s.getOutputStream().apply {
@@ -1774,7 +1731,6 @@ class ProxyServerTest {
         val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         val accepted = CopyOnWriteArrayList<Socket>()
         try {
-            // 1. Both sockets already closed.
             val closedUp = Socket().apply { close() }
             val closedClient = Socket().apply { close() }
             val tBothClosed = proxy.startPumpThread(closedUp, closedClient, 0L, AtomicLong(0))
@@ -1784,7 +1740,7 @@ class ProxyServerTest {
             assertTrue(closedUp.isClosed)
             assertTrue(closedClient.isClosed)
 
-            // 2. Upstream open, client already closed (matches Socket.getOutputStream crash in #479).
+            // #479
             val openUp = Socket("127.0.0.1", server.localPort)
             accepted += server.accept()
             val closedClient2 = Socket().apply { close() }
@@ -1795,7 +1751,6 @@ class ProxyServerTest {
             assertTrue(openUp.isClosed)
             assertTrue(closedClient2.isClosed)
 
-            // 3. Upstream already closed, client open (matches Socket.getInputStream crash).
             val closedUp3 = Socket().apply { close() }
             val openClient = Socket("127.0.0.1", server.localPort)
             accepted += server.accept()
@@ -1839,7 +1794,6 @@ class ProxyServerTest {
         }
     }
 
-    // A closed peer is EOF, or a reset when it closed with unread data; a read timeout propagates.
     private fun readEofOrReset(input: java.io.InputStream): Int =
         try {
             input.read()

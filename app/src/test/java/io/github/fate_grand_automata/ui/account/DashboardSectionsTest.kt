@@ -113,7 +113,6 @@ class DashboardSectionsTest {
     @Test fun withoutTheItemListNoValueIsInventedAsZero() {
         val d = data(resources = mapOf(2L to 6L, 1L to 5L, 101L to 3L, 18L to 0L))
         assertEquals(listOf(101L), overviewResources(d).fruits.map { it.first })
-        // A real stored zero stays; an id the account has no value for does not appear, and there is no teapot row.
         assertEquals(listOf("2", "18", "1"), keys(d))
         assertEquals(listOf("2", "18", "1").zip(listOf(6L, 0L, 5L)), overviewResources(d).resources.map { it.key to it.count })
         assertEquals(emptyList<String>(), keys(data()))

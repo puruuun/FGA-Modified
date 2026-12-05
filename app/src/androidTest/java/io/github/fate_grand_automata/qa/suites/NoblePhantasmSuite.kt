@@ -10,12 +10,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
 
-/**
- * Noble Phantasm suite (0006 §4.4, §8). Each case names a support row either by its position on the
- * frame ("rowY720", the row's top in 720p, matched within 3 px) or by its detected order ("rowIndex").
- * Each match says which saved NP image must (or must not) match that row's NP block. The production
- * selection decides pass/fail; bestScore is recorded so the threshold can be checked.
- */
 internal fun FixtureApi.verifyNoblePhantasm(): JSONObject {
     val result = JSONObject()
     val selection = NoblePhantasmSelection(this)

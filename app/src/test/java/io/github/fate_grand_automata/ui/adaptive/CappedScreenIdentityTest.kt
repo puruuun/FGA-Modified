@@ -26,7 +26,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Runs in Main CI. Each screen must match its uncapped baseline through the cap boundary. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -66,7 +65,6 @@ class CappedScreenIdentityTest(private val screen: CappedScreen, private val wid
             assertTrue("$screen at $widthDp dp must be pixel-identical", uncapped.sameAs(actual))
         } else {
             assertFalse("$screen at 1600 dp must differ from the uncapped control", uncapped.sameAs(actual))
-            // Both outer margins retain the same window background as the uncapped screen.
             assertEquals(uncapped.getPixel(0, 0), actual.getPixel(0, 0))
             assertEquals(actual.getPixel(0, 0), actual.getPixel(actual.width - 1, 0))
         }

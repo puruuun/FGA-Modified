@@ -23,7 +23,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The dashboard additions of #615: in-progress block, login cells, parties, servant command codes and card boost. */
+// #615
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [32])
@@ -52,13 +52,10 @@ class Dashboard615UiTest {
     private fun allTexts(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().map {
         it.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { text -> text.text }
     }
-    /** The text of every text node below [tag], in tree order; the tag sits on a container, not on a merged text. */
     private fun under(tag: String) = compose.onAllNodes(hasAnyAncestor(hasTestTag(tag)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
         .fetchSemanticsNodes().joinToString("|") { it.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { text -> text.text } }
     private fun bounds(tag: String) = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
     private fun waitForServants() = compose.waitUntil(10_000) { compose.onAllNodesWithTag("dashboard-servant-row").fetchSemanticsNodes().isNotEmpty() }
-
-    // In-progress block
 
     @Test fun onNarrowTheBlockSitsBetweenTheApplesAndTheServants() {
         show(360)
@@ -131,8 +128,6 @@ class Dashboard615UiTest {
         compose.onNodeWithTag("overview-progress-event:80500").assertDoesNotExist()
     }
 
-    // Login cells
-
     @Test fun theLoginCellsShowTheCountsAndTheDaysLeft() {
         show(1280)
         assertEquals("누적 로그인|2,774일", under("overview-account:loginTotal"))
@@ -159,8 +154,6 @@ class Dashboard615UiTest {
         listOf("loginTotal", "loginSeq", "loginNext").forEach { compose.onNodeWithTag("overview-account:$it").assertDoesNotExist() }
     }
 
-    // Formations
-
     private fun chips() = compose.onAllNodes(hasTestTag("dashboard-party-chips").not() and hasAnyAncestor(hasTestTag("dashboard-party-chips")) and hasClickAction())
     private fun selectParty(no: Int) {
         compose.onNodeWithTag("dashboard-party-chip:$no").performScrollTo().performClick()
@@ -175,7 +168,6 @@ class Dashboard615UiTest {
         compose.onNodeWithTag("dashboard-party-chip:3").assertDoesNotExist()
         compose.onNodeWithTag("dashboard-party-chip:1").assertIsSelected()
         compose.onNodeWithTag("dashboard-party-chip:2").assertIsNotSelected()
-        // Only the selected party is on screen, and its header carries the user's name rather than the chip.
         compose.onNodeWithTag("dashboard-party:1").assertExists()
         compose.onNodeWithTag("dashboard-party:2").assertDoesNotExist()
         assertEquals(listOf("파티 1 · 주력 파티"), allTexts("dashboard-party-title"))
@@ -194,7 +186,6 @@ class Dashboard615UiTest {
         compose.onNodeWithTag("dashboard-party-chip:5").assertIsSelected()
         assertEquals(listOf("파티 5 · 농장"), allTexts("dashboard-party-title"))
         assertEquals(2, compose.onAllNodes(hasTestTag("dashboard-party-row")).fetchSemanticsNodes().size)
-        // This party has no mystic code and no support slot.
         compose.onAllNodes(hasTestTag("dashboard-party-mystic")).assertCountEquals(0)
         compose.onAllNodes(hasTestTag("dashboard-party-support")).assertCountEquals(0)
 
@@ -217,7 +208,6 @@ class Dashboard615UiTest {
     @Test fun aSlotWhoseCeIsUnknownShowsNoCeLineInsteadOfNoCe() {
         val unknown = fixture.parties.first().let { p -> p.copy(slots = p.slots.map { if (it.position == 3) it.copy(ceMissing = true) else it }) }
         show(360, data = fixture.data().copy(parties = listOf(unknown)), section = DashboardBlockId.SupportFormation)
-        // Servant 43 (position 3) has no CE of its own; only servant 31 keeps "예장 없음".
         assertEquals(1, compose.onAllNodes(hasText("예장 없음")).fetchSemanticsNodes().size)
     }
 
@@ -226,10 +216,8 @@ class Dashboard615UiTest {
         val support = compose.onNodeWithTag("dashboard-party-support")
         support.assertExists()
         compose.onNode(hasText("서포트") and hasAnyAncestor(hasTestTag("dashboard-party-support"))).assertExists()
-        // A row of normal height, not a thin band, and nothing but the name beside the placeholder.
         assertTrue(bounds("dashboard-party-support").let { (it.bottom - it.top).value } >= 56f)
         assertEquals("서포트", under("dashboard-party-support"))
-        // The support slot is the sixth position of party 1, after the five servants.
         assertTrue(bounds("dashboard-party-support").top > compose.onAllNodes(hasTestTag("dashboard-party-row")).onLast().getUnclippedBoundsInRoot().top)
     }
 
@@ -238,7 +226,6 @@ class Dashboard615UiTest {
         val face = compose.onAllNodes(hasTestTag("dashboard-party-row")).onFirst().getUnclippedBoundsInRoot().left
         val mystic = compose.onNodeWithTag("dashboard-party-mystic").getUnclippedBoundsInRoot()
         assertEquals(face.value, mystic.left.value, 0.5f)
-        // The text sits after the 40 dp icon spot and its gap, with or without an icon, as the servant names do.
         val text = compose.onNode(hasText("마술예장: 샘플 전투복"), useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertEquals(face.value + 48f, text.left.value, 1f)
     }
@@ -256,17 +243,13 @@ class Dashboard615UiTest {
         compose.onNodeWithTag("dashboard-section:${DashboardBlockId.SupportFormation}").assertExists()
     }
 
-    // Servants
-
     @Test fun theWideTableHasTwoMoreColumnsWhenSomeServantHasCodesOrBoost() {
         show(1280, section = 3)
         waitForServants()
         compose.onNode(hasText("코드") and hasAnyAncestor(hasTestTag("dashboard-servant-header"))).assertExists()
         compose.onNode(hasText("카드 강화") and hasAnyAncestor(hasTestTag("dashboard-servant-header"))).assertExists()
-        // Servant 10 has the highest bond rank and leads the list.
         assertEquals("2 / 5", allTexts("dashboard-servant-codes")[0])
         assertEquals("+1,000 (2)", allTexts("dashboard-servant-boost")[0])
-        // A servant with a row but nothing enhanced shows its codes only.
         assertTrue(allTexts("dashboard-servant-codes").containsAll(listOf("5 / 5", "0 / 3")))
         assertTrue(allTexts("dashboard-servant-boost").contains("+500 (1)"))
         assertTrue(allTexts("dashboard-servant-codes").any { it.isEmpty() })
@@ -286,7 +269,6 @@ class Dashboard615UiTest {
         val extras = allTexts("dashboard-servant-extras")
         assertEquals(listOf("커맨드 코드 2 / 5 · 카드 강화 +1,000 (2장)", "커맨드 코드 5 / 5", "카드 강화 +500 (1장)", "커맨드 코드 0 / 3"), extras)
         assertTrue(allTexts("dashboard-servant-levels").none { it.contains("커맨드 코드") || it.contains("카드 강화") })
-        // The fifth servant down the list has neither and keeps three lines.
         compose.onNodeWithTag("dashboard-servant-list").performScrollToIndex(5)
         compose.waitForIdle()
         assertTrue(allTexts("dashboard-servant-levels").isNotEmpty())

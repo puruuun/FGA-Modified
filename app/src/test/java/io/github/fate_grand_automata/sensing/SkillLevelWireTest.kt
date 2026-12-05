@@ -12,16 +12,12 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class SkillLevelWireTest {
     companion object {
-        /** skill_wire.rs `golden_level_reply`: `Lv.10/10` on the panel. */
         val GOLDEN_SKILL_PANEL = intArrayOf(0x46534C31, 0, 10, 0, 0x3F400000, 0x3F000000, 1234, 0, 0x3F800000, 8, 76, 118, 46, 49, 48, 47, 49, 48)
 
-        /** skill_wire.rs `golden_zero_reply`: a current level of 0. */
         val GOLDEN_SKILL_ZERO = intArrayOf(0x46534C31, 0, 0, 0, 0x3F400000, 0x3F000000, 3, 0, 0x3F800000, 1, 48)
 
-        /** skill_wire.rs `golden_unknown_reply`. */
         val GOLDEN_SKILL_UNKNOWN = intArrayOf(0x46534C31, 0, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 0x3F800000, 2, 48, 53)
 
-        /** skill_wire.rs `golden_among_digits_reply`: `7`, accepted by the among-digits rule. */
         val GOLDEN_SKILL_AMONG_DIGITS = intArrayOf(0x46534C31, 0, 7, 0, 0x3F400000, 0x3F000000, 9, 1, 0x3F800000, 1, 55)
 
         fun reply(level: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray =
@@ -70,7 +66,6 @@ class SkillLevelWireTest {
     }
 
     @Test fun `a level outside the crop's range is an engine error, never a level`() {
-        // A 0 is a level only where the reader can answer it, a 10 only where it can.
         isEngineError(GOLDEN_SKILL_ZERO, SkillLevelCrop.SkillNext)
         isEngineError(GOLDEN_SKILL_ZERO, SkillLevelCrop.AppendNext)
         isEngineError(GOLDEN_SKILL_ZERO, SkillLevelCrop.SkillPanel)
@@ -86,7 +81,6 @@ class SkillLevelWireTest {
     }
 
     @Test fun `an NP change turns reply is an engine error for the skill level parser`() {
-        // A crop-size unknown has no text: 9 ints, shorter than this header, and still named by its magic.
         for (reply in listOf(NpTurnsWireTest.GOLDEN_TURNS, NpTurnsWireTest.GOLDEN_TURNS_UNKNOWN, NpTurnsWireTest.reply(-1, 5))) {
             for (kind in SkillLevelCrop.entries) {
                 val read = SkillLevelWire.decode(reply, kind, 0.milliseconds)
@@ -120,7 +114,6 @@ class SkillLevelWireTest {
         isEngineError(null)
         isEngineError(IntArray(0))
         isEngineError(GOLDEN_SKILL_PANEL.copyOf(9))
-        // The score and NP level replies are not skill level replies.
         isEngineError(ScoreWireTest.GOLDEN_COMPOUND)
         isEngineError(NpLevelWireTest.GOLDEN_NP_LEVEL)
         isEngineError(GOLDEN_SKILL_PANEL.copyOf().also { it[0] = NpLevelWire.MAGIC })
@@ -128,7 +121,6 @@ class SkillLevelWireTest {
         isEngineError(reply(-1, 0))
         isEngineError(reply(-1, 6))
         isEngineError(reply(-1, 3, status = 2))
-        // The among-digits flag without the confidence it is sent with.
         isEngineError(reply(5, 0, flags = 1))
         isEngineError(GOLDEN_SKILL_PANEL.copyOf().also { it[6] = -1 })
         isEngineError(GOLDEN_SKILL_PANEL.copyOf().also { it[9] = 5 })
@@ -149,7 +141,7 @@ class SkillLevelWireTest {
         assertNull(read.digitConfidence)
     }
 
-    /** native/fga-ffi/src/score_engine/wire-codes.txt (kinds skill_reason, skill_layout, skill_flag, skill_crop), which skill_wire.rs's test reads too. */
+    // native/fga-ffi/src/score_engine/wire-codes.txt
     @Test fun `codes match the table shared with skill_wire_rs`() {
         val table = repoInput("fga.scoreWireCodes").readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }

@@ -23,7 +23,6 @@ import kotlin.test.*
 private const val PKG = "cc.narumi.chaldea"
 private const val MIN = 60_000L
 
-/** Scripted outside world: Chaldea state, the service and the accounts. Entirely synthetic. */
 @OptIn(ExperimentalCoroutinesApi::class)
 private class Fx(val ts: TestScope, val tmp: File) {
     var enabled = true
@@ -39,7 +38,6 @@ private class Fx(val ts: TestScope, val tmp: File) {
     var clockOffset = 0L
     var wall = 1000L
 
-    // Scripted service
     var stateFn: (now: Long, call: Int) -> ChaldeaRunState = { _, _ -> ChaldeaRunState.NotRunning }
     var stateCalls = 0
     var onState: (suspend (Int) -> Unit)? = null
@@ -232,14 +230,12 @@ class ChaldeaSyncSchedulerTest {
         Fx(this, tmp).block()
     }
 
-    // ---- quiet timer, script hold ----
-
     @Test fun quietTimerRestartsOnEachSave() = fx {
         account("a")
         start()
         sch.onAccountSaved(listOf("a"))
         advance(59_000)
-        sch.onAccountSaved(listOf("a")) // restarts the minute
+        sch.onAccountSaved(listOf("a"))
         advance(59_000)
         assertEquals(0, opened, "no attempt 118 s in, the timer restarted at 59 s")
         advance(2_000)
@@ -311,7 +307,7 @@ class ChaldeaSyncSchedulerTest {
         sch.onScriptStart()
         sch.onAccountSaved(listOf("a"))
         advance(100)
-        sch.onScriptEnd() // one end is enough after two starts
+        sch.onScriptEnd()
         advance(20_000)
         assertEquals(1, commits.size)
     }
@@ -319,14 +315,12 @@ class ChaldeaSyncSchedulerTest {
     @Test fun scriptHoldExpiresAfterSixHours() = fx {
         account("a")
         start()
-        sch.onScriptStart() // the end hook never comes
+        sch.onScriptStart()
         advance(6 * 3_600_000L + MIN)
         sch.onAccountSaved(listOf("a"))
         advance(MIN + 1_000)
         assertEquals(1, commits.size)
     }
-
-    // ---- patch hash, unknown, visible, background ----
 
     @Test fun samePatchHashMeansNoSessionAndNoClose() = fx {
         account("a")
@@ -385,14 +379,13 @@ class ChaldeaSyncSchedulerTest {
         gameVisible = true
         stateFn = { _, _ -> ChaldeaRunState.Background }
         start()
-        sch.onAccountSaved(listOf("a")) // first background observation at 1 min
+        sch.onAccountSaved(listOf("a"))
         advance(30 * MIN)
         assertEquals(0, count("forceStop"), "29 minutes of background")
         advance(MIN + 100)
         assertEquals(1, count("forceStop"))
         val order = log.filter { it in setOf("forceStop", "prepare", "commit") }
         assertEquals(listOf("forceStop", "prepare", "commit"), order)
-        // The state was read again right before the close.
         val closeIndex = log.indexOf("forceStop")
         assertEquals("state", log[closeIndex - 1])
         assertEquals("gameVisible", log[closeIndex - 2])
@@ -442,9 +435,9 @@ class ChaldeaSyncSchedulerTest {
         start()
         sch.onAccountSaved(listOf("a"))
         advance(20 * MIN)
-        clockOffset += 60 * MIN // the process was frozen: the next observation is an hour late
+        clockOffset += 60 * MIN
         advance(MIN)
-        advance(29 * MIN) // 50 minutes of virtual time; 30 minutes after the restart is at 51
+        advance(29 * MIN)
         assertEquals(0, count("forceStop"), "a long gap must not count as background time")
         advance(2 * MIN)
         assertEquals(1, count("forceStop"))
@@ -462,8 +455,6 @@ class ChaldeaSyncSchedulerTest {
         assertTrue(diffs.drop(10).all { it == 5 * MIN }, "slow polls: $diffs")
         assertEquals(opened, closed, "unbound after every poll")
     }
-
-    // ---- switches, Shizuku, deletion ----
 
     @Test fun switchOffMidWaitCancelsAndUnbinds() = fx {
         account("a")
@@ -576,7 +567,6 @@ class ChaldeaSyncSchedulerTest {
         val saved = store.read()
         assertTrue("a" in saved.pending)
         assertNotNull(saved.backgroundSince)
-        // A new scheduler on the same files is a restarted process.
         val second = ChaldeaSyncScheduler(
             ts.backgroundScope, env, source, store, backups,
             clock = { ts.testScheduler.currentTime + clockOffset }, wallClock = { wall++ },
@@ -615,8 +605,6 @@ class ChaldeaSyncSchedulerTest {
         assertEquals(setOf(ChaldeaServer.Kr, ChaldeaServer.Jp), commits.map { it.first.server }.toSet())
     }
 
-    // ---- account identification ----
-
     @Test fun missingFriendCodeWritesNothing() = fx {
         account("a", code = null)
         start()
@@ -649,8 +637,6 @@ class ChaldeaSyncSchedulerTest {
         assertNull(store.read().syncedPatchHash["old"])
     }
 
-    // ---- backups ----
-
     @Test fun firstOriginalAndNewestThreeAreKeptAndSameHashIsSkipped() = fx {
         account("a", num = 1)
         start()
@@ -666,7 +652,6 @@ class ChaldeaSyncSchedulerTest {
         val rotating = backups.rotating(PKG)
         assertEquals(3, rotating.size)
         assertEquals(listOf("orig-6", "orig-5", "orig-4"), rotating.map { File(it, "userdata.json").readText() })
-        // The base now equals what FGA wrote last: no new rotating backup, so a user's own data is not buried.
         account("a", num = 99)
         sch.onAccountSaved(listOf("a"))
         advance(MIN + 1_000)
@@ -748,8 +733,6 @@ class ChaldeaSyncSchedulerTest {
         assertNotNull(store.readInflight())
     }
 
-    // ---- in-flight recovery ----
-
     private fun Fx.inflight(
         json: ByteArray = "orig".toByteArray(),
         bakBytes: ByteArray? = null,
@@ -778,7 +761,7 @@ class ChaldeaSyncSchedulerTest {
 
     @Test fun interruptedWriteWithBakAsBaseIsRestored() = fx {
         inflight()
-        baseSource = ChaldeaBaseSource.Bak // userdata.json is broken, .bak still valid
+        baseSource = ChaldeaBaseSource.Bak
         start()
         advance(1_000)
         assertEquals(1, restores)
@@ -815,7 +798,6 @@ class ChaldeaSyncSchedulerTest {
 
     @Test fun recoveryKeepsPollingWhenChaldeaComesBackBetweenThePollAndPrepare() = fx {
         inflight()
-        // The state poll says NotRunning, but prepare finds Chaldea running (it was opened in between).
         prepareCode = ChaldeaSyncCode.ChaldeaRunning
         start()
         advance(5 * MIN)
@@ -824,8 +806,6 @@ class ChaldeaSyncSchedulerTest {
         assertNotNull(store.readInflight())
         assertEquals(ChaldeaSyncStatus.WaitingVisible, sch.status.value)
 
-        // Chaldea is closed and the file is damaged: recovery runs on the next poll. Waiting did not count as a
-        // failed attempt, so the cap (three failures) is not reached by the polls above.
         base = "{broken".toByteArray()
         prepareCode = ChaldeaSyncCode.InvalidJson
         advance(MIN + 1_000)
@@ -838,7 +818,6 @@ class ChaldeaSyncSchedulerTest {
         inflight()
         prepareCode = ChaldeaSyncCode.ChaldeaRunning
         start()
-        // Past the stop minutes the session is inactive and endSession runs its final pass.
         advance(12 * MIN)
         assertTrue(sch.status.value !is ChaldeaSyncStatus.Stopped, "the session was stopped with the recovery pending")
         assertEquals(0, restores)
@@ -864,15 +843,12 @@ class ChaldeaSyncSchedulerTest {
         assertNotNull(store.readInflight())
         assertEquals(ChaldeaSyncStatus.WaitingVisible, sch.status.value)
 
-        // Chaldea is closed and the file is damaged: no further trigger is sent, the recovery still runs.
         base = "{broken".toByteArray()
         prepareCode = ChaldeaSyncCode.InvalidJson
         advance(2 * MIN)
         assertEquals(1, restores)
         assertNull(store.readInflight())
     }
-
-    // ---- robustness ----
 
     @Test fun anExceptionInAnAttemptNeverEscapesAndTheNextAttemptRuns() = fx {
         account("a")
@@ -889,7 +865,7 @@ class ChaldeaSyncSchedulerTest {
     @Test fun hooksNeverBlockEvenWhenTheEventConsumerIsStuck() {
         val stuck = Executors.newSingleThreadExecutor()
         val gate = CountDownLatch(1)
-        stuck.execute { gate.await() } // the only thread of the scope is busy
+        stuck.execute { gate.await() }
         try {
             val scope = CoroutineScope(SupervisorJob() + stuck.asCoroutineDispatcher())
             val f = Fx(TestScope(), tmp)
@@ -897,7 +873,7 @@ class ChaldeaSyncSchedulerTest {
             val done = CountDownLatch(1)
             val lock = Any()
             val t = Thread {
-                synchronized(lock) { // stands in for the CaptureTracker lock held by save()
+                synchronized(lock) {
                     sch.onSettingsChanged()
                     sch.onAccountSaved(listOf("a"))
                     sch.onAccountDeleted("a")
@@ -915,8 +891,6 @@ class ChaldeaSyncSchedulerTest {
             stuck.shutdownNow()
         }
     }
-
-    // ---- sync now ----
 
     @Test fun syncNowIgnoresTheHashAndWritesNow() = fx {
         account("a")
@@ -994,17 +968,15 @@ class ChaldeaSyncSchedulerTest {
         assertEquals("v2", store.readGameData()?.version)
     }
 
-    // ---- review round: S1, S2, S3, M1, M2, per-server results, coalescing ----
-
     @Test fun aSaveDuringTheWriteKeepsTheAccountPendingAndTheNewerPatchIsWritten() = fx {
         account("a", num = 1)
         commitDelay = 5_000
         start()
         sch.onAccountSaved(listOf("a"))
-        advance(MIN + 1_000) // the first commit is running
+        advance(MIN + 1_000)
         account("a", num = 2)
         sch.onAccountSaved(listOf("a"))
-        advance(10_000) // the first commit is done
+        advance(10_000)
         assertEquals(1, commits.size)
         assertTrue("a" in store.read().pending, "the save that came during the write must not be wiped")
         commitDelay = 0
@@ -1064,7 +1036,6 @@ class ChaldeaSyncSchedulerTest {
         assertEquals(ChaldeaSyncStatus.RecoveryBlocked(ChaldeaSyncCode.TooLarge), sch.status.value)
         assertNotNull(store.readInflight())
         assertTrue(File(dir, "userdata.json").isFile, "the backup is never deleted")
-        // A switch toggle starts over.
         enabled = false
         sch.onSettingsChanged()
         advance(1_000)
@@ -1079,7 +1050,7 @@ class ChaldeaSyncSchedulerTest {
         val origJson = "json-original".toByteArray()
         val origBak = "bak-original-different".toByteArray()
         inflight(origJson, origBak)
-        baseSource = ChaldeaBaseSource.Bak // userdata.json was cut short by the crash
+        baseSource = ChaldeaBaseSource.Bak
         start()
         advance(1_000)
         assertEquals(1, restores)
@@ -1119,7 +1090,6 @@ class ChaldeaSyncSchedulerTest {
         advance(MIN + 1_000)
         assertEquals(ChaldeaSyncStatus.FileNotFound, kr)
         assertIs<ChaldeaSyncStatus.Synced>(jp)
-        // The JP account changes and syncs again: the KR failure stays until KR itself syncs.
         account("jp", code = "222", num = 7, server = ChaldeaServer.Jp)
         sch.onAccountSaved(listOf("jp"))
         advance(MIN + 1_000)
@@ -1176,7 +1146,6 @@ class ChaldeaSyncSchedulerTest {
         sch.onAccountSaved(listOf("kr", "jp"))
         advance(MIN + 1_000)
 
-        // Two passes (pre-check and write): one collectionNumbers() read per pass, not per account (loads = 4).
         assertEquals(4, loads)
         assertEquals(2, collectionNumberCalls)
         assertEquals(2, commits.size)
@@ -1212,11 +1181,9 @@ class ChaldeaSyncSchedulerTest {
         start()
         sch.onAccountSaved(listOf("kr"))
         advance(MIN + 1_000)
-        // Account stays pending because Chaldea is visible.
         assertEquals(0, commits.size)
         assertEquals(ChaldeaSyncStatus.WaitingVisible, sch.status.value)
 
-        // Collection lists finish caching in the background and notify the scheduler.
         numbers = ChaldeaCollectionNumbers(equips = mapOf(9300010L to 11L), commandCodes = mapOf(80001L to 1L))
         stateFn = { _, _ -> ChaldeaRunState.NotRunning }
         sch.onSettingsChanged()
@@ -1277,7 +1244,6 @@ class ChaldeaSyncSchedulerTest {
             )
         }
 
-        // First write pass: pre-check calls load+numbers without opening session; then writePass calls gameData BEFORE resolveTargets!
         localSch.onAccountSaved(listOf("kr"))
         advance(MIN + 1_000)
         assertEquals(1, commits.size)
@@ -1287,8 +1253,7 @@ class ChaldeaSyncSchedulerTest {
         assertTrue(eventsLog.drop(idxGameData + 1).contains("load"))
         assertEquals(1, assertIs<ChaldeaSyncStatus.Synced>(localSch.serverResults.value[ChaldeaServer.Kr]).servants)
 
-        // New save triggers another pass; gameData returns Unchanged -> no extra re-queue / no loop
-        account("kr", num = 2) // still keeps userItem only -> update to same svt tables with new item
+        account("kr", num = 2)
         loaded["kr"] = ChaldeaAccountSource.Loaded(
             ChaldeaServer.Kr,
             AccountState(st.rawTables + ("userItem" to """[{"itemId":100,"num":2}]"""), "[]", null, 1L, 2L),
@@ -1299,7 +1264,6 @@ class ChaldeaSyncSchedulerTest {
         assertEquals(2, commits.size)
         assertTrue(store.read().pending.isEmpty())
 
-        // Different version but identical content updates cached version silently and does not re-queue
         loaded["kr"] = ChaldeaAccountSource.Loaded(
             ChaldeaServer.Kr,
             AccountState(st.rawTables + ("userItem" to """[{"itemId":100,"num":3}]"""), "[]", null, 1L, 2L),
@@ -1310,7 +1274,6 @@ class ChaldeaSyncSchedulerTest {
         assertEquals("v2", store.readGameData()?.version)
         assertTrue(store.read().pending.isEmpty())
 
-        // New content re-queues current account even when account wasn't already synced cleanly via manualSync or next pass
         val krResult = localSch.syncNow(null)
         assertEquals(ChaldeaSyncNowOutcome.Done, krResult)
         gameDataFn = { known ->
@@ -1352,12 +1315,10 @@ class ChaldeaSyncSchedulerTest {
         current[ChaldeaServer.Jp] = "jp"
 
         start()
-        // Initial sync without game data -> both accounts sync with costumes = null and settle
         sch.onAccountSaved(listOf("kr", "jp"))
         advance(MIN + 1_000)
         assertEquals(2, commits.size)
 
-        // Only kr changes; during kr's writePass, Chaldea now has game data -> jp is also re-queued and synced in the same pass!
         loaded["kr"] = ChaldeaAccountSource.Loaded(
             ChaldeaServer.Kr,
             AccountState(stKr.rawTables + ("userItem" to """[{"itemId":100,"num":9}]"""), "[]", null, 1L, 2L),
@@ -1367,20 +1328,18 @@ class ChaldeaSyncSchedulerTest {
         sch.onAccountSaved(listOf("kr"))
         advance(MIN + 1_000)
 
-        assertEquals(4, commits.size) // +2 (kr + jp)
+        assertEquals(4, commits.size)
         assertEquals(mapOf(800140L to 1L), commits[2].first.servants!![2L]!!.costumes)
         assertEquals(mapOf(800140L to 1L), commits[3].first.servants!![2L]!!.costumes)
         assertTrue(store.read().pending.isEmpty())
 
-        // Error on next pass leaves cache intact and re-queues nothing
         gameDataFn = { ChaldeaGameDataResult.Error(ChaldeaSyncCode.ServiceError.name) }
         sch.onAccountSaved(listOf("kr"))
         advance(MIN + 1_000)
-        assertEquals(4, commits.size) // unchanged hash -> nothing committed
+        assertEquals(4, commits.size)
     }
 
     @Test fun patchExceedingBinderLimitRefusedBeforePrepareAndSettledWithoutStoringHash() = fx {
-        // Build an oversized patch (> ChaldeaPatch.MAX_JSON_CHARS) using 28,000 items.
         val itemsJson = buildString {
             append('[')
             for (i in 1..28_000) {
@@ -1406,23 +1365,22 @@ class ChaldeaSyncSchedulerTest {
         assertTrue(store.read().pending.isEmpty())
         assertTrue(store.read().syncedPatchHash.isEmpty())
 
-        // Advancing further must not retry in a loop
         val openedBefore = opened
         advance(20 * MIN)
         assertEquals(openedBefore, opened)
     }
 
-    // ---- inactivity session stop (#398) ----
+    // #398
 
     @Test fun stopsAfterDefaultStopMinutesWhenNeitherFgoNorChaldeaIsVisible() = fx {
         account("a")
         closeMinutes = 0
         stateFn = { _, _ -> ChaldeaRunState.Background }
         start()
-        sch.onAccountSaved(listOf("a")) // lastActive = 0
+        sch.onAccountSaved(listOf("a"))
         advance(9 * MIN + 30_000)
         assertFalse(store.read().stopped)
-        advance(MIN) // passes 10 min since lastActive = 0
+        advance(MIN)
         assertTrue(store.read().stopped)
         assertNull(store.read().backgroundSince)
         assertNull(store.read().lastObservation)
@@ -1446,7 +1404,6 @@ class ChaldeaSyncSchedulerTest {
         assertEquals(0, gameVisibleCalls, "must not check FGO when Chaldea is already visible")
         assertEquals(ChaldeaSyncStatus.WaitingVisible, sch.status.value)
 
-        // Switch Chaldea to Background with FGO visible: keeps polling indefinitely and queries gameVisible.
         gameVisible = true
         closeMinutes = 0
         stateFn = { _, _ -> ChaldeaRunState.Background }
@@ -1461,7 +1418,7 @@ class ChaldeaSyncSchedulerTest {
         gameVisible = true
         stateFn = { _, _ -> ChaldeaRunState.Visible }
         start()
-        sch.onAccountSaved(listOf("a")) // lastActive = 0
+        sch.onAccountSaved(listOf("a"))
         advance(11 * MIN)
         assertEquals(0, gameVisibleCalls, "must not check gameVisible when screen is off")
         assertTrue(store.read().stopped)
@@ -1475,14 +1432,13 @@ class ChaldeaSyncSchedulerTest {
         stopMinutes = 30
         stateFn = { _, _ -> ChaldeaRunState.Unknown }
         start()
-        sch.onAccountSaved(listOf("a")) // lastActive = 0
+        sch.onAccountSaved(listOf("a"))
         advance(29 * MIN)
         assertFalse(store.read().stopped)
         advance(2 * MIN)
         assertTrue(store.read().stopped)
         assertEquals(ChaldeaSyncStatus.Stopped(30), sch.status.value)
 
-        // Switch off->on and test 60 min
         stopMinutes = 60
         enabled = false
         start()
@@ -1498,7 +1454,6 @@ class ChaldeaSyncSchedulerTest {
 
     @Test fun inactivePollWithNotRunningRunsOneFinalWritePassThenStops() = fx {
         account("a")
-        // Chaldea stays Background while FGO is not visible until 10m; at 10m it turns NotRunning.
         stateFn = { now, _ -> if (now < 10 * MIN) ChaldeaRunState.Background else ChaldeaRunState.NotRunning }
         start()
         sch.onAccountSaved(listOf("a"))
@@ -1511,7 +1466,6 @@ class ChaldeaSyncSchedulerTest {
     }
 
     @Test fun inactiveBackgroundWithCloseMinutesRechecksAndActsPerRecheckResult() = fx {
-        // (1) Re-check returns NotRunning -> writePass without forceStop, then stop.
         account("a")
         closeMinutes = 30
         var calls = 0
@@ -1527,7 +1481,6 @@ class ChaldeaSyncSchedulerTest {
         assertTrue(store.read().stopped)
         assertEquals(ChaldeaSyncStatus.Stopped(10), sch.status.value)
 
-        // (2) Re-check returns Background -> forceStop -> NotRunning -> writePass, then stop.
         val fx2 = Fx(ts, File(tmp, "fx2"))
         fx2.account("b")
         fx2.closeMinutes = 30
@@ -1545,7 +1498,6 @@ class ChaldeaSyncSchedulerTest {
         assertEquals(fx2OpenedAtStop, fx2.opened, "no openSession() calls after stop")
         assertEquals(fx2StatesAtStop, fx2.count("state"), "no state() calls after stop")
 
-        // (3) Re-check returns Visible -> no close, no write, stops with pending intact.
         val fx3 = Fx(ts, File(tmp, "fx3"))
         fx3.account("c")
         fx3.closeMinutes = 30
@@ -1568,7 +1520,6 @@ class ChaldeaSyncSchedulerTest {
         assertEquals(fx3OpenedAtStop, fx3.opened, "no openSession() calls after stop")
         assertEquals(fx3StatesAtStop, fx3.count("state"), "no state() calls after stop")
 
-        // (4) forceStop fails (still Background) -> no write, stops with pending intact.
         val fx4 = Fx(ts, File(tmp, "fx4"))
         fx4.account("d")
         fx4.closeMinutes = 30
@@ -1667,7 +1618,6 @@ class ChaldeaSyncSchedulerTest {
         assertEquals(openedAtStop, opened, "foreground, non-switch-on settings, and access changes must not wake stopped session")
         assertTrue(store.read().stopped)
 
-        // New scheduler simulating process restart with stopped = true in store
         val sch2 = ChaldeaSyncScheduler(
             ts.backgroundScope, env, source, store, backups,
             clock = { ts.testScheduler.currentTime + clockOffset }, wallClock = { wall++ },
@@ -1688,7 +1638,6 @@ class ChaldeaSyncSchedulerTest {
         advance(11 * MIN)
         assertTrue(store.read().stopped)
 
-        // (1) Saved resumes immediately and clears stopped
         stateFn = { _, _ -> ChaldeaRunState.NotRunning }
         account("b", code = "222", server = ChaldeaServer.Jp)
         sch.onAccountSaved(listOf("b"))
@@ -1697,7 +1646,6 @@ class ChaldeaSyncSchedulerTest {
         advance(MIN + 100)
         assertEquals(2, count("commit"))
 
-        // Stop again with pending "c"
         account("c", code = "333")
         closeMinutes = 0
         stateFn = { _, _ -> ChaldeaRunState.Background }
@@ -1705,7 +1653,6 @@ class ChaldeaSyncSchedulerTest {
         advance(11 * MIN)
         assertTrue(store.read().stopped)
 
-        // (2) ScriptEnd resumes and clears stopped
         stateFn = { _, _ -> ChaldeaRunState.NotRunning }
         sch.onScriptStart()
         sch.onScriptEnd()
@@ -1714,7 +1661,6 @@ class ChaldeaSyncSchedulerTest {
         advance(20_000)
         assertEquals(3, count("commit"))
 
-        // Stop again with pending "d"
         account("d", code = "444")
         closeMinutes = 0
         stateFn = { _, _ -> ChaldeaRunState.Background }
@@ -1722,7 +1668,6 @@ class ChaldeaSyncSchedulerTest {
         advance(11 * MIN)
         assertTrue(store.read().stopped)
 
-        // (3) Switch off clears stopped in store; switch back on resumes
         enabled = false
         start()
         assertFalse(store.read().stopped)
@@ -1773,7 +1718,6 @@ class ChaldeaSyncSchedulerTest {
         sch.onAccountSaved(listOf("a"))
         advance(MIN + 100)
 
-        // Alternate Chaldea Visible and FGO Visible (with Chaldea Background) every 3 min for 24 min (> 10 min stopMinutes).
         repeat(4) {
             stateFn = { _, _ -> ChaldeaRunState.Background }
             gameVisible = true
@@ -1782,7 +1726,6 @@ class ChaldeaSyncSchedulerTest {
             gameVisible = false
             advance(3 * MIN)
         }
-        // Let one Visible poll reset backgroundSince cleanly, then stay Background with FGO visible for closeMinutes.
         advance(5 * MIN)
         assertFalse(store.read().stopped)
         assertEquals(0, count("forceStop"))
@@ -1850,16 +1793,13 @@ class ChaldeaSyncSchedulerTest {
         advance(9 * MIN + 30_000)
         assertFalse(store.read().stopped)
 
-        // At 10m the poll enters endSession -> forceStop -> writePass -> commit (suspended for 5s).
         advance(31_000)
         assertEquals(1, commits.size)
 
-        // A new save arrives during the final pass while commit is suspended.
         account("b", code = "222", server = ChaldeaServer.Jp)
         sch.onAccountSaved(listOf("b"))
         ts.runCurrent()
 
-        // Final pass completes: session must not stop and must write "b" on the next pass.
         advance(10_000)
         assertFalse(store.read().stopped)
         assertNotEquals(ChaldeaSyncStatus.Stopped(10), sch.status.value)
@@ -1883,13 +1823,11 @@ class ChaldeaSyncSchedulerTest {
         assertTrue(store.read().stopped)
         val openedAtStop = opened
 
-        // Even if the store has stopped=false while scheduler is stopped in memory, Foreground keeps in-memory stopped.
         store.update { it.copy(stopped = false) }
         sch.onForeground()
         advance(5 * MIN)
         assertEquals(openedAtStop, opened)
 
-        // Conversely, once restarted in memory, a stale stopped=true in store must not stop it on Foreground.
         stateFn = { _, _ -> ChaldeaRunState.Visible }
         sch.onAccountSaved(listOf("a"))
         ts.runCurrent()
@@ -1902,7 +1840,7 @@ class ChaldeaSyncSchedulerTest {
     }
 
     @Test fun processRestartWithPendingWorkViaForegroundDoesNotStopOnFirstPoll() = fx {
-        start() // empty store at t=0: active=true, lastActive=null
+        start()
         advance(20 * MIN)
 
         account("a")
@@ -1928,7 +1866,7 @@ class ChaldeaSyncSchedulerTest {
         shizuku = ShizukuState.NotRunning
         closeMinutes = 0
         stateFn = { _, _ -> ChaldeaRunState.Background }
-        start() // empty store at t=0: active=true, lastActive=null
+        start()
         advance(20 * MIN)
 
         inflight()
@@ -1947,7 +1885,7 @@ class ChaldeaSyncSchedulerTest {
         assertEquals(ChaldeaSyncStatus.Stopped(10), sch.status.value)
     }
 
-    // ---- stale waiting statuses (#405) ----
+    // #405
 
     @Test fun scriptEndWithoutWorkLeavesStatusIdle() = fx {
         start()
@@ -1958,7 +1896,6 @@ class ChaldeaSyncSchedulerTest {
         ts.runCurrent()
         assertEquals(ChaldeaSyncStatus.Idle, sch.status.value)
 
-        // Even if WaitingScript was set and work was removed before ScriptEnd, ScriptEnd clears it.
         account("a")
         sch.onScriptStart()
         sch.onAccountSaved(listOf("a"))
@@ -2086,7 +2023,7 @@ class ChaldeaSyncSchedulerTest {
         assertEquals(ChaldeaSyncStatus.Stopped(10), sch.status.value)
     }
 
-    // ---- issue #443: write serialisation, write ownership, recovery package check ----
+    // #443
 
     @Test fun syncNowWaitsForRunningAutomaticWriteAndKeepsItsOwnInflightRecordDuringCommit() = fx {
         account("a", num = 1)
@@ -2164,8 +2101,6 @@ class ChaldeaSyncSchedulerTest {
         var backupBeforeDelay = false
         var backupAfterDelay = false
 
-        // call 0: pre-write state check -> NotRunning; call 1: post-commit state check -> Background (Pass.Retry)
-        // call >= 2: manualSync -> NotRunning
         stateFn = { _, call -> if (call == 1) ChaldeaRunState.Background else ChaldeaRunState.NotRunning }
         onState = { call ->
             if (call == 1) {
@@ -2197,8 +2132,6 @@ class ChaldeaSyncSchedulerTest {
         assertNotNull(autoInflightId)
         val pausedAt = now()
 
-        // Add non-current account "b" to pending while automatic write is paused; manual sync skips non-current accounts,
-        // so only an uncancelled automatic retry loop would wake up after pollFastMs to write it.
         sch.onAccountSaved(listOf("b"))
         commitDelay = 2_000
         val manual = ts.backgroundScope.async { sch.syncNow(null) }
@@ -2227,7 +2160,6 @@ class ChaldeaSyncSchedulerTest {
         assertNull(store.readInflight())
         assertFalse(backups.inflightDir(PKG).exists())
 
-        // Even past pollFastMs, the cancelled automatic attempt never wakes up to poll or write "b".
         advance(10 * MIN)
         assertEquals(2, opened)
         assertEquals(2, commits.size)
@@ -2241,12 +2173,10 @@ class ChaldeaSyncSchedulerTest {
         assertEquals("owner-1", store.readInflight()?.id)
         assertTrue(File(dir, "userdata.json").isFile)
 
-        // Matching id clears both the record and the backup folder.
         sch.finishWrite(PKG, "owner-1")
         assertNull(store.readInflight())
         assertFalse(dir.exists())
 
-        // Legacy record without id (null) is not deleted by a non-null expected id.
         val legacyDir = inflight(writeId = null)
         sch.finishWrite(PKG, "any-id")
         val legacy = store.readInflight()

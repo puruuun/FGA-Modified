@@ -28,7 +28,6 @@ import org.robolectric.annotation.GraphicsMode
 
 internal const val FRIEND_NOW = 1_800_000_000L
 
-/** Made-up friends, servants and CEs. */
 internal fun syntheticRoster(): FriendRoster {
     fun slot(deck: Long, cls: Int, svt: Long, ce: Long, limit: Int, appends: List<Int?>) = FriendSlot(
         deck, cls, svt, lv = 90, np = 5, skills = listOf(10, 10, 9), appends = appends, ceId = ce, ceLimitCount = limit, ceLv = 100)
@@ -55,7 +54,6 @@ internal fun friendTestNames() = GameNameMap(
         93L to "황금의잔", 94L to "칼데아의점심시간", 95L to "저편에서온달빛의축복과기원의"),
 )
 
-/** [longNameRoster] plus CEs with 4, 8 and 14 Korean characters (the last one without max limit break), all with 10/10/10 skills. */
 internal fun ceLengthRoster(): FriendRoster {
     val base = longNameRoster()
     fun friend(id: String, ce: Long, limit: Int) = Friend(id, "친구 $id", 100, null, listOf(101L), listOf(201L), FRIEND_NOW - 5 * 86_400,
@@ -63,7 +61,6 @@ internal fun ceLengthRoster(): FriendRoster {
     return base.copy(friends = base.friends + listOf(friend("5", 93, 4), friend("6", 94, 4), friend("7", 95, 0)).associateBy { it.userId })
 }
 
-/** [ceLengthRoster] plus a Grand Duel support with two CEs (a short name with max limit break, and a long one). */
 internal fun duelRoster(): FriendRoster {
     val base = ceLengthRoster()
     val duel = Friend("8", "관위전 친구", 100, null, listOf(101L), listOf(201L), FRIEND_NOW - 4 * 3600, listOf(
@@ -72,7 +69,6 @@ internal fun duelRoster(): FriendRoster {
     return base.copy(friends = base.friends + (duel.userId to duel))
 }
 
-/** The synthetic roster plus one friend whose servant, CE and name are far too long for their cells. */
 internal fun longNameRoster(): FriendRoster {
     val base = syntheticRoster()
     val long = Friend("4", "샘플 아주 길고 긴 이름을 가진 친구 닉네임 테스트", 100, "555666777", listOf(101L), listOf(201L), FRIEND_NOW - 2 * 3600,
@@ -104,7 +100,6 @@ class FriendManagerUiTest {
     private fun show(roster: FriendRoster? = syntheticRoster()) =
         compose.setContent { FGATheme { FriendManagerContent(roster, friendTestNames(), FRIEND_NOW) } }
 
-    /** The list is filtered off the main thread, so wait for it to settle on the expected count. */
     private fun rows(count: Int) {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("friends-row").fetchSemanticsNodes().size == count }
         compose.onAllNodesWithTag("friends-row").assertCountEquals(count)
@@ -193,7 +188,6 @@ class FriendManagerUiTest {
         compose.onNodeWithTag("friends-picker-done").performClick()
         compose.onNodeWithTag("friends-apply").performClick()
         rows(1)
-        // Removable chips clear only that filter.
         compose.onNode(hasText("샘플 세이버") and isSelected()).performClick()
         rows(2)
         compose.onNodeWithTag("friends-filter").performClick()
@@ -228,7 +222,6 @@ class FriendManagerUiTest {
         compose.onNodeWithTag("friends-login-amount").assertTextContains("3")
         compose.onNodeWithTag("friends-login-unit").assertTextContains("일")
         compose.onNodeWithTag("friends-apply").performClick()
-        // Friends B (3 days, exactly on the boundary) and C (9 days); A (5 minutes) is hidden.
         rows(3)
         compose.onNodeWithText("3일 이상 미접속").assertExists()
         compose.onNodeWithTag("friends-filter").performClick()
@@ -243,7 +236,7 @@ class FriendManagerUiTest {
     }
 
     @Test fun levelDirectionChoosesAtLeastOrAtMostAndShowsTheChip() {
-        show(); rows(5) // every sample slot is Lv90
+        show(); rows(5)
         compose.onNodeWithTag("friends-filter").performClick()
         compose.onNodeWithTag("friends-level-100").performScrollTo().performClick()
         compose.onNodeWithTag("friends-apply").performClick()
@@ -291,7 +284,6 @@ class FriendManagerUiTest {
             }
             walk(row)
         }
-        // The long CE name fills the cell; "최대" and "Lv100" follow it on the same line.
         val longCe = compose.onAllNodes(hasText("샘플 아주 길고 긴 이름을 가진 예장", substring = true), useUnmergedTree = true).fetchSemanticsNodes().first()
         fun beside(text: String) = compose.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes()
             .first { it.positionInRoot.y >= longCe.positionInRoot.y - 8 && it.positionInRoot.y <= longCe.positionInRoot.y + longCe.size.height + 8 }
@@ -299,7 +291,6 @@ class FriendManagerUiTest {
         val lv = beside("Lv100")
         assertTrue(tag.positionInRoot.x >= longCe.positionInRoot.x + longCe.size.width - 1)
         assertTrue(lv.positionInRoot.x >= tag.positionInRoot.x + tag.size.width - 1)
-        // Skills and the 10/10/10 row are never cut.
         compose.onAllNodes(hasText("10/10/10"), useUnmergedTree = true).fetchSemanticsNodes().forEach { node ->
             val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
@@ -337,7 +328,6 @@ class FriendManagerUiTest {
         compose.setContent { FGATheme { FriendManagerContent(duelRoster(), friendTestNames(), FRIEND_NOW) } }
         rows(duelRoster().friends.values.sumOf { f -> f.slots.count { !f.isEvent(it) } })
         val lines = compose.onAllNodesWithTag("friends-ce-line", useUnmergedTree = true).fetchSemanticsNodes()
-        // Only the Grand Duel slot has two CE lines inside one cell.
         val duelRow = compose.onAllNodesWithTag("friends-row").fetchSemanticsNodes().first { row ->
             lines.count { l -> l.positionInRoot.y >= row.positionInRoot.y && l.positionInRoot.y < row.positionInRoot.y + row.size.height } == 2
         }
@@ -355,7 +345,6 @@ class FriendManagerUiTest {
                 node.children.forEach(::walk)
             }
             walk(row)
-            // A row is as tall as its tallest cell: two CE lines of body text plus padding, never three.
             assertTrue(row.size.height <= 110 * compose.density.density)
         }
     }

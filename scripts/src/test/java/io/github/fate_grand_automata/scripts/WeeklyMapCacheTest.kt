@@ -4,7 +4,7 @@ import io.github.fate_grand_automata.scripts.weekly.WarInfo
 import kotlin.test.*
 import io.github.fate_grand_automata.scripts.weekly.*
 
-/** Atlas war data keeps the map size and the gimmick layers; issue #111 uses only the size. */
+// #111
 class WeeklyMapCacheTest {
     @Test fun `map size and gimmicks decode from war data and survive the compact model`() {
         val war = AtlasWeekly.wars("""[{"id":306,"maps":[{"id":30601,"mapImage":"base","mapImageW":2048,"mapImageH":1440,

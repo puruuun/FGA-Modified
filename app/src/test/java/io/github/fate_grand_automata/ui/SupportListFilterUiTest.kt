@@ -132,7 +132,7 @@ class SupportListFilterUiTest {
         return PrefsCore(PrefMaker(store), context).also { it.captureTrackerEnabled.set(true) }
     }
 
-    /** The filter's own editor: where the labels and the displayed ascension item live since #708. */
+    // #708
     private fun profileEditor(
         prefs: PrefsCore,
         build: SupportFilterBuild? = SupportFilterBuild.Off,
@@ -188,7 +188,7 @@ class SupportListFilterUiTest {
         assertEquals(setOf("c2|Arcueid"), profile.support.displayedAscensions.get())
     }
 
-    // The battle config's own screen is the one from before #685, with the feature on as well (#708).
+    // #685, #708
     @Test fun theBattleConfigSupportScreenHasNoFilterElementsWithTheFeatureOn() {
         val prefs = prefs()
         prefs.forBattleConfig("t").support.preferredServants.set(setOf("Arcueid"))
@@ -254,20 +254,16 @@ class SupportListFilterUiTest {
         fun labelRightUnderBoth(): Boolean {
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(both))
             compose.waitForIdle()
-            // Positions, not clipped bounds: the label may sit below the visible part of the list.
             val item = compose.onNodeWithText(both).fetchSemanticsNode()
             val itemBottom = item.positionInRoot.y + item.size.height
-            // The label sits right under its item; the next card's labels are much further down.
             val reach = 40f * context.resources.displayMetrics.density
             return compose.onAllNodesWithText("필터 적용").fetchSemanticsNodes()
                 .any { it.positionInRoot.y >= itemBottom && it.positionInRoot.y <= itemBottom + reach }
         }
-        // The switch is outside the servants block: it shows with no preferred servant.
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(grandServant))
         compose.onNodeWithText(grandServant).assertExists()
         compose.runOnIdle { profile.support.grandServant.set(true) }
         compose.waitForIdle()
-        // The filter applies the grand CE items with a preferred CE alone, and the label shows.
         assertTrue(labelRightUnderBoth())
         compose.runOnIdle { profile.support.preferredServants.set(setOf("Arcueid")) }
         compose.waitForIdle()
@@ -295,7 +291,6 @@ class SupportListFilterUiTest {
         compose.onNodeWithText(both).performClick()
         compose.waitForIdle()
         assertTrue(profile.support.requireBothNormalAndRewardMatch.get())
-        // Every item the profile shows is one the filter applies.
         compose.onAllNodesWithText("화면 판독만").assertCountEquals(0)
     }
 
@@ -315,7 +310,6 @@ class SupportListFilterUiTest {
         assertEquals(setOf("Arcueid"), profile.support.preferredServants.get())
         assertTrue(profile.support.friendsOnly.get())
         assertEquals(emptySet(), profile.support.displayedAscensions.get())
-        // A profile is not the active filter.
         assertEquals(emptySet(), prefs.activeSupportFilter.preferredServants.get())
     }
 
@@ -365,17 +359,14 @@ class SupportListFilterUiTest {
         panel(prefs)
         val lines = listOf("관위 서번트", "그랜드 스코어 +16", "인연예장: NP 충전", "일반·보상 예장 모두 일치")
         for (line in lines) compose.onNodeWithText(line).assertExists()
-        // +16 needs no preferred servant: it stays listed while Grand Servant is on.
         compose.runOnIdle { active.preferredServants.set(emptySet()) }
         compose.waitForIdle()
         for (line in lines) compose.onNodeWithText(line).assertExists()
-        // With Grand Servant off the whole grand block drops out.
         compose.runOnIdle { active.grandServant.set(false) }
         compose.waitForIdle()
         compose.onNodeWithText("그랜드 스코어 +16").assertDoesNotExist()
         compose.runOnIdle { active.grandServant.set(true) }
         compose.waitForIdle()
-        // Without a preferred CE the two CE conditions do not apply, and the panel does not list them.
         compose.runOnIdle { active.preferredCEs.set(emptySet()) }
         compose.waitForIdle()
         compose.onNodeWithText("관위 서번트").assertExists()
@@ -417,7 +408,6 @@ class SupportListFilterUiTest {
         assertTrue(prefs.supportFilterOn.get())
     }
 
-    // The whole row is the target, as in the middle column, not just the box.
     @Test fun tappingTheLabelTogglesTheFilter() {
         val prefs = prefs()
         panel(prefs)
@@ -468,7 +458,6 @@ class SupportListFilterUiTest {
         assertEquals(setOf("Arcueid"), prefs.activeSupportFilter.preferredServants.get())
         assertEquals(SupportFilterSource.Config, prefs.supportFilterSource.get())
         compose.onNodeWithText("조건 출처: 전투 설정 일일 주회").assertExists()
-        // A copy: the config changing later leaves the active filter alone.
         source.support.preferredServants.set(setOf("Other"))
         assertEquals(setOf("Arcueid"), prefs.activeSupportFilter.preferredServants.get())
     }
@@ -485,7 +474,6 @@ class SupportListFilterUiTest {
         compose.waitForIdle()
         assertEquals(setOf("Arcueid"), prefs.activeSupportFilter.preferredServants.get())
         assertEquals(emptySet(), prefs.activeSupportFilter.displayedAscensions.get())
-        // The config's stored value itself is not touched.
         assertEquals(setOf("s4|Arcueid"), source.support.displayedAscensions.get())
     }
 
@@ -528,10 +516,6 @@ class SupportListFilterUiTest {
         assertEquals("새 프로필", io.github.fate_grand_automata.ui.more.profileName("  새 프로필 "))
     }
 
-    /**
-     * The name dialog stands in as a button that confirms [name]: Robolectric never gets idle once a dialog's text
-     * field has focus, also with the clock driven by hand. It confirms only what [profileName] can give.
-     */
     private fun fakeNameDialog(name: String): io.github.fate_grand_automata.ui.more.ProfileNameDialogContent = { title, _, _, onConfirm ->
         androidx.compose.material3.TextButton(
             onClick = { onConfirm(io.github.fate_grand_automata.ui.more.profileName(name)!!) },
@@ -566,7 +550,6 @@ class SupportListFilterUiTest {
         assertEquals("고난도", prefs.forSupportFilterProfile(id).name.get())
         compose.onNodeWithText("고난도").assertExists()
         compose.onNodeWithText("주회용").assertDoesNotExist()
-        // The active filter was copied under the old name; the source line keeps it.
         assertEquals("주회용", prefs.supportFilterSourceName.get())
     }
 
@@ -581,7 +564,6 @@ class SupportListFilterUiTest {
         compose.onAllNodes(androidx.compose.ui.test.isToggleable()).assertCountEquals(0)
         compose.onNodeWithTag(SupportFilterAddProfileTag).assertExists()
 
-        // The middle of the row is the "use" button, so the tap goes to the name at the left.
         compose.onNodeWithText("새 프로필").performTouchInput { click(androidx.compose.ui.geometry.Offset(40f, height / 2f)) }
         compose.waitForIdle()
         assertEquals(id, edited)
@@ -603,7 +585,6 @@ class SupportListFilterUiTest {
         compose.waitForIdle()
         assertEquals(emptySet(), prefs.supportFilterProfiles.get())
         compose.onNodeWithText(context.getString(R.string.support_filter_profiles_none)).assertExists()
-        // The active filter keeps what it copied.
         assertTrue(prefs.activeSupportFilter.friendsOnly.get())
     }
 
@@ -630,7 +611,6 @@ class SupportListFilterUiTest {
         compose.onNodeWithTag(SupportFilterChipTag).performClick()
         compose.waitForIdle()
         compose.onNodeWithTag(SupportFilterPanelTag).assertExists()
-        // The config selected in the launcher is the one "take from" uses.
         compose.onNodeWithTag(SupportFilterTakeConfigTag).assertIsEnabled()
         compose.onNodeWithText(context.getString(R.string.weekly_route_title)).performClick()
         compose.waitForIdle()
@@ -649,9 +629,7 @@ class SupportListFilterUiTest {
         launcher(fixture, initial = LauncherPanel.SupportFilter)
         val list = compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LauncherConfigListTag).getUnclippedBoundsInRoot()
         val panel = compose.onNodeWithTag(SupportFilterPanelTag).getUnclippedBoundsInRoot()
-        // Equal weights in one row; the row hands out leftover pixels one at a time, so they may differ by one pixel.
         assertEquals(list.width.value, panel.width.value, 1f / 1.5f + 0.01f)
-        // The two buttons sit side by side inside the panel, each with its short label whole on one line.
         val script = compose.onNodeWithTag(SupportFilterTakeConfigTag).getUnclippedBoundsInRoot()
         val profile = compose.onNodeWithTag(SupportFilterLoadProfileTag).getUnclippedBoundsInRoot()
         assertTrue(script.left >= panel.left && profile.right <= panel.right, "$script $profile in $panel")
@@ -673,7 +651,6 @@ class SupportListFilterUiTest {
     @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun theFilterPanelIsAsWideAsTheConfigListAt840() = assertPanelAsWideAsTheConfigList()
 
-    // The weekly route ignores the run limits, so they are hidden next to its panel; the filter panel keeps them.
     @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun theLimitsHideOnlyNextToTheWeeklyPanel() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
@@ -688,7 +665,7 @@ class SupportListFilterUiTest {
         compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag).assertExists()
     }
 
-    // #719: the two import buttons are the size of "모두 초기화", measured in one composition.
+    // #719
     private fun assertImportButtonsAreAsHighAsResetAll() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         launcher(fixture, initial = LauncherPanel.SupportFilter)
@@ -700,7 +677,6 @@ class SupportListFilterUiTest {
         val profile = compose.onNodeWithTag(SupportFilterLoadProfileTag).getUnclippedBoundsInRoot()
         assertEquals(reset.height, script.height, "reset $reset script $script")
         assertEquals(reset.height, profile.height, "reset $reset profile $profile")
-        // Each is as wide as its own label, not stretched over the panel.
         val panelWidth = compose.onNodeWithTag(SupportFilterPanelTag).getUnclippedBoundsInRoot().width
         assertTrue(script.width < panelWidth / 2 && profile.width < panelWidth / 2, "$script $profile $panelWidth")
     }
@@ -711,7 +687,7 @@ class SupportListFilterUiTest {
     @Test @Config(qualifiers = "ja-w1280dp-h720dp-hdpi")
     fun theFilterPanelIsAsWideAsTheConfigListAt1280() = assertPanelAsWideAsTheConfigList()
 
-    // #719: only the battle launcher offers the filter, even with the feature on and the open state stored as true.
+    // #719
     private fun assertNoFilterInLauncher(mode: ScriptModeEnum) {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         fixture.core.supportFilterOn.set(true)
@@ -724,9 +700,7 @@ class SupportListFilterUiTest {
         compose.onNodeWithTag(SupportFilterChipTag).assertDoesNotExist()
         compose.onNodeWithTag(SupportFilterPanelTag).assertDoesNotExist()
         compose.onNodeWithText("서포트 필터 · 켜짐").assertDoesNotExist()
-        // The window is never asked to widen, so its width is the one without the feature.
         assertEquals(emptyList(), asked)
-        // The stored state stays for the battle launcher.
         assertTrue(fixture.core.supportFilterPanelOpen.get())
     }
 
@@ -736,7 +710,7 @@ class SupportListFilterUiTest {
     @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun theLotteryLauncherHasNoFilterChipNorPanel() = assertNoFilterInLauncher(ScriptModeEnum.Lottery)
 
-    // #728: every launcher that shows the battle config list offers the filter; the detected mode is not what decides.
+    // #728
     private fun assertConfigListLauncherOffersAndRestoresTheFilter(mode: ScriptModeEnum) {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         fixture.core.supportFilterPanelOpen.set(true)
@@ -831,7 +805,6 @@ class SupportListFilterUiTest {
         assertEquals(listOf(LauncherPanel.SupportFilter.widen), asked)
     }
 
-    // Both buttons use one style and show the open panel the same way.
     @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun theTwoPanelButtonsShowTheOpenPanelTheSameWay() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
@@ -850,7 +823,6 @@ class SupportListFilterUiTest {
         compose.waitForIdle()
         weekly.assert(selected)
         filter.assert(notSelected)
-        // One style: the same height, since both are text buttons.
         assertEquals(weekly.getUnclippedBoundsInRoot().height.value, filter.getUnclippedBoundsInRoot().height.value, 0.5f)
     }
 }

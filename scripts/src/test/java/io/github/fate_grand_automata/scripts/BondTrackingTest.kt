@@ -69,17 +69,17 @@ class BondTrackingTest {
 
     @Test fun `ocr misses and level up runs stay separate and add up to the runs`() {
         val ledger = BondLedger()
-        ledger.normal(0, listOf(gain, BondValue.Unknown, gain, gain, gain)) // OCR miss in column 2
+        ledger.normal(0, listOf(gain, BondValue.Unknown, gain, gain, gain))
         ledger.levelUp(1, 10, 2)
         ledger.levelUp(2, null, null)
         ledger.normal(3, List(5) { gain })
-        ledger.normal(4, listOf(gain, gain, gain, gain, BondValue.Unknown)) // OCR miss in column 5
-        ledger.levelUp(4, 8, 0) // level up after a partial normal read
+        ledger.normal(4, listOf(gain, gain, gain, gain, BondValue.Unknown))
+        ledger.levelUp(4, 8, 0)
         val summary = ledger.summary()
-        assertEquals(listOf(0, 1, 0, 0, 0), summary.slots.map { it.missedRuns }) // run 4 is a level-up run
+        assertEquals(listOf(0, 1, 0, 0, 0), summary.slots.map { it.missedRuns })
         assertEquals(listOf(3, 2, 3, 3, 2), summary.slots.map { it.readRuns })
         assertEquals(3, summary.levelUpMissedRuns)
-        val levelUpNullCells = listOf(2, 2, 2, 2, 3) // runs 1 and 2 hide every cell, run 4 hides column 5
+        val levelUpNullCells = listOf(2, 2, 2, 2, 3)
         summary.slots.forEachIndexed { i, s -> assertEquals(5, s.readRuns + s.missedRuns + levelUpNullCells[i]) }
     }
 
@@ -150,15 +150,9 @@ class BondTrackingTest {
         }
         fun start() { tracker.beginBattle() }
 
-        /** The `only` argument of every read, in order. */
         val onlys = mutableListOf<Set<Int>?>()
-        /** The settled gains handed to every read, in order. */
         val settledArgs = mutableListOf<Map<Int, BondValue>>()
 
-        /**
-         * Answers every read with the next of [frames] (the last one repeats), as the real reader does: a column that
-         * is not asked for is Unknown and absent from `lastColumns`; [reasons] gives a column's reason by read number.
-         */
         fun script(frames: List<BondFrame>, reasons: Map<Int, Map<Int, String>> = emptyMap()) {
             var number = 0
             var columns = emptyList<BondReader.ColumnReading>()
@@ -199,7 +193,6 @@ class BondTrackingTest {
                 val error = assertFailsWith<AutoBattle.BattleExitException> { f.tracker.process() }
                 assertEquals(listOf(3), (error.reason as AutoBattle.ExitReason.BondMax).positions)
                 assertEquals(1, f.state.runs)
-                // The watched MAX is read again alone, with the four gains as base evidence.
                 assertEquals(listOf(null, setOf(2)), f.onlys)
                 assertEquals(listOf(emptyMap(), (0..4).filter { it != 2 }.associateWith { BondValue.Gain(1, 2) }), f.settledArgs)
             }
@@ -372,7 +365,6 @@ class BondTrackingTest {
     }
 
     @Test fun `a later frame that is not the result keeps the MAX and gains already settled`() {
-        // A watched MAX confirmed in frames 0 and 1 stops the run although column 2 is still unread and frame 2 is Other.
         for (other in listOf(BondFrame.Other, BondFrame.LevelUp(7, null))) {
             val f = Fixture(); f.start()
             f.script(normal(gain, u, gain, gain, m), normal(m), other)
@@ -381,10 +373,8 @@ class BondTrackingTest {
             assertEquals(listOf<Set<Int>?>(null, setOf(1, 4), setOf(1)), f.onlys)
             val slots = f.tracker.summary()!!.slots
             assertEquals(listOf(7408L, 0L, 7408L, 7408L, 0L), slots.map { it.total })
-            // A level-up popup hides the unread column's miss; a plain other screen leaves it counted.
             assertEquals(listOf(0, if (other is BondFrame.Other) 1 else 0, 0, 0, 0), slots.map { it.missedRuns })
         }
-        // Capture mode: MAX in two frames, then a frame that is not the result.
         val capture = Fixture()
         every { capture.config.trackBond } returns false
         capture.script(normal(m), normal(m), BondFrame.Other)
@@ -440,7 +430,6 @@ class BondTrackingTest {
         every { with(f.api) { 350.milliseconds.wait(true) } } answers { elapsed += 35.milliseconds }
         every { f.reader.read(true) } answers {
             readTimes += elapsed
-            // Early frames can agree on an intermediate value before the animation finishes.
             BondFrame.Normal(List(5) { if (elapsed < 1200.milliseconds) BondValue.Gain(100, 0) else gain })
         }
         repeat(2) {

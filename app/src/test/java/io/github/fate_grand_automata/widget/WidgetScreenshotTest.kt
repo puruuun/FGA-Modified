@@ -24,7 +24,6 @@ import org.robolectric.annotation.GraphicsMode
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.WidgetTheme
 
-/** Renders the real Glance widgets (as RemoteViews) in light and dark, for the owner's review. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -61,7 +60,6 @@ class WidgetScreenshotTest(private val light: Boolean) {
         dump(view)
         val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)
-        // A see-through card needs something behind it to be judged: a blue-grey wallpaper stand-in.
         if (backdrop) canvas.drawColor(android.graphics.Color.parseColor("#7C93B3"))
         view.draw(canvas)
         val file = java.io.File("build/outputs/roborazzi/widgets/${name}${if (light) "_light" else ""}.png")
@@ -123,7 +121,7 @@ class WidgetScreenshotTest(private val light: Boolean) {
     @Test fun ap3x1HalfOpacity() = shootAp("ap_3x1_opacity50", narrow, several, settings = half, backdrop = true)
     @Test fun ap4x1FullyTransparent() = shootAp("ap_4x1_opacity100", wide, data(), settings = settings.copy(transparencyPercent = 100), backdrop = true)
 
-    // Issue #300: all-accounts style (3 accounts), phone 4x1, 5x1 and a tablet, with the log (key icon) tile off/on.
+    // #300
     private val threeAccounts get() = ApWidgetState.Data(
         listOf(model, model.copy(accountId = "7002", name = "두 번째", ap = 131, apMax = 146), model.copy(accountId = "7003", name = "세 번째", ap = 142, fullAt = null, server = "JP")),
     )
@@ -143,7 +141,7 @@ class WidgetScreenshotTest(private val light: Boolean) {
     @Test fun oneStyleServer() = shootAp("ap_4x1_server", wide, several, settings.copy(showLogButton = false, showServer = true))
     @Test fun oneStyleLogKey() = shootAp("ap_log_key_4x1", wide, several, settings.copy(showLogButton = true), collecting = false)
 
-    // Issue #314: the widget picker previews, rendered at their target sizes.
+    // #314
     @Test fun pickerService1x1() = shootLayout("picker_service_1x1", R.layout.widget_picker_service, DpSize(72.dp, 72.dp))
     @Test fun pickerAccount4x1() = shootLayout("picker_account_4x1", R.layout.widget_picker_account, DpSize(272.dp, 72.dp))
     @Test fun allMinHeightLogService() = shootAp("all_phone_4x1_min_height_log_service", DpSize(300.dp, 40.dp), threeAccounts, allStyle.copy(showLogButton = true))
@@ -165,7 +163,6 @@ class WidgetScreenshotTest(private val light: Boolean) {
         file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    /** The top-level RemoteViews, applied into an AppWidgetHostView like the launcher does. */
     private fun shootAp(
         name: String, size: DpSize, state: ApWidgetState, settings: WidgetSettings = this.settings,
         started: Boolean = false, backdrop: Boolean = false,
@@ -193,7 +190,6 @@ class WidgetScreenshotTest(private val light: Boolean) {
         file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    /** One stack card on its own, in case Robolectric cannot lay out the StackView's children. */
     @Test fun singleCard() {
         RuntimeEnvironment.setQualifiers("ko-w480dp-h900dp-notnight-xhdpi")
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Seoul"))

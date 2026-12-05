@@ -24,7 +24,7 @@ class Socks5Test {
         val packet = byteArrayOf(
             0x05, 0x01, 0x00, 0x01,
             127, 0, 0, 1,
-            0x01, 0xBB.toByte(), // 443
+            0x01, 0xBB.toByte(),
         )
         val result = Socks5.readRequest(ByteArrayInputStream(packet))
         val connect = assertIs<Socks5.RequestResult.Connect>(result)
@@ -37,7 +37,7 @@ class Socks5Test {
     fun `parses domain CONNECT request`() {
         val domain = "game.fate-go.jp".toByteArray(Charsets.UTF_8)
         val packet = byteArrayOf(0x05, 0x01, 0x00, 0x03, domain.size.toByte()) +
-            domain + byteArrayOf(0x20, 0xFB.toByte()) // 8443
+            domain + byteArrayOf(0x20, 0xFB.toByte())
         val result = Socks5.readRequest(ByteArrayInputStream(packet))
         val connect = assertIs<Socks5.RequestResult.Connect>(result)
         assertEquals("game.fate-go.jp", connect.target.host)

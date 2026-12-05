@@ -22,18 +22,13 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlin.test.Test
 
-/**
- * The "Lv." finder, the suffix cut and the read of [SupportNpLevelReader] with the engine alone (issue #811 step 3a).
- * The engine answers level 5 unless a test scripts it.
- */
+// #811
 class SupportNpLevelReaderTest {
     private class Fixture(server: GameServer = GameServer.Kr, jpHasOwnFiles: Boolean = false) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         var engine = FakeNpEngine(otherwise = NpAnswers.level(5))
-        // KR "Lv." templates are 31x24 at 720p, the En ones (used by JP) 38x25.
         val white = template(if (server is GameServer.Kr) 31 else 38, if (server is GameServer.Kr) 24 else 25)
         val gold = template(white.width, white.height)
-        /** Resized template copies by (template, 720p size), in the order the reader asked for them. */
         val copies = linkedMapOf<Pair<Pattern, Size>, Pattern>()
         val captured = mockk<Pattern>(relaxed = true)
         val bounds = SupportBounds(Region(76, 408, 2356, 428))
@@ -45,7 +40,6 @@ class SupportNpLevelReaderTest {
             val templateServer = if (server is GameServer.Jp) GameServers.default else server
             every { api.images[Images.SupportNpLevelPrefix, templateServer] } returns white
             every { api.images[Images.SupportNpLevelPrefixGold, templateServer] } returns gold
-            // Without JP files of its own the loader serves the En files under the JP key as well.
             every { api.images[Images.SupportNpLevelPrefix, server] } returns white
             every { api.images[Images.SupportNpLevelPrefixGold, server] } returns gold
             every { api.images.hasOwnImage(any(), any()) } returns jpHasOwnFiles
@@ -54,12 +48,10 @@ class SupportNpLevelReaderTest {
             every { gold.resize(any()) } answers { copy(gold, firstArg()) }
             if (server is GameServer.Kr) every { with(api) { search.findAll(white, any()) } } returns listOf(prefix)
             every { with(api) { any<Region>().getPattern(any()) } } returns captured
-            // A KR full-width suffix (62 + 38 + 4) x (48 + 8) at 1440p is 52x28 at 720p.
             every { captured.width } returns 52
             every { captured.height } returns 28
         }
 
-        /** The engine's next answers, then level 5. */
         fun answers(vararg answers: io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel) =
             FakeNpEngine(answers.toList(), otherwise = NpAnswers.level(5)).also { engine = it; reader = SupportNpLevelReader(api, engine = it) }
 
@@ -67,7 +59,6 @@ class SupportNpLevelReaderTest {
         fun swept(template: Pattern, width: Int) = copy(template, Size(width, template.height))
         fun uniform(template: Pattern, scale: Double) = copy(template, template.size() * scale)
 
-        /** Every copy the reader made is closed exactly once: 15 or 19 squeeze widths plus 6 uniform scales per template. */
         fun verifyCopiesClosedOnce(expected: Int) {
             assertThat(copies.size).isEqualTo(expected)
             copies.values.forEach { verify(exactly = 1) { it.close() } }
@@ -84,7 +75,6 @@ class SupportNpLevelReaderTest {
 
         fun Pattern.size() = Size(width, height)
 
-        /** A match as `findAll` returns it: the 720p template size doubled at 1440p. */
         fun match(x: Int, y: Int, templateSize: Size, score: Double) =
             Match(Region(x, y, templateSize.width * 2, templateSize.height * 2), score)
     }
@@ -267,7 +257,6 @@ class SupportNpLevelReaderTest {
 
     @Test
     fun `recovery suffix within right overhang is read while 1px past overhang is rejected without a read`() {
-        // The 0.95 uniform copy of the 31x24 template is 29x23: 58x46 at 1440p, read with the full digit width.
         val prefixSize = Size(29, 23)
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
@@ -298,7 +287,6 @@ class SupportNpLevelReaderTest {
     fun `suffix ending exactly 12 px past the NP search right edge is read`() {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
-        // Search right is 1620 at 1440p. Suffix right = prefix.x + 58 + 38 = 1536 + 96 = 1632 = 1620 + 12.
         val edgePrefix = match(1536, 680, Size(29, 23), 0.78)
         f.uniform(f.white, 0.95).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(edgePrefix) }
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
@@ -311,7 +299,6 @@ class SupportNpLevelReaderTest {
     fun `suffix ending 13 px past the NP search right edge is rejected without a read`() {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
-        // Suffix right = 1537 + 58 + 38 = 1633 = 1620 + 13.
         val pastEdgePrefix = match(1537, 680, Size(29, 23), 0.78)
         f.uniform(f.white, 0.95).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(pastEdgePrefix) }
         assertThat(f.reader.read(f.bounds)).isNull()
@@ -329,7 +316,6 @@ class SupportNpLevelReaderTest {
         assertThat(f.reader.read(f.bounds)).isEqualTo(4)
         verify(exactly = 0) { f.captured.resize(any()) }
         assertThat(f.engine.reads).containsExactly(f.captured)
-        // 38 * 26 / 31 = 31.9 at 1440p
         verify(exactly = 1) {
             with(f.api) { SupportNpLayout.suffixRegion(squeezedPrefix.region, 32).getPattern("support_np_level") }
         }
@@ -359,7 +345,6 @@ class SupportNpLevelReaderTest {
         val squeezedPrefix = match(1542, 680, Size(20, 24), 0.78)
         f.swept(f.gold, 20).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(squeezedPrefix) }
 
-        // 38 * 20 / 31 = 24.5 at 1440p
         val expectedSuffix = SupportNpLayout.suffixRegion(squeezedPrefix.region, 25)
 
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
@@ -381,7 +366,6 @@ class SupportNpLevelReaderTest {
 
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
-        // Unscaled DIGIT_WIDTH would extend past search.right + SUFFIX_RIGHT_OVERHANG, while scaledDigitWidth fits.
         val maxInsideX = f.search.right + SupportNpLayout.SUFFIX_RIGHT_OVERHANG - (prefixSize.width * 2 + scaledDigitWidth)
         val insidePrefix = match(maxInsideX, 680, prefixSize, 0.78)
         f.swept(f.gold, 20).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(insidePrefix) }
@@ -426,7 +410,6 @@ class SupportNpLevelReaderTest {
     @Test
     fun `squeezed digit width is the matched width ratio of 38 px rounded`() {
         for (width in 19..38) assertThat(SupportNpLevelReader.squeezedDigitWidth(38, width)).isEqualTo(width)
-        // 38 * w / 31 for w = 16..31
         assertThat((16..31).map { SupportNpLevelReader.squeezedDigitWidth(31, it) })
             .isEqualTo(listOf(20, 21, 22, 23, 25, 26, 27, 28, 29, 31, 32, 33, 34, 36, 37, 38))
     }
@@ -454,7 +437,6 @@ class SupportNpLevelReaderTest {
             f.answers(NpAnswers.level(3))
 
             assertThat(f.reader.read(f.bounds)).isEqualTo(3)
-            // 38 * 24 / 31 = 29.4 and 38 * 26 / 31 = 31.9 at 1440p
             val (winner, digitWidth) = if (narrowScore > wideScore) narrowMatch to 29 else wideMatch to 32
             verify(exactly = 1) {
                 with(f.api) { SupportNpLayout.suffixRegion(winner.region, digitWidth).getPattern("support_np_level") }
@@ -493,7 +475,6 @@ class SupportNpLevelReaderTest {
             f.answers(NpAnswers.level(5))
 
             assertThat(f.reader.read(f.bounds)).isEqualTo(5)
-            // 38 * 27 / 31 = 33.1 and 38 * 26 / 31 = 31.9 at 1440p
             val (winner, digitWidth) = if (goldScore > whiteScore) goldMatch to 33 else whiteMatch to 32
             verify(exactly = 1) {
                 with(f.api) { SupportNpLayout.suffixRegion(winner.region, digitWidth).getPattern("support_np_level") }
@@ -507,7 +488,6 @@ class SupportNpLevelReaderTest {
         val squeezedPrefix = match(1300, 680, Size(26, 25), 0.80)
         f.swept(f.white, 26).let { copy -> every { with(f.api) { f.search.findAll(copy, SupportNpLevelReader.RECOVERY_PREFIX_SIMILARITY) } } returns
             listOf(squeezedPrefix) }
-        // A JP suffix (52 + 26 + 4) x (50 + 8) at 1440p is 41x29 at 720p.
         every { f.captured.width } returns 41
         every { f.captured.height } returns 29
         f.answers(NpAnswers.level(4))
@@ -516,7 +496,6 @@ class SupportNpLevelReaderTest {
         verify(exactly = 1) {
             with(f.api) { SupportNpLayout.suffixRegion(squeezedPrefix.region, 26).getPattern("support_np_level") }
         }
-        // Fast path: 2 templates. Recovery: 2 x (20 squeeze widths + 6 uniform scales).
         verify(exactly = 2 + 52) { with(f.api) { f.search.findAll(any(), any()) } }
         val images = f.api.images
         verify(exactly = 0) { images[any(), GameServer.Jp.Original] }

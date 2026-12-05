@@ -37,7 +37,6 @@ class AppendSupportTest {
         val prefs = mockk<ISupportPreferences>(relaxed = true)
         val normal = mockk<Pattern>()
         val append = mockk<Pattern>()
-        /** The engine's answer per row; by default a +62 (with Grand +16 conditions, a +0/+16), as the engine reads them. */
         val scoreAnswers = mutableMapOf<SupportBounds, io.github.fate_grand_automata.scripts.supportSelection.EngineScore>()
         val scoreEngine = mockk<SupportScoreEngine>()
         val labels = Region(1644, 332, 500, 1091)
@@ -63,7 +62,6 @@ class AppendSupportTest {
         val preferred: PreferredSupportSelection
 
         init {
-            // These fixtures test the JP Grand score path; servers without Grand scores ignore +16 (0005 D-10).
             every { api.prefs.gameServer } returns GameServer.Jp.Original
             every { prefs.appendSkillCheck } returns enabled
             every { prefs.appendSkillsMax } returns required

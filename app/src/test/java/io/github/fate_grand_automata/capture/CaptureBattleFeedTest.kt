@@ -134,10 +134,10 @@ class CaptureBattleFeedTest {
         val interruptedFeed = CaptureBattleFeed().apply {
             awaitProvider = { _, _ -> throw InterruptedException("synthetic interruption") }
         }
-        Thread.interrupted() // clear flag
+        Thread.interrupted()
         val result = interruptedFeed.awaitBattle(1L, Duration.ZERO)
         assertNull(result)
         assertTrue(Thread.currentThread().isInterrupted)
-        Thread.interrupted() // clear flag
+        Thread.interrupted()
     }
 }

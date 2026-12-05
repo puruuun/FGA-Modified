@@ -37,15 +37,13 @@ PRODUCT_SYMBOLS = ['Java_io_github_fate_1grand_1automata_sensing_RustSensing_loa
 
 
 def symbol_sections(wide, symbols, undefined=(), file_offset=0):
-    """(.dynsym and .dynstr bytes placed at file_offset, their section headers, the shnum): a null
-    section, .dynsym (sh_link 2) and .dynstr. Defined symbols get section index 1, undefined 0."""
     strtab = bytearray(b'\0')
     entries = []
     for name, shndx in [(s, 1) for s in symbols] + [(s, 0) for s in undefined]:
         entries.append((len(strtab), shndx))
         strtab += name.encode() + b'\0'
     sym_size = 24 if wide else 16
-    dynsym = bytearray(sym_size)  # the null symbol
+    dynsym = bytearray(sym_size)
     for name, shndx in entries:
         if wide:
             dynsym += struct.pack('<IBBHQQ', name, 0x12, 0, shndx, 0x1000, 8)
@@ -63,8 +61,6 @@ def symbol_sections(wide, symbols, undefined=(), file_offset=0):
 
 
 def elf(aligns, load=True, symbols=PRODUCT_SYMBOLS, sections=True):
-    """A minimal 64-bit little-endian ELF file: one program header per alignment and, with
-    sections, a dynamic symbol table that defines symbols."""
     phoff = 64
     header = bytearray(64)
     header[:4] = b'\x7fELF'
@@ -87,7 +83,6 @@ def elf(aligns, load=True, symbols=PRODUCT_SYMBOLS, sections=True):
 
 
 def elf32(symbols=PRODUCT_SYMBOLS, undefined=()):
-    """A minimal 32-bit little-endian ELF file with a dynamic symbol table (armeabi-v7a)."""
     header = bytearray(52)
     header[:4] = b'\x7fELF'
     header[4] = 1
@@ -99,7 +94,6 @@ def elf32(symbols=PRODUCT_SYMBOLS, undefined=()):
 
 
 def string_pool(strings, utf8=True):
-    """A ResStringPool chunk as aapt2 writes it (lengths below 128, so one length byte or unit)."""
     data = bytearray()
     offsets = []
     for text in strings:
@@ -117,7 +111,6 @@ def string_pool(strings, utf8=True):
 
 
 def arsc(keys, utf8=True):
-    """A resources.arsc with one package whose key pool holds keys."""
     types = string_pool(['string'], utf8)
     key_pool = string_pool(keys, utf8)
     package_header = 288
@@ -141,7 +134,6 @@ def uleb(n):
 
 
 def dex(strings):
-    """A dex file reduced to its header and string pool."""
     header = bytearray(0x70)
     header[:8] = b'dex\n035\0'
     data = bytearray()
@@ -164,9 +156,6 @@ class ApkCheckTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
 
     def apk(self, name, entries, arm64=None, align_stored=True, compress=False, scan=False, files=None):
-        """entries get b'x' unless PLAIN, SCAN (with scan) or files give their bytes; with scan, SCAN's
-        entries are added; a file given as None is left out. arm64 (ELF bytes) is written last,
-        stored and 16 KB aligned unless told otherwise."""
         contents = dict(PLAIN)
         entries = list(entries)
         if scan:
@@ -186,7 +175,6 @@ class ApkCheckTest(unittest.TestCase):
                 if align_stored and not compress:
                     start = z.fp.tell() + 30 + len(ARM64.encode())
                     pad = (-(start + 4)) % a.PAGE
-                    # Android's zipalign pads with the same kind of extra field (id 0xd935).
                     info.extra = struct.pack('<HH', 0xd935, pad) + b'\0' * pad
                 z.writestr(info, arm64)
         return path
@@ -200,8 +188,6 @@ class ApkCheckTest(unittest.TestCase):
     def run_cli(self, *args):
         p = subprocess.run([sys.executable, SCRIPT, *args], capture_output=True)
         return p.returncode, (p.stdout + p.stderr).decode('utf-8', 'replace')
-
-    # --- mode absent: the ci APK ---
 
     def test_apk_without_library_passes(self):
         self.assertEqual(self.run_cli('absent', self.apk('a.apk', BASE))[0], 0)
@@ -234,8 +220,6 @@ class ApkCheckTest(unittest.TestCase):
 
     def test_engine_apk_fails_absent(self):
         self.assertEqual(self.run_cli('absent', self.engine_apk())[0], 1)
-
-    # --- the engine, checked in mode beta (the beta and the rust APK); mode stable shares the check ---
 
     def test_engine_apk_passes_present(self):
         code, out = self.run_cli('beta', self.engine_apk())
@@ -309,7 +293,6 @@ class ApkCheckTest(unittest.TestCase):
             self.assertNotIn('Traceback', out, label)
 
     def test_library_that_zipfile_cannot_read_fails_with_a_message(self):
-        # Compression method 99 (AES): zipfile raises NotImplementedError on read.
         path = self.engine_apk(compress=True)
         with open(path, 'rb') as f:
             data = bytearray(f.read())
@@ -344,7 +327,6 @@ class ApkCheckTest(unittest.TestCase):
             a.expand_entries(['x'], ['a/{other}'], 'm.onnx')
         self.assertEqual(a.expand_entries(['x'], ['a/{korean_model}', 'a/{korean_model_stem}.N'], 'm.onnx', 'k.onnx'),
                          ['a/k.onnx', 'a/k.N'])
-        # A Korean placeholder without a Korean model is unknown, never left in an entry name.
         with self.assertRaises(ValueError):
             a.expand_entries(['x'], ['a/{korean_model}'], 'm.onnx')
 
@@ -365,11 +347,8 @@ class ApkCheckTest(unittest.TestCase):
         self.assertIn('cannot read', out)
         self.assertEqual(self.run_cli('beta', self.engine_apk(arm64=elf([0x4000], load=False)))[0], 1)
 
-    # --- arguments and files ---
-
     def test_mode_is_required(self):
         apk = self.apk('a.apk', BASE)
-        # present was the mode for every APK with the engine before the score scan reached the beta.
         for args in ((apk,), ('ABSENT', apk), ('', apk), (), ('present', self.engine_apk('p.apk', scan=False)), ('Beta', self.engine_apk('b.apk'))):
             self.assertEqual(self.run_cli(*args)[0], 1, args)
 
@@ -394,8 +373,6 @@ class ApkCheckTest(unittest.TestCase):
         self.assertEqual(self.run_cli('absent', good, bad)[0], 1)
         self.assertEqual(a.check_apk(good, 'absent'), [])
         self.assertEqual(self.run_cli('beta', self.engine_apk('e1.apk'), self.apk('p.apk', BASE))[0], 1)
-
-    # --- the support score scan: absent and stable refuse it, beta needs it ---
 
     def test_markers_are_the_scan_s_own(self):
         with open(SCAN_STRINGS_XML, encoding='utf-8') as f:
@@ -440,7 +417,6 @@ class ApkCheckTest(unittest.TestCase):
             self.assertIn("lacks the support score scan's", out, label)
 
     def test_marker_names_match_whole(self):
-        # PLAIN holds support_score_scan_other and support-score: neither is a marker.
         self.assertEqual(a.scan_markers(zipfile.ZipFile(self.apk('w.apk', BASE))), ([], False))
 
     def test_utf16_key_pool_and_marker_in_any_dex(self):
@@ -466,7 +442,7 @@ class ApkCheckTest(unittest.TestCase):
                 self.assertIn('cannot look for the support score scan', out, (label, mode))
                 self.assertNotIn('Traceback', out, (label, mode))
 
-    # --- the crypto probes (design 0026 PR D) ---
+    # docs/design/0026-rust-score-reader-release.md
 
     def test_both_abis_symbols_are_read(self):
         self.assertEqual(a.defined_dynamic_symbols(elf([0x4000])), set(PRODUCT_SYMBOLS))

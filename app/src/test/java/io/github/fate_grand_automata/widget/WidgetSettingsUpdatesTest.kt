@@ -31,7 +31,6 @@ class WidgetSettingsUpdatesTest {
         val job = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
             observeWidgetSettingChanges(prefs) { updates.incrementAndGet() }
         }
-        // Opening the screen reads the stored values but is not a change.
         assertEquals(0, updates.get())
 
         prefs.widgetTheme.set(WidgetTheme.Light)

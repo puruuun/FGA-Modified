@@ -81,7 +81,6 @@ class CaptureProxyStatusTest {
 
         gate.claim(newExternal)
 
-        // A callback posted by the destroyed root service no longer applies, and its release leaves the new one alone.
         assertFalse(gate.isLive(oldRoot))
         assertFalse(gate.release(oldRoot))
         assertTrue(gate.isLive(newExternal))

@@ -17,11 +17,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Renders the Skill Maker enemy target screen in each layout, and the main screen's top row with
- * the new button, on a 16:9 phone, a 21:9 phone and a 16:10 tablet, light and dark, in English and Korean. Recorded by
- * `:app:recordRoborazziCi` into `build/outputs/roborazzi/skill_maker`, never part of the CI run.
- */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -88,7 +83,6 @@ class SkillMakerEnemyTargetScreenshotTest(
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}x{1} dark={2} locale={3}")
         fun sizes(): List<Array<Any?>> = listOf(
-            // 16:9 phone, 21:9 phone, 16:10 tablet (landscape)
             640 to 360,
             840 to 360,
             1280 to 800

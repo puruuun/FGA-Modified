@@ -11,7 +11,6 @@ import kotlin.test.*
 
 class ScrollbarFixtureTest {
     private fun gray(path: String): Array<DoubleArray> {
-        // ImageIO has no WebP reader; the native OpenCV (already a test dependency) decodes it.
         if (path.endsWith(".webp")) {
             nu.pattern.OpenCV.loadLocally()
             val mat = org.opencv.imgcodecs.Imgcodecs.imread(File(path).absolutePath, org.opencv.imgcodecs.Imgcodecs.IMREAD_GRAYSCALE)
@@ -24,23 +23,18 @@ class ScrollbarFixtureTest {
             (0.299 * (rgb shr 16 and 255) + 0.587 * (rgb shr 8 and 255) + 0.114 * (rgb and 255)).roundToInt().toDouble()
         } }
     }
-    /** Frames wider than 21:9 are shown as a centred 21:9 picture on the device (FgoGameAreaManager.isUltraWide). */
     private fun cropUltraWide(im: Array<DoubleArray>): Array<DoubleArray> {
         val full = im.size * 21 / 9
         if (im[0].size <= full) return im
         val x0 = (im[0].size - full) / 2
         return Array(im.size) { y -> im[y].copyOfRange(x0, x0 + full) }
     }
-    /**
-     * Independent normalized correlation over the exact production window (beta.6 rail-sized boxes, 1440p halved to 720p).
-     * [dy] moves the picture down by that many 720p rows, as if the thumb stood that far from the end.
-     */
     private fun score(file: String, screen: String, end: String, dy: Int = 0): Double {
         val im = cropUltraWide(gray(RepoFiles.referenceImage(file).path))
         val template = gray(RepoFiles.appAsset("En/support_scrollbar_$end.png").path)
         val width = im[0].size
         val wide = width > 1440
-        // 1440p box (x, y, w, h), on the right edge; wide screens move it in by the wide inset (beta.13, #122).
+        // #122
         val (bx, by, bw, bh) = when {
             screen == "fp" -> listOf(-554, 1330, 72, 34)
             end == "top" -> listOf(-82, 178, 74, 38)
@@ -104,7 +98,6 @@ class ScrollbarFixtureTest {
         for (n in listOf(18,19,22,24,27,28)) assertTrue(score("Kr/fp-sell/$n.png", "fp", "bottom") < FpSellReader.SCROLLBAR_SIMILARITY)
     }
     @Test fun `a thumb a few pixels away from the end does not count as the end`() {
-        // Small drift (3 px) still reads as the end; 8 px away (the thumb has left the cap) does not.
         for (dy in listOf(-3, 3)) {
             assertTrue(ListScrollbar.read(score("Kr/scroll-end/weekly-top.png", "weekly", "top", dy), null).top)
             assertTrue(ListScrollbar.read(null, score("Kr/scroll-end/weekly-bottom-1.png", "weekly", "bottom", dy)).bottom)

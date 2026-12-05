@@ -5,7 +5,7 @@ import io.github.fate_grand_automata.scripts.modules.QuestPanelMatch
 import io.github.fate_grand_automata.scripts.weekly.MapView
 import kotlin.test.*
 
-/** Design 0009 D-29 and D-33: the spot ribbon as second evidence, and the tap fallback at a fixed button. */
+// docs/design/0009-weekly-mission-route.md
 class WeeklySpotNameTest {
     @Test fun `dash look-alikes and ribbon outline symbols do not matter`() {
         assertEquals("未確認座標X-A", QuestPanelMatch.normalizedSpot("未確認座標Ｘ－Ａ"))
@@ -18,13 +18,11 @@ class WeeklySpotNameTest {
 
     @Test fun `quest name stays primary and a different readable name is never overridden`() {
         assertEquals("quest-name", QuestPanelMatch.matchBy(panel("屋敷跡", null), "屋敷跡", "未確認座標Ｘ－Ａ", 1))
-        // Right spot, right cells, but the panel clearly reads another quest: no match.
         assertNull(QuestPanelMatch.matchBy(panel("爆心地", "未確認座標X-A", 3.0), "屋敷跡", "未確認座標Ｘ－Ａ", 1))
     }
 
     @Test fun `an unreadable name matches only with spot, single free quest, emblem and cells`() {
         assertEquals("spot-name+cells", QuestPanelMatch.matchBy(panel(null, "未確認座標X-A"), "屋敷跡", "未確認座標Ｘ－Ａ", 1))
-        // Negative cases: each missing piece alone refuses the match.
         assertNull(QuestPanelMatch.matchBy(panel(null, "未確認座標X-B"), "屋敷跡", "未確認座標Ｘ－Ａ", 1), "different spot")
         assertNull(QuestPanelMatch.matchBy(panel(null, null), "屋敷跡", "未確認座標Ｘ－Ａ", 1), "spot unread")
         assertNull(QuestPanelMatch.matchBy(panel(null, "未確認座標X-A"), "屋敷跡", "未確認座標Ｘ－Ａ", 2), "two free quests at the spot")
@@ -49,7 +47,7 @@ class WeeklySpotNameTest {
     }
 
     @Test fun `a spot icon just inside the gift box zone is tapped on its visible part`() {
-        // beta.8 Okeanos 93000311: spot (467,566), gift box zone starts at y > 560.
+        // docs/design/0009-weekly-mission-route.md
         assertFalse(MapView.isTappable(467.0, 566.0, 1280, 720))
         val point = assertNotNull(MapView.visibleTap(467.0, 566.0, 1280, 720))
         assertTrue(point.y < 560 && 566 - point.y <= MapView.MAX_SHIFT)

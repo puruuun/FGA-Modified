@@ -42,10 +42,8 @@ class CaptureDroppedCounterTest {
         assertEquals(15, CaptureTracker.droppedCount.value)
         val entries = CaptureTracker.droppedEntries.value
         assertEquals(10, entries.size)
-        // First entry in the bounded list should be index 6
         assertEquals("path/6", entries.first().path)
         assertEquals(6L, entries.first().size)
-        // Last entry should be index 15
         assertEquals("path/15", entries.last().path)
         assertEquals(15L, entries.last().size)
         assertEquals("path/15", CaptureTracker.lastDroppedPath.value)

@@ -16,7 +16,6 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The sync hooks sit in capture and script code: they must run first and never let a failure out. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class ChaldeaSyncHooksTest {
@@ -68,7 +67,6 @@ class ChaldeaSyncHooksTest {
     @Test fun theStartHookRunsBeforeAnyEarlyReturnOrFailureOfTheCaptureSteps() {
         val rec = Recording()
         ChaldeaSyncManager.hooks = rec
-        // The capture step fails at once; the sync must still have been told.
         CaptureAutoStart.onStartStepHook = { throw IllegalStateException("synthetic") }
         CaptureAutoStart.onScriptStart(context, prefs, GameServer.Kr, battle = false)
         assertEquals(listOf("start"), rec.calls)
@@ -90,7 +88,6 @@ class ChaldeaSyncHooksTest {
         null,
     )
 
-    /** Starts and stops the VPN state, which flushes the unsaved accounts on the save thread. */
     private fun flushSaves() {
         CaptureTracker.setRunning(true)
         CaptureTracker.setRunning(false)
@@ -98,7 +95,6 @@ class ChaldeaSyncHooksTest {
 
     @Test fun aThrowingSaveHookDoesNotPropagateOutOfTheSave() {
         ChaldeaSyncManager.hooks = Throwing()
-        // The save runs on a future that swallows exceptions, so the guard is checked on the call itself.
         CaptureTracker.notifyChaldeaSync(listOf("7001"))
         ChaldeaSyncManager.hooks = object : ChaldeaSyncHooks {
             override fun onAccountsSaved(ids: Collection<String>) = throw OutOfMemoryError("synthetic")
@@ -126,7 +122,7 @@ class ChaldeaSyncHooksTest {
         flushSaves()
         assertTrue(first.await(10, java.util.concurrent.TimeUnit.SECONDS))
         assertEquals(listOf("7001"), ids.toList())
-        flushSaves() // nothing is unsaved now
+        flushSaves()
         Thread.sleep(500)
         assertEquals(listOf("7001"), ids.toList(), "a save that wrote no account state must not notify")
     }

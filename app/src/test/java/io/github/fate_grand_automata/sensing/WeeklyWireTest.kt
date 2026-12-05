@@ -14,26 +14,14 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class WeeklyWireTest {
     companion object {
-        /** weekly_wire.rs `golden_ap_reply`: 21. */
         val GOLDEN_WEEKLY_AP = intArrayOf(0x46574B31, 0, 21, 0, 0x3F400000, 0x3F000000, 1234, 0, 2, 50, 49, 2, 0x3F000000, 0x3F000000, 0)
 
-        /**
-         * weekly_wire.rs `golden_text_reply`: `赦免の城`, each character's candidates itself at 0.5, the blank at 0.25
-         * and a class that is not one character at 0.125. Indices: 13 the confidence count, 18 the candidate count,
-         * 19 + 6 x character + 2 x candidate its code point.
-         */
         val GOLDEN_WEEKLY_TEXT = intArrayOf(0x46574B31, 0, -1, 0, 0x3F400000, 0x3F000000, 3, 0, 4, 0x8D66, 0x514D, 0x306E, 0x57CE,
             4, 0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000, 4) +
             intArrayOf(0x8D66, 0x514D, 0x306E, 0x57CE).flatMap { listOf(it, 0x3F000000, -1, 0x3E800000, -2, 0x3E000000) }.toIntArray()
 
-        /** weekly_wire.rs `golden_unknown_reply`: `05`, format. */
         val GOLDEN_WEEKLY_UNKNOWN = intArrayOf(0x46574B31, 0, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 2, 48, 53, 2, 0x3F000000, 0x3F000000, 0)
 
-        /**
-         * An answer (an AP, or a text with no reason) carries confidences, one per character included, as Rust sends
-         * it, and a text answer each character's candidates (itself at 0.99, the blank, a class that is not one
-         * character); an unknown and an error carry none.
-         */
         fun reply(value: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray {
             val answer = reason == 0 && status == 0
             val confidence = (if (answer) 0.99f else Float.NaN).toRawBits()
@@ -106,7 +94,6 @@ class WeeklyWireTest {
         val read = WeeklyWire.decode(reply(-1, 0, "not loaded", status = 1), WeeklyCrop.Name, 0.milliseconds)
         assertEquals(EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError), read.field)
         assertEquals("not loaded", read.detail)
-        // An error reply carries no character data; one that does is not Rust's layout (still an engine error).
         val withData = GOLDEN_WEEKLY_TEXT.copyOf().also { it[1] = 1 }
         val malformed = WeeklyWire.decode(withData, WeeklyCrop.Name, 0.milliseconds)
         assertEquals(EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError), malformed.field)
@@ -149,33 +136,26 @@ class WeeklyWireTest {
         val first = 19
         fun candidate(character: Int, k: Int) = first + 6 * character + 2 * k
         for (kind in text) {
-            // None, or not one list per character.
             isEngineError(GOLDEN_WEEKLY_TEXT.copyOf(19).also { it[18] = 0 }, kind)
             isEngineError(GOLDEN_WEEKLY_TEXT.with(18, 3).copyOf(first + 18), kind)
             isEngineError(GOLDEN_WEEKLY_TEXT.copyOf(GOLDEN_WEEKLY_TEXT.size - 1), kind)
             isEngineError(GOLDEN_WEEKLY_TEXT + 0, kind)
-            // Not led by its character with that character's confidence.
             isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(2, 0), 0x57CE), kind)
             isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(1, 0), EngineCandidate.BLANK), kind)
             isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(0, 0) + 1, 0.6f.toRawBits()), kind)
-            // Out of order, or a probability that is not one.
             isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(3, 1) + 1, 0.1f.toRawBits()).with(candidate(3, 2) + 1, 0.2f.toRawBits()), kind)
             for (bits in listOf(Float.NaN, Float.POSITIVE_INFINITY, -0.01f, 1.01f).map { it.toRawBits() }) {
                 isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(1, 2) + 1, bits), kind)
             }
-            // Three that sum above 1 are not a distribution's (rounding aside).
             isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(2, 1) + 1, 0x3F000000).with(candidate(2, 2) + 1, 0x3E000000), kind)
             val rounding = WeeklyWire.decode(GOLDEN_WEEKLY_TEXT.with(candidate(2, 1) + 1, 0.2504f.toRawBits())
                 .with(candidate(2, 2) + 1, 0.2504f.toRawBits()), kind, 0.milliseconds)
             assertEquals(EngineWeeklyField.Text, rounding.field)
-            // A code point that is neither a character nor one of the two markers.
             for (code in listOf(-3, 0xD800, 0x110000)) isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(0, 1), code), kind)
-            // A tie and an ordinary character as a later candidate are fine.
             val tie = WeeklyWire.decode(GOLDEN_WEEKLY_TEXT.with(candidate(0, 2) + 1, 0x3E800000).with(candidate(0, 2), '淚'.code),
                 kind, 0.milliseconds)
             assertEquals(EngineCandidate('淚'.code, 0.25f), tie.charCandidates[0][2])
         }
-        // An AP or an unknown with candidates.
         val apWithCandidates = GOLDEN_WEEKLY_AP.copyOf(GOLDEN_WEEKLY_AP.size - 1) + intArrayOf(2) +
             listOf('2'.code, '1'.code).flatMap { listOf(it, 0x3F000000, -1, 0x3E800000, -2, 0x3E000000) }
         for (kind in ap) isEngineError(apWithCandidates, kind)
@@ -193,7 +173,6 @@ class WeeklyWireTest {
             NpTurnsWireTest.GOLDEN_TURNS,
             BondWireTest.GOLDEN_BOND_GAIN,
             BondWireTest.GOLDEN_BOND_LEVEL,
-            // The replies with the among-digits flag set.
             BondWireTest.GOLDEN_BOND_AMONG_DIGITS,
             NpLevelWireTest.GOLDEN_NP_AMONG_DIGITS,
             SkillLevelWireTest.GOLDEN_SKILL_AMONG_DIGITS,
@@ -224,10 +203,7 @@ class WeeklyWireTest {
         assertNull(read.weakest)
     }
 
-    /**
-     * native/fga-ffi/src/score_engine/wire-codes.txt (kinds weekly_reason, weekly_layout, weekly_crop, weekly_candidate),
-     * which weekly_wire.rs's test reads too.
-     */
+    // native/fga-ffi/src/score_engine/wire-codes.txt
     @Test fun `codes match the table shared with weekly_wire_rs`() {
         val table = File(System.getProperty("fga.scoreWireCodes")!!).readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }

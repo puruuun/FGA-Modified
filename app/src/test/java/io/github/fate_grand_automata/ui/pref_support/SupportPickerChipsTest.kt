@@ -54,7 +54,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
 
-/** #627: the chip picker and the long-press delete of support images. */
+// #627
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [32], qualifiers = "en-w360dp-h800dp-hdpi")
@@ -72,14 +72,11 @@ class SupportPickerChipsTest {
         return PrefsCore(PrefMaker(shared), context)
     }
 
-    // Stands for the user's image folder. It reports back only entries it really removed, like the real storage,
-    // which also drops them from the stored selection of every config before it returns (StorageProvider).
     private class Store(
         names: Collection<String>,
         val builtIn: Set<String> = emptySet(),
         val failing: Set<String> = emptySet(),
         val gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
-        // Opens after the stored selection was written and before the delete returns to the picker.
         val afterWrite: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     ) {
         val files = names.toMutableSet()
@@ -114,11 +111,8 @@ class SupportPickerChipsTest {
 
     private fun chip(name: String) = compose.onNode(hasText(name) and isToggleable() and hasAnyAncestor(isDialog()))
     private fun longPress(name: String) = chip(name).performTouchInput { longClick() }
-    // The title row of delete mode has a DELETE button too; the confirmation dialog is the last one shown.
     private fun confirmDelete() = compose.onAllNodes(hasText("DELETE")).onLast().performClick()
     private fun toastText() = ShadowToast.getTextOfLatestToast()
-
-    // Chip layout
 
     @Test
     fun `a chip toggles its choice and the dialog stores the set on OK`() {
@@ -145,7 +139,6 @@ class SupportPickerChipsTest {
                 }
             }
         }
-        // 6dp in from the left edge is inside the chip's own padding, left of the name.
         fun pixel(tag: String): Int {
             val node = compose.onNodeWithTag(tag)
             val bitmap = node.captureToImage().asAndroidBitmap()
@@ -155,7 +148,6 @@ class SupportPickerChipsTest {
         assertNotEquals(fill, pixel("off"))
         val width = compose.onNodeWithTag("on").fetchSemanticsNode().boundsInRoot.width / 1.5f
         assertTrue("chip is $width dp wide", width < 120f)
-        // No selection circle after the name: the chip ends where its padding does.
         assertTrue(compose.onNodeWithTag("on").fetchSemanticsNode().boundsInRoot.height / 1.5f >= 47.5f)
     }
 
@@ -227,8 +219,7 @@ class SupportPickerChipsTest {
         compose.onAllNodesWithTag(DeleteProgressTag).assertCountEquals(0)
     }
 
-    // #631 R1: a tap outside and back reach the dialog as the same dismiss request; Robolectric can only send back.
-    // Delete mode's own back handling is off while a delete runs, so the request reaches the dialog itself.
+    // #631
     private fun dismissRequest() {
         Espresso.pressBack()
         compose.waitForIdle()
@@ -264,13 +255,12 @@ class SupportPickerChipsTest {
         assertEquals(1, store.deleteCalls)
         assertEquals(setOf("Alpha", "Gamma"), pref.get())
         compose.onNodeWithText("OK").assertExists()
-        // Once it is done the dialog closes on a dismiss request again, and the stored selection is untouched.
         dismissRequest()
         compose.onNodeWithText("OK").assertDoesNotExist()
         assertEquals(setOf("Alpha", "Gamma"), pref.get())
     }
 
-    // #631 R2: the stored selection changes before the delete returns, and the picker recomposes in between.
+    // #631
     @Test
     fun `ticks made before a delete are still ticked after the stored selection changed mid delete`() {
         val afterWrite = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -279,7 +269,7 @@ class SupportPickerChipsTest {
         val store = Store(listOf("Alpha", "Beta", "Gamma", "Delta"), afterWrite = afterWrite)
         open(store, pref)
         chip("Delta").performClick()
-        chip("Alpha").performClick() // an unconfirmed untick as well
+        chip("Alpha").performClick()
         longPress("Beta")
         compose.onNodeWithTag(DeleteActionTag).performClick()
         confirmDelete()
@@ -295,7 +285,7 @@ class SupportPickerChipsTest {
         assertEquals(setOf("Delta"), pref.get())
     }
 
-    // #631 R1: the picker never writes the selection after a delete; the delete itself already did.
+    // #631
     @Test
     fun `the picker does not write the stored selection after a delete`() {
         val afterWrite = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -307,7 +297,6 @@ class SupportPickerChipsTest {
         compose.onNodeWithTag(DeleteActionTag).performClick()
         confirmDelete()
         compose.waitForIdle()
-        // Something else changes the stored selection while the delete is still returning.
         pref.set(setOf("Alpha", "Gamma"))
         afterWrite.complete(Unit)
         compose.waitForIdle()
@@ -330,8 +319,6 @@ class SupportPickerChipsTest {
         assertTrue("$loads thumbnails requested", loads in 1..60)
     }
 
-    // Delete mode
-
     @Test
     fun `a long press starts delete mode with that chip marked and no tap changes the preference`() {
         val pref = prefsCore("chips627_start").forBattleConfig("t").support.preferredServants
@@ -347,10 +334,8 @@ class SupportPickerChipsTest {
         chip("Alpha").performClick()
         compose.onNodeWithText("3 selected").assertExists()
         assertEquals(setOf("Alpha"), pref.get())
-        // The dialog buttons are hidden while deleting.
         compose.onNodeWithText("OK").assertDoesNotExist()
         compose.onNodeWithText("CANCEL").assertDoesNotExist()
-        // Taps in delete mode marked chips; they did not tick or untick the choices.
         compose.onNodeWithTag(DeleteCloseTag).performClick()
         chip("Alpha").assertIsOn()
         chip("Beta").assertIsOff()
@@ -406,7 +391,7 @@ class SupportPickerChipsTest {
         pref.set(setOf("Alpha", "Beta"))
         val store = Store(listOf("Alpha", "Beta", "Gamma", "Delta"))
         open(store, pref)
-        chip("Delta").performClick() // an unconfirmed tick that must survive the deletion
+        chip("Delta").performClick()
         longPress("Beta")
         chip("Gamma").performClick()
         compose.onNodeWithTag(DeleteActionTag).performClick()
@@ -488,8 +473,6 @@ class SupportPickerChipsTest {
         compose.onNodeWithText("1 selected").assertDoesNotExist()
         compose.onNodeWithText("OK").assertExists()
     }
-
-    // The built-in images the extractor writes back
 
     @Test
     fun `the built-in entries are the asset servant folders and CE files`() {

@@ -13,17 +13,6 @@ import io.github.lib_automata.Pattern
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * The gift box count engine case of the `giftBox` suite: the engines come from the same `@Provides` methods Hilt
- * calls for a script run ([ScriptsModule.provideNativeReader], [ScriptsModule.provideSupportScoreEngine] with the
- * app's context, [ScriptsModule.provideGiftCountEngine]), never from [RustSupportScoreEngine.forApp]. The suite reads
- * the count crop with the production reader on [engine], which records every engine answer. [finish] then checks,
- * on an engine build: the flag provider matches the model the APK packages, the provider gave an engine, the engine
- * loaded and did not fail (a load that was tried and failed is a problem in every case), no engine answer is a wrong
- * count, a crop without a count got no count from the engine, and a crop marked `engineRequired` was answered by the
- * engine itself with its count. Without the engine in the build it reports `not in this build` and checks nothing.
- * The engine is closed on every path, as `RunEngines` does.
- */
 internal class GiftCountEngineCase(private val api: FixtureApi) : AutoCloseable {
     private class Recording(private val inner: GiftCountEngine) : GiftCountEngine by inner {
         val reads = mutableListOf<EngineGiftCount>()
@@ -36,18 +25,12 @@ internal class GiftCountEngineCase(private val api: FixtureApi) : AutoCloseable 
     private val provided: GiftCountEngine? = scoreEngine?.let { ScriptsModule.provideGiftCountEngine(it) }
     private val recording = provided?.let { Recording(it) }
 
-    /** The engine to give the reader, or null without the engine in the build. */
     val engine: GiftCountEngine? get() = recording
 
-    /**
-     * Frees the process-wide engine slot. [finish] does it too; a suite wraps the case in `use` so a check that
-     * throws before [finish] cannot leave the slot loaded (every later case would fail with `SLOT_BUSY`).
-     */
     override fun close() {
         scoreEngine?.close()
     }
 
-    /** [expected] is the count the crop shows, null when it shows none; [required] whether the engine must answer. */
     fun finish(expected: Int?, required: Boolean, report: JSONObject): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
@@ -59,7 +42,6 @@ internal class GiftCountEngineCase(private val api: FixtureApi) : AutoCloseable 
         }
         try {
             if (provided === NoGiftCountEngine) problems += "the gift box count provider gave no engine on an engine build"
-            // loadTime first: asking unavailableReason of an engine no crop reached would load it here.
             val state = if (recording.loadTime == null) "never loaded"
                 else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
             if (state != "loaded") problems += "engine $state"

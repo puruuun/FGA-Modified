@@ -13,7 +13,7 @@ import io.github.fate_grand_automata.scripts.supportSelection.SupportScores
 import kotlin.test.Test
 import kotlin.time.Duration
 
-/** Design 0026, D-1. */
+// docs/design/0026-rust-score-reader-release.md
 class EngineScoreCompletenessTest {
     private enum class Conditions(val checkClass: Boolean, val checkGrand: Boolean) {
         ClassOnly(true, false), GrandOnly(false, true), Both(true, true)
@@ -35,8 +35,6 @@ class EngineScoreCompletenessTest {
         add(Row("unavailable", EngineAnswers.unavailable(), emptySet(), null))
     }
 
-    // ScoreWire decodes each field on its own, so these reach the reader if the engine's range
-    // policy ever changes; the current RangePolicy::Joint never sends them.
     private fun shape(classScore: EngineField, grandScore: EngineField, display: EngineDisplay) =
         EngineScore(classScore, grandScore, display, "", null, null, Duration.ZERO)
 
@@ -55,23 +53,15 @@ class EngineScoreCompletenessTest {
         Row("ordinary, class unknown", shape(range, notShown, EngineDisplay.Ordinary), emptySet(), null),
         Row("ordinary, class +62, Grand not 'not shown'", shape(value62, range, EngineDisplay.Ordinary),
             setOf(Conditions.ClassOnly), SupportScores(62, null, SupportScoreDisplay.Ordinary)),
-        // Each row below fails when the rule line named in its comment is taken out.
-        // Unknown display -> return null.
         Row("display unknown, class +62, Grand not shown", shape(value62, notShown, EngineDisplay.Unknown),
             setOf(Conditions.ClassOnly), SupportScores(62, null, SupportScoreDisplay.Unknown)),
-        // Ordinary: Grand must be NotShown.
         Row("ordinary, class +62, Grand +16", shape(value62, value16, EngineDisplay.Ordinary),
             setOf(Conditions.ClassOnly), SupportScores(62, null, SupportScoreDisplay.Ordinary)),
-        // Ordinary: either clause refuses it; it fails only when both are taken out.
         Row("ordinary, class unknown, Grand +16", shape(range, value16, EngineDisplay.Ordinary), emptySet(), null),
-        // Unknown display -> return null.
         Row("display unknown, class +62, Grand +16", shape(value62, value16, EngineDisplay.Unknown),
             setOf(Conditions.ClassOnly), SupportScores(62, 16, SupportScoreDisplay.Unknown)),
-        // Unknown display -> return null (under checkGrand alone nothing else refuses it).
         Row("display unknown, class unknown, Grand +16", shape(range, value16, EngineDisplay.Unknown), emptySet(), null),
-        // Compound: Grand must be a value (under checkGrand alone); class value (with checkClass).
         Row("compound, both unknown", shape(range, range, EngineDisplay.Compound), emptySet(), null),
-        // Compound: Grand must be a value.
         Row("compound, class +62, Grand not shown", shape(value62, notShown, EngineDisplay.Compound),
             setOf(Conditions.ClassOnly), SupportScores(62, null, SupportScoreDisplay.Compound)),
     )
@@ -95,11 +85,6 @@ class EngineScoreCompletenessTest {
         assertThat(EngineScoreCompleteness.answer(EngineAnswers.compound(62, 16), false, false)).isEqualTo(null)
     }
 
-    /**
-     * The selection decides on an engine answer by the policy of [SupportScoreSelection.matches]: an
-     * ordinary "+NN" has no Grand value and never passes a Grand condition, a compound "+NN/+MM"
-     * passes the class condition at NN 62 and the Grand condition at MM 16.
-     */
     @Test
     fun `matches decides the engine answer as it decides the existing reader's answer of the same field`() {
         val fields = listOf(62 to null, 40 to null, 62 to 16, 62 to 0, 40 to 16, 0 to 16)

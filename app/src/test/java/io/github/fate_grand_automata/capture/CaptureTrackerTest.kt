@@ -5,7 +5,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
-/** Exercises the actual response hook, using handwritten JSON and no files or Android services. */
 class CaptureTrackerTest {
     @Test fun jpLoginTagsItsOwnAccountAndKeepsKrSeparate() {
         fun loginAt(host: String, id: Int, name: String) = feed("https://$host/login/top", """{
@@ -121,7 +120,7 @@ class CaptureTrackerTest {
     @Test fun accountlessRunBindsToFirstRoutedResponseAndRejectsOtherAccount() {
         CaptureTracker.setRunning(true)
         CaptureTracker.startRun()
-        battle(7001) // No snapshot: gains can still be captured.
+        battle(7001)
         battle(7002)
         val entry = CaptureTracker.finishRun(io.github.fate_grand_automata.battlelog.battleLogFixture())
         assertEquals("7001", entry.accountId)
@@ -167,7 +166,6 @@ class CaptureTrackerTest {
         assertEquals("7002", CaptureTracker.currentId.value)
         CaptureTracker.setRunning(true)
 
-        // Start a KR run while JP (7002) is the global current account.
         CaptureTracker.startRun("KR")
         battle(7002, "game.fate-go.jp", qp = 9000)
         battle(7001, "yfgo-game.netmarble.com", qp = 1200)
@@ -176,7 +174,6 @@ class CaptureTrackerTest {
         assertEquals(1, krEntry.gains!!.capturedBattles)
         assertEquals(1200, krEntry.gains!!.qp)
 
-        // Reverse: make KR most recent, then start a JP run.
         login(7001, "yfgo-game.netmarble.com")
         assertEquals("7001", CaptureTracker.currentId.value)
         CaptureTracker.startRun("JP")
@@ -219,7 +216,6 @@ class CaptureTrackerTest {
         try {
             login(7001)
             feed("/item/use", """{"cache":{"updated":{"userItem":[{"userId":7001,"itemId":100,"num":2}]}}}""")
-            // A change outside AccountSummary in the exact same second must still emit with a higher revision.
             feed("/gacha/draw", """{"cache":{"updated":{"userSvt":[{"userId":7001,"id":1001,"svtId":100100,"lv":1}]}}}""")
 
             val profiles = emissions.mapNotNull { list -> list.singleOrNull { it.id == "7001" } }

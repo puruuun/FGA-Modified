@@ -2,13 +2,9 @@ package io.github.fate_grand_automata.ui.account
 
 import io.github.fate_grand_automata.capture.*
 
-/**
- * Round2Fixture plus what #615 adds: the in-progress block, login counts, parties, support formation names, and
- * command codes and card boost on a few servants. Everything is synthetic; the sample names say so.
- */
+// #615
 internal class Round615Fixture(private val jp: Boolean = false) {
     companion object {
-        /** Fixed so the dates in the shots do not move; the events run from 2023 to 2096, so they are running whenever the shots are taken. */
         const val WEEK_START = 1_794_000_000L
         const val EVENT_START = 1_700_000_000L
         const val EVENT_END = 4_000_000_000L

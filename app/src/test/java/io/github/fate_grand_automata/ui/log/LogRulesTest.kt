@@ -59,7 +59,7 @@ class LogRulesTest {
         assertEquals(listOf(entry), filterCaptureLogs(listOf(entry), LogTimeFilter.All, setOf("2:100"), now, zone))
     }
     @Test fun gainsFilterMatchesBothKindsAndRetainsPositiveSourceWithNegativeNet() {
-        val outside = CaptureLogItem(outside = outsideFixture()) // 6001 gained in gift box, used in enhancement.
+        val outside = CaptureLogItem(outside = outsideFixture())
         assertEquals(listOf(week, outside), filterCaptureLogs(all + outside, LogTimeFilter.All, setOf("2:6001"), now, zone))
         assertTrue(filterCaptureLogs(listOf(outside), LogTimeFilter.All, setOf("2:100"), now, zone).isEmpty())
     }

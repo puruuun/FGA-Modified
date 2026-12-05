@@ -2,10 +2,7 @@ package io.github.fate_grand_automata.scripts.capture
 
 import kotlinx.serialization.json.*
 
-/**
- * Test-only: [AccountState.reduce] as it was before issue #733, with the per-row scan of `cache.updated`. The linear
- * merge must give exactly what this gives. Not used by production code.
- */
+// #733
 object QuadraticMergeReference {
     private fun parseArray(text: String): JsonArray = Json.parseToJsonElement(text) as JsonArray
 

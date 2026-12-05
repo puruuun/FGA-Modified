@@ -43,7 +43,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlin.test.Test
 
-/** Chain Priority on the fork's card code (#654): precedence, per-entry settings and the log field. */
+// #654
 class ChainPriorityForkTest {
     private val A = CommandCard.Face.A
     private val B = CommandCard.Face.B
@@ -153,7 +153,6 @@ class ChainPriorityForkTest {
         val lastDecision get() = logs.filterIsInstance<ScriptLog.CardDecision>().last()
     }
 
-    // Walkthrough example 1: 1A, 1B, 2B, 3B, 3Q with Arts > Buster > Quick.
     private val example1 = listOf(
         card(A, 1, CardTypeEnum.Arts),
         card(B, 1, CardTypeEnum.Buster),
@@ -169,7 +168,6 @@ class ChainPriorityForkTest {
         assertThat(Harness(configOf(profile(order = "Buster,Mighty,Arts,Quick"))).click(example1)).containsExactly(B, C, D)
     }
 
-    // Walkthrough example 2: Servant 1's Buster NP with 1B, 1A, 2B, 2Q, 3A.
     private val example2 = listOf(
         card(A, 1, CardTypeEnum.Buster),
         card(B, 1, CardTypeEnum.Arts),
@@ -180,7 +178,6 @@ class ChainPriorityForkTest {
     private val np1 = NPUsage(setOf(CommandCard.NP.A), 0)
     private val busterNp = mapOf<TeamSlot, CardTypeEnum>(TeamSlot.A to CardTypeEnum.Buster)
 
-    // The NP is tapped first and three face cards after it; the game takes the first three taps.
     @Test
     fun `example 2 with a Buster NP`() {
         val off = Harness(configOf(profile(chain = listOf(false))), busterNp).click(example2, np1)
@@ -215,7 +212,6 @@ class ChainPriorityForkTest {
 
         assertThat(harness.click(example1, stage = 0)).containsExactly(A, B, C)
         assertThat(harness.click(example1, stage = 1)).containsExactly(A, B, E)
-        // The last entry repeats.
         assertThat(harness.click(example1, stage = 2)).containsExactly(A, B, E)
     }
 
@@ -276,7 +272,6 @@ class ChainPriorityForkTest {
 
     @Test
     fun `spam NPs join the chain plan only when their portrait is detected`() {
-        // Servant 3 spams a Quick NP; 1Q, 2Q and two other cards are in hand.
         val hand = listOf(
             card(A, 1, CardTypeEnum.Quick),
             card(B, 2, CardTypeEnum.Quick),
@@ -351,7 +346,6 @@ class ChainPriorityForkTest {
         val shown = BattleExecution(config, true).active
         assertThat(shown.braveChainAt(0)).isEqualTo(BraveChainEnum.Always)
         assertThat(shown.braveChainAt(1)).isEqualTo(BraveChainEnum.WithNP)
-        // Hidden, it reads as the None that main reads a stored Always as.
         assertThat(BattleExecution(config, false).active.braveChainAt(0)).isEqualTo(BraveChainEnum.None)
         assertThat(BattleExecution(config, false).active.braveChainAt(1)).isEqualTo(BraveChainEnum.None)
     }

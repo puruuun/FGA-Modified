@@ -14,10 +14,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Items section shots (#594). Uses only the public content composable and test tags, so the same source also runs on
- * the layout before the Items rewrite, and the search step is skipped where the field does not exist.
- */
+// #594
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])

@@ -43,7 +43,6 @@ class AutoBattleFriendRequestTest {
             every { api.locations.resultFriendRequestRejectClick } returns reject
             every { api.images[any(), any()] } answers { patterns.getOrPut(firstArg()) { mockk() } }
             every { api.useSameSnapIn<Any?>(any()) } answers {
-                // Freeze each frame: a cached detection frame would incorrectly trigger the fallback.
                 snapshotVisible = screenVisible
                 firstArg<() -> Any?>().invoke()
             }

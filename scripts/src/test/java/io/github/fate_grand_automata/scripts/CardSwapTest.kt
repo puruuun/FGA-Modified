@@ -49,7 +49,6 @@ class CardSwapTest {
             .isEqualTo(CardTypeEnum.Quick)
         assertThat(calls).isEqualTo(4)
 
-        // Arts, Unknown, stunned, or disabled never invoke the detector.
         assertThat(swapType(CardTypeEnum.Arts, stunned = false, enabled = true) { calls++; true })
             .isEqualTo(CardTypeEnum.Arts)
         assertThat(swapType(CardTypeEnum.Unknown, stunned = false, enabled = true) { calls++; true })

@@ -50,7 +50,7 @@ class SupportSelectionPolicyTest {
             val prefs = SupportPrefsCore(PrefMaker(store))
             assertFalse(prefs.npLevelCheck.get())
             assertFalse(prefs.npLevelCheck.asFlow().first())
-            assertEquals(1, prefs.minimumNpLevel.get()) // Reading never mutates the saved minimum.
+            assertEquals(1, prefs.minimumNpLevel.get())
             prefs.npLevelCheck.set(true)
             assertEquals(5, prefs.minimumNpLevel.get())
             assertTrue(SupportPrefsCore(PrefMaker(store)).npLevelCheck.get())

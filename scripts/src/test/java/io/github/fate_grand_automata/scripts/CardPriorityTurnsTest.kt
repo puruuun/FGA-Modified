@@ -27,7 +27,6 @@ import io.mockk.mockk
 import kotlin.test.Test
 
 class CardPriorityTurnsTest {
-    // The hand sorts to A, E, B (entry 0), B, E, C (entry 1) and C, D, A (entry 2).
     private val entry0 = "WB, WA, WQ, B, A, Q, RB, RA, RQ"
     private val entry1 = "Q, WQ, RQ, A, WA, RA, B, WB, RB"
     private val entry2 = "RA, WA, A, B, WB, RB, Q, WQ, RQ"
@@ -114,7 +113,6 @@ class CardPriorityTurnsTest {
 
         assertThat(f.click(stage = 0, turn = 0, totalTurn = 0)).containsExactly(*face0.toTypedArray())
         assertThat(f.click(stage = 0, turn = 1, totalTurn = 1)).containsExactly(*face1.toTypedArray())
-        // New wave: the wave turn counter restarts, the cumulative one keeps going.
         assertThat(f.click(stage = 1, turn = 0, totalTurn = 2)).containsExactly(*face2.toTypedArray())
     }
 
@@ -134,7 +132,6 @@ class CardPriorityTurnsTest {
         )
 
         assertThat(f.click(stage = 0, turn = 0, totalTurn = 0)).containsExactly(*face0.toTypedArray())
-        // Entry 2 sorts to C, D, A and the rearrange swaps the last two.
         assertThat(f.click(stage = 0, turn = 2, totalTurn = 2))
             .containsExactly(CommandCard.Face.C, CommandCard.Face.A, CommandCard.Face.D)
     }
@@ -143,11 +140,8 @@ class CardPriorityTurnsTest {
     fun `rearrange stays on the wave entry in wave mode`() {
         val f = Fixture(three, CardPrioritySplit.Wave, rearrange = listOf(false, false, true))
 
-        // Total turn 2 would select the rearranging entry, but wave 0 does not.
         assertThat(f.click(stage = 0, turn = 2, totalTurn = 2)).containsExactly(*face0.toTypedArray())
     }
-
-    // ---- command position ----
 
     private fun gate(mode: CommandStartMode): CommandStartGate {
         val config = mockk<IBattleConfig>()
@@ -190,7 +184,6 @@ class CardPriorityTurnsTest {
     @Test
     fun `card count start counts from the turn the command started`() {
         val gate = gate(CommandStartMode.CardCount)
-        // Two waiting turns, the command starts on the third turn of the run.
         gate.recordWaitingTurn()
         gate.recordWaitingTurn()
         gate.startAt(stage = 0, turn = 2, profileIndex = 0, totalTurns = 3)

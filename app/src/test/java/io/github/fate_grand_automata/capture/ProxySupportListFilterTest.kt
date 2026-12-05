@@ -51,7 +51,6 @@ class ProxySupportListFilterTest {
 
     private val criteria = SupportListCriteria(setOf(100L))
 
-    /** What the game received for one response, and what the fake upstream and capture saw around it. */
     private class Exchange(
         val clientWire: ByteArray,
         val head: HttpHead,
@@ -88,10 +87,6 @@ class ProxySupportListFilterTest {
         override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) sink.write(b, off, it) }
     }
 
-    /**
-     * Runs [steps] over one keep-alive connection. The fake upstream records every byte it receives until the
-     * client closes, so anything the proxy adds to a request shows up in [Exchange.upstreamReceived].
-     */
     private fun exchangeAll(
         steps: List<Step>,
         criteria: SupportListCriteria?,
@@ -151,7 +146,6 @@ class ProxySupportListFilterTest {
             val tls = mitmClientCtx.socketFactory.createSocket(raw, "127.0.0.1", mockServer.localPort, true) as SSLSocket
             tls.sslParameters = tls.sslParameters.apply { serverNames = listOf(SNIHostName(gameHost)) }
             tls.startHandshake()
-            // Reading goes off only after the connection is up, so the next request is the one that is not recorded.
             if (readingOff) proxy.setContexts(emptyMap())
             val reader = HttpReader(tls.getInputStream())
             val results = steps.map { step ->
@@ -159,7 +153,6 @@ class ProxySupportListFilterTest {
                 val head = reader.readHead()!!
                 val wire = ByteArrayOutputStream()
                 wire.write(head.raw)
-                // copyBody tees the wire bytes, chunk framing included, so head + tee is what the game received.
                 val body = reader.copyBody(head, wire, isResponse = true, requestMethod = "POST")
                 Triple(wire.toByteArray(), head, body.payload!!)
             }
@@ -196,7 +189,7 @@ class ProxySupportListFilterTest {
         }
     }
 
-    /** The proxy wired to the app's state, as the capture services wire it (#695). */
+    // #695
     private fun exchangeWithState(upstream: ByteArray) =
         exchangeAll(listOf(Step(request, upstream)), null, source = SupportListFilterState::criteria).single()
 
@@ -346,10 +339,6 @@ class ProxySupportListFilterTest {
         """{"userId":9,"userSvtId":${if (ce == 0L) 0 else 8},"svtId":$ce,"limitCount":${if (ce == 0L) 0 else 4},"lv":${if (ce == 0L) 0 else lv},"exp":0,"hp":0,"atk":0,""" +
             """"skillId1":0,"skillLv1":0,"skillId2":0,"skillLv2":0,"skillId3":0,"skillLv3":0,"addSkills":[],"updatedAt":0}"""
 
-    /**
-     * One userSvtGrandHash entry with the keys of a real JP entry: no supportDeckId or classId, three CEs, grandGraphId,
-     * and a script with isSetClassBoardBaseIds (present in every real entry) and equipTarget2SkillChange.
-     */
     private fun grandEntry(svt: Long, graph: Long) =
         """{"afterTransformSvtInfo":null,"dispLimitCount":4,"imageLimitCount":4,"commandCardLimitCount":4,"iconLimitCount":4,"portraitLimitCount":4,""" +
             """"battleVoice":0,"grandSvt":1,"transformVal":0,"randomLimitCountTargets":[],"classPassive":[3],""" +
@@ -405,7 +394,6 @@ class ProxySupportListFilterTest {
             SupportListLastResult.Result.Filtered(SupportListCounts(2, 1, 2, 1)),
             SupportListLastResult.last.value,
         )
-        // Nothing to leave out or blank: the original bytes go through.
         val untouched = """{"response":[{"resCode":"00"}],"cache":{"updated":{"userFollower":[{"followerInfo":[${follower("a", 1, 100)}]}]},"serverTime":1}}"""
         val upstream = response(untouched.toByteArray())
         assertContentEquals(upstream, exchange(upstream, criteria).clientWire)

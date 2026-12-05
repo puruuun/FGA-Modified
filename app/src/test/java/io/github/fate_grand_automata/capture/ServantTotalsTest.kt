@@ -5,7 +5,6 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.*
 
-/** The total of owned / total servants must come from the account's own server list, never from the merged names. */
 class ServantTotalsTest {
     @TempDir lateinit var directory: File
     private val state get() = JpNamesFixture.state
@@ -13,7 +12,6 @@ class ServantTotalsTest {
     private fun catalogIds(names: GameNameMap) = dashboardData(state, names).servantCatalog?.map { it.id }?.sorted()
 
     @Test fun aKrAccountCountsOnlyTheKrListEvenWhenJpServantsAreAlsoKnown() = runBlocking {
-        // The state holds JP-only servant 20, so the merged servantData has it; the KR total must not.
         val names = GameNames(directory, JpNamesFixture::download) { 1000 }.dashboard(listOf(state), hasJpAccount = false)
         assertTrue(20L in names.servantData)
         assertEquals(setOf(10L), names.accountServants.keys)
@@ -23,7 +21,6 @@ class ServantTotalsTest {
     @Test fun aJpAccountCountsOnlyTheJpListWithPlayableTypesAndACollectionNumber() = runBlocking {
         val names = GameNames(directory, JpNamesFixture::download) { 1000 }.dashboard(listOf(state), hasJpAccount = true)
         assertEquals(setOf(10L, 20L, 21L, 22L), names.accountServants.keys)
-        // 21 is an enemy: normal and heroine are the playable types.
         assertEquals(listOf(10L, 20L, 22L), catalogIds(names))
     }
 

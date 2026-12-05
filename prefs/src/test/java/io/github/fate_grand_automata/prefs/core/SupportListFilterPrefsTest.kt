@@ -43,7 +43,6 @@ class SupportListFilterPrefsTest {
         target.copyConditionsFrom(source)
 
         assertThat(target.preferredServants.get()).isEqualTo(setOf("Arcueid", "No.351 x"))
-        // Copied after the servants, which clear the NP images when they change.
         assertThat(target.preferredNoblePhantasms.get()).isEqualTo(setOf("np.png"))
         assertThat(target.displayedAscensions.get()).isEqualTo(setOf("s4|Arcueid", "c1|No.351 x"))
         assertThat(target.preferredCEs.get()).isEqualTo(setOf("Black Grail.png"))
@@ -73,7 +72,6 @@ class SupportListFilterPrefsTest {
         val profileFile = InMemorySharedPreferences()
         SupportFilterProfileCore("p", profileFile).support.copyConditionsFrom(config)
         val (_, active) = core()
-        // A new reader of the same file, as after an app restart.
         active.copyConditionsFrom(SupportFilterProfileCore("p", profileFile).support)
         assertThat(active.grandServant.get()).isTrue()
         assertThat(active.grandScore16Check.get()).isTrue()

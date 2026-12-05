@@ -23,7 +23,7 @@ import io.mockk.verify
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
-/** The class score (#867): with no preferred servant and no CE, the score check alone picks the support. */
+// #867
 class PreferredScoreWithoutServantTest {
     private class Fixture(
         vararg scoreRows: Boolean,

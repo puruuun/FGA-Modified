@@ -9,7 +9,6 @@ import java.util.zip.DeflaterOutputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.test.*
 
-/** Synthetic bodies only: made-up ids and names. */
 class FriendTopStreamTest {
     private val target = "https://yfgo-game.netmarble.com/friend/top"
     private val requestUser = """{"userId":"9001","userName":"Requester","userLv":1}"""
@@ -91,7 +90,6 @@ class FriendTopStreamTest {
             assertEquals(expected, parsed, "$how/$header")
         }
         assertEquals(expected, BodyDecoder.decodeStream(text.toByteArray(), null).use { FriendTopStream.parse(it) })
-        // Raw deflate through the streamed path gives the same roster as today's buffered decode.
         val raw = encode(text, "raw")
         assertEquals(
             FriendRoster.fromFriendTop(full(String(BodyDecoder.decode(raw, "deflate")))),
@@ -109,14 +107,12 @@ class FriendTopStreamTest {
         val cache = reduced.getValue("cache").jsonObject
         assertEquals(setOf("replaced", "updated", "serverTime"), cache.keys)
         assertEquals(setOf("tblFriend"), cache.getValue("replaced").jsonObject.keys)
-        // 5000 userSvt rows collapse to one id row; the big unrelated tables are gone.
         assertEquals(1, cache.getValue("updated").jsonObject.getValue("userSvt").jsonArray.size)
         assertFalse("unrelatedB" in cache.getValue("updated").jsonObject)
         assertTrue(count(reduced) < 500, "kept ${count(reduced)} elements")
     }
 
     @Test fun aHugeBodyIsSkippedWithoutBeingHeld() {
-        // About 190 MB generated lazily; it is never stored, and only the small slices are kept.
         val rows = 600_000
         val row = """{"id":1,"blob":"${"z".repeat(300)}"},""".toByteArray()
         val head = """{"cache":{"replaced":{"tblFriend":[]},"updated":{"otherUserGame":[],"unrelated":[""".toByteArray()
@@ -144,25 +140,20 @@ class FriendTopStreamTest {
     }
 
     @Test fun guardsStillRejectOnStreamedSlices() {
-        // A single tblFriend row has no shared owner.
         val single = streamed(
             """{"cache":{"replaced":{"tblFriend":[{"userId":"7001","friendId":"1"}]},"updated":{"otherUserGame":[{"userId":"1"}]}}}""",
         )
         assertNull(AccountRouting.friendOwner(single))
-        // Rows without a common id.
         val mixed = streamed("""{"cache":{"replaced":{"tblFriend":[{"userId":"1","friendId":"2"},{"userId":"3","friendId":"4"}]}}}""")
         assertNull(AccountRouting.friendOwner(mixed))
-        // Own tables that disagree on the owner.
         val conflictText = body(friends = 3, ownRows = 10, ownIds = listOf("7001", "7002"))
         assertEquals(AccountRouting.CONFLICT, AccountRouting.bodyUserId(target, streamed(conflictText)))
         assertSame(conflictText)
-        // Owner differs from the own rows: both stay visible to the caller guard.
         val other = streamed(
             body(friends = 3, ownIds = listOf("7002")).replace("\"userGame\":[{\"userId\":\"7001\"", "\"userGame\":[{\"userId\":\"7002\""),
         )
         assertEquals("7001", AccountRouting.friendOwner(other))
         assertEquals("7002", AccountRouting.bodyUserId(target, other))
-        // Missing otherUserGame still means unreadable.
         assertNull(FriendRoster.fromFriendTop(streamed("""{"cache":{"replaced":{"tblFriend":[]}}}""")))
     }
 

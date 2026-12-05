@@ -332,7 +332,6 @@ class CaptureOutsideSessionTest {
 
     @Test fun loginThatDoesNotReplaceTheSnapshotDoesNotRepeatThePreviousGrant() {
         response("login/top", outsideLogin(grant = 370))
-        // Without its own userGame the login leaves the stored snapshot, and its old login response, in place.
         response("login/top", Json.parseToJsonElement("""{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":500}}],"cache":{"replaced":{}}}""").jsonObject)
         assertEquals(370, session.openEntries.value.single().period.total.friendPoint)
     }
@@ -484,7 +483,7 @@ class CaptureOutsideSessionTest {
     }
 
     @Test fun reloadKeepsOpenPeriodAndResourceBaselineEvenBeforeDebouncedAccountSave() {
-        feed(num = 8) // Deliberately do not save CaptureAccounts: simulate a process kill.
+        feed(num = 8)
         accounts = CaptureAccounts().apply { load(directory) }
         assertEquals(10, AccountSummary.from(accounts.state!!, time).goldenApples)
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
@@ -565,13 +564,11 @@ class CaptureOutsideSessionTest {
         val jpItem = "https://game.fate-go.jp/item/recover"
         val krItem = "https://yfgo-game.netmarble.com/item/recover"
         response(jpLogin, outsideLogin("fictionalJp"))
-        // Open both a KR period and a JP period simultaneously.
         response(krItem, outsideFruit("fictionalA", 8))
         response(jpItem, outsideFruit("fictionalJp", 7))
         assertEquals(setOf("fictionalA", "fictionalJp"), session.openEntries.value.map { it.accountId }.toSet())
         assertTrue(logs.entries.isEmpty())
 
-        // Non-battle KR script marks only KR changes as script-made, leaving JP changes unmarked and open.
         session.scriptStart(battle = false, server = "KR")
         response(krItem, outsideFruit("fictionalA", 6))
         response(jpItem, outsideFruit("fictionalJp", 5))
@@ -580,18 +577,16 @@ class CaptureOutsideSessionTest {
         assertTrue(byAccount.getValue("fictionalA").period.sources.any { it.source.script })
         assertTrue(byAccount.getValue("fictionalJp").period.sources.none { it.source.script })
 
-        // Starting a KR battle script closes only the KR period; JP stays open and continues recording manual changes.
         time = 30
         session.scriptStart(battle = true, server = "KR")
         assertEquals(listOf("fictionalA"), logs.entries.map { it.accountId })
         assertEquals(listOf("fictionalJp"), session.openEntries.value.map { it.accountId })
-        response(krItem, outsideFruit("fictionalA", 4)) // paused on KR
-        response(jpItem, outsideFruit("fictionalJp", 3)) // still recorded on JP
+        response(krItem, outsideFruit("fictionalA", 4))
+        response(jpItem, outsideFruit("fictionalJp", 3))
         assertEquals(listOf("fictionalJp"), session.openEntries.value.map { it.accountId })
         assertEquals(-7L, session.openEntries.value.single().period.total.items[100])
         session.scriptEnd()
 
-        // Switching accounts within JP closes the old JP period.
         time = 40
         response(jpLogin, outsideLogin("fictionalJp2"))
         assertEquals(listOf("fictionalJp", "fictionalA"), logs.entries.map { it.accountId })

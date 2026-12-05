@@ -140,7 +140,6 @@ class ExecutionProfileCoreTest {
     fun `chain priority is stored per profile with upstream's order format and survives a file round trip`() {
         val store = MemoryPrefs()
         val profiles = listOf("", "secondary_", "tertiary_").map { ExecutionProfileCore(PrefMaker(store), it) }
-        // Nothing stored: off in every entry, upstream's default order.
         for (profile in profiles) {
             assertThat(profile.useChainPriorities.get()).isEqualTo(emptyList())
             assertThat(profile.chainPriority.get().toString()).isEqualTo("Mighty,Buster,Arts,Quick,!Avoid")
@@ -166,7 +165,6 @@ class ExecutionProfileCoreTest {
             .isEqualTo(listOf(BraveChainEnum.Always, BraveChainEnum.WithNP, BraveChainEnum.None))
     }
 
-    /** In-memory Android interface, so these tests need neither a device nor a new dependency. */
     private class MemoryPrefs : SharedPreferences {
         val data = mutableMapOf<String, Any?>()
         override fun getAll(): MutableMap<String, *> = data.toMutableMap()
@@ -420,7 +418,7 @@ class ExecutionProfileCoreTest {
     fun `grand only survives export import independently and old Any setting is ignored`() {
         val storage = MemoryPrefs()
         val support = SupportPrefsCore(PrefMaker(storage))
-        storage.data["support_score_match_mode"] = "Any" // Ignored by the current policy.
+        storage.data["support_score_match_mode"] = "Any"
         support.grandScore16Check.set(true)
         support.npLevelCheck.set(true)
         val restored = MemoryPrefs()

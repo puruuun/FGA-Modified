@@ -57,8 +57,6 @@ class ChaldeaSyncSectionTest {
 
     private fun syncNowButton() = compose.onNodeWithText(context.getString(R.string.chaldea_sync_now))
 
-    // ---- F6: sync now enabled when root is not yet Granted ----
-
     @Test
     fun syncNowIsEnabledWhenRootIsNotGrantedAndShizukuIsMissing() {
         var clicks = 0
@@ -124,8 +122,6 @@ class ChaldeaSyncSectionTest {
         )
         syncNowButton().assertIsNotEnabled()
     }
-
-    // ---- F4: cannot_bind wording is mode-neutral across en, ko, ja ----
 
     @Test
     fun cannotBindTextIsNeutralInEnglish() {

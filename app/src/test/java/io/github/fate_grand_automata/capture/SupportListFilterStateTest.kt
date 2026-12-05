@@ -127,7 +127,6 @@ class SupportListFilterStateTest {
         assertFalse(prefs.legacySupportFilterEnabled.get())
         assertTrue(prefs.supportFilterMigrated.get())
 
-        // A second start never runs it again, even if old keys came back from somewhere.
         prefs.legacySupportFilterServants.set(setOf("999"))
         assertFalse(SupportFilterMigration.run(prefs, lookup))
         assertFalse("#999" in active.preferredServants.get())
@@ -162,28 +161,24 @@ class SupportListFilterStateTest {
         assertEquals("My filter", prefs.supportFilterSourceName.get())
         assertTrue(prefs.supportFilterOn.get())
         assertTrue(prefs.supportFilterFeature.get())
-        // The retired key is gone everywhere; every other support setting stays as it was.
         for (file in listOf(on.sharedPrefs, off.sharedPrefs, prefs.activeSupportFilterFile)) assertFalse(file.contains(key))
         assertEquals(setOf("Merlin"), on.support.preferredServants.get())
         assertTrue(off.support.friendsOnly.get())
         assertEquals(setOf("Black Grail.png"), off.support.preferredCEs.get())
         assertTrue(prefs.supportFilterToggleMigrated.get())
 
-        // Never again.
         prefs.supportFilterOn.set(false)
         assertFalse(SupportFilterToggleMigration.run(prefs, "My filter"))
         assertFalse(prefs.supportFilterOn.get())
     }
 
     @Test fun theFeatureSwitchIsTurnedOnOnlyForSomeoneWhoHadTheFilterOnSomewhere() {
-        // A battle config's switch alone: the feature is on, the toggle stays off.
         prefs().let { prefs ->
             configs(prefs, "cfg").single().sharedPrefs.edit().putBoolean(key, true).commit()
             SupportFilterToggleMigration.run(prefs, "My filter")
             assertTrue(prefs.supportFilterFeature.get())
             assertFalse(prefs.supportFilterOn.get())
         }
-        // Every switch off: the launcher stays as it was, and an untouched manual filter gives no profile.
         prefs().let { prefs ->
             val config = configs(prefs, "cfg").single()
             config.sharedPrefs.edit().putBoolean(key, false).commit()
@@ -195,7 +190,6 @@ class SupportListFilterStateTest {
             assertEquals(SupportFilterSource.None, prefs.supportFilterSource.get())
             assertFalse(config.sharedPrefs.contains(key))
         }
-        // Conditions but the switch off: they become a profile, the feature stays off.
         prefs().let { prefs ->
             prefs.activeSupportFilter.friendsOnly.set(true)
             SupportFilterToggleMigration.run(prefs, "My filter")
@@ -309,7 +303,7 @@ class SupportListFilterStateTest {
         second.cancel()
     }
 
-    // #728: the retired feature switch is not read; a stored false changes nothing.
+    // #728
     @Test fun theWatcherAppliesTheActiveConditionsOnlyWhileTheToggleIsOn() {
         val prefs = prefs()
         prefs.supportFilterToggleMigrated.set(true)
@@ -378,7 +372,6 @@ class SupportListFilterStateTest {
         prefs.activeSupportFilter.npLevelCheck.set(true)
         assertTrue(started.tryAcquire(10, java.util.concurrent.TimeUnit.SECONDS))
         prefs.supportFilterOn.set(false)
-        // The build is still blocked here, so this is not waiting for it.
         assertTrue(waitFor(3_000) { SupportListFilterState.criteria() == null })
         release.countDown()
         Thread.sleep(1_500)
@@ -422,7 +415,6 @@ class SupportListFilterStateTest {
         assertTrue(waitFor(3_000) { SupportListFilterState.criteria() == null })
         prefs.supportFilterOn.set(true)
         val current = SupportListCriteria(minimumNpLevel = 4, friendsOnly = true)
-        // The build after "on" does not wait for the blocked one.
         assertTrue(waitFor(10_000) { SupportListFilterState.criteria() == current })
         release.countDown()
         Thread.sleep(1_500)
@@ -448,7 +440,6 @@ class SupportListFilterStateTest {
         prefs.activeSupportFilter.npLevelCheck.set(true)
         assertTrue(started.tryAcquire(10, java.util.concurrent.TimeUnit.SECONDS))
         prefs.supportFilterOn.set(false)
-        // The running build finishes while the toggle is off, so its result is dropped.
         release.countDown()
         prefs.supportFilterOn.set(true)
         assertTrue(waitFor(10_000) { SupportListFilterState.criteria() == SupportListCriteria(minimumNpLevel = 4, friendsOnly = true) })
@@ -475,7 +466,6 @@ class SupportListFilterStateTest {
         SupportListFilterController.init(context, prefs)
         assertTrue(started.tryAcquire(10, java.util.concurrent.TimeUnit.SECONDS))
         SupportListFilterController.init(context, prefs)
-        // The old build ends while the new watcher's own build is still blocked.
         releaseOld.countDown()
         Thread.sleep(1_500)
         assertNull(SupportListFilterState.criteria())
@@ -561,7 +551,6 @@ class SupportListFilterStateTest {
         assertTrue(settings.grandScore16)
         assertEquals(BondCEEffectEnum.NP, settings.bondCeEffect)
         assertTrue(settings.bothCeSlots)
-        // +16 needs the servant's class, which this lookup does not know.
         assertEquals(SupportFilterBuild.UnknownClass(listOf("Arcueid")), buildSupportFilter(settings, lookup))
         support.grandScore16Check.set(false)
         assertEquals(

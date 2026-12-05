@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 
-/** #627: deleting support images goes through the real storage layer on a temporary folder. */
+// #627
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class SupportEntryDeletionTest {
@@ -36,7 +36,6 @@ class SupportEntryDeletionTest {
     private fun layout() {
         file("support/servant/Alpha/a.png"); file("support/servant/Alpha/b.png"); file("support/servant/Beta/a.png")
         file("support/ce/Grail.png"); file("support/ce/Other.png"); file("support/ce/Folder CE/x.png")
-        // Same names in places a delete must never reach.
         file("support/friend/Alpha/a.png"); file("support/np/Alpha/a.png"); file("support/servant/Alpha.keep"); file("drops/Alpha"); file("Alpha/a.png")
         file("support/ce/Alpha/a.png")
     }
@@ -124,7 +123,6 @@ class SupportEntryDeletionTest {
         }
         prefs.forBattleConfig("c2").support.preferredServants.set(setOf("Beta"))
 
-        // Beta stays because its delete fails; Alpha is removed everywhere it was listed.
         val removed = storage.deleteSupportEntries(SupportImageKind.Servant, setOf("Alpha", "Beta")) { it.name != "Beta" && it.delete() }
         assertEquals(setOf("Alpha"), removed)
         assertEquals(setOf("Beta", "Keep"), prefs.forBattleConfig("c1").support.preferredServants.get())

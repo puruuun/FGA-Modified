@@ -48,10 +48,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Before/after set for the standard-component change (#596). Images land in
- * `build/outputs/roborazzi/buttons596/`. Recorded by `:app:recordRoborazziCi`, never part of the CI run.
- */
+// #596
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
