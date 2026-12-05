@@ -125,7 +125,6 @@ class CommandLineTest(unittest.TestCase):
     def test_korean_and_japanese_names_stay_readable(self):
         allow = self.write('allow.txt', b'')
         for name in ('assets/' + chr(0xBAA8) + chr(0xB378) + '.onnx', 'a/' + chr(0x30E2) + chr(0x30C7) + chr(0x30EB) + '.pt'):
-            # A console encoding that cannot hold the name must not matter: the output is UTF-8 bytes.
             code, out = run(record(name, 1), '--allow', allow, PYTHONIOENCODING='ascii')
             self.assertEqual(code, 1)
             self.assertIn('REFUSED ' + name + ':', out)
@@ -210,7 +209,7 @@ class AnnotationTest(unittest.TestCase):
 
 
 class StepScriptTest(unittest.TestCase):
-    """tools/ci/run_repo_guard.sh, the guard step of the changes job."""
+    # tools/ci/run_repo_guard.sh
 
     def setUp(self):
         self.sh = shutil.which('sh')
@@ -229,7 +228,6 @@ class StepScriptTest(unittest.TestCase):
         return p.stdout.decode().strip()
 
     def commit(self, files, seed_allow_list=True):
-        # The head commit carries the allow-list, as the real repository does.
         files = dict(files)
         if seed_allow_list and not os.path.exists(os.path.join(self.repo, 'tools', 'ci', 'large-files-allow.txt')):
             os.makedirs(os.path.join(self.repo, 'tools', 'ci'))
@@ -257,12 +255,10 @@ class StepScriptTest(unittest.TestCase):
 
     def test_no_range_cases_check_the_whole_tree_and_pass_on_the_current_tree(self):
         head = self.head_commit()
-        # workflow_dispatch, a push whose before is forty zeros: classify leaves the range empty.
         for event in ('workflow_dispatch', 'push'):
             code, out = self.step(head, '', event, cwd=REPO)
             self.assertEqual(code, 0, out)
             self.assertIn('checking every tracked file', out)
-        # a failed git diff
         code, out = self.step(head, 'deadbeef...cafebabe', 'pull_request', cwd=REPO, pr_head=head)
         self.assertEqual(code, 0, out)
         self.assertIn('checking every tracked file', out)
@@ -314,7 +310,6 @@ class StepScriptTest(unittest.TestCase):
         self.git('checkout', '-q', '-b', 'topic')
         self.commit({'topic/a.txt': 1})
         self.git('checkout', '-q', '-')
-        # The base moves on and holds a file the guard would refuse; it is not part of this change.
         base = self.commit({'oldbase/legacy.onnx': 1})
         self.git('checkout', '-q', 'topic')
         self.git('merge', '-q', '--no-edit', base)
@@ -372,7 +367,6 @@ class StepScriptTest(unittest.TestCase):
 
     def test_file_named_like_a_commit_id_is_a_path_of_its_commit(self):
         base = self.commit({'ok.txt': 1})
-        # A file named with the id of a commit outside the range, as the verifier constructed it.
         for name, size in ((base + 'z-evil.onnx', 1), (base + 'z-big.bin', g.MAX_BYTES + 1)):
             added = self.commit({name: size})
             head = self.delete_commit(name)
@@ -414,7 +408,6 @@ class StepScriptTest(unittest.TestCase):
     def test_both_checks_run_even_when_the_net_diff_check_fails(self):
         base = self.commit({'ok.txt': 1})
         head = self.commit({'bad/m.onnx': 1})
-        # The net-diff check is replaced by a failure; the history check must still run and report.
         code, out = self.run_with(self.wrapper('--only'), head, base + '..' + head)
         self.assertNotEqual(code, 0, out)
         self.assertIn('fake failure of --only', out)
@@ -480,7 +473,6 @@ class ParseHistoryTest(unittest.TestCase):
         self.assertEqual([(r[0], r[3]) for r in records],
                          [(self.C1, self.C2.encode()), (self.C1, self.C1.encode()),
                           (self.C1, b':000000 fake')])
-        # The same name after a header of another commit stays a path of the commit it follows.
         out = self.out(self.C1.encode(), meta(b'100644', self.BLOB), b'p',
                        self.C2.encode(), meta(b'100644', self.BLOB), self.C1.encode() + b'z-evil.onnx')
         self.assertEqual([(r[0], r[3]) for r in g.parse_diff_tree(out)],
@@ -504,8 +496,8 @@ class ParseHistoryTest(unittest.TestCase):
         self.assertEqual([(r[1], r[2], r[3]) for r in records], [(b'100644', self.BLOB, b'evil.bin')])
 
     def test_malformed_output_fails(self):
-        for bad in (self.out(meta(b'100644', self.BLOB), b'p'),  # a record before any header
-                    self.out(self.C1.encode(), meta(b'100644', self.BLOB)),  # metadata without a path
+        for bad in (self.out(meta(b'100644', self.BLOB), b'p'),
+                    self.out(self.C1.encode(), meta(b'100644', self.BLOB)),
                     self.out(self.C1.encode(), meta(b'100644', self.BLOB), b''),
                     self.out(self.C1.encode(), b':too few fields', b'p'),
                     self.out(self.C1.encode(), b'', b'p')):
@@ -521,11 +513,11 @@ class ParseHistoryTest(unittest.TestCase):
         nl = chr(10).encode()
         a, b = b'a' * 40, b'b' * 40
         self.assertEqual(g.parse_batch_check([a, b], a + b' blob 5' + nl + b + b' blob 7' + nl, b'blob'), [5, 7])
-        for answers in (a + b' blob 5' + nl,  # too few
-                        a + b' blob 5' + nl + b + b' blob 7' + nl + a + b' blob 1' + nl,  # too many
-                        a + b' tree 5' + nl + b + b' blob 7' + nl,  # wrong type
-                        a + b' blob x' + nl + b + b' blob 7' + nl,  # size is not a number
-                        b + b' blob 5' + nl + a + b' blob 7' + nl):  # answers for other ids
+        for answers in (a + b' blob 5' + nl,
+                        a + b' blob 5' + nl + b + b' blob 7' + nl + a + b' blob 1' + nl,
+                        a + b' tree 5' + nl + b + b' blob 7' + nl,
+                        a + b' blob x' + nl + b + b' blob 7' + nl,
+                        b + b' blob 5' + nl + a + b' blob 7' + nl):
             with self.assertRaises(g.GuardError, msg=answers):
                 g.parse_batch_check([a, b], answers, b'blob')
 
@@ -567,7 +559,6 @@ class HistoryCommandTest(unittest.TestCase):
     def test_renamed_and_copied_files_are_refused_under_their_new_path(self):
         self.commit({'plain.txt': 3000, 'src.txt': 3000})
         os.rename(os.path.join(self.repo, 'plain.txt'), os.path.join(self.repo, 'renamed.onnx'))
-        # The source is modified in the same commit so that git can detect the copy.
         with open(os.path.join(self.repo, 'src.txt'), 'a', newline=chr(10)) as f:
             f.write('one more line' + chr(10))
         shutil.copy(os.path.join(self.repo, 'src.txt'), os.path.join(self.repo, 'copied.pt'))
@@ -575,7 +566,7 @@ class HistoryCommandTest(unittest.TestCase):
         self.git('commit', '-q', '-m', 'rename and copy')
         head = self.git('rev-parse', 'HEAD')
         shown = self.git('diff-tree', '--no-commit-id', '-r', '-M', '-C', '--name-status', head)
-        self.assertIn('R', shown)  # the construction really is a rename and a copy for git
+        self.assertIn('R', shown)
         self.assertIn('C', shown)
         code, out = self.history(head)
         self.assertEqual(code, 1, out)

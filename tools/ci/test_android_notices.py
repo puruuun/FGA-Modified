@@ -42,7 +42,6 @@ NOTICES = 'OpenCV 4.11.0\nTimber 5.0.1\nAndroidX various\nlibjpeg-turbo 3.0.3\n'
 
 
 class Tree:
-    """A repository with the files the check reads."""
 
     def __init__(self, test):
         self.root = tempfile.mkdtemp()
@@ -234,22 +233,17 @@ class CheckTest(unittest.TestCase):
             t.write('app/build.gradle.kts', BUILD + body)
             return t.problems()
 
-        # A later definition elsewhere does not win.
         problems = run('dependencies {\n    val x = libs.newlib\n    implementation(x)\n}\nval x = libs.other\n')
         self.assertEqual(len(problems), 1, problems)
         self.assertIn('org.example:newlib', problems[0])
-        # A definition in a block that has been left is not visible; the enclosing one is.
         problems = run('val x = libs.newlib\ndependencies {\n    if (f) {\n        val x = libs.other\n    }\n    implementation(x)\n}\n')
         self.assertEqual(len(problems), 1, problems)
         self.assertIn('org.example:newlib', problems[0])
-        # The nearest enclosing definition shadows an outer one.
         problems = run('val x = libs.other\ndependencies {\n    val x = libs.newlib\n    implementation(x)\n}\n')
         self.assertEqual(len(problems), 1, problems)
         self.assertIn('org.example:newlib', problems[0])
-        # A definition after the use does not count: the argument cannot be resolved.
         problems = run('dependencies {\n    implementation(x)\n    val x = libs.newlib\n}\n')
         self.assertTrue(any('not resolvable' in p for p in problems), problems)
-        # Two definitions in one block cannot be ordered: fail closed with file and line.
         problems = run('dependencies {\n    val x = libs.newlib\n    val x = libs.other\n    implementation(x)\n}\n')
         line = BUILD.count('\n') + 4
         self.assertTrue(any(p.startswith('app/build.gradle.kts:%d:' % line) and 'more than once' in p for p in problems), problems)
