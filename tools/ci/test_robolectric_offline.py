@@ -24,7 +24,7 @@ def read(*parts):
 
 
 def sdks_used_by_tests():
-    # app/src/test
+    # app/src/test/
     used = set()
     test_root = os.path.join(REPO, 'app', 'src', 'test')
     for base, _, files in os.walk(test_root):

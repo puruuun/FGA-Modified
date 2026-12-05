@@ -1,6 +1,6 @@
 package io.github.fate_grand_automata.qa
 
-// native/fga-ffi, docs/design/0025-rust-engine-migration.md
+// native/fga-ffi/, docs/design/0025-rust-engine-migration.md
 object NativeProbe {
     var loadError: String? = null
         private set

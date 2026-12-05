@@ -735,7 +735,7 @@ private fun rustEngine(runner: SupportDeviceTestRunner, case: JSONObject): JSONO
     return report
 }
 
-// docs/reference-images/support-score-sign
+// docs/reference-images/support-score-sign/
 private fun rustEngineSign(runner: SupportDeviceTestRunner, case: JSONObject): JSONObject {
     val dir = case.getString("samples")
     val indexBytes = runner.fixture("$dir/index.json")
