@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Issue #504: the selected-slot glow read of the skill / append screens. */
+// #504
 class SkillLevelSelectionTest {
     private val threshold = SkillLevelScreens.SELECTED_GLOW_BLUE_MINUS_RED
     private val clear = listOf(10.0, 12.0, 8.0, 20.0)
@@ -94,7 +94,6 @@ class SkillLevelSelectionTest {
         assertEquals(478, locations(3360).slotClick(SkillLevelMode.Skill, 0).y)
     }
 
-    /** Icon-row crops are 860x150 at 720p, placed at (400, 186) of the 1280x720 game area. */
     private fun sideMeans(file: File, mode: SkillLevelMode): List<List<Double>?> {
         val image = ImageIO.read(file)
         val loc = locations(2560)

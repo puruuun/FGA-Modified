@@ -77,18 +77,17 @@ class OriginalFgaImporterTest {
         assertEquals("true", records.single { it["autoskill_name"] == "all" }["use_chain_priorities"])
         assertEquals("false", records.single { it["autoskill_name"] == "off" }["use_chain_priorities"])
 
-        // Importing the same files again finds the converted configs.
         assertEquals(ImportCounts(skipped = 3), importer.run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts)
     }
 
     @Test fun `an export that still carries the retired support list filter switch neither keeps it nor duplicates a config`() {
         val source = dir("beta11")
-        // As 1.8.2-beta.11 wrote it: the config's keys plus the per-config switch #695 retired.
+        // #695
         script(source, "old.fga", values() + ("support_list_filter" to true))
         assertEquals(ImportCounts(imported = 1), OriginalFgaImporter(store).run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts)
         assertFalse("support_list_filter" in records.single())
 
-        // The same config after the #695 migration took the switch out of it: the old export is found, not added again.
+        // #695
         records.clear()
         records += BattleConfigFile.decode(BattleConfigFile.encode(values()))
         assertEquals(ImportCounts(skipped = 1), OriginalFgaImporter(store).run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts)
@@ -161,7 +160,6 @@ class OriginalFgaImporterTest {
 
     @Test fun `legacy Gson and current exports are accepted without a build number`() {
         val source = dir("scripts")
-        // Source-derived flat JSON layout used by v2481 and v2996's Gson exporter.
         File(source, "legacy.fga").writeText("""{"autoskill_name":"Legacy","autoskill_cmd":"a1b2c3","autoskill_party":"-1","shuffle_cards_wave":2,"support_friends_only":true,"support_pref_servant_list":["Oberon"],"future_option":"retained"}""")
         script(source, "modern.fga")
         val report = OriginalFgaImporter(store).run(ImportSelection.Scripts, LocalDocument(source), null, null)

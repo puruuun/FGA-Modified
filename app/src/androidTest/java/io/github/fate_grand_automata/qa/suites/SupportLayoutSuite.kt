@@ -16,11 +16,6 @@ import org.json.JSONObject
 import kotlin.math.abs
 import kotlin.time.Duration
 
-/**
- * Support screen tab-bar layout (10 tabs or 11 with the Recommended tab) on saved full frames, through the
- * production RealSupportScreen, isInSupport and FirstSupportSelection. Taps and waits are recorded, never sent.
- * A case with only `inSupport` checks the screen detector alone (negative screens).
- */
 internal fun FixtureApi.verifySupportLayout(): JSONObject = useSameSnapIn {
     check(!live && !isCrop) { "Support layout QA requires a saved full frame" }
     val expected = case.getJSONObject("expected")
@@ -36,7 +31,6 @@ internal fun FixtureApi.verifySupportLayout(): JSONObject = useSameSnapIn {
     }
     val failures = mutableListOf<String>()
     val result = JSONObject()
-    // Scores are for the report only; the verdicts below come from the production code paths.
     fun best(region: Region, image: Images) = region.findAll(images[image], 0.01).maxOfOrNull { it.score } ?: 0.0
     val support = locations.support
     result.put("scores", JSONObject()

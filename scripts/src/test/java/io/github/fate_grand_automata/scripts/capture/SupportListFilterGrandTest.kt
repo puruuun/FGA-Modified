@@ -13,11 +13,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/**
- * The grand conditions of #704 on fictional data in the shape of a real JP follower/list (structure read 2026-11-25):
- * `userSvtGrandHash` entries without supportDeckId and classId, `equipTarget1..3`, `script.equipTarget2SkillChange`,
- * and `userClassBoardInfo` with boards 1 to 9 and the grand boards 10001 to 10009.
- */
+// #704
 class SupportListFilterGrandTest {
     private val limitKeys = listOf("dispLimitCount", "imageLimitCount", "commandCardLimitCount", "iconLimitCount", "portraitLimitCount")
 
@@ -27,7 +23,6 @@ class SupportListFilterGrandTest {
         """{"userId":9,"userSvtId":8,"svtId":$ce,"limitCount":$limit,"lv":$lv,"exp":7,"hp":1,"atk":2,"skillId1":3,"skillLv1":4,"skillId2":0,"skillLv2":0,"skillId3":0,"skillLv3":0,"addSkills":[],"updatedAt":12}"""
     }
 
-    /** A filled slot of userSvtLeaderHash in the real key order. */
     private fun realSlot(svt: Long, deck: Int, cls: Int, ce: Long = 0, user: String = "42"): String {
         val parts = mutableListOf<String>()
         parts += """"afterTransformSvtInfo":null"""
@@ -54,10 +49,6 @@ class SupportListFilterGrandTest {
         return "{" + parts.joinToString(",") + "}"
     }
 
-    /**
-     * One entry of userSvtGrandHash with the keys of a real JP entry. [change] is `script.equipTarget2SkillChange`
-     * (null: the key is absent, as in 102 of 172 real entries); the real responses only ever had 1 there.
-     */
     private fun realGrand(
         svt: Long, ce1: Long = 0, bond: Long = 0, ce3: Long = 0, change: Int? = null,
         ce1Limit: Int = 4, ce3Limit: Int = 4, graph: Long = 10001, user: String = "43",
@@ -98,10 +89,7 @@ class SupportListFilterGrandTest {
     private fun infos(root: JsonObject) =
         root["cache"]!!.jsonObject["updated"]!!.jsonObject["userFollower"]!!.jsonArray[0].jsonObject["followerInfo"]!!.jsonArray
 
-    /**
-     * The kept followers are exactly the keys of [expected], and each one's grand list holds the received entries at the
-     * given positions, as the very parsed objects (#720); a list that keeps every entry is the parsed element itself.
-     */
+    // #720
     private fun assertGrandEntries(text: String, criteria: SupportListCriteria, expected: Map<String, List<Int>>) {
         val root = Json.parseToJsonElement(text).jsonObject
         val (filtered, _) = assertNotNull(SupportListFilter.filter(root, criteria))
@@ -128,7 +116,6 @@ class SupportListFilterGrandTest {
             follower("otherGrand", grand = listOf(realGrand(999))),
         )
         assertEquals(listOf("grand"), kept(text, grandOn))
-        // Off: the normal slots match as before.
         assertEquals(listOf("normalOnly", "grand"), kept(text, grandOn.copy(grandServant = false)))
         assertGrandEntries(text, grandOn, mapOf("grand" to listOf(1)))
     }
@@ -146,13 +133,11 @@ class SupportListFilterGrandTest {
             follower("a", main = mapOf((1 to 1) to realSlot(100, 1, 1))),
             follower("b", type = 2, main = mapOf((2 to 3) to realSlot(100, 2, 3))),
         )
-        // Nobody matches, so only the first stays, with no servant to show (#740).
+        // #740
         assertEquals(listOf("a"), kept(text, grandOn))
-        // Off: both match and nothing changes.
         assertNull(kept(text, grandOn.copy(grandServant = false)))
     }
 
-    /** Boards 1 to 9 with the classes they release on JP, and the grand boards 10001..10009 with [grandSquares] each. */
     private fun jpBoards(grandSquares: Map<Int, Int>, omitGrand: Set<Int> = emptySet(), released: Map<Int, List<Int>> = JP_RELEASED): String {
         val normal = released.map { (base, classes) ->
             """{"classBoardBaseId":$base,"squareIds":[${(1..62).joinToString(",")}],"releasedClassIds":[${classes.joinToString(",")}]}"""
@@ -167,7 +152,7 @@ class SupportListFilterGrandTest {
     private fun grand16(classes: Map<Long, Int>) = SupportListCriteria(classes.keys, grandServant = true, grandScore16 = true, servantClassIds = classes)
 
     @Test fun grandScoreNeedsTheCompleteGrandBoardOfTheServantsClassBoard() {
-        // Class to the board that releases it: saber..berserker 1..7, Extra I 8 and Extra II 9 (Atlas, #704).
+        // #704
         val boardOf = (1..7).associateWith { it } + listOf(8, 9, 11, 23).associateWith { 8 } + listOf(10, 25, 28, 33, 38, 40).associateWith { 9 }
         for ((cls, board) in boardOf) {
             val svt = 1000L + cls
@@ -194,7 +179,7 @@ class SupportListFilterGrandTest {
     }
 
     @Test fun grandScoreFindsTheGrandBoardByTheFixedTableNotByReleasedClassIds() {
-        // As 5 of 18 JP followers: board 9 lists only alter ego, while the grand board 10009 is complete.
+        // #714
         val onlyAlterEgo = JP_RELEASED + (9 to listOf(10))
         val c = grand16(mapOf(125L to 25))
         val text = body(
@@ -202,9 +187,8 @@ class SupportListFilterGrandTest {
             follower("incomplete", grand = listOf(realGrand(125)), boards = jpBoards(mapOf(9 to 15), released = onlyAlterEgo)),
         )
         assertEquals(listOf("foreigner"), kept(text, c))
-        // A board that lists the class elsewhere does not move it.
         val moved = JP_RELEASED + (1 to listOf(1, 25)) + (9 to listOf(10))
-        // Nobody matches: the follower stays without servants (#740).
+        // #740
         assertEquals(listOf("moved"), kept(body(follower("moved", grand = listOf(realGrand(125)), boards = jpBoards(mapOf(1 to 16), released = moved))), c))
         val r = assertNotNull(SupportListFilter.apply(body(follower("moved", grand = listOf(realGrand(125)), boards = jpBoards(mapOf(1 to 16), released = moved))).toByteArray(), null, c))
         assertEquals(SupportListCounts(1, 0, 1, 0, placeholderKept = true), r.counts)
@@ -220,7 +204,6 @@ class SupportListFilterGrandTest {
             follower("gone", grand = listOf(realGrand(999)), boards = grandOnly),
         )
         assertEquals(listOf("noNormalBoards", "oddNormalBoard"), kept(text, c))
-        // With +62 on as well, the odd normal board is read again and the response passes unchanged.
         assertNull(kept(text, c.copy(classScore62 = true)))
     }
 
@@ -258,7 +241,6 @@ class SupportListFilterGrandTest {
         for ((name, boards) in odd) {
             assertTrue(boards != good, name)
             assertNull(kept(body(*base, follower("odd", grand = listOf(realGrand(100)), boards = boards)), c), name)
-            // Without the grand score the large boards are not looked at, as before.
             assertEquals(listOf("ok", "odd"), kept(body(*base, follower("odd", grand = listOf(realGrand(100)), boards = boards)), c.copy(grandScore16 = false)), name)
         }
     }
@@ -302,14 +284,12 @@ class SupportListFilterGrandTest {
             val text = body(*base, follower("odd", grand = listOf(realGrand(100, ce1 = 7, bond = 50, change = value))))
             assertNull(kept(text, ceCriteria.copy(bondCeEffect = BondCEEffectEnum.NP)), "value $value")
             assertNull(kept(text, ceCriteria.copy(bondCeEffect = BondCEEffectEnum.Default)), "value $value")
-            // Ignore does not read it; the follower whose CE does not match is still left out.
             assertEquals(listOf("np", "default"), kept(body(*base, follower("odd", grand = listOf(realGrand(100, ce1 = 9, bond = 50, change = value)))), ceCriteria), "value $value")
         }
         assertEquals(listOf("np"), kept(body(*base), ceCriteria.copy(bondCeEffect = BondCEEffectEnum.NP)))
     }
 
     @Test fun aNormalSlotNeverMeetsTheGrandCeConditions() {
-        // As the script's screen reading: a row without the grand label fails the bond and both-slot conditions.
         val c = SupportListCriteria(ceIds = setOf(7L))
         val text = body(
             follower("normal", main = mapOf((1 to 1) to realSlot(100, 1, 1, ce = 7))),
@@ -347,7 +327,6 @@ class SupportListFilterGrandTest {
             assertNull(kept(body(*base, follower("odd", grand = listOf(entry))), np), name)
             assertNull(kept(body(*base, follower("odd", grand = listOf(entry))), np.copy(bondCeEffect = BondCEEffectEnum.Default)), name)
         }
-        // Ignore does not look at the bond CE.
         assertEquals(listOf("ok", "odd"), kept(body(*base, follower("odd", grand = listOf(odd[2].second))), ceCriteria))
     }
 
@@ -358,7 +337,6 @@ class SupportListFilterGrandTest {
             follower("sameTwice", grand = listOf(realGrand(100, ce1 = 7, ce3 = 7))),
             follower("only1", grand = listOf(realGrand(100, ce1 = 7, ce3 = 9))),
             follower("only3", grand = listOf(realGrand(100, ce1 = 9, ce3 = 8))),
-            // The bond CE is never one of the two slots.
             follower("bondAndOne", grand = listOf(realGrand(100, ce1 = 7, bond = 8))),
             follower("gone", grand = listOf(realGrand(999, ce1 = 7, ce3 = 8))),
         )
@@ -402,7 +380,7 @@ class SupportListFilterGrandTest {
         assertTrue(SupportListCriteria(bothCeSlots = true).hasConditions)
     }
 
-    // #720: in a kept follower, the grand entries that do not match are removed.
+    // #720
 
     private fun keyedFollower(id: String, main: Map<Pair<Int, Int>, String>, grand: Map<String, String>) =
         follower(id, main = main).replace(""""userSvtGrandHash":[]""", """"userSvtGrandHash":${grand.entries.joinToString(",", "{", "}") { """"${it.key}":${it.value}""" }}""")
@@ -421,7 +399,6 @@ class SupportListFilterGrandTest {
         assertGrandEntries(text, grandOn, mapOf("a" to listOf(0, 2)))
         val (before, after) = firstOut(text, grandOn)
         assertTrue(before["userSvtGrandHash"] !== after["userSvtGrandHash"])
-        // The rest of the follower is as received.
         assertEquals(before.keys.toList(), after.keys.toList())
         for (key in before.keys - "userSvtGrandHash") assertEquals(before[key], after[key], key)
     }
@@ -437,7 +414,6 @@ class SupportListFilterGrandTest {
     }
 
     @Test fun whenEveryGrandEntryMatchesTheContainerIsTheReceivedElement() {
-        // The follower still changes: its normal slot of the chosen servant is blanked under the grand servant condition.
         val text = body(
             follower("a", main = mapOf((1 to 1) to realSlot(100, 1, 1)), grand = listOf(realGrand(100), realGrand(100, graph = 10002))),
             keyedFollower("k", mapOf((1 to 1) to realSlot(100, 1, 1)), linkedMapOf("1" to realGrand(100), "2" to realGrand(100, graph = 10002))),
@@ -462,7 +438,6 @@ class SupportListFilterGrandTest {
         val out = infos(Json.parseToJsonElement(String(r.wire)).jsonObject)
         assertEquals("[]", out[0].jsonObject["userSvtGrandHash"].toString())
         assertEquals("{}", out[1].jsonObject["userSvtGrandHash"].toString())
-        // The normal slot that matched stays; nothing else of the follower changes.
         assertEquals(Json.parseToJsonElement(realSlot(100, 1, 1)), out[0].jsonObject["userSvtLeaderHash"]!!.jsonArray[1])
         assertEquals(SupportListCounts(2, 2, 6, 2), r.counts)
     }
@@ -491,7 +466,6 @@ class SupportListFilterGrandTest {
             follower("b", grand = listOf(realGrand(100, ce1 = 7), realGrand(100, ce1 = 9, graph = 10002))),
         )
         assertGrandEntries(text, servantOnly, mapOf("a" to listOf(1), "b" to listOf(0, 1)))
-        // A preferred CE only: the grand entry without it goes, and "a" holds the CE nowhere.
         assertGrandEntries(text, SupportListCriteria(ceIds = setOf(7L)), mapOf("b" to listOf(0)))
     }
 
@@ -502,7 +476,6 @@ class SupportListFilterGrandTest {
         val leaders = out["userSvtLeaderHash"]!!.jsonArray
         assertEquals(Json.parseToJsonElement(serverEmptySlot(1, 1)), leaders[1])
         assertEquals(Json.parseToJsonElement(serverEmptySlot(2, 3)), leaders[9 + 3])
-        // No grand entry is ever written in a blank form.
         val grand = out["userSvtGrandHash"]!!.jsonArray
         assertEquals(listOf(Json.parseToJsonElement(realGrand(100, graph = 10002))), grand.toList())
     }
@@ -525,7 +498,6 @@ class SupportListFilterGrandTest {
             assertNull(SupportListFilter.apply(body(*base, f).toByteArray(), null, grandOn), odd)
             assertNull(SupportListFilter.apply(body(*base, f).toByteArray(), null, SupportListCriteria(setOf(100L))), odd)
         }
-        // A follower without the key is read from its other hashes, as before.
         val absent = follower("absent", main = mapOf((1 to 1) to realSlot(100, 1, 1))).replace(""","userSvtGrandHash":[]""", "")
         assertTrue(!absent.contains("userSvtGrandHash"))
         assertEquals(listOf("ok", "absent"), kept(body(*base, absent), SupportListCriteria(setOf(100L))))
@@ -540,7 +512,6 @@ class SupportListFilterGrandTest {
     }
 
     @Test fun aKrShapedListBehavesAsBefore() {
-        // KR sends userSvtGrandHash as an empty array in every follower.
         val c = SupportListCriteria(setOf(100L))
         val text = body(
             follower("a", main = mapOf((1 to 1) to realSlot(100, 1, 1), (2 to 2) to realSlot(999, 2, 2))),
@@ -557,7 +528,7 @@ class SupportListFilterGrandTest {
         assertNull(kept(body(follower("a", main = mapOf((1 to 1) to realSlot(100, 1, 1)))), c))
     }
 
-    // #720, planner decision: a grand entry of the same user servant as a kept leader or event slot is not removed.
+    // #720
 
     private val ceOnly = SupportListCriteria(setOf(100L), setOf(7L))
 
@@ -573,7 +544,6 @@ class SupportListFilterGrandTest {
             follower("gone", main = mapOf((1 to 1) to realSlot(999, 1, 1))),
         )
         assertGrandEntries(text, ceOnly, mapOf("a" to listOf(0, 2)))
-        // Before: 5 + 1 filled; after: the leader slot, the matching entry and the one it protects.
         assertEquals(SupportListCounts(2, 1, 6, 3), assertNotNull(SupportListFilter.apply(text.toByteArray(), null, ceOnly)).counts)
     }
 
@@ -621,7 +591,6 @@ class SupportListFilterGrandTest {
             val gone = follower("gone", main = mapOf((1 to 1) to realSlot(999, 1, 1)))
             val removing = follower("a", main = mapOf((1 to 1) to slot), grand = listOf(realGrand(100, ce1 = 9, user = "501")))
             assertNull(SupportListFilter.apply(body(removing, gone).toByteArray(), null, ceOnly), user)
-            // Nothing to remove from the grand list: the filter runs.
             val keeping = follower("a", main = mapOf((1 to 1) to slot), grand = listOf(realGrand(100, ce1 = 7, user = "501")))
             assertEquals(listOf("a"), kept(body(keeping, gone), ceOnly), user)
             assertEquals(listOf("a"), kept(body(follower("a", main = mapOf((1 to 1) to slot)), gone), ceOnly), user)
@@ -634,16 +603,14 @@ class SupportListFilterGrandTest {
             val gone = follower("gone", main = mapOf((1 to 1) to realSlot(999, 1, 1)))
             val withLeader = follower("a", main = mapOf((1 to 1) to realSlot(100, 1, 1, ce = 7, user = "501")), grand = listOf(entry))
             assertNull(SupportListFilter.apply(body(withLeader, gone).toByteArray(), null, ceOnly), user)
-            // Kept by a grand entry only: no slot can protect it, so it goes.
             val grandOnly = follower("a", grand = listOf(entry, realGrand(100, ce1 = 7, user = "503", graph = 10002)))
             assertGrandEntries(body(grandOnly, gone), ceOnly, mapOf("a" to listOf(1)))
-            // A matching entry is never looked at for its userSvtId.
             val matching = realGrand(100, ce1 = 7, user = user).replace(""""userSvtId":MISSING,""", "")
             assertGrandEntries(body(follower("a", main = mapOf((1 to 1) to realSlot(100, 1, 1, ce = 7, user = "501")), grand = listOf(matching)), gone), ceOnly, mapOf("a" to listOf(0)))
         }
     }
 
-    // #740: never an empty follower list.
+    // #740
 
     @Test fun aStrictGrandConfigOnAKrShapedListKeepsTheFirstFollowerWithoutServants() {
         val strictGrand = SupportListCriteria(setOf(100L), setOf(7L), grandServant = true, bondCeEffect = BondCEEffectEnum.NP, bothCeSlots = true)
@@ -691,7 +658,6 @@ class SupportListFilterGrandTest {
         val (kept, counts) = onlyFollower(text, SupportListCriteria(setOf(100L)))
         assertEquals("a", kept["userId"]!!.jsonPrimitive.content)
         assertWithoutServants(kept, first)
-        // The empty entry stays; the filled one goes.
         assertEquals(Json.parseToJsonElement("[${realGrand(0)}]"), kept["userSvtGrandHash"])
         assertEquals(SupportListCounts(3, 1, 4, 0, placeholderKept = true), counts)
         val r = SupportListFilter.apply(text.toByteArray(), null, SupportListCriteria(setOf(100L)))!!
@@ -729,16 +695,13 @@ class SupportListFilterGrandTest {
     }
 
     @Test fun aFirstFollowerThatCannotBeBlankedSafelyPassesTheResponseUnchanged() {
-        // An event hash that is JSON null is skipped by the judging, but the blank form has nothing to build it from.
         val odd = follower("a", main = mapOf((1 to 1) to realSlot(999, 1, 1))).replace(""""eventUserSvtLeaderHash":[]""", """"eventUserSvtLeaderHash":null""")
         assertNull(SupportListFilter.apply(body(odd, follower("b", main = mapOf((1 to 1) to realSlot(998, 1, 1)))).toByteArray(), null, SupportListCriteria(setOf(100L))))
-        // An unseen shape in the first follower: unchanged as before.
         val unseen = follower("a", main = mapOf((1 to 1) to realSlot(999, 1, 1))).replace(""""svtId":999""", """"svtId":"999"""")
         assertNull(SupportListFilter.apply(body(unseen, follower("b")).toByteArray(), null, SupportListCriteria(setOf(100L))))
     }
 
     private companion object {
-        /** `releasedClassIds` of boards 1 to 9 in a real JP response (2026-11-25). */
         val JP_RELEASED = (1..7).associateWith { listOf(it) } + mapOf(8 to listOf(8, 9, 11, 23), 9 to listOf(10, 25, 28, 33, 38, 40))
     }
 }

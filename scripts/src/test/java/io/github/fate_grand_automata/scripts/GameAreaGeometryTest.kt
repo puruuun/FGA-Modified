@@ -37,7 +37,7 @@ class GameAreaGeometryTest {
         val region = customGameArea(screen, 1049, 107, 0, 0, false)
         val game = FgoGameAreaManager(region.size) { region.location }.gameArea
         assertEquals(Region(1049, 107, 1991, 1797), region)
-        // Pixel rounding in the existing manager gives 446..1566, within the measured approximation.
+        // docs/qa/1.7.0-beta.7-game-area-preview.md
         assertEquals(Region(1049, 446, 1991, 1120), game)
         assertEquals(1566, game.bottom)
     }

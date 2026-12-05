@@ -23,12 +23,6 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 
-/**
- * Answers only what the Rust NP change turns engine can answer: a queue of turns 1..9 with their text, reader
- * refusals with a reason, or an engine error. As in `RustSupportScoreEngine`, a crop without gray pixels
- * ([cropError]) is an engine error for that crop only and the engine stays usable; any other engine error (an
- * error reply, a malformed reply, a library throw) ends it for the rest of the run.
- */
 internal class FakeTurnsEngine(answers: List<EngineNpTurns> = emptyList(), private var why: String? = null) : NpTurnsEngine {
     private val queue = ArrayDeque(answers)
     var reads = 0
@@ -47,16 +41,11 @@ internal class FakeTurnsEngine(answers: List<EngineNpTurns> = emptyList(), priva
     }
 
     companion object {
-        /** The detail `RustSupportScoreEngine` gives a crop without gray pixels. */
         const val NOT_GRAY = "the NP change turns crop is not a grayscale image"
 
         fun turns(value: Int) =
             EngineNpTurns(EngineTurnsField.Turns(value), "$value", 0.99f, 0.99f, 900.microseconds, 800.microseconds)
 
-        /**
-         * Only a refusal for the digit confidence carries one: `Format` and `Range` have none (`np_turns.rs`). A size
-         * refusal comes before the model runs, so it has no confidence at all (NaN on the wire).
-         */
         fun refused(reason: EngineTurnsUnknownReason, text: String) = EngineNpTurns(
             EngineTurnsField.Unknown(reason), text,
             when {
@@ -72,7 +61,6 @@ internal class FakeTurnsEngine(answers: List<EngineNpTurns> = emptyList(), priva
 
         fun cropError() = EngineNpTurns.unknown(EngineTurnsUnknownReason.EngineError, NOT_GRAY)
 
-        /** What the reader can refuse with, each with a text it can come with. */
         val REFUSALS = listOf(
             refused(EngineTurnsUnknownReason.Blank, ""),
             refused(EngineTurnsUnknownReason.LowConfidence, "1"),
@@ -81,7 +69,6 @@ internal class FakeTurnsEngine(answers: List<EngineNpTurns> = emptyList(), priva
             refused(EngineTurnsUnknownReason.CropSize, ""),
         )
 
-        /** The run-ending errors: an error reply of the library, a reply the wire refuses, a throw of the library. */
         val RUN_ENDING_ERRORS = listOf(
             engineError("panic: boom"),
             engineError("malformed engine reply: magic 0"),
@@ -90,7 +77,7 @@ internal class FakeTurnsEngine(answers: List<EngineNpTurns> = emptyList(), priva
     }
 }
 
-/** The NP change turns read by the engine alone (issue #811 step 3b): its number, or unknown with its reason. */
+// #811
 class NpTurnsEngineOnlyTest {
     private class Recorder : IReaderDiagnostics {
         override val enabled = true
@@ -117,7 +104,6 @@ class NpTurnsEngineOnlyTest {
             recorder: NpTurnsEngineRecorder = NpTurnsEngineRecorder.off(api),
         ) = NpCardTypeReader(api, engine, recorder)
 
-        /** The reader cuts no crop but the engine's: no other reader reads the banner. */
         fun onlyEngineCrops() = verify(exactly = 0) { with(api) { any<Region>().getPattern(neq(NpCardTypeReader.ENGINE_TAG)) } }
     }
 

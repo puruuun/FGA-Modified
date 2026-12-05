@@ -17,7 +17,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The launcher in its overlay dialog window, to show the dialog corners (#613). Recorded by `:app:recordRoborazziCi`. */
+// #613
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -32,7 +32,6 @@ class LauncherDialog613ScreenshotTest(private val dark: Boolean) {
         }
         val dialog = showOverlayDialog(context) { setView(composeView.view) }
         shadowOf(android.os.Looper.getMainLooper()).idle()
-        // Espresso-based view capture needs an activity, so the window's decor view is drawn onto a backdrop by hand.
         val decor = dialog.window!!.decorView
         val bitmap = android.graphics.Bitmap.createBitmap(decor.width.coerceAtLeast(1), decor.height.coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)

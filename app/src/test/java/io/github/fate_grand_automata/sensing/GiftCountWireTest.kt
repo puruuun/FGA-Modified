@@ -11,13 +11,10 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class GiftCountWireTest {
     companion object {
-        /** gift_wire.rs `golden_count_reply`: `x5`. */
         val GOLDEN_GIFT_COUNT = intArrayOf(0x46474331, 0, 5, 0, 0x3F400000, 0x3F000000, 1234, 0, 0x3F800000, 2, 120, 53)
 
-        /** gift_wire.rs `golden_unknown_reply`: `x0`, range. */
         val GOLDEN_GIFT_UNKNOWN = intArrayOf(0x46474331, 0, -1, 4, 0x3F400000, 0x3F000000, 7, 0, 0x3F800000, 2, 120, 48)
 
-        /** gift_wire.rs `golden_among_digits_reply`: `x4`, accepted by the among-digits rule. */
         val GOLDEN_GIFT_AMONG_DIGITS = intArrayOf(0x46474331, 0, 4, 0, 0x3F400000, 0x3F000000, 9, 1, 0x3F800000, 2, 120, 52)
 
         fun reply(count: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray =
@@ -116,7 +113,6 @@ class GiftCountWireTest {
             WeeklyWireTest.GOLDEN_WEEKLY_AP,
             WeeklyWireTest.GOLDEN_WEEKLY_TEXT,
             WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN,
-            // The KR name and spot answers are the same `FWK1` layout under the KR crop kinds.
             WeeklyWireTest.reply(-1, 0, "가가"),
         )
         for (other in others) {
@@ -138,7 +134,7 @@ class GiftCountWireTest {
         assertNull(read.digitConfidence)
     }
 
-    /** native/fga-ffi/src/score_engine/wire-codes.txt (kinds gift_reason, gift_layout and gift_flag), which gift_wire.rs's test reads too. */
+    // native/fga-ffi/src/score_engine/wire-codes.txt
     @Test fun `codes match the table shared with gift_wire_rs`() {
         val table = repoInput("fga.scoreWireCodes").readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }

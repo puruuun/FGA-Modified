@@ -24,12 +24,10 @@ class AtlasVersionsTest {
         assertEquals(mapOf("KR" to "971d09", "JP" to "2b8b55"), first)
         assertEquals(listOf(AtlasVersions.INFO_URL), urls)
 
-        // Within 1 hour: returns cached hashes from disk without requesting /info again.
         time += AtlasVersions.CHECK_INTERVAL_MS - 1
         val second = AtlasVersions(directory, { error("must use saved state") }) { time }.current()
         assertEquals(mapOf("KR" to "971d09", "JP" to "2b8b55"), second)
 
-        // At 1 hour: requests /info once again and picks up updated hashes.
         time += 1
         jpHash = "jp-new"
         krHash = "kr-new"
@@ -61,12 +59,10 @@ class AtlasVersionsTest {
             assertNull(AtlasVersions(subDir, countingFail) { time }.current())
             assertEquals(1, calls)
 
-            // Within 1 hour: throttled without calling download.
             time += AtlasVersions.CHECK_INTERVAL_MS - 1
             assertNull(AtlasVersions(subDir, countingFail) { time }.current())
             assertEquals(1, calls)
 
-            // After 1 hour: retries /info and recovers on valid JSON.
             time += 1
             val recovered = AtlasVersions(subDir, { url ->
                 assertEquals(AtlasVersions.INFO_URL, url)
@@ -113,7 +109,6 @@ class AtlasVersionsTest {
         assertTrue("\"checkedAt\":1000" in afterFailState)
         assertTrue("\"attemptAt\":${1_000L + AtlasVersions.CHECK_INTERVAL_MS}" in afterFailState)
 
-        // Still throttled within the hour after the failed attempt.
         time += 1_000L
         online = true
         assertNull(AtlasVersions(directory, { error("must stay throttled") }) { time }.current())

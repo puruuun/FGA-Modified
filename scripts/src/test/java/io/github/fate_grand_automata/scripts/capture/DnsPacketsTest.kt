@@ -9,7 +9,6 @@ import kotlin.test.assertNull
 class DnsPacketsTest {
     private val dns = ByteArray(12) { it.toByte() } + byteArrayOf(1, 'a'.code.toByte(), 0, 0, 1, 0, 1)
 
-    /** Builds a valid client packet to the fake DNS address, independent of [DnsPackets.reply]. */
     private fun query(payload: ByteArray = dns, udpChecksum: Boolean = true): ByteArray {
         val src = byteArrayOf(10, 255.toByte(), 77, 1)
         val size = 8 + payload.size

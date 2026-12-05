@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Issue #33: the skill / append screens are told apart by the centre-left material-list label. */
+// #33
 class SkillLevelScreensTest {
     private val labelRegion = Region(720, 730, 1240, 140)
     private val reselectRegion = Region(340, 0, 340, 180)
@@ -89,8 +89,6 @@ class SkillLevelScreensTest {
         assertEquals("scores label-append=0.998 label-skill=<0.30 reselect=1.000 detected=none", scores.describe(null))
     }
 
-    // ---- the search region against the template boxes measured on the owner's 20 captures ----
-
     private fun locations(width: Int): SkillLevelLocations = SkillLevelLocations(object : IScriptAreaTransforms {
         override val scriptArea = Region(0, 0, width, 1440)
         override val isWide = scriptArea.size.isWide()
@@ -104,7 +102,6 @@ class SkillLevelScreensTest {
         override fun Region.yFromBottom() = this + Location(0, scriptArea.bottom)
     })
 
-    /** (left, width) at 720p from the game-area centre-based capture, top y 383 (16:9) / 358 (21:9), height 34. */
     private val templates = listOf(390 to 278, 385 to 418, 390 to 277, 385 to 362)
 
     @Test fun `label region holds every template with margin on 16 9 and 21 9`() {
@@ -112,7 +109,6 @@ class SkillLevelScreensTest {
             val region = locations(width).label
             val center = width / 2
             for ((left, w) in templates) {
-                // 720p x is measured on a 1280 wide game area: its centre is 640.
                 val x1440 = center + (left - 640) * 2
                 assertTrue(x1440 - region.x >= 40, "left margin $left on $width")
                 assertTrue(region.right - (x1440 + w * 2) >= 40, "right margin $left+$w on $width")

@@ -126,7 +126,6 @@ class BattleLauncherTest {
             composeRule.onNode(hasText(name) and hasTestTag(itemTag)).assertDoesNotExist()
         }
 
-        // Box segments join without LazyColumn item spacing; clickable bounds reflect each row's 3dp inner padding
         val headerBounds = headerNode.getBoundsInRoot()
         val b1 = composeRule.onNode(hasText("Alpha") and hasTestTag(itemTag)).getBoundsInRoot()
         val b2 = composeRule.onNode(hasText("Beta") and hasTestTag(itemTag)).getBoundsInRoot()
@@ -136,7 +135,6 @@ class BattleLauncherTest {
         assertDpClose(b1.top - headerBounds.bottom, 6.dp)
         assertDpClose(b2.top - b1.bottom, 6.dp)
         assertDpClose(b3.top - b2.bottom, 6.dp)
-        // Folder items get only the 4dp box horizontal padding rather than the old 16dp indent
         assertDpClose(b1.left - u1.left, 4.dp)
         assertDpClose(b2.left, b1.left)
         assertDpClose(b3.left, b1.left)

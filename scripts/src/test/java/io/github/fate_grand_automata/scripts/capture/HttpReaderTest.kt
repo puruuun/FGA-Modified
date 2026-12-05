@@ -84,7 +84,6 @@ class HttpReaderTest {
         assertNull(r.readHead())
         assertContentEquals(input, out.toByteArray())
 
-        // no length, no chunking: response runs until close
         val resp = bytes("HTTP/1.1 200 OK\r\n\r\nstreamed")
         val r2 = HttpReader(ByteArrayInputStream(resp))
         val o2 = ByteArrayOutputStream()

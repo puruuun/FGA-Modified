@@ -2,7 +2,6 @@ package io.github.fate_grand_automata.capture
 
 import kotlin.test.*
 
-/** Exercises the actual hook, including roster publication when normal account reduction is skipped. */
 class FriendRoutingTest {
     @BeforeTest fun reset() { CaptureTracker.delete() }
     @AfterTest fun clean() { CaptureTracker.delete() }
@@ -59,24 +58,20 @@ class FriendRoutingTest {
     }
 
     @Test fun friendRoutingUsesPerServerCurrentAndCorrectsWrongServerLabel() {
-        // KR account 7001 has a roster; JP account 7002 logs in after KR.
         login(7001, "yfgo-game.netmarble.com")
         top(7001, host = "yfgo-game.netmarble.com")
         login(7002, "game.fate-go.jp")
         assertEquals("7002", CaptureTracker.currentId.value)
 
-        // Id-less KR follower/list routes to KR's current account (7001), not JP (7002).
         followers("follower/list", host = "yfgo-game.netmarble.com")
         assertEquals("Renamed", CaptureTracker.rosters.value.getValue("7001").friends.getValue("11").name)
 
-        // Id-less follower/list on a server without a current account is dropped.
         CaptureTracker.delete()
         login(7001, "yfgo-game.netmarble.com")
         top(7001, host = "yfgo-game.netmarble.com")
         followers("follower/list", host = "game.fate-go.jp")
         assertEquals("Friend 11", CaptureTracker.rosters.value.getValue("7001").friends.getValue("11").name)
 
-        // Identified friend/top from JP host is accepted even when 7001 was labelled KR, and corrects its label to JP.
         top(7001, friend = 22, host = "game.fate-go.jp")
         assertEquals("JP", CaptureTracker.accounts.value.single { it.id == "7001" }.server)
         assertEquals(setOf("22"), CaptureTracker.rosters.value.getValue("7001").friends.keys)

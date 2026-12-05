@@ -8,7 +8,6 @@ class WeeklyProbeTest {
         RouteQuest(id, war, war, "chapter $war", "spot", "name $id", ap, type, "repeatLast", spotId = id, mapId = map)
     private fun item(id: Int, war: Int = 100) = RouteItem(quest(id, war), 1)
 
-    /** Fails the test on every path that would tap a quest panel, start a battle or deal with a repeat dialog. */
     private class Fake : RouteDriver {
         val actions = mutableListOf<String>()
         var problems = mapOf<Int, String>()
@@ -51,7 +50,7 @@ class WeeklyProbeTest {
             listOf(ProbeStatus.NoPanel, ProbeStatus.Mismatch, ProbeStatus.MapFitFailed, ProbeStatus.Success),
             machine.probeResults.map { it.status }
         )
-        assertEquals(1, f.actions.count { it == "closePanel" }) // only after the success; failed probes leave the map clean
+        assertEquals(1, f.actions.count { it == "closePanel" })
     }
 
     @Test fun `missing chapter marks its quests as chapter not found`() {

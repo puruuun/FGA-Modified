@@ -40,7 +40,6 @@ enum class CappedScreen {
     FineTune, AddedFeatureTuning, PreferredSupport, Spam, Main, Logs
 }
 
-/** Waits for the weekly screen's local cache read, so neither identity checks nor shots race it. */
 internal fun ComposeContentTestRule.awaitCappedScreen(screen: CappedScreen) {
     if (screen == CappedScreen.WeeklyRouteSettings) {
         waitUntil(5_000) {
@@ -51,7 +50,6 @@ internal fun ComposeContentTestRule.awaitCappedScreen(screen: CappedScreen) {
     }
 }
 
-/** Real screens and in-memory prefs; no services, Hilt activity, device, or network access. */
 internal class CappedScreenFixture(context: Context) {
     private val prefs = PrefsCore(PrefMaker(context.getSharedPreferences("width_cap", Context.MODE_PRIVATE)), context)
     private val configs = listOf("Farming AP20", "Event lottery", "Grail run", "Dailies").mapIndexed { i, name ->

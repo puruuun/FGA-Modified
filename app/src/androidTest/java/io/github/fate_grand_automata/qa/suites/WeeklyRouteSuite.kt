@@ -5,11 +5,6 @@ import io.github.fate_grand_automata.scripts.locations.QuestPanelLocations
 import io.github.fate_grand_automata.scripts.modules.QuestPanelReader
 import org.json.JSONObject
 
-/**
- * Offline fixtures of the 0009 quest panel (owner captures, JP and KR). A case without a `view` checks the Free Quest
- * emblem only, which is a template match; the panel's reads are the `anchoredPanel` and `spotPanel` views, on the
- * engine. `verdict` is `NotFree` when the emblem is absent.
- */
 internal fun FixtureApi.verifyWeeklyRoute(): JSONObject {
     check(!live) { "weekly route QA must never operate a live game" }
     if (case.optString("view") == "vault") return verifyWeeklyVault()

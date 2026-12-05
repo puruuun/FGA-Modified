@@ -40,9 +40,8 @@ class LogRetentionTest {
         val outside = OutsideLogStore(directory, { prefs.limit.get() }).apply { load() }
         assertEquals(80, battle.entries.first().size)
         assertEquals(80, outside.entries.size)
-        // Opening/changing a dialog draft never touches the pref or either store (covered by UI tests).
         assertEquals(200, prefs.limit.get())
-        prefs.limit.setAndCommit(50) // Confirmed action.
+        prefs.limit.setAndCommit(50)
         battle.trim()
         outside.trim()
         assertEquals((80 downTo 31).map { "b$it" }, battle.entries.first().map { it.id })

@@ -150,11 +150,9 @@ class ProjectionConsentActivityTest {
         assertThat(launched).isNotNull()
         assertThat(launched.intent.action).isEqualTo(expectedIntent.action)
 
-        // System consent dialog comes to the foreground: activity pauses and stops without finishing.
         activityController.pause().stop()
         assertThat(service.controller.projectionRestart.isPending).isTrue()
 
-        // A configuration change while the dialog is in front destroys the activity without finishing.
         val outState = Bundle()
         activityController.saveInstanceState(outState).destroy()
         assertThat(service.controller.projectionRestart.isPending).isTrue()

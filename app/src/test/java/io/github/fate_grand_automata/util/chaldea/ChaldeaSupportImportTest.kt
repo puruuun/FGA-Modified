@@ -136,7 +136,7 @@ class ChaldeaSupportImportTest {
         prefs.preferredServants.set(setOf("old"))
         prefs.preferredCEs.set(setOf("oldCE"))
         val before = store.data.toMap()
-        val plan = importer.prepare(data(), "ko") // Discarding the preview is cancel.
+        val plan = importer.prepare(data(), "ko")
         assertEquals(before, store.data)
         assertTrue(images.writes.isEmpty())
         images.failed = SupportCatalogKind.CE

@@ -94,7 +94,7 @@ class ScoreWireTest {
         assertNull(score.engineTime)
     }
 
-    /** native/fga-ffi/src/score_engine/wire-codes.txt, which wire.rs's test reads too. */
+    // native/fga-ffi/src/score_engine/wire-codes.txt
     @Test fun `codes match the table shared with wire_rs`() {
         val table = File(System.getProperty("fga.scoreWireCodes")!!).readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }
@@ -102,7 +102,6 @@ class ScoreWireTest {
         fun camel(name: String) = name.split('_').joinToString("") { part -> part.replaceFirstChar { it.uppercase() } }
         val reasons = table.filter { it[0] == "reason" }
         assertEquals(ScoreWire.REASONS.size, reasons.size)
-        // Every reason except the two the binding adds comes from the reader, so it needs a code.
         val readerReasons = EngineUnknownReason.entries.toSet() - setOf(EngineUnknownReason.EngineError, EngineUnknownReason.Unavailable)
         assertEquals(readerReasons, ScoreWire.REASONS.toSet())
         for ((_, name, code) in reasons) {
@@ -205,26 +204,19 @@ class ScoreWireTest {
         assertEngineError(IntArray(0))
         assertEngineError(GOLDEN_COMPOUND.copyOf(11))
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[0] = 0 })
-        // The layout before the flags (FSC1, 11 ints of header).
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[0] = 0x46534331 })
         assertEngineError(intArrayOf(0x46534331, 0, 62, 16, 1, 0, 0, 0x3F400000, 0x3F000000, 1234, 7, 43, 54, 50, 47, 43, 49, 54))
-        // Text length that does not match the array.
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[11] = 6 })
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[11] = -1 })
-        // A flag bit that is not defined.
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[10] = 2 })
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[10] = -1 })
         assertEngineError(GOLDEN_COMPOUND + 43)
-        // One element shorter than the declared text.
         assertEngineError(GOLDEN_COMPOUND.copyOf(GOLDEN_COMPOUND.size - 1))
-        // A negative engine time.
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[9] = -1 })
-        // Unknown status and display.
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[1] = 2 })
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[1] = -1 })
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[4] = 3 })
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[4] = -1 })
-        // A value with a reason, unknown without one, an unknown reason code, values out of range.
         assertEngineError(read(62, 16, 1, 1, 0))
         assertEngineError(read(62, 16, 1, 0, 7))
         assertEngineError(read(-1, 16, 1, 0, 0))
@@ -235,22 +227,17 @@ class ScoreWireTest {
         assertEngineError(read(62, 17, 1, 0, 0))
         assertEngineError(read(-2, -1, 2, 0, 1))
         assertEngineError(read(Int.MIN_VALUE, 16, 1, 0, 0))
-        // Text that is not code points.
         assertEngineError(read(62, 16, 1, 0, 0, "+").also { it[12] = 0xD800 })
         assertEngineError(read(62, 16, 1, 0, 0, "+").also { it[12] = 0x110000 })
         assertEngineError(read(62, 16, 1, 0, 0, "+").also { it[12] = -5 })
-        // Longer than fga-ffi ever sends.
         assertEngineError(read(62, 16, 1, 0, 0, "9".repeat(ScoreWire.MAX_TEXT + 1)))
     }
 
     companion object {
-        /** wire.rs `golden_compound_reply`. */
         val GOLDEN_COMPOUND = intArrayOf(0x46534332, 0, 62, 16, 1, 0, 0, 0x3F400000, 0x3F000000, 1234, 0, 7, 43, 54, 50, 47, 43, 49, 54)
 
-        /** wire.rs `golden_ordinary_reply`. */
         val GOLDEN_ORDINARY = intArrayOf(0x46534332, 0, 0, -1, 0, 0, 6, 0x3F400000, 0x3F000000, 5, 0, 2, 43, 48)
 
-        /** wire.rs `golden_sign_corrected_reply`. */
         val GOLDEN_SIGN_CORRECTED = intArrayOf(0x46534332, 0, 62, 16, 1, 0, 0, 0x3F400000, 0x3F000000, 9, 1, 7, 43, 54, 50, 47, 45, 49, 54)
     }
 

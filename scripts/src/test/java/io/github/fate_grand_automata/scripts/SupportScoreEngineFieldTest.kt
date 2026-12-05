@@ -40,7 +40,7 @@ class SupportScoreEngineFieldTest {
 
     @Test
     fun `the recognised rows end where the shared row trim says`() {
-        // Set by scripts/build.gradle.kts, which also declares the file as an input of the test task.
+        // scripts/build.gradle.kts
         val path = checkNotNull(System.getProperty("fga.scoreRowTrim")) {
             "fga.scoreRowTrim is not set: run this test through Gradle (:scripts:test)"
         }

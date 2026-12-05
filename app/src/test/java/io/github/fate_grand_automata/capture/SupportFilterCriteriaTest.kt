@@ -19,7 +19,6 @@ class SupportFilterCriteriaTest {
         {"kind":"ce","folder":"Black Grail.png","id":9400480,"number":48,"name":"b","region":null}
     ]"""
 
-    /** A fictional image-download list in Atlas's export shape. */
     private fun catalog(vararg rows: Triple<Long, Int, String>) = rows.joinToString(",", "[", "]") { (id, no, cls) ->
         """{"id":$id,"collectionNo":$no,"name":"Servant $no","type":"normal","className":"$cls","rarity":5}"""
     }
@@ -51,7 +50,6 @@ class SupportFilterCriteriaTest {
     @Test fun builtInFolderNumberedFolderAndIdEntryMapToIds() {
         assertEquals(2300500, full.servantId("Arcueid"))
         assertEquals(100100, full.servantId("No.2 Somebody"))
-        // A KR folder carries the KR number, which only the KR list knows.
         assertEquals(200200, full.servantId("KR.No.7 x"))
         assertNull(full.servantId("No.7 x"))
         assertEquals(555, full.servantId("#555"))
@@ -63,7 +61,6 @@ class SupportFilterCriteriaTest {
     }
 
     @Test fun classesComeFromTheServantListsForTheObservedClassesOnly() {
-        // beastII was not seen in any class board, so it stays out.
         assertEquals(
             mapOf(
                 100100L to 1, 200200L to 2, 110100L to 11, 230100L to 23, 100200L to 10, 250100L to 25, 280100L to 28,
@@ -100,9 +97,7 @@ class SupportFilterCriteriaTest {
         val build = buildSupportFilter(on.copy(servants = setOf("No.2 a", "No.900 beast"), score62 = true), full)
         assertEquals(SupportFilterBuild.UnknownClass(listOf("No.900 beast")), build)
         assertNull(build.applied)
-        // Without the class score condition the same servants filter as usual.
         assertEquals(setOf(100100L, 900100L), buildSupportFilter(on.copy(servants = setOf("No.2 a", "No.900 beast")), full).applied!!.servantIds)
-        // With no servant chosen, a servant of unknown class simply does not match the condition.
         val none = buildSupportFilter(on.copy(score62 = true), full).applied!!
         assertTrue(none.classScore62)
         assertTrue(none.servantIds.isEmpty())
@@ -135,7 +130,6 @@ class SupportFilterCriteriaTest {
             on.copy(maxAscended = true, skills = listOf(true, true, true), appendCheck = true, appends = List(5) { true }, mlb = true),
             full,
         )
-        // Nothing the script would apply is left, so the proxy relays the list untouched.
         assertNull(build.applied)
         assertEquals(SupportListCriteria(), (build as SupportFilterBuild.Ready).criteria)
     }
@@ -165,7 +159,6 @@ class SupportFilterCriteriaTest {
     }
 
     @Test fun theGrandConditionsApplyOnTheScriptsTerms() {
-        // Without a preferred servant everything stays, +16 included: it reads each listed support's class.
         val noServant = buildSupportFilter(grandAll.copy(servants = emptySet()), full).applied!!
         assertEquals(
             SupportListCriteria(
@@ -174,13 +167,11 @@ class SupportFilterCriteriaTest {
             ),
             noServant,
         )
-        // Without a preferred CE: the bond CE effect and both CE slots are left out.
         val noCe = buildSupportFilter(grandAll.copy(ces = emptySet()), full).applied!!
         assertTrue(noCe.grandServant)
         assertTrue(noCe.grandScore16)
         assertEquals(BondCEEffectEnum.Ignore, noCe.bondCeEffect)
         assertFalse(noCe.bothCeSlots)
-        // Without grand servant: none of them, whatever else is stored.
         val off = buildSupportFilter(grandAll.copy(grandServant = false), full).applied!!
         assertEquals(SupportListCriteria(servantIds = setOf(100100), ceIds = setOf(9400480)), off)
     }
@@ -189,7 +180,6 @@ class SupportFilterCriteriaTest {
         assertEquals(SupportFilterBuild.NoClassList, buildSupportFilter(grandAll.copy(servants = setOf("Arcueid")), lookup()))
         val build = buildSupportFilter(grandAll.copy(servants = setOf("No.2 a", "No.900 beast")), full)
         assertEquals(SupportFilterBuild.UnknownClass(listOf("No.900 beast")), build)
-        // Without +16 the class is not needed.
         assertTrue(buildSupportFilter(grandAll.copy(servants = setOf("No.900 beast"), grandScore16 = false), full).applied!!.grandServant)
     }
 
@@ -201,7 +191,6 @@ class SupportFilterCriteriaTest {
         assertTrue(c.servantIds.isEmpty())
         assertEquals(full.servantClassIds, c.servantClassIds)
         assertEquals(SupportFilterBuild.NoClassList, buildSupportFilter(onlyGrand, lookup()))
-        // Grand Servant off: the stored +16 is not applied and no class is read.
         val off = buildSupportFilter(onlyGrand.copy(grandServant = false), lookup())
         assertEquals(SupportListCriteria(), (off as SupportFilterBuild.Ready).criteria)
     }

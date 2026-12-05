@@ -19,7 +19,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Synthetic account with own support decks and, optionally, Grand seats. */
 internal class FormationCase(grand: Boolean, formations: Boolean = true) {
     val fixture = DashboardUiFixture()
     val names = fixture.names.copy(
@@ -50,7 +49,6 @@ internal class FormationCase(grand: Boolean, formations: Boolean = true) {
         ).joinToString(",", "[", "]"))
     }
 
-    /** A short dashboard keeps the new sections in the picture. */
     val data = dashboardData(dashboardState(*tables.toTypedArray()), names).let {
         it.copy(profile = fixture.data.profile, servants = null, inventory = null, equips = null, storage = null)
     }
@@ -76,7 +74,6 @@ class DashboardFormationsUiTest {
         compose.onNodeWithTag("dashboard-section:7").assertExists()
         compose.onNodeWithText("서포트 편성").assertExists()
         compose.onNodeWithTag("formation-time", useUnmergedTree = true).assertDoesNotExist()
-        // Deck 1 (id 101): four class slots, one of them with the Grand badge and one with two CEs.
         assertEquals(4, rows())
         assertEquals(1, compose.onAllNodesWithTag("formation-grand-badge").fetchSemanticsNodes().size)
         compose.onAllNodesWithText("관위").assertCountEquals(1)
@@ -88,11 +85,9 @@ class DashboardFormationsUiTest {
         compose.onNodeWithText("스킬").assertDoesNotExist()
         compose.onNodeWithText("어펜드").assertDoesNotExist()
         compose.onNodeWithText("Lv81 · 보2 ·", substring = true).assertExists()
-        // Deck 2 (id 102) has one slot.
         compose.onNodeWithText("편성 2").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(1, rows())
-        // The event kind lists its own deck only.
         compose.onNodeWithTag("formation-kind-event").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(1, rows())
@@ -143,7 +138,7 @@ class DashboardFormationsUiTest {
         } } }
         val ceText = hasAnyAncestor(hasTestTag("formation-ce-line")) and hasText(longName)
         val names = compose.onAllNodes(ceText, useUnmergedTree = true)
-        assertEquals(11, names.fetchSemanticsNodes().size) // support 5, Grand CE1/CE3 x 3
+        assertEquals(11, names.fetchSemanticsNodes().size)
         for (index in names.fetchSemanticsNodes().indices) {
             val layouts = mutableListOf<TextLayoutResult>()
             names[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
@@ -181,7 +176,6 @@ class DashboardFormationsUiTest {
             assertEquals(1, layouts.single().lineCount)
         }
         compose.onAllNodesWithText(" · 최대").assertCountEquals(0)
-        // Only the servant face uses the Atlas icon store, including the Grand seat.
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("dashboard-icon-ready").fetchSemanticsNodes().size == 2 }
     }
 }

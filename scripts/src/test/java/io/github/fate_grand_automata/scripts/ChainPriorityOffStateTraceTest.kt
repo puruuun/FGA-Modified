@@ -35,11 +35,7 @@ import kotlin.test.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * Issue #654: with Chain Priority off, a battle taps, reads the screen, waits and logs exactly as before.
- * The trace was recorded from `origin/main` before any production change (FGA_RECORD_CHAIN654=1 re-records,
- * which is only correct on that code).
- */
+// #654
 class ChainPriorityOffStateTraceTest {
     private val fixturePath = "src/test/resources/chain654/off-state-trace.txt"
 
@@ -56,7 +52,6 @@ class ChainPriorityOffStateTraceTest {
         override fun Region.yFromBottom() = this + Location(0, scriptArea.bottom)
     }
 
-    /** Records every tap, screen read, wait and log; the screen answers "same as before" to every check. */
     class TraceApi(
         override val prefs: IPreferences,
         override val locations: Locations
@@ -67,10 +62,8 @@ class ChainPriorityOffStateTraceTest {
         private var captures = 0
         private var depth = 0
 
-        /** Regions where the SUPPORT label of a servant is shown. */
         var supportRegions = emptySet<Region>()
 
-        /** Regions where a captured servant portrait is no longer found (a different servant entered). */
         var changedRegions = emptySet<Region>()
 
         private fun named(name: String): Pattern = mockk<Pattern>(relaxed = true).also { names[it] = name }
@@ -174,7 +167,6 @@ class ChainPriorityOffStateTraceTest {
         )
     }
 
-    /** Brave chains turn the face-card check on, so the details dialog is opened for every servant. */
     private fun config(
         chainPriorities: List<Boolean> = emptyList(),
         braveChains: List<BraveChainEnum> = listOf(BraveChainEnum.WithNP)
@@ -202,7 +194,6 @@ class ChainPriorityOffStateTraceTest {
         return api.trace
     }
 
-    /** Servant 3 is a support; the next run brings a different support into the same slot. */
     private fun runSupportChange(makeTracker: (IFgoAutomataApi, IBattleConfig) -> ServantTracker): List<String> {
         val api = TraceApi(prefs(), locations())
         val tracker = makeTracker(api, config())
@@ -252,7 +243,6 @@ class ChainPriorityOffStateTraceTest {
         )
     }
 
-    // Recorded from main, which reads a stored Always as None: no face card check, so no dialog.
     @Test
     fun `a stored Always while the feature is hidden matches the recorded trace`() {
         assertMatchesFixture(
@@ -292,17 +282,11 @@ class ChainPriorityOffStateTraceTest {
                 "}"
             )
         )
-        // The skill with a choice opens the dialog again; the plain skills do not.
         val choice = trace.indexOf("== skill with a choice")
         val nextStep = trace.indexOf("== skill with three choices")
         assertThat(trace.subList(choice, nextStep).count { it == "click Location(x=324, y=810) x1" }).isEqualTo(1)
     }
 
-    /**
-     * The tracker hands its NP change turns engine to the reader of the banner: with the NP type unreadable (the
-     * trace screen scores every type 0), the engine's 3 turns are the answer and the next re-check comes three turns
-     * later. Both constructors: the one Hilt calls and the one with the availability.
-     */
     @Test
     fun `the banner's turns come from the tracker's engine and schedule the next re-check`() {
         val builds: List<Pair<String, (IFgoAutomataApi, IBattleConfig, NpTurnsEngine) -> ServantTracker>> = listOf(
@@ -326,11 +310,6 @@ class ChainPriorityOffStateTraceTest {
         }
     }
 
-    /**
-     * Unknown turns (a refusal, or an engine that cannot read) are logged with the engine's reason and never become
-     * a number: the banner is checked again on the next turn, as an unreadable counter always was, and the battle goes
-     * on.
-     */
     @Test
     fun `unknown turns are logged with the engine's reason and the banner is checked again next turn`() {
         val refusal = FakeTurnsEngine.refused(EngineTurnsUnknownReason.LowConfidence, "3")
@@ -347,7 +326,6 @@ class ChainPriorityOffStateTraceTest {
             assertThat(reading.turnsUnknownReason, reason).isEqualTo(reason)
             val opened = api.trace.count { it.startsWith("capture") && "'NP type [1]'" in it }
             tracker.beginTurn()
-            // The next turn opens the details again for the banner.
             assertThat(api.trace.count { it.startsWith("capture") && "'NP type [1]'" in it }, reason).isEqualTo(opened + 1)
         }
     }
@@ -358,7 +336,6 @@ class ChainPriorityOffStateTraceTest {
     }
 }
 
-// The settings that did not exist when the trace was recorded, at their defaults: the waits they replace were fixed then.
 private fun stubAddedPrefs(prefs: IPreferences) {
     every { prefs.servantDetailsWait } returns 250.milliseconds
     every { prefs.waitAfterOrderChange } returns 1000.milliseconds

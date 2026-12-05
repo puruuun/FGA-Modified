@@ -21,7 +21,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The chain line of the card priority summary sits under the card list, so it never wraps by character (#721). */
+// #721
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -47,9 +47,7 @@ class ChainSummaryLayoutTest(private val widthDp: Int, private val locale: Strin
         }
         composeRule.waitForIdle()
 
-        // Chain Priority is on for the last wave only.
         assertEquals(1, composeRule.onAllNodesWithTag(ChainSummaryTag, useUnmergedTree = true).fetchSemanticsNodes().size)
-        // The old layout squeezed the text beside the card list into a column one character wide, about ten lines high.
         val chain = composeRule.onNodeWithTag(ChainSummaryTag, useUnmergedTree = true).fetchSemanticsNode().size
         val root = composeRule.onRoot().fetchSemanticsNode().size.width
         val lineHeight = with(composeRule.density) { 16.sp.toPx() }

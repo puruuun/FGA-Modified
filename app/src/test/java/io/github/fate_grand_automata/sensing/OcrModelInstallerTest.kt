@@ -104,7 +104,7 @@ class OcrModelInstallerTest {
         }
     }
 
-    /** Issue #795: the owner's decision of 2026-12-01 pins this file, URL host and hash. */
+    // #795, owner 2026-12-01
     @Test fun `the Korean pin file parses to the decided model`() {
         val file = File(System.getProperty("fga.koreanOcrModelPin")!!)
         val parsed = OcrModelPin.parse(file.inputStream())
@@ -118,7 +118,6 @@ class OcrModelInstallerTest {
         val koreanPin = OcrModelPin("k.onnx", sha256(model), model.size.toLong())
         val first = OcrModelInstaller.install(pin, main, asset(model))
         val second = OcrModelInstaller.install(koreanPin, korean, asset(model))
-        // A later load of either model leaves the other's copy alone.
         OcrModelInstaller.install(pin, main, asset(model))
         assertTrue(second.isFile)
         OcrModelInstaller.install(koreanPin, korean, asset(model))

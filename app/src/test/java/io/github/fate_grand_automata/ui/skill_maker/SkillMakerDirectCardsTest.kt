@@ -55,7 +55,6 @@ class SkillMakerDirectCardsTest {
         val index = copied.skillCommand.indexOfFirst {
             it is SkillMakerEntry.Next.Turn && it.action.directCards?.fallback == true
         }
-        // An edited copy must not mutate the original command history.
         val staged = AutoSkillAction.Atk.direct(DirectCardSequence.parse("b4a"))
         assertThat(model.toString()).isEqualTo(source)
         copied.skillCommand[index] = SkillMakerEntry.Next.Turn(staged)
@@ -80,13 +79,11 @@ class SkillMakerDirectCardsTest {
         assertThat(directCardsFallbackAfterChoice(false, 'p')).isEqualTo(true)
         assertThat(directCardsFallbackLocked("bpa")).isEqualTo(true)
         assertThat(directCardsCommand("bpa", false)).isEqualTo("?bpa")
-        // Reverting the last Unselected slot unlocks the checkbox and keeps its (now on) value.
         assertThat(directCardsFallbackLocked("baa")).isEqualTo(false)
         assertThat(directCardsFallbackAfterChoice(true, 'a')).isEqualTo(true)
         assertThat(directCardsFallbackAfterChoice(false, 'a')).isEqualTo(false)
         assertThat(directCardsCommand("baq", false)).isEqualTo("baq")
         assertThat(directCardsCommand("baq", true)).isEqualTo("?baq")
-        // Opening an existing command shows it on and locked.
         val opened = DirectCardSequence.parse("?bp4")
         assertThat(opened.fallback).isEqualTo(true)
         assertThat(directCardsFallbackLocked(opened.code)).isEqualTo(true)
@@ -98,7 +95,6 @@ class SkillMakerDirectCardsTest {
         val model = SkillMakerModel(source)
         assertThat(model.toString()).isEqualTo(source)
         assertThat(SkillMakerModel(model.toString()).toString()).isEqualTo(source)
-        // Dismiss never calls onApply: the dialog only builds a command string, the model stays as it was.
         val staged = AutoSkillAction.Atk.direct(DirectCardSequence.parse(directCardsCommand("pa4", false)))
         assertThat(staged.toCommandString()).isEqualTo("&?pa4")
         assertThat(model.toString()).isEqualTo(source)

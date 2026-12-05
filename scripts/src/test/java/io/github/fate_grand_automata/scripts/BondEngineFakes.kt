@@ -14,15 +14,6 @@ import io.mockk.mockk
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 
-/**
- * Answers only what the Rust bond engine can answer: per crop kind a queue of gains or levels (a gain's sides not
- * negative, a level in 2..99) with their text, reader refusals with a reason, or an engine error. A gain crop's text
- * has only the characters of its profile and a level's only digits; a refusal carries a digit confidence only when
- * it is a `LowConfidence` of a digit, which is also the only refusal whose text confidence is below the floor. As in
- * `RustSupportScoreEngine`, a crop without gray pixels ([cropError]) is an engine error for that crop only and the
- * engine stays usable; any other engine error (an error reply, a malformed reply, a library throw) ends it for the
- * rest of the run.
- */
 internal class FakeBondEngine(
     answers: Map<BondCrop, List<EngineBond>> = emptyMap(),
     private var why: String? = null,
@@ -48,17 +39,14 @@ internal class FakeBondEngine(
                 check(parseGain(answer.text) == field.base to field.bonus) { "the text '${answer.text}' is not the gain $field" }
             }
             is EngineBondField.Level -> {
-                // `level()` refuses a level outside 2..99 too; this catches an `EngineBond` built by hand.
                 check(kind == BondCrop.Level && field.level in LEVELS) { "a $kind crop never reads $field" }
                 check(answer.text == field.level.toString()) { "the text '${answer.text}' is not the level $field" }
             }
-            // A size refusal comes before the model runs: no text and no confidence at all (NaN on the wire).
             is EngineBondField.Unknown -> if (field.reason == EngineBondUnknownReason.CropSize) {
                 check(answer.text.isEmpty() && answer.confidence == null && answer.digitConfidence == null) {
                     "a crop_size refusal has no text and no confidence"
                 }
             } else if (field.reason != EngineBondUnknownReason.EngineError) {
-                // The rules run in a fixed order, so what got past the text confidence has at least the floor.
                 val digits = answer.digitConfidence != null
                 val confidence = answer.confidence
                 check(confidence != null && confidence.isFinite()) { "a refusal after a read has a text confidence" }
@@ -66,13 +54,10 @@ internal class FakeBondEngine(
                     "${answer.digitConfidence} is not one the reader gives"
                 val pastTextFloor = field.reason == EngineBondUnknownReason.Format ||
                     field.reason == EngineBondUnknownReason.Range ||
-                    // A level's left cut is checked before the text confidence, a gain's truncation after it.
                     (field.reason == EngineBondUnknownReason.Truncated && kind == BondCrop.Gain)
                 when {
                     pastTextFloor -> check(confidence >= TEXT_FLOOR && !digits) { message }
                     field.reason == EngineBondUnknownReason.LowConfidence && answer.text.isNotEmpty() -> {
-                        // A one-digit level below the text floor is decided again with its digit's share as the text
-                        // confidence; passing that and failing the digit rule keeps the second pass's digit confidence.
                         val oneDigitLevel = kind == BondCrop.Level && answer.text.length == 1
                         check(if (confidence >= TEXT_FLOOR) digits else !digits || oneDigitLevel) { message }
                     }
@@ -87,7 +72,6 @@ internal class FakeBondEngine(
     }
 
     companion object {
-        /** The sides of a gain text as the reader's grammar allows, `+base(+bonus)` with thousands separators. */
         private val GAIN_TEXT = Regex("""\+?([0-9]+(?:,[0-9]{3})*)\(\+?([0-9]+(?:,[0-9]{3})*)\)""")
 
         fun parseGain(text: String): Pair<Int, Int>? {
@@ -96,13 +80,11 @@ internal class FakeBondEngine(
             return (base.replace(",", "").toIntOrNull() ?: return null) to (bonus.replace(",", "").toIntOrNull() ?: return null)
         }
 
-        /** `DEFAULT_MIN_TEXT_CONFIDENCE` of the Rust reader. */
         const val TEXT_FLOOR = 0.9f
         const val GAIN_CHARACTERS = "+(),0123456789 "
         const val LEVEL_CHARACTERS = "0123456789"
         val LEVELS = 2..99
 
-        /** The detail `RustSupportScoreEngine` gives a crop without gray pixels. */
         const val NOT_GRAY = "the bond crop is not a grayscale image"
 
         fun gain(base: Int, bonus: Int, text: String = "+$base(+$bonus)") =
@@ -130,7 +112,6 @@ internal class FakeBondEngine(
 
         fun cropError() = EngineBond.unknown(EngineBondUnknownReason.EngineError, NOT_GRAY)
 
-        /** What the reader can refuse with, each with a text it can come with. */
         val REFUSALS = listOf(
             refused(EngineBondUnknownReason.Blank, ""),
             refused(EngineBondUnknownReason.LowConfidence, "+25(+6)"),
@@ -140,7 +121,6 @@ internal class FakeBondEngine(
             refused(EngineBondUnknownReason.Truncated, "830(+2,708)"),
         )
 
-        /** The run-ending errors: an error reply of the library, a reply the wire refuses, a throw of the library. */
         val RUN_ENDING_ERRORS = listOf(
             engineError("panic: boom"),
             engineError("malformed engine reply: magic 0"),
@@ -149,11 +129,9 @@ internal class FakeBondEngine(
     }
 }
 
-/** A KR api whose bond screen shows a result frame (or the level-up popup) with fixed regions and MAX on the columns in [max]. */
 internal class BondReaderFixture(
     val max: Set<Int> = emptySet(),
     popup: Boolean = false,
-    /** The level crop's gray pixels; all dark by default, which leaves the digit-width rule undecided. */
     levelPixels: ByteArray = ByteArray(90 * 55),
 ) {
     val api = mockk<IFgoAutomataApi>(relaxed = true)
@@ -198,7 +176,6 @@ internal class BondReaderFixture(
     }
 }
 
-/** A 90x55 level crop whose bright digits span [width] columns over 36 rows, as the digit-width rule measures them. */
 internal fun levelCropPixels(width: Int): ByteArray = ByteArray(90 * 55).also { pixels ->
     for (y in 10 until 46) for (x in 20 until 20 + width) pixels[y * 90 + x] = 200.toByte()
 }

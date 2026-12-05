@@ -37,7 +37,6 @@ class PickerDownloadTest {
         if (f.storageReady) awaitListed(f, "기존 선택", "추가 선택")
         compose.onNodeWithText(f.title).performClick()
     }
-    /** Waits for the real completion signal: the refresh result is posted back to the paused main looper, so each poll drains it. */
     private fun awaitListed(f: PickerDownloadFixture, vararg folders: String) = compose.waitUntil(10_000) {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         f.listed.keys.containsAll(folders.toList())

@@ -22,7 +22,6 @@ class CaptureConsentScreenshotTest {
     @get:Rule val rules = screenshotRules(compose)
 
     @Test fun consentAt360dp() {
-        // The dialog is a separate window; capture it explicitly instead of the activity root.
         org.robolectric.RuntimeEnvironment.setQualifiers("ko-w360dp-h480dp-hdpi")
         compose.setContent {
             io.github.fate_grand_automata.ui.FGATheme(darkTheme = false) {

@@ -62,13 +62,6 @@ class SupportScoreEngineBindingTest {
         assertSame(made, supportScoreEngineFor(true) { made })
     }
 
-    /**
-     * Main CI runs the unit tests on the ci build type, which does not carry the engine, so the
-     * Hilt provider must give the no-op object there. A provider that built RustSupportScoreEngine
-     * would not fail on its own (the library loads lazily and a load failure is caught), so the
-     * test checks the object it gets. With -Pfga.native=true the ci variant carries the engine and
-     * the provider must give the real one.
-     */
     @Test fun `the script provider binds the engine exactly when this build carries it`() {
         val engine = ScriptsModule.provideSupportScoreEngine(context, ExitManager(), ScriptsModule.provideNativeReader())
         if (BuildConfig.NATIVE_READER) {
@@ -83,7 +76,6 @@ class SupportScoreEngineBindingTest {
     @Test fun `the NP level engine is the run's score engine when it reads levels, and none otherwise`() {
         assertSame(NoSupportNpLevelEngine, supportNpLevelEngineFor(NoSupportScoreEngine))
         assertSame(NoSupportNpLevelEngine, supportNpLevelEngineFor(object : SupportScoreEngine by NoSupportScoreEngine {}))
-        // Building the engine loads nothing.
         val rust = RustSupportScoreEngine(RustScoreNative, { File("unused.onnx") })
         assertSame<Any>(rust, supportNpLevelEngineFor(rust))
     }
@@ -104,12 +96,7 @@ class SupportScoreEngineBindingTest {
         assertSame(NoSupportScoreEngine, engine)
     }
 
-    /**
-     * Issue #774: the providers on both values of the flag, on whatever variant runs the tests. The
-     * `@Provides` methods themselves are called (Hilt calls the same methods), with the flag as their
-     * parameter, so a provider that stopped building the engine, ignored the flag or stopped handing the
-     * score engine to the NP level read fails here and not only on an engine build.
-     */
+    // #774
     @Test fun `with the flag on the score provider builds the Rust engine and the NP provider hands on that object`() {
         val scoreEngine = ScriptsModule.provideSupportScoreEngine(context, ExitManager(), nativeReader = true)
         assertIs<RustSupportScoreEngine>(scoreEngine)
@@ -144,11 +131,6 @@ class SupportScoreEngineBindingTest {
         assertEquals(BuildConfig.NATIVE_READER, ScriptsModule.provideNativeReader())
     }
 
-    /**
-     * The run's end (RunEngines.release, which ScriptManager calls) closes the provided score engine once,
-     * and the NP level read, the same object, is closed with it: both answer that the engine was closed,
-     * without loading anything.
-     */
     @Test fun `one release at the run's end closes both ports of the provided engine`() {
         val scoreEngine = ScriptsModule.provideSupportScoreEngine(context, ExitManager(), nativeReader = true)
         val npEngine = ScriptsModule.provideSupportNpLevelEngine(scoreEngine)
@@ -193,12 +175,10 @@ class SupportScoreEngineBindingTest {
         assertNull(scoreEngine.loadTime)
     }
 
-    /** A closed engine answers before it looks at the crop. */
     private val unusedPattern = Proxy.newProxyInstance(Pattern::class.java.classLoader, arrayOf(Pattern::class.java)) { _, method, _ ->
         error("the closed engine touched the crop: ${method.name}")
     } as Pattern
 
-    /** NATIVE_READER and the packaged model come from one source in the build script; this ties them together. */
     @Test fun `NATIVE_READER is true exactly when the variant packages the model`() {
         val pin = Properties().apply { File(System.getProperty("fga.ocrModelPin")!!).inputStream().use { load(it) } }
         val model = pin.getProperty("file")!!.trim()
@@ -206,7 +186,7 @@ class SupportScoreEngineBindingTest {
         assertEquals(packaged, BuildConfig.NATIVE_READER)
     }
 
-    /** Issue #795: the Korean recogniser goes with the engine, never without it. */
+    // #795
     @Test fun `the Korean model is packaged exactly when NATIVE_READER is true`() {
         val pin = Properties().apply { File(System.getProperty("fga.koreanOcrModelPin")!!).inputStream().use { load(it) } }
         val model = pin.getProperty("file")!!.trim()
@@ -214,7 +194,6 @@ class SupportScoreEngineBindingTest {
         assertEquals(assets.contains(model), BuildConfig.NATIVE_READER)
         assertEquals(assets.contains("korean-ocr-model.properties"), BuildConfig.NATIVE_READER)
         assertEquals("ocr/korean-ocr-model.properties", RustSupportScoreEngine.KOREAN_PIN_ASSET)
-        // OcrModelInstaller empties the folder it installs into of every other file.
         assertFalse(RustSupportScoreEngine.modelDir(context) == RustSupportScoreEngine.koreanModelDir(context))
     }
 }

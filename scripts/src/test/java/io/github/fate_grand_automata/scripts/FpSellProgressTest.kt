@@ -32,7 +32,7 @@ class FpSellProgressTest {
         p.tapped(0,932,FpSellPolicy.Lock.Unlocked)
         p.finishPage()
         p.beginPage(listOf(462,746,1030),560)
-        assertEquals(id,p.id(0,462)) // 470px actual movement, not the 560px requested gesture.
+        assertEquals(id,p.id(0,462))
         assertEquals("skip:already-selected",p.seen(0,462,tile.copy(selected=true)))
         assertEquals(1,p.selected)
         assertNull(p.seen(0,746,tile))
@@ -112,13 +112,11 @@ class FpSellProgressTest {
         p.beginPage(listOf(364,648,932),0)
         p.tapped(0,932,FpSellPolicy.Lock.Unlocked)
         p.finishPage()
-        // Real scroll 470 instead of the requested 560: the tile now at 746 maps to a different list row.
         p.beginPage(listOf(462,746,1030),560)
         assertNull(p.seen(0,746,tile.copy(lock=FpSellPolicy.Lock.Unlocked)))
         p.tapped(0,746,FpSellPolicy.Lock.Unlocked)
         assertEquals(0,p.rejected)
         assertEquals(2,p.selected)
-        // Even an identity collision with the earlier tap is not a rejection across a scroll.
         p.finishPage()
         p.beginPage(listOf(364,648,932),560)
         assertNull(p.seen(0,932,tile.copy(lock=FpSellPolicy.Lock.Unlocked)))

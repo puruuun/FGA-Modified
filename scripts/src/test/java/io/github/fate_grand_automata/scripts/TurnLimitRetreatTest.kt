@@ -39,7 +39,6 @@ class TurnLimitRetreatTest {
         val patterns = mutableMapOf<Images, Pattern>()
         val trace = mutableListOf<String>()
 
-        /** Images that are on screen right now; clicks below change it like the game would. */
         val visible = mutableSetOf<Images>()
         var menuAppearsOnClick = true
         var dialogAppearsOnClick = true
@@ -59,7 +58,6 @@ class TurnLimitRetreatTest {
         val searchRegion = Region(500, 0, 10, 10)
         val retryRegion = Region(600, 0, 10, 10)
 
-        // Party wipe screen
         val withdrawRegion = Region(700, 0, 10, 10)
         val wipeMatch = Match(Region(710, 10, 20, 20), 0.99)
         val wipeCloseClick = Location(5, 5)
@@ -156,8 +154,6 @@ class TurnLimitRetreatTest {
         }
     }
 
-    // effective turn rule
-
     @Test
     fun `limit of four retreats on turn four and not on turn three`() {
         val f = Fixture(turns = 4)
@@ -200,16 +196,12 @@ class TurnLimitRetreatTest {
         repeat(3) { state.nextTurn() }
         every { f.api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
         val battle = battle(f, state, gate)
-        // Game turn 4 minus one waiting turn is 3: the gate keeps handling it, no retreat.
         assertFalse(f.retreat.shouldRetreat(state.runTotalTurns + 1 - gate.waitingTurns))
-        // Game turn 5 minus one waiting turn is 4: retreat.
         repeat(1) { state.nextTurn() }
         battle.performBattle()
         assertEquals(5, state.runTotalTurns)
         assertTrue(f.retreat.pending)
     }
-
-    // not triggered
 
     @Test
     fun `not triggered when off, in the weekly route or on other servers`() {
@@ -231,8 +223,6 @@ class TurnLimitRetreatTest {
         verify(exactly = 0) { f.api.images[Images.TurnLimitRetreat, any()] }
         verify(exactly = 0) { f.api.images[Images.TurnLimitRetreatConfirm, any()] }
     }
-
-    // sequence
 
     @Test
     fun `full sequence taps menu, retreat, ok, close in order with the owner timings`() {
@@ -316,8 +306,6 @@ class TurnLimitRetreatTest {
         f.retreat.execute()
     }
 
-    // accounting
-
     @Test
     fun `a retreat leaves runs, the run limit and turn statistics unchanged`() {
         val f = Fixture()
@@ -330,19 +318,15 @@ class TurnLimitRetreatTest {
         assertEquals(-1, state.stage)
         assertEquals(0, state.runTotalTurns)
         assertEquals(0, state.maxTurnsPerRun)
-        // resetState after a retreat must not count a run or write progress either.
         battle.resetState()
         assertEquals(0, state.runs)
         val prefs = f.api.prefs
         verify(exactly = 0) { prefs.updateCompletedRuns(any()) }
     }
 
-    // streak and the main loop
-
     private fun entry(f: Fixture, state: BattleState, battle: Battle, questListBetween: Boolean = false): AutoBattle {
         every { f.api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
         every { battle.isIdle() } returns true
-        // The real loop shows the quest list again (menu()) before the next battle.
         if (questListBetween) every { battle.abandonRun() } answers { f.retreat.onQuestListSeen() }
         every { battle.performBattle() } answers { f.retreat.shouldRetreat(f.config.turnLimitRetreatTurns); Unit }
         every { f.api.prefs.selectedServerConfigPref.shouldLimitRuns } returns false
@@ -371,7 +355,6 @@ class TurnLimitRetreatTest {
         val f = Fixture(stopAfterStreak = false)
         val battle = mockk<Battle>(relaxed = true)
         val exit = assertFailsWith<AutoBattle.ExitException> { entry(f, BattleState(), battle).script() }
-        // No quest list is ever seen here, so the per-run guard ends it after two attempts.
         assertEquals(AutoBattle.ExitReason.TurnLimitRetreatFailed, exit.reason)
         assertEquals(2, exit.state.turnLimitRetreatCount)
     }
@@ -388,7 +371,7 @@ class TurnLimitRetreatTest {
         f.retreat.onRunCleared()
         f.retreat.onQuestListSeen()
         f.retreat.execute(); f.retreat.execute()
-        f.retreat.checkStreak() // two only: no stop
+        f.retreat.checkStreak()
         f.retreat.onQuestListSeen()
         f.retreat.execute()
         assertFailsWith<AutoBattle.BattleExitException> { f.retreat.checkStreak() }
@@ -442,8 +425,6 @@ class TurnLimitRetreatTest {
         repeat(3) { f.retreat.onQuestListSeen(); f.retreat.execute(); f.retreat.checkStreak() }
         assertEquals(3, f.retreat.streak)
     }
-
-    // retreat and restart: party wipe
 
     private val wipeTrace = listOf("wipe-withdraw", "wait:500ms", "ok", "wait:1s", "wipe-close")
 
@@ -536,7 +517,6 @@ class TurnLimitRetreatTest {
         val f = Fixture(stopAfterStreak = true)
         f.withdraw.withdraw(); f.withdraw.withdraw()
         assertEquals(2, f.retreat.streak)
-        // Resetting after a wipe goes through abandonRun, which leaves the streak alone.
         val state = BattleState()
         val battle = battle(f, state, CommandStartGate(f.config))
         state.nextStage()

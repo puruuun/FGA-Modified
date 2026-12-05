@@ -30,7 +30,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Hardening follow-ups of #357 (permission wish, half-set-up switch) and #364 (probe cancelled on switch-off). */
+// #357, #364
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class ChaldeaSyncHardeningTest {
@@ -61,7 +61,7 @@ class ChaldeaSyncHardeningTest {
         return false
     }
 
-    // ---- #357.2 ----
+    // #357
 
     @Test
     fun applyOffClearsThePermissionWishEvenWhenTheSwitchWasNeverOn() {
@@ -84,7 +84,7 @@ class ChaldeaSyncHardeningTest {
         assertFalse(ChaldeaSyncManager.permissionRequester.shouldRequest(ShizukuState.NeedsPermission))
     }
 
-    // ---- #357.3 ----
+    // #357
 
     @Test
     fun aFailureWhileSwitchingOnLeavesTheSyncOffWithAStatusAndALaterToggleWorks() {
@@ -105,13 +105,12 @@ class ChaldeaSyncHardeningTest {
         assertNotNull(ChaldeaSyncManager.hooks)
     }
 
-    // ---- #364.1 ----
+    // #364
 
     @Test
     fun switchingOffWhileTheInteractiveProbeWaitsDestroysTheWaitingProcess() {
         val started = CountDownLatch(1)
         val destroyed = CountDownLatch(1)
-        // Like ProcessRootShell: blocks interruptibly until its timeout and destroys the process on every way out.
         ChaldeaSyncManager.probeShell = RootShell { _, _, _ ->
             started.countDown()
             try {
@@ -121,7 +120,6 @@ class ChaldeaSyncHardeningTest {
                 destroyed.countDown()
             }
         }
-        // The default runner is the one that uses probeShell.
         ChaldeaSyncManager.probeRunner = { kind ->
             val out = ChaldeaSyncManager.probeShell.run(listOf("su", "-c", "id"), "", ChaldeaSyncManager.probeTimeoutSeconds(kind))
             if (out.timedOut) RootState.Unavailable else RootState.Granted

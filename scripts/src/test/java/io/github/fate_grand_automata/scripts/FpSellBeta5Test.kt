@@ -13,9 +13,7 @@ class FpSellBeta5Test {
             assertTrue(distance <= rows.last() - rows.first(), "$rows -> $distance")
             assertTrue(distance <= pitch * (count - 1))
             assertTrue(distance in 1..560)
-            // The previous last row must reappear at or below the first evaluated Y, not in gridTop.
             assertTrue(rows.last() - distance >= rows.first())
-            // Every row that passes above the viewport on this move was already evaluated.
             assertTrue(rows.filter { it - distance < rows.first() }.all { it in rows.dropLast(1) })
         }
         assertEquals(284, FpSellPolicy.swipeDistance(listOf(400)))

@@ -55,11 +55,9 @@ class DashboardRound7UiTest {
                 }
             }
         }
-        // While loading is true, the progress indicator is shown and "no stored data" is absent.
         compose.onNodeWithTag("dashboard-loading").assertIsDisplayed()
         compose.onNodeWithText(noDataText).assertDoesNotExist()
 
-        // Once data arrives and loading finishes, the dashboard sections render without flashing "no stored data".
         compose.runOnIdle {
             currentData.value = fixture.data
             loading.value = false
@@ -68,7 +66,6 @@ class DashboardRound7UiTest {
         compose.onNodeWithText(noDataText).assertDoesNotExist()
         compose.onNodeWithTag("dashboard-overview").assertExists()
 
-        // An account that genuinely has no stored data shows "no stored data" after loading finishes.
         compose.runOnIdle {
             currentData.value = null
             loading.value = false
@@ -108,7 +105,6 @@ class DashboardRound7UiTest {
             }
             compose.onNodeWithText(noDataText).assertDoesNotExist()
 
-            // Switch to an account id with no stored data: shows "no stored data" once its load finishes.
             compose.runOnIdle { shownId.value = "missing-account" }
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithText(noDataText).fetchSemanticsNodes().isNotEmpty()

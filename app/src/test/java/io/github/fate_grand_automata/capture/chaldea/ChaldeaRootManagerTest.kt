@@ -97,8 +97,6 @@ class ChaldeaRootManagerTest {
         assertTrue(waitFor { ChaldeaSyncManager.isOn }, "apply(true) never ran")
     }
 
-    // ---- F1: cancelled syncNow and throwing probeRunner ----
-
     @Test
     fun cancellingSyncNowDuringSlowProbeFinishesTicketAndAllowsNextProbe() = runBlocking {
         val started = CountDownLatch(1)
@@ -130,7 +128,6 @@ class ChaldeaRootManagerTest {
             )
             assertEquals(RootState.Unavailable, ChaldeaSyncManager.access.value.root)
 
-            // A new probe can start right after.
             ChaldeaSyncManager.syncNow(null)
             assertEquals(2, calls.get())
             assertFalse(ChaldeaSyncManager.isProbeBusy)
@@ -202,17 +199,15 @@ class ChaldeaRootManagerTest {
         assertTrue(prefs.chaldeaSyncRootGranted.get(), "silent failure keeps stored flag")
     }
 
-    // ---- F3: ProbeKind and timeouts ----
-
     @Test
     fun managerPassesInteractiveForSwitchOnAndSyncNowAndSilentForStartAndReprobe() = runBlocking {
         val kinds = CopyOnWriteArrayList<ProbeKind>()
         val probeResults = ArrayDeque(
             listOf(
-                RootState.Unavailable, // 1. start (Silent)
-                RootState.Unavailable, // 2. switch-on (Interactive)
-                RootState.Granted,     // 3. sync-now (Interactive)
-                RootState.Granted,     // 4. re-probe after bind failure (Silent)
+                RootState.Unavailable,
+                RootState.Unavailable,
+                RootState.Granted,
+                RootState.Granted,
             ),
         )
         ChaldeaSyncManager.probeRunner = { kind ->
@@ -221,19 +216,15 @@ class ChaldeaRootManagerTest {
         }
         ChaldeaSyncManager.rootOpener = { null }
 
-        // 1. Process start with switch already on and stored root flag true -> Silent
         initWithSyncOn(rootGrantedBefore = true)
         assertTrue(waitFor { kinds.size == 1 && !ChaldeaSyncManager.isProbeBusy })
 
-        // 2. Switch-on path -> Interactive
         ChaldeaSyncManager.onUserTurnedOn()
         assertTrue(waitFor { kinds.size == 2 && !ChaldeaSyncManager.isProbeBusy })
 
-        // 3. Sync-now path -> Interactive (grants root)
         ChaldeaSyncManager.syncNow(null)
         assertEquals(RootState.Granted, ChaldeaSyncManager.access.value.root)
 
-        // 4. Root bind failure then next scheduler round -> Silent re-probe
         assertNull(ChaldeaSyncManager.env().openSession())
         assertEquals(RootState.Unchecked, ChaldeaSyncManager.access.value.root)
         ChaldeaSyncManager.env().access()
@@ -254,16 +245,12 @@ class ChaldeaRootManagerTest {
             RootShellOutput(1, emptyList())
         }
 
-        // Silent at start
         initWithSyncOn(rootGrantedBefore = true)
         assertTrue(waitFor { timeouts.size == 1 && !ChaldeaSyncManager.isProbeBusy })
 
-        // Interactive via syncNow
         ChaldeaSyncManager.syncNow(null)
         assertEquals(listOf(5L, 30L), timeouts.toList())
     }
-
-    // ---- F7 & F2: mode choice in env().openSession() and root bind failure/success handling ----
 
     @Test
     fun openSessionChoosesRootOverShizukuWhenRootIsGranted() = runBlocking {
@@ -338,25 +325,20 @@ class ChaldeaRootManagerTest {
         assertEquals(RootState.Granted, ChaldeaSyncManager.access.value.root)
         assertEquals(ChaldeaAccessMode.Root, ChaldeaSyncManager.access.value.mode)
 
-        // 1st bind failure -> RootState.Unchecked published, falls back to Shizuku mode immediately.
         assertNull(ChaldeaSyncManager.env().openSession())
         assertEquals(RootState.Unchecked, ChaldeaSyncManager.access.value.root)
         assertEquals(ChaldeaAccessMode.Shizuku, ChaldeaSyncManager.access.value.mode)
 
-        // Next round triggers a silent re-probe, restoring RootState.Granted.
         ChaldeaSyncManager.env().access()
         assertTrue(waitFor { !ChaldeaSyncManager.isProbeBusy && ChaldeaSyncManager.access.value.root == RootState.Granted })
 
-        // A successful root session resets the consecutive failure counter.
         failBind = false
         assertSame(rootSession, ChaldeaSyncManager.env().openSession())
 
-        // So the next bind failure is failure #1 again (Unchecked, not capped at Unavailable).
         failBind = true
         assertNull(ChaldeaSyncManager.env().openSession())
         assertEquals(RootState.Unchecked, ChaldeaSyncManager.access.value.root)
 
-        // Re-probe grants again, then a 2nd consecutive failure caps root at Unavailable.
         ChaldeaSyncManager.env().access()
         assertTrue(waitFor { !ChaldeaSyncManager.isProbeBusy && ChaldeaSyncManager.access.value.root == RootState.Granted })
         assertNull(ChaldeaSyncManager.env().openSession())

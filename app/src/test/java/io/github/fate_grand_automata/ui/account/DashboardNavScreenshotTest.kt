@@ -15,7 +15,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** An account that has every section: servants, items, formations with Grand seats, collection and the present box. */
 internal fun allSectionsData(case: FormationCase): DashboardData = case.fixture.data.copy(
     formations = case.data.formations,
     equips = listOf(DashboardEquip(1, 10, true)),
@@ -29,10 +28,7 @@ internal fun allSectionsData(case: FormationCase): DashboardData = case.fixture.
     ),
 )
 
-/**
- * Before and after shots of the dashboard (#594) use the same source: it only touches the public content composable and
- * test tags, so it also runs on the pre-navigation layout, where the tab-row shot is simply the same page.
- */
+// #594
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])

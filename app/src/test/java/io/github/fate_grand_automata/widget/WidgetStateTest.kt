@@ -13,7 +13,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
-/** The service widget observes this state inside Glance, whose unit tree stays at its first snapshot. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class WidgetStateTest {

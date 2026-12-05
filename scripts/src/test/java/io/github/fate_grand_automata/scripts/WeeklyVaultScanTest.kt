@@ -13,7 +13,6 @@ class WeeklyVaultScanTest {
     private val down = ListSearchDirection.Down
     private val up = ListSearchDirection.Up
     private var serial = 0
-    /** Every call is a different picture unless [same] is given: a list that moved. */
     private fun sig(same: Int? = null): ListSignature {
         val id = same ?: serial++
         val random = Random(id)
@@ -52,7 +51,6 @@ class WeeklyVaultScanTest {
         val result = scan(frames)
         assertNull(result.match)
         assertEquals(WeeklyListScan.EndReason.UnmovedList, result.end)
-        // Scrolls 1-5 moved, 6 shows the resting picture (moved), 7 and 8 equal the one before it.
         assertEquals(8, result.downScrolls)
     }
 
@@ -84,7 +82,6 @@ class WeeklyVaultScanTest {
 
     @Test fun `a first frame that is not at the top goes up first and accepts nothing seen on the way`() {
         val directions = mutableListOf<ListSearchDirection>()
-        // The first frame shows a lower vault panel, the frame above it the top of the list, the next frame down Beginner.
         val frames = listOf(frame(match = "Advanced"), frame(top = true), frame(match = "Beginner"))
         val result = scan(frames, directions)
         assertEquals("Beginner", result.match)
@@ -131,8 +128,6 @@ class WeeklyVaultScanTest {
         assertEquals(28, scrolls)
     }
 
-    // ---- the pick -------------------------------------------------------------------------------------------------
-
     private fun panel(y: Int, yellow: Boolean = true) =
         VaultPanel(WeeklyVaultAnchor(Location(2194, y)), VaultColor(if (yellow) 43.5 else 6.0, 0.9), null, emptyList(), null, yellow)
 
@@ -146,12 +141,7 @@ class WeeklyVaultScanTest {
         assertEquals(beginner.anchor, WeeklyVaultPolicy.topmostAccepted(listOf(panel(100, yellow = false).copy(accepted = false)) + five)!!.anchor)
     }
 
-    /**
-     * Item 2 of the 2026-12-04 plan: scanning down from the top of a long list with scroll step s, the first frame that holds an
-     * accepted yellow panel holds Beginner. Geometry: 1440p, pitch 374 (map.log of the 2026-12-04 KR probe; the 2560x1080 screen is 3413x1440 at 1440p), the anchors the
-     * reader keeps are the ones whose template lies in the list area (y 200..1340, template 24 px) and whose title bar,
-     * colour sample and AP fit the screen ([WeeklyVaultAnchor.fits]). Measured step: about 590 px for the 640 px swipe.
-     */
+    // docs/qa/weekly-vault-scan.md
     private fun firstAcceptedIndex(step: Int, y0: Int, events: Int): Int? {
         val screen = Region(0, 0, 3413, 1440)
         val pitch = 374
@@ -164,7 +154,6 @@ class WeeklyVaultScanTest {
                 val y = y0 + pitch * k - offset
                 y >= 200 && y + 24 <= 1340 && WeeklyVaultAnchor(Location(2194, y)).fits(screen)
             }
-            // Event panels are never accepted; the five vault panels are.
             val accepted = visible.filter { it >= beginner }
             if (accepted.isNotEmpty()) return accepted.first()
             if (offset >= maxOffset) return null
@@ -177,18 +166,15 @@ class WeeklyVaultScanTest {
             val first = firstAcceptedIndex(step, y0, events)
             assertEquals(events, first, "events=$events y0=$y0 step=$step")
         }
-        // The route's real step is 640 nominal, 590 measured, far inside the window; 1200 is outside it and can skip.
+        // docs/qa/weekly-vault-scan.md
         assertTrue((200..573 step 7).any { y0 -> (1200..1400 step 10).any { firstAcceptedIndex(it, y0, 40) != 40 } })
     }
-
-    // ---- unmoved list on real frames ------------------------------------------------------------------------------
 
     private fun listFrame(name: String): Array<ByteArray> {
         nu.pattern.OpenCV.loadLocally()
         val mat = org.opencv.imgcodecs.Imgcodecs.imread(File(RepoFiles.referenceImage("Kr/weekly-vault/$name.webp").path).absolutePath,
             org.opencv.imgcodecs.Imgcodecs.IMREAD_GRAYSCALE)
         check(!mat.empty())
-        // 720p panel column: the production listMotionArea (-1290..-120 px of 1440p from the right edge) halved.
         val rows = 100 until 670
         return Array(rows.count()) { r -> ByteArray(585) { c -> mat.get(rows.first + r, mat.cols() - 645 + c)[0].toInt().toByte() } }
     }

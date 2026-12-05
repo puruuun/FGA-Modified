@@ -106,7 +106,6 @@ class RootRedirectScriptsTest {
             ipv6 = false,
         )
         assertTrue(script.contains("IPT=/system/bin/iptables"))
-        // H6: no IPv6 rule is added, but an IPv6 jump and chain left by an earlier apply are removed.
         assertFalse(script.contains("\"\$IP6T\" -w 3 -t nat -A FGA_CAP_10999"))
         assertFalse(script.contains("\"\$IP6T\" -w 3 -t nat -N FGA_CAP_10999"))
         assertFalse(script.contains("::1/128"))
@@ -364,7 +363,6 @@ class RootRedirectScriptsTest {
             return process.exitValue()
         }
 
-        // IPv4-mapped row only in /proc/net/tcp6 -> pass
         assertEquals(
             0,
             runCheck(
@@ -375,7 +373,6 @@ class RootRedirectScriptsTest {
             "IPv4-mapped listener in tcp6 should pass",
         )
 
-        // Plain IPv4 row in /proc/net/tcp -> pass
         assertEquals(
             0,
             runCheck(
@@ -386,7 +383,6 @@ class RootRedirectScriptsTest {
             "Plain IPv4 listener in tcp should pass",
         )
 
-        // Wrong UID (both distinct and prefix-matching UID) -> fail
         assertEquals(
             1,
             runCheck(
@@ -397,7 +393,6 @@ class RootRedirectScriptsTest {
             "Wrong UID should fail",
         )
 
-        // Wrong port -> fail
         assertEquals(
             1,
             runCheck(
@@ -408,7 +403,6 @@ class RootRedirectScriptsTest {
             "Wrong port should fail",
         )
 
-        // State 01 (ESTABLISHED) instead of 0A (LISTEN) -> fail
         assertEquals(
             1,
             runCheck(
@@ -419,7 +413,6 @@ class RootRedirectScriptsTest {
             "Non-LISTEN state 01 should fail",
         )
 
-        // ipv6 = true with ::1 row missing -> fail
         assertEquals(
             1,
             runCheck(
@@ -430,7 +423,6 @@ class RootRedirectScriptsTest {
             "ipv6=true without ::1 listener should fail",
         )
 
-        // ipv6 = true with IPv4-mapped and ::1 rows in tcp6 -> pass
         assertEquals(
             0,
             runCheck(
@@ -443,7 +435,6 @@ class RootRedirectScriptsTest {
             "ipv6=true with IPv4-mapped and ::1 listeners in tcp6 should pass",
         )
 
-        // ipv6 = true with plain IPv4 in tcp and ::1 in tcp6 -> pass
         assertEquals(
             0,
             runCheck(
@@ -454,7 +445,6 @@ class RootRedirectScriptsTest {
             "ipv6=true with plain IPv4 in tcp and ::1 in tcp6 should pass",
         )
 
-        // ipv6 = true with only ::1 in tcp6 (no IPv4 or IPv4-mapped listener) -> fail
         assertEquals(
             1,
             runCheck(
@@ -546,7 +536,6 @@ class RootRedirectScriptsTest {
         val proc = File(dir, "proc/777").apply { mkdirs() }
         File(proc, "cmdline").writeBytes("sh\u0000/data/local/tmp/fga_cap_watchdog_10256.sh\u0000".toByteArray())
         val pidFile = File(dir, "own.pid").apply { writeText("777\n") }
-        // kill -9 is replaced by a marker so that nothing real is signalled.
         val script = RootRedirectScripts.killWatchdog(1025)
             .replace("/data/local/tmp/fga_cap_watchdog_1025.pid", pidFile.posix())
             .replace("/dev/fga_cap_watchdog_1025.pid", File(dir, "none.pid").posix())
@@ -589,7 +578,6 @@ class RootRedirectScriptsTest {
         assertEquals(0, ok.first, ok.second)
         assertTrue(ok.second.contains("FGA_APPLY_OK"))
 
-        // Chain and jump exist, but the REDIRECT is for another port or gone.
         fake.v4 = listOf("-N $own", "-A OUTPUT -j $own", "$redirect 9001")
         val otherPort = run(8899, false) ?: return
         assertEquals(1, otherPort.first, otherPort.second)
@@ -676,7 +664,6 @@ class RootRedirectScriptsTest {
                 val state = listOf("-N $chain", "-A OUTPUT -j $chain", "-A $chain -j REDIRECT --to-ports 8899")
                 fake.v4 = state
                 fake.v6 = state
-                // No PID file, or a PID file whose process is gone.
                 if (deadPid) fake.pidFile(base).writeText("31337\n")
                 val res = fake.runGuard(1025, ipv6 = true) ?: return
                 assertEquals(0, res.first, "$chain: ${res.second}")
@@ -692,14 +679,12 @@ class RootRedirectScriptsTest {
     fun guardDoesNotTakeAWatchdogOfAnotherUidThatSharesADigitPrefix() {
         val fake = FakeNat()
         fake.v4 = listOf("-N FGA_CAP_10256", "-A OUTPUT -j FGA_CAP_10256")
-        // The PID file of chain 10256 points at a live process that runs the watchdog of uid 1025 only.
         fake.pidFile("fga_cap_watchdog_10256").writeText("4242\n")
         fake.process(4242, "/data/local/tmp/fga_cap_watchdog_1025.sh")
         val res = fake.runGuard(1025, ipv6 = false) ?: return
         assertEquals(0, res.first, res.second)
         assertEquals(emptyList(), fake.v4)
 
-        // The other way round: the chain of uid 1025 is foreign, and only the watchdog of 10256 is running.
         val reverse = FakeNat()
         reverse.v4 = listOf("-N FGA_CAP_1025", "-A OUTPUT -j FGA_CAP_1025")
         reverse.pidFile("fga_cap_watchdog_1025").writeText("4242\n")
@@ -721,7 +706,6 @@ class RootRedirectScriptsTest {
         assertEquals(own, fake.v4)
         assertEquals(own, fake.v6)
 
-        // Same with no watchdog: the guard does not clean up this app's own leftovers, apply does.
         fake.pidFile("fga_cap_watchdog_1025").delete()
         val res2 = fake.runGuard(1025, ipv6 = true) ?: return
         assertEquals(0, res2.first, res2.second)
@@ -759,7 +743,6 @@ class RootRedirectScriptsTest {
         return process.exitValue() to output
     }
 
-    /** A fake `iptables`/`ip6tables` over two state files, plus the PID files and a fake `/proc` of the guard. */
     private inner class FakeNat {
         private val root = tempFolder.newFolder()
         private val bin = File(root, "bin").apply { mkdirs() }
@@ -794,7 +777,6 @@ class RootRedirectScriptsTest {
                 exit 1
             """.trimIndent() + "\n"
             File(bin, "sleep").apply {
-                // The guard's second look waits here; a test can change the nat state or the watchdogs meanwhile.
                 writeText("#!/bin/sh\n[ -f \"${'$'}FAKE_DIR/on_sleep\" ] && sh \"${'$'}FAKE_DIR/on_sleep\"\nexit 0\n")
                 setExecutable(true)
             }
@@ -883,7 +865,6 @@ class RootRedirectScriptsTest {
             assertTrue(r.second.contains("FGA_FAIL_STEP=2"), r.second)
             assertFalse(r.second.contains(RootRedirectScripts.MARKER_GUARD_OK), r.second)
         }
-        // IPv6 is not asked about when it will not be used, so a missing IPv6 nat table cannot fail the start.
         for (res in listOf(v6.runGuard(1025, ipv6 = false), v6.runDetect(1025, ipv6 = false))) {
             val r = res ?: return
             assertEquals(0, r.first, r.second)
@@ -914,7 +895,6 @@ class RootRedirectScriptsTest {
         val fake = FakeNat()
         val state = listOf("-N FGA_CAP_10256", "-A OUTPUT -j FGA_CAP_10256")
         fake.v4 = state
-        // The other app was just starting: its rules were in place, its watchdog was not yet.
         fake.onSleep(fake.liveWatchdogScript("fga_cap_watchdog_10256", pid = 4242))
         val res = fake.runGuard(1025, ipv6 = false) ?: return
         assertEquals(1, res.first, res.second)
@@ -944,7 +924,6 @@ class RootRedirectScriptsTest {
         val fake = FakeNat()
         val stale = listOf("-N FGA_CAP_10256", "-A OUTPUT -j FGA_CAP_10256")
         fake.v4 = stale
-        // The first chain stays stale; a second chain starts during the wait with its watchdog already live.
         val appended = listOf("-N FGA_CAP_777", "-A OUTPUT -j FGA_CAP_777")
         fake.onSleep(
             appended.joinToString("") { "echo '$it' >> '${fake.v4File().posix()}'\n" } +

@@ -45,7 +45,6 @@ class CaptureAutoStartTest {
             throw OutOfMemoryError("forced synthetic OOM in start step")
         }
 
-        // Must not throw
         CaptureAutoStart.onScriptStart(context, prefs, GameServer.Kr, battle = true)
 
         assertFalse(CaptureTracker.starting)

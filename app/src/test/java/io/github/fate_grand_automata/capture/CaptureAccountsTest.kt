@@ -7,7 +7,6 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.*
 
-/** Handwritten fixtures; no captures or real ids. Exercises the actual filesystem and reducer. */
 class CaptureAccountsTest {
     @Test fun krFriendPointSummonMergesNewServantAndCeRowsAndKeepsExistingCards() {
         val store = store()
@@ -61,7 +60,7 @@ class CaptureAccountsTest {
         assertEquals(2, fruit(store, "7001"))
         assertEquals(5, fruit(store, "7002"))
         store.apply(kr("item/use"), item(7002, 5), 40)
-        assertEquals("7001", store.currentId) // An unchanged response does not count as play.
+        assertEquals("7001", store.currentId)
         store.apply(kr("login/top"), login(7002), 50)
         assertEquals("7002", store.currentId)
         store.save()
@@ -102,7 +101,7 @@ class CaptureAccountsTest {
         assertEquals("7001", File(directory, "accounts/current").readText())
         migrated.apply(kr("item/use"), item(7001, 3), 20)
         migrated.save()
-        file.writeText(legacy.toJson()) // Retry after a crash before removing the source.
+        file.writeText(legacy.toJson())
         assertEquals(3, fruit(store(), "7001"))
         assertFalse(file.exists())
         assertEquals(3, fruit(store(), "7001"))
@@ -206,7 +205,6 @@ class CaptureAccountsTest {
         val store = store()
         store.apply(jp("login/top"), login(7002, "JP Master"), 10)
         val jpBefore = store.stateOf("7002")
-        // Pre-login KR responses have no own-account id; they must not relabel or mutate the JP account.
         assertNull(store.apply(kr("gamedata/top"), idLessItem(99), 15))
         assertNull(store.apply(kr("item/use"), idLessItem(1), 16))
         assertSame(jpBefore, store.stateOf("7002"))
@@ -221,7 +219,6 @@ class CaptureAccountsTest {
         assertEquals(5, byId.getValue("7002").summary.goldenApples)
         assertEquals(5, byId.getValue("7001").summary.goldenApples)
 
-        // Reverse order: KR login first, then JP pre-login id-less responses, then JP login.
         val reverseDir = File(directory, "reverse")
         val reverse = CaptureAccounts().apply { load(reverseDir) }
         reverse.apply(kr("login/top"), login(7001, "KR Master"), 10)
@@ -246,14 +243,12 @@ class CaptureAccountsTest {
         store.apply(kr("login/top"), login(7001, "KR"), 10)
         store.apply(jp("login/top"), login(7002, "JP"), 20)
         assertEquals("7002", store.currentId)
-        // KR id-less response routes to KR's current account (7001), leaving JP (7002) untouched.
         assertNotNull(store.apply(kr("item/use"), idLessItem(2), 30))
         assertEquals(2, fruit(store, "7001"))
         assertEquals(5, fruit(store, "7002"))
         assertEquals("KR", store.serverOf("7001"))
         assertEquals("JP", store.serverOf("7002"))
         assertEquals("7001", store.currentId)
-        // JP id-less response routes to JP's current account (7002), leaving KR (7001) untouched.
         assertNotNull(store.apply(jp("item/use"), idLessItem(4), 40))
         assertEquals(2, fruit(store, "7001"))
         assertEquals(4, fruit(store, "7002"))
@@ -264,21 +259,17 @@ class CaptureAccountsTest {
         val first = store()
         first.apply(jp("login/top"), login(7002, "JP Master"), 10)
         first.save()
-        // Simulate an upgraded folder from the old bug: wrong label "KR", only the single `current` file exists.
         File(directory, "accounts/7002/account.json").writeText("""{"server":"KR"}""")
         File(directory, "accounts/current-JP").delete()
         File(directory, "accounts/current-KR").delete()
 
         val upgraded = store()
         assertEquals("7002", upgraded.currentId)
-        // Per-server markers start empty on upgrade and are not derived from the wrong stored label.
         assertNull(upgraded.currentId("KR"))
         assertNull(upgraded.currentId("JP"))
         assertEquals(5, fruit(upgraded, "7002"))
-        // An id-less KR response must be dropped rather than routed into 7002.
         assertNull(upgraded.apply(kr("item/use"), idLessItem(1), 15))
         assertEquals(5, fruit(upgraded, "7002"))
-        // An identified JP response corrects the label and sets the JP marker without deleting data.
         assertNotNull(upgraded.apply(jp("item/use"), item(7002, 4), 20))
         assertEquals("JP", upgraded.serverOf("7002"))
         assertEquals("7002", upgraded.currentId("JP"))
@@ -294,7 +285,6 @@ class CaptureAccountsTest {
         val store = store()
         store.apply(kr("login/top"), login(7002, "Mislabelled"), 10)
         assertEquals("7002", store.currentId("KR"))
-        // Identified response from JP host wins and clears 7002 from the KR marker.
         assertNotNull(store.apply(jp("item/use"), item(7002, 3), 20))
         assertEquals("JP", store.serverOf("7002"))
         assertEquals("7002", store.currentId("JP"))
@@ -326,7 +316,6 @@ class CaptureAccountsTest {
         assertEquals(100L, afterItem.lastUpdateTime)
         assertTrue(afterItem.revision > r1)
 
-        // An unchanged response in the same second leaves revision untouched.
         store.apply(kr("item/use"), item(7001, 3), 100)
         assertEquals(afterItem.revision, store.accounts(100).single().revision)
 

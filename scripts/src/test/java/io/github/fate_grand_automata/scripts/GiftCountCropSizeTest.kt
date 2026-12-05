@@ -7,11 +7,7 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.lib_automata.Location
 import kotlin.test.Test
 
-/**
- * The gift box count engine refuses a crop that is not the size listed in
- * native/fga-sensing/src/readers/gift_count/crop-size.txt (its Rust test reads the same file), so the region
- * [AutoGiftBox.countRegion] cuts must be that size of its server at 720p, wherever the check box matched.
- */
+// native/fga-sensing/src/readers/gift_count/crop-size.txt
 class GiftCountCropSizeTest {
     private fun table(): Map<String, List<Int>> = RepoFiles.giftCropSize.readLines()
         .filter { it.isNotBlank() && !it.startsWith("#") }

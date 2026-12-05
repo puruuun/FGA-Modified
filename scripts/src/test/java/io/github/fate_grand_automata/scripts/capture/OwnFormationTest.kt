@@ -3,7 +3,6 @@ package io.github.fate_grand_automata.scripts.capture
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
-/** Synthetic account states only. */
 class OwnFormationTest {
     private fun state(vararg tables: Pair<String, String>) = AccountState(
         tables.associate { (name, body) -> name to Json.parseToJsonElement(body).jsonArray },
@@ -30,7 +29,6 @@ class OwnFormationTest {
         assertEquals(listOf(1, 2), result.main.map { it.index })
         assertEquals(listOf(201L), result.event.map { it.deckId })
         assertEquals(1, result.event.single().index)
-        // Slots follow the class order, not the table order.
         assertEquals(listOf(1, 2), result.main[1].slots.map { it.classId })
         assertEquals(501L, result.main[0].slots.single().svtId)
         assertTrue(result.grand.isEmpty())

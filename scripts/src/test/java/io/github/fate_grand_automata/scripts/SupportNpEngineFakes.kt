@@ -8,11 +8,6 @@ import io.github.lib_automata.Pattern
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 
-/**
- * Answers in the shapes `RustSupportScoreEngine.readNpLevel` gives: a level with its `Lv.N` text, a refusal of the
- * reader with a reason (blank and crop size with no text), an engine error with a detail, and `Unavailable` after a
- * failed load, a close or an engine error.
- */
 object NpAnswers {
     fun level(level: Int) = EngineNpLevel(
         field = EngineNpField.Level(level),
@@ -34,7 +29,6 @@ object NpAnswers {
 
     fun engineError(detail: String = "panic: boom") = EngineNpLevel.unknown(EngineNpUnknownReason.EngineError, detail)
 
-    /** What the Rust reader can refuse with, each with a text it can come with. */
     private val REFUSAL_TEXT = mapOf(
         EngineNpUnknownReason.Blank to "",
         EngineNpUnknownReason.LowConfidence to "Lv.5",
@@ -46,10 +40,6 @@ object NpAnswers {
     val REFUSALS = REFUSAL_TEXT.keys.map { refused(it) }
 }
 
-/**
- * An NP level engine a test scripts: [answers] in order, then [otherwise] for every further read. As the real engine,
- * an engine error ends it for the run: from then on it is unavailable with the reason `RustSupportScoreEngine` gives.
- */
 class FakeNpEngine(
     answers: List<EngineNpLevel> = emptyList(),
     var why: String? = null,

@@ -70,7 +70,7 @@ class SupportImageLookupTest {
         val result = SupportImageCatalog.merge(SupportCatalogKind.Servant, listOf(olga), listOf(unrelated), emptyList()).single()
         assertEquals("Ｕ－オルガマリー", result.name)
         assertTrue(SupportImageCatalog.search(listOf(result), "다른").isEmpty())
-        assertTrue(SupportImageCatalog.search(listOf(result), "u 올가").isEmpty()) // No machine-translated aliases.
+        assertTrue(SupportImageCatalog.search(listOf(result), "u 올가").isEmpty())
         assertEquals(result, SupportImageCatalog.search(listOf(result), "U オルガマリー").single())
     }
     @Test fun `same names with different classes remain separate choices`() {
@@ -179,7 +179,7 @@ class SupportImageLookupTest {
         }
         val lancer = lookup.search(SupportCatalogKind.Servant,"요정기사랜슬롯","ko").single()
         assertEquals(312,lancer.number)
-        assertEquals("요정기사 랜슬롯",lancer.name) // Aliases never rename the folder to the search text.
+        assertEquals("요정기사 랜슬롯",lancer.name)
     }
     @Test fun `number and CE lookups never request the extra servant name tables`() = runBlocking {
         val source = Source();source.catalogs["JP"] = listOf(jp)
@@ -235,7 +235,6 @@ class SupportImageLookupTest {
         val lookup = SupportImageLookup(source)
         assertEquals(tamamo, lookup.search(SupportCatalogKind.Servant, "카구야", "ja").single().id)
         assertEquals(tamamo, lookup.search(SupportCatalogKind.Servant, "미실장별명", "ja").single().id)
-        // With KR unknown, both dictionary names and aliases apply to every entry.
         assertEquals(90, lookup.search(SupportCatalogKind.Servant, "사전전용", "ja").single().number)
         assertEquals(90, lookup.search(SupportCatalogKind.Servant, "지속별명", "ja").single().number)
     }

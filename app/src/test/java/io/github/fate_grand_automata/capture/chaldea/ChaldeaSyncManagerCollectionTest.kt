@@ -124,7 +124,6 @@ class ChaldeaSyncManagerCollectionTest {
         assertEquals(6, urls.size)
         assertTrue(threads.all { it !== mainThread })
 
-        // Toggling off and back on in the same process does not start a second background download.
         val beforeOff = ChaldeaSyncManager.applyCount
         prefsCore.chaldeaSyncEnabled.set(false)
         awaitUntil { ChaldeaSyncManager.applyCount > beforeOff && !ChaldeaSyncManager.isOn }
@@ -351,7 +350,6 @@ class ChaldeaSyncManagerCollectionTest {
         runBlocking { ChaldeaSyncManager.collectionJob?.join() }
         assertEquals(2, settingsCalls.get())
 
-        // Just before 1 hour: onAccountsSaved does not launch another collection download.
         nowMs += AtlasVersions.CHECK_INTERVAL_MS - 1
         val firstJob = ChaldeaSyncManager.collectionJob
         urls.clear()
@@ -359,7 +357,6 @@ class ChaldeaSyncManagerCollectionTest {
         assertTrue(ChaldeaSyncManager.collectionJob === firstJob)
         assertTrue(urls.isEmpty())
 
-        // At 1 hour, with updated JP hash and new collection number: runs again and calls notifySettingsChanged.
         nowMs += 1
         jpHash = "jp2"
         hasNewJpServant = true
@@ -467,7 +464,6 @@ class ChaldeaSyncManagerCollectionTest {
         runBlocking { ChaldeaSyncManager.collectionJob?.join() }
         assertEquals(2, settingsCalls.get())
 
-        // After 1 hour, JP hash changes, but returned lists have identical collection numbers -> no extra notifySettingsChanged.
         nowMs += AtlasVersions.CHECK_INTERVAL_MS
         jpHash = "jp2"
         ChaldeaSyncManager.onAccountsSaved(listOf("kr-1"))

@@ -887,7 +887,6 @@ class CardChainPriorityIntegrationTest {
             fourth.copy(type = CardTypeEnum.Unknown, affinity = CardAffinityEnum.Resist),
             fifth.copy(type = CardTypeEnum.Unknown, affinity = CardAffinityEnum.Normal, isStunned = true),
         )
-        // The fork's FaceCardPriority takes no servant priority as null and sorts by wave or turn entry.
         val priority = FaceCardPriority(CardPriorityPerWave.of("WB, WA, WA, B, A, Q, RB, RA, RQ"), null as ServantPriorityPerWave?)
         val ranked = priority.sort(cards, 0)
         assertThat(ranked.map { it.card }).containsExactly(

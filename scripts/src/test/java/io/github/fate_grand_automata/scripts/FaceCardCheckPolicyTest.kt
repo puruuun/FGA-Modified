@@ -60,7 +60,6 @@ class FaceCardCheckPolicyTest {
             every { it.chainPriority } returns ChainPriorityPerWave.default
         }
 
-        /** A strict battle config mock for the settings the policy reads. */
         fun config(
             commandStartMode: CommandStartMode = CommandStartMode.Basic,
             secondaryStartEnabled: Boolean = false,
@@ -166,7 +165,6 @@ class FaceCardCheckPolicyTest {
 
     @Test
     fun `brave chains on a servant style entry do not count`() {
-        // The only entry is Servant style, so the reason is the style, never the chains.
         val servantOnly = profile(
             entryCount = 1, styles = listOf(CardPriorityStyle.Servant), braveChains = listOf(BraveChainEnum.WithNP)
         )
@@ -174,7 +172,6 @@ class FaceCardCheckPolicyTest {
             FaceCardReasonKind.ServantStyle,
             FaceCardCheckPolicy.decide(input(primary = servantOnly)).reason?.kind
         )
-        // Entry 1 is Servant style with chains, entry 2 is Affinity with none: chains must not be reported.
         val mixed = profile(
             entryCount = 2,
             styles = listOf(CardPriorityStyle.Servant, CardPriorityStyle.Affinity),
@@ -222,7 +219,6 @@ class FaceCardCheckPolicyTest {
         val needy = profile(
             skillCommand = HAKUNO, styles = listOf(CardPriorityStyle.Servant), braveChains = listOf(BraveChainEnum.Avoid)
         )
-        // Secondary start disabled, or not in card-count mode: ignored.
         assertFalse(
             FaceCardCheckPolicy.decide(input(secondaryStartEnabled = false, secondary = needy)).enabled
         )
@@ -231,14 +227,12 @@ class FaceCardCheckPolicyTest {
                 input(commandStartMode = CommandStartMode.Basic, secondaryStartEnabled = true, secondary = needy)
             ).enabled
         )
-        // Card-count mode without the secondary start: only the card-count reason.
         assertEquals(
             FaceCardReasonKind.CardCountStart,
             FaceCardCheckPolicy.decide(
                 input(commandStartMode = CommandStartMode.CardCount, secondaryStartEnabled = false, secondary = needy)
             ).reason?.kind
         )
-        // Active: the secondary entry is the reason.
         assertReason(
             FaceCardReason(FaceCardReasonKind.ServantStyle, entry = 0, profile = 1),
             input(commandStartMode = CommandStartMode.CardCount, secondaryStartEnabled = true, secondary = needy)

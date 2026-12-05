@@ -41,7 +41,6 @@ class WidgetStartNavigationTest(private val initialRoute: Route) {
     private fun show() {
         compose.setContent {
             WidgetNavigationEffects(requests, onboarding, backStack) { running }
-            // The production start effect belongs only to the Home destination.
             if (backStack.lastOrNull() == Route.Home) {
                 WidgetStartEffect(requests, serviceStarted = { running }) { starts++ }
             }
@@ -59,7 +58,6 @@ class WidgetStartNavigationTest(private val initialRoute: Route) {
     }
 
     @Test fun coldLaunchReturnsHomeAndStartsOnce() {
-        // Same consumption as MainActivity.onCreate, before the navigation graph is composed.
         requests.consume(WidgetIntents.startService(context))
         show()
         assertStartedOnce()
@@ -68,7 +66,6 @@ class WidgetStartNavigationTest(private val initialRoute: Route) {
     @Test fun warmLaunchReturnsHomeAndStartsOnce() {
         show()
         assertEquals(initialRoute, backStack.last())
-        // singleTop delivers a fresh intent to the existing activity's onNewIntent.
         val info = context.packageManager.getActivityInfo(ComponentName(context, MainActivity::class.java), 0)
         assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, info.launchMode)
         compose.runOnIdle { requests.consume(WidgetIntents.startService(context)) }

@@ -81,7 +81,6 @@ class LogEntryTest {
         composeRule.runOnIdle {
             assertEquals("ko", AppCompatDelegate.getApplicationLocales().toLanguageTags())
             initializeApplicationLanguage()
-            // A fresh preference, as created after activity recreation, reads the applied locale.
             assertEquals("ko", LanguagePref().get())
         }
     }

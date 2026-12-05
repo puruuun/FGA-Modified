@@ -4,7 +4,6 @@ import io.github.fate_grand_automata.scripts.capture.AccountState
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
-/** Entirely synthetic data. */
 class ChaldeaSyncLogicTest {
     private fun state(vararg tables: Pair<String, String>) =
         AccountState(mapOf(*tables), "[]", null, 1L, 2L)
@@ -37,8 +36,6 @@ class ChaldeaSyncLogicTest {
     private fun out(r: ChaldeaEditResult) = Json.parseToJsonElement(ok(r).output).jsonObject
     private fun users(r: ChaldeaEditResult) = out(r)["users"]!!.jsonArray
 
-    // ---- patch builder ----
-
     @Test fun builderReadsAllFourFieldsAndTrimsFriendCode() {
         val p = ChaldeaPatch.from(fullState, ChaldeaServer.Kr)
         assertEquals("123,456", p.friendCode)
@@ -51,7 +48,7 @@ class ChaldeaSyncLogicTest {
 
     @Test fun userGameCurrenciesOverrideUserItemRows() {
         val items = ChaldeaPatch.from(fullState, ChaldeaServer.Kr).items!!
-        assertEquals(900L, items[1L]) // userItem said 1, userGame.qp wins
+        assertEquals(900L, items[1L])
         assertEquals(5L, items[2L])
         assertEquals(7L, items[3L])
         assertEquals(8L, items[18L])
@@ -61,7 +58,7 @@ class ChaldeaSyncLogicTest {
         val p = ChaldeaPatch.from(state("userGame" to game), ChaldeaServer.Jp)
         assertNull(p.mysticCodes)
         assertNull(p.classBoards)
-        assertNotNull(p.items) // currencies only
+        assertNotNull(p.items)
         val none = ChaldeaPatch.from(state("userEquip" to "[]"), ChaldeaServer.Jp)
         assertNull(none.items)
         assertNull(none.friendCode)
@@ -102,8 +99,6 @@ class ChaldeaSyncLogicTest {
         assertNull(ChaldeaPatch.fromJson("[]"))
     }
 
-    // ---- matcher ----
-
     private fun arr(s: String) = Json.parseToJsonElement(s).jsonArray
 
     @Test fun exactFriendCodeMatchWinsAndFirstOfSeveral() {
@@ -142,8 +137,6 @@ class ChaldeaSyncLogicTest {
     @Test fun noMatchAmongSeveralCreates() {
         assertEquals(ChaldeaUserMatcher.Match.Create, ChaldeaUserMatcher.match(arr("[${user("1")},${user("2")}]"), patch()))
     }
-
-    // ---- editor ----
 
     @Test fun mergeKeepsExistingItemsAndOverwritesPatched() {
         val text = file("[${user("123,456", items = """{"100":1,"999":5}""")}]")
@@ -272,28 +265,19 @@ class ChaldeaSyncLogicTest {
         assertEquals(ChaldeaEditResult.Refused(ChaldeaRefusal.UnexpectedShape), ChaldeaUserdataEditor.edit(text, patch(), false))
     }
 
-    // ---- verification ----
-
     @Test fun verifyAcceptsGoodOutputAndRejectsTampering() {
         val text = file("[${user("1")},${user("123,456", items = """{"7":7}""")}]")
         val root = Json.parseToJsonElement(text).jsonObject
         val good = ok(ChaldeaUserdataEditor.edit(text, patch(), false)).output
         val m = ChaldeaUserMatcher.Match.Existing(1, false)
         assertTrue(ChaldeaUserdataEditor.verify(root, good, patch(), m, 1))
-        // another user changed
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"id\":\"u-1\"", "\"id\":\"u-2\""), patch(), m, 1))
-        // curUserKey changed
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"curUserKey\":1", "\"curUserKey\":0"), patch(), m, 1))
-        // version changed
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"version\":4", "\"version\":5"), patch(), m, 1))
-        // patched value missing
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"100\":3", "\"100\":4"), patch(), m, 1))
-        // existing item deleted
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"7\":7,", ""), patch(), m, 1))
-        // user dropped, and unparseable output
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace(user("1"), ""), patch(), m, 1))
         assertFalse(ChaldeaUserdataEditor.verify(root, good.dropLast(3), patch(), m, 1))
-        // unrelated field of the target changed
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"name\":\"N\",\"region\":\"kr\",\"lastImportId\":\"123,456\"", "\"name\":\"M\",\"region\":\"kr\",\"lastImportId\":\"123,456\""), patch(), m, 1))
     }
 
@@ -304,8 +288,6 @@ class ChaldeaSyncLogicTest {
         assertTrue(ChaldeaUserdataEditor.verify(root, good, patch(), ChaldeaUserMatcher.Match.Create, 1))
         assertFalse(ChaldeaUserdataEditor.verify(root, text, patch(), ChaldeaUserMatcher.Match.Create, 1))
     }
-
-    // ---- base selection ----
 
     private fun bytes(s: String) = s.toByteArray()
     private val valid = file("[${user("1")}]")
@@ -337,7 +319,6 @@ class ChaldeaSyncLogicTest {
         val empty = ByteArray(0)
         val cut = bytes(valid.take(40))
 
-        // Main broken (cut, empty, invalid UTF-8) + .bak missing or invalid
         for (main in listOf(cut, empty, badUtf8)) {
             assertEquals(broken, ChaldeaUserdataEditor.selectBase(main, null))
             for (bak in listOf(cut, empty, badUtf8, wrongVersion)) {
@@ -345,7 +326,6 @@ class ChaldeaSyncLogicTest {
             }
         }
 
-        // Main missing + .bak invalid
         for (bak in listOf(cut, empty, badUtf8, wrongVersion)) {
             assertEquals(broken, ChaldeaUserdataEditor.selectBase(null, bak))
         }
@@ -362,8 +342,6 @@ class ChaldeaSyncLogicTest {
         assertEquals(ChaldeaBase.Refused(ChaldeaRefusal.TooLarge), ChaldeaUserdataEditor.selectBase(big, bytes(valid)))
         assertEquals(ChaldeaBase.Refused(ChaldeaRefusal.TooLarge), ChaldeaUserdataEditor.selectBase(bytes(valid), big))
     }
-
-    // ---- stage 2: coins, craft essences, command codes ----
 
     private val stage2Numbers = ChaldeaCollectionNumbers(
         equips = mapOf(9300010L to 11L, 9300020L to 22L, 9300030L to 33L),
@@ -384,9 +362,6 @@ class ChaldeaSyncLogicTest {
     @Test fun craftEssencesAggregateStatusAndMaxLvLimitCount() {
         val st = state(
             "userGame" to game,
-            // 100100 is a servant (not in equips, must be ignored, not counted as unmapped)
-            // 9300999 is an unknown CE (not in equips, skipped silently without counting as unmapped)
-            // 9300010 has 2 held copies; 9300020 has status 1 and no copy held; 9300030 has status 0 (skipped)
             "userSvtCollection" to """[
                 {"svtId":100100,"status":2},
                 {"svtId":9300999,"status":2},
@@ -486,7 +461,6 @@ class ChaldeaSyncLogicTest {
             ),
             p.commandCodes,
         )
-        // 99991 appears in both collection and held table; 99992 appears once -> 2 distinct ids
         assertEquals(2, p.unmapped)
     }
 
@@ -513,7 +487,6 @@ class ChaldeaSyncLogicTest {
         val emptyMapPatch = ChaldeaPatch.from(st, ChaldeaServer.Kr, ChaldeaCollectionNumbers.EMPTY)
         assertNull(emptyMapPatch.craftEssences)
         assertNull(emptyMapPatch.commandCodes)
-        // Only the 2 distinct command codes (80001, 80002) are counted; CE 9300010 is skipped silently.
         assertEquals(2, emptyMapPatch.unmapped)
 
         val missingTables = ChaldeaPatch.from(state("userGame" to game), ChaldeaServer.Kr, stage2Numbers)
@@ -583,13 +556,13 @@ class ChaldeaSyncLogicTest {
             classBoards = null,
             svtCoins = mapOf(10010001L to 12L, 20010001L to 40L),
             craftEssences = mapOf(
-                11L to ChaldeaPatch.CeStatus(2L, null, null), // existing, null lv/limitCount keeps 80/4 and fav
-                22L to ChaldeaPatch.CeStatus(1L, null, null), // new entry with nulls gets defaults 1/0
-                33L to ChaldeaPatch.CeStatus(2L, 65L, 3L),    // new entry with explicit values
+                11L to ChaldeaPatch.CeStatus(2L, null, null),
+                22L to ChaldeaPatch.CeStatus(1L, null, null),
+                33L to ChaldeaPatch.CeStatus(2L, 65L, 3L),
             ),
             commandCodes = mapOf(
-                1L to ChaldeaPatch.CcStatus(2L, 4L),          // existing keeps "note"
-                5L to ChaldeaPatch.CcStatus(1L, 0L),          // new
+                1L to ChaldeaPatch.CcStatus(2L, 4L),
+                5L to ChaldeaPatch.CcStatus(1L, 0L),
             ),
         )
         val res = ok(ChaldeaUserdataEditor.edit(file("[$existingUser]"), p, false))
@@ -637,7 +610,6 @@ class ChaldeaSyncLogicTest {
             ccs["9"],
         )
 
-        // Untouched fields remain unchanged
         assertEquals(Json.parseToJsonElement("""{"7":3}"""), u["itemsLeft"])
         assertEquals(Json.parseToJsonElement("[1]"), u["plans"])
         assertEquals(Json.parseToJsonElement("""{"100100":{"lv":90}}"""), u["servants"])
@@ -645,31 +617,26 @@ class ChaldeaSyncLogicTest {
 
     @Test fun editorRefusesUnexpectedShapeInStage2FieldsAndEntries() {
         val base = patch(items = null)
-        // svtCoins checks items shape
         val badItems = file("[${user("123,456", items = "[]")}]")
         assertEquals(
             ChaldeaEditResult.Refused(ChaldeaRefusal.UnexpectedShape),
             ChaldeaUserdataEditor.edit(badItems, base.copy(svtCoins = mapOf(10010001L to 1L)), false),
         )
-        // craftEssences target not object
         val badCes = file("[${user("123,456", extra = ""","craftEssences":[]""")}]")
         assertEquals(
             ChaldeaEditResult.Refused(ChaldeaRefusal.UnexpectedShape),
             ChaldeaUserdataEditor.edit(badCes, base.copy(craftEssences = mapOf(11L to ChaldeaPatch.CeStatus(1L, null, null))), false),
         )
-        // craftEssences entry not object
         val badCeEntry = file("[${user("123,456", extra = ""","craftEssences":{"11":123}""")}]")
         assertEquals(
             ChaldeaEditResult.Refused(ChaldeaRefusal.UnexpectedShape),
             ChaldeaUserdataEditor.edit(badCeEntry, base.copy(craftEssences = mapOf(11L to ChaldeaPatch.CeStatus(2L, 10L, 1L))), false),
         )
-        // cmdCodes target not object
         val badCcs = file("[${user("123,456", extra = ""","cmdCodes":"nope" """)}]")
         assertEquals(
             ChaldeaEditResult.Refused(ChaldeaRefusal.UnexpectedShape),
             ChaldeaUserdataEditor.edit(badCcs, base.copy(commandCodes = mapOf(1L to ChaldeaPatch.CcStatus(2L, 1L))), false),
         )
-        // cmdCodes entry not object
         val badCcEntry = file("[${user("123,456", extra = ""","cmdCodes":{"1":[]}""")}]")
         assertEquals(
             ChaldeaEditResult.Refused(ChaldeaRefusal.UnexpectedShape),
@@ -689,13 +656,9 @@ class ChaldeaSyncLogicTest {
         val good = ok(ChaldeaUserdataEditor.edit(text, p, false)).output
         val m = ChaldeaUserMatcher.Match.Existing(0, false)
         assertTrue(ChaldeaUserdataEditor.verify(root, good, p, m, 0))
-        // coin tampered
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"10010001\":9", "\"10010001\":8"), p, m, 0))
-        // CE status tampered
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"11\":{\"status\":2", "\"11\":{\"status\":1"), p, m, 0))
-        // existing CE lv kept from before (20) tampered
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"lv\":20", "\"lv\":21"), p, m, 0))
-        // command code count tampered
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"count\":3", "\"count\":2"), p, m, 0))
     }
 
@@ -724,25 +687,15 @@ class ChaldeaSyncLogicTest {
             assertFalse(ChaldeaUserdataEditor.verify(root, tampered, p, m, 1))
         }
 
-        // changed itemsLeft in target user
         reject(good.replace(""""itemsLeft":{"7":3}""", """"itemsLeft":{"7":4}"""))
-        // changed plans in target user
         reject(good.replace(""""plans":[1]""", """"plans":[2]"""))
-        // changed field in another (non-target) user
         reject(good.replace(""""5":5""", """"5":6"""))
-        // uncovered CE entry in craftEssences: changed value
         reject(good.replace(""""99":{"status":2,"lv":100,"limitCount":4}""", """"99":{"status":2,"lv":99,"limitCount":4}"""))
-        // uncovered CE entry in craftEssences: newly added entry
         reject(good.replace(""""99":{"status":2,"lv":100,"limitCount":4}""", """"99":{"status":2,"lv":100,"limitCount":4},"88":{"status":1,"lv":1,"limitCount":0}"""))
-        // unknown field (fav) of patched CE entry changed
         reject(good.replace(""""fav":true""", """"fav":false"""))
-        // unknown field (fav) of patched CE entry removed
         reject(good.replace(""","fav":true""", ""))
-        // uncovered cmdCodes entry changed
         reject(good.replace(""""9":{"status":2,"count":3}""", """"9":{"status":2,"count":4}"""))
-        // uncovered items key changed
         reject(good.replace(""""7":7""", """"7":8"""))
-        // top-level field (version) changed
         reject(good.replace(""""version":4""", """"version":5"""))
     }
 
@@ -770,8 +723,6 @@ class ChaldeaSyncLogicTest {
         assertNull(stage1.servants)
     }
 
-    // ---- stage 3: R3 CE alignment, R2/R4 servants & costumes, R5 editor, R6 size, R7 result ----
-
     @Test fun craftEssenceOwnedWithoutCopyUsesCollectionMaxWhileMetStaysNull() {
         val st = state(
             "userGame" to game,
@@ -785,11 +736,8 @@ class ChaldeaSyncLogicTest {
         val p = ChaldeaPatch.from(st, ChaldeaServer.Kr, stage2Numbers)
         assertEquals(
             mapOf(
-                // Owned (2), no held copy -> uses maxLv/maxLimitCount
                 11L to ChaldeaPatch.CeStatus(status = 2L, lv = 80L, limitCount = 4L),
-                // Met (1), no held copy -> keeps null even when collection has maxLv/maxLimitCount
                 22L to ChaldeaPatch.CeStatus(status = 1L, lv = null, limitCount = null),
-                // Held copy wins over collection max
                 33L to ChaldeaPatch.CeStatus(status = 2L, lv = 50L, limitCount = 2L),
             ),
             p.craftEssences,
@@ -809,7 +757,6 @@ class ChaldeaSyncLogicTest {
     )
 
     @Test fun servantsCopySelectionOrderStorageAndLockWithdrawnRules() {
-        // Order: lv desc -> skill sum desc -> createdAt asc -> id desc. Storage included.
         val st = state(
             "userGame" to game,
             "userSvtCollection" to """[
@@ -834,19 +781,14 @@ class ChaldeaSyncLogicTest {
         )
         val p = ChaldeaPatch.from(st, ChaldeaServer.Kr, stage3Numbers)
         val svts = p.servants!!
-        // 100100 (colNo 2): tie on lv=90, skillSum=15, createdAt=100 -> largest id=35 in storage (isLock=1 overrides status=0)
         assertEquals(5L, svts[2L]!!.npLv)
-        // 200100 (colNo 11): best copy id=40 has isLock=0 (overrides status bit 1) -> servant skipped even though id=41 is locked
         assertFalse(11L in svts)
-        // 300100 (colNo 20): best copy id=50 is withdrawn (status & 4 != 0) -> servant skipped even though id=51 is valid
         assertFalse(20L in svts)
-        // 800100 (colNo 1, Mash in storage): status bit 1 (no isLock field) -> locked, written; bondLimit = 5 + 3 clamped max(8,10)..16 = 10
         assertEquals(3L, svts[1L]!!.npLv)
         assertEquals(10L, svts[1L]!!.bondLimit)
     }
 
     @Test fun servantsFieldFormulasClampsFouAppendsGrandCmdCodesAndCmdCard() {
-        // Test Fou boundaries: adjustHp 0, 100, 150, 200, 300, 400 -> (0,0,0), (20,0,0), (20,25,0), (20,50,0), (20,50,10), (20,50,10)
         val expectedFou = listOf(
             0L to Triple(0L, 0L, 0L),
             100L to Triple(20L, 0L, 0L),
@@ -864,17 +806,15 @@ class ChaldeaSyncLogicTest {
                 "userSvtAppendPassiveSkillLv" to """[{"userSvtId":1,"appendPassiveSkillNums":[101,103],"appendPassiveSkillLvs":[11,6]},{"userSvtId":999,"appendPassiveSkillNums":[100],"appendPassiveSkillLvs":[10]}]""",
                 "userSvtGrand" to """[{"userSvtId":1}]""",
                 "userCommandCode" to """[{"id":10,"commandCodeId":80001},{"id":11,"commandCodeId":99999}]""",
-                // 3-element list: [10 (-> cc 1), -1 (-> null), 11 (unmapped -> null)], slots 3 & 4 missing -> null
                 "userSvtCommandCode" to """[{"svtId":100100,"userCommandCodeIds":[10,-1,11]}]""",
-                // 4-element commandCardParam: [0, 39, 500, 600] missing index 4 -> 0, >500 clamped 25
                 "userSvtCommandCard" to """[{"svtId":100100,"commandCardParam":[0,39,500,600]}]""",
             )
             val s = ChaldeaPatch.from(st, ChaldeaServer.Kr, stage3Numbers).servants!![2L]!!
             assertEquals(true, s.favorite)
             assertEquals(16L, s.bond)
-            assertEquals(16L, s.bondLimit) // 10+10 clamped to 16
-            assertEquals(4L, s.ascension) // 5 clamped to 4
-            assertEquals(0L, s.grail) // -2 clamped to 0
+            assertEquals(16L, s.bondLimit)
+            assertEquals(4L, s.ascension)
+            assertEquals(0L, s.grail)
             assertEquals(listOf(1L, 10L, 5L), s.skills)
             assertEquals(triple.first, s.fouHp3)
             assertEquals(triple.second, s.fouHp)
@@ -884,12 +824,11 @@ class ChaldeaSyncLogicTest {
             assertEquals(triple.third, s.fouAtk5)
             assertEquals(listOf(1L, 10L, 0L, 6L, 1L), s.appendSkills)
             assertEquals(true, s.grandSvt)
-            assertNull(s.costumes) // no gameData -> null
+            assertNull(s.costumes)
             assertEquals(listOf(1L, null, null, null, null), s.equipCmdCodes)
             assertEquals(listOf(0L, 1L, 25L, 25L, 0L), s.cmdCardStrengthen)
         }
 
-        // Mash bondLimit lower bound max(bond, 10), grandSvt false when table present without match, null when absent
         val mashState = state(
             "userGame" to game,
             "userSvtCollection" to """[{"svtId":800100,"status":2,"friendshipRank":12,"friendshipExceedCount":3},{"svtId":100100,"status":2,"friendshipRank":3,"friendshipExceedCount":0}]""",
@@ -897,14 +836,12 @@ class ChaldeaSyncLogicTest {
             "userSvtGrand" to """[{"userSvtId":999}]""",
         )
         val mashPatch = ChaldeaPatch.from(mashState, ChaldeaServer.Kr, stage3Numbers)
-        // Mash: 5 + 3 = 8, clamped max(bond=12, 10)..16 = 12
         assertEquals(12L, mashPatch.servants!![1L]!!.bondLimit)
         assertEquals(false, mashPatch.servants!![1L]!!.grandSvt)
-        assertNull(mashPatch.servants!![1L]!!.appendSkills) // both append tables absent -> null
+        assertNull(mashPatch.servants!![1L]!!.appendSkills)
     }
 
     @Test fun servantsCmdCodeAndCmdCardOnlyForSkippedServantAndNullConditions() {
-        // Unlocked servant copy skipped for growth, still gets equipCmdCodes & cmdCardStrengthen; unknown svtId skipped
         val st = state(
             "userGame" to game,
             "userSvtCollection" to """[{"svtId":100100,"status":2}]""",
@@ -922,7 +859,6 @@ class ChaldeaSyncLogicTest {
         assertEquals(listOf(10L, 0L, 0L, 0L, 0L), entry.cmdCardStrengthen)
         assertEquals(setOf(2L), p.servants!!.keys)
 
-        // Missing numbers.servants, missing userSvtCollection, or missing both card tables -> servants == null
         assertNull(ChaldeaPatch.from(st, ChaldeaServer.Kr, stage2Numbers).servants)
         assertNull(ChaldeaPatch.from(state("userGame" to game, "userSvt" to """[{"svtId":100100}]"""), ChaldeaServer.Kr, stage3Numbers).servants)
         assertNull(ChaldeaPatch.from(state("userGame" to game, "userSvtCollection" to """[{"svtId":100100}]"""), ChaldeaServer.Kr, stage3Numbers).servants)
@@ -936,7 +872,6 @@ class ChaldeaSyncLogicTest {
             "userSvtCommandCode" to """[{"svtId":100100,"userCommandCodeIds":[10,-1]},{"svtId":200100,"userCommandCodeIds":[10]}]""",
         )
 
-        // Case 1: numbers.commandCodes is empty even though userCommandCode table is present
         val withEmptyCcNumbers = ChaldeaPatch.from(
             AccountState(baseTables + ("userCommandCode" to """[{"id":10,"commandCodeId":80001}]"""), "[]", null, 1L, 2L),
             ChaldeaServer.Kr,
@@ -948,7 +883,6 @@ class ChaldeaSyncLogicTest {
         assertNull(svtsEmptyNum[2L]!!.equipCmdCodes)
         assertFalse(11L in svtsEmptyNum, "skipped servant with only command codes must not get an entry")
 
-        // Case 2: userCommandCode table is absent even though numbers.commandCodes is present
         val withoutUserCcTable = ChaldeaPatch.from(
             AccountState(baseTables, "[]", null, 1L, 2L),
             ChaldeaServer.Kr,
@@ -996,8 +930,6 @@ class ChaldeaSyncLogicTest {
             ),
             transforms = mapOf(505600L to 505700L, 100100L to 200100L),
         )
-        // Case 1: full mapping, unknown costumeId 888 dropped, transform partner 505700 (not in numbers.servants!) has collection row -> merged;
-        // partner 200100 for 100100 has NO collection row -> ignored without failing.
         val st = state(
             "userGame" to game,
             "userSvtCollection" to """[
@@ -1012,7 +944,6 @@ class ChaldeaSyncLogicTest {
         )
         val p = ChaldeaPatch.from(st, ChaldeaServer.Jp, stage3Numbers, gd)
         assertEquals(mapOf(505740L to 1L, 505630L to 1L), p.servants!![401L]!!.costumes)
-        // Serialized costumes contains both own and partner battleCharaIds (keys sorted by toJson())
         val pJson = Json.parseToJsonElement(p.toJson()).jsonObject
         assertEquals(
             JsonObject(mapOf("505630" to JsonPrimitive(1), "505740" to JsonPrimitive(1))),
@@ -1020,7 +951,6 @@ class ChaldeaSyncLogicTest {
         )
         assertEquals(mapOf(800140L to 1L), p.servants!![2L]!!.costumes)
 
-        // Verify in-memory map insertion order places transform partner costumes before own
         val sameBcGd = ChaldeaGameData(
             version = "v2",
             costumes = mapOf(505600L to mapOf(1L to 900L, 2L to 902L), 505700L to mapOf(3L to 901L)),
@@ -1074,7 +1004,6 @@ class ChaldeaSyncLogicTest {
         )
         val json = full.toJson()
         assertEquals(full, ChaldeaPatch.fromJson(json))
-        // Canonical sorted servant keys & field keys
         val svtsObj = Json.parseToJsonElement(json).jsonObject["servants"]!!.jsonObject
         assertEquals(listOf("1", "2"), svtsObj.keys.toList())
         assertEquals(listOf("equipCmdCodes"), svtsObj["1"]!!.jsonObject.keys.toList())
@@ -1096,11 +1025,8 @@ class ChaldeaSyncLogicTest {
 
         val p = patch().copy(
             servants = mapOf(
-                // Updates growth + replaces costumes on existing servant 2; priority & unknowns must remain untouched
                 2L to ChaldeaPatch.SvtStatus(favorite = true, ascension = 4L, costumes = mapOf(800140L to 1L), bond = 11L),
-                // Existing servant 3 with missing cur gets default cur + patched bond
                 3L to ChaldeaPatch.SvtStatus(npLv = 2L, bond = 7L),
-                // Brand new servant 10 with only npLv gets Chaldea defaults for everything else (incl. fouHp3/fouAtk3 = 20)
                 10L to ChaldeaPatch.SvtStatus(npLv = 3L),
             ),
         )
@@ -1125,7 +1051,6 @@ class ChaldeaSyncLogicTest {
         assertEquals(20, svt10["cur"]!!.jsonObject["fouAtk3"]!!.jsonPrimitive.int)
         assertEquals(3, svt10["cur"]!!.jsonObject["npLv"]!!.jsonPrimitive.int)
 
-        // verify rejects any tampering
         fun reject(tampered: String) {
             assertNotEquals(res.output, tampered)
             assertFalse(ChaldeaUserdataEditor.verify(root, tampered, p, m, 1))
@@ -1133,13 +1058,12 @@ class ChaldeaSyncLogicTest {
         reject(res.output.replace("\"priority\":5", "\"priority\":4"))
         reject(res.output.replace("\"extraCur\":\"keep\"", "\"extraCur\":\"bad\""))
         reject(res.output.replace("\"extraTop\":\"keep\"", "\"extraTop\":\"bad\""))
-        reject(res.output.replace("\"npLv\":5", "\"npLv\":4")) // unpatched servant 9
+        reject(res.output.replace("\"npLv\":5", "\"npLv\":4"))
         reject(res.output.replace("\"plans\":[1,2]", "\"plans\":[1,3]"))
         reject(res.output.replace("\"dupServantMapping\":{\"1\":[2]}", "\"dupServantMapping\":{\"1\":[3]}"))
-        reject(res.output.replace("\"5\":5", "\"5\":6")) // other user
-        reject(res.output.replace("\"version\":4", "\"version\":5")) // top level
+        reject(res.output.replace("\"5\":5", "\"5\":6"))
+        reject(res.output.replace("\"version\":4", "\"version\":5"))
 
-        // Missing or null servants starts empty; unexpected shapes refuse with UnexpectedShape
         val nullSvts = file("[${user("123,456", extra = ""","servants":null""")}]")
         assertTrue(ChaldeaUserdataEditor.edit(nullSvts, patch().copy(servants = mapOf(10L to ChaldeaPatch.SvtStatus(npLv = 2L))), false) is ChaldeaEditResult.Success)
         for (badExtra in listOf(

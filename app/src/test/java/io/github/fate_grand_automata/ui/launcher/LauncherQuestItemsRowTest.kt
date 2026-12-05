@@ -79,7 +79,6 @@ class LauncherQuestItemsRowTest(private val widthDp: Int, private val heightDp: 
             1f
         )
 
-        // Tapping either label toggles only its own checkbox; tapping the checkbox also works.
         compose.onNodeWithText(storm, useUnmergedTree = true).performTouchInput { click() }
         stormRow.onChildren().filter(isToggleable()).onFirst().assertIsOn()
         teapotRow.onChildren().filter(isToggleable()).onFirst().assertIsOff()

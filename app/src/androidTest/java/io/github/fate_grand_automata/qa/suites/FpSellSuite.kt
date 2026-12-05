@@ -11,7 +11,6 @@ import io.github.lib_automata.Region
 import org.json.JSONObject
 import org.json.JSONArray
 
-/** Offline fixtures only: production geometry, padlock, selected state and policy, without gestures. */
 internal fun FixtureApi.verifyFpSell(): JSONObject {
     check(!live) { "FP sell QA must never operate a live game" }
     val reader = FpSellReader(this, FpSellLocations(locations))
@@ -34,12 +33,11 @@ internal fun FixtureApi.verifyFpSell(): JSONObject {
             JSONObject().put("arrow", reader.loc.leftArrowRegion.exists(images[Images.FpSellLeftArrow], similarity = 0.9))
                 .put("summon", patterns.any { reader.loc.summonButton.exists(it, similarity = 0.9) || reader.loc.dailySummonButton.exists(it, similarity = 0.9) })
         }
-        // Design 0012 D-4: the summon screen, workshop menu and dialogs measured on the owner's 2560x1080 captures.
+        // docs/design/0012-widescreen-audit.md
         "summonMenu" -> JSONObject().put("summonMenu", useSameSnapIn { FpSellButtons(this).visible(reader.loc.summonMenu, Images.FpSellSummonMenu) })
         "summonScreen" -> JSONObject()
             .put("fpLabel", useSameSnapIn { findImage(locations.fp.summonCheck, Images.FriendSummon) || findImage(locations.fp.initialSummonCheck, Images.FriendSummon) })
             .put("arrow", useSameSnapIn { reader.loc.leftArrowRegion.exists(images[Images.FpSellLeftArrow], similarity = 0.9) })
-        // Exact AutoFriendGacha validators use the user's default similarity (0.8 in fixtures).
         "fpChecks" -> JSONObject()
             .put("first", useSameSnapIn { images[Images.FriendSummon] in locations.fp.summonCheck })
             .put("initial", useSameSnapIn { images[Images.FriendSummon] in locations.fp.initialSummonCheck })
@@ -85,7 +83,6 @@ internal fun FixtureApi.verifyFpSell(): JSONObject {
                 it.skip == null && it.column == case.getInt("column") && kotlin.math.abs(it.region.y - card.y) <= 16
             }?.region else null
             val result = cell(fitted ?: card)
-            // Coverage checks require every expected fully visible tile to be part of the page's fitted grid.
             if (case.optBoolean("checkGrid")) result.put("inGrid", reader.readPage().any {
                 it.skip == null && it.column == case.getInt("column") && kotlin.math.abs(it.region.y - card.y) <= 16
             })

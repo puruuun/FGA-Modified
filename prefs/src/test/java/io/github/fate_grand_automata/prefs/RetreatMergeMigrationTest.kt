@@ -69,7 +69,6 @@ class RetreatMergeMigrationTest {
         assertTrue(s.run(first))
         assertTrue(s.done.get())
 
-        // The owner turns the config off again, then a new config appears: a second run must not touch either.
         first.enabled.set(false)
         val second = s.config(enabled = false)
         assertFalse(s.run(first, second))

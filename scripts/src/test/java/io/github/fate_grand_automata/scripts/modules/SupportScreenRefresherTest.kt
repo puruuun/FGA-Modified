@@ -16,7 +16,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 class SupportScreenRefresherTest {
-    /** A loaded support list whose refresh icon answers from [availability], the last answer repeating. */
     private class PollingScreen(private val availability: List<Boolean>) : SupportScreen {
         val events = mutableListOf<String>()
         val delays = mutableListOf<Duration>()

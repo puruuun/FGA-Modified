@@ -83,7 +83,6 @@ class LogDaysTest {
             item(outside("o", "2026-11-11T09:00:00+09:00", qp = 100)),
             battle("b", "2026-11-11T10:00:00+09:00", qp = 50, items = listOf(GainedItem(2, 6510, 3))),
         )).single()
-        // The outside record lists its change twice (two sources), once in the period total.
         val account = day.accounts.single()
         assertEquals(mapOf("2:1" to 250L, "2:6510" to 3L), account.totals)
         assertEquals(1, account.battles.size)
@@ -208,7 +207,6 @@ class LogDaysTest {
 
     @Test fun sourcesFollowTheirFirstAppearanceInTimeAndRepeatsAreDropped() {
         val sources = sourcesOf(
-            // Given out of order on purpose: the list is by start time, not by input order.
             outsideOf("late", "2026-11-11T15:00:00+09:00", ChangeSource.of("present/receive"), ChangeSource.of("gacha/draw")),
             battle("b", "2026-11-11T12:00:00+09:00"),
             outsideOf("early", "2026-11-11T09:00:00+09:00", ChangeSource.of("card/x"), ChangeSource.of("present/receive")),

@@ -26,11 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/**
- * [SupportNpLevelReader.read] with the engine alone (issue #811 step 3a): an engine level is the answer, a refusal
- * sends the read to the recovery suffix and then leaves the row without a level, and an engine that cannot read ends
- * the run.
- */
+// #811
 class SupportNpLevelEngineOnlyTest {
     private class Recorder : IReaderDiagnostics {
         override val enabled = true
@@ -42,7 +38,6 @@ class SupportNpLevelEngineOnlyTest {
         }
     }
 
-    /** The KR fast-path setup of SupportNpLevelReaderTest: one white "Lv." at full size, suffix 52x28. */
     private class Fixture(
         val engine: SupportNpLevelEngine = NoSupportNpLevelEngine,
         diagnostics: IReaderDiagnostics? = null,
@@ -121,7 +116,6 @@ class SupportNpLevelEngineOnlyTest {
             val engine = FakeNpEngine(answers)
             val f = Fixture(engine)
             assertEquals("panic: boom", assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds) }.reason)
-            // The engine ended itself for the run, so the next row ends it at once with its reason.
             val next = assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds) }
             assertEquals("the engine failed in a read and is not used again in this run: panic: boom", next.reason)
             assertThat(engine.reads.size).isEqualTo(answers.size)
@@ -182,7 +176,6 @@ class SupportNpLevelEngineOnlyTest {
             "\"reason\":\"Format\"", "\"text\":\"Lo.1\"", "\"reason\":\"Blank\"",
             "\"answeredBy\":\"none\"", "\"level\":null", "\"unknownReason\":\"fast=Format recovery=Blank\"",
         )) assertTrue(key in refusedJson, "$key in $refusedJson")
-        // The reader owns the copies it saved and closes each once; the screenshot crop is closed as before.
         assertThat(copies.size).isEqualTo(3)
         copies.forEach { verify(exactly = 1) { it.close() } }
         verify(exactly = 3) { f.captured.close() }
@@ -215,7 +208,6 @@ class SupportNpLevelEngineOnlyTest {
     @Test
     fun `diagnostics say when the among-digits rule accepted the engine's level`() {
         val diagnostics = Recorder()
-        // Text above the 0.78 text floor, the digit under its 0.90 floor with the rest of its probability on the blank.
         val recovered = NpAnswers.level(4).copy(
             confidence = 0.92f, digitConfidence = 0.7f, digitConfidenceAmongDigits = 0.998f, acceptedAmongDigits = true,
         )

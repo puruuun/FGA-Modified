@@ -85,14 +85,11 @@ class SupportClassAutoSelectTest {
         val select = select()
         select.update(prefs, emptySet(), setOf("Arcueid"))
         assertEquals(SupportClass.Caster, prefs.supportClass.get())
-        // CE-only change: servants are equal, so a class picked by hand stays.
         prefs.supportClass.set(SupportClass.Saber)
         select.update(prefs, setOf("Arcueid"), setOf("Arcueid"))
         assertEquals(SupportClass.Saber, prefs.supportClass.get())
-        // The next servant change picks the class again.
         select.update(prefs, setOf("Arcueid"), setOf("No.5 Someone"))
         assertEquals(SupportClass.Archer, prefs.supportClass.get())
-        // Several servants leave it alone.
         select.update(prefs, setOf("No.5 Someone"), setOf("No.5 Someone", "Arcueid"))
         assertEquals(SupportClass.Archer, prefs.supportClass.get())
     }

@@ -79,7 +79,7 @@ class FriendSlotFilterUiTest {
         }
         slot("skill", 1, "Ten")
         slot("append", 2, "NotTen")
-        rows(5) // includes locked appends
+        rows(5)
         panelChip("스킬1 10").performScrollTo().performClick()
         panelChip("어펜드2 10 아님").assertExists()
         compose.onNodeWithTag("friends-close").performClick()
@@ -152,7 +152,7 @@ class FriendSlotFilterUiTest {
         compose.onNodeWithTag("friends-deck-event").performScrollTo().performClick()
         rows(0)
         compose.onNodeWithTag("friends-deck-grand").performClick()
-        rows(3) // Grand skills are 10/10/10 and append 5 is locked.
+        rows(3)
         panelChip("스킬3 10").assertExists()
         panelChip("어펜드5 10 아님").assertExists()
         slot("append", 5, "Ten")
@@ -205,7 +205,7 @@ class FriendSlotFilterUiTest {
         val saved = registry.performSave().mapValues { (_, values) -> values.map { value ->
             if (value is MutableState<*> && value.value == arrayListOf(2L)) {
                 replaced = true
-                mutableStateOf(oldId) // shape written by the old single-id rememberSaveable
+                mutableStateOf(oldId)
             } else value
         } }
         assertTrue("replaced the selected-servant saved value", replaced)

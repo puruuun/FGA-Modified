@@ -60,7 +60,6 @@ class ShuffleColourConditionsTest {
             AutoSkillAction.ShuffleCondition(FieldSlot.C, 1, CardTypeEnum.Buster))
         val deployed = mapOf(FieldSlot.A to TeamSlot.A, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.Unknown)
         assertThat(ShuffleUntil.counts(cards, deployed, conditions)).isEqualTo(listOf(3, 1, 1, 0, 1, 0))
-        // The old all-colours helper is preserved; the existing hand validator still rejects an unreadable hand.
         assertThat(ShuffleUntil.counts(cards, deployed)).isEqualTo(listOf(3, 1, 0))
         assertThat(ShuffleUntil.counts(cards, emptyMap(), conditions)).isEqualTo(List(conditions.size) { 0 })
     }

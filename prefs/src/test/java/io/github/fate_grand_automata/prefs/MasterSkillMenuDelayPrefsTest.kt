@@ -29,8 +29,6 @@ class MasterSkillMenuDelayPrefsTest {
         assertEquals(3000.milliseconds, masterSkillMenuDelayOf(60000))
     }
 
-    // Reads through the real PreferencesImpl mapping, so replacing the clamp with a plain
-    // `it.milliseconds` in Preferences.kt changes the stored-0 and stored-60000 results.
     @Test
     fun `PreferencesImpl reads the default and clamps stored values`() {
         assertEquals(1500.milliseconds, preferencesWith(null).masterSkillMenuDelay)
@@ -41,8 +39,6 @@ class MasterSkillMenuDelayPrefsTest {
 
     private fun preferencesWith(storedMs: Int?): PreferencesImpl {
         val values = if (storedMs == null) emptyMap() else mapOf(KEY to storedMs)
-        // Startup migrations write their done flags into this store; the writes are dropped because
-        // these tests only read the delay key back.
         val editor = Proxy.newProxyInstance(
             SharedPreferences.Editor::class.java.classLoader,
             arrayOf(SharedPreferences.Editor::class.java)
@@ -51,7 +47,6 @@ class MasterSkillMenuDelayPrefsTest {
             SharedPreferences::class.java.classLoader,
             arrayOf(SharedPreferences::class.java)
         ) { _, method, args ->
-            // Only the master skill key is stored; every other key reads its default, as SharedPreferences does.
             when (method.name) {
                 "getInt" -> values[args[0] as String] ?: args[1]
                 "getString", "getStringSet", "getBoolean", "getLong", "getFloat" -> args[1]
@@ -60,7 +55,6 @@ class MasterSkillMenuDelayPrefsTest {
                 else -> throw UnsupportedOperationException(method.name)
             }
         } as SharedPreferences
-        // PrefsCore only touches its Context inside functions that these tests never call.
         val prefs = PrefsCore(PrefMaker(store), ContextWrapper(null))
         return PreferencesImpl(prefs, CompletedRunsHolder())
     }

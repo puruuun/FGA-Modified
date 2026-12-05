@@ -36,7 +36,6 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlin.test.Test
 
-/** Card priority style and servant priority are chosen per wave or turn entry. */
 class PerEntryCardPriorityTest {
     private val A = CommandCard.Face.A
     private val B = CommandCard.Face.B
@@ -56,7 +55,6 @@ class PerEntryCardPriorityTest {
         affinity = CardAffinityEnum.Normal
     )
 
-    /** 1B, 2A, 1A, 3Q, 2B */
     private val hand = listOf(
         card(A, FieldSlot.A, CardTypeEnum.Buster),
         card(B, FieldSlot.B, CardTypeEnum.Arts),
@@ -68,11 +66,8 @@ class PerEntryCardPriorityTest {
     private val affinityList = "B, A, Q, WB, WA, WQ, RB, RA, RQ"
     private val servantList = "2B,2A,2Q,1B,1A,1Q,3B,3A,3Q"
 
-    // Affinity: buster, arts, quick.
     private val affinityOrder = listOf(A, E, B, C, D)
-    // Servant list: 2B, 2A, 1B, 1A, 3Q.
     private val servantOrder = listOf(E, B, A, C, D)
-    // Servant priority 3, 2, 1 first, then the affinity order inside each servant.
     private val servantPriorityOrder = listOf(D, E, B, A, C)
 
     private fun entries(n: Int, text: String) = List(n) { text }.joinToString("\n")
@@ -178,7 +173,6 @@ class PerEntryCardPriorityTest {
     fun `rearrange is applied on affinity entries and skipped only on servant entries`() {
         val c = clicker(profile(styles = listOf(Affinity, Servant, Affinity), entryCount = 3, rearrange = listOf(true, true, true)))
 
-        // Rearrange swaps the last two of the first three picks.
         assertThat(c.click(hand, 0)).containsExactly(A, B, E)
         assertThat(c.click(hand, 1)).containsExactly(*servantOrder.take(3).toTypedArray())
         assertThat(c.click(hand, 2)).containsExactly(A, B, E)
@@ -203,7 +197,6 @@ class PerEntryCardPriorityTest {
     fun `turn split selects the style by the run turn`() {
         val c = clicker(profile(styles = listOf(Affinity, Servant), split = CardPrioritySplit.Turn))
 
-        // The wave is the same, only the total turn moves the entry.
         assertThat(c.click(hand, 0, totalTurn = 0)).containsExactly(*affinityOrder.take(3).toTypedArray())
         assertThat(c.click(hand, 0, totalTurn = 1)).containsExactly(*servantOrder.take(3).toTypedArray())
         assertThat(c.click(hand, 0, totalTurn = 7)).containsExactly(*servantOrder.take(3).toTypedArray())
@@ -268,12 +261,9 @@ class PerEntryCardPriorityTest {
         val c = clicker(profile(styles = listOf(Affinity, Servant)))
         val usage = AutoSkillAction.Atk.direct(DirectCardSequence.parse("?aaa")).toNPUsage()
 
-        // 2A and 1A are the only Arts cards; the third pick comes from the entry's own ranking.
         assertThat(c.click(hand, 0, npUsage = usage).toSet()).isEqualTo(setOf(B, C, A))
         assertThat(c.click(hand, 1, npUsage = usage).toSet()).isEqualTo(setOf(B, C, E))
     }
-
-    // ---- storage text ----
 
     @Test
     fun `blank stored text is an empty list so the old values apply`() {
@@ -309,11 +299,8 @@ class PerEntryCardPriorityTest {
         )
         val c = clicker(differing)
 
-        // Wave 1: servant 1 first (1B, 1A), then servant 2 (2B).
         assertThat(c.click(hand, 0)).containsExactly(A, C, E)
-        // Wave 2: servant 2 first (2B, 2A), then servant 1 (1B).
         assertThat(c.click(hand, 1)).containsExactly(E, B, A)
-        // Later waves repeat the last entry.
         assertThat(c.click(hand, 2)).containsExactly(E, B, A)
     }
 }

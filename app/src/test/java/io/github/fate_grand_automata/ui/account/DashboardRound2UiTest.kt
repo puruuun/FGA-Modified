@@ -23,7 +23,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Round 2 of the account dashboard (#610): header AP, rail style, Overview blocks, Servants top line. */
+// #610
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [32])
@@ -52,7 +52,6 @@ class DashboardRound2UiTest {
         DashboardSection.entries.drop(1).forEach { compose.onNodeWithTag("dashboard-nav-bar:${it.name}", useUnmergedTree = true).assertDoesNotExist() }
         val selected = compose.onNodeWithTag("dashboard-nav:Overview").captureToImage().asAndroidBitmap()
         val other = compose.onNodeWithTag("dashboard-nav:Items").captureToImage().asAndroidBitmap()
-        // The far right of an item is the container: without a pill it is the pane colour in both items.
         assertEquals(other.getPixel(other.width - 6, other.height / 2), selected.getPixel(selected.width - 6, selected.height / 2))
         assertNotEquals(other.getPixel(1, other.height / 2), selected.getPixel(1, selected.height / 2))
         val bar = compose.onNodeWithTag("dashboard-nav-bar:Overview", useUnmergedTree = true).getUnclippedBoundsInRoot()
@@ -123,7 +122,6 @@ class DashboardRound2UiTest {
         under("overview-servants-all-np", (1L..60).filter(fixture::owns).sumOf { fixture.np(it) }.toString()).assertExists()
         (1..5).forEach { compose.onNodeWithTag("overview-rarity:$it").assertExists(); compose.onNodeWithTag("overview-rarity-bar:$it").assertExists() }
         compose.onNodeWithTag("overview-rarity:6").assertDoesNotExist()
-        // Star 5 are ids 1..12 of which 3, 6, 9 and 12 are not owned; star 1 are ids 55..70 of which 55, 56, 58 and 59 are owned.
         under("overview-rarity:5", "8 / 12").assertExists()
         under("overview-rarity:1", "4 / 16").assertExists()
     }
@@ -158,7 +156,6 @@ class DashboardRound2UiTest {
         compose.onNodeWithTag("dashboard-servant-all-np").assertTextContains("전체 보합 $allNp", substring = true)
 
         compose.onNodeWithTag("dashboard-class:세이버").performClick(); compose.waitForIdle()
-        // Saber is every id divisible by 7: ten on the server, of which 7, 14, 28, 35, 49 and 56 are owned.
         compose.onNodeWithTag("dashboard-servant-owned").assertTextContains("보유 6 / 10 (60%)", substring = true)
         compose.onNodeWithTag("dashboard-servant-all-np").assertTextContains("전체 보합 " + listOf(7L, 14, 28, 35, 49, 56).sumOf { fixture.np(it) }, substring = true)
         compose.onNodeWithTag("dashboard-servant-star5-np").assertTextContains("★5 보합 " + fixture.np(7), substring = true)

@@ -51,12 +51,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.time.Duration
 
-/**
- * Issue #811 step 3a (owner, 2026-12-02, "멈추고 알림"): with a score or NP level condition on, an engine that cannot
- * be used ends the run before a support is chosen, at the start (before the support screen is touched) or at the row
- * where it is lost (no further tap, scroll, refresh or fallback mode). One row the engine refuses is not matched and the
- * selection goes on. The reasons are texts `RustSupportScoreEngine` gives.
- */
+// #811, owner 2026-12-02
 class SupportEngineStopTest {
     @kotlin.test.AfterTest
     fun releaseMocks() = io.mockk.clearAllMocks()
@@ -64,7 +59,6 @@ class SupportEngineStopTest {
     private val notLoaded = "UnsatisfiedLinkError: libfga_ffi.so did not load"
     private val lost = "the engine failed in a read and is not used again in this run: panic: boom"
 
-    /** An NP level engine that only reports its availability; the NP reads themselves are the reader's (mocked here). */
     private class NpEngine(var reason: String? = null) : SupportNpLevelEngine {
         var asks = 0
         override val unavailableReason: String? get() = reason.also { asks++ }
@@ -83,7 +77,6 @@ class SupportEngineStopTest {
         npEngineReason: String? = null,
         answers: List<EngineScore> = emptyList(),
         val fallback: SupportSelectionModeEnum = SupportSelectionModeEnum.First,
-        /** When set, the NP level is read by the real [SupportNpLevelReader] on this engine (a KR "Lv." on every row). */
         npFake: FakeNpEngine? = null,
     ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
@@ -153,7 +146,6 @@ class SupportEngineStopTest {
             support = Support(decider, loop, prefs, SupportEngineCheck(api, prefs, engine, npFake ?: npEngine), exitManager)
         }
 
-        /** The KR fast-path setup of SupportNpLevelReaderTest on every row: one white "Lv." at full size, suffix 52x28. */
         private fun npRows() {
             val white = mockk<Pattern>(relaxed = true)
             val gold = mockk<Pattern>(relaxed = true)
@@ -184,7 +176,6 @@ class SupportEngineStopTest {
 
         fun noClick() = verify(exactly = 0) { with(api) { any<Region>().click(any()) } }
 
-        /** Neither the support screen nor the list was touched: no class tab, refresh, scroll or support. */
         fun untouched() {
             verify(exactly = 0) { refresher.waitForSupportScreenToLoad() }
             verify(exactly = 0) { refresher.refreshSupportList() }

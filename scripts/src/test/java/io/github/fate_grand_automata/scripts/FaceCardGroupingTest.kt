@@ -35,7 +35,6 @@ class FaceCardGroupingTest {
     @Test
     fun `tagged cards are support and excluded from face matching`() {
         val tagged = setOf(cards[0], cards[1])
-        // The owned face would match everything perfectly, yet tagged cards stay with the support.
         val result = group(tagged) { _, _ -> 0.9 }
 
         assertThat(result[support]!!).isEqualTo(tagged)
@@ -52,7 +51,6 @@ class FaceCardGroupingTest {
 
     @Test
     fun `unusable support face is not a candidate`() {
-        // The support face would win, but it is excluded; the cards fall to the owned servant.
         val result = group(supportFaceUsable = false) { _, servant -> if (servant == support) 0.9 else 0.6 }
 
         assertThat(result[support]!!).isEmpty()
