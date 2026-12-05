@@ -8,16 +8,14 @@ import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.widget.ApWidgetRefresh
 import io.github.fate_grand_automata.widget.WidgetRefresh
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
-import io.github.fate_grand_automata.scripts.capture.BodyDecoder
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.CapturedBattle
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
-import io.github.fate_grand_automata.scripts.capture.FriendTopStream
+import io.github.fate_grand_automata.scripts.capture.ICaptureParser
+import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import timber.log.Timber
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
@@ -50,6 +48,8 @@ object CaptureTracker {
     /** Replaced in tests to verify same-second updates without clock flakiness. */
     @Volatile internal var clockSeconds: () -> Long = { System.currentTimeMillis() / 1000 }
     internal val battleInbox = CaptureBattleInbox()
+    /** Decodes and parses each response; design 0027 swaps in the Rust parser here (C1-3). */
+    @Volatile internal var parser: ICaptureParser = KotlinCaptureParser()
     private const val SAVE_DELAY_SECONDS = 2L
     private val _rosterRevision = MutableStateFlow(0L)
     /** Changes whenever any friend roster was rewritten; the rosters themselves stay on disk (issue #258). */
@@ -258,19 +258,8 @@ object CaptureTracker {
     private fun handleGameResponse(target: String, payload: ByteArray, contentEncoding: String?) {
         if (CaptureNames.isAccountPath(target) || CaptureNames.server(target) == null) return
         val path = CaptureNames.path(target)
-        var login: AccountState.LoginRead? = null
-        val body = try {
-            when {
-                path == "friend/top" ->
-                    // Issue #254: the body is tens of MB decoded, so only the roster slices are ever kept.
-                    BodyDecoder.decodeStream(payload, contentEncoding).use { FriendTopStream.parse(it) }
-                path == "login/top" ->
-                    // Issue #258: the login body is read table by table; no full String or tree exists.
-                    BodyDecoder.decodeStream(payload, contentEncoding).use { AccountState.readLogin(it, target) }
-                        .also { login = it }.routing
-                else -> Json.parseToJsonElement(String(BodyDecoder.decode(payload, contentEncoding), Charsets.UTF_8)) as? JsonObject
-            }
-        } catch (_: Exception) { null } ?: return
+        val parsed = parser.parse(target, payload, contentEncoding) ?: return
+        val body = parsed.view
         synchronized(lock) {
             val previousCurrent = stored.currentId
             val previousServers = stored.currentServers
@@ -284,8 +273,9 @@ object CaptureTracker {
                 publish()
                 scheduleSave(rosterId)
             }
-            val response = (login?.let { read -> stored.apply(target, body, now, loadPrevious = !read.replacesAccount) { read.reducer(it, now) } }
-                ?: stored.apply(target, body, now)) ?: return
+            val response = stored.apply(target, body, now, loadPrevious = !parsed.replacesAccount) {
+                AccountState.applyParsed(it, target, parsed, now)
+            } ?: return
             runSession.collect(target, body, response.previous, response.next, response.id)
             if (path == "battle/result" && runSession.collectingFor(response.id) &&
                 (runSession.expectedServer == null || CaptureNames.server(target) == runSession.expectedServer)) {

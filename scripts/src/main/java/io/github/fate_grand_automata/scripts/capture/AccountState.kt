@@ -151,6 +151,10 @@ class AccountState(
         val routing: JsonObject,
         /** True for a successful login with its own userGame: the result does not depend on the previous state. */
         val replacesAccount: Boolean,
+        /** The `response` array as text, or null when the body has none. */
+        val responseText: String?,
+        /** The cache sections, or null when the body has no `cache` object. */
+        val sections: Sections?,
         /** Applies the response to the previous state exactly as [reduce] would. */
         val reducer: (previous: AccountState?, now: Long) -> AccountState?,
     )
@@ -187,15 +191,33 @@ class AccountState(
 
         /** Before a successful login snapshot, deltas cannot form an account. */
         fun reduce(previous: AccountState?, target: String, body: JsonObject, now: Long): AccountState? {
-            val kind = CaptureNames.classify(target)
-            if (kind == CaptureNames.ApiPath.Account) return previous
-            val cache = body["cache"] as? JsonObject ?: return previous
-            val response = body["response"] as? JsonArray
+            val (response, sections) = reduceInputs(body)
+            return applySections(previous, target, response, sections, now)
+        }
+
+        /** Applies a parsed response; the same path as [reduce] on the body it was parsed from (design 0027, C1-1). */
+        fun applyParsed(previous: AccountState?, target: String, parsed: ParsedResponse, now: Long): AccountState? =
+            applySections(previous, target, parsed.responseText, parsed.sections, now)
+
+        /**
+         * What [reduce] takes from [body]: the `response` array as text, and the cache sections, or null sections when
+         * the body has no `cache` object.
+         */
+        internal fun reduceInputs(body: JsonObject): Pair<String?, Sections?> {
+            val response = (body["response"] as? JsonArray)?.toString()
+            val cache = body["cache"] as? JsonObject ?: return response to null
             val replaced = (cache["replaced"] as? JsonObject).sectionTables()
             val updated = (cache["updated"] as? JsonObject).sectionArrays()
             val deleted = (cache["deleted"] as? JsonObject).sectionArrays()
             val time = cache["serverTime"]?.takeUnless { it == JsonNull }
-            return reduceCache(previous, kind, response?.toString(), Sections(replaced.mapValues { it.value.toString() }, updated, deleted, time), now)
+            return response to Sections(replaced.mapValues { it.value.toString() }, updated, deleted, time)
+        }
+
+        /** The one way into [reduceCache], shared by [reduce], [applyParsed] and the [readLogin] reducer. */
+        private fun applySections(previous: AccountState?, target: String, response: String?, sections: Sections?, now: Long): AccountState? {
+            val kind = CaptureNames.classify(target)
+            if (kind == CaptureNames.ApiPath.Account || sections == null) return previous
+            return reduceCache(previous, kind, response, sections, now)
         }
 
         private fun JsonObject?.sectionTables(): Map<String, JsonArray> =
@@ -217,13 +239,13 @@ class AccountState(
             val routing = if (cache == null) JsonObject(emptyMap()) else JsonObject(mapOf("cache" to JsonObject(buildMap {
                 if (userGame != null) put("replaced", JsonObject(mapOf("userGame" to userGame)))
             })))
-            val sections = Sections(cache?.replaced.orEmpty(), cache?.updated.orEmpty(), cache?.deleted.orEmpty(),
-                cache?.serverTime?.takeUnless { it == JsonNull })
+            val sections = if (cache == null) null else Sections(cache.replaced.orEmpty(), cache.updated.orEmpty(),
+                cache.deleted.orEmpty(), cache.serverTime?.takeUnless { it == JsonNull })
             val replaces = kind == CaptureNames.ApiPath.Login && cache != null && isLoginSuccess(wire.response) &&
                 userGame?.any { it is JsonObject } == true
-            return LoginRead(routing, replaces) { previous, now ->
-                if (kind == CaptureNames.ApiPath.Account || cache == null) previous
-                else reduceCache(previous, kind, wire.response?.toString(), sections, now)
+            val response = wire.response?.toString()
+            return LoginRead(routing, replaces, response, sections) { previous, now ->
+                applySections(previous, target, response, sections, now)
             }
         }
 
