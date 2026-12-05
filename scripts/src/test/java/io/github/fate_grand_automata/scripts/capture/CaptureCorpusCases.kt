@@ -107,6 +107,7 @@ internal object CaptureCorpusCases {
         invalidUtf8(c)
         decoding(c)
         decodedLimit(c)
+        rustEdges(c)
         viewTable(c)
         sectionsAndShapes(c)
         loginCases(c)
@@ -532,6 +533,54 @@ internal object CaptureCorpusCases {
         java.util.Arrays.fill(out, prefix.size, prefix.size + fill, 'x'.code.toByte())
         System.arraycopy(suffix, 0, out, prefix.size + fill, suffix.size)
         return out
+    }
+
+    private fun rustEdges(c: Builder) {
+        val plain = BASE.toByteArray(Charsets.UTF_8)
+        fun stored(data: ByteArray, final: Boolean) =
+            b(if (final) 1 else 0, le16(data.size), le16(data.size.inv() and 0xffff), data)
+        val split = 60
+        val fdict = b(hex("08 3c 00 c3 ff"), plain.copyOf(split), stored(plain.copyOfRange(split, plain.size), true))
+        c.add("rs-zlib-fdict-raw-valid-deflate", TREE, fdict, "deflate")
+        c.add("rs-zlib-fdict-raw-valid-zlib", TREE, fdict, "zlib")
+        c.add("rs-zlib-fdict-short", TREE, hex("08 3c 00 c3"), "deflate")
+        val wide = 28
+        val cinfo8 = b(hex("88 1c 00 e3 ff"), plain.copyOf(wide), stored(plain.copyOfRange(wide, plain.size), true))
+        c.add("rs-zlib-cinfo8-raw-valid-deflate", TREE, cinfo8, "deflate")
+        c.add("rs-zlib-cinfo8-raw-valid-zlib", TREE, cinfo8, "zlib")
+        c.add("rs-deflate-distance-at-start", "follower/list", hex("53 50 50 a8 56 4a 54 b2 52 02 32 94 6a 01"), "deflate")
+        c.add("rs-deflate-distance-too-far", "follower/list", hex("53 50 50 a8 56 4a 54 b2 52 02 b2 94 6a 01"), "deflate")
+        for ((slug, space) in listOf(
+            "1c" to "\u001c", "1f" to "\u001f", "85" to "\u0085", "a0" to "\u00a0", "3000" to "\u3000",
+            "2007" to "\u2007", "200b" to "\u200b", "2028" to "\u2028", "feff" to "\ufeff",
+        )) {
+            c.add("rs-encoding-space-$slug", TREE, gzip(plain), "${space}gzip$space")
+        }
+        val header = hex("1f 8b 08 02 00 00 00 00 00 ff")
+        val headerCrc = (CRC32().also { it.update(header) }.value and 0xffff).toInt()
+        fun member(head: ByteArray) =
+            b(head, rawDeflate(plain), le32(CRC32().also { it.update(plain) }.value), le32(plain.size.toLong()))
+        c.add("rs-gzip-fhcrc-ok", TREE, member(b(header, le16(headerCrc))), "gzip")
+        c.add("rs-gzip-fhcrc-bad", TREE, member(b(header, le16(headerCrc xor 1))), "gzip")
+        c.add("rs-gzip-fextra", TREE, member(b(hex("1f 8b 08 04 00 00 00 00 00 ff"), le16(3), "abc")), "gzip")
+        c.add("rs-gzip-fcomment", TREE, member(b(hex("1f 8b 08 10 00 00 00 00 00 ff"), "note", 0)), "gzip")
+        c.add("rs-gzip-trailing-partial-header", TREE, b(gzip(plain), hex("1f 8b 08")), "gzip")
+        c.add("rs-gzip-trailing-header-only", TREE, b(gzip(plain), hex("1f 8b 08 00 00 00 00 00 00 ff")), "gzip")
+        val surrogateKeys = listOf(
+            "escaped-pair-then-raw" to "{\"\\ud83d\\ude00\":1,\"\ud83d\ude00\":2}",
+            "two-lone" to """{"\ud800":1,"\udc00":2}""",
+            "same-lone" to """{"\ud800":1,"\ud800":2}""",
+            "lone-then-raw-pair" to "{\"\\ud83d\ud83d\ude00\":1}",
+            "pair-then-lone-low" to """{"a":"\ud83d\ude00\ude00"}""",
+        )
+        for ((slug, text) in surrogateKeys) c.add("rs-keys-$slug", "follower/list", text.toByteArray(Charsets.UTF_8))
+        fun objects(n: Int) = "{\"a\":".repeat(n) + "1" + "}".repeat(n)
+        for (n in listOf(Nesting.TREE_SKIPPED + 2, Nesting.TREE_SKIPPED + 3)) {
+            c.add("rs-nest-skipped-objects-$n", TREE, b("""{"unk":""", objects(n - 1), ""","cache":{"updated":{$ROWS}}}"""))
+        }
+        for (slug in listOf("c3", "e3-81", "e3", "f0-9f-98", "f0-9f", "f0", "f4-8f", "f4-90", "f5", "e0-80", "ed-a0")) {
+            c.add("rs-utf8-near-end-$slug", "follower/list", b("{\"a\":b", hex(slug.replace('-', ' ')), "}"))
+        }
     }
 
     private fun decodedLimit(c: Builder) {
