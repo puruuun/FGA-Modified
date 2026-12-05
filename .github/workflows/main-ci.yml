@@ -2,12 +2,9 @@ name: Main CI
 
 on:
   push:
-    # Main dropped its push run (a fast-forward of an already checked commit tests the same tree again).
-    # rust keeps one until the owner decides otherwise: rust is the long-lived branch of design 0025
-    # (docs/agents/agent-team.md, "Branches and releases").
+    # docs/agents/agent-team.md
     branches: [rust]
   pull_request:
-    # rust is the long-lived branch of design 0025; a PR into it gets the same gate as one into main.
     branches: [main, rust]
   workflow_dispatch:
 
@@ -34,7 +31,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Test the CI scripts
-        # Before any script is used: a broken script must fail the gate, not misclassify.
         run: python3 -m unittest discover -s tools/ci -p 'test_*.py'
       - name: Decide whether the change needs the build
         id: classify
@@ -47,7 +43,6 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.sha }}
         run: |
-          # Any failure must end in code=true and native=true: an error never skips a check.
           code=true
           native=true
           list="$RUNNER_TEMP/changed-files"
@@ -60,11 +55,7 @@ jobs:
                 *) range="$PUSH_BEFORE..$PUSH_AFTER" ;;
               esac ;;
           esac
-          # A run on rust is judged against main, not against rust's own base: rust holds code that main
-          # lacks, and a pass of this check on a rust commit is what main's ruleset accepts for that
-          # commit (issue #831). Documentation on top of main keeps the fast path; documentation on top
-          # of rust code does not. If origin/main or the merge base is missing, the range stays empty and
-          # the run builds.
+          # #831
           target=""
           case "$EVENT_NAME" in
             pull_request) [ "$PR_BASE_REF" = rust ] && target="$PR_HEAD" ;;
@@ -80,7 +71,6 @@ jobs:
             fi
           fi
           if [ -n "$range" ]; then
-            # --no-renames lists both the old and the new path of a rename.
             if git diff --name-only --no-renames -z "$range" > "$list" 2> "$RUNNER_TEMP/diff-err"; then
               code=$(python3 tools/ci/ci_gate.py classify < "$list") || code=true
               native=$(python3 tools/ci/ci_gate.py classify-native < "$list") || native=true
@@ -96,7 +86,6 @@ jobs:
           echo "code=$code native=$native"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "native=$native" >> "$GITHUB_OUTPUT"
-          # The guard below checks the same range.
           echo "range=$range" >> "$GITHUB_OUTPUT"
       - name: Refuse model files, large files and build output
         env:
@@ -105,6 +94,31 @@ jobs:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           HEAD_SHA: ${{ github.sha }}
         run: sh tools/ci/run_repo_guard.sh
+      - name: Refuse comments outside the allow-list
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -eu
+          range=""
+          case "$EVENT_NAME" in
+            pull_request)
+              if [ -n "$PR_BASE" ] && [ -n "$PR_HEAD" ]; then range="$PR_BASE...$PR_HEAD"; fi ;;
+            push)
+              case "$PUSH_BEFORE" in
+                ''|*[!0-9a-f]*) ;;
+                *[!0]*) range="$PUSH_BEFORE..$PUSH_AFTER" ;;
+              esac ;;
+          esac
+          if [ -z "$range" ]; then
+            base=$(git merge-base origin/main HEAD)
+            range="$base...HEAD"
+          fi
+          python3 tools/ci/comment_check.py check "$range"
 
   test-and-build:
     needs: changes
@@ -112,8 +126,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      # Where the Robolectric android-all jars live. Fixed, because actions/cache needs the same path
-      # in the step and the tests read it through robolectric-offline.init.gradle (issue #658).
+      # #658
       ROBOLECTRIC_OFFLINE_DIR: /home/runner/.cache/robolectric-android-all
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -123,29 +136,19 @@ jobs:
           distribution: temurin
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6
       - name: Restore the Robolectric jars
-        # setup-gradle caches only the Gradle home; Robolectric fetched its android-all jars itself at test
-        # time, and a failed fetch failed dozens of unrelated tests. Restore only: a pull request never saves
-        # (each save is about 0.85 GB under its own ref and evicts main's Gradle and NDK caches).
-        # robolectric-cache.yml saves the entry from main. The key is the jar list (Robolectric version and
-        # SDK levels, kept equal to the build by test_robolectric_offline.py).
+        # #658
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.ROBOLECTRIC_OFFLINE_DIR }}
           key: robolectric-android-all-${{ hashFiles('tools/ci/robolectric_android_all.json') }}
       - name: Fill the Robolectric jars
-        # A hit finds every jar present and downloads nothing; a miss (a pull request that changes the manifest,
-        # before main has saved its entry) downloads with retries and a checksum, and saves nothing.
         run: python3 tools/ci/robolectric_offline.py prefetch "$ROBOLECTRIC_OFFLINE_DIR"
       - name: Run unit tests
-        # The init script switches Robolectric to offline mode, so a test never downloads a jar itself.
         run: ./gradlew -I tools/ci/robolectric-offline.init.gradle :app:testCiUnitTest :prefs:testCiUnitTest :scripts:test :libautomata:test
       - name: Build CI APK
         run: ./gradlew :app:assembleCi
       - name: The APK holds no Rust library and no support score scan
-        # Design 0026, D-6: the ci build type without -Pfga.native=true does not carry the engine
-        # (beta and rust do, and so does the stable ci APK built with -Pfga.native=true; engine-apk.yml
-        # builds and checks a beta APK and that stable form, apk_check.py beta and stable). PR C: no
-        # ci APK carries the score scan, which only the beta and rust build types compile.
+        # docs/design/0026-rust-score-reader-release.md
         run: |
           set -eu
           set -- app/build/outputs/apk/ci/*.apk
@@ -158,10 +161,7 @@ jobs:
           path: '**/build/test-results/**/*.xml'
           retention-days: 14
 
-  # The Rust checks (native-ci.yml) and the engine APK (engine-apk.yml) are defined once, in their own
-  # workflows. They are part of the required check because neither can be required on its own: a PR
-  # that needs neither would never get a run of it. The engine APK runs for every code change, the
-  # Rust checks only for the Rust paths (ci_gate.py, NATIVE_PATTERNS).
+  # tools/ci/ci_gate.py
   native:
     needs: changes
     if: needs.changes.outputs.native == 'true'

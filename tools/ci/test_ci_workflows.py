@@ -1,8 +1,3 @@
-"""Tests for the workflow files that carry the Main CI gate.
-
-Standard library only: the CI runner has no PyYAML, so the workflow text is read with small parsers
-that fail loudly on anything they do not understand.
-"""
 import os
 import re
 import shutil
@@ -29,7 +24,6 @@ def read(path):
 
 
 def strip_comments(text):
-    """Drops whole-line comments and trailing ' # ...' comments, so that a commented-out line cannot satisfy a check."""
     out = []
     for line in text.split('\n'):
         if line.strip().startswith('#'):
@@ -39,7 +33,6 @@ def strip_comments(text):
 
 
 def job_block(text, name):
-    """The lines of one job (from its two-space-indented key to the next job), comments removed."""
     lines = strip_comments(text).split('\n')
     try:
         start = lines.index('  %s:' % name)
@@ -54,7 +47,6 @@ def job_block(text, name):
 
 
 def top_level_block(text, key):
-    """The indented lines under a top-level key (permissions, concurrency), comments removed."""
     lines = strip_comments(text).split('\n')
     try:
         start = lines.index('%s:' % key)
@@ -73,7 +65,6 @@ def top_level_block(text, key):
 
 
 def classify_run_block(main_ci_text):
-    """The shell text of the step with id: classify, taken from the raw file."""
     lines = main_ci_text.split('\n')
     steps = []
     current = None
@@ -104,8 +95,40 @@ def classify_run_block(main_ci_text):
     return script + '\n'
 
 
+def job_steps(main_ci_text, job):
+    lines = job_block(main_ci_text, job).split('\n')
+    steps = []
+    for line in lines:
+        if line.startswith('      - '):
+            steps.append([line])
+        elif steps:
+            steps[-1].append(line)
+    return steps
+
+
+def step_named(steps, name):
+    found = [s for s in steps if s[0].strip() in ('- name: ' + name, '- name: "%s"' % name)]
+    if len(found) != 1:
+        raise AssertionError('expected one step named %r, found %d' % (name, len(found)))
+    return found[0]
+
+
+def step_script(step):
+    idx = [i for i, l in enumerate(step) if l == '        run: |']
+    if len(idx) != 1:
+        raise AssertionError('the step has no "run: |" block')
+    body = []
+    for line in step[idx[0] + 1:]:
+        if line.strip() == '':
+            body.append('')
+        elif line.startswith('          '):
+            body.append(line[10:])
+        else:
+            break
+    return '\n'.join(body).strip('\n') + '\n'
+
+
 def parse_paths_filters(text):
-    """Every paths: list of the file, as a list of lists. Fails on any line it cannot parse."""
     lines = text.split('\n')
     result = []
     i = 0
@@ -178,7 +201,6 @@ class NativePathsTest(unittest.TestCase):
 
 
 def github_paths_match(patterns, path):
-    """GitHub's paths filter: the last pattern that matches decides, and a pattern with ! excludes."""
     matched = False
     for pattern in patterns:
         negated = pattern.startswith('!')
@@ -188,7 +210,6 @@ def github_paths_match(patterns, path):
 
 
 class EnginePathsTest(unittest.TestCase):
-    """engine-apk.yml must run on push for exactly the changes that Main CI classifies as code."""
 
     def filters(self):
         filters = parse_paths_filters(read(ENGINE_CI))
@@ -241,7 +262,6 @@ class EngineApkJobTest(unittest.TestCase):
         self.assertIn('python3 tools/ci/apk_check.py beta "$@"', self.job)
 
     def steps(self):
-        """The text of each step of the job (comments removed), in order."""
         out = []
         for line in self.job.split('\n'):
             if line.startswith('      - '):
@@ -276,7 +296,7 @@ class EngineApkJobTest(unittest.TestCase):
             self.assertIn('-PfgaDebugSigning=true', args)
             self.assertIn(model, runs[0])
             self.assertIn('MODEL_FILE: ${{ steps.model.outputs.file }}', steps[i])
-            # Issue #795: the Korean recogniser's model, packaged beside the first.
+            # #795
             self.assertIn('"-Pfga.ocr.model.kr=$HOME/fga-ocr-model/$KR_MODEL_FILE"', runs[0])
             self.assertIn('KR_MODEL_FILE: ${{ steps.model.outputs.kr_file }}', steps[i])
         self.assertIn('-Pfga.native=true', re.findall(r'run: (\./gradlew .*)', steps[stable_build])[0].split())
@@ -370,7 +390,7 @@ ROBOLECTRIC_KEY = "key: robolectric-android-all-${{ hashFiles('tools/ci/robolect
 
 
 class RobolectricCacheTest(unittest.TestCase):
-    """Issue #658: the tests must not fetch Robolectric's jars themselves, and a pull request must not save."""
+    # #658
 
     @classmethod
     def setUpClass(cls):
@@ -432,7 +452,7 @@ ALL_WORKFLOWS = sorted(
 
 
 class LintCacheTest(unittest.TestCase):
-    """Issue #698: the lint job's dependencies come from a Gradle cache that main fills; a pull request never saves."""
+    # #698
 
     @classmethod
     def setUpClass(cls):
@@ -452,7 +472,6 @@ class LintCacheTest(unittest.TestCase):
         for needed in ('gradle/**', '**/build.gradle.kts', 'settings.gradle.kts', 'gradle.properties',
                        '.github/workflows/android-lint.yml'):
             self.assertIn(needed, push)
-        # Not every app change: each push saves several hundred MB and the repository cache is nearly full.
         self.assertNotIn('app/**', push)
         self.assertIn('app/**', pull_request)
         self.assertIn('workflow_dispatch:', self.text)
@@ -463,7 +482,6 @@ class LintCacheTest(unittest.TestCase):
     def test_a_pull_request_never_shares_a_concurrency_group_with_a_push(self):
         group = [l for l in top_level_block(self.raw, 'concurrency') if l.startswith('group:')]
         self.assertEqual(len(group), 1)
-        # A fork branch named main gives head.ref == main, which is the ref of the push run.
         self.assertNotIn('head.ref', group[0])
         self.assertIn('github.event.pull_request.number', group[0])
         self.assertIn('github.ref', group[0])
@@ -499,7 +517,7 @@ def top_level_name(text):
 
 
 class MainCiGradleCacheTest(unittest.TestCase):
-    """Issue #701: main keeps test-and-build's Gradle cache entry current; a pull request never saves."""
+    # #701
 
     @classmethod
     def setUpClass(cls):
@@ -510,7 +528,6 @@ class MainCiGradleCacheTest(unittest.TestCase):
         cls.job = job_block(cls.raw, 'test-and-build')
 
     def test_the_key_parts_equal_the_pull_request_job(self):
-        # setup-gradle's key is job id + md5(workflow name + matrix): all three must be equal or the entry is never restored.
         self.assertEqual(top_level_name(self.raw), top_level_name(self.main_raw))
         self.assertNotRegex(self.pr_job, r'matrix|workflow-job-context')
         self.assertNotRegex(self.job, r'matrix|workflow-job-context')
@@ -552,10 +569,8 @@ class MainCiGradleCacheTest(unittest.TestCase):
         words = run.group(1).split()
         self.assertEqual(words[0], './gradlew')
         tasks = [w for w in words[1:] if w.startswith(':')]
-        # The tasks of Main CI's "Run unit tests" step, so the same classpaths are resolved.
         pr_tasks = re.search(r'\./gradlew -I \S+ ((?::\S+ ?)+)', self.pr_job).group(1).split()
         self.assertEqual(tasks, pr_tasks)
-        # Every task that has tests is limited to one class, and that class exists.
         modules = {':app:testCiUnitTest': 'app', ':prefs:testCiUnitTest': 'prefs', ':scripts:test': 'scripts'}
         for task, module in modules.items():
             i = words.index(task)
@@ -567,14 +582,12 @@ class MainCiGradleCacheTest(unittest.TestCase):
         self.assertNotIn('assembleCi', self.job)
 
     def test_it_also_resolves_what_build_ci_apk_needs(self):
-        # Issue #769: the unit-test tasks never resolve compose-group-mapping (produceCiComposeMapping) or the lint
-        # tool and lint-check classpaths (lintVitalAnalyzeCi), so a pull request's "Build CI APK" downloaded them.
+        # #769
         runs = re.findall(r'(?m)^\s+run: (\./gradlew [^\n]+)$', self.job)
         self.assertEqual(len(runs), 1)
         words = runs[0].split()
         self.assertEqual(words[0], './gradlew')
         self.assertEqual(words[1:], [':app:produceCiComposeMapping', ':app:lintVitalAnalyzeCi'])
-        # It is a step of the same job, after the test step that compiles the ci variant, and no retry wraps it.
         self.assertLess(self.job.index('Resolve what the unit tests need'), self.job.index('Resolve what Build CI APK needs'))
         self.assertNotRegex(self.job, r'(?i)retry|continue-on-error|\|\||until ')
 
@@ -630,7 +643,6 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertIn('native: ${{ steps.classify.outputs.native }}', lines)
 
     def test_native_ci_is_defined_once(self):
-        # The Rust steps and the engine build must not be copied into the caller.
         self.assertNotIn('cargo ', strip_comments(self.text))
         self.assertNotIn('assembleBeta', strip_comments(self.text))
 
@@ -640,7 +652,6 @@ class WorkflowWiringTest(unittest.TestCase):
 
 
 class ClassifyStepTest(unittest.TestCase):
-    """Runs the shell block of the classify step of main-ci.yml in a throw-away git repository."""
 
     @classmethod
     def setUpClass(cls):
@@ -735,7 +746,6 @@ class ClassifyStepTest(unittest.TestCase):
         self.check_pr(lambda: self.git('rm', '-q', 'native/old.rs'), 'true', 'true')
 
     def test_file_moved_out_of_native(self):
-        # Without --no-renames the diff lists only docs/old.rs, which looks like documentation.
         def move():
             os.makedirs(os.path.join(self.repo, 'docs'), exist_ok=True)
             self.git('mv', 'native/old.rs', 'docs/old.rs')
@@ -755,7 +765,6 @@ class ClassifyStepTest(unittest.TestCase):
         self.assertEqual(v.get('range'), '%s...%s' % ('1' * 40, '2' * 40))
 
     def rust_head(self, code_ahead, docs_head):
-        """A rust branch: optionally one Kotlin commit ahead of main, then a documentation commit."""
         self.git('checkout', '-q', '-f', '-B', 'rust', self.base)
         if code_ahead:
             self.write('app/src/main/A.kt', 'rust only\n')
@@ -769,7 +778,7 @@ class ClassifyStepTest(unittest.TestCase):
         return rust_base, self.git('rev-parse', 'HEAD').strip()
 
     def test_rust_pr_documentation_on_top_of_rust_code_builds(self):
-        # Issue #831: against rust's own base this is documentation only; against main it holds code.
+        # #831
         rust_base, head = self.rust_head(True, True)
         v = self.run_step(base=rust_base, head=head, base_ref='rust')
         self.assertEqual((v.get('code'), v.get('native')), ('true', 'false'), v)
@@ -820,7 +829,6 @@ class ClassifyStepTest(unittest.TestCase):
             f.write(body)
 
     def check_broken(self, body):
-        # A docs-only change is the case where a lost fallback would skip checks.
         head = self.commit_change(lambda: self.write('docs/x.md', 'changed\n'))
         self.broken_script(body)
         v = self.run_step(base=self.base, head=head)
@@ -840,6 +848,212 @@ class ClassifyStepTest(unittest.TestCase):
 
     def test_script_prints_nothing(self):
         self.check_broken('')
+
+
+COMMENT_CHECK_STEP = 'Refuse comments outside the allow-list'
+COMMENT_CHECK_SCRIPT = os.path.join(HERE, 'comment_check.py')
+
+
+class CommentCheckStepStructureTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read(MAIN_CI)
+        self.steps = job_steps(self.text, 'changes')
+
+    def test_the_step_follows_the_repo_guard_in_the_changes_job(self):
+        names = [s[0].strip() for s in self.steps]
+        guard = names.index('- name: Refuse model files, large files and build output')
+        self.assertEqual(names.index('- name: ' + COMMENT_CHECK_STEP), guard + 1)
+
+    def test_the_step_forms_its_own_range_and_reads_the_head_ref(self):
+        step = '\n'.join(step_named(self.steps, COMMENT_CHECK_STEP))
+        self.assertNotIn('steps.classify', step)
+        for want in ('EVENT_NAME: ${{ github.event_name }}',
+                     'PR_BASE: ${{ github.event.pull_request.base.sha }}',
+                     'PR_HEAD: ${{ github.event.pull_request.head.sha }}',
+                     'PUSH_BEFORE: ${{ github.event.before }}',
+                     'PUSH_AFTER: ${{ github.sha }}',
+                     'HEAD_REF: ${{ github.head_ref }}'):
+            self.assertIn(want, step)
+        self.assertIn('python3 tools/ci/comment_check.py check "$range"', step)
+        self.assertIn('git merge-base origin/main HEAD', step)
+
+    def test_the_step_cannot_be_switched_off(self):
+        step = '\n'.join(step_named(self.steps, COMMENT_CHECK_STEP))
+        self.assertNotRegex(step, r'(?m)^\s*(?:-\s+)?continue-on-error\s*:')
+        self.assertNotRegex(step, r'(?m)^\s*(?:-\s+)?if\s*:')
+        self.assertNotIn('|| true', step)
+        self.assertEqual(step_script(step_named(self.steps, COMMENT_CHECK_STEP)).split('\n')[0], 'set -eu')
+
+    def test_the_ci_script_tests_run_before_the_step(self):
+        names = [s[0].strip() for s in self.steps]
+        self.assertLess(names.index('- name: Test the CI scripts'), names.index('- name: ' + COMMENT_CHECK_STEP))
+
+    def test_the_tests_of_the_check_are_found_by_the_test_step(self):
+        step = '\n'.join(step_named(self.steps, 'Test the CI scripts'))
+        self.assertIn("python3 -m unittest discover -s tools/ci -p 'test_*.py'", step)
+        self.assertTrue(os.path.exists(os.path.join(HERE, 'test_comment_check.py')))
+
+
+class CommentCheckStepRunTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.script = step_script(step_named(job_steps(read(MAIN_CI), 'changes'), COMMENT_CHECK_STEP))
+
+    def setUp(self):
+        need_tool(self, 'sh')
+        need_tool(self, 'git')
+        self.tmp = tempfile.mkdtemp(prefix='comment-step-')
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.repo = os.path.join(self.tmp, 'repo')
+        self.shim = os.path.join(self.tmp, 'shim')
+        os.makedirs(os.path.join(self.repo, 'tools', 'ci'))
+        os.makedirs(self.shim)
+        with open(os.path.join(self.shim, 'python3'), 'w', newline='\n') as f:
+            f.write('#!/bin/sh\nexec "%s" "$@"\n' % sys.executable.replace('\\', '/'))
+        os.chmod(os.path.join(self.shim, 'python3'), 0o755)
+        self.git('init', '-q', '.')
+        self.git('config', 'user.email', 't@example.com')
+        self.git('config', 'user.name', 't')
+        self.git('config', 'core.autocrlf', 'false')
+        self.git('config', 'commit.gpgsign', 'false')
+        shutil.copy(COMMENT_CHECK_SCRIPT, os.path.join(self.repo, 'tools', 'ci', 'comment_check.py'))
+        self.write('A.kt', 'val a = 1\n')
+        self.base = self.commit('base')
+        self.git('update-ref', 'refs/remotes/origin/main', self.base)
+
+    def git(self, *args):
+        r = subprocess.run(['git', *args], cwd=self.repo, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, (args, r.stderr))
+        return r.stdout
+
+    def write(self, rel, text):
+        path = os.path.join(self.repo, *rel.split('/'))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', newline='\n') as f:
+            f.write(text)
+
+    def commit(self, message):
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', message)
+        return self.git('rev-parse', 'HEAD').strip()
+
+    def run_step(self, event='pull_request', base='', head='', before='', after='', head_ref=''):
+        env = dict(os.environ)
+        env.pop('HEAD_REF', None)
+        env.update({'EVENT_NAME': event, 'PR_BASE': base, 'PR_HEAD': head, 'PUSH_BEFORE': before,
+                    'PUSH_AFTER': after, 'HEAD_REF': head_ref,
+                    'PATH': self.shim + os.pathsep + env.get('PATH', '')})
+        r = subprocess.run(['sh', '-e', '-c', self.script], cwd=self.repo, env=env, capture_output=True)
+        return r.returncode, r.stdout.decode('utf-8', 'replace'), r.stderr.decode('utf-8', 'replace')
+
+    def pr(self, base, head, **kwargs):
+        return self.run_step('pull_request', base=base, head=head, **kwargs)
+
+    def test_a_clean_change_passes(self):
+        self.write('A.kt', 'val a = 2 // owner 2026-12-04, #849\n')
+        head = self.commit('change')
+        code, out, err = self.pr(self.base, head)
+        self.assertEqual(code, 0, err)
+        self.assertIn('passed', out)
+
+    def test_a_new_comment_fails_the_step(self):
+        self.write('A.kt', 'val a = 2 // explain\n')
+        head = self.commit('change')
+        code, out, err = self.pr(self.base, head)
+        self.assertEqual(code, 1)
+        self.assertIn('A.kt:1: // explain', out)
+
+    def test_a_pull_request_is_judged_by_its_own_range(self):
+        self.write('A.kt', 'val a = 2 // explain\n')
+        older = self.commit('older, already on the base branch')
+        self.write('A.kt', 'val a = 3 // explain\nval b = 1\n')
+        head = self.commit('change')
+        code, out, err = self.pr(older, head)
+        self.assertEqual(code, 1)
+        self.assertIn('A.kt:1: // explain', out)
+        self.write('A.kt', 'val a = 3 // explain\nval b = 2\n')
+        clean = self.commit('only the code')
+        code, out, err = self.pr(head, clean)
+        self.assertEqual(code, 0, err)
+
+    def test_a_pull_request_onto_rust_ignores_comments_that_only_rust_holds(self):
+        self.git('checkout', '-q', '-b', 'rust')
+        self.write('R.kt', 'val r = 1 // merged before the rule\n')
+        rust_tip = self.commit('rust only')
+        self.git('checkout', '-q', '-b', 'work')
+        self.write('A.kt', 'val a = 2\n')
+        head = self.commit('work')
+        code, out, err = self.pr(rust_tip, head)
+        self.assertEqual(code, 0, err)
+        self.assertIn('passed', out)
+        code, out, err = self.run_step('workflow_dispatch')
+        self.assertEqual(code, 1)
+        self.assertIn('R.kt:1:', out)
+
+    def test_a_push_is_judged_by_the_pushed_range(self):
+        self.write('A.kt', 'val a = 2 // explain\n')
+        older = self.commit('older')
+        self.write('A.kt', 'val a = 2 // explain\nval b = 1\n')
+        head = self.commit('push')
+        code, out, err = self.run_step('push', before=older, after=head)
+        self.assertEqual(code, 0, err)
+        self.assertIn('passed', out)
+        code, out, err = self.run_step('push', before=self.base, after=head)
+        self.assertEqual(code, 1)
+        self.assertIn('A.kt:1: // explain', out)
+
+    def test_a_push_without_a_usable_before_falls_back_to_the_merge_base(self):
+        self.write('A.kt', 'val a = 2 // explain\n')
+        head = self.commit('change')
+        for before in ('0' * 40, '0', '', 'not-a-sha', 'ABCDEF', head[:-1] + 'g'):
+            code, out, err = self.run_step('push', before=before, after=head)
+            self.assertEqual(code, 1, before)
+            self.assertIn('A.kt:1: // explain', out, before)
+
+    def test_an_empty_range_falls_back_to_the_merge_base_with_origin_main(self):
+        self.write('A.kt', 'val a = 2 // explain\n')
+        self.commit('change')
+        code, out, err = self.run_step('workflow_dispatch')
+        self.assertEqual(code, 1)
+        self.assertIn('A.kt:1: // explain', out)
+        self.git('checkout', '-q', '-B', 'clean', self.base)
+        self.write('A.kt', 'val a = 3\n')
+        self.commit('clean change')
+        code, out, err = self.run_step('workflow_dispatch')
+        self.assertEqual(code, 0, err)
+        self.assertIn('passed', out)
+
+    def test_an_empty_range_without_origin_main_fails_the_step(self):
+        self.git('update-ref', '-d', 'refs/remotes/origin/main')
+        code, out, err = self.run_step('workflow_dispatch')
+        self.assertNotEqual(code, 0)
+        self.assertNotIn('passed', out)
+
+    def test_an_empty_range_without_a_merge_base_fails_the_step(self):
+        self.git('checkout', '-q', '--orphan', 'unrelated')
+        self.git('commit', '-q', '--allow-empty', '-m', 'unrelated')
+        code, out, err = self.run_step('workflow_dispatch')
+        self.assertNotEqual(code, 0)
+        self.assertNotIn('passed', out)
+
+    def test_an_upstream_sync_branch_is_skipped(self):
+        self.write('A.kt', 'val a = 2 // explain\n')
+        head = self.commit('change')
+        code, out, err = self.pr(self.base, head, head_ref='sync/upstream-2026-12-05')
+        self.assertEqual(code, 0, err)
+        self.assertIn('skipped', out)
+
+    def test_a_missing_script_fails_the_step(self):
+        self.write('A.kt', 'val a = 2\n')
+        head = self.commit('change')
+        os.remove(os.path.join(self.repo, 'tools', 'ci', 'comment_check.py'))
+        code, out, err = self.pr(self.base, head)
+        self.assertNotEqual(code, 0)
+
+    def test_an_unusable_range_fails_the_step(self):
+        code, out, err = self.pr('1' * 40, '2' * 40)
+        self.assertEqual(code, 1)
+        self.assertNotIn('passed', out)
 
 
 class NeedToolTest(unittest.TestCase):
