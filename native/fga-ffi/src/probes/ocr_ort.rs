@@ -1,10 +1,4 @@
-//! Issue #535: the same recogniser probes as `ocr.rs`, with ONNX Runtime as the backend instead of
-//! tract, so the two can be measured on the same devices. Only built with the `ort-probe`
-//! feature; without it these functions and their JNI exports do not exist, and Kotlin reports
-//! the cases as skipped when the call throws `UnsatisfiedLinkError`.
-//!
-//! The ONNX Runtime recogniser has its own slot, so loading one backend never drops the other's
-//! model and a tract result can never come from an ONNX Runtime session or the other way round.
+// #535
 
 use std::num::NonZeroUsize;
 use std::path::Path;
@@ -21,7 +15,6 @@ static RECOGNIZER: Mutex<Option<Recognizer<OrtBackend>>> = Mutex::new(None);
 
 pub const ORT_NOT_LOADED: &str = "no ONNX Runtime model is loaded; call ocrLoadOrt first";
 
-/// Recovers from a panic like the tract slot (`ocr::recognizer`).
 fn recognizer() -> MutexGuard<'static, Option<Recognizer<OrtBackend>>> {
     lock_slot(&RECOGNIZER)
 }
@@ -37,14 +30,9 @@ pub fn poison_ort_lock_for_tests() -> Result<String, String> {
     panic!("poisoning the ONNX Runtime recogniser lock")
 }
 
-/// The largest intra-op thread count accepted. A chosen bound, not a measured one: above the
-/// core count of current phone CPUs (10 at most), so a measurement never needs more, while a
-/// mistaken argument such as `Int.MAX_VALUE` would have ONNX Runtime try to create that many
-/// threads. Checked before the lock is taken, like every argument.
+// docs/agents/rust-native.md
 pub const MAX_INTRA_THREADS: i32 = 16;
 
-/// The thread count arrives as a JNI int. 0 is ONNX Runtime's own "use the default", so it is
-/// passed on as such; a negative count, or one above [`MAX_INTRA_THREADS`], is refused.
 pub fn intra_threads(threads: i32) -> Result<Option<NonZeroUsize>, String> {
     if threads > MAX_INTRA_THREADS {
         return Err(format!(
@@ -59,7 +47,7 @@ pub fn intra_threads(threads: i32) -> Result<Option<NonZeroUsize>, String> {
 pub fn ocr_load_ort(model_path: &str, threads: i32) -> Result<String, String> {
     let threads = intra_threads(threads)?;
     let mut slot = recognizer();
-    // As in ocr_load: the old model goes first, so a memory reading after a reload shows one.
+    // docs/agents/rust-native.md
     *slot = None;
     let started = Instant::now();
     let backend = OrtBackend::load_file_with_threads(Path::new(model_path), threads)
@@ -98,8 +86,6 @@ pub fn ocr_unload_ort() -> Result<String, String> {
     Ok(format!("{{\"dropped\":{dropped}}}"))
 }
 
-/// The tract load result plus the thread count the session was built with, read back from the
-/// backend; 0 means ONNX Runtime's default.
 fn load_json(load_ms: u128, classes: usize, threads: Option<NonZeroUsize>) -> String {
     let threads = threads.map_or(0, NonZeroUsize::get);
     format!("{{\"loadMs\":{load_ms},\"classes\":{classes},\"intraThreads\":{threads}}}")
@@ -148,8 +134,6 @@ mod tests {
         let default: Value = serde_json::from_str(&load_json(1, 2, None)).unwrap();
         assert_eq!(default["intraThreads"], 0);
     }
-
-    // As in ocr.rs, nothing below loads a model, so these tests can share the static.
 
     #[test]
     fn read_before_load_is_an_error() {

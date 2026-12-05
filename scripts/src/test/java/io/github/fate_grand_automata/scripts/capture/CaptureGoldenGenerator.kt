@@ -9,11 +9,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/**
- * Writes the Kotlin golden files of design 0027 (C-9, C1-1 decision 6) from the owner's local samples. Runs only with
- * `FGA_CAPTURE_SAMPLES=<dir>` and `FGA_CAPTURE_GOLDEN_OUT=<dir>`; CI has neither. The samples and the goldens hold
- * account data and stay under `build/`. Prints counts, sizes and reasons only.
- */
+// docs/design/0027-capture-rust.md
 class CaptureGoldenGenerator {
     @Test fun writeGoldens() {
         val samples = System.getenv("FGA_CAPTURE_SAMPLES")?.let(::File)

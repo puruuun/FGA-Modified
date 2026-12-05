@@ -1,6 +1,3 @@
-//! The counting helpers of ort_threads.rs, with fake counters. A separate test binary, because
-//! ort_threads.rs must run alone in its process while it counts threads.
-
 #[cfg(test)]
 #[path = "support/thread_count.rs"]
 mod thread_count;

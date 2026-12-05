@@ -1,44 +1,26 @@
-//! The model's class list.
-//!
-//! PaddleOCR ONNX exports carry their characters in the metadata entry `character`, one per
-//! line. RapidOCR reads it with Python's `str.splitlines()`, then puts the CTC blank in front
-//! (class 0) and a space at the end (the last class). For PP-OCRv6 small that is 18708 lines,
-//! so the model has 18710 classes. The same layout is kept here so a class number means the same
-//! character as in the Python check.
+// docs/agents/rust-native.md
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use crate::Error;
 
-/// The metadata key that holds the character list.
 pub const METADATA_KEY: &str = "character";
 
-/// Class 0 of every CTC output.
 pub const BLANK: usize = 0;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CharacterList {
-    /// Classes 1..=len; the blank and the trailing space are implied.
     entries: Vec<String>,
-    /// Identifies these entries, so an [`crate::ctc::AllowedSet`] built for one model is not
-    /// used with another whose class numbers mean other characters.
     fingerprint: u64,
-    /// The classes whose text is one character that NFKC maps to an ASCII digit ([`digit_form`]):
-    /// the denominator of a digit's confidence among the digit classes
-    /// ([`crate::ctc::Decoded::char_digit_sums`]). Found once here, since searching the 18,708
-    /// entries on every read would cost more than the sum.
     digit_classes: Vec<usize>,
 }
 
 impl CharacterList {
-    /// Parses the metadata text exactly as RapidOCR does.
     pub fn from_metadata(text: &str) -> Result<Self, Error> {
         let entries: Vec<String> = split_lines(text).map(str::to_owned).collect();
         if entries.is_empty() {
             return Err(Error::EmptyCharacterList);
         }
-        // SipHash with fixed keys: the same entries give the same value within this build, and
-        // the value is never stored or compared across builds.
         let mut hasher = DefaultHasher::new();
         entries.hash(&mut hasher);
         let mut digit_classes = Vec::new();
@@ -58,25 +40,19 @@ impl CharacterList {
         })
     }
 
-    /// Every class whose text is one character with a digit form ([`digit_form`]), grouped by
-    /// that digit, `0` first. The PP-OCRv6 small list has 49: the ten ASCII digits, ten
-    /// superscripts (`¹²³`, U+2070, U+2074..U+2079), ten subscripts, nine circled digits (`①` to
-    /// `⑨`) and ten fullwidth digits.
+    // docs/agents/rust-native.md
     pub fn digit_classes(&self) -> &[usize] {
         &self.digit_classes
     }
 
-    /// A 64-bit hash of the entries: two different lists get the same value only by a collision.
     pub fn fingerprint(&self) -> u64 {
         self.fingerprint
     }
 
-    /// Number of model classes: the entries plus the blank and the space.
     pub fn class_count(&self) -> usize {
         self.entries.len() + 2
     }
 
-    /// The text of a class; `None` for the blank and for numbers past the end.
     pub fn symbol(&self, class: usize) -> Option<&str> {
         if class == BLANK {
             None
@@ -87,7 +63,6 @@ impl CharacterList {
         }
     }
 
-    /// Every class whose text is exactly `c`.
     pub fn classes_of(&self, c: char) -> Vec<usize> {
         let mut buffer = [0u8; 4];
         let wanted: &str = c.encode_utf8(&mut buffer);
@@ -97,12 +72,7 @@ impl CharacterList {
     }
 }
 
-/// The ASCII digit that NFKC maps `c` to, when it maps it to exactly one ASCII digit: the digits
-/// themselves and every compatibility form of one in Unicode 15.1 (superscript, subscript,
-/// circled, fullwidth, mathematical and segmented digits; 110 code points with the ASCII ones).
-/// A weak digit whose missing probability went to another digit's fullwidth or superscript form
-/// was nearly read as that digit, so these forms count as digits in the among-digits denominator.
-/// Listed here rather than normalised, so no Unicode table crate is needed.
+// docs/qa/engine-digit-recovery.md
 pub fn digit_form(c: char) -> Option<u8> {
     let cp = u32::from(c);
     let from = |base: u32| u8::try_from(cp - base).ok();
@@ -123,7 +93,6 @@ pub fn digit_form(c: char) -> Option<u8> {
     }
 }
 
-/// [`digit_form`] of an entry that is exactly one character.
 fn single_digit_form(entry: &str) -> Option<u8> {
     let mut chars = entry.chars();
     match (chars.next(), chars.next()) {
@@ -132,8 +101,7 @@ fn single_digit_form(entry: &str) -> Option<u8> {
     }
 }
 
-/// Python's `str.splitlines()`: every line boundary it knows, and no empty item after a
-/// trailing boundary.
+// docs/agents/rust-native.md
 fn split_lines(text: &str) -> impl Iterator<Item = &str> {
     let mut rest = text;
     std::iter::from_fn(move || {
@@ -194,7 +162,6 @@ mod tests {
         let list = CharacterList::from_metadata("a\r\nb\rc\u{2028}d\u{85}e\n").unwrap();
         let symbols: Vec<_> = (1..=5).map(|c| list.symbol(c).unwrap()).collect();
         assert_eq!(symbols, ["a", "b", "c", "d", "e"]);
-        // A trailing newline adds no empty entry, so the space is class 6.
         assert_eq!(list.class_count(), 7);
     }
 
@@ -229,7 +196,6 @@ mod tests {
 
     #[test]
     fn digit_classes_are_the_single_character_digit_forms_in_digit_order() {
-        // A digit with a suffix is no digit form; a fullwidth digit and a superscript are.
         let list = CharacterList::from_metadata("9\n+\n0\n４\n1a\n⁴\n4\n9\n①").unwrap();
         assert_eq!(list.digit_classes(), &[3, 9, 4, 6, 7, 1, 8]);
         let none = CharacterList::from_metadata("a\nb\n10\n⑩").unwrap();
@@ -242,8 +208,7 @@ mod tests {
             .filter_map(char::from_u32)
             .filter_map(digit_form)
             .collect();
-        // Python 3.13, unicodedata 15.1: 110 code points NFKC-normalise to one ASCII digit,
-        // eleven for each digit.
+        // docs/qa/engine-digit-recovery.md
         assert_eq!(forms.len(), 110);
         for d in 0..=9u8 {
             assert_eq!(forms.iter().filter(|&&f| f == d).count(), 11, "{d}");

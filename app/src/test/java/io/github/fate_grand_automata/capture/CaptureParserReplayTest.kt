@@ -24,18 +24,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Design 0027, C1-1 decision 7: a response sequence fed through every consumer that `CaptureTracker.handleGameResponse`
- * calls gives the same stored files, Chaldea export, roster, support list shape, run gains, battle results and outside
- * records whether the consumers get the whole body with [AccountState.reduce] (before the seam) or the parser's view
- * with [AccountState.applyParsed].
- */
+// docs/design/0027-capture-rust.md
 class CaptureParserReplayTest {
     @TempDir lateinit var directory: File
 
     private class Response(val target: String, val payload: ByteArray, val encoding: String?)
 
-    /** The consumer calls of `handleGameResponse`, in its order, minus publishing and save scheduling. */
     private class Harness(private val root: File) {
         var time = 1_800_000_000L
             private set
@@ -74,7 +68,6 @@ class CaptureParserReplayTest {
             stored.save()
         }
 
-        /** Everything the run left behind, by name. Random period ids are numbered in order of appearance. */
         fun result(server: String): Map<String, String> {
             val out = sortedMapOf<String, String>()
             out["trace"] = trace.joinToString("\n")
@@ -103,7 +96,6 @@ class CaptureParserReplayTest {
             .digest(state.toJson().toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
     }
 
-    /** Before the seam: the whole body for every consumer, and [AccountState.reduce] on it. */
     private fun replayWholeBody(root: File, server: String, responses: List<Response>): Map<String, String> {
         val harness = Harness(root)
         for (r in responses) {
@@ -111,7 +103,7 @@ class CaptureParserReplayTest {
             val body = runCatching {
                 Json.parseToJsonElement(String(BodyDecoder.decode(r.payload, r.encoding), Charsets.UTF_8)) as? JsonObject
             }.getOrNull() ?: continue
-            // Before the seam a login/top was also read by AccountState.readLogin, whose replacesAccount chose loadPrevious.
+            // docs/design/0027-capture-rust.md
             val loadPrevious = CaptureNames.path(r.target) != "login/top" ||
                 !BodyDecoder.decodeStream(r.payload, r.encoding).use { AccountState.readLogin(it, r.target) }.replacesAccount
             harness.feed(r.target, body, loadPrevious) { AccountState.reduce(it, r.target, body, harness.time) }
@@ -119,7 +111,6 @@ class CaptureParserReplayTest {
         return harness.result(server)
     }
 
-    /** After the seam: the parser's view, and [AccountState.applyParsed]. */
     private fun replayParsed(root: File, server: String, responses: List<Response>, parser: ICaptureParser = KotlinCaptureParser()): Map<String, String> {
         val harness = Harness(root)
         for (r in responses) {
@@ -134,8 +125,6 @@ class CaptureParserReplayTest {
 
     private fun differences(a: Map<String, String>, b: Map<String, String>): List<String> =
         (a.keys + b.keys).filter { a[it] != b[it] }.map { "$it (${a[it]?.length} vs ${b[it]?.length} chars)" }
-
-    // ---- synthetic sequence (fictional data only) ----------------------------------------------------------------
 
     private fun kr(path: String) = "https://${CaptureNames.GAME_HOST}/$path"
 
@@ -180,7 +169,7 @@ class CaptureParserReplayTest {
 
     private fun deck(vararg svts: String) = """{"svts":[${svts.joinToString(",")}]}"""
 
-    /** One response per consumer case of decision 7, in a plausible order. */
+    // docs/design/0027-capture-rust.md
     private fun syntheticSequence(): List<Response> = buildList {
         add(r("login/top", login(a, 10, 100), deflate = true))
         add(r("login/top", """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userItem":[{"userId":"$a","itemId":100,"num":99}]}}}"""))
@@ -192,8 +181,6 @@ class CaptureParserReplayTest {
               "userGame":[{"userId":"$a","name":"Sample $a"}]},"serverTime":1800000050}}""", deflate = true))
         add(r("follower/list", """{"response":[{"nid":"follower","resCode":"00"}],"cache":{"updated":{"userFollower":[{"userId":"$a",
             "followerInfo":[${follower(1, "80001", 100600)},${follower(2, "90001", 100700)}],"expireAt":1800009999}]},"serverTime":1800000060}}"""))
-        // Setups whose quest is only in a row the state cannot key (id null), before the state holds any battle row, and
-        // results with no quest of their own: the run takes the quest from the setup.
         add(r("battle/setup", """{"cache":{"updated":{"battle":[{"id":null,"questId":94000201}]}}}"""))
         add(r("battle/result", """{"response":[{"success":{"resultDropInfos":[{"type":2,"objectId":6001,"num":1}],
             "phaseClearQp":100,"firstClearRewardQp":3000,"oldUserGame":[{"userId":"$a","exp":200}],
@@ -229,7 +216,6 @@ class CaptureParserReplayTest {
             "tblUserGame":[{"userId":"$a","friendPoint":4800,"createdAt":5,"flag":0}],"userSvt":[{"userId":"$a","id":5010,"svtId":100100,"lv":1}]}}}"""))
         add(r("item/recover", """{"cache":{"deleted":{"userItem":[{"userId":"$a","itemId":6001}]}}}"""))
         add(r("login/top", login(b, 3, 7)))
-        // Each own-account table alone names account A while B is current, for every API path entry of the view table.
         val keys = mapOf("userGame" to "", "userItem" to ",\"itemId\":100,\"num\":1", "userSvt" to ",\"id\":5001,\"svtId\":100100",
             "userSvtCollection" to ",\"svtId\":100300,\"friendship\":1", "userQuest" to ",\"questId\":2,\"clearNum\":3",
             "userEquip" to ",\"id\":3001,\"equipId\":2", "userEvent" to ",\"eventId\":80001,\"value\":2", "userCommandCode" to ",\"id\":4001,\"commandCodeId\":2")
@@ -246,7 +232,6 @@ class CaptureParserReplayTest {
         val whole = replayWholeBody(File(directory, "a"), "KR", responses)
         val parsed = replayParsed(File(directory, "b"), "KR", responses)
         assertEquals(emptyList(), differences(whole, parsed))
-        // The sequence reaches every consumer it is meant to cover.
         assertTrue(whole.keys.any { it.endsWith("support-list-shape-kr.json") }, whole.keys.toString())
         assertTrue(whole.keys.any { it.endsWith("friend-fields.json") })
         assertTrue(whole.getValue("roster $a").contains("80001"))
@@ -256,7 +241,7 @@ class CaptureParserReplayTest {
         assertEquals(2, whole.keys.count { it.startsWith("chaldea ") })
     }
 
-    /** Decision 7's guard: every path of the view table changes some result when it is left out. */
+    // docs/design/0027-capture-rust.md
     @Test fun everyViewPathIsNeededBySyntheticSequence() {
         val responses = syntheticSequence()
         val whole = replayWholeBody(File(directory, "whole"), "KR", responses)
@@ -269,8 +254,6 @@ class CaptureParserReplayTest {
         }
         assertEquals(emptyList(), unused)
     }
-
-    // ---- local samples (account data; never on CI) ---------------------------------------------------------------
 
     @Test fun localSamplesGiveTheSameResultsThroughTheView() {
         val samples = System.getenv("FGA_CAPTURE_SAMPLES")?.let(::File)
@@ -286,13 +269,12 @@ class CaptureParserReplayTest {
                 Triple(field("status"), meta, Response("https://${hosts.getValue(field("server")!!)}/${field("path")}",
                     File(folder, meta.name.removeSuffix(".meta.json") + ".body").readBytes(), field("contentEncoding")))
             }
-            // The proxy hands over only 2xx responses with a body (ProxyServer.relay).
+            // app/src/main/java/io/github/fate_grand_automata/capture/ProxyServer.kt
             val delivered = responses.filter { (status, _, r) -> status?.toIntOrNull() in 200..299 && r.payload.isNotEmpty() }.map { it.third }
             val server = folder.parentFile.name
             val whole = replayWholeBody(File(directory, "local$index-a"), server, delivered)
             val parsed = replayParsed(File(directory, "local$index-b"), server, delivered)
             val diff = differences(whole, parsed)
-            // Counts only: the samples are account data, and result names carry account ids.
             val files = whole.keys.filter { it.startsWith("file ") }
             println("REPLAY $server/${folder.name} responses=${responses.size} delivered=${delivered.size} results=${whole.size} " +
                 "files=${files.size} accounts=${whole.keys.count { it.startsWith("state ") }} battles=${whole["battleCount"]} " +

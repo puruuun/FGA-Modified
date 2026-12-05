@@ -646,6 +646,170 @@ Rules:
 - **Sanitized traffic** means: user and session identifiers, auth keys, signatures, friend codes and names replaced with fixed dummy values, and the result reviewed by the planner before the first commit of that kind.
 - CI therefore checks logic and memory limits on fixtures. Accuracy on real-play samples is measured locally by the planner and recorded under `docs/qa/`.
 
+## Facts kept from source comments (#887)
+
+The comments that held these facts were removed from the Rust sources (owner decision, 2026-12-05, #887). A `// docs/agents/rust-native.md` marker in a file points here or to the reader section above that already holds the fact.
+
+### Test binaries and model tests
+
+- **Test binaries.** Every file under `native/fga-ffi/tests/` and `native/fga-sensing/tests/` is its own test binary, because the recogniser slots, the engine lock, a lock's poison and the process's thread count are process-wide. A file that loads the real model, or that counts threads, has one test only: the harness runs every test on a thread of its own, so a second test would race on the shared state or change the count while the first measures. The counting helpers of `ort_threads.rs` are tested in `ort_thread_helpers.rs`, a binary of its own, because `ort_threads.rs` must run alone in its process while it counts.
+- **Environment of the model tests.** Without the real model or samples a model test prints that and returns, because neither may be committed ("Test data" above). `FGA_OCR_MODEL` alone is enough for the tests whose crops are committed under `docs/reference-images/` (NP level, skill level, NP turns, bond, weekly, gift count); `FGA_OCR_SAMPLES` is also needed for the tests on the local samples. In `fga-sensing`'s `model.rs` exactly one of the two variables set is a broken local setup and fails, so it cannot pass silently. `korean_model.rs` needs `FGA_OCR_MODEL_KR` (korean_PP-OCRv5_rec_mobile) and reads the 16 local KR name and spot crops of `FGA_OCR_SAMPLES_KR` (`name-01.png` to `spot-08.png` and `index.tsv`, cut from the owner's captures, never committed) when it is set.
+- **Fixed samples.** The 25 samples of `model.rs`, `ocr_model.rs` and `tests/common` are every 15th file of the local set (370 files). The sample PNGs store gray as equal R, G and B plus alpha, so the first channel is the gray value; the `fga-sensing` sample reader decodes them with OpenCV's `cvtColor` weights, as `cv2.imread(..., IMREAD_GRAYSCALE)` did in the Python check, which maps equal channels to themselves. The `Sample` field for the Kotlin reader holds what the Kotlin reader returned in the stage 0 replay of that crop.
+- **Frames and crops.** The product model tests cut each crop where the app cuts it at 720p (`BondLocations`, `nameRegion` after the "Lv." find, `servantNpChangeTurnsRegion`, `SkillLevelLocations`, `QuestPanelAnchor.ap`) from committed 1280x720 frames (a 720-tall frame for bond). Only PNG frames are used, since the tests decode PNG only: the WebP wide bond frame and the WebP weekly frames are left out. A frame is gray as the app's OpenCV conversion makes it (BT.601 weights in 14-bit fixed point); a gray PNG is used as it is. The NP level suffix crops were found as the exact sub-images of the research's crops of the same eight lines.
+- **KR weekly geometry (`korean_model.rs`, #795).** The weekly name band lies 41 px left of and 69 px above the panel AP, and the spot ribbon band at (200, 468), at 720p. The KR frame `Kr/weekly-route/30.png` has its AP at (819, 204). The name crop is the app's `QuestPanelMatch.inkBounds`: the band cut to its bright glyphs plus 2 px (3 px past the last glyph). `KOREAN_TEXTS` holds what the Korean recogniser read on each local KR crop when it was added; the app's catalogue rule takes the catalogue spelling from them: the ribbon's outline marks `<` and `>` are trimmed, and the read `웍스 아일랜드` is one edit from the catalogue spelling `윅스아일랜드` with every other KR name three or more edits away.
+- **Widths in the model tests (#549).** The Python results used RapidOCR's 320, and the confidences depend on the padded width, so the probe and `fga-sensing` comparisons with Python load at 320. A narrower input changes the confidences, so a narrower run compares texts only; on the 25 samples the PC evaluation found the texts unchanged at 160. 256 is the narrower width the earlier reader used. `ocrLoad` and the engine read at the reader width: their reply must equal the one at 320 to the last bit and differ from the one at 256 (whether the reader accepts the crop plays no part). ONNX Runtime plans no width, so it pads to 320 as well.
+- **Blank-looking samples.** On `0002.png`, `0005.png`, `0052.png` and `0068.png` the Python check read `_`, `X`, `X` and `A`; `model.rs` compares free reads with those and checks that the allowed set keeps only score characters.
+- **Support-score cases (`model.rs`, #555).** The seven fixed crops give one reason each. No stored sample is refused for its format at the default (the refused ones are blank, clipped or low-confidence), so `Reason::Format` is guarded by the unit tests of `format.rs` and of the reader, not by a real crop.
+- **Cut sweep (`support_score_eval`, `model.rs`, `wrong_values.rs`).** The automation acts only on class 62 and a compound's Grand 16, so a 62 or a 16 that is not the true value (F62, F16) is a wrong pick and must not occur; any other wrong number acts as a miss (OTHER), and `measured_other` is what the reader returned on that backend when it was measured, a bound that shows a regression, not a target. At 48 shifted reads of the fixed handful (a run at the default, tract and ort alike) the split is right 44, left 4, down 0, up 0; the wrong numbers are Grand 1 (41), Grand 10 (3) and class 16 (4, the far-left `+16` crops the sweep injects, which read as an ordinary 16 and so are a miss), none a 62 or a Grand 16. The last three labelled samples are compounds whose Grand score is not 16: a cut that leaves `+10/+1` must not be taken for a 16. The shifted crops are SYNTHETIC: what moves out is lost, as in a real cut, and what moves in is the median gray of its row (for columns) or of its column (for rows), which looks like panel background. A value is judged against: the label where it gives the number, the special value (62, 16) where only the flag is true, else what the reader returned on the unshifted crop (no wrong value was ever seen there), else nothing is known; `py_text` is deliberately not used.
+- **Digit classes in the model test.** The among-digits denominator of the PP-OCRv6 small list is 49 classes (see "The among-digits rule" above).
+- **ONNX Runtime threads (#535, `ort_threads.rs`).** ONNX Runtime's threading documentation says the intra-op pool of N threads counts the calling thread, so a session built with N creates N - 1 threads of its own, kept until the session is dropped. The test counts `/proc/self/task` around a load and a read; the counting runs on Linux (CI) and Android only, and elsewhere the same loads and reads run with a fixed counter. `pthread_join` can return before the kernel removes the thread's entry, so a count right after a drop is read again until it settles. The documentation says nothing of creating pool threads later, and a thread is listed as soon as the call that creates it returns, so the counts after the load and the read are taken without waiting. The default thread count is one per physical core as ONNX Runtime detects it, which neither `std` nor a container's CPU quota tells reliably, so it is only observed. The first load also builds the process's ONNX Runtime environment; with one thread it starts no pool thread, so the count after it is the baseline of every measurement.
+- **Stand-in ONNX models (`tests/common`, `ort_threads.rs`).** Small valid models (opset 13, an `ir_version`) built in the test, so a recogniser slot can be filled without the real model, which CI does not have: input a float tensor `[1, 3, 48, W]` with `W` symbolic, one node (`Identity` for the slot tests), and the recogniser's character list in the metadata. A read on the Identity graph is an engine error, so a test can tell a filled slot from an empty one. The messages are written by hand in protobuf wire format, just enough for ONNX: `ModelProto.ir_version` (8), a `TypeProto.tensor_type` whose `elem_type` is FLOAT (1) and whose shape is a `TensorShapeProto` of `dim` entries, each a `dim_value` (a number) or the `dim_param` `width` (the symbolic width).
+
+### JNI reply layouts
+
+Each reply is one Java `int[]`, with a magic of its own so that no other parser takes it for its reply; the codes are the lines of `native/fga-ffi/src/score_engine/wire-codes.txt`, which the Rust and the Kotlin tests both read. A value and its reason travel separately, so an unknown can never read as a value. The text field is length-prefixed (n code points) and bounded by `MAX_TEXT_CHARS`, a longer text being a misread whose tail the log does not need, and the bound keeping the Java array small whatever the model emits; error messages are cut at `MAX_ERROR_CHARS` (they name a path or a size). The golden vectors of each layout are decoded in the Kotlin wire tests as well (`ScoreWireTest.kt`, `NpLevelWireTest.kt`, `SkillLevelWireTest.kt`, `NpTurnsWireTest.kt`, `BondWireTest.kt`, `WeeklyWireTest.kt`, `GiftCountWireTest.kt`).
+
+**Score reply (`readScore`, magic `FSC2`)**
+
+| Index | Meaning |
+|---|---|
+| 0 | `MAGIC` |
+| 1 | `STATUS_READ` or `STATUS_ERROR` |
+| 2 | class score 0..=62, or `NO_VALUE` |
+| 3 | Grand score 0..=16, or `NO_VALUE` |
+| 4 | display form (`display_code`) |
+| 5 | class reason (`reason_code`), `NO_REASON` with a value |
+| 6 | Grand reason, as index 5 |
+| 7 | text confidence as `f32` bits, NaN when there is none |
+| 8 | weakest character confidence as `f32` bits, NaN when there is none |
+| 9 | microseconds inside Rust, saturated at `i32::MAX` |
+| 10 | flags: `FLAG_SIGN_CORRECTED`, 0 otherwise |
+| 11 | n, the number of code points that follow |
+| 12.. | the recognised text, or the error message, as Unicode code points |
+
+**NP level reply (`readNpLevel`, magic `FNL1`)**
+
+| Index | Meaning |
+|---|---|
+| 0 | `MAGIC` |
+| 1 | `STATUS_READ` or `STATUS_ERROR` |
+| 2 | level 1..=5, or `NO_VALUE` |
+| 3 | reason (`reason_code`), `NO_REASON` with a level |
+| 4 | text confidence as `f32` bits, NaN when there is none |
+| 5 | digit confidence as `f32` bits, NaN when there is none |
+| 6 | microseconds inside Rust, saturated at `i32::MAX` |
+| 7 | flags: `FLAG_AMONG_DIGITS` or 0; the Kotlin parser refuses any other bit |
+| 8 | the digit's confidence among the digit classes as `f32` bits, NaN when there is none |
+| 9 | n, the number of code points that follow |
+| 10.. | the recognised text, or the error message, as Unicode code points |
+
+**Skill level reply (`readSkillLevel`, magic `FSL1`)**
+
+| Index | Meaning |
+|---|---|
+| 0 | `MAGIC` |
+| 1 | `STATUS_READ` or `STATUS_ERROR` |
+| 2 | level in the crop's range (0..=10), or `NO_VALUE` |
+| 3 | reason (`reason_code`), `NO_REASON` with a level |
+| 4 | text confidence as `f32` bits, NaN when there is none |
+| 5 | the weakest level digit's confidence as `f32` bits, NaN when there is none |
+| 6 | microseconds inside Rust, saturated at `i32::MAX` |
+| 7 | flags: `FLAG_AMONG_DIGITS` or 0; the Kotlin parser refuses any other bit |
+| 8 | the weakest level digit's confidence among the digit classes as `f32` bits, NaN when there is none |
+| 9 | n, the number of code points that follow |
+| 10.. | the recognised text, or the error message, as Unicode code points |
+
+**NP change turns reply (`readNpTurns`, magic `FNT1`)**
+
+| Index | Meaning |
+|---|---|
+| 0 | `MAGIC` |
+| 1 | `STATUS_READ` or `STATUS_ERROR` |
+| 2 | turns (1..=9), or `NO_VALUE` |
+| 3 | reason (`reason_code`), `NO_REASON` with turns |
+| 4 | text confidence as `f32` bits, NaN when there is none |
+| 5 | the digit's confidence as `f32` bits, NaN when there is none |
+| 6 | microseconds inside Rust, saturated at `i32::MAX` |
+| 7 | flags; none is defined yet, so always 0 and the Kotlin parser refuses any other |
+| 8 | n, the number of code points that follow |
+| 9.. | the recognised text, or the error message, as Unicode code points |
+
+**Bond reply (`readBond`, magic `FBD1`)**
+
+| Index | Meaning |
+|---|---|
+| 0 | `MAGIC` |
+| 1 | `STATUS_READ` or `STATUS_ERROR` |
+| 2 | a gain's base or a level, or `NO_VALUE` |
+| 3 | a gain's bonus, or `NO_VALUE` for a level and for unknown |
+| 4 | reason (`reason_code`), `NO_REASON` with a value |
+| 5 | text confidence as `f32` bits, NaN when there is none |
+| 6 | the weakest digit's confidence as `f32` bits, NaN when there is none |
+| 7 | microseconds inside Rust, saturated at `i32::MAX` |
+| 8 | flags: `FLAG_AMONG_DIGITS` or 0; the Kotlin parser refuses any other bit |
+| 9 | the weakest digit's confidence among the digit classes as `f32` bits, NaN when there is none |
+| 10 | n, the number of code points that follow |
+| 11.. | the recognised text, or the error message, as Unicode code points |
+
+**Weekly route reply (`readWeekly`, magic `FWK1`)**
+
+| Index | Meaning |
+|---|---|
+| 0 | `MAGIC` |
+| 1 | `STATUS_READ` or `STATUS_ERROR` |
+| 2 | an AP (1..=99), or `NO_VALUE` for a text and for unknown |
+| 3 | reason (`reason_code`); `NO_REASON` with an AP and with a text |
+| 4 | text confidence as `f32` bits, NaN when there is none |
+| 5 | the weakest character's confidence as `f32` bits, NaN when there is none |
+| 6 | microseconds inside Rust, saturated at `i32::MAX` |
+| 7 | flags; none is defined yet, so always 0 and the Kotlin parser refuses any other |
+| 8 | n, the number of code points that follow (the length prefix of the text field) |
+| 9.. | the recognised text, or the error message, as Unicode code points |
+| 9 + n | m, the number of character confidences that follow: n or 0 |
+| 10 + n.. | each character's own confidence as `f32` bits, in text order |
+| 10 + n + m | k, the number of characters whose candidates follow: n or 0 |
+| 11 + n + m.. | per character, `CANDIDATES` pairs: a candidate's code point (`CANDIDATE_BLANK` for the CTC blank, `CANDIDATE_OTHER` for a class that is not one character) and its probability as `f32` bits, most probable first |
+
+**Gift box count reply (`readGiftCount`, magic `FGC1`)**
+
+| Index | Meaning |
+|---|---|
+| 0 | `MAGIC` |
+| 1 | `STATUS_READ` or `STATUS_ERROR` |
+| 2 | count 1..=999, or `NO_VALUE` |
+| 3 | reason (`reason_code`), `NO_REASON` with a count |
+| 4 | text confidence as `f32` bits, NaN when there is none |
+| 5 | the weakest digit's confidence as `f32` bits, NaN when there is none |
+| 6 | microseconds inside Rust, saturated at `i32::MAX` |
+| 7 | flags: `FLAG_AMONG_DIGITS` or 0; the Kotlin parser refuses any other bit |
+| 8 | the digit's confidence among the digit classes as `f32` bits, NaN when there is none |
+| 9 | n, the number of code points that follow |
+| 10.. | the recognised text, or the error message, as Unicode code points |
+
+A request that names a crop kind (skill level, bond, weekly) does so by a code (`crop_code`, the `*_crop` lines of `wire-codes.txt`). In the skill level reply a current level of 0 is the value 0 with `NO_REASON`. In the weekly reply a name or spot answer is its text: the value word is `NO_VALUE` and the reason `NO_REASON`, and only the app's catalogue match turns it into a name; a text longer than `MAX_TEXT_CHARS` is cut, so a cut name can only fail that match. In the NP change turns and weekly replies the flags word is always 0 (none is defined) and the Kotlin parser refuses any other value; in the others the only flag is the among-digits bit (`FLAG_AMONG_DIGITS`), and the parser refuses any other bit.
+
+
+- **Bounds of the text field.** A score text holds at most `+NN/+MM`; an NP level `Lv.N`; a skill level at most `Lv.10/10`; a gift count `x` and at most three digits; a turns digit set leaves at most a few digits; a bond gain line a few dozen characters; a JP quest or spot name at most about twenty characters.
+- **Weekly candidates (#803).** Per character a reply may carry the three most probable classes of the output step the character came from, read from the same output. The app adds a variant form's probability to the character's own and weighs the character against what close catalogue neighbours have at that place, counting 1 minus the three probabilities for every class that is not listed. They travel (k = n) only with a text answer whose confidences travel and whose every character's first candidate is that character with that confidence (the decoder makes it so for a text crop, which has no allowed set); otherwise k = 0. A reply holds at most 11 + 8 x `MAX_TEXT_CHARS` values. The character confidences (m = n) let the app hold a catalogue entry that differs from another in one character to that character's own confidence; they are sent whenever the recogniser gave one finite confidence per character.
+- **Score reply flags.** Index 10 came with the sign correction (`docs/qa/0025-stage-0-baseline.md`, section 4.19), and with it the magic changed from `FSC1` to `FSC2`, so a library and a parser of different layouts cannot meet without the parser refusing the reply (an engine error, which sends the row to the existing reader). `FLAG_SIGN_CORRECTED` is for the diagnostics records only: the values mean the same either way.
+
+### Engine settings and bounds
+
+- **Thread bound.** The largest intra-op or tract thread count accepted (`MAX_INTRA_THREADS`, tract's `MAX_TRACT_THREADS`) is a chosen bound, not a measured one: above the core count of current phone CPUs (10 at most), so a measurement never needs more, while a mistaken argument such as `Int.MAX_VALUE` cannot make the backend create that many threads. Arguments are checked before the lock is taken.
+- **Plans (tract).** The input width is pinned per plan: with a symbolic width tract took 59 ms per crop against 25 ms pinned on the PC (#524). A crop narrower than the minimum width gives that width, planned at load; wider crops get a plan of their own on first use. Plans are kept up to `MAX_PLANS`, since each carries its own optimised graph; the load-time one is never dropped and the oldest of the others goes first. The ONNX export records intermediate shapes with its own symbols (`DynamicDimension.0`), which tract cannot unify with a pinned input shape, so it re-infers them. A contiguous view of the output (`[40 x 18710]` at width 320) is one memcpy instead of an element-by-element collect, about 7% of a read at width 320 on arm64.
+- **Probe timing.** The probes time the recogniser only: JNI copies and the allowed set are not engine cost. A probe load drops the old model before the new one loads, so two models never sit in memory together and a memory reading after a reload shows one; a failed load therefore leaves none.
+- **Executor scope.** `multithread_tract_scope` restores the previous executor only when its closure returns, and `Executor::multithread` panics when the pool cannot be built; the paragraph on tract's executor above explains how the backend catches, restores and raises the panic again, so the caller's panic guard drops the recogniser that stopped mid-run.
+- **Reader width and defaults.** The tract defaults (the reader width 320 on one thread) are the settings the stored samples, the device probe and the live scans were measured with (`docs/qa/0025-stage-0-baseline.md`, sections 4.15 and 4.16; the trim and the width in #639). A test pins `score_engine::settings`, so a change reaches the product only on purpose.
+- **Non-finite output.** A broken SIMD kernel (an emulator is the expected cause) produces NaN or infinity. NaN loses every comparison, so a row of it would decode as the blank and the crop would read as empty; the probe's comparison and `Probabilities::new` therefore refuse non-finite values, and `inf - inf` must not count as a zero difference. The scan costs far less than the inference.
+
+### Decoder, character list and preprocessing
+
+- **Character list.** PaddleOCR ONNX exports carry their characters in the metadata entry `character`, one per line. RapidOCR reads it with Python's `str.splitlines()`, then puts the CTC blank in front (class 0) and a space at the end (the last class). For PP-OCRv6 small that is 18,708 lines and 18,710 classes. The same layout is kept so that a class number means the same character as in the Python check. The 49 digit classes are the ten ASCII digits, ten superscripts (U+00B9, U+00B2, U+00B3, U+2070, U+2074 to U+2079), ten subscripts, nine circled digits (U+2460 to U+2468) and ten fullwidth digits. The 110 code points that NFKC maps to one ASCII digit are those of Python 3.13's `unicodedata` 15.1 (eleven for each digit); a weak digit whose missing probability went to another digit's fullwidth or superscript form was nearly read as that digit, so these forms count in the among-digits denominator (`docs/qa/engine-digit-recovery.md`). The unit tests of `among_digits.rs` use the research's values: the JP gain digit 0.7264 with every digit class summing to 0.7264, and the KR level 7 at 0.8793 of 0.8826.
+- **Decoding.** `ctc::decode` follows RapidOCR's `CTCLabelDecode`: the PaddleOCR export ends in a softmax, so each row sums to one; the score is the mean of the kept steps' probabilities, each rounded to five decimals, the mean rounded again, and 0 for an empty text; the argmax is numpy's (the first of equal maxima wins) and the rounding is numpy's `round(5)` (round half to even). A tie in the candidates goes to the lower class number. The among-digits sum is over the whole softmax row, also when an allowed set restricted which class could win the step, and the candidates are over the whole row, the blank included.
+- **Preprocessing (`docs/qa/0025-stage-0-baseline.md`, section 4.5).** The PC check that chose the model fed the crop upscaled 4x with OpenCV's `INTER_CUBIC` (the measured Python path), then RapidOCR resized it to height 48 (the height the model was trained on) with OpenCV's default `INTER_LINEAR`. Both resamplers copy OpenCV's own 8-bit code on x86 (pixel-centre alignment, replicated borders, weights in 11-bit fixed point), including its SIMD rounding steps, because the model reads small crops where one grey level can matter. Cubic (A = -0.75): integer horizontal pass, float vertical pass rounded half to even; identical to OpenCV 5.1 with IPP switched off on all 370 samples; the Python check ran with IPP on, whose cubic resize differs from OpenCV's own code on 53 of the 10.6 million upscaled pixels, by one grey level each. Linear: OpenCV's (not bit-exact) `INTER_LINEAR` with its SIMD vertical pass, which drops low bits in three steps; identical to OpenCV on all 370 samples; like OpenCV it does not average the pixels it skips when shrinking. The cubic taps follow OpenCV's SSE order (last tap first, each product added separately, no fused multiply-add), and the linear vertical pass drops 4 bits, keeps the high 16 of each product and rounds the last 2. OpenCV derives the step from the size ratio, not from a requested factor, and computes each source position in f32. At the border it pins positions outside the source to the border pixel with full weight, but only horizontally; vertically it clamps the row indices and keeps the weights. The input is normalised in float32 steps as numpy does: divide by 255, subtract 0.5, divide by 0.5.
+- **Widths and limits.** The default minimum width is RapidOCR's `rec_img_shape` width 320 (narrower crops are padded, never shrunk below), the width the Python results used; the tract backend's reader width is the same. The model emits one output step per 8 input columns (40 steps at 320, 4 at 32), so 32 is the smallest minimum width. Size limits: matching runs on 720p frames, at most about 1,680 px wide (21:9 at a height of 720), and a text line there is well under 100 px tall, so a crop past the limits is not a text line and is refused before anything is allocated; within them every size product stays far below 2^31, so it cannot overflow where `usize` is 32 bits (armeabi-v7a), the largest being the cubic pass's buffer, 2048 x 16384 = 2^25 values. The widest model input is 4,032: a line across a 1,680 px frame at 20 px high (smaller than any game text at 720p) needs 48 x 84, and its output has 512 steps of 18,710 classes, about 38 MB, the most one crop should cost. The widest crop is a full 720p frame width with margin and the tallest is more than twice the tallest text line in a 720p frame. The maximum upscale is twice the measured 4x, to leave room for trying other scales.
+- **Support-score clipping (`clipping.rs`).** The reader decides from the pixels whether the score field is cut off at the bottom: text that runs into a textureless band has lost the lower part of every digit, whatever it reads as. There is no left or right rule (owner decision, after the cut sweep showed what such rules cost in labelled reads): a cut can only shorten a number, so it cannot create the 62 or the 16 the automation acts on, and on real screens `+62/+16` fills the crop edge to edge, so ink at the left or right edge does not separate a whole field from a cut one; what a cut at the sides does to other numbers is measured by the sweep and counts as misses. The 60x30 score region is assumed. A pixel at or below the outline threshold belongs to the dark outline the game draws around score digits; the black columns at the right are outside the game screen (the capture is narrower than the crop), so the content ends at the last column that is not all zero; an all-black crop counts as nothing to read. A row without texture has steps between neighbouring pixels, and a spread, within the limits of the constants; a flat band shorter than its minimum height is a smooth background, not the end of the content; the rows above a flat band are searched for outline pixels; and a background with texture everywhere, as the game panel has, is not mistaken for the band (a perfectly flat one would look like it).
+
 ## Models
 
 A classifier model changes what a reader returns, so it is handled like a template image.
