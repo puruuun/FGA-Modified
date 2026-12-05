@@ -169,6 +169,7 @@ class QuestRecordsTest {
         assertEquals(listOf(0L, 8395L, 8395L, 0L, 0L), grandDuel.map { it.parentWarId })
         val duel = questRecords(readUserQuest(listOf(94145400L, 94149901L, 94147001L, 93000001L).joinToString(",", "[", "]") { duelRow(it) }), grandDuel)
         fun kinds(id: Long) = duel.single { it.id == id }.kinds
+        // owner 2026-11-26, #755, wiki/scripts/Gains-Tracker-KR.md
         assertEquals(setOf(QuestFilter.GrandDuel), kinds(94145400))
         assertEquals(setOf(QuestFilter.GrandDuel), kinds(94149901))
         assertTrue(94149901L in questView(duel, QuestFilter.All, "", QuestSort.Clears).rows.map { it.id })
