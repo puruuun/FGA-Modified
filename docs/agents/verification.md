@@ -26,7 +26,15 @@ Read this when you verify a PR, when you implement a risky change (the guard-che
 - Checks that the tests cover the requirements and the failure and guard cases.
 - Looks for missed edge cases and effects outside the stated scope.
 - Re-runs the full unit tests and re-records the screenshots itself instead of trusting the implementer's report.
-- Takes evidence from the code, not from comments (owner decision, 2026-11-17, #458). It never accepts a behaviour because a comment claims it. It traces the code, and reports a comment that the code contradicts.
+- Takes evidence from the code only (owner decisions, 2026-11-17, #458, and 2026-12-05, #885).
+  - It reads the change through `py tools/ci/comment_check.py diff <base>...HEAD`, which leaves comments out.
+  - It reads code through `py tools/ci/comment_check.py show <path>`, which keeps the line numbers and blanks the comments.
+  - It never accepts a behaviour because a comment, a commit message or the implementer's report claims it. It traces the code.
+- Reports a comment in the change that the allow-list in [`AGENTS.md`](../../AGENTS.md) does not allow, for example in a file type that CI does not check.
+- Treats owner decisions as premises (owner decision, 2026-12-05, #885).
+  - The planner's prompt lists the owner decisions that the issue records, such as a threshold the owner set after playing.
+  - The verifier checks that the code does exactly what the decision says, and nowhere wider. A decided value or behaviour is not a finding because it looks risky.
+  - Evidence against a decision that the owner did not have (for example a real sample that the decided threshold reads wrong) goes in the report as "owner decision to revisit", not as a send-back. The planner takes it to the owner.
 - Checks that the fakes and mocks in the tests return only values, states and exceptions that the real implementation can return in that situation (#455 slipped through a fake that did not).
 - Checks that each new guard or regression test fails without its guard. It briefly disables or reverts the protected line, runs only that test, confirms that it fails, and restores the line. The report names the tests checked this way. A test that still passes protects nothing and is a finding. **The implementer does the same check before it reports.**
 - For capture and log work, checks memory: what stays resident, what is loaded per response or per screen, and whether anything grows without bound (the log feature once ran out of memory by loading everything). It reports this even when it passes.

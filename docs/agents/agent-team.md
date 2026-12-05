@@ -45,6 +45,12 @@ Owner decision, 2026-11-01. A green CI and the implementer's report are not enou
 
 - **Matches the spec:** every requirement in the issue and in the approved walkthrough is implemented, and nothing outside the agent prompt rides along.
 - **Tests mean something:** the tests check the actual requirements, including the failure and guard cases, and are not written just to pass.
+- **No comments** (owner decision, 2026-12-05, #885):
+  - The change adds no comment outside the allow-list in `AGENTS.md`.
+  - It removed the fork's comments from the files it touched (`py tools/ci/comment_check.py touched <base>...HEAD` is empty).
+  - What a removed comment recorded is still recorded where its source marker points, or in the PR description.
+  - Read the diff through `comment_check.py diff`, as the verifier does.
+- **Owner decisions in the verifier prompt:** list the owner decisions that the issue records, so that the verifier treats them as premises ([`verification.md`](verification.md)).
 - **Every screen shape:** coordinate and template changes hold at 16:9 and 21:9, per [`coordinates.md`](coordinates.md).
 - **Recorded:** write what was checked, and anything sent back to the implementer, in a PR comment or in the version's validation record under `docs/qa/`.
 - A risky change also needs its verification run first: [`verification.md`](verification.md).

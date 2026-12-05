@@ -105,10 +105,16 @@ app  ──▶ scripts ──▶ libautomata
 
 - Target servers: new features and fixes are designed, specified and tested for **KR and official JP (`GameServer.Jp.Original`)**. The owner plays both. Do not add branches, tests or walkthrough steps for NA, BetterFGO, CN or TW, and do not ask the owner about them; see [`docs/agents/servers-and-assets.md`](docs/agents/servers-and-assets.md). Existing upstream code for those servers stays, and upstream syncs keep merging it.
 - Kotlin official code style; `kotlin.time.Duration` is used everywhere for waits.
-- Comments:
-  - Write comments for *why*: constraints, external facts (for example 1440p coordinates or the 1px outline of game text) and owner decisions.
-  - Do not restate what the code does, and do not explain inside a test why it passes.
-  - When code changes, update or delete the comments next to it in the same commit.
+- **Code carries no comments** (owner decision, 2026-12-05, #885). A reviewer or verifier judges the code, never a comment's claim.
+  - Only these are allowed:
+    - a **source marker**: one line that holds only references (`owner YYYY-MM-DD`, `#N`, `FGA #N` for upstream, a repository path, an `https://` URL), for example `// owner 2026-12-04, #849`. It may trail code on the same line;
+    - Rust `// SAFETY:` before an `unsafe` block;
+    - tool directives (`//noinspection`, `# noqa` and the others that `tools/ci/comment_check.py` lists).
+  - There are no doc comments (KDoc, `///`, `//!`, Python docstrings) and no block comments. Tests follow the same list: a test's name says what it checks.
+  - The why, owner decisions and measurements go in the issue, the PR description, `docs/design/`, `docs/agents/` or `docs/qa/`. A test pins the behaviour that a decision protects.
+  - A change removes the fork's comments outside the list from every file it touches. `py tools/ci/comment_check.py touched <base>...HEAD` lists them. Upstream's own comments stay, so that upstream syncs keep merging.
+  - A removed comment that records an owner decision or a measurement becomes a source marker to where that is recorded (`git log -S` finds the PR that added it). If it is recorded nowhere, the PR description records it.
+  - Main CI refuses a new comment outside the list in `.kt`, `.kts`, `.rs` and `.py` files. Other code and config files (shell, YAML, TOML, ProGuard) follow the rule by review.
 - Hilt + KSP for DI; Compose (BOM-managed) with several `ExperimentalX` opt-ins already enabled in `app/build.gradle.kts`.
 - Dependencies live in `gradle/libs.versions.toml` — always add/bump there, never inline coordinates.
 - `wiki/` is the source of the GitHub Pages manual (`.github/workflows/pages.yml`); the GitHub wiki is not used — detailed user-facing docs go there, while `README.md` (Korean), `README.en.md` (English), and `README.ja.md` (Japanese) are separate files that describe the latest stable release. Their feature tables and release links are updated together, at stable promotion only.
