@@ -21,7 +21,6 @@ class ChaldeaWaveBoundaryTest {
     private val fixtures = Json.parseToJsonElement(javaClass.getResource("/chaldea/converter-parity.json")!!.readText()).jsonArray
     private fun fixture(name: String) = fixtures.first { it.jsonObject.text("name") == name }.jsonObject
 
-    /** Fixture metadata plus a fake quest source. [quest] null = no quest data, [fail] = the load throws. */
     private fun converter(
         fixture: JsonObject, quest: JsonObject? = null, fail: Boolean = false, requests: MutableList<String> = mutableListOf()
     ) = ChaldeaCommandConverter(object : ChaldeaMetadata {
@@ -38,7 +37,7 @@ class ChaldeaWaveBoundaryTest {
     private fun stages(count: Int) =
         JsonObject(mapOf("id" to JsonPrimitive(94150847), "stages" to JsonArray(List(count) { JsonObject(emptyMap()) })))
 
-    /** Share URL of a fixture battle, pointing at the owner's reported quest (94150847, phase 1). */
+    // #180
     private fun url(fixture: JsonObject, id: Int = 94150847, phase: Int = 1): String {
         val data = fixture.getValue("data").jsonObject
         val quest = JsonObject(mapOf("id" to JsonPrimitive(id), "phase" to JsonPrimitive(phase)))
@@ -46,7 +45,7 @@ class ChaldeaWaveBoundaryTest {
     }
 
     @Test fun `one wave quest turns every boundary into a same wave turn`() = runBlocking {
-        val f = fixture("np-self-death") // two attacks: reference output 4,#,a34
+        val f = fixture("np-self-death")
         val link = url(f)
         assertEquals(2, ChaldeaShare.decode(link).array("actions")!!.count { it.jsonObject.text("type") == "attack" })
         val result = converter(f, stages(1)).convertWithBoundaries(link)
@@ -64,14 +63,13 @@ class ChaldeaWaveBoundaryTest {
         assertFalse(result.ambiguous)
         assertEquals(listOf(true), result.preset)
         assertEquals("4,#,a34", result.build(result.preset))
-        // Fewer attacks than waves (the record stops early) is still today's output.
         val early = converter(f, stages(5)).convertWithBoundaries(url(f))
         assertFalse(early.ambiguous)
         assertEquals("4,#,a34", early.build(early.preset))
     }
 
     @Test fun `more attacks than waves is ambiguous and a user choice is applied`() = runBlocking {
-        val f = fixture("np-retreat") // attacks 4 and a34, then a trailing skill: 4,#,a34,#,b
+        val f = fixture("np-retreat")
         val result = converter(f, stages(2)).convertWithBoundaries(url(f))
         assertEquals(2, result.questWaves)
         assertEquals(2, result.boundaryCount)
@@ -81,7 +79,6 @@ class ChaldeaWaveBoundaryTest {
         assertEquals("4,a34,#,b", chosen)
         AutoSkillCommand.parse(chosen)
         assertEquals("4,a34,b", result.build(listOf(false, false)))
-        // Six attacks in a two wave quest, and exactly six waves is no longer ambiguous.
         val long = fixture("five-turn-death-timer")
         val many = converter(long, stages(2)).convertWithBoundaries(url(long))
         assertTrue(many.ambiguous)
@@ -101,7 +98,6 @@ class ChaldeaWaveBoundaryTest {
             assertEquals("4,#,a34", result.build(result.preset))
         }
         assertEquals(null, failed.questWaves)
-        // Share data without a usable quest never asks the source.
         val requests = mutableListOf<String>()
         val data = f.getValue("data").jsonObject
         val noQuest = encode(JsonObject(data + ("quest" to JsonPrimitive("x"))).toString())

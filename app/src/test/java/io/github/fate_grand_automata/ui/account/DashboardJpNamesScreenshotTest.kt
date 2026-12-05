@@ -23,7 +23,6 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.test.assertEquals
 
-/** Real dashboard rendered from synthetic account and Atlas lists, with generated local images. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])

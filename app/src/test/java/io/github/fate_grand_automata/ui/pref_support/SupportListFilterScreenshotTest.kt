@@ -38,11 +38,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * The support list filter of #695, light and dark, Korean: the launcher (capture off, filter panel, weekly panel) at
- * the width the overlay window takes with a side panel on a 16:9 screen 720dp high, and the More and profile screens
- * at 360dp. Images land in `build/outputs/roborazzi/support695/`. Recorded by `:app:recordRoborazziCi`.
- */
+// #695
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -52,8 +48,6 @@ class SupportListFilterScreenshotTest(private val dark: Boolean) {
         @ParameterizedRobolectricTestRunner.Parameters(name = "dark={0}")
         fun params() = listOf(arrayOf<Any>(false), arrayOf<Any>(true))
 
-        // The overlay window on 1280x720dp: about 65% of the width alone, 1.4 times that with the filter panel, and the
-        // whole width less a margin with the weekly panel.
         const val LAUNCHER_WIDTH = 832
         const val LAUNCHER_FILTER = 1164
         const val LAUNCHER_WIDE = 1256
@@ -116,7 +110,6 @@ class SupportListFilterScreenshotTest(private val dark: Boolean) {
 
     @Test fun launcherFilterPanel() = filterPanel("ko")
 
-    // The buttons' labels are longest in Japanese.
     @Test fun launcherFilterPanelJa() = filterPanel("ja")
 
     private fun filterPanel(locale: String) {
@@ -173,7 +166,7 @@ class SupportListFilterScreenshotTest(private val dark: Boolean) {
         }
     }
 
-    // The same composition feature on and off: the screen is the one from before the filter existed (#708).
+    // #708
     @Test fun battleConfigSupportScreen() {
         val prefs = prefs()
         val support = prefs.forBattleConfig("t").support.apply {

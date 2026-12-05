@@ -12,10 +12,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-/**
- * CE No. 2722 is JP-only, so the Korean and Japanese names are the owner's and nothing else checks that the
- * asset, the name map, the three strings and the id table were all added together.
- */
 class BuiltinCeMercilessAndCompleteTest {
     private val folder = "Merciless and Complete"
     private val stringName = "ce_name_merciless_and_complete"

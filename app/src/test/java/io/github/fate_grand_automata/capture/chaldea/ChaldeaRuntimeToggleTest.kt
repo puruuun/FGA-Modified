@@ -21,7 +21,7 @@ import java.io.File
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** Issue #358 fix 2: a switch change made while the app runs must reach the manager without a restart. */
+// #358
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class ChaldeaRuntimeToggleTest {
@@ -54,14 +54,12 @@ class ChaldeaRuntimeToggleTest {
         Thread.sleep(200)
         repeat(5) { System.gc(); System.runFinalization(); Thread.sleep(50) }
         assertNull(ChaldeaSyncManager.hooks)
-        // The UI writes through its own PrefsCore over the same file.
         val uiPrefs = PrefsCore(PrefMaker(store), context)
         uiPrefs.chaldeaSyncEnabled.set(true)
         assert(waitFor { ChaldeaSyncManager.hooks != null }) { "apply(true) never ran" }
         assertNotNull(ChaldeaSyncManager.hooks)
     }
 
-    /** R8 removes write-only fields; without a ProGuard keep rule the settings collector is garbage collected in the beta build. */
     @Test fun theSettingsCollectorFieldsHaveAKeepRule() {
         val rules = repoInput("fga.proguardRules").readText()
         for (name in listOf("settingsScope", "settingsJob")) {

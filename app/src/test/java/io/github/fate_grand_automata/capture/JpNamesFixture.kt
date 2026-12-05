@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.capture
 
-/** Handwritten public-list and account fixtures, shared with the dashboard screenshot test. */
 internal object JpNamesFixture {
     fun icon(server: String, id: Long) = "https://static.atlasacademy.io/$server/test-only/$id.png"
 

@@ -14,11 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/**
- * Issue #811 step 3a: the run's [ISupportScoreReader] is the engine-only reader on the run's engine,
- * with no other reader behind it; the score scan reads with the engine itself. Hilt builds the graph from these declarations, so the test reads
- * them.
- */
+// #811
 class SupportScoreReaderBindingTest {
     @Test fun `the script component binds the engine-only reader as the score reader`() {
         val binds = ScriptsModule::class.java.declaredMethods.filter {
@@ -33,7 +29,6 @@ class SupportScoreReaderBindingTest {
         val types = injected.parameterTypes.toList()
         assertTrue(SupportScoreEngine::class.java in types)
         assertFalse(ISupportScoreReader::class.java in types)
-        // One per run: the selection's reads and its diagnostics cap share the instance.
         assertTrue(EngineSupportScoreReader::class.java.isAnnotationPresent(ScriptScope::class.java))
     }
 

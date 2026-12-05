@@ -34,7 +34,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Builds the top-level AP widget RemoteViews and applies them inside a real AppWidgetHostView. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32], qualifiers = "ko")
 class ApWidgetViewsTest {
@@ -44,7 +43,6 @@ class ApWidgetViewsTest {
     private val originalScope = WidgetRefresh.scope
 
     @Before fun setup() {
-        // Drain any background WidgetRefresh work started by AutomataApplication.onCreate and run receiver updates inline.
         WidgetSettingsObserver.stop()
         runBlocking {
             originalScope.coroutineContext[Job]?.children?.toList()?.forEach { it.cancelAndJoin() }
@@ -98,7 +96,6 @@ class ApWidgetViewsTest {
         assertEquals("계정 데이터 없음", message.text.toString())
         assertEquals(View.GONE, host.findViewById<View>(R.id.ap_flipper).visibility)
         assertNull(find(host)?.adapter)
-        // The message opens the app.
         message.performClick()
         assertEquals(
             io.github.fate_grand_automata.ui.main.MainActivity::class.java.name,
@@ -270,7 +267,6 @@ class ApWidgetViewsTest {
         sent.forEach { assertEquals(ApWidgetNavReceiver::class.java.name, it.component!!.className) }
         assertEquals(listOf(ApWidgetNavReceiver.NEXT, ApWidgetNavReceiver.PREVIOUS), sent.map { it.getIntExtra(ApWidgetNavReceiver.EXTRA_DIRECTION, 0) })
         assertEquals(listOf(21, 21), sent.map { it.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) })
-        // Every widget id and direction has its own request code.
         val codes = listOf(1, 2).flatMap { id -> listOf(1, -1).map { shadowOf(navPendingIntent(context, id, it)).requestCode } }
         assertEquals(4, codes.toSet().size)
     }
@@ -306,7 +302,6 @@ class ApWidgetViewsTest {
         ApWidgetRenderer.step(context, a, ApWidgetNavReceiver.NEXT)
         assertEquals("7002", ApWidgetShown.get(context, a))
         assertNull(ApWidgetShown.get(context, b))
-        // The 15-minute refresh redraws everything and keeps the choice.
         ApWidgetRenderer.updateAll(context)
         assertEquals("7002", ApWidgetShown.get(context, a))
         assertNull(ApWidgetShown.get(context, b))
@@ -317,7 +312,6 @@ class ApWidgetViewsTest {
         ApWidgetRenderer.loader = { data(3) }
         val a = shadowOf(manager).createWidget(ApWidgetReceiver::class.java, R.layout.widget_ap_root)
         val b = shadowOf(manager).createWidget(ApWidgetReceiver::class.java, R.layout.widget_ap_root)
-        // The receiver's work runs inline, so the step is done when onReceive returns.
         ApWidgetNavReceiver().onReceive(
             context,
             android.content.Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, b).putExtra(ApWidgetNavReceiver.EXTRA_DIRECTION, -1),
@@ -353,17 +347,14 @@ class ApWidgetViewsTest {
     @Test fun updateAllDrawsEveryPlacedWidgetThroughAHostView() = runBlocking {
         val manager = AppWidgetManager.getInstance(context)
         val shadow = shadowOf(manager)
-        // createWidget triggers onUpdate, which renders with the current loader; the real loader reads account state.
         ApWidgetRenderer.loader = { data(3) }
         val id = shadow.createWidget(ApWidgetReceiver::class.java, R.layout.widget_ap_root)
         ApWidgetRenderer.updateAll(context)
         val hostView = shadow.getViewFor(id)
         settleMainLooperAndAsyncTasks()
-        // The shadow host reapplies the views; adapter contents are checked where the views are applied fresh.
         assertEquals(View.VISIBLE, hostView.findViewById<View>(R.id.ap_flipper).visibility)
         assertEquals(View.GONE, hostView.findViewById<View>(R.id.ap_no_data).visibility)
         assertEquals(1, manager.getAppWidgetIds(ComponentName(context, ApWidgetReceiver::class.java)).size)
-        // A later refresh with no data replaces the stack with the message.
         ApWidgetRenderer.loader = { ApWidgetState.NoData }
         ApWidgetRenderer.updateAll(context)
         settleMainLooperAndAsyncTasks()

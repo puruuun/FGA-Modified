@@ -18,7 +18,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The hand-made `nice_war` fixture and account table of [QuestRecordsTest], projected as the loader would. */
 internal fun questRecordsFixture(names: Boolean = true): List<QuestRecord> {
     val wars = if (names) GameNames.summarizeWars(NICE_WAR_FIXTURE) else emptyList()
     val table = listOf(
@@ -68,7 +67,6 @@ class QuestRecordsUiTest {
         waitFor("quest:93000001")
         compose.onNodeWithTag("dashboard-section:${DashboardBlockId.QuestRecords}").assertExists()
         compose.onNodeWithText("퀘스트 기록").assertExists()
-        // Story quests (1000000, 94010102) count under 전체.
         compose.onNodeWithTag("quest-records-summary").assertTextEquals("클리어 1,984회 · 클리어한 퀘스트 9개")
         compose.onNodeWithTag("quest-clears:93000001").assertTextEquals("687회")
         compose.onNodeWithTag("quest-challenges:93000001").assertTextEquals("도전 690")

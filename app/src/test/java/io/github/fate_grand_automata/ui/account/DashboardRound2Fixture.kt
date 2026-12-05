@@ -3,11 +3,6 @@ package io.github.fate_grand_automata.ui.account
 import io.github.fate_grand_automata.capture.*
 import java.io.File
 
-/**
- * An account with servants of every rarity and several classes, so the Overview and Servants numbers mean something.
- * Servant ids 1..70 form the account server's list; the account owns ids that are not a multiple of three up to 60.
- * Icons are placeholders and item names are "Item #id" on purpose.
- */
 internal class Round2Fixture(val withCatalog: Boolean = true) {
     private val base = DashboardUiFixture()
     private val classes = listOf("saber", "archer", "lancer", "rider", "caster", "assassin", "berserker")
@@ -23,7 +18,7 @@ internal class Round2Fixture(val withCatalog: Boolean = true) {
     val names: GameNameMap = base.names.copy(
         servants = catalog.mapValues { it.value.name ?: "" },
         servantData = catalog,
-        accountServants = if (withCatalog) catalog else emptyMap(), // AFTER-ONLY
+        accountServants = if (withCatalog) catalog else emptyMap(),
         itemData = base.names.itemData + (94065901L to AtlasBasic(94065901, "Item #94065901", "friendshipUpItem")) +
             (94000001L to AtlasBasic(94000001, "칼데아의 몽화", "skillLvUp")) + (7999L to AtlasBasic(7999, "성배", "tdLvUp")),
     )
@@ -50,7 +45,7 @@ internal class Round2Fixture(val withCatalog: Boolean = true) {
 
     val data: DashboardData = dashboardData(state, names)
 
-    /** Every section, with the formations of [case]; the same layout the #594 shots used. */
+    // #594
     fun allSections(case: FormationCase): DashboardData = data.copy(
         formations = case.data.formations,
         equips = listOf(DashboardEquip(1, 10, true)),

@@ -28,7 +28,6 @@ class BattleLogStorageTest {
     private val details get() = File(directory, "battle-log/details")
     private fun detailFiles() = details.listFiles().orEmpty().map { it.name }.sorted()
 
-    /** 12 item rows and 6 bond rows per battle, like the largest real runs. */
     private fun battle(time: Long, quest: Long? = 10001): BattleGains = BattleGains(
         time = time, questId = quest,
         items = (1..12).map { GainedItem(2, 6000L + it, it.toLong()) },
@@ -58,7 +57,6 @@ class BattleLogStorageTest {
         assertEquals(1, detailFiles().size)
         assertFalse(index.readText().contains("\"battles\":[{"))
         assertEquals(original.gains!!.battles, repository.battles("a"))
-        // Same data after a restart.
         assertEquals(summary, BattleLogRepository(directory).entries.first().single())
     }
 
@@ -84,7 +82,6 @@ class BattleLogStorageTest {
     @Test
     fun dashboardQuestIdIsTheNewestBattlesQuest() = runBlocking {
         val repository = BattleLogRepository(directory)
-        // Newest by time is the first row even though the list order is shuffled.
         val run = RunGains(battles = listOf(battle(500, 3L), battle(100, 1L), battle(300, 2L))).finish(null)
         val original = battleLogFixture("q").copy(gains = run)
         val expected = original.gains!!.battles.maxByOrNull { it.time }?.questId
@@ -215,7 +212,6 @@ class BattleLogStorageTest {
         assertTrue(repository.entries.first().isEmpty())
         assertTrue(legacy.exists())
         assertFalse(index.exists())
-        // Writes must not clobber the unread log while the migration cannot finish.
         repository.add(entry("c", 3))
         assertTrue(legacy.exists())
         storage.failIndexWrite = false
@@ -239,7 +235,7 @@ class BattleLogStorageTest {
         val repository = BattleLogRepository(storage)
         storage.failLoad = true
         assertTrue(repository.entries.first().isEmpty())
-        repository.add(entry("x", 1)) // load fails: nothing thrown, nothing written
+        repository.add(entry("x", 1))
         assertFalse(index.exists())
         storage.failLoad = false
         repository.add(entry("a", 1))

@@ -31,11 +31,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Guards that a phone-sized window renders the battle config exactly like the legacy single
- * column, and that a wide window really differs. Runs in CI (the name does not end in
- * `ScreenshotTest`).
- */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -47,7 +42,6 @@ class BattleConfigCompactIdentityTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
-    /** Renders the screen once with the legacy path and once with the default, in one composition. */
     private fun renderBoth(widthDp: Int, heightDp: Int): Pair<Bitmap, Bitmap> {
         RuntimeEnvironment.setQualifiers("w${widthDp}dp-h${heightDp}dp-hdpi")
         val config = BattleConfigCore("identity_$widthDp", context).apply {

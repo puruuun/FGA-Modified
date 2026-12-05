@@ -45,12 +45,10 @@ class CaptureGatingUiTest {
             val node = compose.onNode(hasText(title(it)) and hasAnyAncestor(hasTestTag("more-tab:AdditionalFeatures")))
             if (shown) node.assertExists() else node.assertDoesNotExist()
         }
-        // The collection settings entry stays on Android 10+ whatever the switch says.
         compose.onNode(hasText(title(R.string.capture_title)) and hasAnyAncestor(hasTestTag("more-tab:AdditionalFeatures"))).assertExists()
         tab(R.string.p_storage)
         val icons = compose.onNode(hasText(title(R.string.icon_prefetch_title)))
         if (shown) icons.assertExists() else icons.assertDoesNotExist()
-        // The default support image extraction is not a log-collection feature.
         compose.onNodeWithText(title(R.string.support_menu_extract_default_support_images)).assertExists()
     }
 

@@ -79,16 +79,13 @@ class BattleGroupTest {
         composeRule.onNodeWithTag("mission-popup-clear-seconds-title").assertIsDisplayed()
         composeRule.onNodeWithText(seconds10).assertIsDisplayed()
 
-        // Switch is off by default: "+" must not change the value.
         composeRule.onNodeWithText("+").performClick()
         composeRule.onNodeWithText(seconds10).assertIsDisplayed()
         assertEquals(10, prefs.missionPopupClearSeconds.get())
 
-        // Verify one-line layout next to the title (16 dp gap + 20 dp DeltaButton padding, not pushed to the right edge).
         assertEquals(36f * composeRule.density.density, minusBounds.left - titleBounds.right, 2f)
         assertTrue(plusBounds.top < titleBounds.bottom && plusBounds.bottom > titleBounds.top)
 
-        // Toggle the switch on: "+" changes 10 -> 11.
         composeRule.onNodeWithTag("battle-group-list").performScrollToNode(hasText(switchTitle))
         composeRule.onNodeWithText(switchTitle).performClick()
         composeRule.onNodeWithTag("battle-group-list").performScrollToNode(hasTestTag("mission-popup-clear-seconds"))

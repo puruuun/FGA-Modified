@@ -60,7 +60,6 @@ class WidgetStyleTest {
     }
 
     @Test fun cardDrawableAlphaMatchesTheOpacityStep() {
-        // The XML colours are written out per step; read the first gradient colour back.
         fun startAlpha(res: Int): Int {
             val xml = context.resources.getXml(res)
             while (xml.eventType != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
@@ -92,7 +91,6 @@ class WidgetStyleTest {
         assertEquals(android.graphics.Color.WHITE, card)
         assertTrue(contrast(color(p.onSurface), card) >= 7.0)
         assertTrue(contrast(color(p.secondary), card) >= 4.5)
-        // The full-at line uses a darker green; the dark theme's mint would be unreadable on white.
         assertTrue(contrast(color(p.fullAt), card) >= 4.5)
         assertTrue(contrast(color(widgetPalette(WidgetTheme.Dark).fullAt), card) < 3.0)
     }

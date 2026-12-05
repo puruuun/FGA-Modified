@@ -5,12 +5,6 @@ import android.os.Looper
 import org.robolectric.Shadows.shadowOf
 import java.util.concurrent.ThreadPoolExecutor
 
-/**
- * Runs the main looper until the platform's background work for it is finished.
- * RemoteViews apply collection and bitmap work on the AsyncTask pool and post the result to the main looper,
- * so one idle is not enough. This waits for the pool to drain, not for a fixed time, then idles again until
- * a full pass finds nothing left. The long bound only turns a hang into a failure.
- */
 @Suppress("DEPRECATION")
 internal fun settleMainLooperAndAsyncTasks() {
     val pool = AsyncTask.THREAD_POOL_EXECUTOR as ThreadPoolExecutor

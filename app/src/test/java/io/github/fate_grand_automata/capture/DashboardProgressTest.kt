@@ -15,7 +15,6 @@ class DashboardProgressTest {
 
     private val master = "[" + week(1, 0, 1000, 11, 12) + "," + week(2, 1000, 2000, 21, 22, 23, 24, 25, 26, 27) + "]"
 
-    // Every folder is removed after the test, also when an assertion fails halfway.
     private val made = mutableListOf<File>()
     private fun dir() = createTempDirectory("progress").toFile().also(made::add)
     @AfterTest fun removeFolders() { made.forEach { it.deleteRecursively() }; made.clear() }
@@ -25,14 +24,11 @@ class DashboardProgressTest {
 
     private fun input(snapshot: Long, achieved: Set<Long>?, points: List<DashboardEventPoint> = emptyList()) = DashboardProgressInput(snapshot, achieved, points)
 
-    // Weekly line
-
     @Test fun theCurrentSetIsChosenByTheSnapshotTimeAndCountsAchievedAndReceivedOnly() = runBlocking<Unit> {
         val dir = dir()
         val achieved = setOf(21L, 23L, 27L)
         val progress = loader(dir).resolve(input(1500, achieved), "KR", network = true)
         assertEquals(WeeklyProgress(1000, 2000, done = 3, total = 7), progress.weekly)
-        // An earlier snapshot belongs to the previous set, which has its own mission ids.
         assertEquals(WeeklyProgress(0, 1000, done = 0, total = 2), loader(dir).resolve(input(500, achieved), "KR", network = true).weekly)
         dir.deleteRecursively()
     }
@@ -40,7 +36,6 @@ class DashboardProgressTest {
     @Test fun aMissionWithoutARowIsNotDoneAndRowsOfOtherSetsAreIgnored() {
         val week = AtlasWeekly.activeWeek(master, 1500)
         assertEquals(0, weeklyProgress(week, emptySet())!!.done)
-        // 11 and 12 belong to the past set, 99 to no set at all.
         assertEquals(1, weeklyProgress(week, setOf(11L, 12L, 99L, 22L))!!.done)
         assertEquals(7, weeklyProgress(week, week.missions.map { it.id.toLong() }.toSet())!!.done)
     }
@@ -50,7 +45,6 @@ class DashboardProgressTest {
         assertNull(loader(dir, masterBody = null).resolve(input(1500, setOf(21L)), "KR", network = true).weekly)
         assertNull(loader(dir, masterBody = null).resolve(input(1500, setOf(21L)), "KR", network = false).weekly)
         assertNull(loader(dir, masterBody = "[]").resolve(input(1500, setOf(21L)), "KR", network = true).weekly)
-        // The failed attempts above left a retry marker in [dir], so the cases below start from clean folders.
         val clean = dir()
         assertNull(loader(clean).resolve(input(1500, achieved = null), "KR", network = true).weekly)
         assertNull(loader(clean).resolve(input(5000, setOf(21L)), "KR", network = true).weekly)
@@ -65,8 +59,6 @@ class DashboardProgressTest {
         assertNull(projectProgressInput(100, null, emptyList())!!.achievedMissions)
         assertNull(projectProgressInput(100, null, null))
     }
-
-    // Event lines
 
     private fun points(vararg rows: String) = Json.parseToJsonElement("[${rows.joinToString(",")}]").jsonArray.map { it.jsonObject }
 
@@ -124,7 +116,6 @@ class DashboardProgressTest {
         assertEquals(first, second)
         assertEquals(EventProgress(7, "이벤트 7", 50, 300, 1000, 2000), first.events.single())
         assertEquals(listOf("KR-7.json"), File(dir, "events").list()!!.toList())
-        // The same event id on the other server is a different file.
         loader.resolve(input(1500, null, rows), "JP", network = true)
         assertEquals(listOf("KR" to 7L, "JP" to 7L), fetched)
         dir.deleteRecursively()
@@ -141,7 +132,6 @@ class DashboardProgressTest {
         assertTrue(emitted[0].events.isEmpty() && emitted[0].weekly == null)
         assertEquals(1, emitted[1].events.size)
         assertNotNull(emitted[1].weekly)
-        // Everything is cached now: one emission and no download.
         fetches = 0
         assertEquals(1, loader.load(input(1500, setOf(21L), rows), "KR").toList().size)
         assertEquals(0, fetches)
@@ -158,13 +148,11 @@ class DashboardProgressTest {
         val emitted = loader.load(input(1500, setOf(21L), listOf(DashboardEventPoint(7, 50, 1500))), "KR").toList()
         assertEquals(listOf(DashboardProgress()), emitted)
         assertEquals(0, fetches + downloads)
-        // The same holds for a network pass asked for directly: every request checks on its own.
         loader.resolve(input(1500, setOf(21L), listOf(DashboardEventPoint(7, 50, 1500))), "KR", network = true)
         assertEquals(0, fetches + downloads)
         dir.deleteRecursively()
     }
 
-    // A script can start while the dashboard is already downloading, so the check is repeated before every request.
     @Test fun aScriptStartingAfterTheMasterDownloadStopsTheEventRequests() = runBlocking<Unit> {
         val dir = dir()
         var allowed = true

@@ -154,7 +154,6 @@ class DashboardDataTest {
     private fun colRow(id: Long, name: String, rarity: Long, bond: Long?, np: Long?, skills: List<Long?>, maxLevel: Long?, appends: List<Long?>) =
         DashboardServant(id, AtlasBasic(id, name, "normal", "saber", rarity), bond, 0, np, skills, maxLevel, null, appends)
 
-    // Costs 16, 12, 7, 16. Delta has no NP, no skills and no max level, so it also checks that empty values come last.
     private val columnRows get() = listOf(
         colRow(1, "Alpha", 5, 5, 2, listOf(10, 10, 9), 90, listOf(10, 0, null, null, null)),
         colRow(2, "beta", 4, 10, 1, listOf(1, 1, 1), 100, List(5) { null }),
@@ -335,7 +334,6 @@ class DashboardDataTest {
         assertEquals(DashboardTeapots(7, 94065901L), single.teapots)
     }
     @Test fun teapotsShowZeroWithAKnownIconOnceTheItemListIsCapturedAndHiddenWithoutMetadata() {
-        // The lowest known teapot id supplies the icon when none is held.
         assertEquals(DashboardTeapots(0, 94065901L), dashboardData(dashboardState("userItem" to """[{"itemId":94065901,"num":0}]"""), teapotNames()).teapots)
         assertEquals(DashboardTeapots(0, null), dashboardData(dashboardState("userItem" to "[]"), GameNameMap(itemData = mapOf(46L to AtlasBasic(46, "Pure Prism", "purePri")))).teapots)
         assertNull(dashboardData(dashboardState("userGame" to """[{"qp":1}]"""), teapotNames()).teapots)
@@ -390,10 +388,8 @@ class DashboardDataTest {
             assertEquals(300, state.objectCount("userSvtCollection"))
 
             val cache = GameNames(dir, JpNamesFixture::download) { 1000 }
-            // Warm the disk cache once, then measure warm dashboard loads.
             cache.dashboard(emptyList(), hasJpAccount = false)
 
-            // Measure old path (separate table parses + readingstorage array as JsonObject list) vs new path.
             val oldStart = System.nanoTime()
             val oldAtlas = cache.dashboard(listOf(state), hasJpAccount = false)
             val oldData = dashboardData(state, oldAtlas)
@@ -493,7 +489,6 @@ class DashboardDataTest {
                 ),
             ),
         )
-        // Lock square id 103 placed in classBoardSquareIds must NOT count toward acquired squares; start square 101 DOES count.
         val state = dashboardState(
             "userClassBoardSquare" to """[
                 {"classBoardBaseId":1,"classBoardSquareIds":[101,101,103,999],"classBoardUnlockSquareIds":[103]},
@@ -533,8 +528,6 @@ class DashboardDataTest {
                 30L to GachaSummary(30L, "유료 확정", "chargeStone", 1705000000L, 1705864000L),
             ),
         )
-        // 1700006400 = 2023-11-15T09:00:00+09:00 in Asia/Seoul; 1700002800 = 2023-11-15T08:00:00+09:00
-        // 1700053200 = 2023-11-15T22:00:00+09:00; 1700089200 = 2023-11-16T08:00:00+09:00
         val state = dashboardState(
             "userGacha" to """[
                 {"gachaId":1,"num":500},
@@ -567,13 +560,11 @@ class DashboardDataTest {
             projected.recentLog,
         )
 
-        // Without Atlas summary: only gacha 1 counts toward friend point total; log uses null names.
         val noSummary = dashboardData(state, GameNameMap(), seoul).summons!!
         assertEquals(500L, noSummary.friendPointTotal)
         assertEquals(listOf(2L, 40L, 10L, 20L, 30L, 50L), noSummary.otherSummons.map { it.id })
         assertEquals(null, noSummary.recentLog[0].name)
 
-        // Draw log only without userGacha -> friendPointTotal stays null.
         val logOnly = dashboardData(
             dashboardState("userGachaDrawLog" to """[{"gachaId":20,"drawAt":1700089200}]"""),
             names,

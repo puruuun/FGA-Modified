@@ -68,7 +68,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Each control that #596 turned into a standard Material 3 component still drives the same state. */
+// #596
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [32], qualifiers = "w360dp-h800dp-hdpi")
@@ -89,10 +89,6 @@ class StandardButtonsTest {
     private fun SemanticsNodeInteraction.assertRole(role: Role) =
         assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, role))
 
-    /**
-     * [layout] checks the drawn node, for controls this PR sizes itself. Material controls pad a small node out to
-     * 48dp for touch and report that padding only in the touch bounds, so they are checked there.
-     */
     private fun SemanticsNodeInteraction.assertTouchTarget(
         min: Dp = 48.dp,
         minWidth: Dp = min,

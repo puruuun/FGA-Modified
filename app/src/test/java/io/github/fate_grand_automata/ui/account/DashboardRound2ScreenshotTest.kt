@@ -14,10 +14,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Before and after shots of round 2 (#610). Only the public content composable and test tags are used, so the same
- * source runs on `origin/main`, where the new tags are simply absent.
- */
+// #610
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -50,7 +47,6 @@ class DashboardRound2ScreenshotTest(private val width: Int, private val height: 
     @Test fun formations() = shot("Formations", 7)
     @Test fun items() = shot("Items", 4)
     @Test fun itemsSearchOpen() = shot("ItemsSearch", 4) {
-        // On origin/main the field is always there and there is no icon, so this is the plain Items page.
         if (compose.onAllNodesWithTag("items-search-open").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithTag("items-search-open").performClick()
     }
 }

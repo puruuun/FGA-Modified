@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Issue #811: the NP level condition line, with the reason of a row without a level, reaches beta and release logs. */
+// #811
 class SupportLogPolicyTest {
     private class Capture : Timber.Tree() {
         val lines = mutableListOf<Triple<Int, String?, String>>()

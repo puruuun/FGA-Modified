@@ -6,7 +6,6 @@ import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
-/** Entirely handwritten fictional account/resource data. */
 internal fun outsideLogin(id: String = "fictionalA", fruit: Long = 10, svts: String = "[]", grant: Long = 0, resCode: String = "00", extra: String = "") = Json.parseToJsonElement("""
     {"response":[{"nid":"login","resCode":"$resCode","success":{"addFriendPoint":$grant,"addFollowFriendPoint":0$extra}}],"cache":{"replaced":{
       "userGame":[{"userId":"$id","name":"Sample Master","qp":20000000,"mana":20,"rarePri":3,"freeStone":90,"chargeStone":10}],
@@ -16,7 +15,6 @@ internal fun outsideLogin(id: String = "fictionalA", fruit: Long = 10, svts: Str
     }}}
 """).jsonObject
 
-/** Synthetic KR gacha/draw assumption: cache.updated userGame holdings and new userSvt instance rows. */
 internal fun outsideFriendPointSummon(friendPoint: Long = 9800, includeCards: Boolean = true, id: String = "fictionalA") = Json.parseToJsonElement("""
     {"response":[{"nid":"gacha","resCode":"00"}],"cache":{"updated":{
       "userGame":[{"userId":"$id","name":"Sample Master","qp":20000000,"mana":20,"rarePri":3,"freeStone":90,"chargeStone":10}],

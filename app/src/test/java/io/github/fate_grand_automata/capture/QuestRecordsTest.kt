@@ -20,7 +20,6 @@ import java.util.zip.GZIPOutputStream
 import kotlin.system.measureTimeMillis
 import kotlin.test.*
 
-/** A hand-made export in the shape of Atlas's `nice_war.json`, with fields the summary must drop. */
 internal const val NICE_WAR_FIXTURE = """[
  {"id":100,"name":"특이점F","longName":"특이점F\n염상오염도시 후유키","eventId":0,"eventName":"","age":"-","banner":null,"script":"x",
   "spots":[{"id":10001,"name":"미확인좌표 X-A","image":"https://example.invalid/spot.png","x":1,"quests":[
@@ -43,7 +42,6 @@ internal const val NICE_WAR_FIXTURE = """[
   ]}]}
 ]"""
 
-/** The Grand Duel shape of JP's `nice_war`: a parent war without quests, class wars below it, and the event proxy war. */
 private const val GRAND_DUEL_FIXTURE = """[
  {"id":8395,"name":"冠位戴冠戦","longName":"冠位戴冠戦","flags":["changeDispClosedMessage"],"parentWarId":0,"eventId":0,"eventName":"","spots":[]},
  {"id":8396,"name":"冠位戴冠戦
@@ -60,7 +58,6 @@ private const val GRAND_DUEL_FIXTURE = """[
   "spots":[{"name":"冬木","quests":[{"id":93000001,"name":"教会跡","type":"free","flags":[],"recommendLv":"90","spotName":"教会跡"}]}]}
 ]"""
 
-/** Ids and names as in JP's export: copies of one Grand Duel quest, and two story quests of one war that are different quests. */
 private const val DUEL_COPIES_FIXTURE = """[
  {"id":8395,"name":"冠位戴冠戦","longName":"冠位戴冠戦","parentWarId":0,"eventId":0,"eventName":"","spots":[]},
  {"id":8396,"name":"冠位戴冠戦
@@ -109,7 +106,6 @@ class QuestRecordsTest {
         val raid = byId.getValue(9100).quests.first { it.id == 94010101L }
         assertEquals(QuestNameSummary(94010101, "레이드 보스", "오행산", "event", "90+", raid = true, noBattle = false), raid)
         assertTrue(byId.getValue(9100).quests.first { it.id == 94010102L }.noBattle)
-        // A quest listed twice in one war keeps its first entry.
         assertEquals(listOf("오행산"), byId.getValue(9100).quests.filter { it.id == 94010103L }.map { it.spot })
         val encoded = Json.encodeToString(wars)
         for (dropped in listOf("gifts", "phases", "releaseConditions", "banner", "image", "consume", "afterClear")) {
@@ -149,7 +145,6 @@ class QuestRecordsTest {
     }
 
     @Test fun storyQuestsAreListedAndCountedUnderAll() {
-        // 1000000 is a main story quest, 94010102 an event quest without a battle.
         assertTrue(1000000L in ids(QuestFilter.All))
         assertTrue(94010102L in ids(QuestFilter.All))
         assertTrue(94010102L in ids(QuestFilter.Event))
@@ -163,7 +158,6 @@ class QuestRecordsTest {
         assertEquals(listOf(93000001L), ids(QuestFilter.Free))
         assertEquals(setOf(94010101L, 94010102L, 94010103L), ids(QuestFilter.Event).toSet())
         assertEquals(listOf(QuestFilter.All, QuestFilter.Free, QuestFilter.Event, QuestFilter.Daily, QuestFilter.Raid, QuestFilter.GrandDuel), QuestFilter.entries)
-        // Interlude (war 1003) and rank-up (war 1001) quests have no chip of their own any more.
         assertEquals(emptySet(), records.single { it.id == 91000101L }.kinds)
         assertEquals(emptySet(), records.single { it.id == 94002501L }.kinds)
         assertEquals(listOf(94006801L), ids(QuestFilter.Daily))
@@ -175,7 +169,6 @@ class QuestRecordsTest {
         assertEquals(listOf(0L, 8395L, 8395L, 0L, 0L), grandDuel.map { it.parentWarId })
         val duel = questRecords(readUserQuest(listOf(94145400L, 94149901L, 94147001L, 93000001L).joinToString(",", "[", "]") { duelRow(it) }), grandDuel)
         fun kinds(id: Long) = duel.single { it.id == id }.kinds
-        // Owner decision: a Grand Duel quest has no other kind, also the proxy war's raid quest in an event war.
         assertEquals(setOf(QuestFilter.GrandDuel), kinds(94145400))
         assertEquals(setOf(QuestFilter.GrandDuel), kinds(94149901))
         assertTrue(94149901L in questView(duel, QuestFilter.All, "", QuestSort.Clears).rows.map { it.id })
@@ -184,7 +177,6 @@ class QuestRecordsTest {
         assertEquals(setOf(QuestFilter.Event, QuestFilter.Raid), kinds(94147001))
         assertEquals(setOf(QuestFilter.Free), kinds(93000001))
         assertEquals(setOf(94145400L, 94149901L), questView(duel, QuestFilter.GrandDuel, "", QuestSort.Clears).rows.map { it.id }.toSet())
-        // The old fixture has no such war, as the KR export: the chip matches nothing.
         assertEquals(emptyList(), ids(QuestFilter.GrandDuel))
         assertEquals(QuestFilter.Raid, QuestFilter.entries[QuestFilter.entries.indexOf(QuestFilter.GrandDuel) - 1])
     }
@@ -250,7 +242,6 @@ class QuestRecordsTest {
         assertEquals(9L, record.clears)
         assertEquals(1_763_900_000L, record.lastStartedAt)
         assertEquals(9L, view.totalClears)
-        // Equal clears: the copy started last is the one shown.
         val tie = duelView(row(94145401, 4, last = 1_763_000_000), row(94145431, 4, last = 1_763_800_000)).rows.single()
         assertEquals(94145431L, tie.id)
     }
@@ -272,7 +263,6 @@ class QuestRecordsTest {
     @Test fun sevenThousandRowsAreReadAndProjectedQuickly() {
         val table = (1..7000).joinToString(",", "[", "]") { row(if (it % 7 == 0) 93000001L + it else 90_000_000L + it, (it % 500).toLong(), last = 1_700_000_000L + it) }
         lateinit var view: QuestView
-        // Warm-up so that class loading is not measured.
         questView(questRecords(readUserQuest(table), wars), QuestFilter.All, "", QuestSort.Clears)
         val readMs = measureTimeMillis { readUserQuest(table) }
         val read = readUserQuest(table)
@@ -283,7 +273,6 @@ class QuestRecordsTest {
     }
 
     @Test fun theDashboardProjectionNeverParsesTheQuestTable() {
-        // Not JSON: a parse of userQuest anywhere in dashboardData would throw.
         val state = AccountState(mapOf("userGame" to """[{"name":"x","lv":1}]""", "userQuest" to "not json {"), "[]", null, 100, 200)
         val data = dashboardData(state, GameNameMap())
         assertTrue(data.hasQuestRecords)
@@ -296,8 +285,6 @@ class QuestRecordsTest {
         assertEquals("plain", decodedBody("plain".byteInputStream(), null).readBytes().decodeToString())
     }
 
-    // --- The name list cache ---
-
     private fun names(script: () -> Boolean = { false }, time: () -> Long = { 1000L }, download: (String) -> String) =
         GameNames(directory, download, time, script)
 
@@ -307,7 +294,6 @@ class QuestRecordsTest {
         assertTrue(cache.questWars("JP", allowDownload = true).isNotEmpty())
         assertEquals(listOf("https://api.atlasacademy.io/export/JP/nice_war.json"), urls)
         assertTrue(File(directory, "jp_nice_war_summary.json").isFile)
-        // A KR account with only the JP list cached gets no names.
         assertEquals(emptyList(), cache.questWars("KR", allowDownload = false))
         assertEquals(emptyList(), cache.questWars("NA", allowDownload = true))
     }
@@ -317,7 +303,6 @@ class QuestRecordsTest {
         val cache = names(script = { true }) { calls++; NICE_WAR_FIXTURE }
         assertEquals(emptyList(), cache.questWars("KR", allowDownload = true, force = true))
         assertEquals(0, calls)
-        // The same holds with a cache of the version before parentWarId on disk: it stays and nothing is fetched.
         val old = oldCache()
         assertEquals(emptyList(), cache.questWars("JP", allowDownload = true, force = true))
         assertEquals(0, calls)
@@ -325,7 +310,6 @@ class QuestRecordsTest {
     }
 
     private fun oldCache(): File = File(directory, "jp_nice_war_summary.json").also {
-        // Written by the version before parentWarId: no such key in any war.
         it.writeText("""[{"id":8396,"name":"冠位戴冠戦","quests":[{"id":94145400,"name":"セイバー 1","type":"event"}]}]""")
         File(directory, "jp_nice_war_summary.fetched").writeText("1000")
     }
@@ -334,17 +318,14 @@ class QuestRecordsTest {
         oldCache()
         var calls = 0
         val cache = names { url -> if (url == AtlasVersions.INFO_URL) error("offline"); calls++; GRAND_DUEL_FIXTURE }
-        // While a script runs the old file is neither used nor replaced.
         val running = GameNames(directory, { calls++; GRAND_DUEL_FIXTURE }, { 1000L }, { true })
         assertEquals(emptyList(), running.questWars("JP", allowDownload = true))
         assertEquals(0, calls)
         assertTrue("parentWarId" !in File(directory, "jp_nice_war_summary.json").readText())
-        // Otherwise it counts as missing, although it is fresh by its age, and is downloaded again.
         val rebuilt = cache.questWars("JP", allowDownload = true, force = true)
         assertEquals(1, calls)
         assertEquals(8395L, rebuilt.single { it.id == 8396L }.parentWarId)
         assertTrue("parentWarId" in File(directory, "jp_nice_war_summary.json").readText())
-        // The rebuilt file is current: no further download, and the script flag does not matter for reading it.
         assertEquals(rebuilt, cache.questWars("JP", allowDownload = true))
         assertEquals(rebuilt, running.questWars("JP", allowDownload = true))
         assertEquals(1, calls)
@@ -353,19 +334,16 @@ class QuestRecordsTest {
     @Test fun anOldSummaryIsReplacedAtOnceEvenRightAfterAnAttempt() = runBlocking<Unit> {
         var calls = 0
         val body: (String) -> String = { url -> if (url == AtlasVersions.INFO_URL) error("offline"); calls++; GRAND_DUEL_FIXTURE }
-        // The attempt that saved the old cache is a minute old: no wait applies to a cache that cannot be used.
         oldCache()
         File(directory, "jp_nice_war_summary.attempt").writeText("1000")
         val cache = names(time = { 61_000L }, download = body)
         assertEquals(5, cache.questWars("JP", allowDownload = true).size)
         assertEquals(1, calls)
-        // With a script running nothing is fetched.
         oldCache()
         File(directory, "jp_nice_war_summary.attempt").writeText("1000")
         calls = 0
         assertEquals(emptyList(), GameNames(directory, body, { 61_000L }, { true }).questWars("JP", allowDownload = true))
         assertEquals(0, calls)
-        // A failed attempt since the save keeps the wait, so a broken network does not loop.
         File(directory, "jp_nice_war_summary.attempt").writeText("30000")
         assertEquals(emptyList(), cache.questWars("JP", allowDownload = true))
         assertEquals(0, calls)
@@ -376,7 +354,6 @@ class QuestRecordsTest {
         val body: (String) -> String = { url -> if (url == AtlasVersions.INFO_URL) error("offline"); calls++; GRAND_DUEL_FIXTURE }
         val first = names(download = body).questWars("JP", allowDownload = true)
         assertEquals(1, calls)
-        // Old by age, but the attempt is a minute old and the cache is in the current format: the wait applies.
         val later = 8 * 86_400_000L
         File(directory, "jp_nice_war_summary.attempt").writeText((later - 60_000L).toString())
         assertEquals(first, names(time = { later }, download = body).questWars("JP", allowDownload = true))
@@ -406,8 +383,6 @@ class QuestRecordsTest {
         assertEquals(2, calls)
     }
 
-    // --- The loader ---
-
     private class Harness(scriptInitially: Boolean = false, private val cachedWars: List<QuestWarSummary>, private val fetchedWars: List<QuestWarSummary>) {
         val keys = MutableStateFlow(RecordsKey(1, "KR"))
         val running = MutableStateFlow(scriptInitially)
@@ -415,7 +390,6 @@ class QuestRecordsTest {
         var reads = 0
         val calls: MutableList<Pair<Boolean, Boolean>> = Collections.synchronizedList(mutableListOf())
         val states: MutableList<QuestRecordsState> = Collections.synchronizedList(mutableListOf())
-        /** When set, the volatile script flag; otherwise it follows [running], as both do in the app. */
         @Volatile var flag: Boolean? = null
         val loader = RecordsLoader(
             readTable = { reads++; ACCOUNT_TABLE },
@@ -456,7 +430,6 @@ class QuestRecordsTest {
             h.start()
             h.until("names") { it.names == RecordNameStatus.Ready && it.records != null }
             val before = h.states.size
-            // The script has started (the flag is set first) but the flow has not delivered it yet; then the account changes.
             h.flag = true
             h.keys.value = RecordsKey(2, "KR")
             withTimeout(5_000) { while (h.states.size == before) delay(10) }

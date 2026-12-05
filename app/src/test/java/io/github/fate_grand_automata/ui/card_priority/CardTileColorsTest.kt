@@ -46,7 +46,6 @@ class CardTileColorsTest {
             val resist = cardTileColors(CardTypeEnum.Arts, CardAffinityEnum.Resist, panel(dark), dark)!!
 
             assertEquals(hue.full, weak.background)
-            // A larger share of the hue sits further from the panel colour.
             assertTrue(contrast(weak.background, panel(dark)) > contrast(normal.background, panel(dark)))
             assertTrue(contrast(normal.background, panel(dark)) > contrast(resist.background, panel(dark)))
             assertEquals(Color.White, weak.content)

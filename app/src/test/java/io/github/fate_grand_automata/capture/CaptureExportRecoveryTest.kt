@@ -31,7 +31,6 @@ import org.robolectric.shadows.ShadowContentResolver
 import java.io.File
 import java.io.FileNotFoundException
 
-/** Synthetic provider: no game captures, external files, accounts or devices. */
 class ExportTestProvider : DocumentsProvider() {
     val files = linkedMapOf<String, File>()
     var stuck = setOf<String>()
@@ -352,7 +351,6 @@ class CaptureExportRecoveryTest {
         assertEquals(setOf("old", "new"), provider.files.keys)
         assertFalse(ChaldeaExportStore.deleteAccount(context, "7001"))
         assertEquals(setOf("old"), provider.files.keys)
-        // A new store instance re-reads the persisted URI even after private account deletion.
         provider.stuck = emptySet()
         assertTrue(PickedChaldeaFiles(context).delete("7001"))
         assertTrue(provider.files.isEmpty())

@@ -31,10 +31,6 @@ class ThemeRolesTest {
         "surfaceContainerHighest" to s.surfaceContainerHighest,
     )
 
-    /**
-     * Roles whose palette value is the same as Material's baseline on purpose: pure black and white
-     * carry no hue, and the owner's red for errors is Material's own red. The expected values pin them.
-     */
     private val sameAsBaselineOnPurpose = mapOf(
         "light" to mapOf(
             "onPrimary" to Color.White, "onSecondary" to Color.White, "onTertiary" to Color.White,

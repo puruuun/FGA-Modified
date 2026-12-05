@@ -24,7 +24,7 @@ class GameNamesTest {
         assertEquals("CE #9", names.equip(9))
         assertEquals("CE #9", names.drop(3, 9))
         assertEquals("Servant #10", names.drop(1, 10))
-        assertEquals(7, calls) // Three KR lists, three JP fallback lists for missing ids, and one missing JP item.
+        assertEquals(7, calls)
         GameNames(directory, downloader) { 2000 }.resolve(listOf(run))
         assertEquals(7, calls)
     }
@@ -39,7 +39,6 @@ class GameNamesTest {
         assertEquals("증거", names.item(6510))
         assertEquals("서번트", names.servant(10))
         assertEquals("예장", names.equip(9))
-        // Other drop types can share an object ID with an item, but must not borrow its name.
         assertEquals("Item #6510", names.drop(99, 6510))
         assertEquals(setOf("nice_item", "basic_servant", "basic_equip").map {
             "https://api.atlasacademy.io/export/KR/$it.json"
@@ -238,7 +237,6 @@ class GameNamesTest {
         assertEquals(mapOf(80001L to 1L, 80002L to 2L), names.collectionNumbers().commandCodes)
         assertEquals(mapOf(100100L to 1L, 200100L to 12L), names.collectionNumbers().servants)
 
-        // Second call immediately: cached and fresh -> no downloads, returns false
         urls.clear()
         assertFalse(names.ensureChaldeaCollectionLists())
         assertEquals(emptyList(), urls)
@@ -266,14 +264,12 @@ class GameNamesTest {
         assertEquals("Servant #705500", first.servant(705500))
         assertEquals("jp1", File(directory, "jp_basic_servant_details.hash").readText())
 
-        // Even 2 days later, as long as JP hash is unchanged, JP list is NOT re-downloaded for missing 705500.
         urls.clear()
         time += 2 * 86_400_000L
         val stillMissing = GameNames(directory, downloader) { time }.resolve(missingRun, hasJpAccount = true)
         assertEquals("Servant #705500", stillMissing.servant(705500))
         assertEquals(listOf(AtlasVersions.INFO_URL), urls)
 
-        // Once JP hash changes and 1 hour passes, JP list downloads once and 705500 resolves.
         urls.clear()
         time += AtlasVersions.CHECK_INTERVAL_MS
         jpHash = "jp2"
@@ -305,7 +301,6 @@ class GameNamesTest {
         val names1 = GameNames(directory, downloader) { time }.friends(listOf(100100), emptyList(), hasJpAccount = true)
         assertEquals("古いJP", names1.servant(100100))
 
-        // Hash updates, but list download fails -> keeps old name and hash, throttled for 1 hour.
         time += AtlasVersions.CHECK_INTERVAL_MS
         jpHash = "jp2"
         failJpServant = true
@@ -315,13 +310,11 @@ class GameNamesTest {
         assertEquals("jp1", File(directory, "jp_basic_servant_details.hash").readText())
         assertEquals(1, urls.count { it.endsWith("/JP/basic_servant.json") })
 
-        // Within 1 hour: not retried.
         time += AtlasVersions.CHECK_INTERVAL_MS - 1
         urls.clear()
         GameNames(directory, downloader) { time }.friends(listOf(100100), emptyList(), hasJpAccount = true)
         assertTrue(urls.none { it.endsWith("/JP/basic_servant.json") })
 
-        // After 1 hour: retries and updates.
         time += 1
         failJpServant = false
         newName = true
@@ -380,7 +373,6 @@ class GameNamesTest {
     }
 
     @Test fun versionModeDownloadsOldInstallWithoutHashOnce() = runBlocking {
-        // Pre-populate cache files without any *_details.hash (old install).
         File(directory, "nice_item.json").writeText("""{"100":"과일"}""")
         File(directory, "nice_item_details.json").writeText("""[{"id":100,"name":"과일"}]""")
         File(directory, "item_icons.json").writeText("""{"100":"https://static.atlasacademy.io/KR/Items/100.png"}""")
@@ -418,7 +410,6 @@ class GameNamesTest {
             assertEquals("kr1", File(directory, "$it.json.hash").readText())
         }
 
-        // Next call after 1 hour with same hash does not re-download.
         urls.clear()
         time += AtlasVersions.CHECK_INTERVAL_MS
         names.resolve(listOf(RunGains(items = listOf(GainedItem(2, 100, 1), GainedItem(3, 9, 1)), bond = mapOf(10L to 1L))))
@@ -448,7 +439,6 @@ class GameNamesTest {
         assertEquals("kr1", File(directory, "basic_servant_details.hash").readText())
         assertEquals("kr1", File(directory, "basic_servant.json.hash").readText())
 
-        // 8 days later, /info is offline -> fallback refreshes and keeps existing hash files.
         online = false
         time += 8 * 86_400_000L
         cache.ensureChaldeaCollectionLists()
@@ -481,7 +471,6 @@ class GameNamesTest {
         assertEquals("kr1", File(directory, "basic_servant_details.hash").readText())
         assertEquals("kr1", File(directory, "basic_servant.json.hash").readText())
 
-        // Atlas updates KR; ensureChaldeaCollectionLists downloads details and writes basic_servant_details.hash = kr2.
         time += AtlasVersions.CHECK_INTERVAL_MS
         krHash = "kr2"
         hasNewServant = true
@@ -490,7 +479,6 @@ class GameNamesTest {
         assertEquals("kr2", File(directory, "basic_servant_details.hash").readText())
         assertEquals("kr1", File(directory, "basic_servant.json.hash").readText())
 
-        // Later resolve() sees basic_servant.json.hash != kr2, downloads the KR name map, and shows the KR name.
         urls.clear()
         val resolved = names.resolve(listOf(RunGains(bond = mapOf(99L to 1L))))
         assertEquals("새 한국 서번트", resolved.servant(99))
@@ -499,7 +487,6 @@ class GameNamesTest {
     }
 
     @Test fun failedNameMapWriteLeavesNoNewNameMapHash() = runBlocking {
-        // Blocking basic_servant.json with a non-empty directory makes rename/write fail.
         File(directory, "basic_servant.json").apply {
             mkdirs()
             File(this, "blocker").writeText("keep")
@@ -516,7 +503,6 @@ class GameNamesTest {
         assertEquals("Servant #10", first.servant(10))
         assertFalse(File(directory, "basic_servant.json.hash").exists())
 
-        // Existing name-map hash is also preserved when a later write fails.
         File(directory, "basic_servant.json.hash").writeText("kr0")
         val second = GameNames(directory, { url ->
             when {

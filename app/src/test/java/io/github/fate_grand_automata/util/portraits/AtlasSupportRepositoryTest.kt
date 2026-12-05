@@ -58,7 +58,6 @@ class AtlasSupportRepositoryTest {
         assertEquals("jp1", File(cacheDir, "JP-equip.json.hash").readText())
         assertEquals("jp1", File(cacheDir, "JP-servant-names-v1.json.hash").readText())
 
-        // Age cache files well beyond 1 day while keeping the same hashes.
         time += 5 * dayMs
         urls.clear()
 
@@ -89,11 +88,9 @@ class AtlasSupportRepositoryTest {
             },
         )
 
-        // Initial fetch populates cache with hash jp1.
         assertEquals("v1", repo.catalog(SupportCatalogKind.Servant, "JP").single().name)
         assertEquals(setOf("base1", "asc1"), repo.servantNames("JP")[100600])
 
-        // Hash changes to jp2, download fails -> attempted once, returns old cache, second attempt within 1h blocked.
         time += hourMs
         hashes = mapOf("KR" to "kr1", "JP" to "jp2")
         failDownloads = true
@@ -106,14 +103,12 @@ class AtlasSupportRepositoryTest {
         assertEquals("jp1", File(cacheDir, "JP-servant.json.hash").readText())
         assertEquals("jp1", File(cacheDir, "JP-servant-names-v1.json.hash").readText())
 
-        // Within 1 hour: blocked without calling fetcher.
         time += hourMs - 1
         urls.clear()
         assertEquals("v1", repo.catalog(SupportCatalogKind.Servant, "JP").single().name)
         assertEquals(setOf("base1", "asc1"), repo.servantNames("JP")[100600])
         assertTrue(urls.isEmpty(), "Expected hourly throttle to block retry, got $urls")
 
-        // After 1 hour: retries and updates cache + hash.
         time += 1
         failDownloads = false
         version = 2
@@ -125,7 +120,6 @@ class AtlasSupportRepositoryTest {
         assertEquals(1, urls.count { it.endsWith("/JP/basic_servant.json") })
         assertEquals(3, urls.count { "ref=JP" in it })
 
-        // Even if hash changes again within the same hour after a successful download, second attempt is blocked.
         time += 1_000L
         hashes = mapOf("KR" to "kr1", "JP" to "jp3")
         version = 3
@@ -156,7 +150,6 @@ class AtlasSupportRepositoryTest {
         )
         assertEquals(1, calls)
 
-        // Second search within the hour still retries when there is no cache.
         time += 60_000L
         assertEquals(
             PortraitImportError.Network,
@@ -164,7 +157,6 @@ class AtlasSupportRepositoryTest {
         )
         assertEquals(2, calls)
 
-        // Recovery within the hour succeeds and records cache + hash.
         time += 60_000L
         fail = false
         assertEquals("네로", repo.catalog(SupportCatalogKind.Servant, "KR").single().name)
@@ -218,7 +210,6 @@ class AtlasSupportRepositoryTest {
             writeText("""{"100600":["old-name"]}""")
             setLastModified(time)
         }
-        // Pre-existing stale hash files from an earlier versioned run.
         val catalogHash = File(cacheDir, "JP-servant.json.hash").apply { writeText("stale") }
         val namesHash = File(cacheDir, "JP-servant-names-v1.json.hash").apply { writeText("stale") }
 
@@ -238,13 +229,11 @@ class AtlasSupportRepositoryTest {
             },
         )
 
-        // Within 1 day: uses cache without download even without matching hash.
         time += dayMs
         assertEquals("old-cat", repo.catalog(SupportCatalogKind.Servant, "JP").single().name)
         assertEquals(setOf("old-name"), repo.servantNames("JP")[100600])
         assertEquals(0, calls.get())
 
-        // Past 1 day with failing network: tries on every call (no hourly throttle), falls back to old cache.
         time += 1
         fail = true
         assertEquals("old-cat", repo.catalog(SupportCatalogKind.Servant, "JP").single().name)
@@ -256,7 +245,6 @@ class AtlasSupportRepositoryTest {
             "Expected 1..3 failing servant-name attempts after 2 catalog attempts, got ${calls.get()}",
         )
 
-        // Past 1 day when network recovers: downloads new data and keeps existing hash files.
         fail = false
         assertEquals("new-cat", repo.catalog(SupportCatalogKind.Servant, "JP").single().name)
         assertEquals(setOf("new-name", "new-asc"), repo.servantNames("JP")[100600])
@@ -293,14 +281,12 @@ class AtlasSupportRepositoryTest {
         assertFalse(File(cacheDir, "NA-servant.json.hash").exists())
         assertFalse(File(cacheDir, "NA-servant-names-v1.json.hash").exists())
 
-        // Within 1 day: uses cache without download or version lookup.
         time += dayMs
         assertEquals("Nero v1", repo.catalog(SupportCatalogKind.Servant, "NA").single().name)
         assertEquals(setOf("Nero", "Bride"), repo.servantNames("NA")[100600])
         assertEquals(4, downloads.get())
         assertEquals(0, versionCalls.get())
 
-        // Past 1 day: downloads again without creating hash files.
         time += 1
         assertEquals("Nero v5", repo.catalog(SupportCatalogKind.Servant, "NA").single().name)
         assertFalse(File(cacheDir, "NA-servant.json.hash").exists())
@@ -353,7 +339,6 @@ class AtlasSupportRepositoryTest {
         assertEquals("kr1", File(cacheDir, "KR-servant.json.hash").readText())
         assertEquals("kr1", File(cacheDir, "KR-servant-names-v1.json.hash").readText())
 
-        // On later failure when hash updates to kr2, existing kr1 hash is preserved.
         time += hourMs
         hashes = mapOf("KR" to "kr2", "JP" to "jp1")
         mode = "bad-json"

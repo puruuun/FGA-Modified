@@ -13,7 +13,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The screen shows, and on save writes, what the battle reads from a stored per-wave list. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class CardPriorityShortListsTest {
@@ -23,7 +22,6 @@ class CardPriorityShortListsTest {
     private val np = BraveChainEnum.WithNP
     private val avoid = BraveChainEnum.Avoid
 
-    // The same table as BattleExecutionTest, which pins the battle's reading.
     private val brave = listOf(
         emptyList<BraveChainEnum>() to listOf(none, none, none),
         listOf(np) to listOf(np, np, np),

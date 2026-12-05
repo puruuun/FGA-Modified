@@ -48,7 +48,6 @@ class CardPriorityRowTest {
         profileIndex = 0
     )
 
-    // boundsInRoot is clipped to the visible part of a scrolling parent, which would hide a node that is cut off.
     private fun bounds(tag: String): Rect {
         val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
         return Rect(node.positionInRoot, node.size.toSize())
@@ -62,7 +61,6 @@ class CardPriorityRowTest {
         val lastTab = "$WaveTabTagPrefix${vm.cardPriorityItems.lastIndex}"
         val firstAddLeft = bounds(WaveAddTag).left
         assertTrue(firstAddLeft >= bounds(lastTab).right)
-        // Closer than one tab width, so it is not parked at the screen edge.
         assertTrue(firstAddLeft - bounds(lastTab).right < bounds(lastTab).width)
 
         compose.onNodeWithTag(WaveAddTag).performClick()

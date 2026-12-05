@@ -5,7 +5,6 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.*
 
-/** Synthetic fixtures only. Exercises the real filesystem and tracker-facing storage rules. */
 class FriendRosterStoreTest {
     @TempDir lateinit var directory: File
     private fun kr(path: String) = "https://yfgo-game.netmarble.com/$path"
@@ -23,7 +22,7 @@ class FriendRosterStoreTest {
         val store = store()
         store.apply(kr("login/top"), login(7001), 10)
         assertTrue(store.applyFriends("7001", kr("friend/top"), top(), 20))
-        assertFalse(store.applyFriends("7001", kr("friend/top"), top(), 21)) // identical: nothing to save
+        assertFalse(store.applyFriends("7001", kr("friend/top"), top(), 21))
         store.save("7001")
         assertTrue(rosterFile("7001").isFile)
         assertFalse(rosterFile("7001").readText().contains("PRIVATE-MESSAGE"))
@@ -74,7 +73,6 @@ class FriendRosterStoreTest {
         }
         file.writeText(old.toString())
         assertTrue(file.readText().contains("otherUserGame"))
-        // Files written before summary.json existed are upgraded on the first normal start.
         assertTrue(File(file.parentFile, "summary.json").delete())
         val loaded = store()
         assertFalse("otherUserGame" in loaded.states.getValue("7001").tables)

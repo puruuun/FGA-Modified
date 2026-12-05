@@ -17,7 +17,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Phone-sized review images, recorded locally with :app:recordRoborazziCi. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -43,7 +42,6 @@ class LogEntryScreenshotTest(private val screen: CappedScreen, private val local
                 }
                 composeRule.mainClock.advanceTimeBy(500)
                 composeRule.waitForIdle()
-                // Prime the native canvas before recording first-use vector icons.
                 composeRule.captureBitmap()
                 composeRule.waitForIdle()
             }

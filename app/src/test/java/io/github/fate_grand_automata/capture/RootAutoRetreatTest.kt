@@ -51,7 +51,6 @@ class RootAutoRetreatTest {
             now = i * 5_000L
             assertNull(retreat.recordGameTlsFailure())
         }
-        // Advance past 30 s from the first failure (at 0 ms)
         now = 31_000L
         assertNull(retreat.recordGameTlsFailure())
     }

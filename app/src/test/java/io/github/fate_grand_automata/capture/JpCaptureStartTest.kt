@@ -29,7 +29,6 @@ class JpCaptureStartTest {
         }
         val job = JpCaptureStart.start(this, true, true, fake) {}
         try {
-            // This is the next synchronous VPN-start step; it runs while injection is still blocked.
             assertTrue(entered.await(5, TimeUnit.SECONDS))
             assertEquals(1L, release.count)
         } finally { release.countDown() }

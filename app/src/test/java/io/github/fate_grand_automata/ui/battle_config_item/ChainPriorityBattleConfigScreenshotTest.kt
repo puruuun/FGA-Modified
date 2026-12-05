@@ -15,11 +15,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Records the battle config with Chain Priority on for the last of one or three waves (#721), in Korean light and
- * dark and in Japanese, at phone and tablet width. Images land in `build/outputs/roborazzi/chain-priority-battle-config/`. Recorded by
- * `:app:recordRoborazziCi`.
- */
+// #721
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
@@ -35,7 +31,6 @@ class ChainPriorityBattleConfigScreenshotTest(
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
-    // Chain Priority is on for the last wave only.
     private fun shot(waves: Int) {
         val config = BattleConfigCore("chain_shot_${dark}_${locale}_${widthDp}_$waves", context).apply {
             name.set("Sample farming config")

@@ -41,7 +41,6 @@ class ChaldeaCommandConverterTest {
             runBlocking {
                 val actual = converter(fixture).convert(encode(fixture.getValue("data").toString()))
                 assertEquals(fixture.text("expected"), actual)
-                // Checks the actual parser and graphical editor rather than a duplicate grammar.
                 assertEquals(actual, SkillMakerModel(actual).toString())
             }
         }
@@ -54,7 +53,6 @@ class ChaldeaCommandConverterTest {
 
     private val himiko = Json.parseToJsonElement(javaClass.getResource("/chaldea/ptoneother-himiko.json")!!.readText()).jsonObject
 
-    // Skill 2 (index 1) of both Himiko & Iyo carries the functions under test; the rest of the fixture stays fixed.
     private fun himikoWithSkill2(vararg functions: Pair<String, String>): JsonObject {
         val metadata = himiko.getValue("metadata").jsonObject
         val svt = metadata.getValue("svt-2801400").jsonObject

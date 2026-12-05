@@ -101,7 +101,6 @@ class CommandStartThirdTargetTest {
         assertEquals(2, copy.tertiaryStartBuster.get())
         assertEquals(CommandStartCombineMode.Or, copy.tertiaryStartCombineMode.get())
         assertEquals("a,b", copy.tertiaryExecution.skillCommand.get())
-        // The first two profiles are untouched.
         assertEquals("", copy.execution.skillCommand.get())
         assertEquals("", copy.secondaryExecution.skillCommand.get())
     }

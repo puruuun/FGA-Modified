@@ -35,9 +35,7 @@ class WidgetRefreshTest {
     private val originalScope = WidgetRefresh.scope
     private val originalApScope = ApWidgetRefresh.scope
 
-    /** Runs every launched refresh inline on the calling thread, so the tests never wait on the clock. */
     @Before fun inlineScopes() {
-        // Stop background refresh work started by AutomataApplication.onCreate before swapping scopes.
         WidgetSettingsObserver.stop()
         runBlocking {
             originalScope.coroutineContext[Job]?.children?.toList()?.forEach { it.cancelAndJoin() }
@@ -86,7 +84,6 @@ class WidgetRefreshTest {
     @Test fun everyUpdateOfThePlacedWidgetsBumpsTheSettingsRevision() = runBlocking {
         val before = WidgetRefresh.revision.value
         WidgetRefresh.updatePlaced(context)
-        // Other tests in the same JVM may refresh too, so only require that it moved forward.
         assertTrue(WidgetRefresh.revision.value > before)
     }
 

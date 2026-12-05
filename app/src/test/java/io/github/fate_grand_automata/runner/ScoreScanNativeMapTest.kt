@@ -18,12 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Issue #600: the support score scan maps its 720p fields into a full-display frame with the geometry
- * ScreenshotServiceHolder captures with (the beta and rust builds' HolderScoreScanNativeFrames calls the same
- * [ScoreScanNativeMap.of]). Checked against the script's own transform to screen pixels, which is a
- * separate path through the game area.
- */
+// #600
 class ScoreScanNativeMapTest {
     private class Case(val display: Size, val offsets: GameAreaOffsets?, reverseLandscape: Boolean = false) {
         val window: (Size) -> Region = { size -> offsets?.region(size, reverseLandscape) ?: Region(Location(), size) }
@@ -41,18 +36,14 @@ class ScoreScanNativeMapTest {
         Case(Size(1920, 1080), null),
         Case(Size(1280, 720), null),
         Case(Size(3040, 1904), null),
-        // The owner's tablet in split screen, the geometry tests' saved offsets.
         Case(Size(3040, 1904), GameAreaOffsets(1037, 97, 0, 11)),
-        // A wide phone with its camera cutout on the left, and the same started from portrait.
         Case(Size(2400, 1080), GameAreaOffsets(left = 80)),
         Case(Size(1080, 2400), GameAreaOffsets(left = 80)),
         Case(Size(2400, 1080), null),
-        // From FgoCaptureGeometryTest: the split-screen tablet started from portrait, and reverse landscape.
         Case(Size(1904, 3040), GameAreaOffsets(1037, 97, 0, 11)),
         Case(Size(3040, 1904), GameAreaOffsets(1037, 97, 0, 11), reverseLandscape = true),
     )
 
-    /** Score fields of the first and the last row a support list can show, in 1440p script coordinates. */
     private val fields = listOf(Region(2036, 510, 120, 60), Region(2036, 1310, 120, 60))
 
     @Test
@@ -70,7 +61,6 @@ class ScoreScanNativeMapTest {
         for (case in cases) for (field in fields) {
             val native = case.map.toNative(case.transformer.toImage(field))
             val screen = case.transformer.toScreen(field)
-            // The crop corner and the field are each rounded to whole 720p pixels.
             val tolerance = ceil(maxOf(case.map.scaleX, case.map.scaleY))
             val label = "${case.display} ${case.offsets} $field: native $native, screen $screen"
             assertTrue(abs(native.x - screen.x) <= tolerance, label)
@@ -104,15 +94,12 @@ class ScoreScanNativeMapTest {
         assertEquals(1904.0 / 1217, case.map.scaleY)
         val crop = ScoreScanNative.crop(case.map, case.transformer.toImage(fields[0]))!!
         assertEquals(emptyList(), crop.clamped)
-        // 100x70 at 720p scale is about 156x110 native pixels on this display.
         assertTrue(crop.region.width in 155..158, "${crop.region}")
         assertTrue(crop.region.height in 108..111, "${crop.region}")
     }
 
     @Test
     fun `each axis uses its own scale`() {
-        // Artificial: no display gives a frame of another aspect than its capture, but in every real
-        // case the two scales differ by under 0.1 %, so swapped axes would go unnoticed there.
         val map = ScoreScanNativeMap(Size(2560, 2160), Size(1280, 720), Location(0, 0))
         assertEquals(2.0, map.scaleX)
         assertEquals(3.0, map.scaleY)

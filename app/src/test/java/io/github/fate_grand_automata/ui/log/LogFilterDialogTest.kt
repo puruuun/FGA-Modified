@@ -34,7 +34,6 @@ class LogFilterDialogTest {
         show()
         val width = rule.onNodeWithTag("log-filter-dialog").fetchSemanticsNode().boundsInRoot.width
         val density = rule.density.density
-        // About 90% of 1280 dp is capped at 900 dp; the platform default would be around 560 dp.
         assertEquals(900f, width / density, 2f)
     }
 

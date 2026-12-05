@@ -45,8 +45,6 @@ class ChaldeaRootClientTest {
         }
     }
 
-    // ---- F2: cached non-root shell is closed before calling getShell() ----
-
     @Test
     fun openRootShellClosesNonRootCachedShellBeforeCallingGetShell() {
         val nonRoot = FakeShell(Shell.NON_ROOT_SHELL)
@@ -76,8 +74,6 @@ class ChaldeaRootClientTest {
         assertFalse(root.closed)
     }
 
-    // ---- F5: bind + cancel / timeout / close unbind guarantees ----
-
     private fun pumpMainUntil(condition: () -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
         while (System.nanoTime() < deadline) {
@@ -88,7 +84,6 @@ class ChaldeaRootClientTest {
         error("condition not reached")
     }
 
-    /** Waits for the real condition (a message queued on the paused main looper), not for a guessed time. */
     private fun awaitMainMessageQueued() {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
         while (shadowOf(Looper.getMainLooper()).isIdle) {
@@ -107,7 +102,6 @@ class ChaldeaRootClientTest {
             isRootShell = { true },
             bindService = { _, _ ->
                 binds++
-                // Cancel while Dispatchers.Main returns, before open() checks `started`.
                 job.cancel()
             },
             unbindService = { unbinds++ },
@@ -138,7 +132,6 @@ class ChaldeaRootClientTest {
         )
         val job = launch(Dispatchers.Default) { client.open(timeoutMs = 5_000) }
         shellDone.await()
-        // The bind must already be queued on the main looper when the cancel arrives; that is the case being guarded.
         awaitMainMessageQueued()
         job.cancel()
         pumpMainUntil { job.isCompleted }

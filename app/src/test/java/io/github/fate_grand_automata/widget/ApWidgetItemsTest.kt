@@ -118,7 +118,6 @@ class ApWidgetItemsTest {
         assertTrue(shadow.isActivityIntent)
         val component = assertNotNull(shadow.savedIntent.component)
         assertEquals(MainActivity::class.java.name, component.className)
-        // Android 12+ needs a mutable template so the fill-in extras can be merged in.
         assertTrue(shadow.flags and PendingIntent.FLAG_MUTABLE != 0)
     }
 

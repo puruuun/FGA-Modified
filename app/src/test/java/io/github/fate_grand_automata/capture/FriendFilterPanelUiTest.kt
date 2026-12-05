@@ -15,7 +15,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Side panel on wide windows (apply at once), top panel with a draft on narrow ones (apply with "N칸 보기"). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [32], qualifiers = "ko-w360dp-h800dp-hdpi")
@@ -66,7 +65,7 @@ class FriendFilterPanelUiTest {
         rows(1)
         compose.onNodeWithTag("friends-close").performClick()
         compose.onNodeWithTag("friends-filter-panel").assertDoesNotExist()
-        rows(1) // closing keeps what was applied
+        rows(1)
     }
 
     @Test fun wideFriendNameAppliesAfterTheDebounce() {
@@ -103,13 +102,13 @@ class FriendFilterPanelUiTest {
         show(360, 800)
         openPanel()
         compose.onNodeWithTag("friends-deck-event").performClick()
-        compose.onAllNodesWithTag("friends-row").assertCountEquals(5) // the list behind the panel is untouched
+        compose.onAllNodesWithTag("friends-row").assertCountEquals(5)
         compose.onNodeWithTag("friends-apply").assertTextEquals("1칸 보기")
         compose.onNodeWithTag("friends-panel-x").performClick()
         compose.onNodeWithTag("friends-filter-panel").assertDoesNotExist()
         rows(5)
         openPanel()
-        compose.onNodeWithTag("friends-deck-main").assertIsSelected() // the discarded draft is gone
+        compose.onNodeWithTag("friends-deck-main").assertIsSelected()
         compose.onNodeWithTag("friends-deck-event").performClick()
         compose.onNodeWithTag("friends-apply").performClick()
         rows(1)
@@ -130,21 +129,21 @@ class FriendFilterPanelUiTest {
         openPanel()
         compose.onNodeWithTag("friends-login-amount").assertDoesNotExist()
         compose.onNodeWithTag("friends-login-inactive").performScrollTo().performClick()
-        rows(3) // 3 days or more: friends B (3 d) and C (9 d)
+        rows(3)
         compose.onNodeWithTag("friends-login-amount").performScrollTo().performTextReplacement("150")
         compose.onNodeWithTag("friends-login-amount").assertTextEquals("99")
         compose.onNodeWithTag("friends-login-plus").assertIsNotEnabled()
         rows(0)
         compose.onNodeWithTag("friends-login-amount").performTextReplacement("a7b")
         compose.onNodeWithTag("friends-login-amount").assertTextEquals("7")
-        rows(1) // 7 days or more: only friend C (9 d)
+        rows(1)
         compose.onNodeWithTag("friends-login-minus").performClick()
         compose.onNodeWithTag("friends-login-amount").assertTextEquals("6")
         compose.onNodeWithTag("friends-login-unit").assertTextContains("일")
         compose.onNodeWithTag("friends-login-unit").performClick()
         compose.onNodeWithTag("friends-unit-Hours").assertIsDisplayed().performClick()
         compose.onNodeWithTag("friends-login-unit").assertTextContains("시간")
-        rows(3) // 6 hours or more: B and C
+        rows(3)
     }
 
     @Test fun levelDirectionToggleAndLevelChipsApplyAtOnceOnWideWindows() {
@@ -152,7 +151,7 @@ class FriendFilterPanelUiTest {
         openPanel()
         compose.onNodeWithTag("friends-level-at-least").assertIsSelected()
         compose.onNodeWithTag("friends-level-100").performScrollTo().performClick()
-        rows(0) // every sample slot is Lv90
+        rows(0)
         compose.onNodeWithTag("friends-level-at-most").performScrollTo().performClick()
         compose.onNodeWithTag("friends-level-at-most").assertIsSelected()
         rows(5)
@@ -173,10 +172,9 @@ class FriendFilterPanelUiTest {
         compose.onNodeWithText("샘플 예장 하나 (2)").performClick()
         compose.onNodeWithText("샘플 예장 둘 (2)").performClick()
         compose.onNodeWithTag("friends-picker-done").performClick()
-        rows(2) // CEs match any of the chosen ones: friend A's Lv90 servant 2 with CE 91 and friend B's with CE 90
+        rows(2)
         compose.onNodeWithTag("friends-ce").performScrollTo().assertTextContains("예장 2개 선택")
         compose.onNode(inPanel(hasText("샘플 예장 하나") and isSelected())).performScrollTo().assertIsDisplayed()
-        // Removing a CE chip inside the panel updates the filter and the list.
         compose.onNode(inPanel(hasText("샘플 예장 하나") and isSelected())).performClick()
         compose.onNode(inPanel(hasText("샘플 예장 하나") and isSelected())).assertDoesNotExist()
         rows(1)
