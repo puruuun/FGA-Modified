@@ -9,19 +9,7 @@ import io.github.fate_grand_automata.scripts.modules.SkillLevelScreens
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Offline fixtures of the 0008 skill / append level screens: production readers on the owner captures, no gestures.
- * Views: mode (centre label + servant selected), button (bottom-right button label), dialog (confirm dialog),
- * levels (`Lv.current > Lv.next`, read by the engine), locks (padlock per append slot), result,
- * notice (temporarily joined servant notice execute button), selected (#504: 1-based slot whose icon shows the selection
- * glow, 0 for none, plus how many glow sides each slot has).
- *
- * The levels view reads both sides with the production reader on the engine the providers give ([SkillEngineCase]),
- * which reads them alone (issue #811 step 3c), and checks the expected levels after `inferMissing` as the flow uses
- * them; `engineRequired` names the sides (`current`, `next`) the engine must answer itself. Without the engine in the
- * build the case reports itself skipped with [SkillEngineCase.NOT_IN_BUILD] (`run.py --native` turns that into a
- * failure).
- */
+// #504, #811
 internal fun FixtureApi.verifySkillLevel(): JSONObject {
     check(!live) { "skill level QA must never operate a live game" }
     val loc = SkillLevelLocations(locations)
@@ -65,7 +53,6 @@ internal fun FixtureApi.verifySkillLevel(): JSONObject {
                         else -> error("unknown engineRequired side '$it'")
                     }
                 }.toSet()
-                // The mismatch is a problem, not a throw here, so finish() still closes the engine and reports it.
                 val problems = listOfNotNull(mismatch) + engineCase.finish(kinds, required, engineReport)
                 check(problems.isEmpty()) { "skillLevel engine: ${problems.joinToString()} | $engineReport" }
                 result.put("engineCase", engineReport)
@@ -74,7 +61,6 @@ internal fun FixtureApi.verifySkillLevel(): JSONObject {
             result
         }
         "notice" -> {
-            // Upstream's temporary servant check: Execute in tempServantEnhancementRegion. The match and the tap point must sit inside the 16:9 button.
             val button = with(locations) { io.github.lib_automata.Region(138, 1066, 524, 124).xFromCenter() }
             val pattern = runCatching { images[io.github.fate_grand_automata.scripts.Images.Execute] }.getOrNull()
             val match = pattern?.let { locations.tempServantEnhancementRegion.findAll(it, similarity = 0.5).maxByOrNull { m -> m.score }?.takeIf { m -> m.score >= 0.8 } }

@@ -9,7 +9,6 @@ import io.github.fate_grand_automata.scripts.modules.CEEnhanceScreens
 import io.github.fate_grand_automata.scripts.modules.SkillLevelScreens
 import org.json.JSONObject
 
-/** Recorded frames only: no script actions or game input. */
 internal fun FixtureApi.verifyCEEnhance(): JSONObject = useSameSnapIn {
     val loc = CEEnhanceLocations(locations)
     val ce = CEEnhanceScreens(this, loc)

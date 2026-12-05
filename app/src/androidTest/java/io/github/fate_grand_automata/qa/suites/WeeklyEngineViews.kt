@@ -13,21 +13,12 @@ import io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * The `weeklyRoute` views that read a frame (issue #811 step 3d): the production readers on the engine the providers
- * give ([WeeklyEngineCase]), the only reader of these crops. Without the engine in the build the case is skipped
- * ([WeeklyEngineCase.NOT_IN_BUILD]). An engine-accepted name or spot is the reader's `nameText` or `spotText`, which
- * is how `answeredBy` is told.
- * `engineRequired` lists crop kinds (`ap`, `name`, `spot`; on a KR case `name` and `spot` are the Korean
- * recogniser's [WeeklyCrop.KrName] and [WeeklyCrop.KrSpot]) the engine must answer itself on an engine build. A
- * `spotPanel` case's `ribbon` is the spot name its ribbon shows: the engine-first spot read must be that or nothing.
- * Every pass closes its engine in a `finally` around the whole case, so a failure anywhere does not leave it loaded.
- */
+// #811
 private fun FixtureApi.required(): Set<WeeklyCrop> = case.optJSONArray("engineRequired")?.let { list ->
     (0 until list.length()).map {
         when (val kind = list.getString(it)) {
             "ap" -> if (case.optString("view") == "vault") WeeklyCrop.VaultAp else WeeklyCrop.PanelAp
-            // KR names and spots are read by the Korean recogniser (issue #795).
+            // #795
             "name" -> if (case.optString("server") == "Kr") WeeklyCrop.KrName else WeeklyCrop.Name
             "spot" -> if (case.optString("server") == "Kr") WeeklyCrop.KrSpot else WeeklyCrop.Spot
             else -> error("unknown engineRequired kind $kind")
@@ -43,10 +34,6 @@ private fun FixtureApi.finishEngine(engineCase: WeeklyEngineCase, expectedAp: In
     return report
 }
 
-/**
- * Whether the reader used each engine answer from [from] on: an AP always, a name or spot text when [textAccepted]
- * (the reader's one reading came from the engine). Appended to [answered], read by read.
- */
 private fun tie(engineCase: WeeklyEngineCase, from: Int, textAccepted: Boolean, answered: MutableList<Boolean>) {
     for (i in from until engineCase.reads.size) {
         val (kind, read) = engineCase.reads[i]
@@ -54,7 +41,6 @@ private fun tie(engineCase: WeeklyEngineCase, from: Int, textAccepted: Boolean, 
     }
 }
 
-/** `anchoredPanel`: the panel's reads and verdict go into [actual]; its AP is checked against `targetAp` when the case matches. */
 internal fun FixtureApi.verifyWeeklyEngineAnchored(names: List<String>, actual: JSONObject) {
     val engineCase = WeeklyEngineCase(this)
     try {
@@ -89,11 +75,6 @@ internal fun FixtureApi.verifyWeeklyEngineAnchored(names: List<String>, actual: 
     }
 }
 
-/**
- * `spotPanel`: the production read of every panel (and of the spot ribbon) goes into [actual] as `match`, `by`,
- * `found` and `panels`; the case's `expected` is checked against it by the caller. Each panel reports who answered
- * its name.
- */
 internal fun FixtureApi.verifyWeeklyEngineSpot(names: List<String>, warSpots: List<String>, spotQuests: List<String>, actual: JSONObject) {
     val engineCase = WeeklyEngineCase(this)
     try {
@@ -147,12 +128,7 @@ internal fun FixtureApi.verifyWeeklyEngineSpot(names: List<String>, warSpots: Li
     }
 }
 
-/**
- * `engineText`: one name or ribbon crop, as the reader sends it to the engine (the ink crop), through the engine and the
- * catalogue rule of [QuestPanelReader]. `crop` is `name` (catalogue: the `names:` import of the server) or `spot`
- * (catalogue: the case's `spotNames`, the quest's chapter). The accepted entry goes into [actual] as `entry` (`none`
- * for a refusal). The crop holds a quest name or a spot name only, never account data (issue #836).
- */
+// #836
 internal fun FixtureApi.verifyWeeklyEngineText(actual: JSONObject) {
     val engineCase = WeeklyEngineCase(this)
     try {
@@ -182,12 +158,6 @@ internal fun FixtureApi.verifyWeeklyEngineText(actual: JSONObject) {
     }
 }
 
-/**
- * `vault`: the production vault read on the engine; its panels (null without the engine in the build) and a report.
- * Each panel's AP read is tied to its panel (the reader reads them in panel order), so `engineRequired` `ap` needs the
- * accepted panel's own AP from the engine, not any panel's. A case's `vaultNames` are the names its panels show, in
- * order; the engine's text must equal each one in letters and digits (the ribbon's brackets and dots are not letters).
- */
 internal fun FixtureApi.verifyWeeklyEngineVault(loc: WeeklyRouteLocations): Pair<JSONObject, List<VaultPanel>?> {
     val engineCase = WeeklyEngineCase(this)
     try {
@@ -196,7 +166,6 @@ internal fun FixtureApi.verifyWeeklyEngineVault(loc: WeeklyRouteLocations): Pair
         var acceptedIndex: Int? = null
         val engine = engineCase.engine ?: return report to null
         val panels = WeeklyVaultReader(this, loc, engineCase.exitManager, engine = engine).read()
-        // The vault reader reads every panel's name and AP; a read is answered when the engine gave a value.
         for ((kind, read) in engineCase.reads) {
             answered += if (kind == WeeklyCrop.VaultAp) read.apOrNull != null
                 else read.field == io.github.fate_grand_automata.scripts.modules.EngineWeeklyField.Text && read.text.isNotBlank()

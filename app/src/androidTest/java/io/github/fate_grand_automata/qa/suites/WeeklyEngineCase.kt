@@ -15,24 +15,7 @@ import io.github.lib_automata.Pattern
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * The weekly route engine case of the `weeklyRoute` suite: the engines come from the same `@Provides` methods Hilt
- * calls for a script run ([ScriptsModule.provideNativeReader], [ScriptsModule.provideSupportScoreEngine] with the
- * app's context, [ScriptsModule.provideWeeklyEngine]), never from [RustSupportScoreEngine.forApp]. The views read
- * the frame again with engine-first readers on [engine], which records every engine answer in [reads], and tell for
- * each read whether the reader used its answer. [finish] then checks, on an engine build: the flag provider matches
- * the model the APK packages, the provider gave an engine, the engine did not fail to load (whatever the case
- * requires) and loaded when anything was read, no engine AP differs from the expected AP when the view gives one, and
- * every crop kind in `required` was answered by the engine itself, and (issue #795) the Korean recogniser loaded
- * exactly when a KR name or spot was read, did not fail, and was unloaded by the route's end with the engine still
- * there. Without the engine in the build it reports `not in this build`. The views close it with [close] whatever
- * happens.
- *
- * On a KR `anchoredPanel` case with the engine, it also records the process memory at five stages of the Korean
- * recogniser's load policy (issue #795, the owner's memory decision; [memory]): before the engine loads, after the
- * PP-OCRv6 engine read the AP, after the Korean recogniser read the name, after `endRoute()` unloaded it, and after
- * the engine was closed. Only reported; no check fails on it.
- */
+// #795
 internal class WeeklyEngineCase(private val api: FixtureApi) {
     private class Recording(private val inner: WeeklyEngine, private val afterRead: (WeeklyCrop) -> Unit) : WeeklyEngine by inner {
         val reads = mutableListOf<Pair<WeeklyCrop, EngineWeekly>>()
@@ -40,16 +23,12 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
             inner.readWeekly(crop, kind).also { reads += kind to it; afterRead(kind) }
     }
 
-    /** The case's one exit manager: the engine and the vault reader of the case both stop with it, as the run's do. */
     internal val exitManager = ExitManager()
     private val nativeReader = ScriptsModule.provideNativeReader()
     private val scoreEngine: SupportScoreEngine? =
         if (nativeReader) ScriptsModule.provideSupportScoreEngine(api.appContext, exitManager, nativeReader) else null
     private val provided: WeeklyEngine? = scoreEngine?.let { ScriptsModule.provideWeeklyEngine(it) }
-    // The route's provider wraps the engine so that a lost engine ends a run. The suite measures the engine's own
-    // answers (an unknown is a record here, not a stop), so it reads through the wrapped engine.
     private val providedEngine: WeeklyEngine? = (provided as? io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine)?.engine ?: provided
-    /** The memory stages, recorded on a KR `anchoredPanel` case with the engine only; null otherwise. */
     private val memory: JSONArray? = JSONArray().takeIf {
         provided != null && api.case.optString("server") == "Kr" && api.case.optString("view") == "anchoredPanel"
     }
@@ -65,11 +44,10 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
     }
 
     companion object {
-        /** Without the engine in the build the weekly route has no reader (issue #811): the case is skipped, which `run.py --native` fails. */
+        // #811
         const val NOT_IN_BUILD = "this build has no OCR engine, and the weekly route reads with it only"
     }
 
-    /** One memory sample per stage: PSS total and native PSS (KB, `Debug.getMemoryInfo`) and the native heap in use. */
     private fun sampleMemory(stage: String) {
         val stages = memory ?: return
         if ((0 until stages.length()).any { stages.getJSONObject(it).getString("stage") == stage }) return
@@ -83,15 +61,12 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
         sampleMemory("beforeEngine")
     }
 
-    /** The engine to give the readers, or null without the engine in the build. */
     val engine: WeeklyEngine? get() = recording
 
-    /** Every engine answer so far, in order. */
     val reads: List<Pair<WeeklyCrop, EngineWeekly>> get() = recording?.reads.orEmpty()
 
     private var closed = false
 
-    /** Closes the engine once; the views call it in a `finally` around the whole case. */
     fun close() {
         if (closed) return
         closed = true
@@ -99,11 +74,6 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
         sampleMemory("engineClosed")
     }
 
-    /**
-     * [answered] says, read by read in [reads] order, whether the view's reader used that read's answer (`answeredBy`
-     * engine). [expectedAp] is checked against every engine AP the reader used. [requiredMet] tells whether a kind in
-     * [required] was answered by the engine itself; by default, when any read of that kind was.
-     */
     fun finish(
         expectedAp: Int?,
         answered: List<Boolean>,
@@ -121,10 +91,8 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
             return problems
         }
         if (providedEngine === NoWeeklyEngine || provided !is io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine) problems += "the weekly route provider gave no engine on an engine build"
-        // loadTime first: asking unavailableReason of an engine no crop reached would load it here.
         val state = if (recording.loadTime == null) "never loaded"
             else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
-        // A load that was tried and failed is a problem in every case, not only in those that require an answer.
         if (state.startsWith("failed") || (state != "loaded" && (recording.reads.isNotEmpty() || required.isNotEmpty()))) {
             problems += "engine $state"
         }
@@ -155,12 +123,7 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
         return problems
     }
 
-    /**
-     * Issue #795: the Korean recogniser loads on a KR case's name or spot read and on nothing else, and the route's end
-     * ([WeeklyEngine.endRoute], what `WeeklyRouteDriver.close` calls) unloads it, with the unload answering "dropped",
-     * while the engine stays. Whether this is a KR case comes from the case's server, not from what the readers did,
-     * so a JP case that asks for a Korean kind fails.
-     */
+    // #795
     private fun finishKorean(rust: RustSupportScoreEngine, recording: Recording, required: Set<WeeklyCrop>, report: JSONObject): List<String> {
         val problems = mutableListOf<String>()
         val krCase = api.case.optString("server") == "Kr"

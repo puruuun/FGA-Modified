@@ -22,22 +22,7 @@ private fun supportPrefs(minimum: Int = 2) = properties<ISupportPreferences> {
     }
 }
 
-/**
- * Support-screen suite. Full-screen cases read every row with the production readers and compare with the labels.
- * Crop cases (frame "crop") place one row fragment at a fixed position, so only the reads the case asks for run;
- * their `policy` expectations use the selection rule (`SupportScoreSelection.matches`).
- *
- * Scores and NP levels are read by the engine alone (issue #811 step 3a), on the engines the providers give
- * ([SupportEngineCase]); without the engine in the build those reads are left out and a case that needs one reports
- * itself skipped. The labels are the truth (they predate the engine; `protectiveUnknown` marks a field the earlier
- * reader had to leave unknown). The engine's bar is the owner's: never a wrong value, and every +62 and +16 read
- * (measured on about 2,300 crops before this change). So each score field is its label or unknown, a labelled class
- * 62 or Grand 16 must be read unless the field is in `protectiveUnknown`, a display is its label or `Unknown` when
- * the engine gave no values, and each condition matches exactly when its `policy` says so, except that a policy the
- * engine misses only through a `protectiveUnknown` field is allowed. Each condition is read as the selection reads it
- * (class only, Grand only, both), since an engine answer covers only the fields it was asked for. An NP level label is
- * matched exactly, the unknown `null` included.
- */
+// #811
 internal fun FixtureApi.verifySupport(): JSONObject {
     if (case.optString("view") == "CESelection") return verifySupportCe()
     return SupportEngineCase(this).use { engines ->
@@ -69,8 +54,6 @@ private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject
         }
     }
     val np = engines.npLevel?.let { SupportNpLevelReader(this, engine = it) }
-    // The combined read records the row's diagnostics; the single-condition reads on the same engine record nothing,
-    // so a row has one record, as in a selection.
     val score = engines.score?.let { EngineSupportScoreReader(this, it, scoreDiagnostics) }
     val scoreUnrecorded = engines.score?.let { EngineSupportScoreReader(this, it) }
     val skills = SupportSkillLevelReader(this)
@@ -89,7 +72,6 @@ private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject
         if ((readsNp && np == null) || (readsScore && score == null)) engineReadsLeftOut = true
         if ((readsNp && np != null) || (readsScore && score != null)) engineReadsMade = true
         val values = JSONObject()
-        // One read per condition set, as the selection reads it: (class only, Grand only, both).
         var scoreReads: List<SupportScores>? = null
         useSameSnapIn {
             if (readsNp && np != null) {
@@ -143,10 +125,6 @@ private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject
     return result.put("rows", rows)
 }
 
-/**
- * The engine's score reads of one row against its labels (see [verifySupport]). [classRead], [grandRead] and [both]
- * are the reads for the class-only, Grand-only and combined conditions.
- */
 private fun checkEngineScores(row: JSONObject, y: Int, values: JSONObject, classRead: SupportScores, grandRead: SupportScores, both: SupportScores) {
     val protective = row.optJSONArray("protectiveUnknown")?.let { fields ->
         (0 until fields.length()).map { fields.getString(it) }.toSet()
@@ -158,7 +136,6 @@ private fun checkEngineScores(row: JSONObject, y: Int, values: JSONObject, class
     for ((key, actual) in listOf("class" to classRead.classScore, "grand" to grandRead.grandScore)) {
         if (!row.has(key)) continue
         val label = if (row.isNull(key)) null else row.getInt(key)
-        // grandAllowed holds the label and the unknown the earlier reader was allowed; either is what the engine may answer.
         check(actual == null || actual == label) { "$key at $y: the engine read $actual, the label is $label | $values" }
         val acted = (key == "class" && label == 62) || (key == "grand" && label == 16)
         if (acted && key !in protective) check(actual == label) { "$key at $y: the engine did not read the labelled $label | $values" }
@@ -189,7 +166,6 @@ private fun checkEngineScores(row: JSONObject, y: Int, values: JSONObject, class
     }
 }
 
-/** Owner Grand CE settings through CESelection.check, with the product ImageLoader and OpenCV. No gestures. */
 private fun FixtureApi.verifySupportCe(): JSONObject {
     check(!live && !isCrop) { "CE selection QA requires a saved full frame" }
     val ces = case.getJSONArray("builtInCes").let { list -> (0 until list.length()).map { list.getString(it) } }
@@ -199,8 +175,6 @@ private fun FixtureApi.verifySupportCe(): JSONObject {
     for (i in 0 until expected.length()) {
         val row = expected.getJSONObject(i)
         val y = row.getInt("y")
-        // The bottom row's confirm button is outside the capture. Only that explicitly labelled partial
-        // row uses measured bounds; complete rows must be found by the product SupportBoundsFinder.
         val bound = if (row.optBoolean("partial")) SupportBounds(locations.support.defaultBounds.copy(y = y * 2))
             else checkNotNull(bounds.minByOrNull { abs(it.region.y / 2 - y) }).also {
                 check(abs(it.region.y / 2 - y) <= 2) { "Missing CE row $y: $bounds" }
@@ -246,10 +220,7 @@ private fun FixtureApi.verifySupportCe(): JSONObject {
     return JSONObject().put("view", "CESelection").put("rows", rows)
 }
 
-/**
- * #818: an empty follower list under the append skill check must come back as the no-match result of the append-off
- * path, with no stop and no tap. The recorder swallows taps so a tap shows up as a count, not as a gesture.
- */
+// #818
 private fun FixtureApi.verifyAppendEmptyList(bounds: List<SupportBounds>): JSONObject {
     check(!live && !isCrop) { "Empty list QA requires a saved full frame" }
     check(bounds.isEmpty()) { "Expected no card, found $bounds" }
@@ -261,7 +232,6 @@ private fun FixtureApi.verifyAppendEmptyList(bounds: List<SupportBounds>): JSONO
     val skills = SupportSkillLevelReader(recorder)
     val star = SupportSelectionStarChecker(recorder); val grand = SupportSelectionGrandChecker(recorder)
     val base = supportPrefs()
-    // supportPrefs answers false to every other name, which a list-typed property cannot take.
     val prefs = properties<ISupportPreferences> {
         if (it in listOf("getPreferredCEs", "getFriendNames", "getPreferredNoblePhantasms")) emptyList<String>()
         else ISupportPreferences::class.java.getMethod(it).invoke(base)
@@ -271,7 +241,6 @@ private fun FixtureApi.verifyAppendEmptyList(bounds: List<SupportBounds>): JSONO
     check(appendSelection.enabled) { "The append check must be on for this case" }
     val selection = PreferredSupportSelection(prefs, recorder, SupportBoundsFinder(recorder),
         SupportFriendChecker(recorder), grand, ServantSelection(recorder, prefs, star, skills), CESelection(recorder, prefs, star, grand),
-        // An empty list reads no score or NP level, so the readers need no engine.
         FriendSelection(recorder), appendSelection, SupportScoreSelection(recorder, prefs, EngineSupportScoreReader(recorder, NoSupportScoreEngine)),
         SupportNpSelection(recorder, prefs, SupportNpLevelReader(recorder)), NoblePhantasmSelection(recorder), display)
     val actual = selection.select()

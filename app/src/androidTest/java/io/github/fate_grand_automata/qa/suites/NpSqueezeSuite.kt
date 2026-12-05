@@ -12,21 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
 
-/**
- * Horizontally squeezed NP lines (#495, NP level research 2026-11-27): NP line crops through the production
- * [SupportNpLevelReader]. Each row's "Lv." must be found within [PLACE_TOLERANCE_720] of its prefix720 and with a
- * width within [WIDTH_TOLERANCE_720] of prefixWidth720 (the squeezed template width); that part is template matching
- * and runs in every build.
- *
- * The level is read by the engine alone (issue #811 step 3a) on the engines the providers give ([SupportEngineCase]).
- * Every engine answer is reported (`engineReads`: level or reason, text, confidences) with `answeredBy` (`engine` or
- * `none`) and the reader's `unknownReason`. A level is the truth or unknown, never another level, and a row with
- * engineRequired must be read (in the case file all 52 rows have it: the lines the engine read). It
- * also fails when the flag provider disagrees with the model the APK packages, when the NP level provider gave no
- * engine, when the engine was never loaded or ended failed (`engine` in the report), and when closing the score engine
- * at the end, as `RunEngines` does at a run's end, did not close the NP level engine too. Without the engine in the
- * build only the "Lv." checks run and the case reports itself skipped.
- */
+// #495, #811
 internal fun FixtureApi.verifyNpSqueeze(): JSONObject {
     val origin = case.getJSONArray("region720")
     val rows = case.getJSONArray("rows")
@@ -49,7 +35,6 @@ internal fun FixtureApi.verifyNpSqueeze(): JSONObject {
     return result
 }
 
-/** Passes every read to the app's engine and keeps its answers for the report. */
 private class RecordingNpEngine(private val inner: SupportNpLevelEngine) : SupportNpLevelEngine by inner {
     val reads = mutableListOf<EngineNpLevel>()
 
@@ -71,7 +56,6 @@ private fun FixtureApi.verifyRows(
         val truth = row.getInt("np")
         val expected = row.getJSONArray("prefix720")
         val expectedWidth = row.getInt("prefixWidth720")
-        // 720p, relative to the crop.
         val found = prefix?.let {
             listOf(it.x / 2 - origin.getInt(0), it.y / 2 - origin.getInt(1) - rowY, it.width / 2, it.height / 2)
         }

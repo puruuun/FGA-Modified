@@ -14,18 +14,7 @@ import io.github.lib_automata.Pattern
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * The skill level engine case of the `skillLevel` (levels view) and `skillLevelPanel` suites: the engines come from
- * the same `@Provides` methods Hilt calls for a script run ([ScriptsModule.provideNativeReader],
- * [ScriptsModule.provideSupportScoreEngine] with the app's context, [ScriptsModule.provideSkillLevelEngine]), never
- * from [RustSupportScoreEngine.forApp]. The suite reads with the production readers on [engine], which read the skill
- * level crops alone (issue #811 step 3c) and record every engine answer. After it the case checks, on an engine build: the flag provider matches the model the APK
- * packages, the provider gave an engine, the engine loaded and did not fail, no engine answer is a wrong level, and
- * each crop kind in [required] was answered by the engine itself with its expected level. Without the engine in the
- * build it reports `not in this build` and checks nothing. The engine is closed at the end, as `RunEngines` does:
- * [finish] closes it, and a suite wraps the case in `use` so a check that throws before [finish] still frees the
- * process-wide engine slot (a leaked slot makes every later case fail with `SLOT_BUSY`).
- */
+// #811
 internal class SkillEngineCase(private val api: FixtureApi) : AutoCloseable {
     private class Recording(private val inner: SkillLevelEngine) : SkillLevelEngine by inner {
         val reads = mutableListOf<Pair<SkillLevelCrop, EngineSkillLevel>>()
@@ -39,15 +28,12 @@ internal class SkillEngineCase(private val api: FixtureApi) : AutoCloseable {
     private val provided: SkillLevelEngine? = scoreEngine?.let { ScriptsModule.provideSkillLevelEngine(it) }
     private val recording = provided?.let { Recording(it) }
 
-    /** The engine to give the readers, or null without the engine in the build. */
     val engine: SkillLevelEngine? get() = recording
 
-    /** Closing twice is harmless; the score engine's own close is idempotent. */
     override fun close() {
         scoreEngine?.close()
     }
 
-    /** [expected] is the level each crop kind shows; [required] the kinds the engine must answer itself. */
     fun finish(
         expected: Map<SkillLevelCrop, Int>,
         required: Set<SkillLevelCrop>,
@@ -63,7 +49,6 @@ internal class SkillEngineCase(private val api: FixtureApi) : AutoCloseable {
         }
         try {
             if (provided === NoSkillLevelEngine) problems += "the skill level provider gave no engine on an engine build"
-            // loadTime first: asking unavailableReason of an engine no crop reached would load it here.
             val state = if (recording.loadTime == null) "never loaded"
                 else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
             if (state != "loaded") problems += "engine $state"
