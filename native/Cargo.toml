@@ -30,3 +30,6 @@ codegen-units = 1
 
 [profile.dev]
 panic = "unwind"
+
+[profile.dev.package.fga-capture]
+opt-level = 2

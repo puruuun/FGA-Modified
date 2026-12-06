@@ -74,7 +74,7 @@ jobs:
         # runtime as the step above.
         run: |
           cargo clippy --workspace --all-targets --features fga-ffi/ort-probe -- -D warnings
-          cargo test --workspace --features fga-ffi/ort-probe
+          cargo test --workspace --exclude fga-capture --features fga-ffi/ort-probe
       - name: Clippy and test, fga-ffi with crypto-probes
         # Design 0026 PR D: the stage 1-0 crypto and TLS probes (ring, rustls, rcgen) left the
         # product library; the feature keeps them building and tested for the device-test build.
