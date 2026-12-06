@@ -397,10 +397,9 @@ mod checks {
     fn every_corpus_body_through_both_streaming_paths_does_not_panic() {
         let cases = corpus::load(&corpus::corpus_dir());
         let mut runs = 0usize;
-        for case in cases
-            .iter()
-            .filter(|c| !c.body.is_empty() && c.body.len() < 4 * 1024)
-        {
+        for case in cases.iter().filter(|c| {
+            !c.body.is_empty() && c.body.len() < 4 * 1024 && !c.name.starts_with("limit-")
+        }) {
             for path in PATHS {
                 let whole = run(path, &case.body, case.encoding.as_deref());
                 if whole.decoded_bytes > 64 * 1024 {

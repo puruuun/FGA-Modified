@@ -703,6 +703,7 @@ internal object CaptureCorpusCases {
         val simple = mapOf(space to 1, eob to 1)
         fun add(name: String, stream: ByteArray, output: ByteArray) {
             c.add("rs-infl-$name-raw", TREE, stream, "deflate")
+            c.add("rs-infl-$name-raw-friend", FRIEND, stream, "deflate")
             val adler = java.util.zip.Adler32().also { it.update(output) }.value
             val be = ByteArray(4) { (adler shr (24 - 8 * it)).toByte() }
             c.add("rs-infl-$name-zlib", TREE, b(hex("78 9c"), stream, be), "zlib")

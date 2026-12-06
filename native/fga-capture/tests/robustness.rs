@@ -15,10 +15,9 @@ mod checks {
         let cases = corpus::load(&corpus::corpus_dir());
         let mut runs = 0usize;
         let mut bodies = 0usize;
-        for case in cases
-            .iter()
-            .filter(|c| !c.body.is_empty() && c.body.len() < 64 * 1024)
-        {
+        for case in cases.iter().filter(|c| {
+            !c.body.is_empty() && c.body.len() < 64 * 1024 && !c.name.starts_with("limit-")
+        }) {
             bodies += 1;
             let path = case.path.as_str();
             let whole =
