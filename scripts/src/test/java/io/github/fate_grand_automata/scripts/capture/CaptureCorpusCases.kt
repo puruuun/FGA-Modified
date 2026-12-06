@@ -741,6 +741,7 @@ internal object CaptureCorpusCases {
         block("fixed-symbol-287", "    ", fixed().code("11000111").code("00000").code("0000000"))
         block("fixed-distance-30", "    ", fixed().code("0000001").code("11110").code("0000000"))
         block("fixed-distance-31", "    ", fixed().code("0000001").code("11111").code("0000000"))
+        block("block-type-3", "", Bits().put(1, 1).put(3, 2))
         block("stored-nlen-mismatch", "     ", Bits().put(1, 1).put(0, 2).raw(b(le16(5), le16(5.inv() and 0xffff xor 1), "     ")))
         val lead = "   {\"a\":\""
         val rest = b("\",", BASE.substring(1))
