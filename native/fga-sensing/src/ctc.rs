@@ -94,8 +94,7 @@ pub struct Decoded {
     pub char_candidates: Vec<[Candidate; CANDIDATES]>,
     // docs/agents/rust-native.md
     pub char_step_sums: Vec<f32>,
-    // #803
-    // docs/agents/rust-native.md
+    // #803, docs/agents/rust-native.md
     pub char_step_mins: Vec<f32>,
 }
 
