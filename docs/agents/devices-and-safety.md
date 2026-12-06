@@ -48,6 +48,14 @@ Several agents share one adb server. Never run `adb kill-server`, `start-server`
 - **Remove what you pushed.** Files copied to a device for a check (APKs under `/data/local/tmp`,
   dumps under the app's files folder) are deleted when the check is done. Fixtures under
   `/sdcard/Download/fga-device-qa/` stay.
+- **Undo a proxy or certificate you set before you finish.** A PC recording (#132) sets a global
+  HTTP proxy and may inject a CA; each needs the owner's yes that day. To clear the proxy, run
+  `settings put global http_proxy :0` and delete `global_http_proxy_host`,
+  `global_http_proxy_port`, `global_http_proxy_exclusion_list` and `global_proxy_pac_url`. Deleting
+  only `http_proxy` looks clean while the device runs, but at the next reboot the leftover host and
+  port become the proxy again and cut every app off the internet (MuMu, 2026-12-07). Check that
+  `settings get global http_proxy` answers `:0` or `null` and the host and port keys `null`. An
+  injected CA is gone after a reboot: tell the owner the device needs one.
 
 ## The game
 
