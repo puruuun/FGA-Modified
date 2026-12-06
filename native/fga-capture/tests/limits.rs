@@ -276,6 +276,26 @@ mod checks {
     }
 
     #[test]
+    fn unsupported_tokens_count_toward_the_step_cap() {
+        let body = br#"{"a":1}"#;
+        let sixteen = nested_gzip(body, MAX_STEPS);
+        let br_decoded_last = format!("br, {}", gzip_header(MAX_STEPS));
+        let parsed = parse_detailed("home/top", &sixteen, Some(&br_decoded_last), 8192);
+        assert_eq!(parsed.result, Err(Refusal::TooManyEncodings));
+        assert_eq!(parsed.held_peak, 0);
+        let br_decoded_first = format!("{}, br", gzip_header(MAX_STEPS + 1));
+        let parsed = parse_detailed("home/top", &sixteen, Some(&br_decoded_first), 8192);
+        assert_eq!(parsed.result, Err(Refusal::TooManyEncodings));
+        assert_eq!(parsed.held_peak, 0);
+        let fifteen = nested_gzip(body, MAX_STEPS - 1);
+        let at_the_cap = format!("br, {}", gzip_header(MAX_STEPS - 1));
+        assert_eq!(
+            parse("home/top", &fifteen, Some(&at_the_cap)),
+            Err(Refusal::UnsupportedEncoding)
+        );
+    }
+
+    #[test]
     fn a_header_of_13107_tokens_returns_at_once_on_a_small_stack() {
         let header = vec!["gzip"; 13_107].join(",");
         let worker = std::thread::Builder::new()

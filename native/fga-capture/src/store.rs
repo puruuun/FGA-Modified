@@ -136,21 +136,17 @@ impl KeyIndex {
         store: &Store<'_>,
         entry: usize,
     ) -> Result<Option<usize>, OutOfMemory> {
-        if (self.count + 1) * 5 > self.slots.len() * 4 {
-            self.grow(store)?;
-        }
         let tape = &store.tape;
         let key = Self::entry_key(tape, entry);
+        let hash = store.hasher.hash_one(key);
+        let mut free = None;
         let len = self.slots.len();
-        let mut at = slot_of(store.hasher.hash_one(key), len);
+        let mut at = slot_of(hash, len);
         for _ in 0..len {
             let slot = self.slots.get(at).copied().unwrap_or(0);
             if slot == 0 {
-                if let Some(s) = self.slots.get_mut(at) {
-                    *s = (entry as u32).wrapping_add(1);
-                }
-                self.count += 1;
-                return Ok(None);
+                free = Some(at);
+                break;
             }
             let other = (slot - 1) as usize;
             if Self::entry_key(tape, other) == key {
@@ -158,7 +154,23 @@ impl KeyIndex {
             }
             at = if at + 1 == len { 0 } else { at + 1 };
         }
-        Err(OutOfMemory)
+        if free.is_none() || (self.count + 1) * 5 > len * 4 {
+            self.grow(store)?;
+            let len = self.slots.len();
+            let mut at = slot_of(hash, len);
+            while self.slots.get(at).copied().unwrap_or(1) != 0 {
+                at = if at + 1 == len { 0 } else { at + 1 };
+            }
+            free = Some(at);
+        }
+        match free.and_then(|at| self.slots.get_mut(at)) {
+            Some(slot) => {
+                *slot = (entry as u32).wrapping_add(1);
+                self.count += 1;
+                Ok(None)
+            }
+            None => Err(OutOfMemory),
+        }
     }
 
     fn grow(&mut self, store: &Store<'_>) -> Result<(), OutOfMemory> {

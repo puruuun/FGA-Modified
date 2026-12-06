@@ -6,7 +6,8 @@ pub enum Step {
 }
 
 pub struct Plan {
-    pub steps: Vec<Step>,
+    steps: [Step; crate::MAX_STEPS],
+    len: usize,
     pub unsupported: bool,
     pub too_many: bool,
     pub identity_first: bool,
@@ -14,15 +15,28 @@ pub struct Plan {
 
 impl Plan {
     pub fn new(content_encoding: Option<&str>) -> Plan {
-        let mut steps = Vec::new();
-        let mut unsupported = false;
-        let mut too_many = false;
-        let mut identity_first = false;
-        for token in content_encoding.unwrap_or("").split(',').rev() {
+        let header = content_encoding.unwrap_or("");
+        let mut plan = Plan {
+            steps: [Step::Gzip; crate::MAX_STEPS],
+            len: 0,
+            unsupported: false,
+            too_many: false,
+            identity_first: false,
+        };
+        let counted = header
+            .split(',')
+            .map(kotlin_trim)
+            .filter(|token| !is_identity(token))
+            .count();
+        if counted > crate::MAX_STEPS {
+            plan.too_many = true;
+            return plan;
+        }
+        for token in header.split(',').rev() {
             let token = kotlin_trim(token);
-            let step = if token.is_empty() || token.eq_ignore_ascii_case("identity") {
-                if steps.is_empty() {
-                    identity_first = true;
+            let step = if is_identity(token) {
+                if plan.len == 0 {
+                    plan.identity_first = true;
                 }
                 continue;
             } else if token.eq_ignore_ascii_case("gzip") || token.eq_ignore_ascii_case("x-gzip") {
@@ -32,22 +46,28 @@ impl Plan {
             } else if token.eq_ignore_ascii_case("deflate") {
                 Step::Deflate
             } else {
-                unsupported = true;
+                plan.unsupported = true;
                 break;
             };
-            if steps.len() == crate::MAX_STEPS {
-                too_many = true;
-                break;
+            match plan.steps.get_mut(plan.len) {
+                Some(slot) => *slot = step,
+                None => {
+                    plan.too_many = true;
+                    break;
+                }
             }
-            steps.push(step);
+            plan.len += 1;
         }
-        Plan {
-            steps,
-            unsupported,
-            too_many,
-            identity_first,
-        }
+        plan
     }
+
+    pub fn steps(&self) -> &[Step] {
+        self.steps.get(..self.len).unwrap_or_default()
+    }
+}
+
+fn is_identity(token: &str) -> bool {
+    token.is_empty() || token.eq_ignore_ascii_case("identity")
 }
 
 fn kotlin_trim(token: &str) -> &str {

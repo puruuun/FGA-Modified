@@ -144,7 +144,7 @@ fn run(
         return Err(Refusal::DecodedTooLarge);
     }
     let selection = view::Selection::for_path(path);
-    let mut raw = vec![false; plan.steps.len()];
+    let mut raw = [false; MAX_STEPS];
     loop {
         let budget = budget::Budget::new(options.held_limit);
         let result = attempt(&plan, &raw, payload, &selection, options, &budget, stats);
@@ -156,7 +156,7 @@ fn run(
                 return Err(Refusal::OutOfMemory);
             }
             Err(Failure::Decode(error)) => {
-                let retry = plan.steps.get(error.step) == Some(&plan::Step::Deflate);
+                let retry = plan.steps().get(error.step) == Some(&plan::Step::Deflate);
                 match raw.get_mut(error.step) {
                     Some(flag) if retry && !*flag => *flag = true,
                     _ => return Err(error.refusal()),
@@ -176,7 +176,7 @@ fn attempt<'a>(
     stats: &mut Stats,
 ) -> Result<Vec<u8>, Failure> {
     let mut chain: Box<dyn decode::Source + 'a> = Box::new(decode::SliceSource::new(payload));
-    for (index, step) in plan.steps.iter().enumerate() {
+    for (index, step) in plan.steps().iter().enumerate() {
         let wrap = match step {
             plan::Step::Gzip => decode::Wrap::Gzip,
             plan::Step::Zlib => decode::Wrap::Zlib,
@@ -191,7 +191,7 @@ fn attempt<'a>(
         chain = Box::new(decode::Layer::new(chain, index, wrap, budget));
     }
     if plan.unsupported {
-        decode::drain(chain.as_mut(), budget, plan.steps.len()).map_err(Failure::Decode)?;
+        decode::drain(chain.as_mut(), budget, plan.steps().len()).map_err(Failure::Decode)?;
         return Err(Failure::Refused(Refusal::UnsupportedEncoding));
     }
     let mut text = text::Text::new(chain, options.read_size, budget)
