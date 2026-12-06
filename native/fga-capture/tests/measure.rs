@@ -39,6 +39,24 @@ mod checks {
         body
     }
 
+    fn spaced_key(run: usize, value: &str, response_to: usize) -> Vec<u8> {
+        let mut body = br#"{"cache""#.to_vec();
+        body.resize(body.len() + run, b' ');
+        body.extend_from_slice(b":");
+        body.extend_from_slice(value.as_bytes());
+        if response_to > 0 {
+            let rows = repeat_until(
+                r#","response":["#,
+                r#"{"":0}"#,
+                "]",
+                response_to - body.len() - 1,
+            );
+            body.extend_from_slice(&rows);
+        }
+        body.push(b'}');
+        body
+    }
+
     fn measure(label: &str, path: &str, body: &[u8]) -> (u64, usize, Result<usize, Refusal>) {
         let started = Instant::now();
         let parsed = parse_detailed(path, body, None, 8192);
@@ -116,6 +134,26 @@ mod checks {
                 "login/top",
                 repeat_until(r#"{"response":["#, r#"{"":0}"#, "]}", MAX_DECODED),
             ),
+            (
+                "login spaced cache key 16 MiB",
+                "login/top",
+                spaced_key(16 * 1024 * 1024, "1", 0),
+            ),
+            (
+                "login spaced cache key near 32 MiB",
+                "login/top",
+                spaced_key(MAX_DECODED - 16, "1", 0),
+            ),
+            (
+                "login spaced cache key near 32 MiB kept",
+                "login/top",
+                spaced_key(MAX_DECODED - 16, "{}", 0),
+            ),
+            (
+                "login spaced cache key 16 MiB then response",
+                "login/top",
+                spaced_key(16 * 1024 * 1024, "1", MAX_DECODED),
+            ),
         ];
         for (label, path, body) in cases {
             let (decoded, held, result) = measure(label, path, &body);
@@ -126,6 +164,9 @@ mod checks {
                 (held as u64) <= 3 * decoded + output as u64 + 2 * 1024 * 1024,
                 "{label}: held {held} decoded {decoded} output {output}"
             );
+            if label.starts_with("login spaced") {
+                assert!(held < 2 * 1024 * 1024, "{label}: held {held}");
+            }
         }
     }
 }

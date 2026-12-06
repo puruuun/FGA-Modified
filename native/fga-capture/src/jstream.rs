@@ -151,7 +151,16 @@ fn read_header<S: ByteSource>(
     source: &mut S,
     crc: &mut flate2::Crc,
     tmp: &mut [u8; SKIP_BUFFER],
-) -> Result<usize, JErr> {
+) -> Result<i32, JErr> {
+    read_header_from(source, crc, tmp, 10)
+}
+
+fn read_header_from<S: ByteSource>(
+    source: &mut S,
+    crc: &mut flate2::Crc,
+    tmp: &mut [u8; SKIP_BUFFER],
+    start: i32,
+) -> Result<i32, JErr> {
     *crc = flate2::Crc::new();
     let mut c = Checked { source, crc };
     if c.ushort()? != 0x8B1F {
@@ -162,15 +171,15 @@ fn read_header<S: ByteSource>(
     }
     let flags = c.ubyte()?;
     c.skip(6, tmp)?;
-    let mut n = 10usize;
+    let mut n = start;
     if flags & 4 != 0 {
-        let m = usize::from(c.ushort()?);
-        c.skip(m, tmp)?;
-        n += m + 2;
+        let m = c.ushort()?;
+        c.skip(usize::from(m), tmp)?;
+        n = n.wrapping_add(i32::from(m)).wrapping_add(2);
     }
     if flags & 8 != 0 {
         loop {
-            n += 1;
+            n = n.wrapping_add(1);
             if c.ubyte()? == 0 {
                 break;
             }
@@ -178,7 +187,7 @@ fn read_header<S: ByteSource>(
     }
     if flags & 16 != 0 {
         loop {
-            n += 1;
+            n = n.wrapping_add(1);
             if c.ubyte()? == 0 {
                 break;
             }
@@ -189,10 +198,23 @@ fn read_header<S: ByteSource>(
         if u32::from(c.ushort()?) != v {
             return Err(JErr::Io);
         }
-        n += 2;
+        n = n.wrapping_add(2);
     }
     *crc = flate2::Crc::new();
     Ok(n)
+}
+
+fn next_input(len: usize, remaining: usize, header: i32) -> Result<usize, JErr> {
+    let n = i32::try_from(remaining).map_err(|_| JErr::Io)?;
+    let m = 8i32.wrapping_add(header);
+    if n <= m {
+        return Ok(len);
+    }
+    let off = i32::try_from(len)
+        .map_err(|_| JErr::Io)?
+        .wrapping_sub(n)
+        .wrapping_add(m);
+    usize::try_from(off).map_err(|_| JErr::Io)
 }
 
 struct Direct<'s>(&'s mut dyn JIn);
@@ -302,18 +324,14 @@ impl<'a> Inflating<'a> {
             return Err(JErr::Io);
         }
         let header = read_header(&mut seq, &mut gz.crc, &mut gz.skip);
-        let m = match header {
-            Ok(h) => 8 + h,
+        let header = match header {
+            Ok(h) => h,
             Err(JErr::OutOfMemory) => return Err(JErr::OutOfMemory),
             Err(JErr::Io) => return Ok(true),
         };
         self.z.reset();
         self.pending = false;
-        if remaining > m {
-            self.pos = self.len - remaining + m;
-        } else {
-            self.pos = self.len;
-        }
+        self.pos = next_input(self.len, remaining, header)?;
         Ok(false)
     }
 }
@@ -626,5 +644,69 @@ impl Source for Limited<'_> {
             Err(JErr::Io) => Err(DecodeError::corrupt(0)),
             Err(JErr::OutOfMemory) => Err(DecodeError::out_of_memory(0)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Bytes<'b>(&'b [u8], usize);
+
+    impl ByteSource for Bytes<'_> {
+        fn byte(&mut self) -> Result<Option<u8>, JErr> {
+            let b = self.0.get(self.1).copied();
+            self.1 += 1;
+            Ok(b)
+        }
+
+        fn chunk(&mut self, out: &mut [u8]) -> Result<Option<usize>, JErr> {
+            let rest = self.0.get(self.1..).unwrap_or_default();
+            if rest.is_empty() {
+                return Ok(None);
+            }
+            let n = out.len().min(rest.len());
+            out.get_mut(..n)
+                .unwrap()
+                .copy_from_slice(rest.get(..n).unwrap());
+            self.1 += n;
+            Ok(Some(n))
+        }
+    }
+
+    fn header_from(bytes: &[u8], start: i32) -> Result<i32, JErr> {
+        let mut crc = flate2::Crc::new();
+        let mut tmp = [0u8; SKIP_BUFFER];
+        read_header_from(&mut Bytes(bytes, 0), &mut crc, &mut tmp, start)
+    }
+
+    #[test]
+    fn the_header_length_wraps_like_a_java_int_in_the_name_and_comment_loops() {
+        let named = [0x1f, 0x8b, 8, 8, 0, 0, 0, 0, 0, 0, b'a', 0];
+        assert_eq!(header_from(&named, 10).ok(), Some(12));
+        assert_eq!(header_from(&named, i32::MAX - 1).ok(), Some(i32::MIN));
+        let commented = [0x1f, 0x8b, 8, 16, 0, 0, 0, 0, 0, 0, 0];
+        assert_eq!(header_from(&commented, i32::MAX).ok(), Some(i32::MIN));
+        let extra = [0x1f, 0x8b, 8, 4, 0, 0, 0, 0, 0, 0, 1, 0, b'x'];
+        assert_eq!(header_from(&extra, i32::MAX - 2).ok(), Some(i32::MIN));
+    }
+
+    #[test]
+    fn a_wrapped_header_length_is_refused_where_set_input_throws() {
+        assert!(next_input(512, 100, i32::MAX - 7).is_err());
+        assert!(next_input(512, 100, i32::MIN).is_err());
+        assert!(next_input(50, 50, -20).is_err());
+    }
+
+    #[test]
+    fn a_header_length_wrapped_just_below_zero_rewinds_the_input_like_java() {
+        assert_eq!(next_input(512, 100, -20).ok(), Some(400));
+    }
+
+    #[test]
+    fn the_next_member_starts_after_its_header_or_the_input_is_read_again() {
+        assert_eq!(next_input(512, 100, 10).ok(), Some(430));
+        assert_eq!(next_input(512, 100, 92).ok(), Some(512));
+        assert_eq!(next_input(512, 100, 200).ok(), Some(512));
     }
 }

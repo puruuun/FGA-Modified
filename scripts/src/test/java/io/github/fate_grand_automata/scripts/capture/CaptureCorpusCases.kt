@@ -1187,6 +1187,19 @@ internal object CaptureCorpusCases {
 
         c.tri("null-table-value", """{"cache":{"updated":{"userItem":null,"userSvt":[{"svtId":1}]}}}""")
 
+        val login = ""","response":[{"nid":"login","resCode":"00"}]}"""
+        for (run in listOf(4097, 8193, 20000)) {
+            packed("guard-long-run-$run-kept", LOGIN, """{"cache"""" + spaces(run) + ":" + spaces(3) + """{"updated":{"userItem":[{"a":1}]}}""" + login)
+            packed("guard-long-run-$run-renamed", LOGIN, """{"cache"""" + spaces(run) + ":1" + login)
+            packed("guard-long-run-$run-section", LOGIN, """{"cache":{"replaced"""" + spaces(run) + """:"x","updated":{"userItem":[]}}""" + login)
+            packed("guard-long-run-$run-colons", LOGIN, """{"cache"""" + spaces(run) + "::{}" + login)
+        }
+        fun renamedKeys(count: Int) = "{" + "\"cache\":1,".repeat(count) + spaces(16384 - 1 - 10 * count) + """"z":1}"""
+        packed("guard-out-array-full", LOGIN, renamedKeys(1024))
+        packed("guard-out-array-grows", LOGIN, renamedKeys(1025))
+        packed("guard-out-array-stale-at-eof", LOGIN, """{"k"""" + spaces(17408 - 3))
+        packed("guard-out-array-past-at-eof", LOGIN, """{"k"""" + spaces(17408 - 2))
+
         c.tri("probe-one-raw-byte", hex("03"), "deflate")
         c.tri("probe-bad-check", hex("78 9d 03 00"), "deflate")
 

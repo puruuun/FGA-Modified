@@ -245,10 +245,7 @@ fn stream_with(
     };
     let limited = jstream::Limited::new(stream, budget, MAX_DECODED as u64, total.clone());
     let source: Box<dyn decode::Source + '_> = if login {
-        Box::new(
-            guard::Guard::new(Box::new(limited), options.read_size, budget)
-                .map_err(|_| Refusal::OutOfMemory)?,
-        )
+        Box::new(guard::Guard::new(Box::new(limited), budget).map_err(|_| Refusal::OutOfMemory)?)
     } else {
         Box::new(limited)
     };
@@ -265,6 +262,7 @@ fn stream_with(
         lexer.release();
         read
     };
+    text.release(budget);
     read.map_err(|fail| fail.refusal())?;
     if login {
         stream::login_output(&store)

@@ -34,6 +34,12 @@ impl<'a> Text<'a> {
         })
     }
 
+    pub fn release(self, budget: &Budget) {
+        let Text { source, buf, .. } = self;
+        drop(source);
+        budget.free(buf);
+    }
+
     pub fn consumed(&self) -> u64 {
         self.consumed
     }

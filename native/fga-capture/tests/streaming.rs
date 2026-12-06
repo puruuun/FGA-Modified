@@ -330,16 +330,58 @@ mod checks {
         let login = peak(LOGIN, b"{}", None);
         let friend = peak(FRIEND, b"{}", None);
         assert_eq!(parse(LOGIN, b"{}", None), parse(FRIEND, b"{}", None));
-        assert_eq!(login - friend, 2 * READ);
+        assert_eq!(login - friend, 16384 + 17408);
     }
 
     #[test]
-    fn a_held_key_is_on_the_budget() {
-        let spaced = format!(r#"{{"cache"{}:{{}}}}"#, " ".repeat(100_000));
+    fn a_held_key_is_on_the_budget_and_bounded_by_the_kotlin_out_array() {
         let plain = peak(LOGIN, br#"{"cache":{}}"#, None);
-        let held = peak(LOGIN, spaced.as_bytes(), None);
-        println!("held key: plain={plain} spaced={held}");
-        assert!(held - plain >= 2 * 100_000);
+        for value in ["{}", "1"] {
+            let compact = format!(r#"{{"cache":{value}}}"#);
+            let fits = format!(r#"{{"cache"{}:{value}}}"#, " ".repeat(10_000));
+            assert_eq!(
+                parse(LOGIN, fits.as_bytes(), None),
+                parse(LOGIN, compact.as_bytes(), None)
+            );
+            let held = peak(LOGIN, fits.as_bytes(), None);
+            println!("held key: plain={plain} fits={held} value={value}");
+            assert!(held - plain >= 10_000);
+            for run in [17_500, 1_100_000] {
+                let long = format!(r#"{{"cache"{}:{value}}}"#, " ".repeat(run));
+                let parsed = limited(LOGIN, long.as_bytes(), None, usize::MAX);
+                println!("held key: run={run} held_peak={}", parsed.held_peak);
+                assert_eq!(parsed.result.err(), Some(Refusal::Internal));
+                assert!(parsed.held_peak <= plain + 17408 + 1024, "{run} {value}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_input_stack_is_released_before_the_output() {
+        let mut rows = br#"{"cache":{"replaced":{"tblFriend":["#.to_vec();
+        for i in 0..50_000 {
+            if i > 0 {
+                rows.push(b',');
+            }
+            rows.extend_from_slice(b"[]");
+        }
+        rows.extend_from_slice(b"]}}}");
+        let mut response = br#"{"response":["#.to_vec();
+        for i in 0..50_000 {
+            if i > 0 {
+                response.push(b',');
+            }
+            response.extend_from_slice(br#"{"":0}"#);
+        }
+        response.extend_from_slice(b"]}");
+        for (path, body) in [(FRIEND, &rows), (LOGIN, &response)] {
+            let identity = peak(path, body, None);
+            let gzipped = peak(path, &gzip(body), Some("gzip"));
+            let twice = peak(path, &gzip(&gzip(body)), Some("gzip, gzip"));
+            println!("released {path}: identity={identity} gzip={gzipped} twice={twice}");
+            assert_eq!(identity, gzipped, "{path}");
+            assert_eq!(identity, twice, "{path}");
+        }
     }
 
     #[test]
