@@ -555,39 +555,84 @@ class SupportListFilterTest {
         assertNull(run(body(f, realFollower("b", type = 2, event = mapOf((2 to 2) to realSlot(100, 2, 2))))))
     }
 
-    @Test fun followOnlyFollowerIsJudgedLikeAFriend() {
-        val keep = friend("k", type = 5, main = hit())
-        val r = run(body(friend("gone", type = 5, main = hit(300)), keep, friend("a", main = hit(200)), friend("pad", main = hit(300))))!!
-        assertEquals(listOf("k", "a"), ids(r))
-        assertEquals(Json.parseToJsonElement(keep), infos(r)[0])
-        val blanked = run(body(friend("m", type = 5, main = hit() + hit(300, deck = 2, cls = 2)), friend("x", main = hit(300))))!!
-        val leader = infos(blanked).single().jsonObject["userSvtLeaderHash"]!!.jsonArray
-        assertEquals(SupportListFilter.blankSlot(Json.parseToJsonElement(slot(300, 2, 2)).jsonObject), leader[11])
-        assertEquals(Json.parseToJsonElement(slot(100, 1, 1)), leader[1])
+    private fun follow(r: SupportListFiltered, id: String) = infos(r).first { it.jsonObject["userId"]!!.jsonPrimitive.content == id }.jsonObject
+
+    private fun noServants(f: kotlinx.serialization.json.JsonObject) =
+        listOf("userSvtLeaderHash", "eventUserSvtLeaderHash").all { key -> f[key]!!.jsonArray.all { it.jsonObject["svtId"]!!.jsonPrimitive.content == "0" } }
+
+    @Test fun aFollowWithNoMatchStaysBlankedAtItsPositionAndTypesOneAndTwoAreFiltered() {
+        val missed = realFollower("s", type = 5, main = mapOf((1 to 1) to realSlot(300, 1, 1)))
+        val r = run(body(realFollower("a", main = mapOf((1 to 1) to realSlot(100, 1, 1))), realFollower("n", type = 2, main = mapOf((1 to 1) to realSlot(300, 1, 1))), missed))!!
+        assertEquals(listOf("a", "s"), ids(r))
+        assertEquals(canonical(serverEmptySlot(1, 1)), slotsOf(infos(r)[1], "userSvtLeaderHash")[1].toString())
+        assertTrue(noServants(follow(r, "s")))
+        assertEquals(SupportListCounts(3, 1, 3, 1, followsBlanked = 1), r.counts)
     }
 
-    @Test fun friendsOnlyKeepsFriendsAndFollowSupportsButNotStrangers() {
+    @Test fun aFollowWithAMatchKeepsItsMatchingSlotsAndBlanksTheRest() {
+        val keep = realSlot(100, 1, 1)
+        val f = realFollower("s", type = 5, main = mapOf((1 to 1) to keep, (1 to 2) to realSlot(300, 1, 2)))
+        val r = run(body(f, realFollower("x", main = mapOf((1 to 1) to realSlot(300, 1, 1)))))!!
+        assertEquals(listOf("s", "x"), ids(r))
+        val leader = slotsOf(infos(r)[0], "userSvtLeaderHash")
+        assertEquals(Json.parseToJsonElement(keep), leader[1])
+        assertEquals(canonical(serverEmptySlot(1, 2)), leader[2].toString())
+        assertEquals(SupportListCounts(2, 1, 3, 1, placeholderKept = true), r.counts)
+    }
+
+    @Test fun threeAndTenFollowsWithMixedMatchesAllStayInOrder() {
+        for (n in listOf(3, 10)) {
+            val follows = (0 until n).map { i -> realFollower("s$i", type = 5, main = mapOf((1 to 1) to realSlot(if (i % 2 == 0) 100 else 300, 1, 1))) }
+            val text = body(realFollower("a", main = mapOf((1 to 1) to realSlot(100, 1, 1))), *follows.toTypedArray(), realFollower("z", type = 2, main = mapOf((1 to 1) to realSlot(300, 1, 1))))
+            val r = run(text)!!
+            assertEquals(listOf("a") + (0 until n).map { "s$it" }, ids(r))
+            assertEquals(n, infos(r).count { it.jsonObject["type"]!!.jsonPrimitive.content == "5" })
+            assertEquals((0 until n).filter { it % 2 == 1 }.size, r.counts.followsBlanked)
+            assertEquals(1 + n - r.counts.followsBlanked, r.counts.followersAfter)
+        }
+    }
+
+    @Test fun friendsOnlyNeverLeavesAFollowOut() {
         val c = SupportListCriteria(setOf(100L), friendsOnly = true)
-        val r = run(body(friend("f", main = hit()), friend("n", type = 2, main = hit()), friend("s", type = 5, main = hit())), c)!!
-        assertEquals(listOf("f", "s"), ids(r))
-        assertEquals(SupportListCounts(3, 2, 3, 2), r.counts)
+        val r = run(body(friend("f", main = hit()), friend("n", type = 2, main = hit()), friend("s", type = 5, main = hit()), friend("t", type = 5, main = hit(300))), c)!!
+        assertEquals(listOf("f", "s", "t"), ids(r))
+        assertTrue(noServants(follow(r, "t")))
+        assertEquals(SupportListCounts(4, 2, 4, 2, followsBlanked = 1), r.counts)
     }
 
-    @Test fun aLoneFollowOnlyMatchNeedsNoPlaceholder() {
-        val r = run(body(friend("a", main = hit(300)), friend("s", type = 5, main = hit()), friend("b", type = 2, main = hit(300))))!!
-        assertEquals(listOf("s"), ids(r))
-        assertEquals(false, r.counts.placeholderKept)
-        assertEquals(SupportListCounts(3, 1, 3, 1), r.counts)
-    }
-
-    @Test fun aFollowOnlyFollowerIsThePlaceholderWhenItIsTheFirstJudgedOne() {
-        val npc = friend("npc", type = 3, main = hit(500))
-        val r = run(body(npc, friend("s", type = 5, main = hit(300)), friend("a", main = hit(300))))!!
-        assertEquals(listOf("npc", "s"), ids(r))
+    @Test fun noTypeOneOrTwoMatchKeepsThePlaceholderEvenWithFollowsPresent() {
+        val first = friend("a", main = hit(300))
+        val r = run(body(friend("s", type = 5, main = hit()), first, friend("b", type = 2, main = hit(300))))!!
+        assertEquals(listOf("s", "a"), ids(r))
         assertTrue(r.counts.placeholderKept)
-        val leader = infos(r)[1].jsonObject["userSvtLeaderHash"]!!.jsonArray
-        assertTrue(leader.all { it.jsonObject["svtId"]!!.jsonPrimitive.content == "0" })
-        assertEquals(SupportListCounts(3, 1, 2, 0, placeholderKept = true), r.counts)
+        assertTrue(noServants(follow(r, "a")))
+        assertEquals(SupportListCounts(3, 1, 3, 1, placeholderKept = true), r.counts)
+    }
+
+    @Test fun aListOfOnlyFollowsNeedsNoPlaceholder() {
+        val r = run(body(friend("s", type = 5, main = hit(300)), friend("t", type = 5, main = hit(301))))!!
+        assertEquals(listOf("s", "t"), ids(r))
+        assertEquals(false, r.counts.placeholderKept)
+        assertEquals(SupportListCounts(2, 0, 2, 0, followsBlanked = 2), r.counts)
+    }
+
+    @Test fun aFollowWithGrandEntriesOnJpStaysWhetherOrNotItMatches() {
+        val grandOn = SupportListCriteria(setOf(100L), grandServant = true)
+        val hit = realFollower("h", type = 5, main = mapOf((1 to 1) to realSlot(300, 1, 1)), grand = listOf(realGrand(100), realGrand(998, graph = 10002)))
+        val miss = realFollower("m", type = 5, main = mapOf((1 to 1) to realSlot(100, 1, 1)), grand = listOf(realGrand(999)))
+        val r = run(body(realFollower("a", main = mapOf((1 to 1) to realSlot(300, 1, 1)), grand = listOf(realGrand(100))), hit, miss), grandOn)!!
+        assertEquals(listOf("a", "h", "m"), ids(r))
+        assertEquals(listOf(Json.parseToJsonElement(realGrand(100))), follow(r, "h")["userSvtGrandHash"]!!.jsonArray.toList())
+        assertEquals(0, follow(r, "m")["userSvtGrandHash"]!!.jsonArray.size)
+        assertTrue(noServants(follow(r, "m")))
+        assertEquals(1, r.counts.followsBlanked)
+    }
+
+    @Test fun anUnknownShapeInsideAFollowPassesTheResponseUnchanged() {
+        val odd = realFollower("s", type = 5, main = mapOf((1 to 1) to realSlot(300, 1, 1))).replace(""""svtId":300""", """"svtId":"300"""")
+        assertNull(run(body(realFollower("a", main = mapOf((1 to 1) to realSlot(300, 1, 1))), odd)))
+        val oddGrand = realFollower("s", type = 5, main = mapOf((1 to 1) to realSlot(300, 1, 1))).replace(""""userSvtGrandHash":[]""", """"userSvtGrandHash":5""")
+        assertNull(run(body(realFollower("a", main = mapOf((1 to 1) to realSlot(100, 1, 1))), oddGrand)))
     }
 
     @Test fun typesThreeFourAndSevenArePassedAsReceived() {
@@ -603,7 +648,7 @@ class SupportListFilterTest {
     @Test fun countsOfAListWithTypesOneTwoFiveAndThree() {
         val npc = friend("npc", type = 3, main = hit(500))
         val r = run(body(friend("f", main = hit()), friend("n", type = 2, main = hit(300)), friend("s", type = 5, main = hit(300)), npc))!!
-        assertEquals(listOf("f", "npc"), ids(r))
-        assertEquals(SupportListCounts(4, 2, 3, 1), r.counts)
+        assertEquals(listOf("f", "s", "npc"), ids(r))
+        assertEquals(SupportListCounts(4, 2, 3, 1, followsBlanked = 1), r.counts)
     }
 }

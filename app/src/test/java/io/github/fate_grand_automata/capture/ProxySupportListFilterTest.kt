@@ -11,6 +11,7 @@ import io.github.fate_grand_automata.scripts.capture.SupportListFilter
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.FilterInputStream
@@ -410,6 +411,22 @@ class ProxySupportListFilterTest {
         assertEquals(1, kept(e.body).size)
         assertEquals(SupportListLastResult.Result.Filtered(expected.counts), SupportListLastResult.last.value)
         assertEquals(SupportListCounts(3, 0, 1, 0, placeholderKept = true), expected.counts)
+        assertContentEquals(request, e.upstreamReceived)
+    }
+
+    @Test(timeout = 20000)
+    fun aFollowThatMatchesNothingReachesTheGameBlankedAndTheRequestIsUntouched() {
+        SupportListLastResult.resetForTesting()
+        val withFollow = """{"response":[{"resCode":"00"}],"cache":{"updated":{"userFollower":[{"followerInfo":[""" +
+            """${follower("a", 1, 100)},${follower("b", 2)},${follower("s", 5, 300)}]}]},"serverTime":1}}"""
+        val e = exchange(response(withFollow.toByteArray()), criteria)
+        val expected = SupportListFilter.apply(withFollow.toByteArray(), null, criteria)!!
+        assertContentEquals(expected.wire, e.body)
+        val list = kept(e.body)
+        assertEquals(listOf("a", "s"), list.map { it.jsonObject["userId"]!!.jsonPrimitive.content })
+        assertTrue(list[1].jsonObject["userSvtLeaderHash"]!!.jsonArray.all { it.jsonObject["svtId"].toString() == "0" })
+        assertEquals(SupportListLastResult.Result.Filtered(expected.counts), SupportListLastResult.last.value)
+        assertEquals(1, expected.counts.followsBlanked)
         assertContentEquals(request, e.upstreamReceived)
     }
 

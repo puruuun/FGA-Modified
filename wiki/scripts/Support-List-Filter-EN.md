@@ -1,6 +1,6 @@
 # Support list filter
 
-While log collection is on, this leaves the supports that do not meet your conditions out of the support list the game receives from the server. People without a matching support are left out, and the other servant slots of the people who stay show as empty. The script's support selection (screen reading and taps) does not change; the filter only shortens the list the game shows.
+While log collection is on, this leaves the supports that do not meet your conditions out of the support list the game receives from the server. People without a matching support are left out (followed players never are, see below), and the other servant slots of the people who stay show as empty. The script's support selection (screen reading and taps) does not change; the filter only shortens the list the game shows.
 
 There is one filter, and you switch it yourself. Starting or ending a script does not change it, so the same filter applies whether a script runs or you play by hand.
 
@@ -57,7 +57,7 @@ Only servant slots that meet **all** set conditions stay.
 | Grand score +16 | The grand board (16 squares) of that servant's class is fully open: each of saber to berserker has its own, shielder, ruler, avenger and moon cancer use Extra I's, alter ego, foreigner, pretender and the beast classes use Extra II's. An unknown class stops the filter (see below). A person without that grand board does not match |
 | Bond CE effect preference | NP charge: a bond CE whose effect was switched to NP charge. Default effects: a bond CE whose effect was not switched. Ignore: not looked at |
 | Both CE slots match | The grand servant's normal CE slot and its bonus-up CE slot both hold a chosen CE (with MLB on, each MLB). Off: either one |
-| Friends only | People who are not friends are left out. Follow supports (shown in early main story quests) are filtered like other supports and count as friends |
+| Friends only | People who are not friends are left out. Followed players count as friends and are never left out (see "Followed players" below) |
 
 As in the script, final ascension, skills and appends apply only with at least one preferred servant. NP level shows only with a preferred servant and switches off when the last one is removed. Class score +62 applies with no preferred servant too (the filter reads the class of each received support). The grand conditions apply on the script's terms too: grand servant on its own (with only preferred CEs the filter keeps grand supports that hold the CE), grand score +16 whenever grand servant is on, with no preferred servant needed, the bond CE effect and both CE slots only with a preferred CE.
 
@@ -72,6 +72,13 @@ A person with a grand servant that matches stays, and **that person's other gran
 ### When nobody matches
 
 When nobody in the list matches, the first person in the list stays without servants (every slot empty, no grand servants), because the game's support screen stops reacting to its buttons when the list is completely empty. The result line still says "0 of N shown". That person has no servant to pick, so refresh the list or change the conditions.
+
+### Followed players
+
+A followed player always stays in the list, whatever the conditions (friends only included). Their matching servant slots stay as received and the others become empty; with no matching servant they stay without servants (no grand servants either). The game receives followed players in the support list even in quests that do not show follow supports, and its support screen stops reacting when one of them is missing.
+
+- A followed player kept without servants is not counted as shown in the result line.
+- When no player other than the followed ones matches, the first such player still stays without servants as described above, even with followed players in the list, because most quests do not show follow supports.
 
 ## What stops the filter
 
