@@ -1,9 +1,6 @@
 use std::cmp::Ordering;
 
-/// Checks every output against its expected value and returns the largest difference.
-///
-/// A broken SIMD kernel tends to produce NaN or infinity, and NaN slips through ordinary `>` and
-/// `max` comparisons, so each element must be finite and provably within the tolerance.
+// docs/agents/rust-native.md
 pub fn within_tolerance(actual: &[f32], expected: &[f32], tolerance: f32) -> Result<f32, String> {
     if actual.len() != expected.len() {
         return Err(format!(
@@ -65,7 +62,6 @@ mod tests {
 
     #[test]
     fn same_infinity_on_both_sides_fails() {
-        // inf - inf is NaN, which must not count as a zero difference.
         assert!(within_tolerance(&[1.0, f32::INFINITY], &[1.0, f32::INFINITY], 1e-4).is_err());
     }
 

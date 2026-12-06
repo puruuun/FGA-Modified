@@ -1,6 +1,3 @@
-//! The classification of wrong values that the cut sweep of the evaluation tool counts. Needs no
-//! model: the inputs are built here.
-
 #[path = "support/samples.rs"]
 mod samples;
 #[path = "support/wrong.rs"]
@@ -64,7 +61,6 @@ fn another_grand_value_for_a_field_with_no_grand_score_is_an_other() {
     let t = truth(&s, Some(30), None);
     let k = classify(&s, t, true, Some(30), Some(9));
     assert_eq!((k.f62, k.f16, k.other), (0, 0, 1));
-    // The same value on a field that has a Grand score of unknown truth is not wrong.
     assert_eq!(classify(&s, t, false, Some(30), Some(9)).wrong(), 0);
 }
 
@@ -93,13 +89,11 @@ fn a_flag_that_says_not_62_makes_a_62_wrong_without_a_value_label() {
     let t = truth(&s, None, None);
     assert_eq!(t, (None, None));
     assert_eq!(classify(&s, t, false, Some(62), None), kinds(1, 0, 0));
-    // Another class value on such a row is not decided by the flag.
     assert_eq!(classify(&s, t, false, Some(30), None).wrong(), 0);
 }
 
 #[test]
 fn a_field_wrong_by_no_grand_is_not_also_correct() {
-    // A label that says 16 on a field the reader took for ordinary: the read cannot be both.
     let s = sample(None, Some(true), None, None);
     let t = truth(&s, Some(30), None);
     assert_eq!(t.1, Some(16));
@@ -122,7 +116,6 @@ fn a_62_or_16_with_no_truth_is_counted_as_that_and_nothing_else() {
             ..Kinds::default()
         }
     );
-    // Other numbers with no truth are not picks, so they are counted nowhere.
     assert_eq!(classify(&s, t, false, Some(30), Some(9)), Kinds::default());
 }
 
@@ -215,7 +208,6 @@ fn every_field_is_in_at_most_one_kind_and_a_wrong_62_or_16_is_a_wrong_pick() {
             for t in truths {
                 for value in values {
                     let s = sample(flag, flag, None, None);
-                    // Class only, then Grand only, so each field is looked at on its own.
                     let class = classify(&s, (t, None), no_grand, value, None);
                     let grand = classify(&s, (None, t), no_grand, None, value);
                     for (k, special, name) in [(class, 62, "class"), (grand, 16, "grand")] {

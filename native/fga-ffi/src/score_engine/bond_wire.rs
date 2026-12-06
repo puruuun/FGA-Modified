@@ -1,26 +1,4 @@
-//! The answer of `RustSensing.readBond` as one Java `int[]`, laid out like the skill level reply of
-//! [`super::skill_wire`] with one more value word, under a magic of its own, so no other parser
-//! takes it for its reply.
-//!
-//! | Index | Meaning |
-//! |---|---|
-//! | 0 | [`MAGIC`] |
-//! | 1 | [`STATUS_READ`] or [`STATUS_ERROR`] |
-//! | 2 | a gain's base or a level, or [`NO_VALUE`] |
-//! | 3 | a gain's bonus, or [`NO_VALUE`] for a level and for unknown |
-//! | 4 | reason ([`reason_code`]), [`NO_REASON`] with a value |
-//! | 5 | text confidence as `f32` bits, NaN when there is none |
-//! | 6 | the weakest digit's confidence as `f32` bits, NaN when there is none |
-//! | 7 | microseconds inside Rust, saturated at `i32::MAX` |
-//! | 8 | flags: [`FLAG_AMONG_DIGITS`] or 0; the Kotlin parser refuses any other bit |
-//! | 9 | the weakest digit's confidence among the digit classes as `f32` bits, NaN when there is none |
-//! | 10 | n, the number of code points that follow |
-//! | 11.. | the recognised text, or the error message, as Unicode code points |
-//!
-//! The request names its crop kind by a code ([`crop_code`]). The value and its reason travel
-//! separately, so an unknown can never read as a value. The codes are the `bond_reason`,
-//! `bond_layout`, `bond_flag` and `bond_crop` lines of `wire-codes.txt`, which the tests on both
-//! sides read.
+// native/fga-ffi/src/score_engine/wire-codes.txt, docs/agents/rust-native.md
 
 use fga_sensing::readers::among_digits::Acceptance;
 use fga_sensing::readers::bond::{BondRead, Crop, Reason, Value};
@@ -28,14 +6,11 @@ use fga_sensing::readers::bond::{BondRead, Crop, Reason, Value};
 use super::wire::{MAX_ERROR_CHARS, NO_REASON, NO_VALUE, STATUS_ERROR, STATUS_READ};
 use super::wire::{float_bits, push_text};
 
-/// `FBD1`.
 pub const MAGIC: i32 = 0x4642_4431;
 pub const HEADER_LEN: usize = 11;
 pub const FLAGS_INDEX: usize = 8;
-/// The value was accepted by the among-digits rule after the floors refused it.
 pub const FLAG_AMONG_DIGITS: i32 = 1;
-/// A gain line holds at most a few dozen characters; a longer text is a misread whose tail the log
-/// does not need.
+// docs/agents/rust-native.md
 pub const MAX_TEXT_CHARS: usize = 48;
 
 pub fn reason_code(reason: Reason) -> i32 {
@@ -49,7 +24,6 @@ pub fn reason_code(reason: Reason) -> i32 {
     }
 }
 
-/// The request's code for a crop kind.
 pub fn crop_code(crop: Crop) -> i32 {
     match crop {
         Crop::Gain => 0,
@@ -61,7 +35,6 @@ pub fn crop_of(code: i32) -> Option<Crop> {
     Crop::ALL.into_iter().find(|c| crop_code(*c) == code)
 }
 
-/// A gain side as a Java `int`; the reader keeps both sides within `i32::MAX`.
 fn int(value: u32) -> i32 {
     i32::try_from(value).unwrap_or(NO_VALUE)
 }
@@ -97,8 +70,6 @@ fn flags(read: &BondRead) -> i32 {
     }
 }
 
-/// Unknown for `reason` without a model run: a crop of a size the app does not cut never
-/// reaches the recogniser, as the reader's own size rule would have decided anyway.
 pub fn encode_unknown(reason: Reason) -> Vec<i32> {
     let mut out = vec![
         MAGIC,
@@ -133,7 +104,6 @@ pub fn encode_error(message: &str) -> Vec<i32> {
     out
 }
 
-/// As [`super::wire::after_pending_exception`]: never the read itself after a pending exception.
 pub fn after_pending_exception(wire: &[i32]) -> Vec<i32> {
     encode_error(&format!(
         "a Java exception was pending and has been cleared (reply status {})",
@@ -174,7 +144,7 @@ mod tests {
             .collect()
     }
 
-    /// The same vector is decoded in the Kotlin wire test (`GOLDEN_BOND_GAIN`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/BondWireTest.kt
     #[test]
     fn golden_gain_reply() {
         let wire = encode_read(
@@ -204,7 +174,7 @@ mod tests {
         assert_eq!(wire, expected);
     }
 
-    /// Also decoded in the Kotlin wire test (`GOLDEN_BOND_LEVEL`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/BondWireTest.kt
     #[test]
     fn golden_level_reply() {
         let wire = encode_read(&read(Value::Level(12), "12"), 3);
@@ -228,7 +198,7 @@ mod tests {
         );
     }
 
-    /// Also decoded in the Kotlin wire test (`GOLDEN_BOND_UNKNOWN`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/BondWireTest.kt
     #[test]
     fn golden_unknown_reply() {
         let wire = encode_read(&read(Value::Unknown(Reason::Format), "+25"), 7);
@@ -253,7 +223,7 @@ mod tests {
         );
     }
 
-    /// Also decoded in the Kotlin wire test (`GOLDEN_BOND_AMONG_DIGITS`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/BondWireTest.kt
     #[test]
     fn golden_among_digits_reply() {
         let mut level = read(Value::Level(7), "7");

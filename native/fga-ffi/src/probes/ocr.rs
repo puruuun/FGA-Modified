@@ -1,7 +1,4 @@
-//! Issue #530: the PP-OCRv6 recogniser of `fga-sensing` on a device, tract backend only. Kotlin
-//! loads the model once, reads crops, then drops it, and reads the process memory between steps.
-//!
-//! The loaded recogniser has to outlive a single JNI call, so it sits in a static behind a mutex.
+// #530
 
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
@@ -18,16 +15,10 @@ static RECOGNIZER: Mutex<Option<Recognizer<TractBackend>>> = Mutex::new(None);
 
 pub const NOT_LOADED: &str = "no model is loaded; call ocrLoad first";
 
-/// After a panic while the lock was held (caught by the guard, which answered that call with an
-/// error), the recogniser may have stopped mid-call, so the next call drops it and finds the slot
-/// empty, as the product engine does (`guard::lock_slot`).
 pub(super) fn recognizer() -> MutexGuard<'static, Option<Recognizer<TractBackend>>> {
     lock_slot(&RECOGNIZER)
 }
 
-/// Only for tests/ocr_poisoned.rs: no recogniser call panics on demand, and the recovery from a
-/// poisoned lock must still be exercised. It has no JNI export, and the `test-hooks` feature keeps it out
-/// of every build but the tests.
 #[cfg(feature = "test-hooks")]
 #[doc(hidden)]
 #[expect(
@@ -39,13 +30,10 @@ pub fn poison_lock_for_tests() -> Result<String, String> {
     panic!("poisoning the recogniser lock")
 }
 
-/// The recogniser the support-score reader runs on: the tract backend's defaults, as the product
-/// engine loads it, so the `rust-reader` device case reads at the product's width. A comparison
-/// with the Python results loads through [`ocr_load_tract`] at 320, the width they used.
+// docs/agents/rust-native.md
 pub fn ocr_load(model_path: &str) -> Result<String, String> {
     let mut slot = recognizer();
-    // Dropped before the new model loads, so two models never sit in memory together and a
-    // memory reading after a reload shows one model. A failed load therefore leaves none.
+    // docs/agents/rust-native.md
     *slot = None;
     let started = Instant::now();
     let backend = TractBackend::load_file(Path::new(model_path)).map_err(|e| e.to_string())?;
@@ -57,15 +45,12 @@ pub fn ocr_load(model_path: &str) -> Result<String, String> {
     Ok(load_json(load_ms, classes, min_width))
 }
 
-/// Whether this library was built with fga-ffi's `tract-threads` feature.
 pub const TRACT_THREADS_BUILT: bool = cfg!(feature = "tract-threads");
 
 pub const THREADS_NOT_BUILT: &str = "more than one tract thread needs a library built with the \
      tract-threads feature; build with -Pfga.native=true -Pfga.native.threads=true";
 
-/// Issue #549: the arguments of [`ocr_load_tract`], which arrive as JNI ints. Checked here, before
-/// the lock is taken and before anything is loaded. A thread count of 0 means tract's default,
-/// its single-threaded kernels on the calling thread, as 1 does.
+// #549
 pub fn tract_settings(min_width: i32, threads: i32) -> Result<TractSettings, String> {
     let width = usize::try_from(min_width)
         .map_err(|_| format!("invalid minimum width {min_width}"))
@@ -79,7 +64,6 @@ pub fn tract_settings(min_width: i32, threads: i32) -> Result<TractSettings, Str
         .filter(|&t| t <= MAX_TRACT_THREADS)
         .ok_or_else(|| format!("invalid thread count {threads}: 0..={MAX_TRACT_THREADS}"))?;
     if threads > 1 && !TRACT_THREADS_BUILT {
-        // Running on one thread instead would report a single-thread time as a multi-thread one.
         return Err(THREADS_NOT_BUILT.to_owned());
     }
     Ok(TractSettings {
@@ -88,12 +72,10 @@ pub fn tract_settings(min_width: i32, threads: i32) -> Result<TractSettings, Str
     })
 }
 
-/// [`ocr_load`] with a minimum model width and a thread count. It fills the same slot, so
-/// `ocrRead` and `ocrUnload` serve both.
 pub fn ocr_load_tract(model_path: &str, min_width: i32, threads: i32) -> Result<String, String> {
     let settings = tract_settings(min_width, threads)?;
     let mut slot = recognizer();
-    // As in ocr_load: the old model goes first, so two never sit in memory together.
+    // docs/agents/rust-native.md
     *slot = None;
     let started = Instant::now();
     let backend =
@@ -109,15 +91,12 @@ pub fn ocr_load_tract(model_path: &str, min_width: i32, threads: i32) -> Result<
     Ok(load_tract_json(load_ms, classes, min_width, configured))
 }
 
-/// What the library was built with, so the device suite can skip the thread cases.
 pub fn ocr_tract_features() -> Result<String, String> {
     Ok(format!(
         "{{\"threadsBuilt\":{TRACT_THREADS_BUILT},\"maxThreads\":{MAX_TRACT_THREADS}}}"
     ))
 }
 
-/// `width` and `height` arrive as JNI ints, so a negative value is checked here, not assumed away.
-/// `allowed` empty means no restriction.
 pub fn ocr_read(pixels: Vec<u8>, width: i32, height: i32, allowed: &str) -> Result<String, String> {
     let crop = crop_from(pixels, width, height)?;
     let mut slot = recognizer();
@@ -127,7 +106,7 @@ pub fn ocr_read(pixels: Vec<u8>, width: i32, height: i32, allowed: &str) -> Resu
     } else {
         Some(loaded.allowed_set(allowed).map_err(|e| e.to_string())?)
     };
-    // Only the recogniser itself is timed: JNI copies and the allowed set are not engine cost.
+    // docs/agents/rust-native.md
     let started = Instant::now();
     let decoded = loaded.recognize(&crop, allowed.as_ref());
     let micros = started.elapsed().as_micros();
@@ -135,8 +114,6 @@ pub fn ocr_read(pixels: Vec<u8>, width: i32, height: i32, allowed: &str) -> Resu
     Ok(read_json(&decoded.text, decoded.confidence, micros))
 }
 
-/// Built before the lock is taken, so a malformed crop is reported even when no model is loaded.
-/// `GrayImage::new` is the pixel-count check.
 pub(super) fn crop_from(pixels: Vec<u8>, width: i32, height: i32) -> Result<GrayImage, String> {
     let (Ok(w), Ok(h)) = (usize::try_from(width), usize::try_from(height)) else {
         return Err(format!("invalid crop size {width}x{height}"));
@@ -149,7 +126,6 @@ pub fn ocr_unload() -> Result<String, String> {
     Ok(format!("{{\"dropped\":{dropped}}}"))
 }
 
-/// The kernel's own counters for this process: resident now, resident peak, and virtual size.
 pub fn memory_status() -> Result<String, String> {
     let text = std::fs::read_to_string("/proc/self/status")
         .map_err(|e| format!("cannot read /proc/self/status: {e}"))?;
@@ -192,7 +168,6 @@ fn load_tract_json(load_ms: u128, classes: usize, min_width: usize, threads: usi
 }
 
 pub(super) fn read_json(text: &str, confidence: f64, micros: u128) -> String {
-    // JSON has no NaN or infinity; the decoder never produces them, but the format must hold anyway.
     let confidence = if confidence.is_finite() {
         confidence.to_string()
     } else {
@@ -301,9 +276,6 @@ mod tests {
         );
     }
 
-    // The tests below never load a model successfully, so they can share the static with each
-    // other. Tests that load the real model live in tests/ocr_model.rs, a separate process.
-
     #[test]
     fn read_before_load_is_an_error() {
         let text = run_guarded(|| ocr_read(vec![0; 6], 3, 2, ""));
@@ -322,7 +294,6 @@ mod tests {
         assert_eq!(text, "ERR: invalid crop size -1x30");
     }
 
-    // Unloading a loaded model is checked in tests/ocr_model.rs, which has the model.
     #[test]
     fn unload_without_a_model_drops_nothing() {
         assert_eq!(run_guarded(ocr_unload), "OK: {\"dropped\":false}");
@@ -377,8 +348,7 @@ mod tests {
         }
     }
 
-    // The widths a device case loads: 320 (the reader's, which is also RapidOCR's) and 256, the
-    // narrower width the earlier reader used.
+    // docs/agents/rust-native.md
     #[test]
     fn score_reader_widths_are_accepted_and_others_refused() {
         for width in [256, 320] {

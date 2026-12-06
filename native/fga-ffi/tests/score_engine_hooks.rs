@@ -1,7 +1,4 @@
-//! The slot rules of the support-score engine without a model file, so CI checks them: a marker
-//! engine goes into the engine slot through the test hooks, and the probes' slot must not see it,
-//! a second load must be refused, and only the engine's own unload may drop it. The slot is
-//! process-wide, so this file is its own test binary with one test.
+// docs/agents/rust-native.md
 
 #[cfg(test)]
 mod hooks {
@@ -31,8 +28,6 @@ mod hooks {
         Crop as WeeklyCrop, Observation as WeeklyObservation, Value as WeeklyValue, WeeklyRead,
     };
 
-    /// Answers +41/+7 for every crop, a value no real sample needs, so a reply from it is
-    /// recognisable.
     struct Marker;
 
     impl ScoreModel for Marker {
@@ -178,7 +173,6 @@ mod hooks {
         assert_eq!(install_for_tests(Box::new(Marker)), Ok("0".to_owned()));
         assert_eq!(is_loaded_entry(), CODE_YES);
 
-        // A second load is refused before the path is even looked at, and keeps the marker.
         assert_eq!(
             load_entry(|| Ok("no/such/model.onnx".to_owned())),
             format!("ERR: {ALREADY_LOADED}")
@@ -188,7 +182,6 @@ mod hooks {
             Err(ALREADY_LOADED.to_owned())
         );
 
-        // The probes' slot does not see the marker, and dropping it drops nothing of the engine.
         assert_eq!(
             run_guarded(|| ocr_read(vec![0; 1800], 60, 30, "")),
             format!("ERR: {PROBE_NOT_LOADED}")
@@ -198,28 +191,24 @@ mod hooks {
         let reply = read_entry(|n| Ok(vec![0; n]), 60, 30);
         assert_eq!(&reply[..4], &[wire::MAGIC, wire::STATUS_READ, 41, 7]);
         assert_eq!(text(&reply), "+41/+7");
-        // The NP level read goes to the same engine in the same slot.
         let reply = read_np_level_entry(|n| Ok(vec![0; n]), 52, 28);
         assert_eq!(
             &reply[..4],
             &[np_wire::MAGIC, wire::STATUS_READ, 4, wire::NO_REASON]
         );
 
-        // So does the skill level read.
         let reply = read_skill_level_entry(|n| Ok(vec![0; n]), 0, 52, 60);
         assert_eq!(
             &reply[..4],
             &[skill_wire::MAGIC, wire::STATUS_READ, 7, wire::NO_REASON]
         );
 
-        // And the NP change turns read.
         let reply = read_np_turns_entry(|n| Ok(vec![0; n]), 13, 17);
         assert_eq!(
             &reply[..4],
             &[turns_wire::MAGIC, wire::STATUS_READ, 6, wire::NO_REASON]
         );
 
-        // And the bond read.
         let reply = read_bond_entry(|n| Ok(vec![0; n]), 0, 215, 38);
         assert_eq!(
             &reply[..5],
@@ -232,21 +221,18 @@ mod hooks {
             ]
         );
 
-        // And the weekly route read.
         let reply = read_weekly_entry(|n| Ok(vec![0; n]), 0, 50, 38);
         assert_eq!(
             &reply[..4],
             &[weekly_wire::MAGIC, wire::STATUS_READ, 21, wire::NO_REASON]
         );
 
-        // And the gift box count read.
         let reply = read_gift_count_entry(|n| Ok(vec![0; n]), 150, 50);
         assert_eq!(
             &reply[..4],
             &[gift_wire::MAGIC, wire::STATUS_READ, 16, wire::NO_REASON]
         );
 
-        // Only the engine's own unload drops it, once.
         assert_eq!(unload_entry(), CODE_YES);
         assert_eq!(unload_entry(), CODE_NO);
         assert_eq!(is_loaded_entry(), CODE_NO);

@@ -1,18 +1,4 @@
-//! The Korean recogniser of the KR weekly route (issue #795) on the real models, through the
-//! product entry points:
-//!
-//! - it loads into the loaded engine and reads the name band of the committed
-//!   `Kr/weekly-route/30.png`, and with `FGA_OCR_SAMPLES_KR` the 16 local KR name and spot ribbon
-//!   crops (`name-01.png` .. `spot-08.png` and `index.tsv`, cut from the owner's captures and never
-//!   committed), as the texts measured when it was added (docs/qa/weekly-engine.md, KR section);
-//! - every other read of the engine gives the same reply, bit for bit apart from the time field,
-//!   before the Korean recogniser is loaded, while it is loaded and after it was unloaded: the
-//!   committed crops of the NP level, skill level, NP change turns, bond and weekly model tests,
-//!   the JP weekly name and spot bands, and with `FGA_OCR_SAMPLES` the 370 score samples.
-//!
-//! Needs `FGA_OCR_MODEL` (PP-OCRv6 small) and `FGA_OCR_MODEL_KR` (korean_PP-OCRv5_rec_mobile);
-//! without them it says so and returns. Without `FGA_OCR_SAMPLES_KR` or `FGA_OCR_SAMPLES` it
-//! leaves those crops out and says so. One test only: the loaded engine is process-wide state.
+// #795, docs/qa/weekly-engine.md, docs/agents/rust-native.md
 
 #[cfg(test)]
 mod common;
@@ -36,7 +22,6 @@ mod model {
     use fga_sensing::readers::skill_level::Crop as SkillCrop;
     use fga_sensing::readers::weekly::Crop as WeeklyCrop;
 
-    /// The NP level lines of np_level_model.rs: frame, x, y, width, height.
     const NP_LINES: [(&str, usize, usize, usize, usize); 8] = [
         ("Kr/support-np-20261017/009.png", 266, 18, 52, 28),
         ("Kr/support-np-20261017/005.png", 213, 18, 52, 28),
@@ -48,7 +33,6 @@ mod model {
         ("Jp/support-np-143344-512.png", 187, 7, 59, 29),
     ];
 
-    /// The skill level crops of skill_level_model.rs.
     const SKILL: [(&str, SkillCrop, usize, usize); 14] = [
         ("Jp/skill-level/04.png", SkillCrop::SkillCurrent, 536, 312),
         ("Jp/skill-level/04.png", SkillCrop::SkillNext, 748, 312),
@@ -76,7 +60,6 @@ mod model {
         ),
     ];
 
-    /// The NP change turns crops of np_turns_model.rs: frame, x, y, width (height 17).
     const TURNS: [(&str, usize, usize, usize); 10] = [
         (
             "Kr/battle/np-type-details-golden-bb-banner-3-turns.png",
@@ -120,7 +103,6 @@ mod model {
         ("Jp/battle/np-type-details-lilith-quick.png", 312, 382, 14),
     ];
 
-    /// The bond crops of bond_model.rs.
     const BOND: [(&str, BondCrop, usize, usize); 59] = [
         ("Kr/bond-normal-kr-old.png", BondCrop::Gain, 91, 488),
         ("Kr/bond-normal-kr-old.png", BondCrop::Gain, 766, 488),
@@ -183,8 +165,7 @@ mod model {
         ("Jp/bond-jp16.png", BondCrop::Level, 1066, 350),
     ];
 
-    /// Committed 1280x720 weekly frames and where the app cuts the panel AP at 720p (weekly_model.rs);
-    /// the name band lies 41 px left of and 69 px above the AP, the spot ribbon band at (200, 468).
+    // docs/agents/rust-native.md
     const WEEKLY: [(&str, usize, usize); 6] = [
         ("Jp/weekly-route/01.png", 819, 205),
         ("Jp/weekly-route/10.png", 819, 393),
@@ -194,13 +175,10 @@ mod model {
         ("Jp/weekly-route/probe-beta7/8-q93000103-a0.png", 819, 205),
     ];
 
-    /// The KR panel frame with a name; its AP is at (819, 204).
+    // docs/agents/rust-native.md
     const KR_FRAME: &str = "Kr/weekly-route/30.png";
 
-    /// What the Korean recogniser reads on each local KR crop of `FGA_OCR_SAMPLES_KR` (its
-    /// `index.tsv` gives the catalogue spelling), as measured when it was added. The app's catalogue rule takes them from there: the ribbon's
-    /// outline marks `<` and `>` are trimmed, and `웍스 아일랜드` is one edit from `윅스아일랜드`
-    /// with every other KR name three or more edits away.
+    // docs/agents/rust-native.md
     const KOREAN_TEXTS: [(&str, &str); 16] = [
         ("name-01.png", "집터"),
         ("name-02.png", "태고의 숲"),
@@ -224,13 +202,11 @@ mod model {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference-images")
     }
 
-    /// A committed frame, gray as [`gray_file`] makes it.
     fn gray_frame(file: &str) -> (Vec<u8>, usize, usize) {
         gray_file(&reference_images().join(file))
     }
 
-    /// Gray as the app's OpenCV conversion makes it (BT.601 weights in 14-bit fixed point); a gray
-    /// PNG as it is.
+    // docs/agents/rust-native.md
     fn gray_file(path: &Path) -> (Vec<u8>, usize, usize) {
         let mut decoder = png::Decoder::new(BufReader::new(File::open(path).unwrap()));
         decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -259,8 +235,7 @@ mod model {
             .collect()
     }
 
-    /// The app's `QuestPanelMatch.inkBounds`: the band cut to its bright glyphs plus 2 px (3 px past
-    /// the last), so the KR name is the crop the app gives the engine.
+    // docs/agents/rust-native.md
     fn ink_crop(band: &[u8], width: usize, height: usize) -> (Vec<u8>, usize, usize) {
         let mut sorted = band.to_vec();
         sorted.sort_unstable();
@@ -306,13 +281,11 @@ mod model {
         )
     }
 
-    /// A reply with its time field (microseconds inside Rust) cleared, so two reads compare whole.
     fn timeless(mut reply: Vec<i32>, time_index: usize) -> Vec<i32> {
         reply[time_index] = 0;
         reply
     }
 
-    /// Every read of the engine that is not a Korean one, in a fixed order.
     fn other_reads(samples: Option<&Path>) -> Vec<(String, Vec<i32>)> {
         let mut out = Vec::new();
         for (file, x, y, w, h) in NP_LINES {
@@ -358,7 +331,6 @@ mod model {
                 out.push((format!("weekly {file} {crop:?}"), timeless(reply, 6)));
             }
         }
-        // The gift box count crops of the device cases: the count stays on the engine's own recogniser.
         for file in [
             "Jp/gift-box/jp-x10.png",
             "Jp/gift-box/jp-x200.png",
@@ -382,14 +354,12 @@ mod model {
         out
     }
 
-    /// The KR-30 name band's ink crop, as the app cuts it.
     fn kr30_name() -> (Vec<u8>, usize, usize) {
         let (w, h) = WeeklyCrop::KrName.size();
         let band = cut(KR_FRAME, 778, 135, w, h);
         ink_crop(&band, w, h)
     }
 
-    /// The Korean reads: the local KR crops when there are some, and the KR-30 name band's ink crop.
     fn korean_reads(samples_kr: Option<&Path>) -> Vec<(String, String)> {
         let mut out = Vec::new();
         for &(file, _) in samples_kr.map_or(&[][..], |_| &KOREAN_TEXTS[..]) {
@@ -438,8 +408,6 @@ mod model {
         let model = model.to_str().unwrap().to_owned();
         let korean = korean.to_str().unwrap().to_owned();
 
-        // Each model's character list finds its own digit classes (the among-digits denominator of
-        // the bond, NP level and skill readers); the weekly text reads do not use them.
         let lists = [&model, &korean].map(|path| {
             TractBackend::load_file(Path::new(path.as_str()))
                 .unwrap()
@@ -471,7 +439,6 @@ mod model {
 
         let before = other_reads(samples.as_deref());
 
-        // A KR crop before the route loads the Korean recogniser is an error reply.
         let (pixels, w, h) = kr30_name();
         let reply = weekly(&pixels, WeeklyCrop::KrName, w, h);
         assert_eq!(weekly_text(&reply), KOREAN_NOT_LOADED);
@@ -505,7 +472,6 @@ mod model {
                 assert_eq!(a, b, "{what} differs {phase}");
             }
         }
-        // The engine reads after the Korean recogniser is gone, and the run's unload drops it.
         assert_eq!(is_loaded_entry(), CODE_YES);
         assert_eq!(unload_entry(), CODE_YES);
         println!(

@@ -1,34 +1,14 @@
-//! The answer of `RustSensing.readNpTurns` as one Java `int[]`, laid out like the NP level reply of
-//! [`super::np_wire`] under a magic of its own, so no other parser takes it for its reply.
-//!
-//! | Index | Meaning |
-//! |---|---|
-//! | 0 | [`MAGIC`] |
-//! | 1 | [`STATUS_READ`] or [`STATUS_ERROR`] |
-//! | 2 | turns (1..=9), or [`NO_VALUE`] |
-//! | 3 | reason ([`reason_code`]), [`NO_REASON`] with turns |
-//! | 4 | text confidence as `f32` bits, NaN when there is none |
-//! | 5 | the digit's confidence as `f32` bits, NaN when there is none |
-//! | 6 | microseconds inside Rust, saturated at `i32::MAX` |
-//! | 7 | flags; none is defined yet, so always 0 and the Kotlin parser refuses any other |
-//! | 8 | n, the number of code points that follow |
-//! | 9.. | the recognised text, or the error message, as Unicode code points |
-//!
-//! The turns and their reason travel separately, so an unknown can never read as a number. The
-//! codes are the `turns_reason` and `turns_layout` lines of `wire-codes.txt`, which the tests on
-//! both sides read.
+// native/fga-ffi/src/score_engine/wire-codes.txt, docs/agents/rust-native.md
 
 use fga_sensing::readers::np_turns::{NpTurns, Reason, Turns};
 
 use super::wire::{MAX_ERROR_CHARS, NO_REASON, NO_VALUE, STATUS_ERROR, STATUS_READ};
 use super::wire::{float_bits, push_text};
 
-/// `FNT1`.
 pub const MAGIC: i32 = 0x464E_5431;
 pub const HEADER_LEN: usize = 9;
 pub const FLAGS_INDEX: usize = 7;
-/// The digit set leaves at most a few digits; a longer text is a misread whose tail the log does
-/// not need.
+// docs/agents/rust-native.md
 pub const MAX_TEXT_CHARS: usize = 16;
 
 pub fn reason_code(reason: Reason) -> i32 {
@@ -62,8 +42,6 @@ pub fn encode_turns(read: &NpTurns, micros: u128) -> Vec<i32> {
     out
 }
 
-/// Unknown for `reason` without a model run: a crop of a size the app does not cut never reaches
-/// the recogniser, as the reader's own size rule would have decided anyway.
 pub fn encode_unknown(reason: Reason) -> Vec<i32> {
     let mut out = vec![
         MAGIC,
@@ -94,7 +72,6 @@ pub fn encode_error(message: &str) -> Vec<i32> {
     out
 }
 
-/// As [`super::wire::after_pending_exception`]: never the read itself after a pending exception.
 pub fn after_pending_exception(wire: &[i32]) -> Vec<i32> {
     encode_error(&format!(
         "a Java exception was pending and has been cleared (reply status {})",
@@ -128,7 +105,7 @@ mod tests {
             .collect()
     }
 
-    /// The same vector is decoded in the Kotlin wire test (`GOLDEN_TURNS`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/NpTurnsWireTest.kt
     #[test]
     fn golden_turns_reply() {
         let wire = encode_turns(&read(Turns::Value(3), "3"), 1234);
@@ -149,7 +126,7 @@ mod tests {
         );
     }
 
-    /// Also decoded in the Kotlin wire test (`GOLDEN_TURNS_UNKNOWN`).
+    // app/src/test/java/io/github/fate_grand_automata/sensing/NpTurnsWireTest.kt
     #[test]
     fn golden_unknown_reply() {
         let wire = encode_turns(&read(Turns::Unknown(Reason::Format), "12"), 7);

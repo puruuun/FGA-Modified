@@ -1,9 +1,7 @@
-//! Shared by the model tests of the tract and ONNX Runtime probes. Each test file is its own
-//! process, which the process-wide recogniser slots need.
+// docs/agents/rust-native.md
 
 #![allow(dead_code)]
 
-// Clippy allows unwrap and panic only in test code, so the helpers sit in a test-only module.
 #[cfg(test)]
 pub mod helpers {
     use std::fs::File;
@@ -12,7 +10,7 @@ pub mod helpers {
 
     use serde_json::Value;
 
-    /// 25 samples spread over the whole set, the same ones fga-sensing's model test uses.
+    // docs/agents/rust-native.md
     pub const FIXED: [usize; 25] = [
         0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225, 240, 255, 270, 285,
         300, 315, 330, 345, 360,
@@ -34,8 +32,7 @@ pub mod helpers {
         }
     }
 
-    /// The samples store gray as equal R, G and B (plus alpha), so the first channel is the gray
-    /// value; the device test decodes them the same way.
+    // docs/agents/rust-native.md
     pub fn first_channel(path: &Path) -> (Vec<u8>, i32, i32) {
         let mut decoder = png::Decoder::new(BufReader::new(File::open(path).unwrap()));
         decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -64,8 +61,6 @@ pub mod helpers {
         index.as_array().unwrap().clone()
     }
 
-    /// Reads the fixed samples through `read` and checks text and confidence against Python.
-    /// Returns how many of them hold text.
     pub fn fixed_samples_match_python(
         dir: &Path,
         rows: &[Value],
@@ -96,8 +91,7 @@ pub mod helpers {
     }
 }
 
-/// Small ONNX models built here, so tests can fill a recogniser slot without the real model,
-/// which CI does not have.
+// docs/agents/rust-native.md
 #[cfg(test)]
 pub mod onnx {
     use std::fs;
@@ -126,7 +120,7 @@ pub mod onnx {
         out.extend_from_slice(bytes);
     }
 
-    /// ValueInfoProto: a float tensor `name` of shape 1x3x48xW (W symbolic).
+    // docs/agents/rust-native.md
     fn value_info(name: &str) -> Vec<u8> {
         let mut shape = Vec::new();
         for dim in [1u64, 3, 48] {
@@ -138,7 +132,7 @@ pub mod onnx {
         field_bytes(&mut w, 2, b"W");
         field_bytes(&mut shape, 1, &w);
         let mut tensor = Vec::new();
-        field_varint(&mut tensor, 1, 1); // FLOAT
+        field_varint(&mut tensor, 1, 1);
         field_bytes(&mut tensor, 2, &shape);
         let mut type_proto = Vec::new();
         field_bytes(&mut type_proto, 1, &tensor);
@@ -148,8 +142,7 @@ pub mod onnx {
         info
     }
 
-    /// A valid ONNX model (opset 13) whose graph is one `op` from `x` to `y`, optionally with the
-    /// recogniser's character list in its metadata.
+    // docs/agents/rust-native.md
     pub fn model(op: &str, characters: Option<&str>) -> Vec<u8> {
         let mut node = Vec::new();
         field_bytes(&mut node, 1, b"x");
@@ -177,13 +170,11 @@ pub mod onnx {
         model
     }
 
-    /// An Identity graph with a character list: every recogniser loader accepts it, and a read on
-    /// it is an error, so a test can tell a filled slot from an empty one without the real model.
+    // docs/agents/rust-native.md
     pub fn stand_in() -> Vec<u8> {
         model("Identity", Some("0\n1\n+\n/\n"))
     }
 
-    /// Deterministic bytes without a crate: xorshift64.
     pub fn random_bytes(len: usize) -> Vec<u8> {
         let mut state = 0x9e37_79b9_7f4a_7c15_u64;
         (0..len)
@@ -196,7 +187,6 @@ pub mod onnx {
             .collect()
     }
 
-    /// Writes `bytes` under this test binary's temporary folder and returns the path as text.
     pub fn write(test: &str, name: &str, bytes: &[u8]) -> String {
         let dir: PathBuf = Path::new(env!("CARGO_TARGET_TMPDIR")).join(test);
         fs::create_dir_all(&dir).unwrap();

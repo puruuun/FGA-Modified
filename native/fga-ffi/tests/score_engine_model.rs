@@ -1,8 +1,4 @@
-//! The product support-score engine on the real model, next to the probes: the two slots stay
-//! apart, and both read the same fields. Needs `FGA_OCR_MODEL` and `FGA_OCR_SAMPLES` as the other
-//! model tests; without both it says so and returns.
-//!
-//! One test only: the loaded engine and the probe recogniser are process-wide state.
+// docs/agents/rust-native.md
 
 #[cfg(test)]
 mod common;
@@ -96,7 +92,6 @@ mod model {
         }
     }
 
-    /// Every field of the engine's reply equals the probe's JSON for the same crop.
     fn assert_same(file: &str, reply: &[i32], probe: &Value) {
         assert_eq!(reply[1], wire::STATUS_READ, "{file}: {}", text(reply));
         let value = |key: &str| probe[key].as_i64().map_or(wire::NO_VALUE, |v| v as i32);
@@ -133,7 +128,6 @@ mod model {
         let (pixels, w, h) = first_channel(&dir.join("0183.png"));
         assert_eq!((w, h), (60, 30));
 
-        // Before any load.
         assert_eq!(is_loaded_entry(), CODE_NO);
         assert_eq!(text(&read_entry(|_| Ok(pixels.clone()), w, h)), NOT_LOADED);
         assert_eq!(unload_entry(), CODE_NO);
@@ -141,15 +135,12 @@ mod model {
         let loaded = load_entry(|| Ok(model_path.clone()));
         assert!(loaded.starts_with("OK: "), "{loaded}");
         assert_eq!(is_loaded_entry(), CODE_YES);
-        // A second load is refused and keeps the first.
         assert_eq!(
             load_entry(|| Ok(model_path.clone())),
             format!("ERR: {ALREADY_LOADED}")
         );
         assert_eq!(is_loaded_entry(), CODE_YES);
-        // The engine reads at the reader width. The padded width changes every confidence, so the
-        // engine's reply must equal the probe's at 320 in every field and differ from the
-        // probe's at 256 in its confidence; whether the reader accepts the crop plays no part.
+        // docs/agents/rust-native.md
         let (pixels_0299, w_0299, h_0299) = first_channel(&dir.join("0299.png"));
         let reply = read_entry(|_| Ok(pixels_0299.clone()), w_0299, h_0299);
         for min_width in [320, 256] {
@@ -170,7 +161,6 @@ mod model {
         }
         assert_eq!(ok_json(&run_guarded(ocr_unload))["dropped"], true);
 
-        // The probe slot: loading, reading and unloading it leaves the engine as it is.
         ok_json(&run_guarded(|| ocr_load(&model_path)));
         for &i in &FIXED {
             let file = format!("{i:04}.png");
@@ -189,7 +179,6 @@ mod model {
             text(&reply)
         );
 
-        // And the reverse: an engine unload leaves a loaded probe recogniser alone.
         ok_json(&run_guarded(|| ocr_load(&model_path)));
         assert_eq!(unload_entry(), CODE_YES);
         assert_eq!(unload_entry(), CODE_NO);
@@ -199,11 +188,9 @@ mod model {
         assert_eq!(probe["class"], 62);
         assert_eq!(ok_json(&run_guarded(ocr_unload))["dropped"], true);
 
-        // A failed load leaves nothing loaded.
         assert!(load_entry(|| Ok("no/such/model.onnx".to_owned())).starts_with("ERR: "));
         assert_eq!(is_loaded_entry(), CODE_NO);
 
-        // After a read that panicked under the lock, the real model loads and reads again.
         assert_eq!(install_for_tests(Box::new(Panicking)), Ok("0".to_owned()));
         assert_eq!(
             read_entry(|_| Ok(pixels.clone()), w, h),

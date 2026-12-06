@@ -1,12 +1,7 @@
-//! The evaluation tools' comparison of a reader with its floors alone (the among-digits rule off)
-//! and with its defaults (the rule on), on the same observation: right / unknown / WRONG per set
-//! for both, and every crop whose result changed.
-
 use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub struct BeforeAfter {
-    /// Per set: [floors alone, defaults] x [right, unknown, WRONG].
     counts: BTreeMap<String, [[usize; 3]; 2]>,
     changed: Vec<String>,
 }
@@ -20,7 +15,6 @@ fn slot(result: &str) -> usize {
 }
 
 impl BeforeAfter {
-    /// `before` and `after` are "right", "unknown" or "WRONG"; `line` describes the crop.
     pub fn add(&mut self, set: &str, before: &str, after: &str, line: impl FnOnce() -> String) {
         let entry = self.counts.entry(set.to_owned()).or_default();
         entry[0][slot(before)] += 1;

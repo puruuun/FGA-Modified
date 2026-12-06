@@ -1,8 +1,4 @@
-//! The ONNX Runtime probe functions (issue #535) on the real model and local samples, at ONNX
-//! Runtime's default thread count and at one thread. Needs `--features ort-probe` and, like
-//! ocr_model.rs, `FGA_OCR_MODEL` and `FGA_OCR_SAMPLES`; without them it says so and returns.
-//!
-//! One test only, for the same reason as ocr_model.rs: the loaded model is process-wide state.
+// #535
 
 #[cfg(all(test, feature = "ort-probe"))]
 mod common;
@@ -51,7 +47,6 @@ mod model {
             "{limited}"
         );
 
-        // The two backends have separate slots: the ONNX Runtime model does not serve tract calls.
         let (pixels, width, height) = first_channel(&dir.join("0000.png"));
         assert_eq!(
             run_guarded(|| ocr_read(pixels, width, height, "")),
@@ -66,7 +61,6 @@ mod model {
             format!("ERR: {ORT_NOT_LOADED}")
         );
 
-        // A failed load leaves no model behind, even after a good one.
         ok_json(&run_guarded(|| ocr_load_ort(&model_path, 1)));
         assert!(run_guarded(|| ocr_load_ort("no/such/model.onnx", 1)).starts_with("ERR: "));
         assert_eq!(ok_json(&run_guarded(ocr_unload_ort))["dropped"], false);

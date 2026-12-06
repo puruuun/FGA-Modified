@@ -1,31 +1,19 @@
-//! Whether the score field is cut off at the bottom of the crop, decided from the pixels and not
-//! from the recognised text: a text that runs into a textureless band has lost the lower part of
-//! every digit, whatever it reads as.
-//!
-//! There is no left or right rule. A cut can only shorten a number, so it cannot create the 62 or
-//! the 16 the automation acts on, and on real screens `+62/+16` fills the crop edge to edge, so ink
-//! at the left or right edge does not separate a whole field from a cut one (the owner's decision,
-//! after the cut sweep of the evaluation tool showed what such rules cost in labelled reads). What a
-//! cut at the sides does to other numbers is measured by that sweep and counts as misses.
-//!
-//! The 60x30 score region is assumed; the reader refuses a crop of another size.
+// docs/agents/rust-native.md
 
 use crate::image::GrayImage;
 
-/// A pixel at or below this belongs to the dark outline the game draws around score digits.
+// docs/agents/rust-native.md
 const INK_DARK: u8 = 75;
-/// Largest step between neighbouring pixels, and largest spread, of a row without texture.
+// docs/agents/rust-native.md
 const FLAT_STEP: u8 = 8;
 const FLAT_RANGE: u8 = 32;
-/// A flat band shorter than this is a smooth background, not the end of the content.
+// docs/agents/rust-native.md
 const MIN_FLAT_ROWS: usize = 3;
-/// Rows above a flat band that are searched for outline pixels.
+// docs/agents/rust-native.md
 const INK_ROWS_ABOVE: usize = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ClipReport {
-    /// Text ends in a textureless band at the bottom of the crop: the lower part of every digit
-    /// is missing.
     pub vertical: bool,
 }
 
@@ -35,8 +23,6 @@ impl ClipReport {
     }
 }
 
-/// No row has texture: an empty panel or a dark band, where the model may still read a digit out
-/// of noise. An all-black crop counts, since there is nothing to read in it either.
 pub fn is_featureless(image: &GrayImage) -> bool {
     match content_width(image) {
         None => true,
@@ -53,8 +39,7 @@ pub fn inspect(image: &GrayImage) -> ClipReport {
     }
 }
 
-/// The black columns at the right are outside the game screen (the capture is narrower than the
-/// crop), so the content ends at the last column that is not all zero. `None` for an all-black crop.
+// docs/agents/rust-native.md
 fn content_width(image: &GrayImage) -> Option<usize> {
     (0..image.width())
         .rev()
@@ -105,8 +90,7 @@ mod tests {
     const W: usize = 60;
     const H: usize = 30;
 
-    /// Background with texture everywhere, as the game panel has: a perfectly flat one would
-    /// look like the cut-off band.
+    // docs/agents/rust-native.md
     fn panel() -> Vec<u8> {
         (0..W * H)
             .map(|i| 100 + ((i % W) * 7 + (i / W) * 13) as u8 % 50)
@@ -129,7 +113,6 @@ mod tests {
         }
     }
 
-    /// Outline pixels down one column, as the edge of a digit's stroke.
     fn outline(pixels: &mut [u8], x: usize, rows: std::ops::Range<usize>) {
         for y in rows {
             put(pixels, x, y, 40);
@@ -196,8 +179,6 @@ mod tests {
 
     #[test]
     fn a_gentle_ramp_is_not_a_flat_row() {
-        // Each step is small enough, but the spread over the row is not: only the range check
-        // tells a ramp from a flat band.
         let ramp: Vec<u8> = (0..55).map(|x| (x * 4) as u8).collect();
         assert!(!is_flat(&ramp));
         assert!(is_flat(&[100; 55]));

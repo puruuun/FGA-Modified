@@ -1,5 +1,4 @@
-//! `isLoaded` never waits for the engine lock: while another call holds it (a load or a read), it
-//! answers busy at once. The lock is process-wide, so this file is its own test binary.
+// docs/agents/rust-native.md
 
 #[cfg(test)]
 mod busy {

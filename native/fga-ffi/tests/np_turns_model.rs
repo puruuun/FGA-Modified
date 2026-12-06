@@ -1,10 +1,4 @@
-//! The NP change turns read of the product engine on the real model: the banner digit crop of the
-//! committed Servant details frames (docs/reference-images, KR and JP), cut where the app cuts it
-//! (`servantNpChangeTurnsRegion` at 720p), read through the same loaded engine as the support
-//! reads. Three frames show a banner, seven show the NP card art without one and must give no
-//! number. Needs only `FGA_OCR_MODEL`; without it the test says so and returns.
-//!
-//! One test only: the loaded engine is process-wide state.
+// docs/reference-images/, docs/agents/rust-native.md
 
 #[cfg(test)]
 mod model {
@@ -17,8 +11,6 @@ mod model {
         read_skill_level_entry, turns_wire, unload_entry, wire,
     };
 
-    /// A committed frame, where the app cuts the crop at 720p (x, y, width, height), and the turns
-    /// its banner shows, `None` without a banner.
     const CROPS: [(&str, usize, usize, usize, Option<i32>); 10] = [
         (
             "Kr/battle/np-type-details-golden-bb-banner-3-turns.png",
@@ -94,7 +86,7 @@ mod model {
 
     const HEIGHT: usize = 17;
 
-    /// Gray as the app's OpenCV conversion makes it (BT.601 weights in 14-bit fixed point).
+    // docs/agents/rust-native.md
     fn gray_frame(path: &Path) -> (Vec<u8>, usize) {
         let mut decoder = png::Decoder::new(BufReader::new(File::open(path).unwrap()));
         decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -170,7 +162,6 @@ mod model {
             }
         }
 
-        // The same slot still reads a skill level crop: one model serves all the readers.
         let (file, x, y, w, _) = CROPS[0];
         let pixels = cut(file, x, y, w);
         let reply = read_skill_level_entry(|_| Ok(pixels), 0, w as i32, HEIGHT as i32);

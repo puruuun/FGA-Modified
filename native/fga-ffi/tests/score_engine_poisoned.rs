@@ -1,9 +1,4 @@
-//! A panic while a call holds the engine lock is that call's error, and the engine is usable again
-//! afterwards: the model the call was using is dropped, `isLoaded` and `unload` answer that nothing
-//! is loaded, and a later load fills the slot again. The probes' slot is not touched, and the
-//! engine's poison stays until an engine call meets it. A model whose drop panics during the
-//! recovery leaves the slot empty and the next call clean. Poisoning is process-wide, so this file
-//! is its own test binary with one test.
+// docs/agents/rust-native.md
 
 #[cfg(test)]
 mod common;
@@ -41,7 +36,6 @@ mod poisoned {
         Crop as WeeklyCrop, Observation as WeeklyObservation, Value as WeeklyValue, WeeklyRead,
     };
 
-    /// Panics in every read, as a model that breaks mid-read would, and counts its drops.
     struct Panicking(Arc<AtomicUsize>);
 
     impl ScoreModel for Panicking {
@@ -88,7 +82,6 @@ mod poisoned {
         }
     }
 
-    /// Panics in every read and again in its drop.
     struct PanicsInDropToo;
 
     impl ScoreModel for PanicsInDropToo {
@@ -135,7 +128,6 @@ mod poisoned {
         }
     }
 
-    /// Answers +41/+7, as in score_engine_hooks.rs.
     struct Marker;
 
     impl ScoreModel for Marker {
@@ -292,7 +284,7 @@ mod poisoned {
             Ok("0".to_owned())
         );
         assert_eq!(is_loaded_entry(), CODE_YES);
-        // The engine-error reply ScoreWire.kt already decodes as EngineError.
+        // app/src/main/java/io/github/fate_grand_automata/sensing/ScoreWire.kt
         assert_eq!(
             read(),
             wire::encode_error("panic: the model panicked mid-read")
@@ -303,8 +295,6 @@ mod poisoned {
     fn a_panic_under_the_lock_drops_the_model_and_frees_the_slot() {
         let drops = Arc::new(AtomicUsize::new(0));
 
-        // The probes' slot works while the engine's lock is poisoned, and leaves that poison for
-        // the engine's next call: the model is dropped only then.
         let stand_in = onnx::write("score_engine_poisoned", "stand-in.onnx", &onnx::stand_in());
         let probe_not_loaded = format!("ERR: {PROBE_NOT_LOADED}");
         panicking_read_leaves_the_slot(&drops);
@@ -320,25 +310,20 @@ mod poisoned {
             probe_not_loaded
         );
         assert_eq!(drops.load(Ordering::SeqCst), 0);
-        // Recovery through isLoaded (try_lock) first.
         assert_eq!(is_loaded_entry(), CODE_NO);
         assert_eq!(drops.load(Ordering::SeqCst), 1);
         assert_eq!(unload_entry(), CODE_NO);
         assert_eq!(text(&read()), NOT_LOADED);
 
-        // Recovery through unload (lock) first.
         panicking_read_leaves_the_slot(&drops);
         assert_eq!(unload_entry(), CODE_NO);
         assert_eq!(drops.load(Ordering::SeqCst), 2);
         assert_eq!(is_loaded_entry(), CODE_NO);
 
-        // Recovery through read first: nothing is read from the dropped model.
         panicking_read_leaves_the_slot(&drops);
         assert_eq!(text(&read()), NOT_LOADED);
         assert_eq!(drops.load(Ordering::SeqCst), 3);
 
-        // A panic in an NP level read leaves the slot the same way, and the next score read
-        // finds it empty.
         assert_eq!(
             install_for_tests(Box::new(Panicking(drops.clone()))),
             Ok("0".to_owned())
@@ -354,7 +339,6 @@ mod poisoned {
             NOT_LOADED
         );
 
-        // A panic in a skill level read leaves the slot the same way.
         assert_eq!(
             install_for_tests(Box::new(Panicking(drops.clone()))),
             Ok("0".to_owned())
@@ -366,7 +350,6 @@ mod poisoned {
         assert_eq!(text(&read()), NOT_LOADED);
         assert_eq!(drops.load(Ordering::SeqCst), 5);
 
-        // So does a panic in an NP change turns read.
         assert_eq!(
             install_for_tests(Box::new(Panicking(drops.clone()))),
             Ok("0".to_owned())
@@ -378,7 +361,6 @@ mod poisoned {
         assert_eq!(text(&read()), NOT_LOADED);
         assert_eq!(drops.load(Ordering::SeqCst), 6);
 
-        // So does a panic in a bond read.
         assert_eq!(
             install_for_tests(Box::new(Panicking(drops.clone()))),
             Ok("0".to_owned())
@@ -390,7 +372,6 @@ mod poisoned {
         assert_eq!(text(&read()), NOT_LOADED);
         assert_eq!(drops.load(Ordering::SeqCst), 7);
 
-        // So does a panic in a weekly route read.
         assert_eq!(
             install_for_tests(Box::new(Panicking(drops.clone()))),
             Ok("0".to_owned())
@@ -402,7 +383,6 @@ mod poisoned {
         assert_eq!(text(&read()), NOT_LOADED);
         assert_eq!(drops.load(Ordering::SeqCst), 8);
 
-        // So does a panic in a gift box count read.
         assert_eq!(
             install_for_tests(Box::new(Panicking(drops.clone()))),
             Ok("0".to_owned())
@@ -414,29 +394,24 @@ mod poisoned {
         assert_eq!(text(&read()), NOT_LOADED);
         assert_eq!(drops.load(Ordering::SeqCst), 9);
 
-        // Recovery through load first: the load runs (here it reaches the backend and fails on the
-        // missing file, so nothing is loaded) instead of being refused as already loaded.
         panicking_read_leaves_the_slot(&drops);
         let answer = load_entry(|| Ok("no/such/model.onnx".to_owned()));
         assert!(answer.starts_with("ERR: inference backend: "), "{answer}");
         assert_eq!(drops.load(Ordering::SeqCst), 10);
         assert_eq!(is_loaded_entry(), CODE_NO);
 
-        // A panic with nothing loaded.
         assert_eq!(
             run_guarded(poison_engine_lock_for_tests),
             "ERR: panic: poisoning the support-score engine lock"
         );
         assert_eq!(is_loaded_entry(), CODE_NO);
 
-        // The slot loads and reads again, and unloads what it loaded.
         assert_eq!(install_for_tests(Box::new(Marker)), Ok("0".to_owned()));
         let reply = read();
         assert_eq!(&reply[..4], &[wire::MAGIC, wire::STATUS_READ, 41, 7]);
         assert_eq!(text(&reply), "+41/+7");
         let reply = read_np_level_entry(|n| Ok(vec![0; n]), 52, 28);
         assert_eq!(&reply[..3], &[np_wire::MAGIC, wire::STATUS_READ, 4]);
-        // The size rule needs no lock and answers as before.
         assert_eq!(
             read_entry(|n| Ok(vec![0; n]), 59, 30),
             wire::encode_unknown(Reason::CropSize)
@@ -444,8 +419,6 @@ mod poisoned {
         assert_eq!(unload_entry(), CODE_YES);
         assert_eq!(unload_entry(), CODE_NO);
 
-        // A model that panics in its drop as well: the call that recovers answers that panic as
-        // its error, the slot is empty by then, and the call after it finds a clean, empty slot.
         let drop_panic = "panic: the model panicked in its drop";
         let install_and_panic = || {
             assert_eq!(

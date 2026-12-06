@@ -1,29 +1,10 @@
-//! The among-digits rule: a second chance for a digit that a reader's own digit floor refused,
-//! decided from the same model output, with no second read.
-//!
-//! The owner's direction (2026-12-01) is that every reader must work with the engine alone, without
-//! counting on Tesseract to read what the engine refuses, and without slowing farming down with
-//! extra reads. On the real crops the engine refused, the digit was right and the probability it
-//! lacked had gone to the CTC blank, not to another digit (the second digit candidate was 0.000 to
-//! 0.001). A digit's confidence among the digit classes ([`crate::ctc::among_digits`]) leaves the
-//! blank's share out and keeps the competition between digits, which is what a misread is.
-//!
-//! The rule accepts a digit when that confidence is at least [`DEFAULT_MIN_AMONG_DIGITS`] and its
-//! own probability is at least [`DEFAULT_MIN_EMITTED`] (a digit the model mostly did not see stays
-//! refused). Readers apply it only to a crop their floors refused for low confidence, and only after
-//! every other rule (format, range, truncation) has passed again; see each reader. It is used by the
-//! bond, NP level and skill level readers. The NP change turns reader does not use it (the crops
-//! without a banner are told apart from the banners by the digit's confidence alone, and the rule
-//! gave 4 wrong turns there at 0.90), nor does the support score reader (no crop needed it).
-//! Measurements: docs/qa/engine-digit-recovery.md.
+// owner 2026-12-01, docs/qa/engine-digit-recovery.md, docs/agents/rust-native.md
 
 use crate::ctc::among_digits;
 
-/// The lowest confidence among the digit classes the rule accepts. At 0.90 the research found one
-/// wrong read on the harsh shifted bond crops; at 0.95 and 0.98 none on any set.
+// docs/qa/engine-digit-recovery.md, docs/agents/rust-native.md
 pub const DEFAULT_MIN_AMONG_DIGITS: f32 = 0.95;
 
-/// The lowest probability of the digit itself the rule accepts.
 pub const DEFAULT_MIN_EMITTED: f32 = 0.5;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,8 +22,6 @@ impl Default for AmongDigitsRule {
     }
 }
 
-/// Which rule let a value through: the reader's own floors, or the among-digits rule after the
-/// floors refused it for low confidence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Acceptance {
     Floor,
@@ -59,8 +38,6 @@ impl Acceptance {
 }
 
 impl AmongDigitsRule {
-    /// Every character at `digits` reaches both floors. False when a list does not have one value
-    /// per character of `text`, there are no digits, or a value is NaN.
     pub fn accepts(
         &self,
         text: &str,
@@ -80,17 +57,12 @@ impl AmongDigitsRule {
         })
     }
 
-    /// One digit, from its own probability and the digit classes' sum at its step.
     pub fn accepts_digit(&self, emitted: f32, digit_sum: f32) -> bool {
-        // Written so that a NaN fails.
         emitted >= self.min_emitted
             && among_digits(emitted, digit_sum).is_some_and(|share| share >= self.min_among_digits)
     }
 }
 
-/// The weakest confidence among the digit classes of the characters at `digits`, for the log; `None`
-/// when a list does not have one value per character of `text`, there are no digits, or a value
-/// cannot be computed.
 pub fn weakest_among_digits(
     text: &str,
     char_confidences: &[f32],
@@ -135,9 +107,9 @@ mod tests {
     #[test]
     fn a_digit_whose_missing_mass_went_to_the_blank_is_accepted() {
         let rule = AmongDigitsRule::default();
-        // The research's JP gain digit: 0.7264 with every digit class summing to 0.7264.
+        // docs/qa/engine-digit-recovery.md, docs/agents/rust-native.md
         assert!(rule.accepts("4", &[0.7264], &[0.7264], &[0]));
-        // The research's KR level 7: 0.8793 of 0.8826.
+        // docs/qa/engine-digit-recovery.md, docs/agents/rust-native.md
         assert!(rule.accepts("7", &[0.8793], &[0.8826], &[0]));
     }
 
@@ -146,7 +118,6 @@ mod tests {
         let rule = AmongDigitsRule::default();
         assert!(rule.accepts("4", &[0.95], &[1.0], &[0]));
         assert!(!rule.accepts("4", &[0.9499], &[1.0], &[0]));
-        // 0.6 of 0.64 is 0.9375: another digit holds the rest.
         assert!(!rule.accepts("4", &[0.6], &[0.64], &[0]));
     }
 
