@@ -20,11 +20,7 @@ mod checks {
             .filter(|c| !c.body.is_empty() && c.body.len() < 64 * 1024)
         {
             bodies += 1;
-            let path = if corpus::is_not_yet(&case.path) {
-                "home/top"
-            } else {
-                case.path.as_str()
-            };
+            let path = case.path.as_str();
             let whole =
                 fga_capture::parse_detailed(path, &case.body, case.encoding.as_deref(), 8192);
             if whole.decoded_bytes > 256 * 1024 {

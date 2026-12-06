@@ -12,16 +12,15 @@ mod checks {
         let cases = corpus::load(&dir);
         let tally = corpus::run(&cases, fga_capture::DEFAULT_READ_SIZE);
         println!(
-            "corpus: cases={} compared={} skipped={} mismatches={}",
+            "corpus: cases={} compared={} mismatches={}",
             cases.len(),
             tally.compared,
-            tally.skipped,
             tally.mismatches.len()
         );
         for name in &tally.mismatches {
             println!("mismatch: {name}");
         }
-        assert_eq!(tally.compared + tally.skipped, cases.len());
+        assert_eq!(tally.compared, cases.len());
         assert!(
             tally.mismatches.is_empty(),
             "{} mismatches",

@@ -1,14 +1,15 @@
+use crate::budget::Budget;
 use crate::store::{
     ABSENT, ARR, DEAD, LIT, LIVE, MISMATCH, OBJ, REPL_BYTE, STR, Store, key_end, read_u32,
 };
 use crate::view::{OTHER_PLAYER_TABLES, Selection, ViewNode};
 use crate::{MAX_NESTING, MAX_OUTPUT, Refusal, SCHEMA};
 
-trait Sink {
+pub trait Sink {
     fn put(&mut self, bytes: &[u8]);
 }
 
-struct Count(u64);
+pub struct Count(pub u64);
 
 impl Sink for Count {
     fn put(&mut self, bytes: &[u8]) {
@@ -22,7 +23,7 @@ impl Sink for Vec<u8> {
     }
 }
 
-struct Quoted<'s>(&'s mut dyn Sink);
+pub struct Quoted<'s>(pub &'s mut dyn Sink);
 
 impl Sink for Quoted<'_> {
     fn put(&mut self, bytes: &[u8]) {
@@ -43,22 +44,38 @@ pub fn output(store: &Store<'_>, selection: &Selection) -> Result<Vec<u8>, Refus
     if tape.first() != Some(&OBJ) {
         return Err(Refusal::NotAnObject);
     }
+    emit(store.budget(), &|sink| golden(tape, selection, sink))
+}
+
+pub fn emit(budget: &Budget, write: &dyn Fn(&mut dyn Sink)) -> Result<Vec<u8>, Refusal> {
     let mut count = Count(0);
-    golden(tape, selection, &mut count);
+    write(&mut count);
     if count.0 > MAX_OUTPUT as u64 {
         return Err(Refusal::OutputTooLarge);
     }
     let size = usize::try_from(count.0).map_err(|_| Refusal::Internal)?;
     let mut out: Vec<u8> = Vec::new();
-    store
-        .budget()
+    budget
         .reserve_exact(&mut out, size)
         .map_err(|_| Refusal::OutOfMemory)?;
-    golden(tape, selection, &mut out);
+    write(&mut out);
     if out.len() != size {
         return Err(Refusal::Internal);
     }
     Ok(out)
+}
+
+pub fn items(tape: &[u8], array: usize) -> impl Iterator<Item = usize> + '_ {
+    let end = (read_u32(tape, array + 1) as usize).min(tape.len());
+    let mut next = array + 5;
+    std::iter::from_fn(move || {
+        if tag(tape, array) != ARR || next >= end {
+            return None;
+        }
+        let at = next;
+        next = skip(tape, at);
+        Some(at)
+    })
 }
 
 fn golden(tape: &[u8], selection: &Selection, sink: &mut dyn Sink) {
@@ -75,11 +92,11 @@ fn golden(tape: &[u8], selection: &Selection, sink: &mut dyn Sink) {
     sink.put(b",\"replacesAccount\":false}");
 }
 
-fn tag(tape: &[u8], at: usize) -> u8 {
+pub fn tag(tape: &[u8], at: usize) -> u8 {
     tape.get(at).copied().unwrap_or(MISMATCH)
 }
 
-fn skip(tape: &[u8], at: usize) -> usize {
+pub fn skip(tape: &[u8], at: usize) -> usize {
     let next = match tag(tape, at) {
         OBJ | ARR => read_u32(tape, at + 1) as usize,
         STR | LIT => key_end(tape, at + 1) + 1,
@@ -88,18 +105,18 @@ fn skip(tape: &[u8], at: usize) -> usize {
     next.max(at + 1)
 }
 
-struct Entry<'t> {
-    key: &'t [u8],
-    value: usize,
+pub struct Entry<'t> {
+    pub key: &'t [u8],
+    pub value: usize,
 }
 
-struct Entries<'t> {
+pub struct Entries<'t> {
     tape: &'t [u8],
     next: usize,
     end: usize,
 }
 
-fn entries(tape: &[u8], object: usize) -> Entries<'_> {
+pub fn entries(tape: &[u8], object: usize) -> Entries<'_> {
     Entries {
         tape,
         next: object + 5,
@@ -133,7 +150,7 @@ impl<'t> Iterator for Entries<'t> {
     }
 }
 
-fn lookup(tape: &[u8], object: usize, key: &[u8]) -> Option<usize> {
+pub fn lookup(tape: &[u8], object: usize, key: &[u8]) -> Option<usize> {
     if tag(tape, object) != OBJ {
         return None;
     }
@@ -142,7 +159,7 @@ fn lookup(tape: &[u8], object: usize, key: &[u8]) -> Option<usize> {
         .map(|entry| entry.value)
 }
 
-fn text(bytes: &[u8], sink: &mut dyn Sink) {
+pub fn text(bytes: &[u8], sink: &mut dyn Sink) {
     let mut from = 0;
     let mut i = 0;
     while i < bytes.len() {
@@ -191,7 +208,7 @@ fn scalar(tape: &[u8], at: usize, sink: &mut dyn Sink) {
     }
 }
 
-fn key(bytes: &[u8], sink: &mut dyn Sink) {
+pub fn key(bytes: &[u8], sink: &mut dyn Sink) {
     sink.put(b"\"");
     text(bytes, sink);
     sink.put(b"\":");
@@ -252,7 +269,7 @@ fn open(tape: &[u8], at: usize, sink: &mut dyn Sink, stack: &mut Stack) {
     }
 }
 
-fn value(tape: &[u8], at: usize, sink: &mut dyn Sink) {
+pub fn value(tape: &[u8], at: usize, sink: &mut dyn Sink) {
     let mut stack = Stack {
         items: [CLOSED; MAX_NESTING + 1],
         len: 0,
@@ -334,7 +351,7 @@ fn cut(tape: &[u8], at: usize, view: &[ViewNode], node: usize, sink: &mut dyn Si
     }
 }
 
-fn sections(tape: &[u8], sink: &mut dyn Sink) {
+pub fn sections(tape: &[u8], sink: &mut dyn Sink) {
     let cache = match lookup(tape, 0, b"cache") {
         Some(at) if tag(tape, at) == OBJ => at,
         _ => {

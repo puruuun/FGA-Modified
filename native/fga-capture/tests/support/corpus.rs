@@ -104,10 +104,6 @@ pub fn view_table_json() -> Vec<u8> {
     out.into_bytes()
 }
 
-pub fn is_not_yet(path: &str) -> bool {
-    path == "login/top" || path == "friend/top"
-}
-
 pub fn expected(result: &Result<Vec<u8>, fga_capture::Refusal>) -> Vec<u8> {
     match result {
         Ok(bytes) => bytes.clone(),
@@ -117,14 +113,12 @@ pub fn expected(result: &Result<Vec<u8>, fga_capture::Refusal>) -> Vec<u8> {
 
 pub struct Tally {
     pub compared: usize,
-    pub skipped: usize,
     pub mismatches: Vec<String>,
 }
 
 pub fn run(cases: &[Case], read_size: usize) -> Tally {
     let mut tally = Tally {
         compared: 0,
-        skipped: 0,
         mismatches: Vec::new(),
     };
     for case in cases {
@@ -134,16 +128,6 @@ pub fn run(cases: &[Case], read_size: usize) -> Tally {
             case.encoding.as_deref(),
             read_size,
         );
-        if is_not_yet(&case.path) {
-            assert_eq!(
-                parsed.result,
-                Err(fga_capture::Refusal::NotYet),
-                "{}",
-                case.name
-            );
-            tally.skipped += 1;
-            continue;
-        }
         tally.compared += 1;
         if expected(&parsed.result) != case.golden {
             tally.mismatches.push(case.name.clone());

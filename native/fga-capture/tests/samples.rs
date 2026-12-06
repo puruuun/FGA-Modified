@@ -48,7 +48,7 @@ mod checks {
         let mut files = Vec::new();
         metas(&samples, &mut files);
         let mut compared = 0usize;
-        let mut skipped = 0usize;
+        let mut streamed = std::collections::BTreeMap::new();
         let mut refused = 0usize;
         let mut mismatches: Vec<String> = Vec::new();
         let mut largest_decoded = 0u64;
@@ -81,16 +81,23 @@ mod checks {
                 fga_capture::DEFAULT_READ_SIZE,
             );
             let took = started.elapsed();
-            if corpus::is_not_yet(&path) {
-                assert_eq!(
-                    parsed.result,
-                    Err(fga_capture::Refusal::NotYet),
-                    "{relative}"
-                );
-                skipped += 1;
-                continue;
-            }
             compared += 1;
+            if path == "login/top" || path == "friend/top" {
+                let slot = streamed.entry(path.clone()).or_insert((
+                    0usize,
+                    0u64,
+                    0usize,
+                    0usize,
+                    Duration::ZERO,
+                ));
+                slot.0 += 1;
+                if parsed.decoded_bytes > slot.1 {
+                    slot.1 = parsed.decoded_bytes;
+                    slot.2 = parsed.result.as_ref().map_or(0, Vec::len);
+                }
+                slot.3 = slot.3.max(parsed.held_peak);
+                slot.4 = slot.4.max(took);
+            }
             total += took;
             slowest = slowest.max(took);
             largest_decoded = largest_decoded.max(parsed.decoded_bytes);
@@ -104,7 +111,7 @@ mod checks {
             }
         }
         println!(
-            "local samples: files={} compared={compared} skipped={skipped} refused={refused} mismatches={}",
+            "local samples: files={} compared={compared} skipped=0 refused={refused} mismatches={}",
             files.len(),
             mismatches.len()
         );
@@ -119,10 +126,15 @@ mod checks {
                 slowest
             );
         }
+        for (path, (count, decoded, output, held, slowest)) in &streamed {
+            println!(
+                "local samples: {path} files={count} largest decoded={decoded} its output={output} largest held={held} slowest={slowest:?}"
+            );
+        }
         for name in &mismatches {
             println!("mismatch: {name}");
         }
-        assert_eq!(compared + skipped, files.len());
+        assert_eq!(compared, files.len());
         assert!(mismatches.is_empty(), "{} mismatches", mismatches.len());
     }
 }

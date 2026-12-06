@@ -3,13 +3,18 @@
 
 mod budget;
 mod decode;
+mod guard;
 mod inflate;
 mod json;
+mod jstream;
+mod lexer;
 mod plan;
 mod store;
+mod stream;
 mod text;
 mod view;
 mod write;
+mod zlib;
 
 pub use view::VIEW_TABLE;
 
@@ -22,7 +27,6 @@ pub const DEFAULT_READ_SIZE: usize = 8192;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Refusal {
-    NotYet,
     UnsupportedEncoding,
     DecompressionFailed,
     DecodedTooLarge,
@@ -38,7 +42,6 @@ pub enum Refusal {
 impl Refusal {
     pub const fn code(self) -> u8 {
         match self {
-            Refusal::NotYet => 1,
             Refusal::UnsupportedEncoding => 2,
             Refusal::DecompressionFailed => 3,
             Refusal::DecodedTooLarge => 4,
@@ -133,12 +136,12 @@ fn run(
     options: Options,
     stats: &mut Stats,
 ) -> Result<Vec<u8>, Refusal> {
-    if path == "login/top" || path == "friend/top" {
-        return Err(Refusal::NotYet);
-    }
     let plan = plan::Plan::new(content_encoding);
     if plan.too_many {
         return Err(Refusal::TooManyEncodings);
+    }
+    if path == "login/top" || path == "friend/top" {
+        return streaming(path == "login/top", &plan, payload, options, stats);
     }
     if plan.identity_first && payload.len() > MAX_DECODED {
         return Err(Refusal::DecodedTooLarge);
@@ -209,4 +212,63 @@ fn attempt<'a>(
         }
     }
     write::output(&store, selection).map_err(Failure::Refused)
+}
+
+fn streaming(
+    login: bool,
+    plan: &plan::Plan,
+    payload: &[u8],
+    options: Options,
+    stats: &mut Stats,
+) -> Result<Vec<u8>, Refusal> {
+    let budget = budget::Budget::new(options.held_limit);
+    let total = std::rc::Rc::new(std::cell::Cell::new(0u64));
+    let result = stream_with(login, plan, payload, options, &budget, &total);
+    stats.decoded = total.get();
+    stats.held_peak = stats.held_peak.max(budget.peak());
+    result
+}
+
+fn stream_with(
+    login: bool,
+    plan: &plan::Plan,
+    payload: &[u8],
+    options: Options,
+    budget: &budget::Budget,
+    total: &std::rc::Rc<std::cell::Cell<u64>>,
+) -> Result<Vec<u8>, Refusal> {
+    let stream = match jstream::open(plan, payload, budget) {
+        jstream::Opened::Stream(stream) => stream,
+        jstream::Opened::Failed(jstream::JErr::Io) => return Err(Refusal::DecompressionFailed),
+        jstream::Opened::Failed(jstream::JErr::OutOfMemory) => return Err(Refusal::OutOfMemory),
+        jstream::Opened::Unsupported => return Err(Refusal::UnsupportedEncoding),
+    };
+    let limited = jstream::Limited::new(stream, budget, MAX_DECODED as u64, total.clone());
+    let source: Box<dyn decode::Source + '_> = if login {
+        Box::new(
+            guard::Guard::new(Box::new(limited), options.read_size, budget)
+                .map_err(|_| Refusal::OutOfMemory)?,
+        )
+    } else {
+        Box::new(limited)
+    };
+    let mut text =
+        text::Text::new(source, options.read_size, budget).map_err(|_| Refusal::OutOfMemory)?;
+    let mut store = store::Store::new(budget);
+    let read = {
+        let mut lexer = lexer::Lexer::new(&mut text, budget);
+        let read = if login {
+            stream::login(&mut lexer, &mut store)
+        } else {
+            stream::friend(&mut lexer, &mut store)
+        };
+        lexer.release();
+        read
+    };
+    read.map_err(|fail| fail.refusal())?;
+    if login {
+        stream::login_output(&store)
+    } else {
+        stream::friend_output(&store)
+    }
 }

@@ -19,6 +19,11 @@ internal object CaptureCorpusCases {
 
         const val STREAM_SKIPPED_PROBED = 1_000
         const val FRIEND_KEPT = 396
+        const val LOGIN_RESPONSE = 398
+        const val LOGIN_SERVER_TIME = 398
+        const val LOGIN_DISCARDED_ROWS = 395
+        const val FRIEND_OWN_ROWS = 396
+        const val FRIEND_VALIDATED_ROWS = 396
     }
 
     val all: List<CorpusCase> by lazy { Builder().also(::build).cases }
@@ -113,6 +118,7 @@ internal object CaptureCorpusCases {
         sectionsAndShapes(c)
         loginCases(c)
         friendCases(c)
+        streamingRules(c)
     }
 
     private val SKIPPED_LITERALS = setOf("abc", "zero-one", "nan", "e400", "space", "quote", "backslash", "ctrl", "non-ascii", "colon", "int23")
@@ -1124,5 +1130,77 @@ internal object CaptureCorpusCases {
         friend("other-user-game-replaced-ignored", """{"cache":{"replaced":{"otherUserGame":[{"userId":"1"}],"tblFriend":[]}}}""")
         friend("response-ignored", """{"response":[{"nid":"friendTop","resCode":"00"}],"cache":{"replaced":{"tblFriend":[]}}}""")
         friend("response-bad-skipped", """{"response":[1 2],"cache":{"replaced":{"tblFriend":[]}}}""")
+    }
+
+    private const val WINDOW = 16384
+
+    private fun streamingRules(c: Builder) {
+        fun spaces(n: Int) = " ".repeat(n)
+        fun packed(name: String, path: String, text: String) = c.add(name, path, rawDeflate(text.toByteArray(Charsets.UTF_8)), "deflate")
+        fun nullAt(prefix: String, at: Int, suffix: String) = prefix + spaces(at - prefix.length) + suffix
+
+        val section = """{"cache":{"replaced":"""
+        for (back in 0..6) packed("win-friend-section-null-$back", FRIEND, nullAt(section, WINDOW - back, "null}}"))
+        val serverTime = """{"cache":{"serverTime":"""
+        for (back in 1..5) packed("win-friend-servertime-null-$back", FRIEND, nullAt(serverTime, WINDOW - back, "null}}"))
+        for (back in 3..5) packed("win-friend-servertime-nullx-$back", FRIEND, nullAt(serverTime, WINDOW - back, "nullx}}"))
+        val cache = """{"cache":"""
+        for (back in 1..5) packed("win-login-cache-null-$back", LOGIN, nullAt(cache, WINDOW - back, "null}"))
+
+        val long = """{"unk":"""" + "a".repeat(WINDOW + 16) + """","cache":{"replaced":"""
+        for (back in 0..5) packed("win-friend-second-window-$back", FRIEND, nullAt(long, 2 * WINDOW - back, "null}}"))
+
+        for (left in listOf(128, 129)) {
+            val comma = WINDOW - left
+            val head = """{"unk":""" + spaces(comma - 9) + """1,"cache":{"replaced":"""
+            val end = if (left == 128) comma + WINDOW else comma + 7 + WINDOW
+            for (back in -1..6) packed("win-friend-refill-$left-${back + 1}", FRIEND, nullAt(head, end - back, "null}}"))
+        }
+
+        val hexAt = WINDOW - 3
+        val escaped = """{"unk":"""" + "a".repeat(hexAt - 10) + "\\u0041" + "b".repeat(40) + """","cache":{"replaced":"""
+        for (back in -3..6) packed("win-friend-hex-refill-${back + 3}", FRIEND, nullAt(escaped, hexAt + WINDOW - back, "null}}"))
+
+        val rows = """"cache":{"updated":{"userItem":[{"itemId":1}]}}"""
+        val lenient = listOf(
+            "backslash" to b("[", 0x5c, "]"),
+            "control" to b("[", 0x01, "]"),
+            "colons" to b("[:,:]"),
+            "missing-value" to b("""{"a":}"""),
+            "bad-escape-in-array" to b("""["a\xb"]"""),
+            "short-hex-in-array" to b("""["\u12"]"""),
+        )
+        for ((slug, value) in lenient) {
+            c.add("skip-stream-$slug-login", LOGIN, b("""{"unk":""", value, ",$rows}"))
+            c.add("skip-stream-$slug-friend", FRIEND, b("""{"unk":""", value, ",$rows}"))
+        }
+        fun nestPair(name: String, path: String, ok: Int, text: (Int) -> String) {
+            packed("nest-$name-last-ok", path, text(ok))
+            packed("nest-$name-first-refused", path, text(ok + 1))
+        }
+        nestPair("login-response", LOGIN, Nesting.LOGIN_RESPONSE) { n -> """{"response":[${nest(n)}]}""" }
+        nestPair("login-servertime", LOGIN, Nesting.LOGIN_SERVER_TIME) { n -> """{"cache":{"serverTime":${nest(n)}}}""" }
+        nestPair("login-discarded-rows", LOGIN, Nesting.LOGIN_DISCARDED_ROWS) { n -> """{"cache":{"updated":{"otherUserGame":[${nest(n)}]}}}""" }
+        nestPair("friend-own-rows", FRIEND, Nesting.FRIEND_OWN_ROWS) { n -> """{"cache":{"replaced":{"userGame":[${nest(n)}]}}}""" }
+        nestPair("friend-validated-rows", FRIEND, Nesting.FRIEND_VALIDATED_ROWS) { n -> """{"cache":{"deleted":{"tblFriend":[${nest(n)}]}}}""" }
+
+        c.tri("null-table-value", """{"cache":{"updated":{"userItem":null,"userSvt":[{"svtId":1}]}}}""")
+
+        c.tri("probe-one-raw-byte", hex("03"), "deflate")
+        c.tri("probe-bad-check", hex("78 9d 03 00"), "deflate")
+
+        val max = BodyDecoder.MAX_DECODED
+        for ((suffix, path) in listOf("login" to LOGIN, "friend" to FRIEND)) {
+            c.add("limit-exact-gzip-twice-$suffix", path, gzip(gzip(padded(max))), "gzip, gzip")
+            c.add("limit-over-gzip-twice-$suffix", path, gzip(gzip(padded(max + 1))), "gzip, gzip")
+        }
+        val plain = BASE.toByteArray(Charsets.UTF_8)
+        val named = b(
+            hex("1f 8b 08 08 00 00 00 00 00 ff"), ByteArray(max + 1) { 'n'.code.toByte() }, 0, rawDeflate(plain),
+            le32(CRC32().also { it.update(plain) }.value), le32(plain.size.toLong()),
+        )
+        for ((suffix, path) in listOf("login" to LOGIN, "friend" to FRIEND)) {
+            c.add("limit-inner-layer-over-$suffix", path, gzip(gzip(named)), "gzip, gzip, gzip")
+        }
     }
 }
