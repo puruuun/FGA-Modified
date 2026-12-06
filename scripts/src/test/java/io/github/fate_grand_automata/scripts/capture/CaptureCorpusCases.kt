@@ -108,6 +108,7 @@ internal object CaptureCorpusCases {
         decoding(c)
         decodedLimit(c)
         rustEdges(c)
+        inflaterChecks(c)
         viewTable(c)
         sectionsAndShapes(c)
         loginCases(c)
@@ -581,6 +582,177 @@ internal object CaptureCorpusCases {
         for (slug in listOf("c3", "e3-81", "e3", "f0-9f-98", "f0-9f", "f0", "f4-8f", "f4-90", "f5", "e0-80", "ed-a0")) {
             c.add("rs-utf8-near-end-$slug", "follower/list", b("{\"a\":b", hex(slug.replace('-', ' ')), "}"))
         }
+    }
+
+    private class Bits {
+        private val out = ByteArrayOutputStream()
+        private var acc = 0
+        private var count = 0
+
+        fun put(value: Int, n: Int): Bits {
+            for (i in 0 until n) bit((value shr i) and 1)
+            return this
+        }
+
+        fun code(bits: String): Bits {
+            for (ch in bits) bit(ch - '0')
+            return this
+        }
+
+        fun align(): Bits {
+            if (count > 0) flush()
+            return this
+        }
+
+        fun raw(bytes: ByteArray): Bits {
+            align()
+            out.write(bytes)
+            return this
+        }
+
+        fun bytes(): ByteArray = align().out.toByteArray()
+
+        private fun bit(b: Int) {
+            acc = acc or (b shl count)
+            count++
+            if (count == 8) flush()
+        }
+
+        private fun flush() {
+            out.write(acc)
+            acc = 0
+            count = 0
+        }
+    }
+
+    private class Alphabet(val lengths: Map<Int, Int>, val codes: Map<Int, String>)
+
+    private val CODES_A = Alphabet(mapOf(18 to 1, 1 to 2, 16 to 2), mapOf(18 to "0", 1 to "10", 16 to "11"))
+    private val CODES_INCOMPLETE = Alphabet(mapOf(18 to 1, 1 to 2), mapOf(18 to "0", 1 to "10"))
+    private val CODES_OVERSUBSCRIBED = Alphabet(mapOf(0 to 1, 1 to 1, 18 to 1), mapOf(18 to "0", 1 to "1"))
+    private val CODES_C = Alphabet(mapOf(1 to 2, 2 to 2, 17 to 2, 18 to 2), mapOf(1 to "00", 2 to "01", 17 to "10", 18 to "11"))
+    private val CODE_ORDER = intArrayOf(16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15)
+
+    private fun Bits.dynamic(nlen: Int, ndist: Int, alphabet: Alphabet): Bits {
+        put(1, 1).put(2, 2).put(nlen - 257, 5).put(ndist - 1, 5)
+        val count = maxOf(4, CODE_ORDER.indexOfLast { (alphabet.lengths[it] ?: 0) != 0 } + 1)
+        put(count - 4, 4)
+        for (i in 0 until count) put(alphabet.lengths[CODE_ORDER[i]] ?: 0, 3)
+        return this
+    }
+
+    private fun Bits.symbol(alphabet: Alphabet, symbol: Int, extra: Int = 0): Bits {
+        code(requireNotNull(alphabet.codes[symbol]) { "symbol $symbol" })
+        when (symbol) {
+            16 -> put(extra, 2)
+            17 -> put(extra, 3)
+            18 -> put(extra, 7)
+        }
+        return this
+    }
+
+    private fun Bits.zeros(alphabet: Alphabet, n: Int): Bits {
+        var left = n
+        while (left >= 11) {
+            val run = minOf(left, 138)
+            symbol(alphabet, 18, run - 11)
+            left -= run
+        }
+        if (left >= 3) {
+            symbol(alphabet, 17, left - 3)
+            left = 0
+        }
+        require(left == 0) { "zeros $n" }
+        return this
+    }
+
+    private fun Bits.lengths(alphabet: Alphabet, values: IntArray): Bits {
+        var at = 0
+        while (at < values.size) {
+            if (values[at] == 0) {
+                var end = at
+                while (end < values.size && values[end] == 0) end++
+                zeros(alphabet, end - at)
+                at = end
+            } else {
+                symbol(alphabet, values[at])
+                at++
+            }
+        }
+        return this
+    }
+
+    private fun lens(nlen: Int, lit: Map<Int, Int>, dist: List<Int>): IntArray =
+        IntArray(nlen + dist.size) { if (it < nlen) lit[it] ?: 0 else dist[it - nlen] }
+
+    private fun fixedLiteral(byte: Int): String = Integer.toBinaryString(0x30 + byte).padStart(8, '0')
+
+    private fun inflaterChecks(c: Builder) {
+        val plain = BASE.toByteArray(Charsets.UTF_8)
+        val prefix = b(0, le16(plain.size), le16(plain.size.inv() and 0xffff), plain)
+        val space = 32
+        val tab = 9
+        val newline = 10
+        val eob = 256
+        val simple = mapOf(space to 1, eob to 1)
+        fun add(name: String, stream: ByteArray, output: ByteArray) {
+            c.add("rs-infl-$name-raw", TREE, stream, "deflate")
+            val adler = java.util.zip.Adler32().also { it.update(output) }.value
+            val be = ByteArray(4) { (adler shr (24 - 8 * it)).toByte() }
+            c.add("rs-infl-$name-zlib", TREE, b(hex("78 9c"), stream, be), "zlib")
+            val crc = CRC32().also { it.update(output) }.value
+            c.add("rs-infl-$name-gzip", TREE, b(hex("1f 8b 08 00 00 00 00 00 00 ff"), stream, le32(crc), le32(output.size.toLong())), "gzip")
+        }
+        fun block(name: String, tail: String, bits: Bits) = add(name, b(prefix, bits.bytes()), b(plain, tail))
+
+        block("dynamic-valid", " ", Bits().dynamic(257, 1, CODES_A).lengths(CODES_A, lens(257, simple, listOf(1))).code("0").code("1"))
+        block("codelen-incomplete", " ", Bits().dynamic(257, 1, CODES_INCOMPLETE).lengths(CODES_INCOMPLETE, lens(257, simple, listOf(1))).code("0").code("1"))
+        block("codelen-oversubscribed", " ", Bits().dynamic(257, 1, CODES_OVERSUBSCRIBED).lengths(CODES_OVERSUBSCRIBED, lens(257, simple, listOf(1))).code("0").code("1"))
+        block("codelen-all-zero", " ", Bits().dynamic(257, 1, Alphabet(emptyMap(), emptyMap())).code("00000000"))
+        block("lit-incomplete", " ", Bits().dynamic(257, 1, CODES_C).lengths(CODES_C, lens(257, mapOf(space to 1, eob to 2), listOf(1))).code("0").code("10"))
+        block(
+            "lit-oversubscribed", "\u0009",
+            Bits().dynamic(257, 1, CODES_C).lengths(CODES_C, lens(257, mapOf(tab to 2, newline to 2, space to 1, eob to 2), listOf(1))).code("10").code("00"),
+        )
+        block("dist-incomplete", " ", Bits().dynamic(257, 2, CODES_C).lengths(CODES_C, lens(257, simple, listOf(1, 2))).code("0").code("1"))
+        block("dist-oversubscribed", " ", Bits().dynamic(257, 3, CODES_C).lengths(CODES_C, lens(257, simple, listOf(1, 1, 1))).code("0").code("1"))
+        block(
+            "dist-single-code-valid", "    ",
+            Bits().dynamic(258, 1, CODES_C).lengths(CODES_C, lens(258, mapOf(space to 1, eob to 2, 257 to 2), listOf(1)))
+                .code("0").code("11").code("0").code("10"),
+        )
+        block("hlit-287", " ", Bits().dynamic(287, 1, CODES_C).lengths(CODES_C, lens(287, simple, listOf(1))).code("0").code("1"))
+        block("hlit-286-valid", " ", Bits().dynamic(286, 1, CODES_C).lengths(CODES_C, lens(286, simple, listOf(1))).code("0").code("1"))
+        block("hdist-31", " ", Bits().dynamic(257, 31, CODES_C).lengths(CODES_C, lens(257, simple, listOf(1) + List(30) { 0 })).code("0").code("1"))
+        block("hdist-30-valid", " ", Bits().dynamic(257, 30, CODES_C).lengths(CODES_C, lens(257, simple, listOf(1) + List(29) { 0 })).code("0").code("1"))
+        block(
+            "repeat16-first", " ",
+            Bits().dynamic(257, 1, CODES_A).symbol(CODES_A, 16, 0).zeros(CODES_A, 29).symbol(CODES_A, 1)
+                .zeros(CODES_A, 223).symbol(CODES_A, 1).symbol(CODES_A, 1).code("0").code("1"),
+        )
+        block(
+            "repeat-overrun", " ",
+            Bits().dynamic(257, 1, CODES_A).lengths(CODES_A, lens(257, simple, emptyList())).symbol(CODES_A, 16, 0).code("0").code("1"),
+        )
+        block("missing-eob", " ", Bits().dynamic(257, 1, CODES_C).lengths(CODES_C, lens(257, mapOf(space to 1, tab to 1), listOf(1))).code("0").code("1"))
+        fun fixed() = Bits().put(1, 1).put(1, 2).code(fixedLiteral(space))
+        block("fixed-valid", "    ", fixed().code("0000001").code("00000").code("0000000"))
+        block("fixed-symbol-286", "    ", fixed().code("11000110").code("00000").code("0000000"))
+        block("fixed-symbol-287", "    ", fixed().code("11000111").code("00000").code("0000000"))
+        block("fixed-distance-30", "    ", fixed().code("0000001").code("11110").code("0000000"))
+        block("fixed-distance-31", "    ", fixed().code("0000001").code("11111").code("0000000"))
+        block("stored-nlen-mismatch", "     ", Bits().put(1, 1).put(0, 2).raw(b(le16(5), le16(5.inv() and 0xffff xor 1), "     ")))
+        val lead = "   {\"a\":\""
+        val rest = b("\",", BASE.substring(1))
+        fun distance(name: String, extra: Int, copied: ByteArray) {
+            val bits = Bits().put(0, 1).put(1, 2)
+            for (ch in lead) bits.code(fixedLiteral(ch.code))
+            bits.code("0000001").code("00110").put(extra, 2).code("0000000").put(1, 1).put(0, 2)
+                .raw(b(le16(rest.size), le16(rest.size.inv() and 0xffff), rest))
+            add(name, bits.bytes(), b(lead, copied, rest))
+        }
+        distance("distance-in-range", 0, "   ".toByteArray())
+        distance("distance-too-far", 1, b(0, "  "))
     }
 
     private fun decodedLimit(c: Builder) {

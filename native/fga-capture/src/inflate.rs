@@ -349,10 +349,10 @@ impl Inflater {
                 0..=15 => (symbol as u8, 1usize),
                 16 => {
                     let extra = self.bits(input, 2)?;
-                    if have == 0 {
-                        return Err(self.corrupt());
-                    }
-                    let previous = lengths.get(have - 1).copied().unwrap_or(0);
+                    let previous = match have.checked_sub(1).and_then(|at| lengths.get(at)) {
+                        Some(&previous) => previous,
+                        None => return Err(self.corrupt()),
+                    };
                     (previous, 3 + extra as usize)
                 }
                 17 => (0, 3 + self.bits(input, 3)? as usize),
