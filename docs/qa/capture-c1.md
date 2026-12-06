@@ -66,12 +66,18 @@ adb -s <시리얼> shell settings put global http_proxy 127.0.0.1:8082
 
 되돌리기:
 ```bash
-adb -s <시리얼> shell settings delete global http_proxy
+adb -s <시리얼> shell settings put global http_proxy :0
+for k in global_http_proxy_host global_http_proxy_port global_http_proxy_exclusion_list global_proxy_pac_url; do
+  adb -s <시리얼> shell settings delete global $k
+done
+adb -s <시리얼> shell 'settings get global http_proxy; settings get global global_http_proxy_host; settings get global global_http_proxy_port'
 adb -s <시리얼> reverse --remove tcp:8082
 adb -s <시리얼> shell su -c 'rm -rf /data/local/tmp/c1ca /data/local/tmp/c1-inject.sh'
 touch c1/STOP
 ```
 - 프록시를 먼저 되돌리고 mitmdump를 끕니다. 반대로 하면 게임이 통신하지 못합니다.
+- 확인값은 `http_proxy`가 `:0`(또는 `null`), host와 port가 `null`입니다.
+- `http_proxy`만 지우면 안 됩니다. 남은 `global_http_proxy_host`/`_port`가 재부팅 때 다시 프록시가 되어 모든 앱의 인터넷이 끊깁니다. 1차 녹화 뒤 실제로 그랬습니다(2026-12-07, `docs/agents/devices-and-safety.md`).
 - 소유자가 MuMu를 재부팅해 주입한 CA를 없앱니다.
 - `/data/local/tmp`의 다른 파일(FGA의 `fga_cap_watchdog*.sh` 등)과 사용자 인증서는 건드리지 않습니다.
 
@@ -94,6 +100,19 @@ touch c1/STOP
 - KR 46개, JP 19개. 상태 200 응답은 모두 `deflate`이고, 압축을 풀면 JSON입니다.
 - JP `gamedata/top` 2개는 본문이 빈 303입니다.
 - 녹화 프로그램 기록에는 처음 몇 초 동안 PC가 일부 게임 밖 호스트의 이름을 풀지 못한 줄(`getaddrinfo failed`)이 있습니다. 2026-11-08과 같은 현상이고 게임은 정상이었습니다.
+- 되돌릴 때 `http_proxy`만 지웠습니다. 남은 host와 port 때문에 2026-12-07에 MuMu가 재부팅되자 인터넷이 끊겼고, 같은 날 Kotlin 플래너가 소유자 허락을 받아 지웠습니다. 위 "되돌리기"는 그 뒤에 고친 것입니다.
+
+### 2026-12-07 2차 (MuMu `127.0.0.1:16416`, SM_A528B, Android 15)
+
+- 목적은 날이 바뀐 첫 로그인(04:00 이후)과 1차 뒤 남은 표본입니다.
+- MuMu를 켰을 때 `adb devices -l`에 기기가 없어서 `adb connect 127.0.0.1:16416`으로 붙였습니다.
+- 주입 전 상태: 두 게임 모두 꺼져 있었고, `http_proxy` `:0`, 시스템 CA 145개, FGA 리다이렉트와 감시 프로세스 없음.
+- 04:13 주입(`system=147`, 두 CA `zygote64=1`). 소유자가 JP, KR 순서로 각각 새로 시작해 날이 바뀐 첫 로그인부터 플레이했습니다.
+- 되돌림: 고친 "되돌리기" 순서대로 했습니다. 확인값은 `http_proxy` `:0`, host와 port `null`이었고, `adb reverse` 없음, 임시 파일 삭제, `STOP`으로 정상 종료했습니다. 소유자가 재부팅한 뒤 시스템 CA 145개, 주입한 CA 없음을 확인했습니다.
+- KR 22개, JP 27개. 상태 200 응답은 모두 `deflate`(raw)입니다.
+- JP `gamedata/top` 4개는 1차처럼 본문이 빈 303입니다.
+- 이름 풀이 실패 줄 135개는 1차와 같은 현상이고, 게임 서버 연결에는 없었습니다.
+- 소유자 결정(2026-12-07): 전투가 서버마다 목록보다 1판씩 모자라지만 더 녹화하지 않습니다. 해석기는 전투 응답을 경로별로 같게 다루고, 부족한 것이 드러나면 그 종류만 다시 받습니다.
 
 ### 표본 수
 
@@ -104,14 +123,23 @@ touch c1/STOP
 | KR `fga-ca-single-test-20261104.flow` (되살림) | 15 | 1 | 1 | 0 | 0 | 0 | 0 | 1/0 | `shop/Verify` 1, 결제 반영 1, 게임 데이터와 계정 서비스 |
 | KR 2026-12-05 | 46 | 1 | 3 | 2 | 2 | 2 | 2 | 3/3 | `gacha/draw` 1, `card/combine` 1, `userformation/Setup` 1, `shop/Verify` 1, 결제 반영 2, 게임 데이터 3, 계정 서비스 19 |
 | JP 2026-12-05 | 19 | 1 | 2 | 1 | 1 | 1 | 1 | 1/0 | `shop/purchase` 4, `item/recover` 1, `eventDeck/setup` 1, `card/combine` 1, 결제 반영 2, `gamedata/top` 303 2 |
+| KR 2026-12-07 | 22 | 1 (날이 바뀐 첫 로그인) | 2 | 0 | 3 | 1 | 1 | 0/0 | `shop/Verify` 1, 결제 반영 1, 게임 데이터 3, 계정 서비스 9 |
+| JP 2026-12-07 | 27 | 2 (날이 바뀐 첫 로그인 포함) | 5 | 0 | 4 | 3 | 3 | 1/2 | `eventDeck/setup` 1, 결제 반영 2, `gamedata/top` 303 4 |
 
 - 옛 flow 파일에서 되살린 것은 `c1_raw.py`로 2026-12-05에 추출했습니다. JP는 flow 파일이 남아 있지 않습니다.
-- KR 합계는 로그인 5, `friend/top` 2, `follower/list` 4, 전투 3판, 선물함 받기 4입니다.
+- KR 합계는 로그인 6, `friend/top` 2, `follower/list` 7, 전투 4판, 선물함 받기 4입니다.
+- JP 합계는 로그인 3, `friend/top` 1, `follower/list` 5, 전투 4판, 선물함 받기 2입니다.
 
 ### 목록 대비 남은 것
 
-- KR: 전투 2판 이상. 날이 바뀐 첫 로그인이 표본에 있는지는 확인하지 못했습니다.
-- JP: 로그인 1회 이상(날이 바뀐 첫 로그인 포함), `follower/list` 2회 이상, 전투 4판 이상, 선물함 받기.
+- 날이 바뀐 첫 로그인은 2차에서 두 서버 모두 받았습니다.
+- 전투는 두 서버 모두 4판으로 목록(5판)보다 1판 모자랍니다. 소유자 결정으로 더 받지 않습니다(위 2차 기록).
+- 나머지 항목은 모두 채웠습니다.
+
+### 표본 비교 (2026-12-07, `rust` `4596bfa8`)
+
+- 2차 표본까지 Kotlin golden을 다시 만들었습니다(`CaptureGoldenGenerator`). 1차까지의 golden은 바이트 하나 바뀌지 않았습니다.
+- Rust 해석기(`native/fga-capture/tests/samples.rs`): 파일 181, 비교 169, 건너뜀 12(로그인과 친구 목록, C1-2c), 거절 6, 불일치 0.
 
 ### 표본에서 알게 된 것
 
@@ -121,3 +149,4 @@ touch c1/STOP
   - JP `friend/top`: 1,073,711 바이트, 풀면 13,360,568 바이트.
   - KR `friend/top`: 529,878 바이트, 풀면 7,856,451 바이트.
   - 모두 32 MB 한도 안입니다. KR `gamedata/top`이 한도의 약 54%입니다.
+- 2차에서 가장 큰 응답은 로그인입니다. JP `login/top`은 290,028 바이트, 풀면 5,421,770 바이트이고, KR `login/top`은 322,229 바이트, 풀면 4,947,230 바이트입니다. 2차의 KR `gamedata/top` 2개는 작습니다.
