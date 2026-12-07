@@ -81,11 +81,13 @@ mod cores {
             );
             assert!(value["wallUs"].is_u64(), "{value}");
             let pool = value["loads"][0]["poolThreads"].as_u64().unwrap();
-            assert_eq!(
-                pool > 0,
-                threads > 1 && cfg!(any(target_os = "linux", target_os = "android")),
-                "{value}"
-            );
+            let expected = if threads > 1 && cfg!(any(target_os = "linux", target_os = "android")) {
+                threads as u64
+            } else {
+                0
+            };
+            assert_eq!(pool, expected, "{value}");
+            assert_eq!(value["restoreFailures"], 0, "{value}");
         }
     }
 

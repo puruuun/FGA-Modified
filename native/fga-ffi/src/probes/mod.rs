@@ -1,9 +1,9 @@
 // docs/agents/rust-native.md
 
-#[cfg(feature = "tract-threads")]
+#[cfg(any(test, feature = "tract-threads"))]
 mod affinity;
 mod compare;
-#[cfg(feature = "tract-threads")]
+#[cfg(any(test, feature = "tract-threads"))]
 mod core_run;
 #[cfg(any(test, feature = "tract-threads"))]
 pub mod cores;

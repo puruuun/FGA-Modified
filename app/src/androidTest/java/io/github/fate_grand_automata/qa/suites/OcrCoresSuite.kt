@@ -84,11 +84,13 @@ private fun coreRun(runner: SupportDeviceTestRunner, case: JSONObject, test: Str
     val checks = JSONObject().put("applicable", true).put("reads", reads).put("crops", samples.pyTexts.size)
         .put("equalPython", equal).put("minEqual", minEqual).put("errors", errors.length())
         .put("pinsHeld", report.getInt("pinsHeld")).put("pinCount", report.getInt("pinCount"))
+        .put("restoresVerified", report.getInt("restoresVerified")).put("restoreFailures", report.getInt("restoreFailures"))
         .put("wallUs", report.opt("wallUs")).put("cropsPerSecond", report.opt("cropsPerSecond"))
     report.put("checks", checks)
     val problems = buildList {
         if (!complete) add("$reads reads of ${samples.pyTexts.size} crops")
         if (equal < minEqual) add("equal to Python $equal < $minEqual")
+        if (report.getInt("restoreFailures") > 0) add("${report.getInt("restoreFailures")} pins not restored to their original mask")
         if (errors.length() > 0) add("${errors.length()} errors ${(0 until minOf(errors.length(), MAX_ERRORS)).map { errors.getString(it) }}")
     }
     if (problems.isNotEmpty()) throw AssertionError("$test: ${problems.joinToString("; ")}; checks $checks")

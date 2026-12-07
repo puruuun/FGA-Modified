@@ -10,7 +10,7 @@ use fga_sensing::Recognizer;
 use fga_sensing::backend::{TractBackend, TractSettings};
 use fga_sensing::image::GrayImage;
 
-use super::affinity::{self, OsError, PinRecord};
+use super::affinity::{self, MaskOps, Os, OsError, PinRecord, PinSet};
 use super::cores::{
     FastSet, FreqSampler, Pin, Plan, Survey, delta, delta_sum, error_json, fast_json, freq_of,
     histogram_json, list_json, median, optional_list, plan, spread_json, tid_of,
@@ -28,12 +28,24 @@ pub fn ocr_core_survey() -> Result<String, String> {
     Ok(format!(
         "{{\"survey\":{},\"callerTid\":{tid},\"callerAffinity\":{}}}",
         survey.json(),
-        mask_json(&affinity::get(tid))
+        mask_json(&Os.get(tid))
     ))
 }
 
-struct Lane {
-    recognizer: Recognizer<TractBackend>,
+pub trait CropReader {
+    fn read(&mut self, crop: &GrayImage) -> Result<String, String>;
+}
+
+impl CropReader for Recognizer<TractBackend> {
+    fn read(&mut self, crop: &GrayImage) -> Result<String, String> {
+        self.recognize(crop, None)
+            .map(|decoded| decoded.text)
+            .map_err(|e| e.to_string())
+    }
+}
+
+struct Lane<R> {
+    reader: R,
     pool: Vec<String>,
 }
 
@@ -48,7 +60,36 @@ fn memory_json() -> String {
     memory_status().unwrap_or_else(|e| error_json(&e))
 }
 
-fn load_lane(path: &Path, settings: TractSettings) -> Result<(Lane, Load), String> {
+const POOL_WAIT: Duration = Duration::from_millis(500);
+const POOL_POLL: Duration = Duration::from_millis(2);
+const POOL_READABLE: bool = cfg!(any(target_os = "android", target_os = "linux"));
+
+fn wait_for_pool(
+    expected: usize,
+    limit: Duration,
+    mut scan: impl FnMut() -> Vec<String>,
+) -> Result<Vec<String>, String> {
+    let started = Instant::now();
+    loop {
+        let found = scan();
+        if found.len() >= expected {
+            return Ok(found);
+        }
+        if started.elapsed() >= limit {
+            return Err(format!(
+                "found {} of {expected} tract pool threads after {} ms",
+                found.len(),
+                limit.as_millis()
+            ));
+        }
+        std::thread::sleep(POOL_POLL);
+    }
+}
+
+fn load_lane(
+    path: &Path,
+    settings: TractSettings,
+) -> Result<(Lane<Recognizer<TractBackend>>, Load), String> {
     let memory_before = memory_json();
     let before = pool_dirs();
     let started = Instant::now();
@@ -57,14 +98,25 @@ fn load_lane(path: &Path, settings: TractSettings) -> Result<(Lane, Load), Strin
         .and_then(|r| r.with_min_width(settings.min_width))
         .map_err(|e| e.to_string())?;
     let micros = started.elapsed().as_micros();
-    let pool = new_dirs(&before, pool_dirs());
+    let expected = if settings.threads > 1 && POOL_READABLE {
+        settings.threads
+    } else {
+        0
+    };
+    let pool = wait_for_pool(expected, POOL_WAIT, || new_dirs(&before, pool_dirs()))?;
     let load = Load {
         micros,
         pool_threads: pool.len(),
         memory_before,
         memory_after: memory_json(),
     };
-    Ok((Lane { recognizer, pool }, load))
+    Ok((
+        Lane {
+            reader: recognizer,
+            pool,
+        },
+        load,
+    ))
 }
 
 struct ReadRecord {
@@ -156,11 +208,12 @@ impl Drop for Ticket<'_> {
     }
 }
 
-struct Shared<'a> {
+struct Shared<'a, O: MaskOps> {
     crops: &'a [GrayImage],
     next: &'a AtomicUsize,
     start: Option<&'a Gate>,
     cores: &'a [u32],
+    ops: &'a O,
 }
 
 fn sample_pool(pool: &[String]) -> Vec<ThreadSample> {
@@ -180,7 +233,16 @@ fn pool_pairs(
     delta_sum(&pairs)
 }
 
-fn run_lane(worker: usize, lane: &mut Lane, target: &[u32], shared: &Shared<'_>) -> LaneResult {
+fn run_lane<R: CropReader, O: MaskOps>(
+    worker: usize,
+    lane: &mut Lane<R>,
+    target: &[u32],
+    shared: &Shared<'_, O>,
+) -> LaneResult {
+    let mut ticket = shared.start.map(|gate| Ticket {
+        gate,
+        arrived: false,
+    });
     let mut result = LaneResult {
         worker,
         pins: Vec::new(),
@@ -193,30 +255,25 @@ fn run_lane(worker: usize, lane: &mut Lane, target: &[u32], shared: &Shared<'_>)
         freqs: vec![Vec::new(); shared.cores.len()],
         freq_errors: BTreeMap::new(),
     };
+    let mut pins = PinSet::new(shared.ops);
     if !target.is_empty() {
         let name = if shared.start.is_some() {
             format!("worker-{worker}")
         } else {
             "caller".to_owned()
         };
-        result
-            .pins
-            .push(affinity::pin(name, affinity::current_tid(), target));
+        pins.pin(name, affinity::current_tid(), target);
         for dir in &lane.pool {
             match tid_of(dir) {
-                Some(tid) => result.pins.push(affinity::pin(dir.clone(), tid, target)),
+                Some(tid) => pins.pin(dir.clone(), tid, target),
                 None => result.errors.push(format!("no thread id in {dir}")),
             }
         }
     }
-    let mut ticket = shared.start.map(|gate| Ticket {
-        gate,
-        arrived: false,
-    });
     let mut sampler = FreqSampler::new(shared.cores.to_vec());
     if let Some(first) = shared.crops.first() {
         let started = Instant::now();
-        match lane.recognizer.recognize(first, None) {
+        match lane.reader.read(first) {
             Ok(_) => {
                 result.warmup = Some((started.elapsed(), sample_thread(CALLER).cpu));
             }
@@ -236,15 +293,15 @@ fn run_lane(worker: usize, lane: &mut Lane, target: &[u32], shared: &Shared<'_>)
         let freq_before = sampler.sample();
         let pool_before = sample_pool(&lane.pool);
         let caller_before = sample_thread(CALLER);
-        result.sampling += sampling.elapsed();
+        result.sampling = result.sampling.saturating_add(sampling.elapsed());
         let started = Instant::now();
-        let read = lane.recognizer.recognize(crop, None);
+        let read = lane.reader.read(crop);
         let total = started.elapsed();
         let sampling = Instant::now();
         let caller_after = sample_thread(CALLER);
         let pool_after = sample_pool(&lane.pool);
         let freq_after = sampler.sample();
-        result.sampling += sampling.elapsed();
+        result.sampling = result.sampling.saturating_add(sampling.elapsed());
         for (column, (before, after)) in result
             .freqs
             .iter_mut()
@@ -253,7 +310,7 @@ fn run_lane(worker: usize, lane: &mut Lane, target: &[u32], shared: &Shared<'_>)
             column.extend(before.iter().chain(after.iter()).copied());
         }
         let text = match read {
-            Ok(decoded) => decoded.text,
+            Ok(text) => text,
             Err(e) => {
                 result.errors.push(format!("crop {index}: {e}"));
                 continue;
@@ -275,18 +332,20 @@ fn run_lane(worker: usize, lane: &mut Lane, target: &[u32], shared: &Shared<'_>)
         });
     }
     result.ended = Some(Instant::now());
-    for record in &mut result.pins {
-        affinity::restore(record);
-    }
+    result.pins = pins.finish();
+    result
+        .errors
+        .extend(result.pins.iter().filter_map(PinRecord::restore_problem));
     result.freq_errors = sampler.errors().clone();
     result
 }
 
-fn run_lanes(
-    lanes: &mut [Lane],
+fn run_lanes<R: CropReader + Send, O: MaskOps>(
+    lanes: &mut [Lane<R>],
     plan: &Plan,
     crops: &[GrayImage],
     cores: &[u32],
+    ops: &O,
 ) -> Vec<LaneResult> {
     let next = AtomicUsize::new(0);
     if let [lane] = lanes {
@@ -296,6 +355,7 @@ fn run_lanes(
             next: &next,
             start: None,
             cores,
+            ops,
         };
         return vec![run_lane(0, lane, target, &shared)];
     }
@@ -305,6 +365,7 @@ fn run_lanes(
         next: &next,
         start: Some(&gate),
         cores,
+        ops,
     };
     std::thread::scope(|scope| {
         let mut handles = Vec::new();
@@ -392,7 +453,7 @@ pub fn ocr_core_run(
         loads.push(load);
     }
     let cores = survey.cpus();
-    let results = run_lanes(&mut lanes, &plan, crops, &cores);
+    let results = run_lanes(&mut lanes, &plan, crops, &cores, &Os);
     let memory_after_reads = memory_json();
     drop(lanes);
     let memory_after_unload = memory_json();
@@ -470,7 +531,7 @@ fn sched_json(reads: &[&ReadRecord], field: fn(&ReadRecord) -> Option<u64>) -> S
     format!(
         "{{\"reads\":{},\"sumUs\":{},\"spread\":{}}}",
         values.len(),
-        values.iter().sum::<u64>(),
+        values.iter().fold(0u64, |sum, &v| sum.saturating_add(v)),
         spread_json(&values)
     )
 }
@@ -521,6 +582,16 @@ fn report(
         .filter(|p| p.held())
         .count();
     let pin_count = results.iter().map(|r| r.pins.len()).sum::<usize>();
+    let restores_verified = results
+        .iter()
+        .flat_map(|r| &r.pins)
+        .filter(|p| p.restore_verified())
+        .count();
+    let restore_failures = results
+        .iter()
+        .flat_map(|r| &r.pins)
+        .filter(|p| p.restore_problem().is_some())
+        .count();
     let warmups: Vec<String> = results
         .iter()
         .map(|r| {
@@ -536,7 +607,10 @@ fn report(
         .iter()
         .map(|r| {
             let own: Vec<u64> = r.reads.iter().map(|x| micros(x.total)).collect();
-            let lane_wall = r.started.zip(r.ended).map(|(s, e)| micros(e - s));
+            let lane_wall = r
+                .started
+                .zip(r.ended)
+                .map(|(s, e)| micros(e.saturating_duration_since(s)));
             format!(
                 "{{\"worker\":{},\"reads\":{},\"wallUs\":{},\"sampleUs\":{},\"total\":{},\
                  \"cpuStart\":{}}}",
@@ -569,7 +643,9 @@ fn report(
         .iter()
         .map(|(cpu, e)| format!("\"{cpu}\":{}", json_string(e)))
         .collect();
-    let sampling: Duration = results.iter().map(|r| r.sampling).sum();
+    let sampling = results
+        .iter()
+        .fold(Duration::ZERO, |sum, r| sum.saturating_add(r.sampling));
     let texts: Vec<String> = reads.iter().map(|r| json_string(&r.text)).collect();
     let worker_array = if plan.workers > 1 {
         format!(
@@ -583,7 +659,8 @@ fn report(
     format!(
         "{{{config},\"applicable\":true,\"workers\":{},\"targets\":[{}],\"crops\":{crops},\
          \"reads\":{},\"errors\":[{}],\"loads\":[{}],\"pins\":[{}],\"pinsHeld\":{pins_held},\
-         \"pinCount\":{pin_count},\"warmups\":[{}],\"wallUs\":{},\"cropsPerSecond\":{},\
+         \"pinCount\":{pin_count},\"restoresVerified\":{restores_verified},\
+         \"restoreFailures\":{restore_failures},\"warmups\":[{}],\"wallUs\":{},\"cropsPerSecond\":{},\
          \"sampleUs\":{},\"total\":{},\"perWorker\":[{}],\
          \"cpu\":{{\"start\":{},\"end\":{},\"moved\":{},\"unknown\":{},\"startOnFast\":{},\
          \"poolAfterRead\":{}}},\
@@ -653,6 +730,143 @@ mod tests {
         let body = text.strip_prefix("OK: ").unwrap();
         let value: serde_json::Value = serde_json::from_str(body).unwrap();
         assert!(value["survey"]["cores"].is_array());
+    }
+
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::sync::mpsc;
+
+    use super::super::affinity::fake::FakeMasks;
+    use super::super::cores::Pin;
+
+    struct FakeReader {
+        panic_on_warmup: bool,
+        reads: usize,
+    }
+
+    impl CropReader for FakeReader {
+        fn read(&mut self, crop: &GrayImage) -> Result<String, String> {
+            self.reads += 1;
+            assert!(!(self.panic_on_warmup && self.reads == 1), "warm-up panic");
+            Ok(format!("{}", crop.width()))
+        }
+    }
+
+    fn lane(panic_on_warmup: bool) -> Lane<FakeReader> {
+        Lane {
+            reader: FakeReader {
+                panic_on_warmup,
+                reads: 0,
+            },
+            pool: Vec::new(),
+        }
+    }
+
+    fn crops(n: usize) -> Vec<GrayImage> {
+        (1..=n)
+            .map(|w| GrayImage::new(w, 2, vec![0; w * 2]).unwrap())
+            .collect()
+    }
+
+    fn all() -> Vec<u32> {
+        (0..8).collect()
+    }
+
+    fn plan_of(targets: Vec<Vec<u32>>, pin: Pin) -> Plan {
+        Plan {
+            threads: 1,
+            workers: targets.len(),
+            pin,
+            targets,
+        }
+    }
+
+    fn fake_ops() -> FakeMasks {
+        let mut ops = FakeMasks::new(&[]);
+        ops.default = Some(all());
+        ops
+    }
+
+    #[test]
+    fn a_worker_that_panics_while_pinning_does_not_stop_the_others() {
+        let (sender, receiver) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut ops = fake_ops();
+            ops.panic_on_cpus = Some(vec![7]);
+            let mut lanes = vec![lane(false), lane(false)];
+            let crops = crops(6);
+            let plan = plan_of(vec![vec![6], vec![7]], Pin::Own);
+            let results = run_lanes(&mut lanes, &plan, &crops, &[], &ops);
+            let reads: usize = results.iter().map(|r| r.reads.len()).sum();
+            let errors: Vec<String> = results.iter().flat_map(|r| r.errors.clone()).collect();
+            sender.send((reads, errors)).unwrap();
+        });
+        let (reads, errors) = receiver
+            .recv_timeout(Duration::from_secs(20))
+            .expect("run_lanes did not return: the start gate never opened");
+        assert_eq!(reads, 6);
+        assert_eq!(errors, vec!["worker 1: the worker panicked".to_owned()]);
+    }
+
+    #[test]
+    fn a_read_that_panics_on_the_pinned_caller_restores_its_mask() {
+        let ops = fake_ops();
+        let tid = affinity::current_tid();
+        let mut lanes = vec![lane(true)];
+        let crops = crops(3);
+        let plan = plan_of(vec![vec![6, 7]], Pin::Shared);
+        let unwound = catch_unwind(AssertUnwindSafe(|| {
+            run_lanes(&mut lanes, &plan, &crops, &[], &ops)
+        }));
+        assert!(unwound.is_err());
+        assert_eq!(ops.mask(tid), Some(all()));
+        assert!(ops.masks.lock().unwrap().contains_key(&tid));
+    }
+
+    #[test]
+    fn a_failed_restore_is_an_error_of_the_run() {
+        let mut ops = fake_ops();
+        ops.refuse_restore = true;
+        let mut lanes = vec![lane(false)];
+        let crops = crops(2);
+        let plan = plan_of(vec![vec![6]], Pin::Shared);
+        let results = run_lanes(&mut lanes, &plan, &crops, &[], &ops);
+        let errors = &results[0].errors;
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("restore failed"), "{errors:?}");
+        assert_eq!(results[0].reads.len(), 2);
+        assert!(!results[0].pins[0].restore_verified());
+    }
+
+    #[test]
+    fn a_pinned_run_restores_and_verifies_the_caller() {
+        let ops = fake_ops();
+        let mut lanes = vec![lane(false)];
+        let crops = crops(2);
+        let plan = plan_of(vec![vec![6]], Pin::Shared);
+        let results = run_lanes(&mut lanes, &plan, &crops, &[], &ops);
+        assert!(results[0].errors.is_empty(), "{:?}", results[0].errors);
+        assert!(results[0].pins[0].held());
+        assert!(results[0].pins[0].restore_verified());
+        assert_eq!(ops.mask(affinity::current_tid()), Some(all()));
+    }
+
+    #[test]
+    fn the_pool_is_awaited_until_every_thread_is_named() {
+        let mut scans = 0;
+        let found = wait_for_pool(2, Duration::from_millis(500), || {
+            scans += 1;
+            (0..scans.min(2))
+                .map(|i| format!("/proc/self/task/{i}"))
+                .collect()
+        });
+        assert_eq!(found.unwrap().len(), 2);
+        assert!(scans >= 2);
+        let short = wait_for_pool(2, Duration::from_millis(20), || vec!["a".to_owned()]);
+        assert_eq!(
+            short.unwrap_err(),
+            "found 1 of 2 tract pool threads after 20 ms"
+        );
+        assert_eq!(wait_for_pool(0, Duration::ZERO, Vec::new), Ok(Vec::new()));
     }
 
     #[test]

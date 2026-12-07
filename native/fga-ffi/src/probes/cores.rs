@@ -859,6 +859,8 @@ mod tests {
         assert!(d.unwrap_err().contains("has one core"));
         let f = plan(1, 2, Pin::Own, Some(&allowed), &fast(vec![7])).unwrap();
         assert!(f.unwrap_err().contains("has 1 cores for 2 workers"));
+        let one = plan(1, 1, Pin::Own, Some(&allowed), &fast(vec![6, 7])).unwrap();
+        assert!(one.unwrap_err().contains("has 2 cores for 1 workers"));
         let g = plan(1, 0, Pin::None, Some(&[0, 1]), &fast(vec![1])).unwrap();
         assert!(g.unwrap_err().contains("fewer than two"));
         let g = plan(1, 0, Pin::None, None, &fast(vec![1])).unwrap();
