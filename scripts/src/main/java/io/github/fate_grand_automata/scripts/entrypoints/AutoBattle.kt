@@ -17,6 +17,7 @@ import io.github.fate_grand_automata.scripts.modules.CaptureBattleTracker
 import io.github.fate_grand_automata.scripts.models.BondFrame
 import io.github.fate_grand_automata.scripts.models.BondSummary
 import io.github.fate_grand_automata.scripts.modules.CEDropsTracker
+import io.github.fate_grand_automata.scripts.modules.CommandCodeReward
 import io.github.fate_grand_automata.scripts.modules.ConnectionRetry
 import io.github.fate_grand_automata.scripts.modules.MaterialsTracker
 import io.github.fate_grand_automata.scripts.modules.MissionPopupClear
@@ -72,6 +73,7 @@ class AutoBattle @Inject constructor(
     private val turnLimitRetreat: TurnLimitRetreat,
     private val capture: CaptureBattleTracker? = null,
     private val missionPopupClear: MissionPopupClear = MissionPopupClear(api),
+    private val commandCodeReward: CommandCodeReward = CommandCodeReward(api),
 ) : EntryPoint(exitManager), IFgoAutomataApi by api {
     sealed class ExitReason(val cause: Exception? = null) {
         data object Abort : ExitReason()
@@ -170,6 +172,7 @@ class AutoBattle @Inject constructor(
     }
 
     private fun runLoop(selectedQuest: Boolean = false): Nothing {
+        commandCodeReward.clear()
         try {
             // Before the first tap: the score and NP level conditions need the OCR engine (issue #811).
             support.requireEngine()
@@ -254,8 +257,12 @@ class AutoBattle @Inject constructor(
     private fun loop(): Nothing {
         // a map of validators and associated actions
         // if the validator function evaluates to true, the associated action function is called
+        val retryAction: () -> Unit = { connectionRetry.retry() }
+        val commandCodeRewardAction: () -> Unit = { commandCodeReward.onReward() }
+        val ceRewardDetailsAction: () -> Unit = { ceRewardDetails() }
+        val keepsCommandCodeReward = setOf(retryAction, commandCodeRewardAction, ceRewardDetailsAction)
         val screens: Map<() -> Boolean, () -> Unit> = mapOf(
-            { connectionRetry.needsToRetry() } to { connectionRetry.retry() },
+            { connectionRetry.needsToRetry() } to retryAction,
             { battle.isIdle() } to {
                 storySkipPossible = false
                 isInBattle = true
@@ -279,7 +286,8 @@ class AutoBattle @Inject constructor(
             { needsToStorySkip() } to { skipStory() },
             { isFriendRequestScreen() } to { skipFriendRequestScreen() },
             { isBond10CEReward() } to { bond10CEReward() },
-            { isCeRewardDetails() } to { ceRewardDetails() },
+            { commandCodeReward.isRewardScreen() } to commandCodeRewardAction,
+            { isCeRewardDetails() } to ceRewardDetailsAction,
             { isDeathAnimation() } to { locations.battle.battleSafeMiddleOfScreenClick.click() },
             { isRankUp() } to { locations.middleOfScreenClick.click() },
             { isBetweenWaves() } to { locations.battle.battleSafeMiddleOfScreenClick.click() },
@@ -295,6 +303,7 @@ class AutoBattle @Inject constructor(
                     .firstOrNull()
             }
 
+            if (actor != null && actor !in keepsCommandCodeReward) commandCodeReward.clear()
             actor?.invoke()
 
             0.5.seconds.wait()
@@ -408,6 +417,10 @@ class AutoBattle @Inject constructor(
 
     private fun ceRewardDetails() {
         bonds.finishResult()
+        if (commandCodeReward.isDetailAfterReward()) {
+            locations.resultCeRewardCloseClick.click()
+            return
+        }
         if (prefs.stopOnCEGet) {
             // Count the current run
             state.nextRun()
