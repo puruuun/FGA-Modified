@@ -65,7 +65,6 @@ class Locations @Inject constructor(
     val withdrawAcceptClick = Location(485, 720).xFromCenter()
     val withdrawCloseClick = Location(-10, 1140).xFromCenter()
 
-    // Turn limit retreat (KR/JP): measured on 16:9 and wide, centre anchored on both.
     val turnLimitRetreatRegion = Region(380, 430, 340, 130).xFromCenter()
     val turnLimitRetreatClick = Location(547, 496).xFromCenter()
     val turnLimitRetreatOkRegion = Region(285, 640, 400, 160).xFromCenter()
@@ -107,7 +106,6 @@ class Locations @Inject constructor(
 
     val resultFriendRequestRegion = Region(600, 150, 100, 94).xFromCenter()
     val resultFriendRequestRejectClick = Location(-680, 1200).xFromCenter()
-    // Request is the reject button mirrored around the game area's centre.
     val resultFriendRequestSendClick = Location(680, 1200).xFromCenter()
     val resultMatRewardsRegion = Region(800, 1220, 280, 130).xFromCenter()
     val resultClick = Location(320, 1350).xFromCenter()

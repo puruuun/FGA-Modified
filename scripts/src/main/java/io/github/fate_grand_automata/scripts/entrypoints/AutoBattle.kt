@@ -37,16 +37,10 @@ import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/**
- * Checks if Support Selection menu is up (both standard 10-tab and compact 11-tab layouts).
- * Does not wrap in useSameSnapIn because AutoBattle.loop already holds a snapshot and
- * ScreenshotManager.useSameSnapIn is not re-entrant.
- */
 fun IFgoAutomataApi.isInSupport(): Boolean =
     locations.support.screenCheckRegion.exists(images[Images.SupportScreen], similarity = 0.85) ||
         locations.support.screenCheckRegion.exists(images[Images.SupportScreenCompact], similarity = 0.85)
 
-/** Shared with offline device QA; keeps the battle loop's default similarity and centered region. */
 fun IFgoAutomataApi.isRankUpScreen() = images[Images.RankUp] in locations.rankUpRegion
 
 fun IFgoAutomataApi.isInventoryFull() =
@@ -89,7 +83,7 @@ class AutoBattle @Inject constructor(
         data object SupportSelectionManual : ExitReason()
         data object SupportSelectionPreferredNotSet : ExitReason()
         data object SupportSkillDisplayFailed : ExitReason()
-        /** The OCR engine cannot read the preferred support conditions (issue #811); [reason] is the engine's own text. */
+        // #811
         class SupportEngineUnavailable(val reason: String) : ExitReason()
         data object QuestItemSettingFailed : ExitReason()
         class BondMax(val positions: List<Int>) : ExitReason()
@@ -132,10 +126,8 @@ class AutoBattle @Inject constructor(
 
     private var routeQuest = false
 
-    /** Weekly route already tapped a validated panel. Reuse AP handling and battle, but never choose a map quest blindly. */
     fun runSelectedQuest(): Nothing {
         routeQuest = true
-        // The weekly mission route never retreats.
         turnLimitRetreat.disabled = true
         isContinuing = false
         isInBattle = false
@@ -148,10 +140,6 @@ class AutoBattle @Inject constructor(
         }
     }
 
-    /**
-     * Runs after [Battle.performBattle] asked for a turn-limit retreat. Cleared `isInBattle` first so the
-     * death-animation and between-waves checks never tap the result window or the quest list.
-     */
     private fun retreatFromQuest() {
         isInBattle = false
         storySkipPossible = true
@@ -161,7 +149,6 @@ class AutoBattle @Inject constructor(
         turnLimitRetreat.checkStreak()
     }
 
-    /** A party wipe: withdraw, then reset the run like a turn-limit retreat (no run is counted). */
     private fun wipeWithdraw() {
         if (!withdraw.withdraw()) return
         isInBattle = false
@@ -174,7 +161,7 @@ class AutoBattle @Inject constructor(
     private fun runLoop(selectedQuest: Boolean = false): Nothing {
         commandCodeReward.clear()
         try {
-            // Before the first tap: the score and NP level conditions need the OCR engine (issue #811).
+            // #811
             support.requireEngine()
             capture?.start()
             if (selectedQuest) { battle.resetState(); capture?.beginBattle(); afterSelectingQuest() }
@@ -188,7 +175,6 @@ class AutoBattle @Inject constructor(
         }
     }
 
-    /** Once per script, not once per route quest: trackers contain cumulative resource use. */
     fun finishRun(updateRunLimit: Boolean = true) {
         refill.autoDecrement()
         matTracker.autoDecrement()
@@ -326,8 +312,7 @@ class AutoBattle @Inject constructor(
 
         battle.resetState()
 
-        // After the finished run is counted and its normal end (run limit, stop after this run) is decided, before
-        // the quest tap, which can open the AP refill: a run whose engine was lost spends nothing more (issue #811).
+        // #811
         support.requireEngine()
 
         capture?.beginBattle()
@@ -387,7 +372,6 @@ class AutoBattle @Inject constructor(
                 messages.notify(ScriptNotify.BondLevelUp)
             }
         }
-        // Advance one screen so a following level-up popup cannot be skipped.
         result()
     }
 
@@ -492,8 +476,7 @@ class AutoBattle @Inject constructor(
         // Pressing Continue option after completing a quest, resetting the state as would occur in "Menu" function
         battle.resetState()
 
-        // After the finished run is counted and its normal end is decided, before the mission popup taps and
-        // Continue, which can open the AP refill: a run whose engine was lost spends nothing more (issue #811).
+        // #811
         support.requireEngine()
 
         capture?.beginBattle()
@@ -542,7 +525,6 @@ class AutoBattle @Inject constructor(
 
         locations.resultFriendRequestSendClick.click()
         1.seconds.wait()
-        // Capture again after the tap and wait; never reuse the loop's detection frame.
         val fallbackReject = useSameSnapIn { isFriendRequestScreen() }
         if (fallbackReject) locations.resultFriendRequestRejectClick.click()
         messages.log(ScriptLog.FriendRequest(sent = true, fallbackReject = fallbackReject))
@@ -584,11 +566,9 @@ class AutoBattle @Inject constructor(
         }
     }
 
-    /** Launches after support selection; starting directly on the party screen is unsupported. */
     private fun party() {
         canScreenshotBondCE = false
         startQuest()
-        // Let the transition settle before checking battle screens again.
         5.seconds.wait()
     }
 
@@ -627,13 +607,6 @@ class AutoBattle @Inject constructor(
 
     private fun isRankUp() = isRankUpScreen()
 
-    /**
-     * Starts the quest after the support has already been selected. The following features are done optionally:
-     * 1. The configured party is selected if it is set in the selected AutoSkill config
-     * Teapot/Storm Pod settings are confirmed after party selection and before Quest Start.
-     * 2. A boost item is selected if [IPreferences.boostItemSelectionMode] is set (needed in some events)
-     * 3. The story is skipped if [IPreferences.storySkip] is activated
-     */
     private fun startQuest() {
         questLaunch.start()
 
