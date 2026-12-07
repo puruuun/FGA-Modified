@@ -6,7 +6,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.serialization.json.*
 
-/** One support servant slot of a friend. Append values are skill levels, null while locked. */
 @Serializable
 data class FriendSlot(
     val deckId: Long,
@@ -19,17 +18,14 @@ data class FriendSlot(
     val ceId: Long = 0,
     val ceLimitCount: Int = 0,
     val ceLv: Int = 0,
-    /** The second CE of a Grand Duel support, null when the slot has only one. */
     val ce2Id: Long? = null,
     val ce2LimitCount: Int? = null,
     val ce2Lv: Int? = null,
     val updatedAt: Long = 0,
     val grand: Boolean = false,
 ) {
-    /** True if either CE of the slot has this id. */
     fun hasCe(id: Long) = ceId == id || ce2Id == id
 
-    /** True if either CE is present and at the given limit count. */
     fun hasCeAtLimit(limit: Int) = (ceId != 0L && ceLimitCount == limit) || (ce2Id != null && ce2LimitCount == limit)
 }
 
@@ -39,7 +35,6 @@ data class FriendCe(val id: Long = 0, val limitCount: Int = 0, val lv: Int = 0)
 @Serializable
 enum class FriendBondEffect { NpCharge, Base, None }
 
-/** Grand seats are independent of the normal and event support decks. */
 @Serializable
 data class FriendGrandSlot(
     val seat: Int,
@@ -53,7 +48,6 @@ data class FriendGrandSlot(
     val bondCeId: Long? = null,
     val bondEffect: FriendBondEffect = FriendBondEffect.None,
 ) {
-    /** Shared display fields, with the bond CE kept out of the equipment filter. */
     fun supportSlot() = FriendSlot(
         deckId = 0, classId = seat, svtId = svtId, lv = lv, np = np, skills = skills, appends = appends,
         ceId = ce1.id, ceLimitCount = ce1.limitCount, ceLv = ce1.lv,
@@ -77,15 +71,10 @@ data class Friend(
     fun isEvent(slot: FriendSlot) = slot.deckId in eventDeckIds && slot.deckId !in mainDeckIds
 }
 
-/**
- * The friends of one account, from the owner's own friend list. Never holds profile messages.
- * Times are Unix seconds; [updatedAt] is the server time of the last friend/top response.
- */
 @Serializable
 data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend> = emptyMap()) {
     fun toJson(): String = Json.encodeToString(this)
 
-    /** Same bytes as [toJson], written without building the whole text (issue #258). */
     @OptIn(ExperimentalSerializationApi::class)
     fun writeTo(out: OutputStream) = Json.encodeToStream(this, out)
 
@@ -93,7 +82,6 @@ data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend
         @OptIn(ExperimentalSerializationApi::class)
         fun fromStream(input: InputStream): FriendRoster = Json.decodeFromStream(input)
 
-        /** True when [body] carries a friend (type 1) support entry that [mergeFollowers] could apply. */
         fun hasFollowerInfo(body: JsonObject): Boolean {
             val followers = ((body["cache"] as? JsonObject)?.get("updated") as? JsonObject)?.get("userFollower") as? JsonArray
                 ?: return false
@@ -108,13 +96,8 @@ data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend
 
         fun fromJson(value: String): FriendRoster = Json.decodeFromString(value)
 
-        /** Append slot 1..5 of a passive skill id; class attack-up skills are all slot 3. */
         fun appendSlot(skillId: Long): Int = APPEND_SLOTS[skillId] ?: 3
 
-        /**
-         * Applies one game response. Anything unreadable leaves [previous] as it is, because a roster must
-         * never be half replaced. Support lists only update a roster that friend/top already created.
-         */
         fun update(previous: FriendRoster?, path: String, body: JsonObject, now: Long, allowNew: Boolean = true): FriendRoster? = runCatching {
             when (path) {
                 "friend/top" -> fromFriendTop(body, now) ?: previous
@@ -123,15 +106,13 @@ data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend
             }
         }.getOrDefault(previous)
 
-        /** Replaces the whole roster; friend requests (tblFriend status 1 or 2) are not friends. Null if unreadable. */
         fun fromFriendTop(body: JsonObject, now: Long = 0): FriendRoster? {
             val cache = body["cache"] as? JsonObject ?: return null
             val rows = (cache["updated"] as? JsonObject)?.get("otherUserGame") as? JsonArray ?: return null
             val requests = ((cache["replaced"] as? JsonObject)?.get("tblFriend") as? JsonArray).orEmpty()
                 .mapNotNull { it as? JsonObject }
                 .filter { it.long("status") in setOf(1L, 2L) }
-                .mapNotNull { it.string("friendId") }.toSet()
-            // A non-empty list without a single readable user is a broken response, not an empty friend list.
+                .flatMap { listOfNotNull(it.string("userId"), it.string("friendId")) }.toSet() // #907
             if (rows.isNotEmpty() && rows.none { ((it as? JsonObject)?.string("userId")) != null }) return null
             val friends = rows.mapNotNull { it as? JsonObject }.mapNotNull { row ->
                 val id = row.string("userId") ?: return@mapNotNull null
@@ -152,10 +133,6 @@ data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend
             return FriendRoster(cache.long("serverTime") ?: now, friends)
         }
 
-        /**
-         * Updates or adds the friends (type 1) found in quest support lists. Others are ignored. A followerInfo is a
-         * user with the friend's complete decks, so the stored slots of the decks it lists are replaced.
-         */
         fun mergeFollowers(roster: FriendRoster, body: JsonObject, allowNew: Boolean = true): FriendRoster {
             val cache = body["cache"] as? JsonObject ?: return roster
             val followers = (cache["updated"] as? JsonObject)?.get("userFollower") as? JsonArray ?: return roster
@@ -170,7 +147,6 @@ data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend
                 var friend = friends[id] ?: Friend(userId = id)
                 info.string("userName")?.let { friend = friend.copy(name = it) }
                 info.long("userLv")?.let { friend = friend.copy(lv = it.toInt()) }
-                // Support lists carry no friend code: the one friend/top gave stays.
                 info.string("friendCode")?.takeIf { it.isNotBlank() }?.let { friend = friend.copy(friendCode = it) }
                 if ("userSvtGrandHash" in info) friend = friend.copy(
                     grandSlots = info.slotObjects("userSvtGrandHash").mapNotNull(::grandSlot).distinctBy { it.seat },
@@ -182,7 +158,6 @@ data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend
                 if (mainIds.isNotEmpty()) friend = friend.copy(mainDeckIds = mainIds)
                 if (eventIds.isNotEmpty()) friend = friend.copy(eventDeckIds = eventIds)
                 var slots = friend.slots
-                // Empty deck lists are not a statement about that deck type: keep what is stored.
                 for ((objects, listed) in listOf(mainObjects to mainIds, eventObjects to eventIds)) {
                     if (objects.isEmpty()) continue
                     val replaced = listed.toSet() + objects.mapNotNull { it.long("supportDeckId") }
@@ -197,7 +172,6 @@ data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend
             return roster.copy(friends = friends)
         }
 
-        /** The message field is never read. Empty slots (svtId 0) are dropped. */
         internal fun slot(row: JsonObject): FriendSlot? {
             val svtId = row.long("svtId") ?: return null
             if (svtId == 0L) return null
@@ -247,10 +221,6 @@ data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend
             )
         }
 
-        /**
-         * The second CE of a legacy support slot, shaped like equipTarget1. The field name "equipTarget2" is a guess:
-         * it has not been seen in a real friend list yet, so fix it here once a capture shows the real one.
-         */
         private fun secondCe(row: JsonObject): JsonObject? =
             (row["equipTarget2"] as? JsonObject)?.takeIf { (it.long("svtId") ?: 0L) != 0L }
 
