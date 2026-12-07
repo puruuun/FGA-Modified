@@ -1,12 +1,3 @@
-"""Run the on-device reader fixtures on a BlueStacks (or other) instance.
-
-Development aid. The authoritative check is `tools/device-qa/run.py`.
-
-Usage:
-    py -3 tools/device-qa/run.py [--build] [--native] [--native-ort] [--native-threads] [--native-crypto] [--ocr-model PATH] [--ocr-model-kr PATH] [--serial 127.0.0.1:5555] [--suite support] [--cases FILE]
-
-Python only moves files and calls adb/gradle. Reader logic stays in the app's androidTest code.
-"""
 
 import argparse
 import datetime
@@ -25,7 +16,6 @@ RUNNER_CLASS = "io.github.fate_grand_automata.qa.SupportDeviceTestRunner"
 SAFE_DEVICE_PATH = re.compile(r"^[A-Za-z0-9._/-]+$")
 MAX_REPORT_BYTES = 256 * 1024
 DEFAULT_SERIAL = "127.0.0.1:5555"
-# Legacy device-side case file used until docs/reference-images/cases/<suite>.json exists (0002 stage 2).
 LEGACY_DEVICE_CASES = {"support": f"{DEVICE_ROOT}/cases-final.json"}
 KNOWN_SUITES = {"support", "bond", "questItems", "noblePhantasm", "fpSell", "skillLevel", "weeklyRoute", "rankUp", "commandCode", "supportLayout", "skillLevelPanel", "ceEnhance", "hakunoShuffle", "cardSwap", "npType", "npSqueeze", "giftBox", "nativeProbe", "ocrProbe"}
 APK_GLOBS = {
@@ -35,7 +25,6 @@ APK_GLOBS = {
 
 
 def find_adb() -> str:
-    """Use exactly one adb for the whole run. Mixing versions makes them kill each other's server."""
     candidates = []
     sdk = os.environ.get("ANDROID_HOME") or os.path.join(os.environ.get("LOCALAPPDATA", ""), "Android", "Sdk")
     candidates.append(os.path.join(sdk, "platform-tools", "adb.exe"))
@@ -53,8 +42,7 @@ def run(cmd, **kwargs) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", **kwargs)
 
 
-# Issue #703: while the PC is busy an adb client sometimes times out before it reaches the adb server,
-# although the server process is alive. These messages mean the call never reached the server.
+# #703
 SERVER_UNREACHABLE = (
     "cannot connect to daemon",
     "daemon not running",
@@ -62,9 +50,7 @@ SERVER_UNREACHABLE = (
     "failed to start daemon",
     "could not read ok from ADB Server",
 )
-# Pauses between the attempts: 4 attempts in all.
 RETRY_PAUSES = (5, 15, 30)
-# Tests replace it, so they do not sleep.
 sleep = time.sleep
 
 
@@ -73,15 +59,6 @@ def server_unreachable(output: str) -> bool:
 
 
 def adb(adb_path: str, serial: str, *args: str, retry: bool = False) -> str:
-    """Run one adb call; exit with its output when it fails.
-
-    retry=True repeats a call whose output says the adb server could not be reached. Only calls that
-    are harmless to run twice may ask for it (push, shell mkdir, version, install -r): a call that
-    may have started something on the device, such as `am instrument`, must not be repeated, because
-    the client losing the server does not tell whether the device already ran it. No other failure is
-    retried, and no adb server command (start-server, kill-server, reconnect, connect) is ever issued:
-    the agents share one server.
-    """
     pauses = RETRY_PAUSES if retry else ()
     attempt = 0
     while True:
@@ -98,7 +75,6 @@ def adb(adb_path: str, serial: str, *args: str, retry: bool = False) -> str:
 
 
 def missing_summaries(out_dir: Path, suites: list[str]) -> list[str]:
-    """Suites without a summary file: they did not run, which must never look like a pass."""
     return [s for s in suites if not (out_dir / f"summary-{s}.md").is_file()]
 
 
@@ -113,28 +89,24 @@ def gradle_command(native: bool, native_ort: bool = False, native_threads: bool 
     gradlew = REPO / ("gradlew.bat" if os.name == "nt" else "gradlew")
     cmd = [str(gradlew), "-PfgaDeviceTests=true", ":app:assembleDeviceTest", ":app:assembleDeviceTestAndroidTest", "--console=plain"]
     if native:
-        # Without it the APK has no libfga_ffi.so and every nativeProbe case reports itself skipped.
         cmd.insert(1, "-Pfga.native=true")
     if native_ort:
-        # Issue #535: without it the ONNX Runtime cases of ocrProbe report themselves skipped.
+        # #535
         cmd.insert(2, "-Pfga.native.ort=true")
     if native_threads:
-        # Issue #549: without it the tract-threads cases of ocrProbe report themselves skipped.
+        # #549
         cmd.insert(2, "-Pfga.native.threads=true")
     if native_crypto:
-        # Design 0026 PR D: without it the ringProbe and rustlsProbe cases of nativeProbe report themselves skipped.
         cmd.insert(2, "-Pfga.native.crypto=true")
     if ocr_model is not None:
         if not native:
             sys.exit("--ocr-model needs --native: only a native build packages the model")
-        # Issue #568: a native build packages the pinned OCR model; without a local copy Gradle
-        # downloads it. Gradle checks either against the pinned size and SHA-256.
+        # #568
         cmd.insert(2, f"-Pfga.ocr.model={Path(ocr_model).resolve()}")
     if ocr_model_kr is not None:
         if not native:
             sys.exit("--ocr-model-kr needs --native: only a native build packages the model")
-        # Issue #795: the Korean recogniser of the KR weekly route, packaged beside the first model and
-        # checked the same way against native/ocr-model/korean-model.properties.
+        # #795
         cmd.insert(2, f"-Pfga.ocr.model.kr={Path(ocr_model_kr).resolve()}")
     return cmd
 
@@ -153,7 +125,6 @@ def find_apk(kind: str) -> Path:
 
 
 def test_package(apk: Path) -> str:
-    """The instrumentation package comes from the built APK, never from a hardcoded string."""
     build_tools = Path(os.environ.get("ANDROID_HOME", os.path.join(os.environ.get("LOCALAPPDATA", ""), "Android", "Sdk"))) / "build-tools"
     aapt = sorted(build_tools.glob("*/aapt.exe"))
     if not aapt:
@@ -179,7 +150,6 @@ def device_path_for(repo_relative: str) -> str:
 
 
 def push_local_fixtures(adb_path: str, serial: str, original: dict, local_dir: Path) -> None:
-    """Push device-only fixture files (paths already absolute on the device in the original case file) from a local folder, never committed."""
     prefix = f"{DEVICE_ROOT}/"
     paths = []
     for case in original.get("cases", []):
@@ -205,10 +175,6 @@ def push_local_fixtures(adb_path: str, serial: str, original: dict, local_dir: P
 
 
 def stage_repo_cases(adb_path: str, serial: str, case_file: Path, local_fixtures: Path | None = None) -> tuple[str, list[str]]:
-    """Push a repo-side case file and the images it references; return the rewritten device path and skipped case names.
-
-    Cases marked "skip" in the case file are left out of the run and reported as skipped.
-    """
     data = load_cases(case_file)
     skipped = [c["name"] for c in data.get("cases", []) if "skip" in c]
     staged = json.loads(json.dumps(data))
@@ -256,10 +222,6 @@ def instrument(adb_path: str, serial: str, package: str, device_case: str) -> di
 
 
 def required_skip(result: dict, require_native: bool, require_ort: bool, require_threads: bool = False, require_crypto: bool = False) -> bool:
-    """A skipped native case that the flags asked to run. An ONNX Runtime case says so with
-    "requires": "ort"; it may be skipped under --native alone, never under --native-ort. A tract
-    thread case says "requires": "tract-threads" and may not be skipped under --native-threads,
-    a crypto probe "requires": "crypto-probes" and may not be skipped under --native-crypto."""
     actual = result.get("actual") or {}
     if "skipped" not in actual:
         return False
@@ -276,9 +238,6 @@ def write_summary(report: dict, out_dir: Path, suite: str, serial: str, adb_vers
     results = report.get("results", [])
     failed = [r for r in results if not r.get("passed")]
     native_skipped = [r for r in results if r.get("passed") and "skipped" in (r.get("actual") or {})]
-    # With --native a skipped probe means the library was not packaged, so the run proved nothing;
-    # with --native-ort the same holds for the ONNX Runtime cases, with --native-threads for the
-    # tract thread cases, with --native-crypto for the crypto probes.
     native_missing = any(required_skip(r, require_native, require_ort, require_threads, require_crypto) for r in native_skipped)
     lines = [
         f"# 기기 판독 검증 결과 ({suite})",
@@ -318,7 +277,7 @@ def write_summary(report: dict, out_dir: Path, suite: str, serial: str, adb_vers
         for stage in ((result.get("actual") or {}).get("engineCase") or {}).get("memory") or []
     ]
     if memory_rows:
-        # Issue #795: the Korean recogniser's load policy on the device; reported only, never a failure.
+        # #795
         lines += ["## 엔진 메모리 (주간 KR, 한국어 인식기 불러오기 정책)", "",
                   "| 케이스 | 단계 | PSS 전체 KB | 네이티브 PSS KB | 네이티브 힙 사용 KB |", "|---|---|---:|---:|---:|"]
         for name, stage in memory_rows:
@@ -358,7 +317,6 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     for apk in (app_apk, test_apk):
-        # File-backed install avoids a stalled streamed-install pipe on BlueStacks TCP transports.
         adb(adb_path, args.serial, "install", "--no-streaming", "-r", "-t", str(apk), retry=True)
 
     suites = [s.strip() for s in args.suite.split(",") if s.strip()]
@@ -384,7 +342,6 @@ def main() -> int:
         return ok
 
     overall, not_run = run_suites(suites, run_suite, out_dir)
-    # summary.md joins every suite summary that exists so one file shows the whole run.
     ran = [s for s in suites if s not in not_run]
     (out_dir / "summary.md").write_text("".join((out_dir / f"summary-{s}.md").read_text(encoding="utf-8") for s in ran), encoding="utf-8")
     if not_run:
@@ -393,8 +350,6 @@ def main() -> int:
 
 
 def run_suites(suites: list[str], run_suite, out_dir: Path) -> tuple[bool, list[str]]:
-    """Run every requested suite; a suite that stops with an error does not hide the ones after it,
-    and a suite without a summary is reported as not run."""
     overall = True
     for suite in suites:
         try:
