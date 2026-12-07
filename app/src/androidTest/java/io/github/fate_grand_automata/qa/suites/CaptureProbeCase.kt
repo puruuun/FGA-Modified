@@ -9,6 +9,7 @@ import io.github.fate_grand_automata.qa.NativeProbe
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
 import io.github.fate_grand_automata.scripts.capture.ParsedResponse
+import io.github.fate_grand_automata.scripts.capture.ParsedResponseJson
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -35,7 +36,8 @@ internal fun runCaptureProbeCase(test: String): JSONObject {
 }
 
 private const val CAPTURE_TAG = "FgaCaptureProbe"
-private const val ROUNDS = 3
+private const val ROUNDS = 5
+private const val BATTLE_ROWS = 60
 
 private class Body(val name: String, val path: String, val json: String, val encoding: String?) {
     val target = "https://${CaptureNames.GAME_HOST}/$path"
@@ -77,6 +79,29 @@ private fun friendTop(friends: Int) = """{"response":[{"nid":"friend","resCode":
     """]},"updated":{"otherUserGame":[""" + (1..friends).joinToString(",") { follower(80000 + it) } +
     """],"userGame":[{"userId":"7001","name":"Probe"}]},"serverTime":1800000050}}"""
 
+private fun battleResult(rows: Int) = """{"response":[{"nid":"battle_result","resCode":"00","success":{"battleResult":1,"phaseClearQp":1500,""" +
+    """"firstClearRewardQp":0,"resultDropInfos":[""" +
+    (1..rows).joinToString(",") {
+        """{"type":1,"objectId":${6500 + it},"num":${1 + it % 3},"limitCount":0,"lv":0,"rarity":0,"isRare":false,"originalNum":1}"""
+    } +
+    """],"oldUserGame":[{"userId":"7001","name":"Probe","lv":150,"exp":1000000,"qp":1000,"actMax":140,"actRecoverAt":1800000000}],""" +
+    """"oldUserSvtCollection":[""" +
+    (1..6).joinToString(",") { """{"userId":"7001","svtId":${100100 + it},"friendship":${1000 * it},"friendshipRank":5,"status":1}""" } +
+    """],"oldUserSvt":[""" +
+    (1..6).joinToString(",") { """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it},"lv":90,"exp":${it * 37},"limitCount":4}""" } +
+    """],"myDeck":{"svts":[""" +
+    (1..6).joinToString(",") {
+        """{"id":$it,"userSvtId":${5000 + it},"userSvtEquipIds":[${9000 + it}],"isFollowerSvt":false,"npcFollowerSvtId":0}"""
+    } +
+    """]}}}],"cache":{"updated":{"userItem":[""" +
+    (1..rows).joinToString(",") { """{"userId":"7001","itemId":${6500 + it},"num":${it * 3}}""" } +
+    """],"userSvt":[""" +
+    (1..6).joinToString(",") {
+        """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it},"lv":90,"exp":${it * 41},"limitCount":4,"hp":${10000 + it},"atk":${9000 + it}}"""
+    } +
+    """],"userQuest":[{"userId":"7001","questId":94000001,"questPhase":1,"clearNum":10,"challengeNum":10,"isEternalOpen":false,"keyCountRemain":0}],""" +
+    """"userGame":[{"userId":"7001","name":"Probe","lv":150,"exp":1000100,"qp":2500,"actMax":140,"actRecoverAt":1800000300}]},"serverTime":1800000000}}"""
+
 private fun same(rust: ParsedResponse?, kotlin: ParsedResponse?): Boolean = rust == kotlin
 
 private fun matchesKotlin(rust: RustCaptureParser): JSONObject {
@@ -104,31 +129,45 @@ private fun matchesKotlin(rust: RustCaptureParser): JSONObject {
     return JSONObject().put("bodies", results)
 }
 
+private fun <T> timed(block: () -> T): Pair<T, List<Double>> {
+    var last = block()
+    val millis = (1..ROUNDS).map { _ ->
+        val started = SystemClock.elapsedRealtimeNanos()
+        last = block()
+        (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
+    }
+    return last to millis
+}
+
+private fun median(millis: List<Double>): Double = millis.sorted()[millis.size / 2]
+
 private fun timing(rust: RustCaptureParser): JSONObject {
     val kotlin = KotlinCaptureParser()
     val bodies = listOf(
         Body("login-top-5mb", "login/top", login(26_500), "deflate"),
         Body("friend-top-13mb", "friend/top", friendTop(6_000), "deflate"),
+        Body("battle-result-typical", "battle/result", battleResult(BATTLE_ROWS), "deflate"),
     )
     val results = JSONArray()
     for (body in bodies) {
         val decoded = body.json.toByteArray(Charsets.UTF_8).size
-        var lastRust: ParsedResponse? = null
-        var lastKotlin: ParsedResponse? = null
-        val rustMs = (1..ROUNDS).map { _ ->
-            val started = SystemClock.elapsedRealtimeNanos()
-            lastRust = rust.parse(body.target, body.payload, body.encoding)
-            (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
-        }
-        val kotlinMs = (1..ROUNDS).map { _ ->
-            val started = SystemClock.elapsedRealtimeNanos()
-            lastKotlin = kotlin.parse(body.target, body.payload, body.encoding)
-            (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
-        }
+        val path = CaptureNames.path(body.target)
+        val (reply, callMs) = timed { RustCaptureNative.parse(path, body.payload, body.encoding) }
+        checkNotNull(reply) { "${body.name}: the capture engine gave no reply" }
+        val (fromBytes, decodeMs) = timed { ParsedResponseJson.decode(reply) }
+        val (fromString, decodeStringMs) = timed { ParsedResponseJson.decode(String(reply, Charsets.UTF_8)) }
+        val (lastRust, rustMs) = timed { rust.parse(body.target, body.payload, body.encoding) }
+        val (lastKotlin, kotlinMs) = timed { kotlin.parse(body.target, body.payload, body.encoding) }
         check(lastRust != null && same(lastRust, lastKotlin)) { "${body.name}: Rust and Kotlin differ" }
+        check(same(fromBytes, lastKotlin) && same(fromString, lastKotlin)) { "${body.name}: the decoded reply differs" }
         results.put(
             JSONObject().put("body", body.name).put("decodedBytes", decoded).put("payloadBytes", body.payload.size)
-                .put("rustMs", JSONArray(rustMs)).put("kotlinMs", JSONArray(kotlinMs)),
+                .put("replyBytes", reply.size)
+                .put("rustCallMs", JSONArray(callMs)).put("rustCallMedianMs", median(callMs))
+                .put("replyDecodeMs", JSONArray(decodeMs)).put("replyDecodeMedianMs", median(decodeMs))
+                .put("replyDecodeStringMs", JSONArray(decodeStringMs)).put("replyDecodeStringMedianMs", median(decodeStringMs))
+                .put("rustMs", JSONArray(rustMs)).put("rustMedianMs", median(rustMs))
+                .put("kotlinMs", JSONArray(kotlinMs)).put("kotlinMedianMs", median(kotlinMs)),
         )
     }
     return JSONObject().put("bodies", results)
