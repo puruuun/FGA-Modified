@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
@@ -41,6 +43,7 @@ import io.github.fate_grand_automata.ui.dialog.ImageDelete
 import io.github.fate_grand_automata.ui.prefs.DeleteActionTag
 import io.github.fate_grand_automata.ui.prefs.DeleteCloseTag
 import io.github.fate_grand_automata.ui.prefs.DeleteProgressTag
+import io.github.fate_grand_automata.ui.prefs.ResetTicksTag
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.util.SupportImageExtractor
 import org.junit.Assert.assertEquals
@@ -481,6 +484,72 @@ class SupportPickerChipsTest {
         assertTrue(servants.toString(), "Arcueid" in servants)
         assertTrue(ces.toString(), "Black Grail.png" in ces)
         assertTrue("My own folder" !in servants)
+    }
+
+    // #933
+    @Test
+    fun `reset clears every tick and OK stores the empty set`() {
+        val pref = prefsCore("chips933_clear").forBattleConfig("t").support.preferredServants
+        pref.set(setOf("Alpha", "Beta"))
+        open(Store(listOf("Alpha", "Beta", "Gamma")), pref)
+        chip("Gamma").performClick()
+        compose.onNodeWithTag(ResetTicksTag).assertIsEnabled().performClick()
+        chip("Alpha").assertIsOff()
+        chip("Beta").assertIsOff()
+        chip("Gamma").assertIsOff()
+        assertEquals(setOf("Alpha", "Beta"), pref.get())
+        compose.onNodeWithText("OK").performClick()
+        assertEquals(emptySet<String>(), pref.get())
+    }
+
+    @Test
+    fun `reset then cancel keeps the stored selection`() {
+        val pref = prefsCore("chips933_cancel").forBattleConfig("t").support.preferredServants
+        pref.set(setOf("Alpha", "Beta"))
+        open(Store(listOf("Alpha", "Beta")), pref)
+        compose.onNodeWithTag(ResetTicksTag).performClick()
+        chip("Alpha").assertIsOff()
+        compose.onNodeWithText("CANCEL").performClick()
+        assertEquals(setOf("Alpha", "Beta"), pref.get())
+        compose.onNodeWithText("OK").assertDoesNotExist()
+    }
+
+    @Test
+    fun `reset is disabled with nothing ticked and enabled again after a tick`() {
+        val pref = prefsCore("chips933_disabled").forBattleConfig("t").support.preferredServants
+        open(Store(listOf("Alpha", "Beta")), pref)
+        compose.onNodeWithTag(ResetTicksTag).assertIsNotEnabled()
+        chip("Beta").performClick()
+        compose.onNodeWithTag(ResetTicksTag).assertIsEnabled()
+        compose.onNodeWithTag(ResetTicksTag).performClick()
+        compose.onNodeWithTag(ResetTicksTag).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `reset is not shown in delete mode and comes back after leaving it`() {
+        val pref = prefsCore("chips933_delete").forBattleConfig("t").support.preferredServants
+        pref.set(setOf("Alpha"))
+        open(Store(listOf("Alpha", "Beta")), pref)
+        compose.onAllNodesWithTag(ResetTicksTag).assertCountEquals(1)
+        longPress("Beta")
+        compose.onNodeWithText("1 selected").assertExists()
+        compose.onAllNodesWithTag(ResetTicksTag).assertCountEquals(0)
+        compose.onNodeWithTag(DeleteCloseTag).performClick()
+        compose.onAllNodesWithTag(ResetTicksTag).assertCountEquals(1)
+        chip("Alpha").assertIsOn()
+    }
+
+    @Test
+    fun `a picker without faces shows reset and clears its ticks`() {
+        val pref = prefsCore("chips933_noface").forBattleConfig("t").support.preferredNoblePhantasms
+        pref.set(setOf("One"))
+        compose.setContent { FGATheme { pref.SupportSelectPreference("NPs", mapOf("One" to "One", "Two" to "Two")) } }
+        compose.onNodeWithText("NPs").performClick()
+        chip("One").assertIsOn()
+        compose.onNodeWithTag(ResetTicksTag).assertIsEnabled().performClick()
+        chip("One").assertIsOff()
+        compose.onNodeWithText("OK").performClick()
+        assertEquals(emptySet<String>(), pref.get())
     }
 
     private fun Modifier_tag(tag: String) = androidx.compose.ui.Modifier.testTag(tag)
