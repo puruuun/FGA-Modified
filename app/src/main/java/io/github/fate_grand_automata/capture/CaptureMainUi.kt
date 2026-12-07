@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.ui.PlayerNameText
 import android.app.Activity
 import android.os.Build
 import android.widget.Toast
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -159,8 +161,7 @@ fun rememberCaptureMain(
     )
 }
 
-// Owner decision (#613): the collecting state is yellow, as on the widget tile (widget_log_tile_on.xml), in both themes.
-// The dark text on this yellow stays above 4.5:1 whatever the theme.
+// #613
 val captureStopBackground = Color(0xFFFFD54F)
 val captureStopForeground = Color(0xFF1B1B1B)
 
@@ -178,7 +179,6 @@ fun CaptureMainButton(running: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Natural measurement wraps the tracker above the service button, also with large fonts. */
 @Composable
 fun CaptureServiceButtons(
     state: CaptureMainState,
@@ -215,7 +215,8 @@ fun CaptureProfileCard(summary: AccountSummary, now: Long, server: String = "KR"
     Card(onClick = onClick, modifier = Modifier.width(264.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(summary.masterName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium)
+                PlayerNameText(summary.masterName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium,
+                    background = CardDefaults.cardColors().containerColor)
                 Text(server, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
             }
             Text("AP ${summary.ap.grouped()} / ${summary.apMax.grouped()}")

@@ -1328,6 +1328,7 @@
     <string name="widget_settings">위젯 설정</string>
     <string name="widget_settings_summary">홈 화면 위젯의 테마와 배경 투명도를 정합니다.</string>
     <string name="widget_settings_theme">테마</string>
+    <string name="widget_settings_theme_system">시스템 테마 따르기</string>
     <string name="widget_settings_theme_dark">어두운 테마</string>
     <string name="widget_settings_theme_light">밝은 테마</string>
     <string name="widget_settings_transparency">배경 투명도</string>

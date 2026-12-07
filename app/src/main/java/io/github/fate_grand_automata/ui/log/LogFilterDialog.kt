@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.log
 
+import io.github.fate_grand_automata.ui.PlayerNameText
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -90,7 +91,6 @@ internal fun LogFilterDialog(
         draftTime = d.time; draftResources = d.resources; draftProfile = d.profile; draftSource = d.source
         draftStart = d.start; draftEnd = d.end; query = ""
     }
-    // The view is not a filter: Reset leaves it alone and atDefaults ignores it.
     val apply = { onViewApply(draftDayView); onApply(draftTime, activeResources, draftStart, draftEnd, draftRetention, activeProfile, draftSource) }
     val screen = LocalConfiguration.current
     AlertDialog(onDismissRequest = onDismiss,
@@ -124,7 +124,8 @@ internal fun LogFilterDialog(
                     profiles.forEach { (id, name) ->
                         FilterChip(selected = activeProfile == id, onClick = { draftProfile = id },
                             modifier = Modifier.testTag("log-filter-profile:$id"),
-                            label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                            label = { PlayerNameText(name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                background = if (activeProfile == id) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) })
                     }
                     if (hasNoProfile) FilterChip(selected = activeProfile == NO_LOG_PROFILE, onClick = { draftProfile = NO_LOG_PROFILE },
                         modifier = Modifier.testTag("log-filter-profile:none"),
@@ -185,7 +186,6 @@ internal fun LogFilterDialog(
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } })
     if (picker) {
         val state = rememberDateRangePickerState(initialSelectedStartDateMillis = draftStart, initialSelectedEndDateMillis = draftEnd)
-        // DatePickerDialog hard-codes a 360 dp Surface, ignoring the requested content width.
         BasicAlertDialog(onDismissRequest = { picker = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
             modifier = Modifier.width(minOf(600, maxOf(360, screen.screenWidthDp - 32), screen.screenWidthDp).dp).testTag("log-date-range-dialog")) {

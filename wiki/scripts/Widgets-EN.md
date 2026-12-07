@@ -1,6 +1,6 @@
 # Home-Screen Widgets
 
-You can place two FGA widgets on your home screen: a 1x1 widget to start and stop the FGA service, and an Account info widget that displays AP for your collected accounts. Both widgets default to a dark navy card style, and you can choose a light theme and background opacity in [Widget settings](#widget-settings).
+You can place two FGA widgets on your home screen: a 1x1 widget to start and stop the FGA service, and an Account info widget that displays AP for your collected accounts. Both widgets follow the system dark mode by default (a white card in light mode, a dark navy card in dark mode), and in [Widget settings](#widget-settings) you can pin the theme to dark or light and choose the background opacity.
 
 **Targets the KR (Korean) and official JP (Japanese) servers.** Account AP data appears on Android 10 and later once you enable [Log collection](Gains-Tracker-EN.md) and capture at least one account. For initial setup, see [Log Collection Setup](Log-Collection-Setup-EN.md).
 
@@ -32,13 +32,13 @@ Only one account is shown at a time. If you have only one account, the ▲ / ▼
 
 | Display | Meaning |
 | --- | --- |
-| Account name | Your custom-renamed name takes priority. |
+| Account name | Your custom-renamed name takes priority. If the name has colour tags in the game, it is shown in its in-game colour (the colour covering most of the name), adjusted so it stays readable on the card. |
 | Gray text on the right: `Just now` / `Nm ago` / `Nh ago` / `Nd ago` | Time elapsed since data was last collected for this account. Shown only in single-account view. |
 | `57 / 142` | Current AP and max AP calculated from saved data for the current time. |
 | `Full 8:23 PM` | Time when AP will be full. Shows **AP full** if already full. |
 | Progress bar | Current AP / max AP ratio. |
 
-- Time formatting follows your device's language and 12/24-hour setting. Colors follow the theme in [Widget settings](#widget-settings) rather than the system theme; the default is dark navy.
+- Time formatting follows your device's language and 12/24-hour setting. Colors follow the theme in [Widget settings](#widget-settings), which defaults to the system dark mode.
 - Font sizes shrink on narrower widths so AP and full time stay visible together. Because the button area takes space, narrower widths use smaller text.
 - Tapping the visible account card's info or empty space opens that account's dashboard. Even after switching accounts with ▲ / ▼, tapping opens the currently displayed account.
 - AP regenerates at 1 AP per 5 minutes, matching the account cards on the main screen.
@@ -78,7 +78,7 @@ Customize the appearance of both widgets (the 1x1 service widget and the Account
 | Setting | Options | Default |
 | --- | --- | --- |
 | **Background opacity** | 0% to 100% in 10% steps | 0% (opaque, original style) |
-| **Theme** | Dark theme / Light theme | Dark theme (original navy) |
+| **Theme** | Follow system theme / Dark theme / Light theme | Follow system theme |
 | **Display style** | One account (switch with up and down) / All accounts in a row | One account (original style) |
 | **Show server (KR/JP) next to the name** | On / Off | Off |
 | **Show service start/stop button** | On / Off | On |
@@ -88,6 +88,7 @@ Customize the appearance of both widgets (the 1x1 service widget and the Account
 - Turning off **Show service start/stop button** removes the service button from the Account info widget and expands the account area into that space.
 - Turning on **Show server (KR/JP) next to the name** adds a small `KR` / `JP` badge next to the account name in both display styles.
 - Opacity affects only the card background; text, AP bar, ▲ / ▼ buttons, and start/stop buttons remain fully visible regardless of opacity. On the 1x1 service widget, the button tile itself is the card, so its background becomes transparent while the icon and ON/OFF text remain visible.
+- **Follow system theme** shows the light theme when the system dark mode is off and the dark theme when it is on. On Android 12 and later the widgets switch as soon as the system setting changes; on Android 11 and earlier they switch at the next widget update. If you chose Dark theme or Light theme before, that choice is kept.
 - Light theme uses dark text on a white card, with a darker green for the AP full time so it stays legible against white. The progress bar color stays the same, and the start/stop button area also uses light styling.
 - Corners stay rounded on Android 10 and later regardless of opacity.
 

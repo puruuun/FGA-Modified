@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.util.chaldea
 
 import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
@@ -9,17 +10,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
-/**
- * A converted record split at attack boundaries. Chaldea records no wave information, so each
- * boundary (after turn i, 0-based) is joined as a wave change or as a same-wave turn at the end.
- */
 class ChaldeaConversion(
     val turns: List<String>,
-    /** Waves of the quest, or null when the quest data could not be used. */
     val questWaves: Int?,
-    /** Preset per boundary: true = wave change (`,#,`), false = next turn of the same wave (`,`). */
     val preset: List<Boolean>,
-    /** True when the preset is a guess the user should check. */
     val ambiguous: Boolean
 ) {
     val boundaryCount get() = turns.size - 1
@@ -34,20 +28,14 @@ class ChaldeaConversion(
     }
 }
 
-/**
- * Chaldea action records -> FGA commands, following Unic31/fgo-converter's default rules.
- * Reference: 1c95510bea01c49313f4b17ebcd9e196b385542f, src/routes/converter/+page.svelte.
- * Party stats, damage results, CE artwork, rewards and simulator options aren't imported.
- */
+// https://github.com/Unic31/fgo-converter/blob/c4b6571755d84c9b8817a0b5e2baae250e79678e/src/lib/converter/convert.js
 class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
-    /** Every boundary is a wave change, as the reference converter does. */
     suspend fun convert(link: String, ignoreEnemyTargeting: Boolean = false): String =
         convert(ChaldeaShare.decode(link), ignoreEnemyTargeting)
 
     internal suspend fun convert(data: JsonObject, ignoreEnemyTargeting: Boolean = false): String =
         convertTurns(data, ignoreEnemyTargeting, lookUpQuest = false).build()
 
-    /** Converts with boundary presets from the quest's wave count. A failed quest load never fails the import. */
     suspend fun convertWithBoundaries(link: String, ignoreEnemyTargeting: Boolean = false): ChaldeaConversion =
         convertTurns(ChaldeaShare.decode(link), ignoreEnemyTargeting, lookUpQuest = true)
 
@@ -69,6 +57,16 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
             val id = share.int("svtId") ?: return@map null
             Member(share, servants.getValue(id).await())
         }
+        val reader = TriggeredSkillReader(metadata, this)
+        val effects = mutableMapOf<Int, Deferred<LeaveEffect?>>()
+        val reads = members.filterNotNull().associateWith { member ->
+            (0..2).map { index ->
+                member.skillOrNull(index)?.let { skill ->
+                    effects.getOrPut(skill.int("id") ?: -1) { async { readLeaveEffect(reader, skill) } }
+                }
+            }
+        }
+        reads.forEach { (member, read) -> member.leaves = read.map { it?.await() } }
         val run = Conversion(data, members, mc?.await(), ignoreEnemyTargeting)
         val turns = run.run()
         val command = turns.joinToString(",#,")
@@ -106,10 +104,34 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
         val id = share.int("svtId") ?: fail(ChaldeaImportError.DATA)
         private val skills = metadata.array("skills") ?: fail(ChaldeaImportError.METADATA, "$id")
         private val skillIds = share.array("skillIds") ?: fail(ChaldeaImportError.DATA)
-        val np = metadata.array("noblePhantasms")?.filterIsInstance<JsonObject>()
-            ?.firstOrNull { it.int("id") == share.int("tdId") }
+        private val noblePhantasms = metadata.array("noblePhantasms")?.filterIsInstance<JsonObject>().orEmpty()
+        private val tdId = share.int("tdId")
+        var np: JsonObject? = noblePhantasms.firstOrNull { it.int("id") == tdId }
+            private set
         var npFlags: Set<String>? = null
-        var deathTimer: Int? = null
+        var leaves: List<LeaveEffect?> = emptyList()
+        var leave: PendingLeave? = null
+        var npLeaveTurns = 0
+        var npChangeTurns = 0
+        var npUses = 0
+
+        fun skillOrNull(index: Int): JsonObject? {
+            val id = (skillIds.getOrNull(index) as? JsonPrimitive)?.intOrNull ?: return null
+            return skills.filterIsInstance<JsonObject>().firstOrNull { it.int("id") == id }
+        }
+
+        fun revertNp() {
+            np = noblePhantasms.firstOrNull { it.int("id") == tdId }
+            npFlags = null
+        }
+
+        fun changeNp(type: Int, turns: Int) {
+            val id = (np?.obj("script")?.array("tdTypeChangeIDs")?.getOrNull(type - 1) as? JsonPrimitive)?.intOrNull
+            val next = noblePhantasms.firstOrNull { it.int("id") == id } ?: return
+            np = next
+            npFlags = null
+            npChangeTurns = turns
+        }
 
         fun skill(index: Int): JsonObject {
             val id = (skillIds.getOrNull(index) as? JsonPrimitive)?.intOrNull ?: fail(ChaldeaImportError.DATA)
@@ -135,7 +157,6 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
         val swaps = ArrayDeque(delegate?.array("replaceMemberIndexes").orEmpty())
         val choices = ArrayDeque(delegate?.array("skillActSelectSelections").orEmpty())
         val npTypes = ArrayDeque(delegate?.array("tdTypeChanges").orEmpty())
-        val delayed = mutableListOf<Pair<Int, Boolean>>()
         var enemy: Int? = null
         val result = StringBuilder()
         val turns = mutableListOf<String>()
@@ -148,11 +169,10 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
                 when (action.text("type")) {
                     "skill" -> skill(action)
                     "attack" -> attack(action)
-                    "base" -> Unit // Chaldea bookkeeping, also ignored by the reference converter.
+                    "base" -> Unit
                     else -> fail(ChaldeaImportError.UNSUPPORTED)
                 }
             }
-            // Text after the last attack (skills) starts a further piece; none means no trailing boundary.
             if (result.isNotEmpty()) turns.add(result.toString())
             return turns
         }
@@ -168,9 +188,52 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
             }
         }
 
+        fun applyLeave(member: Member, effect: LeaveEffect?, selected: Int?, action: JsonObject) {
+            if (effect == null || (effect.selectIdx != null && effect.selectIdx != selected)) return
+            if (effect.onNp) {
+                member.npLeaveTurns = effect.turn
+                return
+            }
+            val leaving = if (effect.targetType == "ptOne") {
+                val slot = action.obj("options")?.int("playerTarget") ?: fail(ChaldeaImportError.DATA)
+                front.getOrNull(slot) ?: fail(ChaldeaImportError.DATA)
+            } else member
+            val current = leaving.leave
+            if (current == null || current.turn >= effect.turn) leaving.leave = PendingLeave(effect.type, effect.turn)
+        }
+
+        fun leaveByNp(index: Int, member: Member, np: JsonObject) {
+            when {
+                member.npLeaveTurns > 0 || np.hasFunction("forceInstantDeath", "self") -> {
+                    if (member.id == 605200) {
+                        member.npUses++
+                        if (member.npUses < 2) return
+                    }
+                    replace(index, false)
+                }
+                np.hasFunction("forceInstantDeath", "ptSelfAnotherFirst") -> {
+                    val other = (0..2).firstOrNull { it != index && front[it] != null }
+                    if (other != null) replace(other, false)
+                }
+                np.hasFunction("moveToLastSubmember", "self") -> replace(index, true)
+            }
+        }
+
+        fun endTurn() {
+            for (index in 0..2) {
+                val member = front[index] ?: continue
+                if (member.npLeaveTurns > 0) member.npLeaveTurns--
+                if (member.npChangeTurns > 0 && --member.npChangeTurns == 0) member.revertNp()
+                val leave = member.leave ?: continue
+                leave.turn--
+                if (leave.turn <= 0) {
+                    member.leave = null
+                    replace(index, leave.type == LeaveType.RETREAT)
+                }
+            }
+        }
+
         fun targetEnemy(action: JsonObject, needsTarget: Boolean) {
-            // Omit all enemy-selection commands at their source, including unsupported slots.
-            // Ally/choice targets and the skill itself are still converted normally.
             if (ignoreEnemyTargeting) return
             val target = action.obj("options")?.int("enemyTarget") ?: return
             if (needsTarget && target != enemy) {
@@ -212,39 +275,26 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
             }
 
             member!!
-            when {
-                (member.id == 404200 && index == 2) || (member.id == 1102200 && index == 2) ||
-                    (member.id == 403900 && index == 1) -> delayed.add(position to false)
-                member.id == 1101600 && index == 1 -> delayed.add(position to true)
-                member.id == 1100100 && index == 2 -> member.deathTimer = 5
-                member.id == 1002200 && index == 2 -> {
-                    val victim = action.obj("options")?.int("playerTarget") ?: fail(ChaldeaImportError.DATA)
-                    (front.getOrNull(victim) ?: fail(ChaldeaImportError.DATA)).deathTimer = 3
-                }
-            }
             var choice = ""
+            var selected: Int? = null
             val count = (skill.obj("script")?.array("SelectAddInfo")?.firstOrNull() as? JsonObject)
                 ?.array("btn")?.size ?: 0
             if (count > 0) {
-                val selected = (choices.removeFirstOrNull() as? JsonPrimitive)?.intOrNull
+                selected = (choices.removeFirstOrNull() as? JsonPrimitive)?.intOrNull
                     ?.takeIf { it in 0 until count } ?: fail(ChaldeaImportError.DATA)
-                // The existing FGA runtime has coordinates for two- and three-option skills.
                 if (count !in 2..3) fail(ChaldeaImportError.UNSUPPORTED, "Ch$count")
-                choice = "[Ch$count${'A' + selected}]"
+                choice = "[Ch$count${'A' + selected!!}]"
                 if ((member.id == 2301100 && index == 1) || (member.id == 204900 && index == 2)) {
                     member.npFlags = setOf(if (selected == 0) "attackEnemyAll" else "attackEnemyOne")
                 }
             }
-            fun nextType(): Int = (npTypes.removeFirstOrNull() as? JsonPrimitive)?.intOrNull
-                ?: fail(ChaldeaImportError.DATA)
+            applyLeave(member, member.leaves.getOrNull(index), selected, action)
+            if (skill.hasBuff("tdTypeChange")) {
+                val type = (npTypes.removeFirstOrNull() as? JsonPrimitive)?.intOrNull ?: fail(ChaldeaImportError.DATA)
+                target = npTypeButton(type, skill.hasBuff("tdTypeChangeQuick")) ?: fail(ChaldeaImportError.DATA)
+                member.changeNp(type, npChangeDuration(skill))
+            }
             when {
-                member.id == 1100900 && index == 1 -> target = when (nextType()) {
-                    1 -> "2"; 2 -> "3"; 3 -> "1"; else -> fail(ChaldeaImportError.DATA)
-                }
-                (member.id == 200100 && index == 2) || (member.id == 2300600 && index == 2) -> {
-                    target = when (nextType()) { 1 -> "7"; 2 -> "8"; else -> fail(ChaldeaImportError.DATA) }
-                    if (member.id == 2300600) member.npFlags = setOf(if (target == "7") "attackEnemyAll" else "support")
-                }
                 member.id == 205000 && index == 2 -> {
                     member.npFlags = setOf(if (member.singleNp()) "attackEnemyAll" else "attackEnemyOne")
                 }
@@ -271,33 +321,28 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
                 val member = front[index] ?: fail(ChaldeaImportError.DATA)
                 val np = member.np ?: fail(ChaldeaImportError.METADATA, "${member.id}")
                 nps.append(index + 4)
-                when {
-                    np.hasFunction("forceInstantDeath", "self") -> replace(index, false)
-                    np.hasFunction("forceInstantDeath", "ptSelfAnotherFirst") -> {
-                        // Preserve the reference converter's slot update for output compatibility.
-                        if ((0..2).any { it != index && front[it] != null }) replace(index, false)
-                    }
-                    np.hasFunction("moveToLastSubmember", "self") -> replace(index, true)
-                }
+                leaveByNp(index, member, np)
             }
             if (beforeNp in 1..2) result.append('n').append(beforeNp)
             result.append(nps)
             turns.add(result.toString())
             result.clear()
             attackCount++
-            front.forEachIndexed { index, member ->
-                member?.deathTimer?.let { timer ->
-                    member.deathTimer = timer - 1
-                    if (timer <= 1) {
-                        delayed.add(index to false)
-                        member.deathTimer = null
-                    }
-                }
-            }
-            delayed.forEach { (index, retreat) -> replace(index, retreat) }
-            delayed.clear()
+            endTurn()
         }
     }
+}
+
+private val NP_CHANGE_BUFFS = setOf("tdTypeChangeArts", "tdTypeChangeBuster", "tdTypeChangeQuick")
+
+private fun npChangeDuration(skill: JsonObject) = skill.functions()
+    .firstOrNull { f -> f.buffTypes().any { it in NP_CHANGE_BUFFS } }
+    ?.array("svals")?.firstOrNull()?.let { it as? JsonObject }?.int("Turn") ?: 0
+
+private fun npTypeButton(type: Int, withQuick: Boolean) = if (withQuick) {
+    when (type) { 1 -> "2"; 2 -> "3"; 3 -> "1"; else -> null }
+} else {
+    when (type) { 1 -> "7"; 2 -> "8"; else -> null }
 }
 
 private fun JsonObject.hasFunction(type: String? = null, target: String? = null) =
@@ -305,7 +350,5 @@ private fun JsonObject.hasFunction(type: String? = null, target: String? = null)
         (type == null || it.text("funcType") == type) && (target == null || it.text("funcTargetType") == target)
     }
 
-// ptOneOther ("all allies except the selected one") still makes the player select one ally in game, so it needs a
-// target like ptOne; Himiko & Iyo and Odysseus have it without any ptOne function.
 private fun JsonObject.targetsAlly() = hasFunction(target = "ptOne") || hasFunction(target = "ptOneOther") ||
     obj("script")?.array("condBranchSkillInfo")?.isNotEmpty() == true

@@ -1,5 +1,9 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.ui.playerNameInFormat
+import io.github.fate_grand_automata.ui.PlayerNameText
+import io.github.fate_grand_automata.ui.PLAYER_NAME_MARKER
+import io.github.fate_grand_automata.scripts.capture.PlayerName
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -19,7 +23,6 @@ import io.github.fate_grand_automata.util.grouped
 import java.text.DateFormat
 import java.util.Date
 
-/** Account cards stay in the capture package; settings only supplies the current list. */
 internal fun LazyListScope.captureAccountCards(
     accounts: List<CaptureAccount>,
     currentId: String?,
@@ -67,7 +70,7 @@ internal fun CaptureAccountCard(
     if (delete) AlertDialog(
         onDismissRequest = { delete = false },
         title = { Text(stringResource(R.string.capture_account_delete)) },
-        text = { Text(stringResource(R.string.capture_account_delete_message, account.displayName)) },
+        text = { Text(stringResource(R.string.capture_account_delete_message, PlayerName.plain(account.displayName))) },
         confirmButton = {
             TextButton(onClick = { onDelete(account.id); delete = false }) { Text(stringResource(R.string.capture_account_delete)) }
         },
@@ -121,8 +124,9 @@ internal fun CaptureSummaryCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    "${displayName ?: summary.masterName}  Lv.${summary.level.grouped()}",
+                PlayerNameText(
+                    playerNameInFormat("$PLAYER_NAME_MARKER  Lv.${summary.level.grouped()}", PLAYER_NAME_MARKER,
+                        displayName ?: summary.masterName, MaterialTheme.colorScheme.surfaceVariant),
                     modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.titleMedium,
                 )

@@ -11,7 +11,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.coroutineContext
 
-/** JP data matches the reference converter, independently of the FGA game-server setting. */
 class AtlasChaldeaMetadata(
     private val cacheDir: File,
     private val downloadQuest: suspend (Int, Int) -> String = { id, phase -> downloadAtlas("quest/$id/$phase") },
@@ -19,6 +18,7 @@ class AtlasChaldeaMetadata(
 ) : ChaldeaMetadata {
     override suspend fun servant(id: Int) = load("svt", id, "skills") { download("svt", id) }
     override suspend fun mysticCode(id: Int) = load("MC", id, "skills") { download("MC", id) }
+    override suspend fun skill(id: Int) = load("skill", id, "functions") { download("skill", id) }
     override suspend fun quest(id: Int, phase: Int) = load("quest", id, "stages", phase) { downloadQuest(id, phase) }
 
     private suspend fun load(
@@ -27,7 +27,6 @@ class AtlasChaldeaMetadata(
         if (id <= 0 || (phase != null && phase <= 0)) fail(ChaldeaImportError.DATA)
         coroutineContext.ensureActive()
         val file = File(cacheDir, "JP-$kind-$id" + (phase?.let { "-$it" } ?: "") + ".json")
-        // Cache errors never prevent a fresh request. Failed downloads never replace good data.
         val cached = runCatching {
             file.inputStream().use { input ->
                 parse(input.readLimited(ChaldeaShare.MAX_JSON_BYTES).toString(Charsets.UTF_8), id, required)
@@ -54,7 +53,6 @@ class AtlasChaldeaMetadata(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             coroutineContext.ensureActive()
-            // A previous valid snapshot can still convert known skills without a connection.
             cached ?: if (e is ChaldeaImportException) throw e else fail(ChaldeaImportError.NETWORK)
         }
     }

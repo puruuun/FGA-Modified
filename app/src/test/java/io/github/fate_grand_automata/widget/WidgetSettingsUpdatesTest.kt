@@ -86,7 +86,7 @@ class WidgetSettingsUpdatesTest {
     @Test fun settingsStoredByThePrefsAreWhatTheWidgetsRead() {
         val sp = context.getSharedPreferences("widget_roundtrip", Context.MODE_PRIVATE)
         val prefs = PrefsCore(PrefMaker(sp), context)
-        assertEquals(WidgetSettings(WidgetTheme.Dark, 0), readWidgetSettings(sp))
+        assertEquals(WidgetSettings(WidgetTheme.System, 0), readWidgetSettings(sp))
         prefs.widgetTheme.set(WidgetTheme.Light)
         prefs.widgetBackgroundTransparency.set(60)
         assertEquals(WidgetSettings(WidgetTheme.Light, 60), readWidgetSettings(sp))
