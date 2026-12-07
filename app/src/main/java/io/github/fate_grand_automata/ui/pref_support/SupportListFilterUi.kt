@@ -127,11 +127,9 @@ internal fun ascensionLabel(token: String): String = when (token) {
     "s1" -> stringResource(R.string.support_list_filter_stage_1)
     "s2" -> stringResource(R.string.support_list_filter_stage_2)
     "s3" -> stringResource(R.string.support_list_filter_stage_3)
-    "s4" -> stringResource(R.string.support_list_filter_stage_final)
     else -> stringResource(R.string.support_list_filter_costume, token.drop(1).toIntOrNull() ?: 0)
 }
 
-/** "재림 모습": per chosen servant, the looks the filter lets through. */
 @Composable
 internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames: Map<String, String>) {
     val servants by config.preferredServants.remember()
@@ -164,10 +162,14 @@ internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (token in DisplayedAscension.STAGES + DisplayedAscension.COSTUMES) {
                             val entry = DisplayedAscension.entry(token, servant)
-                            val selected = entry in stored
+                            val legacy = DisplayedAscension.entry(DisplayedAscension.LEGACY_FINAL, servant)
+                            val folded = token == "s3"
+                            val selected = entry in stored || (folded && legacy in stored)
                             FilterChip(
                                 selected = selected,
-                                onClick = { stored = if (selected) stored - entry else stored + entry },
+                                onClick = {
+                                    stored = if (!selected) stored + entry else if (folded) stored - entry - legacy else stored - entry
+                                },
                                 label = { Text(ascensionLabel(token)) },
                                 modifier = Modifier.testTag("$DisplayedAscensionChipTag$token:$servant"),
                             )

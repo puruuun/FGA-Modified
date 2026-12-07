@@ -12,6 +12,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isToggleable
@@ -179,13 +181,59 @@ class SupportListFilterUiTest {
         profileScreen(prefs, profile)
         compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
         compose.onNodeWithTag(DisplayedAscensionTag).performClick()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}s4:Arcueid").performClick()
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").performClick()
         compose.onNodeWithTag("${DisplayedAscensionChipTag}c2:Arcueid").performClick()
         compose.waitForIdle()
-        assertEquals(setOf("s4|Arcueid", "c2|Arcueid"), profile.support.displayedAscensions.get())
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}s4:Arcueid").performClick()
+        assertEquals(setOf("s3|Arcueid", "c2|Arcueid"), profile.support.displayedAscensions.get())
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").performClick()
         compose.waitForIdle()
         assertEquals(setOf("c2|Arcueid"), profile.support.displayedAscensions.get())
+    }
+
+    @Test fun theAscensionDialogHasThreeStageChipsAndNoFinalChip() {
+        val prefs = prefs()
+        val profile = prefs.addSupportFilterProfile("Farming", "p1")
+        profile.support.preferredServants.set(setOf("Arcueid"))
+        profileScreen(prefs, profile)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
+        compose.onNodeWithTag(DisplayedAscensionTag).performClick()
+        for (token in listOf("s1", "s2", "s3", "c1", "c6")) {
+            compose.onNodeWithTag("${DisplayedAscensionChipTag}$token:Arcueid").assertExists()
+        }
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}s4:Arcueid").assertDoesNotExist()
+        compose.onAllNodesWithText("최종").assertCountEquals(0)
+    }
+
+    @Test fun aStoredLegacyFinalShowsStageThreeOnAndTurningItOffRemovesBoth() {
+        val prefs = prefs()
+        val profile = prefs.addSupportFilterProfile("Farming", "p1")
+        profile.support.preferredServants.set(setOf("Arcueid"))
+        profile.support.displayedAscensions.set(setOf("s4|Arcueid", "s3|Arcueid", "s1|Arcueid"))
+        profileScreen(prefs, profile)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
+        compose.onNodeWithTag(DisplayedAscensionTag).performClick()
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").assertIsSelected()
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}s2:Arcueid").assertIsNotSelected()
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").performClick()
+        compose.waitForIdle()
+        assertEquals(setOf("s1|Arcueid"), profile.support.displayedAscensions.get())
+    }
+
+    @Test fun aLoneLegacyFinalIsStageThreeAndTurnsOnWithS3WhenClickedOffAndOn() {
+        val prefs = prefs()
+        val profile = prefs.addSupportFilterProfile("Farming", "p1")
+        profile.support.preferredServants.set(setOf("Arcueid"))
+        profile.support.displayedAscensions.set(setOf("s4|Arcueid"))
+        profileScreen(prefs, profile)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
+        compose.onNodeWithTag(DisplayedAscensionTag).performClick()
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").assertIsSelected()
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").performClick()
+        compose.waitForIdle()
+        assertEquals(emptySet(), profile.support.displayedAscensions.get())
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").performClick()
+        compose.waitForIdle()
+        assertEquals(setOf("s3|Arcueid"), profile.support.displayedAscensions.get())
     }
 
     // #685, #708
@@ -313,6 +361,15 @@ class SupportListFilterUiTest {
         assertEquals(emptySet(), prefs.activeSupportFilter.preferredServants.get())
     }
 
+    @Test fun thePanelShowsStageThreeOnceForS3AndLegacyS4() {
+        val prefs = prefs()
+        prefs.activeSupportFilter.preferredServants.set(setOf("Arcueid"))
+        prefs.activeSupportFilter.displayedAscensions.set(setOf("s3|Arcueid", "s4|Arcueid"))
+        panel(prefs)
+        val arcueid = io.github.fate_grand_automata.util.SupportNameResources.getLocalizedServantName(context, "Arcueid")
+        compose.onNodeWithText("서번트: $arcueid (3단계)").assertExists()
+    }
+
     private fun panel(prefs: PrefsCore, selected: String? = null, build: SupportFilterBuild? = SupportFilterBuild.Off) {
         compose.setContent { FGATheme { Surface(Modifier.fillMaxSize()) { SupportFilterLauncherPanel(prefs, selected, build = { build }) } } }
         compose.waitForIdle()
@@ -338,7 +395,7 @@ class SupportListFilterUiTest {
         panel(prefs)
         val arcueid = io.github.fate_grand_automata.util.SupportNameResources.getLocalizedServantName(context, "Arcueid")
         val grail = io.github.fate_grand_automata.util.SupportNameResources.getLocalizedCEName(context, "Black Grail")
-        compose.onNodeWithText("서번트: $arcueid (1단계, 최종, 영의 2), No.2 Somebody").assertExists()
+        compose.onNodeWithText("서번트: $arcueid (1단계, 3단계, 영의 2), No.2 Somebody").assertExists()
         compose.onNodeWithText("예장: $grail · 풀돌").assertExists()
         for (line in listOf("최종재림", "스킬 10/x/x", "어펜드 x/10/x/x/x", "보구 3+", "클래스 스코어 +62", "친구만")) {
             compose.onNodeWithText(line).assertExists()

@@ -38,26 +38,38 @@ data class SupportListCriteria(
 }
 
 object DisplayedAscension { // #685
-    val STAGES = listOf("s1", "s2", "s3", "s4")
+    val STAGES = listOf("s1", "s2", "s3")
+    const val LEGACY_FINAL = "s4"
     const val MAX_COSTUMES = 6
     val COSTUMES = (1..MAX_COSTUMES).map { "c$it" }
 
     private val TOKEN = Regex("([sc])([1-9][0-9]?)")
 
-    fun dispLimitCount(token: String): Int? {
+    fun battleLook(token: String): Int? {
         val (kind, number) = TOKEN.matchEntire(token)?.destructured ?: return null
         val n = number.toInt()
         return when (kind) {
-            "s" -> if (n in 1..4) n - 1 else null
+            "s" -> if (n in 1..3) n else if (token == LEGACY_FINAL) 3 else null
             else -> if (n in 1..MAX_COSTUMES) 10 + n else null
         }
+    }
+
+    fun shownLook(dispLimitCount: Long, limitCount: Long?): Long? = when (dispLimitCount) {
+        0L -> when (limitCount) {
+            0L -> 1L
+            1L, 2L -> 2L
+            3L, 4L -> 3L
+            else -> null
+        }
+        4L -> 3L
+        else -> dispLimitCount
     }
 
     fun entry(token: String, servant: String) = "$token|$servant"
 
     fun parse(entry: String): Pair<String, String>? {
         val token = entry.substringBefore('|', "")
-        if (dispLimitCount(token) == null) return null
+        if (battleLook(token) == null) return null
         return token to entry.substring(token.length + 1)
     }
 }
@@ -366,7 +378,8 @@ object SupportListFilter {
         }
         if (criteria.maxAscended && (row.long("limitCount") ?: return null) != 4L) return false
         criteria.displayedAscensions[svtId]?.let { accepted ->
-            val shown = row.long("dispLimitCount") ?: return null
+            val disp = row.long("dispLimitCount") ?: return null
+            val shown = DisplayedAscension.shownLook(disp, row.long("limitCount")) ?: return null
             if (shown !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() || shown.toInt() !in accepted) return false
         }
         criteria.skillsMax.forEachIndexed { index, required ->

@@ -1459,7 +1459,6 @@
     <string name="support_list_filter_stage_1">"第1段階"</string>
     <string name="support_list_filter_stage_2">"第2段階"</string>
     <string name="support_list_filter_stage_3">"第3段階"</string>
-    <string name="support_list_filter_stage_final">"最終"</string>
     <string name="support_list_filter_costume">"霊衣%1$d"</string>
     <string name="support_list_filter_import">"戦闘設定から条件を取り込む"</string>
     <string name="support_list_filter_imported">"%1$sの条件を取り込みました"</string>

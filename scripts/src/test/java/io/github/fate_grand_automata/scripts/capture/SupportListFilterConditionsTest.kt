@@ -76,25 +76,89 @@ class SupportListFilterConditionsTest {
     }
 
     @Test fun displayedAscensionIsPerServant() {
-        val c = SupportListCriteria(setOf(100, 200), displayedAscensions = mapOf(100L to setOf(0, 12)))
+        val c = SupportListCriteria(setOf(100, 200), displayedAscensions = mapOf(100L to setOf(1, 12)))
         val text = body(
-            follower("stage1", Svt(100, disp = 0)),
+            follower("stage1", Svt(100, disp = 1)),
             follower("costume2", Svt(100, disp = 12)),
-            follower("final", Svt(100, disp = 3)),
+            follower("stage3", Svt(100, disp = 3)),
             follower("otherServantAnyLook", Svt(200, disp = 3)),
         )
         assertEquals(listOf("stage1", "costume2", "otherServantAnyLook"), kept(text, c))
     }
 
     @Test fun displayedAscensionTokensMapInOnePlace() {
-        assertEquals(listOf(0, 1, 2, 3), DisplayedAscension.STAGES.map { DisplayedAscension.dispLimitCount(it) })
-        assertEquals(11, DisplayedAscension.dispLimitCount("c1"))
-        assertEquals(16, DisplayedAscension.dispLimitCount("c6"))
-        assertNull(DisplayedAscension.dispLimitCount("s5"))
-        assertNull(DisplayedAscension.dispLimitCount("c0"))
-        assertNull(DisplayedAscension.dispLimitCount("x1"))
+        assertEquals(listOf(1, 2, 3), DisplayedAscension.STAGES.map { DisplayedAscension.battleLook(it) })
+        assertEquals(3, DisplayedAscension.battleLook("s4"))
+        assertEquals(11, DisplayedAscension.battleLook("c1"))
+        assertEquals(16, DisplayedAscension.battleLook("c6"))
+        assertNull(DisplayedAscension.battleLook("s5"))
+        assertNull(DisplayedAscension.battleLook("s0"))
+        assertNull(DisplayedAscension.battleLook("c0"))
+        assertNull(DisplayedAscension.battleLook("x1"))
         assertEquals("c2" to "No.1 a|b", DisplayedAscension.parse(DisplayedAscension.entry("c2", "No.1 a|b")))
+        assertEquals("s4" to "Arcueid", DisplayedAscension.parse("s4|Arcueid"))
         assertNull(DisplayedAscension.parse("q|x"))
+    }
+
+    private fun stageKept(chip: Int, disp: Int, limit: Int = 4): Boolean {
+        val c = SupportListCriteria(setOf(100), displayedAscensions = mapOf(100L to setOf(chip)))
+        return kept(body(follower("a", Svt(100, disp = disp, limit = limit)), follower("z", Svt(100, disp = chip, limit = 4))), c)?.contains("a") ?: true
+    }
+
+    @Test fun eachBattleStageValueMatchesOnlyItsOwnChip() {
+        for (value in 1..3) {
+            for (chip in 1..3) {
+                assertEquals(value == chip, stageKept(chip, value), "value $value chip $chip")
+            }
+        }
+    }
+
+    @Test fun neverSetBattleCharacterFollowsTheSlotAscension() {
+        val expected = mapOf(0 to 1, 1 to 2, 2 to 2, 3 to 3, 4 to 3)
+        for ((limit, stage) in expected) {
+            for (chip in 1..3) {
+                assertEquals(stage == chip, stageKept(chip, disp = 0, limit = limit), "limit $limit chip $chip")
+            }
+        }
+    }
+
+    @Test fun neverSetBattleCharacterWithoutALimitCountIsUnknown() {
+        val c = SupportListCriteria(setOf(100), displayedAscensions = mapOf(100L to setOf(3)))
+        val noLimit = slot(Svt(100, disp = 0), 1, 1).replace(""""limitCount":4,"lv":90""", """"lv":90""")
+        val text = """{"response":[],"cache":{"updated":{"userFollower":[{"followerInfo":[{"type":1,"userId":"a","userSvtLeaderHash":[$noLimit],"eventUserSvtLeaderHash":[],"userSvtGrandHash":[]}]}]},"serverTime":1}}"""
+        assertNull(SupportListFilter.apply(text.toByteArray(), null, c))
+        val missingDisp = noLimit.replace(""""dispLimitCount":0,""", "")
+        val text2 = text.replace(noLimit, missingDisp)
+        assertNull(SupportListFilter.apply(text2.toByteArray(), null, c))
+    }
+
+    @Test fun battleValueFourIsStageThree() {
+        assertTrue(stageKept(3, disp = 4))
+        assertEquals(false, stageKept(2, disp = 4))
+    }
+
+    @Test fun costumeValuesStayAndOtherValuesMatchNoChip() {
+        val c = SupportListCriteria(setOf(100), displayedAscensions = mapOf(100L to setOf(1, 2, 3, 11, 16)))
+        val text = body(
+            follower("c1", Svt(100, disp = 11)),
+            follower("c6", Svt(100, disp = 16)),
+            follower("c2", Svt(100, disp = 12)),
+            follower("seven", Svt(100, disp = 7)),
+            follower("ten", Svt(100, disp = 10)),
+            follower("negative", Svt(100, disp = -1)),
+            follower("stage2", Svt(100, disp = 2)),
+        )
+        assertEquals(listOf("c1", "c6", "stage2"), kept(text, c))
+    }
+
+    @Test fun onlyTheBattleCharacterValueDecidesTheLook() {
+        val c = SupportListCriteria(setOf(100), displayedAscensions = mapOf(100L to setOf(2)))
+        val other = """"imageLimitCount":3,"commandCardLimitCount":3,"iconLimitCount":3,"portraitLimitCount":3"""
+        val plain = slot(Svt(100, disp = 2), 1, 1)
+        val skewed = plain.replace(""""imageLimitCount":2,""", """"imageLimitCount":3,"commandCardLimitCount":3,"iconLimitCount":3,"portraitLimitCount":3,""")
+        assertTrue(skewed.contains(other))
+        val text = """{"response":[],"cache":{"updated":{"userFollower":[{"followerInfo":[{"type":1,"userId":"a","userSvtLeaderHash":[$skewed],"eventUserSvtLeaderHash":[],"userSvtGrandHash":[]},{"type":1,"userId":"b","userSvtLeaderHash":[${slot(Svt(100, disp = 3), 1, 1).replace(""""imageLimitCount":3,""", """"imageLimitCount":2,"commandCardLimitCount":2,"iconLimitCount":2,"portraitLimitCount":2,""")}],"eventUserSvtLeaderHash":[],"userSvtGrandHash":[]}]}]},"serverTime":1}}"""
+        assertEquals(listOf("a"), kept(text, c))
     }
 
     @Test fun eachSkillAtTen() {

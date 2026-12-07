@@ -256,7 +256,7 @@ fun buildSupportFilter(settings: SupportFilterSettings, lookup: SupportIdLookup)
     for (stored in settings.displayedAscensions) {
         val (token, servant) = DisplayedAscension.parse(stored) ?: continue
         val id = servantIds[servant] ?: continue
-        val shown = DisplayedAscension.dispLimitCount(token) ?: continue
+        val shown = DisplayedAscension.battleLook(token) ?: continue
         ascensions.getOrPut(id) { mutableSetOf() } += shown
     }
     val ces = ceIds.values.filterNotNull().toSet()

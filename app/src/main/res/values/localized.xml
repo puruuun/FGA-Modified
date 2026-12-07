@@ -1676,7 +1676,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_list_filter_stage_1">"Stage 1"</string>
     <string name="support_list_filter_stage_2">"Stage 2"</string>
     <string name="support_list_filter_stage_3">"Stage 3"</string>
-    <string name="support_list_filter_stage_final">"Final"</string>
     <string name="support_list_filter_costume">"Costume %1$d"</string>
     <string name="support_list_filter_import">"Import conditions from a battle config"</string>
     <string name="support_list_filter_imported">"Imported the conditions of %1$s"</string>

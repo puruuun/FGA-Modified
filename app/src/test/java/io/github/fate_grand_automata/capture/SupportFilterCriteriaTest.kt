@@ -108,7 +108,7 @@ class SupportFilterCriteriaTest {
         val build = buildSupportFilter(
             on.copy(
                 servants = setOf("Arcueid", "No.2 a"), ces = setOf("Black Grail.png"), mlb = true, maxAscended = true,
-                displayedAscensions = setOf("s1|Arcueid", "c2|Arcueid", "s4|No.2 a", "s2|Not chosen", "zz|Arcueid"),
+                displayedAscensions = setOf("s1|Arcueid", "c2|Arcueid", "s4|No.2 a", "s3|No.2 a", "s2|Not chosen", "zz|Arcueid"),
                 skills = listOf(true, false, true), appendCheck = true, appends = listOf(false, true, false, false, true),
                 npCheck = true, minimumNp = 3, friendsOnly = true,
             ),
@@ -117,7 +117,7 @@ class SupportFilterCriteriaTest {
         assertEquals(
             SupportListCriteria(
                 servantIds = setOf(2300500, 100100), ceIds = setOf(9400480), ceMlb = true, maxAscended = true,
-                displayedAscensions = mapOf(2300500L to setOf(0, 12), 100100L to setOf(3)),
+                displayedAscensions = mapOf(2300500L to setOf(1, 12), 100100L to setOf(3)),
                 skillsMax = listOf(true, false, true), appendsMax = listOf(false, true, false, false, true),
                 minimumNpLevel = 3, friendsOnly = true,
             ),

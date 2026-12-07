@@ -221,11 +221,12 @@ internal fun supportFilterLines(settings: SupportFilterSettings): List<String> {
     val hasServants = settings.servants.isNotEmpty()
     fun maxed(levels: List<Boolean>) = levels.joinToString("/") { if (it) "10" else "x" }
     if (hasServants) {
-        val looks = settings.displayedAscensions.mapNotNull(DisplayedAscension::parse).groupBy({ it.second }, { it.first })
+        val looks = settings.displayedAscensions.mapNotNull(DisplayedAscension::parse)
+            .groupBy({ it.second }, { if (it.first == DisplayedAscension.LEGACY_FINAL) "s3" else it.first })
         val order = DisplayedAscension.STAGES + DisplayedAscension.COSTUMES
         val servants = settings.servants.sorted().map { servant ->
             val name = getLocalizedServantName(context, servant)
-            val chosen = looks[servant].orEmpty().sortedBy(order::indexOf)
+            val chosen = looks[servant].orEmpty().distinct().sortedBy(order::indexOf)
             if (chosen.isEmpty()) name else "$name (${chosen.map { ascensionLabel(it) }.joinToString(", ")})"
         }
         lines += stringResource(R.string.support_filter_line_servants, servants.joinToString(", "))
