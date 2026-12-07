@@ -8,6 +8,7 @@ import io.github.fate_grand_automata.scripts.modules.BondTracker
 import io.github.fate_grand_automata.scripts.modules.CommandCodeReward
 import io.github.fate_grand_automata.scripts.modules.ConnectionRetry
 import io.github.lib_automata.Location
+import io.github.lib_automata.Match
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.mockk.every
@@ -27,6 +28,9 @@ class CommandCodeRewardTest {
     private val details = Frame(setOf(Images.CEDetails))
     private val bond10 = Frame(setOf(Images.Bond10Reward))
     private val rankUp = Frame(setOf(Images.RankUp))
+    private val result = Frame(setOf(Images.Result))
+    private val repeat = Frame(setOf(Images.Repeat))
+    private val bond10AndLabel = Frame(setOf(Images.Bond10Reward, Images.CommandCodeLabel))
     private val retry = Frame(retry = true)
     private val nothing = Frame()
 
@@ -41,6 +45,7 @@ class CommandCodeRewardTest {
         val center = Location(1280, 720)
         val close = Location(80, 60)
         val middle = Location(5, 5)
+        val resultTap = Location(7, 7)
         var frames: List<Frame> = emptyList()
         var pass = 0
         val unit = CommandCodeReward(api)
@@ -58,6 +63,8 @@ class CommandCodeRewardTest {
             every { api.locations.scriptArea } returns Region(0, 0, 2560, 1440)
             every { api.locations.resultCeRewardCloseClick } returns close
             every { api.locations.middleOfScreenClick } returns middle
+            every { api.locations.resultClick } returns resultTap
+            every { api.locations.scriptArea } returns Region(0, 0, 2560, 1440)
             every { api.images[any(), any()] } answers {
                 lookups += firstArg<Images>()
                 patterns.getOrPut(firstArg()) { mockk() }
@@ -65,12 +72,17 @@ class CommandCodeRewardTest {
             every { api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
             every { with(api) { any<Region>().contains(any<Pattern>()) } } answers { visible(secondArg()) }
             every { with(api) { any<Region>().exists(any<Pattern>(), any(), any()) } } answers { visible(secondArg()) }
-            every { with(api) { any<Region>().find(any<Pattern>(), any()) } } returns null
+            every { with(api) { any<Region>().find(any<Pattern>(), any()) } } answers {
+                if (visible(secondArg()) && secondArg<Pattern>() == patterns[Images.Repeat]) Match(Region(1500, 1100, 100, 50), 1.0)
+                else null
+            }
+            every { with(api) { any<Region>().click(any()) } } answers { trace += "repeat" }
             every { with(api) { any<Location>().click(any()) } } answers {
                 trace += when (firstArg<Location>()) {
                     center -> "center"
                     close -> "close"
                     middle -> "middle"
+                    resultTap -> "result"
                     else -> error("Unexpected click")
                 }
             }
@@ -218,5 +230,55 @@ class CommandCodeRewardTest {
         val exit = assertFailsWith<AutoBattle.ExitException> { f.entry.runSelectedQuest() }
         assertEquals(AutoBattle.ExitReason.CEGet, exit.reason)
         assertEquals(emptyList(), f.trace)
+    }
+
+    @Test
+    fun `a frame matching both the CE reward and the command code label is handled as a CE and sets no flag`() {
+        val f = Fixture(stopOnCeGet = true)
+        assertEquals(AutoBattle.ExitReason.CEGet, f.run(bond10AndLabel, details))
+        assertEquals(listOf("center"), f.trace)
+        assertFalse(f.unit.pending)
+        verify(exactly = 0) { f.api.messages.notify(any()) }
+    }
+
+    @Test
+    fun `a frame matching both the CE reward and the label notifies CEGet on the next detail screen when Stop on CE GET is off`() {
+        val f = Fixture(stopOnCeGet = false)
+        assertEquals(AutoBattle.ExitReason.Abort, f.run(bond10AndLabel, details))
+        assertEquals(listOf("center", "close"), f.trace)
+        verify(exactly = 1) { f.api.messages.notify(ScriptNotify.CEGet) }
+    }
+
+    @Test
+    fun `command code then its detail then a CE reward then its detail stops as a CE with Stop on CE GET on`() {
+        val f = Fixture(stopOnCeGet = true)
+        assertEquals(AutoBattle.ExitReason.CEGet, f.run(reward, details, bond10, details))
+        assertEquals(listOf("center", "close", "center"), f.trace)
+        assertFalse(f.unit.pending)
+        verify(exactly = 0) { f.api.messages.notify(any()) }
+    }
+
+    @Test
+    fun `command code then its detail then a CE reward then its detail notifies CEGet with Stop on CE GET off`() {
+        val f = Fixture(stopOnCeGet = false)
+        assertEquals(AutoBattle.ExitReason.Abort, f.run(reward, details, bond10, details))
+        assertEquals(listOf("center", "close", "center", "close"), f.trace)
+        verify(exactly = 1) { f.api.messages.notify(ScriptNotify.CEGet) }
+    }
+
+    @Test
+    fun `the result screen clears the flag so the next detail screen is a CE`() {
+        val f = Fixture(stopOnCeGet = true)
+        assertEquals(AutoBattle.ExitReason.CEGet, f.run(reward, result, details))
+        assertEquals(listOf("center", "result"), f.trace)
+        assertFalse(f.unit.pending)
+    }
+
+    @Test
+    fun `the repeat screen clears the flag so the next detail screen is a CE`() {
+        val f = Fixture(stopOnCeGet = true)
+        assertEquals(AutoBattle.ExitReason.CEGet, f.run(reward, repeat, details))
+        assertEquals(listOf("center", "repeat"), f.trace)
+        assertFalse(f.unit.pending)
     }
 }
