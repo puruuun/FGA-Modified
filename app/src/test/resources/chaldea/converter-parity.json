@@ -18304,476 +18304,6 @@
     "expected": "c1x11x315,#,bh14"
   },
   {
-    "name": "triggered-skill-unreadable-leaves-nobody-404200",
-    "data": {
-      "team": {
-        "onFieldSvts": [
-          {
-            "svtId": 404200,
-            "skillIds": [
-              889550,
-              890450,
-              891650
-            ],
-            "tdId": 404201
-          },
-          {
-            "svtId": 10002,
-            "skillIds": [
-              100020,
-              100021,
-              100022
-            ],
-            "tdId": 100029
-          },
-          {
-            "svtId": 10003,
-            "skillIds": [
-              100030,
-              100031,
-              100032
-            ],
-            "tdId": 100039
-          }
-        ],
-        "backupSvts": [
-          {
-            "svtId": 10004,
-            "skillIds": [
-              100040,
-              100041,
-              100042
-            ],
-            "tdId": 100049
-          },
-          null,
-          null
-        ],
-        "mysticCode": {
-          "mysticCodeId": 999
-        }
-      },
-      "actions": [
-        {
-          "type": "skill",
-          "skill": 2,
-          "options": {
-            "playerTarget": 0,
-            "enemyTarget": 0
-          },
-          "svt": 0
-        },
-        {
-          "type": "attack",
-          "attacks": [
-            {
-              "svt": 1,
-              "isTD": true
-            }
-          ],
-          "options": {
-            "enemyTarget": 0
-          }
-        },
-        {
-          "type": "skill",
-          "skill": 2,
-          "options": {
-            "playerTarget": 0,
-            "enemyTarget": 0
-          },
-          "svt": 0
-        },
-        {
-          "type": "attack",
-          "attacks": [
-            {
-              "svt": 0,
-              "isTD": true
-            }
-          ],
-          "options": {
-            "enemyTarget": 0
-          }
-        }
-      ],
-      "delegate": {}
-    },
-    "metadata": {
-      "svt-10002": {
-        "id": 10002,
-        "skills": [
-          {
-            "id": 100020,
-            "functions": [
-              {
-                "funcType": "addState",
-                "funcTargetType": "self"
-              }
-            ]
-          },
-          {
-            "id": 100021,
-            "functions": [
-              {
-                "funcType": "addState",
-                "funcTargetType": "self"
-              }
-            ]
-          },
-          {
-            "id": 100022,
-            "functions": [
-              {
-                "funcType": "addState",
-                "funcTargetType": "self"
-              }
-            ]
-          }
-        ],
-        "noblePhantasms": [
-          {
-            "id": 100029,
-            "effectFlags": [
-              "attackEnemyAll"
-            ],
-            "functions": []
-          }
-        ]
-      },
-      "svt-10003": {
-        "id": 10003,
-        "skills": [
-          {
-            "id": 100030,
-            "functions": [
-              {
-                "funcType": "addState",
-                "funcTargetType": "ptOne"
-              }
-            ]
-          },
-          {
-            "id": 100031,
-            "functions": [
-              {
-                "funcType": "addState",
-                "funcTargetType": "ptOne"
-              }
-            ]
-          },
-          {
-            "id": 100032,
-            "functions": [
-              {
-                "funcType": "addState",
-                "funcTargetType": "ptOne"
-              }
-            ]
-          }
-        ],
-        "noblePhantasms": [
-          {
-            "id": 100039,
-            "effectFlags": [
-              "attackEnemyAll"
-            ],
-            "functions": []
-          }
-        ]
-      },
-      "svt-10004": {
-        "id": 10004,
-        "skills": [
-          {
-            "id": 100040,
-            "functions": [
-              {
-                "funcType": "addState",
-                "funcTargetType": "ptOne"
-              }
-            ]
-          },
-          {
-            "id": 100041,
-            "functions": [
-              {
-                "funcType": "addState",
-                "funcTargetType": "self"
-              }
-            ]
-          },
-          {
-            "id": 100042,
-            "functions": [
-              {
-                "funcType": "addState",
-                "funcTargetType": "self"
-              }
-            ]
-          }
-        ],
-        "noblePhantasms": [
-          {
-            "id": 100049,
-            "effectFlags": [
-              "attackEnemyAll"
-            ],
-            "functions": []
-          }
-        ]
-      },
-      "MC-999": {
-        "id": 999,
-        "skills": [
-          {
-            "functions": [
-              {
-                "funcType": "addState",
-                "funcTargetType": "self"
-              }
-            ]
-          },
-          {
-            "functions": [
-              {
-                "funcType": "addState",
-                "funcTargetType": "ptOne"
-              }
-            ]
-          },
-          {
-            "functions": [
-              {
-                "funcType": "replaceMember",
-                "funcTargetType": "self"
-              }
-            ]
-          }
-        ]
-      },
-      "svt-404200": {
-        "id": 404200,
-        "skills": [
-          {
-            "id": 889550,
-            "num": 1,
-            "functions": [
-              {
-                "funcType": "gainHp",
-                "funcTargetType": "ptOne",
-                "svals": [
-                  {
-                    "Value": 1000
-                  }
-                ]
-              },
-              {
-                "funcType": "addState",
-                "funcTargetType": "ptOne",
-                "buffs": [
-                  {
-                    "type": "avoidState"
-                  }
-                ],
-                "svals": [
-                  {
-                    "Turn": 1
-                  }
-                ]
-              },
-              {
-                "funcType": "addState",
-                "funcTargetType": "ptOne",
-                "buffs": [
-                  {
-                    "type": "upCriticalpoint"
-                  }
-                ],
-                "svals": [
-                  {
-                    "Value": 500,
-                    "Turn": 1
-                  }
-                ]
-              },
-              {
-                "funcType": "addStateShort",
-                "funcTargetType": "ptOne",
-                "buffs": [
-                  {
-                    "type": "upCriticalrate"
-                  }
-                ],
-                "svals": [
-                  {
-                    "Value": 300,
-                    "Turn": 1
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": 890450,
-            "num": 2,
-            "functions": [
-              {
-                "funcType": "addStateShort",
-                "funcTargetType": "self",
-                "buffs": [
-                  {
-                    "type": "upCommandall"
-                  }
-                ],
-                "svals": [
-                  {
-                    "Value": 200,
-                    "Turn": 3
-                  }
-                ]
-              },
-              {
-                "funcType": "gainNp",
-                "funcTargetType": "self",
-                "svals": [
-                  {
-                    "Value": 5000
-                  }
-                ]
-              },
-              {
-                "funcType": "hastenNpturn",
-                "funcTargetType": "self",
-                "svals": [
-                  {
-                    "Value": 2
-                  }
-                ]
-              },
-              {
-                "funcType": "lossHpSafe",
-                "funcTargetType": "self",
-                "svals": [
-                  {
-                    "Value": 2000
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": 891650,
-            "num": 3,
-            "functions": [
-              {
-                "funcType": "addState",
-                "funcTargetType": "ptOne",
-                "buffs": [
-                  {
-                    "type": "invincible"
-                  }
-                ],
-                "svals": [
-                  {
-                    "Turn": 1
-                  }
-                ]
-              },
-              {
-                "funcType": "addState",
-                "funcTargetType": "ptOne",
-                "buffs": [
-                  {
-                    "type": "guts"
-                  }
-                ],
-                "svals": [
-                  {
-                    "Value": 3000,
-                    "Turn": 5
-                  }
-                ]
-              },
-              {
-                "funcType": "addStateShort",
-                "funcTargetType": "ptOne",
-                "buffs": [
-                  {
-                    "type": "regainHp"
-                  }
-                ],
-                "svals": [
-                  {
-                    "Value": 1000,
-                    "Turn": 5
-                  }
-                ]
-              },
-              {
-                "funcType": "subState",
-                "funcTargetType": "ptOne",
-                "svals": [
-                  {}
-                ]
-              },
-              {
-                "funcType": "addStateShort",
-                "funcTargetType": "self",
-                "buffs": [
-                  {
-                    "type": "delayFunction"
-                  }
-                ],
-                "svals": [
-                  {
-                    "Value": 966262,
-                    "Turn": 1
-                  }
-                ]
-              }
-            ]
-          }
-        ],
-        "noblePhantasms": [
-          {
-            "id": 404201,
-            "effectFlags": [
-              "attackEnemyAll"
-            ],
-            "functions": [
-              {
-                "funcType": "addStateShort",
-                "funcTargetType": "self"
-              },
-              {
-                "funcType": "damageNpPierce",
-                "funcTargetType": "enemyAll"
-              },
-              {
-                "funcType": "gainStar",
-                "funcTargetType": "self"
-              },
-              {
-                "funcType": "addStateShort",
-                "funcTargetType": "self"
-              },
-              {
-                "funcType": "addStateShort",
-                "funcTargetType": "self"
-              },
-              {
-                "funcType": "addStateShort",
-                "funcTargetType": "ptOther"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    "expected": "c15,#,c14"
-  },
-  {
     "name": "choice-dependent-leave-option-0",
     "data": {
       "team": {
@@ -23136,5 +22666,1040 @@
       }
     },
     "expected": "b5,#,a4"
+  },
+  {
+    "name": "np-type-change-reverts-after-its-duration-so-targeting-follows-the-original",
+    "data": {
+      "team": {
+        "onFieldSvts": [
+          {
+            "svtId": 10012,
+            "skillIds": [
+              100120,
+              100121,
+              100122
+            ],
+            "tdId": 100125
+          },
+          {
+            "svtId": 10002,
+            "skillIds": [
+              100020,
+              100021,
+              100022
+            ],
+            "tdId": 100029
+          },
+          {
+            "svtId": 10003,
+            "skillIds": [
+              100030,
+              100031,
+              100032
+            ],
+            "tdId": 100039
+          }
+        ],
+        "backupSvts": [
+          {
+            "svtId": 10004,
+            "skillIds": [
+              100040,
+              100041,
+              100042
+            ],
+            "tdId": 100049
+          },
+          null,
+          null
+        ],
+        "mysticCode": {
+          "mysticCodeId": 999
+        }
+      },
+      "actions": [
+        {
+          "type": "skill",
+          "skill": 1,
+          "options": {
+            "playerTarget": 0,
+            "enemyTarget": 0
+          },
+          "svt": 0
+        },
+        {
+          "type": "attack",
+          "attacks": [
+            {
+              "svt": 0,
+              "isTD": true
+            }
+          ],
+          "options": {
+            "enemyTarget": 1
+          }
+        },
+        {
+          "type": "attack",
+          "attacks": [
+            {
+              "svt": 0,
+              "isTD": true
+            }
+          ],
+          "options": {
+            "enemyTarget": 2
+          }
+        }
+      ],
+      "delegate": {
+        "tdTypeChanges": [
+          1
+        ]
+      }
+    },
+    "metadata": {
+      "svt-10002": {
+        "id": 10002,
+        "skills": [
+          {
+            "id": 100020,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "id": 100021,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "id": 100022,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          }
+        ],
+        "noblePhantasms": [
+          {
+            "id": 100029,
+            "effectFlags": [
+              "attackEnemyAll"
+            ],
+            "functions": []
+          }
+        ]
+      },
+      "svt-10003": {
+        "id": 10003,
+        "skills": [
+          {
+            "id": 100030,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          },
+          {
+            "id": 100031,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          },
+          {
+            "id": 100032,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          }
+        ],
+        "noblePhantasms": [
+          {
+            "id": 100039,
+            "effectFlags": [
+              "attackEnemyAll"
+            ],
+            "functions": []
+          }
+        ]
+      },
+      "svt-10004": {
+        "id": 10004,
+        "skills": [
+          {
+            "id": 100040,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          },
+          {
+            "id": 100041,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "id": 100042,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          }
+        ],
+        "noblePhantasms": [
+          {
+            "id": 100049,
+            "effectFlags": [
+              "attackEnemyAll"
+            ],
+            "functions": []
+          }
+        ]
+      },
+      "MC-999": {
+        "id": 999,
+        "skills": [
+          {
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          },
+          {
+            "functions": [
+              {
+                "funcType": "replaceMember",
+                "funcTargetType": "self"
+              }
+            ]
+          }
+        ]
+      },
+      "svt-10012": {
+        "id": 10012,
+        "skills": [
+          {
+            "id": 100120,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "id": 100121,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self",
+                "buffs": [
+                  {
+                    "type": "tdTypeChange"
+                  }
+                ],
+                "svals": [
+                  {
+                    "Turn": 1
+                  }
+                ]
+              },
+              {
+                "funcType": "addState",
+                "funcTargetType": "self",
+                "buffs": [
+                  {
+                    "type": "tdTypeChangeArts"
+                  }
+                ],
+                "svals": [
+                  {
+                    "Turn": 1
+                  }
+                ]
+              },
+              {
+                "funcType": "addState",
+                "funcTargetType": "self",
+                "buffs": [
+                  {
+                    "type": "tdTypeChangeBuster"
+                  }
+                ],
+                "svals": [
+                  {
+                    "Turn": 1
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": 100122,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          }
+        ],
+        "noblePhantasms": [
+          {
+            "id": 100125,
+            "effectFlags": [
+              "attackEnemyOne"
+            ],
+            "functions": [],
+            "script": {
+              "tdTypeChangeIDs": [
+                100126,
+                100125
+              ]
+            }
+          },
+          {
+            "id": 100126,
+            "effectFlags": [
+              "attackEnemyAll"
+            ],
+            "functions": [],
+            "script": {
+              "tdTypeChangeIDs": [
+                100126,
+                100125
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "expected": "b74,#,t14"
+  },
+  {
+    "name": "np-type-change-still-active-before-its-duration-ends",
+    "data": {
+      "team": {
+        "onFieldSvts": [
+          {
+            "svtId": 10012,
+            "skillIds": [
+              100120,
+              100121,
+              100122
+            ],
+            "tdId": 100125
+          },
+          {
+            "svtId": 10002,
+            "skillIds": [
+              100020,
+              100021,
+              100022
+            ],
+            "tdId": 100029
+          },
+          {
+            "svtId": 10003,
+            "skillIds": [
+              100030,
+              100031,
+              100032
+            ],
+            "tdId": 100039
+          }
+        ],
+        "backupSvts": [
+          {
+            "svtId": 10004,
+            "skillIds": [
+              100040,
+              100041,
+              100042
+            ],
+            "tdId": 100049
+          },
+          null,
+          null
+        ],
+        "mysticCode": {
+          "mysticCodeId": 999
+        }
+      },
+      "actions": [
+        {
+          "type": "skill",
+          "skill": 1,
+          "options": {
+            "playerTarget": 0,
+            "enemyTarget": 0
+          },
+          "svt": 0
+        },
+        {
+          "type": "attack",
+          "attacks": [
+            {
+              "svt": 0,
+              "isTD": true
+            }
+          ],
+          "options": {
+            "enemyTarget": 1
+          }
+        },
+        {
+          "type": "attack",
+          "attacks": [
+            {
+              "svt": 0,
+              "isTD": true
+            }
+          ],
+          "options": {
+            "enemyTarget": 2
+          }
+        }
+      ],
+      "delegate": {
+        "tdTypeChanges": [
+          1
+        ]
+      }
+    },
+    "metadata": {
+      "svt-10002": {
+        "id": 10002,
+        "skills": [
+          {
+            "id": 100020,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "id": 100021,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "id": 100022,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          }
+        ],
+        "noblePhantasms": [
+          {
+            "id": 100029,
+            "effectFlags": [
+              "attackEnemyAll"
+            ],
+            "functions": []
+          }
+        ]
+      },
+      "svt-10003": {
+        "id": 10003,
+        "skills": [
+          {
+            "id": 100030,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          },
+          {
+            "id": 100031,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          },
+          {
+            "id": 100032,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          }
+        ],
+        "noblePhantasms": [
+          {
+            "id": 100039,
+            "effectFlags": [
+              "attackEnemyAll"
+            ],
+            "functions": []
+          }
+        ]
+      },
+      "svt-10004": {
+        "id": 10004,
+        "skills": [
+          {
+            "id": 100040,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          },
+          {
+            "id": 100041,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "id": 100042,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          }
+        ],
+        "noblePhantasms": [
+          {
+            "id": 100049,
+            "effectFlags": [
+              "attackEnemyAll"
+            ],
+            "functions": []
+          }
+        ]
+      },
+      "MC-999": {
+        "id": 999,
+        "skills": [
+          {
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          },
+          {
+            "functions": [
+              {
+                "funcType": "replaceMember",
+                "funcTargetType": "self"
+              }
+            ]
+          }
+        ]
+      },
+      "svt-10012": {
+        "id": 10012,
+        "skills": [
+          {
+            "id": 100120,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "id": 100121,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self",
+                "buffs": [
+                  {
+                    "type": "tdTypeChange"
+                  }
+                ],
+                "svals": [
+                  {
+                    "Turn": 2
+                  }
+                ]
+              },
+              {
+                "funcType": "addState",
+                "funcTargetType": "self",
+                "buffs": [
+                  {
+                    "type": "tdTypeChangeArts"
+                  }
+                ],
+                "svals": [
+                  {
+                    "Turn": 2
+                  }
+                ]
+              },
+              {
+                "funcType": "addState",
+                "funcTargetType": "self",
+                "buffs": [
+                  {
+                    "type": "tdTypeChangeBuster"
+                  }
+                ],
+                "svals": [
+                  {
+                    "Turn": 2
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": 100122,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          }
+        ],
+        "noblePhantasms": [
+          {
+            "id": 100125,
+            "effectFlags": [
+              "attackEnemyOne"
+            ],
+            "functions": [],
+            "script": {
+              "tdTypeChangeIDs": [
+                100126,
+                100125
+              ]
+            }
+          },
+          {
+            "id": 100126,
+            "effectFlags": [
+              "attackEnemyAll"
+            ],
+            "functions": [],
+            "script": {
+              "tdTypeChangeIDs": [
+                100126,
+                100125
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "expected": "b74,#,4"
+  },
+  {
+    "name": "np-type-change-with-permanent-duration-never-reverts",
+    "data": {
+      "team": {
+        "onFieldSvts": [
+          {
+            "svtId": 10012,
+            "skillIds": [
+              100120,
+              100121,
+              100122
+            ],
+            "tdId": 100125
+          },
+          {
+            "svtId": 10002,
+            "skillIds": [
+              100020,
+              100021,
+              100022
+            ],
+            "tdId": 100029
+          },
+          {
+            "svtId": 10003,
+            "skillIds": [
+              100030,
+              100031,
+              100032
+            ],
+            "tdId": 100039
+          }
+        ],
+        "backupSvts": [
+          {
+            "svtId": 10004,
+            "skillIds": [
+              100040,
+              100041,
+              100042
+            ],
+            "tdId": 100049
+          },
+          null,
+          null
+        ],
+        "mysticCode": {
+          "mysticCodeId": 999
+        }
+      },
+      "actions": [
+        {
+          "type": "skill",
+          "skill": 1,
+          "options": {
+            "playerTarget": 0,
+            "enemyTarget": 0
+          },
+          "svt": 0
+        },
+        {
+          "type": "attack",
+          "attacks": [
+            {
+              "svt": 0,
+              "isTD": true
+            }
+          ],
+          "options": {
+            "enemyTarget": 1
+          }
+        },
+        {
+          "type": "attack",
+          "attacks": [
+            {
+              "svt": 0,
+              "isTD": true
+            }
+          ],
+          "options": {
+            "enemyTarget": 2
+          }
+        }
+      ],
+      "delegate": {
+        "tdTypeChanges": [
+          1
+        ]
+      }
+    },
+    "metadata": {
+      "svt-10002": {
+        "id": 10002,
+        "skills": [
+          {
+            "id": 100020,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "id": 100021,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "id": 100022,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          }
+        ],
+        "noblePhantasms": [
+          {
+            "id": 100029,
+            "effectFlags": [
+              "attackEnemyAll"
+            ],
+            "functions": []
+          }
+        ]
+      },
+      "svt-10003": {
+        "id": 10003,
+        "skills": [
+          {
+            "id": 100030,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          },
+          {
+            "id": 100031,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          },
+          {
+            "id": 100032,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          }
+        ],
+        "noblePhantasms": [
+          {
+            "id": 100039,
+            "effectFlags": [
+              "attackEnemyAll"
+            ],
+            "functions": []
+          }
+        ]
+      },
+      "svt-10004": {
+        "id": 10004,
+        "skills": [
+          {
+            "id": 100040,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          },
+          {
+            "id": 100041,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "id": 100042,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          }
+        ],
+        "noblePhantasms": [
+          {
+            "id": 100049,
+            "effectFlags": [
+              "attackEnemyAll"
+            ],
+            "functions": []
+          }
+        ]
+      },
+      "MC-999": {
+        "id": 999,
+        "skills": [
+          {
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "ptOne"
+              }
+            ]
+          },
+          {
+            "functions": [
+              {
+                "funcType": "replaceMember",
+                "funcTargetType": "self"
+              }
+            ]
+          }
+        ]
+      },
+      "svt-10012": {
+        "id": 10012,
+        "skills": [
+          {
+            "id": 100120,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          },
+          {
+            "id": 100121,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self",
+                "buffs": [
+                  {
+                    "type": "tdTypeChange"
+                  }
+                ],
+                "svals": [
+                  {
+                    "Turn": -1
+                  }
+                ]
+              },
+              {
+                "funcType": "addState",
+                "funcTargetType": "self",
+                "buffs": [
+                  {
+                    "type": "tdTypeChangeArts"
+                  }
+                ],
+                "svals": [
+                  {
+                    "Turn": -1
+                  }
+                ]
+              },
+              {
+                "funcType": "addState",
+                "funcTargetType": "self",
+                "buffs": [
+                  {
+                    "type": "tdTypeChangeBuster"
+                  }
+                ],
+                "svals": [
+                  {
+                    "Turn": -1
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": 100122,
+            "functions": [
+              {
+                "funcType": "addState",
+                "funcTargetType": "self"
+              }
+            ]
+          }
+        ],
+        "noblePhantasms": [
+          {
+            "id": 100125,
+            "effectFlags": [
+              "attackEnemyOne"
+            ],
+            "functions": [],
+            "script": {
+              "tdTypeChangeIDs": [
+                100126,
+                100125
+              ]
+            }
+          },
+          {
+            "id": 100126,
+            "effectFlags": [
+              "attackEnemyAll"
+            ],
+            "functions": [],
+            "script": {
+              "tdTypeChangeIDs": [
+                100126,
+                100125
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "expected": "b74,#,4"
   }
 ]

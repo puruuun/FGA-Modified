@@ -69,8 +69,12 @@ private suspend fun followTriggered(metadata: ChaldeaMetadata, skillId: Int, dep
         metadata.skill(skillId)
     } catch (e: CancellationException) {
         throw e
+    } catch (e: ChaldeaImportException) {
+        throw e
+    } catch (e: CancellationException) {
+        throw e
     } catch (_: Exception) {
-        return null
+        fail(ChaldeaImportError.NETWORK)
     }
     val functions = skill.functions()
     if (functions.any { f -> f.text("funcTargetType") == "self" && f.buffTypes().any { it in REVIVE_BUFFS } }) return null

@@ -104,12 +104,14 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
         private val skills = metadata.array("skills") ?: fail(ChaldeaImportError.METADATA, "$id")
         private val skillIds = share.array("skillIds") ?: fail(ChaldeaImportError.DATA)
         private val noblePhantasms = metadata.array("noblePhantasms")?.filterIsInstance<JsonObject>().orEmpty()
-        var np: JsonObject? = noblePhantasms.firstOrNull { it.int("id") == share.int("tdId") }
+        private val tdId = share.int("tdId")
+        var np: JsonObject? = noblePhantasms.firstOrNull { it.int("id") == tdId }
             private set
         var npFlags: Set<String>? = null
         var leaves: List<LeaveEffect?> = emptyList()
         var leave: PendingLeave? = null
         var npLeaveTurns = 0
+        var npChangeTurns = 0
         var npUses = 0
 
         fun skillOrNull(index: Int): JsonObject? {
@@ -117,11 +119,17 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
             return skills.filterIsInstance<JsonObject>().firstOrNull { it.int("id") == id }
         }
 
-        fun changeNp(type: Int) {
+        fun revertNp() {
+            np = noblePhantasms.firstOrNull { it.int("id") == tdId }
+            npFlags = null
+        }
+
+        fun changeNp(type: Int, turns: Int) {
             val id = (np?.obj("script")?.array("tdTypeChangeIDs")?.getOrNull(type - 1) as? JsonPrimitive)?.intOrNull
             val next = noblePhantasms.firstOrNull { it.int("id") == id } ?: return
             np = next
             npFlags = null
+            npChangeTurns = turns
         }
 
         fun skill(index: Int): JsonObject {
@@ -214,6 +222,7 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
             for (index in 0..2) {
                 val member = front[index] ?: continue
                 if (member.npLeaveTurns > 0) member.npLeaveTurns--
+                if (member.npChangeTurns > 0 && --member.npChangeTurns == 0) member.revertNp()
                 val leave = member.leave ?: continue
                 leave.turn--
                 if (leave.turn <= 0) {
@@ -282,7 +291,7 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
             if (skill.hasBuff("tdTypeChange")) {
                 val type = (npTypes.removeFirstOrNull() as? JsonPrimitive)?.intOrNull ?: fail(ChaldeaImportError.DATA)
                 target = npTypeButton(type, skill.hasBuff("tdTypeChangeQuick")) ?: fail(ChaldeaImportError.DATA)
-                member.changeNp(type)
+                member.changeNp(type, npChangeDuration(skill))
             }
             when {
                 member.id == 205000 && index == 2 -> {
@@ -322,6 +331,12 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
         }
     }
 }
+
+private val NP_CHANGE_BUFFS = setOf("tdTypeChangeArts", "tdTypeChangeBuster", "tdTypeChangeQuick")
+
+private fun npChangeDuration(skill: JsonObject) = skill.functions()
+    .firstOrNull { f -> f.buffTypes().any { it in NP_CHANGE_BUFFS } }
+    ?.array("svals")?.firstOrNull()?.let { it as? JsonObject }?.int("Turn") ?: 0
 
 private fun npTypeButton(type: Int, withQuick: Boolean) = if (withQuick) {
     when (type) { 1 -> "2"; 2 -> "3"; 3 -> "1"; else -> null }

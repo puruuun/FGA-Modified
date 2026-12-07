@@ -17,7 +17,6 @@ import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class ChaldeaTriggeredSkillTest {
@@ -43,16 +42,28 @@ class ChaldeaTriggeredSkillTest {
     private val metadata = leaving.getValue("metadata").jsonObject
     private fun withoutEffects(id: Int) = JsonObject(mapOf("id" to JsonPrimitive(id), "functions" to JsonArray(emptyList())))
 
-    @Test fun `unreadable triggered skills never fail the import and leave nobody`() = runBlocking {
-        val leaves = converter(leaving) { metadata.getValue("skill-$it").jsonObject }.convert(link(leaving))
-        val unknown = converter(leaving) { withoutEffects(it) }.convert(link(leaving))
-        assertNotEquals(unknown, leaves)
-        for (failure in listOf<Exception>(
-            IOException("offline"), ChaldeaImportException(ChaldeaImportError.NETWORK), ChaldeaImportException(ChaldeaImportError.METADATA, "1"),
-            NoSuchElementException()
-        )) {
-            assertEquals(unknown, converter(leaving) { throw failure }.convert(link(leaving)), failure.toString())
+    @Test fun `unreadable triggered skills fail the import with the error of the failed read`() = runBlocking {
+        val readable = converter(leaving) { metadata.getValue("skill-$it").jsonObject }.convert(link(leaving))
+        assertTrue(readable.isNotEmpty())
+        val failures = listOf<Pair<Exception, ChaldeaImportError>>(
+            IOException("offline") to ChaldeaImportError.NETWORK,
+            NoSuchElementException() to ChaldeaImportError.NETWORK,
+            ChaldeaImportException(ChaldeaImportError.NETWORK) to ChaldeaImportError.NETWORK,
+            ChaldeaImportException(ChaldeaImportError.METADATA, "1") to ChaldeaImportError.METADATA
+        )
+        for ((failure, error) in failures) {
+            assertEquals(error, assertFailsWith<ChaldeaImportException>(failure.toString()) {
+                converter(leaving) { throw failure }.convert(link(leaving))
+            }.error)
         }
+    }
+
+    @Test fun `a triggered skill that is missing deeper in the chain fails the import`() {
+        val chain = fixture("trigger-chain-depth-5-followed")
+        val chainMetadata = chain.getValue("metadata").jsonObject
+        assertEquals(ChaldeaImportError.NETWORK, assertFailsWith<ChaldeaImportException> {
+            runBlocking { converter(chain) { if (it == 910003) throw IOException("offline") else chainMetadata.getValue("skill-$it").jsonObject }.convert(link(chain)) }
+        }.error)
     }
 
     @Test fun `cancellation while reading a triggered skill is not swallowed`() {
