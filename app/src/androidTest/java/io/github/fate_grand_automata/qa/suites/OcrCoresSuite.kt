@@ -90,6 +90,7 @@ private fun coreRun(runner: SupportDeviceTestRunner, case: JSONObject, test: Str
     val problems = buildList {
         if (!complete) add("$reads reads of ${samples.pyTexts.size} crops")
         if (equal < minEqual) add("equal to Python $equal < $minEqual")
+        if (report.getInt("pinsHeld") < report.getInt("pinCount")) add("${report.getInt("pinsHeld")} of ${report.getInt("pinCount")} pins held")
         if (report.getInt("restoreFailures") > 0) add("${report.getInt("restoreFailures")} pins not restored to their original mask")
         if (errors.length() > 0) add("${errors.length()} errors ${(0 until minOf(errors.length(), MAX_ERRORS)).map { errors.getString(it) }}")
     }

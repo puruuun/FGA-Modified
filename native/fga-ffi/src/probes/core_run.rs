@@ -69,11 +69,20 @@ fn wait_for_pool(
     limit: Duration,
     mut scan: impl FnMut() -> Vec<String>,
 ) -> Result<Vec<String>, String> {
+    if expected == 0 {
+        return Ok(Vec::new());
+    }
     let started = Instant::now();
     loop {
         let found = scan();
-        if found.len() >= expected {
+        if found.len() == expected {
             return Ok(found);
+        }
+        if found.len() > expected {
+            return Err(format!(
+                "found {}, expected {expected} tract pool threads",
+                found.len()
+            ));
         }
         if started.elapsed() >= limit {
             return Err(format!(
@@ -333,6 +342,9 @@ fn run_lane<R: CropReader, O: MaskOps>(
     }
     result.ended = Some(Instant::now());
     result.pins = pins.finish();
+    result
+        .errors
+        .extend(result.pins.iter().filter_map(PinRecord::pin_problem));
     result
         .errors
         .extend(result.pins.iter().filter_map(PinRecord::restore_problem));
@@ -866,7 +878,45 @@ mod tests {
             short.unwrap_err(),
             "found 1 of 2 tract pool threads after 20 ms"
         );
-        assert_eq!(wait_for_pool(0, Duration::ZERO, Vec::new), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn a_pool_of_more_threads_than_expected_is_refused() {
+        let found = wait_for_pool(2, Duration::from_millis(500), || {
+            (0..3).map(|i| format!("/proc/self/task/{i}")).collect()
+        });
+        assert_eq!(found.unwrap_err(), "found 3, expected 2 tract pool threads");
+    }
+
+    #[test]
+    fn a_one_thread_load_never_takes_threads_from_the_scan() {
+        let mut scans = 0;
+        let found = wait_for_pool(0, Duration::from_millis(500), || {
+            scans += 1;
+            vec!["/proc/self/task/9".to_owned()]
+        });
+        assert_eq!(found, Ok(Vec::new()));
+        assert_eq!(scans, 0);
+    }
+
+    #[test]
+    fn a_pin_that_did_not_hold_is_an_error_of_the_run() {
+        let tid = affinity::current_tid();
+        let mut ops = fake_ops();
+        ops.unreadable = vec![tid];
+        let mut lanes = vec![lane(false)];
+        let crops = crops(2);
+        let plan = plan_of(vec![vec![6]], Pin::Shared);
+        let results = run_lanes(&mut lanes, &plan, &crops, &[], &ops);
+        let pins = &results[0].pins;
+        assert!(pins.iter().filter(|p| p.held()).count() < pins.len());
+        let errors = &results[0].errors;
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].contains("original mask could not be read"),
+            "{errors:?}"
+        );
+        assert_eq!(results[0].reads.len(), 2);
     }
 
     #[test]

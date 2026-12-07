@@ -14,6 +14,13 @@ mod cores {
     use fga_ffi::run_guarded;
     use fga_sensing::image::GrayImage;
     use serde_json::Value;
+    use std::sync::{Mutex, MutexGuard, PoisonError};
+
+    static LOADS: Mutex<()> = Mutex::new(());
+
+    fn one_load_at_a_time() -> MutexGuard<'static, ()> {
+        LOADS.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 
     fn ok_json(text: &str) -> Value {
         serde_json::from_str(text.strip_prefix("OK: ").unwrap()).unwrap()
@@ -59,6 +66,7 @@ mod cores {
 
     #[test]
     fn every_crop_is_handed_out_once_by_one_or_by_two_workers() {
+        let _loads = one_load_at_a_time();
         let stand_in = onnx::write("ocr_cores", "stand-in.onnx", &onnx::stand_in());
         let crops = blank_crops(9);
         let all: Vec<usize> = (0..9).collect();
@@ -93,6 +101,7 @@ mod cores {
 
     #[test]
     fn pinned_runs_report_their_pins_or_why_they_cannot_run() {
+        let _loads = one_load_at_a_time();
         let stand_in = onnx::write("ocr_cores_pins", "stand-in.onnx", &onnx::stand_in());
         let crops = blank_crops(3);
         let shared = ok_json(&run_guarded(|| ocr_core_run(&stand_in, &crops, 1, 1, 1)));
@@ -113,6 +122,7 @@ mod cores {
 
     #[test]
     fn two_workers_read_the_fixed_samples_as_python_does() {
+        let _loads = one_load_at_a_time();
         let Some((model, dir)) = local_files("ocr cores model test") else {
             return;
         };

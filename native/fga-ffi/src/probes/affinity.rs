@@ -146,6 +146,24 @@ impl PinRecord {
             && matches!(&self.after_restore, Some(Ok(mask)) if mask == original)
     }
 
+    pub fn pin_problem(&self) -> Option<String> {
+        if self.held() {
+            return None;
+        }
+        let what = match (&self.original, &self.set, &self.read_back) {
+            (Err(e), _, _) => format!(
+                "was not pinned: the original mask could not be read: {}",
+                e.message
+            ),
+            (_, Err(e), _) => format!("was refused: {}", e.message),
+            (_, _, Err(e)) => format!("was not read back: {}", e.message),
+            (_, _, Ok(mask)) => {
+                format!("read back {mask:?}, not the requested {:?}", self.requested)
+            }
+        };
+        Some(format!("pin of {} (tid {}) {what}", self.thread, self.tid))
+    }
+
     pub fn restore_problem(&self) -> Option<String> {
         if self.set.is_err() || self.restore_verified() {
             return None;
@@ -154,16 +172,24 @@ impl PinRecord {
             (None, _) => "was not restored".to_owned(),
             (Some(Err(e)), _) => format!("restore failed: {}", e.message),
             (Some(Ok(())), Some(Err(e))) => format!("restore not read back: {}", e.message),
-            (Some(Ok(())), Some(Ok(mask))) => {
-                format!("restored to {mask:?}, not to {:?}", self.original)
-            }
+            (Some(Ok(())), Some(Ok(mask))) => match &self.original {
+                Ok(original) => format!("restored to {mask:?}, not to {original:?}"),
+                Err(e) => format!("restored to {mask:?}, original unknown: {}", e.message),
+            },
             (Some(Ok(())), None) => "restore not read back".to_owned(),
         };
         Some(format!("pin of {} (tid {}) {what}", self.thread, self.tid))
     }
 }
 
-pub fn pin_with<O: MaskOps + ?Sized>(ops: &O, thread: String, tid: i32, cpus: &[u32]) -> PinRecord {
+fn not_read_back() -> OsError {
+    OsError {
+        errno: None,
+        message: "the mask was not read back".to_owned(),
+    }
+}
+
+fn start_pin<O: MaskOps + ?Sized>(ops: &O, thread: String, tid: i32, cpus: &[u32]) -> PinRecord {
     let original = ops.get(tid);
     let set = match &original {
         Ok(_) => ops.set(tid, cpus),
@@ -181,7 +207,7 @@ pub fn pin_with<O: MaskOps + ?Sized>(ops: &O, thread: String, tid: i32, cpus: &[
         requested: cpus.to_vec(),
         original,
         set,
-        read_back: ops.get(tid),
+        read_back: Err(not_read_back()),
         restored: None,
         after_restore: None,
     }
@@ -212,8 +238,10 @@ impl<'a, O: MaskOps + ?Sized> PinSet<'a, O> {
     }
 
     pub fn pin(&mut self, thread: String, tid: i32, cpus: &[u32]) {
-        let record = pin_with(self.ops, thread, tid, cpus);
-        self.records.push(record);
+        self.records.push(start_pin(self.ops, thread, tid, cpus));
+        if let Some(record) = self.records.last_mut() {
+            record.read_back = self.ops.get(record.tid);
+        }
     }
 
     pub fn finish(mut self) -> Vec<PinRecord> {
@@ -247,6 +275,8 @@ pub mod fake {
         pub refuse_restore: bool,
         pub panic_on_set_of: Option<i32>,
         pub panic_on_cpus: Option<Vec<u32>>,
+        pub panic_on_read_of: Option<Vec<u32>>,
+        pub refuse_sets: bool,
         pub default: Option<Vec<u32>>,
     }
 
@@ -258,6 +288,8 @@ pub mod fake {
                 refuse_restore: false,
                 panic_on_set_of: None,
                 panic_on_cpus: None,
+                panic_on_read_of: None,
+                refuse_sets: false,
                 default: None,
             }
         }
@@ -280,15 +312,24 @@ pub mod fake {
             if self.unreadable.contains(&tid) {
                 return Err(refused("sched_getaffinity"));
             }
-            self.mask(tid).ok_or_else(|| OsError {
+            let mask = self.mask(tid).ok_or_else(|| OsError {
                 errno: Some(3),
                 message: "sched_getaffinity: No such process (os error 3)".to_owned(),
-            })
+            })?;
+            assert_ne!(
+                self.panic_on_read_of.as_ref(),
+                Some(&mask),
+                "read of {mask:?}"
+            );
+            Ok(mask)
         }
 
         fn set(&self, tid: i32, cpus: &[u32]) -> Result<(), OsError> {
             assert_ne!(self.panic_on_set_of, Some(tid), "set of {tid}");
             assert_ne!(self.panic_on_cpus.as_deref(), Some(cpus), "set to {cpus:?}");
+            if self.refuse_sets {
+                return Err(refused("sched_setaffinity"));
+            }
             let mut masks = self.masks.lock().unwrap();
             if let Some(default) = &self.default {
                 masks.entry(tid).or_insert_with(|| default.clone());
@@ -380,6 +421,53 @@ mod tests {
     }
 
     #[test]
+    fn a_panic_while_reading_back_restores_the_thread_just_pinned() {
+        let mut ops = FakeMasks::new(&[(1, all())]);
+        ops.panic_on_read_of = Some(vec![6, 7]);
+        let unwound = catch_unwind(AssertUnwindSafe(|| {
+            let mut pins = PinSet::new(&ops);
+            pins.pin("caller".to_owned(), 1, &[6, 7]);
+        }));
+        assert!(unwound.is_err());
+        assert_eq!(ops.mask(1), Some(all()));
+    }
+
+    #[test]
+    fn every_pin_that_did_not_hold_names_its_reason() {
+        let mut unreadable = FakeMasks::new(&[(1, all())]);
+        unreadable.unreadable = vec![1];
+        let record = PinSet::new(&unreadable).pin_one(1, &[6]);
+        let problem = record.pin_problem().unwrap();
+        assert!(
+            problem.contains("original mask could not be read"),
+            "{problem}"
+        );
+        assert_eq!(record.restore_problem(), None);
+
+        let mut refusing = FakeMasks::new(&[(1, all())]);
+        refusing.refuse_sets = true;
+        let record = PinSet::new(&refusing).pin_one(1, &[6]);
+        assert!(record.pin_problem().unwrap().contains("was refused"));
+        assert_eq!(record.restore_problem(), None);
+
+        let held = PinSet::new(&FakeMasks::new(&[(1, all())])).pin_one(1, &[6]);
+        assert_eq!(held.pin_problem(), None);
+        let mut moved = held.clone();
+        moved.read_back = Ok(vec![0, 6]);
+        assert_eq!(
+            moved.pin_problem().unwrap(),
+            "pin of caller (tid 1) read back [0, 6], not the requested [6]"
+        );
+    }
+
+    impl<O: MaskOps> PinSet<'_, O> {
+        fn pin_one(mut self, tid: i32, cpus: &[u32]) -> PinRecord {
+            self.pin("caller".to_owned(), tid, cpus);
+            self.finish().remove(0)
+        }
+    }
+
+    #[test]
     fn a_failed_or_wrong_restore_is_a_problem() {
         let mut ops = FakeMasks::new(&[(1, all())]);
         ops.refuse_restore = true;
@@ -397,7 +485,7 @@ mod tests {
             record
                 .restore_problem()
                 .unwrap()
-                .contains("restored to [6]")
+                .contains("restored to [6], not to [0, 1, 2, 3, 4, 5, 6, 7]")
         );
         record.after_restore = Some(Ok(all()));
         assert!(record.restore_verified());
@@ -420,7 +508,7 @@ mod tests {
         });
         assert!(unwound.is_err());
         assert_eq!(Os.get(tid).unwrap(), original);
-        let record = pin_with(&Os, "test".to_owned(), tid, &[u32::MAX]);
+        let record = PinSet::new(&Os).pin_one(tid, &[u32::MAX]);
         assert_eq!(record.set.as_ref().unwrap_err().errno, None);
         assert!(!record.held());
     }
