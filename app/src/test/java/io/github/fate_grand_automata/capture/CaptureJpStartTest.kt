@@ -21,6 +21,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class CaptureJpStartTest {
+    private val previousParser = KotlinParserFixture.install()
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var prefs: PrefsCore
 
@@ -39,6 +40,7 @@ class CaptureJpStartTest {
     }
 
     @After fun clean() {
+        KotlinParserFixture.restore(previousParser)
         CaptureTracker.discardRun()
         CaptureTracker.setRunning(false)
         CaptureTracker.delete()

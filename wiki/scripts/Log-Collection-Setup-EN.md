@@ -64,4 +64,5 @@ With collection active, **launch FGO fresh** (if it was already open, close and 
 
 - **Certificate rejected warning**: Confirm the KR certificate was installed as a **CA certificate** (not Wi-Fi), or—in External proxy mode—that **HTTPS filtering (decryption) is disabled for FGO** in the proxy app.
 - **Works on Wi-Fi but FGO fails on cellular data (LTE/5G)**: Because FGO traffic goes through FGA during collection, check Android settings to make sure **mobile data is allowed for FGA**.
+- **The collection screen says "Responses are not being recorded" and names the capture engine**: this build lacks the capture engine or could not load it, so responses are not recorded while automation and the game connection keep working; reinstall a released beta or stable APK.
 - **Where collected data appears**: Inspect collected data in the main screen **profile card (Account dashboard)**, **[Battle Log](Battle-Log-EN.md)**, **[Friend Manager](Friend-Manager-EN.md)**, and **[Chaldea Auto Sync](Chaldea-Sync-EN.md)**.

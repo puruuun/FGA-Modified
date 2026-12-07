@@ -8,13 +8,17 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 class CaptureBattleFeedTest {
+    private val previousParser = KotlinParserFixture.install()
     @BeforeTest fun reset() {
         CaptureTracker.discardRun()
         CaptureTracker.setRunning(false)
         CaptureTracker.delete()
         CaptureTracker.battleInbox.clear()
     }
-    @AfterTest fun clean() = reset()
+    @AfterTest fun clean() {
+        reset()
+        KotlinParserFixture.restore(previousParser)
+    }
     private val feed = CaptureBattleFeed()
     private fun send(path: String, json: String, host: String = "yfgo-game.netmarble.com") =
         CaptureTracker.onGameResponse("https://$host$path", json.toByteArray(), null)

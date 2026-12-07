@@ -68,6 +68,7 @@ import io.github.fate_grand_automata.capture.captureAccountCards
 import io.github.fate_grand_automata.capture.CaptureConsent
 import io.github.fate_grand_automata.capture.CaptureController
 import io.github.fate_grand_automata.capture.CaptureEnableAction
+import io.github.fate_grand_automata.capture.CaptureEngineUnavailable
 import io.github.fate_grand_automata.capture.CaptureProxySnapshot
 import io.github.fate_grand_automata.capture.CaptureProxyState
 import io.github.fate_grand_automata.capture.CaptureProxyStatus
@@ -123,6 +124,7 @@ data class GainsTrackerUiState(
     val certSaving: Boolean = false,
     val droppedCount: Int = 0,
     val lastDroppedPath: String? = null,
+    val engineUnavailable: CaptureEngineUnavailable? = null,
     val connectionMode: CaptureConnectionMode = CaptureConnectionMode.Vpn,
     val proxyPort: Int = CaptureConnectionMode.DEFAULT_PROXY_PORT,
     val proxyStatus: CaptureProxySnapshot = CaptureProxySnapshot(),
@@ -190,6 +192,13 @@ class GainsTrackerViewModel @Inject constructor(
         val lastDroppedPath: String?,
     )
 
+    private data class SaveStatus(
+        val now: Long,
+        val path: String?,
+        val busy: Boolean,
+        val engine: CaptureEngineUnavailable?,
+    )
+
     private data class ProxyUiStatus(
         val mode: CaptureConnectionMode,
         val port: Int,
@@ -216,8 +225,10 @@ class GainsTrackerViewModel @Inject constructor(
         ) { running, failures, reason, dropped, lastPath ->
             VpnStatus(running, failures, reason, dropped, lastPath)
         },
-        combine(CaptureTracker.accounts, clock, savedPath, CertificateSaveGuard.saving) { _, now, path, busy -> Triple(now, path, busy) },
-    ) { enabled, stopWithService, (exists, installed), vpn, (now, path, busy) ->
+        combine(CaptureTracker.accounts, clock, savedPath, CertificateSaveGuard.saving, CaptureTracker.engineUnavailable) { _, now, path, busy, engine ->
+            SaveStatus(now, path, busy, engine)
+        },
+    ) { enabled, stopWithService, (exists, installed), vpn, (now, path, busy, engine) ->
         GainsTrackerUiState(
             enabled = enabled,
             stopWithService = stopWithService,
@@ -232,6 +243,7 @@ class GainsTrackerViewModel @Inject constructor(
             certSaving = busy,
             droppedCount = vpn.droppedCount,
             lastDroppedPath = vpn.lastDroppedPath,
+            engineUnavailable = engine,
             nowMillis = now * 1000L,
         )
     }
@@ -933,6 +945,16 @@ fun GainsTrackerContent(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
+                        if (state.running) state.engineUnavailable?.let { engine ->
+                            Text(
+                                when (engine) {
+                                    CaptureEngineUnavailable.NotPackaged -> stringResource(R.string.capture_engine_not_packaged)
+                                    is CaptureEngineUnavailable.LoadFailed -> stringResource(R.string.capture_engine_load_failed, engine.message)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
 
                         val isProxyMode = state.connectionMode == CaptureConnectionMode.AdGuard ||
                             state.connectionMode == CaptureConnectionMode.Root

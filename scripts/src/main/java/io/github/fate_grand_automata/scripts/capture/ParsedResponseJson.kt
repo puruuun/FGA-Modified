@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.scripts.capture
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -7,10 +8,15 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.intOrNull
 
 object ParsedResponseJson {
     const val SCHEMA = 2
+    const val MAX_NESTING = 401
+
+    @OptIn(ExperimentalSerializationApi::class)
+    private val json = Json { maxNestingDepth = MAX_NESTING }
 
     fun encode(parsed: ParsedResponse?): String {
         parsed ?: return "null"
@@ -31,8 +37,13 @@ object ParsedResponseJson {
         )).toString()
     }
 
-    fun decode(text: String): ParsedResponse? {
-        val root = Json.parseToJsonElement(text)
+    fun decode(text: String): ParsedResponse? = fromRoot(json.parseToJsonElement(text))
+
+    @OptIn(ExperimentalSerializationApi::class)
+    fun decode(bytes: ByteArray): ParsedResponse? =
+        fromRoot(bytes.inputStream().use { json.decodeFromStream(JsonElement.serializer(), it) })
+
+    private fun fromRoot(root: JsonElement): ParsedResponse? {
         if (root == JsonNull) return null
         root as JsonObject
         require(root.keys.toList() == listOf("schema", "view", "responseText", "sections", "replacesAccount")) { "keys" }

@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
 class CaptureTrackerTest {
+    private val previousParser = KotlinParserFixture.install()
     @Test fun jpLoginTagsItsOwnAccountAndKeepsKrSeparate() {
         fun loginAt(host: String, id: Int, name: String) = feed("https://$host/login/top", """{
             "response":[{"nid":"login","resCode":"00","success":{}},{"nid":"userdata","resCode":"00","success":{}}],
@@ -38,7 +39,10 @@ class CaptureTrackerTest {
         CaptureTracker.delete()
     }
 
-    @AfterTest fun clean() = reset()
+    @AfterTest fun clean() {
+        reset()
+        KotlinParserFixture.restore(previousParser)
+    }
 
     private fun feed(path: String, body: String) = CaptureTracker.onGameResponse(
         if (path.startsWith("https://")) path else "https://yfgo-game.netmarble.com$path",

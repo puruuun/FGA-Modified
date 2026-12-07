@@ -82,6 +82,7 @@ class ExportTestProvider : DocumentsProvider() {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "ko")
 class CaptureExportRecoveryTest {
+    private val previousParser = KotlinParserFixture.install()
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
     private lateinit var provider: ExportTestProvider
     private fun prefs() = PrefsCore(PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)), context)
@@ -105,6 +106,7 @@ class CaptureExportRecoveryTest {
     }
 
     @After fun cleanup() {
+        KotlinParserFixture.restore(previousParser)
         CertificateSaveGuard.finish()
         CertificateSaveGuard.endVpn()
         CaptureTracker.setRunning(false)

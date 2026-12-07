@@ -805,34 +805,38 @@ abstract class CheckRustKeepRules : DefaultTask() {
     @TaskAction
     fun check() {
         val seeds = seedsFile.get().asFile
-        if (!seeds.isFile) throw GradleException("R8 wrote no ${seeds.path}; cannot check that RustSensing keeps its native methods")
+        if (!seeds.isFile) throw GradleException("R8 wrote no ${seeds.path}; cannot check that RustSensing and RustCapture keep their native methods")
         val seedLines = seeds.readLines().map { it.trim() }.toSet()
-        val cls = "io.github.fate_grand_automata.sensing.RustSensing"
-        val wanted = listOf(
-            cls,
-            "$cls: $cls INSTANCE",
-            "$cls: java.lang.String load(java.lang.String)",
-            "$cls: int[] readScore(byte[],int,int)",
-            "$cls: int[] readNpLevel(byte[],int,int)",
-            "$cls: int[] readSkillLevel(byte[],int,int,int)",
-            "$cls: int[] readNpTurns(byte[],int,int)",
-            "$cls: int[] readBond(byte[],int,int,int)",
-            "$cls: int[] readWeekly(byte[],int,int,int)",
-            "$cls: int[] readGiftCount(byte[],int,int)",
-            "$cls: int unload()",
-            "$cls: int isLoaded()",
-            "$cls: java.lang.String loadKorean(java.lang.String)",
-            "$cls: int unloadKorean()",
+        val sensing = "io.github.fate_grand_automata.sensing.RustSensing"
+        val capture = "io.github.fate_grand_automata.capture.RustCapture"
+        val wanted = mapOf(
+            sensing to listOf(
+                "java.lang.String load(java.lang.String)",
+                "int[] readScore(byte[],int,int)",
+                "int[] readNpLevel(byte[],int,int)",
+                "int[] readSkillLevel(byte[],int,int,int)",
+                "int[] readNpTurns(byte[],int,int)",
+                "int[] readBond(byte[],int,int,int)",
+                "int[] readWeekly(byte[],int,int,int)",
+                "int[] readGiftCount(byte[],int,int)",
+                "int unload()",
+                "int isLoaded()",
+                "java.lang.String loadKorean(java.lang.String)",
+                "int unloadKorean()",
+            ),
+            capture to listOf(
+                "byte[] parse(java.lang.String,byte[],java.lang.String)",
+            ),
         )
-        val missing = wanted.filterNot { it in seedLines }
-        val renamed = mappingFile.get().asFile.useLines { lines ->
-            lines.none { it == "$cls -> $cls:" }
-        }
-        if (missing.isNotEmpty() || renamed) {
+        val missing = wanted.flatMap { (cls, natives) -> listOf(cls, "$cls: $cls INSTANCE") + natives.map { "$cls: $it" } }
+            .filterNot { it in seedLines }
+        val classLines = mappingFile.get().asFile.useLines { lines -> lines.filter { it.endsWith(":") }.toSet() }
+        val renamed = wanted.keys.filterNot { "$it -> $it:" in classLines }
+        if (missing.isNotEmpty() || renamed.isNotEmpty()) {
             throw GradleException(
-                "R8 did not keep RustSensing for JNI (check app/proguard-rust.pro). " +
+                "R8 did not keep RustSensing and RustCapture for JNI (check app/proguard-rust.pro). " +
                     "Missing from ${seeds.path}: $missing" +
-                    (if (renamed) "; ${mappingFile.get().asFile.path} does not map $cls to itself" else ""),
+                    (if (renamed.isNotEmpty()) "; ${mappingFile.get().asFile.path} does not map $renamed to themselves" else ""),
             )
         }
         stamp.get().asFile.writeText("ok\n")
@@ -944,7 +948,7 @@ if (engineRegistered) {
             if (variant.isMinifyEnabled) {
                 val mapping = variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE)
                 val checkKeep = tasks.register<CheckRustKeepRules>("checkRustKeepRules$cap") {
-                    description = "Fails the ${variant.name} build when R8 did not keep RustSensing and its natives."
+                    description = "Fails the ${variant.name} build when R8 did not keep RustSensing, RustCapture and their natives."
                     mappingFile.set(mapping)
                     seedsFile.set(mapping.map { it.asFile.resolveSibling("seeds.txt") }.let { layout.file(it) })
                     stamp.set(layout.buildDirectory.file("intermediates/checkRustKeepRules/${variant.name}/ok.txt"))

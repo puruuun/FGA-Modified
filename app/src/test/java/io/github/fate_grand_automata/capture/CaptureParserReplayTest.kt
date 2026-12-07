@@ -8,6 +8,8 @@ import io.github.fate_grand_automata.scripts.capture.CapturedBattle
 import io.github.fate_grand_automata.scripts.capture.ChaldeaExport
 import io.github.fate_grand_automata.scripts.capture.ICaptureParser
 import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
+import io.github.fate_grand_automata.scripts.capture.ParsedResponse
+import io.github.fate_grand_automata.scripts.capture.ParsedResponseJson
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.IdentityHashMap
 import java.security.MessageDigest
 import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
@@ -80,6 +83,7 @@ class CaptureParserReplayTest {
                 out["state $id"] = stored.stateOf(id)?.let { state -> ByteArrayOutputStream().also(state::writeTo).toString(Charsets.UTF_8) }.toString()
                 out["chaldea $id"] = stored.stateOf(id)?.let(ChaldeaExport::body).toString()
                 out["roster $id"] = stored.roster(id)?.toJson().toString()
+                out["summary $id"] = stored.summary(id, time).toString()
             }
             outside.setRunning(false)
             stored.save()
@@ -285,5 +289,104 @@ class CaptureParserReplayTest {
         }
         println("REPLAY folders=${folders.size} failed=${failures.size}")
         assertEquals(emptyList(), failures)
+    }
+
+    private class RecordedResponse(val stem: String, val status: String?, val response: Response)
+
+    private fun recordedFolders(samples: File): List<Pair<File, List<RecordedResponse>>> {
+        val hosts = CaptureNames.HOST_SERVERS.entries.associate { (host, server) -> server to host }
+        return samples.walkTopDown().filter { it.isDirectory && it.listFiles()?.any { f -> f.name.endsWith(".meta.json") } == true }
+            .sortedBy { it.path }.toList().map { folder ->
+                folder to folder.listFiles()!!.filter { it.name.endsWith(".meta.json") }.sortedBy { it.name }.map { meta ->
+                    val info = Json.parseToJsonElement(meta.readText()).jsonObject
+                    fun field(key: String) = (info[key] as? JsonPrimitive)?.contentOrNull
+                    val stem = meta.name.removeSuffix(".meta.json")
+                    RecordedResponse(stem, field("status"), Response("https://${hosts.getValue(field("server")!!)}/${field("path")}",
+                        File(folder, "$stem.body").readBytes(), field("contentEncoding")))
+                }
+            }
+    }
+
+    private class OutputParser(private val outputs: IdentityHashMap<ByteArray, File>) : ICaptureParser {
+        var read = 0
+            private set
+        var missing = 0
+            private set
+
+        override fun parse(target: String, payload: ByteArray, contentEncoding: String?): ParsedResponse? {
+            val file = outputs.getValue(payload)
+            if (!file.isFile) return null.also { missing++ }
+            read++
+            return ParsedResponseJson.decode(file.readBytes())
+        }
+    }
+
+    // #879, docs/design/0027-capture-rust.md
+    @Test fun localSamplesGiveTheSameResultsWithTheRustOutput() {
+        val samples = System.getenv("FGA_CAPTURE_SAMPLES")?.let(::File)
+        val rustOut = System.getenv("FGA_CAPTURE_RUST_OUT")?.let(::File)
+        assumeTrue(samples != null && rustOut != null, "FGA_CAPTURE_SAMPLES and FGA_CAPTURE_RUST_OUT are not set")
+        val failures = mutableListOf<String>()
+        val folders = recordedFolders(samples!!)
+        for ((index, entry) in folders.withIndex()) {
+            val (folder, recorded) = entry
+            val server = folder.parentFile.name
+            val delivered = recorded.filter { it.status?.toIntOrNull() in 200..299 && it.response.payload.isNotEmpty() }
+            val outputs = IdentityHashMap<ByteArray, File>()
+            delivered.forEach { outputs[it.response.payload] = File(rustOut!!, "$server/${folder.name}/${it.stem}.golden.json") }
+            val rust = OutputParser(outputs)
+            val responses = delivered.map { it.response }
+            val kotlin = replayParsed(File(directory, "rust$index-k"), server, responses)
+            val fromRust = replayParsed(File(directory, "rust$index-r"), server, responses, rust)
+            val diff = differences(kotlin, fromRust)
+            val files = kotlin.keys.filter { it.startsWith("file ") }
+            println("RUST REPLAY $server/${folder.name} responses=${recorded.size} delivered=${delivered.size} rustOutputs=${rust.read} " +
+                "rustRefused=${rust.missing} results=${kotlin.size} files=${files.size} accounts=${kotlin.keys.count { it.startsWith("state ") }} " +
+                "battles=${kotlin["battleCount"]} rosters=${files.count { it.endsWith("friends.json") }} " +
+                "outsideLog=${files.count { it.endsWith("outside-log.json") }} differences=${diff.size}")
+            diff.forEach { println("RUST REPLAY   differs: ${it.replace(Regex("[0-9]{5,}"), "<n>")}") }
+            if (diff.isNotEmpty()) failures += "$server/${folder.name}"
+        }
+        println("RUST REPLAY folders=${folders.size} failed=${failures.size}")
+        assertTrue(folders.isNotEmpty())
+        assertEquals(emptyList(), failures)
+    }
+
+    private class GoldenRoundTrip : ICaptureParser {
+        private val kotlin = KotlinCaptureParser()
+        override fun parse(target: String, payload: ByteArray, contentEncoding: String?): ParsedResponse? =
+            ParsedResponseJson.decode(ParsedResponseJson.encode(kotlin.parse(target, payload, contentEncoding)).toByteArray(Charsets.UTF_8))
+    }
+
+    // #879, docs/design/0027-capture-rust.md
+    @Test fun aLoneSurrogateInAKeptStringStoresTheSameBytes() {
+        val name = "Lone\\ud800Name"
+        val responses = listOf(
+            r("login/top", login(a, 10, 100).replace("\"Sample $a\"", "\"$name\""), deflate = true),
+            r("home/top", """{"cache":{"updated":{"userGame":[{"userId":"$a","name":"$name","exp":150}]}}}"""),
+            r("friend/top", """{"response":[{"nid":"friend","resCode":"00"}],"cache":{"replaced":{
+                "tblFriend":[{"userId":"$a","friendId":"80001","status":3},{"userId":"80001","friendId":"$a","status":3},
+                  {"userId":"$a","friendId":"80002","status":1},{"userId":"80002","friendId":"$a","status":2}]},
+                "updated":{"otherUserGame":[${follower(1, "80001", 100200).replace("\"Friend 80001\"", "\"$name\"")},${follower(1, "80002", 100400)}],
+                  "userGame":[{"userId":"$a","name":"Sample $a"}]},"serverTime":1800000050}}""", deflate = true),
+            r("battle/setup", """{"cache":{"updated":{"battle":[{"id":null,"questId":94000201}]}}}"""),
+            r("battle/result", """{"response":[{"success":{"phaseClearQp":100,"oldUserGame":[{"userId":"$a","exp":200,"name":"$name"}]}}],
+                "cache":{"updated":{"userGame":[{"userId":"$a","exp":330,"name":"$name"}]}}}"""),
+        )
+        val kotlin = replayParsed(File(directory, "lone-k"), "KR", responses)
+        val roundTrip = replayParsed(File(directory, "lone-r"), "KR", responses, GoldenRoundTrip())
+        val diff = differences(kotlin, roundTrip)
+        diff.forEach { println("LONE SURROGATE differs: $it") }
+        assertEquals(listOf("chaldea $a", "outsideOpen", "summary $a"), diff.map { it.substringBefore(" (") }.sorted())
+        assertTrue("Lone?Name" in roundTrip.getValue("summary $a") && "Lone\uD800Name" in kotlin.getValue("summary $a"))
+        val fileKeys = kotlin.keys.filter { it.startsWith("file ") }
+        assertTrue(fileKeys.any { it.endsWith("friends.json") } && fileKeys.any { it.contains("account-state") }, fileKeys.toString())
+        assertTrue(kotlin.getValue("trace").contains("current=$a"))
+        assertEquals(emptyList(), diff.filter { it.startsWith("file ") })
+        assertEquals(fileKeys.sorted(), roundTrip.keys.filter { it.startsWith("file ") }.sorted())
+        assertTrue(fileKeys.all { kotlin[it]!!.toByteArray(Charsets.UTF_8).contentEquals(roundTrip[it]!!.toByteArray(Charsets.UTF_8)) })
+        assertTrue(fileKeys.any { "Lone?Name" in kotlin.getValue(it) }, "the stored files hold the name as ?")
+        val chaldea = "chaldea $a"
+        assertTrue(kotlin.getValue(chaldea).toByteArray(Charsets.UTF_8).contentEquals(roundTrip.getValue(chaldea).toByteArray(Charsets.UTF_8)))
     }
 }

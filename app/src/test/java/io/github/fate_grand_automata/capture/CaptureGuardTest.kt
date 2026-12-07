@@ -11,7 +11,7 @@ class CaptureGuardTest {
         assertTrue(ran)
     }
 
-    @Test fun trackerSurvivesAMalformedFriendTop() {
+    @Test fun trackerSurvivesAMalformedFriendTop() = KotlinParserFixture.use {
         CaptureTracker.delete()
         CaptureTracker.onGameResponse("https://yfgo-game.netmarble.com/friend/top", """{"cache":{"updated":""".toByteArray(), null)
         CaptureTracker.onGameResponse("https://yfgo-game.netmarble.com/friend/top", ByteArray(10), "gzip")

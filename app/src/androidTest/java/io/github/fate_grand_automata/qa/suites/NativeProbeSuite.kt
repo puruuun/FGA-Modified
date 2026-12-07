@@ -9,6 +9,7 @@ import org.junit.runner.notification.RunListener
 
 internal fun runNativeProbeCase(case: JSONObject): JSONObject {
     val test = case.getString("test")
+    if (test.startsWith("captureParse")) return runCaptureProbeCase(test)
     var skipped: String? = null
     val core = JUnitCore()
     core.addListener(object : RunListener() {

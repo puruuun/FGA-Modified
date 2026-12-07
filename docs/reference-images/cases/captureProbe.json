@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "suite": "nativeProbe",
+  "cases": [
+    { "name": "captureParseMatchesKotlin", "suite": "nativeProbe", "test": "captureParseMatchesKotlin" },
+    { "name": "captureParseTiming", "suite": "nativeProbe", "test": "captureParseTiming" }
+  ]
+}

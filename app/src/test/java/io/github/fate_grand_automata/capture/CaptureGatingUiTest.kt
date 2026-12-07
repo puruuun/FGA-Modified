@@ -26,12 +26,16 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [32], qualifiers = "en-w840dp-h800dp-hdpi")
 class CaptureGatingUiTest {
+    private val previousParser = KotlinParserFixture.install()
     private val compose = createComposeRule()
     @get:Rule val rules = screenshotRules(compose)
     private val fixture by lazy { DashboardUiFixture() }
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
-    @After fun cleanTracker() { CaptureTracker.delete() }
+    @After fun cleanTracker() {
+        CaptureTracker.delete()
+        KotlinParserFixture.restore(previousParser)
+    }
 
     private fun more(on: Boolean) = compose.setContent {
         FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.Icons { fixture.More(captureOn = on) } } }

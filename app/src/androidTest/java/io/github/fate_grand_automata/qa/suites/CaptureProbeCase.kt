@@ -1,0 +1,135 @@
+package io.github.fate_grand_automata.qa.suites
+
+import android.os.SystemClock
+import android.util.Log
+import io.github.fate_grand_automata.BuildConfig
+import io.github.fate_grand_automata.capture.RustCaptureNative
+import io.github.fate_grand_automata.capture.RustCaptureParser
+import io.github.fate_grand_automata.qa.NativeProbe
+import io.github.fate_grand_automata.scripts.capture.CaptureNames
+import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
+import io.github.fate_grand_automata.scripts.capture.ParsedResponse
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
+import java.util.zip.GZIPOutputStream
+
+// #879, docs/design/0027-capture-rust.md
+internal fun runCaptureProbeCase(test: String): JSONObject {
+    if (!NativeProbe.loaded) {
+        val reason = NativeProbe.skipReason()
+        Log.w(CAPTURE_TAG, "$test: skipped, $reason")
+        return JSONObject().put("test", test).put("skipped", reason)
+    }
+    val rust = RustCaptureParser(BuildConfig.NATIVE_READER, RustCaptureNative)
+    check(rust.available()) { "the capture engine is unavailable: ${rust.unavailable.value}" }
+    val actual = when (test) {
+        "captureParseMatchesKotlin" -> matchesKotlin(rust)
+        "captureParseTiming" -> timing(rust)
+        else -> error("Unknown capture probe $test")
+    }
+    Log.i(CAPTURE_TAG, "$test: $actual")
+    return actual.put("test", test)
+}
+
+private const val CAPTURE_TAG = "FgaCaptureProbe"
+private const val ROUNDS = 3
+
+private class Body(val name: String, val path: String, val json: String, val encoding: String?) {
+    val target = "https://${CaptureNames.GAME_HOST}/$path"
+    val payload: ByteArray = encode(json.toByteArray(Charsets.UTF_8), encoding)
+}
+
+private fun encode(bytes: ByteArray, encoding: String?): ByteArray = when (encoding) {
+    null -> bytes
+    "gzip" -> ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bytes) } }.toByteArray()
+    "zlib" -> ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(bytes) } }.toByteArray()
+    "deflate" -> ByteArrayOutputStream().also { out ->
+        DeflaterOutputStream(out, Deflater(Deflater.DEFAULT_COMPRESSION, true)).use { it.write(bytes) }
+    }.toByteArray()
+    else -> error(encoding)
+}
+
+private fun home(n: Int) = """{"response":[{"nid":"home","resCode":"00"}],"cache":{"updated":{"userItem":[""" +
+    (1..n).joinToString(",") { """{"userId":"7001","itemId":$it,"num":${it * 3}}""" } +
+    """]},"serverTime":1800000000}}"""
+
+private fun login(servants: Int) = """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":0}}],"cache":{"replaced":{""" +
+    """"userGame":[{"userId":"7001","name":"Probe","exp":100,"qp":1000,"freeStone":3,"actMax":140,"actRecoverAt":1800000000}],""" +
+    """"userItem":[{"userId":"7001","itemId":100,"num":10}],"userSvt":[""" +
+    (1..servants).joinToString(",") {
+        """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},"lv":${it % 120},"exp":${it * 37},"limitCount":4,""" +
+            """"skillLv1":10,"skillLv2":9,"skillLv3":8,"treasureDeviceLv1":1,"hp":${1000 + it},"atk":${900 + it},"createdAt":1700000000}"""
+    } +
+    """]},"serverTime":1800000000}}"""
+
+private fun follower(user: Int) = """{"userId":"$user","userName":"Friend $user","userLv":150,"mainSupportDeckIds":[1],""" +
+    """"userSvtLeaderHash":[""" + (1..8).joinToString(",") { deck ->
+        """{"supportDeckId":$deck,"classId":$deck,"svtId":${100100 + user % 300},"lv":90,"treasureDeviceLv":1,"skillLv1":10,""" +
+            """"skillLv2":9,"skillLv3":8,"appendPassiveSkill":[{"skillId":3001000,"skillLv":10}],""" +
+            """"equipTarget1":{"svtId":9400340,"limitCount":4,"lv":100},"updatedAt":1799990000}"""
+    } + "]}"
+
+private fun friendTop(friends: Int) = """{"response":[{"nid":"friend","resCode":"00"}],"cache":{"replaced":{"tblFriend":[""" +
+    (1..friends).joinToString(",") { """{"userId":"7001","friendId":"${80000 + it}","status":3}""" } +
+    """]},"updated":{"otherUserGame":[""" + (1..friends).joinToString(",") { follower(80000 + it) } +
+    """],"userGame":[{"userId":"7001","name":"Probe"}]},"serverTime":1800000050}}"""
+
+private fun same(rust: ParsedResponse?, kotlin: ParsedResponse?): Boolean = rust == kotlin
+
+private fun matchesKotlin(rust: RustCaptureParser): JSONObject {
+    val kotlin = KotlinCaptureParser()
+    val bodies = listOf(
+        Body("identity", "home/top", home(20), null),
+        Body("gzip", "home/top", home(20), "gzip"),
+        Body("zlib-deflate", "home/top", home(20), "zlib"),
+        Body("raw-deflate", "home/top", home(20), "deflate"),
+        Body("login-top", "login/top", login(50), "deflate"),
+        Body("friend-top", "friend/top", friendTop(20), "deflate"),
+        Body("refused", "home/top", """{"cache":{"updated":""", null),
+    )
+    val results = JSONArray()
+    val differ = mutableListOf<String>()
+    for (body in bodies) {
+        val fromRust = rust.parse(body.target, body.payload, body.encoding?.let { if (it == "zlib") "deflate" else it })
+        val fromKotlin = kotlin.parse(body.target, body.payload, body.encoding?.let { if (it == "zlib") "deflate" else it })
+        val equal = same(fromRust, fromKotlin)
+        if (!equal) differ += body.name
+        results.put(JSONObject().put("body", body.name).put("parsed", fromRust != null).put("equal", equal))
+    }
+    check(bodies.single { it.name == "refused" }.let { rust.parse(it.target, it.payload, null) } == null) { "the refused body parsed" }
+    check(differ.isEmpty()) { "Rust and Kotlin differ on $differ" }
+    return JSONObject().put("bodies", results)
+}
+
+private fun timing(rust: RustCaptureParser): JSONObject {
+    val kotlin = KotlinCaptureParser()
+    val bodies = listOf(
+        Body("login-top-5mb", "login/top", login(26_500), "deflate"),
+        Body("friend-top-13mb", "friend/top", friendTop(6_000), "deflate"),
+    )
+    val results = JSONArray()
+    for (body in bodies) {
+        val decoded = body.json.toByteArray(Charsets.UTF_8).size
+        var lastRust: ParsedResponse? = null
+        var lastKotlin: ParsedResponse? = null
+        val rustMs = (1..ROUNDS).map { _ ->
+            val started = SystemClock.elapsedRealtimeNanos()
+            lastRust = rust.parse(body.target, body.payload, body.encoding)
+            (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
+        }
+        val kotlinMs = (1..ROUNDS).map { _ ->
+            val started = SystemClock.elapsedRealtimeNanos()
+            lastKotlin = kotlin.parse(body.target, body.payload, body.encoding)
+            (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
+        }
+        check(lastRust != null && same(lastRust, lastKotlin)) { "${body.name}: Rust and Kotlin differ" }
+        results.put(
+            JSONObject().put("body", body.name).put("decodedBytes", decoded).put("payloadBytes", body.payload.size)
+                .put("rustMs", JSONArray(rustMs)).put("kotlinMs", JSONArray(kotlinMs)),
+        )
+    }
+    return JSONObject().put("bodies", results)
+}

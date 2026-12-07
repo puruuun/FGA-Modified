@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.capture
 
 import android.content.Context
+import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
 import io.github.fate_grand_automata.prefs.core.LogRetentionPrefsCore
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
@@ -12,7 +13,6 @@ import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.CapturedBattle
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
 import io.github.fate_grand_automata.scripts.capture.ICaptureParser
-import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,8 +48,9 @@ object CaptureTracker {
     /** Replaced in tests to verify same-second updates without clock flakiness. */
     @Volatile internal var clockSeconds: () -> Long = { System.currentTimeMillis() / 1000 }
     internal val battleInbox = CaptureBattleInbox()
-    /** Decodes and parses each response; design 0027 swaps in the Rust parser here (C1-3). */
-    @Volatile internal var parser: ICaptureParser = KotlinCaptureParser()
+    internal val rustParser = RustCaptureParser(BuildConfig.NATIVE_READER, RustCaptureNative)
+    @Volatile internal var parser: ICaptureParser = rustParser
+    val engineUnavailable: StateFlow<CaptureEngineUnavailable?> get() = rustParser.unavailable
     private const val SAVE_DELAY_SECONDS = 2L
     private val _rosterRevision = MutableStateFlow(0L)
     /** Changes whenever any friend roster was rewritten; the rosters themselves stay on disk (issue #258). */
@@ -384,6 +385,7 @@ internal fun guardedCapture(path: String, encodedSize: Int, block: () -> Unit) {
         block()
     } catch (t: Throwable) {
         Timber.w("Capture: handling %s (%d bytes) failed: %s", path, encodedSize, t.javaClass.simpleName)
-        CaptureTracker.recordDroppedResponse(path, encodedSize.toLong(), CaptureDropReason.HandlerFailure)
+        val reason = if (t is RustCaptureOutOfMemory) CaptureDropReason.OutOfMemory else CaptureDropReason.HandlerFailure
+        CaptureTracker.recordDroppedResponse(path, encodedSize.toLong(), reason)
     }
 }

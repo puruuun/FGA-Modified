@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.capture.CaptureAutoStart
 import io.github.fate_grand_automata.capture.CaptureTracker
+import io.github.fate_grand_automata.capture.KotlinParserFixture
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.enums.GameServer
@@ -19,6 +20,7 @@ import kotlin.test.assertTrue
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class ChaldeaSyncHooksTest {
+    private val previousParser = KotlinParserFixture.install()
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var prefs: PrefsCore
 
@@ -46,6 +48,7 @@ class ChaldeaSyncHooksTest {
     }
 
     @After fun cleanup() {
+        KotlinParserFixture.restore(previousParser)
         ChaldeaSyncManager.hooks = null
         CaptureTracker.delete()
         CaptureTracker.starting = false
