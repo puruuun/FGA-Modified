@@ -3720,63 +3720,6 @@
       "bleedRight720": 5
     },
     {
-      "name": "Jp-np-support-np-143344-311.png",
-      "server": "Jp",
-      "frame": "crop",
-      "file": "docs/reference-images/Jp/support-np-143344-311.png",
-      "region720": [
-        362,
-        130,
-        448,
-        48
-      ],
-      "rows": [
-        {
-          "rowY720": 0,
-          "np": 1
-        }
-      ],
-      "skip": "coverage: crop is 448x48 but the production name region is 448x52"
-    },
-    {
-      "name": "Jp-np-support-np-143344-512.png",
-      "server": "Jp",
-      "frame": "crop",
-      "file": "docs/reference-images/Jp/support-np-143344-512.png",
-      "region720": [
-        362,
-        130,
-        448,
-        48
-      ],
-      "rows": [
-        {
-          "rowY720": 0,
-          "np": 5
-        }
-      ],
-      "skip": "coverage: crop is 448x48 but the production name region is 448x52"
-    },
-    {
-      "name": "Kr-np-support-np-134749-204.png",
-      "server": "Kr",
-      "frame": "crop",
-      "file": "docs/reference-images/Kr/support-np-134749-204.png",
-      "region720": [
-        362,
-        130,
-        448,
-        48
-      ],
-      "rows": [
-        {
-          "rowY720": 0,
-          "np": 5
-        }
-      ],
-      "skip": "coverage: crop is 448x48 but the production name region is 448x52"
-    },
-    {
       "name": "initial.png",
       "file": "/sdcard/Download/fga-device-qa/initial.png",
       "server": "Kr",
@@ -4706,8 +4649,7 @@
           "grand": 16,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-1920x1080-01-row-2",
@@ -4728,8 +4670,7 @@
           "grand": 16,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-1920x1080-01-row-3",
@@ -4750,8 +4691,7 @@
           "grand": 16,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-1920x1080-02-row-1",
@@ -4793,8 +4733,7 @@
           "grand": 0,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class, grand; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-1920x1080-02-row-3",
@@ -4815,8 +4754,7 @@
           "grand": 12,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class, grand; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-1920x1080-03-row-1",
@@ -4858,8 +4796,7 @@
           "grand": null,
           "display": "Ordinary"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class, display; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-1920x1080-03-row-3",
@@ -4880,8 +4817,7 @@
           "grand": null,
           "display": "Ordinary"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class, display; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-2340x1080-01-row-1",
@@ -4923,8 +4859,7 @@
           "grand": 16,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-2340x1080-01-row-3",
@@ -4945,8 +4880,7 @@
           "grand": 16,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-2340x1080-02-row-1",
@@ -4967,8 +4901,7 @@
           "grand": 16,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-2340x1080-02-row-2",
@@ -4989,8 +4922,7 @@
           "grand": 16,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-2340x1080-02-row-3",
@@ -5011,8 +4943,7 @@
           "grand": 2,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class, grand; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-2340x1080-03-row-1",
@@ -5054,8 +4985,7 @@
           "grand": null,
           "display": "Ordinary"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class, display; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-2340x1080-03-row-3",
@@ -5076,8 +5006,7 @@
           "grand": null,
           "display": "Ordinary"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class, display; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-2560x1440-01-row-1",
@@ -5119,8 +5048,7 @@
           "grand": 16,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-2560x1440-01-row-3",
@@ -5141,8 +5069,7 @@
           "grand": 12,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class, grand; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-2560x1440-02-row-1",
@@ -5163,8 +5090,7 @@
           "grand": 14,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class, grand; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-2560x1440-02-row-2",
@@ -5206,8 +5132,7 @@
           "grand": 16,
           "display": "Compound"
         }
-      ],
-      "skip": "Native holdout measurement only: D-2 misses class; no tuning permitted. See 0014-native-holdout-results.json."
+      ]
     },
     {
       "name": "native-holdout-2560x1440-03-row-1",

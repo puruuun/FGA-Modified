@@ -93,6 +93,8 @@ If the other player's friend list is full and the request prompt remains on scre
 
 **Download images** at the bottom-left of the **Preferred Servants / Preferred CEs** pickers under **Battle Configs → \<config\> → Support** opens the search-and-save dialog directly. Newly saved folders are automatically added to your checked selection while keeping existing checks. Tap **OK** to save into the config; downloaded images remain even if you tap **Cancel**. [Details](Servant-Number-Portraits-EN.md)
 
+**Reset** at the right of the picker's title row clears every tick. Tap **OK** to apply it to the config; **Cancel** keeps the previous selection. It is hidden in delete mode.
+
 <a id="support-append"></a>
 
 ### Support Append Skills

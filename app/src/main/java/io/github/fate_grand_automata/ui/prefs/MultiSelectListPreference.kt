@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import kotlinx.coroutines.withContext
 const val DeleteCloseTag = "deleteModeClose"
 const val DeleteActionTag = "deleteModeAction"
 const val DeleteProgressTag = "deleteModeProgress"
+const val ResetTicksTag = "resetTicks"
 
 @Composable
 fun <T> multiSelectListDialog(
@@ -56,21 +58,14 @@ fun <T> multiSelectListDialog(
 ): FgaDialog {
     val dialog = FgaDialog()
     val context = LocalContext.current
-    // Outlives the dialog: the files and the stored selection must stay in step even if it closes mid-delete.
     val scope = rememberCoroutineScope()
-    // True while the files are being deleted: nothing else may change the marks or start a second delete, and the
-    // dialog stays open, so a second delete cannot start from a reopened dialog that still shows a removed name.
     var deleting by remember { mutableStateOf(false) }
 
     dialog.build(canDismiss = { !deleting }) {
-        // The user's unconfirmed ticks. Not keyed on [selected]: deleting changes the stored selection while the
-        // dialog is open and must not rebuild this from the stored set and lose ticks that are not confirmed yet.
         var current by remember { mutableStateOf(selected) }
-        // Null is normal mode; a set is delete mode with those entries marked.
         var marked by remember { mutableStateOf<Set<T>?>(null) }
         val confirm = FgaDialog()
 
-        // Off while deleting, so back reaches the dialog, which stays open then (canDismiss).
         BackHandler(enabled = marked != null && !deleting) { marked = null }
 
         fun refuse() {
@@ -86,7 +81,11 @@ fun <T> multiSelectListDialog(
 
         val markedNow = marked
         if (markedNow == null) {
-            title(text = title)
+            ResetTitle(
+                title = title,
+                canReset = current.isNotEmpty(),
+                onReset = { current = emptySet() }
+            )
         } else {
             DeleteModeTitle(
                 count = markedNow.size,
@@ -102,8 +101,7 @@ fun <T> multiSelectListDialog(
             onClick = { if (marked == null) current = current.toggle(it) else mark(it) },
             onLongClick = imageDelete?.let { { item -> mark(item) } },
             isMarked = markedNow?.let { set -> { it in set } },
-            // The owner wants the pickers with faces (servants, CEs) one chip per line; the others flow.
-            fillWidth = thumbnails != null
+            fillWidth = thumbnails != null // owner 2026-11-22, #627
         ) { item, isMarked ->
             if (thumbnails != null) FaceThumbnail(thumbnails, item.toString(), marked = isMarked)
             Text(entries[item] ?: "--")
@@ -126,17 +124,13 @@ fun <T> multiSelectListDialog(
                     val requested = marked.orEmpty()
                     deleting = true
                     scope.launch {
-                        // Not cancellable: once a file is gone the stored selection must lose it too.
                         withContext(NonCancellable) {
-                            // Whatever happens, the dialog must not stay locked.
                             try {
                                 val removed = try {
                                     imageDelete?.delete?.invoke(requested).orEmpty()
                                 } catch (e: Exception) {
                                     emptySet()
                                 }
-                                // The stored selection loses the removed names in the delete itself (every config, the
-                                // current one included); writing it again from here with an older copy could bring one back.
                                 if (removed.isNotEmpty()) current -= removed
                                 if (removed != requested) {
                                     Toast.makeText(context, R.string.support_picker_delete_failed, Toast.LENGTH_SHORT).show()
@@ -153,6 +147,23 @@ fun <T> multiSelectListDialog(
     }
 
     return dialog
+}
+
+@Composable
+private fun ResetTitle(title: String, canReset: Boolean, onReset: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f).padding(vertical = 8.dp)
+        )
+        TextButton(onClick = onReset, enabled = canReset, modifier = Modifier.testTag(ResetTicksTag)) {
+            Text(stringResource(R.string.reset))
+        }
+    }
 }
 
 @Composable

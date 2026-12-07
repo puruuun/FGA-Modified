@@ -10,7 +10,7 @@
 
 ## 다운로드·업데이트
 
-**정규판 1.8.3** — 화면 판독을 앱에 들어 있는 판독 엔진으로 바꾸고, 그랜드 서번트와 클래스 스코어 +62를 선호 서번트 없이 쓸 수 있게 했으며, 주간 미션 경로를 고쳤습니다. [변경 사항](wiki/releases/1.8.3-KR.md).
+**정규판 1.8.4** — 퀘스트 뒤 커맨드 코드 획득 화면에서 멈추지 않고, 서포트 목록 필터의 멈춤을 고쳤으며, 이름 색 코드와 시스템 테마를 따르는 위젯을 넣었습니다. [변경 사항](wiki/releases/1.8.4-KR.md).
 
 | 배포판 | APK | Obtainium |
 |---|---|---|
@@ -32,7 +32,7 @@ Android 7 이상 ARM 기기(arm64-v8a / armeabi-v7a)를 지원합니다. 기존 
 | [계정 대시보드](wiki/scripts/Gains-Tracker-KR.md) | 메인 화면의 계정 카드에서 AP, 재화, 서번트, 아이템, 편성, 퀘스트 기록, 상점을 섹션별로 확인합니다. |
 | [프렌드 관리](wiki/scripts/Friend-Manager-KR.md) | 친구 목록의 편성 서번트·예장을 모아 보고 조건으로 거릅니다. |
 | [Chaldea 자동 반영](wiki/scripts/Chaldea-Sync-KR.md) | 수집한 계정 데이터를 Shizuku·루트로 Chaldea에 자동으로 써 넣습니다. |
-| [홈 화면 위젯](wiki/scripts/Widgets-KR.md) | 서비스 시작·중지 위젯과 계정별 AP 위젯을 둡니다. |
+| [홈 화면 위젯](wiki/scripts/Widgets-KR.md) | 서비스 시작·중지 위젯과 계정별 AP 위젯을 둡니다. 기본은 시스템 테마를 따릅니다. |
 | [연속 출격 전 미션 팝업 지우기](wiki/scripts/Mission-Popup-Clear-KR.md) | 쌓인 미션 팝업이 웨이브·턴 표시를 가리지 않게 미리 지웁니다. |
 | [영주 버튼 고정 위치 탭](wiki/scripts/Command-Spell-Tap-KR.md) | 영주 버튼을 화면 비율별 고정 위치로 바로 누릅니다. |
 | [FP 소환 자동 판매](wiki/scripts/FP-Auto-Sell-KR.md) | 서번트칸이 가득 차면 잠금이 아닌 카드를 판매하고, 설정한 배너 위치로 돌아가 소환을 이어 갑니다. |
@@ -77,4 +77,4 @@ FGA(mod)가 도움이 되었다면 [Ko-fi](https://ko-fi.com/puruuun)에서 후�
 
 수정 기준: 공식 FGA v3088 ([기준 커밋](https://github.com/Fate-Grand-Automata/FGA/commit/52367e5956bb1d9f77a25c9e4f9e94c49eb04dfe)). 원본 개발팀의 저작권 고지를 유지합니다. 추가·수정한 부분의 저작권은 puruuun에게 있으며, 같은 MIT 라이선스로 배포합니다.
 
-참조: Chaldea 링크로 커맨드 입력의 변환 규칙은 [Unic31/fgo-converter](https://github.com/Unic31/fgo-converter)(커밋 `1c95510`)의 변환 로직을 참조해 Kotlin으로 옮겼습니다.
+참조: Chaldea 링크로 커맨드 입력의 변환 규칙은 [Unic31/fgo-converter](https://github.com/Unic31/fgo-converter)(커밋 `c4b6571`)의 변환 로직을 참조해 Kotlin으로 옮겼습니다.
