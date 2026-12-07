@@ -17,6 +17,7 @@ import io.github.fate_grand_automata.qa.suites.verifySupport
 import io.github.fate_grand_automata.qa.suites.verifyFpSell
 import io.github.fate_grand_automata.qa.suites.verifySkillLevel
 import io.github.fate_grand_automata.qa.suites.verifyWeeklyRoute
+import io.github.fate_grand_automata.qa.suites.verifyCommandCode
 import io.github.fate_grand_automata.qa.suites.verifyRankUp
 import io.github.fate_grand_automata.qa.suites.verifySupportLayout
 import io.github.fate_grand_automata.qa.suites.verifySkillLevelPanel
@@ -83,6 +84,7 @@ class SupportDeviceTestRunner : Instrumentation() {
                             "skillLevel" -> api.verifySkillLevel()
                             "weeklyRoute" -> api.verifyWeeklyRoute()
                             "rankUp" -> api.verifyRankUp()
+                            "commandCode" -> api.verifyCommandCode()
                             "supportLayout" -> api.verifySupportLayout()
                             "skillLevelPanel" -> api.verifySkillLevelPanel()
                             "hakunoShuffle" -> api.verifyHakunoShuffle()

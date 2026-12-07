@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "suite": "commandCode",
+  "cases": [
+    {
+      "name": "Jp-command-code-reward-3star",
+      "suite": "commandCode",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/command-code/reward-3star.webp",
+      "note": "Owner JP 2560x1080 capture, 2026-12-07, game area scaled to 720p",
+      "expected": {
+        "commandCode": true,
+        "bond10": false,
+        "ceDetails": false
+      }
+    },
+    {
+      "name": "Jp-command-code-detail-3star",
+      "suite": "commandCode",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/command-code/detail-3star.webp",
+      "note": "Owner JP 2560x1080 capture, 2026-12-07, detail screen opened from the reward screen",
+      "expected": {
+        "commandCode": false,
+        "bond10": false,
+        "ceDetails": true
+      }
+    },
+    {
+      "name": "Kr-command-code-detail-5star",
+      "suite": "commandCode",
+      "server": "Kr",
+      "file": "docs/reference-images/Kr/command-code/detail-5star.webp",
+      "note": "Owner KR 2560x1080 capture, 2026-12-07, detail screen",
+      "expected": {
+        "commandCode": false,
+        "bond10": false,
+        "ceDetails": true
+      }
+    }
+  ]
+}

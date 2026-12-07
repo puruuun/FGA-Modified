@@ -46,6 +46,12 @@ fun IFgoAutomataApi.isRankUpScreen() = images[Images.RankUp] in locations.rankUp
 fun IFgoAutomataApi.isInventoryFull() =
     images[Images.InventoryFull] in locations.inventoryFullRegion
 
+fun IFgoAutomataApi.isBond10RewardScreen() =
+    locations.resultCeRewardRegion.exists(images[Images.Bond10Reward], similarity = 0.75)
+
+fun IFgoAutomataApi.isCeDetailsScreen() =
+    images[Images.CEDetails] in locations.resultCeRewardDetailsRegion
+
 /**
  * Script for starting quests, selecting the support and doing battles.
  */
@@ -375,8 +381,7 @@ class AutoBattle @Inject constructor(
         result()
     }
 
-    private fun isBond10CEReward() =
-        locations.resultCeRewardRegion.exists(images[Images.Bond10Reward], similarity = 0.75)
+    private fun isBond10CEReward() = isBond10RewardScreen()
 
     /**
      * It seems like we need to click on CE (center of screen) to accept them
@@ -391,8 +396,7 @@ class AutoBattle @Inject constructor(
         locations.scriptArea.center.click()
     }
 
-    private fun isCeRewardDetails() =
-        images[Images.CEDetails] in locations.resultCeRewardDetailsRegion
+    private fun isCeRewardDetails() = isCeDetailsScreen()
 
     private fun isDeathAnimation() =
         isInBattle && FieldSlot.list
