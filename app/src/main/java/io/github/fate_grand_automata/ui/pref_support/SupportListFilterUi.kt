@@ -41,20 +41,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
-/**
- * The support list filter part of a support conditions screen (#685, #695): a battle config's screen and a profile's
- * screen show the same items. [summary] says what the "Filtered" labels mean; [extra] goes under it.
- */
+// #685, #695
 class SupportListFilterUi(
     val summary: Int,
-    /** What the notices read; a test passes a fixed value instead of building from the files on disk. */
     val build: (@Composable (SupportPrefsCore) -> SupportFilterBuild?)? = null,
     val extra: @Composable () -> Unit = {},
-    /** False for a profile: it belongs to no script, so the script-only items are hidden. */
     val script: Boolean = true,
 )
 
-/** The build of [config]'s settings, rebuilt whenever one of them changes. Null until the first build is done. */
 @Composable
 internal fun rememberSupportFilterBuild(config: SupportPrefsCore): SupportFilterBuild? {
     val context = LocalContext.current.applicationContext
@@ -75,7 +69,7 @@ internal fun rememberCaptureAvailable(prefs: PrefsCore): Boolean {
     return captureFeaturesAvailable(enabled, android.os.Build.VERSION.SDK_INT)
 }
 
-/** What the labels mean and, when these conditions would not run as the active filter, why. No switch: see #695. */
+// #695
 @Composable
 internal fun SupportListFilterHeader(config: SupportPrefsCore, ui: SupportListFilterUi, captureAvailable: Boolean) {
     val build = ui.build?.invoke(config) ?: rememberSupportFilterBuild(config)
@@ -101,7 +95,6 @@ internal fun SupportListFilterHeader(config: SupportPrefsCore, ui: SupportListFi
     }
 }
 
-/** Why a filter that is switched on does not run, or null when nothing stops it. */
 @Composable
 internal fun supportFilterStopReason(build: SupportFilterBuild?): String? = when (build) {
     is SupportFilterBuild.Unmapped -> stringResource(R.string.support_list_filter_unmapped, (build.servants + build.ces).joinToString())
@@ -110,7 +103,6 @@ internal fun supportFilterStopReason(build: SupportFilterBuild?): String? = when
     else -> null
 }
 
-/** Under a condition: whether the filter applies it, or only the script's screen reading does. */
 @Composable
 internal fun FilterScopeLabel(applied: Boolean) {
     Text(

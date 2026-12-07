@@ -53,25 +53,16 @@ import io.github.fate_grand_automata.util.SupportNameResources.getLocalizedServa
 import io.github.fate_grand_automata.util.portraits.ServantPortraitFolder
 import kotlinx.coroutines.flow.map
 
-/**
- * Whether the launcher offers the support list filter (#695): whenever capture is usable. Otherwise the launcher has no
- * chip and no panel and looks as it did before the filter existed. The former "use this feature" switch is gone (#728);
- * a stored `support_filter_feature` is ignored.
- */
+// #695, #728
 @Composable
 internal fun rememberSupportFilterOffered(prefs: PrefsCore): Boolean = rememberCaptureAvailable(prefs)
 
-/**
- * The launcher's right panel for the support list filter (#695, #708): the toggle, where the conditions came from, every
- * active condition, and the two ways to fill them. Editing happens on the profile screen under More.
- */
+// #695, #708
 @Composable
 internal fun SupportFilterLauncherPanel(
     prefs: PrefsCore,
-    /** The battle config selected in the launcher, or null when there is none to take conditions from. */
     selectedConfigId: String?,
     modifier: Modifier = Modifier,
-    /** A test passes a fixed value instead of building from the files on disk. */
     build: (@Composable (SupportPrefsCore) -> SupportFilterBuild?)? = null,
 ) {
     val active = prefs.activeSupportFilter
@@ -93,7 +84,7 @@ internal fun SupportFilterLauncherPanel(
             .fillMaxHeight()
             .padding(start = 4.dp, end = 4.dp, top = 5.dp)
     ) {
-        // The row the middle column's options use, so the toggle looks and behaves like them (owner, #708).
+        // #708
         QuestItemCheckbox(
             checked = on,
             enabled = true,
@@ -106,7 +97,6 @@ internal fun SupportFilterLauncherPanel(
             stringResource(R.string.support_filter_from, sourceLabel(source, sourceName)),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.secondary,
-            // A very long config or profile name must not push the conditions away.
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
@@ -134,7 +124,6 @@ internal fun SupportFilterLauncherPanel(
             }
         }
         SupportListLastResultLine()
-        // The section label style of the middle column ("아이템 자동 사용", "인연포인트").
         Text(
             stringResource(R.string.support_filter_take_from),
             style = MaterialTheme.typography.bodyMedium,
@@ -144,7 +133,7 @@ internal fun SupportFilterLauncherPanel(
         val configName = remember(selectedConfigId) { selectedConfigId?.let { prefs.forBattleConfig(it).name.get() } }
         val takeConfigDescription = stringResource(R.string.support_filter_take_config)
         val loadProfileDescription = stringResource(R.string.support_filter_load_profile)
-        // The size of "모두 초기화", each as wide as its own label; a long label ellipsizes on one line (#719).
+        // #719
         Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = {
@@ -163,10 +152,7 @@ internal fun SupportFilterLauncherPanel(
     }
 }
 
-/**
- * Copies a battle config's conditions into the active filter. A displayed ascension is left behind: no screen of a
- * battle config edits it any more, so a value stored there by a 1.8.2 beta must not come along unseen (#708).
- */
+// #708
 internal fun loadConfigConditions(prefs: PrefsCore, from: SupportPrefsCore, name: String) {
     prefs.activeSupportFilter.copyConditionsFrom(from, withDisplayedAscensions = false)
     prefs.supportFilterSourceName.set(name)
@@ -210,10 +196,6 @@ private fun sourceLabel(source: SupportFilterSource, name: String): String = whe
     SupportFilterSource.Profile -> stringResource(R.string.support_filter_from_profile, name)
 }
 
-/**
- * Every condition the filter applies, one line each and only when set, on the same terms as the criteria builder:
- * final ascension, skills, appends and "+16" count only with a preferred servant.
- */
 @Composable
 internal fun supportFilterLines(settings: SupportFilterSettings): List<String> {
     val context = LocalContext.current
@@ -251,10 +233,7 @@ internal fun supportFilterLines(settings: SupportFilterSettings): List<String> {
     return lines
 }
 
-/**
- * The grand conditions (#704) on the criteria builder's terms: grand servant on its own, +16 whenever grand servant is
- * on (it needs no preferred servant), the bond CE effect and both CE slots only with a preferred CE.
- */
+// #704
 @Composable
 private fun grandParts(settings: SupportFilterSettings): List<String> {
     if (!settings.grandServant) return emptyList()
@@ -269,7 +248,6 @@ private fun grandParts(settings: SupportFilterSettings): List<String> {
     return parts
 }
 
-/** One line of the conditions, for a profile in the profile list. */
 @Composable
 internal fun supportFilterSummary(settings: SupportFilterSettings): String {
     val parts = mutableListOf<String>()
