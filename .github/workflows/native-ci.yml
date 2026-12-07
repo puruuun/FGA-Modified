@@ -1,14 +1,6 @@
 name: Native CI
 
-# The Rust checks (format, clippy, tests, cargo-deny, the Android lint and build, the third-party
-# notices) run only when the Rust core, the notices generator or these workflows change, so plain
-# Kotlin work never waits on them (design 0025, D-7). The paths below equal NATIVE_PATTERNS in
-# tools/ci/ci_gate.py (test_ci_workflows.py compares them). The engine APK, which every code change
-# needs, is built by engine-apk.yml.
-#
-# Pull requests do not trigger this workflow directly: Main CI calls it (workflow_call) for those
-# paths, so these checks are part of the required check "Main CI gate". A pull_request trigger here
-# would run them a second time for the same commit.
+# docs/design/0025-rust-engine-migration.md
 on:
   push:
     branches: [main]
@@ -24,18 +16,12 @@ permissions:
   contents: read
 
 concurrency:
-  # In a called run, github.workflow, github.event_name and github.ref are the caller's. The group
-  # therefore differs per calling workflow and event, so a manual or push run on the same ref cannot
-  # cancel the Rust job of a pull request (which would turn the required check red), and it never
-  # equals Main CI's own group.
   group: native-ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
-  # native-advisories.yml pins the same version; change both together.
   CARGO_DENY_VERSION: 0.21.0
-  # engine-apk.yml pins the same version; change both together.
   CARGO_NDK_VERSION: 4.1.2
 
 jobs:
@@ -48,7 +34,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain
-        # Reads native/rust-toolchain.toml: compiler version, clippy, rustfmt and Android targets.
         run: rustup toolchain install
       - name: Format
         run: cargo fmt --check
@@ -57,34 +42,26 @@ jobs:
       - name: Test
         run: cargo test --workspace
       - name: Clippy and test, fga-sensing with tract
-        # fga-ffi turns on the tract feature (issue #530), so the two workspace steps above already
-        # lint and test fga-sensing with tract and this step repeats them.
-        # The model tests skip themselves here: the model and the samples are local only.
+        # #530
         run: |
           cargo clippy -p fga-sensing --all-targets --features tract -- -D warnings
           cargo test -p fga-sensing --features tract
       - name: Clippy and test, fga-sensing with ort
-        # ort-sys downloads a prebuilt ONNX Runtime from cdn.pyke.io at build time and checks its
-        # hash; on Linux its HTTPS client links the runner's OpenSSL.
         run: |
           cargo clippy -p fga-sensing --all-targets --features ort -- -D warnings
           cargo test -p fga-sensing --features ort
       - name: Clippy and test, fga-ffi with ort-probe
-        # Issue #535: the ONNX Runtime probes of fga-ffi. On the host they link the same prebuilt
-        # runtime as the step above.
+        # #535
         run: |
           cargo clippy --workspace --all-targets --features fga-ffi/ort-probe -- -D warnings
           cargo test --workspace --exclude fga-capture --features fga-ffi/ort-probe
       - name: Clippy and test, fga-ffi with crypto-probes
-        # Design 0026 PR D: the stage 1-0 crypto and TLS probes (ring, rustls, rcgen) left the
-        # product library; the feature keeps them building and tested for the device-test build.
+        # docs/design/0026-rust-score-reader-release.md
         run: |
           cargo clippy --workspace --all-targets --features fga-ffi/crypto-probes -- -D warnings
           cargo test -p fga-ffi --features crypto-probes
       - name: Clippy, fga-ffi with tract-threads
-        # Issue #549: the measurement switch for tract's multi-threaded kernels. Lint only: on the
-        # owner's PC with four jobs the lint added 17 s and the tests 93 s, and an Android lint and
-        # build would add more again, past the few minutes this workflow may grow per switch.
+        # #549
         run: cargo clippy --workspace --all-targets --features fga-ffi/tract-threads -- -D warnings
       - name: Install cargo-deny and cargo-ndk
         run: |
@@ -93,9 +70,6 @@ jobs:
       - name: Licences and advisories
         run: cargo deny check
       - name: Android clippy
-        # The host clippy steps already lint the crypto, TLS and inference code; this one adds the
-        # code that only compiles for Android and ARM targets, such as the aarch64 and arm branches
-        # of probes/cpu.rs, with and without the crypto probes (ring's ARM assembly).
         run: |
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           cargo ndk -t armeabi-v7a -t arm64-v8a --platform 24 clippy --workspace --all-targets -- -D warnings
@@ -105,10 +79,7 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           cargo ndk -t armeabi-v7a -t arm64-v8a --platform 24 -o "$RUNNER_TEMP/jniLibs" build --release -p fga-ffi
       - name: Third-party notices match Cargo.lock
-        # Design 0026, D-10: native/THIRD_PARTY_NOTICES.txt is generated from cargo metadata, cargo
-        # tree and the crates' licence files. cargo metadata reads every package of Cargo.lock,
-        # also those of other platforms that no build here fetched, so fetch all first; the check
-        # itself then runs offline.
+        # docs/design/0026-rust-score-reader-release.md
         run: |
           cargo fetch --locked
           python3 ../tools/ci/native_notices.py check
@@ -119,16 +90,10 @@ jobs:
           echo "LOAD alignment: $aligns"
           test "$aligns" = "0x4000"
       - name: Android clippy, ort-probe
-        # Lint needs no runtime: ORT_SKIP_DOWNLOAD defers ort-sys's missing-library error to the
-        # link step, which a lint run never reaches.
         run: |
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           ORT_SKIP_DOWNLOAD=1 cargo ndk -t armeabi-v7a -t arm64-v8a --platform 24 clippy --workspace --all-targets --features fga-ffi/ort-probe -- -D warnings
       - name: Android build, ort-probe
-        # The same Microsoft AAR that Gradle's -Pfga.native.ort=true uses. Version and SHA-256 are
-        # pinned in three places that change together: gradle/libs.versions.toml,
-        # app/build.gradle.kts (extractOnnxRuntime) and here. ort-sys takes
-        # one runtime folder per build, so each ABI is built on its own.
         env:
           ORT_AAR_URL: https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.31.0/onnxruntime-android-1.31.0.aar
           ORT_AAR_SHA256: "72683787a80d0608a3121b967d8e1239aef48286826661c953211626690540a7"
