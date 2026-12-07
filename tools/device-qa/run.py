@@ -18,6 +18,7 @@ MAX_REPORT_BYTES = 256 * 1024
 DEFAULT_SERIAL = "127.0.0.1:5555"
 LEGACY_DEVICE_CASES = {"support": f"{DEVICE_ROOT}/cases-final.json"}
 KNOWN_SUITES = {"support", "bond", "questItems", "noblePhantasm", "fpSell", "skillLevel", "weeklyRoute", "rankUp", "commandCode", "supportLayout", "skillLevelPanel", "ceEnhance", "hakunoShuffle", "cardSwap", "npType", "npSqueeze", "giftBox", "nativeProbe", "ocrProbe"}
+FLAG_GATED = {"ort": "--native-ort", "tract-threads": "--native-threads", "crypto-probes": "--native-crypto"}
 APK_GLOBS = {
     "app": "app/build/outputs/apk/deviceTest/*.apk",
     "test": "app/build/outputs/apk/androidTest/deviceTest/*.apk",
@@ -174,9 +175,30 @@ def push_local_fixtures(adb_path: str, serial: str, original: dict, local_dir: P
     print(f"local fixtures: pushed {pushed}, missing {missing}")
 
 
-def stage_repo_cases(adb_path: str, serial: str, case_file: Path, local_fixtures: Path | None = None) -> tuple[str, list[str]]:
+def check_requires(data: dict, case_file: Path) -> None:
+    for case in data.get("cases", []):
+        if "requires" in case and case["requires"] not in FLAG_GATED:
+            sys.exit(f"{case_file.name}: case {case.get('name')} requires unknown flag {case['requires']!r}; known: {', '.join(FLAG_GATED)}")
+
+
+def split_flag_gated(cases: list[dict], enabled: frozenset[str]) -> tuple[list[dict], list[tuple[str, str]]]:
+    kept = [c for c in cases if "requires" not in c or c["requires"] in enabled]
+    left_out = [(c["name"], c["requires"]) for c in cases if "requires" in c and c["requires"] not in enabled]
+    return kept, left_out
+
+
+def left_out_line(left_out: list[tuple[str, str]]) -> str:
+    counts = ", ".join(f"{kind} {sum(1 for _, k in left_out if k == kind)}" for kind in FLAG_GATED if any(k == kind for _, k in left_out))
+    return f"flag-gated cases left out: {len(left_out)} ({counts})"
+
+
+def stage_repo_cases(adb_path: str, serial: str, case_file: Path, local_fixtures: Path | None = None, enabled: frozenset[str] = frozenset()) -> tuple[str, list[str], list[tuple[str, str]], dict[str, str]]:
     data = load_cases(case_file)
-    skipped = [c["name"] for c in data.get("cases", []) if "skip" in c]
+    check_requires(data, case_file)
+    skipped = [c["name"] for c in data.get("cases", []) if "skip" in c and ("requires" not in c or c["requires"] in enabled)]
+    declared = {c["name"]: c["requires"] for c in data.get("cases", []) if "requires" in c}
+    kept, left_out = split_flag_gated(data.get("cases", []), enabled)
+    data = {**data, "cases": kept}
     staged = json.loads(json.dumps(data))
     staged["cases"] = [c for c in staged.get("cases", []) if "skip" not in c]
     pushed = set()
@@ -206,7 +228,7 @@ def stage_repo_cases(adb_path: str, serial: str, case_file: Path, local_fixtures
     device_case = f"{DEVICE_ROOT}/run/{case_file.stem}.json"
     adb(adb_path, serial, "shell", "mkdir", "-p", f"{DEVICE_ROOT}/run", retry=True)
     adb(adb_path, serial, "push", str(local), device_case, retry=True)
-    return device_case, skipped
+    return device_case, skipped, left_out, declared
 
 
 def instrument(adb_path: str, serial: str, package: str, device_case: str) -> dict:
@@ -234,8 +256,17 @@ def required_skip(result: dict, require_native: bool, require_ort: bool, require
     return require_native
 
 
-def write_summary(report: dict, out_dir: Path, suite: str, serial: str, adb_version: str, skipped: list[str], require_native: bool = False, require_ort: bool = False, require_threads: bool = False, require_crypto: bool = False) -> bool:
+def undeclared_requires(results: list[dict], declared: dict[str, str] | None) -> list[str]:
+    if declared is None:
+        return []
+    return [r["name"] for r in results if "requires" in (r.get("actual") or {}) and declared.get(r["name"]) != r["actual"]["requires"]]
+
+
+def write_summary(report: dict, out_dir: Path, suite: str, serial: str, adb_version: str, skipped: list[str], require_native: bool = False, require_ort: bool = False, require_threads: bool = False, require_crypto: bool = False,
+                  left_out: list[tuple[str, str]] | None = None, declared: dict[str, str] | None = None) -> bool:
     results = report.get("results", [])
+    left_out = left_out or []
+    undeclared = undeclared_requires(results, declared)
     failed = [r for r in results if not r.get("passed")]
     native_skipped = [r for r in results if r.get("passed") and "skipped" in (r.get("actual") or {})]
     native_missing = any(required_skip(r, require_native, require_ort, require_threads, require_crypto) for r in native_skipped)
@@ -245,17 +276,23 @@ def write_summary(report: dict, out_dir: Path, suite: str, serial: str, adb_vers
         f"- 기기: {serial}",
         f"- adb: {adb_version}",
         f"- 케이스: {len(results)}개, 통과 {len(results) - len(failed) - len(native_skipped)}개, 실패 {len(failed)}개, skip {len(skipped) + len(native_skipped)}개",
-        f"- 전체 결과: {'통과' if report.get('passed') and not failed and not native_missing else '실패'}",
-        "",
+        f"- 전체 결과: {'통과' if report.get('passed') and not failed and not native_missing and not undeclared else '실패'}",
     ]
+    if left_out:
+        lines.append(f"- {left_out_line(left_out)}")
+    lines.append("")
     if report.get("error"):
         lines += ["## 실행 오류", "", "```", report["error"], "```", ""]
     if native_missing:
         lines += ["## 실행 오류", "", "--native, --native-ort, --native-threads 또는 --native-crypto로 실행했지만 필요한 네이티브 라이브러리나 기능이 APK에 없어 네이티브 프로브가 skip됐습니다.", ""]
+    if undeclared:
+        lines += ["## 실행 오류", "", "케이스 파일에 requires가 없거나 다른 값인데 실행 결과가 requires를 보고했습니다: " + ", ".join(undeclared), ""]
     if failed:
         lines += ["## 실패 케이스", ""]
         for r in failed:
             lines += [f"### {r['name']}", "", "```", (r.get("error") or "")[:2000], "```", ""]
+    if left_out:
+        lines += ["## 빌드 플래그가 꺼져 실행에서 뺀 케이스", ""] + [f"- {name} ({kind}, {FLAG_GATED[kind]})" for name, kind in left_out] + [""]
     if skipped:
         lines += ["## Skip 케이스 (원본 범위 불일치 등)", ""] + [f"- {name}" for name in skipped] + [""]
     ce_rows = [
@@ -286,7 +323,7 @@ def write_summary(report: dict, out_dir: Path, suite: str, serial: str, adb_vers
     if native_skipped:
         lines += ["## Skip 케이스 (네이티브 라이브러리를 못 불러왔거나 ONNX Runtime, tract 스레드 또는 암호 프로브 기능이 없음, 항목마다 이유)", ""] + [f"- {r['name']}: {r['actual']['skipped']}" for r in native_skipped] + [""]
     (out_dir / f"summary-{suite}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return not report.get("error") and not failed and not native_missing and bool(report.get("passed"))
+    return not report.get("error") and not failed and not native_missing and not undeclared and bool(report.get("passed"))
 
 
 def main() -> int:
@@ -305,6 +342,11 @@ def main() -> int:
     args = parser.parse_args()
     if args.native_ort or args.native_threads or args.native_crypto:
         args.native = True
+    enabled = frozenset(kind for kind, on in (("ort", args.native_ort), ("tract-threads", args.native_threads), ("crypto-probes", args.native_crypto)) if on)
+    for name in (s.strip() for s in args.suite.split(",") if s.strip()):
+        case_path = REPO / (args.cases or f"docs/reference-images/cases/{name}.json")
+        if case_path.exists():
+            check_requires(load_cases(case_path), case_path)
 
     if args.build:
         gradle_build(args.native, args.native_ort, args.native_threads, args.ocr_model, args.native_crypto, args.ocr_model_kr)
@@ -327,15 +369,17 @@ def main() -> int:
     def run_suite(suite: str) -> bool:
         case_file = REPO / (args.cases or f"docs/reference-images/cases/{suite}.json")
         if case_file.exists():
-            device_case, skipped = stage_repo_cases(adb_path, args.serial, case_file, args.local_fixtures)
+            device_case, skipped, left_out, declared = stage_repo_cases(adb_path, args.serial, case_file, args.local_fixtures, enabled)
         elif suite in LEGACY_DEVICE_CASES:
             print(f"warning: {case_file.relative_to(REPO)} not found; using legacy device file (0002 stage 1 only)")
-            device_case, skipped = LEGACY_DEVICE_CASES[suite], []
+            device_case, skipped, left_out, declared = LEGACY_DEVICE_CASES[suite], [], [], None
         else:
             sys.exit(f"no case file for suite {suite}: {case_file.relative_to(REPO)}")
         report = instrument(adb_path, args.serial, package, device_case)
         (out_dir / f"report-{suite}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-        ok = write_summary(report, out_dir, suite, args.serial, adb_version, skipped, require_native=args.native, require_ort=args.native_ort, require_threads=args.native_threads, require_crypto=args.native_crypto)
+        ok = write_summary(report, out_dir, suite, args.serial, adb_version, skipped, require_native=args.native, require_ort=args.native_ort, require_threads=args.native_threads, require_crypto=args.native_crypto, left_out=left_out, declared=declared)
+        if left_out:
+            print(f"{suite}: {left_out_line(left_out)}: {', '.join(name for name, _ in left_out)}")
         if any(required_skip(r, args.native, args.native_ort, args.native_threads, args.native_crypto) for r in report.get("results", [])):
             print(f"{suite}: --native, --native-ort, --native-threads or --native-crypto was given but the APK lacks what it asked for; the native probes were skipped")
         print(f"{suite}: {'PASS' if ok else 'FAIL'} -> {out_dir / f'summary-{suite}.md'}")

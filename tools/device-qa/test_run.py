@@ -3,6 +3,7 @@
 import os
 import sys
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -89,6 +90,131 @@ class SummaryTest(unittest.TestCase):
 
     def test_native_crypto_passes_when_everything_ran(self):
         self.assertTrue(self.passes([PING, CRYPTO], require_native=True, require_crypto=True))
+
+
+def gated_cases():
+    return {"cases": [
+        {"name": "plain", "suite": "ocrProbe", "test": "plain"},
+        {"name": "o1", "suite": "ocrProbe", "test": "o1", "requires": "ort"},
+        {"name": "o2", "suite": "ocrProbe", "test": "o2", "requires": "ort"},
+        {"name": "t1", "suite": "ocrProbe", "test": "t1", "requires": "tract-threads"},
+        {"name": "c1", "suite": "ocrProbe", "test": "c1", "requires": "crypto-probes"},
+    ]}
+
+
+class FlagGatedStagingTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.saved = (run.REPO, run.adb)
+        run.REPO = Path(self.tmp.name)
+        run.adb = lambda *args, **kwargs: ""
+
+    def tearDown(self):
+        run.REPO, run.adb = self.saved
+        self.tmp.cleanup()
+
+    def stage(self, data, enabled=frozenset()):
+        case_file = Path(self.tmp.name) / "ocrProbe.json"
+        case_file.write_text(json.dumps(data), encoding="utf-8")
+        _, skipped, left_out, declared = run.stage_repo_cases("adb", "serial", case_file, None, enabled)
+        staged = json.loads((Path(self.tmp.name) / "build" / "device-qa-staged-ocrProbe.json").read_text(encoding="utf-8"))
+        return [c["name"] for c in staged["cases"]], skipped, left_out, declared
+
+    def test_every_gated_kind_is_left_out_when_its_flag_is_off(self):
+        names, skipped, left_out, _ = self.stage(gated_cases())
+        self.assertEqual(names, ["plain"])
+        self.assertEqual(skipped, [])
+        self.assertEqual(left_out, [("o1", "ort"), ("o2", "ort"), ("t1", "tract-threads"), ("c1", "crypto-probes")])
+
+    def test_each_gated_kind_is_kept_only_with_its_own_flag(self):
+        for kind, kept in (("ort", ["o1", "o2"]), ("tract-threads", ["t1"]), ("crypto-probes", ["c1"])):
+            names, _, left_out, _ = self.stage(gated_cases(), frozenset({kind}))
+            self.assertEqual(names, ["plain"] + kept, kind)
+            self.assertEqual([n for n, k in left_out if k == kind], [], kind)
+            self.assertEqual(len(left_out), 4 - len(kept), kind)
+
+    def test_every_flag_on_keeps_every_case(self):
+        names, _, left_out, declared = self.stage(gated_cases(), frozenset(run.FLAG_GATED))
+        self.assertEqual(names, ["plain", "o1", "o2", "t1", "c1"])
+        self.assertEqual(left_out, [])
+        self.assertEqual(declared["t1"], "tract-threads")
+
+    def test_a_left_out_case_is_not_counted_as_a_skip(self):
+        names, skipped, left_out, _ = self.stage(gated_cases())
+        self.assertEqual(skipped, [])
+        self.assertEqual(len(left_out), 4)
+
+    def test_an_unknown_requires_stops_before_anything_is_pushed(self):
+        calls = []
+        run.adb = lambda *args, **kwargs: calls.append(args) or ""
+        data = gated_cases()
+        data["cases"].append({"name": "x", "suite": "ocrProbe", "test": "x", "requires": "gpu"})
+        with self.assertRaises(SystemExit) as stop:
+            self.stage(data, frozenset(run.FLAG_GATED))
+        self.assertIn("gpu", str(stop.exception))
+        self.assertEqual(calls, [])
+
+    def test_the_real_case_files_use_only_known_requires(self):
+        for case_file in sorted((Path(__file__).resolve().parents[2] / "docs" / "reference-images" / "cases").glob("*.json")):
+            run.check_requires(run.load_cases(case_file), case_file)
+
+    def test_the_ocr_probe_file_gates_four_ort_and_four_thread_cases(self):
+        data = run.load_cases(Path(__file__).resolve().parents[2] / "docs" / "reference-images" / "cases" / "ocrProbe.json")
+        _, left_out = run.split_flag_gated(data["cases"], frozenset())
+        self.assertEqual(sum(1 for _, k in left_out if k == "ort"), 4)
+        self.assertEqual(sum(1 for _, k in left_out if k == "tract-threads"), 4)
+        self.assertNotIn("tract-width-160", [n for n, _ in left_out])
+        data = run.load_cases(Path(__file__).resolve().parents[2] / "docs" / "reference-images" / "cases" / "nativeProbe.json")
+        _, left_out = run.split_flag_gated(data["cases"], frozenset())
+        self.assertEqual(left_out, [("ringProbe", "crypto-probes"), ("rustlsProbe", "crypto-probes")])
+
+
+class FlagGatedSummaryTest(unittest.TestCase):
+    LEFT_OUT = [("a", "ort")] * 4 + [("b", "tract-threads")] * 4 + [("c", "crypto-probes")] * 2
+
+    def summary(self, results, **kwargs):
+        with tempfile.TemporaryDirectory() as out:
+            ok = run.write_summary({"passed": True, "results": results}, Path(out), "ocrProbe", "serial", "adb", [], **kwargs)
+            return ok, (Path(out) / "summary-ocrProbe.md").read_text(encoding="utf-8")
+
+    def test_the_line_gives_the_total_and_the_count_per_kind(self):
+        self.assertEqual(run.left_out_line(self.LEFT_OUT), "flag-gated cases left out: 10 (ort 4, tract-threads 4, crypto-probes 2)")
+
+    def test_the_line_names_only_kinds_that_were_left_out(self):
+        self.assertEqual(run.left_out_line([("a", "ort")]), "flag-gated cases left out: 1 (ort 1)")
+
+    def test_the_summary_has_the_line_and_the_names_and_counts_no_skip(self):
+        ok, text = self.summary([TRACT], left_out=[("ort-memory", "ort"), ("ringProbe", "crypto-probes")])
+        self.assertTrue(ok)
+        self.assertIn("flag-gated cases left out: 2 (ort 1, crypto-probes 1)", text)
+        self.assertIn("- ort-memory (ort, --native-ort)", text)
+        self.assertIn("- ringProbe (crypto-probes, --native-crypto)", text)
+        self.assertIn("케이스: 1개, 통과 1개, 실패 0개, skip 0개", text)
+
+    def test_the_summary_has_no_line_when_nothing_was_left_out(self):
+        _, text = self.summary([TRACT], left_out=[])
+        self.assertNotIn("flag-gated", text)
+
+    def test_a_runtime_requires_without_a_static_one_fails(self):
+        self.assertFalse(self.summary([ORT_SKIPPED], declared={})[0])
+        self.assertFalse(self.summary([ORT_SKIPPED], declared={"ort-recognise": "tract-threads"})[0])
+        self.assertTrue(self.summary([ORT_SKIPPED], declared={"ort-recognise": "ort"})[0])
+
+    def test_a_runtime_requires_without_a_static_one_fails_even_when_the_case_ran(self):
+        ran = result("odd", {"requires": "ort", "equalToPyText": 370})
+        ok, text = self.summary([ran], declared={}, require_native=True, require_ort=True)
+        self.assertFalse(ok)
+        self.assertIn("odd", text)
+
+    def test_a_runtime_skip_with_the_flag_on_still_fails(self):
+        declared = {"ort-recognise": "ort", "tract-threads-2": "tract-threads", "ringProbe": "crypto-probes"}
+        self.assertFalse(self.summary([ORT_SKIPPED], declared=declared, left_out=[], require_native=True, require_ort=True)[0])
+        self.assertFalse(self.summary([THREADS_SKIPPED], declared=declared, left_out=[], require_native=True, require_threads=True)[0])
+        self.assertFalse(self.summary([CRYPTO_SKIPPED], declared=declared, left_out=[], require_native=True, require_crypto=True)[0])
+
+    def test_a_native_skip_without_the_library_still_fails_with_other_cases_left_out(self):
+        missing = result("tract-recognise", {"skipped": "libfga_ffi.so is not packaged; build with -Pfga.native=true"})
+        self.assertFalse(self.summary([missing], declared={}, left_out=[("ort-memory", "ort")], require_native=True)[0])
 
 
 class GradleCommandTest(unittest.TestCase):
