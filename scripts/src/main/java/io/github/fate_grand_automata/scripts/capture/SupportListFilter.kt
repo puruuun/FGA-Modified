@@ -70,6 +70,12 @@ object DisplayedAscension { // #685
         else -> dispLimitCount
     }
 
+    fun randomTargetLook(target: Long): Long? = when (target) {
+        1L, 2L, 3L -> target
+        4L -> 3L
+        else -> if (target >= 11L) target else null
+    }
+
     fun canonical(token: String) = if (token == LEGACY_FINAL) "s3" else token
 
     fun entry(token: String, servant: String) = "$token|$servant"
@@ -385,9 +391,19 @@ object SupportListFilter {
         }
         if (criteria.maxAscended && (row.long("limitCount") ?: return null) != 4L) return false
         criteria.displayedAscensions[svtId]?.let { accepted ->
-            val disp = row.long("dispLimitCount") ?: return null
-            val shown = DisplayedAscension.shownLook(disp, row.long("limitCount")) ?: return null
-            if (shown !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() || shown.toInt() !in accepted) return false
+            val targets = when (val raw = row["randomLimitCountTargets"]) {
+                null, is JsonNull -> null
+                is JsonArray -> raw.takeIf { it.isNotEmpty() }?.map { (it as? JsonPrimitive)?.takeIf { p -> !p.isString }?.longOrNull ?: return null }
+                else -> return null
+            }
+            if (targets != null) {
+                val looks = targets.map { DisplayedAscension.randomTargetLook(it) }
+                if (looks.any { it == null || it !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() || it.toInt() !in accepted }) return false
+            } else {
+                val disp = row.long("dispLimitCount") ?: return null
+                val shown = DisplayedAscension.shownLook(disp, row.long("limitCount")) ?: return null
+                if (shown !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() || shown.toInt() !in accepted) return false
+            }
         }
         criteria.skillsMax.forEachIndexed { index, required ->
             if (required && (row.long("skillLv${index + 1}") ?: return null) != 10L) return false

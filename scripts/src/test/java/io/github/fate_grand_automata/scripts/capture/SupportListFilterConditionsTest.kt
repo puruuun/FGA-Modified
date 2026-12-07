@@ -346,6 +346,70 @@ class SupportListFilterConditionsTest {
         assertEquals(listOf("a"), kept(text, SupportListCriteria(setOf(100))))
     }
 
+    private fun randomKept(chips: Set<Int>, targets: String?, disp: Int? = 3, svtId: Long = 100): Boolean? {
+        val c = SupportListCriteria(setOf(100), displayedAscensions = mapOf(svtId to chips))
+        val own = """"script":{},"userId":555,"supportDeckId":1,"classId":1,"""
+        fun withKey(f: String) = f.replace(""""script":{},""", """"script":{},"randomLimitCountTargets":[],""")
+        var a = withKey(follower("a", Svt(100, disp = disp ?: 3)))
+        if (disp == null) a = a.replace(""""dispLimitCount":3,""", "")
+        a = a.replace(""""script":{},"randomLimitCountTargets":[],"userId":555,"supportDeckId":1,"classId":1,""", when (targets) {
+            null -> own
+            else -> """"script":{},"randomLimitCountTargets":$targets,"userId":555,"supportDeckId":1,"classId":1,"""
+        })
+        val z = withKey(follower("z", Svt(100, disp = chips.first())))
+        val dropped = withKey(follower("d", Svt(300)))
+        val result = kept(body(a, z, dropped), c) ?: return null
+        return result.contains("a")
+    }
+
+    @Test fun randomTargetsPassOnlyWhenEveryLookIsChosen() {
+        assertEquals(true, randomKept(setOf(3), "[3]"))
+        assertEquals(true, randomKept(setOf(3), "[3,4]"))
+        assertEquals(false, randomKept(setOf(3), "[2,3]"))
+        assertEquals(false, randomKept(setOf(3), "[1,2,3,4]"))
+        assertEquals(true, randomKept(setOf(2, 3), "[2,3]"))
+    }
+
+    @Test fun randomTargetsReplaceDispLimitCount() {
+        assertEquals(false, randomKept(setOf(3), "[2]", disp = 3))
+        assertEquals(true, randomKept(setOf(3), "[3]", disp = 2))
+    }
+
+    @Test fun randomTargetsMapCostumes() {
+        assertEquals(true, randomKept(setOf(11), "[11]"))
+        assertEquals(false, randomKept(setOf(11), "[11,3]"))
+        assertEquals(true, randomKept(setOf(11, 3), "[11,3]"))
+    }
+
+    @Test fun randomTargetsOutsideTheKnownLooksDrop() {
+        val all = setOf(1, 2, 3, 11, 12, 13, 14, 15)
+        assertEquals(false, randomKept(all, "[0]"))
+        assertEquals(false, randomKept(all, "[7]"))
+    }
+
+    @Test fun emptyOrNullTargetsFallBackToDispLimitCount() {
+        for (targets in listOf("[]", "null", null)) {
+            assertEquals(true, randomKept(setOf(3), targets, disp = 3), "$targets")
+            assertEquals(false, randomKept(setOf(3), targets, disp = 2), "$targets")
+        }
+    }
+
+    @Test fun unreadableTargetsAreUnknown() {
+        assertNull(randomKept(setOf(3), "\"x\""))
+        assertNull(randomKept(setOf(3), "[\"a\"]"))
+    }
+
+    @Test fun targetsWithoutDispLimitCountAreJudgedByTheTargets() {
+        assertEquals(true, randomKept(setOf(3), "[3]", disp = null))
+        assertEquals(false, randomKept(setOf(3), "[2]", disp = null))
+    }
+
+    @Test fun servantWithoutADisplayedAscensionConditionIgnoresTargets() {
+        for (targets in listOf("[2]", "[7]", "\"x\"", "[\"a\"]")) {
+            assertEquals(true, randomKept(setOf(3), targets, svtId = 999), targets)
+        }
+    }
+
     @Test fun criteriaWithNothingSetAreUnchanged() {
         assertTrue(!SupportListCriteria().hasConditions)
         assertNull(kept(body(follower("a", Svt(100)), follower("n", null, type = 2)), SupportListCriteria()))
