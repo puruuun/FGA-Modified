@@ -104,6 +104,11 @@ class SupportFilterCriteriaTest {
         assertEquals(full.servantClassIds, none.servantClassIds)
     }
 
+    @Test fun aLoneLegacyFinalBecomesStageThree() {
+        val build = buildSupportFilter(on.copy(servants = setOf("No.2 a"), displayedAscensions = setOf("s4|No.2 a")), full)
+        assertEquals(mapOf(100100L to setOf(3)), build.applied!!.displayedAscensions)
+    }
+
     @Test fun everyConditionIsCarriedOver() {
         val build = buildSupportFilter(
             on.copy(
