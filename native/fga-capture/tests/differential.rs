@@ -569,4 +569,41 @@ mod checks {
             assert!(count(group, "kind corrupted") >= 100, "{group:?} corrupted");
         }
     }
+
+    #[test]
+    fn a_null_at_the_lexer_window_edge_reads_the_same_after_fast_rows() {
+        let mut outputs = std::collections::BTreeSet::new();
+        for (shift, spaces) in (0..40).flat_map(|shift| (12_600..12_800).map(move |s| (shift, s))) {
+            let mut rows = format!(r#"{{"userId":"{}","p":"{}"}}"#, 79_999, "x".repeat(shift));
+            for i in 0..620 {
+                rows.push(',');
+                rows.push_str(&format!(r#"{{"userId":"{}","a":[1],"b":{{"c":22}}}}"#, 80_000 + i));
+            }
+            let spaces = spaces - shift - 620 * 8;
+            let body = format!(
+                r#"{{"response":[{{"nid":"friend","resCode":"00"}}],"cache":{{"updated":{{"otherUserGame":[{rows}]}},"deleted":{}null,"serverTime":1}}}}"#,
+                " ".repeat(spaces)
+            );
+            let options = |exact| Options {
+                exact,
+                ..Options::default()
+            };
+            let fast = parse_with("friend/top", body.as_bytes(), None, options(false));
+            let exact = parse_with("friend/top", body.as_bytes(), None, options(true));
+            assert_eq!(fast.result, exact.result, "spaces {spaces}");
+            outputs.insert(match &exact.result {
+                Ok(out) => {
+                    let text = String::from_utf8_lossy(out).into_owned();
+                    text.rfind("\"serverTime\"")
+                        .map(|at| text[at..].to_owned())
+                        .unwrap_or_default()
+                }
+                Err(refusal) => format!("{refusal:?}"),
+            });
+        }
+        assert!(
+            outputs.len() >= 2,
+            "the sweep did not reach the window edge: {outputs:?}"
+        );
+    }
 }

@@ -600,10 +600,8 @@ impl Dec<'_, '_, '_, '_> {
                 State::Value => {
                     if mode != Mode::Row {
                         let ahead = self.lx.fast_ahead();
-                        if let (Some(&open), Some(&after)) = (ahead.first(), ahead.get(1))
+                        if let (Some(&open), Some(_)) = (ahead.first(), ahead.get(1))
                             && (open == b'{' || open == b'[')
-                            && after < 0x80
-                            && !matches!(after, b',' | b' ' | b'\t' | b'\n' | b'\r')
                         {
                             let open_count = self.frames.len() - base + 1;
                             if depth + open_count >= MAX_NESTING {
