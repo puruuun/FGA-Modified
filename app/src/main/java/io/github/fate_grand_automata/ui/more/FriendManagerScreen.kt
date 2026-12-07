@@ -87,7 +87,6 @@ internal fun FriendManagerContent(roster: FriendRoster?, names: GameNameMap, ini
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             if (activeRoster == null && selected != null) {
-                // The roster of the selected account is being read from disk.
                 Heading(stringResource(R.string.friends_title))
             } else if (activeRoster == null) {
                 Heading(stringResource(R.string.friends_title))
@@ -133,7 +132,6 @@ internal val FriendFilterSidePanelWidth = 360.dp
 internal val FriendFilterWideBreakpoint = 600.dp
 private const val FRIEND_NAME_DEBOUNCE_MS = 250L
 
-/** Accept the old single-id saved value at the same rememberSaveable position. */
 internal val FriendServantIdsSaver = Saver<Set<Long>?, Any>(
     save = { it?.let { ids -> ArrayList(ids) } },
     restore = { value -> when (value) {
@@ -167,9 +165,7 @@ private fun FriendListBody(roster: FriendRoster, names: GameNameMap, now: Long, 
         friendName = it.friendName; minLevel = it.minLevel; levelAtMost = it.levelAtMost
         skillLevels = ArrayList(it.skillLevels); appendLevels = ArrayList(it.appendLevels)
     }
-    // Narrow windows edit a draft that only "N칸 보기" applies; wide windows edit the applied filter directly.
     var draft by remember { mutableStateOf(filter) }
-    // The roster is already in memory: the rows are recomputed only when the applied filter (or the clock minute) changes.
     val shown = remember(roster, filter, now) { FriendList.select(roster, filter, now) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= FriendFilterWideBreakpoint
@@ -244,11 +240,6 @@ private fun FriendCeLimit.label() = when (this) {
 
 internal val FriendFilterPanelMaxWidth = 640.dp
 
-/**
- * Wide windows ([wide]): a [FriendFilterSidePanelWidth] panel on the right at full height, no scrim; every change in [filter] is applied
- * to the list at once, and "닫기" closes it. Narrow windows: the top panel at the old sheet width; the caller keeps a draft and only
- * [onApply] ("N칸 보기") commits it, while [onDismiss] discards it.
- */
 @Composable
 internal fun FriendFilterPanel(filter: FriendFilter, servantCounts: Map<Long, Int>, ceCounts: Map<Long, Int>,
     names: GameNameMap, shown: Int, wide: Boolean = false, onChange: (FriendFilter) -> Unit, onReset: () -> Unit,
@@ -297,7 +288,7 @@ internal fun FriendFilterPanel(filter: FriendFilter, servantCounts: Map<Long, In
         val entrance = remember { MutableTransitionState(false).apply { targetState = true } }
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = .4f)).clickable(onClick = onDismiss))
-            // Same width as the old bottom sheet (owner, 2026-11-10): full width on phones, at most 640 dp and centred.
+            // owner 2026-11-10
             AnimatedVisibility(visibleState = entrance, enter = slideInVertically { -it }, modifier = Modifier.align(Alignment.TopCenter)) {
                 Surface(Modifier.widthIn(max = FriendFilterPanelMaxWidth).fillMaxWidth().fillMaxHeight(.92f).testTag("friends-filter-panel"),
                     shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface, content = content)
@@ -313,7 +304,6 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) =
 @Composable
 private fun SectionDivider() = HorizontalDivider(Modifier.padding(vertical = 2.dp))
 
-/** The panel sections filter only the in-memory roster. */
 @Composable
 private fun FilterSections(filter: FriendFilter, names: GameNameMap, wide: Boolean, onChange: (FriendFilter) -> Unit, openPicker: (String) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -389,7 +379,6 @@ private fun FilterSections(filter: FriendFilter, names: GameNameMap, wide: Boole
     if (filter.login == FriendLogin.Inactive) InactiveInput(filter, onChange)
 }
 
-/** The name is applied [debounceMs] after the last keystroke; an outside change (reset, chip removal) replaces the text. */
 @Composable
 private fun FriendNameField(applied: String, debounceMs: Long, apply: (String) -> Unit) {
     var text by remember { mutableStateOf(applied) }
@@ -407,7 +396,6 @@ private fun FriendNameField(applied: String, debounceMs: Long, apply: (String) -
         label = { Text(stringResource(R.string.friends_friend_name)) })
 }
 
-/** `[−] [N] [+] [unit ▾] 이상`: N is typeable (digits only, clamped), the unit is a dropdown. */
 @Composable
 private fun InactiveInput(filter: FriendFilter, onChange: (FriendFilter) -> Unit) {
     var menu by remember { mutableStateOf(false) }
@@ -480,7 +468,6 @@ internal fun FriendPicker(ce: Boolean, counts: Map<Long, Int>, names: GameNameMa
             if (ce && options.firstOrNull()?.id?.let(::isBondCe) == true) {
                 Text(stringResource(R.string.friends2_bond_bonus), style = MaterialTheme.typography.titleSmall)
             }
-            // The bond CEs come first and are set apart from the rest by a divider.
             val groups = mutableListOf<MutableList<FriendOption>>()
             for (option in options) {
                 val sameRun = ce && groups.isNotEmpty() && isBondCe(groups.last().last().id) == isBondCe(option.id)
@@ -539,7 +526,6 @@ private fun FriendTableRow(row: FriendRow, names: GameNameMap, now: Long) {
                         friend.name, MaterialTheme.colorScheme.surface),
                     style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            // Numbers are never ellipsized: they do not wrap and are clipped only past the column edge.
             Text(slot.skills.joinToString("/"), Modifier.weight(COLUMN_WEIGHTS[1]).padding(horizontal = 1.dp), style = MaterialTheme.typography.bodySmall,
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
             Text((0..4).joinToString("/") { slot.appends.getOrNull(it)?.toString() ?: "-" },
@@ -550,7 +536,6 @@ private fun FriendTableRow(row: FriendRow, names: GameNameMap, now: Long) {
                 if (slot.ceId == 0L) Text(stringResource(R.string.friends_ce_none), style = MaterialTheme.typography.bodySmall,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 else CeLine(names.equips[slot.ceId] ?: "#${slot.ceId}", slot.ceLimitCount, slot.ceLv, if (twoCes) 1 else 2)
-                // The two equipment lines precede the independent bond-effect label.
                 if (row.grandSlot != null && slot.ce2Id == null) Text(stringResource(R.string.friends_ce_none), style = MaterialTheme.typography.bodySmall)
                 slot.ce2Id?.takeIf { it != 0L }?.let { CeLine(names.equips[it] ?: "#$it", slot.ce2LimitCount ?: 0, slot.ce2Lv ?: 0) }
                 row.grandSlot?.let { grand ->
@@ -583,7 +568,6 @@ private fun FriendTableRow(row: FriendRow, names: GameNameMap, now: Long) {
     }
 }
 
-/** One CE: its name (up to [nameLines] lines, tag and level on the first line's baseline), then the max tag and the level right after it on the same baseline. */
 @Composable
 internal fun CeLine(name: String, limitCount: Int, lv: Int, nameLines: Int = 1) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.testTag("friends-ce-line")) {

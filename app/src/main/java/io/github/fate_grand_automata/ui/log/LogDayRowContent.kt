@@ -40,7 +40,6 @@ internal fun LogDayCard(row: LogDayRow, selected: Boolean, now: Long, onClick: (
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(Modifier.testTag("log-day-line1:${row.key}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // The date and the server never shrink; only a long name gives way.
                 Text(dayLabel(row.day.day, now), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                     maxLines = 1, softWrap = false)
                 PlayerNameText(row.account.name ?: noProfile, style = MaterialTheme.typography.bodyMedium,
@@ -54,7 +53,6 @@ internal fun LogDayCard(row: LogDayRow, selected: Boolean, now: Long, onClick: (
             }
             val line2 = listOfNotNull(stringResource(R.string.capture_log_in_progress).takeIf { row.account.inProgress }, *sources.toTypedArray())
                 .joinToString(" · ")
-            // An empty line is left out instead of kept blank: a day without sources has nothing to say there.
             if (line2.isNotEmpty()) Text(line2, Modifier.testTag("log-day-line2:${row.key}"), style = MaterialTheme.typography.bodySmall,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -88,7 +86,6 @@ internal fun LazyListScope.logDayItems(row: LogDayRow, names: GameNameMap, now: 
     }
 }
 
-/** Plain list item on the page (no card): the day detail is a report, the record view keeps the cards. */
 @Composable
 private fun LogDayScriptItem(entry: BattleLogEntry, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
@@ -111,7 +108,6 @@ private fun LogDayScriptItem(entry: BattleLogEntry, onClick: () -> Unit) {
 private fun LogDayAccountChanges(row: LogDayRow, names: GameNameMap) {
     val account = row.account
     var expanded by rememberSaveable(row.key) { mutableStateOf(false) }
-    // No card container: the changes sit on the page under the account heading.
     Column(Modifier.fillMaxWidth().testTag("log-day-account:${account.accountId}")) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (account.totals.isEmpty()) Text(stringResource(R.string.capture_log_day_no_changes), style = MaterialTheme.typography.bodySmall,

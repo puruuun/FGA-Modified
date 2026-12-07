@@ -91,7 +91,6 @@ internal fun LogFilterDialog(
         draftTime = d.time; draftResources = d.resources; draftProfile = d.profile; draftSource = d.source
         draftStart = d.start; draftEnd = d.end; query = ""
     }
-    // The view is not a filter: Reset leaves it alone and atDefaults ignores it.
     val apply = { onViewApply(draftDayView); onApply(draftTime, activeResources, draftStart, draftEnd, draftRetention, activeProfile, draftSource) }
     val screen = LocalConfiguration.current
     AlertDialog(onDismissRequest = onDismiss,
@@ -187,7 +186,6 @@ internal fun LogFilterDialog(
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } })
     if (picker) {
         val state = rememberDateRangePickerState(initialSelectedStartDateMillis = draftStart, initialSelectedEndDateMillis = draftEnd)
-        // DatePickerDialog hard-codes a 360 dp Surface, ignoring the requested content width.
         BasicAlertDialog(onDismissRequest = { picker = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
             modifier = Modifier.width(minOf(600, maxOf(360, screen.screenWidthDp - 32), screen.screenWidthDp).dp).testTag("log-date-range-dialog")) {

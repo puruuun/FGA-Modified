@@ -99,7 +99,6 @@ fun LogScreenContent(
     var source by rememberSaveable { mutableStateOf<LogSourceFilter?>(null) }
     var start by rememberSaveable { mutableStateOf<Long?>(null) }
     var end by rememberSaveable { mutableStateOf<Long?>(null) }
-    // Not persisted across restarts: the screen opens By record, and only a configuration change keeps the choice.
     var dayView by rememberSaveable { mutableStateOf(false) }
     var selectedDayKey by rememberSaveable { mutableStateOf<String?>(null) }
     var dayBattleId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -210,7 +209,6 @@ internal fun ColumnScope.LogList(
 ) {
     val listState = rememberLazyListState()
     val newestId = sorted.firstOrNull()?.id
-    // Read the old viewport before LazyColumn can retain its key after a prepend.
     val followNewest = remember(newestId) { listState.firstVisibleItemIndex == 0 }
     LaunchedEffect(newestId) {
         if (newestId != null && followNewest) listState.scrollToItem(0)
@@ -257,7 +255,6 @@ private fun LazyListScope.captureLogDetailItems(entry: CaptureLogItem, names: Ga
     entry.outside?.let { outsideLogDetailItems(it, names, source) }
 }
 
-/** Shared two-line frame gives both entry kinds the same selected border and checkbox behavior. */
 @Composable
 internal fun LogCardFrame(id: String, title: String, account: String?, time: String, summary: String,
     selected: Boolean, onClick: () -> Unit, outside: Boolean = false, checked: Boolean? = null,

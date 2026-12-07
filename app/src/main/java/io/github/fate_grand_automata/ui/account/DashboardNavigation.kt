@@ -50,13 +50,8 @@ private fun DashboardSection.label() = when (this) {
     DashboardSection.PresentBox -> R.string.dashboard_nav_present_box
 }
 
-/** The header text and the rail item text start at the same x. */
 private val HEADER_PADDING = 24.dp
 
-/**
- * The section list beside the content on wide screens, a scrollable tab row on narrow ones. Narrow screens use tabs,
- * not a list-first flow, so that switching sections needs no extra tap.
- */
 @Composable
 internal fun DashboardNavigation(
     data: DashboardData, names: GameNameMap, displayName: String?, battle: BattleLogEntry?, outside: OutsideLogEntry?,
@@ -66,7 +61,6 @@ internal fun DashboardNavigation(
     shopRecords: ShopRecordsSource? = null,
 ) {
     val sections = remember(data) { dashboardSections(data) }
-    // The raw choice survives rotation and process recreation; each opening of the dashboard starts from initialSection.
     var chosen by rememberSaveable { mutableStateOf(sectionOfBlock(initialSection).name) }
     val selected = resolveSection(DashboardSection.entries.firstOrNull { it.name == chosen } ?: DashboardSection.Overview, sections)
     LaunchedEffect(selected) { chosen = selected.name }
@@ -102,7 +96,6 @@ internal fun DashboardNavigation(
     }
 }
 
-/** A square item: no container, a 3dp `primary` bar on the left edge and `primary` text when selected. At least 48dp high. */
 @Composable
 private fun RailItem(label: String, selected: Boolean, onClick: () -> Unit, name: String) {
     Row(
@@ -129,7 +122,6 @@ private fun SectionPane(
     key(selected) {
         Column(
             modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).testTag("dashboard-page")
-                // Servants is one lazy list that fills the pane; a lazy list cannot sit inside a vertical scroll.
                 .then(if (selected == DashboardSection.Servants) Modifier else Modifier.verticalScroll(rememberScrollState()))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -149,23 +141,16 @@ private fun SectionPane(
         if (sectionOfBlock(initialSection) == selected && isBlockAddressable(initialSection)) {
             LaunchedEffect(initialSection) {
                 withFrameNanos { }
-                // The block may be absent (no data); there is then nothing to bring into view.
                 runCatching { target.bringIntoView() }
             }
         }
     }
 }
 
-/** Max font sizes of the name line; the wide rail has the room of a `titleLarge`, the narrow header above the tabs less. */
 private val NAME_MAX_WIDE = 20.sp
 private val NAME_MAX_NARROW = 18.sp
 private val NAME_MIN = 12.sp
 
-/**
- * The name and the AP number are what the owner reads first, so they get the large type and everything else is small
- * secondary text. Wide: the name, the level and server, the AP number with its max, a bar and the full time below it,
- * then the update time. Narrow: a row of a small ring and four lines, to keep the header short above the tab row.
- */
 @Composable
 private fun AccountHeader(data: DashboardData, displayName: String?, server: String, now: Long, wide: Boolean, modifier: Modifier = Modifier) {
     val profile = data.profile
@@ -187,14 +172,12 @@ private fun AccountHeader(data: DashboardData, displayName: String?, server: Str
             AgeUnit.Hours -> pluralStringResource(R.plurals.dashboard_updated_hours, age.amount, age.amount)
             AgeUnit.Days -> pluralStringResource(R.plurals.dashboard_updated_days, age.amount, age.amount)
         }
-        // The absolute time is not shown, but a screen reader and the tests can read it from the description.
         val absolute = "${stringResource(R.string.dashboard_updated)}: ${date(data.lastUpdateTime)}"
         Text(ageText, Modifier.semantics { contentDescription = absolute }.testTag("dashboard-updated"),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     val nameLine = @Composable { nameModifier: Modifier ->
         name?.let {
-            // One line that shrinks before it cuts: a game name is up to 12 characters, which must fit the 192dp of the rail; the level and the server chip never shrink, so the name gives way first.
             PlayerNameText(
                 it, nameModifier.testTag("header-name"), style = MaterialTheme.typography.titleLarge, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -215,7 +198,7 @@ private fun AccountHeader(data: DashboardData, displayName: String?, server: Str
     if (wide) Column(modifier.fillMaxWidth().testTag("dashboard-account-header"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         nameLine(Modifier.fillMaxWidth())
         levelLine()
-        // The line parts the account (name, level, server) from its AP (owner, 2026-11-23).
+        // owner 2026-11-23
         if (ap != null) {
             HorizontalDivider(Modifier.testTag("header-divider"), color = MaterialTheme.colorScheme.outlineVariant)
             HeaderAp(ap, now)
@@ -244,13 +227,9 @@ private fun AccountHeader(data: DashboardData, displayName: String?, server: Str
 private fun apFullText(ap: DashboardAp, now: Long): String =
     if (ap.recoverAt <= now) stringResource(R.string.capture_ap_full) else stringResource(R.string.dashboard_ap_full_at, clock(ap.recoverAt))
 
-/** The share of AP that is filled; a max of 0 has nothing to fill, and a value past either end is not drawn past it. */
 internal fun apFraction(current: Long, max: Long): Float = if (max > 0) (current.toFloat() / max).coerceIn(0f, 1f) else 0f
 
-/**
- * The AP number with its max, the bar and, below the bar, the full time. The full time has its own start-aligned line so that
- * the number row never has to choose between sharing a row and wrapping (owner, 2026-11-24).
- */
+// owner 2026-11-24
 @Composable
 private fun HeaderAp(ap: DashboardAp, now: Long) {
     val onVariant = MaterialTheme.colorScheme.onSurfaceVariant
@@ -285,7 +264,6 @@ private fun HeaderAp(ap: DashboardAp, now: Long) {
     }
 }
 
-/** The narrow header's ring: starts at 12 o'clock and runs clockwise; a full AP is a closed ring. One element for a screen reader. */
 @Composable
 private fun ApRing(ap: DashboardAp, size: Dp, stroke: Dp) {
     val track = MaterialTheme.colorScheme.surfaceVariant

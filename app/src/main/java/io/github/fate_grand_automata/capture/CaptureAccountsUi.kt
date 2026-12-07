@@ -23,7 +23,6 @@ import io.github.fate_grand_automata.util.grouped
 import java.text.DateFormat
 import java.util.Date
 
-/** Account cards stay in the capture package; settings only supplies the current list. */
 internal fun LazyListScope.captureAccountCards(
     accounts: List<CaptureAccount>,
     currentId: String?,
