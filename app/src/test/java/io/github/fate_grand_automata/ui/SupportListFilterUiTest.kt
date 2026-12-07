@@ -28,6 +28,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -211,6 +212,9 @@ class SupportListFilterUiTest {
         profileScreen(prefs, profile)
         compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
         compose.onNodeWithTag(DisplayedAscensionTag).performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("${DisplayedAscensionChipTag}c7:#800100").fetchSemanticsNodes().isNotEmpty()
+        }
         for (servant in listOf("Arcueid", "#800100")) {
             for (token in listOf("c1", "c2", "c3", "c4", "c5")) {
                 compose.onNodeWithTag("${DisplayedAscensionChipTag}$token:$servant").assertExists()
@@ -223,6 +227,24 @@ class SupportListFilterUiTest {
         compose.onNodeWithTag("${DisplayedAscensionChipTag}c10:Arcueid").assertDoesNotExist()
         compose.onNodeWithText("팔라딘").assertExists()
         compose.onNodeWithText("한여름의 수영복 Ver.03").assertExists()
+    }
+
+    @Test fun aStoredLookWithoutAChipGetsItsOwnChipUntilItIsTurnedOff() {
+        val prefs = prefs()
+        val profile = prefs.addSupportFilterProfile("Farming", "p1")
+        profile.support.preferredServants.set(setOf("Arcueid"))
+        profile.support.displayedAscensions.set(setOf("c6|Arcueid", "c10|Arcueid", "s1|Arcueid"))
+        profileScreen(prefs, profile)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
+        compose.onNodeWithTag(DisplayedAscensionTag).performClick()
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}c6:Arcueid").assertIsSelected()
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}c10:Arcueid").assertIsSelected()
+        compose.onNodeWithText("영의 6").assertExists()
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}c6:Arcueid").performClick()
+        compose.waitForIdle()
+        assertEquals(setOf("c10|Arcueid", "s1|Arcueid"), profile.support.displayedAscensions.get())
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}c6:Arcueid").assertDoesNotExist()
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}c10:Arcueid").assertIsSelected()
     }
 
     @Test fun thePanelNamesThePaladinAndSwimsuitLooks() {
