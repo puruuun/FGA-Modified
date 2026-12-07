@@ -437,6 +437,7 @@ mod checks {
         read_size: usize,
         kind: &'static str,
         layers: usize,
+        wraps: bool,
     }
 
     fn mutate_bytes(rng: &mut Rng, bytes: &mut Vec<u8>) -> &'static str {
@@ -507,6 +508,7 @@ mod checks {
                 read_size,
                 kind,
                 layers: c.encoding.as_deref().map_or(0, |e| e.split(',').count()),
+                wraps: false,
             };
         }
         let mut json = match case.and_then(|c| decoded(&c.body, c.encoding.as_deref())) {
@@ -514,7 +516,7 @@ mod checks {
             None => {
                 let spaced = rng.chance(30);
                 let long = rng.chance(20);
-                let big = group == Group::Tree && rng.chance(5);
+                let big = rng.chance(5);
                 if group != Group::Tree && rng.chance(15) {
                     edge_body(rng, group)
                 } else {
@@ -562,9 +564,14 @@ mod checks {
             &["deflate-zlib", "deflate"],
         ];
         let stack = *rng.pick(&stacks);
+        let long_json = json.len() > 32 * 1024;
+        let mut wraps = false;
         let mut payload = json;
-        for token in stack {
+        for (layer, token) in stack.iter().enumerate() {
             let level = *rng.pick(&[0u32, 1, 6, 9]);
+            if layer == 0 && *token != "identity" && level > 0 {
+                wraps = long_json;
+            }
             payload = compress(&payload, token, level);
         }
         if stack.first() == Some(&"gzip") && stack.len() == 1 && rng.chance(10) {
@@ -591,6 +598,7 @@ mod checks {
             read_size,
             kind,
             layers: names.len(),
+            wraps,
         }
     }
 
@@ -718,6 +726,11 @@ mod checks {
                     *tally
                         .entry((group, format!("layers {}", input.layers.min(2))))
                         .or_default() += 1;
+                    if input.wraps {
+                        *tally
+                            .entry((group, "deflated past the window".to_owned()))
+                            .or_default() += 1;
+                    }
                 }
             }
         }
@@ -742,6 +755,10 @@ mod checks {
             assert!(
                 count(group, "held limit runs") >= 900,
                 "{group:?} held limit"
+            );
+            assert!(
+                count(group, "deflated past the window") >= 100,
+                "{group:?} deflated past the window"
             );
         }
     }
