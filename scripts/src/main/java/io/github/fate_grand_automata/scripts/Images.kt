@@ -56,6 +56,7 @@ enum class Images(val path: String, val masked: Boolean = false) {
     BondLevelUpMarker("bond_level_up_marker.png"),
     Bond10Reward("bond10.png"),
     CEDetails("ce_details.png"),
+    CommandCodeLabel("command_code_label.png"),
     Repeat("repeat.png"),
     QuestReward("questreward.png"),
     Retry("retry.png"),
@@ -98,9 +99,7 @@ enum class Images(val path: String, val masked: Boolean = false) {
     SupportRefresh("support_refresh.png"),
     ServantCheckSupport("servant_check_support.png"),
     BattleMenu("battle_menu.png"),
-    /** Battle Menu "retreat" button; Kr and Jp copies only (no En fallback), see TurnLimitRetreat. */
     TurnLimitRetreat("retreat_button.png"),
-    /** Confirm button of the retreat dialog (確認/決定); Kr and Jp copies only. */
     TurnLimitRetreatConfirm("retreat_confirm.png"),
     EmptyEnhance("empty_enhance.png"),
     CEEnhanceExecute("ce_enhance_execute.png"),
@@ -134,23 +133,18 @@ enum class Images(val path: String, val masked: Boolean = false) {
     QuestItemDialog("quest_item_modal.png"),
     QuestItemDialogKrNative("quest_item_modal_native.png"),
     QuestItemDialogClose("quest_item_close.png"),
-    /** The English "Free Quest" emblem of a quest panel; identical on every server, so only En has a copy. */
     FreeQuestLabel("free_quest_label.png"),
-    /** Weekly route navigation (JP and KR only): the top-left button on the main screen, in a chapter list and on a map. */
     WeeklyNotice("weekly_notice.png"),
     WeeklyClose("weekly_close.png"),
     WeeklyTerminal("weekly_terminal.png"),
-    /** Main record list buttons on the main screen. KR has no main record 2: its part-2 chapters sit in the main list. */
     WeeklyMainRecord1("weekly_mr1.png"),
     WeeklyMainRecord15("weekly_mr15.png"),
     WeeklyMainRecord2("weekly_mr2.png"),
-    /** D-35: the gold Main Interlude button at the bottom of the main screen list (Heian-kyo, Traum). JP only so far. */
     WeeklyMainInterlude("weekly_mi.png"),
 
     GrandCeLabel("grand_ce_label.png"),
     BondCeEffectDefault("bond_ce_effect_default.png"),
     BondCeEffectNP("bond_ce_effect_np.png"),
-    /** Kept for upstream syncs; no longer used by the command spell flow. */
     CommandSpell("command_spell.png"),
     Cancel("cancel.png")
 }

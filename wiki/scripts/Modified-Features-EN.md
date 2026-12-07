@@ -189,6 +189,10 @@ Edge button positions were adjusted so FGA works on wide screens such as BlueSta
 
 When a centered bottom **Close** button appears after battle—such as `"Unlocked!"` notifications on Rank Up Quests—FGA closes it and returns to the quest list to continue. When Storm Pods run out, FGA detects the insufficient-consumables prompt and stops.
 
+### Command code reward screen
+
+On KR and JP, FGA closes the **reward screen** that shows a command code card full screen after a quest ("Please Tap the Screen"). It taps the centre of the screen, then closes the command code detail screen that opens next with **Close**, and continues. This screen does not count as a CE GET, so **Stop on CE GET** does not stop the run and no "CE GET!" notification is sent. When a CE appears in the same result flow, it is handled as a CE as before. Other servers behave as before.
+
 <a id="mission-popup-clear"></a>
 
 ### Clear Mission Popups Before Repeat
