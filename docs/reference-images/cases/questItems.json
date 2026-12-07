@@ -101,121 +101,6 @@
       }
     },
     {
-      "name": "Jp-native-teapot-off",
-      "suite": "questItems",
-      "server": "Jp",
-      "frame": "crop",
-      "pieces": [
-        {
-          "file": "docs/reference-images/Jp/quest-items-native-teapot-off-main.png",
-          "region720": [
-            710,
-            634,
-            260,
-            79
-          ]
-        }
-      ],
-      "expected": {
-        "view": "Single",
-        "kind": "Teapot",
-        "on": false
-      },
-      "skip": "coverage: main-control crops do not include the dialog heading and close regions read before the main control"
-    },
-    {
-      "name": "Jp-storm-off",
-      "suite": "questItems",
-      "server": "Jp",
-      "frame": "crop",
-      "pieces": [
-        {
-          "file": "docs/reference-images/Jp/quest-items-storm-off-main.png",
-          "region720": [
-            710,
-            634,
-            260,
-            79
-          ]
-        }
-      ],
-      "expected": {
-        "view": "Single",
-        "kind": "StormPod",
-        "on": false
-      },
-      "skip": "coverage: main-control crops do not include the dialog heading and close regions read before the main control"
-    },
-    {
-      "name": "Jp-storm-on",
-      "suite": "questItems",
-      "server": "Jp",
-      "frame": "crop",
-      "pieces": [
-        {
-          "file": "docs/reference-images/Jp/quest-items-storm-on-main.png",
-          "region720": [
-            710,
-            634,
-            260,
-            79
-          ]
-        }
-      ],
-      "expected": {
-        "view": "Single",
-        "kind": "StormPod",
-        "on": true
-      },
-      "skip": "coverage: main-control crops do not include the dialog heading and close regions read before the main control"
-    },
-    {
-      "name": "Jp-teapot-off",
-      "suite": "questItems",
-      "server": "Jp",
-      "frame": "crop",
-      "pieces": [
-        {
-          "file": "docs/reference-images/Jp/quest-items-teapot-off-main.png",
-          "region720": [
-            710,
-            634,
-            260,
-            79
-          ]
-        }
-      ],
-      "expected": {
-        "view": "Single",
-        "kind": "Teapot",
-        "on": false
-      },
-      "skip": "coverage: main-control crops do not include the dialog heading and close regions read before the main control"
-    },
-    {
-      "name": "Jp-teapot-on",
-      "suite": "questItems",
-      "server": "Jp",
-      "frame": "crop",
-      "pieces": [
-        {
-          "file": "docs/reference-images/Jp/quest-items-teapot-on-main.png",
-          "region720": [
-            710,
-            634,
-            260,
-            79
-          ]
-        }
-      ],
-      "expected": {
-        "view": "Single",
-        "kind": "Teapot",
-        "on": true
-      },
-      "skip": "coverage: main-control crops do not include the dialog heading and close regions read before the main control"
-    },
-    {
       "name": "Kr-dialog-on",
       "suite": "questItems",
       "server": "Kr",
@@ -314,52 +199,6 @@
       }
     },
     {
-      "name": "Kr-storm-off",
-      "suite": "questItems",
-      "server": "Kr",
-      "frame": "crop",
-      "pieces": [
-        {
-          "file": "docs/reference-images/Kr/quest-items-storm-off-main.png",
-          "region720": [
-            710,
-            634,
-            260,
-            79
-          ]
-        }
-      ],
-      "expected": {
-        "view": "Single",
-        "kind": "StormPod",
-        "on": false
-      },
-      "skip": "coverage: main-control crops do not include the dialog heading and close regions read before the main control"
-    },
-    {
-      "name": "Kr-teapot-off",
-      "suite": "questItems",
-      "server": "Kr",
-      "frame": "crop",
-      "pieces": [
-        {
-          "file": "docs/reference-images/Kr/quest-items-teapot-off-main.png",
-          "region720": [
-            710,
-            634,
-            260,
-            79
-          ]
-        }
-      ],
-      "expected": {
-        "view": "Single",
-        "kind": "Teapot",
-        "on": false
-      },
-      "skip": "coverage: main-control crops do not include the dialog heading and close regions read before the main control"
-    },
-    {
       "name": "Kr-window-dialog-off",
       "suite": "questItems",
       "server": "Kr",
@@ -407,29 +246,6 @@
         "storm_on": false,
         "tea_on": false
       }
-    },
-    {
-      "name": "Kr-window-teapot-off",
-      "suite": "questItems",
-      "server": "Kr",
-      "frame": "crop",
-      "pieces": [
-        {
-          "file": "docs/reference-images/Kr/quest-items-window-teapot-off-main.png",
-          "region720": [
-            710,
-            634,
-            260,
-            79
-          ]
-        }
-      ],
-      "expected": {
-        "view": "Single",
-        "kind": "Teapot",
-        "on": false
-      },
-      "skip": "coverage: main-control crops do not include the dialog heading and close regions read before the main control"
     },
     {
       "name": "Jp-wide-06-party-teapot-off",
