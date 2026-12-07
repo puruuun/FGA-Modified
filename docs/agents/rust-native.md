@@ -219,6 +219,48 @@ py -3 tools/device-qa/run.py --build --native-threads --suite ocrProbe --local-f
 
 `--native-threads` implies `--native`, builds with `-Pfga.native.threads=true` and fails the run when a `tract-threads` case was skipped; it combines with `--native-ort`. With `--native` alone those cases may be skipped.
 
+### OCR stage timing (issue #924)
+
+A measurement of where one OCR read's time goes. It changes nothing a product read returns or runs.
+
+- **Hook.** `fga-sensing`'s `stages.rs`. `Backend::mark(Point)` has an empty default body, and `Backend::run_staged(input, &impl Stages)` has a default that marks around `run`. `Recognizer` calls `backend.mark` at fixed points of `allowed_set`, `recognize` and `recognize_fitted`. `TractBackend::run` is `run_staged(input, &NoStages)`; `NoStages` is a zero-sized type whose `mark` is empty and always inlined. The product backend's marks therefore compile to nothing, and the product path keeps its operations and their order, the drops included. Only `Staged<B>`, a backend that holds a `StageClock` and forwards to `B`, records times, and only `Engine<Staged<TractBackend>>` in the stage probe and the PC tool uses it. This was chosen over a separate timed copy of `recognize` and `run` because there is one code path: a copy could drift from the product code, while the hook times the code the product runs.
+- **Stages** (microseconds, `std::time::Instant`). A read that made more than one recognition, or built more than one allowed set, gives no split; no reader does that today.
+  - `allowed`: `AllowedSet::new`. The readers build their set on every read.
+  - `prepare`: the crop to the normalised model input (4x cubic upscale, linear resize to height 48, normalisation, padding to the width).
+  - `input`: the plan lookup for the width and the copy into tract's input tensor.
+  - `inference`: tract's `plan.run`.
+  - `output`: the output view, its shape and the copy of the output into a `Vec<f32>`.
+  - `check`: `Probabilities::new` (the shape and the finiteness scan).
+  - `outputFree`: dropping tract's output tensors and the plan handle.
+  - `decode`: `ctc::decode` (argmax, with the allowed set when there is one, confidences, digit sums, candidates, step sums).
+  - `free`: dropping the probabilities and the input.
+  - `total`: the whole reader call as the product makes it (`ScoreModel::read_*`, or `allowed_set` and `recognize` for the plain recogniser bodies). `rest` is `total` minus the stages above: the reader's own work (row trim, pixel rules, the decision).
+  - Load: `parse` (the protobuf), `analyse` (`model_for_proto_model`), `plan` (the plan of the width), `finish`.
+  - A backend without its own split (ONNX Runtime, test doubles) reports its whole `run` as `inference`.
+- **Probe.** `NativeProbe.ocrStageLoad(path, minWidth, threads)` (`threads` above 1 only with `tract-threads`), `ocrStageLoadKorean(path)`, `ocrStageRead(pixels, w, h, body, crop, allowed)` and `ocrStageUnload()`. The probe has its own slot, apart from the product engine and the other probes. Body codes: 0 the recogniser (with `allowed`), 1 support score, 2 NP level, 3 skill level (`crop` is `SkillLevelCrop.code`), 4 NP turns, 5 bond (`BondCrop.code`), 6 weekly (`WeeklyCrop.code`; the Korean kinds read on the Korean recogniser), 7 gift count.
+  - A read answers the stages, `callUs` (JNI entry to the end of the read and its sampling), `readyUs` (JNI entry to the read: the array copy and the lock) and `sampleUs` (the `/proc` sampling, outside the read).
+  - It also answers the CPU the calling thread was on before and after the read (`/proc/thread-self/stat`, field 39), the CPUs of the tract pool threads after the read, and the scheduler run and wait time of the caller and the pool (`schedstat`).
+  - The load answers its stages, the number of pool threads it started and every core's `cpuinfo_max_freq` and `cpu_capacity`.
+- **Device cases.** `docs/reference-images/cases/ocrProbe-stages.json` holds two cases:
+  - `stages`: one thread at 320, every body, every stage as an array.
+  - `stages-engine`: the product path, `RustSupportScoreEngine` on the packaged models with a timing `ScoreNative` around `RustScoreNative`. Per read it gives the hand-off to the worker (lock, gray copy, hand-off), the native call, the Rust reader time (`engineTime`), the JNI part (native call minus Rust), and the return to the caller with the reply parsing. Model load and the first read after it are reported apart.
+  - `ocrProbe-stages-threads.json` runs the probe at 1, 2 and 4 threads (2 and 4 need `--native-threads`). Its arrays are only `total`, `inference`, `kotlinUs` and `cpuStart`, to stay under run.py's 256 KB report.
+  - Bodies: the 370 local support-score crops (without and with `+/0123456789`, and through the score reader), and `docs/reference-images/ocr-stages/bodies.json`. That file lists committed crops, cut where the model tests cut them, and 16 local KR weekly crops (`ocr/weekly-kr/`, the files of `FGA_OCR_SAMPLES_KR`).
+  - The first read of every group is a warm-up and is reported apart (`firstRead`, `koreanFirstRead`). The checks are the `tract-recognise` ones (370 and 366 texts equal to Python) and no error.
+
+```bash
+# The local folder holds ocr/samples/ (index.json and the 370 PNGs) and ocr/weekly-kr/ (the 16 KR crops).
+py -3 tools/device-qa/run.py --build --native --suite ocrProbe --cases docs/reference-images/cases/ocrProbe-stages.json --local-fixtures <folder> --serial <serial>
+py -3 tools/device-qa/run.py --build --native-threads --suite ocrProbe --cases docs/reference-images/cases/ocrProbe-stages-threads.json --local-fixtures <folder> --serial <serial>
+```
+
+- **PC tool.** It prints the load, first-read and median, 90 % and max tables for the same bodies. At the product setting it compares every staged answer (`Debug` of the whole reader result) with the answer of `Engine<TractBackend>`, and it exits 1 on a difference. `--threads` above 1 needs `--features tract-threads`. It is not run on CI.
+
+```bash
+cargo run --release -p fga-ffi --example ocr_stages -- "$FGA_OCR_MODEL" "$FGA_OCR_SAMPLES" \
+    --korean "$FGA_OCR_MODEL_KR" --local <folder with ocr/weekly-kr/> [--threads 4] [--repeat 3]
+```
+
 ### Support-score reader (#555)
 
 `fga_sensing::readers::support_score` decides whether a recognised text is a support score: the class score (0 to 62) and the Grand score (0 to 16), each a value or "unknown" with a reason. The bar is the owner's: never return a wrong value; a miss costs a refresh, a false accept picks the wrong servant. Every rule only ever turns a value into "unknown". In the app it is reached through fga-ffi's `score_engine` only (see "Rust test APK" below): the support selection reads scores with it alone (issue #811 step 3a), and the score scan records its answers (issue #811 step 4: there is no Tesseract reader any more).
@@ -820,6 +862,10 @@ A request that names a crop kind (skill level, bond, weekly) does so by a code (
 - **Executor scope.** `multithread_tract_scope` restores the previous executor only when its closure returns, and `Executor::multithread` panics when the pool cannot be built; the paragraph on tract's executor above explains how the backend catches, restores and raises the panic again, so the caller's panic guard drops the recogniser that stopped mid-run. One thread is tract's own single-threaded path, so a build with the `tract-threads` feature runs one thread exactly as a build without it; more than one thread needs the feature, which builds tract-linalg with `multithread-mm` and gives the backend a rayon pool of that many threads of its own. tract-linalg reads the executor from a thread-local override first, so it is set per call and per thread, for the one-thread backend too (`SingleThread`), and no other tract model in the process changes how it runs; without the feature nothing sets an override, so tract runs on its process default, `SingleThread`.
 - **Reader width and defaults.** The tract defaults (the reader width 320 on one thread) are the settings the stored samples, the device probe and the live scans were measured with (`docs/qa/0025-stage-0-baseline.md`, sections 4.15 and 4.16). The reader gives the model the crop without its label rows (#639), and only with that trim and the width 320 did every real device crop of both servers read under shifted and rescaled copies as well; narrower widths lose reads ("The reader's width and row trim" above). A test pins `score_engine::settings`, so a change reaches the product only on purpose.
 - **Non-finite output.** A broken SIMD kernel (an emulator is the expected cause) produces NaN or infinity. NaN loses every comparison, so a row of it would decode as the blank and the crop would read as empty; the probe's comparison (each element must be finite and provably within the tolerance) and `Probabilities::new` therefore refuse non-finite values, which must surface as an error, and `inf - inf` must not count as a zero difference. The scan costs far less than the inference.
+
+- **Output dimensions (`backend/mod.rs`).** ONNX Runtime reports dimensions as `i64`. A negative one (ONNX's "unknown") must not become a size of zero, which would read as an empty output instead of a broken one.
+- **Backends (`backend/mod.rs`, #524).** Each inference runtime is behind its own Cargo feature, and both are off by default, so a build that picks neither carries no runtime. A backend is one loaded model: the load is the expensive part, so it is built once and run for every crop.
+- **Probes (`probes/mod.rs`).** Each stage 1-0 probe returns plain text, so the JNI layer only converts, and each also runs as a host test. `panicProbe` proves the panic guard on the device: the caller sees an error, not a crash.
 
 ### Decoder, character list and preprocessing
 
