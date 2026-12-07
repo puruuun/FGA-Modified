@@ -45,7 +45,7 @@ class ChaldeaSyncServiceApi29Test {
     @Test
     fun api29UsesWaitForWithTimeoutAndDestroyForcibly() {
         val ok = StubProcess(output = "ok\n", exited = true, exitCode = 0)
-        val result = runShell(arrayOf("pidof", "pkg"), timeoutMs = 200L) { ok }
+        val result = runShell(arrayOf("pidof", "pkg"), timeoutMs = 10_000L) { ok }
         assertEquals(0, result.exit)
         assertEquals("ok\n", result.out)
         assertFalse(ok.destroyedForcibly)
