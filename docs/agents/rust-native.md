@@ -244,7 +244,7 @@ A measurement of where one OCR read's time goes. It changes nothing a product re
 - **Device cases.** `docs/reference-images/cases/ocrProbe-stages.json` holds two cases:
   - `stages`: one thread at 320, every body, every stage as an array.
   - `stages-engine`: the product path, `RustSupportScoreEngine` on the packaged models with a timing `ScoreNative` around `RustScoreNative`. Per read it gives the hand-off to the worker (lock, gray copy, hand-off), the native call, the Rust reader time (`engineTime`), the JNI part (native call minus Rust), and the return to the caller with the reply parsing. Model load and the first read after it are reported apart.
-  - `ocrProbe-stages-threads.json` runs the probe at 1, 2 and 4 threads (2 and 4 need `--native-threads`). Its arrays are only `total`, `inference`, `kotlinUs` and `cpuStart`, to stay under run.py's 256 KB report.
+  - `ocrProbe-stages-threads.json` runs the probe at 1, 2 and 4 threads. The cases at 2 and 4 need `--native-threads` and say so in the case file with `"requires": "tract-threads"`. Its arrays are only `total`, `inference`, `kotlinUs` and `cpuStart`, to stay under run.py's 256 KB report.
   - Bodies: the 370 local support-score crops (without and with `+/0123456789`, and through the score reader), and `docs/reference-images/ocr-stages/bodies.json`. That file lists committed crops, cut where the model tests cut them, and 16 local KR weekly crops (`ocr/weekly-kr/`, the files of `FGA_OCR_SAMPLES_KR`).
   - The first read of every group is a warm-up and is reported apart (`firstRead`, `koreanFirstRead`). The checks are the `tract-recognise` ones (370 and 366 texts equal to Python) and no error.
 
