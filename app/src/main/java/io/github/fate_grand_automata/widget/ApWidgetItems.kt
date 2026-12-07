@@ -7,7 +7,6 @@ import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import androidx.core.content.ContextCompat
 import androidx.core.widget.RemoteViewsCompat
 import io.github.fate_grand_automata.R
 import kotlin.math.roundToInt
@@ -20,6 +19,7 @@ data class ApItemContent(
     val itemId: Long,
     val accountId: String,
     val texts: ApWidgetTexts,
+    val rawName: String = "",
     val progress: Int,
     /** Merged into the tap template, so the tap opens this account's dashboard. */
     val fillIn: Intent,
@@ -30,6 +30,7 @@ fun apItemContent(context: Context, model: ApWidgetModel, now: Long = System.cur
     itemId = apWidgetItemId(model.accountId),
     accountId = model.accountId,
     texts = apWidgetTexts(context, model, now),
+    rawName = model.name,
     progress = (model.fraction * AP_BAR_MAX).roundToInt().coerceIn(0, AP_BAR_MAX),
     fillIn = WidgetIntents.openAccountFillIn(model.accountId),
     server = model.server,
@@ -42,27 +43,32 @@ fun apItemContents(context: Context, models: List<ApWidgetModel>, now: Long = Sy
 /** One account card. Text colours and the bar follow the theme. */
 fun buildApItemViews(context: Context, content: ApItemContent, palette: WidgetPalette, fields: ApWidgetFields, showServer: Boolean = false): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_ap_item)
-    fun color(res: Int) = ContextCompat.getColor(context, res)
     views.setTextViewText(R.id.ap_item_name, content.texts.name)
     views.setTextViewText(R.id.ap_item_age, content.texts.age)
     views.setTextViewText(R.id.ap_item_ap, content.texts.ap)
     views.setTextViewText(R.id.ap_item_full, content.texts.fullLine)
-    views.setTextColor(R.id.ap_item_name, color(palette.onSurface))
-    views.setTextColor(R.id.ap_item_age, color(palette.secondary))
-    views.setTextColor(R.id.ap_item_ap, color(palette.onSurface))
-    views.setTextColor(R.id.ap_item_full, color(palette.fullAt))
+    views.setNameColor(context, R.id.ap_item_name, content.rawName, palette)
+    views.setThemedText(context, R.id.ap_item_age, palette) { it.secondary }
+    views.setThemedText(context, R.id.ap_item_ap, palette) { it.onSurface }
+    views.setThemedText(context, R.id.ap_item_full, palette) { it.fullAt }
     val badge = serverBadgeText(showServer, content.server)
     views.setViewVisibility(R.id.ap_item_server, if (badge != null) View.VISIBLE else View.GONE)
     if (badge != null) {
         views.setTextViewText(R.id.ap_item_server, badge)
-        views.setTextColor(R.id.ap_item_server, color(palette.secondary))
+        views.setThemedText(context, R.id.ap_item_server, palette) { it.secondary }
     }
     views.setTextViewTextSize(R.id.ap_item_ap, TypedValue.COMPLEX_UNIT_SP, fields.apTextSize.toFloat())
     views.setTextViewTextSize(R.id.ap_item_full, TypedValue.COMPLEX_UNIT_SP, fields.fullTextSize.toFloat())
     // Two bars with their own track colour; setProgressDrawable cannot be sent through RemoteViews.
-    views.setViewVisibility(R.id.ap_item_bar_dark, if (palette.light) View.GONE else View.VISIBLE)
-    views.setViewVisibility(R.id.ap_item_bar_light, if (palette.light) View.VISIBLE else View.GONE)
-    views.setProgressBar(if (palette.light) R.id.ap_item_bar_light else R.id.ap_item_bar_dark, AP_BAR_MAX, content.progress, false)
+    val bar = when {
+        palette.followsSystem -> R.id.ap_item_bar_system
+        palette.light -> R.id.ap_item_bar_light
+        else -> R.id.ap_item_bar_dark
+    }
+    views.setViewVisibility(R.id.ap_item_bar_dark, if (bar == R.id.ap_item_bar_dark) View.VISIBLE else View.GONE)
+    views.setViewVisibility(R.id.ap_item_bar_light, if (bar == R.id.ap_item_bar_light) View.VISIBLE else View.GONE)
+    views.setViewVisibility(R.id.ap_item_bar_system, if (bar == R.id.ap_item_bar_system) View.VISIBLE else View.GONE)
+    views.setProgressBar(bar, AP_BAR_MAX, content.progress, false)
     // This full-card container is inside the RemoteViews root: Android installs a click listener
     // instead of only tagging the item root for AdapterViewAnimator's item-click fallback.
     views.setOnClickFillInIntent(R.id.ap_item_root, content.fillIn)

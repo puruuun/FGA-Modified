@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.widget
 
-import io.github.fate_grand_automata.scripts.capture.PlayerName
 import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.captureFeaturesAvailable
 import io.github.fate_grand_automata.capture.fullApAt
@@ -21,7 +20,7 @@ fun apWidgetModel(account: CaptureAccount, now: Long): ApWidgetModel {
     val fullAt = fullApAt(account.summary, now)
     return ApWidgetModel(
         accountId = account.id,
-        name = PlayerName.plain(account.displayName),
+        name = account.displayName,
         ap = account.summary.ap,
         apMax = account.summary.apMax,
         fullAt = fullAt,

@@ -13,7 +13,6 @@ import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import androidx.core.content.ContextCompat
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.capture.CaptureTracker
@@ -125,10 +124,10 @@ fun buildApWidgetViews(
     heightDp: Int = 74,
 ): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_ap_root)
-    val palette = widgetPalette(settings.theme)
-    fun color(res: Int) = ContextCompat.getColor(context, res)
+    val systemNight = isSystemNight(context)
+    val palette = widgetPalette(settings.theme, systemNight)
 
-    views.setInt(R.id.ap_root, "setBackgroundResource", widgetCardRes(settings))
+    views.setInt(R.id.ap_root, "setBackgroundResource", widgetCardRes(settings, systemNight))
     val showLog = widgetLogTileVisible(logAvailable, widthDp, AP_LOG_TILE_MIN_WIDTH_DP)
     val allAccounts = settings.displayStyle == WidgetDisplayStyle.AllAccounts
     val density = context.resources.displayMetrics.density
@@ -147,10 +146,10 @@ fun buildApWidgetViews(
     if (showLog) {
         views.setInt(R.id.ap_log_tile, "setBackgroundResource", if (collecting) R.drawable.widget_log_tile_on else palette.tileBackground)
         views.setInt(R.id.ap_log_circle, "setBackgroundResource", if (collecting) R.drawable.widget_log_circle_on else palette.toggleCircle)
-        views.setInt(R.id.ap_log_icon, "setColorFilter", color(if (collecting) R.color.widget_log_on_foreground else palette.accent))
+        views.setThemedFilter(context, R.id.ap_log_icon, palette) { if (collecting) R.color.widget_log_on_foreground else it.accent }
         views.setContentDescription(R.id.ap_log_tile, context.getString(if (collecting) R.string.capture_main_stop else R.string.capture_main_start))
         views.setTextViewText(R.id.ap_log_label, context.getString(if (collecting) R.string.widget_service_on else R.string.widget_service_off))
-        views.setTextColor(R.id.ap_log_label, color(if (collecting) R.color.widget_log_on_foreground else palette.secondary))
+        views.setThemedText(context, R.id.ap_log_label, palette) { if (collecting) R.color.widget_log_on_foreground else it.secondary }
         views.setOnClickPendingIntent(R.id.ap_log_tile, capturePendingIntent(context))
     }
 
@@ -177,8 +176,8 @@ fun buildApWidgetViews(
             val several = state.models.size > 1 && !allAccounts
             views.setViewVisibility(R.id.ap_nav, if (several) View.VISIBLE else View.GONE)
             if (several) {
-                views.setInt(R.id.ap_nav_up_icon, "setColorFilter", color(palette.secondary))
-                views.setInt(R.id.ap_nav_down_icon, "setColorFilter", color(palette.secondary))
+                views.setThemedFilter(context, R.id.ap_nav_up_icon, palette) { it.secondary }
+                views.setThemedFilter(context, R.id.ap_nav_down_icon, palette) { it.secondary }
                 views.setOnClickPendingIntent(R.id.ap_nav_up, navPendingIntent(context, appWidgetId, ApWidgetNavReceiver.PREVIOUS))
                 views.setOnClickPendingIntent(R.id.ap_nav_down, navPendingIntent(context, appWidgetId, ApWidgetNavReceiver.NEXT))
             }
@@ -188,22 +187,21 @@ fun buildApWidgetViews(
             views.setViewVisibility(R.id.ap_all, View.GONE)
             views.setViewVisibility(R.id.ap_nav, View.GONE)
             views.setViewVisibility(R.id.ap_no_data, View.VISIBLE)
-            views.setTextColor(R.id.ap_no_data, color(palette.secondary))
+            views.setThemedText(context, R.id.ap_no_data, palette) { it.secondary }
             views.setOnClickPendingIntent(R.id.ap_no_data, activityPendingIntent(context, WidgetIntents.openApp(context)))
         }
     }
 
     // The start/stop tile, same look as the Glance tile of the 1x1 widget.
     val model = serviceWidgetModel(serviceStarted)
-    val accent = if (serviceStarted) palette.on else palette.accent
     views.setViewVisibility(R.id.ap_tile, if (settings.showServiceButton) View.VISIBLE else View.GONE)
     views.setInt(R.id.ap_tile, "setBackgroundResource", palette.tileBackground)
     views.setInt(R.id.ap_tile_circle, "setBackgroundResource", if (serviceStarted) palette.toggleCircleOn else palette.toggleCircle)
     views.setImageViewResource(R.id.ap_tile_icon, model.iconRes)
-    views.setInt(R.id.ap_tile_icon, "setColorFilter", color(accent))
+    views.setThemedFilter(context, R.id.ap_tile_icon, palette) { if (serviceStarted) it.on else it.accent }
     views.setContentDescription(R.id.ap_tile_icon, context.getString(model.descriptionRes))
     views.setTextViewText(R.id.ap_tile_label, context.getString(model.labelRes))
-    views.setTextColor(R.id.ap_tile_label, color(if (serviceStarted) palette.on else palette.secondary))
+    views.setThemedText(context, R.id.ap_tile_label, palette) { if (serviceStarted) it.on else it.secondary }
     views.setOnClickPendingIntent(R.id.ap_tile, tilePendingIntent(context, model.action))
     return views
 }

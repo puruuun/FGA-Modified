@@ -140,8 +140,7 @@ class PrefsCore @Inject constructor(
     /** Root was granted to FGA before, so a silent root check at start is allowed (issue #362). */
     val chaldeaSyncRootGranted = maker.bool("chaldea_sync_root_granted", false)
 
-    /** Home-screen widget look. The widgets read the same keys straight from the preference file. */
-    val widgetTheme = maker.enum("widget_theme", WidgetTheme.Dark)
+    val widgetTheme = maker.enum("widget_theme", WidgetTheme.System) // #915
     val widgetShowLogButton = maker.bool("widget_show_log_button", true)
     val widgetDisplayStyle = maker.enum("widget_display_style", WidgetDisplayStyle.OneAccount)
     val widgetShowServiceButton = maker.bool("widget_show_service_button", true)

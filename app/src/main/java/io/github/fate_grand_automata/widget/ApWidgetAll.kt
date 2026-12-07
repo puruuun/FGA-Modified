@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import androidx.core.content.ContextCompat
 import io.github.fate_grand_automata.R
 
 /** Narrowest a cell can be: the AP value at 14 sp bold and the Korean 12-hour full time at 10 sp bold. */
@@ -50,19 +49,18 @@ private fun buildAllCell(
         views.setViewPadding(R.id.ap_all_ap, 0, 0, 0, 0)
         views.setViewPadding(R.id.ap_all_full, 0, 0, 0, 0)
     }
-    fun color(res: Int) = ContextCompat.getColor(context, res)
     val texts = apWidgetTexts(context, model, now)
     views.setTextViewText(R.id.ap_all_name, texts.name)
     views.setTextViewText(R.id.ap_all_ap, texts.ap)
     views.setTextViewText(R.id.ap_all_full, texts.fullLine)
-    views.setTextColor(R.id.ap_all_name, color(palette.onSurface))
-    views.setTextColor(R.id.ap_all_ap, color(palette.onSurface))
-    views.setTextColor(R.id.ap_all_full, color(palette.fullAt))
+    views.setNameColor(context, R.id.ap_all_name, model.name, palette)
+    views.setThemedText(context, R.id.ap_all_ap, palette) { it.onSurface }
+    views.setThemedText(context, R.id.ap_all_full, palette) { it.fullAt }
     val badge = serverBadgeText(showServer, model.server)
     views.setViewVisibility(R.id.ap_all_server, if (badge != null) View.VISIBLE else View.GONE)
     if (badge != null) {
         views.setTextViewText(R.id.ap_all_server, badge)
-        views.setTextColor(R.id.ap_all_server, color(palette.secondary))
+        views.setThemedText(context, R.id.ap_all_server, palette) { it.secondary }
     }
     // The same tap as the stack card: open this account's dashboard.
     views.setOnClickPendingIntent(R.id.ap_all_cell, openAccountPendingIntent(context, model.accountId))

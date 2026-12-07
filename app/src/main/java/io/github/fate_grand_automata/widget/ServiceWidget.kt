@@ -7,8 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.ColorFilter
@@ -41,6 +43,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import androidx.glance.color.ColorProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.capture.CaptureTracker
@@ -105,17 +108,26 @@ fun ServiceToggleTile(
         iconRes = R.drawable.ic_key,
         descriptionRes = if (started) R.string.capture_main_stop else R.string.capture_main_start,
     ) else serviceWidgetModel(started)
-    val palette = widgetPalette(settings.theme)
+    val systemNight = isSystemNight(context)
+    val palette = widgetPalette(settings.theme, systemNight)
     val action: Action = if (capture) {
         actionSendBroadcast(Intent(context, ToggleCaptureReceiver::class.java).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
     } else when (model.action) {
         ServiceWidgetAction.Start -> actionStartActivity(WidgetIntents.startService(context))
         ServiceWidgetAction.Stop -> actionRunCallback<StopServiceCallback>()
     }
-    val accent = if (capture && started) R.color.widget_log_on_foreground else if (started) palette.on else palette.accent
-    val background = if (capture && started) R.drawable.widget_log_tile_on else if (asCard) widgetTileCardRes(settings) else palette.tileBackground
+    fun themed(select: (WidgetPalette) -> Int): ColorProvider {
+        val night = palette.night
+        return if (night == null) ColorProvider(select(palette))
+        else ColorProvider(
+            day = Color(ContextCompat.getColor(context, select(palette))),
+            night = Color(ContextCompat.getColor(context, select(night))),
+        )
+    }
+    val accent = themed { if (capture && started) R.color.widget_log_on_foreground else if (started) it.on else it.accent }
+    val background = if (capture && started) R.drawable.widget_log_tile_on else if (asCard) widgetTileCardRes(settings, systemNight) else palette.tileBackground
     val circle = if (capture && started) R.drawable.widget_log_circle_on else if (started) palette.toggleCircleOn else palette.toggleCircle
-    val labelColor = if (capture && started) R.color.widget_log_on_foreground else if (started) palette.on else palette.secondary
+    val labelColor = themed { if (capture && started) R.color.widget_log_on_foreground else if (started) it.on else it.secondary }
     Column(
         modifier = modifier
             .background(ImageProvider(background))
@@ -132,13 +144,13 @@ fun ServiceToggleTile(
                 provider = ImageProvider(model.iconRes),
                 contentDescription = context.getString(model.descriptionRes),
                 modifier = GlanceModifier.size(18.dp),
-                colorFilter = ColorFilter.tint(ColorProvider(accent)),
+                colorFilter = ColorFilter.tint(accent),
             )
         }
         Text(
             text = context.getString(model.labelRes),
             style = TextStyle(
-                color = ColorProvider(labelColor),
+                color = labelColor,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
             ),

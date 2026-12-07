@@ -48,6 +48,7 @@ fun WidgetSettingsScreen(prefs: PrefsCore) {
             prefs.widgetTheme.ListPreference(
                 title = stringResource(R.string.widget_settings_theme),
                 entries = mapOf(
+                    WidgetTheme.System to stringResource(R.string.widget_settings_theme_system),
                     WidgetTheme.Dark to stringResource(R.string.widget_settings_theme_dark),
                     WidgetTheme.Light to stringResource(R.string.widget_settings_theme_light),
                 ),
