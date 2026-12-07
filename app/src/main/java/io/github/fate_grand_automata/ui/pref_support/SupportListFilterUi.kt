@@ -119,6 +119,8 @@ internal fun ascensionLabel(token: String): String = when (token) {
     "s1" -> stringResource(R.string.support_list_filter_stage_1)
     "s2" -> stringResource(R.string.support_list_filter_stage_2)
     "s3" -> stringResource(R.string.support_list_filter_stage_3)
+    "c7" -> stringResource(R.string.support_list_filter_costume_paladin)
+    "c10" -> stringResource(R.string.support_list_filter_costume_summer_swimsuit_03)
     else -> stringResource(R.string.support_list_filter_costume, token.drop(1).toIntOrNull() ?: 0)
 }
 
@@ -127,6 +129,8 @@ internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames
     val servants by config.preferredServants.remember()
     var stored by config.displayedAscensions.remember()
     var open by remember { mutableStateOf(false) }
+    val context = LocalContext.current.applicationContext
+    val lookup = remember(open) { if (open) runCatching { SupportIdLookup.load(context) }.getOrNull() else null }
     val set = stored.mapNotNull(DisplayedAscension::parse).filter { it.second in servants }
     val count = set.map { it.second }.distinct().size
     Preference(
@@ -152,7 +156,7 @@ internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames
                 for (servant in servants.sorted()) {
                     Text(servantNames[servant] ?: servant, style = MaterialTheme.typography.titleSmall)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (token in DisplayedAscension.STAGES + DisplayedAscension.COSTUMES) {
+                        for (token in DisplayedAscension.tokensFor(lookup?.servantId(servant))) {
                             val entry = DisplayedAscension.entry(token, servant)
                             val legacy = DisplayedAscension.entry(DisplayedAscension.LEGACY_FINAL, servant)
                             val folded = token == "s3"

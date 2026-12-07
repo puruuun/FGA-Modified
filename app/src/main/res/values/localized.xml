@@ -1677,6 +1677,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_list_filter_stage_2">"Stage 2"</string>
     <string name="support_list_filter_stage_3">"Stage 3"</string>
     <string name="support_list_filter_costume">"Costume %1$d"</string>
+    <string name="support_list_filter_costume_paladin">"Paladin"</string>
+    <string name="support_list_filter_costume_summer_swimsuit_03">"Summer Swimsuit Ver.03"</string>
     <string name="support_list_filter_import">"Import conditions from a battle config"</string>
     <string name="support_list_filter_imported">"Imported the conditions of %1$s"</string>
     <string name="support_list_filter_no_configs">"There is no battle config yet."</string>

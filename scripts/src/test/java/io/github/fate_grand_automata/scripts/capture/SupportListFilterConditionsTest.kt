@@ -91,6 +91,10 @@ class SupportListFilterConditionsTest {
         assertEquals(3, DisplayedAscension.battleLook("s4"))
         assertEquals(11, DisplayedAscension.battleLook("c1"))
         assertEquals(16, DisplayedAscension.battleLook("c6"))
+        assertEquals(16, DisplayedAscension.battleLook("c6"))
+        assertEquals(17, DisplayedAscension.battleLook("c7"))
+        assertEquals(20, DisplayedAscension.battleLook("c10"))
+        assertNull(DisplayedAscension.battleLook("c11"))
         assertNull(DisplayedAscension.battleLook("s5"))
         assertNull(DisplayedAscension.battleLook("s0"))
         assertNull(DisplayedAscension.battleLook("c0"))
@@ -98,6 +102,25 @@ class SupportListFilterConditionsTest {
         assertEquals("c2" to "No.1 a|b", DisplayedAscension.parse(DisplayedAscension.entry("c2", "No.1 a|b")))
         assertEquals("s4" to "Arcueid", DisplayedAscension.parse("s4|Arcueid"))
         assertNull(DisplayedAscension.parse("q|x"))
+    }
+
+    @Test fun costumeChipsAreOneToFiveForEveryoneAndMashAlsoGetsTwoNamedLooks() {
+        val generic = DisplayedAscension.STAGES + listOf("c1", "c2", "c3", "c4", "c5")
+        assertEquals(generic, DisplayedAscension.tokensFor(100100))
+        assertEquals(generic, DisplayedAscension.tokensFor(null))
+        assertEquals(generic + listOf("c7", "c10"), DisplayedAscension.tokensFor(800100))
+    }
+
+    @Test fun mashLooksKeepOnlyTheirOwnValue() {
+        val paladin = SupportListCriteria(setOf(800100), displayedAscensions = mapOf(800100L to setOf(DisplayedAscension.battleLook("c7")!!)))
+        val swimsuit = SupportListCriteria(setOf(800100), displayedAscensions = mapOf(800100L to setOf(DisplayedAscension.battleLook("c10")!!)))
+        val text = body(
+            follower("p", Svt(800100, disp = 17)),
+            follower("s", Svt(800100, disp = 20)),
+            follower("c", Svt(800100, disp = 12)),
+        )
+        assertEquals(listOf("p"), kept(text, paladin))
+        assertEquals(listOf("s"), kept(text, swimsuit))
     }
 
     private fun stageKept(chip: Int, disp: Int, limit: Int = 4): Boolean {

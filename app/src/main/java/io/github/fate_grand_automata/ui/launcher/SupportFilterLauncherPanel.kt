@@ -205,7 +205,7 @@ internal fun supportFilterLines(settings: SupportFilterSettings): List<String> {
     if (hasServants) {
         val looks = settings.displayedAscensions.mapNotNull(DisplayedAscension::parse)
             .groupBy({ it.second }, { if (it.first == DisplayedAscension.LEGACY_FINAL) "s3" else it.first })
-        val order = DisplayedAscension.STAGES + DisplayedAscension.COSTUMES
+        val order = DisplayedAscension.ORDER
         val servants = settings.servants.sorted().map { servant ->
             val name = getLocalizedServantName(context, servant)
             val chosen = looks[servant].orEmpty().distinct().sortedBy(order::indexOf)

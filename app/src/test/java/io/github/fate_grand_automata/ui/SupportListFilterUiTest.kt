@@ -197,11 +197,40 @@ class SupportListFilterUiTest {
         profileScreen(prefs, profile)
         compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
         compose.onNodeWithTag(DisplayedAscensionTag).performClick()
-        for (token in listOf("s1", "s2", "s3", "c1", "c6")) {
+        for (token in listOf("s1", "s2", "s3", "c1", "c5")) {
             compose.onNodeWithTag("${DisplayedAscensionChipTag}$token:Arcueid").assertExists()
         }
         compose.onNodeWithTag("${DisplayedAscensionChipTag}s4:Arcueid").assertDoesNotExist()
         compose.onAllNodesWithText("최종").assertCountEquals(0)
+    }
+
+    @Test fun costumeChipsAreOneToFiveForEveryServantAndOnlyMashHasPaladinAndSwimsuit() {
+        val prefs = prefs()
+        val profile = prefs.addSupportFilterProfile("Farming", "p1")
+        profile.support.preferredServants.set(setOf("Arcueid", "#800100"))
+        profileScreen(prefs, profile)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
+        compose.onNodeWithTag(DisplayedAscensionTag).performClick()
+        for (servant in listOf("Arcueid", "#800100")) {
+            for (token in listOf("c1", "c2", "c3", "c4", "c5")) {
+                compose.onNodeWithTag("${DisplayedAscensionChipTag}$token:$servant").assertExists()
+            }
+            compose.onNodeWithTag("${DisplayedAscensionChipTag}c6:$servant").assertDoesNotExist()
+        }
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}c7:#800100").assertExists()
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}c10:#800100").assertExists()
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}c7:Arcueid").assertDoesNotExist()
+        compose.onNodeWithTag("${DisplayedAscensionChipTag}c10:Arcueid").assertDoesNotExist()
+        compose.onNodeWithText("팔라딘").assertExists()
+        compose.onNodeWithText("한여름의 수영복 Ver.03").assertExists()
+    }
+
+    @Test fun thePanelNamesThePaladinAndSwimsuitLooks() {
+        val prefs = prefs()
+        prefs.activeSupportFilter.preferredServants.set(setOf("#800100"))
+        prefs.activeSupportFilter.displayedAscensions.set(setOf("c10|#800100", "c7|#800100", "c1|#800100"))
+        panel(prefs)
+        compose.onNodeWithText("서번트: #800100 (영의 1, 팔라딘, 한여름의 수영복 Ver.03)").assertExists()
     }
 
     @Test fun aStoredLegacyFinalShowsStageThreeOnAndTurningItOffRemovesBoth() {

@@ -40,8 +40,13 @@ data class SupportListCriteria(
 object DisplayedAscension { // #685
     val STAGES = listOf("s1", "s2", "s3")
     const val LEGACY_FINAL = "s4"
-    const val MAX_COSTUMES = 6
-    val COSTUMES = (1..MAX_COSTUMES).map { "c$it" }
+    const val MAX_COSTUMES = 10
+    const val MASH_ID = 800100L
+    val COSTUMES = (1..5).map { "c$it" }
+    val MASH_LOOKS = listOf("c7", "c10")
+    val ORDER = STAGES + (1..MAX_COSTUMES).map { "c$it" }
+
+    fun tokensFor(servantId: Long?) = STAGES + COSTUMES + if (servantId == MASH_ID) MASH_LOOKS else emptyList()
 
     private val TOKEN = Regex("([sc])([1-9][0-9]?)")
 

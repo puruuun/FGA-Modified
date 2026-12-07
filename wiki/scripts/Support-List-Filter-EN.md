@@ -46,7 +46,7 @@ Only servant slots that meet **all** set conditions stay.
 | Condition | How the filter judges it |
 |---|---|
 | Preferred servants | One of the chosen servants. Empty: any servant |
-| Displayed ascension | One of the looks chosen for that servant (stage 1, 2, 3, costume N). The stages are the in-game battle character stages; card art, icon and command card settings do not count, and a servant whose battle character was never set counts as the stage of its current ascension. None chosen: any look |
+| Displayed ascension | One of the looks chosen for that servant (stage 1, 2, 3, costume 1 to 5, and for Mash only also Paladin and Summer Swimsuit Ver.03). The stages are the in-game battle character stages; card art, icon and command card settings do not count, and a servant whose battle character was never set counts as the stage of its current ascension. None chosen: any look |
 | Final ascension | The servant is fully ascended |
 | Max skill levels | The chosen skills are level 10 |
 | Append skills | The chosen appends are level 10 |
