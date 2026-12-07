@@ -27,6 +27,7 @@ class ChaldeaWaveBoundaryTest {
         val metadata = fixture.getValue("metadata").jsonObject
         override suspend fun servant(id: Int) = metadata.getValue("svt-$id").jsonObject
         override suspend fun mysticCode(id: Int) = metadata.getValue("MC-$id").jsonObject
+        override suspend fun skill(id: Int) = metadata.getValue("skill-$id").jsonObject
         override suspend fun quest(id: Int, phase: Int): JsonObject? {
             requests.add("$id/$phase")
             if (fail) throw IOException("offline")
