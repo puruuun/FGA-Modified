@@ -70,6 +70,8 @@ object DisplayedAscension { // #685
         else -> dispLimitCount
     }
 
+    fun canonical(token: String) = if (token == LEGACY_FINAL) "s3" else token
+
     fun entry(token: String, servant: String) = "$token|$servant"
 
     fun parse(entry: String): Pair<String, String>? {

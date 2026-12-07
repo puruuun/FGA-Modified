@@ -91,7 +91,6 @@ class SupportListFilterConditionsTest {
         assertEquals(3, DisplayedAscension.battleLook("s4"))
         assertEquals(11, DisplayedAscension.battleLook("c1"))
         assertEquals(16, DisplayedAscension.battleLook("c6"))
-        assertEquals(16, DisplayedAscension.battleLook("c6"))
         assertEquals(17, DisplayedAscension.battleLook("c7"))
         assertEquals(20, DisplayedAscension.battleLook("c10"))
         assertNull(DisplayedAscension.battleLook("c11"))
@@ -172,6 +171,25 @@ class SupportListFilterConditionsTest {
             follower("stage2", Svt(100, disp = 2)),
         )
         assertEquals(listOf("c1", "c6", "stage2"), kept(text, c))
+    }
+
+    private fun neverSetKept(chip: Int, limit: Int, others: Int): Boolean {
+        val c = SupportListCriteria(setOf(100), displayedAscensions = mapOf(100L to setOf(chip)))
+        val skewed = follower("a", Svt(100, disp = 0, limit = limit)).replace(
+            """"dispLimitCount":0,"imageLimitCount":0,""",
+            """"dispLimitCount":0,"imageLimitCount":$others,"commandCardLimitCount":$others,"iconLimitCount":$others,"portraitLimitCount":$others,""",
+        )
+        assertTrue(skewed.contains(""""iconLimitCount":$others"""))
+        return kept(body(skewed, follower("z", Svt(100, disp = chip, limit = 4))), c)?.contains("a") ?: true
+    }
+
+    @Test fun neverSetBattleCharacterIgnoresTheOtherDisplayFields() {
+        for (others in listOf(1, 2, 3, 12)) {
+            for (chip in listOf(1, 2, 3, 12)) {
+                assertEquals(chip == 3, neverSetKept(chip, limit = 4, others = others), "limit 4 others $others chip $chip")
+                assertEquals(chip == 1, neverSetKept(chip, limit = 0, others = others), "limit 0 others $others chip $chip")
+            }
+        }
     }
 
     @Test fun onlyTheBattleCharacterValueDecidesTheLook() {

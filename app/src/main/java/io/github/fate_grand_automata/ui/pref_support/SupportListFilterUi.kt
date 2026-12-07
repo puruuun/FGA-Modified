@@ -130,7 +130,9 @@ internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames
     var stored by config.displayedAscensions.remember()
     var open by remember { mutableStateOf(false) }
     val context = LocalContext.current.applicationContext
-    val lookup = remember(open) { if (open) runCatching { SupportIdLookup.load(context) }.getOrNull() else null }
+    val lookup by produceState<SupportIdLookup?>(null, open) {
+        value = if (open) withContext(Dispatchers.IO) { runCatching { SupportIdLookup.load(context) }.getOrNull() } else null
+    }
     val set = stored.mapNotNull(DisplayedAscension::parse).filter { it.second in servants }
     val count = set.map { it.second }.distinct().size
     Preference(
@@ -156,7 +158,14 @@ internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames
                 for (servant in servants.sorted()) {
                     Text(servantNames[servant] ?: servant, style = MaterialTheme.typography.titleSmall)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (token in DisplayedAscension.tokensFor(lookup?.servantId(servant))) {
+                        val shown = DisplayedAscension.tokensFor(lookup?.servantId(servant))
+                        val extra = stored.mapNotNull(DisplayedAscension::parse)
+                            .filter { it.second == servant }
+                            .map { DisplayedAscension.canonical(it.first) }
+                            .filter { it !in shown }
+                            .distinct()
+                            .sortedBy(DisplayedAscension.ORDER::indexOf)
+                        for (token in shown + extra) {
                             val entry = DisplayedAscension.entry(token, servant)
                             val legacy = DisplayedAscension.entry(DisplayedAscension.LEGACY_FINAL, servant)
                             val folded = token == "s3"
