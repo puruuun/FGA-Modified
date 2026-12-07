@@ -129,14 +129,15 @@ private fun matchesKotlin(rust: RustCaptureParser): JSONObject {
     return JSONObject().put("bodies", results)
 }
 
-private fun <T> timed(block: () -> T): Pair<T, List<Double>> {
-    var last = block()
-    val millis = (1..ROUNDS).map { _ ->
+private fun <T> rounds(verify: (T) -> Unit, block: () -> T): List<Double> {
+    verify(block())
+    return (1..ROUNDS).map { _ ->
         val started = SystemClock.elapsedRealtimeNanos()
-        last = block()
-        (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
+        val result = block()
+        val millis = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
+        verify(result)
+        millis
     }
-    return last to millis
 }
 
 private fun median(millis: List<Double>): Double = millis.sorted()[millis.size / 2]
@@ -152,14 +153,23 @@ private fun timing(rust: RustCaptureParser): JSONObject {
     for (body in bodies) {
         val decoded = body.json.toByteArray(Charsets.UTF_8).size
         val path = CaptureNames.path(body.target)
-        val (reply, callMs) = timed { RustCaptureNative.parse(path, body.payload, body.encoding) }
-        checkNotNull(reply) { "${body.name}: the capture engine gave no reply" }
-        val (fromBytes, decodeMs) = timed { ParsedResponseJson.decode(reply) }
-        val (fromString, decodeStringMs) = timed { ParsedResponseJson.decode(String(reply, Charsets.UTF_8)) }
-        val (lastRust, rustMs) = timed { rust.parse(body.target, body.payload, body.encoding) }
-        val (lastKotlin, kotlinMs) = timed { kotlin.parse(body.target, body.payload, body.encoding) }
-        check(lastRust != null && same(lastRust, lastKotlin)) { "${body.name}: Rust and Kotlin differ" }
-        check(same(fromBytes, lastKotlin) && same(fromString, lastKotlin)) { "${body.name}: the decoded reply differs" }
+        val reference = checkNotNull(kotlin.parse(body.target, body.payload, body.encoding))
+        val reply = checkNotNull(RustCaptureNative.parse(path, body.payload, body.encoding)) { "${body.name}: no reply" }
+        val callMs = rounds({ check(it != null && it.contentEquals(reply)) { "${body.name}: reply changed" } }) {
+            RustCaptureNative.parse(path, body.payload, body.encoding)
+        }
+        val decodeMs = rounds({ check(same(it, reference)) { "${body.name}: the decoded reply differs" } }) {
+            ParsedResponseJson.decode(reply)
+        }
+        val decodeStringMs = rounds({ check(same(it, reference)) { "${body.name}: the decoded string differs" } }) {
+            ParsedResponseJson.decode(String(reply, Charsets.UTF_8))
+        }
+        val rustMs = rounds({ check(it != null && same(it, reference)) { "${body.name}: Rust and Kotlin differ" } }) {
+            rust.parse(body.target, body.payload, body.encoding)
+        }
+        val kotlinMs = rounds({ check(same(it, reference)) { "${body.name}: Kotlin changed" } }) {
+            kotlin.parse(body.target, body.payload, body.encoding)
+        }
         results.put(
             JSONObject().put("body", body.name).put("decodedBytes", decoded).put("payloadBytes", body.payload.size)
                 .put("replyBytes", reply.size)
