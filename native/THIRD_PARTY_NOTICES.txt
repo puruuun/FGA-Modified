@@ -880,7 +880,7 @@ serde_core 1.0.229
   Licence files in the crate: LICENSE-APACHE, LICENSE-MIT
   No copyright line in its licence files. Authors in its Cargo.toml: Erick Tryzelaar, David Tolnay
 
-serde_json 1.0.154
+serde_json 1.0.157
   Licence: MIT OR Apache-2.0
   Used under: MIT
   Licence files in the crate: LICENSE-APACHE, LICENSE-MIT
