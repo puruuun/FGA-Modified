@@ -174,10 +174,14 @@ fn to_java_bytes(env: &mut JNIEnv, reply: Vec<u8>) -> jbyteArray {
 }
 
 fn deliver(env: &mut JNIEnv, reply: Vec<u8>) -> jbyteArray {
-    match catch_panic(|| Ok::<_, String>(to_java_bytes(env, reply))) {
-        Ok(array) => array,
-        Err(_) => one_byte(env, CODE_PANIC),
+    if let Ok(array) = catch_panic(|| Ok::<_, String>(to_java_bytes(env, reply))) {
+        return array;
     }
+    if let Ok(array) = catch_panic(|| Ok::<_, String>(one_byte(env, CODE_PANIC))) {
+        return array;
+    }
+    let _ = catch_panic(|| Ok::<_, String>(clear_pending(env)));
+    std::ptr::null_mut()
 }
 
 #[unsafe(no_mangle)]

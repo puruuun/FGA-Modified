@@ -14,7 +14,6 @@ import org.junit.Assert.*
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class CaptureOutsideHooksTest {
-    private val previousParser = KotlinParserFixture.install()
     private val context get() = ApplicationProvider.getApplicationContext<android.content.Context>()
     private fun feed(path: String, body: String) = CaptureTracker.onGameResponse(
         if (path.startsWith("https://")) path else "https://yfgo-game.netmarble.com/$path",
@@ -23,6 +22,7 @@ class CaptureOutsideHooksTest {
     private fun fruit(num: Long) = feed("item/recover", outsideFruit(num = num).toString())
 
     @Before fun setup() {
+        KotlinParserFixture.install()
         CaptureTracker.init(context)
         CaptureTracker.discardRun()
         CaptureTracker.setRunning(false)
@@ -31,7 +31,7 @@ class CaptureOutsideHooksTest {
         feed("login/top", outsideLogin().toString())
     }
     @After fun clean() {
-        KotlinParserFixture.restore(previousParser)
+        KotlinParserFixture.restore()
         CaptureTracker.discardRun()
         CaptureTracker.setRunning(false)
         CaptureTracker.delete()

@@ -9,6 +9,7 @@ import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.Assert.*
 import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,12 +22,15 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [32], qualifiers = "en-w840dp-h800dp-hdpi")
 class DashboardRound7UiTest {
-    private val previousParser = KotlinParserFixture.install()
     private val compose = createComposeRule()
     @get:Rule val rules = screenshotRules(compose)
 
+    @Before fun installParser() {
+        KotlinParserFixture.install()
+    }
+
     @After fun restoreParser() {
-        KotlinParserFixture.restore(previousParser)
+        KotlinParserFixture.restore()
     }
     private val fixture by lazy { DashboardUiFixture() }
 

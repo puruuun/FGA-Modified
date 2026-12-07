@@ -22,12 +22,12 @@ import org.robolectric.shadows.ShadowToast
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class CaptureNonBattleScriptTest {
-    private val previousParser = KotlinParserFixture.install()
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var prefs: PrefsCore
     private val host = "https://yfgo-game.netmarble.com/"
 
     @Before fun setup() {
+        KotlinParserFixture.install()
         val store = context.getSharedPreferences("non-battle-test", Context.MODE_PRIVATE)
         store.edit().clear().commit()
         prefs = PrefsCore(PrefMaker(store), context).apply {
@@ -43,7 +43,7 @@ class CaptureNonBattleScriptTest {
     }
 
     @After fun clean() {
-        KotlinParserFixture.restore(previousParser)
+        KotlinParserFixture.restore()
         CaptureTracker.discardRun()
         CaptureTracker.setRunning(false)
         CaptureTracker.delete()

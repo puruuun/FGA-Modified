@@ -51,7 +51,13 @@ class RustCaptureParser(private val nativeReader: Boolean, private val native: C
     fun available(): Boolean {
         if (!checked) synchronized(loadLock) {
             if (!checked) {
-                native.loadLibrary()?.let { _unavailable.value = CaptureEngineUnavailable.LoadFailed(it) }
+                val failure = try {
+                    native.loadLibrary()
+                } catch (error: Throwable) {
+                    rethrowIfFatal(error)
+                    "${error.javaClass.simpleName}: ${error.message}"
+                }
+                failure?.let { _unavailable.value = CaptureEngineUnavailable.LoadFailed(it) }
                 checked = true
             }
         }
@@ -61,7 +67,15 @@ class RustCaptureParser(private val nativeReader: Boolean, private val native: C
     override fun parse(target: String, payload: ByteArray, contentEncoding: String?): ParsedResponse? {
         if (!available()) return null
         val path = CaptureNames.path(target)
-        val reply = synchronized(callLock) { native.parse(path, payload, contentEncoding) }
+        val reply = synchronized(callLock) {
+            if (_unavailable.value != null) return null
+            try {
+                native.parse(path, payload, contentEncoding)
+            } catch (error: UnsatisfiedLinkError) {
+                _unavailable.value = CaptureEngineUnavailable.LoadFailed(error.message ?: error.toString())
+                return null
+            }
+        }
         return fromReply(reply)
     }
 
@@ -70,6 +84,11 @@ class RustCaptureParser(private val nativeReader: Boolean, private val native: C
         const val CODE_PANIC = 100
         const val CODE_BAD_ARGUMENT = 101
         val REFUSED = 2..10
+
+        @Suppress("DEPRECATION")
+        private fun rethrowIfFatal(error: Throwable) {
+            if (error is VirtualMachineError || error is ThreadDeath) throw error
+        }
 
         fun fromReply(reply: ByteArray?): ParsedResponse? {
             reply ?: throw RustCaptureFailure("the capture engine gave no reply")

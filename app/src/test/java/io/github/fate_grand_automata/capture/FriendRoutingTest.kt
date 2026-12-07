@@ -3,11 +3,13 @@ package io.github.fate_grand_automata.capture
 import kotlin.test.*
 
 class FriendRoutingTest {
-    private val previousParser = KotlinParserFixture.install()
-    @BeforeTest fun reset() { CaptureTracker.delete() }
+    @BeforeTest fun reset() {
+        KotlinParserFixture.install()
+        CaptureTracker.delete()
+    }
     @AfterTest fun clean() {
         CaptureTracker.delete()
-        KotlinParserFixture.restore(previousParser)
+        KotlinParserFixture.restore()
     }
     private fun feed(path: String, body: String, host: String = "yfgo-game.netmarble.com") = CaptureTracker.onGameResponse(
         "https://$host/$path", body.toByteArray(), null)

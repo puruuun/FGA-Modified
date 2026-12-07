@@ -20,7 +20,6 @@ import kotlin.test.assertTrue
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
 class ChaldeaSyncHooksTest {
-    private val previousParser = KotlinParserFixture.install()
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var prefs: PrefsCore
 
@@ -40,6 +39,7 @@ class ChaldeaSyncHooksTest {
     }
 
     @Before fun setup() {
+        KotlinParserFixture.install()
         val store = context.getSharedPreferences("chaldea-hooks-test", Context.MODE_PRIVATE)
         store.edit().clear().commit()
         prefs = PrefsCore(PrefMaker(store), context)
@@ -48,7 +48,7 @@ class ChaldeaSyncHooksTest {
     }
 
     @After fun cleanup() {
-        KotlinParserFixture.restore(previousParser)
+        KotlinParserFixture.restore()
         ChaldeaSyncManager.hooks = null
         CaptureTracker.delete()
         CaptureTracker.starting = false

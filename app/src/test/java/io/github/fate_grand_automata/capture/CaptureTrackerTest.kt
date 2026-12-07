@@ -6,7 +6,6 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
 class CaptureTrackerTest {
-    private val previousParser = KotlinParserFixture.install()
     @Test fun jpLoginTagsItsOwnAccountAndKeepsKrSeparate() {
         fun loginAt(host: String, id: Int, name: String) = feed("https://$host/login/top", """{
             "response":[{"nid":"login","resCode":"00","success":{}},{"nid":"userdata","resCode":"00","success":{}}],
@@ -32,6 +31,10 @@ class CaptureTrackerTest {
         assertFalse(body.containsKey("region"))
     }
 
+    @BeforeTest fun installParser() {
+        KotlinParserFixture.install()
+    }
+
     @BeforeTest fun reset() {
         CaptureTracker.clockSeconds = { System.currentTimeMillis() / 1000 }
         CaptureTracker.discardRun()
@@ -41,7 +44,7 @@ class CaptureTrackerTest {
 
     @AfterTest fun clean() {
         reset()
-        KotlinParserFixture.restore(previousParser)
+        KotlinParserFixture.restore()
     }
 
     private fun feed(path: String, body: String) = CaptureTracker.onGameResponse(

@@ -14,6 +14,7 @@ import io.github.fate_grand_automata.ui.account.DashboardUiFixture
 import io.github.fate_grand_automata.ui.main.MainScreenContent
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -26,15 +27,18 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [32], qualifiers = "en-w840dp-h800dp-hdpi")
 class CaptureGatingUiTest {
-    private val previousParser = KotlinParserFixture.install()
     private val compose = createComposeRule()
     @get:Rule val rules = screenshotRules(compose)
+
+    @Before fun installParser() {
+        KotlinParserFixture.install()
+    }
     private val fixture by lazy { DashboardUiFixture() }
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
     @After fun cleanTracker() {
         CaptureTracker.delete()
-        KotlinParserFixture.restore(previousParser)
+        KotlinParserFixture.restore()
     }
 
     private fun more(on: Boolean) = compose.setContent {

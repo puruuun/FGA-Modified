@@ -138,6 +138,69 @@ class RustCaptureParserTest {
         assertNull(parser.unavailable.value)
     }
 
+    private class Throwing(private val onLoad: () -> String?, private val onParse: () -> ByteArray?) : CaptureNative {
+        val loads = AtomicInteger()
+        val calls = AtomicInteger()
+        override fun loadLibrary(): String? {
+            loads.incrementAndGet()
+            return onLoad()
+        }
+        override fun parse(path: String, payload: ByteArray, contentEncoding: String?): ByteArray? {
+            calls.incrementAndGet()
+            return onParse()
+        }
+    }
+
+    @Test fun anyLoadErrorIsUnavailableWithItsMessageAndLoadsOnce() {
+        val native = Throwing({ throw SecurityException("load refused") }, { error("must not parse") })
+        val parser = RustCaptureParser(true, native)
+        val previous = CaptureTracker.parser
+        try {
+            CaptureTracker.delete()
+            CaptureTracker.parser = parser
+            CaptureTracker.onGameResponse(target, body, null)
+            CaptureTracker.onGameResponse(target, body, null)
+            assertEquals(0, CaptureTracker.droppedCount.value)
+        } finally {
+            CaptureTracker.parser = previous
+            CaptureTracker.delete()
+        }
+        assertNull(parser.parse(target, body, null))
+        assertEquals(CaptureEngineUnavailable.LoadFailed("SecurityException: load refused"), parser.unavailable.value)
+        assertEquals(1, native.loads.get())
+        assertEquals(0, native.calls.get())
+    }
+
+    @Test fun aVirtualMachineErrorFromTheLoadIsNotCaught() {
+        val native = Throwing({ throw OutOfMemoryError("synthetic") }, { error("must not parse") })
+        val parser = RustCaptureParser(true, native)
+        assertFailsWith<OutOfMemoryError> { parser.parse(target, body, null) }
+        assertNull(parser.unavailable.value)
+        assertEquals(0, native.calls.get())
+    }
+
+    @Test fun aMissingSymbolAtCallTimeIsUnavailableOnceAndStopsNativeCalls() {
+        val message = "No implementation found for byte[] io.github.fate_grand_automata.capture.RustCapture.parse"
+        val native = Throwing({ null }, { throw UnsatisfiedLinkError(message) })
+        val parser = RustCaptureParser(true, native)
+        val previous = CaptureTracker.parser
+        try {
+            CaptureTracker.delete()
+            CaptureTracker.parser = parser
+            CaptureTracker.onGameResponse(target, body, null)
+            CaptureTracker.onGameResponse(target, body, null)
+            assertEquals(0, CaptureTracker.droppedCount.value)
+            assertTrue(CaptureTracker.accounts.value.isEmpty())
+        } finally {
+            CaptureTracker.parser = previous
+            CaptureTracker.delete()
+        }
+        assertNull(parser.parse(target, body, null))
+        assertEquals(CaptureEngineUnavailable.LoadFailed(message), parser.unavailable.value)
+        assertEquals(1, native.calls.get())
+        assertEquals(1, native.loads.get())
+    }
+
     @Test fun guardedCaptureRecordsCodeElevenAsOutOfMemory() {
         CaptureTracker.delete()
         guardedCapture("login/top", 10) { throw RustCaptureOutOfMemory() }
