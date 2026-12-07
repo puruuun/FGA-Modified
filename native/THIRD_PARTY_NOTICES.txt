@@ -467,7 +467,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ====================================================================================================
-2. Rust crates linked into libfga_ffi.so (84)
+2. Rust crates linked into libfga_ffi.so (88)
 ====================================================================================================
 Each crate is used under the licence named after "Used under"; for a choice of licences
 the first of MIT, Apache-2.0, ISC, BSD-3-Clause, BSD-2-Clause, Zlib, Unicode-3.0 is taken. The full texts are in part 3:
@@ -478,6 +478,12 @@ Rust standard library (std, core, alloc), Rust 1.100.0
   Used under: MIT
   Compiled into the library by the Rust toolchain that native/rust-toolchain.toml pins
   Copyright (c) The Rust Project Contributors
+
+adler2 2.0.1
+  Licence: 0BSD OR MIT OR Apache-2.0
+  Used under: MIT
+  Licence files in the crate: LICENSE-0BSD, LICENSE-APACHE, LICENSE-MIT
+  Copyright (C) Jonas Schievink <jonasschievink@gmail.com>
 
 anyhow 1.0.104
   Licence: MIT OR Apache-2.0
@@ -555,6 +561,12 @@ combine 4.6.9
   Licence files in the crate: LICENSE
   Copyright (c) 2015 Markus Westerlind
 
+crc32fast 1.5.5
+  Licence: MIT OR Apache-2.0
+  Used under: MIT
+  Licence files in the crate: LICENSE-APACHE, LICENSE-MIT
+  Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors
+
 downcast-rs 2.0.2
   Licence: MIT OR Apache-2.0
   Used under: MIT
@@ -596,6 +608,12 @@ filetime 0.2.30
   Used under: MIT
   Licence files in the crate: LICENSE-APACHE, LICENSE-MIT
   Copyright (c) 2014 Alex Crichton
+
+flate2 1.1.11
+  Licence: MIT OR Apache-2.0
+  Used under: MIT
+  Licence files in the crate: LICENSE-APACHE, LICENSE-MIT
+  Copyright (c) 2014-2026 Alex Crichton
 
 foldhash 0.2.0
   Licence: Zlib
@@ -733,6 +751,16 @@ metrics 0.24.6
   Used under: MIT
   Licence files in the crate: LICENSE
   Copyright (c) 2021 Metrics Contributors
+
+miniz_oxide 0.9.1
+  Licence: MIT OR Zlib OR Apache-2.0
+  Used under: MIT
+  Licence files in the crate: LICENSE, LICENSE-APACHE.md, LICENSE-MIT.md, LICENSE-ZLIB.md
+  Copyright 2013-2014 RAD Game Tools and Valve Software
+  Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC
+  Copyright (c) 2017 Frommi
+  Copyright (c) 2017-2024 oyvindln
+  Copyright (c) 2020 Frommi
 
 ndarray 0.17.2
   Licence: MIT OR Apache-2.0
@@ -1013,7 +1041,7 @@ zmij 1.0.23
 3. Licence texts
 ====================================================================================================
 ====================================================================================================
-MIT (used by 82 crates and the Rust standard library; text as in anyhow 1.0.104, LICENSE-MIT)
+MIT (used by 86 crates and the Rust standard library; text as in adler2 2.0.1, LICENSE-MIT)
 ====================================================================================================
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
