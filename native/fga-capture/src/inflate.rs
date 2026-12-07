@@ -167,10 +167,11 @@ pub struct Inflater {
     lit: Huffman,
     dist: Huffman,
     codes: Huffman,
+    fast: bool,
 }
 
 impl Inflater {
-    pub fn new(step: usize, budget: &Budget) -> Result<Inflater, DecodeError> {
+    pub fn new(step: usize, budget: &Budget, fast: bool) -> Result<Inflater, DecodeError> {
         let oom = |OutOfMemory| DecodeError::out_of_memory(step);
         Ok(Inflater {
             step,
@@ -182,6 +183,7 @@ impl Inflater {
             lit: Huffman::empty(budget).map_err(oom)?,
             dist: Huffman::empty(budget).map_err(oom)?,
             codes: Huffman::empty(budget).map_err(oom)?,
+            fast,
         })
     }
 
@@ -291,6 +293,9 @@ impl Inflater {
                 }
                 State::Copy { len, dist } => {
                     let mut len = len;
+                    if self.fast {
+                        len = self.copy_runs(len, dist as usize, out, &mut produced);
+                    }
                     while len > 0 && produced < out.len() {
                         let from = (self.wpos + WINDOW - dist as usize) & (WINDOW - 1);
                         let byte = self.window.get(from).copied().unwrap_or(0);
@@ -306,6 +311,35 @@ impl Inflater {
             }
         }
         Ok(produced)
+    }
+
+    fn copy_runs(&mut self, len: u32, dist: usize, out: &mut [u8], produced: &mut usize) -> u32 {
+        let mut len = len as usize;
+        while len > 0 {
+            let from = (self.wpos + WINDOW - dist) & (WINDOW - 1);
+            let n = len
+                .min(out.len().saturating_sub(*produced))
+                .min(dist)
+                .min(WINDOW - from)
+                .min(WINDOW - self.wpos);
+            let to = self.wpos;
+            if n == 0 || from + n > self.window.len() || to + n > self.window.len() {
+                break;
+            }
+            self.window.copy_within(from..from + n, to);
+            let (Some(target), Some(source)) = (
+                out.get_mut(*produced..*produced + n),
+                self.window.get(to..to + n),
+            ) else {
+                break;
+            };
+            target.copy_from_slice(source);
+            self.wpos = (to + n) & (WINDOW - 1);
+            self.total += n as u64;
+            *produced += n;
+            len -= n;
+        }
+        len as u32
     }
 
     fn fixed(&mut self) {

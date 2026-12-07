@@ -1,9 +1,11 @@
 use crate::budget::Budget;
 use crate::json::Fail;
-use crate::lexer::{Ignore, Lexer, Tok, Units};
+use crate::lexer::{Ignore, Lexer, Tok, Units, scan_key, scan_scalar};
 use crate::store::{ABSENT, ARR, DEAD, END, KeyIndex, LIT, LIVE, MISMATCH, OBJ, STR, Store};
 use crate::view::OTHER_PLAYER_TABLES;
-use crate::write::{self, Quoted, Sink, emit, entries, items, key, lookup, tag, text, value};
+use crate::write::{
+    self, Sink, Writer, emit, entries, items, key, lookup, tag, text, value, value_quoted,
+};
 use crate::{MAX_NESTING, Refusal, SCHEMA};
 
 const OPEN_OBJ: u16 = 0x7B;
@@ -111,6 +113,14 @@ impl Wtf8 {
         Ok(())
     }
 
+    fn ascii(&mut self, store: &mut Store<'_>, run: &[u8]) -> Result<(), Fail> {
+        if let Some(h) = self.high.take() {
+            store.push_char(u32::from(h))?;
+        }
+        store.push_bytes(run)?;
+        Ok(())
+    }
+
     fn finish(&mut self, store: &mut Store<'_>) -> Result<(), Fail> {
         if let Some(h) = self.high.take() {
             store.push_char(u32::from(h))?;
@@ -132,6 +142,18 @@ impl Units for Collect<'_, '_, '_> {
         }
         if let Some(store) = self.store.as_mut() {
             self.wtf.put(store, u)?;
+        }
+        Ok(())
+    }
+
+    fn ascii(&mut self, run: &[u8]) -> Result<(), Fail> {
+        if let Some(m) = self.matcher.as_mut() {
+            for &b in run {
+                m.feed(u16::from(b));
+            }
+        }
+        if let Some(store) = self.store.as_mut() {
+            self.wtf.ascii(store, run)?;
         }
         Ok(())
     }
@@ -159,6 +181,7 @@ struct Frame {
     kept: bool,
     start: usize,
     index: Option<KeyIndex>,
+    template: Option<usize>,
 }
 
 enum State {
@@ -260,12 +283,17 @@ impl Dec<'_, '_, '_, '_> {
 
     fn dedupe(&mut self, index: &mut KeyIndex, entry: usize) -> Result<(), Fail> {
         if let Some(head) = index.find_or_insert(self.store, entry)? {
-            self.store.truncate(entry);
-            self.store.push_u32(DEAD)?;
-            self.store.push(END)?;
-            let value = position(self.store.len())?;
-            self.store.set_u32(head, value);
+            self.redirect(entry, head)?;
         }
+        Ok(())
+    }
+
+    fn redirect(&mut self, entry: usize, head: usize) -> Result<(), Fail> {
+        self.store.truncate(entry);
+        self.store.push_u32(DEAD)?;
+        self.store.push(END)?;
+        let value = position(self.store.len())?;
+        self.store.set_u32(head, value);
         Ok(())
     }
 
@@ -518,6 +546,49 @@ impl Dec<'_, '_, '_, '_> {
         Ok(())
     }
 
+    fn fast_entry(&mut self, top: usize, mode: Mode, key: &[u8]) -> Result<(), Fail> {
+        if mode != Mode::Keep {
+            return Ok(());
+        }
+        let entry = self.store.len();
+        position(entry)?;
+        self.store.push_u32(LIVE)?;
+        self.store.push_bytes(key)?;
+        self.store.push(END)?;
+        let index = self
+            .frames
+            .get_mut(top)
+            .and_then(|f| f.index.as_mut())
+            .ok_or(Fail::Internal)?;
+        if let Some(head) = index.find_or_insert(self.store, entry)? {
+            self.redirect(entry, head)?;
+        }
+        Ok(())
+    }
+
+    fn open_frame(&mut self, obj: bool, mode: Mode) -> Result<(), Fail> {
+        let (start, index) = if mode == Mode::Keep {
+            let template = self
+                .frames
+                .last()
+                .filter(|parent| !parent.obj && parent.kept && self.store.templates)
+                .and_then(|parent| parent.template);
+            let start = self.open_tape(obj)?;
+            let index = obj.then(|| KeyIndex::following(&self.store.tape, template, start));
+            (start, index)
+        } else {
+            (0, None)
+        };
+        self.push_frame(Frame {
+            obj,
+            begun: true,
+            kept: mode == Mode::Keep,
+            start,
+            index,
+            template: None,
+        })
+    }
+
     fn tree(&mut self, depth: usize, mode: Mode) -> Result<Option<usize>, Fail> {
         let row = self.store.len();
         let mut captured = false;
@@ -527,6 +598,23 @@ impl Dec<'_, '_, '_, '_> {
         loop {
             match state {
                 State::Value => {
+                    if mode != Mode::Row {
+                        let ahead = self.lx.fast_ahead();
+                        if let (Some(&open), Some(&after)) = (ahead.first(), ahead.get(1))
+                            && (open == b'{' || open == b'[')
+                            && after < 0x80
+                            && !matches!(after, b',' | b' ' | b'\t' | b'\n' | b'\r')
+                        {
+                            let open_count = self.frames.len() - base + 1;
+                            if depth + open_count >= MAX_NESTING {
+                                return Err(Fail::Nesting);
+                            }
+                            self.lx.advance(1);
+                            self.open_frame(open == b'{', mode)?;
+                            state = State::Loop;
+                            continue;
+                        }
+                    }
                     let token = self.lx.peek_token()?;
                     match token {
                         Tok::Str | Tok::Other => {
@@ -578,20 +666,7 @@ impl Dec<'_, '_, '_, '_> {
                             if self.lx.peek_token()? == Tok::Comma {
                                 return Err(Fail::Malformed);
                             }
-                            let obj = token == Tok::BeginObj;
-                            let (start, index) = if mode == Mode::Keep {
-                                let start = self.open_tape(obj)?;
-                                (start, if obj { Some(KeyIndex::new()) } else { None })
-                            } else {
-                                (0, None)
-                            };
-                            self.push_frame(Frame {
-                                obj,
-                                begun: true,
-                                kept: mode == Mode::Keep,
-                                start,
-                                index,
-                            })?;
+                            self.open_frame(token == Tok::BeginObj, mode)?;
                             state = State::Loop;
                         }
                         _ => return Err(Fail::Malformed),
@@ -602,8 +677,20 @@ impl Dec<'_, '_, '_, '_> {
                         break;
                     };
                     let obj = self.frames.get(top).is_some_and(|f| f.obj);
-                    let token = self.lx.consume_token()?;
                     let close = if obj { Tok::EndObj } else { Tok::EndArr };
+                    let token = match self.lx.fast_ahead().first() {
+                        Some(b',') => Some(Tok::Comma),
+                        Some(b'}') if obj => Some(close),
+                        Some(b']') if !obj => Some(close),
+                        _ => None,
+                    };
+                    let token = match token {
+                        Some(token) => {
+                            self.lx.advance(1);
+                            token
+                        }
+                        None => self.lx.consume_token()?,
+                    };
                     if token == Tok::Comma {
                         if let Some(frame) = self.frames.get_mut(top) {
                             frame.begun = false;
@@ -623,6 +710,68 @@ impl Dec<'_, '_, '_, '_> {
                         .get(top)
                         .map(|f| (f.obj, f.begun))
                         .ok_or(Fail::Internal)?;
+                    if mode != Mode::Row {
+                        let ahead = self.lx.fast_ahead();
+                        if let Some(scalar) = scan_scalar(ahead, obj) {
+                            let (len, comma) = (scalar.len, scalar.comma);
+                            if mode == Mode::Keep {
+                                if let Some(key) = scalar.key {
+                                    let entry = self.store.len();
+                                    position(entry)?;
+                                    self.store.push_u32(LIVE)?;
+                                    self.store.push_bytes(key)?;
+                                    self.store.push(END)?;
+                                    let index = self
+                                        .frames
+                                        .get_mut(top)
+                                        .and_then(|f| f.index.as_mut())
+                                        .ok_or(Fail::Internal)?;
+                                    if let Some(head) = index.find_or_insert(self.store, entry)? {
+                                        self.store.truncate(entry);
+                                        self.store.push_u32(DEAD)?;
+                                        self.store.push(END)?;
+                                        let value = position(self.store.len())?;
+                                        self.store.set_u32(head, value);
+                                    }
+                                }
+                                self.store.push(if scalar.string { STR } else { LIT })?;
+                                self.store.push_bytes(scalar.value)?;
+                                self.store.push(END)?;
+                            }
+                            self.lx.advance(len);
+                            if comma {
+                                if let Some(frame) = self.frames.get_mut(top) {
+                                    frame.begun = false;
+                                }
+                                state = State::Loop;
+                            } else {
+                                state = State::After;
+                            }
+                            continue;
+                        }
+                        if !obj && matches!(ahead.first(), Some(b'{' | b'[')) {
+                            state = State::Value;
+                            continue;
+                        }
+                        if obj
+                            && let Some((key, len)) = scan_key(ahead)
+                            && matches!(ahead.get(len), Some(b'{' | b'['))
+                        {
+                            let key_len = key.len();
+                            let mut owned = [0u8; 64];
+                            if let Some(slot) = owned.get_mut(..key_len) {
+                                slot.copy_from_slice(key);
+                                self.fast_entry(
+                                    top,
+                                    mode,
+                                    owned.get(..key_len).unwrap_or_default(),
+                                )?;
+                                self.lx.advance(len);
+                                state = State::Value;
+                                continue;
+                            }
+                        }
+                    }
                     if self.lx.can_consume_value()? {
                         if obj {
                             self.entry(top, base, mode, &mut capture_next)?;
@@ -675,16 +824,15 @@ impl Dec<'_, '_, '_, '_> {
             }
             self.store.push(END)?;
             self.lx.expect_token(Tok::Colon)?;
-            let mut index = self
+            let index = self
                 .frames
                 .get_mut(top)
-                .and_then(|f| f.index.take())
+                .and_then(|f| f.index.as_mut())
                 .ok_or(Fail::Internal)?;
-            let result = self.dedupe(&mut index, entry);
-            if let Some(frame) = self.frames.get_mut(top) {
-                frame.index = Some(index);
+            if let Some(head) = index.find_or_insert(self.store, entry)? {
+                self.redirect(entry, head)?;
             }
-            return result;
+            return Ok(());
         }
         if mode == Mode::Row && top == base {
             let mut collect = Collect {
@@ -702,11 +850,20 @@ impl Dec<'_, '_, '_, '_> {
 
     fn close_frame(&mut self) -> Result<(), Fail> {
         let frame = self.frames.pop().ok_or(Fail::Internal)?;
+        let mut distinct = false;
         if let Some(index) = frame.index {
+            distinct = !index.repeated();
             self.store.free_index(index);
         }
         if frame.kept {
             self.close_tape(frame.start)?;
+            if distinct
+                && let Some(parent) = self.frames.last_mut()
+                && !parent.obj
+                && parent.kept
+            {
+                parent.template = Some(frame.start);
+            }
         }
         Ok(())
     }
@@ -766,7 +923,7 @@ fn of(tape: &[u8], at: Option<usize>, want: u8) -> Option<usize> {
     at.filter(|&a| tag(tape, a) == want)
 }
 
-fn head(sink: &mut dyn Sink) {
+fn head<S: Sink>(sink: &mut S) {
     sink.put(b"{\"schema\":");
     sink.put(SCHEMA.to_string().as_bytes());
     sink.put(b",\"view\":");
@@ -785,13 +942,35 @@ pub fn login_output(store: &Store<'_>) -> Result<Vec<u8>, Refusal> {
                 && user_game.is_some_and(|ug| items(tape, ug).any(|i| tag(tape, i) == OBJ))
         }
     };
-    emit(store.budget(), &|sink| {
+    emit(
+        store.budget(),
+        &LoginOut {
+            tape,
+            cache,
+            user_game,
+            response,
+            replaces,
+        },
+    )
+}
+
+struct LoginOut<'t> {
+    tape: &'t [u8],
+    cache: Option<usize>,
+    user_game: Option<usize>,
+    response: Option<usize>,
+    replaces: bool,
+}
+
+impl Writer for LoginOut<'_> {
+    fn write<S: Sink>(&self, sink: &mut S) {
+        let tape = self.tape;
         head(sink);
-        match cache {
+        match self.cache {
             None => sink.put(b"{}"),
             Some(_) => {
                 sink.put(b"{\"cache\":{");
-                if let Some(ug) = user_game {
+                if let Some(ug) = self.user_game {
                     sink.put(b"\"replaced\":{\"userGame\":");
                     value(tape, ug, sink);
                     sink.put(b"}");
@@ -800,10 +979,10 @@ pub fn login_output(store: &Store<'_>) -> Result<Vec<u8>, Refusal> {
             }
         }
         sink.put(b",\"responseText\":");
-        match response {
+        match self.response {
             Some(at) => {
                 sink.put(b"\"");
-                value(tape, at, &mut Quoted(sink));
+                value_quoted(tape, at, sink);
                 sink.put(b"\"");
             }
             None => sink.put(b"null"),
@@ -811,9 +990,9 @@ pub fn login_output(store: &Store<'_>) -> Result<Vec<u8>, Refusal> {
         sink.put(b",\"sections\":");
         write::sections(tape, sink);
         sink.put(b",\"replacesAccount\":");
-        sink.put(if replaces { b"true" } else { b"false" });
+        sink.put(if self.replaces { b"true" } else { b"false" });
         sink.put(b"}");
-    })
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -852,8 +1031,9 @@ fn section_fields(tape: &[u8], section: usize, which: usize, view: bool) -> Fiel
     out
 }
 
-fn field(tape: &[u8], field: Field, sink: &mut dyn Sink) {
+fn field<S: Sink, const Q: bool>(tape: &[u8], field: Field, sink: &mut S) {
     match field {
+        Field::Rows(at) if Q => value_quoted(tape, at, sink),
         Field::Rows(at) => value(tape, at, sink),
         Field::Ids(at) => {
             sink.put(b"[");
@@ -861,9 +1041,15 @@ fn field(tape: &[u8], field: Field, sink: &mut dyn Sink) {
                 if i > 0 {
                     sink.put(b",");
                 }
-                sink.put(b"{\"userId\":\"");
-                text(entry.key, sink);
-                sink.put(b"\"}");
+                if Q {
+                    sink.put(b"{\\\"userId\\\":\\\"");
+                    text(entry.key, &mut write::Quoted(&mut *sink));
+                    sink.put(b"\\\"}");
+                } else {
+                    sink.put(b"{\"userId\":\"");
+                    text(entry.key, sink);
+                    sink.put(b"\"}");
+                }
             }
             sink.put(b"]");
         }
@@ -880,9 +1066,30 @@ pub fn friend_output(store: &Store<'_>) -> Result<Vec<u8>, Refusal> {
         .filter(|&a| matches!(tag(tape, a), STR | LIT));
     let sections: [Option<usize>; 3] =
         NAMES.map(|name| cache.and_then(|c| of(tape, lookup(tape, c, name), OBJ)));
-    emit(store.budget(), &|sink| {
+    emit(
+        store.budget(),
+        &FriendOut {
+            tape,
+            cache,
+            server_time,
+            sections,
+        },
+    )
+}
+
+struct FriendOut<'t> {
+    tape: &'t [u8],
+    cache: Option<usize>,
+    server_time: Option<usize>,
+    sections: [Option<usize>; 3],
+}
+
+impl Writer for FriendOut<'_> {
+    fn write<S: Sink>(&self, sink: &mut S) {
+        let tape = self.tape;
+        let sections = &self.sections;
         head(sink);
-        if cache.is_none() {
+        if self.cache.is_none() {
             sink.put(b"{},\"responseText\":null,\"sections\":null,\"replacesAccount\":false}");
             return;
         }
@@ -907,11 +1114,11 @@ pub fn friend_output(store: &Store<'_>) -> Result<Vec<u8>, Refusal> {
                     sink.put(b",");
                 }
                 key(table, sink);
-                field(tape, f, sink);
+                field::<S, false>(tape, f, sink);
             }
             sink.put(b"}");
         }
-        if let Some(at) = server_time {
+        if let Some(at) = self.server_time {
             if !first {
                 sink.put(b",");
             }
@@ -935,20 +1142,20 @@ pub fn friend_output(store: &Store<'_>) -> Result<Vec<u8>, Refusal> {
                     key(table, sink);
                     if which == 0 {
                         sink.put(b"\"");
-                        field(tape, f, &mut Quoted(sink));
+                        field::<S, true>(tape, f, sink);
                         sink.put(b"\"");
                     } else {
-                        field(tape, f, sink);
+                        field::<S, false>(tape, f, sink);
                     }
                 }
             }
             sink.put(b"}");
         }
         sink.put(b",\"serverTime\":");
-        match server_time {
+        match self.server_time {
             Some(at) => value(tape, at, sink),
             None => sink.put(b"null"),
         }
         sink.put(b"},\"replacesAccount\":false}");
-    })
+    }
 }

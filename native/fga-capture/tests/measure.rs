@@ -1,6 +1,13 @@
 #[cfg(test)]
+#[path = "support/corpus.rs"]
+mod corpus;
+
+#[cfg(test)]
 mod checks {
+    use super::corpus;
     use fga_capture::{MAX_DECODED, MAX_OUTPUT, Refusal, parse_detailed};
+    use std::fmt::Write as _;
+    use std::path::{Path, PathBuf};
     use std::time::Instant;
 
     fn enabled() -> bool {
@@ -71,14 +78,9 @@ mod checks {
         (parsed.decoded_bytes, parsed.held_peak, result)
     }
 
-    #[test]
-    fn synthetic_worst_cases_stay_within_their_bounds() {
-        if !enabled() {
-            println!("measure: skipped, FGA_CAPTURE_MEASURE is not set");
-            return;
-        }
+    fn worst_cases() -> Vec<(&'static str, &'static str, Vec<u8>)> {
         let empty_rows = MAX_DECODED / 2;
-        let cases: Vec<(&str, &str, Vec<u8>)> = vec![
+        vec![
             (
                 "friend empty kept rows",
                 "friend/top",
@@ -154,8 +156,16 @@ mod checks {
                 "login/top",
                 spaced_key(16 * 1024 * 1024, "1", MAX_DECODED),
             ),
-        ];
-        for (label, path, body) in cases {
+        ]
+    }
+
+    #[test]
+    fn synthetic_worst_cases_stay_within_their_bounds() {
+        if !enabled() {
+            println!("measure: skipped, FGA_CAPTURE_MEASURE is not set");
+            return;
+        }
+        for (label, path, body) in worst_cases() {
             let (decoded, held, result) = measure(label, path, &body);
             let output = result.unwrap_or(0);
             assert!(decoded <= MAX_DECODED as u64);
@@ -168,5 +178,95 @@ mod checks {
                 assert!(held < 2 * 1024 * 1024, "{label}: held {held}");
             }
         }
+    }
+
+    fn outcome(parsed: &fga_capture::Parsed, hash: bool) -> String {
+        match &parsed.result {
+            Ok(bytes) if hash => format!("ok {} {:016x}", bytes.len(), fnv(bytes)),
+            Ok(bytes) => format!("ok {}", bytes.len()),
+            Err(refusal) => format!("refused {}", refusal.code()),
+        }
+    }
+
+    fn fnv(bytes: &[u8]) -> u64 {
+        bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+        })
+    }
+
+    fn sample_metas(dir: &Path, out: &mut Vec<PathBuf>) {
+        let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        entries.sort();
+        for path in entries {
+            if path.is_dir() {
+                sample_metas(&path, out);
+            } else if path.to_string_lossy().ends_with(".meta.json") {
+                out.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn dump_results_for_comparison() {
+        let Some(target) = std::env::var_os("FGA_CAPTURE_DUMP") else {
+            println!("dump: skipped, FGA_CAPTURE_DUMP is not set");
+            return;
+        };
+        let mut text = String::new();
+        let cases = corpus::load(&corpus::corpus_dir());
+        for size in [1, 2, 3, 7, 64, 8192] {
+            for case in &cases {
+                let parsed = parse_detailed(&case.path, &case.body, case.encoding.as_deref(), size);
+                writeln!(
+                    text,
+                    "corpus\t{}\t{size}\t{}\t{}\t{}",
+                    case.name,
+                    outcome(&parsed, true),
+                    parsed.decoded_bytes,
+                    parsed.held_peak
+                )
+                .unwrap();
+            }
+        }
+        if let Some(samples) = std::env::var_os("FGA_CAPTURE_SAMPLES") {
+            let root = PathBuf::from(samples);
+            let mut metas = Vec::new();
+            sample_metas(&root, &mut metas);
+            for meta in metas {
+                let (path, encoding) = corpus::meta_fields(&std::fs::read(&meta).unwrap());
+                let stem = meta
+                    .to_string_lossy()
+                    .trim_end_matches(".meta.json")
+                    .to_owned();
+                let body = std::fs::read(format!("{stem}.body")).unwrap();
+                let parsed = parse_detailed(&path, &body, encoding.as_deref(), 8192);
+                let relative = meta.strip_prefix(&root).unwrap().display().to_string();
+                writeln!(
+                    text,
+                    "sample\t{relative}\t8192\t{}\t{}\t{}",
+                    outcome(&parsed, false),
+                    parsed.decoded_bytes,
+                    parsed.held_peak
+                )
+                .unwrap();
+            }
+        }
+        if enabled() {
+            for (label, path, body) in worst_cases() {
+                let parsed = parse_detailed(path, &body, None, 8192);
+                writeln!(
+                    text,
+                    "worst\t{label}\t8192\t{}\t{}\t{}",
+                    outcome(&parsed, true),
+                    parsed.decoded_bytes,
+                    parsed.held_peak
+                )
+                .unwrap();
+            }
+        }
+        std::fs::write(target, text).unwrap();
     }
 }

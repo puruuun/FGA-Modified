@@ -117,17 +117,23 @@ pub struct Tally {
 }
 
 pub fn run(cases: &[Case], read_size: usize) -> Tally {
+    run_with(
+        cases,
+        fga_capture::Options {
+            read_size,
+            ..fga_capture::Options::default()
+        },
+    )
+}
+
+pub fn run_with(cases: &[Case], options: fga_capture::Options) -> Tally {
     let mut tally = Tally {
         compared: 0,
         mismatches: Vec::new(),
     };
     for case in cases {
-        let parsed = fga_capture::parse_detailed(
-            &case.path,
-            &case.body,
-            case.encoding.as_deref(),
-            read_size,
-        );
+        let parsed =
+            fga_capture::parse_with(&case.path, &case.body, case.encoding.as_deref(), options);
         tally.compared += 1;
         if expected(&parsed.result) != case.golden {
             tally.mismatches.push(case.name.clone());

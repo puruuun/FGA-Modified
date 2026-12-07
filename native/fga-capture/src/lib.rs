@@ -12,6 +12,8 @@ mod plan;
 mod store;
 mod stream;
 mod text;
+#[cfg(test)]
+mod timing;
 mod view;
 mod write;
 mod zlib;
@@ -75,6 +77,7 @@ pub fn parse(
 pub struct Options {
     pub read_size: usize,
     pub held_limit: usize,
+    pub exact: bool,
 }
 
 impl Default for Options {
@@ -82,6 +85,7 @@ impl Default for Options {
         Options {
             read_size: DEFAULT_READ_SIZE,
             held_limit: usize::MAX,
+            exact: false,
         }
     }
 }
@@ -191,15 +195,16 @@ fn attempt<'a>(
                 }
             }
         };
-        chain = Box::new(decode::Layer::new(chain, index, wrap, budget));
+        chain = Box::new(decode::Layer::new(chain, index, wrap, budget).with_fast(!options.exact));
     }
     if plan.unsupported {
         decode::drain(chain.as_mut(), budget, plan.steps().len()).map_err(Failure::Decode)?;
         return Err(Failure::Refused(Refusal::UnsupportedEncoding));
     }
-    let mut text = text::Text::new(chain, options.read_size, budget)
+    let mut text = text::Text::new(chain, options.read_size, !options.exact, budget)
         .map_err(|_| Failure::Refused(Refusal::OutOfMemory))?;
     let mut store = store::Store::new(budget);
+    store.templates = !options.exact;
     let read = json::read(&mut text, &mut store, selection);
     stats.decoded = text.consumed();
     match read {
@@ -249,9 +254,10 @@ fn stream_with(
     } else {
         Box::new(limited)
     };
-    let mut text =
-        text::Text::new(source, options.read_size, budget).map_err(|_| Refusal::OutOfMemory)?;
+    let mut text = text::Text::new(source, options.read_size, !options.exact, budget)
+        .map_err(|_| Refusal::OutOfMemory)?;
     let mut store = store::Store::new(budget);
+    store.templates = !options.exact;
     let read = {
         let mut lexer = lexer::Lexer::new(&mut text, budget);
         let read = if login {

@@ -50,4 +50,22 @@ mod checks {
             assert!(tally.mismatches.is_empty(), "read size {size}");
         }
     }
+
+    #[test]
+    fn the_exact_path_matches_the_kotlin_goldens_at_every_read_size() {
+        let cases = corpus::load(&corpus::corpus_dir());
+        for read_size in [1, 2, 3, 7, 64, 8192] {
+            let options = fga_capture::Options {
+                read_size,
+                exact: true,
+                ..fga_capture::Options::default()
+            };
+            let tally = corpus::run_with(&cases, options);
+            for name in &tally.mismatches {
+                println!("exact mismatch at {read_size}: {name}");
+            }
+            assert_eq!(tally.compared, cases.len());
+            assert!(tally.mismatches.is_empty(), "exact, read size {read_size}");
+        }
+    }
 }

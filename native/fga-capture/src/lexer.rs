@@ -1,6 +1,6 @@
 use crate::budget::Budget;
 use crate::json::Fail;
-use crate::text::Text;
+use crate::text::{Text, literal_plain, string_plain};
 
 const WINDOW: u64 = 16384;
 const THRESHOLD: u64 = 128;
@@ -44,6 +44,13 @@ fn is_ws(c: u16) -> bool {
 
 pub trait Units {
     fn unit(&mut self, u: u16) -> Result<(), Fail>;
+
+    fn ascii(&mut self, run: &[u8]) -> Result<(), Fail> {
+        for &b in run {
+            self.unit(u16::from(b))?;
+        }
+        Ok(())
+    }
 }
 
 pub struct Ignore;
@@ -52,6 +59,74 @@ impl Units for Ignore {
     fn unit(&mut self, _: u16) -> Result<(), Fail> {
         Ok(())
     }
+
+    fn ascii(&mut self, _: &[u8]) -> Result<(), Fail> {
+        Ok(())
+    }
+}
+
+pub struct Scalar<'b> {
+    pub key: Option<&'b [u8]>,
+    pub string: bool,
+    pub value: &'b [u8],
+    pub len: usize,
+    pub comma: bool,
+}
+
+#[inline]
+fn plain_end(bytes: &[u8], from: usize, plain: impl Fn(u8) -> bool) -> Option<usize> {
+    bytes
+        .get(from..)?
+        .iter()
+        .position(|&b| !plain(b))
+        .map(|at| from + at)
+}
+
+#[inline]
+pub fn scan_key(b: &[u8]) -> Option<(&[u8], usize)> {
+    if b.first() != Some(&b'"') {
+        return None;
+    }
+    let stop = plain_end(b, 1, string_plain)?;
+    if b.get(stop) != Some(&b'"') || b.get(stop + 1) != Some(&b':') {
+        return None;
+    }
+    Some((b.get(1..stop)?, stop + 2))
+}
+
+#[inline]
+pub fn scan_scalar(b: &[u8], keyed: bool) -> Option<Scalar<'_>> {
+    let (key, i) = if keyed {
+        let (key, i) = scan_key(b)?;
+        (Some(key), i)
+    } else {
+        (None, 0)
+    };
+    let first = *b.get(i)?;
+    let (string, value, next) = if first == b'"' {
+        let stop = plain_end(b, i + 1, string_plain)?;
+        if b.get(stop) != Some(&b'"') {
+            return None;
+        }
+        (true, b.get(i + 1..stop)?, stop + 1)
+    } else if literal_plain(first) {
+        let stop = plain_end(b, i, literal_plain)?;
+        (false, b.get(i..stop)?, stop)
+    } else {
+        return None;
+    };
+    let terminator = *b.get(next)?;
+    if terminator >= 0x80 {
+        return None;
+    }
+    let comma = terminator == b',';
+    Some(Scalar {
+        key,
+        string,
+        value,
+        len: if comma { next + 1 } else { next },
+        comma,
+    })
 }
 
 pub struct Lexer<'t, 'a> {
@@ -89,6 +164,7 @@ impl<'t, 'a> Lexer<'t, 'a> {
         (at % RING as u64) as usize
     }
 
+    #[inline]
     fn unit(&mut self, p: u64) -> Result<Option<u16>, Fail> {
         if p < self.base {
             return Err(Fail::Internal);
@@ -121,6 +197,7 @@ impl<'t, 'a> Lexer<'t, 'a> {
         Ok(self.ring.get(at).copied())
     }
 
+    #[inline]
     fn put(&mut self, u: u16) {
         let at = Self::slot(self.base + self.filled as u64);
         if let Some(slot) = self.ring.get_mut(at) {
@@ -129,10 +206,50 @@ impl<'t, 'a> Lexer<'t, 'a> {
         self.filled += 1;
     }
 
+    #[inline]
+    fn run(
+        &mut self,
+        p: u64,
+        room: u64,
+        plain: fn(u8) -> bool,
+        out: &mut dyn Units,
+    ) -> Result<u64, Fail> {
+        if p != self.base || self.filled != 0 || self.done {
+            return Ok(0);
+        }
+        let room = usize::try_from(room).unwrap_or(usize::MAX);
+        let run = self.text.plain_run(room, plain);
+        if run.is_empty() {
+            return Ok(0);
+        }
+        out.ascii(run)?;
+        let n = run.len() as u64;
+        self.set_pos(p + n);
+        Ok(n)
+    }
+
+    #[inline]
+    pub fn fast_ahead(&self) -> &[u8] {
+        if self.pos != self.base || self.filled != 0 || self.done {
+            return &[];
+        }
+        let room = self.end.saturating_sub(THRESHOLD).saturating_sub(self.pos);
+        let room = usize::try_from(room).unwrap_or(usize::MAX);
+        let ahead = self.text.ahead();
+        ahead.get(..room.min(ahead.len())).unwrap_or_default()
+    }
+
+    #[inline]
+    pub fn advance(&mut self, n: usize) {
+        self.text.advance(n);
+        self.set_pos(self.pos + n as u64);
+    }
+
     fn exists(&mut self, p: u64) -> Result<bool, Fail> {
         Ok(self.unit(p)?.is_some())
     }
 
+    #[inline]
     fn set_pos(&mut self, p: u64) {
         if p > self.base {
             let drop = (p - self.base).min(self.filled as u64);
@@ -145,6 +262,7 @@ impl<'t, 'a> Lexer<'t, 'a> {
         self.pos = p;
     }
 
+    #[inline]
     fn fetch(&mut self, p: u64) -> Result<Option<u16>, Fail> {
         let c = self.unit(p)?;
         if p >= self.end && c.is_some() {
@@ -161,6 +279,7 @@ impl<'t, 'a> Lexer<'t, 'a> {
         self.exists(last)
     }
 
+    #[inline]
     fn ensure(&mut self) -> Result<(), Fail> {
         if self.end.saturating_sub(self.pos) <= THRESHOLD && self.full_window()? {
             self.end = self.pos + WINDOW;
@@ -168,6 +287,7 @@ impl<'t, 'a> Lexer<'t, 'a> {
         Ok(())
     }
 
+    #[inline]
     fn skip_ws(&mut self) -> Result<Option<u16>, Fail> {
         let mut p = self.pos;
         loop {
@@ -184,10 +304,12 @@ impl<'t, 'a> Lexer<'t, 'a> {
         }
     }
 
+    #[inline]
     pub fn peek_token(&mut self) -> Result<Tok, Fail> {
         Ok(self.skip_ws()?.map_or(Tok::Eof, class))
     }
 
+    #[inline]
     pub fn consume_token(&mut self) -> Result<Tok, Fail> {
         self.ensure()?;
         match self.skip_ws()? {
@@ -199,6 +321,7 @@ impl<'t, 'a> Lexer<'t, 'a> {
         }
     }
 
+    #[inline]
     pub fn consume_char(&mut self, expected: u16) -> Result<(), Fail> {
         self.ensure()?;
         match self.skip_ws()? {
@@ -221,6 +344,7 @@ impl<'t, 'a> Lexer<'t, 'a> {
         Ok(())
     }
 
+    #[inline]
     pub fn can_consume_value(&mut self) -> Result<bool, Fail> {
         self.ensure()?;
         Ok(match self.skip_ws()? {
@@ -229,6 +353,7 @@ impl<'t, 'a> Lexer<'t, 'a> {
         })
     }
 
+    #[inline]
     pub fn try_consume_comma(&mut self) -> Result<bool, Fail> {
         if self.skip_ws()? == Some(0x2C) {
             self.set_pos(self.pos + 1);
@@ -272,6 +397,13 @@ impl<'t, 'a> Lexer<'t, 'a> {
         self.consume_char(0x22)?;
         let mut p = self.pos;
         loop {
+            if p < self.end {
+                let n = self.run(p, self.end - p, string_plain, out)?;
+                if n > 0 {
+                    p += n;
+                    continue;
+                }
+            }
             let c = self.fetch(p)?.ok_or(Fail::Malformed)?;
             match c {
                 0x22 => {
@@ -342,13 +474,22 @@ impl<'t, 'a> Lexer<'t, 'a> {
             }
             Tok::Other => {
                 let mut p = self.pos;
-                while let Some(c) = self.fetch(p)? {
-                    if class(c) != Tok::Other {
-                        break;
+                loop {
+                    if p < self.end {
+                        let n = self.run(p, self.end - p, literal_plain, out)?;
+                        if n > 0 {
+                            p += n;
+                            continue;
+                        }
                     }
-                    out.unit(c)?;
-                    p += 1;
-                    self.set_pos(p);
+                    match self.fetch(p)? {
+                        Some(c) if class(c) == Tok::Other => {
+                            out.unit(c)?;
+                            p += 1;
+                            self.set_pos(p);
+                        }
+                        _ => break,
+                    }
                 }
                 self.set_pos(p);
                 Ok(false)
@@ -389,6 +530,10 @@ impl<'t, 'a> Lexer<'t, 'a> {
             self.consume_token()?;
             if depth == 0 {
                 return Ok(());
+            }
+            if token == Tok::Other && self.end.saturating_sub(self.pos) > THRESHOLD {
+                let room = self.end - self.pos - THRESHOLD;
+                self.run(self.pos, room, literal_plain, &mut Ignore)?;
             }
         }
     }

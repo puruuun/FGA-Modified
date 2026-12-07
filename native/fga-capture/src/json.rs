@@ -1,7 +1,8 @@
 use crate::budget::OutOfMemory;
 use crate::decode::DecodeError;
+use crate::lexer::scan_scalar;
 use crate::store::{ABSENT, ARR, DEAD, END, KeyIndex, LIT, LIVE, MISMATCH, OBJ, STR, Store};
-use crate::text::Text;
+use crate::text::{Text, literal_plain, string_plain};
 use crate::view::{OTHER_PLAYER_TABLES, Selection};
 use crate::{MAX_NESTING, Refusal};
 
@@ -96,6 +97,7 @@ struct Frame {
     index: Option<KeyIndex>,
     after_value: bool,
     count: u32,
+    template: Option<usize>,
 }
 
 struct Parser<'p, 'a, 'b> {
@@ -130,8 +132,14 @@ impl Parser<'_, '_, '_> {
         self.value(ValueMode::Node(0))?;
         while let Some(frame) = self.frames.last() {
             let obj = frame.obj;
+            let (mode, after) = (frame.mode, frame.after_value);
+            if matches!(mode, Mode::Skip | Mode::Keep)
+                && self.fast_member(obj, after, mode == Mode::Keep)?
+            {
+                continue;
+            }
             let end = if obj { Tok::EndObj } else { Tok::EndArr };
-            if !frame.after_value {
+            if !after {
                 if !self.can_consume_value()? {
                     if self.consume_token()? != end {
                         return Err(Fail::Malformed);
@@ -161,7 +169,67 @@ impl Parser<'_, '_, '_> {
         Ok(())
     }
 
+    fn fast_member(&mut self, obj: bool, after: bool, keep: bool) -> Result<bool, Fail> {
+        let ahead = self.text.ahead();
+        let close = if obj { b'}' } else { b']' };
+        let first = ahead.first().copied();
+        if first == Some(close) {
+            self.text.advance(1);
+            self.close()?;
+            return Ok(true);
+        }
+        let skip = if after {
+            if first != Some(b',') {
+                return Ok(false);
+            }
+            1
+        } else {
+            0
+        };
+        let Some(scalar) = ahead.get(skip..).and_then(|rest| scan_scalar(rest, obj)) else {
+            return Ok(false);
+        };
+        let used = skip + scalar.len - usize::from(scalar.comma);
+        if keep {
+            if let Some(key) = scalar.key {
+                let entry = self.store.len();
+                position(entry)?;
+                self.store.push_u32(LIVE)?;
+                self.store.push_bytes(key)?;
+                self.store.push(END)?;
+                let index = self
+                    .frames
+                    .last_mut()
+                    .and_then(|frame| frame.index.as_mut())
+                    .ok_or(Fail::Internal)?;
+                if let Some(head) = index.find_or_insert(self.store, entry)? {
+                    self.store.truncate(entry);
+                    self.store.push_u32(DEAD)?;
+                    self.store.push(END)?;
+                    let value = position(self.store.len())?;
+                    self.store.set_u32(head, value);
+                }
+            }
+            self.store.push(if scalar.string { STR } else { LIT })?;
+            self.store.push_bytes(scalar.value)?;
+            self.store.push(END)?;
+        }
+        self.text.advance(used);
+        let frame = self.frames.last_mut().ok_or(Fail::Internal)?;
+        frame.after_value = true;
+        if !obj {
+            frame.count = frame.count.saturating_add(1);
+        }
+        Ok(true)
+    }
+
     fn skip_ws(&mut self) -> Result<Option<u32>, Fail> {
+        if let Some(&b) = self.text.ahead().first()
+            && b < 0x80
+            && !is_ws(u32::from(b))
+        {
+            return Ok(Some(u32::from(b)));
+        }
         loop {
             match self.text.peek()? {
                 Some(c) if is_ws(c) => {
@@ -191,6 +259,16 @@ impl Parser<'_, '_, '_> {
     fn string(&mut self, keep: bool) -> Result<(), Fail> {
         let mut high: Option<u32> = None;
         loop {
+            let run = self.text.plain_run(usize::MAX, string_plain);
+            if !run.is_empty() {
+                if keep {
+                    if let Some(h) = high.take() {
+                        self.store.push_char(h)?;
+                    }
+                    self.store.push_bytes(run)?;
+                }
+                continue;
+            }
             let c = self.text.next()?.ok_or(Fail::Malformed)?;
             let unit = match c {
                 0x22 => break,
@@ -245,7 +323,17 @@ impl Parser<'_, '_, '_> {
     }
 
     fn literal(&mut self, keep: bool) -> Result<(), Fail> {
-        while let Some(c) = self.text.peek()? {
+        loop {
+            let run = self.text.plain_run(usize::MAX, literal_plain);
+            if !run.is_empty() {
+                if keep {
+                    self.store.push_bytes(run)?;
+                }
+                continue;
+            }
+            let Some(c) = self.text.peek()? else {
+                break;
+            };
             if class(Some(c)) != Tok::Other {
                 break;
             }
@@ -311,7 +399,13 @@ impl Parser<'_, '_, '_> {
                     self.store.push(if obj { OBJ } else { ARR })?;
                     self.store.push_u32(0)?;
                     if obj {
-                        index = Some(KeyIndex::new());
+                        let template = self
+                            .frames
+                            .last()
+                            .filter(|parent| !parent.obj && parent.mode == Mode::Keep)
+                            .and_then(|parent| parent.template)
+                            .filter(|_| frame_mode == Mode::Keep && self.store.templates);
+                        index = Some(KeyIndex::following(&self.store.tape, template, start));
                     }
                 }
                 if self.peek_token()? == Tok::Comma {
@@ -328,6 +422,7 @@ impl Parser<'_, '_, '_> {
                     index,
                     after_value: false,
                     count: 0,
+                    template: None,
                 });
                 Ok(())
             }
@@ -342,6 +437,14 @@ impl Parser<'_, '_, '_> {
             self.store.set_u32(frame.start + 1, end);
         }
         if let Some(index) = frame.index {
+            if frame.mode == Mode::Keep
+                && !index.repeated()
+                && let Some(parent) = self.frames.last_mut()
+                && !parent.obj
+                && parent.mode == Mode::Keep
+            {
+                parent.template = Some(frame.start);
+            }
             self.store.free_index(index);
         }
         Ok(())
@@ -425,13 +528,12 @@ impl Parser<'_, '_, '_> {
     }
 
     fn dedupe(&mut self, entry: usize) -> Result<(), Fail> {
-        let frame = self.frames.last_mut().ok_or(Fail::Internal)?;
-        let mut index = frame.index.take().ok_or(Fail::Internal)?;
-        let head = index.find_or_insert(self.store, entry);
-        if let Some(frame) = self.frames.last_mut() {
-            frame.index = Some(index);
-        }
-        let head = head?;
+        let index = self
+            .frames
+            .last_mut()
+            .and_then(|frame| frame.index.as_mut())
+            .ok_or(Fail::Internal)?;
+        let head = index.find_or_insert(self.store, entry)?;
         if let Some(head) = head {
             self.store.truncate(entry);
             self.store.push_u32(DEAD)?;

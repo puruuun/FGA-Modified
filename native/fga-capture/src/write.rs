@@ -12,31 +12,44 @@ pub trait Sink {
 pub struct Count(pub u64);
 
 impl Sink for Count {
+    #[inline]
     fn put(&mut self, bytes: &[u8]) {
         self.0 = self.0.saturating_add(bytes.len() as u64);
     }
 }
 
 impl Sink for Vec<u8> {
+    #[inline]
     fn put(&mut self, bytes: &[u8]) {
         self.extend_from_slice(bytes);
     }
 }
 
-pub struct Quoted<'s>(pub &'s mut dyn Sink);
+pub struct Quoted<'s, S: Sink>(pub &'s mut S);
 
-impl Sink for Quoted<'_> {
+impl<S: Sink> Sink for Quoted<'_, S> {
+    #[inline]
     fn put(&mut self, bytes: &[u8]) {
         let mut from = 0;
-        for (i, &b) in bytes.iter().enumerate() {
-            if b == b'"' || b == b'\\' {
-                self.0.put(bytes.get(from..i).unwrap_or_default());
-                self.0.put(&[b'\\', b]);
-                from = i + 1;
-            }
+        while let Some(offset) = bytes
+            .get(from..)
+            .and_then(|rest| rest.iter().position(|&b| b == b'"' || b == b'\\'))
+        {
+            let at = from + offset;
+            self.0.put(bytes.get(from..at).unwrap_or_default());
+            self.0.put(if bytes.get(at) == Some(&b'"') {
+                b"\\\""
+            } else {
+                b"\\\\"
+            });
+            from = at + 1;
         }
         self.0.put(bytes.get(from..).unwrap_or_default());
     }
+}
+
+pub trait Writer {
+    fn write<S: Sink>(&self, sink: &mut S);
 }
 
 pub fn output(store: &Store<'_>, selection: &Selection) -> Result<Vec<u8>, Refusal> {
@@ -44,12 +57,12 @@ pub fn output(store: &Store<'_>, selection: &Selection) -> Result<Vec<u8>, Refus
     if tape.first() != Some(&OBJ) {
         return Err(Refusal::NotAnObject);
     }
-    emit(store.budget(), &|sink| golden(tape, selection, sink))
+    emit(store.budget(), &Golden { tape, selection })
 }
 
-pub fn emit(budget: &Budget, write: &dyn Fn(&mut dyn Sink)) -> Result<Vec<u8>, Refusal> {
+pub fn emit<W: Writer>(budget: &Budget, writer: &W) -> Result<Vec<u8>, Refusal> {
     let mut count = Count(0);
-    write(&mut count);
+    writer.write(&mut count);
     if count.0 > MAX_OUTPUT as u64 {
         return Err(Refusal::OutputTooLarge);
     }
@@ -58,7 +71,7 @@ pub fn emit(budget: &Budget, write: &dyn Fn(&mut dyn Sink)) -> Result<Vec<u8>, R
     budget
         .reserve_exact(&mut out, size)
         .map_err(|_| Refusal::OutOfMemory)?;
-    write(&mut out);
+    writer.write(&mut out);
     if out.len() != size {
         return Err(Refusal::Internal);
     }
@@ -78,18 +91,26 @@ pub fn items(tape: &[u8], array: usize) -> impl Iterator<Item = usize> + '_ {
     })
 }
 
-fn golden(tape: &[u8], selection: &Selection, sink: &mut dyn Sink) {
-    sink.put(b"{\"schema\":");
-    sink.put(SCHEMA.to_string().as_bytes());
-    sink.put(b",\"view\":");
-    if selection.view_whole {
-        value(tape, 0, sink);
-    } else {
-        cut(tape, 0, &selection.view, 0, sink);
+struct Golden<'t, 's> {
+    tape: &'t [u8],
+    selection: &'s Selection,
+}
+
+impl Writer for Golden<'_, '_> {
+    fn write<S: Sink>(&self, sink: &mut S) {
+        let tape = self.tape;
+        sink.put(b"{\"schema\":");
+        sink.put(SCHEMA.to_string().as_bytes());
+        sink.put(b",\"view\":");
+        if self.selection.view_whole {
+            value(tape, 0, sink);
+        } else {
+            cut(tape, 0, &self.selection.view, 0, sink);
+        }
+        sink.put(b",\"responseText\":null,\"sections\":");
+        sections(tape, sink);
+        sink.put(b",\"replacesAccount\":false}");
     }
-    sink.put(b",\"responseText\":null,\"sections\":");
-    sections(tape, sink);
-    sink.put(b",\"replacesAccount\":false}");
 }
 
 pub fn tag(tape: &[u8], at: usize) -> u8 {
@@ -97,12 +118,19 @@ pub fn tag(tape: &[u8], at: usize) -> u8 {
 }
 
 pub fn skip(tape: &[u8], at: usize) -> usize {
-    let next = match tag(tape, at) {
-        OBJ | ARR => read_u32(tape, at + 1) as usize,
-        STR | LIT => key_end(tape, at + 1) + 1,
-        _ => at + 1,
-    };
-    next.max(at + 1)
+    extent(tape, at).0
+}
+
+#[inline]
+fn extent(tape: &[u8], at: usize) -> (usize, usize) {
+    match tag(tape, at) {
+        OBJ | ARR => ((read_u32(tape, at + 1) as usize).max(at + 1), 0),
+        STR | LIT => {
+            let stop = key_end(tape, at + 1);
+            ((stop + 1).max(at + 1), stop)
+        }
+        _ => (at + 1, 0),
+    }
 }
 
 pub struct Entry<'t> {
@@ -159,14 +187,46 @@ pub fn lookup(tape: &[u8], object: usize, key: &[u8]) -> Option<usize> {
         .map(|entry| entry.value)
 }
 
-pub fn text(bytes: &[u8], sink: &mut dyn Sink) {
+#[inline]
+fn plain(b: u8) -> bool {
+    !matches!(b, 0x00..=0x1F | b'"' | b'\\' | 0xED | REPL_BYTE)
+}
+
+#[inline]
+pub fn text<S: Sink>(bytes: &[u8], sink: &mut S) {
+    text_in::<S, false>(bytes, sink);
+}
+
+#[inline]
+fn mark<const Q: bool>(plain: &'static [u8], quoted: &'static [u8]) -> &'static [u8] {
+    if Q { quoted } else { plain }
+}
+
+#[inline]
+fn text_in<S: Sink, const Q: bool>(bytes: &[u8], sink: &mut S) {
+    match bytes.iter().position(|&b| !plain(b)) {
+        None => sink.put(bytes),
+        Some(first) if Q => escaped(bytes, first, &mut Quoted(sink)),
+        Some(first) => escaped(bytes, first, sink),
+    }
+}
+
+fn escaped<S: Sink>(bytes: &[u8], first: usize, sink: &mut S) {
     let mut from = 0;
-    let mut i = 0;
+    let mut i = first;
     while i < bytes.len() {
         let b = bytes.get(i).copied().unwrap_or(0);
+        if plain(b) {
+            i += 1;
+            continue;
+        }
         let replacement: Option<&[u8]> = match b {
             REPL_BYTE => Some("\u{FFFD}".as_bytes()),
             0xED if bytes.get(i + 1).is_some_and(|&n| n >= 0xA0) => Some(b"?"),
+            0xED => {
+                i += 1;
+                continue;
+            }
             b'"' => Some(b"\\\""),
             b'\\' => Some(b"\\\\"),
             0x08 => Some(b"\\b"),
@@ -174,11 +234,7 @@ pub fn text(bytes: &[u8], sink: &mut dyn Sink) {
             0x0A => Some(b"\\n"),
             0x0C => Some(b"\\f"),
             0x0D => Some(b"\\r"),
-            0x00..=0x1F => None,
-            _ => {
-                i += 1;
-                continue;
-            }
+            _ => None,
         };
         sink.put(bytes.get(from..i).unwrap_or_default());
         match replacement {
@@ -196,19 +252,20 @@ pub fn text(bytes: &[u8], sink: &mut dyn Sink) {
     sink.put(bytes.get(from..).unwrap_or_default());
 }
 
-fn scalar(tape: &[u8], at: usize, sink: &mut dyn Sink) {
-    let stop = key_end(tape, at + 1);
+#[inline]
+fn scalar<S: Sink, const Q: bool>(tape: &[u8], at: usize, stop: usize, sink: &mut S) {
     let bytes = tape.get(at + 1..stop).unwrap_or_default();
     if tag(tape, at) == STR {
-        sink.put(b"\"");
-        text(bytes, sink);
-        sink.put(b"\"");
+        let quote = mark::<Q>(b"\"", b"\\\"");
+        sink.put(quote);
+        text_in::<S, Q>(bytes, sink);
+        sink.put(quote);
     } else {
-        text(bytes, sink);
+        text_in::<S, Q>(bytes, sink);
     }
 }
 
-pub fn key(bytes: &[u8], sink: &mut dyn Sink) {
+pub fn key<S: Sink>(bytes: &[u8], sink: &mut S) {
     sink.put(b"\"");
     text(bytes, sink);
     sink.put(b"\":");
@@ -252,7 +309,14 @@ impl Stack {
     }
 }
 
-fn open(tape: &[u8], at: usize, sink: &mut dyn Sink, stack: &mut Stack) {
+#[inline]
+fn open<S: Sink, const Q: bool>(
+    tape: &[u8],
+    at: usize,
+    stop: usize,
+    sink: &mut S,
+    stack: &mut Stack,
+) {
     match tag(tape, at) {
         OBJ | ARR => {
             let obj = tag(tape, at) == OBJ;
@@ -264,17 +328,26 @@ fn open(tape: &[u8], at: usize, sink: &mut dyn Sink, stack: &mut Stack) {
                 first: true,
             });
         }
-        STR | LIT => scalar(tape, at, sink),
+        STR | LIT => scalar::<S, Q>(tape, at, stop, sink),
         _ => sink.put(b"null"),
     }
 }
 
-pub fn value(tape: &[u8], at: usize, sink: &mut dyn Sink) {
+pub fn value<S: Sink>(tape: &[u8], at: usize, sink: &mut S) {
+    value_in::<S, false>(tape, at, sink);
+}
+
+pub fn value_quoted<S: Sink>(tape: &[u8], at: usize, sink: &mut S) {
+    value_in::<S, true>(tape, at, sink);
+}
+
+fn value_in<S: Sink, const Q: bool>(tape: &[u8], at: usize, sink: &mut S) {
     let mut stack = Stack {
         items: [CLOSED; MAX_NESTING + 1],
         len: 0,
     };
-    open(tape, at, sink, &mut stack);
+    let (_, stop) = extent(tape, at);
+    open::<S, Q>(tape, at, stop, sink, &mut stack);
     while let Some(top) = stack.last_mut() {
         if top.next >= top.end {
             sink.put(if top.obj { b"}" } else { b"]" });
@@ -282,38 +355,45 @@ pub fn value(tape: &[u8], at: usize, sink: &mut dyn Sink) {
             continue;
         }
         let item = top.next;
-        let target = if top.obj {
+        let first = top.first;
+        let (target, stop) = if top.obj {
             let redirect = read_u32(tape, item);
             let key_start = item + 4;
             let key_stop = key_end(tape, key_start);
             let inline = key_stop + 1;
-            top.next = skip(tape, inline);
+            let (next, inline_stop) = extent(tape, inline);
+            top.next = next;
             if redirect == DEAD {
                 continue;
             }
-            if !top.first {
-                sink.put(b",");
-            }
             top.first = false;
-            key(tape.get(key_start..key_stop).unwrap_or_default(), sink);
-            if redirect == LIVE {
-                inline
+            sink.put(if first {
+                mark::<Q>(b"\"", b"\\\"")
             } else {
-                redirect as usize
+                mark::<Q>(b",\"", b",\\\"")
+            });
+            text_in::<S, Q>(tape.get(key_start..key_stop).unwrap_or_default(), sink);
+            sink.put(mark::<Q>(b"\":", b"\\\":"));
+            if redirect == LIVE {
+                (inline, inline_stop)
+            } else {
+                let target = redirect as usize;
+                (target, extent(tape, target).1)
             }
         } else {
-            top.next = skip(tape, item);
-            if !top.first {
+            let (next, stop) = extent(tape, item);
+            top.next = next;
+            top.first = false;
+            if !first {
                 sink.put(b",");
             }
-            top.first = false;
-            item
+            (item, stop)
         };
-        open(tape, target, sink, &mut stack);
+        open::<S, Q>(tape, target, stop, sink, &mut stack);
     }
 }
 
-fn cut(tape: &[u8], at: usize, view: &[ViewNode], node: usize, sink: &mut dyn Sink) {
+fn cut<S: Sink>(tape: &[u8], at: usize, view: &[ViewNode], node: usize, sink: &mut S) {
     let Some(n) = view.get(node) else {
         sink.put(b"null");
         return;
@@ -346,12 +426,12 @@ fn cut(tape: &[u8], at: usize, view: &[ViewNode], node: usize, sink: &mut dyn Si
             }
             sink.put(b"}");
         }
-        (_, STR | LIT) => scalar(tape, at, sink),
+        (_, STR | LIT) => scalar::<S, false>(tape, at, extent(tape, at).1, sink),
         _ => sink.put(b"null"),
     }
 }
 
-pub fn sections(tape: &[u8], sink: &mut dyn Sink) {
+pub fn sections<S: Sink>(tape: &[u8], sink: &mut S) {
     let cache = match lookup(tape, 0, b"cache") {
         Some(at) if tag(tape, at) == OBJ => at,
         _ => {
@@ -379,7 +459,7 @@ pub fn sections(tape: &[u8], sink: &mut dyn Sink) {
                 key(entry.key, sink);
                 if i == 0 {
                     sink.put(b"\"");
-                    value(tape, entry.value, &mut Quoted(sink));
+                    value_quoted(tape, entry.value, sink);
                     sink.put(b"\"");
                 } else {
                     value(tape, entry.value, sink);

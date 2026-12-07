@@ -100,6 +100,7 @@ pub struct Input<'a> {
     eof: bool,
     bits: u64,
     nbits: u32,
+    fast: bool,
 }
 
 impl<'a> Input<'a> {
@@ -114,7 +115,12 @@ impl<'a> Input<'a> {
             eof: false,
             bits: 0,
             nbits: 0,
+            fast: false,
         }
+    }
+
+    pub fn fast(&self) -> bool {
+        self.fast
     }
 
     fn raw_byte(&mut self) -> Result<Option<u8>, DecodeError> {
@@ -146,7 +152,21 @@ impl<'a> Input<'a> {
         Ok(())
     }
 
+    #[inline]
     pub fn fill(&mut self, want: u32) -> Result<u32, DecodeError> {
+        if self.nbits >= want {
+            return Ok(self.nbits);
+        }
+        if self.fast {
+            while self.nbits <= 56 && self.pos < self.len {
+                let Some(&byte) = self.buf.get(self.pos) else {
+                    break;
+                };
+                self.bits |= u64::from(byte) << self.nbits;
+                self.nbits += 8;
+                self.pos += 1;
+            }
+        }
         while self.nbits < want && self.nbits <= 56 {
             match self.raw_byte()? {
                 Some(byte) => {
@@ -159,10 +179,12 @@ impl<'a> Input<'a> {
         Ok(self.nbits)
     }
 
+    #[inline]
     pub fn peek_bits(&self) -> u64 {
         self.bits
     }
 
+    #[inline]
     pub fn drop_bits(&mut self, n: u32) {
         let n = n.min(self.nbits);
         self.bits = self.bits.checked_shr(n).unwrap_or(0);
@@ -244,6 +266,11 @@ impl<'a> Layer<'a> {
             member_size: 0,
             adler: Adler::new(),
         }
+    }
+
+    pub fn with_fast(mut self, fast: bool) -> Layer<'a> {
+        self.input.fast = fast;
+        self
     }
 
     fn corrupt(&self) -> DecodeError {
@@ -395,7 +422,8 @@ impl<'a> Layer<'a> {
                 State::End => return Ok(0),
                 State::Member => {
                     if self.inflater.is_none() {
-                        let inflater = Inflater::new(self.step, self.input.budget)?;
+                        let inflater =
+                            Inflater::new(self.step, self.input.budget, self.input.fast())?;
                         self.inflater = Some(Box::new(inflater));
                     }
                     let Some(inflater) = self.inflater.as_mut() else {

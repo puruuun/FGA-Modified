@@ -3,6 +3,17 @@ use crate::decode::{DecodeError, Source};
 
 pub const REPL: u32 = 0xFFFD;
 
+#[inline]
+pub fn string_plain(b: u8) -> bool {
+    b < 0x80 && b != b'"' && b != b'\\'
+}
+
+#[inline]
+pub fn literal_plain(b: u8) -> bool {
+    (0x21..0x80).contains(&b)
+        && !matches!(b, b'"' | b',' | b':' | b'[' | b'\\' | b']' | b'{' | b'}')
+}
+
 pub struct Text<'a> {
     source: Box<dyn Source + 'a>,
     buf: Vec<u8>,
@@ -13,12 +24,14 @@ pub struct Text<'a> {
     ended: bool,
     consumed: u64,
     peeked: Option<Option<u32>>,
+    fast: bool,
 }
 
 impl<'a> Text<'a> {
     pub fn new(
         source: Box<dyn Source + 'a>,
         read_size: usize,
+        fast: bool,
         budget: &Budget,
     ) -> Result<Text<'a>, OutOfMemory> {
         Ok(Text {
@@ -31,6 +44,7 @@ impl<'a> Text<'a> {
             ended: false,
             consumed: 0,
             peeked: None,
+            fast,
         })
     }
 
@@ -58,6 +72,42 @@ impl<'a> Text<'a> {
         Ok(())
     }
 
+    #[inline]
+    pub fn plain_run(&mut self, max: usize, plain: impl Fn(u8) -> bool) -> &[u8] {
+        if !self.fast || self.peeked.is_some() {
+            return &[];
+        }
+        let start = self.pos;
+        let limit = self.len.saturating_sub(start).saturating_sub(3).min(max);
+        let n = self
+            .buf
+            .get(start..start.saturating_add(limit))
+            .map_or(0, |window| {
+                window
+                    .iter()
+                    .position(|&b| !plain(b))
+                    .unwrap_or(window.len())
+            });
+        self.pos = start + n;
+        self.buf.get(start..start + n).unwrap_or_default()
+    }
+
+    #[inline]
+    pub fn ahead(&self) -> &[u8] {
+        if !self.fast || self.peeked.is_some() {
+            return &[];
+        }
+        self.buf
+            .get(self.pos..self.len.saturating_sub(3))
+            .unwrap_or_default()
+    }
+
+    #[inline]
+    pub fn advance(&mut self, n: usize) {
+        self.pos = self.pos.saturating_add(n).min(self.len);
+    }
+
+    #[inline]
     pub fn peek(&mut self) -> Result<Option<u32>, DecodeError> {
         if let Some(c) = self.peeked {
             return Ok(c);
@@ -67,6 +117,7 @@ impl<'a> Text<'a> {
         Ok(c)
     }
 
+    #[inline]
     pub fn next(&mut self) -> Result<Option<u32>, DecodeError> {
         match self.peeked.take() {
             Some(c) => Ok(c),
@@ -100,7 +151,20 @@ impl<'a> Text<'a> {
             .unwrap_or(0)
     }
 
+    #[inline]
     fn decode(&mut self) -> Result<Option<u32>, DecodeError> {
+        if self.fast
+            && self.len.saturating_sub(self.pos) >= 4
+            && let Some(&b) = self.buf.get(self.pos)
+            && b < 0x80
+        {
+            self.pos += 1;
+            return Ok(Some(u32::from(b)));
+        }
+        self.decode_char()
+    }
+
+    fn decode_char(&mut self) -> Result<Option<u32>, DecodeError> {
         if self.ended {
             return Ok(None);
         }

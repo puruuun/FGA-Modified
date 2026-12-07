@@ -321,6 +321,7 @@ mod checks {
             Options {
                 read_size: 8192,
                 held_limit,
+                ..Options::default()
             },
         )
     }
