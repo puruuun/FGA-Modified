@@ -184,7 +184,7 @@ internal fun samples(runner: SupportDeviceTestRunner, dir: String): List<Sample>
     return list
 }
 
-internal fun decodeGray(file: String, pyText: String, png: ByteArray): Sample {
+private fun decodeGray(file: String, pyText: String, png: ByteArray): Sample {
     val encoded = MatOfByte(*png)
     val mat = try { Imgcodecs.imdecode(encoded, Imgcodecs.IMREAD_UNCHANGED) } finally { encoded.release() }
     try {
