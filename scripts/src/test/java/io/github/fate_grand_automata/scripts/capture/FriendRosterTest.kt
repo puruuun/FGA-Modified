@@ -89,6 +89,46 @@ class FriendRosterTest {
         assertEquals(setOf("13", "14"), FriendRoster.fromFriendTop(body)!!.friends.keys)
     }
 
+    private fun tbl(user: String, friend: String, status: Int) = """{"userId":$user,"friendId":$friend,"status":$status,"flag":0,"createdAt":1,"updatedAt":2}"""
+
+    private fun plain(vararg ids: String) = ids.map { friendRow(it, it, listOf(slot(101, 1, 500, 1))) }
+
+    @Test fun receivedRequestLeavesTheSenderOut() {
+        val body = top(plain("11", "12"), requests = "[${tbl("\"11\"", "7001", 1)},${tbl("7001", "\"12\"", 3)}]")
+        assertEquals(setOf("12"), FriendRoster.fromFriendTop(body)!!.friends.keys)
+    }
+
+    @Test fun sentRequestLeavesTheReceiverOut() {
+        val body = top(plain("11", "12"), requests = "[${tbl("7001", "\"11\"", 2)},${tbl("\"12\"", "\"7001\"", 3)}]")
+        assertEquals(setOf("12"), FriendRoster.fromFriendTop(body)!!.friends.keys)
+    }
+
+    @Test fun friendsInBothDirectionsAreKept() {
+        val body = top(plain("11", "12"), requests = "[${tbl("7001", "11", 3)},${tbl("12", "7001", 3)}]")
+        assertEquals(setOf("11", "12"), FriendRoster.fromFriendTop(body)!!.friends.keys)
+    }
+
+    @Test fun playerWithoutATblFriendRowIsKept() {
+        val body = top(plain("11", "12"), requests = "[${tbl("7001", "11", 1)}]")
+        assertEquals(setOf("12"), FriendRoster.fromFriendTop(body)!!.friends.keys)
+    }
+
+    @Test fun mixOfRequestsFriendsAndUntrackedKeepsOnlyFriendsAndUntracked() {
+        val body = top(
+            plain("11", "12", "13", "14", "15"),
+            requests = "[${tbl("11", "7001", 1)},${tbl("7001", "12", 2)},${tbl("7001", "13", 3)},${tbl("14", "7001", 3)}]",
+        )
+        assertEquals(setOf("13", "14", "15"), FriendRoster.fromFriendTop(body)!!.friends.keys)
+    }
+
+    @Test fun numericAndStringIdsInOneResponseAreMatched() {
+        val body = top(
+            plain("11", "12", "13", "14"),
+            requests = "[${tbl("11", "\"7001\"", 1)},${tbl("\"7001\"", "12", 2)},${tbl("13", "7001", 3)},${tbl("\"7001\"", "\"14\"", 3)}]",
+        )
+        assertEquals(setOf("13", "14"), FriendRoster.fromFriendTop(body)!!.friends.keys)
+    }
+
     @Test fun messageIsNeverStored() {
         val roster = FriendRoster.fromFriendTop(twoFriends)!!
         assertFalse(roster.toJson().contains("PRIVATE-MESSAGE"))
