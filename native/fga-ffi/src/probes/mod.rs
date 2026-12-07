@@ -1,6 +1,12 @@
 // docs/agents/rust-native.md
 
+#[cfg(feature = "tract-threads")]
+mod affinity;
 mod compare;
+#[cfg(feature = "tract-threads")]
+mod core_run;
+#[cfg(any(test, feature = "tract-threads"))]
+pub mod cores;
 mod cpu;
 #[cfg(feature = "crypto-probes")]
 mod crypto;
@@ -15,6 +21,8 @@ mod support_score;
 #[cfg(feature = "crypto-probes")]
 mod tls;
 
+#[cfg(feature = "tract-threads")]
+pub use core_run::{ocr_core_run, ocr_core_survey};
 pub use cpu::cpu_probe;
 #[cfg(feature = "test-hooks")]
 pub use ocr::poison_lock_for_tests;

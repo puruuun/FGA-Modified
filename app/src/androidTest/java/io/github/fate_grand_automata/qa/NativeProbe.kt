@@ -55,4 +55,6 @@ object NativeProbe {
     external fun ocrStageLoadKorean(modelPath: String?): String
     external fun ocrStageRead(pixels: ByteArray, width: Int, height: Int, body: Int, crop: Int, allowed: String): String
     external fun ocrStageUnload(): String
+    external fun ocrCoreSurvey(): String
+    external fun ocrCoreRun(modelPath: String?, pixels: ByteArray, widths: IntArray, heights: IntArray, threads: Int, workers: Int, pin: Int): String
 }

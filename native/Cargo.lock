@@ -401,6 +401,7 @@ dependencies = [
  "fga-sensing",
  "flate2",
  "jni",
+ "libc",
  "png",
  "rcgen",
  "ring",

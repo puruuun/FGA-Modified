@@ -1,6 +1,8 @@
 // docs/agents/rust-native.md, #568
 
 pub mod capture_jni;
+#[cfg(feature = "tract-threads")]
+mod core_jni;
 mod guard;
 mod jni_exports;
 pub mod probes;
