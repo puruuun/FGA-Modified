@@ -50,8 +50,12 @@ internal fun runOcrProbeCase(runner: SupportDeviceTestRunner, case: JSONObject):
             val engine = ortEngine(case.optInt("threads", 0))
             if (test == "ort-memory") engineMemory(runner, case, engine) else engineRecognise(runner, case, engine)
         }
+        "stages", "stages-engine" -> runStageCase(runner, case, test)
         // #549
-        else -> if (test.startsWith("tract-width-") || test.startsWith("tract-threads-")) {
+        else -> if (test.startsWith("stages-threads-")) {
+            if (case.optInt("threads", 1) > 1 && !tractThreadsBuilt()) return tractThreadsSkipped(test)
+            runStageCase(runner, case, test)
+        } else if (test.startsWith("tract-width-") || test.startsWith("tract-threads-")) {
             val threads = case.optInt("threads", 1)
             if (threads > 1 && !tractThreadsBuilt()) return tractThreadsSkipped(test)
             engineRecognise(runner, case, tractEngine(case.getInt("minWidth"), threads))
@@ -141,10 +145,10 @@ private fun tractEngine(minWidth: Int, threads: Int) = Engine(
     )
 }
 
-private fun tractThreadsBuilt(): Boolean = okJson("ocrTractFeatures", NativeProbe.ocrTractFeatures()).getBoolean("threadsBuilt")
+internal fun tractThreadsBuilt(): Boolean = okJson("ocrTractFeatures", NativeProbe.ocrTractFeatures()).getBoolean("threadsBuilt")
 
 // tools/device-qa/run.py
-private fun tractThreadsSkipped(test: String): JSONObject = JSONObject().put("test", test).put("requires", "tract-threads")
+internal fun tractThreadsSkipped(test: String): JSONObject = JSONObject().put("test", test).put("requires", "tract-threads")
     .put("skipped", "libfga_ffi.so was built without the tract-threads feature; build with -Pfga.native=true -Pfga.native.threads=true")
 
 private fun ortPackaged(): Boolean = try {
@@ -159,12 +163,12 @@ private fun processThreads(): Int = File("/proc/self/task").list()?.size ?: -1
 private fun List<Int>.known(index: Int): Int? = getOrNull(index)?.takeIf { it >= 0 }
 private const val MAX_LISTED = 20
 
-private class Sample(val file: String, val pyText: String, val gray: ByteArray, val width: Int, val height: Int)
+internal class Sample(val file: String, val pyText: String, val gray: ByteArray, val width: Int, val height: Int)
 
 private var loadedSamples: Pair<String, List<Sample>>? = null
 private var copiedModel: Pair<String, File>? = null
 
-private fun samples(runner: SupportDeviceTestRunner, dir: String): List<Sample> {
+internal fun samples(runner: SupportDeviceTestRunner, dir: String): List<Sample> {
     loadedSamples?.let { (loadedDir, list) -> if (loadedDir == dir) return list }
     val indexBytes = runner.fixture("$dir/index.json")
     check(indexBytes.isNotEmpty()) { "$dir/index.json is missing on the device; push the OCR samples first (docs/agents/rust-native.md)" }
@@ -180,7 +184,7 @@ private fun samples(runner: SupportDeviceTestRunner, dir: String): List<Sample> 
     return list
 }
 
-private fun decodeGray(file: String, pyText: String, png: ByteArray): Sample {
+internal fun decodeGray(file: String, pyText: String, png: ByteArray): Sample {
     val encoded = MatOfByte(*png)
     val mat = try { Imgcodecs.imdecode(encoded, Imgcodecs.IMREAD_UNCHANGED) } finally { encoded.release() }
     try {
@@ -224,9 +228,11 @@ internal fun removeOcrProbeCopies(runner: SupportDeviceTestRunner) {
     check(dir.deleteRecursively()) { "could not delete ${dir.path}" }
     val engineCopy = RustSupportScoreEngine.modelDir(runner.targetContext)
     check(engineCopy.deleteRecursively()) { "could not delete ${engineCopy.path}" }
+    val koreanCopy = RustSupportScoreEngine.koreanModelDir(runner.targetContext)
+    check(koreanCopy.deleteRecursively()) { "could not delete ${koreanCopy.path}" }
 }
 
-private fun okJson(call: String, result: String): JSONObject {
+internal fun okJson(call: String, result: String): JSONObject {
     check(result.startsWith("OK: ")) { "$call: $result" }
     return JSONObject(result.removePrefix("OK: "))
 }
@@ -261,7 +267,7 @@ private fun memoryReport(readings: List<JSONObject>): JSONArray {
     }
 }
 
-private fun timing(micros: List<Long>): JSONObject {
+internal fun timing(micros: List<Long>): JSONObject {
     if (micros.isEmpty()) return JSONObject().put("calls", 0)
     val sorted = micros.sorted()
     fun rank(p: Double) = sorted[(ceil(p * sorted.size).toInt() - 1).coerceIn(0, sorted.lastIndex)]

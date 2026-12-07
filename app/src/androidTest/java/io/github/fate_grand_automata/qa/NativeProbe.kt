@@ -49,4 +49,10 @@ object NativeProbe {
     external fun ocrLoadOrt(modelPath: String?, threads: Int): String
     external fun ocrReadOrt(pixels: ByteArray, width: Int, height: Int, allowed: String): String
     external fun ocrUnloadOrt(): String
+
+    // #924
+    external fun ocrStageLoad(modelPath: String?, minWidth: Int, threads: Int): String
+    external fun ocrStageLoadKorean(modelPath: String?): String
+    external fun ocrStageRead(pixels: ByteArray, width: Int, height: Int, body: Int, crop: Int, allowed: String): String
+    external fun ocrStageUnload(): String
 }
