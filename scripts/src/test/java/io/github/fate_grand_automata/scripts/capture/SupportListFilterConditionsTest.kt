@@ -399,6 +399,20 @@ class SupportListFilterConditionsTest {
         assertNull(randomKept(setOf(3), "[\"a\"]"))
     }
 
+    @Test fun stringTargetsAreUnknown() {
+        assertNull(randomKept(setOf(3), "[\"3\"]"))
+    }
+
+    @Test fun targetsBeyondTheIntRangeNeverWrapIntoAChosenLook() {
+        assertEquals(false, randomKept(setOf(3), "[4294967299]"))
+    }
+
+    @Test fun randomTargetsOutsideTheKnownLooksHaveNoLook() {
+        for (target in listOf(-1L, 0L, 5L, 7L, 10L)) assertNull(DisplayedAscension.randomTargetLook(target), "$target")
+        assertEquals(3L, DisplayedAscension.randomTargetLook(4L))
+        assertEquals(11L, DisplayedAscension.randomTargetLook(11L))
+    }
+
     @Test fun targetsWithoutDispLimitCountAreJudgedByTheTargets() {
         assertEquals(true, randomKept(setOf(3), "[3]", disp = null))
         assertEquals(false, randomKept(setOf(3), "[2]", disp = null))

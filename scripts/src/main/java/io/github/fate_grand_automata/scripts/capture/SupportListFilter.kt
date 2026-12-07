@@ -393,7 +393,7 @@ object SupportListFilter {
         criteria.displayedAscensions[svtId]?.let { accepted ->
             val targets = when (val raw = row["randomLimitCountTargets"]) {
                 null, is JsonNull -> null
-                is JsonArray -> raw.takeIf { it.isNotEmpty() }?.map { (it as? JsonPrimitive)?.takeIf { p -> !p.isString }?.longOrNull ?: return null }
+                is JsonArray -> raw.takeIf { it.isNotEmpty() }?.map { integer(it) ?: return null }
                 else -> return null
             }
             if (targets != null) {
