@@ -135,6 +135,61 @@ mod checks {
         "[1 ]",
     ];
 
+    const NON_ASCII: [&[u8]; 6] = [
+        "\u{e9}".as_bytes(),
+        "\u{d0c0}".as_bytes(),
+        "\u{1F600}".as_bytes(),
+        &[0xFF],
+        &[0x80],
+        &[0xC3],
+    ];
+
+    const CONTROLS: [u8; 8] = [0x00, 0x01, 0x07, 0x08, 0x0B, 0x0C, 0x1B, 0x1F];
+
+    const COLLIDING: [[&str; 3]; 2] = [
+        ["treasureA", "treasureB", "treasureZ"],
+        ["collideKey01", "collideKey02", "collideKey99"],
+    ];
+
+    const EDGE_KEY_LENGTHS: [usize; 3] = [63, 64, 65];
+
+    const ED_PIECES: [&[u8]; 12] = [
+        "\u{d0c0}".as_bytes(),
+        "\u{d558}".as_bytes(),
+        "\u{d000}".as_bytes(),
+        "\u{d7ff}".as_bytes(),
+        b"\\uD55C",
+        b"\\uD800",
+        b"\\uDBFF",
+        b"\\uDC00",
+        &[0xED, 0xA0, 0x80],
+        &[0xED, 0xBF, 0xBF],
+        b"a",
+        b"\\\"",
+    ];
+
+    fn plain_ed(piece: usize) -> bool {
+        piece < 5
+    }
+
+    fn lone_surrogate(piece: usize) -> bool {
+        (5..10).contains(&piece)
+    }
+
+    fn edge_key(len: usize) -> String {
+        format!("{:k<len$}", "edgeKey")
+    }
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Special {
+        Plain,
+        NonAscii,
+        Colliding,
+        EdgeKey,
+        Ed,
+        Control,
+    }
+
     const LITERALS: [&str; 12] = [
         "0", "1", "-1", "123456", "1.5", "-0.25e3", "1E10", "true", "false", "null", "12ab", "nul",
     ];
@@ -147,9 +202,50 @@ mod checks {
         big: bool,
         deep: bool,
         risky: usize,
+        special: Special,
+        made: Vec<&'static str>,
     }
 
     impl Json<'_> {
+        fn mark(&mut self, feature: &'static str) {
+            if !self.made.contains(&feature) {
+                self.made.push(feature);
+            }
+        }
+
+        fn open(&mut self, bracket: &[u8]) {
+            self.raw(bracket);
+            if self.special == Special::NonAscii && self.rng.chance(25) {
+                let byte = *self.rng.pick(&NON_ASCII);
+                self.raw(byte);
+                self.mark("non-ascii after open");
+            } else if self.special == Special::Control && self.rng.chance(15) {
+                let byte = *self.rng.pick(&CONTROLS);
+                self.raw(&[byte]);
+                self.mark("control after open");
+            }
+        }
+
+        fn ed_string(&mut self) {
+            let count = 1 + self.rng.below(8);
+            let pieces: Vec<usize> = (0..count)
+                .map(|_| self.rng.below(ED_PIECES.len()))
+                .collect();
+            for &piece in &pieces {
+                self.raw(ED_PIECES[piece]);
+            }
+            if pieces.windows(2).any(|pair| {
+                (plain_ed(pair[0]) && lone_surrogate(pair[1]))
+                    || (lone_surrogate(pair[0]) && plain_ed(pair[1]))
+            }) {
+                self.mark("0xED next to a lone surrogate");
+            }
+            if pieces.first().is_some_and(|&p| plain_ed(p))
+                || pieces.last().is_some_and(|&p| plain_ed(p))
+            {
+                self.mark("0xED at a string edge");
+            }
+        }
         fn ws(&mut self) {
             if self.spaced && self.rng.chance(15) {
                 let pick = *self
@@ -165,6 +261,18 @@ mod checks {
 
         fn string(&mut self) {
             self.raw(b"\"");
+            if self.special == Special::Ed && self.rng.chance(60) {
+                self.ed_string();
+                self.raw(b"\"");
+                return;
+            }
+            if self.special == Special::Control && self.rng.chance(30) {
+                let byte = *self.rng.pick(&CONTROLS);
+                self.raw(b"ab");
+                self.raw(&[byte]);
+                self.raw(b"c");
+                self.mark("control in a string");
+            }
             if self.long && self.rng.chance(5) {
                 self.long = false;
                 let n = 100 + self.rng.below(20_000);
@@ -184,6 +292,11 @@ mod checks {
             } else {
                 let literal = *self.rng.pick(&LITERALS);
                 self.raw(literal.as_bytes());
+                if self.special == Special::Control && self.rng.chance(20) {
+                    let byte = *self.rng.pick(&CONTROLS);
+                    self.raw(&[byte]);
+                    self.mark("control after a literal");
+                }
             }
         }
 
@@ -210,7 +323,7 @@ mod checks {
                 None
             };
             for level in 0..depth {
-                self.raw(if objects { b"{" } else { b"[" });
+                self.open(if objects { b"{" } else { b"[" });
                 if comma_at == Some(level) {
                     self.raw(b",");
                 }
@@ -237,7 +350,8 @@ mod checks {
             } else if depth >= 4 || roll < 6 {
                 self.scalar();
             } else if roll < 8 {
-                let keys: Vec<&str> = (0..self.rng.below(5))
+                let edge = edge_key(*self.rng.pick(&EDGE_KEY_LENGTHS));
+                let mut keys: Vec<&str> = (0..self.rng.below(5))
                     .map(|_| {
                         if self.rng.chance(10) {
                             *self.rng.pick(&LONG_KEYS)
@@ -246,9 +360,21 @@ mod checks {
                         }
                     })
                     .collect();
+                if self.special == Special::Colliding {
+                    let family = *self.rng.pick(&COLLIDING);
+                    keys.push(family[0]);
+                    keys.push(family[1]);
+                    if self.rng.chance(30) {
+                        keys.push(family[self.rng.below(2)]);
+                    }
+                }
+                if self.special == Special::EdgeKey {
+                    let at = self.rng.below(keys.len() + 1);
+                    keys.insert(at, &edge);
+                }
                 self.object(&keys, depth + 1);
             } else {
-                self.raw(b"[");
+                self.open(b"[");
                 self.ws();
                 let n = self.rng.below(4);
                 for i in 0..n {
@@ -264,11 +390,39 @@ mod checks {
         }
 
         fn object(&mut self, keys: &[&str], depth: usize) {
-            self.raw(b"{");
+            self.open(b"{");
             self.ws();
+            let mut seen: Vec<&str> = Vec::new();
             for (i, key) in keys.iter().enumerate() {
                 if i > 0 {
                     self.raw(b",");
+                }
+                if key.starts_with("edgeKey") {
+                    self.raw(b"\"");
+                    self.raw(key.as_bytes());
+                    self.raw(b"\":");
+                    let container: &[u8] = self.rng.pick(&[
+                        b"[1]".as_slice(),
+                        b"{\"a\":1}",
+                        b"[]",
+                        b"{}",
+                        b"[{\"b\":[2]}]",
+                    ]);
+                    self.raw(container);
+                    self.mark(match key.len() {
+                        63 => "63-byte key before an open",
+                        64 => "64-byte key before an open",
+                        _ => "65-byte key before an open",
+                    });
+                    continue;
+                }
+                if let Some(family) = COLLIDING.iter().find(|f| f.contains(key)) {
+                    if seen.contains(key) {
+                        self.mark("colliding key repeated later");
+                    } else if seen.iter().any(|k| family.contains(k)) {
+                        self.mark("two colliding keys in one object");
+                    }
+                    seen.push(key);
                 }
                 self.key(key);
                 self.value(depth);
@@ -279,8 +433,15 @@ mod checks {
 
         fn rows(&mut self, count: usize) {
             let width = 1 + self.rng.below(if self.big { 4 } else { 24 });
-            let template: Vec<&str> = (0..width).map(|_| *self.rng.pick(&KEYS)).collect();
-            self.raw(b"[");
+            let mut template: Vec<&str> = (0..width).map(|_| *self.rng.pick(&KEYS)).collect();
+            let family = *self.rng.pick(&COLLIDING);
+            if self.special == Special::Colliding {
+                let at = self.rng.below(template.len() + 1);
+                template.insert(at, family[0]);
+                let at = self.rng.below(template.len() + 1);
+                template.insert(at, family[1]);
+            }
+            self.open(b"[");
             self.ws();
             for i in 0..count {
                 if i > 0 {
@@ -310,6 +471,17 @@ mod checks {
                         }
                         _ => keys.push(*self.rng.pick(&KEYS)),
                     }
+                }
+                if self.special == Special::Colliding
+                    && i > 0
+                    && self.rng.chance(25)
+                    && let Some(at) = keys.iter().position(|k| *k == family[1])
+                {
+                    keys[at] = family[2];
+                    self.mark("sibling row differing in a colliding key");
+                }
+                if self.special == Special::Colliding && self.rng.chance(15) {
+                    keys.push(family[self.rng.below(2)]);
                 }
                 self.object(&keys, 2);
             }
@@ -445,6 +617,7 @@ mod checks {
         kind: &'static str,
         layers: usize,
         wraps: bool,
+        features: Vec<&'static str>,
     }
 
     fn mutate_bytes(rng: &mut Rng, bytes: &mut Vec<u8>) -> &'static str {
@@ -516,10 +689,12 @@ mod checks {
                 kind,
                 layers: c.encoding.as_deref().map_or(0, |e| e.split(',').count()),
                 wraps: false,
+                features: Vec::new(),
             };
         }
-        let mut json = match case.and_then(|c| decoded(&c.body, c.encoding.as_deref())) {
-            Some(json) => json,
+        let (mut json, features) = match case.and_then(|c| decoded(&c.body, c.encoding.as_deref()))
+        {
+            Some(json) => (json, Vec::new()),
             None => {
                 let spaced = rng.chance(30);
                 let long = rng.chance(20);
@@ -529,6 +704,17 @@ mod checks {
                 } else {
                     let deep = rng.chance(10);
                     let risky = if rng.chance(20) { 2 } else { 0 };
+                    let special = if rng.chance(50) {
+                        Special::Plain
+                    } else {
+                        *rng.pick(&[
+                            Special::NonAscii,
+                            Special::Colliding,
+                            Special::EdgeKey,
+                            Special::Ed,
+                            Special::Control,
+                        ])
+                    };
                     let mut writer = Json {
                         out: Vec::new(),
                         rng,
@@ -537,9 +723,11 @@ mod checks {
                         big,
                         deep,
                         risky,
+                        special,
+                        made: Vec::new(),
                     };
                     writer.body(group);
-                    writer.out
+                    (writer.out, writer.made)
                 }
             }
         };
@@ -606,39 +794,75 @@ mod checks {
             kind,
             layers: names.len(),
             wraps,
+            features,
         }
     }
 
-    fn edge_body(rng: &mut Rng, group: Group) -> Vec<u8> {
+    fn after_open(rng: &mut Rng) -> (Vec<u8>, &'static str) {
+        let mut out = vec![if rng.chance(50) { b'[' } else { b'{' }];
+        let what = if rng.chance(60) {
+            out.extend_from_slice(rng.pick(&NON_ASCII));
+            "non-ascii after open"
+        } else {
+            out.push(*rng.pick(&CONTROLS));
+            "control after open"
+        };
+        out.extend_from_slice(if out[0] == b'[' { b"1]" } else { b"}" });
+        (out, what)
+    }
+
+    fn edge_body(rng: &mut Rng, group: Group) -> (Vec<u8>, Vec<&'static str>) {
         let (head, middle, tail) = if group == Group::Login {
-            (r#"{"response":[[""#, r#"]],"cache":"#, "null}")
+            (r#"{"response":[[""#, r#"]],"cache":"#, "}")
         } else if rng.chance(50) {
             (
                 r#"{"cache":{"replaced":{"tblFriend":[[""#,
                 r#"]]},"deleted":"#,
-                "null}}",
+                "}}",
             )
         } else {
             (
                 r#"{"cache":{"updated":{"otherUserGame":[[""#,
                 r#"]]},"serverTime":"#,
-                "null}}",
+                "}}",
             )
         };
-        let risky = *rng.pick(&RISKY);
+        let mut made = Vec::new();
+        let first: Vec<u8> = if rng.chance(25) {
+            let (bytes, what) = after_open(rng);
+            made.push(if what == "non-ascii after open" {
+                "non-ascii after open at the first window edge"
+            } else {
+                "control after open at the first window edge"
+            });
+            bytes
+        } else {
+            rng.pick(&RISKY).as_bytes().to_vec()
+        };
         let at = 16_180 + rng.below(220);
         let pad = at.saturating_sub(head.len() + 2);
-        let mut body = String::with_capacity(33_000);
-        body.push_str(head);
-        body.extend(std::iter::repeat_n('a', pad));
-        body.push_str("\",");
-        body.push_str(risky);
-        body.push_str(middle);
-        let null_at = 32_560 + rng.below(220);
-        let spaces = null_at.saturating_sub(body.len());
-        body.extend(std::iter::repeat_n(' ', spaces));
-        body.push_str(tail);
-        body.into_bytes()
+        let mut body = Vec::with_capacity(33_000);
+        body.extend_from_slice(head.as_bytes());
+        body.extend(std::iter::repeat_n(b'a', pad));
+        body.extend_from_slice(b"\",");
+        body.extend_from_slice(&first);
+        body.extend_from_slice(middle.as_bytes());
+        let value_at = 32_560 + rng.below(220);
+        let spaces = value_at.saturating_sub(body.len());
+        body.extend(std::iter::repeat_n(b' ', spaces));
+        if rng.chance(25) {
+            let (bytes, what) = after_open(rng);
+            made.push(if what == "non-ascii after open" {
+                "non-ascii after open at the second window edge"
+            } else {
+                "control after open at the second window edge"
+            });
+            body.extend_from_slice(&bytes);
+        } else {
+            body.extend_from_slice(b"null");
+        }
+        body.extend_from_slice(tail.as_bytes());
+        (body, made)
     }
 
     fn outcome(parsed: &Parsed) -> String {
@@ -733,6 +957,11 @@ mod checks {
                     *tally
                         .entry((group, format!("layers {}", input.layers.min(2))))
                         .or_default() += 1;
+                    for feature in &input.features {
+                        *tally
+                            .entry((group, format!("feature {feature}")))
+                            .or_default() += 1;
+                    }
                     if input.wraps {
                         *tally
                             .entry((group, "deflated past the window".to_owned()))
@@ -767,7 +996,120 @@ mod checks {
                 count(group, "deflated past the window") >= 100,
                 "{group:?} deflated past the window"
             );
+            for feature in [
+                "non-ascii after open",
+                "two colliding keys in one object",
+                "colliding key repeated later",
+                "sibling row differing in a colliding key",
+                "63-byte key before an open",
+                "64-byte key before an open",
+                "65-byte key before an open",
+                "0xED next to a lone surrogate",
+                "0xED at a string edge",
+                "control after open",
+                "control after a literal",
+                "control in a string",
+            ] {
+                assert!(
+                    count(group, &format!("feature {feature}")) >= 150,
+                    "{group:?} {feature}"
+                );
+            }
+            if group != Group::Tree {
+                for feature in [
+                    "non-ascii after open at the first window edge",
+                    "non-ascii after open at the second window edge",
+                    "control after open at the first window edge",
+                    "control after open at the second window edge",
+                ] {
+                    assert!(
+                        count(group, &format!("feature {feature}")) >= 30,
+                        "{group:?} {feature}"
+                    );
+                }
+            }
         }
+    }
+
+    const RENAMES: [(&str, &str); 4] = [
+        ("treasureB", "xreasureB"),
+        ("treasureZ", "yreasureZ"),
+        ("collideKey02", "xollideKey02"),
+        ("collideKey99", "yollideKey99"),
+    ];
+
+    fn colliding_body(table: &str) -> String {
+        let wide: String = (0..16).map(|i| format!("\"w{i:02}\":{i},")).collect();
+        let rows = [
+            r#"{"treasureA":1,"treasureB":2}"#.to_owned(),
+            r#"{"treasureA":1,"treasureB":2,"treasureA":3}"#.to_owned(),
+            r#"{"treasureA":1,"treasureZ":2}"#.to_owned(),
+            r#"{"treasureA":1,"treasureB":2}"#.to_owned(),
+            r#"{"treasureB":1,"treasureA":2,"treasureB":3}"#.to_owned(),
+            r#"{"collideKey01":"a","collideKey02":"b"}"#.to_owned(),
+            r#"{"collideKey01":"a","collideKey99":"b"}"#.to_owned(),
+            r#"{"collideKey01":"a","collideKey02":"b","collideKey01":"c"}"#.to_owned(),
+            format!(r#"{{{wide}"treasureA":1,"treasureB":2,"treasureA":3}}"#),
+        ]
+        .join(",");
+        format!(
+            r#"{{"response":[{{"nid":"x","resCode":"00"}}],"cache":{{"replaced":{{"{table}":[{rows}]}},"updated":{{"{table}":[{rows}]}}}}}}"#
+        )
+    }
+
+    fn renamed(text: &str) -> String {
+        RENAMES
+            .iter()
+            .fold(text.to_owned(), |text, (from, to)| text.replace(from, to))
+    }
+
+    fn renamed_back(bytes: &[u8]) -> Vec<u8> {
+        let text = String::from_utf8(bytes.to_vec()).unwrap();
+        RENAMES
+            .iter()
+            .fold(text, |text, (from, to)| text.replace(to, from))
+            .into_bytes()
+    }
+
+    #[test]
+    fn keys_that_share_length_and_first_eight_bytes_read_like_keys_that_do_not() {
+        let cases = [
+            ("home/top", "userItem"),
+            ("battle/result", "userSvt"),
+            ("login/top", "userItem"),
+            ("login/top", "userSvt"),
+            ("friend/top", "userGame"),
+            ("friend/top", "tblFriend"),
+        ];
+        let mut compared = 0;
+        for (path, table) in cases {
+            let colliding = colliding_body(table);
+            let plain = renamed(&colliding);
+            for exact in [false, true] {
+                let options = Options {
+                    exact,
+                    ..Options::default()
+                };
+                let with = parse_with(path, colliding.as_bytes(), None, options);
+                let without = parse_with(path, plain.as_bytes(), None, options);
+                let (Ok(with), Ok(without)) = (&with.result, &without.result) else {
+                    panic!("{path} {table}: {:?} {:?}", with.result, without.result);
+                };
+                let shown = String::from_utf8_lossy(without);
+                if shown.contains("xreasureB") && shown.contains("xollideKey02") {
+                    compared += 1;
+                }
+                assert_eq!(
+                    String::from_utf8_lossy(with),
+                    String::from_utf8_lossy(&renamed_back(without)),
+                    "{path} {table} exact {exact}"
+                );
+            }
+        }
+        assert!(
+            compared >= 6,
+            "the renamed keys reached the output {compared} times"
+        );
     }
 
     #[test]

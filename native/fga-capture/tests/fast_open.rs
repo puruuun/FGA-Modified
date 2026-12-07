@@ -122,6 +122,67 @@ mod checks {
         );
     }
 
+    const AFTER_OPEN: [&[u8]; 6] = [
+        "\u{e9}".as_bytes(),
+        "\u{d0c0}".as_bytes(),
+        &[0xFF],
+        &[0x80],
+        &[0x01],
+        &[0x1F],
+    ];
+
+    fn byte_after_open_body(
+        first_at: usize,
+        second_at: usize,
+        byte: &[u8],
+        second: bool,
+    ) -> Vec<u8> {
+        let head = br#"{"cache":{"updated":{"otherUserGame":[{"userId":"1","p":""#;
+        let mut body = head.to_vec();
+        let pad = first_at.saturating_sub(body.len() + 7);
+        body.extend(std::iter::repeat_n(b'a', pad));
+        body.extend_from_slice(br#"","q":["#);
+        if !second {
+            body.extend_from_slice(byte);
+        }
+        body.extend_from_slice(br#"1]}]},"deleted":"#);
+        let spaces = second_at.saturating_sub(body.len());
+        body.extend(std::iter::repeat_n(b' ', spaces));
+        if second {
+            body.push(b'[');
+            body.extend_from_slice(byte);
+            body.extend_from_slice(b"1]}}");
+        } else {
+            body.extend_from_slice(b"null}}");
+        }
+        body
+    }
+
+    #[test]
+    fn a_non_ascii_or_control_byte_after_an_open_bracket_matches_the_exact_path_at_both_window_edges()
+     {
+        let mut runs = 0;
+        for path in ["friend/top", "login/top"] {
+            for byte in AFTER_OPEN {
+                for at in 16_200..=16_460 {
+                    let body = byte_after_open_body(at, 32_700, byte, false);
+                    assert_eq!(body.get(at - 1), Some(&b'['), "{path} first edge {at}");
+                    let (fast, exact) = run(path, &body, None, read_size(8192));
+                    assert_same(&format!("{path} {byte:?} first edge {at}"), &fast, &exact);
+                    runs += 1;
+                }
+                for at in 32_640..=32_900 {
+                    let body = byte_after_open_body(16_000, at, byte, true);
+                    assert_eq!(body.get(at), Some(&b'['), "{path} second edge {at}");
+                    let (fast, exact) = run(path, &body, None, read_size(8192));
+                    assert_same(&format!("{path} {byte:?} second edge {at}"), &fast, &exact);
+                    runs += 1;
+                }
+            }
+        }
+        assert_eq!(runs, 2 * 6 * (261 + 261));
+    }
+
     fn comma_after_bracket(tail: usize) -> Vec<u8> {
         format!(
             r#"{{"cache":{{"replaced":{{"tblFriend":[["{}",[,{}]}}}}"#,
