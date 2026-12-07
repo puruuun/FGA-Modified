@@ -49,12 +49,18 @@ py -3 tools/device-qa/run.py --build --suite support,bond,questItems
 
 ## Skipped cases
 
-| Suite | Count | Reason |
-|---|---|---|
-| support | 3 | The NP crops are 448x48 but the production name region is 448x52. The original full screens are not in the repo, so they cannot be cut again. |
-| questItems | 8 | The reader reads the heading area, which is not in the screen's crops. Each screen only has the main and party heading crops. |
-| bond | 0 | |
+A product case is graded or removed; it is not kept as a skip (owner 2026-12-07).
 
-The support and bond counts above match the last full run (185 passed + 3 skipped, 20 passed).
+- A case that the product reads correctly is graded.
+- A case that cannot cover its reads is removed from the case file. Its image stays only while another case file, test or tool still uses it.
+- A wrong or unknown read stays as a failing case and is investigated.
+
+`skip` remains only for probe cases that need a build flag the run did not set.
+
+The removed cases:
+- The three support NP crops (448x48 against a 448x52 name region). `npSqueeze` and the engine tests still use these images.
+- The eight quest item main-control crops (no heading area). `tools/verify_quest_item_images.py` still uses these images.
+
+Full KR/JP party screens with Teapot and Storm Pod on and off would replace them.
 
 QA frames are converted to gray like live capture (`IMREAD_COLOR` followed by `cvtColor`), so colour chunks (sRGB, gAMA) in fixture PNGs do not change results.
