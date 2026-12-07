@@ -1,5 +1,8 @@
 package io.github.fate_grand_automata.ui.account
 
+import androidx.compose.ui.text.buildAnnotatedString
+import io.github.fate_grand_automata.ui.PlayerNameText
+import io.github.fate_grand_automata.ui.appendPlayerName
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -166,7 +169,15 @@ private val NAME_MIN = 12.sp
 @Composable
 private fun AccountHeader(data: DashboardData, displayName: String?, server: String, now: Long, wide: Boolean, modifier: Modifier = Modifier) {
     val profile = data.profile
-    val name = listOfNotNull(displayName, profile["name"]).distinct().takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    val nameBackground = if (wide) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface
+    val name = listOfNotNull(displayName, profile["name"]).distinct().takeIf { it.isNotEmpty() }?.let { names ->
+        buildAnnotatedString {
+            names.forEachIndexed { index, each ->
+                if (index > 0) append(" · ")
+                appendPlayerName(each, nameBackground)
+            }
+        }
+    }
     val ap = dashboardAp(data.game, now)
     val updated = @Composable {
         val age = relativeAge(now, data.lastUpdateTime)
@@ -184,7 +195,7 @@ private fun AccountHeader(data: DashboardData, displayName: String?, server: Str
     val nameLine = @Composable { nameModifier: Modifier ->
         name?.let {
             // One line that shrinks before it cuts: a game name is up to 12 characters, which must fit the 192dp of the rail; the level and the server chip never shrink, so the name gives way first.
-            Text(
+            PlayerNameText(
                 it, nameModifier.testTag("header-name"), style = MaterialTheme.typography.titleLarge, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 autoSize = TextAutoSize.StepBased(minFontSize = NAME_MIN, maxFontSize = if (wide) NAME_MAX_WIDE else NAME_MAX_NARROW),

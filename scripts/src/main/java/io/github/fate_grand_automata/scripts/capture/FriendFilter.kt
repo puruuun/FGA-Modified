@@ -93,7 +93,7 @@ object FriendList {
 
     /** Newest login first, then friend and deck/class (Grand seat for the Grand formation). */
     fun select(roster: FriendRoster, filter: FriendFilter, now: Long): List<FriendRow> = rows(roster, filter.formation)
-        .filter { it.friend.name.contains(filter.friendName, ignoreCase = true) }
+        .filter { PlayerName.plain(it.friend.name).contains(filter.friendName, ignoreCase = true) }
         .filter { filter.servantIds.isEmpty() || it.slot.svtId in filter.servantIds }
         .filter { row -> (0..2).all { (filter.skillLevels.getOrNull(it) ?: FriendSkillLevel.All).matches(row.slot.skills.getOrNull(it)) } }
         .filter { row -> (0..4).all { (filter.appendLevels.getOrNull(it) ?: FriendSkillLevel.All).matches(row.slot.appends.getOrNull(it)) } }

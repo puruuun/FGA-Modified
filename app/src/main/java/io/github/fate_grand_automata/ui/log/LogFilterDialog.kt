@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.log
 
+import io.github.fate_grand_automata.ui.PlayerNameText
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -124,7 +125,8 @@ internal fun LogFilterDialog(
                     profiles.forEach { (id, name) ->
                         FilterChip(selected = activeProfile == id, onClick = { draftProfile = id },
                             modifier = Modifier.testTag("log-filter-profile:$id"),
-                            label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                            label = { PlayerNameText(name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                background = if (activeProfile == id) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) })
                     }
                     if (hasNoProfile) FilterChip(selected = activeProfile == NO_LOG_PROFILE, onClick = { draftProfile = NO_LOG_PROFILE },
                         modifier = Modifier.testTag("log-filter-profile:none"),

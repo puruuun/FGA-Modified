@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.more
 
+import io.github.fate_grand_automata.scripts.capture.PlayerName
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -82,7 +83,7 @@ internal fun AdditionalToolsContent(
                 LazyColumn {
                     items(accounts, key = { it.id }) { account ->
                         Preference(
-                            title = account.displayName,
+                            title = PlayerName.plain(account.displayName),
                             onClick = { choosingAccount = false; exportAccount(account.id) },
                         )
                     }

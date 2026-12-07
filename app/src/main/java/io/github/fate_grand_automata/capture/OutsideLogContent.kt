@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.ui.PlayerNameText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -69,7 +70,7 @@ internal fun LazyListScope.outsideLogDetailItems(entry: OutsideLogEntry, names: 
     item {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.capture_outside_title), style = MaterialTheme.typography.titleMedium)
-            Text(entry.accountName)
+            PlayerNameText(entry.accountName, background = MaterialTheme.colorScheme.background)
             Text(DateFormat.getDateInstance(DateFormat.MEDIUM, LocalConfiguration.current.locales[0]).format(Date(entry.startedAt)),
                 style = MaterialTheme.typography.bodySmall)
             Text(periodTime(entry), style = MaterialTheme.typography.bodySmall)

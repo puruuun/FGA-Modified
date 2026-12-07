@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
@@ -37,6 +38,9 @@ import io.github.fate_grand_automata.scripts.capture.*
 import io.github.fate_grand_automata.ui.dialog.ChipFlow
 import io.github.fate_grand_automata.ui.dialog.FaceChip
 import io.github.fate_grand_automata.ui.CappedWidth
+import io.github.fate_grand_automata.ui.PLAYER_NAME_MARKER
+import io.github.fate_grand_automata.ui.PlayerNameText
+import io.github.fate_grand_automata.ui.playerNameInFormat
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.account.dashboardClass
 import kotlinx.coroutines.Dispatchers
@@ -103,21 +107,21 @@ private fun AccountPicker(accounts: List<FriendManagerAccount>, selected: Friend
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().then(if (accounts.size > 1) Modifier.clickable { menu = true } else Modifier)
             .padding(vertical = 8.dp).testTag("friends-account"), verticalAlignment = Alignment.CenterVertically) {
-            AccountLabel(selected, now, Modifier.weight(1f))
+            AccountLabel(selected, now, MaterialTheme.colorScheme.surface, Modifier.weight(1f))
             if (accounts.size > 1) Icon(Icons.Default.ExpandMore, stringResource(R.string.friends2_account))
         }
         DropdownMenu(menu, { menu = false }) {
-            accounts.forEach { item -> DropdownMenuItem(text = { AccountLabel(item, now) }, onClick = { choose(item.account.id); menu = false }) }
+            accounts.forEach { item -> DropdownMenuItem(text = { AccountLabel(item, now, MaterialTheme.colorScheme.surfaceContainer) }, onClick = { choose(item.account.id); menu = false }) }
         }
     }
 }
 
 @Composable
-private fun AccountLabel(item: FriendManagerAccount, now: Long, modifier: Modifier = Modifier) {
+private fun AccountLabel(item: FriendManagerAccount, now: Long, background: Color, modifier: Modifier = Modifier) {
     Column(modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(item.account.displayName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            PlayerNameText(item.account.displayName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall,
+                background = background, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.account.server, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
         Text(stringResource(R.string.friends2_account_detail, item.account.summary.level, item.friendCount,
@@ -530,8 +534,10 @@ private fun FriendTableRow(row: FriendRow, names: GameNameMap, now: Long) {
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
                         maxLines = 1, softWrap = false)
                 }
-                Text(stringResource(R.string.friends2_name_line, slot.lv, slot.np, friend.name), style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                PlayerNameText(
+                    playerNameInFormat(stringResource(R.string.friends2_name_line, slot.lv, slot.np, PLAYER_NAME_MARKER), PLAYER_NAME_MARKER,
+                        friend.name, MaterialTheme.colorScheme.surface),
+                    style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // Numbers are never ellipsized: they do not wrap and are clipped only past the column edge.
             Text(slot.skills.joinToString("/"), Modifier.weight(COLUMN_WEIGHTS[1]).padding(horizontal = 1.dp), style = MaterialTheme.typography.bodySmall,

@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.ui.log
 
+import io.github.fate_grand_automata.scripts.capture.PlayerName
+import io.github.fate_grand_automata.ui.PlayerNameText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -125,7 +127,7 @@ fun LogScreenContent(
     val summary = if (filtered || dayView) listOfNotNull(
         if (dayView) stringResource(R.string.capture_log_view_day) else null,
         if (time == LogTimeFilter.Custom) customRangeLabel(start, end) else if (time != LogTimeFilter.All) timeFilterLabel(time) else null,
-        activeProfile?.let { if (it == NO_LOG_PROFILE) noProfileLabel else profiles[it] }, resourceSummaryText.takeIf { it.isNotEmpty() }, source?.let { sourceFilterLabel(it) }).joinToString(" · ") else null
+        activeProfile?.let { if (it == NO_LOG_PROFILE) noProfileLabel else profiles[it]?.let(PlayerName::plain) }, resourceSummaryText.takeIf { it.isNotEmpty() }, source?.let { sourceFilterLabel(it) }).joinToString(" · ") else null
     BackHandler(enabled = deletion.active) { cancelDelete() }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -274,8 +276,10 @@ internal fun LogCardFrame(id: String, title: String, account: String?, time: Str
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (!account.isNullOrEmpty()) Text(account, Modifier.widthIn(max = 64.dp), style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (!account.isNullOrEmpty()) PlayerNameText(account, Modifier.widthIn(max = 64.dp), style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            background = if (outside) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(time, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
@@ -303,7 +307,7 @@ private fun LazyListScope.battleLogDetailItems(entry: BattleLogEntry, names: Gam
     item {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(entry.configName, style = MaterialTheme.typography.titleMedium)
-            entry.accountName?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            entry.accountName?.let { PlayerNameText(it, style = MaterialTheme.typography.bodyMedium, background = MaterialTheme.colorScheme.background) }
             Text(localDateTime(entry.endedAt), style = MaterialTheme.typography.bodySmall)
         }
     }

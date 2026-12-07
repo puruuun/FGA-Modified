@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.log
 
+import io.github.fate_grand_automata.ui.PlayerNameText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,7 +43,8 @@ internal fun LogDayCard(row: LogDayRow, selected: Boolean, now: Long, onClick: (
                 // The date and the server never shrink; only a long name gives way.
                 Text(dayLabel(row.day.day, now), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                     maxLines = 1, softWrap = false)
-                Text(row.account.name ?: noProfile, style = MaterialTheme.typography.bodyMedium,
+                PlayerNameText(row.account.name ?: noProfile, style = MaterialTheme.typography.bodyMedium,
+                    background = MaterialTheme.colorScheme.surfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 row.account.server?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
             }
@@ -66,7 +68,8 @@ internal fun LazyListScope.logDayItems(row: LogDayRow, names: GameNameMap, now: 
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(dayLabel(row.day.day, now), style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(account.name ?: noProfile, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                PlayerNameText(account.name ?: noProfile, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    background = MaterialTheme.colorScheme.background)
                 account.server?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if (deviceZoneDiffers(now)) Text(stringResource(R.string.capture_log_day_zone_note),
