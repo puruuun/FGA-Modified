@@ -1135,6 +1135,7 @@
     <string name="widget_settings">ウィジェット設定</string>
     <string name="widget_settings_summary">ホーム画面ウィジェットのテーマと背景の透明度を設定します。</string>
     <string name="widget_settings_theme">テーマ</string>
+    <string name="widget_settings_theme_system">システムのテーマに従う</string>
     <string name="widget_settings_theme_dark">ダークテーマ</string>
     <string name="widget_settings_theme_light">ライトテーマ</string>
     <string name="widget_settings_transparency">背景の透明度</string>

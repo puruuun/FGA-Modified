@@ -23,7 +23,6 @@ import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.widget.WidgetSettings
 import io.github.fate_grand_automata.widget.normalizeTransparency
 
-/** Theme and card opacity of the home-screen widgets. Both widgets redraw as soon as a value changes. */
 @Composable
 fun WidgetSettingsScreen(prefs: PrefsCore) {
     CappedWidth {
@@ -48,6 +47,7 @@ fun WidgetSettingsScreen(prefs: PrefsCore) {
             prefs.widgetTheme.ListPreference(
                 title = stringResource(R.string.widget_settings_theme),
                 entries = mapOf(
+                    WidgetTheme.System to stringResource(R.string.widget_settings_theme_system),
                     WidgetTheme.Dark to stringResource(R.string.widget_settings_theme_dark),
                     WidgetTheme.Light to stringResource(R.string.widget_settings_theme_light),
                 ),

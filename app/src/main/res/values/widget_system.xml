@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <drawable name="widget_system_tile_background">@drawable/widget_tile_background_light</drawable>
+    <drawable name="widget_system_toggle_circle">@drawable/widget_toggle_circle_light</drawable>
+    <drawable name="widget_system_toggle_circle_on">@drawable/widget_toggle_circle_on_light</drawable>
+    <drawable name="widget_system_bar_track">@drawable/widget_bar_track_light</drawable>
+    <drawable name="widget_system_card_0">@drawable/widget_card_light_0</drawable>
+    <drawable name="widget_system_card_1">@drawable/widget_card_light_1</drawable>
+    <drawable name="widget_system_card_2">@drawable/widget_card_light_2</drawable>
+    <drawable name="widget_system_card_3">@drawable/widget_card_light_3</drawable>
+    <drawable name="widget_system_card_4">@drawable/widget_card_light_4</drawable>
+    <drawable name="widget_system_card_5">@drawable/widget_card_light_5</drawable>
+    <drawable name="widget_system_card_6">@drawable/widget_card_light_6</drawable>
+    <drawable name="widget_system_card_7">@drawable/widget_card_light_7</drawable>
+    <drawable name="widget_system_card_8">@drawable/widget_card_light_8</drawable>
+    <drawable name="widget_system_card_9">@drawable/widget_card_light_9</drawable>
+    <drawable name="widget_system_card_10">@drawable/widget_card_light_10</drawable>
+    <drawable name="widget_system_tile_card_0">@drawable/widget_tile_card_light_0</drawable>
+    <drawable name="widget_system_tile_card_1">@drawable/widget_tile_card_light_1</drawable>
+    <drawable name="widget_system_tile_card_2">@drawable/widget_tile_card_light_2</drawable>
+    <drawable name="widget_system_tile_card_3">@drawable/widget_tile_card_light_3</drawable>
+    <drawable name="widget_system_tile_card_4">@drawable/widget_tile_card_light_4</drawable>
+    <drawable name="widget_system_tile_card_5">@drawable/widget_tile_card_light_5</drawable>
+    <drawable name="widget_system_tile_card_6">@drawable/widget_tile_card_light_6</drawable>
+    <drawable name="widget_system_tile_card_7">@drawable/widget_tile_card_light_7</drawable>
+    <drawable name="widget_system_tile_card_8">@drawable/widget_tile_card_light_8</drawable>
+    <drawable name="widget_system_tile_card_9">@drawable/widget_tile_card_light_9</drawable>
+    <drawable name="widget_system_tile_card_10">@drawable/widget_tile_card_light_10</drawable>
+</resources>

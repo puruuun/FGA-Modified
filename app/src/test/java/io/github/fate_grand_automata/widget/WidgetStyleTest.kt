@@ -35,9 +35,9 @@ class WidgetStyleTest {
         assertEquals(60, normalizeTransparency(60))
     }
 
-    @Test fun defaultsAreTheOriginalDarkOpaqueLook() {
+    @Test fun defaultsFollowTheSystemThemeAndAreOpaque() {
         val prefs = context.getSharedPreferences("widget_style_defaults", Context.MODE_PRIVATE)
-        assertEquals(WidgetSettings(WidgetTheme.Dark, 0), readWidgetSettings(prefs))
+        assertEquals(WidgetSettings(WidgetTheme.System, 0), readWidgetSettings(prefs))
     }
 
     @Test fun storedSettingsAreReadBackAndGarbageFallsBack() {
@@ -45,15 +45,17 @@ class WidgetStyleTest {
         prefs.edit().putString("widget_theme", "Light").putInt("widget_background_transparency", 70).commit()
         assertEquals(WidgetSettings(WidgetTheme.Light, 70), readWidgetSettings(prefs))
         prefs.edit().putString("widget_theme", "Neon").putInt("widget_background_transparency", 999).commit()
-        assertEquals(WidgetSettings(WidgetTheme.Dark, 100), readWidgetSettings(prefs))
+        assertEquals(WidgetSettings(WidgetTheme.System, 100), readWidgetSettings(prefs))
+        prefs.edit().putString("widget_theme", "Dark").commit()
+        assertEquals(WidgetTheme.Dark, readWidgetSettings(prefs).theme)
     }
 
     @Test fun everyThemeAndStepHasItsOwnCardAndTileDrawable() {
-        val cards = WidgetTheme.entries.flatMap { theme ->
+        val cards = listOf(WidgetTheme.Dark, WidgetTheme.Light).flatMap { theme ->
             (0..100 step 10).map { widgetCardRes(WidgetSettings(theme, it)) }
         }
         assertEquals(22, cards.toSet().size)
-        val tiles = WidgetTheme.entries.flatMap { theme ->
+        val tiles = listOf(WidgetTheme.Dark, WidgetTheme.Light).flatMap { theme ->
             (0..100 step 10).map { widgetTileCardRes(WidgetSettings(theme, it)) }
         }
         assertEquals(22, tiles.toSet().size)
