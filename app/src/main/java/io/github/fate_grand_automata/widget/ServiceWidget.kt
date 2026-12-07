@@ -57,7 +57,6 @@ data class ServiceWidgetModel(
     val action: ServiceWidgetAction,
 )
 
-/** The toggle is a pure function of [ScriptRunnerService.serviceStarted]. */
 fun serviceWidgetModel(started: Boolean) =
     if (started) ServiceWidgetModel(R.string.widget_service_on, R.string.widget_service_stop, R.drawable.ic_stop, ServiceWidgetAction.Stop)
     else ServiceWidgetModel(R.string.widget_service_off, R.string.widget_service_start, R.drawable.ic_play, ServiceWidgetAction.Start)
@@ -70,14 +69,12 @@ class ServiceWidget : GlanceAppWidget() {
     }
 
     companion object {
-        /** Called when the service starts or stops; updates every placed service and AP widget (both carry the toggle). */
         fun requestUpdate(context: Context) {
             WidgetRefresh.requestUpdate(context)
         }
     }
 }
 
-/** Re-reads the theme and opacity on every requested update, so a settings change redraws a live session. */
 @Composable
 internal fun ServiceWidgetSessionContent() {
     val context = LocalContext.current
@@ -90,11 +87,6 @@ internal fun ServiceWidgetSessionContent() {
     )
 }
 
-/**
- * The start/stop tile: a play or stop button in a circle with ON/OFF below. Shared by both widgets.
- * The tile stays fully visible; with [asCard] (the 1x1 widget, where the tile is the whole card) its
- * background follows the card opacity and the icon and label stay opaque.
- */
 @Composable
 fun ServiceToggleTile(
     started: Boolean,
@@ -175,19 +167,16 @@ fun ServiceWidgetContent(
     } else ServiceToggleTile(started, GlanceModifier.fillMaxSize(), settings, asCard = true)
 }
 
-/** Stops the service like the main-screen button does, without opening the UI. Only when it is running. */
 internal fun stopServiceIfStarted(context: Context) {
     if (ScriptRunnerService.serviceStarted.value) ScriptRunnerService.stopService(context)
 }
 
-/** Stops the service from the 1x1 Glance widget. */
 class StopServiceCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         stopServiceIfStarted(context)
     }
 }
 
-/** Stops the service from the stop tile of the plain-RemoteViews AP widget (not exported, explicit broadcast). */
 class StopServiceReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         stopServiceIfStarted(context.applicationContext)

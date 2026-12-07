@@ -5,9 +5,7 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.scripts.capture.PlayerName
 import java.util.Date
 
-/** How old the stored data is, in the unit the widget shows. Pure, so it is unit tested directly. */
 sealed interface DataAge {
-    /** Under one minute. */
     data object Now : DataAge
     data class Minutes(val value: Long) : DataAge
     data class Hours(val value: Long) : DataAge
@@ -31,10 +29,6 @@ fun dataAgeText(context: Context, age: DataAge): String = when (age) {
     is DataAge.Days -> context.getString(R.string.widget_age_days, age.value)
 }
 
-/**
- * Type sizes with 22 dp content insets and the larger navigation gap. A visible log tile takes another
- * 44 dp. The narrow tiers still fit AP and the complete Korean 12-hour clock side by side.
- */
 data class ApWidgetFields(val apTextSize: Int, val fullTextSize: Int)
 
 const val AP_WIDGET_MEDIUM_TEXT_MIN_DP = 220f
@@ -53,7 +47,6 @@ private fun apWidgetFieldsForContent(widthDp: Float): ApWidgetFields =
         else -> ApWidgetFields(6, 5)
     }
 
-/** Strings shown by the AP widget, built apart from Glance for formatting tests. */
 data class ApWidgetTexts(
     val name: String,
     val ap: String,

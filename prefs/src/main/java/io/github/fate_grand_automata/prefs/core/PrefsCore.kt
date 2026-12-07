@@ -18,7 +18,6 @@ const val MASTER_SKILL_MENU_DELAY_DEFAULT_MS = 1500
 const val MASTER_SKILL_MENU_DELAY_MIN_MS = 300
 const val MASTER_SKILL_MENU_DELAY_MAX_MS = 3000
 
-// The slider bounds the UI, but an imported or hand-edited settings file can hold any value.
 fun masterSkillMenuDelayOf(storedMs: Int): Duration =
     storedMs.coerceIn(MASTER_SKILL_MENU_DELAY_MIN_MS, MASTER_SKILL_MENU_DELAY_MAX_MS).milliseconds
 
@@ -33,17 +32,13 @@ class PrefsCore @Inject constructor(
         // increase for each changed Onboarding screen
         const val CURRENT_ONBOARDING_VERSION = 2
 
-        /** The active filter's conditions; the name is from #685, when this file held the filter for manual play. */
+        // #685
         const val MANUAL_SUPPORT_FILTER_FILE = "support_list_filter_manual"
 
-        /** One file per support list filter profile (#695): this prefix and the profile's id. */
+        // #695
         const val SUPPORT_FILTER_PROFILE_FILE_PREFIX = "support_filter_profile_"
 
-        /**
-         * The #685 switch, in a battle config's file and in [MANUAL_SUPPORT_FILTER_FILE]. Retired by #695; only the
-         * app's migration reads it; `BattleConfigFile.decode` drops it from every `.fga` import and
-         * [BattleConfigCore.import] from a copy made inside the app.
-         */
+        // #685, #695
         const val LEGACY_SUPPORT_LIST_FILTER_KEY = "support_list_filter"
     }
 
@@ -60,7 +55,6 @@ class PrefsCore @Inject constructor(
 
     val storySkip = maker.bool("story_skip")
 
-    /** Retired global switch; only read once by [RetreatMergeMigration]. */
     val legacyWithdrawEnabled = maker.bool("withdraw_enabled")
     val retreatMergeMigrated = maker.bool("retreat_merge_migrated")
 
@@ -89,7 +83,6 @@ class PrefsCore @Inject constructor(
     val questItemControl = QuestItemControlPrefsCore(maker)
     val weeklyRoute = WeeklyRoutePrefsCore(maker)
 
-    /** Gains tracker (KR), the in-app capture base. Off until the user opts in. */
     val captureTrackerEnabled = maker.bool("capture_tracker_enabled", false)
     val captureConsentVersion = maker.int("capture_consent_version", 0)
     val captureStopWithService = maker.bool("capture_stop_with_service", false)
@@ -101,43 +94,32 @@ class PrefsCore @Inject constructor(
         reverse = CaptureConnectionMode::clampProxyPort,
     )
 
-    /**
-     * Retired experiment (#636): svtIds stored as strings. Only read once by the app's support filter migration (#685),
-     * which moves the ids into [activeSupportFilter] and sets [supportFilterMigrated].
-     */
+    // #636, #685
     val legacySupportFilterEnabled = maker.bool("capture_support_filter_enabled", false)
     val legacySupportFilterServants = maker.stringSet("capture_support_filter_servants")
     val legacySupportFilterCes = maker.stringSet("capture_support_filter_ces")
     val supportFilterMigrated = maker.bool("capture_support_filter_migrated", false)
 
-    /**
-     * The support list filter (#695). [supportFilterFeature] was "use this feature" in More. It is no longer read (#728): the
-     * filter is always available. The declaration stays so that the stored value is neither lost nor rewritten (a
-     * downgrade finds it) and the retired-switch migration can still write it. [supportFilterOn] is the launcher's toggle.
-     */
+    // #695, #728
     val supportFilterFeature = maker.bool("support_filter_feature", false)
     val supportFilterOn = maker.bool("support_filter_on", false)
 
-    /** Whether the launcher's filter panel was open when the launcher last changed it (#708). Read only where the launcher offers the filter. */
+    // #708
     val supportFilterPanelOpen = maker.bool("support_filter_panel_open", false)
     val supportFilterSource = maker.enum("support_filter_source", SupportFilterSource.None)
 
-    /** The config or profile name [supportFilterSource] refers to, as it was when the conditions were copied. */
     val supportFilterSourceName = maker.string("support_filter_source_name", "")
     val supportFilterProfiles = maker.stringSet("support_filter_profiles")
 
-    /** Set once the app's migration from the #685 switches has run. */
+    // #685
     val supportFilterToggleMigrated = maker.bool("support_filter_toggle_migrated", false)
     val captureAdGuardAutoSwitch = maker.bool("capture_adguard_auto_switch", false)
     val captureAdGuardAutomationPassword = maker.string("capture_adguard_automation_password", "")
 
-    /** Chaldea direct sync (stage 1): writes captured account data into Chaldea through Shizuku. Off until opted in. */
     val chaldeaSyncEnabled = maker.bool("chaldea_sync_enabled", false)
-    /** Minutes in the background before Chaldea is closed to sync: 10, 30, 60, or 0 for never. */
     val chaldeaSyncCloseMinutes = maker.int("chaldea_sync_close_minutes", 30)
-    /** Minutes without FGO or Chaldea on screen before auto-sync stops its session: 10, 30, or 60. */
     val chaldeaSyncStopMinutes = maker.int("chaldea_sync_stop_minutes", 10)
-    /** Root was granted to FGA before, so a silent root check at start is allowed (issue #362). */
+    // #362
     val chaldeaSyncRootGranted = maker.bool("chaldea_sync_root_granted", false)
 
     val widgetTheme = maker.enum("widget_theme", WidgetTheme.System) // #915
@@ -146,7 +128,6 @@ class PrefsCore @Inject constructor(
     val widgetShowServiceButton = maker.bool("widget_show_service_button", true)
     val widgetShowServer = maker.bool("widget_show_server", false)
 
-    /** Percent of the widget card that is see-through: 0 (opaque) to 100, in steps of 10. */
     val widgetBackgroundTransparency = maker.int("widget_background_transparency", 0)
     val logRetention = LogRetentionPrefsCore(maker)
     val addedFeatureTuning = AddedFeatureTuningPrefsCore(maker)
@@ -165,7 +146,7 @@ class PrefsCore @Inject constructor(
     val minSimilarity = maker.int("min_similarity", 80)
     val mlbSimilarity = maker.int("mlb_similarity", 70)
     val stageCounterSimilarity = maker.int("stage_counter_similarity", 85)
-    // Upstream's keys and defaults (#2087), so settings move between the fork and original FGA.
+    // FGA #2087
     val npCardTypeSimilarity = maker.int("card_type_similarity", 50)
     val npCardDetectionSimilarity = maker.int("np_card_detection_similarity", 80)
     val stageCounterNew = maker.bool("stage_counter_new")
@@ -259,16 +240,12 @@ class PrefsCore @Inject constructor(
 
     val servantEnhancement = ServantEnhancementPrefsCore(maker)
 
-    /** The file of [activeSupportFilter], for the app's migration of the retired #685 switch in it. */
+    // #685
     val activeSupportFilterFile: android.content.SharedPreferences by lazy {
         context.getSharedPreferences(MANUAL_SUPPORT_FILTER_FILE, Context.MODE_PRIVATE)
     }
 
-    /**
-     * The conditions the support list filter applies (#695): the same items as a battle config's support settings, in
-     * a file of its own so they are part of no battle config and of no battle config export. They are filled by
-     * copying a battle config's or a profile's conditions in.
-     */
+    // #695
     val activeSupportFilter: SupportPrefsCore by lazy { SupportPrefsCore(PrefMaker(activeSupportFilterFile)) }
 
     private val supportFilterProfileMap = mutableMapOf<String, SupportFilterProfileCore>()
@@ -278,14 +255,9 @@ class PrefsCore @Inject constructor(
         SupportFilterProfileCore(id, context.getSharedPreferences(SUPPORT_FILTER_PROFILE_FILE_PREFIX + id, Context.MODE_PRIVATE))
     }
 
-    /**
-     * The profiles to list, by name. An id whose file is gone (no name) is left out rather than shown as an unnamed
-     * row; it stays in [supportFilterProfiles] and does no harm there.
-     */
     fun supportFilterProfilesToShow(ids: Set<String> = supportFilterProfiles.get()): List<SupportFilterProfileCore> =
         ids.map(::forSupportFilterProfile).filter { it.name.get().isNotBlank() }.sortedBy { it.name.get().lowercase() }
 
-    /** A new, empty profile named [name], added to [supportFilterProfiles]. Both files are written before it returns. */
     @Synchronized
     fun addSupportFilterProfile(name: String, id: String = java.util.UUID.randomUUID().toString()): SupportFilterProfileCore {
         val profile = forSupportFilterProfile(id)
@@ -297,13 +269,10 @@ class PrefsCore @Inject constructor(
         return profile
     }
 
-    /** Removes the profile from the list and deletes its file, as a battle config's file is deleted. */
     @Synchronized
     fun removeSupportFilterProfile(id: String) {
         supportFilterProfiles.set(supportFilterProfiles.get() - id)
-        // On disk before the file goes, so a stop in between cannot leave an id without a file.
         commitMainFile()
-        // The context keeps the loaded file in memory after the delete, so it is emptied first.
         forSupportFilterProfile(id).sharedPrefs.edit(commit = true) { clear() }
         supportFilterProfileMap.remove(id)
         context.deleteSharedPreferences(SUPPORT_FILTER_PROFILE_FILE_PREFIX + id)
@@ -311,10 +280,6 @@ class PrefsCore @Inject constructor(
 
     private val mainFile = maker.prefs
 
-    /**
-     * Calls [onChange] on every change of [supportFilterOn], one call per change, also when
-     * the file is cleared. The returned function unregisters it; keep it, as the file holds its listeners weakly.
-     */
     fun watchSupportFilterOn(onChange: () -> Unit): () -> Unit {
         val keys = setOf(supportFilterOn.key)
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -324,10 +289,6 @@ class PrefsCore @Inject constructor(
         return { mainFile.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /**
-     * Writes what [Pref.set] has only applied to memory so far, synchronously; for a migration whose steps must be on
-     * disk in order.
-     */
     fun commitMainFile() = mainFile.edit(commit = true) { }
 
     init {

@@ -20,18 +20,11 @@ import io.github.fate_grand_automata.prefs.core.WidgetDisplayStyle
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
-/**
- * The AP widget is plain RemoteViews: the platform accepts a collection adapter only on the top-level views
- * given to [AppWidgetManager.updateAppWidget], so the StackView cannot live inside a Glance composition.
- */
 object ApWidgetRenderer {
-    /** Width assumed when the launcher reports none: the default 4x1 size. */
     internal const val DEFAULT_WIDTH_DP = 250
 
-    /** Replaced in tests. */
     internal var loader: suspend (Context) -> ApWidgetState = { loadApWidgetState(it) }
 
-    /** Redraws every placed AP widget. The one entry point for boot, app start, saves, settings and the worker. */
     suspend fun updateAll(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(ComponentName(context, ApWidgetReceiver::class.java))
@@ -57,7 +50,6 @@ object ApWidgetRenderer {
         }
     }
 
-    /** Shows the next or previous account (wrapping around) on one widget and remembers it. */
     internal suspend fun step(context: Context, appWidgetId: Int, direction: Int) {
         val state = runCatching { loader(context) }.getOrDefault(ApWidgetState.NoData) as? ApWidgetState.Data ?: return
         val index = ApWidgetShown.step(state.models, ApWidgetShown.get(context, appWidgetId), direction)
@@ -68,7 +60,6 @@ object ApWidgetRenderer {
             .onFailure { Timber.w(it, "AP widget %d step failed", appWidgetId) }
     }
 
-    /** The width the launcher gives this widget in the current orientation. */
     internal fun widthDp(context: Context, manager: AppWidgetManager, id: Int): Int =
         chooseWidgetWidthDp(manager.getAppWidgetOptions(id), isLandscape(context))
 
@@ -76,12 +67,6 @@ object ApWidgetRenderer {
         context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 }
 
-/**
- * Picks the widget width in dp from the launcher's option bundle for the current orientation.
- * Android 12+ launchers list the possible sizes ([AppWidgetManager.OPTION_APPWIDGET_SIZES]): portrait is the
- * narrowest, landscape the widest. Older ones only give min/max: portrait is MIN_WIDTH, landscape MAX_WIDTH.
- * (Reading MIN_WIDTH in landscape picked the smallest type: Lawnchair reports 183 dp there for a 378 dp widget.)
- */
 @Suppress("DEPRECATION")
 fun chooseWidgetWidthDp(options: Bundle, landscape: Boolean): Int {
     val sizes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -94,7 +79,6 @@ fun chooseWidgetWidthDp(options: Bundle, landscape: Boolean): Int {
     return width.takeIf { it > 0 } ?: ApWidgetRenderer.DEFAULT_WIDTH_DP
 }
 
-/** Height paired with the current orientation's width, or the provider's 40 dp minimum. */
 @Suppress("DEPRECATION")
 fun chooseWidgetHeightDp(options: Bundle, landscape: Boolean): Int {
     val sizes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -108,7 +92,6 @@ fun chooseWidgetHeightDp(options: Bundle, landscape: Boolean): Int {
     return height.takeIf { it > 0 } ?: 40
 }
 
-/** The complete widget: card, account stack (or "no data"), and the start/stop tile. */
 fun buildApWidgetViews(
     context: Context,
     appWidgetId: Int,
@@ -116,7 +99,6 @@ fun buildApWidgetViews(
     settings: WidgetSettings,
     serviceStarted: Boolean,
     widthDp: Int,
-    /** The account this widget shows; the first one when it is null or no longer exists. */
     shownAccountId: String? = null,
     now: Long = System.currentTimeMillis() / 1000,
     collecting: Boolean = CaptureTracker.running.value,
@@ -172,7 +154,6 @@ fun buildApWidgetViews(
                     showServer = settings.showServer,
                 )
             }
-            // The up/down buttons only make sense with more than one account, and only in the stack style.
             val several = state.models.size > 1 && !allAccounts
             views.setViewVisibility(R.id.ap_nav, if (several) View.VISIBLE else View.GONE)
             if (several) {
@@ -192,7 +173,6 @@ fun buildApWidgetViews(
         }
     }
 
-    // The start/stop tile, same look as the Glance tile of the 1x1 widget.
     val model = serviceWidgetModel(serviceStarted)
     views.setViewVisibility(R.id.ap_tile, if (settings.showServiceButton) View.VISIBLE else View.GONE)
     views.setInt(R.id.ap_tile, "setBackgroundResource", palette.tileBackground)
@@ -206,7 +186,6 @@ fun buildApWidgetViews(
     return views
 }
 
-/** Start opens the app's start flow; stop goes to a broadcast receiver and never opens the UI. */
 internal fun tilePendingIntent(context: Context, action: ServiceWidgetAction): PendingIntent = when (action) {
     ServiceWidgetAction.Start -> activityPendingIntent(context, WidgetIntents.startService(context))
     ServiceWidgetAction.Stop -> PendingIntent.getBroadcast(
@@ -214,7 +193,6 @@ internal fun tilePendingIntent(context: Context, action: ServiceWidgetAction): P
     )
 }
 
-/** Tap on one account of the all-accounts row; the per-account data URI keeps the PendingIntents apart. */
 internal fun openAccountPendingIntent(context: Context, accountId: String): PendingIntent =
     PendingIntent.getActivity(context, 0, WidgetIntents.openAccount(context, accountId), immutableFlags())
 
@@ -224,7 +202,6 @@ private fun activityPendingIntent(context: Context, intent: Intent): PendingInte
 private fun immutableFlags() =
     PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
 
-/** An explicit broadcast per widget id and direction; the request code keeps all of them apart. */
 internal fun navPendingIntent(context: Context, appWidgetId: Int, direction: Int): PendingIntent {
     val intent = Intent(context, ApWidgetNavReceiver::class.java)
         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
@@ -233,10 +210,6 @@ internal fun navPendingIntent(context: Context, appWidgetId: Int, direction: Int
     return PendingIntent.getBroadcast(context, requestCode, intent, immutableFlags())
 }
 
-/**
- * The up/down buttons of one AP widget. It remembers the shown account id for that widget id only and moves
- * the flipper there with a partial update, so the fade plays and nothing else is redrawn.
- */
 class ApWidgetNavReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
