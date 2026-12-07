@@ -28,9 +28,35 @@ use crate::score_engine::{
 pub type StagedTract = Staged<TractBackend>;
 pub type StageEngine = Engine<StagedTract>;
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Pools {
+    main: Vec<String>,
+    korean: Vec<String>,
+}
+
+impl Pools {
+    pub fn new(main: Vec<String>) -> Self {
+        Pools {
+            main,
+            korean: Vec::new(),
+        }
+    }
+
+    pub fn set_korean(&mut self, korean: Vec<String>) {
+        self.korean = korean;
+    }
+
+    pub fn for_body(&self, body: Body) -> &[String] {
+        if body.korean() {
+            return &self.korean;
+        }
+        &self.main
+    }
+}
+
 struct Loaded {
     engine: StageEngine,
-    pool: Vec<String>,
+    pools: Pools,
 }
 
 static SLOT: Mutex<Option<Loaded>> = Mutex::new(None);
@@ -287,7 +313,10 @@ pub fn ocr_stage_load(model_path: &str, min_width: i32, threads: i32) -> Result<
         number(sample_thread(CALLER).cpu),
         cores_json(),
     );
-    *slot = Some(Loaded { engine, pool });
+    *slot = Some(Loaded {
+        engine,
+        pools: Pools::new(pool),
+    });
     Ok(json)
 }
 
@@ -300,7 +329,7 @@ pub fn ocr_stage_load_korean(model_path: &str) -> Result<String, String> {
     let load = started.elapsed();
     let added = new_dirs(&before, pool_dirs());
     let pool_threads = added.len();
-    loaded.pool.extend(added);
+    loaded.pools.set_korean(added);
     let korean = loaded.engine.recognizer(true).ok_or(KOREAN_NOT_LOADED)?;
     Ok(format!(
         "{{\"loadUs\":{},\"stages\":{},\"classes\":{},\"minWidth\":{},\"threads\":{},\
@@ -329,6 +358,19 @@ pub fn check_read_arguments(width: i32, height: i32, body: i32, crop: i32) -> Re
     Body::from_codes(body, crop)
 }
 
+pub fn check_pixel_length(length: i32, width: i32, height: i32) -> Result<(), String> {
+    let size = |value: i32| usize::try_from(value).ok();
+    let expected = size(width)
+        .zip(size(height))
+        .and_then(|(w, h)| w.checked_mul(h));
+    if expected.is_none() || size(length) != expected {
+        return Err(format!(
+            "pixels: array of {length} bytes, expected {width}x{height}"
+        ));
+    }
+    Ok(())
+}
+
 pub fn ocr_stage_read(
     entered: Instant,
     pixels: Vec<u8>,
@@ -343,13 +385,14 @@ pub fn ocr_stage_read(
     let loaded = slot.as_mut().ok_or(STAGE_NOT_LOADED)?;
     let ready = entered.elapsed();
     let sampling = Instant::now();
-    let pool_before = sample_pool(&loaded.pool);
+    let pool = loaded.pools.for_body(body);
+    let pool_before = sample_pool(pool);
     let caller_before = sample_thread(CALLER);
     let mut sampled = sampling.elapsed();
     let read = read_body(&mut loaded.engine, body, &crop, allowed)?;
     let sampling = Instant::now();
     let caller_after = sample_thread(CALLER);
-    let pool_after = sample_pool(&loaded.pool);
+    let pool_after = sample_pool(pool);
     sampled += sampling.elapsed();
     let call = Call {
         ready,
@@ -656,6 +699,48 @@ mod tests {
         assert_eq!(pool_delta(&before, &after[..1], |s| s.run_ns), Some(20));
         assert_eq!(pool_delta(&before, &after[..1], |s| s.wait_ns), None);
         assert_eq!(pool_delta(&before, &[], |s| s.run_ns), None);
+    }
+
+    #[test]
+    fn a_read_samples_only_the_pool_of_the_model_it_reads_on() {
+        let main = vec!["/proc/self/task/7".to_owned()];
+        let korean = vec!["/proc/self/task/9".to_owned()];
+        let mut pools = Pools::new(main.clone());
+        assert!(
+            pools
+                .for_body(Body::Weekly(weekly::Crop::KrName))
+                .is_empty()
+        );
+        pools.set_korean(korean.clone());
+        assert_eq!(pools.for_body(Body::Score), main.as_slice());
+        assert_eq!(pools.for_body(Body::Recognize), main.as_slice());
+        for crop in weekly::Crop::ALL {
+            let expected = if crop.is_korean() { &korean } else { &main };
+            assert_eq!(
+                pools.for_body(Body::Weekly(crop)),
+                expected.as_slice(),
+                "{crop:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_pixel_count_is_checked_before_the_copy() {
+        assert_eq!(check_pixel_length(6, 3, 2), Ok(()));
+        for (length, w, h) in [
+            (5, 3, 2),
+            (7, 3, 2),
+            (i32::MAX, 3, 2),
+            (-1, 3, 2),
+            (0, -1, 0),
+            (6, -3, -2),
+        ] {
+            assert_eq!(
+                check_pixel_length(length, w, h),
+                Err(format!("pixels: array of {length} bytes, expected {w}x{h}")),
+                "{length} {w}x{h}"
+            );
+        }
     }
 
     #[test]

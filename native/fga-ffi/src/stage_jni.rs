@@ -60,6 +60,10 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_qa_NativeProbe_ocrSt
     let entered = Instant::now();
     let text = run_guarded(|| {
         let body = probes::check_read_arguments(width, height, body, crop)?;
+        let length = env
+            .get_array_length(&pixels)
+            .map_err(|e| format!("pixels: {e}"))?;
+        probes::check_pixel_length(length, width, height)?;
         let pixels = env
             .convert_byte_array(&pixels)
             .map_err(|e| format!("pixels: {e}"))?;

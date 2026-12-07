@@ -27,8 +27,8 @@ pub use ocr_ort::poison_ort_lock_for_tests;
 #[cfg(feature = "ort-probe")]
 pub use ocr_ort::{ORT_NOT_LOADED, ocr_load_ort, ocr_read_ort, ocr_unload_ort};
 pub use stages::{
-    STAGE_NOT_LOADED, check_read_arguments, ocr_stage_load, ocr_stage_load_korean, ocr_stage_read,
-    ocr_stage_unload,
+    STAGE_NOT_LOADED, check_pixel_length, check_read_arguments, ocr_stage_load,
+    ocr_stage_load_korean, ocr_stage_read, ocr_stage_unload,
 };
 pub use support_score::support_score_read;
 
