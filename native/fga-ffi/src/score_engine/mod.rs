@@ -66,6 +66,23 @@ impl<B: Backend> Engine<B> {
     pub fn has_korean(&self) -> bool {
         self.korean.is_some()
     }
+
+    // #924
+    pub fn recognizer(&self, korean: bool) -> Option<&Recognizer<B>> {
+        if korean {
+            self.korean.as_ref()
+        } else {
+            Some(&self.main)
+        }
+    }
+
+    pub fn recognizer_mut(&mut self, korean: bool) -> Option<&mut Recognizer<B>> {
+        if korean {
+            self.korean.as_mut()
+        } else {
+            Some(&mut self.main)
+        }
+    }
 }
 
 fn tract_recognizer(path: &Path) -> Result<Recognizer<TractBackend>, String> {

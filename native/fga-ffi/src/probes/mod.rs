@@ -1,5 +1,4 @@
-//! Stage 1-0 probes. Each returns plain text so the JNI layer only converts, and each also runs
-//! as a host test.
+// docs/agents/rust-native.md
 
 mod compare;
 mod cpu;
@@ -11,6 +10,7 @@ mod inference;
 mod ocr;
 #[cfg(feature = "ort-probe")]
 mod ocr_ort;
+pub mod stages;
 mod support_score;
 #[cfg(feature = "crypto-probes")]
 mod tls;
@@ -26,6 +26,10 @@ pub use ocr::{
 pub use ocr_ort::poison_ort_lock_for_tests;
 #[cfg(feature = "ort-probe")]
 pub use ocr_ort::{ORT_NOT_LOADED, ocr_load_ort, ocr_read_ort, ocr_unload_ort};
+pub use stages::{
+    STAGE_NOT_LOADED, check_read_arguments, ocr_stage_load, ocr_stage_load_korean, ocr_stage_read,
+    ocr_stage_unload,
+};
 pub use support_score::support_score_read;
 
 pub fn ping() -> Result<String, String> {
@@ -36,7 +40,6 @@ pub fn ping() -> Result<String, String> {
     ))
 }
 
-/// Proves the panic guard on the device: the caller must see an error, not a crash.
 #[expect(clippy::panic, reason = "this probe exists to panic")]
 pub fn panic_probe() -> Result<String, String> {
     panic!("deliberate panic from panicProbe")

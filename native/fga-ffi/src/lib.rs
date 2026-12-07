@@ -6,5 +6,6 @@ mod jni_exports;
 pub mod probes;
 mod product_jni;
 pub mod score_engine;
+mod stage_jni;
 
 pub use guard::{catch_panic, run_guarded};
