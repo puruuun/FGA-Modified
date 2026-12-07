@@ -32,6 +32,7 @@ class ChaldeaCommandConverterTest {
         val metadata = fixture.getValue("metadata").jsonObject
         override suspend fun servant(id: Int) = metadata.getValue("svt-$id").jsonObject
         override suspend fun mysticCode(id: Int) = metadata.getValue("MC-$id").jsonObject
+        override suspend fun skill(id: Int) = metadata.getValue("skill-$id").jsonObject
     })
 
     @TestFactory
@@ -187,6 +188,7 @@ class ChaldeaCommandConverterTest {
         val neverFetch = object : ChaldeaMetadata {
             override suspend fun servant(id: Int): JsonObject = error("Must not fetch")
             override suspend fun mysticCode(id: Int): JsonObject = error("Must not fetch")
+            override suspend fun skill(id: Int): JsonObject = error("Must not fetch")
         }
         assertEquals(ChaldeaImportError.NO_ACTIONS, assertFailsWith<ChaldeaImportException> {
             ChaldeaCommandConverter(neverFetch).convert(encode(data.toString()))
@@ -260,6 +262,10 @@ class ChaldeaCommandConverterTest {
             override suspend fun mysticCode(id: Int): JsonObject {
                 ids.add("MC-$id")
                 return user.getValue("metadata").jsonObject.getValue("MC-$id").jsonObject
+            }
+            override suspend fun skill(id: Int): JsonObject {
+                ids.add("skill-$id")
+                return user.getValue("metadata").jsonObject.getValue("skill-$id").jsonObject
             }
         }
         assertEquals(user.text("expected"), ChaldeaCommandConverter(provider).convert(userUrl))

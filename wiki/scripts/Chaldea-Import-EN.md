@@ -100,7 +100,7 @@ If an import fails due to special-layout enemy target indices, check the link or
 
 The link's data is decoded inside the app and converted into FGA command syntax following the base rules of [fgo-converter](https://github.com/Unic31/fgo-converter) for action order, skill targets, Noble Phantasms, Order Change, plugsuit/swaps, etc. You do not need to open any external converter website or copy/paste manually, and the pasted URL itself is never opened over the network.
 
-To resolve target types, NP types, and swap effects, FGA queries JP skill, NP, and Mystic Code metadata from [Atlas Academy](https://api.atlasacademy.io/docs). First-time lookups require an internet connection; retrieved metadata is cached in the app and refreshed when stale, allowing cached data to be reused if a later lookup fails offline. Just like the original converter, JP metadata is used regardless of FGA's server setting.
+To resolve target types, NP types, and swap effects, FGA queries JP skill, NP, and Mystic Code metadata, plus the skills that a Servant skill triggers later, from [Atlas Academy](https://api.atlasacademy.io/docs). First-time lookups require an internet connection; retrieved metadata is cached in the app and refreshed when stale, allowing cached data to be reused if a later lookup fails offline. Just like the original converter, JP metadata is used regardless of FGA's server setting.
 
 ## Splitting Waves and Turns
 
@@ -117,7 +117,11 @@ Chaldea links do not record which attacks trigger a wave change—each attack is
 - Turn/wave separators follow the original converter's default `,#,` output; if a single wave spans multiple turns, adjust separators in the boundary list or the standard Skill Maker afterward.
 - Normal face cards convert to the number of cards before NP, matching the original converter; this does not reproduce card types, critical hits, or simulator damage rolls.
 - Choice skills support 2-choice and 3-choice prompts supported by FGA. Other choice types or unrecognized actions fail with an error while keeping the existing command.
-- Limitations of the original converter—such as Guts, special stage gimmicks, and certain death/swap calculations—apply here too. A matching conversion does not guarantee every team clears reliably in live gameplay.
+- Self-destruct and retreat of Servants are decided by following the skills that the skill data triggers (after a set number of turns, at turn end, after an attack, or after an NP). A pending leave belongs to the Servant, not the seat, so it follows the Servant through Order Change swaps, and a skill that leaves depending on the chosen option only leaves for that option. Skills that grant Guts first (Cu Chulainn) are not treated as leaving.
+- An NP that sacrifices another Servant (such as Chen Gong's) removes the leftmost Servant other than the user, and Nyobo leaves when she uses her NP the second time.
+- When a triggered skill cannot be loaded, the import fails (network error or data error) instead of producing a command that could be wrong. Check the connection and try again.
+- Skills that choose the NP type (Space Ishtar, Emiya, BB Dubai, etc.) are decided from skill data: the selection button follows the choice, and the enemy selection follows whether the changed NP is single-target or all-target. The changed NP returns to the original when its duration in turns ends.
+- Limitations of the original converter—such as Guts, some Servants whose NP switches between single and all target through transformation or a skill choice, and special stage gimmicks—apply here too. A matching conversion does not guarantee every team clears reliably in live gameplay.
 
 ## NP Level and Ascension Conditions
 
