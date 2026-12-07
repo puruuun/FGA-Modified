@@ -28,7 +28,6 @@ internal fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.conte
 internal fun JsonObject.bool(key: String) = (this[key] as? JsonPrimitive)?.booleanOrNull
 internal fun JsonElement.objectOrFail() = this as? JsonObject ?: fail(ChaldeaImportError.DATA)
 
-/** Decodes embedded share data only. The pasted URL is never opened or followed. */
 object ChaldeaShare {
     private const val MAX_LINK = 1_000_000
     internal const val MAX_JSON_BYTES = 4_000_000
@@ -51,7 +50,6 @@ object ChaldeaShare {
         }
 
         return try {
-            // G: current Chaldea gzip format; D/Z: formats accepted by fgo-converter.
             val payload = if (encoded.first() in "GDZ") encoded.drop(1) else encoded
             val normalized = payload.replace('-', '+').replace('_', '/')
             val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
@@ -92,7 +90,6 @@ internal fun InputStream.readLimited(limit: Int): ByteArray {
 interface ChaldeaMetadata {
     suspend fun servant(id: Int): JsonObject
     suspend fun mysticCode(id: Int): JsonObject
-
-    /** Quest data (`stages`) for the wave count. Null when a source cannot provide it. */
+    suspend fun skill(id: Int): JsonObject
     suspend fun quest(id: Int, phase: Int): JsonObject? = null
 }

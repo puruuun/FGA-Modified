@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.ui.PlayerNameText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -69,7 +70,7 @@ internal fun LazyListScope.outsideLogDetailItems(entry: OutsideLogEntry, names: 
     item {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.capture_outside_title), style = MaterialTheme.typography.titleMedium)
-            Text(entry.accountName)
+            PlayerNameText(entry.accountName, background = MaterialTheme.colorScheme.background)
             Text(DateFormat.getDateInstance(DateFormat.MEDIUM, LocalConfiguration.current.locales[0]).format(Date(entry.startedAt)),
                 style = MaterialTheme.typography.bodySmall)
             Text(periodTime(entry), style = MaterialTheme.typography.bodySmall)
@@ -93,7 +94,6 @@ internal fun LazyListScope.outsideLogDetailItems(entry: OutsideLogEntry, names: 
                 }
                 if (expanded) {
                     OutsideDelta(source.delta, names, source.fruitUsed)
-                    // Records written before the breakdown existed have no logins and keep the tile alone.
                     if (source.source.group == ChangeSource.Group.Login && !source.source.script && entry.period.logins.isNotEmpty()) {
                         LoginBreakdowns(entry.period.logins, names)
                     }
@@ -110,7 +110,6 @@ private fun LoginBreakdowns(logins: List<LoginBreakdown>, names: GameNameMap) {
     Column(Modifier.padding(top = 8.dp).testTag("login-breakdowns"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         logins.forEachIndexed { index, login ->
             Column(Modifier.testTag("login-block:$index"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // A single login needs no heading: its time is the period's own.
                 if (logins.size > 1) Text(time.format(Date(login.at * 1000)), Modifier.testTag("login-time:$index"), style = MaterialTheme.typography.labelLarge)
                 Text(stringResource(R.string.capture_login_received), style = MaterialTheme.typography.titleSmall)
                 LoginAmount(index, "friend", stringResource(R.string.capture_login_friend), login.friend)
@@ -143,7 +142,6 @@ private fun LoginTop(index: Int, key: String, label: String, top: LoginTopServan
             Text(stringResource(R.string.capture_login_top_none), color = muted)
         } else {
             val atlas = names.servantData[top.svtId]
-            // Same face and the same name fallback as the dashboard party rows.
             IconPlaceholder { AtlasIcon("servants", top.svtId, atlas?.icon) }
             Text(names.servants[top.svtId] ?: atlas?.name ?: "#${top.svtId}", Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(signedOutsideCount(top.friendPoint))
@@ -182,6 +180,5 @@ internal fun OutsideLogDetail(entry: OutsideLogEntry, onBack: () -> Unit, names:
     }
 }
 
-/** The index keeps keys unique even if two entries ever share group, path and script. */
 internal fun outsideSourceItemKey(index: Int, source: ChangeSource) =
     "source:$index:${source.group}:${source.path.orEmpty()}:${source.script}"
