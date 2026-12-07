@@ -4,6 +4,7 @@ use crate::charset::CharacterList;
 use crate::ctc::{AllowedSet, Decoded, decode};
 use crate::image::GrayImage;
 use crate::preprocess::{DEFAULT_UPSCALE, check_min_width, prepare_crop_fit, prepare_crop_with};
+use crate::stages::Point;
 
 pub struct Recognizer<B> {
     backend: B,
@@ -46,8 +47,12 @@ impl<B: Backend> Recognizer<B> {
         self.backend.characters()
     }
 
+    // #924, docs/agents/rust-native.md
     pub fn allowed_set(&self, allowed: &str) -> Result<AllowedSet, Error> {
-        AllowedSet::new(self.backend.characters(), allowed)
+        self.backend.mark(Point::AllowedStart);
+        let set = AllowedSet::new(self.backend.characters(), allowed);
+        self.backend.mark(Point::AllowedEnd);
+        set
     }
 
     pub fn recognize(
@@ -55,9 +60,16 @@ impl<B: Backend> Recognizer<B> {
         crop: &GrayImage,
         allowed: Option<&AllowedSet>,
     ) -> Result<Decoded, Error> {
+        self.backend.mark(Point::ReadStart);
         let input = prepare_crop_with(crop, self.upscale, self.min_width)?;
+        self.backend.mark(Point::Prepared);
         let probabilities = self.backend.run(&input)?;
-        decode(&probabilities, self.backend.characters(), allowed)
+        let decoded = decode(&probabilities, self.backend.characters(), allowed);
+        self.backend.mark(Point::Decoded);
+        drop(probabilities);
+        drop(input);
+        self.backend.mark(Point::Released);
+        decoded
     }
 
     pub fn recognize_fitted(
@@ -65,9 +77,16 @@ impl<B: Backend> Recognizer<B> {
         crop: &GrayImage,
         allowed: Option<&AllowedSet>,
     ) -> Result<Decoded, Error> {
+        self.backend.mark(Point::ReadStart);
         let input = prepare_crop_fit(crop, self.upscale, self.min_width)?;
+        self.backend.mark(Point::Prepared);
         let probabilities = self.backend.run(&input)?;
-        decode(&probabilities, self.backend.characters(), allowed)
+        let decoded = decode(&probabilities, self.backend.characters(), allowed);
+        self.backend.mark(Point::Decoded);
+        drop(probabilities);
+        drop(input);
+        self.backend.mark(Point::Released);
+        decoded
     }
 }
 

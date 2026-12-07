@@ -11,6 +11,7 @@ use crate::Error;
 use crate::charset::{CharacterList, METADATA_KEY};
 use crate::ctc::Probabilities;
 use crate::preprocess::{InputTensor, MODEL_HEIGHT, check_min_width};
+use crate::stages::{NoStages, Point, Stages};
 
 type Plan = Arc<TypedRunnableModel>;
 
@@ -70,11 +71,22 @@ pub struct TractBackend {
 
 impl TractBackend {
     pub fn load_file_with(path: &Path, settings: TractSettings) -> Result<Self, Error> {
+        Self::load_file_staged(path, settings, &NoStages)
+    }
+
+    // #924
+    pub fn load_file_staged<S: Stages>(
+        path: &Path,
+        settings: TractSettings,
+        stages: &S,
+    ) -> Result<Self, Error> {
         settings.check()?;
+        stages.mark(Point::LoadStart);
         let proto = tract_onnx::onnx()
             .proto_model_for_path(path)
             .map_err(backend_error)?;
-        Self::from_proto(&proto, settings)
+        stages.mark(Point::Parsed);
+        Self::from_proto(&proto, settings, stages)
     }
 
     pub fn load_bytes_with(bytes: &[u8], settings: TractSettings) -> Result<Self, Error> {
@@ -83,7 +95,7 @@ impl TractBackend {
         let proto = tract_onnx::onnx()
             .proto_model_for_read(&mut reader)
             .map_err(backend_error)?;
-        Self::from_proto(&proto, settings)
+        Self::from_proto(&proto, settings, &NoStages)
     }
 
     pub fn threads(&self) -> usize {
@@ -94,7 +106,11 @@ impl TractBackend {
         self.plans.widths()
     }
 
-    fn from_proto(proto: &ModelProto, settings: TractSettings) -> Result<Self, Error> {
+    fn from_proto<S: Stages>(
+        proto: &ModelProto,
+        settings: TractSettings,
+        stages: &S,
+    ) -> Result<Self, Error> {
         let text = proto
             .metadata_props
             .iter()
@@ -107,8 +123,10 @@ impl TractBackend {
             .with_ignore_value_info(true)
             .model_for_proto_model(proto)
             .map_err(backend_error)?;
+        stages.mark(Point::Analysed);
         let plan = plan_for(&model, settings.min_width)?;
-        Ok(Self {
+        stages.mark(Point::Planned);
+        let backend = Self {
             model,
             plans: PlanCache::new(settings.min_width, plan),
             characters,
@@ -116,7 +134,9 @@ impl TractBackend {
             threads: settings.threads,
             #[cfg(feature = "tract-threads")]
             executor: executor(settings.threads)?,
-        })
+        };
+        stages.mark(Point::Loaded);
+        Ok(backend)
     }
 
     fn plan(&mut self, width: usize) -> Result<Plan, Error> {
@@ -212,21 +232,39 @@ impl Backend for TractBackend {
     }
 
     fn run(&mut self, input: &InputTensor) -> Result<Probabilities, Error> {
+        self.run_staged(input, &NoStages)
+    }
+
+    // #924, docs/agents/rust-native.md
+    fn run_staged<S: Stages>(
+        &mut self,
+        input: &InputTensor,
+        stages: &S,
+    ) -> Result<Probabilities, Error> {
         let plan = self.plan(input.width())?;
         let tensor = Tensor::from_shape(&input.shape(), input.data()).map_err(backend_error)?;
         let inputs = tvec!(tensor.into_tvalue());
+        stages.mark(Point::InputBuilt);
         // docs/agents/rust-native.md
         #[cfg(feature = "tract-threads")]
         let outputs = in_scope(&self.executor, || plan.run(inputs))?;
         #[cfg(not(feature = "tract-threads"))]
         let outputs = plan.run(inputs).map_err(backend_error)?;
+        stages.mark(Point::Inferred);
         let output = outputs
             .first()
             .ok_or_else(|| Error::Backend("the model returned no output".into()))?;
         let view = output.to_plain_array_view::<f32>().map_err(backend_error)?;
         let shape = view.shape().to_vec();
         let data = output_data(&view);
-        probabilities_from(&shape, data)
+        stages.mark(Point::OutputCopied);
+        let probabilities = probabilities_from(&shape, data);
+        stages.mark(Point::OutputChecked);
+        drop(shape);
+        drop(outputs);
+        drop(plan);
+        stages.mark(Point::OutputReleased);
+        probabilities
     }
 
     fn characters(&self) -> &CharacterList {
