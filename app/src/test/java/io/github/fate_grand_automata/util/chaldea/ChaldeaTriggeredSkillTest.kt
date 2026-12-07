@@ -4,6 +4,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -82,6 +84,76 @@ class ChaldeaTriggeredSkillTest {
         converter(doubled) { requests.add(it); metadata.getValue("skill-$it").jsonObject }.convert(link(doubled))
         assertTrue(requests.isNotEmpty())
         assertEquals(requests.distinct(), requests)
+    }
+
+    private fun withMetadata(fixture: JsonObject, change: (Map<String, JsonElement>) -> Map<String, JsonElement>) =
+        JsonObject(fixture + ("metadata" to JsonObject(change(fixture.getValue("metadata").jsonObject))))
+
+    private fun skillWith(id: Int, vararg next: Int, function: String? = null) = JsonObject(buildMap {
+        put("id", JsonPrimitive(id))
+        put("functions", JsonArray(listOfNotNull(function?.let {
+            JsonObject(mapOf("funcType" to JsonPrimitive(it), "funcTargetType" to JsonPrimitive("self")))
+        })))
+        if (next.isNotEmpty()) put("script", JsonObject(mapOf("additionalSkillId" to JsonArray(next.map { JsonPrimitive(it) }))))
+    })
+
+    private fun requestsOf(fixture: JsonObject): List<Int> {
+        val requests = mutableListOf<Int>()
+        val data = fixture.getValue("metadata").jsonObject
+        runBlocking { converter(fixture) { requests.add(it); data.getValue("skill-$it").jsonObject }.convert(link(fixture)) }
+        return requests
+    }
+
+    @Test fun `two different party skills that trigger the same skill request it once`() {
+        val twoSkills = withMetadata(leaving) { all ->
+            val svt = all.getValue("svt-10011").jsonObject
+            val skills = svt.getValue("skills").jsonArray
+            val copy = JsonObject(skills[1].jsonObject + ("id" to JsonPrimitive(100112)))
+            all + ("svt-10011" to JsonObject(svt + ("skills" to JsonArray(listOf(skills[0], skills[1], copy)))))
+        }
+        assertEquals(listOf(900011), requestsOf(twoSkills))
+    }
+
+    @Test fun `a diamond in a trigger chain reads the shared skill once`() {
+        val diamond = withMetadata(leaving) { all ->
+            all + mapOf(
+                "skill-900011" to skillWith(900011, 900012, 900013),
+                "skill-900012" to skillWith(900012, 900014),
+                "skill-900013" to skillWith(900013, 900014),
+                "skill-900014" to skillWith(900014)
+            )
+        }
+        val requests = requestsOf(diamond)
+        assertEquals(setOf(900011, 900012, 900013, 900014), requests.toSet())
+        assertEquals(requests.distinct(), requests)
+    }
+
+    @Test fun `a trigger cycle is read once and ends without a leave`() {
+        val cycle = withMetadata(leaving) { all -> all + ("skill-900011" to skillWith(900011, 900011)) }
+        assertEquals(listOf(900011), requestsOf(cycle))
+    }
+
+    @Test fun `sacrifice np with an empty slot left of the user follows FGA empty slot compaction`() = runBlocking {
+        val sacrifice = fixture("sacrifice-np-removes-leftmost-other-and-keeps-user")
+        val data = sacrifice.getValue("data").jsonObject
+        val team = data.getValue("team").jsonObject
+        val onField = team.getValue("onFieldSvts").jsonArray
+        fun skillAction(svt: Int) = JsonObject(mapOf(
+            "type" to JsonPrimitive("skill"), "svt" to JsonPrimitive(svt), "skill" to JsonPrimitive(0),
+            "options" to JsonObject(mapOf("playerTarget" to JsonPrimitive(0), "enemyTarget" to JsonPrimitive(0)))
+        ))
+        val attack = data.getValue("actions").jsonArray.first()
+        val actions = JsonArray(listOf(attack, skillAction(1), skillAction(0)))
+        val gapped = JsonObject(sacrifice + ("data" to JsonObject(data + mapOf(
+            "team" to JsonObject(team + ("onFieldSvts" to JsonArray(listOf(JsonNull, onField[1], onField[2])))),
+            "actions" to actions
+        ))))
+        val attackOfUser = JsonObject(attack.jsonObject + ("attacks" to JsonArray(listOf(
+            JsonObject(mapOf("svt" to JsonPrimitive(0), "isTD" to JsonPrimitive(true)))
+        ))))
+        val fixed = JsonObject(gapped + ("data" to JsonObject(gapped.getValue("data").jsonObject +
+            ("actions" to JsonArray(listOf(attackOfUser, skillAction(1), skillAction(0)))))))
+        assertEquals("4,#,d1a", converter(fixed) { error("no triggers") }.convert(link(fixed)))
     }
 
     @Test fun `skills without a delayed trigger are not requested`() = runBlocking {

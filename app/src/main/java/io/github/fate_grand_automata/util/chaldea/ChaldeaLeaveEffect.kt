@@ -1,6 +1,9 @@
 package io.github.fate_grand_automata.util.chaldea
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
@@ -15,6 +18,29 @@ internal class LeaveEffect(
     val onNp: Boolean,
     val selectIdx: Int?
 )
+
+internal class TriggeredSkillReader(private val metadata: ChaldeaMetadata, private val scope: CoroutineScope) {
+    private val reads = mutableMapOf<Int, Deferred<JsonObject>>()
+
+    suspend fun read(id: Int): JsonObject {
+        val read = synchronized(reads) {
+            reads.getOrPut(id) {
+                scope.async {
+                    try {
+                        metadata.skill(id)
+                    } catch (e: ChaldeaImportException) {
+                        throw e
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        fail(ChaldeaImportError.NETWORK)
+                    }
+                }
+            }
+        }
+        return read.await()
+    }
+}
 
 internal class PendingLeave(val type: LeaveType, var turn: Int)
 
@@ -34,7 +60,7 @@ internal fun JsonObject.hasBuff(type: String) = functions().any { type in it.buf
 
 private fun JsonObject.firstSval() = array("svals")?.firstOrNull() as? JsonObject
 
-internal suspend fun readLeaveEffect(metadata: ChaldeaMetadata, skill: JsonObject): LeaveEffect? {
+internal suspend fun readLeaveEffect(reader: TriggeredSkillReader, skill: JsonObject): LeaveEffect? {
     val functions = skill.functions()
     val drained = functions.any {
         it.text("funcType") == "lossHpPerSafe" && it.text("funcTargetType") == "self" &&
@@ -45,7 +71,7 @@ internal suspend fun readLeaveEffect(metadata: ChaldeaMetadata, skill: JsonObjec
         if (buffs.none { it in TRIGGER_BUFFS }) continue
         val sval = function.firstSval() ?: continue
         val triggered = sval.int("Value") ?: continue
-        when (val outcome = followTriggered(metadata, triggered, 0)) {
+        when (val outcome = followTriggered(reader, triggered, 0)) {
             Outcome.DEATH, Outcome.RETREAT -> {
                 val turn = sval.int("Turn") ?: continue
                 return LeaveEffect(
@@ -63,19 +89,9 @@ internal suspend fun readLeaveEffect(metadata: ChaldeaMetadata, skill: JsonObjec
     return null
 }
 
-private suspend fun followTriggered(metadata: ChaldeaMetadata, skillId: Int, depth: Int): Outcome? {
+private suspend fun followTriggered(reader: TriggeredSkillReader, skillId: Int, depth: Int): Outcome? {
     if (depth > MAX_DEPTH) return null
-    val skill = try {
-        metadata.skill(skillId)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: ChaldeaImportException) {
-        throw e
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        fail(ChaldeaImportError.NETWORK)
-    }
+    val skill = reader.read(skillId)
     val functions = skill.functions()
     if (functions.any { f -> f.text("funcTargetType") == "self" && f.buffTypes().any { it in REVIVE_BUFFS } }) return null
     var result: Outcome? = null
@@ -92,7 +108,7 @@ private suspend fun followTriggered(metadata: ChaldeaMetadata, skillId: Int, dep
         if (function.buffTypes().any { it in TRIGGER_BUFFS }) function.firstSval()?.int("Value")?.let(next::add)
     }
     for (id in next) {
-        val outcome = followTriggered(metadata, id, depth + 1)
+        val outcome = followTriggered(reader, id, depth + 1)
         if (outcome == Outcome.DEATH || outcome == Outcome.RETREAT) return outcome
         result = result ?: outcome
     }

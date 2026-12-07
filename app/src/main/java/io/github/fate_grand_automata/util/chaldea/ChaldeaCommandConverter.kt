@@ -12,9 +12,9 @@ import kotlinx.serialization.json.intOrNull
 
 class ChaldeaConversion(
     val turns: List<String>,
-        val questWaves: Int?,
-        val preset: List<Boolean>,
-        val ambiguous: Boolean
+    val questWaves: Int?,
+    val preset: List<Boolean>,
+    val ambiguous: Boolean
 ) {
     val boundaryCount get() = turns.size - 1
 
@@ -30,13 +30,13 @@ class ChaldeaConversion(
 
 // https://github.com/Unic31/fgo-converter/blob/c4b6571755d84c9b8817a0b5e2baae250e79678e/src/lib/converter/convert.js
 class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
-        suspend fun convert(link: String, ignoreEnemyTargeting: Boolean = false): String =
+    suspend fun convert(link: String, ignoreEnemyTargeting: Boolean = false): String =
         convert(ChaldeaShare.decode(link), ignoreEnemyTargeting)
 
     internal suspend fun convert(data: JsonObject, ignoreEnemyTargeting: Boolean = false): String =
         convertTurns(data, ignoreEnemyTargeting, lookUpQuest = false).build()
 
-        suspend fun convertWithBoundaries(link: String, ignoreEnemyTargeting: Boolean = false): ChaldeaConversion =
+    suspend fun convertWithBoundaries(link: String, ignoreEnemyTargeting: Boolean = false): ChaldeaConversion =
         convertTurns(ChaldeaShare.decode(link), ignoreEnemyTargeting, lookUpQuest = true)
 
     private suspend fun convertTurns(
@@ -57,11 +57,12 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
             val id = share.int("svtId") ?: return@map null
             Member(share, servants.getValue(id).await())
         }
+        val reader = TriggeredSkillReader(metadata, this)
         val effects = mutableMapOf<Int, Deferred<LeaveEffect?>>()
         val reads = members.filterNotNull().associateWith { member ->
             (0..2).map { index ->
                 member.skillOrNull(index)?.let { skill ->
-                    effects.getOrPut(skill.int("id") ?: -1) { async { readLeaveEffect(metadata, skill) } }
+                    effects.getOrPut(skill.int("id") ?: -1) { async { readLeaveEffect(reader, skill) } }
                 }
             }
         }
