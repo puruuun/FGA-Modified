@@ -55,7 +55,7 @@ A product case is graded or removed; it is not kept as a skip (owner 2026-12-07)
 - A case that cannot cover its reads is removed from the case file. Its image stays only while another case file, test or tool still uses it.
 - A wrong or unknown read stays as a failing case and is investigated.
 
-`skip` remains only for probe cases that need a build flag the run did not set.
+A probe case whose `requires` names a build flag the run did not set (`--native-ort`, `--native-threads`, `--native-crypto`) is left out of the run by `tools/device-qa/run.py`. It is not counted as a skip, and the summary lists it. With the flag set, a skipped probe fails the run.
 
 The removed cases:
 - The three support NP crops (448x48 against a 448x52 name region). `npSqueeze` and the engine tests still use these images.
