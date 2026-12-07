@@ -110,6 +110,31 @@ mod checks {
         &[0xF0, 0x9F, 0x98],
     ];
 
+    const LONG_KEYS: [&str; 3] = [
+        "longKeyThatRunsPastTheSixtyFourByteCopyOfTheFastKeyBranch0000000000",
+        "aVeryLongKeyNameUsedToCheckTheSlowKeyPathBeforeAContainerOpensItsFrame",
+        "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+    ];
+
+    const RISKY: [&str; 16] = [
+        "[          1]",
+        "[   ]",
+        "[,]",
+        "{,}",
+        "[ ,1]",
+        "{ \"k\":1}",
+        "[ \"s\"]",
+        "[\n1]",
+        "[\t{\"a\":1}]",
+        "[{\"a\": [ 2]}]",
+        "{\"k\":[ 1]}",
+        "{\"k\":{,}}",
+        "{\"k\": {\"j\":1}}",
+        "{\"longKeyThatRunsPastTheSixtyFourByteCopyOfTheFastKeyBranch0000000000\":[ 1]}",
+        "{\"longKeyThatRunsPastTheSixtyFourByteCopyOfTheFastKeyBranch0000000000\":{,}}",
+        "[1 ]",
+    ];
+
     const LITERALS: [&str; 12] = [
         "0", "1", "-1", "123456", "1.5", "-0.25e3", "1E10", "true", "false", "null", "12ab", "nul",
     ];
@@ -119,6 +144,9 @@ mod checks {
         rng: &'r mut Rng,
         spaced: bool,
         long: bool,
+        big: bool,
+        deep: bool,
+        risky: usize,
     }
 
     impl Json<'_> {
@@ -169,17 +197,52 @@ mod checks {
             self.ws();
         }
 
+        fn deep(&mut self) {
+            let depth = if self.rng.chance(20) {
+                395 + self.rng.below(12)
+            } else {
+                9 + self.rng.below(32)
+            };
+            let objects = self.rng.chance(30);
+            for _ in 0..depth {
+                if objects {
+                    self.raw(b"{\"a\":");
+                } else {
+                    self.raw(b"[");
+                }
+                self.ws();
+            }
+            self.scalar();
+            for _ in 0..depth {
+                self.raw(if objects { b"}" } else { b"]" });
+            }
+        }
+
         fn value(&mut self, depth: usize) {
             let roll = self.rng.below(10);
-            if depth >= 4 || roll < 6 {
+            if self.deep && self.rng.chance(5) {
+                self.deep = false;
+                self.deep();
+            } else if self.risky > 0 && self.rng.chance(5) {
+                self.risky -= 1;
+                let risky = *self.rng.pick(&RISKY);
+                self.raw(risky.as_bytes());
+            } else if depth >= 4 || roll < 6 {
                 self.scalar();
             } else if roll < 8 {
                 let keys: Vec<&str> = (0..self.rng.below(5))
-                    .map(|_| *self.rng.pick(&KEYS))
+                    .map(|_| {
+                        if self.rng.chance(10) {
+                            *self.rng.pick(&LONG_KEYS)
+                        } else {
+                            *self.rng.pick(&KEYS)
+                        }
+                    })
                     .collect();
                 self.object(&keys, depth + 1);
             } else {
                 self.raw(b"[");
+                self.ws();
                 let n = self.rng.below(4);
                 for i in 0..n {
                     if i > 0 {
@@ -195,6 +258,7 @@ mod checks {
 
         fn object(&mut self, keys: &[&str], depth: usize) {
             self.raw(b"{");
+            self.ws();
             for (i, key) in keys.iter().enumerate() {
                 if i > 0 {
                     self.raw(b",");
@@ -207,9 +271,10 @@ mod checks {
         }
 
         fn rows(&mut self, count: usize) {
-            let width = 1 + self.rng.below(24);
+            let width = 1 + self.rng.below(if self.big { 4 } else { 24 });
             let template: Vec<&str> = (0..width).map(|_| *self.rng.pick(&KEYS)).collect();
             self.raw(b"[");
+            self.ws();
             for i in 0..count {
                 if i > 0 {
                     self.raw(b",");
@@ -254,7 +319,11 @@ mod checks {
                 let name = *self.rng.pick(names);
                 self.key(name);
                 if self.rng.chance(90) {
-                    let count = self.rng.below(16);
+                    let count = if self.big {
+                        400 + self.rng.below(400)
+                    } else {
+                        self.rng.below(16)
+                    };
                     self.rows(count);
                 } else {
                     self.value(2);
@@ -445,18 +514,40 @@ mod checks {
             None => {
                 let spaced = rng.chance(30);
                 let long = rng.chance(20);
-                let mut writer = Json {
-                    out: Vec::new(),
-                    rng,
-                    spaced,
-                    long,
-                };
-                writer.body(group);
-                writer.out
+                let big = group == Group::Tree && rng.chance(5);
+                if group != Group::Tree && rng.chance(15) {
+                    edge_body(rng, group)
+                } else {
+                    let deep = rng.chance(10);
+                    let risky = if rng.chance(20) { 2 } else { 0 };
+                    let mut writer = Json {
+                        out: Vec::new(),
+                        rng,
+                        spaced,
+                        long,
+                        big,
+                        deep,
+                        risky,
+                    };
+                    writer.body(group);
+                    writer.out
+                }
             }
         };
         let mut kind = "valid";
-        if rng.chance(30) {
+        if rng.chance(5) {
+            let opens: Vec<usize> = json
+                .iter()
+                .enumerate()
+                .filter(|(_, b)| matches!(b, b'{' | b'['))
+                .map(|(i, _)| i)
+                .collect();
+            if !opens.is_empty() {
+                let at = opens[rng.below(opens.len())] + 1;
+                json.insert(at, b',');
+                kind = "open-comma";
+            }
+        } else if rng.chance(30) {
             kind = mutate_bytes(rng, &mut json);
         }
         let stacks: [&[&str]; 9] = [
@@ -503,6 +594,38 @@ mod checks {
         }
     }
 
+    fn edge_body(rng: &mut Rng, group: Group) -> Vec<u8> {
+        let (head, middle, tail) = if group == Group::Login {
+            (r#"{"response":[[""#, r#"]],"cache":"#, "null}")
+        } else if rng.chance(50) {
+            (
+                r#"{"cache":{"replaced":{"tblFriend":[[""#,
+                r#"]]},"deleted":"#,
+                "null}}",
+            )
+        } else {
+            (
+                r#"{"cache":{"updated":{"otherUserGame":[[""#,
+                r#"]]},"serverTime":"#,
+                "null}}",
+            )
+        };
+        let risky = *rng.pick(&RISKY);
+        let at = 16_180 + rng.below(220);
+        let pad = at.saturating_sub(head.len() + 2);
+        let mut body = String::with_capacity(33_000);
+        body.push_str(head);
+        body.extend(std::iter::repeat_n('a', pad));
+        body.push_str("\",");
+        body.push_str(risky);
+        body.push_str(middle);
+        let null_at = 32_560 + rng.below(220);
+        let spaces = null_at.saturating_sub(body.len());
+        body.extend(std::iter::repeat_n(' ', spaces));
+        body.push_str(tail);
+        body.into_bytes()
+    }
+
     fn outcome(parsed: &Parsed) -> String {
         match &parsed.result {
             Ok(_) => "ok".to_owned(),
@@ -543,6 +666,51 @@ mod checks {
                     assert_eq!(fast.result, exact.result, "{context}");
                     assert_eq!(fast.decoded_bytes, exact.decoded_bytes, "{context}");
                     assert!(fast.held_peak <= exact.held_peak, "{context}");
+                    if index % 10 == 0 && exact.held_peak > 0 {
+                        let peak = exact.held_peak;
+                        let limited = |exact, held_limit| Options {
+                            read_size: input.read_size,
+                            exact,
+                            held_limit,
+                        };
+                        let run = |exact, held_limit| {
+                            parse_with(
+                                &input.path,
+                                &input.payload,
+                                encoding,
+                                limited(exact, held_limit),
+                            )
+                        };
+                        assert_eq!(
+                            run(false, peak).result,
+                            exact.result,
+                            "{context} at held_peak"
+                        );
+                        assert_eq!(
+                            run(true, peak).result,
+                            exact.result,
+                            "{context} at held_peak"
+                        );
+                        let below = peak.saturating_sub(1);
+                        let under_exact = run(true, below);
+                        let under_fast = run(false, below);
+                        assert_eq!(
+                            under_exact.result,
+                            Err(Refusal::OutOfMemory),
+                            "{context} below held_peak"
+                        );
+                        if fast.held_peak < peak {
+                            assert_eq!(under_fast.result, fast.result, "{context} below held_peak");
+                        } else {
+                            assert_eq!(
+                                under_fast.result, under_exact.result,
+                                "{context} below held_peak"
+                            );
+                        }
+                        *tally
+                            .entry((group, "held limit runs".to_owned()))
+                            .or_default() += 1;
+                    }
                     *tally.entry((group, outcome(&fast))).or_default() += 1;
                     *tally
                         .entry((group, format!("kind {}", input.kind)))
@@ -567,6 +735,14 @@ mod checks {
             assert!(count(group, "layers 2") >= 500, "{group:?} two layers");
             assert!(count(group, "kind truncated") >= 100, "{group:?} truncated");
             assert!(count(group, "kind corrupted") >= 100, "{group:?} corrupted");
+            assert!(
+                count(group, "kind open-comma") >= 100,
+                "{group:?} open comma"
+            );
+            assert!(
+                count(group, "held limit runs") >= 900,
+                "{group:?} held limit"
+            );
         }
     }
 
