@@ -9,7 +9,7 @@ A modified version of [Fate/Grand Automata (FGA)](https://github.com/Fate-Grand-
 ## Download and updates
 
 - [Latest APK](https://github.com/puruuun/FGA-Modified/releases/latest)
-- [Release notes (Korean)](wiki/releases/1.8.3-KR.md)
+- [Release notes (Korean)](wiki/releases/1.8.4-KR.md)
 - [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522io.github.fate_grand_automata.cardcount%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fpuruuun%252FFGA-Modified%2522%252C%2522author%2522%253A%2522puruuun%2522%252C%2522name%2522%253A%2522FGA%2528mod%2529%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522includePrereleases%255C%2522%253Afalse%252C%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522%255EFGA-mod-.%252A-arm%255C%255C%255C%255C.apk%2524%255C%2522%257D%2522%257D)
 - [Details](wiki/scripts/Modified-Features-EN.md#installation)
 
@@ -25,7 +25,7 @@ Install source: do not install APKs from anywhere other than GitHub Releases and
 | [Account dashboard](wiki/scripts/Gains-Tracker-EN.md) | Shows AP, currencies, Servants, items, formations, quest records and shop purchases in sections from the account cards on the main screen. |
 | [Friend manager](wiki/scripts/Friend-Manager-EN.md) | Collects the Servants and CEs in your friends' formations, with filters. |
 | [Chaldea auto sync](wiki/scripts/Chaldea-Sync-EN.md) | Writes collected account data into Chaldea through Shizuku or root. |
-| [Home screen widgets](wiki/scripts/Widgets-EN.md) | A service start/stop widget and a per-account AP widget. |
+| [Home screen widgets](wiki/scripts/Widgets-EN.md) | A service start/stop widget and a per-account AP widget, following the system theme by default. |
 | [Clear mission popups before Repeat](wiki/scripts/Mission-Popup-Clear-EN.md) | Clears piled-up mission popups so they do not cover the wave and turn display. |
 | [Fixed command spell tap](wiki/scripts/Command-Spell-Tap-EN.md) | Taps the command spell button at a fixed position for each screen shape. |
 | [FP summon auto-sell](wiki/scripts/FP-Auto-Sell-EN.md) | Sells unlocked cards when the Servant box is full, returns to the set banner position and continues summoning. |
@@ -70,4 +70,4 @@ If FGA(mod) helps you, you can leave a tip on [Ko-fi](https://ko-fi.com/puruuun)
 
 Based on official FGA v3088 ([source commit](https://github.com/Fate-Grand-Automata/FGA/commit/52367e5956bb1d9f77a25c9e4f9e94c49eb04dfe)). Upstream copyright notices are retained. Additions and changes are Copyright (c) 2026 puruuun and are distributed under the same MIT license.
 
-Credit: the conversion rules behind "Chaldea command import" follow the logic of [Unic31/fgo-converter](https://github.com/Unic31/fgo-converter) (commit `1c95510`), ported to Kotlin.
+Credit: the conversion rules behind "Chaldea command import" follow the logic of [Unic31/fgo-converter](https://github.com/Unic31/fgo-converter) (commit `c4b6571`), ported to Kotlin.

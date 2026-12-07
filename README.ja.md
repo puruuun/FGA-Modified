@@ -10,7 +10,7 @@
 
 ## ダウンロード・アップデート
 
-**正式版 1.8.3** — 画面の読み取りをアプリに入っている読み取りエンジンに切り替え、グランドサーヴァントとクラススコア +62 を優先サーヴァントなしで使えるようにし、週間ミッション経路を改善しました。[変更内容（韓国語）](wiki/releases/1.8.3-KR.md)
+**正式版 1.8.4** — クエスト後のコマンドコード獲得画面で止まらなくなり、サポート一覧フィルターでの停止を修正し、名前の色コードとシステムのテーマに従うウィジェットを追加しました。[変更内容（韓国語）](wiki/releases/1.8.4-KR.md)
 
 | 配布版 | APK | Obtainium |
 |---|---|---|
@@ -32,7 +32,7 @@ Android 7以降のARM端末（arm64-v8a / armeabi-v7a）に対応しています
 | [アカウントダッシュボード](wiki/scripts/Gains-Tracker-JA.md) | メイン画面のアカウントカードから AP・通貨・サーヴァント・アイテム・編成・クエスト記録・ショップをセクションごとに確認します。 |
 | [フレンド管理](wiki/scripts/Friend-Manager-JA.md) | フレンドの編成サーヴァント・礼装をまとめて表示し、条件で絞り込みます。 |
 | [Chaldea 自動反映](wiki/scripts/Chaldea-Sync-JA.md) | 収集したアカウントデータを Shizuku・root で Chaldea に自動で書き込みます。 |
-| [ホーム画面ウィジェット](wiki/scripts/Widgets-JA.md) | サービス開始・停止ウィジェットとアカウントごとの AP ウィジェットを置けます。 |
+| [ホーム画面ウィジェット](wiki/scripts/Widgets-JA.md) | サービス開始・停止ウィジェットとアカウントごとの AP ウィジェットを置けます。初期設定ではシステムのテーマに従います。 |
 | [連続出撃前のミッションポップアップ消去](wiki/scripts/Mission-Popup-Clear-JA.md) | 溜まったミッションポップアップがウェーブ・ターン表示を隠さないよう先に消します。 |
 | [令呪ボタンの固定位置タップ](wiki/scripts/Command-Spell-Tap-JA.md) | 令呪ボタンを画面比率ごとの固定位置で直接タップします。 |
 | [フレンドポイント召喚・自動売却](wiki/scripts/FP-Auto-Sell-JA.md) | サーヴァント枠がいっぱいになるとロックされていないカードを売却し、設定したバナー位置に戻って召喚を続けます。 |
@@ -77,4 +77,4 @@ FGA(mod)が役に立ちましたら、[Ko-fi](https://ko-fi.com/puruuun)から�
 
 ベースバージョン: 公式 FGA v3088 ([基準コミット](https://github.com/Fate-Grand-Automata/FGA/commit/52367e5956bb1d9f77a25c9e4f9e94c49eb04dfe))。オリジナル開発チームの著作権表示を保持しています。追加・修正部分の著作権は puruuun に帰属し、同じ MIT ライセンスで配布されます。
 
-参照: 「Chaldeaリンクからコマンド入力」の変換ルールは [Unic31/fgo-converter](https://github.com/Unic31/fgo-converter)（コミット `1c95510`）の変換ロジックを参考に Kotlin へ移植しています。
+参照: 「Chaldeaリンクからコマンド入力」の変換ルールは [Unic31/fgo-converter](https://github.com/Unic31/fgo-converter)（コミット `c4b6571`）の変換ロジックを参考に Kotlin へ移植しています。
