@@ -204,11 +204,18 @@ mod checks {
                 9 + self.rng.below(32)
             };
             let objects = self.rng.chance(30);
-            for _ in 0..depth {
+            let comma_at = if self.rng.chance(30) {
+                Some(self.rng.below(depth))
+            } else {
+                None
+            };
+            for level in 0..depth {
+                self.raw(if objects { b"{" } else { b"[" });
+                if comma_at == Some(level) {
+                    self.raw(b",");
+                }
                 if objects {
-                    self.raw(b"{\"a\":");
-                } else {
-                    self.raw(b"[");
+                    self.raw(b"\"a\":");
                 }
                 self.ws();
             }

@@ -42,32 +42,65 @@ mod checks {
         );
     }
 
-    fn friend_input_a() -> Vec<u8> {
+    fn edge_body(n: usize, spaces: usize, inner: &str, tail: usize) -> Vec<u8> {
         format!(
-            r#"{{"cache":{{"replaced":{{"tblFriend":[["{}",[          1]]}},"deleted":{}null}}}}"#,
-            "a".repeat(16_211),
-            " ".repeat(16_365)
-        )
-        .into_bytes()
-    }
-
-    fn friend_input_b() -> Vec<u8> {
-        format!(
-            r#"{{"cache":{{"replaced":{{"tblFriend":[["{}",[   ]]]}},"deleted":{}null}}}}"#,
-            "a".repeat(16_216),
-            " ".repeat(16_365)
+            r#"{{"cache":{{"updated":{{"otherUserGame":[{{"userId":"1","p":"{}","q":[{}{inner}}}]}},"deleted":{}null}}}}"#,
+            "a".repeat(n),
+            " ".repeat(spaces),
+            " ".repeat(tail)
         )
         .into_bytes()
     }
 
     #[test]
-    fn whitespace_after_a_friend_open_bracket_keeps_the_exact_window() {
-        let (fast, exact) = run("friend/top", &friend_input_a(), None, read_size(8192));
-        assert_eq!(exact.result, Err(Refusal::MalformedJson));
-        assert_same("friend input A", &fast, &exact);
-        let (fast, exact) = run("friend/top", &friend_input_b(), None, read_size(8192));
-        assert!(exact.result.is_ok());
-        assert_same("friend input B", &fast, &exact);
+    fn whitespace_after_an_open_bracket_keeps_the_exact_window() {
+        for path in ["friend/top", "login/top"] {
+            let (fast, exact) = run(
+                path,
+                &edge_body(16_190, 10, "1]", 16_365),
+                None,
+                read_size(8192),
+            );
+            assert_eq!(exact.result, Err(Refusal::MalformedJson), "{path} input A");
+            assert_same(&format!("{path} input A"), &fast, &exact);
+            let (fast, exact) = run(
+                path,
+                &edge_body(16_192, 3, "]", 16_363),
+                None,
+                read_size(8192),
+            );
+            assert!(exact.result.is_ok(), "{path} input B");
+            assert_same(&format!("{path} input B"), &fast, &exact);
+        }
+    }
+
+    #[test]
+    fn whitespace_after_an_open_bracket_matches_the_exact_path_across_the_window_edge() {
+        let mut outcomes = std::collections::BTreeMap::new();
+        for path in ["friend/top", "login/top"] {
+            for (form, spaces, inner) in [("A", 10, "1]"), ("B", 3, "]")] {
+                for n in 16_190..16_240 {
+                    for tail in 16_330..16_420 {
+                        let body = edge_body(n, spaces, inner, tail);
+                        let (fast, exact) = run(path, &body, None, read_size(8192));
+                        assert_same(&format!("{path} {form} n {n} tail {tail}"), &fast, &exact);
+                        *outcomes
+                            .entry((path, form, exact.result.is_ok()))
+                            .or_insert(0usize) += 1;
+                    }
+                }
+            }
+        }
+        for path in ["friend/top", "login/top"] {
+            for form in ["A", "B"] {
+                for ok in [true, false] {
+                    assert!(
+                        outcomes.contains_key(&(path, form, ok)),
+                        "the sweep missed the window edge: {outcomes:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
@@ -113,9 +146,13 @@ mod checks {
     #[test]
     fn a_comma_after_an_open_bracket_reads_no_further_than_the_exact_path() {
         let body = comma_after_bracket(243);
-        let (fast, exact) = run("friend/top", &body, None, read_size(64));
-        assert_eq!(exact.result, Err(Refusal::MalformedJson));
-        assert_same("identity, read size 64", &fast, &exact);
+        for path in ["friend/top", "login/top"] {
+            for size in [64, 8192] {
+                let (fast, exact) = run(path, &body, None, read_size(size));
+                assert_eq!(exact.result, Err(Refusal::MalformedJson), "{path} {size}");
+                assert_same(&format!("{path} identity, read size {size}"), &fast, &exact);
+            }
+        }
         let mut refusals = std::collections::BTreeSet::new();
         for keep in (16_300..16_400).step_by(4) {
             let payload = stored_then_broken(&body, keep);
@@ -132,7 +169,7 @@ mod checks {
     #[test]
     fn a_comma_after_an_open_bracket_opens_no_frame() {
         for path in ["friend/top", "login/top"] {
-            for depth in 1..12 {
+            for depth in 1..=12 {
                 let body = if path == "friend/top" {
                     format!(
                         r#"{{"cache":{{"replaced":{{"tblFriend":[{}"a",[,]{}]}}}}}}"#,
