@@ -577,7 +577,10 @@ mod checks {
             let mut rows = format!(r#"{{"userId":"{}","p":"{}"}}"#, 79_999, "x".repeat(shift));
             for i in 0..620 {
                 rows.push(',');
-                rows.push_str(&format!(r#"{{"userId":"{}","a":[1],"b":{{"c":22}}}}"#, 80_000 + i));
+                rows.push_str(&format!(
+                    r#"{{"userId":"{}","a":[1],"b":{{"c":22}}}}"#,
+                    80_000 + i
+                ));
             }
             let spaces = spaces - shift - 620 * 8;
             let body = format!(

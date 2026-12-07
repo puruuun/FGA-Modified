@@ -600,7 +600,7 @@ impl Dec<'_, '_, '_, '_> {
                 State::Value => {
                     if mode != Mode::Row {
                         let ahead = self.lx.fast_ahead();
-                        if let (Some(&open), Some(_)) = (ahead.first(), ahead.get(1))
+                        if let Some(&open) = ahead.first()
                             && (open == b'{' || open == b'[')
                         {
                             let open_count = self.frames.len() - base + 1;
