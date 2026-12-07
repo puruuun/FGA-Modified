@@ -24,10 +24,8 @@ import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
-/** Why the capture VPN is not running; shown on the settings screen. */
 enum class CaptureStopReason { User, Service, Revoked, Error, Unsupported }
 
-/** Reason why a response was dropped and not recorded. */
 enum class CaptureDropReason {
     TooLarge,
     OutOfMemory,
@@ -41,11 +39,9 @@ data class DroppedResponse(
     val reason: CaptureDropReason,
 )
 
-/** Process-wide holder. Proxy responses, disk writes and account deletion share one lock. */
 object CaptureTracker {
     @Volatile var starting = false
         internal set
-    /** Replaced in tests to verify same-second updates without clock flakiness. */
     @Volatile internal var clockSeconds: () -> Long = { System.currentTimeMillis() / 1000 }
     internal val battleInbox = CaptureBattleInbox()
     internal val rustParser = RustCaptureParser(BuildConfig.NATIVE_READER, RustCaptureNative)
@@ -53,7 +49,7 @@ object CaptureTracker {
     val engineUnavailable: StateFlow<CaptureEngineUnavailable?> get() = rustParser.unavailable
     private const val SAVE_DELAY_SECONDS = 2L
     private val _rosterRevision = MutableStateFlow(0L)
-    /** Changes whenever any friend roster was rewritten; the rosters themselves stay on disk (issue #258). */
+    // #258
     val rosterRevision: StateFlow<Long> = _rosterRevision.asStateFlow()
     private val _accounts = MutableStateFlow<List<CaptureAccount>>(emptyList())
     val accounts: StateFlow<List<CaptureAccount>> = _accounts.asStateFlow()
@@ -111,10 +107,7 @@ object CaptureTracker {
     }
     private val io = Executors.newSingleThreadScheduledExecutor(lowPriority("capture-save"))
 
-    /**
-     * All account and roster file work runs on this one low-priority thread (issue #258), never on the main or
-     * script thread. Its tasks only touch files, so a caller may wait for it while holding [lock].
-     */
+    // #258
     private val diskExecutor = Executors.newSingleThreadExecutor(lowPriority("capture-disk"))
     private val onDiskThread = ThreadLocal<Boolean>()
     private val disk = object : DiskRunner {
@@ -127,7 +120,6 @@ object CaptureTracker {
     }
     private val pendingSaves = mutableMapOf<String, ScheduledFuture<*>>()
     private var initialized = false
-    /** For the home-screen widget refresh after a save. */
     private var widgetContext: Context? = null
     private val lock = Any()
     private val stored = CaptureAccounts({ Timber.w("Capture: %s", it) }, disk)
@@ -136,7 +128,6 @@ object CaptureTracker {
         warn = { Timber.w("Capture: unreadable outside period") })
     val openOutsideEntries = outside.openEntries
 
-    /** Serialize live and stored deletion with response handling and period closure. */
     fun deleteOutsideEntry(id: String) = synchronized(lock) {
         outsideWork { outside.deleteEntry(id) }
         OutsideLogRepository.delete(id)
@@ -153,10 +144,7 @@ object CaptureTracker {
 
     private var indexLoaded = false
 
-    /**
-     * Account list only: metadata and summaries, no account state, roster or outside period is parsed. For the AP
-     * widget, which may wake the process while FGA is not running (issue #258).
-     */
+    // #258
     fun initSummaries(context: Context) = synchronized(lock) {
         widgetContext = context.applicationContext
         if (indexLoaded) return@synchronized
@@ -178,7 +166,6 @@ object CaptureTracker {
         initialized = true
         indexLoaded = true
         publish()
-        // Read the current accounts in the background so that the first response does not wait for the disk.
         if (stored.currentId != null || stored.currentServers.isNotEmpty()) {
             io.execute {
                 synchronized(lock) {
@@ -196,18 +183,12 @@ object CaptureTracker {
         stored.currentId?.let { id -> stored.summary(id, now)?.copy(masterName = stored.displayName(id)!!) }
     }
 
-    /** Server code ("KR" / "JP") of a stored account; for the Chaldea sync. */
     fun serverOf(userId: String): String? = synchronized(lock) { stored.serverOf(userId) }
 
-    /** Current account id of [server]; for the Chaldea sync. */
     fun currentIdOf(server: String): String? = synchronized(lock) { stored.currentId(server) }
 
     fun accountSummaries(now: Long): List<CaptureAccount> = synchronized(lock) { stored.accounts(now) }
 
-    /**
-     * Capture id and immutable state together, so a switch cannot rename another account's export. A state that is
-     * not resident is read from disk for this call only.
-     */
     fun snapshot(userId: String? = null): Pair<String, AccountState>? {
         val (id, resident) = synchronized(lock) {
             val id = userId ?: stored.currentId ?: return null
@@ -217,10 +198,8 @@ object CaptureTracker {
         return (resident ?: stored.readState(id))?.let { id to it }
     }
 
-    /** One account's state for a read-only screen; see [snapshot]. */
     fun loadState(userId: String): AccountState? = snapshot(userId)?.second
 
-    /** The friend roster of [userId], read from disk for this call only. */
     fun loadRoster(userId: String): FriendRoster? = synchronized(lock) { if (userId in stored) stored else null }?.roster(userId)
 
     private fun runState() = runSession.accountId?.let(stored::stateOf) ?: runSession.expectedServer?.let(stored::state)
@@ -252,7 +231,6 @@ object CaptureTracker {
 
     fun addTlsFailure() { _tlsFailures.value += 1 }
 
-    /** Feeds one decoded game API response; account/token paths never get here. */
     fun onGameResponse(target: String, payload: ByteArray, contentEncoding: String?) =
         guardedCapture(CaptureNames.path(target), payload.size) { handleGameResponse(target, payload, contentEncoding) }
 
@@ -308,7 +286,6 @@ object CaptureTracker {
         runSession.finish(runState())
     }
 
-    /** Small battle-log hook: freeze the display name at the same instant as the run gains. */
     fun finishRun(entry: BattleLogEntry): BattleLogEntry = synchronized(lock) {
         outside.scriptEnd()
         val id = runSession.accountId
@@ -347,7 +324,6 @@ object CaptureTracker {
         captureSafely("chaldeaSyncDeleted") { ChaldeaSyncManager.onAccountDeleted(userId) }
     }
 
-    /** Tells the Chaldea sync which accounts were written. Never throws and never blocks: a queue add and a wake-up. */
     internal fun notifyChaldeaSync(written: List<String>) {
         captureSafely("chaldeaSyncSaved") { ChaldeaSyncManager.onAccountsSaved(written) }
     }
@@ -368,7 +344,6 @@ object CaptureTracker {
         runCatching { stored.save(userId) }
             .onSuccess { written ->
                 widgetContext?.let { context -> runCatching { ApWidgetRefresh.onAccountSaved(context, userId) } }
-                // Non-blocking: a queue add and a wake-up. Only accounts whose state was really written.
                 if (written.isNotEmpty()) notifyChaldeaSync(written)
             }
             .onFailure { Timber.w("Capture: saving the account state failed: %s", it.javaClass.simpleName) }
@@ -376,10 +351,7 @@ object CaptureTracker {
     }
 }
 
-/**
- * Runs one capture handler without ever letting a failure escape to the proxy relay (issue #254: an
- * OutOfMemoryError used to vanish silently). Logs the path, encoded size and error class only.
- */
+// #254
 internal fun guardedCapture(path: String, encodedSize: Int, block: () -> Unit) {
     try {
         block()

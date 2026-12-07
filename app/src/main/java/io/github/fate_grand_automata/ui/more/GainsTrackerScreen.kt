@@ -119,7 +119,6 @@ data class GainsTrackerUiState(
     val stopReason: CaptureStopReason? = null,
     val accounts: List<CaptureAccount> = emptyList(),
     val currentId: String? = null,
-    /** Real folder and file name of the last certificate save, for example `FGA/capture/fga-capture-ca.crt`. */
     val certSavedPath: String? = null,
     val certSaving: Boolean = false,
     val droppedCount: Int = 0,
@@ -140,7 +139,6 @@ data class GainsTrackerUiState(
             AdGuardAutomation.isAutoSwitchEffective(adGuardAutoSwitch, adGuardAutomationPassword)
 }
 
-/** The system save dialog for the certificate; [pending] is committed only after the user saved it. */
 class CertSaveRequest(val name: String, val bytes: ByteArray, val pending: CertStore.Pending?)
 
 @HiltViewModel
@@ -162,7 +160,6 @@ class GainsTrackerViewModel @Inject constructor(
 
     override fun onCleared() {
         saveRequest.value = null
-        // IO may still be writing when the scope is cancelled. Keep the VPN guard until it returns.
         if (certificateJob?.isCompleted != false) finishCertificateSave()
         super.onCleared()
     }
@@ -308,7 +305,6 @@ class GainsTrackerViewModel @Inject constructor(
         refreshCertificate()
     }
 
-    /** Saves the existing CA again. The CA is not replaced. */
     fun exportCertificate() {
         if (!CertificateSaveGuard.begin(false, CaptureTracker.running.value)) return
         ownsCertificateSave = true
@@ -320,7 +316,6 @@ class GainsTrackerViewModel @Inject constructor(
         }.also { job -> job.invokeOnCompletion { if (saveRequest.value == null) finishCertificateSave() } }
     }
 
-    /** Makes a new CA. It replaces the stored one only after the export succeeded. */
     fun createCertificate() {
         if (!CertificateSaveGuard.begin(true, CaptureTracker.running.value)) return
         ownsCertificateSave = true
@@ -332,7 +327,6 @@ class GainsTrackerViewModel @Inject constructor(
         }.also { job -> job.invokeOnCompletion { if (saveRequest.value == null) finishCertificateSave() } }
     }
 
-    /** The user chose a place in the system save dialog; a null [uri] means they cancelled. */
     fun certificatePicked(uri: android.net.Uri?) {
         val request = saveRequest.value ?: return
         saveRequest.value = null
@@ -356,7 +350,6 @@ class GainsTrackerViewModel @Inject constructor(
         }.also { job -> job.invokeOnCompletion { finishCertificateSave() } }
     }
 
-    /** Moves the summary clock so AP keeps recovering on screen while no response arrives. */
     fun tick() { clock.value = System.currentTimeMillis() / 1000 }
 
     fun stop() = CaptureController.stop(context = context)
@@ -411,10 +404,7 @@ class GainsTrackerViewModel @Inject constructor(
         return true
     }
 
-    /**
-     * H4: leaving root mode sends the shutdown and waits until the root service is fully gone (rules gone,
-     * listener closed, service not alive). It is refused while the rule cleanup is retrying.
-     */
+    // #419
     private suspend fun stopRootTransport(): Boolean {
         if (!canLeaveRootMode(CaptureProxyStatus.state.value)) return false
         if (!CaptureController.isProxyAlive() && CaptureProxyStatus.state.value.let { !it.rootRulesActive }) return true
@@ -530,7 +520,6 @@ fun GainsTrackerScreen(vm: GainsTrackerViewModel = viewModel()) {
             CaptureConsent.agreed(vm.prefsCore.captureConsentVersion.get())) CaptureController.start(context)
     }
     val chaldeaUi by remember { chaldeaSyncUi(vm.prefsCore) }.collectAsStateWithLifecycle(ChaldeaSyncUi())
-    // Re-read CA presence after returning from system settings or another app.
     LifecycleResumeEffect(Unit) {
         vm.refreshCertificate()
         vm.refreshJpRoot()
@@ -548,7 +537,6 @@ fun GainsTrackerScreen(vm: GainsTrackerViewModel = viewModel()) {
     val saveDialog = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(CertStore.EXPORT_MIME),
     ) { vm.certificatePicked(it) }
-    // Last layer of the save: the capture folder was unusable, so the user picks the place.
     LaunchedEffect(saveRequest) { saveRequest?.let { saveDialog.launch(it.name) } }
 
     GainsTrackerContent(
@@ -621,7 +609,6 @@ fun GainsTrackerScreen(vm: GainsTrackerViewModel = viewModel()) {
     )
 }
 
-/** Combines the switch, the root and Shizuku access and the scheduler status into what the section shows. */
 private fun chaldeaSyncUi(prefs: PrefsCore): Flow<ChaldeaSyncUi> = combine(
     combine(
         prefs.chaldeaSyncEnabled.asFlow(),
@@ -783,7 +770,6 @@ fun GainsTrackerContent(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (state.certExists) {
-                                // An existing CA is saved again; a new one is a separate, confirmed action.
                                 Button(onClick = onExportCertificate, enabled = !state.certSaving) { Text(stringResource(R.string.capture_cert_export)) }
                                 OutlinedButton(onClick = { confirmRecreate = true }, enabled = !state.running && !state.certSaving) {
                                     Text(stringResource(R.string.capture_cert_create_new))

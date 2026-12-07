@@ -18,10 +18,6 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
-/*
- * MIT requires the copyright and licence text to ship with every copy, so the root LICENSE is
- * copied into the APK assets at build time (never by hand) and shown by the licence screen.
- */
 abstract class CopyLicenseAsset : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -57,22 +53,7 @@ androidComponents {
     }
 }
 
-/*
- * Rust core (designs 0025 and 0026, docs/agents/rust-native.md). Which variants carry the Rust
- * engine (libfga_ffi.so for the shipped ABIs, the OCR model and the third-party notices) is decided
- * once, by carriesEngine; the packaged files, BuildConfig.NATIVE_READER, the keep rules and the
- * checks below all read it, so they cannot disagree.
- *
- * Design 0026, D-6: beta and rust carry it by default; debug, ci, deviceTest and release do not,
- * so a Kotlin-only build (Main CI's assembleCi and unit tests) needs no Rust tools and has no Rust
- * task in its task graph. The stable APK is the ci build type built with `-Pfga.native=true`, which
- * adds the engine to every variant (also the device-test and probe builds of rust-native.md); the
- * release procedure checks the staged file with tools/ci/apk_check.py, since nothing in the build
- * can tell a stable build from Main CI's. release is upstream's Play build type, which this fork
- * does not ship, so it has no default of its own. `-Pfga.native=false` takes the engine out of
- * every variant, the emergency switch of the design's risk table. D-7: a carrying variant fails
- * when a Rust tool is missing; it never silently packages no engine.
- */
+// docs/agents/rust-native.md, docs/design/0026-rust-score-reader-release.md
 val nativeSwitch: Boolean? = when (val raw = providers.gradleProperty("fga.native").orNull) {
     null -> null
     "true" -> true
@@ -81,30 +62,24 @@ val nativeSwitch: Boolean? = when (val raw = providers.gradleProperty("fga.nativ
 }
 val engineBuildTypes = setOf("beta", "rust")
 fun carriesEngine(buildType: String?): Boolean = nativeSwitch ?: (buildType in engineBuildTypes)
-// Some variant may carry the engine, so the Rust tasks are registered. Registering runs nothing:
-// only a carrying variant's tasks depend on them.
+// docs/agents/rust-native.md
 val engineRegistered = nativeSwitch != false
 val shippedAbis = listOf("armeabi-v7a", "arm64-v8a")
-// Issue #535, see the ONNX Runtime block below.
+// #535
 val nativeOrtEnabled = providers.gradleProperty("fga.native.ort").orNull == "true"
 if (nativeOrtEnabled && nativeSwitch != true) {
     throw GradleException("-Pfga.native.ort=true only works together with -Pfga.native=true")
 }
-// Issue #549: tract's multi-threaded kernels for the tract probes (fga-ffi's tract-threads
-// feature), a measurement switch for device-test builds. Off, the cargo-ndk commands are the
-// ones without it, so the library is the one built before the switch existed.
+// #549, docs/agents/rust-native.md
 val nativeThreadsEnabled = providers.gradleProperty("fga.native.threads").orNull == "true"
 if (nativeThreadsEnabled && nativeSwitch != true) {
     throw GradleException("-Pfga.native.threads=true only works together with -Pfga.native=true")
 }
-// Design 0026 PR D: the stage 1-0 crypto and TLS probes (fga-ffi's crypto-probes feature, ring,
-// rustls and rcgen) are not in the product library; this device-test switch puts them back for
-// the nativeProbe suite's ringProbe and rustlsProbe cases.
+// docs/agents/rust-native.md
 val nativeCryptoEnabled = providers.gradleProperty("fga.native.crypto").orNull == "true"
 if (nativeCryptoEnabled && nativeSwitch != true) {
     throw GradleException("-Pfga.native.crypto=true only works together with -Pfga.native=true")
 }
-/** `--features` arguments for fga-ffi; empty when no switch is on, so the command stays as it was. */
 fun cargoFeatures(vararg features: String): List<String> {
     val wanted = features.toList() +
         (if (nativeThreadsEnabled) listOf("tract-threads") else emptyList()) +
@@ -112,21 +87,13 @@ fun cargoFeatures(vararg features: String): List<String> {
     return if (wanted.isEmpty()) emptyList() else listOf("--features", wanted.joinToString(","))
 }
 
-/** rustup installs into ~/.cargo/bin, which is often not on the PATH of a Gradle daemon started by Android Studio. */
+// docs/agents/rust-native.md
 fun cargoExecutable(): String {
     val homeCargo = File(System.getProperty("user.home"), ".cargo/bin/" + if (File.separatorChar == '\\') "cargo.exe" else "cargo")
     return if (homeCargo.isFile) homeCargo.path else "cargo"
 }
 
-/*
- * One cargo-ndk run. Everything that decides the libraries is an input: the sources, the ABIs, the
- * platform level, the cargo arguments and environment, and the NDK, named by its directory and
- * the revision in its source.properties, so a changed NDK builds again. The NDK is resolved when
- * the task runs (ANDROID_NDK_HOME, else the newest NDK under the SDK's ndk/ folder, the order of
- * cargo-ndk itself) and handed to cargo-ndk as ANDROID_NDK_HOME, so the NDK in the inputs is the
- * one that built the output. The output folder is cleared first and must then hold exactly one
- * libfga_ffi.so per ABI: a library of an earlier build or of another ABI is never packaged.
- */
+// docs/agents/rust-native.md
 abstract class CargoNdkBuild : DefaultTask() {
     @get:Input
     abstract val cargo: Property<String>
@@ -187,9 +154,7 @@ abstract class CargoNdkBuild : DefaultTask() {
     }
 
     init {
-        // Gradle does not count a file added to an output folder as a change, so without this a
-        // stray library left there by hand or by another build would keep the task up to date and
-        // be packaged.
+        // docs/agents/rust-native.md
         outputs.upToDateWhen { (it as CargoNdkBuild).unexpectedOutput() == null }
     }
 
@@ -222,7 +187,6 @@ abstract class CargoNdkBuild : DefaultTask() {
     }
 }
 
-/** The settings that every cargo-ndk task shares; the NDK comes from the environment as checkRustTools reads it. */
 fun CargoNdkBuild.configureCargoNdk(abiList: List<String>, features: List<String>) {
     dependsOn("checkRustTools")
     val native = rootProject.layout.projectDirectory.dir("native")
@@ -230,7 +194,7 @@ fun CargoNdkBuild.configureCargoNdk(abiList: List<String>, features: List<String
     nativeSources.from(fileTree(native) { exclude("target/**") })
     cargo.set(cargoExecutable())
     abis.set(abiList)
-    // minSdk, so the library links against no newer libc than the app supports.
+    // docs/agents/rust-native.md
     platform.set(24)
     cargoArguments.set(listOf("build", "--release", "-p", "fga-ffi") + features)
     ndkHome.set(providers.environmentVariable("ANDROID_NDK_HOME"))
@@ -240,11 +204,7 @@ fun CargoNdkBuild.configureCargoNdk(abiList: List<String>, features: List<String
     )
 }
 
-/*
- * D-7: every variant that carries the engine runs this before it compiles anything (its
- * pre<Variant>Build depends on it), so a missing tool stops the build at once, naming the tool and
- * the opt-out, instead of deep inside the cargo build.
- */
+// docs/design/0026-rust-score-reader-release.md
 abstract class CheckRustTools : DefaultTask() {
     @get:Input
     abstract val cargo: Property<String>
@@ -263,7 +223,6 @@ abstract class CheckRustTools : DefaultTask() {
     abstract val allowOtherNdk: Property<Boolean>
 
     init {
-        // Tools are installed and removed outside Gradle's view, so the answer is never reused.
         outputs.upToDateWhen { false }
     }
 
@@ -288,8 +247,7 @@ abstract class CheckRustTools : DefaultTask() {
         if (exit != 0) {
             throw GradleException("cargo-ndk is not installed (`cargo ndk --version`: ${output.trim().take(300)}). $optOut")
         }
-        // cargo-ndk takes ANDROID_NDK_HOME, else an NDK under the SDK's ndk/ folder; cargoNdkBuild
-        // resolves it the same way (NdkLocator).
+        // docs/agents/rust-native.md
         val explicit = ndkHome.orNull
         val ndkDir = if (explicit != null) {
             File(explicit).also {
@@ -304,8 +262,7 @@ abstract class CheckRustTools : DefaultTask() {
                     "(install NDK ${pinnedNdk.get()}, the version native/ndk-version.txt names). $optOut",
             )
         }
-        // The libraries of a local build must come from the NDK that CI checks, or a local APK is not
-        // the one CI proved.
+        // docs/agents/rust-native.md
         val revision = NdkLocator.revision(ndkDir)
         if (revision != pinnedNdk.get() && !allowOtherNdk.get()) {
             throw GradleException(
@@ -317,7 +274,7 @@ abstract class CheckRustTools : DefaultTask() {
     }
 }
 
-/** How cargo-ndk picks an NDK when ANDROID_NDK_HOME is not set: the newest version under the SDK's ndk/. */
+// docs/agents/rust-native.md
 object NdkLocator {
     fun newest(root: File): File? {
         fun version(dir: File) = dir.name.split('.').map { it.toIntOrNull() ?: -1 }
@@ -362,7 +319,7 @@ if (engineRegistered) {
     androidComponents {
         onVariants { variant ->
             if (carriesEngine(variant.buildType)) {
-                // With ONNX Runtime the per-ABI builds below provide libfga_ffi.so instead.
+                // #535
                 if (!nativeOrtEnabled) {
                     variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoNdkBuild, CargoNdkBuild::outputDir)
                 }
@@ -372,10 +329,7 @@ if (engineRegistered) {
         }
     }
 
-    // Design 0026 PR D: the crypto probes link ring, rustls and rcgen, which THIRD_PARTY_NOTICES.txt
-    // does not list, so only the device-test build (tools/device-qa/run.py builds deviceTest and
-    // nothing else) may carry them. One cargoNdkBuild serves every variant, so the switch is refused
-    // before any other variant builds; apk_check.py beta|stable refuses the result as well.
+    // docs/agents/rust-native.md
     if (nativeCryptoEnabled) {
         val refuseCryptoProbes = tasks.register("refuseCryptoProbes") {
             description = "Fails: -Pfga.native.crypto=true is for the deviceTest build only."
@@ -397,12 +351,7 @@ if (engineRegistered) {
     }
 }
 
-/*
- * Issue #535: `-Pfga.native.ort=true` (with `fga.native`) adds the ONNX Runtime probes of
- * fga-ffi, so the device suite can measure ONNX Runtime next to tract. fga-ffi links the shared
- * libonnxruntime.so from Microsoft's onnxruntime-android AAR, so that library is extracted for
- * the linker and packaged next to libfga_ffi.so. Off, none of this is registered or resolved.
- */
+// #535, docs/agents/rust-native.md
 abstract class ExtractOnnxRuntime : DefaultTask() {
     @get:InputFiles
     abstract val aar: ConfigurableFileCollection
@@ -424,8 +373,7 @@ abstract class ExtractOnnxRuntime : DefaultTask() {
 
     @TaskAction
     fun extract() {
-        // Gradle does not check downloads against a checksum unless dependency verification is
-        // set up, which this project does not use, so the binary that gets linked is pinned here.
+        // #535
         val digest = MessageDigest.getInstance("SHA-256")
         aar.singleFile.inputStream().use { input ->
             val buffer = ByteArray(1 shl 16)
@@ -448,7 +396,6 @@ abstract class ExtractOnnxRuntime : DefaultTask() {
             includeEmptyDirs = false
             into(outputDir)
         }
-        // A missing ABI would otherwise surface as a link error deep inside the cargo build.
         val missing = wanted.filterNot { outputDir.get().file("$it/libonnxruntime.so").asFile.isFile }
         if (missing.isNotEmpty()) {
             throw GradleException("${aar.singleFile.name} has no libonnxruntime.so for $missing")
@@ -465,23 +412,15 @@ if (nativeOrtEnabled) {
     }
     val extractOnnxRuntime = tasks.register<ExtractOnnxRuntime>("extractOnnxRuntime") {
         description = "Extracts libonnxruntime.so from the onnxruntime-android AAR for fga-ffi."
-        // A build that is going to stop for a missing Rust tool must not download the AAR first.
         dependsOn("checkRustTools")
         aar.from(onnxRuntimeAar)
         abis.set(shippedAbis)
-        // onnxruntime-android 1.31.0; its SHA-1 equals Maven Central's published .sha1. Version
-        // and SHA-256 are pinned in three places that change together: gradle/libs.versions.toml,
-        // here, and .github/workflows/native-ci.yml.
+        // #541, docs/agents/rust-native.md
         sha256.set("72683787a80d0608a3121b967d8e1239aef48286826661c953211626690540a7")
-        // ORT_LIB_PATH below names the same folder.
         outputDir.set(layout.buildDirectory.dir("onnxruntime/jniLibs"))
     }
 
-    /*
-     * ort-sys takes one ORT_LIB_PATH per build, and each ABI needs its own libonnxruntime.so, so
-     * each ABI gets its own cargo-ndk run. They write next to, not into, the default build's
-     * output, so switching the property off again never packages an ONNX Runtime build.
-     */
+    // #535
     val ortBuilds = shippedAbis.map { abi ->
         val taskSuffix = abi.split('-', '_').joinToString("") { part -> part.replaceFirstChar { it.uppercase() } }
         tasks.register<CargoNdkBuild>("cargoNdkBuildOrt$taskSuffix") {
@@ -490,15 +429,13 @@ if (nativeOrtEnabled) {
             outputDir.set(layout.buildDirectory.dir("generated/rustJniLibsOrt/$abi"))
             val runtimeDir = extractOnnxRuntime.flatMap { it.outputDir.dir(abi) }
             inputs.dir(runtimeDir).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("onnxRuntime")
-            // ort-sys's documented way to link a supplied runtime: the folder that holds it, and
-            // dynamic linking, since the AAR has only the shared library.
+            // #535
             extraEnvironment.put("ORT_PREFER_DYNAMIC_LINK", "1")
             extraEnvironment.put("ORT_LIB_PATH", runtimeDir.map { it.asFile.path })
         }
     }
 
     androidComponents {
-        // fga.ort needs -Pfga.native=true, under which every variant carries the engine.
         onVariants { variant ->
             variant.sources.jniLibs?.addGeneratedSourceDirectory(extractOnnxRuntime, ExtractOnnxRuntime::outputDir)
             ortBuilds.forEach { variant.sources.jniLibs?.addGeneratedSourceDirectory(it, CargoNdkBuild::outputDir) }
@@ -506,26 +443,12 @@ if (nativeOrtEnabled) {
     }
 }
 
-/*
- * Issue #568: the PP-OCRv6 recogniser model for the Rust support-score engine. It is pinned in
- * native/ocr-model/model.properties (file name, URL, size, SHA-256) and never committed. Every
- * variant that carries the engine (carriesEngine) packages the model under assets/ocr/, with the
- * pin file and the licence notice beside it. The model comes from
- * `-Pfga.ocr.model=<path>` or, without it, from the pinned URL; either way a file whose size or
- * SHA-256 differs stops the build, and nothing that failed the check is left where a later build
- * could pick it up. With -Pfga.native=false, none of this is registered.
- *
- * Issue #795: the Korean recogniser of the KR weekly route is a second model, pinned in
- * native/ocr-model/korean-model.properties with its notice native/ocr-model/korean-NOTICE.txt and
- * provided the same way by a second task of this class (provideKoreanOcrModel) from
- * `-Pfga.ocr.model.kr=<path>` or its pinned URL, into assets/ocr/ beside the first.
- */
+// #568, #795, docs/agents/rust-native.md
 abstract class ProvideOcrModel : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val pinFile: RegularFileProperty
 
-    /** The name the pin gets beside the model in assets/ocr/, which the app opens. */
     @get:Input
     abstract val pinAssetName: Property<String>
 
@@ -541,7 +464,6 @@ abstract class ProvideOcrModel : DefaultTask() {
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
-    /** Downloads kept by SHA-256; not an input, since the pin decides what the output must be. */
     @get:Internal
     abstract val cacheDir: DirectoryProperty
 
@@ -558,7 +480,6 @@ abstract class ProvideOcrModel : DefaultTask() {
         val url = pinned("url")
 
         val root = outputDir.get().asFile
-        // Whatever an earlier run left, a model that passed or a stray part file, is never reused.
         root.deleteRecursively()
         val dir = File(root, "ocr").apply { mkdirs() }
         val part = File(dir, "$name.part")
@@ -583,11 +504,7 @@ abstract class ProvideOcrModel : DefaultTask() {
         Files.copy(noticeFile.get().asFile.toPath(), File(dir, name.removeSuffix(".onnx") + ".NOTICE.txt").toPath())
     }
 
-    /*
-     * A download is kept in the Gradle user home under its SHA-256, so a clean build or another
-     * worktree on the same PC does not download it again. A cached copy is checked like a download
-     * and, if it fails, deleted and downloaded again.
-     */
+    // docs/agents/rust-native.md
     private fun cached(sha256: String, name: String): File? = cacheDir.orNull?.asFile?.let { File(it, "$sha256/$name") }
 
     private fun fromCache(sha256: String, name: String, target: File, size: Long): Boolean {
@@ -613,12 +530,10 @@ abstract class ProvideOcrModel : DefaultTask() {
             Files.copy(checked.toPath(), temp.toPath(), StandardCopyOption.REPLACE_EXISTING)
             Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         } catch (e: java.io.IOException) {
-            // The build has its checked model; only the next build loses the shortcut.
             logger.warn("OCR model: could not keep a copy in $file: ${e.message}")
         }
     }
 
-    /** Only HTTPS, redirects included: the hash protects the content, not the request. */
     private fun httpsUri(text: String, what: String): URI {
         val uri = try { URI(text) } catch (e: java.net.URISyntaxException) { throw GradleException("$what '$text' is not a URL: ${e.message}") }
         if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrEmpty()) {
@@ -632,11 +547,9 @@ abstract class ProvideOcrModel : DefaultTask() {
         var redirects = 0
         while (true) {
             val connection = uri.toURL().openConnection() as HttpURLConnection
-            // Every connection is closed here, also when the status or a header read throws.
             try {
                 connection.connectTimeout = 30_000
                 connection.readTimeout = 60_000
-                // Redirects are followed here, one by one, so each target can be held to HTTPS.
                 connection.instanceFollowRedirects = false
                 val status = connection.responseCode
                 if (status in 300..399) {
@@ -660,7 +573,6 @@ abstract class ProvideOcrModel : DefaultTask() {
                             val read = input.read(buffer)
                             if (read < 0) break
                             total += read
-                            // A server that sends more than the pinned size is wrong; stop before the disk fills.
                             if (total > size) throw GradleException("OCR model download from $url is longer than the pinned $size bytes")
                             output.write(buffer, 0, read)
                         }
@@ -690,8 +602,6 @@ abstract class ProvideOcrModel : DefaultTask() {
     }
 }
 
-// A relative path is taken from the repository root, where the commands in rust-native.md run. A
-// missing file is reported by Gradle's check of the task's input file (localModel).
 val ocrModelPath: File? = providers.gradleProperty("fga.ocr.model").orNull?.let { rootProject.file(it) }
 if (ocrModelPath != null && !engineRegistered) {
     throw GradleException("-Pfga.ocr.model has no use with -Pfga.native=false: no variant packages the model")
@@ -701,12 +611,7 @@ if (koreanOcrModelPath != null && !engineRegistered) {
     throw GradleException("-Pfga.ocr.model.kr has no use with -Pfga.native=false: no variant packages the model")
 }
 
-/*
- * Design 0026, D-10: the notices of the model and of every crate linked into libfga_ffi.so, kept in
- * native/THIRD_PARTY_NOTICES.txt (written and checked by tools/ci/native_notices.py). Packaged beside
- * the model's notice, in the variants that carry the engine only; the licence screen shows it when
- * the asset is there.
- */
+// docs/design/0026-rust-score-reader-release.md, docs/agents/rust-native.md
 abstract class CopyEngineNotices : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -727,19 +632,12 @@ abstract class CopyEngineNotices : DefaultTask() {
     }
 }
 
-/*
- * Fails a carrying variant's assemble when its APK lacks a file of the engine or its BuildConfig does
- * not say NATIVE_READER = true, so the packaging and the flag are checked on what was built, not on
- * the build script's intent. Variants without the engine get no such task: their task graph stays
- * the one of a build before the engine (Main CI's apk_check.py checks the ci APK instead).
- */
+// docs/agents/rust-native.md
 abstract class CheckEngineApk : DefaultTask() {
-    /** The APKs (from the APK artifact folder) or the app bundle to check. */
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val archives: ConfigurableFileCollection
 
-    /** "" for an APK; "base/" for an app bundle, which keeps the base module's files under base/. */
     @get:Input
     abstract val entryPrefix: Property<String>
 
@@ -769,7 +667,6 @@ abstract class CheckEngineApk : DefaultTask() {
             problems += "BuildConfig.NATIVE_READER is not true in ${buildConfig.single()}"
         }
         if (problems.isNotEmpty()) {
-            // A failed build leaves nothing that looks shippable.
             found.forEach { it.delete() }
             throw GradleException(
                 "This variant carries the Rust engine (design 0026), but: " + problems.joinToString("; ") +
@@ -780,21 +677,12 @@ abstract class CheckEngineApk : DefaultTask() {
     }
 }
 
-/*
- * JNI binds RustSensing's natives by class and method name, and R8 renames or drops whatever
- * proguard-rust.pro does not keep; a missing rule shows only on a device, as an
- * UnsatisfiedLinkError the engine turns into "unavailable". So packaging the APK or bundle of a
- * minified variant that carries the engine fails unless R8's seeds file
- * (outputs/mapping/<variant>/seeds.txt, written next to the mapping file) lists the class, INSTANCE
- * and the twelve natives, and the mapping file maps the class to its own name (design 0026, D-8).
- */
+// docs/agents/rust-native.md, docs/design/0026-rust-score-reader-release.md
 abstract class CheckRustKeepRules : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val mappingFile: RegularFileProperty
 
-    // @InputFiles, not @InputFile: a missing seeds file then reaches the check below with its own
-    // message instead of Gradle's. The mapping file input orders this task after R8, which writes both.
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val seedsFile: RegularFileProperty
@@ -843,14 +731,12 @@ abstract class CheckRustKeepRules : DefaultTask() {
     }
 }
 
-// The models' file names, for the content check; ProvideOcrModel checks the pins themselves.
 fun pinnedModelFile(pin: String): String = Properties().apply {
     rootProject.file(pin).inputStream().use { load(it) }
 }.getProperty("file")?.trim() ?: throw GradleException("$pin has no file")
 val ocrModelFileName: String = pinnedModelFile("native/ocr-model/model.properties")
 val koreanOcrModelFileName: String = pinnedModelFile("native/ocr-model/korean-model.properties")
-// app/engine-apk-entries.txt is the one list of what a carrying APK holds; tools/ci/apk_check.py
-// stable and beta read the same file, so the build's check and the release check cannot disagree.
+// docs/agents/rust-native.md
 val engineApkEntries: List<String> = run {
     val listFile = layout.projectDirectory.file("engine-apk-entries.txt").asFile
     val abis = mutableListOf<String>()
@@ -884,7 +770,6 @@ val engineApkEntries: List<String> = run {
 if (engineRegistered) {
     val provideOcrModel = tasks.register<ProvideOcrModel>("provideOcrModel") {
         description = "Provides the pinned OCR model (checked by size and SHA-256) as an APK asset."
-        // A build that is going to stop for a missing Rust tool must not download 21 MB first.
         dependsOn("checkRustTools")
         pinFile.set(rootProject.layout.projectDirectory.file("native/ocr-model/model.properties"))
         pinAssetName.set("ocr-model.properties")
@@ -897,7 +782,6 @@ if (engineRegistered) {
         description = "Provides the pinned Korean OCR model of the KR weekly route (checked by size and SHA-256) as an APK asset."
         dependsOn("checkRustTools")
         pinFile.set(rootProject.layout.projectDirectory.file("native/ocr-model/korean-model.properties"))
-        // RustSupportScoreEngine.KOREAN_PIN_ASSET.
         pinAssetName.set("korean-ocr-model.properties")
         noticeFile.set(rootProject.layout.projectDirectory.file("native/ocr-model/korean-NOTICE.txt"))
         if (koreanOcrModelPath != null) localModel.set(koreanOcrModelPath)
@@ -916,8 +800,7 @@ if (engineRegistered) {
             variant.sources.assets?.addGeneratedSourceDirectory(provideOcrModel, ProvideOcrModel::outputDir)
             variant.sources.assets?.addGeneratedSourceDirectory(provideKoreanOcrModel, ProvideOcrModel::outputDir)
             variant.sources.assets?.addGeneratedSourceDirectory(copyEngineNotices, CopyEngineNotices::outputDir)
-            // JNI finds RustSensing's native methods by name (proguard-rust.pro); a build without the
-            // engine does not need the class at all, and R8 removes it there.
+            // docs/agents/rust-native.md
             variant.proguardFiles.add(layout.projectDirectory.file("proguard-rust.pro"))
 
             val checkApk = tasks.register<CheckEngineApk>("checkEngineApk$cap") {
@@ -938,10 +821,7 @@ if (engineRegistered) {
                 requiredEntries.set(engineApkEntries)
                 stamp.set(layout.buildDirectory.file("intermediates/checkEngineBundle/${variant.name}/ok.txt"))
             }
-            // The three ways to get an APK or a bundle out of a variant: assemble<V> and install<V>
-            // both take the APK of package<V> (install<V> does not run assemble<V>), and bundle<V>
-            // writes the bundle. sign<V>Rotated re-signs the assembled APK afterwards and checks
-            // that the entries stayed the same (SignRotatedApk).
+            // docs/agents/rust-native.md
             tasks.matching { it.name == "assemble$cap" || it.name == "install$cap" }.configureEach { dependsOn(checkApk) }
             tasks.matching { it.name == "bundle$cap" }.configureEach { dependsOn(checkBundle) }
 
@@ -953,9 +833,7 @@ if (engineRegistered) {
                     seedsFile.set(mapping.map { it.asFile.resolveSibling("seeds.txt") }.let { layout.file(it) })
                     stamp.set(layout.buildDirectory.file("intermediates/checkRustKeepRules/${variant.name}/ok.txt"))
                 }
-                // Every minified artifact goes through one of these packaging tasks (assemble<V> and
-                // install<V> through package<V>, bundle<V> through package<V>Bundle), so none is
-                // written without the check. A dependency, not a finalizer, so a failed check leaves no APK.
+                // docs/agents/rust-native.md
                 tasks.matching { it.name == "package$cap" || it.name == "package${cap}Bundle" }
                     .configureEach { dependsOn(checkKeep) }
             }
@@ -963,17 +841,7 @@ if (engineRegistered) {
     }
 }
 
-/*
- * Design 0026, D-6 and PR C: two flags with one meaning each. NATIVE_READER: this variant packages
- * the engine, so the support selection gets the real engine (SupportScoreEngineBinding.kt).
- * SCORE_SCAN: this variant offers the owner's support score scan, and only such a variant compiles
- * the scan's code, strings and Hilt bindings (src/scoreScan, added to the variant here, so the flag
- * and the code cannot disagree). The beta and rust build types only (owner, 2026-11-21: KR samples
- * from the beta, nothing of it in the stable ci APK, also with -Pfga.native=true), and only while
- * they carry the engine: the scan stops at once without it (SupportScoreScanner, EngineUnavailable),
- * so the emergency beta built with -Pfga.native=false has no entry rather than one that cannot run.
- * tools/ci/apk_check.py checks the built APKs for the scan's markers.
- */
+// docs/design/0026-rust-score-reader-release.md, owner 2026-11-21
 val scoreScanBuildTypes = setOf("beta", "rust")
 fun offersScoreScan(buildType: String?): Boolean = carriesEngine(buildType) && buildType in scoreScanBuildTypes
 androidComponents {
@@ -995,15 +863,7 @@ androidComponents {
     }
 }
 
-/*
- * Issue #568: the `rust` build type is the owner's Rust test APK, built only from the `rust`
- * branch and never published. It always carries the engine; without it, it would be a beta with
- * another name, so with `-Pfga.native=false` its variant does not exist (beforeVariants below), and
- * aggregate tasks such as `assemble`, `test` and `check` run without it. The tasks listed in
- * rustVariantTasks stop with this message instead of Gradle's "not found"; an abbreviation or any
- * other rust task gets Gradle's own message, because matching task names by pattern also caught
- * unrelated tasks.
- */
+// #568, docs/agents/rust-native.md
 val rustBuildNumber: Int = providers.gradleProperty("fga.rust.build").orNull.let { raw ->
     when {
         raw == null -> 1
@@ -1026,8 +886,7 @@ if (!engineRegistered) {
     }
 }
 
-// Release versions come from version.properties. FGA_VERSION_NAME / FGA_VERSION_CODE override them
-// (PR builds set them to run_number). A malformed file fails the build here, not in CI.
+// docs/agents/releases-and-versioning.md
 val versionProperties = Properties().apply {
     val file = rootProject.file("version.properties")
     if (!file.isFile) throw GradleException("version.properties is missing at ${file.path}")
@@ -1052,12 +911,10 @@ val betaVersionCode = versionProperty("beta.versionCode").toInt().also { code ->
 val envVersionName: String? = System.getenv("FGA_VERSION_NAME")
 val envVersionCode: Int? = System.getenv("FGA_VERSION_CODE")?.toInt()
 
-// AGP has no per-build-type version fields, so the variant outputs get the value for their build type.
 androidComponents {
     onVariants { variant ->
         val beta = variant.buildType == "beta" || variant.buildType == "deviceTest"
-        // The Rust test APK is a build of the current beta; the suffix tells its builds apart
-        // without a key in version.properties, which main shares.
+        // #568
         val rust = variant.buildType == "rust"
         val name = if (rust) "$betaVersionName-rust.$rustBuildNumber" else envVersionName ?: if (beta) betaVersionName else stableVersionName
         val code = if (rust) betaVersionCode else envVersionCode ?: if (beta) betaVersionCode else stableVersionCode
@@ -1068,20 +925,11 @@ androidComponents {
     }
 }
 
-/*
- * Release signing (issue #128). AGP debug-signs the ci and beta APKs; the finalizer task below
- * re-signs them in place with APK Signature Scheme v3 key rotation: the public debug key stays the
- * original signer and the owner's private key is the rotated one. See
- * docs/agents/releases-and-versioning.md ("Release signing").
- *
- * The key is only looked up when the task runs, so unit tests and other builds never need it.
- * Passwords reach apksigner through environment variables of the child process only.
- */
+// #128, docs/agents/releases-and-versioning.md
 abstract class SignRotatedApk : DefaultTask() {
     @get:Internal
     abstract val apk: RegularFileProperty
 
-    /** Debug signing only: leaves the AGP output alone and logs that it is for testing. */
     @get:Input
     abstract val debugOnly: Property<Boolean>
 
@@ -1105,7 +953,6 @@ abstract class SignRotatedApk : DefaultTask() {
     abstract val sdkDirectory: DirectoryProperty
 
     init {
-        // The task rewrites AGP's output in place, so it must run every time it is requested.
         outputs.upToDateWhen { false }
     }
 
@@ -1123,13 +970,11 @@ abstract class SignRotatedApk : DefaultTask() {
         try {
             signRotated(apkFile)
         } catch (e: Exception) {
-            // Never leave the debug-signed APK at the release path, where it could be shipped by mistake.
             apkFile.delete()
             throw e
         }
     }
 
-    /** Entry names without JAR (v1) signature files, which a re-sign may add, drop or replace. */
     private fun entryNames(file: File): Set<String> = ZipFile(file).use { zip ->
         zip.entries().asSequence().map { it.name }.filterNot { name ->
             name == "META-INF/MANIFEST.MF" ||
@@ -1193,9 +1038,7 @@ abstract class SignRotatedApk : DefaultTask() {
             signed.delete()
             throw GradleException("apksigner failed for ${apkFile.name}:\n$output")
         }
-        // checkEngineApk<V> checked the file before this re-sign. apksigner only adds signature
-        // data, so the entries must stay the same; if they did not, the checked file is not the
-        // one that ships, and nothing is left at the release path.
+        // docs/agents/rust-native.md
         val before = entryNames(apkFile)
         val after = entryNames(signed)
         if (before != after) {
@@ -1258,7 +1101,6 @@ android {
         versionCode = envVersionCode ?: stableVersionCode
         versionName = envVersionName ?: stableVersionName
         testInstrumentationRunner = "io.github.fate_grand_automata.qa.SupportDeviceTestRunner"
-        // NATIVE_READER and SCORE_SCAN are set per variant, from carriesEngine (the Rust core block above).
     }
 
     signingConfigs {
@@ -1291,7 +1133,6 @@ android {
         }
         create("ci") {
             initWith(getByName("release"))
-            // Keep the modified app separate from all upstream variants, preserving its update identity.
             applicationIdSuffix = ".cardcount"
             signingConfig = signingConfigs.getByName("debug")
 
@@ -1305,13 +1146,12 @@ android {
             applicationIdSuffix = ".beta"
             matchingFallbacks += listOf("ci", "release")
         }
-        // Issue #568: the owner's Rust test APK (see the rust block above); installs beside the beta.
+        // #568
         create("rust") {
             initWith(getByName("beta"))
             applicationIdSuffix = ".rust"
             matchingFallbacks += listOf("beta", "ci", "release")
         }
-        // Isolated, non-minified target for signed on-device reader tests. No product UI or permissions.
         create("deviceTest") {
             initWith(getByName("beta"))
             applicationIdSuffix = ".qa"
@@ -1324,7 +1164,7 @@ android {
         baseline = file("lint-baseline.xml")
         error += "StringFormatCount"
         disable += "MissingTranslation"
-        // Dependency versions are handled by dependencyUpdates (see docs/agents/dependencies.md).
+        // docs/agents/dependencies.md
         disable += listOf("NewerVersionAvailable", "GradleDependency", "AndroidGradlePluginVersion", "SimilarGradleDependency")
     }
     // run tests in CI builds instad of debug
@@ -1332,7 +1172,6 @@ android {
 
     testOptions {
         unitTests {
-            // Robolectric needs the merged resources and manifest to render the real screens.
             isIncludeAndroidResources = true
         }
     }
@@ -1383,7 +1222,6 @@ dependencies {
     val composeBom = platform(libs.compose.bom)
     implementation(composeBom)
     androidTestImplementation(composeBom)
-    // The nativeProbe device suite runs its test class through JUnitCore inside the custom runner.
     androidTestImplementation(libs.junit4)
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling)
@@ -1414,10 +1252,9 @@ dependencies {
     implementation(libs.androidx.core.remoteviews)
     implementation(libs.androidx.work.runtime)
 
-    // Chaldea sync: Shizuku API and provider (the provider is disabled in the manifest until the switch is on).
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
-    // Chaldea sync over root (issue #362): libsu's RootService runs the same sync service as uid 0.
+    // #362
     implementation(libs.libsu.core)
     implementation(libs.libsu.service)
 
@@ -1427,7 +1264,6 @@ dependencies {
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.willowtreeapps.assertk)
 
-    // Screenshot tests (Roborazzi on Robolectric). Test-only; they run on JUnit 4 through the vintage engine.
     testImplementation(libs.junit4)
     testRuntimeOnly(libs.junit.vintage.engine)
     testImplementation(libs.robolectric)
@@ -1441,7 +1277,6 @@ dependencies {
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
 
-    // Robolectric's SDK 36 environment reaches into JDK internals.
     jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
 
     val supportAssets = layout.projectDirectory.dir("src/main/assets/Support")
@@ -1452,32 +1287,27 @@ tasks.withType<Test>().configureEach {
      */
     systemProperty("fga.supportAssets", supportAssets.asFile.path)
 
-    // The app parses the model pin from its assets; the test checks the pin file itself.
     val ocrModelPin = rootProject.layout.projectDirectory.file("native/ocr-model/model.properties")
     systemProperty("fga.ocrModelPin", ocrModelPin.asFile.path)
     inputs.file(ocrModelPin).withPathSensitivity(PathSensitivity.NONE).withPropertyName("ocrModelPin")
     val koreanOcrModelPin = rootProject.layout.projectDirectory.file("native/ocr-model/korean-model.properties")
     systemProperty("fga.koreanOcrModelPin", koreanOcrModelPin.asFile.path)
     inputs.file(koreanOcrModelPin).withPathSensitivity(PathSensitivity.NONE).withPropertyName("koreanOcrModelPin")
-    // The reply codes of the Rust support-score engine, which the Rust test checks too.
     val scoreWireCodes = rootProject.layout.projectDirectory.file("native/fga-ffi/src/score_engine/wire-codes.txt")
     systemProperty("fga.scoreWireCodes", scoreWireCodes.asFile.path)
     inputs.file(scoreWireCodes).withPathSensitivity(PathSensitivity.NONE).withPropertyName("scoreWireCodes")
 
-    // The bundled LICENSE is a generated asset, so tests read the copy the build produced.
     dependsOn(copyLicenseAsset)
     systemProperty(
         "fga.licenseAsset",
         layout.buildDirectory.file("generated/licenseAssets/LICENSE").get().asFile.path,
     )
-    // The copy and the root LICENSE it came from; the test compares the two.
     inputs.file(layout.buildDirectory.file("generated/licenseAssets/LICENSE")).withPathSensitivity(PathSensitivity.NONE).withPropertyName("licenseAsset")
     val rootLicense = rootProject.layout.projectDirectory.file("LICENSE")
     systemProperty("fga.rootLicense", rootLicense.asFile.path)
     inputs.file(rootLicense).withPathSensitivity(PathSensitivity.NONE).withPropertyName("rootLicense")
 
-    // Files that tests read from the module source tree by path (#687): the manifest and the keep rules
-    // are not on the test classpath, and an unchanged-input test task would otherwise stay UP-TO-DATE.
+    // #687
     val appManifest = layout.projectDirectory.file("src/main/AndroidManifest.xml")
     systemProperty("fga.appManifest", appManifest.asFile.path)
     inputs.file(appManifest).withPathSensitivity(PathSensitivity.NONE).withPropertyName("appManifest")
@@ -1495,12 +1325,6 @@ tasks.withType<Test>().configureEach {
     inputs.dir(supportAssets).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
-/*
- * Screenshot tests render the real screens under Robolectric, which costs seconds per image, and
- * their images are for the owner's review, not a CI gate. The Roborazzi record task drives
- * `testCiUnitTest` itself, so the tests are filtered out of that task unless a Roborazzi task was
- * asked for: `:app:testCiUnitTest` (Main CI) skips them, `:app:recordRoborazziCi` runs them.
- */
 val screenshotRunRequested = gradle.startParameter.taskNames.any { it.contains("Roborazzi", ignoreCase = true) }
 if (!screenshotRunRequested) {
     tasks.withType<Test>().configureEach {
