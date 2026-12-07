@@ -30,6 +30,15 @@ class FriendRosterStoreTest {
         assertEquals(setOf("11"), store().rosters.getValue("7001").friends.keys)
     }
 
+    @Test fun receivedRequestDoesNotReachTheStoredRoster() {
+        val store = store()
+        store.apply(kr("login/top"), login(7001), 10)
+        val response = body("""{"cache":{"updated":{"otherUserGame":[{"userId":"11","userName":"Friend"},{"userId":"13","userName":"Sender"}]},
+            "replaced":{"tblFriend":[{"userId":7001,"friendId":11,"status":3},{"userId":13,"friendId":7001,"status":1}]},"serverTime":1000}}""")
+        assertTrue(store.applyFriends("7001", kr("friend/top"), response, 20))
+        assertEquals(setOf("11"), store.rosters.getValue("7001").friends.keys)
+    }
+
     @Test fun noRosterWithoutAnAccountState() {
         val store = store()
         assertFalse(store.applyFriends("7001", kr("friend/top"), top(), 20))
