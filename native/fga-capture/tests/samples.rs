@@ -45,6 +45,8 @@ mod checks {
             );
             return;
         };
+        let rust_out = std::env::var_os("FGA_CAPTURE_RUST_OUT").map(PathBuf::from);
+        let mut written = 0usize;
         let mut files = Vec::new();
         metas(&samples, &mut files);
         let mut compared = 0usize;
@@ -106,6 +108,12 @@ mod checks {
                 Ok(bytes) => largest_output = largest_output.max(bytes.len()),
                 Err(_) => refused += 1,
             }
+            if let (Some(out), Ok(bytes)) = (&rust_out, &parsed.result) {
+                let dest = out.join(golden_path.strip_prefix(&goldens).unwrap());
+                std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+                std::fs::write(&dest, bytes).unwrap();
+                written += 1;
+            }
             if corpus::expected(&parsed.result) != golden {
                 mismatches.push(relative);
             }
@@ -129,6 +137,12 @@ mod checks {
         for (path, (count, decoded, output, held, slowest)) in &streamed {
             println!(
                 "local samples: {path} files={count} largest decoded={decoded} its output={output} largest held={held} slowest={slowest:?}"
+            );
+        }
+        if let Some(out) = &rust_out {
+            println!(
+                "local samples: wrote {written} outputs to {}",
+                out.display()
             );
         }
         for name in &mismatches {

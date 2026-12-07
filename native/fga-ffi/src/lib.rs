@@ -1,8 +1,6 @@
-//! The Kotlin boundary of the FGA Rust core.
-//!
-//! It carries the stage 1-0 probes of design 0025 (device-test code only) and the support-score
-//! engine for product code ([`score_engine`], issue #568), which keeps its own state.
+// docs/agents/rust-native.md, #568
 
+pub mod capture_jni;
 mod guard;
 mod jni_exports;
 pub mod probes;

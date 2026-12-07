@@ -396,8 +396,10 @@ dependencies = [
 name = "fga-ffi"
 version = "0.1.0"
 dependencies = [
+ "fga-capture",
  "fga-ffi",
  "fga-sensing",
+ "flate2",
  "jni",
  "png",
  "rcgen",
