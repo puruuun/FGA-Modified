@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -51,6 +52,7 @@ internal class CaptureReplayHarness(
     private val stash = mutableMapOf<String, ByteArray>()
     private val warnings = mutableListOf<String>()
     private val json = Json { encodeDefaults = true }
+    private val entryOrder = compareBy<OutsideLogEntry>({ it.accountId }, { it.id })
 
     fun run(steps: List<FlowStep>): List<JsonObject> = mutableListOf<JsonObject>().also { out -> run(steps) { out += it } }
 
@@ -110,7 +112,7 @@ internal class CaptureReplayHarness(
         if (userId != null) pending.remove(userId)
         return try {
             val written = stored.save(userId)
-            buildJsonArray { written.forEach { add(JsonPrimitive(it)) } }
+            buildJsonArray { written.sorted().forEach { add(JsonPrimitive(it)) } }
         } catch (t: Throwable) {
             JsonPrimitive("failed ${t.javaClass.simpleName}")
         }
@@ -164,10 +166,8 @@ internal class CaptureReplayHarness(
                     if (op.args["summariesFirst"] == "true") stored.load(captureDir, migrateLegacy = false)
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     stored.load(captureDir)
-                    outsideWork {
-                        logs.load()
-                        outside.load(captureDir)
-                    }
+                    runCatching { logs.load() }.onFailure { warnings += "t=$time outside log I/O failed: ${it.javaClass.simpleName}" }
+                    outsideWork { outside.load(captureDir) }
                     if (stored.currentId != null || stored.currentServers.isNotEmpty()) {
                         runCatching {
                             stored.state
@@ -336,9 +336,13 @@ internal class CaptureReplayHarness(
                 scheduleSave(response.id)
             }
             extra["summary"] = stored.summary(response.id, now)?.let(::summaryJson) ?: JsonNull
-            extra["gameName"] = JsonPrimitive(stored.displayName(response.id))
+            extra["displayName"] = JsonPrimitive(stored.displayName(response.id))
+            extra["gameName"] = JsonPrimitive(
+                ((stored.stateOf(response.id)?.tables?.get("userGame")?.firstOrNull() as? JsonObject)?.get("name") as? JsonPrimitive)?.contentOrNull,
+            )
         } catch (t: Throwable) {
-            extra["dropped"] = JsonPrimitive("HandlerFailure ${t.javaClass.simpleName}")
+            val reason = if (t is RustCaptureOutOfMemory) CaptureDropReason.OutOfMemory else CaptureDropReason.HandlerFailure
+            extra["dropped"] = JsonPrimitive("$reason ${t.javaClass.simpleName}")
         }
         return stepRecord("response", extra)
     }
@@ -354,8 +358,8 @@ internal class CaptureReplayHarness(
         put("resident", buildJsonArray { stored.ids.sorted().filter { stored.residentState(it) != null }.forEach { add(JsonPrimitive(it)) } })
         put("unsaved", buildJsonArray { stored.ids.sorted().filter(stored::isUnsaved).forEach { add(JsonPrimitive(it)) } })
         put("pendingSaves", buildJsonArray { pending.keys.sorted().forEach { add(JsonPrimitive(it)) } })
-        put("outsideOpen", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(OutsideLogEntry.serializer()), outside.openEntries.value))
-        put("outsideClosed", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(OutsideLogEntry.serializer()), closed.toList()))
+        put("outsideOpen", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(OutsideLogEntry.serializer()), outside.openEntries.value.sortedWith(entryOrder)))
+        put("outsideClosed", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(OutsideLogEntry.serializer()), closed.sortedWith(entryOrder)))
         closed.clear()
         put("files", buildJsonObject {
             fileBytes().forEach { (path, content) -> put(path, buildJsonObject { put("sha256", sha256(content)); put("len", content.size) }) }

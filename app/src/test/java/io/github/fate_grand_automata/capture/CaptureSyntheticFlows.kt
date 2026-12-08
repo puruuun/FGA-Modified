@@ -48,7 +48,7 @@ internal object SyntheticFlows {
           "userSvt":[{"userId":"$id","id":5001,"svtId":100100,"lv":80},{"userId":"$id","id":5002,"svtId":100300,"lv":70}],
           "userSvtCollection":[{"userId":"$id","svtId":100100,"friendship":10,"friendshipRank":5,"friendshipExceedCount":0}],
           "userQuest":[{"userId":"$id","questId":1,"clearNum":1}],
-          "userEvent":[{"userId":"$id","eventId":80001,"value":1}]
+          "userEvent":[{"userId":"$id","eventId":91111,"value":1}]
         },"serverTime":$serverTime}}"""
 
     private fun gacha(id: String, friendPoint: Int, svt: Int) = """{"response":[{"nid":"gacha","resCode":"00"}],"cache":{"updated":{
@@ -362,7 +362,29 @@ internal object SyntheticFlows {
         return SyntheticFlow("appRestartWithANewerSummarySkipsTheBaseline", b.steps) { all ->
             val restart = at(all, T0 + 800).single()
             check(openIds(restart) == listOf("period-1")) { "the stale period was not loaded" }
-            check(restart["unsaved"]!!.jsonArray.isEmpty()) { "a skipped restore must not leave the state unsaved" }
+            check(restart["save"] == null) { "a skipped restore must not leave anything to save at the start" }
+            fun stateSha(record: JsonObject) = record["files"]!!.jsonObject.entries.single { it.key.endsWith("$A/account-state.json") }.value.jsonObject["sha256"]
+            check(stateSha(restart) == stateSha(at(all, T0 + 710).single())) { "the restart rewrote the state file although the summary is newer than the baseline" }
+        }
+    }
+
+    fun twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds(kr: String = A, jp: String = J): SyntheticFlow {
+        val b = Builder()
+        b.start(T0)
+        b.resp(T0 + 10, "login/top", login(kr))
+        b.resp(T0 + 20, "login/top", login(jp), server = "JP")
+        b.resp(T0 + 60, "gacha/draw", gacha(kr, 4800, 5010))
+        b.resp(T0 + 120, "gacha/draw", gacha(jp, 4700, 5020), server = "JP")
+        b.op(T0 + 200, "tick")
+        b.op(T0 + 300, "appStart")
+        b.op(T0 + 301, "captureOn")
+        b.op(T0 + 400, "scriptStart", "battle" to "true", "server" to "KR")
+        b.op(T0 + 500, "captureOff")
+        return SyntheticFlow("twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds", b.steps) { all ->
+            val restart = at(all, T0 + 300).single()
+            check(openIds(restart).sorted() == listOf("period-1", "period-2")) { "both periods should survive the restart: ${restart["outsideOpen"]}" }
+            check(closedIds(at(all, T0 + 400).single()) == listOf("period-1")) { "the KR script did not close the KR period alone" }
+            check(closedIds(at(all, T0 + 500).single()) == listOf("period-2")) { "capture off did not close the JP period" }
         }
     }
 
@@ -409,6 +431,7 @@ internal object SyntheticFlows {
         ::appRestartRestoresTheBaseline,
         ::appRestartWithANewerSummarySkipsTheBaseline,
         ::lifecycleCallsRenameFlushAndDeletes,
+        { twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds() },
     )
 
 }

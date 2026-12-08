@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -40,6 +42,49 @@ class CaptureReplayGoldenTest {
         return text to records
     }
 
+    private fun committedNames(): Set<String> {
+        val folder = File(assertNotNull(javaClass.getResource("/capture-c2")).toURI())
+        return folder.list().orEmpty().filter { it.endsWith(".golden.jsonl") }.map { it.removeSuffix(".golden.jsonl") }.toSet() +
+            folder.list().orEmpty().filterNot { it.endsWith(".golden.jsonl") }.map { "unexpected file $it" }
+    }
+
+    private fun canonical(element: JsonElement): JsonElement = when (element) {
+        is JsonObject -> JsonObject(element.entries.filter { it.key != "sha256" }.sortedBy { it.key }.associate { it.key to canonical(it.value) })
+        is JsonArray -> JsonArray(element.map(::canonical).sortedBy { it.toString() })
+        else -> element
+    }
+
+    private fun firstDifference(a: JsonElement, b: JsonElement, path: String): String? {
+        if (a == b) return null
+        if (a is JsonObject && b is JsonObject) {
+            for (key in a.keys + b.keys) {
+                val x = a[key]
+                val y = b[key]
+                if (x == null || y == null) return "$path/$key only on one side"
+                firstDifference(x, y, "$path/$key")?.let { return it }
+            }
+        }
+        if (a is JsonArray && b is JsonArray && a.size == b.size) {
+            for (i in a.indices) firstDifference(a[i], b[i], "$path[$i]")?.let { return it }
+        }
+        val x = a.toString()
+        val y = b.toString()
+        val at = x.zip(y).indexOfFirst { it.first != it.second }.let { if (it < 0) minOf(x.length, y.length) else it }
+        return "$path at $at: ${x.drop(maxOf(0, at - 80)).take(200)} vs ${y.drop(maxOf(0, at - 80)).take(200)}"
+    }
+
+    @Test fun theGoldenDoesNotDependOnTheOrderTheFileSystemListsTheAccountFolders() {
+        val normal = SyntheticFlows.twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds()
+        val swapped = SyntheticFlows.twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds(kr = "80001", jp = "70001")
+        val first = runSynthetic(normal, "order-a").first
+        val second = runSynthetic(swapped, "order-b").first
+            .replace("80001", "@first@").replace("70001", "80001").replace("@first@", "70001")
+        val a = first.lines().filter { it.isNotBlank() }.map { canonical(Json.parseToJsonElement(it)) }
+        val b = second.lines().filter { it.isNotBlank() }.map { canonical(Json.parseToJsonElement(it)) }
+        assertEquals(a.size, b.size)
+        a.indices.forEach { assertEquals(null, firstDifference(a[it], b[it], "line $it"), "line $it") }
+    }
+
     private fun committed(name: String): String? =
         javaClass.getResourceAsStream("/capture-c2/$name.golden.jsonl")?.use { String(it.readBytes(), Charsets.UTF_8).replace("\r\n", "\n") }
 
@@ -65,6 +110,7 @@ class CaptureReplayGoldenTest {
     @Test fun committedSyntheticGoldensMatchWhatTheHarnessProducesNow() {
         val names = SyntheticFlows.all.map { it().name }
         assertEquals(names.size, names.toSet().size)
+        assertEquals(names.toSet(), committedNames(), "the golden files and the flow names differ")
         for (build in SyntheticFlows.all) {
             val flow = build()
             val expected = assertNotNull(committed(flow.name), "no committed golden for ${flow.name}; run with FGA_C2_GOLDEN_OUT")

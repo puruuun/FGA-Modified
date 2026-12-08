@@ -246,6 +246,40 @@ class CaptureC2QuirksTest {
         assertEquals(10L, BattleGains.parse(oldRow, prior, 1)!!.masterExp)
     }
 
+    @Test fun anEmptyUserGameTableMakesTheSummaryAndTheDeltaIgnoreTblUserGameButBattleGainsFallsBackToIt() {
+        val before = assertNotNull(reduce(start(), "replaced",
+            """{"userGame":[],"tblUserGame":[{"userId":"7","name":"T","lv":50,"qp":5,"exp":100,"friendPoint":50}]}"""))
+        val after = assertNotNull(reduce(before, "updated",
+            """{"tblUserGame":[{"userId":"7","name":"T","lv":50,"qp":9,"exp":160,"friendPoint":80}]}"""))
+        val summary = AccountSummary.from(before, 0)
+        assertEquals("", summary.masterName)
+        assertEquals(0L, summary.level)
+        assertEquals(0L, summary.qp)
+        val delta = AccountDelta.between(before, after)
+        assertEquals(0L, delta.qp)
+        assertEquals(30L, delta.friendPoint)
+        val result = obj("""{"response":[{"success":{}}],"cache":{"updated":{"tblUserGame":[{"userId":"7","exp":160}]}}}""")
+        assertEquals(60L, BattleGains.parse(result, before, 1)!!.masterExp)
+    }
+
+    private fun battleGainsBondSkips(support: String): Boolean {
+        val body = obj("""{"response":[{"success":{"myDeck":{"svts":[{"id":1,"userSvtId":1,"svtId":100},
+            {"id":2,"userSvtId":2,"svtId":200$support}]},
+            "oldUserSvtCollection":[{"svtId":100,"friendship":10,"friendshipRank":5},{"svtId":200,"friendship":10,"friendshipRank":5}]}}],
+            "cache":{"updated":{"userSvtCollection":[{"svtId":100,"friendship":20,"friendshipRank":5},{"svtId":200,"friendship":20,"friendshipRank":5}]}}}""")
+        return 200L !in assertNotNull(BattleGains.parse(body, null, 1)).bond.keys
+    }
+
+    @Test fun battleGainsTreatsTheFollowerFlagTheTypeAndTheNpcIdAsSupportLikeCapturedBattle() {
+        val seen = linkedMapOf<String, Boolean>()
+        for (extra in listOf(
+            ",\"isFollowerSvt\":true", ",\"isFollowerSvt\":false", ",\"isFollowerSvt\":\"true\"", ",\"isFollowerSvt\":\"True\"",
+            ",\"isFollowerSvt\":1", ",\"isFollowerSvt\":\"1\"", ",\"isFollowerSvt\":null", ",\"followerType\":1", ",\"followerType\":0",
+            ",\"npcFollowerSvtId\":5", ",\"npcFollowerSvtId\":0", "",
+        )) seen[extra] = battleGainsBondSkips(extra)
+        assertEquals(EXPECTED_BATTLE_GAINS_SUPPORT, seen.entries.joinToString("; ") { "${it.key}=${it.value}" })
+    }
+
     @Test fun replacingAnExistingTableKeepsItsPositionAndANewTableGoesLast() {
         val previous = start()
         val next = assertNotNull(reduce(previous, "replaced", """{"userGame":[{"userId":"7","name":"N"}],"userNew":[]}"""))
@@ -287,6 +321,7 @@ class CaptureC2QuirksTest {
 
     private companion object {
         const val EXPECTED_FORMS = "\"+5\"=null; +5=null; \"-5\"=-5; -5=-5; \"٥\"=null; \"5.0\"=null; 5.0=null; \" 5\"=5; \"0x5\"=null; \"1e1\"=10; 1e1=10; \"5a\"=null; true=null; null=null"
+        const val EXPECTED_BATTLE_GAINS_SUPPORT = ",\"isFollowerSvt\":true=true; ,\"isFollowerSvt\":false=false; ,\"isFollowerSvt\":\"true\"=true; ,\"isFollowerSvt\":\"True\"=true; ,\"isFollowerSvt\":1=false; ,\"isFollowerSvt\":\"1\"=false; ,\"isFollowerSvt\":null=false; ,\"followerType\":1=true; ,\"followerType\":0=false; ,\"npcFollowerSvtId\":5=true; ,\"npcFollowerSvtId\":0=false; =false"
         const val EXPECTED_FLAGS = "true=true; false=false; \"true\"=true; \"false\"=false; \"True\"=true; \"TRUE\"=true; 1=false; \"1\"=false; null=false; \"\"=false"
     }
 }

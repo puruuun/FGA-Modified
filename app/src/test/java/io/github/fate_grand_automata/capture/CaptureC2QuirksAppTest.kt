@@ -76,7 +76,7 @@ class CaptureC2QuirksAppTest {
         assertEquals(110_000L, session.openEntries.value.single().startedAt)
     }
 
-    @Test fun theTrackerClockAndPeriodIdDriveTheRunAndTheOutsidePeriod() {
+    @Test fun theTrackerClockAndPeriodIdDriveTheRunTheOutsidePeriodTheDropRecordAndTheSummaryDefault() {
         KotlinParserFixture.use {
             CaptureTracker.discardRun()
             CaptureTracker.setRunning(false)
@@ -84,11 +84,25 @@ class CaptureC2QuirksAppTest {
             CaptureTracker.clockSeconds = { 4_000L }
             CaptureTracker.periodId = { "tracker-period" }
             CaptureTracker.setRunning(true)
-            CaptureTracker.onGameResponse("$kr/login/top", login("9").toString().toByteArray(), null)
+            val loginBody = body("""{"response":[{"nid":"login","resCode":"00","success":{}}],
+                "cache":{"replaced":{"userGame":[{"userId":"9","name":"N","actMax":140,"actRecoverAt":7000}],
+                "userItem":[{"userId":"9","itemId":100,"num":10}],
+                "userSvtCollection":[{"userId":"9","svtId":2,"friendship":1}]},"serverTime":1000}}""")
+            CaptureTracker.onGameResponse("$kr/login/top", loginBody.toString().toByteArray(), null)
+            CaptureTracker.startRun("KR")
+            CaptureTracker.onGameResponse("$kr/battle/result", result.toString().toByteArray(), null)
             CaptureTracker.onGameResponse("$kr/item/use", item("9", 3).toString().toByteArray(), null)
-            val open = CaptureTracker.openOutsideEntries.value.single()
-            assertEquals("tracker-period", open.id)
-            assertEquals(4_000_000L, open.startedAt)
+            val open = CaptureTracker.openOutsideEntries.value
+            assertTrue(open.isEmpty())
+            assertEquals(130L, assertNotNull(CaptureTracker.summary()).ap)
+            CaptureTracker.recordDroppedResponse("battle/result", 5, CaptureDropReason.TooLarge)
+            assertEquals(4_000L, CaptureTracker.droppedEntries.value.single().time)
+            CaptureTracker.endRunCollection()
+            assertEquals(listOf(4_000L), assertNotNull(CaptureTracker.finishRun()).battles.map { it.time })
+            CaptureTracker.onGameResponse("$kr/item/use", item("9", 2).toString().toByteArray(), null)
+            val period = CaptureTracker.openOutsideEntries.value.single()
+            assertEquals("tracker-period", period.id)
+            assertEquals(4_000_000L, period.startedAt)
             CaptureTracker.setRunning(false)
             CaptureTracker.delete()
         }
