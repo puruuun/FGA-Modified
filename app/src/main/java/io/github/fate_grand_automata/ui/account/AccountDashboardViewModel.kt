@@ -95,6 +95,7 @@ class AccountDashboardViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) { CaptureTracker.init(appContext) }
     }
 
+    // #258
     internal fun account(userId: String): StateFlow<DashboardVersion> = versions.getOrPut(userId) {
         val projection = DashboardProjectionCache()
         var lastRevision: Long? = null
@@ -137,6 +138,7 @@ class AccountDashboardViewModel @Inject constructor(
         .mapNotNull { accounts -> accounts.find { it.id == userId } }
         .map { RecordsKey(it.revision, it.server) }
 
+    // #730
     internal fun questRecords(userId: String): Flow<QuestRecordsState> =
         questLoader.load(userId, recordKeys(userId), questRetries)
             .catch { emit(QuestRecordsState(records = emptyList(), names = RecordNameStatus.Missing)) }
