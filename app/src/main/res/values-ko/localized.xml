@@ -1649,8 +1649,9 @@
     <string name="support_list_filter_stage_1">"1단계"</string>
     <string name="support_list_filter_stage_2">"2단계"</string>
     <string name="support_list_filter_stage_3">"3단계"</string>
-    <string name="support_list_filter_stage_final">"최종"</string>
     <string name="support_list_filter_costume">"영의 %1$d"</string>
+    <string name="support_list_filter_costume_paladin">"팔라딘"</string>
+    <string name="support_list_filter_costume_summer_swimsuit_03">"한여름의 수영복 Ver.03"</string>
     <string name="support_list_filter_import">"전투 설정에서 조건 가져오기"</string>
     <string name="support_list_filter_imported">"%1$s의 조건을 가져왔습니다"</string>
     <string name="support_list_filter_no_configs">"전투 설정이 아직 없습니다."</string>

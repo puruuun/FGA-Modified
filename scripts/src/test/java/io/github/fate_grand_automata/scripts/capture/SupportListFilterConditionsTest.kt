@@ -76,25 +76,130 @@ class SupportListFilterConditionsTest {
     }
 
     @Test fun displayedAscensionIsPerServant() {
-        val c = SupportListCriteria(setOf(100, 200), displayedAscensions = mapOf(100L to setOf(0, 12)))
+        val c = SupportListCriteria(setOf(100, 200), displayedAscensions = mapOf(100L to setOf(1, 12)))
         val text = body(
-            follower("stage1", Svt(100, disp = 0)),
+            follower("stage1", Svt(100, disp = 1)),
             follower("costume2", Svt(100, disp = 12)),
-            follower("final", Svt(100, disp = 3)),
+            follower("stage3", Svt(100, disp = 3)),
             follower("otherServantAnyLook", Svt(200, disp = 3)),
         )
         assertEquals(listOf("stage1", "costume2", "otherServantAnyLook"), kept(text, c))
     }
 
     @Test fun displayedAscensionTokensMapInOnePlace() {
-        assertEquals(listOf(0, 1, 2, 3), DisplayedAscension.STAGES.map { DisplayedAscension.dispLimitCount(it) })
-        assertEquals(11, DisplayedAscension.dispLimitCount("c1"))
-        assertEquals(16, DisplayedAscension.dispLimitCount("c6"))
-        assertNull(DisplayedAscension.dispLimitCount("s5"))
-        assertNull(DisplayedAscension.dispLimitCount("c0"))
-        assertNull(DisplayedAscension.dispLimitCount("x1"))
+        assertEquals(listOf(1, 2, 3), DisplayedAscension.STAGES.map { DisplayedAscension.battleLook(it) })
+        assertEquals(3, DisplayedAscension.battleLook("s4"))
+        assertEquals(11, DisplayedAscension.battleLook("c1"))
+        assertEquals(16, DisplayedAscension.battleLook("c6"))
+        assertEquals(17, DisplayedAscension.battleLook("c7"))
+        assertEquals(20, DisplayedAscension.battleLook("c10"))
+        assertNull(DisplayedAscension.battleLook("c11"))
+        assertNull(DisplayedAscension.battleLook("s5"))
+        assertNull(DisplayedAscension.battleLook("s0"))
+        assertNull(DisplayedAscension.battleLook("c0"))
+        assertNull(DisplayedAscension.battleLook("x1"))
         assertEquals("c2" to "No.1 a|b", DisplayedAscension.parse(DisplayedAscension.entry("c2", "No.1 a|b")))
+        assertEquals("s4" to "Arcueid", DisplayedAscension.parse("s4|Arcueid"))
         assertNull(DisplayedAscension.parse("q|x"))
+    }
+
+    @Test fun costumeChipsAreOneToFiveForEveryoneAndMashAlsoGetsTwoNamedLooks() {
+        val generic = DisplayedAscension.STAGES + listOf("c1", "c2", "c3", "c4", "c5")
+        assertEquals(generic, DisplayedAscension.tokensFor(100100))
+        assertEquals(generic, DisplayedAscension.tokensFor(null))
+        assertEquals(generic + listOf("c7", "c10"), DisplayedAscension.tokensFor(800100))
+    }
+
+    @Test fun mashLooksKeepOnlyTheirOwnValue() {
+        val paladin = SupportListCriteria(setOf(800100), displayedAscensions = mapOf(800100L to setOf(DisplayedAscension.battleLook("c7")!!)))
+        val swimsuit = SupportListCriteria(setOf(800100), displayedAscensions = mapOf(800100L to setOf(DisplayedAscension.battleLook("c10")!!)))
+        val text = body(
+            follower("p", Svt(800100, disp = 17)),
+            follower("s", Svt(800100, disp = 20)),
+            follower("c", Svt(800100, disp = 12)),
+        )
+        assertEquals(listOf("p"), kept(text, paladin))
+        assertEquals(listOf("s"), kept(text, swimsuit))
+    }
+
+    private fun stageKept(chip: Int, disp: Int, limit: Int = 4): Boolean {
+        val c = SupportListCriteria(setOf(100), displayedAscensions = mapOf(100L to setOf(chip)))
+        return kept(body(follower("a", Svt(100, disp = disp, limit = limit)), follower("z", Svt(100, disp = chip, limit = 4))), c)?.contains("a") ?: true
+    }
+
+    @Test fun eachBattleStageValueMatchesOnlyItsOwnChip() {
+        for (value in 1..3) {
+            for (chip in 1..3) {
+                assertEquals(value == chip, stageKept(chip, value), "value $value chip $chip")
+            }
+        }
+    }
+
+    @Test fun neverSetBattleCharacterFollowsTheSlotAscension() {
+        val expected = mapOf(0 to 1, 1 to 2, 2 to 2, 3 to 3, 4 to 3)
+        for ((limit, stage) in expected) {
+            for (chip in 1..3) {
+                assertEquals(stage == chip, stageKept(chip, disp = 0, limit = limit), "limit $limit chip $chip")
+            }
+        }
+    }
+
+    @Test fun neverSetBattleCharacterWithoutALimitCountIsUnknown() {
+        val c = SupportListCriteria(setOf(100), displayedAscensions = mapOf(100L to setOf(3)))
+        val noLimit = slot(Svt(100, disp = 0), 1, 1).replace(""""limitCount":4,"lv":90""", """"lv":90""")
+        val text = """{"response":[],"cache":{"updated":{"userFollower":[{"followerInfo":[{"type":1,"userId":"a","userSvtLeaderHash":[$noLimit],"eventUserSvtLeaderHash":[],"userSvtGrandHash":[]}]}]},"serverTime":1}}"""
+        assertNull(SupportListFilter.apply(text.toByteArray(), null, c))
+        val missingDisp = noLimit.replace(""""dispLimitCount":0,""", "")
+        val text2 = text.replace(noLimit, missingDisp)
+        assertNull(SupportListFilter.apply(text2.toByteArray(), null, c))
+    }
+
+    @Test fun battleValueFourIsStageThree() {
+        assertTrue(stageKept(3, disp = 4))
+        assertEquals(false, stageKept(2, disp = 4))
+    }
+
+    @Test fun costumeValuesStayAndOtherValuesMatchNoChip() {
+        val c = SupportListCriteria(setOf(100), displayedAscensions = mapOf(100L to setOf(1, 2, 3, 11, 16)))
+        val text = body(
+            follower("c1", Svt(100, disp = 11)),
+            follower("c6", Svt(100, disp = 16)),
+            follower("c2", Svt(100, disp = 12)),
+            follower("seven", Svt(100, disp = 7)),
+            follower("ten", Svt(100, disp = 10)),
+            follower("negative", Svt(100, disp = -1)),
+            follower("stage2", Svt(100, disp = 2)),
+        )
+        assertEquals(listOf("c1", "c6", "stage2"), kept(text, c))
+    }
+
+    private fun neverSetKept(chip: Int, limit: Int, others: Int): Boolean {
+        val c = SupportListCriteria(setOf(100), displayedAscensions = mapOf(100L to setOf(chip)))
+        val skewed = follower("a", Svt(100, disp = 0, limit = limit)).replace(
+            """"dispLimitCount":0,"imageLimitCount":0,""",
+            """"dispLimitCount":0,"imageLimitCount":$others,"commandCardLimitCount":$others,"iconLimitCount":$others,"portraitLimitCount":$others,""",
+        )
+        assertTrue(skewed.contains(""""iconLimitCount":$others"""))
+        return kept(body(skewed, follower("z", Svt(100, disp = chip, limit = 4))), c)?.contains("a") ?: true
+    }
+
+    @Test fun neverSetBattleCharacterIgnoresTheOtherDisplayFields() {
+        for (others in listOf(1, 2, 3, 12)) {
+            for (chip in listOf(1, 2, 3, 12)) {
+                assertEquals(chip == 3, neverSetKept(chip, limit = 4, others = others), "limit 4 others $others chip $chip")
+                assertEquals(chip == 1, neverSetKept(chip, limit = 0, others = others), "limit 0 others $others chip $chip")
+            }
+        }
+    }
+
+    @Test fun onlyTheBattleCharacterValueDecidesTheLook() {
+        val c = SupportListCriteria(setOf(100), displayedAscensions = mapOf(100L to setOf(2)))
+        val other = """"imageLimitCount":3,"commandCardLimitCount":3,"iconLimitCount":3,"portraitLimitCount":3"""
+        val plain = slot(Svt(100, disp = 2), 1, 1)
+        val skewed = plain.replace(""""imageLimitCount":2,""", """"imageLimitCount":3,"commandCardLimitCount":3,"iconLimitCount":3,"portraitLimitCount":3,""")
+        assertTrue(skewed.contains(other))
+        val text = """{"response":[],"cache":{"updated":{"userFollower":[{"followerInfo":[{"type":1,"userId":"a","userSvtLeaderHash":[$skewed],"eventUserSvtLeaderHash":[],"userSvtGrandHash":[]},{"type":1,"userId":"b","userSvtLeaderHash":[${slot(Svt(100, disp = 3), 1, 1).replace(""""imageLimitCount":3,""", """"imageLimitCount":2,"commandCardLimitCount":2,"iconLimitCount":2,"portraitLimitCount":2,""")}],"eventUserSvtLeaderHash":[],"userSvtGrandHash":[]}]}]},"serverTime":1}}"""
+        assertEquals(listOf("a"), kept(text, c))
     }
 
     @Test fun eachSkillAtTen() {
@@ -239,6 +344,84 @@ class SupportListFilterConditionsTest {
         val text = body(follower("a", Svt(100)), follower("b", Svt(200))).replaceFirst(""""skillLv2":10""", """"skillLv2":"10"""")
         assertNull(kept(text, SupportListCriteria(setOf(100), skillsMax = listOf(false, true, false))))
         assertEquals(listOf("a"), kept(text, SupportListCriteria(setOf(100))))
+    }
+
+    private fun randomKept(chips: Set<Int>, targets: String?, disp: Int? = 3, svtId: Long = 100): Boolean? {
+        val c = SupportListCriteria(setOf(100), displayedAscensions = mapOf(svtId to chips))
+        val own = """"script":{},"userId":555,"supportDeckId":1,"classId":1,"""
+        fun withKey(f: String) = f.replace(""""script":{},""", """"script":{},"randomLimitCountTargets":[],""")
+        var a = withKey(follower("a", Svt(100, disp = disp ?: 3)))
+        if (disp == null) a = a.replace(""""dispLimitCount":3,""", "")
+        a = a.replace(""""script":{},"randomLimitCountTargets":[],"userId":555,"supportDeckId":1,"classId":1,""", when (targets) {
+            null -> own
+            else -> """"script":{},"randomLimitCountTargets":$targets,"userId":555,"supportDeckId":1,"classId":1,"""
+        })
+        val z = withKey(follower("z", Svt(100, disp = chips.first())))
+        val dropped = withKey(follower("d", Svt(300)))
+        val result = kept(body(a, z, dropped), c) ?: return null
+        return result.contains("a")
+    }
+
+    @Test fun randomTargetsPassOnlyWhenEveryLookIsChosen() {
+        assertEquals(true, randomKept(setOf(3), "[3]"))
+        assertEquals(true, randomKept(setOf(3), "[3,4]"))
+        assertEquals(false, randomKept(setOf(3), "[2,3]"))
+        assertEquals(false, randomKept(setOf(3), "[1,2,3,4]"))
+        assertEquals(true, randomKept(setOf(2, 3), "[2,3]"))
+    }
+
+    @Test fun randomTargetsReplaceDispLimitCount() {
+        assertEquals(false, randomKept(setOf(3), "[2]", disp = 3))
+        assertEquals(true, randomKept(setOf(3), "[3]", disp = 2))
+    }
+
+    @Test fun randomTargetsMapCostumes() {
+        assertEquals(true, randomKept(setOf(11), "[11]"))
+        assertEquals(false, randomKept(setOf(11), "[11,3]"))
+        assertEquals(true, randomKept(setOf(11, 3), "[11,3]"))
+    }
+
+    @Test fun randomTargetsOutsideTheKnownLooksDrop() {
+        val all = setOf(1, 2, 3, 11, 12, 13, 14, 15)
+        assertEquals(false, randomKept(all, "[0]"))
+        assertEquals(false, randomKept(all, "[7]"))
+    }
+
+    @Test fun emptyOrNullTargetsFallBackToDispLimitCount() {
+        for (targets in listOf("[]", "null", null)) {
+            assertEquals(true, randomKept(setOf(3), targets, disp = 3), "$targets")
+            assertEquals(false, randomKept(setOf(3), targets, disp = 2), "$targets")
+        }
+    }
+
+    @Test fun unreadableTargetsAreUnknown() {
+        assertNull(randomKept(setOf(3), "\"x\""))
+        assertNull(randomKept(setOf(3), "[\"a\"]"))
+    }
+
+    @Test fun stringTargetsAreUnknown() {
+        assertNull(randomKept(setOf(3), "[\"3\"]"))
+    }
+
+    @Test fun targetsBeyondTheIntRangeNeverWrapIntoAChosenLook() {
+        assertEquals(false, randomKept(setOf(3), "[4294967299]"))
+    }
+
+    @Test fun randomTargetsOutsideTheKnownLooksHaveNoLook() {
+        for (target in listOf(-1L, 0L, 5L, 7L, 10L)) assertNull(DisplayedAscension.randomTargetLook(target), "$target")
+        assertEquals(3L, DisplayedAscension.randomTargetLook(4L))
+        assertEquals(11L, DisplayedAscension.randomTargetLook(11L))
+    }
+
+    @Test fun targetsWithoutDispLimitCountAreJudgedByTheTargets() {
+        assertEquals(true, randomKept(setOf(3), "[3]", disp = null))
+        assertEquals(false, randomKept(setOf(3), "[2]", disp = null))
+    }
+
+    @Test fun servantWithoutADisplayedAscensionConditionIgnoresTargets() {
+        for (targets in listOf("[2]", "[7]", "\"x\"", "[\"a\"]")) {
+            assertEquals(true, randomKept(setOf(3), targets, svtId = 999), targets)
+        }
     }
 
     @Test fun criteriaWithNothingSetAreUnchanged() {

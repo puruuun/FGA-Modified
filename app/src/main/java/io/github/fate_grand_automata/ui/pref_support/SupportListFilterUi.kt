@@ -41,20 +41,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
-/**
- * The support list filter part of a support conditions screen (#685, #695): a battle config's screen and a profile's
- * screen show the same items. [summary] says what the "Filtered" labels mean; [extra] goes under it.
- */
+// #685, #695
 class SupportListFilterUi(
     val summary: Int,
-    /** What the notices read; a test passes a fixed value instead of building from the files on disk. */
     val build: (@Composable (SupportPrefsCore) -> SupportFilterBuild?)? = null,
     val extra: @Composable () -> Unit = {},
-    /** False for a profile: it belongs to no script, so the script-only items are hidden. */
     val script: Boolean = true,
 )
 
-/** The build of [config]'s settings, rebuilt whenever one of them changes. Null until the first build is done. */
 @Composable
 internal fun rememberSupportFilterBuild(config: SupportPrefsCore): SupportFilterBuild? {
     val context = LocalContext.current.applicationContext
@@ -75,7 +69,7 @@ internal fun rememberCaptureAvailable(prefs: PrefsCore): Boolean {
     return captureFeaturesAvailable(enabled, android.os.Build.VERSION.SDK_INT)
 }
 
-/** What the labels mean and, when these conditions would not run as the active filter, why. No switch: see #695. */
+// #695
 @Composable
 internal fun SupportListFilterHeader(config: SupportPrefsCore, ui: SupportListFilterUi, captureAvailable: Boolean) {
     val build = ui.build?.invoke(config) ?: rememberSupportFilterBuild(config)
@@ -101,7 +95,6 @@ internal fun SupportListFilterHeader(config: SupportPrefsCore, ui: SupportListFi
     }
 }
 
-/** Why a filter that is switched on does not run, or null when nothing stops it. */
 @Composable
 internal fun supportFilterStopReason(build: SupportFilterBuild?): String? = when (build) {
     is SupportFilterBuild.Unmapped -> stringResource(R.string.support_list_filter_unmapped, (build.servants + build.ces).joinToString())
@@ -110,7 +103,6 @@ internal fun supportFilterStopReason(build: SupportFilterBuild?): String? = when
     else -> null
 }
 
-/** Under a condition: whether the filter applies it, or only the script's screen reading does. */
 @Composable
 internal fun FilterScopeLabel(applied: Boolean) {
     Text(
@@ -127,16 +119,20 @@ internal fun ascensionLabel(token: String): String = when (token) {
     "s1" -> stringResource(R.string.support_list_filter_stage_1)
     "s2" -> stringResource(R.string.support_list_filter_stage_2)
     "s3" -> stringResource(R.string.support_list_filter_stage_3)
-    "s4" -> stringResource(R.string.support_list_filter_stage_final)
+    "c7" -> stringResource(R.string.support_list_filter_costume_paladin)
+    "c10" -> stringResource(R.string.support_list_filter_costume_summer_swimsuit_03)
     else -> stringResource(R.string.support_list_filter_costume, token.drop(1).toIntOrNull() ?: 0)
 }
 
-/** "재림 모습": per chosen servant, the looks the filter lets through. */
 @Composable
 internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames: Map<String, String>) {
     val servants by config.preferredServants.remember()
     var stored by config.displayedAscensions.remember()
     var open by remember { mutableStateOf(false) }
+    val context = LocalContext.current.applicationContext
+    val lookup by produceState<SupportIdLookup?>(null, open) {
+        value = if (open) withContext(Dispatchers.IO) { runCatching { SupportIdLookup.load(context) }.getOrNull() } else null
+    }
     val set = stored.mapNotNull(DisplayedAscension::parse).filter { it.second in servants }
     val count = set.map { it.second }.distinct().size
     Preference(
@@ -162,12 +158,23 @@ internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames
                 for (servant in servants.sorted()) {
                     Text(servantNames[servant] ?: servant, style = MaterialTheme.typography.titleSmall)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (token in DisplayedAscension.STAGES + DisplayedAscension.COSTUMES) {
+                        val shown = DisplayedAscension.tokensFor(lookup?.servantId(servant))
+                        val extra = stored.mapNotNull(DisplayedAscension::parse)
+                            .filter { it.second == servant }
+                            .map { DisplayedAscension.canonical(it.first) }
+                            .filter { it !in shown }
+                            .distinct()
+                            .sortedBy(DisplayedAscension.ORDER::indexOf)
+                        for (token in shown + extra) {
                             val entry = DisplayedAscension.entry(token, servant)
-                            val selected = entry in stored
+                            val legacy = DisplayedAscension.entry(DisplayedAscension.LEGACY_FINAL, servant)
+                            val folded = token == "s3"
+                            val selected = entry in stored || (folded && legacy in stored)
                             FilterChip(
                                 selected = selected,
-                                onClick = { stored = if (selected) stored - entry else stored + entry },
+                                onClick = {
+                                    stored = if (!selected) stored + entry else if (folded) stored - entry - legacy else stored - entry
+                                },
                                 label = { Text(ascensionLabel(token)) },
                                 modifier = Modifier.testTag("$DisplayedAscensionChipTag$token:$servant"),
                             )

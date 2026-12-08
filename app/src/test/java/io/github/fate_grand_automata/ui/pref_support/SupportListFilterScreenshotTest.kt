@@ -76,7 +76,7 @@ class SupportListFilterScreenshotTest(private val dark: Boolean) {
 
     private fun SupportPrefsCore.longConditions() = apply {
         preferredServants.set(setOf("Arcueid", "Merlin", "Skadi", "Altria Caster", "No.351 Somebody with a long name"))
-        displayedAscensions.set(setOf("s4|Arcueid", "c1|Arcueid", "s1|Merlin", "s2|Merlin", "s3|Merlin", "c2|Skadi"))
+        displayedAscensions.set(setOf("s3|Arcueid", "c1|Arcueid", "s1|Merlin", "s2|Merlin", "s3|Merlin", "c2|Skadi"))
         preferredCEs.set(setOf("Black Grail.png", "Kaleidoscope.png", "No.48 Some event CE.png"))
         mlb.set(true)
         maxAscended.set(true)

@@ -38,26 +38,51 @@ data class SupportListCriteria(
 }
 
 object DisplayedAscension { // #685
-    val STAGES = listOf("s1", "s2", "s3", "s4")
-    const val MAX_COSTUMES = 6
-    val COSTUMES = (1..MAX_COSTUMES).map { "c$it" }
+    val STAGES = listOf("s1", "s2", "s3")
+    const val LEGACY_FINAL = "s4"
+    const val MAX_COSTUMES = 10
+    const val MASH_ID = 800100L
+    val COSTUMES = (1..5).map { "c$it" }
+    val MASH_LOOKS = listOf("c7", "c10")
+    val ORDER = STAGES + (1..MAX_COSTUMES).map { "c$it" }
+
+    fun tokensFor(servantId: Long?) = STAGES + COSTUMES + if (servantId == MASH_ID) MASH_LOOKS else emptyList()
 
     private val TOKEN = Regex("([sc])([1-9][0-9]?)")
 
-    fun dispLimitCount(token: String): Int? {
+    fun battleLook(token: String): Int? {
         val (kind, number) = TOKEN.matchEntire(token)?.destructured ?: return null
         val n = number.toInt()
         return when (kind) {
-            "s" -> if (n in 1..4) n - 1 else null
+            "s" -> if (n in 1..3) n else if (token == LEGACY_FINAL) 3 else null
             else -> if (n in 1..MAX_COSTUMES) 10 + n else null
         }
     }
+
+    fun shownLook(dispLimitCount: Long, limitCount: Long?): Long? = when (dispLimitCount) {
+        0L -> when (limitCount) {
+            0L -> 1L
+            1L, 2L -> 2L
+            3L, 4L -> 3L
+            else -> null
+        }
+        4L -> 3L
+        else -> dispLimitCount
+    }
+
+    fun randomTargetLook(target: Long): Long? = when (target) {
+        1L, 2L, 3L -> target
+        4L -> 3L
+        else -> if (target >= 11L) target else null
+    }
+
+    fun canonical(token: String) = if (token == LEGACY_FINAL) "s3" else token
 
     fun entry(token: String, servant: String) = "$token|$servant"
 
     fun parse(entry: String): Pair<String, String>? {
         val token = entry.substringBefore('|', "")
-        if (dispLimitCount(token) == null) return null
+        if (battleLook(token) == null) return null
         return token to entry.substring(token.length + 1)
     }
 }
@@ -366,8 +391,19 @@ object SupportListFilter {
         }
         if (criteria.maxAscended && (row.long("limitCount") ?: return null) != 4L) return false
         criteria.displayedAscensions[svtId]?.let { accepted ->
-            val shown = row.long("dispLimitCount") ?: return null
-            if (shown !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() || shown.toInt() !in accepted) return false
+            val targets = when (val raw = row["randomLimitCountTargets"]) {
+                null, is JsonNull -> null
+                is JsonArray -> raw.takeIf { it.isNotEmpty() }?.map { integer(it) ?: return null }
+                else -> return null
+            }
+            if (targets != null) {
+                val looks = targets.map { DisplayedAscension.randomTargetLook(it) }
+                if (looks.any { it == null || it !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() || it.toInt() !in accepted }) return false
+            } else {
+                val disp = row.long("dispLimitCount") ?: return null
+                val shown = DisplayedAscension.shownLook(disp, row.long("limitCount")) ?: return null
+                if (shown !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() || shown.toInt() !in accepted) return false
+            }
         }
         criteria.skillsMax.forEachIndexed { index, required ->
             if (required && (row.long("skillLv${index + 1}") ?: return null) != 10L) return false

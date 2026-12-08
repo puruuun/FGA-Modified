@@ -46,7 +46,7 @@ Only servant slots that meet **all** set conditions stay.
 | Condition | How the filter judges it |
 |---|---|
 | Preferred servants | One of the chosen servants. Empty: any servant |
-| Displayed ascension | One of the looks chosen for that servant (stage 1, 2, 3, final, costume N). None chosen: any look |
+| Displayed ascension | One of the looks chosen for that servant (stage 1, 2, 3, costume 1 to 5, and for Mash only also Paladin and Summer Swimsuit Ver.03). The stages are the in-game battle character stages; card art, icon and command card settings do not count, and a servant whose battle character was never set counts as the stage of its current ascension. None chosen: any look. A support whose owner set random display passes only when every look it can show is one you chose |
 | Final ascension | The servant is fully ascended |
 | Max skill levels | The chosen skills are level 10 |
 | Append skills | The chosen appends are level 10 |
@@ -95,7 +95,6 @@ With the toggle on, the filter still does not run in these cases, and the panel 
 - Nothing the game sends to the server is changed, and no request is added.
 - Only the support list response changes. Matching servant slots and everything else stay as received.
 - With log collection off or the toggle off, the support list reaches the game as received.
-- The mapping of the displayed ascension (stage 1 to final, costumes) is still being checked on a device.
 
 ## Changes from earlier versions
 
