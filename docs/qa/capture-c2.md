@@ -52,7 +52,7 @@
 | `appStart` | `init` `:157-180` (`summariesFirst`면 `initSummaries` `:149-155`를 먼저) |
 | `captureOn`, `captureOff` | `setRunning` `:213-` (`captureOff`는 `flush` `:337`) |
 | `serviceStop` | `:275` |
-| `scriptStart` | `CaptureAutoStart.kt:35-47`: `discardRun`, `outsideScriptStart`, 전투면 `startRun`(`CaptureTracker.kt:276`) |
+| `scriptStart` | `CaptureAutoStart.kt:35-42`: `discardRun`(35), `outsideScriptStart`(37), 전투면 `startRun`(42, `CaptureTracker.kt:276`) |
 | `scriptEnd` | `endRunCollection` `:281` |
 | `finishRun` | `finishRun(entry)` `:290` |
 | `discardRun` | `:301` |
@@ -75,7 +75,7 @@
 - 앱의 해석기는 Rust 엔진(`rustParser`)입니다. 하니스는 Kotlin 해석기를 씁니다. 두 해석기의 결과는 C1이 같다고 고정했습니다(`CaptureParserReplayTest`).
 - 앱의 `guardedCapture`는 처리 실패를 세고 로그를 남깁니다. 하니스는 `dropped` 필드에 이유와 예외 이름만 남깁니다.
 - `trim`은 밖에서 부르는 호출이 아니라 `apply`와 `save` 안에서 돕니다. 하니스는 단계마다 `resident`(상태가 메모리에 있는 계정)를 기록해 `trim`의 결과를 고정합니다.
-- `scriptStart`는 프록시 시작, 인증서, 동의 검사(`CaptureAutoStart.kt:44-` 이후)를 모릅니다. `startRun` 인자(기본 켜짐)로 "준비가 되어 주회를 시작하는 길"과 "아닌 길"을 고릅니다.
+- `scriptStart`는 프록시 시작, 인증서, 동의 검사(`CaptureAutoStart.kt:43-` 이후)를 모릅니다. `startRun` 인자(기본 켜짐)로 "준비가 되어 주회를 시작하는 길"과 "아닌 길"을 고릅니다.
 
 ## 3. golden 형식
 
@@ -91,7 +91,7 @@
 - `newLogin`은 `CaptureOutsideSession.kt:125`의 조건(`next.rawLoginResponse !== previous.rawLoginResponse`)을 모든 반영된 응답에 대해 값으로 적은 것입니다.
 - 생성: 환경 변수 `FGA_C2_GOLDEN_OUT=<폴더>`가 있으면 `CaptureReplayGoldenTest.writeSyntheticGoldensWhenAFolderIsGiven`이 `<폴더>/synthetic/`에 쓰고, `FGA_CAPTURE_SAMPLES`도 있으면 `recordedFlowsReplayTheSameTwiceAndWriteGoldensOutsideTheRepository`가 `<폴더>/recorded/<서버>/<폴더 이름>.golden.jsonl`에 씁니다. 녹화 golden은 저장소 밖(`build/c2-goldens/`)에만 둡니다.
 - 확인: `committedSyntheticGoldensMatchWhatTheHarnessProducesNow`가 커밋된 golden과 지금 하니스 결과를 글자로 비교하고 한 줄이라도 다르면 실패합니다. `everySyntheticFlowGivesTheSameRecordTwice`는 같은 열을 두 번 돌려 결정성을 봅니다.
-- 위치: `app/src/test/resources/capture-c2/<열 이름>.golden.jsonl` (14개). `.gitattributes`에 줄바꿈을 `lf`로 고정하는 줄을 더했습니다.
+- 위치: `app/src/test/resources/capture-c2/<열 이름>.golden.jsonl` (15개). `.gitattributes`에 줄바꿈을 `lf`로 고정하는 줄을 더했습니다.
 - 녹화 열: 응답마다 `1_800_000_060 + 60 × 번호`초를 줍니다(녹화에 시각이 없어서). 처음에 `appStart`, `captureOn`, 첫 상태가 생기는 응답 앞에서 주회 세션 시작(기존 하니스와 같음), 끝에 `captureOff`입니다.
 
 ## 4. 합성 열
@@ -198,6 +198,9 @@
 | `AccountSummary`, `AccountDelta`가 빈 `userGame`을 건너뛰고 `tblUserGame`을 읽음 | `S.anEmptyUserGameTable…` (둘을 따로 확인) |
 | `BattleGains`의 `tblUserGame` 되돌아가기 삭제 | `S.anEmptyUserGameTable…` |
 | `BattleGains.isSupport`의 `booleanOrNull`을 글자 `"true"` 비교로 | `S.battleGainsTreatsTheFollowerFlag…` |
+| 하니스 `written.sorted()`(저장 목록 정렬) 삭제 | `G` `theHarnessSortsHoldWhenTheCreationOrderIsNotTheSortedOrder` |
+| 하니스 `outsideOpen`의 `sortedWith(entryOrder)` 삭제 | 같은 테스트 |
+| 하니스 `outsideClosed`의 `sortedWith(entryOrder)` 삭제 | 같은 테스트 |
 | `capture-c2/`에 짝 없는 `strayFlow.golden.jsonl`을 둠 | `G` `committedSyntheticGoldensMatchWhatTheHarnessProducesNow`(골든 파일 집합과 열 이름 집합이 같아야 함) |
 | 한 열의 두 기간을 같은 초에 닫게 바꿈 | `G` `theGoldenDoesNotDependOnTheOrderTheFileSystemListsTheAccountFolders`(파일 목록 순서가 `outside-log.json`에 드러남) |
 
@@ -206,7 +209,8 @@
 - `CaptureAccounts.load`는 `File.listFiles()` 순서로 색인을 채웁니다(`CaptureAccounts.kt:108`). 재시작 뒤 `CaptureOutsideSession.load`, `closeAll`, `restoreResourceBaseline`, `migrateFolder`, `save`가 이 순서를 따릅니다.
 - 그래서 재시작 뒤 앱 자신의 순서는 파일 시스템의 목록 순서에 달려 있고 고정되어 있지 않습니다: 화면에 보이는 열린 기간의 순서, 기간이 닫히는 순서, 같은 초에 끝난 두 게임 밖 로그 항목의 순서(`OutsideLogStore.add`가 `endedAt`로만 정렬하므로 동률은 닫힌 순서). Rust는 이 자리에서 다른 순서를 골라도 됩니다. 설계의 "알고 받아들인 차이"에 넣을 메모입니다. 운영 코드는 바꾸지 않았습니다.
 - golden은 이 순서에 기대지 않게 적습니다: `outsideOpen`, `outsideClosed`, 저장 `written` 목록은 정렬해서 기록하고(`currentServers`, `resident`, `unsaved`, `pendingSaves`, `files`도 정렬), 합성 열 `twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds`는 두 기간을 서로 다른 초에 닫아 `outside-log.json`이 동률에 기대지 않게 합니다.
-- 확인: `theGoldenDoesNotDependOnTheOrderTheFileSystemListsTheAccountFolders`가 같은 열을 계정 id를 맞바꿔(목록 순서가 뒤집힘) 돌리고, id를 되돌려 비교합니다(키와 목록은 정렬하고 `sha256`은 내용에 id가 있어 뺍니다. 내용은 `utf8`로 비교).
+- 정렬 자체는 `theHarnessSortsHoldWhenTheCreationOrderIsNotTheSortedOrder`가 직접 고정합니다. 합성 열 `twoServersSavedAndClosedInOneStep`(캡처가 꺼진 채 두 계정이 로그인하고 한 번의 저장이 둘을 씀, 두 기간이 한 단계에서 닫힘)를 계정 id를 맞바꿔(생성 순서가 정렬 순서와 달라짐) 돌려, 정규화 없이 `written`과 `outsideOpen`, `outsideClosed`가 정렬되어 있고 둘이 든 경우가 실제로 있는지 확인합니다. 정렬을 하나씩 지우면 실패합니다. 위 순서 테스트의 정규화는 id를 맞바꿔 순서가 뒤집히는 목록(`written`, `save`, `flush`, `resident`, `unsaved`, `pendingSaves`, `outsideOpen`, `outsideClosed`)만 정렬하고, `accounts`, `outsideLogEntries`, `sources` 같은 다른 배열의 순서는 그대로 비교합니다.
+- 확인: `theGoldenDoesNotDependOnTheOrderTheFileSystemListsTheAccountFolders`가 같은 열을 계정 id를 맞바꿔(목록 순서가 뒤집힘) 돌리고, id를 되돌려 비교합니다(객체 키와 id 순으로 정렬된 목록만 정렬하고 `sha256`은 내용에 id가 있어 뺍니다. 내용은 `utf8`로 비교).
 
 ## 6. 녹화 재생
 
@@ -218,5 +222,5 @@
 | JP | 2 | 46 | 40 |
 
 - 쓴 golden: 7개(폴더당 1개), 합계 76,824,919 바이트. 위치는 `build/c2-goldens/recorded/`(저장소 밖)입니다.
-- 합성 golden: 14개, 합계 약 0.45 MB. `app/src/test/resources/capture-c2/`.
+- 합성 golden: 15개, 합계 약 0.50 MB. `app/src/test/resources/capture-c2/`.
 - 불안정한 폴더: 0.
