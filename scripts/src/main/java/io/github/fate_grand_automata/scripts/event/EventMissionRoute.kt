@@ -93,7 +93,8 @@ object EventMissionRoute {
         enemyTexts: Map<Int, String?>,
         progress: EventProgress?,
         now: Long,
-        switchedOffQuests: Set<Int> = emptySet()
+        switchedOffQuests: Set<Int> = emptySet(),
+        maxNodes: Int = 200_000
     ): EventRoutePlan {
         val remaining = missions.missions.associate { it.id to remaining(it, progress) }
         val stateDone = progress?.missionStates.orEmpty().filterValues { it in doneStates }.keys
@@ -143,7 +144,7 @@ object EventMissionRoute {
         try {
             val plan = WeeklyRouteSolver.solve(
                 routable.map { it.route.copy(target = remaining.getValue(it.id)) }, usable,
-                excludedWars = emptySet(), allowEvent = true
+                excludedWars = emptySet(), maxNodes = maxNodes, allowEvent = true
             )
             items = plan.items.sortedWith(compareBy({ it.quest.spotId }, { it.quest.id }))
             plan.manual.forEach { manual += ManualMission(byId.getValue(it.id), "no open quest counts for it") }

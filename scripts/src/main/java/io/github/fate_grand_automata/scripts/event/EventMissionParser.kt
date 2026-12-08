@@ -143,8 +143,8 @@ object EventMissionParser {
             10 -> Parsed(MissionKind.QuestClear, ids, detailId = d.id)
             22 -> Parsed(MissionKind.QuestClear, detailId = d.id, note = PartyNote(PartyNoteKind.Servant, ids))
             18 -> Parsed(MissionKind.QuestClear, detailId = d.id, note = PartyNote(PartyNoteKind.Class, ids))
-            12, 8 -> Parsed(manual = "loot")
-            else -> Parsed(manual = "type ${d.missionCondType}")
+            12, 8 -> Parsed(manual = "loot", detailId = d.id)
+            else -> Parsed(manual = "type ${d.missionCondType}", detailId = d.id)
         }
     }
 

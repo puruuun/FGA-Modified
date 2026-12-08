@@ -259,4 +259,23 @@ class EventMissionParserTest {
         assertFalse(EventEnemies.attach(q92, text("quest-kr-94143904-1.json")).enemyDataAvailable)
         assertTrue(EventEnemies.attach(q92, text("quest-jp-94143904-1.json")).enemyDataAvailable)
     }
-}
+
+    @Test fun `manual detail missions keep their detail id`() {
+        assertEquals(7, single(clearDetail(detail(12))).detailId)
+        assertEquals(7, single(clearDetail(detail(8))).detailId)
+        assertEquals(7, single(clearDetail(detail(77))).detailId)
+        assertEquals("loot", single(clearDetail(detail(12))).manualReason)
+    }
+
+    @Test fun `a quest whose only non date release is questClearPhase is gated by that quest`() {
+        val json = """{"id":9,"priority":2,"longName":"war","spots":[{"id":50,"name":"spot","quests":[{"id":1,"name":"q1","consumeType":"ap","consume":40,"afterClear":"repeatLast","openedAt":0,"closedAt":100,"phases":[1],"flags":["displayLoopmark"],"releaseConditions":[{"type":"date","targetId":0,"value":5},{"type":"questClearPhase","targetId":77,"value":1}]}]}]}"""
+        val q = EventQuestParser.parse(json, 50).candidates.single()
+        assertEquals(listOf(QuestRelease("date", 0, 5), QuestRelease("questClearPhase", 77, 1)), q.releases)
+        val locked = EventMissionRoute.plan(EventFixtures.missionsOf(emptyList()), EventQuests(listOf(q), emptyList()), emptyMap(), EventProgress(), 50)
+        assertEquals(listOf("quest 77 not cleared"), locked.lockedQuests.single().reasons)
+        val open = EventMissionRoute.plan(
+            EventFixtures.missionsOf(emptyList()), EventQuests(listOf(q), emptyList()), emptyMap(),
+            EventProgress(questClears = mapOf(77 to 1)), 50
+        )
+        assertTrue(open.lockedQuests.isEmpty())
+    }}

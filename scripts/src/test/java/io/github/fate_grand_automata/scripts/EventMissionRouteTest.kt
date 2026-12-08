@@ -335,4 +335,24 @@ class EventMissionRouteTest {
         assertTrue(p.items.isEmpty())
         assertNull(p.solverError)
     }
+
+    @Test fun `manual detail mission remaining uses its detail progress`() {
+        val m = mission(1, target = 10, kind = MissionKind.Unsupported, detailId = 7, manualReason = "loot")
+        val p = EventMissionRoute.plan(
+            missionsOf(listOf(m)), questsOf(listOf(quest(1, 10, 1))), emptyMap(),
+            EventProgress(conditionProgress = mapOf(7 to 4)), 0
+        )
+        assertEquals(6, p.remaining.getValue(1))
+        assertEquals("loot", p.manual.single().reason)
+    }
+
+    @Test fun `a tiny node limit gives an empty route and a solver error instead of throwing`() {
+        val p = EventMissionRoute.plan(
+            missionsOf(listOf(mission(1, target = 7), mission(2, target = 2, ids = setOf(2)))),
+            questsOf(listOf(quest(1, 10, 1), quest(2, 25, 2))), emptyMap(), null, 0, maxNodes = 0
+        )
+        assertTrue(p.items.isEmpty())
+        assertEquals(0L, p.totalAp)
+        assertNotNull(p.solverError)
+    }
 }
