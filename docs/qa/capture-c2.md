@@ -217,6 +217,6 @@
 | KR | 5 | 135 | 135 |
 | JP | 2 | 46 | 40 |
 
-- 쓴 golden: 7개(폴더당 1개), 합계 76,822,828 바이트. 위치는 `build/c2-goldens/recorded/`(저장소 밖)입니다.
+- 쓴 golden: 7개(폴더당 1개), 합계 76,824,919 바이트. 위치는 `build/c2-goldens/recorded/`(저장소 밖)입니다.
 - 합성 golden: 14개, 합계 약 0.45 MB. `app/src/test/resources/capture-c2/`.
 - 불안정한 폴더: 0.
