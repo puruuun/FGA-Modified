@@ -39,11 +39,26 @@ class CaptureC2MergeCorpusTest {
         } ?: JsonNull)
     }
 
+    private fun routing(case: MergeCase, parsed: ParsedResponse?): String {
+        if (CaptureNames.isAccountPath(case.target)) return "not-parsed-account-path"
+        if (CaptureNames.server(case.target) == null) return "not-parsed-no-server"
+        if (parsed == null) return "dropped-parse-refused"
+        if (CaptureNames.path(case.target) == "friend/top") return "dropped-friend-top"
+        val own = AccountRouting.bodyUserId(case.target, parsed.view)
+        if (own == AccountRouting.CONFLICT) return "dropped-conflict"
+        val id = own ?: if (case.previous != null) "7001" else return "dropped-no-account"
+        if (!id.matches(Regex("[a-zA-Z0-9_-]+"))) return "dropped-unsafe-id"
+        return "applied"
+    }
+
+    private fun effectiveLoadPrevious(case: MergeCase, parsed: ParsedResponse?) = case.loadPrevious ?: !(parsed?.replacesAccount ?: false)
+
+    private fun parseOf(case: MergeCase) = KotlinCaptureParser().parse(case.target, case.body.toByteArray(Charsets.UTF_8), null)
+
     private fun golden(case: MergeCase): Pair<String, ByteArray?> {
         val previous = case.previous?.let { AccountState.fromJson(it) }
-        val seen = if (case.loadPrevious) previous else null
-        val bytes = case.body.toByteArray(Charsets.UTF_8)
-        val parsed = KotlinCaptureParser().parse(case.target, bytes, null)
+        val parsed = parseOf(case)
+        val seen = if (effectiveLoadPrevious(case, parsed)) previous else null
         val tree = runCatching { Json.parseToJsonElement(case.body) as? JsonObject }.getOrNull()
         val reduced = tree?.let { runCatching { AccountState.reduce(seen, case.target, it, case.now) } }
         val applied = parsed?.let { runCatching { AccountState.applyParsed(seen, case.target, it, case.now) } }
@@ -67,6 +82,7 @@ class CaptureC2MergeCorpusTest {
         val isNew = viaParser == "new"
         val view = parsed?.view
         val out = buildJsonObject {
+            put("routing", routing(case, parsed))
             put("result", viaParser)
             put("reduceResult", viaReduce)
             put("reduceSameState", skipped || (reduced != null && sameState && (reduced.isFailure == applied?.isFailure)))
@@ -107,7 +123,7 @@ class CaptureC2MergeCorpusTest {
     }
 
     private fun metaText(case: MergeCase) = buildJsonObject {
-        put("target", case.target); put("now", case.now); put("loadPrevious", case.loadPrevious)
+        put("target", case.target); put("now", case.now); put("loadPrevious", effectiveLoadPrevious(case, parseOf(case)))
         put("covers", JsonArray(case.covers.map { JsonPrimitive(it) }))
     }.toString()
 
@@ -131,14 +147,15 @@ class CaptureC2MergeCorpusTest {
         val files = files()
         files.forEach { (name, bytes) -> File(folder, name).writeBytes(bytes) }
         val results = files.keys.filter { it.endsWith(".golden.json") }.map { File(folder, it).readText() }
-        fun count(result: String) = results.count { it.startsWith("{\"result\":\"$result\"") }
+        fun count(result: String) = results.count { it.contains("\"result\":\"$result\"") }
         println("C2 MERGE CORPUS cases=${MergeCases.all.size} new=${count("new")} unchanged=${count("unchanged")} none=${count("none")} " +
             "error=${count("error")} refused=${count("refused")} files=${files.size}")
     }
 
     @Test fun corpusMatchesTheKotlinMerge() {
         val expected = files()
-        val onDisk = folder.listFiles { f -> f.isFile && f.name != ".gitattributes" }!!.associate { it.name to it.readBytes() }
+        val onDisk = folder.walkTopDown().filter { it.isFile && !(it.name == ".gitattributes" && it.parentFile == folder) }
+            .associate { it.relativeTo(folder).invariantSeparatorsPath to it.readBytes() }
         val problems = ArrayList<String>()
         (expected.keys - onDisk.keys).sorted().forEach { problems += "missing file $it" }
         (onDisk.keys - expected.keys).sorted().forEach { problems += "stale file $it" }
@@ -147,6 +164,24 @@ class CaptureC2MergeCorpusTest {
             if (!disk.contentEquals(bytes)) problems += "differs: $name"
         }
         assertTrue(problems.isEmpty(), "${problems.size} problems, first: ${problems.take(15)}")
+    }
+
+    @Test fun loadPreviousFollowsReplacesAccountUnlessTheNameSaysOtherwise() {
+        for (case in MergeCases.all) {
+            val parsed = parseOf(case)
+            val effective = effectiveLoadPrevious(case, parsed)
+            if (case.loadPrevious != null) assertTrue("load-previous-false" in case.name && !effective, case.name)
+            else assertEquals(!(parsed?.replacesAccount ?: false), effective, case.name)
+        }
+    }
+
+    @Test fun everyRoutingOutcomeHasACase() {
+        val seen = MergeCases.all.map { routing(it, parseOf(it)) }.toSet()
+        assertEquals(
+            setOf("applied", "dropped-conflict", "dropped-friend-top", "dropped-no-account", "dropped-unsafe-id", "dropped-parse-refused",
+                "not-parsed-account-path", "not-parsed-no-server"),
+            seen,
+        )
     }
 
     @Test fun everyMergeAndValueQuirkHasACase() {
@@ -164,7 +199,7 @@ class CaptureC2MergeCorpusTest {
     @Test fun everyResultKindAndBothHostsAreCovered() {
         val results = files().filterKeys { it.endsWith(".golden.json") }.values.map { String(it, Charsets.UTF_8) }
         for (kind in listOf("new", "unchanged", "none", "refused", "skipped")) {
-            assertTrue(results.any { it.startsWith("{\"result\":\"$kind\"") }, kind)
+            assertTrue(results.any { it.contains("\"result\":\"$kind\"") }, kind)
         }
         assertTrue(MergeCases.all.any { it.target.startsWith(MergeCases.KR) })
         assertTrue(MergeCases.all.any { it.target.startsWith(MergeCases.JP) })

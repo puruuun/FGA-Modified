@@ -208,6 +208,12 @@ internal object OldFilesCases {
             *folder("7001", summary = summaryJson("7001"), periodText = period("7001", sources = "[$SHOP]")),
             *folder("7002", summary = summaryJson("7002", last = LAST + 60), periodText = period("7002", sources = """[{"source":{"group":"Summon"},"delta":{"qp":-300}}]""",
                 baseline = """{"userGame":[{"userId":"7002","name":"B"}]}""", baselineTime = LAST + 100)))
+        case("periods-and-warnings-of-several-accounts", "several periods; unreadable folders",
+            *folder("7001", summary = summaryJson("7001"), periodText = period("7001", sources = "[$SHOP]")),
+            *folder("7002", summary = summaryJson("7002", last = LAST + 60), periodText = period("7002", sources = "[$SHOP]")),
+            *folder("7003", summary = summaryJson("7003", last = LAST + 90), periodText = "{bad"),
+            *folder("7004", state = "{broken"), *folder("7005", state = "{broken"),
+            *folder("7006", summary = summaryJson("7006"), periodText = period("7007", sources = "[$SHOP]")))
         return out
     }
 }
@@ -222,6 +228,10 @@ class CaptureC2OldFilesCorpusTest {
         return root.walkTopDown().filter { it.isFile }.associate { it.relativeTo(root).invariantSeparatorsPath to it.readBytes() }
             .toSortedMap()
     }
+
+    private fun listingFree(entries: List<OutsideLogEntry>): List<OutsideLogEntry> = entries.sortedWith(compareBy({ it.accountId }, { it.id }))
+
+    private fun listingFreeWarnings(warnings: List<String>): List<String> = warnings.sorted()
 
     private fun run(case: OldFilesCase, index: Int): Pair<JsonObject, Map<String, ByteArray>> {
         val capture = File(scratch, "case-$index/capture")
@@ -262,7 +272,7 @@ class CaptureC2OldFilesCorpusTest {
                     })
                 }
             }))
-            put("openPeriods", JsonArray(session.openEntries.value.map { entry ->
+            put("openPeriods", JsonArray(listingFree(session.openEntries.value).map { entry ->
                 buildJsonObject {
                     put("id", entry.id); put("accountId", entry.accountId); put("accountName", entry.accountName)
                     put("startedAt", entry.startedAt); put("endedAt", entry.endedAt)
@@ -270,7 +280,7 @@ class CaptureC2OldFilesCorpusTest {
                 }
             }))
             put("closedEntries", written.size)
-            put("warnings", JsonArray(warnings.map { JsonPrimitive(it) }))
+            put("warnings", JsonArray(listingFreeWarnings(warnings).map { JsonPrimitive(it) }))
             put("outsideWarnings", outsideWarnings)
             put("files", JsonObject(statuses.mapValues { JsonPrimitive(it.value) }))
         }
@@ -310,6 +320,20 @@ class CaptureC2OldFilesCorpusTest {
             if (!disk.contentEquals(bytes)) problems += "differs: $rel"
         }
         assertTrue(problems.isEmpty(), "${problems.size} problems, first: ${problems.take(15)}")
+    }
+
+    @Test fun listingOrderedListsAreSortedBeforeTheyReachTheGolden() {
+        fun entry(id: String, account: String) = OutsideLogEntry(id, account, "n", 1, 2, OutsidePeriod(account, 1))
+        val listed = listOf(entry("b", "7002"), entry("a", "7001"), entry("c", "7001"))
+        assertEquals(listOf("a", "c", "b"), listingFree(listed).map { it.id })
+        assertEquals(listingFree(listed), listingFree(listed.reversed()))
+        assertEquals(listOf("a", "b"), listingFreeWarnings(listOf("b", "a")))
+    }
+
+    @Test fun theGoldenDoesNotDependOnTheOrderTheFoldersWereCreatedIn() {
+        val case = OldFilesCases.all.first { it.name == "periods-of-two-accounts" }
+        val reversed = OldFilesCase(case.name, case.covers, case.before.entries.reversed().associate { it.key to it.value })
+        assertEquals(run(case, 900).first.toString(), run(reversed, 901).first.toString())
     }
 
     @Test fun caseNamesAreUniqueAndFolderSafe() {

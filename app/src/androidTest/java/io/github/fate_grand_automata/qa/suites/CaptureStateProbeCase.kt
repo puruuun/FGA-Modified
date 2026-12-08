@@ -23,6 +23,10 @@ import java.io.File
 
 // docs/design/0027-capture-rust.md, #952
 internal fun runCaptureStateProbe(test: String, runner: io.github.fate_grand_automata.qa.SupportDeviceTestRunner): JSONObject {
+    trackerInUse()?.let { reason ->
+        Log.w(CAPTURE_TAG, "$test: skipped, $reason")
+        return JSONObject().put("test", test).put("skipped", reason)
+    }
     val base = runner.targetContext
     val root = File(base.cacheDir, "capture-state-probe-${System.nanoTime()}")
     check(root.mkdirs()) { "cannot create $root" }
@@ -32,22 +36,44 @@ internal fun runCaptureStateProbe(test: String, runner: io.github.fate_grand_aut
     }
     val previousParser = CaptureTracker.parser
     val modes = JSONArray()
+    var initialisedHere = false
     try {
         CaptureTracker.init(context)
+        initialisedHere = true
         modes.put(stateMode("kotlin", KotlinCaptureParser(), root))
         if (CaptureTracker.rustParser.available()) modes.put(stateMode("rust", CaptureTracker.rustParser, root))
         else Log.w(CAPTURE_TAG, "$test: the engine is unavailable, only the Kotlin parser was measured")
     } finally {
         CaptureTracker.parser = previousParser
-        runCatching { CaptureTracker.setRunning(false) }
-        runCatching { CaptureTracker.discardRun() }
-        runCatching { CaptureTracker.delete() }
-        runCatching { OutsideLogRepository.clear() }
+        if (initialisedHere) {
+            runCatching { CaptureTracker.setRunning(false) }
+            runCatching { CaptureTracker.discardRun() }
+            runCatching { CaptureTracker.delete() }
+            runCatching { OutsideLogRepository.clear() }
+        }
         root.deleteRecursively()
     }
     val actual = JSONObject().put("modes", modes).put("rounds", ROUNDS).put("engineMeasured", modes.length() > 1)
     Log.i(CAPTURE_TAG, "$test: $actual")
     return actual.put("test", test)
+}
+
+private fun readField(owner: Any, name: String): Any? {
+    val field = owner.javaClass.getDeclaredField(name)
+    field.isAccessible = true
+    return field.get(if (java.lang.reflect.Modifier.isStatic(field.modifiers)) null else owner)
+}
+
+private fun trackerInUse(): String? = try {
+    when {
+        readField(CaptureTracker, "initialized") == true -> "CaptureTracker is already initialised in this process"
+        readField(CaptureTracker, "indexLoaded") == true -> "CaptureTracker already loaded its account index in this process"
+        CaptureTracker.running.value || CaptureTracker.starting -> "CaptureTracker is running in this process"
+        readField(OutsideLogRepository, "store") != null -> "OutsideLogRepository is already initialised in this process"
+        else -> null
+    }
+} catch (error: ReflectiveOperationException) {
+    "the tracker state cannot be read (${error.javaClass.simpleName}: ${error.message})"
 }
 
 private fun nowNanos() = SystemClock.elapsedRealtimeNanos()

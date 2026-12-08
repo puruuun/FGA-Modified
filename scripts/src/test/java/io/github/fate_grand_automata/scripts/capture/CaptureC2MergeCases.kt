@@ -11,7 +11,7 @@ internal class MergeCase(
     val body: String,
     val previous: String? = null,
     val now: Long = MergeCases.NOW,
-    val loadPrevious: Boolean = true,
+    val loadPrevious: Boolean? = null,
 )
 
 internal object MergeCases {
@@ -67,7 +67,7 @@ internal object MergeCases {
     private fun build(): List<MergeCase> {
         val out = ArrayList<MergeCase>()
         fun case(name: String, covers: List<Int>, path: String, body: String, previous: String? = state(), now: Long = NOW,
-                 loadPrevious: Boolean = true, host: String = KR) {
+                 loadPrevious: Boolean? = null, host: String = KR) {
             out += MergeCase(name, covers, host + path, body, previous, now, loadPrevious)
         }
 
@@ -85,6 +85,10 @@ internal object MergeCases {
         case("ordinary-cache-not-object-keeps-previous", listOf(1), "home/top", """{"cache":[]}""")
         case("ordinary-no-previous-game-response-is-none", listOf(7), "item/use", sections(updated = """"userItem":[${item(100, 3)}]"""), previous = null)
         case("ordinary-account-path-is-ignored", emptyList(), "NMAccount/login", sections(updated = """"userItem":[${item(100, 3)}]"""))
+        case("routing-unknown-host-is-not-parsed", emptyList(), "item/use", sections(updated = """"userItem":[${item(100, 3)}]"""), host = "https://example.test/")
+        case("routing-no-own-id-and-no-account-is-dropped", emptyList(), "item/use", sections(updated = """"userItem":[{"itemId":100,"num":3}]"""), previous = null)
+        case("routing-unsafe-own-id-is-dropped", emptyList(), "item/use", sections(updated = """"userItem":[{"userId":"../x","itemId":100,"num":3}]"""))
+        case("routing-own-id-without-account-is-applied", emptyList(), "item/use", sections(updated = """"userItem":[${item(100, 3)}]"""), previous = null)
         case("ordinary-body-not-an-object-is-refused", emptyList(), "home/top", "[1,2,3]")
         case("ordinary-updated-userquest-jp", emptyList(), "quest/start", sections(updated = """"userQuest":[{"userId":"7001","questId":94000001,"questPhase":1,"clearNum":4},{"userId":"7001","questId":94000002,"questPhase":1,"clearNum":0}]"""), host = JP)
         case("ordinary-servant-bond-update", emptyList(), "svt/friendship", sections(updated = """"userSvtCollection":[{"userId":"7001","svtId":100100,"friendship":1500,"friendshipRank":6,"friendshipExceedCount":0,"status":1}]"""))

@@ -30,15 +30,20 @@ FGA_C2_CORPUS_WRITE=1 ./gradlew.bat :app:testCiUnitTest --tests '*CaptureC2OldFi
 | `<이름>.next.json` | 새 상태일 때만 있습니다. `AccountState.writeTo`가 쓰는 바이트입니다. |
 | `<이름>.golden.json` | 아래 값. |
 
-- `loadPrevious`가 거짓이면 반영 함수는 이전 상태를 없음으로 봅니다(상태가 디스크에만 있고 올라와 있지 않은 때).
+- `loadPrevious`는 앱처럼 `!replacesAccount`로 정합니다(`CaptureTracker`). 거짓이면 반영 함수는 이전 상태를 없음으로 봅니다(상태가 디스크에만 있고 올라와 있지 않은 때). 사례 이름에 `load-previous-false`가 있는 3개만 이 규칙을 일부러 어기고, 테스트가 그것을 확인합니다. `meta.json`에는 실제로 쓴 값이 적힙니다.
 - golden의 값
+  - `routing`: 응답이 병합까지 가는지. 앱이 병합 전에 걸러내는 조건을 앱과 같은 순서로 적은 값입니다.
+    - `not-parsed-account-path`(`CaptureTracker.handleGameResponse`: 계정 경로), `not-parsed-no-server`(같은 곳: 모르는 호스트), `dropped-parse-refused`(해석기가 `null`), `dropped-friend-top`(`CaptureAccounts.apply`가 `friend/top`에서 `null`), `dropped-conflict`(소유 표의 `userId`가 충돌), `dropped-no-account`(`userId`도 현재 계정도 없음), `dropped-unsafe-id`(안전하지 않은 id), `applied`.
+    - **Rust의 병합은 `applied` 사례에서만 불러야 하고, 나머지는 병합하지 않아야 합니다.** 나머지 사례의 `result`와 `summary` 등은 병합 함수 단독의 결과일 뿐 앱이 하는 일이 아닙니다.
+    - 조건 목록은 `CaptureC2MergeCorpusTest.routing`이 손으로 옮긴 것이지만, `CaptureC2MergeRoutingTest`(app)가 모든 사례를 실제 `CaptureAccounts.apply`에 넣어 `applied`일 때만 응답이 오는지, 그리고 `result`가 같은지 확인합니다.
+    - 그 확인에서 "현재 계정"은 이전 상태가 있는 사례의 계정 7001(그 호스트의 현재 계정)이고, 이전 상태가 없으면 계정이 없습니다.
   - `result`: 지금 쓰는 경로(`KotlinCaptureParser.parse` 다음 `AccountState.applyParsed`)의 결과. `none`(상태 없음), `unchanged`(같은 객체), `new`(새 상태), `refused`(해석기가 `null`), `skipped`(`friend/top`).
   - `reduceResult`, `reduceSameState`: 설계가 이름 붙인 `AccountState.reduce`(본문 트리)의 결과와, 두 경로의 상태가 같은지.
   - `facts`: 경계 D가 응답마다 돌려줄 사실. `userId`(`none`, `one`과 id, `conflict`; `AccountRouting.bodyUserId`), `friendOwner`(`AccountRouting.friendOwner`), `hasFollowerInfo`(`FriendRoster.hasFollowerInfo`), `replacesAccount`(`ParsedResponse.replacesAccount`). 모두 해석기가 돌려준 `view`에서 읽습니다.
   - `newLogin`: 지금 게임 밖 기록이 객체 동일성으로 가리는 값(`next.rawLoginResponse !== previous.rawLoginResponse`).
   - 새 상태일 때만: `summary`(`AccountSummary.from`), `delta`(`AccountDelta.between`), `period`(`OutsidePeriod.add`로 한 번 더한 결과), `loginGrant`(`LoginGrant`).
   - `battle/result`일 때: `capturedBattle`, `battleGains`, `runGains`(`RunGains.start(...).add(...).finish(...)`).
-- 사례는 164개입니다: 새 상태 120, 같은 객체 29, 상태 없음 5, 해석 거부 4, 건너뜀(`friend/top`) 6. KR 호스트와 JP 호스트가 모두 있습니다.
+- 사례는 168개입니다: 새 상태 122, 같은 객체 29, 상태 없음 7, 해석 거부 4, 건너뜀(`friend/top`) 6. KR 호스트와 JP 호스트가 모두 있습니다.
 - **`friend/top`은 상태에 반영되지 않습니다.** `CaptureAccounts.apply`가 `friend/top`에서 바로 `null`을 돌려주므로(`CaptureAccounts.kt`), `result`는 `skipped`이고 `facts`만 뜻이 있습니다. 명단 갱신은 C2-2의 몫입니다.
 - 해석기가 거부하는 로그인(`nid`나 `resCode`가 객체나 배열인 행이 성공 행보다 앞에 있음)은 운영 경로에서 `refused`입니다. 해석기가 `null`을 돌려주므로 병합까지 가지 않습니다. 같은 본문을 트리로 읽어 `reduce`를 부르면 예외가 나므로 `reduceResult`는 `error`이고 `reduceSameState`는 거짓입니다.
 
@@ -86,9 +91,10 @@ C2.5의 1~8(병합)과 9~15(값), 그리고 21(로그인 보상)을 덮습니다
 | `<사례>/after/<상대 경로>` | 앱 시작 경로가 끝난 뒤 **바뀌었거나 새로 생긴** 파일의 바이트. |
 | `<사례>/golden.json` | 아래 값. |
 
+- 순서: 앱이 다시 시작한 뒤 열린 기간의 순서는 `File.listFiles()`가 돌려주는 폴더 순서를 따라서(`CaptureAccounts.load`의 색인) 파일 시스템마다 다릅니다(NTFS는 이름순, ext4는 아닙니다). 그래서 그 순서는 고정하지 않습니다. golden의 `openPeriods`는 (계정 id, 기간 id)순, `warnings`는 문자열순으로 정렬해서 적습니다. `accounts`는 앱 자신의 정렬(현재 계정, 갱신 시각, id)이라 순서가 정해져 있습니다.
 - 앱 시작 경로: `CaptureAccounts.load(capture)`, `CaptureOutsideSession.load(capture)`, 쓸 것이 남았으면 `save()`(`CaptureTracker.init`와 같은 순서).
 - `golden.json`: `currentId`, `currentServers`, `accounts`(id, 표시 이름, 서버, 요약, 갱신 시각, 친구 수, 명단, 상태를 읽을 수 있는지와 표 이름 순서), `openPeriods`, `closedEntries`, `warnings`(Kotlin 경고 문구), `outsideWarnings`(기간 파일을 못 읽은 수), `files`(파일마다 `unchanged`, `written`, `created`, `deleted`).
-- 사례는 56개입니다. 현재 시각은 1800000000으로 고정하고, 기간 id는 파일에 적힌 값입니다.
+- 사례는 57개입니다. 현재 시각은 1800000000으로 고정하고, 기간 id는 파일에 적힌 값입니다.
 
 ### 옛 형식 → 사례
 
@@ -173,4 +179,7 @@ py -3 tools/device-qa/run.py --build --native --suite nativeProbe
 
   - 엔진까지 재려면 `--native`가 필요합니다. 없으면 Kotlin 해석기만 잽니다(`engineMeasured`가 거짓).
   - 결과는 logcat 태그 `FgaCaptureProbe`와 `run.py`의 결과 JSON에 같은 키로 남습니다.
+- 안전: 프로브는 시작 전에 트래커가 이 프로세스에서 이미 쓰였는지 봅니다(`CaptureTracker`의 `initialized`와 `indexLoaded`를 리플렉션으로 읽고, `running`/`starting`, `OutsideLogRepository`의 `store`도 봅니다). 쓰였으면 아무것도 지우거나 쓰지 않고 `skipped`와 이유를 돌려줍니다. 필드를 읽지 못해도 같습니다. 프로브가 직접 켠 트래커만 지웁니다. 기기 QA 빌드(`deviceTest`)는 `isMinifyEnabled = false`라 필드 이름이 줄지 않습니다. 기기에서는 아직 확인하지 않았습니다.
+- 주의: 프로브가 끝나면 트래커는 임시 폴더를 가리킨 채 남습니다. 그래서 이 프로브는 이후에 `CaptureTracker`를 쓰는 다른 케이스가 없는 프로세스에서 돌려야 합니다.
+- 바깥 영향: 저장 때마다 `WidgetRefresh.requestUpdate`와 `ApWidgetRefresh.onAccountSaved`가 돕니다. 둘 다 홈 화면에 놓인 위젯이 있을 때만 Glance 위젯을 갱신합니다(위젯이 놓인 앱의 데이터에 쓰일 수 있음). 임시 폴더 밖에는 그 밖에 쓰는 것이 없습니다. 다만 앱에서 칼데아 동기화가 켜져 있으면 저장 뒤 `ChaldeaSyncManager.onAccountsSaved`가 자료 내려받기를 시작할 수 있으므로, 프로브는 동기화가 꺼진 테스트 앱에서 돌립니다.
 - 이 단계에서는 기기를 쓰지 않았습니다. 프로브는 `./gradlew.bat :app:compileDeviceTestAndroidTestKotlin -PfgaDeviceTests=true`로 컴파일만 확인했습니다.
