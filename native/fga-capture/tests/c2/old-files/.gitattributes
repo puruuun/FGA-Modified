@@ -1,0 +1,2 @@
+# Payload bytes must be the same on every checkout, also with core.autocrlf=true on Windows.
+* -text

@@ -1,0 +1,1 @@
+{"id":"period-7001","period":{"accountId":"7001","startedAt":1790000100,"endedAt":1790000200,"sources":[{"source":{"group":"Shop","script":true},"delta":{"qp":-5}},{"source":{"group":"Shop"},"delta":{"qp":-6}}],"total":{"qp":-11},"fruitUsed":{}}}

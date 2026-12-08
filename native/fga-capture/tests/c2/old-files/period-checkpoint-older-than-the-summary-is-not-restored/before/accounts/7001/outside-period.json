@@ -1,0 +1,1 @@
+{"id":"period-7001","period":{"accountId":"7001","startedAt":1790000100,"endedAt":1790000200,"sources":[{"source":{"group":"Shop"},"delta":{"items":{"100":-2},"qp":-100},"fruitUsed":{"100":2}}],"total":{},"fruitUsed":{}},"resourceBaseline":{"userGame":[{"userId":"7001","name":"Baseline Master"}]},"baselineTime":1789999999}

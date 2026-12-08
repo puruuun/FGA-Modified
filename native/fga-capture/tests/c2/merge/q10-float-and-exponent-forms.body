@@ -1,0 +1,1 @@
+{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":10,"addFollowFriendPoint":5,"topAddFriendPointSvt":{"svtId":100100,"friendPoint":3}}}],"cache":{"replaced":{"userGame":[{"userId":"7001","name":"Floats","lv":5.0,"qp":5.5,"mana":1e3,"rarePri":"1e3","freeStone":"5.0","chargeStone":-0.0,"stone":true,"actMax":null}]}}}

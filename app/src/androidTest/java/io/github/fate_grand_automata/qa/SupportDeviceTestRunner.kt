@@ -70,7 +70,7 @@ class SupportDeviceTestRunner : Instrumentation() {
                 var api: FixtureApi? = null
                 try {
                     if (case.optString("suite") == "nativeProbe") {
-                        result.put("actual", runNativeProbeCase(case)).put("passed", true)
+                        result.put("actual", runNativeProbeCase(case, this)).put("passed", true)
                     } else if (case.optString("suite") == "ocrProbe") {
                         result.put("actual", runOcrProbeCase(this, case)).put("passed", true)
                     } else {
