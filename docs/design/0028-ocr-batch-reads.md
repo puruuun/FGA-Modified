@@ -180,6 +180,9 @@
 
 ### P3. 파싱 모델 버리기 (P0의 폭 분포를 보고 결정)
 
+- 상태: **구현됨, 기기 측정 대기** (implemented, device measurement pending; PR #945). 소유자 진행 결정 2026-12-08.
+- 파일에서 읽은 `TractBackend`는 로드 안에서 `Planned` 표시 뒤, `Loaded` 표시 앞에 파싱 모델을 버리고 파일 경로만 둡니다. 바이트에서 읽은 것은 그대로 둡니다. 한국어 인식기도 같습니다.
+- 제품 판독기가 받는 모든 크롭 크기는 모델 폭 320으로 읽힙니다. 시험(`native/fga-ffi/tests/reader_widths.rs`)이 이를 고정합니다. 자세한 것은 `docs/agents/rust-native.md`의 "Plans (tract)"에 있습니다.
 - 폭 320의 계획을 만든 뒤 파싱 모델을 버립니다.
 - 새 폭이 필요하면 모델 파일을 다시 읽습니다.
 - 기기에서 메모리 감소와 새 폭의 비용을 잽니다.
