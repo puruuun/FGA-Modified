@@ -65,10 +65,10 @@ object WeeklyRouteSolver {
     val order: Comparator<RouteQuest> = compareBy<RouteQuest>({ it.warOrder }, { it.warId }, { it.id })
     private const val EPS = 1e-7
 
-    // design 0009 D-9
+    // docs/design/0009-weekly-mission-route.md
     const val MICTLAN_WAR = 311
 
-    // design 0009 D-34
+    // docs/design/0009-weekly-mission-route.md
     val ORDEAL_CALL_WARS: Set<Int> = setOf(402, 403, 404, 405)
 
     val EXCLUDED_WARS: Set<Int> = setOf(MICTLAN_WAR) + ORDEAL_CALL_WARS
