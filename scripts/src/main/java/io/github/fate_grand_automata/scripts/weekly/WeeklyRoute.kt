@@ -16,8 +16,8 @@ data class RouteQuest(
     /** All Atlas free quests at the spot, before enabled/route filters. Zero means unknown. */
     val spotFreeQuests: Int = 0
 ) {
-    fun repeatable(excludedWars: Set<Int>): Boolean = warId !in excludedWars && ap > 0 &&
-        (type == "free" || id in AtlasWeekly.TREASURE_VAULT_QUESTS) && afterClear == "repeatLast"
+    fun repeatable(excludedWars: Set<Int>, allowEvent: Boolean = false): Boolean = warId !in excludedWars && ap > 0 &&
+        (type == "free" || (allowEvent && type == "event") || id in AtlasWeekly.TREASURE_VAULT_QUESTS) && afterClear == "repeatLast"
 }
 
 /** One map image of a war. [width] and [height] are the display size in map pixels; the PNG itself is a power-of-two texture. */
@@ -94,8 +94,8 @@ object WeeklyRouteSolver {
     /** Chapters that are never route candidates, probe targets, settings entries or chapter-list rows. */
     val EXCLUDED_WARS: Set<Int> = setOf(MICTLAN_WAR) + ORDEAL_CALL_WARS
 
-    fun solve(missions: List<RouteMission>, quests: List<RouteQuest>, excludedWars: Set<Int>, maxNodes: Int = 200_000): RoutePlan {
-        val candidates = quests.filter { it.repeatable(excludedWars) }.sortedWith(order)
+    fun solve(missions: List<RouteMission>, quests: List<RouteQuest>, excludedWars: Set<Int>, maxNodes: Int = 200_000, allowEvent: Boolean = false): RoutePlan {
+        val candidates = quests.filter { it.repeatable(excludedWars, allowEvent) }.sortedWith(order)
         val (supported, manual) = missions.filter { it.target > 0 && !it.meta }.partition { m ->
             m.kind != MissionKind.Unsupported && candidates.any { m.contribution(it) > 0 }
         }

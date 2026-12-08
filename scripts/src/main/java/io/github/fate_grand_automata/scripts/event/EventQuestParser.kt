@@ -1,0 +1,90 @@
+package io.github.fate_grand_automata.scripts.event
+
+import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+
+data class QuestRelease(val type: String, val targetId: Int, val value: Long)
+
+data class EventQuest(val quest: RouteQuest, val openedAt: Long, val closedAt: Long, val releases: List<QuestRelease>)
+
+data class NoPhaseQuest(val id: Int, val name: String)
+
+data class EventQuests(val candidates: List<EventQuest>, val noPhases: List<NoPhaseQuest>)
+
+@Serializable
+internal class EventWarDto(
+    val id: Int = 0,
+    val priority: Int = 0,
+    val longName: String = "",
+    val spots: List<EventSpotDto> = emptyList()
+)
+
+@Serializable
+internal class EventSpotDto(
+    val id: Int = 0,
+    val name: String = "",
+    val x: Double = 0.0,
+    val y: Double = 0.0,
+    val mapId: Int = 0,
+    val quests: List<EventQuestDto> = emptyList()
+)
+
+@Serializable
+internal class EventQuestDto(
+    val id: Int = 0,
+    val name: String = "",
+    val consumeType: String = "",
+    val consume: Int = 0,
+    val afterClear: String = "",
+    val openedAt: Long = 0,
+    val closedAt: Long = Long.MAX_VALUE,
+    val phases: List<Int> = emptyList(),
+    val flags: List<String> = emptyList(),
+    val releaseConditions: List<EventReleaseDto> = emptyList()
+)
+
+@Serializable
+internal class EventReleaseDto(val type: String = "", val targetId: Int = 0, val value: Long = 0)
+
+object EventQuestParser {
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+
+    fun parse(warJson: String, now: Long): EventQuests {
+        val war = json.decodeFromString<EventWarDto>(warJson)
+        val candidates = mutableListOf<EventQuest>()
+        val noPhases = mutableListOf<NoPhaseQuest>()
+        for (spot in war.spots) for (q in spot.quests) {
+            val eligible = q.afterClear == "repeatLast" && q.consumeType == "ap" && q.consume > 0 &&
+                "displayLoopmark" in q.flags && q.openedAt <= now && now < q.closedAt
+            if (!eligible) continue
+            val repeatPhase = q.phases.maxOrNull()
+            if (repeatPhase == null) {
+                noPhases += NoPhaseQuest(q.id, q.name)
+                continue
+            }
+            candidates += EventQuest(
+                RouteQuest(
+                    q.id, war.id, war.priority, war.longName, spot.name, q.name, q.consume, "event", q.afterClear,
+                    enemyDataAvailable = false, repeatPhase = repeatPhase,
+                    spotId = spot.id, spotX = spot.x, spotY = spot.y, mapId = spot.mapId
+                ),
+                q.openedAt, q.closedAt, q.releaseConditions.map { QuestRelease(it.type, it.targetId, it.value) }
+            )
+        }
+        return EventQuests(candidates.distinctBy { it.quest.id }, noPhases)
+    }
+}
+
+object EventEnemies {
+    fun attach(quest: RouteQuest, phaseJson: String?): RouteQuest {
+        if (phaseJson == null) return quest
+        return try {
+            AtlasWeekly.phase(quest, phaseJson)
+        } catch (e: Exception) {
+            quest
+        }
+    }
+}
