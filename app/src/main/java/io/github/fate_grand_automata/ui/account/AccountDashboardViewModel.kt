@@ -66,6 +66,27 @@ class AccountDashboardViewModel @Inject constructor(
             isScriptRunning = { ChaldeaSyncManager.isScriptRunning },
         )
     }
+    private val eventMissionLoader by lazy {
+        EventMissionLoader(
+            EventMissionStore(File(appContext.cacheDir, "event-missions"), allowDownload = { !ChaldeaSyncManager.isScriptRunning }),
+            allowDownload = { !ChaldeaSyncManager.isScriptRunning },
+        )
+    }
+    private val eventMissionSources = mutableMapOf<String, EventMissionsSource>()
+
+    internal fun eventMissions(userId: String): EventMissionsSource = eventMissionSources.getOrPut(userId) {
+        val keys = account(userId).map { version ->
+            version.data?.takeIf { it.hasEventMissions && version.server in setOf("KR", "JP") }
+                ?.let { EventMissionKey(version.server, it.snapshotTime) }
+        }
+        val controller = EventMissionController(
+            viewModelScope, keys,
+            read = { withContext(Dispatchers.IO) { CaptureTracker.loadState(userId)?.let(::eventMissionRawTables) } },
+            load = { server, raw, off, recalculate, now -> eventMissionLoader.load(server, raw, off, recalculate, now) },
+        )
+        EventMissionsSource(controller.state, controller::recalculate, controller::setOff)
+    }
+
     internal constructor(repository: BattleLogRepository, context: Context, namesCache: GameNames) : this(repository, context) {
         customCache = namesCache
     }

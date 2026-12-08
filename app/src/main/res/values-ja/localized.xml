@@ -1505,4 +1505,56 @@
     <string name="support_filter_take_profile">"プロファイル"</string>
     <string name="support_filter_line_servants">"サーヴァント: %1$s"</string>
     <string name="support_filter_line_ces">"礼装: %1$s"</string>
+    <string name="dashboard_nav_event_missions">イベントミッション</string>
+    <string name="event_missions_overview_line">%1$s · ミッション %2$d / %3$d 達成</string>
+    <string name="event_missions_none">ミッションのあるイベントは開催中ではありません。</string>
+    <string name="event_missions_loading">イベントデータを読み込み中…</string>
+    <string name="event_missions_ends">終了 %1$s</string>
+    <string name="event_missions_done">ミッション %1$d / %2$d 達成</string>
+    <string name="event_missions_as_of_just_now">たった今の時点</string>
+    <string name="event_missions_notice_no_state">アカウントデータがないため進行度は反映されていません。ログ収集後に再計算してください。</string>
+    <string name="event_missions_notice_jp">ミッション条件にはJPのイベントデータを使用しています。</string>
+    <string name="event_missions_notice_cache">スクリプト実行中のため、保存済みデータのみを使用しています。</string>
+    <string name="event_missions_notice_incomplete">一部のイベントデータを取得できませんでした。</string>
+    <string name="event_missions_issue_list">イベント一覧を取得できませんでした。</string>
+    <string name="event_missions_issue_data">一部のデータがないため、ルートを計算していません。</string>
+    <string name="event_missions_issue_many">クエストが多すぎる（80件超）ため、ルートを計算していません。</string>
+    <string name="event_missions_issue_failed">イベントデータを読み込めませんでした。</string>
+    <string name="event_missions_route">ルート</string>
+    <string name="event_missions_route_empty">周回するクエストはありません。</string>
+    <string name="event_missions_ap_count">%1$d AP × %2$d回</string>
+    <string name="event_missions_total_ap">合計 %1$s AP</string>
+    <string name="event_missions_recalculate">再計算</string>
+    <string name="event_missions_use_quest">%1$s を使用</string>
+    <string name="event_missions_left_out">除外したクエスト</string>
+    <string name="event_missions_manual">手動で確認するミッション</string>
+    <string name="event_missions_remaining">残り %1$d / %2$d</string>
+    <string name="event_missions_reason_loot">ドロップ収集</string>
+    <string name="event_missions_reason_count">ミッション数条件</string>
+    <string name="event_missions_reason_no_quest">対象となる開放済みクエストなし</string>
+    <string name="event_missions_reason_large">目標数が大きすぎます</string>
+    <string name="event_missions_reason_other">計算未対応</string>
+    <string name="event_missions_party_note">編成が必要</string>
+    <string name="event_missions_waiting">待機中のミッション</string>
+    <string name="event_missions_wait_date">%1$s に開放</string>
+    <string name="event_missions_wait_missions">他のミッション %1$d 件の達成が必要</string>
+    <string name="event_missions_wait_quests">クエスト %1$d 件のクリアが必要</string>
+    <string name="event_missions_wait_gate">不明な条件</string>
+    <string name="event_missions_locked">未開放クエスト</string>
+    <string name="event_missions_lock_quest">クエスト %1$d のクリアが必要</string>
+    <string name="event_missions_lock_mission">ミッション %1$d の達成が必要</string>
+    <string name="event_missions_lock_story">ストーリーの進行が必要</string>
+    <string name="event_missions_no_enemy">敵データのないクエスト</string>
+    <string name="event_missions_no_phase">周回できるフェーズなし</string>
+    <string name="event_missions_random">ランダムミッション %1$d 件は計算していません</string>
+    <string name="event_missions_solver_error">計算に失敗しました: %1$s</string>
+    <plurals name="event_missions_as_of_minutes">
+        <item quantity="other">%1$d分前の時点</item>
+    </plurals>
+    <plurals name="event_missions_as_of_hours">
+        <item quantity="other">%1$d時間前の時点</item>
+    </plurals>
+    <plurals name="event_missions_as_of_days">
+        <item quantity="other">%1$d日前の時点</item>
+    </plurals>
 </resources>

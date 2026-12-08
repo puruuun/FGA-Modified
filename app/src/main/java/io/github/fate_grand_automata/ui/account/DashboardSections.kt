@@ -3,14 +3,15 @@ package io.github.fate_grand_automata.ui.account
 import io.github.fate_grand_automata.capture.*
 
 /** The navigation sections, in display order. */
-internal enum class DashboardSection { Overview, Servants, Items, Formations, Collection, PresentBox }
+internal enum class DashboardSection { Overview, EventMissions, Servants, Items, Formations, Collection, PresentBox }
 
 /**
  * A section appears only when it has data, by the rules that decided which cards were shown before the navigation.
  * Formations always appears because the support formation card always did (it shows "no formation data").
  */
-internal fun dashboardSections(data: DashboardData): List<DashboardSection> = buildList {
+internal fun dashboardSections(data: DashboardData, server: String): List<DashboardSection> = buildList {
     add(DashboardSection.Overview)
+    if (data.hasEventMissions && server in setOf("KR", "JP")) add(DashboardSection.EventMissions)
     if (!data.servants.isNullOrEmpty()) add(DashboardSection.Servants)
     if (!data.inventory.isNullOrEmpty()) add(DashboardSection.Items)
     add(DashboardSection.Formations)

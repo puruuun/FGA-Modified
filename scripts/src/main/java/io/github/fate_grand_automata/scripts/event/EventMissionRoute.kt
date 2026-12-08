@@ -41,7 +41,8 @@ data class EventRoutePlan(
     val totalCount: Int,
     val usedJp: Boolean,
     val noAccountState: Boolean,
-    val solverError: String?
+    val solverError: String?,
+    val routed: List<EventMission> = emptyList()
 )
 
 object EventMissionRoute {
@@ -157,7 +158,7 @@ object EventMissionRoute {
         return EventRoutePlan(
             items, items.sumOf { it.quest.ap.toLong() * it.count }, manual, waiting, closed, meta, locked, noEnemy,
             quests.noPhases, switchedOff, remaining, missions.randomCount, done.size, missions.missions.size,
-            missions.usedJp, progress == null, solverError
+            missions.usedJp, progress == null, solverError, routable
         )
     }
 }

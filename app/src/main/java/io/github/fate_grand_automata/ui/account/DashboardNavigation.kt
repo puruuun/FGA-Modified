@@ -13,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.flowOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.text.TextAutoSize
@@ -43,6 +45,7 @@ import io.github.fate_grand_automata.util.grouped
 @StringRes
 private fun DashboardSection.label() = when (this) {
     DashboardSection.Overview -> R.string.dashboard_nav_overview
+    DashboardSection.EventMissions -> R.string.dashboard_nav_event_missions
     DashboardSection.Servants -> R.string.dashboard_nav_servants
     DashboardSection.Items -> R.string.dashboard_nav_items
     DashboardSection.Formations -> R.string.dashboard_nav_formations
@@ -59,8 +62,13 @@ internal fun DashboardNavigation(
     progress: DashboardProgress = DashboardProgress(),
     questRecords: QuestRecordsSource? = null,
     shopRecords: ShopRecordsSource? = null,
+    eventMissions: EventMissionsSource? = null,
 ) {
-    val sections = remember(data) { dashboardSections(data) }
+    val sections = remember(data, server) { dashboardSections(data, server) }
+    val missionFlow = remember(eventMissions, DashboardSection.EventMissions in sections) {
+        if (DashboardSection.EventMissions in sections && eventMissions != null) eventMissions.state else flowOf(EventMissionUiState())
+    }
+    val missionState by missionFlow.collectAsStateWithLifecycle(EventMissionUiState(loading = true))
     var chosen by rememberSaveable { mutableStateOf(sectionOfBlock(initialSection).name) }
     val selected = resolveSection(DashboardSection.entries.firstOrNull { it.name == chosen } ?: DashboardSection.Overview, sections)
     LaunchedEffect(selected) { chosen = selected.name }
@@ -79,7 +87,7 @@ internal fun DashboardNavigation(
                     }
                 }
             }
-            SectionPane(selected, data, names, battle, outside, friendCount, now, true, openLogs, target, initialSection, progress, questRecords, shopRecords, Modifier.weight(1f))
+            SectionPane(selected, data, names, battle, outside, friendCount, now, true, openLogs, target, initialSection, progress, questRecords, shopRecords, missionState, eventMissions, onSelect, Modifier.weight(1f))
         } else Column(Modifier.fillMaxSize()) {
             AccountHeader(data, displayName, server, now, wide = false, Modifier.padding(horizontal = HEADER_PADDING, vertical = 8.dp))
             PrimaryScrollableTabRow(selectedTabIndex = sections.indexOf(selected).coerceAtLeast(0), edgePadding = 8.dp) {
@@ -91,7 +99,7 @@ internal fun DashboardNavigation(
                     )
                 }
             }
-            SectionPane(selected, data, names, battle, outside, friendCount, now, false, openLogs, target, initialSection, progress, questRecords, shopRecords, Modifier.weight(1f))
+            SectionPane(selected, data, names, battle, outside, friendCount, now, false, openLogs, target, initialSection, progress, questRecords, shopRecords, missionState, eventMissions, onSelect, Modifier.weight(1f))
         }
     }
 }
@@ -117,7 +125,8 @@ private fun RailItem(label: String, selected: Boolean, onClick: () -> Unit, name
 private fun SectionPane(
     selected: DashboardSection, data: DashboardData, names: GameNameMap, battle: BattleLogEntry?, outside: OutsideLogEntry?,
     friendCount: Int?, now: Long, wide: Boolean, openLogs: () -> Unit, target: BringIntoViewRequester, initialSection: Int, progress: DashboardProgress,
-    questRecords: QuestRecordsSource?, shopRecords: ShopRecordsSource?, modifier: Modifier,
+    questRecords: QuestRecordsSource?, shopRecords: ShopRecordsSource?, missionState: EventMissionUiState, eventMissions: EventMissionsSource?,
+    onSelect: (DashboardSection) -> Unit, modifier: Modifier,
 ) {
     key(selected) {
         Column(
@@ -127,7 +136,13 @@ private fun SectionPane(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             when (selected) {
-                DashboardSection.Overview -> DashboardOverview(data, names, friendCount, battle, outside, now, wide, openLogs, progress)
+                DashboardSection.Overview -> DashboardOverview(
+                    data, names, friendCount, battle, outside, now, wide, openLogs, progress,
+                    eventMissionLines(missionState, now), { onSelect(DashboardSection.EventMissions) },
+                )
+                DashboardSection.EventMissions -> DashboardEventMissionsSection(
+                    missionState, now, { eventMissions?.recalculate?.invoke() }, { e, q, off -> eventMissions?.setOff?.invoke(e, q, off) },
+                )
                 DashboardSection.Servants -> DashboardServantsSection(data)
                 DashboardSection.Items -> data.inventory?.let { DashboardItemsSection(it, names) }
                 DashboardSection.Formations -> DashboardFormationsSection(data, names)

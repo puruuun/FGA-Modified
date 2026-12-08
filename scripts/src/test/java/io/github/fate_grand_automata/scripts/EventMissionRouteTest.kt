@@ -355,4 +355,9 @@ class EventMissionRouteTest {
         assertEquals(0L, p.totalAp)
         assertNotNull(p.solverError)
     }
-}
+
+    @Test fun `routed lists the missions that went to the solver`() {
+        val missions = missionsOf(listOf(mission(1, target = 3), mission(2, target = 1, manualReason = "loot"), mission(3, target = 1, gates = MissionGates(unknown = listOf("x")))))
+        val p = EventMissionRoute.plan(missions, questsOf(listOf(quest(1, 10, 1))), emptyMap(), EventProgress(), 0)
+        assertEquals(listOf(1), p.routed.map { it.id })
+    }}

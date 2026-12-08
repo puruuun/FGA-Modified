@@ -42,17 +42,18 @@ private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
 internal fun DashboardOverview(
     data: DashboardData, names: GameNameMap, friendCount: Int?, battle: BattleLogEntry?, outside: OutsideLogEntry?,
     now: Long, wide: Boolean, openLogs: () -> Unit, progress: DashboardProgress = DashboardProgress(),
+    eventMissions: List<EventMissionLine> = emptyList(), openEventMissions: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().testTag("dashboard-overview"), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         val first: @Composable ColumnScope.() -> Unit = {
             OverviewResourceList(data, names)
             OverviewFruits(data, names)
             // Narrow: right after the resources and apples. Wide: the top of the right column instead.
-            if (!wide) OverviewProgress(progress, now)
+            if (!wide) OverviewProgress(progress, now, eventMissions, openEventMissions)
             data.servants?.takeIf { it.isNotEmpty() }?.let { OverviewServants(it, data.servantCatalog) }
         }
         val second: @Composable ColumnScope.() -> Unit = {
-            if (wide) OverviewProgress(progress, now)
+            if (wide) OverviewProgress(progress, now, eventMissions, openEventMissions)
             data.storage?.let { OverviewStorage(it) }
             if (battle != null || outside != null) OverviewRecent(battle, outside, names, openLogs)
             // The left column is the longer one, so the account block fills the empty end of the right column.
@@ -71,7 +72,7 @@ internal fun DashboardOverview(
 }
 
 @Composable
-private fun OverviewTitle(text: String) {
+internal fun OverviewTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
@@ -84,8 +85,8 @@ internal fun weeklyDates(start: Long, end: Long, locale: Locale = Locale.getDefa
 
 /** Hidden as a whole when it has no line; events that are not running are left out. */
 @Composable
-private fun OverviewProgress(progress: DashboardProgress, now: Long) {
-    if (progress.isEmpty(now)) return
+private fun OverviewProgress(progress: DashboardProgress, now: Long, eventMissions: List<EventMissionLine>, openEventMissions: () -> Unit) {
+    if (progress.isEmpty(now) && eventMissions.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("overview-progress")) {
         OverviewTitle(stringResource(R.string.dashboard_overview_progress))
         progress.weekly?.let { weekly ->
@@ -111,6 +112,7 @@ private fun OverviewProgress(progress: DashboardProgress, now: Long) {
                 )
             }
         }
+        OverviewEventMissions(eventMissions, openEventMissions)
     }
 }
 

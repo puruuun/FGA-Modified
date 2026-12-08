@@ -1693,4 +1693,56 @@
     <string name="support_filter_take_profile">"프로필"</string>
     <string name="support_filter_line_servants">"서번트: %1$s"</string>
     <string name="support_filter_line_ces">"예장: %1$s"</string>
+    <string name="dashboard_nav_event_missions">이벤트 미션</string>
+    <string name="event_missions_overview_line">%1$s · 미션 %2$d / %3$d 완료</string>
+    <string name="event_missions_none">진행 중인 미션 이벤트가 없습니다.</string>
+    <string name="event_missions_loading">이벤트 데이터를 불러오는 중…</string>
+    <string name="event_missions_ends">종료 %1$s</string>
+    <string name="event_missions_done">미션 %1$d / %2$d 완료</string>
+    <string name="event_missions_as_of_just_now">방금 기준</string>
+    <string name="event_missions_notice_no_state">계정 데이터가 없어 진행도를 반영하지 않았습니다. 로그를 수집한 뒤 다시 계산하세요.</string>
+    <string name="event_missions_notice_jp">미션 조건은 JP 이벤트 데이터를 사용했습니다.</string>
+    <string name="event_missions_notice_cache">스크립트 실행 중이라 저장된 데이터만 사용했습니다.</string>
+    <string name="event_missions_notice_incomplete">일부 이벤트 데이터를 가져오지 못했습니다.</string>
+    <string name="event_missions_issue_list">이벤트 목록을 가져오지 못했습니다.</string>
+    <string name="event_missions_issue_data">일부 데이터가 없어 루트를 계산하지 않았습니다.</string>
+    <string name="event_missions_issue_many">퀘스트가 너무 많아(80개 초과) 루트를 계산하지 않았습니다.</string>
+    <string name="event_missions_issue_failed">이벤트 데이터를 불러오지 못했습니다.</string>
+    <string name="event_missions_route">루트</string>
+    <string name="event_missions_route_empty">돌 퀘스트가 없습니다.</string>
+    <string name="event_missions_ap_count">%1$d AP × %2$d회</string>
+    <string name="event_missions_total_ap">합계 %1$s AP</string>
+    <string name="event_missions_recalculate">다시 계산</string>
+    <string name="event_missions_use_quest">%1$s 사용</string>
+    <string name="event_missions_left_out">제외한 퀘스트</string>
+    <string name="event_missions_manual">직접 확인할 미션</string>
+    <string name="event_missions_remaining">%1$d / %2$d 남음</string>
+    <string name="event_missions_reason_loot">드롭 수집</string>
+    <string name="event_missions_reason_count">미션 수 조건</string>
+    <string name="event_missions_reason_no_quest">카운트되는 열린 퀘스트 없음</string>
+    <string name="event_missions_reason_large">목표 수가 너무 큼</string>
+    <string name="event_missions_reason_other">계산 미지원</string>
+    <string name="event_missions_party_note">편성 필요</string>
+    <string name="event_missions_waiting">대기 중인 미션</string>
+    <string name="event_missions_wait_date">%1$s에 열림</string>
+    <string name="event_missions_wait_missions">다른 미션 %1$d개 달성 필요</string>
+    <string name="event_missions_wait_quests">퀘스트 %1$d개 클리어 필요</string>
+    <string name="event_missions_wait_gate">알 수 없는 조건</string>
+    <string name="event_missions_locked">잠긴 퀘스트</string>
+    <string name="event_missions_lock_quest">퀘스트 %1$d 클리어 필요</string>
+    <string name="event_missions_lock_mission">미션 %1$d 달성 필요</string>
+    <string name="event_missions_lock_story">스토리 진행 필요</string>
+    <string name="event_missions_no_enemy">적 데이터가 없는 퀘스트</string>
+    <string name="event_missions_no_phase">반복 페이즈 없음</string>
+    <string name="event_missions_random">랜덤 미션 %1$d개는 계산하지 않음</string>
+    <string name="event_missions_solver_error">계산 실패: %1$s</string>
+    <plurals name="event_missions_as_of_minutes">
+        <item quantity="other">%1$d분 전 기준</item>
+    </plurals>
+    <plurals name="event_missions_as_of_hours">
+        <item quantity="other">%1$d시간 전 기준</item>
+    </plurals>
+    <plurals name="event_missions_as_of_days">
+        <item quantity="other">%1$d일 전 기준</item>
+    </plurals>
 </resources>
