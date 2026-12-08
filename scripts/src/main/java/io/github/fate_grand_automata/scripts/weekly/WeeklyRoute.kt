@@ -2,7 +2,6 @@ package io.github.fate_grand_automata.scripts.weekly
 
 import kotlinx.serialization.Serializable
 
-/** Server-local Atlas data. Enemy entries represent one enemy-deck entity, never player/support decks. */
 @Serializable
 data class RouteEnemy(val id: Int, val classId: Int, val traits: Set<Int>, val summoned: Boolean = false)
 @Serializable
@@ -11,29 +10,23 @@ data class RouteQuest(
     val name: String, val ap: Int, val type: String, val afterClear: String,
     val traits: Set<Int> = emptySet(), val enemies: List<RouteEnemy> = emptyList(),
     val enemyDataAvailable: Boolean = true, val repeatPhase: Int = 1,
-    /** Where the quest sits on the chapter map (Atlas spot id, map-pixel coordinates and the map it belongs to). */
     val spotId: Int = 0, val spotX: Double = 0.0, val spotY: Double = 0.0, val mapId: Int = 0,
-    /** All Atlas free quests at the spot, before enabled/route filters. Zero means unknown. */
     val spotFreeQuests: Int = 0
 ) {
     fun repeatable(excludedWars: Set<Int>, allowEvent: Boolean = false): Boolean = warId !in excludedWars && ap > 0 &&
         (type == "free" || (allowEvent && type == "event") || id in AtlasWeekly.TREASURE_VAULT_QUESTS) && afterClear == "repeatLast"
 }
 
-/** One map image of a war. [width] and [height] are the display size in map pixels; the PNG itself is a power-of-two texture. */
 @Serializable
 data class WarMap(val id: Int, val image: String, val width: Int, val height: Int,
     val mapGimmicks: List<MapGimmick> = emptyList())
 
-/** Atlas image centre in display-map pixels; scale is in thousandths. */
 @Serializable
 data class MapGimmick(val image: String = "", val x: Double = 0.0, val y: Double = 0.0,
     val depthOffset: Int = 0, val scale: Int = 1000)
 
-/** Chapter data the navigation needs: the list button art and the map images. */
 @Serializable
 data class WarInfo(val id: Int, val name: String, val banner: String, val maps: List<WarMap>, val spots: Map<Int, String> = emptyMap(),
-    /** D-37: the Atlas free quest names of each spot (spot id to names, only spots that have any). */
     val spotQuests: Map<Int, List<String>> = emptyMap())
 
 enum class MissionKind { EnemyTraitAny, EnemyTraitAll, EnemyClass, ServantClass, EnemyId, QuestClear, QuestTrait, Unsupported }
@@ -41,7 +34,6 @@ data class RouteMission(
     val id: Int, val name: String, val target: Int, val kind: MissionKind,
     val ids: Set<Int> = emptySet(), val excludeSummoned: Boolean = true,
     val questTraits: Set<Int> = emptySet(),
-    /** The "clear every mission" mission: it completes by itself once the others are done, so it is neither routed nor manual. */
     val meta: Boolean = false
 ) {
     fun contribution(q: RouteQuest): Int {
@@ -69,29 +61,16 @@ data class RoutePlan(val items: List<RouteItem>, val manual: List<RouteMission>)
     val totalAp: Long get() = items.sumOf { it.quest.ap.toLong() * it.count }
 }
 
-/**
- * Exact integer covering: minimize sum(AP * x) subject to sum(contribution * x) >= target per mission, x >= 0 integer.
- *
- * Implemented from scratch as best-first branch and bound. Each node's LP relaxation (with the branching bounds on x)
- * is solved through its dual, max b.y - u.w s.t. A^T y - w <= c, which has a feasible origin because AP > 0, so a plain
- * Bland-rule tableau simplex is enough. The primal solution is read from the slack reduced costs. Every node also
- * contributes the ceiling of its LP solution as a feasible incumbent. Because AP is integral, a node is pruned when
- * ceil(bound) cannot beat the incumbent. Hitting [maxNodes] fails explicitly rather than reporting an unproven route.
- *
- * Quests with an identical or dominated (cheaper-or-equal and covering at least as much) contribution vector are
- * dropped first. Input order never changes the answer: quests are sorted by main-record order, war ID, quest ID.
- */
 object WeeklyRouteSolver {
     val order: Comparator<RouteQuest> = compareBy<RouteQuest>({ it.warOrder }, { it.warId }, { it.id })
     private const val EPS = 1e-7
 
-    /** Lostbelt No.7 Mictlan: its maps are switched with layer buttons, so it is never a candidate (design 0009 D-9). */
+    // design 0009 D-9
     const val MICTLAN_WAR = 311
 
-    /** Ordeal Calls I-IV (wars 402-405) are excluded as well (design 0009 D-34), on every server. */
+    // design 0009 D-34
     val ORDEAL_CALL_WARS: Set<Int> = setOf(402, 403, 404, 405)
 
-    /** Chapters that are never route candidates, probe targets, settings entries or chapter-list rows. */
     val EXCLUDED_WARS: Set<Int> = setOf(MICTLAN_WAR) + ORDEAL_CALL_WARS
 
     fun solve(missions: List<RouteMission>, quests: List<RouteQuest>, excludedWars: Set<Int>, maxNodes: Int = 200_000, allowEvent: Boolean = false): RoutePlan {
@@ -160,7 +139,7 @@ object WeeklyRouteSolver {
                         if (ratio < best - EPS || (ratio < best + EPS && leave >= 0 && basis[r] < basis[leave])) { best = ratio; leave = r }
                     }
                 }
-                if (leave < 0) return null // dual unbounded: demand cannot be met under these bounds
+                if (leave < 0) return null
                 val pivot = t[leave][enter]
                 for (c in 0 until width) t[leave][c] /= pivot
                 for (r in 0..rows.size) if (r != leave) {
