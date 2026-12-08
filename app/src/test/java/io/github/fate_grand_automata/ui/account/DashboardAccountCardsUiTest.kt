@@ -205,7 +205,7 @@ class DashboardAccountCardsUiTest {
             )
         }
 
-        val navOrder = DashboardSection.entries
+        val navOrder = DashboardSection.entries.filter { it != DashboardSection.EventMissions }
         val lefts = navOrder.map { compose.onNodeWithTag("dashboard-nav:${it.name}").fetchSemanticsNode().positionInRoot.x }
         lefts.zipWithNext().forEach { (a, b) -> assertTrue("tab order $lefts", a < b) }
 

@@ -138,8 +138,6 @@ internal class EventMissionLoader(
             .take(MAX_EVENTS)
 
         val events = mutableListOf<EventMissionEvent>()
-        var snapshot: Long? = null
-        var noState = false
         for (entry in running) {
             coroutineContext.ensureActive()
             val kr = get("nice/$server/event/${entry.id}", EventMissionStore.EVENT_LIMIT, { parsesEvent(it) }) { _, m -> refreshOnRecalculate(m) }
@@ -162,6 +160,7 @@ internal class EventMissionLoader(
             server, events, raw?.snapshotTime, cacheOnly = flags.blocked, incomplete = flags.incomplete, now = now
         )
     }
+
     private fun parsesEvent(text: String) = runCatching { EventMissionParser.parse(text); true }.getOrDefault(false)
 
     private fun parsesWar(text: String) = runCatching { EventQuestParser.parse(text, 0); true }.getOrDefault(false)
