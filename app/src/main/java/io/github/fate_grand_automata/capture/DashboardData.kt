@@ -321,12 +321,10 @@ internal fun projectLogin(login: List<JsonObject>?, milestones: List<JsonObject>
     val row = login?.firstOrNull()
     val total = row?.number("totalLoginCount")
     // `mstTotalLogin.script` is a string on KR and an object on JP and is never read.
-    val next = days?.filter { total == null || it > total }?.minOrNull() ?: days?.maxOrNull()
     return DashboardLogin(total, row?.number("seqLoginCount"), next).takeIf { it.total != null || it.seq != null || it.nextRewardDay != null }
 }
 
 /** `svtId` inside `deckInfo` is always 0, so servants and CEs are found through `userSvtId` and `userSvtEquipIds`. */
-    if (decks == null || svts == null) return emptyList()
     val svtById = svts.mapNotNull { row -> row.number("id")?.let { it to row } }.toMap()
     val equipById = equips.orEmpty().mapNotNull { row -> row.number("id")?.let { it to row } }.toMap()
     return decks.mapNotNull { deck ->
@@ -355,7 +353,6 @@ private const val EVENT_POINT_WINDOW_SECONDS = 30L * 24 * 3600
 internal fun projectProgressInput(snapshotTime: Long, missions: List<JsonObject>?, points: List<JsonObject>?): DashboardProgressInput? {
     if (missions == null && points == null) return null
     // 4 = achieved, 5 = reward received; a mission without a row is not done.
-        row.number("missionId")?.takeIf { row.number("missionProgressType") in setOf(4L, 5L) }
     }?.toSet()
     val events = points.orEmpty().mapNotNull { row ->
         if (row.number("groupId") != 0L) return@mapNotNull null
@@ -530,10 +527,8 @@ private fun projectSummons(
 }
 
 /** Skill and append levels summed; a locked or unknown slot counts 0. */
-internal val DashboardServant.appendSum: Long get() = appends.sumOf { it ?: 0L }
 
 /** Servants without a value for the sorted column come last in both directions. */
-    val x = select(a)
     val y = select(b)
     when {
         x == null && y == null -> 0
@@ -545,7 +540,6 @@ internal val DashboardServant.appendSum: Long get() = appends.sumOf { it ?: 0L }
 }
 
 /** Bond is the rank, then the points inside the rank. Level sorts by the maximum level, as it always has. */
-    ServantSort.Name -> byValue(descending) { it.name.lowercase() }
     ServantSort.Cost -> byValue(descending) { it.cost }
     ServantSort.Level -> byValue(descending) { it.maxLevel }
     ServantSort.Bond -> byValue<Long>(descending) { it.bond }.then(byValue(descending) { it.friendship })
@@ -555,7 +549,6 @@ internal val DashboardServant.appendSum: Long get() = appends.sumOf { it ?: 0L }
 }
 
 /**
- * sorted; the sorted column itself is left out), and finally the servant id, so the order is stable and the same
  * whichever way the column points.
  */
 internal fun List<DashboardServant>.selectServants(sort: ServantSort, descending: Boolean, classes: Set<String>?): List<DashboardServant> {
@@ -565,7 +558,6 @@ internal fun List<DashboardServant>.selectServants(sort: ServantSort, descending
 }
 
 /** One projection per immutable state/Atlas version. Owned by a single account flow. */
-    private var previous: AccountState? = null
     private var previousNames: GameNameMap? = null
     private var projection: DashboardData? = null
     suspend fun get(state: AccountState?, names: GameNameMap): DashboardData? = withContext(Dispatchers.Default) {
