@@ -65,7 +65,11 @@ Atlas에서 직접 확인한 것(2026-12-09):
 
 - 이벤트의 `warIds`에 있는 퀘스트 가운데 `afterClear == "repeatLast"`, `consumeType == "ap"`, `consume > 0`, `openedAt ≤ 지금 < closedAt`인 것.
 - 적 구성이 없는 퀘스트는 적 처치 미션에 기여 0으로 계산하고 "적 정보 없음"으로 표시합니다. 퀘스트 클리어 미션에는 그대로 씁니다.
-- 고난이도 같은 퀘스트를 빼는 기준은 M-4 측정 뒤 정합니다. 그전에는 루트 확인 화면에서 퀘스트별로 끌 수 있게 합니다.
+- 퀘스트 `flags`에 `displayLoopmark`(게임의 반복 표시)가 있는 것만 후보입니다. 고난이도 퀘스트는 AP 5, `notRetrievable`·`dropFirstTimeOnly`이고 `displayLoopmark`가 없어서 빠집니다(M-4). 화면에서 퀘스트별로 끌 수도 있습니다.
+- **개방 조건(`releaseConditions`)**: 이벤트 프리퀘스트는 날짜 말고도 스토리 퀘스트 클리어(`questClear`, `questClearPhase`), 미션 달성(`eventMissionAchieve`), 공통 개방(`commonRelease`)에 걸려 열립니다. 계정 상태의 `userQuest`(퀘스트별 `clearNum`)와 미션 상태로 판정합니다.
+  - 그 퀘스트를 이미 한 번 이상 클리어했으면 열린 것으로 봅니다.
+  - 아니면 `questClear`·`questClearPhase`·`eventMissionAchieve` 조건이 모두 채워졌을 때만 열린 것으로 봅니다. `commonRelease`처럼 판정할 수 없는 조건이 있으면 "잠김(스토리 진행 필요)"으로 두고 계산에서 뺍니다.
+  - 잠긴 퀘스트는 열림 대기 목록에 이유와 함께 보여 줍니다.
 
 ### D-4. 미션 조건
 
@@ -76,8 +80,10 @@ Atlas에서 직접 확인한 것(2026-12-09):
 | `condType == "questClear"` | 퀘스트 클리어(`targetIds`의 퀘스트) |
 | `missionCondType` 1, 2, 13, 14, 15 | 지금 주간과 같은 종류 |
 | `missionCondType` 10 | 퀘스트 클리어(상세 `targetIds`의 퀘스트) |
-| `missionCondType` 22 | 퀘스트 클리어로 계산하고 "○○ 편성 필요"를 붙임 |
-| `missionCondType` 12, 그 밖의 값, `svtLimit`·`svtFriendship` 같은 조건 | 수동 |
+| `missionCondType` 22, 18 | 퀘스트 클리어로 계산하고 "○○ 편성 필요"(22: 특정 서번트, 18: 특정 클래스)를 붙임 |
+| `missionCondType` 12, 8(전리품 획득), 그 밖의 값, `svtLimit`·`svtFriendship`·`questGroupClear` 같은 조건 | 수동 |
+| `condType == "questClearPhase"` | 퀘스트 클리어(해당 퀘스트) |
+| **랜덤 미션**: 조건에 `startRandomMission`이 있거나 상세의 `conditionLinkType == "randomMissionStart"` | 계정마다 무작위로 주어지므로 계산과 목록에서 빼고, "랜덤 미션 n개는 계산하지 않음"만 표시 |
 | `eventMissionClear`처럼 다른 미션을 모두 깨는 미션 | 주간처럼 계산에서 빼고 자동 달성으로 표시 |
 
 - 받아들이는 조건 상세는 `logicType == 1`, `addTargetIds` 비어 있음, `conditionLinkType`이 `"masterMissionStart"`(주간)이거나 `"missionStart"`이면서 `targetEventIds`가 비어 있거나 이 이벤트 번호만 담은 것.
@@ -128,9 +134,19 @@ Atlas에서 직접 확인한 것(2026-12-09):
 - **M-4** 이벤트 전쟁의 `repeatLast` 퀘스트 가운데 고난이도, 레이드처럼 루트에서 기본으로 빼야 할 것이 있는지와, 그 구별 기준(퀘스트 플래그, 이름, AP).
 - **M-5** KR 이벤트가 JP와 다르게 바뀐 경우(퀘스트나 미션이 빠지거나 더해짐)가 있는지. 최근 KR 이벤트 몇 개로 확인합니다.
 
+### 측정 결과 (2026-12-09)
+
+Atlas에서 최근 KR 이벤트 11개(80476~80534)와 같은 번호의 JP 데이터를 내려받아 확인했습니다(로컬 `build/atlas-0029/`, 커밋하지 않음).
+
+- **M-1**: KR 주간 미션 100478의 조건 상세 2002305~2002307이 캡처의 `conditionDetailId`와 같은 번호로 Atlas에 있습니다. 미션 번호는 대시보드가 이미 맞춰 쓰고 있습니다. 진행 중인 미션 이벤트의 캡처로 한 번 더 대조하는 일은 다음 미션 이벤트 때 합니다.
+- **M-2**: 11개 가운데 미션이 있는 이벤트는 3개입니다(80476 100개, 80490 100개, 80534 295개 중 랜덤 195개). 조건 상세 종류: 2(234), 13(44), 12(63), 14(18), 10(16), 15(14), 22(6), 그리고 랜덤 미션에서만 8(30)과 18(30). 조건 종류에 `questClearPhase`, `questGroupClear`, `startRandomMission`이 더 있습니다. D-4 표에 반영했습니다.
+- **M-3**: 지금은 진행 중인 JP 미션 이벤트가 없어 재지 못했습니다. D-1대로 들어온 데이터만 쓰므로 동작에는 영향이 없고, 다음 JP 미션 이벤트 첫날에 확인합니다.
+- **M-4**: 세 이벤트의 `repeatLast`·AP 퀘스트 45개 가운데 고난이도 3개만 `displayLoopmark`가 없습니다(AP 5, `notRetrievable`). 나머지 42개는 모두 `displayLoopmark`가 있습니다. 퀘스트의 개방 조건은 D-3에 반영했습니다.
+- **M-5**: 세 이벤트 모두 KR과 JP의 미션 번호, 조건, 목표 수, 대상이 같고 날짜만 다릅니다. 날짜 조건은 이벤트 시작 기준 같은 시간 뒤에 열립니다(80490만 KR이 2시간 늦게 시작해 차이가 2시간). 적 구성은 KR에 없고 JP에 있습니다(퀘스트 94143904: KR 웨이브 0·0·0, JP 3·3·3).
+
 ## 6. 완료 기준
 
-- 고정한 Atlas 샘플(80424 KR과 JP)로: 미션 100개가 D-4 표대로 분류되고, 진행도를 적용한 남은 수와 루트가 손으로 계산한 값과 같습니다.
+- 고정한 Atlas 샘플(80476 KR과 JP, 80534 KR)로: 미션이 D-4 표대로 분류되고(랜덤 미션 제외 포함), 진행도를 적용한 남은 수와 루트가 손으로 계산한 값과 같습니다.
 - 주간 미션의 기존 단위 테스트가 그대로 통과하고, 주간 미션 해석 결과가 바뀌지 않습니다.
 - 진행도 없음, 미션 없는 이벤트, 적 정보 없는 퀘스트, 열림 대기 미션 각각의 테스트가 있습니다.
 - 새 가드 테스트는 가드를 끄면 실패하는 것을 확인합니다.
