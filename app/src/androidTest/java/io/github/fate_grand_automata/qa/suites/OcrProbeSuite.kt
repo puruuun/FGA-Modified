@@ -58,6 +58,9 @@ internal fun runOcrProbeCase(runner: SupportDeviceTestRunner, case: JSONObject):
         } else if (test.startsWith("cores-")) {
             if (!tractThreadsBuilt()) return tractThreadsSkipped(test)
             runCoreCase(runner, case, test)
+        } else if (test.startsWith("shared-")) {
+            if (!tractThreadsBuilt()) return tractThreadsSkipped(test)
+            runSharedCase(runner, case, test)
         } else if (test.startsWith("tract-width-") || test.startsWith("tract-threads-")) {
             val threads = case.optInt("threads", 1)
             if (threads > 1 && !tractThreadsBuilt()) return tractThreadsSkipped(test)

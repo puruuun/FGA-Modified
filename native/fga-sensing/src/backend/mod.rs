@@ -81,6 +81,12 @@ fn backend_error(error: impl std::fmt::Display) -> Error {
     Error::Backend(format!("{error:#}"))
 }
 
+// #924, docs/agents/rust-native.md
+#[cfg(all(feature = "tract", any(test, feature = "tract-threads")))]
+mod shared_tract;
+#[cfg(all(feature = "tract", any(test, feature = "tract-threads")))]
+pub use self::shared_tract::{PlanTiming, SharedTract, SharedTractHandle};
+
 #[cfg(test)]
 mod tests {
     use super::*;

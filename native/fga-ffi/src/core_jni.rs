@@ -66,3 +66,59 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_qa_NativeProbe_ocrCo
     });
     to_java(&mut env, text)
 }
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_fate_1grand_1automata_qa_NativeProbe_ocrSharedRun<'local>(
+    mut env: JNIEnv<'local>,
+    _this: JObject<'local>,
+    model_path: JString<'local>,
+    pixels: JByteArray<'local>,
+    widths: JIntArray<'local>,
+    heights: JIntArray<'local>,
+    workers: jint,
+    model: jint,
+) -> jstring {
+    let text = run_guarded(|| {
+        let path: String = env
+            .get_string(&model_path)
+            .map_err(|e| format!("modelPath: {e}"))?
+            .into();
+        let pixel_count = env
+            .get_array_length(&pixels)
+            .map_err(|e| format!("pixels: {e}"))?;
+        let width_count = env
+            .get_array_length(&widths)
+            .map_err(|e| format!("widths: {e}"))?;
+        let height_count = env
+            .get_array_length(&heights)
+            .map_err(|e| format!("heights: {e}"))?;
+        probes::cores::check_array_lengths(pixel_count, width_count, height_count)?;
+        let widths = int_array(&mut env, &widths, "widths")?;
+        let heights = int_array(&mut env, &heights, "heights")?;
+        let pixels = env
+            .convert_byte_array(&pixels)
+            .map_err(|e| format!("pixels: {e}"))?;
+        let crops = probes::cores::split_crops(&pixels, &widths, &heights)?;
+        drop(pixels);
+        probes::ocr_shared_run(&path, &crops, workers, model)
+    });
+    to_java(&mut env, text)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_fate_1grand_1automata_qa_NativeProbe_ocrSharedKoreanLoad<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _this: JObject<'local>,
+    model_path: JString<'local>,
+) -> jstring {
+    let text = run_guarded(|| {
+        let path: String = env
+            .get_string(&model_path)
+            .map_err(|e| format!("modelPath: {e}"))?
+            .into();
+        probes::ocr_shared_korean_load(&path)
+    });
+    to_java(&mut env, text)
+}

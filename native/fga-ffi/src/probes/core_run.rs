@@ -34,6 +34,10 @@ pub fn ocr_core_survey() -> Result<String, String> {
 
 pub trait CropReader {
     fn read(&mut self, crop: &GrayImage) -> Result<String, String>;
+
+    fn plan_lookup(&self) -> Option<Duration> {
+        None
+    }
 }
 
 impl CropReader for Recognizer<TractBackend> {
@@ -44,19 +48,19 @@ impl CropReader for Recognizer<TractBackend> {
     }
 }
 
-struct Lane<R> {
-    reader: R,
-    pool: Vec<String>,
+pub(super) struct Lane<R> {
+    pub(super) reader: R,
+    pub(super) pool: Vec<String>,
 }
 
-struct Load {
-    micros: u128,
-    pool_threads: usize,
-    memory_before: String,
-    memory_after: String,
+pub(super) struct Load {
+    pub(super) micros: u128,
+    pub(super) pool_threads: usize,
+    pub(super) memory_before: String,
+    pub(super) memory_after: String,
 }
 
-fn memory_json() -> String {
+pub(super) fn memory_json() -> String {
     memory_status().unwrap_or_else(|e| error_json(&e))
 }
 
@@ -128,7 +132,7 @@ fn load_lane(
     ))
 }
 
-struct ReadRecord {
+pub(super) struct ReadRecord {
     index: usize,
     worker: usize,
     total: Duration,
@@ -140,10 +144,11 @@ struct ReadRecord {
     caller_wait: Option<u64>,
     pool_run: Option<u64>,
     pool_wait: Option<u64>,
+    plan_lookup: Option<Duration>,
     text: String,
 }
 
-struct LaneResult {
+pub(super) struct LaneResult {
     worker: usize,
     pins: Vec<PinRecord>,
     warmup: Option<(Duration, Option<u32>)>,
@@ -307,6 +312,7 @@ fn run_lane<R: CropReader, O: MaskOps>(
         let read = lane.reader.read(crop);
         let total = started.elapsed();
         let sampling = Instant::now();
+        let plan_lookup = lane.reader.plan_lookup();
         let caller_after = sample_thread(CALLER);
         let pool_after = sample_pool(&lane.pool);
         let freq_after = sampler.sample();
@@ -337,6 +343,7 @@ fn run_lane<R: CropReader, O: MaskOps>(
             caller_wait: delta(caller_before.wait_ns, caller_after.wait_ns),
             pool_run: pool_pairs(&pool_before, &pool_after, |s| s.run_ns),
             pool_wait: pool_pairs(&pool_before, &pool_after, |s| s.wait_ns),
+            plan_lookup,
             text,
         });
     }
@@ -352,7 +359,7 @@ fn run_lane<R: CropReader, O: MaskOps>(
     result
 }
 
-fn run_lanes<R: CropReader + Send, O: MaskOps>(
+pub(super) fn run_lanes<R: CropReader + Send, O: MaskOps>(
     lanes: &mut [Lane<R>],
     plan: &Plan,
     crops: &[GrayImage],
@@ -482,6 +489,30 @@ pub fn ocr_core_run(
     ))
 }
 
+fn plan_lookup_json(reads: &[&ReadRecord]) -> String {
+    let mut nanos: Vec<u128> = reads
+        .iter()
+        .filter_map(|r| r.plan_lookup)
+        .map(|d| d.as_nanos())
+        .collect();
+    if nanos.is_empty() {
+        return String::new();
+    }
+    nanos.sort_unstable();
+    let us = |ns: Option<&u128>| {
+        ns.map_or("null".to_owned(), |&ns| {
+            format!("{:.3}", ns as f64 / 1000.0)
+        })
+    };
+    format!(
+        "\"planLookupUs\":{{\"reads\":{},\"min\":{},\"median\":{},\"max\":{}}},",
+        nanos.len(),
+        us(nanos.first()),
+        us(nanos.get((nanos.len() - 1) / 2)),
+        us(nanos.last())
+    )
+}
+
 fn mask_json(mask: &Result<Vec<u32>, OsError>) -> String {
     match mask {
         Ok(cpus) => list_json(cpus),
@@ -549,7 +580,7 @@ fn sched_json(reads: &[&ReadRecord], field: fn(&ReadRecord) -> Option<u64>) -> S
 }
 
 #[allow(clippy::too_many_arguments)]
-fn report(
+pub(super) fn report(
     config: &str,
     plan: &Plan,
     fast: &Result<FastSet, String>,
@@ -668,12 +699,13 @@ fn report(
         String::new()
     };
     let fast_cores = fast.as_ref().map(|f| f.cores.clone()).unwrap_or_default();
+    let lookup = plan_lookup_json(&reads);
     format!(
         "{{{config},\"applicable\":true,\"workers\":{},\"targets\":[{}],\"crops\":{crops},\
          \"reads\":{},\"errors\":[{}],\"loads\":[{}],\"pins\":[{}],\"pinsHeld\":{pins_held},\
          \"pinCount\":{pin_count},\"restoresVerified\":{restores_verified},\
          \"restoreFailures\":{restore_failures},\"warmups\":[{}],\"wallUs\":{},\"cropsPerSecond\":{},\
-         \"sampleUs\":{},\"total\":{},\"perWorker\":[{}],\
+         \"sampleUs\":{},\"total\":{},{lookup}\"perWorker\":[{}],\
          \"cpu\":{{\"start\":{},\"end\":{},\"moved\":{},\"unknown\":{},\"startOnFast\":{},\
          \"poolAfterRead\":{}}},\
          \"sched\":{{\"callerRunUs\":{},\"callerWaitUs\":{},\"poolRunUs\":{},\"poolWaitUs\":{}}},\

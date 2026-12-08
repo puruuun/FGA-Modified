@@ -57,4 +57,6 @@ object NativeProbe {
     external fun ocrStageUnload(): String
     external fun ocrCoreSurvey(): String
     external fun ocrCoreRun(modelPath: String?, pixels: ByteArray, widths: IntArray, heights: IntArray, threads: Int, workers: Int, pin: Int): String
+    external fun ocrSharedRun(modelPath: String?, pixels: ByteArray, widths: IntArray, heights: IntArray, workers: Int, model: Int): String
+    external fun ocrSharedKoreanLoad(modelPath: String?): String
 }

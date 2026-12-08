@@ -23,17 +23,17 @@ private const val MAX_ERRORS = 20
 
 private val PIN_CODES = mapOf("none" to 0, "shared" to 1, "own" to 2)
 
-private fun batteryTempC(runner: SupportDeviceTestRunner): Any {
+internal fun batteryTempC(runner: SupportDeviceTestRunner): Any {
     val intent = runner.targetContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return JSONObject.NULL
     val tenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
     return if (tenths == Int.MIN_VALUE) JSONObject.NULL else tenths / 10.0
 }
 
-private class Packed(val dir: String, val pixels: ByteArray, val widths: IntArray, val heights: IntArray, val pyTexts: List<String>)
+internal class Packed(val dir: String, val pixels: ByteArray, val widths: IntArray, val heights: IntArray, val pyTexts: List<String>)
 
 private var packed: Packed? = null
 
-private fun packedSamples(runner: SupportDeviceTestRunner, dir: String): Packed {
+internal fun packedSamples(runner: SupportDeviceTestRunner, dir: String): Packed {
     packed?.let { if (it.dir == dir) return it }
     val list = samples(runner, dir)
     val pixels = ByteArray(list.sumOf { it.gray.size })

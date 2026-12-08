@@ -147,18 +147,18 @@ impl TractBackend {
 }
 
 // docs/agents/rust-native.md
-struct PlanCache<P> {
+pub(super) struct PlanCache<P> {
     entries: Vec<(usize, P)>,
 }
 
 impl<P: Clone> PlanCache<P> {
-    fn new(width: usize, plan: P) -> Self {
+    pub(super) fn new(width: usize, plan: P) -> Self {
         Self {
             entries: vec![(width, plan)],
         }
     }
 
-    fn get_or_insert_with(
+    pub(super) fn get_or_insert_with(
         &mut self,
         width: usize,
         make: impl FnOnce() -> Result<P, Error>,
@@ -174,14 +174,17 @@ impl<P: Clone> PlanCache<P> {
         Ok(plan)
     }
 
-    fn widths(&self) -> Vec<usize> {
+    pub(super) fn widths(&self) -> Vec<usize> {
         self.entries.iter().map(|(width, _)| *width).collect()
     }
 }
 
 // docs/agents/rust-native.md
 #[cfg(feature = "tract-threads")]
-fn in_scope<T>(executor: &Executor, run: impl FnOnce() -> TractResult<T>) -> Result<T, Error> {
+pub(super) fn in_scope<T>(
+    executor: &Executor,
+    run: impl FnOnce() -> TractResult<T>,
+) -> Result<T, Error> {
     use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
     match multithread_tract_scope(executor.clone(), || catch_unwind(AssertUnwindSafe(run))) {
         Ok(result) => result.map_err(backend_error),
@@ -204,7 +207,7 @@ fn executor(threads: usize) -> Result<Executor, Error> {
         .map_err(backend_error)
 }
 
-fn plan_for(model: &InferenceModel, width: usize) -> Result<Plan, Error> {
+pub(super) fn plan_for(model: &InferenceModel, width: usize) -> Result<Plan, Error> {
     let fact = InferenceFact::dt_shape(f32::datum_type(), tvec!(1, 3, MODEL_HEIGHT, width));
     model
         .clone()
@@ -215,7 +218,7 @@ fn plan_for(model: &InferenceModel, width: usize) -> Result<Plan, Error> {
 }
 
 // docs/agents/rust-native.md
-fn output_data(view: &tract_ndarray::ArrayViewD<'_, f32>) -> Vec<f32> {
+pub(super) fn output_data(view: &tract_ndarray::ArrayViewD<'_, f32>) -> Vec<f32> {
     match view.as_slice() {
         Some(slice) => slice.to_vec(),
         None => view.iter().copied().collect(),

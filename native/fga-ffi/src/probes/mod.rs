@@ -67,6 +67,13 @@ pub fn tract_probe() -> Result<String, String> {
     inference::tiny_model()
 }
 
+#[cfg(any(test, feature = "tract-threads"))]
+pub mod memory;
+#[cfg(feature = "tract-threads")]
+mod shared_run;
+#[cfg(feature = "tract-threads")]
+pub use shared_run::{ocr_shared_korean_load, ocr_shared_run};
+
 #[cfg(test)]
 mod tests {
     use super::*;
