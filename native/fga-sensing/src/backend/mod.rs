@@ -10,6 +10,9 @@ use crate::stages::{Point, Stages};
 
 #[cfg(feature = "ort")]
 mod ort;
+#[cfg(test)]
+#[cfg(feature = "tract")]
+mod test_model;
 #[cfg(feature = "tract")]
 mod tract;
 

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 #[cfg(feature = "tract-threads")]
@@ -58,9 +58,14 @@ impl TractSettings {
     }
 }
 
-// #524, docs/agents/rust-native.md
+enum Source {
+    Parsed(InferenceModel),
+    File(PathBuf),
+}
+
+// #524, #924, docs/agents/rust-native.md
 pub struct TractBackend {
-    model: InferenceModel,
+    source: Source,
     plans: PlanCache<Plan>,
     characters: CharacterList,
     min_width: usize,
@@ -82,11 +87,9 @@ impl TractBackend {
     ) -> Result<Self, Error> {
         settings.check()?;
         stages.mark(Point::LoadStart);
-        let proto = tract_onnx::onnx()
-            .proto_model_for_path(path)
-            .map_err(backend_error)?;
+        let proto = parse(path)?;
         stages.mark(Point::Parsed);
-        Self::from_proto(&proto, settings, stages)
+        Self::from_proto(Some(path.to_path_buf()), &proto, settings, stages)
     }
 
     pub fn load_bytes_with(bytes: &[u8], settings: TractSettings) -> Result<Self, Error> {
@@ -95,7 +98,7 @@ impl TractBackend {
         let proto = tract_onnx::onnx()
             .proto_model_for_read(&mut reader)
             .map_err(backend_error)?;
-        Self::from_proto(&proto, settings, &NoStages)
+        Self::from_proto(None, &proto, settings, &NoStages)
     }
 
     pub fn threads(&self) -> usize {
@@ -106,28 +109,30 @@ impl TractBackend {
         self.plans.widths()
     }
 
+    pub fn holds_parsed(&self) -> bool {
+        matches!(self.source, Source::Parsed(_))
+    }
+
     fn from_proto<S: Stages>(
+        file: Option<PathBuf>,
         proto: &ModelProto,
         settings: TractSettings,
         stages: &S,
     ) -> Result<Self, Error> {
-        let text = proto
-            .metadata_props
-            .iter()
-            .find(|entry| entry.key == METADATA_KEY)
-            .map(|entry| entry.value.as_str())
-            .ok_or(Error::MissingCharacterList)?;
-        let characters = CharacterList::from_metadata(text)?;
-        // docs/agents/rust-native.md
-        let model = tract_onnx::onnx()
-            .with_ignore_value_info(true)
-            .model_for_proto_model(proto)
-            .map_err(backend_error)?;
+        let characters = characters_of(proto)?;
+        let model = analyse(proto)?;
         stages.mark(Point::Analysed);
         let plan = plan_for(&model, settings.min_width)?;
         stages.mark(Point::Planned);
+        let source = match file {
+            Some(path) => {
+                drop(model);
+                Source::File(path)
+            }
+            None => Source::Parsed(model),
+        };
         let backend = Self {
-            model,
+            source,
             plans: PlanCache::new(settings.min_width, plan),
             characters,
             min_width: settings.min_width,
@@ -140,10 +145,46 @@ impl TractBackend {
     }
 
     fn plan(&mut self, width: usize) -> Result<Plan, Error> {
-        let model = &self.model;
-        self.plans
-            .get_or_insert_with(width, || plan_for(model, width))
+        let source = &self.source;
+        self.plans.get_or_insert_with(width, || match source {
+            Source::Parsed(model) => plan_for(model, width),
+            Source::File(path) => plan_from_file(path, width),
+        })
     }
+}
+
+pub(super) fn parse(path: &Path) -> Result<ModelProto, Error> {
+    tract_onnx::onnx()
+        .proto_model_for_path(path)
+        .map_err(backend_error)
+}
+
+// docs/agents/rust-native.md
+pub(super) fn analyse(proto: &ModelProto) -> Result<InferenceModel, Error> {
+    tract_onnx::onnx()
+        .with_ignore_value_info(true)
+        .model_for_proto_model(proto)
+        .map_err(backend_error)
+}
+
+pub(super) fn characters_of(proto: &ModelProto) -> Result<CharacterList, Error> {
+    let text = proto
+        .metadata_props
+        .iter()
+        .find(|entry| entry.key == METADATA_KEY)
+        .map(|entry| entry.value.as_str())
+        .ok_or(Error::MissingCharacterList)?;
+    CharacterList::from_metadata(text)
+}
+
+// #924, docs/agents/rust-native.md
+fn plan_from_file(path: &Path, width: usize) -> Result<Plan, Error> {
+    let proto = parse(path)?;
+    let model = analyse(&proto)?;
+    drop(proto);
+    let plan = plan_for(&model, width)?;
+    drop(model);
+    Ok(plan)
 }
 
 // docs/agents/rust-native.md
@@ -282,6 +323,10 @@ impl Backend for TractBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Recognizer;
+    use crate::backend::test_model::{ModelFile, crops, model, texts};
+    use crate::image::GrayImage;
+    use crate::preprocess::{DEFAULT_UPSCALE, prepare_crop_with};
 
     fn settings(min_width: usize, threads: usize) -> TractSettings {
         TractSettings { min_width, threads }
@@ -443,5 +488,78 @@ mod tests {
             TractBackend::load_bytes_with(&[], settings(320, 0)),
             Err(Error::InvalidThreadCount { .. })
         ));
+    }
+
+    #[test]
+    fn a_file_load_drops_the_parsed_model_and_a_bytes_load_keeps_it() {
+        let file = ModelFile::new("drop-on-load");
+        let from_file = TractBackend::load_file(&file.0).unwrap();
+        assert!(!from_file.holds_parsed());
+        assert_eq!(from_file.planned_widths(), vec![READER_MIN_WIDTH]);
+        let from_bytes = TractBackend::load_bytes(&model()).unwrap();
+        assert!(from_bytes.holds_parsed());
+        assert_eq!(from_bytes.planned_widths(), vec![READER_MIN_WIDTH]);
+    }
+
+    #[test]
+    fn a_new_width_reloads_from_the_file_and_drops_the_model_again() {
+        let file = ModelFile::new("reload");
+        let mut recognizer = Recognizer::new(TractBackend::load_file(&file.0).unwrap()).unwrap();
+        let wide = &crops()[12];
+        recognizer.recognize(wide, None).unwrap();
+        assert_eq!(recognizer.backend().planned_widths(), vec![320, 720]);
+        assert!(!recognizer.backend().holds_parsed());
+        std::fs::write(&file.0, b"not a model").unwrap();
+        let wider = GrayImage::new(400, 20, vec![200; 400 * 20]).unwrap();
+        assert!(matches!(
+            recognizer.recognize(&wider, None),
+            Err(Error::Backend(_))
+        ));
+        assert_eq!(recognizer.backend().planned_widths(), vec![320, 720]);
+        std::fs::write(&file.0, model()).unwrap();
+        recognizer.recognize(&wider, None).unwrap();
+        assert_eq!(recognizer.backend().planned_widths(), vec![320, 720, 960]);
+        assert!(!recognizer.backend().holds_parsed());
+    }
+
+    #[test]
+    fn without_the_file_a_new_width_fails_and_the_planned_width_still_reads() {
+        let file = ModelFile::new("file-gone");
+        let crops = crops();
+        let mut kept = Recognizer::new(TractBackend::load_bytes(&model()).unwrap()).unwrap();
+        let expected = texts(&mut kept, &crops[..12]);
+        let mut recognizer = Recognizer::new(TractBackend::load_file(&file.0).unwrap()).unwrap();
+        std::fs::remove_file(&file.0).unwrap();
+        assert!(matches!(
+            recognizer.recognize(&crops[12], None),
+            Err(Error::Backend(_))
+        ));
+        assert_eq!(recognizer.backend().planned_widths(), vec![320]);
+        assert_eq!(texts(&mut recognizer, &crops[..12]), expected);
+    }
+
+    #[test]
+    fn reads_after_the_drop_equal_reads_with_the_model_kept() {
+        let file = ModelFile::new("same-reads");
+        let mut dropped = TractBackend::load_file(&file.0).unwrap();
+        let mut kept = TractBackend::load_bytes(&model()).unwrap();
+        let mut widths = std::collections::BTreeSet::new();
+        let mut outputs = std::collections::BTreeSet::new();
+        for min_width in [320, 400, 560] {
+            for crop in &crops() {
+                let input = prepare_crop_with(crop, DEFAULT_UPSCALE, min_width).unwrap();
+                let read = dropped.run(&input).unwrap();
+                assert_eq!(read, kept.run(&input).unwrap(), "width {}", input.width());
+                widths.insert(input.width());
+                outputs.insert(format!("{read:?}"));
+            }
+        }
+        assert_eq!(
+            widths.into_iter().collect::<Vec<_>>(),
+            vec![320, 400, 560, 720]
+        );
+        assert!(outputs.len() > 3, "{}", outputs.len());
+        assert!(!dropped.holds_parsed());
+        assert!(kept.holds_parsed());
     }
 }

@@ -342,6 +342,16 @@ mod checks {
         assert!(text.contains(&sample.py_text), "{text:?}");
     }
 
+    pub fn fixed_crops(test: &str) -> Option<(PathBuf, Vec<GrayImage>)> {
+        let (model, dir) = local_files(test)?;
+        let index = samples::load_index(&dir).unwrap();
+        let crops = FIXED
+            .iter()
+            .map(|&i| samples::load_gray(&dir.join(&index[i].file)).unwrap())
+            .collect();
+        Some((model, crops))
+    }
+
     pub fn side_by_side(crop: &GrayImage, wide_enough: impl Fn(&GrayImage) -> bool) -> GrayImage {
         for copies in 2..=32 {
             let pixels: Vec<u8> = crop
@@ -461,6 +471,43 @@ mod tract {
     // docs/agents/rust-native.md
     fn cut_sweep_has_no_wrong_pick() {
         super::checks::cut_sweep_has_no_wrong_pick::<TractBackend>("tract cut sweep", 48);
+    }
+
+    #[test]
+    fn a_dropped_model_reads_what_a_kept_model_reads() {
+        use fga_sensing::preprocess::{DEFAULT_UPSCALE, prepare_crop_with};
+        let Some((model, crops)) = super::checks::fixed_crops("tract dropped and kept") else {
+            return;
+        };
+        let mut dropped = TractBackend::load_file(&model).unwrap();
+        let mut kept = TractBackend::load_bytes(&std::fs::read(&model).unwrap()).unwrap();
+        assert!(!dropped.holds_parsed());
+        assert!(kept.holds_parsed());
+        let wide = super::checks::side_by_side(&crops[1], |image| {
+            prepare_crop_with(image, DEFAULT_UPSCALE, READER_MIN_WIDTH)
+                .unwrap()
+                .width()
+                > 480
+        });
+        let mut widths = std::collections::BTreeSet::new();
+        for crop in crops.iter().chain(std::iter::once(&wide)) {
+            for min_width in [READER_MIN_WIDTH, 400, 480] {
+                let input = prepare_crop_with(crop, DEFAULT_UPSCALE, min_width).unwrap();
+                assert_eq!(
+                    dropped.run(&input).unwrap(),
+                    kept.run(&input).unwrap(),
+                    "width {}",
+                    input.width()
+                );
+                widths.insert(input.width());
+            }
+        }
+        assert!(widths.len() >= 4, "{widths:?}");
+        assert!(!dropped.holds_parsed());
+        println!(
+            "tract dropped and kept: {} crops equal at widths {widths:?}",
+            crops.len() + 1
+        );
     }
 
     #[test]
