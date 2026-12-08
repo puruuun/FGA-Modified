@@ -320,9 +320,15 @@ internal fun projectCardBoosts(rows: List<JsonObject>?): Map<Long, DashboardCard
 internal fun projectLogin(login: List<JsonObject>?, milestones: List<JsonObject>?): DashboardLogin? {
     val row = login?.firstOrNull()
     val total = row?.number("totalLoginCount")
-    // `mstTotalLogin.script` is a string on KR and an object on JP and is never read.
+    val days = milestones?.mapNotNull { it.number("day") }
+    val next = days?.filter { total == null || it > total }?.minOrNull() ?: days?.maxOrNull()
+    return DashboardLogin(total, row?.number("seqLoginCount"), next).takeIf { it.total != null || it.seq != null || it.nextRewardDay != null }
+}
 
-/** `svtId` inside `deckInfo` is always 0, so servants and CEs are found through `userSvtId` and `userSvtEquipIds`. */
+internal fun projectParties(decks: List<JsonObject>?, svts: List<JsonObject>?, equips: List<JsonObject>?): List<DashboardParty> {
+    if (decks == null || svts == null) return emptyList()
+    val svtById = svts.mapNotNull { row -> row.number("id")?.let { it to row } }.toMap()
+    val equipById = equips.orEmpty().mapNotNull { row -> row.number("id")?.let { it to row } }.toMap()
     return decks.mapNotNull { deck ->
         val deckNo = deck.number("deckNo") ?: return@mapNotNull null
         val info = deck["deckInfo"] as? JsonObject ?: return@mapNotNull null
@@ -348,7 +354,10 @@ private const val EVENT_POINT_WINDOW_SECONDS = 30L * 24 * 3600
 
 internal fun projectProgressInput(snapshotTime: Long, missions: List<JsonObject>?, points: List<JsonObject>?): DashboardProgressInput? {
     if (missions == null && points == null) return null
-    // 4 = achieved, 5 = reward received; a mission without a row is not done.
+    val achieved = missions?.mapNotNull { row ->
+        row.number("missionId")?.takeIf { row.number("missionProgressType") in setOf(4L, 5L) }
+    }?.toSet()
+    val events = points.orEmpty().mapNotNull { row ->
         if (row.number("groupId") != 0L) return@mapNotNull null
         val updated = row.number("updatedAt") ?: return@mapNotNull null
         if (updated < snapshotTime - EVENT_POINT_WINDOW_SECONDS) return@mapNotNull null
@@ -520,7 +529,13 @@ private fun projectSummons(
     return DashboardSummons(friendPointTotal, otherSummons, recentLog)
 }
 
-/** Skill and append levels summed; a locked or unknown slot counts 0. */
+internal val DashboardServant.skillSum: Long get() = skills.sumOf { it ?: 0L }
+internal val DashboardServant.appendSum: Long get() = appends.sumOf { it ?: 0L }
+
+private fun <T : Comparable<T>> byValue(descending: Boolean, select: (DashboardServant) -> T?) = Comparator<DashboardServant> { a, b ->
+    val x = select(a)
+    val y = select(b)
+    when {
         x == null && y == null -> 0
         x == null -> 1
         y == null -> -1
@@ -529,21 +544,26 @@ private fun projectSummons(
     }
 }
 
-/** Bond is the rank, then the points inside the rank. Level sorts by the maximum level, as it always has. */
+private fun ServantSort.valueOrder(descending: Boolean): Comparator<DashboardServant> = when (this) {
+    ServantSort.Name -> byValue(descending) { it.name.lowercase() }
+    ServantSort.Cost -> byValue(descending) { it.cost }
+    ServantSort.Level -> byValue(descending) { it.maxLevel }
     ServantSort.Bond -> byValue<Long>(descending) { it.bond }.then(byValue(descending) { it.friendship })
     ServantSort.Np -> byValue(descending) { it.np }
     ServantSort.Skills -> byValue(descending) { it.skillSum }
     ServantSort.Appends -> byValue(descending) { it.appendSum }
 }
 
-/**
 internal fun List<DashboardServant>.selectServants(sort: ServantSort, descending: Boolean, classes: Set<String>?): List<DashboardServant> {
     val ties = listOf(ServantSort.Bond, ServantSort.Cost, ServantSort.Level).filter { it != sort }
     val order = ties.fold(sort.valueOrder(descending)) { acc, tie -> acc.then(tie.valueOrder(true)) }.thenBy { it.id }
     return filter { classes == null || it.atlas?.className in classes }.sortedWith(order)
 }
 
-/** One projection per immutable state/Atlas version. Owned by a single account flow. */
+internal class DashboardProjectionCache(private val project: (AccountState, GameNameMap) -> DashboardData = ::dashboardData) {
+    private var previous: AccountState? = null
+    private var previousNames: GameNameMap? = null
+    private var projection: DashboardData? = null
     suspend fun get(state: AccountState?, names: GameNameMap): DashboardData? = withContext(Dispatchers.Default) {
         if (previous !== state || previousNames !== names) {
             projection = state?.let { project(it, names) }
