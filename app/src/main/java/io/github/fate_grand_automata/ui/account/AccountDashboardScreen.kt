@@ -50,10 +50,6 @@ fun AccountDashboardScreen(userId: String, openSettings: () -> Unit, openLogs: (
         shopRecords = shopRecords, eventMissions = eventMissions)
 }
 
-/**
- * @param initialSection a legacy block id (see [DashboardBlockId]). The navigation section that contains the block is
- * selected and the block is brought into view.
- */
 @Composable
 internal fun AccountDashboardContent(data: DashboardData?, names: GameNameMap, displayName: String?,
     openSettings: () -> Unit, openLogs: () -> Unit, battle: BattleLogEntry? = null, outside: OutsideLogEntry? = null,
@@ -66,14 +62,12 @@ internal fun AccountDashboardContent(data: DashboardData?, names: GameNameMap, d
     CappedWidth {
         Column(Modifier.fillMaxSize()) {
             BoxWithConstraints {
-                // At 360dp three 48dp action icons leave the title about 160dp, so the icons shrink and the title scales down to one line.
                 val compact = maxWidth < 420.dp
                 val iconModifier = if (compact) Modifier.size(40.dp) else Modifier
                 val back = LocalNavigateBack.current
                 Row(Modifier.padding(vertical = 16.dp).padding(start = if (back != null) 4.dp else 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     back?.let { IconButton(onClick = it) { Icon(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.navigate_back)) } }
                     val title = stringResource(R.string.dashboard_title)
-                    // Landscape keeps the small upper-case title every Heading has.
                     if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
                         Text(title.uppercase(), Modifier.weight(1f).testTag("dashboard-title"), style = MaterialTheme.typography.titleSmall)
                     } else Text(title, Modifier.weight(1f).testTag("dashboard-title"), style = MaterialTheme.typography.headlineMedium,

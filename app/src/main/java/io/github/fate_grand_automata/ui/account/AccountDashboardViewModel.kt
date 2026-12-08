@@ -95,10 +95,6 @@ class AccountDashboardViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) { CaptureTracker.init(appContext) }
     }
 
-    /**
-     * The account's state is read from disk when this account changes and is dropped after the projection and the
-     * names are built (issue #258); only the current accounts stay resident in the tracker.
-     */
     internal fun account(userId: String): StateFlow<DashboardVersion> = versions.getOrPut(userId) {
         val projection = DashboardProjectionCache()
         var lastRevision: Long? = null
@@ -129,10 +125,6 @@ class AccountDashboardViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardVersion(loading = true))
     }
 
-    /**
-     * The "in progress" block lags behind [account] on purpose: the dashboard renders from the stored state first and
-     * the block fills in when the master data has been read, or downloaded when it was not cached.
-     */
     internal fun progress(userId: String): Flow<DashboardProgress> = account(userId)
         .map { it.data?.progressInput to it.server }
         .distinctUntilChanged()
@@ -145,10 +137,6 @@ class AccountDashboardViewModel @Inject constructor(
         .mapNotNull { accounts -> accounts.find { it.id == userId } }
         .map { RecordsKey(it.revision, it.server) }
 
-    /**
-     * The quest records block's data. A cold flow, not shared: it runs only while the block collects it, so leaving the
-     * tab drops the records (#730).
-     */
     internal fun questRecords(userId: String): Flow<QuestRecordsState> =
         questLoader.load(userId, recordKeys(userId), questRetries)
             .catch { emit(QuestRecordsState(records = emptyList(), names = RecordNameStatus.Missing)) }
@@ -156,7 +144,6 @@ class AccountDashboardViewModel @Inject constructor(
 
     internal fun retryQuestNames() { questRetries.value++ }
 
-    /** The shop records block's data, collected and dropped like [questRecords]. */
     internal fun shopRecords(userId: String): Flow<ShopRecordsState> =
         shopLoader.load(userId, recordKeys(userId), shopRetries)
             .catch { emit(ShopRecordsState(records = ShopRecords(emptyList(), emptyList(), emptyList()), names = RecordNameStatus.Missing)) }
