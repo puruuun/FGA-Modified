@@ -252,8 +252,8 @@
 | 이름 | 돌려주는 것 |
 |---|---|
 | `parse_response(path, payload, enc)` | `Result<ParsedResponse, Refusal>`. 거절 코드는 C1과 같습니다. `ParsedResponse::held_bytes()`는 들고 있는 표 텍스트 바이트입니다. |
-| `merge::merge(previous, &parsed, path, now, held_elsewhere)` | `Merged { result, new_login }`. `result`는 `Failure(Malformed \| TooLarge \| OutOfMemory)`, `NoState`, `Unchanged`, `Changed(Arc<AccountState>)`. `previous`는 Kotlin의 `loadPrevious = !replacesAccount`에 따라 넘깁니다. `held_elsewhere`는 같은 계정이 따로 들고 있는 바이트로, 합이 64 MB를 넘으면 `TooLarge`입니다. |
-| `merge::kind_of(path)` | `ApiKind`(로그인, 다른 플레이어 등). |
+| `merge::merge(previous, &parsed, path, now, held_elsewhere)` | `Merged { result, new_login }`. `result`는 `Failure(Malformed \| TooLarge \| OutOfMemory)`, `NoState`, `Unchanged`, `Changed(Arc<AccountState>)`. `previous`는 Kotlin이 병합에 넘기는 상태와 같아야 합니다(`CaptureAccounts.kt:339`): `loadPrevious`(`!replacesAccount`)가 참이면 디스크에서 읽은 그 계정 상태(`stateOf`), 거짓이면 메모리에 올라와 있는 상태(`resident[id]`, 없으면 없음)입니다. 거짓일 때 늘 없음을 넘기면 상주 상태가 있는 계정의 응답에서 결과가 달라집니다(합성 열에 그런 단계가 4개 있음). `held_elsewhere`는 같은 계정이 따로 들고 있는 바이트로, 합이 64 MB를 넘으면 `TooLarge`입니다. |
+| `merge::kind_of(path)` | `ApiKind`: `Account`(계정 경로, 병합하지 않음), `Login`, `Game`. |
 | `AccountState::write_to(out)`, `to_bytes()` | Kotlin `AccountState.writeTo`와 같은 바이트. |
 | `state::write_state_file(target, &state)` | `<이름>.tmp`에 쓰고 `rename` 한 번. fsync 없음. 실패는 `io::Error`. |
 | `state::read_state_file(path)`, `read_state(bytes)` | `ReadState::Loaded(Loaded { state, dropped_other_tables })`, `Unreadable`, `TooLarge`. `TooLarge`면 상태를 열지 않으며, 지우는 판단도 하지 않습니다. |
@@ -294,7 +294,7 @@ C2-5의 잠금 계획: 계정별 `Arc<AccountState>`를 `Mutex<HashMap>`에 세�
 - `CaptureC2StepsExportTest`가 C2-0a의 합성 열 15개를 돌려 `native/fga-capture/tests/c2/steps/<열>.jsonl`로 씁니다(233 KB, `.gitattributes`는 `* -text`).
   - 첫 줄: `{"format":1,"flow":…,"full":…}`.
   - 다음 줄(응답 하나): `n`, `step`, `t`, `target`, `encoding`, `payload`(base64), `id`, `loadPrevious`, `previous`, `apply`, `newLogin`, `state`, `summary`.
-  - `previous`: `null`(상태 없음), `"chain"`(바로 앞 줄의 결과 상태), `{"reset": 상태 텍스트, "after": [단계 이름]}`(응답이 아닌 단계가 상태를 바꿨을 때. Rust는 이 텍스트에서 다시 시작합니다).
+  - `previous`: `null`(상태 없음), `"chain"`(그 계정의 마지막 상태, 즉 그 계정의 바로 앞 응답 줄이 남긴 상태), `{"reset": 상태 텍스트, "after": [단계 이름]}`(응답이 아닌 단계가 상태를 바꿨을 때. Rust는 이 텍스트에서 다시 시작합니다).
   - `state`: `{sha256, len, utf8}`(`full`이면 `utf8`이 있음) 또는 `null`.
 - 초기화는 합성 열에서 1번입니다: `appRestartRestoresTheBaseline` 3번째 응답 앞(`tick`, `appStart`, `captureOn` 뒤, 재시작의 기준선 되돌리기).
 - 확인 테스트: `committedStepsMatchWhatTheExporterProducesNow`(커밋된 파일이 지금 내보내기와 같음), `theSyntheticStepsHoldEveryReachableResultAndAReset`(상태 없음, 그대로, 바뀜, 초기화가 모두 있음. 병합 실패는 Kotlin 해석기를 거쳐서는 나오지 않아 Rust 단위 테스트와 `c2_cap`이 맡습니다).
