@@ -5,8 +5,9 @@ import io.github.fate_grand_automata.scripts.capture.BattleGains
 import io.github.fate_grand_automata.scripts.capture.RunGains
 import kotlinx.serialization.json.*
 
-/** Called under CaptureTracker's lock. VPN stop closes collection, retaining the completed prefix. */
-internal class CaptureRunSession {
+internal class CaptureRunSession(
+    private val now: () -> Long = { System.currentTimeMillis() / 1000 },
+) {
     private var scriptActive = false
     private var running = false
     private var run: RunGains? = null
@@ -48,7 +49,7 @@ internal class CaptureRunSession {
             }
         }
         if (path == "battle/result") {
-            BattleGains.parse(body, previous)?.let { battle ->
+            BattleGains.parse(body, previous, now())?.let { battle ->
                 run = run?.add(battle.copy(questId = battle.questId ?: questId))
             }
         }

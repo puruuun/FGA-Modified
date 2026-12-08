@@ -1,0 +1,152 @@
+package io.github.fate_grand_automata.capture
+
+import io.github.fate_grand_automata.scripts.capture.CaptureNames
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+// docs/design/0027-capture-rust.md, docs/qa/capture-c2.md
+class CaptureReplayGoldenTest {
+    @TempDir lateinit var directory: File
+
+    private fun golden(name: String, steps: List<FlowStep>, folder: File): String {
+        val text = StringBuilder()
+        goldenLines(name, steps, folder) { text.append(it).append('\n') }
+        return text.toString()
+    }
+
+    private fun goldenLines(name: String, steps: List<FlowStep>, folder: File, line: (String) -> Unit) {
+        var counter = 0
+        val harness = CaptureReplayHarness(folder, nextPeriodId = { "period-${++counter}" })
+        line(buildJsonObject { put("format", 1); put("flow", name) }.toString())
+        harness.run(steps) { line(it.toString()) }
+        line(harness.finalRecord().toString())
+    }
+
+    private fun runSynthetic(flow: SyntheticFlow, label: String): Pair<String, List<JsonObject>> {
+        val text = golden(flow.name, flow.steps, File(directory, label))
+        val records = text.lines().drop(1).filter { it.isNotBlank() }.map { Json.parseToJsonElement(it).jsonObject }
+        return text to records
+    }
+
+    private fun committed(name: String): String? =
+        javaClass.getResourceAsStream("/capture-c2/$name.golden.jsonl")?.use { String(it.readBytes(), Charsets.UTF_8).replace("\r\n", "\n") }
+
+    @Test fun everySyntheticFlowHappensAsItsNameSays() {
+        for (build in SyntheticFlows.all) {
+            val flow = build()
+            val (_, records) = runSynthetic(flow, "expect-${flow.name}")
+            try {
+                flow.expect(records.filter { it["final"] == null })
+            } catch (e: AssertionError) {
+                throw AssertionError("${flow.name}: ${e.message}", e)
+            }
+        }
+    }
+
+    @Test fun everySyntheticFlowGivesTheSameRecordTwice() {
+        for (build in SyntheticFlows.all) {
+            val flow = build()
+            assertEquals(runSynthetic(flow, "a-${flow.name}").first, runSynthetic(flow, "b-${flow.name}").first, flow.name)
+        }
+    }
+
+    @Test fun committedSyntheticGoldensMatchWhatTheHarnessProducesNow() {
+        val names = SyntheticFlows.all.map { it().name }
+        assertEquals(names.size, names.toSet().size)
+        for (build in SyntheticFlows.all) {
+            val flow = build()
+            val expected = assertNotNull(committed(flow.name), "no committed golden for ${flow.name}; run with FGA_C2_GOLDEN_OUT")
+            assertEquals(expected, runSynthetic(flow, "check-${flow.name}").first, "golden of ${flow.name} differs")
+        }
+    }
+
+    @Test fun writeSyntheticGoldensWhenAFolderIsGiven() {
+        val out = System.getenv("FGA_C2_GOLDEN_OUT")?.let(::File)
+        assumeTrue(out != null, "FGA_C2_GOLDEN_OUT is not set")
+        val target = File(out!!, "synthetic").also { it.mkdirs() }
+        for (build in SyntheticFlows.all) {
+            val flow = build()
+            File(target, "${flow.name}.golden.jsonl").writeBytes(runSynthetic(flow, "write-${flow.name}").first.toByteArray(Charsets.UTF_8))
+        }
+        println("C2 GOLDEN synthetic flows=${SyntheticFlows.all.size} folder=${target.path}")
+    }
+
+    private class Recorded(val stem: String, val status: String?, val target: String, val payload: ByteArray, val encoding: String?)
+
+    private fun recordedFolders(samples: File): List<Pair<File, List<Recorded>>> {
+        val hosts = CaptureNames.HOST_SERVERS.entries.associate { (host, server) -> server to host }
+        return samples.walkTopDown().filter { it.isDirectory && it.listFiles()?.any { f -> f.name.endsWith(".meta.json") } == true }
+            .sortedBy { it.path }.toList().map { folder ->
+                folder to folder.listFiles()!!.filter { it.name.endsWith(".meta.json") }.sortedBy { it.name }.map { meta ->
+                    val info = Json.parseToJsonElement(meta.readText()).jsonObject
+                    fun field(key: String) = (info[key] as? JsonPrimitive)?.contentOrNull
+                    val stem = meta.name.removeSuffix(".meta.json")
+                    Recorded(stem, field("status"), "https://${hosts.getValue(field("server")!!)}/${field("path")}",
+                        File(folder, "$stem.body").readBytes(), field("contentEncoding"))
+                }
+            }
+    }
+
+    @Test fun recordedFlowsReplayTheSameTwiceAndWriteGoldensOutsideTheRepository() {
+        val samples = System.getenv("FGA_CAPTURE_SAMPLES")?.let(::File)
+        assumeTrue(samples != null, "FGA_CAPTURE_SAMPLES is not set")
+        val out = System.getenv("FGA_C2_GOLDEN_OUT")?.let { File(it, "recorded") }
+        val perServer = sortedMapOf<String, IntArray>()
+        var goldens = 0
+        var bytes = 0L
+        val failures = mutableListOf<String>()
+        val folders = recordedFolders(samples!!)
+        for ((index, entry) in folders.withIndex()) {
+            val (folder, recorded) = entry
+            val server = folder.parentFile.name
+            val delivered = recorded.filter { it.status?.toIntOrNull() in 200..299 && it.payload.isNotEmpty() }
+            val steps = mutableListOf<FlowStep>(Op(1_800_000_000L, "appStart"), Op(1_800_000_001L, "captureOn"))
+            delivered.forEachIndexed { i, r ->
+                val t = 1_800_000_060L + 60L * i
+                steps += Op(t, "startRunSession", mapOf("once" to "true", "server" to server))
+                steps += Respond(t, r.target, r.payload, r.encoding)
+            }
+            steps += Op(1_800_000_060L + 60L * delivered.size, "captureOff")
+            val file = out?.let { File(File(it, server), "${folder.name}.golden.jsonl") }
+            file?.parentFile?.mkdirs()
+            val writer = file?.outputStream()?.buffered()
+            val digestA = java.security.MessageDigest.getInstance("SHA-256")
+            writer.use { sink ->
+                goldenLines("recorded-$server", steps, File(directory, "rec$index-a")) {
+                    val bytes = (it + "\n").toByteArray(Charsets.UTF_8)
+                    digestA.update(bytes)
+                    sink?.write(bytes)
+                }
+            }
+            val digestB = java.security.MessageDigest.getInstance("SHA-256")
+            goldenLines("recorded-$server", steps, File(directory, "rec$index-b")) { digestB.update((it + "\n").toByteArray(Charsets.UTF_8)) }
+            if (!digestA.digest().contentEquals(digestB.digest())) failures += "$server/${folder.name}"
+            File(directory, "rec$index-a").deleteRecursively()
+            File(directory, "rec$index-b").deleteRecursively()
+            val counts = perServer.getOrPut(server) { IntArray(3) }
+            counts[0] += 1
+            counts[1] += recorded.size
+            counts[2] += delivered.size
+            if (file != null) {
+                goldens += 1
+                bytes += file.length()
+            }
+        }
+        perServer.forEach { (server, c) -> println("C2 RECORDED server=$server folders=${c[0]} responses=${c[1]} delivered=${c[2]}") }
+        println("C2 RECORDED folders=${folders.size} goldens=$goldens bytes=$bytes unstable=${failures.size}")
+        assertTrue(folders.isNotEmpty())
+        assertEquals(emptyList(), failures)
+    }
+}

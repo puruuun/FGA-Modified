@@ -11,3 +11,5 @@
 /LICENSE text eol=lf
 /app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt text eol=lf
 /tools/ci/android_notices_manifest.json text eol=lf
+
+/app/src/test/resources/capture-c2/*.jsonl text eol=lf

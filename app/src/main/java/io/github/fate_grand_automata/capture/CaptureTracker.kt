@@ -43,6 +43,7 @@ object CaptureTracker {
     @Volatile var starting = false
         internal set
     @Volatile internal var clockSeconds: () -> Long = { System.currentTimeMillis() / 1000 }
+    @Volatile internal var periodId: () -> String = { java.util.UUID.randomUUID().toString() }
     internal val battleInbox = CaptureBattleInbox()
     internal val rustParser = RustCaptureParser(BuildConfig.NATIVE_READER, RustCaptureNative)
     @Volatile internal var parser: ICaptureParser = rustParser
@@ -79,7 +80,7 @@ object CaptureTracker {
 
     fun recordDroppedResponse(path: String, size: Long, reason: CaptureDropReason) = synchronized(lock) {
         val cleanPath = CaptureNames.path(path).ifEmpty { CaptureNames.stripQuery(path).trimStart('/') }
-        val now = System.currentTimeMillis() / 1000
+        val now = clockSeconds()
         val entry = DroppedResponse(now, cleanPath, size, reason)
         droppedQueue.addLast(entry)
         while (droppedQueue.size > 10) droppedQueue.removeFirst()
@@ -123,9 +124,9 @@ object CaptureTracker {
     private var widgetContext: Context? = null
     private val lock = Any()
     private val stored = CaptureAccounts({ Timber.w("Capture: %s", it) }, disk)
-    private val runSession = CaptureRunSession()
-    private val outside = CaptureOutsideSession(stored, OutsideLogRepository::add,
-        warn = { Timber.w("Capture: unreadable outside period") })
+    private val runSession = CaptureRunSession { clockSeconds() }
+    private val outside = CaptureOutsideSession(stored, OutsideLogRepository::add, { clockSeconds() },
+        warn = { Timber.w("Capture: unreadable outside period") }, periodId = { periodId() })
     val openOutsideEntries = outside.openEntries
 
     fun deleteOutsideEntry(id: String) = synchronized(lock) {
@@ -179,7 +180,7 @@ object CaptureTracker {
         if (stored.hasUnsaved) io.execute { save() }
     }
 
-    fun summary(now: Long = System.currentTimeMillis() / 1000): AccountSummary? = synchronized(lock) {
+    fun summary(now: Long = clockSeconds()): AccountSummary? = synchronized(lock) {
         stored.currentId?.let { id -> stored.summary(id, now)?.copy(masterName = stored.displayName(id)!!) }
     }
 
