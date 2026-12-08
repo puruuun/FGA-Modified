@@ -113,6 +113,7 @@
 | `appRestartRestoresTheBaseline` | 열린 기간이 있는 채로 재시작, 기준선 되돌리기(9) | 기간이 살아남고 상태 파일 바이트가 바뀜(표 순서), 기간이 이어짐 |
 | `appRestartWithANewerSummarySkipsTheBaseline` | 요약이 기준선보다 새로운 재시작(9) | 재시작 단계에 저장(`save`)이 없고 `account-state.json`의 sha256이 재시작 앞뒤로 같음(되돌리기가 돌면 저장이 일어나 둘 다 깨짐) |
 | `twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds` | KR과 JP 계정 둘이 열린 기간을 가진 채 재시작, 서로 다른 초에 닫힘(파일 목록 순서) | 재시작 뒤 기간 둘이 살아 있고, KR 스크립트 시작이 KR만 닫고, 캡처 끄기가 JP를 닫음 |
+| `twoServersSavedAndClosedInOneStep` | 캡처가 꺼진 채 KR과 JP가 로그인하고, 한 번의 저장이 둘을 씀, 캡처 끄기가 두 기간을 한 단계에서 닫음(하니스 정렬) | 저장 한 번의 `written`이 둘, 두 서버의 기간이 함께 열림, 캡처 끄기 단계에서 `period-1`과 `period-2`가 닫힘 |
 | `lifecycleCallsRenameFlushAndDeletes` | 이름 바꾸기, `flush`, 서비스 정지, 캡처 끄기/켜기, 게임 밖 항목 삭제, 전체 삭제 | 서비스 정지와 캡처 끄기가 기간을 닫음, 이름 바꾸기가 저장을 예약, 전체 삭제가 폴더를 지움 |
 
 ## 5. 특이 동작과 테스트
