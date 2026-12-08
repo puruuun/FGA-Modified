@@ -388,6 +388,23 @@ internal object SyntheticFlows {
         }
     }
 
+    fun twoServersSavedAndClosedInOneStep(kr: String = A, jp: String = J): SyntheticFlow {
+        val b = Builder()
+        b.op(T0, "appStart")
+        b.resp(T0 + 10, "login/top", login(kr))
+        b.resp(T0 + 11, "login/top", login(jp), server = "JP")
+        b.op(T0 + 11, "save")
+        b.op(T0 + 20, "captureOn")
+        b.resp(T0 + 30, "gacha/draw", gacha(kr, 4800, 5010))
+        b.resp(T0 + 31, "gacha/draw", gacha(jp, 4700, 5020), server = "JP")
+        b.op(T0 + 100, "captureOff")
+        return SyntheticFlow("twoServersSavedAndClosedInOneStep", b.steps) { all ->
+            check(at(all, T0 + 11).any { it["op"]!!.jsonPrimitive.content == "save" && it["written"]!!.jsonArray.size == 2 }) { "one save did not write both accounts" }
+            check(at(all, T0 + 31).any { openCount(it) == 2 }) { "both servers should hold an open period" }
+            check(closedIds(at(all, T0 + 100).single()).sorted() == listOf("period-1", "period-2")) { "capture off did not close both periods in one step" }
+        }
+    }
+
     private fun lifecycleCallsRenameFlushAndDeletes(): SyntheticFlow {
         val b = Builder()
         b.start(T0)
@@ -432,6 +449,7 @@ internal object SyntheticFlows {
         ::appRestartWithANewerSummarySkipsTheBaseline,
         ::lifecycleCallsRenameFlushAndDeletes,
         { twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds() },
+        { twoServersSavedAndClosedInOneStep() },
     )
 
 }

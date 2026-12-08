@@ -8,7 +8,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
@@ -48,10 +50,30 @@ class CaptureReplayGoldenTest {
             folder.list().orEmpty().filterNot { it.endsWith(".golden.jsonl") }.map { "unexpected file $it" }
     }
 
-    private fun canonical(element: JsonElement): JsonElement = when (element) {
-        is JsonObject -> JsonObject(element.entries.filter { it.key != "sha256" }.sortedBy { it.key }.associate { it.key to canonical(it.value) })
-        is JsonArray -> JsonArray(element.map(::canonical).sortedBy { it.toString() })
+    private val listsSortedById = setOf("written", "save", "flush", "resident", "unsaved", "pendingSaves", "outsideOpen", "outsideClosed")
+
+    private fun canonical(element: JsonElement, key: String = ""): JsonElement = when (element) {
+        is JsonObject -> JsonObject(element.entries.filter { it.key != "sha256" }.sortedBy { it.key }.associate { it.key to canonical(it.value, it.key) })
+        is JsonArray -> JsonArray(element.map { canonical(it) }.let { items -> if (key in listsSortedById) items.sortedBy { it.toString() } else items })
         else -> element
+    }
+
+    @Test fun theHarnessSortsHoldWhenTheCreationOrderIsNotTheSortedOrder() {
+        val flow = SyntheticFlows.twoServersSavedAndClosedInOneStep(kr = "80001", jp = "70001")
+        val records = runSynthetic(flow, "sorts").second.filter { it["final"] == null }
+        fun ids(record: JsonObject, key: String) = record.getValue(key).jsonArray.map {
+            val entry = it.jsonObject
+            entry.getValue("accountId").jsonPrimitive.content to entry.getValue("id").jsonPrimitive.content
+        }
+        val writtenLists = records.mapNotNull { it["written"] as? JsonArray }.map { list -> list.map { it.jsonPrimitive.content } }
+        assertTrue(writtenLists.any { it.size == 2 }, "no save wrote both accounts")
+        writtenLists.forEach { assertEquals(it.sorted(), it, "written") }
+        assertTrue(records.any { it.getValue("outsideOpen").jsonArray.size == 2 }, "no step shows both open periods")
+        assertTrue(records.any { it.getValue("outsideClosed").jsonArray.size == 2 }, "no step closes both periods")
+        records.forEach {
+            assertEquals(ids(it, "outsideOpen").sortedWith(compareBy({ x -> x.first }, { x -> x.second })), ids(it, "outsideOpen"), "outsideOpen")
+            assertEquals(ids(it, "outsideClosed").sortedWith(compareBy({ x -> x.first }, { x -> x.second })), ids(it, "outsideClosed"), "outsideClosed")
+        }
     }
 
     private fun firstDifference(a: JsonElement, b: JsonElement, path: String): String? {
