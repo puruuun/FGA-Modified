@@ -1307,6 +1307,14 @@ tasks.withType<Test>().configureEach {
     systemProperty("fga.rootLicense", rootLicense.asFile.path)
     inputs.file(rootLicense).withPathSensitivity(PathSensitivity.NONE).withPropertyName("rootLicense")
 
+    // docs/design/0027-capture-rust.md
+    val captureC2OldFiles = rootProject.layout.projectDirectory.dir("native/fga-capture/tests/c2/old-files")
+    systemProperty("fga.captureC2OldFiles", captureC2OldFiles.asFile.path)
+    inputs.dir(captureC2OldFiles).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("captureC2OldFiles")
+    val captureC2Merge = rootProject.layout.projectDirectory.dir("native/fga-capture/tests/c2/merge")
+    systemProperty("fga.captureC2Merge", captureC2Merge.asFile.path)
+    inputs.dir(captureC2Merge).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("captureC2Merge")
+
     // #687
     val appManifest = layout.projectDirectory.file("src/main/AndroidManifest.xml")
     systemProperty("fga.appManifest", appManifest.asFile.path)

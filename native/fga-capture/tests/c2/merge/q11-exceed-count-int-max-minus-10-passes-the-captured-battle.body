@@ -1,0 +1,1 @@
+{"response":[{"success":{"phaseClearQp":10,"resultDropInfos":[],"myDeck":{"svts":[{"id":1,"svtId":100100}]},"oldUserSvtCollection":[{"svtId":100100,"friendship":1000,"friendshipRank":10}]}}],"cache":{"updated":{"userSvtCollection":[{"userId":"7001","svtId":100100,"friendship":2000,"friendshipRank":11,"friendshipExceedCount":2147483637}]}}}

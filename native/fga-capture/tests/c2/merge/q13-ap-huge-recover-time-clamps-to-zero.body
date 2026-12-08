@@ -1,0 +1,1 @@
+{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":10,"addFollowFriendPoint":5,"topAddFriendPointSvt":{"svtId":100100,"friendPoint":3}}}],"cache":{"replaced":{"userGame":[{"userId":"7001","name":"AP","lv":1,"actMax":142,"actRecoverAt":9223372036854775807}]}}}

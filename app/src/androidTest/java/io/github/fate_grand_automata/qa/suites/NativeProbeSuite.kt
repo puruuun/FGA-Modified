@@ -7,9 +7,9 @@ import org.junit.runner.Request
 import org.junit.runner.notification.Failure
 import org.junit.runner.notification.RunListener
 
-internal fun runNativeProbeCase(case: JSONObject): JSONObject {
+internal fun runNativeProbeCase(case: JSONObject, runner: io.github.fate_grand_automata.qa.SupportDeviceTestRunner): JSONObject {
     val test = case.getString("test")
-    if (test.startsWith("captureParse")) return runCaptureProbeCase(test)
+    if (test.startsWith("capture")) return runCaptureProbeCase(test, runner)
     var skipped: String? = null
     val core = JUnitCore()
     core.addListener(object : RunListener() {

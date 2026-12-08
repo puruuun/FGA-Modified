@@ -1,0 +1,1 @@
+{"response":[{"nid":"friend","resCode":"00"}],"cache":{"replaced":{"tblFriend":[{"userId":"7001","friendId":"80001","status":3}]},"updated":{"tblFriend":[{"userId":"7001","friendId":"80002","status":3}],"userGame":[{"userId":"7001","name":"Owner"}]}}}

@@ -18,7 +18,8 @@ import java.util.zip.DeflaterOutputStream
 import java.util.zip.GZIPOutputStream
 
 // #879, docs/design/0027-capture-rust.md
-internal fun runCaptureProbeCase(test: String): JSONObject {
+internal fun runCaptureProbeCase(test: String, runner: io.github.fate_grand_automata.qa.SupportDeviceTestRunner): JSONObject {
+    if (test == "captureStateTiming") return runCaptureStateProbe(test, runner)
     if (!NativeProbe.loaded) {
         val reason = NativeProbe.skipReason()
         Log.w(CAPTURE_TAG, "$test: skipped, $reason")
@@ -35,16 +36,16 @@ internal fun runCaptureProbeCase(test: String): JSONObject {
     return actual.put("test", test)
 }
 
-private const val CAPTURE_TAG = "FgaCaptureProbe"
-private const val ROUNDS = 5
-private const val BATTLE_ROWS = 60
+internal const val CAPTURE_TAG = "FgaCaptureProbe"
+internal const val ROUNDS = 5
+internal const val BATTLE_ROWS = 60
 
-private class Body(val name: String, val path: String, val json: String, val encoding: String?) {
+internal class Body(val name: String, val path: String, val json: String, val encoding: String?) {
     val target = "https://${CaptureNames.GAME_HOST}/$path"
     val payload: ByteArray = encode(json.toByteArray(Charsets.UTF_8), encoding)
 }
 
-private fun encode(bytes: ByteArray, encoding: String?): ByteArray = when (encoding) {
+internal fun encode(bytes: ByteArray, encoding: String?): ByteArray = when (encoding) {
     null -> bytes
     "gzip" -> ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bytes) } }.toByteArray()
     "zlib" -> ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(bytes) } }.toByteArray()
@@ -54,11 +55,11 @@ private fun encode(bytes: ByteArray, encoding: String?): ByteArray = when (encod
     else -> error(encoding)
 }
 
-private fun home(n: Int) = """{"response":[{"nid":"home","resCode":"00"}],"cache":{"updated":{"userItem":[""" +
+internal fun home(n: Int) = """{"response":[{"nid":"home","resCode":"00"}],"cache":{"updated":{"userItem":[""" +
     (1..n).joinToString(",") { """{"userId":"7001","itemId":$it,"num":${it * 3}}""" } +
     """]},"serverTime":1800000000}}"""
 
-private fun login(servants: Int) = """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":0}}],"cache":{"replaced":{""" +
+internal fun login(servants: Int) = """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":0}}],"cache":{"replaced":{""" +
     """"userGame":[{"userId":"7001","name":"Probe","exp":100,"qp":1000,"freeStone":3,"actMax":140,"actRecoverAt":1800000000}],""" +
     """"userItem":[{"userId":"7001","itemId":100,"num":10}],"userSvt":[""" +
     (1..servants).joinToString(",") {
@@ -67,19 +68,19 @@ private fun login(servants: Int) = """{"response":[{"nid":"login","resCode":"00"
     } +
     """]},"serverTime":1800000000}}"""
 
-private fun follower(user: Int) = """{"userId":"$user","userName":"Friend $user","userLv":150,"mainSupportDeckIds":[1],""" +
+internal fun follower(user: Int) = """{"userId":"$user","userName":"Friend $user","userLv":150,"mainSupportDeckIds":[1],""" +
     """"userSvtLeaderHash":[""" + (1..8).joinToString(",") { deck ->
         """{"supportDeckId":$deck,"classId":$deck,"svtId":${100100 + user % 300},"lv":90,"treasureDeviceLv":1,"skillLv1":10,""" +
             """"skillLv2":9,"skillLv3":8,"appendPassiveSkill":[{"skillId":3001000,"skillLv":10}],""" +
             """"equipTarget1":{"svtId":9400340,"limitCount":4,"lv":100},"updatedAt":1799990000}"""
     } + "]}"
 
-private fun friendTop(friends: Int) = """{"response":[{"nid":"friend","resCode":"00"}],"cache":{"replaced":{"tblFriend":[""" +
+internal fun friendTop(friends: Int) = """{"response":[{"nid":"friend","resCode":"00"}],"cache":{"replaced":{"tblFriend":[""" +
     (1..friends).joinToString(",") { """{"userId":"7001","friendId":"${80000 + it}","status":3}""" } +
     """]},"updated":{"otherUserGame":[""" + (1..friends).joinToString(",") { follower(80000 + it) } +
     """],"userGame":[{"userId":"7001","name":"Probe"}]},"serverTime":1800000050}}"""
 
-private fun battleResult(rows: Int) = """{"response":[{"nid":"battle_result","resCode":"00","success":{"battleResult":1,"phaseClearQp":1500,""" +
+internal fun battleResult(rows: Int) = """{"response":[{"nid":"battle_result","resCode":"00","success":{"battleResult":1,"phaseClearQp":1500,""" +
     """"firstClearRewardQp":0,"resultDropInfos":[""" +
     (1..rows).joinToString(",") {
         """{"type":1,"objectId":${6500 + it},"num":${1 + it % 3},"limitCount":0,"lv":0,"rarity":0,"isRare":false,"originalNum":1}"""
@@ -140,7 +141,7 @@ private fun <T> rounds(verify: (T) -> Unit, block: () -> T): List<Double> {
     }
 }
 
-private fun median(millis: List<Double>): Double = millis.sorted()[millis.size / 2]
+internal fun median(millis: List<Double>): Double = millis.sorted()[millis.size / 2]
 
 private fun timing(rust: RustCaptureParser): JSONObject {
     val kotlin = KotlinCaptureParser()

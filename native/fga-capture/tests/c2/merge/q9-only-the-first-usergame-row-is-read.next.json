@@ -1,0 +1,1 @@
+{"tables":{"userGame":[{"userId":"7001","name":"First","lv":1,"qp":10},{"userId":"7001","name":"Second","lv":2,"qp":20}]},"loginResponse":[{"nid":"login","resCode":"00","success":{"addFriendPoint":10,"addFollowFriendPoint":5,"topAddFriendPointSvt":{"svtId":100100,"friendPoint":3}}}],"snapshotTime":1800000000,"lastUpdateTime":1800000000}
