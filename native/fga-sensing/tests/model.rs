@@ -342,6 +342,7 @@ mod checks {
         assert!(text.contains(&sample.py_text), "{text:?}");
     }
 
+    #[cfg(feature = "tract")]
     pub fn fixed_crops(test: &str) -> Option<(PathBuf, Vec<GrayImage>)> {
         let (model, dir) = local_files(test)?;
         let index = samples::load_index(&dir).unwrap();
