@@ -71,7 +71,6 @@ internal object MergeCases {
             out += MergeCase(name, covers, host + path, body, previous, now, loadPrevious)
         }
 
-        // Ordinary responses
         case("ordinary-login-kr", emptyList(), "login/top", sections(LOGIN_OK, replaced = loginGame() + ""","userItem":[${item(100, 12)}]""", serverTime = "1800000000"), previous = null)
         case("ordinary-login-jp", emptyList(), "login/top", sections(LOGIN_OK, replaced = loginGame() + ""","userItem":[${item(101, 3)}]""", serverTime = "1800000001"), previous = state(), host = JP)
         case("ordinary-login-replaces-previous-tables", listOf(7), "login/top", sections(LOGIN_OK, replaced = loginGame(), updated = """"userItem":[${item(100, 1)}]"""))
@@ -111,7 +110,6 @@ internal object MergeCases {
             "tblFriend" to """[{"userId":"7001","friendId":"80001","status":1}]""",
         )))
 
-        // Quirk 1: section order, other-player tables, rewrite only on change
         case("q1-order-replaced-then-updated-then-deleted", listOf(1), "mix/update", sections(
             replaced = """"userItem":[${item(100, 1)},${item(101, 1)},${item(102, 1)}]""",
             updated = """"userItem":[${item(100, 2)},${item(103, 1)}]""",
@@ -132,7 +130,6 @@ internal object MergeCases {
         case("q1-replaced-absent-table-appends-it", listOf(1, 15), "event/start", sections(replaced = """"userEvent":[{"eventId":300,"point":1}]"""))
         case("q1-replaced-non-array-table-is-ignored", listOf(1), "shop/purchase", sections(replaced = """"userItem":{"itemId":100},"userEvent":"x""""))
 
-        // Quirk 2: structural comparison of rows
         case("q2-row-key-order-only-keeps-old-text", listOf(2), "item/use", sections(updated = """"userItem":[{"num":5,"itemId":100,"userId":"7001"}]"""))
         case("q2-number-1-and-1-point-0-differ", listOf(2), "item/use", sections(updated = """"userItem":[{"userId":"7001","itemId":100,"num":5.0}]"""))
         case("q2-number-1-and-string-1-differ", listOf(2), "item/use", sections(updated = """"userItem":[{"userId":"7001","itemId":100,"num":"5"}]"""))
@@ -141,11 +138,9 @@ internal object MergeCases {
         case("q2-nested-object-compared-structurally", listOf(2), "mix/update", sections(updated = """"userDeck":[{"id":1,"info":{"b":2,"a":1}}]"""), previous = state(BASE + ("userDeck" to """[{"id":1,"info":{"a":1,"b":2}}]""")))
         case("q2-null-and-missing-field-differ", listOf(2), "mix/update", sections(updated = """"userDeck":[{"id":1,"name":null}]"""), previous = state(BASE + ("userDeck" to """[{"id":1}]""")))
 
-        // Quirk 3: an empty updated creates an absent table
         case("q3-empty-updated-creates-an-empty-table", listOf(3), "event/start", sections(updated = """"userEvent":[]"""))
         case("q3-empty-updated-on-existing-table-is-unchanged", listOf(3), "event/start", sections(updated = """"userItem":[]"""))
 
-        // Quirk 4: deleted removes rows only
         case("q4-deleted-all-rows-keeps-an-empty-table", listOf(4), "svt/sell", sections(deleted = """"userSvt":[{"id":5001},{"id":5002}]"""))
         case("q4-deleted-unknown-table-is-skipped", listOf(4), "svt/sell", sections(deleted = """"userUnknown":[{"id":1}]"""))
         case("q4-deleted-removes-every-row-with-the-key", listOf(4, 6), "item/use", sections(deleted = """"userItem":[{"itemId":100}]"""),
@@ -153,7 +148,6 @@ internal object MergeCases {
         case("q4-deleted-empty-rows-is-unchanged", listOf(4), "item/use", sections(deleted = """"userItem":[]"""))
         case("q4-deleted-rows-without-key-delete-nothing", listOf(4, 5), "item/use", sections(deleted = """"userItem":[{"num":5},null,7]"""))
 
-        // Quirk 5: row keys
         case("q5-id-field-null-row-is-not-merged", listOf(5), "mix/update", sections(updated = """"userDeck":[{"id":null,"name":"x"},{"id":2,"name":"y"}]"""),
             previous = state(BASE + ("userDeck" to """[{"id":null,"name":"old"},{"id":1,"name":"a"}]""")))
         case("q5-suffix-id-keys-are-sorted-and-user-id-excluded", listOf(5), "mix/update", sections(updated = """"userTeam":[{"userId":"7001","zId":1,"aId":2,"x":9},{"userId":"7001","aId":2,"zId":3,"x":1}]"""),
@@ -172,7 +166,6 @@ internal object MergeCases {
             previous = state(BASE + ("userLogin" to """[{"userId":"7001","seqLoginCount":0}]""")))
         case("q5-mixed-key-types-in-one-table", listOf(5), "mix/update", sections(updated = """"userItem":[{"userId":"7001","itemId":100,"num":8},{"userId":"7001","itemId":1.5,"num":1},{"userId":"7001","itemId":true,"num":2}]"""))
 
-        // Quirk 6: duplicate keys
         case("q6-existing-duplicates-only-first-is-indexed", listOf(6), "item/use", sections(updated = """"userItem":[${item(100, 9)}]"""),
             previous = with("userItem" to """[${item(100, 5)},${item(101, 4)},${item(100, 6)}]"""))
         case("q6-same-response-later-row-replaces-earlier", listOf(6), "item/use", sections(updated = """"userItem":[${item(105, 1)},${item(105, 2)},${item(100, 7)},${item(100, 8)}]"""))
@@ -180,7 +173,6 @@ internal object MergeCases {
         case("q6-duplicate-update-equal-to-first-existing-is-unchanged", listOf(6), "item/use", sections(updated = """"userItem":[${item(100, 5)}]"""),
             previous = with("userItem" to """[${item(100, 5)},${item(100, 6)}]"""))
 
-        // Quirk 7: login rules
         case("q7-login-success-replaces-state-and-resets-server-time", listOf(7), "login/top", sections(LOGIN_OK, replaced = loginGame()))
         case("q7-login-success-with-server-time-keeps-it", listOf(7), "login/top", sections(LOGIN_OK, replaced = loginGame(), serverTime = "1800000009"))
         case("q7-login-without-usergame-row-keeps-previous", listOf(7), "login/top", sections(LOGIN_OK, replaced = """"userItem":[${item(100, 1)}]"""))
@@ -215,7 +207,6 @@ internal object MergeCases {
             replaced = loginGame() + ""","userItem":[${item(100, 1)},${item(101, 1)}]""",
             updated = """"userItem":[${item(102, 5)}]""", deleted = """"userItem":[{"itemId":101}]"""))
 
-        // Quirk 8: unchanged versus new
         case("q8-same-tables-and-server-time-is-the-same-state", listOf(8), "item/use", sections(updated = """"userItem":[${item(100, 5)}]""", serverTime = "1799999000"))
         case("q8-server-time-change-alone-is-a-new-state", listOf(8), "home/top", sections(serverTime = "1800000100"))
         case("q8-server-time-null-keeps-the-old-one", listOf(8), "home/top", sections(serverTime = "null"))
@@ -224,7 +215,6 @@ internal object MergeCases {
         case("q8-new-login-identity-versus-inherited-login", listOf(8), "login/top", sections(LOGIN_OK, replaced = loginGame()), previous = state(login = LOGIN_OK))
         case("q8-update-time-is-the-response-time", listOf(8), "item/use", sections(updated = """"userItem":[${item(100, 6)}]"""), now = 1_800_000_321L)
 
-        // Quirk 9: userGame versus tblUserGame
         case("q9-usergame-wins-over-tblusergame-in-summary", listOf(9), "login/top", sections(LOGIN_OK,
             replaced = loginGame() + ""","tblUserGame":[{"userId":"7001","name":"Table Master","lv":5,"qp":1,"friendPoint":50}]"""))
         case("q9-tblusergame-used-when-no-usergame-table", listOf(9), "item/use", sections(updated = """"tblUserGame":[{"userId":"7001","name":"Table Master","lv":5,"qp":1}]"""),
@@ -248,7 +238,6 @@ internal object MergeCases {
             sections("""[{"success":{"phaseClearQp":100,"resultDropInfos":[]}}]""", updated = """"tblUserGame":[{"userId":"7001","exp":1100}]"""),
             previous = state(BASE.filterNot { it.first == "userGame" } + ("tblUserGame" to """[{"userId":"7001","exp":1000}]""")))
 
-        // Quirk 10: reading integers
         case("q10-quoted-numbers-read-as-numbers", listOf(10), "login/top", sections(LOGIN_OK,
             replaced = """"userGame":[{"userId":"7001","name":"Quoted","lv":"150","qp":"123456","actMax":"140","actRecoverAt":"1800000300","stone":"7"}],"userItem":[{"userId":"7001","itemId":"100","num":"9"}]"""))
         case("q10-sign-and-space-forms", listOf(10), "login/top", sections(LOGIN_OK,
@@ -274,7 +263,6 @@ internal object MergeCases {
             """[{"success":{"phaseClearQp":"20","firstClearRewardQp":"5","resultDropInfos":[{"type":"2","objectId":"100","num":"4"}]}}]""",
             updated = """"userQuest":[{"userId":"7001","questId":"94000009"}],"userGame":[{"userId":"7001","exp":"1100"}]"""))
 
-        // Quirk 11: the same limit differs per reader
         val exceedResult = { exceed: Long -> sections(
             """[{"success":{"phaseClearQp":10,"resultDropInfos":[],"myDeck":{"svts":[{"id":1,"svtId":100100}]},"oldUserSvtCollection":[{"svtId":100100,"friendship":1000,"friendshipRank":10}]}}]""",
             updated = """"userSvtCollection":[{"userId":"7001","svtId":100100,"friendship":2000,"friendshipRank":11,"friendshipExceedCount":$exceed}]""") }
@@ -287,7 +275,6 @@ internal object MergeCases {
             """[{"success":{"phaseClearQp":10,"resultDropInfos":[],"myDeck":{"svts":[{"id":1,"svtId":100100}]}}}]""",
             updated = """"userSvtCollection":[{"userId":"7001","svtId":100100,"friendship":1100,"friendshipRank":2147483648}]"""))
 
-        // Quirk 12: quest id order
         val resultBody = { updated: String -> sections("""[{"success":{"phaseClearQp":10,"resultDropInfos":[]}}]""", updated = updated) }
         case("q12-quest-id-first-updated-userquest-row", listOf(12), "battle/result", resultBody(""""userQuest":[{"questId":11},{"questId":12}]"""))
         case("q12-quest-id-battle-before-userbattle", listOf(12), "battle/result", resultBody(""""userBattle":[{"questId":22}],"battle":[{"questId":21}]"""))
@@ -300,7 +287,6 @@ internal object MergeCases {
         case("q12-quest-id-previous-single-userquest-row", listOf(12), "battle/result", resultBody(""""userGame":[{"userId":"7001","exp":1}]"""))
         case("q12-quest-id-first-row-without-quest-id-is-unknown", listOf(12), "battle/result", resultBody(""""userQuest":[{"x":1},{"questId":12}]"""))
 
-        // Quirk 13: AP recovery
         fun ap(name: String, recover: Long, max: Long = 142, now: Long = NOW) = case(name, listOf(13), "login/top", sections(LOGIN_OK,
             replaced = """"userGame":[{"userId":"7001","name":"AP","lv":1,"actMax":$max,"actRecoverAt":$recover}]"""), now = now)
         ap("q13-ap-recover-time-equal-to-now-is-full", NOW)
@@ -313,7 +299,6 @@ internal object MergeCases {
         ap("q13-ap-huge-recover-time-clamps-to-zero", Long.MAX_VALUE)
         ap("q13-ap-recover-time-zero-is-full", 0)
 
-        // Quirk 14: zero and vanished values
         case("q14-field-vanishing-reads-as-a-negative-change", listOf(14), "item/use", sections(replaced = """"userGame":[{"userId":"7001","name":"Prev Master","lv":100}]"""))
         case("q14-friend-point-missing-on-one-side-is-zero", listOf(14), "item/use", sections(replaced = """"userGame":[{"userId":"7001","name":"Prev Master","qp":5000}]"""))
         case("q14-friend-point-change", listOf(14), "friend/gift", sections(updated = """"userGame":[{"userId":"7001","friendPoint":700}]"""))
@@ -331,7 +316,6 @@ internal object MergeCases {
             """[{"success":{"phaseClearQp":100,"resultDropInfos":[{"type":2,"objectId":16,"num":5}]}}]""",
             updated = """"userItem":[${item(16, 1)},${item(4001, 9)},${item(100, 0)}]"""))
 
-        // Quirk 15: orders
         case("q15-replaced-existing-table-keeps-its-position", listOf(15), "shop/purchase", sections(replaced = """"userItem":[${item(100, 1)}]"""))
         case("q15-new-tables-follow-the-response-order", listOf(15), "mix/update", sections(
             replaced = """"zTable":[{"id":1}],"aTable":[{"id":1}]""", updated = """"mTable":[{"id":1}],"bTable":[{"id":1}]"""))
@@ -342,7 +326,6 @@ internal object MergeCases {
             """[{"success":{"phaseClearQp":10,"resultDropInfos":[{"type":2,"objectId":300,"num":1},{"type":1,"objectId":9,"num":1},{"type":2,"objectId":200,"num":2},{"type":2,"objectId":300,"num":4}]}}]""",
             updated = """"userGame":[{"userId":"7001","exp":1}]"""))
 
-        // Facts for boundary D
         case("facts-own-user-id-one-id-from-several-tables", listOf(1), "item/use", sections(
             replaced = """"userGame":[{"userId":"7001","name":"A"}]""", updated = """"userItem":[${item(100, 5)}]""", deleted = """"userSvt":[{"userId":"7001","id":1}]"""))
         case("facts-own-user-id-none-without-user-id-fields", emptyList(), "item/use", sections(updated = """"userItem":[{"itemId":100,"num":5}]"""))
@@ -383,7 +366,6 @@ internal object MergeCases {
         case("facts-replaces-account-false-without-object-row", emptyList(), "login/top", sections(LOGIN_OK, replaced = """"userGame":[1]"""))
         case("facts-replaces-account-false-on-a-game-path", emptyList(), "home/top", sections(LOGIN_OK, replaced = loginGame()))
 
-        // Quirk 21: login grant values (not the merge rules)
         case("q21-login-grant-reads-first-success-row-and-ignores-quoted-numbers", listOf(21), "login/top", sections(
             """[{"nid":"login","resCode":"00","success":{"addFriendPoint":"10","addFollowFriendPoint":-4,"addRecommendSupportFriendPoint":7}},{"nid":"login","resCode":"00","success":{"addFriendPoint":99}}]""",
             replaced = loginGame()))
