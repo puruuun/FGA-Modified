@@ -188,7 +188,7 @@ private fun PlanBody(eventId: Int, plan: EventRoutePlan, loading: Boolean, onSet
         Collapsible("event-mission-manual-list:$eventId", stringResource(R.string.event_missions_manual), plan.manual.size) {
             plan.manual.forEach {
                 val left = plan.remaining[it.mission.id] ?: it.mission.route.target
-                Column(Modifier.fillMaxWidth().testTag("event-mission-manual:${it.mission.id}")) {
+                Column(Modifier.fillMaxWidth().testTag("event-mission-manual:${it.mission.id}").semantics(mergeDescendants = true) {}) {
                     Text(it.mission.name, style = MaterialTheme.typography.bodyMedium)
                     Text(
                         "${stringResource(R.string.event_missions_remaining, left, it.mission.route.target)} · ${manualReasonText(it.reason)}",
@@ -202,7 +202,7 @@ private fun PlanBody(eventId: Int, plan: EventRoutePlan, loading: Boolean, onSet
         Collapsible("event-mission-waiting-list:$eventId", stringResource(R.string.event_missions_waiting), plan.waiting.size) {
             plan.waiting.forEach { w ->
                 val reasons = w.reasons.map { waitReasonText(it) }.joinToString(" · ")
-                Column(Modifier.fillMaxWidth().testTag("event-mission-waiting:${w.mission.id}")) {
+                Column(Modifier.fillMaxWidth().testTag("event-mission-waiting:${w.mission.id}").semantics(mergeDescendants = true) {}) {
                     Text(w.mission.name, style = MaterialTheme.typography.bodyMedium)
                     Text(reasons, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -213,7 +213,7 @@ private fun PlanBody(eventId: Int, plan: EventRoutePlan, loading: Boolean, onSet
         Collapsible("event-mission-locked-list:$eventId", stringResource(R.string.event_missions_locked), plan.lockedQuests.size) {
             plan.lockedQuests.forEach { l ->
                 val reasons = l.reasons.map { lockReasonText(it) }.joinToString(" · ")
-                Column(Modifier.fillMaxWidth().testTag("event-mission-locked:${l.quest.quest.id}")) {
+                Column(Modifier.fillMaxWidth().testTag("event-mission-locked:${l.quest.quest.id}").semantics(mergeDescendants = true) {}) {
                     Text("${l.quest.quest.spot} · ${l.quest.quest.name}", style = MaterialTheme.typography.bodyMedium)
                     Text(reasons, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -226,7 +226,7 @@ private fun PlanBody(eventId: Int, plan: EventRoutePlan, loading: Boolean, onSet
                 Text("${q.spot} · ${q.name}", Modifier.testTag("event-mission-no-enemy:${q.id}"), style = MaterialTheme.typography.bodyMedium)
             }
             plan.noPhases.forEach { q ->
-                Column(Modifier.testTag("event-mission-no-phase:${q.id}")) {
+                Column(Modifier.testTag("event-mission-no-phase:${q.id}").semantics(mergeDescendants = true) {}) {
                     Text(q.name, style = MaterialTheme.typography.bodyMedium)
                     Text(stringResource(R.string.event_missions_no_phase), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
