@@ -11,10 +11,10 @@
 
 | 파일 | 줄 | 전 | 후 |
 |---|---|---|---|
-| `CaptureRunSession.kt` | 9-11 (생성자) | `class CaptureRunSession {` | `class CaptureRunSession(private val now: () -> Long = { System.currentTimeMillis() / 1000 })` |
-| `CaptureRunSession.kt` | 53 | `BattleGains.parse(body, previous)` (기본값이 `System.currentTimeMillis() / 1000`) | `BattleGains.parse(body, previous, now())` |
-| `CaptureOutsideSession.kt` | 52 (생성자) | (없음) | `private val periodId: () -> String = { UUID.randomUUID().toString() }` |
-| `CaptureOutsideSession.kt` | 156 | `Pending(UUID.randomUUID().toString(), …)` | `Pending(periodId(), …)` |
+| `CaptureRunSession.kt` | 8-10 (생성자) | `class CaptureRunSession {` | `class CaptureRunSession(private val now: () -> Long = { System.currentTimeMillis() / 1000 })` |
+| `CaptureRunSession.kt` | 52 | `BattleGains.parse(body, previous)` (기본값이 `System.currentTimeMillis() / 1000`) | `BattleGains.parse(body, previous, now())` |
+| `CaptureOutsideSession.kt` | 47 (생성자) | (없음) | `private val periodId: () -> String = { UUID.randomUUID().toString() }` |
+| `CaptureOutsideSession.kt` | 140 | `Pending(UUID.randomUUID().toString(), …)` | `Pending(periodId(), …)` |
 | `CaptureTracker.kt` | 46 | (없음) | `internal var periodId: () -> String = { UUID.randomUUID().toString() }` (트래커의 기간 id 공급자) |
 | `CaptureTracker.kt` | 83 (`recordDroppedResponse`) | `System.currentTimeMillis() / 1000` | `clockSeconds()` (기본값이 같은 식) |
 | `CaptureTracker.kt` | 183 (`summary(now = …)` 기본값) | `System.currentTimeMillis() / 1000` | `clockSeconds()` |
@@ -82,16 +82,16 @@
 - 한 열마다 한 파일 `<열 이름>.golden.jsonl`입니다. 줄마다 JSON 객체 하나이고, 키 순서와 줄바꿈(`\n`)이 결정적입니다. Rust 테스트는 줄 단위로 `serde_json`으로 읽고 같은 기록을 만들어 줄 글자로 비교하면 됩니다.
 - 첫 줄: `{"format":1,"flow":"<열 이름>"}`.
 - 단계 줄: `n`(번호), `op`(`response`, `autoSave`, 또는 생명주기 호출 이름), `t`(초).
-  - 응답이면: `path`, `server`, `skipped`(`notGameResponse` 또는 `notParsed`), `replacesAccount`, `friendTarget`, `rosterChanged`, `roster`(`friendCount`, `friendUpdatedAt`), `apply`(`mergeFailure` 또는 `noState` 또는 `unchanged` 또는 `changed`), `routedId`, `newLogin`, `capturedBattle`(전달된 전투 결과의 글자), `summary`(`AccountSummary`와 `gameName`), `dropped`.
+  - 응답이면: `path`, `server`, `skipped`(`notGameResponse` 또는 `notParsed`), `replacesAccount`, `friendTarget`, `rosterChanged`, `roster`(`friendCount`, `friendUpdatedAt`), `apply`(`mergeFailure` 또는 `noState` 또는 `unchanged` 또는 `changed`), `routedId`, `newLogin`, `capturedBattle`(전달된 전투 결과의 글자), `summary`(`AccountSummary`), `displayName`(`CaptureAccounts.displayName`: 사용자가 붙인 이름, 없으면 게임 안 이름, 그것도 없으면 `#<id>`), `gameName`(상태의 `userGame` 첫 행의 `name`, 앱이 요약에 쓰는 값 그대로), `dropped`(`HandlerFailure <예외 이름>` 또는 `OutOfMemory <예외 이름>`, `guardedCapture`와 같은 분류).
   - 생명주기 호출이면 호출 인자와 `written`, `gains`, `failure` 같은 반환 값.
   - 모든 단계 줄에: `current`, `currentServers`, `resident`, `unsaved`, `pendingSaves`, `outsideOpen`(화면에 보이는 열린 기간들), `outsideClosed`(이 단계에서 닫혀 로그에 쓴 항목들), `files`(경로 → `sha256`, `len`).
 - 마지막 줄: `final: true`, `files`(경로 → `sha256`, `len`, `utf8` 또는 `base64`), `chaldea`(계정마다 칼데아 내보내기 본문), `runGains`, `accounts`, `outsideLogEntries`, `warnings`.
 - 파일 경로는 `capture/accounts/<id>/…`, `capture/accounts/current`, `capture/diagnostics/…`, `files/outside-log.json` 입니다.
 - `apply`의 `mergeFailure`는 `CaptureAccounts.apply`가 `null`을 돌려준 모든 경우입니다(`friend/top`, 충돌, 계정 없음, 병합 예외). 설계 C2.3의 "병합 실패"와 같은 뜻입니다.
-- `newLogin`은 `CaptureOutsideSession.kt:139`의 조건(`next.rawLoginResponse !== previous.rawLoginResponse`)을 모든 반영된 응답에 대해 값으로 적은 것입니다.
+- `newLogin`은 `CaptureOutsideSession.kt:125`의 조건(`next.rawLoginResponse !== previous.rawLoginResponse`)을 모든 반영된 응답에 대해 값으로 적은 것입니다.
 - 생성: 환경 변수 `FGA_C2_GOLDEN_OUT=<폴더>`가 있으면 `CaptureReplayGoldenTest.writeSyntheticGoldensWhenAFolderIsGiven`이 `<폴더>/synthetic/`에 쓰고, `FGA_CAPTURE_SAMPLES`도 있으면 `recordedFlowsReplayTheSameTwiceAndWriteGoldensOutsideTheRepository`가 `<폴더>/recorded/<서버>/<폴더 이름>.golden.jsonl`에 씁니다. 녹화 golden은 저장소 밖(`build/c2-goldens/`)에만 둡니다.
 - 확인: `committedSyntheticGoldensMatchWhatTheHarnessProducesNow`가 커밋된 golden과 지금 하니스 결과를 글자로 비교하고 한 줄이라도 다르면 실패합니다. `everySyntheticFlowGivesTheSameRecordTwice`는 같은 열을 두 번 돌려 결정성을 봅니다.
-- 위치: `app/src/test/resources/capture-c2/<열 이름>.golden.jsonl` (13개). `.gitattributes`에 줄바꿈을 `lf`로 고정하는 줄을 더했습니다.
+- 위치: `app/src/test/resources/capture-c2/<열 이름>.golden.jsonl` (14개). `.gitattributes`에 줄바꿈을 `lf`로 고정하는 줄을 더했습니다.
 - 녹화 열: 응답마다 `1_800_000_060 + 60 × 번호`초를 줍니다(녹화에 시각이 없어서). 처음에 `appStart`, `captureOn`, 첫 상태가 생기는 응답 앞에서 주회 세션 시작(기존 하니스와 같음), 끝에 `captureOff`입니다.
 
 ## 4. 합성 열
@@ -111,7 +111,8 @@
 | `runDiscarded` | 버려진 주회(7) | 버린 뒤의 전투 결과는 전달되지 않음, 이득 없음 |
 | `accountDeletedWhileOutsidePeriodOpen` | 기간이 열린 채 계정 삭제, 그 뒤 응답(8) | 삭제는 기간을 닫지 않고 버림, 폴더가 사라짐, 이후 응답은 병합 실패와 상태 없음, 새 로그인 뒤 새 기간 |
 | `appRestartRestoresTheBaseline` | 열린 기간이 있는 채로 재시작, 기준선 되돌리기(9) | 기간이 살아남고 상태 파일 바이트가 바뀜(표 순서), 기간이 이어짐 |
-| `appRestartWithANewerSummarySkipsTheBaseline` | 요약이 기준선보다 새로운 재시작(9) | 되돌리지 않아 저장 안 된 상태가 없음 |
+| `appRestartWithANewerSummarySkipsTheBaseline` | 요약이 기준선보다 새로운 재시작(9) | 재시작 단계에 저장(`save`)이 없고 `account-state.json`의 sha256이 재시작 앞뒤로 같음(되돌리기가 돌면 저장이 일어나 둘 다 깨짐) |
+| `twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds` | KR과 JP 계정 둘이 열린 기간을 가진 채 재시작, 서로 다른 초에 닫힘(파일 목록 순서) | 재시작 뒤 기간 둘이 살아 있고, KR 스크립트 시작이 KR만 닫고, 캡처 끄기가 JP를 닫음 |
 | `lifecycleCallsRenameFlushAndDeletes` | 이름 바꾸기, `flush`, 서비스 정지, 캡처 끄기/켜기, 게임 밖 항목 삭제, 전체 삭제 | 서비스 정지와 캡처 끄기가 기간을 닫음, 이름 바꾸기가 저장을 예약, 전체 삭제가 폴더를 지움 |
 
 ## 5. 특이 동작과 테스트
@@ -128,8 +129,8 @@
 | 6 같은 키 여러 행 | 새 `S.anUpdatedRowReplacesOnlyTheFirstOfTwoRowsWithTheSameKeyAndLaterRowsOfOneResponseReplaceEarlierOnes`; 기존 `AccountStateOddTablesTest.aRepeatedKeyKeepsItsLastValueAsReduceDoes` |
 | 7 로그인 | 새 `S.aLoginRowWithAnObjectNidOrResCodeDropsTheWholeResponseButOnlyUpToTheFirstSuccessRow`, `S.aLoginIsAlwaysANewStateAtNowThatDropsTheOldServerTimeAndAServerTimeAloneIsAChange`, `S.aFailedLoginMergesLikeAnyResponseAndKeepsTheOldLoginResponse`; `G` `failedLoginAndLoginWithoutUserGame`; 기존 `AccountStateTest.loginWithoutUserGameNeverReplacesAnExistingSnapshot`, `newLoginResetsTables` |
 | 8 바뀜과 새 로그인(객체 동일성) | `G`의 `apply`와 `newLogin` 필드(모든 열); 기존 `CaptureOutsideSessionTest.loginThatDoesNotReplaceTheSnapshotDoesNotRepeatThePreviousGrant`, `failedLoginWithCacheDoesNotRepeatThePreviousGrant` |
-| 9 `userGame`과 `tblUserGame` 선택 | 새 `S.theGameRowReadersDisagreeAboutUserGameAndTblUserGame`, `A.theGameNameComesOnlyFromTheUserGameTableAndNeverFromTblUserGame`; 기존 `AccountDeltaTest.friendPointComesFromTblUserGameWhenBothTablesArePresent`; 옛 파일 계정 id는 `CaptureAccountsTest.readableLegacyMigratesOnceAndNeverOverwritesNewerState` |
-| 10 정수 | 새 `S.quotedNumbersAreReadAsIntegersAndSignsAndOtherFormsFollowTheJsonLibrary`(따옴표 `"5"` 받음, `+5` 받지 않음, `-5` 받음, 앞 공백 `" 5"` 받음, `"1e1"`과 `1e1`은 10, `5.0`, `"5.0"`, 16진수, 비ASCII 숫자 `"٥"`, `true`, `null`은 받지 않음), `S.theFollowerFlagIsASupportForTrueInAnyCaseAlsoQuotedAndNotForNumbers`(`true`, `"true"`, `"True"`, `"TRUE"`는 지원, `1`, `"1"`, `null`, `""`은 아님), `S.anItemTypeThatDoesNotFitAnIntIsTruncatedBeforeItIsCompared`, `S.deltaSumsWrapSilentlyButCapturedDropsGoNullOnOverflow` |
+| 9 `userGame`과 `tblUserGame` 선택 | 새 `S.theGameRowReadersDisagreeAboutUserGameAndTblUserGame`, `S.anEmptyUserGameTableMakesTheSummaryAndTheDeltaIgnoreTblUserGameButBattleGainsFallsBackToIt`(`userGame: []`와 `tblUserGame` 객체 행: 요약과 변화는 `tblUserGame`을 무시하고 `BattleGains`만 되돌아가 읽음), `A.theGameNameComesOnlyFromTheUserGameTableAndNeverFromTblUserGame`; 기존 `AccountDeltaTest.friendPointComesFromTblUserGameWhenBothTablesArePresent`; 옛 파일 계정 id는 `CaptureAccountsTest.readableLegacyMigratesOnceAndNeverOverwritesNewerState` |
+| 10 정수 | 새 `S.battleGainsTreatsTheFollowerFlagTheTypeAndTheNpcIdAsSupportLikeCapturedBattle`(`BattleGains.isSupport`도 같은 규칙: `true` 대소문자 무관, 따옴표도 받음, 숫자 `1`은 아님, `followerType`과 `npcFollowerSvtId`), 새 `S.quotedNumbersAreReadAsIntegersAndSignsAndOtherFormsFollowTheJsonLibrary`(따옴표 `"5"` 받음, `+5` 받지 않음, `-5` 받음, 앞 공백 `" 5"` 받음, `"1e1"`과 `1e1`은 10, `5.0`, `"5.0"`, 16진수, 비ASCII 숫자 `"٥"`, `true`, `null`은 받지 않음), `S.theFollowerFlagIsASupportForTrueInAnyCaseAlsoQuotedAndNotForNumbers`(`true`, `"true"`, `"True"`, `"TRUE"`는 지원, `1`, `"1"`, `null`, `""`은 아님), `S.anItemTypeThatDoesNotFitAnIntIsTruncatedBeforeItIsCompared`, `S.deltaSumsWrapSilentlyButCapturedDropsGoNullOnOverflow` |
 | 11 허용 범위 | 새 `S.theBondLimitBreakRangeIsThousandForTheLogAndNearlyIntMaxForTheCapturedBattle`; 기존 `BattleGainsTest.reachingRank12WithTwoExceedIsMax` |
 | 12 퀘스트 id 순서 | 새 `S.theQuestIdComesFromTheResultTablesThenTheLastRowOfThePreviousSetupTables`, `A.aSetupWithoutAQuestIdClearsTheRememberedQuest`; 기존 `CaptureRunSessionTest.setupQuestIsKeptWithoutSnapshotAndResultQuestTakesPrecedence` |
 | 13 AP 회복 | 기존 `AccountSummaryTest.apEdgeCases` |
@@ -137,7 +138,7 @@
 | 15 맵 순서 | 새 `S.replacingAnExistingTableKeepsItsPositionAndANewTableGoesLast`, `S.addingASourceAgainMovesItToTheEndOfTheSourceList`, `A.restoringTheBaselineMovesTheResourceTablesToTheEndAndASummaryNewerThanItSkipsTheRestore`; `G` `appRestartRestoresTheBaseline`, `appRestartWithANewerSummarySkipsTheBaseline` |
 | 16 게임 날 | 기존 `GameDayTest.boundariesInKst`; `G` `gameDayBoundaryOutsideBattleScript` |
 | 17 기간 닫는 순서 | 새 `A.aResponseForAnotherAccountClosesTheOldPeriodEvenWhileABattleScriptIsActive`; `G` `loginDuringBattleScriptOnNewGameDay`, `krAndJpAccountsActiveTogetherAcrossTheGameDay`; 기존 `CaptureOutsideSessionTest.switchingAccountClosesOldPeriodBeforeCountingNewOne`, `firstLoginAfterFourClosesTheOldPeriodAndTheGrantOpensTheNewOne`, `loginGrantDuringBattleScriptOnTheSameServerIsDropped` |
-| 18 시계 셋과 기간 id | 새 `A.theRunSessionStampsItsBattlesWithTheInjectedClock`, `A.theOutsidePeriodIdComesFromTheInjectedSupplier`, `A.theTrackerClockAndPeriodIdDriveTheRunAndTheOutsidePeriod` |
+| 18 시계 셋과 기간 id | 새 `A.theRunSessionStampsItsBattlesWithTheInjectedClock`, `A.theOutsidePeriodIdComesFromTheInjectedSupplier`, `A.theTrackerClockAndPeriodIdDriveTheRunTheOutsidePeriodTheDropRecordAndTheSummaryDefault`(주회 전투 시각, 기간 시각과 id, `recordDroppedResponse` 시각, `summary()` 기본 시계) |
 | 19 `FriendRoster` | 새 `S.aDuplicatedFriendRowGivesTheLastValueAtTheFirstPosition`, `S.slotsWithTheSameDeckAndClassKeepTheFirstOneInAFriendTop`; 기존 `FriendRosterTest.malformedBodiesLeaveTheRosterUnchanged`, `rosterRoundTripsThroughJson`; `friends.json` 바이트는 `G` `battleResultCarriesUserFollower` |
 | 20 친구 필드 진단 정렬 | 새 `A.theFriendFieldDiagnosticSortsNumericKeysAsText`; 기존 `FriendFieldsDiagnosticsTest.friendTopWritesOnlySortedFieldNamesAndCountsOnKrAndJp` |
 | 21 `LoginGrant` | 새 `S.aLoginGrantReadsTheFirstSuccessRowEvenWhenNidIsAnObjectAndSkipsRowsWithoutASuccessObject`; 기존 `LoginGrantTest.nonIntegerAndNegativeValuesCountAsZero` |
@@ -190,6 +191,22 @@
 | 진단 정렬을 숫자 순서로 | `A.theFriendFieldDiagnostic…` |
 | 날이 바뀐 로그인 닫기 조건 반전 | `G` 확인(`committedSyntheticGoldens…`) |
 | 스크립트 중 기록 중단(`if (scriptActive && matchesScript) return`) 삭제 | `G` `everySyntheticFlowHappensAsItsNameSays` |
+| `CaptureAccounts.kt:402`의 `summary.lastUpdateTime > time` 건너뜀 삭제 | `G` `everySyntheticFlowHappensAsItsNameSays`(`appRestartWithANewerSummarySkipsTheBaseline`의 재시작 단계에 저장이 생김) |
+| `CaptureTracker.kt:127`을 `CaptureRunSession()`으로 되돌림 | `A.theTrackerClockAndPeriodId…`(주회 전투 시각) |
+| `CaptureTracker.kt:83`을 시스템 시계로 되돌림 | 같은 테스트(`recordDroppedResponse` 시각) |
+| `CaptureTracker.kt:183`을 시스템 시계로 되돌림 | 같은 테스트(`summary()`의 AP) |
+| `AccountSummary`, `AccountDelta`가 빈 `userGame`을 건너뛰고 `tblUserGame`을 읽음 | `S.anEmptyUserGameTable…` (둘을 따로 확인) |
+| `BattleGains`의 `tblUserGame` 되돌아가기 삭제 | `S.anEmptyUserGameTable…` |
+| `BattleGains.isSupport`의 `booleanOrNull`을 글자 `"true"` 비교로 | `S.battleGainsTreatsTheFollowerFlag…` |
+| `capture-c2/`에 짝 없는 `strayFlow.golden.jsonl`을 둠 | `G` `committedSyntheticGoldensMatchWhatTheHarnessProducesNow`(골든 파일 집합과 열 이름 집합이 같아야 함) |
+| 한 열의 두 기간을 같은 초에 닫게 바꿈 | `G` `theGoldenDoesNotDependOnTheOrderTheFileSystemListsTheAccountFolders`(파일 목록 순서가 `outside-log.json`에 드러남) |
+
+### 재시작 뒤의 순서 (받아들일 차이 후보)
+
+- `CaptureAccounts.load`는 `File.listFiles()` 순서로 색인을 채웁니다(`CaptureAccounts.kt:108`). 재시작 뒤 `CaptureOutsideSession.load`, `closeAll`, `restoreResourceBaseline`, `migrateFolder`, `save`가 이 순서를 따릅니다.
+- 그래서 재시작 뒤 앱 자신의 순서는 파일 시스템의 목록 순서에 달려 있고 고정되어 있지 않습니다: 화면에 보이는 열린 기간의 순서, 기간이 닫히는 순서, 같은 초에 끝난 두 게임 밖 로그 항목의 순서(`OutsideLogStore.add`가 `endedAt`로만 정렬하므로 동률은 닫힌 순서). Rust는 이 자리에서 다른 순서를 골라도 됩니다. 설계의 "알고 받아들인 차이"에 넣을 메모입니다. 운영 코드는 바꾸지 않았습니다.
+- golden은 이 순서에 기대지 않게 적습니다: `outsideOpen`, `outsideClosed`, 저장 `written` 목록은 정렬해서 기록하고(`currentServers`, `resident`, `unsaved`, `pendingSaves`, `files`도 정렬), 합성 열 `twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds`는 두 기간을 서로 다른 초에 닫아 `outside-log.json`이 동률에 기대지 않게 합니다.
+- 확인: `theGoldenDoesNotDependOnTheOrderTheFileSystemListsTheAccountFolders`가 같은 열을 계정 id를 맞바꿔(목록 순서가 뒤집힘) 돌리고, id를 되돌려 비교합니다(키와 목록은 정렬하고 `sha256`은 내용에 id가 있어 뺍니다. 내용은 `utf8`로 비교).
 
 ## 6. 녹화 재생
 
@@ -201,5 +218,5 @@
 | JP | 2 | 46 | 40 |
 
 - 쓴 golden: 7개(폴더당 1개), 합계 76,822,828 바이트. 위치는 `build/c2-goldens/recorded/`(저장소 밖)입니다.
-- 합성 golden: 13개, 합계 약 0.43 MB. `app/src/test/resources/capture-c2/`.
+- 합성 golden: 14개, 합계 약 0.45 MB. `app/src/test/resources/capture-c2/`.
 - 불안정한 폴더: 0.
