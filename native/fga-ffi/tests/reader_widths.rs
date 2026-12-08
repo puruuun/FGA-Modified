@@ -14,10 +14,10 @@ mod widths {
     use fga_sensing::backend::Backend;
     use fga_sensing::charset::CharacterList;
     use fga_sensing::ctc::Probabilities;
-    use fga_sensing::preprocess::{InputTensor, MAX_CROP_HEIGHT};
+    use fga_sensing::preprocess::{InputTensor, MAX_CROP_HEIGHT, MAX_CROP_WIDTH};
     use fga_sensing::readers::{bond, skill_level, weekly};
 
-    const SCAN_WIDTH: usize = 800;
+    const SCAN_WIDTH: usize = MAX_CROP_WIDTH;
     const SCAN_HEIGHT: usize = MAX_CROP_HEIGHT;
     const PRODUCT_WIDTH: usize = 320;
 
