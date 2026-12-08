@@ -179,6 +179,8 @@ py -3 tools/device-qa/run.py --build --native --suite nativeProbe
 
   - 엔진까지 재려면 `--native`가 필요합니다. 없으면 Kotlin 해석기만 잽니다(`engineMeasured`가 거짓).
   - 결과는 logcat 태그 `FgaCaptureProbe`와 `run.py`의 결과 JSON에 같은 키로 남습니다.
+- 두 모드(`kotlin`, `rust`)는 같은 상태에서 시작합니다. 모드마다 시작 전에 가라앉기를 기다리고, 주회와 저장 예약을 버리고(`discardRun`, `delete`), 게임 밖 기록 저장소를 비우고(`clearOutsideEntries`), 프로브 폴더의 `capture/`(계정, 진단 파일)를 지우고, 저장 프로브 폴더를 모드별로 새로 만들고, 게임 밖 응답 번호를 0으로 되돌리고, GC를 한 번 부릅니다. 시작 때 폴더에 `outside-log.json` 말고 파일이 남아 있으면 실패하며 메시지에 모드 이름이 있습니다.
+- 모드가 끝날 때마다 그 모드의 결과를 logcat(`FgaCaptureProbe`, `captureStateTiming: mode <이름> [i/n]: ...`)에 3000자씩 나눠 바로 적고, 응답마다도 적습니다. 뒤의 모드가 실패해도 앞 모드의 값이 남습니다. 합친 결과(`modes[]`)는 그대로 마지막에 돌려줍니다. 뒤 모드는 JIT이 이미 데워진 채 시작하므로(각 측정이 한 번 먼저 도는 것은 같음) 모드 순서의 영향이 조금 있습니다.
 - 안전: 프로브는 시작 전에 트래커가 이 프로세스에서 이미 쓰였는지 봅니다(`CaptureTracker`의 `initialized`와 `indexLoaded`를 리플렉션으로 읽고, `running`/`starting`, `OutsideLogRepository`의 `store`도 봅니다). 쓰였으면 아무것도 지우거나 쓰지 않고 `skipped`와 이유를 돌려줍니다. 필드를 읽지 못해도 같습니다. 프로브가 직접 켠 트래커만 지웁니다. 기기 QA 빌드(`deviceTest`)는 `isMinifyEnabled = false`라 필드 이름이 줄지 않습니다. 기기에서는 아직 확인하지 않았습니다.
 - 주의: 프로브가 끝나면 트래커는 임시 폴더를 가리킨 채 남습니다. 그래서 이 프로브는 이후에 `CaptureTracker`를 쓰는 다른 케이스가 없는 프로세스에서 돌려야 합니다.
 - 바깥 영향: 저장 때마다 `WidgetRefresh.requestUpdate`와 `ApWidgetRefresh.onAccountSaved`가 돕니다. 둘 다 홈 화면에 놓인 위젯이 있을 때만 Glance 위젯을 갱신합니다(위젯이 놓인 앱의 데이터에 쓰일 수 있음). 임시 폴더 밖에는 그 밖에 쓰는 것이 없습니다. 다만 앱에서 칼데아 동기화가 켜져 있으면 저장 뒤 `ChaldeaSyncManager.onAccountsSaved`가 자료 내려받기를 시작할 수 있으므로, 프로브는 동기화가 꺼진 테스트 앱에서 돌립니다.
