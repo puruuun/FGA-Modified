@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.scripts.capture.AccountRouting
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
@@ -30,11 +31,23 @@ internal class Respond(override val time: Long, val target: String, val payload:
 
 internal class Op(override val time: Long, val name: String, val args: Map<String, String> = emptyMap()) : FlowStep
 
+internal class MergeTrace(
+    val step: Respond,
+    val id: String,
+    val loadPrevious: Boolean,
+    val previous: AccountState?,
+    val next: AccountState?,
+    val apply: String,
+    val newLogin: Boolean,
+    val responseId: String?,
+)
+
 // docs/qa/capture-c2.md
 internal class CaptureReplayHarness(
     private val root: File,
     private val nextPeriodId: () -> String,
     private val parser: ICaptureParser = KotlinCaptureParser(),
+    private val onMerge: ((MergeTrace) -> Unit)? = null,
 ) {
     private val captureDir = File(root, "capture")
     private val filesDir = File(root, "files")
@@ -310,8 +323,30 @@ internal class CaptureReplayHarness(
             if (rosterId != null && (rosterChanged || stored.isUnsaved(rosterId) || stored.currentServers != previousServers)) {
                 scheduleSave(rosterId)
             }
+            val ownId = AccountRouting.bodyUserId(target, body)
+            val routedId = ownId ?: CaptureNames.server(target)?.let(stored::currentId)
+            var merged = false
+            var mergedPrevious: AccountState? = null
             val response = stored.apply(target, body, now, loadPrevious = !parsed.replacesAccount) {
+                merged = true
+                mergedPrevious = it
                 AccountState.applyParsed(it, target, parsed, now)
+            }
+            if (merged && onMerge != null) {
+                val next = response?.next
+                onMerge.invoke(
+                    MergeTrace(
+                        step, checkNotNull(routedId), !parsed.replacesAccount, mergedPrevious, next,
+                        when {
+                            response == null -> "mergeFailure"
+                            next == null -> "noState"
+                            next === response.previous -> "unchanged"
+                            else -> "changed"
+                        },
+                        next != null && next.rawLoginResponse !== response.previous?.rawLoginResponse,
+                        response?.id,
+                    ),
+                )
             }
             if (response == null) {
                 extra["apply"] = JsonPrimitive("mergeFailure")

@@ -225,3 +225,136 @@
 - 쓴 golden: 7개(폴더당 1개), 합계 76,824,919 바이트. 위치는 `build/c2-goldens/recorded/`(저장소 밖)입니다.
 - 합성 golden: 15개, 합계 약 0.50 MB. `app/src/test/resources/capture-c2/`.
 - 불안정한 폴더: 0.
+
+# 캡처 C2-1: 계정 상태 (Rust, 설계 0027)
+
+- 설계: [0027](../design/0027-capture-rust.md) C2.2 경계 D, C2.4, C2.5, C2.8, C2.10 "C2-1", 추적 이슈 #952.
+- `native/fga-capture`에 표 보관, 병합, `account-state.json` 쓰기와 읽기, 옛 상태 파일 판단, `AccountSummary`, 64 MB 상한을 넣었습니다. JNI는 아직 없습니다(C2-5).
+- 운영 Kotlin은 바꾸지 않았습니다. Kotlin 쪽 변경은 테스트 전용입니다(하니스의 병합 기록, 단계 내보내기, PC 속도 테스트).
+- 로컬 녹화(`build/captures/`)와 녹화 golden(`build/c2-goldens/`)은 커밋하지 않았습니다. 이 절에는 개수만 적습니다.
+
+## 1. 모듈 배치
+
+| 파일 | 하는 일 |
+|---|---|
+| `src/response.rs` | C1 해석 결과를 Kotlin 객체로 풀지 않고 그대로 넘기는 `ParsedResponse`(`replaced`, `updated`, `deleted`, `serverTime`, `replacesAccount`). C1의 golden 출력과 같은 파이프라인(`Finish` 트레이트)에서 만듭니다. |
+| `src/canon.rs` | kotlinx 정규 JSON 텍스트를 다루는 도구: 값 끝 찾기, 배열·객체 훑기, 구조 비교(C2.5 2), `longOrNull`과 스트리밍 `decodeLong` 흉내, UTF-16 순서 비교, 정규 텍스트 검사(빠른 읽기 길). |
+| `src/merge.rs` | 병합(C2.5 1~8). 결과 넷과 `newLogin`. |
+| `src/state.rs` | `AccountState`(불변, `Send + Sync`), `writeTo`와 같은 바이트 쓰기, 임시 파일과 이름 바꾸기 한 번, 읽기(빠른 길과 정확한 길), 64 MB 상한. |
+| `src/summary.rs` | `AccountSummary.from`, `atTime`, 게임 이름, 스냅숏 계정 id, 안전한 id 검사. |
+| `src/legacy.rs` | 옛 루트 상태 파일과 요약 없는 계정 폴더에 대한 판단을 값으로 돌려줍니다. 파일을 지우거나 옮기지 않습니다(경계 D: 경로와 색인은 Kotlin). |
+| `src/lib.rs` | `parse_response`, `parse_response_with`. 기존 `parse`, `parse_detailed`, `parse_with`의 출력은 그대로입니다. |
+
+## 2. C2-5가 부를 API
+
+시간은 모두 호출하는 쪽이 줍니다(`now`, 초). 상태는 `Arc<AccountState>`로 나누는 불변 스냅숏입니다.
+
+| 이름 | 돌려주는 것 |
+|---|---|
+| `parse_response(path, payload, enc)` | `Result<ParsedResponse, Refusal>`. 거절 코드는 C1과 같습니다. `ParsedResponse::held_bytes()`는 들고 있는 표 텍스트 바이트입니다. |
+| `merge::merge(previous, &parsed, path, now, held_elsewhere)` | `Merged { result, new_login }`. `result`는 `Failure(Malformed \| TooLarge \| OutOfMemory)`, `NoState`, `Unchanged`, `Changed(Arc<AccountState>)`. `previous`는 Kotlin의 `loadPrevious = !replacesAccount`에 따라 넘깁니다. `held_elsewhere`는 같은 계정이 따로 들고 있는 바이트로, 합이 64 MB를 넘으면 `TooLarge`입니다. |
+| `merge::kind_of(path)` | `ApiKind`(로그인, 다른 플레이어 등). |
+| `AccountState::write_to(out)`, `to_bytes()` | Kotlin `AccountState.writeTo`와 같은 바이트. |
+| `state::write_state_file(target, &state)` | `<이름>.tmp`에 쓰고 `rename` 한 번. fsync 없음. 실패는 `io::Error`. |
+| `state::read_state_file(path)`, `read_state(bytes)` | `ReadState::Loaded(Loaded { state, dropped_other_tables })`, `Unreadable`, `TooLarge`. `TooLarge`면 상태를 열지 않으며, 지우는 판단도 하지 않습니다. |
+| `AccountSummary::from(&state, now)` | `Result<AccountSummary, Malformed>`. |
+| `AccountSummary::at_time(now)` | `Option<AccountSummary>`(최대 AP가 음수면 `None`, 아래 5절). |
+| `summary::game_name(&state)`, `snapshot_id(&state)`, `safe_id(id)` | 게임 이름, 스냅숏 계정 id, 폴더 이름으로 써도 되는지. |
+| `legacy::legacy_root(file)` | `NotAFile`, `Delete`, `Keep`(상한 넘음: 지우지 않음), `Account { id, state }`. |
+| `legacy::folder_without_summary(folder, name, now)` | `List(FolderAccount { state, summary, game_name, rewrite })` 또는 `Drop(Unreadable \| TooLarge \| IdDiffers)`. |
+
+C2-5의 잠금 계획: 계정별 `Arc<AccountState>`를 `Mutex<HashMap>`에 세대 번호와 함께 둡니다. 잠금은 `Arc`를 복제하는 동안만 잡습니다. 순서는 늘 캡처 잠금 다음 Rust 잠금입니다.
+
+## 3. 같음 확인
+
+| 대상 | 테스트 | 결과 |
+|---|---|---|
+| C1 응답 corpus 전체를 `ParsedResponse`로 | `tests/c2_response.rs` | 2,398건, 다름 0 |
+| 병합 corpus 본문 | `tests/c2_response.rs` | 168건, 다름 0 |
+| 병합 corpus | `tests/c2_merge.rs` | 168건. `routing`이 `applied`인 151건을 병합(새 상태 118, 그대로 28, 상태 없음 5), 나머지 17건은 Kotlin도 병합하지 않는 경우. 다름 0 |
+| 옛 파일 corpus | `tests/c2_old_files.rs` | 57건 중 36건 실행, 다름 0. 21건은 아래 뒤 단계 |
+| calc `ap-recovery.json` | `tests/c2_calc.rs` | 137줄, 다름 0 |
+| 합성 단계 열(Kotlin 내보내기) | `tests/c2_steps.rs` | 15열, 92단계, 바뀜 81, 초기화 1, 다름 0 |
+| 녹화 단계 열(로컬, 커밋 안 함) | `tests/c2_steps.rs`, `FGA_C2_STEPS_DIR` | 7열(KR 5, JP 2), 96단계, 바뀜 91, 초기화 0, 다름 0 |
+| 녹화 응답(로컬) | `tests/c2_response.rs`, `FGA_CAPTURE_SAMPLES` | 181건, 다름 0 |
+| 빠른 읽기와 정확한 읽기 | `tests/c2_read_paths.rs` | 커밋된 상태 파일 364개(빠른 길 357), 무작위 변형 20,000회(빠른 길 9,001, 읽힘 8,405), 둘이 다름 0 |
+
+옛 파일 corpus에서 뒤 단계로 미룬 21건:
+
+| 단계 | 경우 |
+|---|---|
+| C2-2 (친구 명단) | `folder-with-summary-and-friends-before-grand-fields`, `folder-with-summary-and-friends-with-grand-fields` |
+| C2-4 (게임 밖 기간) | `period-account-id-differs-from-the-folder`, `period-checkpoint-at-the-summary-time-is-restored`, `period-checkpoint-older-than-the-summary-is-not-restored`, `period-checkpoint-with-a-non-resource-table`, `period-checkpoint-with-card-tables`, `period-checkpoint-without-card-tables`, `period-checkpoint-without-state-file`, `period-duplicated-source`, `period-empty-delta-period-is-not-published`, `period-entry-with-script-flag`, `period-file-unknown-top-level-key`, `period-file-unreadable`, `period-file-without-an-account-summary-is-not-read`, `period-unknown-source-name-reads-as-other`, `period-unknown-source-name-with-path`, `period-with-logins`, `period-without-logins-and-script-fields`, `periods-and-warnings-of-several-accounts`, `periods-of-two-accounts` |
+
+`c2_old_files`는 이 목록의 이름이 corpus에 모두 있는지도 확인합니다.
+
+## 4. 단계 열 내보내기
+
+- Kotlin `CaptureReplayHarness`에 `onMerge` 기록 고리를 더했습니다(테스트 전용). 응답마다 병합 직전 상태, 결과, `apply`, `newLogin`을 받습니다.
+- `CaptureC2StepsExportTest`가 C2-0a의 합성 열 15개를 돌려 `native/fga-capture/tests/c2/steps/<열>.jsonl`로 씁니다(233 KB, `.gitattributes`는 `* -text`).
+  - 첫 줄: `{"format":1,"flow":…,"full":…}`.
+  - 다음 줄(응답 하나): `n`, `step`, `t`, `target`, `encoding`, `payload`(base64), `id`, `loadPrevious`, `previous`, `apply`, `newLogin`, `state`, `summary`.
+  - `previous`: `null`(상태 없음), `"chain"`(바로 앞 줄의 결과 상태), `{"reset": 상태 텍스트, "after": [단계 이름]}`(응답이 아닌 단계가 상태를 바꿨을 때. Rust는 이 텍스트에서 다시 시작합니다).
+  - `state`: `{sha256, len, utf8}`(`full`이면 `utf8`이 있음) 또는 `null`.
+- 초기화는 합성 열에서 1번입니다: `appRestartRestoresTheBaseline` 3번째 응답 앞(`tick`, `appStart`, `captureOn` 뒤, 재시작의 기준선 되돌리기).
+- 확인 테스트: `committedStepsMatchWhatTheExporterProducesNow`(커밋된 파일이 지금 내보내기와 같음), `theSyntheticStepsHoldEveryReachableResultAndAReset`(상태 없음, 그대로, 바뀜, 초기화가 모두 있음. 병합 실패는 Kotlin 해석기를 거쳐서는 나오지 않아 Rust 단위 테스트와 `c2_cap`이 맡습니다).
+- 다시 만드는 명령
+  - 합성 열 다시 쓰기: `FGA_C2_STEPS_WRITE=1`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2StepsExportTest*'`.
+  - 녹화 열: `FGA_CAPTURE_SAMPLES=build/captures/c1`, `FGA_C2_STEPS_OUT=build/c2-steps`로 같은 테스트, 그다음 `FGA_C2_STEPS_DIR=build/c2-steps`로 `cargo test -p fga-capture --test c2_steps`.
+  - PC 속도: `FGA_C2_SPEED_OUT=build/c2-speed`로 `./gradlew :scripts:test --tests '*CaptureC2PcSpeedTest*'`, 그다음 `FGA_C2_SPEED_DIR=build/c2-speed`로 `cargo test -p fga-capture --release --test c2_speed -- --ignored --nocapture`.
+
+## 5. 상한과 읽기 길
+
+상한 테스트(`tests/c2_cap.rs`)
+
+- 병합: 들고 있는 바이트와 `held_elsewhere`의 합이 상한을 넘으면 `Failure(TooLarge)`. 같으면 통과.
+- 64 MiB 상태 파일: 표 텍스트가 상한과 같으면 읽힘, 한 바이트 넘으면 `TooLarge`. 빠른 길과 정확한 길 모두.
+- `READ_LIMIT`(128 MiB)를 넘는 파일(`set_len`으로 만듦): 읽지 않고 `TooLarge`. 옛 루트는 `Keep`, 요약 없는 폴더는 `Drop(TooLarge)`이고, 파일은 그대로 남습니다.
+- 메모리 위의 읽기 한도: 두 길 모두 `TooLarge`.
+- 읽을 수 없는 루트 파일은 `Delete`, 없는 파일은 `NotAFile`.
+- 쓰기는 임시 파일을 거쳐 이름 바꾸기로 끝나고, 임시 파일이 남지 않습니다.
+- `AccountState`, `ParsedResponse`, `Merged`가 `Send + Sync`.
+
+읽기 길
+
+- 빠른 길: 파일이 kotlinx가 쓴 정규 텍스트(공백 없음, 키 순서와 이스케이프가 `writeTo`와 같음, 중복 키 없음, 깊이 300 이하)이면 표 텍스트를 그대로 잘라 씁니다.
+- 정확한 길: 그 밖에는 C1 테이프 해석기로 읽고 Kotlin의 규칙대로 다시 씁니다. `ReadOptions.exact`로 빠른 길을 끌 수 있고, `c2_read_paths`가 두 길의 결과를 견줍니다.
+
+## 6. 알고 있는 차이
+
+- 읽기에서 같은 키가 세 번 이상 나오고 가운데 것이 잘못된 값이면 Kotlin과 다르게 판단할 수 있습니다(테이프는 첫 번째와 마지막만 남김).
+- `snapshotTime`이 이스케이프가 든 따옴표 숫자(예: `"\u0031"`)이면 Rust는 받고, Kotlin의 스트리밍 `decodeLong`은 거절합니다.
+- 상태 파일의 중첩이 400 가까이 되면 같음을 보장하지 않습니다.
+- 128 MB를 넘는 파일은 읽지 않고 `TooLarge`입니다.
+- 64 MB 상한 자체는 설계가 받아들인 차이입니다(Kotlin에는 상한이 없음).
+
+Kotlin에서 이상해 보인 것(바꾸지 않음)
+
+- `scripts/src/main/java/io/github/fate_grand_automata/scripts/capture/AccountSummary.kt:21-22`: `apAt`의 `coerceIn(0, max)`은 `max < 0`이면 예외를 던집니다. `from`은 최대 AP를 0 이상으로 자르므로 `from`으로 만든 요약에서는 나오지 않고, 저장된 요약을 읽어 `atTime`을 부를 때만 닿습니다. Rust `at_time`은 이때 `None`을 돌려줍니다.
+
+## 7. 가드 확인
+
+보호하는 줄을 바꿔 보고, 테스트가 실패하는 것을 확인한 뒤 되돌렸습니다.
+
+| 바꾼 줄 | 실패한 테스트 |
+|---|---|
+| `merge.rs` 빈 `updated`가 표를 만드는 `\|\| existing.is_none()` 삭제 | `c2_merge` |
+| `merge.rs` 행 키 `...Id` 정렬 삭제 | `merge` 단위 테스트 |
+| `merge.rs` `new_login`을 늘 `false`로 | `c2_merge`, `c2_steps` |
+| `merge.rs` 상한 검사 삭제 | `c2_cap` |
+| `merge.rs` `deleted`의 행만 지우는 거름 삭제 | `c2_merge` |
+| `summary.rs` AP의 `ceil`을 `floor`로 | `c2_calc` |
+| `summary.rs` `userGame`과 `tblUserGame` 순서 바꿈 | `c2_merge` |
+| `legacy.rs` `rewrite`를 늘 `false`로 | `c2_old_files` |
+| `legacy.rs` `TooLarge`를 `Delete`로 | `c2_cap` |
+| `state.rs` 빠른 길의 표 상한 검사 삭제 | `c2_cap` |
+| `state.rs` 정확한 길의 표 상한 검사 삭제 | `c2_cap` |
+| `state.rs` 메모리 위 읽기 한도 검사 삭제 | `c2_cap` |
+| `state.rs` 쓰기에서 `serverTime` 빠뜨림 | `c2_merge` |
+| `response.rs` `null` 서버 시각을 없음으로 바꾸는 줄 삭제 | `c2_response`, `c2_merge` |
+| `canon.rs` 중복 키 검사 건너뜀 | `c2_read_paths` |
+| `canon.rs` 대문자 16진 이스케이프를 정규로 받음 | `c2_read_paths` |
+| `tests/c2/merge`의 `.next.json` 한 바이트 | `c2_merge` |
+| `tests/c2/steps`의 `.jsonl` 한 바이트 | `c2_steps`, Kotlin `committedStepsMatchWhatTheExporterProducesNow` |
+| `tests/c2/old-files`의 `after` 파일 한 바이트 | `c2_old_files` |
+| `tests/c2/calc/ap-recovery.json` 한 바이트 | `c2_calc` |

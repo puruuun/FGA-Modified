@@ -200,7 +200,14 @@ fn spec() -> Vec<SpecNode> {
 
 impl Selection {
     pub fn for_path(path: &str) -> Selection {
-        let paths = table_for(path);
+        Selection::from_paths(table_for(path))
+    }
+
+    pub fn whole() -> Selection {
+        Selection::from_paths(&[WHOLE])
+    }
+
+    fn from_paths(paths: &[&'static str]) -> Selection {
         let view_whole = paths.contains(&WHOLE);
         let mut view = vec![ViewNode {
             whole: false,

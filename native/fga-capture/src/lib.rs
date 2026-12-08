@@ -2,15 +2,21 @@
 #![deny(clippy::indexing_slicing)]
 
 mod budget;
+mod canon;
 mod decode;
 mod guard;
 mod inflate;
 mod json;
 mod jstream;
+pub mod legacy;
 mod lexer;
+pub mod merge;
 mod plan;
+pub mod response;
+pub mod state;
 mod store;
 mod stream;
+pub mod summary;
 mod text;
 #[cfg(test)]
 mod timing;
@@ -18,6 +24,7 @@ mod view;
 mod write;
 mod zlib;
 
+pub use response::{ParsedResponse, Sections};
 pub use view::VIEW_TABLE;
 
 pub const MAX_DECODED: usize = 32 * 1024 * 1024;
@@ -114,11 +121,58 @@ pub fn parse_with(
         read_size: options.read_size.max(1),
         ..options
     };
-    let result = run(path, payload, content_encoding, options, &mut stats);
+    let result = run::<Golden>(path, payload, content_encoding, options, &mut stats);
     Parsed {
         result,
         decoded_bytes: stats.decoded,
         held_peak: stats.held_peak,
+    }
+}
+
+pub fn parse_response(
+    path: &str,
+    payload: &[u8],
+    content_encoding: Option<&str>,
+) -> Result<ParsedResponse, Refusal> {
+    parse_response_with(path, payload, content_encoding, Options::default())
+}
+
+pub fn parse_response_with(
+    path: &str,
+    payload: &[u8],
+    content_encoding: Option<&str>,
+    options: Options,
+) -> Result<ParsedResponse, Refusal> {
+    let mut stats = Stats::default();
+    let options = Options {
+        read_size: options.read_size.max(1),
+        ..options
+    };
+    run::<response::Built>(path, payload, content_encoding, options, &mut stats)
+}
+
+pub(crate) trait Finish {
+    type Out;
+    fn whole(store: &store::Store<'_>, selection: &view::Selection) -> Result<Self::Out, Refusal>;
+    fn login(store: &store::Store<'_>) -> Result<Self::Out, Refusal>;
+    fn friend(store: &store::Store<'_>) -> Result<Self::Out, Refusal>;
+}
+
+struct Golden;
+
+impl Finish for Golden {
+    type Out = Vec<u8>;
+
+    fn whole(store: &store::Store<'_>, selection: &view::Selection) -> Result<Vec<u8>, Refusal> {
+        write::output(store, selection)
+    }
+
+    fn login(store: &store::Store<'_>) -> Result<Vec<u8>, Refusal> {
+        stream::login_output(store)
+    }
+
+    fn friend(store: &store::Store<'_>) -> Result<Vec<u8>, Refusal> {
+        stream::friend_output(store)
     }
 }
 
@@ -133,19 +187,19 @@ enum Failure {
     Refused(Refusal),
 }
 
-fn run(
+fn run<F: Finish>(
     path: &str,
     payload: &[u8],
     content_encoding: Option<&str>,
     options: Options,
     stats: &mut Stats,
-) -> Result<Vec<u8>, Refusal> {
+) -> Result<F::Out, Refusal> {
     let plan = plan::Plan::new(content_encoding);
     if plan.too_many {
         return Err(Refusal::TooManyEncodings);
     }
     if path == "login/top" || path == "friend/top" {
-        return streaming(path == "login/top", &plan, payload, options, stats);
+        return streaming::<F>(path == "login/top", &plan, payload, options, stats);
     }
     if plan.identity_first && payload.len() > MAX_DECODED {
         return Err(Refusal::DecodedTooLarge);
@@ -154,7 +208,7 @@ fn run(
     let mut raw = [false; MAX_STEPS];
     loop {
         let budget = budget::Budget::new(options.held_limit);
-        let result = attempt(&plan, &raw, payload, &selection, options, &budget, stats);
+        let result = attempt::<F>(&plan, &raw, payload, &selection, options, &budget, stats);
         stats.held_peak = stats.held_peak.max(budget.peak());
         match result {
             Ok(out) => return Ok(out),
@@ -173,7 +227,7 @@ fn run(
     }
 }
 
-fn attempt<'a>(
+fn attempt<'a, F: Finish>(
     plan: &plan::Plan,
     raw: &[bool],
     payload: &'a [u8],
@@ -181,7 +235,7 @@ fn attempt<'a>(
     options: Options,
     budget: &'a budget::Budget,
     stats: &mut Stats,
-) -> Result<Vec<u8>, Failure> {
+) -> Result<F::Out, Failure> {
     let mut chain: Box<dyn decode::Source + 'a> = Box::new(decode::SliceSource::new(payload));
     for (index, step) in plan.steps().iter().enumerate() {
         let wrap = match step {
@@ -216,32 +270,32 @@ fn attempt<'a>(
             return Err(Failure::Refused(other.refusal()));
         }
     }
-    write::output(&store, selection).map_err(Failure::Refused)
+    F::whole(&store, selection).map_err(Failure::Refused)
 }
 
-fn streaming(
+fn streaming<F: Finish>(
     login: bool,
     plan: &plan::Plan,
     payload: &[u8],
     options: Options,
     stats: &mut Stats,
-) -> Result<Vec<u8>, Refusal> {
+) -> Result<F::Out, Refusal> {
     let budget = budget::Budget::new(options.held_limit);
     let total = std::rc::Rc::new(std::cell::Cell::new(0u64));
-    let result = stream_with(login, plan, payload, options, &budget, &total);
+    let result = stream_with::<F>(login, plan, payload, options, &budget, &total);
     stats.decoded = total.get();
     stats.held_peak = stats.held_peak.max(budget.peak());
     result
 }
 
-fn stream_with(
+fn stream_with<F: Finish>(
     login: bool,
     plan: &plan::Plan,
     payload: &[u8],
     options: Options,
     budget: &budget::Budget,
     total: &std::rc::Rc<std::cell::Cell<u64>>,
-) -> Result<Vec<u8>, Refusal> {
+) -> Result<F::Out, Refusal> {
     let stream = match jstream::open(plan, payload, budget) {
         jstream::Opened::Stream(stream) => stream,
         jstream::Opened::Failed(jstream::JErr::Io) => return Err(Refusal::DecompressionFailed),
@@ -271,8 +325,8 @@ fn stream_with(
     text.release(budget);
     read.map_err(|fail| fail.refusal())?;
     if login {
-        stream::login_output(&store)
+        F::login(&store)
     } else {
-        stream::friend_output(&store)
+        F::friend(&store)
     }
 }

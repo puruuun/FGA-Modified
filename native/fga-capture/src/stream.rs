@@ -893,7 +893,7 @@ fn scalar_bytes(tape: &[u8], at: usize) -> &[u8] {
     tape.get(at + 1..stop).unwrap_or_default()
 }
 
-fn login_success(tape: &[u8], response: Option<usize>) -> Result<bool, Fail> {
+pub(crate) fn login_success(tape: &[u8], response: Option<usize>) -> Result<bool, Fail> {
     let Some(response) = response else {
         return Ok(false);
     };
@@ -919,7 +919,7 @@ fn login_success(tape: &[u8], response: Option<usize>) -> Result<bool, Fail> {
     Ok(false)
 }
 
-fn of(tape: &[u8], at: Option<usize>, want: u8) -> Option<usize> {
+pub(crate) fn of(tape: &[u8], at: Option<usize>, want: u8) -> Option<usize> {
     at.filter(|&a| tag(tape, a) == want)
 }
 
@@ -996,14 +996,14 @@ impl Writer for LoginOut<'_> {
 }
 
 #[derive(Clone, Copy)]
-enum Field {
+pub(crate) enum Field {
     Rows(usize),
     Ids(usize),
 }
 
-type Fields = [Option<(&'static [u8], Field)>; 10];
+pub(crate) type Fields = [Option<(&'static [u8], Field)>; 10];
 
-fn section_fields(tape: &[u8], section: usize, which: usize, view: bool) -> Fields {
+pub(crate) fn section_fields(tape: &[u8], section: usize, which: usize, view: bool) -> Fields {
     let mut out: Fields = [None; 10];
     let mut n = 0;
     let mut add = |entry: (&'static [u8], Field)| {
@@ -1031,7 +1031,7 @@ fn section_fields(tape: &[u8], section: usize, which: usize, view: bool) -> Fiel
     out
 }
 
-fn field<S: Sink, const Q: bool>(tape: &[u8], field: Field, sink: &mut S) {
+pub(crate) fn field<S: Sink, const Q: bool>(tape: &[u8], field: Field, sink: &mut S) {
     match field {
         Field::Rows(at) if Q => value_quoted(tape, at, sink),
         Field::Rows(at) => value(tape, at, sink),
@@ -1056,7 +1056,7 @@ fn field<S: Sink, const Q: bool>(tape: &[u8], field: Field, sink: &mut S) {
     }
 }
 
-const NAMES: [&[u8]; 3] = [b"replaced", b"updated", b"deleted"];
+pub(crate) const NAMES: [&[u8]; 3] = [b"replaced", b"updated", b"deleted"];
 
 pub fn friend_output(store: &Store<'_>) -> Result<Vec<u8>, Refusal> {
     let tape = store.tape.as_slice();

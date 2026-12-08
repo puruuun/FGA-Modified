@@ -1,0 +1,229 @@
+use crate::budget::Budget;
+use crate::store::{ABSENT, ARR, LIT, OBJ, STR, Store};
+use crate::stream::{self, Field, NAMES};
+use crate::view::{OTHER_PLAYER_TABLES, Selection};
+use crate::write::{self, Sink, Writer, emit, entries, lookup, tag};
+use crate::{Finish, MAX_OUTPUT, Refusal};
+use std::sync::Arc;
+
+pub type Text = Arc<Vec<u8>>;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Sections {
+    pub replaced: Vec<(Text, Text)>,
+    pub updated: Vec<(Text, Text)>,
+    pub deleted: Vec<(Text, Text)>,
+    pub server_time: Option<Text>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ParsedResponse {
+    pub response_text: Option<Text>,
+    pub sections: Option<Sections>,
+    pub replaces_account: bool,
+}
+
+impl ParsedResponse {
+    pub fn held_bytes(&self) -> usize {
+        let pieces = |list: &Vec<(Text, Text)>| -> usize {
+            list.iter()
+                .map(|(name, text)| name.len().saturating_add(text.len()))
+                .fold(0usize, usize::saturating_add)
+        };
+        let sections = self.sections.as_ref().map_or(0, |s| {
+            pieces(&s.replaced)
+                .saturating_add(pieces(&s.updated))
+                .saturating_add(pieces(&s.deleted))
+                .saturating_add(s.server_time.as_ref().map_or(0, |t| t.len()))
+        });
+        sections.saturating_add(self.response_text.as_ref().map_or(0, |t| t.len()))
+    }
+}
+
+struct ValueAt<'t> {
+    tape: &'t [u8],
+    at: usize,
+}
+
+impl Writer for ValueAt<'_> {
+    fn write<S: Sink>(&self, sink: &mut S) {
+        write::value(self.tape, self.at, sink);
+    }
+}
+
+struct Name<'t>(&'t [u8]);
+
+impl Writer for Name<'_> {
+    fn write<S: Sink>(&self, sink: &mut S) {
+        write::text(self.0, sink);
+    }
+}
+
+struct FieldAt<'t> {
+    tape: &'t [u8],
+    field: Field,
+}
+
+impl Writer for FieldAt<'_> {
+    fn write<S: Sink>(&self, sink: &mut S) {
+        stream::field::<S, false>(self.tape, self.field, sink);
+    }
+}
+
+struct Builder<'b> {
+    budget: &'b Budget,
+    total: usize,
+}
+
+impl Builder<'_> {
+    fn piece<W: Writer>(&mut self, writer: &W) -> Result<Text, Refusal> {
+        let bytes = emit(self.budget, writer)?;
+        self.total = self.total.saturating_add(bytes.len());
+        if self.total > MAX_OUTPUT {
+            return Err(Refusal::OutputTooLarge);
+        }
+        Ok(Arc::new(bytes))
+    }
+
+    fn server_time(&mut self, tape: &[u8], at: usize) -> Result<Option<Text>, Refusal> {
+        let text = self.piece(&ValueAt { tape, at })?;
+        Ok(if text.as_slice() == b"null" {
+            None
+        } else {
+            Some(text)
+        })
+    }
+
+    fn sections(&mut self, tape: &[u8]) -> Result<Option<Sections>, Refusal> {
+        let cache = match lookup(tape, 0, b"cache") {
+            Some(at) if tag(tape, at) == OBJ => at,
+            _ => return Ok(None),
+        };
+        let mut out = Sections::default();
+        for (i, name) in NAMES.iter().enumerate() {
+            let Some(section) = lookup(tape, cache, name).filter(|&at| tag(tape, at) == OBJ) else {
+                continue;
+            };
+            let mut list = Vec::new();
+            for entry in entries(tape, section) {
+                if tag(tape, entry.value) != ARR || OTHER_PLAYER_TABLES.contains(&entry.key) {
+                    continue;
+                }
+                let table = self.piece(&Name(entry.key))?;
+                let rows = self.piece(&ValueAt {
+                    tape,
+                    at: entry.value,
+                })?;
+                list.push((table, rows));
+            }
+            match i {
+                0 => out.replaced = list,
+                1 => out.updated = list,
+                _ => out.deleted = list,
+            }
+        }
+        out.server_time = match lookup(tape, cache, b"serverTime") {
+            Some(at) if tag(tape, at) != ABSENT => self.server_time(tape, at)?,
+            _ => None,
+        };
+        Ok(Some(out))
+    }
+}
+
+pub(crate) struct Built;
+
+impl Finish for Built {
+    type Out = ParsedResponse;
+
+    fn whole(store: &Store<'_>, _selection: &Selection) -> Result<ParsedResponse, Refusal> {
+        let tape = store.tape.as_slice();
+        if tape.first() != Some(&OBJ) {
+            return Err(Refusal::NotAnObject);
+        }
+        let mut builder = Builder {
+            budget: store.budget(),
+            total: 0,
+        };
+        Ok(ParsedResponse {
+            response_text: None,
+            sections: builder.sections(tape)?,
+            replaces_account: false,
+        })
+    }
+
+    fn login(store: &Store<'_>) -> Result<ParsedResponse, Refusal> {
+        let tape = store.tape.as_slice();
+        let cache = stream::of(tape, lookup(tape, 0, b"cache"), OBJ);
+        let replaced = cache.and_then(|c| stream::of(tape, lookup(tape, c, b"replaced"), OBJ));
+        let user_game = replaced.and_then(|r| stream::of(tape, lookup(tape, r, b"userGame"), ARR));
+        let response = stream::of(tape, lookup(tape, 0, b"response"), ARR);
+        let replaces = match cache {
+            None => false,
+            Some(_) => {
+                stream::login_success(tape, response).map_err(|e| e.refusal())?
+                    && user_game
+                        .is_some_and(|ug| write::items(tape, ug).any(|i| tag(tape, i) == OBJ))
+            }
+        };
+        let mut builder = Builder {
+            budget: store.budget(),
+            total: 0,
+        };
+        let response_text = match response {
+            Some(at) => Some(builder.piece(&ValueAt { tape, at })?),
+            None => None,
+        };
+        Ok(ParsedResponse {
+            response_text,
+            sections: builder.sections(tape)?,
+            replaces_account: replaces,
+        })
+    }
+
+    fn friend(store: &Store<'_>) -> Result<ParsedResponse, Refusal> {
+        let tape = store.tape.as_slice();
+        let cache = stream::of(tape, lookup(tape, 0, b"cache"), OBJ);
+        let mut builder = Builder {
+            budget: store.budget(),
+            total: 0,
+        };
+        let Some(cache) = cache else {
+            return Ok(ParsedResponse {
+                response_text: None,
+                sections: None,
+                replaces_account: false,
+            });
+        };
+        let mut out = Sections::default();
+        for (which, name) in NAMES.iter().enumerate() {
+            let Some(section) = stream::of(tape, lookup(tape, cache, name), OBJ) else {
+                continue;
+            };
+            let mut list = Vec::new();
+            for (table, field) in stream::section_fields(tape, section, which, false)
+                .into_iter()
+                .flatten()
+            {
+                let table = builder.piece(&Name(table))?;
+                let rows = builder.piece(&FieldAt { tape, field })?;
+                list.push((table, rows));
+            }
+            match which {
+                0 => out.replaced = list,
+                1 => out.updated = list,
+                _ => out.deleted = list,
+            }
+        }
+        out.server_time = match lookup(tape, cache, b"serverTime")
+            .filter(|&a| matches!(tag(tape, a), STR | LIT))
+        {
+            Some(at) => builder.server_time(tape, at)?,
+            None => None,
+        };
+        Ok(ParsedResponse {
+            response_text: None,
+            sections: Some(out),
+            replaces_account: false,
+        })
+    }
+}
