@@ -286,18 +286,45 @@ class SupportImageLookupTest {
             assertEquals(PortraitImportError.Metadata, assertFailsWith<PortraitImportException> { SupportKoreanNames.parse(bad) }.reason, bad)
         }
     }
-    @Test fun `bundled dictionary asset parses with the expected entries`() {
+    private fun bundledDictionary(): SupportKoreanDictionary {
         val file = repoInput("fga.servantNamesKo")
         assertTrue(file.isFile, file.absolutePath)
-        val parsed = SupportKoreanNames.parse(file.readText(Charsets.UTF_8))
+        return SupportKoreanNames.parse(file.readText(Charsets.UTF_8))
+    }
+    private fun idsWithAlias(alias: String) = bundledDictionary().aliases.filterValues { alias in it }.keys
+    @Test fun `bundled dictionary asset parses with the pinned names and alias totals`() {
+        val parsed = bundledDictionary()
         assertEquals(48, parsed.names.size)
-        assertEquals(setOf(406100, 705500), parsed.aliases.keys)
-        assertEquals(setOf("김충선"), parsed.aliases.getValue(406100))
-        assertEquals(setOf("버미육"), parsed.aliases.getValue(705500))
+        assertEquals(174, parsed.aliases.size)
+        assertEquals(232, parsed.aliases.values.sumOf { it.size })
         assertEquals(setOf("사이카 마고이치"), parsed.names.getValue(406100))
         assertEquals(setOf("마츠나가 단죠", "마츠나가 히사히데"), parsed.names.getValue(705500))
         assertTrue(parsed.names.getValue(2301100).containsAll(listOf("옥토끼", "료기 시키", "옥토끼 카구야")))
         assertTrue(parsed.names.getValue(2501700).containsAll(listOf("다이너마이트 리큐", "큐티 코마")))
+    }
+    @Test fun `bundled dictionary asset keeps the reviewed nickname examples on their servants`() {
+        assertEquals(setOf(100100), idsWithAlias("청밥"))
+        assertEquals(setOf(200100), idsWithAlias("홍차"))
+        assertEquals(setOf(201600), idsWithAlias("홍얼"))
+        assertEquals(setOf(601500), idsWithAlias("키리츠쿠"))
+        assertEquals(setOf(504500, 704700), idsWithAlias("캐밥"))
+        assertEquals(setOf(601800, 702400, 2500300, 2501600), idsWithAlias("엑밥"))
+        assertEquals(setOf(2300700, 2300800), idsWithAlias("자비즈"))
+        assertEquals(setOf(1001700), idsWithAlias("히비치카"))
+        assertEquals(setOf(406100, 205200), idsWithAlias("김충선"))
+        assertEquals(setOf(705500), idsWithAlias("버미육"))
+    }
+    @Test fun `bundled nickname finds only the archer Emiya among the three Emiyas`() = runBlocking {
+        val source = Source()
+        source.catalogs["JP"] = listOf(record(200100, 11, "エミヤ", "archer"), record(201600, 99, "エミヤ〔オルタ〕", "archer"),
+            record(601500, 300, "エミヤ〔キリツグ〕", "assassin"))
+        source.catalogs["KR"] = listOf(record(200100, 11, "에미야", "archer"), record(201600, 99, "에미야〔얼터〕", "archer"),
+            record(601500, 300, "에미야〔키리츠구〕", "assassin"))
+        source.dictionary = bundledDictionary()
+        val lookup = SupportImageLookup(source)
+        assertEquals(listOf(200100), lookup.search(SupportCatalogKind.Servant, "홍차", "ko-KR").map { it.id })
+        assertEquals(listOf(201600), lookup.search(SupportCatalogKind.Servant, "홍얼", "ko-KR").map { it.id })
+        assertEquals(listOf(601500), lookup.search(SupportCatalogKind.Servant, "키리츠쿠", "ko-KR").map { it.id })
     }
 
     @Test fun `missing JP images fall back to KR and stop before NA`() = runBlocking {
