@@ -14,7 +14,7 @@ use fga_sensing::image::GrayImage;
 use super::affinity::Os;
 use super::core_run::{CropReader, Lane, LaneResult, Load, report, run_lanes};
 use super::cores::{Pin, Plan, Survey, fast_json, list_json, optional_list, plan};
-use super::memory::{MemoryReader, MemoryStages, reset_peak};
+use super::memory::{MemoryReader, MemoryStages, peak_json, reset_peak};
 use super::ocr::{json_string, tract_settings};
 
 const MODEL_WIDTH: i32 = 320;
@@ -89,6 +89,7 @@ fn own_lanes(
             .and_then(|r| r.with_min_width(settings.min_width))
             .map_err(|e| e.to_string())?;
         let micros = started.elapsed().as_micros();
+        let sample_us = stages.load_sampling().as_micros();
         stages.add("afterLoad");
         loaded.stages.push(stages.json());
         loaded.lanes.push(Lane {
@@ -100,6 +101,7 @@ fn own_lanes(
             pool_threads: 0,
             memory_before,
             memory_after: memory.borrow_mut().point(),
+            sample_us: Some(sample_us),
         });
     }
     Ok(loaded)
@@ -118,6 +120,7 @@ fn shared_lanes(
     let shared = SharedTract::load_file_staged(path, settings.min_width, &stages)
         .map_err(|e| e.to_string())?;
     let micros = started.elapsed().as_micros();
+    let sample_us = stages.load_sampling().as_micros();
     stages.add("afterLoad");
     if drop_parsed {
         let dropped = shared.drop_parsed().map_err(|e| e.to_string())?;
@@ -143,6 +146,7 @@ fn shared_lanes(
             pool_threads: 0,
             memory_before,
             memory_after: memory.borrow_mut().point(),
+            sample_us: Some(sample_us),
         }],
         stages: vec![stages.json()],
     };
@@ -171,55 +175,92 @@ fn widths_json(widths: &Result<Vec<usize>, fga_sensing::Error>) -> String {
     }
 }
 
-fn extra_width(shared: &SharedTract, memory: &Reader) -> String {
+pub fn extra_width_problems(
+    model: Model,
+    timing: &Result<PlanTiming, String>,
+    holds_parsed: &Result<bool, String>,
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    let timing = match timing {
+        Ok(timing) => timing,
+        Err(e) => {
+            problems.push(format!("extra width {EXTRA_WIDTH}: {e}"));
+            return problems;
+        }
+    };
+    let dropped = model == Model::Dropped;
+    if timing.reloaded != dropped {
+        problems.push(format!(
+            "extra width {EXTRA_WIDTH}: reloaded {} with the {} model",
+            timing.reloaded,
+            model.name()
+        ));
+    }
+    match holds_parsed {
+        Ok(held) if *held == dropped => problems.push(format!(
+            "extra width {EXTRA_WIDTH}: holdsParsed {held} with the {} model",
+            model.name()
+        )),
+        Ok(_) => {}
+        Err(e) => problems.push(format!("extra width {EXTRA_WIDTH}: holdsParsed: {e}")),
+    }
+    problems
+}
+
+fn extra_width(shared: &SharedTract, model: Model, memory: &Reader) -> (String, Vec<String>) {
     let widths_before = shared.planned_widths();
     let memory_before = memory.borrow_mut().point();
     let started = Instant::now();
-    let timing = shared.plan_width(EXTRA_WIDTH);
+    let timing = shared.plan_width(EXTRA_WIDTH).map_err(|e| e.to_string());
     let total = started.elapsed();
     let memory_after = memory.borrow_mut().point();
+    let holds_parsed = shared.holds_parsed().map_err(|e| e.to_string());
     let result = match &timing {
         Ok(timing) => timing_json(timing),
-        Err(e) => format!("\"error\":{}", json_string(&e.to_string())),
+        Err(e) => format!("\"error\":{}", json_string(e)),
     };
-    format!(
+    let json = format!(
         "{{\"width\":{EXTRA_WIDTH},\"totalUs\":{},{result},\"memoryBefore\":{memory_before},\
          \"memoryAfter\":{memory_after},\"plannedWidthsBefore\":{},\"plannedWidthsAfter\":{},\
          \"holdsParsed\":{}}}",
         total.as_micros(),
         widths_json(&widths_before),
         widths_json(&shared.planned_widths()),
-        match shared.holds_parsed() {
+        match &holds_parsed {
             Ok(held) => held.to_string(),
-            Err(e) => format!("{{\"error\":{}}}", json_string(&e.to_string())),
+            Err(e) => format!("{{\"error\":{}}}", json_string(e)),
         }
-    )
+    );
+    (json, extra_width_problems(model, &timing, &holds_parsed))
 }
 
 struct Measured {
     results: Vec<LaneResult>,
     loads: Vec<Load>,
     stages: Vec<String>,
-    peak_reset: String,
+    peak: String,
     after_reads: String,
     extra: String,
+    extra_errors: Vec<String>,
     after_unload: String,
 }
 
 fn measure<R: CropReader + Send>(
     mut loaded: Loaded<R>,
     shared: Option<Arc<SharedTract>>,
+    model: Model,
     plan: &Plan,
     crops: &[GrayImage],
     cores: &[u32],
     memory: &Reader,
 ) -> Measured {
-    let peak_reset = reset_peak();
+    let peak = peak_json(&reset_peak());
     let results = run_lanes(&mut loaded.lanes, plan, crops, cores, &Os);
     let after_reads = memory.borrow_mut().point();
-    let extra = shared
-        .as_deref()
-        .map_or("null".to_owned(), |shared| extra_width(shared, memory));
+    let (extra, extra_errors) = shared.as_deref().map_or_else(
+        || ("null".to_owned(), Vec::new()),
+        |shared| extra_width(shared, model, memory),
+    );
     drop(loaded.lanes);
     drop(shared);
     let after_unload = memory.borrow_mut().point();
@@ -227,9 +268,10 @@ fn measure<R: CropReader + Send>(
         results,
         loads: loaded.loads,
         stages: loaded.stages,
-        peak_reset,
+        peak,
         after_reads,
         extra,
+        extra_errors,
         after_unload,
     }
 }
@@ -269,6 +311,7 @@ pub fn ocr_shared_run(
         Model::Own => measure(
             own_lanes(path, settings, plan.workers, &memory)?,
             None,
+            model,
             &plan,
             crops,
             &cores,
@@ -282,7 +325,7 @@ pub fn ocr_shared_run(
                 model == Model::Dropped,
                 &memory,
             )?;
-            measure(loaded, Some(shared), &plan, crops, &cores, &memory)
+            measure(loaded, Some(shared), model, &plan, crops, &cores, &memory)
         }
     };
     let after_load = measured
@@ -299,21 +342,33 @@ pub fn ocr_shared_run(
         &cores,
         &measured.after_reads,
         &measured.after_unload,
+        &measured.extra_errors,
     );
     let body = core
         .strip_suffix('}')
         .ok_or("the core report is not a JSON object")?;
     Ok(format!(
         "{body},\"memory\":{{\"beforeLoad\":{before_load},\"afterLoad\":{after_load},\
-         \"afterReads\":{},\"afterUnload\":{}}},\"peakReset\":{},\"loadStages\":[{}],\
+         \"afterReads\":{},\"afterUnload\":{}}},{},\"loadStages\":[{}],\
          \"extraWidth\":{},\"memoryErrors\":{}}}",
         measured.after_reads,
         measured.after_unload,
-        measured.peak_reset,
+        measured.peak,
         measured.stages.join(","),
         measured.extra,
         memory.borrow().errors_json(),
     ))
+}
+
+pub fn drop_json(dropped: &Result<bool, String>) -> String {
+    match dropped {
+        Ok(true) => "true".to_owned(),
+        Ok(false) => format!(
+            "{{\"error\":{}}}",
+            json_string("the parsed model was already dropped")
+        ),
+        Err(e) => format!("{{\"error\":{}}}", json_string(e)),
+    }
 }
 
 fn korean_load(path: &Path, drop_parsed: bool, memory: &Reader) -> String {
@@ -330,14 +385,12 @@ fn korean_load(path: &Path, drop_parsed: bool, memory: &Reader) -> String {
         }
     };
     let micros = started.elapsed().as_micros();
+    let sample_us = stages.load_sampling().as_micros();
     stages.add("afterLoad");
     let dropped = if drop_parsed {
-        let dropped = shared.drop_parsed();
+        let dropped = shared.drop_parsed().map_err(|e| e.to_string());
         stages.add("afterDrop");
-        match dropped {
-            Ok(dropped) => dropped.to_string(),
-            Err(e) => format!("{{\"error\":{}}}", json_string(&e.to_string())),
-        }
+        drop_json(&dropped)
     } else {
         "false".to_owned()
     };
@@ -346,6 +399,7 @@ fn korean_load(path: &Path, drop_parsed: bool, memory: &Reader) -> String {
     let after_unload = memory.borrow_mut().point();
     format!(
         "{{\"dropParsed\":{drop_parsed},\"dropped\":{dropped},\"loadUs\":{micros},\
+         \"loadSampleUs\":{sample_us},\
          \"memoryBefore\":{before},\"memoryBeforeUnload\":{before_unload},\
          \"memoryAfterUnload\":{after_unload},\"stages\":{}}}",
         stages.json()
@@ -375,6 +429,67 @@ pub fn ocr_shared_korean_load(model_path: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn timing(reloaded: bool) -> Result<PlanTiming, String> {
+        Ok(PlanTiming {
+            cached: false,
+            reloaded,
+            parse: None,
+            analyse: None,
+            plan: Some(Duration::from_millis(1)),
+        })
+    }
+
+    #[test]
+    fn the_extra_width_matches_its_mode() {
+        assert_eq!(
+            extra_width_problems(Model::Dropped, &timing(true), &Ok(false)),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            extra_width_problems(Model::Shared, &timing(false), &Ok(true)),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            extra_width_problems(Model::Dropped, &timing(false), &Ok(true)),
+            vec![
+                "extra width 640: reloaded false with the dropped model".to_owned(),
+                "extra width 640: holdsParsed true with the dropped model".to_owned()
+            ]
+        );
+        assert_eq!(
+            extra_width_problems(Model::Shared, &timing(true), &Ok(false)),
+            vec![
+                "extra width 640: reloaded true with the shared model".to_owned(),
+                "extra width 640: holdsParsed false with the shared model".to_owned()
+            ]
+        );
+    }
+
+    #[test]
+    fn a_failed_extra_width_is_an_error() {
+        assert_eq!(
+            extra_width_problems(Model::Shared, &Err("no file".to_owned()), &Ok(true)),
+            vec!["extra width 640: no file".to_owned()]
+        );
+        assert_eq!(
+            extra_width_problems(Model::Shared, &timing(false), &Err("poisoned".to_owned())),
+            vec!["extra width 640: holdsParsed: poisoned".to_owned()]
+        );
+    }
+
+    #[test]
+    fn a_requested_drop_that_dropped_nothing_is_an_error() {
+        assert_eq!(drop_json(&Ok(true)), "true");
+        assert_eq!(
+            drop_json(&Ok(false)),
+            "{\"error\":\"the parsed model was already dropped\"}"
+        );
+        assert_eq!(
+            drop_json(&Err("no file".to_owned())),
+            "{\"error\":\"no file\"}"
+        );
+    }
 
     #[test]
     fn the_model_modes_are_named_by_their_codes() {

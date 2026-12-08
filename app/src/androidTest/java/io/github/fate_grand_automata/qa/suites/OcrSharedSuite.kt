@@ -55,6 +55,10 @@ private fun sharedRun(runner: SupportDeviceTestRunner, case: JSONObject, test: S
     val checks = JSONObject().put("applicable", true).put("reads", reads).put("crops", samples.pyTexts.size)
         .put("equalPython", equal).put("minEqual", minEqual).put("errors", errors.length())
         .put("wallUs", report.opt("wallUs")).put("cropsPerSecond", report.opt("cropsPerSecond"))
+        .put("peakScope", report.opt("peakScope"))
+    report.optJSONObject("extraWidth")?.let { extra ->
+        checks.put("extraWidth", JSONObject().put("cached", extra.opt("cached")).put("reloaded", extra.opt("reloaded")).put("totalUs", extra.opt("totalUs")))
+    }
     report.put("checks", checks)
     val problems = buildList {
         if (!complete) add("$reads reads of ${samples.pyTexts.size} crops")

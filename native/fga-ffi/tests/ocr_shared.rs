@@ -81,6 +81,27 @@ mod shared {
                 assert!(value["memory"][point].is_object(), "{point} {value}");
             }
             assert_eq!(value["warmups"].as_array().unwrap().len(), workers as usize);
+            assert!(value["peakScope"].is_string(), "{value}");
+            for (load, stage) in value["loads"].as_array().unwrap().iter().zip(stages) {
+                let in_load: u64 = stage["marks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|m| m["inLoad"] == true)
+                    .map(|m| m["sampleUs"].as_u64().unwrap())
+                    .sum();
+                let sample = load["loadSampleUs"].as_u64().unwrap();
+                assert_eq!(stage["loadSampleUs"].as_u64(), Some(sample), "{value}");
+                assert!(sample <= load["loadUs"].as_u64().unwrap(), "{value}");
+                assert!(in_load <= sample, "{value}");
+            }
+            let extra_errors = value["errors"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|e| e.as_str().unwrap().starts_with("extra width"))
+                .count();
+            assert_eq!(extra_errors, 0, "{value}");
             if model == 0 {
                 assert!(value["extraWidth"].is_null(), "{value}");
             } else {
@@ -113,6 +134,12 @@ mod shared {
         assert_eq!(loads[0]["dropParsed"], false);
         assert_eq!(loads[1]["dropParsed"], true);
         assert_eq!(loads[1]["dropped"], true);
+        for load in loads {
+            assert!(
+                load["loadSampleUs"].as_u64().unwrap() <= load["loadUs"].as_u64().unwrap(),
+                "{value}"
+            );
+        }
         assert_eq!(marks(&loads[1]["stages"]).last().unwrap(), "afterDrop");
     }
 

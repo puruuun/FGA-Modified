@@ -112,12 +112,23 @@ impl<F: Fn(&str) -> Result<String, String>> MemoryReader<F> {
     }
 }
 
-pub fn reset_peak() -> String {
-    match std::fs::write(CLEAR_REFS, "5") {
-        Ok(()) => "\"ok\"".to_owned(),
+pub fn reset_peak() -> Result<(), String> {
+    std::fs::write(CLEAR_REFS, "5").map_err(|e| format!("{CLEAR_REFS}: {e}"))
+}
+
+pub const PEAK_OF_CONFIGURATION: &str = "reads and warm-ups of this configuration";
+pub const PEAK_OF_PROCESS: &str = "process";
+
+pub fn peak_json(reset: &Result<(), String>) -> String {
+    match reset {
+        Ok(()) => format!(
+            "\"peakReset\":\"ok\",\"peakScope\":{}",
+            json_string(PEAK_OF_CONFIGURATION)
+        ),
         Err(e) => format!(
-            "{{\"error\":{}}}",
-            json_string(&format!("{CLEAR_REFS}: {e}"))
+            "\"peakReset\":{{\"error\":{}}},\"peakScope\":{}",
+            json_string(e),
+            json_string(PEAK_OF_PROCESS)
         ),
     }
 }
@@ -136,13 +147,14 @@ pub fn point_name(point: Point) -> &'static str {
 struct Mark {
     name: String,
     at: Instant,
+    sample: Duration,
+    in_load: bool,
     memory: String,
 }
 
 pub struct MemoryStages<'a, F> {
     reader: &'a RefCell<MemoryReader<F>>,
     marks: RefCell<Vec<Mark>>,
-    sampling: RefCell<Duration>,
 }
 
 impl<'a, F: Fn(&str) -> Result<String, String>> MemoryStages<'a, F> {
@@ -150,48 +162,71 @@ impl<'a, F: Fn(&str) -> Result<String, String>> MemoryStages<'a, F> {
         MemoryStages {
             reader,
             marks: RefCell::new(Vec::new()),
-            sampling: RefCell::new(Duration::ZERO),
         }
     }
 
-    pub fn add(&self, name: &str) {
+    fn record(&self, name: &str, in_load: bool) {
         let at = Instant::now();
         let memory = self.reader.borrow_mut().mark();
-        *self.sampling.borrow_mut() += at.elapsed();
+        let sample = at.elapsed();
         self.marks.borrow_mut().push(Mark {
             name: name.to_owned(),
             at,
+            sample,
+            in_load,
             memory,
         });
+    }
+
+    pub fn add(&self, name: &str) {
+        self.record(name, false);
+    }
+
+    pub fn load_sampling(&self) -> Duration {
+        self.marks
+            .borrow()
+            .iter()
+            .filter(|m| m.in_load)
+            .fold(Duration::ZERO, |sum, m| sum.saturating_add(m.sample))
+    }
+
+    pub fn sampling(&self) -> Duration {
+        self.marks
+            .borrow()
+            .iter()
+            .fold(Duration::ZERO, |sum, m| sum.saturating_add(m.sample))
     }
 
     pub fn json(&self) -> String {
         let marks = self.marks.borrow();
         let Some(first) = marks.first().map(|m| m.at) else {
-            return "{\"marks\":[],\"sampleUs\":0}".to_owned();
+            return "{\"marks\":[],\"sampleUs\":0,\"loadSampleUs\":0}".to_owned();
         };
         let items: Vec<String> = marks
             .iter()
             .map(|m| {
                 format!(
-                    "{{\"point\":{},\"us\":{},\"memory\":{}}}",
+                    "{{\"point\":{},\"us\":{},\"sampleUs\":{},\"inLoad\":{},\"memory\":{}}}",
                     json_string(&m.name),
                     m.at.saturating_duration_since(first).as_micros(),
+                    m.sample.as_micros(),
+                    m.in_load,
                     m.memory
                 )
             })
             .collect();
         format!(
-            "{{\"marks\":[{}],\"sampleUs\":{}}}",
+            "{{\"marks\":[{}],\"sampleUs\":{},\"loadSampleUs\":{}}}",
             items.join(","),
-            self.sampling.borrow().as_micros()
+            self.sampling().as_micros(),
+            self.load_sampling().as_micros()
         )
     }
 }
 
 impl<F: Fn(&str) -> Result<String, String>> Stages for MemoryStages<'_, F> {
     fn mark(&self, point: Point) {
-        self.add(point_name(point));
+        self.record(point_name(point), true);
     }
 }
 
@@ -202,12 +237,12 @@ mod tests {
     fn fake(path: &str) -> Result<String, String> {
         match path {
             STATUS => Ok(
-                "Name:\tx\nVmHWM:\t  900 kB\nVmRSS:\t  800 kB\nRssAnon:\t 500 kB\n\
+                "Name:\tx\nVmHWM:\t  900 kB\nVmRSSx:\t  1 kB\nVmRSS:\t  800 kB\nRssAnon:\t 500 kB\n\
                           RssFile:\t 300 kB\nRssShmem:\t 0 kB\n"
                     .to_owned(),
             ),
             SMAPS_ROLLUP => Ok(
-                "Rss:  800 kB\nPss:  700 kB\nPss_Dirty: 10 kB\nPss_Anon:  450 kB\n\
+                "Rss:  800 kB\nPss_Dirty: 10 kB\nPss_Anon:  450 kB\nPss:  700 kB\n\
                                 Pss_File: 250 kB\n"
                     .to_owned(),
             ),
@@ -259,6 +294,26 @@ mod tests {
     }
 
     #[test]
+    fn the_peak_scope_follows_the_reset() {
+        let ok: serde_json::Value =
+            serde_json::from_str(&format!("{{{}}}", peak_json(&Ok(())))).unwrap();
+        assert_eq!(ok["peakReset"], "ok");
+        assert_eq!(ok["peakScope"], PEAK_OF_CONFIGURATION);
+        let refused: serde_json::Value = serde_json::from_str(&format!(
+            "{{{}}}",
+            peak_json(&Err(
+                "/proc/self/clear_refs: Permission denied (os error 13)".to_owned()
+            ))
+        ))
+        .unwrap();
+        assert_eq!(
+            refused["peakReset"]["error"],
+            "/proc/self/clear_refs: Permission denied (os error 13)"
+        );
+        assert_eq!(refused["peakScope"], PEAK_OF_PROCESS);
+    }
+
+    #[test]
     fn the_load_marks_keep_their_order_and_memory() {
         let reader = RefCell::new(MemoryReader::with_reader(fake));
         let stages = MemoryStages::new(&reader);
@@ -291,6 +346,25 @@ mod tests {
             ]
         );
         assert_eq!(value["marks"][0]["us"], 0);
+        let marks = value["marks"].as_array().unwrap();
+        let in_load: Vec<bool> = marks
+            .iter()
+            .map(|m| m["inLoad"].as_bool().unwrap())
+            .collect();
+        assert_eq!(in_load, [true, true, true, true, true, false]);
+        assert_eq!(
+            value["loadSampleUs"].as_u64(),
+            Some(stages.load_sampling().as_micros() as u64)
+        );
+        assert_eq!(
+            value["sampleUs"].as_u64(),
+            Some(stages.sampling().as_micros() as u64)
+        );
+        assert!(stages.load_sampling() <= stages.sampling());
+        assert_eq!(
+            stages.sampling(),
+            stages.load_sampling() + stages.marks.borrow()[5].sample
+        );
         assert_eq!(value["marks"][5]["memory"]["pssKb"], 700);
         assert_eq!(value["marks"][5]["memory"]["vmRssKb"], 800);
     }

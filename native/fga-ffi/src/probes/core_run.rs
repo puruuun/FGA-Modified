@@ -58,6 +58,7 @@ pub(super) struct Load {
     pub(super) pool_threads: usize,
     pub(super) memory_before: String,
     pub(super) memory_after: String,
+    pub(super) sample_us: Option<u128>,
 }
 
 pub(super) fn memory_json() -> String {
@@ -122,6 +123,7 @@ fn load_lane(
         pool_threads: pool.len(),
         memory_before,
         memory_after: memory_json(),
+        sample_us: None,
     };
     Ok((
         Lane {
@@ -486,15 +488,12 @@ pub fn ocr_core_run(
         &cores,
         &memory_after_reads,
         &memory_after_unload,
+        &[],
     ))
 }
 
-fn plan_lookup_json(reads: &[&ReadRecord]) -> String {
-    let mut nanos: Vec<u128> = reads
-        .iter()
-        .filter_map(|r| r.plan_lookup)
-        .map(|d| d.as_nanos())
-        .collect();
+fn plan_lookup_json(lookups: &[Duration]) -> String {
+    let mut nanos: Vec<u128> = lookups.iter().map(Duration::as_nanos).collect();
     if nanos.is_empty() {
         return String::new();
     }
@@ -590,12 +589,15 @@ pub(super) fn report(
     cores: &[u32],
     memory_after_reads: &str,
     memory_after_unload: &str,
+    extra_errors: &[String],
 ) -> String {
     let mut reads: Vec<&ReadRecord> = results.iter().flat_map(|r| &r.reads).collect();
     reads.sort_by_key(|r| r.index);
     let errors: Vec<String> = results
         .iter()
-        .flat_map(|r| r.errors.iter().map(|e| json_string(e)))
+        .flat_map(|r| r.errors.iter())
+        .chain(extra_errors)
+        .map(|e| json_string(e))
         .collect();
     let started = results.iter().filter_map(|r| r.started).min();
     let ended = results.iter().filter_map(|r| r.ended).max();
@@ -609,8 +611,11 @@ pub(super) fn report(
     let loads_json: Vec<String> = loads
         .iter()
         .map(|l| {
+            let sample = l
+                .sample_us
+                .map_or(String::new(), |us| format!(",\"loadSampleUs\":{us}"));
             format!(
-                "{{\"loadUs\":{},\"poolThreads\":{},\"memoryBefore\":{},\"memoryAfter\":{}}}",
+                "{{\"loadUs\":{}{sample},\"poolThreads\":{},\"memoryBefore\":{},\"memoryAfter\":{}}}",
                 l.micros, l.pool_threads, l.memory_before, l.memory_after
             )
         })
@@ -699,7 +704,8 @@ pub(super) fn report(
         String::new()
     };
     let fast_cores = fast.as_ref().map(|f| f.cores.clone()).unwrap_or_default();
-    let lookup = plan_lookup_json(&reads);
+    let lookups: Vec<Duration> = reads.iter().filter_map(|r| r.plan_lookup).collect();
+    let lookup = plan_lookup_json(&lookups);
     format!(
         "{{{config},\"applicable\":true,\"workers\":{},\"targets\":[{}],\"crops\":{crops},\
          \"reads\":{},\"errors\":[{}],\"loads\":[{}],\"pins\":[{}],\"pinsHeld\":{pins_held},\
@@ -949,6 +955,52 @@ mod tests {
             "{errors:?}"
         );
         assert_eq!(results[0].reads.len(), 2);
+    }
+
+    #[test]
+    fn extra_errors_reach_the_report_errors() {
+        let plan = plan_of(vec![Vec::new()], Pin::None);
+        let text = report(
+            "\"config\":{}",
+            &plan,
+            &Err("no fast set".to_owned()),
+            0,
+            &[],
+            &[],
+            &[],
+            "{}",
+            "{}",
+            &["extra width 640: no file".to_owned()],
+        );
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(
+            value["errors"],
+            serde_json::json!(["extra width 640: no file"])
+        );
+    }
+
+    #[test]
+    fn no_plan_lookup_gives_no_field() {
+        assert_eq!(plan_lookup_json(&[]), "");
+    }
+
+    #[test]
+    fn the_plan_lookup_gives_min_median_and_max() {
+        let ns = |values: &[u64]| -> Vec<Duration> {
+            values.iter().map(|&n| Duration::from_nanos(n)).collect()
+        };
+        assert_eq!(
+            plan_lookup_json(&ns(&[900, 300, 1500])),
+            "\"planLookupUs\":{\"reads\":3,\"min\":0.300,\"median\":0.900,\"max\":1.500},"
+        );
+        assert_eq!(
+            plan_lookup_json(&ns(&[4000, 1000, 2000, 3000])),
+            "\"planLookupUs\":{\"reads\":4,\"min\":1.000,\"median\":2.000,\"max\":4.000},"
+        );
+        assert_eq!(
+            plan_lookup_json(&ns(&[250])),
+            "\"planLookupUs\":{\"reads\":1,\"min\":0.250,\"median\":0.250,\"max\":0.250},"
+        );
     }
 
     #[test]

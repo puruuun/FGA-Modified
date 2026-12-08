@@ -227,6 +227,7 @@ impl Backend for SharedTractHandle {
     }
 
     fn run(&mut self, input: &InputTensor) -> Result<Probabilities, Error> {
+        self.last_lookup = None;
         let started = Instant::now();
         let (plan, _) = self.shared.plan_timed(input.width())?;
         self.last_lookup = Some(started.elapsed());
@@ -543,6 +544,23 @@ mod tests {
         assert!(shared.state.try_lock().is_ok());
         assert_eq!(recognizer.min_width(), READER_MIN_WIDTH);
         assert_eq!(recognizer.characters().class_count(), 3);
+    }
+
+    #[test]
+    fn a_failed_read_keeps_no_earlier_lookup() {
+        let file = ModelFile::new("failed-lookup");
+        let shared = SharedTract::load_file(&file.0, READER_MIN_WIDTH).unwrap();
+        let mut recognizer = Recognizer::new(shared.handle()).unwrap();
+        recognizer.recognize(&crops()[0], None).unwrap();
+        assert!(recognizer.backend().last_plan_lookup().is_some());
+        assert_eq!(shared.drop_parsed(), Ok(true));
+        std::fs::remove_file(&file.0).unwrap();
+        let wide = &crops()[12];
+        assert!(matches!(
+            recognizer.recognize(wide, None),
+            Err(Error::Backend(_))
+        ));
+        assert_eq!(recognizer.backend().last_plan_lookup(), None);
     }
 
     #[test]
