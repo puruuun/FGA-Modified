@@ -911,6 +911,7 @@ mod checks {
                             read_size: input.read_size,
                             exact,
                             held_limit,
+                            ..Options::default()
                         };
                         let run = |exact, held_limit| {
                             parse_with(

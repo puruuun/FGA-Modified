@@ -2,7 +2,9 @@
 mod checks {
     use fga_capture::friend_fields::{diagnostic_bytes, write_diagnostic};
     use fga_capture::merge::merge;
-    use fga_capture::roster::{ReadRoster, RosterUpdate, read_friends, update, write_friends_file};
+    use fga_capture::roster::{
+        FriendInput, ReadRoster, RosterUpdate, read_friends, update, write_friends_file,
+    };
     use fga_capture::state::{
         ReadOptions, ReadState, read_state, read_state_file, read_state_file_with, write_state_file,
     };
@@ -199,10 +201,18 @@ mod checks {
             );
         }
         println!(
-            "C2 PC RUST friend/top bytes={} friends.json bytes={} follower/list bytes={}",
+            "C2 PC RUST friend/top bytes={} friends.json bytes={} follower/list bytes={} held friend/top input={} held follower/list input={}",
             top.len(),
             full.to_bytes().unwrap().len(),
-            list.len()
+            list.len(),
+            top_parsed
+                .friends
+                .as_deref()
+                .map_or(0, FriendInput::held_bytes),
+            list_parsed
+                .friends
+                .as_deref()
+                .map_or(0, FriendInput::held_bytes)
         );
     }
 }

@@ -203,9 +203,7 @@ impl Parser<'_, '_, '_> {
                     .and_then(|frame| frame.index.as_mut())
                     .ok_or(Fail::Internal)?;
                 if let Some(head) = index.find_or_insert(self.store, entry)? {
-                    self.store.truncate(entry);
-                    self.store.push_u32(DEAD)?;
-                    self.store.push(END)?;
+                    self.store.set_u32(entry, DEAD);
                     let value = position(self.store.len())?;
                     self.store.set_u32(head, value);
                 }
@@ -535,9 +533,7 @@ impl Parser<'_, '_, '_> {
             .ok_or(Fail::Internal)?;
         let head = index.find_or_insert(self.store, entry)?;
         if let Some(head) = head {
-            self.store.truncate(entry);
-            self.store.push_u32(DEAD)?;
-            self.store.push(END)?;
+            self.store.set_u32(entry, DEAD);
             let value = position(self.store.len())?;
             self.store.set_u32(head, value);
         }

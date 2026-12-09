@@ -13,6 +13,7 @@ mod jstream;
 pub mod legacy;
 mod lexer;
 pub mod merge;
+pub mod meter;
 mod plan;
 pub mod response;
 pub mod roster;
@@ -89,6 +90,7 @@ pub struct Options {
     pub read_size: usize,
     pub held_limit: usize,
     pub exact: bool,
+    pub extract_limit: usize,
 }
 
 impl Default for Options {
@@ -97,6 +99,7 @@ impl Default for Options {
             read_size: DEFAULT_READ_SIZE,
             held_limit: usize::MAX,
             exact: false,
+            extract_limit: meter::EXTRACT_LIMIT,
         }
     }
 }
@@ -275,6 +278,7 @@ fn attempt<'a, F: Finish>(
         .map_err(|_| Failure::Refused(Refusal::OutOfMemory))?;
     let mut store = store::Store::new(budget);
     store.templates = !options.exact;
+    store.extract_limit = options.extract_limit;
     let read = json::read(&mut text, &mut store, selection);
     stats.decoded = text.consumed();
     match read {
@@ -328,6 +332,7 @@ fn stream_with<F: Finish>(
         .map_err(|_| Refusal::OutOfMemory)?;
     let mut store = store::Store::new(budget);
     store.templates = !options.exact;
+    store.extract_limit = options.extract_limit;
     let read = {
         let mut lexer = lexer::Lexer::new(&mut text, budget);
         let read = if login {

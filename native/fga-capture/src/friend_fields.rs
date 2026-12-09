@@ -1,7 +1,9 @@
-use crate::element::{array, field, live, long, object, objects_in, owned, utf16_order};
+use crate::element::{array, field, live, long, object, objects_in, utf16_order};
+use crate::meter::{Meter, Metered, arc_heap, vec_heap};
 use crate::response::ParsedResponse;
 use crate::roster::{Str, slot_objects, write_file_atomically};
 use crate::write::{Sink, text};
+use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -33,84 +35,178 @@ pub struct FriendFields {
     pub grand_values: Vec<(Str, i32)>,
 }
 
-fn sorted_keys(tape: &[u8], object: Option<usize>) -> Vec<Str> {
+fn sorted_keys(m: &mut Meter, tape: &[u8], object: Option<usize>) -> Metered<Vec<Str>> {
+    let mut keys: Vec<Str> = Vec::new();
     let Some(object) = object else {
-        return Vec::new();
+        return Ok(keys);
     };
-    let mut keys: Vec<Str> = live(tape, object).map(|e| owned(e.key)).collect();
+    for entry in live(tape, object) {
+        let key = m.copy(entry.key)?;
+        m.push(&mut keys, key)?;
+    }
     keys.sort_by(|a, b| utf16_order(a, b));
-    keys
+    Ok(keys)
 }
 
-fn count(counts: &mut Vec<(Str, i32)>, key: Str) {
-    match counts.iter_mut().find(|(k, _)| *k == key) {
-        Some((_, n)) => *n = n.wrapping_add(1),
-        None => counts.push((key, 1)),
+fn count(m: &mut Meter, counts: &mut HashMap<Str, i32>, key: &[u8]) -> Metered<()> {
+    if let Some(n) = counts.get_mut(key) {
+        *n = n.wrapping_add(1);
+        return Ok(());
     }
+    m.map_room(counts)?;
+    let key = m.copy(key)?;
+    counts.insert(key, 1);
+    Ok(())
 }
 
-fn slots(tape: &[u8], row: usize) -> Vec<usize> {
-    let mut out = slot_objects(tape, field(tape, row, b"userSvtLeaderHash"));
-    out.extend(slot_objects(
-        tape,
-        field(tape, row, b"eventUserSvtLeaderHash"),
-    ));
-    out
-}
-
-pub(crate) fn extract(tape: &[u8], cache: Option<usize>, source: Source) -> Option<FriendFields> {
-    let updated = object(tape, cache.and_then(|c| field(tape, c, b"updated")))?;
-    let rows: Vec<usize> = match source {
-        Source::FriendTop => array(tape, field(tape, updated, b"otherUserGame"))
-            .map(|a| objects_in(tape, a).collect())
-            .unwrap_or_default(),
-        Source::Followers => {
-            let followers = array(tape, field(tape, updated, b"userFollower"))?;
-            objects_in(tape, followers)
-                .flat_map(|f| {
-                    array(tape, field(tape, f, b"followerInfo"))
-                        .map(|i| objects_in(tape, i).collect::<Vec<_>>())
-                        .unwrap_or_default()
-                })
-                .collect()
+fn decimal(value: i64) -> ([u8; 20], usize) {
+    let mut buffer = [0u8; 20];
+    let mut at = buffer.len();
+    let mut rest = value.unsigned_abs();
+    loop {
+        at -= 1;
+        if let Some(digit) = buffer.get_mut(at) {
+            *digit = b'0' + (rest % 10) as u8;
         }
-    };
-    let grand_rows: Vec<usize> = rows
-        .iter()
-        .flat_map(|&r| slot_objects(tape, field(tape, r, b"userSvtGrandHash")))
-        .collect();
-    let grand_script = grand_rows
-        .first()
-        .and_then(|&g| object(tape, field(tape, g, b"script")));
-    let mut bond: Vec<(Str, i32)> = Vec::new();
-    for &row in &grand_rows {
-        let value = object(tape, field(tape, row, b"script"))
-            .and_then(|s| long(tape, field(tape, s, b"equipTarget2SkillChange")));
-        count(
-            &mut bond,
-            value.map_or_else(|| b"none".to_vec(), |v| v.to_string().into_bytes()),
-        );
+        rest /= 10;
+        if rest == 0 {
+            break;
+        }
     }
-    let mut grand_values: Vec<(Str, i32)> = vec![(b"0".to_vec(), 0), (b"1".to_vec(), 0)];
-    for &row in &rows {
-        for slot in slots(tape, row) {
-            if let Some(v) = long(tape, field(tape, slot, b"grandSvt")) {
-                count(&mut grand_values, v.to_string().into_bytes());
+    if value < 0 {
+        at -= 1;
+        if let Some(sign) = buffer.get_mut(at) {
+            *sign = b'-';
+        }
+    }
+    (buffer, at)
+}
+
+fn sorted_counts(m: &mut Meter, counts: HashMap<Str, i32>) -> Metered<Vec<(Str, i32)>> {
+    let mut out = m.exact(counts.len())?;
+    out.extend(counts);
+    out.sort_by(|a, b| utf16_order(&a.0, &b.0));
+    Ok(out)
+}
+
+fn slots(m: &mut Meter, tape: &[u8], row: usize) -> Metered<Vec<usize>> {
+    let mut out = slot_objects(m, tape, field(tape, row, b"userSvtLeaderHash"))?;
+    for s in slot_objects(m, tape, field(tape, row, b"eventUserSvtLeaderHash"))? {
+        m.push(&mut out, s)?;
+    }
+    Ok(out)
+}
+
+pub(crate) fn extract(
+    tape: &[u8],
+    cache: Option<usize>,
+    source: Source,
+    limit: usize,
+) -> Option<FriendFields> {
+    let mut meter = Meter::new(limit);
+    read(&mut meter, tape, cache, source).ok().flatten()
+}
+
+fn read(
+    m: &mut Meter,
+    tape: &[u8],
+    cache: Option<usize>,
+    source: Source,
+) -> Metered<Option<FriendFields>> {
+    let Some(updated) = object(tape, cache.and_then(|c| field(tape, c, b"updated"))) else {
+        return Ok(None);
+    };
+    let mut rows: Vec<usize> = Vec::new();
+    match source {
+        Source::FriendTop => {
+            if let Some(list) = array(tape, field(tape, updated, b"otherUserGame")) {
+                for row in objects_in(tape, list) {
+                    m.push(&mut rows, row)?;
+                }
+            }
+        }
+        Source::Followers => {
+            let Some(followers) = array(tape, field(tape, updated, b"userFollower")) else {
+                return Ok(None);
+            };
+            for f in objects_in(tape, followers) {
+                if let Some(infos) = array(tape, field(tape, f, b"followerInfo")) {
+                    for info in objects_in(tape, infos) {
+                        m.push(&mut rows, info)?;
+                    }
+                }
             }
         }
     }
-    bond.sort_by(|a, b| utf16_order(&a.0, &b.0));
-    grand_values.sort_by(|a, b| utf16_order(&a.0, &b.0));
+    let mut grand_rows: Vec<usize> = Vec::new();
+    for &r in &rows {
+        for g in slot_objects(m, tape, field(tape, r, b"userSvtGrandHash"))? {
+            m.push(&mut grand_rows, g)?;
+        }
+    }
+    let grand_script = grand_rows
+        .first()
+        .and_then(|&g| object(tape, field(tape, g, b"script")));
+    let mut bond: HashMap<Str, i32> = HashMap::new();
+    for &row in &grand_rows {
+        let value = object(tape, field(tape, row, b"script"))
+            .and_then(|s| long(tape, field(tape, s, b"equipTarget2SkillChange")));
+        match value {
+            Some(v) => {
+                let (digits, at) = decimal(v);
+                count(m, &mut bond, digits.get(at..).unwrap_or_default())?;
+            }
+            None => count(m, &mut bond, b"none")?,
+        }
+    }
+    let mut grand_values: HashMap<Str, i32> = HashMap::new();
+    m.map_room(&mut grand_values)?;
+    grand_values.insert(m.copy(b"0")?, 0);
+    grand_values.insert(m.copy(b"1")?, 0);
+    for &row in &rows {
+        for slot in slots(m, tape, row)? {
+            if let Some(v) = long(tape, field(tape, slot, b"grandSvt")) {
+                let (digits, at) = decimal(v);
+                count(m, &mut grand_values, digits.get(at..).unwrap_or_default())?;
+            }
+        }
+    }
     let first = rows.first().copied();
-    Some(FriendFields {
+    let first_slot = match first {
+        Some(r) => slots(m, tape, r)?.first().copied(),
+        None => None,
+    };
+    Ok(Some(FriendFields {
         source,
-        friend_fields: sorted_keys(tape, first),
-        slot_fields: sorted_keys(tape, first.and_then(|r| slots(tape, r).first().copied())),
-        grand_fields: sorted_keys(tape, grand_rows.first().copied()),
-        grand_script_keys: sorted_keys(tape, grand_script),
-        bond_effect_values: bond,
-        grand_values,
-    })
+        friend_fields: sorted_keys(m, tape, first)?,
+        slot_fields: sorted_keys(m, tape, first_slot)?,
+        grand_fields: sorted_keys(m, tape, grand_rows.first().copied())?,
+        grand_script_keys: sorted_keys(m, tape, grand_script)?,
+        bond_effect_values: sorted_counts(m, bond)?,
+        grand_values: sorted_counts(m, grand_values)?,
+    }))
+}
+
+impl FriendFields {
+    pub fn held_bytes(&self) -> usize {
+        let names = |list: &Vec<Str>| {
+            vec_heap(list).saturating_add(list.iter().map(vec_heap).fold(0, usize::saturating_add))
+        };
+        let counts = |list: &Vec<(Str, i32)>| {
+            vec_heap(list).saturating_add(
+                list.iter()
+                    .map(|(k, _)| vec_heap(k))
+                    .fold(0, usize::saturating_add),
+            )
+        };
+        arc_heap::<FriendFields>()
+            .saturating_add(names(&self.friend_fields))
+            .saturating_add(names(&self.slot_fields))
+            .saturating_add(names(&self.grand_fields))
+            .saturating_add(names(&self.grand_script_keys))
+            .saturating_add(counts(&self.bond_effect_values))
+            .saturating_add(counts(&self.grand_values))
+    }
 }
 
 fn string<S: Sink>(bytes: &[u8], sink: &mut S) {

@@ -126,20 +126,18 @@ fn user_id(tape: &[u8], cache: usize, shape: Shape) -> OwnUserId {
 }
 
 fn friend_owner(tape: &[u8], cache: usize) -> Option<Vec<u8>> {
-    let mut rows = Vec::new();
-    for section in [b"replaced".as_slice(), b"updated"] {
-        let Some(section) = object(tape, field(tape, cache, section)) else {
-            continue;
-        };
-        if let Some(list) = array(tape, field(tape, section, b"tblFriend")) {
-            rows.extend(items(tape, list));
-        }
-    }
-    if rows.len() < 2 {
+    let rows = || {
+        [b"replaced".as_slice(), b"updated"]
+            .into_iter()
+            .filter_map(move |s| object(tape, field(tape, cache, s)))
+            .filter_map(move |s| array(tape, field(tape, s, b"tblFriend")))
+            .flat_map(move |list| items(tape, list))
+    };
+    if rows().take(2).count() < 2 {
         return None;
     }
     let mut common: Option<Vec<Vec<u8>>> = None;
-    for row in rows {
+    for row in rows() {
         object(tape, Some(row))?;
         let mut sides: Vec<Vec<u8>> = Vec::with_capacity(2);
         for key in [b"userId".as_slice(), b"friendId"] {

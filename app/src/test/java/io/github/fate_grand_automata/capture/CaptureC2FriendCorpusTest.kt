@@ -166,6 +166,7 @@ internal object FriendCorpusCases {
             Triple("a-missing-id", """[{"userId":7001},{"userId":12,"friendId":7001}]""", "[]"),
             Triple("an-object-id", """[{"userId":7001,"friendId":{"x":1}},{"userId":12,"friendId":7001}]""", "[]"),
             Triple("a-self-row", """[{"userId":7001,"friendId":7001},{"userId":12,"friendId":7001}]""", "[]"),
+            Triple("one-self-row-is-not-enough", """[{"userId":7001,"friendId":7001}]""", "[]"),
         )) {
             add(FriendUpdateCase("facts-friend-owner-$label", "friend/top",
                 """{"cache":{"replaced":{"tblFriend":$rows},"updated":{"tblFriend":$updated,"otherUserGame":[]},"serverTime":5}}""",
@@ -444,6 +445,24 @@ internal object FriendCorpusCases {
         add("escaped-strings", """{"friends":{"1":{"userId":"1","name":"a\/b é \"q\" 😀","friendCode":"\t"}}}""")
         add("lone-surrogate", """{"friends":{"1":{"userId":"1","name":"a\ud800b"}}}""", "q22")
         add("unquoted-string", """{"friends":{"1":{"userId":abc}}}""")
+        add("duplicate-top-level-key-with-an-invalid-first-value", """{"updatedAt":"x","updatedAt":2}""")
+        add("duplicate-top-level-key-with-an-invalid-last-value", """{"updatedAt":2,"updatedAt":"x"}""")
+        add("duplicate-top-level-key-with-an-invalid-middle-value", """{"updatedAt":1,"updatedAt":"x","updatedAt":3}""")
+        add("duplicate-friend-key-with-an-invalid-first-value", """{"friends":{"1":{"userId":5},"1":{"userId":"1"}}}""")
+        add("duplicate-friend-key-with-an-unknown-key-first", """{"friends":{"1":{"userId":"1","message":"x"},"1":{"userId":"1"}}}""")
+        add("duplicate-friend-key-with-a-missing-user-id-first", """{"friends":{"1":{"name":"a"},"1":{"userId":"1"}}}""")
+        add("duplicate-friends-with-an-unknown-key-first", """{"friends":{"1":{"userId":"1","message":"x"}},"friends":{"2":{"userId":"2"}}}""")
+        add("duplicate-friends-maps-do-not-merge", """{"friends":{"1":{"userId":"1"}},"friends":{"2":{"userId":"2"}}}""")
+        add("duplicate-friend-field-with-an-invalid-first-value", """{"friends":{"1":{"userId":"1","lv":"x","lv":3}}}""")
+        add("duplicate-friend-field-last-value-wins", """{"friends":{"1":{"userId":"1","name":"a","lv":1,"name":"b"}}}""")
+        add("duplicate-slot-field-with-an-invalid-first-value", """{"friends":{"1":{"userId":"1","slots":[{"deckId":"x","deckId":1,"classId":1,"svtId":1}]}}}""")
+        add("duplicate-slot-lists-do-not-merge", """{"friends":{"1":{"userId":"1","slots":[{"deckId":1,"classId":1,"svtId":1}],"slots":[{"deckId":2,"classId":1,"svtId":2}]}}}""")
+        add("duplicate-grand-field-with-an-invalid-first-value", """{"friends":{"1":{"userId":"1","grandSlots":[{"seat":1,"svtId":2,"bondEffect":"base","bondEffect":"Base"}]}}}""")
+        add("duplicate-ce-field-with-an-invalid-first-value", """{"friends":{"1":{"userId":"1","grandSlots":[{"seat":1,"svtId":2,"ce1":{"id":"x","id":3}}]}}}""")
+        add("duplicate-ce-objects-with-an-unknown-key-first", """{"friends":{"1":{"userId":"1","grandSlots":[{"seat":1,"svtId":2,"ce1":{"id":1,"other":0},"ce1":{"id":3}}]}}}""")
+        add("duplicate-required-field-null-first", """{"friends":{"1":{"userId":null,"userId":"1"}}}""")
+        add("duplicate-field-in-a-second-similar-slot", """{"friends":{"1":{"userId":"1","slots":[{"deckId":1,"classId":1,"svtId":1},{"deckId":2,"classId":1,"svtId":1,"svtId":2}]}}}""")
+        add("duplicate-field-in-a-second-similar-slot-invalid-first", """{"friends":{"1":{"userId":"1","slots":[{"deckId":1,"classId":1,"svtId":1},{"deckId":2,"classId":1,"svtId":"x","svtId":2}]}}}""")
         return out
     }
 }

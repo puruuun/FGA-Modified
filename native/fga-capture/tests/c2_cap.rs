@@ -6,18 +6,21 @@ mod c2;
 mod checks {
     use super::c2;
     use fga_capture::ParsedResponse;
+    use fga_capture::friend_fields::diagnostic_bytes;
     use fga_capture::legacy::{
         DropReason, LegacyFolder, LegacyRoot, folder_without_summary, legacy_root,
     };
     use fga_capture::merge::{Merge, MergeFailure, merge};
+    use fga_capture::meter::EXTRACT_LIMIT;
     use fga_capture::roster::{
-        FriendRoster, ReadRoster, RosterFailure, RosterUpdate, read_friends, read_friends_file,
-        read_friends_with_cap, update,
+        FriendInput, FriendRoster, ReadRoster, RosterFailure, RosterUpdate, read_friends,
+        read_friends_file, read_friends_with_cap, update,
     };
     use fga_capture::state::{
         AccountState, READ_LIMIT, ReadOptions, ReadState, STATE_CAP, STATE_FILE, read_state,
         read_state_file, read_state_with, takes_fast_path, temp_path, write_state_file,
     };
+    use fga_capture::{Options, parse_response_with};
     use std::sync::Arc;
 
     fn small_state() -> Arc<AccountState> {
@@ -233,5 +236,130 @@ mod checks {
         fn shared<T: Send + Sync>() {}
         shared::<FriendRoster>();
         shared::<RosterUpdate>();
+    }
+
+    fn amplifying_followers(slots: usize) -> Vec<u8> {
+        let mut body = String::from(
+            r#"{"cache":{"updated":{"userGame":[{"userId":"7001","name":"A"}],"userFollower":[{"followerInfo":[{"type":1,"userId":"11","userSvtLeaderHash":["#,
+        );
+        for i in 0..slots {
+            if i > 0 {
+                body.push(',');
+            }
+            body.push_str(r#"{"svtId":1}"#);
+        }
+        body.push_str(r#"]}]}]},"serverTime":5}}"#);
+        body.into_bytes()
+    }
+
+    fn amplifying_friend_top(friends: usize) -> Vec<u8> {
+        let mut body = String::from(
+            r#"{"cache":{"replaced":{"tblFriend":[{"userId":"7001","friendId":"1"},{"userId":"2","friendId":"7001"}]},"updated":{"userGame":[{"userId":"7001","name":"A"}],"otherUserGame":["#,
+        );
+        for i in 0..friends {
+            if i > 0 {
+                body.push(',');
+            }
+            body.push_str(&format!(r#"{{"userId":"{i}"}}"#));
+        }
+        body.push_str(r#"]},"serverTime":5}}"#);
+        body.into_bytes()
+    }
+
+    fn unlimited() -> Options {
+        Options {
+            extract_limit: usize::MAX,
+            ..Options::default()
+        }
+    }
+
+    fn refused_with(parsed: &ParsedResponse) -> Option<RosterFailure> {
+        match parsed.friends.as_deref() {
+            Some(FriendInput::Refused { failure, .. }) => Some(*failure),
+            _ => None,
+        }
+    }
+
+    fn same_state_and_facts(path: &str, refused: &ParsedResponse, full: &ParsedResponse) {
+        assert_eq!(refused.sections, full.sections);
+        assert_eq!(refused.response_text, full.response_text);
+        assert_eq!(refused.facts, full.facts);
+        assert_eq!(refused.replaces_account, full.replaces_account);
+        let state = small_state();
+        let merged = merge(Some(&state), refused, path, 1, 0);
+        assert_eq!(merged, merge(Some(&state), full, path, 1, 0));
+        assert!(matches!(merged.result, Merge::Changed(_)), "{path}");
+    }
+
+    #[test]
+    fn an_amplifying_support_list_is_refused_before_the_limit_and_keeps_its_state_and_facts() {
+        let path = "follower/list";
+        let body = amplifying_followers(500_000);
+        let refused = parse_response_with(path, &body, None, Options::default()).unwrap();
+        let full = parse_response_with(path, &body, None, unlimited()).unwrap();
+        let held = full.friends.as_deref().map_or(0, FriendInput::held_bytes);
+        println!(
+            "c2 extract {path}: body={} held without a limit={held}",
+            body.len()
+        );
+        assert!(held > EXTRACT_LIMIT, "held {held} body {}", body.len());
+        assert_eq!(refused_with(&refused), Some(RosterFailure::TooLarge));
+        assert!(refused.held_bytes() < full.held_bytes());
+        same_state_and_facts(path, &refused, &full);
+        assert!(refused.facts.has_follower_info);
+        let previous = FriendRoster::default();
+        assert_eq!(
+            update(Some(&previous), &refused, 1, true, 0),
+            RosterUpdate::Failure(RosterFailure::TooLarge)
+        );
+        assert_eq!(update(None, &refused, 1, true, 0), RosterUpdate::NoChange);
+    }
+
+    #[test]
+    fn an_amplifying_friend_list_is_refused_before_the_limit_and_keeps_its_state_and_facts() {
+        let path = "friend/top";
+        let body = amplifying_friend_top(400_000);
+        let refused = parse_response_with(path, &body, None, Options::default()).unwrap();
+        let full = parse_response_with(path, &body, None, unlimited()).unwrap();
+        let held = full.friends.as_deref().map_or(0, FriendInput::held_bytes);
+        println!(
+            "c2 extract {path}: body={} held without a limit={held}",
+            body.len()
+        );
+        assert!(held > EXTRACT_LIMIT, "held {held} body {}", body.len());
+        assert_eq!(refused_with(&refused), Some(RosterFailure::TooLarge));
+        same_state_and_facts(path, &refused, &full);
+        assert_eq!(
+            refused.facts.friend_owner.as_deref(),
+            Some(b"7001".as_slice())
+        );
+        assert_eq!(
+            update(None, &refused, 1, true, 0),
+            RosterUpdate::Failure(RosterFailure::TooLarge)
+        );
+    }
+
+    #[test]
+    fn a_refused_extraction_drops_the_roster_input_and_the_diagnostic_but_nothing_else() {
+        for (path, body) in [
+            ("follower/list", amplifying_followers(2_000)),
+            ("friend/top", amplifying_friend_top(2_000)),
+        ] {
+            let small = Options {
+                extract_limit: 10_000,
+                ..Options::default()
+            };
+            let refused = parse_response_with(path, &body, None, small).unwrap();
+            let full = parse_response_with(path, &body, None, Options::default()).unwrap();
+            assert_eq!(
+                refused_with(&refused),
+                Some(RosterFailure::TooLarge),
+                "{path}"
+            );
+            assert_eq!(refused_with(&full), None, "{path}");
+            assert_eq!(diagnostic_bytes(&refused, b"KR", 1), None, "{path}");
+            assert!(diagnostic_bytes(&full, b"KR", 1).is_some(), "{path}");
+            same_state_and_facts(path, &refused, &full);
+        }
     }
 }

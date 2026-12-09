@@ -66,15 +66,6 @@ pub(crate) fn long(tape: &[u8], at: Option<usize>) -> Option<i64> {
     canon::long_or_null(scalar(tape, at))
 }
 
-pub(crate) fn longs(tape: &[u8], at: Option<usize>) -> Vec<i64> {
-    match array(tape, at) {
-        Some(list) => items(tape, list)
-            .filter_map(|i| long(tape, Some(i)))
-            .collect(),
-        None => Vec::new(),
-    }
-}
-
 pub(crate) fn is_blank(bytes: &[u8]) -> bool {
     match std::str::from_utf8(bytes) {
         Ok(s) => s.chars().all(crate::plan::is_kotlin_whitespace),

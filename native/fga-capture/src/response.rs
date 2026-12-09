@@ -45,6 +45,7 @@ impl ParsedResponse {
         sections
             .saturating_add(self.response_text.as_ref().map_or(0, |t| t.len()))
             .saturating_add(self.friends.as_ref().map_or(0, |f| f.held_bytes()))
+            .saturating_add(self.friend_fields.as_ref().map_or(0, |f| f.held_bytes()))
     }
 }
 
@@ -163,10 +164,14 @@ impl Finish for Built {
             sections: builder.sections(tape)?,
             replaces_account: false,
             facts: routing::facts(tape, path, Shape::Tables),
-            friends: followers
-                .then(|| Arc::new(FriendInput::Followers(roster::followers(tape, cache)))),
+            friends: followers.then(|| {
+                Arc::new(FriendInput::extract(store.extract_limit, true, |m| {
+                    roster::followers(m, tape, cache).map(FriendInput::Followers)
+                }))
+            }),
             friend_fields: if followers {
-                friend_fields::extract(tape, cache, Source::Followers).map(Arc::new)
+                friend_fields::extract(tape, cache, Source::Followers, store.extract_limit)
+                    .map(Arc::new)
             } else {
                 None
             },
@@ -218,7 +223,11 @@ impl Finish for Built {
                 sections: None,
                 replaces_account: false,
                 facts: RoutingFacts::default(),
-                friends: Some(Arc::new(FriendInput::Top(roster::friend_top(tape, None)))),
+                friends: Some(Arc::new(FriendInput::extract(
+                    store.extract_limit,
+                    false,
+                    |m| roster::friend_top(m, tape, None).map(FriendInput::Top),
+                ))),
                 friend_fields: None,
             });
         };
@@ -253,12 +262,18 @@ impl Finish for Built {
             sections: Some(out),
             replaces_account: false,
             facts: routing::facts(tape, routing::FRIEND_TOP_PATH, Shape::FriendTop),
-            friends: Some(Arc::new(FriendInput::Top(roster::friend_top(
+            friends: Some(Arc::new(FriendInput::extract(
+                store.extract_limit,
+                false,
+                |m| roster::friend_top(m, tape, Some(cache)).map(FriendInput::Top),
+            ))),
+            friend_fields: friend_fields::extract(
                 tape,
                 Some(cache),
-            )))),
-            friend_fields: friend_fields::extract(tape, Some(cache), Source::FriendTop)
-                .map(Arc::new),
+                Source::FriendTop,
+                store.extract_limit,
+            )
+            .map(Arc::new),
         })
     }
 }

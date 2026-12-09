@@ -178,6 +178,36 @@ impl<'t> Iterator for Entries<'t> {
     }
 }
 
+pub struct Occurrences<'t> {
+    tape: &'t [u8],
+    next: usize,
+    end: usize,
+}
+
+pub fn occurrences(tape: &[u8], object: usize) -> Occurrences<'_> {
+    Occurrences {
+        tape,
+        next: object + 5,
+        end: (read_u32(tape, object + 1) as usize).min(tape.len()),
+    }
+}
+
+impl<'t> Iterator for Occurrences<'t> {
+    type Item = Entry<'t>;
+
+    fn next(&mut self) -> Option<Entry<'t>> {
+        if self.next >= self.end {
+            return None;
+        }
+        let key_start = self.next + 4;
+        let key_stop = key_end(self.tape, key_start);
+        let value = key_stop + 1;
+        self.next = skip(self.tape, value);
+        let key = self.tape.get(key_start..key_stop).unwrap_or_default();
+        Some(Entry { key, value })
+    }
+}
+
 pub fn lookup(tape: &[u8], object: usize, key: &[u8]) -> Option<usize> {
     if tag(tape, object) != OBJ {
         return None;

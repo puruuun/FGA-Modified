@@ -19,6 +19,7 @@ pub struct Store<'b> {
     budget: &'b Budget,
     hasher: RandomState,
     pub templates: bool,
+    pub extract_limit: usize,
 }
 
 impl<'b> Store<'b> {
@@ -28,6 +29,7 @@ impl<'b> Store<'b> {
             budget,
             hasher: RandomState::new(),
             templates: true,
+            extract_limit: crate::meter::EXTRACT_LIMIT,
         }
     }
 

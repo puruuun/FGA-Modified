@@ -361,7 +361,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음)
 
 # 캡처 C2-2: 친구 명단 (Rust, 설계 0027)
 
-- 설계: [0027](../design/0027-capture-rust.md) C2.2 경계 D, C2.8, C2.10 "C2-2", 추적 이슈 #952.
+- 설계: [0027](../design/0027-capture-rust.md) C-8, C2.2 경계 D, C2.8, C2.10 "C2-2", 추적 이슈 #952.
 - `native/fga-capture`에 라우팅 사실, `FriendRoster.update`와 같은 명단 갱신, `friends.json` 쓰기와 읽기, 친구 필드 진단을 넣었습니다. JNI는 아직 없습니다(C2-5).
 - 경계 D: 어느 계정에 넣을지(`friendTarget`, `applyFriends`의 문, 색인과 `friendCount`)는 Kotlin이 계속 정합니다. Rust는 사실, 명단, 파일 바이트, 진단 바이트를 계산합니다. 시간은 호출하는 쪽이 주고 Rust는 시계를 읽지 않습니다.
 - 운영 Kotlin은 바꾸지 않았습니다. Kotlin 쪽 변경은 테스트 전용입니다(corpus 생성기, 하니스의 명단 기록 고리, 단계 내보내기 형식 2, PC 속도 테스트, `app/build.gradle.kts`의 corpus 입력).
@@ -371,11 +371,14 @@ Kotlin에서 이상해 보인 것(바꾸지 않음)
 
 | 파일 | 하는 일 |
 |---|---|
-| `src/routing.rs` | `RoutingFacts { user_id, friend_owner, has_follower_info }`. `user_id`는 `OwnUserId::None \| One(id) \| Conflict`. 경로마다 Kotlin이 보는 `parsed.view`와 같은 범위에서 셉니다(아래). |
-| `src/roster.rs` | 명단 모델(`FriendRoster`, `RosterEntry`, `Friend`, `FriendSlot`, `FriendGrandSlot`, `FriendCe`, `BondEffect`), 해석 때 뽑는 입력(`FriendInput::Top \| Followers`), `update`, `friends.json` 쓰기(기본값 빠뜨림)와 읽기(엄격한 형 해석). |
+| `src/routing.rs` | `RoutingFacts { user_id, friend_owner, has_follower_info }`. `user_id`는 `OwnUserId::None \| One(id) \| Conflict`. 경로마다 Kotlin이 보는 `parsed.view`와 같은 범위에서 셉니다(아래). 행 수에 비례하는 할당을 하지 않습니다. |
+| `src/roster.rs` | 명단 모델(`FriendRoster`, `RosterEntry`, `Friend`, `FriendSlot`, `FriendGrandSlot`, `FriendCe`, `BondEffect`), 해석 때 뽑는 입력(`FriendInput::Top \| Followers \| Refused`), `update`, `friends.json` 쓰기(기본값 빠뜨림)와 읽기(엄격한 형 해석, 중복 키는 나온 값마다 검사). |
 | `src/friend_fields.rs` | 친구 필드 진단(`diagnostics/friend-fields.json`)을 해석 때 뽑아 두고, 호출하는 쪽이 준 서버와 시각으로 `recordFriendFields`와 같은 바이트를 만듭니다. |
+| `src/meter.rs` | 해석 때 뽑는 명단 입력과 진단의 할당 계량기(`Meter`). 할당 전에 한도와 견주고, `try_reserve`로 할당합니다. 한도 `EXTRACT_LIMIT`(아래 6절). |
 | `src/element.rs` | 테이프 읽기 도구: 필드 찾기(ABSENT 건너뜀), `contentOrNull`, `longOrNull`, Kotlin 공백, UTF-16 순서. |
-| `src/response.rs` | `ParsedResponse`에 `facts`, `friends`, `friend_fields`를 더했습니다. 들고 있는 바이트(`held_bytes`)에 명단 입력의 추정치가 들어갑니다. |
+| `src/response.rs` | `ParsedResponse`에 `facts`, `friends`, `friend_fields`를 더했습니다. `held_bytes`에 명단 입력과 진단의 실제 힙(용량 기준)이 들어갑니다. |
+| `src/json.rs`, `src/write.rs` | 같은 키가 다시 나오면 테이프의 DEAD 항목에 키를 남깁니다(전에는 지움). `write::occurrences`가 객체의 값을 나온 순서대로 모두 줍니다. 기존 `entries`와 C1 출력은 그대로입니다(C1, C2 corpus 전체 다름 0). |
+| `src/lib.rs` | `Options.extract_limit`(기본 `EXTRACT_LIMIT`). |
 
 Kotlin이 보는 범위(`parsed.view`)와 사실
 
@@ -392,27 +395,33 @@ Kotlin이 보는 범위(`parsed.view`)와 사실
 | `.facts.friend_owner` | `AccountRouting.friendOwner(parsed.view)` |
 | `.facts.has_follower_info` | `FriendRoster.hasFollowerInfo(parsed.view)` |
 | `.replaces_account`(기존) | `parsed.replacesAccount` |
-| `roster::update(previous, &parsed, now, allow_new, held_elsewhere)` | `FriendRoster.update(previous, path, body, now, allowNew)`와 `next == null \|\| next == previous` 판단(`CaptureAccounts.kt:293-294`). 결과는 `NoChange`, `Changed(Changed { roster, friend_count, updated_at, held_bytes })`, `Failure(TooLarge \| OutOfMemory)`. `held_bytes + held_elsewhere`가 64 MB를 넘으면 `TooLarge`이고, 들고 있는 명단도 같은 상한에 들어갑니다. |
+| `roster::update(previous, &parsed, now, allow_new, held_elsewhere)` | `FriendRoster.update(previous, path, body, now, allowNew)`와 `next == null \|\| next == previous` 판단(`CaptureAccounts.kt:293-294`). 결과는 `NoChange`, `Changed(Changed { roster, friend_count, updated_at, held_bytes })`, `Failure(TooLarge \| OutOfMemory)`. |
 | `roster::write_friends_file(target, &roster)` | `writeRoster`(`CaptureAccounts.kt:178-181`). `.tmp`에 쓰고 `rename` 한 번, fsync 없음. |
 | `roster::read_friends_file(path)`, `read_friends(bytes)` | `roster(id)`(`CaptureAccounts.kt:172-176`, `FriendRoster.fromStream`). `Loaded(roster)`, `Unreadable`, `TooLarge`. |
-| `friend_fields::diagnostic_bytes(&parsed, server, now)`, `write_diagnostic(capture_root, bytes)` | `recordFriendFields(target, body, now)`(`CaptureAccounts.kt:184`). 쓸 것이 없으면 `None`. |
+| `friend_fields::diagnostic_bytes(&parsed, server, now)`, `write_diagnostic(capture_root, bytes)` | `recordFriendFields(target, body, now)`(`CaptureAccounts.kt:184`). 쓸 것이 없거나 추출이 한도에서 거절되면 `None`. |
+
+`update`의 실패
+
+- `TooLarge`: 새 명단의 파일 바이트와 `held_elsewhere`의 합이 64 MB(C2.8)를 넘을 때, 또는 해석 때 명단 입력 추출이 한도에서 거절됐을 때(`FriendInput::Refused`).
+- `OutOfMemory`: 해석 때 명단 입력 추출에서 `try_reserve`가 실패했을 때.
+- 거절된 `follower/list`나 `battle/result` 입력이라도 이전 명단이 없으면 Kotlin처럼 `NoChange`입니다(Kotlin은 이때 병합하지 않음).
 
 `applyFriends`의 문(경로, 계정 확인, `friendCount == null`이면 `friend/top`만, `allowNew = ownId != null`)은 Kotlin에 남습니다. `previous`는 Kotlin처럼 `friendCount`가 있을 때만 읽은 명단을 넘깁니다.
 
 ## 3. corpus 형식과 수
 
 - 생성기: `app/src/test/java/io/github/fate_grand_automata/capture/CaptureC2FriendCorpusTest.kt`. `FGA_C2_CORPUS_WRITE=1`이면 `native/fga-capture/tests/c2/friends/`를 다시 쓰고, 확인 테스트 `corpusMatchesTheKotlinFriendRoster`가 늘 다시 만들어 커밋된 파일과 견줍니다. `app/build.gradle.kts`가 폴더를 테스트 입력(`fga.captureC2Friends`)으로 잡습니다. `.gitattributes`는 `* -text`.
-- `update/<이름>.*`(109건): `meta.json`(`target`, `now`, `allowNew`, `covers`), `body`, `prev.json`(43건), `golden.json`(`parse`, `facts`, `previous` = `none \| unreadable \| loaded`, `update` = `"noChange"` 또는 `{result, friendCount, updatedAt}`, `diagnostic`), `next.json`(65건), `diag.json`(83건).
-- `read/<이름>.*`(42건): `json`, `golden.json`(`readable`, `friendCount`, `updatedAt`), `written.json`(읽힌 19건, 다시 쓴 바이트).
-- 합계 621개 파일, 1.5 MB.
+- `update/<이름>.*`(110건): `meta.json`(`target`, `now`, `allowNew`, `covers`), `body`, `prev.json`(43건), `golden.json`(`parse`, `facts`, `previous` = `none \| unreadable \| loaded`, `update` = `"noChange"` 또는 `{result, friendCount, updatedAt}`, `diagnostic`), `next.json`(66건), `diag.json`(84건).
+- `read/<이름>.*`(60건): `json`, `golden.json`(`readable`, `friendCount`, `updatedAt`), `written.json`(읽힌 23건, 다시 쓴 바이트).
+- 합계 666개 파일, 1.5 MB.
 
 ## 4. 같음 확인
 
 | 대상 | 테스트 | 결과 |
 |---|---|---|
-| 갱신 corpus | `tests/c2_friends.rs` | 109건(거절 4, 바뀜 65, 바뀜 없음 40, 진단 83). 사실, 갱신 결과, 다음 명단 바이트, `held_bytes`와 바이트 길이, 쓰고 다시 읽기, 임시 파일 남지 않음, 진단 바이트와 파일. 다름 0 |
-| 읽기 corpus | `tests/c2_friends.rs` | 42건(읽힘 19). 읽힘 여부, 수, 시각, 다시 쓴 바이트, `held_bytes`. 다름 0 |
-| 병합 corpus의 라우팅 사실 | `tests/c2_friends.rs` | 168건 중 Kotlin이 해석한 164건, 다름 0 |
+| 갱신 corpus | `tests/c2_friends.rs` | 110건(거절 4, 바뀜 66, 바뀜 없음 40, 진단 84). 사실, 갱신 결과, 다음 명단 바이트, `held_bytes`와 바이트 길이, 쓰고 다시 읽기, 임시 파일 남지 않음, 진단 바이트와 파일. 다름 0 |
+| 읽기 corpus | `tests/c2_friends.rs` | 60건(읽힘 23). 읽힘 여부, 수, 시각, 다시 쓴 바이트, `held_bytes`. 다름 0. 중복 키 경우 20건(이번에 18건 추가. 앞 값이 잘못됨, 모르는 키, 빠진 필수 필드, `null`, 목록과 맵이 합쳐지지 않음, 템플릿을 따르는 두 번째 칸의 중복)을 Kotlin 답으로 확인 |
+| 병합 corpus의 라우팅 사실 | `tests/c2_friends.rs` | 168건 중 Kotlin이 해석한 164건(고정), 다름 0. 건너뛰는 4건의 이름도 고정: `ordinary-body-not-an-object-is-refused`, `q7-login-nid-array-before-success-row-throws`, `q7-login-nid-object-before-success-row-throws`, `q7-login-rescode-object-on-login-row-throws` |
 | 옛 파일 corpus | `tests/c2_old_files.rs` | 57건 중 38건 실행, 19건 뒤 단계. 계정마다 `friends.json`을 읽은 명단 29개를 golden `roster`와 견줌, 요약 없는 폴더는 `friendCount`, `friendUpdatedAt`도. 다름 0 |
 | 합성 단계 열 | `tests/c2_steps.rs` | 15열, 93줄, 병합 92단계(바뀜 81, 초기화 1), 명단 줄 11(`battle/result` 9, `follower/list` 1, `friend/top` 1, 명단 바뀜 3, 진단 4). 다름 0 |
 | 녹화 단계 열(로컬, 커밋 안 함) | `tests/c2_steps.rs`, `FGA_C2_STEPS_DIR` | 7열, 99줄, 병합 96단계(바뀜 91), 명단 줄 23(`battle/result` 8, `follower/list` 12, `friend/top` 3, 명단 바뀜 5, 진단 23). 다름 0 |
@@ -426,26 +435,41 @@ Kotlin이 보는 범위(`parsed.view`)와 사실
 - Rust는 계정마다 명단 사슬을 이어 갑니다. Kotlin의 문을 그대로 따라 `friend/top`이거나(`friendCountBefore`가 있고 `has_follower_info`)일 때만 갱신하고, `allow_new`는 `user_id`가 `One`일 때입니다.
 - 고정한 수: 15열, 93줄, 병합 92단계, 명단 줄 11.
 
-## 6. 상한
+## 6. 상한과 해석 때 추출 한도
+
+해석 때 추출(설계 C-8, C2.8)
+
+- 명단 입력(`FriendInput`)과 진단(`FriendFields`)은 해석 때 테이프에서 뽑습니다. 이 할당은 모두 `Meter`를 거칩니다: 할당하기 전에 바이트를 세어 한도와 견주고, `Vec`은 `try_reserve_exact`, 해시 표는 `try_reserve`로 늘립니다. 세는 값은 늘기만 하므로(임시 할당과 버린 값도 포함) 실제 최대 사용량보다 크거나 같습니다.
+- 한도 `EXTRACT_LIMIT` = C1 출력 한도 `MAX_OUTPUT`(64 MiB). 명단 입력과 진단이 따로 씁니다.
+  - 이유: 실제 입력은 본문의 약 1배입니다(합성 `friend/top` 6,000명 13,014,183 바이트 → 입력 힙 10,805,592 바이트, 0.83배; `follower/list` 42,735 바이트 → 43,980 바이트). 본문 상한 32 MiB의 두 배라 실제 응답은 닿지 않습니다. 이 입력으로 만든 명단은 어차피 C2.8 상한(64 MB)을 지나야 저장되므로, 같은 크기를 쓰면 한 단위로 읽힙니다.
+  - 부풀리는 본문의 비율(한도 없이 잰 값): `{"svtId":1}` 칸 50만 개의 `follower/list` 6,000,163 바이트 → 97,304,474 바이트(16배), `{"userId":"n"}` 친구 40만 명의 `friend/top` 7,889,081 바이트 → 101,572,140 바이트(13배). 한도가 없으면 32 MB 본문이 수백 MB까지 갑니다.
+- 한도를 넘거나 할당이 실패하면 그 추출만 버립니다.
+  - 명단 입력은 `FriendInput::Refused { failure: TooLarge | OutOfMemory }`가 되어 `update`가 `Failure`를 돌려줍니다.
+  - 진단은 없음(`None`)이 됩니다.
+  - 상태 구역(`sections`), `response_text`, 사실, `replacesAccount`, 병합 결과는 그대로입니다. 테스트가 한도 없는 해석과 견줘 고정합니다.
+- `ParsedResponse::held_bytes()`와 `FriendInput::held_bytes()`는 들고 있는 값의 실제 힙을 용량 기준으로 셉니다(칸의 `skills`, `appends`, 해시 집합, `Arc` 포함). 저장 명단의 `held_bytes`는 C2.8 상한과 같은 기준인 파일 바이트입니다.
+- `Arc` 하나와 크기가 고정된 작은 값은 안정 Rust에 실패 가능한 할당이 없어 세기만 합니다.
 
 `tests/c2_cap.rs`에 더한 것
 
 - 갱신: 명단 바이트와 `held_elsewhere`의 합이 상한과 같으면 통과, 한 바이트 넘으면 `Failure(TooLarge)`. 바뀌지 않는 응답은 상한과 관계없이 `NoChange`.
 - 읽기: 들고 있는 바이트가 상한을 넘으면 `TooLarge`. `READ_LIMIT`을 넘는 파일은 열지 않고 `TooLarge`, 없는 파일은 `Unreadable`.
+- `an_amplifying_support_list_is_refused_before_the_limit_and_keeps_its_state_and_facts`, `an_amplifying_friend_list_is_refused_before_the_limit_and_keeps_its_state_and_facts`: 위의 부풀리는 본문이 기본 한도에서 `Refused(TooLarge)`이고, 한도 없는 해석과 구역, 사실, 병합 결과가 같음. 이전 명단이 있으면 `Failure(TooLarge)`, 지원 목록에 이전 명단이 없으면 `NoChange`.
+- `a_refused_extraction_drops_the_roster_input_and_the_diagnostic_but_nothing_else`: 작은 한도(10,000)에서 두 경로 모두 명단 입력과 진단만 빠지고 나머지는 같음.
 - `FriendRoster`, `RosterUpdate`가 `Send + Sync`.
 
 ## 7. 알고 있는 차이
 
-- 64 MB 상한(갱신과 읽기)과 `READ_LIMIT`을 넘는 파일의 `TooLarge`는 설계가 받아들인 차이입니다(Kotlin에는 상한이 없음).
-- `friends.json`에서 같은 키가 세 번 이상 나오고 가운데 것이 잘못된 값이면 Kotlin과 다르게 판단할 수 있습니다(테이프는 첫 위치에 마지막 값만 남김, C2-1과 같음).
+- 64 MB 상한(갱신과 읽기), 해석 때 추출 한도, `READ_LIMIT`을 넘는 파일의 `TooLarge`는 설계가 받아들인 차이입니다(Kotlin에는 상한이 없음).
+- `friends.json`의 중복 키는 이제 Kotlin과 같이 나온 값마다 검사하고 마지막 값을 씁니다(읽기 corpus 20건). 알려진 차이는 없습니다.
 
 Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 
 - `scripts/src/main/java/io/github/fate_grand_automata/scripts/capture/FriendRoster.kt:79`: 짝 없는 surrogate가 든 이름은 `?`로 쓰입니다(특이 동작 22). 그래서 파일에서 다시 읽은 명단은 쓰기 전 명단과 이름이 다릅니다. corpus `top-name-with-a-lone-surrogate`(Rust 테스트는 다시 읽은 명단을 다시 쓴 바이트로 견줍니다).
 - `app/src/main/java/io/github/fate_grand_automata/capture/CaptureAccounts.kt:294`: 명단 비교가 순서를 보지 않아, 같은 친구들이 다른 순서로 오면 "바뀜 없음"이고 파일은 옛 순서를 지킵니다.
 - `FriendRoster.kt:116`: `otherUserGame`이 비었으면 친구 0명 명단이 되어 기존 명단을 지우고, 행이 있는데 `userId`가 하나도 없으면 바뀜 없음입니다.
-- `FriendRoster.kt:173`: 지원 목록 병합은 `updatedAt`을 그대로 두어, 병합으로 바뀌어도 `friendUpdatedAt`이 앞으로 가지 않습니다.
-- `FriendRoster.kt:124`, `:149`, `:187-198`: `Long`을 `toInt()`로 자릅니다(범위 밖 값은 감김).
+- `FriendRoster.kt:172`: 지원 목록 병합은 `updatedAt`을 그대로 두어, 병합으로 바뀌어도 `friendUpdatedAt`이 앞으로 가지 않습니다.
+- `FriendRoster.kt:124`, `:149`, `:181`, `:187-198`, `:208`, `:213`: `Long`을 `toInt()`로 자릅니다(범위 밖 값은 감김).
 - `CaptureAccounts.kt:232-233`: 진단의 숫자 키를 글자 순서로 정렬합니다(특이 동작 20, `"10"`이 `"2"` 앞).
 
 ## 8. 가드 확인
@@ -457,6 +481,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 | `routing.rs` 로그인이 `replaced.userGame`만 보는 범위를 모든 표로 | `c2_friends` |
 | `routing.rs` `friendOwner`를 `friend/top`, `follower/list` 밖에서도 셈 | `c2_friends` |
 | `routing.rs` `friend/top`의 자기 id를 `entries` 대신 `live`로 훑음 | `c2_friends` |
+| `routing.rs` `tblFriend` 행이 두 개 미만이면 없음(`< 2`를 `== 0`으로) | `c2_friends`(이를 위해 `facts-friend-owner-one-self-row-is-not-enough`를 더함) |
 | `response.rs` 로그인을 `Shape::Tables`로 | `c2_friends` |
 | `routing.rs` `followerInfo`의 `type == 1`을 아무 숫자로 | `c2_friends` |
 | `roster.rs` 같은 친구 행의 마지막 값을 첫 위치에 두는 줄 삭제 | `c2_friends` |
@@ -468,8 +493,16 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 | `roster.rs` 읽기에서 모르는 키를 받음 | `c2_friends` |
 | `roster.rs` 읽기의 `true` 대소문자 무시를 끔 | `c2_friends` |
 | `roster.rs` 읽기에서 `grandSlots`를 버림 | `c2_old_files` |
+| `roster.rs` 읽기의 최상위, 친구 맵을 나온 값마다가 아니라 마지막 값만(`occurrences`를 `live`로) | `c2_friends`(각각) |
+| `roster.rs` 읽기에서 중복 친구 키를 첫 위치에 두지 않고 뒤에 더함 | `c2_friends` |
+| `json.rs` 중복 키의 DEAD 항목에서 키를 지움(두 곳: 스칼라 빠른 길, `dedupe`) | `c2_friends`(각각. 빠른 길은 `duplicate-field-in-a-second-similar-slot`이 탐) |
 | `roster.rs` 갱신 상한 검사 끔 | `c2_cap` |
 | `roster.rs` 읽기 상한 검사 끔 | `c2_cap` |
+| `meter.rs` 한도 검사 끔 | `c2_cap` |
+| `roster.rs` 추출 거절 `TooLarge`를 `OutOfMemory`로 | `c2_cap` |
+| `roster.rs` 거절된 입력의 갱신을 `NoChange`로 | `c2_cap` |
+| `roster.rs` 이전 명단 없는 지원 목록의 `NoChange`를 뺌 | `c2_cap` |
+| `friend_fields.rs` 진단 추출의 한도를 없앰 | `c2_cap` |
 | `friend_fields.rs` 진단 키를 숫자 순서로 정렬 | `c2_friends` |
 | `friend_fields.rs` `grandValues`의 `"0"`, `"1"` 시작값 삭제 | `c2_steps` |
 | `tests/c2/friends`의 `.next.json` 한 바이트 | `c2_friends`, Kotlin `corpusMatchesTheKotlinFriendRoster` |
@@ -478,6 +511,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 | `tests/c2/old-files`의 `golden.json` 명단 키 한 바이트 | `c2_old_files` |
 
 - 처음 고른 단계 열 바이트(`friendCountBefore` `null`→`0`, 첫 `friend/top` 줄)는 그 줄에서 갱신이 늘 불리고 이전 명단이 없어 결과가 같으므로 테스트가 실패하지 않았습니다. 결과를 바꾸는 값(`changed`, `facts`)으로 다시 확인했습니다.
+- `json.rs`의 빠른 길은 처음에는 corpus가 타지 않아 가드가 통과했습니다. 템플릿을 따르는 두 번째 칸의 중복 경우를 corpus에 더한 뒤 실패를 확인했습니다.
 
 다시 만드는 명령
 

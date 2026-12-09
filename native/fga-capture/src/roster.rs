@@ -2,15 +2,16 @@ use crate::DEFAULT_READ_SIZE;
 use crate::budget::Budget;
 use crate::decode::SliceSource;
 use crate::element::{
-    array, content, field, is_blank, is_primitive, live, long, longs, object, objects_in, owned,
+    array, content, field, is_blank, is_primitive, live, long, object, objects_in, owned,
 };
 use crate::json;
+use crate::meter::{Meter, Metered, Over, arc_heap, set_heap, vec_heap};
 use crate::response::ParsedResponse;
 use crate::state::{READ_LIMIT, STATE_CAP, temp_path};
 use crate::store::{ARR, LIT, OBJ, STR, Store, key_end};
 use crate::text;
 use crate::view::Selection;
-use crate::write::{Count, Sink, items, tag, text as escaped};
+use crate::write::{Count, Sink, items, occurrences, tag, text as escaped};
 use std::collections::{HashMap, HashSet};
 use std::io::{self, Read, Write};
 use std::path::Path;
@@ -202,7 +203,7 @@ impl FriendRoster {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Group {
-    replaced: Vec<i64>,
+    replaced: HashSet<i64>,
     fresh: Vec<FriendSlot>,
 }
 
@@ -229,46 +230,95 @@ pub struct FriendTop {
 pub enum FriendInput {
     Top(FriendTop),
     Followers(Vec<FollowerInfo>),
+    Refused {
+        followers: bool,
+        failure: RosterFailure,
+    },
+}
+
+fn optional_heap(text: &Option<Str>) -> usize {
+    text.as_ref().map_or(0, vec_heap)
+}
+
+fn slot_heap(s: &FriendSlot) -> usize {
+    vec_heap(&s.skills).saturating_add(vec_heap(&s.appends))
+}
+
+fn grand_heap(g: &FriendGrandSlot) -> usize {
+    vec_heap(&g.skills).saturating_add(vec_heap(&g.appends))
+}
+
+fn sum<T>(list: &[T], each: impl Fn(&T) -> usize) -> usize {
+    list.iter().map(each).fold(0, usize::saturating_add)
+}
+
+fn slots_heap(list: &Vec<FriendSlot>) -> usize {
+    vec_heap(list).saturating_add(sum(list, slot_heap))
+}
+
+fn grands_heap(list: &Vec<FriendGrandSlot>) -> usize {
+    vec_heap(list).saturating_add(sum(list, grand_heap))
+}
+
+fn friend_heap(f: &Friend) -> usize {
+    vec_heap(&f.user_id)
+        .saturating_add(vec_heap(&f.name))
+        .saturating_add(optional_heap(&f.friend_code))
+        .saturating_add(vec_heap(&f.main_deck_ids))
+        .saturating_add(vec_heap(&f.event_deck_ids))
+        .saturating_add(slots_heap(&f.slots))
+        .saturating_add(grands_heap(&f.grand_slots))
+}
+
+fn entry_heap(e: &Arc<RosterEntry>) -> usize {
+    arc_heap::<RosterEntry>()
+        .saturating_add(vec_heap(&e.key))
+        .saturating_add(friend_heap(&e.friend))
+}
+
+fn follower_heap(i: &FollowerInfo) -> usize {
+    optional_heap(&i.user_id)
+        .saturating_add(optional_heap(&i.name))
+        .saturating_add(optional_heap(&i.friend_code))
+        .saturating_add(i.grand.as_ref().map_or(0, grands_heap))
+        .saturating_add(vec_heap(&i.main_ids))
+        .saturating_add(vec_heap(&i.event_ids))
+        .saturating_add(sum(&i.groups, |g| {
+            g.as_ref().map_or(0, |g| {
+                set_heap(&g.replaced).saturating_add(slots_heap(&g.fresh))
+            })
+        }))
 }
 
 impl FriendInput {
     pub fn held_bytes(&self) -> usize {
-        let slot = std::mem::size_of::<FriendSlot>() + 32;
-        let grand = std::mem::size_of::<FriendGrandSlot>() + 32;
-        let friend = |f: &Friend| {
-            std::mem::size_of::<RosterEntry>()
-                .saturating_add(f.user_id.len().saturating_mul(2))
-                .saturating_add(f.name.len())
-                .saturating_add(f.friend_code.as_ref().map_or(0, Vec::len))
-                .saturating_add(8 * (f.main_deck_ids.len() + f.event_deck_ids.len()))
-                .saturating_add(slot.saturating_mul(f.slots.len()))
-                .saturating_add(grand.saturating_mul(f.grand_slots.len()))
+        let held = match self {
+            FriendInput::Top(top) => top.friends.as_ref().map_or(0, |list| {
+                vec_heap(list).saturating_add(sum(list, entry_heap))
+            }),
+            FriendInput::Followers(infos) => {
+                vec_heap(infos).saturating_add(sum(infos, follower_heap))
+            }
+            FriendInput::Refused { .. } => 0,
         };
-        match self {
-            FriendInput::Top(top) => top
-                .friends
-                .iter()
-                .flatten()
-                .map(|e| friend(&e.friend))
-                .fold(0, usize::saturating_add),
-            FriendInput::Followers(infos) => infos
-                .iter()
-                .map(|i| {
-                    std::mem::size_of::<FollowerInfo>()
-                        .saturating_add(i.user_id.as_ref().map_or(0, Vec::len))
-                        .saturating_add(i.name.as_ref().map_or(0, Vec::len))
-                        .saturating_add(i.friend_code.as_ref().map_or(0, Vec::len))
-                        .saturating_add(8 * (i.main_ids.len() + i.event_ids.len()))
-                        .saturating_add(grand.saturating_mul(i.grand.as_ref().map_or(0, Vec::len)))
-                        .saturating_add(
-                            i.groups
-                                .iter()
-                                .flatten()
-                                .map(|g| slot * g.fresh.len() + 8 * g.replaced.len())
-                                .fold(0, usize::saturating_add),
-                        )
-                })
-                .fold(0, usize::saturating_add),
+        held.saturating_add(arc_heap::<FriendInput>())
+    }
+
+    pub(crate) fn extract(
+        limit: usize,
+        followers: bool,
+        read: impl FnOnce(&mut Meter) -> Metered<FriendInput>,
+    ) -> FriendInput {
+        let mut meter = Meter::new(limit);
+        match read(&mut meter) {
+            Ok(input) => input,
+            Err(over) => FriendInput::Refused {
+                followers,
+                failure: match over {
+                    Over::TooLarge => RosterFailure::TooLarge,
+                    Over::OutOfMemory => RosterFailure::OutOfMemory,
+                },
+            },
         }
     }
 }
@@ -331,7 +381,7 @@ pub fn append_slot(skill_id: i64) -> usize {
     }
 }
 
-fn slot_of(tape: &[u8], f: &[Option<usize>; 18]) -> Option<FriendSlot> {
+fn slot_of(m: &mut Meter, tape: &[u8], f: &[Option<usize>; 18]) -> Metered<Option<FriendSlot>> {
     let [
         svt,
         append,
@@ -348,11 +398,14 @@ fn slot_of(tape: &[u8], f: &[Option<usize>; 18]) -> Option<FriendSlot> {
         grand,
         ..,
     ] = *f;
-    let svt_id = long(tape, svt)?;
+    let Some(svt_id) = long(tape, svt) else {
+        return Ok(None);
+    };
     if svt_id == 0 {
-        return None;
+        return Ok(None);
     }
-    let mut appends = NO_APPENDS.to_vec();
+    let mut appends = m.exact(NO_APPENDS.len())?;
+    appends.extend_from_slice(&NO_APPENDS);
     if let Some(list) = array(tape, append) {
         for skill in objects_in(tape, list) {
             let [id, level] = gather(tape, skill, &[b"skillId", b"skillLv"]);
@@ -381,16 +434,19 @@ fn slot_of(tape: &[u8], f: &[Option<usize>; 18]) -> Option<FriendSlot> {
         },
         None => [None; 3],
     };
-    Some(FriendSlot {
+    let mut skills = m.exact(3)?;
+    skills.extend(
+        [s1, s2, s3]
+            .iter()
+            .map(|s| int(long(tape, *s)).unwrap_or(0)),
+    );
+    Ok(Some(FriendSlot {
         deck_id: long(tape, deck).unwrap_or(0),
         class_id: int(long(tape, class)).unwrap_or(0),
         svt_id,
         lv: int(long(tape, lv)).unwrap_or(0),
         np: int(long(tape, np)).unwrap_or(0),
-        skills: [s1, s2, s3]
-            .iter()
-            .map(|s| int(long(tape, *s)).unwrap_or(0))
-            .collect(),
+        skills,
         appends,
         ce_id: ce_id.unwrap_or(0),
         ce_limit_count: int(ce_limit).unwrap_or(0),
@@ -400,16 +456,18 @@ fn slot_of(tape: &[u8], f: &[Option<usize>; 18]) -> Option<FriendSlot> {
         ce2_lv: int(ce2_lv),
         updated_at: long(tape, updated).unwrap_or(0),
         grand: long(tape, grand).unwrap_or(0) > 0,
-    })
+    }))
 }
 
-fn slot(tape: &[u8], row: usize) -> Option<FriendSlot> {
-    slot_of(tape, &gather_by(tape, row, slot_field))
+fn slot(m: &mut Meter, tape: &[u8], row: usize) -> Metered<Option<FriendSlot>> {
+    slot_of(m, tape, &gather_by(tape, row, slot_field))
 }
 
-fn grand_slot(tape: &[u8], row: usize) -> Option<FriendGrandSlot> {
+fn grand_slot(m: &mut Meter, tape: &[u8], row: usize) -> Metered<Option<FriendGrandSlot>> {
     let f: [Option<usize>; 18] = gather_by(tape, row, slot_field);
-    let support = slot_of(tape, &f)?;
+    let Some(support) = slot_of(m, tape, &f)? else {
+        return Ok(None);
+    };
     let [_, _, ce1, ce2, .., seat, ce3, script, _, _] = f;
     let ce = |at: Option<usize>| {
         let value = object(tape, at);
@@ -426,8 +484,11 @@ fn grand_slot(tape: &[u8], row: usize) -> Option<FriendGrandSlot> {
     let changed = object(tape, script)
         .and_then(|s| long(tape, field(tape, s, b"equipTarget2SkillChange")))
         == Some(1);
-    Some(FriendGrandSlot {
-        seat: int(long(tape, seat))?,
+    let Some(seat) = int(long(tape, seat)) else {
+        return Ok(None);
+    };
+    Ok(Some(FriendGrandSlot {
+        seat,
         svt_id: support.svt_id,
         lv: support.lv,
         np: support.np,
@@ -441,21 +502,42 @@ fn grand_slot(tape: &[u8], row: usize) -> Option<FriendGrandSlot> {
             (Some(_), true) => BondEffect::NpCharge,
             (Some(_), false) => BondEffect::Base,
         },
-    })
+    }))
 }
 
-pub(crate) fn slot_objects(tape: &[u8], at: Option<usize>) -> Vec<usize> {
+pub(crate) fn slot_objects(m: &mut Meter, tape: &[u8], at: Option<usize>) -> Metered<Vec<usize>> {
+    let mut out = Vec::new();
     let Some(at) = at else {
-        return Vec::new();
+        return Ok(out);
     };
     match tag(tape, at) {
-        ARR => objects_in(tape, at).collect(),
-        OBJ => live(tape, at)
-            .map(|e| e.value)
-            .filter(|&v| tag(tape, v) == OBJ)
-            .collect(),
-        _ => Vec::new(),
+        ARR => {
+            for item in objects_in(tape, at) {
+                m.push(&mut out, item)?;
+            }
+        }
+        OBJ => {
+            for value in live(tape, at).map(|e| e.value) {
+                if tag(tape, value) == OBJ {
+                    m.push(&mut out, value)?;
+                }
+            }
+        }
+        _ => {}
     }
+    Ok(out)
+}
+
+fn metered_longs(m: &mut Meter, tape: &[u8], at: Option<usize>) -> Metered<Vec<i64>> {
+    let mut out = Vec::new();
+    if let Some(list) = array(tape, at) {
+        for item in items(tape, list) {
+            if let Some(value) = long(tape, Some(item)) {
+                m.push(&mut out, value)?;
+            }
+        }
+    }
+    Ok(out)
 }
 
 fn string(tape: &[u8], at: Option<usize>) -> Option<&[u8]> {
@@ -470,18 +552,17 @@ fn distinct_slots(slots: Vec<FriendSlot>) -> Vec<FriendSlot> {
         .collect()
 }
 
-fn distinct_seats(slots: Vec<FriendGrandSlot>) -> Vec<FriendGrandSlot> {
+fn grand_slots(m: &mut Meter, tape: &[u8], at: Option<usize>) -> Metered<Vec<FriendGrandSlot>> {
     let mut seen: HashSet<i32> = HashSet::new();
-    slots.into_iter().filter(|s| seen.insert(s.seat)).collect()
-}
-
-fn grand_slots(tape: &[u8], at: Option<usize>) -> Vec<FriendGrandSlot> {
-    distinct_seats(
-        slot_objects(tape, at)
-            .into_iter()
-            .filter_map(|r| grand_slot(tape, r))
-            .collect(),
-    )
+    let mut out = Vec::new();
+    for row in slot_objects(m, tape, at)? {
+        if let Some(g) = grand_slot(m, tape, row)?
+            && m.set_insert(&mut seen, g.seat)?
+        {
+            m.push(&mut out, g)?;
+        }
+    }
+    Ok(out)
 }
 
 const ROW_FIELDS: [&[u8]; 9] = [
@@ -496,7 +577,7 @@ const ROW_FIELDS: [&[u8]; 9] = [
     b"userSvtGrandHash",
 ];
 
-fn top_friend(tape: &[u8], id: &[u8], f: &[Option<usize>; 9]) -> Friend {
+fn top_friend(m: &mut Meter, tape: &[u8], id: &[u8], f: &[Option<usize>; 9]) -> Metered<Friend> {
     let [
         _,
         name,
@@ -508,38 +589,55 @@ fn top_friend(tape: &[u8], id: &[u8], f: &[Option<usize>; 9]) -> Friend {
         event_leaders,
         grand,
     ] = *f;
-    let mut all = slot_objects(tape, leaders);
-    all.extend(slot_objects(tape, event_leaders));
-    Friend {
-        user_id: owned(id),
-        name: string(tape, name).map(owned).unwrap_or_default(),
+    let mut all = slot_objects(m, tape, leaders)?;
+    for s in slot_objects(m, tape, event_leaders)? {
+        m.push(&mut all, s)?;
+    }
+    let mut seen: HashSet<(i64, i32)> = HashSet::new();
+    let mut slots = Vec::new();
+    for &s in &all {
+        if let Some(slot) = slot(m, tape, s)?
+            && m.set_insert(&mut seen, (slot.deck_id, slot.class_id))?
+        {
+            m.push(&mut slots, slot)?;
+        }
+    }
+    Ok(Friend {
+        user_id: m.copy(id)?,
+        name: match string(tape, name) {
+            Some(text) => m.copy(text)?,
+            None => Vec::new(),
+        },
         lv: int(long(tape, lv)).unwrap_or(0),
-        friend_code: string(tape, code).filter(|c| !is_blank(c)).map(owned),
-        main_deck_ids: longs(tape, main),
-        event_deck_ids: longs(tape, event),
+        friend_code: match string(tape, code).filter(|c| !is_blank(c)) {
+            Some(text) => Some(m.copy(text)?),
+            None => None,
+        },
+        main_deck_ids: metered_longs(m, tape, main)?,
+        event_deck_ids: metered_longs(m, tape, event)?,
         last_login: all
             .iter()
             .map(|&s| long(tape, field(tape, s, b"updatedAt")).unwrap_or(0))
             .max()
             .map_or(0, |m| m.max(0)),
-        slots: distinct_slots(all.iter().filter_map(|&s| slot(tape, s)).collect()),
-        grand_slots: grand_slots(tape, grand),
-    }
+        slots,
+        grand_slots: grand_slots(m, tape, grand)?,
+    })
 }
 
-pub(crate) fn friend_top(tape: &[u8], cache: Option<usize>) -> FriendTop {
+pub(crate) fn friend_top(m: &mut Meter, tape: &[u8], cache: Option<usize>) -> Metered<FriendTop> {
     let none = |server_time| FriendTop {
         server_time,
         friends: None,
     };
     let Some(cache) = cache else {
-        return none(None);
+        return Ok(none(None));
     };
     let server_time = long(tape, field(tape, cache, b"serverTime"));
     let Some(rows) = object(tape, field(tape, cache, b"updated"))
         .and_then(|u| array(tape, field(tape, u, b"otherUserGame")))
     else {
-        return none(server_time);
+        return Ok(none(server_time));
     };
     let mut requests: HashSet<Str> = HashSet::new();
     if let Some(list) = object(tape, field(tape, cache, b"replaced"))
@@ -550,7 +648,8 @@ pub(crate) fn friend_top(tape: &[u8], cache: Option<usize>) -> FriendTop {
             if matches!(long(tape, status), Some(1 | 2)) {
                 for side in [user, friend] {
                     if let Some(id) = string(tape, side) {
-                        requests.insert(owned(id));
+                        let id = m.copy(id)?;
+                        m.set_insert(&mut requests, id)?;
                     }
                 }
             }
@@ -570,56 +669,76 @@ pub(crate) fn friend_top(tape: &[u8], cache: Option<usize>) -> FriendTop {
             continue;
         };
         identified = true;
-        let id = owned(id);
+        let id = m.copy(id)?;
         if requests.contains(&id) {
             continue;
         }
-        let entry = Arc::new(RosterEntry::new(id.clone(), top_friend(tape, &id, &f)));
-        match index.get(&id).copied() {
+        let friend = top_friend(m, tape, &id, &f)?;
+        let entry = m.arc(RosterEntry::new(id, friend))?;
+        match index.get(entry.key.as_slice()).copied() {
             Some(i) => {
                 if let Some(slot) = friends.get_mut(i) {
                     *slot = entry;
                 }
             }
             None => {
-                index.insert(id, friends.len());
-                friends.push(entry);
+                m.map_room(&mut index)?;
+                let key = m.copy(&entry.key)?;
+                index.insert(key, friends.len());
+                m.push(&mut friends, entry)?;
             }
         }
     }
     if any && !identified {
-        return none(server_time);
+        return Ok(none(server_time));
     }
-    FriendTop {
+    Ok(FriendTop {
         server_time,
         friends: Some(friends),
-    }
-}
-
-fn group(tape: &[u8], objects: &[usize], listed: &[i64]) -> Option<Group> {
-    if objects.is_empty() {
-        return None;
-    }
-    let mut replaced: Vec<i64> = listed.to_vec();
-    replaced.extend(
-        objects
-            .iter()
-            .filter_map(|&o| long(tape, field(tape, o, b"supportDeckId"))),
-    );
-    Some(Group {
-        replaced,
-        fresh: objects.iter().filter_map(|&o| slot(tape, o)).collect(),
     })
 }
 
-pub(crate) fn followers(tape: &[u8], cache: Option<usize>) -> Vec<FollowerInfo> {
+fn group(m: &mut Meter, tape: &[u8], objects: &[usize], listed: &[i64]) -> Metered<Option<Group>> {
+    if objects.is_empty() {
+        return Ok(None);
+    }
+    let mut replaced: HashSet<i64> = HashSet::new();
+    for &id in listed {
+        m.set_insert(&mut replaced, id)?;
+    }
+    for &o in objects {
+        if let Some(id) = long(tape, field(tape, o, b"supportDeckId")) {
+            m.set_insert(&mut replaced, id)?;
+        }
+    }
+    let mut fresh = Vec::new();
+    for &o in objects {
+        if let Some(slot) = slot(m, tape, o)? {
+            m.push(&mut fresh, slot)?;
+        }
+    }
+    Ok(Some(Group { replaced, fresh }))
+}
+
+fn optional_copy(m: &mut Meter, text: Option<&[u8]>) -> Metered<Option<Str>> {
+    match text {
+        Some(text) => Ok(Some(m.copy(text)?)),
+        None => Ok(None),
+    }
+}
+
+pub(crate) fn followers(
+    m: &mut Meter,
+    tape: &[u8],
+    cache: Option<usize>,
+) -> Metered<Vec<FollowerInfo>> {
+    let mut out = Vec::new();
     let Some(list) = cache
         .and_then(|c| object(tape, field(tape, c, b"updated")))
         .and_then(|u| array(tape, field(tape, u, b"userFollower")))
     else {
-        return Vec::new();
+        return Ok(out);
     };
-    let mut out = Vec::new();
     for follower in objects_in(tape, list) {
         let Some(infos) = array(tape, field(tape, follower, b"followerInfo")) else {
             continue;
@@ -640,33 +759,37 @@ pub(crate) fn followers(tape: &[u8], cache: Option<usize>) -> Vec<FollowerInfo> 
                 event_leaders,
                 grand,
             ] = f;
-            let main_objects = slot_objects(tape, leaders);
-            let event_objects = slot_objects(tape, event_leaders);
-            let main_ids = longs(tape, main);
-            let event_ids = longs(tape, event);
+            let main_objects = slot_objects(m, tape, leaders)?;
+            let event_objects = slot_objects(m, tape, event_leaders)?;
+            let main_ids = metered_longs(m, tape, main)?;
+            let event_ids = metered_longs(m, tape, event)?;
             let last_login = main_objects
                 .iter()
                 .chain(event_objects.iter())
                 .map(|&s| long(tape, field(tape, s, b"updatedAt")).unwrap_or(0))
                 .max()
                 .unwrap_or(0);
-            out.push(FollowerInfo {
-                user_id: string(tape, user).map(owned),
-                name: string(tape, name).map(owned),
+            let info = FollowerInfo {
+                user_id: optional_copy(m, string(tape, user))?,
+                name: optional_copy(m, string(tape, name))?,
                 lv: long(tape, lv),
-                friend_code: string(tape, code).filter(|c| !is_blank(c)).map(owned),
-                grand: grand.map(|g| grand_slots(tape, Some(g))),
+                friend_code: optional_copy(m, string(tape, code).filter(|c| !is_blank(c)))?,
+                grand: match grand {
+                    Some(g) => Some(grand_slots(m, tape, Some(g))?),
+                    None => None,
+                },
                 groups: [
-                    group(tape, &main_objects, &main_ids),
-                    group(tape, &event_objects, &event_ids),
+                    group(m, tape, &main_objects, &main_ids)?,
+                    group(m, tape, &event_objects, &event_ids)?,
                 ],
                 main_ids,
                 event_ids,
                 last_login,
-            });
+            };
+            m.push(&mut out, info)?;
         }
     }
-    out
+    Ok(out)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -711,6 +834,12 @@ pub fn update(
                 return RosterUpdate::NoChange;
             }
             next
+        }
+        Some(FriendInput::Refused { followers, failure }) => {
+            if *followers && previous.is_none() {
+                return RosterUpdate::NoChange;
+            }
+            return RosterUpdate::Failure(*failure);
         }
         Some(FriendInput::Followers(infos)) => {
             let Some(previous) = previous else {
@@ -1213,7 +1342,7 @@ fn d_object(tape: &[u8], at: usize) -> Decoded<usize> {
 
 fn d_ce(tape: &[u8], at: usize) -> Decoded<FriendCe> {
     let mut ce = FriendCe::default();
-    for e in live(tape, d_object(tape, at)?) {
+    for e in occurrences(tape, d_object(tape, at)?) {
         match e.key {
             b"id" => ce.id = d_long(tape, e.value)?,
             b"limitCount" => ce.limit_count = d_int(tape, e.value)?,
@@ -1252,7 +1381,7 @@ fn d_slot(tape: &[u8], at: usize) -> Decoded<FriendSlot> {
         updated_at: 0,
         grand: false,
     };
-    for e in live(tape, d_object(tape, at)?) {
+    for e in occurrences(tape, d_object(tape, at)?) {
         let v = e.value;
         match e.key {
             b"deckId" => deck = Some(d_long(tape, v)?),
@@ -1293,7 +1422,7 @@ fn d_grand(tape: &[u8], at: usize) -> Decoded<FriendGrandSlot> {
         bond_ce_id: None,
         bond_effect: BondEffect::None,
     };
-    for e in live(tape, d_object(tape, at)?) {
+    for e in occurrences(tape, d_object(tape, at)?) {
         let v = e.value;
         match e.key {
             b"seat" => seat = Some(d_int(tape, v)?),
@@ -1317,7 +1446,7 @@ fn d_grand(tape: &[u8], at: usize) -> Decoded<FriendGrandSlot> {
 fn d_friend(tape: &[u8], at: usize) -> Decoded<Friend> {
     let mut user = None;
     let mut f = Friend::new(Vec::new());
-    for e in live(tape, d_object(tape, at)?) {
+    for e in occurrences(tape, d_object(tape, at)?) {
         let v = e.value;
         match e.key {
             b"userId" => user = Some(d_string(tape, v)?),
@@ -1338,16 +1467,22 @@ fn d_friend(tape: &[u8], at: usize) -> Decoded<Friend> {
 
 fn decode_roster(tape: &[u8]) -> Decoded<FriendRoster> {
     let mut roster = FriendRoster::default();
-    for e in live(tape, d_object(tape, 0)?) {
+    for e in occurrences(tape, d_object(tape, 0)?) {
         match e.key {
             b"updatedAt" => roster.updated_at = d_long(tape, e.value)?,
             b"friends" => {
-                let mut friends = Vec::new();
-                for f in live(tape, d_object(tape, e.value)?) {
-                    friends.push(Arc::new(RosterEntry::new(
-                        owned(f.key),
-                        d_friend(tape, f.value)?,
-                    )));
+                let mut friends: Vec<Arc<RosterEntry>> = Vec::new();
+                let mut index: HashMap<Str, usize> = HashMap::new();
+                for f in occurrences(tape, d_object(tape, e.value)?) {
+                    let key = owned(f.key);
+                    let entry = Arc::new(RosterEntry::new(key.clone(), d_friend(tape, f.value)?));
+                    match index.get(&key).copied().and_then(|i| friends.get_mut(i)) {
+                        Some(slot) => *slot = entry,
+                        None => {
+                            index.insert(key, friends.len());
+                            friends.push(entry);
+                        }
+                    }
                 }
                 roster.friends = friends;
             }

@@ -195,7 +195,7 @@ mod checks {
         for d in &tally.differences {
             println!("difference: {d}");
         }
-        assert_eq!(tally.cases, 109);
+        assert_eq!(tally.cases, 110);
         assert!(tally.changed > 0 && tally.unchanged > 0 && tally.diagnostics > 0);
         assert_eq!(tally.differences, Vec::<String>::new());
     }
@@ -238,7 +238,7 @@ mod checks {
         for d in &differences {
             println!("difference: {d}");
         }
-        assert_eq!(names.len(), 42);
+        assert_eq!(names.len(), 60);
         assert_eq!(differences, Vec::<String>::new());
     }
 
@@ -248,6 +248,7 @@ mod checks {
         let mut differences = Vec::new();
         let names = names(&dir, ".golden.json");
         let mut compared = 0usize;
+        let mut skipped: Vec<&str> = Vec::new();
         for name in &names {
             let golden = c2::read_json(&dir.join(format!("{name}.golden.json")));
             let meta = c2::read_json(&dir.join(format!("{name}.meta.json")));
@@ -262,6 +263,7 @@ mod checks {
                     }
                 }
                 Err(e) => {
+                    skipped.push(name);
                     if !golden["facts"].is_null() {
                         differences.push(format!("{name}: refused {e:?}"));
                     }
@@ -277,6 +279,16 @@ mod checks {
             println!("difference: {d}");
         }
         assert_eq!(names.len(), 168);
+        assert_eq!(compared, 164);
+        assert_eq!(
+            skipped,
+            [
+                "ordinary-body-not-an-object-is-refused",
+                "q7-login-nid-array-before-success-row-throws",
+                "q7-login-nid-object-before-success-row-throws",
+                "q7-login-rescode-object-on-login-row-throws",
+            ]
+        );
         assert_eq!(differences, Vec::<String>::new());
     }
 }
