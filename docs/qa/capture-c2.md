@@ -536,3 +536,165 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 - corpus: `FGA_C2_CORPUS_WRITE=1`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2FriendCorpusTest.writeCorpus'`.
 - 단계 열: C2-1과 같습니다(`FGA_C2_STEPS_WRITE=1`, 녹화는 `FGA_CAPTURE_SAMPLES`, `FGA_C2_STEPS_OUT`, `FGA_C2_STEPS_DIR`).
 - PC 속도: `FGA_C2_SPEED_OUT=build/c2-friend-speed`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2FriendSpeedTest' --rerun`, 그다음 `FGA_C2_SPEED_DIR=build/c2-friend-speed`로 `cargo test -p fga-capture --release --test c2_speed rust_friend_times -- --ignored --nocapture`. 결과는 [capture-c2-speed.md](capture-c2-speed.md) "PC (C2-2)".
+
+# 캡처 C2-3: 주회 세션과 전투 결과 (Rust, 설계 0027)
+
+- 설계: [0027](../design/0027-capture-rust.md) C2.2 경계 D, C2.8, C2.10 "C2-3", 추적 이슈 #952.
+- `native/fga-capture`에 `CaptureRunSession`(`start`, `setRunning`, `collect`, `finish`, `stopCollection`, `discard`, `collectingFor`, `battle/setup` 퀘스트 id), `BattleGains.parse`, `RunGains`의 `start`, `add`, `finish`, `CapturedBattle.parse`를 옮겼습니다. 전투 기록에 쓰는 바이트(`withRunCount`, `summarized`, 전투 상세 목록)도 만듭니다. JNI와 Kotlin 어댑터(C2-5), 게임 밖 기간(C2-4)은 시작하지 않았습니다.
+- 경계 D: 경로와 서버는 Kotlin이 `CaptureNames.path(target)`, `CaptureNames.server(target)`로 계산해 넘깁니다. 라우팅된 계정 id(`response.id`)도 Kotlin이 넘깁니다. 상태는 C2-1의 `Arc<AccountState>`를 그대로 함께 씁니다(복사하지 않음). 시간은 호출하는 쪽이 주고 Rust는 시계를 읽지 않습니다.
+- 운영 Kotlin은 바꾸지 않았습니다. Kotlin 쪽 변경은 테스트 전용입니다(전투 corpus 생성기, 하니스의 주회 기록 고리, 단계 내보내기 형식 3, PC 속도 테스트, `app/build.gradle.kts`의 corpus 입력 `fga.captureC2Battles`).
+- 로컬 녹화(`build/captures/`)와 녹화 열(`build/c2-steps/`)은 커밋하지 않았습니다. 이 절에는 개수만 적습니다.
+
+## 1. 모듈 배치
+
+| 파일 | 하는 일 |
+|---|---|
+| `src/battle.rs` | 해석 때 테이프에서 뽑는 전투 입력 `BattleInput`(합친 드롭과 QP, `CapturedBattle`용 드롭 맵, `oldUserGame`의 `exp`, `oldUserSvtCollection` 행, `oldUserSvt`의 `(id, svtId)`, 덱 행)과 `BattleRead::Result \| Refused(Over)`. `response[0].success`가 객체일 때만 만듭니다. 할당은 모두 `Meter`를 거칩니다. 첫 위치와 마지막 값을 지키는 순서 맵 `Ordered`도 여기 있습니다. |
+| `src/gains.rs` | `BattleGains`, `RunGains`, `battle_gains`, 덱의 서번트 찾기(`Deck`), 보유 수(`userItem`), 실패 `BattleFailure`, Kotlin과 같은 JSON 바이트 쓰기(`bounded`: 세고, 한도와 견주고, `try_reserve_exact`). |
+| `src/captured.rs` | `CapturedBattle`, `CapturedBond`, `captured_battle`. 슬롯은 최대 5개라 크기가 입력에 따라 커지는 할당은 덱 행 참조 목록과 `Deck`뿐입니다. |
+| `src/run.rs` | `RunSession`(Kotlin `CaptureRunSession`과 같은 상태와 전이), `Responded`, `setup_quest`. |
+| `src/rows.rs` | 정규 표 텍스트와 테이프에서 행, 필드, `longOrNull`, `booleanOrNull`을 읽는 도구. |
+| `src/response.rs` | `ParsedResponse.battle: Option<Arc<BattleRead>>`. `battle/result` 경로에서만 채웁니다. `held_bytes`에 들어갑니다. |
+| `src/meter.rs` | `map_heap`(해시 맵의 힙 어림)을 더했습니다. |
+
+값은 해석 결과에서 읽습니다. 갱신 표(`cache.updated`의 `userGame`, `tblUserGame`, `userSvtCollection`, `userQuest`, `battle`, `userBattle`)는 `sections.updated`의 정규 텍스트에서, `success` 아래 값은 해석 때 뽑아 둔 `BattleInput`에서, 이전 상태는 `AccountState`의 표 텍스트에서 읽습니다. Kotlin이 보는 view(`CaptureView`)와 Rust 해석의 선택 범위는 같습니다.
+
+## 2. C2-5가 부를 API
+
+| Rust | 돌려주는 것 | 대신하는 Kotlin |
+|---|---|---|
+| `run::RunSession::new()` | 빈 세션(전투 목록 상한 `RUN_LIMIT`) | `CaptureRunSession()`(시계 인자는 없어지고 `collect`가 `now`를 받음) |
+| `.start(vpn_running, state, current_id, server)` | `Result<(), BattleFailure>` | `start(vpnRunning, state, currentId, server)`(`CaptureTracker.kt:276-280`) |
+| `.set_running(value, state)` | `Result<(), BattleFailure>` | `setRunning(value, state)` |
+| `.respond(path, server, &parsed, previous, next, routed_id, now)` | `Responded { delivered: Option<Option<CapturedBattle>>, failure: Option<BattleFailure> }` | `runSession.collect(...)`와 전달 조건, `battleInbox.add(CapturedBattle.parse(...))`(`CaptureTracker.kt:259-263`). `delivered`가 `Some`이면 그 값(없음 포함)을 받은편지함에 넣습니다. |
+| `.collect(path, server, &parsed, previous, next, routed_id, now)` | `Result<(), BattleFailure>` | `collect(target, body, previous, next, routedId)`(전달 없이) |
+| `.delivers(path, server, routed_id)` | `bool` | `path == "battle/result" && collectingFor(id) && (expectedServer == null \|\| server == expectedServer)` |
+| `.finish(state)` | `Result<Option<RunGains>, BattleFailure>` | `finish(state)`(`CaptureTracker.kt:285-299`) |
+| `.stop_collection(state)`, `.discard()` | 없음 | `stopCollection`, `discard` |
+| `.collecting_for(id)`, `.expected_server()`, `.account_id()` | `bool`, `Option<&str>` | 같은 이름의 속성 |
+| `gains::battle_gains(&parsed, previous, now)` | `Result<Option<BattleGains>, BattleFailure>` | `BattleGains.parse(body, previous, now)` |
+| `captured::captured_battle(&parsed, previous)` | `Result<Option<CapturedBattle>, BattleFailure>` | `CapturedBattle.parse(body, previous)` |
+| `gains::RunGains::start(state)`, `.add(battle)`, `.finish(end)` | `Result<RunGains>`, `Result<()>`, `Result<RunGains>` | `RunGains.start`, `add`, `finish` |
+| `.with_run_count(times_ran)`, `.summarized()` | `Result<RunGains>` | `withRunCount`, `summarized` |
+| `RunGains::to_kotlin_json()`, `.detail_json()`, `BattleGains::to_kotlin_json()` | `Result<Vec<u8>>` | `BattleLogStorage`의 `Json { ignoreUnknownKeys = true }` 인코딩(기본값 빠뜨림, `Map<Long, …>` 키는 문자열, `Set`은 배열, `fruitUsed`의 없음은 `null`). 상세 파일은 `writeDetail`의 목록, 색인은 `BattleLogEntry`의 `gains` 부분 |
+
+실패와 C2-5의 연결
+
+- `BattleFailure::OutOfMemory` → `CaptureDropReason.OutOfMemory`, `TooLarge` → `TooLarge`, `Malformed` → `HandlerFailure`(`guardedCapture`, `CaptureTracker.kt:356-364`).
+- `respond`는 병합이 끝난 뒤 부릅니다. 실패해도 상태는 이미 반영돼 있고, C2-5는 처리 실패로 기록하면 됩니다. Kotlin에서 `collect`가 던질 때처럼 세션의 끝 상태는 움직이지 않습니다(`account_id`는 Kotlin처럼 먼저 정해짐).
+- 전달은 수집 실패와 따로 판단합니다. Kotlin이 전달하는 전투 결과는 Rust 쪽 상한(아래 6절의 run 상한)에 걸려도 전달됩니다(완료 기준 3). 테스트 `a_run_over_its_cap_refuses_the_battle_but_still_delivers_it_and_keeps_the_run`.
+- `finish`가 실패하면 세션은 Kotlin처럼 버리지 않고 남습니다(`CaptureRunSession.kt:59-63`에서 던지면 `discard()`에 닿지 않음). C2-5는 이것을 `captureSafely("recordBattleExit")` 안의 예외로 바꿔 그 전투 기록 항목을 버립니다(`ScriptManager.kt:164-173`).
+
+## 3. corpus 형식과 수
+
+- 생성기: `app/src/test/java/io/github/fate_grand_automata/capture/CaptureC2BattleCorpusTest.kt`. `FGA_C2_CORPUS_WRITE=1`이면 `native/fga-capture/tests/c2/battles/`를 다시 쓰고, 확인 테스트 `corpusMatchesTheKotlinBattleResults`가 늘 다시 만들어 커밋된 파일과 바이트로 견줍니다. `caseNamesAreUniqueAndEveryKindHappens`는 이름이 겹치지 않는지, 결과 종류가 모두 나오는지, 특이 동작 9~15(13 제외)가 다 들었는지 봅니다. `app/build.gradle.kts`가 폴더를 테스트 입력(`fga.captureC2Battles`)으로 잡습니다. `.gitattributes`는 `* -text`. 값은 모두 합성입니다.
+- `cases/<이름>.*`(134건): `meta.json`(`target`, `path`, `server`, `now`, `covers`), `body`, `prev.json`(50건, Kotlin `AccountState.writeTo` 바이트), `next.json`(50건, Kotlin `applyParsed` 결과), `golden.json`.
+  - `golden.json`: `{"parse":"ok","merge":…,"battleGains":문자열 또는 null,"capturedBattle":…,"runGains":문자열 또는 null,"covers":[…]}`. `battleGains`와 `runGains`는 전투 기록과 같은 `Json { ignoreUnknownKeys = true }`로 인코딩한 문자열입니다. `runGains`는 `RunGains.start(prev).add(gains).finish(next)`. `capturedBattle`은 모든 필드를 적는 명시 형식(`drops`: 문자열 키 맵 또는 `null`, `bond`: `slot`, `svtId`, `oldRank`, `newRank`, `cap`, `gained`, `initPos` 행 목록 또는 `null`)입니다. Rust는 같은 텍스트를 만들어 파일 전체를 바이트로 견줍니다.
+  - 나뉨: 전투 123, 결과 없음 11(`response`가 없음, 객체, 빈 배열, 문자열, 첫 행이 객체 아님, `success`가 `null`이나 배열, 둘째 행에만 `success`, 같은 키가 다시 나와 `success: null`, `battle/setup` 경로 2건). 병합 바뀜 26, 바뀜 없음 24, 상태 없음 84. 드롭 맵 15, 드롭 없음 108. 인연 행 58, 인연 없음 65.
+  - 다룬 것: 아래 Kotlin 테스트에서 전투 결과와 주회 세션에 닿는 모든 경우(요약과 게임 밖 변화 쪽 단언은 C2-1, C2-4의 몫)(`BattleGainsTest`, `CapturedBattleTest`, `RunGainsTest`, `CaptureRunSessionTest`, `CaptureC2QuirksAppTest`의 시계와 퀘스트 둘, `CaptureC2QuirksTest` 152-282줄), 특이 동작 9~15(13 AP 회복은 요약 쪽이라 이 길에 없음), 이상한 결과 행(객체 아님, 따옴표 숫자, `1e1`, `+5`, 넘침, 음수, Long보다 큰 수, 소수), 인연 한계 돌파 경계(1000, 1001, `Int.MAX - 10`, `Int.MAX - 9`, 음수, 따옴표), 합이 넘치는 드롭, 한 run의 여러 전투(설정 있고 없음), 퀘스트 id를 없음으로 되돌리는 설정, `battle/result`의 `userFollower`, 중복 키, `cache`나 `updated`가 객체가 아님.
+  - 범위 밖: `BattleGainsTest.oldJsonWithoutNewFieldsDecodes`, `displayDropsZeroRowsAndMarksMax`, `RunGainsTest.oldJsonWithoutItemsUsedDecodes`(저장 파일 읽기와 화면 표시), `CapturedBattleTest`의 `CaptureBondStop`(자동화 판단, Kotlin에 남음).
+- `runs/<이름>.json`(41건): `states`(이름 → 상태 바이트), `bodies`(이름 → 본문), `ids`, `calls`(`start`, `setRunning`, `collect`(`target`, `path`, `server`, `body`, `previous`, `next`, `routedId`, `now`), `finish`(`state`, `timesRan`), `stopCollection`, `discard`), `covers`. `runs/<이름>.golden.json`: 호출마다 `collecting`(id마다 `collectingFor`), `expectedServer`, `accountId`, 전달이 있으면 `delivered.battle`, `finish`면 `finish`(끝낸 run), `stored`(`withRunCount(timesRan).summarized()`), `detail`(전투 상세 목록 바이트).
+  - 호출 182개: `start` 44, `collect` 71, `finish` 47(없음 6), `setRunning` 12, `stopCollection` 6, `discard` 2. 전달 26.
+- 합계 585개 파일(`.gitattributes` 포함), 483,820 바이트.
+
+## 4. 같음 확인
+
+| 대상 | 테스트 | 결과 |
+|---|---|---|
+| 전투 corpus | `tests/c2_battles.rs` `every_battle_case_gives_the_kotlin_values` | 134건(전투 123, 결과 없음 11, `CapturedBattle` 123). 병합 결과와 다음 상태 바이트, `BattleGains` 바이트, `CapturedBattle`, `RunGains` 바이트. 다름 0 |
+| 주회 세션 열 | `tests/c2_battles.rs` `every_run_sequence_gives_the_kotlin_values` | 41열, 호출 182개. 호출마다 돌려준 값 모두. 다름 0 |
+| 합성 단계 열(형식 3) | `tests/c2_steps.rs` | 15열, 응답 줄 93, 병합 92단계(바뀜 81, 초기화 1), 명단 줄 11, 작업 줄 69(주회 호출 75: `newSession` 18, `setRunning` 35, `discard` 8, `start` 6, `stopCollection` 4, `finish` 4), 주회 수집 92, 전달 8, `finish` 4. 다름 0 |
+| 녹화 단계 열(로컬, 커밋 안 함) | `tests/c2_steps.rs`, `FGA_C2_STEPS_DIR` | 7열(KR, JP), 응답 줄 99, 병합 96단계(바뀜 91), 명단 줄 23, 작업 줄 35(주회 호출 35: `newSession` 7, `setRunning` 14, `start` 7, `finish` 7), 주회 수집 96, 전달 8, `finish` 7(모두 결과 있음, 전투 8: KR 4, JP 4). 다름 0 |
+| PC 속도 측정의 값 | `tests/c2_speed.rs` `rust_battle_times_on_the_pc` | 26,500행 상태 위 `probe`, `bond` 본문의 `BattleGains`, `CapturedBattle`, 10전투 `finish`, 저장 요약, 상세 목록이 Kotlin 바이트와 같음 |
+
+## 5. 단계 열 내보내기(형식 3)
+
+- `CaptureReplayHarness`에 `onRun` 기록 고리를 더했습니다(테스트 전용). 세션 호출마다 호출 이름, 넘긴 상태, 인자, 호출 뒤 `accountId`와 `expectedServer`, `finish`의 결과, 응답의 전달 여부와 `CapturedBattle`을 받습니다. 하니스의 동작과 기존 출력은 그대로입니다(`CaptureReplayGoldenTest` 통과).
+- 줄 형식: 첫 줄 `{"format":3,…}`.
+  - 응답 줄에 `run`이 붙습니다: `server`, `routedId`, `delivered`, `battle`(명시 형식 텍스트), `accountId`, `expectedServer`. 수집에 넘기는 이전, 다음 상태는 그 줄의 병합 이전 상태와 병합 결과입니다(`CaptureAccounts.kt:339`의 `previous`와 같음).
+  - 세션을 부른 작업(`appStart`, `captureOn`, `captureOff`, `scriptStart`, `startRunSession`, `scriptEnd`, `finishRun`, `discardRun`)마다 작업 줄 `{"n","step","t","op","run":[호출…]}`이 생깁니다. 호출: `call`(`newSession`, `discard`, `start`, `setRunning`, `stopCollection`, `finish`), 인자, `state`(`null`, `{"chain": id}`, `{"reset": 텍스트}`), `finish`면 `timesRan`, `finish`, `stored`, `detail`, 그리고 호출 뒤 `accountId`, `expectedServer`.
+- 녹화 열 내보내기는 `captureOff` 뒤에 `finishRun`(`timesRan` = 녹화의 `battle/result` 수)을 더했습니다.
+- Rust는 열마다 `RunSession` 하나를 이어 가며 같은 호출을 하고 값을 견줍니다.
+- 고정한 수: 15열, 응답 줄 93, 병합 92단계, 명단 줄 11(이전과 같음), 작업 줄 69, 주회 호출 75(`finish` 4), 주회 수집 92, 전달 8, `finish` 4.
+
+## 6. 상한과 계량
+
+해석 때 추출(C-8, C2.8)
+
+- `BattleInput`은 해석 때 `Meter`로 뽑습니다. 할당 전에 세고, 한도 `EXTRACT_LIMIT`(64 MiB, C2-2와 같음)와 견주고, `try_reserve`로 할당합니다. 넘거나 할당이 실패하면 전투 입력만 `BattleRead::Refused(TooLarge | OutOfMemory)`가 되고, 상태 구역, `response_text`, 사실, 명단 입력, 병합 결과는 그대로입니다(한도 없는 해석과 견주는 테스트).
+- 실제 크기: 이 본문 모양에서 수 KB. 부풀리는 본문(덱 원소 `0` 130만 개, 2,600,155 바이트)은 한도 없이 117,440,512 바이트가 되고 기본 한도에서 거절됩니다.
+- 거절된 입력으로는 `battle_gains`, `captured_battle`, `respond`가 `TooLarge`(또는 `OutOfMemory`)를 돌려주고, 전달은 없습니다(Kotlin은 이 크기도 풀지만, 받아들인 차이입니다).
+
+호출마다 계량하는 것(한도 `GAINS_LIMIT` = 64 MiB, 호출마다 새 계량기)
+
+- `battle_gains`: 덱 찾기(설정 덱 행, 색인, 찾을 `userSvtId` 맵), 이전 인연 맵, 인연과 MAX 순서 맵, 결과 복사.
+- `captured_battle`: 드롭 복사, 자기 덱 행 참조 목록, 덱 찾기.
+- `RunGains::start`, `finish`, `with_run_count`, `summarized`, `try_clone`: 보유 수 맵, 합계, 아이템, 과일, 쓴 아이템, 전투 복사.
+
+계량하지 않는 것
+
+- 정규 텍스트와 테이프를 읽을 때 이스케이프가 든 문자열 하나를 잠깐 푸는 것(`canon::content`의 `Cow`). 값 하나 크기이고 바로 버립니다.
+- 세션의 계정 id와 서버 문자열(호출하는 쪽이 준 짧은 문자열), `Arc` 복제(할당 없음), 크기 고정 배열(`CapturedBattle` 슬롯 5개, 필드 찾기 배열).
+- 이전 상태 표는 읽기만 하고 객체로 풀지 않습니다. `userSvt`, `userSvtStorage`는 필요한 id를 다 찾으면 멈춥니다.
+
+run 상한과 출력 한도
+
+- `RunGains::add`: run이 들고 있는 바이트(전투들의 힙 포함)와 새 전투의 합이 `RUN_LIMIT`(= `STATE_CAP`, 64 MiB)을 넘으면 `TooLarge`이고 run은 그대로입니다. 전투 목록은 `try_reserve`로 늘립니다. 전투 하나가 수 KB라 실제 run은 닿지 않습니다.
+- 출력 바이트(`to_kotlin_json`, `detail_json`): 정확한 길이를 먼저 세고, `OUTPUT_LIMIT`(= `MAX_OUTPUT`, 64 MiB)을 넘으면 `TooLarge`, 그다음 `try_reserve_exact`(실패하면 `OutOfMemory`)로 한 번에 잡고 씁니다.
+
+`tests/c2_battles.rs`와 단위 테스트에 더한 것
+
+- `an_amplifying_battle_result_is_refused_before_the_limit_and_keeps_its_state_and_facts`: 위 부풀리는 본문이 기본 한도에서 `Refused(TooLarge)`, 한도 없는 해석과 구역, 사실, 병합이 같고, `held_bytes`는 거절된 쪽이 작음. `battle_gains`, `captured_battle`, `respond`는 `TooLarge`, 전달 없음, 세션의 끝 상태와 run은 그대로.
+- `a_refused_battle_extraction_drops_the_battle_but_nothing_else`: 작은 한도(10,000)에서 전투 입력만 빠짐.
+- `only_a_battle_result_with_a_result_row_holds_a_battle`: `battle/setup`, `item/use`, `follower/list`, 결과 행 없는 `battle/result`는 전투 입력이 없음.
+- `a_run_over_its_cap_refuses_the_battle_but_still_delivers_it_and_keeps_the_run`, `a_failed_finish_keeps_the_session_like_kotlin`.
+- 단위: `battle::a_failed_allocation_in_the_battle_extraction_is_out_of_memory`(불가능한 할당 → `Refused(OutOfMemory)`, 한도 → `Refused(TooLarge)`), `battle::an_ordered_map_keeps_the_first_position_and_counts_its_room`(해시 표 자리도 셈), `gains::a_failed_allocation_is_out_of_memory_for_the_gains`(`Over::OutOfMemory` → `BattleFailure::OutOfMemory`, `battle_gains`, `captured_battle`, `respond`까지), `gains::output_is_counted_then_refused_over_its_limit_then_reserved_exactly`(길이와 같은 한도는 통과하고 용량이 정확, 한 바이트 작으면 `TooLarge`, `try_reserve_exact` 실패는 `OutOfMemory`), `gains::integers_are_written_like_kotlin_longs`.
+- `RunSession`, `RunGains`, `CapturedBattle`, `BattleRead`가 `Send + Sync`.
+
+## 7. 알고 있는 차이
+
+- 해석 때 추출 한도, run 상한, 출력 한도, 호출마다의 계량 한도는 설계가 받아들인 차이입니다(Kotlin에는 상한이 없음). 모두 64 MiB라 실제 응답과 run은 닿지 않습니다.
+- 그 밖의 차이는 corpus, 세션 열, 합성과 녹화 단계 열에서 찾지 못했습니다.
+
+Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
+
+- `app/src/main/java/io/github/fate_grand_automata/capture/CaptureRunSession.kt:47`: 설정의 퀘스트 id는 표의 첫 *원소*가 객체일 때만 봅니다. `BattleGains.kt:64-66`은 첫 *객체 행*을 봅니다. 그래서 `userQuest: [1, {"questId":9}]`이면 설정은 다음 표로 넘어가고 전투 결과는 9를 씁니다(세션 열 `the-setup-quest-order-skips-tables-whose-first-row-has-none`).
+- `CaptureRunSession.kt:59-63`: `run.finish`가 던지면 `discard()`에 닿지 않아 세션이 살아 남습니다. 다음 `start`가 버리므로 해는 없습니다.
+- `scripts/src/main/java/io/github/fate_grand_automata/scripts/capture/RunGains.kt:30`: 저장 요약의 `lastQuestId`는 `maxByOrNull { it.time }`이라 같은 시각의 전투가 여럿이면 가장 *앞선* 전투의 퀘스트입니다. 그 전투의 퀘스트가 없으면 다른 전투로 가지 않고 이전 `lastQuestId`로 갑니다. 세션 열 `several-battles-with-and-without-setup-and-a-quest-reset`에서 모든 전투가 같은 시각이라 마지막 전투(77)가 아니라 첫 전투(555)가 됩니다.
+- `scripts/src/main/java/io/github/fate_grand_automata/scripts/capture/BattleGains.kt:67-69`: 이전 상태의 퀘스트 id는 `battle`, `userBattle`은 마지막 행, `userQuest`는 행이 하나뿐일 때만 씁니다.
+- `scripts/src/main/java/io/github/fate_grand_automata/scripts/capture/CapturedBattle.kt:56-57`: 서번트를 찾지 못한 덱 행(`id` 없음)은 `svtId`가 없는(또는 숫자가 아닌) 인연 행을 읽습니다. corpus `captured-an-unresolved-id-reads-the-rows-without-a-svt-id`.
+- `BattleGains.kt:30`과 `CapturedBattle.kt:26`: 드롭 종류를 `BattleGains`는 `toInt()`로 자른 뒤 비교하고(그래서 `4294967298`은 2, QP 판정도 자른 값), `CapturedBattle`은 자르지 않습니다(특이 동작 10).
+- `BattleGains.kt:58`과 `CapturedBattle.kt:61`: 한계 돌파 범위가 0~1000과 0~`Int.MAX - 10`으로 다릅니다(특이 동작 11).
+- `BattleGains.kt:86-88`, `CapturedBattle.kt:42-44`: 쓰지 않을 때도 이전 상태의 `userSvt` 전체를 객체로 풉니다. 값에는 영향이 없고 속도만 듭니다([capture-c2-speed.md](capture-c2-speed.md) "PC (C2-3)").
+
+## 8. 가드 확인
+
+보호하는 줄을 바꿔 보고, 테스트가 실패하는 것을 확인한 뒤 되돌렸습니다.
+
+| 바꾼 줄 | 실패한 테스트 |
+|---|---|
+| `battle.rs` 합친 드롭의 `num >= 0` 거름 삭제 | `c2_battles` `every_battle_case_gives_the_kotlin_values` |
+| `run.rs` `set_running(false)`의 끝 상태 기록 끔 | `c2_battles` `every_run_sequence_gives_the_kotlin_values` |
+| `gains.rs` run의 QP 합을 마지막 값으로 | `c2_steps` `every_synthetic_flow_replays_its_state_chain_like_kotlin` |
+| `battle.rs` 추출 한도를 `usize::MAX`로 | `c2_battles` `an_amplifying_…`, `a_refused_battle_extraction_…` |
+| `response.rs` `held_bytes`에서 전투 입력 뺌 | `c2_battles` `an_amplifying_…` |
+| `response.rs` 전투 입력을 모든 경로에서 만듦 | `c2_battles` `only_a_battle_result_with_a_result_row_holds_a_battle` |
+| `gains.rs` run 상한 검사 삭제 | `c2_battles` `a_run_over_its_cap_…` |
+| `run.rs` 수집이 실패하면 전달하지 않음 | `c2_battles` `a_run_over_its_cap_…` |
+| `run.rs` `finish`가 실패해도 세션을 버림 | `c2_battles` `a_failed_finish_keeps_the_session_like_kotlin` |
+| `battle.rs` 추출 실패를 늘 `TooLarge`로 | 단위 `a_failed_allocation_in_the_battle_extraction_is_out_of_memory` |
+| `gains.rs` `Over::OutOfMemory`를 `TooLarge`로 | 단위 `a_failed_allocation_is_out_of_memory_for_the_gains` |
+| `gains.rs` 출력 한도 검사 끔 | 단위 `output_is_counted_then_refused_over_its_limit_then_reserved_exactly` |
+| `gains.rs` 출력 `try_reserve_exact` 실패를 `TooLarge`로 | 단위 `output_is_counted_…` |
+| `battle.rs` 순서 맵의 해시 표 자리 계량 삭제 | 단위 `an_ordered_map_keeps_the_first_position_and_counts_its_room` |
+| `tests/c2/battles/cases`의 `golden.json` 한 바이트 | `c2_battles` `every_battle_case_…`, Kotlin `corpusMatchesTheKotlinBattleResults` |
+| `tests/c2/battles/runs`의 `golden.json` 한 값(`accountId`) | `c2_battles` `every_run_sequence_…` |
+| `tests/c2/steps`의 전달된 전투 텍스트 한 바이트 | `c2_steps` `every_synthetic_flow_…` |
+| Kotlin 생성기에서 경우 이름을 다른 경우와 같게 | Kotlin `caseNamesAreUniqueAndEveryKindHappens`(그리고 `corpusMatches…`) |
+| Kotlin 내보내기에서 응답 줄의 `run`을 뺌 | Kotlin `theSyntheticStepsHoldEveryReachableResultAndAReset`, `committedStepsMatchWhatTheExporterProducesNow` |
+
+다시 만드는 명령
+
+- corpus: `FGA_C2_CORPUS_WRITE=1`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2BattleCorpusTest.writeCorpus'`.
+- 단계 열: C2-1과 같습니다(`FGA_C2_STEPS_WRITE=1`, 녹화는 `FGA_CAPTURE_SAMPLES`, `FGA_C2_STEPS_OUT`, `FGA_C2_STEPS_DIR`).
+- PC 속도: `FGA_C2_SPEED_OUT=<폴더>`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2BattleSpeedTest' --rerun`, 그다음 `FGA_C2_SPEED_DIR=<폴더>`로 `cargo test -p fga-capture --release --test c2_speed rust_battle_times -- --ignored --nocapture`. 결과는 [capture-c2-speed.md](capture-c2-speed.md) "PC (C2-3)".

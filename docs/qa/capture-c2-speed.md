@@ -147,3 +147,45 @@
 - 계량기를 넣기 전 같은 PC의 앞선 측정(Kotlin 118.358/138.513, Rust 88.636 등)과 비교하면 Rust `friend/top` 해석이 약 7 ms(8%), `follower/list` 해석이 약 0.015 ms 늘었습니다.
 - 처음 잰 Rust는 `follower/list` 병합이 15.488 ms, 전체가 55.333 ms로 Kotlin보다 느렸습니다. 갱신마다 명단 전체를 직렬화해 크기를 셌기 때문입니다. 친구마다 쓴 길이를 만들 때 한 번 세어 두도록 바꾸고(`RosterEntry::new`), 숫자 쓰기에서 문자열 할당을 없애 고쳤습니다.
 - 2차 수정에서 진단 바이트를 정확한 길이로 먼저 세고 한도로 막게 바꾼 뒤 Rust 진단 줄을 다시 쟀습니다: 0.769/0.828 ms로 위 표(0.815/0.760)와 같은 범위입니다. `friend/top` 전체는 100.235/99.606, `follower/list` 해석은 0.232/0.234, `follower/list` 전체는 10.923/10.177 ms였습니다.
+
+## PC (C2-3)
+
+- 날짜 2026-12-09, 소유자 PC(Windows 11), JDK 21, Rust `--release`. 태블릿은 재지 않았습니다(기기 작업 없음).
+- 상태: `login/top` 행 26,500(`CaptureTimingBodies.login(26_500)`과 같은 모양)을 반영한 4,958,349 바이트. 본문:
+  - `probe`: 태블릿 프로브와 같은 `battle/result`(`CaptureTimingBodies.battleResult(60)`, 드롭 60행, 덱 6행). 덱이 6행이라 `CapturedBattle`의 인연 줄은 없음(1~5행만 셈)이고, `cache.updated`에 `userSvtCollection`이 없어 인연 계산도 없습니다.
+  - `bond`: 같은 모양에 덱 5행을 `userSvt` 표의 맨 끝 5행(`userSvtId` 31,496~31,500, `svtId` 없음, `oldUserSvt` 없음)으로 바꾸고 `userSvtCollection` 갱신을 넣은 본문. 두 쪽 모두 26,500행 `userSvt`에서 서번트를 찾아야 합니다(가장 나쁜 경우).
+  - `setup`: `battle/setup`(전투 행 1개, 덱 6행, `userQuest` 1행).
+- Kotlin `CaptureC2BattleSpeedTest`(앱 테스트, `FGA_C2_SPEED_OUT`)가 본문, 상태, Kotlin 값(`BattleGains`, `CapturedBattle`, 10전투 `finish`, 저장 요약, 전투 상세 바이트)을 쓰고 자기 시간을 잽니다. Rust `c2_speed`의 `rust_battle_times_on_the_pc`(`#[ignore]`, `FGA_C2_SPEED_DIR`)가 같은 파일을 읽어 값이 Kotlin과 바이트로 같은지 먼저 확인하고 잽니다.
+- 20회 데운 뒤 5회 중앙값(ms). 두 쪽을 번갈아 두 번씩 돌렸습니다. 배수는 Kotlin ÷ Rust(1회째끼리, 2회째끼리)이고, 1보다 작으면 Rust가 느린 것입니다. Rust 값 0.0001~0.0004는 출력 자릿수(0.0001 ms)에 걸린 값이라 배수는 어림입니다.
+- 단계는 따로 잰 값이고, `total`은 한 덩어리로 잰 값입니다.
+  - `battle/result` `total`: 해석 → 병합 → 주회 세션 수집(`BattleGains`와 run 추가) → 전달 조건과 `CapturedBattle`. Kotlin은 `CaptureRunSession.collect`와 `CapturedBattle.parse`, Rust는 `RunSession::respond`.
+  - `setup` `total`: 해석 → 병합 → 주회 세션 수집(퀘스트 id).
+  - `run add`: 9전투 run에 10번째를 더함(Rust는 더한 뒤 빼서 매회 같은 크기).
+  - `finish`: 10전투 run의 `finish`. "battle log bytes"는 `finish` 뒤 `withRunCount(10).summarized()`의 JSON과 전투 상세 목록의 JSON까지.
+
+| 측정 | Kotlin 1 | Kotlin 2 | Rust 1 | Rust 2 | 배수 1 | 배수 2 |
+|---|---:|---:|---:|---:|---:|---:|
+| `probe` 해석 | 0.1043 | 0.1541 | 0.0766 | 0.0794 | 1.36 | 1.94 |
+| `probe` 병합 | 47.0859 | 40.0857 | 5.9391 | 6.7591 | 7.93 | 5.93 |
+| `probe` `BattleGains` | 31.6942 | 30.8964 | 0.0004 | 0.0003 | 약 8×10⁴ | 약 1×10⁵ |
+| `probe` `CapturedBattle` | 31.3853 | 29.9067 | <0.0001 | <0.0001 | >3×10⁵ | >2×10⁵ |
+| `probe` run 추가 | 0.0007 | 0.0007 | 0.0002 | 0.0002 | 약 3.5 | 약 3.5 |
+| **`probe` 전체** | **103.5104** | **108.5821** | **5.8872** | **6.5859** | **17.58** | **16.49** |
+| `bond` 해석 | 0.0857 | 0.0845 | 0.0736 | 0.0770 | 1.16 | 1.10 |
+| `bond` 병합 | 32.8135 | 36.4626 | 5.9023 | 6.4198 | 5.56 | 5.68 |
+| `bond` `BattleGains` | 65.9732 | 53.5248 | 6.6161 | 6.7323 | 9.97 | 7.95 |
+| `bond` `CapturedBattle` | 65.1794 | 62.7154 | 6.6357 | 7.0585 | 9.82 | 8.89 |
+| `bond` run 추가 | 0.0008 | 0.0006 | 0.0001 | 0.0001 | 약 8 | 약 6 |
+| **`bond` 전체** | **168.2584** | **157.3570** | **20.6358** | **20.0075** | **8.15** | **7.86** |
+| `setup` 해석 | 0.0214 | 0.0211 | 0.0151 | 0.0143 | 1.42 | 1.48 |
+| `setup` 병합 | 0.0066 | 0.0062 | 0.0013 | 0.0016 | 5.08 | 3.87 |
+| `setup` 주회 세션 | 0.0022 | 0.0023 | 0.0001 | 0.0001 | 약 22 | 약 23 |
+| **`setup` 전체** | **0.0261** | **0.0227** | **0.0136** | **0.0175** | **1.92** | **1.30** |
+| `finish`, 10전투 | 0.2131 | 0.2189 | 0.0217 | 0.0220 | 9.82 | 9.95 |
+| `finish`, 10전투와 전투 기록 바이트 | 0.4283 | 0.3890 | 0.0368 | 0.0374 | 11.64 | 10.40 |
+
+- 판정: PC에서는 `battle/result` 전체 길(해석, 병합, `BattleGains`, `CapturedBattle`, run 추가)에서 Rust가 빠릅니다. 위 표의 어느 줄에서도 Rust가 느리지 않았습니다.
+- 다만 같은 테스트를 처음 한 번 돌렸을 때(소수 셋째 자리 출력) `setup` 해석이 Kotlin 0.013, Rust 0.014 ms로 Rust가 0.001 ms 느렸습니다. 위 두 번(0.0214/0.0211 대 0.0151/0.0143)과 어긋나는, 1 KB 본문에서 잡음 크기의 차이입니다. 숫자를 그대로 적습니다. 해석은 C1 코드이고 이번 단계에서 바꾸지 않았습니다.
+- `probe`의 `BattleGains`와 `CapturedBattle`이 거의 0인 까닭: Kotlin은 이전 상태의 `userSvt` 26,500행(과 `userSvtStorage`)을 먼저 모두 객체로 풀어 둡니다. `BattleGains`는 덱이 있을 때(`BattleGains.kt:86-88`), `CapturedBattle`은 늘(`CapturedBattle.kt:42-44`) 그렇습니다. Rust는 덱의 서번트를 행에 든 `svtId`, 설정 덱, `userSvt` 순으로 찾되 필요할 때만 찾고, 찾으면 멈춥니다. `probe`에는 새 인연 행이 없고(`BattleGains`) 자기 덱이 6행이라(`CapturedBattle`은 1~5행일 때만 찾음) 찾을 일이 없습니다. 값은 corpus와 이 측정의 바이트 비교에서 Kotlin과 같습니다. `bond`는 표 끝까지 훑는 경우이고, 이때도 8~10배 빠릅니다.
+- C1 기준(태블릿, `battle/result` Rust 경로 합계 0.32 ms 대 지금 Kotlin 0.27 ms, 소유자 2026-12-07 "C2로 넘기기")과의 관계: 그 0.32 ms는 C1 해석과 Kotlin이 결과를 다시 읽는 시간(0.184 ms)의 합이었습니다. 이번 PC 표의 `probe` 해석은 Rust가 빠르고(1.36/1.94배), 전체 길은 Rust 5.9~6.6 ms 대 Kotlin 103~109 ms입니다. 태블릿에서의 판정은 JNI가 붙는 C2-5 라운드에서 합니다.
+- 해석에서 뽑아 두는 전투 입력의 힙(`BattleRead::held_bytes`): 이 본문 크기에서는 수 KB입니다. 부풀리는 본문(덱 원소 `0` 130만 개, 2,600,155 바이트)은 한도 없이 117,440,512 바이트까지 커지고, 기본 한도에서 거절됩니다(`c2_battles`의 `an_amplifying_battle_result_is_refused_before_the_limit_and_keeps_its_state_and_facts`).
