@@ -14,9 +14,14 @@ pub enum Over {
 
 pub(crate) type Metered<T> = Result<T, Over>;
 
+#[derive(Debug)]
 pub(crate) struct Meter {
     used: usize,
     limit: usize,
+    #[cfg(test)]
+    allocations: usize,
+    #[cfg(test)]
+    refuse_at: Option<usize>,
 }
 
 const ARC_COUNTS: usize = 2 * size_of::<usize>();
@@ -33,12 +38,48 @@ fn table_bytes<T>(capacity: usize) -> usize {
 
 impl Meter {
     pub(crate) fn new(limit: usize) -> Meter {
-        Meter { used: 0, limit }
+        Meter {
+            used: 0,
+            limit,
+            #[cfg(test)]
+            allocations: 0,
+            #[cfg(test)]
+            refuse_at: None,
+        }
     }
 
     #[cfg(test)]
     pub(crate) fn used(&self) -> usize {
         self.used
+    }
+
+    #[cfg(test)]
+    pub(crate) fn refusing_at(limit: usize, refuse_at: Option<usize>) -> Meter {
+        Meter {
+            refuse_at,
+            ..Meter::new(limit)
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn allocations(&self) -> usize {
+        self.allocations
+    }
+
+    #[cfg(test)]
+    fn allocation(&mut self) -> Metered<()> {
+        let at = self.allocations;
+        self.allocations += 1;
+        if self.refuse_at == Some(at) {
+            return Err(Over::OutOfMemory);
+        }
+        Ok(())
+    }
+
+    #[cfg(not(test))]
+    #[inline(always)]
+    fn allocation(&mut self) -> Metered<()> {
+        Ok(())
     }
 
     fn charge(&mut self, bytes: usize) -> Metered<()> {
@@ -59,6 +100,7 @@ impl Meter {
         let target = wanted.max(before.saturating_mul(2)).max(4);
         let size = size_of::<T>().max(1);
         self.charge((target - before).saturating_mul(size))?;
+        self.allocation()?;
         v.try_reserve_exact(target - v.len())
             .map_err(|_| Over::OutOfMemory)?;
         let extra = v.capacity().saturating_sub(target).saturating_mul(size);
@@ -75,6 +117,7 @@ impl Meter {
         let mut v = Vec::new();
         if n > 0 {
             self.charge(n.saturating_mul(size_of::<T>().max(1)))?;
+            self.allocation()?;
             v.try_reserve_exact(n).map_err(|_| Over::OutOfMemory)?;
         }
         Ok(v)
@@ -105,6 +148,7 @@ impl Meter {
 
     pub(crate) fn arc<T>(&mut self, value: T) -> Metered<Arc<T>> {
         self.charge(size_of::<T>().saturating_add(ARC_COUNTS))?;
+        self.allocation()?;
         Ok(Arc::new(value))
     }
 
@@ -124,6 +168,7 @@ impl Meter {
         let target = before.saturating_mul(2).max(4);
         self.charge(table_bytes::<(K, V)>(target).saturating_sub(table_bytes::<(K, V)>(before)))?;
         let more = target - map.len();
+        self.allocation()?;
         reserve(map, more).map_err(|_| Over::OutOfMemory)?;
         self.charge(
             table_bytes::<(K, V)>(map.capacity()).saturating_sub(table_bytes::<(K, V)>(target)),
@@ -152,6 +197,7 @@ impl Meter {
             let target = before.saturating_mul(2).max(4);
             self.charge(table_bytes::<K>(target).saturating_sub(table_bytes::<K>(before)))?;
             let more = target - set.len();
+            self.allocation()?;
             reserve(set, more).map_err(|_| Over::OutOfMemory)?;
             self.charge(table_bytes::<K>(set.capacity()).saturating_sub(table_bytes::<K>(target)))?;
         }

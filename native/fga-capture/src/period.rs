@@ -83,7 +83,30 @@ impl ChangeSource {
     }
 
     pub fn of(path: &str) -> ChangeSource {
-        let group = if path.starts_with("present/") {
+        let group = ChangeSource::group_of(path);
+        ChangeSource {
+            group,
+            path: (group == Group::Other).then(|| path.to_owned()),
+            script: false,
+        }
+    }
+
+    pub(crate) fn of_metered(m: &mut Meter, path: &str) -> Metered<ChangeSource> {
+        let group = ChangeSource::group_of(path);
+        let path = if group == Group::Other {
+            Some(text_copy(m, path)?)
+        } else {
+            None
+        };
+        Ok(ChangeSource {
+            group,
+            path,
+            script: false,
+        })
+    }
+
+    fn group_of(path: &str) -> Group {
+        if path.starts_with("present/") {
             Group::GiftBox
         } else if path.starts_with("shop/") && path != "shop/Verify" {
             Group::Shop
@@ -101,11 +124,6 @@ impl ChangeSource {
             Group::Missions
         } else {
             Group::Other
-        };
-        ChangeSource {
-            group,
-            path: (group == Group::Other).then(|| path.to_owned()),
-            script: false,
         }
     }
 
@@ -203,6 +221,14 @@ fn top(value: Option<&[u8]>) -> Option<LoginTopServant> {
     })
 }
 
+fn plain_content(value: &[u8]) -> Option<&[u8]> {
+    match canon::kind(value) {
+        Kind::Str => value.get(1..value.len().saturating_sub(1)),
+        Kind::Literal => Some(value),
+        Kind::Object | Kind::Array | Kind::Null => None,
+    }
+}
+
 fn successful(text: &[u8]) -> Option<&[u8]> {
     if canon::kind(text) != Kind::Array {
         return None;
@@ -211,15 +237,14 @@ fn successful(text: &[u8]) -> Option<&[u8]> {
         let Some(row) = object(item.ok()?) else {
             continue;
         };
-        let text_of = |key: &[u8]| -> Option<Vec<u8>> {
+        let text_is = |key: &[u8], want: &[u8]| {
             canon::member(row, key)
                 .ok()
                 .flatten()
-                .and_then(canon::content)
-                .map(Cow::into_owned)
+                .is_some_and(|value| plain_content(value) == Some(want))
         };
-        if text_of(b"nid").as_deref() == Some(b"login".as_slice())
-            && text_of(b"resCode").as_deref() == Some(b"00".as_slice())
+        if text_is(b"nid", b"login")
+            && text_is(b"resCode", b"00")
             && let Some(success) = canon::member(row, b"success")
                 .ok()
                 .flatten()
@@ -389,9 +414,17 @@ impl OutsidePeriod {
         Ok(OutsidePeriod { sources, ..self })
     }
 
-    pub fn with_login(mut self, login: Option<LoginBreakdown>) -> Metered<OutsidePeriod> {
+    pub fn with_login(self, login: Option<LoginBreakdown>) -> Metered<OutsidePeriod> {
+        self.with_login_metered(&mut Meter::new(crate::state::STATE_CAP), login)
+    }
+
+    pub(crate) fn with_login_metered(
+        mut self,
+        m: &mut Meter,
+        login: Option<LoginBreakdown>,
+    ) -> Metered<OutsidePeriod> {
         if let Some(login) = login {
-            Meter::new(crate::state::STATE_CAP).push(&mut self.logins, login)?;
+            m.push(&mut self.logins, login)?;
         }
         Ok(self)
     }

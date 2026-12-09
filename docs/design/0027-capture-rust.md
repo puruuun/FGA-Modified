@@ -747,6 +747,16 @@ PR은 `rust` 브랜치로 갑니다. 각 PR이 건드리는 기존 Kotlin 파일
   - 예: `"1":{"userId":"1"}` 100만 번(19,000,013 바이트)은 `TooLarge`입니다. Kotlin과 전의 Rust는 친구 하나로 읽습니다.
   - 앱은 같은 키를 쓰지 않습니다.
   - 기록: [capture-c2.md](../qa/capture-c2.md) "캡처 C2 읽기 계량".
+- **다시 읽히지 않을 게임 밖 기간과 되돌리기(C2-4, PR #972).**
+  - 기록(`record`)이나 체크포인트가 만든 기간이, 쓴 `outside-period.json`으로 기간 파일 읽기 한도(파일 `READ_LIMIT`, 값 `STATE_CAP`, 해석 `READ_MEMORY`) 안에서 다시 읽히지 않으면 `TooLarge`입니다(`Pending::fits_read`). 기간, 효과, `period_id_used`는 그 호출 전 그대로입니다.
+  - 되돌리기(`restore_resource_baseline`)가 만든 상태가 `account-state.json` 읽기 한도 안에서 다시 읽히지 않으면 `TooLarge`입니다(`AccountState::fits_read`). 상태는 그대로이고, 기간은 이미 열린 채입니다.
+  - Kotlin은 상한이 없어 그 기간 파일과 상태를 그대로 쓰고, 다음 시작에서 읽지 못하거나 메모리를 다 씁니다.
+  - C2-5: 두 경우 모두 세지 않는 경고 하나입니다(`outsideWork`, `CaptureTracker.kt:142-144`, 되돌리기는 `load`의 경고). 기간은 그대로 남습니다.
+- **게임 밖 호출의 계량(C2-4, PR #972).** 호출 하나가 새로 잡는 것은 모두 그 호출의 계량기 하나(세션의 `cap`, 기본 `STATE_CAP`)로 만들기 전에 셉니다. 넘으면 `TooLarge`, 할당이 실패하면 `OutOfMemory`이고, 그 앞의 효과는 실행합니다.
+  - Kotlin에는 상한이 없습니다. `OutOfMemoryError`는 그 자리에서 던져지고 `outsideWork`의 `runCatching`이 경고로 바꿉니다.
+  - C2-5는 `OutOfMemory`(되돌리기의 `Err(OutOfMemory)` 포함)를 같은 세지 않는 경고 하나로 바꿉니다.
+- **`AccountDelta.between`의 메모리 부족(C2-4).** Kotlin은 `runCatching`(`AccountDelta.kt:51`, `:87`)으로 `OutOfMemoryError`까지 삼켜 빈 차이를 냅니다(기록하지 않고 체크포인트만). Rust는 같은 카드 표를 세지 않고 건너뛰어 그 몫의 할당이 없고, 할당이 실패하면 `OutOfMemory`입니다. 그래서 메모리가 모자랄 때 두 쪽이 다를 수 있습니다. 입력만으로는 생기지 않습니다.
+  - 기록: [capture-c2.md](../qa/capture-c2.md) C2-4 6절, 7절, 11절.
 
 #### C2.9 실패 처리
 

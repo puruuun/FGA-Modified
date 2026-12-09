@@ -405,17 +405,10 @@ fn d_string(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<String> {
         return Err(Bad::Shape);
     }
     let raw = scalar_text(tape, at);
-    let size = raw
-        .utf8_chunks()
-        .map(|c| c.valid().len() + if c.invalid().is_empty() { 0 } else { 3 })
-        .fold(0usize, usize::saturating_add);
-    let mut out = m.exact::<u8>(size)?;
-    for chunk in raw.utf8_chunks() {
-        out.extend_from_slice(chunk.valid().as_bytes());
-        if !chunk.invalid().is_empty() {
-            out.extend_from_slice("\u{FFFD}".as_bytes());
-        }
-    }
+    let mut count = Count(0);
+    write::chars(raw, &mut count);
+    let mut out = m.exact::<u8>(usize::try_from(count.0).map_err(|_| Over::TooLarge)?)?;
+    write::chars(raw, &mut out);
     String::from_utf8(out).map_err(|_| Bad::Shape)
 }
 

@@ -1058,14 +1058,14 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 | `.delete_entry(entry_id)` | `Outcome` | `deleteEntry`(`CaptureTracker.kt:133`) |
 | `.publish()` | `Outcome` | `publish`(`CaptureTracker.kt:315`, 이름 바꾸기 뒤) |
 | `.held_bytes(account, state)` | `usize` | 없음(새 수, 아래 6절) |
-| `.stopped_at(&outcome, k)` | 없음 | 없음(효과 `k`가 실패했을 때 Kotlin이 멈춘 상태로 되돌림) |
+| `.stopped_at(&mut outcome, k)` | `Result<(), OutsideFailure>` | 없음(효과 `k`가 실패했을 때 Kotlin이 멈춘 상태로 되돌림, 11절) |
 | `.pending(account)`, `.accounts()`, `.running()`, `.open_entries()` | 열린 기간과 상태 | `openEntries`의 재료 |
 | `period_file::write_period_file`, `delete_period_file`, `read_period_file` | `io::Result<()>`, `ReadPeriod` | `writeCaptureStream(file) { Json.encodeToStream(pending) }`, `check(!exists \|\| delete())`, `Json.decodeFromStream<Pending>` |
 | `AccountDelta::between`, `plus`, `OutsidePeriod::add`, `merge_duplicate_sources`, `with_login`, `ChangeSource::of`, `period::login_breakdown`, `login_friend_points`, `game_day` | 값(`Result<_, Over>` 또는 값) | 같은 이름의 Kotlin 함수 |
 
 `Outcome`과 효과
 
-- `Outcome { effects: Vec<Effect>, failure: Option<OutsideFailure>, period_id_used: bool }`. 부르는 쪽은 효과를 순서대로 실행합니다.
+- `Outcome { effects: Vec<Effect>, failure: Option<OutsideFailure>, period_id_used: bool }`. 부르는 쪽은 효과를 순서대로 실행합니다. 그 밖에 효과마다의 되돌림 표시, 되돌림 기록, 그 호출의 계량기를 숨겨 듭니다(11절).
   - `Save { account, unless_state_file }`: `accounts.save(account)`. `unless_state_file`이 참이면 그 계정 폴더에 `account-state.json`이 있을 때 건너뜁니다(`CaptureOutsideSession.kt:170`).
   - `WritePeriod { account, pending }`: `write_period_file(<accounts>/<account>/outside-period.json, pending)`.
   - `DeletePeriod { account }`: `delete_period_file(…)`.
@@ -1076,10 +1076,10 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
   - 체크포인트: `Save { unless_state_file: true }` → `WritePeriod`.
   - 닫기(`close`): `Save { unless_state_file: false }` → 비어 있지 않으면 `HandOver` → `DeletePeriod` → `Publish`(`:179-188`, `:161-165`).
   - `load`: 모든 계정을 읽은 뒤 `Publish` 하나. 되돌리기(`restores`)는 `Publish`보다 **먼저** 해야 표시 이름이 Kotlin과 같습니다(Kotlin은 읽는 동안 되돌리고 마지막에 공개, `:78-92`).
-- 효과 `k`를 실행하다 실패하면(Kotlin에서 예외가 나는 자리) 부르는 쪽은 `stopped_at(&outcome, k)`를 부르고 나머지를 건너뜁니다. 세션의 열린 기간이 Kotlin이 멈춘 때의 것으로 돌아갑니다(넘기기가 실패하면 기간은 열린 채 남고, 다음 닫기에서 같은 id로 다시 넘김).
+- 효과 `k`를 실행하다 실패하면(Kotlin에서 예외가 나는 자리) 부르는 쪽은 `stopped_at(&mut outcome, k)`를 부르고 나머지를 건너뜁니다. 세션의 열린 기간이 Kotlin이 멈춘 때의 것으로 돌아갑니다(넘기기가 실패하면 기간은 열린 채 남고, 다음 닫기에서 같은 id로 다시 넘김).
 - `failure`: Rust가 계산 중에 멈춘 경우입니다. 그 앞의 효과는 목록에 있고 실행해야 합니다(Kotlin도 그만큼은 한 뒤 던짐).
   - `UnsafeId`: 계정 id가 `[a-zA-Z0-9_-]+`가 아님(Kotlin `require`, `CaptureOutsideSession.kt:191`, `IllegalArgumentException`).
-  - `TooLarge`, `OutOfMemory`: 계량 한도를 넘음, 할당 실패(6절). `TooLarge`는 기록이나 체크포인트가 만든 기간 파일이 다시 읽히지 않을 때도 나옵니다(10절). 그때 기간은 바뀌지 않고 효과도 없습니다.
+  - `TooLarge`, `OutOfMemory`: 계량 한도를 넘음, 할당 실패(6절, 11절). `TooLarge`는 기록이나 체크포인트가 만든 기간 파일이 다시 읽히지 않을 때도 나옵니다(10절). 그때 기간은 바뀌지 않고 효과도 없습니다.
 - `period_id_used`: 이 호출이 새 기간을 열어 `period_id`를 썼는지. Kotlin은 `periodId()`를 기간을 열 때만 부릅니다(`:140`).
 - `LoadOutcome.warnings`: `(계정, LoadWarning::Read(PeriodFailure) | AccountDiffers)`. Kotlin `load`의 `runCatching { … }.onFailure { warn() }`(`:83-88`) 하나마다 하나입니다. 되돌린 상태의 요약 갱신(`touch`)이 실패하는 것도 Kotlin에서는 같은 경고 하나입니다(C2-5가 셈).
 
@@ -1098,20 +1098,20 @@ C2.9(실패)와의 연결
   - `login.json` 14건: `text`, `at`, `breakdown`, `friendPoints`.
   - `source.json` 23건: `target`, `path`, `source`.
   - `game-day.json` 33건: 극단값(`Long.MIN_VALUE`, `Long.MAX_VALUE`, 1582년 전환 앞뒤, 기원전, 넘침 근처). 기존 계산 corpus `tests/c2/calc/game-day.json` 44줄은 `tests/c2_calc.rs`가 따로 봅니다.
-  - `period-file.json` 42건: `text`(파일 바이트)와 읽은 결과. 읽힘 16건(`written`: 다시 쓴 바이트 15건과 `writtenFailure` 1건, `merged`: 같은 출처를 합친 뒤 쓴 바이트), 읽기 실패 26건(`failure`: Kotlin 예외 종류). 옛 형식(`logins` 없음, 출처 중복, 모르는 출처 이름, `script` 없음, 카드 표 없는 체크포인트), 따옴표 숫자, 중복 키, 들여 쓴 파일, 이스케이프, 모르는 키(최상위, 기간, 출처, 변화, 로그인, 서번트), 빠진 필드, `null`, 소수, 넘침, 숫자 아닌 맵 키, 뒤에 붙은 글자, 빈 파일, 잘린 파일.
-- `sessions/<이름>.json`(25건): `covers`, `states`(상태 바이트 목록), `calls`. 호출마다 `call`, `t`, 입력(`load`: `ids`, `summaryTimes`. `setRunning`: `value`. `scriptStart`: `battle`, `server`. `collect`: `target`, `path`, `server`, `id`, `previous`, `next`(상태 번호), `newLogin`, `changed`. `delete`, `deleteEntry`: `id`. 하니스 작업: `saveAll`, `writePeriod`, `block`, `unblock`, `failNextHandOver`, `dropAccount`), `periodId`(이 호출이 쓰거나 쓸 id), `servers`, `names`, `expect`(`failure`(Kotlin 예외 종류), `periodIdUsed`, `warnings`, `handOvers`, `handOverFiles`(넘기는 순간의 파일), `open`, `files`(계정마다 기간 파일 텍스트와 `account-state.json`의 sha256)).
+  - `period-file.json` 47건: `text`(파일 바이트)와 읽은 결과. 읽힘 21건(`written`: 다시 쓴 바이트 20건과 `writtenFailure` 1건, `merged`: 같은 출처를 합친 뒤 쓴 바이트), 읽기 실패 26건(`failure`: Kotlin 예외 종류). 1차 검토에서 짝 없는 서로게이트 이스케이프 5건을 더했습니다(11절). 옛 형식(`logins` 없음, 출처 중복, 모르는 출처 이름, `script` 없음, 카드 표 없는 체크포인트), 따옴표 숫자, 중복 키, 들여 쓴 파일, 이스케이프, 모르는 키(최상위, 기간, 출처, 변화, 로그인, 서번트), 빠진 필드, `null`, 소수, 넘침, 숫자 아닌 맵 키, 뒤에 붙은 글자, 빈 파일, 잘린 파일.
+- `sessions/<이름>.json`(33건): `covers`, `states`(상태 바이트 목록), `calls`. 호출마다 `call`, `t`, 입력(`load`: `ids`, `summaryTimes`. `setRunning`: `value`. `scriptStart`: `battle`, `server`. `collect`: `target`, `path`, `server`, `id`, `previous`, `next`(상태 번호), `newLogin`, `changed`. `delete`, `deleteEntry`: `id`. 하니스 작업: `saveAll`, `writePeriod`, `block`, `unblock`, `blockState`, `unblockState`, `failNextHandOver`, `dropAccount`), `periodId`(이 호출이 쓰거나 쓸 id), `servers`, `names`, `expect`(`failure`(Kotlin 예외 종류), `failedIn`(실패했을 때만, 11절), `periodIdUsed`, `warnings`, `handOvers`, `handOverFiles`(넘기는 순간의 파일), `open`, `files`(계정마다 기간 파일 텍스트와 `account-state.json`의 sha256)).
   - Kotlin 쪽은 진짜 `CaptureAccounts`와 `CaptureOutsideSession`을 임시 폴더에서 돌립니다. Rust 쪽은 효과를 실행하고 Kotlin 저장(`save`)을 흉내 내어(바뀐 상태만 씀) 호출마다 모든 효과와 파일을 견줍니다.
   - 목록 순서: 재시작 뒤 Kotlin의 순서는 `File.listFiles()`가 주는 폴더 순서를 따르고 파일 시스템마다 다릅니다(위 C2-0a "재시작 뒤의 순서"). 생성기는 `CaptureAccounts.load` 뒤 색인을 폴더 이름순으로 다시 놓아(`CaptureReplayHarness.kt`의 `listFoldersByName`, NTFS의 목록 순서와 같음) corpus 바이트가 Windows와 Linux에서 같게 합니다. 처음 올린 커밋은 이것이 없어 Linux CI에서 확인 테스트 두 개가 실패했습니다. Rust는 기록된 `ids` 순서로 읽으므로 이 순서를 그대로 따릅니다.
-  - 호출 249개: `collect` 108, `setRunning` 59, `load` 34, `scriptStart` 7, `scriptEnd` 7, `serviceStop` 4, `publish` 3, `delete` 3, `deleteEntry` 2, `clear` 1, 하니스 작업 24(`saveAll` 11, `writePeriod` 6, `block` 1, `unblock` 1, `failNextHandOver` 1, `dropAccount` 1). 넘기기 37, 실패 6(`IOException` 3, `IllegalStateException` 1, `IllegalArgumentException` 2), 경고 2.
-  - 다룬 것: `CaptureOutsideSessionTest`, `CaptureOutsideHooksTest`, `OutsideLogStoreTest`(열린 기간 쪽), `AccountDeltaTest`, `OutsidePeriodTest`, `LoginGrantTest`, `GameDayTest`, `CaptureC2QuirksAppTest`의 게임 밖 경우. 특이 동작 9, 10, 14~18, 21. 04:00(GMT+9) 날 경계(전투 스크립트 밖과 안), 한 서버의 두 계정, 두 서버 동시, 서버 모름, 다른 서버의 스크립트, 새 로그인이 아닌 로그인(실패한 로그인, 스냅숏을 바꾸지 않는 로그인), 과일만 바뀐 기간, 기간이 열린 채 지운 계정, 이름 바꾸기 뒤 `publish`, 새 계정의 첫 기간 파일 전 저장, 넘기기 실패 뒤 같은 id로 다시 넘김, 막힌 기간 파일(폴더)의 쓰기와 지우기 실패, 안전하지 않은 id, 요약보다 오래된 체크포인트와 새 체크포인트, 카드 표 없는 옛 체크포인트, 재시작 넷을 거친 기간, 아주 큰 시작 시각(`* 1000` 넘침).
-- 합계 34개 파일(`.gitattributes` 포함), 402,276 바이트.
+  - 호출 324개: `collect` 126, `setRunning` 81, `load` 48, `scriptStart` 8, `scriptEnd` 8, `publish` 8, `serviceStop` 4, `delete` 3, `deleteEntry` 2, `clear` 1, 하니스 작업 35(`saveAll` 17, `writePeriod` 12, `block` 1, `unblock` 1, `blockState` 1, `unblockState` 1, `failNextHandOver` 1, `dropAccount` 1). 넘기기 45, 실패 7(`IOException` 4, `IllegalStateException` 1, `IllegalArgumentException` 2; 실패한 곳은 `save` 1, `writePeriod` 2, `deletePeriod` 1, `handOver` 1, `unsafeId` 2), 경고 2. 1차 검토 전에는 25열, 호출 249, 넘기기 37, 실패 6이었습니다.
+  - 다룬 것: `CaptureOutsideSessionTest`, `CaptureOutsideHooksTest`, `OutsideLogStoreTest`(열린 기간 쪽), `AccountDeltaTest`, `OutsidePeriodTest`, `LoginGrantTest`, `GameDayTest`, `CaptureC2QuirksAppTest`의 게임 밖 경우. 특이 동작 9, 10, 14~18, 21. 04:00(GMT+9) 날 경계(전투 스크립트 밖과 안), 한 서버의 두 계정, 두 서버 동시, 서버 모름, 다른 서버의 스크립트, 새 로그인이 아닌 로그인(실패한 로그인, 스냅숏을 바꾸지 않는 로그인), 과일만 바뀐 기간, 기간이 열린 채 지운 계정, 이름 바꾸기 뒤 `publish`, 새 계정의 첫 기간 파일 전 저장, 넘기기 실패 뒤 같은 id로 다시 넘김, 막힌 기간 파일(폴더)의 쓰기와 지우기 실패, 안전하지 않은 id, 요약보다 오래된 체크포인트와 새 체크포인트, 카드 표 없는 옛 체크포인트, 재시작 넷을 거친 기간, 아주 큰 시작 시각(`* 1000` 넘침). 1차 검토에서 더함: 특이 동작 17의 순서가 결과를 가르는 경우, 감싼 시작 시각이 같은 게임 날이라 닫지 않는 경우, 기간 파일 문자열의 짝 없는 서로게이트 5가지, 막힌 상태 파일(폴더)의 저장 실패(11절).
+- 합계 42개 파일(`.gitattributes` 포함), 472,588 바이트.
 
 ## 4. 같음 확인
 
 | 대상 | 테스트 | 결과 |
 |---|---|---|
-| 값 corpus | `tests/c2_outside.rs`(`account_delta_between_equals_kotlin_on_every_pair`, `account_delta_plus_equals_kotlin`, `outside_period_add_and_with_login_equal_kotlin`, `merge_duplicate_sources_equals_kotlin`, `login_grant_equals_kotlin_on_every_text`, `change_source_of_a_path_equals_kotlin`, `game_day_equals_kotlin_on_the_extremes`, `period_files_read_and_write_like_kotlin`) | `between` 21, `plus` 5, `add` 9(단계 23), `merge` 4, 로그인 14, 출처 23, 게임 날 33, 기간 파일 42(읽힘 16, 실패 26). 값과 바이트 모두. 다름 0 |
-| 세션 corpus | `tests/c2_outside.rs` `every_session_replays_like_kotlin` | 25열, 호출 249개. 호출마다 실패 여부(Rust가 계산한 실패는 예외 종류까지), `period_id_used`, 경고 수, 넘긴 항목(이름 포함)과 그 순간의 파일, 공개 목록, 호출 뒤의 기간 파일 텍스트와 상태 파일 sha256. 다름 0 |
+| 값 corpus | `tests/c2_outside.rs`(`account_delta_between_equals_kotlin_on_every_pair`, `account_delta_plus_equals_kotlin`, `outside_period_add_and_with_login_equal_kotlin`, `merge_duplicate_sources_equals_kotlin`, `login_grant_equals_kotlin_on_every_text`, `change_source_of_a_path_equals_kotlin`, `game_day_equals_kotlin_on_the_extremes`, `period_files_read_and_write_like_kotlin`) | `between` 21, `plus` 5, `add` 9(단계 23), `merge` 4, 로그인 14, 출처 23, 게임 날 33, 기간 파일 47(읽힘 21, 실패 26). 값과 바이트 모두. 다름 0 |
+| 세션 corpus | `tests/c2_outside.rs` `every_session_replays_like_kotlin` | 33열, 호출 324개. 호출마다 실패 여부(Rust가 계산한 실패는 예외 종류까지)와 실패한 곳(`failedIn`: `save`, `writePeriod`, `deletePeriod`, `handOver`, `publish`, `unsafeId`), `period_id_used`, 경고 수, 넘긴 항목(이름 포함)과 그 순간의 파일, 공개 목록, 호출 뒤의 기간 파일 텍스트와 상태 파일 sha256. 합계를 고정합니다: 호출 324, 넘기기 45, 경고 2, 실패한 곳별 수(위 3절). 다름 0 |
 | 게임 날 계산 corpus | `tests/c2_calc.rs` `game_day_equals_kotlin_on_every_row` | 44줄, 다름 0 |
 | 옛 파일 corpus | `tests/c2_old_files.rs` `every_old_file_case_reads_like_kotlin` | 46건 모두 실행(기간 19건 포함, `LATER_STEPS` 없앰). `openPeriods`(기본값까지 적은 기간), `closedEntries`, `outsideWarnings`, 되돌린 계정의 요약과 갱신 시각과 표시 이름, 상태 파일 바이트. 다름 0 |
 | 합성 단계 열(형식 4) | `tests/c2_steps.rs` | 아래 5절. 다름 0 |
@@ -1124,10 +1124,11 @@ C2.9(실패)와의 연결
 
 - `CaptureReplayHarness`에 `onOutside` 기록 고리를 더했습니다(테스트 전용). 고리가 있으면 `CaptureAccounts.load` 뒤 색인을 폴더 이름순으로 다시 놓습니다(3절의 목록 순서와 같은 까닭). 게임 밖 세션 호출(`load`, `setRunning`, `scriptStart`, `scriptEnd`, `serviceStop`, `collect`, `delete`, `clear`, `deleteEntry`, `publish`)마다 호출 이름, 인자, 새 기간 id를 썼는지, 실패(예외 종류), 넘긴 항목, 호출 뒤 공개 목록, 계정마다 서버와 표시 이름, 호출 앞뒤의 기간 파일 바이트를 받습니다. 고리가 없으면 하니스는 그대로입니다(`CaptureReplayGoldenTest` 통과).
 - 줄 형식: 첫 줄 `{"format":4,…}`.
-  - 게임 밖 세션에 닿은 줄에 `outside`(호출 목록)가 붙습니다. 호출: `call`, 인자(`ids`, `value`, `battle`, `server`, `path`, `id`), `periodId`, `periodIdUsed`, `servers`, `names`, `failure`, `handOvers`, `open`(항목: `id`, `accountId`, `accountName`, `startedAt`, `endedAt`, `period` 바이트), `filesBefore`, `files`(계정마다 `sha256`, `len`, 합성 열은 `utf8`까지).
+  - 게임 밖 세션에 닿은 줄에 `outside`(호출 목록)가 붙습니다. 호출: `call`, 인자(`ids`, `value`, `battle`, `server`, `path`, `id`), `periodId`, `periodIdUsed`, `servers`, `names`, `failure`, `handOvers`, `open`(항목: `id`, `accountId`, `accountName`, `startedAt`, `endedAt`, `period` 바이트), `filesBefore`, `files`(계정마다 `sha256`, `len`, 합성 열은 `utf8`까지). 실패했을 때만 `failedIn`(실패한 곳, 3절과 같은 이름, 1차 검토에서 더함)이 붙습니다. 실패가 없는 줄의 바이트는 전과 같습니다.
   - 응답 줄의 `collect`가 받는 상태는 그 줄의 병합 이전 상태와 결과이고, `new_login`은 그 줄의 병합 결과입니다.
   - 주회 호출 없이 게임 밖 호출만 있는 작업(`deleteAccount`, `rename`, `serviceStop`, `deleteOutsideEntry`, `clearOutsideEntries`, `deleteAll`)에도 작업 줄이 생깁니다(합성 7줄). 이 줄에는 `run`이 없고, 기존 작업 줄 수(69)에 세지 않습니다.
-- Rust는 열마다 임시 폴더와 `OutsideSession` 하나를 이어 가며 같은 호출을 하고, 효과를 실행해 넘긴 항목, 공개 목록, 기간 파일을 견줍니다. 하니스가 세션 밖에서 파일을 바꾼 곳은 `filesBefore`에서 알 수 있고, 합성 열에서는 그 바이트를 그대로 써 두고 이어 갑니다. 그런 곳은 1곳입니다(`appRestartWithANewerSummarySkipsTheBaseline`의 `unstashFile` 뒤 `load`). 녹화 열에서는 그런 곳이 있으면 다름으로 셉니다(0곳).
+- Rust는 열마다 임시 폴더와 `OutsideSession` 하나를 이어 가며 같은 호출을 하고, 효과를 실행해 넘긴 항목, 공개 목록, 기간 파일을 견줍니다. 하니스가 세션 밖에서 파일을 바꾼 곳은 `filesBefore`에서 알 수 있고, 합성 열에서는 그 바이트를 그대로 써 두고 이어 갑니다. 그런 곳은 1곳입니다(`appRestartWithANewerSummarySkipsTheBaseline`의 `unstashFile` 뒤 `load`). 1차 검토 뒤로는 덮어쓴 곳을 세어 이 한 곳(`appRestartWithANewerSummarySkipsTheBaseline #5 load`)으로 고정하고, 수나 자리가 다르면 실패합니다. 녹화 열에서는 그런 곳이 있으면 다름으로 셉니다(0곳).
+- 실패한 곳 비교(1차 검토): Rust가 실패시킨 효과의 종류를 `failedIn`과 견줍니다. 합성 열과 녹화 열에 게임 밖 실패가 하나도 없어, 이 비교를 깨도 실패하지 않습니다(가드로 확인되지 않음, 11절). 실패는 세션 corpus가 다룹니다.
 - 고정한 수(기존과 같음): 15열, 응답 줄 93, 병합 92단계, 명단 줄 11, 작업 줄 69, 주회 호출 75(`finish` 4), 주회 수집 92, 전달 8, `finish` 4.
 - 더 고정한 수: 게임 밖 줄 168(응답 줄 92, 작업 줄 76), 게임 밖만 있는 작업 줄 7, 게임 밖 호출 180(`collect` 92, `setRunning` 35, `load` 18, `scriptEnd` 16, `scriptStart` 12, `clear` 2, `delete` 2, `deleteEntry` 1, `publish` 1, `serviceStop` 1), 넘기기 23.
 - 커밋된 열 가운데 이 단계를 다루는 것: `gameDayBoundaryOutsideBattleScript`, `loginDuringBattleScriptOnNewGameDay`, `krAndJpAccountsActiveTogetherAcrossTheGameDay`, `accountDeletedWhileOutsidePeriodOpen`, `twoAccountsAlternateOnTheSameServer`, `twoServersSavedAndClosedInOneStep`, `appRestartRestoresTheBaseline`, `appRestartWithANewerSummarySkipsTheBaseline`, `twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds`, `lifecycleCallsRenameFlushAndDeletes`.
@@ -1142,19 +1143,23 @@ C2.9(실패)와의 연결
 - 값으로 푸는 할당은 모두 `Meter`(상한 `STATE_CAP`, 64 MiB)를 거칩니다. 문자열(기간 id, 계정 id, 출처 경로), 따옴표 숫자의 임시 사본(맵 키 포함), 기준선 표 텍스트(정규 텍스트로 다시 씀)와 이름, 그 `Arc`, 표 목록과 이름 색인(해시 표), 출처와 로그인 목록, 맵을 셉니다. 넘거나 할당이 실패하면 `TooLarge`.
 - 엄격함: 모르는 키는 실패, 빠진 필수 필드는 실패, 같은 키는 뒤의 값(맵은 첫 위치에 마지막 값), 따옴표 숫자와 대소문자 섞인 불리언은 Kotlin `Json`처럼 받습니다. 실패는 `ReadPeriod::Failed(Unreadable | TooLarge)`이고 `load`는 그 계정을 건너뛰며 경고 하나를 셉니다.
 
-호출마다 계량하는 것(한도 = 세션의 상한, 기본 `STATE_CAP`, 호출마다 새 계량기)
+호출마다 계량하는 것(1차 검토 반영 뒤, 11절)
 
-- `AccountDelta::between`(아이템, 카드 수 맵), `plus`, `OutsidePeriod::add`, `with_login`, `merge_duplicate_sources`, 기간 복사(`try_clone`, 출처 경로와 계정 id 문자열 포함), `load`의 같은 출처 합치기.
-- 넘거나 실패하면 `Outcome.failure = TooLarge | OutOfMemory`이고, 그 호출의 기간은 바뀌지 않습니다(단위 테스트 `an_account_delta_over_the_cap_is_an_outside_failure_that_changes_nothing`).
-- `load`의 같은 출처 합치기는 출처를 해시 표로 묶고, 그 표도 셉니다.
+- 호출 하나(`collect`, `set_running`, `script_start`, `service_stop`, `delete`, `clear`, `delete_entry`, `publish`, `load`)에 계량기 하나를 씁니다. `Outcome`이 들고, 한도는 세션의 `cap`(기본 `STATE_CAP`)입니다. 그 호출이 만드는 할당은 모두 만들기 전에 이 계량기로 세고, 모두 실패할 수 있습니다.
+  - `AccountDelta::between`(아이템, 카드 수 맵), `OutsidePeriod::add`, `with_login`(`with_login_metered`), 기간 복사(`try_clone`, 출처 경로와 계정 id 포함), 출처 경로(`ChangeSource::of_metered`).
+  - 새 기간과 `Pending`의 `Arc`, 기간 id, 계정 id, 서버 이름의 복사(`Outcome::text`), 기준선 표 목록(`baseline_of`, 표 6개까지, `Arc`만 복제).
+  - 효과 목록, 효과마다의 되돌림 표시(`marks`), 되돌림 기록(`undo`), 공개 목록과 그 문자열, 닫거나 지울 계정 목록(`gather`), 세션의 기간 목록 늘리기.
+  - `load`: 되돌리기 목록, 경고 목록, 기준선 표 목록 복사(`copy_tables`), 기간의 `Arc`.
+- 넘으면 `Outcome.failure = TooLarge`, 할당이 실패하면 `OutOfMemory`입니다. 그 앞의 효과는 목록에 있고 실행합니다(Kotlin이 던지기 전까지 한 것). 차이 계산에서 넘으면 그 계정의 기간은 바뀌지 않습니다(단위 테스트 `an_account_delta_over_the_cap_is_an_outside_failure_that_changes_nothing`).
+- 되돌리기(`restore_resource_baseline`)는 자기 계량기(`ReadOptions.cap`)로 표 목록을 셉니다.
+- `load`가 파일마다 읽는 값(`read_period_file_with`, 같은 출처 합치기, 해시 표 포함)은 파일마다의 읽기 계량기로 셉니다(위).
 
-할당은 실패할 수 있지만 세지 않는 것
+세지 않는 것(상수 상한)
 
-- 기준선 표 목록(`baseline_of`, 표 6개까지, `Arc`만 복제), 되돌리기의 표 목록, 효과 목록과 효과마다의 스냅숏(계정 수만큼의 `Arc`), 공개 목록, 기간 id 복사(`try_reserve_exact`).
-
-세지 않는 것
-
-- 부르는 쪽이 준 짧은 문자열(계정 id, 서버, 요청 경로, 기간 id 후보)의 복사, `load`의 경고와 되돌리기 목록(계정마다 하나), `stopped_at`의 스냅숏 되돌림(계정 수만큼의 `Arc`).
+- `stopped_at`: 되돌림 기록을 거꾸로 풀어 `Arc`를 제자리에 돌려놓습니다. 지운 기간을 다시 넣을 때는 목록의 용량이 남아 있어 새로 잡지 않습니다(`try_reserve(1)`은 실패할 수 있게 둠).
+- `Arc::new` 자체: 계량기가 크기를 먼저 세지만(`Meter::arc`), 표준 `Arc`는 할당 실패를 돌려주지 못합니다(안정판에 `try_new` 없음). 크기는 `Pending`, `OutsidePeriod`의 고정 크기입니다.
+- 로그인 응답의 정규화(`login_friend_points`, `login_breakdown`의 `canonical`): C1의 `Budget`(`MAX_OUTPUT`)으로 셉니다. 행의 `nid`, `resCode`는 복사하지 않고 정규 텍스트의 바이트로 견줍니다(`period.rs` `plain_content`). 정규 텍스트의 문자열 이스케이프는 따옴표, 역슬래시, 제어 문자뿐이라 `login`, `00`과 견줄 때 풀 필요가 없습니다. 단위 테스트 `a_login_row_is_matched_on_its_canonical_text_without_a_copy`.
+- `load`의 경로(`accounts_dir.to_path_buf()`, 파일마다 `join`): 경로 길이만큼이고, 파일마다 잠깐 듭니다.
 
 쓰기
 
@@ -1174,13 +1179,17 @@ C2.9(실패)와의 연결
 - 다시 읽히지 않을 기간과 되돌리기를 `TooLarge`로 버리는 것(10절)도 Kotlin과 다릅니다. Kotlin은 그런 기간 파일을 쓰고, 다음 시작에서 읽지 못하거나 메모리를 다 씁니다.
 - 시각: Kotlin은 한 `collect` 안에서 `now()`를 여러 번 읽습니다(`CaptureOutsideSession.kt:121`, `:127`, `:139`, `:181`). Rust는 호출마다 시각 하나를 받습니다. 그 사이에 시계가 넘어가는 경우만 다르고, corpus와 단계 열(시계 고정)에서는 같습니다.
 - 기준선에 `null` 표가 있는 기간을 쓸 때: Kotlin은 `outside-period.json.tmp`를 쓰다가 던져 반쯤 쓴 임시 파일을 남기고(`OutsideLogRepository.kt:101-109`), Rust는 임시 파일을 만들지 않습니다. `outside-period.json` 자체와 기간은 두 쪽이 같습니다.
+- `AccountDelta.between`의 메모리 부족: Kotlin은 `runCatching`(`AccountDelta.kt:51`, `:87`)으로 `OutOfMemoryError`까지 삼켜 빈 차이를 냅니다(기록하지 않고 체크포인트만 함). Rust는 같은 카드 표를 세지 않고 건너뛰어 그 몫의 할당이 없고, 할당이 실패하면 `OutOfMemory`입니다(효과 없음, C2-5가 경고로 바꿈). 그래서 메모리가 모자랄 때 두 쪽이 다를 수 있습니다. 입력만으로는 생기지 않습니다(설계 0027 C2.8).
 - 그 밖의 차이는 값, 세션, 옛 파일 corpus와 합성, 녹화 단계 열에서 찾지 못했습니다.
 
 Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 
 - `app/src/main/java/io/github/fate_grand_automata/capture/CaptureOutsideSession.kt:36-37`: 기준선 표를 `JsonUnquotedLiteral`로 쓰는데, 이 함수는 `null` 글자를 거절합니다. 그래서 기준선 표가 `null`인 기간 파일은 읽히지만(`:35`) 다시 쓰지 못하고(`JsonEncodingException`), 그 계정의 기록과 체크포인트가 그 뒤로 모두 실패합니다. 그런 파일을 읽으면 되돌리기가 `null` 텍스트를 상태에 넣고(`CaptureAccounts.kt:406`), 다음 기록이 그것을 기준선으로 가져가므로 앱 안에서도 이어집니다. corpus `period-file.json`의 `baseline-null-value`(`writtenFailure`).
 - `CaptureOutsideSession.kt:125`: 새 로그인인지를 `rawLoginResponse`의 객체 동일성(`!==`)으로 봅니다(설계와 지시문은 `:139`라고 적었지만 지금 코드는 `:125`). Rust는 C2-1 병합의 `new_login`을 씁니다. corpus와 단계 열에서 같습니다.
-- `CaptureOutsideSession.kt:65`, `:121`, `:185`: 초를 `* 1000`으로 밀리초로 바꿀 때 조용히 넘칩니다. 세션 `a-huge-start-time-wraps-in-the-game-day`.
+- `CaptureOutsideSession.kt:65`, `:121`, `:185`: 초를 `* 1000`으로 밀리초로 바꿀 때 조용히 넘칩니다.
+  - `:65`(공개)와 `:185`(넘기기)는 세션 `a-huge-start-time-wraps-in-the-game-day`가 다룹니다.
+  - 처음 기록은 이 세션이 `:121`(로그인 때 게임 날 비교)도 다룬다고 적었는데, 틀렸습니다. 이 세션의 시작 시각(9223372036854776)은 감싸도 포화해도 다른 날이라, `:121`의 감싸기를 바꿔도 결과가 같았습니다(검증자 지적).
+  - `:121`은 1차 검토에서 더한 `q10-a-start-time-that-wraps-into-the-same-game-day-keeps-the-period`가 다룹니다. 시작 시각이 지금 + 18446744073709551이라, 감싸면 같은 날이 되어 닫지 않고, 포화하면 닫습니다.
 - `CaptureAccounts.kt:405-406`: 되돌리기는 `userGame`, `tblUserGame`, `userItem`을 체크포인트에 없어도 늘 상태에서 뺍니다. 그래서 `userGame`이 없는 체크포인트를 되돌리면 그 계정 상태의 `userGame`(그리고 요약의 바탕)이 사라집니다. 카드 표는 체크포인트에 있을 때만 바꿉니다.
 - `CaptureAccounts.kt:406`: 체크포인트의 표 텍스트를 확인 없이 상태에 넣습니다(배열이 아닌 텍스트, `null` 포함).
 - `CaptureAccounts.kt:407-409`: 되돌린 상태를 `resident`, `dirty`에 먼저 넣고 `touch`(요약 갱신)를 부릅니다. 요약이 실패하면 경고가 하나 나고, 상태는 되돌린 채 나중에 저장되지만 색인의 요약은 옛 값으로 남습니다.
@@ -1188,14 +1197,15 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 
 ## 8. C2-5가 정할 것
 
-- 효과 실행기: 효과를 순서대로 실행하고, 실패하면 `stopped_at(&outcome, k)` 뒤 멈춥니다. `outsideWork`로 감싼 호출(`CaptureTracker.kt:133`, `:138`, `:165`, `:217`, `:264`, `:274`, `:275`, `:278`)은 세지 않는 경고로, 감싸지 않은 세 곳(7절)은 지금처럼 던질지 정합니다.
+- 효과 실행기: 효과를 순서대로 실행하고, 실패하면 `stopped_at(&mut outcome, k)` 뒤 멈춥니다. `outsideWork`로 감싼 호출(`CaptureTracker.kt:133`, `:138`, `:165`, `:217`, `:264`, `:274`, `:275`, `:278`)은 세지 않는 경고로, 감싸지 않은 세 곳(7절)은 지금처럼 던질지 정합니다.
 - `load`의 되돌리기: `Restore::applies(요약의 lastUpdateTime)`을 먼저 보고, 참일 때만 상태를 얻어(`stateOf`) `restore_resource_baseline`을 부르고, 결과를 `resident`, `dirty`, 요약에 반영합니다. 모두 `Publish` 효과보다 먼저입니다. 경고 수는 `LoadOutcome.warnings`와 요약 실패의 합입니다.
-  - `Err(TooLarge)`(되돌린 상태가 다시 읽히지 않음)이면 상태를 그대로 두고 경고 하나를 셉니다. 기간은 이미 열려 있습니다. Kotlin에서 되돌리기가 던질 때와 같은 자리입니다(`CaptureOutsideSession.kt:86-88`, `periods[id] = saved` 뒤의 `runCatching`).
+  - `Err(TooLarge)`(되돌린 상태가 다시 읽히지 않음)와 `Err(OutOfMemory)`(표 목록의 할당 실패)이면 상태를 그대로 두고 경고 하나를 셉니다. 기간은 이미 열려 있습니다. Kotlin에서 되돌리기가 던질 때와 같은 자리입니다(`CaptureOutsideSession.kt:86-88`, `periods[id] = saved` 뒤의 `runCatching`).
 - 기간 id: Rust는 `collect`마다 후보 id를 받고 `period_id_used`로 썼는지 알려 줍니다. Kotlin은 기간을 열 때만 `periodId()`(UUID)를 부릅니다. 호출마다 UUID를 만들지, 쓰지 않은 후보를 다음에 다시 쓸지 정합니다(id 값은 저장 바이트에 들어가므로 Kotlin처럼 열 때 하나).
 - `Servers` 맵: `collect`, `script_start`에 열린 기간의 모든 계정과 응답 계정의 `accounts.serverOf`를 넘깁니다. 매 호출 맵을 만들지, 세션이 들고 있을지 정합니다.
 - `held_bytes`를 계정 상한에 언제 더하고(응답마다, 저장 때), 넘으면 무엇을 할지(기간을 닫을지, 기록을 거절할지). run의 `held_bytes`를 함께 셀지도 C2-3에서 넘어온 몫입니다.
 - 기간 파일 읽기의 빠른 길: 지금은 정확한 길(테이프 해석과 정규 텍스트 다시 쓰기)만 있고, 5 MB 파일에 PC에서 약 31 ms로 Kotlin과 비슷합니다([capture-c2-speed.md](capture-c2-speed.md) "PC (C2-4)"). C2-1 `account-state.json` 읽기의 정규 텍스트 빠른 길과 같은 것을 붙일지 속도 라운드에서 정합니다.
 - C2-3 8절: run `collect`가 실패한 응답에서 게임 밖 기록을 할지.
+- `OutOfMemory`(1차 검토): 세션 호출의 `Outcome.failure = OutOfMemory`는 다른 게임 밖 실패와 같이 세지 않는 경고 하나로 바꿉니다(`outsideWork`). 그 앞의 효과는 실행하고, 세션은 멈춘 상태 그대로 이어 갑니다. Kotlin에서 `OutOfMemoryError`가 그 자리에서 던져져 `outsideWork`의 `runCatching`이 받는 것과 같은 자리입니다. 되돌리기의 `Err(OutOfMemory)`는 위 `Err(TooLarge)`와 같습니다.
 
 ## 9. 가드 확인
 
@@ -1259,7 +1269,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 | 값 계량 | `Meter`(`STATE_CAP`) | 같음 |
 | 버퍼 예약 실패, `read_to_end`의 `OutOfMemory` | `OutOfMemory`, `Unreadable` | `TooLarge` |
 | 해석과 값의 할당 실패 | `OutOfMemory` | `TooLarge` |
-| 문자열 | 계량은 길이 + 8만 하고, 세지 않는 임시 사본 둘(`owned`, `from_utf8_lossy`) | 센 버퍼 하나에 바로 씀(UTF-8이 아닌 곳은 U+FFFD, 결과는 전과 같음) |
+| 문자열 | 계량은 길이 + 8만 하고, 세지 않는 임시 사본 둘(`owned`, `from_utf8_lossy`) | 센 버퍼 하나에 바로 씀(UTF-8이 아닌 곳은 U+FFFD, 결과는 전과 같음). 1차 검토에서 짝 없는 서로게이트는 Kotlin처럼 `?`로 바꿈(11절) |
 | 따옴표 숫자 임시 사본 | 실패하면 `Unreadable`, 세지 않음 | 셈, 실패하면 `TooLarge` |
 | 기준선의 같은 이름 표 | 표마다 앞의 표를 모두 훑음(표 수의 제곱) | 이름 색인(해시 표, 셈) |
 
@@ -1286,6 +1296,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 
 - 되돌린 상태를 `AccountState::fits_read(ReadOptions::default())`(#971의 `merge_capped`과 같은 검사)에 통과시키고, 넘으면 `Err(OutsideFailure::TooLarge)`입니다. 상태는 바뀌지 않습니다. 시험용 `restore_resource_baseline_with(…, options)`가 한도를 받습니다.
 - 처리는 8절(경고 하나, 기간은 열린 채).
+- `"userSvt":null`(1차 검토에서 Opus가 확인): 기간 파일의 기준선에 `null` 표가 있으면 되돌리기는 그 텍스트를 그대로 상태에 넣습니다(`outside.rs` `restore_resource_baseline_with`, 표 텍스트를 확인하지 않음). 그 상태를 쓴 `account-state.json`을 Rust는 `Unreadable`로 읽습니다. Kotlin도 엄격한 읽기(`AccountState.kt:324`, 배열이 아닌 표는 `check(!strict)`)로 그 파일을 읽지 못합니다. 두 쪽이 같습니다(Kotlin의 되돌리기도 확인 없이 넣음, 7절 `CaptureAccounts.kt:406`).
 
 그 밖에 쓰는 것
 
@@ -1332,3 +1343,126 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 
 - 기록마다 `fits_read`를 거칩니다. 처음 만든 셈(기준선 텍스트를 늘 `text_charge`로 UTF-8 검사)은 `item` `record`가 0.0033 → 0.0954 ms였습니다. 거친 값에서 UTF-8 검사를 빼(#971의 상태와 같은 방식) 0.0039 ms가 되었습니다.
 - 다시 잰 표는 [capture-c2-speed.md](capture-c2-speed.md) "PC (C2-4, #971 반영 뒤)"에 있습니다.
+
+## 11. 1차 검토 반영 (PR #972)
+
+- 지시: 1차 검토(`c2-4-r1`). `origin/rust`는 `e76fb9d78` 그대로라 병합할 것이 없었습니다.
+- 운영 Kotlin은 바꾸지 않았습니다. Kotlin 쪽은 corpus 생성기와 하니스(테스트 전용)만 바꾸었습니다.
+
+1. 아무것도 고정하지 않던 테스트
+
+- 특이 동작 17의 순서(`outside.rs` `collect_into`, 735-744행: 다른 계정 닫기 → 스크립트 검사)
+  - 전의 세션 `q17-another-account-on-the-same-server-closes-before-the-script-check`는 `scriptStart(KR)`가 A를 이미 닫아, 순서를 바꿔도 결과가 같았습니다.
+  - 새 세션 `q17-an-account-that-moves-to-the-script-server-closes-before-the-script-check`(Opus의 입력):
+    1. A가 JP 응답으로 기간을 엽니다.
+    2. `scriptStart(KR)`는 A가 JP라 닫지 않습니다.
+    3. 본문 계정이 A인 KR 응답: 스크립트 중이라 기록하지 않지만, A의 서버가 KR이 됩니다.
+    4. B의 KR 응답: 스크립트 검사 전에 A를 닫아 넘깁니다.
+  - 순서를 바꾸면 이 세션 하나만 다릅니다(가드).
+- `* 1000` 감싸기(747행): 새 세션 `q10-a-start-time-that-wraps-into-the-same-game-day-keeps-the-period`(시작 시각 = 지금 + 18446744073709551). 감싸면 같은 게임 날이라 닫지 않습니다. `saturating_mul`로 바꾸면 이 세션 하나만 다릅니다. 기록 정정은 7절.
+
+2. `outside-period.json` 문자열의 짝 없는 서로게이트
+
+- Kotlin: `\uDC00` 같은 이스케이프를 문자 하나로 읽고, 파일에 쓸 때 UTF-8 인코더가 `?`로 씁니다.
+- Rust(전): `d_string`이 `utf8_chunks`로 UTF-8이 아닌 조각마다 U+FFFD를 썼습니다. 서로게이트 하나가 U+FFFD 셋이 되었습니다.
+- Rust(뒤): `period_file.rs` `d_string`(403-413행)이 C2-1 쓰기의 규칙을 함께 씁니다(`write.rs` `unpaired`, `chars`, 245-268행).
+  - 테이프의 짝 없는 서로게이트(WTF-8 3바이트)는 `?`, 입력에서 UTF-8이 아니던 바이트는 U+FFFD입니다.
+  - 쓸 바이트 수를 먼저 세어(`Count`) 그만큼 계량기로 잡고 씁니다.
+- 모든 문자열 필드(기간 id, 계정 id, 출처 경로)가 이 함수를 거칩니다. 그래서 다시 쓴 파일, 공개 항목, 넘기는 항목이 Kotlin과 같습니다.
+- Kotlin 메모리 안의 문자열은 짝 없는 서로게이트 문자를 들고, Rust는 `?`를 듭니다. 파일(`outside-period.json`, `outside-log.json`)에 쓰이는 바이트는 같습니다.
+- corpus(Kotlin이 만듦):
+  - 값 `period-file.json` 5건. 기간 id, 계정 id, 출처 경로에 같은 문자열을 넣었고, 읽기와 다시 쓰기를 봅니다.
+  - 세션 5열 `a-period-file-string-with-*`(짝 없는 앞쪽, 짝 없는 뒤쪽, 맞는 쌍, 끝의 앞쪽, 뒤바뀐 쌍). 기간 파일을 써 두고 재시작해서 읽고, 공개하고, 다음 기록이 파일을 다시 쓰고, 닫을 때 넘깁니다.
+
+3. 계량 밖 할당(C-8)
+
+- 검증자가 짚은 곳:
+  - `period.rs` `text_of`의 `Cow::into_owned`: 복사하지 않고 정규 텍스트의 바이트로 견줍니다(`plain_content`, 224행). 6절 "세지 않는 것"에 까닭을 적었습니다.
+  - `with_login`의 새 `Meter::new(STATE_CAP)`: `record`는 호출의 계량기로 `with_login_metered`(421행)를 부릅니다. `with_login`은 값 corpus용으로 남겼습니다.
+  - `stopped_at`의 복제와 효과마다의 스냅숏(계정 수 × 효과 수): 없앴습니다.
+    - 대신 바뀐 것만 되돌림 기록(`Undo::Replaced`, `Pushed`, `Removed`)으로 남기고, 효과마다 그때의 기록 길이를 표시합니다.
+    - 둘 다 호출의 계량기로 셉니다.
+    - `stopped_at(k)`는 효과 `k`의 표시까지 기록을 거꾸로 풉니다.
+  - `close_where`, `clear`의 `collect()`: `gather`(527행)가 개수를 먼저 세어 계량기로 잡고, id를 센 복사로 담습니다.
+  - `c.period_id.to_owned()`: 센 복사(`Outcome::text`)로 바꾸었습니다. 6절이 `try_reserve_exact`라고 적던 것도 고쳤습니다.
+- 더 찾은 곳(같이 고침):
+  - 출처 경로(`ChangeSource::of`의 `to_owned`, `of_metered`로)
+  - 효과의 계정 이름, 넘기는 항목의 id와 계정 id, 공개 목록 문자열
+  - `load`의 경고와 되돌리기 목록, 세션의 기간 목록 늘리기
+  - 서버 이름, `delete_entry`의 계정 id
+- 지금의 규칙은 6절 "호출마다 계량하는 것"과 "세지 않는 것"입니다.
+  - 호출 하나에 계량기 하나를 씁니다. 전에는 차이 계산, 기간 더하기, 기간 복사가 저마다 `STATE_CAP` 계량기를 받았습니다.
+  - 그래서 한 호출이 새로 잡는 것의 합이 `cap` 아래입니다.
+  - 기간이 `cap`에 아주 가까우면 전보다 먼저 `TooLarge`가 될 수 있습니다. 기간 파일은 실제로 수 MB 아래라 닿지 않습니다.
+- 할당 주입:
+  - `Meter`에 테스트 전용 고리를 더했습니다(`refusing_at`, `allocations`, `#[cfg(test)]`).
+  - 고리는 계량한 할당의 n번째를 `OutOfMemory`로 거절합니다. 운영 빌드에서는 아무것도 하지 않습니다.
+  - `OutsideSession`도 테스트에서만 그 n을 받습니다.
+- 새 단위 테스트(`outside.rs`):
+  - `every_allocation_of_a_call_is_counted_and_a_refused_one_is_out_of_memory`
+    - 호출 11가지: 새 기간 기록, 다른 출처 기록, 로그인 보상, 체크포인트, 다른 계정 닫기와 기록, 수집 끄기, `load`(되돌리기 1, 경고 2), `script_start`, `delete_entry`, `clear`, `publish`.
+    - 각 호출의 계량한 할당 수를 고정합니다: 35, 33, 29, 8, 53, 33, 16, 20, 8, 11, 7(합 253).
+    - 할당을 하나씩 거절하면 모두 `OutOfMemory`이고, 거절하지 않으면 성공하는지 봅니다.
+    - 할당 하나를 계량기 밖으로 옮기면 수가 바뀌어 실패합니다(가드 43건).
+  - `stopping_at_any_effect_leaves_the_periods_kotlin_held_there`
+    - 두 계정의 기간이 열린 세션에서, B의 응답이 A를 닫고 B를 기록하는 호출(효과 7개)을 씁니다.
+    - 효과마다 멈춰, 그때 Kotlin이 들고 있던 기간과 같은지 봅니다(목록 순서, `Arc`까지).
+  - `a_restore_counts_its_table_list_and_a_refused_one_is_out_of_memory`: 되돌리기의 표 목록(할당 1, 48 바이트)과 그 거절.
+  - `a_login_row_is_matched_on_its_canonical_text_without_a_copy`: `"login"`, `"00"`도 보상 30으로 읽고, `resCode` `01`은 0.
+- 실제 할당 실패로 시험하지 않은 길(검증자 목록):
+  - 목록: `owned`(지금은 `Outcome::text`, `text_copy`), `copy_tables`, `baseline_of`, `emit`, `set`, `open_entries`(`entries`), 되돌리기의 표 목록 예약.
+  - 이제 모두 `Meter`의 `exact`, `push`, `reserve`, `arc`를 거칩니다. 위 주입 테스트가 할당마다 계량기 쪽에서 거절해 봅니다.
+  - 할당자가 실제로 거절하는 경우는 `Meter` 단위 테스트(`a_vec_reservation_that_the_allocator_refuses_is_out_of_memory`, 용량 넘침으로 `try_reserve_exact`가 실제로 실패)만 봅니다.
+  - 세션 호출에서 할당자가 거절하게 할 고리는 없습니다. 64 MiB 상한 안의 요청은 용량 넘침이 나지 않습니다.
+  - `Arc::new`는 6절과 같습니다.
+
+4. 느슨하던 비교
+
+- 실패한 곳(`failedIn`) 기록:
+  - Kotlin corpus 생성기와 단계 열 하니스가 실패한 곳을 적습니다(`CaptureReplayHarness.kt` `outsideFailedIn`).
+  - 예외의 호출 스택에서 `CaptureOutsideSession`의 첫 프레임과 그것이 부른 함수로 정합니다: `save`, `writePeriod`, `deletePeriod`, `handOver`, `unsafeId`, 그 밖에는 세션 함수 이름.
+- `c2_outside`:
+  - Rust가 실패시킨 효과의 종류(`effect_kind`)를 `failedIn`과 견줍니다.
+  - 세션 `a-blocked-state-file-fails-the-save`(상태 파일 자리를 폴더로 막음)를 더해 `save`도 다룹니다. Rust 흉내 저장도 실패를 돌려주고, 실패하면 저장 전 상태로 남습니다(Kotlin `dirty`와 같음).
+  - `publish`의 실패는 corpus에 없습니다. Kotlin `publish`에서 던질 길이 없습니다.
+- `c2_steps`: 같은 비교를 합니다. 다만 열에 게임 밖 실패가 없어 가드로 확인되지 않습니다(5절).
+- `Outside::sync`: 덮어쓴 곳을 세어 한 곳으로 고정합니다(5절).
+- `c2_outside` 합계: 호출 324, 넘기기 45, 경고 2, 실패한 곳별 수를 고정합니다(3절, 4절).
+
+5. 기록과 설계
+
+- 설계 0027 C2.8 "알고 받아들인 차이"에 넣은 것:
+  - 다시 읽히지 않을 기간과 되돌리기의 `TooLarge`(Kotlin이 하는 일, C2-5가 할 일)
+  - 게임 밖 호출의 계량과 `OutOfMemory`
+  - `AccountDelta.between`의 메모리 부족 차이
+- 이 문서: 6절(계량), 7절(`:121` 정정, `runCatching` 차이), 8절(`OutOfMemory`), 10절(`"userSvt":null`).
+- 속도: 검증자의 표와 판정을 [capture-c2-speed.md](capture-c2-speed.md) "PC (C2-4, 1차 검토)"에 적었습니다.
+  - Kotlin의 빠른 회(약 25~27 ms)가 Rust의 고른 값보다 빠릅니다.
+  - 그래서 "Rust가 느리지 않다"는 `login` 해석(C1 해석기, C1s)과 `load`(정확한 길 읽기, 정규 텍스트 빠른 길은 C2-5s 후보)에서 맞지 않습니다.
+  - 이번 바꿈 뒤 Rust만 한 번 다시 잰 값은 그 절에 있습니다(`record`, `login` 게임 밖은 전과 같음).
+
+가드 확인(1차 검토분, 62건)
+
+| 바꾼 것 | 실패한 테스트 |
+|---|---|
+| `outside.rs` `collect_into`의 스크립트 검사를 다른 계정 닫기보다 앞으로 | `c2_outside` `every_session_replays_like_kotlin`(`q17-an-account-that-moves-…` 하나만 다름) |
+| `outside.rs` 로그인 게임 날 비교의 `wrapping_mul`을 `saturating_mul`로 | `c2_outside` `every_session_…`(`q10-a-start-time-that-wraps-…` 하나만 다름) |
+| `period_file.rs` `d_string`을 전처럼 `from_utf8_lossy`로 | `c2_outside` `period_files_read_and_write_like_kotlin`, `every_session_…`(짝 없는 서로게이트 4열) |
+| `write.rs` `unpaired`의 서로게이트 `?`를 U+FFFD로 | 같음 |
+| `period_file.rs` `d_string` 버퍼를 세지 않음 | 단위 `the_read_of_a_written_period_charges_what_it_counted` |
+| `outside.rs` `persist`가 `WritePeriod`를 `Save`보다 먼저 | `c2_outside` `every_session_…`(막힌 기간 파일, 막힌 상태 파일) |
+| `c2_outside` `effect_kind`의 `Save`를 `writePeriod`로 | `c2_outside` `every_session_…`(막힌 상태 파일) |
+| `c2_outside` 호출, 넘기기, 경고, 실패 합계를 하나씩 틀리게 셈 | `c2_outside` `every_session_…`(넷 다) |
+| `c2_steps` 덮어쓴 곳을 세지 않음 | `c2_steps` `every_synthetic_flow_replays_its_state_chain_like_kotlin` |
+| Kotlin `outsideFailedIn`의 `close` → `handOver`를 `close`로 | Kotlin `corpusMatchesTheKotlinOutsideLog` |
+| `outside.rs` `stopped_at`이 지운 기간을 끝에 넣음, 바꾼 기간을 되돌리지 않음, 표시를 하나 앞으로(하나씩) | 단위 `stopping_at_any_effect_…`(셋 다) |
+| `period.rs` 정규화하지 않은 로그인 텍스트로 견줌 | 단위 `a_login_row_is_matched_on_…` |
+| `outside.rs` 되돌리기의 표 목록을 세지 않음 | 단위 `a_restore_counts_…` |
+| `outside.rs`의 할당 43곳을 하나씩 계량기 밖으로. 효과 표시와 효과 목록, 되돌림 기록 예약 둘, `set`의 `Arc`·계정 id·기간 목록, 공개 목록·id·계정 id, 저장·쓰기·지우기의 이름, 닫기의 기간 복사와 그 `Arc`, 닫기 저장 이름, 넘기기 id와 계정 id, `gather` 목록과 id, `load`의 되돌리기 계정·표 목록·기간 `Arc`·되돌리기 목록·경고 id·경고 목록, `copy_tables`, 서버 이름, `delete_entry` 계정, 차이 계산, 출처 경로, 새 기간의 계정 id·`Arc`·기간 id·`Pending` `Arc`, `add`, `with_login`, 기록 id와 기간 `Arc`와 기준선, `baseline_of` 목록, 체크포인트 id와 기준선 | 단위 `every_allocation_of_a_call_…`(43건 다) |
+| `c2_steps` `effect_kind`의 `Save`를 `writePeriod`로 | **실패하지 않음.** 합성 열에 게임 밖 실패가 없습니다(녹화 열도 0) |
+
+- 62건 가운데 61건이 실패했습니다. 실패하지 않은 1건은 위 표의 마지막 줄입니다.
+- 앞 절(9절, 10절)의 가드도 이번에 바꾼 코드에서 다시 돌렸습니다.
+  - 고쳐 쓴 코드를 가리키던 4건(저장 뒤 쓰기, `stopped_at` 되돌림, 호출 계량기의 한도, 체크포인트의 `keep`)은 새 코드의 같은 자리로 옮겼습니다.
+  - 10절 표의 "문자열 버퍼"(`d_string`) 1건은 위 표의 `d_string` 버퍼 가드로 바꾸었습니다.
+  - 결과: 9절 33건은 모두 실패했습니다(Kotlin 쪽 6개 포함, Kotlin 하니스와 생성기를 바꾸었으므로 다시 돌림). 10절 45건 가운데 43건이 실패했고, 남은 2건은 10절에 적은 대로 하나씩 가드되지 않는 거친 키 색인과 나머지 키 색인입니다.

@@ -20,7 +20,7 @@ mod checks {
     };
     use fga_capture::summary::AccountSummary;
     use serde_json::{Value, json};
-    use std::collections::HashMap;
+    use std::collections::{BTreeMap, HashMap};
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
@@ -288,8 +288,8 @@ mod checks {
             }
         }
         report("period files", cases.len(), &differences);
-        assert_eq!(cases.len(), 42);
-        assert_eq!((read, failed), (16, 26));
+        assert_eq!(cases.len(), 47);
+        assert_eq!((read, failed), (21, 26));
         assert_eq!(differences, Vec::<String>::new());
     }
 
@@ -304,8 +304,17 @@ mod checks {
 
     struct Executed {
         failure: Option<String>,
+        failed_in: Option<&'static str>,
         hand_overs: Vec<Value>,
         hand_over_files: Vec<Value>,
+    }
+
+    #[derive(Default)]
+    struct Totals {
+        calls: usize,
+        hand_overs: usize,
+        warnings: usize,
+        failures: BTreeMap<String, usize>,
     }
 
     fn names_of(call: &Value) -> HashMap<String, String> {
@@ -362,32 +371,36 @@ mod checks {
             json!({"periods": periods, "states": states})
         }
 
-        fn save(&mut self, account: &str) {
-            if let Some(state) = self.dirty.remove(account) {
-                write_state_file(&self.folder(account).join(STATE_FILE), &state).unwrap();
+        fn save(&mut self, account: &str) -> std::io::Result<()> {
+            if let Some(state) = self.dirty.get(account).cloned() {
+                write_state_file(&self.folder(account).join(STATE_FILE), &state)?;
+                self.dirty.remove(account);
             }
+            Ok(())
         }
 
-        fn execute(&mut self, outcome: &Outcome, names: &HashMap<String, String>) -> Executed {
+        fn execute(&mut self, outcome: &mut Outcome, names: &HashMap<String, String>) -> Executed {
             let mut done = Executed {
                 failure: outcome.failure.map(|f| match f {
                     OutsideFailure::UnsafeId => "IllegalArgumentException".to_owned(),
                     other => format!("{other:?}"),
                 }),
+                failed_in: outcome.failure.map(|f| match f {
+                    OutsideFailure::UnsafeId => "unsafeId",
+                    _ => "other",
+                }),
                 hand_overs: Vec::new(),
                 hand_over_files: Vec::new(),
             };
+            let mut broke = None;
             for (k, effect) in outcome.effects.iter().enumerate() {
                 let failed = match effect {
                     Effect::Save {
                         account,
                         unless_state_file,
                     } => {
-                        if !(*unless_state_file && self.folder(account).join(STATE_FILE).is_file())
-                        {
-                            self.save(account);
-                        }
-                        false
+                        (!(*unless_state_file && self.folder(account).join(STATE_FILE).is_file()))
+                            && self.save(account).is_err()
                     }
                     Effect::WritePeriod { account, pending } => {
                         write_period_file(&self.folder(account).join(PERIOD_FILE), pending).is_err()
@@ -406,10 +419,14 @@ mod checks {
                     }
                 };
                 if failed {
-                    self.session.stopped_at(outcome, k);
-                    done.failure = Some("effect".into());
+                    broke = Some((k, effect_kind(effect)));
                     break;
                 }
+            }
+            if let Some((k, kind)) = broke {
+                self.session.stopped_at(outcome, k).unwrap();
+                done.failure = Some("effect".into());
+                done.failed_in = Some(kind);
             }
             done
         }
@@ -452,7 +469,8 @@ mod checks {
                     self.dirty.insert(restore.account.clone(), Arc::new(next));
                 }
             }
-            (self.execute(&loaded.outcome, &names_of(call)), warnings)
+            let mut outcome = loaded.outcome;
+            (self.execute(&mut outcome, &names_of(call)), warnings)
         }
 
         fn call(&mut self, call: &Value) -> (Executed, usize, bool) {
@@ -465,17 +483,22 @@ mod checks {
                 .collect();
             let t = call["t"].as_i64().unwrap();
             let none = || Outcome::default();
-            let outcome = match call["call"].as_str().unwrap() {
+            let mut outcome = match call["call"].as_str().unwrap() {
                 "load" => {
                     let (done, warnings) = self.load(call);
                     return (done, warnings, false);
                 }
                 "saveAll" => {
-                    let ids: Vec<String> = self.dirty.keys().cloned().collect();
-                    for id in ids {
-                        self.save(&id);
-                    }
-                    none()
+                    let mut ids: Vec<String> = self.dirty.keys().cloned().collect();
+                    ids.sort();
+                    let failed = ids.iter().any(|id| self.save(id).is_err());
+                    let done = Executed {
+                        failure: failed.then(|| "IOException".to_owned()),
+                        failed_in: failed.then_some("other"),
+                        hand_overs: Vec::new(),
+                        hand_over_files: Vec::new(),
+                    };
+                    return (done, 0, false);
                 }
                 "collect" => {
                     let id = call["id"].as_str().unwrap();
@@ -538,6 +561,22 @@ mod checks {
                     std::fs::write(path.join("keep"), "x").unwrap();
                     none()
                 }
+                "blockState" => {
+                    let path = self.folder(call["id"].as_str().unwrap()).join(STATE_FILE);
+                    if path.is_file() {
+                        std::fs::remove_file(&path).unwrap();
+                    }
+                    std::fs::create_dir_all(&path).unwrap();
+                    std::fs::write(path.join("keep"), "x").unwrap();
+                    none()
+                }
+                "unblockState" => {
+                    std::fs::remove_dir_all(
+                        self.folder(call["id"].as_str().unwrap()).join(STATE_FILE),
+                    )
+                    .unwrap();
+                    none()
+                }
                 "unblock" => {
                     std::fs::remove_dir_all(
                         self.folder(call["id"].as_str().unwrap()).join(PERIOD_FILE),
@@ -555,11 +594,25 @@ mod checks {
                 other => panic!("unknown call {other}"),
             };
             let used = outcome.period_id_used;
-            (self.execute(&outcome, &names), 0, used)
+            (self.execute(&mut outcome, &names), 0, used)
         }
     }
 
-    fn replay(path: &Path, calls_seen: &mut HashMap<String, usize>) -> Vec<String> {
+    fn effect_kind(effect: &Effect) -> &'static str {
+        match effect {
+            Effect::Save { .. } => "save",
+            Effect::WritePeriod { .. } => "writePeriod",
+            Effect::DeletePeriod { .. } => "deletePeriod",
+            Effect::HandOver(_) => "handOver",
+            Effect::Publish(_) => "publish",
+        }
+    }
+
+    fn replay(
+        path: &Path,
+        calls_seen: &mut HashMap<String, usize>,
+        totals: &mut Totals,
+    ) -> Vec<String> {
         let case = c2::read_json(path);
         let root = c2::temp_dir("outside-session");
         let states = case["states"]
@@ -587,15 +640,22 @@ mod checks {
             let (done, warnings, used) = r.call(call);
             let label = format!("#{i} {name}");
             let kotlin_failure = expect["failure"].as_str();
+            let kotlin_failed_in = expect["failedIn"].as_str();
+            totals.calls += 1;
+            totals.hand_overs += done.hand_overs.len();
+            totals.warnings += warnings;
+            if let Some(kind) = kotlin_failed_in {
+                *totals.failures.entry(kind.to_owned()).or_insert(0) += 1;
+            }
             let same_failure = match (&done.failure, kotlin_failure) {
                 (None, None) => true,
                 (Some(f), Some(k)) => f == "effect" || f == k,
                 _ => false,
             };
-            if !same_failure {
+            if !same_failure || done.failed_in != kotlin_failed_in {
                 differences.push(format!(
-                    "{label}: failure {:?} vs {kotlin_failure:?}",
-                    done.failure
+                    "{label}: failure {:?} in {:?} vs {kotlin_failure:?} in {kotlin_failed_in:?}",
+                    done.failure, done.failed_in
                 ));
             }
             if name != "load" && used != expect["periodIdUsed"].as_bool().unwrap() {
@@ -634,18 +694,39 @@ mod checks {
             .collect();
         paths.sort();
         let mut calls = HashMap::new();
+        let mut totals = Totals::default();
         let mut differences = Vec::new();
         for path in &paths {
             let name = path.file_stem().unwrap().to_string_lossy().into_owned();
-            for d in replay(path, &mut calls) {
+            for d in replay(path, &mut calls, &mut totals) {
                 differences.push(format!("{name} {d}"));
             }
         }
         let mut kinds: Vec<_> = calls.iter().collect();
         kinds.sort();
-        println!("c2 outside sessions: cases={} calls={kinds:?}", paths.len());
+        println!(
+            "c2 outside sessions: cases={} calls={kinds:?} total calls={} hand-overs={} warnings={} failures={:?}",
+            paths.len(),
+            totals.calls,
+            totals.hand_overs,
+            totals.warnings,
+            totals.failures
+        );
         report("sessions", paths.len(), &differences);
-        assert_eq!(paths.len(), 25);
+        assert_eq!(paths.len(), 33);
+        assert_eq!(totals.calls, 324);
+        assert_eq!(totals.hand_overs, 45);
+        assert_eq!(totals.warnings, 2);
+        assert_eq!(
+            totals.failures,
+            BTreeMap::from([
+                ("deletePeriod".to_owned(), 1),
+                ("handOver".to_owned(), 1),
+                ("save".to_owned(), 1),
+                ("unsafeId".to_owned(), 2),
+                ("writePeriod".to_owned(), 2),
+            ])
+        );
         assert_eq!(differences, Vec::<String>::new());
     }
 }

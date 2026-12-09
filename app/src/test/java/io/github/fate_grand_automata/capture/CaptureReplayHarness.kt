@@ -77,12 +77,29 @@ internal fun CaptureAccounts.listFoldersByName() {
     sorted.forEach { (id, entry) -> index[id] = entry }
 }
 
+internal fun outsideFailedIn(t: Throwable): String {
+    val frames = t.stackTrace
+    val at = frames.indexOfFirst { it.className.substringAfterLast('.').startsWith("CaptureOutsideSession") }
+    if (at < 0) return "other"
+    val session = frames[at].methodName
+    val callee = frames.getOrNull(at - 1)
+    return when {
+        callee != null && callee.className.endsWith("CaptureAccounts") && callee.methodName == "save" -> "save"
+        callee != null && callee.methodName.startsWith("writeCaptureStream") -> "writePeriod"
+        session == "file" -> "unsafeId"
+        session == "delete" -> "deletePeriod"
+        session == "close" -> "handOver"
+        else -> session
+    }
+}
+
 internal class OutsideTrace(
     val step: FlowStep,
     val call: String,
     val fields: Map<String, JsonElement>,
     val periodIdUsed: Boolean,
     val failure: String?,
+    val failedIn: String?,
     val handOvers: List<OutsideLogEntry>,
     val open: List<OutsideLogEntry>,
     val servers: Map<String, String?>,
@@ -234,15 +251,16 @@ internal class CaptureReplayHarness(
         val closedBefore = closed.size
         val idsBefore = periodIds
         val filesBefore = periodFiles()
-        var failure: String? = null
+        var failure: Throwable? = null
         try {
             block()
         } catch (t: Throwable) {
-            failure = t.javaClass.simpleName
+            failure = t
             throw t
         } finally {
             val ids = stored.ids.sorted()
-            hook(OutsideTrace(step, call, fields, periodIds != idsBefore, failure, closed.drop(closedBefore), outside.openEntries.value,
+            hook(OutsideTrace(step, call, fields, periodIds != idsBefore, failure?.javaClass?.simpleName, failure?.let(::outsideFailedIn),
+                closed.drop(closedBefore), outside.openEntries.value,
                 ids.associateWith { stored.serverOf(it) }, ids.associateWith { stored.displayName(it) }, filesBefore, periodFiles()))
         }
     }

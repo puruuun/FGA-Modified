@@ -374,8 +374,18 @@ internal object OutsideCorpus {
             "not-an-object" to """[{"id":"period-x"}]""",
             "empty-file" to "",
             "truncated" to """{"id":"period-x","period":$p""",
-        )
+        ) + surrogates.map { (name, text) ->
+            name to """{"id":"p$text","period":{"accountId":"7001$text","startedAt":$T,"sources":[{"source":{"group":"Shop","path":"shop/$text"},"delta":{"qp":1}}]}}"""
+        }
     }
+
+    val surrogates = listOf(
+        "a-lone-high-surrogate" to """a\uD800b""",
+        "a-lone-low-surrogate" to """a\uDC00b""",
+        "a-surrogate-pair" to """a\uD83D\uDE00b""",
+        "a-high-surrogate-at-the-end" to """ab\uD83D""",
+        "a-reversed-surrogate-pair" to """a\uDE00\uD83Db""",
+    )
 
     fun periodFileValues(): List<JsonElement> = periodFileCases().map { (name, text) ->
         val decoded = runCatching { decodePending(text.toByteArray(Charsets.UTF_8)) }
@@ -460,7 +470,8 @@ internal class OutsideRun(private val root: File) {
         val warned = warnings
         closed.clear()
         handOverFiles.clear()
-        val failure = runCatching(block).exceptionOrNull()?.javaClass?.simpleName
+        val error = runCatching(block).exceptionOrNull()
+        val failure = error?.javaClass?.simpleName
         calls += buildJsonObject {
             put("call", name)
             put("t", time)
@@ -470,6 +481,7 @@ internal class OutsideRun(private val root: File) {
             put("names", buildJsonObject { accounts.ids.sorted().forEach { put(it, accounts.displayName(it)) } })
             put("expect", buildJsonObject {
                 put("failure", failure)
+                error?.let { put("failedIn", outsideFailedIn(it)) }
                 put("periodIdUsed", counter != before)
                 put("warnings", warnings - warned)
                 put("handOvers", JsonArray(closed.map(::entry)))
@@ -545,6 +557,14 @@ internal class OutsideRun(private val root: File) {
     }
     fun unblock(id: String) = apply {
         record("unblock", with("id" to JsonPrimitive(id))) { File(accountsDir, "$id/outside-period.json").deleteRecursively() }
+    }
+    fun blockState(id: String) = apply {
+        record("blockState", with("id" to JsonPrimitive(id))) {
+            File(accountsDir, "$id/account-state.json").also { it.delete(); it.mkdirs() }.resolve("keep").writeText("x")
+        }
+    }
+    fun unblockState(id: String) = apply {
+        record("unblockState", with("id" to JsonPrimitive(id))) { File(accountsDir, "$id/account-state.json").deleteRecursively() }
     }
     fun writePeriod(id: String, text: String) = apply {
         record("writePeriod", with("id" to JsonPrimitive(id), "text" to JsonPrimitive(text))) {
@@ -705,6 +725,28 @@ internal object OutsideScenarios {
             at(T).start().respond("login/top", login(A)).save()
             writePeriod(A, """{"id":"wrap","period":{"accountId":"$A","startedAt":9223372036854776,"sources":[{"source":{"group":"Shop"},"delta":{"qp":1}}]}}""")
             at(T + 1).restart().running(true).respond("login/top", login(A, grant = 5)).running(false)
+        },
+        OutsideScenario("q17-an-account-that-moves-to-the-script-server-closes-before-the-script-check", listOf("q17", "two-servers", "script")) {
+            at(T).start().respond("login/top", login(A), JP).respond("item/recover", fruit(A, 8), JP)
+            at(T + 1).scriptStart(server = "KR").at(T + 2).respond("item/recover", fruit(A, 7))
+            at(T + 3).respond("login/top", login(B)).scriptEnd().at(T + 4).running(false)
+        },
+        OutsideScenario("q10-a-start-time-that-wraps-into-the-same-game-day-keeps-the-period", listOf("q10", "day-boundary")) {
+            at(T).start().respond("login/top", login(A)).save()
+            writePeriod(A, """{"id":"wrap-same-day","period":{"accountId":"$A","startedAt":${T + 1 + 18446744073709551L},"sources":[{"source":{"group":"Shop"},"delta":{"qp":1}}]}}""")
+            at(T + 1).restart().running(true).respond("login/top", login(A, grant = 5)).running(false)
+        },
+    ) + OutsideCorpus.surrogates.map { (name, text) ->
+        OutsideScenario("a-period-file-string-with-$name", listOf("surrogates")) {
+            at(T).start().respond("login/top", login(A)).save()
+            writePeriod(A, """{"id":"p$text","period":{"accountId":"$A","startedAt":$T,"sources":[{"source":{"group":"Shop","path":"shop/$text"},"delta":{"qp":1}}]}}""")
+            at(T + 1).restart().running(true).publish().respond("item/recover", fruit(A, 8)).at(T + 2).running(false)
+        }
+    } + listOf(
+        OutsideScenario("a-blocked-state-file-fails-the-save", listOf("failure")) {
+            at(T).start().respond("login/top", login(A)).blockState(A)
+            at(T + 1).respond("item/recover", fruit(A, 8))
+            at(T + 2).unblockState(A).running(false)
         },
         OutsideScenario("an-unsafe-id-fails-the-delete", listOf("failure")) {
             at(T).start().respond("login/top", login()).respond("item/recover", fruit(num = 8)).deletePeriod("../x").deletePeriod("").running(false)

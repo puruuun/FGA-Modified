@@ -8,7 +8,9 @@ mod checks {
     use fga_capture::ParsedResponse;
     use fga_capture::friend_fields::diagnostic_bytes;
     use fga_capture::merge::{Merge, merge};
-    use fga_capture::outside::{Collect, Effect, OpenEntry, OutsideSession, Servers};
+    use fga_capture::outside::{
+        Collect, Effect, OpenEntry, OutsideFailure, OutsideSession, Servers,
+    };
     use fga_capture::period_file::{PERIOD_FILE, delete_period_file, write_period_file};
     use fga_capture::roster::{ReadRoster, RosterUpdate, read_friends, update};
     use fga_capture::routing::OwnUserId;
@@ -39,7 +41,15 @@ mod checks {
         outside_op_lines: usize,
         outside_calls: BTreeMap<String, usize>,
         hand_overs: usize,
+        overwrites: Vec<String>,
         differences: Vec<String>,
+    }
+
+    #[derive(PartialEq)]
+    enum Synced {
+        Same,
+        Overwritten,
+        Missing,
     }
 
     struct Outside {
@@ -91,13 +101,13 @@ mod checks {
             Value::Object(out)
         }
 
-        fn sync(&self, expected: &Value) -> bool {
+        fn sync(&self, expected: &Value) -> Synced {
             if self.files() == *expected {
-                return true;
+                return Synced::Same;
             }
             let wanted = expected.as_object().unwrap();
             if wanted.values().any(|r| r.get("utf8").is_none()) {
-                return false;
+                return Synced::Missing;
             }
             let mut folders: Vec<PathBuf> = std::fs::read_dir(&self.accounts)
                 .map(|e| e.map(|x| x.unwrap().path()).collect())
@@ -114,7 +124,7 @@ mod checks {
                 std::fs::create_dir_all(&folder).unwrap();
                 std::fs::write(folder.join(PERIOD_FILE), record["utf8"].as_str().unwrap()).unwrap();
             }
-            true
+            Synced::Overwritten
         }
     }
 
@@ -137,8 +147,10 @@ mod checks {
             let name = call["call"].as_str().unwrap();
             *tally.outside_calls.entry(name.to_owned()).or_insert(0) += 1;
             let mut diffs: Vec<String> = Vec::new();
-            if !outside.sync(&call["filesBefore"]) {
-                diffs.push("files before the call".into());
+            match outside.sync(&call["filesBefore"]) {
+                Synced::Same => {}
+                Synced::Overwritten => tally.overwrites.push(format!("{label} {name}")),
+                Synced::Missing => diffs.push("files before the call".into()),
             }
             let servers: Servers = call["servers"]
                 .as_object()
@@ -147,7 +159,7 @@ mod checks {
                 .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_owned())))
                 .collect();
             let session = &mut outside.session;
-            let outcome = match name {
+            let mut outcome = match name {
                 "load" => {
                     *session = OutsideSession::new();
                     let ids: Vec<String> = call["ids"]
@@ -194,6 +206,11 @@ mod checks {
             };
             let names = &call["names"];
             let mut failed = outcome.failure.is_some();
+            let mut failed_in = outcome.failure.map(|f| match f {
+                OutsideFailure::UnsafeId => "unsafeId",
+                _ => "other",
+            });
+            let mut broke_at = None;
             let mut hand_overs = Vec::new();
             for (k, effect) in outcome.effects.iter().enumerate() {
                 let broke = match effect {
@@ -217,14 +234,27 @@ mod checks {
                     }
                 };
                 if broke {
-                    outside.session.stopped_at(&outcome, k);
+                    broke_at = Some(k);
+                    failed_in = Some(match effect {
+                        Effect::Save { .. } => "save",
+                        Effect::WritePeriod { .. } => "writePeriod",
+                        Effect::DeletePeriod { .. } => "deletePeriod",
+                        Effect::HandOver(_) => "handOver",
+                        Effect::Publish(_) => "publish",
+                    });
                     failed = true;
                     break;
                 }
             }
+            if let Some(k) = broke_at {
+                outside.session.stopped_at(&mut outcome, k).unwrap();
+            }
             tally.hand_overs += hand_overs.len();
             if failed != !call["failure"].is_null() {
                 diffs.push(format!("failure {failed} vs {}", call["failure"]));
+            }
+            if failed_in != call["failedIn"].as_str() {
+                diffs.push(format!("failed in {failed_in:?} vs {}", call["failedIn"]));
             }
             if name != "load" && outcome.period_id_used != call["periodIdUsed"].as_bool().unwrap() {
                 diffs.push("period id used".into());
@@ -756,6 +786,10 @@ mod checks {
         assert_eq!(tally.outside_op_lines, 7);
         assert_eq!(tally.outside_calls.values().sum::<usize>(), 180);
         assert_eq!(tally.hand_overs, 23);
+        assert_eq!(
+            tally.overwrites,
+            vec!["appRestartWithANewerSummarySkipsTheBaseline #5 load".to_owned()]
+        );
         assert!(tally.changed > 0 && tally.roster_changed > 0 && tally.diagnostics > 0);
         assert_eq!(tally.differences, Vec::<String>::new());
     }

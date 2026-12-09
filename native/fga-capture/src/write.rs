@@ -241,6 +241,32 @@ fn text_in<S: Sink, const Q: bool>(bytes: &[u8], sink: &mut S) {
     }
 }
 
+#[inline]
+fn unpaired(bytes: &[u8], i: usize) -> Option<&'static [u8]> {
+    match bytes.get(i) {
+        Some(&REPL_BYTE) => Some("\u{FFFD}".as_bytes()),
+        Some(0xED) if bytes.get(i + 1).is_some_and(|&n| n >= 0xA0) => Some(b"?"),
+        _ => None,
+    }
+}
+
+pub(crate) fn chars<S: Sink>(bytes: &[u8], sink: &mut S) {
+    let mut from = 0;
+    let mut i = 0;
+    while i < bytes.len() {
+        match unpaired(bytes, i) {
+            Some(replacement) => {
+                sink.put(bytes.get(from..i).unwrap_or_default());
+                sink.put(replacement);
+                i += if bytes.get(i) == Some(&0xED) { 3 } else { 1 };
+                from = i.min(bytes.len());
+            }
+            None => i += 1,
+        }
+    }
+    sink.put(bytes.get(from..).unwrap_or_default());
+}
+
 fn escaped<S: Sink>(bytes: &[u8], first: usize, sink: &mut S) {
     let mut from = 0;
     let mut i = first;
@@ -251,12 +277,13 @@ fn escaped<S: Sink>(bytes: &[u8], first: usize, sink: &mut S) {
             continue;
         }
         let replacement: Option<&[u8]> = match b {
-            REPL_BYTE => Some("\u{FFFD}".as_bytes()),
-            0xED if bytes.get(i + 1).is_some_and(|&n| n >= 0xA0) => Some(b"?"),
-            0xED => {
-                i += 1;
-                continue;
-            }
+            REPL_BYTE | 0xED => match unpaired(bytes, i) {
+                Some(r) => Some(r),
+                None => {
+                    i += 1;
+                    continue;
+                }
+            },
             b'"' => Some(b"\\\""),
             b'\\' => Some(b"\\\\"),
             0x08 => Some(b"\\b"),

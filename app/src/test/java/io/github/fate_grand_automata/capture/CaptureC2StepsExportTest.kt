@@ -176,6 +176,7 @@ class CaptureC2StepsExportTest {
                 put("servers", JsonObject(trace.servers.mapValues { JsonPrimitive(it.value) }))
                 put("names", JsonObject(trace.names.mapValues { JsonPrimitive(it.value) }))
                 put("failure", trace.failure)
+                trace.failedIn?.let { put("failedIn", it) }
                 put("handOvers", JsonArray(trace.handOvers.map(::entry)))
                 put("open", JsonArray(trace.open.map(::entry)))
                 put("filesBefore", periodFiles(trace.filesBefore))
