@@ -1,0 +1,1 @@
+{"tables":{"userSvt":[{"id":5001,"svtId":100101},{"id":5002,"svtId":0},{"id":5002,"svtId":100102},{"id":5003,"svtId":100103}],"userSvtCollection":[{"svtId":100101,"friendship":10},{"svtId":100102,"friendship":10},{"svtId":100103,"friendship":10}]},"loginResponse":[],"snapshotTime":1,"lastUpdateTime":1}

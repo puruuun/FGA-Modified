@@ -1,0 +1,2 @@
+{"response":[{"nid":"battle_result","resCode":"00","success":{"phaseClearQp":"100","firstClearRewardQp":"1e2","oldUserGame":[{"exp":"10"}],
+            "resultDropInfos":[{"type":"2","objectId":"6001","num":"3"},{"type":2,"objectId":6001,"num":" 4"},{"type":2,"objectId":6001,"num":"+5"},{"type":2,"objectId":6001,"num":"6"}]}}],"cache":{"updated":{"userGame":[{"exp":"25"}],"userQuest":[{"questId":"77"}]}}}

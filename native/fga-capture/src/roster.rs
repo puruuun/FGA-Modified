@@ -1519,6 +1519,7 @@ mod tests {
             facts: Default::default(),
             friends: Some(Arc::new(input)),
             friend_fields: None,
+            battle: None,
         };
         assert_eq!(
             update(None, &parsed, 1, true, 0),

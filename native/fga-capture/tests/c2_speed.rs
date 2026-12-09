@@ -1,12 +1,21 @@
 #[cfg(test)]
+#[path = "support/c2.rs"]
+mod c2;
+
+#[cfg(test)]
 mod checks {
+    use super::c2;
+    use fga_capture::captured::{CapturedBattle, captured_battle};
     use fga_capture::friend_fields::{diagnostic_bytes, write_diagnostic};
-    use fga_capture::merge::merge;
+    use fga_capture::gains::{RunGains, battle_gains};
+    use fga_capture::merge::{Merge, Merged, merge};
     use fga_capture::roster::{
         FriendInput, ReadRoster, RosterUpdate, read_friends, update, write_friends_file,
     };
+    use fga_capture::run::RunSession;
     use fga_capture::state::{
-        ReadOptions, ReadState, read_state, read_state_file, read_state_file_with, write_state_file,
+        AccountState, ReadOptions, ReadState, read_state, read_state_file, read_state_file_with,
+        write_state_file,
     };
     use fga_capture::summary::AccountSummary;
     use std::hint::black_box;
@@ -213,6 +222,219 @@ mod checks {
                 .friends
                 .as_deref()
                 .map_or(0, FriendInput::held_bytes)
+        );
+    }
+
+    const BATTLE_WARM_UP: usize = 20;
+
+    fn measure_battle<T>(mut block: impl FnMut() -> T) -> Vec<f64> {
+        for _ in 0..BATTLE_WARM_UP {
+            black_box(block());
+        }
+        (0..ROUNDS)
+            .map(|_| {
+                let start = Instant::now();
+                black_box(block());
+                start.elapsed().as_secs_f64() * 1e3
+            })
+            .collect()
+    }
+
+    fn captured_text(battle: Option<&CapturedBattle>) -> String {
+        let mut out = Vec::new();
+        c2::battle_text(battle, &mut out);
+        String::from_utf8(out).unwrap()
+    }
+
+    fn changed(merged: Merged) -> Arc<AccountState> {
+        match merged.result {
+            Merge::Changed(next) => next,
+            other => panic!("merge {other:?}"),
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn rust_battle_times_on_the_pc() {
+        let Some(dir) = std::env::var_os("FGA_C2_SPEED_DIR").map(PathBuf::from) else {
+            println!("c2 battle speed: skipped, FGA_C2_SPEED_DIR is not set");
+            return;
+        };
+        let read = |name: &str| std::fs::read(dir.join(name)).unwrap();
+        let state_bytes = read("battle-state.json");
+        let ReadState::Loaded(loaded) = read_state(&state_bytes) else {
+            panic!("the Kotlin state did not read");
+        };
+        let state = Arc::new(loaded.state);
+        assert_eq!(state.to_bytes().unwrap(), state_bytes);
+        let kotlin: serde_json::Value =
+            serde_json::from_slice(&read("battle-kotlin-values.json")).unwrap();
+        let path = "battle/result";
+        let mut results: Vec<(String, Vec<f64>)> = Vec::new();
+        for name in ["probe", "bond"] {
+            let bytes = read(&format!("battle-{name}.json"));
+            let parsed = fga_capture::parse_response(path, &bytes, None).unwrap();
+            let next = changed(merge(Some(&state), &parsed, path, NOW, 0));
+            let gains = battle_gains(&parsed, Some(&state), NOW).unwrap().unwrap();
+            assert_eq!(
+                gains.to_kotlin_json().unwrap(),
+                kotlin[format!("{name} gains")].as_str().unwrap().as_bytes()
+            );
+            let captured = captured_battle(&parsed, Some(&state)).unwrap();
+            assert_eq!(
+                captured_text(captured.as_ref()),
+                kotlin[format!("{name} captured")].as_str().unwrap()
+            );
+            let mut nine = RunGains::start(Some(&state)).unwrap();
+            for _ in 0..9 {
+                nine.add(gains.clone()).unwrap();
+            }
+            results.push((
+                format!("{name}: parse"),
+                measure_battle(|| fga_capture::parse_response(path, &bytes, None).unwrap()),
+            ));
+            results.push((
+                format!("{name}: merge"),
+                measure_battle(|| merge(Some(&state), &parsed, path, NOW, 0)),
+            ));
+            results.push((
+                format!("{name}: BattleGains"),
+                measure_battle(|| battle_gains(&parsed, Some(&state), NOW).unwrap()),
+            ));
+            results.push((
+                format!("{name}: CapturedBattle"),
+                measure_battle(|| captured_battle(&parsed, Some(&state)).unwrap()),
+            ));
+            results.push((
+                format!("{name}: run add (10th battle)"),
+                measure_battle(|| {
+                    nine.add(gains.clone()).unwrap();
+                    nine.battles.pop()
+                }),
+            ));
+            let mut session = RunSession::new();
+            session
+                .start(true, Some(&state), Some("7001"), Some("KR"))
+                .unwrap();
+            results.push((
+                format!("{name}: total"),
+                measure_battle(|| {
+                    let p = fga_capture::parse_response(path, &bytes, None).unwrap();
+                    let merged = changed(merge(Some(&state), &p, path, NOW, 0));
+                    let responded = session.respond(
+                        path,
+                        Some("KR"),
+                        &p,
+                        Some(&state),
+                        Some(&merged),
+                        "7001",
+                        NOW,
+                    );
+                    assert_eq!(responded.failure, None);
+                    responded
+                }),
+            ));
+            if name == "probe" {
+                let mut ten = nine.try_clone().unwrap();
+                ten.add(gains.clone()).unwrap();
+                let finished = ten.finish(Some(&next)).unwrap();
+                assert_eq!(
+                    finished.to_kotlin_json().unwrap(),
+                    kotlin["finish"].as_str().unwrap().as_bytes()
+                );
+                let stored = finished
+                    .with_run_count(10)
+                    .unwrap()
+                    .summarized()
+                    .unwrap()
+                    .to_kotlin_json()
+                    .unwrap();
+                assert_eq!(stored, kotlin["stored"].as_str().unwrap().as_bytes());
+                assert_eq!(
+                    finished.detail_json().unwrap(),
+                    kotlin["detail"].as_str().unwrap().as_bytes()
+                );
+                results.push((
+                    "finish: 10 battles".into(),
+                    measure_battle(|| ten.finish(Some(&next)).unwrap()),
+                ));
+                results.push((
+                    "finish: 10 battles and battle log bytes".into(),
+                    measure_battle(|| {
+                        let run = ten.finish(Some(&next)).unwrap();
+                        let stored = run
+                            .with_run_count(10)
+                            .unwrap()
+                            .summarized()
+                            .unwrap()
+                            .to_kotlin_json()
+                            .unwrap();
+                        (stored, run.detail_json().unwrap())
+                    }),
+                ));
+            }
+        }
+        let setup = read("battle-setup.json");
+        let setup_path = "battle/setup";
+        let setup_parsed = fga_capture::parse_response(setup_path, &setup, None).unwrap();
+        let mut setup_session = RunSession::new();
+        setup_session
+            .start(true, Some(&state), Some("7001"), Some("KR"))
+            .unwrap();
+        results.push((
+            "setup: parse".into(),
+            measure_battle(|| fga_capture::parse_response(setup_path, &setup, None).unwrap()),
+        ));
+        results.push((
+            "setup: merge".into(),
+            measure_battle(|| merge(Some(&state), &setup_parsed, setup_path, NOW, 0)),
+        ));
+        results.push((
+            "setup: run session".into(),
+            measure_battle(|| {
+                setup_session
+                    .collect(
+                        setup_path,
+                        Some("KR"),
+                        &setup_parsed,
+                        Some(&state),
+                        Some(&state),
+                        Some("7001"),
+                        NOW,
+                    )
+                    .unwrap()
+            }),
+        ));
+        assert_eq!(setup_session.quest_id(), Some(94_000_001));
+        results.push((
+            "setup: total".into(),
+            measure_battle(|| {
+                let p = fga_capture::parse_response(setup_path, &setup, None).unwrap();
+                let merged = changed(merge(Some(&state), &p, setup_path, NOW, 0));
+                setup_session
+                    .collect(
+                        setup_path,
+                        Some("KR"),
+                        &p,
+                        Some(&state),
+                        Some(&merged),
+                        Some("7001"),
+                        NOW,
+                    )
+                    .unwrap()
+            }),
+        ));
+        for (label, values) in &results {
+            let rounds: Vec<String> = values.iter().map(|v| format!("{v:.4}")).collect();
+            println!(
+                "C2 PC RUST BATTLE {label:<44} median {:.4} ms rounds {}",
+                median(values),
+                rounds.join(", ")
+            );
+        }
+        println!(
+            "C2 PC RUST BATTLE warm-up={BATTLE_WARM_UP} rounds={ROUNDS} state bytes={}",
+            state_bytes.len()
         );
     }
 }

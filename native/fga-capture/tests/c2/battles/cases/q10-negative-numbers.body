@@ -1,0 +1,2 @@
+{"response":[{"nid":"battle_result","resCode":"00","success":{"phaseClearQp":-5,"resultDropInfos":[{"type":-2,"objectId":-6,"num":0},{"type":2,"objectId":-7,"num":3}],
+            "oldUserGame":[{"exp":-10}],"oldUserSvtCollection":[{"svtId":-1,"friendship":-5,"friendshipRank":-1}]}}],"cache":{"updated":{"userGame":[{"exp":-4}],"userSvtCollection":[{"svtId":-1,"friendship":-2,"friendshipRank":0,"friendshipExceedCount":0}],"userQuest":[{"questId":-9}]}}}

@@ -1,0 +1,3 @@
+{"response":[{"nid":"battle_result","resCode":"00","success":{"myDeck":{"svts":[{"id":1,"svtId":10,"userSvtId":1},{"id":2,"svtId":20,"userSvtId":2},
+        {"id":3,"svtId":30,"userSvtId":3,"isFollowerSvt":true},{"id":4,"svtId":40,"userSvtId":4,"npcFollowerSvtId":99}]},"oldUserSvtCollection":[{"svtId":10,"friendship":100,"friendshipRank":9,"friendshipExceedCount":0},{"svtId":20,"friendship":100}]}}],"cache":{"updated":{"userSvtCollection":[{"svtId":20,"friendship":150},{"svtId":10,"friendship":300,"friendshipRank":10,"friendshipExceedCount":0},
+            {"svtId":20,"friendship":170},{"svtId":10,"friendship":50,"friendshipRank":9}]}}}

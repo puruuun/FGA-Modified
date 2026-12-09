@@ -10,6 +10,7 @@ mod checks {
     use fga_capture::merge::{Merge, merge};
     use fga_capture::roster::{ReadRoster, RosterUpdate, read_friends, update};
     use fga_capture::routing::OwnUserId;
+    use fga_capture::run::RunSession;
     use fga_capture::state::{AccountState, ReadState, read_state};
     use fga_capture::summary::AccountSummary;
     use serde_json::Value;
@@ -27,21 +28,193 @@ mod checks {
         roster_changed: usize,
         diagnostics: usize,
         resets: BTreeMap<String, usize>,
+        op_lines: usize,
+        run_calls: BTreeMap<String, usize>,
+        run_responses: usize,
+        delivered: usize,
+        finished: usize,
         differences: Vec<String>,
+    }
+
+    fn state_ref(
+        value: &Value,
+        chain: &HashMap<String, Arc<AccountState>>,
+    ) -> Result<Option<Arc<AccountState>>, String> {
+        match value {
+            Value::Null => Ok(None),
+            Value::Object(o) if o.contains_key("chain") => {
+                let id = o["chain"].as_str().unwrap();
+                chain
+                    .get(id)
+                    .cloned()
+                    .map(Some)
+                    .ok_or_else(|| format!("no chain for {id}"))
+            }
+            Value::Object(o) => match read_state(o["reset"].as_str().unwrap().as_bytes()) {
+                ReadState::Loaded(loaded) => Ok(Some(Arc::new(loaded.state))),
+                other => Err(format!("reset state {other:?}")),
+            },
+            other => panic!("state reference {other}"),
+        }
+    }
+
+    fn text_or_null(text: Option<&[u8]>) -> Value {
+        match text {
+            Some(t) => Value::String(String::from_utf8(t.to_vec()).unwrap()),
+            None => Value::Null,
+        }
+    }
+
+    fn after_call(session: &RunSession, call: &Value) -> bool {
+        session.account_id() == call["accountId"].as_str()
+            && session.expected_server() == call["expectedServer"].as_str()
+    }
+
+    fn op_line(
+        label: &str,
+        step: &Value,
+        session: &mut RunSession,
+        chain: &HashMap<String, Arc<AccountState>>,
+        tally: &mut Tally,
+    ) {
+        tally.op_lines += 1;
+        for call in step["run"].as_array().unwrap() {
+            let name = call["call"].as_str().unwrap();
+            *tally.run_calls.entry(name.to_owned()).or_insert(0) += 1;
+            let mut diff = |d: String| tally.differences.push(format!("{label} {name}: {d}"));
+            let state = match name {
+                "newSession" | "discard" => None,
+                _ => match state_ref(&call["state"], chain) {
+                    Ok(state) => state,
+                    Err(e) => {
+                        diff(e);
+                        continue;
+                    }
+                },
+            };
+            match name {
+                "newSession" => *session = RunSession::new(),
+                "discard" => session.discard(),
+                "start" => {
+                    if let Err(e) = session.start(
+                        call["running"].as_bool().unwrap(),
+                        state.as_ref(),
+                        call["currentId"].as_str(),
+                        call["server"].as_str(),
+                    ) {
+                        diff(format!("failure {e:?}"));
+                    }
+                }
+                "setRunning" => {
+                    if let Err(e) =
+                        session.set_running(call["value"].as_bool().unwrap(), state.as_ref())
+                    {
+                        diff(format!("failure {e:?}"));
+                    }
+                }
+                "stopCollection" => session.stop_collection(state.as_ref()),
+                "finish" => {
+                    let gains = match session.finish(state.as_ref()) {
+                        Ok(gains) => gains,
+                        Err(e) => {
+                            diff(format!("failure {e:?}"));
+                            continue;
+                        }
+                    };
+                    tally.finished += 1;
+                    let times = i32::try_from(call["timesRan"].as_i64().unwrap()).unwrap();
+                    let finished = gains.as_ref().map(|g| g.to_kotlin_json().unwrap());
+                    let stored = gains.as_ref().map(|g| {
+                        g.with_run_count(times)
+                            .unwrap()
+                            .summarized()
+                            .unwrap()
+                            .to_kotlin_json()
+                            .unwrap()
+                    });
+                    let detail = gains.as_ref().map(|g| g.detail_json().unwrap());
+                    if text_or_null(finished.as_deref()) != call["finish"] {
+                        diff("finished run".into());
+                    }
+                    if text_or_null(stored.as_deref()) != call["stored"] {
+                        diff("stored run".into());
+                    }
+                    if text_or_null(detail.as_deref()) != call["detail"] {
+                        diff("battle detail".into());
+                    }
+                }
+                other => panic!("{label}: call {other}"),
+            }
+            if !after_call(session, call) {
+                tally
+                    .differences
+                    .push(format!("{label} {name}: account or server after the call"));
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn run_response(
+        label: &str,
+        step: &Value,
+        path: &str,
+        parsed: &ParsedResponse,
+        previous: Option<&Arc<AccountState>>,
+        next: Option<&Arc<AccountState>>,
+        session: &mut RunSession,
+        tally: &mut Tally,
+    ) {
+        let record = &step["run"];
+        tally.run_responses += 1;
+        let responded = session.respond(
+            path,
+            record["server"].as_str(),
+            parsed,
+            previous,
+            next,
+            record["routedId"].as_str().unwrap(),
+            step["t"].as_i64().unwrap(),
+        );
+        if let Some(failure) = responded.failure {
+            tally
+                .differences
+                .push(format!("{label} run: failure {failure:?}"));
+        }
+        if responded.delivered.is_some() != record["delivered"].as_bool().unwrap() {
+            tally.differences.push(format!("{label} run: delivered"));
+        }
+        if let Some(battle) = &responded.delivered {
+            tally.delivered += 1;
+            let mut text = Vec::new();
+            c2::battle_text(battle.as_ref(), &mut text);
+            if record["battle"].as_str().map(str::as_bytes) != Some(text.as_slice()) {
+                tally.differences.push(format!("{label} run: battle"));
+            }
+        }
+        if !after_call(session, record) {
+            tally
+                .differences
+                .push(format!("{label} run: account or server after the call"));
+        }
     }
 
     fn replay(file: &Path, tally: &mut Tally) {
         let text = std::fs::read_to_string(file).unwrap();
         let mut lines = text.lines();
         let header: Value = serde_json::from_str(lines.next().unwrap()).unwrap();
-        assert_eq!(header["format"], 2);
+        assert_eq!(header["format"], 3);
         let flow = header["flow"].as_str().unwrap().to_owned();
         tally.flows += 1;
         let mut chain: HashMap<String, Arc<AccountState>> = HashMap::new();
         let mut friends: HashMap<String, Vec<u8>> = HashMap::new();
+        let mut session = RunSession::new();
         for line in lines.filter(|l| !l.is_empty()) {
             let step: Value = serde_json::from_str(line).unwrap();
             let n = step["n"].as_u64().unwrap();
+            if step.get("op").is_some() {
+                op_line(&format!("{flow} #{n}"), &step, &mut session, &chain, tally);
+                continue;
+            }
             tally.lines += 1;
             if !step["roster"].is_null() {
                 roster_step(&flow, &step, &mut friends, tally);
@@ -113,6 +286,23 @@ mod checks {
             }
             if step["newLogin"].as_bool().unwrap() != merged.new_login {
                 tally.differences.push(format!("{flow} #{n}: newLogin"));
+            }
+            let next_state = match &merged.result {
+                Merge::Changed(next) => Some(next.clone()),
+                Merge::Unchanged => previous.clone(),
+                _ => None,
+            };
+            if !step["run"].is_null() {
+                run_response(
+                    &format!("{flow} #{n}"),
+                    &step,
+                    &path,
+                    &parsed,
+                    previous.as_ref(),
+                    next_state.as_ref(),
+                    &mut session,
+                    tally,
+                );
             }
             if let Merge::Changed(next) = &merged.result {
                 tally.changed += 1;
@@ -281,7 +471,7 @@ mod checks {
 
     fn report(label: &str, tally: &Tally) {
         println!(
-            "c2 steps {label}: flows={} lines={} steps={} changed={} resets={} roster lines={:?} roster changed={} diagnostics={} differences={}",
+            "c2 steps {label}: flows={} lines={} steps={} changed={} resets={} roster lines={:?} roster changed={} diagnostics={} op lines={} run calls={:?} run responses={} delivered={} finished={} differences={}",
             tally.flows,
             tally.lines,
             tally.steps,
@@ -290,6 +480,11 @@ mod checks {
             tally.roster_lines,
             tally.roster_changed,
             tally.diagnostics,
+            tally.op_lines,
+            tally.run_calls,
+            tally.run_responses,
+            tally.delivered,
+            tally.finished,
             tally.differences.len()
         );
         for reset in tally.resets.keys() {
@@ -313,6 +508,12 @@ mod checks {
         assert_eq!(tally.lines, 93);
         assert_eq!(tally.steps, 92);
         assert_eq!(tally.roster_lines.values().sum::<usize>(), 11);
+        assert_eq!(tally.op_lines, 69);
+        assert_eq!(tally.run_calls.values().sum::<usize>(), 75);
+        assert_eq!(tally.run_calls.get("finish"), Some(&4));
+        assert_eq!(tally.run_responses, 92);
+        assert_eq!(tally.delivered, 8);
+        assert_eq!(tally.finished, 4);
         assert!(tally.changed > 0 && tally.roster_changed > 0 && tally.diagnostics > 0);
         assert_eq!(tally.differences, Vec::<String>::new());
     }
@@ -330,7 +531,7 @@ mod checks {
             replay(file, &mut tally);
         }
         println!(
-            "c2 steps recorded: flows={} lines={} steps={} changed={} resets={} roster lines={:?} roster changed={} diagnostics={} differences={}",
+            "c2 steps recorded: flows={} lines={} steps={} changed={} resets={} roster lines={:?} roster changed={} diagnostics={} op lines={} run calls={:?} run responses={} delivered={} finished={} differences={}",
             tally.flows,
             tally.lines,
             tally.steps,
@@ -339,6 +540,11 @@ mod checks {
             tally.roster_lines,
             tally.roster_changed,
             tally.diagnostics,
+            tally.op_lines,
+            tally.run_calls,
+            tally.run_responses,
+            tally.delivered,
+            tally.finished,
             tally.differences.len()
         );
         assert!(tally.flows > 0);
