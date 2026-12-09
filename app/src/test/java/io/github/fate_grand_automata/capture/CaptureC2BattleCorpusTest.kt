@@ -481,6 +481,9 @@ internal object BattleCorpusCases {
         seq("the-first-routed-id-fixes-the-account",
             start(true, "rich", null, "KR"), collect(kr, "drops", "rich", "poor", "7002"), collect(kr, "drops", "poor", "rich", "7001"),
             collect(kr, "drops", "poor", "poor", "7002"), finish("poor"))
+        seq("the-account-is-fixed-only-after-the-server-check",
+            start(true, "rich", null, "KR"), collect(jp, "drops", "rich", "poor", "7002"), collect(krSetup, "setup7", "rich", "rich", "7001"),
+            collect(kr, "drops", "rich", "poor", "7001"), finish("poor"))
         seq("a-routed-id-other-than-the-account-is-ignored",
             start(true, "rich", "7001", "KR"), collect(kr, "drops", "rich", "poor", "7002"), collect(kr, "drops", "rich", "poor", null),
             collect(kr, "drops", "rich", "poor", "7001"), finish("rich"))

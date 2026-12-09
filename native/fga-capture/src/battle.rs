@@ -271,6 +271,79 @@ fn captured_drops(m: &mut Meter, tape: &[u8], rows: usize) -> Metered<Option<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::DEFAULT_READ_SIZE;
+    use crate::budget::Budget;
+    use crate::decode::SliceSource;
+    use crate::store::Store;
+    use crate::view::Selection;
+    use crate::{json, text};
+    use std::mem::size_of;
+
+    const ROWS: usize = 3000;
+
+    fn tape_of(body: &str) -> Vec<u8> {
+        let budget = Budget::new(usize::MAX);
+        let source = Box::new(SliceSource::new(body.as_bytes()));
+        let mut reader = text::Text::new(source, DEFAULT_READ_SIZE, true, &budget).unwrap();
+        let mut store = Store::new(&budget);
+        assert!(json::read(&mut reader, &mut store, &Selection::whole()).is_ok());
+        reader.release(&budget);
+        store.tape.clone()
+    }
+
+    fn rows(each: impl Fn(usize) -> String) -> String {
+        (0..ROWS).map(each).collect::<Vec<_>>().join(",")
+    }
+
+    fn charged(success: &str) -> (BattleInput, usize) {
+        let tape = tape_of(&format!(r#"{{"response":[{{"success":{success}}}]}}"#));
+        let at = super::success(&tape).unwrap();
+        let mut meter = Meter::new(usize::MAX);
+        let input = read(&mut meter, &tape, at).unwrap();
+        (input, meter.used())
+    }
+
+    #[test]
+    fn the_summed_drops_are_metered_while_they_are_summed() {
+        let drops = rows(|i| format!(r#"{{"type":1,"objectId":{i},"num":1}}"#));
+        let (input, used) = charged(&format!(r#"{{"resultDropInfos":[{drops}]}}"#));
+        assert_eq!(input.items.len(), ROWS);
+        assert_eq!(input.drops.as_deref(), Some([].as_slice()));
+        let sums = ROWS * size_of::<((i32, i64), i64)>();
+        assert!(used >= vec_heap(&input.items) + sums, "used {used}");
+    }
+
+    #[test]
+    fn the_captured_drop_counts_are_metered_while_they_are_counted() {
+        let drops = rows(|i| format!(r#"{{"type":2,"objectId":{},"num":1}}"#, i + 2));
+        let tape = tape_of(&format!(r#"{{"resultDropInfos":[{drops}]}}"#));
+        let at = array(&tape, field(&tape, 0, b"resultDropInfos")).unwrap();
+        let mut meter = Meter::new(usize::MAX);
+        let out = captured_drops(&mut meter, &tape, at).unwrap().unwrap();
+        assert_eq!(out.len(), ROWS);
+        let counts = ROWS * size_of::<(i64, i64)>();
+        assert!(
+            meter.used() >= vec_heap(&out) + counts,
+            "used {}",
+            meter.used()
+        );
+    }
+
+    #[test]
+    fn the_old_collection_rows_are_metered() {
+        let old = rows(|_| "{}".to_owned());
+        let (input, used) = charged(&format!(r#"{{"oldUserSvtCollection":[{old}]}}"#));
+        assert_eq!(input.old_collection.len(), ROWS);
+        assert!(used >= vec_heap(&input.old_collection), "used {used}");
+    }
+
+    #[test]
+    fn the_old_user_svt_pairs_are_metered() {
+        let old = rows(|i| format!(r#"{{"id":{i},"svtId":1}}"#));
+        let (input, used) = charged(&format!(r#"{{"oldUserSvt":[{old}]}}"#));
+        assert_eq!(input.old_user_svt.len(), ROWS);
+        assert!(used >= vec_heap(&input.old_user_svt), "used {used}");
+    }
 
     #[test]
     fn a_failed_allocation_in_the_battle_extraction_is_out_of_memory() {

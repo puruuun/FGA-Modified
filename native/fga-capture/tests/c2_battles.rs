@@ -337,8 +337,8 @@ mod checks {
         for d in &tally.differences {
             println!("difference: {d}");
         }
-        assert_eq!(tally.runs, 41);
-        assert_eq!(calls, 182);
+        assert_eq!(tally.runs, 42);
+        assert_eq!(calls, 187);
         assert_eq!(tally.differences, Vec::<String>::new());
     }
 

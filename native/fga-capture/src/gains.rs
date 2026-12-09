@@ -581,10 +581,6 @@ impl RunGains {
         })
     }
 
-    pub fn start_holdings(&self) -> Option<Vec<(i64, i64)>> {
-        self.start_holdings.as_ref().map(|h| h.0.list.clone())
-    }
-
     pub fn held_bytes(&self) -> usize {
         self.battles
             .iter()
