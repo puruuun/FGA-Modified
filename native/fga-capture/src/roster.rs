@@ -1491,3 +1491,38 @@ fn decode_roster(tape: &[u8]) -> Decoded<FriendRoster> {
     }
     Ok(roster)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_allocation_in_the_extraction_is_out_of_memory_for_the_roster() {
+        let mut meter = Meter::new(usize::MAX);
+        let impossible = meter.exact::<u64>(usize::MAX / 8);
+        assert_eq!(impossible.err(), Some(Over::OutOfMemory));
+        let input = FriendInput::extract(usize::MAX, false, |m| {
+            m.exact::<u64>(usize::MAX / 8)?;
+            Ok(FriendInput::Followers(Vec::new()))
+        });
+        assert_eq!(
+            input,
+            FriendInput::Refused {
+                followers: false,
+                failure: RosterFailure::OutOfMemory,
+            }
+        );
+        let parsed = ParsedResponse {
+            response_text: None,
+            sections: None,
+            replaces_account: false,
+            facts: Default::default(),
+            friends: Some(Arc::new(input)),
+            friend_fields: None,
+        };
+        assert_eq!(
+            update(None, &parsed, 1, true, 0),
+            RosterUpdate::Failure(RosterFailure::OutOfMemory)
+        );
+    }
+}

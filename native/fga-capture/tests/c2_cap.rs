@@ -6,7 +6,7 @@ mod c2;
 mod checks {
     use super::c2;
     use fga_capture::ParsedResponse;
-    use fga_capture::friend_fields::diagnostic_bytes;
+    use fga_capture::friend_fields::{DIAGNOSTIC_LIMIT, diagnostic_bytes};
     use fga_capture::legacy::{
         DropReason, LegacyFolder, LegacyRoot, folder_without_summary, legacy_root,
     };
@@ -361,5 +361,54 @@ mod checks {
             assert!(diagnostic_bytes(&full, b"KR", 1).is_some(), "{path}");
             same_state_and_facts(path, &refused, &full);
         }
+    }
+
+    fn wide_first_row(keys: usize, width: usize) -> Vec<u8> {
+        let mut body = br#"{"cache":{"updated":{"otherUserGame":[{"userId":"1""#.to_vec();
+        for i in 0..keys {
+            body.extend_from_slice(b",\"");
+            body.extend(std::iter::repeat_n(0x01u8, width));
+            body.extend_from_slice(format!("{i}\":0").as_bytes());
+        }
+        body.extend_from_slice(br#"}]},"serverTime":5}}"#);
+        body
+    }
+
+    #[test]
+    fn a_diagnostic_that_escapes_past_the_limit_is_dropped_and_the_roster_input_stays() {
+        let path = "friend/top";
+        let body = wide_first_row(30_000, 1_000);
+        let parsed = fga_capture::parse_response(path, &body, None).unwrap();
+        let fields = parsed.friend_fields.as_deref().unwrap();
+        let wide = fields.to_bytes_within(b"KR", 1, usize::MAX).unwrap();
+        println!(
+            "c2 diagnostic: body={} held={} output={}",
+            body.len(),
+            fields.held_bytes(),
+            wide.len()
+        );
+        assert!(fields.held_bytes() < EXTRACT_LIMIT);
+        assert!(wide.len() > DIAGNOSTIC_LIMIT);
+        drop(wide);
+        assert_eq!(diagnostic_bytes(&parsed, b"KR", 1), None);
+        assert!(matches!(
+            parsed.friends.as_deref(),
+            Some(FriendInput::Top(_))
+        ));
+        assert!(parsed.sections.is_some());
+    }
+
+    #[test]
+    fn a_diagnostic_at_its_limit_is_written_and_one_byte_more_is_not() {
+        let body = wide_first_row(3, 4);
+        let parsed = fga_capture::parse_response("friend/top", &body, None).unwrap();
+        let fields = parsed.friend_fields.as_deref().unwrap();
+        let bytes = fields.to_bytes(b"JP", 7).unwrap();
+        assert_eq!(diagnostic_bytes(&parsed, b"JP", 7), Some(bytes.clone()));
+        assert_eq!(
+            fields.to_bytes_within(b"JP", 7, bytes.len()),
+            Some(bytes.clone())
+        );
+        assert_eq!(fields.to_bytes_within(b"JP", 7, bytes.len() - 1), None);
     }
 }

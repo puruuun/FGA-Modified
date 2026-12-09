@@ -2,12 +2,14 @@ use crate::element::{array, field, live, long, object, objects_in, utf16_order};
 use crate::meter::{Meter, Metered, arc_heap, vec_heap};
 use crate::response::ParsedResponse;
 use crate::roster::{Str, slot_objects, write_file_atomically};
-use crate::write::{Sink, text};
+use crate::write::{Count, Sink, text};
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
 pub const DIAGNOSTIC_FILE: &str = "diagnostics/friend-fields.json";
+
+pub const DIAGNOSTIC_LIMIT: usize = crate::MAX_OUTPUT;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -44,7 +46,7 @@ fn sorted_keys(m: &mut Meter, tape: &[u8], object: Option<usize>) -> Metered<Vec
         let key = m.copy(entry.key)?;
         m.push(&mut keys, key)?;
     }
-    keys.sort_by(|a, b| utf16_order(a, b));
+    keys.sort_unstable_by(|a, b| utf16_order(a, b));
     Ok(keys)
 }
 
@@ -85,7 +87,7 @@ fn decimal(value: i64) -> ([u8; 20], usize) {
 fn sorted_counts(m: &mut Meter, counts: HashMap<Str, i32>) -> Metered<Vec<(Str, i32)>> {
     let mut out = m.exact(counts.len())?;
     out.extend(counts);
-    out.sort_by(|a, b| utf16_order(&a.0, &b.0));
+    out.sort_unstable_by(|a, b| utf16_order(&a.0, &b.0));
     Ok(out)
 }
 
@@ -238,28 +240,47 @@ fn counts<S: Sink>(key: &[u8], list: &[(Str, i32)], sink: &mut S) {
         }
         string(name, sink);
         sink.put(b":");
-        sink.put(n.to_string().as_bytes());
+        number(i64::from(*n), sink);
     }
     sink.put(b"}");
 }
 
+fn number<S: Sink>(value: i64, sink: &mut S) {
+    let (digits, at) = decimal(value);
+    sink.put(digits.get(at..).unwrap_or_default());
+}
+
 impl FriendFields {
-    pub fn to_bytes(&self, server: &[u8], now: i64) -> Vec<u8> {
-        let mut out: Vec<u8> = Vec::new();
+    fn write_to<S: Sink>(&self, server: &[u8], now: i64, out: &mut S) {
         out.put(b"{\"server\":");
-        string(server, &mut out);
+        string(server, out);
         out.put(b",\"source\":\"");
         out.put(self.source.name());
         out.put(b"\",\"time\":");
-        out.put(now.to_string().as_bytes());
-        names(b"friendFields", &self.friend_fields, &mut out);
-        names(b"slotFields", &self.slot_fields, &mut out);
-        names(b"grandFields", &self.grand_fields, &mut out);
-        names(b"grandScriptKeys", &self.grand_script_keys, &mut out);
-        counts(b"bondEffectValues", &self.bond_effect_values, &mut out);
-        counts(b"grandValues", &self.grand_values, &mut out);
+        number(now, out);
+        names(b"friendFields", &self.friend_fields, out);
+        names(b"slotFields", &self.slot_fields, out);
+        names(b"grandFields", &self.grand_fields, out);
+        names(b"grandScriptKeys", &self.grand_script_keys, out);
+        counts(b"bondEffectValues", &self.bond_effect_values, out);
+        counts(b"grandValues", &self.grand_values, out);
         out.put(b"}");
-        out
+    }
+
+    pub fn to_bytes(&self, server: &[u8], now: i64) -> Option<Vec<u8>> {
+        self.to_bytes_within(server, now, DIAGNOSTIC_LIMIT)
+    }
+
+    pub fn to_bytes_within(&self, server: &[u8], now: i64, limit: usize) -> Option<Vec<u8>> {
+        let mut count = Count(0);
+        self.write_to(server, now, &mut count);
+        let size = usize::try_from(count.0)
+            .ok()
+            .filter(|&size| size <= limit)?;
+        let mut out: Vec<u8> = Vec::new();
+        out.try_reserve_exact(size).ok()?;
+        self.write_to(server, now, &mut out);
+        Some(out)
     }
 }
 
@@ -267,7 +288,7 @@ pub fn diagnostic_bytes(parsed: &ParsedResponse, server: &[u8], now: i64) -> Opt
     parsed
         .friend_fields
         .as_deref()
-        .map(|f| f.to_bytes(server, now))
+        .and_then(|f| f.to_bytes(server, now))
 }
 
 pub fn diagnostic_path(capture_root: &Path) -> PathBuf {

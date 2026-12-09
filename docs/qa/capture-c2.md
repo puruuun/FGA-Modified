@@ -251,7 +251,7 @@
 
 | 이름 | 돌려주는 것 |
 |---|---|
-| `parse_response(path, payload, enc)` | `Result<ParsedResponse, Refusal>`. 거절 코드는 C1과 같습니다. `ParsedResponse::held_bytes()`는 들고 있는 표 텍스트 바이트입니다. |
+| `parse_response(path, payload, enc)` | `Result<ParsedResponse, Refusal>`. 거절 코드는 C1과 같습니다. `ParsedResponse::held_bytes()`는 들고 있는 표 텍스트 바이트입니다. C2-2부터는 해석 때 뽑은 명단 입력과 진단의 실제 힙도 더합니다(아래 C2-2 6절). |
 | `merge::merge(previous, &parsed, path, now, held_elsewhere)` | `Merged { result, new_login }`. `result`는 `Failure(Malformed \| TooLarge \| OutOfMemory)`, `NoState`, `Unchanged`, `Changed(Arc<AccountState>)`. `previous`는 Kotlin이 병합에 넘기는 상태와 같아야 합니다(`CaptureAccounts.kt:339`): `loadPrevious`(`!replacesAccount`)가 참이면 디스크에서 읽은 그 계정 상태(`stateOf`), 거짓이면 메모리에 올라와 있는 상태(`resident[id]`, 없으면 없음)입니다. 거짓일 때 늘 없음을 넘기면 상주 상태가 있는 계정의 응답에서 결과가 달라집니다(합성 열에 그런 단계가 4개 있음). `held_elsewhere`는 같은 계정이 따로 들고 있는 바이트로, 합이 64 MB를 넘으면 `TooLarge`입니다. |
 | `merge::kind_of(path)` | `ApiKind`: `Account`(계정 경로, 병합하지 않음), `Login`, `Game`. |
 | `AccountState::write_to(out)`, `to_bytes()` | Kotlin `AccountState.writeTo`와 같은 바이트. |
@@ -377,7 +377,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음)
 | `src/meter.rs` | 해석 때 뽑는 명단 입력과 진단의 할당 계량기(`Meter`). 할당 전에 한도와 견주고, `try_reserve`로 할당합니다. 한도 `EXTRACT_LIMIT`(아래 6절). |
 | `src/element.rs` | 테이프 읽기 도구: 필드 찾기(ABSENT 건너뜀), `contentOrNull`, `longOrNull`, Kotlin 공백, UTF-16 순서. |
 | `src/response.rs` | `ParsedResponse`에 `facts`, `friends`, `friend_fields`를 더했습니다. `held_bytes`에 명단 입력과 진단의 실제 힙(용량 기준)이 들어갑니다. |
-| `src/json.rs`, `src/write.rs` | 같은 키가 다시 나오면 테이프의 DEAD 항목에 키를 남깁니다(전에는 지움). `write::occurrences`가 객체의 값을 나온 순서대로 모두 줍니다. 기존 `entries`와 C1 출력은 그대로입니다(C1, C2 corpus 전체 다름 0). |
+| `src/json.rs`, `src/write.rs` | 같은 키가 다시 나오면 테이프의 DEAD 항목에 키를 남깁니다(전에는 지움). `write::occurrences`가 객체의 값을 나온 순서대로 모두 줍니다. 기존 `entries`와 C1 출력은 그대로입니다(C1, C2 corpus 전체 다름 0). 중복 키가 많은 본문에서는 C1 테이프의 최대 크기가 늘어납니다(검증자가 잰 값: 트리 길, 29.4 MB 본문, 들고 있는 최대 5,971,602 → 35,538,252 바이트). 늘어도 같은 크기의, 키가 모두 다른 본문이 이미 쓰는 양을 넘지 않고, 운영의 `held_limit`은 `usize::MAX`라 거절이 바뀌는 경우는 없습니다. `stream.rs`(스트리밍 길, 291-297줄과 730-735줄 근처)는 여전히 `[DEAD][END]`로 키를 지웁니다. 그래서 `occurrences`는 `json::read`로 만든 테이프에서만 맞고, 엄격한 `friends.json` 읽기에서만 씁니다. |
 | `src/lib.rs` | `Options.extract_limit`(기본 `EXTRACT_LIMIT`). |
 
 Kotlin이 보는 범위(`parsed.view`)와 사실
@@ -412,15 +412,15 @@ Kotlin이 보는 범위(`parsed.view`)와 사실
 
 - 생성기: `app/src/test/java/io/github/fate_grand_automata/capture/CaptureC2FriendCorpusTest.kt`. `FGA_C2_CORPUS_WRITE=1`이면 `native/fga-capture/tests/c2/friends/`를 다시 쓰고, 확인 테스트 `corpusMatchesTheKotlinFriendRoster`가 늘 다시 만들어 커밋된 파일과 견줍니다. `app/build.gradle.kts`가 폴더를 테스트 입력(`fga.captureC2Friends`)으로 잡습니다. `.gitattributes`는 `* -text`.
 - `update/<이름>.*`(110건): `meta.json`(`target`, `now`, `allowNew`, `covers`), `body`, `prev.json`(43건), `golden.json`(`parse`, `facts`, `previous` = `none \| unreadable \| loaded`, `update` = `"noChange"` 또는 `{result, friendCount, updatedAt}`, `diagnostic`), `next.json`(66건), `diag.json`(84건).
-- `read/<이름>.*`(60건): `json`, `golden.json`(`readable`, `friendCount`, `updatedAt`), `written.json`(읽힌 23건, 다시 쓴 바이트).
-- 합계 666개 파일, 1.5 MB.
+- `read/<이름>.*`(64건): `json`, `golden.json`(`readable`, `friendCount`, `updatedAt`), `written.json`(읽힌 24건, 다시 쓴 바이트).
+- 합계 676개 파일(`.gitattributes` 포함), 207,999 바이트.
 
 ## 4. 같음 확인
 
 | 대상 | 테스트 | 결과 |
 |---|---|---|
 | 갱신 corpus | `tests/c2_friends.rs` | 110건(거절 4, 바뀜 66, 바뀜 없음 40, 진단 84). 사실, 갱신 결과, 다음 명단 바이트, `held_bytes`와 바이트 길이, 쓰고 다시 읽기, 임시 파일 남지 않음, 진단 바이트와 파일. 다름 0 |
-| 읽기 corpus | `tests/c2_friends.rs` | 60건(읽힘 23). 읽힘 여부, 수, 시각, 다시 쓴 바이트, `held_bytes`. 다름 0. 중복 키 경우 20건(이번에 18건 추가. 앞 값이 잘못됨, 모르는 키, 빠진 필수 필드, `null`, 목록과 맵이 합쳐지지 않음, 템플릿을 따르는 두 번째 칸의 중복)을 Kotlin 답으로 확인 |
+| 읽기 corpus | `tests/c2_friends.rs` | 64건(읽힘 24). 읽힘 여부, 수, 시각, 다시 쓴 바이트, `held_bytes`. 다름 0. 중복 키 경우 24건(처음 2건, 1차 수정 18건, 2차 수정 4건)을 Kotlin 답으로 확인: 앞 값이 잘못됨, 세 번 중 가운데가 잘못됨(친구 필드와 칸 필드), 모르는 키(앞에만, 뒤에만), 빠진 필수 필드, `null`, 목록과 맵이 합쳐지지 않음, 같은 친구 키에 다른 `userId`, 템플릿을 따르는 두 번째 칸의 중복 |
 | 병합 corpus의 라우팅 사실 | `tests/c2_friends.rs` | 168건 중 Kotlin이 해석한 164건(고정), 다름 0. 건너뛰는 4건의 이름도 고정: `ordinary-body-not-an-object-is-refused`, `q7-login-nid-array-before-success-row-throws`, `q7-login-nid-object-before-success-row-throws`, `q7-login-rescode-object-on-login-row-throws` |
 | 옛 파일 corpus | `tests/c2_old_files.rs` | 57건 중 38건 실행, 19건 뒤 단계. 계정마다 `friends.json`을 읽은 명단 29개를 golden `roster`와 견줌, 요약 없는 폴더는 `friendCount`, `friendUpdatedAt`도. 다름 0 |
 | 합성 단계 열 | `tests/c2_steps.rs` | 15열, 93줄, 병합 92단계(바뀜 81, 초기화 1), 명단 줄 11(`battle/result` 9, `follower/list` 1, `friend/top` 1, 명단 바뀜 3, 진단 4). 다름 0 |
@@ -439,7 +439,14 @@ Kotlin이 보는 범위(`parsed.view`)와 사실
 
 해석 때 추출(설계 C-8, C2.8)
 
-- 명단 입력(`FriendInput`)과 진단(`FriendFields`)은 해석 때 테이프에서 뽑습니다. 이 할당은 모두 `Meter`를 거칩니다: 할당하기 전에 바이트를 세어 한도와 견주고, `Vec`은 `try_reserve_exact`, 해시 표는 `try_reserve`로 늘립니다. 세는 값은 늘기만 하므로(임시 할당과 버린 값도 포함) 실제 최대 사용량보다 크거나 같습니다.
+- 명단 입력(`FriendInput`)과 진단(`FriendFields`)은 해석 때 테이프에서 뽑습니다. 크기가 입력에 따라 커지는 할당은 모두 `Meter`를 거칩니다: 할당하기 전에 바이트를 세어 한도와 견주고, `Vec`은 `try_reserve_exact`, 해시 표는 `try_reserve`로 늘립니다. 세는 값은 늘기만 합니다(임시 할당과 버린 값도 포함).
+  - `Vec`과 바이트 문자열은 용량 × 항목 크기로 정확히 셉니다. 해시 표는 hashbrown 배치를 어림해 버킷 수 × (항목 크기 + 1)로 셉니다.
+  - 정렬은 `sort_unstable_by`라 임시 버퍼가 없습니다. 정렬하는 키는 그 자리에서 서로 다르므로(테이프 객체의 키, 해시 맵의 키) 안정 정렬과 출력이 같습니다. 바꾼 뒤 갱신과 읽기 corpus, 단계 열이 그대로 다름 0입니다.
+- `Meter`를 거치지 않는 것
+  - 크기가 고정된 `Arc` 상자: 친구 항목마다 `Arc<RosterEntry>`(세기는 하지만 할당 자체는 실패할 수 없음), `ParsedResponse`의 `Arc<FriendInput>`과 `Arc<FriendFields>` 하나씩(`held_bytes`에는 들어감). 안정 Rust에는 실패 가능한 `Arc` 할당이 없습니다.
+  - 라우팅 사실(`routing.rs`): 행마다 id 하나를 잠깐 복사하고, 동시에 살아 있는 것은 id 몇 개뿐입니다. 행 수에 비례하는 할당은 없습니다.
+  - 진단 바이트(`FriendFields::to_bytes`): 계량기 밖이지만 아래처럼 정확한 길이를 먼저 세어 한도로 막고 `try_reserve_exact`로 할당합니다.
+  - 해석 뒤 `update`의 병합(`merge_followers`)과 명단 파일 쓰기는 해석 때 추출이 아닙니다. 이전 명단과 입력에 비례하고, 결과는 C2.8 상한으로 판단합니다.
 - 한도 `EXTRACT_LIMIT` = C1 출력 한도 `MAX_OUTPUT`(64 MiB). 명단 입력과 진단이 따로 씁니다.
   - 이유: 실제 입력은 본문의 약 1배입니다(합성 `friend/top` 6,000명 13,014,183 바이트 → 입력 힙 10,805,592 바이트, 0.83배; `follower/list` 42,735 바이트 → 43,980 바이트). 본문 상한 32 MiB의 두 배라 실제 응답은 닿지 않습니다. 이 입력으로 만든 명단은 어차피 C2.8 상한(64 MB)을 지나야 저장되므로, 같은 크기를 쓰면 한 단위로 읽힙니다.
   - 부풀리는 본문의 비율(한도 없이 잰 값): `{"svtId":1}` 칸 50만 개의 `follower/list` 6,000,163 바이트 → 97,304,474 바이트(16배), `{"userId":"n"}` 친구 40만 명의 `friend/top` 7,889,081 바이트 → 101,572,140 바이트(13배). 한도가 없으면 32 MB 본문이 수백 MB까지 갑니다.
@@ -448,7 +455,11 @@ Kotlin이 보는 범위(`parsed.view`)와 사실
   - 진단은 없음(`None`)이 됩니다.
   - 상태 구역(`sections`), `response_text`, 사실, `replacesAccount`, 병합 결과는 그대로입니다. 테스트가 한도 없는 해석과 견줘 고정합니다.
 - `ParsedResponse::held_bytes()`와 `FriendInput::held_bytes()`는 들고 있는 값의 실제 힙을 용량 기준으로 셉니다(칸의 `skills`, `appends`, 해시 집합, `Arc` 포함). 저장 명단의 `held_bytes`는 C2.8 상한과 같은 기준인 파일 바이트입니다.
-- `Arc` 하나와 크기가 고정된 작은 값은 안정 Rust에 실패 가능한 할당이 없어 세기만 합니다.
+- 진단 바이트의 한도 `DIAGNOSTIC_LIMIT` = `MAX_OUTPUT`(64 MiB).
+  - 진단에 든 키는 계량기 안에 있지만, 쓸 때 제어 문자는 `\u00XX`(6바이트)가 되어 최대 약 6배로 커집니다.
+  - 그래서 `write::emit`과 `FriendRoster::to_bytes`처럼 이스케이프를 넣은 정확한 길이를 먼저 셉니다. 한도를 넘거나 `try_reserve_exact`가 실패하면 `None`(진단 없음)이고, 다른 것은 바뀌지 않습니다.
+  - 한도는 C1 출력 한도와 같게 했습니다. 실제 진단은 작습니다(합성 corpus와 단계 열에서 가장 큰 것이 706 바이트).
+  - 재현 모양: 첫 `otherUserGame` 행에 1,000바이트짜리 0x01 키 3만 개를 넣은 `friend/top` 30,288,961 바이트. 추출은 30,925,562 바이트로 한도 안이지만, 진단은 180,229,065 바이트가 되어 버립니다.
 
 `tests/c2_cap.rs`에 더한 것
 
@@ -456,12 +467,15 @@ Kotlin이 보는 범위(`parsed.view`)와 사실
 - 읽기: 들고 있는 바이트가 상한을 넘으면 `TooLarge`. `READ_LIMIT`을 넘는 파일은 열지 않고 `TooLarge`, 없는 파일은 `Unreadable`.
 - `an_amplifying_support_list_is_refused_before_the_limit_and_keeps_its_state_and_facts`, `an_amplifying_friend_list_is_refused_before_the_limit_and_keeps_its_state_and_facts`: 위의 부풀리는 본문이 기본 한도에서 `Refused(TooLarge)`이고, 한도 없는 해석과 구역, 사실, 병합 결과가 같음. 이전 명단이 있으면 `Failure(TooLarge)`, 지원 목록에 이전 명단이 없으면 `NoChange`.
 - `a_refused_extraction_drops_the_roster_input_and_the_diagnostic_but_nothing_else`: 작은 한도(10,000)에서 두 경로 모두 명단 입력과 진단만 빠지고 나머지는 같음.
+- `a_diagnostic_that_escapes_past_the_limit_is_dropped_and_the_roster_input_stays`: 위 재현 본문. 추출은 한도 안, 진단 바이트는 한도를 넘어 `None`, 명단 입력과 구역은 그대로.
+- `a_diagnostic_at_its_limit_is_written_and_one_byte_more_is_not`: 진단 길이와 같은 한도는 통과, 한 바이트 작으면 `None`.
+- `roster.rs` 단위 테스트 `a_failed_allocation_in_the_extraction_is_out_of_memory_for_the_roster`: 불가능한 크기의 할당이 `Over::OutOfMemory`이고, 명단 입력은 `Refused(OutOfMemory)`, `update`는 `Failure(OutOfMemory)`.
 - `FriendRoster`, `RosterUpdate`가 `Send + Sync`.
 
 ## 7. 알고 있는 차이
 
-- 64 MB 상한(갱신과 읽기), 해석 때 추출 한도, `READ_LIMIT`을 넘는 파일의 `TooLarge`는 설계가 받아들인 차이입니다(Kotlin에는 상한이 없음).
-- `friends.json`의 중복 키는 이제 Kotlin과 같이 나온 값마다 검사하고 마지막 값을 씁니다(읽기 corpus 20건). 알려진 차이는 없습니다.
+- 64 MB 상한(갱신과 읽기), 해석 때 추출 한도, 진단 바이트 한도, `READ_LIMIT`을 넘는 파일의 `TooLarge`는 설계가 받아들인 차이입니다(Kotlin에는 상한이 없음). 예를 들어 위 재현 본문에서 Kotlin `recordFriendFields`는 180 MB 진단 파일을 쓰고, Rust는 쓰지 않습니다.
+- `friends.json`의 중복 키는 이제 Kotlin과 같이 나온 값마다 검사하고 마지막 값을 씁니다(읽기 corpus 24건). 알려진 차이는 없습니다.
 
 Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 
@@ -503,6 +517,10 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 | `roster.rs` 거절된 입력의 갱신을 `NoChange`로 | `c2_cap` |
 | `roster.rs` 이전 명단 없는 지원 목록의 `NoChange`를 뺌 | `c2_cap` |
 | `friend_fields.rs` 진단 추출의 한도를 없앰 | `c2_cap` |
+| `friend_fields.rs` 진단 바이트의 한도 검사를 없앰 | `c2_cap` |
+| `friend_fields.rs` 진단 바이트 한도의 `<=`를 `<`로 | `c2_cap` |
+| `roster.rs` 할당 실패 `OutOfMemory`를 `TooLarge`로 | `roster` 단위 테스트 |
+| `meter.rs` `try_reserve_exact` 실패를 `TooLarge`로 | `roster` 단위 테스트 |
 | `friend_fields.rs` 진단 키를 숫자 순서로 정렬 | `c2_friends` |
 | `friend_fields.rs` `grandValues`의 `"0"`, `"1"` 시작값 삭제 | `c2_steps` |
 | `tests/c2/friends`의 `.next.json` 한 바이트 | `c2_friends`, Kotlin `corpusMatchesTheKotlinFriendRoster` |

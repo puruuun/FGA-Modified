@@ -462,6 +462,10 @@ internal object FriendCorpusCases {
         add("duplicate-ce-objects-with-an-unknown-key-first", """{"friends":{"1":{"userId":"1","grandSlots":[{"seat":1,"svtId":2,"ce1":{"id":1,"other":0},"ce1":{"id":3}}]}}}""")
         add("duplicate-required-field-null-first", """{"friends":{"1":{"userId":null,"userId":"1"}}}""")
         add("duplicate-field-in-a-second-similar-slot", """{"friends":{"1":{"userId":"1","slots":[{"deckId":1,"classId":1,"svtId":1},{"deckId":2,"classId":1,"svtId":1,"svtId":2}]}}}""")
+        add("duplicate-friend-key-with-an-unknown-key-only-later", """{"friends":{"1":{"userId":"1"},"1":{"userId":"1","message":"x"}}}""")
+        add("duplicate-friend-field-three-times-invalid-middle", """{"friends":{"1":{"userId":"1","lv":1,"lv":"x","lv":3}}}""")
+        add("duplicate-slot-field-three-times-invalid-middle", """{"friends":{"1":{"userId":"1","slots":[{"deckId":1,"deckId":"x","deckId":2,"classId":1,"svtId":1}]}}}""")
+        add("duplicate-friend-key-with-different-user-ids", """{"friends":{"1":{"userId":"a","name":"first"},"2":{"userId":"2"},"1":{"userId":"b","name":"last"}}}""")
         add("duplicate-field-in-a-second-similar-slot-invalid-first", """{"friends":{"1":{"userId":"1","slots":[{"deckId":1,"classId":1,"svtId":1},{"deckId":2,"classId":1,"svtId":"x","svtId":2}]}}}""")
         return out
     }

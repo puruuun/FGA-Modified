@@ -238,7 +238,7 @@ mod checks {
         for d in &differences {
             println!("difference: {d}");
         }
-        assert_eq!(names.len(), 60);
+        assert_eq!(names.len(), 64);
         assert_eq!(differences, Vec::<String>::new());
     }
 
