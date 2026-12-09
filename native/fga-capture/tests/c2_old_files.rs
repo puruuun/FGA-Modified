@@ -5,8 +5,12 @@ mod c2;
 #[cfg(test)]
 mod checks {
     use super::c2;
+    use fga_capture::delta::AccountDelta;
     use fga_capture::legacy::{DropReason, FolderAccount, LegacyFolder, folder_without_summary};
+    use fga_capture::outside::{Effect, OutsideSession, restore_resource_baseline};
+    use fga_capture::period::{ChangeSource, LoginBreakdown, LoginTopServant, OutsidePeriod};
     use fga_capture::roster::{ROSTER_FILE, ReadRoster, read_friends_file};
+    use fga_capture::state::AccountState;
     use fga_capture::state::{ReadState, STATE_FILE, read_state_file, write_state_file};
     use fga_capture::summary::{AccountSummary, safe_id};
     use serde_json::Value;
@@ -15,31 +19,6 @@ mod checks {
 
     const NOW: i64 = 1_800_000_000;
     const UNREADABLE: &str = "saved account state is unreadable";
-
-    const LATER_STEPS: [(&str, &str); 19] = [
-        ("period-account-id-differs-from-the-folder", "C2-4"),
-        ("period-checkpoint-at-the-summary-time-is-restored", "C2-4"),
-        (
-            "period-checkpoint-older-than-the-summary-is-not-restored",
-            "C2-4",
-        ),
-        ("period-checkpoint-with-a-non-resource-table", "C2-4"),
-        ("period-checkpoint-with-card-tables", "C2-4"),
-        ("period-checkpoint-without-card-tables", "C2-4"),
-        ("period-checkpoint-without-state-file", "C2-4"),
-        ("period-duplicated-source", "C2-4"),
-        ("period-empty-delta-period-is-not-published", "C2-4"),
-        ("period-entry-with-script-flag", "C2-4"),
-        ("period-file-unknown-top-level-key", "C2-4"),
-        ("period-file-unreadable", "C2-4"),
-        ("period-file-without-an-account-summary-is-not-read", "C2-4"),
-        ("period-unknown-source-name-reads-as-other", "C2-4"),
-        ("period-unknown-source-name-with-path", "C2-4"),
-        ("period-with-logins", "C2-4"),
-        ("period-without-logins-and-script-fields", "C2-4"),
-        ("periods-and-warnings-of-several-accounts", "C2-4"),
-        ("periods-of-two-accounts", "C2-4"),
-    ];
 
     struct Listed {
         rust: Option<(AccountSummary, Option<String>)>,
@@ -62,6 +41,56 @@ mod checks {
             return false;
         };
         value["userId"] == id && value["summary"].is_object()
+    }
+
+    fn long_map(map: &[(i64, i64)]) -> Value {
+        Value::Object(
+            map.iter()
+                .map(|(k, v)| (k.to_string(), serde_json::json!(v)))
+                .collect(),
+        )
+    }
+
+    fn delta_value(d: &AccountDelta) -> Value {
+        serde_json::json!({
+            "items": long_map(&d.items), "qp": d.qp, "mana": d.mana, "rarePri": d.rare_pri,
+            "freeStone": d.free_stone, "chargeStone": d.charge_stone, "svts": long_map(&d.svts),
+            "commandCodes": long_map(&d.command_codes), "friendPoint": d.friend_point,
+        })
+    }
+
+    fn source_value(s: &ChangeSource) -> Value {
+        serde_json::json!({"group": s.group.name(), "path": s.path, "script": s.script})
+    }
+
+    fn top_value(top: &Option<LoginTopServant>) -> Value {
+        match top {
+            None => Value::Null,
+            Some(t) => serde_json::json!({"svtId": t.svt_id, "friendPoint": t.friend_point}),
+        }
+    }
+
+    fn login_value(l: &LoginBreakdown) -> Value {
+        serde_json::json!({
+            "at": l.at, "friend": l.friend, "follow": l.follow, "recommend": l.recommend,
+            "normal": top_value(&l.normal), "event": top_value(&l.event), "grand": top_value(&l.grand),
+        })
+    }
+
+    fn period_value(p: &OutsidePeriod) -> Value {
+        serde_json::json!({
+            "accountId": p.account_id, "startedAt": p.started_at, "endedAt": p.ended_at,
+            "sources": p.sources.iter().map(|s| serde_json::json!({
+                "source": source_value(&s.source), "delta": delta_value(&s.delta), "fruitUsed": long_map(&s.fruit_used),
+            })).collect::<Vec<_>>(),
+            "total": delta_value(&p.total), "fruitUsed": long_map(&p.fruit_used),
+            "logins": p.logins.iter().map(login_value).collect::<Vec<_>>(),
+        })
+    }
+
+    fn summary_file(folder: &Path) -> Option<Value> {
+        let bytes = std::fs::read(folder.join("summary.json")).ok()?;
+        serde_json::from_slice(&bytes).ok()
     }
 
     fn custom_name(folder: &Path) -> Option<String> {
@@ -136,7 +165,100 @@ mod checks {
                 }
             }
         }
+        let ids: Vec<String> = listed.keys().cloned().collect();
+        let mut session = OutsideSession::new();
+        let loaded = session.load(&accounts, &ids);
+        let mut outside_warnings = loaded.warnings.len();
+        let mut restored: BTreeMap<String, AccountState> = BTreeMap::new();
+        for restore in &loaded.restores {
+            let folder = accounts.join(&restore.account);
+            let summary_time = match listed.get(&restore.account) {
+                Some(Listed {
+                    rust: Some((summary, _)),
+                }) => summary.last_update_time,
+                _ => summary_file(&folder).unwrap()["summary"]["lastUpdateTime"]
+                    .as_i64()
+                    .unwrap(),
+            };
+            if !restore.applies(summary_time) {
+                continue;
+            }
+            match read_state_file(&folder.join(STATE_FILE)) {
+                ReadState::Loaded(state) => {
+                    let next = restore_resource_baseline(
+                        &state.state,
+                        summary_time,
+                        &restore.tables,
+                        restore.time,
+                    )
+                    .unwrap()
+                    .unwrap();
+                    if AccountSummary::from(&next, restore.time).is_err() {
+                        outside_warnings += 1;
+                    }
+                    write_state_file(&folder.join(STATE_FILE), &next).unwrap();
+                    restored.insert(restore.account.clone(), next);
+                }
+                ReadState::Unreadable | ReadState::TooLarge => warnings.push(UNREADABLE.into()),
+            }
+        }
+        let display = |id: &str| -> String {
+            let folder = accounts.join(id);
+            let game = match (restored.get(id), listed.get(id)) {
+                (Some(state), _) => fga_capture::summary::game_name(state).unwrap(),
+                (
+                    None,
+                    Some(Listed {
+                        rust: Some((_, game)),
+                    }),
+                ) => game.clone(),
+                _ => summary_file(&folder).and_then(|v| v["gameName"].as_str().map(str::to_owned)),
+            };
+            custom_name(&folder)
+                .or_else(|| game.filter(|g| !g.chars().all(char::is_whitespace)))
+                .unwrap_or_else(|| format!("#{id}"))
+        };
+        let mut open: Vec<Value> = Vec::new();
+        let mut closed = 0usize;
+        for effect in &loaded.outcome.effects {
+            match effect {
+                Effect::Publish(entries) => {
+                    open = entries
+                        .iter()
+                        .map(|e| {
+                            serde_json::json!({
+                                "id": e.id, "accountId": e.account_id, "accountName": display(&e.account_id),
+                                "startedAt": e.started_at, "endedAt": e.ended_at, "period": period_value(&e.period),
+                            })
+                        })
+                        .collect();
+                }
+                Effect::HandOver(_) => closed += 1,
+                _ => {}
+            }
+        }
+        open.sort_by_key(|e| {
+            (
+                e["accountId"].as_str().unwrap().to_owned(),
+                e["id"].as_str().unwrap().to_owned(),
+            )
+        });
         let mut differences = Vec::new();
+        if Value::Array(open.clone()) != golden["openPeriods"] {
+            differences.push(format!(
+                "open periods {open:?} vs {}",
+                golden["openPeriods"]
+            ));
+        }
+        if golden["closedEntries"] != closed
+            || golden["outsideWarnings"] != outside_warnings
+            || loaded.outcome.failure.is_some()
+        {
+            differences.push(format!(
+                "closed {closed} warnings {outside_warnings} vs {} {}",
+                golden["closedEntries"], golden["outsideWarnings"]
+            ));
+        }
         let golden_accounts = golden["accounts"].as_array().unwrap();
         let golden_ids: BTreeSet<String> = golden_accounts
             .iter()
@@ -171,6 +293,21 @@ mod checks {
                     if !account["state"].is_null() {
                         differences.push(format!("{id}: state unreadable"));
                     }
+                }
+            }
+            if let Some(next) = restored.get(id) {
+                let summary = AccountSummary::from(next, next.last_update_time())
+                    .unwrap()
+                    .at_time(NOW)
+                    .map(|s| c2::summary_value(&s));
+                if summary.as_ref() != Some(&account["summary"])
+                    || account["lastUpdateTime"] != next.last_update_time()
+                    || account["displayName"] != display(id).as_str()
+                {
+                    differences.push(format!(
+                        "{id}: restored summary {summary:?} vs {}",
+                        account["summary"]
+                    ));
                 }
             }
             let roster = roster_value(&folder);
@@ -259,7 +396,7 @@ mod checks {
     }
 
     #[test]
-    fn every_state_file_case_reads_like_kotlin_and_later_steps_are_listed_by_name() {
+    fn every_old_file_case_reads_like_kotlin() {
         let base = c2::c2_dir().join("old-files");
         let mut names: Vec<String> = std::fs::read_dir(&base)
             .unwrap()
@@ -268,36 +405,25 @@ mod checks {
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .collect();
         names.sort();
-        let later: BTreeMap<&str, &str> = LATER_STEPS.iter().copied().collect();
-        for name in later.keys() {
-            assert!(
-                names.iter().any(|n| n == name),
-                "skip list names a missing case {name}"
-            );
-        }
         let mut ran = 0usize;
         let mut rosters = 0usize;
         let mut differences = Vec::new();
         for name in &names {
-            if later.contains_key(name.as_str()) {
-                continue;
-            }
             ran += 1;
             for d in run_case(&base.join(name), &mut rosters) {
                 differences.push(format!("{name}: {d}"));
             }
         }
         println!(
-            "c2 old files: cases={} ran={ran} later steps={} rosters={rosters} differences={}",
+            "c2 old files: cases={} ran={ran} rosters={rosters} differences={}",
             names.len(),
-            later.len(),
             differences.len()
         );
         for d in &differences {
             println!("difference: {d}");
         }
         assert_eq!(names.len(), 46);
-        assert_eq!(ran + later.len(), names.len());
+        assert_eq!(ran, names.len());
         assert_eq!(differences, Vec::<String>::new());
     }
 }

@@ -5,6 +5,7 @@ import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
+import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -64,6 +65,17 @@ class CaptureC2StepsExportTest {
         var runStep: FlowStep? = null
         val runCalls = mutableListOf<JsonObject>()
         var runPart: JsonObject? = null
+        var outsideStep: FlowStep? = null
+        val outsideCalls = mutableListOf<JsonObject>()
+        fun entry(e: OutsideLogEntry) = buildJsonObject {
+            put("id", e.id)
+            put("accountId", e.accountId)
+            put("accountName", e.accountName)
+            put("startedAt", e.startedAt)
+            put("endedAt", e.endedAt)
+            put("period", Json.encodeToString(OutsidePeriod.serializer(), e.period))
+        }
+        fun periodFiles(files: Map<String, ByteArray>) = JsonObject(files.mapValues { bytesRecord(it.value, full) })
         fun stateRef(state: AccountState?): JsonElement {
             val bytes = state?.let(::stateBytes) ?: return JsonNull
             val id = chain.entries.firstOrNull { it.value?.contentEquals(bytes) == true }?.key
@@ -81,7 +93,7 @@ class CaptureC2StepsExportTest {
             }
             after.forEach { (key, value) -> put(key, value) }
         }
-        line(buildJsonObject { put("format", 3); put("flow", name); put("full", full) }.toString())
+        line(buildJsonObject { put("format", 4); put("flow", name); put("full", full) }.toString())
         val harness = CaptureReplayHarness(folder, nextPeriodId = { "period-${++counter}" }, onMerge = { trace ->
             check(trace.responseId == null || trace.responseId == trace.id) { "$name: the traced account ${trace.id} differs from ${trace.responseId}" }
             check(pendingStep == null || pendingStep === trace.step)
@@ -153,24 +165,47 @@ class CaptureC2StepsExportTest {
                 check(trace.step is Op)
                 runCalls += opCall(trace, after)
             }
+        }, onOutside = { trace ->
+            check(outsideStep == null || outsideStep === trace.step)
+            outsideStep = trace.step
+            outsideCalls += buildJsonObject {
+                put("call", trace.call)
+                trace.fields.forEach { (key, value) -> put(key, value) }
+                put("periodId", if (trace.periodIdUsed) "period-$counter" else "period-${counter + 1}")
+                put("periodIdUsed", trace.periodIdUsed)
+                put("servers", JsonObject(trace.servers.mapValues { JsonPrimitive(it.value) }))
+                put("names", JsonObject(trace.names.mapValues { JsonPrimitive(it.value) }))
+                put("failure", trace.failure)
+                put("handOvers", JsonArray(trace.handOvers.map(::entry)))
+                put("open", JsonArray(trace.open.map(::entry)))
+                put("filesBefore", periodFiles(trace.filesBefore))
+                put("files", periodFiles(trace.files))
+            }
         })
         harness.run(steps) {
-            val ran = runStep
-            if (ran is Op && runCalls.isNotEmpty()) {
+            val ran = (runStep as? Op) ?: (outsideStep as? Op)
+            if (ran != null && (runCalls.isNotEmpty() || outsideCalls.isNotEmpty())) {
+                check(runStep == null || runStep === ran)
+                check(outsideStep == null || outsideStep === ran)
                 runStep = null
+                outsideStep = null
                 line(buildJsonObject {
                     put("n", traces++)
                     put("step", indexOf.getValue(ran))
                     put("t", ran.time)
                     put("op", ran.name)
-                    put("run", JsonArray(runCalls.toList()))
+                    if (runCalls.isNotEmpty()) put("run", JsonArray(runCalls.toList()))
+                    if (outsideCalls.isNotEmpty()) put("outside", JsonArray(outsideCalls.toList()))
                 }.toString())
                 runCalls.clear()
+                outsideCalls.clear()
                 return@run
             }
             val step = pendingStep ?: return@run
             check(runStep == null || runStep === step)
+            check(outsideStep == null || outsideStep === step)
             runStep = null
+            outsideStep = null
             pendingStep = null
             line(buildJsonObject {
                 put("n", traces++)
@@ -182,7 +217,9 @@ class CaptureC2StepsExportTest {
                 mergePart?.forEach { (key, value) -> put(key, value) }
                 rosterPart?.let { put("roster", it) }
                 runPart?.let { put("run", it) }
+                if (outsideCalls.isNotEmpty()) put("outside", JsonArray(outsideCalls.toList()))
             }.toString())
+            outsideCalls.clear()
             mergePart = null
             rosterPart = null
             runPart = null

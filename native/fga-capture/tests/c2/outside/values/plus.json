@@ -1,0 +1,7 @@
+[
+{"a":"{\"items\":{\"1\":2,\"3\":4},\"qp\":1,\"svts\":{\"5\":1}}","b":"{\"items\":{\"3\":-4,\"6\":1},\"qp\":9223372036854775807,\"friendPoint\":-2,\"svts\":{\"5\":-1},\"commandCodes\":{\"7\":1}}","sum":"{\"items\":{\"1\":2,\"6\":1},\"qp\":-9223372036854775808,\"commandCodes\":{\"7\":1},\"friendPoint\":-2}","aIsEmpty":false,"aIsDefault":false},
+{"a":"{\"items\":{\"1\":0}}","b":"{}","sum":"{}","aIsEmpty":true,"aIsDefault":false},
+{"a":"{}","b":"{\"items\":{\"9\":-9223372036854775808}}","sum":"{\"items\":{\"9\":-9223372036854775808}}","aIsEmpty":true,"aIsDefault":true},
+{"a":"{\"items\":{\"9\":-9223372036854775808},\"mana\":-3}","b":"{\"items\":{\"9\":-1},\"mana\":3}","sum":"{\"items\":{\"9\":9223372036854775807}}","aIsEmpty":false,"aIsDefault":false},
+{"a":"{\"svts\":{\"2\":0},\"commandCodes\":{\"4\":0}}","b":"{\"svts\":{\"2\":0}}","sum":"{}","aIsEmpty":true,"aIsDefault":false}
+]

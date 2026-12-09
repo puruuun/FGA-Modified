@@ -6,9 +6,14 @@ mod c2;
 mod checks {
     use super::c2;
     use fga_capture::captured::{CapturedBattle, captured_battle};
+    use fga_capture::delta::AccountDelta;
     use fga_capture::friend_fields::{diagnostic_bytes, write_diagnostic};
     use fga_capture::gains::{RunGains, battle_gains};
     use fga_capture::merge::{Merge, Merged, merge};
+    use fga_capture::outside::{
+        Collect, Effect, Outcome, OutsideSession, Servers, restore_resource_baseline,
+    };
+    use fga_capture::period_file::{PERIOD_FILE, ReadPeriod, read_period_file};
     use fga_capture::roster::{
         FriendInput, ReadRoster, RosterUpdate, read_friends, update, write_friends_file,
     };
@@ -435,6 +440,240 @@ mod checks {
         println!(
             "C2 PC RUST BATTLE warm-up={BATTLE_WARM_UP} rounds={ROUNDS} state bytes={}",
             state_bytes.len()
+        );
+    }
+
+    const BEFORE: i64 = 1_794_319_200;
+    const AFTER: i64 = 1_794_340_800;
+
+    fn measure_prepared<S, T>(
+        mut setup: impl FnMut() -> S,
+        mut block: impl FnMut(&mut S) -> T,
+    ) -> Vec<f64> {
+        for _ in 0..BATTLE_WARM_UP {
+            let mut prepared = setup();
+            black_box(block(&mut prepared));
+        }
+        (0..ROUNDS)
+            .map(|_| {
+                let mut prepared = setup();
+                let start = Instant::now();
+                black_box(block(&mut prepared));
+                start.elapsed().as_secs_f64() * 1e3
+            })
+            .collect()
+    }
+
+    fn collect_at(
+        session: &mut OutsideSession,
+        path: &str,
+        previous: &AccountState,
+        next: &AccountState,
+        new_login: bool,
+        now: i64,
+    ) -> Outcome {
+        let servers = Servers::from([("7001".to_owned(), "KR".to_owned())]);
+        let outcome = session.collect(&Collect {
+            path,
+            server: Some("KR"),
+            account: "7001",
+            previous: Some(previous),
+            next: Some(next),
+            new_login,
+            servers: &servers,
+            now,
+            period_id: "period-1",
+        });
+        assert_eq!(outcome.failure, None);
+        outcome
+    }
+
+    #[test]
+    #[ignore]
+    fn rust_outside_times_on_the_pc() {
+        let Some(dir) = std::env::var_os("FGA_C2_SPEED_DIR").map(PathBuf::from) else {
+            println!("c2 outside speed: skipped, FGA_C2_SPEED_DIR is not set");
+            return;
+        };
+        let read = |name: &str| std::fs::read(dir.join(name)).unwrap();
+        let state_bytes = read("outside-state.json");
+        let ReadState::Loaded(loaded) = read_state(&state_bytes) else {
+            panic!("the Kotlin state did not read");
+        };
+        let state = Arc::new(loaded.state);
+        assert_eq!(state.to_bytes().unwrap(), state_bytes);
+        let item = read("outside-item.json");
+        let login = read("outside-login.json");
+        let period_bytes = read("outside-period.json");
+        let item_path = "item/use";
+        let login_path = "login/top";
+        let item_parsed = fga_capture::parse_response(item_path, &item, None).unwrap();
+        let next = changed(merge(Some(&state), &item_parsed, item_path, BEFORE, 0));
+        assert_eq!(
+            AccountDelta::between(Some(&state), Some(&next))
+                .unwrap()
+                .items,
+            vec![(100, -1)]
+        );
+        let extending = || {
+            let mut session = OutsideSession::new();
+            session.set_running(true, BEFORE);
+            collect_at(&mut session, item_path, &state, &next, false, BEFORE);
+            session
+        };
+        let written = extending().pending("7001").unwrap().to_bytes().unwrap();
+        assert_eq!(written, period_bytes);
+        let mut results: Vec<(String, Vec<f64>)> = Vec::new();
+        results.push((
+            "item: parse".into(),
+            measure_battle(|| fga_capture::parse_response(item_path, &item, None).unwrap()),
+        ));
+        results.push((
+            "item: merge".into(),
+            measure_battle(|| merge(Some(&state), &item_parsed, item_path, BEFORE, 0)),
+        ));
+        results.push((
+            "item: AccountDelta.between".into(),
+            measure_battle(|| AccountDelta::between(Some(&state), Some(&next)).unwrap()),
+        ));
+        results.push((
+            "item: record (collect, no file)".into(),
+            measure_prepared(extending, |session| {
+                collect_at(session, item_path, &state, &next, false, BEFORE)
+            }),
+        ));
+        let pending = extending().pending("7001").unwrap().clone();
+        results.push((
+            "item: period file bytes".into(),
+            measure_battle(|| pending.to_bytes().unwrap()),
+        ));
+        results.push((
+            "item: total".into(),
+            measure_prepared(extending, |session| {
+                let p = fga_capture::parse_response(item_path, &item, None).unwrap();
+                let merged = changed(merge(Some(&state), &p, item_path, BEFORE, 0));
+                collect_at(session, item_path, &state, &merged, false, BEFORE);
+                session.pending("7001").unwrap().to_bytes().unwrap()
+            }),
+        ));
+        let card = read("outside-card.json");
+        let card_path = "gacha/draw";
+        let card_parsed = fga_capture::parse_response(card_path, &card, None).unwrap();
+        let card_next = changed(merge(Some(&state), &card_parsed, card_path, BEFORE, 0));
+        assert_eq!(
+            AccountDelta::between(Some(&state), Some(&card_next))
+                .unwrap()
+                .svts,
+            vec![(100_100, 1)]
+        );
+        results.push((
+            "card: AccountDelta.between".into(),
+            measure_battle(|| AccountDelta::between(Some(&state), Some(&card_next)).unwrap()),
+        ));
+        results.push((
+            "card: total".into(),
+            measure_prepared(extending, |session| {
+                let p = fga_capture::parse_response(card_path, &card, None).unwrap();
+                let merged = changed(merge(Some(&state), &p, card_path, BEFORE, 0));
+                collect_at(session, card_path, &state, &merged, false, BEFORE);
+                session.pending("7001").unwrap().to_bytes().unwrap()
+            }),
+        ));
+        let login_parsed = fga_capture::parse_response(login_path, &login, None).unwrap();
+        let logged = merge(Some(&next), &login_parsed, login_path, AFTER, 0);
+        assert!(logged.new_login);
+        let after_login = changed(logged);
+        let check = collect_at(
+            &mut extending(),
+            login_path,
+            &next,
+            &after_login,
+            true,
+            AFTER,
+        );
+        let published: Vec<i64> = check
+            .effects
+            .iter()
+            .filter_map(|e| match e {
+                Effect::Publish(entries) => Some(entries),
+                _ => None,
+            })
+            .next_back()
+            .unwrap()
+            .iter()
+            .map(|e| e.period.total.friend_point)
+            .collect();
+        assert_eq!(published, [30]);
+        results.push((
+            "login: parse".into(),
+            measure_battle(|| fga_capture::parse_response(login_path, &login, None).unwrap()),
+        ));
+        results.push((
+            "login: merge".into(),
+            measure_battle(|| merge(Some(&next), &login_parsed, login_path, AFTER, 0)),
+        ));
+        results.push((
+            "login: outside (close, checkpoint, grant)".into(),
+            measure_prepared(extending, |session| {
+                collect_at(session, login_path, &next, &after_login, true, AFTER)
+            }),
+        ));
+        results.push((
+            "login: total".into(),
+            measure_prepared(extending, |session| {
+                let p = fga_capture::parse_response(login_path, &login, None).unwrap();
+                let merged = merge(Some(&next), &p, login_path, AFTER, 0);
+                let new_login = merged.new_login;
+                let after = changed(merged);
+                collect_at(session, login_path, &next, &after, new_login, AFTER)
+            }),
+        ));
+        let root = c2::temp_dir("c2-outside-speed");
+        let accounts = root.join("accounts");
+        std::fs::create_dir_all(accounts.join("7001")).unwrap();
+        let file = accounts.join("7001").join(PERIOD_FILE);
+        std::fs::write(&file, &period_bytes).unwrap();
+        let ids = vec!["7001".to_owned()];
+        let summary_time = state.last_update_time();
+        results.push((
+            "load: read and decode the period file".into(),
+            measure_battle(|| match read_period_file(&file) {
+                ReadPeriod::Loaded(pending) => pending,
+                other => panic!("period file {other:?}"),
+            }),
+        ));
+        results.push((
+            "load: total (read, merge sources, restore)".into(),
+            measure_battle(|| {
+                let loaded = OutsideSession::new().load(&accounts, &ids);
+                assert!(loaded.warnings.is_empty() && loaded.restores.len() == 1);
+                loaded
+                    .restores
+                    .iter()
+                    .map(|r| {
+                        let restored =
+                            restore_resource_baseline(&state, summary_time, &r.tables, r.time)
+                                .unwrap()
+                                .unwrap();
+                        let summary = AccountSummary::from(&restored, r.time).unwrap();
+                        (restored, summary)
+                    })
+                    .collect::<Vec<_>>()
+            }),
+        ));
+        std::fs::remove_dir_all(&root).unwrap();
+        for (label, values) in &results {
+            let rounds: Vec<String> = values.iter().map(|v| format!("{v:.4}")).collect();
+            println!(
+                "C2 PC RUST OUTSIDE {label:<48} median {:.4} ms rounds {}",
+                median(values),
+                rounds.join(", ")
+            );
+        }
+        println!(
+            "C2 PC RUST OUTSIDE warm-up={BATTLE_WARM_UP} rounds={ROUNDS} state bytes={} period bytes={}",
+            state_bytes.len(),
+            period_bytes.len()
         );
     }
 }

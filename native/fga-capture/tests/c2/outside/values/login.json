@@ -1,0 +1,16 @@
+[
+{"text":"[{\"nid\":\"login\",\"resCode\":\"00\",\"success\":{\"addFriendPoint\":30,\"addFollowFriendPoint\":20,\"addRecommendSupportFriendPoint\":10,\n                \"topAddFriendPointSvt\":{\"svtId\":100100,\"friendPoint\":15},\"topAddFriendPointSvtEQ\":{\"svtId\":0,\"friendPoint\":0},\n                \"topAddFriendPointSvtGrand\":{\"svtId\":200100,\"friendPoint\":5}}}]","at":1800000005,"breakdown":"{\"at\":1800000005,\"friend\":30,\"follow\":20,\"recommend\":10,\"normal\":{\"svtId\":100100,\"friendPoint\":15},\"grand\":{\"svtId\":200100,\"friendPoint\":5}}","friendPoints":60},
+{"text":"[{\"nid\":\"login\",\"resCode\":\"00\",\"success\":{\"addFriendPoint\":-30,\"addFollowFriendPoint\":\"20\",\"addRecommendSupportFriendPoint\":5.5,\n                \"topAddFriendPointSvt\":{\"svtId\":\"1\",\"friendPoint\":2},\"topAddFriendPointSvtEQ\":{\"svtId\":3,\"friendPoint\":-2},\"topAddFriendPointSvtGrand\":7}}]","at":1800000005,"breakdown":"{\"at\":1800000005}","friendPoints":0},
+{"text":"[{\"nid\":{\"a\":1},\"resCode\":\"00\",\"success\":{\"addFriendPoint\":9}},{\"nid\":\"login\",\"resCode\":\"00\",\"success\":\"no\"},\n                {\"nid\":\"login\",\"resCode\":\"00\",\"success\":{\"addFriendPoint\":1e2}},{\"nid\":\"login\",\"resCode\":\"00\",\"success\":{\"addFriendPoint\":7}}]","at":1800000005,"breakdown":"{\"at\":1800000005,\"friend\":100}","friendPoints":100},
+{"text":"[{\"nid\":\"login\",\"resCode\":\"01\",\"success\":{\"addFriendPoint\":9}}]","at":1800000005,"breakdown":null,"friendPoints":0},
+{"text":"[{\"nid\":\"login\",\"resCode\":00,\"success\":{\"addFriendPoint\":9}}]","at":1800000005,"breakdown":"{\"at\":1800000005,\"friend\":9}","friendPoints":9},
+{"text":"{\"nid\":\"login\",\"resCode\":\"00\",\"success\":{\"addFriendPoint\":9}}","at":1800000005,"breakdown":null,"friendPoints":0},
+{"text":"[{\"nid\":\"login\",\"resCode\":\"00\",\"success\":{\"addFriendPoint\":9}","at":1800000005,"breakdown":null,"friendPoints":0},
+{"text":"[]","at":1800000005,"breakdown":null,"friendPoints":0},
+{"text":"","at":1800000005,"breakdown":null,"friendPoints":0},
+{"text":"[ 1, \"x\", null, { \"nid\" : \"login\" , \"resCode\" : \"00\", \"success\" : { \"addFriendPoint\" : 3, \"addFriendPoint\" : 4 } } ]","at":1800000005,"breakdown":"{\"at\":1800000005,\"friend\":4}","friendPoints":4},
+{"text":"[{\"nid\":\"login\",\"resCode\":\"00\",\"success\":{\"addFriendPoint\":9223372036854775807,\"addFollowFriendPoint\":9223372036854775807}}]","at":1800000005,"breakdown":"{\"at\":1800000005,\"friend\":9223372036854775807,\"follow\":9223372036854775807}","friendPoints":-2},
+{"text":"[{\"nid\":\"login\",\"resCode\":\"00\",\"success\":{\"addFriendPoint\":null,\"topAddFriendPointSvt\":null}}]","at":1800000005,"breakdown":"{\"at\":1800000005}","friendPoints":0},
+{"text":"[{\"nid\":\"login\",\"resCode\":\"00\",\"success\":{}}]","at":1800000005,"breakdown":"{\"at\":1800000005}","friendPoints":0},
+{"text":"[{\"nid\":\"login\",\"resCode\":\"00\"}]","at":1800000005,"breakdown":null,"friendPoints":0}
+]

@@ -189,3 +189,46 @@
 - `probe`의 `BattleGains`와 `CapturedBattle`이 거의 0인 까닭: Kotlin은 이전 상태의 `userSvt` 26,500행(과 `userSvtStorage`)을 먼저 모두 객체로 풀어 둡니다. `BattleGains`는 덱이 있을 때(`BattleGains.kt:86-88`), `CapturedBattle`은 늘(`CapturedBattle.kt:42-44`) 그렇습니다. Rust는 덱의 서번트를 행에 든 `svtId`, 설정 덱, `userSvt` 순으로 찾되 필요할 때만 찾고, 찾으면 멈춥니다. `probe`에는 새 인연 행이 없고(`BattleGains`) 자기 덱이 6행이라(`CapturedBattle`은 1~5행일 때만 찾음) 찾을 일이 없습니다. 값은 corpus와 이 측정의 바이트 비교에서 Kotlin과 같습니다. `bond`는 표 끝까지 훑는 경우이고, 이때도 8~10배 빠릅니다.
 - C1 기준(태블릿, `battle/result` Rust 경로 합계 0.32 ms 대 지금 Kotlin 0.27 ms, 소유자 2026-12-07 "C2로 넘기기")과의 관계: 그 0.32 ms는 C1 해석과 Kotlin이 결과를 다시 읽는 시간(0.184 ms)의 합이었습니다. 이번 PC 표의 `probe` 해석은 Rust가 빠르고(1.36/1.94배), 전체 길은 Rust 5.9~6.6 ms 대 Kotlin 103~109 ms입니다. 태블릿에서의 판정은 JNI가 붙는 C2-5 라운드에서 합니다.
 - 해석에서 뽑아 두는 전투 입력의 힙(`BattleRead::held_bytes`): 이 본문 크기에서는 수 KB입니다. 부풀리는 본문(덱 원소 `0` 130만 개, 2,600,155 바이트)은 한도 없이 117,440,512 바이트까지 커지고, 기본 한도에서 거절됩니다(`c2_battles`의 `an_amplifying_battle_result_is_refused_before_the_limit_and_keeps_its_state_and_facts`).
+
+## PC (C2-4)
+
+- 날짜 2026-12-09, 소유자 PC(Windows 11), JDK 21, Rust `--release`. 태블릿은 재지 않았습니다(기기 작업 없음).
+- 상태: `login/top` 행 26,500(`CaptureStateProbeCase.kt`, `CaptureTimingBodies.login(26_500)`과 같은 모양)을 반영한 4,958,425 바이트. 기간 파일은 이 상태 위에서 연 기간 하나와 그 기준선(`userGame`, `tblUserGame`, `userItem`, `userSvt`)으로 4,958,580 바이트입니다.
+- 본문:
+  - `item`: 전투 스크립트 밖 `item/use`(`userItem` 1행 갱신). 카드 표는 바뀌지 않습니다.
+  - `card`: `gacha/draw`(`userSvt`에 행 1개 더함). 카드 수가 바뀌어 두 쪽 모두 `userSvt` 26,500행을 셉니다.
+  - `login`: 보상(`addFriendPoint` 30)이 있는 `login/top`. 기간은 전날 23:00(KST)에 열렸고 로그인은 다음 날 05:00라 게임 날이 바뀝니다. 닫기 → 체크포인트 → 보상 기록이 차례로 일어납니다.
+  - `load`: 위 기간 파일 하나를 읽는 앱 시작.
+- Kotlin `CaptureC2OutsideSpeedTest`(앱 테스트, `FGA_C2_SPEED_OUT`)가 상태, 본문, 기간 파일을 쓰고 자기 시간을 잽니다. Rust `c2_speed`의 `rust_outside_times_on_the_pc`(`#[ignore]`, `FGA_C2_SPEED_DIR`)가 같은 파일을 읽고, 기간 파일 바이트가 Kotlin과 같은지, `AccountDelta`(`item` 100: −1, `card` 100100: +1)와 보상 30이 같은지 먼저 확인한 뒤 잽니다.
+- 20회 데운 뒤 5회 중앙값(ms). 두 쪽을 번갈아 두 번씩 돌렸습니다. 배수는 Kotlin ÷ Rust(1회째끼리, 2회째끼리)이고, 1보다 작으면 Rust가 느린 것입니다. Rust 값 0.0003~0.0039는 출력 자릿수(0.0001 ms)에 가까워 배수는 어림입니다.
+- 단계는 따로 잰 값이고, `total`은 한 덩어리로 잰 값입니다.
+  - `record`: 기간이 이미 열린 세션에 같은 응답을 한 번 더 넣는 `collect`(차이 계산, 기록, 공개). 파일은 쓰지 않습니다(폴더 없음).
+  - `item`, `card`의 `total`: 해석 → 병합 → `collect` → 기간 파일 바이트.
+  - `login`의 게임 밖: 닫기, 체크포인트, 보상 기록(`collect` 한 번). `total`은 해석 → 병합 → `collect`.
+  - `load`의 `total`: 기간 파일 읽기, 같은 출처 합치기, 기준선 되돌리기. Kotlin은 `CaptureOutsideSession.load`(되돌리기 안의 요약 갱신 `touch` 포함), Rust는 `OutsideSession::load`, `restore_resource_baseline`, `AccountSummary::from`.
+
+| 측정 | Kotlin 1 | Kotlin 2 | Rust 1 | Rust 2 | 배수 1 | 배수 2 |
+|---|---:|---:|---:|---:|---:|---:|
+| `item` 해석 | 0.0843 | 0.0385 | 0.0167 | 0.0049 | 5.05 | 7.86 |
+| `item` 병합 | 0.0346 | 0.0315 | 0.0009 | 0.0010 | 약 38 | 약 32 |
+| `item` `AccountDelta.between` | 52.7526 | 44.2770 | 0.0013 | 0.0016 | 약 4×10⁴ | 약 3×10⁴ |
+| `item` `record` | 52.8980 | 49.5835 | 0.0033 | 0.0039 | 약 2×10⁴ | 약 1×10⁴ |
+| `item` 기간 파일 바이트 | 4.6924 | 5.3737 | 0.6835 | 0.6785 | 6.87 | 7.92 |
+| **`item` 전체** | **45.2639** | **58.8849** | **0.6622** | **0.6827** | **68.35** | **86.25** |
+| `card` `AccountDelta.between` | 49.5413 | 47.7620 | 7.6663 | 7.8135 | 6.46 | 6.11 |
+| **`card` 전체** | **109.5291** | **83.5980** | **14.1928** | **14.7668** | **7.72** | **5.66** |
+| `login` 해석 | **31.4798** | **36.2195** | **36.1204** | **36.7795** | **0.87** | **0.98** |
+| `login` 병합 | 0.0058 | 0.0059 | 0.0003 | 0.0003 | 약 19 | 약 20 |
+| `login` 게임 밖(닫기, 체크포인트, 보상) | 0.1193 | 0.1231 | 0.0031 | 0.0035 | 38.48 | 35.17 |
+| **`login` 전체** | **44.8526** | **36.4120** | **36.4031** | **35.8570** | **1.23** | **1.02** |
+| `load` 기간 파일 읽기 | 31.0268 | 37.0726 | 30.8869 | 30.6128 | 1.00 | 1.21 |
+| **`load` 전체** | **36.1099** | **29.8605** | **31.1329** | **34.9047** | **1.16** | **0.86** |
+
+- 판정: 요구(어느 줄에서도 Rust가 느리지 않음)에 맞지 않는 줄이 있습니다. 숫자를 그대로 적습니다.
+  - `login` 해석: 두 번 모두 Rust가 느립니다(0.87, 0.98배). 같은 입력으로 앞서 두 번 더 돌린 값(이 단계의 계량 정리 전 코드, 해석 코드는 같음)은 Kotlin 35.8602/45.0994, Rust 36.8397/36.6704였습니다. 이 줄은 C1 해석기(`fga_capture::parse_response`, 4,958,302 바이트 `login/top` 테이프 해석)의 시간이고 이번 단계에서 바꾸지 않았습니다. Rust는 36.1~36.8 ms로 고르고, Kotlin이 31.5~45.1 ms로 흔들립니다.
+  - `load` 전체: 2회째만 Rust가 느립니다(29.8605 대 34.9047). Kotlin의 `load` 전체가 같은 회의 파일 읽기(37.0726)보다 짧게 나온 회이고, 1회째와 앞선 두 번(Kotlin 41.7586/38.3639, Rust 35.8876/31.7720)은 Rust가 빠릅니다. 시간 대부분은 Rust 기간 파일 읽기(30.6~32.0 ms)입니다. 이 읽기는 정확한 길(파일 전체를 C1 테이프로 해석하고, 기준선 표마다 정규 텍스트를 다시 씀, `period_file.rs`의 `read_period_with`, `d_baseline`)만 씁니다. C2-1의 `account-state.json` 읽기도 정확한 길만으로는 30.47 ms였고, 정규 텍스트 빠른 길을 더해 11.07 ms가 되었습니다. 같은 빠른 길이 기간 파일 읽기의 후보입니다. 이번 단계에서는 더하지 않았습니다(측정에 맞추어 고치지 않음).
+- 두 쪽이 하는 일:
+  - `item`의 `AccountDelta.between`과 `record`: Kotlin은 카드 수를 셀 때 이전, 다음 상태의 `userSvt`, `userSvtStorage`, `userCommandCode`를 모두 객체로 풀어 셉니다(`AccountDelta.kt:64-76`, `:83-84`). 이 응답은 카드 표를 바꾸지 않아 두 상태가 같은 표 텍스트를 가리킵니다. Rust는 두 쪽 표가 같은 `Arc`이거나 바이트가 같으면 세지 않습니다(`delta.rs:255-271`, 차이가 0이라 결과가 같음). 그래서 이 두 줄의 배수가 큽니다.
+  - `card`: 카드 표가 바뀌어 Rust도 두 쪽 `userSvt` 26,500행을 셉니다(정규 텍스트에서 `svtId`만 읽음). 이 줄이 같은 일을 할 때의 배수(6.1~6.5배)입니다.
+  - 기간 파일 바이트: Kotlin은 기준선 표 텍스트를 `JsonUnquotedLiteral`로 감싸 스트림 인코더로 씁니다(`CaptureOutsideSession.kt:36-37`). Rust는 같은 바이트를 길이를 세어 한 번 잡고 씁니다. 두 쪽 결과는 바이트로 같습니다(측정 전 확인).
+  - `load` 읽기: Kotlin은 기준선 표를 `JsonElement` 트리로 풀고 `toString()`으로 다시 씁니다(`CaptureOutsideSession.kt:35`). Rust도 표를 하나도 건너뛰지 않고 테이프로 읽어 정규 텍스트로 다시 씁니다. 같은 일입니다.

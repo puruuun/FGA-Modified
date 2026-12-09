@@ -719,3 +719,224 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 - corpus: `FGA_C2_CORPUS_WRITE=1`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2BattleCorpusTest.writeCorpus'`.
 - 단계 열: C2-1과 같습니다(`FGA_C2_STEPS_WRITE=1`, 녹화는 `FGA_CAPTURE_SAMPLES`, `FGA_C2_STEPS_OUT`, `FGA_C2_STEPS_DIR`).
 - PC 속도: `FGA_C2_SPEED_OUT=<폴더>`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2BattleSpeedTest' --rerun`, 그다음 `FGA_C2_SPEED_DIR=<폴더>`로 `cargo test -p fga-capture --release --test c2_speed rust_battle_times -- --ignored --nocapture`. 결과는 [capture-c2-speed.md](capture-c2-speed.md) "PC (C2-3)".
+
+# 캡처 C2-4: 게임 밖 기록의 열린 기간 (Rust, 설계 0027)
+
+- 설계: [0027](../design/0027-capture-rust.md) C2.2 경계 D, C2.3, C2.4, C2.5(특이 동작 9, 10, 14~18, 21), C2.8, C2.9, C2.10 "C2-4", 추적 이슈 #952.
+- `native/fga-capture`에 `CaptureOutsideSession`(`load`, `setRunning`, `scriptStart`, `scriptEnd`, `serviceStop`, `collect`, `record`, `checkpoint`, `close`, `delete`, `clear`, `publish`, `deleteEntry`), `AccountDelta`(`between`, `plus`, `isEmpty`), `OutsidePeriod`(`add`, `mergeDuplicateSources`, `withLogin`, `isEmpty`), `ChangeSource`(`of`, 모르는 이름은 `Other`), `LoginGrant`(`breakdown`, `friendPoints`), `gameDay`, `CaptureAccounts.restoreResourceBaseline`, `outside-period.json`의 읽기, 쓰기, 지우기를 옮겼습니다.
+- 경계 D: Rust는 열린 기간만 듭니다. 닫힌 기간은 Rust가 항목으로 넘기고, Kotlin이 지금처럼 `outside-log.json`에 씁니다(`OutsideLogRepository.add`). 계정 색인, 저장, 서버, 표시 이름은 Kotlin `CaptureAccounts`에 남습니다. Rust는 그것들을 부르지 못하므로 입력(계정 → 서버 맵, 기간 id, 시각)을 인자로 받고, 할 일을 Kotlin 순서대로 효과 목록으로 돌려줍니다.
+- 시간과 기간 id는 부르는 쪽이 줍니다(특이 동작 18). Rust는 시계를 읽지 않고 id를 만들지 않습니다.
+- JNI와 Kotlin 어댑터(C2-5)는 시작하지 않았습니다. 운영 Kotlin은 바꾸지 않았습니다. Kotlin 쪽 변경은 테스트 전용입니다(게임 밖 corpus 생성기 `CaptureC2OutsideCorpusTest`, 하니스의 게임 밖 기록 고리, 단계 내보내기 형식 4, PC 속도 테스트 `CaptureC2OutsideSpeedTest`, `app/build.gradle.kts`의 corpus 입력 `fga.captureC2Outside`).
+- `state.rs`, `roster.rs`의 읽기 길과 `meter.rs`는 바꾸지 않았습니다(같은 때 도는 다른 PR의 몫).
+- 로컬 녹화(`build/captures/`)와 녹화 열(`build/c2-steps/`)은 커밋하지 않았습니다. 이 절에는 개수만 적습니다.
+
+## 1. 모듈 배치
+
+| 파일 | 하는 일 |
+|---|---|
+| `src/delta.rs` | `AccountDelta`(`items`, `qp`, `mana`, `rare_pri`, `free_stone`, `charge_stone`, `svts`, `command_codes`, `friend_point`)와 `between`, `plus`, `is_empty`, `is_default`, `held_bytes`. 맵은 Kotlin `LinkedHashMap` 순서를 지키는 `Vec<(i64, i64)>`입니다. 상태는 C2-1의 표 텍스트(정규 텍스트)에서 행과 필드만 읽고 객체로 풀지 않습니다. 카드 표가 두 쪽에서 같은 `Arc`이거나 바이트가 같으면 세지 않습니다(차이가 0이라 값이 같음, `delta.rs:255-271`). |
+| `src/period.rs` | `Group`, `ChangeSource`(`of`, `from_name`), `SourceDelta`, `LoginTopServant`, `LoginBreakdown`, `login_breakdown`, `login_friend_points`, `OutsidePeriod`(`new`, `add`, `merge_duplicate_sources`, `with_login`, `is_empty`, `held_bytes`, `to_json`), `GameDay`와 `game_day`(GMT+9 `GregorianCalendar` 흉내: 1582년 전은 율리우스력, 기원전 연도는 `1 - 연도`, `* 1000`과 `- 4 h`는 감싸며 넘침). JSON은 Kotlin `Json`의 기본값 빼기(`encodeDefaults = false`)와 같은 바이트로 씁니다. |
+| `src/period_file.rs` | `outside-period.json`(`PERIOD_FILE`): `Pending`(`id`, `period: Arc<OutsidePeriod>`, `baseline: Vec<(표 이름, 표 텍스트)>`, `baseline_time`), 쓰기(`to_bytes`, `write_to`, `write_period_file`), 지우기(`delete_period_file`), 엄격한 읽기(`read_period_file`, `read_period`)와 `PeriodFailure`, `ReadPeriod`, `PeriodLimits`. 값 corpus용 `read_outside_period`, `read_account_delta`, `read_change_source`, `read_login_breakdown`. |
+| `src/outside.rs` | `OutsideSession`(Kotlin과 같은 상태: 계정마다 열린 기간, `running`, `script_active`, `script_made`, `script_server`), `Collect`, `Outcome`, `Effect`, `OpenEntry`, `OutsideFailure`, `Restore`, `LoadOutcome`, `LoadWarning`, `restore_resource_baseline`. |
+| `src/lib.rs` | 위 네 모듈을 더했습니다. |
+
+- 기준선 표는 상태의 표 텍스트(C2-1의 `Arc<Vec<u8>>`)를 함께 씁니다. 복사하지 않습니다(C2.8, `outside.rs`의 `baseline_of`). 단위 테스트 `the_baseline_shares_the_state_text_and_only_unshared_text_is_held`가 `Arc::ptr_eq`로 확인합니다.
+
+## 2. C2-5가 부를 API
+
+| Rust | 돌려주는 것 | 대신하는 Kotlin |
+|---|---|---|
+| `OutsideSession::new()` | 빈 세션(호출마다의 계량 한도 `STATE_CAP`) | `CaptureOutsideSession(stored, OutsideLogRepository::add, …)`(`CaptureTracker.kt:128-129`) |
+| `.load(accounts_dir, ids)` | `LoadOutcome { outcome, restores, warnings }` | `outside.load(dir)`(`CaptureTracker.kt:165`). `ids`는 `CaptureAccounts.ids`를 그 순서 그대로 |
+| `Restore::applies(summary_last_update_time)`, `restore_resource_baseline(state, summary_last_update_time, tables, time)` | `bool`, `Result<Option<AccountState>, OutsideFailure>` | `CaptureAccounts.restoreResourceBaseline`(`CaptureAccounts.kt:400-411`). `None`이면 되돌리지 않음 |
+| `.set_running(value, now)` | `Outcome` | `setRunning`(`CaptureTracker.kt:217`) |
+| `.collect(&Collect { path, server, account, previous, next, new_login, servers, now, period_id })` | `Outcome` | `outside.collect(target, response)`(`CaptureTracker.kt:264`). `path`, `server`는 `CaptureNames.path(target)`, `CaptureNames.server(target)`, `account`, `previous`, `next`는 `CaptureAccounts.Response`, `new_login`은 C2-1 병합의 `Merged::new_login` |
+| `.script_start(battle, server, servers, now)` | `Outcome` | `scriptStart`(`CaptureTracker.kt:274`, `:278`) |
+| `.script_end()` | 없음 | `scriptEnd`(`CaptureTracker.kt:282`, `:286`, `:291`, `:301`) |
+| `.service_stop(now)` | `Outcome` | `serviceStop`(`CaptureTracker.kt:275`) |
+| `.delete(account)`, `.clear()` | `Outcome` | `delete(id)`(`CaptureTracker.kt:322`), `clear()`(`:138`, `:306`) |
+| `.delete_entry(entry_id)` | `Outcome` | `deleteEntry`(`CaptureTracker.kt:133`) |
+| `.publish()` | `Outcome` | `publish`(`CaptureTracker.kt:315`, 이름 바꾸기 뒤) |
+| `.held_bytes(account, state)` | `usize` | 없음(새 수, 아래 6절) |
+| `.stopped_at(&outcome, k)` | 없음 | 없음(효과 `k`가 실패했을 때 Kotlin이 멈춘 상태로 되돌림) |
+| `.pending(account)`, `.accounts()`, `.running()`, `.open_entries()` | 열린 기간과 상태 | `openEntries`의 재료 |
+| `period_file::write_period_file`, `delete_period_file`, `read_period_file` | `io::Result<()>`, `ReadPeriod` | `writeCaptureStream(file) { Json.encodeToStream(pending) }`, `check(!exists \|\| delete())`, `Json.decodeFromStream<Pending>` |
+| `AccountDelta::between`, `plus`, `OutsidePeriod::add`, `merge_duplicate_sources`, `with_login`, `ChangeSource::of`, `period::login_breakdown`, `login_friend_points`, `game_day` | 값(`Result<_, Over>` 또는 값) | 같은 이름의 Kotlin 함수 |
+
+`Outcome`과 효과
+
+- `Outcome { effects: Vec<Effect>, failure: Option<OutsideFailure>, period_id_used: bool }`. 부르는 쪽은 효과를 순서대로 실행합니다.
+  - `Save { account, unless_state_file }`: `accounts.save(account)`. `unless_state_file`이 참이면 그 계정 폴더에 `account-state.json`이 있을 때 건너뜁니다(`CaptureOutsideSession.kt:170`).
+  - `WritePeriod { account, pending }`: `write_period_file(<accounts>/<account>/outside-period.json, pending)`.
+  - `DeletePeriod { account }`: `delete_period_file(…)`.
+  - `HandOver(OpenEntry)`: 닫힌 항목을 `OutsideLogRepository.add`에 넘김. 이름은 그때의 `accounts.displayName(id) ?: "#id"`.
+  - `Publish(Vec<OpenEntry>)`: 열린 기간 목록을 공개(`openEntries`). 이름은 그때의 표시 이름.
+- 순서(Kotlin과 같음):
+  - 기록(`record`): `Publish` → `Save { unless_state_file: true }` → `WritePeriod`(`CaptureOutsideSession.kt:138-150`, `:168-173`). 폴더가 없으면(아직 `load` 전) 앞의 `Publish`만.
+  - 체크포인트: `Save { unless_state_file: true }` → `WritePeriod`.
+  - 닫기(`close`): `Save { unless_state_file: false }` → 비어 있지 않으면 `HandOver` → `DeletePeriod` → `Publish`(`:179-188`, `:161-165`).
+  - `load`: 모든 계정을 읽은 뒤 `Publish` 하나. 되돌리기(`restores`)는 `Publish`보다 **먼저** 해야 표시 이름이 Kotlin과 같습니다(Kotlin은 읽는 동안 되돌리고 마지막에 공개, `:78-92`).
+- 효과 `k`를 실행하다 실패하면(Kotlin에서 예외가 나는 자리) 부르는 쪽은 `stopped_at(&outcome, k)`를 부르고 나머지를 건너뜁니다. 세션의 열린 기간이 Kotlin이 멈춘 때의 것으로 돌아갑니다(넘기기가 실패하면 기간은 열린 채 남고, 다음 닫기에서 같은 id로 다시 넘김).
+- `failure`: Rust가 계산 중에 멈춘 경우입니다. 그 앞의 효과는 목록에 있고 실행해야 합니다(Kotlin도 그만큼은 한 뒤 던짐).
+  - `UnsafeId`: 계정 id가 `[a-zA-Z0-9_-]+`가 아님(Kotlin `require`, `CaptureOutsideSession.kt:191`, `IllegalArgumentException`).
+  - `TooLarge`, `OutOfMemory`: 계량 한도를 넘음, 할당 실패(6절).
+- `period_id_used`: 이 호출이 새 기간을 열어 `period_id`를 썼는지. Kotlin은 `periodId()`를 기간을 열 때만 부릅니다(`:140`).
+- `LoadOutcome.warnings`: `(계정, LoadWarning::Read(PeriodFailure) | AccountDiffers)`. Kotlin `load`의 `runCatching { … }.onFailure { warn() }`(`:83-88`) 하나마다 하나입니다. 되돌린 상태의 요약 갱신(`touch`)이 실패하는 것도 Kotlin에서는 같은 경고 하나입니다(C2-5가 셈).
+
+C2.9(실패)와의 연결
+
+- Kotlin `outsideWork`(`CaptureTracker.kt:142-144`)는 게임 밖 쪽 예외를 모두 세지 않는 경고로 바꿉니다. C2-5는 `Outcome.failure`, 효과 실행 실패, `LoadOutcome.warnings`를 그 경고로 바꾸면 됩니다. 병합과 그 응답의 다른 결과는 영향을 받지 않습니다(게임 밖 호출은 병합 뒤).
+
+## 3. corpus 형식과 수
+
+- 생성기: `app/src/test/java/io/github/fate_grand_automata/capture/CaptureC2OutsideCorpusTest.kt`. `FGA_C2_OUTSIDE_WRITE=1`이면 `native/fga-capture/tests/c2/outside/`를 다시 쓰고, 확인 테스트 `corpusMatchesTheKotlinOutsideLog`가 늘 메모리에서 다시 만들어 커밋된 파일과 바이트로 견줍니다. `everyScenarioReachesWhatItCovers`는 넘기기, 실패, 경고, 새 로그인이 아닌 `login/top`, 서버 모름이 corpus에 있는지와 이름이 겹치지 않는지 봅니다. `app/build.gradle.kts`가 폴더를 테스트 입력(`fga.captureC2Outside`)으로 잡습니다. `.gitattributes`는 `* -text`. 값은 모두 합성입니다.
+- `values/`(값, 줄마다 JSON 객체 하나):
+  - `between.json` 21건: `previous`, `next`(표, 로그인 응답, 시각), `delta`(Kotlin 인코딩), `isEmpty`.
+  - `plus.json` 5건: `a`, `b`, `sum`, `aIsEmpty`, `aIsDefault`.
+  - `add.json` 9건(단계 23): 시작 `period`와 `steps`(`add`, `withLogin`, 단계마다 결과 바이트).
+  - `merge.json` 4건: `period`, `merged`, `isEmpty`.
+  - `login.json` 14건: `text`, `at`, `breakdown`, `friendPoints`.
+  - `source.json` 23건: `target`, `path`, `source`.
+  - `game-day.json` 33건: 극단값(`Long.MIN_VALUE`, `Long.MAX_VALUE`, 1582년 전환 앞뒤, 기원전, 넘침 근처). 기존 계산 corpus `tests/c2/calc/game-day.json` 44줄은 `tests/c2_calc.rs`가 따로 봅니다.
+  - `period-file.json` 42건: `text`(파일 바이트)와 읽은 결과. 읽힘 16건(`written`: 다시 쓴 바이트 15건과 `writtenFailure` 1건, `merged`: 같은 출처를 합친 뒤 쓴 바이트), 읽기 실패 26건(`failure`: Kotlin 예외 종류). 옛 형식(`logins` 없음, 출처 중복, 모르는 출처 이름, `script` 없음, 카드 표 없는 체크포인트), 따옴표 숫자, 중복 키, 들여 쓴 파일, 이스케이프, 모르는 키(최상위, 기간, 출처, 변화, 로그인, 서번트), 빠진 필드, `null`, 소수, 넘침, 숫자 아닌 맵 키, 뒤에 붙은 글자, 빈 파일, 잘린 파일.
+- `sessions/<이름>.json`(25건): `covers`, `states`(상태 바이트 목록), `calls`. 호출마다 `call`, `t`, 입력(`load`: `ids`, `summaryTimes`. `setRunning`: `value`. `scriptStart`: `battle`, `server`. `collect`: `target`, `path`, `server`, `id`, `previous`, `next`(상태 번호), `newLogin`, `changed`. `delete`, `deleteEntry`: `id`. 하니스 작업: `saveAll`, `writePeriod`, `block`, `unblock`, `failNextHandOver`, `dropAccount`), `periodId`(이 호출이 쓰거나 쓸 id), `servers`, `names`, `expect`(`failure`(Kotlin 예외 종류), `periodIdUsed`, `warnings`, `handOvers`, `handOverFiles`(넘기는 순간의 파일), `open`, `files`(계정마다 기간 파일 텍스트와 `account-state.json`의 sha256)).
+  - Kotlin 쪽은 진짜 `CaptureAccounts`와 `CaptureOutsideSession`을 임시 폴더에서 돌립니다. Rust 쪽은 효과를 실행하고 Kotlin 저장(`save`)을 흉내 내어(바뀐 상태만 씀) 호출마다 모든 효과와 파일을 견줍니다.
+  - 호출 249개: `collect` 108, `setRunning` 59, `load` 34, `scriptStart` 7, `scriptEnd` 7, `serviceStop` 4, `publish` 3, `delete` 3, `deleteEntry` 2, `clear` 1, 하니스 작업 24(`saveAll` 11, `writePeriod` 6, `block` 1, `unblock` 1, `failNextHandOver` 1, `dropAccount` 1). 넘기기 37, 실패 6(`IOException` 3, `IllegalStateException` 1, `IllegalArgumentException` 2), 경고 2.
+  - 다룬 것: `CaptureOutsideSessionTest`, `CaptureOutsideHooksTest`, `OutsideLogStoreTest`(열린 기간 쪽), `AccountDeltaTest`, `OutsidePeriodTest`, `LoginGrantTest`, `GameDayTest`, `CaptureC2QuirksAppTest`의 게임 밖 경우. 특이 동작 9, 10, 14~18, 21. 04:00(GMT+9) 날 경계(전투 스크립트 밖과 안), 한 서버의 두 계정, 두 서버 동시, 서버 모름, 다른 서버의 스크립트, 새 로그인이 아닌 로그인(실패한 로그인, 스냅숏을 바꾸지 않는 로그인), 과일만 바뀐 기간, 기간이 열린 채 지운 계정, 이름 바꾸기 뒤 `publish`, 새 계정의 첫 기간 파일 전 저장, 넘기기 실패 뒤 같은 id로 다시 넘김, 막힌 기간 파일(폴더)의 쓰기와 지우기 실패, 안전하지 않은 id, 요약보다 오래된 체크포인트와 새 체크포인트, 카드 표 없는 옛 체크포인트, 재시작 넷을 거친 기간, 아주 큰 시작 시각(`* 1000` 넘침).
+- 합계 34개 파일(`.gitattributes` 포함), 402,276 바이트.
+
+## 4. 같음 확인
+
+| 대상 | 테스트 | 결과 |
+|---|---|---|
+| 값 corpus | `tests/c2_outside.rs`(`account_delta_between_equals_kotlin_on_every_pair`, `account_delta_plus_equals_kotlin`, `outside_period_add_and_with_login_equal_kotlin`, `merge_duplicate_sources_equals_kotlin`, `login_grant_equals_kotlin_on_every_text`, `change_source_of_a_path_equals_kotlin`, `game_day_equals_kotlin_on_the_extremes`, `period_files_read_and_write_like_kotlin`) | `between` 21, `plus` 5, `add` 9(단계 23), `merge` 4, 로그인 14, 출처 23, 게임 날 33, 기간 파일 42(읽힘 16, 실패 26). 값과 바이트 모두. 다름 0 |
+| 세션 corpus | `tests/c2_outside.rs` `every_session_replays_like_kotlin` | 25열, 호출 249개. 호출마다 실패 여부(Rust가 계산한 실패는 예외 종류까지), `period_id_used`, 경고 수, 넘긴 항목(이름 포함)과 그 순간의 파일, 공개 목록, 호출 뒤의 기간 파일 텍스트와 상태 파일 sha256. 다름 0 |
+| 게임 날 계산 corpus | `tests/c2_calc.rs` `game_day_equals_kotlin_on_every_row` | 44줄, 다름 0 |
+| 옛 파일 corpus | `tests/c2_old_files.rs` `every_old_file_case_reads_like_kotlin` | 46건 모두 실행(기간 19건 포함, `LATER_STEPS` 없앰). `openPeriods`(기본값까지 적은 기간), `closedEntries`, `outsideWarnings`, 되돌린 계정의 요약과 갱신 시각과 표시 이름, 상태 파일 바이트. 다름 0 |
+| 합성 단계 열(형식 4) | `tests/c2_steps.rs` | 아래 5절. 다름 0 |
+| 녹화 단계 열(로컬, 커밋 안 함) | `tests/c2_steps.rs`, `FGA_C2_STEPS_DIR` | 7열(KR, JP), 응답 줄 99, 병합 96단계(바뀜 91), 명단 줄 23, 작업 줄 35, 주회 호출 35, 주회 수집 96, 전달 8, `finish` 7, 게임 밖 줄 124(호출 124: `collect` 96, `setRunning` 14, `load` 7, `scriptEnd` 7), 넘기기 7. 다름 0 |
+| PC 속도 측정의 값 | `tests/c2_speed.rs` `rust_outside_times_on_the_pc` | 26,500행 상태 위 기간 파일 4,958,580 바이트가 Kotlin과 같음, `AccountDelta`, 로그인 보상이 같음 |
+
+- 옛 파일 사례에서 되돌리기는 Kotlin처럼 요약의 `lastUpdateTime`(`summary.json`, 또는 요약 없는 폴더의 읽은 상태)을 먼저 보고(`Restore::applies`), 그다음 상태 파일을 읽습니다. 상태를 읽지 못하면 Kotlin `stateOf`처럼 "saved account state is unreadable" 경고를 더하고 되돌리지 않습니다(`period-checkpoint-without-state-file`).
+
+## 5. 단계 열 내보내기(형식 4)
+
+- `CaptureReplayHarness`에 `onOutside` 기록 고리를 더했습니다(테스트 전용). 게임 밖 세션 호출(`load`, `setRunning`, `scriptStart`, `scriptEnd`, `serviceStop`, `collect`, `delete`, `clear`, `deleteEntry`, `publish`)마다 호출 이름, 인자, 새 기간 id를 썼는지, 실패(예외 종류), 넘긴 항목, 호출 뒤 공개 목록, 계정마다 서버와 표시 이름, 호출 앞뒤의 기간 파일 바이트를 받습니다. 고리가 없으면 하니스는 그대로입니다(`CaptureReplayGoldenTest` 통과).
+- 줄 형식: 첫 줄 `{"format":4,…}`.
+  - 게임 밖 세션에 닿은 줄에 `outside`(호출 목록)가 붙습니다. 호출: `call`, 인자(`ids`, `value`, `battle`, `server`, `path`, `id`), `periodId`, `periodIdUsed`, `servers`, `names`, `failure`, `handOvers`, `open`(항목: `id`, `accountId`, `accountName`, `startedAt`, `endedAt`, `period` 바이트), `filesBefore`, `files`(계정마다 `sha256`, `len`, 합성 열은 `utf8`까지).
+  - 응답 줄의 `collect`가 받는 상태는 그 줄의 병합 이전 상태와 결과이고, `new_login`은 그 줄의 병합 결과입니다.
+  - 주회 호출 없이 게임 밖 호출만 있는 작업(`deleteAccount`, `rename`, `serviceStop`, `deleteOutsideEntry`, `clearOutsideEntries`, `deleteAll`)에도 작업 줄이 생깁니다(합성 7줄). 이 줄에는 `run`이 없고, 기존 작업 줄 수(69)에 세지 않습니다.
+- Rust는 열마다 임시 폴더와 `OutsideSession` 하나를 이어 가며 같은 호출을 하고, 효과를 실행해 넘긴 항목, 공개 목록, 기간 파일을 견줍니다. 하니스가 세션 밖에서 파일을 바꾼 곳은 `filesBefore`에서 알 수 있고, 합성 열에서는 그 바이트를 그대로 써 두고 이어 갑니다. 그런 곳은 1곳입니다(`appRestartWithANewerSummarySkipsTheBaseline`의 `unstashFile` 뒤 `load`). 녹화 열에서는 그런 곳이 있으면 다름으로 셉니다(0곳).
+- 고정한 수(기존과 같음): 15열, 응답 줄 93, 병합 92단계, 명단 줄 11, 작업 줄 69, 주회 호출 75(`finish` 4), 주회 수집 92, 전달 8, `finish` 4.
+- 더 고정한 수: 게임 밖 줄 168(응답 줄 92, 작업 줄 76), 게임 밖만 있는 작업 줄 7, 게임 밖 호출 180(`collect` 92, `setRunning` 35, `load` 18, `scriptEnd` 16, `scriptStart` 12, `clear` 2, `delete` 2, `deleteEntry` 1, `publish` 1, `serviceStop` 1), 넘기기 23.
+- 커밋된 열 가운데 이 단계를 다루는 것: `gameDayBoundaryOutsideBattleScript`, `loginDuringBattleScriptOnNewGameDay`, `krAndJpAccountsActiveTogetherAcrossTheGameDay`, `accountDeletedWhileOutsidePeriodOpen`, `twoAccountsAlternateOnTheSameServer`, `twoServersSavedAndClosedInOneStep`, `appRestartRestoresTheBaseline`, `appRestartWithANewerSummarySkipsTheBaseline`, `twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds`, `lifecycleCallsRenameFlushAndDeletes`.
+
+## 6. 상한과 계량
+
+`outside-period.json` 읽기(C-8)
+
+- 파일 길이를 메타데이터로 먼저 보고, `READ_LIMIT`(= 2 × `STATE_CAP`, 128 MiB)를 넘으면 열지 않고 `TooLarge`입니다. 폴더이거나 없으면 `Missing`.
+- 길이만큼 `try_reserve_exact`(실패하면 `OutOfMemory`)로 잡고, 읽기도 `READ_LIMIT + 1` 바이트까지만 합니다. 테이프 해석은 `READ_LIMIT × 4` 예산 안에서 합니다.
+- 값으로 푸는 할당은 모두 `Meter`(`STATE_CAP`, 64 MiB)를 거칩니다. 기준선 표는 정규 텍스트로 다시 써서 담고, 그 바이트도 셉니다. 넘으면 `TooLarge`, 할당이 실패하면 `OutOfMemory`.
+- 엄격함: 모르는 키는 실패, 빠진 필수 필드는 실패, 같은 키는 뒤의 값(맵은 첫 위치에 마지막 값), 따옴표 숫자와 대소문자 섞인 불리언은 Kotlin `Json`처럼 받습니다. 실패는 `ReadPeriod::Failed(Unreadable | TooLarge | OutOfMemory)`이고 `load`는 그 계정을 건너뛰며 경고 하나를 셉니다.
+
+호출마다 계량하는 것(한도 = 세션의 상한, 기본 `STATE_CAP`, 호출마다 새 계량기)
+
+- `AccountDelta::between`(아이템, 카드 수 맵), `plus`, `OutsidePeriod::add`, `with_login`, `merge_duplicate_sources`, 기간 복사(`try_clone`, 출처 경로와 계정 id 문자열 포함), `load`의 같은 출처 합치기.
+- 넘거나 실패하면 `Outcome.failure = TooLarge | OutOfMemory`이고, 그 호출의 기간은 바뀌지 않습니다(단위 테스트 `an_account_delta_over_the_cap_is_an_outside_failure_that_changes_nothing`).
+
+할당은 실패할 수 있지만 세지 않는 것
+
+- 기준선 표 목록(`baseline_of`, 표 6개까지, `Arc`만 복제), 되돌리기의 표 목록, 효과 목록과 효과마다의 스냅숏(계정 수만큼의 `Arc`), 공개 목록, 기간 id 복사(`try_reserve_exact`).
+
+세지 않는 것
+
+- 부르는 쪽이 준 짧은 문자열(계정 id, 서버, 요청 경로, 기간 id 후보)의 복사, `load`의 경고와 되돌리기 목록(계정마다 하나), `stopped_at`의 스냅숏 되돌림(계정 수만큼의 `Arc`).
+
+쓰기
+
+- `write_period_file`은 `write_state_file`과 같은 길입니다: 부모 폴더 만들기, `<이름>.tmp`에 `BufWriter`로 쓰기, `flush`, 이름 바꾸기 한 번, fsync 없음(C2.4). 기준선 표 텍스트는 따옴표 없이 그대로 들어갑니다.
+- 기준선에 `null` 텍스트가 있으면 임시 파일을 만들기 전에 거절합니다(`PeriodFailure::Unwritable`, Kotlin은 `JsonEncodingException`, 7절).
+- `Pending::to_bytes`는 길이를 먼저 세고 `MAX_OUTPUT`(64 MiB)을 넘으면 `TooLarge`입니다. 파일 쓰기는 흘려 쓰므로(`write_to`) 이 한도가 없습니다.
+
+계정 상한(C2.8)과 `held_bytes`
+
+- `OutsideSession::held_bytes(account, state)`: 그 계정의 열린 기간의 힙(`OutsidePeriod::held_bytes`, 기간 id)과, 기준선 표 가운데 `state`의 같은 이름 표와 같은 `Arc`가 **아닌** 것의 바이트를 더합니다. `state`에는 그 계정의 지금 상태를 넘깁니다.
+  - 상태가 바뀌지 않았으면 기준선은 상태와 같은 텍스트라 0을 더합니다. 상태가 바뀐 뒤(예: 수집이 꺼졌거나 전투 스크립트 중이라 체크포인트가 없음) 기준선이 이전 판을 붙들고 있으면 그 바이트를 셉니다.
+- 계정 하나의 합: 상태(C2-1 `AccountState`) + `held_bytes(account, 지금 상태)` + 해석이 끝나 아직 병합하지 않은 응답(`ParsedResponse::held_bytes`) + run(C2-3 `RunSession::held_bytes`, C2-3 기록대로 아직 계정 상한에 세지 않음). 어디서 견주고 넘으면 무엇을 할지는 C2-5가 정합니다(8절).
+
+## 7. 알고 있는 차이
+
+- 상한(기간 파일 읽기 128 MiB, 호출마다의 계량 64 MiB, `to_bytes` 64 MiB)은 설계가 받아들인 차이입니다(Kotlin에는 없음). 실제 기간 파일은 상태 크기(최대 약 5 MB) 정도라 닿지 않습니다.
+- 시각: Kotlin은 한 `collect` 안에서 `now()`를 여러 번 읽습니다(`CaptureOutsideSession.kt:121`, `:127`, `:139`, `:181`). Rust는 호출마다 시각 하나를 받습니다. 그 사이에 시계가 넘어가는 경우만 다르고, corpus와 단계 열(시계 고정)에서는 같습니다.
+- 기준선에 `null` 표가 있는 기간을 쓸 때: Kotlin은 `outside-period.json.tmp`를 쓰다가 던져 반쯤 쓴 임시 파일을 남기고(`OutsideLogRepository.kt:101-109`), Rust는 임시 파일을 만들지 않습니다. `outside-period.json` 자체와 기간은 두 쪽이 같습니다.
+- 그 밖의 차이는 값, 세션, 옛 파일 corpus와 합성, 녹화 단계 열에서 찾지 못했습니다.
+
+Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
+
+- `app/src/main/java/io/github/fate_grand_automata/capture/CaptureOutsideSession.kt:36-37`: 기준선 표를 `JsonUnquotedLiteral`로 쓰는데, 이 함수는 `null` 글자를 거절합니다. 그래서 기준선 표가 `null`인 기간 파일은 읽히지만(`:35`) 다시 쓰지 못하고(`JsonEncodingException`), 그 계정의 기록과 체크포인트가 그 뒤로 모두 실패합니다. 그런 파일을 읽으면 되돌리기가 `null` 텍스트를 상태에 넣고(`CaptureAccounts.kt:406`), 다음 기록이 그것을 기준선으로 가져가므로 앱 안에서도 이어집니다. corpus `period-file.json`의 `baseline-null-value`(`writtenFailure`).
+- `CaptureOutsideSession.kt:125`: 새 로그인인지를 `rawLoginResponse`의 객체 동일성(`!==`)으로 봅니다(설계와 지시문은 `:139`라고 적었지만 지금 코드는 `:125`). Rust는 C2-1 병합의 `new_login`을 씁니다. corpus와 단계 열에서 같습니다.
+- `CaptureOutsideSession.kt:65`, `:121`, `:185`: 초를 `* 1000`으로 밀리초로 바꿀 때 조용히 넘칩니다. 세션 `a-huge-start-time-wraps-in-the-game-day`.
+- `CaptureAccounts.kt:405-406`: 되돌리기는 `userGame`, `tblUserGame`, `userItem`을 체크포인트에 없어도 늘 상태에서 뺍니다. 그래서 `userGame`이 없는 체크포인트를 되돌리면 그 계정 상태의 `userGame`(그리고 요약의 바탕)이 사라집니다. 카드 표는 체크포인트에 있을 때만 바꿉니다.
+- `CaptureAccounts.kt:406`: 체크포인트의 표 텍스트를 확인 없이 상태에 넣습니다(배열이 아닌 텍스트, `null` 포함).
+- `CaptureAccounts.kt:407-409`: 되돌린 상태를 `resident`, `dirty`에 먼저 넣고 `touch`(요약 갱신)를 부릅니다. 요약이 실패하면 경고가 하나 나고, 상태는 되돌린 채 나중에 저장되지만 색인의 요약은 옛 값으로 남습니다.
+- `CaptureTracker.kt:303-311`(`delete()`), `:313-318`(`rename`), `:320-326`(`delete(userId)`): 이 세 곳의 게임 밖 호출은 `outsideWork`로 감싸지 않아 예외가 밖으로 나갑니다. `delete(userId)`에서 기간 파일 지우기가 실패하면 `stored.delete`에 닿지 않습니다.
+
+## 8. C2-5가 정할 것
+
+- 효과 실행기: 효과를 순서대로 실행하고, 실패하면 `stopped_at(&outcome, k)` 뒤 멈춥니다. `outsideWork`로 감싼 호출(`CaptureTracker.kt:133`, `:138`, `:165`, `:217`, `:264`, `:274`, `:275`, `:278`)은 세지 않는 경고로, 감싸지 않은 세 곳(7절)은 지금처럼 던질지 정합니다.
+- `load`의 되돌리기: `Restore::applies(요약의 lastUpdateTime)`을 먼저 보고, 참일 때만 상태를 얻어(`stateOf`) `restore_resource_baseline`을 부르고, 결과를 `resident`, `dirty`, 요약에 반영합니다. 모두 `Publish` 효과보다 먼저입니다. 경고 수는 `LoadOutcome.warnings`와 요약 실패의 합입니다.
+- 기간 id: Rust는 `collect`마다 후보 id를 받고 `period_id_used`로 썼는지 알려 줍니다. Kotlin은 기간을 열 때만 `periodId()`(UUID)를 부릅니다. 호출마다 UUID를 만들지, 쓰지 않은 후보를 다음에 다시 쓸지 정합니다(id 값은 저장 바이트에 들어가므로 Kotlin처럼 열 때 하나).
+- `Servers` 맵: `collect`, `script_start`에 열린 기간의 모든 계정과 응답 계정의 `accounts.serverOf`를 넘깁니다. 매 호출 맵을 만들지, 세션이 들고 있을지 정합니다.
+- `held_bytes`를 계정 상한에 언제 더하고(응답마다, 저장 때), 넘으면 무엇을 할지(기간을 닫을지, 기록을 거절할지). run의 `held_bytes`를 함께 셀지도 C2-3에서 넘어온 몫입니다.
+- 기간 파일 읽기의 빠른 길: 지금은 정확한 길(테이프 해석과 정규 텍스트 다시 쓰기)만 있고, 5 MB 파일에 PC에서 약 31 ms로 Kotlin과 비슷합니다([capture-c2-speed.md](capture-c2-speed.md) "PC (C2-4)"). C2-1 `account-state.json` 읽기의 정규 텍스트 빠른 길과 같은 것을 붙일지 속도 라운드에서 정합니다.
+- C2-3 8절: run `collect`가 실패한 응답에서 게임 밖 기록을 할지.
+
+## 9. 가드 확인
+
+보호하는 줄이나 corpus 한 바이트를 바꿔 보고, 테스트가 실패하는 것을 확인한 뒤 되돌렸습니다(36건, 모두 실패 확인).
+
+| 바꾼 것 | 실패한 테스트 |
+|---|---|
+| `delta.rs` `friend_point_change`의 뺄셈 방향 | `c2_outside` `account_delta_between_equals_kotlin_on_every_pair` |
+| `delta.rs` 같은 카드 표 건너뛰기를 다른 표에서 건너뛰게 | `c2_outside` `account_delta_between_…` |
+| `delta.rs` `plus`의 `qp`를 뺄셈으로 | `c2_outside` `account_delta_plus_equals_kotlin` |
+| `period.rs` `add`가 다른 출처를 남기지 않게 | `c2_outside` `outside_period_add_and_with_login_equal_kotlin` |
+| `period.rs` `merge_duplicate_sources`가 늘 그대로 돌려주게 | `c2_outside` `merge_duplicate_sources_equals_kotlin` |
+| `period.rs` `ChangeSource::of`의 `gacha/` 조건 | `c2_outside` `change_source_of_a_path_equals_kotlin` |
+| `period.rs` 모르는 출처 이름을 `Shop`으로 | `c2_outside` `period_files_read_and_write_like_kotlin`, `c2_old_files` `every_old_file_case_reads_like_kotlin` |
+| `period.rs` 로그인 보상의 음수를 0으로 바꾸지 않게 | `c2_outside` `login_grant_equals_kotlin_on_every_text` |
+| `period.rs` `game_day`의 시차 9 h → 8 h | `c2_calc` `game_day_equals_kotlin_on_every_row`, `c2_outside` `game_day_equals_kotlin_on_the_extremes` |
+| `period.rs` `game_day`가 늘 그레고리력 | `c2_outside` `game_day_equals_kotlin_on_the_extremes` |
+| `outside.rs` `load`에서 같은 출처를 합치지 않게 | `c2_outside` `every_session_replays_like_kotlin`, `c2_old_files` `every_old_file_case_…` |
+| `outside.rs` 되돌리기의 요약 시각 비교를 늘 참으로 | 단위 `a_restore_moves_the_resources_to_the_end_and_keeps_cards_the_checkpoint_lacks`, `c2_old_files` `every_old_file_case_…`, `c2_outside` `every_session_…` |
+| `outside.rs` 되돌리기가 체크포인트에 없는 카드 표도 뺌 | 단위 `a_restore_moves_…`, `c2_old_files` `every_old_file_case_…` |
+| `outside.rs` 닫기의 `endedAt = max(…, now)`를 끔 | 단위 `a_new_period_publishes_then_saves_then_writes_its_file`, `c2_steps` `every_synthetic_flow_replays_its_state_chain_like_kotlin`, `c2_outside` `every_session_…` |
+| `outside.rs` 기록 뒤 `WritePeriod`를 빼고 `Save`만 | 단위 `a_new_period_publishes_…`, `c2_outside` `every_session_…`, `c2_steps` `every_synthetic_flow_…` |
+| `outside.rs` `period_id_used`를 늘 거짓으로 | 단위 `the_period_id_is_used_only_when_a_period_opens`, `c2_outside` `every_session_…` |
+| `outside.rs` `stopped_at`이 되돌리지 않게 | 단위 `a_failed_effect_puts_the_periods_back_to_where_kotlin_stopped`, `c2_outside` `every_session_…` |
+| `outside.rs` 안전하지 않은 id 검사 끔 | 단위 `an_unsafe_id_fails_before_the_period_is_removed`, `c2_outside` `every_session_…` |
+| `outside.rs` 폴더 없을 때 파일 효과를 내지 않는 검사 끔 | 단위 `without_a_directory_nothing_is_saved_written_or_deleted` |
+| `outside.rs` 기준선 표를 복사(`Arc` 공유 대신) | 단위 `the_baseline_shares_the_state_text_and_only_unshared_text_is_held` |
+| `outside.rs` `held_bytes`가 공유한 표도 셈 | 단위 `the_baseline_shares_…` |
+| `outside.rs` `collect`의 차이 계산 계량기를 `STATE_CAP`으로 | 단위 `an_account_delta_over_the_cap_is_an_outside_failure_that_changes_nothing` |
+| `outside.rs` `Over::OutOfMemory`를 `TooLarge`로 | 단위 `an_account_delta_over_the_cap_…` |
+| `period_file.rs` 메타데이터 길이 검사 끔(열기 전 거절) | 단위 `a_period_file_over_the_read_limit_is_refused_before_it_is_opened` |
+| `period_file.rs` 바이트 길이 검사 끔 | 단위 `a_period_file_over_the_read_limit_is_refused_before_it_is_parsed` |
+| `period_file.rs` 읽기 버퍼 `try_reserve_exact` 실패를 `TooLarge`로 | 단위 `a_period_file_whose_buffer_cannot_be_reserved_is_out_of_memory` |
+| `period_file.rs` 읽기 계량기를 `STATE_CAP`으로(한도 무시) | 단위 `a_baseline_over_the_account_cap_is_refused` |
+| `period_file.rs` `Over::OutOfMemory`를 `TooLarge`로 | 단위 `a_failed_allocation_while_decoding_a_period_is_out_of_memory` |
+| `period_file.rs` 폴더를 `Missing`으로 보지 않게 | 단위 `a_missing_file_or_a_folder_reads_as_missing` |
+| `period_file.rs` `null` 기준선 검사 끔 | 단위 `a_null_baseline_table_is_not_written`, `c2_outside` `period_files_…` |
+| `period_file.rs` 이름 바꾸기 대신 복사 | 단위 `a_written_period_reads_back_to_the_same_bytes` |
+| `tests/c2/outside/values/between.json` 한 바이트 | `c2_outside` `account_delta_between_…`, Kotlin `corpusMatchesTheKotlinOutsideLog` |
+| `tests/c2/outside/sessions/a-period-that-holds-only-fruit-changes.json` 한 바이트(`startedAt`) | `c2_outside` `every_session_…`, Kotlin `corpusMatchesTheKotlinOutsideLog` |
+| `tests/c2/steps/gameDayBoundaryOutsideBattleScript.jsonl` 넘긴 항목의 한 바이트 | `c2_steps` `every_synthetic_flow_…`, Kotlin `committedStepsMatchWhatTheExporterProducesNow` |
+| Kotlin corpus 생성기가 실패를 기록하지 않게 | Kotlin `everyScenarioReachesWhatItCovers` |
+| Kotlin 하니스가 넘긴 항목을 기록하지 않게 | Kotlin `committedStepsMatchWhatTheExporterProducesNow` |
+
+다시 만드는 명령
+
+- corpus: `FGA_C2_OUTSIDE_WRITE=1`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2OutsideCorpusTest.writeCorpus'`.
+- 단계 열: C2-1과 같습니다(`FGA_C2_STEPS_WRITE=1`, 녹화는 `FGA_CAPTURE_SAMPLES`, `FGA_C2_STEPS_OUT`, `FGA_C2_STEPS_DIR`).
+- PC 속도: `FGA_C2_SPEED_OUT=<폴더>`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2OutsideSpeedTest' --rerun`, 그다음 `FGA_C2_SPEED_DIR=<폴더>`로 `cargo test -p fga-capture --release --test c2_speed rust_outside_times -- --ignored --nocapture`. 결과는 [capture-c2-speed.md](capture-c2-speed.md) "PC (C2-4)".

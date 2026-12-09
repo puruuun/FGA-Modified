@@ -95,6 +95,7 @@ C2.5의 1~8(병합)과 9~15(값), 그리고 21(로그인 보상)을 덮습니다
 - 앱 시작 경로: `CaptureAccounts.load(capture)`, `CaptureOutsideSession.load(capture)`, 쓸 것이 남았으면 `save()`(`CaptureTracker.init`와 같은 순서).
 - `golden.json`: `currentId`, `currentServers`, `accounts`(id, 표시 이름, 서버, 요약, 갱신 시각, 친구 수, 명단, 상태를 읽을 수 있는지와 표 이름 순서), `openPeriods`, `closedEntries`, `warnings`(Kotlin 경고 문구), `outsideWarnings`(기간 파일을 못 읽은 수), `files`(파일마다 `unchanged`, `written`, `created`, `deleted`).
 - 사례는 46개입니다(루트의 옛 단일 파일 14개는 2026-12-09 owner 결정으로 빼고, 폴더 사례 3개를 더했습니다. 설계 0027 C2.4). 현재 시각은 1800000000으로 고정하고, 기간 id는 파일에 적힌 값입니다.
+- C2-4부터 46개 모두 `tests/c2_old_files.rs`가 돌립니다. 게임 밖 기간 사례 19개는 `OutsideSession::load`와 `restore_resource_baseline`으로 `openPeriods`, `closedEntries`, `outsideWarnings`, 되돌린 계정의 요약과 표시 이름, 상태 파일 바이트를 견줍니다([capture-c2.md](capture-c2.md) "캡처 C2-4").
 
 ### 옛 형식 → 사례
 

@@ -8,6 +8,8 @@ mod checks {
     use fga_capture::ParsedResponse;
     use fga_capture::friend_fields::diagnostic_bytes;
     use fga_capture::merge::{Merge, merge};
+    use fga_capture::outside::{Collect, Effect, OpenEntry, OutsideSession, Servers};
+    use fga_capture::period_file::{PERIOD_FILE, delete_period_file, write_period_file};
     use fga_capture::roster::{ReadRoster, RosterUpdate, read_friends, update};
     use fga_capture::routing::OwnUserId;
     use fga_capture::run::RunSession;
@@ -33,7 +35,215 @@ mod checks {
         run_responses: usize,
         delivered: usize,
         finished: usize,
+        outside_lines: usize,
+        outside_op_lines: usize,
+        outside_calls: BTreeMap<String, usize>,
+        hand_overs: usize,
         differences: Vec<String>,
+    }
+
+    struct Outside {
+        accounts: PathBuf,
+        session: OutsideSession,
+        open: Vec<Value>,
+        full: bool,
+    }
+
+    fn entry_value(e: &OpenEntry, names: &Value) -> Value {
+        let name = names[&e.account_id]
+            .as_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| format!("#{}", e.account_id));
+        serde_json::json!({
+            "id": e.id, "accountId": e.account_id, "accountName": name,
+            "startedAt": e.started_at, "endedAt": e.ended_at,
+            "period": String::from_utf8(e.period.to_json().unwrap()).unwrap(),
+        })
+    }
+
+    impl Outside {
+        fn files(&self) -> Value {
+            let mut out = serde_json::Map::new();
+            let mut folders: Vec<PathBuf> = std::fs::read_dir(&self.accounts)
+                .map(|e| e.map(|x| x.unwrap().path()).collect())
+                .unwrap_or_default();
+            folders.sort();
+            for folder in folders {
+                let file = folder.join(PERIOD_FILE);
+                if !file.is_file() {
+                    continue;
+                }
+                let bytes = std::fs::read(&file).unwrap();
+                let mut record = serde_json::Map::new();
+                record.insert("sha256".into(), Value::String(c2::sha256_hex(&bytes)));
+                record.insert("len".into(), Value::from(bytes.len()));
+                if self.full {
+                    record.insert(
+                        "utf8".into(),
+                        Value::String(String::from_utf8(bytes).unwrap()),
+                    );
+                }
+                out.insert(
+                    folder.file_name().unwrap().to_string_lossy().into_owned(),
+                    Value::Object(record),
+                );
+            }
+            Value::Object(out)
+        }
+
+        fn sync(&self, expected: &Value) -> bool {
+            if self.files() == *expected {
+                return true;
+            }
+            let wanted = expected.as_object().unwrap();
+            if wanted.values().any(|r| r.get("utf8").is_none()) {
+                return false;
+            }
+            let mut folders: Vec<PathBuf> = std::fs::read_dir(&self.accounts)
+                .map(|e| e.map(|x| x.unwrap().path()).collect())
+                .unwrap_or_default();
+            folders.sort();
+            for folder in folders {
+                let file = folder.join(PERIOD_FILE);
+                if file.is_file() {
+                    std::fs::remove_file(file).unwrap();
+                }
+            }
+            for (id, record) in wanted {
+                let folder = self.accounts.join(id);
+                std::fs::create_dir_all(&folder).unwrap();
+                std::fs::write(folder.join(PERIOD_FILE), record["utf8"].as_str().unwrap()).unwrap();
+            }
+            true
+        }
+    }
+
+    type CollectStates<'s> = (
+        Option<&'s Arc<AccountState>>,
+        Option<&'s Arc<AccountState>>,
+        bool,
+    );
+
+    fn outside_calls(
+        label: &str,
+        step: &Value,
+        states: Option<CollectStates<'_>>,
+        outside: &mut Outside,
+        tally: &mut Tally,
+    ) {
+        tally.outside_lines += 1;
+        let t = step["t"].as_i64().unwrap();
+        for call in step["outside"].as_array().unwrap() {
+            let name = call["call"].as_str().unwrap();
+            *tally.outside_calls.entry(name.to_owned()).or_insert(0) += 1;
+            let mut diffs: Vec<String> = Vec::new();
+            if !outside.sync(&call["filesBefore"]) {
+                diffs.push("files before the call".into());
+            }
+            let servers: Servers = call["servers"]
+                .as_object()
+                .unwrap()
+                .iter()
+                .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_owned())))
+                .collect();
+            let session = &mut outside.session;
+            let outcome = match name {
+                "load" => {
+                    *session = OutsideSession::new();
+                    let ids: Vec<String> = call["ids"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|v| v.as_str().unwrap().to_owned())
+                        .collect();
+                    session.load(&outside.accounts, &ids).outcome
+                }
+                "setRunning" => session.set_running(call["value"].as_bool().unwrap(), t),
+                "scriptStart" => session.script_start(
+                    call["battle"].as_bool().unwrap(),
+                    call["server"].as_str().unwrap(),
+                    &servers,
+                    t,
+                ),
+                "scriptEnd" => {
+                    session.script_end();
+                    Default::default()
+                }
+                "serviceStop" => session.service_stop(t),
+                "delete" => session.delete(call["id"].as_str().unwrap()),
+                "clear" => session.clear(),
+                "deleteEntry" => session.delete_entry(call["id"].as_str().unwrap()),
+                "publish" => session.publish(),
+                "collect" => {
+                    let Some((previous, next, new_login)) = states else {
+                        panic!("{label}: collect without a merge");
+                    };
+                    session.collect(&Collect {
+                        path: call["path"].as_str().unwrap(),
+                        server: call["server"].as_str(),
+                        account: call["id"].as_str().unwrap(),
+                        previous: previous.map(|s| s.as_ref()),
+                        next: next.map(|s| s.as_ref()),
+                        new_login,
+                        servers: &servers,
+                        now: t,
+                        period_id: call["periodId"].as_str().unwrap(),
+                    })
+                }
+                other => panic!("{label}: outside call {other}"),
+            };
+            let names = &call["names"];
+            let mut failed = outcome.failure.is_some();
+            let mut hand_overs = Vec::new();
+            for (k, effect) in outcome.effects.iter().enumerate() {
+                let broke = match effect {
+                    Effect::Save { .. } => false,
+                    Effect::WritePeriod { account, pending } => write_period_file(
+                        &outside.accounts.join(account).join(PERIOD_FILE),
+                        pending,
+                    )
+                    .is_err(),
+                    Effect::DeletePeriod { account } => {
+                        delete_period_file(&outside.accounts.join(account).join(PERIOD_FILE))
+                            .is_err()
+                    }
+                    Effect::HandOver(entry) => {
+                        hand_overs.push(entry_value(entry, names));
+                        false
+                    }
+                    Effect::Publish(entries) => {
+                        outside.open = entries.iter().map(|e| entry_value(e, names)).collect();
+                        false
+                    }
+                };
+                if broke {
+                    outside.session.stopped_at(&outcome, k);
+                    failed = true;
+                    break;
+                }
+            }
+            tally.hand_overs += hand_overs.len();
+            if failed != !call["failure"].is_null() {
+                diffs.push(format!("failure {failed} vs {}", call["failure"]));
+            }
+            if name != "load" && outcome.period_id_used != call["periodIdUsed"].as_bool().unwrap() {
+                diffs.push("period id used".into());
+            }
+            if Value::Array(hand_overs) != call["handOvers"] {
+                diffs.push(format!("hand-overs vs {}", call["handOvers"]));
+            }
+            if Value::Array(outside.open.clone()) != call["open"] {
+                diffs.push(format!("open {:?} vs {}", outside.open, call["open"]));
+            }
+            if outside.files() != call["files"] {
+                diffs.push("period files".into());
+            }
+            for d in diffs {
+                tally
+                    .differences
+                    .push(format!("{label} outside {name}: {d}"));
+            }
+        }
     }
 
     fn state_ref(
@@ -202,9 +412,16 @@ mod checks {
         let text = std::fs::read_to_string(file).unwrap();
         let mut lines = text.lines();
         let header: Value = serde_json::from_str(lines.next().unwrap()).unwrap();
-        assert_eq!(header["format"], 3);
+        assert_eq!(header["format"], 4);
         let flow = header["flow"].as_str().unwrap().to_owned();
         tally.flows += 1;
+        let root = c2::temp_dir("c2-steps-outside");
+        let mut outside = Outside {
+            accounts: root.join("capture").join("accounts"),
+            session: OutsideSession::new(),
+            open: Vec::new(),
+            full: header["full"].as_bool().unwrap(),
+        };
         let mut chain: HashMap<String, Arc<AccountState>> = HashMap::new();
         let mut friends: HashMap<String, Vec<u8>> = HashMap::new();
         let mut session = RunSession::new();
@@ -212,7 +429,14 @@ mod checks {
             let step: Value = serde_json::from_str(line).unwrap();
             let n = step["n"].as_u64().unwrap();
             if step.get("op").is_some() {
-                op_line(&format!("{flow} #{n}"), &step, &mut session, &chain, tally);
+                if step.get("run").is_some() {
+                    op_line(&format!("{flow} #{n}"), &step, &mut session, &chain, tally);
+                } else {
+                    tally.outside_op_lines += 1;
+                }
+                if step.get("outside").is_some() {
+                    outside_calls(&format!("{flow} #{n}"), &step, None, &mut outside, tally);
+                }
                 continue;
             }
             tally.lines += 1;
@@ -304,6 +528,15 @@ mod checks {
                     tally,
                 );
             }
+            if step.get("outside").is_some() {
+                outside_calls(
+                    &format!("{flow} #{n}"),
+                    &step,
+                    Some((previous.as_ref(), next_state.as_ref(), merged.new_login)),
+                    &mut outside,
+                    tally,
+                );
+            }
             if let Merge::Changed(next) = &merged.result {
                 tally.changed += 1;
                 let bytes = next.to_bytes().unwrap();
@@ -323,6 +556,7 @@ mod checks {
                 chain.insert(id, next.clone());
             }
         }
+        std::fs::remove_dir_all(&root).ok();
     }
 
     fn same(expected: &Value, bytes: Option<&[u8]>) -> bool {
@@ -471,7 +705,7 @@ mod checks {
 
     fn report(label: &str, tally: &Tally) {
         println!(
-            "c2 steps {label}: flows={} lines={} steps={} changed={} resets={} roster lines={:?} roster changed={} diagnostics={} op lines={} run calls={:?} run responses={} delivered={} finished={} differences={}",
+            "c2 steps {label}: flows={} lines={} steps={} changed={} resets={} roster lines={:?} roster changed={} diagnostics={} op lines={} run calls={:?} run responses={} delivered={} finished={} outside lines={} outside op lines={} outside calls={:?} hand-overs={} differences={}",
             tally.flows,
             tally.lines,
             tally.steps,
@@ -485,6 +719,10 @@ mod checks {
             tally.run_responses,
             tally.delivered,
             tally.finished,
+            tally.outside_lines,
+            tally.outside_op_lines,
+            tally.outside_calls,
+            tally.hand_overs,
             tally.differences.len()
         );
         for reset in tally.resets.keys() {
@@ -514,6 +752,10 @@ mod checks {
         assert_eq!(tally.run_responses, 92);
         assert_eq!(tally.delivered, 8);
         assert_eq!(tally.finished, 4);
+        assert_eq!(tally.outside_lines, 168);
+        assert_eq!(tally.outside_op_lines, 7);
+        assert_eq!(tally.outside_calls.values().sum::<usize>(), 180);
+        assert_eq!(tally.hand_overs, 23);
         assert!(tally.changed > 0 && tally.roster_changed > 0 && tally.diagnostics > 0);
         assert_eq!(tally.differences, Vec::<String>::new());
     }
@@ -531,7 +773,7 @@ mod checks {
             replay(file, &mut tally);
         }
         println!(
-            "c2 steps recorded: flows={} lines={} steps={} changed={} resets={} roster lines={:?} roster changed={} diagnostics={} op lines={} run calls={:?} run responses={} delivered={} finished={} differences={}",
+            "c2 steps recorded: flows={} lines={} steps={} changed={} resets={} roster lines={:?} roster changed={} diagnostics={} op lines={} run calls={:?} run responses={} delivered={} finished={} outside lines={} outside op lines={} outside calls={:?} hand-overs={} differences={}",
             tally.flows,
             tally.lines,
             tally.steps,
@@ -545,6 +787,10 @@ mod checks {
             tally.run_responses,
             tally.delivered,
             tally.finished,
+            tally.outside_lines,
+            tally.outside_op_lines,
+            tally.outside_calls,
+            tally.hand_overs,
             tally.differences.len()
         );
         assert!(tally.flows > 0);

@@ -68,6 +68,20 @@ internal class RunTrace(
     val battle: CapturedBattle? = null,
 )
 
+internal class OutsideTrace(
+    val step: FlowStep,
+    val call: String,
+    val fields: Map<String, JsonElement>,
+    val periodIdUsed: Boolean,
+    val failure: String?,
+    val handOvers: List<OutsideLogEntry>,
+    val open: List<OutsideLogEntry>,
+    val servers: Map<String, String?>,
+    val names: Map<String, String?>,
+    val filesBefore: Map<String, ByteArray>,
+    val files: Map<String, ByteArray>,
+)
+
 // docs/qa/capture-c2.md
 internal class CaptureReplayHarness(
     private val root: File,
@@ -76,6 +90,7 @@ internal class CaptureReplayHarness(
     private val onMerge: ((MergeTrace) -> Unit)? = null,
     private val onRoster: ((RosterTrace) -> Unit)? = null,
     private val onRun: ((RunTrace) -> Unit)? = null,
+    private val onOutside: ((OutsideTrace) -> Unit)? = null,
 ) {
     private val captureDir = File(root, "capture")
     private val filesDir = File(root, "files")
@@ -91,6 +106,7 @@ internal class CaptureReplayHarness(
     private val pending = LinkedHashMap<String, Pair<Long, Long>>()
     private var sequence = 0L
     private val closed = mutableListOf<OutsideLogEntry>()
+    private var periodIds = 0
     private val stash = mutableMapOf<String, ByteArray>()
     private val warnings = mutableListOf<String>()
     private val json = Json { encodeDefaults = true }
@@ -189,13 +205,37 @@ internal class CaptureReplayHarness(
         outside = CaptureOutsideSession(stored, { entry ->
             closed += entry
             runCatching { logs.add(entry) }
-        }, { time }, warn = { warnings += "t=$time unreadable outside period" }, periodId = nextPeriodId)
+        }, { time }, warn = { warnings += "t=$time unreadable outside period" }, periodId = { periodIds++; nextPeriodId() })
         running = false
         sessionStarted = false
     }
 
     private inline fun outsideWork(block: () -> Unit) {
         runCatching(block).onFailure { warnings += "t=$time outside log storage failed: ${it.javaClass.simpleName}" }
+    }
+
+    private fun periodFiles(): Map<String, ByteArray> = File(captureDir, "accounts").listFiles().orEmpty()
+        .filter { it.isDirectory }.sortedBy { it.name }
+        .mapNotNull { folder -> File(folder, "outside-period.json").takeIf { it.isFile }?.let { folder.name to it.readBytes() } }.toMap()
+
+    private fun outsideCall(call: String, fields: Map<String, JsonElement> = emptyMap(), block: () -> Unit) {
+        val hook = onOutside
+        val step = currentStep
+        if (hook == null || step == null) return block()
+        val closedBefore = closed.size
+        val idsBefore = periodIds
+        val filesBefore = periodFiles()
+        var failure: String? = null
+        try {
+            block()
+        } catch (t: Throwable) {
+            failure = t.javaClass.simpleName
+            throw t
+        } finally {
+            val ids = stored.ids.sorted()
+            hook(OutsideTrace(step, call, fields, periodIds != idsBefore, failure, closed.drop(closedBefore), outside.openEntries.value,
+                ids.associateWith { stored.serverOf(it) }, ids.associateWith { stored.displayName(it) }, filesBefore, periodFiles()))
+        }
     }
 
     private fun operate(op: Op): JsonObject {
@@ -211,7 +251,7 @@ internal class CaptureReplayHarness(
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     stored.load(captureDir)
                     runCatching { logs.load() }.onFailure { warnings += "t=$time outside log I/O failed: ${it.javaClass.simpleName}" }
-                    outsideWork { outside.load(captureDir) }
+                    outsideWork { outsideCall("load", mapOf("ids" to JsonArray(stored.ids.map(::JsonPrimitive)))) { outside.load(captureDir) } }
                     if (stored.currentId != null || stored.currentServers.isNotEmpty()) {
                         runCatching {
                             stored.state
@@ -227,17 +267,19 @@ internal class CaptureReplayHarness(
                     val state = runState()
                     runSession.setRunning(on, state)
                     traceRun("setRunning", state, mapOf("value" to JsonPrimitive(on)))
-                    outsideWork { outside.setRunning(on) }
+                    outsideWork { outsideCall("setRunning", mapOf("value" to JsonPrimitive(on))) { outside.setRunning(on) } }
                     running = on
                     if (!on) extra["flush"] = flush()
                 }
-                "serviceStop" -> outsideWork { outside.serviceStop() }
+                "serviceStop" -> outsideWork { outsideCall("serviceStop") { outside.serviceStop() } }
                 "scriptStart" -> {
                     val battle = arg("battle", "true") == "true"
                     val server = arg("server", "KR")
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureAutoStart.kt
                     discardRun()
-                    outsideWork { outside.scriptStart(battle, server) }
+                    outsideWork {
+                        outsideCall("scriptStart", mapOf("battle" to JsonPrimitive(battle), "server" to JsonPrimitive(server))) { outside.scriptStart(battle, server) }
+                    }
                     if (battle && arg("startRun", "true") == "true") startRun(server)
                 }
                 "startRunSession" -> {
@@ -249,14 +291,14 @@ internal class CaptureReplayHarness(
                 }
                 "scriptEnd" -> {
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
-                    outside.scriptEnd()
+                    outsideCall("scriptEnd") { outside.scriptEnd() }
                     val state = runState()
                     runSession.stopCollection(state)
                     traceRun("stopCollection", state)
                 }
                 "finishRun" -> {
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
-                    outside.scriptEnd()
+                    outsideCall("scriptEnd") { outside.scriptEnd() }
                     val id = runSession.accountId
                     val name = id?.let { stored.displayName(it) ?: "#$it" }
                     val state = runState()
@@ -273,30 +315,30 @@ internal class CaptureReplayHarness(
                     val id = arg("id")
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     pending.remove(id)
-                    outside.delete(id)
+                    outsideCall("delete", mapOf("id" to JsonPrimitive(id))) { outside.delete(id) }
                     stored.delete(id)
                 }
                 "deleteAll" -> {
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     pending.clear()
-                    outside.clear()
+                    outsideCall("clear") { outside.clear() }
                     stored.clear()
                 }
                 "deleteOutsideEntry" -> {
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     val id = arg("id")
-                    outsideWork { outside.deleteEntry(id) }
+                    outsideWork { outsideCall("deleteEntry", mapOf("id" to JsonPrimitive(id))) { outside.deleteEntry(id) } }
                     runCatching { logs.delete(id) }
                 }
                 "clearOutsideEntries" -> {
-                    outsideWork { outside.clear() }
+                    outsideWork { outsideCall("clear") { outside.clear() } }
                     runCatching { logs.clear() }
                 }
                 "rename" -> {
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     val id = arg("id")
                     stored.rename(id, arg("name"))
-                    outside.publish()
+                    outsideCall("publish") { outside.publish() }
                     scheduleSave(id)
                 }
                 "save" -> extra["written"] = save(op.args["id"])
@@ -314,14 +356,16 @@ internal class CaptureReplayHarness(
 
     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
     private fun discardRun() {
-        outside.scriptEnd()
+        outsideCall("scriptEnd") { outside.scriptEnd() }
         runSession.discard()
         traceRun("discard", null)
     }
 
     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
     private fun startRun(server: String) {
-        outsideWork { outside.scriptStart(battle = true, server = server) }
+        outsideWork {
+            outsideCall("scriptStart", mapOf("battle" to JsonPrimitive(true), "server" to JsonPrimitive(server))) { outside.scriptStart(battle = true, server = server) }
+        }
         startSession(server)
     }
 
@@ -441,7 +485,10 @@ internal class CaptureReplayHarness(
             if (delivers) extra["capturedBattle"] = JsonPrimitive(battle.toString())
             traceRun("collect", null, mapOf("routedId" to JsonPrimitive(response.id), "server" to JsonPrimitive(CaptureNames.server(target))),
                 delivered = delivers, battle = battle)
-            outsideWork { outside.collect(target, response) }
+            outsideWork {
+                outsideCall("collect", mapOf("path" to JsonPrimitive(CaptureNames.path(target)), "server" to JsonPrimitive(CaptureNames.server(target)),
+                    "id" to JsonPrimitive(response.id))) { outside.collect(target, response) }
+            }
             if (response.next !== response.previous || stored.currentId != previousCurrent || stored.currentServers != previousServers || stored.isUnsaved(response.id)) {
                 scheduleSave(response.id)
             }

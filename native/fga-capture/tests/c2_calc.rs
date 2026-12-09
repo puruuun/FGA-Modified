@@ -65,4 +65,29 @@ mod checks {
         assert_eq!(rows.len(), 137);
         assert_eq!(differences, Vec::<String>::new());
     }
+
+    #[test]
+    fn game_day_equals_kotlin_on_every_row() {
+        let rows = c2::read_json(&c2::c2_dir().join("calc").join("game-day.json"));
+        let rows = rows.as_array().unwrap();
+        let mut differences = Vec::new();
+        for (i, row) in rows.iter().enumerate() {
+            let day = fga_capture::period::game_day(row["epochMs"].as_i64().unwrap());
+            let expected = (
+                row["year"].as_i64().unwrap(),
+                row["month"].as_i64().unwrap(),
+                row["day"].as_i64().unwrap(),
+            );
+            if (day.year, day.month, day.day) != expected {
+                differences.push(format!("row {i}: {day:?} vs {expected:?}"));
+            }
+        }
+        println!(
+            "c2 calc game-day: rows={} differences={}",
+            rows.len(),
+            differences.len()
+        );
+        assert_eq!(rows.len(), 44);
+        assert_eq!(differences, Vec::<String>::new());
+    }
 }
