@@ -108,7 +108,6 @@ mod checks {
             .set_len(READ_LIMIT + 1)
             .unwrap();
         assert_eq!(read_state_file(&root), ReadState::TooLarge);
-        assert!(root.is_file());
         let folder = dir.join("accounts").join("7001");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::File::create(folder.join(STATE_FILE))

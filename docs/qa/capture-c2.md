@@ -231,7 +231,7 @@
 - 설계: [0027](../design/0027-capture-rust.md) C2.2 경계 D, C2.4, C2.5, C2.8, C2.10 "C2-1", 추적 이슈 #952.
 - `native/fga-capture`에 표 보관, 병합, `account-state.json` 쓰기와 읽기, 옛 상태 파일 판단, `AccountSummary`, 64 MB 상한을 넣었습니다. JNI는 아직 없습니다(C2-5).
 - 운영 Kotlin은 바꾸지 않았습니다. Kotlin 쪽 변경은 테스트 전용입니다(하니스의 병합 기록, 단계 내보내기, PC 속도 테스트).
-- 2026-12-09, owner 결정(#952): 루트의 옛 단일 파일 옮기기를 없앴습니다. 단일 파일 배치는 `feat/capture-tracker`에만 있었고(`1a3f5f0a7`, `313043ea7`로 계정 폴더로 바뀜), 번호가 붙은 첫 캡처 베타 1.8.0-beta.17(`eda89ae76`)과 정식 1.8.0은 이미 계정 폴더라 그 파일을 쓴 배포 빌드는 없습니다. Rust의 `legacy_root`, `root_decision`, `LegacyRoot`와 `root-single-file-*` 14건(57건 → 43건)을 지웠습니다. 운영 Kotlin `CaptureAccounts.migrate(legacy)`는 C2-5에서 지웁니다. 남은 루트 파일은 건드리지 않습니다. 요약 없는 폴더(`migrateFolder`)와 `migrateLegacy` 플래그는 그대로입니다.
+- 2026-12-09, owner 결정(#952): 루트의 옛 단일 파일 옮기기를 없앴습니다. 단일 파일 배치는 `feat/capture-tracker`에만 있었고(`1a3f5f0a7`, `313043ea7`로 계정 폴더로 바뀜), 번호가 붙은 첫 캡처 베타 1.8.0-beta.17(`eda89ae76`)과 정식 1.8.0은 이미 계정 폴더라 그 파일을 쓴 배포 빌드는 없습니다. Rust의 `legacy_root`, `root_decision`, `LegacyRoot`와 `root-single-file-*` 14건을 지우고(57건 → 43건) 폴더 사례 3건(`folder-without-summary-same-user-id-twice`, `folder-without-summary-numeric-user-id`, `folder-with-a-space-in-its-name-is-ignored`)을 더했습니다(43건 → 46건). 오늘의 수는 46건 중 27건 실행, 뒤 단계 19건, 명단 24개입니다. 새 사례의 가드 확인: `summary.rs`의 같은 id 허용 줄을 지우면 `same-user-id-twice`가, id를 문자열로만 받게 하면 `numeric-user-id`가 실패했고, 되돌렸습니다. 운영 Kotlin `CaptureAccounts.migrate(legacy)`는 C2-5에서 지웁니다. 남은 루트 파일은 건드리지 않습니다. 요약 없는 폴더(`migrateFolder`)와 `migrateLegacy` 플래그는 그대로입니다.
 - 로컬 녹화(`build/captures/`)와 녹화 golden(`build/c2-goldens/`)은 커밋하지 않았습니다. 이 절에는 개수만 적습니다.
 
 ## 1. 모듈 배치
@@ -272,7 +272,7 @@ C2-5의 잠금 계획: 계정별 `Arc<AccountState>`를 `Mutex<HashMap>`에 세�
 | C1 응답 corpus 전체를 `ParsedResponse`로 | `tests/c2_response.rs` | 2,398건, 다름 0 |
 | 병합 corpus 본문 | `tests/c2_response.rs` | 168건, 다름 0 |
 | 병합 corpus | `tests/c2_merge.rs` | 168건. `routing`이 `applied`인 151건을 병합(새 상태 118, 그대로 28, 상태 없음 5), 나머지 17건은 Kotlin도 병합하지 않는 경우. 다름 0 |
-| 옛 파일 corpus | `tests/c2_old_files.rs` | 43건 중 22건 실행, 다름 0. 21건은 아래 뒤 단계 |
+| 옛 파일 corpus | `tests/c2_old_files.rs` | 57건 중 36건 실행, 다름 0. 21건은 아래 뒤 단계 |
 | calc `ap-recovery.json` | `tests/c2_calc.rs` | 137줄, 다름 0 |
 | 합성 단계 열(Kotlin 내보내기) | `tests/c2_steps.rs` | 15열, 92단계, 바뀜 81, 초기화 1, 다름 0 |
 | 녹화 단계 열(로컬, 커밋 안 함) | `tests/c2_steps.rs`, `FGA_C2_STEPS_DIR` | 7열(KR 5, JP 2), 96단계, 바뀜 91, 초기화 0, 다름 0 |
@@ -345,7 +345,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음)
 | `summary.rs` AP의 `ceil`을 `floor`로 | `c2_calc` |
 | `summary.rs` `userGame`과 `tblUserGame` 순서 바꿈 | `c2_merge` |
 | `legacy.rs` `rewrite`를 늘 `false`로 | `c2_old_files` |
-| `legacy.rs` `TooLarge`를 `Delete`로 | `c2_cap` |
+| `legacy.rs:34`의 `TooLarge`를 `Unreadable`로(2026-12-09, #970: 루트 쪽 `Delete` 행을 폴더 쪽으로 바꿈) | `c2_cap`(`c2_cap.rs:117`) |
 | `state.rs` 빠른 길의 표 상한 검사 삭제 | `c2_cap` |
 | `state.rs` 정확한 길의 표 상한 검사 삭제 | `c2_cap` |
 | `state.rs` 메모리 위 읽기 한도 검사 삭제 | `c2_cap` |
@@ -421,11 +421,11 @@ Kotlin이 보는 범위(`parsed.view`)와 사실
 | 갱신 corpus | `tests/c2_friends.rs` | 110건(거절 4, 바뀜 66, 바뀜 없음 40, 진단 84). 사실, 갱신 결과, 다음 명단 바이트, `held_bytes`와 바이트 길이, 쓰고 다시 읽기, 임시 파일 남지 않음, 진단 바이트와 파일. 다름 0 |
 | 읽기 corpus | `tests/c2_friends.rs` | 64건(읽힘 24). 읽힘 여부, 수, 시각, 다시 쓴 바이트, `held_bytes`. 다름 0. 중복 키 경우 24건(처음 2건, 1차 수정 18건, 2차 수정 4건)을 Kotlin 답으로 확인: 앞 값이 잘못됨, 세 번 중 가운데가 잘못됨(친구 필드와 칸 필드), 모르는 키(앞에만, 뒤에만), 빠진 필수 필드, `null`, 목록과 맵이 합쳐지지 않음, 같은 친구 키에 다른 `userId`, 템플릿을 따르는 두 번째 칸의 중복 |
 | 병합 corpus의 라우팅 사실 | `tests/c2_friends.rs` | 168건 중 Kotlin이 해석한 164건(고정), 다름 0. 건너뛰는 4건의 이름도 고정: `ordinary-body-not-an-object-is-refused`, `q7-login-nid-array-before-success-row-throws`, `q7-login-nid-object-before-success-row-throws`, `q7-login-rescode-object-on-login-row-throws` |
-| 옛 파일 corpus | `tests/c2_old_files.rs` | 43건 중 24건 실행, 19건 뒤 단계. 계정마다 `friends.json`을 읽은 명단 21개를 golden `roster`와 견줌, 요약 없는 폴더는 `friendCount`, `friendUpdatedAt`도. 다름 0 |
+| 옛 파일 corpus | `tests/c2_old_files.rs` | 46건 중 27건 실행, 19건 뒤 단계. 계정마다 `friends.json`을 읽은 명단 24개를 golden `roster`와 견줌, 요약 없는 폴더는 `friendCount`, `friendUpdatedAt`도. 다름 0 |
 | 합성 단계 열 | `tests/c2_steps.rs` | 15열, 93줄, 병합 92단계(바뀜 81, 초기화 1), 명단 줄 11(`battle/result` 9, `follower/list` 1, `friend/top` 1, 명단 바뀜 3, 진단 4). 다름 0 |
 | 녹화 단계 열(로컬, 커밋 안 함) | `tests/c2_steps.rs`, `FGA_C2_STEPS_DIR` | 7열, 99줄, 병합 96단계(바뀜 91), 명단 줄 23(`battle/result` 8, `follower/list` 12, `friend/top` 3, 명단 바뀜 5, 진단 23). 다름 0 |
 
-옛 파일 corpus에서 이번에 실행하게 된 것: `folder-with-summary-and-friends-before-grand-fields`, `folder-with-summary-and-friends-with-grand-fields`. `LATER_STEPS`에는 C2-4(게임 밖 기간)의 19건이 남았습니다. `ran + later == 43`은 그대로 고정합니다.
+옛 파일 corpus에서 이번에 실행하게 된 것: `folder-with-summary-and-friends-before-grand-fields`, `folder-with-summary-and-friends-with-grand-fields`. `LATER_STEPS`에는 C2-4(게임 밖 기간)의 19건이 남았습니다. `ran + later == 46`은 그대로 고정합니다.
 
 ## 5. 단계 열 내보내기(형식 2)
 

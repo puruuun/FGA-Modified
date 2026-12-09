@@ -94,7 +94,7 @@ C2.5의 1~8(병합)과 9~15(값), 그리고 21(로그인 보상)을 덮습니다
 - 순서: 앱이 다시 시작한 뒤 열린 기간의 순서는 `File.listFiles()`가 돌려주는 폴더 순서를 따라서(`CaptureAccounts.load`의 색인) 파일 시스템마다 다릅니다(NTFS는 이름순, ext4는 아닙니다). 그래서 그 순서는 고정하지 않습니다. golden의 `openPeriods`는 (계정 id, 기간 id)순, `warnings`는 문자열순으로 정렬해서 적습니다. `accounts`는 앱 자신의 정렬(현재 계정, 갱신 시각, id)이라 순서가 정해져 있습니다.
 - 앱 시작 경로: `CaptureAccounts.load(capture)`, `CaptureOutsideSession.load(capture)`, 쓸 것이 남았으면 `save()`(`CaptureTracker.init`와 같은 순서).
 - `golden.json`: `currentId`, `currentServers`, `accounts`(id, 표시 이름, 서버, 요약, 갱신 시각, 친구 수, 명단, 상태를 읽을 수 있는지와 표 이름 순서), `openPeriods`, `closedEntries`, `warnings`(Kotlin 경고 문구), `outsideWarnings`(기간 파일을 못 읽은 수), `files`(파일마다 `unchanged`, `written`, `created`, `deleted`).
-- 사례는 43개입니다(루트의 옛 단일 파일 14개는 2026-12-09 owner 결정으로 뺐습니다. 설계 0027 C2.4). 현재 시각은 1800000000으로 고정하고, 기간 id는 파일에 적힌 값입니다.
+- 사례는 46개입니다(루트의 옛 단일 파일 14개는 2026-12-09 owner 결정으로 빼고, 폴더 사례 3개를 더했습니다. 설계 0027 C2.4). 현재 시각은 1800000000으로 고정하고, 기간 id는 파일에 적힌 값입니다.
 
 ### 옛 형식 → 사례
 
@@ -107,7 +107,8 @@ C2.5의 1~8(병합)과 9~15(값), 그리고 21(로그인 보상)을 덮습니다
 | folder without summary; unreadable state | `folder-without-summary-unreadable-state`, `folder-without-summary-missing-state` |
 | unknown key | `folder-without-summary-unknown-top-level-key`, `folder-with-summary-unknown-top-level-key` |
 | id differs | `folder-without-summary-id-differs-from-folder-name`, `folder-without-summary-no-user-id`, `folder-without-summary-two-user-ids` |
-| unsafe folder | `folder-with-unsafe-name-is-ignored` |
+| unsafe folder | `folder-with-unsafe-name-is-ignored`, `folder-with-a-space-in-its-name-is-ignored` |
+| single account id | `folder-without-summary-same-user-id-twice`, `folder-without-summary-numeric-user-id` |
 | summary id differs | `folder-summary-id-differs-from-folder-name` |
 | summary unreadable | `folder-summary-unreadable-state-is-rebuilt` |
 | summary present; state unreadable | `folder-with-summary-state-is-not-read-at-start` |

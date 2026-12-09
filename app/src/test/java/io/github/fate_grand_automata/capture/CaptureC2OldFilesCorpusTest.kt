@@ -103,6 +103,9 @@ internal object OldFilesCases {
         case("folder-without-summary-id-differs-from-folder-name", "id differs", *folder("7001", state = state("7009")))
         case("folder-without-summary-no-user-id", "id differs", *folder("7001", state = state(null)))
         case("folder-without-summary-two-user-ids", "id differs", *folder("7001", state = state("7001", userGameRows = """[{"userId":"7001"},{"userId":"7002"}]""")))
+        case("folder-without-summary-same-user-id-twice", "single account id", *folder("7001", state = state("7001", userGameRows = """[{"userId":"7001","name":"A"},{"userId":"7001","name":"B"}]""")))
+        case("folder-without-summary-numeric-user-id", "single account id", *folder("7001", state = state("7001", userGameRows = """[{"userId":7001,"name":"A"}]""")))
+        case("folder-with-a-space-in-its-name-is-ignored", "unsafe folder", *folder("70 01", state = state("70 01")), *folder("7001"))
         case("folder-with-unsafe-name-is-ignored", "unsafe folder", *folder("a.b", state = state("a.b")), *folder("7001"))
         case("folder-summary-id-differs-from-folder-name", "summary id differs",
             *folder("7001", summary = summaryJson("7009")))
@@ -319,7 +322,7 @@ class CaptureC2OldFilesCorpusTest {
         val covers = OldFilesCases.all.map { it.covers }.toSet()
         for (needed in listOf(
             "folder without summary", "folder without summary; other player tables", "folder without summary; unreadable state",
-            "id differs", "friends before grand fields", "period file without logins; entry without script", "duplicated source",
+            "id differs", "single account id", "unsafe folder", "friends before grand fields", "period file without logins; entry without script", "duplicated source",
             "unknown source name", "old checkpoint without card tables", "unknown key",
         )) assertTrue(needed in covers, needed)
     }
