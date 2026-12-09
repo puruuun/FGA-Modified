@@ -723,6 +723,19 @@ PR은 `rust` 브랜치로 갑니다. 각 PR이 건드리는 기존 Kotlin 파일
 - **기다리는 해석 결과의 상한.**
   - 캡처 잠금을 기다리는 해석 결과의 수와 총 바이트에 상한을 둡니다. 넘으면 새 응답은 기록하지 않고 `TooLarge`로 셉니다.
   - 저장이 아주 길어지지 않는 한 닿지 않을 값으로 정합니다.
+- **해석 때 추출 한도 64 MiB(`EXTRACT_LIMIT`, C2-2, C2-3).** 해석 때 테이프에서 뽑는 명단 입력, 친구 필드 진단, 전투 입력의 할당을 따로 셉니다.
+  - 넘으면(또는 할당이 실패하면) 그 추출만 버립니다. 응답의 상태 반영, 라우팅 사실, 다른 추출은 그대로 기록됩니다. 명단 갱신은 이전 명단이 있으면 `TooLarge` 실패, 진단은 쓰지 않음, 전투 입력은 `BattleFailure::TooLarge`(또는 `OutOfMemory`)입니다.
+  - `battle/result`: run에 들지 않고, 전달도 하지 않습니다. 그 판은 결과 화면에서 최대 3초 기다립니다.
+- **run 상한 64 MiB(`RUN_LIMIT` = 상태 상한, C2-3).** run이 들고 있는 바이트와 새 전투의 합이 넘으면 그 전투를 run에 넣지 않고 `TooLarge`입니다.
+  - 응답의 상태 반영은 이미 끝났고 그대로입니다. `respond`는 실패 이유 `TooLarge`를 돌려주고, C2-5가 그것을 `CaptureDropReason.TooLarge`로 셉니다.
+  - `battle/result`: 전달은 따로 판단하므로 전달됩니다(`a_run_over_its_cap_refuses_the_battle_but_still_delivers_it_and_keeps_the_run`).
+- **출력 한도 64 MiB(`MAX_OUTPUT`, C2-2, C2-3).** 친구 필드 진단 바이트와 전투 기록 바이트(`RunGains`, `BattleGains`, 전투 상세 목록)는 정확한 길이를 먼저 세고, 넘으면 만들지 않습니다.
+  - 진단: 쓰지 않고, 응답의 나머지는 그대로 기록됩니다.
+  - 전투 기록: `TooLarge`이고 그 기록 항목을 쓰지 못합니다. 응답 처리 때의 일이 아니라 주회 끝의 일이라, 전투 결과 전달과는 관계없습니다.
+- **호출마다의 계량 한도 64 MiB(`GAINS_LIMIT`, C2-3).** `BattleGains`, `CapturedBattle`, `RunGains`의 `start`, `finish`, `with_run_count`, `summarized`가 호출 하나에서 쓰는 할당을 셉니다. 넘으면 `TooLarge`, 할당이 실패하면 `OutOfMemory`입니다.
+  - 응답의 상태 반영은 그대로입니다. 실패 이유는 run 상한과 같이 C2-5가 `CaptureDropReason`으로 옮깁니다.
+  - `battle/result`: `BattleGains`만 넘으면 run에 들지 않지만 전달은 됩니다. `CapturedBattle`이 넘으면 전달하지 않습니다(최대 3초 기다림).
+  - `finish`가 넘으면 끝낸 run이 나오지 않고 세션은 그대로 남습니다(Kotlin에서 `run.finish`가 던질 때와 같음, `CaptureRunSession.kt:59-63`). `start`가 넘으면 run을 열지 못한 채 수집 상태만 바뀝니다. 둘 다 그 뒤 처리는 C2-5가 정합니다([capture-c2.md](../qa/capture-c2.md) "C2-5가 정할 것").
 
 #### C2.9 실패 처리
 

@@ -593,16 +593,17 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
   - 나뉨: 전투 123, 결과 없음 11(`response`가 없음, 객체, 빈 배열, 문자열, 첫 행이 객체 아님, `success`가 `null`이나 배열, 둘째 행에만 `success`, 같은 키가 다시 나와 `success: null`, `battle/setup` 경로 2건). 병합 바뀜 26, 바뀜 없음 24, 상태 없음 84. 드롭 맵 15, 드롭 없음 108. 인연 행 58, 인연 없음 65.
   - 다룬 것: 아래 Kotlin 테스트에서 전투 결과와 주회 세션에 닿는 모든 경우(요약과 게임 밖 변화 쪽 단언은 C2-1, C2-4의 몫)(`BattleGainsTest`, `CapturedBattleTest`, `RunGainsTest`, `CaptureRunSessionTest`, `CaptureC2QuirksAppTest`의 시계와 퀘스트 둘, `CaptureC2QuirksTest` 152-282줄), 특이 동작 9~15(13 AP 회복은 요약 쪽이라 이 길에 없음), 이상한 결과 행(객체 아님, 따옴표 숫자, `1e1`, `+5`, 넘침, 음수, Long보다 큰 수, 소수), 인연 한계 돌파 경계(1000, 1001, `Int.MAX - 10`, `Int.MAX - 9`, 음수, 따옴표), 합이 넘치는 드롭, 한 run의 여러 전투(설정 있고 없음), 퀘스트 id를 없음으로 되돌리는 설정, `battle/result`의 `userFollower`, 중복 키, `cache`나 `updated`가 객체가 아님.
   - 범위 밖: `BattleGainsTest.oldJsonWithoutNewFieldsDecodes`, `displayDropsZeroRowsAndMarksMax`, `RunGainsTest.oldJsonWithoutItemsUsedDecodes`(저장 파일 읽기와 화면 표시), `CapturedBattleTest`의 `CaptureBondStop`(자동화 판단, Kotlin에 남음).
-- `runs/<이름>.json`(41건): `states`(이름 → 상태 바이트), `bodies`(이름 → 본문), `ids`, `calls`(`start`, `setRunning`, `collect`(`target`, `path`, `server`, `body`, `previous`, `next`, `routedId`, `now`), `finish`(`state`, `timesRan`), `stopCollection`, `discard`), `covers`. `runs/<이름>.golden.json`: 호출마다 `collecting`(id마다 `collectingFor`), `expectedServer`, `accountId`, 전달이 있으면 `delivered.battle`, `finish`면 `finish`(끝낸 run), `stored`(`withRunCount(timesRan).summarized()`), `detail`(전투 상세 목록 바이트).
-  - 호출 182개: `start` 44, `collect` 71, `finish` 47(없음 6), `setRunning` 12, `stopCollection` 6, `discard` 2. 전달 26.
-- 합계 585개 파일(`.gitattributes` 포함), 483,820 바이트.
+- `runs/<이름>.json`(42건): `states`(이름 → 상태 바이트), `bodies`(이름 → 본문), `ids`, `calls`(`start`, `setRunning`, `collect`(`target`, `path`, `server`, `body`, `previous`, `next`, `routedId`, `now`), `finish`(`state`, `timesRan`), `stopCollection`, `discard`), `covers`. `runs/<이름>.golden.json`: 호출마다 `collecting`(id마다 `collectingFor`), `expectedServer`, `accountId`, 전달이 있으면 `delivered.battle`, `finish`면 `finish`(끝낸 run), `stored`(`withRunCount(timesRan).summarized()`), `detail`(전투 상세 목록 바이트).
+  - 호출 187개: `start` 45, `collect` 74, `finish` 48(없음 6), `setRunning` 12, `stopCollection` 6, `discard` 2. 전달 27.
+  - 서버 확인이 계정 고정보다 먼저인 것: `the-account-is-fixed-only-after-the-server-check`(KR run을 현재 id 없이 시작하고, 7002로 라우팅된 JP 응답이 먼저 온 뒤 7001의 KR `battle/setup`, `battle/result`가 옴. 계정은 7001이 되고 KR 전투가 수집, 전달됨. 순서를 바꾸면 계정이 7002가 되어 KR 전투를 수집도 전달도 하지 않음).
+- 합계 587개 파일(`.gitattributes` 포함), 493,422 바이트.
 
 ## 4. 같음 확인
 
 | 대상 | 테스트 | 결과 |
 |---|---|---|
 | 전투 corpus | `tests/c2_battles.rs` `every_battle_case_gives_the_kotlin_values` | 134건(전투 123, 결과 없음 11, `CapturedBattle` 123). 병합 결과와 다음 상태 바이트, `BattleGains` 바이트, `CapturedBattle`, `RunGains` 바이트. 다름 0 |
-| 주회 세션 열 | `tests/c2_battles.rs` `every_run_sequence_gives_the_kotlin_values` | 41열, 호출 182개. 호출마다 돌려준 값 모두. 다름 0 |
+| 주회 세션 열 | `tests/c2_battles.rs` `every_run_sequence_gives_the_kotlin_values` | 42열, 호출 187개. 호출마다 돌려준 값 모두. 다름 0 |
 | 합성 단계 열(형식 3) | `tests/c2_steps.rs` | 15열, 응답 줄 93, 병합 92단계(바뀜 81, 초기화 1), 명단 줄 11, 작업 줄 69(주회 호출 75: `newSession` 18, `setRunning` 35, `discard` 8, `start` 6, `stopCollection` 4, `finish` 4), 주회 수집 92, 전달 8, `finish` 4. 다름 0 |
 | 녹화 단계 열(로컬, 커밋 안 함) | `tests/c2_steps.rs`, `FGA_C2_STEPS_DIR` | 7열(KR, JP), 응답 줄 99, 병합 96단계(바뀜 91), 명단 줄 23, 작업 줄 35(주회 호출 35: `newSession` 7, `setRunning` 14, `start` 7, `finish` 7), 주회 수집 96, 전달 8, `finish` 7(모두 결과 있음, 전투 8: KR 4, JP 4). 다름 0 |
 | PC 속도 측정의 값 | `tests/c2_speed.rs` `rust_battle_times_on_the_pc` | 26,500행 상태 위 `probe`, `bond` 본문의 `BattleGains`, `CapturedBattle`, 10전투 `finish`, 저장 요약, 상세 목록이 Kotlin 바이트와 같음 |
@@ -649,6 +650,11 @@ run 상한과 출력 한도
 - `only_a_battle_result_with_a_result_row_holds_a_battle`: `battle/setup`, `item/use`, `follower/list`, 결과 행 없는 `battle/result`는 전투 입력이 없음.
 - `a_run_over_its_cap_refuses_the_battle_but_still_delivers_it_and_keeps_the_run`, `a_failed_finish_keeps_the_session_like_kotlin`.
 - 단위: `battle::a_failed_allocation_in_the_battle_extraction_is_out_of_memory`(불가능한 할당 → `Refused(OutOfMemory)`, 한도 → `Refused(TooLarge)`), `battle::an_ordered_map_keeps_the_first_position_and_counts_its_room`(해시 표 자리도 셈), `gains::a_failed_allocation_is_out_of_memory_for_the_gains`(`Over::OutOfMemory` → `BattleFailure::OutOfMemory`, `battle_gains`, `captured_battle`, `respond`까지), `gains::output_is_counted_then_refused_over_its_limit_then_reserved_exactly`(길이와 같은 한도는 통과하고 용량이 정확, 한 바이트 작으면 `TooLarge`, `try_reserve_exact` 실패는 `OutOfMemory`), `gains::integers_are_written_like_kotlin_longs`.
+- 단위(입력마다 계량): 행 3,000개 본문으로 해석 때 추출을 돌리고, 계량기가 센 바이트가 그 입력이 든 바이트보다 적지 않은지 봅니다. 그 입력의 계량을 빼면 실패합니다.
+  - `battle::the_summed_drops_are_metered_while_they_are_summed`: 합치는 동안의 드롭 순서 맵(`battle.rs:158`). 센 바이트 ≥ 합친 아이템 힙 + 행 수 × 순서 맵 항목 크기.
+  - `battle::the_captured_drop_counts_are_metered_while_they_are_counted`: `CapturedBattle`용 드롭 맵(`battle.rs:260`). 센 바이트 ≥ 결과 힙 + 행 수 × 항목 크기.
+  - `battle::the_old_collection_rows_are_metered`: `oldUserSvtCollection` 행(`battle.rs:184-192`). `{}` 행 하나가 64바이트(`BondRow`)로 커집니다.
+  - `battle::the_old_user_svt_pairs_are_metered`: `oldUserSvt`의 `(id, svtId)`(`battle.rs:203`).
 - `RunSession`, `RunGains`, `CapturedBattle`, `BattleRead`가 `Send + Sync`.
 
 ## 7. 알고 있는 차이
@@ -666,8 +672,19 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 - `BattleGains.kt:30`과 `CapturedBattle.kt:26`: 드롭 종류를 `BattleGains`는 `toInt()`로 자른 뒤 비교하고(그래서 `4294967298`은 2, QP 판정도 자른 값), `CapturedBattle`은 자르지 않습니다(특이 동작 10).
 - `BattleGains.kt:58`과 `CapturedBattle.kt:61`: 한계 돌파 범위가 0~1000과 0~`Int.MAX - 10`으로 다릅니다(특이 동작 11).
 - `BattleGains.kt:86-88`, `CapturedBattle.kt:42-44`: 쓰지 않을 때도 이전 상태의 `userSvt` 전체를 객체로 풉니다. 값에는 영향이 없고 속도만 듭니다([capture-c2-speed.md](capture-c2-speed.md) "PC (C2-3)").
+- `CaptureRunSession.kt:56`(Rust `run.rs:152`): `collect` 끝의 `endState = next`는 겉으로 드러나지 않습니다. 끝 상태는 수집 중이 아닐 때 `finish`만 읽는데, 수집이 멈추려면 `setRunning(false)`나 수집 중의 `stopCollection`을 거치고 둘 다 끝 상태를 바꿔 씁니다. 수집 중에 부른 `finish`는 인자를 씁니다. 그래서 Rust의 이 줄은 접근자를 쓰는 테스트만 고정합니다. 세션 열 `a-response-without-a-state-clears-the-end-state`와 `a-response-without-a-result-row-adds-no-battle-but-moves-the-end-state`도 이 줄이 있고 없음을 가르지 못합니다.
 
-## 8. 가드 확인
+## 8. C2-5가 정할 것
+
+- `RunSession::held_bytes`(run이 든 전투들)는 계정 상한(C2.8)에 세지 않습니다. `end_state`는 이전 상태 스냅숏을 붙들 수 있는데, 상태가 바뀐 뒤의 그 이전 판은 아무것도 세지 않습니다.
+- 하나씩 고정한 테스트가 없는 `OutOfMemory`, `TooLarge` 길. 매핑은 모두 같은 `From<Over>`(테스트 있음)를 거치지만, 길마다의 테스트는 없습니다.
+  - `RunGains::add_capped`의 `try_reserve`(`gains.rs:617-619`, 실패하면 `OutOfMemory`).
+  - `start`, `set_running`을 거친 `RunGains::start`(보유 수 맵의 계량).
+  - `finish`, `with_run_count`, `summarized`(호출마다의 계량).
+- `RunGains::start`가 실패하면 `start`와 `set_running`은 이미 상태를 바꾼 뒤입니다(`run.rs:97-107`): `start`는 `discard`, `script_active`, `expected_server`, `account_id`를, `set_running`은 `running`을 먼저 바꿉니다. run은 없는 채로 수집 중이 되어, 전투는 더하지 못하지만 계정과 끝 상태는 움직입니다. 실패 때 `discard`할지 C2-5가 정합니다.
+- Kotlin은 run `collect`가 던지면(`CaptureTracker.kt:259`) 전달(`:260-263`), 게임 밖 기록(`:264`), 저장 요청(`:266-269`)을 모두 건너뜁니다. Rust `respond`는 수집 실패와 따로 전달을 판단합니다(완료 기준 3). 수집이 실패한 응답에서 게임 밖 기록과 저장 요청을 할지 C2-5가 정합니다.
+
+## 9. 가드 확인
 
 보호하는 줄을 바꿔 보고, 테스트가 실패하는 것을 확인한 뒤 되돌렸습니다.
 
@@ -692,6 +709,11 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 | `tests/c2/steps`의 전달된 전투 텍스트 한 바이트 | `c2_steps` `every_synthetic_flow_…` |
 | Kotlin 생성기에서 경우 이름을 다른 경우와 같게 | Kotlin `caseNamesAreUniqueAndEveryKindHappens`(그리고 `corpusMatches…`) |
 | Kotlin 내보내기에서 응답 줄의 `run`을 뺌 | Kotlin `theSyntheticStepsHoldEveryReachableResultAndAReset`, `committedStepsMatchWhatTheExporterProducesNow` |
+| `run.rs` 계정 고정을 서버 확인 앞으로 | `c2_battles` `every_run_sequence_…`(다름 1건: `the-account-is-fixed-only-after-the-server-check`) |
+| `battle.rs:158` 드롭 합치기의 계량을 뺌(계량기 자리에 한도 없는 새 계량기) | 단위 `the_summed_drops_are_metered_while_they_are_summed` |
+| `battle.rs:260` `CapturedBattle` 드롭 맵의 계량을 뺌 | 단위 `the_captured_drop_counts_are_metered_while_they_are_counted` |
+| `battle.rs:184` `oldUserSvtCollection` 행의 계량을 뺌 | 단위 `the_old_collection_rows_are_metered` |
+| `battle.rs:203` `oldUserSvt`의 계량을 뺌 | 단위 `the_old_user_svt_pairs_are_metered` |
 
 다시 만드는 명령
 
