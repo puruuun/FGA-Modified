@@ -68,6 +68,15 @@ internal class RunTrace(
     val battle: CapturedBattle? = null,
 )
 
+internal fun CaptureAccounts.listFoldersByName() {
+    val field = CaptureAccounts::class.java.getDeclaredField("index").apply { isAccessible = true }
+    @Suppress("UNCHECKED_CAST")
+    val index = field.get(this) as MutableMap<String, Any>
+    val sorted = index.entries.sortedBy { it.key }.map { it.key to it.value }
+    index.clear()
+    sorted.forEach { (id, entry) -> index[id] = entry }
+}
+
 internal class OutsideTrace(
     val step: FlowStep,
     val call: String,
@@ -247,9 +256,13 @@ internal class CaptureReplayHarness(
                     newProcess()
                     started = true
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
-                    if (op.args["summariesFirst"] == "true") stored.load(captureDir, migrateLegacy = false)
+                    if (op.args["summariesFirst"] == "true") {
+                        stored.load(captureDir, migrateLegacy = false)
+                        if (onOutside != null) stored.listFoldersByName()
+                    }
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     stored.load(captureDir)
+                    if (onOutside != null) stored.listFoldersByName()
                     runCatching { logs.load() }.onFailure { warnings += "t=$time outside log I/O failed: ${it.javaClass.simpleName}" }
                     outsideWork { outsideCall("load", mapOf("ids" to JsonArray(stored.ids.map(::JsonPrimitive)))) { outside.load(captureDir) } }
                     if (stored.currentId != null || stored.currentServers.isNotEmpty()) {

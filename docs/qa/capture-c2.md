@@ -801,6 +801,7 @@ C2.9(실패)와의 연결
   - `period-file.json` 42건: `text`(파일 바이트)와 읽은 결과. 읽힘 16건(`written`: 다시 쓴 바이트 15건과 `writtenFailure` 1건, `merged`: 같은 출처를 합친 뒤 쓴 바이트), 읽기 실패 26건(`failure`: Kotlin 예외 종류). 옛 형식(`logins` 없음, 출처 중복, 모르는 출처 이름, `script` 없음, 카드 표 없는 체크포인트), 따옴표 숫자, 중복 키, 들여 쓴 파일, 이스케이프, 모르는 키(최상위, 기간, 출처, 변화, 로그인, 서번트), 빠진 필드, `null`, 소수, 넘침, 숫자 아닌 맵 키, 뒤에 붙은 글자, 빈 파일, 잘린 파일.
 - `sessions/<이름>.json`(25건): `covers`, `states`(상태 바이트 목록), `calls`. 호출마다 `call`, `t`, 입력(`load`: `ids`, `summaryTimes`. `setRunning`: `value`. `scriptStart`: `battle`, `server`. `collect`: `target`, `path`, `server`, `id`, `previous`, `next`(상태 번호), `newLogin`, `changed`. `delete`, `deleteEntry`: `id`. 하니스 작업: `saveAll`, `writePeriod`, `block`, `unblock`, `failNextHandOver`, `dropAccount`), `periodId`(이 호출이 쓰거나 쓸 id), `servers`, `names`, `expect`(`failure`(Kotlin 예외 종류), `periodIdUsed`, `warnings`, `handOvers`, `handOverFiles`(넘기는 순간의 파일), `open`, `files`(계정마다 기간 파일 텍스트와 `account-state.json`의 sha256)).
   - Kotlin 쪽은 진짜 `CaptureAccounts`와 `CaptureOutsideSession`을 임시 폴더에서 돌립니다. Rust 쪽은 효과를 실행하고 Kotlin 저장(`save`)을 흉내 내어(바뀐 상태만 씀) 호출마다 모든 효과와 파일을 견줍니다.
+  - 목록 순서: 재시작 뒤 Kotlin의 순서는 `File.listFiles()`가 주는 폴더 순서를 따르고 파일 시스템마다 다릅니다(위 C2-0a "재시작 뒤의 순서"). 생성기는 `CaptureAccounts.load` 뒤 색인을 폴더 이름순으로 다시 놓아(`CaptureReplayHarness.kt`의 `listFoldersByName`, NTFS의 목록 순서와 같음) corpus 바이트가 Windows와 Linux에서 같게 합니다. 처음 올린 커밋은 이것이 없어 Linux CI에서 확인 테스트 두 개가 실패했습니다. Rust는 기록된 `ids` 순서로 읽으므로 이 순서를 그대로 따릅니다.
   - 호출 249개: `collect` 108, `setRunning` 59, `load` 34, `scriptStart` 7, `scriptEnd` 7, `serviceStop` 4, `publish` 3, `delete` 3, `deleteEntry` 2, `clear` 1, 하니스 작업 24(`saveAll` 11, `writePeriod` 6, `block` 1, `unblock` 1, `failNextHandOver` 1, `dropAccount` 1). 넘기기 37, 실패 6(`IOException` 3, `IllegalStateException` 1, `IllegalArgumentException` 2), 경고 2.
   - 다룬 것: `CaptureOutsideSessionTest`, `CaptureOutsideHooksTest`, `OutsideLogStoreTest`(열린 기간 쪽), `AccountDeltaTest`, `OutsidePeriodTest`, `LoginGrantTest`, `GameDayTest`, `CaptureC2QuirksAppTest`의 게임 밖 경우. 특이 동작 9, 10, 14~18, 21. 04:00(GMT+9) 날 경계(전투 스크립트 밖과 안), 한 서버의 두 계정, 두 서버 동시, 서버 모름, 다른 서버의 스크립트, 새 로그인이 아닌 로그인(실패한 로그인, 스냅숏을 바꾸지 않는 로그인), 과일만 바뀐 기간, 기간이 열린 채 지운 계정, 이름 바꾸기 뒤 `publish`, 새 계정의 첫 기간 파일 전 저장, 넘기기 실패 뒤 같은 id로 다시 넘김, 막힌 기간 파일(폴더)의 쓰기와 지우기 실패, 안전하지 않은 id, 요약보다 오래된 체크포인트와 새 체크포인트, 카드 표 없는 옛 체크포인트, 재시작 넷을 거친 기간, 아주 큰 시작 시각(`* 1000` 넘침).
 - 합계 34개 파일(`.gitattributes` 포함), 402,276 바이트.
@@ -821,7 +822,7 @@ C2.9(실패)와의 연결
 
 ## 5. 단계 열 내보내기(형식 4)
 
-- `CaptureReplayHarness`에 `onOutside` 기록 고리를 더했습니다(테스트 전용). 게임 밖 세션 호출(`load`, `setRunning`, `scriptStart`, `scriptEnd`, `serviceStop`, `collect`, `delete`, `clear`, `deleteEntry`, `publish`)마다 호출 이름, 인자, 새 기간 id를 썼는지, 실패(예외 종류), 넘긴 항목, 호출 뒤 공개 목록, 계정마다 서버와 표시 이름, 호출 앞뒤의 기간 파일 바이트를 받습니다. 고리가 없으면 하니스는 그대로입니다(`CaptureReplayGoldenTest` 통과).
+- `CaptureReplayHarness`에 `onOutside` 기록 고리를 더했습니다(테스트 전용). 고리가 있으면 `CaptureAccounts.load` 뒤 색인을 폴더 이름순으로 다시 놓습니다(3절의 목록 순서와 같은 까닭). 게임 밖 세션 호출(`load`, `setRunning`, `scriptStart`, `scriptEnd`, `serviceStop`, `collect`, `delete`, `clear`, `deleteEntry`, `publish`)마다 호출 이름, 인자, 새 기간 id를 썼는지, 실패(예외 종류), 넘긴 항목, 호출 뒤 공개 목록, 계정마다 서버와 표시 이름, 호출 앞뒤의 기간 파일 바이트를 받습니다. 고리가 없으면 하니스는 그대로입니다(`CaptureReplayGoldenTest` 통과).
 - 줄 형식: 첫 줄 `{"format":4,…}`.
   - 게임 밖 세션에 닿은 줄에 `outside`(호출 목록)가 붙습니다. 호출: `call`, 인자(`ids`, `value`, `battle`, `server`, `path`, `id`), `periodId`, `periodIdUsed`, `servers`, `names`, `failure`, `handOvers`, `open`(항목: `id`, `accountId`, `accountName`, `startedAt`, `endedAt`, `period` 바이트), `filesBefore`, `files`(계정마다 `sha256`, `len`, 합성 열은 `utf8`까지).
   - 응답 줄의 `collect`가 받는 상태는 그 줄의 병합 이전 상태와 결과이고, `new_login`은 그 줄의 병합 결과입니다.
@@ -894,7 +895,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 
 ## 9. 가드 확인
 
-보호하는 줄이나 corpus 한 바이트를 바꿔 보고, 테스트가 실패하는 것을 확인한 뒤 되돌렸습니다(36건, 모두 실패 확인).
+보호하는 줄이나 corpus 한 바이트를 바꿔 보고, 테스트가 실패하는 것을 확인한 뒤 되돌렸습니다(37건, 모두 실패 확인).
 
 | 바꾼 것 | 실패한 테스트 |
 |---|---|
@@ -934,6 +935,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 | `tests/c2/steps/gameDayBoundaryOutsideBattleScript.jsonl` 넘긴 항목의 한 바이트 | `c2_steps` `every_synthetic_flow_…`, Kotlin `committedStepsMatchWhatTheExporterProducesNow` |
 | Kotlin corpus 생성기가 실패를 기록하지 않게 | Kotlin `everyScenarioReachesWhatItCovers` |
 | Kotlin 하니스가 넘긴 항목을 기록하지 않게 | Kotlin `committedStepsMatchWhatTheExporterProducesNow` |
+| `listFoldersByName`이 이름의 역순으로 놓게(목록 순서가 바뀜) | Kotlin `corpusMatchesTheKotlinOutsideLog`, `committedStepsMatchWhatTheExporterProducesNow` |
 
 다시 만드는 명령
 

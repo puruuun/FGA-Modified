@@ -487,6 +487,7 @@ internal class OutsideRun(private val root: File) {
     fun restart() = apply {
         newProcess()
         accounts.load(captureDir)
+        accounts.listFoldersByName()
         val known = accounts.accounts(time).associate { it.id to it.lastUpdateTime }
         val ids = accounts.ids.toList()
         record("load", with("ids" to JsonArray(ids.map(::JsonPrimitive)),
