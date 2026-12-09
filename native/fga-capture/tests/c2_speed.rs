@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod checks {
+    use fga_capture::friend_fields::{diagnostic_bytes, write_diagnostic};
     use fga_capture::merge::merge;
+    use fga_capture::roster::{ReadRoster, RosterUpdate, read_friends, update, write_friends_file};
     use fga_capture::state::{
         ReadOptions, ReadState, read_state, read_state_file, read_state_file_with, write_state_file,
     };
@@ -99,5 +101,108 @@ mod checks {
             );
         }
         println!("C2 PC RUST state bytes={}", state_bytes.len());
+    }
+
+    #[test]
+    #[ignore]
+    fn rust_friend_times_on_the_pc() {
+        let Some(dir) = std::env::var_os("FGA_C2_SPEED_DIR").map(PathBuf::from) else {
+            println!("c2 friend speed: skipped, FGA_C2_SPEED_DIR is not set");
+            return;
+        };
+        let read = |name: &str| std::fs::read(dir.join(name)).unwrap();
+        let top = read("friend-top.json");
+        let list = read("follower-list.json");
+        let top_parsed = fga_capture::parse_response("friend/top", &top, None).unwrap();
+        let list_parsed = fga_capture::parse_response("follower/list", &list, None).unwrap();
+        let RosterUpdate::Changed(first) = update(None, &top_parsed, NOW, true, 0) else {
+            panic!("the friend list did not make a roster");
+        };
+        let full = first.roster.clone();
+        assert_eq!(full.to_bytes().unwrap(), read("friends.json"));
+        let ReadRoster::Loaded(kotlin_full) = read_friends(&read("friends.json")) else {
+            panic!("the Kotlin roster did not read");
+        };
+        assert!(kotlin_full == *full);
+        let RosterUpdate::Changed(merged) = update(Some(&full), &list_parsed, NOW, true, 0) else {
+            panic!("the support list did not change the roster");
+        };
+        assert_eq!(
+            merged.roster.to_bytes().unwrap(),
+            read("friends-merged.json")
+        );
+        let capture = dir.join("rust-capture");
+        let target = capture.join("accounts").join("7001").join("friends.json");
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        let mut results: Vec<(String, Vec<f64>)> = Vec::new();
+        results.push((
+            "friend/top parse and facts".into(),
+            measure(|| fga_capture::parse_response("friend/top", &top, None).unwrap()),
+        ));
+        results.push((
+            "friend/top roster from no roster".into(),
+            measure(|| update(None, &top_parsed, NOW, true, 0)),
+        ));
+        results.push((
+            "friend/top roster from the full roster".into(),
+            measure(|| update(Some(&full), &top_parsed, NOW, true, 0)),
+        ));
+        results.push((
+            "write friends.json".into(),
+            measure(|| write_friends_file(&target, &full).unwrap()),
+        ));
+        results.push((
+            "friend field diagnostic".into(),
+            measure(|| {
+                let bytes = diagnostic_bytes(&top_parsed, b"KR", NOW).unwrap();
+                write_diagnostic(&capture, &bytes).unwrap();
+            }),
+        ));
+        results.push((
+            "friend/top total, no roster".into(),
+            measure(|| {
+                let parsed = fga_capture::parse_response("friend/top", &top, None).unwrap();
+                if let RosterUpdate::Changed(changed) = update(None, &parsed, NOW, true, 0) {
+                    write_friends_file(&target, &changed.roster).unwrap();
+                }
+                if let Some(bytes) = diagnostic_bytes(&parsed, b"KR", NOW) {
+                    write_diagnostic(&capture, &bytes).unwrap();
+                }
+            }),
+        ));
+        results.push((
+            "follower/list parse and facts".into(),
+            measure(|| fga_capture::parse_response("follower/list", &list, None).unwrap()),
+        ));
+        results.push((
+            "follower/list merge into the full roster".into(),
+            measure(|| update(Some(&full), &list_parsed, NOW, true, 0)),
+        ));
+        results.push((
+            "follower/list total".into(),
+            measure(|| {
+                let parsed = fga_capture::parse_response("follower/list", &list, None).unwrap();
+                if let RosterUpdate::Changed(changed) = update(Some(&full), &parsed, NOW, true, 0) {
+                    write_friends_file(&target, &changed.roster).unwrap();
+                }
+                if let Some(bytes) = diagnostic_bytes(&parsed, b"KR", NOW) {
+                    write_diagnostic(&capture, &bytes).unwrap();
+                }
+            }),
+        ));
+        for (label, values) in &results {
+            let rounds: Vec<String> = values.iter().map(|v| format!("{v:.3}")).collect();
+            println!(
+                "C2 PC RUST {label:<42} median {:.3} ms rounds {}",
+                median(values),
+                rounds.join(", ")
+            );
+        }
+        println!(
+            "C2 PC RUST friend/top bytes={} friends.json bytes={} follower/list bytes={}",
+            top.len(),
+            full.to_bytes().unwrap().len(),
+            list.len()
+        );
     }
 }

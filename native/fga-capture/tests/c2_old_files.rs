@@ -8,6 +8,7 @@ mod checks {
     use fga_capture::legacy::{
         DropReason, FolderAccount, LegacyFolder, LegacyRoot, folder_without_summary, legacy_root,
     };
+    use fga_capture::roster::{ROSTER_FILE, ReadRoster, read_friends_file};
     use fga_capture::state::{ReadState, STATE_FILE, read_state_file, write_state_file};
     use fga_capture::summary::{AccountSummary, game_name, safe_id};
     use serde_json::Value;
@@ -18,12 +19,7 @@ mod checks {
     const UNREADABLE: &str = "saved account state is unreadable";
     const LEGACY: &str = "legacy account has no readable userId; old state deleted";
 
-    const LATER_STEPS: [(&str, &str); 21] = [
-        (
-            "folder-with-summary-and-friends-before-grand-fields",
-            "C2-2",
-        ),
-        ("folder-with-summary-and-friends-with-grand-fields", "C2-2"),
+    const LATER_STEPS: [(&str, &str); 19] = [
         ("period-account-id-differs-from-the-folder", "C2-4"),
         ("period-checkpoint-at-the-summary-time-is-restored", "C2-4"),
         (
@@ -50,6 +46,15 @@ mod checks {
 
     struct Listed {
         rust: Option<(AccountSummary, Option<String>)>,
+    }
+
+    fn roster_value(folder: &Path) -> Value {
+        match read_friends_file(&folder.join(ROSTER_FILE)) {
+            ReadRoster::Loaded(roster) => {
+                serde_json::from_slice(&roster.to_bytes().unwrap()).unwrap()
+            }
+            ReadRoster::Unreadable | ReadRoster::TooLarge => Value::Null,
+        }
     }
 
     fn summary_file_is_valid(folder: &Path, id: &str) -> bool {
@@ -87,7 +92,7 @@ mod checks {
         }
     }
 
-    fn run_case(dir: &Path) -> Vec<String> {
+    fn run_case(dir: &Path, rosters: &mut usize) -> Vec<String> {
         let golden = c2::read_json(&dir.join("golden.json"));
         let root = c2::temp_dir("old-files");
         c2::copy_tree(&dir.join("before"), &root);
@@ -195,10 +200,30 @@ mod checks {
                     }
                 }
             }
+            let roster = roster_value(&folder);
+            *rosters += 1;
+            if roster != account["roster"] {
+                differences.push(format!("{id}: roster {roster} vs {}", account["roster"]));
+            }
             if let Some(Listed {
                 rust: Some((summary, game)),
             }) = listed.get(id)
             {
+                let count = roster["friends"].as_object().map(|f| f.len());
+                let count = if roster.is_null() {
+                    None
+                } else {
+                    Some(count.unwrap_or(0))
+                };
+                let updated = roster["updatedAt"].as_i64().unwrap_or(0);
+                if account["friendCount"] != serde_json::json!(count)
+                    || account["friendUpdatedAt"] != updated
+                {
+                    differences.push(format!(
+                        "{id}: friend count {count:?} {updated} vs {} {}",
+                        account["friendCount"], account["friendUpdatedAt"]
+                    ));
+                }
                 let moved = summary.at_time(NOW).map(|s| c2::summary_value(&s));
                 if moved.as_ref() != Some(&account["summary"]) {
                     differences.push(format!("{id}: summary {moved:?} vs {}", account["summary"]));
@@ -283,18 +308,19 @@ mod checks {
             );
         }
         let mut ran = 0usize;
+        let mut rosters = 0usize;
         let mut differences = Vec::new();
         for name in &names {
             if later.contains_key(name.as_str()) {
                 continue;
             }
             ran += 1;
-            for d in run_case(&base.join(name)) {
+            for d in run_case(&base.join(name), &mut rosters) {
                 differences.push(format!("{name}: {d}"));
             }
         }
         println!(
-            "c2 old files: cases={} ran={ran} later steps={} differences={}",
+            "c2 old files: cases={} ran={ran} later steps={} rosters={rosters} differences={}",
             names.len(),
             later.len(),
             differences.len()

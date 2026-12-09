@@ -5,7 +5,11 @@ mod c2;
 #[cfg(test)]
 mod checks {
     use super::c2;
+    use fga_capture::ParsedResponse;
+    use fga_capture::friend_fields::diagnostic_bytes;
     use fga_capture::merge::{Merge, merge};
+    use fga_capture::roster::{ReadRoster, RosterUpdate, read_friends, update};
+    use fga_capture::routing::OwnUserId;
     use fga_capture::state::{AccountState, ReadState, read_state};
     use fga_capture::summary::AccountSummary;
     use serde_json::Value;
@@ -16,8 +20,12 @@ mod checks {
     #[derive(Default)]
     struct Tally {
         flows: usize,
+        lines: usize,
         steps: usize,
         changed: usize,
+        roster_lines: BTreeMap<String, usize>,
+        roster_changed: usize,
+        diagnostics: usize,
         resets: BTreeMap<String, usize>,
         differences: Vec<String>,
     }
@@ -26,13 +34,21 @@ mod checks {
         let text = std::fs::read_to_string(file).unwrap();
         let mut lines = text.lines();
         let header: Value = serde_json::from_str(lines.next().unwrap()).unwrap();
-        assert_eq!(header["format"], 1);
+        assert_eq!(header["format"], 2);
         let flow = header["flow"].as_str().unwrap().to_owned();
         tally.flows += 1;
         let mut chain: HashMap<String, Arc<AccountState>> = HashMap::new();
+        let mut friends: HashMap<String, Vec<u8>> = HashMap::new();
         for line in lines.filter(|l| !l.is_empty()) {
             let step: Value = serde_json::from_str(line).unwrap();
             let n = step["n"].as_u64().unwrap();
+            tally.lines += 1;
+            if !step["roster"].is_null() {
+                roster_step(&flow, &step, &mut friends, tally);
+            }
+            if step["apply"].is_null() {
+                continue;
+            }
             let id = step["id"].as_str().unwrap().to_owned();
             tally.steps += 1;
             let previous = match &step["previous"] {
@@ -119,6 +135,135 @@ mod checks {
         }
     }
 
+    fn same(expected: &Value, bytes: Option<&[u8]>) -> bool {
+        match bytes {
+            None => expected.is_null(),
+            Some(bytes) => {
+                expected["sha256"] == c2::sha256_hex(bytes).as_str()
+                    && expected["len"] == bytes.len()
+                    && expected
+                        .get("utf8")
+                        .is_none_or(|u| u.as_str().unwrap().as_bytes() == bytes)
+            }
+        }
+    }
+
+    fn facts(parsed: &ParsedResponse) -> Value {
+        let user_id = match &parsed.facts.user_id {
+            OwnUserId::None => serde_json::json!({"kind": "none"}),
+            OwnUserId::One(id) => {
+                serde_json::json!({"kind": "one", "id": String::from_utf8_lossy(id)})
+            }
+            OwnUserId::Conflict => serde_json::json!({"kind": "conflict"}),
+        };
+        serde_json::json!({
+            "userId": user_id,
+            "friendOwner": parsed.facts.friend_owner.as_deref().map(String::from_utf8_lossy),
+            "hasFollowerInfo": parsed.facts.has_follower_info,
+            "replacesAccount": parsed.replaces_account,
+        })
+    }
+
+    fn roster_step(
+        flow: &str,
+        step: &Value,
+        friends: &mut HashMap<String, Vec<u8>>,
+        tally: &mut Tally,
+    ) {
+        let n = step["n"].as_u64().unwrap();
+        let record = &step["roster"];
+        let target = step["target"].as_str().unwrap();
+        let path = c2::path_of(target);
+        *tally.roster_lines.entry(path.clone()).or_insert(0) += 1;
+        let mut diff = |d: String| tally.differences.push(format!("{flow} #{n} roster: {d}"));
+        let payload = c2::base64(step["payload"].as_str().unwrap());
+        let parsed = match fga_capture::parse_response(&path, &payload, step["encoding"].as_str()) {
+            Ok(parsed) => parsed,
+            Err(e) => {
+                diff(format!("refused {e:?}"));
+                return;
+            }
+        };
+        if facts(&parsed) != record["facts"] {
+            diff(format!("facts {} vs {}", facts(&parsed), record["facts"]));
+        }
+        let now = step["t"].as_i64().unwrap();
+        let server: &[u8] = if target.contains("game.fate-go.jp") {
+            b"JP"
+        } else {
+            b"KR"
+        };
+        let diagnostic = diagnostic_bytes(&parsed, server, now);
+        if diagnostic.is_some() {
+            tally.diagnostics += 1;
+        }
+        if !same(&record["diagnostic"], diagnostic.as_deref()) {
+            diff("diagnostic bytes".into());
+        }
+        let Some(id) = record["target"].as_str() else {
+            if record["changed"] != false {
+                diff("changed without a target".into());
+            }
+            return;
+        };
+        let before: Option<Vec<u8>> = match &record["previous"] {
+            Value::Null => None,
+            Value::String(s) if s == "chain" => match friends.get(id) {
+                Some(bytes) => Some(bytes.clone()),
+                None => {
+                    diff(format!("no roster chain for {id}"));
+                    return;
+                }
+            },
+            Value::Object(reset) => Some(reset["reset"].as_str().unwrap().as_bytes().to_vec()),
+            other => panic!("{flow} #{n}: roster previous {other}"),
+        };
+        let has_roster = !record["friendCountBefore"].is_null();
+        let conflict = parsed.facts.user_id == OwnUserId::Conflict;
+        let called =
+            !conflict && (path == "friend/top" || (has_roster && parsed.facts.has_follower_info));
+        let previous = match (has_roster, before.as_deref().map(read_friends)) {
+            (true, Some(ReadRoster::Loaded(roster))) => Some(roster),
+            _ => None,
+        };
+        let result = if called {
+            update(
+                previous.as_ref(),
+                &parsed,
+                now,
+                parsed.facts.user_id.is_present(),
+                0,
+            )
+        } else {
+            RosterUpdate::NoChange
+        };
+        let after = match &result {
+            RosterUpdate::Changed(changed) => {
+                tally.roster_changed += 1;
+                if record["friendCount"] != changed.friend_count
+                    || record["friendUpdatedAt"] != changed.updated_at
+                {
+                    diff("friend count or update time".into());
+                }
+                Some(changed.roster.to_bytes().unwrap())
+            }
+            RosterUpdate::NoChange => before,
+            RosterUpdate::Failure(f) => {
+                diff(format!("failure {f:?}"));
+                return;
+            }
+        };
+        if record["changed"] != matches!(result, RosterUpdate::Changed(_)) {
+            diff(format!("changed {} vs {result:?}", record["changed"]));
+        }
+        if !same(&record["friends"], after.as_deref()) {
+            diff("friends.json bytes".into());
+        }
+        if let Some(bytes) = after {
+            friends.insert(id.to_owned(), bytes);
+        }
+    }
+
     fn files(dir: &Path, out: &mut Vec<PathBuf>) {
         let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
             .unwrap()
@@ -136,11 +281,15 @@ mod checks {
 
     fn report(label: &str, tally: &Tally) {
         println!(
-            "c2 steps {label}: flows={} steps={} changed={} resets={} differences={}",
+            "c2 steps {label}: flows={} lines={} steps={} changed={} resets={} roster lines={:?} roster changed={} diagnostics={} differences={}",
             tally.flows,
+            tally.lines,
             tally.steps,
             tally.changed,
             tally.resets.len(),
+            tally.roster_lines,
+            tally.roster_changed,
+            tally.diagnostics,
             tally.differences.len()
         );
         for reset in tally.resets.keys() {
@@ -161,7 +310,10 @@ mod checks {
         }
         report("synthetic", &tally);
         assert_eq!(tally.flows, 15);
-        assert!(tally.changed > 0);
+        assert_eq!(tally.lines, 93);
+        assert_eq!(tally.steps, 92);
+        assert_eq!(tally.roster_lines.values().sum::<usize>(), 11);
+        assert!(tally.changed > 0 && tally.roster_changed > 0 && tally.diagnostics > 0);
         assert_eq!(tally.differences, Vec::<String>::new());
     }
 
@@ -178,11 +330,15 @@ mod checks {
             replay(file, &mut tally);
         }
         println!(
-            "c2 steps recorded: flows={} steps={} changed={} resets={} differences={}",
+            "c2 steps recorded: flows={} lines={} steps={} changed={} resets={} roster lines={:?} roster changed={} diagnostics={} differences={}",
             tally.flows,
+            tally.lines,
             tally.steps,
             tally.changed,
             tally.resets.len(),
+            tally.roster_lines,
+            tally.roster_changed,
+            tally.diagnostics,
             tally.differences.len()
         );
         assert!(tally.flows > 0);

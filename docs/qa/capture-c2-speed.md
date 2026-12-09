@@ -122,3 +122,26 @@
 | `AccountSummary` | 0.015 | 0.001 |
 
 - 읽기는 정확한 길(C1 테이프 해석)만 쓰면 Kotlin보다 느려서(30.47 대 28.54 ms) 정규 텍스트 빠른 길을 더했습니다. 앱이 쓴 파일은 늘 빠른 길을 탑니다.
+
+## PC (C2-2)
+
+- 날짜 2026-12-09, 소유자 PC(Windows 11), JDK 21, Rust `--release`.
+- 본문: `friend/top` 친구 6,000명(13,014,183 바이트, `CaptureTimingBodies.friendTop(6000)`과 같은 모양), 이것으로 만든 `friends.json` 9,006,036 바이트, `follower/list` 지원 20명(42,735 바이트, 모두 명단에 있는 친구).
+- Kotlin `CaptureC2FriendSpeedTest`(앱 테스트, `FGA_C2_SPEED_OUT`)가 본문과 `friends.json`, 병합 뒤 명단을 쓰고 자기 시간을 잽니다. Rust `c2_speed`의 `rust_friend_times_on_the_pc`(`#[ignore]`, `FGA_C2_SPEED_DIR`)가 같은 파일로 재고, 만든 `friends.json`과 병합 뒤 명단이 Kotlin 파일과 바이트로 같은지 먼저 확인합니다.
+- 5회 데운 뒤 5회 중앙값(ms). Kotlin은 두 번 돌렸고 둘 다 적습니다. Rust는 마지막 코드로 잰 값입니다.
+
+| 측정 | Kotlin 1 | Kotlin 2 | Rust |
+|---|---:|---:|---:|
+| `friend/top` 해석과 사실 | 118.358 | 138.513 | 88.636 |
+| `friend/top` 명단, 명단 없음에서 | 42.556 | 38.766 | 0.045 |
+| `friend/top` 명단, 같은 6,000명 명단에서(바뀜 없음) | 50.109 | 45.248 | 0.937 |
+| `friends.json` 쓰기(임시 파일, 이름 바꾸기) | 40.106 | 43.422 | 8.902 |
+| 친구 필드 진단(만들고 쓰기) | 7.394 | 9.803 | 0.789 |
+| `friend/top` 전체, 명단 없음 | 206.706 | 238.622 | 97.654 |
+| `follower/list` 해석과 사실 | 0.189 | 0.201 | **0.223** |
+| `follower/list`, 6,000명 명단에 병합 | 0.398 | 0.600 | 0.157 |
+| `follower/list` 전체(해석, 병합, 쓰기, 진단) | 42.511 | 45.063 | 10.301 |
+
+- 표의 "해석과 사실"은 두 쪽이 하는 일이 다릅니다. Rust는 해석 때 명단 입력(`FriendInput`)과 진단 재료까지 뽑아 두고(테이프는 해석 뒤 버려짐) 명단 갱신은 그것만 씁니다. Kotlin은 해석 때 JSON 트리만 만들고, 같은 일을 갱신(`FriendRoster.update`)과 `recordFriendFields`에서 트리를 다시 훑으며 합니다.
+- 그래서 `follower/list` 해석 줄은 Rust가 0.02~0.03 ms 느립니다(위 굵은 값). 요구(어느 줄에서도 느리지 않음)에 맞지 않아 숫자를 그대로 적습니다. 같은 일을 묶은 해석과 병합의 합은 Rust 0.380, Kotlin 0.587/0.801이고, 전체 줄은 Rust가 4배 이상 빠릅니다.
+- 처음 잰 Rust는 `follower/list` 병합이 15.488 ms, 전체가 55.333 ms로 Kotlin보다 느렸습니다. 갱신마다 명단 전체를 직렬화해 크기를 셌기 때문입니다. 친구마다 쓴 길이를 만들 때 한 번 세어 두도록 바꾸고(`RosterEntry::new`), 숫자 쓰기에서 문자열 할당을 없앤 뒤 위 값이 되었습니다.

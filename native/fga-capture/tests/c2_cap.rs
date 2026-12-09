@@ -10,6 +10,10 @@ mod checks {
         DropReason, LegacyFolder, LegacyRoot, folder_without_summary, legacy_root,
     };
     use fga_capture::merge::{Merge, MergeFailure, merge};
+    use fga_capture::roster::{
+        FriendRoster, ReadRoster, RosterFailure, RosterUpdate, read_friends, read_friends_file,
+        read_friends_with_cap, update,
+    };
     use fga_capture::state::{
         AccountState, READ_LIMIT, ReadOptions, ReadState, STATE_CAP, STATE_FILE, read_state,
         read_state_file, read_state_with, takes_fast_path, temp_path, write_state_file,
@@ -173,5 +177,61 @@ mod checks {
         shared::<Arc<AccountState>>();
         shared::<ParsedResponse>();
         shared::<Merge>();
+    }
+
+    fn friend_top() -> ParsedResponse {
+        let body = br#"{"cache":{"updated":{"otherUserGame":[{"userId":"11","userName":"A","userSvtLeaderHash":[{"supportDeckId":1,"classId":1,"svtId":500}]}]},"serverTime":5}}"#;
+        fga_capture::parse_response("friend/top", body, None).unwrap()
+    }
+
+    #[test]
+    fn a_roster_update_whose_roster_and_held_bytes_pass_the_cap_is_dropped_as_too_large() {
+        let parsed = friend_top();
+        let RosterUpdate::Changed(changed) = update(None, &parsed, 1, true, 0) else {
+            panic!("the friend list did not make a roster");
+        };
+        let held = changed.held_bytes;
+        assert_eq!(held, changed.roster.to_bytes().unwrap().len());
+        assert!(matches!(
+            update(None, &parsed, 1, true, STATE_CAP - held),
+            RosterUpdate::Changed(_)
+        ));
+        assert_eq!(
+            update(None, &parsed, 1, true, STATE_CAP - held + 1),
+            RosterUpdate::Failure(RosterFailure::TooLarge)
+        );
+        assert_eq!(
+            update(Some(&changed.roster), &parsed, 1, true, usize::MAX),
+            RosterUpdate::NoChange
+        );
+    }
+
+    #[test]
+    fn a_friends_file_over_the_cap_or_the_read_limit_is_too_large() {
+        let bytes = br#"{"updatedAt":5,"friends":{"11":{"userId":"11"}}}"#;
+        let ReadRoster::Loaded(roster) = read_friends(bytes) else {
+            panic!("the file did not read");
+        };
+        let held = roster.held_bytes();
+        assert!(matches!(
+            read_friends_with_cap(bytes, held),
+            ReadRoster::Loaded(_)
+        ));
+        assert_eq!(read_friends_with_cap(bytes, held - 1), ReadRoster::TooLarge);
+        let dir = c2::temp_dir("cap-friends");
+        let file = dir.join("friends.json");
+        std::fs::File::create(&file)
+            .unwrap()
+            .set_len(READ_LIMIT + 1)
+            .unwrap();
+        assert_eq!(read_friends_file(&file), ReadRoster::TooLarge);
+        assert_eq!(
+            read_friends_file(&dir.join("missing.json")),
+            ReadRoster::Unreadable
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+        fn shared<T: Send + Sync>() {}
+        shared::<FriendRoster>();
+        shared::<RosterUpdate>();
     }
 }

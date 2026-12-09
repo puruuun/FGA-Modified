@@ -1,0 +1,1 @@
+{"server":"JP","source":"followers","time":43,"friendFields":["eventUserSvtLeaderHash","friendCode","message","userId","userName","userSvtGrandHash","userSvtLeaderHash"],"slotFields":["grandSvt","svtId"],"grandFields":["grandGraphId","script","svtId"],"grandScriptKeys":["equipTarget2SkillChange","privateKey"],"bondEffectValues":{"1":1,"none":2},"grandValues":{"0":2,"1":2}}

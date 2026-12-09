@@ -1,4 +1,7 @@
 use crate::budget::Budget;
+use crate::friend_fields::{self, FriendFields, Source};
+use crate::roster::{self, FriendInput};
+use crate::routing::{self, RoutingFacts, Shape};
 use crate::store::{ABSENT, ARR, LIT, OBJ, STR, Store};
 use crate::stream::{self, Field, NAMES};
 use crate::view::{OTHER_PLAYER_TABLES, Selection};
@@ -21,6 +24,9 @@ pub struct ParsedResponse {
     pub response_text: Option<Text>,
     pub sections: Option<Sections>,
     pub replaces_account: bool,
+    pub facts: RoutingFacts,
+    pub friends: Option<Arc<FriendInput>>,
+    pub friend_fields: Option<Arc<FriendFields>>,
 }
 
 impl ParsedResponse {
@@ -36,7 +42,9 @@ impl ParsedResponse {
                 .saturating_add(pieces(&s.deleted))
                 .saturating_add(s.server_time.as_ref().map_or(0, |t| t.len()))
         });
-        sections.saturating_add(self.response_text.as_ref().map_or(0, |t| t.len()))
+        sections
+            .saturating_add(self.response_text.as_ref().map_or(0, |t| t.len()))
+            .saturating_add(self.friends.as_ref().map_or(0, |f| f.held_bytes()))
     }
 }
 
@@ -135,7 +143,11 @@ pub(crate) struct Built;
 impl Finish for Built {
     type Out = ParsedResponse;
 
-    fn whole(store: &Store<'_>, _selection: &Selection) -> Result<ParsedResponse, Refusal> {
+    fn whole(
+        store: &Store<'_>,
+        _selection: &Selection,
+        path: &str,
+    ) -> Result<ParsedResponse, Refusal> {
         let tape = store.tape.as_slice();
         if tape.first() != Some(&OBJ) {
             return Err(Refusal::NotAnObject);
@@ -144,10 +156,20 @@ impl Finish for Built {
             budget: store.budget(),
             total: 0,
         };
+        let cache = stream::of(tape, lookup(tape, 0, b"cache"), OBJ);
+        let followers = path == routing::FOLLOWER_LIST_PATH || path == routing::BATTLE_RESULT_PATH;
         Ok(ParsedResponse {
             response_text: None,
             sections: builder.sections(tape)?,
             replaces_account: false,
+            facts: routing::facts(tape, path, Shape::Tables),
+            friends: followers
+                .then(|| Arc::new(FriendInput::Followers(roster::followers(tape, cache)))),
+            friend_fields: if followers {
+                friend_fields::extract(tape, cache, Source::Followers).map(Arc::new)
+            } else {
+                None
+            },
         })
     }
 
@@ -177,6 +199,9 @@ impl Finish for Built {
             response_text,
             sections: builder.sections(tape)?,
             replaces_account: replaces,
+            facts: routing::facts(tape, routing::LOGIN_PATH, Shape::Login),
+            friends: None,
+            friend_fields: None,
         })
     }
 
@@ -192,6 +217,9 @@ impl Finish for Built {
                 response_text: None,
                 sections: None,
                 replaces_account: false,
+                facts: RoutingFacts::default(),
+                friends: Some(Arc::new(FriendInput::Top(roster::friend_top(tape, None)))),
+                friend_fields: None,
             });
         };
         let mut out = Sections::default();
@@ -224,6 +252,13 @@ impl Finish for Built {
             response_text: None,
             sections: Some(out),
             replaces_account: false,
+            facts: routing::facts(tape, routing::FRIEND_TOP_PATH, Shape::FriendTop),
+            friends: Some(Arc::new(FriendInput::Top(roster::friend_top(
+                tape,
+                Some(cache),
+            )))),
+            friend_fields: friend_fields::extract(tape, Some(cache), Source::FriendTop)
+                .map(Arc::new),
         })
     }
 }

@@ -1,0 +1,1 @@
+{"parse":"ok","facts":{"userId":{"kind":"one","id":"7001"},"friendOwner":"7001","hasFollowerInfo":false,"replacesAccount":false},"previous":"none","update":{"result":"changed","friendCount":1,"updatedAt":5000},"diagnostic":true}

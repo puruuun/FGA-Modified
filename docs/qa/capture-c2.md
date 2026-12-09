@@ -358,3 +358,129 @@ Kotlin에서 이상해 보인 것(바꾸지 않음)
 | `tests/c2/steps`의 `.jsonl` 한 바이트 | `c2_steps`, Kotlin `committedStepsMatchWhatTheExporterProducesNow` |
 | `tests/c2/old-files`의 `after` 파일 한 바이트 | `c2_old_files` |
 | `tests/c2/calc/ap-recovery.json` 한 바이트 | `c2_calc` |
+
+# 캡처 C2-2: 친구 명단 (Rust, 설계 0027)
+
+- 설계: [0027](../design/0027-capture-rust.md) C2.2 경계 D, C2.8, C2.10 "C2-2", 추적 이슈 #952.
+- `native/fga-capture`에 라우팅 사실, `FriendRoster.update`와 같은 명단 갱신, `friends.json` 쓰기와 읽기, 친구 필드 진단을 넣었습니다. JNI는 아직 없습니다(C2-5).
+- 경계 D: 어느 계정에 넣을지(`friendTarget`, `applyFriends`의 문, 색인과 `friendCount`)는 Kotlin이 계속 정합니다. Rust는 사실, 명단, 파일 바이트, 진단 바이트를 계산합니다. 시간은 호출하는 쪽이 주고 Rust는 시계를 읽지 않습니다.
+- 운영 Kotlin은 바꾸지 않았습니다. Kotlin 쪽 변경은 테스트 전용입니다(corpus 생성기, 하니스의 명단 기록 고리, 단계 내보내기 형식 2, PC 속도 테스트, `app/build.gradle.kts`의 corpus 입력).
+- 로컬 녹화(`build/captures/`)와 녹화 열(`build/c2-steps/`)은 커밋하지 않았습니다. 이 절에는 개수만 적습니다.
+
+## 1. 모듈 배치
+
+| 파일 | 하는 일 |
+|---|---|
+| `src/routing.rs` | `RoutingFacts { user_id, friend_owner, has_follower_info }`. `user_id`는 `OwnUserId::None \| One(id) \| Conflict`. 경로마다 Kotlin이 보는 `parsed.view`와 같은 범위에서 셉니다(아래). |
+| `src/roster.rs` | 명단 모델(`FriendRoster`, `RosterEntry`, `Friend`, `FriendSlot`, `FriendGrandSlot`, `FriendCe`, `BondEffect`), 해석 때 뽑는 입력(`FriendInput::Top \| Followers`), `update`, `friends.json` 쓰기(기본값 빠뜨림)와 읽기(엄격한 형 해석). |
+| `src/friend_fields.rs` | 친구 필드 진단(`diagnostics/friend-fields.json`)을 해석 때 뽑아 두고, 호출하는 쪽이 준 서버와 시각으로 `recordFriendFields`와 같은 바이트를 만듭니다. |
+| `src/element.rs` | 테이프 읽기 도구: 필드 찾기(ABSENT 건너뜀), `contentOrNull`, `longOrNull`, Kotlin 공백, UTF-16 순서. |
+| `src/response.rs` | `ParsedResponse`에 `facts`, `friends`, `friend_fields`를 더했습니다. 들고 있는 바이트(`held_bytes`)에 명단 입력의 추정치가 들어갑니다. |
+
+Kotlin이 보는 범위(`parsed.view`)와 사실
+
+- 일반 경로: 자기 표만 든 view. `friendOwner`와 `hasFollowerInfo`는 셈하지 않습니다(Kotlin view에 `tblFriend`, `userFollower`가 없으므로 늘 없음, 거짓).
+- `follower/list`: 본문 전체. `battle/result`: `cache.updated.userFollower`가 들어감.
+- `friend/top`(`FriendTopStream`): `tblFriend`, `otherUserGame`, 자기 표는 `{"userId": 문자열}`로 줄어든 행(공백 아닌 것, 중복 없음), 원시값이면 `serverTime`.
+- 로그인: `cache.replaced.userGame`만.
+
+## 2. C2-5가 부를 API
+
+| Rust | 대신하는 Kotlin |
+|---|---|
+| `parse_response(path, payload, enc)?.facts.user_id` | `AccountRouting.bodyUserId(target, parsed.view)`(`Conflict`는 `AccountRouting.CONFLICT`) |
+| `.facts.friend_owner` | `AccountRouting.friendOwner(parsed.view)` |
+| `.facts.has_follower_info` | `FriendRoster.hasFollowerInfo(parsed.view)` |
+| `.replaces_account`(기존) | `parsed.replacesAccount` |
+| `roster::update(previous, &parsed, now, allow_new, held_elsewhere)` | `FriendRoster.update(previous, path, body, now, allowNew)`와 `next == null \|\| next == previous` 판단(`CaptureAccounts.kt:293-294`). 결과는 `NoChange`, `Changed(Changed { roster, friend_count, updated_at, held_bytes })`, `Failure(TooLarge \| OutOfMemory)`. `held_bytes + held_elsewhere`가 64 MB를 넘으면 `TooLarge`이고, 들고 있는 명단도 같은 상한에 들어갑니다. |
+| `roster::write_friends_file(target, &roster)` | `writeRoster`(`CaptureAccounts.kt:178-181`). `.tmp`에 쓰고 `rename` 한 번, fsync 없음. |
+| `roster::read_friends_file(path)`, `read_friends(bytes)` | `roster(id)`(`CaptureAccounts.kt:172-176`, `FriendRoster.fromStream`). `Loaded(roster)`, `Unreadable`, `TooLarge`. |
+| `friend_fields::diagnostic_bytes(&parsed, server, now)`, `write_diagnostic(capture_root, bytes)` | `recordFriendFields(target, body, now)`(`CaptureAccounts.kt:184`). 쓸 것이 없으면 `None`. |
+
+`applyFriends`의 문(경로, 계정 확인, `friendCount == null`이면 `friend/top`만, `allowNew = ownId != null`)은 Kotlin에 남습니다. `previous`는 Kotlin처럼 `friendCount`가 있을 때만 읽은 명단을 넘깁니다.
+
+## 3. corpus 형식과 수
+
+- 생성기: `app/src/test/java/io/github/fate_grand_automata/capture/CaptureC2FriendCorpusTest.kt`. `FGA_C2_CORPUS_WRITE=1`이면 `native/fga-capture/tests/c2/friends/`를 다시 쓰고, 확인 테스트 `corpusMatchesTheKotlinFriendRoster`가 늘 다시 만들어 커밋된 파일과 견줍니다. `app/build.gradle.kts`가 폴더를 테스트 입력(`fga.captureC2Friends`)으로 잡습니다. `.gitattributes`는 `* -text`.
+- `update/<이름>.*`(109건): `meta.json`(`target`, `now`, `allowNew`, `covers`), `body`, `prev.json`(43건), `golden.json`(`parse`, `facts`, `previous` = `none \| unreadable \| loaded`, `update` = `"noChange"` 또는 `{result, friendCount, updatedAt}`, `diagnostic`), `next.json`(65건), `diag.json`(83건).
+- `read/<이름>.*`(42건): `json`, `golden.json`(`readable`, `friendCount`, `updatedAt`), `written.json`(읽힌 19건, 다시 쓴 바이트).
+- 합계 621개 파일, 1.5 MB.
+
+## 4. 같음 확인
+
+| 대상 | 테스트 | 결과 |
+|---|---|---|
+| 갱신 corpus | `tests/c2_friends.rs` | 109건(거절 4, 바뀜 65, 바뀜 없음 40, 진단 83). 사실, 갱신 결과, 다음 명단 바이트, `held_bytes`와 바이트 길이, 쓰고 다시 읽기, 임시 파일 남지 않음, 진단 바이트와 파일. 다름 0 |
+| 읽기 corpus | `tests/c2_friends.rs` | 42건(읽힘 19). 읽힘 여부, 수, 시각, 다시 쓴 바이트, `held_bytes`. 다름 0 |
+| 병합 corpus의 라우팅 사실 | `tests/c2_friends.rs` | 168건 중 Kotlin이 해석한 164건, 다름 0 |
+| 옛 파일 corpus | `tests/c2_old_files.rs` | 57건 중 38건 실행, 19건 뒤 단계. 계정마다 `friends.json`을 읽은 명단 29개를 golden `roster`와 견줌, 요약 없는 폴더는 `friendCount`, `friendUpdatedAt`도. 다름 0 |
+| 합성 단계 열 | `tests/c2_steps.rs` | 15열, 93줄, 병합 92단계(바뀜 81, 초기화 1), 명단 줄 11(`battle/result` 9, `follower/list` 1, `friend/top` 1, 명단 바뀜 3, 진단 4). 다름 0 |
+| 녹화 단계 열(로컬, 커밋 안 함) | `tests/c2_steps.rs`, `FGA_C2_STEPS_DIR` | 7열, 99줄, 병합 96단계(바뀜 91), 명단 줄 23(`battle/result` 8, `follower/list` 12, `friend/top` 3, 명단 바뀜 5, 진단 23). 다름 0 |
+
+옛 파일 corpus에서 이번에 실행하게 된 것: `folder-with-summary-and-friends-before-grand-fields`, `folder-with-summary-and-friends-with-grand-fields`. `LATER_STEPS`에는 C2-4(게임 밖 기간)의 19건이 남았습니다. `ran + later == 57`은 그대로 고정합니다.
+
+## 5. 단계 열 내보내기(형식 2)
+
+- `CaptureReplayHarness`에 `onRoster` 기록 고리를 더했습니다(테스트 전용). `friend/top`, `follower/list`, `battle/result` 응답마다 view, `replacesAccount`, `friendTarget` 결과, 갱신 전 `friendCount`와 `friends.json` 바이트, `applyFriends`가 바꿨는지, 갱신 뒤 바이트와 `friendCount`, `friendUpdatedAt`, 이 응답이 쓴 진단 바이트를 받습니다. 진단은 `recordFriendFields` 전에 파일을 치우고, 쓰지 않았으면 되돌려 놓습니다.
+- 줄 형식: 첫 줄 `{"format":2,…}`. 응답 줄에 병합 필드(병합이 있을 때)와 `roster`가 붙습니다. `roster`: `facts`, `target`, `friendCountBefore`, `previous`(`null`, `"chain"`, `{"reset": 텍스트}`), `changed`, `friends`, `friendCount`, `friendUpdatedAt`, `diagnostic`(`{sha256, len, utf8}` 또는 `null`).
+- Rust는 계정마다 명단 사슬을 이어 갑니다. Kotlin의 문을 그대로 따라 `friend/top`이거나(`friendCountBefore`가 있고 `has_follower_info`)일 때만 갱신하고, `allow_new`는 `user_id`가 `One`일 때입니다.
+- 고정한 수: 15열, 93줄, 병합 92단계, 명단 줄 11.
+
+## 6. 상한
+
+`tests/c2_cap.rs`에 더한 것
+
+- 갱신: 명단 바이트와 `held_elsewhere`의 합이 상한과 같으면 통과, 한 바이트 넘으면 `Failure(TooLarge)`. 바뀌지 않는 응답은 상한과 관계없이 `NoChange`.
+- 읽기: 들고 있는 바이트가 상한을 넘으면 `TooLarge`. `READ_LIMIT`을 넘는 파일은 열지 않고 `TooLarge`, 없는 파일은 `Unreadable`.
+- `FriendRoster`, `RosterUpdate`가 `Send + Sync`.
+
+## 7. 알고 있는 차이
+
+- 64 MB 상한(갱신과 읽기)과 `READ_LIMIT`을 넘는 파일의 `TooLarge`는 설계가 받아들인 차이입니다(Kotlin에는 상한이 없음).
+- `friends.json`에서 같은 키가 세 번 이상 나오고 가운데 것이 잘못된 값이면 Kotlin과 다르게 판단할 수 있습니다(테이프는 첫 위치에 마지막 값만 남김, C2-1과 같음).
+
+Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
+
+- `scripts/src/main/java/io/github/fate_grand_automata/scripts/capture/FriendRoster.kt:79`: 짝 없는 surrogate가 든 이름은 `?`로 쓰입니다(특이 동작 22). 그래서 파일에서 다시 읽은 명단은 쓰기 전 명단과 이름이 다릅니다. corpus `top-name-with-a-lone-surrogate`(Rust 테스트는 다시 읽은 명단을 다시 쓴 바이트로 견줍니다).
+- `app/src/main/java/io/github/fate_grand_automata/capture/CaptureAccounts.kt:294`: 명단 비교가 순서를 보지 않아, 같은 친구들이 다른 순서로 오면 "바뀜 없음"이고 파일은 옛 순서를 지킵니다.
+- `FriendRoster.kt:116`: `otherUserGame`이 비었으면 친구 0명 명단이 되어 기존 명단을 지우고, 행이 있는데 `userId`가 하나도 없으면 바뀜 없음입니다.
+- `FriendRoster.kt:173`: 지원 목록 병합은 `updatedAt`을 그대로 두어, 병합으로 바뀌어도 `friendUpdatedAt`이 앞으로 가지 않습니다.
+- `FriendRoster.kt:124`, `:149`, `:187-198`: `Long`을 `toInt()`로 자릅니다(범위 밖 값은 감김).
+- `CaptureAccounts.kt:232-233`: 진단의 숫자 키를 글자 순서로 정렬합니다(특이 동작 20, `"10"`이 `"2"` 앞).
+
+## 8. 가드 확인
+
+보호하는 줄을 바꿔 보고, 테스트가 실패하는 것을 확인한 뒤 되돌렸습니다.
+
+| 바꾼 줄 | 실패한 테스트 |
+|---|---|
+| `routing.rs` 로그인이 `replaced.userGame`만 보는 범위를 모든 표로 | `c2_friends` |
+| `routing.rs` `friendOwner`를 `friend/top`, `follower/list` 밖에서도 셈 | `c2_friends` |
+| `routing.rs` `friend/top`의 자기 id를 `entries` 대신 `live`로 훑음 | `c2_friends` |
+| `response.rs` 로그인을 `Shape::Tables`로 | `c2_friends` |
+| `routing.rs` `followerInfo`의 `type == 1`을 아무 숫자로 | `c2_friends` |
+| `roster.rs` 같은 친구 행의 마지막 값을 첫 위치에 두는 줄 삭제 | `c2_friends` |
+| `roster.rs` 칸 중복 제거를 덱만으로(`classId` 무시) | `c2_friends`(이를 위해 같은 덱 다른 클래스 경우 `top-slots-with-the-same-deck-and-another-class-are-kept`를 더함) |
+| `roster.rs` 명단 비교가 순서를 봄 | `c2_friends` |
+| `roster.rs` 친구 요청 상태 `1 \| 2`를 `1`만 | `c2_friends` |
+| `roster.rs` `allow_new` 검사 끔 | `c2_friends` |
+| `roster.rs` 기본값 `appends`를 늘 씀 | `c2_friends` |
+| `roster.rs` 읽기에서 모르는 키를 받음 | `c2_friends` |
+| `roster.rs` 읽기의 `true` 대소문자 무시를 끔 | `c2_friends` |
+| `roster.rs` 읽기에서 `grandSlots`를 버림 | `c2_old_files` |
+| `roster.rs` 갱신 상한 검사 끔 | `c2_cap` |
+| `roster.rs` 읽기 상한 검사 끔 | `c2_cap` |
+| `friend_fields.rs` 진단 키를 숫자 순서로 정렬 | `c2_friends` |
+| `friend_fields.rs` `grandValues`의 `"0"`, `"1"` 시작값 삭제 | `c2_steps` |
+| `tests/c2/friends`의 `.next.json` 한 바이트 | `c2_friends`, Kotlin `corpusMatchesTheKotlinFriendRoster` |
+| `tests/c2/steps`의 `roster.changed` 한 값 | `c2_steps`, Kotlin `committedStepsMatchWhatTheExporterProducesNow` |
+| `tests/c2/steps`의 `roster.facts` 한 값 | `c2_steps` |
+| `tests/c2/old-files`의 `golden.json` 명단 키 한 바이트 | `c2_old_files` |
+
+- 처음 고른 단계 열 바이트(`friendCountBefore` `null`→`0`, 첫 `friend/top` 줄)는 그 줄에서 갱신이 늘 불리고 이전 명단이 없어 결과가 같으므로 테스트가 실패하지 않았습니다. 결과를 바꾸는 값(`changed`, `facts`)으로 다시 확인했습니다.
+
+다시 만드는 명령
+
+- corpus: `FGA_C2_CORPUS_WRITE=1`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2FriendCorpusTest.writeCorpus'`.
+- 단계 열: C2-1과 같습니다(`FGA_C2_STEPS_WRITE=1`, 녹화는 `FGA_CAPTURE_SAMPLES`, `FGA_C2_STEPS_OUT`, `FGA_C2_STEPS_DIR`).
+- PC 속도: `FGA_C2_SPEED_OUT=build/c2-friend-speed`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2FriendSpeedTest' --rerun`, 그다음 `FGA_C2_SPEED_DIR=build/c2-friend-speed`로 `cargo test -p fga-capture --release --test c2_speed rust_friend_times -- --ignored --nocapture`. 결과는 [capture-c2-speed.md](capture-c2-speed.md) "PC (C2-2)".

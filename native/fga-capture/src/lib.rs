@@ -4,6 +4,8 @@
 mod budget;
 mod canon;
 mod decode;
+mod element;
+pub mod friend_fields;
 mod guard;
 mod inflate;
 mod json;
@@ -13,6 +15,8 @@ mod lexer;
 pub mod merge;
 mod plan;
 pub mod response;
+pub mod roster;
+pub mod routing;
 pub mod state;
 mod store;
 mod stream;
@@ -153,7 +157,11 @@ pub fn parse_response_with(
 
 pub(crate) trait Finish {
     type Out;
-    fn whole(store: &store::Store<'_>, selection: &view::Selection) -> Result<Self::Out, Refusal>;
+    fn whole(
+        store: &store::Store<'_>,
+        selection: &view::Selection,
+        path: &str,
+    ) -> Result<Self::Out, Refusal>;
     fn login(store: &store::Store<'_>) -> Result<Self::Out, Refusal>;
     fn friend(store: &store::Store<'_>) -> Result<Self::Out, Refusal>;
 }
@@ -163,7 +171,11 @@ struct Golden;
 impl Finish for Golden {
     type Out = Vec<u8>;
 
-    fn whole(store: &store::Store<'_>, selection: &view::Selection) -> Result<Vec<u8>, Refusal> {
+    fn whole(
+        store: &store::Store<'_>,
+        selection: &view::Selection,
+        _path: &str,
+    ) -> Result<Vec<u8>, Refusal> {
         write::output(store, selection)
     }
 
@@ -208,7 +220,9 @@ fn run<F: Finish>(
     let mut raw = [false; MAX_STEPS];
     loop {
         let budget = budget::Budget::new(options.held_limit);
-        let result = attempt::<F>(&plan, &raw, payload, &selection, options, &budget, stats);
+        let result = attempt::<F>(
+            path, &plan, &raw, payload, &selection, options, &budget, stats,
+        );
         stats.held_peak = stats.held_peak.max(budget.peak());
         match result {
             Ok(out) => return Ok(out),
@@ -227,7 +241,9 @@ fn run<F: Finish>(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn attempt<'a, F: Finish>(
+    path: &str,
     plan: &plan::Plan,
     raw: &[bool],
     payload: &'a [u8],
@@ -270,7 +286,7 @@ fn attempt<'a, F: Finish>(
             return Err(Failure::Refused(other.refusal()));
         }
     }
-    F::whole(&store, selection).map_err(Failure::Refused)
+    F::whole(&store, selection, path).map_err(Failure::Refused)
 }
 
 fn streaming<F: Finish>(

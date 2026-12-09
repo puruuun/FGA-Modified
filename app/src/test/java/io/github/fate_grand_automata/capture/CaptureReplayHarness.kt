@@ -42,12 +42,27 @@ internal class MergeTrace(
     val responseId: String?,
 )
 
+internal class RosterTrace(
+    val step: Respond,
+    val view: JsonObject,
+    val replacesAccount: Boolean,
+    val rosterId: String?,
+    val friendCountBefore: Int?,
+    val friendsBefore: ByteArray?,
+    val changed: Boolean,
+    val friendsAfter: ByteArray?,
+    val friendCount: Int?,
+    val friendUpdatedAt: Long?,
+    val diagnostic: ByteArray?,
+)
+
 // docs/qa/capture-c2.md
 internal class CaptureReplayHarness(
     private val root: File,
     private val nextPeriodId: () -> String,
     private val parser: ICaptureParser = KotlinCaptureParser(),
     private val onMerge: ((MergeTrace) -> Unit)? = null,
+    private val onRoster: ((RosterTrace) -> Unit)? = null,
 ) {
     private val captureDir = File(root, "capture")
     private val filesDir = File(root, "files")
@@ -307,10 +322,28 @@ internal class CaptureReplayHarness(
             val previousCurrent = stored.currentId
             val previousServers = stored.currentServers
             val now = time
+            val tracing = onRoster != null && CaptureNames.path(target) in ROSTER_PATHS
+            val diagnosticFile = File(captureDir, "diagnostics/friend-fields.json")
+            val diagnosticBefore = if (tracing) diagnosticFile.takeIf { it.isFile }?.readBytes()?.also { diagnosticFile.delete() } else null
             stored.recordFriendFields(target, body, now)
+            val diagnostic = if (tracing) diagnosticFile.takeIf { it.isFile }?.readBytes() else null
+            if (tracing && diagnostic == null && diagnosticBefore != null) diagnosticFile.writeBytes(diagnosticBefore)
             stored.recordSupportListShape(target, body, now)
             val rosterId = stored.friendTarget(target, body)
+            fun friendsFile() = rosterId?.let { File(captureDir, "accounts/$it/friends.json") }?.takeIf { it.isFile }?.readBytes()
+            fun rosterEntry() = rosterId?.let { id -> stored.accounts(now).firstOrNull { it.id == id } }
+            val countBefore = if (tracing) rosterEntry()?.friendCount else null
+            val friendsBefore = if (tracing) friendsFile() else null
             val rosterChanged = rosterId != null && stored.applyFriends(rosterId, target, body, now)
+            if (tracing) {
+                val after = rosterEntry()
+                onRoster!!.invoke(
+                    RosterTrace(
+                        step, body, parsed.replacesAccount, rosterId, countBefore, friendsBefore, rosterChanged, friendsFile(),
+                        after?.friendCount, after?.friendUpdatedAt, diagnostic,
+                    ),
+                )
+            }
             extra["friendTarget"] = JsonPrimitive(rosterId)
             extra["rosterChanged"] = JsonPrimitive(rosterChanged)
             if (rosterId != null) {
@@ -416,4 +449,8 @@ internal class CaptureReplayHarness(
     }
 
     private fun sha256(content: ByteArray) = MessageDigest.getInstance("SHA-256").digest(content).joinToString("") { "%02x".format(it) }
+
+    private companion object {
+        val ROSTER_PATHS = setOf("friend/top", "follower/list", "battle/result")
+    }
 }

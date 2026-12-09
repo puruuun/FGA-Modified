@@ -1,8 +1,10 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.scripts.capture.AccountRouting
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
+import io.github.fate_grand_automata.scripts.capture.FriendRoster
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -34,15 +36,35 @@ class CaptureC2StepsExportTest {
 
     private fun stateBytes(state: AccountState) = state.toJson().toByteArray(Charsets.UTF_8)
 
+    private fun bytesRecord(bytes: ByteArray?, full: Boolean): JsonElement = if (bytes == null) JsonNull else buildJsonObject {
+        put("sha256", sha256(bytes))
+        put("len", bytes.size)
+        if (full) put("utf8", String(bytes, Charsets.UTF_8))
+    }
+
+    private fun idKind(id: String?): JsonElement = buildJsonObject {
+        when (id) {
+            null -> put("kind", "none")
+            AccountRouting.CONFLICT -> put("kind", "conflict")
+            else -> { put("kind", "one"); put("id", id) }
+        }
+    }
+
     private fun export(name: String, steps: List<FlowStep>, folder: File, full: Boolean, line: (String) -> Unit) {
         var counter = 0
         val chain = mutableMapOf<String, ByteArray?>()
+        val friendsChain = mutableMapOf<String, ByteArray>()
         val lastApply = mutableMapOf<String, Int>()
         val indexOf = java.util.IdentityHashMap<FlowStep, Int>().also { map -> steps.forEachIndexed { i, step -> map[step] = i } }
         var traces = 0
-        line(buildJsonObject { put("format", 1); put("flow", name); put("full", full) }.toString())
+        var pendingStep: Respond? = null
+        var mergePart: Map<String, JsonElement>? = null
+        var rosterPart: JsonElement? = null
+        line(buildJsonObject { put("format", 2); put("flow", name); put("full", full) }.toString())
         val harness = CaptureReplayHarness(folder, nextPeriodId = { "period-${++counter}" }, onMerge = { trace ->
             check(trace.responseId == null || trace.responseId == trace.id) { "$name: the traced account ${trace.id} differs from ${trace.responseId}" }
+            check(pendingStep == null || pendingStep === trace.step)
+            pendingStep = trace.step
             val at = indexOf.getValue(trace.step)
             val since = lastApply[trace.id] ?: -1
             val previousBytes = trace.previous?.let(::stateBytes)
@@ -62,27 +84,59 @@ class CaptureC2StepsExportTest {
             val changed = trace.apply == "changed" && next != null
             val nextBytes = if (changed) stateBytes(next!!) else null
             if (nextBytes != null) chain[trace.id] = nextBytes
+            mergePart = linkedMapOf(
+                "id" to JsonPrimitive(trace.id),
+                "loadPrevious" to JsonPrimitive(trace.loadPrevious),
+                "previous" to previous,
+                "apply" to JsonPrimitive(trace.apply),
+                "newLogin" to JsonPrimitive(trace.newLogin),
+                "state" to bytesRecord(nextBytes, full),
+                "summary" to if (changed) summaryJson.encodeToJsonElement(AccountSummary.serializer(), AccountSummary.from(next!!, trace.step.time)) else JsonNull,
+            )
+        }, onRoster = { trace ->
+            check(pendingStep == null || pendingStep === trace.step)
+            pendingStep = trace.step
+            val target = trace.step.target
+            val id = trace.rosterId
+            val before = trace.friendsBefore
+            rosterPart = buildJsonObject {
+                put("facts", buildJsonObject {
+                    put("userId", idKind(AccountRouting.bodyUserId(target, trace.view)))
+                    put("friendOwner", AccountRouting.friendOwner(trace.view))
+                    put("hasFollowerInfo", FriendRoster.hasFollowerInfo(trace.view))
+                    put("replacesAccount", trace.replacesAccount)
+                })
+                put("target", id)
+                put("friendCountBefore", trace.friendCountBefore)
+                put("previous", when {
+                    id == null || before == null -> JsonNull
+                    friendsChain[id]?.contentEquals(before) == true -> JsonPrimitive("chain")
+                    else -> buildJsonObject { put("reset", String(before, Charsets.UTF_8)) }
+                })
+                put("changed", trace.changed)
+                put("friends", bytesRecord(trace.friendsAfter, full))
+                put("friendCount", trace.friendCount)
+                put("friendUpdatedAt", trace.friendUpdatedAt)
+                put("diagnostic", bytesRecord(trace.diagnostic, full))
+            }
+            if (id != null && trace.friendsAfter != null) friendsChain[id] = trace.friendsAfter
+        })
+        harness.run(steps) {
+            val step = pendingStep ?: return@run
+            pendingStep = null
             line(buildJsonObject {
                 put("n", traces++)
-                put("step", at)
-                put("t", trace.step.time)
-                put("target", trace.step.target)
-                put("encoding", trace.step.encoding)
-                put("payload", Base64.getEncoder().encodeToString(trace.step.payload))
-                put("id", trace.id)
-                put("loadPrevious", trace.loadPrevious)
-                put("previous", previous)
-                put("apply", trace.apply)
-                put("newLogin", trace.newLogin)
-                put("state", if (nextBytes == null) JsonNull else buildJsonObject {
-                    put("sha256", sha256(nextBytes))
-                    put("len", nextBytes.size)
-                    if (full) put("utf8", String(nextBytes, Charsets.UTF_8))
-                })
-                put("summary", if (changed) summaryJson.encodeToJsonElement(AccountSummary.serializer(), AccountSummary.from(next!!, trace.step.time)) else JsonNull)
+                put("step", indexOf.getValue(step))
+                put("t", step.time)
+                put("target", step.target)
+                put("encoding", step.encoding)
+                put("payload", Base64.getEncoder().encodeToString(step.payload))
+                mergePart?.forEach { (key, value) -> put(key, value) }
+                rosterPart?.let { put("roster", it) }
             }.toString())
-        })
-        harness.run(steps) {}
+            mergePart = null
+            rosterPart = null
+        }
     }
 
     private fun synthetic(flow: SyntheticFlow, label: String): String {
@@ -117,16 +171,25 @@ class CaptureC2StepsExportTest {
     @Test fun theSyntheticStepsHoldEveryReachableResultAndAReset() {
         val seen = mutableSetOf<String>()
         var resets = 0
+        var rosterLines = 0
+        var rosterChanges = 0
+        var diagnostics = 0
         for (build in SyntheticFlows.all) {
             val flow = build()
             synthetic(flow, "kinds-${flow.name}").lines().drop(1).filter { it.isNotBlank() }.forEach {
                 val record = Json.parseToJsonElement(it).jsonObject
-                seen += (record.getValue("apply") as JsonPrimitive).content
+                (record["apply"] as? JsonPrimitive)?.let { apply -> seen += apply.content }
                 if (record["previous"] is JsonObject) resets += 1
+                (record["roster"] as? JsonObject)?.let { roster ->
+                    rosterLines += 1
+                    if ((roster["changed"] as JsonPrimitive).content == "true") rosterChanges += 1
+                    if (roster["diagnostic"] is JsonObject) diagnostics += 1
+                }
             }
         }
         assertEquals(setOf("noState", "unchanged", "changed"), seen)
         assertTrue(resets > 0)
+        assertTrue(rosterLines > 0 && rosterChanges > 0 && diagnostics > 0)
     }
 
     @Test fun recordedStepsOutsideTheRepository() {
