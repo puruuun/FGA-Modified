@@ -163,7 +163,7 @@ impl LoginBreakdown {
 }
 
 fn canonical(bytes: &[u8]) -> Option<Cow<'_, [u8]>> {
-    if canon::canonical(bytes) {
+    if canon::canonical(bytes, &Budget::new(crate::MAX_OUTPUT)) {
         return Some(Cow::Borrowed(bytes));
     }
     let budget = Budget::new(crate::MAX_OUTPUT);

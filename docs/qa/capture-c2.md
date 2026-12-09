@@ -720,6 +720,306 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 - 단계 열: C2-1과 같습니다(`FGA_C2_STEPS_WRITE=1`, 녹화는 `FGA_CAPTURE_SAMPLES`, `FGA_C2_STEPS_OUT`, `FGA_C2_STEPS_DIR`).
 - PC 속도: `FGA_C2_SPEED_OUT=<폴더>`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2BattleSpeedTest' --rerun`, 그다음 `FGA_C2_SPEED_DIR=<폴더>`로 `cargo test -p fga-capture --release --test c2_speed rust_battle_times -- --ignored --nocapture`. 결과는 [capture-c2-speed.md](capture-c2-speed.md) "PC (C2-3)".
 
+# 캡처 C2 읽기 계량: `friends.json`과 `account-state.json` (2026-12-09, #952)
+
+- 설계: [0027](../design/0027-capture-rust.md) C-8, C2.4, C2.8, 추적 이슈 #952, PR #971. #968의 검증자와 설계자가 찾은 것으로, 두 읽기를 처음 부르는 C2-5 전에 넣었습니다.
+- 전에는 두 읽기 모두 테이프 해석을 `Budget::new(usize::MAX)`로 하고, 명단과 상태를 한도 없이 다 만든 뒤에 상한(C2.8)을 봤습니다. 정규 텍스트 빠른 길도 표 텍스트 합만 상한과 견줬고, 표 이름, 로그인 응답, 서버 시각, `Arc` 상자, 표 목록, 빠른 길 검사(키 목록, 정렬 사본, 키를 복사한 템플릿)는 세지 않았습니다.
+  - 예: 표 140만 개(`"t0":[]`부터)의 18,488,958 바이트 상태 파일은 표 텍스트가 2,800,000 바이트라 상한 안이지만, 만들면 158,443,366 바이트입니다.
+  - 빈 친구 60만 명의 13,688,917 바이트 `friends.json`은 만들면 203,569,264 바이트입니다(1차 수정 뒤의 값으로, 항목마다 센 값 세 개, 24 바이트를 더 들고 있음).
+- 1차 수정(같은 날, PR #971 검증 F1~F8): 설계자 결정 "앱이 쓰는 것은 모두 다시 읽혀야 한다". 명단 갱신과 상태 병합이 결과를 읽기 한도로 셉니다(5절).
+- 운영 Kotlin과 C2 corpus, golden은 바꾸지 않았습니다.
+
+## 1. 세는 것과 한도
+
+| 단계 | 무엇 | 계량 | 한도 |
+|---|---|---|---|
+| 파일 바이트 | 파일을 메모리로 읽기 | 메타데이터 길이를 읽기 전에 견줌(전과 같음) | `READ_LIMIT` 128 MiB |
+| 빠른 길 검사(`account-state.json`) | 열린 객체의 키 목록, 중복 검사용 정렬 사본, 깊이별 템플릿(이제 키를 복사하지 않고 원문 조각을 가리킴), 열린 값 스택 | `Budget`(살아 있는 바이트) | `READ_MEMORY` |
+| 해석(정확한 길, `friends.json`) | 테이프, 읽기 버퍼, 키 색인, 프레임 | `Budget` | `READ_MEMORY` |
+| 결과 | 상태: 표 이름, 표 텍스트, 로그인 응답, 서버 시각의 복사와 `Arc` 상자, 표 목록, 정확한 길의 시각 숫자 텍스트. 명단: 문자열, 목록(`skills`, `appends`, 덱 id, 칸, 그랜드 칸, 친구), 기본 `appends`, 따옴표 숫자의 임시 사본, 친구 `Arc`, 친구 색인 해시 표와 키 | `Meter`(세는 값은 늘기만 함) | `READ_MEMORY` |
+
+- `READ_MEMORY` = 2 × `STATE_CAP` = 128 MiB(`state.rs`). `ReadOptions.memory`로 바꿀 수 있고(테스트용), 명단 읽기는 늘 기본값입니다.
+- 상한 판단(C2.8)은 그대로입니다. 명단은 파일 바이트, 상태는 표 텍스트 합이 64 MB를 넘으면 `TooLarge`.
+- 2배로 둔 이유
+  - 상한(64 MiB) 그대로면 상한에 닿은 상태(표 텍스트 = 상한, `c2_cap`이 "읽힘"으로 고정)를 거절합니다. 이름, 상자, 로그인 응답만큼 상한보다 크기 때문입니다. 정확한 길에서 그 파일은 테이프 약 80 MiB(늘리는 단계 1.25배 포함)와 결과 64 MiB를 씁니다.
+  - `READ_LIMIT`과 같은 2배입니다.
+  - PC 속도 측정 파일에서 잰 크기입니다. 이 파일은 실제 녹화가 아니라 Kotlin 속도 테스트가 만든 합성 파일입니다(`CaptureC2PcSpeedTest`의 로그인 26,500행, `CaptureC2FriendSpeedTest`의 친구 6,000명 × 8칸).
+    - `account-state.json` 4,958,349 바이트 → 테이프 7,461,523, 결과 4,958,624(빠른 길)와 4,958,644(정확한 길), 빠른 길 검사 1,056.
+    - `friends.json` 9,006,036 바이트 → 테이프 11,683,623, 결과 14,369,740(파일의 1.6배). 1차 수정 뒤 결과는 항목마다 24 바이트가 늘었습니다.
+    - 앱이 쓸 수 있는 모양별 한도는 5절에 있습니다.
+- 최악의 메모리: 정확한 길은 입력 128 + 해석 128 + 결과 128 MiB입니다. 빠른 길은 검사 메모리를 결과를 만들기 전에 버리므로 입력 + 둘 중 큰 쪽입니다.
+- 빠른 길 검사가 한도에 걸리면 빠른 길을 타지 않고 정확한 길로 읽습니다(`state.rs` `fast_path_within`).
+  - 이 PR부터는 정규 파일도 검사가 128 MiB를 넘으면 정확한 길을 탑니다. 전에는 그런 파일도 빠른 길로 읽혔습니다.
+  - 그래서 두 길은 정규 파일에서도 다를 수 있습니다. 전에는 읽히던 큰 정규 파일이 이제 정확한 길의 해석 한도에서 `TooLarge`일 수 있습니다.
+  - 앱이 쓴 파일은 해당 없습니다. 병합이 두 길 모두에서 다시 읽히는 상태만 받습니다(5절).
+- `Arc` 상자는 안정 Rust에 실패 가능한 할당이 없어 세기만 합니다(C2-2와 같음).
+
+## 2. 한도를 넘거나 할당이 실패하면
+
+- 한도를 넘으면 `TooLarge`입니다. 결과를 열지 않고 아무것도 지우지 않습니다.
+- 할당 실패(`Meter`의 `OutOfMemory`, `Budget` 거절, 파일 버퍼의 `try_reserve_exact`, `read_to_end`의 `OutOfMemory` 종류)도 `TooLarge`입니다.
+- 전(`a4406c42e`)에는 아래가 모두 `Unreadable`이었습니다.
+
+| 실패 | 전 | 뒤 |
+|---|---|---|
+| 파일 버퍼 예약 실패 | `Unreadable` | `TooLarge` |
+| 빠른 길 복사 실패 | `Unreadable` | `TooLarge` |
+| 정확한 길 해석의 할당 실패(`Fail::OutOfMemory`) | `Unreadable` | `TooLarge` |
+| `emit`의 할당 실패 | `Unreadable` | `TooLarge` |
+| `emit`의 64 MiB(`MAX_OUTPUT`) 초과 | `Unreadable` | `Unreadable`(그대로) |
+| `read_to_end`의 `OutOfMemory` | `Unreadable` | `TooLarge` |
+| `read_to_end`의 다른 오류 | `Unreadable` | `Unreadable`(그대로) |
+
+- 이유
+  - `Unreadable`은 "파일 내용이 깨짐"입니다. C2.9는 깨진 상태 파일을 없는 것으로 봅니다.
+  - Kotlin은 읽지 못한 명단을 없는 것으로 다룹니다(7절에 자세히).
+  - 할당 실패는 파일에 대해 아무것도 말하지 않으므로 멀쩡한 파일일 수 있습니다. C2.8의 `TooLarge`는 "열지 않고, 남기고, 지우지 않음"이라 이 경우에 맞습니다.
+  - 지금 Rust 호출자(`legacy::folder_decision`)에서는 둘의 결과가 같습니다. 계정이 이번 시작의 목록에서 빠지고 파일은 남으며 `DropReason`만 다릅니다. corpus 결과는 바뀌지 않습니다.
+- 그대로 둔 것: 정확한 길에서 값 하나가 64 MiB(`MAX_OUTPUT`)를 넘으면 전처럼 `Unreadable`입니다(전의 `emit`과 같은 규칙).
+  - 빠른 길은 같은 값이 표 텍스트면 상한에서 `TooLarge`이고, 로그인 응답이면 읽힙니다.
+  - 그래서 두 길이 다를 수 있는 파일은 두 가지입니다: 64 MiB를 넘는 값이 하나 있는 파일, 그리고 1절의 검사 한도를 넘는 정규 파일.
+  - 앱이 쓴 파일은 둘 다 해당 없습니다. 병합이 값 하나 64 MiB 이하와 두 길의 한도를 확인합니다(5절). 결과를 바꾸지 않으려고 두었습니다.
+
+## 3. 같음 확인
+
+전은 `origin/rust` `a4406c42e`를 내보내 같은 테스트로 셌습니다. 1차 수정 뒤에도 다시 돌려 같았습니다.
+
+| 대상 | 전 | 뒤 |
+|---|---|---|
+| `c2_read_paths` 커밋된 상태 파일 | 555개(빠른 길 549), 다름 0 | 같음 |
+| `c2_read_paths` 한 바이트 변형 20,000회 | 빠른 길 9,001, 읽힘 8,405, 다름 0 | 같음 |
+| `c2_old_files` | 46건 중 27건 실행, 뒤 단계 19, 명단 24, 다름 0 | 같음 |
+| `c2_friends` 읽기 | 64건(읽힘 24), 다름 0 | 같음 |
+| `c2_friends` 갱신 | 110건(거절 4, 바뀜 66, 그대로 40, 진단 84), 다름 0 | 같음 |
+| `c2_friends` 병합 사실 | 168건 중 164건 견줌, 다름 0 | 같음 |
+| `c2_merge` | 168건(적용 151, 새 상태 118, 없음 5, 그대로 28), 다름 0 | 같음 |
+| `c2_steps`, `c2_cap` | 2건, 13건 통과 | 같음 |
+
+- C2-1 3절의 364개(빠른 길 357)는 C2-1 때의 수입니다. 그 뒤 수가 이렇게 바뀌었습니다: C2-2의 명단 갱신 corpus가 108개를 더했고, C2-3이 105개를 더했고, 루트 파일 제거(#970)가 22개를 뺐습니다(364 + 108 + 105 − 22 = 555).
+
+## 4. 테스트(단위, `native/fga-capture/src/`)
+
+처음 PR
+
+- `state::an_amplifying_state_file_is_refused_before_its_limit_on_the_exact_path`, `..._on_the_fast_path`: 위 표 140만 개 파일(`READ_LIMIT` 안, 표 텍스트는 상한 안).
+  - 한도 없는 계량기는 `READ_MEMORY`를 넘게 세고(158,443,366), 만든 상태의 힙보다 적지 않습니다.
+  - 기본 한도의 계량기는 `Over`로 멈추고, 센 값이 한도 이하입니다. `read_state`는 `TooLarge`.
+  - 정확한 길의 해석(테이프 37,827,664)과 빠른 길 검사(55,954,608)는 한도 안입니다.
+- `roster::an_amplifying_friends_file_is_refused_before_its_limit`: 위 친구 60만 명 파일. 같은 방식으로 203,569,264를 세고, 한도에서 멈추며, `read_friends`는 `TooLarge`.
+- 센 값이 만든 값의 힙보다 적지 않음: `state::the_read_state_is_metered_while_it_is_built_on_both_paths`, `roster::the_read_roster_is_metered_while_it_is_built`(친구 하나를 `d_friend`로, 그리고 중복 없는 파일), `roster::a_quoted_number_is_metered_while_it_is_read`.
+- 해석에 필요한 바이트보다 1 작은 한도에서 `TooLarge`이고 정점은 한도 아래: `state::a_decode_over_its_budget_is_too_large_and_stops_before_its_budget`, `roster::a_friends_decode_over_its_budget_is_too_large`.
+- `state::a_fast_path_check_over_its_budget_falls_back_to_the_exact_path`, `canon::the_canonical_check_counts_the_keys_it_holds_and_stops_at_its_budget`.
+- `state::a_failed_allocation_in_a_read_is_too_large_and_not_unreadable`, `roster::a_failed_allocation_in_a_friends_read_is_too_large_and_not_unreadable`: `Over::OutOfMemory`, 파일 버퍼 예약 실패, `read_to_end`의 `OutOfMemory`가 `TooLarge`이고, 다른 읽기 오류는 `Unreadable`.
+- `state::a_state_file_over_the_read_limit_is_refused_before_it_is_read`, `roster::a_friends_file_over_the_read_limit_is_refused_before_it_is_read`.
+  - 두 파일 읽기가 쓰는 `read_state_from`, `read_friends_from`에 읽으면 세는 원본을 주고, 길이를 한도 + 1로 줍니다. 결과는 `TooLarge`이고 한 바이트도 읽지 않습니다.
+  - 전에는 파일 읽기의 이 검사를 지워도 `read_state_with`가 같은 검사로 `TooLarge`를 내서 실패하는 테스트가 없었습니다(메모리만 달랐음).
+- `meter::a_vec_reservation_...`, `a_map_reservation_...`, `a_set_reservation_that_the_allocator_refuses_is_out_of_memory`: `Meter::reserve`, `map_room`, `set_insert`의 할당 실패는 `OutOfMemory`(한도는 `TooLarge`).
+  - 해시 표는 실제로 실패시킬 수 없어, 예약 함수를 받는 `map_room_by`, `set_insert_by`로 시험합니다. 운영 코드는 `try_reserve`를 넘깁니다.
+- `meter::a_byte_copy_is_exact_and_keeps_every_byte`.
+
+1차 수정
+
+- 명단
+  - `the_read_of_a_written_roster_charges_what_its_entries_counted`: 모양 7개(진짜 모양 8칸·1칸, 최소 칸 8칸·1칸, `userId`만, 그랜드 칸, 이상한 문자열)와 친구 수 0~700(해시 표가 커지는 경계 포함).
+    - 셈과 진짜 읽기를 견줍니다. 테이프 길이, 계량, 쓴 바이트는 같고, 해석 필요량은 정점 이상이며 늘리는 단계 한 번 안입니다.
+    - 이상한 문자열(서로게이트, 따옴표, 제어 문자, `0xFE`, 끊긴 UTF-8)은 셈이 진짜 이상입니다.
+  - `every_roster_that_fits_its_read_reads_back_and_one_more_friend_does_not_fit`: 한도 2 MiB와 상한 2 MiB, 1 MiB, 256 KiB에서, 모양마다 받는 가장 큰 명단을 쓰고 다시 읽으면 `Loaded`이고 같습니다. 친구 하나를 더하면 받지 않습니다.
+  - `an_update_that_would_not_read_back_is_too_large`: 최소 칸 1칸 친구 약 15만 명(쓴 바이트는 상한의 절반 아래, 계량은 `READ_MEMORY` 위)의 `friend/top`은 `TooLarge`이고, 절반은 받습니다.
+  - F2: `a_friends_read_counts_the_friend_index_as_it_grows`, `a_friends_read_counts_the_key_it_keeps_for_each_friend`, `a_slot_read_without_appends_counts_its_default_appends`.
+- 상태
+  - `the_read_of_a_written_state_charges_no_more_than_it_counted`: 모양 9개(작은 표, 긴 이름, `{}` 행, `0` 행, 실제 비슷한 행, 키가 많은 행, 깊은 행, 큰 로그인 응답, 유효하지 않은 UTF-8)와 크기 0~2,000.
+    - 정밀 셈과 진짜 읽기를 견줍니다. 파일, 테이프, 정확한 길 계량은 같고(UTF-8이 아닌 모양은 이상), 빠른 길 계량은 정확한 길 이하입니다.
+    - 해석 필요량은 정점 이상입니다. 거친 셈은 정밀 셈 이상입니다. 두 길 모두 `Loaded`.
+  - `every_state_that_fits_its_read_reads_back_on_both_paths_and_a_larger_one_does_not_fit`: 한도 2 MiB에서 상한·파일 한도 두 쌍으로, 모양마다 받는 가장 큰 상태가 두 길 모두 `Loaded`이고 같습니다. 하나 더 크면 받지 않습니다.
+  - `a_merge_that_would_not_read_back_on_the_exact_path_is_too_large`: `{}` 행 64 MiB(표 텍스트는 상한 안)의 병합은 `TooLarge`이고, 절반은 받습니다. 전에는 받았습니다.
+  - `a_wide_object_counts_its_key_index`, `a_deep_row_counts_its_parser_frames`, `a_state_with_a_value_over_the_output_limit_does_not_fit`.
+- 셈 함수
+  - `meter::pushed_is_what_a_run_of_pushes_charges`(0~2,099개), `meter::inserted_is_what_a_run_of_map_inserts_charges`(0~4,999개): 구조 셈이 `Meter`가 실제로 세는 값과 같습니다.
+  - `canon::the_canonical_check_counts_the_template_it_keeps`.
+- 진짜 한도의 숫자(5절)는 `#[ignore]` 테스트 두 개입니다: `every_app_written_roster_shape_reads_back_at_the_real_limits`, `every_app_written_state_shape_reads_back_at_the_real_limits`. `--release`로 돌립니다.
+
+## 5. 쓰기와 읽기 맞춤(1차 수정, F1)
+
+- 문제: 명단 갱신 상한은 쓴 바이트(파일 크기 ≤ `STATE_CAP`)를 세고, 읽기 한도는 읽기가 만드는 힙(`READ_MEMORY`)을 셉니다.
+  - Opus 검증자가 앱의 쓰기 코드로 만든 명단입니다. 모두 갱신 상한 안입니다.
+
+    | 모양 | 처음 PR 머리에서 |
+    |---|---|
+    | 진짜 모양, 8칸 | 65,506,884 바이트도 읽힘 |
+    | 진짜 모양, 1칸 | 37,830,246 바이트부터 `TooLarge`(파일 1바이트에 계량 약 3.55), 전에는 읽힘 |
+    | 최소 칸, 8칸 | 30,126,364 바이트부터 `TooLarge`(약 4.46) |
+    | 최소 칸, 1칸 | 21,617,736 바이트부터 `TooLarge`(약 6.21) |
+
+  - 명단은 지원 목록의 사용자가 병합될수록 커집니다. 오래 쓴 계정은 다시 시작한 뒤 자기 명단을 읽지 못할 수 있었습니다.
+- 결정(설계자): 앱이 쓰는 것은 모두 다시 읽혀야 합니다.
+- 명단(`roster.rs`)
+  - `RosterEntry::new`가 항목마다 세 값을 구조로 셉니다. 쓴 파일을 해석하지 않습니다.
+    - 쓰는 바이트: 전과 같습니다.
+    - 읽기 테이프가 쓴 바이트보다 늘어나는 몫(`Tally`): 객체·배열마다 +3, 멤버와 리터럴마다 +2, 쉼표마다 −1. 문자열은 쓴 바이트로 위에서 묶습니다(이스케이프가 있으면 진짜 이상).
+    - 읽기 계량기가 셀 값: `d_*`가 하는 할당 그대로입니다. 키(두 번), 문자열 복사, 목록 늘림(`pushed`), 남는 기본 `appends`, 그랜드 칸 효과 이름, 친구 `Arc`. 유효하지 않은 UTF-8 문자열은 3배로 셉니다.
+  - `FriendRoster::read_back`: 위 값의 합에 친구 목록 늘림과 친구 색인 해시 표(`inserted`)를 더합니다. 해석 필요량은 `decode_need`로 냅니다: 테이프 + 늘리는 단계(테이프/4와 64 KiB 중 큰 쪽) + 키 색인(`index_need`) + 읽기 버퍼 + 프레임(`frames_need`).
+  - `update`는 셋을 모두 만족하는 결과만 받습니다. 아니면 `TooLarge`이고 이전 명단을 둡니다.
+    - 다시 읽힐 때의 쓴 바이트가 상한 이하. UTF-8이 아닌 문자열은 다시 쓸 때 늘 몫까지 셉니다.
+    - 계량이 `READ_MEMORY` 이하.
+    - 해석 필요량이 `READ_MEMORY` 이하.
+  - 처음에는 테이프 몫을 쓰기 코드의 조각마다 세는 `Sink`로 셌습니다. `friend/top` 해석이 약 5 ms(5%) 느려져서 구조 셈으로 바꿨습니다(7절).
+- 상태(`state.rs`, `merge.rs`)
+  - 확인: 병합이 상한 안에서 받는 상태 가운데 다시 읽히지 않는 것이 있었습니다.
+    - 작은 표가 많을 때: 표 140만 개는 계량에서 넘습니다(4절 처음 PR의 증폭 예).
+    - 이름이 길 때: 파일 크기(`READ_LIMIT`)와 계량에서 넘습니다.
+    - 행이 많을 때: `{}` 행 64 MiB는 정확한 길의 해석(테이프가 파일의 5/3배, 늘리는 단계 1.25배)에서 넘습니다. 빠른 길로는 읽힙니다.
+  - `merge_capped`는 `AccountState::fits_read`를 모두 만족하는 상태만 받습니다. 아니면 `TooLarge`이고 이전 상태를 둡니다.
+    - 값 하나 ≤ 64 MiB.
+    - 표 텍스트 ≤ 상한.
+    - 파일 ≤ `READ_LIMIT`.
+    - 정확한 길 계량 ≤ `READ_MEMORY`. 빠른 길 계량은 이 값 이하입니다.
+    - 정확한 길 해석 ≤ `READ_MEMORY`.
+  - 셈은 두 단계입니다.
+    - 먼저 거친 상한으로 봅니다: 텍스트 3배, 테이프는 파일의 3배, 키 색인은 파일의 4배. 이 상한은 토큰마다의 최댓값으로 정했습니다.
+    - 거친 상한이 넘을 때만 텍스트를 한 번 훑어 정확히 셉니다(`scan`, 할당 없음, 깊이는 `MAX_NESTING`까지).
+    - 실제 크기(5 MB) 상태는 훑지 않습니다. 대략 16 MiB를 넘는 상태부터 병합마다 훑습니다.
+  - 정확한 길이 맞으면 두 길 모두 읽힙니다. 빠른 길 검사가 한도를 넘어도 정확한 길로 읽히기 때문입니다.
+- 진짜 한도에서의 숫자(`--release`, 받는 가장 큰 크기)
+
+  명단
+
+  | 모양 | 친구 | 파일 | 계량(셈 = 읽기) | 해석 필요량 | 해석 정점 | 걸린 한도 |
+  |---|---:|---:|---:|---:|---:|---|
+  | 진짜 모양, 8칸 | 33,773 | 67,106,987 | 84,890,326 | 105,437,490 | 87,137,681 | 상한(쓴 바이트) |
+  | 진짜 모양, 1칸 | 118,589 | 49,214,471 | 134,217,646 | 76,639,083 | 70,193,533 | 계량 |
+  | 최소 칸, 8칸 | 76,193 | 27,810,481 | 134,216,183 | 45,847,650 | 44,948,585 | 계량 |
+  | 최소 칸, 1칸 | 142,410 | 12,104,886 | 134,217,242 | 20,560,418 | 18,995,107 | 계량 |
+  | `userId`만 | 398,311 | 13,940,921 | 134,217,689 | 24,892,686 | 22,668,778 | 계량 |
+
+  상태
+
+  | 모양 | 크기 | 파일 | 표 텍스트 | 계량(셈 = 읽기) | 해석 필요량 | 해석 정점 | 걸린 한도 |
+  |---|---:|---:|---:|---:|---:|---:|---|
+  | 작은 표 | 1,130,825개 | 14,720,580 | 2,261,650 | 134,217,715 | 34,119,125 | 28,779,876 | 계량 |
+  | 긴 이름(500자) | 204,811개 | 104,957,073 | 409,622 | 124,717,016 | 134,217,371 | 109,622,761 | 해석 |
+  | `{}` 행 | 21,473,017행 | 64,419,204 | 64,419,052 | 64,419,347 | 134,217,728 | 108,426,658 | 해석 |
+  | `0` 행 | 33,554,431행 | 67,109,015 | 67,108,863 | 67,109,158 | 125,840,488 | 108,431,281 | 상한 |
+  | 실제 비슷한 행 | 284,359행 | 67,108,876 | 67,108,725 | 67,109,019 | 98,826,123 | 86,745,632 | 상한 |
+  | 키가 많은 행 | 4,235,071키 | 53,944,968 | 53,944,816 | 53,945,111 | 134,217,711 | 120,292,335 | 해석 |
+  | 깊은 행(40단) | 528,810행 | 43,362,573 | 43,362,421 | 43,362,716 | 134,217,518 | 108,448,533 | 해석 |
+
+  - 모든 줄이 다시 읽혀 `Loaded`입니다. 상태는 두 길 모두입니다. 한 단위 더 크면 받지 않습니다.
+  - 명단 테이프 셈은 진짜 테이프와 같습니다. 예: 84,027,272 = 84,027,272.
+  - 해석 정점은 늘 필요량 아래입니다. 둘의 차이는 테이프를 마지막으로 늘린 크기 안에 있습니다.
+- 진짜 모양의 명단은 이제 쓴 바이트(64 MB) 또는 계량(128 MiB)에서 갱신이 멈추고, 받은 명단은 모두 다시 읽힙니다.
+- 다시 읽히지 않을 갱신과 병합을 `TooLarge`로 버리는 것은 Kotlin과 다릅니다. Kotlin에는 상한이 없습니다. 설계 C2.8 "알고 받아들인 차이"에 적었습니다.
+
+## 6. 가드 확인
+
+보호하는 줄을 바꿔 보고, 테스트가 실패하는 것을 확인한 뒤 되돌렸습니다.
+
+처음 PR
+
+| 바꾼 줄 | 실패한 테스트 |
+|---|---|
+| `meter.rs` `reserve`의 `OutOfMemory`를 `TooLarge`로 | `a_vec_reservation_...` |
+| `meter.rs` `map_room_by`의 `OutOfMemory`를 `TooLarge`로 | `a_map_reservation_...` |
+| `meter.rs` `set_insert_by`의 `OutOfMemory`를 `TooLarge`로 | `a_set_reservation_...` |
+| `meter.rs` `bytes`가 세지 않음 | `a_byte_copy_...` |
+| `state.rs` 빠른 길 계량기를 `usize::MAX`로 | `..._on_the_fast_path` |
+| `state.rs` 정확한 길 계량기를 `usize::MAX`로 | `..._on_the_exact_path` |
+| `state.rs` 빠른 길 표 목록을 세지 않음 | `the_read_state_is_metered_...` |
+| `state.rs` 정확한 길 표 텍스트 상자를 세지 않음 | `the_read_state_is_metered_...` |
+| `state.rs` `file_bytes`의 읽기 전 길이 검사 삭제 | `a_state_file_over_the_read_limit_...`, `a_friends_file_over_the_read_limit_...` |
+| `state.rs` 파일 버퍼 예약 실패를 `Unreadable`로 | `state::a_failed_allocation_...` |
+| `state.rs` `read_to_end`의 `OutOfMemory` 갈래 삭제 | `state::a_failed_allocation_...` |
+| `state.rs` `From<Over> for Fault`를 `Unreadable`로 | `state::a_failed_allocation_...` |
+| `state.rs` 해석 거절을 `Unreadable`로 | `a_decode_over_its_budget_...`, `a_friends_decode_over_its_budget_...` |
+| `state.rs` 해석 예산을 `usize::MAX`로 | `a_decode_over_its_budget_...` |
+| `state.rs` 빠른 길 검사 예산을 `usize::MAX`로 | `a_fast_path_check_over_its_budget_...` |
+| `canon.rs` 키 목록을 세지 않음 | `the_canonical_check_counts_...` |
+| `roster.rs` 명단 계량기를 `usize::MAX`로 | `an_amplifying_friends_file_...` |
+| `roster.rs` 명단 해석 예산을 `usize::MAX`로 | `a_friends_decode_over_its_budget_...` |
+| `roster.rs` 친구 `Arc`를 세지 않음 | `the_read_roster_is_metered_...`, `an_amplifying_friends_file_...` |
+| `roster.rs` `d_list`가 세지 않음 | `the_read_roster_is_metered_...` |
+| `roster.rs` `Bad::Over`를 `Unreadable`로 | `roster::a_failed_allocation_...` |
+| `roster.rs` `From<Over> for Bad`를 `Malformed`로 | `roster::a_failed_allocation_...` |
+| `roster.rs` 따옴표 숫자 사본을 세지 않음 | `a_quoted_number_is_metered_...` |
+
+- 처음 쓴 `the_read_roster_is_metered_while_it_is_built`는 같은 친구 키가 두 번 나오는 파일을 썼습니다. 그래서 바뀐 첫 항목의 센 값이 빈자리를 덮어, 친구 `Arc`와 `d_list`를 빼도 통과했습니다.
+- 친구 하나를 `d_friend`로 세는 단언과 중복 없는 파일로 바꾼 뒤, 둘 다 실패하는 것을 확인했습니다.
+- 1차 수정 뒤 위 23개를 다시 돌려 모두 실패를 확인했습니다.
+
+1차 수정
+
+| 바꾼 줄 | 실패한 테스트 |
+|---|---|
+| `roster.rs` `update`의 다시 읽힘 검사 삭제 | `an_update_that_would_not_read_back_is_too_large` |
+| `roster.rs` `fits_read`의 계량, 해석, 쓴 바이트 조건을 하나씩 삭제 | `every_roster_that_fits_its_read_reads_back_...`(셋 다) |
+| `roster.rs` 키를 한 번만, 친구 `Arc`, 남는 기본 `appends`, 효과 이름, 친구 목록 늘림, 친구 색인, UTF-8이 아닌 문자열 3배, 다시 쓸 때 늘 몫을 하나씩 빼기 | `the_read_of_a_written_roster_charges_...`(여덟 다) |
+| `roster.rs` `Tally`의 +3, +2(멤버), +2(리터럴), 친구 객체의 쉼표, 칸의 `grand`, 그랜드 칸의 효과, 친구의 `userId`, 항목의 멤버, `ce1`을 하나씩 바꾸기 | `the_read_of_a_written_roster_charges_...`(아홉 다) |
+| `state.rs` `decode_need`의 늘리는 단계 삭제 | 명단과 상태의 셈 테스트 둘 |
+| `store.rs` `index_need`를 0으로 | `a_wide_object_counts_its_key_index` |
+| `json.rs` `frames_need`를 0으로 | `a_deep_row_counts_its_parser_frames` |
+| `merge.rs` 병합의 다시 읽힘 검사 삭제 | `a_merge_that_would_not_read_back_...` |
+| `state.rs` `fits_read`의 해석, 계량, 파일 조건을 하나씩 삭제 | `every_state_that_fits_its_read_...`(셋 다) |
+| `state.rs` 값 하나 64 MiB 조건 삭제 | `a_state_with_a_value_over_the_output_limit_...` |
+| `state.rs` `scan`의 키 +5를 +2로, 시각 숫자 빼기, 거친 계량 1배, UTF-8이 아닌 텍스트 1배, 거친 해석 필요량을 0으로 | `the_read_of_a_written_state_charges_...`(다섯 다) |
+| `state.rs` 행 안의 키 색인을 버림 | `a_wide_object_counts_its_key_index` |
+| `roster.rs` `decode_roster`의 `m.map_room(&mut index)` 삭제(F2) | `a_friends_read_counts_the_friend_index_as_it_grows` |
+| `roster.rs` `no_appends`가 세지 않음(F2) | `a_slot_read_without_appends_counts_its_default_appends` |
+| `roster.rs` `m.bytes(&key)` 대신 복사(F2) | `a_friends_read_counts_the_key_it_keeps_for_each_friend` |
+| `canon.rs` 템플릿을 예산 밖에서 늘림(`canon.rs:498`) | `the_canonical_check_counts_the_template_it_keeps` |
+
+- 하나씩 가드되지 않는 것: 거친 해석 상한의 두 몫(테이프 3배를 1배로, 키 색인 4배를 0으로)은 하나만 바꿔서는 테스트가 실패하지 않습니다.
+  - 각 몫이 넉넉해서, 한쪽이 다른 쪽을 덮기 때문입니다. 모든 모양에서 거친 값이 정밀 값 이상인 것은 테스트가 지킵니다.
+  - 상한 자체는 토큰마다의 최댓값으로 정했습니다: 테이프 ≤ 3 × 파일(리터럴 `0`이 3배), 키 색인 ≤ 키마다 20 바이트, 키 ≤ 파일/5.
+- `scan`의 깊이 한도(`MAX_NESTING`을 넘으면 받지 않음)도 따로 가드하지 않았습니다. 그런 텍스트는 응답 해석이 먼저 거절합니다.
+
+## 7. 속도(PC, Rust `--release`, 5회 데운 뒤 5회 중앙값, ms)
+
+처음 PR(`c2_speed`, 전 = `a4406c42e`와 번갈아)
+
+| 측정 | 전 1 | 전 2 | 뒤 1 | 뒤 2 |
+|---|---:|---:|---:|---:|
+| `account-state.json` 읽기 | 11.182 | 11.253 | 12.164 | 12.365 |
+| 같은 파일, 정확한 길만 | 33.194 | 32.808 | 32.566 | 32.654 |
+| `friends.json` 읽기(9,006,036 바이트) | 90.194 | 89.022 | 75.706 | 75.827 |
+
+- Opus 검증자가 다시 잰 값: 빠른 길은 +0.22~+0.65 ms(2~5%)로, 9%가 아니었습니다.
+  - 늘어난 몫은 `canonical()` 검사에 있습니다. 계량한 복사는 느려지지 않았습니다.
+  - `friends.json`은 약 15% 빨라졌습니다.
+
+1차 수정 뒤(전 = `a4406c42e`, 같은 `c2_speed.rs`로 번갈아 두 번씩)
+
+| 측정 | 전 1 | 전 2 | 뒤 1 | 뒤 2 |
+|---|---:|---:|---:|---:|
+| `account-state.json` 읽기 | 11.564 | 11.669 | 12.229 | 12.225 |
+| 같은 파일, 정확한 길만 | 31.257 | 30.851 | 32.086 | 31.873 |
+| `friends.json` 읽기 | 87.031 | 87.547 | 76.049 | 76.636 |
+| `friend/top` 해석과 사실 | 92.287 | 92.033 | 94.383 | 94.116 |
+| `friend/top` 합계(명단 없음) | 100.466 | 100.771 | 103.836 | 103.204 |
+| 전체 명단에서 `friend/top` 갱신 | 0.722 | 0.704 | 0.731 | 0.688 |
+| 전체 명단에 `follower/list` 병합 | 0.154 | 0.159 | 0.167 | 0.168 |
+| 5 MB 상태에 `battle/result` 병합 | 5.442 | 5.512 | 5.916 | 5.690 |
+
+- 상태 읽기 길은 1차 수정에서 바뀌지 않았습니다.
+  - 이 두 번의 차이(+0.6 ms)는 같은 코드에서도 오갑니다. 같은 날 앞선 두 번은 뒤 11.596, 11.442, 전 11.735, 11.403이었습니다.
+- `friends.json` 읽기는 12~13% 빨라졌습니다. 처음 PR의 15~16%보다 줄었습니다. 항목마다 세는 값 셋을 만들기 때문입니다.
+- `friend/top` 해석은 +2 ms(2%)입니다. 응답의 항목마다 같은 셈을 합니다.
+  - 처음에 쓴 조각 단위 셈(`Sink`)은 +5 ms였습니다(93 → 98). 구조 셈으로 바꿔 줄였습니다.
+- 갱신과 병합에 더한 검사는 명단은 항목 합(친구 6,000명에 +0.01 ms 안팎)이고, 상태는 거친 셈만 합니다(5 MB는 훑지 않음). `battle/result` 병합의 차이는 위 상태 읽기와 같은 정도의 흔들림입니다.
+
+## 8. 알고 받아들인 차이(1차 수정, F3)
+
+- 읽기 계량은 늘기만 합니다. 그래서 같은 친구 키가 되풀이된 `friends.json`은 나올 때마다 셉니다(`roster.rs` `decode_roster`, 바뀐 항목을 덮어써도 센 값은 남음).
+  - 예: `{"friends":{` 뒤에 `"1":{"userId":"1"}`를 100만 번 둔 파일(19,000,013 바이트)은 친구 하나지만, 259,000,164를 세어 `TooLarge`입니다. Kotlin과 전의 Rust는 친구 하나로 읽습니다.
+  - 따옴표 숫자의 임시 사본(`d_long`)도 나올 때마다 셉니다(Sonnet 검증자).
+  - 앱은 같은 키를 쓰지 않고, 숫자를 따옴표로 쓰지 않습니다(5절의 셈에 들지 않음).
+- 설계 C2.8 "알고 받아들인 차이"에 적었습니다. 읽기 메모리 한도, 읽기의 할당 실패가 `TooLarge`인 것, 쓰기와 읽기 맞춤(5절)도 함께 적었습니다.
+
+## 9. C2-5가 정할 것
+
+- 읽기의 `TooLarge`(할당 실패 포함)를 `Unreadable`과 다르게 다룰지. 지금 Kotlin에서 읽지 못한 명단은 두 곳에서 없는 것이 됩니다.
+  - 요약 없는 폴더를 옮길 때: `migrateFolder`는 명단을 `roster(id)`가 아니라 직접 읽습니다(`CaptureAccounts.kt:138`, `runCatching`). 읽지 못하면 `friendCount = null`인 요약을 저장합니다(`:148`).
+  - 실행 중: `previous = roster(id)`(`:291`)가 실패하면 null입니다. 그러면 다음 `friend/top`이 이전 명단 없이 명단 전체를 응답만으로 바꾸고, 지원 목록은 이전 명단이 없어 병합하지 않습니다(`:292`).
+  - 예: 명단 읽기가 `TooLarge`이면 `friendCount = null`을 저장하지 않고 다음 시작에 다시 읽고, 실행 중에는 그 명단을 덮어쓰지 않기.
+
 # 캡처 C2-4: 게임 밖 기록의 열린 기간 (Rust, 설계 0027)
 
 - 설계: [0027](../design/0027-capture-rust.md) C2.2 경계 D, C2.3, C2.4, C2.5(특이 동작 9, 10, 14~18, 21), C2.8, C2.9, C2.10 "C2-4", 추적 이슈 #952.

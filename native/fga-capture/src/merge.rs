@@ -1,6 +1,6 @@
 use crate::canon::{self, Kind, Malformed};
 use crate::response::{ParsedResponse, Text};
-use crate::state::{AccountState, STATE_CAP};
+use crate::state::{AccountState, ReadOptions, STATE_CAP};
 use crate::view::OTHER_PLAYER_TABLES;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -83,7 +83,9 @@ pub fn merge_capped(
             new_login: false,
         },
         Ok(Reduced::New { state, login }) => {
-            if state.table_bytes().saturating_add(held_elsewhere) > cap {
+            if state.table_bytes().saturating_add(held_elsewhere) > cap
+                || !state.fits_read(ReadOptions::default())
+            {
                 return Merged {
                     result: Merge::Failure(MergeFailure::TooLarge),
                     new_login: false,

@@ -100,6 +100,14 @@ struct Frame {
     template: Option<usize>,
 }
 
+pub(crate) fn frames_need(depth: usize) -> usize {
+    let mut capacity = 0usize;
+    while capacity < depth {
+        capacity = capacity.saturating_add(capacity.max(8));
+    }
+    capacity.saturating_mul(std::mem::size_of::<Frame>())
+}
+
 struct Parser<'p, 'a, 'b> {
     text: &'p mut Text<'a>,
     store: &'p mut Store<'b>,

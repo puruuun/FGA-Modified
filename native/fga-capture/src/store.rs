@@ -142,6 +142,23 @@ pub fn key_end(tape: &[u8], from: usize) -> usize {
 
 const SMALL: usize = 16;
 
+pub(crate) fn index_need(keys: usize) -> usize {
+    if keys <= SMALL {
+        return 0;
+    }
+    let mut len = 8usize;
+    while (SMALL + 1) * 5 > len * 4 {
+        len += len / 2;
+    }
+    let mut peak = len;
+    while keys.saturating_mul(5) > len.saturating_mul(4) {
+        let next = len.saturating_add(len / 2);
+        peak = peak.max(len.saturating_add(next));
+        len = next;
+    }
+    peak.saturating_mul(std::mem::size_of::<u32>())
+}
+
 #[derive(Clone, Copy)]
 struct Small {
     entry: u32,
