@@ -183,6 +183,24 @@ pub(crate) fn arc_heap<T>() -> usize {
     size_of::<T>().saturating_add(ARC_COUNTS)
 }
 
+pub(crate) fn pushed<T>(items: usize) -> usize {
+    if items == 0 {
+        return 0;
+    }
+    items
+        .checked_next_power_of_two()
+        .unwrap_or(usize::MAX)
+        .max(4)
+        .saturating_mul(size_of::<T>().max(1))
+}
+
+pub(crate) fn inserted<K, V>(entries: usize) -> usize {
+    if entries == 0 {
+        return 0;
+    }
+    table_bytes::<(K, V)>(entries.max(4)).saturating_sub(table_bytes::<(K, V)>(0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,6 +271,36 @@ mod tests {
         );
         assert_eq!(meter.used(), 3);
         assert_eq!(meter.bytes(b"c"), Err(Over::TooLarge));
+    }
+
+    #[test]
+    fn pushed_is_what_a_run_of_pushes_charges() {
+        for items in 0..2_100usize {
+            let mut meter = Meter::new(usize::MAX);
+            let mut v: Vec<u64> = Vec::new();
+            for i in 0..items {
+                assert_eq!(meter.push(&mut v, i as u64), Ok(()));
+            }
+            assert_eq!(meter.used(), pushed::<u64>(items), "{items}");
+            assert_eq!(meter.used(), vec_heap(&v), "{items}");
+        }
+    }
+
+    #[test]
+    fn inserted_is_what_a_run_of_map_inserts_charges() {
+        for entries in 0..5_000usize {
+            let mut meter = Meter::new(usize::MAX);
+            let mut map: HashMap<Vec<u8>, usize> = HashMap::new();
+            for i in 0..entries {
+                assert_eq!(meter.map_room(&mut map), Ok(()));
+                map.insert(i.to_le_bytes().to_vec(), i);
+            }
+            assert_eq!(
+                meter.used(),
+                inserted::<Vec<u8>, usize>(entries),
+                "{entries}"
+            );
+        }
     }
 
     #[test]

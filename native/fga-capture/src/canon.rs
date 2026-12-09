@@ -612,6 +612,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_canonical_check_counts_the_template_it_keeps() {
+        let keys = 1_000;
+        let object = |prefix: char| {
+            let members: Vec<String> = (0..keys).map(|i| format!(r#""{prefix}{i}":0"#)).collect();
+            format!("{{{}}}", members.join(","))
+        };
+        let text = format!("[{},{}]", object('a'), object('b'));
+        let budget = Budget::new(usize::MAX);
+        assert!(canonical(text.as_bytes(), &budget));
+        assert!(budget.peak() >= 3 * keys * std::mem::size_of::<&[u8]>());
+    }
+
+    #[test]
     fn the_canonical_check_counts_the_keys_it_holds_and_stops_at_its_budget() {
         let keys = 4096;
         let mut text = String::from("{");

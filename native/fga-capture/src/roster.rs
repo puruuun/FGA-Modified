@@ -2,10 +2,12 @@ use crate::budget::Budget;
 use crate::element::{
     array, content, field, is_blank, is_primitive, live, long, object, objects_in,
 };
-use crate::meter::{Meter, Metered, Over, arc_heap, set_heap, vec_heap};
+use crate::meter::{Meter, Metered, Over, arc_heap, inserted, pushed, set_heap, vec_heap};
 use crate::response::ParsedResponse;
-use crate::state::{Fault, READ_LIMIT, READ_MEMORY, STATE_CAP, file_bytes, file_tape, temp_path};
-use crate::store::{ARR, LIT, OBJ, STR, key_end};
+use crate::state::{
+    Fault, READ_LIMIT, READ_MEMORY, STATE_CAP, decode_need, file_bytes, file_tape, temp_path,
+};
+use crate::store::{ARR, LIT, OBJ, STR, index_need, key_end};
 use crate::write::{Count, Sink, items, occurrences, tag, text as escaped};
 use std::collections::{HashMap, HashSet};
 use std::io::{self, Read, Write};
@@ -110,18 +112,219 @@ pub struct RosterEntry {
     pub key: Str,
     pub friend: Friend,
     written: usize,
+    extra: usize,
+    charge: usize,
+    swell: usize,
 }
 
 impl RosterEntry {
     pub fn new(key: Str, friend: Friend) -> RosterEntry {
         let mut count = Count(0);
         write_entry(&key, &friend, &mut count);
+        let mut tally = Tally::default();
+        tally.members(1);
+        friend_tally(&mut tally, &friend);
+        let charge = entry_charge(&key, &friend);
+        let swell = entry_swell(&key, &friend);
         RosterEntry {
             key,
             friend,
             written: usize::try_from(count.0).unwrap_or(usize::MAX),
+            extra: tally.extra(),
+            charge,
+            swell,
         }
     }
+}
+
+#[derive(Default)]
+struct Tally {
+    plus: usize,
+    commas: usize,
+}
+
+impl Tally {
+    fn container(&mut self, items: usize) {
+        self.plus = self.plus.saturating_add(3);
+        self.commas = self.commas.saturating_add(items.saturating_sub(1));
+    }
+
+    fn members(&mut self, members: usize) {
+        self.plus = self.plus.saturating_add(members.saturating_mul(2));
+    }
+
+    fn literals(&mut self, literals: usize) {
+        self.plus = self.plus.saturating_add(literals.saturating_mul(2));
+    }
+
+    fn object(&mut self, members: usize, literals: usize) {
+        self.container(members);
+        self.members(members);
+        self.literals(literals);
+    }
+
+    fn numbers(&mut self, items: usize) {
+        self.container(items);
+        self.literals(items);
+    }
+
+    fn extra(&self) -> usize {
+        self.plus.saturating_sub(self.commas)
+    }
+}
+
+fn count(flags: &[bool]) -> usize {
+    flags.iter().filter(|&&f| f).count()
+}
+
+fn slot_tally(t: &mut Tally, s: &FriendSlot) {
+    let literals = 3 + count(&[
+        s.lv != 0,
+        s.np != 0,
+        s.ce_id != 0,
+        s.ce_limit_count != 0,
+        s.ce_lv != 0,
+        s.ce2_id.is_some(),
+        s.ce2_limit_count.is_some(),
+        s.ce2_lv.is_some(),
+        s.updated_at != 0,
+        s.grand,
+    ]);
+    let skills = !s.skills.is_empty();
+    let appends = s.appends.as_slice() != NO_APPENDS;
+    t.object(literals + count(&[skills, appends]), literals);
+    if skills {
+        t.numbers(s.skills.len());
+    }
+    if appends {
+        t.numbers(s.appends.len());
+    }
+}
+
+fn ce_tally(t: &mut Tally, ce: &FriendCe) {
+    let fields = count(&[ce.id != 0, ce.limit_count != 0, ce.lv != 0]);
+    t.object(fields, fields);
+}
+
+fn grand_tally(t: &mut Tally, g: &FriendGrandSlot) {
+    let literals = 2 + count(&[g.lv != 0, g.np != 0, g.bond_ce_id.is_some()]);
+    let skills = !g.skills.is_empty();
+    let appends = g.appends.as_slice() != NO_APPENDS;
+    let ce1 = g.ce1 != FriendCe::default();
+    let ce3 = g.ce3 != FriendCe::default();
+    let bond = g.bond_effect != BondEffect::None;
+    t.object(
+        literals + count(&[skills, appends, ce1, ce3, bond]),
+        literals,
+    );
+    if skills {
+        t.numbers(g.skills.len());
+    }
+    if appends {
+        t.numbers(g.appends.len());
+    }
+    if ce1 {
+        ce_tally(t, &g.ce1);
+    }
+    if ce3 {
+        ce_tally(t, &g.ce3);
+    }
+}
+
+fn friend_tally(t: &mut Tally, f: &Friend) {
+    let literals = count(&[f.lv != 0, f.last_login != 0]);
+    let main = !f.main_deck_ids.is_empty();
+    let event = !f.event_deck_ids.is_empty();
+    let slots = !f.slots.is_empty();
+    let grand = !f.grand_slots.is_empty();
+    let strings = 1 + count(&[!f.name.is_empty(), f.friend_code.is_some()]);
+    t.object(
+        strings + literals + count(&[main, event, slots, grand]),
+        literals,
+    );
+    if main {
+        t.numbers(f.main_deck_ids.len());
+    }
+    if event {
+        t.numbers(f.event_deck_ids.len());
+    }
+    if slots {
+        t.container(f.slots.len());
+        f.slots.iter().for_each(|s| slot_tally(t, s));
+    }
+    if grand {
+        t.container(f.grand_slots.len());
+        f.grand_slots.iter().for_each(|g| grand_tally(t, g));
+    }
+}
+
+const ROSTER_DEPTH: usize = 6;
+
+fn text_charge(text: &[u8]) -> usize {
+    if std::str::from_utf8(text).is_ok() {
+        text.len()
+    } else {
+        text.len().saturating_mul(3)
+    }
+}
+
+fn appends_charge(appends: &[Option<i32>]) -> usize {
+    let kept = NO_APPENDS.len() * std::mem::size_of::<Option<i32>>();
+    if appends == NO_APPENDS {
+        kept
+    } else {
+        kept.saturating_add(pushed::<Option<i32>>(appends.len()))
+    }
+}
+
+fn slot_charge(s: &FriendSlot) -> usize {
+    appends_charge(&s.appends).saturating_add(pushed::<i32>(s.skills.len()))
+}
+
+fn grand_charge(g: &FriendGrandSlot) -> usize {
+    let bond = if g.bond_effect == BondEffect::None {
+        0
+    } else {
+        g.bond_effect.name().len()
+    };
+    appends_charge(&g.appends)
+        .saturating_add(pushed::<i32>(g.skills.len()))
+        .saturating_add(bond)
+}
+
+fn entry_charge(key: &[u8], f: &Friend) -> usize {
+    text_charge(key)
+        .saturating_mul(2)
+        .saturating_add(text_charge(&f.user_id))
+        .saturating_add(text_charge(&f.name))
+        .saturating_add(f.friend_code.as_deref().map_or(0, text_charge))
+        .saturating_add(pushed::<i64>(f.main_deck_ids.len()))
+        .saturating_add(pushed::<i64>(f.event_deck_ids.len()))
+        .saturating_add(pushed::<FriendSlot>(f.slots.len()))
+        .saturating_add(sum(&f.slots, slot_charge))
+        .saturating_add(pushed::<FriendGrandSlot>(f.grand_slots.len()))
+        .saturating_add(sum(&f.grand_slots, grand_charge))
+        .saturating_add(arc_heap::<RosterEntry>())
+}
+
+fn entry_swell(key: &[u8], f: &Friend) -> usize {
+    [
+        key,
+        f.user_id.as_slice(),
+        f.name.as_slice(),
+        f.friend_code.as_deref().unwrap_or_default(),
+    ]
+    .iter()
+    .map(|text| text_charge(text) - text.len())
+    .fold(0, usize::saturating_add)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ReadBack {
+    pub(crate) held: usize,
+    pub(crate) tape: usize,
+    pub(crate) charge: usize,
+    pub(crate) need: usize,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -181,6 +384,41 @@ impl FriendRoster {
             }
         }
         held
+    }
+
+    pub(crate) fn read_back(&self) -> ReadBack {
+        let count = self.friends.len();
+        let dated = usize::from(self.updated_at != 0);
+        let mut root = Tally::default();
+        root.object(dated + usize::from(count > 0), dated);
+        if count > 0 {
+            root.container(count);
+        }
+        let mut held = self.held_bytes();
+        let mut tape = held.saturating_add(root.plus);
+        let mut charge = 0usize;
+        if count > 0 {
+            for entry in &self.friends {
+                held = held.saturating_add(entry.swell);
+                tape = tape.saturating_add(entry.extra);
+                charge = charge.saturating_add(entry.charge);
+            }
+            charge = charge
+                .saturating_add(pushed::<Arc<RosterEntry>>(count))
+                .saturating_add(inserted::<Str, usize>(count));
+        }
+        let tape = tape.saturating_sub(root.commas);
+        ReadBack {
+            held,
+            tape,
+            charge,
+            need: decode_need(tape, index_need(count), ROSTER_DEPTH),
+        }
+    }
+
+    pub(crate) fn fits_read(&self, cap: usize, memory: usize) -> bool {
+        let back = self.read_back();
+        back.held <= cap && back.charge <= memory && back.need <= memory
     }
 
     pub fn write_to<W: Write>(&self, out: &mut W) -> io::Result<()> {
@@ -847,7 +1085,9 @@ pub fn update(
         }
     };
     let held_bytes = next.held_bytes();
-    if held_bytes.saturating_add(held_elsewhere) > STATE_CAP {
+    if held_bytes.saturating_add(held_elsewhere) > STATE_CAP
+        || !next.fits_read(STATE_CAP, READ_MEMORY)
+    {
         return RosterUpdate::Failure(RosterFailure::TooLarge);
     }
     RosterUpdate::Changed(Changed {
@@ -1721,5 +1961,331 @@ mod tests {
             update(None, &parsed, 1, true, 0),
             RosterUpdate::Failure(RosterFailure::OutOfMemory)
         );
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    enum Kind {
+        Real(usize),
+        Minimal(usize),
+        Bare,
+        Grand,
+        Odd,
+    }
+
+    const KINDS: [Kind; 7] = [
+        Kind::Real(8),
+        Kind::Real(1),
+        Kind::Minimal(8),
+        Kind::Minimal(1),
+        Kind::Bare,
+        Kind::Grand,
+        Kind::Odd,
+    ];
+
+    fn real_slot(deck: i64) -> FriendSlot {
+        FriendSlot {
+            deck_id: deck,
+            class_id: 1 + (deck % 7) as i32,
+            svt_id: 100_100 + deck,
+            lv: 90,
+            np: 5,
+            skills: vec![10, 10, 10],
+            appends: vec![Some(10), None, None, Some(1), None],
+            ce_id: 9_400_340,
+            ce_limit_count: 4,
+            ce_lv: 100,
+            ce2_id: Some(9_400_350),
+            ce2_limit_count: Some(4),
+            ce2_lv: Some(100),
+            updated_at: 1_765_000_000,
+            grand: deck % 2 == 0,
+        }
+    }
+
+    fn minimal_slot(deck: i64) -> FriendSlot {
+        FriendSlot {
+            deck_id: deck,
+            class_id: 1,
+            svt_id: 100_100,
+            lv: 0,
+            np: 0,
+            skills: Vec::new(),
+            appends: NO_APPENDS.to_vec(),
+            ce_id: 0,
+            ce_limit_count: 0,
+            ce_lv: 0,
+            ce2_id: None,
+            ce2_limit_count: None,
+            ce2_lv: None,
+            updated_at: 0,
+            grand: false,
+        }
+    }
+
+    fn grand_slot(seat: i32) -> FriendGrandSlot {
+        FriendGrandSlot {
+            seat,
+            svt_id: 2_000_000 + i64::from(seat),
+            lv: 120,
+            np: 5,
+            skills: vec![10, 10, 10],
+            appends: vec![Some(10), Some(10), None, None, Some(1)],
+            ce1: FriendCe {
+                id: 9_400_340,
+                limit_count: 4,
+                lv: 100,
+            },
+            ce3: FriendCe {
+                id: 0,
+                limit_count: 4,
+                lv: 0,
+            },
+            bond_ce_id: Some(9_300_000),
+            bond_effect: BondEffect::NpCharge,
+        }
+    }
+
+    fn friend_of(kind: Kind, i: usize) -> (Str, Friend) {
+        let key = format!("{}", 100_000_000 + i).into_bytes();
+        let mut f = Friend::new(key.clone());
+        match kind {
+            Kind::Real(slots) => {
+                f.name = "マシュ・キリエライト".as_bytes().to_vec();
+                f.lv = 160;
+                f.friend_code = Some(b"123456789".to_vec());
+                f.main_deck_ids = vec![1, 2, 3];
+                f.event_deck_ids = vec![4];
+                f.last_login = 1_765_000_000;
+                f.slots = (0..slots as i64).map(real_slot).collect();
+            }
+            Kind::Minimal(slots) => {
+                f.slots = (0..slots as i64).map(minimal_slot).collect();
+            }
+            Kind::Bare => {}
+            Kind::Grand => {
+                f.name = b"Grand".to_vec();
+                f.grand_slots = (1..=3).map(grand_slot).collect();
+            }
+            Kind::Odd => {
+                f.name = vec![b'a', 0xED, 0xA0, 0x80, b'"', 0x01, 0xFE, 0xC3];
+                f.friend_code = Some(Vec::new());
+                f.slots = vec![FriendSlot {
+                    appends: Vec::new(),
+                    skills: vec![-1],
+                    ..minimal_slot(-9)
+                }];
+            }
+        }
+        (key, f)
+    }
+
+    fn roster_of(kind: Kind, friends: usize) -> FriendRoster {
+        FriendRoster {
+            updated_at: 1_765_000_000,
+            friends: (0..friends)
+                .map(|i| {
+                    let (key, friend) = friend_of(kind, i);
+                    Arc::new(RosterEntry::new(key, friend))
+                })
+                .collect(),
+        }
+    }
+
+    fn read_charge(bytes: &[u8]) -> (usize, usize, usize) {
+        let budget = Budget::new(usize::MAX);
+        let tape = file_tape(bytes, &budget).unwrap();
+        let mut meter = Meter::new(usize::MAX);
+        assert!(decode_roster(&mut meter, &tape).is_ok());
+        (tape.len(), budget.peak(), meter.used())
+    }
+
+    #[test]
+    fn the_read_of_a_written_roster_charges_what_its_entries_counted() {
+        for kind in KINDS {
+            for friends in [0, 1, 4, 5, 7, 8, 15, 16, 17, 28, 29, 100, 700] {
+                let roster = roster_of(kind, friends);
+                let back = roster.read_back();
+                let bytes = roster.to_bytes().unwrap();
+                let (tape, peak, used) = read_charge(&bytes);
+                let read = read_friends(&bytes);
+                let ReadRoster::Loaded(read) = read else {
+                    panic!("{kind:?} {friends} did not read back");
+                };
+                assert!(back.need >= peak, "{kind:?} {friends}");
+                if let Kind::Odd = kind {
+                    assert!(back.tape >= tape, "{kind:?} {friends}");
+                    assert!(back.charge >= used, "{kind:?} {friends}");
+                    assert!(back.held >= read.held_bytes(), "{kind:?} {friends}");
+                } else {
+                    assert!(
+                        back.need - peak <= (back.tape / 4).max(crate::store::TAPE_STEP),
+                        "{kind:?} {friends} need {} peak {peak}",
+                        back.need
+                    );
+                    assert_eq!(read, roster, "{kind:?} {friends}");
+                    assert_eq!(back.tape, tape, "{kind:?} {friends}");
+                    assert_eq!(back.charge, used, "{kind:?} {friends}");
+                    assert_eq!(back.held, bytes.len(), "{kind:?} {friends}");
+                }
+            }
+        }
+    }
+
+    fn largest_fitting(kind: Kind, cap: usize, memory: usize) -> usize {
+        let fits = |friends: usize| roster_of(kind, friends).fits_read(cap, memory);
+        let (mut low, mut high) = (0usize, 1usize);
+        while fits(high) {
+            low = high;
+            high *= 2;
+        }
+        while high - low > 1 {
+            let middle = low + (high - low) / 2;
+            if fits(middle) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        low
+    }
+
+    #[test]
+    fn every_roster_that_fits_its_read_reads_back_and_one_more_friend_does_not_fit() {
+        let memory = 2 * 1024 * 1024;
+        for cap in [memory, memory / 2, memory / 8] {
+            for kind in KINDS {
+                let friends = largest_fitting(kind, cap, memory);
+                assert!(friends > 0, "{kind:?}");
+                let roster = roster_of(kind, friends);
+                let bytes = roster.to_bytes().unwrap();
+                match read_friends_within(&bytes, cap, memory) {
+                    ReadRoster::Loaded(read) => {
+                        if !matches!(kind, Kind::Odd) {
+                            assert_eq!(read, roster, "{kind:?} {friends}");
+                        }
+                    }
+                    other => panic!("{kind:?} {friends} {cap} read as {other:?}"),
+                }
+                assert!(!roster_of(kind, friends + 1).fits_read(cap, memory));
+            }
+        }
+    }
+
+    fn top(friends: FriendRoster) -> ParsedResponse {
+        ParsedResponse {
+            response_text: None,
+            sections: None,
+            replaces_account: false,
+            facts: Default::default(),
+            friends: Some(Arc::new(FriendInput::Top(FriendTop {
+                server_time: Some(friends.updated_at),
+                friends: Some(friends.friends),
+            }))),
+            friend_fields: None,
+            battle: None,
+        }
+    }
+
+    #[test]
+    fn an_update_that_would_not_read_back_is_too_large() {
+        let kind = Kind::Minimal(1);
+        let per_friend =
+            roster_of(kind, 2).read_back().charge - roster_of(kind, 1).read_back().charge;
+        let friends = READ_MEMORY / per_friend + 1;
+        let roster = roster_of(kind, friends);
+        assert!(roster.held_bytes() <= STATE_CAP / 2);
+        let back = roster.read_back();
+        assert!(back.charge > READ_MEMORY, "{back:?}");
+        assert_eq!(
+            update(None, &top(roster), 1, true, 0),
+            RosterUpdate::Failure(RosterFailure::TooLarge)
+        );
+        let fewer = roster_of(kind, friends / 2);
+        let RosterUpdate::Changed(changed) = update(None, &top(fewer), 1, true, 0) else {
+            panic!("half the friends did not update");
+        };
+        assert_eq!(changed.friend_count, friends / 2);
+    }
+
+    fn decoded_charge(text: &str) -> usize {
+        let tape = tape_of(text.as_bytes());
+        let mut meter = Meter::new(usize::MAX);
+        assert!(decode_roster(&mut meter, &tape).is_ok());
+        meter.used()
+    }
+
+    fn bare_file(friends: usize, key_pad: usize) -> String {
+        let mut out = String::from(r#"{"friends":{"#);
+        for i in 0..friends {
+            if i > 0 {
+                out.push(',');
+            }
+            out.push_str(&format!(r#""{}{i}":{{"userId":""}}"#, "0".repeat(key_pad)));
+        }
+        out.push_str("}}");
+        out
+    }
+
+    #[test]
+    fn a_friends_read_counts_the_friend_index_as_it_grows() {
+        let step = |friends: usize| decoded_charge(&bare_file(friends, 0));
+        let entry = step(2) - step(1);
+        let growth = step(8) - step(7) - entry;
+        assert!(
+            growth >= 8 * std::mem::size_of::<(Str, usize)>(),
+            "entry {entry} growth {growth}"
+        );
+    }
+
+    #[test]
+    fn a_friends_read_counts_the_key_it_keeps_for_each_friend() {
+        let pad = 1_000;
+        let longer = decoded_charge(&bare_file(1, pad)) - decoded_charge(&bare_file(1, 0));
+        assert_eq!(longer, 2 * pad);
+    }
+
+    #[test]
+    fn a_slot_read_without_appends_counts_its_default_appends() {
+        let without = decoded_charge(r#"{"friends":{"1":{"userId":""}}}"#);
+        let slot = decoded_charge(
+            r#"{"friends":{"1":{"userId":"","slots":[{"deckId":1,"classId":1,"svtId":1}]}}}"#,
+        );
+        assert_eq!(
+            slot - without,
+            pushed::<FriendSlot>(1) + NO_APPENDS.len() * std::mem::size_of::<Option<i32>>()
+        );
+    }
+
+    #[test]
+    #[ignore]
+    fn every_app_written_roster_shape_reads_back_at_the_real_limits() {
+        for kind in [
+            Kind::Real(8),
+            Kind::Real(1),
+            Kind::Minimal(8),
+            Kind::Minimal(1),
+            Kind::Bare,
+        ] {
+            let friends = largest_fitting(kind, STATE_CAP, READ_MEMORY);
+            let roster = roster_of(kind, friends);
+            let back = roster.read_back();
+            let bytes = roster.to_bytes().unwrap();
+            let (tape, peak, used) = read_charge(&bytes);
+            let loaded = matches!(read_friends(&bytes), ReadRoster::Loaded(_));
+            let over = roster_of(kind, friends + 1).read_back();
+            println!(
+                "READBACK {kind:?} friends={friends} file={} held={} charge={} read_charge={used} tape={} read_tape={tape} need={} read_peak={peak} loaded={loaded} next_held={} next_charge={} next_need={}",
+                bytes.len(),
+                back.held,
+                back.charge,
+                back.tape,
+                back.need,
+                over.held,
+                over.charge,
+                over.need
+            );
+            assert!(loaded);
+            assert!(back.charge >= used && back.need >= peak);
+        }
     }
 }
