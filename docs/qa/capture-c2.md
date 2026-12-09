@@ -1665,7 +1665,7 @@ JNI 클래스는 `io.github.fate_grand_automata.capture.RustCaptureEngine`입니
 
 - 성공: UTF-8 JSON 객체 하나. 첫 키 `"schema":1`(`ENGINE_SCHEMA`). Kotlin은 첫 바이트가 `{`인지와 `schema`를 봅니다. 답의 모양을 바꾸면 `ENGINE_SCHEMA`를 올립니다.
 - `parse`의 성공 답은 언제나 `{"schema":N,"handle":H,`로 시작합니다(`N`, `H`는 십진수). Kotlin은 답 전체를 풀기 전에 이 앞머리에서 핸들을 읽어 둡니다. 답의 나머지를 풀지 못해도 그 핸들을 `release`할 수 있어, 핸들이 64개 쌓여 103만 나오는 일이 없습니다. Rust의 같은 읽기는 `reply::parse_handle`입니다.
-  - 테스트: `a_parse_reply_starts_with_its_handle_so_every_handle_can_be_released`(64개를 잘린 답에서 되찾아 놓음), 엔진 재생이 모든 `parse` 답에서 확인(합성 93, 녹화 99).
+  - 테스트: `a_parse_reply_starts_with_its_handle_so_every_handle_can_be_released`(64개를 잘린 답에서 되찾아 놓음), 엔진 재생이 모든 `parse` 답에서 확인(합성 96, 녹화 99).
 - 실패: 길이 1인 배열. 바이트 하나가 코드입니다.
 
 | 코드 | 이름 | 뜻 | Kotlin이 할 일(제안, C2-5b가 정함) |
@@ -1898,7 +1898,7 @@ JNI 클래스는 `io.github.fate_grand_automata.capture.RustCaptureEngine`입니
   - `retain`: 병합 전, 병합 뒤(`malformed` 등 실패는 빼고), 게임 밖 호출마다, 주회 호출마다 그때 색인의 남길 계정(`isCurrent || dirty`)으로 부르고, 엔진의 상주 계정이 Kotlin `resident`와 같은지 봅니다(상주 확인). 형식 4 때의 "`previous`가 없으면 상주 상태를 버림" 맞춤은 지웠습니다.
   - 앱 시작은 `load` 뒤 `currentId`와 서버별 현재 계정을 `prefetch`합니다(`CT:170-179`).
   - `diagnose` 답이 엔진이 진단 파일을 쓴 것과 맞는지(`written`, `nothing`) 봅니다.
-  - 새 합성 열 `anUnsavedAccountStaysResidentAfterAnotherLogin`: 수집을 켜지 않은 채 A 로그인, A 변경, 1초 뒤 B 로그인. B의 병합 뒤 A는 현재 계정이 아니지만 저장 전(`dirty`)이라 남아야 합니다. 남길 계정의 `dirty` 몫을 지키는 열이고, Kotlin 골든(`app/src/test/resources/capture-c2/`)도 하나 더했습니다. 다른 15열의 골든과 단계 열 값은 그대로입니다.
+  - 새 합성 열 `anUnsavedAccountStaysResidentAfterAnotherLogin`: 수집을 켜지 않은 채 A 로그인, A 변경, 1초 뒤 B 로그인. B의 병합 뒤 A는 현재 계정이 아니지만 저장 전(`dirty`)이라 남아야 합니다. 남길 계정의 `dirty` 몫을 지키는 열이고, Kotlin 골든(`app/src/test/resources/capture-c2/`)도 하나 더했습니다. 다른 15열의 골든과 단계 열 값은 그대로입니다. 같은 단계 열을 읽는 C2-4의 `c2_steps`도 새 열만큼 고정 합계를 올렸습니다(16열, 응답 줄 96, 병합 95단계, 작업 줄 70, 주회 호출 76, 주회 응답 95, 게임 밖 호출 184, 다름 0).
 - 새 게임 밖 corpus 경우 `raw-invalid-bytes-and-an-escaped-replacement-character-read-alike`(C2-4 넘겨받은 일): Kotlin 생성기가 기간 파일에 원시 잘못된 바이트(`ED A0 80`, `C0 80`, 잘린 `E2 82`)와 이스케이프된 `\uFFFD`를 나란히 쓰고(`writePeriodBytes`), 다른 계정에 `"p\uFFFD"` id를 씁니다. Kotlin은 원시 `ED A0 80`과 이스케이프 `\uFFFD`를 같은 출처로 합치고(qp 1+2), 두 기간 id가 같아 `deleteEntry`가 차례로 하나씩 지웁니다. Rust가 호출마다 같습니다. 이 경우를 위해 Rust 재생의 파일 텍스트 비교가 Kotlin `readText`처럼 잘못된 바이트를 바꾸게 했습니다(`java_text`, `a_file_text_decodes_invalid_bytes_like_java`). 기존 37열의 파일은 다시 만들어도 바이트가 같았습니다. 고정 합계(열 37 → 38, 호출 373 → 387, 넘기기 49 → 50)는 새 경우만큼 올렸습니다.
 
 ## 10. 속도
