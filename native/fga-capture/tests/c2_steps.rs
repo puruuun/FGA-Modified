@@ -60,15 +60,20 @@ mod checks {
     }
 
     fn entry_value(e: &OpenEntry, names: &Value) -> Value {
-        let name = names[&e.account_id]
+        let account = e.account_id.written();
+        let name = names[&account]
             .as_str()
             .map(str::to_owned)
-            .unwrap_or_else(|| format!("#{}", e.account_id));
-        serde_json::json!({
-            "id": e.id, "accountId": e.account_id, "accountName": name,
+            .unwrap_or_else(|| format!("#{account}"));
+        let mut value = serde_json::json!({
+            "id": e.id.written(), "accountId": account, "accountName": name,
             "startedAt": e.started_at, "endedAt": e.ended_at,
             "period": String::from_utf8(e.period.to_json().unwrap()).unwrap(),
-        })
+        });
+        if let Some(units) = c2::entry_utf16(e) {
+            value["utf16"] = units;
+        }
+        value
     }
 
     impl Outside {
@@ -184,7 +189,7 @@ mod checks {
                 "serviceStop" => session.service_stop(t),
                 "delete" => session.delete(call["id"].as_str().unwrap()),
                 "clear" => session.clear(),
-                "deleteEntry" => session.delete_entry(call["id"].as_str().unwrap()),
+                "deleteEntry" => session.delete_entry(&c2::text_with_units(call, "id")),
                 "publish" => session.publish(),
                 "collect" => {
                     let Some((previous, next, new_login)) = states else {

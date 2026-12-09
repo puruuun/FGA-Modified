@@ -77,6 +77,22 @@ internal fun CaptureAccounts.listFoldersByName() {
     sorted.forEach { (id, entry) -> index[id] = entry }
 }
 
+internal fun String.hasLoneSurrogate(): Boolean = indices.any { i ->
+    val c = this[i]
+    (c.isHighSurrogate() && getOrNull(i + 1)?.isLowSurrogate() != true) ||
+        (c.isLowSurrogate() && getOrNull(i - 1)?.isHighSurrogate() != true)
+}
+
+internal fun utf16Units(text: String) = JsonArray(text.map { JsonPrimitive(it.code) })
+
+internal fun textWithUnits(key: String, text: String): Map<String, JsonElement> =
+    if (text.hasLoneSurrogate()) mapOf(key to JsonPrimitive(text), "${key}Utf16" to utf16Units(text)) else mapOf(key to JsonPrimitive(text))
+
+internal fun entryUtf16(e: OutsideLogEntry): JsonArray? {
+    val texts = listOf(e.id, e.accountId, e.period.accountId) + e.period.sources.map { it.source.path.orEmpty() }
+    return if (texts.any { it.hasLoneSurrogate() }) JsonArray(texts.map(::utf16Units)) else null
+}
+
 internal fun outsideFailedIn(t: Throwable): String {
     val frames = t.stackTrace
     val at = frames.indexOfFirst { it.className.substringAfterLast('.').startsWith("CaptureOutsideSession") }
@@ -358,7 +374,7 @@ internal class CaptureReplayHarness(
                 "deleteOutsideEntry" -> {
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     val id = arg("id")
-                    outsideWork { outsideCall("deleteEntry", mapOf("id" to JsonPrimitive(id))) { outside.deleteEntry(id) } }
+                    outsideWork { outsideCall("deleteEntry", textWithUnits("id", id)) { outside.deleteEntry(id) } }
                     runCatching { logs.delete(id) }
                 }
                 "clearOutsideEntries" -> {

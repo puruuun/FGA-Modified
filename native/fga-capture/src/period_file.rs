@@ -6,7 +6,7 @@ use crate::element::is_primitive;
 use crate::meter::{Meter, Over, arc_heap, inserted, pushed};
 use crate::period::{
     ChangeSource, Fields, Group, LoginBreakdown, LoginTopServant, OutsidePeriod, SourceDelta,
-    bounded, long, period_json, string,
+    bounded, long, period_json,
 };
 use crate::response::Text;
 use crate::state::{
@@ -15,6 +15,7 @@ use crate::state::{
 };
 use crate::store::{ARR, LIT, OBJ, STR, index_need, key_end};
 use crate::write::{self, Count, Sink, Writer, items, occurrences, tag};
+use crate::wtf8::Wtf8;
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::mem::size_of;
@@ -25,7 +26,7 @@ pub const PERIOD_FILE: &str = "outside-period.json";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pending {
-    pub id: String,
+    pub id: Wtf8,
     pub period: Arc<OutsidePeriod>,
     pub baseline: Vec<(Text, Text)>,
     pub baseline_time: i64,
@@ -111,16 +112,16 @@ impl Pending {
         let period = &self.period;
         let mut charge = self
             .id
-            .len()
+            .written_len()
             .saturating_add(arc_heap::<OutsidePeriod>())
-            .saturating_add(period.account_id.len())
+            .saturating_add(period.account_id.written_len())
             .saturating_add(pushed::<SourceDelta>(period.sources.len()))
             .saturating_add(delta_charge(&period.total))
             .saturating_add(map_charge(&period.fruit_used))
             .saturating_add(pushed::<LoginBreakdown>(period.logins.len()));
         for s in &period.sources {
             charge = charge
-                .saturating_add(s.source.path.as_ref().map_or(0, String::len))
+                .saturating_add(s.source.path.as_ref().map_or(0, Wtf8::written_len))
                 .saturating_add(delta_charge(&s.delta))
                 .saturating_add(map_charge(&s.fruit_used));
         }
@@ -209,7 +210,7 @@ impl Writer for PendingJson<'_> {
     fn write<S: Sink>(&self, sink: &mut S) {
         let pending = self.0;
         let mut f = Fields::open(sink);
-        string(f.key("id"), &pending.id);
+        pending.id.write_json(f.key("id"));
         period_json(f.key("period"), &pending.period);
         if !pending.baseline.is_empty() {
             let out = f.key("resourceBaseline");
@@ -400,16 +401,11 @@ fn d_long(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<i64> {
     }
 }
 
-fn d_string(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<String> {
+fn d_text(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<Wtf8> {
     if tag(tape, at) != STR {
         return Err(Bad::Shape);
     }
-    let raw = scalar_text(tape, at);
-    let mut count = Count(0);
-    write::chars(raw, &mut count);
-    let mut out = m.exact::<u8>(usize::try_from(count.0).map_err(|_| Over::TooLarge)?)?;
-    write::chars(raw, &mut out);
-    String::from_utf8(out).map_err(|_| Bad::Shape)
+    Ok(Wtf8::from_tape(m, scalar_text(tape, at))?)
 }
 
 fn d_bool(tape: &[u8], at: usize) -> Decoded<bool> {
@@ -488,7 +484,7 @@ fn d_source(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<ChangeSource> {
                 source.path = if is_null(tape, v) {
                     None
                 } else {
-                    Some(d_string(m, tape, v)?)
+                    Some(d_text(m, tape, v)?)
                 };
             }
             b"script" => source.script = d_bool(tape, v)?,
@@ -564,7 +560,7 @@ fn d_period(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<OutsidePeriod> {
     for e in occurrences(tape, d_object(tape, at)?) {
         let v = e.value;
         match e.key {
-            b"accountId" => account_id = Some(d_string(m, tape, v)?),
+            b"accountId" => account_id = Some(d_text(m, tape, v)?),
             b"startedAt" => started_at = Some(d_long(m, tape, v)?),
             b"endedAt" => ended_at = Some(d_long(m, tape, v)?),
             b"sources" => {
@@ -640,7 +636,7 @@ fn pending(m: &mut Meter, tape: &[u8]) -> Decoded<Pending> {
     for e in occurrences(tape, d_object(tape, 0)?) {
         let v = e.value;
         match e.key {
-            b"id" => id = Some(d_string(m, tape, v)?),
+            b"id" => id = Some(d_text(m, tape, v)?),
             b"period" => period = Some(d_period(m, tape, v)?),
             b"resourceBaseline" => baseline = d_baseline(m, tape, v)?,
             b"baselineTime" => baseline_time = d_long(m, tape, v)?,
@@ -869,7 +865,7 @@ mod tests {
                 } else {
                     Group::Other
                 },
-                path: Some(path),
+                path: Some(Wtf8::from(path.as_str())),
                 script: i.is_multiple_of(3),
             },
             delta: AccountDelta {
@@ -897,6 +893,11 @@ mod tests {
             event: i.is_multiple_of(2).then_some(top),
             grand: None,
         }
+    }
+
+    fn lone(text: &str, tail: &[u16]) -> Wtf8 {
+        let units: Vec<u16> = text.encode_utf16().chain(tail.iter().copied()).collect();
+        Wtf8::from_utf16(&units)
     }
 
     fn pending_of(shape: Shape, n: usize) -> Pending {
@@ -945,14 +946,21 @@ mod tests {
             }
             Shape::Strings => {
                 id = format!("period-\"\\\u{1}-{}", "기간".repeat(n % 7));
-                period.account_id = "7001".to_owned();
+                period.account_id = lone("7001", &[0xDFFF]);
                 period.sources = (0..n)
                     .map(|i| source(i, format!("경로/\"{i}\"/\u{7f}\u{2028}")))
+                    .map(|mut s| {
+                        s.source.path = s.source.path.map(|p| lone(&p.written(), &[0xDBFF, 0x61]));
+                        s
+                    })
                     .collect();
             }
         }
         Pending {
-            id,
+            id: match shape {
+                Shape::Strings => lone(&id, &[0xD800, 0x61, 0xDC00]),
+                _ => Wtf8::from(id.as_str()),
+            },
             period: Arc::new(period),
             baseline,
             baseline_time: 1_700_000_050,

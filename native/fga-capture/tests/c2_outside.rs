@@ -327,14 +327,19 @@ mod checks {
     }
 
     fn entry_value(e: &OpenEntry, names: &HashMap<String, String>) -> Value {
-        json!({
-            "id": e.id,
-            "accountId": e.account_id,
-            "accountName": names.get(&e.account_id).cloned().unwrap_or_else(|| format!("#{}", e.account_id)),
+        let account = e.account_id.written();
+        let mut value = json!({
+            "id": e.id.written(),
+            "accountId": account,
+            "accountName": names.get(&account).cloned().unwrap_or_else(|| format!("#{account}")),
             "startedAt": e.started_at,
             "endedAt": e.ended_at,
             "period": String::from_utf8(e.period.to_json().unwrap()).unwrap(),
-        })
+        });
+        if let Some(units) = c2::entry_utf16(e) {
+            value["utf16"] = units;
+        }
+        value
     }
 
     impl Replay {
@@ -537,7 +542,7 @@ mod checks {
                 "serviceStop" => self.session.service_stop(t),
                 "delete" => self.session.delete(call["id"].as_str().unwrap()),
                 "clear" => self.session.clear(),
-                "deleteEntry" => self.session.delete_entry(call["id"].as_str().unwrap()),
+                "deleteEntry" => self.session.delete_entry(&c2::text_with_units(call, "id")),
                 "publish" => self.session.publish(),
                 "dropAccount" => {
                     let id = call["id"].as_str().unwrap();
@@ -593,8 +598,8 @@ mod checks {
                 }
                 other => panic!("unknown call {other}"),
             };
-            let used = outcome.period_id_used;
-            (self.execute(&mut outcome, &names), 0, used)
+            let done = self.execute(&mut outcome, &names);
+            (done, 0, outcome.period_id_used)
         }
     }
 
@@ -713,16 +718,16 @@ mod checks {
             totals.failures
         );
         report("sessions", paths.len(), &differences);
-        assert_eq!(paths.len(), 33);
-        assert_eq!(totals.calls, 324);
-        assert_eq!(totals.hand_overs, 45);
+        assert_eq!(paths.len(), 37);
+        assert_eq!(totals.calls, 373);
+        assert_eq!(totals.hand_overs, 49);
         assert_eq!(totals.warnings, 2);
         assert_eq!(
             totals.failures,
             BTreeMap::from([
                 ("deletePeriod".to_owned(), 1),
-                ("handOver".to_owned(), 1),
-                ("save".to_owned(), 1),
+                ("handOver".to_owned(), 2),
+                ("save".to_owned(), 2),
                 ("unsafeId".to_owned(), 2),
                 ("writePeriod".to_owned(), 2),
             ])

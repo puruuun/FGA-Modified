@@ -2,7 +2,9 @@
 
 use fga_capture::captured::CapturedBattle;
 use fga_capture::merge::Merge;
+use fga_capture::outside::OpenEntry;
 use fga_capture::summary::AccountSummary;
+use fga_capture::wtf8::Wtf8;
 use fga_capture::{ParsedResponse, Sections};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -16,6 +18,39 @@ pub fn c2_dir() -> PathBuf {
 pub fn read_json(path: &Path) -> Value {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     serde_json::from_slice(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+pub fn entry_utf16(e: &OpenEntry) -> Option<Value> {
+    let empty = Wtf8::default();
+    let mut texts = vec![&e.id, &e.account_id, &e.period.account_id];
+    texts.extend(
+        e.period
+            .sources
+            .iter()
+            .map(|s| s.source.path.as_ref().unwrap_or(&empty)),
+    );
+    texts.iter().any(|t| t.has_lone_surrogate()).then(|| {
+        Value::Array(
+            texts
+                .iter()
+                .map(|t| json!(t.utf16().collect::<Vec<u16>>()))
+                .collect(),
+        )
+    })
+}
+
+pub fn text_with_units(call: &Value, key: &str) -> Wtf8 {
+    match call.get(format!("{key}Utf16")) {
+        Some(units) => Wtf8::from_utf16(
+            &units
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|u| u16::try_from(u.as_u64().unwrap()).unwrap())
+                .collect::<Vec<_>>(),
+        ),
+        None => Wtf8::from(call[key].as_str().unwrap()),
+    }
 }
 
 pub fn path_of(target: &str) -> String {

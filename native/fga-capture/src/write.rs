@@ -277,13 +277,12 @@ fn escaped<S: Sink>(bytes: &[u8], first: usize, sink: &mut S) {
             continue;
         }
         let replacement: Option<&[u8]> = match b {
-            REPL_BYTE | 0xED => match unpaired(bytes, i) {
-                Some(r) => Some(r),
-                None => {
-                    i += 1;
-                    continue;
-                }
-            },
+            REPL_BYTE => Some("\u{FFFD}".as_bytes()),
+            0xED if bytes.get(i + 1).is_some_and(|&n| n >= 0xA0) => Some(b"?"),
+            0xED => {
+                i += 1;
+                continue;
+            }
             b'"' => Some(b"\\\""),
             b'\\' => Some(b"\\\\"),
             0x08 => Some(b"\\b"),
@@ -531,4 +530,37 @@ pub fn sections<S: Sink>(tape: &[u8], sink: &mut S) {
         _ => sink.put(b"null"),
     }
     sink.put(b"}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_file_writer_and_the_value_writer_replace_the_same_bytes() {
+        let cases: [(&[u8], &str); 9] = [
+            (&[b'a', REPL_BYTE, b'b'], "a\u{FFFD}b"),
+            (&[b'a', 0xED, 0xA0, 0x80, b'b'], "a?b"),
+            (&[0xED, 0xAF, 0xBF], "?"),
+            (&[0xED, 0xB0, 0x80, 0xED, 0xBF, 0xBF], "??"),
+            (&[0xED, 0x80, 0x80], "\u{D000}"),
+            (&[0xED, 0x9F, 0xBF], "\u{D7FF}"),
+            ("a😀b".as_bytes(), "a😀b"),
+            (b"plain text", "plain text"),
+            (
+                &[
+                    0xED, 0xA0, 0xBD, REPL_BYTE, 0xED, 0x9F, 0xBF, 0xF0, 0x9F, 0x98, 0x80,
+                ],
+                "?\u{FFFD}\u{D7FF}😀",
+            ),
+        ];
+        for (bytes, expected) in cases {
+            let mut file = Vec::new();
+            text(bytes, &mut file);
+            let mut value = Vec::new();
+            chars(bytes, &mut value);
+            assert_eq!(file, value, "{bytes:?}");
+            assert_eq!(value, expected.as_bytes(), "{bytes:?}");
+        }
+    }
 }

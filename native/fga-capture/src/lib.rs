@@ -36,6 +36,7 @@ mod text;
 mod timing;
 mod view;
 mod write;
+pub mod wtf8;
 mod zlib;
 
 pub use response::{ParsedResponse, Sections};

@@ -13,6 +13,7 @@ mod checks {
     use fga_capture::state::AccountState;
     use fga_capture::state::{ReadState, STATE_FILE, read_state_file, write_state_file};
     use fga_capture::summary::{AccountSummary, safe_id};
+    use fga_capture::wtf8::Wtf8;
     use serde_json::Value;
     use std::collections::{BTreeMap, BTreeSet};
     use std::path::Path;
@@ -60,7 +61,7 @@ mod checks {
     }
 
     fn source_value(s: &ChangeSource) -> Value {
-        serde_json::json!({"group": s.group.name(), "path": s.path, "script": s.script})
+        serde_json::json!({"group": s.group.name(), "path": s.path.as_ref().map(Wtf8::written), "script": s.script})
     }
 
     fn top_value(top: &Option<LoginTopServant>) -> Value {
@@ -79,7 +80,7 @@ mod checks {
 
     fn period_value(p: &OutsidePeriod) -> Value {
         serde_json::json!({
-            "accountId": p.account_id, "startedAt": p.started_at, "endedAt": p.ended_at,
+            "accountId": p.account_id.written(), "startedAt": p.started_at, "endedAt": p.ended_at,
             "sources": p.sources.iter().map(|s| serde_json::json!({
                 "source": source_value(&s.source), "delta": delta_value(&s.delta), "fruitUsed": long_map(&s.fruit_used),
             })).collect::<Vec<_>>(),
@@ -227,7 +228,7 @@ mod checks {
                         .iter()
                         .map(|e| {
                             serde_json::json!({
-                                "id": e.id, "accountId": e.account_id, "accountName": display(&e.account_id),
+                                "id": e.id.written(), "accountId": e.account_id.written(), "accountName": display(&e.account_id.written()),
                                 "startedAt": e.started_at, "endedAt": e.ended_at, "period": period_value(&e.period),
                             })
                         })

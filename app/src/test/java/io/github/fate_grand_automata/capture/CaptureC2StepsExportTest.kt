@@ -74,6 +74,7 @@ class CaptureC2StepsExportTest {
             put("startedAt", e.startedAt)
             put("endedAt", e.endedAt)
             put("period", Json.encodeToString(OutsidePeriod.serializer(), e.period))
+            entryUtf16(e)?.let { put("utf16", it) }
         }
         fun periodFiles(files: Map<String, ByteArray>) = JsonObject(files.mapValues { bytesRecord(it.value, full) })
         fun stateRef(state: AccountState?): JsonElement {

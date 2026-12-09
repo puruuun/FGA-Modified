@@ -10,6 +10,7 @@ use crate::period_file::{
 use crate::response::Text;
 use crate::state::{AccountState, ReadOptions, STATE_CAP};
 use crate::summary::safe_id;
+use crate::wtf8::Wtf8;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -29,8 +30,8 @@ pub type Servers = HashMap<String, String>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpenEntry {
-    pub id: String,
-    pub account_id: String,
+    pub id: Wtf8,
+    pub account_id: Wtf8,
     pub started_at: i64,
     pub ended_at: i64,
     pub period: Arc<OutsidePeriod>,
@@ -156,7 +157,7 @@ pub struct OutsideSession {
 type Step = Result<(), OutsideFailure>;
 
 struct LoadedPeriod {
-    period_id: String,
+    period_id: Wtf8,
     period: OutsidePeriod,
     baseline: Vec<(Text, Text)>,
     baseline_time: i64,
@@ -381,21 +382,19 @@ impl OutsideSession {
                 }
                 Some(Undo::Pushed) => {
                     self.periods.pop();
+                    outcome.period_id_used = false;
                 }
                 Some(Undo::Removed { at, entry }) => {
-                    self.periods
-                        .try_reserve(1)
-                        .map_err(|_| OutsideFailure::OutOfMemory)?;
+                    if let Err(over) = outcome.meter.reserve(&mut self.periods, 1) {
+                        outcome.undo.truncate(mark);
+                        return Err(over.into());
+                    }
                     self.periods.insert(at.min(self.periods.len()), entry);
                 }
                 None => break,
             }
         }
         Ok(())
-    }
-
-    pub fn open_entries(&self) -> Result<Vec<OpenEntry>, OutsideFailure> {
-        Ok(self.entries(&mut Meter::new(self.limits.cap))?)
     }
 
     fn entries(&self, m: &mut Meter) -> Result<Vec<OpenEntry>, Over> {
@@ -410,8 +409,8 @@ impl OutsideSession {
                 continue;
             }
             out.push(OpenEntry {
-                id: text_copy(m, &pending.id)?,
-                account_id: text_copy(m, &pending.period.account_id)?,
+                id: pending.id.copy(m)?,
+                account_id: pending.period.account_id.copy(m)?,
                 started_at: pending.period.started_at.wrapping_mul(1000),
                 ended_at: pending.period.ended_at.wrapping_mul(1000),
                 period: pending.period.clone(),
@@ -511,8 +510,8 @@ impl OutsideSession {
             unless_state_file: false,
         })?;
         if !period.is_empty() {
-            let id = out.text(&pending.id)?;
-            let account_id = out.text(account)?;
+            let id = pending.id.copy(&mut out.meter)?;
+            let account_id = Wtf8::copy_str(&mut out.meter, account)?;
             out.emit(Effect::HandOver(OpenEntry {
                 id,
                 account_id,
@@ -574,12 +573,12 @@ impl OutsideSession {
                 baseline,
                 baseline_time,
             } = pending;
-            let mut m = Meter::new(self.limits.cap);
+            let m = &mut load.outcome.meter;
             let period = match Arc::try_unwrap(shared) {
                 Ok(period) => Ok(period),
-                Err(shared) => shared.try_clone(&mut m),
+                Err(shared) => shared.try_clone(m),
             }
-            .and_then(|period| period.merge_duplicate_sources_metered(&mut m));
+            .and_then(|period| period.merge_duplicate_sources_metered(m));
             let period = match period {
                 Ok(period) => period,
                 Err(over) => {
@@ -590,7 +589,7 @@ impl OutsideSession {
                     continue;
                 }
             };
-            if period.account_id != *id {
+            if period.account_id != id.as_str() {
                 if let Err(failure) = load.warn(id, LoadWarning::AccountDiffers) {
                     load.outcome.failure = Some(failure);
                     return load;
@@ -608,9 +607,9 @@ impl OutsideSession {
                 return load;
             }
         }
-        let mut outcome = std::mem::take(&mut load.outcome);
-        let step = self.publish_into(&mut outcome);
-        load.outcome = outcome.finish(step);
+        if let Err(failure) = self.publish_into(&mut load.outcome) {
+            load.outcome.failure = Some(failure);
+        }
         load
     }
 
@@ -705,9 +704,9 @@ impl OutsideSession {
         Ok(())
     }
 
-    pub fn delete_entry(&mut self, entry_id: &str) -> Outcome {
+    pub fn delete_entry(&mut self, entry_id: &Wtf8) -> Outcome {
         let mut out = self.outcome();
-        let step = match self.periods.iter().find(|(_, p)| p.id == entry_id) {
+        let step = match self.periods.iter().find(|(_, p)| p.id == *entry_id) {
             Some((id, _)) => match out.text(id) {
                 Ok(account) => self.remove(&account, &mut out),
                 Err(failure) => Err(failure),
@@ -796,9 +795,9 @@ impl OutsideSession {
             Some(p) => p.clone(),
             None => {
                 let mut fresh = OutsidePeriod::new("", time);
-                fresh.account_id = out.text(c.account)?;
+                fresh.account_id = Wtf8::copy_str(&mut out.meter, c.account)?;
                 let period = out.meter.arc(fresh)?;
-                let id = out.text(c.period_id)?;
+                let id = Wtf8::copy_str(&mut out.meter, c.period_id)?;
                 out.meter.arc(Pending {
                     id,
                     period,
@@ -812,7 +811,7 @@ impl OutsideSession {
             .add_metered(&mut out.meter, source, delta, time)?
             .with_login_metered(&mut out.meter, login)?;
         let next = Pending {
-            id: out.text(&previous.id)?,
+            id: previous.id.copy(&mut out.meter)?,
             period: out.meter.arc(period)?,
             baseline: baseline_of(&mut out.meter, state)?,
             baseline_time: state.last_update_time(),
@@ -836,7 +835,7 @@ impl OutsideSession {
             return Ok(());
         };
         let next = Pending {
-            id: out.text(&pending.id)?,
+            id: pending.id.copy(&mut out.meter)?,
             period: pending.period.clone(),
             baseline: baseline_of(&mut out.meter, state)?,
             baseline_time: state.last_update_time(),
@@ -1304,26 +1303,125 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    #[test]
+    fn a_refused_keep_keeps_the_closes_before_it_and_leaves_its_own_account() {
+        let dir = temp("refused-keep");
+        let mut session = OutsideSession::with_limits(PeriodLimits {
+            read_limit: 4_000,
+            ..PeriodLimits::default()
+        });
+        session.load(&dir, &[]);
+        session.set_running(true, 1);
+        let first = item("7001", "KR", &TOGETHER, 100, "period-1");
+        respond(&mut session, &first, &state(3, "[]", 1), &state(2, "[]", 2));
+        let held = session.pending("7001").cloned().unwrap();
+        let cards = (0..400)
+            .map(|i| format!(r#"{{"svtId":{i}}}"#))
+            .collect::<Vec<_>>()
+            .join(",");
+        let cards = format!("[{cards}]");
+        let second = item("7002", "KR", &TOGETHER, 101, "period-2");
+        let out = respond(
+            &mut session,
+            &second,
+            &state(3, &cards, 1),
+            &state(2, &cards, 2),
+        );
+        assert_eq!(out.failure, Some(OutsideFailure::TooLarge));
+        assert!(!out.period_id_used);
+        assert_eq!(kinds(&out), ["save", "hand over", "delete", "publish"]);
+        let Some(Effect::HandOver(entry)) = out.effects.get(1) else {
+            panic!("no hand-over");
+        };
+        assert_eq!(entry.id, held.id);
+        assert_eq!((entry.started_at, entry.ended_at), (100_000, 101_000));
+        assert!(session.pending("7001").is_none());
+        assert!(session.pending("7002").is_none());
+        assert_eq!(session.accounts().count(), 0);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_refused_undo_stops_at_the_removal_it_could_not_put_back_and_drops_the_rest() {
+        let dir = temp("refused-undo");
+        let mut session = two_open(&dir);
+        session.refuse_at = Some(33);
+        let mut out = session.set_running(false, 200);
+        assert_eq!(out.failure, None);
+        assert_eq!(
+            kinds(&out),
+            [
+                "save",
+                "hand over",
+                "delete",
+                "publish",
+                "save",
+                "hand over",
+                "delete",
+                "publish"
+            ]
+        );
+        session.periods.shrink_to_fit();
+        assert_eq!(
+            session.stopped_at(&mut out, 1),
+            Err(OutsideFailure::OutOfMemory)
+        );
+        assert_eq!(session.accounts().count(), 0);
+        assert!(out.undo.is_empty());
+        assert_eq!(session.stopped_at(&mut out, 1), Ok(()));
+        assert_eq!(session.accounts().count(), 0);
+        session.refuse_at = None;
+        let published = session.publish();
+        assert_eq!(published.failure, None);
+        assert!(
+            matches!(published.effects.as_slice(), [Effect::Publish(entries)] if entries.is_empty())
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     fn allocations(
         setup: &dyn Fn() -> OutsideSession,
         call: &dyn Fn(&mut OutsideSession) -> Outcome,
     ) -> usize {
+        let (count, warned) = load_allocations(setup, &|s| LoadOutcome {
+            outcome: call(s),
+            ..LoadOutcome::default()
+        });
+        assert_eq!(warned, 0);
+        count
+    }
+
+    fn load_allocations(
+        setup: &dyn Fn() -> OutsideSession,
+        call: &dyn Fn(&mut OutsideSession) -> LoadOutcome,
+    ) -> (usize, usize) {
         let out = call(&mut setup());
-        assert_eq!(out.failure, None);
-        let count = out.meter.allocations();
+        assert_eq!(out.outcome.failure, None);
+        let count = out.outcome.meter.allocations();
+        let mut warned = 0;
         for n in 0..count {
             let mut session = setup();
             session.refuse_at = Some(n);
-            assert_eq!(
-                call(&mut session).failure,
-                Some(OutsideFailure::OutOfMemory),
-                "allocation {n} of {count}"
-            );
+            let refused = call(&mut session);
+            if refused.outcome.failure.is_none() {
+                assert_eq!(
+                    refused.warnings.len(),
+                    out.warnings.len() + 1,
+                    "allocation {n} of {count}"
+                );
+                warned += 1;
+            } else {
+                assert_eq!(
+                    refused.outcome.failure,
+                    Some(OutsideFailure::OutOfMemory),
+                    "allocation {n} of {count}"
+                );
+            }
         }
         let mut session = setup();
         session.refuse_at = Some(count);
-        assert_eq!(call(&mut session).failure, None);
-        count
+        assert_eq!(call(&mut session).outcome.failure, None);
+        (count, warned)
     }
 
     #[test]
@@ -1387,15 +1485,21 @@ mod tests {
             }),
             allocations(&two, &moved),
             allocations(&two, &|s| s.set_running(false, 200)),
-            allocations(&OutsideSession::new, &|s| s.load(&files, &ids).outcome),
+            {
+                let load = |s: &mut OutsideSession| s.load(&files, &ids);
+                assert_eq!(load(&mut OutsideSession::new()).warnings.len(), 2);
+                let (count, warned) = load_allocations(&OutsideSession::new, &load);
+                assert_eq!(warned, 3);
+                count
+            },
             allocations(&two, &|s| {
                 s.script_start(true, "KR", &servers_of(&APART), 200)
             }),
-            allocations(&two, &|s| s.delete_entry("period-1")),
+            allocations(&two, &|s| s.delete_entry(&Wtf8::from("period-1"))),
             allocations(&two, &OutsideSession::clear),
             allocations(&two, &|s| s.publish()),
         ];
-        assert_eq!(counts, [35, 33, 29, 8, 53, 33, 16, 20, 8, 11, 7]);
+        assert_eq!(counts, [35, 33, 29, 8, 53, 33, 19, 20, 8, 11, 7]);
         std::fs::remove_dir_all(dir).unwrap();
         std::fs::remove_dir_all(files).unwrap();
     }

@@ -11,6 +11,7 @@ use crate::store::Store;
 use crate::text;
 use crate::view::Selection;
 use crate::write::{self, Sink, Writer, emit};
+use crate::wtf8::Wtf8;
 use std::borrow::Cow;
 use std::collections::HashMap;
 
@@ -69,7 +70,7 @@ impl Group {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangeSource {
     pub group: Group,
-    pub path: Option<String>,
+    pub path: Option<Wtf8>,
     pub script: bool,
 }
 
@@ -86,7 +87,7 @@ impl ChangeSource {
         let group = ChangeSource::group_of(path);
         ChangeSource {
             group,
-            path: (group == Group::Other).then(|| path.to_owned()),
+            path: (group == Group::Other).then(|| Wtf8::from(path)),
             script: false,
         }
     }
@@ -94,7 +95,7 @@ impl ChangeSource {
     pub(crate) fn of_metered(m: &mut Meter, path: &str) -> Metered<ChangeSource> {
         let group = ChangeSource::group_of(path);
         let path = if group == Group::Other {
-            Some(text_copy(m, path)?)
+            Some(Wtf8::copy_str(m, path)?)
         } else {
             None
         };
@@ -128,14 +129,14 @@ impl ChangeSource {
     }
 
     fn held_bytes(&self) -> usize {
-        self.path.as_ref().map_or(0, String::capacity)
+        self.path.as_ref().map_or(0, Wtf8::capacity)
     }
 
     pub(crate) fn try_clone(&self, m: &mut Meter) -> Metered<ChangeSource> {
         Ok(ChangeSource {
             group: self.group,
             path: match &self.path {
-                Some(path) => Some(text_copy(m, path)?),
+                Some(path) => Some(path.copy(m)?),
                 None => None,
             },
             script: self.script,
@@ -278,7 +279,7 @@ pub fn login_friend_points(response_text: &[u8]) -> i64 {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutsidePeriod {
-    pub account_id: String,
+    pub account_id: Wtf8,
     pub started_at: i64,
     pub ended_at: i64,
     pub sources: Vec<SourceDelta>,
@@ -303,7 +304,7 @@ fn fruit_usage(m: &mut Meter, prior: &[(i64, i64)], delta: &AccountDelta) -> Met
 impl OutsidePeriod {
     pub fn new(account_id: &str, started_at: i64) -> OutsidePeriod {
         OutsidePeriod {
-            account_id: account_id.to_owned(),
+            account_id: Wtf8::from(account_id),
             started_at,
             ended_at: started_at,
             sources: Vec::new(),
@@ -347,7 +348,7 @@ impl OutsidePeriod {
         let mut logins = m.exact(self.logins.len())?;
         logins.extend_from_slice(&self.logins);
         Ok(OutsidePeriod {
-            account_id: text_copy(m, &self.account_id)?,
+            account_id: self.account_id.copy(m)?,
             started_at: self.started_at,
             ended_at: self.ended_at,
             sources,
@@ -471,7 +472,7 @@ impl OutsidePeriod {
         let mut logins = m.exact(self.logins.len())?;
         logins.extend_from_slice(&self.logins);
         Ok(OutsidePeriod {
-            account_id: text_copy(m, &self.account_id)?,
+            account_id: self.account_id.copy(m)?,
             started_at: self.started_at,
             ended_at: self.ended_at.max(now),
             sources,
@@ -598,7 +599,7 @@ pub(crate) fn source_json<S: Sink>(sink: &mut S, source: &ChangeSource) {
     let mut f = Fields::open(sink);
     string(f.key("group"), source.group.name());
     if let Some(path) = &source.path {
-        string(f.key("path"), path);
+        path.write_json(f.key("path"));
     }
     if source.script {
         f.key("script").put(b"true");
@@ -633,7 +634,7 @@ pub(crate) fn login_json<S: Sink>(sink: &mut S, login: &LoginBreakdown) {
 
 pub(crate) fn period_json<S: Sink>(sink: &mut S, period: &OutsidePeriod) {
     let mut f = Fields::open(sink);
-    string(f.key("accountId"), &period.account_id);
+    period.account_id.write_json(f.key("accountId"));
     f.long("startedAt", period.started_at);
     if period.ended_at != period.started_at {
         f.long("endedAt", period.ended_at);

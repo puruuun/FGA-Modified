@@ -450,6 +450,7 @@ internal class OutsideRun(private val root: File) {
         put("startedAt", e.startedAt)
         put("endedAt", e.endedAt)
         put("period", OutsideCorpus.periodText(e.period))
+        entryUtf16(e)?.let { put("utf16", it) }
     }
 
     private fun newProcess() {
@@ -542,7 +543,9 @@ internal class OutsideRun(private val root: File) {
     }
     fun deletePeriod(id: String) = apply { record("delete", with("id" to JsonPrimitive(id))) { session.delete(id) } }
     fun clear() = apply { record("clear") { session.clear() } }
-    fun deleteEntry(id: String) = apply { record("deleteEntry", with("id" to JsonPrimitive(id))) { session.deleteEntry(id) } }
+    fun deleteEntry(id: String) = apply {
+        record("deleteEntry", with(*textWithUnits("id", id).toList().toTypedArray())) { session.deleteEntry(id) }
+    }
     fun rename(id: String, name: String) = apply {
         accounts.rename(id, name)
         record("publish") { session.publish() }
@@ -757,6 +760,34 @@ internal object OutsideScenarios {
             writePeriod(A, """{"id":"stale","period":{"accountId":"$A","startedAt":$T,"sources":[{"source":{"group":"Shop"},"delta":{"qp":1}}]},
                 "resourceBaseline":{"userItem":[{"userId":"$A","itemId":100,"num":1}]},"baselineTime":${T + 1}}""")
             at(T + 9).restart().running(true).running(false)
+        },
+        OutsideScenario("period-file-paths-that-differ-only-in-a-lone-surrogate-stay-apart", listOf("surrogates")) {
+            at(T).start().respond("login/top", login(A)).save()
+            writePeriod(A, """{"id":"lone-paths","period":{"accountId":"$A","startedAt":$T,"sources":[
+                {"source":{"group":"Other","path":"a\uD800b"},"delta":{"qp":1}},{"source":{"group":"Other","path":"a\uD801b"},"delta":{"qp":2}},
+                {"source":{"group":"Other","path":"a?b"},"delta":{"qp":4}},{"source":{"group":"Other","path":"a\uDC00b"},"delta":{"qp":8}},
+                {"source":{"group":"Other","path":"a\uD800b"},"delta":{"qp":16}},{"source":{"group":"Other","path":"odd/\uD800"},"delta":{"qp":32}},
+                {"source":{"group":"Other","path":"odd/x"},"delta":{"qp":64}}]}}""")
+            at(T + 1).restart().running(true).publish().respond("odd/x", fruit(A, 8))
+            at(T + 2).restart().running(true).publish().at(T + 3).running(false)
+        },
+        OutsideScenario("period-ids-that-differ-only-in-a-lone-surrogate-delete-their-own-entry", listOf("surrogates", "delete")) {
+            val c = "7003"
+            at(T).start().respond("login/top", login(A)).respond("login/top", login(B)).respond("login/top", login(c)).save()
+            writePeriod(A, """{"id":"p\uD800","period":{"accountId":"$A","startedAt":$T,"sources":[{"source":{"group":"Shop"},"delta":{"qp":1}}]}}""")
+            writePeriod(B, """{"id":"p\uD801","period":{"accountId":"$B","startedAt":$T,"sources":[{"source":{"group":"Shop"},"delta":{"qp":2}}]}}""")
+            writePeriod(c, """{"id":"p\uDC00","period":{"accountId":"$c","startedAt":$T,"sources":[{"source":{"group":"Shop"},"delta":{"qp":4}}]}}""")
+            at(T + 1).restart().running(true).deleteEntry("p?").deleteEntry("p\uD801").deleteEntry("p\uDC00").deleteEntry("p\uD800").running(false)
+        },
+        OutsideScenario("a-new-day-login-whose-hand-over-fails-keeps-the-old-period-and-opens-nothing", listOf("failure", "day-boundary")) {
+            at(kst(10, 21)).start().respond("login/top", login()).respond("item/recover", fruit(num = 8))
+            at(kst(11, 4, 31)).failNextHandOver().respond("login/top", login(fruit = 50, grant = 370))
+            publish().at(kst(11, 5)).respond("item/recover", fruit(num = 49)).at(kst(11, 6)).running(false)
+        },
+        OutsideScenario("a-new-day-login-whose-save-fails-keeps-the-old-period", listOf("failure", "day-boundary")) {
+            at(kst(10, 21)).start().respond("login/top", login()).respond("item/recover", fruit(num = 8))
+            at(kst(11, 4, 31)).blockState(A).respond("login/top", login(fruit = 50, grant = 370))
+            unblockState(A).publish().at(kst(11, 5)).respond("item/recover", fruit(num = 49)).at(kst(11, 6)).running(false)
         },
     )
 }
