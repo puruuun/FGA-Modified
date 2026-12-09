@@ -38,19 +38,14 @@ import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.PreferenceGroupHeader
 import kotlinx.coroutines.launch
 
-/** Everything the "Chaldea auto sync" section shows. */
 data class ChaldeaSyncUi(
     val enabled: Boolean = false,
-    /** Log collection (tracker switch and consent) is on, so a sync can run. */
     val loggingOn: Boolean = false,
     val closeMinutes: Int = 30,
     val stopMinutes: Int = 10,
-    /** Root and Shizuku together; root wins when both are available. */
     val access: ChaldeaAccess = ChaldeaAccess(RootState.Unchecked, ShizukuState.NotRunning),
-    /** What the scheduler is doing now: waiting, working, or a problem that is not about one account. */
     val status: ChaldeaSyncStatus = ChaldeaSyncStatus.Idle,
     val scriptRunning: Boolean = false,
-    /** The last result of each server, kept apart so that one success does not hide the other's failure. */
     val results: Map<ChaldeaServer, ChaldeaSyncStatus> = emptyMap(),
     val engine: CaptureEngineUnavailable? = null,
 )
@@ -58,12 +53,6 @@ data class ChaldeaSyncUi(
 internal val chaldeaCloseChoices = listOf(10, 30, 60, 0)
 internal val chaldeaStopChoices = listOf(10, 30, 60)
 
-/**
- * The status lines. Access problems come first because nothing else can happen until they are fixed. Then one line
- * says which access is used (root, or Shizuku). Otherwise
- * there is one line per server that has a result (a single line, without the server name, when only one has), then
- * what the scheduler is doing now when that is not the idle state.
- */
 @Composable
 fun chaldeaStatusLines(ui: ChaldeaSyncUi): List<String> {
     if (!ui.enabled) return listOf(stringResource(R.string.chaldea_sync_status_off))
@@ -138,7 +127,6 @@ private fun chaldeaStatusText(status: ChaldeaSyncStatus): String = when (val s =
     is ChaldeaSyncStatus.RecoveryBlocked -> stringResource(R.string.chaldea_sync_status_recovery_blocked, s.code.name)
 }
 
-/** The section below the log collection settings. */
 fun LazyListScope.chaldeaSyncItems(
     ui: ChaldeaSyncUi,
     onEnabled: (Boolean) -> Unit,
@@ -201,7 +189,6 @@ private fun ChaldeaSyncNow(ui: ChaldeaSyncUi, syncNow: suspend (ChaldeaRunState?
         scope.launch {
             try {
                 val outcome = syncNow(confirmed)
-                // After the dialog the state may have changed (for example to on screen): ask again for that state.
                 ask = (outcome as? ChaldeaSyncNowOutcome.NeedsConfirm)?.state
             } finally {
                 busy = false

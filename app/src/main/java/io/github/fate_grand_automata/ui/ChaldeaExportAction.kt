@@ -24,14 +24,12 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
 
-/** One export flow shared by the tracker and log screens. */
 @Composable
 fun rememberChaldeaExport(userId: String? = null): () -> Unit {
     val export = rememberChaldeaAccountExport()
     return { export(userId) }
 }
 
-/** Allows a picker to supply a stable account id at the moment export is requested. */
 @Composable
 fun rememberChaldeaAccountExport(): (String?) -> Unit {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return {}
@@ -50,7 +48,6 @@ internal fun rememberChaldeaAccountExportAction(
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<ChaldeaExportStore.Result?>(null) }
     var request by remember { mutableStateOf<ChaldeaExportStore.Result.NeedsSaveDialog?>(null) }
-    // Last layer: the capture folder was unusable, so the user picks where the file goes.
     val saveDialog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val pending = request
         request = null

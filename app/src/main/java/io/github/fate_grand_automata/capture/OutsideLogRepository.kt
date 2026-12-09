@@ -11,7 +11,6 @@ import java.io.File
 import java.util.UUID
 import timber.log.Timber
 
-/** Entry times are milliseconds, matching BattleLogEntry. Period times are Unix seconds. */
 @Serializable
 data class OutsideLogEntry(
     val id: String,
@@ -22,7 +21,6 @@ data class OutsideLogEntry(
     val period: OutsidePeriod,
 )
 
-/** Separate file and schema: the battle log and its historical JSON remain untouched. */
 object OutsideLogRepository {
     private val state = MutableStateFlow<List<OutsideLogEntry>>(emptyList())
     val entries = state.asStateFlow()
@@ -68,7 +66,6 @@ internal class OutsideLogStore(
         entries = if (!file.exists()) emptyList() else try {
             json.decodeFromString<List<OutsideLogEntry>>(file.readText()).map { it.copy(period = it.period.mergeDuplicateSources()) }.sortedByDescending { it.endedAt }.take(retention())
         } catch (e: kotlinx.serialization.SerializationException) {
-            // Preserve unreadable history before starting a new file; I/O failures remain retryable.
             replaceFile(file, File(directory, "outside-log.corrupt-${UUID.randomUUID()}.json"))
             emptyList()
         }
@@ -92,7 +89,6 @@ internal class OutsideLogStore(
     }
 }
 
-/** Write fully before publishing; never remove the original on a failed write. */
 internal fun writeCaptureFile(file: File, text: String) {
     check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
     val temp = File(file.parentFile, file.name + ".tmp")
@@ -103,7 +99,7 @@ internal fun writeCaptureFile(file: File, text: String) {
     replaceFile(temp, file)
 }
 
-/** Same atomic replace as [writeCaptureFile], streamed so a large file never exists as a String (issue #258). */
+// #258
 internal fun writeCaptureStream(file: File, write: (java.io.OutputStream) -> Unit) {
     check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
     val temp = File(file.parentFile, file.name + ".tmp")

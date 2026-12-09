@@ -2091,13 +2091,13 @@ Opus가 두 가지로 돌려보냈고(Sonnet은 1차를 통과), planner가 스�
 | 결정 | 구현 |
 |---|---|
 | 1 운영 길 하나, Kotlin은 이음매 뒤 | 위 1절. `CT:158`, `CT:169`(`engine()`), 엔진 길은 `handleEngineResponse`(`CT:429`), 수명주기는 각 함수의 `engine == null` 갈래 |
-| 2 엔진 없음·멈춤 | `CaptureEngineUnavailable.Stopped(call)`(`RustCaptureParser.kt:36`). 102를 받으면 `status()`의 `unavailable`(호출 종류)을 이유로 둠(`CE:153-162`). 그 뒤 `available()`이 거짓이라 응답은 해석하지 않고(`CE:200-203`), 세지 않고(`guardedCapture`가 `CaptureEngineStopped`를 넘김, `CT:717`), 수명주기는 `engine.available()` 검사와 `lifecycle`/`quietly`로 건너뜀. 스크립트에 예외가 가지 않음. 이유 문구는 `ui/CaptureEngineReason.kt`(EN, KO, JA `capture_engine_stopped`, `capture_engine_stopped_unknown`, `capture_state_engine_unavailable`). 수집 화면(`GainsTrackerScreen.kt:936`), 대시보드(`AccountDashboardScreen.kt:101`), Chaldea 내보내기(`ChaldeaExportAction.kt:91`), Chaldea 자동 반영 상태 줄(`ChaldeaSyncSection.kt:71`)이 같은 이유를 보임. 카드와 위젯은 `summary.json`이라 그대로. 사용 설명서 `wiki/scripts/Log-Collection-Setup-KR.md` 67줄 |
+| 2 엔진 없음·멈춤 | `CaptureEngineUnavailable.Stopped(call)`(`RustCaptureParser.kt:36`). 102를 받으면 `status()`의 `unavailable`(호출 종류)을 이유로 둠(`CE:153-162`). 그 뒤 `available()`이 거짓이라 응답은 해석하지 않고(`CE:200-203`), 세지 않고(`guardedCapture`가 `CaptureEngineStopped`를 넘김, `CT:717`), 수명주기는 `engine.available()` 검사와 `lifecycle`/`quietly`로 건너뜀. 스크립트에 예외가 가지 않음. 이유 문구는 `ui/CaptureEngineReason.kt`(EN, KO, JA `capture_engine_stopped`, `capture_engine_stopped_unknown`, `capture_state_engine_unavailable`). 수집 화면(`GainsTrackerScreen.kt:936`), 대시보드(`AccountDashboardScreen.kt:95`), Chaldea 내보내기(`ChaldeaExportAction.kt:88`), Chaldea 자동 반영 상태 줄(`ChaldeaSyncSection.kt:60`)이 같은 이유를 보임. 카드와 위젯은 `summary.json`이라 그대로. 사용 설명서 `wiki/scripts/Log-Collection-Setup-KR.md` 67줄 |
 | 3 해석은 하나씩, C1 잠금 | `parse`가 `callLock` 안에서 하나씩(`CE:202`). `RustCaptureParser`와 C1 내보내기는 그대로(C2-6에서 지움) |
 | 4 코드 표 | 3절 |
 | 5 `needsDisk` | `computed(bound)`(`CE:184-194`): `disk.run { load() }` 뒤 같은 인자로 다시. 상한은 `merge`, `restore`, `roster` 1, 주회 호출 2. 넘거나 `load`가 코드이면 실패 |
 | 6 스레드 | `disk.run` 안: `load`, `writeRoster`, `writeDiagnostic`, `saveState`, `prefetch`, `loadFolder`, `readState(disk = true)`뿐(`CE:182` `onDisk`, `CE:339`, `CE:377`). 나머지는 부르는 스레드. 전환 횟수 비교는 6절 |
 | 7 인자 | `servers`: `serversOf(outsideAccounts())`(`CT:542-545`, `CT:468`), 응답의 `outside`는 병합 답의 `periodAccounts` + 응답 계정(`CT:452`). `IndexView`(`CA:96`). 남길 계정 `keep()`(`CA:102`) = 현재 계정, 서버별 현재 계정, `dirty`, 세 `trim()` 자리(`CA:438` 응답, `CA:499` 되돌리기, `CA:564` 저장)에서 `retain`(`CA:568-572`). 기간 id 후보 하나(`CT:466`, 쓰이면 `CT:523`에서 비움). 효과 실행기 `execute`(`CT:498`): `unlessStateFile`(`CT:504`), `stoppedAt`과 `outsidePublish`(`CT:514-519`) |
-| 8 `readState` | `CT:318-346`: 잠금 밖에서 `disk = false`, `none`일 때만 `disk = true`(`disk.run`). 세대로 `same`이면 가진 사본. 대시보드 계정 사본 하나(`dashboardCopy`, `loadState`만 둠), `releaseState`(`CT:314`)와 `AccountDashboardViewModel.onCleared`(`:146`)에서 버림 |
+| 8 `readState` | `CT:318-346`: 잠금 밖에서 `disk = false`, `none`일 때만 `disk = true`(`disk.run`). 세대로 `same`이면 가진 사본. 대시보드 계정 사본 하나(`dashboardCopy`, `loadState`만 둠), `releaseState`(`CT:314`)와 `AccountDashboardViewModel.onCleared`(`:135`)에서 버림 |
 | 9 옛 단일 파일 | `CaptureAccounts.migrate(legacy)`와 그 부르기를 지움. 루트에 남은 `account-state.json`은 읽지도 지우지도 않음(`aLeftoverRootStateFileIsNeitherReadNorDeleted`). `CaptureAccountsTest`의 옛 테스트 둘을 지움. 설계 C2.9 "상태 파일이 깨짐" 행을 고침 |
 | 10 지우기 순서, 폴더 | `dropAccount`(`CA:511`)와 `clearAccounts`(`CA:523`)는 폴더 지우기(`CA:509`, `CA:521`의 `check`)가 성공한 뒤. `loadFolder`와 `adoptFolder`는 붙여 부름(`CE:338-342`, 풀기는 둘 다 부른 뒤) |
 
@@ -2212,12 +2212,16 @@ C2-5a 7절의 표 순서입니다.
 | G12 | 스크립트 시작의 `servers`를 빈 맵으로(`CT:543`) | 같은 테스트 |
 | G13 | `loadFolder`와 `adoptFolder` 사이에 다른 호출 | `aLeftoverFolderIsLoadedAndAdoptedBackToBack` |
 
-## 10. C2-6에 남는 것
+## 10. 주석 규칙
+
+- 건드린 파일의 fork 주석을 지웠습니다(`comment_check.py touched`): `OutsideLogRepository.kt`, `ChaldeaExportAction.kt`, `AccountDashboardScreen.kt`, `AccountDashboardViewModel.kt`, `ChaldeaSyncSection.kt`, `CaptureAccounts.kt`. 이슈를 가리키던 것은 출처 표시(`// #258`, `// #730`)로 남겼습니다. 대시보드 제목 줄의 360dp 계산(아이콘 48dp 셋이면 제목 약 160dp라 좁은 화면에서 아이콘을 줄임)은 `d6253c6fd`에서 왔고 여기에 적습니다.
+
+## 11. C2-6에 남는 것
 
 - `RustCaptureParser`와 C1 `parse` 내보내기, Kotlin 핵심(`CaptureCore.Kotlin`, `CaptureRunSession`, `CaptureOutsideSession`, `AccountState` 계산, `KotlinCaptureParser`), `KotlinParserFixture`. 기존 테스트가 Kotlin 핵심으로 도는 동안 남깁니다.
 - `CaptureAccounts`의 Kotlin 갈래(`resident`, `migrateFolder`, 본문 판 `apply`, `applyFriends`, `recordFriendFields`).
 
-## 11. C2-5c가 할 일
+## 12. C2-5c가 할 일
 
 - 태블릿(실제 ARM)에서 앱의 길 속도(기준 5)와 엔진 핵심의 메모리.
 - 기기에서 엔진 없음·멈춤 문구(수집 화면, 대시보드, Chaldea)를 확인.
