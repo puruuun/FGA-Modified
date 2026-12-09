@@ -395,3 +395,31 @@
 
   - `login/top`의 Kotlin 값은 24~40 ms로 흔들리고 Rust는 36~37 ms로 고릅니다. `friend/top`은 세 번 모두 Rust가 느리고(약 17~25 ms), `follower/list`는 세 번 모두 Rust가 빠릅니다.
   - 단계: 같은 9 MB `friends.json`을 처음부터 끝까지 읽을 때, Rust의 풀기(약 71 ms)가 kotlinx의 풀기(약 37 ms)보다 약 1.8배 느립니다. C2-5s 후보입니다.
+
+## PC (C2-5b, app path)
+
+- 날짜 2026-12-10, 소유자 PC(Windows 11), JDK 21. 엔진은 호스트 라이브러리(`cargo build -p fga-ffi --release`, `native/target/release/fga_ffi.dll`)를 JNI로 부릅니다. 태블릿은 재지 않았습니다(C2-5c).
+- 장치: `CaptureC2AppSpeedTest.bothCoresThroughTheTrackerOnThePc`(`FGA_C2_ENGINE_LIB`, `FGA_C2_SPEED_OUT`). 진짜 `CaptureTracker.onGameResponse`와 수명주기 호출을 두 핵심으로 돌립니다.
+  - Kotlin 핵심: 지금 앱의 길(C1 `RustCaptureParser` 해석 + Kotlin 계산).
+  - 엔진 핵심: C2-5b의 길(`CaptureEngine` 어댑터, JNI, 답 풀기, `needsDisk` 왕복 포함).
+  - 두 쪽 모두 `DiskRunner.Direct`(디스크 스레드로 넘어가는 시간은 빼고, 파일 일은 넣음), 저장 예약은 돌리지 않음(저장 줄에서 따로 잼). `publish()`, 서포트 목록 모양 진단 같은 Kotlin에 남는 일은 두 쪽 모두 들어갑니다.
+- 본문과 상태는 "PC (C2-5a)"와 같은 생성기입니다: `login/top` 행 26,500, `friend/top` 친구 6,000(명단 있음, 바뀜 없음), `follower/list` 지원 20명, 작은 `home/top`, 기간이 열린 `item/use`, 주회 중 `battle/result`(드롭 60행). 저장된 `account-state.json`은 4 MB를 넘는지 확인합니다(약 5 MB).
+- 저장은 `CaptureTracker.save(id)`(상태, `account.json`, `summary.json`, 현재 표시 파일, `retain`)입니다. 스크립트 시작은 `startRun("KR")`(게임 밖 스크립트 시작 + 주회 시작), 끝은 `finishRun(entry)`(게임 밖 스크립트 끝 + 주회 끝)입니다.
+- 20회 데운 뒤 5회 중앙값(ms). Kotlin 1 → 엔진 1 → 엔진 2 → Kotlin 2 순서로 번갈아 돌렸습니다. 배수는 Kotlin ÷ 엔진(1회째끼리, 2회째끼리)이고, 1보다 작으면 엔진이 느린 것입니다. 재기 전에 버린 응답 0, 엔진 사용 가능, 전투 결과 전달을 확인합니다.
+
+| 측정 | Kotlin 1 | Kotlin 2 | 엔진 1 | 엔진 2 | 배수 1 | 배수 2 |
+|---|---:|---:|---:|---:|---:|---:|
+| `login/top`(행 26,500) | 63.8184 | 60.0616 | 39.8140 | 39.4358 | 1.60 | 1.52 |
+| `friend/top`(친구 6,000) | 234.5117 | 230.9881 | 171.2711 | 168.1623 | 1.37 | 1.37 |
+| `follower/list` | 115.8362 | 103.4078 | 79.2738 | 78.1701 | 1.46 | 1.32 |
+| `home/top`(작은 응답) | 61.2994 | 56.3566 | 2.1767 | 2.0012 | 28.16 | 28.16 |
+| `item/use`(게임 밖, 기간 파일 쓰기 포함) | 60.5427 | 58.0762 | 2.4048 | 1.8786 | 25.18 | 30.91 |
+| `battle/result`(주회 중) | 75.0880 | 66.5408 | 4.9625 | 4.8741 | 15.13 | 13.65 |
+| 저장(5 MB 상태) | 10.2429 | 9.5270 | 6.4303 | 6.3395 | 1.59 | 1.50 |
+| **스크립트 시작** | 0.0044 | 0.0032 | 0.0170 | 0.0143 | **0.26** | **0.22** |
+| **스크립트 끝** | 0.0104 | 0.0084 | 0.0275 | 0.0177 | **0.38** | **0.47** |
+
+- 판정
+  - 응답 줄과 저장 줄은 모두 엔진이 빠릅니다. "PC (C2-5a)"에서 Rust가 느리던 `login/top`, `friend/top`은 앱의 길에서는 엔진이 빠릅니다. 지금 앱의 Kotlin 길은 C1 Rust 해석에 JNI와 보기(`view`)의 kotlinx 풀기가 붙고, 엔진 길은 보기를 만들지 않기 때문입니다(`follower/list`만 보기를 받음).
+  - 스크립트 시작과 끝은 엔진이 느립니다(0.22~0.47배). 절대값은 0.014~0.028 ms입니다. 시간을 쓰는 단계는 **JNI와 답 풀기**입니다(추정): 엔진 길은 시작에 세 호출(`outsideAccounts`, `outsideScriptStart`, `runStart`), 끝에 두 호출(`outsideScriptEnd`, `runFinish`)을 JNI로 건너고 답마다 kotlinx로 풉니다. 엔진 안의 일은 "PC (C2-5a)"에서 Rust로 바로 부를 때 0.0013 ms, 0.0011 ms였고, 상태가 상주라 `needsDisk` 왕복은 없습니다. 이 줄은 스크립트마다 한 번이고 자동화의 판단에 닿지 않습니다.
+- 출력: 콘솔의 `C2-5b PC APP` 줄. 본문 파일은 쓰지 않습니다.

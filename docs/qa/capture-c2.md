@@ -1751,7 +1751,7 @@ JNI 클래스는 `io.github.fate_grand_automata.capture.RustCaptureEngine`입니
 - **`IndexView`**: `ids`는 `stored.ids`(색인 순서), `current`는 `isCurrent`(`CA:93`)가 참인 계정(`currentId`와 서버별 현재 계정), `serverCurrent`는 서버마다 `currentId(server)`(`CA:85`, 서버 표시가 맞는 것만)입니다. 호출 바로 전의 값입니다.
 - **남길 계정(`retain`의 `keep`)**: `trim()`(`CA:475-478`)의 규칙 그대로 `isCurrent(id) || id in dirty`인 계정입니다. Kotlin은 `resident`를 들지 않고, `dirty`(상태 파일을 아직 쓰지 않은 계정)는 그대로 듭니다.
 - **디스크 스레드(#258, `DiskRunner`, `CT:111-121`)**: 지금 Kotlin은 파일 일만 낮은 우선순위의 `capture-disk` 스레드(`THREAD_PRIORITY_BACKGROUND`, `CT:103-112`)에서 돌리고(`disk.run`), 부르는 쪽은 기다립니다. 계산은 부르는 스레드에서 합니다(예: 응답에서는 `CA:339`의 `stateOf`의 읽기만 디스크이고 `CA:340`의 `reduce`는 연결 스레드). 엔진도 같게 나눴습니다(planner 결정, 2차 검토). 파일 일(읽기와 풀기, 직렬화와 쓰기)만 하는 호출은 `disk.run { … }` 안에서, 나머지는 부르는 스레드에서 부릅니다.
-  - **디스크 요청**(2절): 계산하는 호출이 상주가 아닌 상태나 명단 파일이 필요하면 아무것도 바꾸지 않고 `needsDisk`로 답합니다. Kotlin은 `disk.run { load() }` 뒤 같은 호출을 같은 인자로 다시 부릅니다. 엔진이 청하는 때는 Kotlin이 지금 `disk.run`으로 넘어가는 때와 같습니다(색인에 있고 상주가 아닐 때의 `stateOf`, 명단이 있을 때의 `roster(id)`). 그래서 디스크 스레드로 넘어가는 횟수도 같습니다. 주회 호출은 자기 계정을 읽지 못하면 서버의 현재 계정을 한 번 더 청합니다(`runState()`의 두 `stateOf`, `CT:206`).
+  - **디스크 요청**(2절): 계산하는 호출이 상주가 아닌 상태나 명단 파일이 필요하면 아무것도 바꾸지 않고 `needsDisk`로 답합니다. Kotlin은 `disk.run { load() }` 뒤 같은 호출을 같은 인자로 다시 부릅니다. 엔진이 청하는 때는 Kotlin이 지금 `disk.run`으로 넘어가는 때와 같습니다(색인에 있고 상주가 아닐 때의 `stateOf`, 명단이 있을 때의 `roster(id)`). 그래서 디스크 스레드로 넘어가는 횟수도 같습니다. 다만 두 경우는 엔진이 덜 넘어갑니다. (a) 주회 호출의 자기 계정이 서버의 현재 계정이기도 하고 읽지 못할 때: Kotlin은 `runState()`의 두 `stateOf`(`CT:206`)로 같은 파일을 두 번 읽고(2번), 엔진은 한 번 청합니다(1번). (b) 요약 없는 옛 폴더(`CA:136`, `CA:138`): Kotlin은 상태와 명단을 따로 넘어가고(2번), 엔진은 `loadFolder` 한 번입니다(1번). 그 밖에는 주회 호출이 자기 계정을 읽지 못하면 서버의 현재 계정을 한 번 더 청합니다(`runState()`의 두 `stateOf`, `CT:206`). C2-5b가 호스트 라이브러리로 횟수를 비교했습니다("캡처 C2-5b" 6절).
 
 | 엔진 호출 | 스레드 | 하는 일 | 지금 Kotlin의 같은 일과 스레드 |
 |---|---|---|---|
@@ -1786,7 +1786,7 @@ JNI 클래스는 `io.github.fate_grand_automata.capture.RustCaptureEngine`입니
 | `CT:126` | `CaptureAccounts` 생성 | 없음 | 그대로. 색인, 현재 표시, `dirty`, `sideDirty`, `summary.json`, `account.json`은 Kotlin |
 | `CT:127` | `CaptureRunSession` 생성 | 없음(엔진 안의 세션) | 지움 |
 | `CT:128-129` | `CaptureOutsideSession` 생성 | 없음(엔진 안의 세션) | 효과 실행기로 바꿈: `handOver` → `OutsideLogRepository.add`, `publish` → `openOutsideEntries`, 표시 이름은 그때의 `displayName(id) ?: "#id"`. 기간 id 후보 하나(결정 5) |
-| `CT:152`(`initSummaries`), `CT:160`(`init`) → `CA:107` | `stored.load`가 `directory`를 정함 | `CA:107`이 `directory`를 정할 때마다 `open(root)` → 없음. `root`는 `CertStore.directory(context)` | 그대로. 위젯만 돈 프로세스(`initSummaries`만)에서도 `snapshot`, `loadState`가 엔진에서 파일을 읽습니다(열지 않으면 `readState`가 `none`, `engine.rs:1122-1124`) |
+| `CT:152`(`initSummaries`), `CT:160`(`init`) → `CA:107` | `stored.load`가 `directory`를 정함 | `CA:107`이 `directory`를 정할 때마다 `open(root)` → 없음. `root`는 `CertStore.directory(context)` | 그대로. 위젯만 돈 프로세스(`initSummaries`만)에서도 `snapshot`, `loadState`가 엔진에서 파일을 읽습니다(열지 않으면 `readState`가 `none`, `engine.rs:1323-1325`) |
 | `CT:152`(`initSummaries`) | 요약 있는 폴더만 색인(`migrateLegacy = false`) | 위 `open`뿐 | 그대로(상태 파일을 읽지 않음) |
 | `CT:160`(`init`), `CA:108-116` | 요약 없는 폴더 옮기기(`migrateFolder`, `CA:135-143`) | 요약 없는 폴더마다 `disk.run { loadFolder(name) }`, 그다음 부르는 스레드에서 `adoptFolder(name, 0)` → `folder` | `listed`: `summary`, `gameName`, `friendCount`, `friendUpdatedAt`으로 색인 항목, `sideDirty`. `rewrite`이면 `dirty`(엔진이 상태를 상주로 듦). 그 밖: 경고 "saved account state is unreadable". 루트의 옛 단일 파일(`CA:129`, `migrate` `CA:484-502`)은 C2-5b가 지움(C2-5 계획) |
 | `CA:128-131` | `migrate` 뒤 저장 전이면 `save()` | 아래 저장 행 | 실패는 경고(`CA:130`) 그대로 |
@@ -2071,4 +2071,154 @@ Opus가 두 가지로 돌려보냈고(Sonnet은 1차를 통과), planner가 스�
 | 3 `CA:362` 행(Sonnet N2) | `changed`, `unchanged`, `noState`일 때만 `retain`, `tooLarge`, `malformed`, `outOfMemory`는 부르지 않음 | 7절 |
 | 3 실패한 병합의 `applied`(Sonnet N4) | 지우지 않음(실패는 아무것도 바꾸지 않음) | 6절, `a_failed_merge_keeps_the_applied_step_of_its_handle` |
 
-- 속도: 나눈 호출은 같은 일을 두 호출로 한 것이라 [capture-c2-speed.md](capture-c2-speed.md)의 PC 값은 다시 재지 않았습니다. 디스크 요청은 Kotlin이 디스크 스레드로 넘어가던 때에만 나므로 연결 스레드가 기다리는 횟수도 같습니다. 기준 5는 C2-5c의 태블릿 측정이 봅니다.
+- 속도: 2차 검토에서 Opus 검증자가 PC에서 다시 쟀습니다. 나누기 전후 엔진의 차이는 -1.03~+2.84 ms로 흔들림 안이었습니다. 두 번 잰 값(ms, Kotlin / Rust): `login/top` 25.7, 35.2 / 37.1, 37.0, `friend/top` 160.0, 152.1 / 172.2, 167.7, `follower/list` 96.2, 93.0 / 77.7, 75.4, `battle/result` 82.7, 84.1 / 4.6, 4.5. 디스크 요청은 Kotlin이 디스크 스레드로 넘어가던 때에만 나므로 연결 스레드가 기다리는 횟수도 같습니다(두 예외는 7절). 앱 경로의 PC 값은 "캡처 C2-5b" 8절, 기준 5는 C2-5c의 태블릿 측정이 봅니다.
+
+# 캡처 C2-5b: Kotlin 어댑터 (설계 0027)
+
+- 날짜 2026-12-10, #952, 브랜치 `feat/c2-5b-adapter`(`rust` `e8f881832` 위). 지시: `c2-5b` 프롬프트의 planner 결정 1~10.
+- 줄 번호는 이 브랜치의 `app/src/main/java/io/github/fate_grand_automata/capture/`입니다. `CT`는 `CaptureTracker.kt`, `CA`는 `CaptureAccounts.kt`, `CE`는 `CaptureEngine.kt`, `RCE`는 `RustCaptureEngine.kt`입니다. C2-5a 7절의 지도는 `rust` `9e324fd86`의 줄이고, 아래 표는 그 행마다 이 브랜치에서 구현한 줄입니다.
+
+## 1. 이음매와 핵심 고르기
+
+- `CaptureCore`(`CT:44`)는 둘입니다: `Kotlin`(지금까지의 계산)과 `Engine(engine)`. `CaptureTracker.core`(`CT:158`)의 기본값은 엔진이고, 바꾸면 `CaptureAccounts.engine`과 대시보드 사본이 함께 바뀝니다.
+- 운영 길은 엔진 하나입니다(결정 1). Kotlin 핵심은 C2-6까지 이 이음매 뒤에 남고, 테스트가 `KotlinParserFixture`(`install`, `use`, `withParser`)로 넣습니다. 기존 테스트는 준비만 바꾸었고 단언은 그대로입니다(`RustCaptureParserTest`의 세 테스트, 기기 QA `CaptureStateProbeCase`도 Kotlin 핵심을 넣음).
+- 라우팅, 색인, `dirty`/`sideDirty`, `summary.json`, `account.json`, 현재 표시 파일, 저장 예약, 버린 응답 수, 공개는 두 핵심이 같은 Kotlin 코드를 씁니다. `CaptureAccounts`는 공통 부분을 `route`(`CA:410`)와 `applyFriends`(`CA:300`)의 inline 함수로 나누고, 엔진 길은 그 안에서 `merge`, `roster`를 부릅니다. 응답의 사실은 `ResponseFacts`(Kotlin은 본문에서 늦게 읽는 `BodyFacts`, 엔진은 `EngineParsed`)로 같습니다.
+- JNI: `RustCaptureEngine`(`RCE`, `external fun` 38개, 모두 `ByteArray?`)과 그것을 감싼 `CaptureEngineNative`. 어댑터 `CaptureEngine`(`CE:96`)이 코드, 풀기, `needsDisk`, 디스크 자리를 맡습니다.
+- 테스트용 손잡이(모두 `internal`): `CaptureTracker.scheduler`, `diskRunner`, `warned`, `initAt`, `restartForTest`, `OutsideLogRepository.resetForTest`.
+
+## 2. planner 결정과 구현
+
+| 결정 | 구현 |
+|---|---|
+| 1 운영 길 하나, Kotlin은 이음매 뒤 | 위 1절. `CT:158`, `CT:169`(`engine()`), 엔진 길은 `handleEngineResponse`(`CT:429`), 수명주기는 각 함수의 `engine == null` 갈래 |
+| 2 엔진 없음·멈춤 | `CaptureEngineUnavailable.Stopped(call)`(`RustCaptureParser.kt:36`). 102를 받으면 `status()`의 `unavailable`(호출 종류)을 이유로 둠(`CE:153-162`). 그 뒤 `available()`이 거짓이라 응답은 해석하지 않고(`CE:200-203`), 세지 않고(`guardedCapture`가 `CaptureEngineStopped`를 넘김, `CT:717`), 수명주기는 `engine.available()` 검사와 `lifecycle`/`quietly`로 건너뜀. 스크립트에 예외가 가지 않음. 이유 문구는 `ui/CaptureEngineReason.kt`(EN, KO, JA `capture_engine_stopped`, `capture_engine_stopped_unknown`, `capture_state_engine_unavailable`). 수집 화면(`GainsTrackerScreen.kt:936`), 대시보드(`AccountDashboardScreen.kt:101`), Chaldea 내보내기(`ChaldeaExportAction.kt:91`), Chaldea 자동 반영 상태 줄(`ChaldeaSyncSection.kt:71`)이 같은 이유를 보임. 카드와 위젯은 `summary.json`이라 그대로. 사용 설명서 `wiki/scripts/Log-Collection-Setup-KR.md` 67줄 |
+| 3 해석은 하나씩, C1 잠금 | `parse`가 `callLock` 안에서 하나씩(`CE:202`). `RustCaptureParser`와 C1 내보내기는 그대로(C2-6에서 지움) |
+| 4 코드 표 | 3절 |
+| 5 `needsDisk` | `computed(bound)`(`CE:184-194`): `disk.run { load() }` 뒤 같은 인자로 다시. 상한은 `merge`, `restore`, `roster` 1, 주회 호출 2. 넘거나 `load`가 코드이면 실패 |
+| 6 스레드 | `disk.run` 안: `load`, `writeRoster`, `writeDiagnostic`, `saveState`, `prefetch`, `loadFolder`, `readState(disk = true)`뿐(`CE:182` `onDisk`, `CE:339`, `CE:377`). 나머지는 부르는 스레드. 전환 횟수 비교는 6절 |
+| 7 인자 | `servers`: `serversOf(outsideAccounts())`(`CT:542-545`, `CT:468`), 응답의 `outside`는 병합 답의 `periodAccounts` + 응답 계정(`CT:452`). `IndexView`(`CA:96`). 남길 계정 `keep()`(`CA:102`) = 현재 계정, 서버별 현재 계정, `dirty`, 세 `trim()` 자리(`CA:438` 응답, `CA:499` 되돌리기, `CA:564` 저장)에서 `retain`(`CA:568-572`). 기간 id 후보 하나(`CT:466`, 쓰이면 `CT:523`에서 비움). 효과 실행기 `execute`(`CT:498`): `unlessStateFile`(`CT:504`), `stoppedAt`과 `outsidePublish`(`CT:514-519`) |
+| 8 `readState` | `CT:318-346`: 잠금 밖에서 `disk = false`, `none`일 때만 `disk = true`(`disk.run`). 세대로 `same`이면 가진 사본. 대시보드 계정 사본 하나(`dashboardCopy`, `loadState`만 둠), `releaseState`(`CT:314`)와 `AccountDashboardViewModel.onCleared`(`:146`)에서 버림 |
+| 9 옛 단일 파일 | `CaptureAccounts.migrate(legacy)`와 그 부르기를 지움. 루트에 남은 `account-state.json`은 읽지도 지우지도 않음(`aLeftoverRootStateFileIsNeitherReadNorDeleted`). `CaptureAccountsTest`의 옛 테스트 둘을 지움. 설계 C2.9 "상태 파일이 깨짐" 행을 고침 |
+| 10 지우기 순서, 폴더 | `dropAccount`(`CA:511`)와 `clearAccounts`(`CA:523`)는 폴더 지우기(`CA:509`, `CA:521`의 `check`)가 성공한 뒤. `loadFolder`와 `adoptFolder`는 붙여 부름(`CE:338-342`, 풀기는 둘 다 부른 뒤) |
+
+## 3. 코드 처리
+
+| 답 | 응답 자리(`guardedCapture`) | 바깥 자리(게임 밖, 수명주기) | 구현 |
+|---|---|---|---|
+| 2~10(해석이 거절) | 기록하지 않고 세지 않음 | - | `CE:213` |
+| 11 | `OutOfMemory`로 셈 | 경고 하나(`outsideWork`, `quietly`) | `CE:139` |
+| 100, 101 | `HandlerFailure`로 셈. 엔진이 멈췄으면(`status`에 이유) 그 뒤는 결정 2 | 경고 하나 | `CE:146-148` |
+| 102 | 세지 않음, 결정 2 | 건너뜀 | `CE:140-143`, `CE:214-217` |
+| 103 | `TooLarge`로 셈 | 경고 하나 | `CE:144`, `CT:722` |
+| 104 | `IOException`이 그 자리에서 하던 일(응답 자리는 `HandlerFailure`, 저장은 저장 실패 경고, 효과는 `stoppedAt`) | 경고 | `CE:145` |
+| 답이 `{`로 시작하지 않음, JSON이 아님, `schema` ≠ 1, 빈 답 | 실패(`RustCaptureFailure`) | 경고 | `CE:164-178`, `CE:132` |
+
+- `parse` 답은 앞머리 `{"schema":N,"handle":H,`에서 핸들을 먼저 읽고(`CE.handleOf`), 풀기가 실패하면 그 핸들을 놓고 던집니다(`CE:220-239`). 응답 처리 전체는 `try { … } finally { releaseQuietly(handle) }`입니다(`CT:433-463`). 엔진이 그 사이에 멈추면 놓기는 102라 부르지 않습니다(엔진이 모든 호출을 거절하므로 남는 것이 없음).
+- 병합 답 `malformed`, `outOfMemory`는 Kotlin처럼 경고 하나 뒤 끝(`CA:390-393`), `tooLarge`는 `TooLarge`로 셈(`CA:394`). 명단 답 `tooLarge`, `outOfMemory`도 같은 자리에서 셈(`CA:294-295`).
+
+## 4. 지도 행과 구현 줄
+
+C2-5a 7절의 표 순서입니다.
+
+| C2-5a 행 | 구현 |
+|---|---|
+| `CT:126-129` 객체 | `CT:152-155`, 효과 실행기 `CT:498-529`, 표시 이름 `CT:531-534` |
+| `CA:107` `open(root)` | `CA:108`(`initSummaries`와 `init` 모두 `load`를 거침) |
+| `CT:152` 요약 있는 폴더만 | `CA:104-136`(`migrateLegacy = false`이면 옮기지 않음) |
+| `CA:108-116` 요약 없는 폴더 | `CA:118-121`, `CA:148-154`(`listed`이면 색인, `rewrite`이면 `dirty`, 그 밖은 경고 `CA:122`) |
+| `CA:128-131` 저장 | `CA:134-136` |
+| `CT:165` `outsideLoad` | `CT:233-234`, `CT:257-270`(`ids`는 색인 순서 `stored.ids`), 되돌리기 `CA:489-505` |
+| `CT:170-179` 미리 읽기 | `CT:239-253`, `CT:272-281`(`dirty`와 이미 든 계정은 건너뜀) |
+| `CT:239-241` 해석 | `CT:430-432`, `CE:200-240` |
+| `CT:247` 친구 필드 진단 | `CA:247-260` |
+| `CT:248` 서포트 목록 모양 | `CT:439`(`view`가 있을 때) |
+| `CT:249-250` 명단 | `CT:440-446`, `CA:285-298`, `CA:300-340` |
+| `CT:256-258` 병합, `CA:362` `trim()` | `CT:447`, `CA:380-408`, `CA:410-440` |
+| `CT:259-263` 주회와 전투 결과 | `CT:448-450`(`delivered`이면 전달, 그다음 `failure`이면 던짐) |
+| `CT:264` 게임 밖 기록 | `CT:451-454` |
+| `CT:265-269` 공개, 저장 예약 | `CT:455-459` |
+| `CT:216-217` 수집 켜기·끄기 | `CT:357-383` |
+| `CT:274`, `CT:278` 스크립트 시작 | `CT:536-545`, `CT:553-563` |
+| `CT:275` 서비스 멈춤 | `CT:547-551` |
+| `CT:279` 주회 시작 | `CT:561` |
+| `CT:282-283` 모으기 끝 | `CT:565-577` |
+| `CT:286-287` 주회 끝(항목 없음) | `CT:579-595`(아래 7절의 차이) |
+| `CT:291-299` 주회 끝(기록 항목) | `CT:597-623` |
+| `CT:301` 버리기 | `CT:625-634` |
+| `CT:306-307` 모두 지우기 | `CT:636-647`, `CA:520-529` |
+| `CT:314-317` 이름 바꾸기 | `CT:649-656` |
+| `CT:322-323` 계정 지우기 | `CT:658-667`, `CA:507-518` |
+| `CT:133`, `CT:138` 게임 밖 항목 지우기 | `CT:189-201` |
+| `CA:439-472` 저장 | `CA:531-566`(`saveState`가 `notHeld`이면 건너뜀 `CA:542`), `CT:684-693` |
+| `CA:470` `trim()` | `CA:564`, `CA:568-572` |
+| `CT:193-204` 읽기 | `CT:297-346` |
+| 효과 실행기 | `CT:498-529` |
+
+## 5. 테스트
+
+| 테스트 | 무엇 | 수 |
+|---|---|---|
+| Rust `engine::tests::the_adapter_reply_fixture_is_what_the_engine_writes` | 엔진이 쓰는 답 바이트 79가지(`native/fga-capture/tests/c2/engine/adapter-replies.json`, 17,147 바이트)를 만들고 매번 비교(`FGA_C2_ENGINE_WRITE`로 다시 씀) | 1 |
+| `CaptureEngineAdapterTest` | 가짜 네이티브(`FakeEngineNative`)가 위 바이트를 돌려줌. 해석·병합·명단·되돌리기·읽기·주회·게임 밖·폴더·저장 답의 풀기, 코드마다, 나쁜 답, 풀지 못한 해석 답의 핸들 놓기, `needsDisk` 상한, 엔진 없음(`NotPackaged`, `LoadFailed`, `Stopped`), 디스크 자리(기록하는 `RecordingDisk`, 38가지 호출), 세 `trim()` 자리의 `retain`과 남길 계정, 지우기 순서, `loadFolder` → `adoptFolder`, 추적기의 멈춤·코드·효과 실패 | 21 |
+| `CaptureEngineEqualityTest`(`FGA_C2_ENGINE_LIB`) | 진짜 `CaptureTracker`를 Kotlin 핵심(+`RustCaptureParser`)과 엔진 핵심으로 같은 흐름에 돌려 단계마다 비교 | 2 |
+| `CaptureEngineConcurrencyTest`(`FGA_C2_ENGINE_LIB`) | 응답 스레드 3, 읽기 스레드 1, 수명주기 스레드 1, 수집 켜기·끄기 스레드 1을 진짜 디스크 스레드와 함께 | 1 |
+| `CaptureC2AppSpeedTest`(`FGA_C2_ENGINE_LIB`, `FGA_C2_SPEED_OUT`) | 8절 | 1 |
+| `CaptureAccountsTest` | 옛 테스트 둘을 지우고 `aLeftoverRootStateFileIsNeitherReadNorDeleted` | 18 |
+
+- 같음(6절): 합성 16흐름 283단계(응답 97), 녹화 7흐름 479단계(응답 175, `FGA_CAPTURE_SAMPLES=build/captures/c1`, 내용은 열거나 출력하지 않음). 다름 0, 전환 횟수 다름 0.
+- 동시: 응답 388, 엔진 호출 2,554(디스크 스레드 407). 실패 0, 교착 없음(300초 안에 끝남), 끝에 핸들 0, 기다리는 바이트 0, 캡처 잠금을 쥔 채 `parse`를 부른 일 0, 디스크 호출이 디스크 스레드 밖에서 돈 일 0.
+- `./gradlew.bat :app:compileDebugKotlin -Pfga.native=false` 통과. 같은 설정의 `aBuildWithoutTheEngineReportsItIsNotPackaged`가 `NotPackaged`를 확인(건너뛰지 않고 통과).
+- 전체 단위 테스트와 Rust 검사의 수는 PR 설명에 적습니다.
+
+## 6. 같음 확인(호스트 라이브러리)
+
+- 라이브러리: `cargo build -p fga-ffi --release`(`native/target/release/fga_ffi.dll`, 약 24.9 MB). Kotlin 핵심의 해석기도 같은 라이브러리의 C1 해석입니다.
+- 드라이버(`TrackerDriver`): 합성 흐름의 단계(`Op`, `Respond`)를 진짜 `CaptureTracker` 호출로 옮깁니다. 저장 예약은 2초 뒤 차례로 돌리고, 시각과 기간 id를 고정합니다. "새 프로세스"(`appStart`)는 엔진이 프로세스 하나에 하나라 `outsideClear`(효과는 실행하지 않음), `outsideSetRunning(false)`, `outsideScriptEnd`, `runDiscard`, `clearAccounts`로 엔진을 비우고 `restartForTest`, `initAt`을 부릅니다.
+- 단계마다 비교한 것: 폴더의 모든 파일(SHA-256), 계정 목록(요약, 서버, 친구 수), 현재 계정과 서버별 현재 계정, 열린 게임 밖 항목, 게임 밖 기록, 그 단계에 전달된 전투 결과, 주회 끝의 이득과 기록 항목, 버린 응답 수(이유별), 경고, `disk.run` 전환 횟수. 끝에 계정마다 `snapshot`의 Chaldea 본문.
+- 전환 횟수: 결정 6의 두 예외(주회 호출의 자기 계정이 현재 계정이고 읽지 못함, `CA:136`/`:138` 자리의 옛 폴더)는 이 흐름들에 나오지 않아, 모든 단계에서 같았습니다.
+- 가드: 엔진 길의 병합 뒤 `dirty += id`를 지우거나, 스크립트 시작의 `servers`를 비우면 합성 비교가 실패합니다(7절 G11, G12).
+
+## 7. 알고 있는 차이
+
+- C2-5a 12절과 설계 C2.8 "C2-5 결정에서 생긴 차이" 그대로입니다. 이번에 더한 것:
+  - 자바 `byte[]`가 되지 못한 상태 변경 답: 엔진은 바뀌었고 Kotlin은 11로 세며 `dirty`로 두지 않습니다(설계 C2.8).
+  - `loaded`와 폴더 자리는 상한에 세지 않습니다(설계 C2.8).
+  - 전환 횟수의 두 예외(C2-5a 7절, 위 6절).
+  - 루트에 남은 옛 단일 파일을 읽지 않습니다(결정 9, 설계 C2.9).
+  - 엔진이 멈춘 뒤 그 응답의 핸들은 놓지 못합니다(놓기도 102). 엔진은 그 프로세스에서 다시 쓰이지 않습니다.
+- 매개변수 없는 `finishRun()`(테스트만 부름)은 `runFinish(view, hasTimes = true, timesRan = 0)`으로 부르고 `finished`를 돌려줍니다. 지도의 `hasTimes = false`는 이득을 돌려주지 않아(`runFinish.noTimes`), 지금 Kotlin처럼 `RunGains`를 돌려주려고 바꾸었습니다. 앱(`ScriptManager`)은 기록 항목 판(`CT:597`)만 씁니다.
+
+## 8. 속도
+
+[capture-c2-speed.md](capture-c2-speed.md) "PC (C2-5b, app path)". 응답 줄과 저장 줄은 엔진이 1.3~31배 빠르고, 스크립트 시작과 끝(0.014~0.028 ms)은 엔진이 느립니다(0.22~0.47배, JNI와 답 풀기).
+
+## 9. 가드 확인
+
+보호하는 줄을 바꾸고 그 테스트만 돌려 실패를 확인한 뒤 되돌렸습니다. 13건 모두 실패했습니다.
+
+| | 바꾼 줄 | 실패한 테스트 |
+|---|---|---|
+| G1 | 풀지 못한 해석 답의 `releaseQuietly(handle)`(`CE:237`) 지움 | `aParseReplyThatDoesNotDecodeReleasesItsHandle` |
+| G2 | `needsDisk` 상한을 하나 늘림(`CE:188`) | `needsDiskLoadsOnDiskWithinItsBound` |
+| G3 | `trim()`의 `retain`(`CA:571`) 지움 | `retainRunsAtTheThreeTrimSitesWithCurrentAndDirtyKept` |
+| G4 | `dropAccount`를 폴더 지우기 앞으로 | `theEngineForgetsAnAccountOnlyAfterItsFolderIsGone` |
+| G5 | 102의 이유 두기(`CE:161`) 지움 | `codeUnavailableStopsWithTheCallKindFromStatus` |
+| G6 | `guardedCapture`의 `CaptureEngineStopped` 넘김(`CT:717`) 지움 | `aStopInTheMiddleOfAResponseIsNotCountedAndReleasesTheHandle` |
+| G7 | `writeRoster`를 디스크 밖에서 | `onlyTheDiskCallsRunInsideTheDiskRunner` |
+| G8 | `stoppedAt`이 거짓일 때의 `outsidePublish`(`CT:518`) 지움 | `aFailedEffectAsksWhereItStoppedAndPublishesWhenThatFails` |
+| G9 | `schema` 검사(`CE:174`) 지움 | `aBadReplyIsAFailure` |
+| G10 | 거절 코드를 2~9로 | `eachCodeBecomesItsFailure` |
+| G11 | 엔진 병합 뒤 `dirty += id`(`CA:397`) 지움 | `CaptureEngineEqualityTest.syntheticFlowsGiveTheSameFilesAndStateOnBothCores` |
+| G12 | 스크립트 시작의 `servers`를 빈 맵으로(`CT:543`) | 같은 테스트 |
+| G13 | `loadFolder`와 `adoptFolder` 사이에 다른 호출 | `aLeftoverFolderIsLoadedAndAdoptedBackToBack` |
+
+## 10. C2-6에 남는 것
+
+- `RustCaptureParser`와 C1 `parse` 내보내기, Kotlin 핵심(`CaptureCore.Kotlin`, `CaptureRunSession`, `CaptureOutsideSession`, `AccountState` 계산, `KotlinCaptureParser`), `KotlinParserFixture`. 기존 테스트가 Kotlin 핵심으로 도는 동안 남깁니다.
+- `CaptureAccounts`의 Kotlin 갈래(`resident`, `migrateFolder`, 본문 판 `apply`, `applyFriends`, `recordFriendFields`).
+
+## 11. C2-5c가 할 일
+
+- 태블릿(실제 ARM)에서 앱의 길 속도(기준 5)와 엔진 핵심의 메모리.
+- 기기에서 엔진 없음·멈춤 문구(수집 화면, 대시보드, Chaldea)를 확인.
+- 호스트 라이브러리 같음 테스트를 CI 작업으로 둘지(planner 결정).
