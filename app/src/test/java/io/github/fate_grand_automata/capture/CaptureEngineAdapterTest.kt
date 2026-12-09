@@ -1,0 +1,444 @@
+package io.github.fate_grand_automata.capture
+
+import io.github.fate_grand_automata.scripts.capture.AccountRouting
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.test.assertFailsWith
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+
+// #952, docs/qa/capture-c2.md
+class CaptureEngineAdapterTest {
+    @TempDir lateinit var directory: File
+
+    private val disk = RecordingDisk()
+    private val native = FakeEngineNative(disk)
+    private val engine = CaptureEngine(true, native, disk)
+    private fun r(name: String) = EngineReplies[name]
+    private fun code(value: Int) = byteArrayOf(value.toByte())
+    private fun text(reply: kotlinx.serialization.json.JsonObject, key: String) = (reply[key] as? JsonPrimitive)?.contentOrNull
+    private fun kr(path: String) = "https://yfgo-game.netmarble.com/$path"
+
+    private val trackerWarnings = mutableListOf<String>()
+
+    @AfterEach fun restoreTracker() {
+        if (trackerSet) {
+            CaptureTracker.restartForTest()
+            CaptureTracker.core = previousCore
+            CaptureTracker.diskRunner = previousDisk
+            CaptureTracker.scheduler = previousScheduler
+            CaptureTracker.warned = {}
+            OutsideLogRepository.resetForTest()
+        }
+    }
+
+    private var trackerSet = false
+    private val previousCore = CaptureTracker.core
+    private val previousDisk = CaptureTracker.diskRunner
+    private val previousScheduler = CaptureTracker.scheduler
+
+    private fun tracker(): FakeEngineNative {
+        trackerSet = true
+        OutsideLogRepository.resetForTest()
+        CaptureTracker.restartForTest()
+        CaptureTracker.diskRunner = disk
+        CaptureTracker.scheduler = object : CaptureScheduler {
+            override fun execute(task: () -> Unit) = task()
+            override fun schedule(delaySeconds: Long, task: () -> Unit): () -> Unit = {}
+        }
+        CaptureTracker.warned = { trackerWarnings += it }
+        CaptureTracker.core = CaptureCore.Engine(engine)
+        CaptureTracker.initAt(directory, directory) { 100 }
+        native.calls.clear()
+        return native
+    }
+
+    @Test fun parseRowsGiveTheRoutingFactsAndTheView() {
+        native.queue("parse", r("parse.login"), r("parse.conflict"), r("parse.friendTopOwned"), r("parse.followerList"))
+        val login = engine.parse("login/top", byteArrayOf(), null)!!
+        assertEquals(1L, login.handle)
+        assertEquals("70001", login.ownId)
+        assertTrue(login.replacesAccount)
+        assertNull(login.view)
+        assertEquals(AccountRouting.CONFLICT, engine.parse("item/use", byteArrayOf(), null)!!.ownId)
+        assertEquals("70001", engine.parse("friend/top", byteArrayOf(), null)!!.friendOwner)
+        val list = engine.parse("follower/list", byteArrayOf(), null)!!
+        assertTrue(list.hasFollowerInfo)
+        assertTrue(list.view!!.containsKey("cache"))
+    }
+
+    @Test fun mergeRosterRestoreAndReadRowsDecode() {
+        native.queue("merge", r("merge.changed"))
+        val changed = engine.merge(1, "70001", true, true, true, 1)
+        assertEquals("changed", text(changed, "result"))
+        assertEquals(9, engine.indexed(changed)!!.summary.goldenApples)
+        native.queue("roster", r("roster.changed"))
+        assertEquals("changed", text(engine.roster(1, "70001", false, false, 1), "roster"))
+        native.queue("restore", r("restore.restored"))
+        assertEquals("restored", text(engine.restore(0, 0, false), "restore"))
+        native.queue("readState", r("readState.resident"), r("readState.same"), r("readState.unreadable"))
+        val read = engine.readState("70001", null, false) as EngineState.Read
+        assertEquals(1L, read.generation)
+        assertEquals(listOf("userGame", "tblUserGame", "userItem", "userSvt", "userSvtCollection"), read.state.tables.keys.toList())
+        assertEquals(1800000010L, read.state.lastUpdateTime)
+        assertEquals(1L, (engine.readState("70001", 1, false) as EngineState.Same).generation)
+        assertEquals(EngineState.Unreadable, engine.readState("70003", null, true))
+        assertEquals(EngineState.None, engine.readState("70002", null, false))
+        val fromDisk = engine.readState("70001", null, true) as EngineState.Read
+        assertNull(fromDisk.generation)
+        assertEquals(1800000070L, fromDisk.state.lastUpdateTime)
+    }
+
+    @Test fun runRowsGiveTheBattleAndTheGains() {
+        native.queue("run", r("run.delivered"), r("run.failure"))
+        val ran = engine.run(1, "KR", 1)
+        assertTrue(ran.delivered)
+        assertEquals(mapOf(6001L to 2L, 1L to 1000L), ran.battle!!.drops)
+        assertEquals("tooLarge", engine.run(1, "KR", 1).failure)
+        native.queue("runStart", r("runStart.failure"))
+        assertEquals("tooLarge", engine.runStart(true, "KR", EngineIndexView(listOf("70001"), listOf("70001"), listOf("KR" to "70001"))).failure)
+        val view = EngineIndexView(listOf("70001"), listOf("70001"), listOf("KR" to "70001"))
+        val gains = engine.runFinish(view, 3)
+        assertTrue(gains.hadRun)
+        assertEquals(1100L, gains.gains!!.qp)
+        val call = native.calls.last()
+        assertEquals(listOf(listOf("70001"), listOf("70001"), listOf("KR", "70001"), true, 3), call.args)
+        native.queue("runFinish", r("runFinish.none"))
+        assertFalse(engine.runFinish(view, null).hadRun)
+        assertEquals(false, native.calls.last().args[3])
+    }
+
+    @Test fun outsideRowsGiveEveryEffect() {
+        native.queue("outside", r("outside.open"))
+        val opened = engine.outside(1, "KR", mapOf("70001" to "KR"), 1, "p")
+        assertTrue(opened.periodIdUsed)
+        assertEquals(listOf("70001", "KR"), native.calls.last().args[2])
+        assertTrue(opened.effects.any { it is EngineEffect.Write })
+        val published = opened.effects.filterIsInstance<EngineEffect.Publish>().single().entries.single()
+        assertEquals("period-1", published.id)
+        assertEquals(1800000060000L, published.startedAt)
+        native.queue("outsideSetRunning", r("outsideSetRunning.off"))
+        val closed = engine.outsideSetRunning(false, 1)
+        val save = closed.effects[0] as EngineEffect.Save
+        assertEquals("70001", save.account)
+        assertFalse(save.unlessStateFile)
+        assertEquals("period-1", (closed.effects[1] as EngineEffect.HandOver).entry.id)
+        native.queue("outsideClear", r("outsideClear"))
+        assertEquals("70001", (engine.outsideClear().effects[0] as EngineEffect.Delete).account)
+        native.queue("outsideLoad", r("outsideLoad.restores"))
+        val loaded = engine.outsideLoad(listOf("70001"))
+        assertEquals("70001", loaded.restores.single().account)
+        native.queue("stoppedAt", r("stoppedAt.notOk"))
+        assertEquals(false to false, engine.stoppedAt(1))
+        assertEquals(listOf("70001"), engine.outsideAccounts())
+        native.queue("outsideDelete", r("outsideDelete.unsafeId"))
+        assertEquals("unsafeId", engine.outsideDelete("bad id").failure)
+    }
+
+    @Test fun folderAndSaveRowsDecode() {
+        val listed = engine.loadAndAdoptFolder("70001") as EngineFolder.Listed
+        assertEquals("Sample 70001", listed.indexed.summary.masterName)
+        native.queue("adoptFolder", r("adoptFolder.unreadable"))
+        assertEquals("unreadable", (engine.loadAndAdoptFolder("70003") as EngineFolder.Dropped).reason)
+        assertTrue(engine.saveState("70001"))
+        native.queue("saveState", r("saveState.notHeld"))
+        assertFalse(engine.saveState("70002"))
+        assertEquals(true to false, engine.prefetch("70001"))
+        native.queue("prefetch", r("prefetch.unreadable"))
+        assertEquals(false to true, engine.prefetch("70003"))
+        native.queue("diagnose", r("diagnose.ready"))
+        assertEquals("ready", engine.diagnose(1, "KR", 1))
+    }
+
+    @Test fun eachCodeBecomesItsFailure() {
+        native.queue("merge", code(11))
+        assertFailsWith<RustCaptureOutOfMemory> { engine.merge(1, "70001", true, true, true, 1) }
+        native.queue("merge", code(103))
+        assertFailsWith<CaptureEngineTooLarge> { engine.merge(1, "70001", true, true, true, 1) }
+        native.queue("saveState", code(104))
+        assertFailsWith<CaptureEngineIo> { engine.saveState("70001") }
+        native.queue("merge", code(101))
+        assertFailsWith<RustCaptureFailure> { engine.merge(1, "70001", true, true, true, 1) }
+        assertNull(engine.unavailable.value)
+        for (refused in 2..10) {
+            native.queue("parse", code(refused))
+            assertNull(engine.parse("item/use", byteArrayOf(), null))
+        }
+        assertNull(engine.unavailable.value)
+        native.queue("merge", code(100))
+        native.queue("status", r("status.unavailable"))
+        assertFailsWith<RustCaptureFailure> { engine.merge(1, "70001", true, true, true, 1) }
+        assertEquals(CaptureEngineUnavailable.Stopped("retain"), engine.unavailable.value)
+    }
+
+    @Test fun codeUnavailableStopsWithTheCallKindFromStatus() {
+        native.queue("merge", code(102))
+        native.queue("status", r("status.unavailable"))
+        assertFailsWith<CaptureEngineStopped> { engine.merge(1, "70001", true, true, true, 1) }
+        assertEquals(CaptureEngineUnavailable.Stopped("retain"), engine.unavailable.value)
+        native.calls.clear()
+        assertNull(engine.parse("item/use", byteArrayOf(), null))
+        assertFailsWith<CaptureEngineStopped> { engine.retain(emptyList()) }
+        assertTrue(native.calls.isEmpty())
+    }
+
+    @Test fun aBadReplyIsAFailure() {
+        for (bad in listOf("[1]", "{\"schema\":2}", "{\"schema\":\"1\"}", "{\"schema\":1", "x", "")) {
+            native.queue("retain", bad.toByteArray())
+            assertFailsWith<RustCaptureFailure>(bad) { engine.retain(emptyList()) }
+        }
+        native.queue("retain", null)
+        assertFailsWith<RustCaptureFailure> { engine.retain(emptyList()) }
+        assertNull(engine.unavailable.value)
+    }
+
+    @Test fun aParseReplyThatDoesNotDecodeReleasesItsHandle() {
+        for (bad in listOf("{\"schema\":1,\"handle\":7,\"userId\":", "{\"schema\":2,\"handle\":8,\"userId\":null}",
+            "{\"schema\":1,\"handle\":9,\"userId\":null,\"conflict\":false,\"friendOwner\":null,\"hasFollowerInfo\":false,\"replacesAccount\":false,\"view\":[]}")) {
+            native.queue("parse", bad.toByteArray())
+            native.calls.clear()
+            assertFailsWith<RustCaptureFailure> { engine.parse("item/use", byteArrayOf(), null) }
+            assertEquals("release", native.calls.last().method)
+        }
+        assertEquals(listOf(9L), native.calls.filter { it.method == "release" }.map { it.args[0] })
+        native.queue("parse", "{\"schema\":1,\"userId\":null}".toByteArray())
+        assertFailsWith<RustCaptureFailure> { engine.parse("item/use", byteArrayOf(), null) }
+        assertEquals(7L, CaptureEngine.handleOf("{\"schema\":1,\"handle\":7,\"x\"".toByteArray()))
+        assertNull(CaptureEngine.handleOf("{\"schema\":1,\"handles\":7,".toByteArray()))
+    }
+
+    @Test fun needsDiskLoadsOnDiskWithinItsBound() {
+        native.queue("merge", r("merge.needsDisk"), r("merge.afterLoad"))
+        assertEquals("changed", text(engine.merge(1, "70001", true, true, true, 1), "result"))
+        assertEquals(listOf("merge", "load", "merge"), native.names())
+        assertEquals(listOf(false, true, false), native.calls.map { it.onDisk })
+        native.calls.clear()
+        native.queue("merge", r("merge.needsDisk"), r("merge.needsDisk"))
+        assertFailsWith<RustCaptureFailure> { engine.merge(1, "70001", true, true, true, 1) }
+        assertEquals(listOf("merge", "load", "merge"), native.names())
+        native.queue("roster", r("roster.needsDisk"), r("roster.needsDisk"))
+        assertFailsWith<RustCaptureFailure> { engine.roster(1, "70001", true, true, 1) }
+        native.queue("restore", r("restore.needsDisk"), r("restore.needsDisk"))
+        assertFailsWith<RustCaptureFailure> { engine.restore(0, 0, false) }
+        val view = EngineIndexView(listOf("70001"), listOf("70001"), listOf("KR" to "70001"))
+        native.queue("runStart", r("runStart.needsDisk"), r("runStart.needsDisk"), r("runStart.afterLoad"))
+        assertEquals("70001", engine.runStart(true, "KR", view).accountId)
+        native.queue("runStart", r("runStart.needsDisk"), r("runStart.needsDisk"), r("runStart.needsDisk"))
+        assertFailsWith<RustCaptureFailure> { engine.runStart(true, "KR", view) }
+        native.queue("runFinish", r("runStart.needsDisk"), r("runStart.needsDisk"), r("runStart.needsDisk"))
+        assertFailsWith<RustCaptureFailure> { engine.runFinish(view, 1) }
+        native.queue("merge", r("merge.needsDisk"))
+        native.queue("load", code(104))
+        assertFailsWith<CaptureEngineIo> { engine.merge(1, "70001", true, true, true, 1) }
+        assertNull(engine.unavailable.value)
+    }
+
+    @Test fun anEngineThatIsNotThereStopsRecordingWithItsReason() {
+        val missing = CaptureEngine(false, native, disk)
+        assertFalse(missing.available())
+        assertEquals(CaptureEngineUnavailable.NotPackaged, missing.unavailable.value)
+        assertNull(missing.parse("item/use", byteArrayOf(), null))
+        assertFailsWith<CaptureEngineStopped> { missing.retain(emptyList()) }
+        native.loadFailure = "boom"
+        val broken = CaptureEngine(true, native, disk)
+        assertNull(broken.parse("item/use", byteArrayOf(), null))
+        assertEquals(CaptureEngineUnavailable.LoadFailed("boom"), broken.unavailable.value)
+        assertTrue(native.calls.isEmpty())
+    }
+
+    @Test fun aBuildWithoutTheEngineReportsItIsNotPackaged() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(io.github.fate_grand_automata.BuildConfig.NATIVE_READER, "this build packages the engine")
+        assertFalse(CaptureTracker.captureEngine.available())
+        assertEquals(CaptureEngineUnavailable.NotPackaged, CaptureTracker.captureEngine.unavailable.value)
+        assertEquals(CaptureEngineUnavailable.NotPackaged, CaptureTracker.engineUnavailable.value)
+    }
+
+    @Test fun onlyTheDiskCallsRunInsideTheDiskRunner() {
+        val view = EngineIndexView(emptyList(), emptyList(), emptyList())
+        engine.open(directory)
+        engine.parse("item/use", byteArrayOf(), null)
+        engine.release(1)
+        engine.diagnose(1, "KR", 1)
+        engine.writeDiagnostic(1)
+        engine.roster(1, "70001", false, false, 1)
+        engine.writeRoster(1)
+        engine.merge(1, "70001", true, true, true, 1)
+        engine.run(1, "KR", 1)
+        engine.outside(1, "KR", emptyMap(), 1, "p")
+        engine.effect(0)
+        engine.stoppedAt(0)
+        engine.outsideLoad(emptyList())
+        engine.restore(0, 0, false)
+        engine.outsideSetRunning(true, 1)
+        engine.outsideScriptStart(true, "KR", emptyMap(), 1)
+        engine.outsideScriptEnd()
+        engine.outsideServiceStop(1)
+        engine.outsideDelete("70001")
+        engine.outsideClear()
+        engine.outsideDeleteEntry("p")
+        engine.outsidePublish()
+        engine.outsideAccounts()
+        engine.runSetRunning(true, view)
+        engine.runStart(true, "KR", view)
+        engine.runStopCollection(view)
+        engine.runFinish(view, 1)
+        engine.runDiscard()
+        engine.loadAndAdoptFolder("70001")
+        native.queue("merge", r("merge.needsDisk"), r("merge.afterLoad"))
+        engine.merge(1, "70001", true, true, true, 1)
+        engine.prefetch("70001")
+        engine.saveState("70001")
+        engine.retain(emptyList())
+        engine.dropAccount("70001")
+        engine.clearAccounts()
+        engine.readState("70001", null, false)
+        engine.readState("70001", null, true)
+        engine.status()
+        val onDisk = native.calls.filter { it.onDisk }.map { if (it.method == "readState") "readState(${it.args[2]})" else it.method }.toSet()
+        assertEquals(setOf("load", "writeRoster", "writeDiagnostic", "saveState", "prefetch", "loadFolder", "readState(true)"), onDisk)
+        assertTrue(native.calls.filter { it.method == "readState" && it.args[2] == false }.none { it.onDisk })
+        assertEquals(38, native.names().toSet().size)
+        val names = native.names()
+        val loadFolder = names.indexOf("loadFolder")
+        assertEquals("adoptFolder", names[loadFolder + 1])
+    }
+
+    private fun accounts(warnings: MutableList<String> = mutableListOf()): CaptureAccounts =
+        CaptureAccounts(warnings::add, disk).apply { engine = this@CaptureEngineAdapterTest.engine; load(directory) }
+
+    private fun parsedLogin() = EngineParsed(1, "70001", null, false, true, null)
+
+    @Test fun retainRunsAtTheThreeTrimSitesWithCurrentAndDirtyKept() {
+        val store = accounts()
+        native.calls.clear()
+        store.apply(kr("login/top"), parsedLogin(), 10, engine)
+        assertEquals(listOf("merge", "retain"), native.names())
+        assertEquals(listOf(listOf("70001")), native.calls.filter { it.method == "retain" }.map { it.args[0] })
+        native.calls.clear()
+        store.save()
+        assertEquals(listOf("saveState", "retain"), native.names())
+        assertEquals(listOf("70001"), native.calls.last().args[0])
+        native.calls.clear()
+        native.queue("restore", r("restore.restored"))
+        store.restoreResourceBaseline(0, "70001", engine)
+        assertEquals(listOf("restore", "retain"), native.names())
+        native.calls.clear()
+        store.rename("70001", "x")
+        store.accounts(1)
+        store.friendTarget(kr("friend/top"), EngineParsed(2, null, "70001", false, false, null))
+        assertTrue(native.calls.none { it.method == "retain" })
+    }
+
+    @Test fun keepHoldsEveryCurrentAndDirtyAccount() {
+        val store = accounts()
+        store.apply(kr("login/top"), parsedLogin(), 10, engine)
+        store.save()
+        val jpLogin = EngineParsed(2, "70002", null, false, true, null)
+        store.apply("https://game.fate-go.jp/login/top", jpLogin, 20, engine)
+        assertEquals(setOf("70001", "70002"), store.keep())
+        assertEquals(listOf("70001", "70002"), native.calls.last { it.method == "retain" }.args[0])
+    }
+
+    @Test fun theEngineForgetsAnAccountOnlyAfterItsFolderIsGone() {
+        val store = accounts()
+        store.apply(kr("login/top"), parsedLogin(), 10, engine)
+        store.save()
+        val folder = File(directory, "accounts/70001")
+        assertTrue(folder.isDirectory)
+        val seen = mutableListOf<Boolean>()
+        native.onCall = { if (it.method == "dropAccount" || it.method == "clearAccounts") seen += File(directory, "accounts/70001").exists() }
+        store.delete("70001")
+        store.apply(kr("login/top"), parsedLogin(), 20, engine)
+        store.save()
+        store.clear()
+        assertEquals(listOf(false, false), seen)
+        assertEquals(listOf("dropAccount"), native.names().filter { it == "dropAccount" })
+    }
+
+    @Test fun aLeftoverFolderIsLoadedAndAdoptedBackToBack() {
+        File(directory, "accounts/70001").mkdirs()
+        File(directory, "accounts/70001/account-state.json").writeText("{}")
+        val store = accounts()
+        val names = native.names()
+        assertEquals(listOf("open", "loadFolder", "adoptFolder"), names.take(3))
+        assertTrue(native.calls[1].onDisk)
+        assertFalse(native.calls[2].onDisk)
+        assertTrue("70001" in store)
+    }
+
+    @Test fun anUnavailableEngineRecordsNothingCountsNothingAndSkipsTheLifecycle() {
+        tracker()
+        native.queue("parse", code(102))
+        native.queue("status", r("status.unavailable"))
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        assertEquals(CaptureEngineUnavailable.Stopped("retain"), CaptureTracker.engineUnavailable.value)
+        assertEquals(0, CaptureTracker.droppedCount.value)
+        native.calls.clear()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        CaptureTracker.startRun("KR")
+        CaptureTracker.endRunCollection()
+        CaptureTracker.finishRun()
+        CaptureTracker.discardRun()
+        CaptureTracker.outsideScriptStart()
+        CaptureTracker.serviceStop()
+        CaptureTracker.delete()
+        assertTrue(native.calls.isEmpty())
+        assertTrue(CaptureTracker.accounts.value.isEmpty())
+        assertEquals(0, CaptureTracker.droppedCount.value)
+    }
+
+    @Test fun aStopInTheMiddleOfAResponseIsNotCountedAndReleasesTheHandle() {
+        tracker()
+        native.queue("merge", code(102))
+        native.queue("status", r("status.unavailable"))
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        assertEquals(0, CaptureTracker.droppedCount.value)
+        assertEquals(listOf("parse", "diagnose", "merge", "status"), native.names())
+        assertEquals(CaptureEngineUnavailable.Stopped("retain"), CaptureTracker.engineUnavailable.value)
+    }
+
+    @Test fun responseSiteCodesAreCountedAndOutsideSiteCodesAreWarnings() {
+        tracker()
+        native.queue("merge", code(11))
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        assertEquals(1, CaptureTracker.droppedCount(CaptureDropReason.OutOfMemory))
+        native.queue("merge", code(103))
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        assertEquals(1, CaptureTracker.droppedCount(CaptureDropReason.TooLarge))
+        native.queue("merge", r("merge.tooLarge"))
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        assertEquals(2, CaptureTracker.droppedCount(CaptureDropReason.TooLarge))
+        native.queue("merge", code(104))
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        assertEquals(1, CaptureTracker.droppedCount(CaptureDropReason.HandlerFailure))
+        native.queue("outside", code(104))
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        native.queue("outside", code(101))
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        assertEquals(4, CaptureTracker.droppedCount.value)
+        assertEquals(2, trackerWarnings.count { it.startsWith("outside log storage failed") })
+        native.queue("merge", code(100))
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        assertEquals(2, CaptureTracker.droppedCount(CaptureDropReason.HandlerFailure))
+        assertNull(CaptureTracker.engineUnavailable.value)
+        assertEquals(7, native.calls.count { it.method == "release" })
+    }
+
+    @Test fun aFailedEffectAsksWhereItStoppedAndPublishesWhenThatFails() {
+        tracker()
+        native.queue("outside", r("outside.open"))
+        native.queue("effect", code(104))
+        native.queue("stoppedAt", r("stoppedAt.notOk"))
+        CaptureTracker.onGameResponse(kr("item/use"), byteArrayOf(1), null)
+        val after = native.names().dropWhile { it != "outside" }
+        assertEquals(listOf("outside", "saveState", "retain", "effect", "stoppedAt", "outsidePublish", "release"), after)
+        assertEquals(2, native.calls.single { it.method == "stoppedAt" }.args[0])
+        assertTrue(trackerWarnings.contains("outside log storage failed: stopped"))
+    }
+}

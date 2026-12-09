@@ -142,4 +142,8 @@ class AccountDashboardViewModel @Inject constructor(
             .flowOn(Dispatchers.IO)
 
     internal fun retryShopNames() { shopRetries.value++ }
+
+    override fun onCleared() {
+        versions.keys.forEach(CaptureTracker::releaseState)
+    }
 }

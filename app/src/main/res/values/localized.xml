@@ -1057,6 +1057,9 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_dropped_warning">"%1$d response(s) could not be recorded (last: %2$s)."</string>
     <string name="capture_engine_not_packaged">"Responses are not being recorded: this build does not include the capture engine."</string>
     <string name="capture_engine_load_failed">"Responses are not being recorded: the capture engine did not load (%1$s)."</string>
+    <string name="capture_engine_stopped">"Responses are not being recorded: the capture engine stopped after a failure in %1$s."</string>
+    <string name="capture_engine_stopped_unknown">"Responses are not being recorded: the capture engine stopped after a failure."</string>
+    <string name="capture_state_engine_unavailable">"The saved account data cannot be opened while the capture engine is unavailable."</string>
     <string name="capture_account_header">"Account"</string>
     <string name="capture_account_current">"Last played"</string>
     <string name="capture_account_rename">"Rename"</string>

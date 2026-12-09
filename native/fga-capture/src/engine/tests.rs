@@ -1941,3 +1941,555 @@ fn a_failed_merge_keeps_the_applied_step_of_its_handle() {
     json(engine.release(item));
     let _ = std::fs::remove_dir_all(root);
 }
+
+fn keep_reply(
+    fixture: &mut std::collections::BTreeMap<String, String>,
+    name: &str,
+    reply: Reply,
+) -> Value {
+    let bytes = reply.unwrap();
+    let previous = fixture.insert(name.to_owned(), String::from_utf8(bytes.clone()).unwrap());
+    assert!(previous.is_none(), "{name}");
+    json(Ok(bytes))
+}
+
+fn run_effects(engine: &Engine, out: &Value) {
+    for (k, effect) in out.at("effects").as_array().unwrap().iter().enumerate() {
+        if effect.get("write").is_some() || effect.get("delete").is_some() {
+            json(engine.effect(k));
+        }
+    }
+}
+
+fn adapter_replies() -> std::collections::BTreeMap<String, String> {
+    let mut f = std::collections::BTreeMap::new();
+    let t = 1_800_000_010;
+    let kr = servers(&[("70001", KR)]);
+
+    let root = temp("fixture-main");
+    let engine = Engine::new();
+    keep_reply(&mut f, "open", engine.open(&root));
+    keep_reply(&mut f, "outsideLoad.empty", engine.outside_load(&[]));
+    keep_reply(
+        &mut f,
+        "outsideSetRunning.on",
+        engine.outside_set_running(true, t),
+    );
+    let login_handle = keep_reply(
+        &mut f,
+        "parse.login",
+        engine.parse("login/top", &login("70001", ""), None),
+    )
+    .at("handle")
+    .as_u64()
+    .unwrap();
+    keep_reply(
+        &mut f,
+        "diagnose.nothing",
+        engine.diagnose(login_handle, KR, t),
+    );
+    keep_reply(
+        &mut f,
+        "merge.login",
+        engine.merge(login_handle, "70001", false, false, false, t),
+    );
+    keep_reply(&mut f, "run.idle", engine.run(login_handle, Some(KR), t));
+    keep_reply(
+        &mut f,
+        "outside.quiet",
+        engine.outside(login_handle, Some(KR), &kr, t, "period-0"),
+    );
+    keep_reply(&mut f, "release", engine.release(login_handle));
+    keep_reply(&mut f, "retain", engine.retain(&["70001".to_owned()]));
+    keep_reply(&mut f, "saveState.written", engine.save_state("70001"));
+    keep_reply(&mut f, "saveState.notHeld", engine.save_state("70002"));
+    let read = engine.read_state("70001", None, false).unwrap();
+    let generation = json(Ok(read.clone())).at("generation").as_u64().unwrap();
+    keep_reply(&mut f, "readState.resident", Ok(read));
+    keep_reply(
+        &mut f,
+        "readState.same",
+        engine.read_state("70001", Some(generation), false),
+    );
+    keep_reply(
+        &mut f,
+        "readState.none",
+        engine.read_state("70002", None, false),
+    );
+    let item = parse(&engine, "item/use", &item_use("70001", 9));
+    keep_reply(
+        &mut f,
+        "merge.changed",
+        engine.merge(item, "70001", true, true, true, t + 50),
+    );
+    let opened = keep_reply(
+        &mut f,
+        "outside.open",
+        engine.outside(item, Some(KR), &kr, t + 50, "period-1"),
+    );
+    let write = opened
+        .at("effects")
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|e| e.get("write").is_some())
+        .unwrap();
+    keep_reply(&mut f, "effect", engine.effect(write));
+    json(engine.release(item));
+    keep_reply(&mut f, "outsideAccounts", engine.outside_accounts());
+    let same = parse(&engine, "item/use", &item_use("70001", 9));
+    keep_reply(
+        &mut f,
+        "merge.unchanged",
+        engine.merge(same, "70001", true, true, true, t + 51),
+    );
+    json(engine.release(same));
+    json(engine.save_state("70001"));
+    json(engine.retain(&[]));
+    let later = parse(&engine, "item/use", &item_use("70001", 8));
+    keep_reply(
+        &mut f,
+        "merge.needsDisk",
+        engine.merge(later, "70001", true, true, true, t + 60),
+    );
+    keep_reply(&mut f, "load", engine.load());
+    keep_reply(
+        &mut f,
+        "merge.afterLoad",
+        engine.merge(later, "70001", true, true, true, t + 60),
+    );
+    json(engine.release(later));
+    let other = parse(&engine, "item/use", &item_use("70002", 1));
+    keep_reply(
+        &mut f,
+        "merge.noState",
+        engine.merge(other, "70002", true, false, false, t + 61),
+    );
+    json(engine.release(other));
+    json(engine.save_state("70001"));
+    json(engine.retain(&[]));
+    keep_reply(
+        &mut f,
+        "readState.disk",
+        engine.read_state("70001", None, true),
+    );
+    keep_reply(&mut f, "prefetch.loaded", engine.prefetch("70001"));
+    let broken = root.join("accounts").join("70003");
+    std::fs::create_dir_all(&broken).unwrap();
+    std::fs::write(broken.join(STATE_FILE), b"{broken").unwrap();
+    keep_reply(
+        &mut f,
+        "readState.unreadable",
+        engine.read_state("70003", None, true),
+    );
+    keep_reply(&mut f, "prefetch.unreadable", engine.prefetch("70003"));
+    let unreadable = parse(&engine, "item/use", &item_use("70003", 1));
+    json(with_disk(&engine, |e| {
+        e.merge(unreadable, "70003", true, true, true, t + 62)
+    }));
+    json(engine.release(unreadable));
+    let unreadable = parse(&engine, "item/use", &item_use("70003", 1));
+    json(engine.merge(unreadable, "70003", true, true, true, t + 63));
+    json(engine.load());
+    keep_reply(
+        &mut f,
+        "merge.unreadable",
+        engine.merge(unreadable, "70003", true, true, true, t + 63),
+    );
+    json(engine.release(unreadable));
+    let top = keep_reply(
+        &mut f,
+        "parse.friendTop",
+        engine.parse("friend/top", FRIEND_TOP, None),
+    )
+    .at("handle")
+    .as_u64()
+    .unwrap();
+    keep_reply(&mut f, "diagnose.ready", engine.diagnose(top, KR, t + 70));
+    keep_reply(
+        &mut f,
+        "writeDiagnostic.written",
+        engine.write_diagnostic(top),
+    );
+    keep_reply(
+        &mut f,
+        "roster.changed",
+        engine.roster(top, "70001", false, false, t + 70),
+    );
+    keep_reply(&mut f, "writeRoster", engine.write_roster(top));
+    json(engine.release(top));
+    let list = keep_reply(
+        &mut f,
+        "parse.followerList",
+        engine.parse("follower/list", FOLLOWER_LIST, None),
+    )
+    .at("handle")
+    .as_u64()
+    .unwrap();
+    keep_reply(
+        &mut f,
+        "roster.needsDisk",
+        engine.roster(list, "70001", true, true, t + 80),
+    );
+    json(engine.load());
+    keep_reply(
+        &mut f,
+        "roster.afterLoad",
+        engine.roster(list, "70001", true, true, t + 80),
+    );
+    json(engine.write_roster(list));
+    json(engine.release(list));
+    let again = parse(&engine, "follower/list", FOLLOWER_LIST);
+    json(engine.roster(again, "70001", true, true, t + 81));
+    json(engine.load());
+    keep_reply(
+        &mut f,
+        "roster.noChange",
+        engine.roster(again, "70001", true, true, t + 81),
+    );
+    json(engine.release(again));
+    let owned = keep_reply(
+        &mut f,
+        "parse.friendTopOwned",
+        engine.parse("friend/top", &friend_top(2), None),
+    )
+    .at("handle")
+    .as_u64()
+    .unwrap();
+    json(engine.release(owned));
+    let conflict = br#"{"cache":{"updated":{"userItem":[{"userId":"70001","itemId":100,"num":1},{"userId":"70002","itemId":100,"num":1}]}}}"#;
+    let conflict = keep_reply(
+        &mut f,
+        "parse.conflict",
+        engine.parse("item/use", conflict, None),
+    )
+    .at("handle")
+    .as_u64()
+    .unwrap();
+    json(engine.release(conflict));
+    keep_reply(&mut f, "loadFolder", engine.load_folder("70001"));
+    keep_reply(
+        &mut f,
+        "adoptFolder.listed",
+        engine.adopt_folder("70001", 0),
+    );
+    json(engine.load_folder("70003"));
+    keep_reply(
+        &mut f,
+        "adoptFolder.unreadable",
+        engine.adopt_folder("70003", 0),
+    );
+    keep_reply(
+        &mut f,
+        "outsideScriptStart",
+        engine.outside_script_start(true, "JP", &kr, t + 90),
+    );
+    keep_reply(&mut f, "outsideScriptEnd", engine.outside_script_end());
+    keep_reply(
+        &mut f,
+        "outsideDelete.unsafeId",
+        engine.outside_delete("bad id"),
+    );
+    keep_reply(&mut f, "outsidePublish", engine.outside_publish());
+    keep_reply(&mut f, "dropAccount", engine.drop_account("70002"));
+    keep_reply(&mut f, "clearAccounts", engine.clear_accounts());
+    keep_reply(&mut f, "status.ok", engine.status());
+    let _ = std::fs::remove_dir_all(root);
+
+    let (engine, root) = open_engine("fixture-close", Limits::default());
+    apply(&engine, "login/top", &login("70001", ""), "70001", t);
+    open_period(&engine, "70001", t + 50, 9, "period-1");
+    let closed = keep_reply(
+        &mut f,
+        "outsideSetRunning.off",
+        engine.outside_set_running(false, t + 200),
+    );
+    run_effects(&engine, &closed);
+    json(engine.outside_set_running(true, t + 201));
+    open_period(&engine, "70001", t + 250, 7, "period-2");
+    keep_reply(
+        &mut f,
+        "outsideServiceStop",
+        engine.outside_service_stop(t + 260),
+    );
+    open_period(&engine, "70001", t + 300, 6, "period-3");
+    keep_reply(
+        &mut f,
+        "outsideDeleteEntry",
+        engine.outside_delete_entry(&Wtf8::from("period-3")),
+    );
+    open_period(&engine, "70001", t + 350, 5, "period-4");
+    keep_reply(&mut f, "outsideDelete", engine.outside_delete("70001"));
+    open_period(&engine, "70001", t + 400, 4, "period-5");
+    keep_reply(&mut f, "outsideClear", engine.outside_clear());
+    let _ = std::fs::remove_dir_all(root);
+
+    let (engine, root) = open_engine("fixture-undo", Limits::default());
+    apply(&engine, "login/top", &login("70001", ""), "70001", t);
+    open_period(&engine, "70001", t + 50, 9, "p1");
+    apply(&engine, "login/top", &login("70002", ""), "70002", t + 60);
+    let file = root
+        .join("accounts")
+        .join("70001")
+        .join(crate::period_file::PERIOD_FILE);
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir_all(file.join("blocked")).unwrap();
+    let (handle, _) = apply(&engine, "item/use", &item_use("70002", 9), "70002", t + 70);
+    let both = servers(&[("70001", KR), ("70002", KR)]);
+    let out = keep_reply(
+        &mut f,
+        "outside.closeFails",
+        engine.outside(handle, Some(KR), &both, t + 70, "p2"),
+    );
+    let delete = out
+        .at("effects")
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|e| e.get("delete").is_some())
+        .unwrap();
+    assert_eq!(engine.effect(delete), Err(EngineError::Io));
+    keep_reply(&mut f, "stoppedAt.ok", engine.stopped_at(delete));
+    let _ = std::fs::remove_dir_all(root);
+
+    for n in 0..400 {
+        let (engine, root) = open_engine("fixture-refused", Limits::default());
+        apply(&engine, "login/top", &login("70001", ""), "70001", t);
+        open_period(&engine, "70001", t + 50, 9, "p1");
+        apply(&engine, "login/top", &login("70002", ""), "70002", t + 60);
+        open_period(&engine, "70002", t + 70, 9, "p2");
+        session(&engine, |_, s| s.outside.refuse_at(Some(n)));
+        let out = json(engine.outside_set_running(false, t + 200));
+        let effects = out.at("effects").as_array().unwrap().len();
+        session(&engine, |_, s| s.outside.shrink_periods());
+        if out.at("failure").is_null() && effects > 2 {
+            let stopped = engine.stopped_at(1);
+            if json(stopped.clone()).at("ok") == false {
+                keep_reply(&mut f, "stoppedAt.notOk", stopped);
+                let _ = std::fs::remove_dir_all(root);
+                break;
+            }
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+    let (engine, root) = open_engine("fixture-failure", Limits::default());
+    apply(&engine, "login/top", &login("70001", ""), "70001", t);
+    open_period(&engine, "70001", t + 50, 9, "p1");
+    session(&engine, |_, s| s.outside.refuse_at(Some(0)));
+    keep_reply(
+        &mut f,
+        "outsideSetRunning.failure",
+        engine.outside_set_running(false, t + 200),
+    );
+    let _ = std::fs::remove_dir_all(root);
+
+    let (engine, root) = open_engine("fixture-restore", Limits::default());
+    apply(&engine, "login/top", &login("70001", ""), "70001", t);
+    open_period(&engine, "70001", t + 50, 9, "p");
+    json(engine.save_state("70001"));
+    keep_reply(
+        &mut f,
+        "outsideLoad.restores",
+        engine.outside_load(&["70001".to_owned()]),
+    );
+    keep_reply(
+        &mut f,
+        "restore.notApplied",
+        engine.restore(0, 2_000_000_000, false),
+    );
+    json(engine.retain(&[]));
+    keep_reply(&mut f, "restore.needsDisk", engine.restore(0, 0, false));
+    json(engine.load());
+    keep_reply(&mut f, "restore.restored", engine.restore(0, 0, false));
+    let _ = std::fs::remove_dir_all(root);
+
+    let (engine, root) = open_engine("fixture-run", Limits::default());
+    apply(&engine, "login/top", &login("70001", ""), "70001", t);
+    keep_reply(
+        &mut f,
+        "runStart",
+        engine.run_start(true, KR, &view("70001")),
+    );
+    let (setup, _) = apply(&engine, "battle/setup", BATTLE_SETUP, "70001", t + 40);
+    json(engine.run(setup, Some(KR), t + 40));
+    json(engine.release(setup));
+    let (result, _) = apply(&engine, "battle/result", BATTLE_RESULT, "70001", t + 50);
+    keep_reply(
+        &mut f,
+        "run.delivered",
+        engine.run(result, Some(KR), t + 50),
+    );
+    json(engine.release(result));
+    keep_reply(
+        &mut f,
+        "runSetRunning",
+        engine.run_set_running(true, &view("70001")),
+    );
+    keep_reply(
+        &mut f,
+        "runStopCollection",
+        engine.run_stop_collection(&view("70001")),
+    );
+    keep_reply(
+        &mut f,
+        "runFinish.gains",
+        engine.run_finish(&view("70001"), Some(3)),
+    );
+    keep_reply(
+        &mut f,
+        "runFinish.none",
+        engine.run_finish(&view("70001"), None),
+    );
+    json(engine.run_start(true, KR, &view("70001")));
+    keep_reply(
+        &mut f,
+        "runFinish.noTimes",
+        engine.run_finish(&view("70001"), None),
+    );
+    keep_reply(&mut f, "runDiscard", engine.run_discard());
+    json(engine.save_state("70001"));
+    json(engine.retain(&[]));
+    keep_reply(
+        &mut f,
+        "runStart.needsDisk",
+        engine.run_start(true, KR, &view("70001")),
+    );
+    json(engine.load());
+    keep_reply(
+        &mut f,
+        "runStart.afterLoad",
+        engine.run_start(true, KR, &view("70001")),
+    );
+    let _ = std::fs::remove_dir_all(root);
+
+    let (engine, root) = open_engine(
+        "fixture-run-fails",
+        Limits {
+            run_cap: 1,
+            ..Limits::default()
+        },
+    );
+    let result = battle_scenario(&engine);
+    keep_reply(
+        &mut f,
+        "run.failure",
+        engine.run(result, Some(KR), 1_800_000_060),
+    );
+    let _ = std::fs::remove_dir_all(root);
+
+    let (engine, root) = open_engine("fixture-start-fails", Limits::default());
+    apply(&engine, "login/top", &login("70001", ""), "70001", t);
+    session(&engine, |_, s| s.run.set_start_limit(1));
+    keep_reply(
+        &mut f,
+        "runStart.failure",
+        engine.run_start(true, KR, &view("70001")),
+    );
+    let _ = std::fs::remove_dir_all(root);
+
+    let (engine, root) = open_engine("fixture-malformed", Limits::default());
+    apply(&engine, "login/top", &login("70001", ""), "70001", t);
+    let good = engine.resident("70001").unwrap().state;
+    let mut tables = good.tables().to_vec();
+    for (name, text) in &mut tables {
+        if name.as_slice() == b"userItem" {
+            *text = Arc::new(b"[{\"itemId\":".to_vec());
+        }
+    }
+    engine
+        .keep(
+            "70001",
+            Arc::new(good.with_tables(tables, good.last_update_time())),
+        )
+        .unwrap();
+    let bad = parse(&engine, "item/use", &item_use("70001", 2));
+    keep_reply(
+        &mut f,
+        "merge.malformed",
+        engine.merge(bad, "70001", true, true, true, t + 50),
+    );
+    let _ = std::fs::remove_dir_all(root);
+
+    let scenario = |engine: &Engine| {
+        apply(engine, "login/top", &login("70001", ""), "70001", t);
+        open_period(engine, "70001", t + 50, 9, "p1");
+    };
+    let (measure, root) = open_engine("fixture-cap-measure", Limits::default());
+    scenario(&measure);
+    let roster_handle = parse(&measure, "friend/top", FRIEND_TOP);
+    json(measure.roster(roster_handle, "70001", false, false, t + 100));
+    let (roster, period) = session(&measure, |e, s| {
+        let state = measure.resident("70001").unwrap().state;
+        let roster = s
+            .step
+            .as_ref()
+            .and_then(|st| st.roster.as_ref())
+            .map(|(_, r)| r.held_bytes())
+            .unwrap();
+        (
+            roster,
+            e.battle_bytes(s, "70001") + s.outside.held_bytes("70001", Some(&state)),
+        )
+    });
+    json(measure.release(roster_handle));
+    let item = parse(&measure, "item/use", &item_use("70001", 8));
+    json(measure.merge(item, "70001", true, true, true, t + 120));
+    let total = account_total(&measure, "70001");
+    let _ = std::fs::remove_dir_all(root);
+    let (engine, root) = open_engine(
+        "fixture-cap",
+        Limits {
+            account: total - 1,
+            ..Limits::default()
+        },
+    );
+    scenario(&engine);
+    let item = parse(&engine, "item/use", &item_use("70001", 8));
+    keep_reply(
+        &mut f,
+        "merge.tooLarge",
+        engine.merge(item, "70001", true, true, true, t + 120),
+    );
+    let _ = std::fs::remove_dir_all(root);
+    let (engine, root) = open_engine(
+        "fixture-cap-roster",
+        Limits {
+            account: roster + period - 1,
+            ..Limits::default()
+        },
+    );
+    scenario(&engine);
+    let top = parse(&engine, "friend/top", FRIEND_TOP);
+    keep_reply(
+        &mut f,
+        "roster.tooLarge",
+        engine.roster(top, "70001", false, false, t + 100),
+    );
+    let _ = std::fs::remove_dir_all(root);
+
+    let (engine, root) = open_engine("fixture-panic", Limits::default());
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    engine.panic_in(Some("retain"));
+    assert!(catch_unwind(AssertUnwindSafe(|| engine.retain(&[]))).is_err());
+    std::panic::set_hook(hook);
+    engine.panic_in(None);
+    keep_reply(&mut f, "status.unavailable", engine.status());
+    let _ = std::fs::remove_dir_all(root);
+    f
+}
+
+#[test]
+fn the_adapter_reply_fixture_is_what_the_engine_writes() {
+    let replies = adapter_replies();
+    let bytes = serde_json::to_vec_pretty(&replies).unwrap();
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("c2")
+        .join("engine")
+        .join("adapter-replies.json");
+    if std::env::var_os("FGA_C2_ENGINE_WRITE").is_some() {
+        std::fs::write(&file, &bytes).unwrap();
+    }
+    assert_eq!(std::fs::read(&file).unwrap(), bytes);
+}

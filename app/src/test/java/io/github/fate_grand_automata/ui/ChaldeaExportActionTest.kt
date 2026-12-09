@@ -39,6 +39,8 @@ class ChaldeaExportActionTest {
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private var exported: String? = null
+    @org.junit.Before fun installKotlinCore() = io.github.fate_grand_automata.capture.KotlinParserFixture.install()
+    @org.junit.After fun restoreCore() = io.github.fate_grand_automata.capture.KotlinParserFixture.restore()
     private fun flow(result: ChaldeaExportStore.Result) {
         compose.setContent { FGATheme {
             val export = rememberChaldeaAccountExportAction { id -> exported = id; result }

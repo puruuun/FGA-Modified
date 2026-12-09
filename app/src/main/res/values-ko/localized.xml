@@ -1031,6 +1031,9 @@
     <string name="capture_dropped_warning">"응답 %1$d개를 기록하지 못했습니다(마지막: %2$s)."</string>
     <string name="capture_engine_not_packaged">"응답을 기록하지 않고 있습니다: 이 빌드에는 로그 수집 엔진이 없습니다."</string>
     <string name="capture_engine_load_failed">"응답을 기록하지 않고 있습니다: 로그 수집 엔진을 불러오지 못했습니다(%1$s)."</string>
+    <string name="capture_engine_stopped">"응답을 기록하지 않고 있습니다: 로그 수집 엔진이 %1$s 처리 중 오류로 멈췄습니다."</string>
+    <string name="capture_engine_stopped_unknown">"응답을 기록하지 않고 있습니다: 로그 수집 엔진이 오류로 멈췄습니다."</string>
+    <string name="capture_state_engine_unavailable">"로그 수집 엔진을 쓸 수 없어 저장된 계정 정보를 열 수 없습니다."</string>
     <string name="capture_account_header">"계정"</string>
     <string name="capture_account_current">"최근 플레이"</string>
     <string name="capture_account_rename">"이름 변경"</string>

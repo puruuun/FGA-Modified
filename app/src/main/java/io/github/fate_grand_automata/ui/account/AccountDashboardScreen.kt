@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.capture.*
+import io.github.fate_grand_automata.ui.capturedStateUnavailable
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.rememberChaldeaAccountExport
 import io.github.fate_grand_automata.ui.log.*
@@ -43,10 +44,11 @@ fun AccountDashboardScreen(userId: String, openSettings: () -> Unit, openLogs: (
     val progress by remember(vm, userId) { vm.progress(userId) }.collectAsStateWithLifecycle(DashboardProgress())
     val questRecords = remember(vm, userId) { QuestRecordsSource({ vm.questRecords(userId) }, vm::retryQuestNames) }
     val shopRecords = remember(vm, userId) { ShopRecordsSource({ vm.shopRecords(userId) }, vm::retryShopNames) }
+    val engine by CaptureTracker.stateUnavailable.collectAsStateWithLifecycle()
     AccountDashboardContent(version.data, names, version.displayName, openSettings, openLogs, battle, recentOutside,
         userId = userId, exportAccount = export, friendCount = version.friendCount, openFriends = openFriends,
         server = version.server, loading = version.loading, progress = progress, questRecords = questRecords,
-        shopRecords = shopRecords)
+        shopRecords = shopRecords, engine = engine)
 }
 
 /**
@@ -59,7 +61,7 @@ internal fun AccountDashboardContent(data: DashboardData?, names: GameNameMap, d
     initialSection: Int = 0, userId: String = "", exportAccount: (String?) -> Unit = {}, friendCount: Int? = null,
     openFriends: (String) -> Unit = {}, server: String = "KR", loading: Boolean = false,
     progress: DashboardProgress = DashboardProgress(), questRecords: QuestRecordsSource? = null,
-    shopRecords: ShopRecordsSource? = null) {
+    shopRecords: ShopRecordsSource? = null, engine: CaptureEngineUnavailable? = null) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis() / 1000; delay(60_000) } }
     CappedWidth {
@@ -96,7 +98,7 @@ internal fun AccountDashboardContent(data: DashboardData?, names: GameNameMap, d
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.testTag("dashboard-loading"))
                 }
-            } else if (data == null) Text(stringResource(R.string.dashboard_no_data), Modifier.padding(16.dp))
+            } else if (data == null) Text(engine?.let { capturedStateUnavailable(it) } ?: stringResource(R.string.dashboard_no_data), Modifier.padding(16.dp))
             else BoxWithConstraints(Modifier.weight(1f)) {
                 DashboardNavigation(
                     data, names, displayName, battle, outside, initialSection, friendCount, server, now,

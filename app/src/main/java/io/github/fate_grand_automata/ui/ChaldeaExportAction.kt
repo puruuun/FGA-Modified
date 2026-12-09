@@ -86,8 +86,9 @@ internal fun ChaldeaExportResultDialog(result: ChaldeaExportStore.Result, onDism
             context.packageManager.getLaunchIntentForPackage(pkg)
         }
     }
+    val engine by io.github.fate_grand_automata.capture.CaptureTracker.stateUnavailable.collectAsState()
     val message = when (result) {
-        ChaldeaExportStore.Result.NoSnapshot -> stringResource(R.string.capture_no_snapshot)
+        ChaldeaExportStore.Result.NoSnapshot -> engine?.let { capturedStateUnavailable(it) } ?: stringResource(R.string.capture_no_snapshot)
         ChaldeaExportStore.Result.Failed, is ChaldeaExportStore.Result.NeedsSaveDialog -> stringResource(R.string.capture_chaldea_failed)
         is ChaldeaExportStore.Result.Written -> buildString {
             append(stringResource(R.string.capture_chaldea_saved))

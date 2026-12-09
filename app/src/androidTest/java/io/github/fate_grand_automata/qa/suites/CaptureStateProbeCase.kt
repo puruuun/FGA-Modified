@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.os.SystemClock
 import android.util.Log
 import io.github.fate_grand_automata.capture.CaptureAccounts
+import io.github.fate_grand_automata.capture.CaptureCore
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.capture.OutsideLogRepository
 import io.github.fate_grand_automata.scripts.capture.AccountDelta
@@ -36,6 +37,8 @@ internal fun runCaptureStateProbe(test: String, runner: io.github.fate_grand_aut
     }
     val saveRoot = File(base.cacheDir, "${root.name}-save")
     val previousParser = CaptureTracker.parser
+    val previousCore = CaptureTracker.core
+    CaptureTracker.core = CaptureCore.Kotlin
     val modes = JSONArray()
     var initialisedHere = false
     try {
@@ -56,6 +59,7 @@ internal fun runCaptureStateProbe(test: String, runner: io.github.fate_grand_aut
         else Log.w(CAPTURE_TAG, "$test: the engine is unavailable, only the Kotlin parser was measured")
     } finally {
         CaptureTracker.parser = previousParser
+        CaptureTracker.core = previousCore
         if (initialisedHere) {
             runCatching { CaptureTracker.setRunning(false) }
             runCatching { CaptureTracker.discardRun() }

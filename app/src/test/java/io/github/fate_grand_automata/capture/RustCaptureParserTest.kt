@@ -155,6 +155,8 @@ class RustCaptureParserTest {
         val native = Throwing({ throw SecurityException("load refused") }, { error("must not parse") })
         val parser = RustCaptureParser(true, native)
         val previous = CaptureTracker.parser
+        val previousCore = CaptureTracker.core
+        CaptureTracker.core = CaptureCore.Kotlin
         try {
             CaptureTracker.delete()
             CaptureTracker.parser = parser
@@ -163,6 +165,7 @@ class RustCaptureParserTest {
             assertEquals(0, CaptureTracker.droppedCount.value)
         } finally {
             CaptureTracker.parser = previous
+            CaptureTracker.core = previousCore
             CaptureTracker.delete()
         }
         assertNull(parser.parse(target, body, null))
@@ -184,6 +187,8 @@ class RustCaptureParserTest {
         val native = Throwing({ null }, { throw UnsatisfiedLinkError(message) })
         val parser = RustCaptureParser(true, native)
         val previous = CaptureTracker.parser
+        val previousCore = CaptureTracker.core
+        CaptureTracker.core = CaptureCore.Kotlin
         try {
             CaptureTracker.delete()
             CaptureTracker.parser = parser
@@ -193,6 +198,7 @@ class RustCaptureParserTest {
             assertTrue(CaptureTracker.accounts.value.isEmpty())
         } finally {
             CaptureTracker.parser = previous
+            CaptureTracker.core = previousCore
             CaptureTracker.delete()
         }
         assertNull(parser.parse(target, body, null))
@@ -212,6 +218,8 @@ class RustCaptureParserTest {
 
     @Test fun trackerMapsEachReplyToItsDropReason() {
         val previous = CaptureTracker.parser
+        val previousCore = CaptureTracker.core
+        CaptureTracker.core = CaptureCore.Kotlin
         try {
             CaptureTracker.delete()
             val loginTarget = "https://${CaptureNames.GAME_HOST}/login/top"
@@ -231,6 +239,7 @@ class RustCaptureParserTest {
             assertEquals(0, CaptureTracker.droppedCount.value)
         } finally {
             CaptureTracker.parser = previous
+            CaptureTracker.core = previousCore
             CaptureTracker.delete()
         }
     }

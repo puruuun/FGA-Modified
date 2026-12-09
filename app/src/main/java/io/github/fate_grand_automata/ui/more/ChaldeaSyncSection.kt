@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.capture.CaptureEngineUnavailable
+import io.github.fate_grand_automata.ui.capturedStateUnavailable
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaAccess
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaAccessMode
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaRunState
@@ -50,6 +52,7 @@ data class ChaldeaSyncUi(
     val scriptRunning: Boolean = false,
     /** The last result of each server, kept apart so that one success does not hide the other's failure. */
     val results: Map<ChaldeaServer, ChaldeaSyncStatus> = emptyMap(),
+    val engine: CaptureEngineUnavailable? = null,
 )
 
 internal val chaldeaCloseChoices = listOf(10, 30, 60, 0)
@@ -65,6 +68,7 @@ internal val chaldeaStopChoices = listOf(10, 30, 60)
 fun chaldeaStatusLines(ui: ChaldeaSyncUi): List<String> {
     if (!ui.enabled) return listOf(stringResource(R.string.chaldea_sync_status_off))
     if (!ui.loggingOn) return listOf(stringResource(R.string.chaldea_sync_needs_logging))
+    ui.engine?.let { return listOf(capturedStateUnavailable(it)) }
     val lines = ArrayList<String>()
     when (ui.access.mode) {
         ChaldeaAccessMode.Root -> lines += stringResource(R.string.chaldea_sync_access_root)

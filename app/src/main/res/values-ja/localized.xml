@@ -838,6 +838,9 @@
     <string name="capture_dropped_warning">"応答 %1$d 件を記録できませんでした (最新: %2$s)。"</string>
     <string name="capture_engine_not_packaged">"応答を記録していません: このビルドにはログ収集エンジンが含まれていません。"</string>
     <string name="capture_engine_load_failed">"応答を記録していません: ログ収集エンジンを読み込めませんでした (%1$s)。"</string>
+    <string name="capture_engine_stopped">"応答を記録していません: ログ収集エンジンが %1$s の処理中のエラーで停止しました。"</string>
+    <string name="capture_engine_stopped_unknown">"応答を記録していません: ログ収集エンジンがエラーで停止しました。"</string>
+    <string name="capture_state_engine_unavailable">"ログ収集エンジンを使えないため、保存されたアカウント情報を開けません。"</string>
     <string name="capture_account_header">"アカウント"</string>
     <string name="capture_account_current">"最終プレイ"</string>
     <string name="capture_account_rename">"名前を変更"</string>

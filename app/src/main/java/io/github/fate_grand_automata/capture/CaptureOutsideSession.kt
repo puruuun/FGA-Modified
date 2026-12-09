@@ -45,6 +45,7 @@ internal class CaptureOutsideSession(
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
     private val warn: () -> Unit = {},
     private val periodId: () -> String = { UUID.randomUUID().toString() },
+    private val _openEntries: MutableStateFlow<List<OutsideLogEntry>> = MutableStateFlow(emptyList()),
 ) {
     @Serializable
     private data class Pending(
@@ -55,7 +56,6 @@ internal class CaptureOutsideSession(
     )
 
     private val periods = mutableMapOf<String, Pending>()
-    private val _openEntries = MutableStateFlow<List<OutsideLogEntry>>(emptyList())
     val openEntries = _openEntries.asStateFlow()
 
     fun publish() {

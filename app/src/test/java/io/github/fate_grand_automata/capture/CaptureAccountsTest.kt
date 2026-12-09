@@ -92,32 +92,17 @@ class CaptureAccountsTest {
         assertEquals("7001", store.currentId)
     }
 
-    @Test fun readableLegacyMigratesOnceAndNeverOverwritesNewerState() {
+    @Test fun aLeftoverRootStateFileIsNeitherReadNorDeleted() {
         val legacy = AccountState.reduce(null, kr("login/top"), login(7001), 10)!!
         val file = File(directory, "account-state.json").apply { writeText(legacy.toJson()) }
-        val migrated = store()
-        assertFalse(file.exists())
-        assertEquals(legacy, migrated.state)
-        assertEquals("7001", File(directory, "accounts/current").readText())
-        migrated.apply(kr("item/use"), item(7001, 3), 20)
-        migrated.save()
-        file.writeText(legacy.toJson())
-        assertEquals(3, fruit(store(), "7001"))
-        assertFalse(file.exists())
-        assertEquals(3, fruit(store(), "7001"))
-    }
-
-    @Test fun unreadableLegacyIdIsDeletedAndWarned() {
         val warnings = mutableListOf<String>()
-        val file = File(directory, "account-state.json")
-        for (text in listOf("broken", AccountState(emptyMap(), JsonArray(emptyList()), snapshotTime = 1, lastUpdateTime = 1).toJson())) {
-            file.writeText(text)
-            val store = CaptureAccounts(warnings::add).apply { load(directory) }
-            assertTrue(store.states.isEmpty())
-            assertNull(store.currentId)
-            assertFalse(file.exists())
-        }
-        assertEquals(2, warnings.size)
+        val store = CaptureAccounts(warnings::add).apply { load(directory) }
+        assertTrue(file.isFile)
+        assertEquals(legacy.toJson(), file.readText())
+        assertTrue(store.ids.isEmpty())
+        assertNull(store.currentId)
+        assertTrue(warnings.isEmpty())
+        assertFalse(File(directory, "accounts/current").exists())
     }
 
     @Test fun renamePersistsAndBlankRestoresMasterNameWithoutSwitchingAccount() {

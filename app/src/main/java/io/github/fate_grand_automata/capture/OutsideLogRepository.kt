@@ -43,6 +43,12 @@ object OutsideLogRepository {
     @Synchronized
     fun trim() { runCatching { store?.trim() }.onFailure { warn(it) } }
 
+    @Synchronized
+    internal fun resetForTest() {
+        store = null
+        state.value = emptyList()
+    }
+
     private fun warn(error: Throwable) { Timber.w("Capture: outside log I/O failed: %s", error.javaClass.simpleName) }
 }
 

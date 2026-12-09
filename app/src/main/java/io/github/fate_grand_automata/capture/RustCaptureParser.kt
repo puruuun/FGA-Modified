@@ -33,6 +33,7 @@ object RustCaptureNative : CaptureNative {
 sealed interface CaptureEngineUnavailable {
     data object NotPackaged : CaptureEngineUnavailable
     data class LoadFailed(val message: String) : CaptureEngineUnavailable
+    data class Stopped(val call: String?) : CaptureEngineUnavailable
 }
 
 class RustCaptureOutOfMemory : RuntimeException("the capture engine ran out of memory (code 11)")

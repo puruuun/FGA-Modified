@@ -620,9 +620,9 @@ private fun chaldeaSyncUi(prefs: PrefsCore): Flow<ChaldeaSyncUi> = combine(
     },
     ChaldeaSyncManager.access,
     combine(ChaldeaSyncManager.status, ChaldeaSyncManager.serverResults) { status, results -> status to results },
-    ChaldeaSyncManager.scriptRunning,
-) { (on, closeMinutes, stopMinutes), logging, access, (status, results), script ->
-    ChaldeaSyncUi(on, logging, closeMinutes, stopMinutes, access, status, script, results)
+    combine(ChaldeaSyncManager.scriptRunning, CaptureTracker.stateUnavailable) { script, engine -> script to engine },
+) { (on, closeMinutes, stopMinutes), logging, access, (status, results), (script, engine) ->
+    ChaldeaSyncUi(on, logging, closeMinutes, stopMinutes, access, status, script, results, engine)
 }
 
 @Composable
@@ -933,10 +933,7 @@ fun GainsTrackerContent(
                         )
                         if (state.running) state.engineUnavailable?.let { engine ->
                             Text(
-                                when (engine) {
-                                    CaptureEngineUnavailable.NotPackaged -> stringResource(R.string.capture_engine_not_packaged)
-                                    is CaptureEngineUnavailable.LoadFailed -> stringResource(R.string.capture_engine_load_failed, engine.message)
-                                },
+                                io.github.fate_grand_automata.ui.captureEngineReason(engine),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )

@@ -1,0 +1,317 @@
+package io.github.fate_grand_automata.capture
+
+import io.github.fate_grand_automata.battlelog.BattleLogEntry
+import io.github.fate_grand_automata.scripts.capture.CaptureNames
+import io.github.fate_grand_automata.scripts.capture.CapturedBattle
+import io.github.fate_grand_automata.scripts.capture.ChaldeaExport
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.security.MessageDigest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+internal object HostEngine {
+    val path: String? = System.getenv("FGA_C2_ENGINE_LIB")
+    private val loaded: String? by lazy {
+        try {
+            System.load(File(path!!).absolutePath)
+            null
+        } catch (error: UnsatisfiedLinkError) {
+            error.message ?: error.toString()
+        }
+    }
+
+    val native = object : CaptureEngineNative by RustCaptureEngineNative {
+        override fun loadLibrary(): String? = loaded
+    }
+
+    val parserNative = object : CaptureNative by RustCaptureNative {
+        override fun loadLibrary(): String? = loaded
+    }
+}
+
+internal class TrackerDriver(private val root: File, private val engineCore: Boolean, private val disk: RecordingDisk) {
+    class Step(val name: String, val record: Map<String, String>, val switches: Int)
+
+    private val captureDir = File(root, "capture")
+    private val filesDir = File(root, "files")
+    private var time = 0L
+    private var sequence = 0L
+    private var periods = 0
+    private val pending = LinkedHashMap<Long, Triple<Long, Long, () -> Unit>>()
+    private val stash = mutableMapOf<String, ByteArray>()
+    private val warnings = mutableListOf<String>()
+    private var sessionStarted = false
+    private var token = 0L
+    val engine = CaptureEngine(true, HostEngine.native, disk)
+    private val parser = RustCaptureParser(true, HostEngine.parserNative)
+    val steps = mutableListOf<Step>()
+
+    private val scheduler = object : CaptureScheduler {
+        override fun execute(task: () -> Unit) = task()
+        override fun schedule(delaySeconds: Long, task: () -> Unit): () -> Unit {
+            val key = ++sequence
+            pending[key] = Triple(time + delaySeconds, key, task)
+            return { pending.remove(key) }
+        }
+    }
+
+    private fun install() {
+        CaptureTracker.scheduler = scheduler
+        CaptureTracker.diskRunner = disk
+        CaptureTracker.warned = { warnings += "t=$time $it" }
+        CaptureTracker.clockSeconds = { time }
+        CaptureTracker.periodId = { "period-${++periods}" }
+        CaptureTracker.parser = parser
+        CaptureTracker.core = if (engineCore) CaptureCore.Engine(engine) else CaptureCore.Kotlin
+    }
+
+    private fun newProcess() {
+        pending.clear()
+        sessionStarted = false
+        if (engineCore && engine.available()) {
+            engine.outsideClear()
+            engine.outsideSetRunning(false, time)
+            engine.outsideScriptEnd()
+            engine.runDiscard()
+            engine.clearAccounts()
+        }
+        OutsideLogRepository.resetForTest()
+        CaptureTracker.restartForTest()
+        install()
+        CaptureTracker.initAt(captureDir, filesDir) { 100 }
+    }
+
+    private fun privateCall(name: String, vararg args: Any?) {
+        val method = CaptureTracker::class.java.declaredMethods.first { it.name == name && it.parameterCount == args.size }
+        method.isAccessible = true
+        method.invoke(CaptureTracker, *args)
+    }
+
+    private fun drain(upTo: Long) {
+        while (true) {
+            val next = pending.values.filter { it.first <= upTo }.minWithOrNull(compareBy({ it.first }, { it.second })) ?: return
+            pending.remove(next.second)
+            time = next.first
+            val before = disk.switches
+            next.third()
+            steps += snapshot("autoSave", before)
+        }
+    }
+
+    fun run(flow: List<FlowStep>) {
+        install()
+        for (step in flow) {
+            drain(step.time)
+            time = step.time
+            val before = disk.switches
+            val name = when (step) {
+                is Respond -> {
+                    token = CaptureTracker.battleInbox.token()
+                    CaptureTracker.onGameResponse(step.target, step.payload, step.encoding)
+                    "respond ${CaptureNames.path(step.target)}"
+                }
+                is Op -> operate(step)
+            }
+            steps += snapshot(name, before)
+        }
+        steps += finalRecord()
+    }
+
+    private val extra = mutableMapOf<String, String>()
+
+    private fun operate(op: Op): String {
+        fun arg(key: String, default: String? = null) = op.args[key] ?: default ?: error("missing argument $key")
+        when (op.name) {
+            "appStart" -> newProcess()
+            "captureOn" -> CaptureTracker.setRunning(true)
+            "captureOff" -> CaptureTracker.setRunning(false)
+            "serviceStop" -> CaptureTracker.serviceStop()
+            "scriptStart" -> {
+                val battle = arg("battle", "true") == "true"
+                val server = arg("server", "KR")
+                CaptureTracker.discardRun()
+                CaptureTracker.outsideScriptStart(battle, server)
+                if (battle && arg("startRun", "true") == "true") CaptureTracker.startRun(server)
+            }
+            "startRunSession" -> {
+                val server = arg("server", "KR")
+                if (arg("once", "false") != "true" || (!sessionStarted && CaptureTracker.currentIdOf(server) != null)) {
+                    CaptureTracker.startRun(server)
+                    sessionStarted = true
+                }
+            }
+            "scriptEnd" -> CaptureTracker.endRunCollection()
+            "finishRun" -> {
+                val entry = CaptureTracker.finishRun(entry(arg("timesRan", "1").toInt()))
+                extra["gains"] = entry.gains.toString()
+                extra["entryAccount"] = "${entry.accountId} ${entry.accountName}"
+            }
+            "discardRun" -> CaptureTracker.discardRun()
+            "deleteAccount" -> CaptureTracker.delete(arg("id"))
+            "deleteAll" -> CaptureTracker.delete()
+            "deleteOutsideEntry" -> CaptureTracker.deleteOutsideEntry(arg("id"))
+            "clearOutsideEntries" -> CaptureTracker.clearOutsideEntries()
+            "rename" -> CaptureTracker.rename(arg("id"), arg("name"))
+            "save" -> {
+                privateCall("save", op.args["id"])
+            }
+            "flush" -> {
+                pending.clear()
+                privateCall("save", null)
+            }
+            "tick" -> Unit
+            "stashFile" -> stash[arg("slot")] = File(root, arg("path")).readBytes()
+            "unstashFile" -> File(root, arg("path")).writeBytes(stash.getValue(arg("slot")))
+            else -> error("unknown op ${op.name}")
+        }
+        return op.name
+    }
+
+    private fun entry(timesRan: Int) = BattleLogEntry(
+        "entry", time * 1000, "config", "reason", "reason", timesRan, null, 0, 0, 0, 0, 0, 0L, 0L, 0, 0.0, 0,
+    )
+
+    private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun files(): Map<String, String> = root.walkTopDown().filter { it.isFile }
+        .associate { it.relativeTo(root).invariantSeparatorsPath to sha(it.readBytes()) }.toSortedMap()
+
+    @Suppress("UNCHECKED_CAST")
+    private fun battles(): String {
+        val field = CaptureBattleInbox::class.java.getDeclaredField("results").apply { isAccessible = true }
+        val results = field.get(CaptureTracker.battleInbox) as ArrayDeque<Pair<Long, CapturedBattle?>>
+        return results.filter { it.first > token }.map { it.second }.toString().also { token = CaptureTracker.battleInbox.token() }
+    }
+
+    private fun snapshot(name: String, before: Int): Step {
+        val record = sortedMapOf<String, String>()
+        files().forEach { (path, hash) -> record["file $path"] = hash }
+        record["accounts"] = CaptureTracker.accountSummaries(time).toString()
+        record["current"] = "${CaptureTracker.currentId.value} KR=${CaptureTracker.currentIdOf("KR")} JP=${CaptureTracker.currentIdOf("JP")}"
+        record["open"] = CaptureTracker.openOutsideEntries.value.toString()
+        record["outsideLog"] = OutsideLogRepository.entries.value.toString()
+        record["battles"] = battles()
+        record["dropped"] = CaptureTracker.droppedCounts.value.toSortedMap().toString()
+        record["warnings"] = warnings.toString()
+        extra.forEach { (k, v) -> record[k] = v }
+        extra.clear()
+        return Step(name, record, disk.switches - before)
+    }
+
+    private fun finalRecord(): Step {
+        val record = sortedMapOf<String, String>()
+        for (account in CaptureTracker.accountSummaries(time)) {
+            record["state ${account.id}"] = CaptureTracker.snapshot(account.id)?.second?.let { ChaldeaExport.body(it).toString() }.toString()
+        }
+        return Step("final", record, 0)
+    }
+}
+
+// #952, docs/qa/capture-c2.md
+class CaptureEngineEqualityTest {
+    @TempDir lateinit var directory: File
+
+    private val previousScheduler = CaptureTracker.scheduler
+    private val previousDisk = CaptureTracker.diskRunner
+    private val previousClock = CaptureTracker.clockSeconds
+    private val previousPeriodId = CaptureTracker.periodId
+    private val previousParser = CaptureTracker.parser
+    private val previousCore = CaptureTracker.core
+
+    @AfterEach fun restore() {
+        if (HostEngine.path == null) return
+        OutsideLogRepository.resetForTest()
+        CaptureTracker.restartForTest()
+        CaptureTracker.scheduler = previousScheduler
+        CaptureTracker.diskRunner = previousDisk
+        CaptureTracker.warned = {}
+        CaptureTracker.clockSeconds = previousClock
+        CaptureTracker.periodId = previousPeriodId
+        CaptureTracker.parser = previousParser
+        CaptureTracker.core = previousCore
+    }
+
+    class Compared(val steps: Int, val differences: List<String>, val switchDifferences: List<String>, val files: Int, val switches: Int, val parses: Int)
+
+    private fun compare(label: String, flow: List<FlowStep>, index: Int, showValues: Boolean): Compared {
+        val kotlin = TrackerDriver(File(directory, "k$index"), false, RecordingDisk()).also { it.run(flow) }
+        val engine = TrackerDriver(File(directory, "e$index"), true, RecordingDisk()).also { it.run(flow) }
+        assertEquals(null, engine.engine.unavailable.value, label)
+        val differences = mutableListOf<String>()
+        val switches = mutableListOf<String>()
+        if (kotlin.steps.size != engine.steps.size) differences += "$label: ${kotlin.steps.size} steps against ${engine.steps.size}"
+        for ((n, pair) in kotlin.steps.zip(engine.steps).withIndex()) {
+            val (k, e) = pair
+            if (k.name != e.name) differences += "$label #$n: step ${k.name} against ${e.name}"
+            for (key in (k.record.keys + e.record.keys).toSortedSet()) {
+                val a = k.record[key]
+                val b = e.record[key]
+                if (a != b) differences += if (showValues) "$label #$n ${k.name} $key:\n  kotlin=$a\n  engine=$b" else "$label #$n ${k.name} $key"
+            }
+            if (k.switches != e.switches) switches += "$label #$n ${k.name}: kotlin=${k.switches} engine=${e.switches}"
+        }
+        File(directory, "k$index").deleteRecursively()
+        File(directory, "e$index").deleteRecursively()
+        val files = engine.steps.filter { it.name != "final" }.maxOfOrNull { s -> s.record.keys.count { it.startsWith("file ") } } ?: 0
+        return Compared(kotlin.steps.size, differences, switches, files, engine.steps.sumOf { it.switches }, engine.steps.count { it.name.startsWith("respond") })
+    }
+
+    private fun report(kind: String, results: List<Compared>) {
+        println("C2-5b EQUALITY $kind flows=${results.size} steps=${results.sumOf { it.steps }} " +
+            "differences=${results.sumOf { it.differences.size }} switchDifferences=${results.sumOf { it.switchDifferences.size }} " +
+            "responses=${results.sumOf { it.parses }} maxFiles=${results.sumOf { it.files }} switches=${results.sumOf { it.switches }}")
+        results.flatMap { it.differences }.forEach { println("DIFF $it") }
+        results.flatMap { it.switchDifferences }.forEach { println("SWITCH $it") }
+    }
+
+    @Test fun syntheticFlowsGiveTheSameFilesAndStateOnBothCores() {
+        assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
+        val results = SyntheticFlows.all.mapIndexed { i, build ->
+            val flow = build()
+            compare(flow.name, flow.steps, i, showValues = true)
+        }
+        report("synthetic", results)
+        assertEquals(16, results.size)
+        assertEquals(emptyList(), results.flatMap { it.differences })
+    }
+
+    @Test fun recordedFlowsGiveTheSameFilesAndStateOnBothCores() {
+        assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
+        val samples = System.getenv("FGA_CAPTURE_SAMPLES")?.let(::File)
+        assumeTrue(samples != null, "FGA_CAPTURE_SAMPLES is not set")
+        val hosts = CaptureNames.HOST_SERVERS.entries.associate { (host, server) -> server to host }
+        val folders = samples!!.walkTopDown().filter { it.isDirectory && it.listFiles()?.any { f -> f.name.endsWith(".meta.json") } == true }
+            .sortedBy { it.path }.toList()
+        val results = folders.mapIndexed { index, folder ->
+            val server = folder.parentFile.name
+            val steps = mutableListOf<FlowStep>(Op(1_800_000_000L, "appStart"), Op(1_800_000_001L, "captureOn"))
+            val delivered = folder.listFiles()!!.filter { it.name.endsWith(".meta.json") }.sortedBy { it.name }.mapNotNull { meta ->
+                val info = Json.parseToJsonElement(meta.readText()).jsonObject
+                fun field(key: String) = (info[key] as? JsonPrimitive)?.contentOrNull
+                val stem = meta.name.removeSuffix(".meta.json")
+                val body = File(folder, "$stem.body").readBytes()
+                if (field("status")?.toIntOrNull() !in 200..299 || body.isEmpty()) null
+                else Respond(0, "https://${hosts.getValue(field("server")!!)}/${field("path")}", body, field("contentEncoding"))
+            }
+            delivered.forEachIndexed { i, r ->
+                val t = 1_800_000_060L + 60L * i
+                steps += Op(t, "startRunSession", mapOf("once" to "true", "server" to server))
+                steps += Respond(t, r.target, r.payload, r.encoding)
+            }
+            steps += Op(1_800_000_060L + 60L * delivered.size, "captureOff")
+            steps += Op(1_800_000_070L + 60L * delivered.size, "appStart")
+            compare("recorded-$index", steps, 100 + index, showValues = false)
+        }
+        report("recorded", results)
+        assertTrue(results.isNotEmpty())
+        assertEquals(emptyList(), results.flatMap { it.differences })
+    }
+}
