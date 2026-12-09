@@ -151,37 +151,72 @@ fn one_byte(env: &mut JNIEnv, code: u8) -> jbyteArray {
     }
 }
 
-fn to_java_bytes(env: &mut JNIEnv, reply: Vec<u8>) -> jbyteArray {
+fn to_java_bytes(env: &mut JNIEnv, reply: Vec<u8>) -> (jbyteArray, bool) {
     match clear_pending(env) {
         Ok(false) => {}
         Ok(true) => {
             drop(reply);
-            return one_byte(env, CODE_BAD_ARGUMENT);
+            return (one_byte(env, CODE_BAD_ARGUMENT), false);
         }
-        Err(()) => return std::ptr::null_mut(),
+        Err(()) => return (std::ptr::null_mut(), false),
     }
     let single = reply.len() == 1;
     let built = env.byte_array_from_slice(&reply);
     drop(reply);
     match built {
-        Ok(array) => array.into_raw(),
+        Ok(array) => (array.into_raw(), true),
         Err(_) if single => {
             let _ = clear_pending(env);
-            std::ptr::null_mut()
+            (std::ptr::null_mut(), false)
         }
-        Err(_) => one_byte(env, CODE_OUT_OF_MEMORY),
+        Err(_) => (one_byte(env, CODE_OUT_OF_MEMORY), false),
     }
 }
 
+pub(crate) trait JavaOut {
+    type Array: Copy;
+    fn bytes(&mut self, reply: Vec<u8>) -> (Self::Array, bool);
+    fn code(&mut self, code: u8) -> Self::Array;
+    fn clear(&mut self);
+    fn nothing(&mut self) -> Self::Array;
+}
+
+impl JavaOut for JNIEnv<'_> {
+    type Array = jbyteArray;
+
+    fn bytes(&mut self, reply: Vec<u8>) -> (jbyteArray, bool) {
+        to_java_bytes(self, reply)
+    }
+
+    fn code(&mut self, code: u8) -> jbyteArray {
+        one_byte(self, code)
+    }
+
+    fn clear(&mut self) {
+        let _ = clear_pending(self);
+    }
+
+    fn nothing(&mut self) -> jbyteArray {
+        std::ptr::null_mut()
+    }
+}
+
+pub(crate) fn deliver_on<O: JavaOut>(out: &mut O, reply: Vec<u8>) -> (O::Array, bool) {
+    if let Ok(made) = catch_panic(|| Ok::<_, String>(out.bytes(reply))) {
+        return made;
+    }
+    if let Ok(array) = catch_panic(|| Ok::<_, String>(out.code(CODE_PANIC))) {
+        return (array, false);
+    }
+    let _ = catch_panic(|| {
+        out.clear();
+        Ok::<_, String>(())
+    });
+    (out.nothing(), false)
+}
+
 pub(crate) fn deliver(env: &mut JNIEnv, reply: Vec<u8>) -> jbyteArray {
-    if let Ok(array) = catch_panic(|| Ok::<_, String>(to_java_bytes(env, reply))) {
-        return array;
-    }
-    if let Ok(array) = catch_panic(|| Ok::<_, String>(one_byte(env, CODE_PANIC))) {
-        return array;
-    }
-    let _ = catch_panic(|| Ok::<_, String>(clear_pending(env)));
-    std::ptr::null_mut()
+    deliver_on(env, reply).0
 }
 
 #[unsafe(no_mangle)]

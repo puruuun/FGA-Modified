@@ -795,7 +795,13 @@ mod checks {
             tally.overwrites,
             vec!["appRestartWithANewerSummarySkipsTheBaseline #5 load".to_owned()]
         );
-        assert!(tally.changed > 0 && tally.roster_changed > 0 && tally.diagnostics > 0);
+        assert_eq!(tally.changed, 84);
+        assert_eq!(tally.roster_changed, 3);
+        assert_eq!(tally.diagnostics, 4);
+        assert_eq!(
+            tally.resets.keys().collect::<Vec<_>>(),
+            vec!["appRestartRestoresTheBaseline #7 after [\"tick\", \"appStart\", \"captureOn\"]"]
+        );
         assert_eq!(tally.differences, Vec::<String>::new());
     }
 

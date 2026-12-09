@@ -757,15 +757,19 @@ mod checks {
             let parsed = engine_json(&self.engine.parse(path, body, None).unwrap());
             let handle = parsed["handle"].as_u64().unwrap();
             lap(&mut self.stages, &mut mark, "parse");
-            black_box(self.engine.diagnose(handle, "KR", now).unwrap());
+            let diagnosed = engine_json(&self.engine.diagnose(handle, "KR", now).unwrap());
+            if diagnosed["diagnostic"] == "ready" {
+                black_box(self.engine.write_diagnostic(handle).unwrap());
+            }
             lap(&mut self.stages, &mut mark, "diagnose");
             if path == "friend/top" || path == "follower/list" {
-                let roster = engine_json(
-                    &self
-                        .engine
-                        .roster(handle, "7001", self.has_roster, true, now)
-                        .unwrap(),
-                );
+                let has_roster = self.has_roster;
+                let ask = |e: &Engine| e.roster(handle, "7001", has_roster, true, now).unwrap();
+                let mut roster = engine_json(&ask(&self.engine));
+                if roster.get("needsDisk").is_some() {
+                    self.engine.load().unwrap();
+                    roster = engine_json(&ask(&self.engine));
+                }
                 if roster["roster"] == "changed" {
                     self.engine.write_roster(handle).unwrap();
                     self.has_roster = true;
@@ -778,12 +782,12 @@ mod checks {
                 return;
             }
             let load = parsed["replacesAccount"] != true;
-            let merged = engine_json(
-                &self
-                    .engine
-                    .merge(handle, "7001", load, true, true, now)
-                    .unwrap(),
-            );
+            let ask = |e: &Engine| e.merge(handle, "7001", load, true, true, now).unwrap();
+            let mut merged = engine_json(&ask(&self.engine));
+            if merged.get("needsDisk").is_some() {
+                self.engine.load().unwrap();
+                merged = engine_json(&ask(&self.engine));
+            }
             lap(&mut self.stages, &mut mark, "merge");
             let result = merged["result"].as_str().unwrap();
             if !matches!(result, "malformed" | "tooLarge" | "outOfMemory") {

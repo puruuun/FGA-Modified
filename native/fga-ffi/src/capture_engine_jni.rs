@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use crate::capture_jni::{
-    ArgumentError, CODE_PANIC, MAX_TEXT_BYTES, clear_pending, copy_payload, deliver,
+    ArgumentError, CODE_PANIC, JavaOut, MAX_TEXT_BYTES, clear_pending, copy_payload, deliver,
+    deliver_on,
 };
 use crate::guard::catch_panic;
 use fga_capture::engine::{Engine, IndexView, Reply};
@@ -33,6 +34,22 @@ where
         Ok(e) => call(e),
         Err(_) => vec![CODE_PANIC],
     }
+}
+
+pub(crate) fn deliver_parse<O: JavaOut, R: FnOnce(u64)>(
+    out: &mut O,
+    reply: Vec<u8>,
+    release: R,
+) -> O::Array {
+    let handle = fga_capture::reply::parse_handle(&reply);
+    let (array, reached) = deliver_on(out, reply);
+    if !reached && let Some(handle) = handle {
+        let _ = catch_panic(|| {
+            release(handle);
+            Ok::<_, String>(())
+        });
+    }
+    array
 }
 
 pub fn list_budget_take(remaining: &mut usize, length: usize) -> Result<(), ArgumentError> {
@@ -352,6 +369,24 @@ pub fn adopt_folder_entry_with<F: FnOnce() -> Result<(String, i64), ArgumentErro
     entry_with(fetch, |(name, now)| e.adopt_folder(&name, now))
 }
 
+pub fn load_entry_with<F: FnOnce() -> Result<(), ArgumentError>>(e: &Engine, fetch: F) -> Vec<u8> {
+    entry_with(fetch, |()| e.load())
+}
+
+pub fn load_folder_entry_with<F: FnOnce() -> Result<String, ArgumentError>>(
+    e: &Engine,
+    fetch: F,
+) -> Vec<u8> {
+    entry_with(fetch, |name| e.load_folder(&name))
+}
+
+pub fn write_diagnostic_entry_with<F: FnOnce() -> Result<HandleArgs, ArgumentError>>(
+    e: &Engine,
+    fetch: F,
+) -> Vec<u8> {
+    entry_with(fetch, |handle| e.write_diagnostic(handle))
+}
+
 pub fn prefetch_entry_with<F: FnOnce() -> Result<String, ArgumentError>>(
     e: &Engine,
     fetch: F,
@@ -550,7 +585,9 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
             ))
         })
     });
-    deliver(&mut env, reply)
+    deliver_parse(&mut env, reply, |handle| {
+        let _ = with_engine(engine, |e| release_entry_with(e, || Ok(handle)));
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -969,6 +1006,43 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
 ) -> jbyteArray {
     let reply = with_engine(engine, |e| {
         adopt_folder_entry_with(e, || Ok((fetch_text(&mut env, &name)?, now)))
+    });
+    deliver(&mut env, reply)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureEngine_load<'l>(
+    mut env: JNIEnv<'l>,
+    _this: JObject<'l>,
+) -> jbyteArray {
+    let reply = with_engine(engine, |e| load_entry_with(e, || Ok(())));
+    deliver(&mut env, reply)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureEngine_loadFolder<
+    'l,
+>(
+    mut env: JNIEnv<'l>,
+    _this: JObject<'l>,
+    name: JString<'l>,
+) -> jbyteArray {
+    let reply = with_engine(engine, |e| {
+        load_folder_entry_with(e, || fetch_text(&mut env, &name))
+    });
+    deliver(&mut env, reply)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureEngine_writeDiagnostic<
+    'l,
+>(
+    mut env: JNIEnv<'l>,
+    _this: JObject<'l>,
+    handle: jlong,
+) -> jbyteArray {
+    let reply = with_engine(engine, |e| {
+        write_diagnostic_entry_with(e, || handle_of(handle))
     });
     deliver(&mut env, reply)
 }

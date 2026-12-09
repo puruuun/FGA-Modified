@@ -132,6 +132,37 @@ struct Step {
     parked: Arc<Parked>,
     roster: Option<(String, Arc<FriendRoster>)>,
     applied: Option<Arc<Applied>>,
+    diagnostic: Option<Vec<u8>>,
+}
+
+enum Want {
+    State { id: String, current: bool },
+    Roster { id: String },
+}
+
+enum Loaded {
+    State {
+        id: String,
+        state: Option<Arc<AccountState>>,
+        unreadable: bool,
+    },
+    Roster {
+        id: String,
+        roster: Option<FriendRoster>,
+    },
+}
+
+enum Lookup {
+    Known(Option<Arc<AccountState>>, bool),
+    OnDisk,
+}
+
+type RunState = (Option<Arc<AccountState>>, usize);
+
+struct FolderRead {
+    name: String,
+    read: ReadState,
+    roster: Option<(usize, i64)>,
 }
 
 struct Session {
@@ -140,6 +171,9 @@ struct Session {
     step: Option<Step>,
     outcome: Option<Outcome>,
     restores: Vec<Restore>,
+    wanted: Option<Want>,
+    asked_by: Option<&'static str>,
+    loaded: Vec<Loaded>,
 }
 
 pub struct Engine {
@@ -148,6 +182,7 @@ pub struct Engine {
     slot: Mutex<Option<Box<Session>>>,
     table: Mutex<Table>,
     root: Mutex<Option<PathBuf>>,
+    folder: Mutex<Option<FolderRead>>,
     #[cfg(test)]
     panic_at: Mutex<Option<&'static str>>,
 }
@@ -198,6 +233,7 @@ pub(crate) mod order {
 
     thread_local! {
         static DEPTH: Cell<usize> = const { Cell::new(0) };
+        static FILE_WORK: Cell<usize> = const { Cell::new(0) };
     }
 
     pub(crate) static NESTED: AtomicUsize = AtomicUsize::new(0);
@@ -223,9 +259,14 @@ pub(crate) mod order {
     }
 
     pub(crate) fn file_work() {
+        FILE_WORK.with(|c| c.set(c.get() + 1));
         if depth() > 0 {
             FILE_WORK_HOLDING.fetch_add(1, Ordering::SeqCst);
         }
+    }
+
+    pub(crate) fn file_work_on_this_thread() -> usize {
+        FILE_WORK.with(Cell::get)
     }
 }
 
@@ -284,6 +325,9 @@ impl Engine {
                 step: None,
                 outcome: None,
                 restores: Vec::new(),
+                wanted: None,
+                asked_by: None,
+                loaded: Vec::new(),
             }))),
             table: Mutex::new(Table {
                 handles: HashMap::new(),
@@ -293,6 +337,7 @@ impl Engine {
                 next_generation: 0,
             }),
             root: Mutex::new(None),
+            folder: Mutex::new(None),
             #[cfg(test)]
             panic_at: Mutex::new(None),
         }
@@ -336,8 +381,26 @@ impl Engine {
         let _mark = self.mark(kind)?;
         let taken = lock(&self.slot).take();
         let mut session = taken.ok_or(EngineError::BadArgument)?;
+        let mut before = Vec::new();
+        if kind != "load" {
+            session.wanted = None;
+            if session.asked_by != Some(kind) {
+                before = std::mem::take(&mut session.loaded);
+            }
+        }
         let result = work(self, &mut session);
+        let mut after = Vec::new();
+        if kind != "load" {
+            if session.wanted.is_some() {
+                session.asked_by = Some(kind);
+            } else {
+                session.asked_by = None;
+                after = std::mem::take(&mut session.loaded);
+            }
+        }
         *lock(&self.slot) = Some(session);
+        drop(before);
+        drop(after);
         result
     }
 
@@ -390,44 +453,50 @@ impl Engine {
 
     fn state_of(
         &self,
+        session: &mut Session,
         id: &str,
         in_index: bool,
         current: bool,
-    ) -> Result<(Option<Arc<AccountState>>, bool), EngineError> {
+    ) -> Result<Lookup, EngineError> {
         if let Some(resident) = self.resident(id) {
-            return Ok((Some(resident.state), false));
+            return Ok(Lookup::Known(Some(resident.state), false));
         }
-        if !in_index {
-            return Ok((None, false));
+        if !in_index || self.accounts().is_none() {
+            return Ok(Lookup::Known(None, false));
         }
-        let Some(accounts) = self.accounts() else {
-            return Ok((None, false));
-        };
-        checked_id(id)?;
-        file_work();
-        match read_state_file(&accounts.join(id).join(STATE_FILE)) {
-            ReadState::Loaded(loaded) => {
-                let state = Arc::new(loaded.state);
-                if current {
-                    self.keep(id, state.clone())?;
-                }
-                Ok((Some(state), false))
-            }
-            ReadState::Unreadable | ReadState::TooLarge => Ok((None, true)),
+        let loaded = session.loaded.iter().find_map(|loaded| match loaded {
+            Loaded::State {
+                id: owner,
+                state,
+                unreadable,
+            } if owner == id => Some((state.clone(), *unreadable)),
+            _ => None,
+        });
+        if let Some((state, unreadable)) = loaded {
+            return Ok(Lookup::Known(state, unreadable));
         }
+        session.wanted = Some(Want::State {
+            id: owned(id)?,
+            current,
+        });
+        Ok(Lookup::OnDisk)
     }
 
     fn run_state(
         &self,
-        session: &Session,
+        session: &mut Session,
         view: &IndexView,
-    ) -> Result<(Option<Arc<AccountState>>, usize), EngineError> {
+    ) -> Result<Option<RunState>, EngineError> {
         let mut unreadable = 0;
-        if let Some(id) = session.run.account_id() {
-            let (state, failed) = self.state_of(id, view.has(id), view.is_current(id))?;
-            unreadable += usize::from(failed);
-            if state.is_some() {
-                return Ok((state, unreadable));
+        if let Some(id) = session.run.account_id().map(owned).transpose()? {
+            match self.state_of(session, &id, view.has(&id), view.is_current(&id))? {
+                Lookup::OnDisk => return Ok(None),
+                Lookup::Known(state, failed) => {
+                    unreadable += usize::from(failed);
+                    if state.is_some() {
+                        return Ok(Some((state, unreadable)));
+                    }
+                }
             }
         }
         if let Some(id) = session
@@ -435,11 +504,20 @@ impl Engine {
             .expected_server()
             .and_then(|server| view.current_of(server))
         {
-            let (state, failed) = self.state_of(id, true, true)?;
-            unreadable += usize::from(failed);
-            return Ok((state, unreadable));
+            return Ok(match self.state_of(session, id, true, true)? {
+                Lookup::OnDisk => None,
+                Lookup::Known(state, failed) => Some((state, unreadable + usize::from(failed))),
+            });
         }
-        Ok((None, unreadable))
+        Ok(Some((None, unreadable)))
+    }
+
+    fn asked(session: &Session) -> Reply {
+        match &session.wanted {
+            Some(Want::State { id, .. }) => reply::needs_disk("state", id),
+            Some(Want::Roster { id }) => reply::needs_disk("roster", id),
+            None => Err(EngineError::BadArgument),
+        }
     }
 
     fn battle_bytes(&self, session: &Session, id: &str) -> usize {
@@ -490,6 +568,7 @@ impl Engine {
                 parked,
                 roster: None,
                 applied: None,
+                diagnostic: None,
             });
         }
         session.step.as_mut().ok_or(EngineError::BadArgument)
@@ -589,20 +668,82 @@ impl Engine {
 
     pub fn diagnose(&self, handle: u64, server: &str, now: i64) -> Reply {
         self.with_session("diagnose", |e, s| {
-            let parked = e.step(s, handle)?.parked.clone();
-            let Some(root) = e.capture_root() else {
+            let step = e.step(s, handle)?;
+            step.diagnostic = None;
+            let parked = step.parked.clone();
+            if e.capture_root().is_none() {
                 return reply::diagnosed(Diagnosed::NoFolder);
-            };
+            }
             let Some(bytes) =
                 friend_fields::diagnostic_bytes(&parked.parsed, server.as_bytes(), now)
             else {
                 return reply::diagnosed(Diagnosed::Nothing);
             };
             e.hook("diagnose");
+            let built = reply::diagnosed(Diagnosed::Ready)?;
+            e.step(s, handle)?.diagnostic = Some(bytes);
+            Ok(built)
+        })
+    }
+
+    pub fn write_diagnostic(&self, handle: u64) -> Reply {
+        self.with_session("writeDiagnostic", |e, s| {
+            let root = e.capture_root().ok_or(EngineError::BadArgument)?;
+            let bytes = e
+                .step(s, handle)?
+                .diagnostic
+                .take()
+                .ok_or(EngineError::BadArgument)?;
+            e.hook("writeDiagnostic");
             file_work();
             match friend_fields::write_diagnostic(&root, &bytes) {
                 Ok(()) => reply::diagnosed(Diagnosed::Written),
                 Err(_) => reply::diagnosed(Diagnosed::Failed),
+            }
+        })
+    }
+
+    pub fn load(&self) -> Reply {
+        self.with_session("load", |e, s| {
+            let wanted = s.wanted.take().ok_or(EngineError::BadArgument)?;
+            let accounts = e.accounts().ok_or(EngineError::BadArgument)?;
+            s.loaded
+                .try_reserve(1)
+                .map_err(|_| EngineError::OutOfMemory)?;
+            match wanted {
+                Want::State { id, current } => {
+                    checked_id(&id)?;
+                    file_work();
+                    let read = read_state_file(&accounts.join(&id).join(STATE_FILE));
+                    e.hook("load");
+                    let (state, unreadable) = match read {
+                        ReadState::Loaded(loaded) => (Some(Arc::new(loaded.state)), false),
+                        ReadState::Unreadable | ReadState::TooLarge => (None, true),
+                    };
+                    let built = reply::done()?;
+                    if current && let Some(state) = &state {
+                        e.keep(&id, state.clone())?;
+                    }
+                    s.loaded.push(Loaded::State {
+                        id,
+                        state,
+                        unreadable,
+                    });
+                    Ok(built)
+                }
+                Want::Roster { id } => {
+                    checked_id(&id)?;
+                    file_work();
+                    let file = accounts.join(&id).join(ROSTER_FILE);
+                    let roster = match roster::read_friends_file_capped(&file, e.limits.account) {
+                        ReadRoster::Loaded(roster) => Some(roster),
+                        ReadRoster::Unreadable | ReadRoster::TooLarge => None,
+                    };
+                    e.hook("load");
+                    let built = reply::done()?;
+                    s.loaded.push(Loaded::Roster { id, roster });
+                    Ok(built)
+                }
             }
         })
     }
@@ -617,20 +758,24 @@ impl Engine {
     ) -> Reply {
         self.with_session("roster", |e, s| {
             checked_id(id)?;
-            let accounts = e.accounts().ok_or(EngineError::BadArgument)?;
-            let step = e.step(s, handle)?;
-            step.roster = None;
-            let parked = step.parked.clone();
+            e.accounts().ok_or(EngineError::BadArgument)?;
+            let parked = e.step(s, handle)?.parked.clone();
             let previous = if has_roster {
-                file_work();
-                let file = accounts.join(id).join(ROSTER_FILE);
-                match roster::read_friends_file_capped(&file, e.limits.account) {
-                    ReadRoster::Loaded(roster) => Some(roster),
-                    ReadRoster::Unreadable | ReadRoster::TooLarge => None,
+                let at = s.loaded.iter().position(
+                    |loaded| matches!(loaded, Loaded::Roster { id: owner, .. } if owner == id),
+                );
+                let Some(at) = at else {
+                    s.wanted = Some(Want::Roster { id: owned(id)? });
+                    return Engine::asked(s);
+                };
+                match s.loaded.swap_remove(at) {
+                    Loaded::Roster { roster, .. } => roster,
+                    Loaded::State { .. } => None,
                 }
             } else {
                 None
             };
+            e.step(s, handle)?.roster = None;
             let state = e.resident(id).map(|r| r.state);
             let held = e
                 .battle_bytes(s, id)
@@ -683,11 +828,12 @@ impl Engine {
     ) -> Reply {
         self.with_session("merge", |e, s| {
             checked_id(id)?;
-            let step = e.step(s, handle)?;
-            step.applied = None;
-            let parked = step.parked.clone();
+            let parked = e.step(s, handle)?.parked.clone();
             let (previous, unreadable) = if load_previous {
-                e.state_of(id, in_index, current)?
+                match e.state_of(s, id, in_index, current)? {
+                    Lookup::Known(state, unreadable) => (state, unreadable),
+                    Lookup::OnDisk => return Engine::asked(s),
+                }
             } else {
                 (e.resident(id).map(|r| r.state), false)
             };
@@ -852,10 +998,15 @@ impl Engine {
             if !restore.applies(summary_time) {
                 return reply::restored(&Restored::NotApplied);
             }
-            let (state, unreadable) = e.state_of(&restore.account, true, current)?;
+            let account = owned(&restore.account)?;
+            let (state, unreadable) = match e.state_of(s, &account, true, current)? {
+                Lookup::Known(state, unreadable) => (state, unreadable),
+                Lookup::OnDisk => return Engine::asked(s),
+            };
             let Some(state) = state else {
                 return reply::restored(&Restored::NoState { unreadable });
             };
+            let restore = s.restores.get(index).ok_or(EngineError::BadArgument)?;
             let restored = crate::outside::restore_resource_baseline(
                 &state,
                 summary_time,
@@ -867,7 +1018,7 @@ impl Engine {
                 Err(failure) => reply::restored(&Restored::Failed(failure)),
                 Ok(Some(next)) => {
                     let next = Arc::new(next);
-                    let pending = e.reserve(&restore.account)?;
+                    let pending = e.reserve(&account)?;
                     let built = reply::restored(&Restored::Applied {
                         state: &next,
                         generation: pending.generation,
@@ -957,7 +1108,9 @@ impl Engine {
 
     pub fn run_set_running(&self, value: bool, view: &IndexView) -> Reply {
         self.with_session("runSetRunning", |e, s| {
-            let (state, unreadable) = e.run_state(s, view)?;
+            let Some((state, unreadable)) = e.run_state(s, view)? else {
+                return Engine::asked(s);
+            };
             let result = s.run.set_running(value, state.as_ref());
             e.hook("runSetRunning");
             reply::run_call(&RunReply::of(&s.run, result.err(), unreadable))
@@ -968,7 +1121,10 @@ impl Engine {
         self.with_session("runStart", |e, s| {
             let current = view.current_of(server);
             let (state, unreadable) = match current {
-                Some(id) => e.state_of(id, true, true)?,
+                Some(id) => match e.state_of(s, id, true, true)? {
+                    Lookup::Known(state, unreadable) => (state, unreadable),
+                    Lookup::OnDisk => return Engine::asked(s),
+                },
                 None => (None, false),
             };
             let result = s
@@ -981,7 +1137,9 @@ impl Engine {
 
     pub fn run_stop_collection(&self, view: &IndexView) -> Reply {
         self.with_session("runStopCollection", |e, s| {
-            let (state, unreadable) = e.run_state(s, view)?;
+            let Some((state, unreadable)) = e.run_state(s, view)? else {
+                return Engine::asked(s);
+            };
             s.run.stop_collection(state.as_ref());
             e.hook("runStopCollection");
             reply::run_call(&RunReply::of(&s.run, None, unreadable))
@@ -990,7 +1148,9 @@ impl Engine {
 
     pub fn run_finish(&self, view: &IndexView, times_ran: Option<i32>) -> Reply {
         self.with_session("runFinish", |e, s| {
-            let (state, unreadable) = e.run_state(s, view)?;
+            let Some((state, unreadable)) = e.run_state(s, view)? else {
+                return Engine::asked(s);
+            };
             let account = s.run.account_id().map(owned).transpose()?;
             let finished = s.run.finish(state.as_ref());
             e.hook("runFinish");
@@ -1006,18 +1166,44 @@ impl Engine {
         })
     }
 
-    pub fn adopt_folder(&self, name: &str, now: i64) -> Reply {
-        let _mark = self.mark("adoptFolder")?;
+    pub fn load_folder(&self, name: &str) -> Reply {
+        let _mark = self.mark("loadFolder")?;
         checked_id(name)?;
         let accounts = self.accounts().ok_or(EngineError::BadArgument)?;
         let folder = accounts.join(name);
+        let owner = owned(name)?;
         file_work();
-        let decision = legacy::folder_without_summary(&folder, name, now);
+        let read = read_state_file(&folder.join(STATE_FILE));
+        let roster = match &read {
+            ReadState::Loaded(loaded) if legacy::names_folder(&loaded.state, name) => {
+                match roster::read_friends_file(&folder.join(ROSTER_FILE)) {
+                    ReadRoster::Loaded(roster) => Some((roster.friends.len(), roster.updated_at)),
+                    ReadRoster::Unreadable | ReadRoster::TooLarge => None,
+                }
+            }
+            _ => None,
+        };
+        self.hook("loadFolder");
+        let built = reply::done()?;
+        let old = lock(&self.folder).replace(FolderRead {
+            name: owner,
+            read,
+            roster,
+        });
+        drop(old);
+        Ok(built)
+    }
+
+    pub fn adopt_folder(&self, name: &str, now: i64) -> Reply {
+        let _mark = self.mark("adoptFolder")?;
+        checked_id(name)?;
+        let taken = lock(&self.folder).take();
+        let loaded = taken
+            .filter(|f| f.name == name)
+            .ok_or(EngineError::BadArgument)?;
+        let decision = legacy::folder_decision(loaded.read, name, now);
         let roster = match &decision {
-            LegacyFolder::List(_) => match roster::read_friends_file(&folder.join(ROSTER_FILE)) {
-                ReadRoster::Loaded(roster) => Some((roster.friends.len(), roster.updated_at)),
-                ReadRoster::Unreadable | ReadRoster::TooLarge => None,
-            },
+            LegacyFolder::List(_) => loaded.roster,
             LegacyFolder::Drop(_) => None,
         };
         self.hook("adoptFolder");
@@ -1038,7 +1224,22 @@ impl Engine {
 
     pub fn prefetch(&self, id: &str) -> Reply {
         let _mark = self.mark("prefetch")?;
-        let (state, unreadable) = self.state_of(id, true, true)?;
+        let (state, unreadable) = match (self.resident(id), self.accounts()) {
+            (Some(resident), _) => (Some(resident.state), false),
+            (None, None) => (None, false),
+            (None, Some(accounts)) => {
+                checked_id(id)?;
+                file_work();
+                match read_state_file(&accounts.join(id).join(STATE_FILE)) {
+                    ReadState::Loaded(loaded) => {
+                        let state = Arc::new(loaded.state);
+                        self.keep(id, state.clone())?;
+                        (Some(state), false)
+                    }
+                    ReadState::Unreadable | ReadState::TooLarge => (None, true),
+                }
+            }
+        };
         self.hook("prefetch");
         reply::prefetched(state.is_some(), unreadable)
     }

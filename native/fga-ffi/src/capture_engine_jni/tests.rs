@@ -138,6 +138,15 @@ fn entries() -> Vec<(&'static str, Entry)> {
             "adoptFolder",
             Box::new(|e, f| adopt_folder_entry_with(e, || f().map(|()| ("1".to_owned(), 0)))),
         ),
+        ("load", Box::new(|e, f| load_entry_with(e, f))),
+        (
+            "loadFolder",
+            Box::new(|e, f| load_folder_entry_with(e, || f().map(|()| "1".to_owned()))),
+        ),
+        (
+            "writeDiagnostic",
+            Box::new(|e, f| write_diagnostic_entry_with(e, || f().map(|()| 1))),
+        ),
         (
             "prefetch",
             Box::new(|e, f| prefetch_entry_with(e, || f().map(|()| "1".to_owned()))),
@@ -208,7 +217,7 @@ fn the_engine_codes_are_the_ffi_codes() {
 fn every_entry_answers_a_bad_argument_with_101_and_does_not_call() {
     let engine = Engine::new();
     let all = entries();
-    assert_eq!(all.len(), 35);
+    assert_eq!(all.len(), 38);
     for (name, entry) in &all {
         assert_eq!(
             entry(&engine, &|| Err(ArgumentError::Bad)),
@@ -468,6 +477,7 @@ fn run_flow(engine: &Engine, root: &Path) {
         ))))["state"],
         "none"
     );
+    json(&load_folder_entry_with(engine, || Ok("70001".to_owned())));
     let folder = json(&adopt_folder_entry_with(engine, || {
         Ok(("70001".to_owned(), 0))
     }));
@@ -613,7 +623,9 @@ fn run_more_flow(engine: &Engine, root: &Path) {
     let diagnosed = json(&diagnose_entry_with(engine, || {
         Ok((friends, "KR".to_owned(), 1_800_000_070))
     }));
-    assert_eq!(diagnosed["diagnostic"], "written");
+    assert_eq!(diagnosed["diagnostic"], "ready");
+    let written = json(&write_diagnostic_entry_with(engine, || Ok(friends)));
+    assert_eq!(written["diagnostic"], "written");
     assert!(
         root.join("diagnostics")
             .join("friend-fields.json")
@@ -673,6 +685,7 @@ fn run_more_flow(engine: &Engine, root: &Path) {
     let not_held = json(&save_state_entry_with(engine, || Ok("70002".to_owned())));
     assert_eq!(not_held["saved"], "notHeld");
     std::fs::create_dir_all(root.join("accounts").join("70003")).unwrap();
+    json(&load_folder_entry_with(engine, || Ok("70003".to_owned())));
     let dropped = json(&adopt_folder_entry_with(engine, || {
         Ok(("70003".to_owned(), 0))
     }));
@@ -722,4 +735,126 @@ fn a_list_is_capped_by_its_total_units() {
         Err(ArgumentError::Bad)
     );
     const { assert!(MAX_LIST * MAX_TEXT_UNITS > MAX_LIST_UNITS) };
+}
+
+#[derive(Clone, Copy)]
+enum Java {
+    Takes,
+    Refuses,
+    RefusesEveryArray,
+    HasPendingException,
+    Panics,
+}
+
+struct FakeJava {
+    java: Java,
+}
+
+impl JavaOut for FakeJava {
+    type Array = Option<u8>;
+
+    fn bytes(&mut self, reply: Vec<u8>) -> (Option<u8>, bool) {
+        match self.java {
+            Java::Takes => (reply.first().copied(), true),
+            Java::Refuses if reply.len() == 1 => (None, false),
+            Java::Refuses => (Some(CODE_OUT_OF_MEMORY), false),
+            Java::RefusesEveryArray => (None, false),
+            Java::HasPendingException => (Some(CODE_BAD_ARGUMENT), false),
+            Java::Panics => panic!("array"),
+        }
+    }
+
+    fn code(&mut self, code: u8) -> Option<u8> {
+        Some(code)
+    }
+
+    fn clear(&mut self) {}
+
+    fn nothing(&mut self) -> Option<u8> {
+        None
+    }
+}
+
+fn parse_through(engine: &Engine, java: Java) -> Option<u8> {
+    let reply = parse_entry_with(engine, || {
+        Ok(("login/top".to_owned(), LOGIN.to_vec(), None))
+    });
+    let mut out = FakeJava { java };
+    deliver_parse(&mut out, reply, |handle| {
+        let _ = release_entry_with(engine, || Ok(handle));
+    })
+}
+
+fn one_handle_engine(label: &str) -> (Engine, std::path::PathBuf) {
+    let root = temp_root(label);
+    let engine = Engine::with_limits(Limits {
+        handles: 1,
+        ..Limits::default()
+    });
+    json(&open_entry_with(&engine, || {
+        Ok(root.to_string_lossy().into_owned())
+    }));
+    (engine, root)
+}
+
+#[test]
+fn a_parse_reply_that_cannot_become_a_java_array_releases_its_handle() {
+    for (java, code) in [
+        (Java::Refuses, Some(CODE_OUT_OF_MEMORY)),
+        (Java::RefusesEveryArray, None),
+        (Java::HasPendingException, Some(CODE_BAD_ARGUMENT)),
+    ] {
+        let (engine, root) = one_handle_engine("refused");
+        assert_eq!(parse_through(&engine, java), code);
+        assert_eq!(parse_through(&engine, Java::Takes), Some(b'{'));
+        assert_eq!(parse_through(&engine, Java::Takes), Some(CODE_WAITING));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[test]
+fn a_panic_while_a_parse_reply_is_delivered_releases_its_handle() {
+    let (engine, root) = one_handle_engine("delivery-panic");
+    assert_eq!(parse_through(&engine, Java::Panics), Some(CODE_PANIC));
+    assert_eq!(parse_through(&engine, Java::Takes), Some(b'{'));
+    assert_eq!(parse_through(&engine, Java::Takes), Some(CODE_WAITING));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_parse_reply_that_reaches_java_keeps_its_handle() {
+    let (engine, root) = one_handle_engine("reached");
+    assert_eq!(parse_through(&engine, Java::Takes), Some(b'{'));
+    assert_eq!(parse_through(&engine, Java::Refuses), None);
+    assert_eq!(parse_through(&engine, Java::Takes), Some(CODE_WAITING));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_merge_that_needs_a_saved_state_asks_and_the_load_entry_reads_it() {
+    let root = temp_root("needs-disk");
+    let engine = Engine::new();
+    json(&open_entry_with(&engine, || {
+        Ok(root.to_string_lossy().into_owned())
+    }));
+    let (login, _) = respond(&engine, "login/top", LOGIN, false, 1_800_000_000);
+    json(&release_entry_with(&engine, || Ok(login)));
+    json(&save_state_entry_with(&engine, || Ok("70001".to_owned())));
+    json(&retain_entry_with(&engine, || Ok(Vec::new())));
+    let parsed = json(&parse_entry_with(&engine, || {
+        Ok(("item/use".to_owned(), ITEM_USE.to_vec(), None))
+    }));
+    let handle = parsed["handle"].as_u64().unwrap();
+    let merge = || {
+        json(&merge_entry_with(&engine, || {
+            Ok((handle, "70001".to_owned(), true, true, false, 1_800_000_060))
+        }))
+    };
+    let asked = merge();
+    assert_eq!(asked["needsDisk"], "state");
+    assert_eq!(asked["id"], "70001");
+    json(&load_entry_with(&engine, || Ok(())));
+    assert_eq!(merge()["result"], "changed");
+    assert_eq!(load_entry_with(&engine, || Ok(())), vec![CODE_BAD_ARGUMENT]);
+    let _ = std::fs::remove_dir_all(&root);
 }

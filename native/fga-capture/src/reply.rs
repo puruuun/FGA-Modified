@@ -307,6 +307,7 @@ pub(crate) fn parsed(handle: u64, parsed: &ParsedResponse, view: Option<&[u8]>) 
 pub(crate) enum Diagnosed {
     Nothing,
     NoFolder,
+    Ready,
     Written,
     Failed,
 }
@@ -315,6 +316,7 @@ pub(crate) fn diagnosed(diagnosed: Diagnosed) -> Reply {
     let name = match diagnosed {
         Diagnosed::Nothing => "nothing",
         Diagnosed::NoFolder => "noFolder",
+        Diagnosed::Ready => "ready",
         Diagnosed::Written => "written",
         Diagnosed::Failed => "failed",
     };
@@ -633,6 +635,15 @@ pub(crate) fn folder(folder: &Folder<'_>) -> Reply {
                 }
             }
         }
+        f.close();
+    })
+}
+
+pub(crate) fn needs_disk(file: &str, id: &str) -> Reply {
+    encode(|out| {
+        let mut f = open(out);
+        string(f.key("needsDisk"), file);
+        string(f.key("id"), id);
         f.close();
     })
 }

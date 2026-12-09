@@ -36,6 +36,8 @@ mod checks {
         retains: usize,
         resident_checks: usize,
         prefetches: usize,
+        loads: BTreeMap<String, usize>,
+        diagnostic_writes: usize,
         op_lines: usize,
         run_calls: BTreeMap<String, usize>,
         run_responses: usize,
@@ -235,6 +237,27 @@ mod checks {
             }
             Err(e) => Err(format!("engine error {e:?}")),
         }
+    }
+
+    fn with_disk(
+        name: &str,
+        engine: &Engine,
+        tally: &mut Tally,
+        call: &dyn Fn(&Engine) -> Result<Vec<u8>, EngineError>,
+    ) -> Result<Vec<u8>, EngineError> {
+        let mut reply = call(engine);
+        for _ in 0..2 {
+            let asked = reply
+                .as_deref()
+                .is_ok_and(|bytes| !reply::parse(bytes).get("needsDisk").is_null());
+            if !asked {
+                return reply;
+            }
+            *tally.loads.entry(name.to_owned()).or_insert(0) += 1;
+            engine.load()?;
+            reply = call(engine);
+        }
+        reply
     }
 
     fn same(expected: &Value, bytes: Option<&[u8]>) -> bool {
@@ -513,7 +536,10 @@ mod checks {
                         continue;
                     };
                     let current = before.is_current(&account);
-                    match ask(flow.engine.restore(k, summary_time, current)) {
+                    let restored = with_disk("restore", &flow.engine, tally, &|e| {
+                        e.restore(k, summary_time, current)
+                    });
+                    match ask(restored) {
                         Ok(r) => {
                             if r.get("restore").text().as_deref() == Some("restored") {
                                 tally.restores += 1;
@@ -668,6 +694,12 @@ mod checks {
             let view = index.view();
             let mut diffs: Vec<String> = Vec::new();
             let engine = &flow.engine;
+            let run =
+                |call_name: &str,
+                 tally: &mut Tally,
+                 call: &dyn Fn(&Engine) -> Result<Vec<u8>, EngineError>| {
+                    with_disk(call_name, engine, tally, call)
+                };
             let (reply, after) = match name {
                 "discard" => (engine.run_discard(), None),
                 "start" => {
@@ -675,19 +707,31 @@ mod checks {
                     if index.current_of(server) != call["currentId"].as_str() {
                         diffs.push("current account of the server".into());
                     }
+                    let running = call["running"].as_bool().unwrap();
                     (
-                        engine.run_start(call["running"].as_bool().unwrap(), server, &view),
+                        run("runStart", tally, &|e| e.run_start(running, server, &view)),
                         Some(()),
                     )
                 }
-                "setRunning" => (
-                    engine.run_set_running(call["value"].as_bool().unwrap(), &view),
+                "setRunning" => {
+                    let value = call["value"].as_bool().unwrap();
+                    (
+                        run("runSetRunning", tally, &|e| e.run_set_running(value, &view)),
+                        Some(()),
+                    )
+                }
+                "stopCollection" => (
+                    run("runStopCollection", tally, &|e| {
+                        e.run_stop_collection(&view)
+                    }),
                     Some(()),
                 ),
-                "stopCollection" => (engine.run_stop_collection(&view), Some(())),
                 "finish" => {
                     let times = i32::try_from(call["timesRan"].as_i64().unwrap()).unwrap();
-                    (engine.run_finish(&view, Some(times)), None)
+                    (
+                        run("runFinish", tally, &|e| e.run_finish(&view, Some(times))),
+                        None,
+                    )
                 }
                 other => panic!("{label}: call {other}"),
             };
@@ -817,7 +861,10 @@ mod checks {
         let allow_new = !parsed.get("userId").is_null();
         let mut changed = false;
         if called {
-            match ask(flow.engine.roster(handle, id, has_roster, allow_new, now)) {
+            let roster = with_disk("roster", &flow.engine, tally, &|e| {
+                e.roster(handle, id, has_roster, allow_new, now)
+            });
+            match ask(roster) {
                 Ok(r) => match r.get("roster").text().as_deref() {
                     Some("noChange") => {}
                     Some("changed") => {
@@ -889,7 +936,21 @@ mod checks {
         let server = server_of_target(target);
         let _ = std::fs::remove_file(flow.capture.join(DIAGNOSTIC_FILE));
         let diagnosed = match ask(flow.engine.diagnose(handle, server, now)) {
-            Ok(answer) => answer.get("diagnostic").text(),
+            Ok(answer) => match answer.get("diagnostic").text().as_deref() {
+                Some("ready") => {
+                    tally.diagnostic_writes += 1;
+                    match ask(flow.engine.write_diagnostic(handle)) {
+                        Ok(written) => written.get("diagnostic").text(),
+                        Err(e) => {
+                            tally
+                                .differences
+                                .push(format!("{label}: write diagnostic {e}"));
+                            None
+                        }
+                    }
+                }
+                other => other.map(str::to_owned),
+            },
             Err(e) => {
                 tally.differences.push(format!("{label}: diagnose {e}"));
                 None
@@ -961,17 +1022,16 @@ mod checks {
             }
             other => panic!("{label}: previous {other}"),
         }
-        let merged =
-            match ask(flow
-                .engine
-                .merge(handle, &id, load_previous, in_index, current, now))
-            {
-                Ok(merged) => merged,
-                Err(e) => {
-                    tally.differences.push(format!("{label}: merge {e}"));
-                    return;
-                }
-            };
+        let merged = with_disk("merge", &flow.engine, tally, &|e| {
+            e.merge(handle, &id, load_previous, in_index, current, now)
+        });
+        let merged = match ask(merged) {
+            Ok(merged) => merged,
+            Err(e) => {
+                tally.differences.push(format!("{label}: merge {e}"));
+                return;
+            }
+        };
         let result = merged.get("result").text().unwrap_or_default();
         if result_name(&result) != step["apply"] {
             tally
@@ -1148,6 +1208,10 @@ mod checks {
         }
     }
 
+    fn counts(pairs: &[(&str, usize)]) -> BTreeMap<String, usize> {
+        pairs.iter().map(|(k, v)| ((*k).to_owned(), *v)).collect()
+    }
+
     fn list(dir: &Path, out: &mut Vec<PathBuf>) {
         let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
             .unwrap()
@@ -1165,7 +1229,7 @@ mod checks {
 
     fn report(label: &str, tally: &Tally) {
         println!(
-            "c2 engine {label}: flows={} lines={} steps={} changed={} resets={} run resets={} retains={} resident checks={} prefetches={} handle prefixes={} roster lines={:?} roster changed={} diagnostics={} op lines={} run calls={:?} run responses={} delivered={} finished={} outside lines={} outside op lines={} outside calls={:?} restores={} hand-overs={} effects={} overwrites={:?} differences={}",
+            "c2 engine {label}: flows={} lines={} steps={} changed={} resets={} run resets={} retains={} resident checks={} prefetches={} loads={:?} handle prefixes={} roster lines={:?} roster changed={} diagnostics={} diagnostic writes={} op lines={} run calls={:?} run responses={} delivered={} finished={} outside lines={} outside op lines={} outside calls={:?} restores={} hand-overs={} effects={} overwrites={:?} differences={}",
             tally.flows,
             tally.lines,
             tally.steps,
@@ -1175,10 +1239,12 @@ mod checks {
             tally.retains,
             tally.resident_checks,
             tally.prefetches,
+            tally.loads,
             tally.handle_prefixes,
             tally.roster_lines,
             tally.roster_changed,
             tally.diagnostics,
+            tally.diagnostic_writes,
             tally.op_lines,
             tally.run_calls,
             tally.run_responses,
@@ -1213,16 +1279,46 @@ mod checks {
         assert_eq!(tally.flows, 16);
         assert_eq!(tally.lines, 96);
         assert_eq!(tally.steps, 95);
-        assert_eq!(tally.roster_lines.values().sum::<usize>(), 11);
+        assert_eq!(
+            tally.roster_lines,
+            counts(&[
+                ("battle/result", 9),
+                ("follower/list", 1),
+                ("friend/top", 1)
+            ])
+        );
         assert_eq!(tally.op_lines, 70);
-        assert_eq!(tally.run_calls.values().sum::<usize>(), 76);
-        assert_eq!(tally.run_calls.get("finish"), Some(&4));
+        assert_eq!(
+            tally.run_calls,
+            counts(&[
+                ("discard", 8),
+                ("finish", 4),
+                ("newSession", 19),
+                ("setRunning", 35),
+                ("start", 6),
+                ("stopCollection", 4),
+            ])
+        );
         assert_eq!(tally.run_responses, 95);
         assert_eq!(tally.delivered, 8);
         assert_eq!(tally.finished, 4);
         assert_eq!(tally.outside_lines, 172);
         assert_eq!(tally.outside_op_lines, 7);
-        assert_eq!(tally.outside_calls.values().sum::<usize>(), 184);
+        assert_eq!(
+            tally.outside_calls,
+            counts(&[
+                ("clear", 2),
+                ("collect", 95),
+                ("delete", 2),
+                ("deleteEntry", 1),
+                ("load", 19),
+                ("publish", 1),
+                ("scriptEnd", 16),
+                ("scriptStart", 12),
+                ("serviceStop", 1),
+                ("setRunning", 35),
+            ])
+        );
         assert_eq!(tally.hand_overs, 23);
         assert_eq!(
             tally.overwrites,
@@ -1234,6 +1330,22 @@ mod checks {
         assert_eq!(tally.restores, 3);
         assert_eq!(tally.effects_run, 246);
         assert_eq!(tally.handle_prefixes, 96);
+        assert_eq!(
+            tally.resets,
+            counts(&[(
+                "appRestartRestoresTheBaseline #7 after [\"tick\", \"appStart\", \"captureOn\"]",
+                1
+            )])
+        );
+        assert_eq!(tally.run_resets, 2);
+        assert_eq!(tally.retains, 431);
+        assert_eq!(tally.resident_checks, 488);
+        assert_eq!(tally.prefetches, 7);
+        assert_eq!(
+            tally.loads,
+            counts(&[("merge", 2), ("restore", 3), ("roster", 2)])
+        );
+        assert_eq!(tally.diagnostic_writes, 4);
         assert_eq!(tally.differences, Vec::<String>::new());
     }
 

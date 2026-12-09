@@ -38,16 +38,21 @@ pub fn folder_decision(read: ReadState, name: &str, now: i64) -> LegacyFolder {
         Ok(_) => return LegacyFolder::Drop(DropReason::IdDiffers),
         Err(_) => return LegacyFolder::Drop(DropReason::Unreadable),
     }
-    let (Ok(summary), Ok(game)) = (
-        AccountSummary::from(&loaded.state, now),
-        game_name(&loaded.state),
-    ) else {
+    folder_account(loaded.state, loaded.dropped_other_tables, now)
+}
+
+pub fn names_folder(state: &AccountState, name: &str) -> bool {
+    matches!(snapshot_id(state), Ok(Some(id)) if id == name)
+}
+
+fn folder_account(state: AccountState, rewrite: bool, now: i64) -> LegacyFolder {
+    let (Ok(summary), Ok(game)) = (AccountSummary::from(&state, now), game_name(&state)) else {
         return LegacyFolder::Drop(DropReason::Unreadable);
     };
     LegacyFolder::List(Box::new(FolderAccount {
-        state: loaded.state,
+        state,
         summary,
         game_name: game,
-        rewrite: loaded.dropped_other_tables,
+        rewrite,
     }))
 }
