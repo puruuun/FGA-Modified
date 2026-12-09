@@ -563,7 +563,11 @@ pub struct RunGains {
 
 impl RunGains {
     pub fn start(state: Option<&AccountState>) -> Gained<RunGains> {
-        let mut m = Meter::new(GAINS_LIMIT);
+        RunGains::start_within(state, GAINS_LIMIT)
+    }
+
+    pub(crate) fn start_within(state: Option<&AccountState>, limit: usize) -> Gained<RunGains> {
+        let mut m = Meter::new(limit);
         let start_holdings = holdings(&mut m, state)?;
         Ok(RunGains {
             battles: Vec::new(),

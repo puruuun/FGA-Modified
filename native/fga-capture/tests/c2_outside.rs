@@ -342,6 +342,32 @@ mod checks {
         value
     }
 
+    fn java_text(bytes: &[u8]) -> String {
+        let mut out = Vec::with_capacity(bytes.len());
+        let mut i = 0;
+        while i < bytes.len() {
+            match bytes[i..] {
+                [0xED, 0xA0..=0xBF, 0x80..=0xBF, ..] => {
+                    out.extend_from_slice("\u{FFFD}".as_bytes());
+                    i += 3;
+                }
+                _ => {
+                    out.push(bytes[i]);
+                    i += 1;
+                }
+            }
+        }
+        String::from_utf8_lossy(&out).into_owned()
+    }
+
+    #[test]
+    fn a_file_text_decodes_invalid_bytes_like_java() {
+        assert_eq!(java_text(b"p\xED\xA0\x80q"), "p\u{FFFD}q");
+        assert_eq!(java_text(b"c\xC0\x80d"), "c\u{FFFD}\u{FFFD}d");
+        assert_eq!(java_text(b"e\xE2\x82f"), "e\u{FFFD}f");
+        assert_eq!(java_text("a\u{FFFD}b".as_bytes()), "a\u{FFFD}b");
+    }
+
     impl Replay {
         fn folder(&self, account: &str) -> PathBuf {
             self.accounts.join(account)
@@ -360,7 +386,7 @@ mod checks {
                 if period.is_file() {
                     periods.insert(
                         id.clone(),
-                        Value::String(std::fs::read_to_string(&period).unwrap()),
+                        Value::String(java_text(&std::fs::read(&period).unwrap())),
                     );
                 } else if period.is_dir() {
                     periods.insert(id.clone(), Value::String("<directory>".into()));
@@ -596,8 +622,26 @@ mod checks {
                         .unwrap();
                     none()
                 }
+                "writePeriodBytes" => {
+                    let folder = self.folder(call["id"].as_str().unwrap());
+                    std::fs::create_dir_all(&folder).unwrap();
+                    let hex = call["hex"].as_str().unwrap().as_bytes();
+                    let bytes: Vec<u8> = hex
+                        .chunks(2)
+                        .map(|pair| {
+                            u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap()
+                        })
+                        .collect();
+                    std::fs::write(folder.join(PERIOD_FILE), bytes).unwrap();
+                    none()
+                }
                 other => panic!("unknown call {other}"),
             };
+            assert!(
+                outcome.pushed() <= 1,
+                "{} pushes in one call",
+                outcome.pushed()
+            );
             let done = self.execute(&mut outcome, &names);
             (done, 0, outcome.period_id_used)
         }
@@ -718,9 +762,9 @@ mod checks {
             totals.failures
         );
         report("sessions", paths.len(), &differences);
-        assert_eq!(paths.len(), 37);
-        assert_eq!(totals.calls, 373);
-        assert_eq!(totals.hand_overs, 49);
+        assert_eq!(paths.len(), 38);
+        assert_eq!(totals.calls, 387);
+        assert_eq!(totals.hand_overs, 50);
         assert_eq!(totals.warnings, 2);
         assert_eq!(
             totals.failures,

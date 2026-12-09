@@ -1,5 +1,5 @@
 use crate::element::utf16_units;
-use crate::meter::{Meter, Metered};
+use crate::meter::{Meter, Metered, Over};
 use crate::write::{self, Sink};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
@@ -12,6 +12,21 @@ fn lone_at(bytes: &[u8], i: usize) -> bool {
 impl Wtf8 {
     pub fn from_utf16(units: &[u16]) -> Wtf8 {
         let mut out = Vec::new();
+        Wtf8::encode(units, &mut out);
+        Wtf8(out)
+    }
+
+    pub fn from_utf16_within(units: &[u16], limit: usize) -> Result<Wtf8, Over> {
+        Wtf8::from_utf16_metered(&mut Meter::new(limit), units)
+    }
+
+    pub(crate) fn from_utf16_metered(m: &mut Meter, units: &[u16]) -> Metered<Wtf8> {
+        let mut out = m.exact(units.len().saturating_mul(3))?;
+        Wtf8::encode(units, &mut out);
+        Ok(Wtf8(out))
+    }
+
+    fn encode(units: &[u16], out: &mut Vec<u8>) {
         for unit in char::decode_utf16(units.iter().copied()) {
             match unit {
                 Ok(c) => out.extend_from_slice(c.encode_utf8(&mut [0u8; 4]).as_bytes()),
@@ -25,7 +40,6 @@ impl Wtf8 {
                 }
             }
         }
-        Wtf8(out)
     }
 
     pub fn utf16(&self) -> impl Iterator<Item = u16> + '_ {
@@ -77,7 +91,11 @@ impl Wtf8 {
 
     pub(crate) fn write_json<S: Sink>(&self, sink: &mut S) {
         sink.put(b"\"");
-        write::text(&self.0, sink);
+        if sink.units() {
+            write::units_text(&self.0, sink);
+        } else {
+            write::text(&self.0, sink);
+        }
         sink.put(b"\"");
     }
 }
@@ -167,5 +185,32 @@ mod tests {
         let mut json = Vec::new();
         lone.write_json(&mut json);
         assert_eq!(json, b"\"a?b\"");
+    }
+
+    #[test]
+    fn a_metered_conversion_charges_three_bytes_a_unit_and_gives_the_same_bytes() {
+        for case in cases() {
+            let limit = case.len() * 3;
+            assert_eq!(
+                Wtf8::from_utf16_within(&case, limit),
+                Ok(Wtf8::from_utf16(&case))
+            );
+            if limit > 0 {
+                assert_eq!(
+                    Wtf8::from_utf16_within(&case, limit - 1),
+                    Err(Over::TooLarge)
+                );
+            }
+        }
+        assert_eq!(Wtf8::from_utf16_within(&[], 0), Ok(Wtf8::default()));
+    }
+
+    #[test]
+    fn a_refused_allocation_is_out_of_memory() {
+        let mut meter = Meter::refusing_at(1_000, Some(0));
+        assert_eq!(
+            Wtf8::from_utf16_metered(&mut meter, &units("abc")),
+            Err(Over::OutOfMemory)
+        );
     }
 }

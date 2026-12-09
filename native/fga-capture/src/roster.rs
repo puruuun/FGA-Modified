@@ -1444,6 +1444,10 @@ pub enum ReadRoster {
 }
 
 pub fn read_friends_file(path: &Path) -> ReadRoster {
+    read_friends_file_capped(path, STATE_CAP)
+}
+
+pub fn read_friends_file_capped(path: &Path, cap: usize) -> ReadRoster {
     let Ok(file) = std::fs::File::open(path) else {
         return ReadRoster::Unreadable;
     };
@@ -1453,12 +1457,12 @@ pub fn read_friends_file(path: &Path) -> ReadRoster {
     if !meta.is_file() {
         return ReadRoster::Unreadable;
     }
-    read_friends_from(file, meta.len())
+    read_friends_from(file, meta.len(), cap)
 }
 
-fn read_friends_from<R: Read>(source: R, len: u64) -> ReadRoster {
+fn read_friends_from<R: Read>(source: R, len: u64, cap: usize) -> ReadRoster {
     match file_bytes(source, len, READ_LIMIT) {
-        Ok(bytes) => read_friends(&bytes),
+        Ok(bytes) => read_friends_with_cap(&bytes, cap),
         Err(Fault::Unreadable) => ReadRoster::Unreadable,
         Err(Fault::Over) => ReadRoster::TooLarge,
     }
@@ -1921,13 +1925,13 @@ mod tests {
     fn a_friends_file_over_the_read_limit_is_refused_before_it_is_read() {
         let mut source = Spaces(0);
         assert_eq!(
-            read_friends_from(&mut source, READ_LIMIT + 1),
+            read_friends_from(&mut source, READ_LIMIT + 1, STATE_CAP),
             ReadRoster::TooLarge
         );
         assert_eq!(source.0, 0);
         let text = br#"{"updatedAt":5,"friends":{"11":{"userId":"11"}}}"#;
         assert!(matches!(
-            read_friends_from(&text[..], text.len() as u64),
+            read_friends_from(&text[..], text.len() as u64, STATE_CAP),
             ReadRoster::Loaded(_)
         ));
     }

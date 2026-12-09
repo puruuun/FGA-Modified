@@ -722,7 +722,7 @@ PR은 `rust` 브랜치로 갑니다. 각 PR이 건드리는 기존 Kotlin 파일
   - 상한은 실제 상태가 닿지 않을 값으로 정합니다.
 - **기다리는 해석 결과의 상한.**
   - 캡처 잠금을 기다리는 해석 결과의 수와 총 바이트에 상한을 둡니다. 넘으면 새 응답은 기록하지 않고 `TooLarge`로 셉니다.
-  - 저장이 아주 길어지지 않는 한 닿지 않을 값으로 정합니다.
+  - 저장이 아주 길어지지 않는 한 닿지 않을 값으로 정합니다. C2-5a: 핸들 64개, 합 128 MiB(C2.12의 9).
 - **해석 때 추출 한도 64 MiB(`EXTRACT_LIMIT`, C2-2, C2-3).** 해석 때 테이프에서 뽑는 명단 입력, 친구 필드 진단, 전투 입력의 할당을 따로 셉니다.
   - 넘으면(또는 할당이 실패하면) 그 추출만 버립니다. 응답의 상태 반영, 라우팅 사실, 다른 추출은 그대로 기록됩니다. 명단 갱신은 이전 명단이 있으면 `TooLarge` 실패, 진단은 쓰지 않음, 전투 입력은 `BattleFailure::TooLarge`(또는 `OutOfMemory`)입니다.
   - `battle/result`: run에 들지 않고, 전달도 하지 않습니다. 그 판은 결과 화면에서 최대 3초 기다립니다.
@@ -759,6 +759,13 @@ PR은 `rust` 브랜치로 갑니다. 각 PR이 건드리는 기존 Kotlin 파일
   - 효과가 실패해 되돌릴 때(`stopped_at`) 지운 기간을 다시 넣을 자리를 잡지 못하면, 거기서 멈추고 남은 되돌림을 버립니다. 그 계정의 기간은 메모리에 없고 파일은 남는, Kotlin에 없는 상태입니다. 목록 용량이 줄지 않아 운영에서는 생기지 않고, C2-5는 세지 않는 경고 하나 뒤 공개 목록을 다시 맞춥니다.
 - **`AccountDelta.between`의 메모리 부족(C2-4).** Kotlin은 `runCatching`(`AccountDelta.kt:51`, `:87`)으로 `OutOfMemoryError`까지 삼켜 빈 차이를 냅니다(기록하지 않고 체크포인트만). Rust는 같은 카드 표를 세지 않고 건너뛰어 그 몫의 할당이 없고, 할당이 실패하면 `OutOfMemory`입니다. 그래서 메모리가 모자랄 때 두 쪽이 다를 수 있습니다. 입력만으로는 생기지 않습니다.
   - 기록: [capture-c2.md](../qa/capture-c2.md) C2-4 6절, 7절, 11절, 12절.
+- **C2-5 결정에서 생긴 차이(C2.12, C2-5a).**
+  - 계정 상한의 합(결정 1): 병합은 다음 상태의 표, 그 응답 단계의 명단, 그 계정 run의 전투와 끝 상태(공유하지 않는 표), 열린 기간(`held_bytes`)의 합이 64 MiB를 넘으면 `TooLarge`입니다. 명단 갱신은 같은 합에서 명단 자신을 뺀 것을 씁니다. Kotlin에는 상한이 없습니다.
+  - 넘친 명단 파일(결정 4): `friends.json` 읽기가 `TooLarge`이면(값이 계정 상한을 넘음) 명단이 없는 것으로 봅니다. Kotlin은 그 파일을 읽습니다. 앱이 쓴 파일은 쓸 때 같은 상한을 지나므로 생기지 않습니다.
+  - 기다리는 해석 결과(결정 9): 핸들 64개, 합 128 MiB(`MAX_HANDLES`, `MAX_WAITING_BYTES`)입니다. 넘으면 그 응답은 기록하지 않고 `TooLarge`로 셉니다(위 "기다리는 해석 결과의 상한"의 값).
+  - 실패한 run 단계의 전달(결정 2): `run`이 실패를 돌려줘도 `delivered`가 참이면 전투 결과를 전달합니다. Kotlin은 `runSession.collect`(`CaptureTracker.kt:259`)에서 던지면 전달 줄(`:260-262`)에 닿지 않습니다. 실패는 Kotlin처럼 버린 응답으로 세고, 게임 밖 기록, 공개, 저장 요청은 Kotlin처럼 건너뜁니다.
+  - 패닉 뒤(결정 10): 엔진은 패닉이 난 호출의 종류를 이유로 남기고, 그 뒤 모든 호출에 `Unavailable`(102)로 답합니다. 반쯤 바뀐 상태로 이어 가지 않습니다. Kotlin은 예외 뒤에도 다음 응답을 받습니다.
+  - 올바르지 않은 UTF-16(결정 8): 짝 없는 서로게이트가 든 Kotlin 문자열(계정 id, 경로, 서버, 기간 id)은 잘못된 인자(101)입니다. Kotlin은 그 문자열을 그대로 씁니다. `deleteEntry`의 id만 `Wtf8`로 받아 Kotlin과 같습니다.
 
 #### C2.9 실패 처리
 
@@ -873,6 +880,37 @@ PR은 `rust` 브랜치로 갑니다. 각 PR이 건드리는 기존 Kotlin 파일
 - 게임 밖 기간 파일을 쓰는 빈도와 내용은 그대로입니다. C2-0의 측정에서 이것이 큰 몫이면 숫자를 들고 다시 여쭙니다.
 - 상태 상한은 "알고 받아들인 차이"로 두고, 값은 C2-0의 측정 뒤 정합니다. 출발점은 64 MB입니다.
 - 서포트 목록 모양 진단은 Kotlin에 남깁니다.
+
+#### C2.12 C2-5 결정 (planner, 2026-12-10)
+
+C2-5 프롬프트(C2-5a)에서 planner가 정한 것과 C2-5a가 그것을 어떻게 구현했는지입니다. Kotlin과 다른 결과가 나는 것은 C2.8 "알고 받아들인 차이"의 "C2-5 결정에서 생긴 차이"에 적었습니다. 기록: [capture-c2.md](../qa/capture-c2.md) "캡처 C2-5a".
+
+1. **계정 상한의 합.** 계정 하나가 붙드는 바이트는 명단(엔진이 들 때) + 그 계정의 run(전투와 끝 상태) + 열린 기간의 `held_bytes(account, state)`입니다. 64 MiB를 넘으면 그 응답은 `TooLarge`이고 아무것도 바뀌지 않습니다.
+   - 구현: 병합은 `merge_capped`에 명단과 전투를 넘기고, 결과가 나온 뒤 다음 상태의 표 + 명단 + 전투 + 끝 상태의 공유하지 않는 표 + 열린 기간을 다시 셉니다. 명단 갱신은 전투 + 끝 상태 + 열린 기간을 `roster::update`에 넘깁니다(명단 자신은 뺌).
+   - 엔진은 명단을 응답 하나 동안만 듭니다(그 핸들의 단계). Kotlin도 명단을 메모리에 두지 않습니다(`CaptureAccounts.kt:172-176`).
+   - 테스트: `decision_1_the_open_period_counts_against_the_account_cap_and_nothing_changes`, `decision_1_the_run_battles_and_end_state_count_only_for_their_own_account`, `decision_1_the_roster_counts_the_open_period_but_not_itself`.
+2. **실패한 run 단계는 Kotlin이 `runSession.collect`에서 던진 것과 같습니다**(`CaptureTracker.kt:259`). `TooLarge`는 `TooLarge`, `OutOfMemory`는 `OutOfMemory`, `Malformed`는 `HandlerFailure`로 셉니다. `run` 답이 전달하라고 하면(`delivered`) 전투 결과는 전달합니다. 게임 밖 기록, 공개, 저장 요청은 건너뜁니다.
+   - 테스트: `decision_2_a_failed_run_step_is_reported_after_the_merge_and_the_battle_is_still_delivered`.
+3. **`RunGains::start` 실패는 Kotlin 순서 그대로입니다.** `start`와 `set_running`이 세션(스크립트 표시, 서버, 계정)을 바꾼 뒤 실패하면 그 순서(`run.rs`의 `start`, `set_running`)를 지키고, Kotlin이 던질 자리(`CaptureTracker.kt:216`, `:279`)에서 실패를 알립니다. 답의 `failure`가 그 표시입니다.
+   - 테스트: `decision_3_a_failed_run_start_reports_after_the_session_changed`.
+4. **`TooLarge`인 명단 읽기는 읽지 못한 것(없는 것)과 같습니다.** 알고 받아들인 차이입니다(C2.8).
+   - 구현: `roster::read_friends_file_capped(path, 계정 상한)`.
+   - 테스트: `decision_4_a_roster_file_over_the_cap_is_read_as_missing`.
+5. **기간 id는 후보 하나입니다.** 어댑터는 후보 하나를 들고, 기간을 열 수 있는 모든 호출에 넘기며, 답의 `periodIdUsed`가 참일 때만 새 후보로 바꿉니다. 효과가 실패해 `stoppedAt`이 그 기간을 되돌리면 `stoppedAt` 답의 `periodIdUsed`가 거짓으로 돌아갑니다.
+   - 테스트: `decision_5_the_period_id_is_used_once_and_released_when_the_open_is_undone`.
+6. **`Servers` 맵은 호출마다 만듭니다.** 열린 기간이 있는 계정과 응답 계정의 서버를 Kotlin 색인에서 꺼내 넘깁니다. 엔진은 사본을 들지 않습니다. 병합 답의 `periodAccounts`가 열린 기간이 있는 계정 목록입니다.
+   - 테스트: `decision_6_the_servers_map_comes_with_every_call`.
+7. **게임 밖 실패는 세지 않는 경고 하나씩입니다.** `Outcome.failure`, 실패한 효과, 실패한 `stoppedAt`이 각각 하나입니다. 실패한 `stoppedAt` 뒤에는 `publish()`의 `Publish`를 실행합니다. `delete()`, `rename`, `delete(userId)`(`CaptureTracker.kt:303-326`)는 지금처럼 던집니다.
+   - 테스트: `decision_7_outside_failures_are_replies_and_the_engine_goes_on`.
+8. **올바른 UTF-16이 아닌 Kotlin 문자열은 잘못된 인자입니다.** 응답 호출에서는 `HandlerFailure`, 게임 밖 호출에서는 세지 않는 경고입니다. `deleteEntry`의 id만 예외로 `Wtf8`(`from_utf16_within`, 계량)로 받습니다.
+   - 구현: JNI가 `GetStringRegion`으로 단위를 읽고 `char::decode_utf16`으로 바꿉니다. 짝 없는 서로게이트는 101입니다. 엔진 안에서는 계정 id를 `[a-zA-Z0-9_-]+`로 다시 보고 아니면 101입니다(파일 경로가 되기 전).
+   - 테스트: `strings_must_be_valid_utf16_except_the_entry_id`(JNI), `decision_8_an_unsafe_id_is_a_bad_argument_before_any_file_is_touched`.
+9. **기다리는 해석 결과는 핸들 64개, 128 MiB까지입니다.** 넘으면 그 응답을 기록하지 않고 `TooLarge`로 셉니다(코드 103). 알고 받아들인 차이입니다(C2.8).
+   - 테스트: `decision_9_waiting_parse_results_are_capped_by_count_and_bytes`, `a_full_waiting_table_is_code_103_and_a_failed_write_is_code_104`(JNI).
+10. **패닉은 `HandlerFailure`이고, 엔진은 반쯤 바뀐 상태로 이어 가지 않습니다.** 두 길(모든 호출을 되돌리기, 사용 불가로 표시) 가운데 **사용 불가로 표시**를 골랐습니다.
+    - 까닭: 호출 하나가 바꾸는 것(상주 상태와 세대, 명단 단계, run, 열린 기간, 효과 목록)이 여러 곳이라, 모두 되돌리는 길은 호출마다 되돌림 코드가 필요하고 그 코드도 틀릴 수 있습니다. 표시는 한 곳(`Mark`의 `Drop`)입니다.
+    - 구현: 모든 호출이 `Mark`를 들고 시작합니다. 호출 중 패닉이 나면 `Mark`가 그 호출의 종류를 이유로 남기고, 그 뒤의 모든 호출은 `Unavailable`(102)입니다. 세션은 호출 동안 슬롯에서 꺼내 쓰므로 패닉이 나면 세션도 버려집니다.
+    - 테스트: `decision_10_a_panic_in_the_middle_of_any_call_makes_the_engine_unavailable`(33종의 호출마다 바꾸는 중간에 패닉).
 
 ### R: 계정 라우팅 정리 (개요, C2 뒤)
 

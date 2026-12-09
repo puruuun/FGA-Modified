@@ -574,6 +574,12 @@ internal class OutsideRun(private val root: File) {
             File(accountsDir, "$id/outside-period.json").also { it.parentFile.mkdirs() }.writeText(text)
         }
     }
+    fun writePeriodBytes(id: String, bytes: ByteArray) = apply {
+        val hex = bytes.joinToString("") { "%02x".format(it) }
+        record("writePeriodBytes", with("id" to JsonPrimitive(id), "hex" to JsonPrimitive(hex))) {
+            File(accountsDir, "$id/outside-period.json").also { it.parentFile.mkdirs() }.writeBytes(bytes)
+        }
+    }
 }
 
 internal class OutsideScenario(val name: String, val covers: List<String>, val play: OutsideRun.() -> Unit)
@@ -778,6 +784,23 @@ internal object OutsideScenarios {
             writePeriod(B, """{"id":"p\uD801","period":{"accountId":"$B","startedAt":$T,"sources":[{"source":{"group":"Shop"},"delta":{"qp":2}}]}}""")
             writePeriod(c, """{"id":"p\uDC00","period":{"accountId":"$c","startedAt":$T,"sources":[{"source":{"group":"Shop"},"delta":{"qp":4}}]}}""")
             at(T + 1).restart().running(true).deleteEntry("p?").deleteEntry("p\uD801").deleteEntry("p\uDC00").deleteEntry("p\uD800").running(false)
+        },
+        OutsideScenario("raw-invalid-bytes-and-an-escaped-replacement-character-read-alike", listOf("surrogates", "delete")) {
+            fun utf8(text: String) = text.toByteArray(Charsets.UTF_8)
+            val lone = byteArrayOf(0xED.toByte(), 0xA0.toByte(), 0x80.toByte())
+            val overlong = byteArrayOf(0xC0.toByte(), 0x80.toByte())
+            val cut = byteArrayOf(0xE2.toByte(), 0x82.toByte())
+            at(T).start().respond("login/top", login(A)).respond("login/top", login(B)).save()
+            writePeriodBytes(
+                A,
+                utf8("""{"id":"p""") + lone + utf8("""","period":{"accountId":"$A","startedAt":$T,"sources":[{"source":{"group":"Other","path":"a""") +
+                    lone + utf8("""b"},"delta":{"qp":1}},{"source":{"group":"Other","path":"a\uFFFDb"},"delta":{"qp":2}},{"source":{"group":"Other","path":"c""") +
+                    overlong + utf8("""d"},"delta":{"qp":4}},{"source":{"group":"Other","path":"e""") + cut +
+                    utf8("""f"},"delta":{"qp":8}},{"source":{"group":"Other","path":"odd/x"},"delta":{"qp":16}}]}}"""),
+            )
+            writePeriod(B, """{"id":"p\uFFFD","period":{"accountId":"$B","startedAt":$T,"sources":[{"source":{"group":"Shop"},"delta":{"qp":32}}]}}""")
+            at(T + 1).restart().running(true).publish().respond("odd/x", fruit(A, 8))
+            at(T + 2).deleteEntry("p\uFFFD").deleteEntry("p\uFFFD").at(T + 3).running(false)
         },
         OutsideScenario("a-new-day-login-whose-hand-over-fails-keeps-the-old-period-and-opens-nothing", listOf("failure", "day-boundary")) {
             at(kst(10, 21)).start().respond("login/top", login()).respond("item/recover", fruit(num = 8))

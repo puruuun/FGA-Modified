@@ -20,6 +20,7 @@ pub struct Responded {
 #[derive(Debug)]
 pub struct RunSession {
     run_cap: usize,
+    start_limit: usize,
     script_active: bool,
     running: bool,
     run: Option<RunGains>,
@@ -43,6 +44,7 @@ impl RunSession {
     pub fn with_run_cap(run_cap: usize) -> RunSession {
         RunSession {
             run_cap,
+            start_limit: crate::gains::GAINS_LIMIT,
             script_active: false,
             running: false,
             run: None,
@@ -51,6 +53,11 @@ impl RunSession {
             expected_server: None,
             account_id: None,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_start_limit(&mut self, limit: usize) {
+        self.start_limit = limit;
     }
 
     pub fn expected_server(&self) -> Option<&str> {
@@ -104,7 +111,10 @@ impl RunSession {
     pub fn set_running(&mut self, value: bool, state: Option<&Arc<AccountState>>) -> Gained<()> {
         self.running = value;
         if self.script_active && value && self.run.is_none() {
-            self.run = Some(RunGains::start(state.map(Arc::as_ref))?);
+            self.run = Some(RunGains::start_within(
+                state.map(Arc::as_ref),
+                self.start_limit,
+            )?);
         }
         if self.script_active && !value {
             self.end_state = state.cloned();

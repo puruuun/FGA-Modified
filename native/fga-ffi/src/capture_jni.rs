@@ -131,7 +131,7 @@ fn fetch(
     })
 }
 
-fn clear_pending(env: &mut JNIEnv) -> Result<bool, ()> {
+pub(crate) fn clear_pending(env: &mut JNIEnv) -> Result<bool, ()> {
     match env.exception_check() {
         Ok(false) => Ok(false),
         Ok(true) | Err(_) => env.exception_clear().map(|()| true).map_err(|_| ()),
@@ -173,7 +173,7 @@ fn to_java_bytes(env: &mut JNIEnv, reply: Vec<u8>) -> jbyteArray {
     }
 }
 
-fn deliver(env: &mut JNIEnv, reply: Vec<u8>) -> jbyteArray {
+pub(crate) fn deliver(env: &mut JNIEnv, reply: Vec<u8>) -> jbyteArray {
     if let Ok(array) = catch_panic(|| Ok::<_, String>(to_java_bytes(env, reply))) {
         return array;
     }

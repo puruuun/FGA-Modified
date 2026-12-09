@@ -95,6 +95,15 @@ pub struct Outcome {
     meter: Meter,
 }
 
+impl Outcome {
+    pub fn pushed(&self) -> usize {
+        self.undo
+            .iter()
+            .filter(|u| matches!(u, Undo::Pushed))
+            .count()
+    }
+}
+
 impl Default for Outcome {
     fn default() -> Outcome {
         Outcome::with(Meter::new(STATE_CAP))
@@ -323,6 +332,16 @@ impl OutsideSession {
             #[cfg(test)]
             refuse_at: None,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn refuse_at(&mut self, allocation: Option<usize>) {
+        self.refuse_at = allocation;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn shrink_periods(&mut self) {
+        self.periods.shrink_to_fit();
     }
 
     pub fn directory(&self) -> Option<&Path> {

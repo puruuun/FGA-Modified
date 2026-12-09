@@ -326,6 +326,60 @@
     - `login` 해석(C1 해석기): 새 머리 35.98~37.02, 옛 35.12~35.85로 범위가 겹치지 않습니다. 약 +2%.
     - `card` 차이 계산: 새 7.20~7.51, 옛 6.59~7.23으로 거의 겹치지 않습니다(7.20~7.23만 겹침). 약 +3%.
     - `load` 읽기는 범위가 겹칩니다(약 +1%).
-  - 이 길들(C1 해석기, `AccountDelta::between`, 기간 파일 읽기)은 `f72198adb` 뒤로 논리가 바뀌지 않았습니다. `escaped`는 같은 바이트이고, `Meter`의 시험용 고리는 운영 빌드에서 아무것도 하지 않습니다(`#[inline(always)]`의 `Ok(())`). 바뀐 것은 같은 크레이트의 다른 함수(게임 밖 세션, `Wtf8`)라, 남은 차이는 코드 배치의 몫으로 보입니다. 원인을 따로 찾지는 않았습니다.
+  - C1 해석기와 `AccountDelta::between`은 `f72198adb` 뒤로 논리가 바뀌지 않았습니다. 기간 파일 읽기는 이 2차 검토에서 문자열 읽기가 바뀌었습니다(`period_file.rs`의 문자열이 `d_text`, `Wtf8::from_tape`로 `Wtf8`을 만듦, [capture-c2.md](capture-c2.md) C2-4 12절). 그 밖의 읽기 길은 같습니다. `escaped`는 같은 바이트이고, `Meter`의 시험용 고리는 운영 빌드에서 아무것도 하지 않습니다(`#[inline(always)]`의 `Ok(())`). 바뀐 것은 같은 크레이트의 다른 함수(게임 밖 세션, `Wtf8`)라, 남은 차이는 코드 배치의 몫으로 보입니다. 원인을 따로 찾지는 않았습니다.
   - `item` 해석의 1.35는 새 머리 2, 4회의 튄 값(0.0096, 0.0085) 때문입니다. 1, 3회는 옛 값과 같습니다.
   - 게임 밖 세션 자체(`record` 0.0037~0.0039, `login` 게임 밖 0.0027~0.0031)는 옛 값과 같거나 빠릅니다.
+
+## PC (C2-5a)
+
+- 날짜 2026-12-10, 소유자 PC(Windows 11), JDK 21, Rust `--release`. 태블릿은 재지 않았습니다(기기 작업 없음). JNI는 붙지 않습니다(PC에서는 엔진을 Rust에서 바로 부름). JNI와 답 풀기는 C2-5b, C2-5c에서 기기로 잽니다.
+- 상태: `login/top` 행 26,500(C2-4 절과 같은 모양)을 반영한 상태. 저장된 `account-state.json` 4,960,548 바이트.
+- 본문(모두 합성):
+  - `login/top` 4,958,378 바이트(행 26,500).
+  - `friend/top` 13,014,183 바이트(친구 6,000, C2-2 절과 같은 모양). 명단 파일 `friends.json` 9,006,036 바이트가 이미 있는 상태(바뀜 없음)에서 잽니다.
+  - `follower/list` 42,751 바이트(지원 20명, 모두 명단에 있는 친구).
+  - 작은 `home/top`(`userGame` 1행 갱신, 회마다 값이 바뀜).
+  - 전투 스크립트 밖 `item/use`(`userItem` 1행 갱신, 회마다 값이 바뀜). 기간이 열려 있고 회마다 기간 파일을 씁니다.
+  - 주회 중 `battle/result`(C2-3 절의 `probe` 모양, 드롭 60행, 덱 6행, 회마다 `userGame` 값이 바뀜).
+- Kotlin `CaptureC2EngineSpeedTest`(앱 테스트, `FGA_C2_SPEED_OUT`)가 본문을 쓰고, `CaptureTracker.handleGameResponse`(`CaptureTracker.kt:238-271`)와 같은 순서(해석 → 친구 필드 진단 → 명단 → 병합 → 주회 수집과 전투 결과 → 게임 밖 기록)를 진짜 `CaptureAccounts`, `CaptureRunSession`, `CaptureOutsideSession`으로 임시 폴더에서 돌려 잽니다. Kotlin에 남는 일(서포트 목록 모양 진단, `publish()`, 저장 예약)은 두 쪽 모두 넣지 않았습니다.
+- Rust `c2_speed`의 `rust_engine_times_on_the_pc`(`#[ignore]`, `FGA_C2_SPEED_DIR`)가 같은 본문을 엔진(`Engine`)에 같은 순서로 넣습니다: `parse` → `diagnose` → `roster`(+`writeRoster`) → `merge` → `run` → `outside`(+효과 실행) → `release`. 답의 JSON 풀기(`serde_json`)도 시간에 들어갑니다. 라우팅(계정, `friend/top`은 병합하지 않음)은 Kotlin 결과와 같게 고정했습니다.
+- 재기 전에 같은 흐름(로그인, `friend/top`, `follower/list`, `home/top`, `item/use`, 스크립트 시작, `battle/result`, 스크립트 끝, 저장)을 두 쪽에서 돌려 `account-state.json`과 `friends.json`이 바이트로 같은지 확인했습니다.
+- 20회 데운 뒤 5회 중앙값(ms). Kotlin 1 → Rust 1 → Kotlin 2 → Rust 2 순서로 번갈아 돌렸습니다. 배수는 Kotlin ÷ Rust(1회째끼리, 2회째끼리)이고, 1보다 작으면 Rust가 느린 것입니다.
+- 저장은 `account-state.json` 쓰기만입니다(Kotlin은 `CaptureAccounts.save`의 `atomicWriteStream { state.writeTo }`와 같은 임시 파일과 이름 바꾸기, Rust는 `save_state`). `summary.json`, `account.json`, 현재 표시 파일은 Kotlin에 남습니다.
+- 스크립트 시작은 `outside.scriptStart(battle = true)` + `runSession.start`(Rust는 `outsideScriptStart` + `runStart`), 끝은 `outside.scriptEnd()` + `runSession.finish`(Rust는 `outsideScriptEnd` + `runFinish`, 기록 바이트 없음)입니다.
+
+| 측정 | Kotlin 1 | Kotlin 2 | Rust 1 | Rust 2 | 배수 1 | 배수 2 |
+|---|---:|---:|---:|---:|---:|---:|
+| **`login/top`** | 26.8549 | 35.2384 | 37.6523 | 36.8445 | **0.71** | **0.96** |
+| **`friend/top`**(명단 있음, 바뀜 없음) | 152.5576 | 153.7960 | 170.7361 | 169.7124 | **0.89** | **0.91** |
+| `follower/list` | 95.9476 | 97.3661 | 76.9827 | 78.0368 | 1.25 | 1.25 |
+| `home/top`(작은 응답) | 53.0985 | 53.3887 | 0.0175 | 0.0173 | 약 3×10³ | 약 3×10³ |
+| `item/use`(게임 밖, 기간 파일 쓰기 포함) | 63.2760 | 62.4696 | 1.9284 | 2.0100 | 32.81 | 31.08 |
+| `battle/result`(주회 중) | 88.3678 | 78.1497 | 4.7857 | 4.8028 | 18.46 | 16.27 |
+| `account-state.json` 저장 | 6.2711 | 8.0142 | 2.1477 | 1.9901 | 2.92 | 4.03 |
+| 스크립트 시작 | 0.0033 | 0.0037 | 0.0013 | 0.0013 | 약 2.5 | 약 2.8 |
+| 스크립트 끝 | 0.0068 | 0.0071 | 0.0011 | 0.0011 | 약 6.2 | 약 6.5 |
+
+단계(한 호출 안에서 잰 값의 5회 중앙값, ms, 1회째 / 2회째)
+
+| 응답 | 단계 | Kotlin | Rust |
+|---|---|---|---|
+| `login/top` | 해석 | 26.7140 / 35.0453 | 37.4826 / 36.6727 |
+| `login/top` | 병합 | 0.1425 / 0.1338 | 0.0179 / 0.0191 |
+| `login/top` | 핸들 놓기 | - | 0.1267 / 0.1344 |
+| `friend/top` | 해석 | 53.1271 / 55.5794 | 89.6426 / 90.3037 |
+| `friend/top` | 친구 필드 진단 | 5.7075 / 5.4332 | 0.6576 / 0.7170 |
+| `friend/top` | 명단(9 MB 파일 읽기와 갱신) | 92.4367 / 91.8131 | 76.6452 / 75.5603 |
+| `friend/top` | 핸들 놓기 | - | 3.0046 / 3.1505 |
+| `follower/list` | 명단 | 35.3236 / 40.3042 | 75.4870 / 76.5247 |
+| `follower/list` | 게임 밖 기록 | 58.0717 / 54.0611 | 0.0103 / 0.0090 |
+| `home/top` | 게임 밖 기록 | 52.9186 / 53.1834 | 0.0020 / 0.0020 |
+| `item/use` | 게임 밖 기록(효과 실행 포함) | 63.0588 / 62.2353 | 1.8738 / 1.9340 |
+| `battle/result` | 병합 | 33.2736 / 24.4967 | 4.6613 / 4.6852 |
+| `battle/result` | 주회 수집과 전투 결과 | 57.1635 / 54.8754 | 0.0051 / 0.0049 |
+
+- 판정: 요구(어느 줄에서도 Rust가 느리지 않음)에 맞지 않는 줄이 둘 있습니다. 숫자를 그대로 적습니다.
+  - `login/top`(0.71, 0.96배): 시간을 쓰는 단계는 **해석**입니다(Rust 36.7~37.5 ms, Kotlin 26.7~35.0 ms). C1 해석기(`fga_capture::parse_response`)이고 이번 단계에서 바꾸지 않았습니다. C2-4 절의 `login` 해석과 같은 줄입니다(C1s). 병합은 Rust가 빠릅니다(0.018 대 0.14 ms). 핸들을 놓을 때 5 MB 해석 결과를 버리는 0.13 ms가 더 붙습니다.
+  - `friend/top`(0.89, 0.91배): 시간을 쓰는 단계는 **해석**입니다(Rust 89.6~90.3 ms, Kotlin 53.1~55.6 ms). Rust 해석은 명단 입력(`FriendInput`)과 진단 재료를 해석 때 뽑아 두므로(C2-2 절) Kotlin의 해석보다 하는 일이 많습니다. 해석, 진단, 명단을 더하면 Rust 166.9/166.6 ms, Kotlin 151.3/152.8 ms로 Rust가 약 15 ms 느립니다. 명단 단계(9 MB `friends.json` 읽기와 갱신)는 Rust가 빠르고(76 대 92 ms), 진단도 빠릅니다(0.7 대 5.6 ms). 핸들을 놓을 때 13 MB 해석 결과를 버리는 3 ms가 더 붙습니다. C2-2 절에서는 `friend/top` 해석과 사실이 Kotlin 159.7/164.2, Rust 96.0/96.2 ms였고, 이번 Kotlin 해석(53~56 ms)은 그때보다 훨씬 빠릅니다(데우기 5회 → 20회, 해석만 잼). C1s와 C2-5s의 후보입니다.
+  - `follower/list`의 명단 단계는 Rust가 느립니다(75.5~76.5 대 35.3~40.3 ms). 두 쪽 모두 9 MB `friends.json`을 매번 읽습니다(Kotlin `CaptureAccounts.kt:292`, `:172-176`). 줄 전체는 Kotlin의 게임 밖 기록(`AccountDelta.between`, 54~58 ms)이 커서 Rust가 빠릅니다(1.25배). Rust 명단 읽기가 `friend/top` 줄(76 ms)과 같은 값이라, Kotlin이 `follower/list` 때 더 빨리 읽는 까닭(JIT, 버퍼)은 따로 찾지 않았습니다. C2-5s 후보입니다.
+- 나머지 줄은 Rust가 빠릅니다. 작은 응답과 게임 밖 응답의 큰 몫이던 Kotlin `AccountDelta.between`(약 53~63 ms)이 Rust에서는 표가 같으면 건너뛰어 0.002~0.01 ms입니다(C2-4 절). `item/use`의 Rust 1.9 ms는 5 MB 기간 파일 쓰기입니다.

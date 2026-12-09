@@ -7,6 +7,25 @@ use crate::{MAX_NESTING, MAX_OUTPUT, Refusal, SCHEMA};
 
 pub trait Sink {
     fn put(&mut self, bytes: &[u8]);
+
+    #[inline]
+    fn units(&self) -> bool {
+        false
+    }
+}
+
+pub struct Units<S: Sink>(pub S);
+
+impl<S: Sink> Sink for Units<S> {
+    #[inline]
+    fn put(&mut self, bytes: &[u8]) {
+        self.0.put(bytes);
+    }
+
+    #[inline]
+    fn units(&self) -> bool {
+        true
+    }
 }
 
 pub struct Count(pub u64);
@@ -58,6 +77,29 @@ pub fn output(store: &Store<'_>, selection: &Selection) -> Result<Vec<u8>, Refus
         return Err(Refusal::NotAnObject);
     }
     emit(store.budget(), &Golden { tape, selection })
+}
+
+pub(crate) fn view_output(store: &Store<'_>, selection: &Selection) -> Result<Vec<u8>, Refusal> {
+    let tape = store.tape.as_slice();
+    if tape.first() != Some(&OBJ) {
+        return Err(Refusal::NotAnObject);
+    }
+    emit(store.budget(), &ViewOnly { tape, selection })
+}
+
+struct ViewOnly<'t, 's> {
+    tape: &'t [u8],
+    selection: &'s Selection,
+}
+
+impl Writer for ViewOnly<'_, '_> {
+    fn write<S: Sink>(&self, sink: &mut S) {
+        if self.selection.view_whole {
+            value(self.tape, 0, sink);
+        } else {
+            cut(self.tape, 0, &self.selection.view, 0, sink);
+        }
+    }
 }
 
 pub fn emit<W: Writer>(budget: &Budget, writer: &W) -> Result<Vec<u8>, Refusal> {
@@ -263,6 +305,59 @@ pub(crate) fn chars<S: Sink>(bytes: &[u8], sink: &mut S) {
             }
             None => i += 1,
         }
+    }
+    sink.put(bytes.get(from..).unwrap_or_default());
+}
+
+const HEX: &[u8; 16] = b"0123456789abcdef";
+
+fn hex_unit(unit: u16) -> [u8; 6] {
+    let digit = |shift: u16| {
+        HEX.get(usize::from((unit >> shift) & 0xF))
+            .copied()
+            .unwrap_or(b'0')
+    };
+    [b'\\', b'u', digit(12), digit(8), digit(4), digit(0)]
+}
+
+pub(crate) fn units_text<S: Sink>(bytes: &[u8], sink: &mut S) {
+    let mut from = 0;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes.get(i).copied().unwrap_or(0);
+        if plain(b) {
+            i += 1;
+            continue;
+        }
+        let mut step = 1;
+        let escape: Option<[u8; 6]> = match b {
+            0xED if bytes.get(i + 1).is_some_and(|&n| n >= 0xA0) => {
+                let high = u16::from(bytes.get(i + 1).copied().unwrap_or(0) & 0x3F);
+                let low = u16::from(bytes.get(i + 2).copied().unwrap_or(0) & 0x3F);
+                step = 3;
+                Some(hex_unit(0xD000 | (high << 6) | low))
+            }
+            0xED => {
+                i += 1;
+                continue;
+            }
+            REPL_BYTE | b'"' | b'\\' | 0x08 | 0x09 | 0x0A | 0x0C | 0x0D => None,
+            _ => Some(hex_unit(u16::from(b))),
+        };
+        sink.put(bytes.get(from..i).unwrap_or_default());
+        match (escape, b) {
+            (Some(unit), _) => sink.put(&unit),
+            (None, REPL_BYTE) => sink.put("\u{FFFD}".as_bytes()),
+            (None, b'"') => sink.put(b"\\\""),
+            (None, b'\\') => sink.put(b"\\\\"),
+            (None, 0x08) => sink.put(b"\\b"),
+            (None, 0x09) => sink.put(b"\\t"),
+            (None, 0x0A) => sink.put(b"\\n"),
+            (None, 0x0C) => sink.put(b"\\f"),
+            (None, _) => sink.put(b"\\r"),
+        }
+        i += step;
+        from = i.min(bytes.len());
     }
     sink.put(bytes.get(from..).unwrap_or_default());
 }

@@ -7,6 +7,7 @@ mod checks {
     use super::c2;
     use fga_capture::captured::{CapturedBattle, captured_battle};
     use fga_capture::delta::AccountDelta;
+    use fga_capture::engine::{Engine, IndexView};
     use fga_capture::friend_fields::{diagnostic_bytes, write_diagnostic};
     use fga_capture::gains::{RunGains, battle_gains};
     use fga_capture::merge::{Merge, Merged, merge};
@@ -680,6 +681,332 @@ mod checks {
             "C2 PC RUST OUTSIDE warm-up={BATTLE_WARM_UP} rounds={ROUNDS} state bytes={} period bytes={}",
             state_bytes.len(),
             period_bytes.len()
+        );
+    }
+
+    struct EngineRig {
+        engine: Engine,
+        accounts: PathBuf,
+        has_roster: bool,
+        candidate: u64,
+        stages: Vec<(&'static str, f64)>,
+        battles: usize,
+    }
+
+    fn engine_json(bytes: &[u8]) -> serde_json::Value {
+        let line = bytes.split(|&b| b == b'\n').next().unwrap();
+        serde_json::from_slice(line).unwrap()
+    }
+
+    fn engine_view() -> IndexView {
+        IndexView {
+            ids: vec!["7001".to_owned()],
+            current: vec!["7001".to_owned()],
+            server_current: vec![("KR".to_owned(), "7001".to_owned())],
+        }
+    }
+
+    fn lap(stages: &mut Vec<(&'static str, f64)>, mark: &mut Instant, name: &'static str) {
+        let now = Instant::now();
+        stages.push((name, (now - *mark).as_secs_f64() * 1e3));
+        *mark = now;
+    }
+
+    impl EngineRig {
+        fn new(root: &std::path::Path) -> EngineRig {
+            let engine = Engine::new();
+            engine.open(root).unwrap();
+            engine.outside_load(&[]).unwrap();
+            engine.outside_set_running(true, 0).unwrap();
+            engine.run_set_running(true, &engine_view()).unwrap();
+            EngineRig {
+                engine,
+                accounts: root.join("accounts"),
+                has_roster: false,
+                candidate: 1,
+                stages: Vec::new(),
+                battles: 0,
+            }
+        }
+
+        fn effects(&mut self, out: &serde_json::Value) {
+            for (k, effect) in out["effects"].as_array().unwrap().iter().enumerate() {
+                if effect.get("write").is_some() || effect.get("delete").is_some() {
+                    self.engine.effect(k).unwrap();
+                } else if let Some(account) = effect.get("save").and_then(|a| a.as_str()) {
+                    let unless = effect["unlessStateFile"].as_bool().unwrap();
+                    if !(unless
+                        && self
+                            .accounts
+                            .join(account)
+                            .join("account-state.json")
+                            .is_file())
+                    {
+                        self.engine.save_state(account).unwrap();
+                    }
+                }
+            }
+            if out["periodIdUsed"] == true {
+                self.candidate += 1;
+            }
+        }
+
+        fn respond(&mut self, path: &str, body: &[u8], now: i64) {
+            self.stages.clear();
+            let mut mark = Instant::now();
+            let parsed = engine_json(&self.engine.parse(path, body, None).unwrap());
+            let handle = parsed["handle"].as_u64().unwrap();
+            lap(&mut self.stages, &mut mark, "parse");
+            black_box(self.engine.diagnose(handle, "KR", now).unwrap());
+            lap(&mut self.stages, &mut mark, "diagnose");
+            if path == "friend/top" || path == "follower/list" {
+                let roster = engine_json(
+                    &self
+                        .engine
+                        .roster(handle, "7001", self.has_roster, true, now)
+                        .unwrap(),
+                );
+                if roster["roster"] == "changed" {
+                    self.engine.write_roster(handle).unwrap();
+                    self.has_roster = true;
+                }
+            }
+            lap(&mut self.stages, &mut mark, "roster");
+            if path == "friend/top" {
+                self.engine.release(handle).unwrap();
+                lap(&mut self.stages, &mut mark, "release");
+                return;
+            }
+            let load = parsed["replacesAccount"] != true;
+            let merged = engine_json(
+                &self
+                    .engine
+                    .merge(handle, "7001", load, true, true, now)
+                    .unwrap(),
+            );
+            lap(&mut self.stages, &mut mark, "merge");
+            let result = merged["result"].as_str().unwrap();
+            if !matches!(result, "malformed" | "tooLarge" | "outOfMemory") {
+                let ran = engine_json(&self.engine.run(handle, Some("KR"), now).unwrap());
+                if ran["delivered"] == true {
+                    self.battles += 1;
+                }
+                lap(&mut self.stages, &mut mark, "run");
+                let servers = Servers::from([("7001".to_owned(), "KR".to_owned())]);
+                let period = format!("period-{}", self.candidate);
+                let out = engine_json(
+                    &self
+                        .engine
+                        .outside(handle, Some("KR"), &servers, now, &period)
+                        .unwrap(),
+                );
+                self.effects(&out);
+                lap(&mut self.stages, &mut mark, "outside");
+            }
+            self.engine.release(handle).unwrap();
+            lap(&mut self.stages, &mut mark, "release");
+        }
+
+        fn script_start(&mut self, now: i64) {
+            let servers = Servers::from([("7001".to_owned(), "KR".to_owned())]);
+            let out = engine_json(
+                &self
+                    .engine
+                    .outside_script_start(true, "KR", &servers, now)
+                    .unwrap(),
+            );
+            self.effects(&out);
+            black_box(self.engine.run_start(true, "KR", &engine_view()).unwrap());
+        }
+
+        fn script_end(&mut self) {
+            self.engine.outside_script_end().unwrap();
+            black_box(self.engine.run_finish(&engine_view(), None).unwrap());
+        }
+    }
+
+    fn engine_body(template: &[u8], n: i64) -> Vec<u8> {
+        String::from_utf8(template.to_vec())
+            .unwrap()
+            .replace("@N@", &n.to_string())
+            .into_bytes()
+    }
+
+    #[test]
+    #[ignore]
+    fn rust_engine_times_on_the_pc() {
+        let Some(dir) = std::env::var_os("FGA_C2_SPEED_DIR").map(PathBuf::from) else {
+            println!("c2 engine speed: skipped, FGA_C2_SPEED_DIR is not set");
+            return;
+        };
+        let read = |name: &str| std::fs::read(dir.join(name)).unwrap();
+        let login = read("engine-login.json");
+        let top = read("engine-friend-top.json");
+        let list = read("engine-follower-list.json");
+        let home = read("engine-home.json");
+        let item = read("engine-item.json");
+        let battle = read("engine-battle-result.json");
+        let t0: i64 = 1_800_000_100;
+        let root = std::env::temp_dir().join(format!("fga-c2-engine-speed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let mut rig = EngineRig::new(&root);
+        rig.respond("login/top", &login, t0);
+        rig.respond("friend/top", &top, t0 + 1);
+        rig.respond("follower/list", &list, t0 + 2);
+        rig.respond("home/top", &engine_body(&home, 1), t0 + 3);
+        rig.respond("item/use", &engine_body(&item, 9), t0 + 4);
+        assert!(rig.accounts.join("7001").join(PERIOD_FILE).is_file());
+        rig.script_start(t0 + 5);
+        rig.respond("battle/result", &engine_body(&battle, 1), t0 + 6);
+        assert_eq!(rig.battles, 1);
+        rig.script_end();
+        rig.engine.save_state("7001").unwrap();
+        let folder = rig.accounts.join("7001");
+        assert!(
+            std::fs::read(folder.join("account-state.json")).unwrap()
+                == read("engine-kotlin-state.json"),
+            "the engine state differs from Kotlin"
+        );
+        assert!(
+            std::fs::read(folder.join("friends.json")).unwrap()
+                == read("engine-kotlin-friends.json"),
+            "the engine roster differs from Kotlin"
+        );
+        let mut now = t0 + 7;
+        let mut counter = 1000;
+        let mut results: Vec<(&str, Vec<f64>)> = Vec::new();
+        let mut stages: Vec<(&str, Vec<(&'static str, f64)>)> = Vec::new();
+        let mut row = |rig: &mut EngineRig,
+                       label: &'static str,
+                       path: &str,
+                       body: &mut dyn FnMut() -> Vec<u8>,
+                       results: &mut Vec<(&str, Vec<f64>)>| {
+            let mut per_round: Vec<Vec<(&'static str, f64)>> = Vec::new();
+            let values = measure_prepared(
+                || {
+                    now += 1;
+                    (body(), now)
+                },
+                |(bytes, at)| {
+                    rig.respond(path, bytes, *at);
+                    per_round.push(rig.stages.clone());
+                },
+            );
+            let last = &per_round[per_round.len() - ROUNDS..];
+            let names: Vec<&'static str> = last[0].iter().map(|(n, _)| *n).collect();
+            let medians = names
+                .iter()
+                .map(|name| {
+                    let values: Vec<f64> = last
+                        .iter()
+                        .map(|r| r.iter().find(|(n, _)| n == name).map_or(0.0, |(_, v)| *v))
+                        .collect();
+                    (*name, median(&values))
+                })
+                .collect();
+            stages.push((label, medians));
+            results.push((label, values));
+        };
+        row(
+            &mut rig,
+            "login/top",
+            "login/top",
+            &mut || login.clone(),
+            &mut results,
+        );
+        row(
+            &mut rig,
+            "friend/top",
+            "friend/top",
+            &mut || top.clone(),
+            &mut results,
+        );
+        row(
+            &mut rig,
+            "follower/list",
+            "follower/list",
+            &mut || list.clone(),
+            &mut results,
+        );
+        row(
+            &mut rig,
+            "home/top",
+            "home/top",
+            &mut || {
+                counter += 1;
+                engine_body(&home, counter)
+            },
+            &mut results,
+        );
+        row(
+            &mut rig,
+            "item/use outside",
+            "item/use",
+            &mut || {
+                counter += 1;
+                engine_body(&item, counter)
+            },
+            &mut results,
+        );
+        results.push((
+            "save account-state.json",
+            measure_prepared(|| (), |_| rig.engine.save_state("7001").unwrap()),
+        ));
+        let mut at = t0 + 100_000;
+        for start in [true, false] {
+            let mut values = Vec::new();
+            for i in 0..BATTLE_WARM_UP + ROUNDS {
+                at += 1;
+                if start {
+                    rig.script_end();
+                } else {
+                    rig.script_start(at);
+                }
+                let begin = Instant::now();
+                if start {
+                    rig.script_start(at);
+                } else {
+                    rig.script_end();
+                }
+                let elapsed = begin.elapsed().as_secs_f64() * 1e3;
+                if i >= BATTLE_WARM_UP {
+                    values.push(elapsed);
+                }
+            }
+            results.push((if start { "script start" } else { "script end" }, values));
+        }
+        rig.script_start(at + 1);
+        row(
+            &mut rig,
+            "battle/result in a run",
+            "battle/result",
+            &mut || {
+                counter += 1;
+                engine_body(&battle, counter)
+            },
+            &mut results,
+        );
+        rig.script_end();
+        drop(rig);
+        std::fs::remove_dir_all(&root).unwrap();
+        for (label, values) in &results {
+            let rounds: Vec<String> = values.iter().map(|v| format!("{v:.4}")).collect();
+            println!(
+                "C2 PC RUST ENGINE {label:<28} median {:.4} ms rounds {}",
+                median(values),
+                rounds.join(", ")
+            );
+            if let Some((_, s)) = stages.iter().find(|(l, _)| l == label) {
+                let parts: Vec<String> = s.iter().map(|(n, v)| format!("{n} {v:.4}")).collect();
+                println!("C2 PC RUST ENGINE {:<28} stages {}", "", parts.join(", "));
+            }
+        }
+        println!(
+            "C2 PC RUST ENGINE warm-up={BATTLE_WARM_UP} rounds={ROUNDS} login bytes={} friend/top bytes={} follower/list bytes={}",
+            login.len(),
+            top.len(),
+            list.len()
         );
     }
 }

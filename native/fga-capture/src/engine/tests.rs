@@ -1,0 +1,1217 @@
+use super::*;
+use crate::outside::OpenEntry;
+use crate::period::OutsidePeriod;
+use serde_json::Value;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::Ordering;
+
+const KR: &str = "KR";
+
+static NULL: Value = Value::Null;
+
+trait At {
+    fn at(&self, key: &str) -> &Value;
+    fn nth(&self, index: usize) -> &Value;
+}
+
+impl At for Value {
+    fn at(&self, key: &str) -> &Value {
+        self.get(key).unwrap_or(&NULL)
+    }
+
+    fn nth(&self, index: usize) -> &Value {
+        self.get(index).unwrap_or(&NULL)
+    }
+}
+
+fn temp(label: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "fga-engine-{label}-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn json(reply: Reply) -> Value {
+    let bytes = reply.unwrap();
+    let line = bytes.split(|&b| b == b'\n').next().unwrap();
+    let value: Value = serde_json::from_slice(line).unwrap();
+    assert_eq!(value.at("schema"), 1);
+    value
+}
+
+fn login(id: &str, extra: &str) -> Vec<u8> {
+    format!(
+        r#"{{"response":[{{"nid":"login","resCode":"00","success":{{"addFriendPoint":0}}}}],"cache":{{"replaced":{{"userGame":[{{"userId":"{id}","name":"Sample {id}","lv":10,"exp":100,"qp":1000,"mana":1,"rarePri":1,"freeStone":3,"chargeStone":0,"actMax":140,"actRecoverAt":1800000000}}],"tblUserGame":[{{"userId":"{id}","friendPoint":5000}}],"userItem":[{{"userId":"{id}","itemId":100,"num":10}},{{"userId":"{id}","itemId":6001,"num":5}}],"userSvt":[{{"userId":"{id}","id":5001,"svtId":100100,"lv":80}}],"userSvtCollection":[{{"userId":"{id}","svtId":100100,"friendship":10,"friendshipRank":5,"friendshipExceedCount":0}}]{extra}}},"serverTime":1800000000}}}}"#
+    )
+    .into_bytes()
+}
+
+fn item_use(id: &str, num: i64) -> Vec<u8> {
+    format!(
+        r#"{{"response":[{{"nid":"item","resCode":"00"}}],"cache":{{"updated":{{"userItem":[{{"userId":"{id}","itemId":100,"num":{num}}}]}}}}}}"#
+    )
+    .into_bytes()
+}
+
+const BATTLE_SETUP: &[u8] = br#"{"cache":{"updated":{"battle":[{"id":11,"questId":94000101}]}}}"#;
+
+const BATTLE_RESULT: &[u8] = br#"{"response":[{"nid":"battle_result","resCode":"00","success":{"resultDropInfos":[{"type":2,"objectId":6001,"num":2},{"type":2,"objectId":1,"num":1000}],"phaseClearQp":100,"firstClearRewardQp":0,"oldUserGame":[{"userId":"70001","exp":100}],"oldUserSvtCollection":[{"svtId":100100,"friendship":10,"friendshipRank":5}],"oldUserSvt":[],"myDeck":{"svts":[{"id":1,"userSvtId":5001}]}}}],"cache":{"updated":{"userGame":[{"userId":"70001","exp":250}],"userSvtCollection":[{"userId":"70001","svtId":100100,"friendship":60,"friendshipRank":5,"friendshipExceedCount":0}],"userItem":[{"userId":"70001","itemId":6001,"num":7}]}}}"#;
+
+const FRIEND_TOP: &[u8] = br#"{"response":[{"nid":"friend","resCode":"00"}],"cache":{"replaced":{"tblFriend":[{"userId":"70001","friendId":"90001","status":3},{"userId":"90001","friendId":"70001","status":3}]},"updated":{"otherUserGame":[{"type":1,"userId":"90001","userName":"Friend 90001","userLv":150,"userSvtLeaderHash":[{"supportDeckId":1,"classId":1,"svtId":100200,"lv":90,"grandSvt":0}]}]}}}"#;
+
+const FOLLOWER_LIST: &[u8] = br#"{"response":[{"nid":"follower","resCode":"00"}],"cache":{"updated":{"userFollower":[{"userId":"70001","followerInfo":[{"type":1,"userId":"90001","userName":"Friend 90001","userLv":151,"userSvtLeaderHash":[{"supportDeckId":1,"classId":1,"svtId":100600,"lv":90,"grandSvt":0}]}]}]}}}"#;
+
+fn open_engine(label: &str, limits: Limits) -> (Engine, PathBuf) {
+    let root = temp(label);
+    let engine = Engine::with_limits(limits);
+    json(engine.open(&root));
+    json(engine.outside_load(&[]));
+    json(engine.outside_set_running(true, 1_800_000_001));
+    (engine, root)
+}
+
+fn parse(engine: &Engine, path: &str, body: &[u8]) -> u64 {
+    json(engine.parse(path, body, None))
+        .at("handle")
+        .as_u64()
+        .unwrap()
+}
+
+fn apply(engine: &Engine, path: &str, body: &[u8], id: &str, now: i64) -> (u64, Value) {
+    let handle = parse(engine, path, body);
+    let load = path != "login/top";
+    let merged = json(engine.merge(handle, id, load, true, true, now));
+    (handle, merged)
+}
+
+fn servers(pairs: &[(&str, &str)]) -> Servers {
+    pairs
+        .iter()
+        .map(|(a, s)| ((*a).to_owned(), (*s).to_owned()))
+        .collect()
+}
+
+fn view(id: &str) -> IndexView {
+    IndexView {
+        ids: vec![id.to_owned()],
+        current: vec![id.to_owned()],
+        server_current: vec![(KR.to_owned(), id.to_owned())],
+    }
+}
+
+fn generation(engine: &Engine, id: &str) -> Option<u64> {
+    engine.resident(id).map(|r| r.generation)
+}
+
+fn session<T>(engine: &Engine, work: impl FnOnce(&Engine, &mut Session) -> T) -> T {
+    engine.with_session("test", |e, s| Ok(work(e, s))).unwrap()
+}
+
+fn account_total(engine: &Engine, id: &str) -> usize {
+    let next = engine.resident(id).unwrap().state;
+    session(engine, |e, s| {
+        next.table_bytes()
+            .saturating_add(e.battle_bytes(s, id))
+            .saturating_add(e.roster_bytes(s, id))
+            .saturating_add(e.end_bytes(s, id, Some(&next)))
+            .saturating_add(s.outside.held_bytes(id, Some(&next)))
+    })
+}
+
+fn open_period(engine: &Engine, id: &str, now: i64, num: i64, period_id: &str) -> Value {
+    let (handle, merged) = apply(engine, "item/use", &item_use(id, num), id, now);
+    assert_eq!(merged.at("result"), "changed");
+    let out = json(engine.outside(handle, Some(KR), &servers(&[(id, KR)]), now, period_id));
+    for (k, effect) in out.at("effects").as_array().unwrap().iter().enumerate() {
+        if effect.get("write").is_some() || effect.get("delete").is_some() {
+            json(engine.effect(k));
+        }
+    }
+    json(engine.release(handle));
+    out
+}
+
+#[test]
+fn a_new_engine_is_available_and_holds_nothing() {
+    let engine = Engine::new();
+    assert_eq!(engine.unavailable(), None);
+    let status = json(engine.status());
+    assert_eq!(status.at("handles"), 0);
+    assert_eq!(*status.at("resident"), serde_json::json!([]));
+}
+
+#[test]
+fn a_read_gives_the_state_parts_and_same_for_a_known_generation() {
+    let (engine, root) = open_engine("read", Limits::default());
+    let (handle, merged) = apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    assert_eq!(merged.at("result"), "changed");
+    let g1 = merged.at("generation").as_u64().unwrap();
+    assert_eq!(generation(&engine, "70001"), Some(g1));
+    let state = engine.resident("70001").unwrap().state;
+    let bytes = engine.read_state("70001", None, false).unwrap();
+    let at = bytes.iter().position(|&b| b == b'\n').unwrap();
+    let header: Value = serde_json::from_slice(bytes.get(..at).unwrap()).unwrap();
+    assert_eq!(header.at("state"), "resident");
+    assert_eq!(header.at("generation").as_u64(), Some(g1));
+    assert_eq!(header.at("lastUpdateTime"), state.last_update_time());
+    assert_eq!(header.at("snapshotTime"), state.snapshot_time());
+    let mut rest = bytes.get(at + 1..).unwrap();
+    let login_len = header.at("loginResponse").as_u64().unwrap() as usize;
+    assert_eq!(
+        rest.get(..login_len).unwrap(),
+        state.login_response().as_slice()
+    );
+    rest = rest.get(login_len..).unwrap();
+    let tables = header.at("tables").as_array().unwrap();
+    assert_eq!(tables.len(), state.tables().len());
+    for (pair, (name, text)) in tables.iter().zip(state.tables()) {
+        assert_eq!(pair.nth(0).as_str().unwrap().as_bytes(), name.as_slice());
+        let len = pair.nth(1).as_u64().unwrap() as usize;
+        assert_eq!(rest.get(..len).unwrap(), text.as_slice());
+        rest = rest.get(len..).unwrap();
+    }
+    assert!(rest.is_empty());
+    assert_eq!(
+        json(engine.read_state("70001", Some(g1), false)).at("state"),
+        "same"
+    );
+    json(engine.release(handle));
+    let (handle, merged) = apply(
+        &engine,
+        "item/use",
+        &item_use("70001", 9),
+        "70001",
+        1_800_000_060,
+    );
+    let g2 = merged.at("generation").as_u64().unwrap();
+    assert!(g2 > g1);
+    assert_eq!(
+        json(engine.read_state("70001", Some(g1), false)).at("state"),
+        "resident"
+    );
+    json(engine.release(handle));
+    let (handle, merged) = apply(
+        &engine,
+        "item/use",
+        &item_use("70001", 9),
+        "70001",
+        1_800_000_061,
+    );
+    assert_eq!(merged.at("result"), "unchanged");
+    assert_eq!(*merged.at("generation"), Value::Null);
+    assert_eq!(generation(&engine, "70001"), Some(g2));
+    json(engine.release(handle));
+    assert_eq!(
+        json(engine.read_state("70002", None, true)).at("state"),
+        "unreadable"
+    );
+    assert_eq!(
+        json(engine.read_state("70002", None, false)).at("state"),
+        "none"
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn decision_1_the_open_period_counts_against_the_account_cap_and_nothing_changes() {
+    let scenario = |engine: &Engine| {
+        apply(
+            engine,
+            "login/top",
+            &login("70001", ""),
+            "70001",
+            1_800_000_010,
+        );
+        open_period(engine, "70001", 1_800_000_060, 9, "p1");
+        let handle = parse(engine, "item/use", &item_use("70001", 8));
+        (
+            handle,
+            json(engine.merge(handle, "70001", true, true, true, 1_800_000_120)),
+        )
+    };
+    let (measure, root) = open_engine("cap-period-measure", Limits::default());
+    let (_, merged) = scenario(&measure);
+    assert_eq!(merged.at("result"), "changed");
+    let total = account_total(&measure, "70001");
+    let period = session(&measure, |_, s| {
+        let next = measure.resident("70001").unwrap().state;
+        s.outside.held_bytes("70001", Some(&next))
+    });
+    assert!(period > 0);
+    let _ = std::fs::remove_dir_all(root);
+    for (cap, expected) in [(total - 1, "tooLarge"), (total, "changed")] {
+        let (engine, root) = open_engine(
+            "cap-period",
+            Limits {
+                account: cap,
+                ..Limits::default()
+            },
+        );
+        let before = {
+            apply(
+                &engine,
+                "login/top",
+                &login("70001", ""),
+                "70001",
+                1_800_000_010,
+            );
+            open_period(&engine, "70001", 1_800_000_060, 9, "p1");
+            generation(&engine, "70001")
+        };
+        let handle = parse(&engine, "item/use", &item_use("70001", 8));
+        let merged = json(engine.merge(handle, "70001", true, true, true, 1_800_000_120));
+        assert_eq!(merged.at("result"), expected, "cap {cap}");
+        if expected == "tooLarge" {
+            assert_eq!(generation(&engine, "70001"), before);
+            assert_eq!(merged.at("newLogin"), false);
+            assert_eq!(
+                engine.run(handle, Some(KR), 1),
+                Err(EngineError::BadArgument)
+            );
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+fn battle_scenario(engine: &Engine) -> u64 {
+    apply(
+        engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    json(engine.run_start(true, KR, &view("70001")));
+    let (setup, _) = apply(engine, "battle/setup", BATTLE_SETUP, "70001", 1_800_000_050);
+    json(engine.run(setup, Some(KR), 1_800_000_050));
+    json(engine.release(setup));
+    let (result, merged) = apply(
+        engine,
+        "battle/result",
+        BATTLE_RESULT,
+        "70001",
+        1_800_000_060,
+    );
+    assert_eq!(merged.at("result"), "changed");
+    result
+}
+
+#[test]
+fn decision_1_the_run_battles_and_end_state_count_only_for_their_own_account() {
+    let (measure, root) = open_engine("cap-run-measure", Limits::default());
+    let result = battle_scenario(&measure);
+    let ran = json(measure.run(result, Some(KR), 1_800_000_060));
+    assert_eq!(*ran.at("failure"), Value::Null);
+    json(measure.release(result));
+    let handle = parse(&measure, "item/use", &item_use("70001", 8));
+    assert_eq!(
+        json(measure.merge(handle, "70001", true, true, true, 1_800_000_120)).at("result"),
+        "changed"
+    );
+    let total = account_total(&measure, "70001");
+    let (battles, end) = session(&measure, |e, s| {
+        let next = measure.resident("70001").unwrap().state;
+        (
+            e.battle_bytes(s, "70001"),
+            e.end_bytes(s, "70001", Some(&next)),
+        )
+    });
+    assert!(battles > 0 && end > 0, "{battles} {end}");
+    assert_eq!(session(&measure, |e, s| e.battle_bytes(s, "70002")), 0);
+    let _ = std::fs::remove_dir_all(root);
+    let (engine, root) = open_engine(
+        "cap-run",
+        Limits {
+            account: total - 1,
+            ..Limits::default()
+        },
+    );
+    let result = battle_scenario(&engine);
+    json(engine.run(result, Some(KR), 1_800_000_060));
+    json(engine.release(result));
+    let before = generation(&engine, "70001");
+    let handle = parse(&engine, "item/use", &item_use("70001", 8));
+    assert_eq!(
+        json(engine.merge(handle, "70001", true, true, true, 1_800_000_120)).at("result"),
+        "tooLarge"
+    );
+    assert_eq!(generation(&engine, "70001"), before);
+    json(engine.release(handle));
+    let other = parse(&engine, "login/top", &login("70002", ""));
+    assert_eq!(
+        json(engine.merge(other, "70002", false, false, true, 1_800_000_130)).at("result"),
+        "changed"
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn decision_1_the_roster_counts_the_open_period_but_not_itself() {
+    let scenario = |engine: &Engine| -> Value {
+        apply(
+            engine,
+            "login/top",
+            &login("70001", ""),
+            "70001",
+            1_800_000_010,
+        );
+        open_period(engine, "70001", 1_800_000_060, 9, "p1");
+        let handle = parse(engine, "friend/top", FRIEND_TOP);
+        json(engine.roster(handle, "70001", false, false, 1_800_000_100))
+    };
+    let (measure, root) = open_engine("cap-roster-measure", Limits::default());
+    assert_eq!(scenario(&measure).at("roster"), "changed");
+    let (roster, period) = session(&measure, |e, s| {
+        let state = measure.resident("70001").unwrap().state;
+        let roster = s
+            .step
+            .as_ref()
+            .and_then(|st| st.roster.as_ref())
+            .map(|(_, r)| r.held_bytes())
+            .unwrap();
+        (
+            roster,
+            e.battle_bytes(s, "70001") + s.outside.held_bytes("70001", Some(&state)),
+        )
+    });
+    assert!(period > 0);
+    let _ = std::fs::remove_dir_all(root);
+    for (cap, expected) in [
+        (roster + period - 1, "tooLarge"),
+        (roster + period, "changed"),
+    ] {
+        let (engine, root) = open_engine(
+            "cap-roster",
+            Limits {
+                account: cap,
+                ..Limits::default()
+            },
+        );
+        assert_eq!(scenario(&engine).at("roster"), expected, "cap {cap}");
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[test]
+fn decision_2_a_failed_run_step_is_reported_after_the_merge_and_the_battle_is_still_delivered() {
+    let (engine, root) = open_engine(
+        "run-fails",
+        Limits {
+            run_cap: 1,
+            ..Limits::default()
+        },
+    );
+    let result = battle_scenario(&engine);
+    let merged_generation = generation(&engine, "70001");
+    let ran = json(engine.run(result, Some(KR), 1_800_000_060));
+    assert_eq!(ran.at("failure"), "tooLarge");
+    assert_eq!(ran.at("delivered"), true);
+    assert_eq!(ran.at("battle").at("drops").at("6001"), 2);
+    assert_eq!(generation(&engine, "70001"), merged_generation);
+    assert!(merged_generation.is_some());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn decision_3_a_failed_run_start_reports_after_the_session_changed() {
+    let (engine, root) = open_engine("start-fails", Limits::default());
+    apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    session(&engine, |_, s| s.run.set_start_limit(1));
+    let started = json(engine.run_start(true, KR, &view("70001")));
+    assert_eq!(started.at("failure"), "tooLarge");
+    assert_eq!(started.at("accountId"), "70001");
+    assert_eq!(started.at("expectedServer"), KR);
+    let again = json(engine.run_set_running(true, &view("70001")));
+    assert_eq!(again.at("failure"), "tooLarge");
+    assert_eq!(again.at("accountId"), "70001");
+    session(&engine, |_, s| {
+        assert!(s.run.run().is_none());
+        assert!(s.run.collecting_for("70001"));
+    });
+    let _ = std::fs::remove_dir_all(root);
+}
+
+fn friend_top(count: usize) -> Vec<u8> {
+    let mut rows = String::new();
+    let mut links = String::new();
+    for i in 0..count {
+        let id = 90001 + i;
+        if i > 0 {
+            rows.push(',');
+            links.push(',');
+        }
+        rows.push_str(&format!(
+            r#"{{"type":1,"userId":"{id}","userName":"Friend {id} with a padded name","userLv":150,"userSvtLeaderHash":[{{"supportDeckId":1,"classId":1,"svtId":100200,"lv":90,"grandSvt":0}}]}}"#
+        ));
+        links.push_str(&format!(
+            r#"{{"userId":"70001","friendId":"{id}","status":3}},{{"userId":"{id}","friendId":"70001","status":3}}"#
+        ));
+    }
+    format!(
+        r#"{{"response":[{{"nid":"friend","resCode":"00"}}],"cache":{{"replaced":{{"tblFriend":[{links}]}},"updated":{{"otherUserGame":[{rows}]}}}}}}"#
+    )
+    .into_bytes()
+}
+
+fn written_roster(count: usize) -> Vec<u8> {
+    let (engine, root) = open_engine("roster-source", Limits::default());
+    let handle = parse(&engine, "friend/top", &friend_top(count));
+    assert_eq!(
+        json(engine.roster(handle, "70001", false, false, 1_800_000_050)).at("roster"),
+        "changed"
+    );
+    json(engine.write_roster(handle));
+    let bytes = std::fs::read(root.join("accounts").join("70001").join(ROSTER_FILE)).unwrap();
+    let _ = std::fs::remove_dir_all(root);
+    bytes
+}
+
+#[test]
+fn decision_4_a_roster_file_over_the_cap_is_read_as_missing() {
+    let small = written_roster(1);
+    let big = written_roster(200);
+    let cap = 20_000;
+    assert!(matches!(
+        roster::read_friends_with_cap(&small, cap),
+        ReadRoster::Loaded(_)
+    ));
+    assert!(matches!(
+        roster::read_friends_with_cap(&big, cap),
+        ReadRoster::TooLarge
+    ));
+    assert!(matches!(roster::read_friends(&big), ReadRoster::Loaded(_)));
+    let cases = [
+        (small, "changed"),
+        (big, "noChange"),
+        (b"{broken".to_vec(), "noChange"),
+    ];
+    for (bytes, expected) in cases {
+        let (engine, root) = open_engine(
+            "roster-cap",
+            Limits {
+                account: cap,
+                ..Limits::default()
+            },
+        );
+        let folder = root.join("accounts").join("70001");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(ROSTER_FILE), &bytes).unwrap();
+        let handle = parse(&engine, "follower/list", FOLLOWER_LIST);
+        let reply = json(engine.roster(handle, "70001", true, true, 1_800_000_100));
+        assert_eq!(reply.at("roster"), expected, "{} bytes", bytes.len());
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[test]
+fn decision_5_the_period_id_is_used_once_and_released_when_the_open_is_undone() {
+    let (engine, root) = open_engine("period-id", Limits::default());
+    apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    let first = open_period(&engine, "70001", 1_800_000_060, 9, "p1");
+    assert_eq!(first.at("periodIdUsed"), true);
+    let second = open_period(&engine, "70001", 1_800_000_120, 8, "p2");
+    assert_eq!(second.at("periodIdUsed"), false);
+    let _ = std::fs::remove_dir_all(root);
+    let (engine, root) = open_engine("period-id-undo", Limits::default());
+    apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    open_period(&engine, "70001", 1_800_000_060, 9, "p1");
+    apply(
+        &engine,
+        "login/top",
+        &login("70002", ""),
+        "70002",
+        1_800_000_070,
+    );
+    let file = root
+        .join("accounts")
+        .join("70001")
+        .join(crate::period_file::PERIOD_FILE);
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir_all(file.join("blocked")).unwrap();
+    let (handle, _) = apply(
+        &engine,
+        "item/use",
+        &item_use("70002", 9),
+        "70002",
+        1_800_000_080,
+    );
+    let both = servers(&[("70001", KR), ("70002", KR)]);
+    let out = json(engine.outside(handle, Some(KR), &both, 1_800_000_080, "p2"));
+    assert_eq!(out.at("periodIdUsed"), true);
+    let effects = out.at("effects").as_array().unwrap();
+    let delete = effects
+        .iter()
+        .position(|e| e.get("delete").is_some())
+        .unwrap();
+    let write = effects
+        .iter()
+        .position(|e| e.get("write").is_some())
+        .unwrap();
+    assert!(delete < write);
+    assert_eq!(engine.effect(delete), Err(EngineError::Io));
+    let stopped = json(engine.stopped_at(delete));
+    assert_eq!(stopped.at("ok"), true);
+    assert_eq!(stopped.at("periodIdUsed"), false);
+    assert_eq!(
+        *json(engine.outside_accounts()).at("accounts"),
+        serde_json::json!(["70001"])
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn decision_6_the_servers_map_comes_with_every_call() {
+    for (map, closes) in [
+        (vec![("70001", KR), ("70002", KR)], true),
+        (vec![("70002", KR)], false),
+    ] {
+        let (engine, root) = open_engine("servers", Limits::default());
+        apply(
+            &engine,
+            "login/top",
+            &login("70001", ""),
+            "70001",
+            1_800_000_010,
+        );
+        open_period(&engine, "70001", 1_800_000_060, 9, "p1");
+        let (handle, merged) = apply(
+            &engine,
+            "login/top",
+            &login("70002", ""),
+            "70002",
+            1_800_000_070,
+        );
+        assert_eq!(*merged.at("periodAccounts"), serde_json::json!(["70001"]));
+        let out = json(engine.outside(handle, Some(KR), &servers(&map), 1_800_000_070, "p2"));
+        let handed = out
+            .at("effects")
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e.get("handOver").is_some());
+        assert_eq!(handed, closes, "{map:?}");
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[test]
+fn decision_7_outside_failures_are_replies_and_the_engine_goes_on() {
+    let (engine, root) = open_engine("outside-failures", Limits::default());
+    let out = json(engine.outside_delete("bad id"));
+    assert_eq!(out.at("failure"), "unsafeId");
+    apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    assert_eq!(engine.unavailable(), None);
+    let _ = std::fs::remove_dir_all(root);
+    let mut refused = None;
+    for n in 0..400 {
+        let (engine, root) = open_engine("refused-undo", Limits::default());
+        apply(
+            &engine,
+            "login/top",
+            &login("70001", ""),
+            "70001",
+            1_800_000_010,
+        );
+        open_period(&engine, "70001", 1_800_000_060, 9, "p1");
+        apply(
+            &engine,
+            "login/top",
+            &login("70002", ""),
+            "70002",
+            1_800_000_070,
+        );
+        open_period(&engine, "70002", 1_800_000_080, 9, "p2");
+        session(&engine, |_, s| s.outside.refuse_at(Some(n)));
+        let out = json(engine.outside_set_running(false, 1_800_000_200));
+        let effects = out.at("effects").as_array().unwrap().len();
+        session(&engine, |_, s| s.outside.shrink_periods());
+        if out.at("failure").is_null() && effects > 2 {
+            let stopped = json(engine.stopped_at(1));
+            if stopped.at("ok") == false {
+                refused = Some(n);
+                session(&engine, |_, s| s.outside.refuse_at(None));
+                let published = json(engine.outside_publish());
+                assert!(published.at("effects").nth(0).at("publish").is_array());
+                assert_eq!(engine.unavailable(), None);
+                let _ = std::fs::remove_dir_all(root);
+                break;
+            }
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+    assert!(refused.is_some());
+}
+
+#[test]
+fn decision_8_an_unsafe_id_is_a_bad_argument_before_any_file_is_touched() {
+    let (engine, root) = open_engine("unsafe", Limits::default());
+    let handle = parse(&engine, "item/use", &item_use("70001", 9));
+    assert_eq!(
+        engine.merge(handle, "../70001", false, false, true, 1),
+        Err(EngineError::BadArgument)
+    );
+    assert_eq!(
+        engine.roster(handle, "a/b", true, true, 1),
+        Err(EngineError::BadArgument)
+    );
+    assert_eq!(engine.save_state(""), Err(EngineError::BadArgument));
+    assert_eq!(engine.adopt_folder("..", 0), Err(EngineError::BadArgument));
+    assert_eq!(engine.unavailable(), None);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn decision_9_waiting_parse_results_are_capped_by_count_and_bytes() {
+    let (engine, root) = open_engine(
+        "waiting",
+        Limits {
+            handles: 2,
+            ..Limits::default()
+        },
+    );
+    let a = parse(&engine, "item/use", &item_use("70001", 1));
+    let b = parse(&engine, "item/use", &item_use("70001", 2));
+    assert_eq!(
+        engine.parse("item/use", &item_use("70001", 3), None),
+        Err(EngineError::Waiting)
+    );
+    json(engine.release(a));
+    let c = parse(&engine, "item/use", &item_use("70001", 3));
+    json(engine.release(b));
+    json(engine.release(c));
+    assert_eq!(json(engine.status()).at("handles"), 0);
+    let _ = std::fs::remove_dir_all(root);
+    let body = login("70001", "");
+    let bytes = crate::parse_response("login/top", &body, None)
+        .unwrap()
+        .held_bytes();
+    let (engine, root) = open_engine(
+        "waiting-bytes",
+        Limits {
+            waiting_bytes: bytes * 2 - 1,
+            ..Limits::default()
+        },
+    );
+    let a = parse(&engine, "login/top", &body);
+    assert_eq!(
+        engine.parse("login/top", &body, None),
+        Err(EngineError::Waiting)
+    );
+    assert_eq!(json(engine.status()).at("waitingBytes"), bytes);
+    json(engine.release(a));
+    let b = parse(&engine, "login/top", &body);
+    json(engine.release(b));
+    assert_eq!(json(engine.status()).at("waitingBytes"), 0);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+fn setup_for(kind: &str, engine: &Engine, root: &Path) -> Box<dyn FnOnce(&Engine) -> Reply> {
+    let fresh = || -> u64 {
+        apply(
+            engine,
+            "login/top",
+            &login("70001", ""),
+            "70001",
+            1_800_000_010,
+        )
+        .0
+    };
+    match kind {
+        "open" => {
+            let root = root.to_path_buf();
+            Box::new(move |e| e.open(&root))
+        }
+        "parse" => Box::new(|e| e.parse("item/use", &item_use("70001", 1), None)),
+        "release" => {
+            let h = fresh();
+            Box::new(move |e| e.release(h))
+        }
+        "diagnose" => {
+            let h = parse(engine, "friend/top", FRIEND_TOP);
+            Box::new(move |e| e.diagnose(h, KR, 1))
+        }
+        "roster" => {
+            let h = parse(engine, "friend/top", FRIEND_TOP);
+            Box::new(move |e| e.roster(h, "70001", false, false, 1))
+        }
+        "writeRoster" => {
+            let h = parse(engine, "friend/top", FRIEND_TOP);
+            json(engine.roster(h, "70001", false, false, 1));
+            Box::new(move |e| e.write_roster(h))
+        }
+        "merge" => {
+            let h = parse(engine, "login/top", &login("70001", ""));
+            Box::new(move |e| e.merge(h, "70001", false, false, true, 1))
+        }
+        "run" => {
+            let h = fresh();
+            Box::new(move |e| e.run(h, Some(KR), 1))
+        }
+        "outside" => {
+            let h = fresh();
+            Box::new(move |e| e.outside(h, Some(KR), &servers(&[("70001", KR)]), 1, "p"))
+        }
+        "effect" | "stoppedAt" => {
+            fresh();
+            let (h, _) = apply(
+                engine,
+                "item/use",
+                &item_use("70001", 9),
+                "70001",
+                1_800_000_060,
+            );
+            let out =
+                json(engine.outside(h, Some(KR), &servers(&[("70001", KR)]), 1_800_000_060, "p"));
+            let write = out
+                .at("effects")
+                .as_array()
+                .unwrap()
+                .iter()
+                .position(|x| x.get("write").is_some())
+                .unwrap();
+            if kind == "effect" {
+                Box::new(move |e| e.effect(write))
+            } else {
+                Box::new(move |e| e.stopped_at(write))
+            }
+        }
+        "outsideLoad" => Box::new(|e| e.outside_load(&[])),
+        "restore" => {
+            fresh();
+            open_period(engine, "70001", 1_800_000_060, 9, "p");
+            json(engine.save_state("70001"));
+            let loaded = json(engine.outside_load(&["70001".to_owned()]));
+            assert_eq!(loaded.at("restores").as_array().unwrap().len(), 1);
+            Box::new(|e| e.restore(0, 0, true))
+        }
+        "outsideSetRunning" => Box::new(|e| e.outside_set_running(true, 1)),
+        "outsideScriptStart" => Box::new(|e| e.outside_script_start(true, KR, &Servers::new(), 1)),
+        "outsideScriptEnd" => Box::new(|e| e.outside_script_end()),
+        "outsideServiceStop" => Box::new(|e| e.outside_service_stop(1)),
+        "outsideDelete" => Box::new(|e| e.outside_delete("70001")),
+        "outsideClear" => Box::new(|e| e.outside_clear()),
+        "outsideDeleteEntry" => Box::new(|e| e.outside_delete_entry(&Wtf8::from("p"))),
+        "outsidePublish" => Box::new(|e| e.outside_publish()),
+        "runSetRunning" => Box::new(|e| e.run_set_running(true, &IndexView::default())),
+        "runStart" => Box::new(|e| e.run_start(true, KR, &IndexView::default())),
+        "runStopCollection" => Box::new(|e| e.run_stop_collection(&IndexView::default())),
+        "runFinish" => Box::new(|e| e.run_finish(&IndexView::default(), Some(1))),
+        "runDiscard" => Box::new(|e| e.run_discard()),
+        "adoptFolder" => {
+            fresh();
+            json(engine.save_state("70001"));
+            Box::new(|e| e.adopt_folder("70001", 0))
+        }
+        "prefetch" => Box::new(|e| e.prefetch("70001")),
+        "saveState" => {
+            fresh();
+            Box::new(|e| e.save_state("70001"))
+        }
+        "retain" => {
+            fresh();
+            Box::new(|e| e.retain(&[]))
+        }
+        "dropAccount" => {
+            fresh();
+            Box::new(|e| e.drop_account("70001"))
+        }
+        "clearAccounts" => Box::new(|e| e.clear_accounts()),
+        "readState" => {
+            fresh();
+            Box::new(|e| e.read_state("70001", None, false))
+        }
+        other => panic!("{other}"),
+    }
+}
+
+const KINDS: [&str; 34] = [
+    "open",
+    "parse",
+    "release",
+    "diagnose",
+    "roster",
+    "writeRoster",
+    "merge",
+    "run",
+    "outside",
+    "effect",
+    "stoppedAt",
+    "outsideLoad",
+    "restore",
+    "outsideSetRunning",
+    "outsideScriptStart",
+    "outsideScriptEnd",
+    "outsideServiceStop",
+    "outsideDelete",
+    "outsideClear",
+    "outsideDeleteEntry",
+    "outsidePublish",
+    "runSetRunning",
+    "runStart",
+    "runStopCollection",
+    "runFinish",
+    "runDiscard",
+    "adoptFolder",
+    "prefetch",
+    "saveState",
+    "retain",
+    "dropAccount",
+    "clearAccounts",
+    "readState",
+    "status",
+];
+
+#[test]
+fn decision_10_a_panic_in_the_middle_of_any_call_makes_the_engine_unavailable() {
+    let hook: Arc<dyn Fn(&std::panic::PanicHookInfo<'_>) + Send + Sync> =
+        Arc::from(std::panic::take_hook());
+    let previous = hook.clone();
+    std::panic::set_hook(Box::new(move |info| {
+        if info.payload().downcast_ref::<&str>().is_none() {
+            previous(info);
+        }
+    }));
+    for kind in KINDS.iter().filter(|k| **k != "status") {
+        let (engine, root) = open_engine("panic", Limits::default());
+        let call = setup_for(kind, &engine, &root);
+        engine.panic_in(Some(kind));
+        let outcome = catch_unwind(AssertUnwindSafe(|| call(&engine)));
+        assert!(outcome.is_err(), "{kind} did not reach its hook");
+        assert_eq!(engine.unavailable(), Some(*kind), "{kind}");
+        assert_eq!(json(engine.status()).at("unavailable"), *kind);
+        engine.panic_in(None);
+        assert_eq!(
+            engine.parse("item/use", &item_use("70001", 1), None),
+            Err(EngineError::Unavailable),
+            "{kind}"
+        );
+        assert_eq!(
+            engine.read_state("70001", None, true),
+            Err(EngineError::Unavailable),
+            "{kind}"
+        );
+        assert_eq!(
+            engine.outside_publish(),
+            Err(EngineError::Unavailable),
+            "{kind}"
+        );
+        assert_eq!(
+            engine.save_state("70001"),
+            Err(EngineError::Unavailable),
+            "{kind}"
+        );
+        assert_eq!(engine.release(1), Err(EngineError::Unavailable), "{kind}");
+        let _ = std::fs::remove_dir_all(root);
+    }
+    let _ = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| hook(info)));
+}
+
+#[test]
+fn c2_9_a_malformed_merge_is_a_reply_and_the_earlier_roster_write_stays() {
+    let (engine, root) = open_engine("malformed", Limits::default());
+    apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    let good = engine.resident("70001").unwrap().state;
+    let mut tables = good.tables().to_vec();
+    for (name, text) in &mut tables {
+        if name.as_slice() == b"userItem" {
+            *text = Arc::new(b"[{\"itemId\":".to_vec());
+        }
+    }
+    let broken = good.with_tables(tables, good.last_update_time());
+    engine.keep("70001", Arc::new(broken)).unwrap();
+    let before = generation(&engine, "70001");
+    let body = item_use("70001", 2);
+    let body = body.as_slice();
+    let handle = parse(&engine, "item/use", body);
+    let merged = json(engine.merge(handle, "70001", true, true, true, 1_800_000_060));
+    assert_eq!(merged.at("result"), "malformed");
+    assert_eq!(generation(&engine, "70001"), before);
+    assert_eq!(
+        engine.run(handle, Some(KR), 1),
+        Err(EngineError::BadArgument)
+    );
+    assert_eq!(engine.unavailable(), None);
+    json(engine.release(handle));
+    let roster = parse(&engine, "friend/top", FRIEND_TOP);
+    assert_eq!(
+        json(engine.roster(roster, "70001", false, false, 1)).at("roster"),
+        "changed"
+    );
+    json(engine.write_roster(roster));
+    let bad = parse(&engine, "item/use", body);
+    assert_eq!(
+        json(engine.merge(bad, "70001", true, true, true, 1)).at("result"),
+        "malformed"
+    );
+    assert!(
+        root.join("accounts")
+            .join("70001")
+            .join(ROSTER_FILE)
+            .is_file()
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn c2_9_a_failed_roster_write_is_an_io_code_and_merges_nothing() {
+    let (engine, root) = open_engine("roster-write", Limits::default());
+    std::fs::create_dir_all(root.join("accounts")).unwrap();
+    std::fs::write(root.join("accounts").join("70001"), b"not a folder").unwrap();
+    let handle = parse(&engine, "friend/top", FRIEND_TOP);
+    assert_eq!(
+        json(engine.roster(handle, "70001", false, false, 1)).at("roster"),
+        "changed"
+    );
+    assert_eq!(engine.write_roster(handle), Err(EngineError::Io));
+    assert_eq!(engine.write_roster(handle), Err(EngineError::BadArgument));
+    assert!(engine.resident("70001").is_none());
+    assert_eq!(engine.unavailable(), None);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn c2_9_a_broken_state_file_is_missing_with_a_warning_and_stays() {
+    let (engine, root) = open_engine("broken-state", Limits::default());
+    let folder = root.join("accounts").join("70001");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(STATE_FILE), b"{broken").unwrap();
+    let handle = parse(&engine, "item/use", &item_use("70001", 9));
+    let merged = json(engine.merge(handle, "70001", true, true, true, 1_800_000_060));
+    assert_eq!(merged.at("result"), "noState");
+    assert_eq!(merged.at("previousUnreadable"), true);
+    assert_eq!(std::fs::read(folder.join(STATE_FILE)).unwrap(), b"{broken");
+    let prefetched = json(engine.prefetch("70001"));
+    assert_eq!(
+        (
+            prefetched.at("loaded").clone(),
+            prefetched.at("unreadable").clone()
+        ),
+        (Value::Bool(false), Value::Bool(true))
+    );
+    assert_eq!(
+        json(engine.read_state("70001", None, true)).at("state"),
+        "unreadable"
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn c2_9_a_write_failure_in_the_middle_keeps_the_old_file_and_the_state() {
+    let (engine, root) = open_engine("write-fails", Limits::default());
+    apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    json(engine.save_state("70001"));
+    let folder = root.join("accounts").join("70001");
+    let saved = std::fs::read(folder.join(STATE_FILE)).unwrap();
+    apply(
+        &engine,
+        "item/use",
+        &item_use("70001", 9),
+        "70001",
+        1_800_000_060,
+    );
+    std::fs::create_dir_all(folder.join(format!("{STATE_FILE}.tmp"))).unwrap();
+    assert_eq!(engine.save_state("70001"), Err(EngineError::Io));
+    assert_eq!(std::fs::read(folder.join(STATE_FILE)).unwrap(), saved);
+    assert!(engine.resident("70001").is_some());
+    std::fs::remove_dir_all(folder.join(format!("{STATE_FILE}.tmp"))).unwrap();
+    assert_eq!(json(engine.save_state("70001")).at("saved"), "written");
+    assert_eq!(
+        std::fs::read(folder.join(STATE_FILE)).unwrap(),
+        engine.resident("70001").unwrap().state.to_bytes().unwrap()
+    );
+    assert_eq!(engine.unavailable(), None);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_saved_state_not_held_is_not_held_and_retain_keeps_only_the_named() {
+    let (engine, root) = open_engine("retain", Limits::default());
+    assert_eq!(json(engine.save_state("70001")).at("saved"), "notHeld");
+    apply(&engine, "login/top", &login("70001", ""), "70001", 1);
+    apply(&engine, "login/top", &login("70002", ""), "70002", 2);
+    json(engine.retain(&["70002".to_owned()]));
+    assert!(engine.resident("70001").is_none());
+    assert!(engine.resident("70002").is_some());
+    json(engine.drop_account("70002"));
+    assert!(engine.resident("70002").is_none());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn an_entry_id_with_a_lone_surrogate_goes_out_as_a_unit_escape() {
+    let period = OutsidePeriod {
+        account_id: Wtf8::from("7\u{1F600}"),
+        started_at: 1,
+        ended_at: 1,
+        sources: Vec::new(),
+        total: Default::default(),
+        fruit_used: Vec::new(),
+        logins: Vec::new(),
+    };
+    let mut outcome = Outcome::default();
+    outcome.effects.push(Effect::Publish(vec![OpenEntry {
+        id: Wtf8::from_utf16(&[0x61, 0xD800, 0x62, 0xDE00]),
+        account_id: Wtf8::from("7\u{1F600}"),
+        started_at: 1000,
+        ended_at: 2000,
+        period: Arc::new(period),
+    }]));
+    let reply = reply::outcome(&outcome).unwrap();
+    assert_eq!(
+        String::from_utf8(reply).unwrap(),
+        "{\"schema\":1,\"failure\":null,\"periodIdUsed\":false,\"effects\":[{\"publish\":[{\"id\":\"a\\ud800b\\ude00\",\"accountId\":\"7\u{1F600}\",\"startedAt\":1000,\"endedAt\":2000,\"period\":{\"accountId\":\"7\u{1F600}\",\"startedAt\":1}}]}]}"
+    );
+}
+
+#[test]
+fn the_rust_locks_are_never_nested_held_across_a_call_or_held_during_file_work() {
+    let (engine, root) = open_engine(
+        "threads",
+        Limits {
+            handles: 8,
+            ..Limits::default()
+        },
+    );
+    let engine = Arc::new(engine);
+    let capture = Arc::new(Mutex::new(()));
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let waited = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let mut parsers = Vec::new();
+    for t in 0..4 {
+        let engine = engine.clone();
+        let stop = stop.clone();
+        let waited = waited.clone();
+        parsers.push(std::thread::spawn(move || {
+            let mut parsed = 0usize;
+            while !stop.load(Ordering::SeqCst) || parsed < 20 {
+                let body = item_use("70001", (t * 1000 + parsed) as i64);
+                match engine.parse("item/use", &body, None) {
+                    Ok(bytes) => {
+                        let value: Value = serde_json::from_slice(&bytes).unwrap();
+                        let handle = value.at("handle").as_u64().unwrap();
+                        assert!(json(engine.status()).at("handles").as_u64().unwrap() <= 8);
+                        engine.release(handle).unwrap();
+                        parsed += 1;
+                    }
+                    Err(EngineError::Waiting) => {
+                        waited.fetch_add(1, Ordering::SeqCst);
+                    }
+                    Err(other) => panic!("{other:?}"),
+                }
+                assert_eq!(order::depth(), 0);
+            }
+            parsed
+        }));
+    }
+    let reader = {
+        let engine = engine.clone();
+        let stop = stop.clone();
+        std::thread::spawn(move || {
+            let mut reads = 0usize;
+            while !stop.load(Ordering::SeqCst) || reads < 20 {
+                let reply = engine.read_state("70001", None, true).unwrap();
+                assert!(!reply.is_empty());
+                assert_eq!(order::depth(), 0);
+                reads += 1;
+            }
+            reads
+        })
+    };
+    let mut applied = 0;
+    for i in 0..60 {
+        let _capture = capture.lock().unwrap();
+        let path = if i == 0 { "login/top" } else { "item/use" };
+        let body = if i == 0 {
+            login("70001", "")
+        } else {
+            item_use("70001", i)
+        };
+        let handle = loop {
+            match engine.parse(path, &body, None) {
+                Ok(bytes) => {
+                    let value: Value = serde_json::from_slice(&bytes).unwrap();
+                    break value.at("handle").as_u64().unwrap();
+                }
+                Err(EngineError::Waiting) => std::thread::yield_now(),
+                Err(other) => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(order::depth(), 0);
+        json(engine.diagnose(handle, KR, i));
+        let merged = json(engine.merge(handle, "70001", i > 0, true, true, 1_800_000_000 + i));
+        assert_eq!(order::depth(), 0);
+        if merged.at("result") == "changed" {
+            applied += 1;
+        }
+        json(engine.run(handle, Some(KR), i));
+        json(engine.outside(
+            handle,
+            Some(KR),
+            &servers(&[("70001", KR)]),
+            1_800_000_000 + i,
+            "p",
+        ));
+        json(engine.save_state("70001"));
+        json(engine.release(handle));
+        assert_eq!(order::depth(), 0);
+    }
+    stop.store(true, Ordering::SeqCst);
+    let parsed: usize = parsers.into_iter().map(|p| p.join().unwrap()).sum();
+    let reads = reader.join().unwrap();
+    assert!(parsed >= 80 && reads >= 20 && applied == 60);
+    let status = json(engine.status());
+    assert_eq!(status.at("handles"), 0);
+    assert_eq!(status.at("waitingBytes"), 0);
+    assert_eq!(order::NESTED.load(Ordering::SeqCst), 0);
+    assert_eq!(order::FILE_WORK_HOLDING.load(Ordering::SeqCst), 0);
+    assert!(order::TAKEN.load(Ordering::SeqCst) > 0);
+    let _ = waited.load(Ordering::SeqCst);
+    let _ = std::fs::remove_dir_all(root);
+}

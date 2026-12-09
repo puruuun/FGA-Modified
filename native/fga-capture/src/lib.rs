@@ -8,6 +8,7 @@ pub mod captured;
 mod decode;
 pub mod delta;
 mod element;
+pub mod engine;
 pub mod friend_fields;
 pub mod gains;
 mod guard;
@@ -22,6 +23,7 @@ pub mod outside;
 pub mod period;
 pub mod period_file;
 mod plan;
+pub mod reply;
 pub mod response;
 pub mod roster;
 pub mod routing;
@@ -166,6 +168,45 @@ pub fn parse_response_with(
         ..options
     };
     run::<response::Built>(path, payload, content_encoding, options, &mut stats)
+}
+
+pub fn parse_response_viewed(
+    path: &str,
+    payload: &[u8],
+    content_encoding: Option<&str>,
+) -> Result<(ParsedResponse, Option<Vec<u8>>), Refusal> {
+    let mut stats = Stats::default();
+    let options = Options::default();
+    if path == routing::FOLLOWER_LIST_PATH {
+        run::<Viewed>(path, payload, content_encoding, options, &mut stats)
+    } else {
+        run::<response::Built>(path, payload, content_encoding, options, &mut stats)
+            .map(|parsed| (parsed, None))
+    }
+}
+
+struct Viewed;
+
+impl Finish for Viewed {
+    type Out = (ParsedResponse, Option<Vec<u8>>);
+
+    fn whole(
+        store: &store::Store<'_>,
+        selection: &view::Selection,
+        path: &str,
+    ) -> Result<Self::Out, Refusal> {
+        let parsed = response::Built::whole(store, selection, path)?;
+        let view = write::view_output(store, selection)?;
+        Ok((parsed, Some(view)))
+    }
+
+    fn login(store: &store::Store<'_>) -> Result<Self::Out, Refusal> {
+        response::Built::login(store).map(|parsed| (parsed, None))
+    }
+
+    fn friend(store: &store::Store<'_>) -> Result<Self::Out, Refusal> {
+        response::Built::friend(store).map(|parsed| (parsed, None))
+    }
 }
 
 pub(crate) trait Finish {
