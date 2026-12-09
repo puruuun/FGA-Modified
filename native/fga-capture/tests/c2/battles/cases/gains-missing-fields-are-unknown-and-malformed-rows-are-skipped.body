@@ -1,0 +1,2 @@
+{"response":[{"nid":"battle_result","resCode":"00","success":{"phaseClearQp":{},"resultDropInfos":[null,4,{},
+            {"type":2,"objectId":1,"num":[]},{"type":2,"objectId":10,"num":-1}],"oldUserSvtCollection":[null,{"svtId":1,"friendship":{}}]}}],"cache":{"updated":{"userGame":[null],"userSvtCollection":[{"svtId":1,"friendship":5}]}}}

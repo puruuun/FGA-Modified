@@ -1,0 +1,3 @@
+{"response":[{"nid":"battle_result","resCode":"00","success":{"resultDropInfos":[{"type":2,"objectId":100,"num":1},{"type":2,"objectId":6510,"num":3},
+            {"type":2,"objectId":49,"num":2},{"type":3,"objectId":8,"num":1}]}}],"cache":{"updated":{"userItem":[{"userId":"7001","itemId":100,"num":4},{"userId":"7001","itemId":101,"num":4},{"userId":"7001","itemId":49,"num":4},
+            {"userId":"7001","itemId":6510,"num":4},{"userId":"7001","itemId":94065901,"num":10}],"userGame":[{"userId":"7001","exp":1200}]}}}

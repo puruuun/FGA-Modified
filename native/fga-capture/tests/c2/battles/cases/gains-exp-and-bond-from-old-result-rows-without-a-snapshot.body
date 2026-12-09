@@ -1,0 +1,2 @@
+{"response":[{"nid":"battle_result","resCode":"00","success":{"oldUserGame":[{"exp":100}],
+            "oldUserSvtCollection":[{"svtId":10,"friendship":1000},{"svtId":20,"friendship":2000}]}}],"cache":{"updated":{"userGame":[{"exp":300}],"userSvtCollection":[{"svtId":10,"friendship":1500},{"svtId":20,"friendship":2700}],"userQuest":[{"questId":99}]}}}

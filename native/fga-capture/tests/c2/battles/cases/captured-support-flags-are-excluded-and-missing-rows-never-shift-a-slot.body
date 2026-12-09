@@ -1,0 +1,2 @@
+{"response":[{"nid":"battle_result","resCode":"00","success":{"myDeck":{"svts":[
+            {"svtId":1},{"svtId":2,"isFollowerSvt":true},{"svtId":3,"followerType":1},{"svtId":4,"npcFollowerSvtId":9},{"svtId":5},null,{"svtId":7}]}}}],"cache":{"updated":{}}}

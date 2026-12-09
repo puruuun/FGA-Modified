@@ -1,3 +1,4 @@
+use crate::battle::{self, BattleRead};
 use crate::budget::Budget;
 use crate::friend_fields::{self, FriendFields, Source};
 use crate::roster::{self, FriendInput};
@@ -27,6 +28,7 @@ pub struct ParsedResponse {
     pub facts: RoutingFacts,
     pub friends: Option<Arc<FriendInput>>,
     pub friend_fields: Option<Arc<FriendFields>>,
+    pub battle: Option<Arc<BattleRead>>,
 }
 
 impl ParsedResponse {
@@ -46,6 +48,7 @@ impl ParsedResponse {
             .saturating_add(self.response_text.as_ref().map_or(0, |t| t.len()))
             .saturating_add(self.friends.as_ref().map_or(0, |f| f.held_bytes()))
             .saturating_add(self.friend_fields.as_ref().map_or(0, |f| f.held_bytes()))
+            .saturating_add(self.battle.as_ref().map_or(0, |b| b.held_bytes()))
     }
 }
 
@@ -175,6 +178,11 @@ impl Finish for Built {
             } else {
                 None
             },
+            battle: if path == routing::BATTLE_RESULT_PATH {
+                battle::extract(tape, store.extract_limit).map(Arc::new)
+            } else {
+                None
+            },
         })
     }
 
@@ -207,6 +215,7 @@ impl Finish for Built {
             facts: routing::facts(tape, routing::LOGIN_PATH, Shape::Login),
             friends: None,
             friend_fields: None,
+            battle: None,
         })
     }
 
@@ -229,6 +238,7 @@ impl Finish for Built {
                     |m| roster::friend_top(m, tape, None).map(FriendInput::Top),
                 ))),
                 friend_fields: None,
+                battle: None,
             });
         };
         let mut out = Sections::default();
@@ -274,6 +284,7 @@ impl Finish for Built {
                 store.extract_limit,
             )
             .map(Arc::new),
+            battle: None,
         })
     }
 }

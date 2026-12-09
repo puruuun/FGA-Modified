@@ -148,6 +148,14 @@ pub(crate) fn set_heap<K>(set: &HashSet<K>) -> usize {
     }
 }
 
+pub(crate) fn map_heap<K, V>(map: &HashMap<K, V>) -> usize {
+    if map.capacity() == 0 {
+        0
+    } else {
+        table_bytes::<(K, V)>(map.capacity())
+    }
+}
+
 pub(crate) fn arc_heap<T>() -> usize {
     size_of::<T>().saturating_add(ARC_COUNTS)
 }

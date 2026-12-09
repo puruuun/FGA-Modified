@@ -1,0 +1,6 @@
+{"response":[{"nid":"battle_result","resCode":"00","success":{"phaseClearQp":1500,"firstClearRewardQp":500,
+            "resultDropInfos":[{"type":1,"objectId":6501,"num":1},{"type":2,"objectId":6001,"num":2},{"type":2,"objectId":1,"num":1000},{"type":2,"objectId":6001,"num":1}],
+            "oldUserGame":[{"userId":"7001","exp":1000}],"oldUserSvtCollection":[{"svtId":901,"friendship":100,"friendshipRank":9,"friendshipExceedCount":0}],
+            "oldUserSvt":[{"id":101,"svtId":901}],"myDeck":{"svts":[{"id":11,"userSvtId":101},{"id":12,"userSvtId":102,"isFollowerSvt":true},{"id":13,"userSvtId":103}]}}}],"cache":{"updated":{"userGame":[{"userId":"7001","exp":1400}],"userSvtCollection":[{"userId":"7001","svtId":901,"friendship":300,"friendshipRank":10,"friendshipExceedCount":0},
+            {"userId":"7001","svtId":903,"friendship":50,"friendshipRank":3}],"userQuest":[{"userId":"7001","questId":94000101}],
+            "userItem":[{"userId":"7001","itemId":100,"num":4},{"userId":"7001","itemId":6001,"num":9}]}}}

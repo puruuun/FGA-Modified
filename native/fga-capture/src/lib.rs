@@ -1,11 +1,14 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::indexing_slicing)]
 
+pub mod battle;
 mod budget;
 mod canon;
+pub mod captured;
 mod decode;
 mod element;
 pub mod friend_fields;
+pub mod gains;
 mod guard;
 mod inflate;
 mod json;
@@ -18,6 +21,8 @@ mod plan;
 pub mod response;
 pub mod roster;
 pub mod routing;
+mod rows;
+pub mod run;
 pub mod state;
 mod store;
 mod stream;

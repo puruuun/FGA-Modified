@@ -1320,6 +1320,9 @@ tasks.withType<Test>().configureEach {
     val captureC2Steps = rootProject.layout.projectDirectory.dir("native/fga-capture/tests/c2/steps")
     systemProperty("fga.captureC2Steps", captureC2Steps.asFile.path)
     inputs.dir(captureC2Steps).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("captureC2Steps")
+    val captureC2Battles = rootProject.layout.projectDirectory.dir("native/fga-capture/tests/c2/battles")
+    systemProperty("fga.captureC2Battles", captureC2Battles.asFile.path)
+    inputs.dir(captureC2Battles).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("captureC2Battles")
 
     // #687
     val appManifest = layout.projectDirectory.file("src/main/AndroidManifest.xml")

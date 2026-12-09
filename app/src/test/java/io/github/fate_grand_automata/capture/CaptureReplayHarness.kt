@@ -56,6 +56,18 @@ internal class RosterTrace(
     val diagnostic: ByteArray?,
 )
 
+internal class RunTrace(
+    val step: FlowStep,
+    val call: String,
+    val state: AccountState?,
+    val fields: Map<String, JsonElement>,
+    val accountId: String?,
+    val expectedServer: String?,
+    val gains: RunGains? = null,
+    val delivered: Boolean = false,
+    val battle: CapturedBattle? = null,
+)
+
 // docs/qa/capture-c2.md
 internal class CaptureReplayHarness(
     private val root: File,
@@ -63,10 +75,12 @@ internal class CaptureReplayHarness(
     private val parser: ICaptureParser = KotlinCaptureParser(),
     private val onMerge: ((MergeTrace) -> Unit)? = null,
     private val onRoster: ((RosterTrace) -> Unit)? = null,
+    private val onRun: ((RunTrace) -> Unit)? = null,
 ) {
     private val captureDir = File(root, "capture")
     private val filesDir = File(root, "files")
     private var time = 0L
+    private var currentStep: FlowStep? = null
     private var started = false
     private lateinit var stored: CaptureAccounts
     private lateinit var runSession: CaptureRunSession
@@ -94,6 +108,7 @@ internal class CaptureReplayHarness(
             drainSaves(step.time, pending)
             pending.forEach(::push)
             time = step.time
+            currentStep = step
             push(
                 when (step) {
                     is Respond -> respond(step)
@@ -169,6 +184,7 @@ internal class CaptureReplayHarness(
         closed.clear()
         stored = CaptureAccounts({ warnings += "t=$time $it" }, DiskRunner.Direct)
         runSession = CaptureRunSession { time }
+        traceRun("newSession", null)
         logs = OutsideLogStore(filesDir)
         outside = CaptureOutsideSession(stored, { entry ->
             closed += entry
@@ -208,7 +224,9 @@ internal class CaptureReplayHarness(
                     check(started)
                     val on = op.name == "captureOn"
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
-                    runSession.setRunning(on, runState())
+                    val state = runState()
+                    runSession.setRunning(on, state)
+                    traceRun("setRunning", state, mapOf("value" to JsonPrimitive(on)))
                     outsideWork { outside.setRunning(on) }
                     running = on
                     if (!on) extra["flush"] = flush()
@@ -225,22 +243,27 @@ internal class CaptureReplayHarness(
                 "startRunSession" -> {
                     val server = arg("server", "KR")
                     if (arg("once", "false") != "true" || (!sessionStarted && stored.state(server) != null)) {
-                        runSession.start(running, stored.state(server), stored.currentId(server), server)
+                        startSession(server)
                         sessionStarted = true
                     }
                 }
                 "scriptEnd" -> {
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     outside.scriptEnd()
-                    runSession.stopCollection(runState())
+                    val state = runState()
+                    runSession.stopCollection(state)
+                    traceRun("stopCollection", state)
                 }
                 "finishRun" -> {
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     outside.scriptEnd()
                     val id = runSession.accountId
                     val name = id?.let { stored.displayName(it) ?: "#$it" }
-                    val gains = runSession.finish(runState())
-                    val withCount = gains?.withRunCount(arg("timesRan", "1").toInt())
+                    val state = runState()
+                    val gains = runSession.finish(state)
+                    val timesRan = arg("timesRan", "1").toInt()
+                    traceRun("finish", state, mapOf("timesRan" to JsonPrimitive(timesRan)), gains = gains)
+                    val withCount = gains?.withRunCount(timesRan)
                     extra["gains"] = withCount?.let { json.encodeToJsonElement(RunGains.serializer(), it) } ?: JsonNull
                     extra["entryAccountId"] = JsonPrimitive(id.takeIf { gains != null })
                     extra["entryAccountName"] = JsonPrimitive(name.takeIf { gains != null })
@@ -293,12 +316,29 @@ internal class CaptureReplayHarness(
     private fun discardRun() {
         outside.scriptEnd()
         runSession.discard()
+        traceRun("discard", null)
     }
 
     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
     private fun startRun(server: String) {
         outsideWork { outside.scriptStart(battle = true, server = server) }
-        runSession.start(running, stored.state(server), stored.currentId(server), server)
+        startSession(server)
+    }
+
+    private fun startSession(server: String) {
+        val state = stored.state(server)
+        val currentId = stored.currentId(server)
+        runSession.start(running, state, currentId, server)
+        traceRun("start", state, mapOf("running" to JsonPrimitive(running), "currentId" to JsonPrimitive(currentId), "server" to JsonPrimitive(server)))
+    }
+
+    private fun traceRun(
+        call: String, state: AccountState?, fields: Map<String, JsonElement> = emptyMap(), gains: RunGains? = null,
+        delivered: Boolean = false, battle: CapturedBattle? = null,
+    ) {
+        val hook = onRun ?: return
+        val step = currentStep ?: return
+        hook(RunTrace(step, call, state, fields, runSession.accountId, runSession.expectedServer, gains, delivered, battle))
     }
 
     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
@@ -395,10 +435,12 @@ internal class CaptureReplayHarness(
             )
             extra["newLogin"] = JsonPrimitive(response.next != null && response.next.rawLoginResponse !== response.previous?.rawLoginResponse)
             runSession.collect(target, body, response.previous, response.next, response.id)
-            if (CaptureNames.path(target) == "battle/result" && runSession.collectingFor(response.id) &&
-                (runSession.expectedServer == null || CaptureNames.server(target) == runSession.expectedServer)) {
-                extra["capturedBattle"] = JsonPrimitive(CapturedBattle.parse(body, response.previous).toString())
-            }
+            val delivers = CaptureNames.path(target) == "battle/result" && runSession.collectingFor(response.id) &&
+                (runSession.expectedServer == null || CaptureNames.server(target) == runSession.expectedServer)
+            val battle = if (delivers) CapturedBattle.parse(body, response.previous) else null
+            if (delivers) extra["capturedBattle"] = JsonPrimitive(battle.toString())
+            traceRun("collect", null, mapOf("routedId" to JsonPrimitive(response.id), "server" to JsonPrimitive(CaptureNames.server(target))),
+                delivered = delivers, battle = battle)
             outsideWork { outside.collect(target, response) }
             if (response.next !== response.previous || stored.currentId != previousCurrent || stored.currentServers != previousServers || stored.isUnsaved(response.id)) {
                 scheduleSave(response.id)

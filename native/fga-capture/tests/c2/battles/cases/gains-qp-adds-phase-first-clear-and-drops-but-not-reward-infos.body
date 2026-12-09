@@ -1,0 +1,2 @@
+{"response":[{"nid":"battle_result","resCode":"00","success":{"phaseClearQp":100,"firstClearRewardQp":200,
+            "resultDropInfos":[{"type":2,"objectId":1,"num":300}],"rewardInfos":[{"type":2,"objectId":1,"num":200}]}}],"cache":{"updated":{}}}

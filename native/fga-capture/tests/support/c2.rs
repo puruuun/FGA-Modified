@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+use fga_capture::captured::CapturedBattle;
 use fga_capture::merge::Merge;
 use fga_capture::summary::AccountSummary;
 use fga_capture::{ParsedResponse, Sections};
@@ -258,4 +259,59 @@ pub fn copy_tree(from: &Path, to: &Path) {
             std::fs::copy(entry.path(), &target).unwrap();
         }
     }
+}
+
+fn int_or_null(value: Option<impl ToString>, out: &mut Vec<u8>) {
+    match value {
+        Some(v) => out.extend_from_slice(v.to_string().as_bytes()),
+        None => out.extend_from_slice(b"null"),
+    }
+}
+
+pub fn battle_text(battle: Option<&CapturedBattle>, out: &mut Vec<u8>) {
+    let Some(battle) = battle else {
+        out.extend_from_slice(b"null");
+        return;
+    };
+    out.extend_from_slice(b"{\"drops\":");
+    match &battle.drops {
+        None => out.extend_from_slice(b"null"),
+        Some(drops) => {
+            out.push(b'{');
+            for (i, (id, num)) in drops.iter().enumerate() {
+                if i > 0 {
+                    out.push(b',');
+                }
+                out.extend_from_slice(format!("\"{id}\":{num}").as_bytes());
+            }
+            out.push(b'}');
+        }
+    }
+    out.extend_from_slice(b",\"bond\":");
+    match &battle.bond {
+        None => out.extend_from_slice(b"null"),
+        Some(rows) => {
+            out.push(b'[');
+            for (i, row) in rows.iter().enumerate() {
+                if i > 0 {
+                    out.push(b',');
+                }
+                out.extend_from_slice(format!("{{\"slot\":{},\"svtId\":", row.slot).as_bytes());
+                int_or_null(row.svt_id, out);
+                out.extend_from_slice(b",\"oldRank\":");
+                int_or_null(row.old_rank, out);
+                out.extend_from_slice(b",\"newRank\":");
+                int_or_null(row.new_rank, out);
+                out.extend_from_slice(b",\"cap\":");
+                int_or_null(row.cap, out);
+                out.extend_from_slice(b",\"gained\":");
+                int_or_null(row.gained, out);
+                out.extend_from_slice(b",\"initPos\":");
+                int_or_null(row.init_pos, out);
+                out.push(b'}');
+            }
+            out.push(b']');
+        }
+    }
+    out.push(b'}');
 }

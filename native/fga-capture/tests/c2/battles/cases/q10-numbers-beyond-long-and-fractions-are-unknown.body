@@ -1,0 +1,1 @@
+{"response":[{"nid":"battle_result","resCode":"00","success":{"phaseClearQp":1.0,"firstClearRewardQp":92233720368547758070,"oldUserGame":[{"exp":1e400}]}}],"cache":{"updated":{"userGame":[{"exp":5}],"userQuest":[{"questId":5.5}],"battle":[{"questId":"0x10"}],"userBattle":[{"questId":-3}]}}}
