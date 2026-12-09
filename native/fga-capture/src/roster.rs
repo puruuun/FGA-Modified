@@ -1603,6 +1603,24 @@ mod tests {
     }
 
     #[test]
+    fn a_quoted_number_is_metered_while_it_is_read() {
+        let used = |zeros: usize| {
+            let text = format!(
+                r#"{{"friends":{{"1":{{"userId":"1","lastLogin":"{}7"}}}}}}"#,
+                "0".repeat(zeros)
+            );
+            let tape = tape_of(text.as_bytes());
+            let mut meter = Meter::new(usize::MAX);
+            let Ok(roster) = decode_roster(&mut meter, &tape) else {
+                panic!("the file did not decode");
+            };
+            assert_eq!(roster.get(b"1").map(|f| f.last_login), Some(7));
+            meter.used()
+        };
+        assert!(used(100_000) >= used(0) + 100_000);
+    }
+
+    #[test]
     fn a_friends_decode_over_its_budget_is_too_large() {
         let bytes = FILE.as_bytes();
         let decode = Budget::new(usize::MAX);
