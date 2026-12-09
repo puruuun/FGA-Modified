@@ -12,6 +12,7 @@ use crate::text;
 use crate::view::Selection;
 use crate::write::{self, Sink, Writer, emit};
 use std::borrow::Cow;
+use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Group {
@@ -65,7 +66,7 @@ impl Group {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangeSource {
     pub group: Group,
     pub path: Option<String>,
@@ -336,29 +337,24 @@ impl OutsidePeriod {
     }
 
     pub(crate) fn merge_duplicate_sources_metered(self, m: &mut Meter) -> Metered<OutsidePeriod> {
-        let distinct = self
-            .sources
-            .iter()
-            .enumerate()
-            .all(|(i, s)| !self.sources.iter().take(i).any(|t| t.source == s.source));
-        if distinct {
-            return Ok(self);
-        }
         let mut groups: Vec<(usize, Vec<usize>)> = m.exact(self.sources.len())?;
-        for (i, s) in self.sources.iter().enumerate() {
-            let known = groups.iter().position(|(first, _)| {
-                self.sources
-                    .get(*first)
-                    .is_some_and(|f| f.source == s.source)
-            });
-            match known.and_then(|g| groups.get_mut(g)) {
-                Some((_, members)) => m.push(members, i)?,
-                None => {
-                    let mut members = m.exact(1)?;
-                    members.push(i);
-                    groups.push((i, members));
+        {
+            let mut index: HashMap<&ChangeSource, usize> = HashMap::new();
+            for (i, s) in self.sources.iter().enumerate() {
+                match index.get(&s.source).and_then(|&g| groups.get_mut(g)) {
+                    Some((_, members)) => m.push(members, i)?,
+                    None => {
+                        m.map_room(&mut index)?;
+                        index.insert(&s.source, groups.len());
+                        let mut members = m.exact(1)?;
+                        members.push(i);
+                        groups.push((i, members));
+                    }
                 }
             }
+        }
+        if groups.len() == self.sources.len() {
+            return Ok(self);
         }
         let mut sources = m.exact(groups.len())?;
         for (first, members) in &groups {

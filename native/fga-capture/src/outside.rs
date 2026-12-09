@@ -4,9 +4,11 @@ use crate::period::{
     ChangeSource, Group, LoginBreakdown, OutsidePeriod, game_day, login_breakdown,
     login_friend_points,
 };
-use crate::period_file::{PERIOD_FILE, Pending, PeriodFailure, ReadPeriod, read_period_file};
+use crate::period_file::{
+    PERIOD_FILE, Pending, PeriodFailure, PeriodLimits, ReadPeriod, read_period_file_with,
+};
 use crate::response::Text;
-use crate::state::{AccountState, STATE_CAP};
+use crate::state::{AccountState, ReadOptions, STATE_CAP};
 use crate::summary::safe_id;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -111,7 +113,7 @@ pub struct Collect<'a> {
 
 #[derive(Debug)]
 pub struct OutsideSession {
-    cap: usize,
+    limits: PeriodLimits,
     periods: Periods,
     directory: Option<PathBuf>,
     running: bool,
@@ -177,6 +179,22 @@ pub fn restore_resource_baseline(
     tables: &[(Text, Text)],
     time: i64,
 ) -> Result<Option<AccountState>, OutsideFailure> {
+    restore_resource_baseline_with(
+        state,
+        summary_last_update_time,
+        tables,
+        time,
+        ReadOptions::default(),
+    )
+}
+
+pub(crate) fn restore_resource_baseline_with(
+    state: &AccountState,
+    summary_last_update_time: i64,
+    tables: &[(Text, Text)],
+    time: i64,
+    options: ReadOptions,
+) -> Result<Option<AccountState>, OutsideFailure> {
     if !restores(summary_last_update_time, time) {
         return Ok(None);
     }
@@ -191,7 +209,11 @@ pub fn restore_resource_baseline(
         .map_err(|_| OutsideFailure::OutOfMemory)?;
     next.extend(state.tables().iter().filter(|(n, _)| !resource(n)).cloned());
     next.extend(tables.iter().filter(|(n, _)| resource(n)).cloned());
-    Ok(Some(state.with_tables(next, time)))
+    let restored = state.with_tables(next, time);
+    if !restored.fits_read(options) {
+        return Err(OutsideFailure::TooLarge);
+    }
+    Ok(Some(restored))
 }
 
 impl Outcome {
@@ -232,8 +254,15 @@ impl OutsideSession {
     }
 
     pub fn with_cap(cap: usize) -> OutsideSession {
-        OutsideSession {
+        OutsideSession::with_limits(PeriodLimits {
             cap,
+            ..PeriodLimits::default()
+        })
+    }
+
+    pub fn with_limits(limits: PeriodLimits) -> OutsideSession {
+        OutsideSession {
+            limits,
             periods: Vec::new(),
             directory: None,
             running: false,
@@ -317,6 +346,13 @@ impl OutsideSession {
         Ok(out)
     }
 
+    fn keep(&mut self, account: &str, pending: Pending) -> Step {
+        if !pending.fits_read(self.limits) {
+            return Err(OutsideFailure::TooLarge);
+        }
+        self.set(account, pending)
+    }
+
     fn set(&mut self, account: &str, pending: Pending) -> Step {
         let pending = Arc::new(pending);
         match self.periods.iter_mut().find(|(id, _)| id == account) {
@@ -387,7 +423,7 @@ impl OutsideSession {
             return Ok(());
         };
         let period = if now > pending.period.ended_at {
-            let mut m = Meter::new(self.cap);
+            let mut m = Meter::new(self.limits.cap);
             let mut copy = pending.period.try_clone(&mut m)?;
             copy.ended_at = now;
             Arc::new(copy)
@@ -437,7 +473,8 @@ impl OutsideSession {
                 load.outcome.failure = Some(OutsideFailure::UnsafeId);
                 return load;
             }
-            let pending = match read_period_file(&accounts_dir.join(id).join(PERIOD_FILE)) {
+            let path = accounts_dir.join(id).join(PERIOD_FILE);
+            let pending = match read_period_file_with(&path, self.limits) {
                 ReadPeriod::Missing => continue,
                 ReadPeriod::Failed(failure) => {
                     load.warnings.push((id.clone(), LoadWarning::Read(failure)));
@@ -445,7 +482,7 @@ impl OutsideSession {
                 }
                 ReadPeriod::Loaded(pending) => pending,
             };
-            let mut m = Meter::new(self.cap);
+            let mut m = Meter::new(self.limits.cap);
             let period = match Arc::try_unwrap(pending.period) {
                 Ok(period) => Ok(period),
                 Err(shared) => shared.try_clone(&mut m),
@@ -628,7 +665,7 @@ impl OutsideSession {
             }
             return Ok(());
         }
-        let mut m = Meter::new(self.cap);
+        let mut m = Meter::new(self.limits.cap);
         let delta = AccountDelta::between_metered(&mut m, c.previous, c.next)?;
         let Some(state) = c.next.filter(|_| !delta.is_empty()) else {
             return self.checkpoint(c.account, c.next, out);
@@ -648,19 +685,17 @@ impl OutsideSession {
         out: &mut Outcome,
     ) -> Step {
         let time = c.now;
+        let opens = self.pending(c.account).is_none();
         let previous = match self.pending(c.account) {
             Some(p) => p.clone(),
-            None => {
-                out.period_id_used = true;
-                Arc::new(Pending {
-                    id: c.period_id.to_owned(),
-                    period: Arc::new(OutsidePeriod::new(c.account, time)),
-                    baseline: Vec::new(),
-                    baseline_time: 0,
-                })
-            }
+            None => Arc::new(Pending {
+                id: c.period_id.to_owned(),
+                period: Arc::new(OutsidePeriod::new(c.account, time)),
+                baseline: Vec::new(),
+                baseline_time: 0,
+            }),
         };
-        let mut m = Meter::new(self.cap);
+        let mut m = Meter::new(self.limits.cap);
         let period = previous
             .period
             .add_metered(&mut m, source, delta, time)?
@@ -671,7 +706,8 @@ impl OutsideSession {
             baseline: baseline_of(state)?,
             baseline_time: state.last_update_time(),
         };
-        self.set(c.account, next)?;
+        self.keep(c.account, next)?;
+        out.period_id_used |= opens;
         self.publish_into(out)?;
         self.persist(c.account, out)
     }
@@ -688,7 +724,7 @@ impl OutsideSession {
         let Some(state) = next else {
             return Ok(());
         };
-        self.set(
+        self.keep(
             account,
             Pending {
                 id: owned(&pending.id)?,
@@ -882,6 +918,108 @@ mod tests {
         assert!(open_with(&mut session, &state(3, "[]", 1), &state(2, "[]", 2)).period_id_used);
         assert!(!open_with(&mut session, &state(2, "[]", 2), &state(1, "[]", 3)).period_id_used);
         assert!(!open_with(&mut session, &state(1, "[]", 3), &state(1, "[]", 4)).period_id_used);
+    }
+
+    #[test]
+    fn a_period_that_would_not_read_back_is_too_large_and_changes_nothing() {
+        let svts = r#"[{"svtId":10}]"#;
+        let first = state(3, svts, 1);
+        let opened = state(2, svts, 2);
+        let mut free = OutsideSession::new();
+        free.set_running(true, 1);
+        open_with(&mut free, &first, &opened);
+        let written = free.pending("7001").unwrap().to_bytes().unwrap().len() as u64;
+
+        let mut refused = OutsideSession::with_limits(PeriodLimits {
+            read_limit: written - 1,
+            ..PeriodLimits::default()
+        });
+        refused.set_running(true, 1);
+        let outcome = open_with(&mut refused, &first, &opened);
+        assert_eq!(outcome.failure, Some(OutsideFailure::TooLarge));
+        assert!(outcome.effects.is_empty() && !outcome.period_id_used);
+        assert!(refused.pending("7001").is_none());
+
+        let mut session = OutsideSession::with_limits(PeriodLimits {
+            read_limit: written,
+            ..PeriodLimits::default()
+        });
+        session.set_running(true, 1);
+        let outcome = open_with(&mut session, &first, &opened);
+        assert_eq!(outcome.failure, None);
+        assert!(outcome.period_id_used);
+        let before = session.pending("7001").unwrap().clone();
+        let grown = state(2, r#"[{"svtId":10,"lv":1}]"#, 3);
+        let outcome = open_with(&mut session, &opened, &grown);
+        assert_eq!(outcome.failure, Some(OutsideFailure::TooLarge));
+        assert!(outcome.effects.is_empty());
+        assert!(Arc::ptr_eq(session.pending("7001").unwrap(), &before));
+        let mut unlimited = OutsideSession::new();
+        unlimited.set_running(true, 1);
+        open_with(&mut unlimited, &first, &opened);
+        let checkpoint = open_with(&mut unlimited, &opened, &grown);
+        assert_eq!(checkpoint.failure, None);
+        assert!(
+            !checkpoint
+                .effects
+                .iter()
+                .any(|e| matches!(e, Effect::HandOver(_)))
+        );
+        assert!(unlimited.pending("7001").unwrap().to_bytes().unwrap().len() as u64 > written);
+    }
+
+    #[test]
+    fn a_load_reads_each_period_file_under_the_session_limits() {
+        let dir = temp("load-limits");
+        let file = dir.join("7001").join(PERIOD_FILE);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let bytes = br#"{"id":"p","period":{"accountId":"7001","startedAt":1}}"#;
+        std::fs::write(&file, bytes).unwrap();
+        let ids = ["7001".to_owned()];
+        let mut tight = OutsideSession::with_limits(PeriodLimits {
+            read_limit: bytes.len() as u64 - 1,
+            ..PeriodLimits::default()
+        });
+        let refused = tight.load(&dir, &ids);
+        assert_eq!(
+            refused.warnings,
+            [(
+                "7001".to_owned(),
+                LoadWarning::Read(PeriodFailure::TooLarge)
+            )]
+        );
+        assert!(tight.pending("7001").is_none());
+        let mut session = OutsideSession::new();
+        assert!(session.load(&dir, &ids).warnings.is_empty());
+        assert!(session.pending("7001").is_some());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_restore_that_would_not_read_back_is_too_large() {
+        let current = state(5, r#"[{"svtId":10}]"#, 10);
+        let rows = vec![r#"{"itemId":100,"num":1}"#; 50].join(",");
+        let checkpoint = vec![(text("userItem"), text(&format!("[{rows}]")))];
+        let restored = restore_resource_baseline(&current, 10, &checkpoint, 12)
+            .unwrap()
+            .unwrap();
+        let tight = ReadOptions {
+            cap: restored.table_bytes() - 1,
+            ..ReadOptions::default()
+        };
+        assert!(current.fits_read(tight));
+        assert_eq!(
+            restore_resource_baseline_with(&current, 10, &checkpoint, 12, tight),
+            Err(OutsideFailure::TooLarge)
+        );
+        let exact = ReadOptions {
+            cap: restored.table_bytes(),
+            ..ReadOptions::default()
+        };
+        let again = restore_resource_baseline_with(&current, 10, &checkpoint, 12, exact)
+            .unwrap()
+            .unwrap();
+        assert_eq!(again.tables(), restored.tables());
     }
 
     #[test]

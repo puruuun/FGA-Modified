@@ -1,22 +1,23 @@
-use crate::DEFAULT_READ_SIZE;
+use crate::MAX_NESTING;
 use crate::battle::Ordered;
 use crate::budget::Budget;
-use crate::decode::SliceSource;
 use crate::delta::{AccountDelta, LongMap};
-use crate::element::{is_primitive, owned};
-use crate::json;
-use crate::meter::{Meter, Over};
+use crate::element::is_primitive;
+use crate::meter::{Meter, Over, arc_heap, inserted, pushed};
 use crate::period::{
     ChangeSource, Fields, Group, LoginBreakdown, LoginTopServant, OutsidePeriod, SourceDelta,
     bounded, long, period_json, string,
 };
 use crate::response::Text;
-use crate::state::{READ_LIMIT, STATE_CAP, temp_path};
-use crate::store::{ARR, LIT, OBJ, STR, Store, key_end};
-use crate::text;
-use crate::view::Selection;
+use crate::state::{
+    Fault, READ_LIMIT, READ_MEMORY, STATE_CAP, decode_need, digits, file_bytes, file_tape, scan,
+    temp_path, text_charge,
+};
+use crate::store::{ARR, LIT, OBJ, STR, index_need, key_end};
 use crate::write::{self, Count, Sink, Writer, items, occurrences, tag};
+use std::collections::HashMap;
 use std::io::{self, Read, Write};
+use std::mem::size_of;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -46,6 +47,94 @@ impl Pending {
             .any(|(_, rows)| rows.as_slice() == b"null")
     }
 
+    pub(crate) fn read_back(&self, limits: PeriodLimits) -> Option<PeriodBack> {
+        let mut count = Count(0);
+        PendingJson(self).write(&mut count);
+        let file = usize::try_from(count.0).ok()?;
+        let fixed = self.fixed_charge();
+        let plain = self
+            .baseline
+            .iter()
+            .map(|(name, rows)| name.len().saturating_add(rows.len()))
+            .fold(0usize, usize::saturating_add);
+        let rough = PeriodBack {
+            file,
+            tape: file.saturating_mul(3),
+            charge: fixed.saturating_add(plain.saturating_mul(3)),
+            need: decode_need(file.saturating_mul(3), file.saturating_mul(4), MAX_NESTING),
+        };
+        if rough.charge <= limits.cap && rough.need <= limits.memory {
+            return Some(rough);
+        }
+        let charge = self
+            .baseline
+            .iter()
+            .map(|(name, rows)| text_charge(name).saturating_add(text_charge(rows)))
+            .fold(fixed, usize::saturating_add);
+        let mut tape = 0usize;
+        let mut inner = 0usize;
+        let mut depth = PERIOD_DEPTH;
+        let mut exact = 0usize;
+        for (name, rows) in &self.baseline {
+            let rows_scan = scan(rows)?;
+            tape = tape
+                .saturating_add(5)
+                .saturating_add(name.len())
+                .saturating_add(rows_scan.tape);
+            inner = inner.max(rows_scan.index);
+            depth = depth.max(BASELINE_DEPTH.saturating_add(rows_scan.depth));
+            exact = exact.saturating_add(name.len()).saturating_add(rows.len());
+        }
+        let rest = file.saturating_sub(exact);
+        let tape = tape.saturating_add(rest.saturating_mul(3));
+        let index = rest
+            .saturating_mul(4)
+            .max(index_need(self.baseline.len()).saturating_add(inner));
+        Some(PeriodBack {
+            file,
+            tape,
+            charge,
+            need: decode_need(tape, index, depth),
+        })
+    }
+
+    pub(crate) fn fits_read(&self, limits: PeriodLimits) -> bool {
+        let Some(back) = self.read_back(limits) else {
+            return false;
+        };
+        back.file as u64 <= limits.read_limit
+            && back.charge <= limits.cap
+            && back.need <= limits.memory
+    }
+
+    fn fixed_charge(&self) -> usize {
+        let period = &self.period;
+        let mut charge = self
+            .id
+            .len()
+            .saturating_add(arc_heap::<OutsidePeriod>())
+            .saturating_add(period.account_id.len())
+            .saturating_add(pushed::<SourceDelta>(period.sources.len()))
+            .saturating_add(delta_charge(&period.total))
+            .saturating_add(map_charge(&period.fruit_used))
+            .saturating_add(pushed::<LoginBreakdown>(period.logins.len()));
+        for s in &period.sources {
+            charge = charge
+                .saturating_add(s.source.path.as_ref().map_or(0, String::len))
+                .saturating_add(delta_charge(&s.delta))
+                .saturating_add(map_charge(&s.fruit_used));
+        }
+        let tables = self.baseline.len();
+        charge = charge
+            .saturating_add(pushed::<(Text, Text)>(tables))
+            .saturating_add(inserted::<&[u8], usize>(tables));
+        charge.saturating_add(
+            arc_heap::<Vec<u8>>()
+                .saturating_mul(2)
+                .saturating_mul(tables),
+        )
+    }
+
     pub fn to_bytes(&self) -> Result<Vec<u8>, PeriodFailure> {
         if !self.writable() {
             return Err(PeriodFailure::Unwritable);
@@ -67,6 +156,36 @@ impl Pending {
             None => Ok(()),
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PeriodBack {
+    pub(crate) file: usize,
+    pub(crate) tape: usize,
+    pub(crate) charge: usize,
+    pub(crate) need: usize,
+}
+
+const PERIOD_DEPTH: usize = 6;
+const BASELINE_DEPTH: usize = 2;
+
+fn map_charge(map: &[(i64, i64)]) -> usize {
+    if map.is_empty() {
+        return 0;
+    }
+    let n = map.len();
+    map.iter()
+        .map(|&(key, _)| digits(key).saturating_add(2))
+        .fold(0usize, usize::saturating_add)
+        .saturating_add(inserted::<i64, usize>(n))
+        .saturating_add(pushed::<(i64, i64)>(n))
+        .saturating_add(n.saturating_mul(size_of::<(i64, i64)>()))
+}
+
+fn delta_charge(delta: &AccountDelta) -> usize {
+    map_charge(&delta.items)
+        .saturating_add(map_charge(&delta.svts))
+        .saturating_add(map_charge(&delta.command_codes))
 }
 
 struct IoSink<'w, W: Write> {
@@ -148,14 +267,19 @@ pub enum PeriodFailure {
     Unreadable,
     Unwritable,
     TooLarge,
-    OutOfMemory,
 }
 
 impl From<Over> for PeriodFailure {
-    fn from(over: Over) -> PeriodFailure {
-        match over {
-            Over::TooLarge => PeriodFailure::TooLarge,
-            Over::OutOfMemory => PeriodFailure::OutOfMemory,
+    fn from(_: Over) -> PeriodFailure {
+        PeriodFailure::TooLarge
+    }
+}
+
+impl From<Fault> for PeriodFailure {
+    fn from(fault: Fault) -> PeriodFailure {
+        match fault {
+            Fault::Unreadable => PeriodFailure::Unreadable,
+            Fault::Over => PeriodFailure::TooLarge,
         }
     }
 }
@@ -171,6 +295,7 @@ pub enum ReadPeriod {
 pub struct PeriodLimits {
     pub read_limit: u64,
     pub cap: usize,
+    pub memory: usize,
 }
 
 impl Default for PeriodLimits {
@@ -178,6 +303,7 @@ impl Default for PeriodLimits {
         PeriodLimits {
             read_limit: READ_LIMIT,
             cap: STATE_CAP,
+            memory: READ_MEMORY,
         }
     }
 }
@@ -193,32 +319,20 @@ pub fn read_period_file_with(path: &Path, limits: PeriodLimits) -> ReadPeriod {
     if !meta.is_file() {
         return ReadPeriod::Missing;
     }
-    read_sized(meta.len(), limits, |bytes| {
-        std::fs::File::open(path)?
-            .take(limits.read_limit.saturating_add(1))
-            .read_to_end(bytes)
-    })
+    let Ok(file) = std::fs::File::open(path) else {
+        return ReadPeriod::Failed(PeriodFailure::Unreadable);
+    };
+    let Ok(meta) = file.metadata() else {
+        return ReadPeriod::Failed(PeriodFailure::Unreadable);
+    };
+    read_period_from(file, meta.len(), limits)
 }
 
-fn read_sized(
-    len: u64,
-    limits: PeriodLimits,
-    read: impl FnOnce(&mut Vec<u8>) -> std::io::Result<usize>,
-) -> ReadPeriod {
-    if len > limits.read_limit {
-        return ReadPeriod::Failed(PeriodFailure::TooLarge);
-    }
-    let Ok(wanted) = usize::try_from(len) else {
-        return ReadPeriod::Failed(PeriodFailure::TooLarge);
-    };
-    let mut bytes = Vec::new();
-    if bytes.try_reserve_exact(wanted).is_err() {
-        return ReadPeriod::Failed(PeriodFailure::OutOfMemory);
-    }
-    if read(&mut bytes).is_err() {
-        return ReadPeriod::Failed(PeriodFailure::Unreadable);
-    }
-    match read_period_with(&bytes, limits) {
+fn read_period_from<R: Read>(source: R, len: u64, limits: PeriodLimits) -> ReadPeriod {
+    let read = file_bytes(source, len, limits.read_limit)
+        .map_err(PeriodFailure::from)
+        .and_then(|bytes| read_period_with(&bytes, limits));
+    match read {
         Ok(pending) => ReadPeriod::Loaded(pending),
         Err(failure) => ReadPeriod::Failed(failure),
     }
@@ -232,23 +346,8 @@ pub fn read_period_with(bytes: &[u8], limits: PeriodLimits) -> Result<Pending, P
     if bytes.len() as u64 > limits.read_limit {
         return Err(PeriodFailure::TooLarge);
     }
-    let budget = Budget::new(
-        usize::try_from(limits.read_limit)
-            .unwrap_or(usize::MAX)
-            .saturating_mul(4),
-    );
-    let source = Box::new(SliceSource::new(bytes));
-    let mut reader = text::Text::new(source, DEFAULT_READ_SIZE, true, &budget)
-        .map_err(|_| PeriodFailure::OutOfMemory)?;
-    let mut store = Store::new(&budget);
-    let read = json::read(&mut reader, &mut store, &Selection::whole());
-    reader.release(&budget);
-    match read {
-        Ok(()) => {}
-        Err(json::Fail::OutOfMemory) => return Err(PeriodFailure::OutOfMemory),
-        Err(_) => return Err(PeriodFailure::Unreadable),
-    }
-    decoded(&mut Meter::new(limits.cap), &store.tape, pending)
+    let tape = file_tape(bytes, &Budget::new(limits.memory))?;
+    decoded(&mut Meter::new(limits.cap), &tape, pending)
 }
 
 fn decoded<T>(
@@ -258,19 +357,19 @@ fn decoded<T>(
 ) -> Result<T, PeriodFailure> {
     match part(m, tape) {
         Ok(value) => Ok(value),
-        Err(Bad::Over(over)) => Err(over.into()),
+        Err(Bad::Over) => Err(PeriodFailure::TooLarge),
         Err(Bad::Shape) => Err(PeriodFailure::Unreadable),
     }
 }
 
 enum Bad {
     Shape,
-    Over(Over),
+    Over,
 }
 
 impl From<Over> for Bad {
-    fn from(over: Over) -> Bad {
-        Bad::Over(over)
+    fn from(_: Over) -> Bad {
+        Bad::Over
     }
 }
 
@@ -285,21 +384,18 @@ fn is_null(tape: &[u8], at: usize) -> bool {
     tag(tape, at) == LIT && scalar_text(tape, at) == b"null"
 }
 
-fn quoted_long(inner: &[u8]) -> Option<i64> {
-    let mut quoted = Vec::new();
-    quoted
-        .try_reserve_exact(inner.len().saturating_add(2))
-        .ok()?;
+fn quoted_long(m: &mut Meter, inner: &[u8]) -> Decoded<i64> {
+    let mut quoted = m.exact::<u8>(inner.len().saturating_add(2))?;
     quoted.push(b'"');
     quoted.extend_from_slice(inner);
     quoted.push(b'"');
-    crate::canon::element_long(&quoted)
+    crate::canon::element_long(&quoted).ok_or(Bad::Shape)
 }
 
-fn d_long(tape: &[u8], at: usize) -> Decoded<i64> {
+fn d_long(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<i64> {
     match tag(tape, at) {
         LIT => crate::canon::element_long(scalar_text(tape, at)).ok_or(Bad::Shape),
-        STR => quoted_long(scalar_text(tape, at)).ok_or(Bad::Shape),
+        STR => quoted_long(m, scalar_text(tape, at)),
         _ => Err(Bad::Shape),
     }
 }
@@ -309,8 +405,18 @@ fn d_string(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<String> {
         return Err(Bad::Shape);
     }
     let raw = scalar_text(tape, at);
-    m.exact::<u8>(raw.len().saturating_add(8))?;
-    Ok(String::from_utf8_lossy(&owned(raw)).into_owned())
+    let size = raw
+        .utf8_chunks()
+        .map(|c| c.valid().len() + if c.invalid().is_empty() { 0 } else { 3 })
+        .fold(0usize, usize::saturating_add);
+    let mut out = m.exact::<u8>(size)?;
+    for chunk in raw.utf8_chunks() {
+        out.extend_from_slice(chunk.valid().as_bytes());
+        if !chunk.invalid().is_empty() {
+            out.extend_from_slice("\u{FFFD}".as_bytes());
+        }
+    }
+    String::from_utf8(out).map_err(|_| Bad::Shape)
 }
 
 fn d_bool(tape: &[u8], at: usize) -> Decoded<bool> {
@@ -344,8 +450,8 @@ fn d_array(tape: &[u8], at: usize) -> Decoded<usize> {
 fn d_long_map(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<LongMap> {
     let mut map: Ordered<i64, i64> = Ordered::new();
     for e in occurrences(tape, d_object(tape, at)?) {
-        let key = quoted_long(e.key).ok_or(Bad::Shape)?;
-        let value = d_long(tape, e.value)?;
+        let key = quoted_long(m, e.key)?;
+        let value = d_long(m, tape, e.value)?;
         *map.entry(m, key, value)? = value;
     }
     let mut out = m.exact(map.list.len())?;
@@ -359,14 +465,14 @@ fn d_delta(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<AccountDelta> {
         let v = e.value;
         match e.key {
             b"items" => delta.items = d_long_map(m, tape, v)?,
-            b"qp" => delta.qp = d_long(tape, v)?,
-            b"mana" => delta.mana = d_long(tape, v)?,
-            b"rarePri" => delta.rare_pri = d_long(tape, v)?,
-            b"freeStone" => delta.free_stone = d_long(tape, v)?,
-            b"chargeStone" => delta.charge_stone = d_long(tape, v)?,
+            b"qp" => delta.qp = d_long(m, tape, v)?,
+            b"mana" => delta.mana = d_long(m, tape, v)?,
+            b"rarePri" => delta.rare_pri = d_long(m, tape, v)?,
+            b"freeStone" => delta.free_stone = d_long(m, tape, v)?,
+            b"chargeStone" => delta.charge_stone = d_long(m, tape, v)?,
             b"svts" => delta.svts = d_long_map(m, tape, v)?,
             b"commandCodes" => delta.command_codes = d_long_map(m, tape, v)?,
-            b"friendPoint" => delta.friend_point = d_long(tape, v)?,
+            b"friendPoint" => delta.friend_point = d_long(m, tape, v)?,
             _ => return Err(Bad::Shape),
         }
     }
@@ -383,7 +489,7 @@ fn d_source(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<ChangeSource> {
                 if tag(tape, v) != STR {
                     return Err(Bad::Shape);
                 }
-                group = Some(Group::from_name(&owned(scalar_text(tape, v))));
+                group = Some(Group::from_name(scalar_text(tape, v)));
             }
             b"path" => {
                 source.path = if is_null(tape, v) {
@@ -420,7 +526,7 @@ fn d_source_delta(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<SourceDelta>
     })
 }
 
-fn d_top(tape: &[u8], at: usize) -> Decoded<Option<LoginTopServant>> {
+fn d_top(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<Option<LoginTopServant>> {
     if is_null(tape, at) {
         return Ok(None);
     }
@@ -428,8 +534,8 @@ fn d_top(tape: &[u8], at: usize) -> Decoded<Option<LoginTopServant>> {
     let mut friend_point = None;
     for e in occurrences(tape, d_object(tape, at)?) {
         match e.key {
-            b"svtId" => svt_id = Some(d_long(tape, e.value)?),
-            b"friendPoint" => friend_point = Some(d_long(tape, e.value)?),
+            b"svtId" => svt_id = Some(d_long(m, tape, e.value)?),
+            b"friendPoint" => friend_point = Some(d_long(m, tape, e.value)?),
             _ => return Err(Bad::Shape),
         }
     }
@@ -439,18 +545,18 @@ fn d_top(tape: &[u8], at: usize) -> Decoded<Option<LoginTopServant>> {
     }))
 }
 
-fn d_login(tape: &[u8], at: usize) -> Decoded<LoginBreakdown> {
+fn d_login(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<LoginBreakdown> {
     let mut login = LoginBreakdown::default();
     for e in occurrences(tape, d_object(tape, at)?) {
         let v = e.value;
         match e.key {
-            b"at" => login.at = d_long(tape, v)?,
-            b"friend" => login.friend = d_long(tape, v)?,
-            b"follow" => login.follow = d_long(tape, v)?,
-            b"recommend" => login.recommend = d_long(tape, v)?,
-            b"normal" => login.normal = d_top(tape, v)?,
-            b"event" => login.event = d_top(tape, v)?,
-            b"grand" => login.grand = d_top(tape, v)?,
+            b"at" => login.at = d_long(m, tape, v)?,
+            b"friend" => login.friend = d_long(m, tape, v)?,
+            b"follow" => login.follow = d_long(m, tape, v)?,
+            b"recommend" => login.recommend = d_long(m, tape, v)?,
+            b"normal" => login.normal = d_top(m, tape, v)?,
+            b"event" => login.event = d_top(m, tape, v)?,
+            b"grand" => login.grand = d_top(m, tape, v)?,
             _ => return Err(Bad::Shape),
         }
     }
@@ -466,8 +572,8 @@ fn d_period(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<OutsidePeriod> {
         let v = e.value;
         match e.key {
             b"accountId" => account_id = Some(d_string(m, tape, v)?),
-            b"startedAt" => started_at = Some(d_long(tape, v)?),
-            b"endedAt" => ended_at = Some(d_long(tape, v)?),
+            b"startedAt" => started_at = Some(d_long(m, tape, v)?),
+            b"endedAt" => ended_at = Some(d_long(m, tape, v)?),
             b"sources" => {
                 let mut list = Vec::new();
                 for item in items(tape, d_array(tape, v)?) {
@@ -481,7 +587,7 @@ fn d_period(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<OutsidePeriod> {
             b"logins" => {
                 let mut list = Vec::new();
                 for item in items(tape, d_array(tape, v)?) {
-                    let login = d_login(tape, item)?;
+                    let login = d_login(m, tape, item)?;
                     m.push(&mut list, login)?;
                 }
                 period.logins = list;
@@ -508,6 +614,7 @@ impl Writer for ValueAt<'_> {
 
 fn d_baseline(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<Vec<(Text, Text)>> {
     let mut list: Vec<(Text, Text)> = Vec::new();
+    let mut index: HashMap<&[u8], usize> = HashMap::new();
     for e in occurrences(tape, d_object(tape, at)?) {
         let mut count = Count(0);
         let writer = ValueAt { tape, at: e.value };
@@ -516,20 +623,18 @@ fn d_baseline(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<Vec<(Text, Text)
         let mut rows = m.exact::<u8>(size)?;
         writer.write(&mut rows);
         let rows = m.arc(rows)?;
+        if let Some(slot) = index.get(e.key).and_then(|&i| list.get_mut(i)) {
+            slot.1 = rows;
+            continue;
+        }
         let mut count = Count(0);
         write::text(e.key, &mut count);
         let mut key = m.exact::<u8>(usize::try_from(count.0).map_err(|_| Over::TooLarge)?)?;
         write::text(e.key, &mut key);
-        match list
-            .iter_mut()
-            .find(|(n, _)| n.as_slice() == key.as_slice())
-        {
-            Some(slot) => slot.1 = rows,
-            None => {
-                let name = m.arc(key)?;
-                m.push(&mut list, (name, rows))?;
-            }
-        }
+        let name = m.arc(key)?;
+        m.map_room(&mut index)?;
+        index.insert(e.key, list.len());
+        m.push(&mut list, (name, rows))?;
     }
     Ok(list)
 }
@@ -545,7 +650,7 @@ fn pending(m: &mut Meter, tape: &[u8]) -> Decoded<Pending> {
             b"id" => id = Some(d_string(m, tape, v)?),
             b"period" => period = Some(d_period(m, tape, v)?),
             b"resourceBaseline" => baseline = d_baseline(m, tape, v)?,
-            b"baselineTime" => baseline_time = d_long(tape, v)?,
+            b"baselineTime" => baseline_time = d_long(m, tape, v)?,
             _ => return Err(Bad::Shape),
         }
     }
@@ -561,19 +666,12 @@ fn read_part<T>(
     bytes: &[u8],
     part: fn(&mut Meter, &[u8], usize) -> Decoded<T>,
 ) -> Result<T, PeriodFailure> {
-    let budget = Budget::new(usize::try_from(READ_LIMIT).unwrap_or(usize::MAX));
-    let source = Box::new(SliceSource::new(bytes));
-    let mut reader = text::Text::new(source, DEFAULT_READ_SIZE, true, &budget)
-        .map_err(|_| PeriodFailure::OutOfMemory)?;
-    let mut store = Store::new(&budget);
-    let read = json::read(&mut reader, &mut store, &Selection::whole());
-    reader.release(&budget);
-    match read {
-        Ok(()) => {}
-        Err(json::Fail::OutOfMemory) => return Err(PeriodFailure::OutOfMemory),
-        Err(_) => return Err(PeriodFailure::Unreadable),
+    let limits = PeriodLimits::default();
+    if bytes.len() as u64 > limits.read_limit {
+        return Err(PeriodFailure::TooLarge);
     }
-    decoded(&mut Meter::new(STATE_CAP), &store.tape, |m, tape| {
+    let tape = file_tape(bytes, &Budget::new(limits.memory))?;
+    decoded(&mut Meter::new(limits.cap), &tape, |m, tape| {
         part(m, tape, 0)
     })
 }
@@ -591,7 +689,7 @@ pub fn read_change_source(bytes: &[u8]) -> Result<ChangeSource, PeriodFailure> {
 }
 
 pub fn read_login_breakdown(bytes: &[u8]) -> Result<LoginBreakdown, PeriodFailure> {
-    read_part(bytes, |_, tape, at| d_login(tape, at))
+    read_part(bytes, d_login)
 }
 
 #[cfg(test)]
@@ -611,31 +709,76 @@ mod tests {
 
     const SMALL: &str = r#"{"id":"p","period":{"accountId":"7001","startedAt":1},"resourceBaseline":{"userItem":[{"itemId":100,"num":3}]}}"#;
 
-    #[test]
-    fn a_period_file_over_the_read_limit_is_refused_before_it_is_opened() {
-        let limits = PeriodLimits {
-            read_limit: 63,
-            cap: STATE_CAP,
-        };
-        let refused = read_sized(64, limits, |_| panic!("the file was opened"));
-        assert_eq!(refused, ReadPeriod::Failed(PeriodFailure::TooLarge));
-        let mut opened = false;
-        let read = read_sized(SMALL.len() as u64, PeriodLimits::default(), |bytes| {
-            opened = true;
-            bytes.extend_from_slice(SMALL.as_bytes());
-            Ok(SMALL.len())
-        });
-        assert!(opened && matches!(read, ReadPeriod::Loaded(_)));
+    struct Untouched;
+
+    impl Read for Untouched {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            panic!("the file was read")
+        }
+    }
+
+    struct Failing(io::ErrorKind);
+
+    impl Read for Failing {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::from(self.0))
+        }
+    }
+
+    fn limits(read_limit: u64, cap: usize, memory: usize) -> PeriodLimits {
+        PeriodLimits {
+            read_limit,
+            cap,
+            memory,
+        }
     }
 
     #[test]
-    fn a_period_file_whose_buffer_cannot_be_reserved_is_out_of_memory() {
-        let limits = PeriodLimits {
-            read_limit: u64::MAX,
-            cap: STATE_CAP,
-        };
-        let failed = read_sized(u64::MAX >> 2, limits, |_| panic!("the file was opened"));
-        assert_eq!(failed, ReadPeriod::Failed(PeriodFailure::OutOfMemory));
+    fn a_period_file_over_the_read_limit_is_refused_before_it_is_read() {
+        let refused = read_period_from(Untouched, 64, limits(63, STATE_CAP, READ_MEMORY));
+        assert_eq!(refused, ReadPeriod::Failed(PeriodFailure::TooLarge));
+        let read = read_period_from(
+            SMALL.as_bytes(),
+            SMALL.len() as u64,
+            PeriodLimits::default(),
+        );
+        assert!(matches!(read, ReadPeriod::Loaded(_)));
+    }
+
+    #[test]
+    fn a_failed_allocation_in_a_period_read_is_too_large_and_not_unreadable() {
+        let unreserved = read_period_from(
+            Untouched,
+            u64::MAX >> 2,
+            limits(u64::MAX, STATE_CAP, READ_MEMORY),
+        );
+        assert_eq!(unreserved, ReadPeriod::Failed(PeriodFailure::TooLarge));
+        let out_of_memory = read_period_from(
+            Failing(io::ErrorKind::OutOfMemory),
+            8,
+            PeriodLimits::default(),
+        );
+        assert_eq!(out_of_memory, ReadPeriod::Failed(PeriodFailure::TooLarge));
+        let broken = read_period_from(
+            Failing(io::ErrorKind::InvalidData),
+            8,
+            PeriodLimits::default(),
+        );
+        assert_eq!(broken, ReadPeriod::Failed(PeriodFailure::Unreadable));
+        let failed = decoded(&mut Meter::new(usize::MAX), &[], |m, _| {
+            m.exact::<u64>(usize::MAX / 8)?;
+            Ok(())
+        });
+        assert_eq!(failed, Err(PeriodFailure::TooLarge));
+        assert_eq!(
+            PeriodFailure::from(Over::OutOfMemory),
+            PeriodFailure::TooLarge
+        );
+        assert_eq!(PeriodFailure::from(Fault::Over), PeriodFailure::TooLarge);
+        assert_eq!(
+            PeriodFailure::from(Fault::Unreadable),
+            PeriodFailure::Unreadable
+        );
     }
 
     #[test]
@@ -643,16 +786,13 @@ mod tests {
         let dir = temp("limit");
         let path = dir.join(PERIOD_FILE);
         std::fs::write(&path, "x".repeat(64)).unwrap();
-        let limits = PeriodLimits {
-            read_limit: 63,
-            cap: STATE_CAP,
-        };
+        let small = limits(63, STATE_CAP, READ_MEMORY);
         assert_eq!(
-            read_period_file_with(&path, limits),
+            read_period_file_with(&path, small),
             ReadPeriod::Failed(PeriodFailure::TooLarge)
         );
         assert_eq!(
-            read_period_with(&[b' '; 64], limits),
+            read_period_with(&[b' '; 64], small),
             Err(PeriodFailure::TooLarge)
         );
         std::fs::remove_dir_all(dir).unwrap();
@@ -660,25 +800,270 @@ mod tests {
 
     #[test]
     fn a_baseline_over_the_account_cap_is_refused() {
-        let limits = PeriodLimits {
-            read_limit: READ_LIMIT,
-            cap: 40,
-        };
         assert_eq!(
-            read_period_with(SMALL.as_bytes(), limits),
+            read_period_with(SMALL.as_bytes(), limits(READ_LIMIT, 40, READ_MEMORY)),
             Err(PeriodFailure::TooLarge)
         );
         assert!(read_period(SMALL.as_bytes()).is_ok());
     }
 
     #[test]
-    fn a_failed_allocation_while_decoding_a_period_is_out_of_memory() {
-        let failed = decoded(&mut Meter::new(usize::MAX), &[], |m, _| {
-            m.exact::<u64>(usize::MAX / 8)?;
-            Ok(())
-        });
-        assert_eq!(failed, Err(PeriodFailure::OutOfMemory));
-        assert_eq!(PeriodFailure::from(Over::TooLarge), PeriodFailure::TooLarge);
+    fn a_period_decode_over_its_memory_is_too_large() {
+        let budget = Budget::new(usize::MAX);
+        file_tape(SMALL.as_bytes(), &budget).unwrap();
+        let small = limits(READ_LIMIT, STATE_CAP, budget.peak() - 1);
+        assert_eq!(
+            read_period_with(SMALL.as_bytes(), small),
+            Err(PeriodFailure::TooLarge)
+        );
+        let enough = limits(READ_LIMIT, STATE_CAP, budget.peak());
+        assert!(read_period_with(SMALL.as_bytes(), enough).is_ok());
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    enum Shape {
+        Baseline,
+        Sources,
+        Tables,
+        Wide,
+        Deep,
+        Strings,
+        Invalid,
+    }
+
+    const SHAPES: [Shape; 7] = [
+        Shape::Baseline,
+        Shape::Sources,
+        Shape::Tables,
+        Shape::Wide,
+        Shape::Deep,
+        Shape::Strings,
+        Shape::Invalid,
+    ];
+
+    fn text(bytes: String) -> Text {
+        Arc::new(bytes.into_bytes())
+    }
+
+    fn item_rows(n: usize) -> Text {
+        let rows: Vec<String> = (0..n)
+            .map(|i| format!(r#"{{"itemId":{i},"num":{}}}"#, i * 7))
+            .collect();
+        text(format!("[{}]", rows.join(",")))
+    }
+
+    fn wide_row(n: usize) -> Text {
+        let keys: Vec<String> = (0..n).map(|i| format!(r#""k{i}":{i}"#)).collect();
+        text(format!("[{{{}}}]", keys.join(",")))
+    }
+
+    fn deep_rows(n: usize) -> Text {
+        let one = format!("{}0{}", "[".repeat(30), "]".repeat(30));
+        text(format!("[{}]", vec![one; n].join(",")))
+    }
+
+    fn map(n: usize, base: i64) -> LongMap {
+        (0..n as i64)
+            .map(|i| (base - i * 1009, i * 3 - 7))
+            .collect()
+    }
+
+    fn source(i: usize, path: String) -> SourceDelta {
+        SourceDelta {
+            source: ChangeSource {
+                group: if i.is_multiple_of(2) {
+                    Group::Shop
+                } else {
+                    Group::Other
+                },
+                path: Some(path),
+                script: i.is_multiple_of(3),
+            },
+            delta: AccountDelta {
+                items: map(3, i as i64 * 100_000),
+                qp: i as i64,
+                svts: map(1, -(i as i64)),
+                command_codes: map(i % 2, 5),
+                ..AccountDelta::default()
+            },
+            fruit_used: map(i % 3, 2),
+        }
+    }
+
+    fn login(i: usize) -> LoginBreakdown {
+        let top = LoginTopServant {
+            svt_id: i as i64,
+            friend_point: 200,
+        };
+        LoginBreakdown {
+            at: 1_700_000_000_000 + i as i64,
+            friend: 50,
+            follow: 25,
+            recommend: 0,
+            normal: Some(top),
+            event: i.is_multiple_of(2).then_some(top),
+            grand: None,
+        }
+    }
+
+    fn pending_of(shape: Shape, n: usize) -> Pending {
+        let mut period = OutsidePeriod::new("7001", 1_700_000_000);
+        let mut id = "period-1".to_owned();
+        let mut baseline = vec![(
+            Arc::new(b"userGame".to_vec()),
+            text(r#"[{"userId":7001,"name":"x"}]"#.to_owned()),
+        )];
+        match shape {
+            Shape::Baseline => {
+                baseline.push((Arc::new(b"userItem".to_vec()), item_rows(n)));
+                baseline.push((Arc::new(b"userSvt".to_vec()), item_rows(n / 2)));
+            }
+            Shape::Sources => {
+                period.ended_at = 1_700_000_100;
+                period.sources = (0..n).map(|i| source(i, format!("item/use{i}"))).collect();
+                period.total = AccountDelta {
+                    items: map(n, 77),
+                    friend_point: 9,
+                    ..AccountDelta::default()
+                };
+                period.fruit_used = map(n % 5, -3);
+                period.logins = (0..n / 2).map(login).collect();
+            }
+            Shape::Tables => {
+                for i in 0..n {
+                    baseline.push((
+                        Arc::new(format!("t{i}").into_bytes()),
+                        text("[]".to_owned()),
+                    ));
+                }
+            }
+            Shape::Wide => baseline.push((Arc::new(b"userItem".to_vec()), wide_row(n))),
+            Shape::Deep => baseline.push((Arc::new(b"userItem".to_vec()), deep_rows(n))),
+            Shape::Invalid => {
+                let mut rows = b"[".to_vec();
+                for i in 0..n {
+                    if i > 0 {
+                        rows.push(b',');
+                    }
+                    rows.extend_from_slice(b"{\"name\":\"a\xff\xfe\xc3\"}");
+                }
+                rows.push(b']');
+                baseline.push((Arc::new(b"userItem".to_vec()), Arc::new(rows)));
+            }
+            Shape::Strings => {
+                id = format!("period-\"\\\u{1}-{}", "기간".repeat(n % 7));
+                period.account_id = "7001".to_owned();
+                period.sources = (0..n)
+                    .map(|i| source(i, format!("경로/\"{i}\"/\u{7f}\u{2028}")))
+                    .collect();
+            }
+        }
+        Pending {
+            id,
+            period: Arc::new(period),
+            baseline,
+            baseline_time: 1_700_000_050,
+        }
+    }
+
+    fn real_read(bytes: &[u8]) -> (usize, usize, usize) {
+        let budget = Budget::new(usize::MAX);
+        let tape = file_tape(bytes, &budget).unwrap();
+        let mut meter = Meter::new(usize::MAX);
+        assert!(pending(&mut meter, &tape).is_ok());
+        (tape.len(), budget.peak(), meter.used())
+    }
+
+    #[test]
+    fn the_read_of_a_written_period_charges_what_it_counted() {
+        for shape in SHAPES {
+            for n in [0, 1, 2, 15, 16, 17, 100, 1_000, 20_000] {
+                let pending = pending_of(shape, n);
+                let bytes = pending.to_bytes().unwrap();
+                let (tape, peak, used) = real_read(&bytes);
+                let exact = pending.read_back(limits(0, 0, 0)).unwrap();
+                let rough = pending
+                    .read_back(limits(u64::MAX, usize::MAX, usize::MAX))
+                    .unwrap();
+                let at = format!(
+                    "{shape:?} {n}: {exact:?} {rough:?} tape {tape} peak {peak} used {used}"
+                );
+                assert_eq!(exact.file, bytes.len(), "{at}");
+                if matches!(shape, Shape::Invalid) {
+                    assert!(exact.charge >= used, "{at}");
+                } else {
+                    assert_eq!(exact.charge, used, "{at}");
+                }
+                assert!(exact.tape >= tape, "{at}");
+                assert!(exact.need >= peak, "{at}");
+                assert_eq!(rough.file, exact.file, "{at}");
+                assert!(rough.charge >= exact.charge, "{at}");
+                assert!(rough.tape >= tape && rough.need >= peak, "{at}");
+            }
+        }
+    }
+
+    fn largest_fitting(shape: Shape, limits: PeriodLimits) -> usize {
+        let (mut low, mut high) = (0usize, 1usize << 15);
+        assert!(
+            pending_of(shape, low).fits_read(limits),
+            "{shape:?} {limits:?}"
+        );
+        assert!(
+            !pending_of(shape, high).fits_read(limits),
+            "{shape:?} {limits:?}"
+        );
+        while high - low > 1 {
+            let middle = low + (high - low) / 2;
+            if pending_of(shape, middle).fits_read(limits) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        low
+    }
+
+    #[test]
+    fn every_period_that_fits_its_read_reads_back_and_a_larger_one_does_not_fit() {
+        let combos = [
+            limits(40_000, STATE_CAP, READ_MEMORY),
+            limits(READ_LIMIT, 60_000, READ_MEMORY),
+            limits(READ_LIMIT, STATE_CAP, 400_000),
+        ];
+        for shape in SHAPES {
+            for limits in combos {
+                let n = largest_fitting(shape, limits);
+                assert!(n > 0, "{shape:?} {limits:?}");
+                assert!(!pending_of(shape, n + 1).fits_read(limits), "{shape:?} {n}");
+                let bytes = pending_of(shape, n).to_bytes().unwrap();
+                let back = read_period_with(&bytes, limits)
+                    .unwrap_or_else(|f| panic!("{shape:?} {limits:?} {n}: {f:?}"));
+                if !matches!(shape, Shape::Invalid) {
+                    assert_eq!(back.to_bytes().unwrap(), bytes, "{shape:?} {n}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_duplicated_baseline_table_keeps_its_first_place_and_its_last_rows() {
+        let pending = read_period(
+            br#"{"id":"p","period":{"accountId":"7001","startedAt":1},"resourceBaseline":{"userItem":[1],"userSvt":[],"userItem":[2]}}"#,
+        )
+        .unwrap();
+        let tables: Vec<(&[u8], &[u8])> = pending
+            .baseline
+            .iter()
+            .map(|(n, t)| (n.as_slice(), t.as_slice()))
+            .collect();
+        assert_eq!(
+            tables,
+            [
+                (b"userItem".as_slice(), b"[2]".as_slice()),
+                (b"userSvt", b"[]")
+            ]
+        );
     }
 
     #[test]

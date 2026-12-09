@@ -1027,7 +1027,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 - 경계 D: Rust는 열린 기간만 듭니다. 닫힌 기간은 Rust가 항목으로 넘기고, Kotlin이 지금처럼 `outside-log.json`에 씁니다(`OutsideLogRepository.add`). 계정 색인, 저장, 서버, 표시 이름은 Kotlin `CaptureAccounts`에 남습니다. Rust는 그것들을 부르지 못하므로 입력(계정 → 서버 맵, 기간 id, 시각)을 인자로 받고, 할 일을 Kotlin 순서대로 효과 목록으로 돌려줍니다.
 - 시간과 기간 id는 부르는 쪽이 줍니다(특이 동작 18). Rust는 시계를 읽지 않고 id를 만들지 않습니다.
 - JNI와 Kotlin 어댑터(C2-5)는 시작하지 않았습니다. 운영 Kotlin은 바꾸지 않았습니다. Kotlin 쪽 변경은 테스트 전용입니다(게임 밖 corpus 생성기 `CaptureC2OutsideCorpusTest`, 하니스의 게임 밖 기록 고리, 단계 내보내기 형식 4, PC 속도 테스트 `CaptureC2OutsideSpeedTest`, `app/build.gradle.kts`의 corpus 입력 `fga.captureC2Outside`).
-- `state.rs`, `roster.rs`의 읽기 길과 `meter.rs`는 바꾸지 않았습니다(같은 때 도는 다른 PR의 몫).
+- 같은 때 돈 읽기 계량 PR #971(`origin/rust` `e76fb9d78`)을 병합해 그 규칙을 이 단계에도 적용했습니다(10절). `state.rs`는 `scan`, `text_charge`, `digits`를 크레이트 안에서 쓰도록 연 것만 바뀌었고, `roster.rs`, `meter.rs`는 바꾸지 않았습니다. `period.rs`의 로그인 응답 정규 검사는 #971이 `canon::canonical`에 더한 예산 인자로 `MAX_OUTPUT`을 넘깁니다.
 - 로컬 녹화(`build/captures/`)와 녹화 열(`build/c2-steps/`)은 커밋하지 않았습니다. 이 절에는 개수만 적습니다.
 
 ## 1. 모듈 배치
@@ -1046,9 +1046,9 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 
 | Rust | 돌려주는 것 | 대신하는 Kotlin |
 |---|---|---|
-| `OutsideSession::new()` | 빈 세션(호출마다의 계량 한도 `STATE_CAP`) | `CaptureOutsideSession(stored, OutsideLogRepository::add, …)`(`CaptureTracker.kt:128-129`) |
+| `OutsideSession::new()` | 빈 세션. 한도는 `PeriodLimits::default()`: 호출마다의 계량과 기간 값 `STATE_CAP`, 기간 파일 `READ_LIMIT`, 해석 `READ_MEMORY`(`with_cap`, `with_limits`는 테스트용) | `CaptureOutsideSession(stored, OutsideLogRepository::add, …)`(`CaptureTracker.kt:128-129`) |
 | `.load(accounts_dir, ids)` | `LoadOutcome { outcome, restores, warnings }` | `outside.load(dir)`(`CaptureTracker.kt:165`). `ids`는 `CaptureAccounts.ids`를 그 순서 그대로 |
-| `Restore::applies(summary_last_update_time)`, `restore_resource_baseline(state, summary_last_update_time, tables, time)` | `bool`, `Result<Option<AccountState>, OutsideFailure>` | `CaptureAccounts.restoreResourceBaseline`(`CaptureAccounts.kt:400-411`). `None`이면 되돌리지 않음 |
+| `Restore::applies(summary_last_update_time)`, `restore_resource_baseline(state, summary_last_update_time, tables, time)` | `bool`, `Result<Option<AccountState>, OutsideFailure>` | `CaptureAccounts.restoreResourceBaseline`(`CaptureAccounts.kt:400-411`). `None`이면 되돌리지 않음. `Err(TooLarge)`이면 되돌린 상태가 다시 읽히지 않으므로 상태를 그대로 둠(10절) |
 | `.set_running(value, now)` | `Outcome` | `setRunning`(`CaptureTracker.kt:217`) |
 | `.collect(&Collect { path, server, account, previous, next, new_login, servers, now, period_id })` | `Outcome` | `outside.collect(target, response)`(`CaptureTracker.kt:264`). `path`, `server`는 `CaptureNames.path(target)`, `CaptureNames.server(target)`, `account`, `previous`, `next`는 `CaptureAccounts.Response`, `new_login`은 C2-1 병합의 `Merged::new_login` |
 | `.script_start(battle, server, servers, now)` | `Outcome` | `scriptStart`(`CaptureTracker.kt:274`, `:278`) |
@@ -1079,7 +1079,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 - 효과 `k`를 실행하다 실패하면(Kotlin에서 예외가 나는 자리) 부르는 쪽은 `stopped_at(&outcome, k)`를 부르고 나머지를 건너뜁니다. 세션의 열린 기간이 Kotlin이 멈춘 때의 것으로 돌아갑니다(넘기기가 실패하면 기간은 열린 채 남고, 다음 닫기에서 같은 id로 다시 넘김).
 - `failure`: Rust가 계산 중에 멈춘 경우입니다. 그 앞의 효과는 목록에 있고 실행해야 합니다(Kotlin도 그만큼은 한 뒤 던짐).
   - `UnsafeId`: 계정 id가 `[a-zA-Z0-9_-]+`가 아님(Kotlin `require`, `CaptureOutsideSession.kt:191`, `IllegalArgumentException`).
-  - `TooLarge`, `OutOfMemory`: 계량 한도를 넘음, 할당 실패(6절).
+  - `TooLarge`, `OutOfMemory`: 계량 한도를 넘음, 할당 실패(6절). `TooLarge`는 기록이나 체크포인트가 만든 기간 파일이 다시 읽히지 않을 때도 나옵니다(10절). 그때 기간은 바뀌지 않고 효과도 없습니다.
 - `period_id_used`: 이 호출이 새 기간을 열어 `period_id`를 썼는지. Kotlin은 `periodId()`를 기간을 열 때만 부릅니다(`:140`).
 - `LoadOutcome.warnings`: `(계정, LoadWarning::Read(PeriodFailure) | AccountDiffers)`. Kotlin `load`의 `runCatching { … }.onFailure { warn() }`(`:83-88`) 하나마다 하나입니다. 되돌린 상태의 요약 갱신(`touch`)이 실패하는 것도 Kotlin에서는 같은 경고 하나입니다(C2-5가 셈).
 
@@ -1136,15 +1136,17 @@ C2.9(실패)와의 연결
 
 `outside-period.json` 읽기(C-8)
 
-- 파일 길이를 메타데이터로 먼저 보고, `READ_LIMIT`(= 2 × `STATE_CAP`, 128 MiB)를 넘으면 열지 않고 `TooLarge`입니다. 폴더이거나 없으면 `Missing`.
-- 길이만큼 `try_reserve_exact`(실패하면 `OutOfMemory`)로 잡고, 읽기도 `READ_LIMIT + 1` 바이트까지만 합니다. 테이프 해석은 `READ_LIMIT × 4` 예산 안에서 합니다.
-- 값으로 푸는 할당은 모두 `Meter`(`STATE_CAP`, 64 MiB)를 거칩니다. 기준선 표는 정규 텍스트로 다시 써서 담고, 그 바이트도 셉니다. 넘으면 `TooLarge`, 할당이 실패하면 `OutOfMemory`.
-- 엄격함: 모르는 키는 실패, 빠진 필수 필드는 실패, 같은 키는 뒤의 값(맵은 첫 위치에 마지막 값), 따옴표 숫자와 대소문자 섞인 불리언은 Kotlin `Json`처럼 받습니다. 실패는 `ReadPeriod::Failed(Unreadable | TooLarge | OutOfMemory)`이고 `load`는 그 계정을 건너뛰며 경고 하나를 셉니다.
+- #971의 도우미를 씁니다(10절). 폴더이거나 없으면 `Missing`. 연 파일의 길이가 `READ_LIMIT`(= 2 × `STATE_CAP`, 128 MiB)를 넘으면 한 바이트도 읽지 않고 `TooLarge`입니다(`file_bytes`).
+- 길이만큼 `try_reserve_exact`로 잡고 `READ_LIMIT + 1` 바이트까지만 읽습니다. 예약 실패와 `read_to_end`의 `OutOfMemory`는 `TooLarge`, 다른 읽기 오류는 `Unreadable`입니다.
+- 테이프 해석은 `file_tape`로 `READ_MEMORY`(128 MiB) 예산 안에서 합니다. 넘거나 할당이 실패하면 `TooLarge`.
+- 값으로 푸는 할당은 모두 `Meter`(상한 `STATE_CAP`, 64 MiB)를 거칩니다. 문자열(기간 id, 계정 id, 출처 경로), 따옴표 숫자의 임시 사본(맵 키 포함), 기준선 표 텍스트(정규 텍스트로 다시 씀)와 이름, 그 `Arc`, 표 목록과 이름 색인(해시 표), 출처와 로그인 목록, 맵을 셉니다. 넘거나 할당이 실패하면 `TooLarge`.
+- 엄격함: 모르는 키는 실패, 빠진 필수 필드는 실패, 같은 키는 뒤의 값(맵은 첫 위치에 마지막 값), 따옴표 숫자와 대소문자 섞인 불리언은 Kotlin `Json`처럼 받습니다. 실패는 `ReadPeriod::Failed(Unreadable | TooLarge)`이고 `load`는 그 계정을 건너뛰며 경고 하나를 셉니다.
 
 호출마다 계량하는 것(한도 = 세션의 상한, 기본 `STATE_CAP`, 호출마다 새 계량기)
 
 - `AccountDelta::between`(아이템, 카드 수 맵), `plus`, `OutsidePeriod::add`, `with_login`, `merge_duplicate_sources`, 기간 복사(`try_clone`, 출처 경로와 계정 id 문자열 포함), `load`의 같은 출처 합치기.
 - 넘거나 실패하면 `Outcome.failure = TooLarge | OutOfMemory`이고, 그 호출의 기간은 바뀌지 않습니다(단위 테스트 `an_account_delta_over_the_cap_is_an_outside_failure_that_changes_nothing`).
+- `load`의 같은 출처 합치기는 출처를 해시 표로 묶고, 그 표도 셉니다.
 
 할당은 실패할 수 있지만 세지 않는 것
 
@@ -1168,7 +1170,8 @@ C2.9(실패)와의 연결
 
 ## 7. 알고 있는 차이
 
-- 상한(기간 파일 읽기 128 MiB, 호출마다의 계량 64 MiB, `to_bytes` 64 MiB)은 설계가 받아들인 차이입니다(Kotlin에는 없음). 실제 기간 파일은 상태 크기(최대 약 5 MB) 정도라 닿지 않습니다.
+- 상한(기간 파일 읽기 128 MiB, 해석 128 MiB, 값 64 MiB, 호출마다의 계량 64 MiB, `to_bytes` 64 MiB)은 설계가 받아들인 차이입니다(Kotlin에는 없음). 실제 기간 파일은 상태 크기(최대 약 5 MB) 정도라 닿지 않습니다.
+- 다시 읽히지 않을 기간과 되돌리기를 `TooLarge`로 버리는 것(10절)도 Kotlin과 다릅니다. Kotlin은 그런 기간 파일을 쓰고, 다음 시작에서 읽지 못하거나 메모리를 다 씁니다.
 - 시각: Kotlin은 한 `collect` 안에서 `now()`를 여러 번 읽습니다(`CaptureOutsideSession.kt:121`, `:127`, `:139`, `:181`). Rust는 호출마다 시각 하나를 받습니다. 그 사이에 시계가 넘어가는 경우만 다르고, corpus와 단계 열(시계 고정)에서는 같습니다.
 - 기준선에 `null` 표가 있는 기간을 쓸 때: Kotlin은 `outside-period.json.tmp`를 쓰다가 던져 반쯤 쓴 임시 파일을 남기고(`OutsideLogRepository.kt:101-109`), Rust는 임시 파일을 만들지 않습니다. `outside-period.json` 자체와 기간은 두 쪽이 같습니다.
 - 그 밖의 차이는 값, 세션, 옛 파일 corpus와 합성, 녹화 단계 열에서 찾지 못했습니다.
@@ -1187,6 +1190,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 
 - 효과 실행기: 효과를 순서대로 실행하고, 실패하면 `stopped_at(&outcome, k)` 뒤 멈춥니다. `outsideWork`로 감싼 호출(`CaptureTracker.kt:133`, `:138`, `:165`, `:217`, `:264`, `:274`, `:275`, `:278`)은 세지 않는 경고로, 감싸지 않은 세 곳(7절)은 지금처럼 던질지 정합니다.
 - `load`의 되돌리기: `Restore::applies(요약의 lastUpdateTime)`을 먼저 보고, 참일 때만 상태를 얻어(`stateOf`) `restore_resource_baseline`을 부르고, 결과를 `resident`, `dirty`, 요약에 반영합니다. 모두 `Publish` 효과보다 먼저입니다. 경고 수는 `LoadOutcome.warnings`와 요약 실패의 합입니다.
+  - `Err(TooLarge)`(되돌린 상태가 다시 읽히지 않음)이면 상태를 그대로 두고 경고 하나를 셉니다. 기간은 이미 열려 있습니다. Kotlin에서 되돌리기가 던질 때와 같은 자리입니다(`CaptureOutsideSession.kt:86-88`, `periods[id] = saved` 뒤의 `runCatching`).
 - 기간 id: Rust는 `collect`마다 후보 id를 받고 `period_id_used`로 썼는지 알려 줍니다. Kotlin은 기간을 열 때만 `periodId()`(UUID)를 부릅니다. 호출마다 UUID를 만들지, 쓰지 않은 후보를 다음에 다시 쓸지 정합니다(id 값은 저장 바이트에 들어가므로 Kotlin처럼 열 때 하나).
 - `Servers` 맵: `collect`, `script_start`에 열린 기간의 모든 계정과 응답 계정의 `accounts.serverOf`를 넘깁니다. 매 호출 맵을 만들지, 세션이 들고 있을지 정합니다.
 - `held_bytes`를 계정 상한에 언제 더하고(응답마다, 저장 때), 넘으면 무엇을 할지(기간을 닫을지, 기록을 거절할지). run의 `held_bytes`를 함께 셀지도 C2-3에서 넘어온 몫입니다.
@@ -1195,7 +1199,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 
 ## 9. 가드 확인
 
-보호하는 줄이나 corpus 한 바이트를 바꿔 보고, 테스트가 실패하는 것을 확인한 뒤 되돌렸습니다(37건, 모두 실패 확인).
+보호하는 줄이나 corpus 한 바이트를 바꿔 보고, 테스트가 실패하는 것을 확인한 뒤 되돌렸습니다. #971 병합 전에 37건을 모두 실패로 확인했습니다. 병합 뒤 그 가운데 4건은 지운 코드를 가리켜 10절의 가드로 바꾸었습니다(아래 표에서 지움). 남은 33건 가운데 Rust 쪽 30건(corpus 한 바이트 세 건의 Rust 테스트 포함)을 바뀐 코드에서 다시 돌려 모두 실패를 확인했습니다. Kotlin 쪽 확인 6개(corpus와 단계 열 한 바이트 세 건의 Kotlin 테스트, Kotlin 하니스와 생성기 세 건)는 그 뒤 Kotlin과 corpus가 바뀌지 않아 다시 돌리지 않았습니다.
 
 | 바꾼 것 | 실패한 테스트 |
 |---|---|
@@ -1203,7 +1207,6 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 | `delta.rs` 같은 카드 표 건너뛰기를 다른 표에서 건너뛰게 | `c2_outside` `account_delta_between_…` |
 | `delta.rs` `plus`의 `qp`를 뺄셈으로 | `c2_outside` `account_delta_plus_equals_kotlin` |
 | `period.rs` `add`가 다른 출처를 남기지 않게 | `c2_outside` `outside_period_add_and_with_login_equal_kotlin` |
-| `period.rs` `merge_duplicate_sources`가 늘 그대로 돌려주게 | `c2_outside` `merge_duplicate_sources_equals_kotlin` |
 | `period.rs` `ChangeSource::of`의 `gacha/` 조건 | `c2_outside` `change_source_of_a_path_equals_kotlin` |
 | `period.rs` 모르는 출처 이름을 `Shop`으로 | `c2_outside` `period_files_read_and_write_like_kotlin`, `c2_old_files` `every_old_file_case_reads_like_kotlin` |
 | `period.rs` 로그인 보상의 음수를 0으로 바꾸지 않게 | `c2_outside` `login_grant_equals_kotlin_on_every_text` |
@@ -1214,7 +1217,7 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 | `outside.rs` 되돌리기가 체크포인트에 없는 카드 표도 뺌 | 단위 `a_restore_moves_…`, `c2_old_files` `every_old_file_case_…` |
 | `outside.rs` 닫기의 `endedAt = max(…, now)`를 끔 | 단위 `a_new_period_publishes_then_saves_then_writes_its_file`, `c2_steps` `every_synthetic_flow_replays_its_state_chain_like_kotlin`, `c2_outside` `every_session_…` |
 | `outside.rs` 기록 뒤 `WritePeriod`를 빼고 `Save`만 | 단위 `a_new_period_publishes_…`, `c2_outside` `every_session_…`, `c2_steps` `every_synthetic_flow_…` |
-| `outside.rs` `period_id_used`를 늘 거짓으로 | 단위 `the_period_id_is_used_only_when_a_period_opens`, `c2_outside` `every_session_…` |
+| `outside.rs` 기간을 열 때 `period_id_used`를 세우지 않게 | 단위 `the_period_id_is_used_only_when_a_period_opens`, `c2_outside` `every_session_…` |
 | `outside.rs` `stopped_at`이 되돌리지 않게 | 단위 `a_failed_effect_puts_the_periods_back_to_where_kotlin_stopped`, `c2_outside` `every_session_…` |
 | `outside.rs` 안전하지 않은 id 검사 끔 | 단위 `an_unsafe_id_fails_before_the_period_is_removed`, `c2_outside` `every_session_…` |
 | `outside.rs` 폴더 없을 때 파일 효과를 내지 않는 검사 끔 | 단위 `without_a_directory_nothing_is_saved_written_or_deleted` |
@@ -1222,11 +1225,8 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 | `outside.rs` `held_bytes`가 공유한 표도 셈 | 단위 `the_baseline_shares_…` |
 | `outside.rs` `collect`의 차이 계산 계량기를 `STATE_CAP`으로 | 단위 `an_account_delta_over_the_cap_is_an_outside_failure_that_changes_nothing` |
 | `outside.rs` `Over::OutOfMemory`를 `TooLarge`로 | 단위 `an_account_delta_over_the_cap_…` |
-| `period_file.rs` 메타데이터 길이 검사 끔(열기 전 거절) | 단위 `a_period_file_over_the_read_limit_is_refused_before_it_is_opened` |
 | `period_file.rs` 바이트 길이 검사 끔 | 단위 `a_period_file_over_the_read_limit_is_refused_before_it_is_parsed` |
-| `period_file.rs` 읽기 버퍼 `try_reserve_exact` 실패를 `TooLarge`로 | 단위 `a_period_file_whose_buffer_cannot_be_reserved_is_out_of_memory` |
 | `period_file.rs` 읽기 계량기를 `STATE_CAP`으로(한도 무시) | 단위 `a_baseline_over_the_account_cap_is_refused` |
-| `period_file.rs` `Over::OutOfMemory`를 `TooLarge`로 | 단위 `a_failed_allocation_while_decoding_a_period_is_out_of_memory` |
 | `period_file.rs` 폴더를 `Missing`으로 보지 않게 | 단위 `a_missing_file_or_a_folder_reads_as_missing` |
 | `period_file.rs` `null` 기준선 검사 끔 | 단위 `a_null_baseline_table_is_not_written`, `c2_outside` `period_files_…` |
 | `period_file.rs` 이름 바꾸기 대신 복사 | 단위 `a_written_period_reads_back_to_the_same_bytes` |
@@ -1242,3 +1242,93 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 - corpus: `FGA_C2_OUTSIDE_WRITE=1`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2OutsideCorpusTest.writeCorpus'`.
 - 단계 열: C2-1과 같습니다(`FGA_C2_STEPS_WRITE=1`, 녹화는 `FGA_CAPTURE_SAMPLES`, `FGA_C2_STEPS_OUT`, `FGA_C2_STEPS_DIR`).
 - PC 속도: `FGA_C2_SPEED_OUT=<폴더>`로 `./gradlew :app:testCiUnitTest --tests '*CaptureC2OutsideSpeedTest' --rerun`, 그다음 `FGA_C2_SPEED_DIR=<폴더>`로 `cargo test -p fga-capture --release --test c2_speed rust_outside_times -- --ignored --nocapture`. 결과는 [capture-c2-speed.md](capture-c2-speed.md) "PC (C2-4)".
+
+## 10. #971 반영: 읽기 계량과 "쓴 것은 다시 읽혀야 한다"
+
+- 계기: 이 PR을 올린 뒤 `origin/rust`에 #971(`friends.json`, `account-state.json` 읽기 계량, `e76fb9d78`)이 들어왔습니다. 위 "캡처 C2 읽기 계량" 절과 설계 0027 C2.8의 규칙을 이 단계에 적용했습니다.
+  - 앱이 쓰는 것은 모두 다시 읽혀야 합니다(`merge_capped`, 명단 갱신과 같음).
+  - 읽기는 #971의 도우미(`file_bytes`, `file_tape`, `READ_MEMORY`)를 쓰고, 읽기의 할당 실패는 `TooLarge`입니다.
+- 병합은 `--no-ff`로 했고, 충돌은 이 문서 하나(두 절을 모두 남김)였습니다.
+
+기간 파일 읽기(6절)
+
+| 무엇 | 전(`bb52b8839`) | 뒤 |
+|---|---|---|
+| 파일 바이트 | 자체 코드, 메타데이터 길이 → 예약 → 읽기 | `file_bytes`(연 파일의 길이, `READ_LIMIT`) |
+| 해석 예산 | `READ_LIMIT × 4`(512 MiB) | `READ_MEMORY`(128 MiB, `file_tape`) |
+| 값 계량 | `Meter`(`STATE_CAP`) | 같음 |
+| 버퍼 예약 실패, `read_to_end`의 `OutOfMemory` | `OutOfMemory`, `Unreadable` | `TooLarge` |
+| 해석과 값의 할당 실패 | `OutOfMemory` | `TooLarge` |
+| 문자열 | 계량은 길이 + 8만 하고, 세지 않는 임시 사본 둘(`owned`, `from_utf8_lossy`) | 센 버퍼 하나에 바로 씀(UTF-8이 아닌 곳은 U+FFFD, 결과는 전과 같음) |
+| 따옴표 숫자 임시 사본 | 실패하면 `Unreadable`, 세지 않음 | 셈, 실패하면 `TooLarge` |
+| 기준선의 같은 이름 표 | 표마다 앞의 표를 모두 훑음(표 수의 제곱) | 이름 색인(해시 표, 셈) |
+
+- `PeriodFailure::OutOfMemory`는 없앴습니다. `PeriodLimits`에 `memory`(기본 `READ_MEMORY`)를 더했습니다.
+- `load`의 같은 출처 합치기(`merge_duplicate_sources_metered`)도 출처마다 앞의 출처를 모두 훑던 것을 해시 표로 바꾸었습니다(`ChangeSource`에 `Hash`). 출처 수의 제곱만큼 비교하던 길로, 읽기 상한 안에 출처가 수십만 개 들어갈 수 있습니다(시간은 재지 않음). 결과와 순서는 같습니다(`c2_outside` `merge_duplicate_sources_equals_kotlin`, 세션 corpus).
+- 위 두 제곱 시간 수정은 시간으로 거는 테스트가 없습니다(가드 확인 없음). 결과는 같음 테스트가 지킵니다.
+
+쓴 기간 파일이 다시 읽히는지(`Pending::fits_read`)
+
+- `Pending::read_back(limits)`가 그 기간을 쓴 파일을 읽을 때의 값을 셉니다. 파일을 쓰거나 해석하지 않습니다.
+  - 파일 바이트: 쓰기 코드로 길이만 셉니다(기준선 표는 길이만 더함).
+  - 계량: 읽기가 하는 할당을 구조로 셉니다. 문자열 길이, 맵마다 키 임시 사본(자릿수 + 2)·색인(`inserted`)·목록(`pushed`)·복사, 출처와 로그인 목록(`pushed`), 기간 `Arc`, 기준선 표마다 텍스트·이름·`Arc` 둘, 표 목록과 이름 색인.
+  - 해석 필요량: `decode_need(테이프, 키 색인, 깊이)`.
+- 두 단계입니다(#971의 상태와 같음).
+  - 거친 값: 테이프 = 파일 × 3, 키 색인 = 파일 × 4, 깊이 = `MAX_NESTING`, 계량 = 구조 값 + 기준선 텍스트 × 3(UTF-8 검사 없음).
+  - 거친 값이 상한(`cap`)이나 해석 한도(`memory`)를 넘을 때만 정밀하게 봅니다. 기준선 표마다 `scan`으로 테이프, 키 색인, 깊이를 세고(`2 + 표 깊이`), 나머지 바이트(기간 부분과 구두점)는 거친 값(× 3, × 4)으로 둡니다. 기간 부분의 깊이는 6입니다. 계량의 텍스트는 `text_charge`(UTF-8이면 길이, 아니면 × 3).
+  - 5 MB 기준선은 거친 값으로 끝납니다(아래 속도).
+- `fits_read`: 파일 ≤ `read_limit`, 계량 ≤ `cap`, 해석 필요량 ≤ `memory`.
+- 어디서 보나: `record`와 체크포인트가 새 기간을 세션에 넣기 전(`OutsideSession::keep`). 넘으면 `Outcome.failure = TooLarge`이고 기간, 효과, `period_id_used`가 모두 그대로입니다. 폴더가 없어 파일을 쓰지 않을 때도 봅니다(같은 기간이 나중에 쓰일 수 있음).
+  - `period_id_used`는 이제 기간이 실제로 들어간 뒤에 세웁니다(전에는 기간을 열려고 할 때 세워, 계량 실패에도 참이었음).
+- 세션의 읽기 한도는 `load`도 같이 씁니다(`OutsideSession::with_limits`, 기본은 `PeriodLimits::default()`).
+
+되돌리기(`restore_resource_baseline`)
+
+- 되돌린 상태를 `AccountState::fits_read(ReadOptions::default())`(#971의 `merge_capped`과 같은 검사)에 통과시키고, 넘으면 `Err(OutsideFailure::TooLarge)`입니다. 상태는 바뀌지 않습니다. 시험용 `restore_resource_baseline_with(…, options)`가 한도를 받습니다.
+- 처리는 8절(경고 하나, 기간은 열린 채).
+
+그 밖에 쓰는 것
+
+- `Save` 효과가 쓰는 상태는 `merge_capped` 또는 위 되돌리기에서 온 것이라 둘 다 `fits_read`를 거쳤습니다. `load`가 읽은 상태도 읽기 한도 안입니다.
+- `HandOver`는 Kotlin `outside-log.json`으로 가고, Rust는 그 파일을 읽지 않습니다(경계 D).
+- `to_bytes`는 64 MiB(`MAX_OUTPUT`)를 넘으면 `TooLarge`입니다(바이트 비교용, 6절).
+
+테스트(단위)
+
+- `period_file`
+  - `the_read_of_a_written_period_charges_what_it_counted`: 모양 7개(기준선, 출처 많음, 표 많음, 넓은 행, 깊은 행, 이스케이프와 한글 문자열, UTF-8이 아닌 기준선)와 크기 0~20,000.
+    - 셈과 진짜 읽기를 견줍니다. 파일 바이트는 같고, 계량은 같습니다(UTF-8이 아닌 모양은 이상). 테이프와 해석 필요량은 진짜 테이프 길이와 예산 정점 이상입니다. 거친 값은 정밀 값 이상입니다.
+  - `every_period_that_fits_its_read_reads_back_and_a_larger_one_does_not_fit`: 한도 세 벌(파일 40,000, 상한 60,000, 해석 400,000 바이트)과 모양 7개에서, 받는 가장 큰 기간을 쓰면 그 한도로 다시 읽히고 같은 바이트로 다시 쓰입니다(UTF-8이 아닌 모양은 읽히는 것만). 하나 더 크면 받지 않습니다.
+  - `a_period_file_over_the_read_limit_is_refused_before_it_is_read`, `a_failed_allocation_in_a_period_read_is_too_large_and_not_unreadable`, `a_period_decode_over_its_memory_is_too_large`, `a_duplicated_baseline_table_keeps_its_first_place_and_its_last_rows`.
+- `outside`
+  - `a_period_that_would_not_read_back_is_too_large_and_changes_nothing`: 쓴 바이트보다 1 작은 파일 한도에서 새 기간이 거절되고(효과 없음, `period_id_used` 거짓), 딱 맞는 한도에서는 열립니다. 그 뒤 기준선만 커지는 체크포인트가 거절되고 기간은 같은 `Arc`로 남습니다.
+  - `a_restore_that_would_not_read_back_is_too_large`: 상한이 되돌린 표 텍스트보다 1 작으면 `TooLarge`, 같으면 되돌립니다.
+  - `a_load_reads_each_period_file_under_the_session_limits`.
+
+가드 확인(#971 반영분, 46건)
+
+| 바꾼 것 | 실패한 테스트 |
+|---|---|
+| `outside.rs` 되돌리기의 `fits_read` 검사 삭제 | `a_restore_that_would_not_read_back_is_too_large` |
+| `outside.rs` `keep`의 `fits_read` 검사 삭제 | `a_period_that_would_not_read_back_…` |
+| `outside.rs` 체크포인트가 `keep` 대신 `set` | `a_period_that_would_not_read_back_…` |
+| `outside.rs` `period_id_used`를 `keep` 앞에서 세움 | `a_period_that_would_not_read_back_…` |
+| `outside.rs` `load`가 세션 한도 대신 기본 한도로 읽음 | `a_load_reads_each_period_file_under_the_session_limits` |
+| `period_file.rs` `fits_read`의 파일, 계량, 해석 조건을 하나씩 삭제 | `every_period_that_fits_its_read_…`(셋 다) |
+| `period_file.rs` 구조 계량에서 id, 기간 `Arc`, 계정 id, 출처 목록, 합계, 기간 과일, 로그인 목록, 출처 경로, 출처 차이, 출처 과일, 표 목록, 표 색인, 표 `Arc` 하나, 맵 키 +2를 +1로, 맵 색인, 맵 목록, 맵 복사, 차이의 `svts`, 차이의 `commandCodes`를 하나씩 빼기 | `the_read_of_a_written_period_charges_what_it_counted`(열아홉 다) |
+| `period_file.rs` 정밀 테이프에서 표 `scan` 테이프 빼기, 나머지 × 3을 × 1로, 표 키 색인 빼기, 표 깊이 빼기 | `the_read_of_a_written_period_charges_…`(넷 다) |
+| `period_file.rs` 거친 테이프 × 3을 × 2로, 거친 깊이를 6으로, 거친 계량의 기준선 텍스트 × 3을 × 1로 | `the_read_of_a_written_period_charges_…`(셋 다) |
+| `period_file.rs` 따옴표 숫자 사본, 문자열 버퍼, 기준선 이름 색인을 세지 않음 | `the_read_of_a_written_period_charges_…`(셋 다) |
+| `period_file.rs` 같은 이름 표의 뒤 값을 버림 | `a_duplicated_baseline_table_keeps_…` |
+| `period_file.rs` `file_bytes`에 한도 대신 `u64::MAX` | `a_period_file_over_the_read_limit_is_refused_before_it_is_read` |
+| `period_file.rs` 해석 예산을 `usize::MAX`로 | `a_period_decode_over_its_memory_is_too_large` |
+| `period_file.rs` `Bad::Over`, `Fault::Over`, `From<Over>`를 `Unreadable`로(하나씩) | `a_failed_allocation_in_a_period_read_…`(셋 다) |
+| `period.rs` 같은 출처 합치기가 늘 합치는 길을 탐(출처가 모두 다를 때도) | `c2_outside` `merge_duplicate_sources_equals_kotlin`, `period_files_read_and_write_like_kotlin` |
+
+- 하나씩 가드되지 않는 것(2건): 거친 키 색인(파일 × 4를 0으로)과 정밀 값의 나머지 키 색인(나머지 × 4를 0으로). 테이프를 × 3으로 넉넉히 잡은 몫이 덮습니다. #971의 상태 셈과 같은 사정이고, 모든 모양에서 셈이 진짜 이상인 것은 위 테스트가 지킵니다.
+- 표의 44건은 모두 실패를 확인했습니다(병합 뒤 마지막 코드에서).
+
+속도
+
+- 기록마다 `fits_read`를 거칩니다. 처음 만든 셈(기준선 텍스트를 늘 `text_charge`로 UTF-8 검사)은 `item` `record`가 0.0033 → 0.0954 ms였습니다. 거친 값에서 UTF-8 검사를 빼(#971의 상태와 같은 방식) 0.0039 ms가 되었습니다.
+- 다시 잰 표는 [capture-c2-speed.md](capture-c2-speed.md) "PC (C2-4, #971 반영 뒤)"에 있습니다.

@@ -199,7 +199,7 @@ pub(crate) struct StateBack {
 
 const STATE_DEPTH: usize = 2;
 
-fn digits(number: i64) -> usize {
+pub(crate) fn digits(number: i64) -> usize {
     let width = number
         .unsigned_abs()
         .checked_ilog10()
@@ -207,7 +207,7 @@ fn digits(number: i64) -> usize {
     width + usize::from(number < 0)
 }
 
-fn text_charge(text: &[u8]) -> usize {
+pub(crate) fn text_charge(text: &[u8]) -> usize {
     if std::str::from_utf8(text).is_ok() {
         text.len()
     } else {
@@ -215,17 +215,17 @@ fn text_charge(text: &[u8]) -> usize {
     }
 }
 
-struct Scan {
-    tape: usize,
-    index: usize,
-    depth: usize,
+pub(crate) struct Scan {
+    pub(crate) tape: usize,
+    pub(crate) index: usize,
+    pub(crate) depth: usize,
 }
 
 fn blank(b: u8) -> bool {
     matches!(b, b' ' | b'\t' | b'\n' | b'\r')
 }
 
-fn scan(text: &[u8]) -> Option<Scan> {
+pub(crate) fn scan(text: &[u8]) -> Option<Scan> {
     let mut open: Vec<(bool, usize, usize)> = Vec::new();
     let mut out = Scan {
         tape: 0,
