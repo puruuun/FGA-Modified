@@ -87,33 +87,6 @@ internal object OldFilesCases {
             periodText?.let { "accounts/$id/outside-period.json" to it },
         ).toTypedArray()
 
-        case("root-single-file-readable", "root file", "account-state.json" to state("7001"))
-        case("root-single-file-with-other-player-tables", "root file", "account-state.json" to state("7001", extraTables = listOf(
-            "otherUserGame" to """[{"userId":"1"}]""", "userFollower" to """[{"userId":"2"}]""", "userRecommendFollower" to """[{"userId":"3"}]""")))
-        case("root-single-file-unreadable", "root file unreadable", "account-state.json" to "{not json")
-        case("root-single-file-empty", "root file unreadable", "account-state.json" to "")
-        case("root-single-file-unknown-top-level-key", "root file unreadable; unknown key",
-            "account-state.json" to state("7001").replaceFirst("{\"tables\"", "{\"extra\":1,\"tables\""))
-        case("root-single-file-no-user-id", "no single account id", "account-state.json" to state(null))
-        case("root-single-file-two-user-ids", "no single account id", "account-state.json" to
-            state("7001", userGameRows = """[{"userId":"7001","name":"A"},{"userId":"7002","name":"B"}]"""))
-        case("root-single-file-same-user-id-twice", "single account id", "account-state.json" to
-            state("7001", userGameRows = """[{"userId":"7001","name":"A"},{"userId":"7001","name":"B"}]"""))
-        case("root-single-file-numeric-user-id", "single account id", "account-state.json" to
-            state("7001", userGameRows = """[{"userId":7001,"name":"A"}]"""))
-        case("root-single-file-unsafe-id", "unsafe id", "account-state.json" to state("../evil"))
-        case("root-single-file-id-with-space", "unsafe id", "account-state.json" to state("70 01"))
-        case("root-single-file-target-folder-present", "target folder already present",
-            "account-state.json" to state("7001", name = "Root Copy", last = LAST + 5000),
-            *folder("7001", state = state("7001", name = "Folder Copy"), summary = summaryJson("7001", "Folder Copy")))
-        case("root-single-file-target-folder-present-without-summary", "target folder already present",
-            "account-state.json" to state("7001", name = "Root Copy"),
-            *folder("7001", state = state("7001", name = "Folder Copy")))
-        case("root-single-file-next-to-a-saved-account", "root file with other accounts",
-            "account-state.json" to state("7001", name = "Root Copy"),
-            *folder("7002", state = state("7002", name = "Second"), summary = summaryJson("7002", "Second")),
-            "accounts/current" to "7002")
-
         case("folder-without-summary-readable", "folder without summary", *folder("7001"))
         case("folder-without-summary-with-metadata-and-friends", "folder without summary; friends",
             *folder("7001", account = """{"customName":"Mine","server":"JP"}""", friends = friends()))
@@ -345,7 +318,6 @@ class CaptureC2OldFilesCorpusTest {
     @Test fun everyOldFormatInTheDesignHasACase() {
         val covers = OldFilesCases.all.map { it.covers }.toSet()
         for (needed in listOf(
-            "root file", "root file unreadable", "no single account id", "unsafe id", "target folder already present",
             "folder without summary", "folder without summary; other player tables", "folder without summary; unreadable state",
             "id differs", "friends before grand fields", "period file without logins; entry without script", "duplicated source",
             "unknown source name", "old checkpoint without card tables", "unknown key",

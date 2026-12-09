@@ -94,20 +94,12 @@ C2.5의 1~8(병합)과 9~15(값), 그리고 21(로그인 보상)을 덮습니다
 - 순서: 앱이 다시 시작한 뒤 열린 기간의 순서는 `File.listFiles()`가 돌려주는 폴더 순서를 따라서(`CaptureAccounts.load`의 색인) 파일 시스템마다 다릅니다(NTFS는 이름순, ext4는 아닙니다). 그래서 그 순서는 고정하지 않습니다. golden의 `openPeriods`는 (계정 id, 기간 id)순, `warnings`는 문자열순으로 정렬해서 적습니다. `accounts`는 앱 자신의 정렬(현재 계정, 갱신 시각, id)이라 순서가 정해져 있습니다.
 - 앱 시작 경로: `CaptureAccounts.load(capture)`, `CaptureOutsideSession.load(capture)`, 쓸 것이 남았으면 `save()`(`CaptureTracker.init`와 같은 순서).
 - `golden.json`: `currentId`, `currentServers`, `accounts`(id, 표시 이름, 서버, 요약, 갱신 시각, 친구 수, 명단, 상태를 읽을 수 있는지와 표 이름 순서), `openPeriods`, `closedEntries`, `warnings`(Kotlin 경고 문구), `outsideWarnings`(기간 파일을 못 읽은 수), `files`(파일마다 `unchanged`, `written`, `created`, `deleted`).
-- 사례는 57개입니다. 현재 시각은 1800000000으로 고정하고, 기간 id는 파일에 적힌 값입니다.
+- 사례는 43개입니다(루트의 옛 단일 파일 14개는 2026-12-09 owner 결정으로 뺐습니다. 설계 0027 C2.4). 현재 시각은 1800000000으로 고정하고, 기간 id는 파일에 적힌 값입니다.
 
 ### 옛 형식 → 사례
 
 | 옛 형식 | 사례 |
 |---|---|
-| root file | `root-single-file-readable`, `root-single-file-with-other-player-tables` |
-| root file unreadable | `root-single-file-unreadable`, `root-single-file-empty` |
-| root file unreadable; unknown key | `root-single-file-unknown-top-level-key` |
-| no single account id | `root-single-file-no-user-id`, `root-single-file-two-user-ids` |
-| single account id | `root-single-file-same-user-id-twice`, `root-single-file-numeric-user-id` |
-| unsafe id | `root-single-file-unsafe-id`, `root-single-file-id-with-space` |
-| target folder already present | `root-single-file-target-folder-present`, `root-single-file-target-folder-present-without-summary` |
-| root file with other accounts | `root-single-file-next-to-a-saved-account` |
 | folder without summary | `folder-without-summary-readable` |
 | folder without summary; friends | `folder-without-summary-with-metadata-and-friends` |
 | folder without summary; friends unreadable | `folder-without-summary-friends-unreadable` |
@@ -143,7 +135,7 @@ C2.5의 1~8(병합)과 9~15(값), 그리고 21(로그인 보상)을 덮습니다
 
 ### 코퍼스가 알려 준 것
 
-- `account-state.json`에 **모르는 최상위 키가 있으면 읽지 못합니다**(설계 C2.4의 짐작이 맞습니다). 루트의 옛 단일 파일이면 "읽을 수 있는 계정 id 없음"으로 지워지고(`root-single-file-unknown-top-level-key`), 요약이 없는 폴더는 목록에서 빠지며 파일은 남습니다(`folder-without-summary-unknown-top-level-key`). 요약이 있는 폴더는 목록에 남고 상태 읽기만 실패합니다(`folder-with-summary-unknown-top-level-key`).
+- `account-state.json`에 **모르는 최상위 키가 있으면 읽지 못합니다**(설계 C2.4의 짐작이 맞습니다). 요약이 없는 폴더는 목록에서 빠지며 파일은 남습니다(`folder-without-summary-unknown-top-level-key`). 요약이 있는 폴더는 목록에 남고 상태 읽기만 실패합니다(`folder-with-summary-unknown-top-level-key`).
 - 요약 없는 폴더의 상태를 읽지 못하면 경고가 두 번 나옵니다(`load`의 `runCatching`과 `readStateChecked`).
 - 기준선(`resourceBaseline`)을 되돌리면 자원 표가 표 순서의 맨 뒤로 갑니다(`period-checkpoint-with-card-tables`).
 

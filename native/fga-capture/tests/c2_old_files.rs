@@ -5,19 +5,16 @@ mod c2;
 #[cfg(test)]
 mod checks {
     use super::c2;
-    use fga_capture::legacy::{
-        DropReason, FolderAccount, LegacyFolder, LegacyRoot, folder_without_summary, legacy_root,
-    };
+    use fga_capture::legacy::{DropReason, FolderAccount, LegacyFolder, folder_without_summary};
     use fga_capture::roster::{ROSTER_FILE, ReadRoster, read_friends_file};
     use fga_capture::state::{ReadState, STATE_FILE, read_state_file, write_state_file};
-    use fga_capture::summary::{AccountSummary, game_name, safe_id};
+    use fga_capture::summary::{AccountSummary, safe_id};
     use serde_json::Value;
     use std::collections::{BTreeMap, BTreeSet};
     use std::path::Path;
 
     const NOW: i64 = 1_800_000_000;
     const UNREADABLE: &str = "saved account state is unreadable";
-    const LEGACY: &str = "legacy account has no readable userId; old state deleted";
 
     const LATER_STEPS: [(&str, &str); 19] = [
         ("period-account-id-differs-from-the-folder", "C2-4"),
@@ -101,7 +98,6 @@ mod checks {
         let accounts = root.join("accounts");
         let mut listed: BTreeMap<String, Listed> = BTreeMap::new();
         let mut warnings: Vec<String> = Vec::new();
-        let mut current: Option<String> = None;
         let mut folders: Vec<_> = std::fs::read_dir(&accounts)
             .map(|e| e.map(|x| x.unwrap().path()).collect())
             .unwrap_or_default();
@@ -138,29 +134,6 @@ mod checks {
                     warnings.push(UNREADABLE.into());
                     warnings.push(UNREADABLE.into());
                 }
-            }
-        }
-        let legacy = root.join(STATE_FILE);
-        match legacy_root(&legacy) {
-            LegacyRoot::NotAFile | LegacyRoot::Keep => {}
-            LegacyRoot::Delete => {
-                warnings.push(LEGACY.into());
-                std::fs::remove_file(&legacy).unwrap();
-            }
-            LegacyRoot::Account { id, state } => {
-                if !listed.contains_key(&id) {
-                    write_state_file(&accounts.join(&id).join(STATE_FILE), &state).unwrap();
-                    let summary = AccountSummary::from(&state, state.last_update_time()).unwrap();
-                    let game = game_name(&state).unwrap();
-                    listed.insert(
-                        id.clone(),
-                        Listed {
-                            rust: Some((summary, game)),
-                        },
-                    );
-                }
-                current = Some(id);
-                std::fs::remove_file(&legacy).unwrap();
             }
         }
         let mut differences = Vec::new();
@@ -281,11 +254,6 @@ mod checks {
         if warnings != expected_warnings {
             differences.push(format!("warnings {warnings:?} vs {expected_warnings:?}"));
         }
-        if let Some(id) = current
-            && golden["currentId"] != id.as_str()
-        {
-            differences.push(format!("current {id} vs {}", golden["currentId"]));
-        }
         std::fs::remove_dir_all(&root).unwrap();
         differences
     }
@@ -328,7 +296,7 @@ mod checks {
         for d in &differences {
             println!("difference: {d}");
         }
-        assert_eq!(names.len(), 57);
+        assert_eq!(names.len(), 43);
         assert_eq!(ran + later.len(), names.len());
         assert_eq!(differences, Vec::<String>::new());
     }

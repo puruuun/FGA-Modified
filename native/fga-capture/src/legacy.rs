@@ -1,35 +1,6 @@
 use crate::state::{AccountState, ReadState, STATE_FILE, read_state_file};
-use crate::summary::{AccountSummary, game_name, safe_id, snapshot_id};
+use crate::summary::{AccountSummary, game_name, snapshot_id};
 use std::path::Path;
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum LegacyRoot {
-    NotAFile,
-    Delete,
-    Keep,
-    Account { id: String, state: AccountState },
-}
-
-pub fn legacy_root(file: &Path) -> LegacyRoot {
-    if !file.is_file() {
-        return LegacyRoot::NotAFile;
-    }
-    root_decision(read_state_file(file))
-}
-
-pub fn root_decision(read: ReadState) -> LegacyRoot {
-    match read {
-        ReadState::TooLarge => LegacyRoot::Keep,
-        ReadState::Unreadable => LegacyRoot::Delete,
-        ReadState::Loaded(loaded) => match snapshot_id(&loaded.state) {
-            Ok(Some(id)) if safe_id(&id) => LegacyRoot::Account {
-                id,
-                state: loaded.state,
-            },
-            _ => LegacyRoot::Delete,
-        },
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DropReason {

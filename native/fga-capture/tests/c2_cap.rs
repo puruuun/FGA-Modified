@@ -7,9 +7,7 @@ mod checks {
     use super::c2;
     use fga_capture::ParsedResponse;
     use fga_capture::friend_fields::{DIAGNOSTIC_LIMIT, diagnostic_bytes};
-    use fga_capture::legacy::{
-        DropReason, LegacyFolder, LegacyRoot, folder_without_summary, legacy_root,
-    };
+    use fga_capture::legacy::{DropReason, LegacyFolder, folder_without_summary};
     use fga_capture::merge::{Merge, MergeFailure, merge};
     use fga_capture::meter::EXTRACT_LIMIT;
     use fga_capture::roster::{
@@ -110,7 +108,6 @@ mod checks {
             .set_len(READ_LIMIT + 1)
             .unwrap();
         assert_eq!(read_state_file(&root), ReadState::TooLarge);
-        assert_eq!(legacy_root(&root), LegacyRoot::Keep);
         assert!(root.is_file());
         let folder = dir.join("accounts").join("7001");
         std::fs::create_dir_all(&folder).unwrap();
@@ -142,16 +139,6 @@ mod checks {
             };
             assert_eq!(read_state_with(bytes, short), ReadState::TooLarge);
         }
-    }
-
-    #[test]
-    fn an_unreadable_root_file_is_deleted_but_a_missing_one_is_not_a_file() {
-        let dir = c2::temp_dir("root");
-        let root = dir.join(STATE_FILE);
-        assert_eq!(legacy_root(&root), LegacyRoot::NotAFile);
-        std::fs::write(&root, b"{broken").unwrap();
-        assert_eq!(legacy_root(&root), LegacyRoot::Delete);
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
