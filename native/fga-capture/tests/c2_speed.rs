@@ -10,7 +10,8 @@ mod checks {
     use fga_capture::gains::{RunGains, battle_gains};
     use fga_capture::merge::{Merge, Merged, merge};
     use fga_capture::roster::{
-        FriendInput, ReadRoster, RosterUpdate, read_friends, update, write_friends_file,
+        FriendInput, ReadRoster, RosterUpdate, read_friends, read_friends_file, update,
+        write_friends_file,
     };
     use fga_capture::run::RunSession;
     use fga_capture::state::{
@@ -145,6 +146,7 @@ mod checks {
         let capture = dir.join("rust-capture");
         let target = capture.join("accounts").join("7001").join("friends.json");
         std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        let file = dir.join("friends.json");
         let mut results: Vec<(String, Vec<f64>)> = Vec::new();
         results.push((
             "friend/top parse and facts".into(),
@@ -161,6 +163,10 @@ mod checks {
         results.push((
             "write friends.json".into(),
             measure(|| write_friends_file(&target, &full).unwrap()),
+        ));
+        results.push((
+            "read friends.json".into(),
+            measure(|| read_friends_file(&file)),
         ));
         results.push((
             "friend field diagnostic".into(),

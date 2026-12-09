@@ -1,5 +1,5 @@
 use crate::store::REPL_BYTE;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, TryReserveError};
 use std::hash::Hash;
 use std::mem::size_of;
 use std::sync::Arc;
@@ -80,6 +80,12 @@ impl Meter {
         Ok(v)
     }
 
+    pub(crate) fn bytes(&mut self, bytes: &[u8]) -> Metered<Vec<u8>> {
+        let mut out = self.exact(bytes.len())?;
+        out.extend_from_slice(bytes);
+        Ok(out)
+    }
+
     pub(crate) fn copy(&mut self, bytes: &[u8]) -> Metered<Vec<u8>> {
         let marks = bytes.iter().filter(|&&b| b == REPL_BYTE).count();
         let mut out = self.exact(bytes.len().saturating_add(2 * marks))?;
@@ -103,14 +109,22 @@ impl Meter {
     }
 
     pub(crate) fn map_room<K: Eq + Hash, V>(&mut self, map: &mut HashMap<K, V>) -> Metered<()> {
+        self.map_room_by(map, |map, more| map.try_reserve(more))
+    }
+
+    fn map_room_by<K: Eq + Hash, V>(
+        &mut self,
+        map: &mut HashMap<K, V>,
+        reserve: impl FnOnce(&mut HashMap<K, V>, usize) -> Result<(), TryReserveError>,
+    ) -> Metered<()> {
         if map.len() < map.capacity() {
             return Ok(());
         }
         let before = map.capacity();
         let target = before.saturating_mul(2).max(4);
         self.charge(table_bytes::<(K, V)>(target).saturating_sub(table_bytes::<(K, V)>(before)))?;
-        map.try_reserve(target - map.len())
-            .map_err(|_| Over::OutOfMemory)?;
+        let more = target - map.len();
+        reserve(map, more).map_err(|_| Over::OutOfMemory)?;
         self.charge(
             table_bytes::<(K, V)>(map.capacity()).saturating_sub(table_bytes::<(K, V)>(target)),
         )
@@ -121,6 +135,15 @@ impl Meter {
         set: &mut HashSet<K>,
         key: K,
     ) -> Metered<bool> {
+        self.set_insert_by(set, key, |set, more| set.try_reserve(more))
+    }
+
+    fn set_insert_by<K: Eq + Hash>(
+        &mut self,
+        set: &mut HashSet<K>,
+        key: K,
+        reserve: impl FnOnce(&mut HashSet<K>, usize) -> Result<(), TryReserveError>,
+    ) -> Metered<bool> {
         if set.contains(&key) {
             return Ok(false);
         }
@@ -128,8 +151,8 @@ impl Meter {
             let before = set.capacity();
             let target = before.saturating_mul(2).max(4);
             self.charge(table_bytes::<K>(target).saturating_sub(table_bytes::<K>(before)))?;
-            set.try_reserve(target - set.len())
-                .map_err(|_| Over::OutOfMemory)?;
+            let more = target - set.len();
+            reserve(set, more).map_err(|_| Over::OutOfMemory)?;
             self.charge(table_bytes::<K>(set.capacity()).saturating_sub(table_bytes::<K>(target)))?;
         }
         Ok(set.insert(key))
@@ -175,6 +198,61 @@ mod tests {
         assert_eq!(meter.push(&mut v, 8), Err(Over::TooLarge));
         assert_eq!(v.len(), 8);
         assert_eq!(meter.used(), 64);
+    }
+
+    fn refused() -> TryReserveError {
+        Vec::<u64>::new().try_reserve(usize::MAX).unwrap_err()
+    }
+
+    #[test]
+    fn a_vec_reservation_that_the_allocator_refuses_is_out_of_memory() {
+        let mut meter = Meter::new(usize::MAX);
+        let mut v: Vec<u64> = Vec::new();
+        assert_eq!(
+            meter.reserve(&mut v, usize::MAX / 8),
+            Err(Over::OutOfMemory)
+        );
+        assert_eq!(v.capacity(), 0);
+        assert_eq!(Meter::new(16).reserve(&mut v, 3), Err(Over::TooLarge));
+    }
+
+    #[test]
+    fn a_map_reservation_that_the_allocator_refuses_is_out_of_memory() {
+        let mut meter = Meter::new(usize::MAX);
+        let mut map: HashMap<u64, u64> = HashMap::new();
+        assert_eq!(
+            meter.map_room_by(&mut map, |_, _| Err(refused())),
+            Err(Over::OutOfMemory)
+        );
+        assert_eq!(map.capacity(), 0);
+        assert_eq!(Meter::new(0).map_room(&mut map), Err(Over::TooLarge));
+        assert_eq!(meter.map_room(&mut map), Ok(()));
+        assert!(map.capacity() >= 4);
+    }
+
+    #[test]
+    fn a_set_reservation_that_the_allocator_refuses_is_out_of_memory() {
+        let mut meter = Meter::new(usize::MAX);
+        let mut set: HashSet<u64> = HashSet::new();
+        assert_eq!(
+            meter.set_insert_by(&mut set, 1, |_, _| Err(refused())),
+            Err(Over::OutOfMemory)
+        );
+        assert!(set.is_empty());
+        assert_eq!(Meter::new(0).set_insert(&mut set, 1), Err(Over::TooLarge));
+        assert_eq!(meter.set_insert(&mut set, 1), Ok(true));
+        assert!(set.contains(&1));
+    }
+
+    #[test]
+    fn a_byte_copy_is_exact_and_keeps_every_byte() {
+        let mut meter = Meter::new(3);
+        assert_eq!(
+            meter.bytes(&[b'a', REPL_BYTE, b'b']),
+            Ok(vec![b'a', REPL_BYTE, b'b'])
+        );
+        assert_eq!(meter.used(), 3);
+        assert_eq!(meter.bytes(b"c"), Err(Over::TooLarge));
     }
 
     #[test]

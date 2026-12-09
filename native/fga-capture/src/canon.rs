@@ -1,3 +1,4 @@
+use crate::budget::Budget;
 use std::borrow::Cow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -462,34 +463,49 @@ struct Open {
     keys: usize,
 }
 
-pub fn canonical(text: &[u8]) -> bool {
-    canonical_value(text) == Some(text.len())
+pub fn canonical(text: &[u8], budget: &Budget) -> bool {
+    canonical_value(text, budget) == Some(text.len())
 }
 
-fn distinct(keys: &[&[u8]], template: &mut Vec<Vec<u8>>) -> bool {
-    if keys.len() == template.len()
-        && keys
-            .iter()
-            .zip(template.iter())
-            .all(|(a, b)| *a == b.as_slice())
-    {
-        return true;
+#[inline]
+fn room<T>(budget: &Budget, list: &mut Vec<T>) -> Option<()> {
+    if list.len() == list.capacity() {
+        return grow(budget, list);
     }
-    let mut sorted: Vec<&[u8]> = keys.to_vec();
+    Some(())
+}
+
+#[cold]
+#[inline(never)]
+fn grow<T>(budget: &Budget, list: &mut Vec<T>) -> Option<()> {
+    budget.reserve_exact(list, list.len().max(4)).ok()
+}
+
+fn distinct<'t>(keys: &[&'t [u8]], template: &mut Vec<&'t [u8]>, budget: &Budget) -> Option<bool> {
+    if keys == template.as_slice() {
+        return Some(true);
+    }
+    let mut sorted: Vec<&[u8]> = Vec::new();
+    budget.reserve_exact(&mut sorted, keys.len()).ok()?;
+    sorted.extend_from_slice(keys);
     sorted.sort_unstable();
-    if sorted.windows(2).any(|w| w.first() == w.get(1)) {
-        return false;
+    let repeated = sorted.windows(2).any(|w| w.first() == w.get(1));
+    budget.free(sorted);
+    if repeated {
+        return Some(false);
     }
     template.clear();
-    template.extend(keys.iter().map(|k| k.to_vec()));
-    true
+    budget.reserve_exact(template, keys.len()).ok()?;
+    template.extend_from_slice(keys);
+    Some(true)
 }
 
-fn key<'t>(text: &'t [u8], at: usize, keys: &mut Vec<&'t [u8]>) -> Option<usize> {
+fn key<'t>(text: &'t [u8], at: usize, keys: &mut Vec<&'t [u8]>, budget: &Budget) -> Option<usize> {
     if text.get(at) != Some(&b'"') {
         return None;
     }
     let stop = canonical_string(text, at)?;
+    room(budget, keys)?;
     keys.push(text.get(at + 1..stop - 1)?);
     if text.get(stop) != Some(&b':') {
         return None;
@@ -497,10 +513,10 @@ fn key<'t>(text: &'t [u8], at: usize, keys: &mut Vec<&'t [u8]>) -> Option<usize>
     Some(stop + 1)
 }
 
-fn canonical_value(text: &[u8]) -> Option<usize> {
+fn canonical_value(text: &[u8], budget: &Budget) -> Option<usize> {
     let mut stack: Vec<Open> = Vec::new();
     let mut keys: Vec<&[u8]> = Vec::new();
-    let mut templates: Vec<Vec<Vec<u8>>> = Vec::new();
+    let mut templates: Vec<Vec<&[u8]>> = Vec::new();
     let mut at = 0usize;
     'value: loop {
         match scalar(text, at)? {
@@ -511,6 +527,7 @@ fn canonical_value(text: &[u8]) -> Option<usize> {
                 }
                 let object = text.get(at) == Some(&b'{');
                 at += 1;
+                room(budget, &mut stack)?;
                 stack.push(Open {
                     object,
                     keys: keys.len(),
@@ -518,7 +535,7 @@ fn canonical_value(text: &[u8]) -> Option<usize> {
                 let close = if object { b'}' } else { b']' };
                 if text.get(at) != Some(&close) {
                     if object {
-                        at = key(text, at, &mut keys)?;
+                        at = key(text, at, &mut keys, budget)?;
                     }
                     continue 'value;
                 }
@@ -534,7 +551,7 @@ fn canonical_value(text: &[u8]) -> Option<usize> {
                 b',' => {
                     at += 1;
                     if object {
-                        at = key(text, at, &mut keys)?;
+                        at = key(text, at, &mut keys, budget)?;
                     }
                     continue 'value;
                 }
@@ -544,10 +561,12 @@ fn canonical_value(text: &[u8]) -> Option<usize> {
                     let open = stack.pop()?;
                     if open.object {
                         if templates.len() < depth {
+                            let more = depth - templates.len();
+                            budget.reserve_exact(&mut templates, more).ok()?;
                             templates.resize_with(depth, Vec::new);
                         }
                         let own = keys.get(open.keys..)?;
-                        if !distinct(own, templates.get_mut(depth - 1)?) {
+                        if !distinct(own, templates.get_mut(depth - 1)?, budget)? {
                             return None;
                         }
                         keys.truncate(open.keys);
@@ -591,6 +610,35 @@ pub fn utf16_cmp(a: &[u8], b: &[u8]) -> std::cmp::Ordering {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_canonical_check_counts_the_keys_it_holds_and_stops_at_its_budget() {
+        let keys = 4096;
+        let mut text = String::from("{");
+        for i in 0..keys {
+            if i > 0 {
+                text.push(',');
+            }
+            text.push_str("\"k");
+            text.push_str(&i.to_string());
+            text.push_str("\":0");
+        }
+        text.push('}');
+        let text = text.into_bytes();
+        let full = Budget::new(usize::MAX);
+        assert!(canonical(&text, &full));
+        let need = full.peak();
+        assert!(
+            need >= 2 * keys * std::mem::size_of::<&[u8]>(),
+            "need {need}"
+        );
+        assert!(canonical(&text, &Budget::new(need)));
+        let short = Budget::new(need - 1);
+        assert!(!canonical(&text, &short));
+        assert!(short.peak() < need);
+        let repeated = br#"{"a":1,"b":2,"a":3}"#;
+        assert!(!canonical(repeated, &Budget::new(usize::MAX)));
+    }
 
     #[test]
     fn long_or_null_follows_the_kotlinx_numeric_lexer() {

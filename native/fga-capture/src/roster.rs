@@ -1,16 +1,11 @@
-use crate::DEFAULT_READ_SIZE;
 use crate::budget::Budget;
-use crate::decode::SliceSource;
 use crate::element::{
-    array, content, field, is_blank, is_primitive, live, long, object, objects_in, owned,
+    array, content, field, is_blank, is_primitive, live, long, object, objects_in,
 };
-use crate::json;
 use crate::meter::{Meter, Metered, Over, arc_heap, set_heap, vec_heap};
 use crate::response::ParsedResponse;
-use crate::state::{READ_LIMIT, STATE_CAP, temp_path};
-use crate::store::{ARR, LIT, OBJ, STR, Store, key_end};
-use crate::text;
-use crate::view::Selection;
+use crate::state::{Fault, READ_LIMIT, READ_MEMORY, STATE_CAP, file_bytes, file_tape, temp_path};
+use crate::store::{ARR, LIT, OBJ, STR, key_end};
 use crate::write::{Count, Sink, items, occurrences, tag, text as escaped};
 use std::collections::{HashMap, HashSet};
 use std::io::{self, Read, Write};
@@ -1218,24 +1213,15 @@ pub fn read_friends_file(path: &Path) -> ReadRoster {
     if !meta.is_file() {
         return ReadRoster::Unreadable;
     }
-    if meta.len() > READ_LIMIT {
-        return ReadRoster::TooLarge;
+    read_friends_from(file, meta.len())
+}
+
+fn read_friends_from<R: Read>(source: R, len: u64) -> ReadRoster {
+    match file_bytes(source, len, READ_LIMIT) {
+        Ok(bytes) => read_friends(&bytes),
+        Err(Fault::Unreadable) => ReadRoster::Unreadable,
+        Err(Fault::Over) => ReadRoster::TooLarge,
     }
-    let mut bytes = Vec::new();
-    let Ok(wanted) = usize::try_from(meta.len()) else {
-        return ReadRoster::TooLarge;
-    };
-    if bytes.try_reserve_exact(wanted).is_err() {
-        return ReadRoster::Unreadable;
-    }
-    if file
-        .take(READ_LIMIT.saturating_add(1))
-        .read_to_end(&mut bytes)
-        .is_err()
-    {
-        return ReadRoster::Unreadable;
-    }
-    read_friends(&bytes)
 }
 
 pub fn read_friends(bytes: &[u8]) -> ReadRoster {
@@ -1243,28 +1229,43 @@ pub fn read_friends(bytes: &[u8]) -> ReadRoster {
 }
 
 pub fn read_friends_with_cap(bytes: &[u8], cap: usize) -> ReadRoster {
+    read_friends_within(bytes, cap, READ_MEMORY)
+}
+
+fn read_friends_within(bytes: &[u8], cap: usize, memory: usize) -> ReadRoster {
     if bytes.len() as u64 > READ_LIMIT {
         return ReadRoster::TooLarge;
     }
-    let budget = Budget::new(usize::MAX);
-    let source = Box::new(SliceSource::new(bytes));
-    let Ok(mut reader) = text::Text::new(source, DEFAULT_READ_SIZE, true, &budget) else {
-        return ReadRoster::Unreadable;
+    let budget = Budget::new(memory);
+    let tape = match file_tape(bytes, &budget) {
+        Ok(tape) => tape,
+        Err(Fault::Unreadable) => return ReadRoster::Unreadable,
+        Err(Fault::Over) => return ReadRoster::TooLarge,
     };
-    let mut store = Store::new(&budget);
-    let read = json::read(&mut reader, &mut store, &Selection::whole());
-    reader.release(&budget);
-    if read.is_err() {
-        return ReadRoster::Unreadable;
-    }
-    match decode_roster(&store.tape) {
+    let mut meter = Meter::new(memory);
+    decoded(decode_roster(&mut meter, &tape), cap)
+}
+
+fn decoded(read: Decoded<FriendRoster>, cap: usize) -> ReadRoster {
+    match read {
         Ok(roster) if roster.held_bytes() > cap => ReadRoster::TooLarge,
         Ok(roster) => ReadRoster::Loaded(roster),
-        Err(Bad) => ReadRoster::Unreadable,
+        Err(Bad::Malformed) => ReadRoster::Unreadable,
+        Err(Bad::Over) => ReadRoster::TooLarge,
     }
 }
 
-struct Bad;
+#[derive(Debug)]
+enum Bad {
+    Malformed,
+    Over,
+}
+
+impl From<Over> for Bad {
+    fn from(_: Over) -> Bad {
+        Bad::Over
+    }
+}
 
 type Decoded<T> = Result<T, Bad>;
 
@@ -1277,44 +1278,46 @@ fn is_null(tape: &[u8], at: usize) -> bool {
     tag(tape, at) == LIT && scalar_text(tape, at) == b"null"
 }
 
-fn d_long(tape: &[u8], at: usize) -> Decoded<i64> {
-    let element = match tag(tape, at) {
-        LIT => scalar_text(tape, at).to_vec(),
+fn d_long(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<i64> {
+    let value = match tag(tape, at) {
+        LIT => crate::canon::element_long(scalar_text(tape, at)),
         STR => {
             let inner = scalar_text(tape, at);
-            let mut quoted = Vec::with_capacity(inner.len() + 2);
+            let mut quoted = m.exact(inner.len().saturating_add(2))?;
             quoted.push(b'"');
             quoted.extend_from_slice(inner);
             quoted.push(b'"');
-            quoted
+            crate::canon::element_long(&quoted)
         }
-        _ => return Err(Bad),
+        _ => return Err(Bad::Malformed),
     };
-    crate::canon::element_long(&element).ok_or(Bad)
+    value.ok_or(Bad::Malformed)
 }
 
-fn d_int(tape: &[u8], at: usize) -> Decoded<i32> {
-    let value = d_long(tape, at)?;
-    i32::try_from(value).map_err(|_| Bad)
+fn d_int(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<i32> {
+    let value = d_long(m, tape, at)?;
+    i32::try_from(value).map_err(|_| Bad::Malformed)
 }
 
-fn d_opt<T>(tape: &[u8], at: usize, read: fn(&[u8], usize) -> Decoded<T>) -> Decoded<Option<T>> {
+type Field<T> = fn(&mut Meter, &[u8], usize) -> Decoded<T>;
+
+fn d_opt<T>(m: &mut Meter, tape: &[u8], at: usize, read: Field<T>) -> Decoded<Option<T>> {
     if is_null(tape, at) {
         return Ok(None);
     }
-    read(tape, at).map(Some)
+    read(m, tape, at).map(Some)
 }
 
-fn d_string(tape: &[u8], at: usize) -> Decoded<Str> {
+fn d_string(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<Str> {
     if tag(tape, at) != STR {
-        return Err(Bad);
+        return Err(Bad::Malformed);
     }
-    Ok(owned(scalar_text(tape, at)))
+    Ok(m.copy(scalar_text(tape, at))?)
 }
 
 fn d_bool(tape: &[u8], at: usize) -> Decoded<bool> {
     if !is_primitive(tape, at) {
-        return Err(Bad);
+        return Err(Bad::Malformed);
     }
     let text = scalar_text(tape, at);
     if text.eq_ignore_ascii_case(b"true") {
@@ -1322,47 +1325,62 @@ fn d_bool(tape: &[u8], at: usize) -> Decoded<bool> {
     } else if text.eq_ignore_ascii_case(b"false") {
         Ok(false)
     } else {
-        Err(Bad)
+        Err(Bad::Malformed)
     }
 }
 
-fn d_list<T>(tape: &[u8], at: usize, read: fn(&[u8], usize) -> Decoded<T>) -> Decoded<Vec<T>> {
+fn d_list<T>(m: &mut Meter, tape: &[u8], at: usize, read: Field<T>) -> Decoded<Vec<T>> {
     if tag(tape, at) != ARR {
-        return Err(Bad);
+        return Err(Bad::Malformed);
     }
-    items(tape, at).map(|i| read(tape, i)).collect()
+    let mut out = Vec::new();
+    for item in items(tape, at) {
+        let value = read(m, tape, item)?;
+        m.push(&mut out, value)?;
+    }
+    Ok(out)
 }
 
 fn d_object(tape: &[u8], at: usize) -> Decoded<usize> {
     if tag(tape, at) != OBJ {
-        return Err(Bad);
+        return Err(Bad::Malformed);
     }
     Ok(at)
 }
 
-fn d_ce(tape: &[u8], at: usize) -> Decoded<FriendCe> {
+fn d_ce(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<FriendCe> {
     let mut ce = FriendCe::default();
     for e in occurrences(tape, d_object(tape, at)?) {
         match e.key {
-            b"id" => ce.id = d_long(tape, e.value)?,
-            b"limitCount" => ce.limit_count = d_int(tape, e.value)?,
-            b"lv" => ce.lv = d_int(tape, e.value)?,
-            _ => return Err(Bad),
+            b"id" => ce.id = d_long(m, tape, e.value)?,
+            b"limitCount" => ce.limit_count = d_int(m, tape, e.value)?,
+            b"lv" => ce.lv = d_int(m, tape, e.value)?,
+            _ => return Err(Bad::Malformed),
         }
     }
     Ok(ce)
 }
 
-fn d_bond(tape: &[u8], at: usize) -> Decoded<BondEffect> {
-    match d_string(tape, at)?.as_slice() {
+fn d_bond(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<BondEffect> {
+    match d_string(m, tape, at)?.as_slice() {
         b"NpCharge" => Ok(BondEffect::NpCharge),
         b"Base" => Ok(BondEffect::Base),
         b"None" => Ok(BondEffect::None),
-        _ => Err(Bad),
+        _ => Err(Bad::Malformed),
     }
 }
 
-fn d_slot(tape: &[u8], at: usize) -> Decoded<FriendSlot> {
+fn no_appends(m: &mut Meter) -> Metered<Vec<Option<i32>>> {
+    let mut appends = m.exact(NO_APPENDS.len())?;
+    appends.extend_from_slice(&NO_APPENDS);
+    Ok(appends)
+}
+
+fn d_append(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<Option<i32>> {
+    d_opt(m, tape, at, d_int)
+}
+
+fn d_slot(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<FriendSlot> {
     let (mut deck, mut class, mut svt) = (None, None, None);
     let mut s = FriendSlot {
         deck_id: 0,
@@ -1371,7 +1389,7 @@ fn d_slot(tape: &[u8], at: usize) -> Decoded<FriendSlot> {
         lv: 0,
         np: 0,
         skills: Vec::new(),
-        appends: NO_APPENDS.to_vec(),
+        appends: no_appends(m)?,
         ce_id: 0,
         ce_limit_count: 0,
         ce_lv: 0,
@@ -1384,31 +1402,31 @@ fn d_slot(tape: &[u8], at: usize) -> Decoded<FriendSlot> {
     for e in occurrences(tape, d_object(tape, at)?) {
         let v = e.value;
         match e.key {
-            b"deckId" => deck = Some(d_long(tape, v)?),
-            b"classId" => class = Some(d_int(tape, v)?),
-            b"svtId" => svt = Some(d_long(tape, v)?),
-            b"lv" => s.lv = d_int(tape, v)?,
-            b"np" => s.np = d_int(tape, v)?,
-            b"skills" => s.skills = d_list(tape, v, d_int)?,
-            b"appends" => s.appends = d_list(tape, v, |t, i| d_opt(t, i, d_int))?,
-            b"ceId" => s.ce_id = d_long(tape, v)?,
-            b"ceLimitCount" => s.ce_limit_count = d_int(tape, v)?,
-            b"ceLv" => s.ce_lv = d_int(tape, v)?,
-            b"ce2Id" => s.ce2_id = d_opt(tape, v, d_long)?,
-            b"ce2LimitCount" => s.ce2_limit_count = d_opt(tape, v, d_int)?,
-            b"ce2Lv" => s.ce2_lv = d_opt(tape, v, d_int)?,
-            b"updatedAt" => s.updated_at = d_long(tape, v)?,
+            b"deckId" => deck = Some(d_long(m, tape, v)?),
+            b"classId" => class = Some(d_int(m, tape, v)?),
+            b"svtId" => svt = Some(d_long(m, tape, v)?),
+            b"lv" => s.lv = d_int(m, tape, v)?,
+            b"np" => s.np = d_int(m, tape, v)?,
+            b"skills" => s.skills = d_list(m, tape, v, d_int)?,
+            b"appends" => s.appends = d_list(m, tape, v, d_append)?,
+            b"ceId" => s.ce_id = d_long(m, tape, v)?,
+            b"ceLimitCount" => s.ce_limit_count = d_int(m, tape, v)?,
+            b"ceLv" => s.ce_lv = d_int(m, tape, v)?,
+            b"ce2Id" => s.ce2_id = d_opt(m, tape, v, d_long)?,
+            b"ce2LimitCount" => s.ce2_limit_count = d_opt(m, tape, v, d_int)?,
+            b"ce2Lv" => s.ce2_lv = d_opt(m, tape, v, d_int)?,
+            b"updatedAt" => s.updated_at = d_long(m, tape, v)?,
             b"grand" => s.grand = d_bool(tape, v)?,
-            _ => return Err(Bad),
+            _ => return Err(Bad::Malformed),
         }
     }
-    s.deck_id = deck.ok_or(Bad)?;
-    s.class_id = class.ok_or(Bad)?;
-    s.svt_id = svt.ok_or(Bad)?;
+    s.deck_id = deck.ok_or(Bad::Malformed)?;
+    s.class_id = class.ok_or(Bad::Malformed)?;
+    s.svt_id = svt.ok_or(Bad::Malformed)?;
     Ok(s)
 }
 
-fn d_grand(tape: &[u8], at: usize) -> Decoded<FriendGrandSlot> {
+fn d_grand(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<FriendGrandSlot> {
     let (mut seat, mut svt) = (None, None);
     let mut g = FriendGrandSlot {
         seat: 0,
@@ -1416,7 +1434,7 @@ fn d_grand(tape: &[u8], at: usize) -> Decoded<FriendGrandSlot> {
         lv: 0,
         np: 0,
         skills: Vec::new(),
-        appends: NO_APPENDS.to_vec(),
+        appends: no_appends(m)?,
         ce1: FriendCe::default(),
         ce3: FriendCe::default(),
         bond_ce_id: None,
@@ -1425,68 +1443,71 @@ fn d_grand(tape: &[u8], at: usize) -> Decoded<FriendGrandSlot> {
     for e in occurrences(tape, d_object(tape, at)?) {
         let v = e.value;
         match e.key {
-            b"seat" => seat = Some(d_int(tape, v)?),
-            b"svtId" => svt = Some(d_long(tape, v)?),
-            b"lv" => g.lv = d_int(tape, v)?,
-            b"np" => g.np = d_int(tape, v)?,
-            b"skills" => g.skills = d_list(tape, v, d_int)?,
-            b"appends" => g.appends = d_list(tape, v, |t, i| d_opt(t, i, d_int))?,
-            b"ce1" => g.ce1 = d_ce(tape, v)?,
-            b"ce3" => g.ce3 = d_ce(tape, v)?,
-            b"bondCeId" => g.bond_ce_id = d_opt(tape, v, d_long)?,
-            b"bondEffect" => g.bond_effect = d_bond(tape, v)?,
-            _ => return Err(Bad),
+            b"seat" => seat = Some(d_int(m, tape, v)?),
+            b"svtId" => svt = Some(d_long(m, tape, v)?),
+            b"lv" => g.lv = d_int(m, tape, v)?,
+            b"np" => g.np = d_int(m, tape, v)?,
+            b"skills" => g.skills = d_list(m, tape, v, d_int)?,
+            b"appends" => g.appends = d_list(m, tape, v, d_append)?,
+            b"ce1" => g.ce1 = d_ce(m, tape, v)?,
+            b"ce3" => g.ce3 = d_ce(m, tape, v)?,
+            b"bondCeId" => g.bond_ce_id = d_opt(m, tape, v, d_long)?,
+            b"bondEffect" => g.bond_effect = d_bond(m, tape, v)?,
+            _ => return Err(Bad::Malformed),
         }
     }
-    g.seat = seat.ok_or(Bad)?;
-    g.svt_id = svt.ok_or(Bad)?;
+    g.seat = seat.ok_or(Bad::Malformed)?;
+    g.svt_id = svt.ok_or(Bad::Malformed)?;
     Ok(g)
 }
 
-fn d_friend(tape: &[u8], at: usize) -> Decoded<Friend> {
+fn d_friend(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<Friend> {
     let mut user = None;
     let mut f = Friend::new(Vec::new());
     for e in occurrences(tape, d_object(tape, at)?) {
         let v = e.value;
         match e.key {
-            b"userId" => user = Some(d_string(tape, v)?),
-            b"name" => f.name = d_string(tape, v)?,
-            b"lv" => f.lv = d_int(tape, v)?,
-            b"friendCode" => f.friend_code = d_opt(tape, v, d_string)?,
-            b"mainDeckIds" => f.main_deck_ids = d_list(tape, v, d_long)?,
-            b"eventDeckIds" => f.event_deck_ids = d_list(tape, v, d_long)?,
-            b"lastLogin" => f.last_login = d_long(tape, v)?,
-            b"slots" => f.slots = d_list(tape, v, d_slot)?,
-            b"grandSlots" => f.grand_slots = d_list(tape, v, d_grand)?,
-            _ => return Err(Bad),
+            b"userId" => user = Some(d_string(m, tape, v)?),
+            b"name" => f.name = d_string(m, tape, v)?,
+            b"lv" => f.lv = d_int(m, tape, v)?,
+            b"friendCode" => f.friend_code = d_opt(m, tape, v, d_string)?,
+            b"mainDeckIds" => f.main_deck_ids = d_list(m, tape, v, d_long)?,
+            b"eventDeckIds" => f.event_deck_ids = d_list(m, tape, v, d_long)?,
+            b"lastLogin" => f.last_login = d_long(m, tape, v)?,
+            b"slots" => f.slots = d_list(m, tape, v, d_slot)?,
+            b"grandSlots" => f.grand_slots = d_list(m, tape, v, d_grand)?,
+            _ => return Err(Bad::Malformed),
         }
     }
-    f.user_id = user.ok_or(Bad)?;
+    f.user_id = user.ok_or(Bad::Malformed)?;
     Ok(f)
 }
 
-fn decode_roster(tape: &[u8]) -> Decoded<FriendRoster> {
+fn decode_roster(m: &mut Meter, tape: &[u8]) -> Decoded<FriendRoster> {
     let mut roster = FriendRoster::default();
     for e in occurrences(tape, d_object(tape, 0)?) {
         match e.key {
-            b"updatedAt" => roster.updated_at = d_long(tape, e.value)?,
+            b"updatedAt" => roster.updated_at = d_long(m, tape, e.value)?,
             b"friends" => {
                 let mut friends: Vec<Arc<RosterEntry>> = Vec::new();
                 let mut index: HashMap<Str, usize> = HashMap::new();
                 for f in occurrences(tape, d_object(tape, e.value)?) {
-                    let key = owned(f.key);
-                    let entry = Arc::new(RosterEntry::new(key.clone(), d_friend(tape, f.value)?));
+                    let key = m.copy(f.key)?;
+                    let entry_key = m.bytes(&key)?;
+                    let friend = d_friend(m, tape, f.value)?;
+                    let entry = m.arc(RosterEntry::new(entry_key, friend))?;
                     match index.get(&key).copied().and_then(|i| friends.get_mut(i)) {
                         Some(slot) => *slot = entry,
                         None => {
+                            m.map_room(&mut index)?;
                             index.insert(key, friends.len());
-                            friends.push(entry);
+                            m.push(&mut friends, entry)?;
                         }
                     }
                 }
                 roster.friends = friends;
             }
-            _ => return Err(Bad),
+            _ => return Err(Bad::Malformed),
         }
     }
     Ok(roster)
@@ -1495,6 +1516,139 @@ fn decode_roster(tape: &[u8]) -> Decoded<FriendRoster> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct Spaces(usize);
+
+    impl Read for Spaces {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            let n = buf.len().min(4096);
+            buf.iter_mut().take(n).for_each(|b| *b = b' ');
+            self.0 += n;
+            Ok(n)
+        }
+    }
+
+    fn tape_of(bytes: &[u8]) -> Vec<u8> {
+        file_tape(bytes, &Budget::new(usize::MAX)).unwrap()
+    }
+
+    fn held_heap(roster: &FriendRoster) -> usize {
+        vec_heap(&roster.friends) + sum(&roster.friends, entry_heap)
+    }
+
+    fn amplifying_friends(friends: usize) -> Vec<u8> {
+        let mut out = String::from(r#"{"updatedAt":1,"friends":{"#);
+        for i in 0..friends {
+            if i > 0 {
+                out.push(',');
+            }
+            out.push('"');
+            out.push_str(&i.to_string());
+            out.push_str(r#"":{"userId":""}"#);
+        }
+        out.push_str("}}");
+        out.into_bytes()
+    }
+
+    const FILE: &str = r#"{"updatedAt":5,"friends":{"11":{"userId":"11","name":"A","lv":90,"friendCode":"123","mainDeckIds":[1,2],"eventDeckIds":[3],"lastLogin":7,"slots":[{"deckId":1,"classId":1,"svtId":100100,"lv":90,"np":1,"skills":[10,9,8],"appends":[null,10,null,null,null],"ceId":9400340,"ceLimitCount":4,"ceLv":100,"ce2Id":5,"ce2LimitCount":"1","ce2Lv":null,"updatedAt":6,"grand":true}],"grandSlots":[{"seat":1,"svtId":2,"skills":[1],"appends":[1,2,3,4,5],"ce1":{"id":1,"lv":2},"ce3":{"limitCount":4},"bondCeId":3,"bondEffect":"NpCharge"}]},"12":{"userId":"12"},"11":{"userId":"11","name":"B"}}}"#;
+
+    #[test]
+    fn an_amplifying_friends_file_is_refused_before_its_limit() {
+        let bytes = amplifying_friends(600_000);
+        assert!(bytes.len() as u64 <= READ_LIMIT);
+        let budget = Budget::new(READ_MEMORY);
+        let tape = file_tape(&bytes, &budget).unwrap();
+        assert!(budget.peak() <= READ_MEMORY);
+        let mut full = Meter::new(usize::MAX);
+        let Ok(roster) = decode_roster(&mut full, &tape) else {
+            panic!("the file did not decode without a limit");
+        };
+        println!(
+            "c2 read friends: file={} tape={} held={} metered={}",
+            bytes.len(),
+            budget.peak(),
+            roster.held_bytes(),
+            full.used()
+        );
+        assert_eq!(roster.friend_count(), 600_000);
+        assert!(roster.held_bytes() <= STATE_CAP);
+        assert!(full.used() >= held_heap(&roster));
+        assert!(full.used() > READ_MEMORY, "used {}", full.used());
+        drop(roster);
+        let mut limited = Meter::new(READ_MEMORY);
+        assert!(matches!(decode_roster(&mut limited, &tape), Err(Bad::Over)));
+        assert!(limited.used() <= READ_MEMORY);
+        assert_eq!(read_friends(&bytes), ReadRoster::TooLarge);
+    }
+
+    #[test]
+    fn the_read_roster_is_metered_while_it_is_built() {
+        let tape = tape_of(FILE.as_bytes());
+        let mut meter = Meter::new(usize::MAX);
+        let Ok(roster) = decode_roster(&mut meter, &tape) else {
+            panic!("the file did not decode");
+        };
+        assert_eq!(roster.friend_count(), 2);
+        assert_eq!(
+            roster.get(b"11").map(|f| f.name.as_slice()),
+            Some(b"B".as_slice())
+        );
+        assert!(
+            meter.used() >= held_heap(&roster),
+            "used {} held {}",
+            meter.used(),
+            held_heap(&roster)
+        );
+        assert_eq!(read_friends(FILE.as_bytes()), ReadRoster::Loaded(roster));
+    }
+
+    #[test]
+    fn a_friends_decode_over_its_budget_is_too_large() {
+        let bytes = FILE.as_bytes();
+        let decode = Budget::new(usize::MAX);
+        let tape = file_tape(bytes, &decode).unwrap();
+        let need = decode.peak();
+        let mut meter = Meter::new(usize::MAX);
+        assert!(decode_roster(&mut meter, &tape).is_ok());
+        assert!(meter.used() < need, "meter {} decode {need}", meter.used());
+        assert!(matches!(
+            read_friends_within(bytes, STATE_CAP, need),
+            ReadRoster::Loaded(_)
+        ));
+        assert_eq!(
+            read_friends_within(bytes, STATE_CAP, need - 1),
+            ReadRoster::TooLarge
+        );
+    }
+
+    #[test]
+    fn a_failed_allocation_in_a_friends_read_is_too_large_and_not_unreadable() {
+        assert!(matches!(Bad::from(Over::OutOfMemory), Bad::Over));
+        assert!(matches!(Bad::from(Over::TooLarge), Bad::Over));
+        assert_eq!(
+            decoded(Err(Bad::from(Over::OutOfMemory)), STATE_CAP),
+            ReadRoster::TooLarge
+        );
+        assert_eq!(
+            decoded(Err(Bad::Malformed), STATE_CAP),
+            ReadRoster::Unreadable
+        );
+    }
+
+    #[test]
+    fn a_friends_file_over_the_read_limit_is_refused_before_it_is_read() {
+        let mut source = Spaces(0);
+        assert_eq!(
+            read_friends_from(&mut source, READ_LIMIT + 1),
+            ReadRoster::TooLarge
+        );
+        assert_eq!(source.0, 0);
+        let text = br#"{"updatedAt":5,"friends":{"11":{"userId":"11"}}}"#;
+        assert!(matches!(
+            read_friends_from(&text[..], text.len() as u64),
+            ReadRoster::Loaded(_)
+        ));
+    }
 
     #[test]
     fn a_failed_allocation_in_the_extraction_is_out_of_memory_for_the_roster() {
