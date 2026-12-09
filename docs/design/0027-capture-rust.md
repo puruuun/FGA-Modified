@@ -903,7 +903,7 @@ C2-5 프롬프트(C2-5a)에서 planner가 정한 것과 C2-5a가 그것을 어�
 5. **기간 id는 후보 하나입니다.** 어댑터는 후보 하나를 들고, 기간을 열 수 있는 모든 호출에 넘기며, 답의 `periodIdUsed`가 참일 때만 새 후보로 바꿉니다. 효과가 실패해 `stoppedAt`이 그 기간을 되돌리면 `stoppedAt` 답의 `periodIdUsed`가 거짓으로 돌아갑니다.
    - 테스트: `decision_5_the_period_id_is_used_once_and_released_when_the_open_is_undone`.
 6. **`Servers` 맵은 호출마다 만듭니다.** 엔진은 사본을 들지 않습니다.
-   - 만드는 법(1차 검토, PR #973): 호출 바로 전에 `outsideAccounts()`로 열린 기간이 있는 계정을 읽고, 계정마다 Kotlin 색인의 `serverOf(id)`를 넣습니다. `serverOf`가 `null`인 계정은 뺍니다(엔진은 맵에 없는 계정을 Kotlin `serverOf(it) ?: server`처럼 다룹니다, `outside.rs:686`, `:754-756`). `collect`(`outside`)에는 응답 계정을 더합니다.
+   - 만드는 법(1차 검토, PR #973): 호출 바로 전에 `outsideAccounts()`로 열린 기간이 있는 계정을 읽고, 계정마다 Kotlin 색인의 `serverOf(id)`를 넣습니다. `serverOf`가 `null`인 계정은 뺍니다. 엔진은 맵에 없는 계정을 호출마다 Kotlin과 같이 다룹니다. 스크립트 시작은 Kotlin `serverOf(it) ?: server`(`CaptureOutsideSession.kt:177`)처럼 그 서버의 것으로 보아 닫습니다(`outside.rs:686`). `collect`는 Kotlin `serverOf(it) == server`(`CaptureOutsideSession.kt:115`)처럼 닫지 않습니다(`outside.rs:754-756`, 응답 서버를 모르면 응답 계정 밖을 모두 닫음). 2차 검토(PR #973)에서 고친 글귀입니다. `collect`(`outside`)에는 응답 계정을 더합니다.
    - `collect`에서는 병합 답의 `periodAccounts`가 그 목록과 같습니다. 병합과 `outside` 사이에 열린 기간을 바꾸는 호출이 없기 때문이고, 엔진 재생이 `collect`마다 같은지 봅니다. 그래서 `collect`는 `periodAccounts`를 써도 됩니다. 스크립트 시작은 꼭 `outsideAccounts()`를 그때 읽습니다. 앞선 병합 답의 목록에는 그 응답의 `outside`가 연 기간이 없습니다(예: JP `item/use`가 연 JP 기간을 KR 스크립트 시작이 닫음).
    - 테스트: `decision_6_the_servers_map_comes_with_every_call`, `a_script_start_takes_servers_from_the_open_periods_read_right_before_it`, 엔진 재생(`c2_engine.rs`가 이 방법으로 맵을 만듦).
 7. **게임 밖 실패는 세지 않는 경고 하나씩입니다.** `Outcome.failure`, 실패한 효과, 실패한 `stoppedAt`이 각각 하나입니다. 실패한 `stoppedAt` 뒤에는 `publish()`의 `Publish`를 실행합니다. `delete()`, `rename`, `delete(userId)`(`CaptureTracker.kt:303-326`)는 지금처럼 던집니다.
@@ -916,12 +916,16 @@ C2-5 프롬프트(C2-5a)에서 planner가 정한 것과 C2-5a가 그것을 어�
 10. **패닉은 `HandlerFailure`이고, 엔진은 반쯤 바뀐 상태로 이어 가지 않습니다.** 두 길(모든 호출을 되돌리기, 사용 불가로 표시) 가운데 **사용 불가로 표시**를 골랐습니다.
     - 까닭: 호출 하나가 바꾸는 것(상주 상태와 세대, 명단 단계, run, 열린 기간, 효과 목록)이 여러 곳이라, 모두 되돌리는 길은 호출마다 되돌림 코드가 필요하고 그 코드도 틀릴 수 있습니다. 표시는 한 곳(`Mark`의 `Drop`)입니다.
     - 구현: 모든 호출이 `Mark`를 들고 시작합니다. 호출 중 패닉이 나면 `Mark`가 그 호출의 종류를 이유로 남기고, 그 뒤의 모든 호출은 `Unavailable`(102)입니다. 세션은 호출 동안 슬롯에서 꺼내 쓰므로 패닉이 나면 세션도 버려집니다.
-    - 테스트: `decision_10_a_panic_in_the_middle_of_any_call_makes_the_engine_unavailable`(33종의 호출마다 바꾸는 중간에 패닉), `decision_10_after_the_mark_every_call_but_status_is_unavailable_and_changes_nothing`(표시 뒤 34종 모두 102, 파일과 상주 상태 그대로).
+    - 테스트: `decision_10_a_panic_in_the_middle_of_any_call_makes_the_engine_unavailable`(36종의 호출마다 바꾸는 중간에 패닉), `decision_10_after_the_mark_every_call_but_status_is_unavailable_and_changes_nothing`(표시 뒤 37종 모두 102, 파일과 상주 상태 그대로).
     - 그 결과(저장하지 않은 변경, 이유가 호출 종류뿐인 것)는 C2.8 "C2-5 결정에서 생긴 차이"에 적었습니다.
 11. **문자열은 답 JSON 안에서 `\udXXX` 이스케이프로 보냅니다**(planner, 2026-12-10, PR #973 1차 검토). C2-4 8절이 적은 `Wtf8::utf16()`과 `NewString` 대신, 짝 없는 서로게이트를 그 단위의 `\udXXX`로 써서 답을 `byte[]` JSON 하나로 보냅니다.
     - 근거: Opus가 kotlinx로 28가지 경우를 `parseToJsonElement`와 `decodeFromStream` 둘로 풀어 보았고, 둘 다 정확히 `Wtf8::utf16()`과 같은 단위를 냈습니다.
     - 구현: `write.rs`의 `Units` 싱크(`units()`가 참)와 `units_text`.
     - 테스트: `the_reply_string_fixture_is_what_the_reply_encoder_writes`(Rust가 쓴 답 바이트와 단위를 `native/fga-capture/tests/c2/engine/`에 고정), Kotlin `CaptureEngineReplyTest`(같은 바이트를 두 방법으로 풀어 단위 비교), `unit_text_escapes_quotes_backslashes_controls_and_lone_surrogates`, `an_entry_id_with_a_lone_surrogate_goes_out_as_a_unit_escape`.
+12. **파일 일만 디스크 스레드에서, 계산은 부르는 스레드에서 합니다**(planner, 2026-12-10, PR #973 2차 검토). 지금 Kotlin은 파일 읽기와 풀기, 직렬화와 쓰기만 낮은 우선순위의 `capture-disk` 스레드(`disk.run`, #258)에서 돌리고 병합 같은 계산은 부르는 스레드(응답이면 연결 스레드)에서 합니다. 계산을 디스크 스레드로 옮기면 게임이 그 스레드를 밀어내는 동안 연결 스레드가 기다려 완료 기준 5를 해칠 수 있고, C2의 규칙은 Kotlin의 동작(일이 도는 자리 포함)을 지키는 것입니다.
+    - 구현: 계산하는 호출(`merge`, `restore`, 주회 호출 넷, `roster`)은 파일을 읽지 않습니다. 상주가 아니고 아직 읽어 두지 않은 상태나 명단이 필요하면 아무것도 바꾸지 않고 `needsDisk`로 답하고, Kotlin은 `disk.run { load() }` 뒤 같은 호출을 다시 부릅니다. 청하는 때는 Kotlin이 지금 디스크 스레드로 넘어가는 때와 같습니다. `diagnose`(만들기)와 `writeDiagnostic`(쓰기), `loadFolder`(읽기)와 `adoptFolder`(판정)로 나눴고, `readState`는 상주 답을 부르는 스레드에서 먼저 봅니다.
+    - 디스크 스레드에 남은 작은 일 셋(`readState(disk = true)`의 답 복사, `prefetch`의 맵 조회와 넣기, `loadFolder`의 id 검사)과 그 까닭은 기록 7절 "디스크 스레드"에 있습니다. 모두 연결 스레드의 응답 처리 밖입니다.
+    - 테스트: `only_the_disk_calls_touch_files_and_the_others_ask_for_them`(호출마다 파일 일 수), `a_restore_asks_for_a_state_that_is_not_resident`, `a_load_serves_only_the_next_call_and_only_its_account`, `a_run_call_whose_own_account_is_unreadable_loads_twice_like_kotlin`, JNI `a_merge_that_needs_a_saved_state_asks_and_the_load_entry_reads_it`, 엔진 재생(`load` 수 고정).
 
 ### R: 계정 라우팅 정리 (개요, C2 뒤)
 
