@@ -1550,7 +1550,11 @@ mod tests {
         out.into_bytes()
     }
 
+    const FRIEND: &str = r#"{"userId":"11","name":"A","lv":90,"friendCode":"123","mainDeckIds":[1,2],"eventDeckIds":[3],"lastLogin":7,"slots":[{"deckId":1,"classId":1,"svtId":100100,"lv":90,"np":1,"skills":[10,9,8],"appends":[null,10,null,null,null],"ceId":9400340,"ceLimitCount":4,"ceLv":100,"ce2Id":5,"ce2LimitCount":"1","ce2Lv":null,"updatedAt":6,"grand":true}],"grandSlots":[{"seat":1,"svtId":2,"skills":[1],"appends":[1,2,3,4,5],"ce1":{"id":1,"lv":2},"ce3":{"limitCount":4},"bondCeId":3,"bondEffect":"NpCharge"}]}"#;
+
     const FILE: &str = r#"{"updatedAt":5,"friends":{"11":{"userId":"11","name":"A","lv":90,"friendCode":"123","mainDeckIds":[1,2],"eventDeckIds":[3],"lastLogin":7,"slots":[{"deckId":1,"classId":1,"svtId":100100,"lv":90,"np":1,"skills":[10,9,8],"appends":[null,10,null,null,null],"ceId":9400340,"ceLimitCount":4,"ceLv":100,"ce2Id":5,"ce2LimitCount":"1","ce2Lv":null,"updatedAt":6,"grand":true}],"grandSlots":[{"seat":1,"svtId":2,"skills":[1],"appends":[1,2,3,4,5],"ce1":{"id":1,"lv":2},"ce3":{"limitCount":4},"bondCeId":3,"bondEffect":"NpCharge"}]},"12":{"userId":"12"},"11":{"userId":"11","name":"B"}}}"#;
+
+    const DISTINCT: &str = r#"{"updatedAt":5,"friends":{"11":{"userId":"11","name":"A","lv":90,"friendCode":"123","mainDeckIds":[1,2],"eventDeckIds":[3],"lastLogin":7,"slots":[{"deckId":1,"classId":1,"svtId":100100,"lv":90,"np":1,"skills":[10,9,8],"appends":[null,10,null,null,null],"ceId":9400340,"ceLimitCount":4,"ceLv":100,"ce2Id":5,"ce2LimitCount":"1","ce2Lv":null,"updatedAt":6,"grand":true}],"grandSlots":[{"seat":1,"svtId":2,"skills":[1],"appends":[1,2,3,4,5],"ce1":{"id":1,"lv":2},"ce3":{"limitCount":4},"bondCeId":3,"bondEffect":"NpCharge"}]},"12":{"userId":"12"}}}"#;
 
     #[test]
     fn an_amplifying_friends_file_is_refused_before_its_limit() {
@@ -1583,23 +1587,43 @@ mod tests {
 
     #[test]
     fn the_read_roster_is_metered_while_it_is_built() {
-        let tape = tape_of(FILE.as_bytes());
+        let tape = tape_of(FRIEND.as_bytes());
+        let mut meter = Meter::new(usize::MAX);
+        let Ok(friend) = d_friend(&mut meter, &tape, 0) else {
+            panic!("the friend did not decode");
+        };
+        assert_eq!(friend.slots.len(), 1);
+        assert_eq!(friend.grand_slots.len(), 1);
+        assert!(
+            meter.used() >= friend_heap(&friend),
+            "used {} held {}",
+            meter.used(),
+            friend_heap(&friend)
+        );
+        let tape = tape_of(DISTINCT.as_bytes());
         let mut meter = Meter::new(usize::MAX);
         let Ok(roster) = decode_roster(&mut meter, &tape) else {
             panic!("the file did not decode");
         };
         assert_eq!(roster.friend_count(), 2);
-        assert_eq!(
-            roster.get(b"11").map(|f| f.name.as_slice()),
-            Some(b"B".as_slice())
-        );
         assert!(
             meter.used() >= held_heap(&roster),
             "used {} held {}",
             meter.used(),
             held_heap(&roster)
         );
-        assert_eq!(read_friends(FILE.as_bytes()), ReadRoster::Loaded(roster));
+        assert_eq!(
+            read_friends(DISTINCT.as_bytes()),
+            ReadRoster::Loaded(roster)
+        );
+        let ReadRoster::Loaded(repeated) = read_friends(FILE.as_bytes()) else {
+            panic!("the file with a repeated friend did not read");
+        };
+        assert_eq!(repeated.friend_count(), 2);
+        assert_eq!(
+            repeated.get(b"11").map(|f| f.name.as_slice()),
+            Some(b"B".as_slice())
+        );
     }
 
     #[test]
