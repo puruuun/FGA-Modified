@@ -447,7 +447,7 @@ mod checks {
         let text = std::fs::read_to_string(file).unwrap();
         let mut lines = text.lines();
         let header: Value = serde_json::from_str(lines.next().unwrap()).unwrap();
-        assert_eq!(header["format"], 4);
+        assert_eq!(header["format"], 5);
         let flow = header["flow"].as_str().unwrap().to_owned();
         tally.flows += 1;
         let root = c2::temp_dir("c2-steps-outside");
@@ -777,19 +777,19 @@ mod checks {
             replay(file, &mut tally);
         }
         report("synthetic", &tally);
-        assert_eq!(tally.flows, 15);
-        assert_eq!(tally.lines, 93);
-        assert_eq!(tally.steps, 92);
+        assert_eq!(tally.flows, 16);
+        assert_eq!(tally.lines, 96);
+        assert_eq!(tally.steps, 95);
         assert_eq!(tally.roster_lines.values().sum::<usize>(), 11);
-        assert_eq!(tally.op_lines, 69);
-        assert_eq!(tally.run_calls.values().sum::<usize>(), 75);
+        assert_eq!(tally.op_lines, 70);
+        assert_eq!(tally.run_calls.values().sum::<usize>(), 76);
         assert_eq!(tally.run_calls.get("finish"), Some(&4));
-        assert_eq!(tally.run_responses, 92);
+        assert_eq!(tally.run_responses, 95);
         assert_eq!(tally.delivered, 8);
         assert_eq!(tally.finished, 4);
-        assert_eq!(tally.outside_lines, 168);
+        assert_eq!(tally.outside_lines, 172);
         assert_eq!(tally.outside_op_lines, 7);
-        assert_eq!(tally.outside_calls.values().sum::<usize>(), 180);
+        assert_eq!(tally.outside_calls.values().sum::<usize>(), 184);
         assert_eq!(tally.hand_overs, 23);
         assert_eq!(
             tally.overwrites,

@@ -632,6 +632,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn unit_text_escapes_quotes_backslashes_controls_and_lone_surrogates() {
+        let mut bytes: Vec<u8> = br#"a"b\c"#.to_vec();
+        bytes.extend_from_slice(&[0x01, 0x08, 0x09, 0x0A, 0x0C, 0x0D, 0x1F, REPL_BYTE]);
+        bytes.extend_from_slice(&[0xED, 0xA0, 0x80, b'x', 0xED, 0xB0, 0x80]);
+        bytes.extend_from_slice("\u{1F600}".as_bytes());
+        let mut out = Vec::new();
+        units_text(&bytes, &mut out);
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            concat!(
+                r#"a\"b\\c\u0001\b\t\n\f\r\u001f"#,
+                "\u{FFFD}",
+                r#"\ud800x\udc00"#,
+                "\u{1F600}"
+            )
+        );
+    }
+
+    #[test]
     fn the_file_writer_and_the_value_writer_replace_the_same_bytes() {
         let cases: [(&[u8], &str); 9] = [
             (&[b'a', REPL_BYTE, b'b'], "a\u{FFFD}b"),

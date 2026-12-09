@@ -93,8 +93,9 @@ class CaptureC2StepsExportTest {
                 put("detail", BattleCorpusCases.detailText(trace.gains))
             }
             after.forEach { (key, value) -> put(key, value) }
+            trace.index?.let { put("index", it) }
         }
-        line(buildJsonObject { put("format", 4); put("flow", name); put("full", full) }.toString())
+        line(buildJsonObject { put("format", 5); put("flow", name); put("full", full) }.toString())
         val harness = CaptureReplayHarness(folder, nextPeriodId = { "period-${++counter}" }, onMerge = { trace ->
             check(trace.responseId == null || trace.responseId == trace.id) { "$name: the traced account ${trace.id} differs from ${trace.responseId}" }
             check(pendingStep == null || pendingStep === trace.step)
@@ -126,6 +127,8 @@ class CaptureC2StepsExportTest {
                 "newLogin" to JsonPrimitive(trace.newLogin),
                 "state" to bytesRecord(nextBytes, full),
                 "summary" to if (changed) summaryJson.encodeToJsonElement(AccountSummary.serializer(), AccountSummary.from(next!!, trace.step.time)) else JsonNull,
+                "indexBefore" to trace.indexBefore,
+                "indexAfter" to trace.indexAfter,
             )
         }, onRoster = { trace ->
             check(pendingStep == null || pendingStep === trace.step)
@@ -182,6 +185,8 @@ class CaptureC2StepsExportTest {
                 put("open", JsonArray(trace.open.map(::entry)))
                 put("filesBefore", periodFiles(trace.filesBefore))
                 put("files", periodFiles(trace.files))
+                put("indexBefore", trace.indexBefore)
+                put("index", trace.index)
             }
         })
         harness.run(steps) {

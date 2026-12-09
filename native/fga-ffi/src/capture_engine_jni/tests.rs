@@ -546,3 +546,180 @@ fn a_full_waiting_table_is_code_103_and_a_failed_write_is_code_104() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+const LOGIN_WITH_SERVANT: &[u8] = br#"{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":0}}],"cache":{"replaced":{"userGame":[{"userId":"70001","name":"Sample","lv":10,"exp":100,"qp":1000,"actMax":140,"actRecoverAt":1800000000}],"tblUserGame":[{"userId":"70001","friendPoint":5000}],"userItem":[{"userId":"70001","itemId":100,"num":10},{"userId":"70001","itemId":6001,"num":5}],"userSvt":[{"userId":"70001","id":5001,"svtId":100100,"lv":80}],"userSvtCollection":[{"userId":"70001","svtId":100100,"friendship":10,"friendshipRank":5,"friendshipExceedCount":0}]},"serverTime":1800000000}}"#;
+const BATTLE_SETUP: &[u8] = br#"{"cache":{"updated":{"battle":[{"id":11,"questId":94000101}]}}}"#;
+const BATTLE_RESULT: &[u8] = br#"{"response":[{"nid":"battle_result","resCode":"00","success":{"resultDropInfos":[{"type":2,"objectId":6001,"num":2},{"type":2,"objectId":1,"num":1000}],"phaseClearQp":100,"firstClearRewardQp":0,"oldUserGame":[{"userId":"70001","exp":100}],"oldUserSvtCollection":[{"svtId":100100,"friendship":10,"friendshipRank":5}],"oldUserSvt":[],"myDeck":{"svts":[{"id":1,"userSvtId":5001}]}}}],"cache":{"updated":{"userGame":[{"userId":"70001","exp":250}],"userSvtCollection":[{"userId":"70001","svtId":100100,"friendship":60,"friendshipRank":5,"friendshipExceedCount":0}],"userItem":[{"userId":"70001","itemId":6001,"num":7}]}}}"#;
+
+fn respond(engine: &Engine, path: &str, body: &[u8], load: bool, now: i64) -> (u64, Value) {
+    let parsed = json(&parse_entry_with(engine, || {
+        Ok((path.to_owned(), body.to_vec(), None))
+    }));
+    let handle = parsed["handle"].as_u64().unwrap();
+    let merged = json(&merge_entry_with(engine, || {
+        Ok((handle, "70001".to_owned(), load, true, true, now))
+    }));
+    (handle, merged)
+}
+
+fn run_more_flow(engine: &Engine, root: &Path) {
+    json(&open_entry_with(engine, || {
+        Ok(root.to_string_lossy().into_owned())
+    }));
+    json(&outside_load_entry_with(engine, || Ok(Vec::new())));
+    json(&outside_set_running_entry_with(engine, || {
+        Ok((true, 1_800_000_001))
+    }));
+    let mut servers = Servers::new();
+    servers.insert("70001".to_owned(), "KR".to_owned());
+    let view = IndexView {
+        ids: vec!["70001".into()],
+        current: vec!["70001".into()],
+        server_current: vec![("KR".into(), "70001".into())],
+    };
+    let (login, merged) = respond(
+        engine,
+        "login/top",
+        LOGIN_WITH_SERVANT,
+        false,
+        1_800_000_010,
+    );
+    assert_eq!(merged["result"], "changed");
+    json(&release_entry_with(engine, || Ok(login)));
+    let start = json(&run_start_entry_with(engine, || {
+        Ok((true, "KR".to_owned(), view.clone()))
+    }));
+    assert_eq!(start["failure"], Value::Null);
+    let (setup, _) = respond(engine, "battle/setup", BATTLE_SETUP, true, 1_800_000_050);
+    json(&run_entry_with(engine, || {
+        Ok((setup, Some("KR".to_owned()), 1_800_000_050))
+    }));
+    json(&release_entry_with(engine, || Ok(setup)));
+    let (result, merged) = respond(engine, "battle/result", BATTLE_RESULT, true, 1_800_000_060);
+    assert_eq!(merged["result"], "changed");
+    let ran = json(&run_entry_with(engine, || {
+        Ok((result, Some("KR".to_owned()), 1_800_000_060))
+    }));
+    assert_eq!(ran["failure"], Value::Null);
+    assert_eq!(ran["delivered"], true);
+    assert!(ran["battle"].is_object(), "{}", ran["battle"]);
+    assert!(ran["battle"]["drops"].is_object() || ran["battle"]["drops"].is_array());
+    json(&release_entry_with(engine, || Ok(result)));
+    json(&run_discard_entry_with(engine, || Ok(())));
+    let friends = json(&parse_entry_with(engine, || {
+        Ok(("friend/top".to_owned(), FRIEND_TOP.to_vec(), None))
+    }));
+    let friends = friends["handle"].as_u64().unwrap();
+    let diagnosed = json(&diagnose_entry_with(engine, || {
+        Ok((friends, "KR".to_owned(), 1_800_000_070))
+    }));
+    assert_eq!(diagnosed["diagnostic"], "written");
+    assert!(
+        root.join("diagnostics")
+            .join("friend-fields.json")
+            .is_file()
+    );
+    json(&release_entry_with(engine, || Ok(friends)));
+    let (item, merged) = respond(engine, "item/use", ITEM_USE, true, 1_800_000_080);
+    assert_eq!(merged["result"], "changed");
+    let outcome = json(&outside_entry_with(engine, || {
+        Ok((
+            item,
+            Some("KR".to_owned()),
+            servers.clone(),
+            1_800_000_080,
+            "period-1".to_owned(),
+        ))
+    }));
+    let effects = outcome["effects"].as_array().unwrap().clone();
+    let save = effects.iter().find(|e| e.get("save").is_some()).unwrap();
+    assert_eq!(save["save"], "70001");
+    assert!(save["unlessStateFile"].is_boolean());
+    let write_at = effects
+        .iter()
+        .position(|e| e.get("write").is_some())
+        .unwrap();
+    json(&effect_entry_with(engine, || Ok(write_at)));
+    json(&release_entry_with(engine, || Ok(item)));
+    json(&save_state_entry_with(engine, || Ok("70001".to_owned())));
+    let loaded = json(&outside_load_entry_with(engine, || {
+        Ok(vec!["70001".to_owned()])
+    }));
+    assert_eq!(loaded["restores"].as_array().unwrap().len(), 1);
+    assert_eq!(loaded["restores"][0]["account"], "70001");
+    let skipped = json(&restore_entry_with(engine, || Ok((0, i64::MAX, true))));
+    assert_eq!(skipped["restore"], "notApplied");
+    let restored = json(&restore_entry_with(engine, || Ok((0, 0, true))));
+    assert_eq!(restored["restore"], "restored");
+    assert!(restored["generation"].as_u64().is_some());
+    assert!(restored["summary"]["masterName"].is_string());
+    assert!(restored["summary"]["lastUpdateTime"].is_i64());
+    assert!(restored["gameName"].is_string() || restored["gameName"].is_null());
+    assert!(restored["gameNameMalformed"].is_boolean());
+    let started = json(&outside_script_start_entry_with(engine, || {
+        Ok((true, "KR".to_owned(), servers.clone(), 1_800_000_100))
+    }));
+    let hand_over = started["effects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find_map(|e| e.get("handOver"))
+        .unwrap()
+        .clone();
+    assert_eq!(hand_over["id"], "period-1");
+    assert_eq!(hand_over["accountId"], "70001");
+    assert!(hand_over["startedAt"].as_i64().unwrap() <= hand_over["endedAt"].as_i64().unwrap());
+    assert_eq!(hand_over["period"]["accountId"], "70001");
+    let not_held = json(&save_state_entry_with(engine, || Ok("70002".to_owned())));
+    assert_eq!(not_held["saved"], "notHeld");
+    std::fs::create_dir_all(root.join("accounts").join("70003")).unwrap();
+    let dropped = json(&adopt_folder_entry_with(engine, || {
+        Ok(("70003".to_owned(), 0))
+    }));
+    assert_eq!(dropped["folder"], "unreadable");
+}
+
+#[test]
+fn the_restored_battle_written_diagnostic_hand_over_and_dropped_replies_decode() {
+    let root = temp_root("more-replies");
+    let engine = Engine::new();
+    run_more_flow(&engine, &root);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_panic_while_the_engine_is_made_is_code_100() {
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let reply = with_engine(
+        || -> &'static Engine { panic!("engine init") },
+        |_| unreachable!(),
+    );
+    std::panic::set_hook(hook);
+    assert_eq!(reply, vec![CODE_PANIC]);
+    let engine = Engine::new();
+    let status = with_engine(|| &engine, |e| status_entry_with(e, || Ok(())));
+    assert_eq!(json(&status)["handles"], 0);
+}
+
+#[test]
+fn a_list_is_capped_by_its_total_units() {
+    let mut remaining = MAX_LIST_UNITS;
+    for _ in 0..(MAX_LIST_UNITS / MAX_TEXT_UNITS) {
+        assert_eq!(list_budget_take(&mut remaining, MAX_TEXT_UNITS), Ok(()));
+    }
+    assert_eq!(remaining, 0);
+    assert_eq!(list_budget_take(&mut remaining, 1), Err(ArgumentError::Bad));
+    let mut remaining = 10;
+    assert_eq!(
+        list_budget_take(&mut remaining, 11),
+        Err(ArgumentError::Bad)
+    );
+    assert_eq!(list_budget_take(&mut remaining, 10), Ok(()));
+    let mut remaining = MAX_LIST_UNITS;
+    assert_eq!(
+        list_budget_take(&mut remaining, MAX_TEXT_UNITS + 1),
+        Err(ArgumentError::Bad)
+    );
+    const { assert!(MAX_LIST * MAX_TEXT_UNITS > MAX_LIST_UNITS) };
+}

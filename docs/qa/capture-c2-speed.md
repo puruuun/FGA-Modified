@@ -383,3 +383,14 @@
   - `friend/top`(0.89, 0.91배): 시간을 쓰는 단계는 **해석**입니다(Rust 89.6~90.3 ms, Kotlin 53.1~55.6 ms). Rust 해석은 명단 입력(`FriendInput`)과 진단 재료를 해석 때 뽑아 두므로(C2-2 절) Kotlin의 해석보다 하는 일이 많습니다. 해석, 진단, 명단을 더하면 Rust 166.9/166.6 ms, Kotlin 151.3/152.8 ms로 Rust가 약 15 ms 느립니다. 명단 단계(9 MB `friends.json` 읽기와 갱신)는 Rust가 빠르고(76 대 92 ms), 진단도 빠릅니다(0.7 대 5.6 ms). 핸들을 놓을 때 13 MB 해석 결과를 버리는 3 ms가 더 붙습니다. C2-2 절에서는 `friend/top` 해석과 사실이 Kotlin 159.7/164.2, Rust 96.0/96.2 ms였고, 이번 Kotlin 해석(53~56 ms)은 그때보다 훨씬 빠릅니다(데우기 5회 → 20회, 해석만 잼). C1s와 C2-5s의 후보입니다.
   - `follower/list`의 명단 단계는 Rust가 느립니다(75.5~76.5 대 35.3~40.3 ms). 두 쪽 모두 9 MB `friends.json`을 매번 읽습니다(Kotlin `CaptureAccounts.kt:292`, `:172-176`). 줄 전체는 Kotlin의 게임 밖 기록(`AccountDelta.between`, 54~58 ms)이 커서 Rust가 빠릅니다(1.25배). Rust 명단 읽기가 `friend/top` 줄(76 ms)과 같은 값이라, Kotlin이 `follower/list` 때 더 빨리 읽는 까닭(JIT, 버퍼)은 따로 찾지 않았습니다. C2-5s 후보입니다.
 - 나머지 줄은 Rust가 빠릅니다. 작은 응답과 게임 밖 응답의 큰 몫이던 Kotlin `AccountDelta.between`(약 53~63 ms)이 Rust에서는 표가 같으면 건너뛰어 0.002~0.01 ms입니다(C2-4 절). `item/use`의 Rust 1.9 ms는 5 MB 기간 파일 쓰기입니다.
+- Kotlin 열의 해석기(1차 검토, PR #973): Kotlin 열은 `KotlinCaptureParser`로 해석합니다(`CaptureC2EngineSpeedTest.kt:105`). 지금 앱은 `RustCaptureParser`를 씁니다(`CaptureTracker.kt:48-49`). 같은 C1 Rust 해석기에 JNI와 보기(`view`)의 kotlinx 풀기가 붙은 길입니다. 그래서 `login/top`, `friend/top`의 해석 줄은 앱이 지금 돌리지 않는 해석기와 비교한 것입니다. 기준 5(태블릿)는 지금 앱의 길(`RustCaptureParser`)과 비교합니다.
+- Opus의 다시 잼(1차 검토, 같은 PC, 같은 방법, 세 번, ms, Kotlin / Rust)
+
+| 측정 | 1회 | 2회 | 3회 |
+|---|---|---|---|
+| `login/top` | 40.43 / 36.43 | 27.33 / 37.28 | 24.31 / 36.85 |
+| `friend/top` | 149.48 / 173.37 | 150.58 / 167.30 | 143.21 / 168.94 |
+| `follower/list` | 100.45 / 80.07 | 96.16 / 75.90 | 88.86 / 75.14 |
+
+  - `login/top`의 Kotlin 값은 24~40 ms로 흔들리고 Rust는 36~37 ms로 고릅니다. `friend/top`은 세 번 모두 Rust가 느리고(약 17~25 ms), `follower/list`는 세 번 모두 Rust가 빠릅니다.
+  - 단계: 같은 9 MB `friends.json`을 처음부터 끝까지 읽을 때, Rust의 풀기(약 71 ms)가 kotlinx의 풀기(약 37 ms)보다 약 1.8배 느립니다. C2-5s 후보입니다.

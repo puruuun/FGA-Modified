@@ -30,9 +30,12 @@ mod checks {
         roster_lines: BTreeMap<String, usize>,
         roster_changed: usize,
         diagnostics: usize,
+        handle_prefixes: usize,
         resets: BTreeMap<String, usize>,
         run_resets: usize,
-        trims: usize,
+        retains: usize,
+        resident_checks: usize,
+        prefetches: usize,
         op_lines: usize,
         run_calls: BTreeMap<String, usize>,
         run_responses: usize,
@@ -55,6 +58,164 @@ mod checks {
         open: Vec<J>,
         open_bytes: Vec<u8>,
         full: bool,
+        candidate: u64,
+    }
+
+    struct Index {
+        ids: Vec<String>,
+        current: Option<String>,
+        current_servers: Vec<(String, String)>,
+        labels: BTreeMap<String, String>,
+        times: BTreeMap<String, i64>,
+        dirty: Vec<String>,
+        resident: Vec<String>,
+    }
+
+    fn strings(value: &Value) -> Vec<String> {
+        value
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    impl Index {
+        fn of(value: &Value) -> Index {
+            let object = value.as_object().expect("an index record");
+            Index {
+                ids: strings(&object["ids"]),
+                current: object["current"].as_str().map(str::to_owned),
+                current_servers: object["currentServers"]
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_owned()))
+                    .collect(),
+                labels: object["servers"]
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_owned())))
+                    .collect(),
+                times: object["times"]
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.as_i64().unwrap()))
+                    .collect(),
+                dirty: strings(&object["dirty"]),
+                resident: strings(&object["resident"]),
+            }
+        }
+
+        fn has(&self, id: &str) -> bool {
+            self.ids.iter().any(|i| i == id)
+        }
+
+        fn is_current(&self, id: &str) -> bool {
+            self.current.as_deref() == Some(id) || self.current_servers.iter().any(|(_, i)| i == id)
+        }
+
+        fn current_of(&self, server: &str) -> Option<&str> {
+            self.current_servers
+                .iter()
+                .find(|(s, _)| s == server)
+                .map(|(_, id)| id.as_str())
+                .filter(|id| self.labels.get(*id).map(String::as_str) == Some(server))
+        }
+
+        fn current_set(&self) -> Vec<String> {
+            let mut out: Vec<String> = self
+                .current
+                .iter()
+                .cloned()
+                .chain(self.current_servers.iter().map(|(_, id)| id.clone()))
+                .collect();
+            out.sort();
+            out.dedup();
+            out
+        }
+
+        fn view(&self) -> IndexView {
+            IndexView {
+                ids: self.ids.clone(),
+                current: self.current_set(),
+                server_current: self
+                    .current_servers
+                    .iter()
+                    .filter(|(server, _)| self.current_of(server).is_some())
+                    .cloned()
+                    .collect(),
+            }
+        }
+
+        fn keep(&self) -> Vec<String> {
+            let mut out = self.current_set();
+            out.extend(self.dirty.iter().cloned());
+            out.sort();
+            out.dedup();
+            out
+        }
+
+        fn servers_for(&self, accounts: &[String]) -> Servers {
+            accounts
+                .iter()
+                .filter_map(|id| self.labels.get(id).map(|s| (id.clone(), s.clone())))
+                .collect()
+        }
+    }
+
+    fn resident_ids(engine: &Engine) -> Vec<String> {
+        let status = reply::parse(&engine.status().unwrap());
+        let mut ids: Vec<String> = status
+            .get("resident")
+            .items()
+            .iter()
+            .map(|pair| pair.items().first().unwrap().text().unwrap())
+            .collect();
+        ids.sort();
+        ids
+    }
+
+    fn retain_to(label: &str, index: &Index, flow: &Flow, tally: &mut Tally) {
+        if let Err(e) = flow.engine.retain(&index.keep()) {
+            tally
+                .differences
+                .push(format!("{label}: retain engine error {e:?}"));
+            return;
+        }
+        tally.retains += 1;
+        check_resident(label, index, flow, tally);
+    }
+
+    fn check_resident(label: &str, index: &Index, flow: &Flow, tally: &mut Tally) {
+        tally.resident_checks += 1;
+        let held = resident_ids(&flow.engine);
+        if held != index.resident {
+            tally.differences.push(format!(
+                "{label}: resident {held:?} vs {:?}",
+                index.resident
+            ));
+        }
+    }
+
+    fn open_accounts(engine: &Engine) -> Vec<String> {
+        let answer = reply::parse(&engine.outside_accounts().unwrap());
+        answer
+            .get("accounts")
+            .items()
+            .iter()
+            .map(|a| a.text().unwrap())
+            .collect()
+    }
+
+    fn server_of_target(target: &str) -> &'static str {
+        if target.contains("game.fate-go.jp") {
+            "JP"
+        } else {
+            "KR"
+        }
     }
 
     fn fresh(capture: &Path) -> Engine {
@@ -89,23 +250,18 @@ mod checks {
         }
     }
 
-    fn view_for(id: &str) -> IndexView {
-        IndexView {
-            ids: vec![id.to_owned()],
-            current: vec![id.to_owned()],
-            server_current: vec![
-                ("KR".to_owned(), id.to_owned()),
-                ("JP".to_owned(), id.to_owned()),
-            ],
-        }
-    }
-
     fn state_file(flow: &Flow, id: &str) -> Option<Vec<u8>> {
         std::fs::read(flow.accounts.join(id).join(STATE_FILE)).ok()
     }
 
     fn engine_state_equals(flow: &Flow, id: &str, expected: &[u8]) -> bool {
-        if flow.engine.save_state(id).is_err() {
+        let Ok(read) = flow.engine.read_state(id, None, false) else {
+            return false;
+        };
+        let (header, _) = reply::state_parts(&read);
+        if header.get("state").text().as_deref() == Some("resident")
+            && flow.engine.save_state(id).is_err()
+        {
             return false;
         }
         state_file(flow, id).as_deref() == Some(expected)
@@ -247,10 +403,17 @@ mod checks {
                 .all(|(e, x)| entry_matches(reply_bytes, e, x, names))
     }
 
+    struct Responded<'a> {
+        handle: u64,
+        account: &'a str,
+        server: &'a str,
+        period_accounts: Vec<String>,
+    }
+
     fn outside_calls(
         label: &str,
         step: &Value,
-        handle: Option<u64>,
+        response: Option<&Responded<'_>>,
         flow: &mut Flow,
         tally: &mut Tally,
     ) {
@@ -265,22 +428,33 @@ mod checks {
                 Synced::Overwritten => tally.overwrites.push(format!("{label} {name}")),
                 Synced::Missing => diffs.push("files before the call".into()),
             }
-            let servers: Servers = call["servers"]
-                .as_object()
-                .unwrap()
-                .iter()
-                .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_owned())))
-                .collect();
+            let before = Index::of(&call["indexBefore"]);
+            let after = Index::of(&call["index"]);
+            let servers: Servers = match (name, response) {
+                ("collect", Some(r)) => {
+                    if r.period_accounts != open_accounts(&flow.engine) {
+                        diffs.push(
+                            "period accounts of the merge differ from the open periods".into(),
+                        );
+                    }
+                    let mut accounts = r.period_accounts.clone();
+                    accounts.push(r.account.to_owned());
+                    before.servers_for(&accounts)
+                }
+                ("scriptStart", _) => before.servers_for(&open_accounts(&flow.engine)),
+                _ => Servers::new(),
+            };
+            let candidate = format!("period-{}", flow.candidate);
+            if call["periodId"].as_str() != Some(candidate.as_str()) {
+                diffs.push(format!("candidate {candidate} vs {}", call["periodId"]));
+            }
             let engine = &flow.engine;
             let reply = match name {
                 "load" => {
-                    let ids: Vec<String> = call["ids"]
-                        .as_array()
-                        .unwrap()
-                        .iter()
-                        .map(|v| v.as_str().unwrap().to_owned())
-                        .collect();
-                    engine.outside_load(&ids)
+                    if before.ids != strings(&call["ids"]) {
+                        diffs.push("load ids are not the index order".into());
+                    }
+                    engine.outside_load(&before.ids)
                 }
                 "setRunning" => engine.outside_set_running(call["value"].as_bool().unwrap(), t),
                 "scriptStart" => engine.outside_script_start(
@@ -295,14 +469,13 @@ mod checks {
                 "clear" => engine.outside_clear(),
                 "deleteEntry" => engine.outside_delete_entry(&c2::text_with_units(call, "id")),
                 "publish" => engine.outside_publish(),
-                "collect" => match handle {
-                    Some(handle) => engine.outside(
-                        handle,
-                        call["server"].as_str(),
-                        &servers,
-                        t,
-                        call["periodId"].as_str().unwrap(),
-                    ),
+                "collect" => match response {
+                    Some(r) => {
+                        if call["server"].as_str() != Some(r.server) {
+                            diffs.push("collect server".into());
+                        }
+                        engine.outside(r.handle, Some(r.server), &servers, t, &candidate)
+                    }
                     None => panic!("{label}: collect without a response"),
                 },
                 other => panic!("{label}: outside call {other}"),
@@ -318,6 +491,7 @@ mod checks {
             };
             let answer = reply::parse(&bytes);
             if name == "scriptEnd" {
+                retain_to(&format!("{label} outside {name}"), &after, flow, tally);
                 if !call["failure"].is_null() || !call["handOvers"].as_array().unwrap().is_empty() {
                     diffs.push("script end".into());
                 }
@@ -334,11 +508,12 @@ mod checks {
             if name == "load" {
                 for (k, restore) in answer.get("restores").items().iter().enumerate() {
                     let account = restore.get("account").text().unwrap();
-                    let summary_time = match answer_state_time(&flow.engine, &account) {
-                        Some(time) => time,
-                        None => continue,
+                    let Some(summary_time) = before.times.get(&account).copied() else {
+                        diffs.push(format!("restore of {account} without a summary time"));
+                        continue;
                     };
-                    match ask(flow.engine.restore(k, summary_time, true)) {
+                    let current = before.is_current(&account);
+                    match ask(flow.engine.restore(k, summary_time, current)) {
                         Ok(r) => {
                             if r.get("restore").text().as_deref() == Some("restored") {
                                 tally.restores += 1;
@@ -385,11 +560,17 @@ mod checks {
                     break;
                 }
             }
+            let mut used = answer.get("periodIdUsed").boolean() == Some(true);
             if let Some(k) = broke_at {
-                match answer_ok(flow.engine.stopped_at(k)) {
-                    Some(true) => {}
+                match ask(flow.engine.stopped_at(k)) {
+                    Ok(stopped) if stopped.get("ok").boolean() == Some(true) => {
+                        used = stopped.get("periodIdUsed").boolean() == Some(true);
+                    }
                     _ => diffs.push("stopped at".into()),
                 }
+            }
+            if used {
+                flow.candidate += 1;
             }
             tally.hand_overs += hand_overs.len();
             if failed != !call["failure"].is_null() {
@@ -398,9 +579,7 @@ mod checks {
             if failed_in != call["failedIn"].as_str() {
                 diffs.push(format!("failed in {failed_in:?} vs {}", call["failedIn"]));
             }
-            if name != "load"
-                && answer.get("periodIdUsed").boolean() != call["periodIdUsed"].as_bool()
-            {
+            if name != "load" && Some(used) != call["periodIdUsed"].as_bool() {
                 diffs.push("period id used".into());
             }
             if !entries_match(&bytes, &hand_overs, &call["handOvers"], names) {
@@ -417,30 +596,19 @@ mod checks {
                     .differences
                     .push(format!("{label} outside {name}: {d}"));
             }
+            retain_to(&format!("{label} outside {name}"), &after, flow, tally);
         }
     }
 
-    fn answer_ok(reply: Result<Vec<u8>, EngineError>) -> Option<bool> {
-        ask(reply).ok().and_then(|a| a.get("ok").boolean())
-    }
-
-    fn answer_state_time(engine: &Engine, id: &str) -> Option<i64> {
-        let bytes = engine.read_state(id, None, true).ok()?;
-        let (header, _) = reply::state_parts(&bytes);
-        header.get("lastUpdateTime").long()
-    }
-
-    fn state_ref_view(
+    fn state_ref_check(
         label: &str,
         value: &Value,
         flow: &Flow,
         tally: &mut Tally,
-    ) -> Result<IndexView, String> {
+    ) -> Result<(), String> {
         match value {
-            Value::Null => Ok(IndexView::default()),
-            Value::Object(o) if o.contains_key("chain") => {
-                Ok(view_for(o["chain"].as_str().unwrap()))
-            }
+            Value::Null => Ok(()),
+            Value::Object(o) if o.contains_key("chain") => Ok(()),
             Value::Object(o) => {
                 let bytes = o["reset"].as_str().unwrap().as_bytes();
                 let ReadState::Loaded(loaded) = read_state(bytes) else {
@@ -454,7 +622,7 @@ mod checks {
                 if !engine_state_equals(flow, &id, bytes) {
                     return Err(format!("{label}: engine state is not the reset state"));
                 }
-                Ok(view_for(&id))
+                Ok(())
             }
             other => panic!("state reference {other}"),
         }
@@ -486,31 +654,27 @@ mod checks {
         for call in step["run"].as_array().unwrap() {
             let name = call["call"].as_str().unwrap();
             *tally.run_calls.entry(name.to_owned()).or_insert(0) += 1;
-            let view = match name {
-                "newSession" | "discard" => IndexView::default(),
-                _ => match state_ref_view(label, &call["state"], flow, tally) {
-                    Ok(view) => view,
-                    Err(e) => {
-                        tally.differences.push(format!("{label} {name}: {e}"));
-                        continue;
-                    }
-                },
-            };
+            let index = Index::of(&call["index"]);
+            if name == "newSession" {
+                continue;
+            }
+            retain_to(&format!("{label} {name}"), &index, flow, tally);
+            if name != "discard"
+                && let Err(e) = state_ref_check(label, &call["state"], flow, tally)
+            {
+                tally.differences.push(format!("{label} {name}: {e}"));
+                continue;
+            }
+            let view = index.view();
             let mut diffs: Vec<String> = Vec::new();
             let engine = &flow.engine;
             let (reply, after) = match name {
-                "newSession" => (Ok(Vec::new()), None),
                 "discard" => (engine.run_discard(), None),
                 "start" => {
                     let server = call["server"].as_str().unwrap();
-                    let view = match call["currentId"].as_str() {
-                        Some(id) => IndexView {
-                            ids: vec![id.to_owned()],
-                            current: vec![id.to_owned()],
-                            server_current: vec![(server.to_owned(), id.to_owned())],
-                        },
-                        None => IndexView::default(),
-                    };
+                    if index.current_of(server) != call["currentId"].as_str() {
+                        diffs.push("current account of the server".into());
+                    }
                     (
                         engine.run_start(call["running"].as_bool().unwrap(), server, &view),
                         Some(()),
@@ -527,9 +691,7 @@ mod checks {
                 }
                 other => panic!("{label}: call {other}"),
             };
-            if name == "newSession" {
-                continue;
-            }
+            check_resident(&format!("{label} {name}"), &index, flow, tally);
             let bytes = match reply {
                 Ok(bytes) => bytes,
                 Err(e) => {
@@ -702,10 +864,14 @@ mod checks {
         let target = step["target"].as_str().unwrap();
         let path = c2::path_of(target);
         let payload = c2::base64(step["payload"].as_str().unwrap());
-        let parsed = match ask(flow
+        let raw = flow
             .engine
-            .parse(&path, &payload, step["encoding"].as_str()))
-        {
+            .parse(&path, &payload, step["encoding"].as_str());
+        let prefix = raw
+            .as_deref()
+            .ok()
+            .and_then(fga_capture::reply::parse_handle);
+        let parsed = match ask(raw) {
             Ok(parsed) => parsed,
             Err(e) => {
                 tally.differences.push(format!("{label}: parse {e}"));
@@ -713,29 +879,45 @@ mod checks {
             }
         };
         let handle = u64::try_from(parsed.get("handle").long().unwrap()).unwrap();
+        if prefix != Some(handle) {
+            tally.differences.push(format!(
+                "{label}: the parse reply does not start with its handle"
+            ));
+        }
+        tally.handle_prefixes += 1;
         let now = step["t"].as_i64().unwrap();
-        let server = if target.contains("game.fate-go.jp") {
-            "JP"
-        } else {
-            "KR"
-        };
+        let server = server_of_target(target);
         let _ = std::fs::remove_file(flow.capture.join(DIAGNOSTIC_FILE));
-        if let Err(e) = ask(flow.engine.diagnose(handle, server, now)) {
-            tally.differences.push(format!("{label}: diagnose {e}"));
+        let diagnosed = match ask(flow.engine.diagnose(handle, server, now)) {
+            Ok(answer) => answer.get("diagnostic").text(),
+            Err(e) => {
+                tally.differences.push(format!("{label}: diagnose {e}"));
+                None
+            }
+        };
+        let written = std::fs::metadata(flow.capture.join(DIAGNOSTIC_FILE)).is_ok();
+        let expected = if written { "written" } else { "nothing" };
+        if diagnosed.as_deref() != Some(expected) {
+            tally
+                .differences
+                .push(format!("{label}: diagnose {diagnosed:?} vs {expected}"));
         }
         if !step["roster"].is_null() {
             roster_step(&label, step, &parsed, handle, flow, tally);
         }
-        applied_line(&label, step, handle, now, flow, tally);
+        applied_line(&label, step, &parsed, handle, server, now, flow, tally);
         if let Err(e) = ask(flow.engine.release(handle)) {
             tally.differences.push(format!("{label}: release {e}"));
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn applied_line(
         label: &str,
         step: &Value,
+        parsed: &J,
         handle: u64,
+        server: &str,
         now: i64,
         flow: &mut Flow,
         tally: &mut Tally,
@@ -745,18 +927,20 @@ mod checks {
         }
         let id = step["id"].as_str().unwrap().to_owned();
         tally.steps += 1;
-        let load_previous = step["loadPrevious"].as_bool().unwrap();
-        let in_index = match &step["previous"] {
-            Value::Null => {
-                let bytes = flow.engine.read_state(&id, None, false).unwrap();
-                let (header, _) = reply::state_parts(&bytes);
-                if header.get("state").text().as_deref() == Some("resident") {
-                    tally.trims += 1;
-                    flow.engine.drop_account(&id).unwrap();
-                }
-                false
-            }
-            Value::String(s) if s == "chain" => true,
+        let load_previous = parsed.get("replacesAccount").boolean() == Some(false);
+        if Some(load_previous) != step["loadPrevious"].as_bool() {
+            tally
+                .differences
+                .push(format!("{label}: loadPrevious is not the parse reply's"));
+        }
+        let before = Index::of(&step["indexBefore"]);
+        let after = Index::of(&step["indexAfter"]);
+        retain_to(&format!("{label} before the merge"), &before, flow, tally);
+        let in_index = before.has(&id);
+        let current = before.is_current(&id);
+        match &step["previous"] {
+            Value::Null => {}
+            Value::String(s) if s == "chain" => {}
             Value::Object(reset) => {
                 let bytes = reset["reset"].as_str().unwrap().as_bytes();
                 let after: Vec<&str> = reset["after"]
@@ -774,20 +958,20 @@ mod checks {
                         .differences
                         .push(format!("{label}: engine state is not the reset state"));
                 }
-                true
             }
             other => panic!("{label}: previous {other}"),
-        };
-        let merged = match ask(flow
-            .engine
-            .merge(handle, &id, load_previous, in_index, true, now))
-        {
-            Ok(merged) => merged,
-            Err(e) => {
-                tally.differences.push(format!("{label}: merge {e}"));
-                return;
-            }
-        };
+        }
+        let merged =
+            match ask(flow
+                .engine
+                .merge(handle, &id, load_previous, in_index, current, now))
+            {
+                Ok(merged) => merged,
+                Err(e) => {
+                    tally.differences.push(format!("{label}: merge {e}"));
+                    return;
+                }
+            };
         let result = merged.get("result").text().unwrap_or_default();
         if result_name(&result) != step["apply"] {
             tally
@@ -797,6 +981,9 @@ mod checks {
         }
         if merged.get("newLogin").boolean() != step["newLogin"].as_bool() {
             tally.differences.push(format!("{label}: newLogin"));
+        }
+        if result_name(&result) != "mergeFailure" {
+            retain_to(&format!("{label} after the merge"), &after, flow, tally);
         }
         if result == "changed" {
             tally.changed += 1;
@@ -823,7 +1010,10 @@ mod checks {
             if record["routedId"].as_str() != Some(id.as_str()) {
                 tally.differences.push(format!("{label} run: routed id"));
             }
-            let raw = flow.engine.run(handle, record["server"].as_str(), now);
+            if record["server"].as_str() != Some(server) {
+                tally.differences.push(format!("{label} run: server"));
+            }
+            let raw = flow.engine.run(handle, Some(server), now);
             let raw_bytes = raw.clone().unwrap_or_default();
             match ask(raw) {
                 Ok(ran) => {
@@ -857,7 +1047,18 @@ mod checks {
             }
         }
         if step.get("outside").is_some() {
-            outside_calls(label, step, Some(handle), flow, tally);
+            let responded = Responded {
+                handle,
+                account: &id,
+                server,
+                period_accounts: merged
+                    .get("periodAccounts")
+                    .items()
+                    .iter()
+                    .map(|a| a.text().unwrap())
+                    .collect(),
+            };
+            outside_calls(label, step, Some(&responded), flow, tally);
         }
     }
 
@@ -865,7 +1066,7 @@ mod checks {
         let text = std::fs::read_to_string(file).unwrap();
         let mut lines = text.lines();
         let header: Value = serde_json::from_str(lines.next().unwrap()).unwrap();
-        assert_eq!(header["format"], 4);
+        assert_eq!(header["format"], 5);
         let flow_name = header["flow"].as_str().unwrap().to_owned();
         tally.flows += 1;
         let root = c2::temp_dir("c2-engine");
@@ -877,6 +1078,7 @@ mod checks {
             open: Vec::new(),
             open_bytes: Vec::new(),
             full: header["full"].as_bool().unwrap(),
+            candidate: 1,
         };
         for line in lines.filter(|l| !l.is_empty()) {
             let step: Value = serde_json::from_str(line).unwrap();
@@ -893,6 +1095,9 @@ mod checks {
                 }
                 if step.get("outside").is_some() {
                     outside_calls(&label, &step, None, &mut flow, tally);
+                }
+                if op == "appStart" {
+                    prefetch_current(&label, &step, &flow, tally);
                 }
                 match op {
                     "deleteAccount" => {
@@ -916,6 +1121,33 @@ mod checks {
         std::fs::remove_dir_all(&root).ok();
     }
 
+    fn prefetch_current(label: &str, step: &Value, flow: &Flow, tally: &mut Tally) {
+        let Some(load) = step["outside"]
+            .as_array()
+            .and_then(|calls| calls.iter().find(|c| c["call"] == "load"))
+        else {
+            tally
+                .differences
+                .push(format!("{label}: an app start without a load"));
+            return;
+        };
+        let index = Index::of(&load["index"]);
+        let mut ids: Vec<String> = index.current.iter().cloned().collect();
+        for (server, _) in &index.current_servers {
+            if let Some(id) = index.current_of(server) {
+                ids.push(id.to_owned());
+            }
+        }
+        for id in ids {
+            tally.prefetches += 1;
+            if let Err(e) = ask(flow.engine.prefetch(&id)) {
+                tally
+                    .differences
+                    .push(format!("{label}: prefetch {id} {e}"));
+            }
+        }
+    }
+
     fn list(dir: &Path, out: &mut Vec<PathBuf>) {
         let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
             .unwrap()
@@ -933,14 +1165,17 @@ mod checks {
 
     fn report(label: &str, tally: &Tally) {
         println!(
-            "c2 engine {label}: flows={} lines={} steps={} changed={} resets={} run resets={} trims={} roster lines={:?} roster changed={} diagnostics={} op lines={} run calls={:?} run responses={} delivered={} finished={} outside lines={} outside op lines={} outside calls={:?} restores={} hand-overs={} effects={} overwrites={:?} differences={}",
+            "c2 engine {label}: flows={} lines={} steps={} changed={} resets={} run resets={} retains={} resident checks={} prefetches={} handle prefixes={} roster lines={:?} roster changed={} diagnostics={} op lines={} run calls={:?} run responses={} delivered={} finished={} outside lines={} outside op lines={} outside calls={:?} restores={} hand-overs={} effects={} overwrites={:?} differences={}",
             tally.flows,
             tally.lines,
             tally.steps,
             tally.changed,
             tally.resets.len(),
             tally.run_resets,
-            tally.trims,
+            tally.retains,
+            tally.resident_checks,
+            tally.prefetches,
+            tally.handle_prefixes,
             tally.roster_lines,
             tally.roster_changed,
             tally.diagnostics,
@@ -975,25 +1210,30 @@ mod checks {
             replay(file, &mut tally);
         }
         report("synthetic", &tally);
-        assert_eq!(tally.flows, 15);
-        assert_eq!(tally.lines, 93);
-        assert_eq!(tally.steps, 92);
+        assert_eq!(tally.flows, 16);
+        assert_eq!(tally.lines, 96);
+        assert_eq!(tally.steps, 95);
         assert_eq!(tally.roster_lines.values().sum::<usize>(), 11);
-        assert_eq!(tally.op_lines, 69);
-        assert_eq!(tally.run_calls.values().sum::<usize>(), 75);
+        assert_eq!(tally.op_lines, 70);
+        assert_eq!(tally.run_calls.values().sum::<usize>(), 76);
         assert_eq!(tally.run_calls.get("finish"), Some(&4));
-        assert_eq!(tally.run_responses, 92);
+        assert_eq!(tally.run_responses, 95);
         assert_eq!(tally.delivered, 8);
         assert_eq!(tally.finished, 4);
-        assert_eq!(tally.outside_lines, 168);
+        assert_eq!(tally.outside_lines, 172);
         assert_eq!(tally.outside_op_lines, 7);
-        assert_eq!(tally.outside_calls.values().sum::<usize>(), 180);
+        assert_eq!(tally.outside_calls.values().sum::<usize>(), 184);
         assert_eq!(tally.hand_overs, 23);
         assert_eq!(
             tally.overwrites,
             vec!["appRestartWithANewerSummarySkipsTheBaseline #5 load".to_owned()]
         );
-        assert!(tally.changed > 0 && tally.roster_changed > 0 && tally.diagnostics > 0);
+        assert_eq!(tally.changed, 84);
+        assert_eq!(tally.roster_changed, 3);
+        assert_eq!(tally.diagnostics, 4);
+        assert_eq!(tally.restores, 3);
+        assert_eq!(tally.effects_run, 246);
+        assert_eq!(tally.handle_prefixes, 96);
         assert_eq!(tally.differences, Vec::<String>::new());
     }
 
@@ -1009,32 +1249,7 @@ mod checks {
         for file in &files {
             replay(file, &mut tally);
         }
-        println!(
-            "c2 engine recorded: flows={} lines={} steps={} changed={} resets={} run resets={} trims={} roster lines={:?} roster changed={} diagnostics={} op lines={} run calls={:?} run responses={} delivered={} finished={} outside lines={} outside op lines={} outside calls={:?} restores={} hand-overs={} effects={} overwrites={} differences={}",
-            tally.flows,
-            tally.lines,
-            tally.steps,
-            tally.changed,
-            tally.resets.len(),
-            tally.run_resets,
-            tally.trims,
-            tally.roster_lines,
-            tally.roster_changed,
-            tally.diagnostics,
-            tally.op_lines,
-            tally.run_calls,
-            tally.run_responses,
-            tally.delivered,
-            tally.finished,
-            tally.outside_lines,
-            tally.outside_op_lines,
-            tally.outside_calls,
-            tally.restores,
-            tally.hand_overs,
-            tally.effects_run,
-            tally.overwrites.len(),
-            tally.differences.len()
-        );
+        report("recorded", &tally);
         assert!(tally.flows > 0);
         assert!(
             tally.differences.is_empty(),

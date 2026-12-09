@@ -36,7 +36,21 @@ impl<F: Fn(&mut Dyn<'_>)> Writer for Json<F> {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    static REFUSE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+pub(crate) fn refuse_next_encode() {
+    REFUSE.with(|r| r.set(true));
+}
+
 fn encode<F: Fn(&mut Dyn<'_>)>(body: F) -> Reply {
+    #[cfg(test)]
+    if REFUSE.with(|r| r.replace(false)) {
+        return Err(EngineError::OutOfMemory);
+    }
     let writer = Json(body);
     let mut count = Units(Count(0));
     writer.write(&mut count);
@@ -248,6 +262,19 @@ fn outcome_fields(f: &mut Fields<'_, Dyn<'_>>, outcome: &Outcome) {
 
 pub fn done() -> Reply {
     encode(|out| open(out).close())
+}
+
+pub fn parse_handle(reply: &[u8]) -> Option<u64> {
+    let rest = reply.strip_prefix(b"{\"schema\":")?;
+    let digits = rest.iter().take_while(|b| b.is_ascii_digit()).count();
+    let rest = rest.get(digits..)?.strip_prefix(b",\"handle\":")?;
+    let digits = rest.iter().take_while(|b| b.is_ascii_digit()).count();
+    let number = std::str::from_utf8(rest.get(..digits)?)
+        .ok()?
+        .parse()
+        .ok()?;
+    rest.get(digits..)?.first().filter(|b| **b == b',')?;
+    Some(number)
 }
 
 pub(crate) fn parsed(handle: u64, parsed: &ParsedResponse, view: Option<&[u8]>) -> Reply {

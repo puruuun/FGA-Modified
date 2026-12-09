@@ -1215,3 +1215,455 @@ fn the_rust_locks_are_never_nested_held_across_a_call_or_held_during_file_work()
     let _ = waited.load(Ordering::SeqCst);
     let _ = std::fs::remove_dir_all(root);
 }
+
+const FOLLOWER_LIST_WITH_ITEM: &[u8] = br#"{"response":[{"nid":"follower","resCode":"00"}],"cache":{"updated":{"userItem":[{"userId":"70001","itemId":100,"num":3}],"userFollower":[{"userId":"70001","followerInfo":[{"type":1,"userId":"90001","userName":"Friend 90001","userLv":151,"userSvtLeaderHash":[{"supportDeckId":1,"classId":1,"svtId":100600,"lv":90,"grandSvt":0}]}]}]}}}"#;
+
+fn place_roster(root: &Path, bytes: &[u8]) {
+    let folder = root.join("accounts").join("70001");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(ROSTER_FILE), bytes).unwrap();
+}
+
+fn step_roster_bytes(engine: &Engine) -> usize {
+    session(engine, |_, s| {
+        s.step
+            .as_ref()
+            .and_then(|st| st.roster.as_ref())
+            .map_or(0, |(_, r)| r.held_bytes())
+    })
+}
+
+#[test]
+fn decision_1_a_roster_not_written_yet_counts_in_the_merge() {
+    let roster = written_roster(40);
+    let scenario = |engine: &Engine, root: &Path| -> Value {
+        apply(
+            engine,
+            "login/top",
+            &login("70001", ""),
+            "70001",
+            1_800_000_010,
+        );
+        place_roster(root, &roster);
+        let list = parse(engine, "follower/list", FOLLOWER_LIST_WITH_ITEM);
+        assert_eq!(
+            json(engine.roster(list, "70001", true, true, 1_800_000_030)).at("roster"),
+            "changed"
+        );
+        json(engine.merge(list, "70001", true, true, true, 1_800_000_030))
+    };
+    let (measure, root) = open_engine("cap-unwritten-measure", Limits::default());
+    assert_eq!(scenario(&measure, &root).at("result"), "changed");
+    let held = step_roster_bytes(&measure);
+    assert!(held > 0);
+    let total = account_total(&measure, "70001");
+    let _ = std::fs::remove_dir_all(root);
+    for (cap, expected) in [(total - 1, "tooLarge"), (total, "changed")] {
+        let (engine, root) = open_engine(
+            "cap-unwritten",
+            Limits {
+                account: cap,
+                ..Limits::default()
+            },
+        );
+        assert_eq!(scenario(&engine, &root).at("result"), expected, "cap {cap}");
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[test]
+fn decision_1_the_run_battles_and_end_state_count_in_a_roster_update_during_a_run() {
+    let roster = written_roster(40);
+    let scenario = |engine: &Engine, root: &Path| -> Value {
+        let result = battle_scenario(engine);
+        json(engine.run(result, Some(KR), 1_800_000_060));
+        json(engine.release(result));
+        let (item, merged) = apply(
+            engine,
+            "item/use",
+            &item_use("70001", 8),
+            "70001",
+            1_800_000_100,
+        );
+        assert_eq!(merged.at("result"), "changed");
+        json(engine.release(item));
+        place_roster(root, &roster);
+        let list = parse(engine, "follower/list", FOLLOWER_LIST);
+        json(engine.roster(list, "70001", true, true, 1_800_000_120))
+    };
+    let (measure, root) = open_engine("cap-run-roster-measure", Limits::default());
+    assert_eq!(scenario(&measure, &root).at("roster"), "changed");
+    let held = step_roster_bytes(&measure);
+    let (battles, end) = session(&measure, |e, s| {
+        let state = measure.resident("70001").unwrap().state;
+        (
+            e.battle_bytes(s, "70001"),
+            e.end_bytes(s, "70001", Some(&state)),
+        )
+    });
+    assert!(held > 0 && battles > 0 && end > 0, "{held} {battles} {end}");
+    let _ = std::fs::remove_dir_all(root);
+    let need = held + battles + end;
+    for (cap, expected) in [(need - 1, "tooLarge"), (need, "changed")] {
+        let (engine, root) = open_engine(
+            "cap-run-roster",
+            Limits {
+                account: cap,
+                ..Limits::default()
+            },
+        );
+        assert_eq!(scenario(&engine, &root).at("roster"), expected, "cap {cap}");
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[test]
+fn a_parse_reply_starts_with_its_handle_so_every_handle_can_be_released() {
+    let (engine, root) = open_engine("handles", Limits::default());
+    let mut recovered = Vec::new();
+    for k in 0..MAX_HANDLES {
+        let bytes = engine
+            .parse("item/use", &item_use("70001", k as i64), None)
+            .unwrap();
+        let decoded = json(Ok(bytes.clone())).at("handle").as_u64().unwrap();
+        let commas: Vec<usize> = bytes
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| **b == b',')
+            .map(|(i, _)| i)
+            .take(2)
+            .collect();
+        let cut = bytes.get(..=*commas.get(1).unwrap()).unwrap();
+        assert_eq!(crate::reply::parse_handle(cut), Some(decoded));
+        assert_eq!(crate::reply::parse_handle(&bytes), Some(decoded));
+        recovered.push(decoded);
+    }
+    assert_eq!(
+        engine.parse("item/use", &item_use("70001", 1), None),
+        Err(EngineError::Waiting)
+    );
+    assert_eq!(crate::reply::parse_handle(&reply::done().unwrap()), None);
+    for handle in recovered {
+        json(engine.release(handle));
+    }
+    let status = json(engine.status());
+    assert_eq!(status.at("handles"), 0);
+    assert_eq!(status.at("waitingBytes"), 0);
+    json(engine.parse("item/use", &item_use("70001", 1), None));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_failed_merge_reply_changes_nothing_and_the_merge_can_be_retried() {
+    let (engine, root) = open_engine("merge-reply", Limits::default());
+    apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    let before = generation(&engine, "70001");
+    let state_before = engine.read_state("70001", None, false).unwrap();
+    let handle = parse(&engine, "item/use", &item_use("70001", 8));
+    crate::reply::refuse_next_encode();
+    assert_eq!(
+        engine.merge(handle, "70001", true, true, true, 1_800_000_060),
+        Err(EngineError::OutOfMemory)
+    );
+    assert_eq!(generation(&engine, "70001"), before);
+    assert_eq!(
+        engine.read_state("70001", None, false).unwrap(),
+        state_before
+    );
+    assert_eq!(
+        engine.run(handle, Some(KR), 1_800_000_060),
+        Err(EngineError::BadArgument)
+    );
+    let merged = json(engine.merge(handle, "70001", true, true, true, 1_800_000_060));
+    assert_eq!(merged.at("result"), "changed");
+    assert_eq!(
+        merged.at("generation").as_u64(),
+        generation(&engine, "70001")
+    );
+    assert_ne!(generation(&engine, "70001"), before);
+    json(engine.run(handle, Some(KR), 1_800_000_060));
+    json(engine.release(handle));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_failed_restore_reply_changes_nothing_and_the_restore_can_be_retried() {
+    let (engine, root) = open_engine("restore-reply", Limits::default());
+    apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    open_period(&engine, "70001", 1_800_000_060, 9, "p");
+    json(engine.save_state("70001"));
+    let loaded = json(engine.outside_load(&["70001".to_owned()]));
+    assert_eq!(loaded.at("restores").as_array().unwrap().len(), 1);
+    let before = generation(&engine, "70001");
+    let state_before = engine.read_state("70001", None, false).unwrap();
+    crate::reply::refuse_next_encode();
+    assert_eq!(engine.restore(0, 0, true), Err(EngineError::OutOfMemory));
+    assert_eq!(generation(&engine, "70001"), before);
+    assert_eq!(
+        engine.read_state("70001", None, false).unwrap(),
+        state_before
+    );
+    let restored = json(engine.restore(0, 0, true));
+    assert_eq!(restored.at("restore"), "restored");
+    assert_eq!(
+        restored.at("generation").as_u64(),
+        generation(&engine, "70001")
+    );
+    assert_ne!(generation(&engine, "70001"), before);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+fn call_kind(kind: &str, e: &Engine, root: &Path) -> Reply {
+    let id = "70001";
+    let none = IndexView::default();
+    match kind {
+        "open" => e.open(root),
+        "parse" => e.parse("item/use", &item_use(id, 1), None),
+        "release" => e.release(1),
+        "diagnose" => e.diagnose(1, KR, 1),
+        "roster" => e.roster(1, id, false, false, 1),
+        "writeRoster" => e.write_roster(1),
+        "merge" => e.merge(1, id, true, true, true, 1),
+        "run" => e.run(1, Some(KR), 1),
+        "outside" => e.outside(1, Some(KR), &servers(&[(id, KR)]), 1, "p"),
+        "effect" => e.effect(0),
+        "stoppedAt" => e.stopped_at(0),
+        "outsideLoad" => e.outside_load(&[id.to_owned()]),
+        "restore" => e.restore(0, 0, true),
+        "outsideSetRunning" => e.outside_set_running(false, 1),
+        "outsideScriptStart" => e.outside_script_start(true, KR, &Servers::new(), 1),
+        "outsideScriptEnd" => e.outside_script_end(),
+        "outsideServiceStop" => e.outside_service_stop(1),
+        "outsideDelete" => e.outside_delete(id),
+        "outsideClear" => e.outside_clear(),
+        "outsideDeleteEntry" => e.outside_delete_entry(&Wtf8::from("p")),
+        "outsidePublish" => e.outside_publish(),
+        "outsideAccounts" => e.outside_accounts(),
+        "runSetRunning" => e.run_set_running(false, &none),
+        "runStart" => e.run_start(true, KR, &view(id)),
+        "runStopCollection" => e.run_stop_collection(&none),
+        "runFinish" => e.run_finish(&none, Some(1)),
+        "runDiscard" => e.run_discard(),
+        "adoptFolder" => e.adopt_folder(id, 0),
+        "prefetch" => e.prefetch(id),
+        "saveState" => e.save_state(id),
+        "retain" => e.retain(&[]),
+        "dropAccount" => e.drop_account(id),
+        "clearAccounts" => e.clear_accounts(),
+        "readState" => e.read_state(id, None, true),
+        other => panic!("{other}"),
+    }
+}
+
+#[test]
+fn decision_10_after_the_mark_every_call_but_status_is_unavailable_and_changes_nothing() {
+    let (engine, root) = open_engine("marked", Limits::default());
+    apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    open_period(&engine, "70001", 1_800_000_060, 9, "p");
+    *lock(&engine.broken) = Some("merge");
+    let files = |root: &Path| {
+        let mut out = Vec::new();
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    out.push((path.clone(), std::fs::read(&path).unwrap()));
+                }
+            }
+        }
+        out.sort();
+        out
+    };
+    let before = files(&root);
+    let status = json(engine.status());
+    for kind in KINDS
+        .iter()
+        .filter(|k| **k != "status")
+        .chain(["outsideAccounts"].iter())
+    {
+        assert_eq!(
+            call_kind(kind, &engine, &root),
+            Err(EngineError::Unavailable),
+            "{kind}"
+        );
+    }
+    assert_eq!(files(&root), before);
+    assert_eq!(json(engine.status()), status);
+    assert_eq!(status.at("unavailable"), "merge");
+    assert!(
+        status
+            .at("resident")
+            .as_array()
+            .is_some_and(|r| !r.is_empty())
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+fn servers_of_open_periods(engine: &Engine, labels: &[(&str, &str)]) -> Servers {
+    let open = json(engine.outside_accounts());
+    open.at("accounts")
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|a| {
+            let id = a.as_str().unwrap();
+            labels
+                .iter()
+                .find(|(l, _)| *l == id)
+                .map(|(l, s)| ((*l).to_owned(), (*s).to_owned()))
+        })
+        .collect()
+}
+
+#[test]
+fn a_script_start_takes_servers_from_the_open_periods_read_right_before_it() {
+    let jp = "JP";
+    let labels = [("80001", jp)];
+    let opened = |label: &str| -> (Engine, PathBuf, Value) {
+        let (engine, root) = open_engine(label, Limits::default());
+        let (login_handle, _) = apply(
+            &engine,
+            "login/top",
+            &login("80001", ""),
+            "80001",
+            1_800_000_010,
+        );
+        json(engine.release(login_handle));
+        let (handle, merged) = apply(
+            &engine,
+            "item/use",
+            &item_use("80001", 9),
+            "80001",
+            1_800_000_060,
+        );
+        assert_eq!(merged.at("result"), "changed");
+        assert_eq!(merged.at("periodAccounts"), &serde_json::json!([]));
+        let out = json(engine.outside(handle, Some(jp), &servers(&labels), 1_800_000_060, "p"));
+        for (k, effect) in out.at("effects").as_array().unwrap().iter().enumerate() {
+            if effect.get("write").is_some() {
+                json(engine.effect(k));
+            }
+        }
+        json(engine.release(handle));
+        (engine, root, merged)
+    };
+    let hand_overs = |reply: &Value| {
+        reply
+            .at("effects")
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e.get("handOver").is_some())
+            .count()
+    };
+    let (engine, root, _) = opened("script-servers");
+    let map = servers_of_open_periods(&engine, &labels);
+    assert_eq!(map, servers(&labels));
+    let started = json(engine.outside_script_start(true, KR, &map, 1_800_000_100));
+    assert_eq!(hand_overs(&started), 0);
+    assert_eq!(
+        json(engine.outside_accounts()).at("accounts"),
+        &serde_json::json!(["80001"])
+    );
+    assert!(
+        root.join("accounts")
+            .join("80001")
+            .join(crate::period_file::PERIOD_FILE)
+            .is_file()
+    );
+    let _ = std::fs::remove_dir_all(root);
+    let (stale, root, merged) = opened("script-servers-stale");
+    let from_merge: Servers = merged
+        .at("periodAccounts")
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|a| {
+            labels
+                .iter()
+                .find(|(l, _)| Some(*l) == a.as_str())
+                .map(|(l, s)| ((*l).to_owned(), (*s).to_owned()))
+        })
+        .collect();
+    let closed = json(stale.outside_script_start(true, KR, &from_merge, 1_800_000_100));
+    assert_eq!(hand_overs(&closed), 1);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn the_reply_string_fixture_is_what_the_reply_encoder_writes() {
+    let cases: Vec<Vec<u16>> = vec![
+        r#"a"b\c"#.encode_utf16().collect(),
+        vec![0x01, 0x08, 0x09, 0x0A, 0x0C, 0x0D, 0x1F],
+        "x\u{FFFD}y".encode_utf16().collect(),
+        vec![0x61, 0xD800],
+        vec![0xDC00, 0x62],
+        vec![0xD83D, 0xDE00],
+        vec![0xD800, 0xD83D, 0xDE00],
+    ];
+    let period = Arc::new(OutsidePeriod {
+        account_id: Wtf8::from("70001"),
+        started_at: 1,
+        ended_at: 1,
+        sources: Vec::new(),
+        total: Default::default(),
+        fruit_used: Vec::new(),
+        logins: Vec::new(),
+    });
+    let entries: Vec<OpenEntry> = cases
+        .iter()
+        .map(|units| OpenEntry {
+            id: Wtf8::from_utf16(units),
+            account_id: Wtf8::from("70001"),
+            started_at: 1000,
+            ended_at: 2000,
+            period: period.clone(),
+        })
+        .collect();
+    let mut outcome = Outcome::default();
+    outcome.effects.push(Effect::Publish(entries));
+    let reply = reply::outcome(&outcome).unwrap();
+    let units: Vec<Vec<u16>> = cases
+        .iter()
+        .map(|u| Wtf8::from_utf16(u).utf16().collect())
+        .collect();
+    assert_eq!(units, cases);
+    let units_json = serde_json::to_vec(&units).unwrap();
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("c2")
+        .join("engine");
+    if std::env::var_os("FGA_C2_ENGINE_WRITE").is_some() {
+        std::fs::write(dir.join("reply-strings.json"), &reply).unwrap();
+        std::fs::write(dir.join("reply-strings-units.json"), &units_json).unwrap();
+    }
+    assert_eq!(
+        std::fs::read(dir.join("reply-strings.json")).unwrap(),
+        reply
+    );
+    assert_eq!(
+        std::fs::read(dir.join("reply-strings-units.json")).unwrap(),
+        units_json
+    );
+}

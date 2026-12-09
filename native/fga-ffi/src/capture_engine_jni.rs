@@ -16,11 +16,31 @@ use fga_capture::wtf8::Wtf8;
 
 pub const MAX_TEXT_UNITS: usize = MAX_TEXT_BYTES;
 pub const MAX_LIST: usize = 4096;
+pub const MAX_LIST_UNITS: usize = 1 << 18;
 
 static ENGINE: OnceLock<Engine> = OnceLock::new();
 
 pub fn engine() -> &'static Engine {
     ENGINE.get_or_init(Engine::new)
+}
+
+pub fn with_engine<'e, G, C>(get: G, call: C) -> Vec<u8>
+where
+    G: FnOnce() -> &'e Engine,
+    C: FnOnce(&'e Engine) -> Vec<u8>,
+{
+    match catch_panic(|| Ok::<_, String>(get())) {
+        Ok(e) => call(e),
+        Err(_) => vec![CODE_PANIC],
+    }
+}
+
+pub fn list_budget_take(remaining: &mut usize, length: usize) -> Result<(), ArgumentError> {
+    if length > MAX_TEXT_UNITS || length > *remaining {
+        return Err(ArgumentError::Bad);
+    }
+    *remaining -= length;
+    Ok(())
 }
 
 pub fn entry_with<A, F, C>(fetch: F, call: C) -> Vec<u8>
@@ -389,6 +409,20 @@ fn after_call(env: &mut JNIEnv) -> Result<(), ArgumentError> {
 }
 
 fn fetch_units(env: &mut JNIEnv, text: &JString) -> Result<Vec<u16>, ArgumentError> {
+    fetch_units_admitted(env, text, |length| {
+        if length > MAX_TEXT_UNITS {
+            Err(ArgumentError::Bad)
+        } else {
+            Ok(())
+        }
+    })
+}
+
+fn fetch_units_admitted(
+    env: &mut JNIEnv,
+    text: &JString,
+    admit: impl FnOnce(usize) -> Result<(), ArgumentError>,
+) -> Result<Vec<u16>, ArgumentError> {
     if text.is_null() {
         return Err(ArgumentError::Bad);
     }
@@ -400,9 +434,7 @@ fn fetch_units(env: &mut JNIEnv, text: &JString) -> Result<Vec<u16>, ArgumentErr
     let length = unsafe { length_fn(raw, string) };
     after_call(env)?;
     let length = usize::try_from(length).map_err(|_| ArgumentError::Bad)?;
-    if length > MAX_TEXT_UNITS {
-        return Err(ArgumentError::Bad);
-    }
+    admit(length)?;
     let mut units: Vec<jchar> = Vec::new();
     units
         .try_reserve_exact(length)
@@ -442,13 +474,16 @@ fn fetch_list(env: &mut JNIEnv, array: &JObjectArray) -> Result<Vec<String>, Arg
     let mut out: Vec<String> = Vec::new();
     out.try_reserve_exact(length)
         .map_err(|_| ArgumentError::OutOfMemory)?;
+    let mut remaining = MAX_LIST_UNITS;
     for at in 0..length {
         let index = jsize::try_from(at).map_err(|_| ArgumentError::Bad)?;
         let item = env
             .get_object_array_element(array, index)
             .map_err(|_| ArgumentError::Bad)?;
         let text = JString::from(item);
-        let fetched = fetch_text(env, &text);
+        let fetched =
+            fetch_units_admitted(env, &text, |units| list_budget_take(&mut remaining, units))
+                .and_then(|units| text_of(&units));
         env.delete_local_ref(text).map_err(|_| ArgumentError::Bad)?;
         out.push(fetched?);
     }
@@ -492,7 +527,9 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     _this: JObject<'l>,
     root: JString<'l>,
 ) -> jbyteArray {
-    let reply = open_entry_with(engine(), || fetch_text(&mut env, &root));
+    let reply = with_engine(engine, |e| {
+        open_entry_with(e, || fetch_text(&mut env, &root))
+    });
     deliver(&mut env, reply)
 }
 
@@ -504,12 +541,14 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     payload: JByteArray<'l>,
     content_encoding: JString<'l>,
 ) -> jbyteArray {
-    let reply = parse_entry_with(engine(), || {
-        Ok((
-            fetch_text(&mut env, &path)?,
-            fetch_payload(&mut env, &payload)?,
-            fetch_optional(&mut env, &content_encoding)?,
-        ))
+    let reply = with_engine(engine, |e| {
+        parse_entry_with(e, || {
+            Ok((
+                fetch_text(&mut env, &path)?,
+                fetch_payload(&mut env, &payload)?,
+                fetch_optional(&mut env, &content_encoding)?,
+            ))
+        })
     });
     deliver(&mut env, reply)
 }
@@ -522,7 +561,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     _this: JObject<'l>,
     handle: jlong,
 ) -> jbyteArray {
-    let reply = release_entry_with(engine(), || handle_of(handle));
+    let reply = with_engine(engine, |e| release_entry_with(e, || handle_of(handle)));
     deliver(&mut env, reply)
 }
 
@@ -536,8 +575,10 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     server: JString<'l>,
     now: jlong,
 ) -> jbyteArray {
-    let reply = diagnose_entry_with(engine(), || {
-        Ok((handle_of(handle)?, fetch_text(&mut env, &server)?, now))
+    let reply = with_engine(engine, |e| {
+        diagnose_entry_with(e, || {
+            Ok((handle_of(handle)?, fetch_text(&mut env, &server)?, now))
+        })
     });
     deliver(&mut env, reply)
 }
@@ -552,14 +593,16 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     allow_new: jboolean,
     now: jlong,
 ) -> jbyteArray {
-    let reply = roster_entry_with(engine(), || {
-        Ok((
-            handle_of(handle)?,
-            fetch_text(&mut env, &id)?,
-            flag(has_roster),
-            flag(allow_new),
-            now,
-        ))
+    let reply = with_engine(engine, |e| {
+        roster_entry_with(e, || {
+            Ok((
+                handle_of(handle)?,
+                fetch_text(&mut env, &id)?,
+                flag(has_roster),
+                flag(allow_new),
+                now,
+            ))
+        })
     });
     deliver(&mut env, reply)
 }
@@ -572,7 +615,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     _this: JObject<'l>,
     handle: jlong,
 ) -> jbyteArray {
-    let reply = write_roster_entry_with(engine(), || handle_of(handle));
+    let reply = with_engine(engine, |e| write_roster_entry_with(e, || handle_of(handle)));
     deliver(&mut env, reply)
 }
 
@@ -587,15 +630,17 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     current: jboolean,
     now: jlong,
 ) -> jbyteArray {
-    let reply = merge_entry_with(engine(), || {
-        Ok((
-            handle_of(handle)?,
-            fetch_text(&mut env, &id)?,
-            flag(load_previous),
-            flag(in_index),
-            flag(current),
-            now,
-        ))
+    let reply = with_engine(engine, |e| {
+        merge_entry_with(e, || {
+            Ok((
+                handle_of(handle)?,
+                fetch_text(&mut env, &id)?,
+                flag(load_previous),
+                flag(in_index),
+                flag(current),
+                now,
+            ))
+        })
     });
     deliver(&mut env, reply)
 }
@@ -608,8 +653,10 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     server: JString<'l>,
     now: jlong,
 ) -> jbyteArray {
-    let reply = run_entry_with(engine(), || {
-        Ok((handle_of(handle)?, fetch_optional(&mut env, &server)?, now))
+    let reply = with_engine(engine, |e| {
+        run_entry_with(e, || {
+            Ok((handle_of(handle)?, fetch_optional(&mut env, &server)?, now))
+        })
     });
     deliver(&mut env, reply)
 }
@@ -626,14 +673,16 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     now: jlong,
     period_id: JString<'l>,
 ) -> jbyteArray {
-    let reply = outside_entry_with(engine(), || {
-        Ok((
-            handle_of(handle)?,
-            fetch_optional(&mut env, &server)?,
-            servers_of(fetch_list(&mut env, &servers)?)?,
-            now,
-            fetch_text(&mut env, &period_id)?,
-        ))
+    let reply = with_engine(engine, |e| {
+        outside_entry_with(e, || {
+            Ok((
+                handle_of(handle)?,
+                fetch_optional(&mut env, &server)?,
+                servers_of(fetch_list(&mut env, &servers)?)?,
+                now,
+                fetch_text(&mut env, &period_id)?,
+            ))
+        })
     });
     deliver(&mut env, reply)
 }
@@ -644,7 +693,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     _this: JObject<'l>,
     index: jint,
 ) -> jbyteArray {
-    let reply = effect_entry_with(engine(), || index_of(index));
+    let reply = with_engine(engine, |e| effect_entry_with(e, || index_of(index)));
     deliver(&mut env, reply)
 }
 
@@ -656,7 +705,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     _this: JObject<'l>,
     index: jint,
 ) -> jbyteArray {
-    let reply = stopped_at_entry_with(engine(), || index_of(index));
+    let reply = with_engine(engine, |e| stopped_at_entry_with(e, || index_of(index)));
     deliver(&mut env, reply)
 }
 
@@ -668,7 +717,9 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     _this: JObject<'l>,
     ids: JObjectArray<'l>,
 ) -> jbyteArray {
-    let reply = outside_load_entry_with(engine(), || fetch_list(&mut env, &ids));
+    let reply = with_engine(engine, |e| {
+        outside_load_entry_with(e, || fetch_list(&mut env, &ids))
+    });
     deliver(&mut env, reply)
 }
 
@@ -682,8 +733,8 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     summary_time: jlong,
     current: jboolean,
 ) -> jbyteArray {
-    let reply = restore_entry_with(engine(), || {
-        Ok((index_of(index)?, summary_time, flag(current)))
+    let reply = with_engine(engine, |e| {
+        restore_entry_with(e, || Ok((index_of(index)?, summary_time, flag(current))))
     });
     deliver(&mut env, reply)
 }
@@ -697,7 +748,9 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     value: jboolean,
     now: jlong,
 ) -> jbyteArray {
-    let reply = outside_set_running_entry_with(engine(), || Ok((flag(value), now)));
+    let reply = with_engine(engine, |e| {
+        outside_set_running_entry_with(e, || Ok((flag(value), now)))
+    });
     deliver(&mut env, reply)
 }
 
@@ -712,13 +765,15 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     servers: JObjectArray<'l>,
     now: jlong,
 ) -> jbyteArray {
-    let reply = outside_script_start_entry_with(engine(), || {
-        Ok((
-            flag(battle),
-            fetch_text(&mut env, &server)?,
-            servers_of(fetch_list(&mut env, &servers)?)?,
-            now,
-        ))
+    let reply = with_engine(engine, |e| {
+        outside_script_start_entry_with(e, || {
+            Ok((
+                flag(battle),
+                fetch_text(&mut env, &server)?,
+                servers_of(fetch_list(&mut env, &servers)?)?,
+                now,
+            ))
+        })
     });
     deliver(&mut env, reply)
 }
@@ -730,7 +785,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     mut env: JNIEnv<'l>,
     _this: JObject<'l>,
 ) -> jbyteArray {
-    let reply = outside_script_end_entry_with(engine(), || Ok(()));
+    let reply = with_engine(engine, |e| outside_script_end_entry_with(e, || Ok(())));
     deliver(&mut env, reply)
 }
 
@@ -742,7 +797,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     _this: JObject<'l>,
     now: jlong,
 ) -> jbyteArray {
-    let reply = outside_service_stop_entry_with(engine(), || Ok(now));
+    let reply = with_engine(engine, |e| outside_service_stop_entry_with(e, || Ok(now)));
     deliver(&mut env, reply)
 }
 
@@ -754,7 +809,9 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     _this: JObject<'l>,
     id: JString<'l>,
 ) -> jbyteArray {
-    let reply = outside_delete_entry_with(engine(), || fetch_text(&mut env, &id));
+    let reply = with_engine(engine, |e| {
+        outside_delete_entry_with(e, || fetch_text(&mut env, &id))
+    });
     deliver(&mut env, reply)
 }
 
@@ -765,7 +822,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     mut env: JNIEnv<'l>,
     _this: JObject<'l>,
 ) -> jbyteArray {
-    let reply = outside_clear_entry_with(engine(), || Ok(()));
+    let reply = with_engine(engine, |e| outside_clear_entry_with(e, || Ok(())));
     deliver(&mut env, reply)
 }
 
@@ -777,8 +834,9 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     _this: JObject<'l>,
     entry_id: JString<'l>,
 ) -> jbyteArray {
-    let reply =
-        outside_delete_entry_entry_with(engine(), || wtf8_of(&fetch_units(&mut env, &entry_id)?));
+    let reply = with_engine(engine, |e| {
+        outside_delete_entry_entry_with(e, || wtf8_of(&fetch_units(&mut env, &entry_id)?))
+    });
     deliver(&mut env, reply)
 }
 
@@ -789,7 +847,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     mut env: JNIEnv<'l>,
     _this: JObject<'l>,
 ) -> jbyteArray {
-    let reply = outside_publish_entry_with(engine(), || Ok(()));
+    let reply = with_engine(engine, |e| outside_publish_entry_with(e, || Ok(())));
     deliver(&mut env, reply)
 }
 
@@ -800,7 +858,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     mut env: JNIEnv<'l>,
     _this: JObject<'l>,
 ) -> jbyteArray {
-    let reply = outside_accounts_entry_with(engine(), || Ok(()));
+    let reply = with_engine(engine, |e| outside_accounts_entry_with(e, || Ok(())));
     deliver(&mut env, reply)
 }
 
@@ -815,11 +873,13 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     current: JObjectArray<'l>,
     server_current: JObjectArray<'l>,
 ) -> jbyteArray {
-    let reply = run_set_running_entry_with(engine(), || {
-        Ok((
-            flag(value),
-            fetch_view(&mut env, &ids, &current, &server_current)?,
-        ))
+    let reply = with_engine(engine, |e| {
+        run_set_running_entry_with(e, || {
+            Ok((
+                flag(value),
+                fetch_view(&mut env, &ids, &current, &server_current)?,
+            ))
+        })
     });
     deliver(&mut env, reply)
 }
@@ -836,12 +896,14 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     current: JObjectArray<'l>,
     server_current: JObjectArray<'l>,
 ) -> jbyteArray {
-    let reply = run_start_entry_with(engine(), || {
-        Ok((
-            flag(vpn_running),
-            fetch_text(&mut env, &server)?,
-            fetch_view(&mut env, &ids, &current, &server_current)?,
-        ))
+    let reply = with_engine(engine, |e| {
+        run_start_entry_with(e, || {
+            Ok((
+                flag(vpn_running),
+                fetch_text(&mut env, &server)?,
+                fetch_view(&mut env, &ids, &current, &server_current)?,
+            ))
+        })
     });
     deliver(&mut env, reply)
 }
@@ -856,8 +918,8 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     current: JObjectArray<'l>,
     server_current: JObjectArray<'l>,
 ) -> jbyteArray {
-    let reply = run_stop_collection_entry_with(engine(), || {
-        fetch_view(&mut env, &ids, &current, &server_current)
+    let reply = with_engine(engine, |e| {
+        run_stop_collection_entry_with(e, || fetch_view(&mut env, &ids, &current, &server_current))
     });
     deliver(&mut env, reply)
 }
@@ -874,11 +936,13 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     has_times: jboolean,
     times_ran: jint,
 ) -> jbyteArray {
-    let reply = run_finish_entry_with(engine(), || {
-        Ok((
-            fetch_view(&mut env, &ids, &current, &server_current)?,
-            flag(has_times).then_some(times_ran),
-        ))
+    let reply = with_engine(engine, |e| {
+        run_finish_entry_with(e, || {
+            Ok((
+                fetch_view(&mut env, &ids, &current, &server_current)?,
+                flag(has_times).then_some(times_ran),
+            ))
+        })
     });
     deliver(&mut env, reply)
 }
@@ -890,7 +954,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     mut env: JNIEnv<'l>,
     _this: JObject<'l>,
 ) -> jbyteArray {
-    let reply = run_discard_entry_with(engine(), || Ok(()));
+    let reply = with_engine(engine, |e| run_discard_entry_with(e, || Ok(())));
     deliver(&mut env, reply)
 }
 
@@ -903,7 +967,9 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     name: JString<'l>,
     now: jlong,
 ) -> jbyteArray {
-    let reply = adopt_folder_entry_with(engine(), || Ok((fetch_text(&mut env, &name)?, now)));
+    let reply = with_engine(engine, |e| {
+        adopt_folder_entry_with(e, || Ok((fetch_text(&mut env, &name)?, now)))
+    });
     deliver(&mut env, reply)
 }
 
@@ -915,7 +981,9 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     _this: JObject<'l>,
     id: JString<'l>,
 ) -> jbyteArray {
-    let reply = prefetch_entry_with(engine(), || fetch_text(&mut env, &id));
+    let reply = with_engine(engine, |e| {
+        prefetch_entry_with(e, || fetch_text(&mut env, &id))
+    });
     deliver(&mut env, reply)
 }
 
@@ -927,7 +995,9 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     _this: JObject<'l>,
     id: JString<'l>,
 ) -> jbyteArray {
-    let reply = save_state_entry_with(engine(), || fetch_text(&mut env, &id));
+    let reply = with_engine(engine, |e| {
+        save_state_entry_with(e, || fetch_text(&mut env, &id))
+    });
     deliver(&mut env, reply)
 }
 
@@ -937,7 +1007,9 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     _this: JObject<'l>,
     keep: JObjectArray<'l>,
 ) -> jbyteArray {
-    let reply = retain_entry_with(engine(), || fetch_list(&mut env, &keep));
+    let reply = with_engine(engine, |e| {
+        retain_entry_with(e, || fetch_list(&mut env, &keep))
+    });
     deliver(&mut env, reply)
 }
 
@@ -949,7 +1021,9 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     _this: JObject<'l>,
     id: JString<'l>,
 ) -> jbyteArray {
-    let reply = drop_account_entry_with(engine(), || fetch_text(&mut env, &id));
+    let reply = with_engine(engine, |e| {
+        drop_account_entry_with(e, || fetch_text(&mut env, &id))
+    });
     deliver(&mut env, reply)
 }
 
@@ -960,7 +1034,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     mut env: JNIEnv<'l>,
     _this: JObject<'l>,
 ) -> jbyteArray {
-    let reply = clear_accounts_entry_with(engine(), || Ok(()));
+    let reply = with_engine(engine, |e| clear_accounts_entry_with(e, || Ok(())));
     deliver(&mut env, reply)
 }
 
@@ -974,12 +1048,14 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     known: jlong,
     disk: jboolean,
 ) -> jbyteArray {
-    let reply = read_state_entry_with(engine(), || {
-        Ok((
-            fetch_text(&mut env, &id)?,
-            u64::try_from(known).ok().filter(|&g| g > 0),
-            flag(disk),
-        ))
+    let reply = with_engine(engine, |e| {
+        read_state_entry_with(e, || {
+            Ok((
+                fetch_text(&mut env, &id)?,
+                u64::try_from(known).ok().filter(|&g| g > 0),
+                flag(disk),
+            ))
+        })
     });
     deliver(&mut env, reply)
 }
@@ -989,7 +1065,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     mut env: JNIEnv<'l>,
     _this: JObject<'l>,
 ) -> jbyteArray {
-    let reply = status_entry_with(engine(), || Ok(()));
+    let reply = with_engine(engine, |e| status_entry_with(e, || Ok(())));
     deliver(&mut env, reply)
 }
 

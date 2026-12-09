@@ -760,11 +760,14 @@ PR은 `rust` 브랜치로 갑니다. 각 PR이 건드리는 기존 Kotlin 파일
 - **`AccountDelta.between`의 메모리 부족(C2-4).** Kotlin은 `runCatching`(`AccountDelta.kt:51`, `:87`)으로 `OutOfMemoryError`까지 삼켜 빈 차이를 냅니다(기록하지 않고 체크포인트만). Rust는 같은 카드 표를 세지 않고 건너뛰어 그 몫의 할당이 없고, 할당이 실패하면 `OutOfMemory`입니다. 그래서 메모리가 모자랄 때 두 쪽이 다를 수 있습니다. 입력만으로는 생기지 않습니다.
   - 기록: [capture-c2.md](../qa/capture-c2.md) C2-4 6절, 7절, 11절, 12절.
 - **C2-5 결정에서 생긴 차이(C2.12, C2-5a).**
-  - 계정 상한의 합(결정 1): 병합은 다음 상태의 표, 그 응답 단계의 명단, 그 계정 run의 전투와 끝 상태(공유하지 않는 표), 열린 기간(`held_bytes`)의 합이 64 MiB를 넘으면 `TooLarge`입니다. 명단 갱신은 같은 합에서 명단 자신을 뺀 것을 씁니다. Kotlin에는 상한이 없습니다.
+  - 계정 상한의 합(결정 1): 병합은 다음 상태의 표, 엔진이 아직 든 그 단계의 명단, 그 계정 run의 전투와 끝 상태(공유하지 않는 표), 열린 기간(`held_bytes`)의 합이 64 MiB를 넘으면 `TooLarge`입니다. 명단은 `writeRoster`가 가져가므로(쓰기가 실패해도) 호출 자리 지도의 순서(`roster` → `writeRoster` → `merge`)에서는 0이고, `writeRoster`를 건너뛴 단계에서만 셉니다. 명단 갱신은 명단 + 전투 + 끝 상태 + 열린 기간을 씁니다(주회 중의 `follower/list`). Kotlin에는 상한이 없습니다.
   - 넘친 명단 파일(결정 4): `friends.json` 읽기가 `TooLarge`이면(값이 계정 상한을 넘음) 명단이 없는 것으로 봅니다. Kotlin은 그 파일을 읽습니다. 앱이 쓴 파일은 쓸 때 같은 상한을 지나므로 생기지 않습니다.
   - 기다리는 해석 결과(결정 9): 핸들 64개, 합 128 MiB(`MAX_HANDLES`, `MAX_WAITING_BYTES`)입니다. 넘으면 그 응답은 기록하지 않고 `TooLarge`로 셉니다(위 "기다리는 해석 결과의 상한"의 값).
   - 실패한 run 단계의 전달(결정 2): `run`이 실패를 돌려줘도 `delivered`가 참이면 전투 결과를 전달합니다. Kotlin은 `runSession.collect`(`CaptureTracker.kt:259`)에서 던지면 전달 줄(`:260-262`)에 닿지 않습니다. 실패는 Kotlin처럼 버린 응답으로 세고, 게임 밖 기록, 공개, 저장 요청은 Kotlin처럼 건너뜁니다.
-  - 패닉 뒤(결정 10): 엔진은 패닉이 난 호출의 종류를 이유로 남기고, 그 뒤 모든 호출에 `Unavailable`(102)로 답합니다. 반쯤 바뀐 상태로 이어 가지 않습니다. Kotlin은 예외 뒤에도 다음 응답을 받습니다.
+  - 패닉 뒤(결정 10): 엔진은 패닉이 난 호출의 종류를 이유로 남기고, 그 뒤 `status`를 뺀 모든 호출에 `Unavailable`(102)로 답합니다. 반쯤 바뀐 상태로 이어 가지 않습니다. Kotlin은 예외 뒤에도 다음 응답을 받습니다.
+    - `saveState`와 `readState`도 102입니다. 그래서 엔진이 든, 아직 저장하지 않은 변경(Kotlin의 `dirty` 계정)은 파일에 쓰이지 않습니다. 잃는 것은 마지막 저장 뒤의 변경까지입니다(저장 예약은 2초, 수집을 끄면 바로 저장). 파일은 마지막으로 저장한 그대로 남고, 다음 프로세스가 그것을 읽습니다.
+    - 이유는 호출 종류(`merge`, `outside` 같은 이름)뿐입니다. 패닉 메시지는 JNI의 `entry_with`(`capture_engine_jni.rs:60`)가 버리고, 엔진도 남기지 않습니다.
+    - C2-5b가 사용자에게 보일 것: 라이브러리가 없을 때와 같은 사용 불가 표시(`CaptureTracker.engineUnavailable`)에 그 호출 종류를 이유로 넣고, 그 프로세스에서는 기록을 멈춥니다. 패닉이 난 그 호출은 100(또는 그 호출이 101)으로 한 번 `HandlerFailure`입니다.
   - 올바르지 않은 UTF-16(결정 8): 짝 없는 서로게이트가 든 Kotlin 문자열(계정 id, 경로, 서버, 기간 id)은 잘못된 인자(101)입니다. Kotlin은 그 문자열을 그대로 씁니다. `deleteEntry`의 id만 `Wtf8`로 받아 Kotlin과 같습니다.
 
 #### C2.9 실패 처리
@@ -888,7 +891,8 @@ C2-5 프롬프트(C2-5a)에서 planner가 정한 것과 C2-5a가 그것을 어�
 1. **계정 상한의 합.** 계정 하나가 붙드는 바이트는 명단(엔진이 들 때) + 그 계정의 run(전투와 끝 상태) + 열린 기간의 `held_bytes(account, state)`입니다. 64 MiB를 넘으면 그 응답은 `TooLarge`이고 아무것도 바뀌지 않습니다.
    - 구현: 병합은 `merge_capped`에 명단과 전투를 넘기고, 결과가 나온 뒤 다음 상태의 표 + 명단 + 전투 + 끝 상태의 공유하지 않는 표 + 열린 기간을 다시 셉니다. 명단 갱신은 전투 + 끝 상태 + 열린 기간을 `roster::update`에 넘깁니다(명단 자신은 뺌).
    - 엔진은 명단을 응답 하나 동안만 듭니다(그 핸들의 단계). Kotlin도 명단을 메모리에 두지 않습니다(`CaptureAccounts.kt:172-176`).
-   - 테스트: `decision_1_the_open_period_counts_against_the_account_cap_and_nothing_changes`, `decision_1_the_run_battles_and_end_state_count_only_for_their_own_account`, `decision_1_the_roster_counts_the_open_period_but_not_itself`.
+   - 병합의 합에 든 명단 몫은 `writeRoster`가 명단을 가져간 뒤에는 0입니다. 호출 자리 지도의 순서(`roster` → `writeRoster` → `merge`)에서는 언제나 0이고, `writeRoster`를 건너뛴 단계에서만 셉니다. 그 길을 지키려고 남겼습니다(1차 검토, PR #973).
+   - 테스트: `decision_1_the_open_period_counts_against_the_account_cap_and_nothing_changes`, `decision_1_the_run_battles_and_end_state_count_only_for_their_own_account`, `decision_1_the_roster_counts_the_open_period_but_not_itself`, `decision_1_a_roster_not_written_yet_counts_in_the_merge`(쓰지 않은 명단), `decision_1_the_run_battles_and_end_state_count_in_a_roster_update_during_a_run`(주회 중의 `follower/list`).
 2. **실패한 run 단계는 Kotlin이 `runSession.collect`에서 던진 것과 같습니다**(`CaptureTracker.kt:259`). `TooLarge`는 `TooLarge`, `OutOfMemory`는 `OutOfMemory`, `Malformed`는 `HandlerFailure`로 셉니다. `run` 답이 전달하라고 하면(`delivered`) 전투 결과는 전달합니다. 게임 밖 기록, 공개, 저장 요청은 건너뜁니다.
    - 테스트: `decision_2_a_failed_run_step_is_reported_after_the_merge_and_the_battle_is_still_delivered`.
 3. **`RunGains::start` 실패는 Kotlin 순서 그대로입니다.** `start`와 `set_running`이 세션(스크립트 표시, 서버, 계정)을 바꾼 뒤 실패하면 그 순서(`run.rs`의 `start`, `set_running`)를 지키고, Kotlin이 던질 자리(`CaptureTracker.kt:216`, `:279`)에서 실패를 알립니다. 답의 `failure`가 그 표시입니다.
@@ -898,8 +902,10 @@ C2-5 프롬프트(C2-5a)에서 planner가 정한 것과 C2-5a가 그것을 어�
    - 테스트: `decision_4_a_roster_file_over_the_cap_is_read_as_missing`.
 5. **기간 id는 후보 하나입니다.** 어댑터는 후보 하나를 들고, 기간을 열 수 있는 모든 호출에 넘기며, 답의 `periodIdUsed`가 참일 때만 새 후보로 바꿉니다. 효과가 실패해 `stoppedAt`이 그 기간을 되돌리면 `stoppedAt` 답의 `periodIdUsed`가 거짓으로 돌아갑니다.
    - 테스트: `decision_5_the_period_id_is_used_once_and_released_when_the_open_is_undone`.
-6. **`Servers` 맵은 호출마다 만듭니다.** 열린 기간이 있는 계정과 응답 계정의 서버를 Kotlin 색인에서 꺼내 넘깁니다. 엔진은 사본을 들지 않습니다. 병합 답의 `periodAccounts`가 열린 기간이 있는 계정 목록입니다.
-   - 테스트: `decision_6_the_servers_map_comes_with_every_call`.
+6. **`Servers` 맵은 호출마다 만듭니다.** 엔진은 사본을 들지 않습니다.
+   - 만드는 법(1차 검토, PR #973): 호출 바로 전에 `outsideAccounts()`로 열린 기간이 있는 계정을 읽고, 계정마다 Kotlin 색인의 `serverOf(id)`를 넣습니다. `serverOf`가 `null`인 계정은 뺍니다(엔진은 맵에 없는 계정을 Kotlin `serverOf(it) ?: server`처럼 다룹니다, `outside.rs:686`, `:754-756`). `collect`(`outside`)에는 응답 계정을 더합니다.
+   - `collect`에서는 병합 답의 `periodAccounts`가 그 목록과 같습니다. 병합과 `outside` 사이에 열린 기간을 바꾸는 호출이 없기 때문이고, 엔진 재생이 `collect`마다 같은지 봅니다. 그래서 `collect`는 `periodAccounts`를 써도 됩니다. 스크립트 시작은 꼭 `outsideAccounts()`를 그때 읽습니다. 앞선 병합 답의 목록에는 그 응답의 `outside`가 연 기간이 없습니다(예: JP `item/use`가 연 JP 기간을 KR 스크립트 시작이 닫음).
+   - 테스트: `decision_6_the_servers_map_comes_with_every_call`, `a_script_start_takes_servers_from_the_open_periods_read_right_before_it`, 엔진 재생(`c2_engine.rs`가 이 방법으로 맵을 만듦).
 7. **게임 밖 실패는 세지 않는 경고 하나씩입니다.** `Outcome.failure`, 실패한 효과, 실패한 `stoppedAt`이 각각 하나입니다. 실패한 `stoppedAt` 뒤에는 `publish()`의 `Publish`를 실행합니다. `delete()`, `rename`, `delete(userId)`(`CaptureTracker.kt:303-326`)는 지금처럼 던집니다.
    - 테스트: `decision_7_outside_failures_are_replies_and_the_engine_goes_on`.
 8. **올바른 UTF-16이 아닌 Kotlin 문자열은 잘못된 인자입니다.** 응답 호출에서는 `HandlerFailure`, 게임 밖 호출에서는 세지 않는 경고입니다. `deleteEntry`의 id만 예외로 `Wtf8`(`from_utf16_within`, 계량)로 받습니다.
@@ -910,7 +916,12 @@ C2-5 프롬프트(C2-5a)에서 planner가 정한 것과 C2-5a가 그것을 어�
 10. **패닉은 `HandlerFailure`이고, 엔진은 반쯤 바뀐 상태로 이어 가지 않습니다.** 두 길(모든 호출을 되돌리기, 사용 불가로 표시) 가운데 **사용 불가로 표시**를 골랐습니다.
     - 까닭: 호출 하나가 바꾸는 것(상주 상태와 세대, 명단 단계, run, 열린 기간, 효과 목록)이 여러 곳이라, 모두 되돌리는 길은 호출마다 되돌림 코드가 필요하고 그 코드도 틀릴 수 있습니다. 표시는 한 곳(`Mark`의 `Drop`)입니다.
     - 구현: 모든 호출이 `Mark`를 들고 시작합니다. 호출 중 패닉이 나면 `Mark`가 그 호출의 종류를 이유로 남기고, 그 뒤의 모든 호출은 `Unavailable`(102)입니다. 세션은 호출 동안 슬롯에서 꺼내 쓰므로 패닉이 나면 세션도 버려집니다.
-    - 테스트: `decision_10_a_panic_in_the_middle_of_any_call_makes_the_engine_unavailable`(33종의 호출마다 바꾸는 중간에 패닉).
+    - 테스트: `decision_10_a_panic_in_the_middle_of_any_call_makes_the_engine_unavailable`(33종의 호출마다 바꾸는 중간에 패닉), `decision_10_after_the_mark_every_call_but_status_is_unavailable_and_changes_nothing`(표시 뒤 34종 모두 102, 파일과 상주 상태 그대로).
+    - 그 결과(저장하지 않은 변경, 이유가 호출 종류뿐인 것)는 C2.8 "C2-5 결정에서 생긴 차이"에 적었습니다.
+11. **문자열은 답 JSON 안에서 `\udXXX` 이스케이프로 보냅니다**(planner, 2026-12-10, PR #973 1차 검토). C2-4 8절이 적은 `Wtf8::utf16()`과 `NewString` 대신, 짝 없는 서로게이트를 그 단위의 `\udXXX`로 써서 답을 `byte[]` JSON 하나로 보냅니다.
+    - 근거: Opus가 kotlinx로 28가지 경우를 `parseToJsonElement`와 `decodeFromStream` 둘로 풀어 보았고, 둘 다 정확히 `Wtf8::utf16()`과 같은 단위를 냈습니다.
+    - 구현: `write.rs`의 `Units` 싱크(`units()`가 참)와 `units_text`.
+    - 테스트: `the_reply_string_fixture_is_what_the_reply_encoder_writes`(Rust가 쓴 답 바이트와 단위를 `native/fga-capture/tests/c2/engine/`에 고정), Kotlin `CaptureEngineReplyTest`(같은 바이트를 두 방법으로 풀어 단위 비교), `unit_text_escapes_quotes_backslashes_controls_and_lone_surrogates`, `an_entry_id_with_a_lone_surrogate_goes_out_as_a_unit_escape`.
 
 ### R: 계정 라우팅 정리 (개요, C2 뒤)
 

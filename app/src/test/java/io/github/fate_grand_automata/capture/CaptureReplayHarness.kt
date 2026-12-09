@@ -40,6 +40,8 @@ internal class MergeTrace(
     val apply: String,
     val newLogin: Boolean,
     val responseId: String?,
+    val indexBefore: JsonObject,
+    val indexAfter: JsonObject,
 )
 
 internal class RosterTrace(
@@ -66,6 +68,7 @@ internal class RunTrace(
     val gains: RunGains? = null,
     val delivered: Boolean = false,
     val battle: CapturedBattle? = null,
+    val index: JsonObject? = null,
 )
 
 internal fun CaptureAccounts.listFoldersByName() {
@@ -75,6 +78,22 @@ internal fun CaptureAccounts.listFoldersByName() {
     val sorted = index.entries.sortedBy { it.key }.map { it.key to it.value }
     index.clear()
     sorted.forEach { (id, entry) -> index[id] = entry }
+}
+
+internal fun CaptureAccounts.indexRecord(time: Long): JsonObject {
+    val field = CaptureAccounts::class.java.getDeclaredField("dirty").apply { isAccessible = true }
+    @Suppress("UNCHECKED_CAST")
+    val dirty = field.get(this) as Set<String>
+    val times = accounts(time).associate { it.id to it.lastUpdateTime }
+    return buildJsonObject {
+        put("ids", JsonArray(ids.map(::JsonPrimitive)))
+        put("current", currentId)
+        put("currentServers", JsonObject(currentServers.toSortedMap().mapValues { JsonPrimitive(it.value) }))
+        put("servers", JsonObject(ids.sorted().associateWith { JsonPrimitive(serverOf(it)) }))
+        put("times", JsonObject(ids.sorted().associateWith { JsonPrimitive(times.getValue(it)) }))
+        put("dirty", JsonArray(dirty.sorted().map(::JsonPrimitive)))
+        put("resident", JsonArray(ids.sorted().filter { residentState(it) != null }.map(::JsonPrimitive)))
+    }
 }
 
 internal fun String.hasLoneSurrogate(): Boolean = indices.any { i ->
@@ -122,6 +141,8 @@ internal class OutsideTrace(
     val names: Map<String, String?>,
     val filesBefore: Map<String, ByteArray>,
     val files: Map<String, ByteArray>,
+    val indexBefore: JsonObject,
+    val index: JsonObject,
 )
 
 // docs/qa/capture-c2.md
@@ -267,6 +288,7 @@ internal class CaptureReplayHarness(
         val closedBefore = closed.size
         val idsBefore = periodIds
         val filesBefore = periodFiles()
+        val indexBefore = stored.indexRecord(time)
         var failure: Throwable? = null
         try {
             block()
@@ -277,7 +299,8 @@ internal class CaptureReplayHarness(
             val ids = stored.ids.sorted()
             hook(OutsideTrace(step, call, fields, periodIds != idsBefore, failure?.javaClass?.simpleName, failure?.let(::outsideFailedIn),
                 closed.drop(closedBefore), outside.openEntries.value,
-                ids.associateWith { stored.serverOf(it) }, ids.associateWith { stored.displayName(it) }, filesBefore, periodFiles()))
+                ids.associateWith { stored.serverOf(it) }, ids.associateWith { stored.displayName(it) }, filesBefore, periodFiles(),
+                indexBefore, stored.indexRecord(time)))
         }
     }
 
@@ -429,7 +452,7 @@ internal class CaptureReplayHarness(
     ) {
         val hook = onRun ?: return
         val step = currentStep ?: return
-        hook(RunTrace(step, call, state, fields, runSession.accountId, runSession.expectedServer, gains, delivered, battle))
+        hook(RunTrace(step, call, state, fields, runSession.accountId, runSession.expectedServer, gains, delivered, battle, stored.indexRecord(time)))
     }
 
     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
@@ -491,6 +514,7 @@ internal class CaptureReplayHarness(
             val routedId = ownId ?: CaptureNames.server(target)?.let(stored::currentId)
             var merged = false
             var mergedPrevious: AccountState? = null
+            val indexBefore = if (onMerge != null) stored.indexRecord(time) else null
             val response = stored.apply(target, body, now, loadPrevious = !parsed.replacesAccount) {
                 merged = true
                 mergedPrevious = it
@@ -509,6 +533,8 @@ internal class CaptureReplayHarness(
                         },
                         next != null && next.rawLoginResponse !== response.previous?.rawLoginResponse,
                         response?.id,
+                        checkNotNull(indexBefore),
+                        stored.indexRecord(time),
                     ),
                 )
             }

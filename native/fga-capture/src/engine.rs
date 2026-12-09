@@ -115,6 +115,11 @@ struct Table {
     next_generation: u64,
 }
 
+struct Reserved {
+    key: String,
+    generation: u64,
+}
+
 struct Applied {
     id: String,
     previous: Option<Arc<AccountState>>,
@@ -349,18 +354,38 @@ impl Engine {
     }
 
     fn keep(&self, id: &str, state: Arc<AccountState>) -> Result<u64, EngineError> {
+        let pending = self.reserve(id)?;
+        let generation = pending.generation;
+        self.commit(pending, state)?;
+        Ok(generation)
+    }
+
+    fn reserve(&self, id: &str) -> Result<Reserved, EngineError> {
         let key = owned(id)?;
+        let mut table = lock(&self.table);
+        table.next_generation = table.next_generation.wrapping_add(1);
+        Ok(Reserved {
+            key,
+            generation: table.next_generation,
+        })
+    }
+
+    fn commit(&self, pending: Reserved, state: Arc<AccountState>) -> Result<(), EngineError> {
         let mut table = lock(&self.table);
         table
             .states
             .try_reserve(1)
             .map_err(|_| EngineError::OutOfMemory)?;
-        table.next_generation = table.next_generation.wrapping_add(1);
-        let generation = table.next_generation;
-        let old = table.states.insert(key, Resident { state, generation });
+        let old = table.states.insert(
+            pending.key,
+            Resident {
+                state,
+                generation: pending.generation,
+            },
+        );
         drop(table);
         drop(old);
-        Ok(generation)
+        Ok(())
     }
 
     fn state_of(
@@ -687,33 +712,41 @@ impl Engine {
                 }
             }
             let new_login = merged.new_login && !matches!(result, Merge::Failure(_));
-            let generation = match &result {
-                Merge::Changed(next) => Some(e.keep(id, next.clone())?),
-                _ => None,
-            };
-            e.hook("merge");
             let next = match &result {
                 Merge::Changed(next) => Some(next.clone()),
                 Merge::Unchanged => previous.clone(),
                 _ => None,
             };
-            if !matches!(result, Merge::Failure(_)) {
-                let applied = Arc::new(Applied {
+            let applied = if matches!(result, Merge::Failure(_)) {
+                None
+            } else {
+                Some(Arc::new(Applied {
                     id: owned(id)?,
                     previous: previous.clone(),
                     next,
                     new_login,
-                });
-                e.step(s, handle)?.applied = Some(applied);
-            }
-            reply::merged(&Merged {
+                }))
+            };
+            let pending = match &result {
+                Merge::Changed(next) => Some((e.reserve(id)?, next.clone())),
+                _ => None,
+            };
+            let built = reply::merged(&Merged {
                 result: &result,
                 new_login,
                 previous_unreadable: unreadable,
-                generation,
+                generation: pending.as_ref().map(|(p, _)| p.generation),
                 now,
                 period_accounts: &s.outside,
-            })
+            })?;
+            if let Some((pending, next)) = pending {
+                e.commit(pending, next)?;
+            }
+            e.hook("merge");
+            if let Some(step) = s.step.as_mut() {
+                step.applied = applied;
+            }
+            Ok(built)
         })
     }
 
@@ -834,13 +867,15 @@ impl Engine {
                 Err(failure) => reply::restored(&Restored::Failed(failure)),
                 Ok(Some(next)) => {
                     let next = Arc::new(next);
-                    let generation = e.keep(&restore.account, next.clone())?;
-                    e.hook("restore");
-                    reply::restored(&Restored::Applied {
+                    let pending = e.reserve(&restore.account)?;
+                    let built = reply::restored(&Restored::Applied {
                         state: &next,
-                        generation,
+                        generation: pending.generation,
                         time: restore.time,
-                    })
+                    })?;
+                    e.commit(pending, next)?;
+                    e.hook("restore");
+                    Ok(built)
                 }
             }
         })

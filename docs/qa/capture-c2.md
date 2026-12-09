@@ -1601,7 +1601,8 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 
 - 설계: [0027](../design/0027-capture-rust.md) C2.3 경계 D, C2.8, C2.9, C2.10 "C2-5", C2.12(planner 결정 1~10), 추적 이슈 #952.
 - `native/fga-capture`에 엔진 객체 하나(`engine::Engine`)를 두어, 경계 D가 Rust에 두는 것(해석 결과 핸들, 상주 계정 상태와 세대, 주회 세션, 게임 밖 기록의 열린 기간)을 들고 C2-1~C2-4의 함수를 Kotlin 순서대로 부르게 했습니다. `native/fga-ffi`에 그 JNI 내보내기 35개를 더했습니다.
-- 운영 Kotlin은 바꾸지 않았습니다. Kotlin 쪽 변경은 테스트 전용입니다: 게임 밖 corpus 생성기의 새 경우(`writePeriodBytes`, 3항), 답의 `\u` 이스케이프 풀기 확인 `CaptureEngineReplyTest`, PC 속도 `CaptureC2EngineSpeedTest`.
+- 운영 Kotlin은 바꾸지 않았습니다. Kotlin 쪽 변경은 테스트 전용입니다: 게임 밖 corpus 생성기의 새 경우(`writePeriodBytes`, 3항), 답의 `\u` 이스케이프 풀기 확인 `CaptureEngineReplyTest`, PC 속도 `CaptureC2EngineSpeedTest`, 단계 열의 색인 기록(형식 5, 9절). 빌드 파일은 시험용 시스템 속성 `fga.captureC2Engine` 하나를 더했습니다(`app/build.gradle.kts`).
+- 1차 검토(PR #973)에서 바꾼 것은 14절에 모았습니다.
 - 같은 입력에서 Kotlin과 같은 값과 바이트를 냅니다(9절). 시간과 id는 부르는 쪽이 줍니다. 엔진은 시계를 읽지 않고 id를 만들지 않습니다.
 - 로컬 녹화(`build/captures/`)와 녹화 열(`build/c2-steps/`)은 커밋하지 않았습니다. 개수만 적습니다.
 
@@ -1618,8 +1619,9 @@ Kotlin에서 이상해 보인 것(바꾸지 않음, Rust도 같게 맞춤)
 | `fga-capture/src/roster.rs` | `read_friends_file_capped(path, cap)`(결정 4). |
 | `fga-capture/src/gains.rs`, `run.rs` | `RunGains::start_within`, `RunSession`의 시작 한도(시험용 `set_start_limit`, 결정 3의 테스트). |
 | `fga-capture/src/outside.rs` | `Outcome::pushed`(한 호출의 `Undo::Pushed` 수, C2-4 넘겨받은 일), 시험용 `refuse_at`, `shrink_periods`. |
-| `fga-ffi/src/capture_engine_jni.rs` | 내보내기 35개, 각 내보내기의 `*_entry_with(engine, fetch)` 형태, 인자 읽기(`fetch_units`, `fetch_text`, `fetch_list`, `fetch_payload`), `entry_with`(패닉 잡기와 코드). `unsafe`는 `GetStringLength`, `GetStringRegion` 두 곳뿐이고 `// SAFETY:`가 붙습니다. |
-| `fga-ffi/src/capture_engine_jni/tests.rs` | JNI 형태 테스트 7개(11절). |
+| `fga-ffi/src/capture_engine_jni.rs` | 내보내기 35개, 각 내보내기의 `with_engine(engine, |e| *_entry_with(e, fetch))` 형태, 인자 읽기(`fetch_units`, `fetch_units_admitted`, `fetch_text`, `fetch_list`, `fetch_payload`), `entry_with`(패닉 잡기와 코드), `with_engine`(엔진 만들기도 패닉 잡기 안에서), `list_budget_take`(목록 전체 단위 한도). `unsafe` 블록은 넷이고 모두 `fetch_units_admitted` 안(`GetStringLength` 함수 꺼내기와 부르기, `GetStringRegion` 함수 꺼내기와 부르기)이며 각각 `// SAFETY:`가 붙습니다. |
+| `fga-ffi/src/capture_engine_jni/tests.rs` | JNI 형태 테스트 10개(11절). |
+| `fga-capture/tests/c2/engine/` | 답 문자열 고정 파일 `reply-strings.json`(Rust 답 바이트), `reply-strings-units.json`(그 id의 `Wtf8::utf16()` 단위). Rust 테스트가 쓰고(`FGA_C2_ENGINE_WRITE`) 비교하며, Kotlin `CaptureEngineReplyTest`가 읽습니다(4절). |
 | `fga-ffi/src/capture_jni.rs` | `deliver`(답 바이트를 `byte[]`로), `clear_pending`(대기 중 예외 지우기)을 엔진 내보내기와 함께 씀(`pub(crate)`). |
 
 ## 2. 엔진 API와 JNI
@@ -1655,13 +1657,15 @@ JNI 클래스는 `io.github.fate_grand_automata.capture.RustCaptureEngine`입니
 | `status()` | `status` | `unavailable`, `handles`, `waitingBytes`, `resident`(계정과 세대) |
 
 - 효과 답: `failure`(`unsafeId` \| `tooLarge` \| `outOfMemory` \| `null`), `periodIdUsed`, `effects`. 효과는 C2-4 2절과 같은 순서이고 모양은 `{"save":id,"unlessStateFile":bool}`, `{"write":id}`, `{"delete":id}`, `{"handOver":항목}`, `{"publish":[항목…]}`입니다. 항목: `id`, `accountId`, `startedAt`, `endedAt`(ms), `period`(Kotlin `OutsidePeriod` JSON).
-- `servers[]`, `serverCurrent[]`는 `[계정, 서버, 계정, 서버, …]`의 평평한 목록입니다(홀수 길이는 101). `ids[]`, `current[]`, `keep[]`는 계정 id 목록입니다. 목록은 4,096개(`MAX_LIST`), 문자열은 65,536 단위(`MAX_TEXT_UNITS`)까지입니다.
+- `servers[]`, `serverCurrent[]`는 `[계정, 서버, 계정, 서버, …]`의 평평한 목록입니다(홀수 길이는 101). `ids[]`, `current[]`, `keep[]`는 계정 id 목록입니다. 목록은 4,096개(`MAX_LIST`), 문자열은 65,536 단위(`MAX_TEXT_UNITS`), 목록 하나의 문자열 합은 262,144 단위(`MAX_LIST_UNITS`)까지입니다. 합은 문자열마다 길이를 읽은 뒤, 단위를 담을 자리를 잡기 전에 셉니다(`list_budget_take`). 넘으면 101입니다.
 - `IndexView`(`ids`, `current`, `serverCurrent`)는 Kotlin 색인에서 그 호출에 필요한 것만 넘깁니다. `ids`는 `id in stored`, `current`는 `isCurrent`(`CaptureAccounts.kt:93`), `serverCurrent`는 `currentId(server)`입니다. 엔진은 색인을 들지 않습니다.
 - `readState`의 `known`이 0 이하이면 없음입니다(세대는 1부터).
 
 ## 3. 답 형식, 코드, schema
 
 - 성공: UTF-8 JSON 객체 하나. 첫 키 `"schema":1`(`ENGINE_SCHEMA`). Kotlin은 첫 바이트가 `{`인지와 `schema`를 봅니다. 답의 모양을 바꾸면 `ENGINE_SCHEMA`를 올립니다.
+- `parse`의 성공 답은 언제나 `{"schema":N,"handle":H,`로 시작합니다(`N`, `H`는 십진수). Kotlin은 답 전체를 풀기 전에 이 앞머리에서 핸들을 읽어 둡니다. 답의 나머지를 풀지 못해도 그 핸들을 `release`할 수 있어, 핸들이 64개 쌓여 103만 나오는 일이 없습니다. Rust의 같은 읽기는 `reply::parse_handle`입니다.
+  - 테스트: `a_parse_reply_starts_with_its_handle_so_every_handle_can_be_released`(64개를 잘린 답에서 되찾아 놓음), 엔진 재생이 모든 `parse` 답에서 확인(합성 93, 녹화 99).
 - 실패: 길이 1인 배열. 바이트 하나가 코드입니다.
 
 | 코드 | 이름 | 뜻 | Kotlin이 할 일(제안, C2-5b가 정함) |
@@ -1686,7 +1690,10 @@ JNI 클래스는 `io.github.fate_grand_automata.capture.RustCaptureEngine`입니
 - Kotlin → Rust: JNI가 `GetStringLength`, `GetStringRegion`으로 UTF-16 단위를 읽고 `char::decode_utf16`으로 바꿉니다. 짝 없는 서로게이트가 있으면 101입니다(결정 8). `outsideDeleteEntry`의 id만 `Wtf8::from_utf16_within`(65,536 × 3 바이트 한도, 계량)으로 받습니다.
 - Rust → Kotlin: 답은 `byte[]` JSON입니다. `Wtf8` 문자열(기간 id, 계정 id, 출처 경로)의 짝 없는 서로게이트는 `\udXXX` 이스케이프로 씁니다(`Units` 싱크). kotlinx는 이 이스케이프를 같은 UTF-16 단위로 풉니다.
   - C2-4 8절은 `Wtf8::utf16()`과 `NewString`을 적었습니다. 답을 JSON 하나로 보내기로 해서 문자열을 따로 `NewString`으로 만들지 않고 같은 단위를 이스케이프로 실었습니다. `NewStringUTF`(수정 UTF-8)는 쓰지 않습니다.
-  - Rust 테스트 `an_entry_id_with_a_lone_surrogate_goes_out_as_a_unit_escape`가 답 바이트를 고정하고, Kotlin 테스트 `CaptureEngineReplyTest`가 같은 바이트를 `Json.parseToJsonElement`와 `decodeFromStream`으로 풀어 단위 `0x61, 0xD800, 0x62, 0xDE00`과 보조 평면 문자를 확인합니다.
+  - planner가 이 방법을 받아들였습니다(2026-12-10, 설계 C2.12의 11). Opus가 kotlinx로 28가지 경우를 `parseToJsonElement`와 `decodeFromStream`으로 풀어 보았고 둘 다 정확히 `Wtf8::utf16()`과 같았습니다.
+  - Rust 테스트 `the_reply_string_fixture_is_what_the_reply_encoder_writes`가 답 인코더(`reply::outcome`)로 7가지 id(따옴표와 역빗금, 제어 문자 7개, 진짜 U+FFFD, 끝의 높은 서로게이트, 짝 없는 낮은 서로게이트, 올바른 짝, 높은 서로게이트 뒤의 올바른 짝)를 쓴 답 바이트와 그 단위를 `native/fga-capture/tests/c2/engine/`의 고정 파일과 비교합니다. Rust가 다른 바이트를 내면 실패합니다.
+  - Kotlin 테스트 `CaptureEngineReplyTest`는 그 고정 파일(Rust가 쓴 바이트)을 `Json.parseToJsonElement`와 `decodeFromStream`으로 풀어, id마다 UTF-16 단위가 Rust의 `Wtf8::utf16()`과 같은지 봅니다.
+  - `units_text`(해석 사실의 문자열)는 `unit_text_escapes_quotes_backslashes_controls_and_lone_surrogates`가 정확한 바이트로 고정합니다.
 
 ## 5. 잠금
 
@@ -1707,47 +1714,81 @@ JNI 클래스는 `io.github.fate_grand_automata.capture.RustCaptureEngine`입니
 
 ## 6. 들고 있는 것과 세는 법
 
-- 상주 상태: Kotlin `resident`와 같은 규칙입니다(현재 계정, 서버별 현재 계정, 저장 전인 계정). Kotlin이 `trim()`(`CaptureAccounts.kt:475-478`) 대신 `retain(남길 계정)`을 부릅니다. 상태가 바뀔 때마다 세대가 하나 오릅니다.
+- 상주 상태: Kotlin `resident`와 같은 규칙입니다(현재 계정, 서버별 현재 계정, 저장 전인 계정). Kotlin이 `trim()`(`CaptureAccounts.kt:475-478`)을 부르던 세 자리(`CA:362`, `CA:410`, `CA:470`)에서 `retain(남길 계정)`을 부릅니다(7절). 상태가 바뀔 때마다 세대가 하나 오릅니다.
+- 실패한 호출은 아무것도 바꾸지 않습니다. `merge`와 `restore`는 새 세대를 먼저 잡고(`reserve`), 답을 다 만든 뒤 마지막에 상태를 넣습니다(`commit`, 표 자리를 잡는 `try_reserve`가 넣기 전의 마지막 실패 자리). 답을 만들다 11이 나면 상태, 세대, 그 핸들의 단계가 그대로입니다. 세대 번호 하나는 쓰지 않고 건너뜁니다(세대는 같은지로만 비교).
+  - 예외: 상주가 아닌 현재 계정의 상태를 파일에서 읽으면 그 자리에서 상주로 둡니다(`state_of`). Kotlin `stateOf`(`CA:163`)도 같고, 값은 파일 그대로라 저장할 것이 생기지 않습니다.
+  - 테스트: `a_failed_merge_reply_changes_nothing_and_the_merge_can_be_retried`, `a_failed_restore_reply_changes_nothing_and_the_restore_can_be_retried`(시험용 `reply::refuse_next_encode`로 답 만들기를 11로).
 - 해석 결과: 핸들 64개, 합 128 MiB(`MAX_HANDLES`, `MAX_WAITING_BYTES` = `STATE_CAP`의 2배). 바이트는 `ParsedResponse::held_bytes`입니다. Kotlin은 `finally`에서 `release`를 부릅니다.
 - 계정 상한(결정 1, 64 MiB = `STATE_CAP`):
-  - 병합: 다음 상태의 표 + 그 단계의 명단 + 그 계정 run의 전투(`RunSession::held_bytes`) + run 끝 상태의 공유하지 않는 표(`end_bytes`) + 열린 기간(`OutsideSession::held_bytes`).
-  - 명단 갱신: 명단 + 전투 + 끝 상태 + 열린 기간.
+  - 병합: 다음 상태의 표 + 엔진이 아직 든 그 단계의 명단 + 그 계정 run의 전투(`RunSession::held_bytes`) + run 끝 상태의 공유하지 않는 표(`end_bytes`) + 열린 기간(`OutsideSession::held_bytes`).
+    - 명단 몫은 `writeRoster`가 명단을 가져간 뒤(쓰기가 실패해도) 0입니다. 지도의 순서(`roster` → `writeRoster` → `merge`)에서는 언제나 0이고, `writeRoster`를 건너뛴 단계에서만 셉니다. 그 길을 `decision_1_a_roster_not_written_yet_counts_in_the_merge`가 고정합니다.
+  - 명단 갱신: 명단 + 전투 + 끝 상태 + 열린 기간. 전투와 끝 상태는 주회 중의 `follower/list`에서 붙습니다(`decision_1_the_run_battles_and_end_state_count_in_a_roster_update_during_a_run`).
 - 입력이 정하는 할당은 모두 세고 실패할 수 있게 했습니다(C-8): 해석(C1), 병합, 명단, run, 게임 밖(C2-1~C2-4의 계량), 답 인코딩(정확한 길이를 먼저 세고 `try_reserve_exact`), JNI 인자(`try_reserve_exact`), 핸들 표와 상태 표(`try_reserve`).
 
 ## 7. 호출 자리 지도 (C2-5b가 바꿀 줄)
 
-- 줄 번호는 `rust` `9e324fd86`의 `app/src/main/java/io/github/fate_grand_automata/capture/`입니다. `CT`는 `CaptureTracker.kt`, `CA`는 `CaptureAccounts.kt`입니다.
+- 줄 번호는 `rust` `9e324fd86`의 `app/src/main/java/io/github/fate_grand_automata/capture/`입니다. `CT`는 `CaptureTracker.kt`, `CA`는 `CaptureAccounts.kt`, `CO`는 `CaptureOutsideSession.kt`입니다.
 - "그대로"는 Kotlin이 지금 줄을 그대로 두는 것입니다. 엔진 호출의 `now`는 `clockSeconds()`, `server`는 `CaptureNames.server(target)`, `path`는 `CaptureNames.path(target)`입니다.
 - 엔진 답이 코드이면 3절의 표대로 합니다(응답 호출은 `guardedCapture`가 세는 예외로, 게임 밖 호출은 `outsideWork`의 경고로).
+- 엔진 재생(`tests/c2_engine.rs`)이 아래 인자를 이 지도대로 만듭니다(9절): `servers`, `IndexView`, `loadPrevious`, `inIndex`, `current`, 되돌리기의 요약 시각, 남길 계정, 기간 id 후보, `outsideLoad`의 id 순서, 앱 시작의 미리 읽기.
+
+**모든 호출에 같은 규칙**
+
+- **`servers`**(결정 6, `outside`와 `outsideScriptStart`): 호출 바로 전에 `outsideAccounts()`를 부르고, 그 계정마다 `serverOf(id)`(`CA:90`)를 넣습니다. `serverOf`가 `null`인 계정은 뺍니다(엔진이 Kotlin `serverOf(it) ?: server`(`CO:177`)처럼 다룸). `outside`에는 응답 계정을 더합니다. 응답의 `serverOf`는 병합 뒤 서버 표시를 고친 다음(`CA:348-357`) 읽습니다.
+  - `outside`에서는 병합 답의 `periodAccounts`가 `outsideAccounts()`와 같아(병합과 `outside` 사이에 열린 기간을 바꾸는 호출이 없음, 재생이 `collect`마다 확인) 그것을 써도 됩니다.
+  - 스크립트 시작에는 앞선 병합 답의 `periodAccounts`를 쓰면 안 됩니다. 그 응답의 `outside`가 연 기간이 빠집니다(예: JP `item/use`가 연 JP 기간을 KR 스크립트 시작이 닫아 넘김, Kotlin은 둠). 테스트: `a_script_start_takes_servers_from_the_open_periods_read_right_before_it`.
+- **`IndexView`**: `ids`는 `stored.ids`(색인 순서), `current`는 `isCurrent`(`CA:93`)가 참인 계정(`currentId`와 서버별 현재 계정), `serverCurrent`는 서버마다 `currentId(server)`(`CA:85`, 서버 표시가 맞는 것만)입니다. 호출 바로 전의 값입니다.
+- **남길 계정(`retain`의 `keep`)**: `trim()`(`CA:475-478`)의 규칙 그대로 `isCurrent(id) || id in dirty`인 계정입니다. Kotlin은 `resident`를 들지 않고, `dirty`(상태 파일을 아직 쓰지 않은 계정)는 그대로 듭니다.
+- **디스크 스레드(#258, `DiskRunner`, `CT:111-121`)**: 지금 Kotlin의 파일 일은 낮은 우선순위의 `capture-disk` 스레드에서 돌고(`disk.run`), 부르는 쪽은 기다립니다. 파일을 읽거나 쓰는 엔진 호출은 Kotlin이 지금 `disk.run`을 쓰는 자리에서 `disk.run { … }` 안에서 부릅니다.
+
+| 엔진 호출 | 읽거나 쓰는 파일 | 지금 Kotlin의 `disk.run` |
+|---|---|---|
+| `merge` | `account-state.json` 읽기(상주가 아니고 `loadPrevious`일 때) | `CA:339` `stateOf` → `CA:162` → `CA:155` |
+| `prefetch` | 상태 읽기 | `CT:174-175` → `CA:82`, `CA:88` → `CA:155` |
+| `restore` | 상태 읽기(상주가 아닐 때) | `CA:403` → `CA:155` |
+| `runSetRunning`, `runStart`, `runStopCollection`, `runFinish` | 상태 읽기(엔진의 `run_state`) | `CT:206`, `CT:279` → `stateOf` → `CA:155` |
+| `readState(disk = true)` | 상태 읽기 | `CT:199` → `CA:152` → `CA:155` |
+| `adoptFolder` | 상태와 명단 읽기 | `CA:136`(→ `CA:155`), `CA:138` |
+| `roster` | `friends.json` 읽기 | `CA:292` → `CA:175` |
+| `writeRoster` | `friends.json` 쓰기 | `CA:180` |
+| `diagnose` | `diagnostics/friend-fields.json` 쓰기 | `CA:235-237` |
+| `saveState` | `account-state.json` 쓰기 | `CA:447` |
+
+- 기간 파일(`outsideLoad`, `effect`)은 지금 Kotlin도 부르는 스레드에서 읽고 씁니다(`CO:84`, `CO:162`, `CO:171`). 그대로 `disk.run` 밖에서 부릅니다.
+- `merge`처럼 호출 하나가 파일 일과 계산을 함께 하면 그 계산도 디스크 스레드에서 돕니다. 부르는 쪽은 지금처럼 기다립니다. `open`, `parse`, `release`, `retain`, `dropAccount`, `clearAccounts`, `status`와 게임 밖 호출은 파일을 읽지 않아 `disk.run` 밖입니다(게임 밖 답의 `save` 효과는 아래 저장 행이 `disk.run`으로 씀).
 
 **객체와 시작**
 
 | 자리 | 지금 하는 일 | 엔진 호출(인자 → 답) | Kotlin이 결과로 하는 일 |
 |---|---|---|---|
-| `CT:126` | `CaptureAccounts` 생성 | 없음 | 그대로. 색인, 현재 표시, `summary.json`, `account.json`은 Kotlin |
+| `CT:126` | `CaptureAccounts` 생성 | 없음 | 그대로. 색인, 현재 표시, `dirty`, `sideDirty`, `summary.json`, `account.json`은 Kotlin |
 | `CT:127` | `CaptureRunSession` 생성 | 없음(엔진 안의 세션) | 지움 |
 | `CT:128-129` | `CaptureOutsideSession` 생성 | 없음(엔진 안의 세션) | 효과 실행기로 바꿈: `handOver` → `OutsideLogRepository.add`, `publish` → `openOutsideEntries`, 표시 이름은 그때의 `displayName(id) ?: "#id"`. 기간 id 후보 하나(결정 5) |
-| `CT:152`(`initSummaries`) | `stored.load(dir, migrateLegacy = false)`: 요약 있는 폴더만 색인 | 없음 | 그대로(상태 파일을 읽지 않음) |
-| `CT:160`(`init`) | `stored.load(dir)` | `open(root)` → 없음. 그다음 요약 없는 폴더마다(`CA:115`, `migrateFolder` `CA:135-143`) `adoptFolder(name, 0)` → `folder` | `listed`: `summary`, `gameName`, `friendCount`, `friendUpdatedAt`으로 색인 항목, `sideDirty`. `rewrite`이면 `dirty`(엔진이 상태를 상주로 듦). 그 밖: 경고 "saved account state is unreadable". 루트의 옛 단일 파일(`CA:129`, `migrate` `CA:484-502`)은 C2-5b가 지움(C2-5 계획) |
-| `CT:165` | `outside.load(dir)` | `outsideLoad(ids)` → 효과 답, `restores`, `warnings`. `ids`는 색인의 계정을 `listFiles` 순서 그대로 | 되돌리기마다 `restore(k, 그 계정 요약의 lastUpdateTime, isCurrent)` → `restored`이면 `dirty`, 요약 갱신(`touch`), `retain`. 그 뒤 효과 실행(`Publish`가 마지막). 경고 수 = `warnings` + 실패한 되돌리기 |
-| `CT:170-178` | 현재 계정 상태 미리 읽기(`stored.state`, `currentServers`) | 계정마다 `prefetch(id)` → `loaded`, `unreadable` | `unreadable`이면 경고 |
-| `CT:180` | 저장 전이면 저장 | 없음 | 그대로(저장은 아래) |
+| `CT:152`(`initSummaries`), `CT:160`(`init`) → `CA:107` | `stored.load`가 `directory`를 정함 | `CA:107`이 `directory`를 정할 때마다 `open(root)` → 없음. `root`는 `CertStore.directory(context)` | 그대로. 위젯만 돈 프로세스(`initSummaries`만)에서도 `snapshot`, `loadState`가 엔진에서 파일을 읽습니다(열지 않으면 `readState`가 `none`, `engine.rs:1122-1124`) |
+| `CT:152`(`initSummaries`) | 요약 있는 폴더만 색인(`migrateLegacy = false`) | 위 `open`뿐 | 그대로(상태 파일을 읽지 않음) |
+| `CT:160`(`init`), `CA:108-116` | 요약 없는 폴더 옮기기(`migrateFolder`, `CA:135-143`) | 요약 없는 폴더마다 `disk.run { adoptFolder(name, 0) }` → `folder` | `listed`: `summary`, `gameName`, `friendCount`, `friendUpdatedAt`으로 색인 항목, `sideDirty`. `rewrite`이면 `dirty`(엔진이 상태를 상주로 듦). 그 밖: 경고 "saved account state is unreadable". 루트의 옛 단일 파일(`CA:129`, `migrate` `CA:484-502`)은 C2-5b가 지움(C2-5 계획) |
+| `CA:128-131` | `migrate` 뒤 저장 전이면 `save()` | 아래 저장 행 | 실패는 경고(`CA:130`) 그대로 |
+| `CT:162-164` | `OutsideLogRepository.init` | 없음 | 그대로 |
+| `CT:165`(`CO:78-92`) | `outside.load(dir)` | `outsideLoad(ids)` → 효과 답, `restores`, `warnings`. `ids`는 `stored.ids`(색인의 넣은 순서, `CO:80`). `listFiles` 순서가 아닙니다. `initSummaries`가 먼저 돈 프로세스는 요약이 있던 폴더가 앞에 섭니다 | 되돌리기마다(`CO:87`, `CA:400-411`) `disk.run { restore(k, 그 계정 요약의 lastUpdateTime(CA:402), isCurrent(id)) }` → `restored`이면 `dirty += id`, `touch(id, 답의 summary, time)`(`CA:409`), 그다음 `retain(남길 계정)`(`CA:410`의 `trim()`). `notApplied`, `noState`: 없음(`noState`의 `previousUnreadable`이면 경고). 그 뒤 효과 실행(`Publish`가 마지막). 경고 수 = `warnings` + 실패한 되돌리기 |
+| `CT:170-179` | 현재 계정 상태 미리 읽기(`stored.state`, `currentServers.keys.forEach(stored::state)`) | `currentId`와, `currentServers`의 서버마다 `currentId(server)`에 `disk.run { prefetch(id) }` → `loaded`, `unreadable` | `unreadable`이면 경고 |
+| `CT:180` | 저장 전이면 저장 | 아래 저장 행 | 그대로 |
 
 **응답 하나(`handleGameResponse`, `CT:238-271`)**
 
 | 자리 | 지금 하는 일 | 엔진 호출(인자 → 답) | Kotlin이 결과로 하는 일 |
 |---|---|---|---|
 | `CT:239-240` | 계정 경로와 서버 거르기, `path` | 없음 | 그대로 |
-| `CT:241` | `parser.parse(target, payload, encoding)` | 캡처 잠금 밖에서 `parse(path, payload, encoding)` → 핸들과 사실(`userId`, `conflict`, `friendOwner`, `hasFollowerInfo`, `replacesAccount`), `follower/list`의 `view` | 코드 2~10이면 지금처럼 끝. 103이면 `TooLarge`. 아래 모두를 `try { … } finally { release(handle) }`로 감쌈 |
+| `CT:241` | `parser.parse(target, payload, encoding)` | 캡처 잠금 밖에서 `parse(path, payload, encoding)` → 핸들과 사실(`userId`, `conflict`, `friendOwner`, `hasFollowerInfo`, `replacesAccount`), `follower/list`의 `view` | 코드 2~10이면 지금처럼 끝. 103이면 `TooLarge`. 답 앞머리에서 핸들을 먼저 읽고(3절), 아래 모두를 `try { … } finally { release(handle) }`로 감쌈(답을 풀지 못해도 놓음) |
 | `CT:244-245` | 이전 현재 계정과 서버 | 없음 | 그대로 |
-| `CT:247` | `recordFriendFields`: 진단 파일 | `diagnose(handle, server, now)` → `diagnostic` | `failed`이면 경고(`CA:238`과 같음) |
+| `CT:247` | `recordFriendFields`: 진단 파일 | `disk.run { diagnose(handle, server, now) }` → `diagnostic` | `failed`이면 경고(`CA:238`과 같음) |
 | `CT:248` | `recordSupportListShape` | 없음 | 그대로. `follower/list`의 `view`로 만듦(서포트 목록 모양 진단은 Kotlin, C2.11) |
 | `CT:249` | `friendTarget(target, body)` | 없음 | 그대로. 본문 대신 답의 사실을 씀(`CA:304-315`) |
-| `CT:250`(`CA:260-302`) | `applyFriends`: 라우팅 검사, 명단 읽기, 갱신, 쓰기, 색인 | 라우팅 검사(`CA:261-290`)와 "명단 있음과 `hasFollowerInfo`" 검사(`CA:291`)는 Kotlin. 통과하면 `roster(handle, id, hasRoster = friendCount != null, allowNew = userId != null, now)` → `roster` | `changed`: `id in dirty`이면 먼저 저장(`CA:295`, 엔진 `saveState(id)` + 요약과 메타데이터), 그다음 `writeRoster(handle)`(104이면 `IOException`처럼 던짐), 색인의 `friendCount`, `friendUpdatedAt`, `sideDirty`(`CA:297-300`). `tooLarge`, `outOfMemory`: 던지는 자리와 같이 셈(C2.9 "명단 쓰기 실패"와 같은 자리, 병합 전) |
+| `CT:250`(`CA:260-302`) | `applyFriends`: 라우팅 검사, 명단 읽기, 갱신, 쓰기, 색인 | 라우팅 검사(`CA:261-290`)와 "명단 있음과 `hasFollowerInfo`" 검사(`CA:291`)는 Kotlin. 통과하면 `disk.run { roster(handle, id, hasRoster = friendCount != null, allowNew = userId != null, now) }` → `roster` | `changed`: `id in dirty`이면 먼저 `save(id)`(`CA:295`, 아래 저장 행 전체), 그다음 `disk.run { writeRoster(handle) }`(104이면 `IOException`처럼 던짐), 색인의 `friendCount`, `friendUpdatedAt`, `sideDirty`(`CA:297-300`). `tooLarge`, `outOfMemory`: 던지는 자리와 같이 셈(C2.9 "명단 쓰기 실패"와 같은 자리, 병합 전) |
 | `CT:251-255` | 명단 판, 공개, 저장 예약 | 없음 | 그대로 |
-| `CT:256-258`(`CA:321-365`) | `stored.apply`: 라우팅, 이전 상태, 병합, 색인 | 라우팅(`CA:327-337`)은 Kotlin. 그다음 `merge(handle, id, loadPrevious = !replacesAccount, inIndex = id in index, current = isCurrent(id), now)` → `merged` | `changed`: `dirty`, 요약 갱신(`summary`, `gameName`, `CA:345`의 `touch`). 서버와 현재 표시(`CA:347-361`)는 그대로. `unchanged`, `noState`: 지금 `Response(id, previous, next)`가 나오는 경우와 같이 이어 감. `malformed`, `outOfMemory`: 경고 하나 뒤 끝(`CA:340-341`와 같이 세지 않음). `tooLarge`: `TooLarge`로 셈. `previousUnreadable`이면 경고. `CA:362`의 `trim()` → `retain(남길 계정)` |
+| `CT:256-258`(`CA:321-365`) | `stored.apply`: 라우팅, 이전 상태, 병합, 색인 | 라우팅(`CA:327-338`)은 Kotlin. 그다음 `disk.run { merge(handle, id, loadPrevious = !replacesAccount, inIndex = id in stored, current = isCurrent(id), now) }` → `merged`. `inIndex`, `current`는 병합 전의 값 | `changed`: `dirty += id`, 요약 갱신(`summary`, `gameName`, `CA:345`의 `touch`). 서버와 현재 표시(`CA:347-361`)는 그대로. `unchanged`, `noState`: 지금 `Response(id, previous, next)`가 나오는 경우와 같이 이어 감. `malformed`, `outOfMemory`: 경고 하나 뒤 끝(`CA:340-341`과 같이 세지 않음, `trim` 전). `tooLarge`: `TooLarge`로 셈. `previousUnreadable`이면 경고 |
+| `CA:362` | `trim()` | `changed`, `unchanged`, `noState`일 때 `retain(남길 계정)`(서버와 현재 표시를 고친 뒤의 값) | 그대로 이어 감 |
 | `CT:259-263` | `runSession.collect`, 전투 결과 `CapturedBattle.parse` | `run(handle, server, now)` → `failure`, `delivered`, `battle` | `delivered`이면 `battleInbox.add(battle)`. 그다음 `failure`가 있으면 결정 2대로 던짐(`TooLarge`, `OutOfMemory`, `HandlerFailure`) |
-| `CT:264` | `outside.collect(target, response)` | `outside(handle, server, servers, now, 후보 id)` → 효과 답 | 효과 실행기(아래). `periodIdUsed`이면 새 후보. `servers`는 `periodAccounts`와 응답 계정의 `serverOf`(결정 6) |
+| `CT:264` | `outside.collect(target, response)` | `outside(handle, server, servers, now, 후보 id)` → 효과 답. `servers`는 위 규칙(`periodAccounts` 또는 `outsideAccounts()`, 그리고 응답 계정) | 효과 실행기(아래). 최종 `periodIdUsed`(실패 뒤면 `stoppedAt` 답의 것)가 참이면 새 후보 |
 | `CT:265-269` | 공개, 저장 예약 | 없음 | 그대로. 상태가 바뀌었는지는 `merged.result == "changed"` |
 
 **수명주기**
@@ -1755,38 +1796,63 @@ JNI 클래스는 `io.github.fate_grand_automata.capture.RustCaptureEngine`입니
 | 자리 | 지금 하는 일 | 엔진 호출 | Kotlin이 결과로 하는 일 |
 |---|---|---|---|
 | `CT:206` | `runState()` | 없음(엔진이 `IndexView`로 계산, `engine.rs`의 `run_state`) | 지움 |
-| `CT:216` | `runSession.setRunning(running, runState())` | `runSetRunning(running, view)` | `failure`면 지금 던지던 자리에서 던짐(결정 3). `unreadable`만큼 경고 |
+| `CT:216` | `runSession.setRunning(running, runState())` | `disk.run { runSetRunning(running, view) }` | `failure`면 지금 던지던 자리에서 던짐(결정 3). `unreadable`만큼 경고 |
 | `CT:217` | `outside.setRunning(running)` | `outsideSetRunning(running, now)` | 효과 실행. 실패는 경고 |
-| `CT:274` | `outside.scriptStart(battle, server)` | `outsideScriptStart(battle, server, servers, now)` | 효과 실행 |
+| `CT:229` | 수집을 끄면 `flush()` | 아래 저장 행 | 그대로 |
+| `CT:274` | `outside.scriptStart(battle, server)` | `outsideScriptStart(battle, server, servers, now)`. `servers`는 바로 전의 `outsideAccounts()`로 | 효과 실행 |
 | `CT:275` | `outside.serviceStop()` | `outsideServiceStop(now)` | 효과 실행 |
-| `CT:278-279` | 스크립트 시작과 run 시작 | `outsideScriptStart(true, server, servers, now)`, `runStart(running, server, view)` | 효과 실행, 결정 3 |
-| `CT:282-283` | `scriptEnd`, `stopCollection` | `outsideScriptEnd()`, `runStopCollection(view)` | 경고 |
-| `CT:286-287` | `scriptEnd`, `finish` | `outsideScriptEnd()`, `runFinish(view, hasTimes = false)` | `hadRun`, `failure` |
-| `CT:291-299` | `scriptEnd`, `finish`, 기록 항목 | `outsideScriptEnd()`, `runFinish(view, true, entry.timesRan)` | `gains`(=`withRunCount`)를 기록 항목에. `failure`이면 지금처럼 던짐(`ScriptManager.kt:164-172`가 삼킴) |
+| `CT:277` | `battleInbox.clear()` | 없음 | 그대로 |
+| `CT:278` | `outside.scriptStart(battle = true, server)` | `outsideScriptStart(true, server, servers, now)`. `servers`는 바로 전의 `outsideAccounts()`로 | 효과 실행 |
+| `CT:279` | `runSession.start(...)` | `disk.run { runStart(running, server, view) }` | 결정 3 |
+| `CT:282-283` | `scriptEnd`, `stopCollection` | `outsideScriptEnd()`, `disk.run { runStopCollection(view) }` | 경고 |
+| `CT:286-287` | `scriptEnd`, `finish` | `outsideScriptEnd()`, `disk.run { runFinish(view, hasTimes = false) }` | `hadRun`, `failure` |
+| `CT:291-299` | `scriptEnd`, `finish`, 기록 항목 | `outsideScriptEnd()`, `disk.run { runFinish(view, true, entry.timesRan) }` | `gains`(=`withRunCount`)를 기록 항목에. `failure`이면 지금처럼 던짐(`ScriptManager.kt:164-172`가 삼킴) |
 | `CT:301` | `scriptEnd`, `discard` | `outsideScriptEnd()`, `runDiscard()` | 없음 |
-| `CT:306-307` | 모두 지우기 | `outsideClear()`, `clearAccounts()` | 효과 실행. `stored.clear()`는 그대로(파일 지우기는 Kotlin) |
-| `CT:314-315` | 이름 바꾸기, 공개 | `outsidePublish()` | `Publish` 실행 |
-| `CT:322-323` | 계정 하나 지우기 | `outsideDelete(id)`, `dropAccount(id)` | 효과 실행. `stored.delete(id)`는 그대로(결정 7: 이 셋은 지금처럼 던짐) |
-| `CT:133`, `CT:138` | 기록 항목 지우기, 모두 지우기 | `outsideDeleteEntry(id)`, `outsideClear()` | 효과 실행, 실패는 경고 |
+| `CT:304-305` | 저장 예약 취소 | 없음 | 그대로 |
+| `CT:306` | `outside.clear()` | `outsideClear()` | 효과 실행. 실패는 지금처럼 던짐(결정 7) |
+| `CT:307`(`CA:427-436`) | `stored.clear()` | 폴더 지우기(`CA:428`의 `check`)가 성공한 뒤 `clearAccounts()` | 지우기가 실패하면 지금처럼 던지고, 색인과 엔진의 상주 상태는 그대로 둠(`CA:429-435`에 닿지 않음) |
+| `CT:308-310` | 버린 응답 수, 공개, Chaldea 알림 | 없음 | 그대로 |
+| `CT:314-317` | 이름 바꾸기, 공개, 저장 예약 | `CT:315`에서 `outsidePublish()` | `Publish` 실행. 나머지 그대로 |
+| `CT:321` | 저장 예약 취소 | 없음 | 그대로 |
+| `CT:322` | `outside.delete(userId)` | `outsideDelete(id)` | 효과 실행. 실패는 지금처럼 던짐(결정 7) |
+| `CT:323`(`CA:413-425`) | `stored.delete(userId)` | 폴더 지우기(`CA:416`의 `check`)가 성공한 뒤 `dropAccount(id)`(`CA:418` 자리). `CA:424`의 `save()`는 아래 저장 행 | 지우기가 실패하면 지금처럼 던지고, 색인과 엔진의 상주 상태는 그대로 둠 |
+| `CT:324-325` | 공개, Chaldea 알림 | 없음 | 그대로 |
+| `CT:133` | `outside.deleteEntry(id)` | `outsideDeleteEntry(id)` | 효과 실행, 실패는 경고 |
+| `CT:134` | `OutsideLogRepository.delete(id)` | 없음 | 그대로 |
+| `CT:138` | `outside.clear()` | `outsideClear()` | 효과 실행, 실패는 경고 |
+| `CT:139` | `OutsideLogRepository.clear()` | 없음 | 그대로 |
 
 **저장과 읽기**
 
+- `stored.save(userId)`(`CA:439-472`)는 여기서 부릅니다: `CT:345`(저장 예약과 `flush`의 `save`), `CA:130`(`load`의 다시 쓰기), `CA:295`(명단 쓰기 전), `CA:424`(`delete(id)`), `CA:500`(`migrate`), 게임 밖 답의 `save` 효과(지금 `CO:170` `persist`, `CO:182` `close`). 효과 실행기는 `stored.save(id)`(`CA:439`)를 부릅니다. `CaptureTracker.save`가 아닙니다.
+
 | 자리 | 지금 하는 일 | 엔진 호출 | Kotlin이 결과로 하는 일 |
 |---|---|---|---|
-| `CT:345`(`CA:439-473`) | `stored.save(userId)` | `dirty` 계정마다 `CA:447` 대신 `saveState(id)` → `saved` | 104이면 `IOException`처럼 그 저장을 멈춤(C2.9 "쓰기 실패"). `account.json`, `summary.json`, 현재 표시(`CA:450-469`)는 그대로 |
-| `CA:159-166`(`stateOf`) | 상주 상태나 파일 | 응답 안에서는 `merge`가 함. 그 밖(`CA:88`의 `state(server)`)은 `prefetch` | |
-| `CT:195-199`(`snapshot`) | 상주 상태, 아니면 파일 읽기 | `id in stored` 검사는 잠금 안에서 그대로. `readState(id, 아는 세대, disk = true)`는 캡처 잠금 밖 | `same`이면 가진 사본, `resident`/`disk`이면 머리와 바이트로 `AccountState`를 만듦(세대로 사본을 둠), `unreadable`이면 경고와 `null` |
+| `CA:442` | `dirty + sideDirty` 가운데 저장할 계정 | 없음 | 그대로 |
+| `CA:445-449` | `dirty`이면 상주 상태를 `account-state.json`에(`disk.run`) | `disk.run { saveState(id) }` → `saved` | `written`: `written += id`. `notHeld`: `CA:446`의 `?: continue`와 같이 그 계정을 건너뜀(`dirty`로 남고, `account.json`, `summary.json`과 `CA:454-455`의 지우기도 건너뜀). 104: `IOException`처럼 던져 그 저장을 멈춤(C2.9 "쓰기 실패") |
+| `CA:450-455` | `account.json`, `summary.json`, `dirty`와 `sideDirty`에서 빼기 | 없음 | 그대로 |
+| `CA:458-469` | 현재 표시 파일 | 없음 | 그대로 |
+| `CA:470` | `trim()` | `retain(남길 계정)`(저장 뒤의 `dirty`로 셈) | 그대로 |
+| `CA:471` | `written` 돌려주기 | 없음 | `saved`가 `written`이었던 계정만 |
+| `CT:344` | `pendingSaves.remove(userId)` | 없음 | 그대로 |
+| `CT:346-349` | 위젯 갱신(`ApWidgetRefresh.onAccountSaved`), `notifyChaldeaSync(written)` | 없음 | 그대로(`written`이 비어 있지 않을 때 알림) |
+| `CT:350` | 실패 경고 | 없음 | 그대로 |
+
+- `trim()`을 부르는 세 자리(`CA:362` 응답, `CA:410` 되돌리기, `CA:470` 저장)는 모두 `retain(남길 계정)`이 됩니다. 저장 행이 `CA:470`을 덮으므로 `save()`를 부르는 모든 자리가 `retain`에 닿습니다.
+
+| 자리 | 지금 하는 일 | 엔진 호출 | |
+|---|---|---|---|
+| `CA:159-166`(`stateOf`), `CA:82`, `CA:88` | 상주 상태나 파일 | 응답 안에서는 `merge`, 주회는 `run*`, 앱 시작은 `prefetch`, 되돌리기는 `restore`가 함 | |
+| `CT:193-200`(`snapshot`) | 상주 상태, 아니면 파일 읽기 | `id in stored` 검사는 잠금 안에서 그대로. 캡처 잠금 밖에서 `disk.run { readState(id, 아는 세대, disk = true) }` | `same`이면 가진 사본, `resident`/`disk`이면 머리와 바이트로 `AccountState`를 만듦(세대로 사본을 둠), `unreadable`이면 경고와 `null` |
 | `CT:202`(`loadState`) | `snapshot(userId)?.second` | 위와 같음 | |
 | `CT:204`(`loadRoster`) | `stored.roster(userId)`: `friends.json`을 Kotlin이 읽음 | 없음 | 그대로. 엔진이 쓴 파일은 Kotlin이 쓰던 바이트와 같음(C2-2) |
-| `CA:400-411`(`restoreResourceBaseline`) | 되돌리기 | `restore`(위 `CT:165`) | |
-| `CA:413-425`, `CA:427-436`(`delete`, `clear`) | 상주 상태 버리기 | `dropAccount(id)`, `clearAccounts()` | 파일 지우기는 그대로 Kotlin |
 
 **효과 실행기**(게임 밖 답마다, C2-4 2절)
 
-- `save`: `unlessStateFile`이고 그 계정 폴더에 `account-state.json`이 있으면 건너뜀. 아니면 Kotlin 저장(`save(id)`, 안에서 `saveState`).
+- `save`: `unlessStateFile`이고 그 계정 폴더에 `account-state.json`이 있으면 건너뜀. 아니면 `stored.save(id)`(위 저장 행, 안에서 `saveState`와 `retain`).
 - `write`, `delete`: `effect(k)`. 104이면 실패.
 - `handOver`: `OutsideLogRepository.add(항목)`. `publish`: `openOutsideEntries` 갱신.
-- 효과 `k`가 실패하면 `stoppedAt(k)` → `ok`가 거짓이면 경고 하나 더 하고 `outsidePublish()`의 `Publish` 실행(결정 7). `periodIdUsed`로 후보를 바꿈(결정 5).
+- 효과 `k`가 실패하면 `stoppedAt(k)` → `ok`가 거짓이면 경고 하나 더 하고 `outsidePublish()`의 `Publish` 실행(결정 7). 기간 id 후보는 `stoppedAt` 답의 `periodIdUsed`로 정합니다(결정 5).
 - 답의 `failure`가 있으면 그 앞의 효과를 실행한 뒤 경고 하나.
 
 ## 8. 실패 표와 테스트
@@ -1799,34 +1865,49 @@ JNI 클래스는 `io.github.fate_grand_automata.capture.RustCaptureEngine`입니
 | 게임 밖 기록의 실패 | `failure`가 든 효과 답, 실패한 효과(104) 뒤 `stoppedAt`, `stoppedAt`의 `ok` 거짓. 엔진은 계속 씀 | `decision_7_outside_failures_are_replies_and_the_engine_goes_on`, `decision_5_…` |
 | 상태 파일이 깨짐 | 없는 것으로(`noState`, `previousUnreadable`), 파일은 남김. `prefetch`의 `unreadable`, `readState`의 `unreadable` | `c2_9_a_broken_state_file_is_missing_with_a_warning_and_stays` |
 | 쓰기 중간 실패 | `saveState` 104. 원래 파일 그대로, 상주 상태 그대로. 막힌 것을 치우면 다음 저장이 씀 | `c2_9_a_write_failure_in_the_middle_keeps_the_old_file_and_the_state` |
-| 패닉(종류마다) | 이유를 남기고 그 뒤 모든 호출 102 | `decision_10_a_panic_in_the_middle_of_any_call_makes_the_engine_unavailable` |
-| 계정 상한(결정 1) | `tooLarge`, 아무것도 바뀌지 않음 | `decision_1_…` 셋 |
+| 패닉(종류마다) | 이유를 남기고 그 뒤 `status`를 뺀 모든 호출 102 | `decision_10_a_panic_in_the_middle_of_any_call_makes_the_engine_unavailable` |
+| 표시 뒤의 호출(결정 10) | 34종 모두 102. 파일, 상주 상태, `status` 답 그대로 | `decision_10_after_the_mark_every_call_but_status_is_unavailable_and_changes_nothing` |
+| 답 만들기 실패(11) | `merge`, `restore`: 상태, 세대, 그 핸들의 단계 그대로. 같은 호출을 다시 부르면 됨 | `a_failed_merge_reply_changes_nothing_and_the_merge_can_be_retried`, `a_failed_restore_reply_changes_nothing_and_the_restore_can_be_retried` |
+| 풀지 못한 `parse` 답 | 답 앞머리 `{"schema":N,"handle":H,`에서 핸들을 읽어 놓음 | `a_parse_reply_starts_with_its_handle_so_every_handle_can_be_released` |
+| 엔진을 만들다 패닉(JNI) | 100 | `a_panic_while_the_engine_is_made_is_code_100` |
+| 목록 문자열 합이 262,144 단위를 넘음(JNI) | 101, 자리를 잡기 전 | `a_list_is_capped_by_its_total_units` |
+| 계정 상한(결정 1) | `tooLarge`, 아무것도 바뀌지 않음 | `decision_1_…` 다섯(쓰지 않은 명단, 주회 중의 명단 갱신 포함) |
 | 넘친 명단 파일(결정 4) | 없는 명단으로 | `decision_4_a_roster_file_over_the_cap_is_read_as_missing` |
 | 기다리는 결과(결정 9) | 103 | `decision_9_waiting_parse_results_are_capped_by_count_and_bytes` |
 | 안전하지 않은 id(결정 8) | 101, 파일을 건드리기 전 | `decision_8_an_unsafe_id_is_a_bad_argument_before_any_file_is_touched` |
 
 - 패닉 테스트는 `KINDS`의 33종(`open`, `parse`, `release`, `diagnose`, `roster`, `writeRoster`, `merge`, `run`, `outside`, `effect`, `stoppedAt`, `outsideLoad`, `restore`, `outsideSetRunning`, `outsideScriptStart`, `outsideScriptEnd`, `outsideServiceStop`, `outsideDelete`, `outsideClear`, `outsideDeleteEntry`, `outsidePublish`, `runSetRunning`, `runStart`, `runStopCollection`, `runFinish`, `runDiscard`, `adoptFolder`, `prefetch`, `saveState`, `retain`, `dropAccount`, `clearAccounts`, `readState`)마다, 상태를 바꾼 뒤(또는 바꾸는 중) 시험용 고리(`hook`)에서 패닉을 냅니다. `status`와 `outsideAccounts`는 읽기만 해서 넣지 않았습니다.
-- JNI에서 잡는 패닉(인자 읽기 중)은 100입니다(`a_panic_in_any_fetch_is_code_100`).
+- 표시 뒤 확인은 그 33종에 `outsideAccounts`를 더한 34종입니다(`call_kind`가 준비 없이 고정된 인자로 부름). `status`만 답합니다.
+- JNI에서 잡는 패닉(인자 읽기 중, 엔진 만들기 중)은 100입니다(`a_panic_in_any_fetch_is_code_100`, `a_panic_while_the_engine_is_made_is_code_100`).
 
 ## 9. 같음 확인
 
 | 대상 | 테스트 | 결과 |
 |---|---|---|
-| 합성 단계 열(형식 4, 커밋됨) | `tests/c2_engine.rs` `the_engine_replays_every_synthetic_flow_like_kotlin` | 15열, 응답 줄 93, 병합 92단계(바뀜 81), 명단 줄 11(바뀜 3), 진단 4, 작업 줄 69, 주회 호출 75, 주회 응답 92, 전달 8, `finish` 4, 게임 밖 호출 180, 되돌리기 3, 넘기기 23, 효과 실행 245. `c2_steps`와 같은 합계를 고정합니다. 하니스가 열 사이에 기간 파일을 직접 쓴 자리 1곳(`appRestartWithANewerSummarySkipsTheBaseline` #5 `load`)은 `c2_steps`처럼 기록된 파일로 맞춥니다. 다름 0 |
-| 녹화 단계 열(로컬, 커밋 안 함) | 같은 파일, `FGA_C2_STEPS_DIR` | 7열(KR, JP), 응답 줄 99, 병합 96단계(바뀜 91), 명단 줄 23(바뀜 5), 진단 23, 작업 줄 35, 주회 응답 96, 전달 8, `finish` 7, 게임 밖 호출 124, 넘기기 7, 효과 실행 262. 다름 0 |
+| 합성 단계 열(형식 5, 커밋됨) | `tests/c2_engine.rs` `the_engine_replays_every_synthetic_flow_like_kotlin` | 16열, 응답 줄 96, 병합 95단계(바뀜 84), 명단 줄 11(바뀜 3), 진단 4, 작업 줄 70, 주회 호출 76, 주회 응답 95, 전달 8, `finish` 4, 게임 밖 호출 184, 되돌리기 3, 넘기기 23, 효과 실행 246, `retain` 431, 상주 확인 488, 미리 읽기 7, 핸들 앞머리 96. 이 합계를 모두 고정합니다(`assert_eq`). 하니스가 열 사이에 기간 파일을 직접 쓴 자리 1곳(`appRestartWithANewerSummarySkipsTheBaseline` #5 `load`)은 `c2_steps`처럼 기록된 파일로 맞추고, 그 자리도 고정합니다. 다름 0 |
+| 녹화 단계 열(로컬, 커밋 안 함) | 같은 파일, `FGA_C2_STEPS_DIR` | 형식 5로 다시 내보냄. 7열(KR, JP), 응답 줄 99, 병합 96단계(바뀜 91), 명단 줄 23(바뀜 5), 진단 23, 작업 줄 35, 주회 응답 96, 전달 8, `finish` 7, 게임 밖 호출 124, 넘기기 7, 효과 실행 262, `retain` 344, 상주 확인 372, 핸들 앞머리 99. 다름 0 |
 | 게임 밖 세션 corpus | `tests/c2_outside.rs` `every_session_replays_like_kotlin` | 38열(새 1), 호출 387, 넘기기 50, 경고 2. 다름 0. 호출마다 `Undo::Pushed`가 하나 이하인지 봅니다 |
 | 나머지 C2 corpus | `c2_merge`, `c2_friends`, `c2_battles`, `c2_old_files`, `c2_calc`, `c2_cap`, `c2_steps` | 바꾸지 않음, 모두 통과 |
 | PC 속도 측정의 값 | `tests/c2_speed.rs` `rust_engine_times_on_the_pc` | 같은 흐름 뒤 `account-state.json`(4,960,548 바이트)과 `friends.json`(9,006,036 바이트)이 Kotlin과 같음 |
 
+- 재생은 지도(7절)대로 인자를 만듭니다(1차 검토, PR #973). 기록된 값을 넘기지 않고, 엔진 답과 기록된 Kotlin 색인에서 만든 뒤 기록된 값과 같은지 봅니다.
+  - 단계 열 형식 5: Kotlin 내보내기(`CaptureC2StepsExportTest`)가 호출마다 그때의 Kotlin 색인을 적습니다(`CaptureReplayHarness.kt`의 `indexRecord`: `ids`(색인 순서), `current`, `currentServers`, `servers`(서버 표시), `times`(요약의 `lastUpdateTime`), `dirty`, `resident`). 응답 줄은 병합 전(`indexBefore`)과 병합 뒤(`indexAfter`), 게임 밖 호출은 호출 전(`indexBefore`)과 뒤(`index`), 작업 줄의 주회 호출은 `index`입니다. 형식 4의 값은 그대로이고 이 키만 더했습니다(16열 모두 확인).
+  - `servers`: `outsideAccounts()`(스크립트 시작) 또는 병합 답의 `periodAccounts`(+응답 계정, `collect`)에 기록된 서버 표시. `collect`마다 `periodAccounts`가 그때의 `outsideAccounts()`와 같은지 봅니다.
+  - `loadPrevious`는 `parse` 답의 `replacesAccount`, `inIndex`와 `current`는 병합 전 색인, `run`과 `outside`의 서버는 대상 주소에서, 주회 호출의 `IndexView`는 그때의 색인, 되돌리기의 요약 시각과 `current`는 `load` 전 색인, `outsideLoad`의 id는 색인 순서입니다.
+  - 기간 id는 후보 하나(`period-n`)를 들고, 최종 `periodIdUsed`(실패 뒤면 `stoppedAt` 답의 것)가 참일 때만 다음으로 넘깁니다(결정 5). 후보가 기록된 id와 같은지 호출마다 봅니다.
+  - `retain`: 병합 전, 병합 뒤(`malformed` 등 실패는 빼고), 게임 밖 호출마다, 주회 호출마다 그때 색인의 남길 계정(`isCurrent || dirty`)으로 부르고, 엔진의 상주 계정이 Kotlin `resident`와 같은지 봅니다(상주 확인). 형식 4 때의 "`previous`가 없으면 상주 상태를 버림" 맞춤은 지웠습니다.
+  - 앱 시작은 `load` 뒤 `currentId`와 서버별 현재 계정을 `prefetch`합니다(`CT:170-179`).
+  - `diagnose` 답이 엔진이 진단 파일을 쓴 것과 맞는지(`written`, `nothing`) 봅니다.
+  - 새 합성 열 `anUnsavedAccountStaysResidentAfterAnotherLogin`: 수집을 켜지 않은 채 A 로그인, A 변경, 1초 뒤 B 로그인. B의 병합 뒤 A는 현재 계정이 아니지만 저장 전(`dirty`)이라 남아야 합니다. 남길 계정의 `dirty` 몫을 지키는 열이고, Kotlin 골든(`app/src/test/resources/capture-c2/`)도 하나 더했습니다. 다른 15열의 골든과 단계 열 값은 그대로입니다.
 - 새 게임 밖 corpus 경우 `raw-invalid-bytes-and-an-escaped-replacement-character-read-alike`(C2-4 넘겨받은 일): Kotlin 생성기가 기간 파일에 원시 잘못된 바이트(`ED A0 80`, `C0 80`, 잘린 `E2 82`)와 이스케이프된 `\uFFFD`를 나란히 쓰고(`writePeriodBytes`), 다른 계정에 `"p\uFFFD"` id를 씁니다. Kotlin은 원시 `ED A0 80`과 이스케이프 `\uFFFD`를 같은 출처로 합치고(qp 1+2), 두 기간 id가 같아 `deleteEntry`가 차례로 하나씩 지웁니다. Rust가 호출마다 같습니다. 이 경우를 위해 Rust 재생의 파일 텍스트 비교가 Kotlin `readText`처럼 잘못된 바이트를 바꾸게 했습니다(`java_text`, `a_file_text_decodes_invalid_bytes_like_java`). 기존 37열의 파일은 다시 만들어도 바이트가 같았습니다. 고정 합계(열 37 → 38, 호출 373 → 387, 넘기기 49 → 50)는 새 경우만큼 올렸습니다.
 
 ## 10. 속도
 
-[capture-c2-speed.md](capture-c2-speed.md) "PC (C2-5a)". 요약: `follower/list`, `home/top`, `item/use`, 주회 중 `battle/result`, 저장, 스크립트 시작과 끝은 Rust가 빠릅니다(1.25배~약 3×10³배). `login/top`(0.71, 0.96배)과 `friend/top`(0.89, 0.91배)은 Rust가 느리고, 두 줄 모두 시간을 쓰는 단계는 해석입니다.
+[capture-c2-speed.md](capture-c2-speed.md) "PC (C2-5a)". Kotlin 열은 `KotlinCaptureParser`로 해석하고 지금 앱은 `RustCaptureParser`를 씁니다. 그래서 해석 줄은 앱이 돌리지 않는 해석기와 비교한 것이고, 기준 5(태블릿)는 지금 앱의 길과 비교합니다. Opus의 다시 잼과 `friends.json` 풀기 단계(Rust 약 71 ms, kotlinx 약 37 ms)도 그 절에 있습니다. 요약: `follower/list`, `home/top`, `item/use`, 주회 중 `battle/result`, 저장, 스크립트 시작과 끝은 Rust가 빠릅니다(1.25배~약 3×10³배). `login/top`(0.71, 0.96배)과 `friend/top`(0.89, 0.91배)은 Rust가 느리고, 두 줄 모두 시간을 쓰는 단계는 해석입니다.
 
 ## 11. 가드 확인
 
-보호하는 줄을 바꿔 보고, 테스트가 실패하는 것을 확인한 뒤 되돌렸습니다. 24건 모두 실패했습니다.
+보호하는 줄을 바꿔 보고, 테스트가 실패하는 것을 확인한 뒤 되돌렸습니다. 처음 24건과 1차 검토의 19건(아래 두 번째 표) 모두 실패했습니다.
 
 | 바꾼 것 | 실패한 테스트 |
 |---|---|
@@ -1855,18 +1936,67 @@ JNI 클래스는 `io.github.fate_grand_automata.capture.RustCaptureEngine`입니
 | `outside.rs` `set`이 `Undo::Pushed`를 두 번 넣음 | `c2_outside` `every_session_replays_like_kotlin`(한 호출에 하나 이하) |
 | `text.rs` 서로게이트를 적은 3바이트를 `REPL` 1바이트 소비로(Rust 표준과 같게) | `c2_outside` `every_session_replays_like_kotlin`(새 경우만 12곳 다름) |
 
-- JNI 테스트(`capture_engine_jni/tests.rs`)는 내보내기마다 인자 오류(101, 호출 전), 인자 읽기 중 패닉(100), 인자 할당 실패(11), 올바르지 않은 UTF-16, 숫자와 짝 목록, 답의 `schema`, 모든 답 모양의 왕복(흐름 하나로 35개 내보내기의 `*_entry_with`를 모두 부름), 103과 104를 봅니다. Kotlin 테스트 `CaptureEngineReplyTest`는 Rust가 고정한 답 바이트를 kotlinx로 풀어 보는 것이라, 보호하는 줄은 위 `Units` 행입니다.
+1차 검토(PR #973)
+
+| 바꾼 것 | 실패한 테스트 |
+|---|---|
+| `merge`의 `elsewhere`에서 명단(`roster_bytes`)을 0으로 | `decision_1_a_roster_not_written_yet_counts_in_the_merge` |
+| `roster`의 합에서 run 전투(`battle_bytes`)를 뺌 | `decision_1_the_run_battles_and_end_state_count_in_a_roster_update_during_a_run` |
+| `roster`의 합에서 run 끝 상태(`end_bytes`)를 뺌 | 같은 테스트 |
+| `reply::parsed`에서 `handle`을 `userId` 뒤로 | `a_parse_reply_starts_with_its_handle_so_every_handle_can_be_released` |
+| 같은 바꿈 | 엔진 재생 `the_engine_replays_every_synthetic_flow_like_kotlin`(핸들 앞머리) |
+| `merge`가 답을 만들기 전에 상태를 넣음(옛 순서) | `a_failed_merge_reply_changes_nothing_and_the_merge_can_be_retried` |
+| `restore`가 답을 만들기 전에 상태를 넣음(옛 순서) | `a_failed_restore_reply_changes_nothing_and_the_restore_can_be_retried` |
+| `retain`이 `mark`를 보지 않음 | `decision_10_after_the_mark_every_call_but_status_is_unavailable_and_changes_nothing` |
+| `reply::accounts`(`outsideAccounts` 답)가 빈 목록 | `a_script_start_takes_servers_from_the_open_periods_read_right_before_it` |
+| `units_text`가 따옴표를 이스케이프하지 않음 | `unit_text_escapes_quotes_backslashes_controls_and_lone_surrogates` |
+| `Units::units()`를 거짓으로 | `the_reply_string_fixture_is_what_the_reply_encoder_writes` |
+| 재생의 스크립트 시작 `servers`를 열린 기간 없이 | 엔진 재생(`krAndJpAccountsActiveTogetherAcrossTheGameDay`의 KR 스크립트 시작이 JP 기간을 닫음) |
+| 재생이 `retain`을 부르지 않음 | 엔진 재생(상주 확인) |
+| 재생의 남길 계정에서 `dirty`를 뺌 | 엔진 재생(`anUnsavedAccountStaysResidentAfterAnotherLogin`, 이 열을 더하기 전에는 통과해서 열을 더함) |
+| `diagnose`가 쓴 뒤에도 `failed`로 답함 | `the_restored_battle_written_diagnostic_hand_over_and_dropped_replies_decode`(JNI) |
+| 같은 바꿈 | 엔진 재생(`diagnose` 답 확인) |
+| `with_engine`이 엔진을 패닉 잡기 밖에서 만듦 | `a_panic_while_the_engine_is_made_is_code_100` |
+| `list_budget_take`가 남은 합을 보지 않음 | `a_list_is_capped_by_its_total_units` |
+| 고정 파일 `reply-strings-units.json`의 단위 하나를 바꿈(Kotlin 테스트에는 운영 줄이 없어 고정 파일로 확인) | Kotlin `CaptureEngineReplyTest` |
+
+- JNI 테스트(`capture_engine_jni/tests.rs`)는 내보내기마다 인자 오류(101, 호출 전), 인자 읽기 중 패닉(100), 인자 할당 실패(11), 올바르지 않은 UTF-16, 숫자와 짝 목록, 답의 `schema`, 모든 답 모양의 왕복(흐름 하나로 35개 내보내기의 `*_entry_with`를 모두 부름), 103과 104를 봅니다. 1차 검토에서 둘째 흐름(`the_restored_battle_written_diagnostic_hand_over_and_dropped_replies_decode`)을 더해 `restored`와 `notApplied`, 전달된 `battle`, `diagnostic: written`, `save` 효과, `handOver` 항목, `saved: notHeld`, `folder: unreadable`도 풉니다. 엔진 만들기 중 패닉(100)과 목록 합 한도도 봅니다. Kotlin 테스트 `CaptureEngineReplyTest`는 Rust가 쓴 고정 파일의 답 바이트를 kotlinx로 풀어 봅니다.
 
 ## 12. 알고 있는 차이
 
 설계 0027 C2.8 "C2-5 결정에서 생긴 차이"에 적었습니다: 계정 상한의 합(결정 1), 넘친 명단 파일(결정 4), 기다리는 해석 결과(결정 9), 실패한 run 단계의 전달(결정 2), 패닉 뒤 사용 불가(결정 10), 올바르지 않은 UTF-16(결정 8).
 
+- 결정 10의 결과(1차 검토): 표시 뒤에는 `saveState`와 `readState`도 102라, 엔진이 든 저장 전 변경은 파일에 쓰이지 않습니다. 잃는 것은 마지막 저장 뒤의 변경까지입니다. 이유는 호출 종류뿐이고 패닉 메시지는 `capture_engine_jni.rs:60`에서 버립니다. C2-5b는 라이브러리가 없을 때와 같은 표시에 그 호출 종류를 넣어 보입니다.
+
 ## 13. C2-5b가 할 일
 
 - `RustCaptureEngine`(JNI 클래스)과 어댑터: 7절의 지도대로 바꿉니다. 답 풀기는 kotlinx(`schema` 확인, 첫 바이트 `{`).
 - 코드의 처리(3절의 제안 열)를 정합니다. 특히 102(사용 불가): 라이브러리가 없을 때와 같은 이유 표시(`engineUnavailable`)와 기록 멈춤을 제안합니다. 패닉 그 자체는 100이나 그 호출의 101로 한 번 `HandlerFailure`입니다.
-- `parse`는 캡처 잠금 밖에서 부르고, 그 뒤 모든 단계를 `finally { release(handle) }`로 감쌉니다. C1의 `callLock`(`RustCaptureParser.kt:70`)을 둘지 정합니다(엔진은 `parse`를 동시에 받아도 됩니다, 5절).
-- 효과 실행기와 기간 id 후보(7절, 결정 5), 호출마다의 `Servers` 맵(결정 6), `IndexView`(2절).
+- `parse`는 캡처 잠금 밖에서 부르고, 답 앞머리에서 핸들을 먼저 읽은 뒤(3절) 그 뒤 모든 단계를 `finally { release(handle) }`로 감쌉니다. C1의 `callLock`(`RustCaptureParser.kt:70`)을 둘지 정합니다(엔진은 `parse`를 동시에 받아도 됩니다, 5절).
+- 효과 실행기와 기간 id 후보(7절, 결정 5), 호출마다의 `Servers` 맵(7절 "모든 호출에 같은 규칙", 결정 6), `IndexView`, 남길 계정과 `trim()` 세 자리의 `retain`, `disk.run` 안에서 부를 호출 목록(7절).
+- `open(root)`는 `CA:107`이 `directory`를 정할 때마다(`initSummaries`, `init`) 부릅니다. 폴더 지우기(`CA:416`, `CA:428`)가 성공한 뒤에만 `dropAccount`, `clearAccounts`를 부릅니다.
 - `snapshot`, `loadState`: `readState`의 머리와 바이트로 `AccountState`를 만들고 세대로 사본을 둡니다. 캡처 잠금 밖에서 부릅니다.
 - `init`의 요약 없는 폴더(`adoptFolder`)와 옛 단일 파일 이전(`CA:484-502`) 지우기, 라이브러리 없음 처리(C2.9 마지막 행).
 - C2-5a에서 남긴 속도 후보: `login/top`, `friend/top`의 해석(C1s, C2-5s), `follower/list`의 명단 파일 읽기(C2-5s). JNI와 답 풀기 시간은 C2-5c 기기 프로브의 단계별 값으로 잽니다.
+
+## 14. 1차 검토 반영 (PR #973)
+
+두 검증자(Opus, Sonnet)가 돌려보낸 것과 고친 것입니다.
+
+| 항목 | 고친 것 | 자리 |
+|---|---|---|
+| 1.1 `save()` 끝의 `trim()` | `trim()` 세 자리(`CA:362`, `CA:410`, `CA:470`)를 `retain` 행으로, `save()`를 부르는 여섯 자리를 저장 행에 | 7절 |
+| 1.2 스크립트 시작의 `servers` | 모든 호출의 규칙(바로 전 `outsideAccounts()` + `serverOf`, `null` 뺌, `collect`는 응답 계정 더함). 재생이 지도대로 인자를 만듦. Opus 경우를 엔진 테스트로 | 7절, 9절, `a_script_start_takes_servers_from_the_open_periods_read_right_before_it` |
+| 1.3 결정 1의 두 몫 | 병합의 명단 몫은 남기고 `writeRoster`를 건너뛴 길을 테스트로 고정. 명단 갱신의 run 몫은 주회 중 `follower/list` 테스트 | 6절, 설계 C2.12의 1 |
+| 2 지도 나머지 | `open` 자리, 지우기 순서, 저장 행(`notHeld`, `written`, 위젯과 Chaldea, 효과의 `stored.save`), `outsideLoad` id 순서, `CT:134`, `CT:139`, `CT:277`, `disk.run` 목록 | 7절 |
+| 3 핸들 되찾기 | `parse` 답 앞머리 `{"schema":N,"handle":H,` 약속과 `reply::parse_handle` | 3절 |
+| 3 실패한 호출은 바꾸지 않음 | `merge`, `restore`가 세대를 먼저 잡고 답을 만든 뒤 상태를 넣음 | 6절 |
+| 3 `engine()` | `with_engine`이 패닉 잡기 안에서 엔진을 만듦 | 1절, 8절 |
+| 3 `fetch_list` | 목록 하나의 문자열 합 262,144 단위(`MAX_LIST_UNITS`) | 2절 |
+| 4 재생 합계 | 바뀜, 명단 바뀜, 진단, 되돌리기, 효과, 덮어쓰기, 핸들 앞머리를 모두 `assert_eq`. 되돌리기의 요약 시각이 없으면 건너뛰지 않고 다름으로 셈 | 9절 |
+| 4 `units_text`의 따옴표 | 정확한 바이트 테스트 | 4절 |
+| 4 `CaptureEngineReplyTest` | Rust가 쓰고 비교하는 고정 파일을 읽음(7가지 경우) | 4절 |
+| 4 JNI 왕복 | 둘째 흐름으로 `restored`, `battle`, `diagnostic: written` 등 | 11절 |
+| 4 결정 10 | 표시 뒤 34종 모두 102와 파일, 상주 상태 그대로 | 8절 |
+| 5 설계와 속도 기록 | C2.8의 결정 10 결과, C2.12의 6, 10, 11(문자열 결정), 속도 기록의 해석기 설명과 Opus 다시 잼 | 설계 0027, [capture-c2-speed.md](capture-c2-speed.md) |
+| 5 글귀 | `unsafe` 블록 넷(모두 `fetch_units_admitted`), 6절의 명단 몫, 옮겨진 `file:line` | 1절, 6절 |

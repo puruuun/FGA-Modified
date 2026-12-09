@@ -405,6 +405,20 @@ internal object SyntheticFlows {
         }
     }
 
+    private fun anUnsavedAccountStaysResidentAfterAnotherLogin(): SyntheticFlow {
+        val b = Builder()
+        b.op(T0, "appStart")
+        b.resp(T0 + 10, "login/top", login(A))
+        b.resp(T0 + 20, "gacha/draw", gacha(A, 4800, 5010))
+        b.resp(T0 + 21, "login/top", login(B, serverTime = T0 + 21))
+        return SyntheticFlow("anUnsavedAccountStaysResidentAfterAnotherLogin", b.steps) { all ->
+            val second = at(all, T0 + 21).single()
+            fun ids(key: String) = second[key]!!.jsonArray.map { it.jsonPrimitive.content }
+            check(field(second, "routedId") == B && field(second, "current") == B) { "the second login did not become current" }
+            check(A in ids("unsaved") && A in ids("resident")) { "the first account must stay resident until its save: ${second["resident"]}" }
+        }
+    }
+
     private fun lifecycleCallsRenameFlushAndDeletes(): SyntheticFlow {
         val b = Builder()
         b.start(T0)
@@ -450,6 +464,7 @@ internal object SyntheticFlows {
         ::lifecycleCallsRenameFlushAndDeletes,
         { twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds() },
         { twoServersSavedAndClosedInOneStep() },
+        ::anUnsavedAccountStaysResidentAfterAnotherLogin,
     )
 
 }
