@@ -5,6 +5,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class RouteEnemy(val id: Int, val classId: Int, val traits: Set<Int>, val summoned: Boolean = false)
 @Serializable
+data class CappedWave(val enemies: List<RouteEnemy>, val kills: Int)
+
+@Serializable
 data class RouteQuest(
     val id: Int, val warId: Int, val warOrder: Int, val chapter: String, val spot: String,
     val name: String, val ap: Int, val type: String, val afterClear: String,
@@ -12,7 +15,9 @@ data class RouteQuest(
     val enemyDataAvailable: Boolean = true, val repeatPhase: Int = 1,
     val spotId: Int = 0, val spotX: Double = 0.0, val spotY: Double = 0.0, val mapId: Int = 0,
     val spotFreeQuests: Int = 0,
-    val recommendLv: String = "", val bond: Int = 0
+    val recommendLv: String = "", val bond: Int = 0,
+    val cappedWaves: List<CappedWave> = emptyList(), val scriptedBattle: Boolean = false,
+    val unknownBattleEnds: Set<String> = emptySet()
 ) {
     fun repeatable(excludedWars: Set<Int>, allowEvent: Boolean = false): Boolean = warId !in excludedWars && ap > 0 &&
         (type == "free" || (allowEvent && type == "event") || id in AtlasWeekly.TREASURE_VAULT_QUESTS) && afterClear == "repeatLast"
@@ -43,15 +48,18 @@ data class RouteMission(
             MissionKind.QuestClear -> if (ids.isEmpty() || 0 in ids || q.id in ids) 1 else 0
             MissionKind.QuestTrait -> if (q.traits.any { it in ids }) 1 else 0
             MissionKind.Unsupported -> 0
-            else -> if (!q.enemyDataAvailable) 0 else q.enemies.count { e ->
-                (!excludeSummoned || !e.summoned) && when (kind) {
-                    MissionKind.EnemyTraitAny -> e.traits.any { it in ids }
-                    MissionKind.EnemyTraitAll -> e.traits.containsAll(ids)
-                    MissionKind.EnemyClass -> e.classId in ids
-                    MissionKind.ServantClass -> e.classId in ids && 1000 in e.traits
-                    MissionKind.EnemyId -> e.id in ids
-                    else -> false
+            else -> if (!q.enemyDataAvailable) 0 else {
+                val matches = { e: RouteEnemy ->
+                    (!excludeSummoned || !e.summoned) && when (kind) {
+                        MissionKind.EnemyTraitAny -> e.traits.any { it in ids }
+                        MissionKind.EnemyTraitAll -> e.traits.containsAll(ids)
+                        MissionKind.EnemyClass -> e.classId in ids
+                        MissionKind.ServantClass -> e.classId in ids && 1000 in e.traits
+                        MissionKind.EnemyId -> e.id in ids
+                        else -> false
+                    }
                 }
+                q.enemies.count(matches) + q.cappedWaves.sumOf { w -> minOf(w.kills, w.enemies.count(matches)) }
             }
         }
     }

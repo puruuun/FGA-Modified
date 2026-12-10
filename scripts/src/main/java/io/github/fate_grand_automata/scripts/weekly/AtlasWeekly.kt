@@ -108,19 +108,45 @@ object AtlasWeekly {
             } }
     }.distinctBy { it.id }
 
-    fun phase(quest: RouteQuest, json: String, checkConsume: Boolean = true): RouteQuest {
+    fun phase(
+        quest: RouteQuest, json: String, checkConsume: Boolean = true, fieldAi: ((Int) -> FieldEnd)? = null
+    ): RouteQuest {
         val q = Json.parseToJsonElement(json).jsonObject
         require(q.number("id") == quest.id && q.number("warId") == quest.warId &&
             (!checkConsume || q["consume"] == null || q.number("consume") == quest.ap)) { "phase identity mismatch" }
-        val enemies = q.array("stages").flatMap { stage -> stage.jsonObject.array("enemies").mapNotNull { raw ->
-            val e = raw.jsonObject
-            if (e.text("deck") != "enemy") null else {
-                val svt = e["svt"]!!.jsonObject
-                RouteEnemy(svt.number("id"),svt.number("classId"),e.traits("traits"))
+        val stages = q.array("stages").map { stage ->
+            val enemies = stage.jsonObject.array("enemies").mapNotNull { raw ->
+                val e = raw.jsonObject
+                if (e.text("deck") != "enemy") null else {
+                    val svt = e["svt"]!!.jsonObject
+                    RouteEnemy(svt.number("id"),svt.number("classId"),e.traits("traits"))
+                }
             }
-        } }
+            val ids = (stage.jsonObject["fieldAis"] as? kotlinx.serialization.json.JsonArray).orEmpty()
+                .mapNotNull { (it as? kotlinx.serialization.json.JsonObject)?.get("id")?.let { id -> (id as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() } }
+            enemies to ids
+        }
+        val enemies = mutableListOf<RouteEnemy>()
+        val capped = mutableListOf<CappedWave>()
+        val unknown = linkedSetOf<String>()
+        var scripted = false
+        for ((list, ids) in stages) {
+            val end = if (fieldAi == null || ids.isEmpty()) FieldEnd.None else FieldAi.combine(ids.map { fieldAi(it) })
+            when (end) {
+                FieldEnd.None -> enemies += list
+                FieldEnd.Missing -> Unit
+                FieldEnd.Turns -> scripted = true
+                is FieldEnd.Unknown -> { scripted = true; unknown += end.cond }
+                is FieldEnd.RestLower -> {
+                    scripted = true
+                    val kills = maxOf(0, list.size - (end.rest - 1))
+                    if (kills > 0) capped += CappedWave(list, kills)
+                }
+            }
+        }
+        val any = stages.any { it.first.isNotEmpty() }
         return quest.copy(traits=q.traits("individuality") + q.traits("phaseIndividuality"),enemies=enemies,
             recommendLv=q.text("recommendLv").ifEmpty { quest.recommendLv }, bond=if (q["bond"] != null) q.number("bond") else quest.bond,
-            enemyDataAvailable=enemies.isNotEmpty())
+            enemyDataAvailable=any, cappedWaves=capped, scriptedBattle=scripted, unknownBattleEnds=unknown)
     }
 }

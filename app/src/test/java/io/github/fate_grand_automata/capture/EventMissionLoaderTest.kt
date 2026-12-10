@@ -39,6 +39,11 @@ class EventMissionLoaderTest {
             "nice/JP/quest/${parts[0]}/${parts[1]}" to it.readText()
         }
 
+    private fun aiBodies(): Map<String, String> =
+        File(walkDir, "ai").listFiles().orEmpty().associate {
+            "nice/JP/ai/field/" + it.name.removeSuffix(".json").removePrefix("field-") to it.readText()
+        }
+
     private fun entry(id: Int, started: Long, ended: Long, wars: String = "[9169]") =
         """{"id":$id,"name":"e$id","startedAt":$started,"endedAt":$ended,"warIds":$wars}"""
 
@@ -86,6 +91,7 @@ class EventMissionLoaderTest {
         s.bodies["nice/JP/event/80476"] = text("event-80476-jp.json")
         s.bodies["nice/JP/war/9169"] = text("walk/war-9169-jp.json")
         s.bodies += walkBodies("9409")
+        s.bodies += aiBodies()
         return s
     }
 
@@ -208,6 +214,54 @@ class EventMissionLoaderTest {
         assertEquals(0, event.krOnly)
         assertEquals(1, e.source.count("nice/JP/event/80476"))
         assertNotNull(event.walkthrough!!.chart)
+    }
+
+    @Test
+    fun `field AIs are fetched once and reused`() {
+        val e = env(now69, source69())
+        load(e, now69)
+        val ids = e.source.requests.filter { it.startsWith("nice/JP/quest/") }.mapNotNull { e.source.bodies[it] }
+            .flatMap { io.github.fate_grand_automata.scripts.weekly.FieldAi.stageIds(it) }.toSet()
+        val fetched = e.source.requests.filter { it.startsWith("nice/JP/ai/field/") }
+        assertTrue(ids.isNotEmpty())
+        assertEquals(ids.map { "nice/JP/ai/field/$it" }.toSet(), fetched.toSet())
+        assertEquals(fetched.size, fetched.toSet().size)
+        e.source.requests.clear()
+        e.clock += 1000
+        load(e, now69, recalc = true)
+        assertEquals(0, e.source.count("nice/JP/ai/field/"))
+    }
+
+    @Test
+    fun `a missing field AI is not requested again within six hours`() {
+        val s = source69()
+        s.bodies.remove("nice/JP/ai/field/94082736")
+        val e = env(now69, s)
+        load(e, now69)
+        e.clock += 1000
+        load(e, now69)
+        assertEquals(1, s.requests.count { it == "nice/JP/ai/field/94082736" })
+    }
+
+    @Test
+    fun `field AIs above the cap are not requested`() {
+        val quests = (1..101).joinToString(",") {
+            """{"id":${94000000 + it},"name":"s$it","type":"main","priority":$it,"consumeType":"ap","consume":0,"afterClear":"close","openedAt":0,"closedAt":99999999999,"phases":[1],"flags":[],"releaseConditions":[]}"""
+        }
+        val war = """{"id":9169,"priority":1,"longName":"w","spots":[{"id":1,"name":"s","quests":[$quests]}]}"""
+        val s = source69()
+        s.bodies.clear()
+        s.bodies["export/KR/basic_event.json"] = list(entry(80476, start69, start69 + 30 * day))
+        s.bodies["nice/KR/event/80476"] = text("event-80476-kr.json")
+        s.bodies["nice/KR/war/9169"] = war
+        for (i in 1..101) {
+            s.bodies["nice/JP/quest/${94000000 + i}/1"] =
+                """{"id":${94000000 + i},"warId":9169,"consume":0,"phase":1,"stages":[{"wave":1,"fieldAis":[{"id":${95000000 + i}}],"enemies":[]}]}"""
+        }
+        val e = env(now69, s)
+        val r = load(e, now69).events.single()
+        assertNotNull(r.walkthrough)
+        assertEquals(EventMissionLoader.MAX_FIELD_AIS, e.source.count("nice/JP/ai/field/"))
     }
 
     @Test

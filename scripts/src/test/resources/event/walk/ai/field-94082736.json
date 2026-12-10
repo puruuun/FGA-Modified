@@ -1,0 +1,1 @@
+{"mainAis":[{"id":94082736,"cond":"none","vals":[],"aiAct":{"type":"message"},"infoText":"耐久戦","timingDescription":"waveStart"}],"relatedAis":[{"id":94082737,"cond":"none","vals":[],"aiAct":{"type":"none"},"infoText":"","timingDescription":"turnEnemyEnd"},{"id":94082737,"cond":"turnHigher","vals":[5],"aiAct":{"type":"battleEnd"},"infoText":"","timingDescription":"turnEnemyEnd"}]}

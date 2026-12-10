@@ -523,6 +523,7 @@ private fun Notes(key: String, notes: List<StepNote>) {
             is StepNote.TrainingOpens -> stringResource(R.string.walkthrough_training_opens, note.missions.joinToString(", ") { it.name })
             is StepNote.CheckYourself -> stringResource(R.string.walkthrough_check_yourself, note.mission.name)
             is StepNote.CheckCondition -> stringResource(R.string.walkthrough_check_condition)
+            StepNote.ScriptedBattle -> stringResource(R.string.walkthrough_scripted_battle)
         }
         Text(text, Modifier.testTag("walkthrough-note:$key:$i"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

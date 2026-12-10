@@ -371,6 +371,15 @@ class EventMissionsUiTest {
         tag("walkthrough-stopped:c0").assertTextEquals("여기서 계산을 멈췄습니다: 94097607 앞, 남은 미션 미션 3, mission4")
     }
 
+    @Test fun aScriptedBattleNoteIsShown() {
+        val wt = walkthrough(
+            status = listOf(StepStatus.Now),
+            chart = listOf(WalkthroughStep.StoryClear(listOf(story(1, "1절")), listOf(StepNote.ScriptedBattle))),
+        )
+        show(full(wt = wt))
+        tag("walkthrough-note:c0:0").assertTextEquals("내구전·조건 종료 전투: 잡은 수만큼 덜 돌아도 됩니다")
+    }
+
     @Test fun aStoppedChartWithoutDetailShowsThePlainLine() {
         val wt = walkthrough(status = listOf(StepStatus.Now), chart = listOf(WalkthroughStep.Stopped("step limit")))
         show(full(wt = wt))

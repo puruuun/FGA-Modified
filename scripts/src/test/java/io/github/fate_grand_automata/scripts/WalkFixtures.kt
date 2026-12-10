@@ -1,12 +1,16 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.event.*
+import io.github.fate_grand_automata.scripts.weekly.FieldAi
+import io.github.fate_grand_automata.scripts.weekly.FieldEnd
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 
 internal object WalkFixtures {
     fun text(name: String) = checkNotNull(WalkFixtures::class.java.getResource("/event/walk/$name")).readText()
 
     fun textOrNull(name: String) = WalkFixtures::class.java.getResource("/event/walk/$name")?.readText()
+
+    fun fieldAi(id: Int): FieldEnd = textOrNull("ai/field-$id.json")?.let { FieldAi.parse(it) } ?: FieldEnd.Missing
 
     val war9169 by lazy { EventQuestParser.parseWar(text("war-9169-kr.json")) }
     val war9192 by lazy { EventQuestParser.parseWar(text("war-9192-kr.json")) }
@@ -17,11 +21,11 @@ internal object WalkFixtures {
         val base = RouteQuest(q.id, q.warId, 0, "", q.spot, q.name, q.consume, "event", "close")
         val phases = q.battlePhases.map { textOrNull("quest-jp-${q.id}-$it.json") }
         if (drop || phases.any { it == null }) return StoryQuest(q, null)
-        return StoryQuest(q, StoryEnemies.merge(base, phases.map { it!! }))
+        return StoryQuest(q, StoryEnemies.merge(base, phases.map { it!! }, ::fieldAi))
     }
 
     fun free(war: EventWar): List<RouteQuest> = war.free.map {
-        EventEnemies.attach(it.quest, textOrNull("quest-jp-${it.quest.id}-${it.quest.repeatPhase}.json"))
+        EventEnemies.attach(it.quest, textOrNull("quest-jp-${it.quest.id}-${it.quest.repeatPhase}.json"), ::fieldAi)
     }
 
     fun input(war: EventWar, missions: EventMissions, start: Long, dropStory: Boolean = false) = WalkthroughInput(

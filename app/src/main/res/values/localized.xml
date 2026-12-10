@@ -1790,6 +1790,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="walkthrough_training_opens">Training missions open: %1$s</string>
     <string name="walkthrough_check_yourself">Check yourself: %1$s</string>
     <string name="walkthrough_check_condition">Check the unlock condition</string>
+    <string name="walkthrough_scripted_battle">Endurance or condition-ended battle: you need fewer runs by the number of enemies you defeat</string>
     <string name="walkthrough_now">Now</string>
     <string name="walkthrough_step_passed">Done</string>
     <plurals name="event_missions_as_of_minutes">

@@ -22,6 +22,8 @@ import io.github.fate_grand_automata.scripts.event.WalkthroughInput
 import io.github.fate_grand_automata.scripts.event.WalkthroughMode
 import io.github.fate_grand_automata.scripts.event.WalkthroughState
 import io.github.fate_grand_automata.scripts.event.WalkthroughStep
+import io.github.fate_grand_automata.scripts.weekly.FieldAi
+import io.github.fate_grand_automata.scripts.weekly.FieldEnd
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +89,7 @@ internal class EventMissionLoader(
         const val MAX_EVENTS = 4
         const val MAX_CANDIDATES = 80
         const val MAX_STORY_PHASES = 200
+        const val MAX_FIELD_AIS = 100
     }
 
     private val mutexes = mapOf("KR" to Mutex(), "JP" to Mutex())
@@ -271,16 +274,30 @@ internal class EventMissionLoader(
         missions.missions.forEach { wanted += it.gates.questIds; wanted += it.route.ids }
         val account = eventMissionAccount(raw, wanted)
 
+        val fieldEnds = HashMap<Int, FieldEnd>()
+        val fieldTried = HashSet<Int>()
+        suspend fun fetchFieldAis(phaseTexts: List<String>) {
+            for (id in phaseTexts.flatMap { FieldAi.stageIds(it) }.distinct()) {
+                if (id in fieldTried) continue
+                if (fieldTried.size >= MAX_FIELD_AIS) return
+                fieldTried += id
+                val file = get("nice/JP/ai/field/$id", EventMissionStore.QUEST_LIMIT, ::validJson) { _, m -> m > nowMs }
+                file.text?.let { fieldEnds[id] = FieldAi.parse(it) }
+            }
+        }
+        val fieldAi = { id: Int -> fieldEnds[id] ?: FieldEnd.Missing }
+
         val texts = HashMap<Int, String?>()
         for (quest in freeFetch) {
             val file = get(
                 "nice/JP/quest/${quest.id}/${quest.repeatPhase}", EventMissionStore.QUEST_LIMIT, ::validJson
             ) { text, m -> m > nowMs || (recalculate && m < requestedAt && !EventEnemies.attach(quest, text).enemyDataAvailable) }
             texts[quest.id] = file.text
+            file.text?.let { fetchFieldAis(listOf(it)) }
         }
         val plan = EventMissionRoute.plan(
             missions, EventQuests(candidates.values.toList(), noPhases.values.toList()),
-            texts, account?.progress, now
+            texts, account?.progress, now, fieldAi = fieldAi
         )
 
         val story = HashMap<Int, StoryQuest>()
@@ -295,11 +312,12 @@ internal class EventMissionLoader(
                     "nice/JP/quest/${q.id}/$phase", EventMissionStore.QUEST_LIMIT, ::validJson
                 ) { text, m -> m > nowMs || (recalculate && m < requestedAt && StoryEnemies.merge(base, listOf(text))?.enemyDataAvailable != true) }.text
             }
-            story[q.id] = StoryQuest(q, if (phaseTexts.any { it == null }) null else StoryEnemies.merge(base, phaseTexts.filterNotNull()))
+            fetchFieldAis(phaseTexts.filterNotNull())
+            story[q.id] = StoryQuest(q, if (phaseTexts.any { it == null }) null else StoryEnemies.merge(base, phaseTexts.filterNotNull(), fieldAi))
         }
         coroutineContext.ensureActive()
         val walkthrough = walkthrough(
-            server, entry, missions, war, freeFetch.map { EventEnemies.attach(it, texts[it.id]) }, war.oneTime.map { story.getValue(it.id) },
+            server, entry, missions, war, freeFetch.map { EventEnemies.attach(it, texts[it.id], fieldAi) }, war.oneTime.map { story.getValue(it.id) },
             account?.progress, mode, now, if (storyTooMany || freeTooMany) EventMissionIssue.TooManyQuests else null
         )
         return EventMissionEvent(entry.id, missions.name.ifBlank { entry.name }, entry.startedAt, entry.endedAt, plan, null, walkthrough, krOnly)

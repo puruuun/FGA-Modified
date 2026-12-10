@@ -1,0 +1,1 @@
+{"mainAis":[{"id":94082751,"cond":"none","vals":[],"aiAct":{"type":"message"},"infoText":"5ターン以内にゲージブレイクせよ！","timingDescription":"waveStart"}],"relatedAis":[{"id":94082752,"cond":"none","vals":[],"aiAct":{"type":"none"},"infoText":"","timingDescription":"waveStart"}]}

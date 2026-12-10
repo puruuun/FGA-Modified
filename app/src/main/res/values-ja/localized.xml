@@ -1573,6 +1573,7 @@
     <string name="walkthrough_training_opens">育成ミッション開放: %1$s</string>
     <string name="walkthrough_check_yourself">自分で確認: %1$s</string>
     <string name="walkthrough_check_condition">解放条件を確認</string>
+    <string name="walkthrough_scripted_battle">耐久戦・条件終了戦闘: 倒した数だけ周回を減らせます</string>
     <string name="walkthrough_now">いま</string>
     <string name="walkthrough_step_passed">済み</string>
     <plurals name="event_missions_as_of_minutes">

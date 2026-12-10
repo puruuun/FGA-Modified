@@ -1761,6 +1761,7 @@
     <string name="walkthrough_training_opens">육성 미션 열림: %1$s</string>
     <string name="walkthrough_check_yourself">직접 확인: %1$s</string>
     <string name="walkthrough_check_condition">조건 확인 필요</string>
+    <string name="walkthrough_scripted_battle">내구전·조건 종료 전투: 잡은 수만큼 덜 돌아도 됩니다</string>
     <string name="walkthrough_now">지금</string>
     <string name="walkthrough_step_passed">지남</string>
     <plurals name="event_missions_as_of_minutes">

@@ -1,0 +1,1 @@
+{"mainAis":[{"id":94082761,"cond":"none","vals":[],"aiAct":{"type":"none"},"infoText":"","timingDescription":"turnEnemyStart"},{"id":94082761,"cond":"turnMultiple","vals":[2],"aiAct":{"type":"skillId"},"infoText":"","timingDescription":"turnEnemyStart"}],"relatedAis":[]}

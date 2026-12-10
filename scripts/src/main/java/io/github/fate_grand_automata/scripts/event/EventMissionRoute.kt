@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.scripts.event
 
+import io.github.fate_grand_automata.scripts.weekly.FieldEnd
 import io.github.fate_grand_automata.scripts.weekly.MissionKind
 import io.github.fate_grand_automata.scripts.weekly.RouteItem
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
@@ -93,7 +94,8 @@ object EventMissionRoute {
         enemyTexts: Map<Int, String?>,
         progress: EventProgress?,
         now: Long,
-        maxNodes: Int = 200_000
+        maxNodes: Int = 200_000,
+        fieldAi: ((Int) -> FieldEnd)? = null
     ): EventRoutePlan {
         val remaining = missions.missions.associate { it.id to remaining(it, progress) }
         val stateDone = progress?.missionStates.orEmpty().filterValues { it in doneStates }.keys
@@ -132,7 +134,7 @@ object EventMissionRoute {
             val reasons = lockReasons(q, progress, doneIds)
             if (reasons.isEmpty()) open += q else locked += LockedQuest(q, reasons)
         }
-        val openQuests = open.map { it.quest.let { q -> EventEnemies.attach(q, enemyTexts[q.id]) } }
+        val openQuests = open.map { it.quest.let { q -> EventEnemies.attach(q, enemyTexts[q.id], fieldAi) } }
         val noEnemy = openQuests.filterNot { it.enemyDataAvailable }
 
         var items = emptyList<RouteItem>()

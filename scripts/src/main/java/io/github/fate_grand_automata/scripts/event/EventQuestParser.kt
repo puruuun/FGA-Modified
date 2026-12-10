@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.scripts.event
 
 import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
+import io.github.fate_grand_automata.scripts.weekly.FieldEnd
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -138,10 +139,10 @@ object EventQuestParser {
 }
 
 object EventEnemies {
-    fun attach(quest: RouteQuest, phaseJson: String?): RouteQuest {
+    fun attach(quest: RouteQuest, phaseJson: String?, fieldAi: ((Int) -> FieldEnd)? = null): RouteQuest {
         if (phaseJson == null) return quest
         return try {
-            AtlasWeekly.phase(quest, phaseJson)
+            AtlasWeekly.phase(quest, phaseJson, fieldAi = fieldAi)
         } catch (e: Exception) {
             quest
         }

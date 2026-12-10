@@ -1,0 +1,1 @@
+{"mainAis":[{"id":94082771,"cond":"none","vals":[],"aiAct":{"type":"skillId"},"infoText":"","timingDescription":"waveStart"}],"relatedAis":[{"id":94082772,"cond":"none","vals":[],"aiAct":{"type":"skillId"},"infoText":"","timingDescription":"turnEnemyEnd"},{"id":94082772,"cond":"countAlivePt","vals":[0],"aiAct":{"type":"none"},"infoText":"","timingDescription":"turnEnemyEnd"}]}

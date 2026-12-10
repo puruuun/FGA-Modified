@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.scripts.event
 
 import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
+import io.github.fate_grand_automata.scripts.weekly.FieldEnd
 import io.github.fate_grand_automata.scripts.weekly.MissionKind
 import io.github.fate_grand_automata.scripts.weekly.RouteItem
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
@@ -21,6 +22,7 @@ sealed interface StepNote {
     data class TrainingOpens(val missions: List<EventMission>) : StepNote
     data class CheckYourself(val mission: EventMission) : StepNote
     data class CheckCondition(val type: String) : StepNote
+    data object ScriptedBattle : StepNote
 }
 
 sealed interface WalkthroughStep {
@@ -47,16 +49,17 @@ data class WalkthroughCurrent(
 enum class StepStatus { Passed, Now, Ahead }
 
 object StoryEnemies {
-    fun merge(base: RouteQuest, phaseJsons: List<String>): RouteQuest? {
+    fun merge(base: RouteQuest, phaseJsons: List<String>, fieldAi: ((Int) -> FieldEnd)? = null): RouteQuest? {
         val phases = try {
-            phaseJsons.map { AtlasWeekly.phase(base, it, checkConsume = false) }
+            phaseJsons.map { AtlasWeekly.phase(base, it, checkConsume = false, fieldAi = fieldAi) }
         } catch (e: Exception) {
             return null
         }
         val enemies = phases.flatMap { it.enemies }
         return base.copy(
             ap = 0, traits = phases.map { it.traits }.reduceOrNull { a, b -> a intersect b } ?: emptySet(), enemies = enemies,
-            enemyDataAvailable = enemies.isNotEmpty()
+            enemyDataAvailable = phases.any { it.enemyDataAvailable }, cappedWaves = phases.flatMap { it.cappedWaves },
+            scriptedBattle = phases.any { it.scriptedBattle }, unknownBattleEnds = phases.flatMap { it.unknownBattleEnds }.toSet()
         )
     }
 }
@@ -99,7 +102,7 @@ private class Sim(
         emitted++
         val last = steps.lastOrNull()
         if (step is WalkthroughStep.StoryClear && last is WalkthroughStep.StoryClear) {
-            steps[steps.lastIndex] = WalkthroughStep.StoryClear(last.quests + step.quests, last.notes + step.notes)
+            steps[steps.lastIndex] = WalkthroughStep.StoryClear(last.quests + step.quests, (last.notes + step.notes).distinct())
         } else steps += step
         return true
     }
@@ -167,6 +170,13 @@ private class Sim(
         return out
     }
 
+    fun scriptNotes(routes: List<RouteQuest>): List<StepNote> {
+        val notes = mutableListOf<StepNote>()
+        if (routes.any { it.scriptedBattle }) notes += StepNote.ScriptedBattle
+        routes.flatMap { it.unknownBattleEnds }.distinct().forEach { notes += StepNote.CheckCondition("battleEnd:$it") }
+        return notes
+    }
+
     fun partyNotes(targets: List<EventMission>) =
         targets.mapNotNull { it.partyNote }.distinct().map { StepNote.Party(it) }
 
@@ -174,7 +184,7 @@ private class Sim(
         val backup = st.copy()
         val (cleared, notes) = clearStory(onlyLeaves)
         if (cleared.isEmpty()) return true
-        val step = WalkthroughStep.StoryClear(cleared, notes + flush() + training())
+        val step = WalkthroughStep.StoryClear(cleared, notes + scriptNotes(cleared.map { storyRoute(it) }) + flush() + training())
         if (!put(step)) {
             st = backup
             return false
@@ -283,7 +293,7 @@ private class Sim(
                 val res = WalkthroughRuns.runs(mode, targets, st, openFree(), missions = ml)
                 if (res.items.isNotEmpty()) {
                     st = res.after
-                    val notes = partyNotes(targets) + unknownFreeNotes(res.items) + flush() + training()
+                    val notes = partyNotes(targets) + unknownFreeNotes(res.items) + scriptNotes(res.items.map { it.quest }) + flush() + training()
                     if (!put(WalkthroughStep.FreeRuns(res.items, targets, notes))) return false
                     continue
                 }
@@ -329,7 +339,7 @@ private class Sim(
             }
         }
         val items = merged.values.sortedWith(compareBy(QuestEfficiency.order) { it.quest })
-        val notes = partyNotes(allTargets.toList()) + unknownFreeNotes(items) + flush() + training()
+        val notes = partyNotes(allTargets.toList()) + unknownFreeNotes(items) + scriptNotes(items.map { it.quest }) + flush() + training()
         if (!put(WalkthroughStep.AfterStory(items, extra, notes))) return false
         val farm = openFree().sortedWith(QuestEfficiency.order).firstOrNull()
         val high = input.war.highDifficulty
