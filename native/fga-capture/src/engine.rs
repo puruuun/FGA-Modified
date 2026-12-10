@@ -179,6 +179,7 @@ struct Session {
 pub struct Engine {
     limits: Limits,
     broken: Mutex<Option<&'static str>>,
+    released: std::sync::atomic::AtomicBool,
     slot: Mutex<Option<Box<Session>>>,
     table: Mutex<Table>,
     root: Mutex<Option<PathBuf>>,
@@ -319,6 +320,7 @@ impl Engine {
         Engine {
             limits,
             broken: Mutex::new(None),
+            released: std::sync::atomic::AtomicBool::new(false),
             slot: Mutex::new(Some(Box::new(Session {
                 run: RunSession::with_run_cap(limits.run_cap),
                 outside: OutsideSession::with_cap(limits.outside_cap),
@@ -361,6 +363,7 @@ impl Engine {
 
     fn mark(&self, kind: &'static str) -> Result<Mark<'_>, EngineError> {
         if lock(&self.broken).is_some() {
+            self.release_held();
             return Err(EngineError::Unavailable);
         }
         Ok(Mark {
@@ -371,6 +374,29 @@ impl Engine {
 
     pub fn unavailable(&self) -> Option<&'static str> {
         *lock(&self.broken)
+    }
+
+    fn release_held(&self) {
+        if self
+            .released
+            .swap(true, std::sync::atomic::Ordering::SeqCst)
+        {
+            return;
+        }
+        let session = lock(&self.slot).take();
+        drop(session);
+        let (handles, states) = {
+            let mut table = lock(&self.table);
+            table.waiting = 0;
+            (
+                std::mem::take(&mut table.handles),
+                std::mem::take(&mut table.states),
+            )
+        };
+        drop(handles);
+        drop(states);
+        let folder = lock(&self.folder).take();
+        drop(folder);
     }
 
     fn with_session<T>(
@@ -1334,6 +1360,9 @@ impl Engine {
 
     pub fn status(&self) -> Reply {
         let reason = self.unavailable();
+        if reason.is_some() {
+            self.release_held();
+        }
         let table = lock(&self.table);
         let mut resident: Vec<(String, u64)> = Vec::new();
         resident

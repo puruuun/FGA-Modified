@@ -421,5 +421,5 @@
 
 - 판정
   - 응답 줄과 저장 줄은 모두 엔진이 빠릅니다. "PC (C2-5a)"에서 Rust가 느리던 `login/top`, `friend/top`은 앱의 길에서는 엔진이 빠릅니다. 지금 앱의 Kotlin 길은 C1 Rust 해석에 JNI와 보기(`view`)의 kotlinx 풀기가 붙고, 엔진 길은 보기를 만들지 않기 때문입니다(`follower/list`만 보기를 받음).
-  - 스크립트 시작과 끝은 엔진이 느립니다(0.22~0.47배). 절대값은 0.014~0.028 ms입니다. 시간을 쓰는 단계는 **JNI와 답 풀기**입니다(추정): 엔진 길은 시작에 세 호출(`outsideAccounts`, `outsideScriptStart`, `runStart`), 끝에 두 호출(`outsideScriptEnd`, `runFinish`)을 JNI로 건너고 답마다 kotlinx로 풉니다. 엔진 안의 일은 "PC (C2-5a)"에서 Rust로 바로 부를 때 0.0013 ms, 0.0011 ms였고, 상태가 상주라 `needsDisk` 왕복은 없습니다. 이 줄은 스크립트마다 한 번이고 자동화의 판단에 닿지 않습니다.
+  - 스크립트 시작과 끝은 엔진이 느립니다. 이 표(0.22~0.47배)와 1차 검토에서 Opus가 다시 잰 값을 합친 범위는 시작 0.19~0.30배(Opus: Kotlin 0.0032~0.0046 ms, 엔진 0.0152~0.0166 ms), 끝 0.29~0.61배입니다. 절대값은 0.014~0.028 ms입니다. 시간을 쓰는 단계는 **JNI와 답 풀기**입니다(추정): 엔진 길은 시작에 세 호출(`outsideAccounts`, `outsideScriptStart`, `runStart`), 끝에 두 호출(`outsideScriptEnd`, `runFinish`)을 JNI로 건너고 답마다 kotlinx로 풉니다. 엔진 안의 일은 "PC (C2-5a)"에서 Rust로 바로 부를 때 0.0013 ms, 0.0011 ms였고, 상태가 상주라 `needsDisk` 왕복은 없습니다. `runFinish`에서는 어댑터가 `finished`와 `gains`를 둘 다 풉니다. 이 줄은 스크립트마다 한 번이고 자동화의 판단에 닿지 않습니다. 속도 자체는 C2-5s에 남깁니다.
 - 출력: 콘솔의 `C2-5b PC APP` 줄. 본문 파일은 쓰지 않습니다.

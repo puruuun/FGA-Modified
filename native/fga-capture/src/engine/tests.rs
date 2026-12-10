@@ -1567,12 +1567,66 @@ fn decision_10_after_the_mark_every_call_but_status_is_unavailable_and_changes_n
     assert_eq!(files(&root), before);
     assert_eq!(json(engine.status()), status);
     assert_eq!(status.at("unavailable"), "merge");
-    assert!(
-        status
-            .at("resident")
-            .as_array()
-            .is_some_and(|r| !r.is_empty())
+    assert_eq!(*status.at("resident"), serde_json::json!([]));
+    assert_eq!(status.at("handles"), 0);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_stopped_engine_drops_what_it_holds_on_the_first_call_that_sees_the_mark() {
+    let (engine, root) = open_engine("stop-drops", Limits::default());
+    apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
     );
+    json(engine.save_state("70001"));
+    json(engine.load_folder("70001"));
+    parse(&engine, "item/use", &item_use("70001", 9));
+    let held = json(engine.status());
+    assert_eq!(held.at("handles"), 2);
+    assert!(held.at("waitingBytes").as_u64().unwrap_or(0) > 0);
+    assert!(lock(&engine.folder).is_some());
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    engine.panic_in(Some("retain"));
+    assert!(catch_unwind(AssertUnwindSafe(|| engine.retain(&[]))).is_err());
+    std::panic::set_hook(hook);
+    engine.panic_in(None);
+    assert_eq!(engine.release(1), Err(EngineError::Unavailable));
+    assert!(lock(&engine.slot).is_none());
+    assert!(lock(&engine.folder).is_none());
+    {
+        let table = lock(&engine.table);
+        assert!(table.handles.is_empty());
+        assert_eq!(table.waiting, 0);
+        assert!(table.states.is_empty());
+    }
+    let status = json(engine.status());
+    assert_eq!(status.at("unavailable"), "retain");
+    assert_eq!(status.at("handles"), 0);
+    assert_eq!(status.at("waitingBytes"), 0);
+    assert_eq!(*status.at("resident"), serde_json::json!([]));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_stopped_engine_status_drops_what_it_holds_too() {
+    let (engine, root) = open_engine("stop-status", Limits::default());
+    apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    *lock(&engine.broken) = Some("merge");
+    let status = json(engine.status());
+    assert_eq!(status.at("handles"), 0);
+    assert_eq!(*status.at("resident"), serde_json::json!([]));
+    assert!(lock(&engine.slot).is_none());
     let _ = std::fs::remove_dir_all(root);
 }
 

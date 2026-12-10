@@ -2090,13 +2090,13 @@ Opus가 두 가지로 돌려보냈고(Sonnet은 1차를 통과), planner가 스�
 
 | 결정 | 구현 |
 |---|---|
-| 1 운영 길 하나, Kotlin은 이음매 뒤 | 위 1절. `CT:158`, `CT:169`(`engine()`), 엔진 길은 `handleEngineResponse`(`CT:429`), 수명주기는 각 함수의 `engine == null` 갈래 |
-| 2 엔진 없음·멈춤 | `CaptureEngineUnavailable.Stopped(call)`(`RustCaptureParser.kt:36`). 102를 받으면 `status()`의 `unavailable`(호출 종류)을 이유로 둠(`CE:153-162`). 그 뒤 `available()`이 거짓이라 응답은 해석하지 않고(`CE:200-203`), 세지 않고(`guardedCapture`가 `CaptureEngineStopped`를 넘김, `CT:717`), 수명주기는 `engine.available()` 검사와 `lifecycle`/`quietly`로 건너뜀. 스크립트에 예외가 가지 않음. 이유 문구는 `ui/CaptureEngineReason.kt`(EN, KO, JA `capture_engine_stopped`, `capture_engine_stopped_unknown`, `capture_state_engine_unavailable`). 수집 화면(`GainsTrackerScreen.kt:936`), 대시보드(`AccountDashboardScreen.kt:95`), Chaldea 내보내기(`ChaldeaExportAction.kt:88`), Chaldea 자동 반영 상태 줄(`ChaldeaSyncSection.kt:60`)이 같은 이유를 보임. 카드와 위젯은 `summary.json`이라 그대로. 사용 설명서 `wiki/scripts/Log-Collection-Setup-KR.md` 67줄 |
+| 1 운영 길 하나, Kotlin은 이음매 뒤 | 위 1절. `CT:158`, `CT:169`(`engine()`), 엔진 길은 `handleEngineResponse`(`CT:427`), 수명주기는 각 함수의 `engine == null` 갈래 |
+| 2 엔진 없음·멈춤 | `CaptureEngineUnavailable.Stopped(call)`(`RustCaptureParser.kt:36`). 102를 받으면 `status()`의 `unavailable`(호출 종류)을 이유로 둠(`CE:153-162`). 그 뒤 `available()`이 거짓이라 응답은 해석하지 않고(`CE:200-203`), 세지 않고(`guardedCapture`가 `CaptureEngineStopped`를 넘김, `CT:715`), 수명주기는 `engine.available()` 검사와 `lifecycle`/`quietly`로 건너뜀. 스크립트에 예외가 가지 않음. 이유 문구는 `ui/CaptureEngineReason.kt`(EN, KO, JA `capture_engine_stopped`, `capture_engine_stopped_unknown`, `capture_state_engine_unavailable`). 수집 화면(`GainsTrackerScreen.kt:936`), 대시보드(`AccountDashboardScreen.kt:95`), Chaldea 내보내기(`ChaldeaExportAction.kt:88`), Chaldea 자동 반영 상태 줄(`ChaldeaSyncSection.kt:60`)이 같은 이유를 보임. 카드와 위젯은 `summary.json`이라 그대로. 사용 설명서 `wiki/scripts/Log-Collection-Setup-KR.md` 67줄 |
 | 3 해석은 하나씩, C1 잠금 | `parse`가 `callLock` 안에서 하나씩(`CE:202`). `RustCaptureParser`와 C1 내보내기는 그대로(C2-6에서 지움) |
 | 4 코드 표 | 3절 |
 | 5 `needsDisk` | `computed(bound)`(`CE:184-194`): `disk.run { load() }` 뒤 같은 인자로 다시. 상한은 `merge`, `restore`, `roster` 1, 주회 호출 2. 넘거나 `load`가 코드이면 실패 |
 | 6 스레드 | `disk.run` 안: `load`, `writeRoster`, `writeDiagnostic`, `saveState`, `prefetch`, `loadFolder`, `readState(disk = true)`뿐(`CE:182` `onDisk`, `CE:339`, `CE:377`). 나머지는 부르는 스레드. 전환 횟수 비교는 6절 |
-| 7 인자 | `servers`: `serversOf(outsideAccounts())`(`CT:542-545`, `CT:468`), 응답의 `outside`는 병합 답의 `periodAccounts` + 응답 계정(`CT:452`). `IndexView`(`CA:96`). 남길 계정 `keep()`(`CA:102`) = 현재 계정, 서버별 현재 계정, `dirty`, 세 `trim()` 자리(`CA:438` 응답, `CA:499` 되돌리기, `CA:564` 저장)에서 `retain`(`CA:568-572`). 기간 id 후보 하나(`CT:466`, 쓰이면 `CT:523`에서 비움). 효과 실행기 `execute`(`CT:498`): `unlessStateFile`(`CT:504`), `stoppedAt`과 `outsidePublish`(`CT:514-519`) |
+| 7 인자 | `servers`: `serversOf(outsideAccounts())`(`CT:540-543`, `CT:466`), 응답의 `outside`는 병합 답의 `periodAccounts` + 응답 계정(`CT:450`). `IndexView`(`CA:96`). 남길 계정 `keep()`(`CA:102`) = 현재 계정, 서버별 현재 계정, `dirty`, 세 `trim()` 자리(`CA:438` 응답, `CA:499` 되돌리기, `CA:564` 저장)에서 `retain`(`CA:568-576`). 기간 id 후보 하나(`CT:464`, 쓰이면 `CT:521`에서 비움). 효과 실행기 `execute`(`CT:496`): `unlessStateFile`(`CT:502`), `stoppedAt`과 `outsidePublish`(`CT:512-517`) |
 | 8 `readState` | `CT:318-346`: 잠금 밖에서 `disk = false`, `none`일 때만 `disk = true`(`disk.run`). 세대로 `same`이면 가진 사본. 대시보드 계정 사본 하나(`dashboardCopy`, `loadState`만 둠), `releaseState`(`CT:314`)와 `AccountDashboardViewModel.onCleared`(`:135`)에서 버림 |
 | 9 옛 단일 파일 | `CaptureAccounts.migrate(legacy)`와 그 부르기를 지움. 루트에 남은 `account-state.json`은 읽지도 지우지도 않음(`aLeftoverRootStateFileIsNeitherReadNorDeleted`). `CaptureAccountsTest`의 옛 테스트 둘을 지움. 설계 C2.9 "상태 파일이 깨짐" 행을 고침 |
 | 10 지우기 순서, 폴더 | `dropAccount`(`CA:511`)와 `clearAccounts`(`CA:523`)는 폴더 지우기(`CA:509`, `CA:521`의 `check`)가 성공한 뒤. `loadFolder`와 `adoptFolder`는 붙여 부름(`CE:338-342`, 풀기는 둘 다 부른 뒤) |
@@ -2109,11 +2109,11 @@ Opus가 두 가지로 돌려보냈고(Sonnet은 1차를 통과), planner가 스�
 | 11 | `OutOfMemory`로 셈 | 경고 하나(`outsideWork`, `quietly`) | `CE:139` |
 | 100, 101 | `HandlerFailure`로 셈. 엔진이 멈췄으면(`status`에 이유) 그 뒤는 결정 2 | 경고 하나 | `CE:146-148` |
 | 102 | 세지 않음, 결정 2 | 건너뜀 | `CE:140-143`, `CE:214-217` |
-| 103 | `TooLarge`로 셈 | 경고 하나 | `CE:144`, `CT:722` |
+| 103 | `TooLarge`로 셈 | 경고 하나 | `CE:144`, `CT:720` |
 | 104 | `IOException`이 그 자리에서 하던 일(응답 자리는 `HandlerFailure`, 저장은 저장 실패 경고, 효과는 `stoppedAt`) | 경고 | `CE:145` |
 | 답이 `{`로 시작하지 않음, JSON이 아님, `schema` ≠ 1, 빈 답 | 실패(`RustCaptureFailure`) | 경고 | `CE:164-178`, `CE:132` |
 
-- `parse` 답은 앞머리 `{"schema":N,"handle":H,`에서 핸들을 먼저 읽고(`CE.handleOf`), 풀기가 실패하면 그 핸들을 놓고 던집니다(`CE:220-239`). 응답 처리 전체는 `try { … } finally { releaseQuietly(handle) }`입니다(`CT:433-463`). 엔진이 그 사이에 멈추면 놓기는 102라 부르지 않습니다(엔진이 모든 호출을 거절하므로 남는 것이 없음).
+- `parse` 답은 앞머리 `{"schema":N,"handle":H,`에서 핸들을 먼저 읽고(`CE.handleOf`), 풀기가 실패하면 그 핸들을 놓고 던집니다(`CE:220-239`). 응답 처리 전체는 `try { … } finally { releaseQuietly(handle) }`입니다(`CT:431-461`). 엔진이 그 사이에 멈추면 놓기는 102입니다. 그 대신 엔진이 멈춤 표시를 처음 본 호출(또는 `status`)에서 든 것을 한 번에 버립니다(13절 2항).
 - 병합 답 `malformed`, `outOfMemory`는 Kotlin처럼 경고 하나 뒤 끝(`CA:390-393`), `tooLarge`는 `TooLarge`로 셈(`CA:394`). 명단 답 `tooLarge`, `outOfMemory`도 같은 자리에서 셈(`CA:294-295`).
 
 ## 4. 지도 행과 구현 줄
@@ -2122,37 +2122,37 @@ C2-5a 7절의 표 순서입니다.
 
 | C2-5a 행 | 구현 |
 |---|---|
-| `CT:126-129` 객체 | `CT:152-155`, 효과 실행기 `CT:498-529`, 표시 이름 `CT:531-534` |
+| `CT:126-129` 객체 | `CT:152-155`, 효과 실행기 `CT:496-527`, 표시 이름 `CT:529-532` |
 | `CA:107` `open(root)` | `CA:108`(`initSummaries`와 `init` 모두 `load`를 거침) |
 | `CT:152` 요약 있는 폴더만 | `CA:104-136`(`migrateLegacy = false`이면 옮기지 않음) |
 | `CA:108-116` 요약 없는 폴더 | `CA:118-121`, `CA:148-154`(`listed`이면 색인, `rewrite`이면 `dirty`, 그 밖은 경고 `CA:122`) |
 | `CA:128-131` 저장 | `CA:134-136` |
 | `CT:165` `outsideLoad` | `CT:233-234`, `CT:257-270`(`ids`는 색인 순서 `stored.ids`), 되돌리기 `CA:489-505` |
 | `CT:170-179` 미리 읽기 | `CT:239-253`, `CT:272-281`(`dirty`와 이미 든 계정은 건너뜀) |
-| `CT:239-241` 해석 | `CT:430-432`, `CE:200-240` |
+| `CT:239-241` 해석 | `CT:428-430`, `CE:200-240` |
 | `CT:247` 친구 필드 진단 | `CA:247-260` |
-| `CT:248` 서포트 목록 모양 | `CT:439`(`view`가 있을 때) |
-| `CT:249-250` 명단 | `CT:440-446`, `CA:285-298`, `CA:300-340` |
-| `CT:256-258` 병합, `CA:362` `trim()` | `CT:447`, `CA:380-408`, `CA:410-440` |
-| `CT:259-263` 주회와 전투 결과 | `CT:448-450`(`delivered`이면 전달, 그다음 `failure`이면 던짐) |
-| `CT:264` 게임 밖 기록 | `CT:451-454` |
-| `CT:265-269` 공개, 저장 예약 | `CT:455-459` |
-| `CT:216-217` 수집 켜기·끄기 | `CT:357-383` |
-| `CT:274`, `CT:278` 스크립트 시작 | `CT:536-545`, `CT:553-563` |
-| `CT:275` 서비스 멈춤 | `CT:547-551` |
-| `CT:279` 주회 시작 | `CT:561` |
-| `CT:282-283` 모으기 끝 | `CT:565-577` |
-| `CT:286-287` 주회 끝(항목 없음) | `CT:579-595`(아래 7절의 차이) |
-| `CT:291-299` 주회 끝(기록 항목) | `CT:597-623` |
-| `CT:301` 버리기 | `CT:625-634` |
-| `CT:306-307` 모두 지우기 | `CT:636-647`, `CA:520-529` |
-| `CT:314-317` 이름 바꾸기 | `CT:649-656` |
-| `CT:322-323` 계정 지우기 | `CT:658-667`, `CA:507-518` |
+| `CT:248` 서포트 목록 모양 | `CT:437`(`view`가 있을 때) |
+| `CT:249-250` 명단 | `CT:438-444`, `CA:285-298`, `CA:300-340` |
+| `CT:256-258` 병합, `CA:362` `trim()` | `CT:445`, `CA:380-408`, `CA:410-440` |
+| `CT:259-263` 주회와 전투 결과 | `CT:446-448`(`delivered`이면 전달, 그다음 `failure`이면 던짐) |
+| `CT:264` 게임 밖 기록 | `CT:449-452` |
+| `CT:265-269` 공개, 저장 예약 | `CT:453-457` |
+| `CT:216-217` 수집 켜기·끄기 | `CT:357-381` |
+| `CT:274`, `CT:278` 스크립트 시작 | `CT:534-543`, `CT:551-561` |
+| `CT:275` 서비스 멈춤 | `CT:545-549` |
+| `CT:279` 주회 시작 | `CT:559` |
+| `CT:282-283` 모으기 끝 | `CT:563-575` |
+| `CT:286-287` 주회 끝(항목 없음) | `CT:577-593`(아래 7절의 차이) |
+| `CT:291-299` 주회 끝(기록 항목) | `CT:595-621` |
+| `CT:301` 버리기 | `CT:623-632` |
+| `CT:306-307` 모두 지우기 | `CT:634-645`, `CA:520-529` |
+| `CT:314-317` 이름 바꾸기 | `CT:647-654` |
+| `CT:322-323` 계정 지우기 | `CT:656-665`, `CA:507-518` |
 | `CT:133`, `CT:138` 게임 밖 항목 지우기 | `CT:189-201` |
-| `CA:439-472` 저장 | `CA:531-566`(`saveState`가 `notHeld`이면 건너뜀 `CA:542`), `CT:684-693` |
-| `CA:470` `trim()` | `CA:564`, `CA:568-572` |
+| `CA:439-472` 저장 | `CA:531-566`(`saveState`가 `notHeld`이면 건너뜀 `CA:542`), `CT:682-691` |
+| `CA:470` `trim()` | `CA:564`, `CA:568-576` |
 | `CT:193-204` 읽기 | `CT:297-346` |
-| 효과 실행기 | `CT:498-529` |
+| 효과 실행기 | `CT:496-527` |
 
 ## 5. 테스트
 
@@ -2165,8 +2165,8 @@ C2-5a 7절의 표 순서입니다.
 | `CaptureC2AppSpeedTest`(`FGA_C2_ENGINE_LIB`, `FGA_C2_SPEED_OUT`) | 8절 | 1 |
 | `CaptureAccountsTest` | 옛 테스트 둘을 지우고 `aLeftoverRootStateFileIsNeitherReadNorDeleted` | 18 |
 
-- 같음(6절): 합성 16흐름 283단계(응답 97), 녹화 7흐름 479단계(응답 175, `FGA_CAPTURE_SAMPLES=build/captures/c1`, 내용은 열거나 출력하지 않음). 다름 0, 전환 횟수 다름 0.
-- 동시: 응답 388, 엔진 호출 2,554(디스크 스레드 407). 실패 0, 교착 없음(300초 안에 끝남), 끝에 핸들 0, 기다리는 바이트 0, 캡처 잠금을 쥔 채 `parse`를 부른 일 0, 디스크 호출이 디스크 스레드 밖에서 돈 일 0.
+- 같음(6절): 합성 16흐름 283단계(응답 97), 녹화 7흐름 479단계(응답 175, `FGA_CAPTURE_SAMPLES=build/captures/c1`, 내용은 열거나 출력하지 않음). 다름 0, 전환 횟수 다름 0. 두 테스트 모두 다름과 전환 횟수 다름이 비었음을 단언합니다(1차 검토부터, 13절 1항).
+- 동시: 단언하는 값은 실패 0, 교착 없음(300초 안에 끝남), 엔진 사용 가능, 끝에 핸들 0, 기다리는 바이트 0, 캡처 잠금을 쥔 채 `parse`를 부른 일 0, 디스크 호출이 디스크 스레드 밖에서 돈 일 0, 디스크 호출 하나 이상입니다. 호출 수는 스레드 순서에 따라 돌 때마다 다릅니다. 측정 한 번의 예: 응답 388, 엔진 호출 1,437(디스크 스레드 154). 처음 기록의 2,554, 검증자의 1,444와 1,455도 같은 테스트의 다른 실행입니다.
 - `./gradlew.bat :app:compileDebugKotlin -Pfga.native=false` 통과. 같은 설정의 `aBuildWithoutTheEngineReportsItIsNotPackaged`가 `NotPackaged`를 확인(건너뛰지 않고 통과).
 - 전체 단위 테스트와 Rust 검사의 수는 PR 설명에 적습니다.
 
@@ -2185,12 +2185,13 @@ C2-5a 7절의 표 순서입니다.
   - `loaded`와 폴더 자리는 상한에 세지 않습니다(설계 C2.8).
   - 전환 횟수의 두 예외(C2-5a 7절, 위 6절).
   - 루트에 남은 옛 단일 파일을 읽지 않습니다(결정 9, 설계 C2.9).
-  - 엔진이 멈춘 뒤 그 응답의 핸들은 놓지 못합니다(놓기도 102). 엔진은 그 프로세스에서 다시 쓰이지 않습니다.
-- 매개변수 없는 `finishRun()`(테스트만 부름)은 `runFinish(view, hasTimes = true, timesRan = 0)`으로 부르고 `finished`를 돌려줍니다. 지도의 `hasTimes = false`는 이득을 돌려주지 않아(`runFinish.noTimes`), 지금 Kotlin처럼 `RunGains`를 돌려주려고 바꾸었습니다. 앱(`ScriptManager`)은 기록 항목 판(`CT:597`)만 씁니다.
+  - 엔진이 멈춘 뒤 그 응답의 핸들은 `release`로 놓지 못합니다(놓기도 102). 대신 엔진이 멈춤 표시를 처음 본 호출에서 핸들 표, 상주 상태, 세션 자리, 폴더 자리를 한 번에 버립니다(13절 2항). 엔진은 그 프로세스에서 다시 쓰이지 않습니다.
+  - 수집 끄기·켜기(`setRunning`)는 엔진 실패를 던지지 않습니다(13절 2항 1). Kotlin에는 그 실패가 없었습니다.
+- 매개변수 없는 `finishRun()`(테스트만 부름)은 `runFinish(view, hasTimes = true, timesRan = 0)`으로 부르고 `finished`를 돌려줍니다. 지도의 `hasTimes = false`는 이득을 돌려주지 않아(`runFinish.noTimes`), 지금 Kotlin처럼 `RunGains`를 돌려주려고 바꾸었습니다. 앱(`ScriptManager`)은 기록 항목 판(`CT:595`)만 씁니다.
 
 ## 8. 속도
 
-[capture-c2-speed.md](capture-c2-speed.md) "PC (C2-5b, app path)". 응답 줄과 저장 줄은 엔진이 1.3~31배 빠르고, 스크립트 시작과 끝(0.014~0.028 ms)은 엔진이 느립니다(0.22~0.47배, JNI와 답 풀기).
+[capture-c2-speed.md](capture-c2-speed.md) "PC (C2-5b, app path)". 응답 줄과 저장 줄은 엔진이 1.3~31배 빠르고, 스크립트 시작과 끝은 엔진이 느립니다. 내 측정과 Opus의 다시 잼을 합친 범위는 시작 0.19~0.30배(Opus: Kotlin 0.0032~0.0046 ms, 엔진 0.0152~0.0166 ms), 끝 0.29~0.61배입니다. 시간은 JNI(시작 세 호출, 끝 두 호출)와 답 전체 풀기에 갑니다. `runFinish`에서는 어댑터가 `finished`와 `gains`를 둘 다 풉니다. 속도 자체는 C2-5s에 남깁니다.
 
 ## 9. 가드 확인
 
@@ -2200,16 +2201,16 @@ C2-5a 7절의 표 순서입니다.
 |---|---|---|
 | G1 | 풀지 못한 해석 답의 `releaseQuietly(handle)`(`CE:237`) 지움 | `aParseReplyThatDoesNotDecodeReleasesItsHandle` |
 | G2 | `needsDisk` 상한을 하나 늘림(`CE:188`) | `needsDiskLoadsOnDiskWithinItsBound` |
-| G3 | `trim()`의 `retain`(`CA:571`) 지움 | `retainRunsAtTheThreeTrimSitesWithCurrentAndDirtyKept` |
+| G3 | `trim()`의 `retain`(`CA:573`) 지움 | `retainRunsAtTheThreeTrimSitesWithCurrentAndDirtyKept` |
 | G4 | `dropAccount`를 폴더 지우기 앞으로 | `theEngineForgetsAnAccountOnlyAfterItsFolderIsGone` |
 | G5 | 102의 이유 두기(`CE:161`) 지움 | `codeUnavailableStopsWithTheCallKindFromStatus` |
-| G6 | `guardedCapture`의 `CaptureEngineStopped` 넘김(`CT:717`) 지움 | `aStopInTheMiddleOfAResponseIsNotCountedAndReleasesTheHandle` |
+| G6 | `guardedCapture`의 `CaptureEngineStopped` 넘김(`CT:715`) 지움 | `aStopInTheMiddleOfAResponseIsNotCountedAndReleasesTheHandle` |
 | G7 | `writeRoster`를 디스크 밖에서 | `onlyTheDiskCallsRunInsideTheDiskRunner` |
-| G8 | `stoppedAt`이 거짓일 때의 `outsidePublish`(`CT:518`) 지움 | `aFailedEffectAsksWhereItStoppedAndPublishesWhenThatFails` |
+| G8 | `stoppedAt`이 거짓일 때의 `outsidePublish`(`CT:516`) 지움 | `aFailedEffectAsksWhereItStoppedAndPublishesWhenThatFails` |
 | G9 | `schema` 검사(`CE:174`) 지움 | `aBadReplyIsAFailure` |
 | G10 | 거절 코드를 2~9로 | `eachCodeBecomesItsFailure` |
 | G11 | 엔진 병합 뒤 `dirty += id`(`CA:397`) 지움 | `CaptureEngineEqualityTest.syntheticFlowsGiveTheSameFilesAndStateOnBothCores` |
-| G12 | 스크립트 시작의 `servers`를 빈 맵으로(`CT:543`) | 같은 테스트 |
+| G12 | 스크립트 시작의 `servers`를 빈 맵으로(`CT:541`) | 같은 테스트 |
 | G13 | `loadFolder`와 `adoptFolder` 사이에 다른 호출 | `aLeftoverFolderIsLoadedAndAdoptedBackToBack` |
 
 ## 10. 주석 규칙
@@ -2225,4 +2226,59 @@ C2-5a 7절의 표 순서입니다.
 
 - 태블릿(실제 ARM)에서 앱의 길 속도(기준 5)와 엔진 핵심의 메모리.
 - 기기에서 엔진 없음·멈춤 문구(수집 화면, 대시보드, Chaldea)를 확인.
+- 기기 QA `CaptureStateProbeCase`에 엔진 모드를 더함(1차 검토, planner 결정):
+  - `CaptureTracker.init(context)` 전에 `CaptureCore.Engine(CaptureTracker.captureEngine)`을 넣어 `load`가 `open(root)`을 부르게 함;
+  - 응답을 `onGameResponse`로 보내 엔진 `parse`를 거치게 함;
+  - Kotlin 핵심과 엔진 핵심을 나란히 잼;
+  - 먼저 `engine.unavailable`이 `null`인지 확인;
+  - 핵심은 정리(`setRunning(false)`, `discardRun`, `delete()`)가 끝난 뒤에 되돌림.
 - 호스트 라이브러리 같음 테스트를 CI 작업으로 둘지(planner 결정).
+
+## 13. 1차 검토 반영 (PR #974)
+
+Opus와 Sonnet이 하나(전환 횟수 단언)로 돌려보냈고, planner가 결정 셋을 더했습니다. 두 검증자는 지도 행을 깨 보았고 같음 테스트가 잡았습니다(마지막 병합의 `servers`로 스크립트 시작: 다름 35, `dirty` 없는 `retain`).
+
+1. **전환 횟수 단언(막는 것).** `CaptureEngineEqualityTest`의 두 테스트가 `switchDifferences`가 비었음도 단언합니다. 이 흐름들은 결정 6의 두 예외에 닿지 않아 허용 목록은 없습니다. 검증자의 실험 둘(`writeRoster`를 `disk.run` 밖으로, `saveState`를 `disk.run` 밖으로)을 가드로 다시 돌려 둘 다 실패를 확인했습니다(전에는 통과).
+2. **planner 결정**
+   1. `setRunning`은 서비스에 던지지 않음: 엔진 핵심에서 `runSetRunning`의 모든 실패(주회 실패, 100, 11, 나쁜 답)는 세지 않는 경고 하나(`quietly`)이고, 그 뒤 `outsideSetRunning`, `_running`, 위젯 갱신, `flush()`가 그대로 돕니다(`CT:365-366`). 설계 C2.8에 적었습니다.
+      - 서비스, 화면, 앱 시작에서 닿는 다른 엔진 호출(응답 길과 스크립트 길 밖)의 감사:
+
+| 자리 | 엔진 호출 | 고른 것 |
+|---|---|---|
+| `init`/`initSummaries` → `load` | `open` | 경고(`CA:108`의 `runCatching`) |
+| `load`의 요약 없는 폴더 | `loadFolder`, `adoptFolder` | 경고(폴더마다 `runCatching`, Kotlin의 `migrateFolder` 실패와 같음) |
+| `load` 뒤 저장, 앱 시작의 저장 | `saveState`, `retain` | 경고(`runCatching`) |
+| 앱 시작 `outsideLoad`, 되돌리기 | `outsideLoad`, `restore`, 효과 | 경고(`outsideWork`, 되돌리기마다 경고) |
+| 앱 시작 미리 읽기 | `prefetch` | 경고 없이 넘김(예약 작업의 `runCatching`, Kotlin과 같음) |
+| 저장 예약(`CaptureTracker.save`) | `saveState`, `retain` | 경고(`runCatching`) |
+| `delete()` | `outsideClear` | 던짐(결정 7, Kotlin과 같은 자리) |
+| `delete()` → `stored.clear()` | `clearAccounts` | 폴더를 지운 뒤라 102는 아무것도 하지 않음, 그 밖은 경고(`CA:523`, `forget`) |
+| `rename` | `outsidePublish` | 던짐(결정 7) |
+| `delete(userId)` | `outsideDelete` | 던짐(결정 7) |
+| `delete(userId)` → `stored.delete` | `dropAccount` | 102는 아무것도 하지 않음, 그 밖은 경고(`CA:511`, `forget`) |
+| `delete(userId)` → `stored.save` | `saveState`, `retain` | Kotlin의 `stored.save`가 던지는 자리에서 던짐(104는 `IOException`, 100과 11도 이 자리). `saveState`의 102는 `notHeld`처럼 건너뜀(`CA:542`, `savedByEngine`), `retain`의 102는 아무것도 하지 않음(`trim()`, `CA:568-576`) |
+| `deleteOutsideEntry`, `clearOutsideEntries`, `serviceStop` | 게임 밖 호출 | 경고(`outsideWork`) |
+| `snapshot`, `loadState`(대시보드, Chaldea) | `readState` | 경고와 `null`(`CT:318-346`) |
+| `setRunning` | `runSetRunning`, `outsideSetRunning` | 경고(위) |
+
+   2. **멈춘 엔진은 든 것을 버림(Rust).** 멈춤 표시를 처음 본 호출(`mark()`)과 `status()`가 한 번만(`released`) 핸들 표(핸들, `waiting = 0`), 상주 상태, 세션 자리, 폴더 자리를 비웁니다(`engine.rs` `release_held`). `Drop` 안에서는 하지 않습니다(패닉한 호출이 잠금을 쥐고 있을 수 있음). 그 뒤 `status`는 핸들 0, 기다리는 바이트 0, 상주 없음입니다. 테스트: `a_stopped_engine_drops_what_it_holds_on_the_first_call_that_sees_the_mark`, `a_stopped_engine_status_drops_what_it_holds_too`, 그리고 `decision_10_after_the_mark_every_call_but_status_is_unavailable_and_changes_nothing`의 상주 단언을 "없음"으로 바꿈. 저장하지 않은 변경은 전처럼 잃습니다(`saveState`도 102).
+   3. **기기 QA 정리 순서.** `CaptureStateProbeCase`는 정리(`setRunning(false)`, `discardRun`, `delete()`)를 Kotlin 핵심에서 마친 뒤 핵심을 되돌립니다. 엔진 모드는 C2-5c(12절).
+3. **작은 것**
+   - R8: `app/proguard-rust.pro`에 `RustCaptureEngine` 유지 규칙, `CheckRustKeepRules`(`app/build.gradle.kts`)에 네이티브 38개. `:app:minifyCiWithR8 -Pfga.native=false`는 통과합니다(이 변형은 엔진을 싣지 않아 `proguard-rust.pro`를 쓰지 않고 검사 작업도 없음, seeds에 네이티브 38개는 기본 규칙으로 남음). 검사는 엔진을 싣는 설정 `:app:checkRustKeepRulesCi -Pfga.native=true`로 돌려 통과했고, 새 규칙을 지우면 "R8 did not keep …"로 실패했습니다.
+   - 동시성 수는 한 번의 측정으로 적었습니다(5절).
+   - `readState`의 `same`인데 가진 사본이 없을 때: JNI가 `known <= 0`을 `None`으로 바꾸고 세대는 1부터라, 사본이 없으면(`known = 0`) `same`이 오지 않습니다. 그래도 오면 이미 `known = 0`으로 다시 읽습니다(`CT:324`의 조건이 `held == null`에서도 참). 테스트 `aSameReplyWithoutAHeldCopyIsReadAgain`이 고정합니다.
+   - 속도 표의 스크립트 시작·끝 범위를 넓혔습니다(8절, 속도 기록).
+4. **새 테스트**: `aSameReplyWithoutAHeldCopyIsReadAgain`, `stoppingCollectionGoesOnWhenTheRunCallFails`(100, 11, 나쁜 답, 주회 실패 각각 뒤에도 `outsideSetRunning`과 `running = false`, 경고 4, 버린 응답 0), `aStopRaceInDropAccountOrClearAccountsIsANoOp`(폴더를 지운 뒤 `dropAccount`, `clearAccounts`가 102여도 예외와 경고 없음), Rust 둘(위).
+5. **가드(1차 검토분, 9건, 모두 실패 확인 뒤 되돌림)**
+
+| | 바꾼 줄 | 실패한 테스트 |
+|---|---|---|
+| R1 | `writeRoster`를 `disk.run` 밖에서(Opus의 실험) | `syntheticFlowsGiveTheSameFilesAndStateOnBothCores`(전환 단언) |
+| R2 | `saveState`를 `disk.run` 밖에서(Sonnet의 실험) | 같은 테스트(`CaptureEngineEqualityTest.kt:284`, 전환 단언) |
+| R3 | `same` 다시 읽기를 가진 사본이 있을 때만 | `aSameReplyWithoutAHeldCopyIsReadAgain` |
+| R4 | `setRunning`을 전의 `lifecycle` 하나로 | `stoppingCollectionGoesOnWhenTheRunCallFails` |
+| R5 | `dropAccount`를 `forget` 없이 | `aStopRaceInDropAccountOrClearAccountsIsANoOp` |
+| R6 | `clearAccounts`를 `forget` 없이 | 같은 테스트 |
+| R7 | `mark()`의 `release_held` 지움 | `a_stopped_engine_drops_what_it_holds_on_the_first_call_that_sees_the_mark` |
+| R8 | `status()`의 `release_held` 지움 | `a_stopped_engine_status_drops_what_it_holds_too` |
+| R9 | `proguard-rust.pro`의 `RustCaptureEngine` 규칙 지움 | `:app:checkRustKeepRulesCi -Pfga.native=true` |

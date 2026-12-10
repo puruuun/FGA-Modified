@@ -362,10 +362,8 @@ object CaptureTracker {
                 runSession.setRunning(running, runState())
                 outsideWork { outside.setRunning(running) }
             } else if (engine.available()) {
-                lifecycle {
-                    checkRun(engine.runSetRunning(running, stored.indexView()))
-                    outsideWork { execute(engine, engine.outsideSetRunning(running, clockSeconds())) }
-                }
+                quietly { checkRun(engine.runSetRunning(running, stored.indexView())) }
+                outsideWork { if (engine.available()) execute(engine, engine.outsideSetRunning(running, clockSeconds())) }
             }
             val changed = _running.value != running
             _running.value = running

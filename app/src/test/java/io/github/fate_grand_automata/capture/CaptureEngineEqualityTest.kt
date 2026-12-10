@@ -281,6 +281,7 @@ class CaptureEngineEqualityTest {
         report("synthetic", results)
         assertEquals(16, results.size)
         assertEquals(emptyList(), results.flatMap { it.differences })
+        assertEquals(emptyList(), results.flatMap { it.switchDifferences })
     }
 
     @Test fun recordedFlowsGiveTheSameFilesAndStateOnBothCores() {
@@ -313,5 +314,6 @@ class CaptureEngineEqualityTest {
         report("recorded", results)
         assertTrue(results.isNotEmpty())
         assertEquals(emptyList(), results.flatMap { it.differences })
+        assertEquals(emptyList(), results.flatMap { it.switchDifferences })
     }
 }

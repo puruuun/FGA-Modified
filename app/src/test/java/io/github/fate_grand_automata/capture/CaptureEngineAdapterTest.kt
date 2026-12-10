@@ -430,6 +430,57 @@ class CaptureEngineAdapterTest {
         assertEquals(7, native.calls.count { it.method == "release" })
     }
 
+    @Test fun aSameReplyWithoutAHeldCopyIsReadAgain() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        native.calls.clear()
+        native.queue("readState", r("readState.same"), r("readState.resident"))
+        val state = CaptureTracker.loadState("70001")
+        assertEquals(1800000010L, state!!.lastUpdateTime)
+        assertEquals(listOf(listOf("70001", 0L, false), listOf("70001", 0L, false)),
+            native.calls.filter { it.method == "readState" }.map { it.args })
+    }
+
+    @Test fun stoppingCollectionGoesOnWhenTheRunCallFails() {
+        tracker()
+        CaptureTracker.setRunning(true)
+        for (failure in listOf(code(100), code(11), "x{".toByteArray(), r("runStart.failure"))) {
+            native.calls.clear()
+            native.queue("runSetRunning", failure)
+            CaptureTracker.setRunning(false)
+            assertFalse(CaptureTracker.running.value)
+            assertTrue("outsideSetRunning" in native.names(), native.names().toString())
+            CaptureTracker.setRunning(true)
+            assertTrue(CaptureTracker.running.value)
+        }
+        assertEquals(4, trackerWarnings.count { it.startsWith("the capture engine failed") })
+        assertEquals(0, CaptureTracker.droppedCount.value)
+    }
+
+    @Test fun aStopRaceInDropAccountOrClearAccountsIsANoOp() {
+        val warnings = mutableListOf<String>()
+        val store = accounts(warnings)
+        store.apply(kr("login/top"), parsedLogin(), 10, engine)
+        store.save()
+        native.queue("dropAccount", code(102))
+        native.queue("status", r("status.unavailable"))
+        store.delete("70001")
+        assertFalse(File(directory, "accounts/70001").exists())
+        assertFalse("70001" in store)
+        val otherNative = FakeEngineNative(disk)
+        val other = CaptureEngine(true, otherNative, disk)
+        val second = CaptureAccounts(warnings::add, disk).apply { engine = other; load(directory) }
+        second.apply(kr("login/top"), parsedLogin(), 10, other)
+        second.save()
+        otherNative.queue("clearAccounts", code(102))
+        otherNative.queue("status", r("status.unavailable"))
+        second.clear()
+        assertFalse(File(directory, "accounts").exists())
+        assertEquals(CaptureEngineUnavailable.Stopped("retain"), other.unavailable.value)
+        assertTrue(second.ids.isEmpty())
+        assertTrue(warnings.isEmpty(), warnings.toString())
+    }
+
     @Test fun aFailedEffectAsksWhereItStoppedAndPublishesWhenThatFails() {
         tracker()
         native.queue("outside", r("outside.open"))

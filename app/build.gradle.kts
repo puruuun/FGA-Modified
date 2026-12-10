@@ -693,10 +693,11 @@ abstract class CheckRustKeepRules : DefaultTask() {
     @TaskAction
     fun check() {
         val seeds = seedsFile.get().asFile
-        if (!seeds.isFile) throw GradleException("R8 wrote no ${seeds.path}; cannot check that RustSensing and RustCapture keep their native methods")
+        if (!seeds.isFile) throw GradleException("R8 wrote no ${seeds.path}; cannot check that RustSensing, RustCapture and RustCaptureEngine keep their native methods")
         val seedLines = seeds.readLines().map { it.trim() }.toSet()
         val sensing = "io.github.fate_grand_automata.sensing.RustSensing"
         val capture = "io.github.fate_grand_automata.capture.RustCapture"
+        val engine = "io.github.fate_grand_automata.capture.RustCaptureEngine"
         val wanted = mapOf(
             sensing to listOf(
                 "java.lang.String load(java.lang.String)",
@@ -715,6 +716,46 @@ abstract class CheckRustKeepRules : DefaultTask() {
             capture to listOf(
                 "byte[] parse(java.lang.String,byte[],java.lang.String)",
             ),
+            engine to listOf(
+                "byte[] open(java.lang.String)",
+                "byte[] parse(java.lang.String,byte[],java.lang.String)",
+                "byte[] release(long)",
+                "byte[] diagnose(long,java.lang.String,long)",
+                "byte[] roster(long,java.lang.String,boolean,boolean,long)",
+                "byte[] writeRoster(long)",
+                "byte[] merge(long,java.lang.String,boolean,boolean,boolean,long)",
+                "byte[] run(long,java.lang.String,long)",
+                "byte[] outside(long,java.lang.String,java.lang.String[],long,java.lang.String)",
+                "byte[] effect(int)",
+                "byte[] stoppedAt(int)",
+                "byte[] outsideLoad(java.lang.String[])",
+                "byte[] restore(int,long,boolean)",
+                "byte[] outsideSetRunning(boolean,long)",
+                "byte[] outsideScriptStart(boolean,java.lang.String,java.lang.String[],long)",
+                "byte[] outsideScriptEnd()",
+                "byte[] outsideServiceStop(long)",
+                "byte[] outsideDelete(java.lang.String)",
+                "byte[] outsideClear()",
+                "byte[] outsideDeleteEntry(java.lang.String)",
+                "byte[] outsidePublish()",
+                "byte[] outsideAccounts()",
+                "byte[] runSetRunning(boolean,java.lang.String[],java.lang.String[],java.lang.String[])",
+                "byte[] runStart(boolean,java.lang.String,java.lang.String[],java.lang.String[],java.lang.String[])",
+                "byte[] runStopCollection(java.lang.String[],java.lang.String[],java.lang.String[])",
+                "byte[] runFinish(java.lang.String[],java.lang.String[],java.lang.String[],boolean,int)",
+                "byte[] runDiscard()",
+                "byte[] adoptFolder(java.lang.String,long)",
+                "byte[] load()",
+                "byte[] loadFolder(java.lang.String)",
+                "byte[] writeDiagnostic(long)",
+                "byte[] prefetch(java.lang.String)",
+                "byte[] saveState(java.lang.String)",
+                "byte[] retain(java.lang.String[])",
+                "byte[] dropAccount(java.lang.String)",
+                "byte[] clearAccounts()",
+                "byte[] readState(java.lang.String,long,boolean)",
+                "byte[] status()",
+            ),
         )
         val missing = wanted.flatMap { (cls, natives) -> listOf(cls, "$cls: $cls INSTANCE") + natives.map { "$cls: $it" } }
             .filterNot { it in seedLines }
@@ -722,7 +763,7 @@ abstract class CheckRustKeepRules : DefaultTask() {
         val renamed = wanted.keys.filterNot { "$it -> $it:" in classLines }
         if (missing.isNotEmpty() || renamed.isNotEmpty()) {
             throw GradleException(
-                "R8 did not keep RustSensing and RustCapture for JNI (check app/proguard-rust.pro). " +
+                "R8 did not keep RustSensing, RustCapture and RustCaptureEngine for JNI (check app/proguard-rust.pro). " +
                     "Missing from ${seeds.path}: $missing" +
                     (if (renamed.isNotEmpty()) "; ${mappingFile.get().asFile.path} does not map $renamed to themselves" else ""),
             )
@@ -828,7 +869,7 @@ if (engineRegistered) {
             if (variant.isMinifyEnabled) {
                 val mapping = variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE)
                 val checkKeep = tasks.register<CheckRustKeepRules>("checkRustKeepRules$cap") {
-                    description = "Fails the ${variant.name} build when R8 did not keep RustSensing, RustCapture and their natives."
+                    description = "Fails the ${variant.name} build when R8 did not keep RustSensing, RustCapture, RustCaptureEngine and their natives."
                     mappingFile.set(mapping)
                     seedsFile.set(mapping.map { it.asFile.resolveSibling("seeds.txt") }.let { layout.file(it) })
                     stamp.set(layout.buildDirectory.file("intermediates/checkRustKeepRules/${variant.name}/ok.txt"))

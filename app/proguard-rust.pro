@@ -8,3 +8,8 @@
     public static final io.github.fate_grand_automata.capture.RustCapture INSTANCE;
     native <methods>;
 }
+# #952
+-keep class io.github.fate_grand_automata.capture.RustCaptureEngine {
+    public static final io.github.fate_grand_automata.capture.RustCaptureEngine INSTANCE;
+    native <methods>;
+}

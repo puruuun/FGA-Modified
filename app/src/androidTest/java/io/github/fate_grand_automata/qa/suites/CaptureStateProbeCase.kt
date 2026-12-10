@@ -58,14 +58,14 @@ internal fun runCaptureStateProbe(test: String, runner: io.github.fate_grand_aut
         if (CaptureTracker.rustParser.available()) measure("rust", CaptureTracker.rustParser)
         else Log.w(CAPTURE_TAG, "$test: the engine is unavailable, only the Kotlin parser was measured")
     } finally {
-        CaptureTracker.parser = previousParser
-        CaptureTracker.core = previousCore
         if (initialisedHere) {
             runCatching { CaptureTracker.setRunning(false) }
             runCatching { CaptureTracker.discardRun() }
             runCatching { CaptureTracker.delete() }
             runCatching { OutsideLogRepository.clear() }
         }
+        CaptureTracker.parser = previousParser
+        CaptureTracker.core = previousCore
         root.deleteRecursively()
         saveRoot.deleteRecursively()
     }

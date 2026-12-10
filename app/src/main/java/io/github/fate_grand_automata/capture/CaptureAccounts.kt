@@ -508,7 +508,7 @@ internal class CaptureAccounts(
         if (id !in index) return
         directory?.let { check(File(it, id).deleteRecursively()) }
         index.remove(id)
-        engine?.let { engine -> if (engine.available()) engine.dropAccount(id) } ?: resident.remove(id)
+        engine?.let { engine -> forget(engine) { engine.dropAccount(id) } } ?: resident.remove(id)
         dirty.remove(id)
         sideDirty.remove(id)
         memoryRosters.remove(id)
@@ -520,7 +520,7 @@ internal class CaptureAccounts(
     fun clear() {
         directory?.let { check(it.deleteRecursively()) }
         index.clear()
-        engine?.let { engine -> if (engine.available()) engine.clearAccounts() } ?: resident.clear()
+        engine?.let { engine -> forget(engine) { engine.clearAccounts() } } ?: resident.clear()
         dirty.clear()
         sideDirty.clear()
         memoryRosters.clear()
@@ -539,7 +539,7 @@ internal class CaptureAccounts(
                 if (engine == null) {
                     val state = resident[id] ?: continue
                     disk.run { atomicWriteStream(File(folder, STATE_FILE)) { state.writeTo(it) } }
-                } else if (!engine.available() || !engine.saveState(id)) continue
+                } else if (!engine.available() || !savedByEngine(engine, id)) continue
                 written += id
             }
             disk.run {
@@ -568,7 +568,27 @@ internal class CaptureAccounts(
     private fun trim() {
         if (directory == null) return
         val engine = engine ?: return run { resident.keys.retainAll { isCurrent(it) || it in dirty } }
-        if (engine.available()) engine.retain(keep())
+        if (!engine.available()) return
+        try {
+            engine.retain(keep())
+        } catch (_: CaptureEngineStopped) {
+        }
+    }
+
+    private inline fun forget(engine: CaptureEngine, block: () -> Unit) {
+        if (!engine.available()) return
+        try {
+            block()
+        } catch (_: CaptureEngineStopped) {
+        } catch (failure: Exception) {
+            warn("the capture engine failed: ${failure.javaClass.simpleName}")
+        }
+    }
+
+    private fun savedByEngine(engine: CaptureEngine, id: String): Boolean = try {
+        engine.saveState(id)
+    } catch (_: CaptureEngineStopped) {
+        false
     }
 
     private fun newestId() = index.entries.sortedWith(
