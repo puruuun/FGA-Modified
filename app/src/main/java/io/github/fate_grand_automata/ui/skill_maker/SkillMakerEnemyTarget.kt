@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -18,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -39,12 +41,15 @@ internal fun enemyLayoutOf(code: String?): EnemyLayout = when {
 
 // Three rows have to fit a 640x360 dp landscape screen, so the raid buttons are lower.
 private val RaidButtonHeight = 48.dp
+private val CompactTargetGroupHeight = RaidButtonHeight * 3 + 16.dp * 2
+internal const val EnemyLayoutSwitchTag = "enemy_layout_switch"
 
 /** Picking a target is a screen of its own, like the servant target screen. */
 @Composable
 internal fun SkillMakerEnemyTarget(
     selected: String?,
-    onSelect: (String) -> Unit
+    onSelect: (String) -> Unit,
+    compact: Boolean = false
 ) {
     var layout by rememberSaveable { mutableStateOf(enemyLayoutOf(selected)) }
 
@@ -70,6 +75,69 @@ internal fun SkillMakerEnemyTarget(
         }
     }
 
+    @Composable
+    fun Targets() {
+        when (layout) {
+            EnemyLayout.Normal -> TargetRow(EnemyTarget.list)
+            EnemyLayout.Six -> {
+                TargetRow(EnemyTarget.sixList.take(3))
+                TargetRow(EnemyTarget.sixList.drop(3))
+            }
+            EnemyLayout.Raid -> {
+                Target(EnemyTarget.RaidBoss, width = 376.dp, height = RaidButtonHeight)
+                TargetRow(EnemyTarget.raidList.subList(1, 4), RaidButtonHeight)
+                TargetRow(EnemyTarget.raidList.drop(4), RaidButtonHeight)
+            }
+        }
+    }
+
+    @Composable
+    fun LayoutSwitch(modifier: Modifier) {
+        val options = listOf(
+            EnemyLayout.Normal to R.string.skill_maker_enemy_layout_normal,
+            EnemyLayout.Six to R.string.skill_maker_enemy_layout_six,
+            EnemyLayout.Raid to R.string.skill_maker_enemy_layout_raid
+        )
+
+        SingleChoiceSegmentedButtonRow(modifier = modifier.testTag(EnemyLayoutSwitchTag)) {
+            options.forEach { (value, label) ->
+                SegmentedButton(
+                    selected = layout == value,
+                    onClick = { layout = value },
+                    shape = RectangleShape,
+                    icon = {}
+                ) {
+                    Text(stringResource(label))
+                }
+            }
+        }
+    }
+
+    if (compact) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            FGATitle(stringResource(R.string.skill_maker_enemy_dialog_title))
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(CompactTargetGroupHeight)
+            ) {
+                Targets()
+            }
+
+            LayoutSwitch(Modifier)
+        }
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxHeight()
@@ -89,19 +157,7 @@ internal fun SkillMakerEnemyTarget(
                     .fillMaxWidth()
                     .align(Alignment.Center)
             ) {
-                // Laid out like the battle screen
-                when (layout) {
-                    EnemyLayout.Normal -> TargetRow(EnemyTarget.list)
-                    EnemyLayout.Six -> {
-                        TargetRow(EnemyTarget.sixList.take(3))
-                        TargetRow(EnemyTarget.sixList.drop(3))
-                    }
-                    EnemyLayout.Raid -> {
-                        Target(EnemyTarget.RaidBoss, width = 376.dp, height = RaidButtonHeight)
-                        TargetRow(EnemyTarget.raidList.subList(1, 4), RaidButtonHeight)
-                        TargetRow(EnemyTarget.raidList.drop(4), RaidButtonHeight)
-                    }
-                }
+                Targets()
             }
         }
 
@@ -110,29 +166,11 @@ internal fun SkillMakerEnemyTarget(
                 .weight(1f)
                 .fillMaxWidth()
         ) {
-            val options = listOf(
-                EnemyLayout.Normal to R.string.skill_maker_enemy_layout_normal,
-                EnemyLayout.Six to R.string.skill_maker_enemy_layout_six,
-                EnemyLayout.Raid to R.string.skill_maker_enemy_layout_raid
-            )
-
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
+            LayoutSwitch(
+                Modifier
                     .padding(bottom = 4.dp)
                     .align(Alignment.TopCenter)
-            ) {
-                options.forEach { (value, label) ->
-                    SegmentedButton(
-                        selected = layout == value,
-                        onClick = { layout = value },
-                        // Square segments without the check mark
-                        shape = RectangleShape,
-                        icon = {}
-                    ) {
-                        Text(stringResource(label))
-                    }
-                }
-            }
+            )
         }
     }
 }

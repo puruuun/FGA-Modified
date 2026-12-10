@@ -6,10 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -35,6 +33,8 @@ import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.ui.skill_maker.SkillMakerEnemyTarget
 
 private val MinTargetWidth = 440.dp
+internal const val StunDialogSurfaceTag = "stun_dialog_surface"
+internal const val StunDialogActionsTag = "stun_dialog_actions"
 
 @Composable
 internal fun StunTargetPreference(pref: Pref<String>) {
@@ -70,18 +70,21 @@ private fun StunTargetDialog(
     onDismiss: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth(0.95f)) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            modifier = Modifier.fillMaxWidth(0.95f).testTag(StunDialogSurfaceTag)
+        ) {
             Column {
-                BoxWithConstraints(Modifier.fillMaxWidth().height(340.dp)) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val contentWidth = maxOf(maxWidth, MinTargetWidth)
-                    Box(Modifier.fillMaxSize().horizontalScroll(rememberScrollState())) {
-                        Box(Modifier.width(contentWidth).fillMaxHeight()) {
-                            SkillMakerEnemyTarget(selected = selected, onSelect = onSelect)
+                    Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        Box(Modifier.width(contentWidth)) {
+                            SkillMakerEnemyTarget(selected = selected, onSelect = onSelect, compact = true)
                         }
                     }
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(8.dp).testTag(StunDialogActionsTag),
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onClear) { Text(stringResource(R.string.command_start_stun_target_none)) }
