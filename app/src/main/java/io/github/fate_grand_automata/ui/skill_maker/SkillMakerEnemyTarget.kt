@@ -31,7 +31,6 @@ import io.github.fate_grand_automata.ui.skill_maker.utils.TargetButton
 
 enum class EnemyLayout { Normal, Six, Raid }
 
-/** The layout a target code belongs to; the screen opens on it. No target opens the normal layout. */
 internal fun enemyLayoutOf(code: String?): EnemyLayout = when {
     code == null -> EnemyLayout.Normal
     EnemyTarget.sixList.any { it.autoSkillCode == code } -> EnemyLayout.Six
@@ -39,12 +38,10 @@ internal fun enemyLayoutOf(code: String?): EnemyLayout = when {
     else -> EnemyLayout.Normal
 }
 
-// Three rows have to fit a 640x360 dp landscape screen, so the raid buttons are lower.
 private val RaidButtonHeight = 48.dp
 private val CompactTargetGroupHeight = RaidButtonHeight * 3 + 16.dp * 2
 internal const val EnemyLayoutSwitchTag = "enemy_layout_switch"
 
-/** Picking a target is a screen of its own, like the servant target screen. */
 @Composable
 internal fun SkillMakerEnemyTarget(
     selected: String?,
