@@ -1755,7 +1755,10 @@
     <string name="walkthrough_ex">EX</string>
     <string name="walkthrough_ex_farm">%1$s 주회</string>
     <string name="walkthrough_ex_high">고난이도 퀘스트 클리어: %1$s</string>
-    <string name="walkthrough_stopped">여기서 멈춤: %1$s</string>
+    <string name="walkthrough_ex_missions">해금 미션: %1$s</string>
+    <string name="walkthrough_mission_number">미션 %1$d</string>
+    <string name="walkthrough_stopped">여기서 계산을 멈췄습니다</string>
+    <string name="walkthrough_stopped_before">여기서 계산을 멈췄습니다: %1$s 앞, 남은 미션 %2$s</string>
     <string name="walkthrough_training_opens">육성 미션 열림: %1$s</string>
     <string name="walkthrough_check_yourself">직접 확인: %1$s</string>
     <string name="walkthrough_check_condition">조건 확인 필요</string>

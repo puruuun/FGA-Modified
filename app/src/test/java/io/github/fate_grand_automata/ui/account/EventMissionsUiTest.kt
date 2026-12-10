@@ -42,6 +42,7 @@ import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.screenshotRules
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -350,12 +351,51 @@ class EventMissionsUiTest {
         tag("walkthrough-ex-high:c6").assertExists()
     }
 
-    @Test fun aStoppedChartShowsTheReason() {
+    @Test fun aStoppedChartShowsALocalizedLineAndNoEnglishReason() {
         val wt = walkthrough(
-            status = listOf(StepStatus.Now), chart = listOf(WalkthroughStep.Stopped("blocked before 7 by missions [3]")),
+            status = listOf(StepStatus.Now),
+            chart = listOf(WalkthroughStep.Stopped("blocked before 7 by missions [3]", story(7, "7절"), listOf(testMission(3), testMission(4)))),
         )
         show(full(wt = wt))
-        tag("walkthrough-stopped:c0").assertTextContains("blocked before 7", substring = true)
+        tag("walkthrough-stopped:c0").assertTextEquals("여기서 계산을 멈췄습니다: 7절 앞, 남은 미션 mission3, mission4")
+        compose.onAllNodesWithText("blocked before", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun aStoppedChartWithoutDetailShowsThePlainLine() {
+        val wt = walkthrough(status = listOf(StepStatus.Now), chart = listOf(WalkthroughStep.Stopped("step limit")))
+        show(full(wt = wt))
+        tag("walkthrough-stopped:c0").assertTextEquals("여기서 계산을 멈췄습니다")
+        compose.onAllNodesWithText("step limit", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun theExStepNamesTheMissionsThatOpenTheHighDifficultyQuest() {
+        val wt = walkthrough().copy(missionNames = mapOf(100 to "고난이도 미션"))
+        show(full(wt = wt))
+        tag("walkthrough-ex-missions:c6").assertTextContains("고난이도 미션", substring = true)
+    }
+
+    @Test fun theExStepFallsBackToTheMissionNumber() {
+        show(full())
+        tag("walkthrough-ex-missions:c6").assertTextContains("미션 100", substring = true)
+    }
+
+    private fun heightOf(t: String) = tag(t).fetchSemanticsNode().size.height
+
+    @Test @Config(qualifiers = "ko-w640dp-h360dp-hdpi") fun aShortWidePaneScrollsTheWholeSection() {
+        show(full())
+        assertTrue(left("walkthrough-missions-column") < left("walkthrough-main-column"))
+        val min = with(compose.density) { 200.dp.toPx() }
+        assertTrue(heightOf("walkthrough-main-column") >= min)
+        assertTrue(heightOf("walkthrough-main-column") > heightOf("event-missions-section"))
+        tag("event-missions-recalculate").performScrollTo().assertIsDisplayed()
+        tag("walkthrough-step:0").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "ko-w1280dp-h800dp-hdpi") fun aTallWidePaneKeepsTheColumnsScrollingSeparately() {
+        show(full())
+        assertTrue(heightOf("walkthrough-main-column") <= heightOf("event-missions-section"))
+        assertTrue(heightOf("walkthrough-missions-column") <= heightOf("event-missions-section"))
+        assertEquals(heightOf("walkthrough-main-column"), heightOf("walkthrough-missions-column"))
     }
 
     @Test fun theMissionColumnShowsProgressAndPartyNote() {

@@ -28,6 +28,10 @@ class EventMissionLoaderTest {
     private val now69 = start69 + 10 * day
     private val now34 = start80534 + 10 * day
     private val STORY_PHASES_9169 = 42
+    private val MISMATCHED_PHASES_9169 = listOf(
+        "nice/JP/quest/94097602/2", "nice/JP/quest/94097602/3", "nice/JP/quest/94097602/4", "nice/JP/quest/94097612/2",
+        "nice/JP/quest/94097612/3", "nice/JP/quest/94097620/2", "nice/JP/quest/94097620/3", "nice/JP/quest/94097620/4"
+    )
 
     private fun text(name: String) = File("../scripts/src/test/resources/event/$name").readText()
 
@@ -250,7 +254,7 @@ class EventMissionLoaderTest {
         e.clock += 1000
         e.source.requests.clear()
         load(e, now69, recalc = true)
-        assertEquals(0, e.source.count("nice/JP/quest/"))
+        assertEquals(MISMATCHED_PHASES_9169, e.source.requests.filter { it.startsWith("nice/JP/quest/") }.sorted())
         assertEquals(1, e.source.count("nice/KR/event/"))
         assertEquals(1, e.source.count("nice/KR/war/"))
     }
@@ -390,9 +394,70 @@ class EventMissionLoaderTest {
         e.source.requests.clear()
         e.clock += 1000
         load(e, now69, recalc = true)
-        assertEquals(0, e.source.count("nice/JP/quest/"))
+        assertEquals(MISMATCHED_PHASES_9169, e.source.requests.filter { it.startsWith("nice/JP/quest/") }.sorted())
+        e.source.requests.clear()
         load(e, now69)
         assertEquals(0, e.source.count("nice/JP/quest/"))
+    }
+
+    private fun missingPhasePath(s: FakeSource): String {
+        val path = s.bodies.keys.filter { it.startsWith("nice/JP/quest/940976") }.sorted().first()
+        s.bodies.remove(path)
+        return path
+    }
+
+    @Test
+    fun `a missing phase file is not requested again within six hours`() {
+        val s = source69()
+        val path = missingPhasePath(s)
+        val e = env(now69, s)
+        load(e, now69)
+        assertEquals(1, s.requests.count { it == path })
+        e.clock += 1000
+        load(e, now69)
+        e.clock += 5 * 3600 * 1000
+        load(e, now69)
+        assertEquals(1, s.requests.count { it == path })
+    }
+
+    @Test
+    fun `recalculate requests a missing file again`() {
+        val s = source69()
+        val path = missingPhasePath(s)
+        val e = env(now69, s)
+        load(e, now69)
+        e.clock += 1000
+        load(e, now69, recalc = true)
+        assertEquals(2, s.requests.count { it == path })
+    }
+
+    @Test
+    fun `a missing file is requested again after six hours`() {
+        val s = source69()
+        val path = missingPhasePath(s)
+        val e = env(now69, s)
+        load(e, now69)
+        e.clock += 7 * 3600 * 1000
+        load(e, now69)
+        assertEquals(2, s.requests.count { it == path })
+    }
+
+    @Test
+    fun `recalculate refetches a story phase file that does not match its quest`() {
+        val s = source69()
+        val keys = s.bodies.keys.filter { it.startsWith("nice/JP/quest/940976") }.sorted()
+        val path = keys.first()
+        val other = s.bodies.getValue(keys.last { it != path })
+        val e = env(now69, s)
+        load(e, now69)
+        val file = cacheFile(e, path)
+        file.writeText(other)
+        file.setLastModified(e.clock - 1000)
+        e.clock += 1000
+        e.source.requests.clear()
+        load(e, now69, recalc = true)
+        assertEquals(1, e.source.requests.count { it == path })
+        assertEquals(s.bodies.getValue(path), file.readText())
     }
 
     @Test

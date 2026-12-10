@@ -95,6 +95,9 @@ internal class EventMissionStore(
         }
     }
 
+    fun cached(path: String, valid: (String) -> Boolean): String? =
+        runCatching { File(dir, fileName(path)).readText().takeIf(valid) }.getOrNull()
+
     fun obtain(
         path: String,
         limit: Long,

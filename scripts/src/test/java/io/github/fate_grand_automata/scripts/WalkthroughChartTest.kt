@@ -173,6 +173,15 @@ class WalkthroughChartTest {
         }
     }
 
+    @Test fun `an impossible gate fills the quest and the missions of the stopped step`() {
+        val input = synthetic(listOf(freeQuest(10, 9)))
+        for (mode in modes) {
+            val stop = chart(input, mode).last() as WalkthroughStep.Stopped
+            assertEquals(3, stop.beforeQuest?.id)
+            assertEquals(listOf(100), stop.missions.map { it.id })
+        }
+    }
+
     @Test fun `missing story phases count zero kills`() {
         val input = WalkFixtures.input80476
         val dropped = WalkFixtures.input(WalkFixtures.war9169, EventFixtures.kr80476, EventFixtures.START_80476, dropStory = true)

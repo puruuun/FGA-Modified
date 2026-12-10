@@ -131,6 +131,7 @@ private fun Notice(text: String, tag: String) {
 
 private val TWO_COLUMN_WIDTH = 600.dp
 private val PANE_PADDING = 32.dp
+private val SEPARATE_MIN_HEIGHT = 480.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -143,7 +144,7 @@ internal fun DashboardEventMissionsSection(
     val krView = overview?.server == "KR"
     BoxWithConstraints(Modifier.fillMaxSize().testTag("event-missions-section")) {
         val twoColumns = maxWidth + PANE_PADDING >= TWO_COLUMN_WIDTH
-        val separate = twoColumns && events.size == 1
+        val separate = twoColumns && events.size == 1 && maxHeight >= SEPARATE_MIN_HEIGHT
         Column(
             Modifier.fillMaxSize().then(if (separate) Modifier else Modifier.verticalScroll(rememberScrollState())),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -324,7 +325,7 @@ private fun MainColumn(eventId: Int, plan: EventRoutePlan, wt: EventWalkthrough?
             chart.forEachIndexed { i, step ->
                 val st = status.getOrNull(i)
                 StepRow(
-                    "c$i", step, st, i + 1, emptySet(),
+                    "c$i", step, st, i + 1, emptySet(), wt.missionNames,
                     Modifier.then(if (st == StepStatus.Now) Modifier.bringIntoViewRequester(requester) else Modifier).testTag("walkthrough-step:$i"),
                 )
             }
@@ -349,10 +350,10 @@ private fun CurrentBody(eventId: Int, wt: EventWalkthrough) {
                 Text(stringResource(R.string.event_missions_route_empty), Modifier.testTag("walkthrough-current-empty"), style = MaterialTheme.typography.bodyMedium)
             }
             QuestLines("after", current.remaining, unverified)
-            StepRow("ex", ex, null, null, unverified, Modifier.testTag("walkthrough-current-ex"))
+            StepRow("ex", ex, null, null, unverified, wt.missionNames, Modifier.testTag("walkthrough-current-ex"))
         } else {
             BlockTitle(stringResource(R.string.walkthrough_next_story))
-            current.untilNextStory.forEachIndexed { i, step -> StepRow("n$i", step, null, null, unverified, Modifier.testTag("walkthrough-current-step:$i")) }
+            current.untilNextStory.forEachIndexed { i, step -> StepRow("n$i", step, null, null, unverified, wt.missionNames, Modifier.testTag("walkthrough-current-step:$i")) }
             BlockTitle(stringResource(R.string.walkthrough_remaining_missions))
             if (current.remaining.isEmpty()) {
                 Text(stringResource(R.string.event_missions_route_empty), Modifier.testTag("walkthrough-current-empty"), style = MaterialTheme.typography.bodyMedium)
@@ -396,7 +397,7 @@ private fun ExtraLists(eventId: Int, plan: EventRoutePlan) {
 }
 
 @Composable
-private fun StepRow(key: String, step: WalkthroughStep, status: StepStatus?, number: Int?, unverified: Set<Int>, modifier: Modifier) {
+private fun StepRow(key: String, step: WalkthroughStep, status: StepStatus?, number: Int?, unverified: Set<Int>, names: Map<Int, String>, modifier: Modifier) {
     val passedText = stringResource(R.string.walkthrough_step_passed)
     val dim = status == StepStatus.Passed
     Row(
@@ -415,13 +416,13 @@ private fun StepRow(key: String, step: WalkthroughStep, status: StepStatus?, num
             if (status == StepStatus.Now) {
                 Text(stringResource(R.string.walkthrough_now), Modifier.testTag("walkthrough-now:$key"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
-            StepBody(key, step, unverified)
+            StepBody(key, step, unverified, names)
         }
     }
 }
 
 @Composable
-private fun StepBody(key: String, step: WalkthroughStep, unverified: Set<Int>) {
+private fun StepBody(key: String, step: WalkthroughStep, unverified: Set<Int>, names: Map<Int, String>) {
     when (step) {
         is WalkthroughStep.StoryClear -> {
             StepTitle(stringResource(R.string.walkthrough_story, step.quests.joinToString(", ") { it.name }))
@@ -457,11 +458,27 @@ private fun StepBody(key: String, step: WalkthroughStep, unverified: Set<Int>) {
                     Modifier.testTag("walkthrough-ex-high:$key"), style = MaterialTheme.typography.bodyMedium,
                 )
             }
+            if (step.highDifficultyMissions.isNotEmpty()) {
+                val labels = step.highDifficultyMissions.map { id ->
+                    names[id]?.takeIf { it.isNotBlank() } ?: stringResource(R.string.walkthrough_mission_number, id)
+                }
+                val shown = labels.joinToString(", ")
+                Text(
+                    stringResource(R.string.walkthrough_ex_missions, shown), Modifier.testTag("walkthrough-ex-missions:$key"),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
-        is WalkthroughStep.Stopped -> Text(
-            stringResource(R.string.walkthrough_stopped, step.reason), Modifier.testTag("walkthrough-stopped:$key"),
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
-        )
+        is WalkthroughStep.Stopped -> {
+            val before = step.beforeQuest
+            val text = if (before != null && step.missions.isNotEmpty()) {
+                stringResource(R.string.walkthrough_stopped_before, before.name, step.missions.joinToString(", ") { it.name })
+            } else stringResource(R.string.walkthrough_stopped)
+            Text(
+                text, Modifier.testTag("walkthrough-stopped:$key"),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
 

@@ -42,6 +42,7 @@ internal data class EventWalkthrough(
     val chart: List<WalkthroughStep>?,
     val status: List<StepStatus>?,
     val issue: EventMissionIssue?,
+    val missionNames: Map<Int, String> = emptyMap(),
 )
 
 internal data class EventMissionEvent(
@@ -88,6 +89,7 @@ internal class EventMissionLoader(
 
     private val mutexes = mapOf("KR" to Mutex(), "JP" to Mutex())
     private var started = false
+    private val missing = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     private class Flags {
         var blocked = false
@@ -143,8 +145,13 @@ internal class EventMissionLoader(
             refresh: (String, Long) -> Boolean,
         ): EventMissionObtained {
             coroutineContext.ensureActive()
+            val missingAt = missing[path]
+            if (!recalculate && missingAt != null && nowMs >= missingAt && nowMs - missingAt < LIST_MAX_AGE_MS) {
+                return EventMissionObtained(store.cached(path, valid), notFound = true)
+            }
             val r = store.obtain(path, limit, valid, refresh)
             if (r.blocked) flags.blocked = true
+            if (r.notFound) missing[path] = nowMs else if (!r.failed && !r.blocked) missing.remove(path)
             return r
         }
 
@@ -250,7 +257,7 @@ internal class EventMissionLoader(
 
         val story = HashMap<Int, StoryQuest>()
         for (q in war.oneTime) {
-            val base = RouteQuest(q.id, q.warId, 0, "", q.spot, q.name, q.consume, "event", "close")
+            val base = RouteQuest(q.id, q.warId, 0, "", q.spot, q.name, q.consume, "event", "close", enemyDataAvailable = false)
             if (storyTooMany) {
                 story[q.id] = StoryQuest(q, null)
                 continue
@@ -284,13 +291,14 @@ internal class EventMissionLoader(
     ): EventWalkthrough {
         val end = war.free.maxOfOrNull { it.closedAt }?.takeIf { it < Long.MAX_VALUE } ?: entry.endedAt
         val input = WalkthroughInput(missions, war, free, story, entry.startedAt, end)
+        val names = missions.missions.associate { it.id to it.name }
         return try {
             val current = Walkthrough.current(input, mode, progress, now)
             if (server != "KR" || issue != null) {
-                EventWalkthrough(current, null, null, issue)
+                EventWalkthrough(current, null, null, issue, names)
             } else {
                 val chart = Walkthrough.chart(input, mode, WalkthroughState.from(null, missions, entry.startedAt))
-                EventWalkthrough(current, chart, Walkthrough.mark(chart, progress, missions), null)
+                EventWalkthrough(current, chart, Walkthrough.mark(chart, progress, missions), null, names)
             }
         } catch (e: CancellationException) {
             throw e

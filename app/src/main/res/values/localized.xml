@@ -1784,7 +1784,10 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="walkthrough_ex">EX</string>
     <string name="walkthrough_ex_farm">Farm %1$s</string>
     <string name="walkthrough_ex_high">Clear the high difficulty quest: %1$s</string>
-    <string name="walkthrough_stopped">Stopped here: %1$s</string>
+    <string name="walkthrough_ex_missions">Missions that open it: %1$s</string>
+    <string name="walkthrough_mission_number">Mission %1$d</string>
+    <string name="walkthrough_stopped">Calculation stopped here</string>
+    <string name="walkthrough_stopped_before">Calculation stopped here: before %1$s, missions left: %2$s</string>
     <string name="walkthrough_training_opens">Training missions open: %1$s</string>
     <string name="walkthrough_check_yourself">Check yourself: %1$s</string>
     <string name="walkthrough_check_condition">Check the unlock condition</string>

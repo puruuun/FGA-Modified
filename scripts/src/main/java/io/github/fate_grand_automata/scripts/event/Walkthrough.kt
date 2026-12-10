@@ -30,7 +30,11 @@ sealed interface WalkthroughStep {
     data class Opens(val at: Long) : WalkthroughStep
     data class AfterStory(val items: List<RouteItem>, val extraQuests: List<OneTimeQuest>, val notes: List<StepNote>) : WalkthroughStep
     data class Ex(val farm: RouteQuest?, val highDifficulty: List<RouteQuest>, val highDifficultyMissions: List<Int>) : WalkthroughStep
-    data class Stopped(val reason: String) : WalkthroughStep
+    data class Stopped(
+        val reason: String,
+        val beforeQuest: OneTimeQuest? = null,
+        val missions: List<EventMission> = emptyList()
+    ) : WalkthroughStep
 }
 
 data class WalkthroughCurrent(
@@ -240,8 +244,8 @@ private class Sim(
         return put(WalkthroughStep.Opens(to))
     }
 
-    fun stop(reason: String): Boolean {
-        put(WalkthroughStep.Stopped(reason))
+    fun stop(reason: String, beforeQuest: OneTimeQuest? = null, missions: List<EventMission> = emptyList()): Boolean {
+        put(WalkthroughStep.Stopped(reason, beforeQuest, missions))
         stopped = true
         return false
     }
@@ -298,8 +302,9 @@ private class Sim(
                 if (!advance(date)) return false
                 continue
             }
-            val names = needs.missions.filter { it.id !in st.done }.joinToString(",") { it.id.toString() }
-            return stop("blocked before ${next.id} by missions [$names]")
+            val open = needs.missions.filter { it.id !in st.done }
+            val names = open.joinToString(",") { it.id.toString() }
+            return stop("blocked before ${next.id} by missions [$names]", next, open)
         }
         return stop("step limit")
     }

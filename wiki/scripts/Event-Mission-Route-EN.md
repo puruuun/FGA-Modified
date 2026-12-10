@@ -13,7 +13,7 @@ The dashboard **Overview** lists the event name and `missions done / total`; tap
   - **Stepwise**: the combination with the fewest total runs that completes the target missions (AppMedia style).
 - **View** (KR only): `Full chart | Current step`. JP shows only the current step because future data is not available.
 
-On a wide pane (600 dp or more) the missions are on the left and the chart or current step on the right, each scrolling on its own. On a narrow pane there is one column: the chart or current step first, the missions below.
+On a wide pane (600 dp or more) the missions are on the left and the chart or current step on the right. The columns scroll on their own only with one event on a pane at least 480 dp tall; otherwise (several events, or a short pane such as a phone held sideways) the whole section scrolls, including the title, selectors, notices and event header. On a narrow pane there is one column: the chart or current step first, the missions below.
 
 ### Full chart (KR)
 
@@ -25,7 +25,8 @@ A numbered chart from the start of the event to the end. Every account gets the 
 - Opening time steps: waiting for a quest or story that opens on a date.
 - After the story: quests and counts that finish all remaining missions, then an EX step with the quest to farm and the high difficulty quest.
 - Notes: party needed, training missions open, check yourself, and **Check the unlock condition** for quests whose release condition the app cannot judge.
-- If the calculation cannot continue, the step states the reason and the chart stops. With too many quests a notice replaces the full chart.
+- The EX step also names the missions that open the high difficulty quest ("Mission N" when a name is missing).
+- If the calculation cannot continue, the step says where it stopped, for example "Calculation stopped here: before the quest, missions left: ...", and the chart stops. With too many quests a notice replaces the full chart.
 
 ### Current step (KR and JP)
 
@@ -38,7 +39,7 @@ Starts from the account progress and the current time and shows only up to the n
 
 ### Missions column
 
-Shows each open mission with `progress / target`, the number of completed missions, the time of the account data (`n minutes ago`), and the **Recalculate** button. Collapsed lists follow:
+Shows each open mission with `progress / target`. The number of completed missions and the time of the account data (`n minutes ago`) are in the event header above the columns, and the **Recalculate** button is at the top of the tab. Collapsed lists follow:
 
 - **Check by hand**: missions that are not calculated, such as drop collection, with the remaining count.
 - **Waiting**: missions with an opening time, a mission to achieve first, or a quest to clear first.
@@ -52,6 +53,7 @@ When a battle result reaches the account data (the last update time changes), th
 
 - **Log collection**: mission progress and quest clears are read from the collected account data. Without it the progress is not counted and a notice says so. See [Gains Tracker](Gains-Tracker-EN.md).
 - **Internet**: event, war and quest data (enemies, recommended level, story battles) is downloaded from Atlas Academy and cached.
+- A file that Atlas does not have (404) is not requested again for 6 hours and is treated as missing. **Recalculate** ignores this record and requests it again. **Recalculate** also downloads a story battle file again when it does not match its quest.
 - **While a script runs**, nothing is downloaded and only saved data is used. A notice is shown.
 
 ## Data per server
