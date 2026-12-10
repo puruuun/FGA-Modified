@@ -1778,6 +1778,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="walkthrough_first_clears">Each new free quest once</string>
     <string name="walkthrough_free_runs">Free quests</string>
     <string name="walkthrough_count">× %1$d</string>
+    <string name="walkthrough_count_first_clear">× %1$d (including the first clear)</string>
     <string name="walkthrough_opens">Opens %1$s</string>
     <string name="walkthrough_extra_quests">Extra quests: %1$s</string>
     <string name="walkthrough_ex">EX</string>

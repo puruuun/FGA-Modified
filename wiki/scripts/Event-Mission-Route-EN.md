@@ -65,6 +65,7 @@ When a battle result reaches the account data (the last update time changes), th
 
 - Drop (collection) missions and random missions (only the count is shown). A manual mission that gates the story is treated as achieved with a "check yourself" note.
 - Party conditions (servant, class) are shown only.
+- The first clear of a new free quest is merged into the next runs of the same quest and shown as "× N (including the first clear)". If a story clear lies between them, they are not merged and the first clear stays in its own step.
 - Scripted battles (waves with a battle-end condition) are counted by that condition: surviving N turns counts 0 kills, defeating N enemies counts exactly that many, and an unknown condition counts 0. The step shows a note.
 - Story battles without enemy data count as 0 kills (the counts only get larger, never too small).
 - Mission progress counts from the event start. A mission that opens after another one also counts the kills and clears made before it opens, so it can already be done the moment it opens.

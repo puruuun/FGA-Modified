@@ -158,7 +158,8 @@ class WalkthroughChartTest {
             val opens = steps.indexOfFirst { it is WalkthroughStep.Opens && it.at == 5000L }
             val runs = steps.indexOfFirst { it is WalkthroughStep.FreeRuns }
             assertTrue(opens in 0 until runs, "$mode ${steps.map { it::class.simpleName }}")
-            assertEquals(listOf(10 to 2), (steps[runs] as WalkthroughStep.FreeRuns).items.map { it.quest.id to it.count })
+            assertEquals(listOf(10 to 3), (steps[runs] as WalkthroughStep.FreeRuns).items.map { it.quest.id to it.count })
+            assertEquals(setOf(10), (steps[runs] as WalkthroughStep.FreeRuns).firstClearIds)
             assertTrue(steps.last() is WalkthroughStep.Ex)
         }
     }

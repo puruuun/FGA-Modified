@@ -1561,6 +1561,7 @@
     <string name="walkthrough_first_clears">新規フリクエ各1回</string>
     <string name="walkthrough_free_runs">フリークエスト</string>
     <string name="walkthrough_count">%1$d回</string>
+    <string name="walkthrough_count_first_clear">%1$d回（初回クリア含む）</string>
     <string name="walkthrough_opens">%1$s に開放</string>
     <string name="walkthrough_extra_quests">追加クエスト: %1$s</string>
     <string name="walkthrough_ex">EX</string>

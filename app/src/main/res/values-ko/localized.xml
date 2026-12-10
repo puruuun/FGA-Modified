@@ -1749,6 +1749,7 @@
     <string name="walkthrough_first_clears">새 프리퀘 각 1회</string>
     <string name="walkthrough_free_runs">프리퀘</string>
     <string name="walkthrough_count">%1$d회</string>
+    <string name="walkthrough_count_first_clear">%1$d회 (첫 클리어 포함)</string>
     <string name="walkthrough_opens">%1$s 개방</string>
     <string name="walkthrough_extra_quests">추가 퀘스트: %1$s</string>
     <string name="walkthrough_ex">EX</string>

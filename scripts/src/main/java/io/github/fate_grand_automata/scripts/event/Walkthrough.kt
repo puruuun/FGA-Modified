@@ -28,9 +28,15 @@ sealed interface StepNote {
 sealed interface WalkthroughStep {
     data class StoryClear(val quests: List<OneTimeQuest>, val notes: List<StepNote>) : WalkthroughStep
     data class FirstClears(val quests: List<RouteQuest>) : WalkthroughStep
-    data class FreeRuns(val items: List<RouteItem>, val targets: List<EventMission>, val notes: List<StepNote>) : WalkthroughStep
+    data class FreeRuns(
+        val items: List<RouteItem>, val targets: List<EventMission>, val notes: List<StepNote>,
+        val firstClearIds: Set<Int> = emptySet()
+    ) : WalkthroughStep
     data class Opens(val at: Long) : WalkthroughStep
-    data class AfterStory(val items: List<RouteItem>, val extraQuests: List<OneTimeQuest>, val notes: List<StepNote>) : WalkthroughStep
+    data class AfterStory(
+        val items: List<RouteItem>, val extraQuests: List<OneTimeQuest>, val notes: List<StepNote>,
+        val firstClearIds: Set<Int> = emptySet()
+    ) : WalkthroughStep
     data class Ex(val farm: RouteQuest?, val highDifficulty: List<RouteQuest>, val highDifficultyMissions: List<Int>) : WalkthroughStep
     data class Stopped(
         val reason: String,
@@ -43,7 +49,8 @@ data class WalkthroughCurrent(
     val untilNextStory: List<WalkthroughStep>,
     val remaining: List<RouteItem>,
     val ex: WalkthroughStep.Ex?,
-    val unverified: List<RouteQuest> = emptyList()
+    val unverified: List<RouteQuest> = emptyList(),
+    val remainingFirstClearIds: Set<Int> = emptySet()
 )
 
 enum class StepStatus { Passed, Now, Ahead }
@@ -356,11 +363,41 @@ private class Sim(
 object Walkthrough {
     private val doneStates = setOf(4, 5)
 
-    fun chart(input: WalkthroughInput, mode: WalkthroughMode, from: WalkthroughState): List<WalkthroughStep> {
+    fun foldFirstClears(steps: List<WalkthroughStep>): List<WalkthroughStep> {
+        val out = steps.toMutableList()
+        for (i in out.indices) {
+            val first = out[i] as? WalkthroughStep.FirstClears ?: continue
+            var j = i + 1
+            while (j < out.size && (out[j] is WalkthroughStep.Opens || out[j] is WalkthroughStep.FirstClears)) j++
+            val target = out.getOrNull(j) ?: continue
+            val items = when (target) {
+                is WalkthroughStep.FreeRuns -> target.items
+                is WalkthroughStep.AfterStory -> target.items
+                else -> continue
+            }
+            val ids = items.map { it.quest.id }.toSet()
+            val folded = first.quests.filter { it.id in ids }
+            if (folded.isEmpty()) continue
+            val foldedIds = folded.map { it.id }.toSet()
+            val bumped = items.map { if (it.quest.id in foldedIds) RouteItem(it.quest, it.count + 1) else it }
+            out[j] = when (target) {
+                is WalkthroughStep.FreeRuns -> target.copy(items = bumped, firstClearIds = target.firstClearIds + foldedIds)
+                is WalkthroughStep.AfterStory -> target.copy(items = bumped, firstClearIds = target.firstClearIds + foldedIds)
+                else -> target
+            }
+            out[i] = first.copy(quests = first.quests.filter { it.id !in foldedIds })
+        }
+        return out.filterNot { it is WalkthroughStep.FirstClears && it.quests.isEmpty() }
+    }
+
+    fun rawChart(input: WalkthroughInput, mode: WalkthroughMode, from: WalkthroughState): List<WalkthroughStep> {
         val sim = Sim(input, mode, from.copy()) { true }
         sim.run()
         return sim.steps
     }
+
+    fun chart(input: WalkthroughInput, mode: WalkthroughMode, from: WalkthroughState): List<WalkthroughStep> =
+        foldFirstClears(rawChart(input, mode, from))
 
     fun current(input: WalkthroughInput, mode: WalkthroughMode, progress: EventProgress?, now: Long): WalkthroughCurrent {
         val chain = StoryChain.mainChain(input.war.oneTime, input.missions)
@@ -375,16 +412,17 @@ object Walkthrough {
             }
         }
         sim.run()
-        val last = sim.steps.lastOrNull()
+        val steps = foldFirstClears(sim.steps)
+        val last = steps.lastOrNull()
         if (last is WalkthroughStep.Ex) {
-            val until = sim.steps.dropLast(1)
+            val until = steps.dropLast(1)
             val after = until.filterIsInstance<WalkthroughStep.AfterStory>().lastOrNull()
-            return WalkthroughCurrent(until, after?.items.orEmpty(), last, unverified(sim, progress, until, after?.items.orEmpty()))
+            return WalkthroughCurrent(until, after?.items.orEmpty(), last, unverified(sim, progress, until, after?.items.orEmpty()), after?.firstClearIds.orEmpty())
         }
         sim.st.clock = now
         val targets = sim.ml.filter { sim.st.counted(it) && it.id !in sim.st.done && sim.st.isOpen(it) && sim.st.remaining(it) > 0 }
         val remaining = WalkthroughRuns.runs(mode, targets, sim.st, sim.openFree(), missions = sim.ml).items
-        return WalkthroughCurrent(sim.steps, remaining, null, unverified(sim, progress, sim.steps, remaining))
+        return WalkthroughCurrent(steps, remaining, null, unverified(sim, progress, steps, remaining))
     }
 
     private fun unverified(sim: Sim, progress: EventProgress?, steps: List<WalkthroughStep>, items: List<RouteItem>): List<RouteQuest> {
@@ -419,10 +457,10 @@ object Walkthrough {
                 is WalkthroughStep.FirstClears -> s.quests.all { cleared(it.id) }
                 is WalkthroughStep.FreeRuns -> {
                     val next = (i + 1 until chart.size).firstOrNull { chart[it] is WalkthroughStep.StoryClear }
-                    (next != null && raw[next]) || s.targets.all { missionDone(it, progress) }
+                    s.firstClearIds.all { cleared(it) } && ((next != null && raw[next]) || s.targets.all { missionDone(it, progress) })
                 }
                 is WalkthroughStep.Opens -> i + 1 < chart.size && raw[i + 1]
-                is WalkthroughStep.AfterStory -> missions.missions.filter { m ->
+                is WalkthroughStep.AfterStory -> s.firstClearIds.all { cleared(it) } && missions.missions.filter { m ->
                     m.manualReason == null && m.route.kind != MissionKind.Unsupported && !m.meta
                 }.all { missionDone(it, progress) }
                 is WalkthroughStep.Ex -> i > 0 && chart[i - 1] is WalkthroughStep.AfterStory && raw[i - 1] &&

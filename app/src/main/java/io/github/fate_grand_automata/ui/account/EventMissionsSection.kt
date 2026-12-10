@@ -348,7 +348,7 @@ private fun CurrentBody(eventId: Int, wt: EventWalkthrough) {
             if (current.remaining.isEmpty()) {
                 Text(stringResource(R.string.event_missions_route_empty), Modifier.testTag("walkthrough-current-empty"), style = MaterialTheme.typography.bodyMedium)
             }
-            QuestLines("after", current.remaining, unverified)
+            QuestLines("after", current.remaining, unverified, merged = current.remainingFirstClearIds)
             StepRow("ex", ex, null, null, unverified, wt.missionNames, Modifier.testTag("walkthrough-current-ex"))
         } else {
             BlockTitle(stringResource(R.string.walkthrough_next_story))
@@ -433,13 +433,13 @@ private fun StepBody(key: String, step: WalkthroughStep, unverified: Set<Int>, n
         }
         is WalkthroughStep.FreeRuns -> {
             StepTitle(stringResource(R.string.walkthrough_free_runs))
-            QuestLines(key, step.items, unverified)
+            QuestLines(key, step.items, unverified, merged = step.firstClearIds)
             Notes(key, step.notes)
         }
         is WalkthroughStep.Opens -> StepTitle(stringResource(R.string.walkthrough_opens, eventDateTime(step.at)))
         is WalkthroughStep.AfterStory -> {
             StepTitle(stringResource(R.string.walkthrough_after_story))
-            QuestLines(key, step.items, unverified)
+            QuestLines(key, step.items, unverified, merged = step.firstClearIds)
             if (step.extraQuests.isNotEmpty()) {
                 Text(
                     stringResource(R.string.walkthrough_extra_quests, step.extraQuests.joinToString(", ") { it.name }),
@@ -490,7 +490,7 @@ private fun StepTitle(text: String) {
 }
 
 @Composable
-private fun QuestLines(key: String, items: List<RouteItem>, unverified: Set<Int>, showCount: Boolean = true) {
+private fun QuestLines(key: String, items: List<RouteItem>, unverified: Set<Int>, showCount: Boolean = true, merged: Set<Int> = emptySet()) {
     items.forEach { item ->
         val quest = item.quest
         Row(
@@ -508,7 +508,7 @@ private fun QuestLines(key: String, items: List<RouteItem>, unverified: Set<Int>
                 }
             }
             if (showCount) Text(
-                stringResource(R.string.walkthrough_count, item.count), Modifier.testTag("walkthrough-count:$key:${quest.id}"),
+                stringResource(if (quest.id in merged) R.string.walkthrough_count_first_clear else R.string.walkthrough_count, item.count), Modifier.testTag("walkthrough-count:$key:${quest.id}"),
                 style = MaterialTheme.typography.bodyMedium.tnum(),
             )
         }

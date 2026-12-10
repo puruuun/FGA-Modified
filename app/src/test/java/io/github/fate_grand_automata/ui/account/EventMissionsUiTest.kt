@@ -371,6 +371,16 @@ class EventMissionsUiTest {
         tag("walkthrough-stopped:c0").assertTextEquals("여기서 계산을 멈췄습니다: 94097607 앞, 남은 미션 미션 3, mission4")
     }
 
+    @Test fun aMergedFirstClearShowsTheIncludingText() {
+        val wt = walkthrough(
+            status = listOf(StepStatus.Now),
+            chart = listOf(WalkthroughStep.FreeRuns(listOf(RouteItem(midQuest, 3), RouteItem(lowQuest, 2)), listOf(testMission(41)), emptyList(), setOf(midQuest.id))),
+        )
+        show(full(wt = wt))
+        tag("walkthrough-count:c0:${midQuest.id}").assertTextEquals("3회 (첫 클리어 포함)")
+        tag("walkthrough-count:c0:${lowQuest.id}").assertTextEquals("2회")
+    }
+
     @Test fun aScriptedBattleNoteIsShown() {
         val wt = walkthrough(
             status = listOf(StepStatus.Now),
