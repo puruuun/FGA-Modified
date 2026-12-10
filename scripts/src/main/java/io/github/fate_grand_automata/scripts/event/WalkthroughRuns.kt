@@ -30,7 +30,8 @@ object WalkthroughRuns {
         val counts = LinkedHashMap<RouteQuest, Int>()
         var error: String? = null
         val sorted = quests.sortedWith(QuestEfficiency.order)
-        when (mode) {
+        val oversized = targets.any { st.counted(it) && it.id !in st.done && st.remaining(it) > MAX_TARGET }
+        when (if (oversized) WalkthroughMode.TopFirst else mode) {
             WalkthroughMode.TopFirst -> topFirst(targets, st, sorted, missions, counts)
             WalkthroughMode.Stepwise -> error = stepwise(targets, st, sorted, missions, maxNodes, counts)
         }

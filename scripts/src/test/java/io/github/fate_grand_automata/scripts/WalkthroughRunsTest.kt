@@ -109,4 +109,13 @@ class WalkthroughRunsTest {
             assertEquals(listOf(2, 1), r.items.map { it.quest.id })
         }
     }
+
+    @Test fun `stepwise over the solver limit still returns runs`() {
+        val q = quest(1, 40, "90", 1, 1, 1)
+        val t = kill(1, 1200, 1)
+        val r = WalkthroughRuns.runs(WalkthroughMode.Stepwise, listOf(t), WalkthroughState(0), listOf(q))
+        assertNull(r.error)
+        assertEquals(listOf(1 to 400), r.items.map { it.quest.id to it.count })
+        assertTrue(r.unreachable.isEmpty())
+    }
 }

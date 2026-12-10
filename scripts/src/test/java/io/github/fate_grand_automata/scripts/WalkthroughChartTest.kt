@@ -45,7 +45,11 @@ class WalkthroughChartTest {
         )
     }
 
-    private fun replay(input: WalkthroughInput, steps: List<WalkthroughStep>): List<String> {
+    private fun replay(
+        input: WalkthroughInput,
+        steps: List<WalkthroughStep>,
+        beforeOpens: (WalkthroughState) -> Unit = {}
+    ): List<String> {
         val st = WalkthroughState.from(null, input.missions, input.eventStart)
         st.tracked = null
         val ml = input.missions.missions
@@ -56,7 +60,10 @@ class WalkthroughChartTest {
                 st.apply(storyById.getValue(q.id).enemies ?: RouteQuest(q.id, 0, 0, "", "", "", 0, "event", "close", enemyDataAvailable = false), 1, ml)
             }
             is WalkthroughStep.FirstClears -> s.quests.forEach { st.apply(it, 1, ml) }
-            is WalkthroughStep.Opens -> st.clock = s.at
+            is WalkthroughStep.Opens -> {
+                beforeOpens(st)
+                st.clock = s.at
+            }
             is WalkthroughStep.FreeRuns -> {
                 s.items.forEach { st.apply(it.quest, it.count, ml) }
                 val open = s.targets.filter { t -> !(t.route.kind == MissionKind.QuestClear && t.route.ids.all { it in storyById }) }
@@ -67,6 +74,29 @@ class WalkthroughChartTest {
             else -> Unit
         }
         return problems
+    }
+
+    @Test fun `no opens step while the next story is open`() {
+        val input = WalkFixtures.input80476
+        val chain = StoryChain.mainChain(input.war.oneTime, input.missions)
+        val order = input.war.oneTime.filter { it.id in chain }
+        val known = input.war.oneTime.map { it.id }.toSet() + input.war.free.map { it.quest.id }
+        val missionIds = input.missions.missions.map { it.id }.toSet()
+        for (mode in modes) {
+            replay(input, chart(input, mode)) { st ->
+                val next = order.firstOrNull { (st.cleared[it.id] ?: 0) == 0 }
+                if (next != null && next.openedAt <= st.clock) {
+                    val met = next.releases.all { r ->
+                        when (r.type) {
+                            "questClear", "questClearPhase" -> r.targetId !in known || (st.cleared[r.targetId] ?: 0) >= 1
+                            "eventMissionAchieve" -> r.targetId !in missionIds || r.targetId in st.done
+                            else -> true
+                        }
+                    }
+                    assertFalse(met, "$mode opens while ${next.id} is open")
+                }
+            }
+        }
     }
 
     @Test fun `every free run step is followed by a story clear that opens the next main quest`() {
@@ -202,5 +232,86 @@ class WalkthroughChartTest {
         val merged = StoryEnemies.merge(base, listOf(WalkFixtures.text("quest-jp-94097715-1.json")))
         assertEquals(0, merged?.ap)
         assertTrue(merged?.enemies.orEmpty().isNotEmpty())
+    }
+
+    private fun metaMission(id: Int, target: Int) = mission(id, target, MissionKind.Unsupported).let {
+        it.copy(route = it.route.copy(meta = true))
+    }
+
+    @Test fun `meta extra missions are only those an open quest progresses`() {
+        val a = mission(100, 3, MissionKind.EnemyTraitAny, setOf(1))
+        val b = mission(101, 1, MissionKind.QuestClear, setOf(99))
+        val c = mission(102, 5, MissionKind.EnemyTraitAny, setOf(1))
+        val meta = metaMission(103, 2)
+        val ten = freeQuest(10, 1)
+        val ninetyNine = freeQuest(99, 7, openedAt = 5000)
+        val free = listOf(ten, ninetyNine)
+        val war = EventWar(
+            free.map { (q, at) -> EventQuest(q, at, Long.MAX_VALUE, emptyList()) },
+            listOf(
+                oneTime(3, 80, QuestRelease("questClear", 2, 0)),
+                oneTime(2, 90, QuestRelease("questClear", 1, 0), QuestRelease("eventMissionAchieve", 103, 0)),
+                oneTime(1, 100)
+            ),
+            emptyList(), emptyList()
+        )
+        val input = WalkthroughInput(
+            EventMissions(1, "e", listOf(a, b, c, meta), 0, false), war, free.map { it.first },
+            war.oneTime.map { StoryQuest(it, null) }, 0, 10_000
+        )
+        for (mode in modes) {
+            val steps = chart(input, mode)
+            val firstRuns = steps.indexOfFirst { it is WalkthroughStep.FreeRuns }
+            val firstOpens = steps.indexOfFirst { it is WalkthroughStep.Opens }
+            assertTrue(firstRuns >= 0 && (firstOpens < 0 || firstRuns < firstOpens), "$mode ${steps.map { it::class.simpleName }}")
+            val runs = steps[firstRuns] as WalkthroughStep.FreeRuns
+            assertEquals(setOf(100, 102), runs.targets.map { it.id }.toSet())
+            assertEquals(listOf(10), runs.items.map { it.quest.id })
+        }
+    }
+
+    @Test fun `final chapter gated by a mission is on the main chain`() {
+        val m = mission(100, 3, MissionKind.EnemyTraitAny, setOf(1))
+        val free = listOf(freeQuest(10, 1))
+        val war = EventWar(
+            free.map { (q, at) -> EventQuest(q, at, Long.MAX_VALUE, emptyList()) },
+            listOf(
+                oneTime(3, 80, QuestRelease("questClear", 2, 0), QuestRelease("eventMissionAchieve", 100, 0)),
+                oneTime(2, 90, QuestRelease("questClear", 1, 0)),
+                oneTime(1, 100)
+            ),
+            emptyList(), emptyList()
+        )
+        val input = WalkthroughInput(
+            EventMissions(1, "e", listOf(m), 0, false), war, free.map { it.first },
+            war.oneTime.map { StoryQuest(it, null) }, 0, 10_000
+        )
+        assertTrue(3 in StoryChain.mainChain(war.oneTime, input.missions))
+        for (mode in modes) {
+            val steps = chart(input, mode)
+            val runs = steps.indexOfFirst { it is WalkthroughStep.FreeRuns }
+            val story3 = steps.indexOfFirst { it is WalkthroughStep.StoryClear && it.quests.any { q -> q.id == 3 } }
+            assertTrue(runs in 0 until story3, "$mode ${steps.map { it::class.simpleName }}")
+            assertTrue(steps.filterIsInstance<WalkthroughStep.AfterStory>().single().extraQuests.isEmpty())
+        }
+    }
+
+    @Test fun `only one of two exclusive branch endings is cleared`() {
+        val input = WalkFixtures.input80534
+        for (mode in modes) {
+            val steps = chart(input, mode)
+            val cleared = steps.filterIsInstance<WalkthroughStep.StoryClear>().flatMap { it.quests.map { q -> q.id } } +
+                steps.filterIsInstance<WalkthroughStep.AfterStory>().flatMap { it.extraQuests.map { q -> q.id } }
+            assertTrue(cleared.count { it == 94143808 || it == 94143891 } <= 1, "$mode")
+            assertTrue(cleared.count { it == 94143808 || it == 94143891 } == 1, "$mode")
+        }
+    }
+
+    @Test fun `story enemies traits are the intersection of the phases`() {
+        fun phase(vararg traits: Int, individuality: Int) =
+            """{"id":1,"warId":9169,"consume":40,"individuality":[{"id":$individuality}],"phaseIndividuality":[${traits.joinToString(",") { """{"id":$it}""" }}],"stages":[]}"""
+        val base = RouteQuest(1, 9169, 0, "", "", "", 40, "event", "close")
+        val merged = StoryEnemies.merge(base, listOf(phase(6, individuality = 5), phase(7, individuality = 5)))
+        assertEquals(setOf(5), merged?.traits)
     }
 }

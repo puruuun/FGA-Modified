@@ -21,6 +21,12 @@ object StoryChain {
     fun mainChain(oneTime: List<OneTimeQuest>, missions: EventMissions): Set<Int> {
         val ids = oneTime.map { it.id }.toSet()
         val byId = missions.missions.associateBy { it.id }
-        return oneTime.flatMap { prerequisites(it, ids, byId) }.toSet()
+        val chain = oneTime.flatMap { prerequisites(it, ids, byId) }.toSet()
+        val children = oneTime.flatMap { q ->
+            q.releases.filter { it.type == "questClear" || it.type == "questClearPhase" }
+                .map { it.targetId }.filter { it in ids && it != q.id }.distinct().map { it to q.id }
+        }.groupBy({ it.first }, { it.second })
+        val tails = children.filter { (parent, kids) -> parent in chain && kids.size == 1 }.values.map { it.single() }
+        return chain + tails
     }
 }

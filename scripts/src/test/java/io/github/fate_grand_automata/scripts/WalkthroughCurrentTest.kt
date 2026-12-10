@@ -71,7 +71,7 @@ class WalkthroughCurrentTest {
 
     @Test fun `no progress marks only the first step as now`() {
         val chart = Walkthrough.chart(input, WalkthroughMode.TopFirst, WalkFixtures.fresh(input))
-        val status = Walkthrough.mark(chart, null)
+        val status = Walkthrough.mark(chart, null, input.missions)
         assertEquals(StepStatus.Now, status.first())
         assertTrue(status.drop(1).all { it == StepStatus.Ahead })
     }
@@ -90,5 +90,38 @@ class WalkthroughCurrentTest {
         )
         val steps = Walkthrough.current(partial, WalkthroughMode.TopFirst, null, start).untilNextStory
         steps.filterIsInstance<WalkthroughStep.Opens>().forEach { assertTrue(it.at <= start + 86400) }
+    }
+
+    @Test fun `late account current reaches the next story`() {
+        val progress = EventProgress(
+            missionStates = mapOf(80476001 to 4),
+            conditionProgress = mapOf(80476040 to 3),
+            questClears = mapOf(94097601 to 1, 94097602 to 1) + input.war.free.associate { it.quest.id to 1 }
+        )
+        for (mode in modes) {
+            val steps = Walkthrough.current(input, mode, progress, 1771387200L).untilNextStory
+            assertTrue(steps.none { it is WalkthroughStep.Stopped }, "$mode $steps")
+            assertTrue(steps.any { it is WalkthroughStep.StoryClear && it.quests.any { q -> q.id == 94097603 } }, "$mode")
+        }
+        val behind = progress.copy(conditionProgress = emptyMap())
+        for (mode in modes) {
+            val steps = Walkthrough.current(input, mode, behind, 1771387200L).untilNextStory
+            assertTrue(steps.none { it is WalkthroughStep.Stopped }, "$mode $steps")
+            assertTrue(steps.last() is WalkthroughStep.FreeRuns, "$mode ${steps.last()}")
+        }
+    }
+
+    @Test fun `current locks uncleared free quests with unknown conditions`() {
+        val base = mapOf(94097601 to 1, 94097602 to 1)
+        val locked = Walkthrough.current(input, WalkthroughMode.TopFirst, EventProgress(questClears = base), 1771387200L)
+        assertTrue(94097701 in locked.locked.map { it.id })
+        val firsts = locked.untilNextStory.filterIsInstance<WalkthroughStep.FirstClears>().flatMap { it.quests.map { q -> q.id } }
+        assertFalse(94097701 in firsts)
+        assertTrue(locked.untilNextStory.filterIsInstance<WalkthroughStep.FreeRuns>().flatMap { s -> s.items.map { it.quest.id } }.none { it in locked.locked.map { q -> q.id } })
+
+        val cleared = Walkthrough.current(input, WalkthroughMode.TopFirst, EventProgress(questClears = base + (94097701 to 1)), 1771387200L)
+        assertFalse(94097701 in cleared.locked.map { it.id })
+        val nothing = Walkthrough.current(input, WalkthroughMode.TopFirst, null, 1771387200L)
+        assertTrue(nothing.locked.isEmpty())
     }
 }

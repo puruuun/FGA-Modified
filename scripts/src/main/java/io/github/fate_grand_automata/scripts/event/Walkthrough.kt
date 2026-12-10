@@ -36,7 +36,8 @@ sealed interface WalkthroughStep {
 data class WalkthroughCurrent(
     val untilNextStory: List<WalkthroughStep>,
     val remaining: List<RouteItem>,
-    val ex: WalkthroughStep.Ex?
+    val ex: WalkthroughStep.Ex?,
+    val locked: List<RouteQuest> = emptyList()
 )
 
 enum class StepStatus { Passed, Now, Ahead }
@@ -50,7 +51,7 @@ object StoryEnemies {
         }
         val enemies = phases.flatMap { it.enemies }
         return base.copy(
-            ap = 0, traits = phases.flatMapTo(mutableSetOf()) { it.traits }, enemies = enemies,
+            ap = 0, traits = phases.map { it.traits }.reduceOrNull { a, b -> a intersect b } ?: emptySet(), enemies = enemies,
             enemyDataAvailable = enemies.isNotEmpty()
         )
     }
@@ -62,6 +63,7 @@ private class Sim(
     val input: WalkthroughInput,
     val mode: WalkthroughMode,
     var st: WalkthroughState,
+    val lockUnknownFree: Boolean = false,
     val emit: (WalkthroughStep) -> Boolean
 ) {
 
@@ -77,6 +79,7 @@ private class Sim(
     val pending = mutableListOf<StepNote>()
     val steps = mutableListOf<WalkthroughStep>()
     var stopped = false
+    var emitted = 0
     var storyDone = false
 
     init {
@@ -90,6 +93,7 @@ private class Sim(
             stopped = true
             return false
         }
+        emitted++
         val last = steps.lastOrNull()
         if (step is WalkthroughStep.StoryClear && last is WalkthroughStep.StoryClear) {
             steps[steps.lastIndex] = WalkthroughStep.StoryClear(last.quests + step.quests, last.notes + step.notes)
@@ -99,6 +103,7 @@ private class Sim(
 
     fun rel(r: QuestRelease): Rel = when (r.type) {
         "date", "none" -> Rel.Met
+        "questNotClear" -> if ((st.cleared[r.targetId] ?: 0) == 0) Rel.Met else Rel.Unmet
         "questClear", "questClearPhase" -> if (st.questCleared(r.targetId)) Rel.Met else Rel.Unmet
         "eventMissionAchieve" -> when {
             r.targetId in st.done -> Rel.Met
@@ -116,7 +121,18 @@ private class Sim(
 
     fun isFreeOpen(q: RouteQuest): Boolean {
         val e = freeEvent[q.id] ?: return true
-        return e.openedAt <= st.clock && st.clock < e.closedAt && e.releases.none { rel(it) == Rel.Unmet }
+        if (e.openedAt > st.clock || st.clock >= e.closedAt || e.releases.any { rel(it) == Rel.Unmet }) return false
+        return !isUnknownLocked(q)
+    }
+
+    fun isUnknownLocked(q: RouteQuest): Boolean {
+        val e = freeEvent[q.id] ?: return false
+        return lockUnknownFree && (st.cleared[q.id] ?: 0) < 1 && e.releases.any { rel(it) == Rel.Unknown }
+    }
+
+    fun lockedFree() = input.free.filter { q ->
+        val e = freeEvent[q.id]
+        e != null && e.openedAt <= st.clock && st.clock < e.closedAt && e.releases.none { rel(it) == Rel.Unmet } && isUnknownLocked(q)
     }
 
     fun openFree() = input.free.filter { isFreeOpen(it) }
@@ -240,11 +256,20 @@ private class Sim(
         return false
     }
 
+    fun settleStory(): Boolean {
+        var guard = 0
+        do {
+            val before = emitted
+            if (!storyStep()) return false
+            if (!firstClears()) return false
+        } while (emitted != before && guard++ < 1000)
+        return true
+    }
+
     fun storyPhase(): Boolean {
         var guard = 0
         while (guard++ < 5000) {
-            if (!storyStep()) return false
-            if (!firstClears()) return false
+            if (!settleStory()) return false
             val next = chainOrder.firstOrNull { (st.cleared[it.id] ?: 0) == 0 }
             if (next == null) {
                 storyDone = true
@@ -262,8 +287,11 @@ private class Sim(
             val metaNeed = needs.missions.filter { it.meta && it.id !in st.done }
                 .maxOfOrNull { m -> m.route.target - st.done.count { id -> missionById[id]?.meta == false } } ?: 0
             val extra = if (metaNeed > gating.size) {
-                ml.filter { st.counted(it) && it.id !in st.done && st.isOpen(it) && st.remaining(it) > 0 && it !in gating }
-                    .sortedBy { st.remaining(it) }.take(metaNeed - gating.size)
+                val open = openFree()
+                ml.filter {
+                    st.counted(it) && it.id !in st.done && st.isOpen(it) && st.remaining(it) > 0 && it !in gating &&
+                        open.any { q -> it.route.contribution(q) > 0 }
+                }.sortedBy { st.remaining(it) }.take(metaNeed - gating.size)
             } else emptyList()
             val targets = gating + extra
             if (targets.isNotEmpty()) {
@@ -290,11 +318,10 @@ private class Sim(
         items.flatMap { unknownTypes(freeEvent[it.quest.id]?.releases.orEmpty()) }.distinct().map { StepNote.CheckCondition(it) }
 
     fun afterStory(): Boolean {
-        val latest = (ml.mapNotNull { it.gates.openAt } + input.war.free.map { it.openedAt })
+        val latest = (ml.mapNotNull { it.gates.openAt } + input.war.free.map { it.openedAt } + oneTime.map { it.openedAt })
             .filter { it <= input.eventEnd }.maxOrNull()
         if (latest != null && latest > st.clock && !advance(latest)) return false
-        if (!storyStep()) return false
-        if (!firstClears()) return false
+        if (!settleStory()) return false
         val merged = LinkedHashMap<Int, RouteItem>()
         val extra = mutableListOf<OneTimeQuest>()
         val allTargets = linkedSetOf<EventMission>()
@@ -334,7 +361,7 @@ object Walkthrough {
     private val doneStates = setOf(4, 5)
 
     fun chart(input: WalkthroughInput, mode: WalkthroughMode, from: WalkthroughState): List<WalkthroughStep> {
-        val sim = Sim(input, mode, from.copy()) { true }
+        val sim = Sim(input, mode, from.copy(), false) { true }
         sim.run()
         return sim.steps
     }
@@ -342,7 +369,7 @@ object Walkthrough {
     fun current(input: WalkthroughInput, mode: WalkthroughMode, progress: EventProgress?, now: Long): WalkthroughCurrent {
         val chain = StoryChain.mainChain(input.war.oneTime, input.missions)
         var blocked = false
-        val sim = Sim(input, mode, WalkthroughState.from(progress, input.missions, now)) { step ->
+        val sim = Sim(input, mode, WalkthroughState.from(progress, input.missions, now), progress != null) { step ->
             when {
                 step is WalkthroughStep.StoryClear && blocked && step.quests.any { it.id in chain } -> false
                 else -> {
@@ -356,12 +383,12 @@ object Walkthrough {
         if (last is WalkthroughStep.Ex) {
             val until = sim.steps.dropLast(1)
             val after = until.filterIsInstance<WalkthroughStep.AfterStory>().lastOrNull()
-            return WalkthroughCurrent(until, after?.items.orEmpty(), last)
+            return WalkthroughCurrent(until, after?.items.orEmpty(), last, sim.lockedFree())
         }
         sim.st.clock = now
         val targets = sim.ml.filter { sim.st.counted(it) && it.id !in sim.st.done && sim.st.isOpen(it) && sim.st.remaining(it) > 0 }
         val remaining = WalkthroughRuns.runs(mode, targets, sim.st, sim.openFree(), missions = sim.ml).items
-        return WalkthroughCurrent(sim.steps, remaining, null)
+        return WalkthroughCurrent(sim.steps, remaining, null, sim.lockedFree())
     }
 
     private fun missionDone(m: EventMission, progress: EventProgress) =
@@ -370,7 +397,7 @@ object Walkthrough {
     fun mark(
         chart: List<WalkthroughStep>,
         progress: EventProgress?,
-        missions: EventMissions? = null
+        missions: EventMissions
     ): List<StepStatus> {
         if (progress == null) return chart.mapIndexed { i, _ -> if (i == 0) StepStatus.Now else StepStatus.Ahead }
         fun cleared(id: Int) = (progress.questClears[id] ?: 0) >= 1
@@ -384,7 +411,7 @@ object Walkthrough {
                     (next != null && raw[next]) || s.targets.all { missionDone(it, progress) }
                 }
                 is WalkthroughStep.Opens -> i + 1 < chart.size && raw[i + 1]
-                is WalkthroughStep.AfterStory -> missions != null && missions.missions.filter { m ->
+                is WalkthroughStep.AfterStory -> missions.missions.filter { m ->
                     m.manualReason == null && m.route.kind != MissionKind.Unsupported && !m.meta
                 }.all { missionDone(it, progress) }
                 is WalkthroughStep.Ex -> i > 0 && chart[i - 1] is WalkthroughStep.AfterStory && raw[i - 1] &&
