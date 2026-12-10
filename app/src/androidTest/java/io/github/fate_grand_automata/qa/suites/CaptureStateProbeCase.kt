@@ -2,6 +2,9 @@ package io.github.fate_grand_automata.qa.suites
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
@@ -11,6 +14,7 @@ import io.github.fate_grand_automata.capture.CaptureEngine
 import io.github.fate_grand_automata.capture.EngineTimer
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.capture.OutsideLogRepository
+import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
 import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.BattleGains
@@ -32,13 +36,16 @@ internal fun runCaptureStateProbe(test: String, runner: io.github.fate_grand_aut
         return JSONObject().put("test", test).put("skipped", reason)
     }
     val base = runner.targetContext
-    val stem = "capture-state-probe-${System.nanoTime()}"
-    val roots = ArrayList<File>()
+    val own = File(base.cacheDir, "capture-state-probe-${System.nanoTime()}")
+    check(own.mkdirs()) { "cannot create $own" }
+    ownedBase = own
     val previousParser = CaptureTracker.parser
     val previousCore = CaptureTracker.core
+    val previousHooks = ChaldeaSyncManager.hooks
+    ChaldeaSyncManager.hooks = null
     val engine = CaptureTracker.captureEngine
     val modes = JSONArray()
-    val skipped = JSONObject()
+    val skippedModes = JSONObject()
     var initialisedHere = false
     fun teardown() {
         runCatching { CaptureTracker.setRunning(false) }
@@ -47,10 +54,28 @@ internal fun runCaptureStateProbe(test: String, runner: io.github.fate_grand_aut
         runCatching { OutsideLogRepository.clear() }
     }
     try {
-        fun measure(name: String, core: CaptureCore, parser: ICaptureParser?) {
-            val root = File(base.cacheDir, "$stem-$name")
+        val rustOk = CaptureTracker.rustParser.available()
+        engine.available()
+        val engineUnavailable = engine.unavailable.value
+        if (!rustOk) {
+            skippedModes.put("rust", "the Rust parser is unavailable")
+            Log.w(CAPTURE_TAG, "$test: the Rust parser is unavailable, the rust mode is skipped")
+        }
+        if (engineUnavailable != null) {
+            skippedModes.put("engine", engineUnavailable.toString())
+            Log.w(CAPTURE_TAG, "$test: the capture engine mode is skipped, $engineUnavailable")
+        }
+        val order = listOf("kotlin", "rust", "engine", "engine", "rust", "kotlin").filter {
+            when (it) {
+                "rust" -> rustOk
+                "engine" -> engineUnavailable == null
+                else -> true
+            }
+        }
+        order.forEachIndexed { index, name ->
+            val position = index + 1
+            val root = File(own, "p$position-$name")
             check(root.mkdirs()) { "cannot create $root" }
-            roots += root
             val context = object : ContextWrapper(base) {
                 override fun getFilesDir(): File = root
                 override fun getApplicationContext(): Context = this
@@ -59,33 +84,28 @@ internal fun runCaptureStateProbe(test: String, runner: io.github.fate_grand_aut
                 teardown()
                 runCatching { engine.clearAccounts() }
             }
+            val core = if (name == "engine") CaptureCore.Engine(engine) else CaptureCore.Kotlin
+            val parser: ICaptureParser? = when (name) {
+                "kotlin" -> KotlinCaptureParser()
+                "rust" -> CaptureTracker.rustParser
+                else -> null
+            }
             CaptureTracker.core = core
             if (parser != null) CaptureTracker.parser = parser
             CaptureTracker.restartForTest()
             OutsideLogRepository.resetForTest()
             CaptureTracker.init(context)
             initialisedHere = true
-            val saveRoot = File(base.cacheDir, "$stem-$name-save")
-            roots += saveRoot
+            val temperature = batteryTemperature(base)
             val mode = try {
-                stateMode(name, parser, root, saveRoot)
+                stateMode(name, parser, root, File(own, "p$position-$name-save"))
             } catch (error: Throwable) {
-                Log.e(CAPTURE_TAG, "$test: mode $name failed: ${error.javaClass.simpleName}: ${error.message}", error)
+                Log.e(CAPTURE_TAG, "$test: pass $position ($name) failed: ${error.javaClass.simpleName}: ${error.message}", error)
                 throw error
             }
-            logChunks("$test: mode $name", mode.toString())
+            mode.put("pass", position).put("passes", order.size).put("batteryTempC", temperature ?: JSONObject.NULL)
+            logChunks("$test: pass $position/${order.size} mode $name", mode.toString())
             modes.put(mode)
-        }
-        measure("kotlin", CaptureCore.Kotlin, KotlinCaptureParser())
-        if (CaptureTracker.rustParser.available()) measure("rust", CaptureCore.Kotlin, CaptureTracker.rustParser)
-        else Log.w(CAPTURE_TAG, "$test: the engine is unavailable, only the Kotlin parser was measured")
-        engine.available()
-        val unavailable = engine.unavailable.value
-        if (unavailable == null) {
-            measure("engine", CaptureCore.Engine(engine), null)
-        } else {
-            skipped.put("engine", unavailable.toString())
-            Log.w(CAPTURE_TAG, "$test: the capture engine mode is skipped, $unavailable")
         }
     } finally {
         engine.timer = null
@@ -95,14 +115,64 @@ internal fun runCaptureStateProbe(test: String, runner: io.github.fate_grand_aut
         }
         CaptureTracker.parser = previousParser
         CaptureTracker.core = previousCore
-        roots.forEach { it.deleteRecursively() }
+        if (initialisedHere) {
+            runCatching { CaptureTracker.restartForTest() }
+            runCatching { OutsideLogRepository.resetForTest() }
+        }
+        ChaldeaSyncManager.hooks = previousHooks
+        runCatching { deleteOwned(own) }
+        ownedBase = null
     }
     val actual = JSONObject().put("modes", modes).put("rounds", ROUNDS)
+        .put("order", JSONArray((0 until modes.length()).map { modes.getJSONObject(it).getString("parser") }))
+        .put("combined", combined(modes))
         .put("engineMeasured", (0 until modes.length()).any { modes.getJSONObject(it).getString("parser") == "rust" })
         .put("engineCoreMeasured", (0 until modes.length()).any { modes.getJSONObject(it).getString("parser") == "engine" })
-        .put("skipped", skipped)
+        .put("skippedModes", skippedModes)
     logChunks(test, actual.toString())
     return actual.put("test", test)
+}
+
+private var ownedBase: File? = null
+
+private fun deleteOwned(target: File): Boolean {
+    val base = checkNotNull(ownedBase) { "the probe has no folder of its own" }.canonicalFile
+    val file = target.canonicalFile
+    check(base.name.startsWith("capture-state-probe-") && (file == base || file.path.startsWith(base.path + File.separator))) {
+        "refusing to delete $target: it is not under the probe's own folder $base"
+    }
+    return file.deleteRecursively()
+}
+
+private fun batteryTemperature(context: Context): Double? {
+    val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+    val tenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+    return if (tenths == Int.MIN_VALUE) null else tenths / 10.0
+}
+
+private fun values(source: JSONObject, key: String): List<Double> =
+    source.getJSONArray(key).let { array -> (0 until array.length()).map { array.getDouble(it) } }
+
+private fun pooled(parts: List<JSONObject>, key: String): JSONObject =
+    JSONObject().put("passMedianMs", JSONArray(parts.map { median(values(it, key)) }))
+        .put("combinedMedianMs", median(parts.flatMap { values(it, key) }))
+
+private fun combined(modes: JSONArray): JSONObject {
+    val all = (0 until modes.length()).map { modes.getJSONObject(it) }
+    val out = JSONObject()
+    for (name in all.map { it.getString("parser") }.distinct()) {
+        val passes = all.filter { it.getString("parser") == name }
+        val responses = JSONObject()
+        val first = passes.first().getJSONArray("responses")
+        for (index in 0 until first.length()) {
+            responses.put(first.getJSONObject(index).getString("body"), pooled(passes.map { it.getJSONArray("responses").getJSONObject(index) }, "totalMs"))
+        }
+        val script = JSONObject()
+        for (key in listOf("outsideScriptStartMs", "startRunMs", "finishRunMs")) script.put(key, pooled(passes.map { it.getJSONObject("script") }, key))
+        out.put(name, JSONObject().put("passes", JSONArray(passes.map { it.getInt("pass") })).put("responses", responses).put("script", script)
+            .put("save", pooled(passes.map { it.getJSONObject("save") }, "saveMs")))
+    }
+    return out
 }
 
 private fun logChunks(label: String, text: String) {
@@ -155,14 +225,17 @@ private fun sizes(root: File): JSONArray = JSONArray().also { out ->
     }
 }
 
-private fun <T> measured(prepare: () -> Unit, block: () -> T): List<Double> {
+private fun <T> measured(prepare: () -> Unit, after: () -> Unit = {}, block: () -> T): List<Double> {
     prepare()
     block()
+    after()
     return (1..ROUNDS).map {
         prepare()
         val started = nowNanos()
         block()
-        (nowNanos() - started) / 1_000_000.0
+        val millis = (nowNanos() - started) / 1_000_000.0
+        after()
+        millis
     }
 }
 
@@ -228,7 +301,7 @@ private class EngineSample(val totals: List<Double>, val rounds: List<Map<String
     }
 }
 
-private fun engineMeasured(timer: ProbeTimer, prepare: () -> Unit, block: () -> Unit): EngineSample {
+private fun engineMeasured(timer: ProbeTimer, prepare: () -> Unit, after: () -> Unit, block: () -> Unit): EngineSample {
     val engine = CaptureTracker.captureEngine
     val totals = ArrayList<Double>()
     val rounds = ArrayList<Map<String, ProbeTimer.Stage>>()
@@ -244,6 +317,7 @@ private fun engineMeasured(timer: ProbeTimer, prepare: () -> Unit, block: () -> 
         }
         val millis = (nowNanos() - started) / 1_000_000.0
         val stages = timer.take()
+        after()
         if (round > 0) {
             totals += millis
             rounds += stages
@@ -281,9 +355,9 @@ private fun resetForMode(root: File, saveFolder: File) {
     CaptureTracker.delete()
     CaptureTracker.clearOutsideEntries()
     val capture = File(root, "capture")
-    check(capture.deleteRecursively()) { "cannot clear $capture between modes" }
+    check(deleteOwned(capture)) { "cannot clear $capture between modes" }
     check(capture.mkdirs()) { "cannot recreate $capture between modes" }
-    saveFolder.parentFile?.deleteRecursively()
+    check(deleteOwned(saveFolder)) { "cannot clear $saveFolder between modes" }
     outsideCounter = 0
     Runtime.getRuntime().gc()
 }
@@ -301,12 +375,20 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
     val responses = JSONArray()
     val capture = File(root, "capture")
     val sizeReports = JSONObject()
+    val dropBase = CaptureTracker.droppedCount.value
+    val engineHandle = CaptureTracker.captureEngine
+
+    fun processed(label: String) {
+        val dropped = CaptureTracker.droppedCount.value
+        check(dropped == dropBase) { "mode $name: the response $label was dropped (dropped count $dropBase -> $dropped), its time does not count" }
+        if (engineMode) check(engineHandle.unavailable.value == null) { "mode $name: the engine became unavailable during $label: ${engineHandle.unavailable.value}" }
+    }
 
     fun response(body: Body, quiet: Boolean = true, stages: (JSONObject, ParsedResponse) -> Unit = { _, _ -> }): JSONObject {
         val result = JSONObject().put("body", body.name).put("decodedBytes", body.json.toByteArray(Charsets.UTF_8).size)
             .put("payloadBytes", body.payload.size)
         if (parser == null) {
-            val sample = engineMeasured(timer, { if (quiet) settle(root) }) { CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
+            val sample = engineMeasured(timer, { if (quiet) settle(root) }, { processed(body.name) }) { CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
             stat(sample.totals, "total", result)
             result.put("parseMedianMs", sample.medianMs("parse"))
             result.put("restMedianMs", median(sample.totals) - sample.medianMs("parse"))
@@ -316,7 +398,7 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
             logChunks("mode $name response ${body.name}", result.toString())
             return result
         }
-        val total = measured({ if (quiet) settle(root) }) { CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
+        val total = measured({ if (quiet) settle(root) }, { processed(body.name) }) { CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
         stat(total, "total", result)
         val parsed = checkNotNull(parser.parse(body.target, body.payload, body.encoding)) { "${body.name}: no parse" }
         val parse = measured({}) { parser.parse(body.target, body.payload, body.encoding) }
@@ -337,7 +419,7 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
         stat(measured({}) { AccountState.applyParsed(previous, login.target, parsed, now) }, "merge", stage)
     }
     settle(root)
-    check(File(capture, if (engineMode) "accounts/7001/account.json" else "accounts/7001/account-state.json").isFile) { "the tracker did not write the synthetic account into the probe folder (it may be using another folder)" }
+    check(File(capture, "accounts/7001/account-state.json").isFile && (!engineMode || File(capture, "accounts/7001/account.json").isFile)) { "the tracker did not write the synthetic account into the probe folder (it may be using another folder)" }
     sizeReports.put("afterLoginTop", sizes(root))
 
     val friend = Body("friend-top-13mb", "friend/top", friendTop(6_000), "deflate")
@@ -377,7 +459,7 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
     fun nextOutside() = Body("outside-item-update", "item/use", outsideItems(), "deflate").also { outsideBodies += it }
     val outside = JSONObject().put("body", "outside-item-update")
     if (parser == null) {
-        val sample = engineMeasured(timer, { settle(root) }) { val body = nextOutside(); CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
+        val sample = engineMeasured(timer, { settle(root) }, { processed("outside-item-update") }) { val body = nextOutside(); CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
         outside.put("decodedBytes", nextOutside().json.toByteArray(Charsets.UTF_8).size)
         stat(sample.totals, "total", outside)
         outside.put("parseMedianMs", sample.medianMs("parse"))
@@ -388,7 +470,7 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
         logChunks("mode $name response outside-item-update", outside.toString())
         mode.put("responses", responses)
     } else {
-    val outsideTotal = measured({ settle(root) }) { val body = nextOutside(); CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
+    val outsideTotal = measured({ settle(root) }, { processed("outside-item-update") }) { val body = nextOutside(); CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
     outside.put("decodedBytes", nextOutside().json.toByteArray(Charsets.UTF_8).size)
     stat(outsideTotal, "total", outside)
     val outsideParsed = checkNotNull(parser.parse(outsideBodies.last().target, outsideBodies.last().payload, "deflate")) { "the outside response did not parse" }
@@ -410,6 +492,7 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
     for (round in 0..ROUNDS) {
         val body = nextOutside()
         CaptureTracker.onGameResponse(body.target, body.payload, body.encoding)
+        processed("script item/use")
         settle(root)
         var started = nowNanos()
         CaptureTracker.outsideScriptStart(true, "KR")
@@ -418,6 +501,7 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
         CaptureTracker.startRun("KR")
         val startRunMs = (nowNanos() - started) / 1_000_000.0
         CaptureTracker.onGameResponse(battle.target, battle.payload, battle.encoding)
+        processed("script battle/result")
         started = nowNanos()
         CaptureTracker.finishRun()
         val finishMs = (nowNanos() - started) / 1_000_000.0

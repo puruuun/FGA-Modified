@@ -144,7 +144,7 @@ C2.5의 1~8(병합)과 9~15(값), 그리고 21(로그인 보상)을 덮습니다
 ## 시간 프로브: `captureStateTiming`
 
 - 파일: `app/src/androidTest/java/io/github/fate_grand_automata/qa/suites/CaptureStateProbeCase.kt`. 사례는 `docs/reference-images/cases/captureProbe.json`의 `captureStateTiming`(`nativeProbe` 묶음)입니다.
-- 엔진이 없어도 돕니다. Kotlin 해석기로 먼저 재고, 엔진이 올라와 있으면 Rust 해석기(지금 운영 기본)로, 이어서 엔진 핵심(`engine` 모드, C2-5c)으로 잽니다. 결과의 `modes[].parser`가 `kotlin`, `rust`, `engine`이고, `engineMeasured`는 `rust` 모드를, `engineCoreMeasured`는 `engine` 모드를 쟀는지 말해 줍니다. 엔진 모드를 건너뛰면 `skipped.engine`에 이유가 있습니다. 모드마다 새 폴더로 `CaptureTracker`를 다시 켭니다(`docs/qa/capture-c2.md`의 "캡처 C2-5c").
+- 엔진이 없어도 돕니다. Kotlin 해석기로 먼저 재고, 엔진이 올라와 있으면 Rust 해석기(지금 운영 기본)로, 이어서 엔진 핵심(`engine` 모드, C2-5c)으로 잽니다. 차례는 `kotlin, rust, engine, engine, rust, kotlin`입니다. 결과의 `modes[].parser`가 `kotlin`, `rust`, `engine`이고(차례마다 `pass`), `combined`가 두 차례를 모읍니다. `engineMeasured`는 `rust` 모드를, `engineCoreMeasured`는 `engine` 모드를 쟀는지 말해 줍니다. 모드를 건너뛰면 `skippedModes`에 이유가 있습니다. 모드마다 새 폴더로 `CaptureTracker`를 다시 켭니다(`docs/qa/capture-c2.md`의 "캡처 C2-5c").
 - 실제 `CaptureTracker`를 잽니다. 앱 폴더의 `cacheDir` 밑에 새 폴더를 만들어 `filesDir`로 삼는 `ContextWrapper`로 `CaptureTracker.init`을 부르고, 끝에 `delete()`와 폴더 삭제로 모두 지웁니다. 첫 로그인 뒤 상태 파일이 새 폴더에 생겼는지 확인하고, 아니면(트래커가 이미 다른 곳에서 켜진 경우) 실패합니다.
 - 합성 응답은 C1 프로브와 같은 모양입니다: `login/top`(약 5 MB), `friend/top`(약 13 MB), `follower/list`(20명), `home/top`(작음), 주회를 모으는 중의 `battle/result`(약 11 KB), 전투 스크립트 밖의 `item/use`(게임 밖 기록으로 가는 비로그인 응답, 호출마다 값이 바뀜).
 - 응답마다 5라운드를 재고 라운드별 값과 중앙값(ms)을 모두 적습니다. 라운드 사이에 2초 저장 지연과 파일 쓰기가 끝나도록 폴더가 가라앉기를 기다려서, 예약된 저장이 다음 라운드를 방해하지 않습니다.

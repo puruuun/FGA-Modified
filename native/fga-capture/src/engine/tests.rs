@@ -2589,3 +2589,20 @@ fn a_resident_state_committed_after_the_engine_stopped_is_dropped() {
     assert!(lock(&engine.table).states.is_empty());
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn a_folder_read_stored_after_the_engine_stopped_is_dropped() {
+    let (engine, root) = open_engine("stop-folder", Limits::default());
+    apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    json(engine.save_state("70001"));
+    engine.stop_in("loadFolder", Box::new(Engine::release_held));
+    assert_eq!(engine.load_folder("70001"), Err(EngineError::Unavailable));
+    assert!(lock(&engine.folder).is_none());
+    let _ = std::fs::remove_dir_all(root);
+}

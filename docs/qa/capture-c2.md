@@ -2287,9 +2287,9 @@ Opus와 Sonnet이 하나(전환 횟수 단언)로 돌려보냈고, planner가 �
 
 이슈 #952. 기기에서 엔진 핵심의 속도(완료 기준 5)와 메모리를 재기 위한 준비입니다. 기기 실행은 planner가 합니다. 이 PR은 기기를 쓰지 않았습니다.
 
-## 1. 프로브의 세 모드
+## 1. 프로브의 세 모드와 여섯 번의 차례
 
-`captureStateTiming`(`CaptureStateProbeCase.kt`)은 같은 합성 본문, 같은 순서로 세 모드를 차례로 돕니다(`kotlin`, `rust`, `engine`).
+`captureStateTiming`(`CaptureStateProbeCase.kt`)은 같은 합성 본문, 같은 순서로 세 모드를 **한 프로세스에서 `kotlin, rust, engine, engine, rust, kotlin`(ABBA) 차례로** 돕니다. 첫 `kotlin` 차례가 C2-0의 자리를 지킵니다.
 
 | 모드 | 핵심 | 해석기 | 뜻 |
 |---|---|---|---|
@@ -2297,15 +2297,19 @@ Opus와 Sonnet이 하나(전환 횟수 단언)로 돌려보냈고, planner가 �
 | `rust` | `CaptureCore.Kotlin` | `RustCaptureParser` | 지금 앱의 길(안정판 1.8.x). |
 | `engine` | `CaptureCore.Engine(CaptureTracker.captureEngine)` | 엔진 `parse` | C2 이후 운영 길. |
 
-- **격리**: 모드마다 `CaptureCore`를 먼저 바꾸고(`core` 설정자가 `stored.engine`을 맞춤), `restartForTest()`, `OutsideLogRepository.resetForTest()`, 새 폴더(`cacheDir/capture-state-probe-<시각>-<모드>`)를 `filesDir`로 삼는 `ContextWrapper`로 `CaptureTracker.init(context)`를 다시 부릅니다. 그래서 엔진 모드에서는 `load`가 `open(root)`을 부릅니다. 모드 사이에는 `setRunning(false)`, `discardRun`, `delete()`, 게임 밖 기록 비우기, `engine.clearAccounts()`를 하고, 모드 안에서는 C2-0처럼 폴더를 가라앉히고 `capture/`를 비웁니다. 엔진은 프로세스 하나에 하나라 엔진 모드는 맨 끝에서 한 번만 돌고, 앞의 두 모드는 엔진을 건드리지 않습니다(Kotlin 핵심은 `engine()`이 `null`). 모드마다 같은 응답을 같은 순서로 처음 상태부터 먹으므로 이전 상태 파일이 같습니다.
-- **엔진 모드 건너뜀**: 먼저 `engine.available()`을 부르고 `engine.unavailable.value`가 `null`이 아니면 그 이유를 결과의 `skipped.engine`과 logcat에 적고 모드를 건너뜁니다. 실행은 실패하지 않습니다.
-- **정리**: `finally`에서 이음매 `timer`를 `null`로, 정리(`setRunning(false)`, `discardRun`, `delete()`, `clearOutsideEntries`, `clearAccounts`)를 한 뒤 `parser`와 `core`를 되돌립니다. 모드 폴더와 저장 폴더는 모두 지웁니다.
-- 결과 JSON의 모양은 그대로이고 `modes[].parser`에 `engine`, `modes[].core`, `skipped`, `engineCoreMeasured`가 더해집니다. `engineMeasured`는 전처럼 `rust` 모드를 쟀는지입니다. `tools/device-qa`는 이 키를 읽지 않아 바꾸지 않았습니다.
+- **격리**: 차례마다 `CaptureCore`를 먼저 바꾸고(`core` 설정자가 `stored.engine`을 맞춤), `restartForTest()`, `OutsideLogRepository.resetForTest()`, 새 폴더를 `filesDir`로 삼는 `ContextWrapper`로 `CaptureTracker.init(context)`를 다시 부릅니다. 엔진 차례에서는 `load`가 새 폴더로 `open(root)`을 부릅니다. 차례 사이에는 `setRunning(false)`, `discardRun`, `delete()`, 게임 밖 기록 비우기, `engine.clearAccounts()`(상주 상태 비움)를 하고, 차례 안에서는 C2-0처럼 폴더를 가라앉히고 `capture/`를 비웁니다. 게임 밖 응답 번호(`outsideCounter`)는 차례마다 0으로 되돌려 모든 차례가 같은 본문 값을 보냅니다. 엔진은 차례가 바뀌어도 되풀이할 수 있습니다(`open`이 새 폴더를 받고 `clearAccounts`가 상주 상태를 비움).
+- **프로브는 자기 폴더만 지웁니다**: 모든 폴더는 `cacheDir/capture-state-probe-<시각>/` 한 폴더 밑(`p<차례>-<모드>`, `p<차례>-<모드>-save`)에 만들고, 지우는 곳은 모두 `deleteOwned`를 거칩니다. 이 함수는 대상이 그 폴더 밑이 아니면 실행을 실패시킵니다(1차 검토, 전에는 저장 폴더의 부모인 `cacheDir` 전체를 지웠음).
+- **결과**: 차례마다 `modes[]`에 값이 남고 `pass`(자리), `passes`(전체 수), `batteryTempC`(차례 시작 때 `ACTION_BATTERY_CHANGED`의 `EXTRA_TEMPERATURE`/10, 읽지 못하면 `null`)가 붙습니다. `combined`는 모드마다 차례별 중앙값(`passMedianMs`)과 두 차례의 라운드 값을 모은 중앙값(`combinedMedianMs`)을 응답, 스크립트 시작·끝, 저장에 대해 줍니다. 첫 차례와 마지막 차례의 차이(순서 영향)는 `passMedianMs`에서 읽습니다.
+- **센 숫자는 처리된 응답만**: 응답마다 매 라운드 뒤에 `CaptureTracker.droppedCount`가 그대로인지, 엔진 모드에서는 `engine.unavailable`이 아직 `null`인지 확인하고, 아니면 그 차례를 이유와 함께 실패시킵니다(`guardedCapture`가 실패를 삼켜 버려진 응답이 빠르게 보이는 것을 막음). 엔진 모드는 로그인 뒤 `account-state.json`과 `account.json`이 모두 있어야 합니다.
+- **Chaldea**: 프로브는 `ChaldeaSyncManager.hooks`를 `null`로 두고 돌며 `finally`에서 되돌립니다(`CaptureTracker.delete()`가 켜진 동기화의 기록을 지우지 못하게).
+- **건너뜀**: 엔진을 쓸 수 없으면(`engine.available()` 뒤 `engine.unavailable.value`가 `null`이 아님) 그 이유를 `skippedModes.engine`과 logcat에 적고 엔진 차례를 빼며, Rust 해석기를 쓸 수 없으면 `skippedModes.rust`입니다. 실행은 실패하지 않습니다. 키 이름이 `skipped`가 아닌 것은 `tools/device-qa/run.py`의 `write_summary`가 결과에 `skipped` 키가 있으면 그 사례를 skip으로 세기 때문입니다(`--native`로 돌리면 실패로 끝남). 프로브가 이미 쓰인 프로세스여서 통째로 건너뛸 때만 `skipped`를 씁니다. 새 모양의 결과를 `write_summary`에 넣어 "통과 1, skip 0, 전체 결과 통과"가 나옴을 확인했습니다.
+- **정리**: `finally`에서 `timer`를 `null`로, 정리(`setRunning(false)`, `discardRun`, `delete()`, `OutsideLogRepository.clear()`, `engine.clearAccounts()`)를 한 뒤 `parser`와 `core`를 되돌리고, 새 프로세스처럼 `restartForTest()`와 `OutsideLogRepository.resetForTest()`를 부른 다음 Chaldea 훅을 되돌리고 프로브 폴더를 지웁니다.
+- `modes[].parser`가 모드 이름이고(차례마다 같은 이름이 두 번 나옴), `modes[].core`, `skippedModes`, `engineCoreMeasured`, `order`, `combined`가 더해집니다. `engineMeasured`는 전처럼 `rust` 모드를 쟀는지입니다. `tools/device-qa`는 `skipped` 키만 읽고(위), 그 밖의 키는 읽지 않습니다.
 
 ## 2. 잰 것과 이음매
 
 - 응답마다 한 번 데운 뒤 5회 중앙값, 응답 여섯(`login/top`, `friend/top`, `follower/list`, `home/top`, 주회 중 `battle/result`, 밖 `item/use`), 저장 한 번(5 MB 상태), 스크립트 시작·끝은 C2-0과 같습니다. 엔진 모드의 저장은 `CaptureAccounts`에 엔진을 달아 `parse`, `apply`, `save("7001")`를 잽니다(`saveProbeEngine`). 끝나면 엔진 폴더를 프로브 폴더로 되돌립니다.
-- **이음매**: `CaptureEngine.timer`(`@Volatile internal var timer: EngineTimer?`, 운영에서는 `null`). `call`, `onDisk`, `computed`, `parse`는 한 줄 `null` 확인만 하고, 값이 있을 때만 `System.nanoTime()`으로 JNI 호출(`raw`)과 답 해석(`decode`)을 따로 재서 `EngineTimer.call(이름, jni, decode)`로 알립니다. `onDisk`는 `disk.run`을 감싼 전체 시간에서 안쪽 JNI 시간을 뺀 것을 `diskWait`로 알립니다(디스크 스레드로 넘기고 기다린 시간). `roster`와 `merge`가 `needsDisk`로 부르는 `load`는 이름 `load`로 따로 적힙니다. 이름은 `parse`, `diagnose`, `writeDiagnostic`, `roster`, `load`, `writeRoster`, `merge`, `run`, `outside`, `effect`, `saveState`, `retain`이고 그 밖의 호출은 `other`입니다.
+- **이음매**: `CaptureEngine.timer`(`@Volatile internal var timer: EngineTimer?`, 운영에서는 `null`). `call`, `onDisk`, `computed`, `parse`는 한 줄 `null` 확인만 하고, 값이 있을 때만 `System.nanoTime()`으로 JNI 호출(`raw`)과 답 해석(`decode`)을 따로 재서 `EngineTimer.call(이름, jni, decode)`로 알립니다. `onDisk`는 `disk.run`을 감싼 전체 시간에서 안쪽 JNI 시간을 뺀 것을 `diskWait`로 알립니다(디스크 스레드로 넘기고 기다린 시간). `roster`와 `merge`가 `needsDisk`로 부르는 `load`는 이름 `load`로 따로 적힙니다. 이름은 `parse`, `diagnose`, `writeDiagnostic`, `roster`, `load`, `writeRoster`, `merge`, `run`, `outside`, `effect`, `saveState`, `retain`이고 그 밖의 호출은 `other`입니다. `parse`의 JNI 시간에는 `callLock`을 기다린 시간과 `handleOf`(`CaptureEngine.kt:234-255`)가 들어갑니다.
 - 운영은 `timer`를 설정하지 않습니다. `CaptureEngineTimerTest.productionEnginesHaveNoTimer`가 운영 엔진(`CaptureTracker.captureEngine`)과 새 엔진의 `timer`가 `null`임을 고정하고, 프로브만 응답 하나를 재는 동안(`engineMeasured`) 설정했다가 `finally`에서 되돌립니다.
 - **한 호출 안의 단계**(C2.7, 라운드 1): 엔진 모드 응답마다 `engineStages`에 이름별 `callsMedian`, `jniMedianMs`, `decodeMedianMs`, `diskWaitMedianMs`가 있고 `all`이 모든 이름의 합입니다. 중앙값은 라운드마다(데움 제외 5개) 그 라운드의 합을 구한 뒤 잡습니다. `parseMedianMs`는 `parse`의 jni+decode이고 `restMedianMs`는 `totalMedianMs - parseMedianMs`입니다. Kotlin 모드의 단계 열(`stages`)은 그대로이고, 엔진 모드의 `stages`는 비어 있습니다(Kotlin 단계 함수가 엔진 길에 없음).
 - 읽을 때 주의: 시간을 재는 동안 `System.nanoTime()` 호출과 동기화된 집계가 호출마다 붙습니다(호출 열 개 안쪽에서 마이크로초 단위). 응답 하나가 끝나기 전에 백그라운드에서 도는 예약 저장(`saveState`)의 호출도 같은 창에 잡힐 수 있습니다. 라운드 앞에서 폴더를 가라앉히므로 거의 잡히지 않습니다.
@@ -2313,13 +2317,14 @@ Opus와 Sonnet이 하나(전환 횟수 단언)로 돌려보냈고, planner가 �
 ## 3. 멈춤 틈(Rust)
 
 2차 검토(Opus)가 `release_held`가 한 번만 도는 점을 짚었습니다. `mark()`를 지난 호출이 멈춤 표시 전에 들어가 있다가 `release_held` 뒤에 자기 몫을 도로 넣으면 프로세스가 끝날 때까지 남습니다.
-- 막은 곳 셋(`native/fga-capture/src/engine.rs`): 세션 되돌리기 `put_back`(:458), 상주 상태 `commit`(:501), 해석 핸들 삽입 `parse`(:685). 모두 표 잠금(세션은 슬롯 잠금)을 쥔 채 `released`를 읽습니다. `release_held`는 `released`를 먼저 세운 뒤 그 잠금들을 잡으므로, 한쪽은 반드시 상대를 봅니다. 세워져 있으면 값을 넣지 않고 버립니다(`parse`와 `commit`은 `Unavailable`로 답).
-- 테스트용 이음매: 테스트 전용 `stop_in(지점, 동작)`(`engine.rs:361`)이 `hook()` 안에서 한 번 동작을 돌립니다. 지점은 기존 `parse`와 새 `putBack`, `commit`입니다. 테스트 셋(`engine/tests.rs:2552`, `:2565`, `:2581`): `a_session_put_back_after_the_engine_stopped_is_dropped`, `a_parse_handle_inserted_after_the_engine_stopped_is_dropped`, `a_resident_state_committed_after_the_engine_stopped_is_dropped`. 각각 그 지점에서 `release_held`를 부르고, 호출이 끝난 뒤 슬롯, 핸들 표(`waiting` 포함), 상주 상태가 비었음을 단언합니다.
+- 막은 곳 넷(`native/fga-capture/src/engine.rs`): 세션 되돌리기 `put_back`, 상주 상태 `commit`, 해석 핸들 삽입 `parse`, 폴더 읽기 `load_folder`(1차 검토에서 더함). 모두 해당 잠금(표, 슬롯, 폴더)을 쥔 채 `released`를 읽습니다. `release_held`는 `released`를 먼저 세운 뒤 그 잠금들을 잡으므로, 한쪽은 반드시 상대를 봅니다. 세워져 있으면 값을 넣지 않고 버립니다(`parse`와 `commit`은 `Unavailable`로 답).
+- 테스트용 이음매: 테스트 전용 `stop_in(지점, 동작)`이 `hook()` 안에서 한 번 동작을 돌립니다. 지점은 기존 `parse`, `loadFolder`와 새 `putBack`, `commit`입니다. 테스트 넷(`engine/tests.rs`): `a_session_put_back_after_the_engine_stopped_is_dropped`, `a_parse_handle_inserted_after_the_engine_stopped_is_dropped`, `a_resident_state_committed_after_the_engine_stopped_is_dropped`, `a_folder_read_stored_after_the_engine_stopped_is_dropped`(`load_folder`는 `Unavailable`로 답). 각각 그 지점에서 `release_held`를 부르고, 호출이 끝난 뒤 슬롯, 핸들 표(`waiting` 포함), 상주 상태가 비었음을 단언합니다.
 
 ## 4. 호스트 라이브러리 테스트의 CI (보고만, 바꾸지 않음)
 
 - `CaptureEngineEqualityTest`, `CaptureEngineConcurrencyTest`, `CaptureC2AppSpeedTest`는 `FGA_C2_ENGINE_LIB`이 없으면 건너뜁니다. CI(`main-ci.yml`의 `test-and-build`와 `native-ci.yml`)에는 이 변수와 호스트 라이브러리 빌드가 없어 지금은 CI에서 항상 건너뜁니다. `native-ci.yml`의 Android 빌드는 `cargo ndk`로 `.so`만 만들고 호스트용은 만들지 않습니다.
 - 둘 곳: `test-and-build` 작업(ubuntu-latest, 제한 45분)이 적당합니다. Gradle 단계 앞에 `rustup toolchain install`(`native-ci.yml`과 같은 방식)과 `cargo build -p fga-ffi --release`(`native/`에서)를 넣고, `FGA_C2_ENGINE_LIB=$GITHUB_WORKSPACE/native/target/release/libfga_ffi.so`를 Gradle 단계에 줍니다. 새 도구는 필요 없습니다(`rustup`, `cargo`는 ubuntu 실행기에 있고 `native-ci.yml`이 이미 씀. NDK 불필요). `FGA_CAPTURE_SAMPLES`는 녹화가 저장소 밖이라 CI에 없고, 합성 16흐름만 돕니다.
+- 캐시: `engine-apk.yml:98-104`는 이미 `native/target`을 캐시하고 `native-ci.yml`은 하지 않습니다. 호스트 라이브러리는 Linux에서 `libfga_ffi.so`(이 PC는 `fga_ffi.dll`)입니다.
 - 비용: 이 PC에서 호스트 릴리스 빌드(`fga-ffi`) 시간은 5절에 적었습니다. CI의 새 실행기에서는 `native/target`을 캐시하지 않으면 그만큼이 매번 더해지고, 캐시(`actions/cache`)로 의존성 컴파일을 줄일 수 있습니다. 수치는 CI에서 재야 합니다. `native` 변경이 없는 PR에서는 `code`만 참이라 `native-ci`와는 별개로 돕니다.
 - 결정은 planner가 합니다.
 
@@ -2328,7 +2333,7 @@ Opus와 Sonnet이 하나(전환 횟수 단언)로 돌려보냈고, planner가 �
 - Rust(`native/`): `cargo fmt --check` 통과, `cargo clippy --workspace --all-targets -- -D warnings` 통과, `cargo test --workspace` 867개 통과, 실패 0(51개 묶음).
 - Gradle: `:app:testCiUnitTest :prefs:testCiUnitTest :scripts:test :libautomata:test` 통과(`FGA_C2_ENGINE_LIB`에 호스트 라이브러리를 줌: `CaptureEngineEqualityTest` 합성 흐름과 `CaptureEngineConcurrencyTest`가 돌고, 녹화 흐름 테스트 하나는 `FGA_CAPTURE_SAMPLES`가 없어 건너뜀). `-PfgaDeviceTests=true :app:compileDeviceTestAndroidTestKotlin` 통과.
 - 호스트 릴리스 빌드(`cargo build -p fga-ffi --release`)는 이 PC에서 196초(이 작업 트리의 처음 릴리스 빌드, 같은 의존성의 개발 빌드는 이미 있었음).
-- 새 Kotlin 테스트: `CaptureEngineTimerTest` 셋.
+- 새 Kotlin 테스트: `CaptureEngineTimerTest` 셋. 프로브의 폴더 안전, 처리된 응답 확인, 차례는 기기에서만 도는 코드라 단위 시험이 없고, `:app:compileDeviceTestAndroidTestKotlin`으로 컴파일만 확인했습니다(planner가 기기에서 돌림).
 
 가드(모두 실패 확인 뒤 되돌림)
 
@@ -2339,3 +2344,4 @@ Opus와 Sonnet이 하나(전환 횟수 단언)로 돌려보냈고, planner가 �
 | P3 | `commit`의 `released` 확인 지움 | `a_resident_state_committed_after_the_engine_stopped_is_dropped` |
 | P4 | `CaptureEngine.timer`의 기본값을 빈 타이머로 | `productionEnginesHaveNoTimer` |
 | P5 | `call`의 `timer.call(...)` 지움 | `aSetTimerSeesEveryNamedCallAndTheDiskWaits` |
+| P6 | `load_folder`의 `released` 확인을 `false`로 | `a_folder_read_stored_after_the_engine_stopped_is_dropped` |

@@ -17,7 +17,7 @@
   - 매회 앞에서 캡처 폴더의 파일 쓰기가 끝날 때까지 기다립니다.
 - `parse`는 같은 본문을 해석기만으로 다시 잰 값입니다. `rest`는 `total` 중앙값에서 `parse` 중앙값을 뺀 값입니다.
 - 단계 열(`merge`, `roster`, `gains`, `capturedBattle`, `delta`)은 그 단계 함수만 따로 잰 값입니다.
-- 모드(한 번의 실행에서 같은 본문, 같은 순서로 차례로, 모드마다 새 폴더와 `CaptureTracker.init`)
+- 모드(한 번의 실행에서 같은 본문, 같은 순서로, 차례마다 새 폴더와 `CaptureTracker.init`). 차례는 `kotlin, rust, engine, engine, rust, kotlin`(ABBA)입니다. 차례마다 값이 `modes[]`에 `pass`(자리)와 `batteryTempC`(차례 시작 때 배터리 온도)와 함께 남고, `combined`가 모드마다 차례별 중앙값과 두 차례를 모은 중앙값을 줍니다. 표는 두 차례와 모은 값을 모두 적습니다. 첫 `kotlin` 차례가 C2-0의 자리입니다.
   - `kotlin`: 지금 Kotlin 해석기와 지금 Kotlin 반영입니다. **기준값은 이 열입니다**(완료 기준 5의 "지금 Kotlin").
   - `rust`: C1 해석기(Rust)와 지금 Kotlin 반영입니다. 지금 앱의 길(안정판 1.8.x)입니다.
   - `engine`(C2-5c): `CaptureCore.Engine(CaptureTracker.captureEngine)`, C2 이후 운영 길입니다. 응답은 `onGameResponse`로 보내 엔진 `parse`를 거칩니다. 엔진이 없거나 멈췄으면(`engine.unavailable`) 이유를 `skipped.engine`에 적고 건너뜁니다.

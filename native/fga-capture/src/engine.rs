@@ -1258,12 +1258,26 @@ impl Engine {
         };
         self.hook("loadFolder");
         let built = reply::done()?;
-        let old = lock(&self.folder).replace(FolderRead {
-            name: owner,
-            read,
-            roster,
-        });
-        drop(old);
+        let refused = {
+            let mut slot = lock(&self.folder);
+            let value = FolderRead {
+                name: owner,
+                read,
+                roster,
+            };
+            if self.released.load(std::sync::atomic::Ordering::SeqCst) {
+                Some(value)
+            } else {
+                let old = slot.replace(value);
+                drop(slot);
+                drop(old);
+                None
+            }
+        };
+        if refused.is_some() {
+            drop(refused);
+            return Err(EngineError::Unavailable);
+        }
         Ok(built)
     }
 
