@@ -108,10 +108,10 @@ object AtlasWeekly {
             } }
     }.distinctBy { it.id }
 
-    fun phase(quest: RouteQuest, json: String): RouteQuest {
+    fun phase(quest: RouteQuest, json: String, checkConsume: Boolean = true): RouteQuest {
         val q = Json.parseToJsonElement(json).jsonObject
         require(q.number("id") == quest.id && q.number("warId") == quest.warId &&
-            (q["consume"] == null || q.number("consume") == quest.ap)) { "phase identity mismatch" }
+            (!checkConsume || q["consume"] == null || q.number("consume") == quest.ap)) { "phase identity mismatch" }
         val enemies = q.array("stages").flatMap { stage -> stage.jsonObject.array("enemies").mapNotNull { raw ->
             val e = raw.jsonObject
             if (e.text("deck") != "enemy") null else {

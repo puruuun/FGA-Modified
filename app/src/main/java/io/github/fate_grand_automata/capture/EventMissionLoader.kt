@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.scripts.event.EventDataMerge
 import io.github.fate_grand_automata.scripts.event.EventEnemies
 import io.github.fate_grand_automata.scripts.event.EventMissionParser
 import io.github.fate_grand_automata.scripts.event.EventMissionRoute
@@ -53,6 +54,7 @@ internal data class EventMissionEvent(
     val plan: EventRoutePlan?,
     val issue: EventMissionIssue?,
     val walkthrough: EventWalkthrough? = null,
+    val krOnly: Int = 0,
 )
 
 internal data class EventMissionOverview(
@@ -176,13 +178,23 @@ internal class EventMissionLoader(
                 continue
             }
             var missions: EventMissions = EventMissionParser.parse(krText)
-            if (server == "KR" && missions.missions.isEmpty()) {
+            var shift = 0L
+            var krOnly = 0
+            if (server == "KR") {
                 val jp = get("nice/JP/event/${entry.id}", EventMissionStore.EVENT_LIMIT, { parsesEvent(it) }) { _, m -> refreshOnRecalculate(m) }
                 val jpText = jp.text
-                if (jpText != null) missions = EventMissionParser.parse(krText, jpText)
+                if (jpText != null) {
+                    val merged = runCatching { EventDataMerge.event(krText, jpText) }.getOrNull()
+                    val parsed = merged?.let { runCatching { EventMissionParser.parse(it.json) }.getOrNull() }
+                    if (merged != null && parsed != null && parsed.missions.isNotEmpty()) {
+                        missions = parsed.copy(usedJp = true)
+                        shift = EventDataMerge.shift(krText, jpText)
+                        krOnly = merged.krOnly
+                    }
+                }
             }
             if (missions.missions.isEmpty()) continue
-            val result = eventResult(server, entry, missions, raw, mode, recalculate, requestedAt, now, ::get)
+            val result = eventResult(server, entry, missions, raw, mode, recalculate, requestedAt, now, shift, krOnly, ::get)
             events += result
         }
         return EventMissionOverview(
@@ -203,6 +215,8 @@ internal class EventMissionLoader(
         recalculate: Boolean,
         requestedAt: Long,
         now: Long,
+        shift: Long,
+        krOnlyMissions: Int,
         get: suspend (String, Long, (String) -> Boolean, (String, Long) -> Boolean) -> EventMissionObtained,
     ): EventMissionEvent {
         val nowMs = store.nowMs()
@@ -212,9 +226,18 @@ internal class EventMissionLoader(
         val candidates = linkedMapOf<Int, EventQuest>()
         val noPhases = linkedMapOf<Int, NoPhaseQuest>()
         val wars = mutableListOf<EventWar>()
+        var krOnly = krOnlyMissions
         for (warId in entry.warIds) {
             val war = get("nice/$server/war/$warId", EventMissionStore.EVENT_LIMIT, ::parsesWar) { _, m -> refresh(m) }
-            val text = war.text ?: return fail(EventMissionIssue.DataMissing)
+            var text = war.text ?: return fail(EventMissionIssue.DataMissing)
+            if (server == "KR" && missions.usedJp) {
+                val jp = get("nice/JP/war/$warId", EventMissionStore.EVENT_LIMIT, ::parsesWar) { _, m -> refresh(m) }
+                val merged = jp.text?.let { runCatching { EventDataMerge.war(text, it, shift) }.getOrNull() }
+                if (merged != null) {
+                    text = merged.json
+                    krOnly += merged.krOnly
+                }
+            }
             val parsed = runCatching { EventQuestParser.parse(text, now) }.getOrNull() ?: return fail(EventMissionIssue.DataMissing)
             wars += runCatching { EventQuestParser.parseWar(text) }.getOrNull() ?: return fail(EventMissionIssue.DataMissing)
             parsed.candidates.forEach { candidates.putIfAbsent(it.quest.id, it) }
@@ -265,7 +288,7 @@ internal class EventMissionLoader(
             val phaseTexts = q.battlePhases.map { phase ->
                 get(
                     "nice/JP/quest/${q.id}/$phase", EventMissionStore.QUEST_LIMIT, ::validJson
-                ) { text, m -> m > nowMs || (recalculate && m < requestedAt && !EventEnemies.attach(base, text).enemyDataAvailable) }.text
+                ) { text, m -> m > nowMs || (recalculate && m < requestedAt && StoryEnemies.merge(base, listOf(text))?.enemyDataAvailable != true) }.text
             }
             story[q.id] = StoryQuest(q, if (phaseTexts.any { it == null }) null else StoryEnemies.merge(base, phaseTexts.filterNotNull()))
         }
@@ -274,7 +297,7 @@ internal class EventMissionLoader(
             server, entry, missions, war, freeFetch.map { EventEnemies.attach(it, texts[it.id]) }, war.oneTime.map { story.getValue(it.id) },
             account?.progress, mode, now, if (storyTooMany || freeTooMany) EventMissionIssue.TooManyQuests else null
         )
-        return EventMissionEvent(entry.id, missions.name.ifBlank { entry.name }, entry.startedAt, entry.endedAt, plan, null, walkthrough)
+        return EventMissionEvent(entry.id, missions.name.ifBlank { entry.name }, entry.startedAt, entry.endedAt, plan, null, walkthrough, krOnly)
     }
 
     private fun walkthrough(

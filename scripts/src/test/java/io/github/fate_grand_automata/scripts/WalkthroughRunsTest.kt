@@ -52,7 +52,7 @@ class WalkthroughRunsTest {
         val a = kill(1, 3, 1)
         val b = kill(2, 3, 1, MissionGates(missionIds = setOf(1)))
         val r = WalkthroughRuns.runs(WalkthroughMode.TopFirst, listOf(a, b), WalkthroughState(0), listOf(top))
-        assertEquals(listOf(1 to 6), r.items.map { it.quest.id to it.count })
+        assertEquals(listOf(1 to 3), r.items.map { it.quest.id to it.count })
         assertTrue(r.unreachable.isEmpty())
     }
 
@@ -61,7 +61,7 @@ class WalkthroughRunsTest {
         val a = kill(1, 3, 1)
         val b = kill(2, 3, 1, MissionGates(missionIds = setOf(1)))
         val r = WalkthroughRuns.runs(WalkthroughMode.Stepwise, listOf(a, b), WalkthroughState(0), listOf(q))
-        assertEquals(listOf(1 to 6), r.items.map { it.quest.id to it.count })
+        assertEquals(listOf(1 to 3), r.items.map { it.quest.id to it.count })
         assertNull(r.error)
         assertTrue(r.unreachable.isEmpty())
     }

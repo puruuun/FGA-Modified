@@ -28,10 +28,6 @@ class EventMissionLoaderTest {
     private val now69 = start69 + 10 * day
     private val now34 = start80534 + 10 * day
     private val STORY_PHASES_9169 = 42
-    private val MISMATCHED_PHASES_9169 = listOf(
-        "nice/JP/quest/94097602/2", "nice/JP/quest/94097602/3", "nice/JP/quest/94097602/4", "nice/JP/quest/94097612/2",
-        "nice/JP/quest/94097612/3", "nice/JP/quest/94097620/2", "nice/JP/quest/94097620/3", "nice/JP/quest/94097620/4"
-    )
 
     private fun text(name: String) = File("../scripts/src/test/resources/event/$name").readText()
 
@@ -87,6 +83,8 @@ class EventMissionLoaderTest {
         s.bodies["export/KR/basic_event.json"] = list(entry(80476, start69, start69 + 30 * day))
         s.bodies["nice/KR/event/80476"] = kr
         s.bodies["nice/KR/war/9169"] = text("walk/war-9169-kr.json")
+        s.bodies["nice/JP/event/80476"] = text("event-80476-jp.json")
+        s.bodies["nice/JP/war/9169"] = text("walk/war-9169-jp.json")
         s.bodies += walkBodies("9409")
         return s
     }
@@ -184,7 +182,6 @@ class EventMissionLoaderTest {
     @Test
     fun krWithoutMissionsFetchesTheJpEvent() {
         val s = source69("""{"id":80476,"name":"x","missions":[]}""")
-        s.bodies["nice/JP/event/80476"] = text("event-80476-jp.json")
         val e = env(now69, s)
         val r = load(e, now69)
         assertEquals(1, e.source.count("nice/JP/event/80476"))
@@ -192,16 +189,65 @@ class EventMissionLoaderTest {
     }
 
     @Test
-    fun krWithMissionsNeverFetchesTheJpEvent() {
+    fun krWithMissionsAlsoFetchesTheJpEventAndWar() {
         val e = env(now69, source69())
         val r = load(e, now69)
-        assertEquals(0, e.source.count("nice/JP/event/"))
+        assertEquals(1, e.source.count("nice/JP/event/80476"))
+        assertEquals(1, e.source.count("nice/JP/war/9169"))
+        assertTrue(r.events.single().plan!!.usedJp)
+        assertEquals(0, r.events.single().krOnly)
+    }
+
+    @Test
+    fun krWithoutJpDataUsesTheKrData() {
+        val s = source69()
+        s.bodies.remove("nice/JP/event/80476")
+        s.bodies.remove("nice/JP/war/9169")
+        val r = load(env(now69, s), now69)
         assertFalse(r.events.single().plan!!.usedJp)
+        assertNotNull(r.events.single().walkthrough!!.chart)
+    }
+
+    @Test
+    fun `KR quests use JP structure with KR dates`() {
+        val s = source69()
+        val kr = text("walk/war-9169-kr.json")
+        val at = kr.indexOf("{\"id\":94097602,")
+        val end = kr.indexOf("\"flags\"", at)
+        val broken = kr.substring(0, at) + kr.substring(at, end).replace("\"consume\":0", "\"consume\":77").replace("[1,2,3,4]", "[1]") + kr.substring(end)
+        s.bodies["nice/KR/war/9169"] = broken
+        val chart = load(env(now69, s), now69).events.single().walkthrough!!.chart!!
+        val quest = chart.filterIsInstance<WalkthroughStep.StoryClear>().flatMap { it.quests }.first { it.id == 94097602 }
+        assertEquals(0, quest.consume)
+        assertEquals(listOf(2, 3, 4), quest.battlePhases)
+        assertEquals(start69, quest.openedAt)
+        assertEquals("제1절 지금은 옛 변옥의 밑바닥", quest.name)
+    }
+
+    @Test
+    fun `section one shadow servants count in the story`() {
+        val chart = load(env(now69, source69()), now69, mode = WalkthroughMode.Stepwise).events.single().walkthrough!!.chart!!
+        val first = chart.filterIsInstance<WalkthroughStep.FreeRuns>().first()
+        assertEquals(listOf(94097701 to 1), first.items.map { it.quest.id to it.count })
+    }
+
+    @Test
+    fun `a KR only quest is dropped and counted`() {
+        val s = source69()
+        val kr = text("walk/war-9169-kr.json")
+        val extra = """{"id":94099999,"name":"kr only","type":"main","priority":1,"consumeType":"ap","consume":0,"afterClear":"close","openedAt":0,"closedAt":99999999999,"phases":[1],"flags":[],"releaseConditions":[]},"""
+        s.bodies["nice/KR/war/9169"] = kr.replaceFirst("\"quests\":[", "\"quests\":[" + extra)
+        val r = load(env(now69, s), now69).events.single()
+        assertEquals(1, r.krOnly)
+        val chart = r.walkthrough!!.chart!!
+        assertTrue(chart.filterIsInstance<WalkthroughStep.StoryClear>().none { st -> st.quests.any { it.id == 94099999 } })
     }
 
     @Test
     fun krWithoutMissionsAndNoJpEventLeavesTheEventOut() {
-        val e = env(now69, source69("""{"id":80476,"name":"x","missions":[]}"""))
+        val s = source69("""{"id":80476,"name":"x","missions":[]}""")
+        s.bodies.remove("nice/JP/event/80476")
+        val e = env(now69, s)
         val r = load(e, now69)
         assertTrue(r.events.isEmpty())
         assertEquals(1, e.source.count("nice/JP/event/80476"))
@@ -223,6 +269,8 @@ class EventMissionLoaderTest {
         s.bodies["export/KR/basic_event.json"] = list(entry(80534, start80534, start80534 + 30 * day, "[9192]"))
         s.bodies["nice/KR/event/80534"] = text("event-80534-kr.json")
         s.bodies["nice/KR/war/9192"] = text("war-9192-kr.json")
+        s.bodies["nice/JP/event/80534"] = text("event-80534-jp.json")
+        s.bodies["nice/JP/war/9192"] = text("walk/war-9192-jp.json")
         s.bodies["nice/JP/quest/94143904/1"] = text("quest-jp-94143904-1.json")
         return s
     }
@@ -254,7 +302,7 @@ class EventMissionLoaderTest {
         e.clock += 1000
         e.source.requests.clear()
         load(e, now69, recalc = true)
-        assertEquals(MISMATCHED_PHASES_9169, e.source.requests.filter { it.startsWith("nice/JP/quest/") }.sorted())
+        assertEquals(0, e.source.count("nice/JP/quest/"))
         assertEquals(1, e.source.count("nice/KR/event/"))
         assertEquals(1, e.source.count("nice/KR/war/"))
     }
@@ -326,6 +374,7 @@ class EventMissionLoaderTest {
         val war = """{"id":9169,"priority":1,"longName":"w","spots":[{"id":1,"name":"s","quests":[$quests]}]}"""
         val s = source69()
         s.bodies["nice/KR/war/9169"] = war
+        s.bodies.remove("nice/JP/war/9169")
         val e = env(now69, s)
         val r = load(e, now69)
         assertEquals(EventMissionIssue.TooManyQuests, r.events.single().issue)
@@ -394,7 +443,7 @@ class EventMissionLoaderTest {
         e.source.requests.clear()
         e.clock += 1000
         load(e, now69, recalc = true)
-        assertEquals(MISMATCHED_PHASES_9169, e.source.requests.filter { it.startsWith("nice/JP/quest/") }.sorted())
+        assertEquals(0, e.source.count("nice/JP/quest/"))
         e.source.requests.clear()
         load(e, now69)
         assertEquals(0, e.source.count("nice/JP/quest/"))
@@ -478,6 +527,7 @@ class EventMissionLoaderTest {
         val war = """{"id":9169,"priority":1,"longName":"w","spots":[{"id":1,"name":"s","quests":[$free,$quests]}]}"""
         val s = source69()
         s.bodies["nice/KR/war/9169"] = war
+        s.bodies.remove("nice/JP/war/9169")
         val r = load(env(now69, s), now69).events.single()
         assertNotNull(r.plan)
         val walkthrough = r.walkthrough!!

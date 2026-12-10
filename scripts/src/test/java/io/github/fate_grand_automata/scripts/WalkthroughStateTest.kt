@@ -14,51 +14,61 @@ class WalkthroughStateTest {
     private fun kill(id: Int, target: Int, trait: Int, gates: MissionGates = MissionGates(), endedAt: Long = Long.MAX_VALUE) =
         mission(id, target, MissionKind.EnemyTraitAny, setOf(trait), gates, endedAt)
 
-    @Test fun `chained mission counts only after its prerequisite`() {
+    @Test fun `a chained mission counts kills made before it opens`() {
         val a = kill(1, 3, 1)
         val b = kill(2, 3, 1, MissionGates(missionIds = setOf(1)))
         val list = listOf(a, b)
         val s = WalkthroughState(0)
         s.apply(quest(10, 1), 2, list)
         assertEquals(1, s.remaining(a))
-        assertEquals(3, s.remaining(b))
-        s.apply(quest(10, 1), 2, list)
-        assertTrue(1 in s.done)
-        assertEquals(2, s.remaining(b))
-    }
-
-    @Test fun `chain opening in the middle of one batch counts only the later runs`() {
-        val a = kill(1, 3, 1)
-        val b = kill(2, 3, 1, MissionGates(missionIds = setOf(1)))
-        val s = WalkthroughState(0)
-        s.apply(quest(10, 1), 5, listOf(a, b))
         assertEquals(1, s.remaining(b))
+        s.apply(quest(10, 1), 1, list)
+        assertTrue(1 in s.done)
+        assertTrue(2 in s.done)
     }
 
-    @Test fun `a mission closed at the clock does not progress`() {
+    @Test fun `a mission already met when it opens is done without runs`() {
+        val a = kill(1, 3, 1)
+        val b = kill(2, 2, 1, MissionGates(missionIds = setOf(1)))
+        val s = WalkthroughState(0)
+        s.apply(quest(10, 1), 3, listOf(a, b))
+        assertTrue(1 in s.done && 2 in s.done)
+        assertEquals(0, s.remaining(b))
+    }
+
+    @Test fun `two missions that share a detail id read the same counter`() {
+        val a = kill(1, 3, 1).copy(detailId = 500)
+        val b = kill(2, 5, 1).copy(detailId = 500)
+        val s = WalkthroughState(0)
+        s.apply(quest(10, 1), 3, listOf(a, b))
+        assertEquals(0, s.remaining(a))
+        assertEquals(2, s.remaining(b))
+        assertEquals(3, s.counters[500])
+    }
+
+    @Test fun `a mission closed at the clock is not done`() {
         val m = kill(1, 3, 1, endedAt = 100)
         val s = WalkthroughState(100)
         s.apply(quest(10, 1), 3, listOf(m))
-        assertEquals(3, s.remaining(m))
+        assertFalse(1 in s.done)
     }
 
-    @Test fun `a mission with a future date does not progress`() {
+    @Test fun `a mission with a future date is done only once it opens`() {
         val m = kill(1, 3, 1, MissionGates(openAt = 500))
         val s = WalkthroughState(100)
         s.apply(quest(10, 1), 3, listOf(m))
-        assertEquals(3, s.remaining(m))
+        assertFalse(1 in s.done)
         s.clock = 500
-        s.apply(quest(10, 1), 1, listOf(m))
-        assertEquals(2, s.remaining(m))
+        s.settle(listOf(m))
+        assertTrue(1 in s.done)
     }
 
     @Test fun `a quest clear gate opens a mission after the clear`() {
         val m = kill(1, 2, 1, MissionGates(questIds = setOf(77)))
         val s = WalkthroughState(0)
         s.apply(quest(10, 1), 2, listOf(m))
-        assertEquals(2, s.remaining(m))
+        assertFalse(1 in s.done)
         s.apply(quest(77), 1, listOf(m))
-        s.apply(quest(10, 1), 2, listOf(m))
         assertTrue(1 in s.done)
     }
 
@@ -86,6 +96,6 @@ class WalkthroughStateTest {
 
     @Test fun `from without progress is empty`() {
         val s = WalkthroughState.from(null, EventFixtures.kr80476, 9)
-        assertTrue(s.done.isEmpty() && s.cleared.isEmpty() && s.progress.isEmpty())
+        assertTrue(s.done.isEmpty() && s.cleared.isEmpty() && s.counters.isEmpty())
     }
 }

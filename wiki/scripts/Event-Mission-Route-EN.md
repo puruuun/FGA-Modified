@@ -58,7 +58,7 @@ When a battle result reaches the account data (the last update time changes), th
 
 ## Data per server
 
-- **KR**: event and war come from KR data, enemies from the ended JP event. If the KR event has no mission data yet, the JP missions of the same event are used and this is shown.
+- **KR**: mission conditions, quest structure and enemies are calculated from the ended JP event data; only dates and names come from KR data. If the JP data cannot be downloaded, the KR data is used.
 - **JP**: works as JP data appears on Atlas. Only the current step is shown.
 
 ## What it does not calculate
@@ -66,4 +66,5 @@ When a battle result reaches the account data (the last update time changes), th
 - Drop (collection) missions and random missions (only the count is shown). A manual mission that gates the story is treated as achieved with a "check yourself" note.
 - Party conditions (servant, class) are shown only.
 - Story battles without enemy data count as 0 kills (the counts only get larger, never too small).
+- Mission progress counts from the event start. A mission that opens after another one also counts the kills and clears made before it opens, so it can already be done the moment it opens.
 - Counts are **calculated** from data. Random or summoned enemies can change the real count, so check progress in the game.

@@ -49,7 +49,7 @@ enum class StepStatus { Passed, Now, Ahead }
 object StoryEnemies {
     fun merge(base: RouteQuest, phaseJsons: List<String>): RouteQuest? {
         val phases = try {
-            phaseJsons.map { AtlasWeekly.phase(base, it) }
+            phaseJsons.map { AtlasWeekly.phase(base, it, checkConsume = false) }
         } catch (e: Exception) {
             return null
         }
@@ -137,12 +137,10 @@ private class Sim(
         var any = true
         while (any) {
             any = false
-            val wait = deferred()
             for (q in oneTime) {
                 if ((st.cleared[q.id] ?: 0) > 0 || q.openedAt > st.clock) continue
                 if (onlyLeaves && q.id in chain) continue
                 if (q.releases.any { rel(it) == Rel.Unmet }) continue
-                if (q.id in wait) continue
                 unknownTypes(q.releases).forEach { t ->
                     if (notes.none { it is StepNote.CheckCondition && it.type == t }) notes += StepNote.CheckCondition(t)
                 }
@@ -152,14 +150,6 @@ private class Sim(
             }
         }
         return cleared to notes
-    }
-
-    fun deferred(): Set<Int> {
-        val missions = linkedSetOf<EventMission>()
-        for (q in chainOrder) if ((st.cleared[q.id] ?: 0) == 0) missions += needs(q).missions
-        return missions
-            .filter { st.counted(it) && it.id !in st.done && !st.isOpen(it) && st.clock < it.endedAt && it.route.kind == MissionKind.QuestClear }
-            .flatMap { m -> m.route.ids - m.gates.questIds }.toSet()
     }
 
     fun training(): List<StepNote> {
@@ -241,6 +231,7 @@ private class Sim(
 
     fun advance(to: Long): Boolean {
         st.clock = to
+        st.settle(ml)
         return put(WalkthroughStep.Opens(to))
     }
 
@@ -263,6 +254,7 @@ private class Sim(
     fun storyPhase(): Boolean {
         var guard = 0
         while (guard++ < 5000) {
+            st.settle(ml)
             if (!settleStory()) return false
             val next = chainOrder.firstOrNull { (st.cleared[it.id] ?: 0) == 0 }
             if (next == null) {

@@ -361,6 +361,16 @@ class EventMissionsUiTest {
         compose.onAllNodesWithText("blocked before", substring = true).assertCountEquals(0)
     }
 
+    @Test fun aStoppedChartFallsBackToNumbersForEmptyNames() {
+        val unnamed = testMission(3).let { it.copy(name = "") }
+        val wt = walkthrough(
+            status = listOf(StepStatus.Now),
+            chart = listOf(WalkthroughStep.Stopped("blocked", story(94097607, ""), listOf(unnamed, testMission(4)))),
+        )
+        show(full(wt = wt))
+        tag("walkthrough-stopped:c0").assertTextEquals("여기서 계산을 멈췄습니다: 94097607 앞, 남은 미션 미션 3, mission4")
+    }
+
     @Test fun aStoppedChartWithoutDetailShowsThePlainLine() {
         val wt = walkthrough(status = listOf(StepStatus.Now), chart = listOf(WalkthroughStep.Stopped("step limit")))
         show(full(wt = wt))
@@ -408,7 +418,7 @@ class EventMissionsUiTest {
     @Test fun noticesAreShown() {
         show(full())
         tag("event-mission-notice-no-state:1").assertExists()
-        tag("event-mission-notice-jp:1").assertExists()
+        tag("event-mission-notice-jp:1").assertDoesNotExist()
         tag("event-missions-notice-cache").assertExists()
         tag("event-mission-random:1").assertExists()
         tag("event-mission-as-of:1").assertTextContains("일 전 기준", substring = true)

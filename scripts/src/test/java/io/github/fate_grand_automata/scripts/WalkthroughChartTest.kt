@@ -196,15 +196,35 @@ class WalkthroughChartTest {
         }
     }
 
-    @Test fun `bonus scenarios appear only as after-story extra quests`() {
+    @Test fun `bonus scenarios are cleared exactly once`() {
         val input = WalkFixtures.input80534
         val bonus = (94143802..94143807).toSet()
         for (mode in modes) {
             val steps = chart(input, mode)
-            assertTrue(steps.filterIsInstance<WalkthroughStep.StoryClear>().none { s -> s.quests.any { it.id in bonus } })
-            val after = steps.filterIsInstance<WalkthroughStep.AfterStory>().single()
-            assertEquals(bonus, after.extraQuests.map { it.id }.toSet())
+            val inStory = steps.filterIsInstance<WalkthroughStep.StoryClear>().flatMap { s -> s.quests.map { it.id } }.filter { it in bonus }
+            val after = steps.filterIsInstance<WalkthroughStep.AfterStory>().single().extraQuests.map { it.id }
+            assertEquals(bonus, (inStory + after).toSet())
+            assertEquals(bonus.size, inStory.size + after.size)
+            assertTrue(94143802 in after && 94143804 in after)
         }
+    }
+
+    @Test fun `80476 shadow servant mission needs one greed run`() {
+        val input = WalkFixtures.input80476
+        for (mode in modes) {
+            val first = chart(input, mode).filterIsInstance<WalkthroughStep.FreeRuns>().first()
+            assertEquals(listOf(80476012), first.targets.map { it.id })
+            val runs = first.items.map { it.quest.id to it.count }
+            if (mode == WalkthroughMode.Stepwise) assertEquals(listOf(94097701 to 1), runs)
+            else assertEquals(listOf(94097704 to 3), runs)
+        }
+    }
+
+    @Test fun `section one shadow servants count in the story`() {
+        val input = WalkFixtures.input80476
+        val mission = input.missions.missions.first { it.detailId == 80476001 }
+        val section = input.story.first { it.quest.id == 94097602 }
+        assertEquals(14, mission.route.contribution(section.enemies!!))
     }
 
     @Test fun `ex lists the top free quest and the high difficulty quest with its mission`() {

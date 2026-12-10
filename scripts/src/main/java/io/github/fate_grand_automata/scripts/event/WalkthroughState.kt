@@ -6,11 +6,11 @@ import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 class WalkthroughState(
     var clock: Long,
     val cleared: MutableMap<Int, Int> = mutableMapOf(),
-    val progress: MutableMap<Int, Int> = mutableMapOf(),
+    val counters: MutableMap<Int, Int> = mutableMapOf(),
     val done: MutableSet<Int> = mutableSetOf(),
     var tracked: Set<Int>? = null
 ) {
-    fun copy() = WalkthroughState(clock, cleared.toMutableMap(), progress.toMutableMap(), done.toMutableSet(), tracked)
+    fun copy() = WalkthroughState(clock, cleared.toMutableMap(), counters.toMutableMap(), done.toMutableSet(), tracked)
 
     fun counted(m: EventMission) = m.manualReason == null && m.route.kind != MissionKind.Unsupported && !m.meta
 
@@ -20,7 +20,9 @@ class WalkthroughState(
         (m.gates.openAt ?: Long.MIN_VALUE) <= clock && clock < m.endedAt &&
             m.gates.missionIds.all { it in done } && m.gates.questIds.all { questCleared(it) }
 
-    fun remaining(m: EventMission) = maxOf(0, m.route.target - (progress[m.id] ?: 0))
+    fun counterKey(m: EventMission) = m.detailId ?: -m.id
+
+    fun remaining(m: EventMission) = maxOf(0, m.route.target - (counters[counterKey(m)] ?: 0))
 
     fun settle(missions: List<EventMission>) {
         do {
@@ -40,16 +42,13 @@ class WalkthroughState(
 
     fun apply(quest: RouteQuest, runs: Int, missions: List<EventMission>) {
         if (runs <= 0) return
-        var left = runs
-        settle(missions)
-        while (left > 0) {
-            val active = missions.filter { counted(it) && it.id !in done && isOpen(it) }
-                .mapNotNull { m -> m.route.contribution(quest).takeIf { it > 0 }?.let { m to it } }
-            if (active.isEmpty()) break
-            val step = minOf(left, active.minOf { (m, c) -> maxOf(1, (remaining(m) + c - 1) / c) })
-            for ((m, c) in active) progress[m.id] = (progress[m.id] ?: 0) + step * c
-            left -= step
-            settle(missions)
+        val seen = mutableSetOf<Int>()
+        for (m in missions) {
+            if (!counted(m)) continue
+            val key = counterKey(m)
+            if (!seen.add(key)) continue
+            val c = m.route.contribution(quest)
+            if (c > 0) counters[key] = (counters[key] ?: 0) + runs * c
         }
         cleared[quest.id] = (cleared[quest.id] ?: 0) + runs
         settle(missions)
@@ -62,9 +61,10 @@ class WalkthroughState(
             val state = WalkthroughState(clock)
             if (progress == null) return state
             progress.questClears.forEach { (id, n) -> if (n > 0) state.cleared[id] = n }
+            progress.conditionProgress.forEach { (id, n) -> if (n > 0) state.counters[id] = n }
             for (m in missions.missions) {
                 val rem = EventMissionRoute.remaining(m, progress)
-                if (state.counted(m)) state.progress[m.id] = maxOf(0, m.route.target - rem)
+                if (state.counted(m) && m.detailId == null) state.counters[state.counterKey(m)] = maxOf(0, m.route.target - rem)
                 if (progress.missionStates[m.id] in doneStates || rem == 0) state.done += m.id
             }
             state.settle(missions.missions)

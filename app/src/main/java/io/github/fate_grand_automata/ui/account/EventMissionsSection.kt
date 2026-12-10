@@ -227,7 +227,6 @@ private fun EventBlock(
                 Text(asOfText(it, now), Modifier.testTag("event-mission-as-of:${event.eventId}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (event.plan?.noAccountState == true) Notice(stringResource(R.string.event_missions_notice_no_state), "event-mission-notice-no-state:${event.eventId}")
-            if (event.plan?.usedJp == true) Notice(stringResource(R.string.event_missions_notice_jp), "event-mission-notice-jp:${event.eventId}")
         }
         event.issue?.let { Notice(issueText(it), "event-mission-issue:${event.eventId}") }
         val plan = event.plan ?: return@Column
@@ -471,8 +470,11 @@ private fun StepBody(key: String, step: WalkthroughStep, unverified: Set<Int>, n
         }
         is WalkthroughStep.Stopped -> {
             val before = step.beforeQuest
+            val labels = step.missions.map { m ->
+                m.name.takeIf { it.isNotBlank() } ?: stringResource(R.string.walkthrough_mission_number, m.id)
+            }
             val text = if (before != null && step.missions.isNotEmpty()) {
-                stringResource(R.string.walkthrough_stopped_before, before.name, step.missions.joinToString(", ") { it.name })
+                stringResource(R.string.walkthrough_stopped_before, before.name.ifBlank { before.id.toString() }, labels.joinToString(", "))
             } else stringResource(R.string.walkthrough_stopped)
             Text(
                 text, Modifier.testTag("walkthrough-stopped:$key"),
