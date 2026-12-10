@@ -331,9 +331,74 @@ private class Sim(
 }
 
 object Walkthrough {
+    private val doneStates = setOf(4, 5)
+
     fun chart(input: WalkthroughInput, mode: WalkthroughMode, from: WalkthroughState): List<WalkthroughStep> {
         val sim = Sim(input, mode, from.copy()) { true }
         sim.run()
         return sim.steps
+    }
+
+    fun current(input: WalkthroughInput, mode: WalkthroughMode, progress: EventProgress?, now: Long): WalkthroughCurrent {
+        val chain = StoryChain.mainChain(input.war.oneTime, input.missions)
+        var blocked = false
+        val sim = Sim(input, mode, WalkthroughState.from(progress, input.missions, now)) { step ->
+            when {
+                step is WalkthroughStep.StoryClear && blocked && step.quests.any { it.id in chain } -> false
+                else -> {
+                    if (step is WalkthroughStep.FreeRuns || step is WalkthroughStep.Opens) blocked = true
+                    true
+                }
+            }
+        }
+        sim.run()
+        val last = sim.steps.lastOrNull()
+        if (last is WalkthroughStep.Ex) {
+            val until = sim.steps.dropLast(1)
+            val after = until.filterIsInstance<WalkthroughStep.AfterStory>().lastOrNull()
+            return WalkthroughCurrent(until, after?.items.orEmpty(), last)
+        }
+        sim.st.clock = now
+        val targets = sim.ml.filter { sim.st.counted(it) && it.id !in sim.st.done && sim.st.isOpen(it) && sim.st.remaining(it) > 0 }
+        val remaining = WalkthroughRuns.runs(mode, targets, sim.st, sim.openFree(), missions = sim.ml).items
+        return WalkthroughCurrent(sim.steps, remaining, null)
+    }
+
+    private fun missionDone(m: EventMission, progress: EventProgress) =
+        progress.missionStates[m.id] in doneStates || EventMissionRoute.remaining(m, progress) == 0
+
+    fun mark(
+        chart: List<WalkthroughStep>,
+        progress: EventProgress?,
+        missions: EventMissions? = null
+    ): List<StepStatus> {
+        if (progress == null) return chart.mapIndexed { i, _ -> if (i == 0) StepStatus.Now else StepStatus.Ahead }
+        fun cleared(id: Int) = (progress.questClears[id] ?: 0) >= 1
+        val raw = BooleanArray(chart.size)
+        for (i in chart.indices.reversed()) {
+            raw[i] = when (val s = chart[i]) {
+                is WalkthroughStep.StoryClear -> s.quests.all { cleared(it.id) }
+                is WalkthroughStep.FirstClears -> s.quests.all { cleared(it.id) }
+                is WalkthroughStep.FreeRuns -> {
+                    val next = (i + 1 until chart.size).firstOrNull { chart[it] is WalkthroughStep.StoryClear }
+                    (next != null && raw[next]) || s.targets.all { missionDone(it, progress) }
+                }
+                is WalkthroughStep.Opens -> i + 1 < chart.size && raw[i + 1]
+                is WalkthroughStep.AfterStory -> missions != null && missions.missions.filter { m ->
+                    m.manualReason == null && m.route.kind != MissionKind.Unsupported && !m.meta
+                }.all { missionDone(it, progress) }
+                is WalkthroughStep.Ex -> i > 0 && chart[i - 1] is WalkthroughStep.AfterStory && raw[i - 1] &&
+                    s.highDifficulty.all { cleared(it.id) }
+                is WalkthroughStep.Stopped -> false
+            }
+        }
+        val firstOpen = raw.indexOfFirst { !it }
+        return chart.indices.map { i ->
+            when {
+                firstOpen == -1 || i < firstOpen -> StepStatus.Passed
+                i == firstOpen -> StepStatus.Now
+                else -> StepStatus.Ahead
+            }
+        }
     }
 }
