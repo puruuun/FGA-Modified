@@ -166,7 +166,7 @@ class Battle @Inject constructor(
                         commandStart.target.position, checked.count, commandStart.requiredCards, checked.colours
                     )
                 })
-                val attackCards = if (commandStart.shouldStunNow) stunFirstSkippedTurn() else cards
+                val attackCards = if (commandStart.shouldStunNow) stunOnSkippedTurn() else cards
                 card.clickCommandCards(attackCards, NPUsage.none, allowNpSpam = false)
                 commandStart.recordWaitingTurn()
                 0.5.seconds.wait()
@@ -190,7 +190,7 @@ class Battle @Inject constructor(
         }
     }
 
-    private fun stunFirstSkippedTurn(): List<ParsedCard> {
+    private fun stunOnSkippedTurn(): List<ParsedCard> {
         if (!hand.back()) {
             throw AutoBattle.BattleExitException(AutoBattle.ExitReason.CommandStartReturnFailed)
         }
