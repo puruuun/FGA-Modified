@@ -286,6 +286,22 @@ fun CommandStartGroup(config: BattleConfigCore) {
                     valueRange = 0..99,
                     valueRepresentation = { if (it == 0) unlimited else "$it $turns" }
                 )
+
+                var stunEnabled by config.commandStartStunEnabled.remember()
+                Preference(
+                    title = stringResource(R.string.command_start_stun_title),
+                    summary = stringResource(R.string.command_start_stun_summary),
+                    onClick = { stunEnabled = !stunEnabled }
+                ) {
+                    Switch(checked = stunEnabled, onCheckedChange = { stunEnabled = it }, colors = FGASwitchColors())
+                }
+                if (stunEnabled) {
+                    config.commandStartStunTarget.DropdownPreference(
+                        title = stringResource(R.string.command_start_stun_target),
+                        entries = mapOf(0 to stringResource(R.string.command_start_stun_target_none)) +
+                            (1..3).associateWith { stringResource(R.string.command_start_stun_enemy_slot, it) }
+                    )
+                }
             }
         }
     }

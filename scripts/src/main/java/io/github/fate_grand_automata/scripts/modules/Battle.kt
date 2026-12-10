@@ -174,8 +174,8 @@ class Battle @Inject constructor(
                         commandStart.target.position, checked.count, commandStart.requiredCards, checked.colours
                     )
                 })
-                // NPUsage.none alone is insufficient: Card normally appends NP Spam.
-                card.clickCommandCards(cards, NPUsage.none, allowNpSpam = false)
+                val attackCards = if (commandStart.shouldStunNow) stunFirstSkippedTurn() else cards
+                card.clickCommandCards(attackCards, NPUsage.none, allowNpSpam = false)
                 commandStart.recordWaitingTurn()
                 0.5.seconds.wait()
                 return false
@@ -196,6 +196,15 @@ class Battle @Inject constructor(
                 AutoBattle.ExitReason.CommandStartDuplicateTargets
             )
         }
+    }
+
+    private fun stunFirstSkippedTurn(): List<ParsedCard> {
+        if (!hand.back()) {
+            throw AutoBattle.BattleExitException(AutoBattle.ExitReason.CommandStartReturnFailed)
+        }
+        commandStart.stunTarget?.let { caster.selectEnemyTarget(it) }
+        caster.castMasterSkill(Skill.Master.B)
+        return clickAttack()
     }
 
     private fun checkStartHand(initialCards: List<ParsedCard>): Pair<List<ParsedCard>, CommandStartGate.Result> {

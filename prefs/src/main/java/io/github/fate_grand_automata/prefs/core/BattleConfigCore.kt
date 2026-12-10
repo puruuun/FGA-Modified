@@ -85,6 +85,8 @@ class BattleConfigCore private constructor(
     val commandStartQuick get() = commandStartColours.quick
     val commandStartCombineMode get() = commandStartColours.combineMode
     val commandStartMaxTurns = maker.int("command_start_max_turns", 0)
+    val commandStartStunEnabled = maker.bool("command_start_stun", false)
+    val commandStartStunTarget = maker.int("command_start_stun_target", 0)
     val secondaryStartEnabled = maker.bool("secondary_start_enabled")
     val secondaryStartServant = maker.int("secondary_start_servant", 2)
     val secondaryStartCardCount = maker.int("secondary_start_card_count", 2)

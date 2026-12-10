@@ -10,6 +10,7 @@ import io.github.fate_grand_automata.scripts.models.CardColourCounts
 import io.github.fate_grand_automata.scripts.ScriptNotify
 import io.github.fate_grand_automata.scripts.enums.ShuffleCardsEnum
 import io.github.fate_grand_automata.scripts.models.CommandCard
+import io.github.fate_grand_automata.scripts.models.EnemyTarget
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.NPUsage
 import io.github.fate_grand_automata.scripts.models.ParsedCard
@@ -167,7 +168,9 @@ class BattleCommandStartTest {
         secondColours: CardColourCounts = CardColourCounts(),
         secondCombine: CommandStartCombineMode = CommandStartCombineMode.And,
         third: Boolean = false,
-        thirdRequired: Int = 2
+        thirdRequired: Int = 2,
+        stun: Boolean = false,
+        stunTarget: Int = 0
     ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val config = mockk<IBattleConfig>(relaxed = true)
@@ -200,6 +203,8 @@ class BattleCommandStartTest {
             every { config.secondaryStartQuick } returns secondColours.quick
             every { config.secondaryStartCombineMode } returns secondCombine
             every { config.commandStartMaxTurns } returns 0
+            every { config.commandStartStunEnabled } returns stun
+            every { config.commandStartStunTarget } returns stunTarget
             every { config.secondaryStartEnabled } returns dual
             every { config.secondaryStartServant } returns 2
             every { config.secondaryStartCardCount } returns secondRequired
@@ -233,6 +238,127 @@ class BattleCommandStartTest {
             gate = CommandStartGate(config)
             battle = Battle(api, tracker, state, config, autoSkill, caster, card, spam, shuffle, stage, target, gate, execution, mockk(relaxed = true))
         }
+    }
+
+    private fun servants(cards: List<ParsedCard>) = cards.map { it.servant }
+
+    @Test
+    fun `stun on the first skipped turn backs out targets casts Gandr and attacks with the new hand`() {
+        val f = Fixture(stun = true, stunTarget = 2)
+        val first = hand(1)
+        val second = hand(0)
+        every { f.card.readCommandCards() } returnsMany listOf(first, second)
+        f.battle.performBattle()
+        verifyOrder {
+            f.card.readCommandCards()
+            with(f.api) { f.back.click(any()) }
+            f.caster.selectEnemyTarget(EnemyTarget.B)
+            f.caster.castMasterSkill(Skill.Master.B, null)
+            with(f.api) { f.attack.click(any()) }
+            f.card.readCommandCards()
+            f.card.clickCommandCards(match { servants(it) == servants(second) }, NPUsage.none, false)
+        }
+        verify(exactly = 1) { f.card.clickCommandCards(any(), any(), any()) }
+        assertThat(f.gate.waitingTurns).isEqualTo(1)
+        verify(exactly = 0) { f.autoSkill.execute(any(), any()) }
+        verify(exactly = 0) { f.spam.spamSkills() }
+    }
+
+    @Test
+    fun `second and later skipped turns use no master skill and no back`() {
+        val f = Fixture(stun = true, stunTarget = 1)
+        every { f.card.readCommandCards() } returns hand(1)
+        repeat(3) { f.battle.performBattle() }
+        verify(exactly = 1) { f.caster.castMasterSkill(Skill.Master.B, null) }
+        verify(exactly = 1) { f.caster.selectEnemyTarget(any()) }
+        verify(exactly = 1) { with(f.api) { f.back.click(any()) } }
+        verify(exactly = 3) { f.card.clickCommandCards(any(), NPUsage.none, false) }
+        assertThat(f.gate.waitingTurns).isEqualTo(3)
+    }
+
+    @Test
+    fun `stun target zero casts Gandr without selecting an enemy`() {
+        val f = Fixture(stun = true, stunTarget = 0)
+        every { f.card.readCommandCards() } returns hand(1)
+        f.battle.performBattle()
+        verify(exactly = 0) { f.caster.selectEnemyTarget(any()) }
+        verify(exactly = 1) { f.caster.castMasterSkill(Skill.Master.B, null) }
+    }
+
+    @Test
+    fun `stun off leaves a skipped turn exactly as before`() {
+        val f = Fixture(stun = false, stunTarget = 2)
+        every { f.card.readCommandCards() } returns hand(1)
+        f.battle.performBattle()
+        verify(exactly = 0) { f.caster.castMasterSkill(any(), any()) }
+        verify(exactly = 0) { f.caster.selectEnemyTarget(any()) }
+        verify(exactly = 0) { with(f.api) { f.back.click(any()) } }
+        verify(exactly = 1) { f.card.clickCommandCards(any(), NPUsage.none, false) }
+    }
+
+    @Test
+    fun `a ready first turn never stuns`() {
+        val f = Fixture(stun = true, stunTarget = 2)
+        every { f.card.readCommandCards() } returns hand(2)
+        f.battle.performBattle()
+        verify(exactly = 0) { f.caster.castMasterSkill(any(), any()) }
+        verify(exactly = 0) { f.caster.selectEnemyTarget(any()) }
+        verify(exactly = 1) { f.autoSkill.execute(0, 0) }
+    }
+
+    @Test
+    fun `stun after the first turn shuffle follows the shuffle only while the hand is still insufficient`() {
+        val poor = Fixture(stun = true, stunTarget = 3, shuffleMode = ShuffleCardsEnum.FirstTurnStartCondition)
+        every { poor.card.readCommandCards() } returnsMany listOf(hand(1), hand(1), hand(0))
+        poor.battle.performBattle()
+        verifyOrder {
+            poor.caster.castMasterSkill(Skill.Master.C, null)
+            poor.caster.selectEnemyTarget(EnemyTarget.C)
+            poor.caster.castMasterSkill(Skill.Master.B, null)
+        }
+        verify(exactly = 1) { poor.card.clickCommandCards(any(), NPUsage.none, false) }
+
+        val ready = Fixture(stun = true, stunTarget = 3, shuffleMode = ShuffleCardsEnum.FirstTurnStartCondition)
+        every { ready.card.readCommandCards() } returnsMany listOf(hand(1), hand(2), hand(2))
+        ready.battle.performBattle()
+        verify(exactly = 1) { ready.caster.castMasterSkill(Skill.Master.C, null) }
+        verify(exactly = 0) { ready.caster.castMasterSkill(Skill.Master.B, any()) }
+        verify(exactly = 0) { ready.caster.selectEnemyTarget(any()) }
+    }
+
+    @Test
+    fun `back failure on the stun path stops without a master skill or cards`() {
+        val f = Fixture(stun = true, stunTarget = 2)
+        every { f.card.readCommandCards() } returns hand(1)
+        every { with(f.api) { f.screen.exists(any(), any(), any()) } } returnsMany listOf(false)
+        val error = assertFailsWith<AutoBattle.BattleExitException> { f.battle.performBattle() }
+        assertThat(error.reason).isEqualTo(AutoBattle.ExitReason.CommandStartReturnFailed)
+        verify(exactly = 0) { f.caster.castMasterSkill(any(), any()) }
+        verify(exactly = 0) { f.caster.selectEnemyTarget(any()) }
+        verify(exactly = 0) { f.card.clickCommandCards(any(), any(), any()) }
+    }
+
+    @Test
+    fun `basic mode with the stored stun switch on never casts Gandr`() {
+        val f = Fixture(mode = CommandStartMode.Basic, stun = true, stunTarget = 2)
+        every { f.card.readCommandCards() } returns hand(1)
+        f.battle.performBattle()
+        verify(exactly = 0) { f.caster.castMasterSkill(any(), any()) }
+        verify(exactly = 0) { f.caster.selectEnemyTarget(any()) }
+    }
+
+    @Test
+    fun `the next run and an abandoned run stun again on their first skipped turn`() {
+        val f = Fixture(stun = true, stunTarget = 1)
+        every { f.card.readCommandCards() } returns hand(1)
+        f.battle.performBattle()
+        verify(exactly = 1) { f.caster.castMasterSkill(Skill.Master.B, null) }
+        f.battle.resetState()
+        f.battle.performBattle()
+        verify(exactly = 2) { f.caster.castMasterSkill(Skill.Master.B, null) }
+        f.battle.abandonRun()
+        f.battle.performBattle()
+        verify(exactly = 3) { f.caster.castMasterSkill(Skill.Master.B, null) }
     }
 
     @Test

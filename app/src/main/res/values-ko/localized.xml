@@ -697,6 +697,11 @@
     <string name="p_command_start_max_turns">최대 대기 턴</string>
     <string name="command_start_unlimited">무제한</string>
     <string name="command_start_turns">턴</string>
+    <string name="command_start_stun_title">첫 턴 스킵 시 스턴 사용</string>
+    <string name="command_start_stun_summary">마술예장 2번 스킬(간드)을 사용합니다</string>
+    <string name="command_start_stun_target">스턴 대상</string>
+    <string name="command_start_stun_target_none">없음</string>
+    <string name="command_start_stun_enemy_slot">적 %1$d</string>
     <string name="command_start_description">대상의 사용 가능한 일반 카드가 설정한 개수 이상 나올 때까지 일반 공격으로 턴을 넘깁니다. 조건 충족 시점부터 기존 커맨드를 처음부터 실행하고, 이후에는 시작 조건을 검사하지 않습니다. 대기 중 웨이브가 바뀌어도 계속 기다립니다. 이 설정에서는 서번트 얼굴 카드 검사를 사용하며, 대기 중에는 스킬·보구·자동 셔플을 보류합니다.</string>
     <string name="command_start_waiting">카드 대기 중: 서번트 %1$d번, 현재 %2$d장 / 필요 %3$d장 이상</string>
     <string name="command_started">실제 %1$d웨이브 %2$d턴부터 커맨드 시작</string>

@@ -45,6 +45,18 @@ You must equip a Mystic Code whose third Master Skill shuffles cards. If card re
 
 Because this option is fixed to the first turn, the wave number selector is hidden. The existing **None**, **No effective cards**, and **No cards matching NP** options remain unchanged, and those two automatic options run on the specified command wave after a command has started. Selecting this new option in Basic mode does not trigger start-condition shuffling.
 
+## Stun on the first skipped turn
+
+Turning on **Stun on the first skipped turn** makes FGA stun an enemy with Mystic Code **skill 2 (Gandr)** on the battle's **first skipped turn**. The switch is shown and used only in **Command card count mode**, and is off by default.
+
+1. When a turn is skipped for the first time, FGA returns from the card screen to the skill screen, uses Mystic Code skill 2, reopens the cards, and attacks with face cards from the new hand. Using the skill does not count as a separate waiting turn.
+2. Under **Stun target**, choosing Enemy 1-3 selects that enemy before the skill is used. **None** keeps the current target.
+3. It is used once per run. Later skipped turns do not use it; the next run, or a run restarted after a turn-limit retreat, uses it again on its first skipped turn. If the hand meets a condition on the first turn, the command starts and no stun is used.
+4. Combined with **Start condition not met on first turn** shuffling, the order is shuffle, recheck, then stun. If the shuffled hand meets a condition, no stun is used.
+5. If FGA cannot return to the skill screen, the script stops without using the skill or attacking.
+
+FGA does not check the Mystic Code and **casts whatever skill 2 is**. Equip a Mystic Code whose skill 2 is Gandr (for example the Chaldea Combat Uniform). The skill's cooldown then applies, so a later `k` in your own command may still be on cooldown. In Basic mode it is never used even if the stored switch is on, and turning the switch or the mode off keeps the stored values.
+
 ## Selection rules
 
 Both the total card count and per-color counts count **only usable face cards belonging to that condition's target Servant**. Other Servants' cards, unusable cards such as stunned cards, and Noble Phantasm cards are excluded. Checks use the existing card-recognition results without adding new screen checks or taps.

@@ -19,6 +19,8 @@ interface IBattleConfig : IExecutionProfile {
     val commandStartCombineMode: CommandStartCombineMode
     /** Maximum number of skipped turns; zero means unlimited. */
     val commandStartMaxTurns: Int
+    val commandStartStunEnabled: Boolean
+    val commandStartStunTarget: Int
     val secondaryStartEnabled: Boolean
     val secondaryStartServant: Int
     val secondaryStartCardCount: Int

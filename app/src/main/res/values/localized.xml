@@ -702,6 +702,11 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="p_command_start_max_turns">Maximum skipped turns</string>
     <string name="command_start_unlimited">Unlimited</string>
     <string name="command_start_turns">turns</string>
+    <string name="command_start_stun_title">Stun on the first skipped turn</string>
+    <string name="command_start_stun_summary">Uses Mystic Code skill 2 (Gandr)</string>
+    <string name="command_start_stun_target">Stun target</string>
+    <string name="command_start_stun_target_none">None</string>
+    <string name="command_start_stun_enemy_slot">Enemy %1$d</string>
     <string name="command_start_description">Wait with face cards only until the target has at least this many usable face cards. Then start the existing command once, shifting its waves and turns to the start position. Waiting continues across waves. Servant face-card checks are enabled for this config; skills, NPs and automatic shuffle are held while waiting.</string>
     <string name="command_start_waiting">Waiting for cards: Servant %1$d, %2$d / at least %3$d</string>
     <string name="command_started">Command started at actual wave %1$d, turn %2$d</string>

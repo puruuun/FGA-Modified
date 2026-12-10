@@ -26,7 +26,7 @@ Turns on auto-select using the game's recommended-selection filters on JP and KR
 
 Enable **Command card count mode** and choose a target Servant from frontline slots 1–3 along with the required face-card count (1–5). Once the hand contains **at least** the configured number of usable cards, the reserved command starts from the beginning. Unusable cards (such as stunned cards) are excluded.
 
-If the condition is not met, skills and NPs are held and the turn advances with normal attacks before rechecking next turn. You can also set a maximum number of skipped turns (0 means unlimited). Turning the toggle off restores the original behavior while keeping your settings. [Details](Card-Count-Start-EN.md)
+If the condition is not met, skills and NPs are held and the turn advances with normal attacks before rechecking next turn. You can also set a maximum number of skipped turns (0 means unlimited). Turning the toggle off restores the original behavior while keeping your settings. An option can also stun an enemy with Mystic Code skill 2 (Gandr) on the first skipped turn. [Details](Card-Count-Start-EN.md)
 
 <a id="turn-limit-retreat"></a>
 

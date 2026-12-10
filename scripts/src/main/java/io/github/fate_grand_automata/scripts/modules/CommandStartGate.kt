@@ -5,6 +5,7 @@ import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
 import io.github.fate_grand_automata.scripts.models.CardColourCounts
 import io.github.fate_grand_automata.scripts.models.CommandCard
+import io.github.fate_grand_automata.scripts.models.EnemyTarget
 import io.github.fate_grand_automata.scripts.models.ParsedCard
 import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.CommandPosition
@@ -52,6 +53,9 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
     )
     val hasDuplicateTargets get() = conditions.map { it.slot }.let { it.size != it.toSet().size }
     private val maxWaitingTurns = config.commandStartMaxTurns.coerceAtLeast(0)
+    val stunEnabled = mode == CommandStartMode.CardCount && config.commandStartStunEnabled
+    val stunTarget: EnemyTarget.Normal? =
+        if (stunEnabled) EnemyTarget.list.getOrNull(config.commandStartStunTarget - 1) else null
 
     private var start: CommandPosition? = null
     private var startTotalTurns = 0
@@ -61,6 +65,7 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
         private set
 
     val isWaiting get() = mode == CommandStartMode.CardCount && start == null
+    val shouldStunNow get() = stunEnabled && isWaiting && waitingTurns == 0
 
     sealed class Result {
         data class Ready(val count: Int, val profileIndex: Int = 0, val colours: CardColourCounts = CardColourCounts()) : Result()
