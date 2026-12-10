@@ -37,7 +37,7 @@ data class WalkthroughCurrent(
     val untilNextStory: List<WalkthroughStep>,
     val remaining: List<RouteItem>,
     val ex: WalkthroughStep.Ex?,
-    val locked: List<RouteQuest> = emptyList()
+    val unverified: List<RouteQuest> = emptyList()
 )
 
 enum class StepStatus { Passed, Now, Ahead }
@@ -63,7 +63,6 @@ private class Sim(
     val input: WalkthroughInput,
     val mode: WalkthroughMode,
     var st: WalkthroughState,
-    val lockUnknownFree: Boolean = false,
     val emit: (WalkthroughStep) -> Boolean
 ) {
 
@@ -121,19 +120,10 @@ private class Sim(
 
     fun isFreeOpen(q: RouteQuest): Boolean {
         val e = freeEvent[q.id] ?: return true
-        if (e.openedAt > st.clock || st.clock >= e.closedAt || e.releases.any { rel(it) == Rel.Unmet }) return false
-        return !isUnknownLocked(q)
+        return e.openedAt <= st.clock && st.clock < e.closedAt && e.releases.none { rel(it) == Rel.Unmet }
     }
 
-    fun isUnknownLocked(q: RouteQuest): Boolean {
-        val e = freeEvent[q.id] ?: return false
-        return lockUnknownFree && (st.cleared[q.id] ?: 0) < 1 && e.releases.any { rel(it) == Rel.Unknown }
-    }
-
-    fun lockedFree() = input.free.filter { q ->
-        val e = freeEvent[q.id]
-        e != null && e.openedAt <= st.clock && st.clock < e.closedAt && e.releases.none { rel(it) == Rel.Unmet } && isUnknownLocked(q)
-    }
+    fun hasUnknownRelease(q: RouteQuest) = freeEvent[q.id]?.releases.orEmpty().any { rel(it) == Rel.Unknown }
 
     fun openFree() = input.free.filter { isFreeOpen(it) }
 
@@ -361,7 +351,7 @@ object Walkthrough {
     private val doneStates = setOf(4, 5)
 
     fun chart(input: WalkthroughInput, mode: WalkthroughMode, from: WalkthroughState): List<WalkthroughStep> {
-        val sim = Sim(input, mode, from.copy(), false) { true }
+        val sim = Sim(input, mode, from.copy()) { true }
         sim.run()
         return sim.steps
     }
@@ -369,7 +359,7 @@ object Walkthrough {
     fun current(input: WalkthroughInput, mode: WalkthroughMode, progress: EventProgress?, now: Long): WalkthroughCurrent {
         val chain = StoryChain.mainChain(input.war.oneTime, input.missions)
         var blocked = false
-        val sim = Sim(input, mode, WalkthroughState.from(progress, input.missions, now), progress != null) { step ->
+        val sim = Sim(input, mode, WalkthroughState.from(progress, input.missions, now)) { step ->
             when {
                 step is WalkthroughStep.StoryClear && blocked && step.quests.any { it.id in chain } -> false
                 else -> {
@@ -383,12 +373,27 @@ object Walkthrough {
         if (last is WalkthroughStep.Ex) {
             val until = sim.steps.dropLast(1)
             val after = until.filterIsInstance<WalkthroughStep.AfterStory>().lastOrNull()
-            return WalkthroughCurrent(until, after?.items.orEmpty(), last, sim.lockedFree())
+            return WalkthroughCurrent(until, after?.items.orEmpty(), last, unverified(sim, progress, until, after?.items.orEmpty()))
         }
         sim.st.clock = now
         val targets = sim.ml.filter { sim.st.counted(it) && it.id !in sim.st.done && sim.st.isOpen(it) && sim.st.remaining(it) > 0 }
         val remaining = WalkthroughRuns.runs(mode, targets, sim.st, sim.openFree(), missions = sim.ml).items
-        return WalkthroughCurrent(sim.steps, remaining, null, sim.lockedFree())
+        return WalkthroughCurrent(sim.steps, remaining, null, unverified(sim, progress, sim.steps, remaining))
+    }
+
+    private fun unverified(sim: Sim, progress: EventProgress?, steps: List<WalkthroughStep>, items: List<RouteItem>): List<RouteQuest> {
+        if (progress == null) return emptyList()
+        val used = linkedSetOf<Int>()
+        steps.forEach { s ->
+            when (s) {
+                is WalkthroughStep.FirstClears -> s.quests.forEach { used += it.id }
+                is WalkthroughStep.FreeRuns -> s.items.forEach { used += it.quest.id }
+                is WalkthroughStep.AfterStory -> s.items.forEach { used += it.quest.id }
+                else -> Unit
+            }
+        }
+        items.forEach { used += it.quest.id }
+        return sim.input.free.filter { it.id in used && sim.hasUnknownRelease(it) && (progress.questClears[it.id] ?: 0) < 1 }
     }
 
     private fun missionDone(m: EventMission, progress: EventProgress) =
