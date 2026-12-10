@@ -39,12 +39,16 @@ class ScriptedBattleTest {
         assertEquals(11 + q.enemies.count { e -> e.traits.any { it in route.ids } }, route.contribution(q))
     }
 
-    @Test fun `a capped wave never counts more matches than it has`() {
-        val wave = CappedWave(List(5) { RouteEnemy(it, 1, setOf(it % 2)) }, 4)
-        val q = base(1, 1).copy(cappedWaves = listOf(wave))
-        assertEquals(3, EventFixtures.mission(1, 1, MissionKind.EnemyTraitAny, setOf(0)).route.contribution(q))
-        assertEquals(2, EventFixtures.mission(1, 1, MissionKind.EnemyTraitAny, setOf(1)).route.contribution(q))
-        assertEquals(0, EventFixtures.mission(1, 1, MissionKind.EnemyTraitAny, setOf(1)).route.contribution(q.copy(cappedWaves = listOf(wave.copy(kills = 0)))))
+    @Test fun `rest-count battle counts only the guaranteed trait kills`() {
+        val enemies = List(30) { RouteEnemy(it, 1, setOf(if (it < 10) 7 else 8)) }
+        val q = base(1, 1).copy(cappedWaves = listOf(CappedWave(enemies, 11)))
+        assertEquals(0, EventFixtures.mission(1, 1, MissionKind.EnemyTraitAny, setOf(7)).route.contribution(q))
+        assertEquals(1, EventFixtures.mission(1, 1, MissionKind.EnemyTraitAny, setOf(8)).route.contribution(q))
+        val many = List(30) { RouteEnemy(it, 1, setOf(if (it < 25) 7 else 8)) }
+        val positive = base(1, 1).copy(cappedWaves = listOf(CappedWave(many, 11)))
+        assertEquals(6, EventFixtures.mission(1, 1, MissionKind.EnemyTraitAny, setOf(7)).route.contribution(positive))
+        assertEquals(0, EventFixtures.mission(1, 1, MissionKind.EnemyTraitAny, setOf(7)).route.contribution(positive.copy(cappedWaves = listOf(CappedWave(many, 0)))))
+        assertEquals(25, EventFixtures.mission(1, 1, MissionKind.EnemyTraitAny, setOf(7)).route.contribution(positive.copy(cappedWaves = listOf(CappedWave(many, 30)))))
     }
 
     @Test fun `unknown battle end counts no kills and notes it`() {

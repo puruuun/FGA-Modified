@@ -59,7 +59,7 @@ data class RouteMission(
                         else -> false
                     }
                 }
-                q.enemies.count(matches) + q.cappedWaves.sumOf { w -> minOf(w.kills, w.enemies.count(matches)) }
+                q.enemies.count(matches) + q.cappedWaves.sumOf { w -> maxOf(0, w.enemies.count(matches) - (w.enemies.size - w.kills)) }
             }
         }
     }
