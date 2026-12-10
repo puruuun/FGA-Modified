@@ -254,7 +254,6 @@ private class Sim(
     fun storyPhase(): Boolean {
         var guard = 0
         while (guard++ < 5000) {
-            st.settle(ml)
             if (!settleStory()) return false
             val next = chainOrder.firstOrNull { (st.cleared[it.id] ?: 0) == 0 }
             if (next == null) {

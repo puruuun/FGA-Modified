@@ -1736,7 +1736,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="event_missions_done">%1$d / %2$d missions done</string>
     <string name="event_missions_as_of_just_now">Based on data from just now</string>
     <string name="event_missions_notice_no_state">No account data, so progress is not counted. Collect logs and recalculate.</string>
-    <string name="event_missions_notice_jp">Mission conditions come from the JP event data.</string>
     <string name="event_missions_notice_cache">A script is running, so only saved data is used.</string>
     <string name="event_missions_notice_incomplete">Some event data could not be loaded.</string>
     <string name="event_missions_issue_list">The event list could not be loaded.</string>

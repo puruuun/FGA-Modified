@@ -1707,7 +1707,6 @@
     <string name="event_missions_done">미션 %1$d / %2$d 완료</string>
     <string name="event_missions_as_of_just_now">방금 기준</string>
     <string name="event_missions_notice_no_state">계정 데이터가 없어 진행도를 반영하지 않았습니다. 로그를 수집한 뒤 다시 계산하세요.</string>
-    <string name="event_missions_notice_jp">미션 조건은 JP 이벤트 데이터를 사용했습니다.</string>
     <string name="event_missions_notice_cache">스크립트 실행 중이라 저장된 데이터만 사용했습니다.</string>
     <string name="event_missions_notice_incomplete">일부 이벤트 데이터를 가져오지 못했습니다.</string>
     <string name="event_missions_issue_list">이벤트 목록을 가져오지 못했습니다.</string>

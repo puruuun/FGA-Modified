@@ -163,6 +163,37 @@ class WalkthroughChartTest {
         }
     }
 
+    @Test fun `a date-only gating mission already met when it opens is done at once`() {
+        val a = mission(100, 1, MissionKind.EnemyTraitAny, setOf(1), MissionGates(openAt = 500))
+        val free = freeQuest(10, 1)
+        val war = EventWar(
+            listOf(EventQuest(free.first, 0, Long.MAX_VALUE, emptyList())),
+            listOf(oneTime(2, 90, QuestRelease("eventMissionAchieve", 100, 0)), oneTime(1, 100)),
+            emptyList(), emptyList()
+        )
+        val input = WalkthroughInput(
+            EventMissions(1, "e", listOf(a), 0, false), war, listOf(free.first), war.oneTime.map { StoryQuest(it, null) }, 0, 10_000
+        )
+        for (mode in modes) {
+            val steps = chart(input, mode)
+            assertTrue(steps.none { it is WalkthroughStep.Stopped || it is WalkthroughStep.FreeRuns }, "$mode ${steps.map { it::class.simpleName }}")
+            assertTrue(steps.any { it is WalkthroughStep.Opens && it.at == 500L })
+            assertTrue(steps.filterIsInstance<WalkthroughStep.StoryClear>().any { s -> s.quests.any { it.id == 2 } })
+            assertTrue(steps.last() is WalkthroughStep.Ex)
+        }
+    }
+
+    @Test fun `a date-only gating mission already met when it opens does not stop the main chain`() {
+        val base = synthetic(listOf(freeQuest(10, 1)))
+        val a = mission(100, 1, MissionKind.EnemyTraitAny, setOf(1), MissionGates(openAt = 500))
+        val input = base.copy(missions = EventMissions(1, "e", listOf(a), 0, false))
+        for (mode in modes) {
+            val steps = chart(input, mode)
+            assertTrue(steps.none { it is WalkthroughStep.Stopped || it is WalkthroughStep.FreeRuns }, "$mode ${steps.map { it::class.simpleName }}")
+            assertEquals(setOf(1, 2, 3), steps.filterIsInstance<WalkthroughStep.StoryClear>().flatMap { s -> s.quests.map { it.id } }.toSet())
+        }
+    }
+
     @Test fun `an impossible gate stops with a reason`() {
         val input = synthetic(listOf(freeQuest(10, 9)))
         for (mode in modes) {

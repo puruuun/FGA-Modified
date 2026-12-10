@@ -1519,7 +1519,6 @@
     <string name="event_missions_done">ミッション %1$d / %2$d 達成</string>
     <string name="event_missions_as_of_just_now">たった今の時点</string>
     <string name="event_missions_notice_no_state">アカウントデータがないため進行度は反映されていません。ログ収集後に再計算してください。</string>
-    <string name="event_missions_notice_jp">ミッション条件にはJPのイベントデータを使用しています。</string>
     <string name="event_missions_notice_cache">スクリプト実行中のため、保存済みデータのみを使用しています。</string>
     <string name="event_missions_notice_incomplete">一部のイベントデータを取得できませんでした。</string>
     <string name="event_missions_issue_list">イベント一覧を取得できませんでした。</string>

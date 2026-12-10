@@ -42,10 +42,12 @@ class WalkthroughState(
 
     fun apply(quest: RouteQuest, runs: Int, missions: List<EventMission>) {
         if (runs <= 0) return
+        val counting = missions.filter { counted(it) }
+        val party = counting.filter { it.partyNote != null }.groupBy { counterKey(it) }
         val seen = mutableSetOf<Int>()
-        for (m in missions) {
-            if (!counted(m)) continue
+        for (m in counting) {
             val key = counterKey(m)
+            if (key in party && party.getValue(key).none { isOpen(it) }) continue
             if (!seen.add(key)) continue
             val c = m.route.contribution(quest)
             if (c > 0) counters[key] = (counters[key] ?: 0) + runs * c

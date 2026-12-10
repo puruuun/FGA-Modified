@@ -199,6 +199,18 @@ class EventMissionLoaderTest {
     }
 
     @Test
+    fun `a missing JP war makes the whole KR event use KR data`() {
+        val s = source69()
+        s.bodies.remove("nice/JP/war/9169")
+        val e = env(now69, s)
+        val event = load(e, now69).events.single()
+        assertFalse(event.plan!!.usedJp)
+        assertEquals(0, event.krOnly)
+        assertEquals(1, e.source.count("nice/JP/event/80476"))
+        assertNotNull(event.walkthrough!!.chart)
+    }
+
+    @Test
     fun krWithoutJpDataUsesTheKrData() {
         val s = source69()
         s.bodies.remove("nice/JP/event/80476")

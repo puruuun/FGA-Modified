@@ -46,6 +46,33 @@ class WalkthroughStateTest {
         assertEquals(3, s.counters[500])
     }
 
+    @Test fun `party condition clears count only after the mission opens`() {
+        val m = EventFixtures.mission(1, 2, MissionKind.QuestClear, gates = MissionGates(questIds = setOf(77)), detailId = 500)
+            .copy(partyNote = PartyNote(PartyNoteKind.Servant, setOf(1)))
+        val s = WalkthroughState(0)
+        s.apply(quest(10, 1), 3, listOf(m))
+        assertEquals(2, s.remaining(m))
+        s.apply(quest(77), 1, listOf(m))
+        assertEquals(2, s.remaining(m))
+        s.apply(quest(10, 1), 2, listOf(m))
+        assertTrue(1 in s.done)
+    }
+
+    @Test fun `80476 party condition missions are not done before they open`() {
+        val input = WalkFixtures.input80476
+        val s = WalkFixtures.fresh(input)
+        val ml = input.missions.missions
+        input.story.filter { it.quest.id in 94097601..94097604 }.forEach { st ->
+            s.apply(st.enemies ?: RouteQuest(st.quest.id, 0, 0, "", "", "", 0, "event", "close", enemyDataAvailable = false), 1, ml)
+        }
+        input.free.forEach { s.apply(it, 3, ml) }
+        for (id in 80476092..80476094) {
+            val m = ml.first { it.id == id }
+            assertFalse(id in s.done)
+            assertEquals(m.route.target, s.remaining(m))
+        }
+    }
+
     @Test fun `a mission closed at the clock is not done`() {
         val m = kill(1, 3, 1, endedAt = 100)
         val s = WalkthroughState(100)

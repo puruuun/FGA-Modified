@@ -180,6 +180,7 @@ internal class EventMissionLoader(
             var missions: EventMissions = EventMissionParser.parse(krText)
             var shift = 0L
             var krOnly = 0
+            val jpWars = linkedMapOf<Int, String>()
             if (server == "KR") {
                 val jp = get("nice/JP/event/${entry.id}", EventMissionStore.EVENT_LIMIT, { parsesEvent(it) }) { _, m -> refreshOnRecalculate(m) }
                 val jpText = jp.text
@@ -187,14 +188,20 @@ internal class EventMissionLoader(
                     val merged = runCatching { EventDataMerge.event(krText, jpText) }.getOrNull()
                     val parsed = merged?.let { runCatching { EventMissionParser.parse(it.json) }.getOrNull() }
                     if (merged != null && parsed != null && parsed.missions.isNotEmpty()) {
-                        missions = parsed.copy(usedJp = true)
-                        shift = EventDataMerge.shift(krText, jpText)
-                        krOnly = merged.krOnly
+                        for (warId in entry.warIds) {
+                            val war = get("nice/JP/war/$warId", EventMissionStore.EVENT_LIMIT, ::parsesWar) { _, m -> refreshOnRecalculate(m) }
+                            war.text?.let { jpWars[warId] = it }
+                        }
+                        if (jpWars.size == entry.warIds.size) {
+                            missions = parsed.copy(usedJp = true)
+                            shift = EventDataMerge.shift(krText, jpText)
+                            krOnly = merged.krOnly
+                        } else jpWars.clear()
                     }
                 }
             }
             if (missions.missions.isEmpty()) continue
-            val result = eventResult(server, entry, missions, raw, mode, recalculate, requestedAt, now, shift, krOnly, ::get)
+            val result = eventResult(server, entry, missions, raw, mode, recalculate, requestedAt, now, shift, krOnly, jpWars, ::get)
             events += result
         }
         return EventMissionOverview(
@@ -217,6 +224,7 @@ internal class EventMissionLoader(
         now: Long,
         shift: Long,
         krOnlyMissions: Int,
+        jpWars: Map<Int, String>,
         get: suspend (String, Long, (String) -> Boolean, (String, Long) -> Boolean) -> EventMissionObtained,
     ): EventMissionEvent {
         val nowMs = store.nowMs()
@@ -230,13 +238,10 @@ internal class EventMissionLoader(
         for (warId in entry.warIds) {
             val war = get("nice/$server/war/$warId", EventMissionStore.EVENT_LIMIT, ::parsesWar) { _, m -> refresh(m) }
             var text = war.text ?: return fail(EventMissionIssue.DataMissing)
-            if (server == "KR" && missions.usedJp) {
-                val jp = get("nice/JP/war/$warId", EventMissionStore.EVENT_LIMIT, ::parsesWar) { _, m -> refresh(m) }
-                val merged = jp.text?.let { runCatching { EventDataMerge.war(text, it, shift) }.getOrNull() }
-                if (merged != null) {
-                    text = merged.json
-                    krOnly += merged.krOnly
-                }
+            jpWars[warId]?.let { jp ->
+                val merged = runCatching { EventDataMerge.war(text, jp, shift) }.getOrNull() ?: return fail(EventMissionIssue.DataMissing)
+                text = merged.json
+                krOnly += merged.krOnly
             }
             val parsed = runCatching { EventQuestParser.parse(text, now) }.getOrNull() ?: return fail(EventMissionIssue.DataMissing)
             wars += runCatching { EventQuestParser.parseWar(text) }.getOrNull() ?: return fail(EventMissionIssue.DataMissing)
