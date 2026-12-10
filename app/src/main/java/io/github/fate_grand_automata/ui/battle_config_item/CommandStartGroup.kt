@@ -245,7 +245,6 @@ fun CommandStartGroup(config: BattleConfigCore) {
                     )
                     val first by config.commandStartServant.remember()
 
-                    // The third target is offered only while the second one is on.
                     var thirdEnabled by config.tertiaryStartEnabled.remember()
                     var thirdTarget by config.tertiaryStartServant.remember()
                     DropdownPreference(

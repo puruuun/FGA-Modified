@@ -36,8 +36,7 @@ class BattleConfigCore private constructor(
     val context: Context get() = requireNotNull(_context)
     val sharedPrefs: SharedPreferences get() = requireNotNull(_sharedPrefs)
 
-    // A copy inside the app (export, then import) of a config the #695 migration has not reached yet would otherwise
-    // carry the retired switch along; `.fga` files lose it in BattleConfigFile.decode.
+    // #695
     fun import(map: Map<String, *>) =
         sharedPrefs.edit {
             import(map - PrefsCore.LEGACY_SUPPORT_LIST_FILTER_KEY)
@@ -47,7 +46,6 @@ class BattleConfigCore private constructor(
 
     val name = maker.string("autoskill_name", "--")
 
-    /** Folder the config is filed under in the config list and launcher. "" means no folder. */
     val folder = maker.string("battle_config_folder", "")
     val execution = ExecutionProfileCore(maker)
     val secondaryExecution = ExecutionProfileCore(maker, "secondary_")
@@ -170,17 +168,12 @@ class BattleConfigCore private constructor(
 
     val turnLimitRetreatStopAfterStreak = maker.bool("turn_limit_retreat_stop_after_streak")
 
-    /** Retreats in a row that stop the script when [turnLimitRetreatStopAfterStreak] is on (1-99). */
     val turnLimitRetreatStreakCount = maker.int(STREAK_COUNT_KEY, DEFAULT_STREAK_COUNT)
 
     companion object {
         const val STREAK_COUNT_KEY = "turn_limit_retreat_streak_count"
         const val DEFAULT_STREAK_COUNT = 3
 
-        /**
-         * Declared preference types keyed by SharedPreferences key, derived from [BattleConfigCore]'s
-         * own [PrefMaker] definitions so validation stays in sync with the schema.
-         */
         val prefTypes: Map<String, PrefType> by lazy {
             BattleConfigCore(
                 id = "",

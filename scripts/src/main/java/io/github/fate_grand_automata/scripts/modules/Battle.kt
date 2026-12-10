@@ -66,10 +66,6 @@ class Battle @Inject constructor(
         }
     }
 
-    /**
-     * Resets the per-run state after a turn-limit retreat without counting a run:
-     * no `nextRun()`, so runs, the run limit and the turn and time statistics stay untouched.
-     */
     fun abandonRun() {
         state.abandonRun()
         commandStart.nextRun()
@@ -86,7 +82,6 @@ class Battle @Inject constructor(
 
         onTurnStarted()
 
-        // Retreat without acting; AutoBattle runs the sequence once this returns.
         if (turnLimitRetreat.shouldRetreat(state.runTotalTurns - commandStart.waitingTurns)) return
 
         if (battleConfig.addRaidTurnDelay){
@@ -111,7 +106,6 @@ class Battle @Inject constructor(
         0.5.seconds.wait()
     }
 
-    /** Returns false only after consuming a waiting turn with face cards alone. */
     private fun tryStartCommand(): Boolean {
         if (commandStart.hasDuplicateTargets) {
             throw AutoBattle.BattleExitException(AutoBattle.ExitReason.CommandStartDuplicateTargets)
@@ -124,8 +118,6 @@ class Battle @Inject constructor(
         }
 
         var (cards, result) = checkStartHand(clickAttack())
-        // Only a reliably recognized, insufficient first-turn hand can trigger this mode.
-        // Recheck all configured targets before spending a turn or selecting an execution profile.
         if (result is CommandStartGate.Result.Wait &&
             execution.shuffleCards == ShuffleCardsEnum.FirstTurnStartCondition &&
             state.stage == 0 && state.turn == 0 && !state.shuffled
@@ -210,7 +202,6 @@ class Battle @Inject constructor(
     private fun checkStartHand(initialCards: List<ParsedCard>): Pair<List<ParsedCard>, CommandStartGate.Result> {
         var cards = initialCards
         var result = commandStart.check(cards, servantTracker.deployed.values)
-        // A failed match retries the same hand, both before and after shuffling.
         repeat(2) {
             if (result == CommandStartGate.Result.RecognitionFailed) {
                 prefs.waitBeforeCards.wait()
