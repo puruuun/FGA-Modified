@@ -17,9 +17,22 @@
   - 매회 앞에서 캡처 폴더의 파일 쓰기가 끝날 때까지 기다립니다.
 - `parse`는 같은 본문을 해석기만으로 다시 잰 값입니다. `rest`는 `total` 중앙값에서 `parse` 중앙값을 뺀 값입니다.
 - 단계 열(`merge`, `roster`, `gains`, `capturedBattle`, `delta`)은 그 단계 함수만 따로 잰 값입니다.
-- 해석기 모드
+- 모드(한 번의 실행에서 같은 본문, 같은 순서로 차례로, 모드마다 새 폴더와 `CaptureTracker.init`)
   - `kotlin`: 지금 Kotlin 해석기와 지금 Kotlin 반영입니다. **기준값은 이 열입니다**(완료 기준 5의 "지금 Kotlin").
-  - `rust`: C1 해석기(Rust)와 지금 Kotlin 반영입니다. 참고용입니다.
+  - `rust`: C1 해석기(Rust)와 지금 Kotlin 반영입니다. 지금 앱의 길(안정판 1.8.x)입니다.
+  - `engine`(C2-5c): `CaptureCore.Engine(CaptureTracker.captureEngine)`, C2 이후 운영 길입니다. 응답은 `onGameResponse`로 보내 엔진 `parse`를 거칩니다. 엔진이 없거나 멈췄으면(`engine.unavailable`) 이유를 `skipped.engine`에 적고 건너뜁니다.
+- 한 호출 안의 단계(`engine` 모드, 응답마다 `engineStages`): `parse`, `diagnose`, `writeDiagnostic`, `roster`, `load`, `writeRoster`, `merge`, `run`, `outside`, `effect`, `saveState`, `retain`(그 밖은 `other`), `all`은 합.
+
+| 열 | 뜻 |
+|---|---|
+| `callsMedian` | 그 이름의 엔진 호출 수(응답 하나 안) |
+| `jniMedianMs` | JNI 호출 시간(Rust 일 + 경계) |
+| `decodeMedianMs` | Kotlin이 답을 푸는 시간 |
+| `diskWaitMedianMs` | `disk.run`으로 디스크 스레드에 넘기고 기다린 시간(안쪽 JNI 제외) |
+
+  - 중앙값은 라운드(5개)마다 합을 구한 뒤 잡습니다. 이음매는 `CaptureEngine.timer`(운영에서는 `null`)이고, 응답 하나를 재는 동안만 프로브가 설정합니다. 시간을 재는 비용(호출마다 `System.nanoTime()`과 동기화된 집계)이 `total`에 조금 들어갑니다.
+  - `rust`와 `kotlin` 모드의 `stages`(`merge`, `roster` 등)는 Kotlin 단계 함수를 따로 잰 값이라 엔진 모드에는 없습니다. 엔진 모드의 `parseMedianMs`는 `engineStages.parse`의 jni+decode, `restMedianMs`는 `total - parse`입니다.
+- 메모리(`modes[].memory.atStart`, `afterRun`): 모드마다 시작 때와 주회·스크립트까지 끝난 뒤(저장 프로브 앞)에, `gc()` 요청 후 300 ms 쉬고 세 번 읽습니다. `javaHeapBytes`(`totalMemory - freeMemory`), `pssKb`(`Debug.getPss()`), `nativeHeapBytes`(`Debug.getNativeHeapAllocatedSize()`, Rust 힙을 포함). 중앙값과 세 번의 폭(`...Spread`)을 함께 적습니다. 자바 힙은 `gc()`가 요청일 뿐이라 흔들리고(폭을 보세요), 앞 모드의 찌꺼기가 뒤 모드에 남을 수 있어 `atStart`와의 차이로 읽습니다. 별도 의존성은 없습니다.
 
 ## 기준값 (C2-0, 2026-12-09)
 

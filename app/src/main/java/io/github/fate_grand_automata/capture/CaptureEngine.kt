@@ -93,6 +93,11 @@ internal sealed interface EngineState {
     class Read(val state: AccountState, val generation: Long?) : EngineState
 }
 
+internal interface EngineTimer {
+    fun call(name: String, jniNanos: Long, decodeNanos: Long)
+    fun diskWait(name: String, waitNanos: Long)
+}
+
 internal class CaptureEngine(
     private val nativeReader: Boolean,
     private val native: CaptureEngineNative,
@@ -105,6 +110,7 @@ internal class CaptureEngine(
         if (nativeReader) null else CaptureEngineUnavailable.NotPackaged,
     )
     val unavailable: StateFlow<CaptureEngineUnavailable?> = _unavailable.asStateFlow()
+    @Volatile internal var timer: EngineTimer? = null
 
     fun available(): Boolean {
         if (!checked) synchronized(loadLock) {
@@ -177,18 +183,43 @@ internal class CaptureEngine(
         return root
     }
 
-    private inline fun call(block: () -> ByteArray?): JsonObject = decode(raw(block))
+    private inline fun call(name: String = OTHER, block: () -> ByteArray?): JsonObject {
+        val timer = timer ?: return decode(raw(block))
+        val start = System.nanoTime()
+        val reply = raw(block)
+        val mid = System.nanoTime()
+        val root = decode(reply)
+        timer.call(name, mid - start, System.nanoTime() - mid)
+        return root
+    }
 
-    private inline fun onDisk(crossinline block: () -> ByteArray?): JsonObject = decode(disk.run { raw(block) })
+    private inline fun onDisk(name: String = OTHER, crossinline block: () -> ByteArray?): JsonObject {
+        val timer = timer ?: return decode(disk.run { raw(block) })
+        val start = System.nanoTime()
+        var jni = 0L
+        val reply = disk.run {
+            val inside = System.nanoTime()
+            try {
+                raw(block)
+            } finally {
+                jni = System.nanoTime() - inside
+            }
+        }
+        val mid = System.nanoTime()
+        val root = decode(reply)
+        timer.call(name, jni, System.nanoTime() - mid)
+        timer.diskWait(name, mid - start - jni)
+        return root
+    }
 
-    private inline fun computed(bound: Int, block: () -> ByteArray?): JsonObject {
-        var reply = call(block)
+    private inline fun computed(bound: Int, name: String = OTHER, block: () -> ByteArray?): JsonObject {
+        var reply = call(name, block)
         var loads = 0
         while (reply.containsKey("needsDisk")) {
             if (loads == bound) throw RustCaptureFailure("the capture engine asked for more files than one call may read")
-            onDisk { native.load() }
+            onDisk("load") { native.load() }
             loads++
-            reply = call(block)
+            reply = call(name, block)
         }
         return reply
     }
@@ -199,6 +230,8 @@ internal class CaptureEngine(
 
     fun parse(path: String, payload: ByteArray, contentEncoding: String?): EngineParsed? {
         if (!available()) return null
+        val timer = timer
+        val start = if (timer != null) System.nanoTime() else 0L
         val reply = synchronized(callLock) {
             if (_unavailable.value != null) return null
             try {
@@ -219,9 +252,10 @@ internal class CaptureEngine(
         }
         val handle = handleOf(reply) ?: throw RustCaptureFailure("the capture engine's parse reply has no handle")
         try {
+            val mid = if (timer != null) System.nanoTime() else 0L
             val root = decode(reply)
             val conflict = bool(root, "conflict")
-            return EngineParsed(
+            val parsed = EngineParsed(
                 handle,
                 if (conflict) AccountRouting.CONFLICT else text(root, "userId"),
                 text(root, "friendOwner"),
@@ -233,6 +267,8 @@ internal class CaptureEngine(
                     else -> throw RustCaptureFailure("the capture engine's view is not an object")
                 },
             )
+            timer?.call("parse", mid - start, System.nanoTime() - mid)
+            return parsed
         } catch (error: Throwable) {
             releaseQuietly(handle)
             throw error
@@ -252,30 +288,30 @@ internal class CaptureEngine(
     }
 
     fun diagnose(handle: Long, server: String, now: Long): String =
-        text(call { native.diagnose(handle, server, now) }, "diagnostic") ?: bad("diagnostic")
+        text(call("diagnose") { native.diagnose(handle, server, now) }, "diagnostic") ?: bad("diagnostic")
 
-    fun writeDiagnostic(handle: Long): String = text(onDisk { native.writeDiagnostic(handle) }, "diagnostic") ?: bad("diagnostic")
+    fun writeDiagnostic(handle: Long): String = text(onDisk("writeDiagnostic") { native.writeDiagnostic(handle) }, "diagnostic") ?: bad("diagnostic")
 
     fun roster(handle: Long, id: String, hasRoster: Boolean, allowNew: Boolean, now: Long): JsonObject =
-        computed(1) { native.roster(handle, id, hasRoster, allowNew, now) }
+        computed(1, "roster") { native.roster(handle, id, hasRoster, allowNew, now) }
 
     fun writeRoster(handle: Long) {
-        onDisk { native.writeRoster(handle) }
+        onDisk("writeRoster") { native.writeRoster(handle) }
     }
 
     fun merge(handle: Long, id: String, loadPrevious: Boolean, inIndex: Boolean, current: Boolean, now: Long): JsonObject =
-        computed(1) { native.merge(handle, id, loadPrevious, inIndex, current, now) }
+        computed(1, "merge") { native.merge(handle, id, loadPrevious, inIndex, current, now) }
 
     fun run(handle: Long, server: String?, now: Long): EngineRan {
-        val reply = call { native.run(handle, server, now) }
+        val reply = call("run") { native.run(handle, server, now) }
         return EngineRan(text(reply, "failure"), bool(reply, "delivered"), battle(reply["battle"]))
     }
 
     fun outside(handle: Long, server: String?, servers: Map<String, String>, now: Long, periodId: String): EngineOutcome =
-        outcome(call { native.outside(handle, server, pairs(servers), now, periodId) })
+        outcome(call("outside") { native.outside(handle, server, pairs(servers), now, periodId) })
 
     fun effect(index: Int) {
-        call { native.effect(index) }
+        call("effect") { native.effect(index) }
     }
 
     fun stoppedAt(index: Int): Pair<Boolean, Boolean> {
@@ -355,14 +391,14 @@ internal class CaptureEngine(
         return bool(reply, "loaded") to bool(reply, "unreadable")
     }
 
-    fun saveState(id: String): Boolean = when (text(onDisk { native.saveState(id) }, "saved")) {
+    fun saveState(id: String): Boolean = when (text(onDisk("saveState") { native.saveState(id) }, "saved")) {
         "written" -> true
         "notHeld" -> false
         else -> bad("saved")
     }
 
     fun retain(keep: Collection<String>) {
-        call { native.retain(keep.toTypedArray()) }
+        call("retain") { native.retain(keep.toTypedArray()) }
     }
 
     fun dropAccount(id: String) {
@@ -461,6 +497,7 @@ internal class CaptureEngine(
 
     companion object {
         const val SCHEMA = 1
+        const val OTHER = "other"
         const val CODE_OUT_OF_MEMORY = 11
         const val CODE_PANIC = 100
         const val CODE_BAD_ARGUMENT = 101

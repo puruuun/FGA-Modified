@@ -2547,3 +2547,45 @@ fn the_adapter_reply_fixture_is_what_the_engine_writes() {
     }
     assert_eq!(std::fs::read(&file).unwrap(), bytes);
 }
+
+#[test]
+fn a_session_put_back_after_the_engine_stopped_is_dropped() {
+    let (engine, root) = open_engine("stop-session", Limits::default());
+    engine.stop_in("putBack", Box::new(Engine::release_held));
+    assert_eq!(
+        json(engine.outside_script_end()).at("schema"),
+        1,
+        "the call itself finishes"
+    );
+    assert!(lock(&engine.slot).is_none());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_parse_handle_inserted_after_the_engine_stopped_is_dropped() {
+    let (engine, root) = open_engine("stop-parse", Limits::default());
+    engine.stop_in("parse", Box::new(Engine::release_held));
+    assert_eq!(
+        engine.parse("item/use", &item_use("70001", 1), None),
+        Err(EngineError::Unavailable)
+    );
+    {
+        let table = lock(&engine.table);
+        assert!(table.handles.is_empty());
+        assert_eq!(table.waiting, 0);
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_resident_state_committed_after_the_engine_stopped_is_dropped() {
+    let (engine, root) = open_engine("stop-commit", Limits::default());
+    let handle = parse(&engine, "login/top", &login("70001", ""));
+    engine.stop_in("commit", Box::new(Engine::release_held));
+    assert_eq!(
+        engine.merge(handle, "70001", false, true, true, 1_800_000_010),
+        Err(EngineError::Unavailable)
+    );
+    assert!(lock(&engine.table).states.is_empty());
+    let _ = std::fs::remove_dir_all(root);
+}

@@ -2,10 +2,13 @@ package io.github.fate_grand_automata.qa.suites
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
 import io.github.fate_grand_automata.capture.CaptureAccounts
 import io.github.fate_grand_automata.capture.CaptureCore
+import io.github.fate_grand_automata.capture.CaptureEngine
+import io.github.fate_grand_automata.capture.EngineTimer
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.capture.OutsideLogRepository
 import io.github.fate_grand_automata.scripts.capture.AccountDelta
@@ -29,24 +32,43 @@ internal fun runCaptureStateProbe(test: String, runner: io.github.fate_grand_aut
         return JSONObject().put("test", test).put("skipped", reason)
     }
     val base = runner.targetContext
-    val root = File(base.cacheDir, "capture-state-probe-${System.nanoTime()}")
-    check(root.mkdirs()) { "cannot create $root" }
-    val context = object : ContextWrapper(base) {
-        override fun getFilesDir(): File = root
-        override fun getApplicationContext(): Context = this
-    }
-    val saveRoot = File(base.cacheDir, "${root.name}-save")
+    val stem = "capture-state-probe-${System.nanoTime()}"
+    val roots = ArrayList<File>()
     val previousParser = CaptureTracker.parser
     val previousCore = CaptureTracker.core
-    CaptureTracker.core = CaptureCore.Kotlin
+    val engine = CaptureTracker.captureEngine
     val modes = JSONArray()
+    val skipped = JSONObject()
     var initialisedHere = false
+    fun teardown() {
+        runCatching { CaptureTracker.setRunning(false) }
+        runCatching { CaptureTracker.discardRun() }
+        runCatching { CaptureTracker.delete() }
+        runCatching { OutsideLogRepository.clear() }
+    }
     try {
-        CaptureTracker.init(context)
-        initialisedHere = true
-        fun measure(name: String, parser: ICaptureParser) {
+        fun measure(name: String, core: CaptureCore, parser: ICaptureParser?) {
+            val root = File(base.cacheDir, "$stem-$name")
+            check(root.mkdirs()) { "cannot create $root" }
+            roots += root
+            val context = object : ContextWrapper(base) {
+                override fun getFilesDir(): File = root
+                override fun getApplicationContext(): Context = this
+            }
+            if (initialisedHere) {
+                teardown()
+                runCatching { engine.clearAccounts() }
+            }
+            CaptureTracker.core = core
+            if (parser != null) CaptureTracker.parser = parser
+            CaptureTracker.restartForTest()
+            OutsideLogRepository.resetForTest()
+            CaptureTracker.init(context)
+            initialisedHere = true
+            val saveRoot = File(base.cacheDir, "$stem-$name-save")
+            roots += saveRoot
             val mode = try {
-                stateMode(name, parser, root, File(saveRoot, name))
+                stateMode(name, parser, root, saveRoot)
             } catch (error: Throwable) {
                 Log.e(CAPTURE_TAG, "$test: mode $name failed: ${error.javaClass.simpleName}: ${error.message}", error)
                 throw error
@@ -54,22 +76,31 @@ internal fun runCaptureStateProbe(test: String, runner: io.github.fate_grand_aut
             logChunks("$test: mode $name", mode.toString())
             modes.put(mode)
         }
-        measure("kotlin", KotlinCaptureParser())
-        if (CaptureTracker.rustParser.available()) measure("rust", CaptureTracker.rustParser)
+        measure("kotlin", CaptureCore.Kotlin, KotlinCaptureParser())
+        if (CaptureTracker.rustParser.available()) measure("rust", CaptureCore.Kotlin, CaptureTracker.rustParser)
         else Log.w(CAPTURE_TAG, "$test: the engine is unavailable, only the Kotlin parser was measured")
+        engine.available()
+        val unavailable = engine.unavailable.value
+        if (unavailable == null) {
+            measure("engine", CaptureCore.Engine(engine), null)
+        } else {
+            skipped.put("engine", unavailable.toString())
+            Log.w(CAPTURE_TAG, "$test: the capture engine mode is skipped, $unavailable")
+        }
     } finally {
+        engine.timer = null
         if (initialisedHere) {
-            runCatching { CaptureTracker.setRunning(false) }
-            runCatching { CaptureTracker.discardRun() }
-            runCatching { CaptureTracker.delete() }
-            runCatching { OutsideLogRepository.clear() }
+            teardown()
+            runCatching { engine.clearAccounts() }
         }
         CaptureTracker.parser = previousParser
         CaptureTracker.core = previousCore
-        root.deleteRecursively()
-        saveRoot.deleteRecursively()
+        roots.forEach { it.deleteRecursively() }
     }
-    val actual = JSONObject().put("modes", modes).put("rounds", ROUNDS).put("engineMeasured", modes.length() > 1)
+    val actual = JSONObject().put("modes", modes).put("rounds", ROUNDS)
+        .put("engineMeasured", (0 until modes.length()).any { modes.getJSONObject(it).getString("parser") == "rust" })
+        .put("engineCoreMeasured", (0 until modes.length()).any { modes.getJSONObject(it).getString("parser") == "engine" })
+        .put("skipped", skipped)
     logChunks(test, actual.toString())
     return actual.put("test", test)
 }
@@ -151,6 +182,98 @@ private fun outsideItems(): String {
         (1..20).joinToString(",") { """{"userId":"7001","itemId":${100 + it},"num":${outsideCounter * 7 + it}}""" } + """]},"serverTime":1800000070}}"""
 }
 
+private val ENGINE_STAGES = listOf(
+    "parse", "diagnose", "writeDiagnostic", "roster", "load", "writeRoster", "merge", "run", "outside", "effect", "saveState", "retain", CaptureEngine.OTHER,
+)
+
+private class ProbeTimer : EngineTimer {
+    class Stage(var calls: Int = 0, var jni: Long = 0, var decode: Long = 0, var wait: Long = 0)
+
+    private var stages = LinkedHashMap<String, Stage>()
+
+    @Synchronized override fun call(name: String, jniNanos: Long, decodeNanos: Long) {
+        val stage = stages.getOrPut(name) { Stage() }
+        stage.calls += 1
+        stage.jni += jniNanos
+        stage.decode += decodeNanos
+    }
+
+    @Synchronized override fun diskWait(name: String, waitNanos: Long) {
+        stages.getOrPut(name) { Stage() }.wait += waitNanos
+    }
+
+    @Synchronized fun take(): Map<String, Stage> = stages.also { stages = LinkedHashMap() }
+}
+
+private class EngineSample(val totals: List<Double>, val rounds: List<Map<String, ProbeTimer.Stage>>) {
+    private fun per(name: String, pick: (ProbeTimer.Stage) -> Double) = median(rounds.map { round -> round[name]?.let(pick) ?: 0.0 })
+
+    fun medianMs(name: String) = per(name) { (it.jni + it.decode) / 1_000_000.0 }
+
+    fun stages(): JSONObject {
+        val out = JSONObject()
+        for (name in ENGINE_STAGES) {
+            if (rounds.none { name in it }) continue
+            out.put(name, JSONObject().put("callsMedian", per(name) { it.calls.toDouble() })
+                .put("jniMedianMs", per(name) { it.jni / 1_000_000.0 })
+                .put("decodeMedianMs", per(name) { it.decode / 1_000_000.0 })
+                .put("diskWaitMedianMs", per(name) { it.wait / 1_000_000.0 }))
+        }
+        fun sum(pick: (ProbeTimer.Stage) -> Double) = median(rounds.map { round -> round.values.sumOf(pick) })
+        out.put("all", JSONObject().put("callsMedian", sum { it.calls.toDouble() })
+            .put("jniMedianMs", sum { it.jni / 1_000_000.0 })
+            .put("decodeMedianMs", sum { it.decode / 1_000_000.0 })
+            .put("diskWaitMedianMs", sum { it.wait / 1_000_000.0 }))
+        return out
+    }
+}
+
+private fun engineMeasured(timer: ProbeTimer, prepare: () -> Unit, block: () -> Unit): EngineSample {
+    val engine = CaptureTracker.captureEngine
+    val totals = ArrayList<Double>()
+    val rounds = ArrayList<Map<String, ProbeTimer.Stage>>()
+    for (round in 0..ROUNDS) {
+        prepare()
+        timer.take()
+        engine.timer = timer
+        val started = nowNanos()
+        try {
+            block()
+        } finally {
+            engine.timer = null
+        }
+        val millis = (nowNanos() - started) / 1_000_000.0
+        val stages = timer.take()
+        if (round > 0) {
+            totals += millis
+            rounds += stages
+        }
+    }
+    return EngineSample(totals, rounds)
+}
+
+private fun memory(): JSONObject {
+    val runtime = Runtime.getRuntime()
+    val samples = JSONArray()
+    val heap = ArrayList<Double>()
+    val pss = ArrayList<Double>()
+    val native = ArrayList<Double>()
+    repeat(3) {
+        runtime.gc()
+        Thread.sleep(300)
+        val used = (runtime.totalMemory() - runtime.freeMemory()).toDouble()
+        val kb = Debug.getPss().toDouble()
+        val allocated = Debug.getNativeHeapAllocatedSize().toDouble()
+        heap += used
+        pss += kb
+        native += allocated
+        samples.put(JSONObject().put("javaHeapBytes", used).put("pssKb", kb).put("nativeHeapBytes", allocated))
+    }
+    return JSONObject().put("samples", samples).put("javaHeapBytesMedian", median(heap)).put("pssKbMedian", median(pss))
+        .put("nativeHeapBytesMedian", median(native))
+        .put("javaHeapBytesSpread", heap.max() - heap.min()).put("pssKbSpread", pss.max() - pss.min())
+}
+
 private fun resetForMode(root: File, saveFolder: File) {
     runCatching { CaptureTracker.setRunning(false) }
     settle(root)
@@ -165,14 +288,16 @@ private fun resetForMode(root: File, saveFolder: File) {
     Runtime.getRuntime().gc()
 }
 
-private fun stateMode(name: String, parser: ICaptureParser, root: File, saveFolder: File): JSONObject {
-    CaptureTracker.parser = parser
+private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFolder: File): JSONObject {
+    val engineMode = parser == null
+    val timer = ProbeTimer()
     resetForMode(root, saveFolder)
     check(root.walkTopDown().filter { it.isFile }.all { it.name == "outside-log.json" }) {
         "the folder was not clean at the start of mode $name: ${signature(root)}"
     }
+    val memoryAtStart = memory()
     CaptureTracker.setRunning(true)
-    val mode = JSONObject().put("parser", name)
+    val mode = JSONObject().put("parser", name).put("core", if (engineMode) "Engine" else "Kotlin")
     val responses = JSONArray()
     val capture = File(root, "capture")
     val sizeReports = JSONObject()
@@ -180,6 +305,17 @@ private fun stateMode(name: String, parser: ICaptureParser, root: File, saveFold
     fun response(body: Body, quiet: Boolean = true, stages: (JSONObject, ParsedResponse) -> Unit = { _, _ -> }): JSONObject {
         val result = JSONObject().put("body", body.name).put("decodedBytes", body.json.toByteArray(Charsets.UTF_8).size)
             .put("payloadBytes", body.payload.size)
+        if (parser == null) {
+            val sample = engineMeasured(timer, { if (quiet) settle(root) }) { CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
+            stat(sample.totals, "total", result)
+            result.put("parseMedianMs", sample.medianMs("parse"))
+            result.put("restMedianMs", median(sample.totals) - sample.medianMs("parse"))
+            result.put("engineStages", sample.stages())
+            result.put("stages", JSONObject())
+            responses.put(result)
+            logChunks("mode $name response ${body.name}", result.toString())
+            return result
+        }
         val total = measured({ if (quiet) settle(root) }) { CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
         stat(total, "total", result)
         val parsed = checkNotNull(parser.parse(body.target, body.payload, body.encoding)) { "${body.name}: no parse" }
@@ -201,7 +337,7 @@ private fun stateMode(name: String, parser: ICaptureParser, root: File, saveFold
         stat(measured({}) { AccountState.applyParsed(previous, login.target, parsed, now) }, "merge", stage)
     }
     settle(root)
-    check(File(capture, "accounts/7001/account-state.json").isFile) { "the tracker did not write the synthetic account into the probe folder (it may be using another folder)" }
+    check(File(capture, if (engineMode) "accounts/7001/account.json" else "accounts/7001/account-state.json").isFile) { "the tracker did not write the synthetic account into the probe folder (it may be using another folder)" }
     sizeReports.put("afterLoginTop", sizes(root))
 
     val friend = Body("friend-top-13mb", "friend/top", friendTop(6_000), "deflate")
@@ -239,8 +375,21 @@ private fun stateMode(name: String, parser: ICaptureParser, root: File, saveFold
 
     val outsideBodies = ArrayList<Body>()
     fun nextOutside() = Body("outside-item-update", "item/use", outsideItems(), "deflate").also { outsideBodies += it }
+    val outside = JSONObject().put("body", "outside-item-update")
+    if (parser == null) {
+        val sample = engineMeasured(timer, { settle(root) }) { val body = nextOutside(); CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
+        outside.put("decodedBytes", nextOutside().json.toByteArray(Charsets.UTF_8).size)
+        stat(sample.totals, "total", outside)
+        outside.put("parseMedianMs", sample.medianMs("parse"))
+        outside.put("restMedianMs", median(sample.totals) - sample.medianMs("parse"))
+        outside.put("engineStages", sample.stages())
+        outside.put("stages", JSONObject())
+        responses.put(outside)
+        logChunks("mode $name response outside-item-update", outside.toString())
+        mode.put("responses", responses)
+    } else {
     val outsideTotal = measured({ settle(root) }) { val body = nextOutside(); CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
-    val outside = JSONObject().put("body", "outside-item-update").put("decodedBytes", nextOutside().json.toByteArray(Charsets.UTF_8).size)
+    outside.put("decodedBytes", nextOutside().json.toByteArray(Charsets.UTF_8).size)
     stat(outsideTotal, "total", outside)
     val outsideParsed = checkNotNull(parser.parse(outsideBodies.last().target, outsideBodies.last().payload, "deflate")) { "the outside response did not parse" }
     stat(measured({}) { parser.parse(outsideBodies.last().target, outsideBodies.last().payload, "deflate") }, "parse", outside)
@@ -253,6 +402,7 @@ private fun stateMode(name: String, parser: ICaptureParser, root: File, saveFold
     outside.put("stages", outsideStage)
     responses.put(outside)
     mode.put("responses", responses)
+    }
 
     val start = ArrayList<Double>()
     val startRun = ArrayList<Double>()
@@ -279,7 +429,8 @@ private fun stateMode(name: String, parser: ICaptureParser, root: File, saveFold
     stat(finish, "finishRun", script)
     mode.put("script", script)
 
-    mode.put("save", saveProbe(parser, saveFolder))
+    mode.put("memory", JSONObject().put("atStart", memoryAtStart).put("afterRun", memory()))
+    mode.put("save", if (parser == null) saveProbeEngine(saveFolder, File(root, "capture")) else saveProbe(parser, saveFolder))
     mode.put("fileSizes", sizeReports)
     settle(root)
     return mode
@@ -311,4 +462,39 @@ private fun saveProbe(parser: ICaptureParser, folder: File): JSONObject {
     out.put("stateBytes", ByteArrayOutputStream().also { state.writeTo(it) }.size())
     out.put("files", sizes(folder))
     return out
+}
+
+private fun saveProbeEngine(folder: File, capture: File): JSONObject {
+    check(folder.mkdirs()) { "cannot create the save probe folder $folder" }
+    val engine = CaptureTracker.captureEngine
+    val store = CaptureAccounts()
+    store.engine = engine
+    try {
+        store.load(folder)
+        val login = Body("login-top-5mb", "login/top", login(26_500), "deflate")
+        val now = System.currentTimeMillis() / 1000
+        fun applied(body: Body, at: Long) {
+            val parsed = checkNotNull(engine.parse(CaptureNames.path(body.target), body.payload, body.encoding)) { "save probe: ${body.name} did not parse" }
+            try {
+                checkNotNull(store.apply(body.target, parsed, at, engine)) { "save probe: ${body.name} was not applied" }
+            } finally {
+                engine.releaseQuietly(parsed.handle)
+            }
+        }
+        applied(login, now)
+        val saves = ArrayList<Double>()
+        for (round in 0..ROUNDS) {
+            applied(Body("outside-item-update", "item/use", outsideItems(), "deflate"), now + round)
+            val started = nowNanos()
+            store.save("7001")
+            val millis = (nowNanos() - started) / 1_000_000.0
+            if (round > 0) saves += millis
+        }
+        val out = JSONObject()
+        stat(saves, "save", out)
+        out.put("files", sizes(folder))
+        return out
+    } finally {
+        runCatching { engine.open(capture) }
+    }
 }

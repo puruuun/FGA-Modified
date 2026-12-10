@@ -186,7 +186,12 @@ pub struct Engine {
     folder: Mutex<Option<FolderRead>>,
     #[cfg(test)]
     panic_at: Mutex<Option<&'static str>>,
+    #[cfg(test)]
+    stop_at: Mutex<Option<(&'static str, StopHook)>>,
 }
+
+#[cfg(test)]
+type StopHook = Box<dyn Fn(&Engine) + Send + Sync>;
 
 impl Default for Engine {
     fn default() -> Engine {
@@ -342,6 +347,8 @@ impl Engine {
             folder: Mutex::new(None),
             #[cfg(test)]
             panic_at: Mutex::new(None),
+            #[cfg(test)]
+            stop_at: Mutex::new(None),
         }
     }
 
@@ -350,10 +357,28 @@ impl Engine {
         *lock(&self.panic_at) = point;
     }
 
+    #[cfg(test)]
+    pub(crate) fn stop_in(&self, point: &'static str, action: StopHook) {
+        *lock(&self.stop_at) = Some((point, action));
+    }
+
     #[inline]
     fn hook(&self, _point: &'static str) {
         #[cfg(test)]
         {
+            let action = {
+                let mut armed = lock(&self.stop_at);
+                match armed.take() {
+                    Some((point, action)) if point == _point => Some(action),
+                    other => {
+                        *armed = other;
+                        None
+                    }
+                }
+            };
+            if let Some(action) = action {
+                action(self);
+            }
             let armed = *lock(&self.panic_at) == Some(_point);
             if armed {
                 std::panic::panic_any(_point);
@@ -424,10 +449,24 @@ impl Engine {
                 after = std::mem::take(&mut session.loaded);
             }
         }
-        *lock(&self.slot) = Some(session);
+        self.put_back(session);
         drop(before);
         drop(after);
         result
+    }
+
+    fn put_back(&self, session: Box<Session>) {
+        self.hook("putBack");
+        let refused = {
+            let mut slot = lock(&self.slot);
+            if self.released.load(std::sync::atomic::Ordering::SeqCst) {
+                Some(session)
+            } else {
+                *slot = Some(session);
+                None
+            }
+        };
+        drop(refused);
     }
 
     fn accounts(&self) -> Option<PathBuf> {
@@ -460,7 +499,12 @@ impl Engine {
     }
 
     fn commit(&self, pending: Reserved, state: Arc<AccountState>) -> Result<(), EngineError> {
+        self.hook("commit");
         let mut table = lock(&self.table);
+        if self.released.load(std::sync::atomic::Ordering::SeqCst) {
+            drop(table);
+            return Err(EngineError::Unavailable);
+        }
         table
             .states
             .try_reserve(1)
@@ -638,6 +682,9 @@ impl Engine {
         });
         let handle = {
             let mut table = lock(&self.table);
+            if self.released.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(EngineError::Unavailable);
+            }
             if table.handles.len() >= self.limits.handles
                 || table.waiting.saturating_add(parked.bytes) > self.limits.waiting_bytes
             {
