@@ -1,0 +1,339 @@
+package io.github.fate_grand_automata.scripts.event
+
+import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
+import io.github.fate_grand_automata.scripts.weekly.MissionKind
+import io.github.fate_grand_automata.scripts.weekly.RouteItem
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+
+data class StoryQuest(val quest: OneTimeQuest, val enemies: RouteQuest?)
+
+data class WalkthroughInput(
+    val missions: EventMissions,
+    val war: EventWar,
+    val free: List<RouteQuest>,
+    val story: List<StoryQuest>,
+    val eventStart: Long,
+    val eventEnd: Long
+)
+
+sealed interface StepNote {
+    data class Party(val note: PartyNote) : StepNote
+    data class TrainingOpens(val missions: List<EventMission>) : StepNote
+    data class CheckYourself(val mission: EventMission) : StepNote
+    data class CheckCondition(val type: String) : StepNote
+}
+
+sealed interface WalkthroughStep {
+    data class StoryClear(val quests: List<OneTimeQuest>, val notes: List<StepNote>) : WalkthroughStep
+    data class FirstClears(val quests: List<RouteQuest>) : WalkthroughStep
+    data class FreeRuns(val items: List<RouteItem>, val targets: List<EventMission>, val notes: List<StepNote>) : WalkthroughStep
+    data class Opens(val at: Long) : WalkthroughStep
+    data class AfterStory(val items: List<RouteItem>, val extraQuests: List<OneTimeQuest>, val notes: List<StepNote>) : WalkthroughStep
+    data class Ex(val farm: RouteQuest?, val highDifficulty: List<RouteQuest>, val highDifficultyMissions: List<Int>) : WalkthroughStep
+    data class Stopped(val reason: String) : WalkthroughStep
+}
+
+data class WalkthroughCurrent(
+    val untilNextStory: List<WalkthroughStep>,
+    val remaining: List<RouteItem>,
+    val ex: WalkthroughStep.Ex?
+)
+
+enum class StepStatus { Passed, Now, Ahead }
+
+object StoryEnemies {
+    fun merge(base: RouteQuest, phaseJsons: List<String>): RouteQuest? {
+        val phases = try {
+            phaseJsons.map { AtlasWeekly.phase(base, it) }
+        } catch (e: Exception) {
+            return null
+        }
+        val enemies = phases.flatMap { it.enemies }
+        return base.copy(
+            ap = 0, traits = phases.flatMapTo(mutableSetOf()) { it.traits }, enemies = enemies,
+            enemyDataAvailable = enemies.isNotEmpty()
+        )
+    }
+}
+
+private enum class Rel { Met, Unmet, Unknown }
+
+private class Sim(
+    val input: WalkthroughInput,
+    val mode: WalkthroughMode,
+    var st: WalkthroughState,
+    val emit: (WalkthroughStep) -> Boolean
+) {
+
+    val ml = input.missions.missions
+    val missionById = ml.associateBy { it.id }
+    val oneTime = input.war.oneTime
+    val oneTimeById = oneTime.associateBy { it.id }
+    val storyById = input.story.associateBy { it.quest.id }
+    val chain = StoryChain.mainChain(oneTime, input.missions)
+    val chainOrder = oneTime.filter { it.id in chain }
+    val freeEvent = input.war.free.associateBy { it.quest.id }
+    val trainingSeen = mutableSetOf<Int>()
+    val pending = mutableListOf<StepNote>()
+    val steps = mutableListOf<WalkthroughStep>()
+    var stopped = false
+    var storyDone = false
+
+    init {
+        st.tracked = (oneTime.map { it.id } + input.war.free.map { it.quest.id } +
+            input.war.highDifficulty.map { it.quest.id } + input.free.map { it.id }).toSet()
+    }
+
+    fun put(step: WalkthroughStep): Boolean {
+        val ok = emit(step)
+        if (!ok) {
+            stopped = true
+            return false
+        }
+        val last = steps.lastOrNull()
+        if (step is WalkthroughStep.StoryClear && last is WalkthroughStep.StoryClear) {
+            steps[steps.lastIndex] = WalkthroughStep.StoryClear(last.quests + step.quests, last.notes + step.notes)
+        } else steps += step
+        return true
+    }
+
+    fun rel(r: QuestRelease): Rel = when (r.type) {
+        "date", "none" -> Rel.Met
+        "questClear", "questClearPhase" -> if (st.questCleared(r.targetId)) Rel.Met else Rel.Unmet
+        "eventMissionAchieve" -> when {
+            r.targetId in st.done -> Rel.Met
+            r.targetId in missionById -> Rel.Unmet
+            else -> Rel.Unknown
+        }
+        else -> Rel.Unknown
+    }
+
+    fun unknownTypes(releases: List<QuestRelease>) =
+        releases.filter { rel(it) == Rel.Unknown }.map { it.type }.distinct()
+
+    fun storyRoute(q: OneTimeQuest): RouteQuest = storyById[q.id]?.enemies
+        ?: RouteQuest(q.id, q.warId, 0, "", q.spot, q.name, 0, "event", "close", enemyDataAvailable = false)
+
+    fun isFreeOpen(q: RouteQuest): Boolean {
+        val e = freeEvent[q.id] ?: return true
+        return e.openedAt <= st.clock && st.clock < e.closedAt && e.releases.none { rel(it) == Rel.Unmet }
+    }
+
+    fun openFree() = input.free.filter { isFreeOpen(it) }
+
+    fun clearStory(onlyLeaves: Boolean = false): Pair<List<OneTimeQuest>, List<StepNote>> {
+        val cleared = mutableListOf<OneTimeQuest>()
+        val notes = mutableListOf<StepNote>()
+        var any = true
+        while (any) {
+            any = false
+            val wait = deferred()
+            for (q in oneTime) {
+                if ((st.cleared[q.id] ?: 0) > 0 || q.openedAt > st.clock) continue
+                if (onlyLeaves && q.id in chain) continue
+                if (q.releases.any { rel(it) == Rel.Unmet }) continue
+                if (q.id in wait) continue
+                unknownTypes(q.releases).forEach { t ->
+                    if (notes.none { it is StepNote.CheckCondition && it.type == t }) notes += StepNote.CheckCondition(t)
+                }
+                st.apply(storyRoute(q), 1, ml)
+                cleared += q
+                any = true
+            }
+        }
+        return cleared to notes
+    }
+
+    fun deferred(): Set<Int> {
+        val missions = linkedSetOf<EventMission>()
+        for (q in chainOrder) if ((st.cleared[q.id] ?: 0) == 0) missions += needs(q).missions
+        return missions
+            .filter { st.counted(it) && it.id !in st.done && !st.isOpen(it) && st.clock < it.endedAt && it.route.kind == MissionKind.QuestClear }
+            .flatMap { m -> m.route.ids - m.gates.questIds }.toSet()
+    }
+
+    fun training(): List<StepNote> {
+        val opened = ml.filter {
+            it.manualReason in setOf("svtLimit", "svtFriendship") && it.id !in trainingSeen &&
+                it.id !in st.done && st.isOpen(it)
+        }
+        trainingSeen += opened.map { it.id }
+        return if (opened.isEmpty()) emptyList() else listOf(StepNote.TrainingOpens(opened))
+    }
+
+    fun flush(): List<StepNote> {
+        val out = pending.toList()
+        pending.clear()
+        return out
+    }
+
+    fun partyNotes(targets: List<EventMission>) =
+        targets.mapNotNull { it.partyNote }.distinct().map { StepNote.Party(it) }
+
+    fun storyStep(onlyLeaves: Boolean = false): Boolean {
+        val backup = st.copy()
+        val (cleared, notes) = clearStory(onlyLeaves)
+        if (cleared.isEmpty()) return true
+        val step = WalkthroughStep.StoryClear(cleared, notes + flush() + training())
+        if (!put(step)) {
+            st = backup
+            return false
+        }
+        return true
+    }
+
+    fun firstClears(): Boolean {
+        val fresh = openFree().filter { (st.cleared[it.id] ?: 0) == 0 }.sortedWith(QuestEfficiency.order)
+        if (fresh.isEmpty()) return true
+        fresh.forEach { st.apply(it, 1, ml) }
+        return put(WalkthroughStep.FirstClears(fresh))
+    }
+
+    class Needs(val missions: MutableSet<EventMission> = linkedSetOf(), val dates: MutableList<Long> = mutableListOf())
+
+    private fun visitQuest(q: OneTimeQuest, n: Needs, seenQ: MutableSet<Int>, seenM: MutableSet<Int>) {
+        if (!seenQ.add(q.id)) return
+        if (q.openedAt > st.clock) n.dates += q.openedAt
+        for (r in q.releases) when (r.type) {
+            "questClear", "questClearPhase" ->
+                if (!st.questCleared(r.targetId)) oneTimeById[r.targetId]?.let { visitQuest(it, n, seenQ, seenM) }
+            "eventMissionAchieve" ->
+                if (r.targetId !in st.done) missionById[r.targetId]?.let { visitMission(it, n, seenQ, seenM) }
+        }
+    }
+
+    private fun visitMission(m: EventMission, n: Needs, seenQ: MutableSet<Int>, seenM: MutableSet<Int>) {
+        if (!seenM.add(m.id)) return
+        n.missions += m
+        m.gates.openAt?.takeIf { it > st.clock }?.let { n.dates += it }
+        m.gates.missionIds.filter { it !in st.done }.forEach { id -> missionById[id]?.let { visitMission(it, n, seenQ, seenM) } }
+        m.gates.questIds.filter { !st.questCleared(it) }.forEach { id -> oneTimeById[id]?.let { visitQuest(it, n, seenQ, seenM) } }
+        if (st.counted(m) && m.route.kind == MissionKind.QuestClear) {
+            m.route.ids.filter { !st.questCleared(it) }.forEach { id -> oneTimeById[id]?.let { visitQuest(it, n, seenQ, seenM) } }
+        }
+    }
+
+    fun needs(next: OneTimeQuest): Needs {
+        val n = Needs()
+        visitQuest(next, n, mutableSetOf(), mutableSetOf())
+        return n
+    }
+
+    fun nextDate(needs: Needs?): Long? {
+        val dates = mutableListOf<Long>()
+        needs?.let { dates += it.dates }
+        if (needs != null && needs.missions.any { it.meta && it.id !in st.done }) {
+            ml.forEach { m -> m.gates.openAt?.takeIf { it > st.clock }?.let { dates += it } }
+        }
+        input.war.free.forEach { if (it.openedAt > st.clock) dates += it.openedAt }
+        return dates.filter { it > st.clock && it <= input.eventEnd }.minOrNull()
+    }
+
+    fun advance(to: Long): Boolean {
+        st.clock = to
+        return put(WalkthroughStep.Opens(to))
+    }
+
+    fun stop(reason: String): Boolean {
+        put(WalkthroughStep.Stopped(reason))
+        stopped = true
+        return false
+    }
+
+    fun storyPhase(): Boolean {
+        var guard = 0
+        while (guard++ < 5000) {
+            if (!storyStep()) return false
+            if (!firstClears()) return false
+            val next = chainOrder.firstOrNull { (st.cleared[it.id] ?: 0) == 0 }
+            if (next == null) {
+                storyDone = true
+                return true
+            }
+            val needs = needs(next)
+            val manual = needs.missions.firstOrNull { !st.counted(it) && !it.meta && it.id !in st.done && st.isOpen(it) }
+            if (manual != null) {
+                st.done += manual.id
+                st.settle(ml)
+                pending += StepNote.CheckYourself(manual)
+                continue
+            }
+            val gating = needs.missions.filter { st.counted(it) && it.id !in st.done && st.remaining(it) > 0 }
+            val metaNeed = needs.missions.filter { it.meta && it.id !in st.done }
+                .maxOfOrNull { m -> m.route.target - st.done.count { id -> missionById[id]?.meta == false } } ?: 0
+            val extra = if (metaNeed > gating.size) {
+                ml.filter { st.counted(it) && it.id !in st.done && st.isOpen(it) && st.remaining(it) > 0 && it !in gating }
+                    .sortedBy { st.remaining(it) }.take(metaNeed - gating.size)
+            } else emptyList()
+            val targets = gating + extra
+            if (targets.isNotEmpty()) {
+                val res = WalkthroughRuns.runs(mode, targets, st, openFree(), missions = ml)
+                if (res.items.isNotEmpty()) {
+                    st = res.after
+                    val notes = partyNotes(targets) + unknownFreeNotes(res.items) + flush() + training()
+                    if (!put(WalkthroughStep.FreeRuns(res.items, targets, notes))) return false
+                    continue
+                }
+            }
+            val date = nextDate(needs)
+            if (date != null) {
+                if (!advance(date)) return false
+                continue
+            }
+            val names = needs.missions.filter { it.id !in st.done }.joinToString(",") { it.id.toString() }
+            return stop("blocked before ${next.id} by missions [$names]")
+        }
+        return stop("step limit")
+    }
+
+    fun unknownFreeNotes(items: List<RouteItem>): List<StepNote> =
+        items.flatMap { unknownTypes(freeEvent[it.quest.id]?.releases.orEmpty()) }.distinct().map { StepNote.CheckCondition(it) }
+
+    fun afterStory(): Boolean {
+        val latest = (ml.mapNotNull { it.gates.openAt } + input.war.free.map { it.openedAt })
+            .filter { it <= input.eventEnd }.maxOrNull()
+        if (latest != null && latest > st.clock && !advance(latest)) return false
+        if (!storyStep()) return false
+        if (!firstClears()) return false
+        val merged = LinkedHashMap<Int, RouteItem>()
+        val extra = mutableListOf<OneTimeQuest>()
+        val allTargets = linkedSetOf<EventMission>()
+        var guard = 0
+        while (guard++ < 1000) {
+            val before = clearStory(onlyLeaves = true)
+            extra += before.first
+            val targets = ml.filter { st.counted(it) && it.id !in st.done && st.isOpen(it) && st.remaining(it) > 0 }
+            val res = WalkthroughRuns.runs(mode, targets, st, openFree(), missions = ml)
+            if (res.items.isEmpty()) {
+                if (before.first.isEmpty()) break
+                continue
+            }
+            st = res.after
+            allTargets += targets
+            res.items.forEach {
+                val old = merged[it.quest.id]
+                merged[it.quest.id] = RouteItem(it.quest, (old?.count ?: 0) + it.count)
+            }
+        }
+        val items = merged.values.sortedWith(compareBy(QuestEfficiency.order) { it.quest })
+        val notes = partyNotes(allTargets.toList()) + unknownFreeNotes(items) + flush() + training()
+        if (!put(WalkthroughStep.AfterStory(items, extra, notes))) return false
+        val farm = openFree().sortedWith(QuestEfficiency.order).firstOrNull()
+        val high = input.war.highDifficulty
+        val missions = high.flatMap { h -> h.releases.filter { it.type == "eventMissionAchieve" }.map { it.targetId } }
+        return put(WalkthroughStep.Ex(farm, high.map { it.quest }, missions.distinct()))
+    }
+
+    fun run() {
+        if (!storyPhase()) return
+        afterStory()
+    }
+}
+
+object Walkthrough {
+    fun chart(input: WalkthroughInput, mode: WalkthroughMode, from: WalkthroughState): List<WalkthroughStep> {
+        val sim = Sim(input, mode, from.copy()) { true }
+        sim.run()
+        return sim.steps
+    }
+}
