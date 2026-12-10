@@ -1,35 +1,67 @@
-# Event Mission Route
+# Event Walkthrough
 
-**The account dashboard calculates the quests and counts that fill the missions of the running events with the least AP, and lists them. It does not operate the game.**
+**Calculates, on the account dashboard, which quests to run and how many times for a running event, from start to end. It does not operate the game; it only shows lists.**
 
-It appears as the **Event missions** tab for log-collection accounts on the KR and JP servers, once the account has event mission data.
+The **Walkthrough** tab appears for log-collection accounts on KR and JP. The account must have event mission data collected for the tab to show.
 
 ## What it shows
 
-In the dashboard **Overview**, the "In progress" block gets one line per event with `missions done / total`. Tapping it opens the **Event missions** tab. For every running mission event the tab shows:
+The dashboard **Overview** lists the event name and `missions done / total`; tapping it opens the **Walkthrough** tab. Two selectors sit at the top, and your choice is saved.
 
-- the event name, end time, number of missions done, and the age of the account data (`Based on data from N minutes ago`);
-- the **route**: spot name, quest name, AP and count per quest, and the total AP. Turning a quest's switch off recalculates without it; it stays under **Left out** so you can turn it on again. The switch state is kept only while the screen is open;
-- the **Recalculate** button, which downloads the event and war data again and recalculates;
-- **Check by hand**: missions that are not calculated, such as drop collection, with the remaining count;
-- **Waiting**: missions with an opening time, prerequisite missions or quests to clear first;
-- **Locked quests** and **Quests without enemy data**, with the reasons;
-- missions with a party condition are only marked `Party needed`.
+- **Mode**: `90++ first | Stepwise`
+  - **90++ first**: goes through the open quests in efficiency order (recommended level 90++, 90+, 90, then by number, then larger bond, then smaller AP) and runs each until the mission it helps most is done. This is the default.
+  - **Stepwise**: the combination with the fewest total runs that completes the target missions (AppMedia style).
+- **View** (KR only): `Full chart | Current step`. JP shows only the current step because future data is not available.
 
-## What it needs
+On a wide pane (600 dp or more) the missions are on the left and the chart or current step on the right, each scrolling on its own. On a narrow pane there is one column: the chart or current step first, the missions below.
 
-- **Log collection**: mission progress and quest clears are read from the collected account data. Without it, progress is not counted and the tab says so. See [Log Collection](Gains-Tracker-EN.md).
-- **Internet**: event, war and enemy data come from Atlas Academy and are cached.
-- **While a script is running**, nothing is downloaded and only saved data is used. A notice says so.
+### Full chart (KR)
+
+A numbered chart from the start of the event to the end. Every account gets the same chart; steps the account has already passed are dimmed, and the first step not passed is marked **Now** and scrolled into view on first show.
+
+- Story clear steps: the story and extra quests to clear.
+- Each new free quest once: clear each newly opened free quest one time.
+- Free quest steps: the quests and run counts for the missions that gate the next story, in efficiency order.
+- Opening time steps: waiting for a quest or story that opens on a date.
+- After the story: quests and counts that finish all remaining missions, then an EX step with the quest to farm and the high difficulty quest.
+- Notes: party needed, training missions open, check yourself, and **Check the unlock condition** for quests whose release condition the app cannot judge.
+- If the calculation cannot continue, the step states the reason and the chart stops. With too many quests a notice replaces the full chart.
+
+### Current step (KR and JP)
+
+Starts from the account progress and the current time and shows only up to the next story.
+
+- **Next story**: the story to clear now, the quests and counts for the missions that gate the next story, or the opening time if only a date blocks it.
+- **Remaining missions**: the quests and counts for the remaining open missions afterwards (higher efficiency on top, 90++ first).
+- When the story is finished it shows the **After the story** result and EX.
+- A free quest whose release condition the app cannot judge, used while the account has not cleared it, is marked **Check the unlock condition**. Check in the game that the quest is open.
+
+### Missions column
+
+Shows each open mission with `progress / target`, the number of completed missions, the time of the account data (`n minutes ago`), and the **Recalculate** button. Collapsed lists follow:
+
+- **Check by hand**: missions that are not calculated, such as drop collection, with the remaining count.
+- **Waiting**: missions with an opening time, a mission to achieve first, or a quest to clear first.
+- Under the right-hand list: **Locked quests** and **Quests without enemy data**.
+
+## Automatic recalculation
+
+When a battle result reaches the account data (the last update time changes), the walkthrough recalculates while the dashboard is open. **Recalculate** downloads the event and war data again.
+
+## Requirements
+
+- **Log collection**: mission progress and quest clears are read from the collected account data. Without it the progress is not counted and a notice says so. See [Gains Tracker](Gains-Tracker-EN.md).
+- **Internet**: event, war and quest data (enemies, recommended level, story battles) is downloaded from Atlas Academy and cached.
+- **While a script runs**, nothing is downloaded and only saved data is used. A notice is shown.
 
 ## Data per server
 
-- **KR**: events and wars use KR data, and enemy lineups use the finished JP event data. If the KR event has no missions yet, the JP missions of the same event are used and the tab says so.
-- **JP**: works as the Atlas data arrives. Right after a JP update it may not be ready.
+- **KR**: event and war come from KR data, enemies from the ended JP event. If the KR event has no mission data yet, the JP missions of the same event are used and this is shown.
+- **JP**: works as JP data appears on Atlas. Only the current step is shown.
 
-## What is not calculated
+## What it does not calculate
 
-- Drop (loot) missions and random missions (only counted).
-- Party conditions (servant, class) are only noted, not calculated.
-- Quests that need story progress are listed as locked.
-- The route is the **minimum count** by the data. Random or summoned enemies can make the real count differ, so check the progress in the game.
+- Drop (collection) missions and random missions (only the count is shown). A manual mission that gates the story is treated as achieved with a "check yourself" note.
+- Party conditions (servant, class) are shown only.
+- Story battles without enemy data count as 0 kills (the counts only get larger, never too small).
+- Counts are **calculated** from data. Random or summoned enemies can change the real count, so check progress in the game.

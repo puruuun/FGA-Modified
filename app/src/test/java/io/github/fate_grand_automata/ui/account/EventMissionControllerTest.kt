@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.ui.account
 
 import io.github.fate_grand_automata.capture.EventMissionOverview
 import io.github.fate_grand_automata.capture.EventMissionRawTables
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,17 +30,19 @@ class EventMissionControllerTest {
         val list = java.util.Collections.synchronizedList(mutableListOf<Call>())
     }
 
-    private data class Call(val server: String, val off: Map<Int, Set<Int>>, val recalc: Boolean)
+    private data class Call(val server: String, val mode: WalkthroughMode, val recalc: Boolean)
 
     private fun controller(
-        keys: MutableStateFlow<EventMissionKey?>, calls: Calls, gate: (suspend (Call) -> Unit)? = null,
+        keys: MutableStateFlow<EventMissionKey?>, calls: Calls,
+        mode: MutableStateFlow<WalkthroughMode> = MutableStateFlow(WalkthroughMode.TopFirst),
+        gate: (suspend (Call) -> Unit)? = null,
     ) = EventMissionController(
-        scope, keys, read = { EventMissionRawTables("[]", null, null, 5) },
-        load = { server, _, off, recalc, now ->
-            val call = Call(server, off, recalc)
+        scope, keys, mode, read = { EventMissionRawTables("[]", null, null, 5, 9) },
+        load = { server, raw, m, recalc, now ->
+            val call = Call(server, m, recalc)
             calls.list += call
             gate?.invoke(call)
-            EventMissionOverview(server, snapshotTime = off.values.sumOf { it.size }.toLong(), now = calls.list.size.toLong())
+            EventMissionOverview(server, lastUpdateTime = raw?.lastUpdateTime, now = calls.list.size.toLong())
         },
         clock = { 100 },
     )
@@ -63,17 +66,23 @@ class EventMissionControllerTest {
     }
 
     @Test
-    fun switchingAQuestOffRecomputesWithTheSetAndOnTheSwitchBackOn() = await {
+    fun changingTheModeLoadsAgainWithTheNewModeAndDoesNotRecalculate() = await {
         val calls = Calls()
-        val c = controller(MutableStateFlow(EventMissionKey("KR", 1)), calls)
+        val mode = MutableStateFlow(WalkthroughMode.TopFirst)
+        val c = controller(MutableStateFlow(EventMissionKey("KR", 1)), calls, mode)
         c.state.first { it.overview != null && !it.loading }
-        c.setOff(7, 11, true)
-        val off = c.state.first { it.switchedOff == mapOf(7 to setOf(11)) && !it.loading && it.overview?.snapshotTime == 1L }
-        assertEquals(mapOf(7 to setOf(11)), off.switchedOff)
+        mode.value = WalkthroughMode.Stepwise
+        val s = c.state.first { it.mode == WalkthroughMode.Stepwise && !it.loading && it.overview?.now == 2L }
+        assertEquals(WalkthroughMode.Stepwise, s.mode)
+        assertEquals(WalkthroughMode.Stepwise, calls.list.last().mode)
         assertFalse(calls.list.last().recalc)
-        c.setOff(7, 11, false)
-        c.state.first { it.switchedOff.isEmpty() && !it.loading && it.overview?.snapshotTime == 0L }
-        assertEquals(emptyMap(), calls.list.last().off)
+    }
+
+    @Test
+    fun theOverviewCarriesTheLastUpdateTimeOfTheAccount() = await {
+        val c = controller(MutableStateFlow(EventMissionKey("KR", 1)), Calls())
+        val s = c.state.first { it.overview != null && !it.loading }
+        assertEquals(9L, s.overview!!.lastUpdateTime)
     }
 
     @Test
@@ -84,23 +93,17 @@ class EventMissionControllerTest {
         c.recalculate()
         c.state.first { it.overview?.now == 2L && !it.loading }
         assertTrue(calls.list.last().recalc)
-        c.setOff(1, 1, true)
-        c.state.first { it.overview?.now == 3L && !it.loading }
-        assertFalse(calls.list.last().recalc)
     }
 
     @Test
-    fun switchingTheServerDropsTheOldResultAndTheSwitchedOffSets() = await {
+    fun switchingTheServerDropsTheOldResult() = await {
         val calls = Calls()
         val keys = MutableStateFlow<EventMissionKey?>(EventMissionKey("KR", 1))
         val c = controller(keys, calls)
         c.state.first { it.overview != null && !it.loading }
-        c.setOff(7, 11, true)
-        c.state.first { it.switchedOff.isNotEmpty() && !it.loading && it.overview?.snapshotTime == 1L }
         keys.value = EventMissionKey("JP", 1)
         val s = c.state.first { it.overview?.server == "JP" && !it.loading }
-        assertTrue(s.switchedOff.isEmpty())
-        assertEquals(emptyMap(), calls.list.last().off)
+        assertEquals("JP", s.overview!!.server)
         assertEquals("JP", calls.list.last().server)
     }
 
@@ -109,7 +112,7 @@ class EventMissionControllerTest {
         val calls = Calls()
         val keys = MutableStateFlow<EventMissionKey?>(EventMissionKey("KR", 1))
         val release = CompletableDeferred<Unit>()
-        val c = controller(keys, calls) { call -> if (call.server == "KR") release.await() }
+        val c = controller(keys, calls, gate = { call -> if (call.server == "KR") release.await() })
         scope.launch { c.state.collect { } }
         while (calls.list.size < 1) kotlinx.coroutines.delay(10)
         keys.value = EventMissionKey("JP", 1)
@@ -132,15 +135,14 @@ class EventMissionControllerTest {
     }
 
     @Test
-    fun aNewSnapshotOfTheSameServerKeepsTheSwitchedOffSets() = await {
+    fun aNewLastUpdateTimeLoadsAgainWithoutRecalculating() = await {
         val calls = Calls()
         val keys = MutableStateFlow<EventMissionKey?>(EventMissionKey("KR", 1))
         val c = controller(keys, calls)
         c.state.first { it.overview != null && !it.loading }
-        c.setOff(7, 11, true)
-        c.state.first { it.switchedOff.isNotEmpty() && !it.loading && it.overview?.snapshotTime == 1L }
         keys.value = EventMissionKey("KR", 2)
-        val s = c.state.first { it.overview?.now == 3L && !it.loading }
-        assertEquals(mapOf(7 to setOf(11)), s.switchedOff)
+        c.state.first { it.overview?.now == 2L && !it.loading }
+        assertEquals(2, calls.list.size)
+        assertFalse(calls.list.last().recalc)
     }
 }

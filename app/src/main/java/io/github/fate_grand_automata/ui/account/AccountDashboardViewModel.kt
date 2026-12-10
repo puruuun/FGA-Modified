@@ -8,6 +8,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.battlelog.BattleLogRepository
 import io.github.fate_grand_automata.capture.*
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
+import io.github.fate_grand_automata.prefs.core.PrefMaker
+import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.prefs.core.key
+import io.github.fate_grand_automata.prefs.core.walkthroughModeOf
+import io.github.fate_grand_automata.prefs.core.walkthroughViewOf
 import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -25,7 +30,7 @@ internal data class DashboardVersion(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AccountDashboardViewModel @Inject constructor(
-    repository: BattleLogRepository, @ApplicationContext context: Context,
+    repository: BattleLogRepository, @ApplicationContext context: Context, private val prefs: PrefsCore,
 ) : ViewModel() {
     internal val names = MutableStateFlow(GameNameMap())
     internal val battles = repository.entries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -77,17 +82,24 @@ class AccountDashboardViewModel @Inject constructor(
     internal fun eventMissions(userId: String): EventMissionsSource = eventMissionSources.getOrPut(userId) {
         val keys = account(userId).map { version ->
             version.data?.takeIf { it.hasEventMissions && version.server in setOf("KR", "JP") }
-                ?.let { EventMissionKey(version.server, it.snapshotTime) }
+                ?.let { EventMissionKey(version.server, it.lastUpdateTime) }
         }
+        val mode = prefs.walkthroughMode.asFlow().map(::walkthroughModeOf)
         val controller = EventMissionController(
-            viewModelScope, keys,
+            viewModelScope, keys, mode,
             read = { withContext(Dispatchers.IO) { CaptureTracker.loadState(userId)?.let(::eventMissionRawTables) } },
-            load = { server, raw, off, recalculate, now -> eventMissionLoader.load(server, raw, off, recalculate, now) },
+            load = { server, raw, m, recalculate, now -> eventMissionLoader.load(server, raw, m, recalculate, now) },
         )
-        EventMissionsSource(controller.state, controller::recalculate, controller::setOff)
+        EventMissionsSource(
+            controller.state, controller::recalculate, prefs.walkthroughView.asFlow().map(::walkthroughViewOf),
+            { prefs.walkthroughMode.set(it.key()) }, { prefs.walkthroughView.set(it.key()) },
+        )
     }
 
-    internal constructor(repository: BattleLogRepository, context: Context, namesCache: GameNames) : this(repository, context) {
+    internal constructor(repository: BattleLogRepository, context: Context, namesCache: GameNames) : this(
+        repository, context,
+        PrefsCore(PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)), context),
+    ) {
         customCache = namesCache
     }
 

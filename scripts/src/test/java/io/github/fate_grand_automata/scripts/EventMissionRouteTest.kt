@@ -18,8 +18,8 @@ class EventMissionRouteTest {
     private val late = 1772700000L
     private val noReason = "no open quest counts for it"
 
-    private fun plan69(progress: EventProgress?, now: Long = mid, off: Set<Int> = emptySet(), missions: EventMissions = kr) =
-        EventMissionRoute.plan(missions, EventFixtures.quests9169(mid), EventFixtures.enemyTexts9169, progress, now, off)
+    private fun plan69(progress: EventProgress?, now: Long = mid, missions: EventMissions = kr) =
+        EventMissionRoute.plan(missions, EventFixtures.quests9169(mid), EventFixtures.enemyTexts9169, progress, now)
 
     private fun openProgress(details: Map<Int, Int> = emptyMap()) = EventProgress(
         missionStates = kr.missions.flatMap { it.gates.missionIds }.associateWith { 4 },
@@ -270,20 +270,6 @@ class EventMissionRouteTest {
             questsOf(listOf(quest(1, 10, 30), quest(2, 10, 10), quest(3, 10, 10))), emptyMap(), null, 0
         )
         assertEquals(listOf(2, 3, 1), p.items.map { it.quest.id })
-    }
-
-    @Test fun `a switched off quest is not used and is listed`() {
-        val missions = missionsOf(listOf(mission(1, target = 3)))
-        val quests = questsOf(listOf(quest(1, 10, 1), quest(2, 20, 2)))
-        val on = EventMissionRoute.plan(missions, quests, emptyMap(), null, 0)
-        assertEquals(30L, on.totalAp)
-        val off = EventMissionRoute.plan(missions, quests, emptyMap(), null, 0, setOf(1))
-        assertEquals(60L, off.totalAp)
-        assertEquals(listOf(2), off.items.map { it.quest.id })
-        assertEquals(listOf(1), off.switchedOff.map { it.id })
-        val all = EventMissionRoute.plan(missions, quests, emptyMap(), null, 0, setOf(1, 2))
-        assertTrue(all.items.isEmpty())
-        assertEquals(noReason, all.manual.single().reason)
     }
 
     @Test fun `quest clear missions use quests without enemy data`() {

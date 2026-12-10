@@ -1,9 +1,11 @@
 package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import io.github.fate_grand_automata.capture.EventMissionEvent
+import io.github.fate_grand_automata.capture.EventWalkthrough
 import io.github.fate_grand_automata.capture.EventMissionIssue
 import io.github.fate_grand_automata.capture.EventMissionOverview
 import io.github.fate_grand_automata.scripts.event.EventMission
@@ -15,6 +17,21 @@ import io.github.fate_grand_automata.scripts.event.NoPhaseQuest
 import io.github.fate_grand_automata.scripts.event.QuestRelease
 import io.github.fate_grand_automata.scripts.event.WaitReason
 import io.github.fate_grand_automata.scripts.event.WaitingMission
+import io.github.fate_grand_automata.scripts.event.OneTimeQuest
+import io.github.fate_grand_automata.scripts.event.StepNote
+import io.github.fate_grand_automata.scripts.event.StepStatus
+import io.github.fate_grand_automata.scripts.event.WalkthroughCurrent
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
+import io.github.fate_grand_automata.scripts.event.WalkthroughStep
+import io.github.fate_grand_automata.prefs.core.WalkthroughView
+import io.github.fate_grand_automata.prefs.core.key
+import io.github.fate_grand_automata.prefs.core.walkthroughModeOf
+import io.github.fate_grand_automata.prefs.core.walkthroughViewOf
+import io.github.fate_grand_automata.prefs.core.PrefMaker
+import io.github.fate_grand_automata.prefs.core.PrefsCore
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.fate_grand_automata.ui.ScreenshotDir
+import kotlinx.coroutines.flow.map
 import io.github.fate_grand_automata.scripts.event.EventQuest
 import io.github.fate_grand_automata.scripts.event.PartyNote
 import io.github.fate_grand_automata.scripts.event.PartyNoteKind
@@ -27,6 +44,7 @@ import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.screenshotRules
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,7 +69,6 @@ internal fun testPlan(
     lockedQuests: List<LockedQuest> = emptyList(),
     noEnemyData: List<RouteQuest> = emptyList(),
     noPhases: List<NoPhaseQuest> = emptyList(),
-    switchedOff: List<RouteQuest> = emptyList(),
     routed: List<EventMission> = emptyList(),
     remaining: Map<Int, Int> = emptyMap(),
     randomCount: Int = 0,
@@ -62,15 +79,18 @@ internal fun testPlan(
     solverError: String? = null,
 ) = EventRoutePlan(
     items, items.sumOf { it.quest.ap.toLong() * it.count }, manual, waiting, emptyList(), emptyList(), lockedQuests, noEnemyData,
-    noPhases, switchedOff, remaining, randomCount, doneCount, totalCount, usedJp, noAccountState, solverError, routed,
+    noPhases, remaining, randomCount, doneCount, totalCount, usedJp, noAccountState, solverError, routed,
 )
 
-internal fun testEvent(id: Int = 1, name: String = "Event$id", endedAt: Long = FAR, plan: EventRoutePlan? = testPlan(), issue: EventMissionIssue? = null) =
-    EventMissionEvent(id, name, 0, endedAt, plan, issue)
+internal fun testEvent(
+    id: Int = 1, name: String = "Event$id", endedAt: Long = FAR, plan: EventRoutePlan? = testPlan(), issue: EventMissionIssue? = null,
+    walkthrough: EventWalkthrough? = null,
+) = EventMissionEvent(id, name, 0, endedAt, plan, issue, walkthrough)
 
 internal fun testOverview(
-    vararg events: EventMissionEvent, snapshotTime: Long? = 1000, cacheOnly: Boolean = false, incomplete: Boolean = false, issue: EventMissionIssue? = null,
-) = EventMissionOverview("KR", events.toList(), snapshotTime, cacheOnly, incomplete, issue)
+    vararg events: EventMissionEvent, lastUpdateTime: Long? = 1000, cacheOnly: Boolean = false, incomplete: Boolean = false, issue: EventMissionIssue? = null,
+    server: String = "KR",
+) = EventMissionOverview(server, events.toList(), lastUpdateTime, cacheOnly, incomplete, issue)
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -80,20 +100,22 @@ class EventMissionsUiTest {
     @get:Rule val rules = screenshotRules(compose)
     private val fixture by lazy { DashboardUiFixture() }
     private val recalcs = mutableListOf<Unit>()
-    private val offs = mutableListOf<Triple<Int, Int, Boolean>>()
+    private val modes = mutableListOf<WalkthroughMode>()
+    private val views = mutableListOf<WalkthroughView>()
 
-    private fun source(state: MutableStateFlow<EventMissionUiState>) =
-        EventMissionsSource(state, { recalcs += Unit }, { e, q, off -> offs += Triple(e, q, off) })
+    private fun source(state: MutableStateFlow<EventMissionUiState>, view: WalkthroughView = WalkthroughView.Chart) =
+        EventMissionsSource(state, { recalcs += Unit }, MutableStateFlow(view), { modes += it }, { views += it })
 
     private fun show(
         state: EventMissionUiState, hasTable: Boolean = true, server: String = "KR", initialNav: Boolean = true,
+        view: WalkthroughView = WalkthroughView.Chart, source: EventMissionsSource? = null,
     ) {
         val flow = MutableStateFlow(state)
         compose.setContent {
             FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) {
                 AccountDashboardContent(
                     fixture.data.copy(hasEventMissions = hasTable), fixture.names, "Alias", {}, {}, server = server,
-                    eventMissions = source(flow),
+                    eventMissions = source ?: source(flow, view),
                 )
             } }
         }
@@ -105,30 +127,71 @@ class EventMissionsUiTest {
         compose.waitForIdle()
     }
 
-    private fun full(): EventMissionUiState {
+    private val noteQuest = testQuest(50, 40, "중심가", "90++ 퀘스트").copy(recommendLv = "90++")
+    private val midQuest = testQuest(51, 40, "중심가", "90 퀘스트").copy(recommendLv = "90")
+    private val lowQuest = testQuest(52, 40, "중심가", "50 퀘스트").copy(recommendLv = "50")
+    private fun story(id: Int, name: String) = OneTimeQuest(id, name, "main", "s", 0, 0, 0, emptyList(), emptyList())
+
+    private fun chart() = listOf(
+        WalkthroughStep.StoryClear(listOf(story(1, "1절"), story(2, "2절 (1/2)")), emptyList()),
+        WalkthroughStep.FirstClears(listOf(midQuest, lowQuest)),
+        WalkthroughStep.FreeRuns(
+            listOf(RouteItem(midQuest, 4), RouteItem(lowQuest, 2)), listOf(testMission(41)),
+            listOf(StepNote.Party(PartyNote(PartyNoteKind.Servant, setOf(1)))),
+        ),
+        WalkthroughStep.Opens(1893456000L),
+        WalkthroughStep.StoryClear(listOf(story(3, "3절")), listOf(StepNote.CheckCondition("commonRelease"))),
+        WalkthroughStep.AfterStory(
+            listOf(RouteItem(noteQuest, 9), RouteItem(midQuest, 3), RouteItem(lowQuest, 1)), listOf(story(9, "보너스")), emptyList(),
+        ),
+        WalkthroughStep.Ex(noteQuest, listOf(lowQuest), listOf(100)),
+    )
+
+    private fun current(unverified: List<RouteQuest> = emptyList()) = WalkthroughCurrent(
+        listOf(
+            WalkthroughStep.StoryClear(listOf(story(1, "1절")), emptyList()),
+            WalkthroughStep.FreeRuns(listOf(RouteItem(midQuest, 4)), listOf(testMission(41)), emptyList()),
+        ),
+        listOf(RouteItem(noteQuest, 6), RouteItem(lowQuest, 2)), null, unverified,
+    )
+
+    private fun walkthrough(
+        status: List<StepStatus>? = listOf(StepStatus.Passed, StepStatus.Passed, StepStatus.Now, StepStatus.Ahead, StepStatus.Ahead, StepStatus.Ahead, StepStatus.Ahead),
+        chart: List<WalkthroughStep>? = chart(), current: WalkthroughCurrent = current(listOf(midQuest)),
+    ) = EventWalkthrough(current, chart, status, null)
+
+    private fun full(server: String = "KR", wt: EventWalkthrough? = walkthrough()): EventMissionUiState {
         val q1 = testQuest(11, 20, "중심가", "프리 퀘스트")
-        val q2 = testQuest(12, 30)
         val locked = EventQuest(testQuest(13), 0, FAR, listOf(QuestRelease("questClear", 99, 1)))
         return EventMissionUiState(
             testOverview(
                 testEvent(
                     1, "테스트 이벤트", plan = testPlan(
-                        items = listOf(RouteItem(q1, 5), RouteItem(q2, 2)),
+                        items = listOf(RouteItem(q1, 5)),
                         manual = listOf(ManualMission(testMission(21, manualReason = "loot"), "loot")),
                         waiting = listOf(WaitingMission(testMission(31), listOf(WaitReason.Date(1893456000L), WaitReason.Missions(setOf(1, 2))))),
                         lockedQuests = listOf(LockedQuest(locked, listOf("quest 99 not cleared"))),
                         noEnemyData = listOf(testQuest(14)),
                         noPhases = listOf(NoPhaseQuest(15, "phaseless")),
                         routed = listOf(testMission(41, PartyNote(PartyNoteKind.Servant, setOf(1)))),
-                        remaining = mapOf(21 to 4), randomCount = 7, usedJp = true, noAccountState = true,
-                    )
+                        remaining = mapOf(21 to 4, 41 to 1), randomCount = 7, usedJp = true, noAccountState = true,
+                    ),
+                    walkthrough = wt,
                 ),
-                cacheOnly = true,
+                cacheOnly = true, server = server,
             )
         )
     }
 
     private fun tag(t: String) = compose.onNodeWithTag(t)
+
+    private fun top(t: String) = tag(t).fetchSemanticsNode().boundsInRoot.top
+    private fun left(t: String) = tag(t).fetchSemanticsNode().boundsInRoot.left
+
+    @Test fun theTabLabelIsWalkthrough() {
+        show(full())
+        tag("dashboard-nav:EventMissions").assertTextContains("워크스루")
+    }
 
     @Test fun theSectionIsListedForKrWithTheTable() {
         show(full())
@@ -147,7 +210,7 @@ class EventMissionsUiTest {
     }
 
     @Test fun theSectionIsListedForJp() {
-        show(full(), server = "JP")
+        show(full("JP"), server = "JP")
         tag("dashboard-nav:EventMissions").assertExists()
     }
 
@@ -160,16 +223,146 @@ class EventMissionsUiTest {
         tag("event-missions-section").assertExists()
     }
 
-    @Test fun routeRowsTotalApAndHeaderRenderFromAFixedResult() {
+    @Test @Config(qualifiers = "ko-w1280dp-h800dp-hdpi") fun twoColumnsOnAWidePane() {
         show(full())
-        tag("event-mission-route:1").assertExists()
+        assertTrue(left("walkthrough-missions-column") < left("walkthrough-main-column"))
+        assertEquals(top("walkthrough-missions-column"), top("walkthrough-main-column"), 1f)
+        val missions = tag("walkthrough-missions-column").fetchSemanticsNode().boundsInRoot
+        val main = tag("walkthrough-main-column").fetchSemanticsNode().boundsInRoot
+        assertTrue(main.width > missions.width)
+    }
+
+    @Test @Config(qualifiers = "ko-w600dp-h2400dp-hdpi") fun twoColumnsFromSixHundredDp() {
+        show(full())
+        assertTrue(left("walkthrough-missions-column") < left("walkthrough-main-column"))
+    }
+
+    @Test @Config(qualifiers = "ko-w599dp-h2400dp-hdpi") fun oneColumnBelowSixHundredDp() {
+        show(full())
+        assertEquals(left("walkthrough-missions-column"), left("walkthrough-main-column"), 1f)
+        assertTrue(top("walkthrough-main-column") < top("walkthrough-missions-column"))
+    }
+
+    @Test fun thereAreNoQuestSwitchesAndNoLeftOutList() {
+        show(full())
+        compose.onAllNodes(isToggleable()).assertCountEquals(0)
+        compose.onAllNodesWithText("제외한 퀘스트").assertCountEquals(0)
+    }
+
+    @Test fun krShowsTheViewSelectorAndJpDoesNot() {
+        show(full())
+        tag("walkthrough-view").assertExists()
+        tag("walkthrough-view:Chart").assertIsSelected()
+        tag("walkthrough-chart:1").assertExists()
+    }
+
+    @Test fun jpHasNoViewSelectorAndShowsTheCurrentStep() {
+        show(full("JP", walkthrough(status = null, chart = null)), server = "JP")
+        tag("walkthrough-mode").assertExists()
+        tag("walkthrough-view").assertDoesNotExist()
+        tag("walkthrough-current:1").assertExists()
+        tag("walkthrough-chart:1").assertDoesNotExist()
+    }
+
+    @Test fun theCurrentViewShowsTheNextStoryAndTheRemainingMissions() {
+        show(full(), view = WalkthroughView.Current)
+        tag("walkthrough-chart:1").assertDoesNotExist()
+        tag("walkthrough-current:1").assertExists()
+        tag("walkthrough-current-step:0").assertExists()
+        tag("walkthrough-quest:rest:50").assertExists()
+        tag("walkthrough-count:rest:50").assertTextEquals("6회")
+        assertTrue(top("walkthrough-quest:rest:50") < top("walkthrough-quest:rest:52"))
+    }
+
+    @Test fun anUnverifiedQuestInTheCurrentStepIsMarked() {
+        show(full(), view = WalkthroughView.Current)
+        tag("walkthrough-unverified:n1:51").assertTextEquals("조건 확인 필요")
+        tag("walkthrough-unverified:rest:50").assertDoesNotExist()
+    }
+
+    @Test fun noQuestIsMarkedWhenNothingIsUnverified() {
+        show(full(wt = walkthrough(current = current())), view = WalkthroughView.Current)
+        compose.onAllNodesWithText("조건 확인 필요").assertCountEquals(0)
+    }
+
+    @Test fun modeSelectorCallsBack() {
+        show(full())
+        tag("walkthrough-mode:TopFirst").assertIsSelected()
+        tag("walkthrough-mode:Stepwise").performClick()
+        assertEquals(listOf(WalkthroughMode.Stepwise), modes)
+    }
+
+    @Test fun modeAndViewSelectorsWriteThePreference() {
+        val context = fixture.context
+        val sp = context.getSharedPreferences("walkthrough_ui", android.content.Context.MODE_PRIVATE)
+        sp.edit().clear().commit()
+        val prefs = PrefsCore(PrefMaker(sp), context)
+        val flow = MutableStateFlow(full().copy(mode = WalkthroughMode.TopFirst))
+        val src = EventMissionsSource(
+            flow, {}, prefs.walkthroughView.asFlow().map(::walkthroughViewOf),
+            { prefs.walkthroughMode.set(it.key()) }, { prefs.walkthroughView.set(it.key()) },
+        )
+        show(flow.value, source = src)
+        tag("walkthrough-mode:Stepwise").performClick()
+        compose.waitForIdle()
+        assertEquals("step", prefs.walkthroughMode.get())
+        assertEquals(WalkthroughMode.Stepwise, walkthroughModeOf(prefs.walkthroughMode.get()))
+        tag("walkthrough-view:Current").performClick()
+        compose.waitForIdle()
+        assertEquals("current", prefs.walkthroughView.get())
+        tag("walkthrough-current:1").assertExists()
+    }
+
+    @Test fun viewSelectorCallsBack() {
+        show(full())
+        tag("walkthrough-view:Current").performClick()
+        assertEquals(listOf(WalkthroughView.Current), views)
+    }
+
+    @Test fun theNowRowIsMarkedAndPassedRowsAreDimmed() {
+        show(full())
+        tag("walkthrough-now:c2").assertExists()
+        tag("walkthrough-now:c0").assertDoesNotExist()
+        tag("walkthrough-now:c3").assertDoesNotExist()
+        val passed = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "지남")
+        tag("walkthrough-step:0").assert(passed)
+        tag("walkthrough-step:1").assert(passed)
+        tag("walkthrough-step:2").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        tag("walkthrough-step:3").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
+
+    @Test fun afterStoryQuestsAreListedHighestLevelFirst() {
+        show(full())
+        tag("walkthrough-quest:c5:50").assertExists()
+        assertTrue(top("walkthrough-quest:c5:50") < top("walkthrough-quest:c5:51"))
+        assertTrue(top("walkthrough-quest:c5:51") < top("walkthrough-quest:c5:52"))
+        tag("walkthrough-count:c5:50").assertTextEquals("9회")
+        tag("walkthrough-extra:c5").assertExists()
+    }
+
+    @Test fun chartStepsRenderTheirContent() {
+        show(full())
+        tag("walkthrough-quest:c1:51").assertExists()
+        tag("walkthrough-count:c2:51").assertTextEquals("4회")
+        tag("walkthrough-note:c2:0").assertTextContains("편성 필요")
+        tag("walkthrough-note:c4:0").assertTextEquals("조건 확인 필요")
+        tag("walkthrough-ex-farm:c6").assertExists()
+        tag("walkthrough-ex-high:c6").assertExists()
+    }
+
+    @Test fun aStoppedChartShowsTheReason() {
+        val wt = walkthrough(
+            status = listOf(StepStatus.Now), chart = listOf(WalkthroughStep.Stopped("blocked before 7 by missions [3]")),
+        )
+        show(full(wt = wt))
+        tag("walkthrough-stopped:c0").assertTextContains("blocked before 7", substring = true)
+    }
+
+    @Test fun theMissionColumnShowsProgressAndPartyNote() {
+        show(full())
+        tag("walkthrough-mission-progress:41").assertTextEquals("2 / 3")
+        tag("event-mission-party:41").assertTextContains("편성 필요", substring = true)
         tag("event-mission-done:1").assertTextEquals("미션 2 / 10 완료")
-        tag("event-mission-row:11").assertExists()
-        tag("event-mission-row:12").assertExists()
-        tag("event-mission-count:11").assertTextEquals("20 AP × 5회")
-        tag("event-mission-count:12").assertTextEquals("30 AP × 2회")
-        tag("event-mission-total:1").assertTextEquals("합계 160 AP")
-        tag("event-mission-as-of:1").assertTextContains("일 전 기준", substring = true)
     }
 
     @Test fun noticesAreShown() {
@@ -178,7 +371,7 @@ class EventMissionsUiTest {
         tag("event-mission-notice-jp:1").assertExists()
         tag("event-missions-notice-cache").assertExists()
         tag("event-mission-random:1").assertExists()
-        tag("event-mission-party:41").assertTextContains("편성 필요", substring = true)
+        tag("event-mission-as-of:1").assertTextContains("일 전 기준", substring = true)
     }
 
     @Test fun manualWaitingAndLockedListsOpenWithTheirReasons() {
@@ -189,24 +382,11 @@ class EventMissionsUiTest {
         tag("event-mission-manual:21").assertTextContains("드롭 수집", substring = true)
         tag("event-mission-waiting-list:1-header").performClick()
         tag("event-mission-waiting:31").assertExists().assertTextContains("다른 미션 2개 달성 필요", substring = true)
-        tag("event-mission-locked-list:1-header").performClick()
+        tag("event-mission-locked-list:1-header").performScrollTo().performClick()
         tag("event-mission-locked:13").assertExists().assertTextContains("퀘스트 99 클리어 필요", substring = true)
-        tag("event-mission-no-enemy-list:1-header").performClick()
+        tag("event-mission-no-enemy-list:1-header").performScrollTo().performClick()
         tag("event-mission-no-enemy:14").assertExists()
         tag("event-mission-no-phase:15").assertExists()
-    }
-
-    @Test fun switchingAQuestOffAsksForARecalculation() {
-        show(full())
-        tag("event-mission-switch:11").performClick()
-        assertEquals(listOf(Triple(1, 11, true)), offs)
-    }
-
-    @Test fun aLeftOutQuestCanBeSwitchedBackOn() {
-        val state = EventMissionUiState(testOverview(testEvent(1, plan = testPlan(switchedOff = listOf(testQuest(11))))))
-        show(state)
-        tag("event-mission-switch:11").performClick()
-        assertEquals(listOf(Triple(1, 11, false)), offs)
     }
 
     @Test fun recalculateIsDisabledWhileLoadingAndCallsBackOtherwise() {
@@ -231,14 +411,35 @@ class EventMissionsUiTest {
         tag("event-mission-route:2").assertExists()
     }
 
-    @Test fun anEventWithAnIssueShowsTheIssueAndNoRoute() {
+    @Test fun anEventWithAnIssueShowsTheIssueAndNoChart() {
         show(EventMissionUiState(testOverview(testEvent(1, plan = null, issue = EventMissionIssue.DataMissing))))
         tag("event-mission-issue:1").assertExists()
-        tag("event-mission-total:1").assertDoesNotExist()
+        tag("walkthrough-chart:1").assertDoesNotExist()
+    }
+
+    @Test fun aWalkthroughIssueIsShownAndTheCurrentStepStaysVisible() {
+        val wt = EventWalkthrough(current(), null, null, EventMissionIssue.TooManyQuests)
+        show(full(wt = wt))
+        tag("event-mission-walkthrough-issue:1").assertExists()
+        tag("walkthrough-current:1").assertExists()
     }
 
     @Test fun solverErrorIsShown() {
         show(EventMissionUiState(testOverview(testEvent(1, plan = testPlan(solverError = "limit")))))
         tag("event-mission-solver-error:1").assertExists()
+    }
+
+    @Test @Config(qualifiers = "ko-w1280dp-h800dp-hdpi") fun screenshotChartWide() {
+        show(full())
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("$ScreenshotDir/walkthrough/Chart_1280x800dp.png")
+    }
+
+    @Test @Config(qualifiers = "ko-w800dp-h1280dp-hdpi") fun screenshotCurrentTall() {
+        show(full(), view = WalkthroughView.Current)
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("$ScreenshotDir/walkthrough/Current_800x1280dp.png")
     }
 }

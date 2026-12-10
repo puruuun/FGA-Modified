@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.ui.account
 
 import io.github.fate_grand_automata.capture.EventMissionOverview
 import io.github.fate_grand_automata.capture.EventMissionRawTables
+import io.github.fate_grand_automata.prefs.core.WalkthroughView
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -16,50 +18,48 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
-internal data class EventMissionKey(val server: String, val snapshotTime: Long)
+internal data class EventMissionKey(val server: String, val lastUpdateTime: Long)
 
 internal data class EventMissionUiState(
     val overview: EventMissionOverview? = null,
     val loading: Boolean = false,
-    val switchedOff: Map<Int, Set<Int>> = emptyMap(),
+    val mode: WalkthroughMode = WalkthroughMode.TopFirst,
 )
 
 internal class EventMissionsSource(
     val state: Flow<EventMissionUiState>,
     val recalculate: () -> Unit,
-    val setOff: (eventId: Int, questId: Int, off: Boolean) -> Unit,
+    val view: Flow<WalkthroughView> = flowOf(WalkthroughView.Chart),
+    val setMode: (WalkthroughMode) -> Unit = {},
+    val setView: (WalkthroughView) -> Unit = {},
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class EventMissionController(
     scope: CoroutineScope,
     keys: Flow<EventMissionKey?>,
+    mode: Flow<WalkthroughMode>,
     private val read: suspend () -> EventMissionRawTables?,
-    private val load: suspend (server: String, raw: EventMissionRawTables?, off: Map<Int, Set<Int>>, recalculate: Boolean, now: Long) -> EventMissionOverview,
+    private val load: suspend (server: String, raw: EventMissionRawTables?, mode: WalkthroughMode, recalculate: Boolean, now: Long) -> EventMissionOverview,
     private val clock: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
-    private val off = MutableStateFlow(emptyMap<Int, Set<Int>>())
     private val recalcCount = MutableStateFlow(0)
-    private var lastServer: String? = null
+    private val modes = mode.distinctUntilChanged()
 
     val state: StateFlow<EventMissionUiState> = keys.distinctUntilChanged().flatMapLatest { key ->
         if (key == null) {
-            off.value = emptyMap()
-            lastServer = null
             flowOf(EventMissionUiState())
         } else {
-            if (key.server != lastServer) off.value = emptyMap()
-            lastServer = key.server
             channelFlow {
                 var last: EventMissionOverview? = null
                 var handled = recalcCount.value
-                combine(off, recalcCount) { o, r -> o to r }.distinctUntilChanged().collectLatest { (o, r) ->
-                    send(EventMissionUiState(last, true, o))
+                combine(modes, recalcCount) { m, r -> m to r }.distinctUntilChanged().collectLatest { (m, r) ->
+                    send(EventMissionUiState(last, true, m))
                     val recalculate = r != handled
-                    val result = load(key.server, read(), o, recalculate, clock())
+                    val result = load(key.server, read(), m, recalculate, clock())
                     handled = r
                     last = result
-                    send(EventMissionUiState(result, false, o))
+                    send(EventMissionUiState(result, false, m))
                 }
             }
         }
@@ -67,13 +67,5 @@ internal class EventMissionController(
 
     fun recalculate() {
         recalcCount.value++
-    }
-
-    fun setOff(eventId: Int, questId: Int, switchedOff: Boolean) {
-        off.value = off.value.toMutableMap().also { map ->
-            val set = map[eventId].orEmpty()
-            val next = if (switchedOff) set + questId else set - questId
-            if (next.isEmpty()) map.remove(eventId) else map[eventId] = next
-        }
     }
 }

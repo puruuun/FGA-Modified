@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.capture.*
+import io.github.fate_grand_automata.prefs.core.WalkthroughView
 import io.github.fate_grand_automata.util.grouped
 
 @StringRes
@@ -69,6 +70,8 @@ internal fun DashboardNavigation(
         if (DashboardSection.EventMissions in sections && eventMissions != null) eventMissions.state else flowOf(EventMissionUiState())
     }
     val missionState by missionFlow.collectAsStateWithLifecycle(EventMissionUiState(loading = true))
+    val viewFlow = remember(eventMissions) { eventMissions?.view ?: flowOf(WalkthroughView.Chart) }
+    val walkthroughView by viewFlow.collectAsStateWithLifecycle(WalkthroughView.Chart)
     var chosen by rememberSaveable { mutableStateOf(sectionOfBlock(initialSection).name) }
     val selected = resolveSection(DashboardSection.entries.firstOrNull { it.name == chosen } ?: DashboardSection.Overview, sections)
     LaunchedEffect(selected) { chosen = selected.name }
@@ -87,7 +90,7 @@ internal fun DashboardNavigation(
                     }
                 }
             }
-            SectionPane(selected, data, names, battle, outside, friendCount, now, true, openLogs, target, initialSection, progress, questRecords, shopRecords, missionState, eventMissions, onSelect, Modifier.weight(1f))
+            SectionPane(selected, data, names, battle, outside, friendCount, now, true, openLogs, target, initialSection, progress, questRecords, shopRecords, missionState, walkthroughView, eventMissions, onSelect, Modifier.weight(1f))
         } else Column(Modifier.fillMaxSize()) {
             AccountHeader(data, displayName, server, now, wide = false, Modifier.padding(horizontal = HEADER_PADDING, vertical = 8.dp))
             PrimaryScrollableTabRow(selectedTabIndex = sections.indexOf(selected).coerceAtLeast(0), edgePadding = 8.dp) {
@@ -99,7 +102,7 @@ internal fun DashboardNavigation(
                     )
                 }
             }
-            SectionPane(selected, data, names, battle, outside, friendCount, now, false, openLogs, target, initialSection, progress, questRecords, shopRecords, missionState, eventMissions, onSelect, Modifier.weight(1f))
+            SectionPane(selected, data, names, battle, outside, friendCount, now, false, openLogs, target, initialSection, progress, questRecords, shopRecords, missionState, walkthroughView, eventMissions, onSelect, Modifier.weight(1f))
         }
     }
 }
@@ -125,13 +128,13 @@ private fun RailItem(label: String, selected: Boolean, onClick: () -> Unit, name
 private fun SectionPane(
     selected: DashboardSection, data: DashboardData, names: GameNameMap, battle: BattleLogEntry?, outside: OutsideLogEntry?,
     friendCount: Int?, now: Long, wide: Boolean, openLogs: () -> Unit, target: BringIntoViewRequester, initialSection: Int, progress: DashboardProgress,
-    questRecords: QuestRecordsSource?, shopRecords: ShopRecordsSource?, missionState: EventMissionUiState, eventMissions: EventMissionsSource?,
+    questRecords: QuestRecordsSource?, shopRecords: ShopRecordsSource?, missionState: EventMissionUiState, walkthroughView: WalkthroughView, eventMissions: EventMissionsSource?,
     onSelect: (DashboardSection) -> Unit, modifier: Modifier,
 ) {
     key(selected) {
         Column(
             modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).testTag("dashboard-page")
-                .then(if (selected == DashboardSection.Servants) Modifier else Modifier.verticalScroll(rememberScrollState()))
+                .then(if (selected == DashboardSection.Servants || selected == DashboardSection.EventMissions) Modifier else Modifier.verticalScroll(rememberScrollState()))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -141,7 +144,8 @@ private fun SectionPane(
                     eventMissionLines(missionState, now), { onSelect(DashboardSection.EventMissions) },
                 )
                 DashboardSection.EventMissions -> DashboardEventMissionsSection(
-                    missionState, now, { eventMissions?.recalculate?.invoke() }, { e, q, off -> eventMissions?.setOff?.invoke(e, q, off) },
+                    missionState, now, walkthroughView, { eventMissions?.recalculate?.invoke() },
+                    { eventMissions?.setMode?.invoke(it) }, { eventMissions?.setView?.invoke(it) },
                 )
                 DashboardSection.Servants -> DashboardServantsSection(data)
                 DashboardSection.Items -> data.inventory?.let { DashboardItemsSection(it, names) }

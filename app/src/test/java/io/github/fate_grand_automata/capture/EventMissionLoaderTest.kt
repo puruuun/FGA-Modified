@@ -1,5 +1,8 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.scripts.event.StepStatus
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
+import io.github.fate_grand_automata.scripts.event.WalkthroughStep
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -24,8 +27,17 @@ class EventMissionLoaderTest {
     private val day = 86400L
     private val now69 = start69 + 10 * day
     private val now34 = start80534 + 10 * day
+    private val STORY_PHASES_9169 = 42
 
     private fun text(name: String) = File("../scripts/src/test/resources/event/$name").readText()
+
+    private val walkDir = File("../scripts/src/test/resources/event/walk")
+
+    private fun walkBodies(prefix: String): Map<String, String> =
+        walkDir.listFiles().orEmpty().filter { it.name.startsWith("quest-jp-$prefix") }.associate {
+            val parts = it.name.removeSuffix(".json").removePrefix("quest-jp-").split("-")
+            "nice/JP/quest/${parts[0]}/${parts[1]}" to it.readText()
+        }
 
     private fun entry(id: Int, started: Long, ended: Long, wars: String = "[9169]") =
         """{"id":$id,"name":"e$id","startedAt":$started,"endedAt":$ended,"warIds":$wars}"""
@@ -70,13 +82,15 @@ class EventMissionLoaderTest {
         val s = FakeSource()
         s.bodies["export/KR/basic_event.json"] = list(entry(80476, start69, start69 + 30 * day))
         s.bodies["nice/KR/event/80476"] = kr
-        s.bodies["nice/KR/war/9169"] = text("war-9169-kr.json")
-        for (q in 94097701..94097715) s.bodies["nice/JP/quest/$q/1"] = text("quest-jp-$q-1.json")
+        s.bodies["nice/KR/war/9169"] = text("walk/war-9169-kr.json")
+        s.bodies += walkBodies("9409")
         return s
     }
 
-    private fun load(e: Env, now: Long, recalc: Boolean = false, raw: EventMissionRawTables? = null, server: String = "KR", off: Map<Int, Set<Int>> = emptyMap()) =
-        runBlocking { e.loader.load(server, raw, off, recalc, now) }
+    private fun load(
+        e: Env, now: Long, recalc: Boolean = false, raw: EventMissionRawTables? = null, server: String = "KR",
+        mode: WalkthroughMode = WalkthroughMode.TopFirst,
+    ) = runBlocking { e.loader.load(server, raw, mode, recalc, now) }
 
     private fun cacheFile(e: Env, path: String) = File(e.dir, EventMissionStore.fileName(path))
 
@@ -88,7 +102,7 @@ class EventMissionLoaderTest {
         assertNotNull(event.plan)
         assertTrue(event.plan.items.isNotEmpty())
         assertEquals(1, e.source.count("export/KR/basic_event.json"))
-        assertEquals(15, e.source.count("nice/JP/quest/"))
+        assertEquals(15 + STORY_PHASES_9169, e.source.count("nice/JP/quest/"))
         e.source.requests.clear()
         val second = load(e, now69)
         assertTrue(e.source.requests.isEmpty())
@@ -322,8 +336,8 @@ class EventMissionLoaderTest {
         e.source.requests.clear()
         runBlocking {
             listOf(
-                async { e.loader.load("KR", null, emptyMap(), true, now69) },
-                async { e.loader.load("KR", null, emptyMap(), true, now69) }
+                async { e.loader.load("KR", null, WalkthroughMode.TopFirst, true, now69) },
+                async { e.loader.load("KR", null, WalkthroughMode.TopFirst, true, now69) }
             ).awaitAll()
         }
         assertEquals(1, e.source.count("nice/KR/event/"))
@@ -337,19 +351,105 @@ class EventMissionLoaderTest {
         assertTrue(none.noAccountState)
         val raw = EventMissionRawTables("""[{"missionId":80476001,"missionProgressType":4}]""", null, null, 777)
         val r = load(e, now69, raw = raw)
-        assertEquals(777L, r.snapshotTime)
+        assertEquals(777L, r.lastUpdateTime)
         assertFalse(r.events.single().plan!!.noAccountState)
         assertEquals(1, r.events.single().plan!!.doneCount)
     }
 
+    private fun sourceJp(): FakeSource {
+        val s = FakeSource()
+        s.bodies["export/JP/basic_event.json"] = list(entry(80476, start69, start69 + 30 * day))
+        s.bodies["nice/JP/event/80476"] = text("event-80476-jp.json")
+        s.bodies["nice/JP/war/9169"] = text("walk/war-9169-kr.json")
+        s.bodies += walkBodies("9409")
+        return s
+    }
+
     @Test
-    fun switchedOffQuestsAreLeftOutOfTheRoute() {
+    fun krBuildsAChartAndJpDoesNot() {
+        val kr = load(env(now69, source69()), now69).events.single().walkthrough!!
+        assertNull(kr.issue)
+        assertNotNull(kr.chart)
+        assertTrue(kr.chart.isNotEmpty())
+        assertEquals(kr.chart.size, kr.status!!.size)
+        assertTrue(kr.chart.last() is WalkthroughStep.Ex)
+        val jp = load(env(now69, sourceJp()), now69, server = "JP").events.single().walkthrough!!
+        assertNull(jp.chart)
+        assertNull(jp.status)
+        assertNull(jp.issue)
+        assertTrue(jp.current.untilNextStory.isNotEmpty() || jp.current.remaining.isNotEmpty())
+    }
+
+    @Test
+    fun storyPhasesAreFetchedOnceAndReused() {
         val e = env(now69, source69())
-        val base = load(e, now69).events.single().plan!!
-        val id = base.items.first().quest.id
-        val off = load(e, now69, off = mapOf(80476 to setOf(id))).events.single().plan!!
-        assertTrue(off.items.none { it.quest.id == id })
-        assertEquals(listOf(id), off.switchedOff.map { it.id })
+        load(e, now69)
+        val story = e.source.requests.filter { it.startsWith("nice/JP/quest/940976") }
+        assertTrue(story.isNotEmpty())
+        assertEquals(story.size, story.toSet().size)
+        e.source.requests.clear()
+        e.clock += 1000
+        load(e, now69, recalc = true)
+        assertEquals(0, e.source.count("nice/JP/quest/"))
+        load(e, now69)
+        assertEquals(0, e.source.count("nice/JP/quest/"))
+    }
+
+    @Test
+    fun missingStoryPhasesStillGiveAChart() {
+        val s = source69()
+        s.bodies.keys.filter { it.startsWith("nice/JP/quest/940976") }.forEach { s.bodies.remove(it) }
+        val chart = load(env(now69, s), now69).events.single().walkthrough!!
+        assertNull(chart.issue)
+        assertTrue(chart.chart!!.last() is WalkthroughStep.Ex)
+    }
+
+    @Test
+    fun tooManyStoryPhasesGiveAnIssueAndNoChartAndNoDownloads() {
+        val quests = (1..201).joinToString(",") {
+            """{"id":${94000000 + it},"name":"s$it","type":"main","priority":$it,"consumeType":"ap","consume":0,"afterClear":"close","openedAt":0,"closedAt":99999999999,"phases":[1],"flags":[],"releaseConditions":[]}"""
+        }
+        val free = """{"id":94097701,"name":"f","consumeType":"ap","consume":10,"afterClear":"repeatLast","openedAt":0,"closedAt":99999999999,"phases":[1],"flags":["displayLoopmark"],"releaseConditions":[]}"""
+        val war = """{"id":9169,"priority":1,"longName":"w","spots":[{"id":1,"name":"s","quests":[$free,$quests]}]}"""
+        val s = source69()
+        s.bodies["nice/KR/war/9169"] = war
+        val r = load(env(now69, s), now69).events.single()
+        assertNotNull(r.plan)
+        val walkthrough = r.walkthrough!!
+        assertEquals(EventMissionIssue.TooManyQuests, walkthrough.issue)
+        assertNull(walkthrough.chart)
+        assertEquals(0, s.requests.count { it.startsWith("nice/JP/quest/94000") })
+    }
+
+    @Test
+    fun theLastUpdateTimeOfTheAccountIsTheReportedTime() {
+        val e = env(now69, source69())
+        val raw = EventMissionRawTables("[]", null, null, 5, 9)
+        assertEquals(9L, load(e, now69, raw = raw).lastUpdateTime)
+        val later = EventMissionRawTables("[]", null, null, 5, 20)
+        assertEquals(20L, load(e, now69, raw = later).lastUpdateTime)
+    }
+
+    @Test
+    fun theModeChangesTheChart() {
+        val e = env(now69, source69())
+        val top = load(e, now69, mode = WalkthroughMode.TopFirst).events.single().walkthrough!!.chart!!
+        e.source.requests.clear()
+        val step = load(e, now69, mode = WalkthroughMode.Stepwise).events.single().walkthrough!!.chart!!
+        assertTrue(e.source.requests.isEmpty())
+        assertTrue(top != step)
+    }
+
+    @Test
+    fun accountProgressMarksTheEarlierStepsPassed() {
+        val e = env(now69, source69())
+        val chart = load(e, now69).events.single().walkthrough!!.chart!!
+        val first = chart.first() as WalkthroughStep.StoryClear
+        val clears = first.quests.joinToString(",") { """{"questId":${it.id},"clearNum":1}""" }
+        val raw = EventMissionRawTables("[]", null, "[$clears]", 5, 9)
+        val marked = load(e, now69, raw = raw).events.single().walkthrough!!
+        assertEquals(StepStatus.Passed, marked.status!!.first())
+        assertEquals(StepStatus.Ahead, marked.status.last())
     }
 
     @Test

@@ -1,6 +1,28 @@
 package io.github.fate_grand_automata.ui.account
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +31,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,11 +50,16 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.EventMissionEvent
 import io.github.fate_grand_automata.capture.EventMissionIssue
 import io.github.fate_grand_automata.capture.EventMissionOverview
+import io.github.fate_grand_automata.capture.EventWalkthrough
+import io.github.fate_grand_automata.prefs.core.WalkthroughView
 import io.github.fate_grand_automata.scripts.event.EventRoutePlan
+import io.github.fate_grand_automata.scripts.event.StepNote
+import io.github.fate_grand_automata.scripts.event.StepStatus
 import io.github.fate_grand_automata.scripts.event.WaitReason
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
+import io.github.fate_grand_automata.scripts.event.WalkthroughStep
 import io.github.fate_grand_automata.scripts.weekly.RouteItem
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
-import io.github.fate_grand_automata.util.grouped
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -103,42 +129,90 @@ private fun Notice(text: String, tag: String) {
     Text(text, Modifier.testTag(tag), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 }
 
+private val TWO_COLUMN_WIDTH = 600.dp
+private val PANE_PADDING = 32.dp
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DashboardEventMissionsSection(
-    state: EventMissionUiState, now: Long, onRecalculate: () -> Unit, onSetOff: (eventId: Int, questId: Int, off: Boolean) -> Unit,
+    state: EventMissionUiState, now: Long, view: WalkthroughView,
+    onRecalculate: () -> Unit, onMode: (WalkthroughMode) -> Unit, onView: (WalkthroughView) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().testTag("event-missions-section"), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        val overview = state.overview
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.dashboard_nav_event_missions), Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Button(onClick = onRecalculate, enabled = !state.loading, modifier = Modifier.testTag("event-missions-recalculate")) {
-                Text(stringResource(R.string.event_missions_recalculate))
+    val overview = state.overview
+    val events = overview?.events.orEmpty().filter { it.endedAt > now }
+    val krView = overview?.server == "KR"
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("event-missions-section")) {
+        val twoColumns = maxWidth + PANE_PADDING >= TWO_COLUMN_WIDTH
+        val separate = twoColumns && events.size == 1
+        Column(
+            Modifier.fillMaxSize().then(if (separate) Modifier else Modifier.verticalScroll(rememberScrollState())),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.dashboard_nav_event_missions), Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Button(onClick = onRecalculate, enabled = !state.loading, modifier = Modifier.testTag("event-missions-recalculate")) {
+                    Text(stringResource(R.string.event_missions_recalculate))
+                }
+            }
+            FlowRow(Modifier.fillMaxWidth().testTag("walkthrough-selectors"), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModeSelector(state.mode, onMode)
+                if (krView) ViewSelector(view, onView)
+            }
+            if (overview == null) {
+                Text(stringResource(R.string.event_missions_loading), Modifier.testTag("event-missions-loading"), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                if (overview.cacheOnly) Notice(stringResource(R.string.event_missions_notice_cache), "event-missions-notice-cache")
+                if (overview.incomplete) Notice(stringResource(R.string.event_missions_notice_incomplete), "event-missions-notice-incomplete")
+                overview.issue?.let { Notice(issueText(it), "event-missions-issue") }
+                if (events.isEmpty() && overview.issue == null) {
+                    Text(stringResource(R.string.event_missions_none), Modifier.testTag("event-missions-none"), style = MaterialTheme.typography.bodyMedium)
+                }
+                events.forEach {
+                    EventBlock(it, overview.lastUpdateTime, now, if (krView) view else WalkthroughView.Current, twoColumns, separate, Modifier.then(if (separate) Modifier.weight(1f) else Modifier))
+                }
             }
         }
-        if (overview == null) {
-            Text(stringResource(R.string.event_missions_loading), Modifier.testTag("event-missions-loading"), style = MaterialTheme.typography.bodyMedium)
-        } else {
-            val events = overview.events.filter { it.endedAt > now }
-            if (overview.cacheOnly) Notice(stringResource(R.string.event_missions_notice_cache), "event-missions-notice-cache")
-            if (overview.incomplete) Notice(stringResource(R.string.event_missions_notice_incomplete), "event-missions-notice-incomplete")
-            overview.issue?.let { Notice(issueText(it), "event-missions-issue") }
-            if (events.isEmpty() && overview.issue == null) {
-                Text(stringResource(R.string.event_missions_none), Modifier.testTag("event-missions-none"), style = MaterialTheme.typography.bodyMedium)
-            }
-            events.forEach { EventBlock(it, overview, state, now, onSetOff) }
+    }
+}
+
+@Composable
+private fun ModeSelector(mode: WalkthroughMode, onMode: (WalkthroughMode) -> Unit) {
+    val items = listOf(
+        WalkthroughMode.TopFirst to R.string.walkthrough_mode_top, WalkthroughMode.Stepwise to R.string.walkthrough_mode_step,
+    )
+    SingleChoiceSegmentedButtonRow(Modifier.widthIn(min = 300.dp).testTag("walkthrough-mode")) {
+        items.forEachIndexed { index, (m, label) ->
+            SegmentedButton(
+                selected = mode == m, onClick = { onMode(m) }, shape = SegmentedButtonDefaults.itemShape(index, items.size),
+                modifier = Modifier.testTag("walkthrough-mode:${m.name}"),
+            ) { Text(stringResource(label), maxLines = 1) }
+        }
+    }
+}
+
+@Composable
+private fun ViewSelector(view: WalkthroughView, onView: (WalkthroughView) -> Unit) {
+    val items = listOf(
+        WalkthroughView.Chart to R.string.walkthrough_view_chart, WalkthroughView.Current to R.string.walkthrough_view_current,
+    )
+    SingleChoiceSegmentedButtonRow(Modifier.widthIn(min = 300.dp).testTag("walkthrough-view")) {
+        items.forEachIndexed { index, (v, label) ->
+            SegmentedButton(
+                selected = view == v, onClick = { onView(v) }, shape = SegmentedButtonDefaults.itemShape(index, items.size),
+                modifier = Modifier.testTag("walkthrough-view:${v.name}"),
+            ) { Text(stringResource(label), maxLines = 1) }
         }
     }
 }
 
 @Composable
 private fun EventBlock(
-    event: EventMissionEvent, overview: EventMissionOverview, state: EventMissionUiState, now: Long,
-    onSetOff: (Int, Int, Boolean) -> Unit,
+    event: EventMissionEvent, lastUpdateTime: Long?, now: Long, view: WalkthroughView, twoColumns: Boolean, separate: Boolean, modifier: Modifier,
 ) {
-    Column(Modifier.fillMaxWidth().testTag("event-mission-route:${event.eventId}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth().testTag("event-mission-route:${event.eventId}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OverviewTitle(event.name)
         Column(Modifier.testTag("event-mission-header:${event.eventId}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(R.string.event_missions_ends, eventDateTime(event.endedAt)), style = MaterialTheme.typography.bodyMedium)
@@ -148,42 +222,56 @@ private fun EventBlock(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            overview.snapshotTime?.let {
+            lastUpdateTime?.let {
                 Text(asOfText(it, now), Modifier.testTag("event-mission-as-of:${event.eventId}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (event.plan?.noAccountState == true) Notice(stringResource(R.string.event_missions_notice_no_state), "event-mission-notice-no-state:${event.eventId}")
             if (event.plan?.usedJp == true) Notice(stringResource(R.string.event_missions_notice_jp), "event-mission-notice-jp:${event.eventId}")
         }
         event.issue?.let { Notice(issueText(it), "event-mission-issue:${event.eventId}") }
-        event.plan?.let { PlanBody(event.eventId, it, state.loading, onSetOff) }
+        val plan = event.plan ?: return@Column
+        val wt = event.walkthrough
+        wt?.issue?.let { Notice(issueText(it), "event-mission-walkthrough-issue:${event.eventId}") }
+        val missionColumn = @Composable { m: Modifier -> Column(m.testTag("walkthrough-missions-column"), verticalArrangement = Arrangement.spacedBy(10.dp)) { MissionColumn(event.eventId, plan) } }
+        val mainColumn = @Composable { m: Modifier ->
+            Column(m.testTag("walkthrough-main-column"), verticalArrangement = Arrangement.spacedBy(10.dp)) { MainColumn(event.eventId, plan, wt, view) }
+        }
+        if (twoColumns) {
+            Row(Modifier.fillMaxWidth().then(if (separate) Modifier.weight(1f) else Modifier), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                val scroll = if (separate) Modifier.fillMaxHeight().verticalScroll(rememberScrollState()) else Modifier
+                missionColumn(Modifier.weight(0.4f).then(scroll))
+                mainColumn(Modifier.weight(0.6f).then(scroll))
+            }
+        } else {
+            mainColumn(Modifier.fillMaxWidth())
+            missionColumn(Modifier.fillMaxWidth())
+        }
     }
 }
 
 @Composable
-private fun PlanBody(eventId: Int, plan: EventRoutePlan, loading: Boolean, onSetOff: (Int, Int, Boolean) -> Unit) {
-    Text(stringResource(R.string.event_missions_route), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-    if (plan.items.isEmpty()) {
-        Text(stringResource(R.string.event_missions_route_empty), Modifier.testTag("event-mission-route-empty:$eventId"), style = MaterialTheme.typography.bodyMedium)
+private fun MissionColumn(eventId: Int, plan: EventRoutePlan) {
+    Text(stringResource(R.string.walkthrough_missions), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    if (plan.routed.isEmpty()) {
+        Text(stringResource(R.string.walkthrough_missions_none), Modifier.testTag("walkthrough-missions-empty:$eventId"), style = MaterialTheme.typography.bodyMedium)
     }
-    plan.items.forEach { QuestRow(eventId, it.quest, it.count, true, onSetOff) }
-    if (plan.items.isNotEmpty()) {
-        Text(
-            stringResource(R.string.event_missions_total_ap, plan.totalAp.grouped()), Modifier.testTag("event-mission-total:$eventId"),
-            style = MaterialTheme.typography.titleSmall,
-        )
+    plan.routed.forEach { m ->
+        val left = plan.remaining[m.id] ?: m.route.target
+        Column(Modifier.fillMaxWidth().testTag("walkthrough-mission:${m.id}")) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(m.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "${(m.route.target - left).coerceAtLeast(0)} / ${m.route.target}", Modifier.testTag("walkthrough-mission-progress:${m.id}"),
+                    style = MaterialTheme.typography.bodyMedium.tnum(),
+                )
+            }
+            if (m.partyNote != null) Text(
+                stringResource(R.string.event_missions_party_note), Modifier.testTag("event-mission-party:${m.id}"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
     plan.solverError?.let { Notice(stringResource(R.string.event_missions_solver_error, it), "event-mission-solver-error:$eventId") }
-    val party = plan.routed.filter { it.partyNote != null }
-    party.forEach {
-        Text(
-            "${it.name} · ${stringResource(R.string.event_missions_party_note)}", Modifier.testTag("event-mission-party:${it.id}"),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    if (plan.switchedOff.isNotEmpty()) {
-        Text(stringResource(R.string.event_missions_left_out), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        plan.switchedOff.forEach { QuestRow(eventId, it, 0, false, onSetOff) }
-    }
     if (plan.manual.isNotEmpty()) {
         Collapsible("event-mission-manual-list:$eventId", stringResource(R.string.event_missions_manual), plan.manual.size) {
             plan.manual.forEach {
@@ -209,6 +297,78 @@ private fun PlanBody(eventId: Int, plan: EventRoutePlan, loading: Boolean, onSet
             }
         }
     }
+    if (plan.randomCount > 0) {
+        Text(
+            stringResource(R.string.event_missions_random, plan.randomCount), Modifier.testTag("event-mission-random:$eventId"),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MainColumn(eventId: Int, plan: EventRoutePlan, wt: EventWalkthrough?, view: WalkthroughView) {
+    val chart = wt?.chart
+    if (wt != null && view == WalkthroughView.Chart && chart != null) {
+        val status = wt.status.orEmpty()
+        val now = status.indexOf(StepStatus.Now)
+        val requester = remember { BringIntoViewRequester() }
+        var shown by rememberSaveable("walkthrough-scrolled:$eventId") { mutableStateOf(false) }
+        LaunchedEffect(now) {
+            if (!shown && now > 0) {
+                shown = true
+                runCatching { requester.bringIntoView() }
+            }
+        }
+        Column(Modifier.fillMaxWidth().testTag("walkthrough-chart:$eventId"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            chart.forEachIndexed { i, step ->
+                val st = status.getOrNull(i)
+                StepRow(
+                    "c$i", step, st, i + 1, emptySet(),
+                    Modifier.then(if (st == StepStatus.Now) Modifier.bringIntoViewRequester(requester) else Modifier).testTag("walkthrough-step:$i"),
+                )
+            }
+        }
+    } else if (wt != null) {
+        CurrentBody(eventId, wt)
+    } else {
+        Text(stringResource(R.string.event_missions_route_empty), Modifier.testTag("event-mission-route-empty:$eventId"), style = MaterialTheme.typography.bodyMedium)
+    }
+    ExtraLists(eventId, plan)
+}
+
+@Composable
+private fun CurrentBody(eventId: Int, wt: EventWalkthrough) {
+    val current = wt.current
+    val unverified = current.unverified.map { it.id }.toSet()
+    Column(Modifier.fillMaxWidth().testTag("walkthrough-current:$eventId"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val ex = current.ex
+        if (ex != null) {
+            BlockTitle(stringResource(R.string.walkthrough_after_story))
+            if (current.remaining.isEmpty()) {
+                Text(stringResource(R.string.event_missions_route_empty), Modifier.testTag("walkthrough-current-empty"), style = MaterialTheme.typography.bodyMedium)
+            }
+            QuestLines("after", current.remaining, unverified)
+            StepRow("ex", ex, null, null, unverified, Modifier.testTag("walkthrough-current-ex"))
+        } else {
+            BlockTitle(stringResource(R.string.walkthrough_next_story))
+            current.untilNextStory.forEachIndexed { i, step -> StepRow("n$i", step, null, null, unverified, Modifier.testTag("walkthrough-current-step:$i")) }
+            BlockTitle(stringResource(R.string.walkthrough_remaining_missions))
+            if (current.remaining.isEmpty()) {
+                Text(stringResource(R.string.event_missions_route_empty), Modifier.testTag("walkthrough-current-empty"), style = MaterialTheme.typography.bodyMedium)
+            }
+            QuestLines("rest", current.remaining, unverified)
+        }
+    }
+}
+
+@Composable
+private fun BlockTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+}
+
+@Composable
+private fun ExtraLists(eventId: Int, plan: EventRoutePlan) {
     if (plan.lockedQuests.isNotEmpty()) {
         Collapsible("event-mission-locked-list:$eventId", stringResource(R.string.event_missions_locked), plan.lockedQuests.size) {
             plan.lockedQuests.forEach { l ->
@@ -233,33 +393,119 @@ private fun PlanBody(eventId: Int, plan: EventRoutePlan, loading: Boolean, onSet
             }
         }
     }
-    if (plan.randomCount > 0) {
-        Text(
-            stringResource(R.string.event_missions_random, plan.randomCount), Modifier.testTag("event-mission-random:$eventId"),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+}
+
+@Composable
+private fun StepRow(key: String, step: WalkthroughStep, status: StepStatus?, number: Int?, unverified: Set<Int>, modifier: Modifier) {
+    val passedText = stringResource(R.string.walkthrough_step_passed)
+    val dim = status == StepStatus.Passed
+    Row(
+        modifier.fillMaxWidth().alpha(if (dim) 0.5f else 1f)
+            .then(if (status == StepStatus.Now) Modifier.background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small).padding(6.dp) else Modifier)
+            .semantics { if (dim) stateDescription = passedText },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (number != null) {
+            Box(
+                Modifier.size(28.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Text(number.toString(), style = MaterialTheme.typography.labelMedium.tnum()) }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (status == StepStatus.Now) {
+                Text(stringResource(R.string.walkthrough_now), Modifier.testTag("walkthrough-now:$key"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            StepBody(key, step, unverified)
+        }
+    }
+}
+
+@Composable
+private fun StepBody(key: String, step: WalkthroughStep, unverified: Set<Int>) {
+    when (step) {
+        is WalkthroughStep.StoryClear -> {
+            StepTitle(stringResource(R.string.walkthrough_story, step.quests.joinToString(", ") { it.name }))
+            Notes(key, step.notes)
+        }
+        is WalkthroughStep.FirstClears -> {
+            StepTitle(stringResource(R.string.walkthrough_first_clears))
+            QuestLines(key, step.quests.map { RouteItem(it, 1) }, unverified, showCount = false)
+        }
+        is WalkthroughStep.FreeRuns -> {
+            StepTitle(stringResource(R.string.walkthrough_free_runs))
+            QuestLines(key, step.items, unverified)
+            Notes(key, step.notes)
+        }
+        is WalkthroughStep.Opens -> StepTitle(stringResource(R.string.walkthrough_opens, eventDateTime(step.at)))
+        is WalkthroughStep.AfterStory -> {
+            StepTitle(stringResource(R.string.walkthrough_after_story))
+            QuestLines(key, step.items, unverified)
+            if (step.extraQuests.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.walkthrough_extra_quests, step.extraQuests.joinToString(", ") { it.name }),
+                    Modifier.testTag("walkthrough-extra:$key"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Notes(key, step.notes)
+        }
+        is WalkthroughStep.Ex -> {
+            StepTitle(stringResource(R.string.walkthrough_ex))
+            step.farm?.let { Text(stringResource(R.string.walkthrough_ex_farm, it.name), Modifier.testTag("walkthrough-ex-farm:$key"), style = MaterialTheme.typography.bodyMedium) }
+            if (step.highDifficulty.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.walkthrough_ex_high, step.highDifficulty.joinToString(", ") { it.name }),
+                    Modifier.testTag("walkthrough-ex-high:$key"), style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        is WalkthroughStep.Stopped -> Text(
+            stringResource(R.string.walkthrough_stopped, step.reason), Modifier.testTag("walkthrough-stopped:$key"),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
         )
     }
 }
 
 @Composable
-private fun QuestRow(eventId: Int, quest: RouteQuest, count: Int, on: Boolean, onSetOff: (Int, Int, Boolean) -> Unit) {
-    val description = stringResource(R.string.event_missions_use_quest, quest.name)
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("event-mission-row:${quest.id}"),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(quest.spot, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(quest.name, style = MaterialTheme.typography.bodyMedium)
+private fun StepTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall)
+}
+
+@Composable
+private fun QuestLines(key: String, items: List<RouteItem>, unverified: Set<Int>, showCount: Boolean = true) {
+    items.forEach { item ->
+        val quest = item.quest
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 40.dp).testTag("walkthrough-quest:$key:${quest.id}"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("${quest.spot} · ${quest.ap} AP", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(quest.name, style = MaterialTheme.typography.bodyMedium)
+                if (quest.id in unverified) {
+                    Text(
+                        stringResource(R.string.walkthrough_check_condition), Modifier.testTag("walkthrough-unverified:$key:${quest.id}"),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            if (showCount) Text(
+                stringResource(R.string.walkthrough_count, item.count), Modifier.testTag("walkthrough-count:$key:${quest.id}"),
+                style = MaterialTheme.typography.bodyMedium.tnum(),
+            )
         }
-        if (on) Text(
-            stringResource(R.string.event_missions_ap_count, quest.ap, count), Modifier.testTag("event-mission-count:${quest.id}"),
-            style = MaterialTheme.typography.bodyMedium.tnum(),
-        ) else Text("${quest.ap} AP", style = MaterialTheme.typography.bodyMedium.tnum())
-        Switch(
-            checked = on, onCheckedChange = { onSetOff(eventId, quest.id, !it) },
-            modifier = Modifier.testTag("event-mission-switch:${quest.id}").semantics { contentDescription = description },
-        )
+    }
+}
+
+@Composable
+private fun Notes(key: String, notes: List<StepNote>) {
+    notes.forEachIndexed { i, note ->
+        val text = when (note) {
+            is StepNote.Party -> stringResource(R.string.event_missions_party_note)
+            is StepNote.TrainingOpens -> stringResource(R.string.walkthrough_training_opens, note.missions.joinToString(", ") { it.name })
+            is StepNote.CheckYourself -> stringResource(R.string.walkthrough_check_yourself, note.mission.name)
+            is StepNote.CheckCondition -> stringResource(R.string.walkthrough_check_condition)
+        }
+        Text(text, Modifier.testTag("walkthrough-note:$key:$i"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

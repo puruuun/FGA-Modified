@@ -28,6 +28,7 @@ internal class EventMissionRawTables(
     val details: String?,
     val quests: String?,
     val snapshotTime: Long,
+    val lastUpdateTime: Long = snapshotTime,
 )
 
 internal data class EventMissionAccount(val progress: EventMissionProgress, val snapshotTime: Long)
@@ -35,7 +36,7 @@ internal data class EventMissionAccount(val progress: EventMissionProgress, val 
 internal fun eventMissionRawTables(state: AccountState): EventMissionRawTables? {
     val missions = state.rawTables["userEventMission"] ?: return null
     return EventMissionRawTables(
-        missions, state.rawTables["userEventMissionConditionDetail"], state.rawTables["userQuest"], state.snapshotTime
+        missions, state.rawTables["userEventMissionConditionDetail"], state.rawTables["userQuest"], state.snapshotTime, state.lastUpdateTime
     )
 }
 

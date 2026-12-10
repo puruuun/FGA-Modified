@@ -34,7 +34,6 @@ data class EventRoutePlan(
     val lockedQuests: List<LockedQuest>,
     val noEnemyData: List<RouteQuest>,
     val noPhases: List<NoPhaseQuest>,
-    val switchedOff: List<RouteQuest>,
     val remaining: Map<Int, Int>,
     val randomCount: Int,
     val doneCount: Int,
@@ -94,7 +93,6 @@ object EventMissionRoute {
         enemyTexts: Map<Int, String?>,
         progress: EventProgress?,
         now: Long,
-        switchedOffQuests: Set<Int> = emptySet(),
         maxNodes: Int = 200_000
     ): EventRoutePlan {
         val remaining = missions.missions.associate { it.id to remaining(it, progress) }
@@ -136,15 +134,13 @@ object EventMissionRoute {
         }
         val openQuests = open.map { it.quest.let { q -> EventEnemies.attach(q, enemyTexts[q.id]) } }
         val noEnemy = openQuests.filterNot { it.enemyDataAvailable }
-        val switchedOff = openQuests.filter { it.id in switchedOffQuests }
-        val usable = openQuests.filter { it.id !in switchedOffQuests }
 
         var items = emptyList<RouteItem>()
         var solverError: String? = null
         val byId = routable.associateBy { it.id }
         try {
             val plan = WeeklyRouteSolver.solve(
-                routable.map { it.route.copy(target = remaining.getValue(it.id)) }, usable,
+                routable.map { it.route.copy(target = remaining.getValue(it.id)) }, openQuests,
                 excludedWars = emptySet(), maxNodes = maxNodes, allowEvent = true
             )
             items = plan.items.sortedWith(compareBy({ it.quest.spotId }, { it.quest.id }))
@@ -157,7 +153,7 @@ object EventMissionRoute {
 
         return EventRoutePlan(
             items, items.sumOf { it.quest.ap.toLong() * it.count }, manual, waiting, closed, meta, locked, noEnemy,
-            quests.noPhases, switchedOff, remaining, missions.randomCount, done.size, missions.missions.size,
+            quests.noPhases, remaining, missions.randomCount, done.size, missions.missions.size,
             missions.usedJp, progress == null, solverError, routable
         )
     }
