@@ -22,6 +22,7 @@ internal class BattleConfig(
     override val commandStartCombineMode by prefs.commandStartCombineMode
     override val commandStartMaxTurns by prefs.commandStartMaxTurns
     override val commandStartStunEnabled by prefs.commandStartStunEnabled
+    override val commandStartStunSkip by prefs.commandStartStunSkip
     override val commandStartStunTarget by prefs.commandStartStunTarget
     override val secondaryStartEnabled by prefs.secondaryStartEnabled
     override val secondaryStartServant by prefs.secondaryStartServant

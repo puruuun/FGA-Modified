@@ -295,11 +295,13 @@ fun CommandStartGroup(config: BattleConfigCore) {
                     Switch(checked = stunEnabled, onCheckedChange = { stunEnabled = it }, colors = FGASwitchColors())
                 }
                 if (stunEnabled) {
-                    config.commandStartStunTarget.DropdownPreference(
-                        title = stringResource(R.string.command_start_stun_target),
-                        entries = mapOf(0 to stringResource(R.string.command_start_stun_target_none)) +
-                            (1..3).associateWith { stringResource(R.string.command_start_stun_enemy_slot, it) }
+                    val skipValue = stringResource(R.string.command_start_stun_skip_value)
+                    config.commandStartStunSkip.StepperPreference(
+                        title = stringResource(R.string.command_start_stun_skip),
+                        valueRange = 1..99,
+                        valueRepresentation = { skipValue.format(it) }
                     )
+                    StunTargetPreference(config.commandStartStunTarget)
                 }
             }
         }

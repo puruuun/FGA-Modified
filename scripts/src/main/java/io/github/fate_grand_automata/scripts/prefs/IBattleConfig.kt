@@ -19,7 +19,8 @@ interface IBattleConfig : IExecutionProfile {
     val commandStartCombineMode: CommandStartCombineMode
     val commandStartMaxTurns: Int
     val commandStartStunEnabled: Boolean
-    val commandStartStunTarget: Int
+    val commandStartStunSkip: Int
+    val commandStartStunTarget: String
     val secondaryStartEnabled: Boolean
     val secondaryStartServant: Int
     val secondaryStartCardCount: Int

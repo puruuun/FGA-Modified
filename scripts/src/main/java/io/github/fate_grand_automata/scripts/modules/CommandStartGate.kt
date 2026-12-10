@@ -49,8 +49,9 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
     val hasDuplicateTargets get() = conditions.map { it.slot }.let { it.size != it.toSet().size }
     private val maxWaitingTurns = config.commandStartMaxTurns.coerceAtLeast(0)
     val stunEnabled = mode == CommandStartMode.CardCount && config.commandStartStunEnabled
-    val stunTarget: EnemyTarget.Normal? =
-        if (stunEnabled) EnemyTarget.list.getOrNull(config.commandStartStunTarget - 1) else null
+    val stunSkip = config.commandStartStunSkip.coerceAtLeast(1)
+    val stunTarget: EnemyTarget? =
+        if (stunEnabled) EnemyTarget.fromCode(config.commandStartStunTarget) else null
 
     private var start: CommandPosition? = null
     private var startTotalTurns = 0
@@ -60,7 +61,7 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
         private set
 
     val isWaiting get() = mode == CommandStartMode.CardCount && start == null
-    val shouldStunNow get() = stunEnabled && isWaiting && waitingTurns == 0
+    val shouldStunNow get() = stunEnabled && isWaiting && waitingTurns == stunSkip - 1
 
     sealed class Result {
         data class Ready(val count: Int, val profileIndex: Int = 0, val colours: CardColourCounts = CardColourCounts()) : Result()

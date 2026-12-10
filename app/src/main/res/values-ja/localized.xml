@@ -220,11 +220,12 @@
     <string name="command_start_waiting_many_item">"サーヴァント%1$d番、現在%2$d枚 (最小%3$s枚)、%4$s"</string>
     <string name="command_start_third_servant">"3番目の条件: 対象サーヴァント"</string>
     <string name="command_start_duplicate_targets_all">"各条件に異なるサーヴァントを選択してください。"</string>
-    <string name="command_start_stun_title">"初回スキップ時にスタン使用"</string>
+    <string name="command_start_stun_title">"スキップ時にスタン使用"</string>
+    <string name="command_start_stun_skip">"発動するスキップ回数"</string>
+    <string name="command_start_stun_skip_value">"%1$d回目"</string>
     <string name="command_start_stun_summary">"魔術礼装スキル2(ガンド)を使用"</string>
     <string name="command_start_stun_target">"スタン対象"</string>
     <string name="command_start_stun_target_none">"なし"</string>
-    <string name="command_start_stun_enemy_slot">"敵 %1$d"</string>
     <string name="p_battle_config_name">"パーティー名"</string>
     <string name="p_battle_config_notes">"メモ"</string>
     <string name="p_battle_config_party">"パーティー"</string>

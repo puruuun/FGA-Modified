@@ -41,7 +41,8 @@ class CommandStartGateTest {
         thirdColours: CardColourCounts = CardColourCounts(),
         thirdCombine: CommandStartCombineMode = CommandStartCombineMode.And,
         stun: Boolean = false,
-        stunTarget: Int = 0
+        stunTarget: String = "",
+        stunSkip: Int = 1
     ): CommandStartGate {
         val config = mockk<IBattleConfig>()
         every { config.commandStartMode } returns mode
@@ -58,6 +59,7 @@ class CommandStartGateTest {
         every { config.commandStartMaxTurns } returns limit
         every { config.commandStartStunEnabled } returns stun
         every { config.commandStartStunTarget } returns stunTarget
+        every { config.commandStartStunSkip } returns stunSkip
         every { config.secondaryStartEnabled } returns (second != null)
         every { config.secondaryStartServant } returns (second ?: 2)
         every { config.secondaryStartCardCount } returns secondRequired
@@ -200,16 +202,18 @@ class CommandStartGateTest {
         assertThat(gate.requiredCards).isEqualTo(1)
     }
     @Test
-    fun `stun targets one to three map to the normal enemy slots and zero means none`() {
-        assertThat(gate(stun = true, stunTarget = 1).stunTarget).isEqualTo(EnemyTarget.A)
-        assertThat(gate(stun = true, stunTarget = 2).stunTarget).isEqualTo(EnemyTarget.B)
-        assertThat(gate(stun = true, stunTarget = 3).stunTarget).isEqualTo(EnemyTarget.C)
-        assertThat(gate(stun = true, stunTarget = 0).stunTarget).isEqualTo(null)
+    fun `stun target codes map to every enemy layout and an empty code means none`() {
+        assertThat(gate(stun = true, stunTarget = "1").stunTarget).isEqualTo(EnemyTarget.A)
+        assertThat(gate(stun = true, stunTarget = "2").stunTarget).isEqualTo(EnemyTarget.B)
+        assertThat(gate(stun = true, stunTarget = "3").stunTarget).isEqualTo(EnemyTarget.C)
+        assertThat(gate(stun = true, stunTarget = "").stunTarget).isEqualTo(null)
+        assertThat(gate(stun = true, stunTarget = "5").stunTarget).isEqualTo(EnemyTarget.SixTopMiddle)
+        assertThat(gate(stun = true, stunTarget = "R").stunTarget).isEqualTo(EnemyTarget.RaidBoss)
     }
 
     @Test
-    fun `a stored stun target outside zero to three counts as none`() {
-        for (value in listOf(7, -1, 4, Int.MIN_VALUE, Int.MAX_VALUE)) {
+    fun `an unknown stun target code counts as none`() {
+        for (value in listOf("Z", "0", "10", "t5", " 5", "a")) {
             val gate = gate(stun = true, stunTarget = value)
             assertTrue(gate.stunEnabled)
             assertThat(gate.stunTarget).isEqualTo(null)
@@ -218,9 +222,32 @@ class CommandStartGateTest {
 
     @Test
     fun `stun is never enabled in basic mode or with the switch off`() {
-        assertFalse(gate(mode = CommandStartMode.Basic, stun = true, stunTarget = 2).shouldStunNow)
-        assertThat(gate(mode = CommandStartMode.Basic, stun = true, stunTarget = 2).stunTarget).isEqualTo(null)
-        assertFalse(gate(stun = false, stunTarget = 2).shouldStunNow)
+        assertFalse(gate(mode = CommandStartMode.Basic, stun = true, stunTarget = "2").shouldStunNow)
+        assertThat(gate(mode = CommandStartMode.Basic, stun = true, stunTarget = "2").stunTarget).isEqualTo(null)
+        assertFalse(gate(stun = false, stunTarget = "2").shouldStunNow)
+    }
+
+    @Test
+    fun `a stored stun skip below one counts as one`() {
+        for (value in listOf(0, -3, Int.MIN_VALUE)) {
+            val gate = gate(stun = true, stunSkip = value)
+            assertThat(gate.stunSkip).isEqualTo(1)
+            assertTrue(gate.shouldStunNow)
+        }
+    }
+
+    @Test
+    fun `stun skip two is due only on the second skipped turn of a run`() {
+        val gate = gate(stun = true, stunSkip = 2)
+        assertFalse(gate.shouldStunNow)
+        gate.recordWaitingTurn()
+        assertTrue(gate.shouldStunNow)
+        gate.recordWaitingTurn()
+        assertFalse(gate.shouldStunNow)
+        gate.nextRun()
+        assertFalse(gate.shouldStunNow)
+        gate.recordWaitingTurn()
+        assertTrue(gate.shouldStunNow)
     }
 
     @Test

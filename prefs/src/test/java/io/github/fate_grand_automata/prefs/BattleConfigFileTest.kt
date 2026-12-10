@@ -20,7 +20,8 @@ class BattleConfigFileTest {
             "command_start_card_count" to 3,
             "command_start_max_turns" to 0,
             "command_start_stun" to true,
-            "command_start_stun_target" to 2
+            "command_start_stun_skip" to 3,
+            "command_start_stun_target" to "5"
         )
         assertThat(BattleConfigFile.decode(BattleConfigFile.encode(values))).isEqualTo(values)
     }
@@ -165,7 +166,8 @@ class BattleConfigFileTest {
         assertThat(types["secondary_autoskill_cmd"]).isEqualTo(PrefType.String)
         assertThat(types["command_start_buster"]).isEqualTo(PrefType.Int)
         assertThat(types["command_start_stun"]).isEqualTo(PrefType.Boolean)
-        assertThat(types["command_start_stun_target"]).isEqualTo(PrefType.Int)
+        assertThat(types["command_start_stun_skip"]).isEqualTo(PrefType.Int)
+        assertThat(types["command_start_stun_target"]).isEqualTo(PrefType.String)
         assertThat(types["support_append_skill_max_5"]).isEqualTo(PrefType.Boolean)
         assertThat(types["battle_config_mat"]).isEqualTo(PrefType.StringSet)
         assertThat(types[BattleConfigCore.STREAK_COUNT_KEY]).isEqualTo(PrefType.Int)
