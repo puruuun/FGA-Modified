@@ -125,6 +125,7 @@ object AtlasWeekly {
             }
         } }
         return quest.copy(traits=q.traits("individuality") + q.traits("phaseIndividuality"),enemies=enemies,
+            recommendLv=q.text("recommendLv").ifEmpty { quest.recommendLv }, bond=if (q["bond"] != null) q.number("bond") else quest.bond,
             enemyDataAvailable=enemies.isNotEmpty())
     }
 }

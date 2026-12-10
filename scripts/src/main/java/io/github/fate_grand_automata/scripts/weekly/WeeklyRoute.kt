@@ -11,7 +11,8 @@ data class RouteQuest(
     val traits: Set<Int> = emptySet(), val enemies: List<RouteEnemy> = emptyList(),
     val enemyDataAvailable: Boolean = true, val repeatPhase: Int = 1,
     val spotId: Int = 0, val spotX: Double = 0.0, val spotY: Double = 0.0, val mapId: Int = 0,
-    val spotFreeQuests: Int = 0
+    val spotFreeQuests: Int = 0,
+    val recommendLv: String = "", val bond: Int = 0
 ) {
     fun repeatable(excludedWars: Set<Int>, allowEvent: Boolean = false): Boolean = warId !in excludedWars && ap > 0 &&
         (type == "free" || (allowEvent && type == "event") || id in AtlasWeekly.TREASURE_VAULT_QUESTS) && afterClear == "repeatLast"
@@ -73,7 +74,10 @@ object WeeklyRouteSolver {
 
     val EXCLUDED_WARS: Set<Int> = setOf(MICTLAN_WAR) + ORDEAL_CALL_WARS
 
-    fun solve(missions: List<RouteMission>, quests: List<RouteQuest>, excludedWars: Set<Int>, maxNodes: Int = 200_000, allowEvent: Boolean = false): RoutePlan {
+    fun solve(
+        missions: List<RouteMission>, quests: List<RouteQuest>, excludedWars: Set<Int>, maxNodes: Int = 200_000,
+        allowEvent: Boolean = false, cost: (RouteQuest) -> Int = { it.ap }
+    ): RoutePlan {
         val candidates = quests.filter { it.repeatable(excludedWars, allowEvent) }.sortedWith(order)
         val (supported, manual) = missions.filter { it.target > 0 && !it.meta }.partition { m ->
             m.kind != MissionKind.Unsupported && candidates.any { m.contribution(it) > 0 }
@@ -85,11 +89,11 @@ object WeeklyRouteSolver {
             .filter { (_, v) -> v.any { it > 0 } }
         val cols = all.filterIndexed { i, (q, v) ->
             all.indices.none { j ->
-                j != i && all[j].first.ap <= q.ap && all[j].second.indices.all { all[j].second[it] >= v[it] } &&
-                    (all[j].first.ap < q.ap || all[j].second != v || j < i)
+                j != i && cost(all[j].first) <= cost(q) && all[j].second.indices.all { all[j].second[it] >= v[it] } &&
+                    (cost(all[j].first) < cost(q) || all[j].second != v || j < i)
             }
         }
-        val counts = branchAndBound(target, cols.map { it.first.ap }, cols.map { it.second }, maxNodes)
+        val counts = branchAndBound(target, cols.map { cost(it.first) }, cols.map { it.second }, maxNodes)
         return RoutePlan(cols.indices.filter { counts[it] > 0 }.map { RouteItem(cols[it].first, counts[it]) }, manual)
     }
 
