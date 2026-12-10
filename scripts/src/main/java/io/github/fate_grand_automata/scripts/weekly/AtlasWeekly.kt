@@ -6,7 +6,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.*
 
-/** Strict adapter for official Atlas JSON. Unknown condition combinations stay manual. */
 object AtlasWeekly {
     const val CHALDEA_GATE_DAILY_WAR = 1002
     val TREASURE_VAULT_QUESTS = setOf(94061636)
@@ -55,10 +54,8 @@ object AtlasWeekly {
             meta = c?.text("condType") == "eventMissionClear")
     }
 
-    /** Only main-record 1 / 1.5 / 2, not events, daily gates, strengthening, or part 3. */
     fun mainStoryWar(id: Int) = id in 100..108 || id in 201..204 || id in 300..407
 
-    // Typed decoding of the war export: it is about 25 MB, so no JSON tree is built for it.
     @Serializable private class WarDto(
         val id: Int = 0, val eventId: Int = 0, val priority: Int = 0, val longName: String = "", val banner: String = "",
         val maps: List<MapDto> = emptyList(), val spots: List<SpotDto> = emptyList()
@@ -80,7 +77,6 @@ object AtlasWeekly {
     @OptIn(ExperimentalSerializationApi::class)
     fun quests(stream: InputStream, now: Long, log: (String) -> Unit = {}): List<RouteQuest> = select(lenient.decodeFromStream<List<WarDto>>(stream), now, log)
 
-    /** The route quests and the chapter data of their wars, read from the same war export. */
     class Wars(val quests: List<RouteQuest>, val wars: Map<Int, WarInfo>)
 
     fun wars(json: String, now: Long, log: (String) -> Unit = {}): Wars = withWars(lenient.decodeFromString<List<WarDto>>(json), now, log)
@@ -96,7 +92,6 @@ object AtlasWeekly {
         })
     }
 
-    /** Repeatable main-story free quests: AP cost, still open, and not closed by an `afterClear` such as Fuyuki's danger zone. */
     private fun select(wars: List<WarDto>, now: Long, log: (String) -> Unit): List<RouteQuest> = wars.flatMap { w ->
         val daily = w.id == CHALDEA_GATE_DAILY_WAR
         if (!daily && (!mainStoryWar(w.id) || w.eventId != 0)) emptyList() else
