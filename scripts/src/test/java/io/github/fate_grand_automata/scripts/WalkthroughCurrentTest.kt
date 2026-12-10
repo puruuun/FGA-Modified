@@ -22,6 +22,25 @@ class WalkthroughCurrentTest {
         }
     }
 
+    @Test fun `the current view after the story shows the merged first clear`() {
+        val clears = input.war.oneTime.associate { it.id to 1 }
+        val progress = EventProgress(questClears = clears)
+        for (mode in modes) {
+            val current = Walkthrough.current(input, mode, progress, start + 20 * 86400)
+            assertNotNull(current.ex)
+            assertTrue(current.remainingFirstClearIds.isNotEmpty(), "$mode")
+            val after = current.untilNextStory.filterIsInstance<WalkthroughStep.AfterStory>().last()
+            assertEquals(after.firstClearIds, current.remainingFirstClearIds)
+            for (id in current.remainingFirstClearIds) {
+                assertTrue(id !in clears)
+                val item = current.remaining.single { it.quest.id == id }
+                assertEquals(after.items.single { it.quest.id == id }.count, item.count)
+                assertTrue(item.count >= 2)
+                assertTrue(current.untilNextStory.filterIsInstance<WalkthroughStep.FirstClears>().none { f -> f.quests.any { it.id == id } })
+            }
+        }
+    }
+
     @Test fun `current after the story shows after-story and ex`() {
         val progress = EventProgress(
             missionStates = input.missions.missions.associate { it.id to 4 },
