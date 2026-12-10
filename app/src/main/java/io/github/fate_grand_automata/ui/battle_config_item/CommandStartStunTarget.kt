@@ -1,12 +1,18 @@
 package io.github.fate_grand_automata.ui.battle_config_item
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,6 +33,8 @@ import io.github.fate_grand_automata.scripts.models.EnemyTarget
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.ui.skill_maker.SkillMakerEnemyTarget
+
+private val MinTargetWidth = 440.dp
 
 @Composable
 internal fun StunTargetPreference(pref: Pref<String>) {
@@ -64,8 +72,13 @@ private fun StunTargetDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth(0.95f)) {
             Column {
-                Box(Modifier.fillMaxWidth().height(340.dp)) {
-                    SkillMakerEnemyTarget(selected = selected, onSelect = onSelect)
+                BoxWithConstraints(Modifier.fillMaxWidth().height(340.dp)) {
+                    val contentWidth = maxOf(maxWidth, MinTargetWidth)
+                    Box(Modifier.fillMaxSize().horizontalScroll(rememberScrollState())) {
+                        Box(Modifier.width(contentWidth).fillMaxHeight()) {
+                            SkillMakerEnemyTarget(selected = selected, onSelect = onSelect)
+                        }
+                    }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(8.dp),
