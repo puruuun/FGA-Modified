@@ -49,7 +49,7 @@ Because this option is fixed to the first turn, the wave number selector is hidd
 
 Turning on **Stun on a skipped turn** makes FGA stun an enemy with Mystic Code **skill 2 (Gandr)** on the skipped turn you choose. The switch is shown and used only in **Command card count mode**, and is off by default.
 
-1. **Skipped turn to stun on** (1-99, default 1) means "the Nth skipped turn". With 1 it is used on the first skipped turn. With 2 it is used only when a second turn has to be skipped, so nothing happens if only one turn is skipped before the command starts. A value above the maximum skipped turns never fires.
+1. **Skipped turn to stun on** (1-99, default 1) means "the Nth skipped turn". With 1 it is used on the first skipped turn. With 2 it is used only when a second turn has to be skipped, so nothing happens if only one turn is skipped before the command starts. If maximum skipped turns is set to 1 or more, a value above it never fires (0 = unlimited sets no limit).
 2. On that turn FGA returns from the card screen to the skill screen, uses Mystic Code skill 2, reopens the cards, and attacks with face cards from the new hand. Using the skill does not count as a separate waiting turn.
 3. Tapping **Stun target** opens the same enemy target screen as the skill maker (3 enemies, 6 enemies, Raid); the chosen enemy is selected before the skill is used. **None** keeps the current target.
 4. It is used once per run. If the command starts before the Nth skipped turn, it is not used. The next run, or a run restarted after a turn-limit retreat, counts again from the beginning.
