@@ -177,10 +177,10 @@ class EventMissionsUiTest {
                         noPhases = listOf(NoPhaseQuest(15, "phaseless")),
                         routed = listOf(
                             testMission(41, PartyNote(PartyNoteKind.Servant, setOf(1))), testMission(42),
-                            testMission(43, PartyNote(PartyNoteKind.Servant, setOf(999, 1))), testMission(44, PartyNote(PartyNoteKind.Class, setOf(1, 77))),
+                            testMission(43, PartyNote(PartyNoteKind.Servant, setOf(999, 1))), testMission(44, PartyNote(PartyNoteKind.Class, setOf(1, 77))), testMission(45, PartyNote(PartyNoteKind.Class, setOf(9, 33))),
                         ),
                         done = listOf(testMission(61), testMission(62)),
-                        remaining = mapOf(21 to 4, 41 to 1, 42 to 3, 43 to 3, 44 to 3), randomCount = 7, usedJp = true, noAccountState = true,
+                        remaining = mapOf(21 to 4, 41 to 1, 42 to 3, 43 to 3, 44 to 3, 45 to 3), randomCount = 7, usedJp = true, noAccountState = true,
                     ),
                     walkthrough = wt,
                 ),
@@ -456,6 +456,11 @@ class EventMissionsUiTest {
         tag("event-mission-party:44").assertTextContains("세이버 / 클래스 #77 편성 · 0 / 3", substring = true)
     }
 
+    @Test fun aPartyClassAboveSevenUsesItsExistingClassName() {
+        show(full())
+        tag("event-mission-party:45").assertTextContains("룰러 / 비스트 편성 · 0 / 3", substring = true)
+    }
+
     @Test fun theMissionGroupsComeInOrderAndStartExpandedOrCollapsed() {
         show(full())
         val titles = listOf("walkthrough-missions-title", "event-mission-check-title:1", "event-mission-cleared-list:1", "event-mission-waiting-list:1")
@@ -482,6 +487,17 @@ class EventMissionsUiTest {
         tag("event-mission-check-title:1").assertDoesNotExist()
         tag("event-mission-cleared-list:1").assertDoesNotExist()
         tag("walkthrough-mission:42").assertExists()
+    }
+
+    @Test fun theCheckGroupShowsForManualMissionsAlone() {
+        show(EventMissionUiState(testOverview(testEvent(1, plan = testPlan(manual = listOf(ManualMission(testMission(21, manualReason = "loot"), "loot")))))))
+        tag("event-mission-check-title:1").assertExists()
+        tag("event-mission-manual:21").assertExists()
+    }
+
+    @Test fun theCheckGroupShowsForPartyMissionsAlone() {
+        show(EventMissionUiState(testOverview(testEvent(1, plan = testPlan(routed = listOf(testMission(41, PartyNote(PartyNoteKind.Servant, setOf(1)))))))))
+        tag("event-mission-check-title:1").assertExists()
     }
 
     @Test fun anEmptyProgressGroupSaysSo() {

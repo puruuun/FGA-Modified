@@ -1513,7 +1513,7 @@
     <string name="support_filter_line_ces">"礼装: %1$s"</string>
     <string name="dashboard_nav_event_missions">ウォークスルー</string>
     <string name="event_missions_overview_line">%1$s · ミッション %2$d / %3$d 達成</string>
-    <string name="event_missions_none">ミッションのあるイベントは開催中ではありません。</string>
+    <string name="event_missions_none">開催中のイベントはありません。</string>
     <string name="event_missions_loading">イベントデータを読み込み中…</string>
     <string name="event_missions_ends">終了 %1$s</string>
     <string name="event_missions_done">ミッション %1$d / %2$d 達成</string>

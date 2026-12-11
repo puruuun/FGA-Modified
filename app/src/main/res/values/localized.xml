@@ -1730,7 +1730,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_filter_line_ces">"CEs: %1$s"</string>
     <string name="dashboard_nav_event_missions">Walkthrough</string>
     <string name="event_missions_overview_line">%1$s · missions %2$d / %3$d done</string>
-    <string name="event_missions_none">No event with missions is running.</string>
+    <string name="event_missions_none">No event is running.</string>
     <string name="event_missions_loading">Loading event data…</string>
     <string name="event_missions_ends">Ends %1$s</string>
     <string name="event_missions_done">%1$d / %2$d missions done</string>

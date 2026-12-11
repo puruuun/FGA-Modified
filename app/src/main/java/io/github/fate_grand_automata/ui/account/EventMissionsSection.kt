@@ -279,17 +279,31 @@ private fun EventBlock(
     }
 }
 
-private val BASIC_CLASS_LABELS = listOf(
-    R.string.p_support_class_saber, R.string.p_support_class_archer, R.string.p_support_class_lancer, R.string.p_support_class_rider,
-    R.string.p_support_class_caster, R.string.p_support_class_assassin, R.string.p_support_class_berserker,
-)
+private fun classLabelRes(id: Int): Int? = when (id) {
+    1 -> R.string.p_support_class_saber
+    2 -> R.string.p_support_class_archer
+    3 -> R.string.p_support_class_lancer
+    4 -> R.string.p_support_class_rider
+    5 -> R.string.p_support_class_caster
+    6 -> R.string.p_support_class_assassin
+    7 -> R.string.p_support_class_berserker
+    8 -> R.string.portrait_class_shielder
+    9 -> R.string.portrait_class_ruler
+    10 -> R.string.portrait_class_alterego
+    11 -> R.string.portrait_class_avenger
+    23 -> R.string.portrait_class_mooncancer
+    25 -> R.string.portrait_class_foreigner
+    28 -> R.string.portrait_class_pretender
+    33 -> R.string.portrait_class_beast
+    else -> null
+}
 
 @Composable
 private fun partyWho(note: PartyNote, names: GameNameMap): String = note.ids.sorted().map { id ->
     when (note.kind) {
         PartyNoteKind.Servant -> (names.servants[id.toLong()] ?: names.servantData[id.toLong()]?.name)?.takeIf { it.isNotBlank() }
             ?: stringResource(R.string.event_missions_party_servant_number, id)
-        PartyNoteKind.Class -> BASIC_CLASS_LABELS.getOrNull(id - 1)?.let { stringResource(it) }
+        PartyNoteKind.Class -> classLabelRes(id)?.let { stringResource(it) }
             ?: stringResource(R.string.event_missions_party_class_number, id)
     }
 }.joinToString(" / ")

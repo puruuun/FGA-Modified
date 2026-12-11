@@ -42,11 +42,11 @@ Starts from the account progress and the current time and shows only up to the n
 The missions column has four groups, top to bottom. The number of completed missions and the time of the account data (`n minutes ago`) are in the event header above the columns, and the small **Recalculate** button is at the top of the tab.
 
 - **Missions in progress** (expanded): the missions the calculation uses, with `progress / target`. A line says so when there are none.
-- **Check by hand** (expanded, shown only when it has items): first the missions that need a party condition, as `Party with Setanta · 3 / 10`. A servant whose name is not found shows as "Servant #id", and a class other than the seven basic ones as "Class #id"; several are joined with " / ". Below them, the missions that are not calculated, such as drop collection, with the remaining count.
+- **Check by hand** (expanded, shown only when it has items): first the missions that need a party condition, as `Party with Setanta · 3 / 10`. A servant whose name is not found shows as "Servant #id", and only a class without a known name as "Class #id"; several are joined with " / ". Below them, the missions that are not calculated, such as drop collection, with the remaining count.
 - **Cleared missions** (collapsed): the missions this account has already finished.
 - **Waiting** (collapsed): missions with an opening time, a mission to achieve first, or a quest to clear first.
 
-With no ongoing event, the selectors and the Recalculate button are hidden and the section shows a character picture with "no ongoing event". If loading failed, the notice stays and so does the Recalculate button.
+With no ongoing event, the selectors and the Recalculate button are hidden and the section shows a character picture with "No event is running." If loading failed, the notice stays and so does the Recalculate button.
 
 - Under the right-hand list: **Locked quests** and **Quests without enemy data**.
 
