@@ -29,7 +29,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import io.github.fate_grand_automata.capture.GameNameMap
+import io.github.fate_grand_automata.scripts.event.PartyNote
+import io.github.fate_grand_automata.scripts.event.PartyNoteKind
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -138,13 +146,16 @@ private val SEPARATE_MIN_HEIGHT = 480.dp
 internal fun DashboardEventMissionsSection(
     state: EventMissionUiState, now: Long, view: WalkthroughView,
     onRecalculate: () -> Unit, onMode: (WalkthroughMode) -> Unit, onView: (WalkthroughView) -> Unit,
+    names: GameNameMap = GameNameMap(),
 ) {
     val overview = state.overview
     val events = overview?.events.orEmpty().filter { it.endedAt > now }
     val krView = overview?.server == "KR"
+    val noEvent = overview != null && events.isEmpty() && overview.issue == null
     BoxWithConstraints(Modifier.fillMaxSize().testTag("event-missions-section")) {
         val twoColumns = maxWidth + PANE_PADDING >= TWO_COLUMN_WIDTH
-        val separate = twoColumns && events.size == 1 && maxHeight >= SEPARATE_MIN_HEIGHT
+        val paneHeight = maxHeight
+        val separate = twoColumns && events.size == 1 && paneHeight >= SEPARATE_MIN_HEIGHT
         Column(
             Modifier.fillMaxSize().then(if (separate) Modifier else Modifier.verticalScroll(rememberScrollState())),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -154,13 +165,20 @@ internal fun DashboardEventMissionsSection(
                     stringResource(R.string.dashboard_nav_event_missions), Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Button(onClick = onRecalculate, enabled = !state.loading, modifier = Modifier.testTag("event-missions-recalculate")) {
-                    Text(stringResource(R.string.event_missions_recalculate))
+                if (!noEvent) {
+                    OutlinedButton(
+                        onClick = onRecalculate, enabled = !state.loading, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        modifier = Modifier.height(32.dp).testTag("event-missions-recalculate"),
+                    ) {
+                        Text(stringResource(R.string.event_missions_recalculate), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    }
                 }
             }
-            FlowRow(Modifier.fillMaxWidth().testTag("walkthrough-selectors"), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ModeSelector(state.mode, onMode)
-                if (krView) ViewSelector(view, onView)
+            if (events.isNotEmpty()) {
+                FlowRow(Modifier.fillMaxWidth().testTag("walkthrough-selectors"), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModeSelector(state.mode, onMode)
+                    if (krView) ViewSelector(view, onView)
+                }
             }
             if (overview == null) {
                 Text(stringResource(R.string.event_missions_loading), Modifier.testTag("event-missions-loading"), style = MaterialTheme.typography.bodyMedium)
@@ -168,11 +186,23 @@ internal fun DashboardEventMissionsSection(
                 if (overview.cacheOnly) Notice(stringResource(R.string.event_missions_notice_cache), "event-missions-notice-cache")
                 if (overview.incomplete) Notice(stringResource(R.string.event_missions_notice_incomplete), "event-missions-notice-incomplete")
                 overview.issue?.let { Notice(issueText(it), "event-missions-issue") }
-                if (events.isEmpty() && overview.issue == null) {
-                    Text(stringResource(R.string.event_missions_none), Modifier.testTag("event-missions-none"), style = MaterialTheme.typography.bodyMedium)
+                if (noEvent) {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(min = (paneHeight - 96.dp).coerceAtLeast(0.dp)).testTag("event-missions-empty"),
+                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Image(
+                            painterResource(R.drawable.walkthrough_no_event), contentDescription = null,
+                            modifier = Modifier.width(160.dp).testTag("event-missions-empty-image"), contentScale = ContentScale.Fit,
+                        )
+                        Text(
+                            stringResource(R.string.event_missions_none), Modifier.testTag("event-missions-none"),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 events.forEach {
-                    EventBlock(it, overview.lastUpdateTime, now, if (krView) view else WalkthroughView.Current, twoColumns, separate, Modifier.then(if (separate) Modifier.weight(1f) else Modifier))
+                    EventBlock(it, overview.lastUpdateTime, now, if (krView) view else WalkthroughView.Current, twoColumns, separate, names, Modifier.then(if (separate) Modifier.weight(1f) else Modifier))
                 }
             }
         }
@@ -184,12 +214,12 @@ private fun ModeSelector(mode: WalkthroughMode, onMode: (WalkthroughMode) -> Uni
     val items = listOf(
         WalkthroughMode.TopFirst to R.string.walkthrough_mode_top, WalkthroughMode.Stepwise to R.string.walkthrough_mode_step,
     )
-    SingleChoiceSegmentedButtonRow(Modifier.widthIn(min = 300.dp).testTag("walkthrough-mode")) {
+    SingleChoiceSegmentedButtonRow(Modifier.height(32.dp).testTag("walkthrough-mode")) {
         items.forEachIndexed { index, (m, label) ->
             SegmentedButton(
                 selected = mode == m, onClick = { onMode(m) }, shape = SegmentedButtonDefaults.itemShape(index, items.size),
-                modifier = Modifier.testTag("walkthrough-mode:${m.name}"),
-            ) { Text(stringResource(label), maxLines = 1) }
+                modifier = Modifier.fillMaxHeight().widthIn(min = 92.dp).testTag("walkthrough-mode:${m.name}"), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp), icon = {},
+            ) { Text(stringResource(label), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium) }
         }
     }
 }
@@ -199,19 +229,19 @@ private fun ViewSelector(view: WalkthroughView, onView: (WalkthroughView) -> Uni
     val items = listOf(
         WalkthroughView.Chart to R.string.walkthrough_view_chart, WalkthroughView.Current to R.string.walkthrough_view_current,
     )
-    SingleChoiceSegmentedButtonRow(Modifier.widthIn(min = 300.dp).testTag("walkthrough-view")) {
+    SingleChoiceSegmentedButtonRow(Modifier.height(32.dp).testTag("walkthrough-view")) {
         items.forEachIndexed { index, (v, label) ->
             SegmentedButton(
                 selected = view == v, onClick = { onView(v) }, shape = SegmentedButtonDefaults.itemShape(index, items.size),
-                modifier = Modifier.testTag("walkthrough-view:${v.name}"),
-            ) { Text(stringResource(label), maxLines = 1) }
+                modifier = Modifier.fillMaxHeight().widthIn(min = 92.dp).testTag("walkthrough-view:${v.name}"), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp), icon = {},
+            ) { Text(stringResource(label), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium) }
         }
     }
 }
 
 @Composable
 private fun EventBlock(
-    event: EventMissionEvent, lastUpdateTime: Long?, now: Long, view: WalkthroughView, twoColumns: Boolean, separate: Boolean, modifier: Modifier,
+    event: EventMissionEvent, lastUpdateTime: Long?, now: Long, view: WalkthroughView, twoColumns: Boolean, separate: Boolean, names: GameNameMap, modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth().testTag("event-mission-route:${event.eventId}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OverviewTitle(event.name)
@@ -232,7 +262,7 @@ private fun EventBlock(
         val plan = event.plan ?: return@Column
         val wt = event.walkthrough
         wt?.issue?.let { Notice(issueText(it), "event-mission-walkthrough-issue:${event.eventId}") }
-        val missionColumn = @Composable { m: Modifier -> Column(m.testTag("walkthrough-missions-column"), verticalArrangement = Arrangement.spacedBy(10.dp)) { MissionColumn(event.eventId, plan) } }
+        val missionColumn = @Composable { m: Modifier -> Column(m.testTag("walkthrough-missions-column"), verticalArrangement = Arrangement.spacedBy(10.dp)) { MissionColumn(event.eventId, plan, names) } }
         val mainColumn = @Composable { m: Modifier ->
             Column(m.testTag("walkthrough-main-column"), verticalArrangement = Arrangement.spacedBy(10.dp)) { MainColumn(event.eventId, plan, wt, view) }
         }
@@ -249,40 +279,67 @@ private fun EventBlock(
     }
 }
 
+private val BASIC_CLASS_LABELS = listOf(
+    R.string.p_support_class_saber, R.string.p_support_class_archer, R.string.p_support_class_lancer, R.string.p_support_class_rider,
+    R.string.p_support_class_caster, R.string.p_support_class_assassin, R.string.p_support_class_berserker,
+)
+
 @Composable
-private fun MissionColumn(eventId: Int, plan: EventRoutePlan) {
-    Text(stringResource(R.string.walkthrough_missions), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-    if (plan.routed.isEmpty()) {
+private fun partyWho(note: PartyNote, names: GameNameMap): String = note.ids.sorted().map { id ->
+    when (note.kind) {
+        PartyNoteKind.Servant -> (names.servants[id.toLong()] ?: names.servantData[id.toLong()]?.name)?.takeIf { it.isNotBlank() }
+            ?: stringResource(R.string.event_missions_party_servant_number, id)
+        PartyNoteKind.Class -> BASIC_CLASS_LABELS.getOrNull(id - 1)?.let { stringResource(it) }
+            ?: stringResource(R.string.event_missions_party_class_number, id)
+    }
+}.joinToString(" / ")
+
+@Composable
+private fun MissionColumn(eventId: Int, plan: EventRoutePlan, names: GameNameMap) {
+    val inProgress = plan.routed.filter { it.partyNote == null }
+    val party = plan.routed.filter { it.partyNote != null }
+    Text(stringResource(R.string.event_missions_in_progress), Modifier.testTag("walkthrough-missions-title"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    if (inProgress.isEmpty()) {
         Text(stringResource(R.string.walkthrough_missions_none), Modifier.testTag("walkthrough-missions-empty:$eventId"), style = MaterialTheme.typography.bodyMedium)
     }
-    plan.routed.forEach { m ->
+    inProgress.forEach { m ->
         val left = plan.remaining[m.id] ?: m.route.target
-        Column(Modifier.fillMaxWidth().testTag("walkthrough-mission:${m.id}")) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(m.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    "${(m.route.target - left).coerceAtLeast(0)} / ${m.route.target}", Modifier.testTag("walkthrough-mission-progress:${m.id}"),
-                    style = MaterialTheme.typography.bodyMedium.tnum(),
-                )
-            }
-            if (m.partyNote != null) Text(
-                stringResource(R.string.event_missions_party_note), Modifier.testTag("event-mission-party:${m.id}"),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Row(Modifier.fillMaxWidth().testTag("walkthrough-mission:${m.id}"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(m.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "${(m.route.target - left).coerceAtLeast(0)} / ${m.route.target}", Modifier.testTag("walkthrough-mission-progress:${m.id}"),
+                style = MaterialTheme.typography.bodyMedium.tnum(),
             )
         }
     }
     plan.solverError?.let { Notice(stringResource(R.string.event_missions_solver_error, it), "event-mission-solver-error:$eventId") }
-    if (plan.manual.isNotEmpty()) {
-        Collapsible("event-mission-manual-list:$eventId", stringResource(R.string.event_missions_manual), plan.manual.size) {
-            plan.manual.forEach {
-                val left = plan.remaining[it.mission.id] ?: it.mission.route.target
-                Column(Modifier.fillMaxWidth().testTag("event-mission-manual:${it.mission.id}").semantics(mergeDescendants = true) {}) {
-                    Text(it.mission.name, style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        "${stringResource(R.string.event_missions_remaining, left, it.mission.route.target)} · ${manualReasonText(it.reason)}",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+    if (party.isNotEmpty() || plan.manual.isNotEmpty()) {
+        Text(stringResource(R.string.event_missions_manual), Modifier.testTag("event-mission-check-title:$eventId"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        party.forEach { m ->
+            val left = plan.remaining[m.id] ?: m.route.target
+            Column(Modifier.fillMaxWidth().testTag("event-mission-party:${m.id}").semantics(mergeDescendants = true) {}) {
+                Text(m.name, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.event_missions_party_line, partyWho(m.partyNote!!, names), (m.route.target - left).coerceAtLeast(0), m.route.target),
+                    style = MaterialTheme.typography.bodySmall.tnum(), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        plan.manual.forEach {
+            val left = plan.remaining[it.mission.id] ?: it.mission.route.target
+            Column(Modifier.fillMaxWidth().testTag("event-mission-manual:${it.mission.id}").semantics(mergeDescendants = true) {}) {
+                Text(it.mission.name, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "${stringResource(R.string.event_missions_remaining, left, it.mission.route.target)} · ${manualReasonText(it.reason)}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    if (plan.done.isNotEmpty()) {
+        Collapsible("event-mission-cleared-list:$eventId", stringResource(R.string.event_missions_cleared), plan.done.size) {
+            plan.done.forEach { m ->
+                Text(m.name, Modifier.fillMaxWidth().testTag("event-mission-cleared:${m.id}"), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

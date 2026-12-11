@@ -145,7 +145,7 @@ private fun SectionPane(
                 )
                 DashboardSection.EventMissions -> DashboardEventMissionsSection(
                     missionState, now, walkthroughView, { eventMissions?.recalculate?.invoke() },
-                    { eventMissions?.setMode?.invoke(it) }, { eventMissions?.setView?.invoke(it) },
+                    { eventMissions?.setMode?.invoke(it) }, { eventMissions?.setView?.invoke(it) }, names,
                 )
                 DashboardSection.Servants -> DashboardServantsSection(data)
                 DashboardSection.Items -> data.inventory?.let { DashboardItemsSection(it, names) }

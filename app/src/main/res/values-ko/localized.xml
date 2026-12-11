@@ -1701,7 +1701,7 @@
     <string name="support_filter_line_ces">"예장: %1$s"</string>
     <string name="dashboard_nav_event_missions">워크스루</string>
     <string name="event_missions_overview_line">%1$s · 미션 %2$d / %3$d 완료</string>
-    <string name="event_missions_none">진행 중인 미션 이벤트가 없습니다.</string>
+    <string name="event_missions_none">진행 중인 이벤트가 없습니다.</string>
     <string name="event_missions_loading">이벤트 데이터를 불러오는 중…</string>
     <string name="event_missions_ends">종료 %1$s</string>
     <string name="event_missions_done">미션 %1$d / %2$d 완료</string>
@@ -1740,7 +1740,11 @@
     <string name="walkthrough_mode_step">단계별</string>
     <string name="walkthrough_view_chart">전체 차트</string>
     <string name="walkthrough_view_current">지금 단계</string>
-    <string name="walkthrough_missions">미션</string>
+    <string name="event_missions_in_progress">진행 중인 미션</string>
+    <string name="event_missions_party_line">%1$s 편성 · %2$d / %3$d</string>
+    <string name="event_missions_party_servant_number">서번트 #%1$d</string>
+    <string name="event_missions_party_class_number">클래스 #%1$d</string>
+    <string name="event_missions_cleared">클리어한 미션</string>
     <string name="walkthrough_missions_none">지금 진행할 미션이 없습니다.</string>
     <string name="walkthrough_next_story">다음 스토리</string>
     <string name="walkthrough_remaining_missions">남은 미션</string>

@@ -168,6 +168,16 @@ class EventMissionRouteTest {
         assertEquals(1, p.remaining.getValue(80476002))
     }
 
+    @Test fun `done lists the done missions and matches the done count`() {
+        val p = plan69(EventProgress(missionStates = mapOf(80476002 to 4, 80476003 to 5, 80476004 to 3)), late)
+        assertEquals(setOf(80476002, 80476003), p.done.map { it.id }.toSet())
+        assertEquals(p.doneCount, p.done.size)
+        assertTrue(p.done.none { it.id in waitingIds(p) || it.id in manualIds(p) })
+        val none = plan69(null, late)
+        assertEquals(none.doneCount, none.done.size)
+        assertTrue(none.done.isEmpty())
+    }
+
     @Test fun `quest clear mission without details is done when its quest has clearNum`() {
         val p = plan69(EventProgress(questClears = mapOf(94097602 to 1)), late)
         assertEquals(0, p.remaining.getValue(80476001))

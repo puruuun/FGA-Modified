@@ -1552,7 +1552,11 @@
     <string name="walkthrough_mode_step">段階別</string>
     <string name="walkthrough_view_chart">全体チャート</string>
     <string name="walkthrough_view_current">現在の段階</string>
-    <string name="walkthrough_missions">ミッション</string>
+    <string name="event_missions_in_progress">進行中のミッション</string>
+    <string name="event_missions_party_line">%1$s を編成 · %2$d / %3$d</string>
+    <string name="event_missions_party_servant_number">サーヴァント #%1$d</string>
+    <string name="event_missions_party_class_number">クラス #%1$d</string>
+    <string name="event_missions_cleared">クリア済みのミッション</string>
     <string name="walkthrough_missions_none">今進めるミッションはありません。</string>
     <string name="walkthrough_next_story">次のストーリー</string>
     <string name="walkthrough_remaining_missions">残りのミッション</string>

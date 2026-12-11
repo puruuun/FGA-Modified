@@ -78,9 +78,10 @@ internal fun testPlan(
     usedJp: Boolean = false,
     noAccountState: Boolean = false,
     solverError: String? = null,
+    done: List<EventMission> = emptyList(),
 ) = EventRoutePlan(
     items, items.sumOf { it.quest.ap.toLong() * it.count }, manual, waiting, emptyList(), emptyList(), lockedQuests, noEnemyData,
-    noPhases, remaining, randomCount, doneCount, totalCount, usedJp, noAccountState, solverError, routed,
+    noPhases, remaining, randomCount, doneCount, totalCount, usedJp, noAccountState, solverError, routed, done,
 )
 
 internal fun testEvent(
@@ -174,8 +175,12 @@ class EventMissionsUiTest {
                         lockedQuests = listOf(LockedQuest(locked, listOf("quest 99 not cleared"))),
                         noEnemyData = listOf(testQuest(14)),
                         noPhases = listOf(NoPhaseQuest(15, "phaseless")),
-                        routed = listOf(testMission(41, PartyNote(PartyNoteKind.Servant, setOf(1)))),
-                        remaining = mapOf(21 to 4, 41 to 1), randomCount = 7, usedJp = true, noAccountState = true,
+                        routed = listOf(
+                            testMission(41, PartyNote(PartyNoteKind.Servant, setOf(1))), testMission(42),
+                            testMission(43, PartyNote(PartyNoteKind.Servant, setOf(999, 1))), testMission(44, PartyNote(PartyNoteKind.Class, setOf(1, 77))),
+                        ),
+                        done = listOf(testMission(61), testMission(62)),
+                        remaining = mapOf(21 to 4, 41 to 1, 42 to 3, 43 to 3, 44 to 3), randomCount = 7, usedJp = true, noAccountState = true,
                     ),
                     walkthrough = wt,
                 ),
@@ -427,11 +432,62 @@ class EventMissionsUiTest {
         assertEquals(heightOf("walkthrough-main-column"), heightOf("walkthrough-missions-column"))
     }
 
-    @Test fun theMissionColumnShowsProgressAndPartyNote() {
+    @Test fun theMissionColumnShowsProgress() {
         show(full())
-        tag("walkthrough-mission-progress:41").assertTextEquals("2 / 3")
-        tag("event-mission-party:41").assertTextContains("편성 필요", substring = true)
+        tag("walkthrough-missions-title").assertTextEquals("진행 중인 미션")
+        tag("walkthrough-mission-progress:42").assertTextEquals("0 / 3")
         tag("event-mission-done:1").assertTextEquals("미션 2 / 10 완료")
+    }
+
+    @Test fun aPartyMissionIsInTheCheckGroupWithItsServantAndProgress() {
+        show(full())
+        tag("walkthrough-mission:41").assertDoesNotExist()
+        tag("event-mission-party:41").assertExists().assertTextContains("mission41", substring = true)
+        tag("event-mission-party:41").assertTextContains("샘플 서번트 1 편성 · 2 / 3", substring = true)
+    }
+
+    @Test fun severalPartyServantsAreJoinedAndAMissingNameFallsBackToItsNumber() {
+        show(full())
+        tag("event-mission-party:43").assertTextContains("샘플 서번트 1 / 서번트 #999 편성 · 0 / 3", substring = true)
+    }
+
+    @Test fun aPartyClassUsesTheClassNameAndAnUnknownClassItsNumber() {
+        show(full())
+        tag("event-mission-party:44").assertTextContains("세이버 / 클래스 #77 편성 · 0 / 3", substring = true)
+    }
+
+    @Test fun theMissionGroupsComeInOrderAndStartExpandedOrCollapsed() {
+        show(full())
+        val titles = listOf("walkthrough-missions-title", "event-mission-check-title:1", "event-mission-cleared-list:1", "event-mission-waiting-list:1")
+        titles.zipWithNext().forEach { (a, b) -> assertTrue("$a above $b", top(a) < top(b)) }
+        assertTrue(top("event-mission-party:41") > top("event-mission-check-title:1"))
+        assertTrue(top("event-mission-manual:21") > top("event-mission-party:44"))
+        assertTrue(top("event-mission-manual:21") < top("event-mission-cleared-list:1"))
+        tag("event-mission-check-title:1").assertTextEquals("직접 확인할 미션")
+        tag("event-mission-manual:21").assertExists()
+        tag("event-mission-cleared:61").assertDoesNotExist()
+        tag("event-mission-waiting:31").assertDoesNotExist()
+        tag("event-mission-cleared-list:1-header").assertTextEquals("클리어한 미션 (2)")
+    }
+
+    @Test fun theClearedGroupListsTheDoneMissionsWhenOpened() {
+        show(full())
+        tag("event-mission-cleared-list:1-header").performClick()
+        tag("event-mission-cleared:61").assertExists().assertTextEquals("mission61")
+        tag("event-mission-cleared:62").assertExists()
+    }
+
+    @Test fun theClearedAndCheckGroupsAreHiddenWhenEmpty() {
+        show(EventMissionUiState(testOverview(testEvent(1, plan = testPlan(routed = listOf(testMission(42)))))))
+        tag("event-mission-check-title:1").assertDoesNotExist()
+        tag("event-mission-cleared-list:1").assertDoesNotExist()
+        tag("walkthrough-mission:42").assertExists()
+    }
+
+    @Test fun anEmptyProgressGroupSaysSo() {
+        show(EventMissionUiState(testOverview(testEvent(1, plan = testPlan(routed = listOf(testMission(41, PartyNote(PartyNoteKind.Servant, setOf(1)))))))))
+        tag("walkthrough-missions-empty:1").assertExists()
+        tag("event-mission-party:41").assertExists()
     }
 
     @Test fun noticesAreShown() {
@@ -445,8 +501,6 @@ class EventMissionsUiTest {
 
     @Test fun manualWaitingAndLockedListsOpenWithTheirReasons() {
         show(full())
-        tag("event-mission-manual:21").assertDoesNotExist()
-        tag("event-mission-manual-list:1-header").performClick()
         tag("event-mission-manual:21").assertExists().assertTextContains("4 / 3 남음", substring = true)
         tag("event-mission-manual:21").assertTextContains("드롭 수집", substring = true)
         tag("event-mission-waiting-list:1-header").performClick()
@@ -469,9 +523,43 @@ class EventMissionsUiTest {
         assertEquals(1, recalcs.size)
     }
 
-    @Test fun withoutAMissionEventTheSectionSaysSo() {
+    @Test fun withoutAMissionEventTheSectionShowsTheImageAndTheTextOnly() {
         show(EventMissionUiState(testOverview()))
-        tag("event-missions-none").assertExists()
+        tag("event-missions-none").assertExists().assertTextEquals("진행 중인 이벤트가 없습니다.")
+        tag("event-missions-empty-image").assertExists()
+        tag("walkthrough-selectors").assertDoesNotExist()
+        tag("walkthrough-mode").assertDoesNotExist()
+        tag("walkthrough-view").assertDoesNotExist()
+        tag("event-missions-recalculate").assertDoesNotExist()
+    }
+
+    @Test fun anEndedEventOnlyShowsTheEmptyState() {
+        show(EventMissionUiState(testOverview(testEvent(1, endedAt = 1))))
+        tag("event-missions-empty-image").assertExists()
+        tag("event-missions-recalculate").assertDoesNotExist()
+    }
+
+    @Test fun aLoadFailureWithoutEventsKeepsTheNoticeAndRecalculate() {
+        show(EventMissionUiState(testOverview(issue = EventMissionIssue.Failed)))
+        tag("event-missions-issue").assertExists()
+        tag("event-missions-recalculate").assertExists().assertIsEnabled()
+        tag("event-missions-empty-image").assertDoesNotExist()
+        tag("walkthrough-selectors").assertDoesNotExist()
+    }
+
+    @Test fun whileLoadingTheSectionShowsTheLoadingTextAndNoSelectors() {
+        show(EventMissionUiState(loading = true))
+        tag("event-missions-loading").assertExists()
+        tag("walkthrough-selectors").assertDoesNotExist()
+        tag("event-missions-empty-image").assertDoesNotExist()
+    }
+
+    @Test fun theHeaderControlsAreCompact() {
+        show(full())
+        val max = with(compose.density) { 33.dp.toPx() }
+        assertTrue(heightOf("walkthrough-mode") <= max)
+        assertTrue(heightOf("walkthrough-view") <= max)
+        assertTrue(heightOf("event-missions-recalculate") <= with(compose.density) { 49.dp.toPx() })
     }
 
     @Test fun anEndedEventIsHidden() {

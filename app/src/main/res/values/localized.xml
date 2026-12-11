@@ -1769,7 +1769,11 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="walkthrough_mode_step">Stepwise</string>
     <string name="walkthrough_view_chart">Full chart</string>
     <string name="walkthrough_view_current">Current step</string>
-    <string name="walkthrough_missions">Missions</string>
+    <string name="event_missions_in_progress">Missions in progress</string>
+    <string name="event_missions_party_line">Party with %1$s · %2$d / %3$d</string>
+    <string name="event_missions_party_servant_number">Servant #%1$d</string>
+    <string name="event_missions_party_class_number">Class #%1$d</string>
+    <string name="event_missions_cleared">Cleared missions</string>
     <string name="walkthrough_missions_none">No mission to work on now.</string>
     <string name="walkthrough_next_story">Next story</string>
     <string name="walkthrough_remaining_missions">Remaining missions</string>
