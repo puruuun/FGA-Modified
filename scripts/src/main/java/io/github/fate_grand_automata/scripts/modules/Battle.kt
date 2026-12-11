@@ -29,7 +29,7 @@ class Battle @Inject constructor(
     private val autoChooseTarget: AutoChooseTarget,
     private val commandStart: CommandStartGate,
     private val execution: BattleExecution,
-    private val turnLimitRetreat: TurnLimitRetreat
+    private val turnLimitRetreat: TurnLimitRetreat,
 ) : IFgoAutomataApi by api {
     private val hand by lazy { CommandHand(api, card) }
     init {
@@ -84,7 +84,7 @@ class Battle @Inject constructor(
 
         if (turnLimitRetreat.shouldRetreat(state.runTotalTurns - commandStart.waitingTurns)) return
 
-        if (battleConfig.addRaidTurnDelay){
+        if (battleConfig.addRaidTurnDelay) {
             battleConfig.raidTurnDelaySeconds.seconds.wait()
         }
 
@@ -112,8 +112,11 @@ class Battle @Inject constructor(
         }
         if (!commandStart.hasAvailableTarget(servantTracker.deployed.values)) {
             throw AutoBattle.BattleExitException(
-                if (commandStart.secondaryEnabled) AutoBattle.ExitReason.CommandStartTargetsUnavailable
-                else AutoBattle.ExitReason.CommandStartTargetUnavailable(commandStart.target.position)
+                if (commandStart.secondaryEnabled) {
+                    AutoBattle.ExitReason.CommandStartTargetsUnavailable
+                } else {
+                    AutoBattle.ExitReason.CommandStartTargetUnavailable(commandStart.target.position)
+                },
             )
         }
 
@@ -134,38 +137,57 @@ class Battle @Inject constructor(
                 }
                 execution.select(checked.profileIndex)
                 commandStart.startAt(state.stage, state.turn, checked.profileIndex, state.runTotalTurns)
-                messages.notify(ScriptNotify.CommandStarted(state.stage + 1, state.turn + 1, checked.profileIndex, checked.colours))
+                messages.notify(
+                    ScriptNotify.CommandStarted(state.stage + 1, state.turn + 1, checked.profileIndex, checked.colours),
+                )
                 return true
             }
 
             is CommandStartGate.Result.Wait -> {
-                messages.notify(if (checked.tertiaryCount != null) {
-                    ScriptNotify.CommandStartWaitingMany(
-                        listOf(
-                            ScriptNotify.CommandStartWaitingMany.Target(
-                                commandStart.target.position, checked.count, commandStart.requiredCards, checked.colours
+                messages.notify(
+                    if (checked.tertiaryCount != null) {
+                        ScriptNotify.CommandStartWaitingMany(
+                            listOf(
+                                ScriptNotify.CommandStartWaitingMany.Target(
+                                    commandStart.target.position,
+                                    checked.count,
+                                    commandStart.requiredCards,
+                                    checked.colours,
+                                ),
+                                ScriptNotify.CommandStartWaitingMany.Target(
+                                    checkNotNull(commandStart.secondaryTarget).position,
+                                    checkNotNull(checked.secondaryCount),
+                                    commandStart.secondaryRequired,
+                                    checkNotNull(checked.secondaryColours),
+                                ),
+                                ScriptNotify.CommandStartWaitingMany.Target(
+                                    checkNotNull(commandStart.tertiaryTarget).position,
+                                    checked.tertiaryCount,
+                                    commandStart.tertiaryRequired,
+                                    checkNotNull(checked.tertiaryColours),
+                                ),
                             ),
-                            ScriptNotify.CommandStartWaitingMany.Target(
-                                checkNotNull(commandStart.secondaryTarget).position, checkNotNull(checked.secondaryCount),
-                                commandStart.secondaryRequired, checkNotNull(checked.secondaryColours)
-                            ),
-                            ScriptNotify.CommandStartWaitingMany.Target(
-                                checkNotNull(commandStart.tertiaryTarget).position, checked.tertiaryCount,
-                                commandStart.tertiaryRequired, checkNotNull(checked.tertiaryColours)
-                            )
                         )
-                    )
-                } else if (checked.secondaryCount != null) {
-                    ScriptNotify.CommandStartWaitingBoth(
-                        commandStart.target.position, checked.count, commandStart.requiredCards,
-                        checkNotNull(commandStart.secondaryTarget).position, checked.secondaryCount, commandStart.secondaryRequired,
-                        checked.colours, checkNotNull(checked.secondaryColours)
-                    )
-                } else {
-                    ScriptNotify.CommandStartWaiting(
-                        commandStart.target.position, checked.count, commandStart.requiredCards, checked.colours
-                    )
-                })
+                    } else if (checked.secondaryCount != null) {
+                        ScriptNotify.CommandStartWaitingBoth(
+                            commandStart.target.position,
+                            checked.count,
+                            commandStart.requiredCards,
+                            checkNotNull(commandStart.secondaryTarget).position,
+                            checked.secondaryCount,
+                            commandStart.secondaryRequired,
+                            checked.colours,
+                            checkNotNull(checked.secondaryColours),
+                        )
+                    } else {
+                        ScriptNotify.CommandStartWaiting(
+                            commandStart.target.position,
+                            checked.count,
+                            commandStart.requiredCards,
+                            checked.colours,
+                        )
+                    },
+                )
                 val attackCards = if (commandStart.shouldStunNow) stunOnSkippedTurn() else cards
                 card.clickCommandCards(attackCards, NPUsage.none, allowNpSpam = false)
                 commandStart.recordWaitingTurn()
@@ -174,18 +196,19 @@ class Battle @Inject constructor(
             }
 
             CommandStartGate.Result.RecognitionFailed -> throw AutoBattle.BattleExitException(
-                AutoBattle.ExitReason.CommandStartRecognitionFailed
+                AutoBattle.ExitReason.CommandStartRecognitionFailed,
             )
 
             CommandStartGate.Result.TargetUnavailable -> throw AutoBattle.BattleExitException(
-                AutoBattle.ExitReason.CommandStartTargetUnavailable(commandStart.target.position)
+                AutoBattle.ExitReason.CommandStartTargetUnavailable(commandStart.target.position),
             )
 
             CommandStartGate.Result.WaitLimitReached -> throw AutoBattle.BattleExitException(
-                AutoBattle.ExitReason.CommandStartWaitLimit(commandStart.waitingTurns)
+                AutoBattle.ExitReason.CommandStartWaitLimit(commandStart.waitingTurns),
             )
+
             CommandStartGate.Result.DuplicateTargets -> throw AutoBattle.BattleExitException(
-                AutoBattle.ExitReason.CommandStartDuplicateTargets
+                AutoBattle.ExitReason.CommandStartDuplicateTargets,
             )
         }
     }
@@ -227,7 +250,7 @@ class Battle @Inject constructor(
         return shuffleChecker.shouldShuffle(
             mode = execution.shuffleCards,
             cards = cards,
-            npUsage = npUsage
+            npUsage = npUsage,
         )
     }
 

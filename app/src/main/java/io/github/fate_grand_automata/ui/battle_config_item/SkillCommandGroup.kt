@@ -7,12 +7,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults.cardColors
-import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults.cardColors
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,7 +44,7 @@ fun SkillCommandGroup(
     config: ExecutionProfileCore,
     supportPrefs: SupportPrefsCore,
     title: String,
-    openSkillMaker: () -> Unit
+    openSkillMaker: () -> Unit,
 ) {
     var cmd by config.skillCommand.remember()
     val parsedCommand = remember(cmd) {
@@ -60,7 +60,7 @@ fun SkillCommandGroup(
             onImported = {
                 cmd = it
                 importing = false
-            }
+            },
         )
     }
 
@@ -87,8 +87,8 @@ fun SkillCommandGroup(
                 },
                 onCancel = { editing = false },
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Done
-                )
+                    imeAction = ImeAction.Done,
+                ),
             )
 
             if (errorMessage.isNotBlank()) {
@@ -104,11 +104,11 @@ fun SkillCommandGroup(
                 {
                     Text(
                         stringResource(R.string.battle_config_cmd_not_set),
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
             },
-            onClick = openSkillMaker
+            onClick = openSkillMaker,
         ) {
             Row {
                 IconButton(onClick = { importing = true }) {
@@ -117,7 +117,7 @@ fun SkillCommandGroup(
                 IconButton(onClick = { editing = true }) {
                     DimmedIcon(
                         icon(R.drawable.ic_terminal),
-                        contentDescription = "Show Textbox for editing Skill command"
+                        contentDescription = "Show Textbox for editing Skill command",
                     )
                 }
             }
@@ -137,21 +137,21 @@ fun SkillCommandSummary(skillCommand: List<SkillMakerEntry>) {
         modifier = Modifier
             .padding(vertical = 2.dp)
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .horizontalScroll(rememberScrollState()),
     ) {
         skillCommand.forEach {
             Card(
                 colors = cardColors(
-                    containerColor = colorResource(it.colorRes)
+                    containerColor = colorResource(it.colorRes),
                 ),
                 modifier = Modifier
-                    .padding(horizontal = 2.dp)
+                    .padding(horizontal = 2.dp),
             ) {
                 Text(
                     it.toString(),
                     color = Color.White,
                     modifier = Modifier
-                        .padding(2.dp, 1.dp)
+                        .padding(2.dp, 1.dp),
                 )
             }
         }
@@ -166,6 +166,6 @@ fun PreferenceError(error: String) {
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier
             .padding(16.dp, 2.dp)
-            .padding(bottom = 5.dp)
+            .padding(bottom = 5.dp),
     )
 }

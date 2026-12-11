@@ -30,13 +30,18 @@ class ChaldeaSyncEngine(
         notRunningFailure()?.let { return Prepared(fail(it), null) }
         when (val load = load()) {
             is Load.Fail -> Prepared(fail(load.code), null)
+
             is Load.Ok -> {
                 val bundle = ChaldeaBackupBundle.encode(load.loaded.json, load.loaded.bak)
                 Prepared(
                     ChaldeaSyncResult(
-                        ChaldeaSyncCode.Ok, packageName = packageName, base = load.loaded.source,
-                        size = load.loaded.base.size.toLong(), sha256 = sha256Hex(load.loaded.base),
-                        bundleSize = bundle.size.toLong(), bundleSha256 = sha256Hex(bundle),
+                        ChaldeaSyncCode.Ok,
+                        packageName = packageName,
+                        base = load.loaded.source,
+                        size = load.loaded.base.size.toLong(),
+                        sha256 = sha256Hex(load.loaded.base),
+                        bundleSize = bundle.size.toLong(),
+                        bundleSha256 = sha256Hex(bundle),
                     ),
                     load.loaded.base,
                     bundle,
@@ -103,7 +108,9 @@ class ChaldeaSyncEngine(
             val restored = attempted.map { restore(it, originals.getValue(it)) }.all { it }
             return ChaldeaSyncResult(
                 if (restored) ChaldeaSyncCode.Restored else ChaldeaSyncCode.RestoreFailed,
-                cause = cause, packageName = packageName, base = loaded.source,
+                cause = cause,
+                packageName = packageName,
+                base = loaded.source,
             )
         }
         ChaldeaSyncResult(
@@ -144,7 +151,12 @@ class ChaldeaSyncEngine(
             if (!restore(name, original)) allRestored = false
         }
         if (allRestored) {
-            ChaldeaSyncResult(ChaldeaSyncCode.Ok, packageName = packageName, size = bundle.size.toLong(), sha256 = expectedBundleSha256)
+            ChaldeaSyncResult(
+                ChaldeaSyncCode.Ok,
+                packageName = packageName,
+                size = bundle.size.toLong(),
+                sha256 = expectedBundleSha256,
+            )
         } else {
             ChaldeaSyncResult(ChaldeaSyncCode.RestoreFailed, packageName = packageName)
         }
@@ -188,9 +200,11 @@ class ChaldeaSyncEngine(
         if (json == null && bak == null) return Load.Fail(ChaldeaSyncCode.NotFound)
         return when (val base = ChaldeaUserdataEditor.selectBase(json, bak)) {
             is ChaldeaBase.Refused -> Load.Fail(base.reason.toCode())
+
             is ChaldeaBase.Selected -> Load.Ok(
                 Loaded(
-                    json, bak,
+                    json,
+                    bak,
                     when (base.source) {
                         ChaldeaBaseSource.UserdataJson -> json!!
                         ChaldeaBaseSource.Bak -> bak!!

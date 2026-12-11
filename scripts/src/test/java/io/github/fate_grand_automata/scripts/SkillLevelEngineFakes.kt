@@ -32,17 +32,27 @@ internal class FakeSkillEngine(
         val answer = queues[kind]?.removeFirstOrNull() ?: error("no scripted answer for $kind")
         val field = answer.field
         if (field is EngineSkillField.Unknown && field.reason != EngineSkillUnknownReason.EngineError) {
-            check(kind != SkillLevelCrop.SkillPanel || field.reason != EngineSkillUnknownReason.Range) { "a panel is never refused as Range" }
-            check(kind == SkillLevelCrop.SkillPanel || answer.text.all { it in '0'..'9' }) { "a dialog crop reads digits only: '${answer.text}'" }
+            check(kind != SkillLevelCrop.SkillPanel || field.reason != EngineSkillUnknownReason.Range) {
+                "a panel is never refused as Range"
+            }
+            check(
+                kind == SkillLevelCrop.SkillPanel || answer.text.all {
+                    it in '0'..'9'
+                },
+            ) { "a dialog crop reads digits only: '${answer.text}'" }
             if (kind == SkillLevelCrop.SkillPanel && field.reason in PANEL_TEXT_RULES) {
-                val textRefused = field.reason == EngineSkillUnknownReason.LowConfidence && answer.digitConfidence == null
-                val confidence = checkNotNull(answer.confidence) { "a panel refusal after a read has a text confidence" }
+                val textRefused =
+                    field.reason == EngineSkillUnknownReason.LowConfidence && answer.digitConfidence == null
+                val confidence =
+                    checkNotNull(answer.confidence) { "a panel refusal after a read has a text confidence" }
                 check(textRefused == (confidence < PANEL_TEXT_FLOOR)) {
                     "a panel refusal ${field.reason} with text confidence $confidence and digit confidence ${answer.digitConfidence} is not one the reader gives"
                 }
             }
         }
-        if (answer.field == EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError) && answer.detail != NOT_GRAY) {
+        if (answer.field == EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError) &&
+            answer.detail != NOT_GRAY
+        ) {
             why = reasonAfterEngineError(answer.detail)
         }
         return answer
@@ -52,7 +62,9 @@ internal class FakeSkillEngine(
         const val PANEL_TEXT_FLOOR = 0.85f
 
         private val PANEL_TEXT_RULES = setOf(
-            EngineSkillUnknownReason.LowConfidence, EngineSkillUnknownReason.Format, EngineSkillUnknownReason.Range,
+            EngineSkillUnknownReason.LowConfidence,
+            EngineSkillUnknownReason.Format,
+            EngineSkillUnknownReason.Range,
         )
 
         fun levelsOf(kind: SkillLevelCrop): IntRange = when (kind) {
@@ -63,21 +75,40 @@ internal class FakeSkillEngine(
         fun level(kind: SkillLevelCrop, value: Int): EngineSkillLevel {
             require(value in levelsOf(kind)) { "$kind never reads $value" }
             val text = if (kind == SkillLevelCrop.SkillPanel) "Lv.$value/10" else "$value"
-            return EngineSkillLevel(EngineSkillField.Level(value), text, 0.99f, 0.995f, 900.microseconds, 800.microseconds)
+            return EngineSkillLevel(
+                EngineSkillField.Level(value),
+                text,
+                0.99f,
+                0.995f,
+                900.microseconds,
+                800.microseconds,
+            )
         }
 
         fun refused(
             reason: EngineSkillUnknownReason,
             text: String,
             confidence: Float = if (text.isEmpty()) 0.0f else 0.9f,
-            digitConfidence: Float? = if (reason == EngineSkillUnknownReason.LowConfidence && text.isNotEmpty()) 0.6f else null,
+            digitConfidence: Float? = if (reason == EngineSkillUnknownReason.LowConfidence &&
+                text.isNotEmpty()
+            ) {
+                0.6f
+            } else {
+                null
+            },
         ) = EngineSkillLevel(
-            EngineSkillField.Unknown(reason), text, confidence, digitConfidence, 900.microseconds, 800.microseconds,
+            EngineSkillField.Unknown(reason),
+            text,
+            confidence,
+            digitConfidence,
+            900.microseconds,
+            800.microseconds,
         )
 
         const val NOT_GRAY = "the skill level crop is not a grayscale image"
 
-        fun engineError(detail: String = "panic: boom") = EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, detail)
+        fun engineError(detail: String = "panic: boom") =
+            EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, detail)
 
         val RUN_ENDING_ERRORS = listOf(
             engineError("panic: boom"),

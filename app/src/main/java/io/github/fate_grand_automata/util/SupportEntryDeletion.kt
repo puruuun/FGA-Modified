@@ -14,7 +14,7 @@ import timber.log.Timber
 internal fun deleteSupportEntries(
     folder: DocumentFile,
     names: Set<String>,
-    delete: (DocumentFile) -> Boolean = DocumentFile::delete
+    delete: (DocumentFile) -> Boolean = DocumentFile::delete,
 ): Set<String> {
     // One listing of the folder: a lookup per name would make the document provider list it once per name.
     val children = folder.listFiles().mapNotNull { file -> file.name?.let { it to file } }.toMap()

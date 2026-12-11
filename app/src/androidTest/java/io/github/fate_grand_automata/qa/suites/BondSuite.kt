@@ -41,49 +41,66 @@ private fun FixtureApi.verifyBondRead(engineCase: BondEngineCase): JSONObject {
     when (case.getString("kind")) {
         "normal" -> {
             check(frame is BondFrame.Normal) { "expected a normal bond result, got $frame | ${result.get("evidence")}" }
-            val columns = JSONArray(frame.values.map { value ->
-                when (value) {
-                    is BondValue.Gain -> JSONArray(listOf(value.base, value.bonus))
-                    BondValue.Max -> "MAX"
-                    BondValue.Unknown -> "UNKNOWN"
-                }
-            })
+            val columns = JSONArray(
+                frame.values.map { value ->
+                    when (value) {
+                        is BondValue.Gain -> JSONArray(listOf(value.base, value.bonus))
+                        BondValue.Max -> "MAX"
+                        BondValue.Unknown -> "UNKNOWN"
+                    }
+                },
+            )
             result.put("columns", columns)
             val skipped = case.optJSONObject("skipColumns") ?: JSONObject()
             result.put("skippedColumns", skipped)
             for (key in skipped.keys()) {
-                require(key.toInt() in 0..4 && skipped.getString(key).isNotBlank()) { "column skip needs an index and reason" }
+                require(key.toInt() in 0..4 && skipped.getString(key).isNotBlank()) {
+                    "column skip needs an index and reason"
+                }
             }
             val expected = case.getJSONArray("expected")
             check(expected.length() == 5 && columns.length() == 5)
-            for (index in 0..4) if (!skipped.has(index.toString())) {
-                check(columns.get(index).toString() == expected.get(index).toString()) {
-                    "column ${index + 1}: ${columns.get(index)} != ${expected.get(index)} | ${result.get("evidence")}"
+            for (index in 0..4) {
+                if (!skipped.has(index.toString())) {
+                    check(columns.get(index).toString() == expected.get(index).toString()) {
+                        "column ${index + 1}: ${columns.get(
+                            index,
+                        )} != ${expected.get(index)} | ${result.get("evidence")}"
+                    }
                 }
             }
-            val wanted = case.optJSONArray("engineRequired")?.let { list -> (0 until list.length()).map { list.getInt(it) }.toSet() }.orEmpty()
+            val wanted = case.optJSONArray("engineRequired")?.let { list ->
+                (0 until list.length()).map { list.getInt(it) }.toSet()
+            }.orEmpty()
             for (index in 0..4) {
                 val label = expected.get(index)
                 if (label == "MAX") continue
                 if (index in wanted) requiredColumns += index
-                expectedByColumn[index] = label.toString().replace(" ", "").takeUnless { skipped.has(index.toString()) || label == "UNKNOWN" }
+                expectedByColumn[index] =
+                    label.toString().replace(" ", "").takeUnless { skipped.has(index.toString()) || label == "UNKNOWN" }
             }
-            val blank = case.optJSONArray("engineBlank")?.let { list -> (0 until list.length()).map { list.getInt(it) } }.orEmpty()
+            val blank = case.optJSONArray("engineBlank")?.let { list ->
+                (0 until list.length()).map { list.getInt(it) }
+            }.orEmpty()
             for (index in blank) {
                 check(reader.lastColumns.firstOrNull { it.column == index }?.reason == BondReader.BLANK_REASON) {
                     "column ${index + 1} was not read blank by the engine | ${result.get("evidence")}"
                 }
             }
         }
+
         "popup" -> {
             check(frame is BondFrame.LevelUp) { "expected a level-up popup, got $frame" }
             putPopup(result, frame, reader)
             expectedByColumn[0] = case.optIntOrNull("expected_level")?.toString()
             if (case.optBoolean("engineRequired")) requiredColumns += 0
         }
+
         else -> error("Unknown bond kind ${case.getString("kind")}")
     }
-    val (columns, accepted) = if (frame is BondFrame.LevelUp) listOf(0) to listOf(reader.lastLevelByEngine) else {
+    val (columns, accepted) = if (frame is BondFrame.LevelUp) {
+        listOf(0) to listOf(reader.lastLevelByEngine)
+    } else {
         val asked = reader.lastColumns.filter { it.value != BondValue.Max && it.reason != BondReader.CLIPPED_REASON }
         asked.map { it.column } to asked.map { it.reason == BondReader.ENGINE_REASON }
     }
@@ -91,7 +108,9 @@ private fun FixtureApi.verifyBondRead(engineCase: BondEngineCase): JSONObject {
     val expected = columns.map { expectedByColumn[it] }
     val required = columns.indices.filter { columns[it] in requiredColumns }.toSet()
     val problems = engineCase.finish(expected, required, accepted, report) +
-        (requiredColumns - columns.toSet()).sorted().map { "the engine was not asked for column ${it + 1} (clipped or MAX)" }
+        (requiredColumns - columns.toSet()).sorted().map {
+            "the engine was not asked for column ${it + 1} (clipped or MAX)"
+        }
     check(problems.isEmpty()) { "bond engine: ${problems.joinToString()} | $report" }
     return result.put("engineCase", report)
 }
@@ -117,7 +136,9 @@ private fun FixtureApi.putPopup(result: JSONObject, frame: BondFrame.LevelUp, re
     result.put("atLeastTen", frame.atLeastTen ?: JSONObject.NULL)
     result.put("levelUnknownReason", reader.lastLevelUnknownReason ?: JSONObject.NULL)
     if (case.has("expected_stop")) {
-        check((frame.atLeastTen == true) == case.getBoolean("expected_stop")) { "unexpected popup stop: $frame | $result" }
+        check((frame.atLeastTen == true) == case.getBoolean("expected_stop")) {
+            "unexpected popup stop: $frame | $result"
+        }
     }
     check(level == case.optIntOrNull("expected_level")) { "level $level != ${case.opt("expected_level")} | $result" }
     check(column == case.optIntOrNull("expected_column")) { "column $column != ${case.opt("expected_column")}" }

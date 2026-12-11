@@ -14,21 +14,37 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class WeeklyWireTest {
     companion object {
-        val GOLDEN_WEEKLY_AP = intArrayOf(0x46574B31, 0, 21, 0, 0x3F400000, 0x3F000000, 1234, 0, 2, 50, 49, 2, 0x3F000000, 0x3F000000, 0)
+        val GOLDEN_WEEKLY_AP =
+            intArrayOf(0x46574B31, 0, 21, 0, 0x3F400000, 0x3F000000, 1234, 0, 2, 50, 49, 2, 0x3F000000, 0x3F000000, 0)
 
-        val GOLDEN_WEEKLY_TEXT = intArrayOf(0x46574B31, 0, -1, 0, 0x3F400000, 0x3F000000, 3, 0, 4, 0x8D66, 0x514D, 0x306E, 0x57CE,
-            4, 0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000, 4) +
-            intArrayOf(0x8D66, 0x514D, 0x306E, 0x57CE).flatMap { listOf(it, 0x3F000000, -1, 0x3E800000, -2, 0x3E000000) }.toIntArray()
+        val GOLDEN_WEEKLY_TEXT =
+            intArrayOf(
+                0x46574B31, 0, -1, 0, 0x3F400000, 0x3F000000, 3, 0, 4, 0x8D66, 0x514D, 0x306E, 0x57CE,
+                4, 0x3F000000, 0x3F000000, 0x3F000000, 0x3F000000, 4,
+            ) +
+                intArrayOf(0x8D66, 0x514D, 0x306E, 0x57CE).flatMap {
+                    listOf(it, 0x3F000000, -1, 0x3E800000, -2, 0x3E000000)
+                }.toIntArray()
 
-        val GOLDEN_WEEKLY_UNKNOWN = intArrayOf(0x46574B31, 0, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 2, 48, 53, 2, 0x3F000000, 0x3F000000, 0)
+        val GOLDEN_WEEKLY_UNKNOWN =
+            intArrayOf(0x46574B31, 0, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 2, 48, 53, 2, 0x3F000000, 0x3F000000, 0)
 
         fun reply(value: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray {
             val answer = reason == 0 && status == 0
             val confidence = (if (answer) 0.99f else Float.NaN).toRawBits()
-            val chars = if (answer && text.isNotEmpty()) intArrayOf(text.length) + IntArray(text.length) { confidence } else intArrayOf(0)
+            val chars = if (answer &&
+                text.isNotEmpty()
+            ) {
+                intArrayOf(text.length) + IntArray(text.length) { confidence }
+            } else {
+                intArrayOf(0)
+            }
             val candidates = if (answer && text.isNotEmpty() && value == -1) {
-                intArrayOf(text.length) + text.flatMap { listOf(it.code, confidence, -1, 0.006f.toRawBits(), -2, 0.004f.toRawBits()) }
-            } else intArrayOf(0)
+                intArrayOf(text.length) +
+                    text.flatMap { listOf(it.code, confidence, -1, 0.006f.toRawBits(), -2, 0.004f.toRawBits()) }
+            } else {
+                intArrayOf(0)
+            }
             return intArrayOf(WeeklyWire.MAGIC, status, value, reason, confidence, confidence, 0, flags, text.length) +
                 text.map { it.code }.toIntArray() + chars + candidates
         }
@@ -43,7 +59,15 @@ class WeeklyWireTest {
     )
 
     private val ap = listOf(WeeklyCrop.PanelAp, WeeklyCrop.VaultAp)
-    private val text = listOf(WeeklyCrop.Name, WeeklyCrop.Spot, WeeklyCrop.KrName, WeeklyCrop.KrSpot, WeeklyCrop.VaultName, WeeklyCrop.KrVaultName)
+    private val text =
+        listOf(
+            WeeklyCrop.Name,
+            WeeklyCrop.Spot,
+            WeeklyCrop.KrName,
+            WeeklyCrop.KrSpot,
+            WeeklyCrop.VaultName,
+            WeeklyCrop.KrVaultName,
+        )
 
     @Test fun `every crop kind is an AP kind or a text kind`() {
         assertEquals(WeeklyCrop.entries.toSet(), (ap + text).toSet())
@@ -65,8 +89,16 @@ class WeeklyWireTest {
             assertEquals(EngineWeeklyField.Text, read.field)
             assertEquals("赦免の城", read.text)
             assertEquals(List(4) { 0.5f }, read.charConfidences)
-            assertEquals("赦免の城".map { listOf(EngineCandidate(it.code, 0.5f), EngineCandidate(EngineCandidate.BLANK, 0.25f),
-                EngineCandidate(EngineCandidate.OTHER, 0.125f)) }, read.charCandidates)
+            assertEquals(
+                "赦免の城".map {
+                    listOf(
+                        EngineCandidate(it.code, 0.5f),
+                        EngineCandidate(EngineCandidate.BLANK, 0.25f),
+                        EngineCandidate(EngineCandidate.OTHER, 0.125f),
+                    )
+                },
+                read.charCandidates,
+            )
             assertNull(read.apOrNull)
         }
         for (kind in WeeklyCrop.entries) {
@@ -97,7 +129,10 @@ class WeeklyWireTest {
         val withData = GOLDEN_WEEKLY_TEXT.copyOf().also { it[1] = 1 }
         val malformed = WeeklyWire.decode(withData, WeeklyCrop.Name, 0.milliseconds)
         assertEquals(EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError), malformed.field)
-        assertTrue(malformed.detail!!.startsWith("malformed engine reply: an error reply with character data"), malformed.detail)
+        assertTrue(
+            malformed.detail!!.startsWith("malformed engine reply: an error reply with character data"),
+            malformed.detail,
+        )
     }
 
     @Test fun `anything off the layout is an engine error, never an answer`() {
@@ -118,7 +153,10 @@ class WeeklyWireTest {
     }
 
     @Test fun `character confidences are one finite value per character or none, and a text needs them`() {
-        val noConfidences = GOLDEN_WEEKLY_TEXT.copyOf(15).also { it[13] = 0; it[14] = 0 }
+        val noConfidences = GOLDEN_WEEKLY_TEXT.copyOf(15).also {
+            it[13] = 0
+            it[14] = 0
+        }
         for (kind in text) {
             isEngineError(noConfidences, kind)
             isEngineError(GOLDEN_WEEKLY_TEXT.with(13, 3), kind)
@@ -127,8 +165,14 @@ class WeeklyWireTest {
             isEngineError(GOLDEN_WEEKLY_TEXT.copyOf(13), kind)
             isEngineError(GOLDEN_WEEKLY_TEXT.copyOf(18), kind)
         }
-        val unknown = GOLDEN_WEEKLY_UNKNOWN.copyOf(13).also { it[11] = 0; it[12] = 0 }
-        assertEquals(EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.Format), WeeklyWire.decode(unknown, WeeklyCrop.Name, 0.milliseconds).field)
+        val unknown = GOLDEN_WEEKLY_UNKNOWN.copyOf(13).also {
+            it[11] = 0
+            it[12] = 0
+        }
+        assertEquals(
+            EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.Format),
+            WeeklyWire.decode(unknown, WeeklyCrop.Name, 0.milliseconds).field,
+        )
         assertEquals(emptyList(), WeeklyWire.decode(unknown, WeeklyCrop.Name, 0.milliseconds).charConfidences)
     }
 
@@ -143,17 +187,39 @@ class WeeklyWireTest {
             isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(2, 0), 0x57CE), kind)
             isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(1, 0), EngineCandidate.BLANK), kind)
             isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(0, 0) + 1, 0.6f.toRawBits()), kind)
-            isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(3, 1) + 1, 0.1f.toRawBits()).with(candidate(3, 2) + 1, 0.2f.toRawBits()), kind)
+            isEngineError(
+                GOLDEN_WEEKLY_TEXT.with(
+                    candidate(3, 1) + 1,
+                    0.1f.toRawBits(),
+                ).with(candidate(3, 2) + 1, 0.2f.toRawBits()),
+                kind,
+            )
             for (bits in listOf(Float.NaN, Float.POSITIVE_INFINITY, -0.01f, 1.01f).map { it.toRawBits() }) {
                 isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(1, 2) + 1, bits), kind)
             }
-            isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(2, 1) + 1, 0x3F000000).with(candidate(2, 2) + 1, 0x3E000000), kind)
-            val rounding = WeeklyWire.decode(GOLDEN_WEEKLY_TEXT.with(candidate(2, 1) + 1, 0.2504f.toRawBits())
-                .with(candidate(2, 2) + 1, 0.2504f.toRawBits()), kind, 0.milliseconds)
+            isEngineError(
+                GOLDEN_WEEKLY_TEXT.with(candidate(2, 1) + 1, 0x3F000000).with(candidate(2, 2) + 1, 0x3E000000),
+                kind,
+            )
+            val rounding = WeeklyWire.decode(
+                GOLDEN_WEEKLY_TEXT.with(candidate(2, 1) + 1, 0.2504f.toRawBits())
+                    .with(candidate(2, 2) + 1, 0.2504f.toRawBits()),
+                kind,
+                0.milliseconds,
+            )
             assertEquals(EngineWeeklyField.Text, rounding.field)
-            for (code in listOf(-3, 0xD800, 0x110000)) isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(0, 1), code), kind)
-            val tie = WeeklyWire.decode(GOLDEN_WEEKLY_TEXT.with(candidate(0, 2) + 1, 0x3E800000).with(candidate(0, 2), '淚'.code),
-                kind, 0.milliseconds)
+            for (code in listOf(
+                -3,
+                0xD800,
+                0x110000,
+            )) {
+                isEngineError(GOLDEN_WEEKLY_TEXT.with(candidate(0, 1), code), kind)
+            }
+            val tie = WeeklyWire.decode(
+                GOLDEN_WEEKLY_TEXT.with(candidate(0, 2) + 1, 0x3E800000).with(candidate(0, 2), '淚'.code),
+                kind,
+                0.milliseconds,
+            )
             assertEquals(EngineCandidate('淚'.code, 0.25f), tie.charCandidates[0][2])
         }
         val apWithCandidates = GOLDEN_WEEKLY_AP.copyOf(GOLDEN_WEEKLY_AP.size - 1) + intArrayOf(2) +
@@ -162,7 +228,10 @@ class WeeklyWireTest {
         val unknownWithCandidates = GOLDEN_WEEKLY_UNKNOWN.copyOf(GOLDEN_WEEKLY_UNKNOWN.size - 1) + intArrayOf(2) +
             listOf('0'.code, '5'.code).flatMap { listOf(it, 0x3F000000, -1, 0x3E800000, -2, 0x3E000000) }
         for (kind in WeeklyCrop.entries) isEngineError(unknownWithCandidates, kind)
-        assertEquals(emptyList(), WeeklyWire.decode(GOLDEN_WEEKLY_AP, WeeklyCrop.PanelAp, 0.milliseconds).charCandidates)
+        assertEquals(
+            emptyList(),
+            WeeklyWire.decode(GOLDEN_WEEKLY_AP, WeeklyCrop.PanelAp, 0.milliseconds).charCandidates,
+        )
     }
 
     @Test fun `the other readers' replies are engine errors for this parser`() {
@@ -179,7 +248,11 @@ class WeeklyWireTest {
         )) {
             for (kind in WeeklyCrop.entries) {
                 val read = WeeklyWire.decode(other, kind, 0.milliseconds)
-                assertEquals(EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError), read.field, "${other.toList()}")
+                assertEquals(
+                    EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError),
+                    read.field,
+                    "${other.toList()}",
+                )
                 assertTrue(read.detail!!.startsWith("malformed engine reply: magic"), read.detail)
             }
         }
@@ -187,9 +260,22 @@ class WeeklyWireTest {
 
     @Test fun `an answer without a finite confidence is an engine error, an unknown's count as absent`() {
         for (bits in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY).map { it.toRawBits() }) {
-            for (index in listOf(4, 5)) isEngineError(GOLDEN_WEEKLY_AP.copyOf().also { it[index] = bits }, WeeklyCrop.PanelAp)
+            for (index in listOf(4, 5)) {
+                isEngineError(
+                    GOLDEN_WEEKLY_AP.copyOf().also {
+                        it[index] = bits
+                    },
+                    WeeklyCrop.PanelAp,
+                )
+            }
             isEngineError(GOLDEN_WEEKLY_TEXT.copyOf().also { it[4] = bits }, WeeklyCrop.Name)
-            val noWeakest = WeeklyWire.decode(GOLDEN_WEEKLY_TEXT.copyOf().also { it[5] = bits }, WeeklyCrop.Spot, 0.milliseconds)
+            val noWeakest = WeeklyWire.decode(
+                GOLDEN_WEEKLY_TEXT.copyOf().also {
+                    it[5] = bits
+                },
+                WeeklyCrop.Spot,
+                0.milliseconds,
+            )
             assertEquals(EngineWeeklyField.Text, noWeakest.field)
             assertNull(noWeakest.weakest)
         }
@@ -217,15 +303,24 @@ class WeeklyWireTest {
         for ((_, name, code) in reasons) {
             val reason = EngineWeeklyUnknownReason.valueOf(camel(name))
             assertEquals(reason, WeeklyWire.REASONS[code.toInt() - 1], name)
-            assertEquals(EngineWeeklyField.Unknown(reason), WeeklyWire.decode(reply(-1, code.toInt()), WeeklyCrop.Name, 0.milliseconds).field, name)
+            assertEquals(
+                EngineWeeklyField.Unknown(reason),
+                WeeklyWire.decode(reply(-1, code.toInt()), WeeklyCrop.Name, 0.milliseconds).field,
+                name,
+            )
         }
         val crops = table.filter { it[0] == "weekly_crop" }.associate { camel(it[1]) to it[2].toInt() }
         assertEquals(WeeklyCrop.entries.associate { it.name to it.code }, crops)
-        fun number(text: String) = if (text.startsWith("0x")) text.removePrefix("0x").toLong(16).toInt() else text.toInt()
+        fun number(text: String) =
+            if (text.startsWith("0x")) text.removePrefix("0x").toLong(16).toInt() else text.toInt()
         val layout = table.filter { it[0] == "weekly_layout" }.associate { it[1] to number(it[2]) }
         assertEquals(
-            mapOf("magic" to WeeklyWire.MAGIC, "header_len" to WeeklyWire.HEADER_LEN, "flags_index" to WeeklyWire.FLAGS_INDEX,
-                "candidates" to WeeklyWire.CANDIDATES),
+            mapOf(
+                "magic" to WeeklyWire.MAGIC,
+                "header_len" to WeeklyWire.HEADER_LEN,
+                "flags_index" to WeeklyWire.FLAGS_INDEX,
+                "candidates" to WeeklyWire.CANDIDATES,
+            ),
             layout,
         )
         val candidates = table.filter { it[0] == "weekly_candidate" }.associate { it[1] to it[2].toInt() }
@@ -233,7 +328,11 @@ class WeeklyWireTest {
     }
 
     @Test fun `a gift box count reply is an engine error for this parser`() {
-        for (reply in listOf(GiftCountWireTest.GOLDEN_GIFT_COUNT, GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS, GiftCountWireTest.GOLDEN_GIFT_UNKNOWN)) {
+        for (reply in listOf(
+            GiftCountWireTest.GOLDEN_GIFT_COUNT,
+            GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS,
+            GiftCountWireTest.GOLDEN_GIFT_UNKNOWN,
+        )) {
             for (kind in WeeklyCrop.entries) isEngineError(reply, kind)
         }
     }

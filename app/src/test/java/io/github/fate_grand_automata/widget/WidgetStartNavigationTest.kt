@@ -1,8 +1,8 @@
 package io.github.fate_grand_automata.widget
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ActivityInfo
-import android.content.ComponentName
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,11 +25,13 @@ import kotlin.test.assertFalse
 @Config(sdk = [32])
 class WidgetStartNavigationTest(private val initialRoute: Route) {
     companion object {
-        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun routes() = listOf(Route.AccountDashboard("7001"), Route.Logs, Route.MoreOptions).map { arrayOf(it) }
     }
 
     private val compose = createComposeRule()
+
     @get:Rule val rules = io.github.fate_grand_automata.ui.screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val requests = WidgetLaunchRequests()

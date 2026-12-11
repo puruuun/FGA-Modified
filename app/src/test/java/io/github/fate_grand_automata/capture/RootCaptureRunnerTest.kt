@@ -92,9 +92,8 @@ class RootCaptureRunnerTest {
         }
     }
 
-    private class RecordingCallbacks(
-        val events: MutableList<String> = CopyOnWriteArrayList(),
-    ) : RootCaptureRunner.Callbacks {
+    private class RecordingCallbacks(val events: MutableList<String> = CopyOnWriteArrayList()) :
+        RootCaptureRunner.Callbacks {
         var appliedPort: Int? = null
         var ipv4Rules: Int = 0
         var ipv6Rules: Int = 0
@@ -118,11 +117,7 @@ class RootCaptureRunnerTest {
             this.ipv6Unsupported = ipv6Unsupported
         }
 
-        override fun onApplyFailed(
-            errorMessage: String,
-            toastMessage: String,
-            cleanupRetrying: Boolean,
-        ) {
+        override fun onApplyFailed(errorMessage: String, toastMessage: String, cleanupRetrying: Boolean) {
             events += "onApplyFailed:$errorMessage:$cleanupRetrying"
             this.lastError = errorMessage
             this.lastToast = toastMessage
@@ -155,19 +150,31 @@ class RootCaptureRunnerTest {
             when {
                 stdin == RootRedirectScripts.precheckIpv4() -> {
                     events += "shell:precheckIpv4"
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
                 }
+
                 stdin == RootRedirectScripts.precheckIpv6() -> {
                     events += "shell:precheckIpv6"
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
                 }
+
                 stdin.contains("-A FGA_CAP_10999") -> {
                     events += "shell:apply"
                     assertTrue(flag.isSet(), "Flag must be set before apply runs")
                     assertTrue(stdin.indexOf("-A FGA_CAP_10999") < stdin.indexOf("setsid nohup sh"))
                     events += "shell:startWatchdog"
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
                 }
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -211,14 +218,23 @@ class RootCaptureRunnerTest {
         val shell = RootShell { _, stdin, _ ->
             when {
                 stdin == RootRedirectScripts.precheckIpv4() ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin == RootRedirectScripts.precheckIpv6() ->
                     RootShellOutput(1, listOf("FGA_FAIL_STEP=1"))
+
                 stdin.contains("-A FGA_CAP_10999") -> {
                     assertFalse(stdin.contains("\"\$IP6T\" -w 3 -t nat -A FGA_CAP_10999"))
                     assertFalse(stdin.contains("00000000000000000000000001000000:"))
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
                 }
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -319,12 +335,18 @@ class RootCaptureRunnerTest {
             when {
                 stdin == RootRedirectScripts.precheckIpv4() ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK))
+
                 stdin == RootRedirectScripts.precheckIpv6() ->
                     RootShellOutput(1, listOf(RootRedirectScripts.MARKER_FAIL_OWNER))
+
                 stdin.contains("-A FGA_CAP_10999") -> {
                     assertFalse(stdin.contains("\"\$IP6T\" -w 3 -t nat -A FGA_CAP_10999"))
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
                 }
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -358,15 +380,21 @@ class RootCaptureRunnerTest {
         val shell = RootShell { _, stdin, _ ->
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("-A FGA_CAP_10999") -> {
                     events += "shell:applyFail"
                     RootShellOutput(1, listOf("FGA_FAIL_STEP=2"))
                 }
+
                 stdin.contains("-X FGA_CAP_10999") -> {
                     events += "shell:cleanup"
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                 }
+
                 else -> RootShellOutput(0, emptyList())
             }
         }
@@ -400,15 +428,24 @@ class RootCaptureRunnerTest {
         val shell = RootShell { _, stdin, _ ->
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("-A FGA_CAP_10999") -> {
                     events += "shell:watchdogProbeFail"
-                    RootShellOutput(1, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_FAIL_WATCHDOG_PROBE))
+                    RootShellOutput(
+                        1,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_FAIL_WATCHDOG_PROBE),
+                    )
                 }
+
                 stdin.contains("-X FGA_CAP_10999") -> {
                     events += "shell:cleanup"
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                 }
+
                 else -> RootShellOutput(0, emptyList())
             }
         }
@@ -442,19 +479,30 @@ class RootCaptureRunnerTest {
         val shell = RootShell { _, stdin, _ ->
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("-A FGA_CAP_10999") ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("setsid nohup sh") ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_WATCHDOG_OK))
+
                 stdin == RootRedirectScripts.cleanup(FGA_UID, killWatchdog = false) -> {
                     events += "shell:cleanupRules"
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                 }
+
                 stdin == RootRedirectScripts.killWatchdog(FGA_UID) -> {
                     events += "shell:killWatchdog"
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                 }
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -505,11 +553,20 @@ class RootCaptureRunnerTest {
         val shell = RootShell { _, stdin, _ ->
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("-A FGA_CAP_10999") ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("setsid nohup sh") ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_WATCHDOG_OK))
+
                 stdin == RootRedirectScripts.cleanup(FGA_UID, killWatchdog = false) -> {
                     cleanupAttempts += 1
                     if (cleanupAttempts == 1) {
@@ -518,10 +575,12 @@ class RootCaptureRunnerTest {
                         RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                     }
                 }
+
                 stdin == RootRedirectScripts.killWatchdog(FGA_UID) -> {
                     retryDone.countDown()
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                 }
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -597,17 +656,29 @@ class RootCaptureRunnerTest {
         val shell = RootShell { _, stdin, _ ->
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("--to-ports 8899") -> {
                     events += "apply:8899"
                     events += "watchdog:8899"
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
                 }
+
                 stdin.contains("--to-ports 9001") -> {
                     events += "apply:9001"
                     events += "watchdog:9001"
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
                 }
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -639,20 +710,34 @@ class RootCaptureRunnerTest {
                     events += "shell:killWatchdog"
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                 }
+
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("echo ${RootRedirectScripts.MARKER_GUARD_OK}") ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_GUARD_OK))
+
                 stdin.contains("--to-ports 8899") -> {
                     events += "apply:8899"
                     events += "watchdog:8899"
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
                 }
+
                 stdin.contains("--to-ports 9001") -> {
                     events += "apply:9001"
                     events += "watchdog:9001"
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
                 }
+
                 else -> {
                     flagCleanupCalls?.add("cleanup")
                     events += "shell:cleanup"
@@ -694,14 +779,24 @@ class RootCaptureRunnerTest {
 
         val order = events.filter {
             it in setOf(
-                "shell:cleanup", "stopAccepting", "closeProxy", "shell:killWatchdog",
-                "listen:9001", "apply:9001", "watchdog:9001",
+                "shell:cleanup",
+                "stopAccepting",
+                "closeProxy",
+                "shell:killWatchdog",
+                "listen:9001",
+                "apply:9001",
+                "watchdog:9001",
             )
         }
         assertEquals(
             listOf(
-                "shell:cleanup", "stopAccepting", "closeProxy", "shell:killWatchdog",
-                "listen:9001", "apply:9001", "watchdog:9001",
+                "shell:cleanup",
+                "stopAccepting",
+                "closeProxy",
+                "shell:killWatchdog",
+                "listen:9001",
+                "apply:9001",
+                "watchdog:9001",
             ),
             order,
         )
@@ -945,9 +1040,11 @@ class RootCaptureRunnerTest {
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK))
+
                 stdin.contains("-A FGA_CAP_10999") -> {
                     RootShellOutput(1, listOf("FGA_FAIL_STEP=3"))
                 }
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -972,10 +1069,15 @@ class RootCaptureRunnerTest {
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK))
+
                 stdin.contains("-A FGA_CAP_10999") -> {
                     runner.requestShutdown()
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
                 }
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -1122,22 +1224,35 @@ class RootCaptureRunnerTest {
         val shell = RootShell { _, stdin, _ ->
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin == RootRedirectScripts.checkChains(FGA_UID, 8899, ipv6 = true) -> {
                     events += "checkChains:$chainPresent"
                     if (chainPresent) {
-                        RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                        RootShellOutput(
+                            0,
+                            listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                        )
                     } else {
                         RootShellOutput(1, listOf("FGA_FAIL_STEP=1"))
                     }
                 }
+
                 stdin.contains("-A FGA_CAP_10999") -> {
                     events += "apply"
                     chainPresent = true
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
                 }
+
                 stdin.contains("setsid nohup sh") ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_WATCHDOG_OK))
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -1178,24 +1293,32 @@ class RootCaptureRunnerTest {
         val shell = RootShell { _, stdin, _ ->
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("-A FGA_CAP_10999") -> {
                     events += "shell:applyFail"
                     RootShellOutput(1, listOf("FGA_FAIL_STEP=2"))
                 }
+
                 stdin == RootRedirectScripts.cleanup(FGA_UID, killWatchdog = true) -> {
                     events += "shell:rollbackCleanupFail"
                     RootShellOutput(1, listOf("FGA_FAIL_STEP=1"))
                 }
+
                 stdin == RootRedirectScripts.cleanup(FGA_UID, killWatchdog = false) -> {
                     events += "shell:retryCleanupOk"
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                 }
+
                 stdin == RootRedirectScripts.killWatchdog(FGA_UID) -> {
                     events += "shell:killWatchdog"
                     retryDone.countDown()
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                 }
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -1244,19 +1367,30 @@ class RootCaptureRunnerTest {
         val shell = RootShell { _, stdin, _ ->
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("-A FGA_CAP_10999") ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("setsid nohup sh") ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_WATCHDOG_OK))
+
                 stdin == RootRedirectScripts.cleanup(FGA_UID, killWatchdog = false) -> {
                     events += "shell:cleanupRules"
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                 }
+
                 stdin == RootRedirectScripts.killWatchdog(FGA_UID) -> {
                     events += "shell:killWatchdog"
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                 }
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -1307,11 +1441,20 @@ class RootCaptureRunnerTest {
         val shell = RootShell { _, stdin, _ ->
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("-A FGA_CAP_10999") ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("setsid nohup sh") ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_WATCHDOG_OK))
+
                 stdin == RootRedirectScripts.cleanup(FGA_UID, killWatchdog = false) -> {
                     cleanupAttempts += 1
                     if (cleanupAttempts == 1) {
@@ -1320,10 +1463,12 @@ class RootCaptureRunnerTest {
                         RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                     }
                 }
+
                 stdin == RootRedirectScripts.killWatchdog(FGA_UID) -> {
                     retryDone.countDown()
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                 }
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -1373,21 +1518,33 @@ class RootCaptureRunnerTest {
         val shell = RootShell { _, stdin, _ ->
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("-A FGA_CAP_10999") ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 stdin.contains("setsid nohup sh") ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_WATCHDOG_OK))
+
                 stdin == RootRedirectScripts.cleanup(FGA_UID, killWatchdog = true) -> {
                     when (cleanupMode) {
                         "ok" -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
+
                         "fail" -> RootShellOutput(1, listOf("FGA_FAIL_STEP=1"))
+
                         else -> {
                             unblockTimeout.await(2, TimeUnit.SECONDS)
                             RootShellOutput(1, emptyList(), timedOut = true)
                         }
                     }
                 }
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -1574,6 +1731,7 @@ class RootCaptureRunnerTest {
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK))
+
                 stdin == RootRedirectScripts.guardOtherApp(FGA_UID, ipv6 = true) -> {
                     flagSetDuringGuard = flagSetDuringGuard || flag.isSet()
                     if (otherApp) {
@@ -1582,8 +1740,13 @@ class RootCaptureRunnerTest {
                         RootShellOutput(0, listOf(RootRedirectScripts.MARKER_GUARD_OK))
                     }
                 }
+
                 stdin.contains("-A FGA_CAP_$FGA_UID") ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -1636,8 +1799,13 @@ class RootCaptureRunnerTest {
             when {
                 stdin == RootRedirectScripts.precheckIpv4() ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK))
+
                 stdin.contains("-A FGA_CAP_$FGA_UID") ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_GUARD_OK))
             }
         }
@@ -1666,7 +1834,9 @@ class RootCaptureRunnerTest {
                 when {
                     stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
                         RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK))
+
                     stdin == RootRedirectScripts.guardOtherApp(FGA_UID, ipv6 = true) -> res
+
                     else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
                 }
             }
@@ -1716,13 +1886,19 @@ class RootCaptureRunnerTest {
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK))
+
                 stdin.contains("echo ${RootRedirectScripts.MARKER_GUARD_OK}") ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_GUARD_OK))
+
                 stdin.contains("-A FGA_CAP_$FGA_UID") -> {
                     events += "apply"
                     redirectPresent = true
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
                 }
+
                 stdin.contains("--to-ports 8899( |") -> {
                     checked += stdin
                     if (redirectPresent) {
@@ -1731,6 +1907,7 @@ class RootCaptureRunnerTest {
                         RootShellOutput(1, listOf("FGA_FAIL_STEP=5"))
                     }
                 }
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -1763,10 +1940,16 @@ class RootCaptureRunnerTest {
             when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK))
+
                 stdin.contains("echo ${RootRedirectScripts.MARKER_GUARD_OK}") ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_GUARD_OK))
+
                 stdin.contains("-A FGA_CAP_$FGA_UID") ->
-                    RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK))
+                    RootShellOutput(
+                        0,
+                        listOf(RootRedirectScripts.MARKER_APPLY_OK, RootRedirectScripts.MARKER_WATCHDOG_OK),
+                    )
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -1807,11 +1990,16 @@ class RootCaptureRunnerTest {
             return when {
                 stdin == RootRedirectScripts.precheckIpv4() || stdin == RootRedirectScripts.precheckIpv6() ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_APPLY_OK))
+
                 stdin == RootRedirectScripts.guardOtherApp(FGA_UID, ipv6 = true) ->
                     RootShellOutput(0, listOf(RootRedirectScripts.MARKER_GUARD_OK))
+
                 stdin == RootRedirectScripts.detectOtherApp(FGA_UID, ipv6 = true) -> detect
+
                 stdin == RootRedirectScripts.checkChains(FGA_UID, 8899, ipv6 = true) -> check
+
                 stdin.contains("-A FGA_CAP_$FGA_UID") -> applyAndWatchdog
+
                 else -> RootShellOutput(0, listOf(RootRedirectScripts.MARKER_CLEANUP_OK))
             }
         }
@@ -1916,7 +2104,10 @@ class RootCaptureRunnerTest {
             runner.requestPeriodicCheck()
             drainExecutor()
 
-            assertTrue(ran.contains(RootRedirectScripts.checkChains(FGA_UID, 8899, ipv6 = true)), "checkChains must still run")
+            assertTrue(
+                ran.contains(RootRedirectScripts.checkChains(FGA_UID, 8899, ipv6 = true)),
+                "checkChains must still run",
+            )
             assertNull(callbacks.lastError)
             assertTrue(flag.isSet())
             assertEquals(8899, proxy.listeningPort)

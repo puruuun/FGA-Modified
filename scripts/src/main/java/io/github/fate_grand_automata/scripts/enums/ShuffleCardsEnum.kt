@@ -4,5 +4,5 @@ enum class ShuffleCardsEnum {
     None,
     NoEffective,
     NoNPMatching,
-    FirstTurnStartCondition
+    FirstTurnStartCondition,
 }

@@ -1,16 +1,16 @@
 package io.github.fate_grand_automata.scripts.weekly
 
 import io.github.fate_grand_automata.scripts.util.replaceFile
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.zip.GZIPInputStream
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 /**
  * Official Atlas Academy data only (no Chaldea data): the regional mission sets and the main-story war and quest phase
@@ -23,13 +23,29 @@ class AtlasRouteRepository(
     /** Writes the response body of an Atlas path into the target file. */
     private val fetch: (path: String, target: File) -> Unit = ::download,
     private val log: (String) -> Unit = {},
-    private val progress: (stage: String, done: Int, total: Int) -> Unit = { _, _, _ -> }
+    private val progress: (stage: String, done: Int, total: Int) -> Unit = { _, _, _ -> },
 ) {
-    data class Dataset(val server: String, val week: AtlasWeekly.Week, val quests: List<RouteQuest>,
-        val downloadMillis: Long, val mismatched: List<Int>, val missing: List<Int>, val wars: Map<Int, WarInfo> = emptyMap(), val questNames: Set<String> = emptySet())
+    data class Dataset(
+        val server: String,
+        val week: AtlasWeekly.Week,
+        val quests: List<RouteQuest>,
+        val downloadMillis: Long,
+        val mismatched: List<Int>,
+        val missing: List<Int>,
+        val wars: Map<Int, WarInfo> = emptyMap(),
+        val questNames: Set<String> = emptySet(),
+    )
 
     @Serializable
-    private class Saved(val week: Int, val quests: List<RouteQuest>, val millis: Long, val mismatched: List<Int>, val missing: List<Int>, val wars: Map<Int, WarInfo> = emptyMap(), val questNames: Set<String> = emptySet())
+    private class Saved(
+        val week: Int,
+        val quests: List<RouteQuest>,
+        val millis: Long,
+        val mismatched: List<Int>,
+        val missing: List<Int>,
+        val wars: Map<Int, WarInfo> = emptyMap(),
+        val questNames: Set<String> = emptySet(),
+    )
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -46,12 +62,24 @@ class AtlasRouteRepository(
      * master is a few MB of JSON (about 2 MB for KR and 4 MB for JP) that parses into a tree about ten times that
      * size, so it is parsed only when this file cannot answer. [missed] holds snapshot times no weekly set covers.
      */
-    @Serializable private class Side(val size: Long, val mtime: Long, val weeks: List<SideWeek> = emptyList(), val missed: List<Long> = emptyList())
+    @Serializable private class Side(
+        val size: Long,
+        val mtime: Long,
+        val weeks: List<SideWeek> = emptyList(),
+        val missed: List<Long> = emptyList(),
+    )
 
     /** A download that failed or did not cover [snapshot], so the same snapshot is not tried again for a day. */
     @Serializable private class Attempt(val at: Long, val snapshot: Long)
 
-    private fun SideWeek.toWeek() = AtlasWeekly.Week(id, start, end, missionIds.map { RouteMission(it, "", 1, MissionKind.Unsupported) })
+    private fun SideWeek.toWeek() = AtlasWeekly.Week(
+        id,
+        start,
+        end,
+        missionIds.map {
+            RouteMission(it, "", 1, MissionKind.Unsupported)
+        },
+    )
 
     private fun readSide(file: File, master: File): Side {
         val fresh = Side(master.length(), master.lastModified())
@@ -74,7 +102,9 @@ class AtlasRouteRepository(
         val week = runCatching { AtlasWeekly.activeWeek(master.readText(), at) }.getOrNull()
         val updated = if (week != null) {
             side.weeks + SideWeek(week.id, week.start, week.end, week.missions.map { it.id })
-        } else side.weeks
+        } else {
+            side.weeks
+        }
         val missed = if (week == null) side.missed + at else side.missed
         writeSmall(sideFile, json.encodeToString(Side(side.size, side.mtime, updated.takeLast(4), missed.takeLast(8))))
         return week
@@ -87,7 +117,12 @@ class AtlasRouteRepository(
      * to its own temporary file because [load] may be downloading the same list at the same time.
      * Returns null when the list cannot be read or no unique weekly set covers [at].
      */
-    fun weekAt(server: String, at: Long, download: Boolean, now: Long = System.currentTimeMillis() / 1000): AtlasWeekly.Week? {
+    fun weekAt(
+        server: String,
+        at: Long,
+        download: Boolean,
+        now: Long = System.currentTimeMillis() / 1000,
+    ): AtlasWeekly.Week? {
         require(server in setOf("JP", "KR")) { "unsupported weekly server" }
         val missionFile = File(cache, "$server-missions.json")
         if (missionFile.isFile) weekFromMaster(server, missionFile, at)?.let { return it }
@@ -110,8 +145,25 @@ class AtlasRouteRepository(
             replace(fresh, missionFile)
             attemptFile.delete()
             // The new file is already parsed, so its side file is written from that result.
-            writeSmall(File(cache, "$server-missions-view.json"), json.encodeToString(
-                Side(missionFile.length(), missionFile.lastModified(), listOf(SideWeek(week.id, week.start, week.end, week.missions.map { it.id })))))
+            writeSmall(
+                File(cache, "$server-missions-view.json"),
+                json.encodeToString(
+                    Side(
+                        missionFile.length(),
+                        missionFile.lastModified(),
+                        listOf(
+                            SideWeek(
+                                week.id,
+                                week.start,
+                                week.end,
+                                week.missions.map {
+                                    it.id
+                                },
+                            ),
+                        ),
+                    ),
+                ),
+            )
             week
         } catch (_: Exception) {
             writeSmall(attemptFile, json.encodeToString(Attempt(now, at)))
@@ -140,15 +192,19 @@ class AtlasRouteRepository(
         val saved = File(cache, "$server-dataset7-${week.id}.json")
         saved.takeIf { it.exists() }?.let { file ->
             runCatching { json.decodeFromString<Saved>(file.readText()) }.getOrNull()?.let {
-                log("load server=$server week=${week.id} cached quests=${it.quests.size} mismatched=${it.mismatched.size} missing=${it.missing.size}")
+                log(
+                    "load server=$server week=${week.id} cached quests=${it.quests.size} mismatched=${it.mismatched.size} missing=${it.missing.size}",
+                )
                 return Dataset(server, week, it.quests, it.millis, it.mismatched, it.missing, it.wars, it.questNames)
             }
         }
 
         val dir = File(cache, "$server-raw-${week.id}").apply { mkdirs() }
         try {
-            fun file(path: String): File = File(dir, path.replace('/', '_')).also { if (!it.exists()) fetchAtomic(path, it) }
-            fun wars(region: String) = file("export/$region/nice_war.json").inputStream().buffered().use { AtlasWeekly.wars(it, now, log) }
+            fun file(path: String): File =
+                File(dir, path.replace('/', '_')).also { if (!it.exists()) fetchAtomic(path, it) }
+            fun wars(region: String) =
+                file("export/$region/nice_war.json").inputStream().buffered().use { AtlasWeekly.wars(it, now, log) }
             progress("chapters", 0, 1)
             val regionalWars = wars(server)
             val regional = regionalWars.quests
@@ -161,33 +217,67 @@ class AtlasRouteRepository(
                 val completed = java.util.concurrent.atomic.AtomicInteger()
                 progress("quests", 0, candidates.size)
                 val futures = candidates.map { q ->
-                    pool.submit(Callable {
-                        val source = jpById[q.id]
-                        val parsedQuest = when {
-                            source == null -> { synchronized(missing) { missing += q.id }; log("drop quest=${q.id} reason=jpMissing"); null }
-                            source.ap != q.ap -> {
-                                synchronized(mismatch) { mismatch += q.id }
-                                log("drop quest=${q.id} reason=apMismatch regional=${q.ap} jp=${source.ap}"); null
+                    pool.submit(
+                        Callable {
+                            val source = jpById[q.id]
+                            val parsedQuest = when {
+                                source == null -> {
+                                    synchronized(missing) { missing += q.id }
+                                    log("drop quest=${q.id} reason=jpMissing")
+                                    null
+                                }
+
+                                source.ap != q.ap -> {
+                                    synchronized(mismatch) { mismatch += q.id }
+                                    log("drop quest=${q.id} reason=apMismatch regional=${q.ap} jp=${source.ap}")
+                                    null
+                                }
+
+                                else -> {
+                                    require(source.repeatPhase > 0) { "missing repeat phase ${q.id}" }
+                                    val parsed = AtlasWeekly.phase(
+                                        q,
+                                        file("nice/JP/quest/${q.id}/${source.repeatPhase}").readText(),
+                                    )
+                                    if (!parsed.enemyDataAvailable) {
+                                        synchronized(missing) { missing += q.id }
+                                        log("drop quest=${q.id} reason=enemyDataMissing")
+                                        null
+                                    } else {
+                                        parsed
+                                    }
+                                }
                             }
-                            else -> {
-                                require(source.repeatPhase > 0) { "missing repeat phase ${q.id}" }
-                                val parsed = AtlasWeekly.phase(q, file("nice/JP/quest/${q.id}/${source.repeatPhase}").readText())
-                                if (!parsed.enemyDataAvailable) {
-                                    synchronized(missing) { missing += q.id }; log("drop quest=${q.id} reason=enemyDataMissing"); null
-                                } else parsed
-                            }
-                        }
-                        progress("quests", completed.incrementAndGet(), candidates.size)
-                        parsedQuest
-                    })
+                            progress("quests", completed.incrementAndGet(), candidates.size)
+                            parsedQuest
+                        },
+                    )
                 }
                 futures.mapNotNull { it.get() }
-            } finally { pool.shutdownNow() }
+            } finally {
+                pool.shutdownNow()
+            }
             val millis = (System.nanoTime() - start) / 1_000_000
-            log("load server=$server week=${week.id} quests=${quests.size} mismatched=${mismatch.size} missing=${missing.size} ms=$millis")
+            log(
+                "load server=$server week=${week.id} quests=${quests.size} mismatched=${mismatch.size} missing=${missing.size} ms=$millis",
+            )
             val warInfo = regionalWars.wars.filterKeys { id -> quests.any { it.warId == id } }
-            val result = Dataset(server, week, quests, millis, mismatch.sorted(), missing.sorted(), warInfo, regional.map { it.name }.toSet())
-            val text = json.encodeToString(Saved(week.id, quests, millis, result.mismatched, result.missing, warInfo, result.questNames))
+            val result =
+                Dataset(
+                    server,
+                    week,
+                    quests,
+                    millis,
+                    mismatch.sorted(),
+                    missing.sorted(),
+                    warInfo,
+                    regional.map {
+                        it.name
+                    }.toSet(),
+                )
+            val text = json.encodeToString(
+                Saved(week.id, quests, millis, result.mismatched, result.missing, warInfo, result.questNames),
+            )
             val temp = File(cache, saved.name + ".tmp").apply { writeText(text) }
             replace(temp, saved)
             // Only the current week's compact dataset is kept.
@@ -239,7 +329,9 @@ class AtlasRouteRepository(
                         }
                     }
                 }
-            } finally { connection.disconnect() }
+            } finally {
+                connection.disconnect()
+            }
         }
     }
 }

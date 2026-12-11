@@ -18,9 +18,7 @@ import io.github.fate_grand_automata.ui.drag_sort.DragSort
 import io.github.fate_grand_automata.ui.drag_sort.DragSortItemStyle
 
 @Composable
-fun CardPriorityDragSort(
-    scores: SnapshotStateList<CardScore>
-) {
+fun CardPriorityDragSort(scores: SnapshotStateList<CardScore>) {
     DragSort(
         items = scores,
         key = { "${it.type}-${it.affinity}" },
@@ -29,17 +27,15 @@ fun CardPriorityDragSort(
             DragSortItemStyle(
                 backgroundColor = colors.background,
                 contentColor = colors.content,
-                text = it.toString()
+                text = it.toString(),
             )
         },
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
 @Composable
-fun ServantCardDragSort(
-    cards: SnapshotStateList<ServantCardKey>
-) {
+fun ServantCardDragSort(cards: SnapshotStateList<ServantCardKey>) {
     DragSort(
         items = cards,
         key = { it.toString() },
@@ -48,41 +44,41 @@ fun ServantCardDragSort(
             DragSortItemStyle(
                 backgroundColor = colors.background,
                 contentColor = colors.content,
-                text = it.toString()
+                text = it.toString(),
             )
         },
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
 /** Tile colours on the row panel, in the current theme. */
 @Composable
-private fun cardTileColors(type: CardTypeEnum, affinity: CardAffinityEnum): CardTileColors =
-    cardTileColors(
-        type,
-        affinity,
-        panel = MaterialTheme.colorScheme.surfaceContainer,
-        dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    ) ?: CardTileColors(colorResource(R.color.colorPrimaryDark), Color.White)
+private fun cardTileColors(type: CardTypeEnum, affinity: CardAffinityEnum): CardTileColors = cardTileColors(
+    type,
+    affinity,
+    panel = MaterialTheme.colorScheme.surfaceContainer,
+    dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
+) ?: CardTileColors(colorResource(R.color.colorPrimaryDark), Color.White)
 
 @ColorRes
-fun CardScore.getColorRes(): Int {
-    return when (type) {
-        CardTypeEnum.Buster -> when (affinity) {
-            CardAffinityEnum.Weak -> R.color.colorBusterWeak
-            CardAffinityEnum.Normal -> R.color.colorBuster
-            CardAffinityEnum.Resist -> R.color.colorBusterResist
-        }
-        CardTypeEnum.Arts -> when (affinity) {
-            CardAffinityEnum.Weak -> R.color.colorArtsWeak
-            CardAffinityEnum.Normal -> R.color.colorArts
-            CardAffinityEnum.Resist -> R.color.colorArtsResist
-        }
-        CardTypeEnum.Quick -> when (affinity) {
-            CardAffinityEnum.Weak -> R.color.colorQuickWeak
-            CardAffinityEnum.Normal -> R.color.colorQuick
-            CardAffinityEnum.Resist -> R.color.colorQuickResist
-        }
-        CardTypeEnum.Unknown -> R.color.colorPrimaryDark
+fun CardScore.getColorRes(): Int = when (type) {
+    CardTypeEnum.Buster -> when (affinity) {
+        CardAffinityEnum.Weak -> R.color.colorBusterWeak
+        CardAffinityEnum.Normal -> R.color.colorBuster
+        CardAffinityEnum.Resist -> R.color.colorBusterResist
     }
+
+    CardTypeEnum.Arts -> when (affinity) {
+        CardAffinityEnum.Weak -> R.color.colorArtsWeak
+        CardAffinityEnum.Normal -> R.color.colorArts
+        CardAffinityEnum.Resist -> R.color.colorArtsResist
+    }
+
+    CardTypeEnum.Quick -> when (affinity) {
+        CardAffinityEnum.Weak -> R.color.colorQuickWeak
+        CardAffinityEnum.Normal -> R.color.colorQuick
+        CardAffinityEnum.Resist -> R.color.colorQuickResist
+    }
+
+    CardTypeEnum.Unknown -> R.color.colorPrimaryDark
 }

@@ -30,6 +30,7 @@ object ScoreWire {
     const val FLAG_SIGN_CORRECTED = 1
     const val MAX_CLASS = 62
     const val MAX_GRAND = 16
+
     /** fga-ffi bounds the text at 256 code points (error messages); more is malformed. */
     const val MAX_TEXT = 256
 

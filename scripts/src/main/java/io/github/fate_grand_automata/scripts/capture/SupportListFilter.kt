@@ -54,7 +54,14 @@ object DisplayedAscension { // #685
         val (kind, number) = TOKEN.matchEntire(token)?.destructured ?: return null
         val n = number.toInt()
         return when (kind) {
-            "s" -> if (n in 1..3) n else if (token == LEGACY_FINAL) 3 else null
+            "s" -> if (n in 1..3) {
+                n
+            } else if (token == LEGACY_FINAL) {
+                3
+            } else {
+                null
+            }
+
             else -> if (n in 1..MAX_COSTUMES) 10 + n else null
         }
     }
@@ -66,7 +73,9 @@ object DisplayedAscension { // #685
             3L, 4L -> 3L
             else -> null
         }
+
         4L -> 3L
+
         else -> dispLimitCount
     }
 
@@ -121,7 +130,11 @@ object SupportListFilter {
         null
     }
 
-    private fun applyUnsafe(wire: ByteArray, contentEncoding: String?, criteria: SupportListCriteria): SupportListFiltered? {
+    private fun applyUnsafe(
+        wire: ByteArray,
+        contentEncoding: String?,
+        criteria: SupportListCriteria,
+    ): SupportListFiltered? {
         if (!criteria.hasConditions || wire.isEmpty() || wire.size > MAX_WIRE_BYTES) return null
         val encoding = contentEncoding?.trim()?.lowercase().orEmpty()
         if (encoding !in SUPPORTED_ENCODINGS) return null
@@ -217,7 +230,15 @@ object SupportListFilter {
         val newCache = JsonObject(cache + ("updated" to newUpdated))
         val newRoot = JsonObject(root + ("cache" to newCache))
         if (newRoot == root) return null
-        return newRoot to SupportListCounts(before, after, slotsBefore, slotsAfter, placeholderKept = placeholder, followsBlanked = followsBlanked)
+        return newRoot to
+            SupportListCounts(
+                before,
+                after,
+                slotsBefore,
+                slotsAfter,
+                placeholderKept = placeholder,
+                followsBlanked = followsBlanked,
+            )
     }
 
     private fun blankFollower(follower: JsonObject): JsonObject? {
@@ -339,11 +360,14 @@ object SupportListFilter {
                         val kept = hash.filter { keepGrand(it) }
                         if (kept.size != hash.size) entries[key] = JsonArray(kept)
                     }
+
                     is JsonObject -> {
                         val kept = hash.filter { keepGrand(it.value) }
                         if (kept.size != hash.size) entries[key] = JsonObject(kept)
                     }
+
                     null -> continue
+
                     else -> return null
                 }
                 readable = true
@@ -361,7 +385,11 @@ object SupportListFilter {
     }
 
     private fun passes(
-        row: JsonObject, grand: Boolean, criteria: SupportListCriteria, boards: Boards, grandBoards: GrandBoards,
+        row: JsonObject,
+        grand: Boolean,
+        criteria: SupportListCriteria,
+        boards: Boards,
+        grandBoards: GrandBoards,
     ): Boolean? {
         val svtId = row.long("svtId")
         if (svtId == null || svtId <= 0L) return false
@@ -398,7 +426,13 @@ object SupportListFilter {
             }
             if (targets != null) {
                 val looks = targets.map { DisplayedAscension.randomTargetLook(it) }
-                if (looks.any { it == null || it !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() || it.toInt() !in accepted }) return false
+                if (looks.any {
+                        it == null || it !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() ||
+                            it.toInt() !in accepted
+                    }
+                ) {
+                    return false
+                }
             } else {
                 val disp = row.long("dispLimitCount") ?: return null
                 val shown = DisplayedAscension.shownLook(disp, row.long("limitCount")) ?: return null
@@ -414,7 +448,11 @@ object SupportListFilter {
                 if (required && levels[index + 1] != 10L) return false
             }
         }
-        if (criteria.minimumNpLevel > 0 && (row.long("treasureDeviceLv") ?: return null) < criteria.minimumNpLevel) return false
+        if (criteria.minimumNpLevel > 0 &&
+            (row.long("treasureDeviceLv") ?: return null) < criteria.minimumNpLevel
+        ) {
+            return false
+        }
         if (criteria.classScore62) {
             val classId = criteria.servantClassIds[svtId] ?: return false
             if (boards !is Boards.Read || boards.full[classId] != true) return false
@@ -423,7 +461,11 @@ object SupportListFilter {
             if (!grand) return false
             val classId = criteria.servantClassIds[svtId] ?: return false
             val board = grandBoardOf(classId) ?: return false
-            if (grandBoards !is GrandBoards.Read || grandBoards.squares[GRAND_BOARD_OFFSET + board] != GRAND_SCORE_SQUARES) return false
+            if (grandBoards !is GrandBoards.Read ||
+                grandBoards.squares[GRAND_BOARD_OFFSET + board] != GRAND_SCORE_SQUARES
+            ) {
+                return false
+            }
         }
         return true
     }
@@ -541,7 +583,8 @@ object SupportListFilter {
     }
 
     private val SLOT_OWN_KEYS = setOf("userId", "supportDeckId", "classId", "updatedAt")
-    private val LIMIT_COUNT_KEYS = setOf("dispLimitCount", "imageLimitCount", "commandCardLimitCount", "iconLimitCount", "portraitLimitCount")
+    private val LIMIT_COUNT_KEYS =
+        setOf("dispLimitCount", "imageLimitCount", "commandCardLimitCount", "iconLimitCount", "portraitLimitCount")
 
     // #685
     internal fun blankSlot(slot: JsonObject): JsonObject = JsonObject(
@@ -559,12 +602,15 @@ object SupportListFilter {
 
     private fun blankValue(value: JsonElement): JsonElement = when (value) {
         is JsonNull -> JsonNull
+
         is JsonPrimitive -> when {
             value.isString -> JsonPrimitive("")
             value.booleanOrNull != null -> JsonPrimitive(false)
             else -> JsonPrimitive(0)
         }
+
         is JsonArray -> JsonArray(emptyList())
+
         is JsonObject -> JsonObject(value.mapValues { blankValue(it.value) })
     }
 
@@ -583,15 +629,22 @@ object SupportListFilter {
 
     private fun encode(text: ByteArray, encoding: String, rawDeflate: Boolean): ByteArray? = when (encoding) {
         "", "identity" -> text
-        "gzip", "x-gzip" -> ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text) } }.toByteArray()
+
+        "gzip", "x-gzip" -> ByteArrayOutputStream().also { out ->
+            GZIPOutputStream(out).use { it.write(text) }
+        }.toByteArray()
+
         "deflate" -> {
             val deflater = Deflater(Deflater.DEFAULT_COMPRESSION, rawDeflate)
             try {
-                ByteArrayOutputStream().also { out -> DeflaterOutputStream(out, deflater).use { it.write(text) } }.toByteArray()
+                ByteArrayOutputStream().also { out ->
+                    DeflaterOutputStream(out, deflater).use { it.write(text) }
+                }.toByteArray()
             } finally {
                 deflater.end()
             }
         }
+
         else -> null
     }
 
@@ -606,7 +659,9 @@ object SupportListFilter {
                 !name.equals("Content-Length", true) && !name.equals("Transfer-Encoding", true)
             }
         }
-        return (kept + "Content-Length: $bodyLength").joinToString("\r\n", postfix = "\r\n\r\n").toByteArray(Charsets.ISO_8859_1)
+        return (kept + "Content-Length: $bodyLength").joinToString(
+            "\r\n",
+            postfix = "\r\n\r\n",
+        ).toByteArray(Charsets.ISO_8859_1)
     }
-
 }

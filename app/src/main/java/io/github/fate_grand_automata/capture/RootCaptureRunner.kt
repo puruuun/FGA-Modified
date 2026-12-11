@@ -30,10 +30,7 @@ internal class RootCaptureRunner(
         Thread(r, "fga-root-capture").apply { isDaemon = true }
     },
 ) {
-    data class ListenerInfo(
-        val port: Int,
-        val ipv6Listening: Boolean,
-    )
+    data class ListenerInfo(val port: Int, val ipv6Listening: Boolean)
 
     interface ProxyController {
         fun startListening(preferredPort: Int): ListenerInfo?
@@ -52,17 +49,8 @@ internal class RootCaptureRunner(
     }
 
     interface Callbacks {
-        fun onApplied(
-            port: Int,
-            ipv4RuleCount: Int,
-            ipv6RuleCount: Int,
-            ipv6Unsupported: Boolean,
-        )
-        fun onApplyFailed(
-            errorMessage: String,
-            toastMessage: String,
-            cleanupRetrying: Boolean = false,
-        )
+        fun onApplied(port: Int, ipv4RuleCount: Int, ipv6RuleCount: Int, ipv6Unsupported: Boolean)
+        fun onApplyFailed(errorMessage: String, toastMessage: String, cleanupRetrying: Boolean = false)
 
         /** Rules and listener are gone. [generation] is the request that finished them (H2). */
         fun onCleanupSucceeded(generation: Long)
@@ -254,8 +242,7 @@ internal class RootCaptureRunner(
         }
     }
 
-    private fun shouldProceed(expectedGen: Long): Boolean =
-        readingWanted.get() && generation.get() == expectedGen
+    private fun shouldProceed(expectedGen: Long): Boolean = readingWanted.get() && generation.get() == expectedGen
 
     private fun reportCleanupSucceeded(gen: Long) {
         reportedForStartGeneration = lastStartGeneration
@@ -652,14 +639,13 @@ internal class RootCaptureRunner(
         internal fun isWatchdogOk(res: RootShellOutput): Boolean =
             !res.timedOut && res.exitCode == 0 && res.lines.any { it.trim() == RootRedirectScripts.MARKER_WATCHDOG_OK }
 
-        internal fun parseFailStep(output: List<String>): Int? =
-            output.firstNotNullOfOrNull { line ->
-                val trimmed = line.trim()
-                if (trimmed.startsWith(RootRedirectScripts.MARKER_FAIL_STEP_PREFIX)) {
-                    trimmed.removePrefix(RootRedirectScripts.MARKER_FAIL_STEP_PREFIX).toIntOrNull()
-                } else {
-                    null
-                }
+        internal fun parseFailStep(output: List<String>): Int? = output.firstNotNullOfOrNull { line ->
+            val trimmed = line.trim()
+            if (trimmed.startsWith(RootRedirectScripts.MARKER_FAIL_STEP_PREFIX)) {
+                trimmed.removePrefix(RootRedirectScripts.MARKER_FAIL_STEP_PREFIX).toIntOrNull()
+            } else {
+                null
             }
+        }
     }
 }

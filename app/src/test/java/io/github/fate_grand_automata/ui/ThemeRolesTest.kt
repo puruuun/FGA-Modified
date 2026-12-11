@@ -40,8 +40,10 @@ class ThemeRolesTest {
         ),
         "dark" to mapOf(
             "scrim" to Color.Black,
-            "error" to Color(0xFFF2B8B5), "onError" to Color(0xFF601410),
-            "errorContainer" to Color(0xFF8C1D18), "onErrorContainer" to Color(0xFFF9DEDC),
+            "error" to Color(0xFFF2B8B5),
+            "onError" to Color(0xFF601410),
+            "errorContainer" to Color(0xFF8C1D18),
+            "onErrorContainer" to Color(0xFFF9DEDC),
         ),
     )
 

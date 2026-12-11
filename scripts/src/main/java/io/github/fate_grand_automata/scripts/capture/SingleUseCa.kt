@@ -45,8 +45,13 @@ object SingleUseCa {
 
         val caSki = keyId(caPair.public)
         val caDer = certificate(
-            issuer = caName, subject = caName, subjectKey = caPair.public, signer = caPair.private,
-            notBefore = notBefore, notAfter = notAfter, random = random,
+            issuer = caName,
+            subject = caName,
+            subjectKey = caPair.public,
+            signer = caPair.private,
+            notBefore = notBefore,
+            notAfter = notAfter,
+            random = random,
             extensions = listOf(
                 ext(OID_BASIC, true, seq(bool(true), integer(BigInteger.ZERO))),
                 ext(OID_KEY_USAGE, true, bits(0x06, 1)),
@@ -54,8 +59,13 @@ object SingleUseCa {
             ),
         )
         val leafDer = certificate(
-            issuer = caName, subject = leafName, subjectKey = leafPair.public, signer = caPair.private,
-            notBefore = notBefore, notAfter = notAfter, random = random,
+            issuer = caName,
+            subject = leafName,
+            subjectKey = leafPair.public,
+            signer = caPair.private,
+            notBefore = notBefore,
+            notAfter = notAfter,
+            random = random,
             extensions = listOf(
                 ext(OID_BASIC, true, seq()),
                 ext(OID_KEY_USAGE, true, bits(0xA0, 5)),
@@ -84,8 +94,14 @@ object SingleUseCa {
     private const val OID_SHA256_RSA = "1.2.840.113549.1.1.11"
 
     private fun certificate(
-        issuer: ByteArray, subject: ByteArray, subjectKey: PublicKey, signer: PrivateKey,
-        notBefore: Instant, notAfter: Instant, random: SecureRandom, extensions: List<ByteArray>,
+        issuer: ByteArray,
+        subject: ByteArray,
+        subjectKey: PublicKey,
+        signer: PrivateKey,
+        notBefore: Instant,
+        notAfter: Instant,
+        random: SecureRandom,
+        extensions: List<ByteArray>,
     ): ByteArray {
         val serialBytes = ByteArray(16).also { random.nextBytes(it) }
         serialBytes[0] = (serialBytes[0].toInt() and 0x7F or 0x40).toByte()
@@ -166,9 +182,24 @@ object SingleUseCa {
         val n = content.size
         when {
             n < 0x80 -> o.write(n)
-            n < 0x100 -> { o.write(0x81); o.write(n) }
-            n < 0x10000 -> { o.write(0x82); o.write(n shr 8); o.write(n and 0xFF) }
-            else -> { o.write(0x83); o.write(n shr 16); o.write((n shr 8) and 0xFF); o.write(n and 0xFF) }
+
+            n < 0x100 -> {
+                o.write(0x81)
+                o.write(n)
+            }
+
+            n < 0x10000 -> {
+                o.write(0x82)
+                o.write(n shr 8)
+                o.write(n and 0xFF)
+            }
+
+            else -> {
+                o.write(0x83)
+                o.write(n shr 16)
+                o.write((n shr 8) and 0xFF)
+                o.write(n and 0xFF)
+            }
         }
         o.write(content)
         return o.toByteArray()

@@ -21,7 +21,7 @@ import kotlin.time.Duration.Companion.seconds
 class Caster @Inject constructor(
     api: IFgoAutomataApi,
     private val state: BattleState,
-    private val servantTracker: ServantTracker
+    private val servantTracker: ServantTracker,
 ) : IFgoAutomataApi by api {
     private var skillConfirmation: Boolean? = null
 
@@ -29,8 +29,8 @@ class Caster @Inject constructor(
     //  Once we add more spam modes, Skill spam and NP spam can have their own variants.
     fun canSpam(spam: SpamEnum): Boolean {
         val weCanSpam = spam == SpamEnum.Spam
-        val weAreInDanger = spam == SpamEnum.Danger
-                && state.chosenTarget != null
+        val weAreInDanger = spam == SpamEnum.Danger &&
+            state.chosenTarget != null
 
         return weCanSpam || weAreInDanger
     }
@@ -52,7 +52,7 @@ class Caster @Inject constructor(
 
     private fun confirmCommandSpell(): Boolean = locations.battle.master.cancelCommandSpellRegion.exists(
         images[Images.Cancel],
-        timeout = 2.seconds
+        timeout = 2.seconds,
     )
 
     private fun confirmSkillUse() {
@@ -64,8 +64,7 @@ class Caster @Inject constructor(
         }
     }
 
-    private fun castSkill(skill: Skill, target: ServantTarget?) =
-        castSkill(skill, listOfNotNull(target))
+    private fun castSkill(skill: Skill, target: ServantTarget?) = castSkill(skill, listOfNotNull(target))
 
     private fun castSkill(skill: Skill, targets: List<ServantTarget>) {
         when (skill) {
@@ -86,8 +85,7 @@ class Caster @Inject constructor(
             }
 
             0.5.seconds.wait()
-        }
-        else {
+        } else {
             confirmSkillUse()
         }
 
@@ -117,8 +115,11 @@ class Caster @Inject constructor(
             // A skill with a choice can change the NP type (e.g. Emiya's or BB Dubai's); only Chain Priority reads it.
             // The details dialog can only be opened once the battle screen is back.
             if (servantTracker.readsNpCardTypes && skill is Skill.Servant && targets.any { it.isChoice() }) {
-                if (isBattleScreenBack) servantTracker.refreshNpCardType(skill.fieldSlot())
-                else servantTracker.npCardTypeMayHaveChanged(skill.fieldSlot())
+                if (isBattleScreenBack) {
+                    servantTracker.refreshNpCardType(skill.fieldSlot())
+                } else {
+                    servantTracker.npCardTypeMayHaveChanged(skill.fieldSlot())
+                }
             }
         }
     }
@@ -134,11 +135,9 @@ class Caster @Inject constructor(
         else -> FieldSlot.C
     }
 
-    fun castServantSkill(skill: Skill.Servant, target: ServantTarget?) =
-        castSkill(skill, target)
+    fun castServantSkill(skill: Skill.Servant, target: ServantTarget?) = castSkill(skill, target)
 
-    fun castServantSkill(skill: Skill.Servant, targets: List<ServantTarget>) =
-        castSkill(skill, targets)
+    fun castServantSkill(skill: Skill.Servant, targets: List<ServantTarget>) = castSkill(skill, targets)
 
     fun selectSkillTarget(target: ServantTarget) {
         val actualTarget = when (target) {
@@ -148,10 +147,13 @@ class Caster @Inject constructor(
                 // How many servants on field?
                 when (deployed.size) {
                     1 -> ServantTarget.B
+
                     2 -> {
                         when (target) {
                             ServantTarget.A -> ServantTarget.Left
+
                             ServantTarget.C -> ServantTarget.Right
+
                             ServantTarget.B -> {
                                 when (null) {
                                     deployed[FieldSlot.A] -> ServantTarget.Left

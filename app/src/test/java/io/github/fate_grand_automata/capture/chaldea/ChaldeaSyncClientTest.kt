@@ -26,7 +26,11 @@ class ChaldeaSyncClientTest {
                 expectedPackage: String?,
                 expectedBundleSha256: String?,
             ): String = "{}"
-            override fun restore(readPipe: ParcelFileDescriptor?, expectedSha256: String?, packageName: String?): String = "{}"
+            override fun restore(
+                readPipe: ParcelFileDescriptor?,
+                expectedSha256: String?,
+                packageName: String?,
+            ): String = "{}"
             override fun gameData(knownVersion: String?): String = """{"unchanged":true}"""
             override fun gameState(): String = response()
         }

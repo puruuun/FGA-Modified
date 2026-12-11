@@ -26,7 +26,10 @@ class SupportLogPolicyTest {
         val (priority, tag, message) = capture.lines.single()
         assertEquals(Log.INFO, priority)
         assertEquals(SUPPORT_SCORE_TAG, tag)
-        assertEquals("Support NP: unreadable, minimum: 3, matched: false, unknown: fast=LowConfidence recovery=Format", message)
+        assertEquals(
+            "Support NP: unreadable, minimum: 3, matched: false, unknown: fast=LowConfidence recovery=Format",
+            message,
+        )
         for (beta in listOf(false, true)) assertTrue(isFgaLoggable(tag, priority, debug = false, beta = beta))
     }
 }

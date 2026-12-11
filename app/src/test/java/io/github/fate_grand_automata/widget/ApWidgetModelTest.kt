@@ -15,8 +15,16 @@ import kotlin.test.assertTrue
 
 class ApWidgetModelTest {
     private fun state(id: String, recoverAt: Long, updatedAt: Long = 7777) = AccountState(
-        mapOf("userGame" to Json.parseToJsonElement("""[{"userId":"$id","name":"Master $id","actMax":100,"actRecoverAt":$recoverAt}]""").jsonArray),
-        Json.parseToJsonElement("[]").jsonArray, null, 1, updatedAt,
+        mapOf(
+            "userGame" to
+                Json.parseToJsonElement(
+                    """[{"userId":"$id","name":"Master $id","actMax":100,"actRecoverAt":$recoverAt}]""",
+                ).jsonArray,
+        ),
+        Json.parseToJsonElement("[]").jsonArray,
+        null,
+        1,
+        updatedAt,
     )
 
     private fun account(recoverAt: Long, now: Long = 1000, id: String = "1"): CaptureAccount {
@@ -80,7 +88,16 @@ class ApWidgetModelTest {
         val store = CaptureAccounts()
         fun add(id: String, time: Long) {
             val s = state(id, 1301, time)
-            store.apply("https://yfgo-game.netmarble.com/login/top", Json.parseToJsonElement("""{"cache":{"replaced":{"userGame":[{"userId":"$id"}]}}}""") as kotlinx.serialization.json.JsonObject, time, reduce = { s })
+            store.apply(
+                "https://yfgo-game.netmarble.com/login/top",
+                Json.parseToJsonElement(
+                    """{"cache":{"replaced":{"userGame":[{"userId":"$id"}]}}}""",
+                ) as kotlinx.serialization.json.JsonObject,
+                time,
+                reduce = {
+                    s
+                },
+            )
         }
         add("old", 10)
         add("new", 30)
@@ -107,11 +124,34 @@ class ApWidgetModelTest {
         val large = ApWidgetFields(14, 10)
         val xlarge = ApWidgetFields(18, 11)
         for (width in listOf(180f, 194f)) assertEquals(ApWidgetFields(6, 5), apWidgetFields(width))
-        for (width in listOf(195f, 199f, AP_WIDGET_MEDIUM_TEXT_MIN_DP - 0.1f)) assertEquals(small, apWidgetFields(width))
-        for (width in listOf(AP_WIDGET_MEDIUM_TEXT_MIN_DP, 230f, AP_WIDGET_LARGE_TEXT_MIN_DP - 0.1f)) assertEquals(medium, apWidgetFields(width))
-        for (width in listOf(AP_WIDGET_LARGE_TEXT_MIN_DP, 255f, AP_WIDGET_XLARGE_TEXT_MIN_DP - 0.1f)) assertEquals(large, apWidgetFields(width))
+        for (width in listOf(
+            195f,
+            199f,
+            AP_WIDGET_MEDIUM_TEXT_MIN_DP - 0.1f,
+        )) {
+            assertEquals(small, apWidgetFields(width))
+        }
+        for (width in listOf(
+            AP_WIDGET_MEDIUM_TEXT_MIN_DP,
+            230f,
+            AP_WIDGET_LARGE_TEXT_MIN_DP - 0.1f,
+        )) {
+            assertEquals(medium, apWidgetFields(width))
+        }
+        for (width in listOf(
+            AP_WIDGET_LARGE_TEXT_MIN_DP,
+            255f,
+            AP_WIDGET_XLARGE_TEXT_MIN_DP - 0.1f,
+        )) {
+            assertEquals(large, apWidgetFields(width))
+        }
         for (width in listOf(AP_WIDGET_XLARGE_TEXT_MIN_DP, 272f, 378f)) assertEquals(xlarge, apWidgetFields(width))
-        for (width in 250..378) assertEquals(apWidgetFields(width - 44f), apWidgetFields(width.toFloat(), showLog = true))
+        for (width in 250..378) {
+            assertEquals(
+                apWidgetFields(width - 44f),
+                apWidgetFields(width.toFloat(), showLog = true),
+            )
+        }
     }
 
     @Test fun dataAgeUsesTheLargestWholeUnit() {

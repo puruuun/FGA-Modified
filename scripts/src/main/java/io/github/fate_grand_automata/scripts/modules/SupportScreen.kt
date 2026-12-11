@@ -23,16 +23,15 @@ interface SupportScreen {
 }
 
 @ScriptScope
-class RealSupportScreen @Inject constructor(
-    api: IFgoAutomataApi,
-    private val swipe: Swiper
-) : IFgoAutomataApi by api, SupportScreen {
+class RealSupportScreen @Inject constructor(api: IFgoAutomataApi, private val swipe: Swiper) :
+    IFgoAutomataApi by api,
+    SupportScreen {
     private var hasRecommendedTab = false
 
     override fun scrollDown() {
         swipe(
             locations.support.listSwipeStart,
-            locations.support.listSwipeEnd
+            locations.support.listSwipeEnd,
         )
     }
 
@@ -40,8 +39,7 @@ class RealSupportScreen @Inject constructor(
         locations.support.listTopClick.click()
     }
 
-    override fun click(supportClass: SupportClass) =
-        locations.support.locate(supportClass, hasRecommendedTab).click()
+    override fun click(supportClass: SupportClass) = locations.support.locate(supportClass, hasRecommendedTab).click()
 
     override fun delay(duration: Duration) = duration.wait(false)
 
@@ -51,8 +49,7 @@ class RealSupportScreen @Inject constructor(
 
         locations.support.updateYesClick.click()
     }
-    override fun refreshAvailable() =
-        images[Images.SupportRefresh] in locations.support.refreshRegion
+    override fun refreshAvailable() = images[Images.SupportRefresh] in locations.support.refreshRegion
 
     /**
      * Checks whether the Extra class tab is visible in [extraRegion] and which tab-bar scale is shown.
@@ -60,17 +57,16 @@ class RealSupportScreen @Inject constructor(
      * calls isAnyDialogOpen inside its own sameSnap block and useSameSnapIn is not re-entrant.
      * Comparing both scores avoids misclassifying 10-tab vs 11-tab if the user lowers minSimilarity.
      */
-    private fun detectHasRecommendedTab(): Boolean? =
-        locations.support.extraRegion.getPattern().use { crop ->
-            val minSimilarity = prefs.platformPrefs.minSimilarity
-            val standard = crop.findMatches(images[Images.SupportExtra], minSimilarity).maxOfOrNull { it.score }
-            val compact = crop.findMatches(images[Images.SupportExtraCompact], minSimilarity).maxOfOrNull { it.score }
-            when {
-                standard == null && compact == null -> null
-                compact != null && (standard == null || compact > standard) -> true
-                else -> false
-            }
+    private fun detectHasRecommendedTab(): Boolean? = locations.support.extraRegion.getPattern().use { crop ->
+        val minSimilarity = prefs.platformPrefs.minSimilarity
+        val standard = crop.findMatches(images[Images.SupportExtra], minSimilarity).maxOfOrNull { it.score }
+        val compact = crop.findMatches(images[Images.SupportExtraCompact], minSimilarity).maxOfOrNull { it.score }
+        when {
+            standard == null && compact == null -> null
+            compact != null && (standard == null || compact > standard) -> true
+            else -> false
         }
+    }
 
     override fun isAnyDialogOpen(): Boolean {
         val detected = detectHasRecommendedTab() ?: return true
@@ -80,12 +76,10 @@ class RealSupportScreen @Inject constructor(
 
     override fun noSupportsPresent() = findImage(locations.support.notFoundRegion, Images.SupportNotFound)
 
-    override fun someSupportsPresent() =
-        locations.support.confirmSetupButtonRegion.exists(
-            images[Images.SupportConfirmSetupButton],
-            similarity = Support.SUPPORT_REGION_TOOL_SIMILARITY
-        ) || images[Images.Guest] in locations.support.friendRegion
+    override fun someSupportsPresent() = locations.support.confirmSetupButtonRegion.exists(
+        images[Images.SupportConfirmSetupButton],
+        similarity = Support.SUPPORT_REGION_TOOL_SIMILARITY,
+    ) || images[Images.Guest] in locations.support.friendRegion
 
-    override fun isListLoaded() =
-        useSameSnapIn { noSupportsPresent() || someSupportsPresent() }
+    override fun isListLoaded() = useSameSnapIn { noSupportsPresent() || someSupportsPresent() }
 }

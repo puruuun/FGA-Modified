@@ -42,6 +42,7 @@ import kotlin.test.assertTrue
 @Config(sdk = [32, 35])
 class WidgetAccountNavigationTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = io.github.fate_grand_automata.ui.screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
     private val requests = WidgetLaunchRequests()
@@ -51,16 +52,22 @@ class WidgetAccountNavigationTest {
         ApWidgetModel(id, "Account $id", 57, 142, null, 1_800_000_000L)
     }
 
-    @After fun restore() { ApWidgetRenderer.loader = originalLoader }
+    @After fun restore() {
+        ApWidgetRenderer.loader = originalLoader
+    }
 
     private fun show(onboarding: Boolean = false) {
         compose.setContent {
             WidgetNavigationEffects(requests, onboarding, backStack) { false }
-            NavDisplay(backStack = backStack, onBack = {}, entryProvider = entryProvider {
-                entry<Route.Home> { Text("Home") }
-                entry<Route.Logs> { Text("Logs") }
-                entry<Route.AccountDashboard> { Text("Dashboard ${it.userId}") }
-            })
+            NavDisplay(
+                backStack = backStack,
+                onBack = {},
+                entryProvider = entryProvider {
+                    entry<Route.Home> { Text("Home") }
+                    entry<Route.Logs> { Text("Logs") }
+                    entry<Route.AccountDashboard> { Text("Dashboard ${it.userId}") }
+                },
+            )
         }
         compose.waitForIdle()
     }
@@ -78,12 +85,22 @@ class WidgetAccountNavigationTest {
         Robolectric.buildActivity(Activity::class.java).setup().get()
             .addContentView(host, ViewGroup.LayoutParams(600, 120))
         shadowOf(Looper.getMainLooper()).idle()
-        host.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY))
+        host.measure(
+            View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY),
+        )
         host.layout(0, 0, 600, 120)
         return id to host
     }
-    private fun findById(v: View, id: Int): View? =
-        if (v.id == id) v else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { findById(g.getChildAt(it), id) } }
+    private fun findById(v: View, id: Int): View? = if (v.id ==
+        id
+    ) {
+        v
+    } else {
+        (v as? ViewGroup)?.let { g ->
+            (0 until g.childCount).firstNotNullOfOrNull { findById(g.getChildAt(it), id) }
+        }
+    }
 
     private fun tapCard(host: ViewGroup, expectedId: String) {
         val flipper = host.findViewById<AdapterViewFlipper>(R.id.ap_flipper)
@@ -132,11 +149,21 @@ class WidgetAccountNavigationTest {
         ApWidgetRenderer.loader = { ApWidgetState.Data(models) }
         tapCard(host, "7001")
         assertDashboard("7001")
-        for ((direction, expected) in listOf(1 to "jp:7002", 1 to "7003", -1 to "jp:7002", -1 to "7001", -1 to "7003")) {
+        for ((direction, expected) in listOf(
+            1 to "jp:7002",
+            1 to "7003",
+            -1 to "jp:7002",
+            -1 to "7001",
+            -1 to "7003",
+        )) {
             ApWidgetRenderer.step(context, id, direction)
-            host.findViewById<AdapterViewFlipper>(R.id.ap_flipper).displayedChild = models.indexOfFirst { it.accountId == expected }
+            host.findViewById<AdapterViewFlipper>(R.id.ap_flipper).displayedChild =
+                models.indexOfFirst { it.accountId == expected }
             shadowOf(Looper.getMainLooper()).idle()
-            host.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY))
+            host.measure(
+                View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY),
+            )
             host.layout(0, 0, 600, 120)
             tapCard(host, expected)
             assertDashboard(expected)

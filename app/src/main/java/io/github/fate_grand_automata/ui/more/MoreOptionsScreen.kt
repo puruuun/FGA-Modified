@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.ui.more
 
-import io.github.fate_grand_automata.capture.captureFeaturesAvailable
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Column
@@ -27,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.capture.captureFeaturesAvailable
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
@@ -44,7 +44,7 @@ fun MoreOptionsScreen(
     navigateToWidgetSettings: () -> Unit = {},
     navigateToGainsTracker: () -> Unit = {},
     navigateToFriendManager: () -> Unit = {},
-    navigateToSupportListFilter: () -> Unit = {}
+    navigateToSupportListFilter: () -> Unit = {},
 ) {
     GameAreaPreviewEffect(vm.prefsCore, vm.gameAreaPreview)
     val pickDirectory = rememberLauncherForActivityResult(OpenDocTreePersistable()) {
@@ -74,7 +74,7 @@ fun MoreOptionsScreen(
         goToFriendManager = navigateToFriendManager,
         goToSupportListFilter = navigateToSupportListFilter,
         additionalTools = { AdditionalTools(vm) },
-        pickDirectory = { pickDirectory.launch(Uri.EMPTY) }
+        pickDirectory = { pickDirectory.launch(Uri.EMPTY) },
     )
 }
 
@@ -103,7 +103,7 @@ internal fun MoreOptionsContent(
     val captureAvailable = captureFeaturesAvailable(captureEnabled, android.os.Build.VERSION.SDK_INT)
     CappedWidth {
         Column(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
         ) {
             Heading(stringResource(R.string.p_more_options))
 
@@ -116,12 +116,12 @@ internal fun MoreOptionsContent(
                             .padding(16.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                     ) {
                         LazyColumn(
                             modifier = Modifier.testTag("more-tab:$it"),
-                            contentPadding = PaddingValues(bottom = 16.dp)
+                            contentPadding = PaddingValues(bottom = 16.dp),
                         ) {
                             when (it) {
                                 MoreSettingsGroup.Battle -> {
@@ -137,7 +137,7 @@ internal fun MoreOptionsContent(
                                             extractSummary = extractSummary,
                                             downloadIcons = downloadIcons,
                                             downloadSummary = downloadSummary,
-                                            showIconDownload = captureAvailable
+                                            showIconDownload = captureAvailable,
                                         )
                                     }
                                 }
@@ -145,23 +145,29 @@ internal fun MoreOptionsContent(
                                 MoreSettingsGroup.AdditionalFeatures -> {
                                     item { additionalTools() }
                                     // The VPN proxy hand-off needs Android 10 (API 29).
-                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) item {
-                                        io.github.fate_grand_automata.ui.prefs.Preference(
-                                            title = stringResource(R.string.capture_title),
-                                            icon = icon(Icons.Default.VpnKey),
-                                            onClick = goToGainsTracker
-                                        )
-                                        if (captureAvailable) io.github.fate_grand_automata.ui.prefs.Preference(
-                                            title = stringResource(R.string.friends_title),
-                                            icon = icon(Icons.Default.People),
-                                            onClick = goToFriendManager
-                                        )
-                                        if (captureAvailable) io.github.fate_grand_automata.ui.prefs.Preference(
-                                            title = stringResource(R.string.support_list_filter),
-                                            icon = icon(Icons.Default.FilterList),
-                                            onClick = goToSupportListFilter,
-                                            modifier = Modifier.testTag("more:supportListFilter")
-                                        )
+                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                                        item {
+                                            io.github.fate_grand_automata.ui.prefs.Preference(
+                                                title = stringResource(R.string.capture_title),
+                                                icon = icon(Icons.Default.VpnKey),
+                                                onClick = goToGainsTracker,
+                                            )
+                                            if (captureAvailable) {
+                                                io.github.fate_grand_automata.ui.prefs.Preference(
+                                                    title = stringResource(R.string.friends_title),
+                                                    icon = icon(Icons.Default.People),
+                                                    onClick = goToFriendManager,
+                                                )
+                                            }
+                                            if (captureAvailable) {
+                                                io.github.fate_grand_automata.ui.prefs.Preference(
+                                                    title = stringResource(R.string.support_list_filter),
+                                                    icon = icon(Icons.Default.FilterList),
+                                                    onClick = goToSupportListFilter,
+                                                    modifier = Modifier.testTag("more:supportListFilter"),
+                                                )
+                                            }
+                                        }
                                     }
                                     additionalFeatures()
                                 }
@@ -181,14 +187,18 @@ internal fun MoreOptionsContent(
                     }
                 },
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(1f),
             )
         }
     }
 }
 
 private enum class MoreSettingsGroup {
-    Battle, Storage, Advanced, AdditionalFeatures;
+    Battle,
+    Storage,
+    Advanced,
+    AdditionalFeatures,
+    ;
 
     val stringRes
         get() = when (this) {

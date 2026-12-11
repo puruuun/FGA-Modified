@@ -13,7 +13,10 @@ class ChangeSourceGroupSerializationTest {
             assertEquals("\"${it.name}\"", Json.encodeToString(it))
             assertEquals("""{"group":"${it.name}"}""", Json.encodeToString(ChangeSource(it)))
         }
-        assertEquals("""{"group":"Other","path":"x/y","script":true}""", Json.encodeToString(ChangeSource(ChangeSource.Group.Other, "x/y", true)))
+        assertEquals(
+            """{"group":"Other","path":"x/y","script":true}""",
+            Json.encodeToString(ChangeSource(ChangeSource.Group.Other, "x/y", true)),
+        )
     }
 
     @Test fun everyKnownGroupRoundTrips() {

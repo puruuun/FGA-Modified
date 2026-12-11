@@ -69,8 +69,12 @@ class JavaChaldeaFileAccess(private val dir: File) : ChaldeaFileAccess {
     private fun kindOf(e: FileNotFoundException, fallback: ChaldeaIoException.Kind): ChaldeaIoException.Kind {
         val m = e.message.orEmpty()
         return when {
-            m.contains("EACCES") || m.contains("Permission denied", ignoreCase = true) -> ChaldeaIoException.Kind.NoAccess
+            m.contains(
+                "EACCES",
+            ) || m.contains("Permission denied", ignoreCase = true) -> ChaldeaIoException.Kind.NoAccess
+
             m.contains("ENOENT") || m.contains("No such file", ignoreCase = true) -> ChaldeaIoException.Kind.NotFound
+
             else -> fallback
         }
     }

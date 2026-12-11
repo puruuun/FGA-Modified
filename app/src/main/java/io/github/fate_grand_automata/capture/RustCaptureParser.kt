@@ -42,6 +42,7 @@ class RustCaptureFailure(message: String, cause: Throwable? = null) : RuntimeExc
 class RustCaptureParser(private val nativeReader: Boolean, private val native: CaptureNative) : ICaptureParser {
     private val loadLock = Any()
     private val callLock = Any()
+
     @Volatile private var checked = !nativeReader
     private val _unavailable = MutableStateFlow<CaptureEngineUnavailable?>(
         if (nativeReader) null else CaptureEngineUnavailable.NotPackaged,
@@ -49,16 +50,18 @@ class RustCaptureParser(private val nativeReader: Boolean, private val native: C
     val unavailable: StateFlow<CaptureEngineUnavailable?> = _unavailable.asStateFlow()
 
     fun available(): Boolean {
-        if (!checked) synchronized(loadLock) {
-            if (!checked) {
-                val failure = try {
-                    native.loadLibrary()
-                } catch (error: Throwable) {
-                    rethrowIfFatal(error)
-                    "${error.javaClass.simpleName}: ${error.message}"
+        if (!checked) {
+            synchronized(loadLock) {
+                if (!checked) {
+                    val failure = try {
+                        native.loadLibrary()
+                    } catch (error: Throwable) {
+                        rethrowIfFatal(error)
+                        "${error.javaClass.simpleName}: ${error.message}"
+                    }
+                    failure?.let { _unavailable.value = CaptureEngineUnavailable.LoadFailed(it) }
+                    checked = true
                 }
-                failure?.let { _unavailable.value = CaptureEngineUnavailable.LoadFailed(it) }
-                checked = true
             }
         }
         return _unavailable.value == null

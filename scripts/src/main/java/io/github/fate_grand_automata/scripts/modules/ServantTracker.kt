@@ -2,15 +2,15 @@ package io.github.fate_grand_automata.scripts.modules
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
-import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.fate_grand_automata.scripts.ScriptLog
+import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.OrderChangeMember
 import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.skills
 import io.github.fate_grand_automata.scripts.models.toFieldSlot
-import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
+import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
@@ -23,7 +23,8 @@ class ServantTracker(
     chainShown: Boolean,
     npTurnsEngine: NpTurnsEngine = NoNpTurnsEngine,
     npTurnsRecorder: NpTurnsEngineRecorder = NpTurnsEngineRecorder.off(api),
-) : IFgoAutomataApi by api, AutoCloseable {
+) : IFgoAutomataApi by api,
+    AutoCloseable {
     @Inject
     constructor(
         api: IFgoAutomataApi,
@@ -78,7 +79,7 @@ class ServantTracker(
     fun nextRun() {
         servantQueue.clear()
         servantQueue.addAll(
-            listOf(TeamSlot.D, TeamSlot.E, TeamSlot.F)
+            listOf(TeamSlot.D, TeamSlot.E, TeamSlot.F),
         )
 
         _deployed.clear()
@@ -86,8 +87,8 @@ class ServantTracker(
             mapOf(
                 FieldSlot.A to TeamSlot.A,
                 FieldSlot.B to TeamSlot.B,
-                FieldSlot.C to TeamSlot.C
-            )
+                FieldSlot.C to TeamSlot.C,
+            ),
         )
 
         // Every run starts with all Servants in the form they entered the field in
@@ -101,10 +102,7 @@ class ServantTracker(
         messages.log(ScriptLog.FaceCardCheck(faceCardCheck.toLogText()))
     }
 
-    data class TeamSlotData(
-        val checkImage: MutableList<Pattern>,
-        val skills: List<Pattern>
-    ) : AutoCloseable {
+    data class TeamSlotData(val checkImage: MutableList<Pattern>, val skills: List<Pattern>) : AutoCloseable {
         override fun close() {
             checkImage.forEach { it.close() }
             skills.forEach { it.close() }
@@ -133,8 +131,8 @@ class ServantTracker(
         messages.log(
             ScriptLog.ServantEnteredSlot(
                 servant = teamSlot,
-                slot = slot
-            )
+                slot = slot,
+            ),
         )
 
         var isSupport = false
@@ -146,12 +144,12 @@ class ServantTracker(
                 checkImages[teamSlot] = TeamSlotData(
                     checkImage = mutableListOf(
                         locations.battle.servantChangeCheckRegion(slot)
-                            .getPattern("Servant $teamSlot")
+                            .getPattern("Servant $teamSlot"),
                     ),
                     skills = slot.skills().mapIndexed { index, it ->
                         locations.battle.imageRegion(it)
                             .getPattern("Servant $teamSlot S${index + 1}")
-                    }
+                    },
                 )
             }
         }
@@ -187,8 +185,7 @@ class ServantTracker(
     private var supportFaceUsable = false
     private var lastLoggedSupportFaceDecision: Boolean? = null
 
-    private fun matchScore(a: Pattern, b: Pattern) =
-        FaceCardGrouping.bestScore(a.findMatches(b, 0.0).map { it.score })
+    private fun matchScore(a: Pattern, b: Pattern) = FaceCardGrouping.bestScore(a.findMatches(b, 0.0).map { it.score })
 
     /**
      * Compares the support face with every owned servant face; the support face is unusable if any is the same face.
@@ -215,8 +212,8 @@ class ServantTracker(
                     usable = supportFaceUsable,
                     sameFaceServant = best?.first,
                     bestOwnedScore = best?.second,
-                    ownedScores = ownedScores
-                )
+                    ownedScores = ownedScores,
+                ),
             )
         }
     }
@@ -228,8 +225,9 @@ class ServantTracker(
      * @return The NP type shown in the same dialog when NP types are read and one matched, else null.
      */
     private fun initFaceCard(teamSlot: TeamSlot, slot: FieldSlot, addAnotherImage: Boolean = false): CardTypeEnum? {
-        if (!faceCardCheckEnabled || (!addAnotherImage && teamSlot in faceCardImages))
+        if (!faceCardCheckEnabled || (!addAnotherImage && teamSlot in faceCardImages)) {
             return null
+        }
 
         // Open details dialog and click on INFO
         locations.battle.servantOpenDetailsClick(slot).click()
@@ -241,8 +239,11 @@ class ServantTracker(
         fun face() = locations.battle.servantDetailsFaceCardRegion.getPattern("Face $teamSlot")
         val reason = if (addAnotherImage) "transformed" else "entered"
         val (image, npCardType) =
-            if (readsNpCardTypes) useSameSnapIn { face() to readNpCardType(teamSlot, reason) }
-            else face() to null
+            if (readsNpCardTypes) {
+                useSameSnapIn { face() to readNpCardType(teamSlot, reason) }
+            } else {
+                face() to null
+            }
 
         // Close dialog
         locations.battle.extraInfoWindowCloseClick.click()
@@ -260,7 +261,7 @@ class ServantTracker(
     private fun readNpCardType(teamSlot: TeamSlot, reason: String): CardTypeEnum? {
         val reading = npReader.readType(prefs.npCardTypeSimilarity, "NP type $teamSlot")
         messages.log(
-            ScriptLog.NpCardTypeReading(teamSlot, reading.type, reading.scores, prefs.npCardTypeSimilarity, reason)
+            ScriptLog.NpCardTypeReading(teamSlot, reading.type, reading.scores, prefs.npCardTypeSimilarity, reason),
         )
         return reading.type
     }
@@ -288,9 +289,15 @@ class ServantTracker(
             val turns = if (reading.type == null) npReader.readChangeTurns() else null
             messages.log(
                 ScriptLog.NpCardTypeReading(
-                    teamSlot, reading.type, reading.scores, prefs.npCardTypeSimilarity, "skill",
-                    turnsText = turns?.text, turns = turns?.turns, turnsUnknownReason = turns?.unknownReason
-                )
+                    teamSlot,
+                    reading.type,
+                    reading.scores,
+                    prefs.npCardTypeSimilarity,
+                    "skill",
+                    turnsText = turns?.text,
+                    turns = turns?.turns,
+                    turnsUnknownReason = turns?.unknownReason,
+                ),
             )
             reading.type to turns?.turns
         }
@@ -372,8 +379,8 @@ class ServantTracker(
                 messages.log(
                     ScriptLog.ServantEnteredSlot(
                         servant = TeamSlot.Unknown,
-                        slot = slot
-                    )
+                        slot = slot,
+                    ),
                 )
             }
         }
@@ -432,7 +439,9 @@ class ServantTracker(
                 locations.attack.supportCheckRegion(card)
                     .find(images[Images.Support], FaceCardGrouping.LOG_SCORE_FLOOR)?.score
             }
-        } else emptyMap()
+        } else {
+            emptyMap()
+        }
 
         val supportTagged = tagScores
             .filterValues { it != null && it >= FaceCardGrouping.SUPPORT_TAG_SIMILARITY }
@@ -448,12 +457,14 @@ class ServantTracker(
             supportSlot = onFieldSupport,
             supportTagged = supportTagged,
             ownedOnField = ownedOnField,
-            supportFaceUsable = supportFaceUsable && onFieldSupport != null && onFieldSupport in faceCardImages
+            supportFaceUsable = supportFaceUsable && onFieldSupport != null && onFieldSupport in faceCardImages,
         ) { card, servant ->
-            (faceCardImages[servant]?.maxOfOrNull { image ->
-                locations.attack.servantMatchRegion(card)
-                    .find(image, FaceCardGrouping.LOG_SCORE_FLOOR)?.score ?: 0.0
-            } ?: 0.0).also { faceScores.getOrPut(card) { mutableMapOf() }[servant] = it }
+            (
+                faceCardImages[servant]?.maxOfOrNull { image ->
+                    locations.attack.servantMatchRegion(card)
+                        .find(image, FaceCardGrouping.LOG_SCORE_FLOOR)?.score ?: 0.0
+                } ?: 0.0
+                ).also { faceScores.getOrPut(card) { mutableMapOf() }[servant] = it }
         }
 
         messages.log(
@@ -463,11 +474,11 @@ class ServantTracker(
                         card = card,
                         tagScore = tagScores[card],
                         faceScores = faceScores[card].orEmpty(),
-                        servant = result.entries.firstOrNull { card in it.value }?.key
+                        servant = result.entries.firstOrNull { card in it.value }?.key,
                     )
                 },
-                support = onFieldSupport
-            )
+                support = onFieldSupport,
+            ),
         )
 
         result.forEach { (servant, cards) ->
@@ -475,8 +486,8 @@ class ServantTracker(
                 ScriptLog.CardsBelongToServant(
                     cards,
                     servant,
-                    isSupport = servant == supportSlot
-                )
+                    isSupport = servant == supportSlot,
+                ),
             )
         }
 
@@ -550,7 +561,7 @@ class ServantTracker(
         if (teamSlotData != null && teamSlotData.checkImage.size == 1) {
             teamSlotData.checkImage.add(
                 locations.battle.servantChangeCheckRegion(fieldSlot)
-                    .getPattern("Melusine Asc3")
+                    .getPattern("Melusine Asc3"),
             )
 
             initFaceCard(teamSlot, fieldSlot, addAnotherImage = true)

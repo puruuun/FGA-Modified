@@ -37,7 +37,9 @@ sealed class EnemyTarget(val autoSkillCode: String) {
             listOf(SixTopLeft, SixTopMiddle, SixTopRight, SixBottomLeft, SixBottomMiddle, SixBottomRight)
         }
 
-        val raidList: List<EnemyTarget> by lazy { listOf(RaidBoss, RaidLeft, RaidMiddle, RaidRight, RaidLowerLeft, RaidLowerMiddle, RaidLowerRight) }
+        val raidList: List<EnemyTarget> by lazy {
+            listOf(RaidBoss, RaidLeft, RaidMiddle, RaidRight, RaidLowerLeft, RaidLowerMiddle, RaidLowerRight)
+        }
 
         val all: List<EnemyTarget> by lazy { list + sixList + raidList }
 

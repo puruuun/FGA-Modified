@@ -33,11 +33,15 @@ class EventMissionControllerTest {
     private data class Call(val server: String, val mode: WalkthroughMode, val recalc: Boolean)
 
     private fun controller(
-        keys: MutableStateFlow<EventMissionKey?>, calls: Calls,
+        keys: MutableStateFlow<EventMissionKey?>,
+        calls: Calls,
         mode: MutableStateFlow<WalkthroughMode> = MutableStateFlow(WalkthroughMode.TopFirst),
         gate: (suspend (Call) -> Unit)? = null,
     ) = EventMissionController(
-        scope, keys, mode, read = { EventMissionRawTables("[]", null, null, 5, 9) },
+        scope,
+        keys,
+        mode,
+        read = { EventMissionRawTables("[]", null, null, 5, 9) },
         load = { server, raw, m, recalc, now ->
             val call = Call(server, m, recalc)
             calls.list += call

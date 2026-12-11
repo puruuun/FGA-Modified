@@ -5,9 +5,9 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import io.github.fate_grand_automata.R
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
+import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import java.io.OutputStream
@@ -21,6 +21,7 @@ interface CaptureFolder {
     val label: String
     fun names(): List<String>
     fun delete(name: String): Boolean
+
     /** Creates an empty file and returns the name the provider really gave it, or null on refusal. */
     fun create(name: String, mime: String): String?
     fun open(name: String): OutputStream?
@@ -46,20 +47,23 @@ class DocumentCaptureFolder(
     override fun create(name: String, mime: String) = dir.createFile(mime, name)?.name
     override fun documentUri(name: String) = dir.findFile(name)?.uri
     override fun open(name: String) = dir.findFile(name)?.let(openStream)
-    override fun rename(from: String, to: String) = dir.findFile(from)?.let { it.renameTo(to) && it.name == to } ?: false
+    override fun rename(from: String, to: String) =
+        dir.findFile(from)?.let { it.renameTo(to) && it.name == to } ?: false
 }
 
 object CaptureFolders {
     const val DIRECTORY = "capture"
 
     fun configured(context: Context): Boolean = PrefsCore(
-        PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)), context,
+        PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)),
+        context,
     ).dirRoot.get().isNotBlank()
 
     /** Null when the FGA folder is unset, its permission was lost, or `capture` cannot be created. */
     fun open(context: Context): CaptureFolder? = runCatching {
         val prefs = PrefsCore(
-            PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)), context,
+            PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)),
+            context,
         )
         val uri = prefs.dirRoot.get().takeIf { it.isNotBlank() }?.toUri() ?: return null
         open(context, DocumentFile.fromTreeUri(context, uri))
@@ -77,6 +81,7 @@ sealed interface SaveOutcome {
     data class Saved(val name: String, val folder: String, val fallback: Boolean) : SaveOutcome {
         val path get() = "$folder/$name"
     }
+
     /** The folder was unusable. The caller opens the system save dialog for [name]. */
     data class NeedsDialog(val name: String, val mime: String, val bytes: ByteArray) : SaveOutcome
 }
@@ -111,11 +116,22 @@ object CaptureFileSaver {
                     val replaced = runCatching {
                         folder.delete(fixedName) && folder.rename(fallbackName, fixedName)
                     }.getOrDefault(false)
-                    return SaveOutcome.Saved(if (replaced) fixedName else fallbackName, folder.label, fallback = !replaced)
+                    return SaveOutcome.Saved(
+                        if (replaced) fixedName else fallbackName,
+                        folder.label,
+                        fallback = !replaced,
+                    )
                 }
             } else if (existing == false) {
                 for ((index, name) in listOf(fixedName, fallbackName).distinct().withIndex()) {
-                    if (attempt(folder, name, mime, bytes)) return SaveOutcome.Saved(name, folder.label, fallback = index > 0)
+                    if (attempt(folder, name, mime, bytes)) {
+                        return SaveOutcome.Saved(
+                            name,
+                            folder.label,
+                            fallback =
+                            index > 0,
+                        )
+                    }
                 }
             }
         }
@@ -153,7 +169,9 @@ object CaptureFileSaver {
     private fun displayName(context: Context, uri: Uri): String? = runCatching {
         val cursor = if (Build.VERSION.SDK_INT >= 26) {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), android.os.Bundle.EMPTY, null)
-        } else context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        } else {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        }
         cursor?.use {
             if (it.moveToFirst()) it.getString(0)?.takeIf(String::isNotBlank) else null
         }
@@ -162,17 +180,31 @@ object CaptureFileSaver {
     /** Providers can expose an ancestor path or a tree name; opaque document IDs are not folder names. */
     internal fun pickedLocation(context: Context, uri: Uri): Picked {
         val name = displayName(context, uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file"
-        val parent = if (Build.VERSION.SDK_INT >= 26) runCatching {
-            val path = DocumentsContract.findDocumentPath(context.contentResolver, uri)?.path.orEmpty()
-            path.dropLast(1).lastOrNull()?.let {
-                val parentUri = if (DocumentsContract.isTreeUri(uri)) DocumentsContract.buildDocumentUriUsingTree(uri, it)
-                    else DocumentsContract.buildDocumentUri(uri.authority!!, it)
-                displayName(context, parentUri)
-            }
-        }.getOrNull() else null
-        val tree = if (DocumentsContract.isTreeUri(uri)) runCatching {
-            displayName(context, DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri)))
-        }.getOrNull() else null
+        val parent = if (Build.VERSION.SDK_INT >= 26) {
+            runCatching {
+                val path = DocumentsContract.findDocumentPath(context.contentResolver, uri)?.path.orEmpty()
+                path.dropLast(1).lastOrNull()?.let {
+                    val parentUri = if (DocumentsContract.isTreeUri(uri)) {
+                        DocumentsContract.buildDocumentUriUsingTree(uri, it)
+                    } else {
+                        DocumentsContract.buildDocumentUri(uri.authority!!, it)
+                    }
+                    displayName(context, parentUri)
+                }
+            }.getOrNull()
+        } else {
+            null
+        }
+        val tree = if (DocumentsContract.isTreeUri(uri)) {
+            runCatching {
+                displayName(
+                    context,
+                    DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri)),
+                )
+            }.getOrNull()
+        } else {
+            null
+        }
         return Picked(name, parent ?: tree ?: context.getString(R.string.capture_selected_location))
     }
 }

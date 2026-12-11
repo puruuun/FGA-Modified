@@ -1,16 +1,18 @@
 package io.github.fate_grand_automata.scripts.modules
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.lib_automata.Match
 import io.github.lib_automata.Region
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
 /** D-39: settle before finding; only MENU and summon-menu may retry. */
-class FpSellButtons(private val api: IFgoAutomataApi, private val clock: TimeSource = TimeSource.Monotonic,
-    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
+class FpSellButtons(
+    private val api: IFgoAutomataApi,
+    private val clock: TimeSource = TimeSource.Monotonic,
+    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
 ) : IFgoAutomataApi by api {
     fun awaitSignal(polls: Int, signal: () -> Boolean): Boolean {
         val started = clock.markNow()
@@ -27,13 +29,18 @@ class FpSellButtons(private val api: IFgoAutomataApi, private val clock: TimeSou
         }
     }
 
-    fun visible(region: Region, image: Images): Boolean =
-        runCatching { images[image] }.getOrNull()?.let { region.exists(it, similarity = addedTuning.fp.similarity(0.9)) } == true
+    fun visible(region: Region, image: Images): Boolean = runCatching {
+        images[image]
+    }.getOrNull()?.let { region.exists(it, similarity = addedTuning.fp.similarity(0.9)) } ==
+        true
 
     fun awaitMatch(find: () -> Match?): Match? {
         addedTuning.fp.delay(FpSellTiming.BUTTON_SETTLE).wait()
         var match: Match? = null
-        awaitSignal(FpSellTiming.FIND_POLLS) { match = find(); match != null }
+        awaitSignal(FpSellTiming.FIND_POLLS) {
+            match = find()
+            match != null
+        }
         return match
     }
 

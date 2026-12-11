@@ -38,6 +38,7 @@ import kotlin.test.assertTrue
 @Config(sdk = [34], qualifiers = "en-w360dp-h800dp-hdpi")
 class WidgetCaptureMainFlowTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = io.github.fate_grand_automata.ui.screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val requests = WidgetLaunchRequests()
@@ -53,11 +54,19 @@ class WidgetCaptureMainFlowTest {
 
     private fun show(agreed: Boolean = true, certificate: Boolean = true) {
         CaptureTracker.setRunning(false)
-        shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = CaptureVpnService.GAME_PACKAGE })
+        shadowOf(context.packageManager).installPackage(
+            PackageInfo().apply {
+                packageName =
+                    CaptureVpnService.GAME_PACKAGE
+            },
+        )
         if (certificate) {
             CertStore.commit(context, CertStore.prepare())
         }
-        val prefs = PrefsCore(PrefMaker(context.getSharedPreferences("widget_flow", Context.MODE_PRIVATE)), context).apply {
+        val prefs = PrefsCore(
+            PrefMaker(context.getSharedPreferences("widget_flow", Context.MODE_PRIVATE)),
+            context,
+        ).apply {
             captureTrackerEnabled.set(true)
             captureConsentVersion.set(if (agreed) CaptureConsent.VERSION else 0)
         }

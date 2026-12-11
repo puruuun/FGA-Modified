@@ -33,10 +33,10 @@ class FaceCardCheckPolicyTest {
             legacyServantPriority: Boolean = false,
             servantPriorities: List<Boolean> = emptyList(),
             braveChains: List<BraveChainEnum> = emptyList(),
-            chainPriorities: List<Boolean> = emptyList()
+            chainPriorities: List<Boolean> = emptyList(),
         ) = ProfileInput(
             skillCommand, entryCount, split, legacyStyle, styles, legacyServantPriority, servantPriorities, braveChains,
-            chainPriorities
+            chainPriorities,
         )
 
         fun input(
@@ -44,7 +44,7 @@ class FaceCardCheckPolicyTest {
             secondaryStartEnabled: Boolean = false,
             shuffleCards: ShuffleCardsEnum = ShuffleCardsEnum.None,
             primary: ProfileInput = profile(),
-            secondary: ProfileInput = profile()
+            secondary: ProfileInput = profile(),
         ) = Input(commandStartMode, secondaryStartEnabled, shuffleCards, primary, secondary)
 
         private fun execution(p: ProfileInput): IExecutionProfile = mockk<IExecutionProfile>().also {
@@ -67,7 +67,7 @@ class FaceCardCheckPolicyTest {
             primary: ProfileInput = profile(),
             secondary: ProfileInput = profile(),
             tertiaryStartEnabled: Boolean = false,
-            tertiary: ProfileInput = profile()
+            tertiary: ProfileInput = profile(),
         ): IBattleConfig {
             val config = mockk<IBattleConfig>()
             val first = execution(primary)
@@ -103,21 +103,30 @@ class FaceCardCheckPolicyTest {
     fun `tertiary profile counts only with card-count mode and both later starts on`() {
         val needy = profile(styles = listOf(CardPriorityStyle.Servant))
         fun decide(mode: CommandStartMode, second: Boolean, third: Boolean) = FaceCardCheckPolicy.decide(
-            config(commandStartMode = mode, secondaryStartEnabled = second, tertiaryStartEnabled = third, tertiary = needy)
+            config(
+                commandStartMode = mode,
+                secondaryStartEnabled = second,
+                tertiaryStartEnabled = third,
+                tertiary = needy,
+            ),
         )
         assertEquals(
             FaceCardReason(FaceCardReasonKind.ServantStyle, entry = 0, profile = 2),
-            decide(CommandStartMode.CardCount, second = true, third = true).reason
+            decide(CommandStartMode.CardCount, second = true, third = true).reason,
         )
-        assertEquals("face-card check: on (servant style, entry 1, tertiary)",
-            decide(CommandStartMode.CardCount, second = true, third = true).toLogText())
+        assertEquals(
+            "face-card check: on (servant style, entry 1, tertiary)",
+            decide(CommandStartMode.CardCount, second = true, third = true).toLogText(),
+        )
         for ((mode, second, third) in listOf(
             Triple(CommandStartMode.CardCount, false, true),
             Triple(CommandStartMode.Basic, true, true),
-            Triple(CommandStartMode.CardCount, true, false)
+            Triple(CommandStartMode.CardCount, true, false),
         )) {
-            assertEquals(FaceCardReasonKind.CardCountStart.takeIf { mode == CommandStartMode.CardCount },
-                decide(mode, second, third).reason?.kind)
+            assertEquals(
+                FaceCardReasonKind.CardCountStart.takeIf { mode == CommandStartMode.CardCount },
+                decide(mode, second, third).reason?.kind,
+            )
         }
     }
 
@@ -133,7 +142,7 @@ class FaceCardCheckPolicyTest {
     fun `servant style on an entry turns it on`() {
         assertReason(
             FaceCardReason(FaceCardReasonKind.ServantStyle, entry = 1),
-            input(primary = profile(styles = listOf(CardPriorityStyle.Affinity, CardPriorityStyle.Servant)))
+            input(primary = profile(styles = listOf(CardPriorityStyle.Affinity, CardPriorityStyle.Servant))),
         )
     }
 
@@ -141,7 +150,7 @@ class FaceCardCheckPolicyTest {
     fun `servant priority on an affinity entry turns it on`() {
         assertReason(
             FaceCardReason(FaceCardReasonKind.ServantPriority, entry = 2),
-            input(primary = profile(servantPriorities = listOf(false, false, true)))
+            input(primary = profile(servantPriorities = listOf(false, false, true))),
         )
     }
 
@@ -149,7 +158,7 @@ class FaceCardCheckPolicyTest {
     fun `brave chains with NP or avoid turn it on and the log says where`() {
         for (chain in listOf(BraveChainEnum.WithNP, BraveChainEnum.Avoid)) {
             val decision = FaceCardCheckPolicy.decide(
-                input(primary = profile(braveChains = listOf(BraveChainEnum.None, chain)))
+                input(primary = profile(braveChains = listOf(BraveChainEnum.None, chain))),
             )
             assertEquals(FaceCardReason(FaceCardReasonKind.BraveChains, entry = 1), decision.reason)
             assertEquals("face-card check: on (brave chains, entry 2)", decision.toLogText())
@@ -159,27 +168,29 @@ class FaceCardCheckPolicyTest {
     @Test
     fun `brave chains none does not count`() {
         assertFalse(
-            FaceCardCheckPolicy.decide(input(primary = profile(braveChains = listOf(BraveChainEnum.None)))).enabled
+            FaceCardCheckPolicy.decide(input(primary = profile(braveChains = listOf(BraveChainEnum.None)))).enabled,
         )
     }
 
     @Test
     fun `brave chains on a servant style entry do not count`() {
         val servantOnly = profile(
-            entryCount = 1, styles = listOf(CardPriorityStyle.Servant), braveChains = listOf(BraveChainEnum.WithNP)
+            entryCount = 1,
+            styles = listOf(CardPriorityStyle.Servant),
+            braveChains = listOf(BraveChainEnum.WithNP),
         )
         assertEquals(
             FaceCardReasonKind.ServantStyle,
-            FaceCardCheckPolicy.decide(input(primary = servantOnly)).reason?.kind
+            FaceCardCheckPolicy.decide(input(primary = servantOnly)).reason?.kind,
         )
         val mixed = profile(
             entryCount = 2,
             styles = listOf(CardPriorityStyle.Servant, CardPriorityStyle.Affinity),
-            braveChains = listOf(BraveChainEnum.WithNP, BraveChainEnum.None)
+            braveChains = listOf(BraveChainEnum.WithNP, BraveChainEnum.None),
         )
         assertEquals(
             FaceCardReasonKind.ServantStyle,
-            FaceCardCheckPolicy.decide(input(primary = mixed)).reason?.kind
+            FaceCardCheckPolicy.decide(input(primary = mixed)).reason?.kind,
         )
     }
 
@@ -187,7 +198,7 @@ class FaceCardCheckPolicyTest {
     fun `NP matching shuffle turns it on`() {
         assertReason(
             FaceCardReason(FaceCardReasonKind.NpMatchingShuffle),
-            input(shuffleCards = ShuffleCardsEnum.NoNPMatching)
+            input(shuffleCards = ShuffleCardsEnum.NoNPMatching),
         )
         assertFalse(FaceCardCheckPolicy.decide(input(shuffleCards = ShuffleCardsEnum.NoEffective)).enabled)
     }
@@ -196,7 +207,7 @@ class FaceCardCheckPolicyTest {
     fun `hakuno shuffle in the primary command turns it on`() {
         assertReason(
             FaceCardReason(FaceCardReasonKind.HakunoShuffle, profile = 0),
-            input(primary = profile(skillCommand = HAKUNO))
+            input(primary = profile(skillCommand = HAKUNO)),
         )
     }
 
@@ -210,32 +221,34 @@ class FaceCardCheckPolicyTest {
     fun `card count start mode turns it on`() {
         assertReason(
             FaceCardReason(FaceCardReasonKind.CardCountStart),
-            input(commandStartMode = CommandStartMode.CardCount)
+            input(commandStartMode = CommandStartMode.CardCount),
         )
     }
 
     @Test
     fun `secondary profile counts only when active`() {
         val needy = profile(
-            skillCommand = HAKUNO, styles = listOf(CardPriorityStyle.Servant), braveChains = listOf(BraveChainEnum.Avoid)
+            skillCommand = HAKUNO,
+            styles = listOf(CardPriorityStyle.Servant),
+            braveChains = listOf(BraveChainEnum.Avoid),
         )
         assertFalse(
-            FaceCardCheckPolicy.decide(input(secondaryStartEnabled = false, secondary = needy)).enabled
+            FaceCardCheckPolicy.decide(input(secondaryStartEnabled = false, secondary = needy)).enabled,
         )
         assertFalse(
             FaceCardCheckPolicy.decide(
-                input(commandStartMode = CommandStartMode.Basic, secondaryStartEnabled = true, secondary = needy)
-            ).enabled
+                input(commandStartMode = CommandStartMode.Basic, secondaryStartEnabled = true, secondary = needy),
+            ).enabled,
         )
         assertEquals(
             FaceCardReasonKind.CardCountStart,
             FaceCardCheckPolicy.decide(
-                input(commandStartMode = CommandStartMode.CardCount, secondaryStartEnabled = false, secondary = needy)
-            ).reason?.kind
+                input(commandStartMode = CommandStartMode.CardCount, secondaryStartEnabled = false, secondary = needy),
+            ).reason?.kind,
         )
         assertReason(
             FaceCardReason(FaceCardReasonKind.ServantStyle, entry = 0, profile = 1),
-            input(commandStartMode = CommandStartMode.CardCount, secondaryStartEnabled = true, secondary = needy)
+            input(commandStartMode = CommandStartMode.CardCount, secondaryStartEnabled = true, secondary = needy),
         )
     }
 
@@ -246,8 +259,8 @@ class FaceCardCheckPolicyTest {
             input(
                 commandStartMode = CommandStartMode.CardCount,
                 secondaryStartEnabled = true,
-                secondary = profile(skillCommand = HAKUNO)
-            )
+                secondary = profile(skillCommand = HAKUNO),
+            ),
         )
     }
 
@@ -255,11 +268,11 @@ class FaceCardCheckPolicyTest {
     fun `legacy single values apply when the per entry lists are empty`() {
         assertReason(
             FaceCardReason(FaceCardReasonKind.ServantStyle, entry = 0),
-            input(primary = profile(legacyStyle = CardPriorityStyle.Servant))
+            input(primary = profile(legacyStyle = CardPriorityStyle.Servant)),
         )
         assertReason(
             FaceCardReason(FaceCardReasonKind.ServantPriority, entry = 0),
-            input(primary = profile(legacyServantPriority = true))
+            input(primary = profile(legacyServantPriority = true)),
         )
     }
 
@@ -269,7 +282,7 @@ class FaceCardCheckPolicyTest {
             legacyStyle = CardPriorityStyle.Servant,
             styles = listOf(CardPriorityStyle.Affinity),
             legacyServantPriority = true,
-            servantPriorities = listOf(false)
+            servantPriorities = listOf(false),
         )
         assertFalse(FaceCardCheckPolicy.decide(input(primary = profile)).enabled)
     }
@@ -277,7 +290,7 @@ class FaceCardCheckPolicyTest {
     @Test
     fun `turn split reason is flagged`() {
         val reason = FaceCardCheckPolicy.decide(
-            input(primary = profile(split = CardPrioritySplit.Turn, servantPriorities = listOf(true)))
+            input(primary = profile(split = CardPrioritySplit.Turn, servantPriorities = listOf(true))),
         ).reason
         assertTrue(reason!!.turnSplit)
     }
@@ -287,11 +300,11 @@ class FaceCardCheckPolicyTest {
         val primary = profile(braveChains = listOf(BraveChainEnum.WithNP))
         assertEquals(
             FaceCardCheckPolicy.decide(input(primary = primary)),
-            FaceCardCheckPolicy.decide(config(primary = primary))
+            FaceCardCheckPolicy.decide(config(primary = primary)),
         )
         assertEquals(
             FaceCardCheckPolicy.decide(input(commandStartMode = CommandStartMode.CardCount)),
-            FaceCardCheckPolicy.decide(config(commandStartMode = CommandStartMode.CardCount))
+            FaceCardCheckPolicy.decide(config(commandStartMode = CommandStartMode.CardCount)),
         )
     }
 }

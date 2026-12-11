@@ -82,11 +82,16 @@ class ChaldeaSyncManagerCollectionTest {
         override suspend fun state() = ChaldeaStateResult(ChaldeaRunState.Visible, "cc.narumi.chaldea")
         override suspend fun forceStop() = ChaldeaStateResult(ChaldeaRunState.NotRunning, "cc.narumi.chaldea")
         override suspend fun prepare(sink: OutputStream) = ChaldeaSyncSession.PrepareOutcome(
-            ChaldeaSyncResult(ChaldeaSyncCode.NotFound), null, false,
+            ChaldeaSyncResult(ChaldeaSyncCode.NotFound),
+            null,
+            false,
         )
         override suspend fun commit(
-            patch: ChaldeaPatch, expectedSha256: String, allowCreate: Boolean,
-            expectedPackage: String, expectedBundleSha256: String,
+            patch: ChaldeaPatch,
+            expectedSha256: String,
+            allowCreate: Boolean,
+            expectedPackage: String,
+            expectedBundleSha256: String,
         ) = ChaldeaSyncResult(ChaldeaSyncCode.ServiceError)
         override suspend fun restore(bundle: File, sha256: String, packageName: String) =
             ChaldeaSyncResult(ChaldeaSyncCode.ServiceError)
@@ -212,7 +217,10 @@ class ChaldeaSyncManagerCollectionTest {
                             "userSvtCollection" to """[{"svtId":9300010,"status":2}]""",
                             "userCommandCodeCollection" to """[{"commandCodeId":80001,"status":2}]""",
                         ),
-                        "[]", null, 1L, 2L,
+                        "[]",
+                        null,
+                        1L,
+                        2L,
                     ),
                 )
                 override fun currentIds() = mapOf(ChaldeaServer.Kr to "kr-1")
@@ -276,7 +284,10 @@ class ChaldeaSyncManagerCollectionTest {
                     ChaldeaServer.Kr,
                     AccountState(
                         mapOf("userGame" to """[{"friendCode":"111","name":"K","genderType":1}]"""),
-                        "[]", null, 1L, 2L,
+                        "[]",
+                        null,
+                        1L,
+                        2L,
                     ),
                 )
                 override fun currentIds() = mapOf(ChaldeaServer.Kr to "kr-1")
@@ -314,6 +325,7 @@ class ChaldeaSyncManagerCollectionTest {
                 when {
                     url == AtlasVersions.INFO_URL ->
                         """{"KR":{"hash":"kr1","timestamp":1},"JP":{"hash":"$jpHash","timestamp":2}}"""
+
                     url.endsWith("/JP/basic_servant.json") -> {
                         firstDone.countDown()
                         if (hasNewJpServant) secondDone.countDown()
@@ -323,16 +335,19 @@ class ChaldeaSyncManagerCollectionTest {
                             """[{"id":200100,"collectionNo":12}]"""
                         }
                     }
+
                     url.endsWith("basic_equip.json") -> {
                         firstDone.countDown()
                         if (hasNewJpServant && "/JP/" in url) secondDone.countDown()
                         """[{"id":9300010,"collectionNo":11}]"""
                     }
+
                     url.endsWith("basic_command_code.json") -> {
                         firstDone.countDown()
                         if (hasNewJpServant && "/JP/" in url) secondDone.countDown()
                         """[{"id":80001,"collectionNo":1}]"""
                     }
+
                     else -> {
                         firstDone.countDown()
                         """[{"id":100100,"collectionNo":1}]"""
@@ -383,16 +398,19 @@ class ChaldeaSyncManagerCollectionTest {
                 when {
                     url == AtlasVersions.INFO_URL ->
                         """{"KR":{"hash":"kr1","timestamp":1},"JP":{"hash":"$jpHash","timestamp":2}}"""
+
                     url.endsWith("basic_equip.json") -> {
                         firstDone.countDown()
                         if (jpHash == "jp2" && "/JP/" in url) secondDone.countDown()
                         """[{"id":9300010,"collectionNo":11}]"""
                     }
+
                     url.endsWith("basic_command_code.json") -> {
                         firstDone.countDown()
                         if (jpHash == "jp2" && "/JP/" in url) secondDone.countDown()
                         """[{"id":80001,"collectionNo":1}]"""
                     }
+
                     else -> {
                         firstDone.countDown()
                         if (jpHash == "jp2" && "/JP/" in url) secondDone.countDown()
@@ -436,16 +454,19 @@ class ChaldeaSyncManagerCollectionTest {
                 when {
                     url == AtlasVersions.INFO_URL ->
                         """{"KR":{"hash":"kr1","timestamp":1},"JP":{"hash":"$jpHash","timestamp":2}}"""
+
                     url.endsWith("basic_equip.json") -> {
                         firstDone.countDown()
                         if (jpHash == "jp2" && "/JP/" in url) secondDone.countDown()
                         """[{"id":9300010,"collectionNo":11}]"""
                     }
+
                     url.endsWith("basic_command_code.json") -> {
                         firstDone.countDown()
                         if (jpHash == "jp2" && "/JP/" in url) secondDone.countDown()
                         """[{"id":80001,"collectionNo":1}]"""
                     }
+
                     else -> {
                         firstDone.countDown()
                         if (jpHash == "jp2" && "/JP/" in url) secondDone.countDown()

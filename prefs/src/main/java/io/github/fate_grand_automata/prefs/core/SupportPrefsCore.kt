@@ -4,9 +4,7 @@ import io.github.fate_grand_automata.scripts.enums.BondCEEffectEnum
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum
 
-class SupportPrefsCore(
-    maker: PrefMaker
-) {
+class SupportPrefsCore(maker: PrefMaker) {
     val friendNames = maker.stringSet("support_friend_names_list")
     val preferredServants: Pref<Set<String>> = ServantSelectionPref(maker.stringSet("support_pref_servant_list")) {
         preferredNoblePhantasms.set(emptySet())
@@ -19,17 +17,17 @@ class SupportPrefsCore(
 
     val selectionMode = maker.enum(
         "support_mode",
-        SupportSelectionModeEnum.Preferred
+        SupportSelectionModeEnum.Preferred,
     )
 
     val fallbackTo = maker.enum(
         "support_fallback",
-        SupportSelectionModeEnum.Manual
+        SupportSelectionModeEnum.Manual,
     )
 
     val supportClass = maker.enum(
         "autoskill_support_class",
-        SupportClass.None
+        SupportClass.None,
     )
 
     val alsoCheckAll = maker.bool("also_check_all")
@@ -45,15 +43,20 @@ class SupportPrefsCore(
     val grandScore16Check = maker.bool("support_grand_score_16_check")
     val minimumNpLevel = maker.int("support_np_min_level", 5)
     private val storedNpCheck = maker.bool("support_np_level_check")
-    private val effectiveNpCheck = storedNpCheck.map(false,
+    private val effectiveNpCheck = storedNpCheck.map(
+        false,
         convert = { it && minimumNpLevel.get() > 1 },
         reverse = { enabled ->
             // An old Lv.1 setting is off until explicitly enabled with a meaningful default.
             if (enabled && minimumNpLevel.get() <= 1) minimumNpLevel.set(5)
             enabled
-        })
+        },
+    )
     val npLevelCheck: Pref<Boolean> = object : Pref<Boolean> by effectiveNpCheck {
-        override fun asFlow() = kotlinx.coroutines.flow.combine(storedNpCheck.asFlow(), minimumNpLevel.asFlow()) { enabled, level ->
+        override fun asFlow() = kotlinx.coroutines.flow.combine(storedNpCheck.asFlow(), minimumNpLevel.asFlow()) {
+                enabled,
+                level,
+            ->
             enabled && level > 1
         }
     }
@@ -61,7 +64,7 @@ class SupportPrefsCore(
     val grandServant = maker.bool("support_grand_servant")
     val bondCEEffect = maker.enum(
         "support_bond_ce_effect",
-        BondCEEffectEnum.Ignore
+        BondCEEffectEnum.Ignore,
     )
     val requireBothNormalAndRewardMatch = maker.bool("support_require_both_normal_and_reward_match")
 
@@ -109,23 +112,37 @@ class SupportPrefsCore(
 }
 
 /** One write boundary shared by pickers, importers, collectors and delegated properties. */
-private class ServantSelectionPref(
-    private val base: Pref<Set<String>>, private val changed: () -> Unit
-) : Pref<Set<String>> by base {
-    private fun before(value: Set<String>) { if (base.get() != value) changed() }
-    override fun set(value: Set<String>) { before(value); base.set(value) }
-    override suspend fun setAndCommit(value: Set<String>): Boolean { before(value); return base.setAndCommit(value) }
+private class ServantSelectionPref(private val base: Pref<Set<String>>, private val changed: () -> Unit) :
+    Pref<Set<String>> by base {
+    private fun before(value: Set<String>) {
+        if (base.get() != value) changed()
+    }
+    override fun set(value: Set<String>) {
+        before(value)
+        base.set(value)
+    }
+    override suspend fun setAndCommit(value: Set<String>): Boolean {
+        before(value)
+        return base.setAndCommit(value)
+    }
     override fun setValue(thisRef: Any, property: kotlin.reflect.KProperty<*>, value: Set<String>) = set(value)
-    override fun delete() { before(defaultValue); base.delete() }
-    override suspend fun deleteAndCommit(): Boolean { before(defaultValue); return base.deleteAndCommit() }
+    override fun delete() {
+        before(defaultValue)
+        base.delete()
+    }
+    override suspend fun deleteAndCommit(): Boolean {
+        before(defaultValue)
+        return base.deleteAndCommit()
+    }
     override fun resetToDefault() = set(defaultValue)
     override fun asCollector() = object : kotlinx.coroutines.flow.FlowCollector<Set<String>> {
         override suspend fun emit(value: Set<String>) = set(value)
     }
-    override fun asSyncCollector(throwOnFailure: Boolean) = object : kotlinx.coroutines.flow.FlowCollector<Set<String>> {
-        override suspend fun emit(value: Set<String>) {
-            before(value)
-            base.asSyncCollector(throwOnFailure).emit(value)
+    override fun asSyncCollector(throwOnFailure: Boolean) =
+        object : kotlinx.coroutines.flow.FlowCollector<Set<String>> {
+            override suspend fun emit(value: Set<String>) {
+                before(value)
+                base.asSyncCollector(throwOnFailure).emit(value)
+            }
         }
-    }
 }

@@ -41,7 +41,7 @@ class CommandStartThirdTargetScreenshotTest(private val widthDp: Int) {
             name = "three_targets",
             widthDp = widthDp,
             heightDp = 2600,
-            locale = "ko"
+            locale = "ko",
         ) {
             BattleConfigContent(config, "", {}, {}, {}, {})
         }

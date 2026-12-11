@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.capture
 
-import io.github.fate_grand_automata.repoInput
 import android.app.Application
 import android.content.Context
 import android.content.pm.ApplicationInfo
@@ -8,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.repoInput
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -39,12 +39,7 @@ class BackupRulesTest {
         captureDir.deleteRecursively()
     }
 
-    private data class RuleElement(
-        val section: String?,
-        val tag: String,
-        val domain: String?,
-        val path: String?,
-    )
+    private data class RuleElement(val section: String?, val tag: String, val domain: String?, val path: String?)
 
     private fun parseXmlRules(resId: Int, rootTag: String): List<RuleElement> {
         val parser = context.resources.getXml(resId)
@@ -57,7 +52,9 @@ class BackupRulesTest {
                 XmlPullParser.START_TAG -> {
                     when (parser.name) {
                         rootTag -> sawRoot = true
+
                         "cloud-backup", "device-transfer" -> currentSection = parser.name
+
                         "exclude", "include" -> elements += RuleElement(
                             section = currentSection,
                             tag = parser.name,
@@ -66,6 +63,7 @@ class BackupRulesTest {
                         )
                     }
                 }
+
                 XmlPullParser.END_TAG -> {
                     if (parser.name == "cloud-backup" || parser.name == "device-transfer") {
                         currentSection = null
@@ -79,7 +77,14 @@ class BackupRulesTest {
     }
 
     private val certificateFiles = listOf(
-        "leaf.p12", "leaf.p12.bak", "leaf.p12.tmp", "ca.cer", "ca.cer.bak", "ca.cer.tmp", "leaf-jp.p12", "ca-jp.cer",
+        "leaf.p12",
+        "leaf.p12.bak",
+        "leaf.p12.tmp",
+        "ca.cer",
+        "ca.cer.bak",
+        "ca.cer.tmp",
+        "leaf-jp.p12",
+        "ca-jp.cer",
     )
 
     private fun excludedCapturePaths(rules: List<RuleElement>, section: String?) =

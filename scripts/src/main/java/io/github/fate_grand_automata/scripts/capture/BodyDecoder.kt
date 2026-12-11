@@ -16,12 +16,20 @@ object BodyDecoder {
         for (encoding in contentEncoding.orEmpty().split(',').asReversed()) {
             result = when (encoding.trim().lowercase()) {
                 "", "identity" -> result.also { if (it.size > limit) throw IOException("Body too large") }
+
                 "gzip", "x-gzip" -> GZIPInputStream(result.inputStream()).use { bounded(it, limit) }
+
                 "zlib" -> inflate(result, false, limit)
+
                 "deflate" -> {
                     // RFC deflate uses a zlib wrapper; KR Unity sends raw RFC 1951 instead.
-                    try { inflate(result, false, limit) } catch (_: IOException) { inflate(result, true, limit) }
+                    try {
+                        inflate(result, false, limit)
+                    } catch (_: IOException) {
+                        inflate(result, true, limit)
+                    }
                 }
+
                 else -> throw IOException("Unsupported content encoding")
             }
         }
@@ -69,7 +77,10 @@ object BodyDecoder {
         }
         override fun read(b: ByteArray, off: Int, len: Int): Int {
             val n = super.read(b, off, len)
-            if (n > 0) { total += n; if (total > limit) throw IOException("Body too large") }
+            if (n > 0) {
+                total += n
+                if (total > limit) throw IOException("Body too large")
+            }
             return n
         }
     }
@@ -78,7 +89,9 @@ object BodyDecoder {
         val inflater = Inflater(raw)
         return try {
             InflaterInputStream(bytes.inputStream(), inflater).use { bounded(it, limit) }
-        } finally { inflater.end() }
+        } finally {
+            inflater.end()
+        }
     }
 
     private fun bounded(input: InputStream, limit: Int): ByteArray {

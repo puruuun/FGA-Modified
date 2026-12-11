@@ -11,9 +11,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.enums.BraveChainEnum
 import io.github.fate_grand_automata.scripts.enums.CardPriorityStyle
-import io.github.fate_grand_automata.scripts.models.PerEntrySettings
 import io.github.fate_grand_automata.scripts.models.CardPriority
 import io.github.fate_grand_automata.scripts.models.CardPriorityPerWave
+import io.github.fate_grand_automata.scripts.models.PerEntrySettings
 import io.github.fate_grand_automata.scripts.models.ServantCardPriorityPerWave
 import io.github.fate_grand_automata.scripts.models.ServantPriorityPerWave
 import io.github.fate_grand_automata.scripts.models.battle.ChainPriorityPerWave
@@ -23,7 +23,7 @@ import io.github.fate_grand_automata.scripts.modules.ChainPriorityAvailability
 class CardPriorityViewModel @AssistedInject constructor(
     prefsCore: PrefsCore,
     @Assisted id: String,
-    @Assisted val profileIndex: Int
+    @Assisted val profileIndex: Int,
 ) : ViewModel() {
     val battleConfig = prefsCore.forBattleConfig(id).executionProfile(profileIndex)
 
@@ -40,8 +40,14 @@ class CardPriorityViewModel @AssistedInject constructor(
         val rearrangeCards = battleConfig.rearrangeCards.get()
         val braveChains = battleConfig.braveChains.get()
         // Empty per-entry prefs mean a config saved before per-entry settings: use the old single values.
-        val styles = PerEntrySettings.withLegacy(battleConfig.cardPriorityStyles.get(), battleConfig.cardPriorityStyle.get())
-        val servantFlags = PerEntrySettings.withLegacy(battleConfig.useServantPriorities.get(), battleConfig.useServantPriority.get())
+        val styles = PerEntrySettings.withLegacy(
+            battleConfig.cardPriorityStyles.get(),
+            battleConfig.cardPriorityStyle.get(),
+        )
+        val servantFlags = PerEntrySettings.withLegacy(
+            battleConfig.useServantPriorities.get(),
+            battleConfig.useServantPriority.get(),
+        )
         val chainFlags = battleConfig.useChainPriorities.get()
         val chainPriority = battleConfig.chainPriority.get()
 
@@ -59,7 +65,7 @@ class CardPriorityViewModel @AssistedInject constructor(
                     mutableStateOf(PerEntrySettings.at(styles, it.index, CardPriorityStyle.Affinity)),
                     mutableStateOf(PerEntrySettings.at(servantFlags, it.index, false)),
                     mutableStateOf(PerEntrySettings.at(chainFlags, it.index, false)),
-                    chainPriority.atWave(it.index).toMutableStateList()
+                    chainPriority.atWave(it.index).toMutableStateList(),
                 )
             }
             .toMutableStateList()
@@ -71,20 +77,20 @@ class CardPriorityViewModel @AssistedInject constructor(
     fun save() {
         battleConfig.cardPriority.set(
             CardPriorityPerWave.from(
-                cardPriorityItems.map { CardPriority.from(it.scores.toList()) }
-            )
+                cardPriorityItems.map { CardPriority.from(it.scores.toList()) },
+            ),
         )
 
         battleConfig.servantPriority.set(
             ServantPriorityPerWave.from(
-                cardPriorityItems.map { it.servantPriority.toList() }
-            )
+                cardPriorityItems.map { it.servantPriority.toList() },
+            ),
         )
 
         battleConfig.servantCardPriority.set(
             ServantCardPriorityPerWave.from(
-                cardPriorityItems.map { it.servantCards.toList() }
-            )
+                cardPriorityItems.map { it.servantCards.toList() },
+            ),
         )
 
         battleConfig.rearrangeCards.set(cardPriorityItems.map { it.rearrangeCards.value })
@@ -96,7 +102,13 @@ class CardPriorityViewModel @AssistedInject constructor(
         // them in step with added or removed entries; every other config gets no new keys.
         if (ChainPriorityAvailability.SHOWN || battleConfig.useChainPriorities.get().isNotEmpty()) {
             battleConfig.useChainPriorities.set(cardPriorityItems.map { it.useChainPriority.value })
-            battleConfig.chainPriority.set(ChainPriorityPerWave.from(cardPriorityItems.map { it.chainPriority.toList() }))
+            battleConfig.chainPriority.set(
+                ChainPriorityPerWave.from(
+                    cardPriorityItems.map {
+                        it.chainPriority.toList()
+                    },
+                ),
+            )
         }
     }
 }

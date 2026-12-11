@@ -1,13 +1,13 @@
 package io.github.fate_grand_automata.prefs.core
 
-import androidx.core.content.edit
 import android.content.Context
+import androidx.core.content.edit
 import com.fredporciuncula.flow.preferences.Serializer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.scripts.enums.GameServer
-import io.github.fate_grand_automata.scripts.event.WalkthroughMode
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
 import io.github.fate_grand_automata.scripts.modules.FpSellPolicy
 import io.github.lib_automata.Location
 import javax.inject.Inject
@@ -29,19 +29,28 @@ const val WALKTHROUGH_MODE_STEP = "step"
 const val WALKTHROUGH_VIEW_CHART = "chart"
 const val WALKTHROUGH_VIEW_CURRENT = "current"
 
-fun walkthroughModeOf(raw: String) = if (raw == WALKTHROUGH_MODE_STEP) WalkthroughMode.Stepwise else WalkthroughMode.TopFirst
+fun walkthroughModeOf(raw: String) = if (raw ==
+    WALKTHROUGH_MODE_STEP
+) {
+    WalkthroughMode.Stepwise
+} else {
+    WalkthroughMode.TopFirst
+}
 
-fun walkthroughViewOf(raw: String) = if (raw == WALKTHROUGH_VIEW_CURRENT) WalkthroughView.Current else WalkthroughView.Chart
+fun walkthroughViewOf(raw: String) = if (raw ==
+    WALKTHROUGH_VIEW_CURRENT
+) {
+    WalkthroughView.Current
+} else {
+    WalkthroughView.Chart
+}
 
 fun WalkthroughMode.key() = if (this == WalkthroughMode.Stepwise) WALKTHROUGH_MODE_STEP else WALKTHROUGH_MODE_TOP
 
 fun WalkthroughView.key() = if (this == WalkthroughView.Current) WALKTHROUGH_VIEW_CURRENT else WALKTHROUGH_VIEW_CHART
 
 @Singleton
-class PrefsCore @Inject constructor(
-    maker: PrefMaker,
-    @param:ApplicationContext val context: Context
-) {
+class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext val context: Context) {
     companion object {
         const val GAME_SERVER_AUTO_DETECT = "auto_detect"
 
@@ -64,7 +73,7 @@ class PrefsCore @Inject constructor(
 
     val gameServerRaw = maker.string(
         "game_server",
-        GAME_SERVER_AUTO_DETECT
+        GAME_SERVER_AUTO_DETECT,
     )
 
     val battleConfigList = maker.stringSet("autoskill_list")
@@ -135,6 +144,7 @@ class PrefsCore @Inject constructor(
     val chaldeaSyncEnabled = maker.bool("chaldea_sync_enabled", false)
     val chaldeaSyncCloseMinutes = maker.int("chaldea_sync_close_minutes", 30)
     val chaldeaSyncStopMinutes = maker.int("chaldea_sync_stop_minutes", 10)
+
     // #362
     val chaldeaSyncRootGranted = maker.bool("chaldea_sync_root_granted", false)
 
@@ -166,6 +176,7 @@ class PrefsCore @Inject constructor(
     val minSimilarity = maker.int("min_similarity", 80)
     val mlbSimilarity = maker.int("mlb_similarity", 70)
     val stageCounterSimilarity = maker.int("stage_counter_similarity", 85)
+
     // FGA #2087
     val npCardTypeSimilarity = maker.int("card_type_similarity", 50)
     val npCardDetectionSimilarity = maker.int("np_card_detection_similarity", 80)
@@ -190,25 +201,22 @@ class PrefsCore @Inject constructor(
     val maxGoldEmberSetSize = maker.int("max_gold_ember_set_size", 1)
     val maxGoldEmberTotalCount = maker.int("max_gold_ember_total_count", 100)
 
-
     val stopAfterThisRun = maker.bool("stop_after_this_run")
 
     val playBtnLocation = maker.serialized(
         "play_btn_location",
         serializer = object : Serializer<Location> {
-            override fun deserialize(serialized: String) =
-                try {
-                    val split = serialized.split(',')
+            override fun deserialize(serialized: String) = try {
+                val split = serialized.split(',')
 
-                    Location(split[0].toInt(), split[1].toInt())
-                } catch (e: Exception) {
-                    Location()
-                }
+                Location(split[0].toInt(), split[1].toInt())
+            } catch (e: Exception) {
+                Location()
+            }
 
-            override fun serialize(value: Location) =
-                "${value.x},${value.y}"
+            override fun serialize(value: Location) = "${value.x},${value.y}"
         },
-        default = Location()
+        default = Location(),
     )
 
     val gameArea = GameAreaPrefsCore(maker)
@@ -232,19 +240,17 @@ class PrefsCore @Inject constructor(
             }
 
             override fun serialize(value: List<GameServer>): String = value.joinToString(separator)
-
-        }
+        },
     )
 
     private val battleConfigMap = mutableMapOf<String, BattleConfigCore>()
 
-    fun forBattleConfig(id: String): BattleConfigCore =
-        battleConfigMap.getOrPut(id) {
-            BattleConfigCore(
-                id,
-                context
-            )
-        }
+    fun forBattleConfig(id: String): BattleConfigCore = battleConfigMap.getOrPut(id) {
+        BattleConfigCore(
+            id,
+            context,
+        )
+    }
 
     fun removeBattleConfig(id: String) = battleConfigMap.remove(id)
 
@@ -254,7 +260,7 @@ class PrefsCore @Inject constructor(
         perServerConfigPrefsMap.getOrPut(gameServer.simple) {
             PerServerConfigPrefsCore(
                 gameServer,
-                context
+                context,
             )
         }
 
@@ -272,14 +278,20 @@ class PrefsCore @Inject constructor(
 
     @Synchronized
     fun forSupportFilterProfile(id: String): SupportFilterProfileCore = supportFilterProfileMap.getOrPut(id) {
-        SupportFilterProfileCore(id, context.getSharedPreferences(SUPPORT_FILTER_PROFILE_FILE_PREFIX + id, Context.MODE_PRIVATE))
+        SupportFilterProfileCore(
+            id,
+            context.getSharedPreferences(SUPPORT_FILTER_PROFILE_FILE_PREFIX + id, Context.MODE_PRIVATE),
+        )
     }
 
     fun supportFilterProfilesToShow(ids: Set<String> = supportFilterProfiles.get()): List<SupportFilterProfileCore> =
         ids.map(::forSupportFilterProfile).filter { it.name.get().isNotBlank() }.sortedBy { it.name.get().lowercase() }
 
     @Synchronized
-    fun addSupportFilterProfile(name: String, id: String = java.util.UUID.randomUUID().toString()): SupportFilterProfileCore {
+    fun addSupportFilterProfile(
+        name: String,
+        id: String = java.util.UUID.randomUUID().toString(),
+    ): SupportFilterProfileCore {
         val profile = forSupportFilterProfile(id)
         profile.sharedPrefs.edit(commit = true) { clear() }
         profile.name.set(name)
@@ -318,7 +330,7 @@ class PrefsCore @Inject constructor(
             targets = battleConfigList.get().map {
                 val config = forBattleConfig(it)
                 RetreatMergeMigration.Target(config.turnLimitRetreatEnabled, config.turnLimitRetreatTurns)
-            }
+            },
         )
     }
 }

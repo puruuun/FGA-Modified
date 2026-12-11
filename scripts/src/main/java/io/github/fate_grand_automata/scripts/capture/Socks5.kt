@@ -31,11 +31,7 @@ object Socks5 {
         Ipv6,
     }
 
-    data class Target(
-        val host: String,
-        val port: Int,
-        val addressType: AddressType,
-    )
+    data class Target(val host: String, val port: Int, val addressType: AddressType)
 
     sealed interface RequestResult {
         data class Connect(val target: Target) : RequestResult
@@ -121,8 +117,7 @@ object Socks5 {
     }
 
     /** Builds a SOCKS5 reply packet with bound address 0.0.0.0:0. */
-    fun reply(rep: Byte): ByteArray =
-        byteArrayOf(VERSION, rep, 0x00, ATYP_IPV4, 0, 0, 0, 0, 0, 0)
+    fun reply(rep: Byte): ByteArray = byteArrayOf(VERSION, rep, 0x00, ATYP_IPV4, 0, 0, 0, 0, 0, 0)
 
     private fun readExact(input: InputStream, count: Int): ByteArray? {
         val buf = ByteArray(count)

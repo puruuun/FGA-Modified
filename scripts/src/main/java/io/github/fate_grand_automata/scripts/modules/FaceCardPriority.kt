@@ -17,20 +17,20 @@ class FaceCardPriority(
     private val styles: List<CardPriorityStyle>,
     /** One switch per entry; ignored for an entry whose style is Servant. */
     private val useServantPriorities: List<Boolean>,
-    private val servantCardPriority: ServantCardPriorityPerWave = ServantCardPriorityPerWave.default
+    private val servantCardPriority: ServantCardPriorityPerWave = ServantCardPriorityPerWave.default,
 ) {
     /** Single style and optional servant priority for every entry. */
     constructor(
         cardPriority: CardPriorityPerWave,
         servantPriority: ServantPriorityPerWave?,
         style: CardPriorityStyle = CardPriorityStyle.Affinity,
-        servantCardPriority: ServantCardPriorityPerWave = ServantCardPriorityPerWave.default
+        servantCardPriority: ServantCardPriorityPerWave = ServantCardPriorityPerWave.default,
     ) : this(
         cardPriority,
         servantPriority ?: ServantPriorityPerWave.default,
         listOf(style),
         listOf(servantPriority != null),
-        servantCardPriority
+        servantCardPriority,
     )
 
     fun styleAt(entry: Int) = PerEntrySettings.at(styles, entry, CardPriorityStyle.Affinity)
@@ -38,11 +38,7 @@ class FaceCardPriority(
     fun useServantPriorityAt(entry: Int) =
         styleAt(entry) != CardPriorityStyle.Servant && PerEntrySettings.at(useServantPriorities, entry, false)
 
-
-    private fun applyCardPriority(
-        cards: List<ParsedCard>,
-        stage: Int
-    ): List<ParsedCard> {
+    private fun applyCardPriority(cards: List<ParsedCard>, stage: Int): List<ParsedCard> {
         val groupedByScore = cards.groupBy { CardScore(it.type, it.affinity) }
 
         return cardPriority
@@ -54,7 +50,7 @@ class FaceCardPriority(
     private fun applyServantPriority(
         cards: List<ParsedCard>,
         priority: ServantPriorityPerWave,
-        stage: Int
+        stage: Int,
     ): List<ParsedCard> {
         val groupedByServant = cards.groupBy { it.servant }
 
@@ -65,7 +61,7 @@ class FaceCardPriority(
                 applyCardPriority(
                     // Stunned cards at the end
                     cards = servantCards.filter { it.type != CardTypeEnum.Unknown },
-                    stage = stage
+                    stage = stage,
                 )
             }
             .flatten()
@@ -81,10 +77,7 @@ class FaceCardPriority(
      * Servant style: rank each card by (field position, type) in the list order. Equal ranks keep
      * the hand order; stunned cards and cards with an unknown position or type go last.
      */
-    private fun applyServantCardPriority(
-        cards: List<ParsedCard>,
-        stage: Int
-    ): List<ParsedCard> {
+    private fun applyServantCardPriority(cards: List<ParsedCard>, stage: Int): List<ParsedCard> {
         val order = servantCardPriority.atWave(stage)
 
         fun rank(card: ParsedCard): Int? {
@@ -97,11 +90,11 @@ class FaceCardPriority(
         return ranked.sortedBy { rank(it) } + unranked
     }
 
-    fun sort(
-        cards: List<ParsedCard>,
-        stage: Int
-    ): List<ParsedCard> =
-        if (styleAt(stage) == CardPriorityStyle.Servant) applyServantCardPriority(cards, stage)
-        else if (useServantPriorityAt(stage)) applyServantPriority(cards, servantPriority, stage)
-        else applyCardPriority(cards, stage)
+    fun sort(cards: List<ParsedCard>, stage: Int): List<ParsedCard> = if (styleAt(stage) == CardPriorityStyle.Servant) {
+        applyServantCardPriority(cards, stage)
+    } else if (useServantPriorityAt(stage)) {
+        applyServantPriority(cards, servantPriority, stage)
+    } else {
+        applyCardPriority(cards, stage)
+    }
 }

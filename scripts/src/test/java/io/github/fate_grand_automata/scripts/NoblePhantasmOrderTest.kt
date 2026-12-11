@@ -29,7 +29,7 @@ class NoblePhantasmOrderTest {
         ces: List<String> = emptyList(),
         noblePhantasms: List<String> = listOf("np"),
         servantMatches: Boolean = true,
-        npMatches: Boolean = true
+        npMatches: Boolean = true,
     ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val prefs = mockk<ISupportPreferences>(relaxed = true)
@@ -59,10 +59,14 @@ class NoblePhantasmOrderTest {
             every { noblePhantasm.check(any(), any()) } returns npMatches
             every { score.check(any(), any(), any()) } returns true
             preferred = PreferredSupportSelection(
-                prefs, api, boundsFinder, mockk<SupportFriendChecker>(relaxed = true), mockk(relaxed = true), servantSelection, ceSelection,
+                prefs, api, boundsFinder,
+                mockk<SupportFriendChecker>(
+                    relaxed = true,
+                ),
+                mockk(relaxed = true), servantSelection, ceSelection,
                 mockk<FriendSelection>(relaxed = true),
                 mockk<AppendSkillSelection>(relaxed = true).also { every { it.enabled } returns false },
-                score, npSelection, noblePhantasm, mockk(relaxed = true)
+                score, npSelection, noblePhantasm, mockk(relaxed = true),
             )
         }
     }
@@ -86,7 +90,9 @@ class NoblePhantasmOrderTest {
     @Test
     fun `NP is checked after the servant and before the score when both pass`() {
         val f = Fixture()
-        assertThat(f.preferred.select()).isEqualTo(io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionResult.Done)
+        assertThat(
+            f.preferred.select(),
+        ).isEqualTo(io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionResult.Done)
         verify(exactly = 1) { f.noblePhantasm.check(listOf("np"), f.bound) }
         verify(exactly = 1) { f.score.check(any(), any(), any()) }
     }
@@ -125,7 +131,8 @@ class NoblePhantasmOrderTest {
         val reader = mockk<SupportNpLevelReader>()
         every { prefs.npLevelCheck } returns true
         every { prefs.minimumNpLevel } returns 3
-        every { reader.readLevel(any(), any(), any()) } returns io.github.fate_grand_automata.scripts.supportSelection.NpLevelRead(4, null)
+        every { reader.readLevel(any(), any(), any()) } returns
+            io.github.fate_grand_automata.scripts.supportSelection.NpLevelRead(4, null)
         val bound = SupportBounds(Region(76, 408, 2356, 428))
         assertThat(SupportNpSelection(api, prefs, reader).check(bound, 2, 5)).isEqualTo(true)
         verify(exactly = 1) { reader.readLevel(bound, 2, 5) }

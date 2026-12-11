@@ -17,6 +17,7 @@ class JpCaptureStartTest {
         assertEquals(0, fake.checks)
         assertEquals(0, fake.injections)
     }
+
     @Test fun delayedInjectionDoesNotBlockKrStart() = runBlocking {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
@@ -31,10 +32,13 @@ class JpCaptureStartTest {
         try {
             assertTrue(entered.await(5, TimeUnit.SECONDS))
             assertEquals(1L, release.count)
-        } finally { release.countDown() }
+        } finally {
+            release.countDown()
+        }
         job!!.join()
         assertEquals(1, fake.checks)
     }
+
     @Test fun failurePostsMessageAndPresentCaSkipsInjection() = runBlocking {
         val messages = mutableListOf<Int>()
         val fake = FakeJpCaInstaller().apply { result = RootCaResult.Denied }
@@ -44,6 +48,7 @@ class JpCaptureStartTest {
         JpCaptureStart.start(this, true, true, fake, messages::add)!!.join()
         assertEquals(1, fake.injections)
     }
+
     @Test fun freshInjectionAsksToRestartOnlyIfGameIsRunning() = runBlocking {
         val messages = mutableListOf<Int>()
         val fake = FakeJpCaInstaller().apply { gameRunning = true }

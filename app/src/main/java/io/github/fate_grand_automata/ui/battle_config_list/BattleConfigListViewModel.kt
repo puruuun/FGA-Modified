@@ -27,10 +27,8 @@ import java.util.UUID
 import javax.inject.Inject
 
 @HiltViewModel
-class BattleConfigListViewModel @Inject constructor(
-    private val prefsCore: PrefsCore,
-    val prefs: IPreferences
-) : ViewModel() {
+class BattleConfigListViewModel @Inject constructor(private val prefsCore: PrefsCore, val prefs: IPreferences) :
+    ViewModel() {
     /** Normalised names of the expanded folders. Kept only for the lifetime of the screen. */
     private val _expandedFolders = MutableStateFlow(emptySet<String>())
     val expandedFolders: StateFlow<Set<String>> = _expandedFolders
@@ -70,7 +68,7 @@ class BattleConfigListViewModel @Inject constructor(
                         }
                     }.thenBy(String.CASE_INSENSITIVE_ORDER) {
                         it.name.get()
-                    }
+                    },
                 )
         }
 
@@ -97,10 +95,11 @@ class BattleConfigListViewModel @Inject constructor(
         _selectionMode.value = false
     }
 
-    private fun configsToExport() =
-        if (selectionMode.value) {
-            selectedConfigs.value.map { prefs.forBattleConfig(it) }
-        } else prefs.battleConfigs
+    private fun configsToExport() = if (selectionMode.value) {
+        selectedConfigs.value.map { prefs.forBattleConfig(it) }
+    } else {
+        prefs.battleConfigs
+    }
 
     fun newConfig(): IBattleConfig {
         val guid = UUID.randomUUID().toString()
@@ -110,22 +109,21 @@ class BattleConfigListViewModel @Inject constructor(
 
     data class ImportExportResult(val failureCount: Int)
 
-    internal suspend fun exportAsync(dirUri: Uri, context: Context): ImportExportResult =
-        withContext(Dispatchers.IO) {
-            val resolver = context.contentResolver
-            val dir = DocumentFile.fromTreeUri(context, dirUri)
+    internal suspend fun exportAsync(dirUri: Uri, context: Context): ImportExportResult = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val dir = DocumentFile.fromTreeUri(context, dirUri)
 
-            exportConfigs(
-                configs = configsToExport(),
-                createFile = { filename -> dir?.createFile("*/*", filename)?.uri },
-                openOutputStream = { uri -> resolver.openOutputStream(uri) }
-            )
-        }
+        exportConfigs(
+            configs = configsToExport(),
+            createFile = { filename -> dir?.createFile("*/*", filename)?.uri },
+            openOutputStream = { uri -> resolver.openOutputStream(uri) },
+        )
+    }
 
     internal fun exportConfigs(
         configs: List<IBattleConfig>,
         createFile: (filename: String) -> Uri?,
-        openOutputStream: (Uri) -> OutputStream?
+        openOutputStream: (Uri) -> OutputStream?,
     ): ImportExportResult {
         var failed = 0
 

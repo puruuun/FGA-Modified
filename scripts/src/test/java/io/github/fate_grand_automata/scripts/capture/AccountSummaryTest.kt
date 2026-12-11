@@ -11,7 +11,10 @@ class AccountSummaryTest {
             "userGame" to Json.parseToJsonElement("[$game]").jsonArray,
             "userItem" to Json.parseToJsonElement(items).jsonArray,
         ),
-        Json.parseToJsonElement("[]").jsonArray, null, 10, 20,
+        Json.parseToJsonElement("[]").jsonArray,
+        null,
+        10,
+        20,
     )
 
     private fun game(recoverAt: Long, max: Long = 100) =
@@ -30,7 +33,15 @@ class AccountSummaryTest {
         assertEquals(4, s.chargeStone)
         assertEquals(
             listOf(1L, 2L, 3L, 4L, 5L, 6L, 7L),
-            listOf(s.fragments, s.goldenApples, s.silverApples, s.bronzeApples, s.copperApples, s.bronzeSaplings, s.tickets),
+            listOf(
+                s.fragments,
+                s.goldenApples,
+                s.silverApples,
+                s.bronzeApples,
+                s.copperApples,
+                s.bronzeSaplings,
+                s.tickets,
+            ),
         )
         assertEquals(11, s.manaPrisms)
         assertEquals(12, s.rarePrisms)
@@ -52,7 +63,10 @@ class AccountSummaryTest {
     @Test fun carryOverAndMissingData() {
         val s = AccountSummary.from(state("""{"userId":"1","actMax":50,"actRecoverAt":0,"carryOverActPoint":12}"""), 1)
         assertEquals(12, s.carryOverActPoint)
-        val empty = AccountSummary.from(AccountState(emptyMap(), Json.parseToJsonElement("[]").jsonArray, null, 1, 1), 1)
+        val empty = AccountSummary.from(
+            AccountState(emptyMap(), Json.parseToJsonElement("[]").jsonArray, null, 1, 1),
+            1,
+        )
         assertEquals(0, empty.ap)
         assertEquals("", empty.masterName)
         assertEquals(0, empty.carryOverActPoint)

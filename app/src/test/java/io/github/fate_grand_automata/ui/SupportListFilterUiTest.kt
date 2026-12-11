@@ -3,30 +3,28 @@ package io.github.fate_grand_automata.ui
 import android.content.Context
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.unit.width
-import androidx.compose.ui.unit.height
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -35,9 +33,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.CaptureLauncherFixture
@@ -95,6 +95,7 @@ import kotlin.test.assertTrue
 @Config(sdk = [32], qualifiers = "ko-w360dp-h800dp-hdpi")
 class SupportListFilterUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -156,7 +157,9 @@ class SupportListFilterUiTest {
         profileEditor(prefs())
         compose.onNodeWithTag(SupportListFilterHeaderTag).assertExists()
         compose.onNodeWithText(context.getString(R.string.support_list_filter_summary_profile)).assertExists()
-        compose.onAllNodes(isToggleable() and hasAnyAncestor(hasTestTag(SupportListFilterHeaderTag))).assertCountEquals(0)
+        compose.onAllNodes(
+            isToggleable() and hasAnyAncestor(hasTestTag(SupportListFilterHeaderTag)),
+        ).assertCountEquals(0)
     }
 
     @Test fun eachConditionOfAProfileSaysWhetherTheFilterAppliesIt() {
@@ -172,7 +175,9 @@ class SupportListFilterUiTest {
 
     @Test fun noticesNameWhatStopsTheFilter() {
         profileEditor(prefs(), build = SupportFilterBuild.Unmapped(listOf("My image"), listOf("My CE.png")))
-        compose.onNodeWithText(context.getString(R.string.support_list_filter_unmapped, "My image, My CE.png")).assertExists()
+        compose.onNodeWithText(
+            context.getString(R.string.support_list_filter_unmapped, "My image, My CE.png"),
+        ).assertExists()
     }
 
     @Test fun displayedAscensionChipsAreStoredPerServantInAProfile() {
@@ -317,9 +322,12 @@ class SupportListFilterUiTest {
         compose.setContent {
             FGATheme {
                 SupportFilterProfile(
-                    prefs, profile, vm,
+                    prefs,
+                    profile,
+                    vm,
                     filter = SupportListFilterUi(
-                        R.string.support_list_filter_summary_profile, build = { build },
+                        R.string.support_list_filter_summary_profile,
+                        build = { build },
                         extra = { io.github.fate_grand_automata.ui.more.ImportFromBattleConfig(prefs, profile) },
                         script = false,
                     ),
@@ -386,7 +394,9 @@ class SupportListFilterUiTest {
         assertTrue(profile.support.grandScore16Check.get())
         val both = context.getString(R.string.p_battle_config_support_require_both_normal_and_reward_match)
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(both))
-        compose.onNodeWithText(context.getString(R.string.p_battle_config_support_bond_ce_effect_preference)).assertExists()
+        compose.onNodeWithText(
+            context.getString(R.string.p_battle_config_support_bond_ce_effect_preference),
+        ).assertExists()
         compose.onNodeWithText(both).performClick()
         compose.waitForIdle()
         assertTrue(profile.support.requireBothNormalAndRewardMatch.get())
@@ -417,12 +427,19 @@ class SupportListFilterUiTest {
         prefs.activeSupportFilter.preferredServants.set(setOf("Arcueid"))
         prefs.activeSupportFilter.displayedAscensions.set(setOf("s3|Arcueid", "s4|Arcueid"))
         panel(prefs)
-        val arcueid = io.github.fate_grand_automata.util.SupportNameResources.getLocalizedServantName(context, "Arcueid")
+        val arcueid = io.github.fate_grand_automata.util.SupportNameResources.getLocalizedServantName(
+            context,
+            "Arcueid",
+        )
         compose.onNodeWithText("서번트: $arcueid (3단계)").assertExists()
     }
 
     private fun panel(prefs: PrefsCore, selected: String? = null, build: SupportFilterBuild? = SupportFilterBuild.Off) {
-        compose.setContent { FGATheme { Surface(Modifier.fillMaxSize()) { SupportFilterLauncherPanel(prefs, selected, build = { build }) } } }
+        compose.setContent {
+            FGATheme {
+                Surface(Modifier.fillMaxSize()) { SupportFilterLauncherPanel(prefs, selected, build = { build }) }
+            }
+        }
         compose.waitForIdle()
     }
 
@@ -444,7 +461,10 @@ class SupportListFilterUiTest {
         prefs.supportFilterSource.set(SupportFilterSource.Profile)
         prefs.supportFilterSourceName.set("주회용")
         panel(prefs)
-        val arcueid = io.github.fate_grand_automata.util.SupportNameResources.getLocalizedServantName(context, "Arcueid")
+        val arcueid = io.github.fate_grand_automata.util.SupportNameResources.getLocalizedServantName(
+            context,
+            "Arcueid",
+        )
         val grail = io.github.fate_grand_automata.util.SupportNameResources.getLocalizedCEName(context, "Black Grail")
         compose.onNodeWithText("서번트: $arcueid (1단계, 3단계, 영의 2), No.2 Somebody").assertExists()
         compose.onNodeWithText("예장: $grail · 풀돌").assertExists()
@@ -539,9 +559,19 @@ class SupportListFilterUiTest {
         val prefs = prefs()
         panel(prefs, selected = "src")
         compose.onNodeWithTag(SupportFilterTakeConfigTag)
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(context.getString(R.string.support_filter_take_config))))
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ContentDescription,
+                    listOf(context.getString(R.string.support_filter_take_config)),
+                ),
+            )
         compose.onNodeWithTag(SupportFilterLoadProfileTag)
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(context.getString(R.string.support_filter_load_profile))))
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ContentDescription,
+                    listOf(context.getString(R.string.support_filter_load_profile)),
+                ),
+            )
     }
 
     @Test fun theStopReasonShowsInsteadOfFilteringOnlyWhileTheToggleIsOn() {
@@ -624,7 +654,12 @@ class SupportListFilterUiTest {
         assertEquals("새 프로필", io.github.fate_grand_automata.ui.more.profileName("  새 프로필 "))
     }
 
-    private fun fakeNameDialog(name: String): io.github.fate_grand_automata.ui.more.ProfileNameDialogContent = { title, _, _, onConfirm ->
+    private fun fakeNameDialog(name: String): io.github.fate_grand_automata.ui.more.ProfileNameDialogContent = {
+            title,
+            _,
+            _,
+            onConfirm,
+        ->
         androidx.compose.material3.TextButton(
             onClick = { onConfirm(io.github.fate_grand_automata.ui.more.profileName(name)!!) },
             modifier = androidx.compose.ui.Modifier.testTag("fake-name:$title"),
@@ -635,7 +670,13 @@ class SupportListFilterUiTest {
         val prefs = prefs()
         var edited: String? = null
         var typed by androidx.compose.runtime.mutableStateOf(" 주회용 ")
-        compose.setContent { FGATheme { SupportListFilterScreen(prefs, editProfile = { edited = it }, nameDialog = { a, b, c, d -> fakeNameDialog(typed)(a, b, c, d) }) } }
+        compose.setContent {
+            FGATheme {
+                SupportListFilterScreen(prefs, editProfile = {
+                    edited = it
+                }, nameDialog = { a, b, c, d -> fakeNameDialog(typed)(a, b, c, d) })
+            }
+        }
         val add = context.getString(R.string.support_filter_profile_add)
         val rename = context.getString(R.string.support_filter_profile_rename)
 
@@ -672,7 +713,9 @@ class SupportListFilterUiTest {
         compose.onAllNodes(androidx.compose.ui.test.isToggleable()).assertCountEquals(0)
         compose.onNodeWithTag(SupportFilterAddProfileTag).assertExists()
 
-        compose.onNodeWithText("새 프로필").performTouchInput { click(androidx.compose.ui.geometry.Offset(40f, height / 2f)) }
+        compose.onNodeWithText("새 프로필").performTouchInput {
+            click(androidx.compose.ui.geometry.Offset(40f, height / 2f))
+        }
         compose.waitForIdle()
         assertEquals(id, edited)
 
@@ -696,14 +739,22 @@ class SupportListFilterUiTest {
         assertTrue(prefs.activeSupportFilter.friendsOnly.get())
     }
 
-    private fun launcher(fixture: CaptureLauncherFixture, mode: ScriptModeEnum = ScriptModeEnum.Battle, initial: LauncherPanel = LauncherPanel.None, captureOn: Boolean = true) {
+    private fun launcher(
+        fixture: CaptureLauncherFixture,
+        mode: ScriptModeEnum = ScriptModeEnum.Battle,
+        initial: LauncherPanel = LauncherPanel.None,
+        captureOn: Boolean = true,
+    ) {
         context.getSharedPreferences(PrefsCore.MANUAL_SUPPORT_FILTER_FILE, Context.MODE_PRIVATE).edit().clear().commit()
         fixture.core.captureTrackerEnabled.set(captureOn)
-        compose.setContent { FGATheme { ScriptLauncher(mode, {}, fixture.prefs, fixture.core, initialPanel = initial) } }
+        compose.setContent {
+            FGATheme { ScriptLauncher(mode, {}, fixture.prefs, fixture.core, initialPanel = initial) }
+        }
         compose.waitForIdle()
     }
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun withCaptureOffTheLauncherHasNoChipAndNoPanel() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         launcher(fixture, initial = LauncherPanel.SupportFilter, captureOn = false)
@@ -711,7 +762,8 @@ class SupportListFilterUiTest {
         compose.onNodeWithTag(SupportFilterPanelTag).assertDoesNotExist()
     }
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun theChipOpensTheFilterAndClosesTheWeeklyPanel() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         launcher(fixture)
@@ -735,7 +787,9 @@ class SupportListFilterUiTest {
     private fun assertPanelAsWideAsTheConfigList() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         launcher(fixture, initial = LauncherPanel.SupportFilter)
-        val list = compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LauncherConfigListTag).getUnclippedBoundsInRoot()
+        val list = compose.onNodeWithTag(
+            io.github.fate_grand_automata.ui.launcher.LauncherConfigListTag,
+        ).getUnclippedBoundsInRoot()
         val panel = compose.onNodeWithTag(SupportFilterPanelTag).getUnclippedBoundsInRoot()
         assertEquals(list.width.value, panel.width.value, 1f / 1.5f + 0.01f)
         val script = compose.onNodeWithTag(SupportFilterTakeConfigTag).getUnclippedBoundsInRoot()
@@ -743,8 +797,17 @@ class SupportListFilterUiTest {
         assertTrue(script.left >= panel.left && profile.right <= panel.right, "$script $profile in $panel")
         assertTrue(script.right <= profile.left, "$script is left of $profile")
         assertEquals(script.top.value, profile.top.value, 0.5f)
-        val labels = if (context.resources.configuration.locales[0].language == "ja") listOf("スクリプト", "プロファイル") else listOf("스크립트", "프로필")
-        for ((tag, label) in listOf(SupportFilterTakeConfigTag to labels[0], SupportFilterLoadProfileTag to labels[1])) {
+        val labels = if (context.resources.configuration.locales[0].language ==
+            "ja"
+        ) {
+            listOf("スクリプト", "プロファイル")
+        } else {
+            listOf("스크립트", "프로필")
+        }
+        for ((tag, label) in listOf(
+            SupportFilterTakeConfigTag to labels[0],
+            SupportFilterLoadProfileTag to labels[1],
+        )) {
             val text = compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
             text.assertExists()
             val layouts = mutableListOf<TextLayoutResult>()
@@ -752,14 +815,19 @@ class SupportListFilterUiTest {
             val layout = layouts.single()
             assertEquals(1, layout.lineCount, "$label is on one line")
             assertFalse(layout.isLineEllipsized(0), "$label is not ellipsized")
-            assertTrue(layout.getLineRight(0) <= layout.size.width, "$label fits its box ${layout.getLineRight(0)} ${layout.size.width}")
+            assertTrue(
+                layout.getLineRight(0) <= layout.size.width,
+                "$label fits its box ${layout.getLineRight(0)} ${layout.size.width}",
+            )
         }
     }
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun theFilterPanelIsAsWideAsTheConfigListAt840() = assertPanelAsWideAsTheConfigList()
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun theLimitsHideOnlyNextToTheWeeklyPanel() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         launcher(fixture, initial = LauncherPanel.Weekly)
@@ -780,7 +848,9 @@ class SupportListFilterUiTest {
         val settings = compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LauncherSettingsListTag)
         settings.performScrollToNode(hasTestTag(io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag))
         compose.waitForIdle()
-        val reset = compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag).getUnclippedBoundsInRoot()
+        val reset = compose.onNodeWithTag(
+            io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag,
+        ).getUnclippedBoundsInRoot()
         val script = compose.onNodeWithTag(SupportFilterTakeConfigTag).getUnclippedBoundsInRoot()
         val profile = compose.onNodeWithTag(SupportFilterLoadProfileTag).getUnclippedBoundsInRoot()
         assertEquals(reset.height, script.height, "reset $reset script $script")
@@ -789,10 +859,12 @@ class SupportListFilterUiTest {
         assertTrue(script.width < panelWidth / 2 && profile.width < panelWidth / 2, "$script $profile $panelWidth")
     }
 
-    @Test @Config(qualifiers = "ko-w840dp-h900dp-hdpi")
+    @Test
+    @Config(qualifiers = "ko-w840dp-h900dp-hdpi")
     fun theImportButtonsAreAsHighAsResetAll() = assertImportButtonsAreAsHighAsResetAll()
 
-    @Test @Config(qualifiers = "ja-w1280dp-h720dp-hdpi")
+    @Test
+    @Config(qualifiers = "ja-w1280dp-h720dp-hdpi")
     fun theFilterPanelIsAsWideAsTheConfigListAt1280() = assertPanelAsWideAsTheConfigList()
 
     // #719
@@ -803,7 +875,14 @@ class SupportListFilterUiTest {
         fixture.core.captureTrackerEnabled.set(true)
         context.getSharedPreferences(PrefsCore.MANUAL_SUPPORT_FILTER_FILE, Context.MODE_PRIVATE).edit().clear().commit()
         val asked = mutableListOf<Float>()
-        compose.setContent { FGATheme { ScriptLauncher(mode, {}, fixture.prefs, fixture.core, onSidePanelExpanded = { asked += it }) } }
+        compose.setContent {
+            FGATheme {
+                ScriptLauncher(mode, {}, fixture.prefs, fixture.core, onSidePanelExpanded = {
+                    asked +=
+                        it
+                })
+            }
+        }
         compose.waitForIdle()
         compose.onNodeWithTag(SupportFilterChipTag).assertDoesNotExist()
         compose.onNodeWithTag(SupportFilterPanelTag).assertDoesNotExist()
@@ -812,10 +891,12 @@ class SupportListFilterUiTest {
         assertTrue(fixture.core.supportFilterPanelOpen.get())
     }
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun theFpLauncherHasNoFilterChipNorPanel() = assertNoFilterInLauncher(ScriptModeEnum.FP)
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun theLotteryLauncherHasNoFilterChipNorPanel() = assertNoFilterInLauncher(ScriptModeEnum.Lottery)
 
     // #728
@@ -825,12 +906,21 @@ class SupportListFilterUiTest {
         fixture.core.captureTrackerEnabled.set(true)
         context.getSharedPreferences(PrefsCore.MANUAL_SUPPORT_FILTER_FILE, Context.MODE_PRIVATE).edit().clear().commit()
         val asked = mutableListOf<Float>()
-        compose.setContent { FGATheme { ScriptLauncher(mode, {}, fixture.prefs, fixture.core, onSidePanelExpanded = { asked += it }) } }
+        compose.setContent {
+            FGATheme {
+                ScriptLauncher(mode, {}, fixture.prefs, fixture.core, onSidePanelExpanded = {
+                    asked +=
+                        it
+                })
+            }
+        }
         compose.waitForIdle()
         compose.onNodeWithTag(SupportFilterChipTag).assertExists()
         compose.onNodeWithTag(SupportFilterPanelTag).assertExists()
         assertEquals(listOf(LauncherPanel.SupportFilter.widen), asked)
-        val list = compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LauncherConfigListTag).getUnclippedBoundsInRoot()
+        val list = compose.onNodeWithTag(
+            io.github.fate_grand_automata.ui.launcher.LauncherConfigListTag,
+        ).getUnclippedBoundsInRoot()
         val panel = compose.onNodeWithTag(SupportFilterPanelTag).getUnclippedBoundsInRoot()
         assertEquals(list.width.value, panel.width.value, 1f / 1.5f + 0.01f)
         compose.onNodeWithTag(SupportFilterChipTag).performClick()
@@ -839,23 +929,31 @@ class SupportListFilterUiTest {
         assertFalse(fixture.core.supportFilterPanelOpen.get())
     }
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
-    fun theBattleLauncherStillRestoresTheStoredPanelAndWidens() = assertConfigListLauncherOffersAndRestoresTheFilter(ScriptModeEnum.Battle)
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    fun theBattleLauncherStillRestoresTheStoredPanelAndWidens() =
+        assertConfigListLauncherOffersAndRestoresTheFilter(ScriptModeEnum.Battle)
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
-    fun theImageMakerModeLauncherOffersTheFilter() = assertConfigListLauncherOffersAndRestoresTheFilter(ScriptModeEnum.SupportImageMaker)
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    fun theImageMakerModeLauncherOffersTheFilter() =
+        assertConfigListLauncherOffersAndRestoresTheFilter(ScriptModeEnum.SupportImageMaker)
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
-    fun theWeeklyRouteModeLauncherOffersTheFilter() = assertConfigListLauncherOffersAndRestoresTheFilter(ScriptModeEnum.WeeklyRoute)
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    fun theWeeklyRouteModeLauncherOffersTheFilter() =
+        assertConfigListLauncherOffersAndRestoresTheFilter(ScriptModeEnum.WeeklyRoute)
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun theTakeFromConfigButtonIsUsableInTheImageMakerModeLauncher() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         launcher(fixture, ScriptModeEnum.SupportImageMaker, LauncherPanel.SupportFilter)
         compose.onNodeWithTag(SupportFilterTakeConfigTag).assertIsEnabled()
     }
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun theOpenStateIsRememberedAcrossTwoLaunchers() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         fixture.core.captureTrackerEnabled.set(true)
@@ -881,7 +979,8 @@ class SupportListFilterUiTest {
         compose.onNodeWithTag(SupportFilterPanelTag).assertDoesNotExist()
     }
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun theWeeklyPanelClosingTheFilterPanelIsRemembered() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         fixture.core.supportFilterPanelOpen.set(true)
@@ -893,7 +992,8 @@ class SupportListFilterUiTest {
         assertFalse(fixture.core.supportFilterPanelOpen.get())
     }
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun aRememberedOpenPanelIsIgnoredWithCaptureOff() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         fixture.core.supportFilterPanelOpen.set(true)
@@ -902,22 +1002,34 @@ class SupportListFilterUiTest {
         compose.onNodeWithTag(SupportFilterChipTag).assertDoesNotExist()
     }
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun aRestoredOpenPanelAsksTheWindowToWiden() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         fixture.core.supportFilterPanelOpen.set(true)
         fixture.core.captureTrackerEnabled.set(true)
         val asked = mutableListOf<Float>()
-        compose.setContent { FGATheme { ScriptLauncher(ScriptModeEnum.Battle, {}, fixture.prefs, fixture.core, onSidePanelExpanded = { asked += it }) } }
+        compose.setContent {
+            FGATheme {
+                ScriptLauncher(ScriptModeEnum.Battle, {}, fixture.prefs, fixture.core, onSidePanelExpanded = {
+                    asked +=
+                        it
+                })
+            }
+        }
         compose.waitForIdle()
         assertEquals(listOf(LauncherPanel.SupportFilter.widen), asked)
     }
 
-    @Test @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
     fun theTwoPanelButtonsShowTheOpenPanelTheSameWay() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         launcher(fixture)
-        val weekly = compose.onNode(hasText(context.getString(R.string.weekly_route_title)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+        val weekly = compose.onNode(
+            hasText(context.getString(R.string.weekly_route_title)) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected),
+        )
         val filter = compose.onNodeWithTag(SupportFilterChipTag)
         val selected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
         val notSelected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, false)
@@ -931,6 +1043,10 @@ class SupportListFilterUiTest {
         compose.waitForIdle()
         weekly.assert(selected)
         filter.assert(notSelected)
-        assertEquals(weekly.getUnclippedBoundsInRoot().height.value, filter.getUnclippedBoundsInRoot().height.value, 0.5f)
+        assertEquals(
+            weekly.getUnclippedBoundsInRoot().height.value,
+            filter.getUnclippedBoundsInRoot().height.value,
+            0.5f,
+        )
     }
 }

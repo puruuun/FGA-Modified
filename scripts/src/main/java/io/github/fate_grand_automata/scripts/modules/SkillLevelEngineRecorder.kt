@@ -19,10 +19,8 @@ import javax.inject.Inject
  * and the panel reads share the run's limit. Nothing is built or copied while diagnostics are off.
  */
 @ScriptScope
-class SkillLevelEngineRecorder @Inject constructor(
-    api: IFgoAutomataApi,
-    private val diagnostics: IReaderDiagnostics,
-) : IFgoAutomataApi by api {
+class SkillLevelEngineRecorder @Inject constructor(api: IFgoAutomataApi, private val diagnostics: IReaderDiagnostics) :
+    IFgoAutomataApi by api {
     companion object {
         const val DIAGNOSTIC_READER = "skill-level-engine"
 
@@ -52,39 +50,41 @@ class SkillLevelEngineRecorder @Inject constructor(
         startedNanos: Long,
     ) {
         if (!enabled) return
-        val json = DiagnosticJson.write(linkedMapOf(
-            "schema" to 2,
-            "reader" to "skillLevelEngine",
-            "server" to prefs.gameServer.simple,
-            "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
-            "run" to diagnostics.runId,
-            "crop" to kind.name,
-            "region1440" to listOf(region.x, region.y, region.width, region.height),
-            "cropSize" to crop?.let { listOf(it.width, it.height) },
-            "engineUnavailable" to engineUnavailable,
-            "engine" to engine?.let {
-                linkedMapOf(
-                    "level" to it.field.levelOrNull,
-                    "reason" to (it.field as? EngineSkillField.Unknown)?.reason?.name,
-                    "text" to it.text,
-                    "confidence" to it.confidence,
-                    "digitConfidence" to it.digitConfidence,
-                    "digitConfidenceAmongDigits" to it.digitConfidenceAmongDigits,
-                    "rule" to when {
-                        it.field is EngineSkillField.Unknown -> null
-                        it.acceptedAmongDigits -> "amongDigits"
-                        else -> "floor"
-                    },
-                    "engineTimeUs" to it.engineTime?.inWholeMicroseconds,
-                    "callTimeUs" to it.duration.inWholeMicroseconds,
-                    "detail" to it.detail,
-                )
-            },
-            "answeredBy" to if (value == null) "none" else "engine",
-            "value" to value,
-            "unknownReason" to unknownReason,
-            "elapsedMs" to (System.nanoTime() - startedNanos) / 1_000_000,
-        ))
+        val json = DiagnosticJson.write(
+            linkedMapOf(
+                "schema" to 2,
+                "reader" to "skillLevelEngine",
+                "server" to prefs.gameServer.simple,
+                "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
+                "run" to diagnostics.runId,
+                "crop" to kind.name,
+                "region1440" to listOf(region.x, region.y, region.width, region.height),
+                "cropSize" to crop?.let { listOf(it.width, it.height) },
+                "engineUnavailable" to engineUnavailable,
+                "engine" to engine?.let {
+                    linkedMapOf(
+                        "level" to it.field.levelOrNull,
+                        "reason" to (it.field as? EngineSkillField.Unknown)?.reason?.name,
+                        "text" to it.text,
+                        "confidence" to it.confidence,
+                        "digitConfidence" to it.digitConfidence,
+                        "digitConfidenceAmongDigits" to it.digitConfidenceAmongDigits,
+                        "rule" to when {
+                            it.field is EngineSkillField.Unknown -> null
+                            it.acceptedAmongDigits -> "amongDigits"
+                            else -> "floor"
+                        },
+                        "engineTimeUs" to it.engineTime?.inWholeMicroseconds,
+                        "callTimeUs" to it.duration.inWholeMicroseconds,
+                        "detail" to it.detail,
+                    )
+                },
+                "answeredBy" to if (value == null) "none" else "engine",
+                "value" to value,
+                "unknownReason" to unknownReason,
+                "elapsedMs" to (System.nanoTime() - startedNanos) / 1_000_000,
+            ),
+        )
         val stem = "${recorded + 1}-${kind.name}"
         diagnostics.record(DIAGNOSTIC_READER, stem, crop?.let { mapOf("" to it) }.orEmpty(), json)
         ++recorded

@@ -42,7 +42,10 @@ class NpTurnsCropSizeTest {
         for ((server, name) in listOf(GameServer.Kr to "kr", GameServer.Jp.Original to "jp")) {
             for (width in listOf(2560, 3413)) {
                 val region = battle(server, width).servantNpChangeTurnsRegion
-                assertThat(listOf(region.width / 2, region.height / 2), "$server at $width").isEqualTo(table.getValue(name))
+                assertThat(
+                    listOf(region.width / 2, region.height / 2),
+                    "$server at $width",
+                ).isEqualTo(table.getValue(name))
             }
         }
     }

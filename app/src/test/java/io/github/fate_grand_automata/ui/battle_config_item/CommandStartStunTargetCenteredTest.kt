@@ -2,12 +2,11 @@ package io.github.fate_grand_automata.ui.battle_config_item
 
 import android.content.Context
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.platform.LocalDensity
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
@@ -51,12 +50,18 @@ abstract class CommandStartStunTargetCenteredBase {
 
         val gapDp = (actions.top - switch.bottom) / density
         assertTrue("gap between layout switch and actions was $gapDp dp", gapDp <= 32f)
-        val slackDp = (surfaceNode.root!!.semanticsOwner.rootSemanticsNode.size.height - surfaceNode.size.height) / density
+        val slackDp =
+            (surfaceNode.root!!.semanticsOwner.rootSemanticsNode.size.height - surfaceNode.size.height) / density
         assertTrue("dialog window is taller than its surface by $slackDp dp", slackDp <= 8f)
     }
 
-    @Test fun normalIsCentered() = check("stun_c_normal_${this::class.simpleName}", R.string.skill_maker_enemy_layout_normal)
+    @Test fun normalIsCentered() = check(
+        "stun_c_normal_${this::class.simpleName}",
+        R.string.skill_maker_enemy_layout_normal,
+    )
+
     @Test fun sixIsCentered() = check("stun_c_six_${this::class.simpleName}", R.string.skill_maker_enemy_layout_six)
+
     @Test fun raidIsCentered() = check("stun_c_raid_${this::class.simpleName}", R.string.skill_maker_enemy_layout_raid)
 }
 

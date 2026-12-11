@@ -66,7 +66,7 @@ class ProjectionConsentActivityTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val activityInfo = app.packageManager.getActivityInfo(
             ComponentName(app, ProjectionConsentActivity::class.java),
-            0
+            0,
         )
 
         assertThat(activityInfo.flags and ActivityInfo.FLAG_NO_HISTORY).isEqualTo(0)

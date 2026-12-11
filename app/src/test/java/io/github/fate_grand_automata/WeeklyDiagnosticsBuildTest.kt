@@ -1,8 +1,8 @@
 package io.github.fate_grand_automata
 
-import io.github.fate_grand_automata.util.WeeklyPanelDiagnostics
-import io.github.fate_grand_automata.util.StorageReaderDiagnostics
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fate_grand_automata.util.StorageReaderDiagnostics
+import io.github.fate_grand_automata.util.WeeklyPanelDiagnostics
 import io.github.lib_automata.Pattern
 import java.lang.reflect.Proxy
 import kotlin.test.Test
@@ -11,7 +11,8 @@ import kotlin.test.assertNull
 
 class WeeklyDiagnosticsBuildTest {
     private inline fun <reified T> untouched(): T = Proxy.newProxyInstance(
-        T::class.java.classLoader, arrayOf(T::class.java)
+        T::class.java.classLoader,
+        arrayOf(T::class.java),
     ) { _, method, _ -> error("Unexpected call: ${method.name}") } as T
 
     @Test fun `stable build writes no panel probe evidence or abort diagnostics`() {

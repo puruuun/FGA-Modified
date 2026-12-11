@@ -5,9 +5,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
@@ -21,25 +21,33 @@ data class ChaldeaGameData(
     /** svtId -> saveTransform partner svtId */
     val transforms: Map<Long, Long>,
 ) {
-    fun sameContentAs(other: ChaldeaGameData): Boolean =
-        costumes == other.costumes && transforms == other.transforms
+    fun sameContentAs(other: ChaldeaGameData): Boolean = costumes == other.costumes && transforms == other.transforms
 
     fun toJson(): String = buildJsonObject {
         put("version", version)
-        put("costumes", buildJsonObject {
-            for ((svtId, map) in costumes.toSortedMap()) {
-                put(svtId.toString(), buildJsonObject {
-                    for ((costumeId, battleCharaId) in map.toSortedMap()) {
-                        put(costumeId.toString(), battleCharaId)
-                    }
-                })
-            }
-        })
-        put("transforms", buildJsonObject {
-            for ((svtId, partnerId) in transforms.toSortedMap()) {
-                put(svtId.toString(), partnerId)
-            }
-        })
+        put(
+            "costumes",
+            buildJsonObject {
+                for ((svtId, map) in costumes.toSortedMap()) {
+                    put(
+                        svtId.toString(),
+                        buildJsonObject {
+                            for ((costumeId, battleCharaId) in map.toSortedMap()) {
+                                put(costumeId.toString(), battleCharaId)
+                            }
+                        },
+                    )
+                }
+            },
+        )
+        put(
+            "transforms",
+            buildJsonObject {
+                for ((svtId, partnerId) in transforms.toSortedMap()) {
+                    put(svtId.toString(), partnerId)
+                }
+            },
+        )
     }.toString()
 
     companion object {
@@ -49,7 +57,9 @@ data class ChaldeaGameData(
 
         fun fromJson(text: String): ChaldeaGameData? = try {
             val o = Json.parseToJsonElement(text) as? JsonObject ?: return null
-            val version = (o["version"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() } ?: return null
+            val version =
+                (o["version"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
+                    ?: return null
             val costumesObj = o["costumes"] as? JsonObject ?: return null
             val costumes = LinkedHashMap<Long, Map<Long, Long>>(costumesObj.size)
             for ((svtKey, valEl) in costumesObj) {
@@ -85,8 +95,7 @@ sealed interface ChaldeaGameDataResult {
 
 /** Pure JVM parser/reader for Chaldea's `files/game/` folder and binder responses. */
 object ChaldeaGameDataReader {
-    fun errorJson(code: ChaldeaSyncCode): String =
-        buildJsonObject { put("error", code.name) }.toString()
+    fun errorJson(code: ChaldeaSyncCode): String = buildJsonObject { put("error", code.name) }.toString()
 
     fun readResponseJson(files: ChaldeaFileAccess, dirExists: Boolean, knownVersion: String?): String {
         if (!dirExists) return errorJson(ChaldeaSyncCode.NotFound)

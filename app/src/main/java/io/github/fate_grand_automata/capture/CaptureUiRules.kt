@@ -16,8 +16,7 @@ object CaptureConsent {
 enum class CaptureEnableAction { Disable, Enable, RequestConsent }
 enum class CaptureButtonState { Start, Stop }
 
-fun captureButtonVisible(enabled: Boolean, api: Int, gameInstalled: Boolean) =
-    enabled && api >= 29 && gameInstalled
+fun captureButtonVisible(enabled: Boolean, api: Int, gameInstalled: Boolean) = enabled && api >= 29 && gameInstalled
 
 fun captureButtonState(running: Boolean) = if (running) CaptureButtonState.Stop else CaptureButtonState.Start
 

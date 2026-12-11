@@ -7,6 +7,6 @@ class QuestItemControlPrefsCore(maker: PrefMaker) {
     val enabled = ignore.map(
         defaultValue = true,
         convert = { !it },
-        reverse = { !it }
+        reverse = { !it },
     )
 }

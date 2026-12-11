@@ -55,9 +55,8 @@ class ProjectionConsentActivity : ComponentActivity() {
     companion object {
         private const val KEY_RESULT_DELIVERED = "result_delivered"
 
-        fun createIntent(context: Context): Intent =
-            Intent(context, ProjectionConsentActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+        fun createIntent(context: Context): Intent = Intent(context, ProjectionConsentActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
 }

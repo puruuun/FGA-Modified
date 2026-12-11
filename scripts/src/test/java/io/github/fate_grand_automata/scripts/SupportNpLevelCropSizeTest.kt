@@ -11,10 +11,9 @@ import kotlin.test.assertTrue
 
 // native/fga-sensing/src/readers/np_level/crop-size.txt
 class SupportNpLevelCropSizeTest {
-    private fun bounds(): Map<String, Int> =
-        RepoFiles.npCropSize.readLines()
-            .filter { it.isNotBlank() && !it.startsWith("#") }
-            .associate { line -> line.trim().split(' ').let { it[0] to it[1].toInt() } }
+    private fun bounds(): Map<String, Int> = RepoFiles.npCropSize.readLines()
+        .filter { it.isNotBlank() && !it.startsWith("#") }
+        .associate { line -> line.trim().split(' ').let { it[0] to it[1].toInt() } }
 
     private val templates = listOf(Size(31, 24), Size(38, 25))
 
@@ -39,7 +38,12 @@ class SupportNpLevelCropSizeTest {
             val suffix = SupportNpLayout.suffixRegion(Region(0, 0, match.width * 2, match.height * 2), digitWidth)
             val widths = listOf(suffix.width / 2 - 1, (suffix.width + 1) / 2)
             val heights = listOf(suffix.height / 2 - 1, (suffix.height + 1) / 2)
-            for (w in widths) assertTrue(w in b["min_width"]!!..b["max_width"]!!, "width $w after $match, digit $digitWidth")
+            for (w in widths) {
+                assertTrue(
+                    w in b["min_width"]!!..b["max_width"]!!,
+                    "width $w after $match, digit $digitWidth",
+                )
+            }
             for (h in heights) assertTrue(h in b["min_height"]!!..b["max_height"]!!, "height $h after $match")
         }
     }

@@ -27,16 +27,32 @@ import java.io.File
 class SupportEntryDeletionTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val root = File(context.cacheDir, "deletion-${System.nanoTime()}").apply { mkdirs() }
-    private val prefs = PrefsCore(PrefMaker(context.getSharedPreferences("del-${System.nanoTime()}", Context.MODE_PRIVATE)), context)
+    private val prefs =
+        PrefsCore(PrefMaker(context.getSharedPreferences("del-${System.nanoTime()}", Context.MODE_PRIVATE)), context)
     private val storage = StorageProvider(prefs, context)
-        .also { StorageProvider::class.java.getDeclaredField("dirRoot").apply { isAccessible = true }.set(it, DocumentFile.fromFile(root)) }
+        .also {
+            StorageProvider::class.java.getDeclaredField("dirRoot").apply {
+                isAccessible = true
+            }.set(it, DocumentFile.fromFile(root))
+        }
 
-    private fun file(path: String) = File(root, path).apply { parentFile!!.mkdirs(); writeBytes(byteArrayOf(1)) }
+    private fun file(path: String) = File(root, path).apply {
+        parentFile!!.mkdirs()
+        writeBytes(byteArrayOf(1))
+    }
 
     private fun layout() {
-        file("support/servant/Alpha/a.png"); file("support/servant/Alpha/b.png"); file("support/servant/Beta/a.png")
-        file("support/ce/Grail.png"); file("support/ce/Other.png"); file("support/ce/Folder CE/x.png")
-        file("support/friend/Alpha/a.png"); file("support/np/Alpha/a.png"); file("support/servant/Alpha.keep"); file("drops/Alpha"); file("Alpha/a.png")
+        file("support/servant/Alpha/a.png")
+        file("support/servant/Alpha/b.png")
+        file("support/servant/Beta/a.png")
+        file("support/ce/Grail.png")
+        file("support/ce/Other.png")
+        file("support/ce/Folder CE/x.png")
+        file("support/friend/Alpha/a.png")
+        file("support/np/Alpha/a.png")
+        file("support/servant/Alpha.keep")
+        file("drops/Alpha")
+        file("Alpha/a.png")
         file("support/ce/Alpha/a.png")
     }
 
@@ -47,7 +63,14 @@ class SupportEntryDeletionTest {
         assertFalse(File(root, "support/servant/Alpha").exists())
         assertTrue(File(root, "support/servant/Beta/a.png").exists())
         assertTrue(File(root, "support/servant/Alpha.keep").exists())
-        for (outside in listOf("support/friend/Alpha/a.png", "support/np/Alpha/a.png", "drops/Alpha", "Alpha/a.png", "support/ce/Alpha/a.png", "support/ce/Grail.png")) {
+        for (outside in listOf(
+            "support/friend/Alpha/a.png",
+            "support/np/Alpha/a.png",
+            "drops/Alpha",
+            "Alpha/a.png",
+            "support/ce/Alpha/a.png",
+            "support/ce/Grail.png",
+        )) {
             assertTrue("$outside was deleted", File(root, outside).exists())
         }
     }
@@ -55,7 +78,10 @@ class SupportEntryDeletionTest {
     @Test
     fun `a CE entry removes its image file or its folder`() {
         layout()
-        assertEquals(setOf("Grail.png", "Folder CE"), storage.deleteSupportEntries(SupportImageKind.CE, setOf("Grail.png", "Folder CE")))
+        assertEquals(
+            setOf("Grail.png", "Folder CE"),
+            storage.deleteSupportEntries(SupportImageKind.CE, setOf("Grail.png", "Folder CE")),
+        )
         assertFalse(File(root, "support/ce/Grail.png").exists())
         assertFalse(File(root, "support/ce/Folder CE").exists())
         assertTrue(File(root, "support/ce/Other.png").exists())
@@ -65,7 +91,10 @@ class SupportEntryDeletionTest {
     @Test
     fun `a name that is not a plain entry name never reaches outside the kind folder`() {
         layout()
-        val result = storage.deleteSupportEntries(SupportImageKind.Servant, setOf("../ce/Grail.png", "../../drops/Alpha", "..", ".", "", "Alpha/a.png", "a\b"))
+        val result = storage.deleteSupportEntries(
+            SupportImageKind.Servant,
+            setOf("../ce/Grail.png", "../../drops/Alpha", "..", ".", "", "Alpha/a.png", "a\b"),
+        )
         assertEquals(emptySet<String>(), result)
         assertTrue(File(root, "support/ce/Grail.png").exists())
         assertTrue(File(root, "drops/Alpha").exists())
@@ -100,9 +129,18 @@ class SupportEntryDeletionTest {
 
     @Test
     fun `the picker delete never removes a built-in entry even when asked to`() {
-        file("support/servant/Arcueid/a.png"); file("support/servant/Mine/a.png")
+        file("support/servant/Arcueid/a.png")
+        file("support/servant/Mine/a.png")
         var refreshed = 0
-        val delete = supportImageDelete(storage, SupportImageKind.Servant, context.assets, storage.supportThumbnails(SupportImageKind.Servant)) { refreshed++ }
+        val delete =
+            supportImageDelete(
+                storage,
+                SupportImageKind.Servant,
+                context.assets,
+                storage.supportThumbnails(SupportImageKind.Servant),
+            ) {
+                refreshed++
+            }
         assertTrue(delete.isProtected("Arcueid"))
         assertFalse(delete.isProtected("Mine"))
         assertEquals(setOf("Mine"), runBlocking { delete.delete(setOf("Arcueid", "Mine")) })
@@ -123,7 +161,10 @@ class SupportEntryDeletionTest {
         }
         prefs.forBattleConfig("c2").support.preferredServants.set(setOf("Beta"))
 
-        val removed = storage.deleteSupportEntries(SupportImageKind.Servant, setOf("Alpha", "Beta")) { it.name != "Beta" && it.delete() }
+        val removed = storage.deleteSupportEntries(SupportImageKind.Servant, setOf("Alpha", "Beta")) {
+            it.name != "Beta" &&
+                it.delete()
+        }
         assertEquals(setOf("Alpha"), removed)
         assertEquals(setOf("Beta", "Keep"), prefs.forBattleConfig("c1").support.preferredServants.get())
         assertEquals(setOf("Beta"), prefs.forBattleConfig("c2").support.preferredServants.get())

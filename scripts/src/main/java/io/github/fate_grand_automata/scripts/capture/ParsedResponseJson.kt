@@ -21,20 +21,24 @@ object ParsedResponseJson {
     fun encode(parsed: ParsedResponse?): String {
         parsed ?: return "null"
         val sections = parsed.sections?.let { s ->
-            JsonObject(linkedMapOf(
-                "replaced" to JsonObject(s.replaced.mapValuesTo(LinkedHashMap()) { JsonPrimitive(it.value) }),
-                "updated" to JsonObject(LinkedHashMap<String, JsonElement>(s.updated)),
-                "deleted" to JsonObject(LinkedHashMap<String, JsonElement>(s.deleted)),
-                "serverTime" to (s.serverTime ?: JsonNull),
-            ))
+            JsonObject(
+                linkedMapOf(
+                    "replaced" to JsonObject(s.replaced.mapValuesTo(LinkedHashMap()) { JsonPrimitive(it.value) }),
+                    "updated" to JsonObject(LinkedHashMap<String, JsonElement>(s.updated)),
+                    "deleted" to JsonObject(LinkedHashMap<String, JsonElement>(s.deleted)),
+                    "serverTime" to (s.serverTime ?: JsonNull),
+                ),
+            )
         } ?: JsonNull
-        return JsonObject(linkedMapOf(
-            "schema" to JsonPrimitive(SCHEMA),
-            "view" to parsed.view,
-            "responseText" to JsonPrimitive(parsed.responseText),
-            "sections" to sections,
-            "replacesAccount" to JsonPrimitive(parsed.replacesAccount),
-        )).toString()
+        return JsonObject(
+            linkedMapOf(
+                "schema" to JsonPrimitive(SCHEMA),
+                "view" to parsed.view,
+                "responseText" to JsonPrimitive(parsed.responseText),
+                "sections" to sections,
+                "replacesAccount" to JsonPrimitive(parsed.replacesAccount),
+            ),
+        ).toString()
     }
 
     fun decode(text: String): ParsedResponse? = fromRoot(json.parseToJsonElement(text))
@@ -46,15 +50,20 @@ object ParsedResponseJson {
     private fun fromRoot(root: JsonElement): ParsedResponse? {
         if (root == JsonNull) return null
         root as JsonObject
-        require(root.keys.toList() == listOf("schema", "view", "responseText", "sections", "replacesAccount")) { "keys" }
+        require(root.keys.toList() == listOf("schema", "view", "responseText", "sections", "replacesAccount")) {
+            "keys"
+        }
         require((root.getValue("schema") as JsonPrimitive).intOrNull == SCHEMA) { "schema" }
         val view = root.getValue("view") as JsonObject
         val responseText = string(root.getValue("responseText"))
         val sections = when (val value = root.getValue("sections")) {
             JsonNull -> null
+
             else -> {
                 value as JsonObject
-                require(value.keys.toList() == listOf("replaced", "updated", "deleted", "serverTime")) { "section keys" }
+                require(value.keys.toList() == listOf("replaced", "updated", "deleted", "serverTime")) {
+                    "section keys"
+                }
                 AccountState.Sections(
                     replaced = (value.getValue("replaced") as JsonObject).mapValuesTo(LinkedHashMap()) {
                         requireNotNull(string(it.value)) { "replaced ${it.key}" }
@@ -65,7 +74,12 @@ object ParsedResponseJson {
                 )
             }
         }
-        val replaces = requireNotNull((root.getValue("replacesAccount") as JsonPrimitive).takeUnless { it.isString }?.booleanOrNull)
+        val replaces =
+            requireNotNull(
+                (root.getValue("replacesAccount") as JsonPrimitive).takeUnless {
+                    it.isString
+                }?.booleanOrNull,
+            )
         return ParsedResponse(view, responseText, sections, replaces)
     }
 

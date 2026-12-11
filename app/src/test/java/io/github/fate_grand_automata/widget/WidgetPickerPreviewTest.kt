@@ -21,19 +21,21 @@ import kotlin.test.assertTrue
 class WidgetPickerPreviewTest {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
 
-    private fun texts(v: View): List<String> =
-        (if (v is TextView) listOf(v.text.toString()) else emptyList()) +
-            ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { texts(g.getChildAt(it)) } } ?: emptyList())
+    private fun texts(v: View): List<String> = (if (v is TextView) listOf(v.text.toString()) else emptyList()) +
+        ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { texts(g.getChildAt(it)) } } ?: emptyList())
 
-    private fun bars(v: View): Int =
-        (if (v is ProgressBar) 1 else 0) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).sumOf { bars(g.getChildAt(it)) } } ?: 0)
+    private fun bars(v: View): Int = (if (v is ProgressBar) 1 else 0) +
+        ((v as? ViewGroup)?.let { g -> (0 until g.childCount).sumOf { bars(g.getChildAt(it)) } } ?: 0)
 
     private fun inflate(layout: Int) = LayoutInflater.from(context).inflate(layout, null)
 
     private fun provider(xml: Int): Map<String, Int> {
         val parser = context.resources.getXml(xml)
         while (parser.eventType != android.content.res.XmlResourceParser.START_TAG) parser.next()
-        return (0 until parser.attributeCount).associate { parser.getAttributeName(it) to parser.getAttributeResourceValue(it, 0) }
+        return (0 until parser.attributeCount).associate {
+            parser.getAttributeName(it) to
+                parser.getAttributeResourceValue(it, 0)
+        }
     }
 
     @Test fun serviceEntryPreviewIsOnlyTheStartStopTile() {

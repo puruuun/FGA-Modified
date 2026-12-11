@@ -11,7 +11,7 @@ class AutoSkill @Inject constructor(
     api: IFgoAutomataApi,
     private val execution: BattleExecution,
     private val caster: Caster,
-    private val shuffleUntil: ShuffleUntil
+    private val shuffleUntil: ShuffleUntil,
 ) : IFgoAutomataApi by api {
     private fun act(action: AutoSkillAction) = when (action) {
         is AutoSkillAction.Atk -> {}

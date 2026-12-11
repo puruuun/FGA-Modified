@@ -32,16 +32,13 @@ class FgoCaptureGeometryTest {
         assertDefault(Size(1920, 1080), Size(1280, 720), 2.0 / 3)
 
     @Test
-    fun `default wide phone keeps original capture scale`() =
-        assertDefault(Size(2400, 1080), Size(1600, 720), 2.0 / 3)
+    fun `default wide phone keeps original capture scale`() = assertDefault(Size(2400, 1080), Size(1600, 720), 2.0 / 3)
 
     @Test
-    fun `default BlueStacks keeps original capture scale`() =
-        assertDefault(Size(2560, 1440), Size(1280, 720), 0.5)
+    fun `default BlueStacks keeps original capture scale`() = assertDefault(Size(2560, 1440), Size(1280, 720), 0.5)
 
     @Test
-    fun `native 720p retains unscaled geometry`() =
-        assertDefault(Size(1280, 720), Size(1280, 720), 1.0)
+    fun `native 720p retains unscaled geometry`() = assertDefault(Size(1280, 720), Size(1280, 720), 1.0)
 
     @Test
     fun `starting service from portrait settings preserves default phone scale`() {

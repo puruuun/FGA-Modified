@@ -11,9 +11,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.ColorFilter
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
@@ -26,27 +26,27 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.action.actionSendBroadcast
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.width
-import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxHeight
+import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import androidx.glance.color.ColorProvider
 import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.capture.CaptureTracker
+import io.github.fate_grand_automata.runner.ScriptRunnerService
 
 enum class ServiceWidgetAction { Start, Stop }
 
@@ -57,9 +57,21 @@ data class ServiceWidgetModel(
     val action: ServiceWidgetAction,
 )
 
-fun serviceWidgetModel(started: Boolean) =
-    if (started) ServiceWidgetModel(R.string.widget_service_on, R.string.widget_service_stop, R.drawable.ic_stop, ServiceWidgetAction.Stop)
-    else ServiceWidgetModel(R.string.widget_service_off, R.string.widget_service_start, R.drawable.ic_play, ServiceWidgetAction.Start)
+fun serviceWidgetModel(started: Boolean) = if (started) {
+    ServiceWidgetModel(
+        R.string.widget_service_on,
+        R.string.widget_service_stop,
+        R.drawable.ic_stop,
+        ServiceWidgetAction.Stop,
+    )
+} else {
+    ServiceWidgetModel(
+        R.string.widget_service_off,
+        R.string.widget_service_start,
+        R.drawable.ic_play,
+        ServiceWidgetAction.Start,
+    )
+}
 
 class ServiceWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
@@ -82,7 +94,9 @@ internal fun ServiceWidgetSessionContent() {
     val settings = remember(revision) { loadWidgetSettings(context) }
     val collecting by CaptureTracker.running.collectAsState()
     ServiceWidgetContent(
-        ScriptRunnerService.serviceStarted.value, settings, collecting,
+        ScriptRunnerService.serviceStarted.value,
+        settings,
+        collecting,
         widgetLogButtonAvailable(context, settings),
     )
 }
@@ -96,30 +110,77 @@ fun ServiceToggleTile(
     capture: Boolean = false,
 ) {
     val context = LocalContext.current
-    val model = if (capture) serviceWidgetModel(started).copy(
-        iconRes = R.drawable.ic_key,
-        descriptionRes = if (started) R.string.capture_main_stop else R.string.capture_main_start,
-    ) else serviceWidgetModel(started)
+    val model = if (capture) {
+        serviceWidgetModel(started).copy(
+            iconRes = R.drawable.ic_key,
+            descriptionRes = if (started) R.string.capture_main_stop else R.string.capture_main_start,
+        )
+    } else {
+        serviceWidgetModel(started)
+    }
     val systemNight = isSystemNight(context)
     val palette = widgetPalette(settings.theme, systemNight)
     val action: Action = if (capture) {
-        actionSendBroadcast(Intent(context, ToggleCaptureReceiver::class.java).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
-    } else when (model.action) {
-        ServiceWidgetAction.Start -> actionStartActivity(WidgetIntents.startService(context))
-        ServiceWidgetAction.Stop -> actionRunCallback<StopServiceCallback>()
+        actionSendBroadcast(
+            Intent(context, ToggleCaptureReceiver::class.java).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+        )
+    } else {
+        when (model.action) {
+            ServiceWidgetAction.Start -> actionStartActivity(WidgetIntents.startService(context))
+            ServiceWidgetAction.Stop -> actionRunCallback<StopServiceCallback>()
+        }
     }
     fun themed(select: (WidgetPalette) -> Int): ColorProvider {
         val night = palette.night
-        return if (night == null) ColorProvider(select(palette))
-        else ColorProvider(
-            day = Color(ContextCompat.getColor(context, select(palette))),
-            night = Color(ContextCompat.getColor(context, select(night))),
-        )
+        return if (night == null) {
+            ColorProvider(select(palette))
+        } else {
+            ColorProvider(
+                day = Color(ContextCompat.getColor(context, select(palette))),
+                night = Color(ContextCompat.getColor(context, select(night))),
+            )
+        }
     }
-    val accent = themed { if (capture && started) R.color.widget_log_on_foreground else if (started) it.on else it.accent }
-    val background = if (capture && started) R.drawable.widget_log_tile_on else if (asCard) widgetTileCardRes(settings, systemNight) else palette.tileBackground
-    val circle = if (capture && started) R.drawable.widget_log_circle_on else if (started) palette.toggleCircleOn else palette.toggleCircle
-    val labelColor = themed { if (capture && started) R.color.widget_log_on_foreground else if (started) it.on else it.secondary }
+    val accent = themed {
+        if (capture &&
+            started
+        ) {
+            R.color.widget_log_on_foreground
+        } else if (started) {
+            it.on
+        } else {
+            it.accent
+        }
+    }
+    val background = if (capture &&
+        started
+    ) {
+        R.drawable.widget_log_tile_on
+    } else if (asCard) {
+        widgetTileCardRes(settings, systemNight)
+    } else {
+        palette.tileBackground
+    }
+    val circle = if (capture &&
+        started
+    ) {
+        R.drawable.widget_log_circle_on
+    } else if (started) {
+        palette.toggleCircleOn
+    } else {
+        palette.toggleCircle
+    }
+    val labelColor = themed {
+        if (capture &&
+            started
+        ) {
+            R.color.widget_log_on_foreground
+        } else if (started) {
+            it.on
+        } else {
+            it.secondary
+        }
+    }
     Column(
         modifier = modifier
             .background(ImageProvider(background))
@@ -157,14 +218,23 @@ fun ServiceWidgetContent(
     collecting: Boolean = false,
     logAvailable: Boolean = false,
 ) {
-    val showLog = widgetLogTileVisible(logAvailable, LocalSize.current.width.value.toInt(), SERVICE_LOG_TILE_MIN_WIDTH_DP)
+    val showLog =
+        widgetLogTileVisible(logAvailable, LocalSize.current.width.value.toInt(), SERVICE_LOG_TILE_MIN_WIDTH_DP)
     if (showLog) {
         Row(GlanceModifier.fillMaxSize()) {
-            ServiceToggleTile(collecting, GlanceModifier.defaultWeight().fillMaxHeight(), settings, asCard = true, capture = true)
+            ServiceToggleTile(
+                collecting,
+                GlanceModifier.defaultWeight().fillMaxHeight(),
+                settings,
+                asCard = true,
+                capture = true,
+            )
             Spacer(GlanceModifier.width(4.dp))
             ServiceToggleTile(started, GlanceModifier.defaultWeight().fillMaxHeight(), settings, asCard = true)
         }
-    } else ServiceToggleTile(started, GlanceModifier.fillMaxSize(), settings, asCard = true)
+    } else {
+        ServiceToggleTile(started, GlanceModifier.fillMaxSize(), settings, asCard = true)
+    }
 }
 
 internal fun stopServiceIfStarted(context: Context) {

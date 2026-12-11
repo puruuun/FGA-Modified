@@ -4,9 +4,9 @@ import com.fredporciuncula.flow.preferences.Serializer
 import io.github.fate_grand_automata.scripts.enums.BraveChainEnum
 import io.github.fate_grand_automata.scripts.enums.CardPrioritySplit
 import io.github.fate_grand_automata.scripts.enums.CardPriorityStyle
-import io.github.fate_grand_automata.scripts.models.ServantCardPriorityPerWave
 import io.github.fate_grand_automata.scripts.models.CardPriorityPerWave
 import io.github.fate_grand_automata.scripts.models.PerEntrySettings
+import io.github.fate_grand_automata.scripts.models.ServantCardPriorityPerWave
 import io.github.fate_grand_automata.scripts.models.ServantPriorityPerWave
 import io.github.fate_grand_automata.scripts.models.battle.ChainPriorityPerWave
 
@@ -16,13 +16,11 @@ class ExecutionProfileCore(maker: PrefMaker, prefix: String = "") {
     val cardPriority = maker.serialized(
         prefix + "card_priority",
         serializer = object : Serializer<CardPriorityPerWave> {
-            override fun deserialize(serialized: String) =
-                CardPriorityPerWave.of(serialized)
+            override fun deserialize(serialized: String) = CardPriorityPerWave.of(serialized)
 
-            override fun serialize(value: CardPriorityPerWave) =
-                value.toString()
+            override fun serialize(value: CardPriorityPerWave) = value.toString()
         },
-        default = CardPriorityPerWave.default
+        default = CardPriorityPerWave.default,
     )
 
     val cardPrioritySplit = maker.enum(prefix + "card_priority_split", CardPrioritySplit.Wave)
@@ -37,23 +35,21 @@ class ExecutionProfileCore(maker: PrefMaker, prefix: String = "") {
 
             override fun serialize(value: List<CardPriorityStyle>) = PerEntrySettings.serializeStyles(value)
         },
-        default = emptyList()
+        default = emptyList(),
     )
 
     val servantCardPriority = maker.serialized(
         prefix + "card_priority_servant_list",
         serializer = object : Serializer<ServantCardPriorityPerWave> {
-            override fun deserialize(serialized: String): ServantCardPriorityPerWave =
-                try {
-                    ServantCardPriorityPerWave.of(serialized)
-                } catch (e: Exception) {
-                    ServantCardPriorityPerWave.default
-                }
+            override fun deserialize(serialized: String): ServantCardPriorityPerWave = try {
+                ServantCardPriorityPerWave.of(serialized)
+            } catch (e: Exception) {
+                ServantCardPriorityPerWave.default
+            }
 
-            override fun serialize(value: ServantCardPriorityPerWave) =
-                value.toString()
+            override fun serialize(value: ServantCardPriorityPerWave) = value.toString()
         },
-        default = ServantCardPriorityPerWave.default
+        default = ServantCardPriorityPerWave.default,
     )
 
     val rearrangeCards = maker.serialized(
@@ -63,16 +59,14 @@ class ExecutionProfileCore(maker: PrefMaker, prefix: String = "") {
             private val Yes = "T"
             private val No = "F"
 
-            override fun deserialize(serialized: String) =
-                serialized
-                    .split(separator)
-                    .map { m -> m == Yes }
+            override fun deserialize(serialized: String) = serialized
+                .split(separator)
+                .map { m -> m == Yes }
 
-            override fun serialize(value: List<Boolean>) =
-                value
-                    .joinToString(separator) { m -> if (m) Yes else No }
+            override fun serialize(value: List<Boolean>) = value
+                .joinToString(separator) { m -> if (m) Yes else No }
         },
-        default = emptyList()
+        default = emptyList(),
     )
 
     val braveChains = maker.serialized(
@@ -80,22 +74,20 @@ class ExecutionProfileCore(maker: PrefMaker, prefix: String = "") {
         serializer = object : Serializer<List<BraveChainEnum>> {
             private val separator = ","
 
-            override fun deserialize(serialized: String) =
-                serialized
-                    .split(separator)
-                    .map { m ->
-                        try {
-                            enumValueOf(m)
-                        } catch (e: Exception) {
-                            BraveChainEnum.None
-                        }
+            override fun deserialize(serialized: String) = serialized
+                .split(separator)
+                .map { m ->
+                    try {
+                        enumValueOf(m)
+                    } catch (e: Exception) {
+                        BraveChainEnum.None
                     }
+                }
 
-            override fun serialize(value: List<BraveChainEnum>) =
-                value
-                    .joinToString(separator) { m -> m.toString() }
+            override fun serialize(value: List<BraveChainEnum>) = value
+                .joinToString(separator) { m -> m.toString() }
         },
-        default = emptyList()
+        default = emptyList(),
     )
 
     val useServantPriority = maker.bool(prefix + "use_servant_priority")
@@ -108,7 +100,7 @@ class ExecutionProfileCore(maker: PrefMaker, prefix: String = "") {
 
             override fun serialize(value: List<Boolean>) = PerEntrySettings.serializeFlags(value)
         },
-        default = emptyList()
+        default = emptyList(),
     )
 
     /** Chain Priority switch per entry, e.g. `true,false`, like [useServantPriorities]. Empty: off for every entry. */
@@ -119,7 +111,7 @@ class ExecutionProfileCore(maker: PrefMaker, prefix: String = "") {
 
             override fun serialize(value: List<Boolean>) = PerEntrySettings.serializeFlags(value)
         },
-        default = emptyList()
+        default = emptyList(),
     )
 
     /** Upstream's key and format (#2087): one line per entry, e.g. `Mighty,!Buster,Arts,Quick,!Avoid`. */
@@ -130,23 +122,20 @@ class ExecutionProfileCore(maker: PrefMaker, prefix: String = "") {
 
             override fun serialize(value: ChainPriorityPerWave) = value.toString()
         },
-        default = ChainPriorityPerWave.default
+        default = ChainPriorityPerWave.default,
     )
 
     val servantPriority = maker.serialized(
         prefix + "servant_priority",
         serializer = object : Serializer<ServantPriorityPerWave> {
-            override fun deserialize(serialized: String): ServantPriorityPerWave =
-                try {
-                    ServantPriorityPerWave.of(serialized)
-                } catch (e: Exception) {
-                    ServantPriorityPerWave.default
-                }
+            override fun deserialize(serialized: String): ServantPriorityPerWave = try {
+                ServantPriorityPerWave.of(serialized)
+            } catch (e: Exception) {
+                ServantPriorityPerWave.default
+            }
 
-            override fun serialize(value: ServantPriorityPerWave) =
-                value.toString()
+            override fun serialize(value: ServantPriorityPerWave) = value.toString()
         },
-        default = ServantPriorityPerWave.default
+        default = ServantPriorityPerWave.default,
     )
-
 }

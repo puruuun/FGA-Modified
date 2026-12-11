@@ -49,9 +49,14 @@ class CommandStartStunTargetPortraitTest {
     }
 
     @Test fun normalRightmostTargetIsReachable() = pick("stun_p_normal", R.string.skill_maker_enemy_layout_normal, "3")
+
     @Test fun sixTopRightIsReachable() = pick("stun_p_six_top", R.string.skill_maker_enemy_layout_six, "6")
+
     @Test fun sixBottomRightIsReachable() = pick("stun_p_six_bottom", R.string.skill_maker_enemy_layout_six, "9")
+
     @Test fun raidBossIsReachable() = pick("stun_p_raid_boss", R.string.skill_maker_enemy_layout_raid, "R")
+
     @Test fun raidMiddleRowRightIsReachable() = pick("stun_p_raid_c", R.string.skill_maker_enemy_layout_raid, "C")
+
     @Test fun raidLowerRowRightIsReachable() = pick("stun_p_raid_f", R.string.skill_maker_enemy_layout_raid, "F")
 }

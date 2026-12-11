@@ -1,11 +1,11 @@
 package io.github.fate_grand_automata.battlelog
 
+import io.github.fate_grand_automata.scripts.capture.RunGains
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
 import io.github.fate_grand_automata.scripts.models.BondSlotSummary
 import io.github.fate_grand_automata.scripts.models.BondSummary
 import kotlinx.serialization.Serializable
-import io.github.fate_grand_automata.scripts.capture.RunGains
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -47,7 +47,7 @@ data class BattleLogEntry(
         wipeWithdrawCount = wipeWithdrawCount, turnLimitRetreatCount = turnLimitRetreatCount,
         totalTime = totalTime.milliseconds, averageTimePerRun = averageTimePerRun.milliseconds,
         minTurnsPerRun = minTurnsPerRun, averageTurnsPerRun = averageTurnsPerRun,
-        maxTurnsPerRun = maxTurnsPerRun, bond = bond?.summary()
+        maxTurnsPerRun = maxTurnsPerRun, bond = bond?.summary(),
     )
 
     companion object {
@@ -58,7 +58,7 @@ data class BattleLogEntry(
             refillEnabled: Boolean,
             endedAt: Long = System.currentTimeMillis(),
             id: String = UUID.randomUUID().toString(),
-            gains: RunGains? = null
+            gains: RunGains? = null,
         ): BattleLogEntry = with(exception.state) {
             BattleLogEntry(
                 id = id, endedAt = endedAt, configName = configName,
@@ -73,26 +73,27 @@ data class BattleLogEntry(
                 maxTurnsPerRun = maxTurnsPerRun,
                 materials = materials.takeIf { it.isNotEmpty() }?.mapKeys { it.key.name },
                 bond = bond?.let { summary ->
-                    BattleLogBond(summary.slots.map {
-                        BattleLogBondSlot(it.position, it.total, it.readRuns, it.missedRuns, it.maxObserved)
-                    }, summary.unmappedLevelUpRuns, summary.levelUpMissedRuns)
+                    BattleLogBond(
+                        summary.slots.map {
+                            BattleLogBondSlot(it.position, it.total, it.readRuns, it.missedRuns, it.maxObserved)
+                        },
+                        summary.unmappedLevelUpRuns,
+                        summary.levelUpMissedRuns,
+                    )
                 },
                 refillEnabled = refillEnabled,
-                gains = gains?.withRunCount(timesRan)
+                gains = gains?.withRunCount(timesRan),
             )
         }
     }
 }
 
 @Serializable
-data class BattleLogBond(
-    val slots: List<BattleLogBondSlot>,
-    val unmappedLevelUpRuns: Int,
-    val levelUpMissedRuns: Int
-) {
+data class BattleLogBond(val slots: List<BattleLogBondSlot>, val unmappedLevelUpRuns: Int, val levelUpMissedRuns: Int) {
     fun summary() = BondSummary(
         slots.map { BondSlotSummary(it.position, it.total, it.readRuns, it.missedRuns, it.maxObserved) },
-        unmappedLevelUpRuns, levelUpMissedRuns
+        unmappedLevelUpRuns,
+        levelUpMissedRuns,
     )
 }
 
@@ -102,7 +103,7 @@ data class BattleLogBondSlot(
     val total: Long,
     val readRuns: Int,
     val missedRuns: Int,
-    val maxObserved: Boolean
+    val maxObserved: Boolean,
 )
 
 enum class BattleLogSource { BattleExit, WeeklyRouteFinished, PausedStatus }

@@ -3,7 +3,6 @@ package io.github.fate_grand_automata.ui.card_priority
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefMaker
@@ -39,13 +39,14 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "ko-w360dp-h800dp-hdpi")
 class CardPriorityRowTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
     private fun viewModel(name: String) = CardPriorityViewModel(
         PrefsCore(PrefMaker(context.getSharedPreferences(name, Context.MODE_PRIVATE)), context),
         name,
-        profileIndex = 0
+        profileIndex = 0,
     )
 
     private fun bounds(tag: String): Rect {

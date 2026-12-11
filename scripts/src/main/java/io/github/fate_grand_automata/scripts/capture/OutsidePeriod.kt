@@ -25,15 +25,17 @@ data class OutsidePeriod(
      */
     fun mergeDuplicateSources(): OutsidePeriod {
         if (sources.map { it.source }.toSet().size == sources.size) return this
-        return copy(sources = sources.groupBy { it.source }.map { (source, same) ->
-            same.singleOrNull() ?: SourceDelta(
-                source,
-                same.fold(AccountDelta()) { sum, it -> sum + it.delta },
-                same.fold(emptyMap()) { sum, it ->
-                    (sum.keys + it.fruitUsed.keys).associateWith { k -> (sum[k] ?: 0L) + (it.fruitUsed[k] ?: 0L) }
-                },
-            )
-        })
+        return copy(
+            sources = sources.groupBy { it.source }.map { (source, same) ->
+                same.singleOrNull() ?: SourceDelta(
+                    source,
+                    same.fold(AccountDelta()) { sum, it -> sum + it.delta },
+                    same.fold(emptyMap()) { sum, it ->
+                        (sum.keys + it.fruitUsed.keys).associateWith { k -> (sum[k] ?: 0L) + (it.fruitUsed[k] ?: 0L) }
+                    },
+                )
+            },
+        )
     }
 
     fun withLogin(login: LoginBreakdown?) = if (login == null) this else copy(logins = logins + login)

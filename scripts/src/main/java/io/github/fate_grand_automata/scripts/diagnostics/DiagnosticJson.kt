@@ -10,9 +10,13 @@ object DiagnosticJson {
     private fun append(out: StringBuilder, value: Any?) {
         when (value) {
             null -> out.append("null")
+
             is String -> appendString(out, value)
+
             is Boolean -> out.append(value)
+
             is Number -> out.append(value)
+
             is Map<*, *> -> {
                 out.append('{')
                 value.entries.forEachIndexed { index, entry ->
@@ -23,6 +27,7 @@ object DiagnosticJson {
                 }
                 out.append('}')
             }
+
             is Iterable<*> -> {
                 out.append('[')
                 value.forEachIndexed { index, item ->
@@ -31,6 +36,7 @@ object DiagnosticJson {
                 }
                 out.append(']')
             }
+
             else -> appendString(out, value.toString())
         }
     }

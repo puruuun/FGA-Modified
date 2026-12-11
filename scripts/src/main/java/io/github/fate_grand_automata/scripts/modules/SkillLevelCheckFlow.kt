@@ -4,24 +4,35 @@ import io.github.lib_automata.ScriptAbortException
 
 /** Diagnostic tokens are shared verbatim by the end dialog and the SkillLevel log. */
 enum class SkillLevelCheckVerdict(val token: String) {
-    Match("match"), Mismatch("mismatch"), PanelOnly("panel-only"), DialogOnly("dialog-only"),
-    BothUnread("both-unread"), NoDialog("no-dialog"), Locked("locked")
+    Match("match"),
+    Mismatch("mismatch"),
+    PanelOnly("panel-only"),
+    DialogOnly("dialog-only"),
+    BothUnread("both-unread"),
+    NoDialog("no-dialog"),
+    Locked("locked"),
 }
 
 /** [unread] is set when the dialog was read and no read determined the level ([unreadLevels]). */
 data class SkillLevelCheckReport(
-    val panel: String, val dialog: String, val verdict: SkillLevelCheckVerdict,
-    val reason: String, val evidence: PanelLevelEvidence? = null, val unread: String? = null
+    val panel: String,
+    val dialog: String,
+    val verdict: SkillLevelCheckVerdict,
+    val reason: String,
+    val evidence: PanelLevelEvidence? = null,
+    val unread: String? = null,
 ) {
-    fun line(slot: Int): String = "slot=${slot + 1} panel=$panel dialog=$dialog verdict=${verdict.token} reason=$reason" +
-        (evidence?.let { " score=${it.score} margin=${it.margin}" } ?: "") +
-        (unread?.let { " unread=[$it]" } ?: "")
+    fun line(slot: Int): String =
+        "slot=${slot + 1} panel=$panel dialog=$dialog verdict=${verdict.token} reason=$reason" +
+            (evidence?.let { " score=${it.score} margin=${it.margin}" } ?: "") +
+            (unread?.let { " unread=[$it]" } ?: "")
 }
 
 /** A second safety boundary: even an accidental call from the check flow cannot reach the device confirm tap. */
 class SkillLevelCheckPanel(panel: SkillLevelPanel) : SkillLevelPanel by panel {
     override fun confirm(): Nothing = error("confirm is forbidden in level reading check mode")
-    override fun skipToScreen(onRetry: (Int) -> Unit): Nothing = error("enhancement results are unreachable in level reading check mode")
+    override fun skipToScreen(onRetry: (Int) -> Unit): Nothing =
+        error("enhancement results are unreachable in level reading check mode")
 }
 
 /** One read per slot, independent of enhancement targets. Every opened dialog is cancelled in finally. */
@@ -48,7 +59,16 @@ class SkillLevelCheckFlow(panel: SkillLevelPanel, private val log: (String) -> U
                 checkSlot(slot)
             } catch (e: Exception) {
                 if (stop != SlotStop.Stuck) stop = if (e is ScriptAbortException) SlotStop.Aborted else SlotStop.Error
-                report = report.copy(reason = if (stop == SlotStop.Stuck) "cancel-failed" else "${stop.name.lowercase()}:${activeStep.token}")
+                report =
+                    report.copy(
+                        reason = if (stop ==
+                            SlotStop.Stuck
+                        ) {
+                            "cancel-failed"
+                        } else {
+                            "${stop.name.lowercase()}:${activeStep.token}"
+                        },
+                    )
                 finish(slot)
                 throw e
             }
@@ -73,7 +93,11 @@ class SkillLevelCheckFlow(panel: SkillLevelPanel, private val log: (String) -> U
         panel.select(slot)
         panelLevel = panel.readPanelLevel(slot)?.takeIf { it in 1..10 }
         val evidence = panel.panelLevelEvidence
-        report = report.copy(panel = panelLevel?.toString() ?: "abstain:${evidence?.reason ?: "unread"}", evidence = evidence)
+        report =
+            report.copy(
+                panel = panelLevel?.toString() ?: "abstain:${evidence?.reason ?: "unread"}",
+                evidence = evidence,
+            )
         activeStep = SkillLevelStep.Enhance
         if (panel.unlockButtonVisible() || evidence?.locked == true) return locked()
         // The panel itself is under test: even a reading of 10 must not suppress a dialog comparison.
@@ -88,7 +112,17 @@ class SkillLevelCheckFlow(panel: SkillLevelPanel, private val log: (String) -> U
             stop = if (reason == "max") SlotStop.Max else SlotStop.CannotEnhance
             return
         }
-        report = report.copy(dialog = "unread", verdict = if (panelLevel != null) SkillLevelCheckVerdict.PanelOnly else SkillLevelCheckVerdict.BothUnread)
+        report =
+            report.copy(
+                dialog = "unread",
+                verdict = if (panelLevel !=
+                    null
+                ) {
+                    SkillLevelCheckVerdict.PanelOnly
+                } else {
+                    SkillLevelCheckVerdict.BothUnread
+                },
+            )
         try {
             if (!panel.dialogIsEnhance()) {
                 report = report.copy(reason = "unexpected-dialog")
@@ -99,13 +133,32 @@ class SkillLevelCheckFlow(panel: SkillLevelPanel, private val log: (String) -> U
             val reading = panel.readLevels().inferMissing()
             val dialogLevel = reading.dialogLevel
             val verdict = when {
-                panelLevel != null && dialogLevel != null -> if (panelLevel == dialogLevel) SkillLevelCheckVerdict.Match else SkillLevelCheckVerdict.Mismatch
+                panelLevel != null && dialogLevel != null -> if (panelLevel ==
+                    dialogLevel
+                ) {
+                    SkillLevelCheckVerdict.Match
+                } else {
+                    SkillLevelCheckVerdict.Mismatch
+                }
+
                 panelLevel != null -> SkillLevelCheckVerdict.PanelOnly
+
                 dialogLevel != null -> SkillLevelCheckVerdict.DialogOnly
+
                 else -> SkillLevelCheckVerdict.BothUnread
             }
-            report = report.copy(dialog = reading.dialogText, verdict = verdict, reason = "cancelled",
-                unread = if (verdict == SkillLevelCheckVerdict.BothUnread) unreadLevels(panelLevel, evidence, reading) else null)
+            report = report.copy(
+                dialog = reading.dialogText,
+                verdict = verdict,
+                reason = "cancelled",
+                unread = if (verdict ==
+                    SkillLevelCheckVerdict.BothUnread
+                ) {
+                    unreadLevels(panelLevel, evidence, reading)
+                } else {
+                    null
+                },
+            )
             stop = SlotStop.Reached
         } finally {
             val cause = activeStep

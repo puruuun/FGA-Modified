@@ -24,8 +24,15 @@ class OverlayDialogShapeTest {
 
     private fun radiusAndInsets(base: Context): Triple<Float, Rect, Float> {
         val themed = ContextThemeWrapper(base, io.github.fate_grand_automata.R.style.LargeDialogCornerTheme)
-        val asked = themed.theme.obtainStyledAttributes(intArrayOf(android.R.attr.dialogCornerRadius)).use { it.getDimension(0, 0f) }
-        assertEquals("the test theme must ask for large corners", 28f * base.resources.displayMetrics.density, asked, 0.5f)
+        val asked = themed.theme.obtainStyledAttributes(intArrayOf(android.R.attr.dialogCornerRadius)).use {
+            it.getDimension(0, 0f)
+        }
+        assertEquals(
+            "the test theme must ask for large corners",
+            28f * base.resources.displayMetrics.density,
+            asked,
+            0.5f,
+        )
         val dialog = showOverlayDialog(themed) { setMessage("m") }
         val background = dialog.window!!.decorView.background
         assertTrue(background is InsetDrawable)

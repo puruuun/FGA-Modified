@@ -52,10 +52,7 @@ class ChainPriorityOffStateTraceTest {
         override fun Region.yFromBottom() = this + Location(0, scriptArea.bottom)
     }
 
-    class TraceApi(
-        override val prefs: IPreferences,
-        override val locations: Locations
-    ) : IFgoAutomataApi {
+    class TraceApi(override val prefs: IPreferences, override val locations: Locations) : IFgoAutomataApi {
         val trace = mutableListOf<String>()
         val logs = mutableListOf<ScriptLog>()
         private val names = mutableMapOf<Pattern, String>()
@@ -98,7 +95,12 @@ class ChainPriorityOffStateTraceTest {
         override fun <T> useSameSnapIn(block: () -> T): T {
             trace += "snap{"
             depth++
-            return try { block() } finally { depth--; trace += "}" }
+            return try {
+                block()
+            } finally {
+                depth--
+                trace += "}"
+            }
         }
 
         override fun <T> useColor(block: () -> T): T = block()
@@ -131,7 +133,8 @@ class ChainPriorityOffStateTraceTest {
 
         override fun Region.contains(image: Pattern) = exists(image)
         override fun Region.contains(images: Collection<Pattern>) = images.any { contains(it) }
-        override fun Region.find(pattern: Pattern, similarity: Double?): Match? = findAll(pattern, similarity).firstOrNull()
+        override fun Region.find(pattern: Pattern, similarity: Double?): Match? =
+            findAll(pattern, similarity).firstOrNull()
         override fun Region.find(patterns: Collection<Pattern>, similarity: Double?): Match? =
             patterns.firstNotNullOfOrNull { find(it, similarity) }
 
@@ -158,7 +161,13 @@ class ChainPriorityOffStateTraceTest {
     }
 
     private fun locations(): Locations {
-        val master = MasterLocations(transforms, mockk(relaxed = true), mockk<AutomataApi>(relaxed = true), mockk(relaxed = true))
+        val master =
+            MasterLocations(
+                transforms,
+                mockk(relaxed = true),
+                mockk<AutomataApi>(relaxed = true),
+                mockk(relaxed = true),
+            )
         return Locations(
             transforms,
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
@@ -169,12 +178,15 @@ class ChainPriorityOffStateTraceTest {
 
     private fun config(
         chainPriorities: List<Boolean> = emptyList(),
-        braveChains: List<BraveChainEnum> = listOf(BraveChainEnum.WithNP)
+        braveChains: List<BraveChainEnum> = listOf(BraveChainEnum.WithNP),
     ): IBattleConfig = FaceCardCheckPolicyTest.config(
-        primary = FaceCardCheckPolicyTest.profile(braveChains = braveChains, chainPriorities = chainPriorities)
+        primary = FaceCardCheckPolicyTest.profile(braveChains = braveChains, chainPriorities = chainPriorities),
     )
 
-    private fun run(makeTracker: (IFgoAutomataApi, IBattleConfig) -> ServantTracker, config: IBattleConfig = config()): List<String> {
+    private fun run(
+        makeTracker: (IFgoAutomataApi, IBattleConfig) -> ServantTracker,
+        config: IBattleConfig = config(),
+    ): List<String> {
         val api = TraceApi(prefs(), locations())
         val tracker = makeTracker(api, config)
         val caster = Caster(api, BattleState(), tracker)
@@ -184,13 +196,20 @@ class ChainPriorityOffStateTraceTest {
         }
         step("servants enter") { tracker.beginTurn() }
         step("skill with a choice") { caster.castServantSkill(Skill.Servant.A1, ServantTarget.Left) }
-        step("skill with three choices") { caster.castServantSkill(Skill.Servant.C2, ServantTarget.SpecialTarget.Choice3OptionB) }
+        step("skill with three choices") {
+            caster.castServantSkill(Skill.Servant.C2, ServantTarget.SpecialTarget.Choice3OptionB)
+        }
         step("transformation") { caster.castServantSkill(Skill.Servant.B3, ServantTarget.Transform) }
         step("transformation again") { caster.castServantSkill(Skill.Servant.B3, ServantTarget.Transform) }
         step("next turn") { tracker.beginTurn() }
-        step("order change") { caster.orderChange(AutoSkillAction.OrderChange(OrderChangeMember.Starting.A, OrderChangeMember.Sub.A)) }
+        step("order change") {
+            caster.orderChange(AutoSkillAction.OrderChange(OrderChangeMember.Starting.A, OrderChangeMember.Sub.A))
+        }
         step("turn after order change") { tracker.beginTurn() }
-        step("next run") { tracker.nextRun(); tracker.beginTurn() }
+        step("next run") {
+            tracker.nextRun()
+            tracker.beginTurn()
+        }
         return api.trace
     }
 
@@ -206,7 +225,10 @@ class ChainPriorityOffStateTraceTest {
         step("servants and support enter") { tracker.beginTurn() }
         step("next turn") { tracker.beginTurn() }
         api.changedRegions = setOf(battle.servantChangeCheckRegion(FieldSlot.C))
-        step("next run with a different support") { tracker.nextRun(); tracker.beginTurn() }
+        step("next run with a different support") {
+            tracker.nextRun()
+            tracker.beginTurn()
+        }
         api.changedRegions = emptySet()
         step("turn after the support change") { tracker.beginTurn() }
         return api.trace
@@ -239,7 +261,7 @@ class ChainPriorityOffStateTraceTest {
     fun `a support change with chain priority shown but off matches the recorded trace`() {
         assertMatchesFixture(
             runSupportChange { api, config -> ServantTracker(api, config, chainShown = true) },
-            SUPPORT_FIXTURE
+            SUPPORT_FIXTURE,
         )
     }
 
@@ -248,23 +270,23 @@ class ChainPriorityOffStateTraceTest {
         assertMatchesFixture(
             run(
                 { api, config -> ServantTracker(api, config, chainShown = false) },
-                config(braveChains = listOf(BraveChainEnum.Always))
+                config(braveChains = listOf(BraveChainEnum.Always)),
             ),
-            ALWAYS_FIXTURE
+            ALWAYS_FIXTURE,
         )
     }
 
     @Test
     fun `a stored chain priority on changes nothing while the feature is hidden`() {
         assertMatchesFixture(
-            run({ api, config -> ServantTracker(api, config, chainShown = false) }, config(listOf(true)))
+            run({ api, config -> ServantTracker(api, config, chainShown = false) }, config(listOf(true))),
         )
     }
 
     @Test
     fun `shown chain priority that is off in every entry changes nothing`() {
         assertMatchesFixture(
-            run({ api, config -> ServantTracker(api, config, chainShown = true) }, config(listOf(false, false)))
+            run({ api, config -> ServantTracker(api, config, chainShown = true) }, config(listOf(false, false))),
         )
     }
 
@@ -279,8 +301,8 @@ class ChainPriorityOffStateTraceTest {
                 "capture Region(x=595, y=410, width=110, height=60) 'Face [1]'",
                 "capture Region(x=545, y=760, width=100, height=50) 'NP type [1]'",
                 "log NpCardTypeReading",
-                "}"
-            )
+                "}",
+            ),
         )
         val choice = trace.indexOf("== skill with a choice")
         val nextStep = trace.indexOf("== skill with three choices")
@@ -326,7 +348,12 @@ class ChainPriorityOffStateTraceTest {
             assertThat(reading.turnsUnknownReason, reason).isEqualTo(reason)
             val opened = api.trace.count { it.startsWith("capture") && "'NP type [1]'" in it }
             tracker.beginTurn()
-            assertThat(api.trace.count { it.startsWith("capture") && "'NP type [1]'" in it }, reason).isEqualTo(opened + 1)
+            assertThat(
+                api.trace.count {
+                    it.startsWith("capture") && "'NP type [1]'" in it
+                },
+                reason,
+            ).isEqualTo(opened + 1)
         }
     }
 

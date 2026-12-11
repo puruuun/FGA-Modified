@@ -21,9 +21,12 @@ internal fun FixtureApi.verifyCEEnhance(): JSONObject = useSameSnapIn {
         "on" to (Images.StateON to loc.autoFill),
         "close" to (Images.Close to locations.servant.emptyEmberOrQPDialogRegion),
         "ok" to (Images.Ok to locations.servant.finalConfirmRegion),
-        "warnOk" to (Images.Ok to loc.filterWarningConfirmRegion)
-    ) + if (prefs.gameServer is io.github.fate_grand_automata.scripts.enums.GameServer.Kr)
-        mapOf("okKR" to (Images.OkKR to locations.servant.finalConfirmRegion)) else emptyMap()
+        "warnOk" to (Images.Ok to loc.filterWarningConfirmRegion),
+    ) + if (prefs.gameServer is io.github.fate_grand_automata.scripts.enums.GameServer.Kr) {
+        mapOf("okKR" to (Images.OkKR to locations.servant.finalConfirmRegion))
+    } else {
+        emptyMap()
+    }
     val expected = case.getJSONObject("scores")
     for ((name, pair) in regions) {
         val score = pair.second.findAll(images[pair.first], 0.01).maxOfOrNull { it.score } ?: 0.0

@@ -13,11 +13,7 @@ import io.github.fate_grand_automata.util.StorageProvider
 import io.github.fate_grand_automata.util.SupportImageNaming
 import java.io.File
 
-class SupportImgEntry(
-    val imgPath: File,
-    val kind: SupportImageKind,
-    val frame: View,
-) {
+class SupportImgEntry(val imgPath: File, val kind: SupportImageKind, val frame: View) {
     val checkBox: CheckBox = frame.findViewById(R.id.support_img_check)
     val imgView: ImageView = frame.findViewById(R.id.support_img)
     val textBox: EditText = frame.findViewById(R.id.support_img_txt)
@@ -115,7 +111,9 @@ class SupportImgEntry(
             val storedName = SupportImageNaming.storedName(kind, newFileName, server)
             val stream = if (kind == SupportImageKind.NoblePhantasm) {
                 storageProvider.appendNoblePhantasmImage(storedName)
-            } else storageProvider.writeSupportImage(kind, "$storedName.png")
+            } else {
+                storageProvider.writeSupportImage(kind, "$storedName.png")
+            }
             stream.use { outStream ->
                 oldPath.inputStream().use { inStream ->
                     inStream.copyTo(outStream)

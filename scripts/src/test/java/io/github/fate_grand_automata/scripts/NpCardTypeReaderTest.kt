@@ -52,7 +52,7 @@ class NpCardTypeReaderTest {
         val templates = mapOf(
             Images.NpBuster to template("buster"),
             Images.NpArts to template("arts"),
-            Images.NpQuick to template("quick")
+            Images.NpQuick to template("quick"),
         )
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         every { api.images[any(), any()] } answers { templates.getValue(firstArg()) }
@@ -71,7 +71,7 @@ class NpCardTypeReaderTest {
         val reading = reader.readType(crop, 0.5)
         assertThat(reading.type).isEqualTo(CardTypeEnum.Quick)
         assertThat(reading.scores).isEqualTo(
-            mapOf(CardTypeEnum.Buster to 0.20, CardTypeEnum.Arts to 0.06, CardTypeEnum.Quick to 0.985)
+            mapOf(CardTypeEnum.Buster to 0.20, CardTypeEnum.Arts to 0.06, CardTypeEnum.Quick to 0.985),
         )
     }
 

@@ -24,12 +24,17 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36])
 class CaptureMainScreenshotTest(private val width: Int, private val accounts: Int, private val dark: Boolean) {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
 
     @Test fun mainWithProfileAndButton() = compose.shoot(
-        folder = "issue-209-a", name = "Main${accounts}Accounts",
-        widthDp = width, heightDp = if (width == 1280) 720 else 800,
-        density = if (width == 1280) "xhdpi" else "hdpi", locale = "ko", dark = dark,
+        folder = "issue-209-a",
+        name = "Main${accounts}Accounts",
+        widthDp = width,
+        heightDp = if (width == 1280) 720 else 800,
+        density = if (width == 1280) "xhdpi" else "hdpi",
+        locale = "ko",
+        dark = dark,
         beforeCapture = {
             compose.onNodeWithText("마스터 1").assertIsDisplayed()
             val capture = compose.onNodeWithText("로그 수집 중지").fetchSemanticsNode().boundsInRoot
@@ -39,15 +44,19 @@ class CaptureMainScreenshotTest(private val width: Int, private val accounts: In
     ) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             MainScreenContent(
-                navigate = {}, overlayServiceStarted = false, toggleOverlayService = {},
-                accessibilityServiceStarted = true, toggleAccessibilityService = {},
+                navigate = {},
+                overlayServiceStarted = false,
+                toggleOverlayService = {},
+                accessibilityServiceStarted = true,
+                toggleAccessibilityService = {},
                 capture = CaptureMainState(true, true, mainProfiles(accounts), 1_762_000_000),
             )
         }
     }
 
     companion object {
-        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}dp accounts={1} dark={2}")
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}dp accounts={1} dark={2}")
         fun cases() = listOf(360, 840, 1280).flatMap { width ->
             listOf(1, 3).flatMap { accounts -> listOf(false, true).map { dark -> arrayOf<Any>(width, accounts, dark) } }
         }

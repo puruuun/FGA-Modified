@@ -23,7 +23,8 @@ import kotlin.test.assertEquals
 class WidgetSettingsUpdatesTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
-    private fun prefs(name: String) = PrefsCore(PrefMaker(context.getSharedPreferences(name, Context.MODE_PRIVATE)), context)
+    private fun prefs(name: String) =
+        PrefsCore(PrefMaker(context.getSharedPreferences(name, Context.MODE_PRIVATE)), context)
 
     @Test fun changingThemeOrOpacityRequestsAWidgetUpdate() = runBlocking {
         val prefs = prefs("widget_updates")

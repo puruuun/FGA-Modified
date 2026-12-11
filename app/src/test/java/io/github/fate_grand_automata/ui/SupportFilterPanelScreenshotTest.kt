@@ -27,11 +27,13 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36])
 class SupportFilterPanelScreenshotTest(private val locale: String, private val dark: Boolean) {
     companion object {
-        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}_dark{1}")
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}_dark{1}")
         fun cases() = listOf(arrayOf<Any>("ko", false), arrayOf<Any>("ko", true), arrayOf<Any>("ja", false))
     }
 
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -42,7 +44,8 @@ class SupportFilterPanelScreenshotTest(private val locale: String, private val d
         compose.shoot("ui718", "SupportFilterPanel", 840, 900, dark = dark, locale = locale, beforeCapture = {
             compose.onNodeWithTag(LauncherSettingsListTag).performScrollToNode(hasTestTag(LauncherResetAllTag))
         }) {
-            ScriptLauncher(ScriptModeEnum.Battle, {}, fixture.prefs, fixture.core, initialPanel = LauncherPanel.SupportFilter)
+            ScriptLauncher(ScriptModeEnum.Battle, {
+            }, fixture.prefs, fixture.core, initialPanel = LauncherPanel.SupportFilter)
         }
     }
 

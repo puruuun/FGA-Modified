@@ -1,8 +1,8 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.modules.PanelOutlineMatcher
 import io.github.fate_grand_automata.scripts.modules.PanelAppendMatcher
 import io.github.fate_grand_automata.scripts.modules.PanelLevelEvidence
+import io.github.fate_grand_automata.scripts.modules.PanelOutlineMatcher
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,10 +14,15 @@ class SkillLevelPanelReaderTest {
     private val h = PanelOutlineMatcher.HEIGHT
     private fun patch(seed: Int) = Random(seed).nextBytes(w * h)
     private fun sheet(cell: (Int, Int) -> ByteArray): ByteArray = ByteArray(w * 4 * h * 10).also { image ->
-        for (level in 1..10) for (col in 0..3) {
-            val glyph = cell(level, col)
-            for (y in 0 until h) for (x in 0 until w)
-                image[((level - 1) * h + y) * w * 4 + col * w + x] = glyph[y * w + x]
+        for (level in 1..10) {
+            for (col in 0..3) {
+                val glyph = cell(level, col)
+                for (y in 0 until h) {
+                    for (x in 0 until w) {
+                        image[((level - 1) * h + y) * w * 4 + col * w + x] = glyph[y * w + x]
+                    }
+                }
+            }
         }
     }
 
@@ -32,7 +37,12 @@ class SkillLevelPanelReaderTest {
 
     private fun evidence(value: Int, score: Double, margin: Double) = PanelLevelEvidence(
         value.takeIf { score >= PanelOutlineMatcher.MIN_SCORE && margin >= PanelOutlineMatcher.MIN_MARGIN },
-        false, value, score, margin, "test")
+        false,
+        value,
+        score,
+        margin,
+        "test",
+    )
 
     @Test fun `agreeing channels still require one channel to clear both gates`() {
         assertNull(PanelAppendMatcher.combine(evidence(10, 0.69, 0.4), evidence(10, 0.9, 0.09)).level)
@@ -44,8 +54,11 @@ class SkillLevelPanelReaderTest {
     }
 
     @Test fun `even an abstaining contradictory channel vetoes a passing number`() {
-        for (other in listOf(evidence(9, 0.9, 0.2), evidence(9, 0.6, 0.09),
-            PanelLevelEvidence(null, false, null, 0.0, 0.0, "no-outline"))) {
+        for (other in listOf(
+            evidence(9, 0.9, 0.2),
+            evidence(9, 0.6, 0.09),
+            PanelLevelEvidence(null, false, null, 0.0, 0.0, "no-outline"),
+        )) {
             assertNull(PanelAppendMatcher.combine(evidence(10, 0.95, 0.4), other).level)
             assertNull(PanelAppendMatcher.combine(other, evidence(10, 0.95, 0.4)).level)
         }
@@ -60,10 +73,15 @@ class SkillLevelPanelReaderTest {
 
     @Test fun `own bank uses only its slot and excludes every held-out cell`() {
         val pixels = ByteArray(w * 5 * h * 10)
-        for (level in 1..10) for (slot in 0..4) {
-            val glyph = patch(level * 10 + slot)
-            for (y in 0 until h) for (x in 0 until w)
-                pixels[((level - 1) * h + y) * w * 5 + slot * w + x] = glyph[y * w + x]
+        for (level in 1..10) {
+            for (slot in 0..4) {
+                val glyph = patch(level * 10 + slot)
+                for (y in 0 until h) {
+                    for (x in 0 until w) {
+                        pixels[((level - 1) * h + y) * w * 5 + slot * w + x] = glyph[y * w + x]
+                    }
+                }
+            }
         }
         val own = PanelOutlineMatcher(pixels, w * 5, h * 10, ownSlot = true)
         assertEquals(6, own.read(patch(61), w, h, 1).level)
@@ -84,17 +102,25 @@ class SkillLevelPanelReaderTest {
     }
 
     @Test fun `own abstention preserves the complete beta three decision including abstention evidence`() {
-        val abstentions = listOf(evidence(9, 0.69, 0.3), evidence(9, 0.9, 0.09),
+        val abstentions = listOf(
+            evidence(9, 0.69, 0.3),
+            evidence(9, 0.9, 0.09),
             PanelAppendMatcher.combine(evidence(9, 0.9, 0.2), evidence(4, 0.6, 0.09)),
-            PanelLevelEvidence(null, false, null, 0.0, 0.0, "no-samples"))
+            PanelLevelEvidence(null, false, null, 0.0, 0.0, "no-samples"),
+        )
         val crossResults = listOf(
             PanelAppendMatcher.combine(evidence(4, 0.85, 0.2), evidence(4, 0.6, 0.2)),
             PanelAppendMatcher.combine(evidence(4, 0.69, 0.3), evidence(4, 0.9, 0.09)),
             PanelAppendMatcher.combine(evidence(4, 0.85, 0.2), evidence(9, 0.6, 0.09)),
-            PanelLevelEvidence(null, false, null, 0.0, 0.0, "no-outline"))
-        for (own in abstentions) for (cross in crossResults) {
-            assertEquals(cross.copy(reason = "cross-slot-fallback-${cross.reason}"),
-                PanelAppendMatcher.combineBanks(own, cross))
+            PanelLevelEvidence(null, false, null, 0.0, 0.0, "no-outline"),
+        )
+        for (own in abstentions) {
+            for (cross in crossResults) {
+                assertEquals(
+                    cross.copy(reason = "cross-slot-fallback-${cross.reason}"),
+                    PanelAppendMatcher.combineBanks(own, cross),
+                )
+            }
         }
     }
 

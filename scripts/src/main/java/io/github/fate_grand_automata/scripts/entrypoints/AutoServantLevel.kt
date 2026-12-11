@@ -19,13 +19,13 @@ import kotlin.time.Duration.Companion.seconds
  */
 private const val AUTO_SELECT_SIMILARITY = 0.85
 
-
 @ScriptScope
 class AutoServantLevel @Inject constructor(
     private val connectionRetry: ConnectionRetry,
     exitManager: ExitManager,
-    api: IFgoAutomataApi
-) : EntryPoint(exitManager), IFgoAutomataApi by api {
+    api: IFgoAutomataApi,
+) : EntryPoint(exitManager),
+    IFgoAutomataApi by api {
 
     /**
      * This is the reason why the script exited.
@@ -83,7 +83,6 @@ class AutoServantLevel @Inject constructor(
     class ServantUpgradeException(val reason: ExitReason) : Exception()
 
     class ExitException(val reason: ExitReason) : Exception()
-
 
     override fun script(): Nothing {
         try {
@@ -240,7 +239,7 @@ class AutoServantLevel @Inject constructor(
      * This function will check if the script is in the ascension menu.
      */
     private fun isInAscensionMenu() = images[Images.ServantAscensionBanner] in
-            locations.enhancementBannerRegion
+        locations.enhancementBannerRegion
 
     /**
      * This function will handle the return to enhancement menu.
@@ -310,8 +309,6 @@ class AutoServantLevel @Inject constructor(
         0.5.seconds.wait()
     }
 
-
-
     /**
      * This function will confirm the enhancement.
      * This is the function that will be called when the final confirmation dialog is visible.
@@ -321,7 +318,6 @@ class AutoServantLevel @Inject constructor(
     private fun confirmEnhancement() {
         locations.servant.finalConfirmRegion.click()
         1.0.seconds.wait()
-
     }
 
     /**
@@ -345,7 +341,7 @@ class AutoServantLevel @Inject constructor(
      */
     private fun isAutoSelectVisible() = locations.servant.servantAutoSelectRegion.exists(
         images[Images.ServantAutoSelect],
-        similarity = AUTO_SELECT_SIMILARITY
+        similarity = AUTO_SELECT_SIMILARITY,
     )
 
     /**
@@ -362,9 +358,8 @@ class AutoServantLevel @Inject constructor(
     /**
      * This function will check if the empty ember or QP dialog is visible.
      */
-    private fun isEmptyEmberOrQPDialogVisible() =
-        images[Images.Close] in locations.servant.emptyEmberOrQPDialogRegion
-    
+    private fun isEmptyEmberOrQPDialogVisible() = images[Images.Close] in locations.servant.emptyEmberOrQPDialogRegion
+
     /**
      * This function will handle the prompt dialog.
      *
@@ -417,27 +412,26 @@ class AutoServantLevel @Inject constructor(
     private fun isAutoSelectMinimumEmberForLowQP(gameServer: GameServer) =
         okButtonPatterns(gameServer) in locations.servant.autoSelectMinEmberLowQPRegion
 
-
     /**
      * This function is for the temporary servants as they cannot do palingenesis and
      * thus needed another way to check if they are max level at FA.
      */
     private fun isAutoSelectOff() = locations.servant.servantAutoSelectRegion.exists(
         images[Images.ServantAutoSelectOff],
-        similarity = AUTO_SELECT_SIMILARITY
+        similarity = AUTO_SELECT_SIMILARITY,
     )
 
     /**
      * This function will check if the servant can redirect to the grail menu.
      */
     private fun isRedirectGrailVisible() = images[Images.ServantGrailRedirectFromMenu] in
-            locations.servant.servantRedirectCheckRegion(prefs.gameServer)
+        locations.servant.servantRedirectCheckRegion(prefs.gameServer)
 
     /**
      * This function will check if the servant can redirect to the ascension menu.
      */
     private fun isRedirectAscensionVisible() = images[Images.ServantAscensionRedirectFromMenu] in
-            locations.servant.servantRedirectCheckRegion(prefs.gameServer)
+        locations.servant.servantRedirectCheckRegion(prefs.gameServer)
 
     /**
      * This function will wait until the grail menu is visible.
@@ -445,7 +439,7 @@ class AutoServantLevel @Inject constructor(
     private fun waitUntilGrailVisible() = locations.enhancementBannerRegion.exists(
         images[Images.ServantGrailBanner],
         similarity = 0.7,
-        timeout = 5.seconds
+        timeout = 5.seconds,
     )
 
     /**
@@ -454,7 +448,7 @@ class AutoServantLevel @Inject constructor(
     private fun waitUntilAscensionVisible() = locations.enhancementBannerRegion.exists(
         images[Images.ServantAscensionBanner],
         similarity = 0.7,
-        timeout = 5.seconds
+        timeout = 5.seconds,
     )
 
     /**
@@ -465,7 +459,7 @@ class AutoServantLevel @Inject constructor(
     private fun waitUntilServantMenuVisible() = locations.servant.servantAutoSelectRegion.exists(
         images[Images.ServantAutoSelect],
         similarity = 0.7,
-        timeout = 5.seconds
+        timeout = 5.seconds,
     )
 
     /**
@@ -473,7 +467,7 @@ class AutoServantLevel @Inject constructor(
      * This will check if the script would return to the enhancement menu.
      */
     private fun isReturnToLevel() = images[Images.ServantAscensionReturnToLevel] in
-            locations.servant.ascensionReturnToLevelRegion
+        locations.servant.ascensionReturnToLevelRegion
 
     /**
      * Waits for either dialog that a click on the enhancement button can bring up: the final
@@ -482,7 +476,7 @@ class AutoServantLevel @Inject constructor(
     private fun waitForEnhancementConfirmation(): Boolean {
         val dialogs = okButtonPatterns(prefs.gameServer)
             .associateWith { locations.servant.finalConfirmRegion } +
-                mapOf(images[Images.Execute] to locations.tempServantEnhancementRegion)
+            mapOf(images[Images.Execute] to locations.tempServantEnhancementRegion)
 
         return dialogs.exists(timeout = 3.seconds)
     }
@@ -490,6 +484,7 @@ class AutoServantLevel @Inject constructor(
     private fun okButtonPatterns(gameServer: GameServer) = when (gameServer) {
         // KR has 2 OK buttons
         is GameServer.Kr -> listOf(images[Images.Ok], images[Images.OkKR])
+
         else -> listOf(images[Images.Ok])
     }
 

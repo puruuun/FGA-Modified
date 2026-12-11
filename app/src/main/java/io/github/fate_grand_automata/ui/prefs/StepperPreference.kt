@@ -16,7 +16,7 @@ fun Pref<Int>.StepperPreference(
     icon: VectorIcon? = null,
     valueRange: IntRange = 0..100,
     enabled: Boolean = true,
-    valueRepresentation: (Int) -> String = { it.toString() }
+    valueRepresentation: (Int) -> String = { it.toString() },
 ) {
     var state by remember()
 
@@ -28,11 +28,11 @@ fun Pref<Int>.StepperPreference(
                 onValueChange = { state = it },
                 valueRange = valueRange,
                 enabled = enabled,
-                valueRepresentation = valueRepresentation
+                valueRepresentation = valueRepresentation,
             )
         },
         icon = icon,
         enabled = enabled,
-        modifier = modifier
+        modifier = modifier,
     )
 }

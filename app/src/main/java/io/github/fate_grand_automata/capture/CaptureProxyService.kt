@@ -22,11 +22,6 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.CaptureConnectionMode
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.ui.main.MainActivity
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.atomic.AtomicBoolean
-import javax.inject.Inject
-import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,6 +31,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Local proxy service supporting both AdGuard mode (resident listener on 127.0.0.1:<port>)
@@ -385,8 +385,7 @@ class CaptureProxyService : Service() {
             override fun startListening(preferredPort: Int): RootCaptureRunner.ListenerInfo? =
                 startRootProxyListener(preferredPort)
 
-            override fun isLastListenErrorPortConflict(): Boolean =
-                lastRootListenPortConflict
+            override fun isLastListenErrorPortConflict(): Boolean = lastRootListenPortConflict
 
             override fun isListenerAlive(): Boolean = proxy?.isAccepting == true
 
@@ -398,8 +397,7 @@ class CaptureProxyService : Service() {
                 runCatching { proxy?.stopAccepting() }
             }
 
-            override fun awaitOpenConnections(timeoutMs: Long): Boolean =
-                proxy?.awaitOpenConnections(timeoutMs) ?: true
+            override fun awaitOpenConnections(timeoutMs: Long): Boolean = proxy?.awaitOpenConnections(timeoutMs) ?: true
 
             override fun closeProxy() {
                 mainHandler.post { unregisterNetworkCallback() }
@@ -409,12 +407,7 @@ class CaptureProxyService : Service() {
             }
         },
         callbacks = object : RootCaptureRunner.Callbacks {
-            override fun onApplied(
-                port: Int,
-                ipv4RuleCount: Int,
-                ipv6RuleCount: Int,
-                ipv6Unsupported: Boolean,
-            ) {
+            override fun onApplied(port: Int, ipv4RuleCount: Int, ipv6RuleCount: Int, ipv6Unsupported: Boolean) {
                 postLive {
                     rootShuttingDown = false
                     readingActive = true
@@ -432,11 +425,7 @@ class CaptureProxyService : Service() {
                 }
             }
 
-            override fun onApplyFailed(
-                errorMessage: String,
-                toastMessage: String,
-                cleanupRetrying: Boolean,
-            ) {
+            override fun onApplyFailed(errorMessage: String, toastMessage: String, cleanupRetrying: Boolean) {
                 postLive {
                     readingActive = false
                     unregisterNetworkCallback()
@@ -718,7 +707,9 @@ class CaptureProxyService : Service() {
     }
 
     private fun applyPortChange(newPort: Int) {
-        if (proxy != null && boundPort == newPort && CaptureProxyStatus.state.value.state is CaptureProxyState.Listening) {
+        if (proxy != null && boundPort == newPort &&
+            CaptureProxyStatus.state.value.state is CaptureProxyState.Listening
+        ) {
             return
         }
         if (readingActive) {
@@ -782,7 +773,9 @@ class CaptureProxyService : Service() {
         if (readingActive && CaptureTracker.running.value) return
         val activeProxy = proxy
         val port = boundPort
-        if (activeProxy == null || port == null || CaptureProxyStatus.state.value.state !is CaptureProxyState.Listening) {
+        if (activeProxy == null || port == null ||
+            CaptureProxyStatus.state.value.state !is CaptureProxyState.Listening
+        ) {
             CaptureTracker.starting = false
             return
         }
@@ -898,10 +891,7 @@ class CaptureProxyService : Service() {
         stopSelf()
     }
 
-    private fun dispatchAdGuardSwitch(
-        event: AdGuardSwitchEvent,
-        port: Int = prefs.captureProxyPort.get(),
-    ) {
+    private fun dispatchAdGuardSwitch(event: AdGuardSwitchEvent, port: Int = prefs.captureProxyPort.get()) {
         if (prefs.captureConnectionMode.get() != CaptureConnectionMode.AdGuard) return
         val password = prefs.captureAdGuardAutomationPassword.get()
         val effective = AdGuardAutomation.isAutoSwitchEffective(
@@ -923,10 +913,9 @@ class CaptureProxyService : Service() {
         }
     }
 
-    private fun parseStopReason(intent: Intent?): CaptureStopReason =
-        intent?.getStringExtra(EXTRA_STOP_REASON)
-            ?.let { name -> CaptureStopReason.entries.firstOrNull { it.name == name } }
-            ?: CaptureStopReason.User
+    private fun parseStopReason(intent: Intent?): CaptureStopReason = intent?.getStringExtra(EXTRA_STOP_REASON)
+        ?.let { name -> CaptureStopReason.entries.firstOrNull { it.name == name } }
+        ?: CaptureStopReason.User
 
     private fun showPortErrorToast(port: Int) {
         val msg = getString(R.string.capture_proxy_port_in_use, port)
@@ -955,7 +944,11 @@ class CaptureProxyService : Service() {
     private fun ensureNotificationChannel() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.capture_notification_channel), NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(
+                CHANNEL,
+                getString(R.string.capture_notification_channel),
+                NotificationManager.IMPORTANCE_LOW,
+            ),
         )
     }
 
@@ -986,20 +979,34 @@ class CaptureProxyService : Service() {
         val text = if (isRootMode) {
             when {
                 snap.rootCleanupRetrying -> getString(R.string.capture_root_notification_cleanup)
-                snap.state is CaptureProxyState.PortError -> getString(R.string.capture_root_notification_port_error, displayPort)
+
+                snap.state is CaptureProxyState.PortError -> getString(
+                    R.string.capture_root_notification_port_error,
+                    displayPort,
+                )
+
                 snap.reading -> getString(R.string.capture_root_notification_collecting, displayPort)
+
                 else -> getString(R.string.capture_root_notification_cleanup)
             }
         } else {
             when {
-                snap.state is CaptureProxyState.PortError -> getString(R.string.capture_proxy_notification_port_error, displayPort)
+                snap.state is CaptureProxyState.PortError -> getString(
+                    R.string.capture_proxy_notification_port_error,
+                    displayPort,
+                )
+
                 snap.reading -> getString(R.string.capture_proxy_notification_collecting, displayPort)
+
                 else -> getString(R.string.capture_proxy_notification_waiting, displayPort)
             }
         }
         val actionTitle = getString(
-            if (snap.reading) R.string.capture_proxy_notification_action_stop
-            else R.string.capture_proxy_notification_action_start
+            if (snap.reading) {
+                R.string.capture_proxy_notification_action_stop
+            } else {
+                R.string.capture_proxy_notification_action_start
+            },
         )
 
         val builder = Notification.Builder(this, CHANNEL)
@@ -1012,8 +1019,8 @@ class CaptureProxyService : Service() {
         if (snap.rootCleanupRetrying) {
             builder.setStyle(
                 Notification.BigTextStyle().bigText(
-                    "$text\n${getString(R.string.capture_root_cleanup_retry_warning)}"
-                )
+                    "$text\n${getString(R.string.capture_root_cleanup_retry_warning)}",
+                ),
             )
         }
         return builder.build()
@@ -1065,10 +1072,7 @@ class CaptureProxyService : Service() {
          * only when the flag is set, queues cleanup onto [ROOT_SERIAL_EXECUTOR].
          * Never calls `su` when the flag is clear.
          */
-        internal fun cleanupLeftoverRootRulesAsync(
-            context: Context,
-            shell: RootShell = ProcessRootShell(),
-        ) {
+        internal fun cleanupLeftoverRootRulesAsync(context: Context, shell: RootShell = ProcessRootShell()) {
             val flag = RootRulesActiveFlag.from(context)
             if (!flag.isSet()) return
             ROOT_SERIAL_EXECUTOR.execute {

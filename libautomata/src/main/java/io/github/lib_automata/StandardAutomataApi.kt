@@ -10,57 +10,43 @@ class StandardAutomataApi @Inject constructor(
     private val imageMatcher: ImageMatcher,
     private val transform: Transformer,
     private val colorManager: ColorManager,
-    private val wait: Waiter
+    private val wait: Waiter,
 ) : AutomataApi {
 
-    override fun Region.getPattern(tag: String): Pattern =
-        screenshotManager.getScreenshot()
-            .crop(transform.toImage(this))
-            .also { highlight(this, HighlightColor.Info) }
-            // It is important that the image gets cloned here.
-            .use { cropped -> cropped.copy() }
-            .apply {
-                this.tag = tag
-            }
+    override fun Region.getPattern(tag: String): Pattern = screenshotManager.getScreenshot()
+        .crop(transform.toImage(this))
+        .also { highlight(this, HighlightColor.Info) }
+        // It is important that the image gets cloned here.
+        .use { cropped -> cropped.copy() }
+        .apply {
+            this.tag = tag
+        }
 
-    override fun <T> useSameSnapIn(block: () -> T) =
-        screenshotManager.useSameSnapIn(block)
+    override fun <T> useSameSnapIn(block: () -> T) = screenshotManager.useSameSnapIn(block)
 
-    override fun <T> useColor(block: () -> T): T =
-        colorManager.useColor(block)
+    override fun <T> useColor(block: () -> T): T = colorManager.useColor(block)
 
     override fun Duration.wait(applyMultiplier: Boolean) = wait(this, applyMultiplier)
 
     override fun Location.click(times: Int) = click(this, times)
 
-    override fun Region.exists(
-        image: Pattern,
-        timeout: Duration,
-        similarity: Double?
-    ) = imageMatcher.exists(this, image, timeout, similarity)
+    override fun Region.exists(image: Pattern, timeout: Duration, similarity: Double?) =
+        imageMatcher.exists(this, image, timeout, similarity)
 
-    override fun Region.waitVanish(
-        image: Pattern,
-        timeout: Duration,
-        similarity: Double?
-    ) = imageMatcher.waitVanish(this, image, timeout, similarity)
+    override fun Region.waitVanish(image: Pattern, timeout: Duration, similarity: Double?) =
+        imageMatcher.waitVanish(this, image, timeout, similarity)
 
-    override fun Region.findAll(
-        pattern: Pattern,
-        similarity: Double?
-    ) = imageMatcher.findAll(this, pattern, similarity)
+    override fun Region.findAll(pattern: Pattern, similarity: Double?) = imageMatcher.findAll(this, pattern, similarity)
 
     override fun Region.isWhite() = imageMatcher.isWhite(this)
 
     override fun Region.isBlack() = imageMatcher.isBlack(this)
 
-    override fun Map<Pattern, Region>.exists(
-        timeout: Duration, similarity: Double?, requireAll: Boolean,
-    ) = imageMatcher.exists(
-        items = this,
-        timeout = timeout,
-        similarity = similarity,
-        requireAll = requireAll
-    )
+    override fun Map<Pattern, Region>.exists(timeout: Duration, similarity: Double?, requireAll: Boolean) =
+        imageMatcher.exists(
+            items = this,
+            timeout = timeout,
+            similarity = similarity,
+            requireAll = requireAll,
+        )
 }
-

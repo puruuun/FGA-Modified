@@ -27,6 +27,7 @@ enum class CaptureStopKind {
 
 fun captureConsentMode(mode: CaptureConnectionMode): CaptureServiceTarget = when (mode) {
     CaptureConnectionMode.Vpn -> CaptureServiceTarget.VpnService
+
     CaptureConnectionMode.AdGuard,
     CaptureConnectionMode.Root,
     -> CaptureServiceTarget.ProxyService
@@ -34,6 +35,7 @@ fun captureConsentMode(mode: CaptureConnectionMode): CaptureServiceTarget = when
 
 fun captureStartDispatch(mode: CaptureConnectionMode): CaptureStartKind = when (mode) {
     CaptureConnectionMode.Vpn -> CaptureStartKind.StartVpn
+
     CaptureConnectionMode.AdGuard,
     CaptureConnectionMode.Root,
     -> CaptureStartKind.StartProxyReading
@@ -41,6 +43,7 @@ fun captureStartDispatch(mode: CaptureConnectionMode): CaptureStartKind = when (
 
 fun captureStopDispatch(mode: CaptureConnectionMode): CaptureStopKind = when (mode) {
     CaptureConnectionMode.Vpn -> CaptureStopKind.StopVpn
+
     CaptureConnectionMode.AdGuard,
     CaptureConnectionMode.Root,
     -> CaptureStopKind.StopProxyReading
@@ -128,6 +131,7 @@ object CaptureController {
         val mode = ctx?.let(::connectionMode) ?: CaptureConnectionMode.Vpn
         when (captureStopDispatch(mode)) {
             CaptureStopKind.StopVpn -> stopVpn(reason)
+
             CaptureStopKind.StopProxyReading -> {
                 if (ctx != null) {
                     sendProxyCommandQ(
@@ -140,11 +144,9 @@ object CaptureController {
         }
     }
 
-    fun isVpnActive(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && CaptureVpnService.instance != null
+    fun isVpnActive(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && CaptureVpnService.instance != null
 
-    fun isProxyAlive(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && CaptureProxyService.alive
+    fun isProxyAlive(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && CaptureProxyService.alive
 
     fun stopVpn(reason: CaptureStopReason = CaptureStopReason.User) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
@@ -164,7 +166,7 @@ object CaptureController {
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun ensureProxyQ(context: Context): Boolean = try {
         context.startForegroundService(
-            Intent(context, CaptureProxyService::class.java).setAction(CaptureProxyService.ACTION_ENSURE)
+            Intent(context, CaptureProxyService::class.java).setAction(CaptureProxyService.ACTION_ENSURE),
         )
         true
     } catch (t: Throwable) {
@@ -241,17 +243,14 @@ object CaptureController {
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun sendProxyCommandQ(
-        context: Context,
-        action: String,
-        extra: Pair<String, String>? = null,
-    ): Boolean = try {
-        val intent = Intent(context, CaptureProxyService::class.java).setAction(action)
-        if (extra != null) intent.putExtra(extra.first, extra.second)
-        context.startForegroundService(intent)
-        true
-    } catch (t: Throwable) {
-        Timber.d(t, "Capture: proxy command %s failed (%s)", action, t.javaClass.simpleName)
-        false
-    }
+    private fun sendProxyCommandQ(context: Context, action: String, extra: Pair<String, String>? = null): Boolean =
+        try {
+            val intent = Intent(context, CaptureProxyService::class.java).setAction(action)
+            if (extra != null) intent.putExtra(extra.first, extra.second)
+            context.startForegroundService(intent)
+            true
+        } catch (t: Throwable) {
+            Timber.d(t, "Capture: proxy command %s failed (%s)", action, t.javaClass.simpleName)
+            false
+        }
 }

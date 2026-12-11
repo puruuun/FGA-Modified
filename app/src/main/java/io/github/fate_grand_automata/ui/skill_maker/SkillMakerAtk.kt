@@ -5,10 +5,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -45,14 +45,14 @@ private fun SelectNps(
     numberOfCardsSelected: Int,
     npSequence: String,
     onNpSequenceChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val numberOfNPs = (1..3).count { it.toString() in npSequence }
 
     Row(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
+        modifier = modifier,
     ) {
         (1..3).map { servantNumber ->
             val isSelected = servantNumber.toString() in npSequence
@@ -72,7 +72,7 @@ private fun SelectNps(
                     !canSelect -> MaterialTheme.colorScheme.surfaceVariant.copy(0.3f)
                     else -> MaterialTheme.colorScheme.surfaceVariant
                 },
-                label = "Add animation to the changing of color"
+                label = "Add animation to the changing of color",
             )
 
             Surface(
@@ -100,9 +100,7 @@ private fun SelectNps(
                         }
                     }
                     onNpSequenceChange(newNpSequence)
-
-
-                }
+                },
             ) {
                 Text(
                     stringResource(R.string.skill_maker_atk_servant_np, servantNumber),
@@ -112,7 +110,7 @@ private fun SelectNps(
                         isSelected -> Color.White
                         !canSelect -> Color.Unspecified.copy(alpha = 0.3f)
                         else -> Color.Unspecified
-                    }
+                    },
 
                 )
             }
@@ -126,10 +124,10 @@ private fun CardsBeforeNp(
     numberOfNpSelected: Int,
     cardsBeforeNp: Int,
     onCardsBeforeNpChange: (Int) -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
 ) {
     Column(
-        modifier = modifier
+        modifier = modifier,
     ) {
         Text(stringResource(R.string.skill_maker_atk_cards_before_np))
 
@@ -145,7 +143,7 @@ private fun CardsBeforeNp(
                         !canSelect -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                         else -> MaterialTheme.colorScheme.surfaceVariant
                     },
-                    label = "Add animation to the changing of color"
+                    label = "Add animation to the changing of color",
                 )
 
                 Surface(
@@ -159,7 +157,7 @@ private fun CardsBeforeNp(
                         if (canSelect) {
                             onCardsBeforeNpChange(cardNumber)
                         }
-                    }
+                    },
                 ) {
                     Text(
                         cardNumber.toString(),
@@ -170,7 +168,7 @@ private fun CardsBeforeNp(
                             isSelected -> Color.White
                             !canSelect -> Color.Unspecified.copy(alpha = 0.3f)
                             else -> Color.Unspecified
-                        }
+                        },
                     )
                 }
             }
@@ -183,26 +181,25 @@ fun SkillMakerAtk(
     wave: Int,
     turn: Int,
     onNextWave: (AutoSkillAction.Atk) -> Unit,
-    onNextTurn: (AutoSkillAction.Atk) -> Unit
+    onNextTurn: (AutoSkillAction.Atk) -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxHeight()
-            .padding(16.dp)
+            .padding(16.dp),
     ) {
-
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth(),
         ) {
             FGATitle(
                 stringResource(R.string.skill_maker_atk_header),
-                modifier = Modifier.align(Alignment.Center)
+                modifier = Modifier.align(Alignment.Center),
             )
             Column(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.align(Alignment.CenterEnd)
+                modifier = Modifier.align(Alignment.CenterEnd),
             ) {
                 Text(stringResource(R.string.skill_maker_main_wave, wave))
 
@@ -235,47 +232,51 @@ fun SkillMakerAtk(
                     directSequence = sequence
                     directDialog = false
                 },
-                onDismiss = { directDialog = false }
+                onDismiss = { directDialog = false },
             )
         }
 
-        fun attackAction() = if (directEnabled)
+        fun attackAction() = if (directEnabled) {
             AutoSkillAction.Atk.direct(DirectCardSequence.parse(directSequence))
-        else makeAtkAction(npSequence, cardsBeforeNp)
+        } else {
+            makeAtkAction(npSequence, cardsBeforeNp)
+        }
 
         if (directEnabled) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(stringResource(R.string.skill_maker_direct_cards_use))
                 DirectCardsSummary(directSequence)
             }
-        } else SelectNps(
-            numberOfCardsSelected = cardsBeforeNp,
-            npSequence = npSequence,
-            onNpSequenceChange = { NPs ->
-                npSequence = NPs
-                numberOfNPs = (1..3).count { it.toString() in npSequence }
-            },
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        )
+        } else {
+            SelectNps(
+                numberOfCardsSelected = cardsBeforeNp,
+                npSequence = npSequence,
+                onNpSequenceChange = { NPs ->
+                    npSequence = NPs
+                    numberOfNPs = (1..3).count { it.toString() in npSequence }
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            )
+        }
 
         FlowRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth(),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CardsBeforeNp(
                     numberOfNpSelected = numberOfNPs,
                     cardsBeforeNp = cardsBeforeNp,
                     onCardsBeforeNpChange = { cardsBeforeNp = it },
-                    enabled = !directEnabled
+                    enabled = !directEnabled,
                 )
                 OutlinedButton(onClick = { directDialog = true }) {
                     Text(stringResource(R.string.skill_maker_direct_cards_button), textAlign = TextAlign.Center)
@@ -283,23 +284,23 @@ fun SkillMakerAtk(
             }
 
             Row(
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Button(
                     onClick = { onNextTurn(attackAction()) },
                     modifier = Modifier
-                        .padding(end = 16.dp)
+                        .padding(end = 16.dp),
                 ) {
                     Text(
                         stringResource(R.string.skill_maker_atk_next_turn),
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
                     )
                 }
 
                 ButtonWithIcon(
                     text = R.string.skill_maker_atk_next_wave,
                     icon = icon(Icons.Default.FastForward),
-                    onClick = { onNextWave(attackAction()) }
+                    onClick = { onNextWave(attackAction()) },
                 )
             }
         }
@@ -327,19 +328,19 @@ fun ButtonWithIcon(
     icon: VectorIcon,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
 ) {
     Button(
         enabled = enabled,
         onClick = onClick,
-        modifier = modifier
+        modifier = modifier,
     ) {
         Icon(
             icon.asPainter(),
             contentDescription = "button icon",
             modifier = Modifier
                 .padding(end = 16.dp)
-                .size(20.dp)
+                .size(20.dp),
         )
 
         Text(stringResource(text))

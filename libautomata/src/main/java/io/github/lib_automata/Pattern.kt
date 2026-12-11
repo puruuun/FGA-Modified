@@ -46,8 +46,7 @@ interface Pattern : AutoCloseable {
      * @param template the image to match with
      * @param similarity the minimum similarity
      */
-    fun findBestMatch(template: Pattern, similarity: Double): Match? =
-        findMatches(template, similarity).firstOrNull()
+    fun findBestMatch(template: Pattern, similarity: Double): Match? = findMatches(template, similarity).firstOrNull()
 
     /**
      * Crops the image to be within the bounds of the given [region].
@@ -100,5 +99,6 @@ data class MeanColor(val red: Double, val green: Double, val blue: Double)
  * Gets the width and height in the form of a [Size] object.
  */
 val Pattern.size get() = Size(width, height)
+
 /** A matched map/scene keypoint. The matcher never returns coordinates from the game process. */
 data class ImageFeatureMatch(val mapX: Double, val mapY: Double, val screenX: Double, val screenY: Double)

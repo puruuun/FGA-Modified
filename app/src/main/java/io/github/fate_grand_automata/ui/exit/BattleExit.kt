@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.ui.exit
 
-import io.github.fate_grand_automata.ui.FGASwitchColors
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,9 +32,10 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
-import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.scripts.models.BondSummary
+import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.ui.DimmedIcon
+import io.github.fate_grand_automata.ui.FGASwitchColors
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.FgaScreen
 import io.github.fate_grand_automata.ui.VectorIcon
@@ -45,28 +45,29 @@ import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.KnownException
 import io.github.fate_grand_automata.util.displayText
 import io.github.fate_grand_automata.util.stringRes
+import java.text.NumberFormat
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import java.text.NumberFormat
 
 private val Duration.stringify: String
     get() =
         toComponents { hours, minutes, seconds, _ ->
-            (if (hours > 0)
-                listOf(hours, minutes, seconds)
-            else listOf(minutes, seconds))
+            (
+                if (hours > 0) {
+                    listOf(hours, minutes, seconds)
+                } else {
+                    listOf(minutes, seconds)
+                }
+                )
                 .joinToString(":") { "%02d".format(it) }
         }
 
 @Composable
-private fun Refill(
-    limit: Int,
-    timesRefilled: Int
-) {
+private fun Refill(limit: Int, timesRefilled: Int) {
     if (limit > 0) {
         SmallChip(
             text = "$timesRefilled / $limit",
-            icon = icon(R.drawable.ic_apple)
+            icon = icon(R.drawable.ic_apple),
         )
     }
 }
@@ -75,7 +76,7 @@ fun LazyListScope.battleSummaryContent(
     reasonText: @Composable () -> String,
     state: AutoBattle.ExitState,
     refillEnabled: Boolean,
-    ceLimitReached: Boolean
+    ceLimitReached: Boolean,
 ) {
     item {
         Text(
@@ -83,7 +84,7 @@ fun LazyListScope.battleSummaryContent(
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp, top = 5.dp)
+                .padding(bottom = 16.dp, top = 5.dp),
         )
     }
 
@@ -91,23 +92,23 @@ fun LazyListScope.battleSummaryContent(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .padding(16.dp, 5.dp)
+                .padding(16.dp, 5.dp),
         ) {
             if (refillEnabled) {
                 Refill(
                     limit = state.refillLimit,
-                    timesRefilled = state.timesRefilled
+                    timesRefilled = state.timesRefilled,
                 )
             }
 
             SmallChip(
                 text = state.totalTime.stringify,
-                icon = icon(R.drawable.ic_time)
+                icon = icon(R.drawable.ic_time),
             )
 
             Runs(
                 runLimit = state.runLimit,
-                timesRan = state.timesRan
+                timesRan = state.timesRan,
             )
         }
     }
@@ -118,7 +119,7 @@ fun LazyListScope.battleSummaryContent(
                 stringResource(R.string.ces_dropped, state.ceDropCount),
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier
-                    .padding(16.dp, 5.dp)
+                    .padding(16.dp, 5.dp),
             )
         }
     }
@@ -128,10 +129,10 @@ fun LazyListScope.battleSummaryContent(
             Text(
                 stringResource(
                     R.string.avg_time_per_run,
-                    state.averageTimePerRun.stringify
+                    state.averageTimePerRun.stringify,
                 ),
                 modifier = Modifier
-                    .padding(16.dp, 5.dp)
+                    .padding(16.dp, 5.dp),
             )
         }
 
@@ -141,10 +142,10 @@ fun LazyListScope.battleSummaryContent(
                     R.string.turns_stats,
                     state.minTurnsPerRun,
                     state.averageTurnsPerRun,
-                    state.maxTurnsPerRun
+                    state.maxTurnsPerRun,
                 ),
                 modifier = Modifier
-                    .padding(16.dp, 5.dp)
+                    .padding(16.dp, 5.dp),
             )
         }
     } else if (state.timesRan == 1) {
@@ -152,7 +153,7 @@ fun LazyListScope.battleSummaryContent(
             Text(
                 stringResource(R.string.turns_count, state.minTurnsPerRun),
                 modifier = Modifier
-                    .padding(16.dp, 5.dp)
+                    .padding(16.dp, 5.dp),
             )
         }
     }
@@ -160,7 +161,7 @@ fun LazyListScope.battleSummaryContent(
     if (state.materials.isNotEmpty()) {
         item {
             MaterialSummary(
-                materials = state.materials
+                materials = state.materials,
             )
         }
     }
@@ -177,11 +178,11 @@ fun LazyListScope.battleSummaryContent(
                     R.string.retreat_count,
                     retreatTotal,
                     state.wipeWithdrawCount,
-                    state.turnLimitRetreatCount
+                    state.turnLimitRetreatCount,
                 ),
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier
-                    .padding(16.dp, 5.dp)
+                    .padding(16.dp, 5.dp),
             )
         }
     }
@@ -192,23 +193,37 @@ private fun BondSummaryContent(summary: BondSummary) {
     Column(Modifier.padding(16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         HorizontalDivider()
         Text(stringResource(R.string.bond_totals), color = MaterialTheme.colorScheme.secondary)
-        if (summary.slots.isEmpty()) Text(stringResource(R.string.bond_no_results), style = MaterialTheme.typography.bodySmall)
-        summary.slots.forEach { slot ->
-            Text(stringResource(R.string.bond_slot_total, slot.position, NumberFormat.getIntegerInstance().format(slot.total)))
-            Text(stringResource(R.string.bond_slot_reads, slot.readRuns, slot.missedRuns) +
-                if (slot.maxObserved) " · " + stringResource(R.string.bond_max_observed) else "",
-                style = MaterialTheme.typography.bodySmall)
+        if (summary.slots.isEmpty()) {
+            Text(
+                stringResource(R.string.bond_no_results),
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
-        if (summary.levelUpMissedRuns > 0) Text(stringResource(R.string.bond_levelup_missed, summary.levelUpMissedRuns),
-            style = MaterialTheme.typography.bodySmall)
+        summary.slots.forEach { slot ->
+            Text(
+                stringResource(
+                    R.string.bond_slot_total,
+                    slot.position,
+                    NumberFormat.getIntegerInstance().format(slot.total),
+                ),
+            )
+            Text(
+                stringResource(R.string.bond_slot_reads, slot.readRuns, slot.missedRuns) +
+                    if (slot.maxObserved) " · " + stringResource(R.string.bond_max_observed) else "",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        if (summary.levelUpMissedRuns > 0) {
+            Text(
+                stringResource(R.string.bond_levelup_missed, summary.levelUpMissedRuns),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 
 @Composable
-private fun Runs(
-    runLimit: Int?,
-    timesRan: Int
-) {
+private fun Runs(runLimit: Int?, timesRan: Int) {
     val runs = when {
         runLimit != null && runLimit > 0 -> "$timesRan / $runLimit"
         timesRan > 0 -> timesRan.toString()
@@ -217,42 +232,40 @@ private fun Runs(
 
     if (runs.isNotBlank()) {
         SmallChip(
-            text = "${stringResource(R.string.p_runs)}: $runs"
+            text = "${stringResource(R.string.p_runs)}: $runs",
         )
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MaterialSummary(
-    materials: Map<MaterialEnum, Int>
-) {
+private fun MaterialSummary(materials: Map<MaterialEnum, Int>) {
     FlowRow(
         maxItemsInEachRow = 3,
-        modifier = Modifier.padding(16.dp)
+        modifier = Modifier.padding(16.dp),
     ) {
         for ((mat, count) in materials.toList()) {
             Card(
                 shape = CircleShape,
                 modifier = Modifier
-                    .padding(end = 5.dp, top = 5.dp, bottom = 5.dp)
+                    .padding(end = 5.dp, top = 5.dp, bottom = 5.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .padding(16.dp, 5.dp)
+                        .padding(16.dp, 5.dp),
                 ) {
                     Material(mat = mat)
 
                     Text(
                         stringResource(mat.stringRes),
                         modifier = Modifier
-                            .padding(horizontal = 5.dp)
+                            .padding(horizontal = 5.dp),
                     )
 
                     Text(
                         "x$count",
-                        color = MaterialTheme.colorScheme.secondary
+                        color = MaterialTheme.colorScheme.secondary,
                     )
                 }
             }
@@ -261,19 +274,16 @@ private fun MaterialSummary(
 }
 
 @Composable
-private fun SmallChip(
-    text: String,
-    icon: VectorIcon? = null
-) {
+private fun SmallChip(text: String, icon: VectorIcon? = null) {
     Card(
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier
-            .padding(end = 7.dp)
+            .padding(end = 7.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .padding(5.dp, 3.dp)
+                .padding(5.dp, 3.dp),
         ) {
             if (icon != null) {
                 DimmedIcon(
@@ -281,13 +291,13 @@ private fun SmallChip(
                     contentDescription = "icon",
                     modifier = Modifier
                         .padding(end = 5.dp)
-                        .size(16.dp)
+                        .size(16.dp),
                 )
             }
 
             Text(
                 text,
-                style = MaterialTheme.typography.titleSmall
+                style = MaterialTheme.typography.titleSmall,
             )
         }
     }
@@ -299,22 +309,22 @@ fun BattleExit(
     prefs: IPreferences,
     prefsCore: PrefsCore,
     onClose: () -> Unit,
-    onCopy: () -> Unit
+    onCopy: () -> Unit,
 ) {
     FgaScreen {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxSize(),
         ) {
             LazyColumn(
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(1f),
             ) {
                 battleSummaryContent(
                     reasonText = { exception.reason.displayText(LocalContext.current) },
                     state = exception.state,
                     refillEnabled = prefs.selectedServerConfigPref.resources.isNotEmpty(),
-                    ceLimitReached = exception.reason is AutoBattle.ExitReason.LimitCEs
+                    ceLimitReached = exception.reason is AutoBattle.ExitReason.LimitCEs,
                 )
             }
 
@@ -326,12 +336,12 @@ fun BattleExit(
                         .fillMaxWidth()
                         .padding(16.dp, 5.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         stringResource(R.string.stop_after_this_run),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.secondary
+                        color = MaterialTheme.colorScheme.secondary,
                     )
 
                     var stopAfterThisRun by prefsCore.stopAfterThisRun.remember()
@@ -339,7 +349,7 @@ fun BattleExit(
                     Switch(
                         checked = stopAfterThisRun,
                         onCheckedChange = { stopAfterThisRun = it },
-                        colors = FGASwitchColors()
+                        colors = FGASwitchColors(),
                     )
                 }
             }
@@ -348,7 +358,7 @@ fun BattleExit(
 
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row {
                     val allowCopy = exception.reason.let { reason ->
@@ -364,7 +374,7 @@ fun BattleExit(
 
                 Row {
                     TextButton(
-                        onClick = onClose
+                        onClick = onClose,
                     ) {
                         Text(stringResource(android.R.string.ok))
                     }
@@ -400,10 +410,10 @@ fun PreviewBattleExitContent() {
                     averageTimePerRun = 75.seconds,
                     minTurnsPerRun = 3,
                     maxTurnsPerRun = 4,
-                    averageTurnsPerRun = 3.45678
+                    averageTurnsPerRun = 3.45678,
                 ),
                 refillEnabled = true,
-                ceLimitReached = false
+                ceLimitReached = false,
             )
         }
     }

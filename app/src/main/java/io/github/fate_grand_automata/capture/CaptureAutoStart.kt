@@ -8,7 +8,6 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.enums.GameServer
-
 import java.util.concurrent.CancellationException
 
 /** Script-start fallback when service auto start did not bring up the VPN. */
@@ -38,10 +37,17 @@ object CaptureAutoStart {
                 if (!CaptureController.isSupported) return@captureSafely
                 CaptureController.ensureProxy(context)
                 val readiness = captureReadiness(context, prefs)
-                if (server != GameServer.Kr && (server != GameServer.Jp.Original || !readiness.jpReady)) return@captureSafely
+                if (server != GameServer.Kr &&
+                    (server != GameServer.Jp.Original || !readiness.jpReady)
+                ) {
+                    return@captureSafely
+                }
                 if (battle && serverCode != null) CaptureTracker.startRun(serverCode)
                 if (!prefs.captureTrackerEnabled.get() || !CaptureConsent.agreed(prefs.captureConsentVersion.get()) ||
-                    CaptureTracker.running.value) return@captureSafely
+                    CaptureTracker.running.value
+                ) {
+                    return@captureSafely
+                }
                 try {
                     if (CaptureController.consentIntent(context) != null) {
                         toast(context, R.string.capture_auto_no_consent)

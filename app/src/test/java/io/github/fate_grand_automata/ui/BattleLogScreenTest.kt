@@ -7,13 +7,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.battleLogFixture
@@ -32,6 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w360dp-h800dp-hdpi")
 class BattleLogScreenTest {
     private val composeRule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(composeRule)
     private val context get() = ApplicationProvider.getApplicationContext<android.content.Context>()
 
@@ -39,9 +40,11 @@ class BattleLogScreenTest {
     fun newestFirstAndCardOpensDetailWithOptionalSections() {
         val old = battleLogFixture("old").copy(endedAt = 1)
         val recent = battleLogFixture("new", extras = true)
-        composeRule.setContent { FGATheme(darkTheme = false) {
-            LogScreenContent(listOf(old, recent), {}, {})
-        } }
+        composeRule.setContent {
+            FGATheme(darkTheme = false) {
+                LogScreenContent(listOf(old, recent), {}, {})
+            }
+        }
         val first = composeRule.onNodeWithText(recent.configName).fetchSemanticsNode().boundsInRoot
         val second = composeRule.onNodeWithText(old.configName).fetchSemanticsNode().boundsInRoot
         org.junit.Assert.assertTrue(first.top < second.top)
@@ -58,9 +61,11 @@ class BattleLogScreenTest {
         val entry = battleLogFixture(extras = true)
         assertEquals(1, entry.bond!!.unmappedLevelUpRuns)
         assertEquals(2, entry.bond.levelUpMissedRuns)
-        composeRule.setContent { FGATheme(darkTheme = false) {
-            BattleLogDetail(entry, {})
-        } }
+        composeRule.setContent {
+            FGATheme(darkTheme = false) {
+                BattleLogDetail(entry, {})
+            }
+        }
         composeRule.onNodeWithText(context.getString(R.string.bond_levelup_missed, 2))
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Unmapped level-up quests:", substring = true).assertDoesNotExist()
@@ -68,9 +73,11 @@ class BattleLogScreenTest {
 
     @Test
     fun detailOmitsDisabledMaterialsAndBond() {
-        composeRule.setContent { FGATheme(darkTheme = false) {
-            BattleLogDetail(battleLogFixture(), {})
-        } }
+        composeRule.setContent {
+            FGATheme(darkTheme = false) {
+                BattleLogDetail(battleLogFixture(), {})
+            }
+        }
         composeRule.onNodeWithText(context.getString(R.string.bond_totals)).assertDoesNotExist()
         composeRule.onNodeWithText("x12").assertDoesNotExist()
         composeRule.onNodeWithText(context.getString(R.string.retreat_count, 3, 1, 2))
@@ -82,11 +89,21 @@ class BattleLogScreenTest {
         var entries by mutableStateOf(listOf(battleLogFixture()))
         var deletes = 0
         var clears = 0
-        composeRule.setContent { FGATheme(darkTheme = false) {
-            LogScreenContent(entries,
-                onDelete = { id -> deletes++; entries = entries.filterNot { it.id == id } },
-                onClear = { clears++; entries = emptyList() })
-        } }
+        composeRule.setContent {
+            FGATheme(darkTheme = false) {
+                LogScreenContent(
+                    entries,
+                    onDelete = { id ->
+                        deletes++
+                        entries = entries.filterNot { it.id == id }
+                    },
+                    onClear = {
+                        clears++
+                        entries = emptyList()
+                    },
+                )
+            }
+        }
         composeRule.onNodeWithText(context.getString(R.string.battle_log_delete)).performClick()
         composeRule.onNodeWithTag("log-card:sample").performClick()
         composeRule.onNodeWithText(context.getString(R.string.capture_log_delete_selected)).performClick()

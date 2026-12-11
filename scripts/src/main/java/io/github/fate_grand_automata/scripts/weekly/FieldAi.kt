@@ -22,16 +22,23 @@ object FieldAi {
     private fun JsonObject.items(key: String): List<JsonObject> =
         (this[key] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
 
-    private fun text(o: JsonObject?, key: String) = (o?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+    private fun text(o: JsonObject?, key: String) = (o?.get(key) as? JsonPrimitive)?.takeIf {
+        it.isString
+    }?.content.orEmpty()
 
     fun stageIds(phaseJson: String): List<Int> = runCatching {
         json.parseToJsonElement(phaseJson).jsonObject.items("stages")
-            .flatMap { stage -> stage.items("fieldAis").mapNotNull { (it["id"] as? JsonPrimitive)?.intOrNull } }.distinct()
+            .flatMap { stage ->
+                stage.items("fieldAis").mapNotNull { (it["id"] as? JsonPrimitive)?.intOrNull }
+            }.distinct()
     }.getOrDefault(emptyList())
 
     fun parse(fieldAiJson: String): FieldEnd = try {
         val root = json.parseToJsonElement(fieldAiJson).jsonObject
-        val ends = (root.items("mainAis") + root.items("relatedAis")).filter { text(it["aiAct"] as? JsonObject, "type") == "battleEnd" }
+        val ends = (root.items("mainAis") + root.items("relatedAis")).filter {
+            text(it["aiAct"] as? JsonObject, "type") ==
+                "battleEnd"
+        }
             .map { e ->
                 val cond = text(e, "cond")
                 val first = (e["vals"] as? JsonArray)?.firstOrNull()?.let { (it as? JsonPrimitive)?.intOrNull }

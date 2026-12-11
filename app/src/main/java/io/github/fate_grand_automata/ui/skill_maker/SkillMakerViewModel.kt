@@ -21,7 +21,7 @@ class SkillMakerViewModel @AssistedInject constructor(
     val prefs: IPreferences,
     val savedState: SavedStateHandle,
     @Assisted id: String,
-    @Assisted val profileIndex: Int
+    @Assisted val profileIndex: Int,
 ) : ViewModel() {
     val battleConfig = prefs.forBattleConfig(id).executionProfile(profileIndex)
 
@@ -61,9 +61,11 @@ class SkillMakerViewModel @AssistedInject constructor(
 
     // A hand-edited skill command can contain more command spells than a quest actually grants.
     private val _commandSpellRemaining = mutableIntStateOf(
-        (MAX_COMMAND_SPELLS - model.skillCommand.count {
-            it is SkillMakerEntry.Action && it.action is AutoSkillAction.CommandSpell
-        }).coerceIn(0..MAX_COMMAND_SPELLS)
+        (
+            MAX_COMMAND_SPELLS - model.skillCommand.count {
+                it is SkillMakerEntry.Action && it.action is AutoSkillAction.CommandSpell
+            }
+            ).coerceIn(0..MAX_COMMAND_SPELLS),
     )
     val commandSpellRemaining: State<Int> = _commandSpellRemaining
 
@@ -87,20 +89,22 @@ class SkillMakerViewModel @AssistedInject constructor(
             state.wave
         } else {
             model.skillCommand.count { it is SkillMakerEntry.Next.Wave } + 1
-        }
+        },
     )
     private val _turn = mutableIntStateOf(
-        if (state.skillString != null){
+        if (state.skillString != null) {
             state.turn
         } else {
             model.skillCommand.count { it is SkillMakerEntry.Next } + 1
-        }
+        },
     )
 
     private val _currentIndex = mutableIntStateOf(
         if (state.skillString != null) {
             state.currentIndex
-        } else model.skillCommand.lastIndex
+        } else {
+            model.skillCommand.lastIndex
+        },
     )
     val currentIndex: State<Int> = _currentIndex
 
@@ -113,7 +117,7 @@ class SkillMakerViewModel @AssistedInject constructor(
             wave = wave.value,
             turn = turn.value,
             currentSkill = currentSkill,
-            currentIndex = currentIndex.value
+            currentIndex = currentIndex.value,
         )
 
         savedState[::savedState.name] = saveState
@@ -151,10 +155,9 @@ class SkillMakerViewModel @AssistedInject constructor(
             model.skillCommand[currentIndex.value] = value
         }
 
-    private fun reverseIterate(): List<SkillMakerEntry> =
-        model.skillCommand
-            .take(currentIndex.value + 1)
-            .reversed()
+    private fun reverseIterate(): List<SkillMakerEntry> = model.skillCommand
+        .take(currentIndex.value + 1)
+        .reversed()
 
     private val _enemyTarget = mutableStateOf(state.enemyTarget)
 
@@ -234,13 +237,15 @@ class SkillMakerViewModel @AssistedInject constructor(
             SkillMakerEntry.Action(
                 when (skill) {
                     is Skill.Servant -> AutoSkillAction.ServantSkill(skill, targets)
+
                     is Skill.Master -> AutoSkillAction.MasterSkill(skill, targets.firstOrNull())
+
                     is Skill.CommandSpell -> {
                         --_commandSpellRemaining.intValue
                         AutoSkillAction.CommandSpell(skill, targets.firstOrNull())
                     }
-                }
-            )
+                },
+            ),
         )
 
         back()
@@ -276,10 +281,7 @@ class SkillMakerViewModel @AssistedInject constructor(
         back()
     }
 
-    fun commitOrderChange(
-        starting: OrderChangeMember.Starting,
-        sub: OrderChangeMember.Sub
-    ) {
+    fun commitOrderChange(starting: OrderChangeMember.Starting, sub: OrderChangeMember.Sub) {
         // some users first click on l and then on order change
         // removes the last action if it was l
         if (_currentIndex.intValue > 0) {
@@ -296,9 +298,9 @@ class SkillMakerViewModel @AssistedInject constructor(
             SkillMakerEntry.Action(
                 AutoSkillAction.OrderChange(
                     starting,
-                    sub
-                )
-            )
+                    sub,
+                ),
+            ),
         )
 
         back()
@@ -328,7 +330,7 @@ class SkillMakerViewModel @AssistedInject constructor(
             prevStage()
             prevTurn()
         }
-        if (last is SkillMakerEntry.Next.Turn){
+        if (last is SkillMakerEntry.Next.Turn) {
             prevTurn()
         }
 
@@ -356,18 +358,21 @@ class SkillMakerViewModel @AssistedInject constructor(
                 }
 
                 is SkillMakerEntry.Action -> {
-                    when(last.action) {
+                    when (last.action) {
                         is AutoSkillAction.TargetEnemy -> {
                             deleteSelected()
                             revertToPreviousEnemyTarget()
                         }
+
                         is AutoSkillAction.CommandSpell -> {
                             ++_commandSpellRemaining.intValue
                             deleteSelected()
                         }
+
                         else -> deleteSelected()
                     }
                 }
+
                 is SkillMakerEntry.Start -> {
                     // Do nothing
                 }

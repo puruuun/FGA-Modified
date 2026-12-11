@@ -31,7 +31,9 @@ class SkillLevelDigits @Inject constructor(
         if (why != null) {
             // The crop is cut only for the record, which is written first and never decides the stop.
             if (recorder.enabled) {
-                region.getPattern(ENGINE_TAG).use { crop -> recorder.record(kind, region, crop, null, why, null, EngineUnknownReason.unavailable(why), started) }
+                region.getPattern(ENGINE_TAG).use { crop ->
+                    recorder.record(kind, region, crop, null, why, null, EngineUnknownReason.unavailable(why), started)
+                }
             }
             throw EngineUnavailableException(why)
         }
@@ -41,8 +43,14 @@ class SkillLevelDigits @Inject constructor(
             val failure = read.failure(null)
             val unread = when {
                 level != null -> null
+
                 failure != null -> failure
-                else -> EngineUnknownReason.refused((read.field as EngineSkillField.Unknown).reason, read.text, read.detail)
+
+                else -> EngineUnknownReason.refused(
+                    (read.field as EngineSkillField.Unknown).reason,
+                    read.text,
+                    read.detail,
+                )
             }
             if (recorder.enabled) recorder.record(kind, region, crop, read, null, level, unread, started)
             if (failure != null) throw EngineUnavailableException(failure)

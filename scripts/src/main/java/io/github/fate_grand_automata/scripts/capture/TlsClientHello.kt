@@ -104,8 +104,7 @@ object TlsClientHello {
     private fun readUint16(bytes: ByteArray, offset: Int): Int =
         ((bytes[offset].toInt() and 0xFF) shl 8) or (bytes[offset + 1].toInt() and 0xFF)
 
-    private fun readUint24(bytes: ByteArray, offset: Int): Int =
-        ((bytes[offset].toInt() and 0xFF) shl 16) or
-            ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
-            (bytes[offset + 2].toInt() and 0xFF)
+    private fun readUint24(bytes: ByteArray, offset: Int): Int = ((bytes[offset].toInt() and 0xFF) shl 16) or
+        ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
+        (bytes[offset + 2].toInt() and 0xFF)
 }

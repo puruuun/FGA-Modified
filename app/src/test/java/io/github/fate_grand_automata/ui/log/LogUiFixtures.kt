@@ -2,13 +2,10 @@ package io.github.fate_grand_automata.ui.log
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import io.github.fate_grand_automata.capture.GameNameMap
-import io.github.fate_grand_automata.capture.outsideNames
-import java.io.File
-import android.graphics.BitmapFactory
 import coil3.ImageLoader
 import coil3.asImage
 import coil3.decode.DataSource
@@ -16,18 +13,28 @@ import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
-import java.net.URI
 import io.github.fate_grand_automata.capture.CaptureLogItem
+import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.outsideFixture
+import io.github.fate_grand_automata.capture.outsideNames
 import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
+import java.io.File
+import java.net.URI
 
 internal fun resourceLogFixture(keys: Set<String>): List<CaptureLogItem> {
     fun counts(type: Int) = keys.filter { it.substringBefore(':').toInt() == type }
         .associate { it.substringAfter(':').toLong() to 1L }
-    val period = OutsidePeriod("synthetic", 1).add(ChangeSource.of("present/receive"),
-        AccountDelta(items = counts(2), svts = counts(LogResource.SVT), commandCodes = counts(LogResource.COMMAND_CODE)), 2)
+    val period = OutsidePeriod("synthetic", 1).add(
+        ChangeSource.of("present/receive"),
+        AccountDelta(
+            items = counts(2),
+            svts = counts(LogResource.SVT),
+            commandCodes = counts(LogResource.COMMAND_CODE),
+        ),
+        2,
+    )
     return listOf(CaptureLogItem(outside = outsideFixture().copy(period = period)))
 }
 
@@ -39,8 +46,17 @@ internal fun localIconLoader(context: Context) = ImageLoader.Builder(context).co
                 check(uri.scheme == "file")
                 BitmapFactory.decodeFile(File(uri).path)
             }.getOrNull()
-            return if (bitmap == null) ErrorResult(image = null, request = chain.request, throwable = java.io.IOException("Synthetic missing local icon"))
-            else SuccessResult(image = bitmap.asImage(), request = chain.request, dataSource = DataSource.DISK)
+            return if (bitmap ==
+                null
+            ) {
+                ErrorResult(
+                    image = null,
+                    request = chain.request,
+                    throwable = java.io.IOException("Synthetic missing local icon"),
+                )
+            } else {
+                SuccessResult(image = bitmap.asImage(), request = chain.request, dataSource = DataSource.DISK)
+            }
         }
     })
 }.build()

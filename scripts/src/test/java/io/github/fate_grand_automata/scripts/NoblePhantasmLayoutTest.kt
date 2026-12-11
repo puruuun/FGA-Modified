@@ -40,7 +40,9 @@ class NoblePhantasmLayoutTest {
         val grand = SupportNpLayout.noblePhantasmCrop(row, true, prefix)
         assertThat(grand.x).isEqualTo(row.x + SupportNpLayout.GRAND_ICON_X + SupportNpLayout.TEXT_START_OFFSET)
         assertThat(grand.right).isEqualTo(prefix.x - SupportNpLayout.LEVEL_CROP_GAP)
-        assertThat(grand.y).isEqualTo(prefix.y - SupportNpLayout.NAME_LINE_OFFSET - SupportNpLayout.CROP_VERTICAL_MARGIN)
+        assertThat(
+            grand.y,
+        ).isEqualTo(prefix.y - SupportNpLayout.NAME_LINE_OFFSET - SupportNpLayout.CROP_VERTICAL_MARGIN)
         assertThat(grand.bottom).isEqualTo(prefix.bottom + SupportNpLayout.CROP_VERTICAL_MARGIN)
 
         val normal = SupportNpLayout.noblePhantasmCrop(row, false, prefix)

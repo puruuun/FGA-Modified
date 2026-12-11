@@ -39,7 +39,9 @@ class LicenseScreenTest {
         }
         composeRule.onAllNodesWithText("Open-source notices").assertCountEquals(1)
         composeRule.onNodeWithText("Open-source notices").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("tract-core 0.23.10").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("tract-core 0.23.10").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onAllNodesWithText("Notice one").assertCountEquals(1)
         composeRule.onAllNodesWithText("MIT License text").assertCountEquals(0)
     }
@@ -63,13 +65,23 @@ class LicenseScreenTest {
         composeRule.onAllNodesWithText("Open-source notices").assertCountEquals(1)
         composeRule.onNodeWithText("Open-source notices").performClick()
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Third-party notices of this app (libraries and data)").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText(
+                "Third-party notices of this app (libraries and data)",
+            ).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
     @Test fun `both assets are shown in order and an unreadable one adds nothing`() {
         runBlocking {
-            val both = loadNoticeAssets(NOTICE_ASSETS) { if (it == ANDROID_NOTICES_ASSET) "android one\n\nandroid two" else "engine one" }
+            val both = loadNoticeAssets(NOTICE_ASSETS) {
+                if (it ==
+                    ANDROID_NOTICES_ASSET
+                ) {
+                    "android one\n\nandroid two"
+                } else {
+                    "engine one"
+                }
+            }
             assertEquals(listOf("android one", "android two", "engine one"), both)
             val engineOnly = loadNoticeAssets(NOTICE_ASSETS) {
                 if (it == ANDROID_NOTICES_ASSET) throw java.io.IOException("unreadable") else "engine one"
@@ -80,7 +92,13 @@ class LicenseScreenTest {
     }
 
     private fun awaitOrFail(latch: CountDownLatch, message: String) {
-        if (!latch.await(LATCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)) throw AssertionError("Timed out after ${LATCH_TIMEOUT_SECONDS}s: $message")
+        if (!latch.await(
+                LATCH_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS,
+            )
+        ) {
+            throw AssertionError("Timed out after ${LATCH_TIMEOUT_SECONDS}s: $message")
+        }
     }
 
     private fun cancelWhileReading(names: List<String>, onLoaded: (List<String>) -> Unit): List<String> {
@@ -89,14 +107,16 @@ class LicenseScreenTest {
         val reads = CopyOnWriteArrayList<String>()
         runBlocking {
             val job = launch(Dispatchers.Default) {
-                onLoaded(loadNoticesOrEmpty {
-                    loadNoticeAssets(names) {
-                        reads += it
-                        reading.countDown()
-                        awaitOrFail(release, "the test never released the read")
-                        "paragraph of $it"
-                    }
-                })
+                onLoaded(
+                    loadNoticesOrEmpty {
+                        loadNoticeAssets(names) {
+                            reads += it
+                            reading.countDown()
+                            awaitOrFail(release, "the test never released the read")
+                            "paragraph of $it"
+                        }
+                    },
+                )
             }
             awaitOrFail(reading, "no asset was read: the load never started or never called the reader")
             job.cancel()

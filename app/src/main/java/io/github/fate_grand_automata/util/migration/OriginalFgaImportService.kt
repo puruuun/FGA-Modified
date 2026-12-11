@@ -16,14 +16,14 @@ import javax.inject.Inject
 class OriginalFgaImportService @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val prefsCore: PrefsCore,
-    private val prefs: IPreferences
+    private val prefs: IPreferences,
 ) {
     fun run(
         selection: ImportSelection,
         scripts: Uri?,
         images: Uri?,
         overwriteImages: Boolean,
-        onProgress: (OriginalImportProgress) -> Unit
+        onProgress: (OriginalImportProgress) -> Unit,
     ): OriginalImportReport {
         val store = object : ImportedScriptStore {
             override fun existing() = prefs.battleConfigs.map { it.export() }
@@ -46,19 +46,24 @@ class OriginalFgaImportService @Inject constructor(
         }
         val destination = if (selection.images) {
             prefsCore.dirRoot.get().takeIf { it.isNotBlank() }?.let { document(Uri.parse(it)) }
-        } else null
+        } else {
+            null
+        }
         return OriginalFgaImporter(store).run(
-            selection, if (selection.scripts) document(scripts) else null,
-            if (selection.images) document(images) else null, destination, overwriteImages, onProgress
+            selection,
+            if (selection.scripts) document(scripts) else null,
+            if (selection.images) document(images) else null,
+            destination,
+            overwriteImages,
+            onProgress,
         )
     }
 }
 
-private class SafImportDocument(
-    private val file: DocumentFile,
-    private val resolver: ContentResolver
-) : ImportDocument {
+private class SafImportDocument(private val file: DocumentFile, private val resolver: ContentResolver) :
+    ImportDocument {
     override val name get() = file.name ?: throw IOException("Unnamed document")
+
     // Different SAF tree grants can refer to the same file. URI equality alone is insufficient.
     override val identity get() = "${file.uri.authority}:${DocumentsContract.getDocumentId(file.uri)}"
     override val isDirectory get() = file.isDirectory
@@ -69,7 +74,8 @@ private class SafImportDocument(
     override fun openInput() = resolver.openInputStream(file.uri) ?: throw IOException("Cannot read document")
     override fun openOutput() = resolver.openOutputStream(file.uri, "wt") ?: throw IOException("Cannot write document")
     override fun createDirectory(name: String) = SafImportDocument(
-        file.createDirectory(name) ?: throw IOException("Cannot create directory"), resolver
+        file.createDirectory(name) ?: throw IOException("Cannot create directory"),
+        resolver,
     )
     override fun createFile(name: String): ImportDocument {
         val mime = when (name.substringAfterLast('.').lowercase()) {
@@ -81,5 +87,7 @@ private class SafImportDocument(
         }
         return SafImportDocument(file.createFile(mime, name) ?: throw IOException("Cannot create document"), resolver)
     }
-    override fun delete() { check(file.delete()) { "Cannot remove incomplete document" } }
+    override fun delete() {
+        check(file.delete()) { "Cannot remove incomplete document" }
+    }
 }

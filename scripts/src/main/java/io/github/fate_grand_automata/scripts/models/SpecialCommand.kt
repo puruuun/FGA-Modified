@@ -1,8 +1,6 @@
 package io.github.fate_grand_automata.scripts.models
 
-sealed class SpecialCommand(
-    val autoSkillCode: Char,
-){
+sealed class SpecialCommand(val autoSkillCode: Char) {
     /**
      * The "t" character that represents the enemy target.
      * This followed by the enemy target code: 1-9 or R, or the two-digit 10, 11 or 12 (greedy).

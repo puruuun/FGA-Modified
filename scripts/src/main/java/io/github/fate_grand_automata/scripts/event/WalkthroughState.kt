@@ -8,7 +8,7 @@ class WalkthroughState(
     val cleared: MutableMap<Int, Int> = mutableMapOf(),
     val counters: MutableMap<Int, Int> = mutableMapOf(),
     val done: MutableSet<Int> = mutableSetOf(),
-    var tracked: Set<Int>? = null
+    var tracked: Set<Int>? = null,
 ) {
     fun copy() = WalkthroughState(clock, cleared.toMutableMap(), counters.toMutableMap(), done.toMutableSet(), tracked)
 
@@ -16,9 +16,8 @@ class WalkthroughState(
 
     fun questCleared(id: Int) = (cleared[id] ?: 0) >= 1 || (tracked != null && id !in tracked!!)
 
-    fun isOpen(m: EventMission): Boolean =
-        (m.gates.openAt ?: Long.MIN_VALUE) <= clock && clock < m.endedAt &&
-            m.gates.missionIds.all { it in done } && m.gates.questIds.all { questCleared(it) }
+    fun isOpen(m: EventMission): Boolean = (m.gates.openAt ?: Long.MIN_VALUE) <= clock && clock < m.endedAt &&
+        m.gates.missionIds.all { it in done } && m.gates.questIds.all { questCleared(it) }
 
     fun counterKey(m: EventMission) = m.detailId ?: -m.id
 
@@ -31,7 +30,9 @@ class WalkthroughState(
                 if (m.id in done || !isOpen(m)) continue
                 val finished = if (m.meta) {
                     done.count { id -> missions.none { it.id == id && it.meta } } >= m.route.target
-                } else counted(m) && remaining(m) <= 0
+                } else {
+                    counted(m) && remaining(m) <= 0
+                }
                 if (finished) {
                     done += m.id
                     changed = true
@@ -66,7 +67,11 @@ class WalkthroughState(
             progress.conditionProgress.forEach { (id, n) -> if (n > 0) state.counters[id] = n }
             for (m in missions.missions) {
                 val rem = EventMissionRoute.remaining(m, progress)
-                if (state.counted(m) && m.detailId == null) state.counters[state.counterKey(m)] = maxOf(0, m.route.target - rem)
+                if (state.counted(m) &&
+                    m.detailId == null
+                ) {
+                    state.counters[state.counterKey(m)] = maxOf(0, m.route.target - rem)
+                }
                 if (progress.missionStates[m.id] in doneStates || rem == 0) state.done += m.id
             }
             state.settle(missions.missions)

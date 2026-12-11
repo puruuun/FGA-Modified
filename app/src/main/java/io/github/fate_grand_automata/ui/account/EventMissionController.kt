@@ -40,7 +40,13 @@ internal class EventMissionController(
     keys: Flow<EventMissionKey?>,
     mode: Flow<WalkthroughMode>,
     private val read: suspend () -> EventMissionRawTables?,
-    private val load: suspend (server: String, raw: EventMissionRawTables?, mode: WalkthroughMode, recalculate: Boolean, now: Long) -> EventMissionOverview,
+    private val load: suspend (
+        server: String,
+        raw: EventMissionRawTables?,
+        mode: WalkthroughMode,
+        recalculate: Boolean,
+        now: Long,
+    ) -> EventMissionOverview,
     private val clock: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
     private val recalcCount = MutableStateFlow(0)

@@ -21,8 +21,13 @@ data class ChaldeaAccess(val root: RootState, val shizuku: ShizukuState) {
 /** Reads the result of `su -c id`. */
 object RootProbe {
     /** Granted only for a finished run that exited 0 and printed a `uid=0` line. A missing `su` is Unavailable too. */
-    fun parse(exitCode: Int, lines: List<String>, timedOut: Boolean): RootState =
-        if (!timedOut && exitCode == 0 && lines.any { it.trimStart().startsWith("uid=0") }) RootState.Granted else RootState.Unavailable
+    fun parse(exitCode: Int, lines: List<String>, timedOut: Boolean): RootState = if (!timedOut && exitCode == 0 &&
+        lines.any { it.trimStart().startsWith("uid=0") }
+    ) {
+        RootState.Granted
+    } else {
+        RootState.Unavailable
+    }
 }
 
 /** Whether the root dialog of Magisk / KernelSU may be shown for a probe. */
@@ -40,10 +45,7 @@ data class ProbeTicket(val kind: ProbeKind, val epoch: Int)
  *   bind, but only when the stored flag says root was granted before.
  * - Nothing starts while a script runs; the wish is kept and starts when the script ends. Only one probe runs.
  */
-class RootProbePolicy(
-    private val storedFlag: () -> Boolean,
-    private val setStoredFlag: (Boolean) -> Unit,
-) {
+class RootProbePolicy(private val storedFlag: () -> Boolean, private val setStoredFlag: (Boolean) -> Unit) {
     private val lock = Any()
     private var _state = RootState.Unchecked
     private var running = false

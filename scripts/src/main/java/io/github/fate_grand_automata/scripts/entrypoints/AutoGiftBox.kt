@@ -25,7 +25,8 @@ class AutoGiftBox @Inject constructor(
     private val connectionRetry: ConnectionRetry,
     engine: GiftCountEngine,
     recorder: GiftCountEngineRecorder,
-) : EntryPoint(exitManager), IFgoAutomataApi by api {
+) : EntryPoint(exitManager),
+    IFgoAutomataApi by api {
     private val countReader = GiftCountReader(api, engine, recorder)
 
     sealed class ExitReason {
@@ -50,23 +51,21 @@ class AutoGiftBox @Inject constructor(
         }.let { x -> Region(x, -115, 300, 100) } + giftLocation
     }
 
-    internal data class IterationResult(
-        val pickedStacks: Int = 0,
-        val pickedGoldEmbers: Int = 0
-    ) {
-        operator fun plus(other: IterationResult): IterationResult {
-            return IterationResult(
-                pickedStacks + other.pickedStacks,
-                pickedGoldEmbers + other.pickedGoldEmbers
-            )
-        }
+    internal data class IterationResult(val pickedStacks: Int = 0, val pickedGoldEmbers: Int = 0) {
+        operator fun plus(other: IterationResult): IterationResult = IterationResult(
+            pickedStacks + other.pickedStacks,
+            pickedGoldEmbers + other.pickedGoldEmbers,
+        )
     }
 
     override fun script(): Nothing {
         var totalSelected = IterationResult()
-        val xpOffsetX = locations.scriptArea.find(listOf(images[Images.GoldXP], images[Images.SilverXP], images[Images.Gold5StarXP]))
-            ?.region?.center?.x
-            ?: throw ExitException(ExitReason.NoEmbersFound)
+        val xpOffsetX =
+            locations.scriptArea.find(
+                listOf(images[Images.GoldXP], images[Images.SilverXP], images[Images.Gold5StarXP]),
+            )
+                ?.region?.center?.x
+                ?: throw ExitException(ExitReason.NoEmbersFound)
 
         val checkRegion = Region(xpOffsetX + 1320, 350, 140, 1500)
         val scrollEndRegion = Region(100 + checkRegion.x, 1320, 320, 60)
@@ -84,7 +83,9 @@ class AutoGiftBox @Inject constructor(
                     if (connectionRetry.needsToRetry()) connectionRetry.retry() else break
                 }
                 receiveSelectedClick.click()
-            } else break
+            } else {
+                break
+            }
         } while (
             totalSelected.pickedGoldEmbers < prefs.maxGoldEmberTotalCount &&
             receiveEnabledPattern in receiveEnabledRegion
@@ -93,15 +94,12 @@ class AutoGiftBox @Inject constructor(
         throw ExitException(
             ExitReason.CannotSelectAnyMore(
                 totalSelected.pickedStacks,
-                totalSelected.pickedGoldEmbers
-            )
+                totalSelected.pickedGoldEmbers,
+            ),
         )
     }
 
-    private fun iteration(
-        checkRegion: Region,
-        scrollEndRegion: Region
-    ): IterationResult {
+    private fun iteration(checkRegion: Region, scrollEndRegion: Region): IterationResult {
         var iterationResult = IterationResult(0, 0)
         var aroundEnd = false
         var nullStreak = 0
@@ -121,14 +119,16 @@ class AutoGiftBox @Inject constructor(
 
             swipe(
                 locations.giftBoxSwipeStart,
-                locations.giftBoxSwipeEnd
+                locations.giftBoxSwipeEnd,
             )
 
             if (aroundEnd) {
                 // Once we're around the end, stop after we don't pick anything consecutively
                 if (picked.pickedStacks == 0) {
                     ++nullStreak
-                } else nullStreak = 0
+                } else {
+                    nullStreak = 0
+                }
 
                 if (nullStreak >= MAX_NULL_STREAK) {
                     break
@@ -165,7 +165,11 @@ class AutoGiftBox @Inject constructor(
 
                     if (count == null) {
                         // Owner, 2026-12-02 (#811): a card is never collected on a guessed count.
-                        messages.log(ScriptLog.GiftBox("gold ember card at ${gift.region.location} skipped, count unknown: ${reading.unknownReason}"))
+                        messages.log(
+                            ScriptLog.GiftBox(
+                                "gold ember card at ${gift.region.location} skipped, count unknown: ${reading.unknownReason}",
+                            ),
+                        )
                         continue
                     } else if (count > prefs.maxGoldEmberStackSize) {
                         continue

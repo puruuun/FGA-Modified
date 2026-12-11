@@ -24,7 +24,10 @@ class SupportEngineCheck @Inject constructor(
 ) {
     private val readsScore: Boolean
         get() = supportPrefs.score62Check ||
-            (supportPrefs.grandScore16Check && supportPrefs.grandServant && SupportScoreSelection.showsGrandScore(api.prefs.gameServer))
+            (
+                supportPrefs.grandScore16Check && supportPrefs.grandServant &&
+                    SupportScoreSelection.showsGrandScore(api.prefs.gameServer)
+                )
 
     /** Why a condition that is on cannot be read, or null when every one can (or none is on). Loads the engine. */
     fun unavailableReason(): String? {

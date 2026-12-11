@@ -4,45 +4,45 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.di.script.ScriptsModule
+import io.github.fate_grand_automata.runner.RunEngines
+import io.github.fate_grand_automata.scripts.modules.BondCrop
+import io.github.fate_grand_automata.scripts.modules.EngineBondField
+import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
+import io.github.fate_grand_automata.scripts.modules.EngineGiftField
+import io.github.fate_grand_automata.scripts.modules.EngineGiftUnknownReason
+import io.github.fate_grand_automata.scripts.modules.EngineSkillField
+import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
+import io.github.fate_grand_automata.scripts.modules.EngineTurnsField
+import io.github.fate_grand_automata.scripts.modules.EngineTurnsUnknownReason
+import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
+import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
+import io.github.fate_grand_automata.scripts.modules.NoBondEngine
+import io.github.fate_grand_automata.scripts.modules.NoGiftCountEngine
+import io.github.fate_grand_automata.scripts.modules.NoNpTurnsEngine
+import io.github.fate_grand_automata.scripts.modules.NoSkillLevelEngine
+import io.github.fate_grand_automata.scripts.modules.NoWeeklyEngine
+import io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine
+import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
+import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
+import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
 import io.github.fate_grand_automata.scripts.supportSelection.NoSupportNpLevelEngine
 import io.github.fate_grand_automata.scripts.supportSelection.NoSupportScoreEngine
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
-import io.github.fate_grand_automata.runner.RunEngines
-import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
-import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
+import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Pattern
-import java.lang.reflect.Proxy
-import java.util.concurrent.atomic.AtomicInteger
-import kotlin.test.assertNull
-import io.github.fate_grand_automata.scripts.modules.EngineSkillField
-import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
-import io.github.fate_grand_automata.scripts.modules.BondCrop
-import io.github.fate_grand_automata.scripts.modules.EngineGiftField
-import io.github.fate_grand_automata.scripts.modules.EngineGiftUnknownReason
-import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
-import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
-import io.github.fate_grand_automata.scripts.modules.NoGiftCountEngine
-import io.github.fate_grand_automata.scripts.modules.NoWeeklyEngine
-import io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine
-import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
-import io.github.fate_grand_automata.scripts.modules.EngineBondField
-import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
-import io.github.fate_grand_automata.scripts.modules.EngineTurnsField
-import io.github.fate_grand_automata.scripts.modules.EngineTurnsUnknownReason
-import io.github.fate_grand_automata.scripts.modules.NoBondEngine
-import io.github.fate_grand_automata.scripts.modules.NoNpTurnsEngine
-import io.github.fate_grand_automata.scripts.modules.NoSkillLevelEngine
-import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import io.github.lib_automata.ExitManager
 import java.io.File
+import java.lang.reflect.Proxy
 import java.util.Properties
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 @RunWith(RobolectricTestRunner::class)
@@ -52,7 +52,10 @@ class SupportScoreEngineBindingTest {
 
     @Test fun `without the engine the engine is never created`() {
         var created = 0
-        val engine = supportScoreEngineFor(false) { created++; error("created without the engine") }
+        val engine = supportScoreEngineFor(false) {
+            created++
+            error("created without the engine")
+        }
         assertSame(NoSupportScoreEngine, engine)
         assertEquals(0, created)
     }
@@ -63,7 +66,11 @@ class SupportScoreEngineBindingTest {
     }
 
     @Test fun `the script provider binds the engine exactly when this build carries it`() {
-        val engine = ScriptsModule.provideSupportScoreEngine(context, ExitManager(), ScriptsModule.provideNativeReader())
+        val engine = ScriptsModule.provideSupportScoreEngine(
+            context,
+            ExitManager(),
+            ScriptsModule.provideNativeReader(),
+        )
         if (BuildConfig.NATIVE_READER) {
             assertIs<RustSupportScoreEngine>(engine)
             engine.close()
@@ -75,13 +82,20 @@ class SupportScoreEngineBindingTest {
 
     @Test fun `the NP level engine is the run's score engine when it reads levels, and none otherwise`() {
         assertSame(NoSupportNpLevelEngine, supportNpLevelEngineFor(NoSupportScoreEngine))
-        assertSame(NoSupportNpLevelEngine, supportNpLevelEngineFor(object : SupportScoreEngine by NoSupportScoreEngine {}))
+        assertSame(
+            NoSupportNpLevelEngine,
+            supportNpLevelEngineFor(object : SupportScoreEngine by NoSupportScoreEngine {}),
+        )
         val rust = RustSupportScoreEngine(RustScoreNative, { File("unused.onnx") })
         assertSame<Any>(rust, supportNpLevelEngineFor(rust))
     }
 
     @Test fun `the script provider gives the NP level engine exactly when this build carries the engine`() {
-        val scoreEngine = ScriptsModule.provideSupportScoreEngine(context, ExitManager(), ScriptsModule.provideNativeReader())
+        val scoreEngine = ScriptsModule.provideSupportScoreEngine(
+            context,
+            ExitManager(),
+            ScriptsModule.provideNativeReader(),
+        )
         val npEngine = ScriptsModule.provideSupportNpLevelEngine(scoreEngine)
         if (BuildConfig.NATIVE_READER) {
             assertSame<Any>(scoreEngine, npEngine)
@@ -175,7 +189,11 @@ class SupportScoreEngineBindingTest {
         assertNull(scoreEngine.loadTime)
     }
 
-    private val unusedPattern = Proxy.newProxyInstance(Pattern::class.java.classLoader, arrayOf(Pattern::class.java)) { _, method, _ ->
+    private val unusedPattern = Proxy.newProxyInstance(Pattern::class.java.classLoader, arrayOf(Pattern::class.java)) {
+            _,
+            method,
+            _,
+        ->
         error("the closed engine touched the crop: ${method.name}")
     } as Pattern
 
@@ -188,7 +206,9 @@ class SupportScoreEngineBindingTest {
 
     // #795
     @Test fun `the Korean model is packaged exactly when NATIVE_READER is true`() {
-        val pin = Properties().apply { File(System.getProperty("fga.koreanOcrModelPin")!!).inputStream().use { load(it) } }
+        val pin = Properties().apply {
+            File(System.getProperty("fga.koreanOcrModelPin")!!).inputStream().use { load(it) }
+        }
         val model = pin.getProperty("file")!!.trim()
         val assets = context.assets.list("ocr").orEmpty()
         assertEquals(assets.contains(model), BuildConfig.NATIVE_READER)

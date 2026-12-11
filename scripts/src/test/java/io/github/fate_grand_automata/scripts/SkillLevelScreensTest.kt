@@ -84,7 +84,7 @@ class SkillLevelScreensTest {
         assertEquals(SkillLevelScores(0.998, null, 1.0), scores)
         assertEquals(
             "scores label-append=0.998 label-skill=<0.30 reselect=1.000 detected=Append",
-            scores.describe(SkillLevelMode.Append)
+            scores.describe(SkillLevelMode.Append),
         )
         assertEquals("scores label-append=0.998 label-skill=<0.30 reselect=1.000 detected=none", scores.describe(null))
     }

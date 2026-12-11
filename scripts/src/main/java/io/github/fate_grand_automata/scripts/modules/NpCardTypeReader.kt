@@ -65,14 +65,18 @@ class NpCardTypeReader(
         if (why != null) {
             val reason = EngineUnknownReason.unavailable(why)
             if (recorder.enabled) {
-                region.getPattern(ENGINE_TAG).use { crop -> recorder.record(region, crop, null, why, null, reason, started) }
+                region.getPattern(ENGINE_TAG).use { crop ->
+                    recorder.record(region, crop, null, why, null, reason, started)
+                }
             }
             return TurnsReading("", null, reason)
         }
         return region.getPattern(ENGINE_TAG).use { crop ->
             val read = engine.readNpTurns(crop)
             val turns = read.field.turnsOrNull
-            val reason = if (turns != null) null else {
+            val reason = if (turns != null) {
+                null
+            } else {
                 val field = read.field as EngineTurnsField.Unknown
                 EngineUnknownReason.refused(field.reason, read.text, read.detail)
             }

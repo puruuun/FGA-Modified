@@ -14,8 +14,11 @@ class WeeklyPanelDiagnostics @Inject constructor(private val storage: IStoragePr
     private val run = System.currentTimeMillis()
     private var count = 0
     private var probe = false
-    override val enabled get() = BuildConfig.BUILD_TYPE == "beta" && count < if (probe) WeeklyProbe.DIAGNOSTIC_LIMIT else 8
-    override fun startProbe() { probe = true }
+    override val enabled get() = BuildConfig.BUILD_TYPE == "beta" &&
+        count < if (probe) WeeklyProbe.DIAGNOSTIC_LIMIT else 8
+    override fun startProbe() {
+        probe = true
+    }
 
     private val mapLines = ArrayList<String>()
 
@@ -35,14 +38,19 @@ class WeeklyPanelDiagnostics @Inject constructor(private val storage: IStoragePr
         val path = "weeklyRoute/$run/map.log"
         try {
             // Not text/plain: SAF providers append ".txt" to that type, so the next findFile("map.log") misses and creates "map (1).log.txt".
-            storage.writeDiagnosticFile(path, "application/octet-stream") { it.write(mapLines.joinToString("\n").toByteArray(Charsets.UTF_8)) }
+            storage.writeDiagnosticFile(path, "application/octet-stream") {
+                it.write(mapLines.joinToString("\n").toByteArray(Charsets.UTF_8))
+            }
             flushed = mapLines.size
         } catch (e: Exception) {
             timber.log.Timber.tag(WEEKLY_ROUTE_TAG).w(e, "map log write failed path=%s", path)
         }
     }
 
-    private companion object { const val MAP_LOG_LIMIT = 5000; const val MAP_LOG_FLUSH_EVERY = 10 }
+    private companion object {
+        const val MAP_LOG_LIMIT = 5000
+        const val MAP_LOG_FLUSH_EVERY = 10
+    }
 
     override fun saveEvidence(image: Pattern, questId: Int): String? {
         if (BuildConfig.BUILD_TYPE != "beta" || !probe) return null

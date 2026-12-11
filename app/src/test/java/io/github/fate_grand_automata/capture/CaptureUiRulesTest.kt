@@ -32,9 +32,11 @@ class CaptureUiRulesTest {
     }
 
     @Test fun buttonRequiresAllThreeConditions() {
-        for (enabled in listOf(false, true)) for (api in listOf(28, 29, 36)) {
-            for (installed in listOf(false, true)) {
-                assertEquals(enabled && api >= 29 && installed, captureButtonVisible(enabled, api, installed))
+        for (enabled in listOf(false, true)) {
+            for (api in listOf(28, 29, 36)) {
+                for (installed in listOf(false, true)) {
+                    assertEquals(enabled && api >= 29 && installed, captureButtonVisible(enabled, api, installed))
+                }
             }
         }
     }
@@ -47,10 +49,11 @@ class CaptureUiRulesTest {
 
     private fun summary(recoverAt: Long, now: Long = 1000, max: Long = 100): AccountSummary {
         val game = Json.parseToJsonElement(
-            """[{"userId":"1","name":"Master","lv":120,"actMax":$max,"actRecoverAt":$recoverAt}]"""
+            """[{"userId":"1","name":"Master","lv":120,"actMax":$max,"actRecoverAt":$recoverAt}]""",
         ).jsonArray
         return AccountSummary.from(
-            AccountState(mapOf("userGame" to game), Json.parseToJsonElement("[]").jsonArray, null, 1, 1), now
+            AccountState(mapOf("userGame" to game), Json.parseToJsonElement("[]").jsonArray, null, 1, 1),
+            now,
         )
     }
 

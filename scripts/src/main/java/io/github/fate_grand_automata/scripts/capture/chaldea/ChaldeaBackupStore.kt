@@ -26,18 +26,22 @@ class ChaldeaBackupStore(private val root: File, private val keep: Int = 3) {
 
     /** True when both files have the same bytes. Streams, so nothing large is held. */
     fun sameContent(a: File, b: File): Boolean = try {
-        if (a.length() != b.length()) false else FileInputStream(a).use { x ->
-            FileInputStream(b).use { y ->
-                val bx = ByteArray(64 * 1024)
-                val by = ByteArray(64 * 1024)
-                var same = true
-                while (same) {
-                    val n = fill(x, bx)
-                    val m = fill(y, by)
-                    if (n != m || !bx.copyOf(n).contentEquals(by.copyOf(m))) same = false
-                    if (n < bx.size) break
+        if (a.length() != b.length()) {
+            false
+        } else {
+            FileInputStream(a).use { x ->
+                FileInputStream(b).use { y ->
+                    val bx = ByteArray(64 * 1024)
+                    val by = ByteArray(64 * 1024)
+                    var same = true
+                    while (same) {
+                        val n = fill(x, bx)
+                        val m = fill(y, by)
+                        if (n != m || !bx.copyOf(n).contentEquals(by.copyOf(m))) same = false
+                        if (n < bx.size) break
+                    }
+                    same
                 }
-                same
             }
         }
     } catch (e: IOException) {
@@ -100,9 +104,19 @@ class ChaldeaBackupStore(private val root: File, private val keep: Int = 3) {
             inflight.deleteRecursively()
             throw IOException("bundle")
         }
-        if (!firstOriginal(pkg).exists() && !inflight.copyRecursively(firstOriginal(pkg), overwrite = false)) throw IOException("first")
+        if (!firstOriginal(pkg).exists() &&
+            !inflight.copyRecursively(firstOriginal(pkg), overwrite = false)
+        ) {
+            throw IOException("first")
+        }
         if (!skipRotating) {
-            if (!inflight.copyRecursively(File(dir, "backup-%016d".format(timeMs)), overwrite = true)) throw IOException("rotating")
+            if (!inflight.copyRecursively(
+                    File(dir, "backup-%016d".format(timeMs)),
+                    overwrite = true,
+                )
+            ) {
+                throw IOException("rotating")
+            }
             rotating(pkg).drop(keep).forEach { it.deleteRecursively() }
         }
         return inflight

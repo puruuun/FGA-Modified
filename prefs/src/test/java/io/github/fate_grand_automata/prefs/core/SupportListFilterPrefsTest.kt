@@ -104,7 +104,9 @@ class SupportListFilterPrefsTest {
 
     @Test
     fun `an old export that still carries the per config switch decodes`() {
-        val decoded = BattleConfigFile.decode("""{"autoskill_name":"old","support_list_filter":true,"support_friends_only":true}""")
+        val decoded = BattleConfigFile.decode(
+            """{"autoskill_name":"old","support_list_filter":true,"support_friends_only":true}""",
+        )
         assertThat(decoded["autoskill_name"]).isEqualTo("old")
         assertThat(decoded["support_friends_only"]).isEqualTo(true)
     }

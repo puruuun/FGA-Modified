@@ -13,6 +13,8 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.runComposition
 import androidx.test.core.app.ApplicationProvider
+import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.prefs.core.WidgetTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -21,8 +23,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.prefs.core.WidgetTheme
 
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -34,14 +34,19 @@ class WidgetScreenshotTest(private val light: Boolean) {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val now get() = System.currentTimeMillis() / 1000
 
-    private class Fixed(override val sizeMode: SizeMode, private val content: @Composable () -> Unit) : GlanceAppWidget() {
+    private class Fixed(override val sizeMode: SizeMode, private val content: @Composable () -> Unit) :
+        GlanceAppWidget() {
         override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent(content)
     }
 
     private fun shoot(name: String, size: DpSize, backdrop: Boolean = false, content: @Composable () -> Unit) {
         RuntimeEnvironment.setQualifiers("ko-w480dp-h900dp-notnight-xhdpi")
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Seoul"))
-        android.provider.Settings.System.putString(context.contentResolver, android.provider.Settings.System.TIME_12_24, "12")
+        android.provider.Settings.System.putString(
+            context.contentResolver,
+            android.provider.Settings.System.TIME_12_24,
+            "12",
+        )
         val widget = Fixed(SizeMode.Exact, content)
         val views = runBlocking { widget.runComposition(context, AppWidgetId(1), sizes = listOf(size)).first() }
         val density = context.resources.displayMetrics.density
@@ -51,10 +56,24 @@ class WidgetScreenshotTest(private val light: Boolean) {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         val w = (size.width.value * density).toInt()
         val h = (size.height.value * density).toInt()
-        view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+        )
         view.layout(0, 0, w, h)
         fun dump(v: View) {
-            if (v is android.widget.StackView) { println("WIDGET STACK adapter=${v.adapter} count=${v.adapter?.count} children=${v.childCount} width=${v.width} height=${v.height} pad=${v.paddingLeft},${v.paddingTop},${v.paddingRight},${v.paddingBottom}"); for (i in 0 until v.childCount) { val c = v.getChildAt(i); println("WIDGET STACK child $i l=${c.left} t=${c.top} w=${c.width} h=${c.height} sx=${c.scaleX} sy=${c.scaleY} a=${c.alpha}") } }
+            if (v is android.widget.StackView) {
+                println(
+                    "WIDGET STACK adapter=${v.adapter} count=${v.adapter?.count} children=${v.childCount} width=${v.width} height=${v.height} pad=${v.paddingLeft},${v.paddingTop},${v.paddingRight},${v.paddingBottom}",
+                )
+                for (i in 0 until
+                    v.childCount) {
+                    val c = v.getChildAt(i)
+                    println(
+                        "WIDGET STACK child $i l=${c.left} t=${c.top} w=${c.width} h=${c.height} sx=${c.scaleX} sy=${c.scaleY} a=${c.alpha}",
+                    )
+                }
+            }
             if (v is android.view.ViewGroup) for (i in 0 until v.childCount) dump(v.getChildAt(i))
         }
         dump(view)
@@ -68,83 +87,211 @@ class WidgetScreenshotTest(private val light: Boolean) {
     }
 
     private val model = ApWidgetModel(
-        accountId = "7001", name = "칼데아_마스터", ap = 57, apMax = 142,
-        fullAt = java.time.Instant.parse("2026-11-08T11:23:00Z").epochSecond, dataTime = now - 5,
+        accountId = "7001",
+        name = "칼데아_마스터",
+        ap = 57,
+        apMax = 142,
+        fullAt = java.time.Instant.parse("2026-11-08T11:23:00Z").epochSecond,
+        dataTime = now - 5,
     )
 
     private val wide = DpSize(272.dp, 66.dp)
     private val narrow = DpSize(200.dp, 66.dp)
     private val fullAp get() = model.copy(ap = 142, fullAt = null)
-    private val several get() = ApWidgetState.Data(listOf(model, model.copy(accountId = "7002", name = "두 번째 계정"), model.copy(accountId = "7003", name = "세 번째 계정")))
+    private val several get() = ApWidgetState.Data(
+        listOf(
+            model,
+            model.copy(accountId = "7002", name = "두 번째 계정"),
+            model.copy(accountId = "7003", name = "세 번째 계정"),
+        ),
+    )
 
-    @Test fun serviceStopped() = shoot("service_stopped_1x1", DpSize(72.dp, 72.dp)) { ServiceWidgetContent(started = false, settings = settings) }
+    @Test fun serviceStopped() = shoot("service_stopped_1x1", DpSize(72.dp, 72.dp)) {
+        ServiceWidgetContent(started = false, settings = settings)
+    }
 
-    @Test fun serviceRunning() = shoot("service_running_1x1", DpSize(72.dp, 72.dp)) { ServiceWidgetContent(started = true, settings = settings) }
+    @Test fun serviceRunning() = shoot("service_running_1x1", DpSize(72.dp, 72.dp)) {
+        ServiceWidgetContent(started = true, settings = settings)
+    }
 
     @Test fun logService1x1() = shoot("log_service_1x1", DpSize(72.dp, 72.dp)) {
         ServiceWidgetContent(false, settings.copy(showLogButton = true), logAvailable = true)
     }
+
     @Test fun logService2x1Off() = shoot("log_service_2x1_off", DpSize(150.dp, 72.dp)) {
         ServiceWidgetContent(false, settings.copy(showLogButton = true), logAvailable = true)
     }
+
     @Test fun logService2x1On() = shoot("log_service_2x1_on", DpSize(150.dp, 72.dp)) {
         ServiceWidgetContent(true, settings.copy(showLogButton = true), collecting = true, logAvailable = true)
     }
 
-    @Test fun serviceStoppedHalfOpacity() = shoot("service_stopped_1x1_opacity50", DpSize(72.dp, 72.dp), backdrop = true) { ServiceWidgetContent(started = false, settings = half) }
+    @Test fun serviceStoppedHalfOpacity() = shoot(
+        "service_stopped_1x1_opacity50",
+        DpSize(72.dp, 72.dp),
+        backdrop = true,
+    ) {
+        ServiceWidgetContent(started = false, settings = half)
+    }
 
     private fun data(m: ApWidgetModel = model) = ApWidgetState.Data(listOf(m))
 
     @Test fun ap4x1() = shootAp("ap_4x1", wide, data())
+
     @Test fun apLog4x1Off() = shootAp("ap_log_4x1_off", wide, several, settings.copy(showLogButton = true))
-    @Test fun apLog4x1On() = shootAp("ap_log_4x1_on", wide, several, settings.copy(showLogButton = true), collecting = true)
+
+    @Test fun apLog4x1On() = shootAp(
+        "ap_log_4x1_on",
+        wide,
+        several,
+        settings.copy(showLogButton = true),
+        collecting = true,
+    )
+
     @Test fun apLog3x1Hidden() = shootAp("ap_log_3x1_hidden", narrow, several, settings.copy(showLogButton = true))
-    @Test fun apLogAtThreshold() = shootAp("ap_log_width_250", DpSize(250.dp, 66.dp), several, settings.copy(showLogButton = true))
-    @Test fun apLogAt378() = shootAp("ap_log_width_378", DpSize(378.dp, 74.dp), several, settings.copy(showLogButton = true))
+
+    @Test fun apLogAtThreshold() =
+        shootAp("ap_log_width_250", DpSize(250.dp, 66.dp), several, settings.copy(showLogButton = true))
+
+    @Test fun apLogAt378() = shootAp(
+        "ap_log_width_378",
+        DpSize(378.dp, 74.dp),
+        several,
+        settings.copy(showLogButton = true),
+    )
+
     @Test fun ap4x1Running() = shootAp("ap_4x1_on", wide, data(), started = true)
+
     @Test fun ap3x1() = shootAp("ap_3x1", narrow, data())
+
     @Test fun apFull4x1() = shootAp("ap_full_ap_4x1", wide, data(fullAp))
+
     @Test fun apFull3x1() = shootAp("ap_full_ap_3x1", narrow, data(fullAp))
+
     @Test fun apNoData() = shootAp("ap_no_data_4x1", wide, ApWidgetState.NoData)
+
     @Test fun apAt180() = shootAp("ap_width_180", DpSize(180.dp, 66.dp), data())
+
     @Test fun apFullAt180() = shootAp("ap_full_ap_width_180", DpSize(180.dp, 66.dp), data(fullAp))
+
     @Test fun apAt230() = shootAp("ap_width_230", DpSize(230.dp, 66.dp), data())
+
     @Test fun apAt255() = shootAp("ap_width_255", DpSize(255.dp, 66.dp), data())
+
     @Test fun apAt268() = shootAp("ap_width_268", DpSize(268.dp, 66.dp), data())
+
     @Test fun ap4x1Several() = shootAp("ap_4x1_several", wide, several)
+
     @Test fun ap3x1Several() = shootAp("ap_3x1_several", narrow, several)
+
     @Test fun ap180Several() = shootAp("ap_width_180_several", DpSize(180.dp, 66.dp), several)
+
     @Test fun ap230Several() = shootAp("ap_width_230_several", DpSize(230.dp, 66.dp), several)
+
     @Test fun ap183Several() = shootAp("ap_width_183_several", DpSize(183.dp, 74.dp), several)
+
     @Test fun apAlreadyPlaced3x2() = shootAp("ap_3x2_legacy", DpSize(250.dp, 110.dp), data())
+
     @Test fun ap4x1HalfOpacity() = shootAp("ap_4x1_opacity50", wide, several, settings = half, backdrop = true)
+
     @Test fun ap3x1HalfOpacity() = shootAp("ap_3x1_opacity50", narrow, several, settings = half, backdrop = true)
-    @Test fun ap4x1FullyTransparent() = shootAp("ap_4x1_opacity100", wide, data(), settings = settings.copy(transparencyPercent = 100), backdrop = true)
+
+    @Test fun ap4x1FullyTransparent() =
+        shootAp("ap_4x1_opacity100", wide, data(), settings = settings.copy(transparencyPercent = 100), backdrop = true)
 
     // #300
     private val threeAccounts get() = ApWidgetState.Data(
-        listOf(model, model.copy(accountId = "7002", name = "두 번째", ap = 131, apMax = 146), model.copy(accountId = "7003", name = "세 번째", ap = 142, fullAt = null, server = "JP")),
+        listOf(
+            model,
+            model.copy(accountId = "7002", name = "두 번째", ap = 131, apMax = 146),
+            model.copy(accountId = "7003", name = "세 번째", ap = 142, fullAt = null, server = "JP"),
+        ),
     )
-    private val allStyle get() = settings.copy(displayStyle = io.github.fate_grand_automata.prefs.core.WidgetDisplayStyle.AllAccounts, showLogButton = false)
+    private val allStyle get() = settings.copy(
+        displayStyle = io.github.fate_grand_automata.prefs.core.WidgetDisplayStyle.AllAccounts,
+        showLogButton = false,
+    )
 
     @Test fun all4x1() = shootAp("all_phone_4x1", wide, threeAccounts, allStyle)
-    @Test fun all4x1MinimumHeight() = shootAp("all_phone_4x1_min_height", DpSize(272.dp, 40.dp), threeAccounts, allStyle)
-    @Test fun all4x1LogKey() = shootAp("all_phone_4x1_log_key", wide, threeAccounts, allStyle.copy(showLogButton = true))
-    @Test fun all4x1MinimumHeightLogKey() = shootAp("all_phone_4x1_min_height_log_key", DpSize(272.dp, 40.dp), threeAccounts, allStyle.copy(showLogButton = true))
+
+    @Test fun all4x1MinimumHeight() = shootAp(
+        "all_phone_4x1_min_height",
+        DpSize(272.dp, 40.dp),
+        threeAccounts,
+        allStyle,
+    )
+
+    @Test fun all4x1LogKey() = shootAp(
+        "all_phone_4x1_log_key",
+        wide,
+        threeAccounts,
+        allStyle.copy(showLogButton = true),
+    )
+
+    @Test fun all4x1MinimumHeightLogKey() = shootAp(
+        "all_phone_4x1_min_height_log_key",
+        DpSize(272.dp, 40.dp),
+        threeAccounts,
+        allStyle.copy(showLogButton = true),
+    )
+
     @Test fun all5x1() = shootAp("all_phone_5x1", DpSize(350.dp, 74.dp), threeAccounts, allStyle)
+
     @Test fun allTablet() = shootAp("all_tablet", DpSize(560.dp, 74.dp), threeAccounts, allStyle)
-    @Test fun allTabletNoService() = shootAp("all_tablet_no_service", DpSize(560.dp, 74.dp), threeAccounts, allStyle.copy(showServiceButton = false))
-    @Test fun allTabletServer() = shootAp("all_tablet_server", DpSize(560.dp, 74.dp), threeAccounts, allStyle.copy(showServer = true))
-    @Test fun allTabletLogKey() = shootAp("all_tablet_log_key", DpSize(560.dp, 74.dp), threeAccounts, allStyle.copy(showLogButton = true, showServer = true))
-    @Test fun allTabletLogKeyOn() = shootAp("all_tablet_log_key_on", DpSize(560.dp, 74.dp), threeAccounts, allStyle.copy(showLogButton = true, showServer = true), collecting = true)
-    @Test fun all5x1NoService() = shootAp("all_phone_5x1_no_service", DpSize(350.dp, 74.dp), threeAccounts, allStyle.copy(showServiceButton = false))
-    @Test fun oneStyleServer() = shootAp("ap_4x1_server", wide, several, settings.copy(showLogButton = false, showServer = true))
-    @Test fun oneStyleLogKey() = shootAp("ap_log_key_4x1", wide, several, settings.copy(showLogButton = true), collecting = false)
+
+    @Test fun allTabletNoService() =
+        shootAp("all_tablet_no_service", DpSize(560.dp, 74.dp), threeAccounts, allStyle.copy(showServiceButton = false))
+
+    @Test fun allTabletServer() =
+        shootAp("all_tablet_server", DpSize(560.dp, 74.dp), threeAccounts, allStyle.copy(showServer = true))
+
+    @Test fun allTabletLogKey() = shootAp(
+        "all_tablet_log_key",
+        DpSize(560.dp, 74.dp),
+        threeAccounts,
+        allStyle.copy(showLogButton = true, showServer = true),
+    )
+
+    @Test fun allTabletLogKeyOn() = shootAp(
+        "all_tablet_log_key_on",
+        DpSize(560.dp, 74.dp),
+        threeAccounts,
+        allStyle.copy(showLogButton = true, showServer = true),
+        collecting = true,
+    )
+
+    @Test fun all5x1NoService() = shootAp(
+        "all_phone_5x1_no_service",
+        DpSize(350.dp, 74.dp),
+        threeAccounts,
+        allStyle.copy(showServiceButton = false),
+    )
+
+    @Test fun oneStyleServer() =
+        shootAp("ap_4x1_server", wide, several, settings.copy(showLogButton = false, showServer = true))
+
+    @Test fun oneStyleLogKey() =
+        shootAp("ap_log_key_4x1", wide, several, settings.copy(showLogButton = true), collecting = false)
 
     // #314
-    @Test fun pickerService1x1() = shootLayout("picker_service_1x1", R.layout.widget_picker_service, DpSize(72.dp, 72.dp))
-    @Test fun pickerAccount4x1() = shootLayout("picker_account_4x1", R.layout.widget_picker_account, DpSize(272.dp, 72.dp))
-    @Test fun allMinHeightLogService() = shootAp("all_phone_4x1_min_height_log_service", DpSize(300.dp, 40.dp), threeAccounts, allStyle.copy(showLogButton = true))
+    @Test fun pickerService1x1() = shootLayout(
+        "picker_service_1x1",
+        R.layout.widget_picker_service,
+        DpSize(72.dp, 72.dp),
+    )
+
+    @Test fun pickerAccount4x1() = shootLayout(
+        "picker_account_4x1",
+        R.layout.widget_picker_account,
+        DpSize(272.dp, 72.dp),
+    )
+
+    @Test fun allMinHeightLogService() = shootAp(
+        "all_phone_4x1_min_height_log_service",
+        DpSize(300.dp, 40.dp),
+        threeAccounts,
+        allStyle.copy(showLogButton = true),
+    )
 
     private fun shootLayout(name: String, layout: Int, size: DpSize) {
         RuntimeEnvironment.setQualifiers("ko-w480dp-h900dp-notnight-xhdpi")
@@ -152,7 +299,10 @@ class WidgetScreenshotTest(private val light: Boolean) {
         val w = (size.width.value * density).toInt()
         val h = (size.height.value * density).toInt()
         val view = android.view.LayoutInflater.from(context).inflate(layout, null)
-        view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+        )
         view.layout(0, 0, w, h)
         val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)
@@ -164,22 +314,35 @@ class WidgetScreenshotTest(private val light: Boolean) {
     }
 
     private fun shootAp(
-        name: String, size: DpSize, state: ApWidgetState, settings: WidgetSettings = this.settings,
-        started: Boolean = false, backdrop: Boolean = false,
+        name: String,
+        size: DpSize,
+        state: ApWidgetState,
+        settings: WidgetSettings = this.settings,
+        started: Boolean = false,
+        backdrop: Boolean = false,
         collecting: Boolean = false,
     ) {
         RuntimeEnvironment.setQualifiers("ko-w480dp-h900dp-notnight-xhdpi")
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Seoul"))
-        android.provider.Settings.System.putString(context.contentResolver, android.provider.Settings.System.TIME_12_24, "12")
-        val views = buildApWidgetViews(context, 1, state, settings, started, size.width.value.toInt(), now = now,
-            collecting = collecting, logAvailable = settings.showLogButton, heightDp = size.height.value.toInt())
+        android.provider.Settings.System.putString(
+            context.contentResolver,
+            android.provider.Settings.System.TIME_12_24,
+            "12",
+        )
+        val views = buildApWidgetViews(
+            context, 1, state, settings, started, size.width.value.toInt(), now = now,
+            collecting = collecting, logAvailable = settings.showLogButton, heightDp = size.height.value.toInt(),
+        )
         val density = context.resources.displayMetrics.density
         val parent = android.appwidget.AppWidgetHostView(context)
         parent.addView(views.apply(context, parent))
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         val w = (size.width.value * density).toInt()
         val h = (size.height.value * density).toInt()
-        parent.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        parent.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+        )
         parent.layout(0, 0, w, h)
         val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)
@@ -193,13 +356,22 @@ class WidgetScreenshotTest(private val light: Boolean) {
     @Test fun singleCard() {
         RuntimeEnvironment.setQualifiers("ko-w480dp-h900dp-notnight-xhdpi")
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Seoul"))
-        val views = buildApItemViews(context, apItemContent(context, model), widgetPalette(settings.theme), ApWidgetFields(18, 11))
+        val views =
+            buildApItemViews(
+                context,
+                apItemContent(context, model),
+                widgetPalette(settings.theme),
+                ApWidgetFields(18, 11),
+            )
         val density = context.resources.displayMetrics.density
         val w = (200 * density).toInt()
         val h = (50 * density).toInt()
         val parent = android.widget.FrameLayout(context)
         val view = views.apply(context, parent)
-        view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+        )
         view.layout(0, 0, w, h)
         val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)
@@ -211,7 +383,8 @@ class WidgetScreenshotTest(private val light: Boolean) {
     }
 
     companion object {
-        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "light={0}")
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "light={0}")
         fun params() = listOf(false, true)
     }
 }

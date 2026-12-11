@@ -3,7 +3,13 @@ package io.github.fate_grand_automata.scripts.weekly
 import kotlin.math.abs
 
 /** Fixed origin target and observed finger-to-map gain. Each step needs a fresh localization. */
-class VerticalMapDrag(val target: Double, private val width: Int, private val height: Int, initialRatio: Double = 1.0, private val maxTravel: Double = Double.POSITIVE_INFINITY) {
+class VerticalMapDrag(
+    val target: Double,
+    private val width: Int,
+    private val height: Int,
+    initialRatio: Double = 1.0,
+    private val maxTravel: Double = Double.POSITIVE_INFINITY,
+) {
     var ratio = initialRatio.coerceIn(0.1, 2.0)
         private set
     var stationary = false

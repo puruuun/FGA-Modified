@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,44 +25,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.Icon
 import io.github.fate_grand_automata.R
 
 @Composable
-internal fun FolderRow(
-    name: String,
-    count: Int,
-    expanded: Boolean,
-    selectedCount: Int,
-    onClick: () -> Unit
-) {
+internal fun FolderRow(name: String, count: Int, expanded: Boolean, selectedCount: Int, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Icon(
             if (expanded) Icons.Default.FolderOpen else Icons.Default.Folder,
             contentDescription = null,
             modifier = Modifier
                 .padding(end = 8.dp)
-                .size(24.dp)
+                .size(24.dp),
         )
         Text(
             name,
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         )
         if (selectedCount > 0) {
             Text(
                 stringResource(R.string.battle_config_folder_selected_count, selectedCount),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.padding(end = 12.dp)
+                modifier = Modifier.padding(end = 12.dp),
             )
         }
         Text(count.toString(), style = MaterialTheme.typography.bodyMedium)
@@ -69,11 +63,7 @@ internal fun FolderRow(
 }
 
 @Composable
-internal fun MoveToFolderDialog(
-    existingFolders: List<String>,
-    onDismiss: () -> Unit,
-    onApply: (String) -> Unit
-) {
+internal fun MoveToFolderDialog(existingFolders: List<String>, onDismiss: () -> Unit, onApply: (String) -> Unit) {
     var creating by remember { mutableStateOf(false) }
     var text by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<FolderNameResult?>(null) }
@@ -100,12 +90,14 @@ internal fun MoveToFolderDialog(
                             when (result) {
                                 FolderNameResult.Blank ->
                                     Text(stringResource(R.string.battle_config_folder_error_blank))
+
                                 FolderNameResult.TooLong ->
                                     Text(stringResource(R.string.battle_config_folder_error_too_long))
+
                                 else -> {}
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
                     DialogOption(stringResource(R.string.battle_config_folder_new)) { creating = true }
@@ -125,7 +117,7 @@ internal fun MoveToFolderDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
-        }
+        },
     )
 }
 
@@ -139,6 +131,6 @@ private fun DialogOption(text: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp)
+            .padding(vertical = 12.dp),
     )
 }

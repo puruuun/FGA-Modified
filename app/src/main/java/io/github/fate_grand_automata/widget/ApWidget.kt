@@ -3,8 +3,8 @@ package io.github.fate_grand_automata.widget
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
-import android.os.Bundle
 import android.os.Build
+import android.os.Bundle
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +38,12 @@ class ApWidgetReceiver : AppWidgetProvider() {
         render(context, appWidgetManager, appWidgetIds)
     }
 
-    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
         render(context, appWidgetManager, intArrayOf(appWidgetId))
     }
 

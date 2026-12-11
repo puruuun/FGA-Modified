@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.ui.skill_maker
 
-import io.github.fate_grand_automata.ui.FGASwitchColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.scripts.models.DirectCardSequence
+import io.github.fate_grand_automata.ui.FGASwitchColors
 
 @Composable
 internal fun directCardLabel(choice: Char): String = when (choice) {
@@ -51,8 +51,10 @@ internal fun directCardsCommand(sequence: String, fallback: Boolean) =
 @Composable
 internal fun DirectCardsSummary(sequence: String) {
     val parsed = DirectCardSequence.parse(sequence)
-    Text(parsed.code.map { directCardLabel(it) }.joinToString(" → ") +
-        if (parsed.fallback) " (${stringResource(R.string.skill_maker_direct_cards_fallback_summary)})" else "")
+    Text(
+        parsed.code.map { directCardLabel(it) }.joinToString(" → ") +
+            if (parsed.fallback) " (${stringResource(R.string.skill_maker_direct_cards_fallback_summary)})" else "",
+    )
 }
 
 @Composable
@@ -60,7 +62,7 @@ internal fun DirectCardsDialog(
     initialSequence: String,
     initiallyEnabled: Boolean,
     onApply: (Boolean, String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val initial = DirectCardSequence.parse(initialSequence)
     var sequence by rememberSaveable { mutableStateOf(initial.code) }
@@ -78,7 +80,7 @@ internal fun DirectCardsDialog(
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.skill_maker_direct_cards_use), modifier = Modifier.weight(1f))
@@ -88,23 +90,28 @@ internal fun DirectCardsDialog(
                     Checkbox(
                         checked = effectiveFallback,
                         onCheckedChange = { fallback = it },
-                        enabled = enabled && !hasUnselected
+                        enabled = enabled && !hasUnselected,
                     )
                     Text(stringResource(R.string.skill_maker_direct_cards_fallback))
                 }
                 repeat(3) { index ->
                     var expanded by rememberSaveable { mutableStateOf(false) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.skill_maker_direct_cards_slot, index + 1), modifier = Modifier.padding(end = 12.dp))
+                        Text(
+                            stringResource(R.string.skill_maker_direct_cards_slot, index + 1),
+                            modifier = Modifier.padding(end = 12.dp),
+                        )
                         Box(modifier = Modifier.weight(1f)) {
                             OutlinedButton(
                                 onClick = { expanded = true },
                                 enabled = enabled,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
                             ) { Text(directCardLabel(sequence[index])) }
                             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                                 "baq456p".forEach { choice ->
-                                    val duplicateNp = choice in "456" && sequence.withIndex().any { it.index != index && it.value == choice }
+                                    val duplicateNp =
+                                        choice in "456" &&
+                                            sequence.withIndex().any { it.index != index && it.value == choice }
                                     DropdownMenuItem(
                                         text = { Text(directCardLabel(choice)) },
                                         enabled = !duplicateNp,
@@ -112,7 +119,7 @@ internal fun DirectCardsDialog(
                                             sequence = sequence.replaceRange(index, index + 1, choice.toString())
                                             fallback = directCardsFallbackAfterChoice(fallback, choice)
                                             expanded = false
-                                        }
+                                        },
                                     )
                                 }
                             }
@@ -127,6 +134,6 @@ internal fun DirectCardsDialog(
                 Text(stringResource(R.string.save))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dismiss)) } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dismiss)) } },
     )
 }

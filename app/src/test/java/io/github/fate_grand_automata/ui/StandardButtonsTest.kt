@@ -92,7 +92,7 @@ class StandardButtonsTest {
     private fun SemanticsNodeInteraction.assertTouchTarget(
         min: Dp = 48.dp,
         minWidth: Dp = min,
-        layout: Boolean = false
+        layout: Boolean = false,
     ): SemanticsNodeInteraction {
         val node = fetchSemanticsNode()
         val bounds = if (layout) node.boundsInRoot else node.touchBoundsInRoot
@@ -161,7 +161,10 @@ class StandardButtonsTest {
             if (compose.onAllNodesWithTagCount(WaveAddTag) > 0) compose.onNodeWithTag(WaveAddTag).performClick()
             compose.waitForIdle()
         }
-        assertEquals(io.github.fate_grand_automata.ui.card_priority.CARD_PRIORITY_MAX_ENTRIES, vm.cardPriorityItems.size)
+        assertEquals(
+            io.github.fate_grand_automata.ui.card_priority.CARD_PRIORITY_MAX_ENTRIES,
+            vm.cardPriorityItems.size,
+        )
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTagCount(tag: String) =
@@ -183,7 +186,9 @@ class StandardButtonsTest {
     @Test
     fun `choosing party 3 reports party index 2 and each circle is a 48dp radio`() {
         var chosen = -1
-        compose.setContent { FGATheme { PartySelectionDialogContent(selected = 0, onSelectedChange = { chosen = it }) } }
+        compose.setContent {
+            FGATheme { PartySelectionDialogContent(selected = 0, onSelectedChange = { chosen = it }) }
+        }
 
         compose.onNodeWithTag("${PartyItemTagPrefix}1").assertRole(Role.RadioButton).assertIsSelected()
         compose.onNodeWithTag("${PartyItemTagPrefix}3").assertRole(Role.RadioButton).assertIsNotSelected()
@@ -197,14 +202,18 @@ class StandardButtonsTest {
         compose.setContent {
             FGATheme {
                 SingleSelectChip(
-                    title = "Single", selected = selected.value, onSelectedChange = { selected.value = it },
-                    entries = mapOf(1 to "One", 2 to "Two", 3 to "Three")
+                    title = "Single",
+                    selected = selected.value,
+                    onSelectedChange = { selected.value = it },
+                    entries = mapOf(1 to "One", 2 to "Two", 3 to "Three"),
                 )
             }
         }
 
         compose.onNodeWithText("Two").assertIsSelected()
-        compose.onNodeWithText("One").assertRole(Role.Checkbox).assertIsNotSelected().assertTouchTarget(48.dp).performClick()
+        compose.onNodeWithText(
+            "One",
+        ).assertRole(Role.Checkbox).assertIsNotSelected().assertTouchTarget(48.dp).performClick()
         assertEquals(1, selected.value)
         compose.onNodeWithText("One").assertIsSelected()
         compose.onNodeWithText("Two").assertIsNotSelected()
@@ -216,8 +225,10 @@ class StandardButtonsTest {
         compose.setContent {
             FGATheme {
                 MultiSelectChip(
-                    title = "Multi", selected = selected.value, onSelectedChange = { selected.value = it },
-                    entries = mapOf(1 to "One", 2 to "Two")
+                    title = "Multi",
+                    selected = selected.value,
+                    onSelectedChange = { selected.value = it },
+                    entries = mapOf(1 to "One", 2 to "Two"),
                 )
             }
         }
@@ -262,7 +273,18 @@ class StandardButtonsTest {
         compose.setContent {
             FGATheme {
                 FgaDialog(true).build {
-                    singleChoiceList(selected = chosen, items = listOf("alpha", "bravo", "charlie"), onSelectedChange = { chosen = it })
+                    singleChoiceList(
+                        selected = chosen,
+                        items = listOf(
+                            "alpha",
+                            "bravo",
+                            "charlie",
+                        ),
+                        onSelectedChange = {
+                            chosen =
+                                it
+                        },
+                    )
                 }
             }
         }
@@ -278,7 +300,10 @@ class StandardButtonsTest {
         compose.setContent {
             FGATheme {
                 FgaDialog(true).build {
-                    multiChoiceList(selected = selected.value, items = listOf("alpha", "bravo"), onSelectedChange = { selected.value = it })
+                    multiChoiceList(selected = selected.value, items = listOf("alpha", "bravo"), onSelectedChange = {
+                        selected.value =
+                            it
+                    })
                 }
             }
         }
@@ -297,7 +322,9 @@ class StandardButtonsTest {
             FGATheme { MaxSkills(listOf(config.support.skill1Max, config.support.skill2Max, config.support.skill3Max)) }
         }
 
-        compose.onNodeWithTag("${MaxSkillTagPrefix}0").assertRole(Role.Checkbox).assertIsNotSelected().assertTouchTarget(48.dp).performClick()
+        compose.onNodeWithTag(
+            "${MaxSkillTagPrefix}0",
+        ).assertRole(Role.Checkbox).assertIsNotSelected().assertTouchTarget(48.dp).performClick()
         assertTrue(config.support.skill1Max.get())
         compose.onNodeWithTag("${MaxSkillTagPrefix}0").assertIsSelected().performClick()
         assertFalse(config.support.skill1Max.get())
@@ -310,7 +337,9 @@ class StandardButtonsTest {
             FGATheme { SupportClassPicker(selected = selected.value, onSelectedChange = { selected.value = it }) }
         }
 
-        compose.onNodeWithTag("${SupportClassTagPrefix}Saber").assertRole(Role.RadioButton).assertIsNotSelected().performClick()
+        compose.onNodeWithTag(
+            "${SupportClassTagPrefix}Saber",
+        ).assertRole(Role.RadioButton).assertIsNotSelected().performClick()
         val tops = SupportClass.entries.drop(1)
             .map { compose.onNodeWithTag("${SupportClassTagPrefix}${it.name}").fetchSemanticsNode().boundsInRoot.top }
         assertEquals(10, tops.size)
@@ -322,7 +351,11 @@ class StandardButtonsTest {
 
     @Test
     fun `selection mode checkbox toggles that config and the server header keeps its tag`() {
-        val configs = listOf("Alpha" to GameServer.Jp.Original, "Beta" to GameServer.Jp.Original, "Gamma" to GameServer.Kr).mapIndexed { i, (name, server) ->
+        val configs = listOf(
+            "Alpha" to GameServer.Jp.Original,
+            "Beta" to GameServer.Jp.Original,
+            "Gamma" to GameServer.Kr,
+        ).mapIndexed { i, (name, server) ->
             BattleConfigCore("buttons596_cfg_$i", context).apply {
                 this.name.set(name)
                 this.server.set(BattleConfigCore.Server.Set(server))
@@ -332,8 +365,12 @@ class StandardButtonsTest {
         compose.setContent {
             FGATheme {
                 BattleConfigListContent(
-                    configs = configs, selectionMode = true, selectedConfigs = setOf(configs[0].id),
-                    expandedFolders = emptySet(), folderRevision = 0, action = { actions += it }
+                    configs = configs,
+                    selectionMode = true,
+                    selectedConfigs = setOf(configs[0].id),
+                    expandedFolders = emptySet(),
+                    folderRevision = 0,
+                    action = { actions += it },
                 )
             }
         }

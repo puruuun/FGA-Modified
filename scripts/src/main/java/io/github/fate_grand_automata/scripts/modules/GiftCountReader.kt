@@ -28,14 +28,18 @@ class GiftCountReader(
         if (why != null) {
             val reason = EngineUnknownReason.unavailable(why)
             if (recorder.enabled) {
-                region.getPattern(ENGINE_TAG).use { crop -> recorder.record(region, crop, null, why, null, reason, started) }
+                region.getPattern(ENGINE_TAG).use { crop ->
+                    recorder.record(region, crop, null, why, null, reason, started)
+                }
             }
             return Reading("", null, reason)
         }
         return region.getPattern(ENGINE_TAG).use { crop ->
             val read = engine.readGiftCount(crop)
             val count = read.field.countOrNull
-            val reason = if (count != null) null else {
+            val reason = if (count != null) {
+                null
+            } else {
                 val field = read.field as EngineGiftField.Unknown
                 EngineUnknownReason.refused(field.reason, read.text, read.detail)
             }

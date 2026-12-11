@@ -37,7 +37,6 @@ internal class RootRulesActiveFlag(private val dir: File) {
     companion object {
         const val FILE_NAME = "capture_root_rules_maybe_active"
 
-        fun from(context: Context): RootRulesActiveFlag =
-            RootRulesActiveFlag(context.noBackupFilesDir)
+        fun from(context: Context): RootRulesActiveFlag = RootRulesActiveFlag(context.noBackupFilesDir)
     }
 }

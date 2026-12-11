@@ -51,7 +51,11 @@ class ChaldeaRootClient internal constructor(
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
                 if (binder != null && binder.pingBinder()) {
-                    connected.complete(ChaldeaSyncClient.Session(IChaldeaSyncService.Stub.asInterface(binder)) { unbind(this, unbound) })
+                    connected.complete(
+                        ChaldeaSyncClient.Session(IChaldeaSyncService.Stub.asInterface(binder)) {
+                            unbind(this, unbound)
+                        },
+                    )
                 }
             }
 

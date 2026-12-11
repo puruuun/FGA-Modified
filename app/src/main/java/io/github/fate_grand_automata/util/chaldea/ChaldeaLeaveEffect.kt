@@ -16,7 +16,7 @@ internal class LeaveEffect(
     val turn: Int,
     val targetType: String?,
     val onNp: Boolean,
-    val selectIdx: Int?
+    val selectIdx: Int?,
 )
 
 internal class TriggeredSkillReader(private val metadata: ChaldeaMetadata, private val scope: CoroutineScope) {
@@ -47,14 +47,19 @@ internal class PendingLeave(val type: LeaveType, var turn: Int)
 private enum class Outcome { DEATH, RETREAT, HP_LOSS }
 
 private val TRIGGER_BUFFS = setOf(
-    "delayFunction", "selfturnendFunction", "attackAfterFunction", "treasureDeviceAfterFunction"
+    "delayFunction",
+    "selfturnendFunction",
+    "attackAfterFunction",
+    "treasureDeviceAfterFunction",
 )
 private val REVIVE_BUFFS = setOf("guts", "gutsRatio")
 private const val MAX_DEPTH = 5
 
 internal fun JsonObject.functions() = array("functions").orEmpty().filterIsInstance<JsonObject>()
 
-internal fun JsonObject.buffTypes() = array("buffs").orEmpty().filterIsInstance<JsonObject>().mapNotNull { it.text("type") }
+internal fun JsonObject.buffTypes() = array("buffs").orEmpty().filterIsInstance<JsonObject>().mapNotNull {
+    it.text("type")
+}
 
 internal fun JsonObject.hasBuff(type: String) = functions().any { type in it.buffTypes() }
 
@@ -79,10 +84,12 @@ internal suspend fun readLeaveEffect(reader: TriggeredSkillReader, skill: JsonOb
                     turn = turn,
                     targetType = function.text("funcTargetType"),
                     onNp = "treasureDeviceAfterFunction" in buffs,
-                    selectIdx = sval.int("ActSelectIndex")
+                    selectIdx = sval.int("ActSelectIndex"),
                 )
             }
+
             Outcome.HP_LOSS -> if (drained) return LeaveEffect(LeaveType.DEATH, 1, "self", false, null)
+
             null -> Unit
         }
     }
@@ -93,7 +100,12 @@ private suspend fun followTriggered(reader: TriggeredSkillReader, skillId: Int, 
     if (depth > MAX_DEPTH) return null
     val skill = reader.read(skillId)
     val functions = skill.functions()
-    if (functions.any { f -> f.text("funcTargetType") == "self" && f.buffTypes().any { it in REVIVE_BUFFS } }) return null
+    if (functions.any { f ->
+            f.text("funcTargetType") == "self" && f.buffTypes().any { it in REVIVE_BUFFS }
+        }
+    ) {
+        return null
+    }
     var result: Outcome? = null
     val next = skill.obj("script")?.array("additionalSkillId").orEmpty()
         .mapNotNull { (it as? JsonPrimitive)?.intOrNull }.toMutableList()

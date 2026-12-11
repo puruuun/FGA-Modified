@@ -20,7 +20,12 @@ class AtlasSupportRepositoryTest {
     private val dayMs = SupportCatalogFreshness.DAY_MS
     private val hourMs = SupportCatalogFreshness.HOUR_MS
 
-    private fun catalogJson(id: Int, number: Int, name: String, kind: SupportCatalogKind = SupportCatalogKind.Servant): String {
+    private fun catalogJson(
+        id: Int,
+        number: Int,
+        name: String,
+        kind: SupportCatalogKind = SupportCatalogKind.Servant,
+    ): String {
         val type = if (kind == SupportCatalogKind.CE) "servantEquip" else "normal"
         return """[{"id":$id,"collectionNo":$number,"type":"$type","name":"$name"}]"""
     }
@@ -44,8 +49,13 @@ class AtlasSupportRepositoryTest {
                 urls += url
                 when {
                     url.endsWith("/JP/basic_servant.json") -> catalogJson(100600, 90, "ネロ").toByteArray()
-                    url.endsWith("/JP/basic_equip.json") -> catalogJson(9400340, 34, "カレイド", SupportCatalogKind.CE).toByteArray()
+
+                    url.endsWith(
+                        "/JP/basic_equip.json",
+                    ) -> catalogJson(9400340, 34, "カレイド", SupportCatalogKind.CE).toByteArray()
+
                     "ref=JP" in url -> servantTableJson(url, 100600, "ネロ", "ブライド").toByteArray()
+
                     else -> error("unexpected url: $url")
                 }
             },
@@ -304,11 +314,14 @@ class AtlasSupportRepositoryTest {
             fetcher = { url, _ ->
                 when (mode) {
                     "network-fail" -> throw PortraitImportException(PortraitImportError.Network)
+
                     "bad-json" -> "not-json".toByteArray()
+
                     "ok" -> when {
                         "/basic_servant.json" in url -> catalogJson(100600, 90, "ok").toByteArray()
                         else -> servantTableJson(url, 100600, "ok", "ok2").toByteArray()
                     }
+
                     else -> error(mode)
                 }
             },

@@ -7,8 +7,8 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.DecodeSequenceMode
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.decodeToSequence
 import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.decodeToSequence
 import kotlinx.serialization.json.encodeToStream
 import java.io.File
 import java.io.IOException
@@ -26,11 +26,13 @@ internal interface BattleLogStorage {
     fun writeDetail(id: String, battles: List<BattleGains>)
     fun readDetail(id: String): List<BattleGains>
     fun deleteDetail(id: String)
+
     /** Deletes every detail file whose entry id is not in [keep]. */
     fun sweepDetails(keep: Set<String>)
     fun backupCorruptIndex()
 
     fun hasLegacy(): Boolean
+
     /**
      * Streams the old single-file log one element at a time, writing each detail file and passing the summary on.
      * Throws [SerializationException] when the old file is unreadable; any other failure leaves it untouched.
@@ -69,7 +71,9 @@ internal class FileBattleLogStorage(private val directory: File) : BattleLogStor
         return file.inputStream().buffered().use { json.decodeFromStream(ListSerializer(BattleGains.serializer()), it) }
     }
 
-    override fun deleteDetail(id: String) { detailFile(id).delete() }
+    override fun deleteDetail(id: String) {
+        detailFile(id).delete()
+    }
 
     override fun sweepDetails(keep: Set<String>) {
         val names = keep.mapTo(HashSet()) { detailName(it) }
@@ -98,7 +102,9 @@ internal class FileBattleLogStorage(private val directory: File) : BattleLogStor
         if (!legacy.renameTo(backup)) throw IOException("Could not preserve corrupt battle log")
     }
 
-    override fun deleteLegacy() { legacy.delete() }
+    override fun deleteLegacy() {
+        legacy.delete()
+    }
 
     private fun backup(file: File, prefix: String) {
         val target = File(file.parentFile, "$prefix-${UUID.randomUUID()}.json")

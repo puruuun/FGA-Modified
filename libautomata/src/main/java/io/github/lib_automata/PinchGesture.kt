@@ -1,7 +1,13 @@
 package io.github.lib_automata
 
 /** Where each of the two fingers of a pinch starts and ends. */
-data class PinchPlan(val startA: Location, val endA: Location, val startB: Location, val endB: Location, val durationMs: Long) {
+data class PinchPlan(
+    val startA: Location,
+    val endA: Location,
+    val startB: Location,
+    val endB: Location,
+    val durationMs: Long,
+) {
     val startSpan get() = span(startA, startB)
     val endSpan get() = span(endA, endB)
 
@@ -17,7 +23,13 @@ object PinchGesture {
      * clamped so that both fingers stay inside [bounds] on the start and end positions (zoom out: shrink [endSpan],
      * zoom in: grow it).
      */
-    fun plan(center: Location, startSpan: Int, endSpan: Int, bounds: Region, durationMs: Long = DEFAULT_DURATION_MS): PinchPlan {
+    fun plan(
+        center: Location,
+        startSpan: Int,
+        endSpan: Int,
+        bounds: Region,
+        durationMs: Long = DEFAULT_DURATION_MS,
+    ): PinchPlan {
         require(startSpan > 0 && endSpan > 0) { "pinch spans must be positive" }
         require(durationMs in 1..60_000) { "pinch duration must be positive" }
         require(center.y >= bounds.y && center.y < bounds.bottom) { "pinch center outside vertical bounds" }
@@ -27,9 +39,11 @@ object PinchGesture {
         val s = minOf(startSpan / 2, half)
         val e = minOf(endSpan / 2, half)
         return PinchPlan(
-            Location(center.x - s, center.y), Location(center.x - e, center.y),
-            Location(center.x + s, center.y), Location(center.x + e, center.y),
-            durationMs
+            Location(center.x - s, center.y),
+            Location(center.x - e, center.y),
+            Location(center.x + s, center.y),
+            Location(center.x + e, center.y),
+            durationMs,
         )
     }
 

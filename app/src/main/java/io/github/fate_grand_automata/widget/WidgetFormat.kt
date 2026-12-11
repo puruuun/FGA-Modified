@@ -38,30 +38,31 @@ const val AP_WIDGET_XLARGE_TEXT_MIN_DP = 270f
 fun apWidgetFields(widthDp: Float, showLog: Boolean = false): ApWidgetFields =
     apWidgetFieldsForContent(widthDp - if (showLog) 44 else 0)
 
-private fun apWidgetFieldsForContent(widthDp: Float): ApWidgetFields =
-    when {
-        widthDp >= AP_WIDGET_XLARGE_TEXT_MIN_DP -> ApWidgetFields(18, 11)
-        widthDp >= AP_WIDGET_LARGE_TEXT_MIN_DP -> ApWidgetFields(14, 10)
-        widthDp >= AP_WIDGET_MEDIUM_TEXT_MIN_DP -> ApWidgetFields(10, 8)
-        widthDp >= 195f -> ApWidgetFields(8, 7)
-        else -> ApWidgetFields(6, 5)
-    }
+private fun apWidgetFieldsForContent(widthDp: Float): ApWidgetFields = when {
+    widthDp >= AP_WIDGET_XLARGE_TEXT_MIN_DP -> ApWidgetFields(18, 11)
+    widthDp >= AP_WIDGET_LARGE_TEXT_MIN_DP -> ApWidgetFields(14, 10)
+    widthDp >= AP_WIDGET_MEDIUM_TEXT_MIN_DP -> ApWidgetFields(10, 8)
+    widthDp >= 195f -> ApWidgetFields(8, 7)
+    else -> ApWidgetFields(6, 5)
+}
 
-data class ApWidgetTexts(
-    val name: String,
-    val ap: String,
-    val fullLine: String,
-    val age: String,
-)
+data class ApWidgetTexts(val name: String, val ap: String, val fullLine: String, val age: String)
 
-fun apWidgetTexts(context: Context, model: ApWidgetModel, now: Long = System.currentTimeMillis() / 1000): ApWidgetTexts {
+fun apWidgetTexts(
+    context: Context,
+    model: ApWidgetModel,
+    now: Long = System.currentTimeMillis() / 1000,
+): ApWidgetTexts {
     val clock = android.text.format.DateFormat.getTimeFormat(context)
     val fullAt = model.fullAt
     return ApWidgetTexts(
         name = PlayerName.plain(model.name),
         ap = context.getString(R.string.widget_ap_value, model.ap, model.apMax),
-        fullLine = if (fullAt == null) context.getString(R.string.widget_ap_full)
-        else context.getString(R.string.widget_ap_full_at, clock.format(Date(fullAt * 1000))),
+        fullLine = if (fullAt == null) {
+            context.getString(R.string.widget_ap_full)
+        } else {
+            context.getString(R.string.widget_ap_full_at, clock.format(Date(fullAt * 1000)))
+        },
         age = dataAgeText(context, dataAge(model.dataTime, now)),
     )
 }

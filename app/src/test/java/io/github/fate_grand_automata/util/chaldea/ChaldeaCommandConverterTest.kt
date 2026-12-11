@@ -22,10 +22,14 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class ChaldeaCommandConverterTest {
-    private val fixtures = Json.parseToJsonElement(javaClass.getResource("/chaldea/converter-parity.json")!!.readText()).jsonArray
+    private val fixtures = Json.parseToJsonElement(
+        javaClass.getResource("/chaldea/converter-parity.json")!!.readText(),
+    ).jsonArray
     private val user = fixtures.first().jsonObject
     private val userUrl = javaClass.getResource("/chaldea/user-share-url.txt")!!.readText()
-    private val reported = Json.parseToJsonElement(javaClass.getResource("/chaldea/reported-target-battle.json")!!.readText()).jsonObject
+    private val reported = Json.parseToJsonElement(
+        javaClass.getResource("/chaldea/reported-target-battle.json")!!.readText(),
+    ).jsonObject
     private val reportedUrl = javaClass.getResource("/chaldea/reported-target-share-url.txt")!!.readText()
 
     private fun converter(fixture: JsonObject = user) = ChaldeaCommandConverter(object : ChaldeaMetadata {
@@ -52,18 +56,24 @@ class ChaldeaCommandConverterTest {
         assertEquals("ghi1x31ih3gt2acbdefj654", converter().convert(userUrl))
     }
 
-    private val himiko = Json.parseToJsonElement(javaClass.getResource("/chaldea/ptoneother-himiko.json")!!.readText()).jsonObject
+    private val himiko = Json.parseToJsonElement(
+        javaClass.getResource("/chaldea/ptoneother-himiko.json")!!.readText(),
+    ).jsonObject
 
     private fun himikoWithSkill2(vararg functions: Pair<String, String>): JsonObject {
         val metadata = himiko.getValue("metadata").jsonObject
         val svt = metadata.getValue("svt-2801400").jsonObject
         val skills = svt.getValue("skills").jsonArray.toMutableList()
-        skills[1] = JsonObject(mapOf(
-            "id" to skills[1].jsonObject.getValue("id"),
-            "functions" to JsonArray(functions.map { (type, target) ->
-                JsonObject(mapOf("funcType" to JsonPrimitive(type), "funcTargetType" to JsonPrimitive(target)))
-            })
-        ))
+        skills[1] = JsonObject(
+            mapOf(
+                "id" to skills[1].jsonObject.getValue("id"),
+                "functions" to JsonArray(
+                    functions.map { (type, target) ->
+                        JsonObject(mapOf("funcType" to JsonPrimitive(type), "funcTargetType" to JsonPrimitive(target)))
+                    },
+                ),
+            ),
+        )
         val changed = JsonObject(metadata + ("svt-2801400" to JsonObject(svt + ("skills" to JsonArray(skills)))))
         return JsonObject(himiko + ("metadata" to changed))
     }
@@ -77,14 +87,20 @@ class ChaldeaCommandConverterTest {
 
     @Test fun `skill with only ptAll and ptOneOther functions gets the ally target`() = runBlocking {
         val odysseus = himikoWithSkill2(
-            "addStateShort" to "ptAll", "addStateShort" to "ptAll", "addState" to "ptOneOther", "addState" to "ptOneOther"
+            "addStateShort" to "ptAll",
+            "addStateShort" to "ptAll",
+            "addState" to "ptOneOther",
+            "addState" to "ptOneOther",
         )
         assertEquals("ce2f5,#,ab2t34,#,dk2t2", convertHimiko(odysseus))
     }
 
     @Test fun `skill with ptOne and ptOneOther converts as it did with ptOne alone`() = runBlocking {
         val mash = himikoWithSkill2(
-            "addState" to "ptOne", "gainNp" to "ptOne", "hastenNpturn" to "ptOne", "addState" to "ptOneOther"
+            "addState" to "ptOne",
+            "gainNp" to "ptOne",
+            "hastenNpturn" to "ptOne",
+            "addState" to "ptOneOther",
         )
         val ptOneOnly = himikoWithSkill2("addState" to "ptOne", "gainNp" to "ptOne", "hastenNpturn" to "ptOne")
         assertEquals("ce2f5,#,ab2t34,#,dk2t2", convertHimiko(mash))
@@ -101,7 +117,9 @@ class ChaldeaCommandConverterTest {
         val fixture = entry.jsonObject
         dynamicTest("ignore targets: ${fixture.text("name")}") {
             runBlocking {
-                val actual = converter(fixture).convert(encode(fixture.getValue("data").toString()), ignoreEnemyTargeting = true)
+                val actual = converter(
+                    fixture,
+                ).convert(encode(fixture.getValue("data").toString()), ignoreEnemyTargeting = true)
                 assertEquals(fixture.text("expected")!!.replace(Regex("t[123]"), ""), actual)
                 assertTrue('t' !in actual)
                 assertEquals(actual, SkillMakerModel(actual).toString())
@@ -111,9 +129,12 @@ class ChaldeaCommandConverterTest {
 
     @Test fun `reported special enemy slot is rejected when targeting is enabled`() = runBlocking {
         assertEquals(13, ChaldeaShare.decode(reportedUrl).array("actions")!!.size)
-        assertEquals(ChaldeaImportError.TARGETING, assertFailsWith<ChaldeaImportException> {
-            converter(reported).convert(reportedUrl)
-        }.error)
+        assertEquals(
+            ChaldeaImportError.TARGETING,
+            assertFailsWith<ChaldeaImportException> {
+                converter(reported).convert(reportedUrl)
+            }.error,
+        )
     }
 
     @Test fun `reported link imports skills and attacks successfully with targeting ignored`() = runBlocking {
@@ -136,7 +157,10 @@ class ChaldeaCommandConverterTest {
         for (target in listOf(-10, -1, 0, 1, 2, 3, 4, 5, 99)) {
             val actions = data.array("actions")!!.map { element ->
                 val action = element.jsonObject
-                JsonObject(action + ("options" to JsonObject(action.obj("options")!! + ("enemyTarget" to JsonPrimitive(target)))))
+                JsonObject(
+                    action +
+                        ("options" to JsonObject(action.obj("options")!! + ("enemyTarget" to JsonPrimitive(target)))),
+                )
             }
             val changed = JsonObject(data + ("actions" to JsonArray(actions)))
             assertEquals("ccc4", converter(fixture).convert(encode(changed.toString()), ignoreEnemyTargeting = true))
@@ -144,13 +168,19 @@ class ChaldeaCommandConverterTest {
     }
 
     @Test fun `ignoring targets still rejects corrupt links and missing order change data`() = runBlocking {
-        assertEquals(ChaldeaImportError.DATA, assertFailsWith<ChaldeaImportException> {
-            converter().convert("https://link.chaldea.center/?data=Gbad", ignoreEnemyTargeting = true)
-        }.error)
+        assertEquals(
+            ChaldeaImportError.DATA,
+            assertFailsWith<ChaldeaImportException> {
+                converter().convert("https://link.chaldea.center/?data=Gbad", ignoreEnemyTargeting = true)
+            }.error,
+        )
         val data = JsonObject(user.getValue("data").jsonObject - "delegate")
-        assertEquals(ChaldeaImportError.DATA, assertFailsWith<ChaldeaImportException> {
-            converter().convert(encode(data.toString()), ignoreEnemyTargeting = true)
-        }.error)
+        assertEquals(
+            ChaldeaImportError.DATA,
+            assertFailsWith<ChaldeaImportException> {
+                converter().convert(encode(data.toString()), ignoreEnemyTargeting = true)
+            }.error,
+        )
     }
 
     @Test fun `old gzip unpadded URL safe and zlib links preserve the command`() = runBlocking {
@@ -162,24 +192,48 @@ class ChaldeaCommandConverterTest {
 
     @Test fun `unrelated quest stats equipment and result fields do not affect commands`() = runBlocking {
         val data = user.getValue("data").jsonObject
-        val changed = JsonObject(data + mapOf(
-            "quest" to JsonPrimitive("ignored"), "options" to JsonArray(emptyList()),
-            "isCritTeam" to JsonPrimitive(true), "unrelated" to JsonPrimitive("ignored")
-        ))
+        val changed = JsonObject(
+            data + mapOf(
+                "quest" to JsonPrimitive("ignored"),
+                "options" to JsonArray(emptyList()),
+                "isCritTeam" to JsonPrimitive(true),
+                "unrelated" to JsonPrimitive("ignored"),
+            ),
+        )
         assertEquals(user.text("expected"), converter().convert(encode(changed.toString())))
     }
 
     @Test fun `invalid URLs and missing or ambiguous data are rejected`() {
-        for (link in listOf("", "not a link", "https://link.chaldea.center/laplace/share", "file:///tmp/x?data=abc",
-            "https://link.chaldea.center/?data=x&data=y", "https://link.chaldea.center/?data=%invalid")) {
-            assertEquals(ChaldeaImportError.LINK, assertFailsWith<ChaldeaImportException> { ChaldeaShare.decode(link) }.error)
+        for (link in listOf(
+            "",
+            "not a link",
+            "https://link.chaldea.center/laplace/share",
+            "file:///tmp/x?data=abc",
+            "https://link.chaldea.center/?data=x&data=y",
+            "https://link.chaldea.center/?data=%invalid",
+        )) {
+            assertEquals(
+                ChaldeaImportError.LINK,
+                assertFailsWith<ChaldeaImportException> {
+                    ChaldeaShare.decode(link)
+                }.error,
+            )
         }
     }
 
     @Test fun `corrupt compressed data and incomplete battle structures are rejected`() {
-        for (link in listOf("https://link.chaldea.center/?data=Gbad", encode("[]"), encode("{}"),
-            encode("{\"actions\":[{}],\"team\":{}}"))) {
-            assertEquals(ChaldeaImportError.DATA, assertFailsWith<ChaldeaImportException> { ChaldeaShare.decode(link) }.error)
+        for (link in listOf(
+            "https://link.chaldea.center/?data=Gbad",
+            encode("[]"),
+            encode("{}"),
+            encode("{\"actions\":[{}],\"team\":{}}"),
+        )) {
+            assertEquals(
+                ChaldeaImportError.DATA,
+                assertFailsWith<ChaldeaImportException> {
+                    ChaldeaShare.decode(link)
+                }.error,
+            )
         }
     }
 
@@ -190,61 +244,90 @@ class ChaldeaCommandConverterTest {
             override suspend fun mysticCode(id: Int): JsonObject = error("Must not fetch")
             override suspend fun skill(id: Int): JsonObject = error("Must not fetch")
         }
-        assertEquals(ChaldeaImportError.NO_ACTIONS, assertFailsWith<ChaldeaImportException> {
-            ChaldeaCommandConverter(neverFetch).convert(encode(data.toString()))
-        }.error)
+        assertEquals(
+            ChaldeaImportError.NO_ACTIONS,
+            assertFailsWith<ChaldeaImportException> {
+                ChaldeaCommandConverter(neverFetch).convert(encode(data.toString()))
+            }.error,
+        )
     }
 
     @Test fun `decompression has a fixed output limit`() {
         val oversized = " ".repeat(ChaldeaShare.MAX_JSON_BYTES + 1)
-        assertEquals(ChaldeaImportError.DATA, assertFailsWith<ChaldeaImportException> {
-            ChaldeaShare.decode(encode(oversized))
-        }.error)
+        assertEquals(
+            ChaldeaImportError.DATA,
+            assertFailsWith<ChaldeaImportException> {
+                ChaldeaShare.decode(encode(oversized))
+            }.error,
+        )
     }
 
     @Test fun `unknown actions are rejected rather than silently discarded`() = runBlocking {
         val data = user.getValue("data").jsonObject
-        val changed = JsonObject(data + ("actions" to JsonArray(data.array("actions")!! +
-            JsonObject(mapOf("type" to JsonPrimitive("new-action"))))))
-        assertEquals(ChaldeaImportError.UNSUPPORTED, assertFailsWith<ChaldeaImportException> {
-            converter().convert(encode(changed.toString()))
-        }.error)
+        val changed = JsonObject(
+            data + (
+                "actions" to JsonArray(
+                    data.array("actions")!! +
+                        JsonObject(mapOf("type" to JsonPrimitive("new-action"))),
+                )
+                ),
+        )
+        assertEquals(
+            ChaldeaImportError.UNSUPPORTED,
+            assertFailsWith<ChaldeaImportException> {
+                converter().convert(encode(changed.toString()))
+            }.error,
+        )
     }
 
     @Test fun `missing exact skill metadata does not produce a partial command`() = runBlocking {
         val metadata = user.getValue("metadata").jsonObject
-        val broken = JsonObject(metadata.mapValues { (key, value) ->
-            if (key == "svt-101300") JsonObject(value.jsonObject + ("skills" to JsonArray(emptyList()))) else value
-        })
+        val broken = JsonObject(
+            metadata.mapValues { (key, value) ->
+                if (key == "svt-101300") JsonObject(value.jsonObject + ("skills" to JsonArray(emptyList()))) else value
+            },
+        )
         val fixture = JsonObject(user + ("metadata" to broken))
-        assertEquals(ChaldeaImportError.METADATA, assertFailsWith<ChaldeaImportException> {
-            converter(fixture).convert(userUrl)
-        }.error)
+        assertEquals(
+            ChaldeaImportError.METADATA,
+            assertFailsWith<ChaldeaImportException> {
+                converter(fixture).convert(userUrl)
+            }.error,
+        )
     }
 
     @Test fun `unsupported choice counts are rejected before saving a command`() = runBlocking {
         val fixture = fixtures.first { it.jsonObject.text("name") == "choice-2-with-target" }.jsonObject
         val metadata = fixture.getValue("metadata").toString().replace("\"btn\":[{},{}]", "\"btn\":[{},{},{},{}]")
         val changed = JsonObject(fixture + ("metadata" to Json.parseToJsonElement(metadata)))
-        assertEquals(ChaldeaImportError.UNSUPPORTED, assertFailsWith<ChaldeaImportException> {
-            converter(changed).convert(encode(changed.getValue("data").toString()))
-        }.error)
+        assertEquals(
+            ChaldeaImportError.UNSUPPORTED,
+            assertFailsWith<ChaldeaImportException> {
+                converter(changed).convert(encode(changed.getValue("data").toString()))
+            }.error,
+        )
     }
 
     @Test fun `missing order change choices do not silently turn into a master skill`() = runBlocking {
         val data = JsonObject(user.getValue("data").jsonObject - "delegate")
-        assertEquals(ChaldeaImportError.DATA, assertFailsWith<ChaldeaImportException> {
-            converter().convert(encode(data.toString()))
-        }.error)
+        assertEquals(
+            ChaldeaImportError.DATA,
+            assertFailsWith<ChaldeaImportException> {
+                converter().convert(encode(data.toString()))
+            }.error,
+        )
     }
 
     @Test fun `out of range skill positions do not produce commands for another servant`() = runBlocking {
         val data = user.getValue("data").jsonObject
         val action = JsonObject(data.array("actions")!!.first().jsonObject + ("svt" to JsonPrimitive(6)))
         val changed = JsonObject(data + ("actions" to JsonArray(listOf(action))))
-        assertEquals(ChaldeaImportError.DATA, assertFailsWith<ChaldeaImportException> {
-            converter().convert(encode(changed.toString()))
-        }.error)
+        assertEquals(
+            ChaldeaImportError.DATA,
+            assertFailsWith<ChaldeaImportException> {
+                converter().convert(encode(changed.toString()))
+            }.error,
+        )
     }
 
     @Test fun `repeated imports have no party state left over from previous conversions`() = runBlocking {
@@ -283,8 +366,8 @@ class ChaldeaCommandConverterTest {
             actions = listOf(
                 skillAction(svt = 0, skill = 0, enemyTarget = 1),
                 skillAction(svt = 1, skill = 2, playerTarget = 0),
-                npAction(svt = 0)
-            )
+                npAction(svt = 0),
+            ),
         )
         assertEquals("t2af14", converter().convert(encode(data.toString())))
     }
@@ -297,8 +380,8 @@ class ChaldeaCommandConverterTest {
             backup = listOf(JsonNull, JsonNull, JsonNull),
             actions = listOf(
                 skillAction(svt = 1, skill = 2, playerTarget = 0),
-                npAction(svt = 1)
-            )
+                npAction(svt = 1),
+            ),
         )
         assertEquals("f15", converter().convert(encode(data.toString())))
     }
@@ -308,18 +391,24 @@ class ChaldeaCommandConverterTest {
         val team = data.obj("team")!!
         val backup = team.array("backupSvts")!!
         val withEmptyFirstBackup = JsonObject(
-            data + ("team" to JsonObject(team + ("backupSvts" to JsonArray(listOf(JsonNull, backup[0], JsonNull)))))
+            data + ("team" to JsonObject(team + ("backupSvts" to JsonArray(listOf(JsonNull, backup[0], JsonNull))))),
         )
-        assertEquals(ChaldeaImportError.DATA, assertFailsWith<ChaldeaImportException> {
-            converter().convert(encode(withEmptyFirstBackup.toString()))
-        }.error)
+        assertEquals(
+            ChaldeaImportError.DATA,
+            assertFailsWith<ChaldeaImportException> {
+                converter().convert(encode(withEmptyFirstBackup.toString()))
+            }.error,
+        )
 
         val targetingRawSlot = JsonObject(
             withEmptyFirstBackup + (
                 "delegate" to JsonObject(
-                    mapOf("replaceMemberIndexes" to JsonArray(listOf(JsonArray(listOf(JsonPrimitive(2), JsonPrimitive(1))))))
+                    mapOf(
+                        "replaceMemberIndexes" to
+                            JsonArray(listOf(JsonArray(listOf(JsonPrimitive(2), JsonPrimitive(1))))),
+                    ),
                 )
-            )
+                ),
         )
         assertEquals(user.text("expected"), converter().convert(encode(targetingRawSlot.toString())))
     }
@@ -331,18 +420,21 @@ class ChaldeaCommandConverterTest {
             val data = teamWithSlots(
                 onField = listOf(JsonNull, onField[0], onField[1]),
                 backup = listOf(JsonNull, JsonNull, JsonNull),
-                actions = actions
+                actions = actions,
             )
-            assertEquals(ChaldeaImportError.DATA, assertFailsWith<ChaldeaImportException> {
-                converter().convert(encode(data.toString()))
-            }.error)
+            assertEquals(
+                ChaldeaImportError.DATA,
+                assertFailsWith<ChaldeaImportException> {
+                    converter().convert(encode(data.toString()))
+                }.error,
+            )
         }
     }
 
     private fun teamWithSlots(
         onField: List<JsonElement>,
         backup: List<JsonElement>,
-        actions: List<JsonObject>
+        actions: List<JsonObject>,
     ): JsonObject {
         val data = user.getValue("data").jsonObject
         val team = data.obj("team")!!
@@ -351,11 +443,11 @@ class ChaldeaCommandConverterTest {
                 "team" to JsonObject(
                     team + mapOf(
                         "onFieldSvts" to JsonArray(onField),
-                        "backupSvts" to JsonArray(backup)
-                    )
+                        "backupSvts" to JsonArray(backup),
+                    ),
                 ),
-                "actions" to JsonArray(actions)
-            )
+                "actions" to JsonArray(actions),
+            ),
         )
     }
 
@@ -369,8 +461,8 @@ class ChaldeaCommandConverterTest {
                 "type" to JsonPrimitive("skill"),
                 "svt" to JsonPrimitive(svt),
                 "skill" to JsonPrimitive(skill),
-                "options" to JsonObject(options)
-            )
+                "options" to JsonObject(options),
+            ),
         )
     }
 
@@ -382,12 +474,12 @@ class ChaldeaCommandConverterTest {
                     JsonObject(
                         mapOf(
                             "svt" to JsonPrimitive(svt),
-                            "isTD" to JsonPrimitive(true)
-                        )
-                    )
-                )
-            )
-        )
+                            "isTD" to JsonPrimitive(true),
+                        ),
+                    ),
+                ),
+            ),
+        ),
     )
 
     private fun encode(json: String, prefix: String = "G", gzip: Boolean = true): String {

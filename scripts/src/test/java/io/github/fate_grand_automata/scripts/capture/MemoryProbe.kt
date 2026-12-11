@@ -14,7 +14,11 @@ object MemoryProbe {
         val sampler = Thread {
             while (true) {
                 peak = maxOf(peak, used())
-                try { Thread.sleep(2) } catch (_: InterruptedException) { return@Thread }
+                try {
+                    Thread.sleep(2)
+                } catch (_: InterruptedException) {
+                    return@Thread
+                }
             }
         }
         sampler.isDaemon = true
@@ -25,10 +29,12 @@ object MemoryProbe {
     }
 
     private fun resident(mode: String, text: String): Long {
-        System.gc(); System.gc()
+        System.gc()
+        System.gc()
         val before = used()
         val held: Any = if (mode == "new") AccountState.fromJson(text) else OldAccountState.fromJson(text)
-        System.gc(); System.gc()
+        System.gc()
+        System.gc()
         val after = used()
         check(held.toString().isNotEmpty())
         return after - before
@@ -41,8 +47,11 @@ object MemoryProbe {
         val bytes = SyntheticAccount.loginBody(megabytes = megabytes).toByteArray()
         if (what == "resident") {
             val tree = Json.parseToJsonElement(String(bytes)) as JsonObject
-            val file = if (mode == "new") AccountState.reduce(null, "https://x/login/top", tree, 1)!!.toJson()
-                else Json.encodeToString(OldAccountState.reduce(null, "https://x/login/top", tree, 1)!!)
+            val file = if (mode == "new") {
+                AccountState.reduce(null, "https://x/login/top", tree, 1)!!.toJson()
+            } else {
+                Json.encodeToString(OldAccountState.reduce(null, "https://x/login/top", tree, 1)!!)
+            }
             println("RESIDENT ${file.length / 1_000_000.0} MB json, ${resident(mode, file) / 1_000_000} MB heap")
             return
         }

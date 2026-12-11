@@ -23,20 +23,27 @@ data class ApItemContent(
     val server: String = "",
 )
 
-fun apItemContent(context: Context, model: ApWidgetModel, now: Long = System.currentTimeMillis() / 1000) = ApItemContent(
-    itemId = apWidgetItemId(model.accountId),
-    accountId = model.accountId,
-    texts = apWidgetTexts(context, model, now),
-    rawName = model.name,
-    progress = (model.fraction * AP_BAR_MAX).roundToInt().coerceIn(0, AP_BAR_MAX),
-    fillIn = WidgetIntents.openAccountFillIn(model.accountId),
-    server = model.server,
-)
+fun apItemContent(context: Context, model: ApWidgetModel, now: Long = System.currentTimeMillis() / 1000) =
+    ApItemContent(
+        itemId = apWidgetItemId(model.accountId),
+        accountId = model.accountId,
+        texts = apWidgetTexts(context, model, now),
+        rawName = model.name,
+        progress = (model.fraction * AP_BAR_MAX).roundToInt().coerceIn(0, AP_BAR_MAX),
+        fillIn = WidgetIntents.openAccountFillIn(model.accountId),
+        server = model.server,
+    )
 
 fun apItemContents(context: Context, models: List<ApWidgetModel>, now: Long = System.currentTimeMillis() / 1000) =
     models.map { apItemContent(context, it, now) }
 
-fun buildApItemViews(context: Context, content: ApItemContent, palette: WidgetPalette, fields: ApWidgetFields, showServer: Boolean = false): RemoteViews {
+fun buildApItemViews(
+    context: Context,
+    content: ApItemContent,
+    palette: WidgetPalette,
+    fields: ApWidgetFields,
+    showServer: Boolean = false,
+): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_ap_item)
     views.setTextViewText(R.id.ap_item_name, content.texts.name)
     views.setTextViewText(R.id.ap_item_age, content.texts.age)
@@ -81,13 +88,17 @@ fun addApFlipper(
     val items = RemoteViewsCompat.RemoteCollectionItems.Builder()
         .setHasStableIds(true)
         .setViewTypeCount(1)
-    apItemContents(context, models, now).forEach { items.addItem(it.itemId, buildApItemViews(context, it, palette, fields, showServer)) }
+    apItemContents(context, models, now).forEach {
+        items.addItem(it.itemId, buildApItemViews(context, it, palette, fields, showServer))
+    }
     RemoteViewsCompat.setRemoteAdapter(context, views, appWidgetId, R.id.ap_flipper, items.build())
     views.setDisplayedChild(R.id.ap_flipper, displayedIndex.coerceIn(0, (models.size - 1).coerceAtLeast(0)))
     views.setPendingIntentTemplate(R.id.ap_flipper, openAccountTemplate(context))
 }
 
 internal fun openAccountTemplate(context: Context): PendingIntent {
-    val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+    val flags =
+        PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
     return PendingIntent.getActivity(context, 0, WidgetIntents.openAccountTemplate(context), flags)
 }

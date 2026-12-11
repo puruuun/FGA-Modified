@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.ui.more
 
-import io.github.fate_grand_automata.ui.FGASwitchColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +34,7 @@ import io.github.fate_grand_automata.accessibility.TapperService
 import io.github.fate_grand_automata.prefs.core.GameAreaMode
 import io.github.fate_grand_automata.prefs.core.Pref
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.ui.FGASwitchColors
 import io.github.fate_grand_automata.ui.Stepper
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.icon
@@ -95,7 +95,7 @@ fun GameAreaPreference(prefs: PrefsCore, preview: GameAreaPreviewManager) {
     val preset = presets.firstOrNull { it.id == presetId }
     val entries = linkedMapOf(
         "Default" to stringResource(R.string.p_game_area_default),
-        "Custom" to stringResource(R.string.p_game_area_custom)
+        "Custom" to stringResource(R.string.p_game_area_custom),
     ).apply { presets.forEach { put(it.id, it.name) } }
     val selected = if (mode == GameAreaMode.Preset) presetId else mode.name
     val picker = listDialog(
@@ -103,10 +103,12 @@ fun GameAreaPreference(prefs: PrefsCore, preview: GameAreaPreviewManager) {
         onSelectedChange = { choice ->
             when (choice) {
                 "Default" -> settings.mode.set(GameAreaMode.Default)
+
                 "Custom" -> {
                     settings.setCustomOffsets(settings.customOffsets().clamped(screenSize))
                     settings.mode.set(GameAreaMode.Custom)
                 }
+
                 else -> {
                     settings.presetId.set(choice)
                     settings.mode.set(GameAreaMode.Preset)
@@ -115,7 +117,7 @@ fun GameAreaPreference(prefs: PrefsCore, preview: GameAreaPreviewManager) {
             preview.applyCaptureSettings()
         },
         entries = entries,
-        title = stringResource(R.string.p_game_area)
+        title = stringResource(R.string.p_game_area),
     )
     // Normalize legacy offsets only while editing settings, never at script start or capture.
     LaunchedEffect(mode, screenSize) {
@@ -134,7 +136,7 @@ fun GameAreaPreference(prefs: PrefsCore, preview: GameAreaPreviewManager) {
             onValueChange = { name = it },
             label = { Text(stringResource(R.string.p_game_area_preset_name)) },
             singleLine = true,
-            modifier = Modifier.padding(horizontal = 24.dp)
+            modifier = Modifier.padding(horizontal = 24.dp),
         )
         buttons(onSubmit = { settings.addPreset(name.trim().ifEmpty { defaultName }) })
     }
@@ -145,19 +147,35 @@ fun GameAreaPreference(prefs: PrefsCore, preview: GameAreaPreviewManager) {
             summary = entries[selected] ?: stringResource(R.string.p_game_area_default),
             icon = icon(Icons.Default.Fullscreen),
             enabled = editable,
-            onClick = { picker.show() }
+            onClick = { picker.show() },
         )
         if (mode != GameAreaMode.Default) {
             Card(
                 modifier = Modifier.padding(5.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     if (mode == GameAreaMode.Custom) {
-                        settings.left.customOffset(stringResource(R.string.p_game_area_custom_left), maximums.left, editable)
-                        settings.right.customOffset(stringResource(R.string.p_game_area_custom_right), maximums.right, editable)
-                        settings.top.customOffset(stringResource(R.string.p_game_area_custom_top), maximums.top, editable)
-                        settings.bottom.customOffset(stringResource(R.string.p_game_area_custom_bottom), maximums.bottom, editable)
+                        settings.left.customOffset(
+                            stringResource(R.string.p_game_area_custom_left),
+                            maximums.left,
+                            editable,
+                        )
+                        settings.right.customOffset(
+                            stringResource(R.string.p_game_area_custom_right),
+                            maximums.right,
+                            editable,
+                        )
+                        settings.top.customOffset(
+                            stringResource(R.string.p_game_area_custom_top),
+                            maximums.top,
+                            editable,
+                        )
+                        settings.bottom.customOffset(
+                            stringResource(R.string.p_game_area_custom_bottom),
+                            maximums.bottom,
+                            editable,
+                        )
                         Text(stringResource(R.string.p_game_area_minimum), style = MaterialTheme.typography.bodySmall)
                         Row {
                             TextButton(enabled = editable, onClick = {
@@ -171,7 +189,10 @@ fun GameAreaPreference(prefs: PrefsCore, preview: GameAreaPreviewManager) {
                         }
                         GameAreaCalibrationPreference(prefs, preview)
                     } else if (preset != null) {
-                        Text(stringResource(R.string.p_game_area_preset_read_only), style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            stringResource(R.string.p_game_area_preset_read_only),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                         Text("${stringResource(R.string.p_game_area_custom_left)}: ${preset.left}")
                         Text("${stringResource(R.string.p_game_area_custom_right)}: ${preset.right}")
                         Text("${stringResource(R.string.p_game_area_custom_top)}: ${preset.top}")
@@ -185,18 +206,20 @@ fun GameAreaPreference(prefs: PrefsCore, preview: GameAreaPreviewManager) {
                         title = stringResource(R.string.p_game_area_preview),
                         summary = stringResource(R.string.p_game_area_preview_summary),
                         enabled = previewEnabled,
-                        onClick = { if (preview.visible) preview.hide() else preview.show() }
+                        onClick = { if (preview.visible) preview.hide() else preview.show() },
                     ) {
                         Switch(
                             checked = preview.visible,
                             enabled = previewEnabled,
                             onCheckedChange = { if (it) preview.show() else preview.hide() },
-                            colors = FGASwitchColors()
+                            colors = FGASwitchColors(),
                         )
                     }
                     if (!serviceStarted) {
-                        Text(stringResource(R.string.p_game_area_preview_disabled),
-                            style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            stringResource(R.string.p_game_area_preview_disabled),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }
@@ -216,7 +239,7 @@ private fun Pref<Int>.customOffset(text: String, maximum: Int, enabled: Boolean)
             onValueChange = { input = it },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
-            modifier = Modifier.padding(horizontal = 24.dp)
+            modifier = Modifier.padding(horizontal = 24.dp),
         )
         buttons(onSubmit = {
             value = input.toBigIntegerOrNull()?.coerceIn(0.toBigInteger(), maximum.toBigInteger())?.toInt()
@@ -231,7 +254,10 @@ private fun Pref<Int>.customOffset(text: String, maximum: Int, enabled: Boolean)
             onValueChanging = { value = it.coerceIn(0, maximum) },
             valueRange = 0..maximum,
             enabled = enabled,
-            onValueClick = { input = value.toString(); dialog.show() }
+            onValueClick = {
+                input = value.toString()
+                dialog.show()
+            },
         )
     }
 }

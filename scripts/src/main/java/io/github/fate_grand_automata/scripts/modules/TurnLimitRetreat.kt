@@ -17,10 +17,8 @@ import kotlin.time.Duration.Companion.seconds
  * already cleared when the result window and quest list appear.
  */
 @ScriptScope
-class TurnLimitRetreat @Inject constructor(
-    api: IFgoAutomataApi,
-    private val config: IBattleConfig
-) : IFgoAutomataApi by api {
+class TurnLimitRetreat @Inject constructor(api: IFgoAutomataApi, private val config: IBattleConfig) :
+    IFgoAutomataApi by api {
     companion object {
         const val MAX_ATTEMPTS_PER_RUN = 2
     }
@@ -109,8 +107,7 @@ class TurnLimitRetreat @Inject constructor(
         attempts = 0
     }
 
-    private fun fail(): Nothing =
-        throw AutoBattle.BattleExitException(AutoBattle.ExitReason.TurnLimitRetreatFailed)
+    private fun fail(): Nothing = throw AutoBattle.BattleExitException(AutoBattle.ExitReason.TurnLimitRetreatFailed)
 
     /** Opens the Battle Menu until the retreat button shows; one retry. */
     private fun openMenu() {

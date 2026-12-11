@@ -23,7 +23,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 
-internal class FakeTurnsEngine(answers: List<EngineNpTurns> = emptyList(), private var why: String? = null) : NpTurnsEngine {
+internal class FakeTurnsEngine(answers: List<EngineNpTurns> = emptyList(), private var why: String? = null) :
+    NpTurnsEngine {
     private val queue = ArrayDeque(answers)
     var reads = 0
 
@@ -34,7 +35,9 @@ internal class FakeTurnsEngine(answers: List<EngineNpTurns> = emptyList(), priva
         check(why == null) { "read while unavailable" }
         reads++
         val answer = queue.removeFirstOrNull() ?: error("no scripted answer")
-        if (answer.field == EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError) && answer.detail != NOT_GRAY) {
+        if (answer.field == EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError) &&
+            answer.detail != NOT_GRAY
+        ) {
             why = reasonAfterEngineError(answer.detail)
         }
         return answer
@@ -47,14 +50,16 @@ internal class FakeTurnsEngine(answers: List<EngineNpTurns> = emptyList(), priva
             EngineNpTurns(EngineTurnsField.Turns(value), "$value", 0.99f, 0.99f, 900.microseconds, 800.microseconds)
 
         fun refused(reason: EngineTurnsUnknownReason, text: String) = EngineNpTurns(
-            EngineTurnsField.Unknown(reason), text,
+            EngineTurnsField.Unknown(reason),
+            text,
             when {
                 reason == EngineTurnsUnknownReason.CropSize -> null
                 text.isEmpty() -> 0.0f
                 else -> 0.7f
             },
             if (text.isNotEmpty() && reason == EngineTurnsUnknownReason.LowConfidence) 0.7f else null,
-            900.microseconds, 800.microseconds,
+            900.microseconds,
+            800.microseconds,
         )
 
         fun engineError(detail: String) = EngineNpTurns.unknown(EngineTurnsUnknownReason.EngineError, detail)
@@ -99,12 +104,12 @@ class NpTurnsEngineOnlyTest {
             every { with(api) { region.getPattern(NpCardTypeReader.ENGINE_TAG) } } returns engineCrop
         }
 
-        fun reader(
-            engine: NpTurnsEngine,
-            recorder: NpTurnsEngineRecorder = NpTurnsEngineRecorder.off(api),
-        ) = NpCardTypeReader(api, engine, recorder)
+        fun reader(engine: NpTurnsEngine, recorder: NpTurnsEngineRecorder = NpTurnsEngineRecorder.off(api)) =
+            NpCardTypeReader(api, engine, recorder)
 
-        fun onlyEngineCrops() = verify(exactly = 0) { with(api) { any<Region>().getPattern(neq(NpCardTypeReader.ENGINE_TAG)) } }
+        fun onlyEngineCrops() = verify(exactly = 0) {
+            with(api) { any<Region>().getPattern(neq(NpCardTypeReader.ENGINE_TAG)) }
+        }
     }
 
     @Test fun `the engine's number is the answer`() {
@@ -121,7 +126,10 @@ class NpTurnsEngineOnlyTest {
             val f = Fixture()
             val reason = (refusal.field as EngineTurnsField.Unknown).reason.name +
                 if (refusal.text.isEmpty()) "" else " text='${refusal.text}'"
-            assertEquals(TurnsReading(refusal.text, null, reason), f.reader(FakeTurnsEngine(listOf(refusal))).readChangeTurns())
+            assertEquals(
+                TurnsReading(refusal.text, null, reason),
+                f.reader(FakeTurnsEngine(listOf(refusal))).readChangeTurns(),
+            )
             f.onlyEngineCrops()
         }
     }
@@ -129,7 +137,10 @@ class NpTurnsEngineOnlyTest {
     @Test fun `an unavailable engine is not asked, no crop is cut, and the turns are unknown with its reason`() {
         for (engine in listOf(NoNpTurnsEngine, FakeTurnsEngine(why = "this run has no engine"))) {
             val f = Fixture()
-            assertEquals(TurnsReading("", null, "Unavailable: ${engine.unavailableReason}"), f.reader(engine).readChangeTurns())
+            assertEquals(
+                TurnsReading("", null, "Unavailable: ${engine.unavailableReason}"),
+                f.reader(engine).readChangeTurns(),
+            )
             if (engine is FakeTurnsEngine) assertEquals(0, engine.reads)
             verify(exactly = 0) { with(f.api) { any<Region>().getPattern(any()) } }
         }
@@ -143,8 +154,11 @@ class NpTurnsEngineOnlyTest {
         assertEquals(TurnsReading("", null, "Unavailable: this run has no engine"), reading)
         assertEquals(0, engine.reads)
         val json = diagnostics.records.single().third
-        for (key in listOf("\"engineUnavailable\":\"this run has no engine\"", "\"answeredBy\":\"none\"",
-            "\"unknownReason\":\"Unavailable: this run has no engine\"")) {
+        for (key in listOf(
+            "\"engineUnavailable\":\"this run has no engine\"",
+            "\"answeredBy\":\"none\"",
+            "\"unknownReason\":\"Unavailable: this run has no engine\"",
+        )) {
             assertTrue(key in json, "$key in $json")
         }
         verify(exactly = 1) { f.engineCrop.close() }
@@ -153,12 +167,20 @@ class NpTurnsEngineOnlyTest {
     @Test fun `the record of an engine answer names the engine and keeps the crop`() {
         val f = Fixture()
         val diagnostics = Recorder()
-        val reader = f.reader(FakeTurnsEngine(listOf(FakeTurnsEngine.turns(4))), NpTurnsEngineRecorder(f.api, diagnostics))
+        val reader = f.reader(
+            FakeTurnsEngine(listOf(FakeTurnsEngine.turns(4))),
+            NpTurnsEngineRecorder(f.api, diagnostics),
+        )
         reader.readChangeTurns()
         val (name, images, json) = diagnostics.records.single()
         assertEquals("${NpTurnsEngineRecorder.DIAGNOSTIC_READER}/1-turns", name)
         assertEquals(mapOf("" to f.engineCrop), images)
-        for (key in listOf("\"schema\":2", "\"reader\":\"npTurnsEngine\"", "\"answeredBy\":\"engine\"", "\"value\":4")) {
+        for (key in listOf(
+            "\"schema\":2",
+            "\"reader\":\"npTurnsEngine\"",
+            "\"answeredBy\":\"engine\"",
+            "\"value\":4",
+        )) {
             assertTrue(key in json, "$key in $json")
         }
         assertTrue("tesseract" !in json, json)
@@ -168,7 +190,14 @@ class NpTurnsEngineOnlyTest {
         val f = Fixture()
         val diagnostics = Recorder()
         val n = NpTurnsEngineRecorder.MAX_DIAGNOSTIC_CANDIDATES
-        val reader = f.reader(FakeTurnsEngine(List(n + 3) { FakeTurnsEngine.turns(1) }), NpTurnsEngineRecorder(f.api, diagnostics))
+        val reader = f.reader(
+            FakeTurnsEngine(
+                List(n + 3) {
+                    FakeTurnsEngine.turns(1)
+                },
+            ),
+            NpTurnsEngineRecorder(f.api, diagnostics),
+        )
         repeat(n + 3) { reader.readChangeTurns() }
         assertEquals(n, diagnostics.records.size)
     }
@@ -178,10 +207,17 @@ class NpTurnsEngineOnlyTest {
             val f = Fixture()
             val engine = FakeTurnsEngine(listOf(error))
             val reader = f.reader(engine)
-            assertEquals(TurnsReading("", null, "EngineError: ${error.detail}"), reader.readChangeTurns(), "${error.detail}")
+            assertEquals(
+                TurnsReading("", null, "EngineError: ${error.detail}"),
+                reader.readChangeTurns(),
+                "${error.detail}",
+            )
             val later = reader.readChangeTurns()
             assertNull(later.turns)
-            assertTrue(later.unknownReason!!.startsWith("Unavailable: the engine failed in a read"), later.unknownReason)
+            assertTrue(
+                later.unknownReason!!.startsWith("Unavailable: the engine failed in a read"),
+                later.unknownReason,
+            )
             assertEquals(1, engine.reads, "${error.detail}")
         }
     }

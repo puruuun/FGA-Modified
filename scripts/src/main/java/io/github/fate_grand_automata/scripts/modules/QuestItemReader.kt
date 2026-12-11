@@ -1,9 +1,9 @@
 package io.github.fate_grand_automata.scripts.modules
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.enums.GameServer
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.lib_automata.Location
 import io.github.lib_automata.Match
 import io.github.lib_automata.Region
@@ -12,8 +12,9 @@ import javax.inject.Inject
 import kotlin.math.abs
 
 @ScriptScope
-class QuestItemReader @Inject constructor(api: IFgoAutomataApi,
-    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
+class QuestItemReader @Inject constructor(
+    api: IFgoAutomataApi,
+    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
 ) : IFgoAutomataApi by api {
     enum class Kind { StormPod, Teapot }
     data class Button(val on: Boolean, val click: Location)
@@ -34,19 +35,41 @@ class QuestItemReader @Inject constructor(api: IFgoAutomataApi,
     /** Each invocation captures one fresh frame. Never retain it across a click. */
     fun read(): View = useSameSnapIn {
         val loc = locations.questItems
-        val dialog = loc.dialogHeading.exists(images[Images.QuestItemDialog], similarity = addedTuning.quest.similarity(SCREEN_SIMILARITY)) ||
-            // Native KR captures and window-resampled captures have different glyph antialiasing.
-            (prefs.gameServer is GameServer.Kr && loc.dialogHeading.exists(
-                images[Images.QuestItemDialogKrNative], similarity = addedTuning.quest.similarity(SCREEN_SIMILARITY)))
-        val close = loc.dialogClose.findAll(images[Images.QuestItemDialogClose], similarity = addedTuning.quest.similarity(SCREEN_SIMILARITY)).maxByOrNull { it.score }
+        val dialog =
+            loc.dialogHeading.exists(
+                images[Images.QuestItemDialog],
+                similarity = addedTuning.quest.similarity(SCREEN_SIMILARITY),
+            ) ||
+                // Native KR captures and window-resampled captures have different glyph antialiasing.
+                (
+                    prefs.gameServer is GameServer.Kr && loc.dialogHeading.exists(
+                        images[Images.QuestItemDialogKrNative],
+                        similarity = addedTuning.quest.similarity(SCREEN_SIMILARITY),
+                    )
+                    )
+        val close = loc.dialogClose.findAll(
+            images[Images.QuestItemDialogClose],
+            similarity = addedTuning.quest.similarity(SCREEN_SIMILARITY),
+        ).maxByOrNull {
+            it.score
+        }
         if (dialog || close != null) {
             val storm = button(loc.stormPodControl)
             val tea = button(loc.teapotControl)
-            return@useSameSnapIn if (dialog && close != null && storm != null && tea != null)
-                View.Dialog(storm, tea, close.region.center) else View.Unknown
+            return@useSameSnapIn if (dialog && close != null && storm != null && tea != null) {
+                View.Dialog(storm, tea, close.region.center)
+            } else {
+                View.Unknown
+            }
         }
-        val tea = loc.mainControl.exists(images[Images.QuestItemTeapot], similarity = addedTuning.quest.similarity(ICON_SIMILARITY))
-        val storm = loc.mainControl.exists(images[Images.QuestItemStormPod], similarity = addedTuning.quest.similarity(ICON_SIMILARITY))
+        val tea = loc.mainControl.exists(
+            images[Images.QuestItemTeapot],
+            similarity = addedTuning.quest.similarity(ICON_SIMILARITY),
+        )
+        val storm = loc.mainControl.exists(
+            images[Images.QuestItemStormPod],
+            similarity = addedTuning.quest.similarity(ICON_SIMILARITY),
+        )
         val button = button(loc.mainControl)
         when {
             tea && !storm && button != null -> View.Single(Kind.Teapot, button)
@@ -56,19 +79,27 @@ class QuestItemReader @Inject constructor(api: IFgoAutomataApi,
         }
     }
 
-    private fun stateMatches(region: Region): List<Pair<Boolean, Match>> =
-        listOf(true to Images.QuestItemOn, true to Images.QuestItemOnMain,
-            false to Images.QuestItemOff, false to Images.QuestItemOffMain).flatMap { (on, image) ->
-            region.findAll(images[image], similarity = addedTuning.quest.similarity(STATE_SIMILARITY)).map { on to it }
-        }
+    private fun stateMatches(region: Region): List<Pair<Boolean, Match>> = listOf(
+        true to Images.QuestItemOn,
+        true to Images.QuestItemOnMain,
+        false to Images.QuestItemOff,
+        false to Images.QuestItemOffMain,
+    ).flatMap { (on, image) ->
+        region.findAll(images[image], similarity = addedTuning.quest.similarity(STATE_SIMILARITY)).map { on to it }
+    }
 
     private fun button(region: Region): Button? {
         val matches = stateMatches(region)
         val best = matches.maxByOrNull { it.second.score } ?: return null
         // Alternative crops of the same button may overlap; different states/locations are unsafe.
-        if (matches.any { (on, match) -> on != best.first ||
-                abs(match.region.center.x - best.second.region.center.x) > 20 ||
-                abs(match.region.center.y - best.second.region.center.y) > 20 }) return null
+        if (matches.any { (on, match) ->
+                on != best.first ||
+                    abs(match.region.center.x - best.second.region.center.x) > 20 ||
+                    abs(match.region.center.y - best.second.region.center.y) > 20
+            }
+        ) {
+            return null
+        }
         return Button(best.first, best.second.region.center)
     }
 }

@@ -21,18 +21,26 @@ import io.github.fate_grand_automata.prefs.core.PrefsCore
 @Composable
 fun rememberCaptureAgreement(prefs: PrefsCore, onCancel: () -> Unit = {}): (Boolean, () -> Unit) -> Unit {
     val pending = remember { mutableStateOf<(() -> Unit)?>(null) }
-    if (pending.value != null) CaptureConsentDialog(
-        onCancel = { pending.value = null; onCancel() },
-        onAgree = {
-            prefs.captureConsentVersion.set(CaptureConsent.VERSION)
-            val action = pending.value
-            pending.value = null
-            action?.invoke()
-        },
-    )
+    if (pending.value != null) {
+        CaptureConsentDialog(
+            onCancel = {
+                pending.value = null
+                onCancel()
+            },
+            onAgree = {
+                prefs.captureConsentVersion.set(CaptureConsent.VERSION)
+                val action = pending.value
+                pending.value = null
+                action?.invoke()
+            },
+        )
+    }
     return { showAgain, action ->
-        if (showAgain || !CaptureConsent.agreed(prefs.captureConsentVersion.get())) pending.value = action
-        else action()
+        if (showAgain || !CaptureConsent.agreed(prefs.captureConsentVersion.get())) {
+            pending.value = action
+        } else {
+            action()
+        }
     }
 }
 
@@ -48,9 +56,17 @@ fun CaptureConsentDialog(onCancel: () -> Unit, onAgree: () -> Unit) {
             ) {
                 Notice(R.string.capture_consent_how_title, R.string.capture_consent_how)
                 Notice(R.string.capture_consent_needs_title, R.string.capture_consent_needs)
-                Text(stringResource(R.string.capture_consent_risks_title), style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text(
+                    stringResource(R.string.capture_consent_risks_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                )
                 Text(stringResource(R.string.capture_consent_risks))
-                Text(stringResource(R.string.capture_consent_responsibility), style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text(
+                    stringResource(R.string.capture_consent_responsibility),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                )
             }
         },
         confirmButton = {
@@ -65,7 +81,11 @@ fun CaptureConsentDialog(onCancel: () -> Unit, onAgree: () -> Unit) {
 @Composable
 private fun Notice(title: Int, body: Int) {
     Column {
-        Text(stringResource(title), style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Text(
+            stringResource(title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        )
         Text(stringResource(body))
     }
 }

@@ -28,8 +28,8 @@ class ConfigFoldersTest {
                 item("2", "Beta", "Zebra"),
                 item("3", "alpha"),
                 item("4", "Alpha", "apple"),
-                item("5", "gamma", "apple")
-            )
+                item("5", "gamma", "apple"),
+            ),
         )
         assertThat(result.describe()).isEqualTo(listOf("F:apple[4,5]", "F:Zebra[2]", "U:3", "U:1"))
     }
@@ -40,8 +40,8 @@ class ConfigFoldersTest {
             listOf(
                 item("1", "b", " Lancer "),
                 item("2", "a", "LANCER"),
-                item("3", "c", "lancer")
-            )
+                item("3", "c", "lancer"),
+            ),
         )
         assertThat(result.describe()).isEqualTo(listOf("F:LANCER[2,1,3]"))
         assertThat((result.single() as ConfigEntry.Folder).key).isEqualTo("lancer")

@@ -92,7 +92,7 @@ class SupportScreenRefresherTest {
 
         assertEquals(
             listOf("check", "check", "delay", "check", "delay", "check", "refresh"),
-            screen.events
+            screen.events,
         )
         assertEquals(List(2) { 0.5.seconds }, screen.delays)
         val notice = notifications.single() as ScriptNotify.SupportListUpdatingIn

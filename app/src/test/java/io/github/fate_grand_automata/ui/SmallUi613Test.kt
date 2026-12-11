@@ -6,15 +6,18 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -24,15 +27,12 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToString
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onChildren
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import androidx.test.core.app.ApplicationProvider
@@ -55,8 +55,8 @@ import io.github.fate_grand_automata.ui.pref_support.PreferredSupport
 import io.github.fate_grand_automata.ui.pref_support.SupportSelectPreference
 import io.github.fate_grand_automata.ui.pref_support.SupportViewModel
 import io.github.fate_grand_automata.util.StorageProvider
-import io.github.fate_grand_automata.util.stringRes
 import io.github.fate_grand_automata.util.SupportThumbnailIndex
+import io.github.fate_grand_automata.util.stringRes
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -97,7 +97,10 @@ class SmallUi613Test {
             FGATheme {
                 Column {
                     MainBuildStatusRow(false, false, { opened++ }, {})
-                    AssistChip(onClick = {}, label = { Text("Build: ${BuildConfig.VERSION_NAME}") }, modifier = androidx.compose.ui.Modifier.testTag("bareChip"))
+                    AssistChip(onClick = {
+                    }, label = {
+                        Text("Build: ${BuildConfig.VERSION_NAME}")
+                    }, modifier = androidx.compose.ui.Modifier.testTag("bareChip"))
                 }
             }
         }
@@ -145,7 +148,10 @@ class SmallUi613Test {
             val bounds = box.fetchSemanticsNode().boundsInRoot
             val density = box.fetchSemanticsNode().layoutInfo.density.density
             assertTrue("touch height ${bounds.height / density}", bounds.height / density >= 47.5f)
-            val diamond = compose.onNode(hasContentDescription(cls.name), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val diamond = compose.onNode(
+                hasContentDescription(cls.name),
+                useUnmergedTree = true,
+            ).fetchSemanticsNode().boundsInRoot
             assertTrue("diamond ${diamond.width / density}", diamond.width / density <= 30.5f)
             assertTrue(diamond.width / density >= 29f)
             bounds.width / density
@@ -157,7 +163,9 @@ class SmallUi613Test {
     @Test
     fun `class picker still toggles the class`() {
         var selected = SupportClass.None
-        compose.setContent { FGATheme { SupportClassPicker(selected = selected, onSelectedChange = { selected = it }) } }
+        compose.setContent {
+            FGATheme { SupportClassPicker(selected = selected, onSelectedChange = { selected = it }) }
+        }
         compose.onNodeWithTag("${SupportClassTagPrefix}Archer").performClick()
         assertEquals(SupportClass.Archer, selected)
     }
@@ -233,9 +241,13 @@ class SmallUi613Test {
         pngFile(File(root, "support/servant/Gamma/g.png"), 0xFF0000FF.toInt())
         File(root, "support/servant/Beta").mkdirs()
         val index = index(root)
-        return Triple(root, linkedMapOf("Alpha" to "Alpha", "Beta" to "Beta", "Gamma" to "Gamma"), FaceThumbnails { name ->
-            index.thumbnail(name)?.let { android.graphics.drawable.ColorDrawable(0xFF3F51B5.toInt()) }
-        })
+        return Triple(
+            root,
+            linkedMapOf("Alpha" to "Alpha", "Beta" to "Beta", "Gamma" to "Gamma"),
+            FaceThumbnails { name ->
+                index.thumbnail(name)?.let { android.graphics.drawable.ColorDrawable(0xFF3F51B5.toInt()) }
+            },
+        )
     }
 
     @Test
@@ -245,8 +257,14 @@ class SmallUi613Test {
         pref.set(setOf("Alpha", "Gamma"))
         compose.setContent { FGATheme { pref.SupportSelectPreference("Servants", entries, thumbnails = faces) } }
         compose.onNodeWithText("Servants").performClick()
-        try { compose.waitUntil(5_000) { compose.onAllNodesWithTag(FaceThumbnailTag, useUnmergedTree = true).fetchSemanticsNodes().size == 2 } }
-        catch (e: Throwable) { throw AssertionError(compose.onNode(isDialog()).printToString(), e) }
+        try {
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithTag(FaceThumbnailTag, useUnmergedTree = true).fetchSemanticsNodes().size ==
+                    2
+            }
+        } catch (e: Throwable) {
+            throw AssertionError(compose.onNode(isDialog()).printToString(), e)
+        }
         compose.onAllNodesWithTag(FaceThumbnailTag, useUnmergedTree = true).assertCountEquals(2)
         compose.onAllNodesWithTag(FacePlaceholderTag, useUnmergedTree = true).assertCountEquals(1)
 
@@ -273,7 +291,10 @@ class SmallUi613Test {
         pref.set(setOf("Alpha", "Gamma"))
         compose.setContent { FGATheme { pref.SupportSelectPreference("Servants", entries, thumbnails = faces) } }
         compose.onNodeWithText("Servants").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag(FaceThumbnailTag, useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag(FaceThumbnailTag, useUnmergedTree = true).fetchSemanticsNodes().size ==
+                2
+        }
         compose.onNode(hasText("알파") and isToggleable() and hasAnyAncestor(isDialog())).assertIsOn()
         compose.onNode(hasText("베타") and isToggleable() and hasAnyAncestor(isDialog())).performClick()
         compose.onNodeWithText("OK").performClick()
@@ -302,11 +323,16 @@ class SmallUi613Test {
         compose.setContent { FGATheme { pref.Materials() } }
         compose.onNodeWithText(context.getString(R.string.p_mats).uppercase()).performClick()
         val firstName = context.getString(first.stringRes)
-        val icon = compose.onNode(hasContentDescription(firstName) and hasAnyAncestor(isDialog()), useUnmergedTree = true)
+        val icon = compose.onNode(
+            hasContentDescription(firstName) and hasAnyAncestor(isDialog()),
+            useUnmergedTree = true,
+        )
         assertEquals(32f, icon.fetchSemanticsNode().boundsInRoot.width / 1.5f, 0.5f)
 
         val row1 = compose.onNode(hasText(firstName) and isToggleable() and hasAnyAncestor(isDialog()))
-        val row2 = compose.onNode(hasText(context.getString(second.stringRes)) and isToggleable() and hasAnyAncestor(isDialog()))
+        val row2 = compose.onNode(
+            hasText(context.getString(second.stringRes)) and isToggleable() and hasAnyAncestor(isDialog()),
+        )
         row1.assertIsOn()
         row2.assertIsOff()
         row2.performClick()
@@ -356,8 +382,14 @@ class SmallUi613Test {
     }
 
     @Test fun `no servant hides only the np check`() = combo(servants = false, grand = true)
+
     @Test fun `no servant and no grand shows the class score alone`() = combo(servants = false, grand = false)
-    @Test fun `a servant without grand shows np and class score but not grand score`() = combo(servants = true, grand = false)
+
+    @Test fun `a servant without grand shows np and class score but not grand score`() = combo(
+        servants = true,
+        grand = false,
+    )
+
     @Test fun `a servant with grand shows all three checks`() = combo(servants = true, grand = true)
 
     @Test

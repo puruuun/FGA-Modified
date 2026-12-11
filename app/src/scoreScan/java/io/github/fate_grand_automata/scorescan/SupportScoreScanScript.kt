@@ -46,14 +46,24 @@ class SupportScoreScanScript @Inject constructor() : OwnerTestScript {
             context.getString(R.string.support_score_scan_not_started, reason)
         } else {
             context.getString(
-                R.string.support_score_scan_result, reason, result.screens, result.rows, result.read, result.unknown,
-                "${ScoreScanLog.ROOT}/${result.folder}"
+                R.string.support_score_scan_result,
+                reason,
+                result.screens,
+                result.rows,
+                result.read,
+                result.unknown,
+                "${ScoreScanLog.ROOT}/${result.folder}",
             )
         }
         val np = result.np?.let {
             "\n" + context.getString(
-                R.string.support_score_scan_np_result, it.rows, it.found, it.notFound,
-                it.engineAnswered, it.noAnswer, it.errors + it.writeErrors
+                R.string.support_score_scan_np_result,
+                it.rows,
+                it.found,
+                it.notFound,
+                it.engineAnswered,
+                it.noAnswer,
+                it.errors + it.writeErrors,
             )
         } ?: ""
         return if (result.detail != null) "$text$np\n${result.detail}" else text + np

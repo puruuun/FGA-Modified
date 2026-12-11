@@ -17,16 +17,14 @@ class SpamConfigCore(maker: PrefMaker) {
     val spam = maker.serialized(
         "spam_x",
         serializer = object : Serializer<List<ServantSpamConfig>> {
-            override fun deserialize(serialized: String) =
-                try {
-                    spamJson.decodeFromString<List<ServantSpamConfig>>(serialized)
-                } catch (e: SerializationException) {
-                    defaultSpamConfig
-                }
+            override fun deserialize(serialized: String) = try {
+                spamJson.decodeFromString<List<ServantSpamConfig>>(serialized)
+            } catch (e: SerializationException) {
+                defaultSpamConfig
+            }
 
-            override fun serialize(value: List<ServantSpamConfig>) =
-                spamJson.encodeToString(value)
+            override fun serialize(value: List<ServantSpamConfig>) = spamJson.encodeToString(value)
         },
-        defaultSpamConfig
+        defaultSpamConfig,
     )
 }

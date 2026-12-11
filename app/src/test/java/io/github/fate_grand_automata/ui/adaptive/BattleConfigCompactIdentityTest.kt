@@ -7,17 +7,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
-import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.CappedContentTag
+import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalAdaptiveLayout
 import io.github.fate_grand_automata.ui.battle_config_item.BattleConfigContent
 import io.github.fate_grand_automata.ui.screenshotRules
@@ -59,7 +59,7 @@ class BattleConfigCompactIdentityTest {
                         onExport = {},
                         onCopy = {},
                         onDelete = {},
-                        navigate = {}
+                        navigate = {},
                     )
                 }
             }

@@ -10,9 +10,21 @@ internal open class FakeJpCaInstaller : JpCaInstaller {
     var certificates = 0
     var removals = 0
     override fun hasRoot() = root
-    override fun ensureCertificate() { certificates++ }
-    override fun isPresent(): Boolean { checks++; return present }
-    override fun inject(): RootCaResult { injections++; return result }
-    override fun remove(): Boolean { removals++; present = false; return true }
+    override fun ensureCertificate() {
+        certificates++
+    }
+    override fun isPresent(): Boolean {
+        checks++
+        return present
+    }
+    override fun inject(): RootCaResult {
+        injections++
+        return result
+    }
+    override fun remove(): Boolean {
+        removals++
+        present = false
+        return true
+    }
     override fun isGameRunning() = gameRunning
 }

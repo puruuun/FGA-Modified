@@ -49,7 +49,8 @@ class AutoServantLevelRetryTest {
             every { api.prefs.servant.shouldRedirectAscension } returns false
             every { api.prefs.servant.shouldRedirectGrail } returns false
             every { connectionRetry.needsToRetry() } returns false
-            every { api.images[any(), any()] } answers { patterns.getOrPut(firstArg()) { mockk(name = firstArg<Images>().name) } }
+            every { api.images[any(), any()] } answers
+                { patterns.getOrPut(firstArg()) { mockk(name = firstArg<Images>().name) } }
 
             every { api.locations.enhancementClick } returns enhance
             every { api.locations.enhancementSkipRapidClick } returns skipRapid
@@ -87,7 +88,11 @@ class AutoServantLevelRetryTest {
             every { with(api) { any<Region>().click(any()) } } answers {
                 when (firstArg<Region>()) {
                     ember -> screen = Screen.EmbersSelected
-                    finalConfirm -> screen = if (screen == Screen.Confirm && confirms++ == 0) Screen.Servant else Screen.MaxLevel
+
+                    finalConfirm ->
+                        screen =
+                            if (screen == Screen.Confirm && confirms++ == 0) Screen.Servant else Screen.MaxLevel
+
                     autoSelect, emptyEmber -> fail("unexpected tap on ${firstArg<Region>()}")
                 }
             }
@@ -95,10 +100,12 @@ class AutoServantLevelRetryTest {
                 if (firstArg<Location>() == enhance) {
                     when (screen) {
                         Screen.EmbersSelected -> screen = Screen.Confirm
+
                         Screen.Servant, Screen.Ascension -> {
                             retryTaps++
                             if (retryTaps > tapsBeforeDialog) screen = Screen.Confirm
                         }
+
                         else -> {}
                     }
                 }

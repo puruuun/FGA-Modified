@@ -34,12 +34,7 @@ sealed interface ApWidgetState {
     data class Data(val models: List<ApWidgetModel>) : ApWidgetState
 }
 
-fun apWidgetState(
-    captureEnabled: Boolean,
-    api: Int,
-    accounts: List<CaptureAccount>,
-    now: Long,
-): ApWidgetState {
+fun apWidgetState(captureEnabled: Boolean, api: Int, accounts: List<CaptureAccount>, now: Long): ApWidgetState {
     if (!captureFeaturesAvailable(captureEnabled, api) || accounts.isEmpty()) return ApWidgetState.NoData
     return ApWidgetState.Data(accounts.map { apWidgetModel(it, now) })
 }

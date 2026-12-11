@@ -10,10 +10,9 @@ data class ParsedCard(
     val type: CardTypeEnum,
     val affinity: CardAffinityEnum = CardAffinityEnum.Normal,
     val isStunned: Boolean = false,
-    val swappedFrom: CardTypeEnum? = null
+    val swappedFrom: CardTypeEnum? = null,
 ) {
-    override fun equals(other: Any?) =
-        other is ParsedCard && card == other.card
+    override fun equals(other: Any?) = other is ParsedCard && card == other.card
 
     override fun hashCode() = card.hashCode()
 }

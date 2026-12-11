@@ -84,7 +84,8 @@ object NoWeeklyEngine : WeeklyEngine {
     override val unavailableReason = REASON
     override val loadTime: Duration? = null
 
-    override fun readWeekly(crop: Pattern, kind: WeeklyCrop) = EngineWeekly.unknown(EngineWeeklyUnknownReason.Unavailable, REASON)
+    override fun readWeekly(crop: Pattern, kind: WeeklyCrop) =
+        EngineWeekly.unknown(EngineWeeklyUnknownReason.Unavailable, REASON)
 }
 
 /** Why the engine gave no answer. The first five are the reader's own; the last two are the binding's. */
@@ -146,13 +147,14 @@ data class EngineWeekly(
     val apOrNull: Int? get() = (this.field as? EngineWeeklyField.Ap)?.ap
 
     companion object {
-        fun unknown(reason: EngineWeeklyUnknownReason, detail: String?, duration: Duration = Duration.ZERO) = EngineWeekly(
-            field = EngineWeeklyField.Unknown(reason),
-            text = "",
-            confidence = null,
-            weakest = null,
-            duration = duration,
-            detail = detail,
-        )
+        fun unknown(reason: EngineWeeklyUnknownReason, detail: String?, duration: Duration = Duration.ZERO) =
+            EngineWeekly(
+                field = EngineWeeklyField.Unknown(reason),
+                text = "",
+                confidence = null,
+                weakest = null,
+                duration = duration,
+                detail = detail,
+            )
     }
 }

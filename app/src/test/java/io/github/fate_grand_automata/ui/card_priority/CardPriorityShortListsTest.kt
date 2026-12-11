@@ -27,7 +27,7 @@ class CardPriorityShortListsTest {
         listOf(np) to listOf(np, np, np),
         listOf(np, avoid) to listOf(np, avoid, avoid),
         listOf(np, avoid, none) to listOf(np, avoid, none),
-        listOf(np, avoid, none, np) to listOf(np, avoid, none)
+        listOf(np, avoid, none, np) to listOf(np, avoid, none),
     )
     private val rearrange = listOf(
         emptyList<Boolean>() to listOf(false, false, false),
@@ -35,7 +35,7 @@ class CardPriorityShortListsTest {
         listOf(true, false) to listOf(true, false, false),
         listOf(false, true) to listOf(false, true, true),
         listOf(true, false, true) to listOf(true, false, true),
-        listOf(true, false, true, false) to listOf(true, false, true)
+        listOf(true, false, true, false) to listOf(true, false, true),
     )
 
     private fun viewModel(name: String, setup: (PrefsCore) -> Unit): CardPriorityViewModel {
@@ -43,7 +43,13 @@ class CardPriorityShortListsTest {
         shared.edit().clear().commit()
         val core = PrefsCore(PrefMaker(shared), context)
         val profile = core.forBattleConfig(name).executionProfile(0)
-        profile.cardPriority.set(CardPriorityPerWave.of(List(3) { "WB, WA, WQ, B, A, Q, RB, RA, RQ" }.joinToString("\n")))
+        profile.cardPriority.set(
+            CardPriorityPerWave.of(
+                List(3) {
+                    "WB, WA, WQ, B, A, Q, RB, RA, RQ"
+                }.joinToString("\n"),
+            ),
+        )
         setup(core)
         return CardPriorityViewModel(core, name, profileIndex = 0)
     }

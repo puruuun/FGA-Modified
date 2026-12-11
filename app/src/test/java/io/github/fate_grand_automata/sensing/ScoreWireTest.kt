@@ -3,11 +3,11 @@ package io.github.fate_grand_automata.sensing
 import io.github.fate_grand_automata.scripts.supportSelection.EngineDisplay
 import io.github.fate_grand_automata.scripts.supportSelection.EngineField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineUnknownReason
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlin.test.assertNull
-import java.io.File
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -60,8 +60,12 @@ class ScoreWireTest {
 
     @Test fun `every reason code maps to its reason and never to a value`() {
         val expected = listOf(
-            EngineUnknownReason.Blank, EngineUnknownReason.LowConfidence, EngineUnknownReason.Format,
-            EngineUnknownReason.Range, EngineUnknownReason.Clipped, EngineUnknownReason.NotShown,
+            EngineUnknownReason.Blank,
+            EngineUnknownReason.LowConfidence,
+            EngineUnknownReason.Format,
+            EngineUnknownReason.Range,
+            EngineUnknownReason.Clipped,
+            EngineUnknownReason.NotShown,
             EngineUnknownReason.CropSize,
         )
         assertEquals(expected, ScoreWire.REASONS)
@@ -102,7 +106,9 @@ class ScoreWireTest {
         fun camel(name: String) = name.split('_').joinToString("") { part -> part.replaceFirstChar { it.uppercase() } }
         val reasons = table.filter { it[0] == "reason" }
         assertEquals(ScoreWire.REASONS.size, reasons.size)
-        val readerReasons = EngineUnknownReason.entries.toSet() - setOf(EngineUnknownReason.EngineError, EngineUnknownReason.Unavailable)
+        val readerReasons =
+            EngineUnknownReason.entries.toSet() -
+                setOf(EngineUnknownReason.EngineError, EngineUnknownReason.Unavailable)
         assertEquals(readerReasons, ScoreWire.REASONS.toSet())
         for ((_, name, code) in reasons) {
             assertEquals(EngineUnknownReason.valueOf(camel(name)), ScoreWire.REASONS[code.toInt() - 1], name)
@@ -130,10 +136,15 @@ class ScoreWireTest {
         )
         val texts = table.filter { it[0] == "text" }.associate { it[1] to it[2] }
         assertEquals(mapOf("already_loaded" to ScoreWire.ALREADY_LOADED), texts)
-        fun number(text: String) = if (text.startsWith("0x")) text.removePrefix("0x").toLong(16).toInt() else text.toInt()
+        fun number(text: String) =
+            if (text.startsWith("0x")) text.removePrefix("0x").toLong(16).toInt() else text.toInt()
         val layout = table.filter { it[0] == "layout" }.associate { it[1] to number(it[2]) }
         assertEquals(
-            mapOf("magic" to ScoreWire.MAGIC, "header_len" to ScoreWire.HEADER_LEN, "flags_index" to ScoreWire.FLAGS_INDEX),
+            mapOf(
+                "magic" to ScoreWire.MAGIC,
+                "header_len" to ScoreWire.HEADER_LEN,
+                "flags_index" to ScoreWire.FLAGS_INDEX,
+            ),
             layout,
         )
         val flags = table.filter { it[0] == "flag" }.associate { it[1] to number(it[2]) }
@@ -163,11 +174,21 @@ class ScoreWireTest {
     }
 
     @Test fun `a skill level reply is an engine error for the score parser`() {
-        for (reply in listOf(SkillLevelWireTest.GOLDEN_SKILL_PANEL, SkillLevelWireTest.GOLDEN_SKILL_ZERO, SkillLevelWireTest.GOLDEN_SKILL_UNKNOWN)) {
+        for (reply in listOf(
+            SkillLevelWireTest.GOLDEN_SKILL_PANEL,
+            SkillLevelWireTest.GOLDEN_SKILL_ZERO,
+            SkillLevelWireTest.GOLDEN_SKILL_UNKNOWN,
+        )) {
             val score = ScoreWire.decode(reply, 0.milliseconds)
             assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.classScore)
             assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.grandScore)
-            val why = if (reply.size >= ScoreWire.HEADER_LEN) "malformed engine reply: magic" else "malformed engine reply: ${reply.size} ints"
+            val why = if (reply.size >=
+                ScoreWire.HEADER_LEN
+            ) {
+                "malformed engine reply: magic"
+            } else {
+                "malformed engine reply: ${reply.size} ints"
+            }
             assertTrue(score.detail!!.startsWith(why), score.detail)
         }
     }
@@ -182,7 +203,11 @@ class ScoreWireTest {
     }
 
     @Test fun `a bond reply is an engine error for the score parser`() {
-        for (reply in listOf(BondWireTest.GOLDEN_BOND_GAIN, BondWireTest.GOLDEN_BOND_LEVEL, BondWireTest.GOLDEN_BOND_UNKNOWN)) {
+        for (reply in listOf(
+            BondWireTest.GOLDEN_BOND_GAIN,
+            BondWireTest.GOLDEN_BOND_LEVEL,
+            BondWireTest.GOLDEN_BOND_UNKNOWN,
+        )) {
             val score = ScoreWire.decode(reply, 0.milliseconds)
             assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.classScore)
             assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.grandScore)
@@ -191,7 +216,11 @@ class ScoreWireTest {
     }
 
     @Test fun `a weekly route reply is an engine error for the score parser`() {
-        for (reply in listOf(WeeklyWireTest.GOLDEN_WEEKLY_AP, WeeklyWireTest.GOLDEN_WEEKLY_TEXT, WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN)) {
+        for (reply in listOf(
+            WeeklyWireTest.GOLDEN_WEEKLY_AP,
+            WeeklyWireTest.GOLDEN_WEEKLY_TEXT,
+            WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN,
+        )) {
             val score = ScoreWire.decode(reply, 0.milliseconds)
             assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.classScore)
             assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.grandScore)
@@ -205,7 +234,9 @@ class ScoreWireTest {
         assertEngineError(GOLDEN_COMPOUND.copyOf(11))
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[0] = 0 })
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[0] = 0x46534331 })
-        assertEngineError(intArrayOf(0x46534331, 0, 62, 16, 1, 0, 0, 0x3F400000, 0x3F000000, 1234, 7, 43, 54, 50, 47, 43, 49, 54))
+        assertEngineError(
+            intArrayOf(0x46534331, 0, 62, 16, 1, 0, 0, 0x3F400000, 0x3F000000, 1234, 7, 43, 54, 50, 47, 43, 49, 54),
+        )
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[11] = 6 })
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[11] = -1 })
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[10] = 2 })
@@ -234,15 +265,21 @@ class ScoreWireTest {
     }
 
     companion object {
-        val GOLDEN_COMPOUND = intArrayOf(0x46534332, 0, 62, 16, 1, 0, 0, 0x3F400000, 0x3F000000, 1234, 0, 7, 43, 54, 50, 47, 43, 49, 54)
+        val GOLDEN_COMPOUND =
+            intArrayOf(0x46534332, 0, 62, 16, 1, 0, 0, 0x3F400000, 0x3F000000, 1234, 0, 7, 43, 54, 50, 47, 43, 49, 54)
 
         val GOLDEN_ORDINARY = intArrayOf(0x46534332, 0, 0, -1, 0, 0, 6, 0x3F400000, 0x3F000000, 5, 0, 2, 43, 48)
 
-        val GOLDEN_SIGN_CORRECTED = intArrayOf(0x46534332, 0, 62, 16, 1, 0, 0, 0x3F400000, 0x3F000000, 9, 1, 7, 43, 54, 50, 47, 45, 49, 54)
+        val GOLDEN_SIGN_CORRECTED =
+            intArrayOf(0x46534332, 0, 62, 16, 1, 0, 0, 0x3F400000, 0x3F000000, 9, 1, 7, 43, 54, 50, 47, 45, 49, 54)
     }
 
     @Test fun `a gift box count reply is an engine error for the score parser`() {
-        for (reply in listOf(GiftCountWireTest.GOLDEN_GIFT_COUNT, GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS, GiftCountWireTest.GOLDEN_GIFT_UNKNOWN)) {
+        for (reply in listOf(
+            GiftCountWireTest.GOLDEN_GIFT_COUNT,
+            GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS,
+            GiftCountWireTest.GOLDEN_GIFT_UNKNOWN,
+        )) {
             val score = ScoreWire.decode(reply, 0.milliseconds)
             assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.classScore)
             assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), score.grandScore)

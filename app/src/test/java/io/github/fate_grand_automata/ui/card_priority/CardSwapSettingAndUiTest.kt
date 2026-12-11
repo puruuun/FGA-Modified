@@ -36,6 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "ko-w360dp-h800dp-hdpi")
 class CardSwapSettingAndUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -43,7 +44,7 @@ class CardSwapSettingAndUiTest {
     fun battleConfigCardSwapDefaultsFalseAndRoundTripsExportImport() {
         val prefsCore = PrefsCore(
             PrefMaker(context.getSharedPreferences("card_swap_pref_test", Context.MODE_PRIVATE)),
-            context
+            context,
         )
         val preferences = PreferencesImpl(prefsCore, CompletedRunsHolder())
 
@@ -66,7 +67,7 @@ class CardSwapSettingAndUiTest {
     fun cardPriorityViewTogglesSharedBattleConfigSwitchEvenInServantStyle() {
         val prefsCore = PrefsCore(
             PrefMaker(context.getSharedPreferences("card_swap_ui_test", Context.MODE_PRIVATE)),
-            context
+            context,
         )
         val vmProfile2 = CardPriorityViewModel(prefsCore, "cfg_ui", profileIndex = 1)
         vmProfile2.cardPriorityItems.first().style.value = CardPriorityStyle.Servant

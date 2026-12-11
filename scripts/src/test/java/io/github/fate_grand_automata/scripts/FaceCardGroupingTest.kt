@@ -22,14 +22,14 @@ class FaceCardGroupingTest {
         supportOnField: Boolean = true,
         ownedOnField: List<TeamSlot> = listOf(own),
         supportFaceUsable: Boolean = true,
-        score: (CommandCard.Face, TeamSlot) -> Double
+        score: (CommandCard.Face, TeamSlot) -> Double,
     ) = FaceCardGrouping.group(
         cards = cards,
         supportSlot = support.takeIf { supportOnField },
         supportTagged = tagged,
         ownedOnField = ownedOnField,
         supportFaceUsable = supportFaceUsable,
-        score = score
+        score = score,
     )
 
     @Test
@@ -95,7 +95,13 @@ class FaceCardGroupingTest {
     fun `the best score wins between owned servants`() {
         val other = TeamSlot.B
         val result = group(ownedOnField = listOf(own, other)) { card, servant ->
-            if (card == cards[0] && servant == other) 0.8 else if (servant == own) 0.7 else 0.5
+            if (card == cards[0] && servant == other) {
+                0.8
+            } else if (servant == own) {
+                0.7
+            } else {
+                0.5
+            }
         }
 
         assertThat(result[other]!!).isEqualTo(setOf(cards[0]))

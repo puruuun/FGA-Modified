@@ -4,8 +4,8 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
-import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
+import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.models.CardColourCounts
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.EnemyTarget
@@ -42,7 +42,7 @@ class CommandStartGateTest {
         thirdCombine: CommandStartCombineMode = CommandStartCombineMode.And,
         stun: Boolean = false,
         stunTarget: String = "",
-        stunSkip: Int = 1
+        stunSkip: Int = 1,
     ): CommandStartGate {
         val config = mockk<IBattleConfig>()
         every { config.commandStartMode } returns mode
@@ -76,8 +76,14 @@ class CommandStartGateTest {
     private fun readyResult(count: Int, profile: Int = 0) =
         CommandStartGate.Result.Ready(count, profile, CardColourCounts(buster = count))
 
-    private fun waitResult(count: Int, second: Int? = null) =
-        CommandStartGate.Result.Wait(count, second, CardColourCounts(buster = count), second?.let { CardColourCounts(buster = it) })
+    private fun waitResult(count: Int, second: Int? = null) = CommandStartGate.Result.Wait(
+        count,
+        second,
+        CardColourCounts(buster = count),
+        second?.let {
+            CardColourCounts(buster = it)
+        },
+    )
 
     private fun hand(count: Int) = CommandCard.Face.list.mapIndexed { index, card ->
         ParsedCard(card, if (index < count) TeamSlot.A else TeamSlot.B, null, CardTypeEnum.Buster)
@@ -109,7 +115,7 @@ class CommandStartGateTest {
     fun `unknown ownership and type require a retry instead of a waiting attack`() {
         for (card in listOf(
             hand(2)[0].copy(servant = TeamSlot.Unknown),
-            hand(2)[0].copy(type = CardTypeEnum.Unknown)
+            hand(2)[0].copy(type = CardTypeEnum.Unknown),
         )) {
             val cards = hand(2).toMutableList().also { it[0] = card }
             assertThat(gate().check(cards, deployed)).isEqualTo(CommandStartGate.Result.RecognitionFailed)
@@ -201,6 +207,7 @@ class CommandStartGateTest {
         assertThat(gate.target).isEqualTo(TeamSlot.C)
         assertThat(gate.requiredCards).isEqualTo(1)
     }
+
     @Test
     fun `stun target codes map to every enemy layout and an empty code means none`() {
         assertThat(gate(stun = true, stunTarget = "1").stunTarget).isEqualTo(EnemyTarget.A)
@@ -277,14 +284,23 @@ class CommandStartGateTest {
         val gate = gate(required = 3, colours = CardColourCounts(buster = 1, arts = 1))
         assertThat(gate.check(hand(3), deployed)).isEqualTo(waitResult(3))
         val mixed = hand(3).mapIndexed { index, card -> if (index == 0) card.copy(type = CardTypeEnum.Arts) else card }
-        assertThat(gate.check(mixed, deployed)).isEqualTo(CommandStartGate.Result.Ready(3, colours = CardColourCounts(2, 1)))
+        assertThat(
+            gate.check(mixed, deployed),
+        ).isEqualTo(CommandStartGate.Result.Ready(3, colours = CardColourCounts(2, 1)))
         val tooFew = mixed.mapIndexed { index, card -> if (index == 2) card.copy(servant = TeamSlot.B) else card }
-        assertThat(gate.check(tooFew, deployed)).isEqualTo(CommandStartGate.Result.Wait(2, colours = CardColourCounts(1, 1)))
+        assertThat(
+            gate.check(tooFew, deployed),
+        ).isEqualTo(CommandStartGate.Result.Wait(2, colours = CardColourCounts(1, 1)))
     }
 
     @Test
     fun `OR accepts count alone or any active colour alone`() {
-        val gate = gate(required = 3, colours = CardColourCounts(buster = 2, arts = 1, quick = 1), combine = CommandStartCombineMode.Or)
+        val gate =
+            gate(
+                required = 3,
+                colours = CardColourCounts(buster = 2, arts = 1, quick = 1),
+                combine = CommandStartCombineMode.Or,
+            )
         assertThat(gate.check(hand(3), deployed)).isEqualTo(readyResult(3))
         assertThat(gate.check(hand(1), deployed)).isEqualTo(waitResult(1))
         for (type in listOf(CardTypeEnum.Arts, CardTypeEnum.Quick)) {
@@ -293,8 +309,12 @@ class CommandStartGateTest {
             assertThat(result.count).isEqualTo(1)
         }
         val countOnly = hand(3).map { it.copy(type = CardTypeEnum.Quick) }
-        assertThat((gate(required = 3, colours = CardColourCounts(buster = 1), combine = CommandStartCombineMode.Or)
-            .check(countOnly, deployed) as CommandStartGate.Result.Ready).count).isEqualTo(3)
+        assertThat(
+            (
+                gate(required = 3, colours = CardColourCounts(buster = 1), combine = CommandStartCombineMode.Or)
+                    .check(countOnly, deployed) as CommandStartGate.Result.Ready
+                ).count,
+        ).isEqualTo(3)
     }
 
     @Test
@@ -323,23 +343,42 @@ class CommandStartGateTest {
 
     @Test
     fun `secondary colours and combine mode are independent and primary wins a tie`() {
-        val gate = gate(required = 2, colours = CardColourCounts(arts = 1), second = 2, secondRequired = 5,
-            secondColours = CardColourCounts(quick = 1), secondCombine = CommandStartCombineMode.Or)
+        val gate = gate(
+            required = 2,
+            colours = CardColourCounts(arts = 1),
+            second = 2,
+            secondRequired = 5,
+            secondColours = CardColourCounts(quick = 1),
+            secondCombine = CommandStartCombineMode.Or,
+        )
         val cards = dualHand(2, 1).map { if (it.servant == TeamSlot.B) it.copy(type = CardTypeEnum.Quick) else it }
-        assertThat(gate.check(cards, deployed)).isEqualTo(CommandStartGate.Result.Ready(1, 1, CardColourCounts(quick = 1)))
+        assertThat(
+            gate.check(cards, deployed),
+        ).isEqualTo(CommandStartGate.Result.Ready(1, 1, CardColourCounts(quick = 1)))
         val both = cards.mapIndexed { index, card -> if (index == 0) card.copy(type = CardTypeEnum.Arts) else card }
         assertThat(gate.check(both, deployed)).isEqualTo(CommandStartGate.Result.Ready(2, 0, CardColourCounts(1, 1)))
     }
 
     @Test
     fun `secondary AND requires all colours and reports both targets while waiting`() {
-        val gate = gate(required = 5, second = 2, secondRequired = 2, secondColours = CardColourCounts(arts = 1, quick = 1))
-        val cards = dualHand(1, 2).mapIndexed { index, card -> if (index == 1) card.copy(type = CardTypeEnum.Arts) else card }
+        val gate =
+            gate(required = 5, second = 2, secondRequired = 2, secondColours = CardColourCounts(arts = 1, quick = 1))
+        val cards = dualHand(1, 2).mapIndexed { index, card ->
+            if (index ==
+                1
+            ) {
+                card.copy(type = CardTypeEnum.Arts)
+            } else {
+                card
+            }
+        }
         assertThat(gate.check(cards, deployed)).isEqualTo(
-            CommandStartGate.Result.Wait(1, 2, CardColourCounts(1), CardColourCounts(1, 1))
+            CommandStartGate.Result.Wait(1, 2, CardColourCounts(1), CardColourCounts(1, 1)),
         )
         val ready = cards.mapIndexed { index, card -> if (index == 2) card.copy(type = CardTypeEnum.Quick) else card }
-        assertThat(gate.check(ready, deployed)).isEqualTo(CommandStartGate.Result.Ready(2, 1, CardColourCounts(0, 1, 1)))
+        assertThat(
+            gate.check(ready, deployed),
+        ).isEqualTo(CommandStartGate.Result.Ready(2, 1, CardColourCounts(0, 1, 1)))
     }
 
     @Test
@@ -347,16 +386,23 @@ class CommandStartGateTest {
         val cards = hand(5).map { it.copy(type = CardTypeEnum.Arts) }
         assertThat(gate(colours = CardColourCounts(-1, 99, -4)).check(cards, deployed))
             .isEqualTo(CommandStartGate.Result.Ready(5, colours = CardColourCounts(arts = 5)))
-        assertThat(gate(second = 2, required = 5, secondColours = CardColourCounts(99, -1, -4))
-            .check(dualHand(0, 5), deployed)).isEqualTo(readyResult(5, 1))
+        assertThat(
+            gate(second = 2, required = 5, secondColours = CardColourCounts(99, -1, -4))
+                .check(dualHand(0, 5), deployed),
+        ).isEqualTo(readyResult(5, 1))
     }
 
     private fun dualHand(a: Int, b: Int) = CommandCard.Face.list.mapIndexed { index, card ->
-        ParsedCard(card, when {
-            index < a -> TeamSlot.A
-            index < a + b -> TeamSlot.B
-            else -> TeamSlot.C
-        }, null, CardTypeEnum.Buster)
+        ParsedCard(
+            card,
+            when {
+                index < a -> TeamSlot.A
+                index < a + b -> TeamSlot.B
+                else -> TeamSlot.C
+            },
+            null,
+            CardTypeEnum.Buster,
+        )
     }
 
     @Test
@@ -417,7 +463,6 @@ class CommandStartGateTest {
         assertThat(gate.selectedProfile).isEqualTo(null)
     }
 
-
     private fun typed(count: Int, type: CardTypeEnum) = hand(count).map { it.copy(type = type) }
 
     @Test
@@ -430,7 +475,8 @@ class CommandStartGateTest {
 
     @Test
     fun `count zero with Buster two OR Quick two accepts either colour`() {
-        val gate = gate(required = 0, colours = CardColourCounts(buster = 2, quick = 2), combine = CommandStartCombineMode.Or)
+        val gate =
+            gate(required = 0, colours = CardColourCounts(buster = 2, quick = 2), combine = CommandStartCombineMode.Or)
         assertThat(gate.check(typed(2, CardTypeEnum.Quick), deployed))
             .isEqualTo(CommandStartGate.Result.Ready(2, 0, CardColourCounts(quick = 2)))
         assertThat(gate.check(typed(2, CardTypeEnum.Buster), deployed)).isEqualTo(readyResult(2))
@@ -454,18 +500,23 @@ class CommandStartGateTest {
     }
 
     private fun triHand(a: Int, b: Int) = CommandCard.Face.list.mapIndexed { index, card ->
-        ParsedCard(card, when {
-            index < a -> TeamSlot.A
-            index < a + b -> TeamSlot.B
-            else -> TeamSlot.C
-        }, null, CardTypeEnum.Buster)
+        ParsedCard(
+            card,
+            when {
+                index < a -> TeamSlot.A
+                index < a + b -> TeamSlot.B
+                else -> TeamSlot.C
+            },
+            null,
+            CardTypeEnum.Buster,
+        )
     }
 
     @Test
     fun `third target meeting alone is ready with profile index 2`() {
         val gate = gate(required = 5, second = 2, secondRequired = 5, third = 3, thirdRequired = 2)
         assertThat(gate.check(triHand(2, 2), deployed)).isEqualTo(
-            CommandStartGate.Result.Wait(2, 2, CardColourCounts(2), CardColourCounts(2), 1, CardColourCounts(1))
+            CommandStartGate.Result.Wait(2, 2, CardColourCounts(2), CardColourCounts(2), 1, CardColourCounts(1)),
         )
         assertThat(gate.check(triHand(2, 1), deployed)).isEqualTo(readyResult(2, 2))
     }

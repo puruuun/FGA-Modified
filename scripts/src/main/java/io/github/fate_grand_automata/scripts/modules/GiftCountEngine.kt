@@ -80,13 +80,14 @@ data class EngineGiftCount(
     val acceptedAmongDigits: Boolean = false,
 ) {
     companion object {
-        fun unknown(reason: EngineGiftUnknownReason, detail: String?, duration: Duration = Duration.ZERO) = EngineGiftCount(
-            field = EngineGiftField.Unknown(reason),
-            text = "",
-            confidence = null,
-            digitConfidence = null,
-            duration = duration,
-            detail = detail,
-        )
+        fun unknown(reason: EngineGiftUnknownReason, detail: String?, duration: Duration = Duration.ZERO) =
+            EngineGiftCount(
+                field = EngineGiftField.Unknown(reason),
+                text = "",
+                confidence = null,
+                digitConfidence = null,
+                duration = duration,
+                detail = detail,
+            )
     }
 }

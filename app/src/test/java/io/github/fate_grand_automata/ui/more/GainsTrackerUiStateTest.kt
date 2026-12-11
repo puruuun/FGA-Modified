@@ -28,7 +28,7 @@ class GainsTrackerUiStateTest {
                 adGuardInstalled = true,
                 adGuardAutoSwitch = false,
                 adGuardAutomationPassword = sampleInput,
-            ).adGuardAutoSwitchEffective
+            ).adGuardAutoSwitchEffective,
         ).isFalse()
 
         assertThat(
@@ -36,7 +36,7 @@ class GainsTrackerUiStateTest {
                 adGuardInstalled = true,
                 adGuardAutoSwitch = true,
                 adGuardAutomationPassword = "   ",
-            ).adGuardAutoSwitchEffective
+            ).adGuardAutoSwitchEffective,
         ).isFalse()
     }
 }

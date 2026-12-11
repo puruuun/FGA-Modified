@@ -23,7 +23,18 @@ class ServantPortraitMetadataTest {
         val data = ServantPortraitMetadata.parse(example, 90)
         assertEquals(100600, data.servantId)
         assertEquals("No.90 Nero Bride", data.folderName)
-        assertEquals(listOf("faces_ascension_1", "faces_ascension_2", "faces_costume_100630", "faces_transformGroup_1", "facesChange_ascension_3_1"), data.portraits.map { it.key })
+        assertEquals(
+            listOf(
+                "faces_ascension_1",
+                "faces_ascension_2",
+                "faces_costume_100630",
+                "faces_transformGroup_1",
+                "facesChange_ascension_3_1",
+            ),
+            data.portraits.map {
+                it.key
+            },
+        )
     }
 
     @Test fun `shared pictures do not produce duplicate templates`() {
@@ -33,11 +44,18 @@ class ServantPortraitMetadataTest {
 
     @Test fun `a different collection number is never saved under the requested number`() {
         assertFailsWith<PortraitImportException> { ServantPortraitMetadata.parse(example, 91) }
-        assertFailsWith<PortraitImportException> { ServantPortraitMetadata.parse(example.replace("\"collectionNo\": 90", "\"collectionNo\": 0"), 0) }
+        assertFailsWith<PortraitImportException> {
+            ServantPortraitMetadata.parse(example.replace("\"collectionNo\": 90", "\"collectionNo\": 0"), 0)
+        }
     }
 
     @Test fun `malformed or empty metadata fails before generating files`() {
-        for (text in listOf("{}", "[]", "garbage", example.replace("\"faces\":", "\"unused\":").replace("\"facesChange\":", "\"alsoUnused\":"))) {
+        for (text in listOf(
+            "{}",
+            "[]",
+            "garbage",
+            example.replace("\"faces\":", "\"unused\":").replace("\"facesChange\":", "\"alsoUnused\":"),
+        )) {
             assertFailsWith<Exception> { ServantPortraitMetadata.parse(text, 90) }
         }
     }
@@ -48,8 +66,10 @@ class ServantPortraitMetadataTest {
             "https://static.atlasacademy.io.evil.example/JP/Faces/f_1006000.png",
             "https://static.atlasacademy.io/JP/CharaGraph/f_1006000.png",
             "https://static.atlasacademy.io/JP/Faces/f_1006000.png?redirect=other",
-            "https://static.atlasacademy.io/JP/Faces/../../file.png"
-        )) assertFalse(ServantPortraitMetadata.validPortraitUrl(url), url)
+            "https://static.atlasacademy.io/JP/Faces/../../file.png",
+        )) {
+            assertFalse(ServantPortraitMetadata.validPortraitUrl(url), url)
+        }
         assertFailsWith<PortraitImportException> {
             ServantPortraitMetadata.parse(example.replace("\"costume\":", "\"../costume\":"), 90)
         }

@@ -18,7 +18,7 @@ object SupportSkillLayout {
                 bounds.x + LEVEL_X + index * spacing,
                 bounds.y + LEVEL_Y,
                 LEVEL_WIDTH,
-                LEVEL_HEIGHT
+                LEVEL_HEIGHT,
             )
         }
     }

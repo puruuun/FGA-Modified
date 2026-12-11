@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.BuildConfig
@@ -24,17 +25,13 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
-import androidx.core.net.toUri
 
 @Singleton
-class StorageProvider @Inject constructor(
-    val prefsCore: PrefsCore,
-    @param:ApplicationContext val context: Context
-) : IStorageProvider {
-    fun DocumentFile?.getOrCreateDir(name: String) =
-        this?.findFile(name)?.takeIf { it.isDirectory }
-            ?: this?.createDirectory(name)
-            ?: throw KnownException(KnownException.Reason.CouldNotCreateDirectory(name))
+class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:ApplicationContext val context: Context) :
+    IStorageProvider {
+    fun DocumentFile?.getOrCreateDir(name: String) = this?.findFile(name)?.takeIf { it.isDirectory }
+        ?: this?.createDirectory(name)
+        ?: throw KnownException(KnownException.Reason.CouldNotCreateDirectory(name))
 
     fun DocumentFile?.getOrCreateFile(name: String, mime: String = mimeAny) =
         this?.findFile(name)?.takeIf { !it.isDirectory }
@@ -112,10 +109,9 @@ class StorageProvider @Inject constructor(
      */
     val areSupportImagesOutdated
         get() = prefsCore.supportImagesExtractedVersion.get() != BuildConfig.VERSION_CODE &&
-                !shouldExtractSupportImages
+            !shouldExtractSupportImages
 
-    fun markSupportImagesExtracted() =
-        prefsCore.supportImagesExtractedVersion.set(BuildConfig.VERSION_CODE)
+    fun markSupportImagesExtracted() = prefsCore.supportImagesExtractedVersion.set(BuildConfig.VERSION_CODE)
 
     private val supportImageFolder
         get() = dirRoot.getOrCreateDir(supportFolderName)
@@ -140,8 +136,7 @@ class StorageProvider @Inject constructor(
             SupportImageKind.NoblePhantasm -> supportNpFolder
         }
 
-    fun supportImageWriter(kind: SupportImageKind) =
-        SupportImageWriter(resolver, kind, kind.imageFolder.uri)
+    fun supportImageWriter(kind: SupportImageKind) = SupportImageWriter(resolver, kind, kind.imageFolder.uri)
 
     override fun writeSupportImage(kind: SupportImageKind, name: String): OutputStream =
         supportImageWriter(kind).write(name)
@@ -154,19 +149,32 @@ class StorageProvider @Inject constructor(
         val file = folder.createFile(mimePng, fileName)
             ?: throw KnownException(KnownException.Reason.CouldNotCreateFile(fileName))
         return resolver.openOutputStream(file.uri)
-            ?: throw KnownException(KnownException.Reason.CouldNotOpenSupportFileForWriting(SupportImageKind.NoblePhantasm, name))
+            ?: throw KnownException(
+                KnownException.Reason.CouldNotOpenSupportFileForWriting(SupportImageKind.NoblePhantasm, name),
+            )
     }
 
     override fun readSupportImage(kind: SupportImageKind, name: String): List<InputStream> {
         val folder = kind.imageFolder
         val file = folder.findFile(name)
             // Older exported configs can still refer to No.444 after its folder is named.
-            ?: (if (kind in setOf(SupportImageKind.Servant, SupportImageKind.CE) && ServantPortraitFolder.number(name) != null) {
-                val resolved = ServantPortraitFolder.resolve(name, folder.listFiles().filter { it.isDirectory }.mapNotNull { it.name })
-                resolved?.let(folder::findFile)
-            } else null)
+            ?: (
+                if (kind in setOf(SupportImageKind.Servant, SupportImageKind.CE) &&
+                    ServantPortraitFolder.number(name) != null
+                ) {
+                    val resolved = ServantPortraitFolder.resolve(
+                        name,
+                        folder.listFiles().filter {
+                            it.isDirectory
+                        }.mapNotNull { it.name },
+                    )
+                    resolved?.let(folder::findFile)
+                } else {
+                    null
+                }
+                )
             ?: throw KnownException(
-                KnownException.Reason.CouldNotOpenSupportFileForReading(kind, name)
+                KnownException.Reason.CouldNotOpenSupportFileForReading(kind, name),
             )
 
         val files: List<DocumentFile> = if (file.isDirectory) {
@@ -174,12 +182,14 @@ class StorageProvider @Inject constructor(
                 .takeUnless { it.isEmpty() }
                 ?.filter { it.name != null && !it.name!!.lowercase().contains("nomedia") }
                 ?: throw KnownException(KnownException.Reason.SupportFolderIsEmpty(kind, name))
-        } else listOf(file)
+        } else {
+            listOf(file)
+        }
 
         return files.map {
             resolver.openInputStream(it.uri)
                 ?: throw KnownException(
-                    KnownException.Reason.CouldNotOpenSupportFileForReading(kind, name)
+                    KnownException.Reason.CouldNotOpenSupportFileForReading(kind, name),
                 )
         }
     }
@@ -192,14 +202,21 @@ class StorageProvider @Inject constructor(
             else -> return emptyList()
         }
         return dirRoot?.findFile(supportFolderName)?.findFile(sub)?.listFiles().orEmpty()
-            .filter { (it.isFile && it.name?.endsWith(".png", true) == true) ||
-                (it.isDirectory && it.listFiles().any { child -> child.isFile && child.name?.endsWith(".png", true) == true }) }
+            .filter {
+                (it.isFile && it.name?.endsWith(".png", true) == true) ||
+                    (
+                        it.isDirectory &&
+                            it.listFiles().any { child -> child.isFile && child.name?.endsWith(".png", true) == true }
+                        )
+            }
             .mapNotNull { it.name }
     }
 
     /** Read-only, so it never creates the support folders the way [list] does. */
     fun supportThumbnails(kind: SupportImageKind) = SupportThumbnailIndex {
-        dirRoot?.findFile(supportFolderName)?.findFile(SupportThumbnailIndex.folderName(kind))?.takeIf { it.isDirectory }
+        dirRoot?.findFile(supportFolderName)?.findFile(SupportThumbnailIndex.folderName(kind))?.takeIf {
+            it.isDirectory
+        }
     }
 
     /**
@@ -209,7 +226,7 @@ class StorageProvider @Inject constructor(
     fun deleteSupportEntries(
         kind: SupportImageKind,
         names: Set<String>,
-        delete: (DocumentFile) -> Boolean = DocumentFile::delete
+        delete: (DocumentFile) -> Boolean = DocumentFile::delete,
     ): Set<String> {
         require(kind == SupportImageKind.Servant || kind == SupportImageKind.CE)
         val folder = dirRoot?.findFile(supportFolderName)?.findFile(SupportThumbnailIndex.folderName(kind))
@@ -239,12 +256,22 @@ class StorageProvider @Inject constructor(
     fun prepareServantPortraitFolder(metadata: ServantPortraitMetadata): String =
         prepareSupportPortraitFolder(SupportImageKind.Servant, metadata.collectionNo, metadata.name)
 
-    fun prepareSupportPortraitFolder(kind: SupportImageKind, number: Int, name: String, region: String? = null,
-                                    updateSelections: Boolean = true): String {
+    fun prepareSupportPortraitFolder(
+        kind: SupportImageKind,
+        number: Int,
+        name: String,
+        region: String? = null,
+        updateSelections: Boolean = true,
+    ): String {
         require(kind == SupportImageKind.Servant || kind == SupportImageKind.CE)
         val folderName = ServantPortraitFolder.name(number, name, region)
         val folder = kind.imageFolder
-        val existing = ServantPortraitFolder.resolve(folderName, folder.listFiles().filter { it.isDirectory }.mapNotNull { it.name })
+        val existing = ServantPortraitFolder.resolve(
+            folderName,
+            folder.listFiles().filter {
+                it.isDirectory
+            }.mapNotNull { it.name },
+        )
         // A picker download must not rewrite stored preferences or invalidate its pending keys.
         if (!updateSelections && existing != null) return existing
         if (existing != null && existing != folderName) {
@@ -253,7 +280,7 @@ class StorageProvider @Inject constructor(
                 source = existing,
                 destination = folderName,
                 exists = { folder.findFile(it) != null },
-                rename = { previous.renameTo(folderName) }
+                rename = { previous.renameTo(folderName) },
             )
             if (!moved || folder.findFile(folderName)?.isDirectory != true) {
                 throw KnownException(KnownException.Reason.CouldNotCreateDirectory(folderName))
@@ -280,7 +307,7 @@ class StorageProvider @Inject constructor(
         val timeString = sdf.format(Date())
 
         for ((i, pattern) in patterns.withIndex()) {
-            val dropFileName = "${timeString}.${i}.png"
+            val dropFileName = "$timeString.$i.png"
 
             pattern.use {
                 val file = dropsFolder.createFile(mimePng, dropFileName)
@@ -300,7 +327,7 @@ class StorageProvider @Inject constructor(
         val sdf = SimpleDateFormat("yyyy-MM-dd-hh-mm-ss", Locale.getDefault())
         val timeString = sdf.format(Date())
 
-        val dropFileName = "bond-${server.simple.uppercase()}-${timeString}.png"
+        val dropFileName = "bond-${server.simple.uppercase()}-$timeString.png"
 
         pattern.use {
             val file = bondFolder.createFile(mimePng, dropFileName)

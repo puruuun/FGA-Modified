@@ -2,13 +2,13 @@ package io.github.fate_grand_automata.ui.battle_config_item
 
 import android.content.Context
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
 import io.github.fate_grand_automata.scripts.models.CardPriorityPerWave
-import androidx.compose.ui.unit.sp
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.Assert.assertEquals
@@ -36,7 +36,13 @@ class ChainSummaryLayoutTest(private val widthDp: Int, private val locale: Strin
     @Test
     fun chainTextKeepsMostOfTheRow() {
         val config = BattleConfigCore("chain_layout_${widthDp}_${locale}_$waves", context).apply {
-            cardPriority.set(CardPriorityPerWave.of(List(waves) { "A, B, Q, WA, WB, WQ, RA, RB, RQ" }.joinToString("\n")))
+            cardPriority.set(
+                CardPriorityPerWave.of(
+                    List(waves) {
+                        "A, B, Q, WA, WB, WQ, RA, RB, RQ"
+                    }.joinToString("\n"),
+                ),
+            )
             useChainPriorities.set(List(waves) { it == waves - 1 })
         }
         RuntimeEnvironment.setQualifiers("$locale-w${widthDp}dp-h2400dp-hdpi")
@@ -47,11 +53,17 @@ class ChainSummaryLayoutTest(private val widthDp: Int, private val locale: Strin
         }
         composeRule.waitForIdle()
 
-        assertEquals(1, composeRule.onAllNodesWithTag(ChainSummaryTag, useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(
+            1,
+            composeRule.onAllNodesWithTag(ChainSummaryTag, useUnmergedTree = true).fetchSemanticsNodes().size,
+        )
         val chain = composeRule.onNodeWithTag(ChainSummaryTag, useUnmergedTree = true).fetchSemanticsNode().size
         val root = composeRule.onRoot().fetchSemanticsNode().size.width
         val lineHeight = with(composeRule.density) { 16.sp.toPx() }
-        assertTrue("chain text is ${chain.width} x ${chain.height} px in a $root px row", chain.height <= 2 * lineHeight)
+        assertTrue(
+            "chain text is ${chain.width} x ${chain.height} px in a $root px row",
+            chain.height <= 2 * lineHeight,
+        )
     }
 
     companion object {

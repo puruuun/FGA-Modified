@@ -33,6 +33,7 @@ import kotlin.test.assertFalse
 @Config(sdk = [32], qualifiers = "en-w360dp-h1000dp-hdpi")
 class ChaldeaSyncSectionTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -171,7 +172,10 @@ class ChaldeaSyncSectionTest {
                 results = mapOf(ChaldeaServer.Kr to synced),
             ),
         )
-        compose.onNodeWithText("4 servant coins, 5 craft essences, 6 command codes, 7 servants.", substring = true).assertExists()
+        compose.onNodeWithText(
+            "4 servant coins, 5 craft essences, 6 command codes, 7 servants.",
+            substring = true,
+        ).assertExists()
         compose.onNodeWithText("collection number is not known yet", substring = true).assertDoesNotExist()
     }
 
@@ -200,7 +204,10 @@ class ChaldeaSyncSectionTest {
             ),
         )
         val unmappedText = context.getString(R.string.chaldea_sync_status_unmapped, 7)
-        assertEquals("7 command codes skipped because their collection number is not known yet (retried on the next sync).", unmappedText)
+        assertEquals(
+            "7 command codes skipped because their collection number is not known yet (retried on the next sync).",
+            unmappedText,
+        )
         compose.onNodeWithText(unmappedText, substring = true).assertExists()
     }
 
@@ -244,7 +251,10 @@ class ChaldeaSyncSectionTest {
                 results = mapOf(ChaldeaServer.Kr to ChaldeaSyncStatus.PatchTooLarge),
             ),
         )
-        compose.onNodeWithText("Account data is too large to send to Chaldea. Not synced.", substring = true).assertExists()
+        compose.onNodeWithText(
+            "Account data is too large to send to Chaldea. Not synced.",
+            substring = true,
+        ).assertExists()
     }
 
     @Test
@@ -259,6 +269,9 @@ class ChaldeaSyncSectionTest {
             ),
         )
         compose.onNodeWithText(context.getString(R.string.chaldea_sync_stop_title)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.chaldea_sync_status_stopped, 30), substring = true).assertExists()
+        compose.onNodeWithText(
+            context.getString(R.string.chaldea_sync_status_stopped, 30),
+            substring = true,
+        ).assertExists()
     }
 }

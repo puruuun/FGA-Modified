@@ -14,8 +14,7 @@ class NativeProbeTest {
         assumeTrue(NativeProbe.skipReason(), NativeProbe.loaded)
     }
 
-    private fun probe(name: String, call: () -> String): String =
-        call().also { Log.i(TAG, "$name: $it") }
+    private fun probe(name: String, call: () -> String): String = call().also { Log.i(TAG, "$name: $it") }
 
     @Test
     fun ping() {

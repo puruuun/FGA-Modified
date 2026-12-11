@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.mutableStateOf
+import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,11 +18,11 @@ import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
-import io.github.fate_grand_automata.util.StorageProvider
-import io.github.fate_grand_automata.widget.WidgetLaunchRequests
 import io.github.fate_grand_automata.util.GitHubUpdate
 import io.github.fate_grand_automata.util.GitHubUpdateChecker
+import io.github.fate_grand_automata.util.StorageProvider
 import io.github.fate_grand_automata.util.SupportImageExtractor
+import io.github.fate_grand_automata.widget.WidgetLaunchRequests
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -29,7 +30,6 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
-import androidx.core.net.toUri
 
 @HiltViewModel
 class MainScreenViewModel @Inject constructor(
@@ -37,7 +37,7 @@ class MainScreenViewModel @Inject constructor(
     val prefs: IPreferences,
     val storageProvider: StorageProvider,
     private val updateChecker: GitHubUpdateChecker,
-    @param:ApplicationContext context: Context
+    @param:ApplicationContext context: Context,
 ) : ViewModel() {
 
     val availableUpdate = mutableStateOf<GitHubUpdate?>(null)
@@ -45,7 +45,9 @@ class MainScreenViewModel @Inject constructor(
     /** Taps from the home-screen widgets; survive rotation and are handed out once. */
     val widgetRequests = WidgetLaunchRequests()
 
-    fun dismissUpdate() { availableUpdate.value = null }
+    fun dismissUpdate() {
+        availableUpdate.value = null
+    }
 
     init {
         // init the perServerConfigs
@@ -93,9 +95,9 @@ class MainScreenViewModel @Inject constructor(
 
     val autoStartService
         get() =
-            prefsCore.autoStartService.get()
-                    && oncePerActivityStart.getAndSet(false)
-                    && !ScriptRunnerService.serviceStarted.value
+            prefsCore.autoStartService.get() &&
+                oncePerActivityStart.getAndSet(false) &&
+                !ScriptRunnerService.serviceStarted.value
 
     private val oncePerActivityStart = AtomicBoolean(false)
     fun activityStarted() = oncePerActivityStart.set(true)

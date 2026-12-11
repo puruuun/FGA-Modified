@@ -35,12 +35,22 @@ class GainsTrackerScreenshotTest {
     )
 
     private fun shoot(name: String, state: GainsTrackerUiState) = composeRule.shoot(
-        folder = "gains-tracker", name = name, widthDp = 360, heightDp = 1200, locale = "ko",
+        folder = "gains-tracker",
+        name = name,
+        widthDp = 360,
+        heightDp = 1200,
+        locale = "ko",
         beforeCapture = { composeRule.waitForIdle() },
     ) {
         GainsTrackerContent(
-            state = state, onEnabled = {}, onStopWithService = {}, onCreateCertificate = {},
-            onOpenSecuritySettings = {}, onStart = {}, onStop = {}, onDelete = {},
+            state = state,
+            onEnabled = {},
+            onStopWithService = {},
+            onCreateCertificate = {},
+            onOpenSecuritySettings = {},
+            onStart = {},
+            onStop = {},
+            onDelete = {},
         )
     }
 
@@ -54,8 +64,12 @@ class GainsTrackerScreenshotTest {
     fun withSnapshot() = shoot(
         "Snapshot",
         GainsTrackerUiState(
-            enabled = true, certExists = true, certInstalled = true, running = true,
-            accounts = listOf(CaptureAccount("7001", "Master", summary, summary.lastUpdateTime)), currentId = "7001",
+            enabled = true,
+            certExists = true,
+            certInstalled = true,
+            running = true,
+            accounts = listOf(CaptureAccount("7001", "Master", summary, summary.lastUpdateTime)),
+            currentId = "7001",
         ),
     )
 
@@ -107,17 +121,29 @@ class GainsTrackerScreenshotTest {
     )
 
     private fun certShot(name: String, state: GainsTrackerUiState, confirm: Boolean = false) = composeRule.shoot(
-        folder = "capture-folder", name = name, widthDp = 360, heightDp = 800, locale = "ko",
+        folder = "capture-folder",
+        name = name,
+        widthDp = 360,
+        heightDp = 800,
+        locale = "ko",
         beforeCapture = {
-            if (confirm) composeRule.onNodeWithText(
-                androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-                    .getString(io.github.fate_grand_automata.R.string.capture_cert_create_new),
-            ).performClick()
+            if (confirm) {
+                composeRule.onNodeWithText(
+                    androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+                        .getString(io.github.fate_grand_automata.R.string.capture_cert_create_new),
+                ).performClick()
+            }
         },
     ) {
         GainsTrackerContent(
-            state = state, onEnabled = {}, onStopWithService = {}, onCreateCertificate = {},
-            onOpenSecuritySettings = {}, onStart = {}, onStop = {}, onDelete = {},
+            state = state,
+            onEnabled = {},
+            onStopWithService = {},
+            onCreateCertificate = {},
+            onOpenSecuritySettings = {},
+            onStart = {},
+            onStop = {},
+            onDelete = {},
         )
     }
 
@@ -129,6 +155,8 @@ class GainsTrackerScreenshotTest {
     )
 
     @Test fun newCertificateConfirmation() = certShot(
-        "NewCertConfirm", GainsTrackerUiState(enabled = true, certExists = true), confirm = true,
+        "NewCertConfirm",
+        GainsTrackerUiState(enabled = true, certExists = true),
+        confirm = true,
     )
 }

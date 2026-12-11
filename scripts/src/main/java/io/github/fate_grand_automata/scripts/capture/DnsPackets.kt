@@ -25,10 +25,16 @@ object DnsPackets {
         require(query.source.size == 4 && query.destination.size == 4 && payload.size in 12..65507)
         val size = 8 + payload.size
         val packet = ByteArray(20 + size)
-        packet[0] = 0x45; put16(packet, 2, packet.size); packet[8] = 64; packet[9] = 17
-        query.destination.copyInto(packet, 12); query.source.copyInto(packet, 16)
+        packet[0] = 0x45
+        put16(packet, 2, packet.size)
+        packet[8] = 64
+        packet[9] = 17
+        query.destination.copyInto(packet, 12)
+        query.source.copyInto(packet, 16)
         put16(packet, 10, checksum(packet.copyOfRange(0, 20)))
-        put16(packet, 20, 53); put16(packet, 22, query.sourcePort); put16(packet, 24, size)
+        put16(packet, 20, 53)
+        put16(packet, 22, query.sourcePort)
+        put16(packet, 24, size)
         payload.copyInto(packet, 28)
         val sum = checksum(pseudo(query.destination, query.source, size) + packet.copyOfRange(20, packet.size))
         put16(packet, 26, if (sum == 0) 0xffff else sum)
@@ -40,12 +46,17 @@ object DnsPackets {
 
     fun checksum(bytes: ByteArray): Int {
         var sum = 0L
-        for (i in bytes.indices step 2) sum += ((bytes[i].toInt() and 255) shl 8) +
-            (if (i + 1 < bytes.size) bytes[i + 1].toInt() and 255 else 0)
+        for (i in bytes.indices step 2) {
+            sum += ((bytes[i].toInt() and 255) shl 8) +
+                (if (i + 1 < bytes.size) bytes[i + 1].toInt() and 255 else 0)
+        }
         while (sum ushr 16 != 0L) sum = (sum and 0xffff) + (sum ushr 16)
         return sum.toInt().inv() and 0xffff
     }
 
     private fun u16(b: ByteArray, i: Int) = ((b[i].toInt() and 255) shl 8) or (b[i + 1].toInt() and 255)
-    private fun put16(b: ByteArray, i: Int, v: Int) { b[i] = (v ushr 8).toByte(); b[i + 1] = v.toByte() }
+    private fun put16(b: ByteArray, i: Int, v: Int) {
+        b[i] = (v ushr 8).toByte()
+        b[i + 1] = v.toByte()
+    }
 }

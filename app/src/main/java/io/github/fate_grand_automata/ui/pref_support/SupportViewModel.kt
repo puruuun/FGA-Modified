@@ -9,10 +9,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.util.portraits.ServantPortraitFolder
 import io.github.fate_grand_automata.SupportImageKind
 import io.github.fate_grand_automata.util.StorageProvider
 import io.github.fate_grand_automata.util.SupportImageExtractor
+import io.github.fate_grand_automata.util.portraits.ServantPortraitFolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -21,9 +21,7 @@ import java.io.File
 import javax.inject.Inject
 
 @HiltViewModel
-class SupportViewModel @Inject constructor(
-    val storageProvider: StorageProvider
-) : ViewModel() {
+class SupportViewModel @Inject constructor(val storageProvider: StorageProvider) : ViewModel() {
     var servants: Map<String, String> by mutableStateOf(emptyMap())
         private set
     var ces: Map<String, String> by mutableStateOf(emptyMap())
@@ -33,10 +31,7 @@ class SupportViewModel @Inject constructor(
     var noblePhantasms: Map<String, String> by mutableStateOf(emptyMap())
         private set
 
-    private suspend fun getSupportImages(
-        context: Context,
-        kind: SupportImageKind
-    ) = try {
+    private suspend fun getSupportImages(context: Context, kind: SupportImageKind) = try {
         withContext(Dispatchers.IO) {
             storageProvider.list(kind)
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it })

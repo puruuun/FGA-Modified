@@ -1,11 +1,11 @@
 package io.github.fate_grand_automata.scripts.modules
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations
 import io.github.fate_grand_automata.scripts.locations.WeeklyVaultAnchor
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.MeanColor
 import io.github.lib_automata.OcrText
@@ -23,11 +23,16 @@ object WeeklyVaultPolicy {
      * The order of [panels] is not trusted; the lowest y wins. Anchors whose title bar, colour sample or AP lie outside
      * the screen are never read ([WeeklyVaultReader.anchorMatches] drops them), so a panel cut by an edge is not a candidate.
      */
-    fun topmostAccepted(panels: List<VaultPanel>): VaultPanel? = panels.filter { it.accepted }.minByOrNull { it.anchor.mark.y }
+    fun topmostAccepted(panels: List<VaultPanel>): VaultPanel? =
+        panels.filter { it.accepted }.minByOrNull { it.anchor.mark.y }
 
     fun color(rgb: MeanColor): VaultColor {
-        val r = rgb.red / 255; val g = rgb.green / 255; val b = rgb.blue / 255
-        val max = maxOf(r, g, b); val min = minOf(r, g, b); val d = max - min
+        val r = rgb.red / 255
+        val g = rgb.green / 255
+        val b = rgb.blue / 255
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        val d = max - min
         val raw = when {
             d == 0.0 -> 0.0
             max == r -> 60 * ((g - b) / d % 6)
@@ -38,8 +43,14 @@ object WeeklyVaultPolicy {
     }
 }
 
-data class VaultPanel(val anchor: WeeklyVaultAnchor, val color: VaultColor?, val name: String?,
-                      val rawNames: List<OcrText>, val ap: Int?, val accepted: Boolean) {
+data class VaultPanel(
+    val anchor: WeeklyVaultAnchor,
+    val color: VaultColor?,
+    val name: String?,
+    val rawNames: List<OcrText>,
+    val ap: Int?,
+    val accepted: Boolean,
+) {
     val reason get() = if (accepted) "accepted" else "vault colour mismatch"
 }
 
@@ -53,7 +64,8 @@ data class VaultPanel(val anchor: WeeklyVaultAnchor, val color: VaultColor?, val
  * Only a user stop ([ScriptAbortException]) and an interrupt pass through it.
  */
 class WeeklyVaultReader @Inject constructor(
-    api: IFgoAutomataApi, private val loc: WeeklyRouteLocations,
+    api: IFgoAutomataApi,
+    private val loc: WeeklyRouteLocations,
     private val exitManager: ExitManager,
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     private val engine: WeeklyEngine = NoWeeklyEngine,
@@ -63,16 +75,23 @@ class WeeklyVaultReader @Inject constructor(
         const val ANCHOR_SIMILARITY = 0.85
     }
 
-    fun anchorMatches() = loc.listArea.findAll(images[Images.WeeklyDailyQuest], addedTuning.weekly.similarity(ANCHOR_SIMILARITY))
-        .filter { WeeklyVaultAnchor(it.region.location).fits(loc.scriptArea) }.toList()
+    fun anchorMatches() =
+        loc.listArea.findAll(images[Images.WeeklyDailyQuest], addedTuning.weekly.similarity(ANCHOR_SIMILARITY))
+            .filter { WeeklyVaultAnchor(it.region.location).fits(loc.scriptArea) }.toList()
 
     fun anchors() = anchorMatches().sortedBy { it.region.y }.map { WeeklyVaultAnchor(it.region.location) }.take(8)
 
-    private fun <T> diagnostic(read: () -> T): T? = try { read() }
-        catch (e: ScriptAbortException) { throw e }
-        catch (e: InterruptedException) { throw e }
-        catch (e: EngineUnavailableException) { throw e }
-        catch (_: Exception) { null }
+    private fun <T> diagnostic(read: () -> T): T? = try {
+        read()
+    } catch (e: ScriptAbortException) {
+        throw e
+    } catch (e: InterruptedException) {
+        throw e
+    } catch (e: EngineUnavailableException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
 
     /**
      * The engine's read of [image] of [kind], with its record written first; a gone engine, an error answer (through
@@ -81,10 +100,20 @@ class WeeklyVaultReader @Inject constructor(
      * the name read does not. An error answer that ends the route has no answer to record: its record has the
      * reason only (`engine` null).
      */
-    private fun engineRead(image: io.github.lib_automata.Pattern, kind: WeeklyCrop, value: (EngineWeekly) -> String?): EngineWeekly {
+    private fun engineRead(
+        image: io.github.lib_automata.Pattern,
+        kind: WeeklyCrop,
+        value: (EngineWeekly) -> String?,
+    ): EngineWeekly {
         val started = System.nanoTime()
         // The route's engine throws from the kind-specific ask; the reason is wanted here to write the record first.
-        val why = engine.unavailableReason ?: try { engine.unavailableReason(kind) } catch (e: EngineUnavailableException) { e.reason }
+        val why =
+            engine.unavailableReason
+                ?: try {
+                    engine.unavailableReason(kind)
+                } catch (e: EngineUnavailableException) {
+                    e.reason
+                }
         if (why != null) {
             if (recorder.enabled) recorder.record(kind, image, null, why, null, started)
             throw EngineUnavailableException(why)
@@ -97,7 +126,22 @@ class WeeklyVaultReader @Inject constructor(
             throw e
         }
         val failure = read.failure(engine.unavailableReason)
-        if (recorder.enabled) recorder.record(kind, image, read, null, if (failure == null) value(read) else null, started)
+        if (recorder.enabled) {
+            recorder.record(
+                kind,
+                image,
+                read,
+                null,
+                if (failure ==
+                    null
+                ) {
+                    value(read)
+                } else {
+                    null
+                },
+                started,
+            )
+        }
         if (failure != null) throw EngineUnavailableException(failure)
         return read
     }
@@ -131,19 +175,29 @@ class WeeklyVaultReader @Inject constructor(
         }
     }
 
-    private fun textOf(read: EngineWeekly): String? = read.text.trim().takeIf { read.field == EngineWeeklyField.Text && it.isNotEmpty() }
+    private fun textOf(read: EngineWeekly): String? = read.text.trim().takeIf {
+        read.field == EngineWeeklyField.Text &&
+            it.isNotEmpty()
+    }
 
     fun read(): List<VaultPanel> {
         val anchors = useSameSnapIn { anchors() }
         return anchors.map { anchor ->
             val color = useColor { anchor.color.getPattern().use { it.meanColor()?.let(WeeklyVaultPolicy::color) } }
             val (name, reads, ap) = useSameSnapIn {
-                val (name, reads) = diagnostic { anchor.name.getPattern().use { band -> nameOf(band) } } ?: (null to emptyList())
+                val (name, reads) = diagnostic { anchor.name.getPattern().use { band -> nameOf(band) } }
+                    ?: (null to emptyList())
                 val ap = diagnostic { anchor.ap.getPattern().use { image -> apOf(image) } }
                 Triple(name, reads, ap)
             }
-            VaultPanel(anchor, color, name, reads, ap,
-                color?.yellow == true)
+            VaultPanel(
+                anchor,
+                color,
+                name,
+                reads,
+                ap,
+                color?.yellow == true,
+            )
         }
     }
 }

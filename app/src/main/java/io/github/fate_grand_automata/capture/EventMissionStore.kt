@@ -31,12 +31,24 @@ internal object EventMissionHttpSource : EventMissionSource {
                 return null
             }
             if (connection.responseCode != 200) throw IOException("HTTP ${connection.responseCode}")
-            val raw = if (connection.contentEncoding.equals("gzip", ignoreCase = true)) GZIPInputStream(connection.inputStream) else connection.inputStream
+            val raw = if (connection.contentEncoding.equals(
+                    "gzip",
+                    ignoreCase = true,
+                )
+            ) {
+                GZIPInputStream(connection.inputStream)
+            } else {
+                connection.inputStream
+            }
             return object : InputStream() {
                 override fun read(): Int = raw.read()
                 override fun read(b: ByteArray, off: Int, len: Int): Int = raw.read(b, off, len)
                 override fun close() {
-                    try { raw.close() } finally { connection.disconnect() }
+                    try {
+                        raw.close()
+                    } finally {
+                        connection.disconnect()
+                    }
                 }
             }
         } catch (e: IOException) {
@@ -56,7 +68,10 @@ internal class EventMissionObtained(
 @Serializable
 private class StoredEventDto(val endedAt: Long = 0, val warIds: List<Int> = emptyList())
 
-private val storeJson = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+private val storeJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+}
 
 internal class EventMissionStore(
     private val dir: File,
@@ -83,7 +98,8 @@ internal class EventMissionStore(
                 val isEvent = Regex("nice-(KR|JP)-event-\\d+\\.json").matches(f.name)
                 if (!isEvent) continue
                 val server = f.name.substringAfter("nice-").substringBefore("-event")
-                val dto = runCatching { storeJson.decodeFromString<StoredEventDto>(f.readText()) }.getOrNull() ?: continue
+                val dto =
+                    runCatching { storeJson.decodeFromString<StoredEventDto>(f.readText()) }.getOrNull() ?: continue
                 if (dto.endedAt in 1 until now - EVENT_KEEP_SECONDS) {
                     dto.warIds.forEach { File(dir, fileName("nice/$server/war/$it")).delete() }
                     f.delete()

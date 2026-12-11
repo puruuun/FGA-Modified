@@ -18,10 +18,8 @@ import javax.inject.Inject
  * every panel of the run shares its limit. Nothing is built or copied while diagnostics are off.
  */
 @ScriptScope
-class WeeklyEngineRecorder @Inject constructor(
-    api: IFgoAutomataApi,
-    private val diagnostics: IReaderDiagnostics,
-) : IFgoAutomataApi by api {
+class WeeklyEngineRecorder @Inject constructor(api: IFgoAutomataApi, private val diagnostics: IReaderDiagnostics) :
+    IFgoAutomataApi by api {
     companion object {
         const val DIAGNOSTIC_READER = "weekly-engine"
 
@@ -51,38 +49,40 @@ class WeeklyEngineRecorder @Inject constructor(
         rule: String? = null,
     ) {
         if (!enabled) return
-        val json = DiagnosticJson.write(linkedMapOf(
-            // 2 since issue #803: `rule` and the engine's character candidates. 3 since issue #811: no Tesseract
-            // reads, and `answeredBy` is `engine` or `none`.
-            "schema" to 3,
-            "reader" to "weeklyEngineFirst",
-            "server" to prefs.gameServer.simple,
-            "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
-            "run" to diagnostics.runId,
-            "crop" to kind.name,
-            "cropSize" to crop?.let { listOf(it.width, it.height) },
-            "engineUnavailable" to engineUnavailable,
-            "engine" to engine?.let {
-                linkedMapOf(
-                    "ap" to it.apOrNull,
-                    "reason" to (it.field as? EngineWeeklyField.Unknown)?.reason?.name,
-                    "text" to it.text,
-                    "confidence" to it.confidence,
-                    "weakest" to it.weakest,
-                    "engineTimeUs" to it.engineTime?.inWholeMicroseconds,
-                    "callTimeUs" to it.duration.inWholeMicroseconds,
-                    "detail" to it.detail,
-                    "charConfidences" to it.charConfidences.takeIf { c -> c.isNotEmpty() },
-                    "candidates" to it.charCandidates.takeIf { c -> c.isNotEmpty() }?.map { step ->
-                        step.map { c -> listOf(c.codePoint, c.probability) }
-                    },
-                )
-            },
-            "answeredBy" to if (value == null) "none" else "engine",
-            "value" to value,
-            "rule" to rule,
-            "elapsedMs" to (System.nanoTime() - startedNanos) / 1_000_000,
-        ))
+        val json = DiagnosticJson.write(
+            linkedMapOf(
+                // 2 since issue #803: `rule` and the engine's character candidates. 3 since issue #811: no Tesseract
+                // reads, and `answeredBy` is `engine` or `none`.
+                "schema" to 3,
+                "reader" to "weeklyEngineFirst",
+                "server" to prefs.gameServer.simple,
+                "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
+                "run" to diagnostics.runId,
+                "crop" to kind.name,
+                "cropSize" to crop?.let { listOf(it.width, it.height) },
+                "engineUnavailable" to engineUnavailable,
+                "engine" to engine?.let {
+                    linkedMapOf(
+                        "ap" to it.apOrNull,
+                        "reason" to (it.field as? EngineWeeklyField.Unknown)?.reason?.name,
+                        "text" to it.text,
+                        "confidence" to it.confidence,
+                        "weakest" to it.weakest,
+                        "engineTimeUs" to it.engineTime?.inWholeMicroseconds,
+                        "callTimeUs" to it.duration.inWholeMicroseconds,
+                        "detail" to it.detail,
+                        "charConfidences" to it.charConfidences.takeIf { c -> c.isNotEmpty() },
+                        "candidates" to it.charCandidates.takeIf { c -> c.isNotEmpty() }?.map { step ->
+                            step.map { c -> listOf(c.codePoint, c.probability) }
+                        },
+                    )
+                },
+                "answeredBy" to if (value == null) "none" else "engine",
+                "value" to value,
+                "rule" to rule,
+                "elapsedMs" to (System.nanoTime() - startedNanos) / 1_000_000,
+            ),
+        )
         val stem = "${recorded + 1}-${kind.name}"
         diagnostics.record(DIAGNOSTIC_READER, stem, crop?.let { mapOf("" to it) }.orEmpty(), json)
         ++recorded

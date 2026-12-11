@@ -19,10 +19,8 @@ import javax.inject.Inject
  * frame of the run shares its limit. Nothing is built or copied while diagnostics are off.
  */
 @ScriptScope
-class BondEngineRecorder @Inject constructor(
-    api: IFgoAutomataApi,
-    private val diagnostics: IReaderDiagnostics,
-) : IFgoAutomataApi by api {
+class BondEngineRecorder @Inject constructor(api: IFgoAutomataApi, private val diagnostics: IReaderDiagnostics) :
+    IFgoAutomataApi by api {
     companion object {
         const val DIAGNOSTIC_READER = "bond-engine"
 
@@ -54,43 +52,45 @@ class BondEngineRecorder @Inject constructor(
         startedNanos: Long,
     ) {
         if (!enabled) return
-        val json = DiagnosticJson.write(linkedMapOf(
-            "schema" to 2,
-            "reader" to "bondEngine",
-            "server" to prefs.gameServer.simple,
-            "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
-            "run" to diagnostics.runId,
-            "crop" to kind.name,
-            "column" to column,
-            "region1440" to listOf(region.x, region.y, region.width, region.height),
-            "cropSize" to crop?.let { listOf(it.width, it.height) },
-            "engineUnavailable" to engineUnavailable,
-            "engine" to engine?.let {
-                val field = it.field
-                linkedMapOf(
-                    "base" to (field as? EngineBondField.Gain)?.base,
-                    "bonus" to (field as? EngineBondField.Gain)?.bonus,
-                    "level" to (field as? EngineBondField.Level)?.level,
-                    "reason" to (field as? EngineBondField.Unknown)?.reason?.name,
-                    "text" to it.text,
-                    "confidence" to it.confidence,
-                    "digitConfidence" to it.digitConfidence,
-                    "digitConfidenceAmongDigits" to it.digitConfidenceAmongDigits,
-                    "rule" to when {
-                        it.field is EngineBondField.Unknown -> null
-                        it.acceptedAmongDigits -> "amongDigits"
-                        else -> "floor"
-                    },
-                    "engineTimeUs" to it.engineTime?.inWholeMicroseconds,
-                    "callTimeUs" to it.duration.inWholeMicroseconds,
-                    "detail" to it.detail,
-                )
-            },
-            "answeredBy" to if (value == null) "none" else "engine",
-            "value" to value,
-            "unknownReason" to unknownReason,
-            "elapsedMs" to (System.nanoTime() - startedNanos) / 1_000_000,
-        ))
+        val json = DiagnosticJson.write(
+            linkedMapOf(
+                "schema" to 2,
+                "reader" to "bondEngine",
+                "server" to prefs.gameServer.simple,
+                "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
+                "run" to diagnostics.runId,
+                "crop" to kind.name,
+                "column" to column,
+                "region1440" to listOf(region.x, region.y, region.width, region.height),
+                "cropSize" to crop?.let { listOf(it.width, it.height) },
+                "engineUnavailable" to engineUnavailable,
+                "engine" to engine?.let {
+                    val field = it.field
+                    linkedMapOf(
+                        "base" to (field as? EngineBondField.Gain)?.base,
+                        "bonus" to (field as? EngineBondField.Gain)?.bonus,
+                        "level" to (field as? EngineBondField.Level)?.level,
+                        "reason" to (field as? EngineBondField.Unknown)?.reason?.name,
+                        "text" to it.text,
+                        "confidence" to it.confidence,
+                        "digitConfidence" to it.digitConfidence,
+                        "digitConfidenceAmongDigits" to it.digitConfidenceAmongDigits,
+                        "rule" to when {
+                            it.field is EngineBondField.Unknown -> null
+                            it.acceptedAmongDigits -> "amongDigits"
+                            else -> "floor"
+                        },
+                        "engineTimeUs" to it.engineTime?.inWholeMicroseconds,
+                        "callTimeUs" to it.duration.inWholeMicroseconds,
+                        "detail" to it.detail,
+                    )
+                },
+                "answeredBy" to if (value == null) "none" else "engine",
+                "value" to value,
+                "unknownReason" to unknownReason,
+                "elapsedMs" to (System.nanoTime() - startedNanos) / 1_000_000,
+            ),
+        )
         val stem = "${recorded + 1}-${column?.let { "c${it + 1}" } ?: "level"}"
         diagnostics.record(DIAGNOSTIC_READER, stem, crop?.let { mapOf("" to it) }.orEmpty(), json)
         ++recorded

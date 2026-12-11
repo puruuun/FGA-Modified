@@ -8,18 +8,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -34,11 +34,7 @@ val DragSortTileMaxWidth = 64.dp
 val DragSortTileGap = 6.dp
 private val DragSortTileShape = RoundedCornerShape(8.dp)
 
-data class DragSortItemStyle(
-    val backgroundColor: Color,
-    val contentColor: Color,
-    val text: String
-)
+data class DragSortItemStyle(val backgroundColor: Color, val contentColor: Color, val text: String)
 
 /**
  * A horizontal row of labelled tiles that the user reorders by dragging one sideways. Dragging
@@ -59,7 +55,7 @@ fun <T> DragSort(
     key: (T) -> Any,
     style: @Composable (T) -> DragSortItemStyle,
     modifier: Modifier = Modifier,
-    onClick: ((index: Int) -> Unit)? = null
+    onClick: ((index: Int) -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
@@ -81,7 +77,7 @@ fun <T> DragSort(
 
         LazyRow(
             state = listState,
-            horizontalArrangement = Arrangement.spacedBy(DragSortTileGap)
+            horizontalArrangement = Arrangement.spacedBy(DragSortTileGap),
         ) {
             itemsIndexed(items, key = { index, _ -> itemKeys[index] }) { index, item ->
                 ReorderableItem(reorderableState, key = itemKeys[index]) { isDragging ->
@@ -99,7 +95,7 @@ fun <T> DragSort(
                                 },
                                 onDragStopped = {
                                     haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                }
+                                },
                             )
                             .clip(DragSortTileShape)
                             .background(itemStyle.backgroundColor)
@@ -109,14 +105,14 @@ fun <T> DragSort(
                              * the dragged tile is not raised above its neighbours, so a shadow or a
                              * scale would be painted over by the next tile.
                              */
-                            .border(2.dp, inset, DragSortTileShape)
+                            .border(2.dp, inset, DragSortTileShape),
                     ) {
                         Text(
                             text = itemStyle.text,
                             color = itemStyle.contentColor,
                             fontSize = 13.sp,
                             maxLines = 1,
-                            softWrap = false
+                            softWrap = false,
                         )
                     }
                 }

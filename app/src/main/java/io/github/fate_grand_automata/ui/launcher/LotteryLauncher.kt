@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.ui.launcher
 
-import io.github.fate_grand_automata.ui.FGASwitchColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,12 +21,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fate_grand_automata.ui.FGASwitchColors
 
 @Composable
-fun lotteryLauncher(
-    prefs: IPreferences,
-    modifier: Modifier = Modifier
-): ScriptLauncherResponseBuilder {
+fun lotteryLauncher(prefs: IPreferences, modifier: Modifier = Modifier): ScriptLauncherResponseBuilder {
     var receiveEmbers by remember { mutableStateOf(prefs.receiveEmbersWhenGiftBoxFull) }
     var maxGoldEmberStackSize by remember { mutableStateOf(prefs.maxGoldEmberStackSize) }
     var maxGoldEmberTotalCount by remember { mutableStateOf(prefs.maxGoldEmberTotalCount) }
@@ -35,17 +32,17 @@ fun lotteryLauncher(
     Column(
         modifier = modifier
             .padding(horizontal = 16.dp)
-            .padding(top = 5.dp)
+            .padding(top = 5.dp),
     ) {
         Text(
             stringResource(R.string.p_script_mode_lottery),
-            style = MaterialTheme.typography.titleLarge
+            style = MaterialTheme.typography.titleLarge,
         )
 
         HorizontalDivider(
             modifier = Modifier
                 .padding(5.dp)
-                .padding(bottom = 16.dp)
+                .padding(bottom = 16.dp),
         )
 
         Row(
@@ -54,18 +51,18 @@ fun lotteryLauncher(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 5.dp)
-                .clickable { receiveEmbers = !receiveEmbers }
+                .clickable { receiveEmbers = !receiveEmbers },
         ) {
             Text(
                 stringResource(R.string.p_receive_embers),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.secondary
+                color = MaterialTheme.colorScheme.secondary,
             )
 
             Switch(
                 checked = receiveEmbers,
                 onCheckedChange = { receiveEmbers = it },
-                colors = FGASwitchColors()
+                colors = FGASwitchColors(),
             )
         }
 
@@ -74,7 +71,7 @@ fun lotteryLauncher(
                 maxGoldEmberStackSize = maxGoldEmberStackSize,
                 changeMaxGoldEmberStackSize = { maxGoldEmberStackSize = it },
                 maxGoldEmberTotalCount = maxGoldEmberTotalCount,
-                changeMaxGoldEmberTotalCount = { maxGoldEmberTotalCount = it }
+                changeMaxGoldEmberTotalCount = { maxGoldEmberTotalCount = it },
             )
         }
     }
@@ -85,8 +82,10 @@ fun lotteryLauncher(
             ScriptLauncherResponse.Lottery(
                 if (receiveEmbers) {
                     ScriptLauncherResponse.GiftBox(maxGoldEmberStackSize, maxGoldEmberTotalCount)
-                } else null
+                } else {
+                    null
+                },
             )
-        }
+        },
     )
 }

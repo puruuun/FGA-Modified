@@ -14,10 +14,8 @@ import io.mockk.mockk
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 
-internal class FakeBondEngine(
-    answers: Map<BondCrop, List<EngineBond>> = emptyMap(),
-    private var why: String? = null,
-) : BondEngine {
+internal class FakeBondEngine(answers: Map<BondCrop, List<EngineBond>> = emptyMap(), private var why: String? = null) :
+    BondEngine {
     private val queues = answers.mapValues { ArrayDeque(it.value) }
     val reads = mutableListOf<BondCrop>()
 
@@ -31,17 +29,27 @@ internal class FakeBondEngine(
         val field = answer.field
         if (field !is EngineBondField.Unknown || field.reason != EngineBondUnknownReason.EngineError) {
             val characters = if (kind == BondCrop.Gain) GAIN_CHARACTERS else LEVEL_CHARACTERS
-            check(answer.text.all { it in characters }) { "a $kind crop is read with '$characters' only: '${answer.text}'" }
+            check(
+                answer.text.all {
+                    it in characters
+                },
+            ) { "a $kind crop is read with '$characters' only: '${answer.text}'" }
         }
         when (field) {
             is EngineBondField.Gain -> {
-                check(kind == BondCrop.Gain && field.base >= 0 && field.bonus >= 0) { "a $kind crop never reads $field" }
-                check(parseGain(answer.text) == field.base to field.bonus) { "the text '${answer.text}' is not the gain $field" }
+                check(kind == BondCrop.Gain && field.base >= 0 && field.bonus >= 0) {
+                    "a $kind crop never reads $field"
+                }
+                check(parseGain(answer.text) == field.base to field.bonus) {
+                    "the text '${answer.text}' is not the gain $field"
+                }
             }
+
             is EngineBondField.Level -> {
                 check(kind == BondCrop.Level && field.level in LEVELS) { "a $kind crop never reads $field" }
                 check(answer.text == field.level.toString()) { "the text '${answer.text}' is not the level $field" }
             }
+
             is EngineBondField.Unknown -> if (field.reason == EngineBondUnknownReason.CropSize) {
                 check(answer.text.isEmpty() && answer.confidence == null && answer.digitConfidence == null) {
                     "a crop_size refusal has no text and no confidence"
@@ -57,10 +65,12 @@ internal class FakeBondEngine(
                     (field.reason == EngineBondUnknownReason.Truncated && kind == BondCrop.Gain)
                 when {
                     pastTextFloor -> check(confidence >= TEXT_FLOOR && !digits) { message }
+
                     field.reason == EngineBondUnknownReason.LowConfidence && answer.text.isNotEmpty() -> {
                         val oneDigitLevel = kind == BondCrop.Level && answer.text.length == 1
                         check(if (confidence >= TEXT_FLOOR) digits else !digits || oneDigitLevel) { message }
                     }
+
                     else -> check(!digits) { message }
                 }
             }
@@ -77,7 +87,8 @@ internal class FakeBondEngine(
         fun parseGain(text: String): Pair<Int, Int>? {
             val match = GAIN_TEXT.matchEntire(text.filterNot { it.isWhitespace() }) ?: return null
             val (base, bonus) = match.destructured
-            return (base.replace(",", "").toIntOrNull() ?: return null) to (bonus.replace(",", "").toIntOrNull() ?: return null)
+            return (base.replace(",", "").toIntOrNull() ?: return null) to
+                (bonus.replace(",", "").toIntOrNull() ?: return null)
         }
 
         const val TEXT_FLOOR = 0.9f
@@ -103,9 +114,20 @@ internal class FakeBondEngine(
                 text.isEmpty() -> 0.0f
                 else -> 0.95f
             },
-            digitConfidence: Float? = if (reason == EngineBondUnknownReason.LowConfidence && text.isNotEmpty()) 0.6f else null,
+            digitConfidence: Float? = if (reason == EngineBondUnknownReason.LowConfidence &&
+                text.isNotEmpty()
+            ) {
+                0.6f
+            } else {
+                null
+            },
         ) = EngineBond(
-            EngineBondField.Unknown(reason), text, confidence, digitConfidence, 900.microseconds, 800.microseconds,
+            EngineBondField.Unknown(reason),
+            text,
+            confidence,
+            digitConfidence,
+            900.microseconds,
+            800.microseconds,
         )
 
         fun engineError(detail: String) = EngineBond.unknown(EngineBondUnknownReason.EngineError, detail)
@@ -138,7 +160,14 @@ internal class BondReaderFixture(
     val gainText = (0..4).map { Region(100 + it * 450, 976, 430, 76) }
     val gain = (0..4).map { Region(100 + it * 450, 976, 430, 92) }
     val levelRegion = Region(2000, 700, 180, 110)
-    val crops = (0..4).map { mockk<Pattern>(relaxed = true).also { p -> every { p.width } returns 215; every { p.height } returns 38 } }
+    val crops = (0..4).map {
+        mockk<Pattern>(relaxed = true).also { p ->
+            every { p.width } returns 215
+            every {
+                p.height
+            } returns 38
+        }
+    }
     val levelCrop = mockk<Pattern>(relaxed = true).also {
         every { it.width } returns 90
         every { it.height } returns 55
@@ -149,7 +178,11 @@ internal class BondReaderFixture(
         val resultTitle = Region(1, 1, 1, 1)
         val popupArrow = Region(3, 3, 3, 3)
         val arrow = Region(1800, 724, 100, 60)
-        val template = mockk<Pattern>(relaxed = true).also { every { it.width } returns 40; every { it.height } returns 20 }
+        val template = mockk<Pattern>(relaxed = true).also {
+            every { it.width } returns 40
+            every { it.height } returns
+                20
+        }
         every { api.images[any(), any()] } returns template
         every { api.prefs.gameServer } returns GameServer.Kr
         every { api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }

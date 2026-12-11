@@ -12,38 +12,80 @@ import kotlin.time.Duration.Companion.milliseconds
 
 object EngineAnswers {
     fun ordinary(classScore: Int) = EngineScore(
-        EngineField.Value(classScore), EngineField.Unknown(EngineUnknownReason.NotShown), EngineDisplay.Ordinary,
-        "+$classScore", 0.99f, 0.97f, 31.milliseconds, 25_000.microseconds,
+        EngineField.Value(classScore),
+        EngineField.Unknown(EngineUnknownReason.NotShown),
+        EngineDisplay.Ordinary,
+        "+$classScore",
+        0.99f,
+        0.97f,
+        31.milliseconds,
+        25_000.microseconds,
     )
 
     fun compound(classScore: Int, grandScore: Int) = EngineScore(
-        EngineField.Value(classScore), EngineField.Value(grandScore), EngineDisplay.Compound,
-        "+$classScore/+$grandScore", 0.98f, 0.95f, 33.milliseconds, 27_000.microseconds,
+        EngineField.Value(classScore),
+        EngineField.Value(grandScore),
+        EngineDisplay.Compound,
+        "+$classScore/+$grandScore",
+        0.98f,
+        0.95f,
+        33.milliseconds,
+        27_000.microseconds,
     )
 
     fun refused(reason: EngineUnknownReason, text: String = "+6") = when (reason) {
         EngineUnknownReason.CropSize -> EngineScore(
-            EngineField.Unknown(reason), EngineField.Unknown(reason), EngineDisplay.Unknown,
-            "", null, null, 1.milliseconds, Duration.ZERO,
+            EngineField.Unknown(reason),
+            EngineField.Unknown(reason),
+            EngineDisplay.Unknown,
+            "",
+            null,
+            null,
+            1.milliseconds,
+            Duration.ZERO,
         )
+
         EngineUnknownReason.Blank -> EngineScore(
-            EngineField.Unknown(reason), EngineField.Unknown(reason), EngineDisplay.Unknown,
-            "", 0.0f, null, 30.milliseconds, 24_000.microseconds,
+            EngineField.Unknown(reason),
+            EngineField.Unknown(reason),
+            EngineDisplay.Unknown,
+            "",
+            0.0f,
+            null,
+            30.milliseconds,
+            24_000.microseconds,
         )
+
         else -> EngineScore(
-            EngineField.Unknown(reason), EngineField.Unknown(reason), EngineDisplay.Unknown,
-            text, 0.5f, 0.4f, 30.milliseconds, 24_000.microseconds,
+            EngineField.Unknown(reason),
+            EngineField.Unknown(reason),
+            EngineDisplay.Unknown,
+            text,
+            0.5f,
+            0.4f,
+            30.milliseconds,
+            24_000.microseconds,
         )
     }
 
     val REFUSALS = listOf(
-        EngineUnknownReason.Blank, EngineUnknownReason.LowConfidence, EngineUnknownReason.Format,
-        EngineUnknownReason.Range, EngineUnknownReason.Clipped, EngineUnknownReason.CropSize,
+        EngineUnknownReason.Blank,
+        EngineUnknownReason.LowConfidence,
+        EngineUnknownReason.Format,
+        EngineUnknownReason.Range,
+        EngineUnknownReason.Clipped,
+        EngineUnknownReason.CropSize,
     )
 
     fun ordinaryOutOfRange() = EngineScore(
-        EngineField.Unknown(EngineUnknownReason.Range), EngineField.Unknown(EngineUnknownReason.NotShown),
-        EngineDisplay.Unknown, "+63", 0.99f, 0.97f, 31.milliseconds, 25_000.microseconds,
+        EngineField.Unknown(EngineUnknownReason.Range),
+        EngineField.Unknown(EngineUnknownReason.NotShown),
+        EngineDisplay.Unknown,
+        "+63",
+        0.99f,
+        0.97f,
+        31.milliseconds,
+        25_000.microseconds,
     )
 
     fun engineError(detail: String = "malformed engine reply: magic 0") =
@@ -86,6 +128,8 @@ class FakeSupportScoreEngine(
 fun engineTimedOut(call: String) =
     "the engine did not answer $call within 10s and is not used again; FGA must be restarted before the engine can be used again"
 
-fun reasonAfterEngineError(detail: String?) =
-    if (detail != null && detail.startsWith("the engine did not answer ")) detail
-    else "the engine failed in a read and is not used again in this run: $detail"
+fun reasonAfterEngineError(detail: String?) = if (detail != null && detail.startsWith("the engine did not answer ")) {
+    detail
+} else {
+    "the engine failed in a read and is not used again in this run: $detail"
+}

@@ -1,7 +1,7 @@
 package io.github.fate_grand_automata.util.chaldea
 
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -14,7 +14,7 @@ import kotlin.coroutines.coroutineContext
 class AtlasChaldeaMetadata(
     private val cacheDir: File,
     private val downloadQuest: suspend (Int, Int) -> String = { id, phase -> downloadAtlas("quest/$id/$phase") },
-    private val download: suspend (String, Int) -> String = { kind, id -> downloadAtlas("$kind/$id") }
+    private val download: suspend (String, Int) -> String = { kind, id -> downloadAtlas("$kind/$id") },
 ) : ChaldeaMetadata {
     override suspend fun servant(id: Int) = load("svt", id, "skills") { download("svt", id) }
     override suspend fun mysticCode(id: Int) = load("MC", id, "skills") { download("MC", id) }
@@ -22,7 +22,11 @@ class AtlasChaldeaMetadata(
     override suspend fun quest(id: Int, phase: Int) = load("quest", id, "stages", phase) { downloadQuest(id, phase) }
 
     private suspend fun load(
-        kind: String, id: Int, required: String, phase: Int? = null, fetch: suspend () -> String
+        kind: String,
+        id: Int,
+        required: String,
+        phase: Int? = null,
+        fetch: suspend () -> String,
     ): JsonObject = withContext(Dispatchers.IO) {
         if (id <= 0 || (phase != null && phase <= 0)) fail(ChaldeaImportError.DATA)
         coroutineContext.ensureActive()
@@ -75,7 +79,9 @@ class AtlasChaldeaMetadata(
                 connection.setRequestProperty("Accept", "application/json")
                 connection.setRequestProperty("User-Agent", "FGA-mod-Chaldea-import")
                 if (connection.responseCode != HttpURLConnection.HTTP_OK) fail(ChaldeaImportError.NETWORK)
-                return connection.inputStream.use { it.readLimited(ChaldeaShare.MAX_JSON_BYTES) }.toString(Charsets.UTF_8)
+                return connection.inputStream.use {
+                    it.readLimited(ChaldeaShare.MAX_JSON_BYTES)
+                }.toString(Charsets.UTF_8)
             } finally {
                 connection.disconnect()
             }

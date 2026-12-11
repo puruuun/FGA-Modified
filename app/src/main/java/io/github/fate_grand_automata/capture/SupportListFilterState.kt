@@ -1,12 +1,12 @@
 package io.github.fate_grand_automata.capture
 
 import android.content.Context
+import androidx.core.content.edit
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.SupportFilterSource
 import io.github.fate_grand_automata.prefs.core.SupportPrefsCore
 import io.github.fate_grand_automata.scripts.capture.SupportListCriteria
-import androidx.core.content.edit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -111,7 +111,9 @@ object SupportListFilterController {
         watcher = scope.launch {
             runCatching { SupportFilterMigration.run(prefs, SupportIdLookup.load(app)) }
                 .onFailure { Timber.w(it, "Support list filter: migration failed") }
-            runCatching { SupportFilterToggleMigration.run(prefs, app.getString(R.string.support_filter_profile_migrated)) }
+            runCatching {
+                SupportFilterToggleMigration.run(prefs, app.getString(R.string.support_filter_profile_migrated))
+            }
                 .onFailure { Timber.w(it, "Support list filter: toggle migration failed") }
             val active = prefs.activeSupportFilter
             val switchesOn = { prefs.supportFilterOn.get() }
@@ -137,7 +139,8 @@ object SupportListFilterController {
     }
 
     private fun build(context: Context, config: SupportPrefsCore): SupportFilterBuild = try {
-        buildForTesting?.invoke(config) ?: buildSupportFilter(SupportFilterSettings.of(config), SupportIdLookup.load(context))
+        buildForTesting?.invoke(config)
+            ?: buildSupportFilter(SupportFilterSettings.of(config), SupportIdLookup.load(context))
     } catch (e: Exception) {
         Timber.w(e, "Support list filter: criteria not built")
         SupportFilterBuild.Off
@@ -163,7 +166,9 @@ object SupportFilterMigration {
         val servants = prefs.legacySupportFilterServants.get().mapNotNull { it.toLongOrNull() }.filter { it > 0 }
         val ces = prefs.legacySupportFilterCes.get().mapNotNull { it.toLongOrNull() }.filter { it > 0 }
         val manual = prefs.activeSupportFilter
-        if (servants.isNotEmpty()) manual.preferredServants.set(manual.preferredServants.get() + servants.map(lookup::servantEntry))
+        if (servants.isNotEmpty()) {
+            manual.preferredServants.set(manual.preferredServants.get() + servants.map(lookup::servantEntry))
+        }
         if (ces.isNotEmpty()) manual.preferredCEs.set(manual.preferredCEs.get() + ces.map(lookup::ceEntry))
         prefs.legacySupportFilterEnabled.resetToDefault()
         prefs.legacySupportFilterServants.resetToDefault()
@@ -204,7 +209,9 @@ object SupportFilterToggleMigration {
         val hasConditions = activeFile.all.keys.any { it != key }
         val configs = prefs.battleConfigList.get().map { prefs.forBattleConfig(it).sharedPrefs }
         val anyConfigOn = configs.any { it.getBoolean(key, false) }
-        fun step(n: Int) { if (n >= stopAfterStepForTesting) throw Stopped() }
+        fun step(n: Int) {
+            if (n >= stopAfterStepForTesting) throw Stopped()
+        }
 
         if (hasConditions) {
             // A fixed id, so a run that runs again replaces this profile instead of adding one.

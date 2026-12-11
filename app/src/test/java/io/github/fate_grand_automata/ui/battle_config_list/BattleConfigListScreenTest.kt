@@ -51,6 +51,7 @@ import kotlin.math.abs
 @Config(application = Application::class, sdk = [32], qualifiers = "w900dp-h600dp")
 class BattleConfigListScreenTest {
     private val composeRule = createComposeRule()
+
     @get:Rule
     val rules = screenshotRules(composeRule)
 
@@ -58,7 +59,7 @@ class BattleConfigListScreenTest {
         id: String,
         name: String,
         folder: String = "",
-        server: GameServer? = null
+        server: GameServer? = null,
     ): BattleConfigCore {
         val context = ApplicationProvider.getApplicationContext<Context>()
         return BattleConfigCore(id, context).apply {
@@ -77,7 +78,7 @@ class BattleConfigListScreenTest {
         val configs = listOf(
             makeConfig("c1", "Alpha"),
             makeConfig("c2", "Beta"),
-            makeConfig("c3", "Gamma")
+            makeConfig("c3", "Gamma"),
         )
 
         composeRule.setContent {
@@ -88,7 +89,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
@@ -110,7 +111,7 @@ class BattleConfigListScreenTest {
         val configs = listOf(
             makeConfig("c1", "Alpha"),
             makeConfig("c2", "Beta"),
-            makeConfig("c3", "Gamma")
+            makeConfig("c3", "Gamma"),
         )
 
         composeRule.setContent {
@@ -121,7 +122,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
@@ -143,7 +144,7 @@ class BattleConfigListScreenTest {
     fun `side padding is 16dp and column gap is 12dp at 900dp`() {
         val configs = listOf(
             makeConfig("c1", "Alpha"),
-            makeConfig("c2", "Beta")
+            makeConfig("c2", "Beta"),
         )
 
         composeRule.setContent {
@@ -154,7 +155,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
@@ -174,7 +175,7 @@ class BattleConfigListScreenTest {
         val configs = listOf(
             makeConfig("j1", "JpFolderItem", folder = "F1", server = GameServer.Jp.Original),
             makeConfig("j2", "JpUnfiled", server = GameServer.Jp.Original),
-            makeConfig("k1", "KrUnfiled", server = GameServer.Kr)
+            makeConfig("k1", "KrUnfiled", server = GameServer.Kr),
         )
 
         composeRule.setContent {
@@ -185,7 +186,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
@@ -224,7 +225,7 @@ class BattleConfigListScreenTest {
         val configs = listOf(
             makeConfig("j1", "JpFolderItem", folder = "F1", server = GameServer.Jp.Original),
             makeConfig("j2", "JpUnfiled", server = GameServer.Jp.Original),
-            makeConfig("k1", "KrUnfiled", server = GameServer.Kr)
+            makeConfig("k1", "KrUnfiled", server = GameServer.Kr),
         )
 
         composeRule.setContent {
@@ -235,7 +236,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
@@ -261,7 +262,7 @@ class BattleConfigListScreenTest {
             makeConfig("f1", "FirstInFolder", folder = "Lancer"),
             makeConfig("f2", "SecondInFolder", folder = "Lancer"),
             makeConfig("f3", "ThirdInFolder", folder = "Lancer"),
-            makeConfig("u1", "UnfiledItem")
+            makeConfig("u1", "UnfiledItem"),
         )
 
         composeRule.setContent {
@@ -272,7 +273,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = setOf("lancer"),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
@@ -300,7 +301,7 @@ class BattleConfigListScreenTest {
     fun `expanded folder items sit inside 8dp box padding without extra indent in one-column mode`() {
         val configs = listOf(
             makeConfig("f1", "FirstInFolder", folder = "Lancer"),
-            makeConfig("u1", "UnfiledItem")
+            makeConfig("u1", "UnfiledItem"),
         )
 
         composeRule.setContent {
@@ -311,7 +312,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = setOf("lancer"),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
@@ -331,7 +332,7 @@ class BattleConfigListScreenTest {
     fun `tap opens edit, long-press starts selection mode, and toggling folder works at 900dp`() {
         val configs = listOf(
             makeConfig("f1", "FolderConfig", folder = "Farm"),
-            makeConfig("u1", "SoloConfig")
+            makeConfig("u1", "SoloConfig"),
         )
         val edited = mutableListOf<String>()
 
@@ -350,20 +351,24 @@ class BattleConfigListScreenTest {
                     action = { action ->
                         when (action) {
                             is BattleConfigListAction.Edit -> edited += action.id
+
                             is BattleConfigListAction.StartSelection -> {
                                 selectionMode = true
                                 selected = setOf(action.id)
                             }
+
                             is BattleConfigListAction.ToggleSelected -> {
                                 selected = if (action.id in selected) selected - action.id else selected + action.id
                                 if (selected.isEmpty()) selectionMode = false
                             }
+
                             is BattleConfigListAction.ToggleFolder -> {
                                 expanded = if (action.key in expanded) expanded - action.key else expanded + action.key
                             }
+
                             else -> {}
                         }
-                    }
+                    },
                 )
             }
         }
@@ -386,7 +391,7 @@ class BattleConfigListScreenTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         composeRule.onNodeWithText(
             context.getString(R.string.battle_config_folder_move),
-            ignoreCase = true
+            ignoreCase = true,
         ).assertIsDisplayed()
     }
 
@@ -407,7 +412,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
@@ -432,7 +437,7 @@ class BattleConfigListScreenTest {
             makeConfig("f2", "Beta", folder = "Lancer"),
             makeConfig("f3", "Gamma", folder = "Lancer"),
             makeConfig("u1", "SoloOne"),
-            makeConfig("u2", "SoloTwo")
+            makeConfig("u2", "SoloTwo"),
         )
 
         composeRule.setContent {
@@ -443,7 +448,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = setOf("lancer"),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
@@ -455,14 +460,14 @@ class BattleConfigListScreenTest {
         listOf("Alpha", "Beta", "Gamma").forEach { name ->
             boxNode.onChildren().filterToOne(hasAnyDescendant(hasText(name))).assertIsDisplayed()
             composeRule.onNode(
-                hasText(name) and hasAnyAncestor(hasTestTag("${FolderBoxTagPrefix}lancer"))
+                hasText(name) and hasAnyAncestor(hasTestTag("${FolderBoxTagPrefix}lancer")),
             ).assertIsDisplayed()
         }
 
         val boxBounds = boxNode.getBoundsInRoot()
         listOf("SoloOne", "SoloTwo").forEach { name ->
             composeRule.onNode(
-                hasText(name) and hasAnyAncestor(hasTestTag("${FolderBoxTagPrefix}lancer"))
+                hasText(name) and hasAnyAncestor(hasTestTag("${FolderBoxTagPrefix}lancer")),
             ).assertDoesNotExist()
             val unfiledBounds = composeRule.onNodeWithText(name).onParent().getBoundsInRoot()
             assertThat(unfiledBounds.top).isGreaterThan(boxBounds.bottom)
@@ -473,7 +478,7 @@ class BattleConfigListScreenTest {
     fun `collapsed folder box exists and contains no config`() {
         val configs = listOf(
             makeConfig("f1", "Alpha", folder = "Lancer"),
-            makeConfig("f2", "Beta", folder = "Lancer")
+            makeConfig("f2", "Beta", folder = "Lancer"),
         )
 
         composeRule.setContent {
@@ -484,7 +489,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
@@ -502,7 +507,7 @@ class BattleConfigListScreenTest {
     fun `selection mode works for configs inside a folder box`() {
         val configs = listOf(
             makeConfig("f1", "FolderOne", folder = "Farm"),
-            makeConfig("f2", "FolderTwo", folder = "Farm")
+            makeConfig("f2", "FolderTwo", folder = "Farm"),
         )
         var lastSelected: Set<String> = emptySet()
 
@@ -524,14 +529,16 @@ class BattleConfigListScreenTest {
                                 selected = setOf(action.id)
                                 lastSelected = selected
                             }
+
                             is BattleConfigListAction.ToggleSelected -> {
                                 selected = if (action.id in selected) selected - action.id else selected + action.id
                                 if (selected.isEmpty()) selectionMode = false
                                 lastSelected = selected
                             }
+
                             else -> {}
                         }
-                    }
+                    },
                 )
             }
         }
@@ -542,7 +549,7 @@ class BattleConfigListScreenTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         composeRule.onNodeWithText(
             context.getString(R.string.battle_config_folder_move),
-            ignoreCase = true
+            ignoreCase = true,
         ).assertIsDisplayed()
         assertThat(lastSelected).isEqualTo(setOf("f1"))
 
@@ -561,7 +568,7 @@ class BattleConfigListScreenTest {
             makeConfig("f1", "Alpha", folder = "Lancer"),
             makeConfig("f2", "Beta", folder = "Lancer"),
             makeConfig("f3", "Gamma", folder = "Lancer"),
-            makeConfig("u1", "Solo")
+            makeConfig("u1", "Solo"),
         )
 
         composeRule.setContent {
@@ -572,7 +579,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = setOf("lancer"),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
@@ -599,7 +606,7 @@ class BattleConfigListScreenTest {
             makeConfig("f1", "Alpha", folder = "Lancer"),
             makeConfig("f2", "Beta", folder = "Lancer"),
             makeConfig("f3", "Gamma", folder = "Lancer"),
-            makeConfig("u1", "Solo")
+            makeConfig("u1", "Solo"),
         )
 
         composeRule.setContent {
@@ -610,7 +617,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = setOf("lancer"),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }

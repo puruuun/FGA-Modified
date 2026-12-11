@@ -44,7 +44,7 @@ class LogEntryScreenshotTest(private val screen: CappedScreen, private val local
                 composeRule.waitForIdle()
                 composeRule.captureBitmap()
                 composeRule.waitForIdle()
-            }
+            },
         ) {
             CompositionLocalProvider(LocalNavigateBack provides if (screen == CappedScreen.Main) null else ({})) {
                 fixture.Render(screen)

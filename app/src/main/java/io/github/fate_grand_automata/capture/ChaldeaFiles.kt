@@ -24,8 +24,10 @@ object ChaldeaFiles {
     /** Keep the freshly written name, even if the device clock moved backwards. */
     fun toDelete(names: List<String>, newest: String? = null): List<String> {
         val keep = names.filter { accountId(it) != null }.groupBy { accountId(it) }
-            .mapValues { (id, files) -> newest?.takeIf { accountId(it) == id }
-                ?: files.maxByOrNull { stamp(it) } }
+            .mapValues { (id, files) ->
+                newest?.takeIf { accountId(it) == id }
+                    ?: files.maxByOrNull { stamp(it) }
+            }
         return names.filter { legacy.matches(it) || (accountId(it) != null && it != keep[accountId(it)]) }
     }
 }

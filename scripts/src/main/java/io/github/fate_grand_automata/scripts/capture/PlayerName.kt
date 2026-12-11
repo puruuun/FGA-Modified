@@ -17,8 +17,11 @@ object PlayerName {
             if (text.isNotEmpty()) {
                 val colour = stack.lastOrNull()
                 val last = out.lastOrNull()
-                if (last != null && last.argb == colour) out[out.lastIndex] = NameSegment(last.text + text, colour)
-                else out += NameSegment(text.toString(), colour)
+                if (last != null && last.argb == colour) {
+                    out[out.lastIndex] = NameSegment(last.text + text, colour)
+                } else {
+                    out += NameSegment(text.toString(), colour)
+                }
                 text.clear()
             }
         }

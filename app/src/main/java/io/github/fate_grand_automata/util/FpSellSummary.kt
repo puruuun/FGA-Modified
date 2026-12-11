@@ -4,5 +4,5 @@ import android.content.Context
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.scripts.modules.FpSellPolicy
 
-fun fpSellSummary(context: Context, summary: FpSellPolicy.Summary): String = context.getString(
-    R.string.fp_sell_summary, summary.total, summary.unknownLock)
+fun fpSellSummary(context: Context, summary: FpSellPolicy.Summary): String =
+    context.getString(R.string.fp_sell_summary, summary.total, summary.unknownLock)

@@ -26,13 +26,20 @@ class ScoreScanNativeChecksTest {
     fun `before the capture`() {
         assertThat(ScoreScanNativeChecks.before(true, state, geometry, crop)).isNull()
         assertThat(ScoreScanNativeChecks.before(false, null, geometry, crop)).isNull()
-        assertThat(ScoreScanNativeChecks.before(true, null, geometry, crop)).isEqualTo(failed(ScoreScanNative.CAPTURE_STOPPED))
+        assertThat(
+            ScoreScanNativeChecks.before(true, null, geometry, crop),
+        ).isEqualTo(failed(ScoreScanNative.CAPTURE_STOPPED))
         assertThat(ScoreScanNativeChecks.before(true, state, geometry, Region(1, 0, 1280, 720)))
-            .isEqualTo(failed(ScoreScanNative.GEOMETRY_MISMATCH, "capture ${crop}, script ${Region(1, 0, 1280, 720)}"))
+            .isEqualTo(failed(ScoreScanNative.GEOMETRY_MISMATCH, "capture $crop, script ${Region(1, 0, 1280, 720)}"))
         assertThat(ScoreScanNativeChecks.before(false, null, geometry, Region(1, 0, 1280, 720))?.reason)
             .isEqualTo(ScoreScanNative.GEOMETRY_MISMATCH)
         assertThat(ScoreScanNativeChecks.before(true, state.copy(size = Size(1600, 720)), geometry, crop))
-            .isEqualTo(failed(ScoreScanNative.GEOMETRY_MISMATCH, "capture size ${Size(1600, 720)}, geometry ${Size(1280, 720)}"))
+            .isEqualTo(
+                failed(
+                    ScoreScanNative.GEOMETRY_MISMATCH,
+                    "capture size ${Size(1600, 720)}, geometry ${Size(1280, 720)}",
+                ),
+            )
     }
 
     private fun after(
@@ -58,14 +65,16 @@ class ScoreScanNativeChecksTest {
     @Test
     fun `a changed capture state or a display that no longer renders into the reader ends the scan`() {
         assertThat(after(after = state.copy(size = display))).isEqualTo(
-            Verdict.Drop(ScoreScanNativeCapture.RestoreFailed("before $state, after ${state.copy(size = display)}"))
+            Verdict.Drop(ScoreScanNativeCapture.RestoreFailed("before $state, after ${state.copy(size = display)}")),
         )
         val detached = state.copy(rendersIntoReader = false)
         assertThat(after(after = detached, error = "boom", frame = null)).isEqualTo(
-            Verdict.Drop(ScoreScanNativeCapture.RestoreFailed("before $state, after $detached, boom"))
+            Verdict.Drop(ScoreScanNativeCapture.RestoreFailed("before $state, after $detached, boom")),
         )
         assertThat(after(after = state.copy(density = 480))).isInstanceOf(Verdict.Drop::class)
-        assertThat((after(after = state.copy(density = 480)) as Verdict.Drop).capture).isInstanceOf(ScoreScanNativeCapture.RestoreFailed::class)
+        assertThat(
+            (after(after = state.copy(density = 480)) as Verdict.Drop).capture,
+        ).isInstanceOf(ScoreScanNativeCapture.RestoreFailed::class)
     }
 
     @Test
@@ -76,7 +85,9 @@ class ScoreScanNativeChecksTest {
 
     @Test
     fun `an exception, a missing frame and a frame of another size are logged failures`() {
-        assertThat(after(error = "NoScreenshotReceived", frame = null)).isEqualTo(Verdict.Drop(failed(ScoreScanNative.ERROR, "NoScreenshotReceived")))
+        assertThat(
+            after(error = "NoScreenshotReceived", frame = null),
+        ).isEqualTo(Verdict.Drop(failed(ScoreScanNative.ERROR, "NoScreenshotReceived")))
         assertThat(after(frame = null)).isEqualTo(Verdict.Drop(failed(ScoreScanNative.NULL_FRAME)))
         assertThat(after(frame = Size(1440, 2560)))
             .isEqualTo(Verdict.Drop(failed(ScoreScanNative.FRAME_SIZE, "frame ${Size(1440, 2560)}, display $display")))

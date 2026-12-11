@@ -40,7 +40,9 @@ internal fun FixtureApi.verifyNoblePhantasm(): JSONObject {
                 selection.bestScore(listOf(name), band) to selection.check(listOf(name), bound)
             }
             check(pass == item.getBoolean("expected")) {
-                "NP \"$name\" on row ${bound.region.y / 2} (720p): matched=$pass, expected=${item.getBoolean("expected")}, bestScore=$score"
+                "NP \"$name\" on row ${bound.region.y / 2} (720p): matched=$pass, expected=${item.getBoolean(
+                    "expected",
+                )}, bestScore=$score"
             }
             matches.put(JSONObject().put("entry", name).put("bestScore", score ?: JSONObject.NULL).put("matched", pass))
         }

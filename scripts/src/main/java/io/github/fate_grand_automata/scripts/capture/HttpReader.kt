@@ -122,7 +122,9 @@ class HttpReader(
             } catch (_: OutOfMemoryError) {
                 null
             }
-        } else null
+        } else {
+            null
+        }
 
         var dropped: DropReason? = if (capturing && cap == null) DropReason.OutOfMemory else null
             private set
@@ -223,7 +225,17 @@ class HttpReader(
             raw += crlf.size
         }
         val result = sink.finish(raw, false)
-        return if (trailers) BodyResult(result.rawBytes, result.payload, result.untilClose, result.dropped, hadTrailers = true) else result
+        return if (trailers) {
+            BodyResult(
+                result.rawBytes,
+                result.payload,
+                result.untilClose,
+                result.dropped,
+                hadTrailers = true,
+            )
+        } else {
+            result
+        }
     }
 
     /** One line including its terminator. */
@@ -240,6 +252,5 @@ class HttpReader(
 
     companion object {
         const val MAX_HEAD = 64 * 1024
-
     }
 }

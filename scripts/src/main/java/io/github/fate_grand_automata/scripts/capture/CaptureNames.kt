@@ -18,8 +18,7 @@ object CaptureNames {
         URI(stripQuery(target)).path.orEmpty().trimStart('/')
     }.getOrDefault("")
 
-    fun isAccountPath(target: String): Boolean =
-        accountPrefixes.any { path(target).startsWith(it, ignoreCase = true) }
+    fun isAccountPath(target: String): Boolean = accountPrefixes.any { path(target).startsWith(it, ignoreCase = true) }
 
     fun classify(target: String): ApiPath = when {
         isAccountPath(target) -> ApiPath.Account

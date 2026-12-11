@@ -28,7 +28,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 
-internal class FakeGiftEngine(answers: List<EngineGiftCount> = emptyList(), private var why: String? = null) : GiftCountEngine {
+internal class FakeGiftEngine(answers: List<EngineGiftCount> = emptyList(), private var why: String? = null) :
+    GiftCountEngine {
     private val queue = ArrayDeque(answers)
     var reads = 0
 
@@ -53,17 +54,21 @@ internal class FakeGiftEngine(answers: List<EngineGiftCount> = emptyList(), priv
 
         fun refused(reason: EngineGiftUnknownReason, text: String): EngineGiftCount {
             val parsed = reason in listOf(
-                EngineGiftUnknownReason.LowConfidence, EngineGiftUnknownReason.Range, EngineGiftUnknownReason.Truncated,
+                EngineGiftUnknownReason.LowConfidence,
+                EngineGiftUnknownReason.Range,
+                EngineGiftUnknownReason.Truncated,
             )
             return EngineGiftCount(
-                EngineGiftField.Unknown(reason), text,
+                EngineGiftField.Unknown(reason),
+                text,
                 when {
                     reason == EngineGiftUnknownReason.CropSize -> null
                     text.isEmpty() -> 0.0f
                     else -> 0.7f
                 },
                 if (parsed) 0.7f else null,
-                900.microseconds, 800.microseconds,
+                900.microseconds,
+                800.microseconds,
                 digitConfidenceAmongDigits = if (parsed) 0.9f else null,
             )
         }
@@ -89,7 +94,6 @@ internal class FakeGiftEngine(answers: List<EngineGiftCount> = emptyList(), priv
     }
 }
 
-
 // #811
 class GiftCountEngineOnlyTest {
     private class Recorder : IReaderDiagnostics {
@@ -111,10 +115,8 @@ class GiftCountEngineOnlyTest {
             every { with(api) { region.getPattern(GiftCountReader.ENGINE_TAG) } } returns engineCrop
         }
 
-        fun reader(
-            engine: GiftCountEngine,
-            recorder: GiftCountEngineRecorder = GiftCountEngineRecorder.off(api),
-        ) = GiftCountReader(api, engine, recorder)
+        fun reader(engine: GiftCountEngine, recorder: GiftCountEngineRecorder = GiftCountEngineRecorder.off(api)) =
+            GiftCountReader(api, engine, recorder)
     }
 
     @Test fun `the engine's count is the answer`() {
@@ -130,7 +132,11 @@ class GiftCountEngineOnlyTest {
             val f = Fixture()
             val reason = (refusal.field as EngineGiftField.Unknown).reason.name +
                 if (refusal.text.isEmpty()) "" else " text='${refusal.text}'"
-            assertEquals(Reading(refusal.text, null, reason), f.reader(FakeGiftEngine(listOf(refusal))).read(f.region), "$refusal")
+            assertEquals(
+                Reading(refusal.text, null, reason),
+                f.reader(FakeGiftEngine(listOf(refusal))).read(f.region),
+                "$refusal",
+            )
         }
     }
 
@@ -148,7 +154,11 @@ class GiftCountEngineOnlyTest {
             val f = Fixture()
             every { f.api.prefs.gameServer } returns server
             val engine = FakeGiftEngine(listOf(FakeGiftEngine.count(16)))
-            assertEquals(Reading("", null, "Unavailable: ${GiftCountReader.NOT_MEASURED}"), f.reader(engine).read(f.region), "$server")
+            assertEquals(
+                Reading("", null, "Unavailable: ${GiftCountReader.NOT_MEASURED}"),
+                f.reader(engine).read(f.region),
+                "$server",
+            )
             assertEquals(0, engine.reads, "$server")
             verify(exactly = 0) { with(f.api) { any<Region>().getPattern(GiftCountReader.ENGINE_TAG) } }
         }
@@ -162,8 +172,11 @@ class GiftCountEngineOnlyTest {
         assertEquals(Reading("", null, "Unavailable: this run has no engine"), reading)
         assertEquals(0, engine.reads)
         val json = diagnostics.records.single().third
-        for (key in listOf("\"engineUnavailable\":\"this run has no engine\"", "\"answeredBy\":\"none\"",
-            "\"unknownReason\":\"Unavailable: this run has no engine\"")) {
+        for (key in listOf(
+            "\"engineUnavailable\":\"this run has no engine\"",
+            "\"answeredBy\":\"none\"",
+            "\"unknownReason\":\"Unavailable: this run has no engine\"",
+        )) {
             assertTrue(key in json, "$key in $json")
         }
         verify(exactly = 1) { f.engineCrop.close() }
@@ -172,12 +185,20 @@ class GiftCountEngineOnlyTest {
     @Test fun `the record of an engine answer names the engine and keeps the crop`() {
         val f = Fixture()
         val diagnostics = Recorder()
-        val reader = f.reader(FakeGiftEngine(listOf(FakeGiftEngine.count(28))), GiftCountEngineRecorder(f.api, diagnostics))
+        val reader = f.reader(
+            FakeGiftEngine(listOf(FakeGiftEngine.count(28))),
+            GiftCountEngineRecorder(f.api, diagnostics),
+        )
         reader.read(f.region)
         val (name, images, json) = diagnostics.records.single()
         assertEquals("${GiftCountEngineRecorder.DIAGNOSTIC_READER}/1-count", name)
         assertEquals(mapOf("" to f.engineCrop), images)
-        for (key in listOf("\"schema\":2", "\"reader\":\"giftCountEngine\"", "\"answeredBy\":\"engine\"", "\"value\":28")) {
+        for (key in listOf(
+            "\"schema\":2",
+            "\"reader\":\"giftCountEngine\"",
+            "\"answeredBy\":\"engine\"",
+            "\"value\":28",
+        )) {
             assertTrue(key in json, "$key in $json")
         }
         assertTrue("tesseract" !in json, json)
@@ -188,7 +209,14 @@ class GiftCountEngineOnlyTest {
         val diagnostics = Recorder()
         val n = GiftCountEngineRecorder.MAX_DIAGNOSTIC_CANDIDATES
         assertEquals(500, n)
-        val reader = f.reader(FakeGiftEngine(List(n + 3) { FakeGiftEngine.count(1) }), GiftCountEngineRecorder(f.api, diagnostics))
+        val reader = f.reader(
+            FakeGiftEngine(
+                List(n + 3) {
+                    FakeGiftEngine.count(1)
+                },
+            ),
+            GiftCountEngineRecorder(f.api, diagnostics),
+        )
         repeat(n + 3) { reader.read(f.region) }
         assertEquals(n, diagnostics.records.size)
     }
@@ -201,7 +229,10 @@ class GiftCountEngineOnlyTest {
             assertEquals(Reading("", null, "EngineError: ${error.detail}"), reader.read(f.region), "${error.detail}")
             val later = reader.read(f.region)
             assertNull(later.count)
-            assertTrue(later.unknownReason!!.startsWith("Unavailable: the engine failed in a read"), later.unknownReason)
+            assertTrue(
+                later.unknownReason!!.startsWith("Unavailable: the engine failed in a read"),
+                later.unknownReason,
+            )
             assertEquals(1, engine.reads, "${error.detail}")
         }
     }
@@ -251,7 +282,12 @@ class GiftCountEngineOnlyTest {
         }
 
         fun box() = AutoGiftBox(
-            mockk(relaxed = true), api, mockk(relaxed = true), mockk(relaxed = true), engine, GiftCountEngineRecorder.off(api),
+            mockk(relaxed = true),
+            api,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            engine,
+            GiftCountEngineRecorder.off(api),
         )
 
         fun clicks() = verify { with(api) { giftRegion.click(1) } }

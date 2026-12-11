@@ -11,10 +11,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class CutoutManager @Inject constructor(
-    private val display: DisplayHelper,
-    private val prefsCore: PrefsCore,
-) {
+class CutoutManager @Inject constructor(private val display: DisplayHelper, private val prefsCore: PrefsCore) {
     private data class Cutout(val L: Int = 0, val T: Int = 0, val R: Int = 0, val B: Int = 0) {
         companion object {
             val NoCutouts = Cutout()
@@ -45,7 +42,7 @@ class CutoutManager @Inject constructor(
             displayCutout.safeInsetLeft,
             displayCutout.safeInsetTop,
             displayCutout.safeInsetRight,
-            displayCutout.safeInsetBottom
+            displayCutout.safeInsetBottom,
         )
 
         // Check if there is a cutout
@@ -76,7 +73,8 @@ class CutoutManager @Inject constructor(
         val (w, h) = screenSize
 
         return prefsCore.gameArea.selectedOffsets()?.region(
-            Size(w, h), reverseLandscape = display.rotation == Surface.ROTATION_270
+            Size(w, h),
+            reverseLandscape = display.rotation == Surface.ROTATION_270,
         ) ?: Region(0, 0, w, h)
     }
 }

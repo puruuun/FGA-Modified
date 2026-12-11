@@ -34,7 +34,9 @@ class ChaldeaSyncServiceApi29Test {
         override fun waitFor(): Int = exitCode
         override fun waitFor(timeout: Long, unit: TimeUnit): Boolean = exited
         override fun exitValue(): Int = if (exited) exitCode else throw IllegalThreadStateException()
-        override fun destroy() { exited = true }
+        override fun destroy() {
+            exited = true
+        }
         override fun destroyForcibly(): Process {
             destroyedForcibly = true
             exited = true

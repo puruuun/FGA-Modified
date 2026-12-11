@@ -13,6 +13,10 @@ internal fun FixtureApi.verifyWeeklyRoute(): JSONObject {
     val free = useSameSnapIn { reader.isFree() }
     val actual = JSONObject().put("free", free).put("verdict", if (free) "Free" else "NotFree")
     val expected = case.getJSONObject("expected")
-    for (key in expected.keys()) check(actual.get(key).toString() == expected.get(key).toString()) { "weeklyRoute $key: $actual != $expected" }
+    for (key in expected.keys()) {
+        check(actual.get(key).toString() == expected.get(key).toString()) {
+            "weeklyRoute $key: $actual != $expected"
+        }
+    }
     return actual
 }

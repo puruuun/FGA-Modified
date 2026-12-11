@@ -34,8 +34,11 @@ object FpSellPolicy {
     fun options(prefs: IPreferences, hasLockTemplate: Boolean): Options {
         val realAllowed = realSellAllowed(prefs.gameServer, hasLockTemplate)
         // Stable ignores the stored switch and cannot fall back to dry run (D-47).
-        return if (prefs.fpSellStableBuild) Options(dryRun = false, allowed = realAllowed)
-            else Options(prefs.fpSellDryRun || !realAllowed)
+        return if (prefs.fpSellStableBuild) {
+            Options(dryRun = false, allowed = realAllowed)
+        } else {
+            Options(prefs.fpSellDryRun || !realAllowed)
+        }
     }
 
     /** Distinct fully visible grid rows, tolerating the few pixels of label antialiasing within one row (1440p). */

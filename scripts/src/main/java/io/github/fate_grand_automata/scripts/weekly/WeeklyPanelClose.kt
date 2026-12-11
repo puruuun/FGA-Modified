@@ -9,7 +9,9 @@ enum class Retap {
     Tap,
 
     /** Neither: the first tap may have shown a stuck screen. No tap, and the map reference is not replaced by that screen. */
-    GiveUp;
+    GiveUp,
+
+    ;
 
     companion object {
         fun decide(screen: RouteScreen, onMap: Boolean): Retap = when {

@@ -16,6 +16,7 @@ import timber.log.Timber
 
 /** AP includes the info area, navigation, symmetric insets and both 40 dp tiles. */
 const val AP_LOG_TILE_MIN_WIDTH_DP = 250
+
 /** Two compact launcher cells. One-cell layouts keep their original single tile. */
 const val SERVICE_LOG_TILE_MIN_WIDTH_DP = 120
 
@@ -30,11 +31,12 @@ fun widgetLogButtonAvailable(context: Context, settings: WidgetSettings): Boolea
 
 enum class WidgetCaptureAction { Stop, Start, OpenApp }
 
-fun widgetCaptureAction(running: Boolean, consent: Boolean, ready: Boolean, vpnGranted: Boolean): WidgetCaptureAction = when {
-    running -> WidgetCaptureAction.Stop
-    consent && ready && vpnGranted -> WidgetCaptureAction.Start
-    else -> WidgetCaptureAction.OpenApp
-}
+fun widgetCaptureAction(running: Boolean, consent: Boolean, ready: Boolean, vpnGranted: Boolean): WidgetCaptureAction =
+    when {
+        running -> WidgetCaptureAction.Stop
+        consent && ready && vpnGranted -> WidgetCaptureAction.Start
+        else -> WidgetCaptureAction.OpenApp
+    }
 
 internal interface WidgetCaptureControl {
     fun running(): Boolean
@@ -48,7 +50,11 @@ private object AndroidWidgetCaptureControl : WidgetCaptureControl {
     override fun running() = CaptureTracker.running.value
 
     override fun canStart(context: Context): Boolean {
-        val prefs = PrefsCore(PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)), context)
+        val prefs =
+            PrefsCore(
+                PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)),
+                context,
+            )
         return CaptureController.isSupported && prefs.captureTrackerEnabled.get() &&
             widgetCaptureAction(
                 running = false,
@@ -80,8 +86,9 @@ class ToggleCaptureReceiver internal constructor(private val control: WidgetCapt
             return
         }
         val started = runCatching {
-            if (!control.canStart(context)) false
-            else {
+            if (!control.canStart(context)) {
+                false
+            } else {
                 control.start(context)
                 true
             }
@@ -91,6 +98,8 @@ class ToggleCaptureReceiver internal constructor(private val control: WidgetCapt
 }
 
 internal fun capturePendingIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
-    context, 0, Intent(context, ToggleCaptureReceiver::class.java).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+    context,
+    0,
+    Intent(context, ToggleCaptureReceiver::class.java).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
 )

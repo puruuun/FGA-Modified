@@ -62,8 +62,7 @@ object LoginGrant {
     }
 
     // Only plain integers: "5" or 5.5 would be a different, unknown server shape.
-    private fun plain(element: JsonElement?): Long? =
-        (element as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull
+    private fun plain(element: JsonElement?): Long? = (element as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull
 
     private fun amount(element: JsonElement?) = plain(element)?.coerceAtLeast(0) ?: 0
 

@@ -27,6 +27,6 @@ class AddedFeatureTuningPrefsCore(maker: PrefMaker) {
         weekly = weekly.snapshot(), fp = fp.snapshot(), skill = skill.snapshot(),
         ce = ce.snapshot(), quest = quest.snapshot(), bond = bond.snapshot(), support = support.snapshot(),
         questTapSettle = questTapSettle.get().coerceIn(50, 1000).milliseconds,
-        questPollInterval = questPollInterval.get().coerceIn(100, 2000).milliseconds
+        questPollInterval = questPollInterval.get().coerceIn(100, 2000).milliseconds,
     )
 }

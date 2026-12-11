@@ -22,7 +22,7 @@ class AutoBattleFriendRequestTest {
         mode: SupportSelectionModeEnum = SupportSelectionModeEnum.Preferred,
         friendsOnly: Boolean = false,
         screenRemains: Boolean = false,
-        iterations: Int = 1
+        iterations: Int = 1,
     ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val trace = mutableListOf<String>()
@@ -50,7 +50,9 @@ class AutoBattleFriendRequestTest {
                 if (secondArg<Pattern>() == patterns[Images.SupportExtra]) {
                     trace += "detect:$snapshotVisible"
                     snapshotVisible
-                } else false
+                } else {
+                    false
+                }
             }
             every { with(api) { any<Region>().exists(any<Pattern>(), any(), any()) } } returns false
             every { with(api) { any<Region>().find(any<Pattern>(), any()) } } returns null
@@ -74,7 +76,7 @@ class AutoBattleFriendRequestTest {
                 mockk(relaxed = true), api, BattleState(), mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-                mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)
+                mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
             )
         }
 

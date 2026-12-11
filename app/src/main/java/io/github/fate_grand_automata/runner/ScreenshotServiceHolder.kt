@@ -15,21 +15,21 @@ import io.github.fate_grand_automata.root.SuperUser
 import io.github.fate_grand_automata.scripts.FgoCaptureGeometry
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.scripts.prefs.wantsMediaProjectionToken
-import io.github.fate_grand_automata.util.DisplayHelper
 import io.github.fate_grand_automata.util.CutoutManager
+import io.github.fate_grand_automata.util.DisplayHelper
 import io.github.fate_grand_automata.util.StorageProvider
 import io.github.lib_automata.ColorManager
+import io.github.lib_automata.Pattern
 import io.github.lib_automata.PlatformImpl
 import io.github.lib_automata.ResizedScreenshotProvider
 import io.github.lib_automata.ScreenshotService
 import io.github.lib_automata.Size
-import timber.log.Timber
-import javax.inject.Inject
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import io.github.lib_automata.Pattern
+import timber.log.Timber
+import javax.inject.Inject
+import kotlin.math.roundToInt
 
 @ServiceScoped
 class ScreenshotServiceHolder @Inject constructor(
@@ -40,7 +40,7 @@ class ScreenshotServiceHolder @Inject constructor(
     private val colorManager: ColorManager,
     private val mediaProjectionManager: MediaProjectionManager,
     private val platformImpl: PlatformImpl,
-    private val cutoutManager: CutoutManager
+    private val cutoutManager: CutoutManager,
 ) : AutoCloseable {
     var screenshotService: ScreenshotService? = null
         private set
@@ -48,7 +48,9 @@ class ScreenshotServiceHolder @Inject constructor(
     fun prepareScreenshotService() {
         val metrics = display.metrics
         val geometry = FgoCaptureGeometry.forLandscape(
-            Size(metrics.widthPixels, metrics.heightPixels), cutoutManager::getCutoutAppliedRegion)
+            Size(metrics.widthPixels, metrics.heightPixels),
+            cutoutManager::getCutoutAppliedRegion,
+        )
         val scale = geometry.scale
 
         screenshotService = try {
@@ -79,13 +81,13 @@ class ScreenshotServiceHolder @Inject constructor(
                         scaledSize,
                         scaledDensity,
                         storageProvider,
-                        colorManager
+                        colorManager,
                     )
                 }
             } else {
                 val rootSS = RootScreenshotService(
                     SuperUser(),
-                    colorManager
+                    colorManager,
                 )
 
                 ResizedScreenshotProvider(rootSS, scale, platformImpl)
@@ -100,9 +102,8 @@ class ScreenshotServiceHolder @Inject constructor(
      * Returns true in MediaProjection mode when there is no live capture session (either none was
      * prepared yet or its projection stopped). Root mode never needs screen capture consent.
      */
-    fun needsNewConsent(): Boolean =
-        prefs.wantsMediaProjectionToken &&
-            (screenshotService == null || (screenshotService as? StoppableScreenshotService)?.isStopped == true)
+    fun needsNewConsent(): Boolean = prefs.wantsMediaProjectionToken &&
+        (screenshotService == null || (screenshotService as? StoppableScreenshotService)?.isStopped == true)
 
     @VisibleForTesting
     internal fun setScreenshotServiceForTest(service: ScreenshotService?) {
@@ -142,7 +143,11 @@ class ScreenshotServiceHolder @Inject constructor(
         return withContext(NonCancellable + Dispatchers.Default) {
             when (service) {
                 is MediaProjectionScreenshotService -> service.withFullDisplayFrames(size, density, block)
-                is ResizedScreenshotProvider -> block(service.takeFullDisplayScreenshot()) { service.takeFullDisplayScreenshot() }
+
+                is ResizedScreenshotProvider -> block(service.takeFullDisplayScreenshot()) {
+                    service.takeFullDisplayScreenshot()
+                }
+
                 else -> null
             }
         }
@@ -152,10 +157,15 @@ class ScreenshotServiceHolder @Inject constructor(
         val service = screenshotService ?: return
         val metrics = display.metrics
         val geometry = FgoCaptureGeometry.forLandscape(
-            Size(metrics.widthPixels, metrics.heightPixels), cutoutManager::getCutoutAppliedRegion)
+            Size(metrics.widthPixels, metrics.heightPixels),
+            cutoutManager::getCutoutAppliedRegion,
+        )
         when (service) {
             is MediaProjectionScreenshotService -> service.resize(
-                geometry.captureSize, (metrics.densityDpi / geometry.scale).roundToInt())
+                geometry.captureSize,
+                (metrics.densityDpi / geometry.scale).roundToInt(),
+            )
+
             is ResizedScreenshotProvider -> service.resize(geometry.scale)
         }
     }

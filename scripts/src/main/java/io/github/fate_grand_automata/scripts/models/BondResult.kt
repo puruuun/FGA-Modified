@@ -10,10 +10,19 @@ sealed interface BondValue {
 
 sealed interface BondFrame {
     data class Normal(val values: List<BondValue>) : BondFrame
-    data class LevelUp(val reachedLevel: Int?, val resultIndex: Int?,
-        val atLeastTen: Boolean? = reachedLevel?.let { it >= 10 }) : BondFrame
+    data class LevelUp(
+        val reachedLevel: Int?,
+        val resultIndex: Int?,
+        val atLeastTen: Boolean? = reachedLevel?.let { it >= 10 },
+    ) : BondFrame
     data object Other : BondFrame
 }
 
-data class BondSlotSummary(val position: Int, val total: Long, val readRuns: Int, val missedRuns: Int, val maxObserved: Boolean)
+data class BondSlotSummary(
+    val position: Int,
+    val total: Long,
+    val readRuns: Int,
+    val missedRuns: Int,
+    val maxObserved: Boolean,
+)
 data class BondSummary(val slots: List<BondSlotSummary>, val unmappedLevelUpRuns: Int, val levelUpMissedRuns: Int = 0)

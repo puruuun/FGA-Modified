@@ -74,8 +74,14 @@ class WidgetStyleTest {
             }
             error("no gradient")
         }
-        for (theme in WidgetTheme.entries) for (percent in listOf(0, 50, 100)) {
-            assertEquals(cardAlpha(percent), startAlpha(widgetCardRes(WidgetSettings(theme, percent))), "$theme $percent")
+        for (theme in WidgetTheme.entries) {
+            for (percent in listOf(0, 50, 100)) {
+                assertEquals(
+                    cardAlpha(percent),
+                    startAlpha(widgetCardRes(WidgetSettings(theme, percent))),
+                    "$theme $percent",
+                )
+            }
         }
     }
 

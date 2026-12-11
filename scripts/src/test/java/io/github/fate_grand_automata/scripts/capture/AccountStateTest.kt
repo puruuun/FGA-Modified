@@ -19,8 +19,7 @@ class AccountStateTest {
     private val tables = """{"userGame":[{"userId":"7","name":"M","lv":10}],
         "userItem":[{"userId":"7","itemId":100,"num":3},{"userId":"7","itemId":16,"num":5}]}"""
 
-    private fun start(now: Long = 50) =
-        assertNotNull(AccountState.reduce(null, "/login/top?x=1", login(tables), now))
+    private fun start(now: Long = 50) = assertNotNull(AccountState.reduce(null, "/login/top?x=1", login(tables), now))
 
     private fun items(s: AccountState) = s.tables.getValue("userItem").associate {
         it.jsonObject["itemId"]!!.jsonPrimitive.content to it.jsonObject["num"]!!.jsonPrimitive.content
@@ -50,15 +49,24 @@ class AccountStateTest {
     @Test fun upsertReplaceAndDelete() {
         var s = start()
         s = AccountState.reduce(
-            s, "/x",
-            obj("""{"cache":{"updated":{"userItem":[{"userId":"7","itemId":100,"num":9},{"userId":"7","itemId":200,"num":1}]},"serverTime":2000}}"""),
+            s,
+            "/x",
+            obj(
+                """{"cache":{"updated":{"userItem":[{"userId":"7","itemId":100,"num":9},{"userId":"7","itemId":200,"num":1}]},"serverTime":2000}}""",
+            ),
             60,
         )!!
         assertEquals(mapOf("100" to "9", "16" to "5", "200" to "1"), items(s))
         assertEquals(60, s.lastUpdateTime)
         assertEquals(50, s.snapshotTime)
         assertEquals("2000", s.serverTime.toString())
-        s = AccountState.reduce(s, "/x", obj("""{"cache":{"deleted":{"userItem":[{"userId":"7","itemId":16}]}}}"""), 61)!!
+        s =
+            AccountState.reduce(
+                s,
+                "/x",
+                obj("""{"cache":{"deleted":{"userItem":[{"userId":"7","itemId":16}]}}}"""),
+                61,
+            )!!
         assertEquals(mapOf("100" to "9", "200" to "1"), items(s))
         s = AccountState.reduce(s, "/x", obj("""{"cache":{"replaced":{"userItem":[{"itemId":5,"num":1}]}}}"""), 62)!!
         assertEquals(mapOf("5" to "1"), items(s))
@@ -79,7 +87,12 @@ class AccountStateTest {
 
     @Test fun newLoginResetsTables() {
         val s = start()
-        val r = AccountState.reduce(s, "/login/top", login("""{"userGame":[{"userId":"7"}],"userItem":[{"itemId":1,"num":1}]}"""), 200)!!
+        val r = AccountState.reduce(
+            s,
+            "/login/top",
+            login("""{"userGame":[{"userId":"7"}],"userItem":[{"itemId":1,"num":1}]}"""),
+            200,
+        )!!
         assertEquals(mapOf("1" to "1"), items(r))
         assertEquals(200, r.snapshotTime)
         assertNotNull(r.tables["userGame"])
@@ -96,8 +109,9 @@ class AccountStateTest {
         assertEquals(listOf("userId" to "1"), k("userGame", """{"userId":1}"""))
         assertEquals(listOf("userId" to "1"), k("tblUserGame", """{"userId":1}"""))
         assertEquals(listOf("itemId" to "2"), k("userItem", """{"userId":1,"itemId":2}"""))
-        for (t in listOf("userSvtCollection", "userSvtCoin", "userSvtVoicePlayed"))
+        for (t in listOf("userSvtCollection", "userSvtCoin", "userSvtVoicePlayed")) {
             assertEquals(listOf("svtId" to "3"), k(t, """{"userId":1,"svtId":3,"id":9}"""))
+        }
         assertEquals(listOf("userSvtId" to "4"), k("userSvtAppendPassiveSkillLv", """{"userSvtId":4,"id":9}"""))
         assertEquals(listOf("questId" to "5"), k("userQuest", """{"questId":5,"id":1}"""))
         assertEquals(listOf("questId" to "5"), k("userQuestInfo", """{"questId":5}"""))
@@ -121,7 +135,12 @@ class AccountStateTest {
     @Test fun otherPlayersTablesAreNeverKept() {
         val s = start()
         val rows = others.joinToString(",") { """"$it":[{"userId":"99","id":1}]""" }
-        val replaced = AccountState.reduce(s, "friend/top", obj("""{"cache":{"replaced":{$rows,"userItem":[{"userId":"7","itemId":100,"num":9}]}}}"""), 60)!!
+        val replaced = AccountState.reduce(
+            s,
+            "friend/top",
+            obj("""{"cache":{"replaced":{$rows,"userItem":[{"userId":"7","itemId":100,"num":9}]}}}"""),
+            60,
+        )!!
         val updated = AccountState.reduce(replaced, "follower/list", obj("""{"cache":{"updated":{$rows}}}"""), 70)
         val loginWith = AccountState.reduce(null, "/login/top", login(tables.dropLast(1) + ",$rows}"), 5)!!
         for (state in listOfNotNull(replaced, updated, loginWith)) assertTrue(others.none { it in state.tables.keys })
@@ -132,7 +151,10 @@ class AccountStateTest {
 
     @Test fun savedStatesLoseOtherPlayersTablesOnLoad() {
         val s = start()
-        val old = s.copy(tables = s.tables + others.associateWith { kotlinx.serialization.json.JsonArray(listOf(obj("""{"id":1}"""))) })
+        val old = s.copy(
+            tables =
+            s.tables + others.associateWith { kotlinx.serialization.json.JsonArray(listOf(obj("""{"id":1}"""))) },
+        )
         val back = AccountState.fromJson(old.toJson())
         assertEquals(s.tables, back.tables)
         assertEquals(s.loginResponse, back.loginResponse)
@@ -144,7 +166,8 @@ class AccountStateTest {
             "updated":{"userLogin":[{"userId":"7","seqLoginCount":3,"totalLoginCount":120,"lastLoginAt":1700000000}]},
             "serverTime":1000}}"""
         val fromReduce = assertNotNull(AccountState.reduce(null, "/login/top", obj(loginBodyText), 50))
-        val fromStream = assertNotNull(AccountState.readLogin(loginBodyText.byteInputStream(), "/login/top").reducer(null, 50))
+        val fromStream =
+            assertNotNull(AccountState.readLogin(loginBodyText.byteInputStream(), "/login/top").reducer(null, 50))
         assertEquals(fromReduce, fromStream)
         val loginRows = fromReduce.tables.getValue("userLogin")
         assertEquals(1, loginRows.size)
@@ -157,7 +180,8 @@ class AccountStateTest {
             "cache":{"updated":{"userLogin":[{"userId":"7","seqLoginCount":4,"totalLoginCount":121,"lastLoginAt":1700086400}]},
             "serverTime":2000}}"""
         val updatedReduce = assertNotNull(AccountState.reduce(fromReduce, "/home/top", obj(updateBodyText), 60))
-        val updatedStream = assertNotNull(AccountState.readLogin(updateBodyText.byteInputStream(), "/home/top").reducer(fromStream, 60))
+        val updatedStream =
+            assertNotNull(AccountState.readLogin(updateBodyText.byteInputStream(), "/home/top").reducer(fromStream, 60))
         assertEquals(updatedReduce, updatedStream)
         val updatedRows = updatedReduce.tables.getValue("userLogin")
         assertEquals(1, updatedRows.size)
@@ -184,7 +208,9 @@ class AccountStateTest {
             AccountState.reduce(
                 withReplaced,
                 "/home/top",
-                obj("""{"cache":{"updated":{"userGameCommon":[{"userId":"7","no":1,"value":"x"},{"userId":"7","no":2,"value":"y"}]}}}"""),
+                obj(
+                    """{"cache":{"updated":{"userGameCommon":[{"userId":"7","no":1,"value":"x"},{"userId":"7","no":2,"value":"y"}]}}}""",
+                ),
                 60,
             ),
         )

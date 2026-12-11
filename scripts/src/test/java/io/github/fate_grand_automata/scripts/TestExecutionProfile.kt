@@ -3,8 +3,8 @@ package io.github.fate_grand_automata.scripts
 import io.github.fate_grand_automata.scripts.enums.BraveChainEnum
 import io.github.fate_grand_automata.scripts.enums.CardPrioritySplit
 import io.github.fate_grand_automata.scripts.enums.CardPriorityStyle
-import io.github.fate_grand_automata.scripts.models.ServantCardPriorityPerWave
 import io.github.fate_grand_automata.scripts.models.CardPriorityPerWave
+import io.github.fate_grand_automata.scripts.models.ServantCardPriorityPerWave
 import io.github.fate_grand_automata.scripts.models.ServantPriorityPerWave
 import io.github.fate_grand_automata.scripts.models.battle.ChainPriorityPerWave
 import io.github.fate_grand_automata.scripts.prefs.IExecutionProfile
@@ -22,5 +22,5 @@ class TestExecutionProfile(
     override val braveChains: List<BraveChainEnum> = emptyList(),
     override val rearrangeCards: List<Boolean> = emptyList(),
     override val useChainPriorities: List<Boolean> = emptyList(),
-    override val chainPriority: ChainPriorityPerWave = ChainPriorityPerWave.default
+    override val chainPriority: ChainPriorityPerWave = ChainPriorityPerWave.default,
 ) : IExecutionProfile

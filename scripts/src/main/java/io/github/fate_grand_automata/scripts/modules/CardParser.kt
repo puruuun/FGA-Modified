@@ -14,12 +14,7 @@ import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 
 /** Converts Buster/Quick cards with the swap icon to Arts when [enabled]; skips Arts, Unknown, and stunned cards. */
-internal fun swapType(
-    type: CardTypeEnum,
-    stunned: Boolean,
-    enabled: Boolean,
-    isPresent: () -> Boolean
-): CardTypeEnum =
+internal fun swapType(type: CardTypeEnum, stunned: Boolean, enabled: Boolean, isPresent: () -> Boolean): CardTypeEnum =
     if (enabled && !stunned && (type == CardTypeEnum.Buster || type == CardTypeEnum.Quick) && isPresent()) {
         CardTypeEnum.Arts
     } else {
@@ -31,7 +26,7 @@ class CardParser @Inject constructor(
     api: IFgoAutomataApi,
     private val servantTracker: ServantTracker,
     private val battleConfig: IBattleConfig,
-    private val cardSwapIcon: CardSwapIcon
+    private val cardSwapIcon: CardSwapIcon,
 ) : IFgoAutomataApi by api {
 
     private fun CommandCard.Face.affinity(): CardAffinityEnum {
@@ -52,7 +47,7 @@ class CardParser @Inject constructor(
         val stunRegion = locations.attack.typeRegion(this).copy(
             y = 930,
             width = 248,
-            height = 188
+            height = 188,
         )
 
         return listOf(
@@ -89,9 +84,11 @@ class CardParser @Inject constructor(
         val cards = CommandCard.Face.list
             .map {
                 val stunned = it.isStunned()
-                val originalType = if (stunned)
+                val originalType = if (stunned) {
                     CardTypeEnum.Unknown
-                else it.type()
+                } else {
+                    it.type()
+                }
                 val type = swapType(originalType, stunned, swapEnabled) { cardSwapIcon.isPresent(it) }
                 val swappedFrom = if (type != originalType) originalType else null
                 if (swappedFrom != null) {
@@ -104,9 +101,11 @@ class CardParser @Inject constructor(
                     }
                     messages.log(ScriptLog.FaceCardCheck("$label: $swappedFrom -> $type (swap icon)"))
                 }
-                val affinity = if (type == CardTypeEnum.Unknown)
+                val affinity = if (type == CardTypeEnum.Unknown) {
                     CardAffinityEnum.Normal // Couldn't detect card type, so don't care about affinity
-                else it.affinity()
+                } else {
+                    it.affinity()
+                }
 
                 val servant = cardsGroupedByServant
                     .filterValues { cards -> it in cards }
@@ -126,7 +125,7 @@ class CardParser @Inject constructor(
                     affinity = affinity,
                     servant = servant,
                     fieldSlot = fieldSlot,
-                    swappedFrom = swappedFrom
+                    swappedFrom = swappedFrom,
                 )
             }
 
@@ -136,6 +135,7 @@ class CardParser @Inject constructor(
             .filter {
                 when {
                     it.isStunned -> false
+
                     it.type == CardTypeEnum.Unknown -> {
                         unknownCardTypes = true
                         true
@@ -153,7 +153,7 @@ class CardParser @Inject constructor(
 
         if (failedToDetermine.isNotEmpty()) {
             messages.notify(
-                ScriptNotify.FailedToDetermineCards(failedToDetermine, unknownCardTypes, unknownServants)
+                ScriptNotify.FailedToDetermineCards(failedToDetermine, unknownCardTypes, unknownServants),
             )
         }
 

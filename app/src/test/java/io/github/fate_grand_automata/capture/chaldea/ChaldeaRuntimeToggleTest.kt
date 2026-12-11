@@ -1,11 +1,15 @@
 package io.github.fate_grand_automata.capture.chaldea
 
-import io.github.fate_grand_automata.repoInput
 import android.app.Application
 import android.content.Context
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import io.github.fate_grand_automata.capture.GameNames
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.repoInput
+import io.github.fate_grand_automata.scripts.capture.chaldea.RootState
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -13,10 +17,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import android.os.Looper
-import io.github.fate_grand_automata.capture.GameNames
-import io.github.fate_grand_automata.scripts.capture.chaldea.RootState
-import kotlinx.coroutines.Dispatchers
 import java.io.File
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -32,7 +32,8 @@ class ChaldeaRuntimeToggleTest {
         ChaldeaSyncManager.resetForTest()
         ChaldeaSyncManager.settingsDispatcher = Dispatchers.Unconfined
         ChaldeaSyncManager.probeRunner = { RootState.Unavailable }
-        ChaldeaSyncManager.gameNamesFactory = { GameNames(File(it.filesDir, "test_names"), download = { error("offline") }) }
+        ChaldeaSyncManager.gameNamesFactory =
+            { GameNames(File(it.filesDir, "test_names"), download = { error("offline") }) }
         store = context.getSharedPreferences("chaldea-toggle-test", Context.MODE_PRIVATE)
         store.edit().clear().commit()
     }
@@ -52,7 +53,11 @@ class ChaldeaRuntimeToggleTest {
         val appPrefs = PrefsCore(PrefMaker(store), context)
         ChaldeaSyncManager.init(context, appPrefs)
         Thread.sleep(200)
-        repeat(5) { System.gc(); System.runFinalization(); Thread.sleep(50) }
+        repeat(5) {
+            System.gc()
+            System.runFinalization()
+            Thread.sleep(50)
+        }
         assertNull(ChaldeaSyncManager.hooks)
         val uiPrefs = PrefsCore(PrefMaker(store), context)
         uiPrefs.chaldeaSyncEnabled.set(true)

@@ -11,7 +11,7 @@ data class GameAreaOffsets(val left: Int = 0, val top: Int = 0, val right: Int =
             (screen.width - 1280 - right).coerceAtLeast(0),
             (screen.height - 720 - bottom).coerceAtLeast(0),
             (screen.width - 1280 - left).coerceAtLeast(0),
-            (screen.height - 720 - top).coerceAtLeast(0)
+            (screen.height - 720 - top).coerceAtLeast(0),
         )
     }
 
@@ -19,8 +19,11 @@ data class GameAreaOffsets(val left: Int = 0, val top: Int = 0, val right: Int =
         if (screen.width < 1280 || screen.height < 720) return GameAreaOffsets()
         val l = left.coerceIn(0, screen.width - 1280)
         val t = top.coerceIn(0, screen.height - 720)
-        return GameAreaOffsets(l, t,
+        return GameAreaOffsets(
+            l,
+            t,
             right.coerceIn(0, screen.width - 1280 - l),
-            bottom.coerceIn(0, screen.height - 720 - t))
+            bottom.coerceIn(0, screen.height - 720 - t),
+        )
     }
 }

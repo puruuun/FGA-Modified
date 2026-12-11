@@ -9,7 +9,8 @@ import javax.inject.Inject
  * measured from the left edge or the right edge of the game area (the main screen, chapter lists and map keep their
  * buttons at the screen edges).
  */
-class WeeklyRouteLocations @Inject constructor(transforms: IScriptAreaTransforms) : IScriptAreaTransforms by transforms {
+class WeeklyRouteLocations @Inject constructor(transforms: IScriptAreaTransforms) :
+    IScriptAreaTransforms by transforms {
     /**
      * The top-left button: notice (main screen), close (chapter list, quest panel open) or terminal (map).
      * Header UI: on wide screens it sits one safe-area inset further in (owner 21:9 captures 01-03: +85 px at 720p).
@@ -19,12 +20,14 @@ class WeeklyRouteLocations @Inject constructor(transforms: IScriptAreaTransforms
 
     /** D-16: repeat dialog's RIGHT button is a signal only; never tap it when exiting the weekly repeat. */
     val repeatDialogSignal = Region(180, 1100, 560, 130).xFromCenter()
+
     /** LEFT close button centre, measured on owner frame 32 (720p: 443,583). */
     val repeatDialogClose = Location(-394, 1166).xFromCenter()
 
     /** The scrolling button column of the main screen and the chapter lists: everything right of the portrait, below the title. */
     val listArea = Region(-1500, 200, 1500, 1140).xFromRight()
     val homeOtherBanner = listArea.copy(height = 360)
+
     /**
      * What a list scroll must change: the panel column of the daily list, 20 px inside its edges (KR 16:9 capture:
      * panels from 655 to 50 px at 720p from the right edge). It leaves out the Chaldeas hologram and the mission board

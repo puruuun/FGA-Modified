@@ -101,9 +101,7 @@ class ScriptRunnerOverlayTest {
         assertThat(controller.scriptManager.scriptState).isInstanceOf<ScriptState.Stopped>()
     }
 
-    private class FakeStoppableScreenshotService(
-        private val stopped: Boolean
-    ) : StoppableScreenshotService {
+    private class FakeStoppableScreenshotService(private val stopped: Boolean) : StoppableScreenshotService {
         var closed = false
             private set
 

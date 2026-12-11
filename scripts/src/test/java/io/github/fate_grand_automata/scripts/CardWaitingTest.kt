@@ -15,8 +15,8 @@ import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.models.battle.CommandPosition
 import io.github.fate_grand_automata.scripts.modules.ApplyBraveChains
-import io.github.fate_grand_automata.scripts.modules.Card
 import io.github.fate_grand_automata.scripts.modules.BattleExecution
+import io.github.fate_grand_automata.scripts.modules.Card
 import io.github.fate_grand_automata.scripts.modules.CardParser
 import io.github.fate_grand_automata.scripts.modules.Caster
 import io.github.fate_grand_automata.scripts.modules.FaceCardPriority
@@ -56,12 +56,13 @@ class CardWaitingTest {
         every { config.skillCommand } returns ""
         every { config.commandStartMode } returns CommandStartMode.Basic
         every { config.cardPriority } returns io.github.fate_grand_automata.scripts.models.CardPriorityPerWave.default
-        every { config.servantPriority } returns io.github.fate_grand_automata.scripts.models.ServantPriorityPerWave.default
+        every { config.servantPriority } returns
+            io.github.fate_grand_automata.scripts.models.ServantPriorityPerWave.default
         every { config.useServantPriority } returns false
         every { config.useServantPriorities } returns emptyList()
         every { config.cardPriorityStyles } returns emptyList()
         every { config.spam } returns listOf(
-            ServantSpamConfig(np = NpSpamConfig(waves = setOf(1), spam = SpamEnum.Spam))
+            ServantSpamConfig(np = NpSpamConfig(waves = setOf(1), spam = SpamEnum.Spam)),
         )
         val execution = BattleExecution(config)
         val card = Card(api, tracker, state, caster, parser, chains, execution)
@@ -84,7 +85,7 @@ class CardWaitingTest {
         val plain = FaceCardCheckPolicyTest.config()
         assertFalse(ServantTracker(api, plain).faceCardCheckEnabled)
         val chains = FaceCardCheckPolicyTest.config(
-            primary = FaceCardCheckPolicyTest.profile(braveChains = listOf(BraveChainEnum.None, BraveChainEnum.Avoid))
+            primary = FaceCardCheckPolicyTest.profile(braveChains = listOf(BraveChainEnum.None, BraveChainEnum.Avoid)),
         )
         val tracker = ServantTracker(api, chains)
         assertTrue(tracker.faceCardCheckEnabled)

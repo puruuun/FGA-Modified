@@ -18,7 +18,9 @@ data class OcrModelPin(val file: String, val sha256: String, val size: Long) {
             if (!Regex("""[A-Za-z0-9._-]+\.onnx""").matches(file)) throw IOException("model pin names '$file'")
             val sha256 = value("sha256").lowercase()
             if (!Regex("[0-9a-f]{64}").matches(sha256)) throw IOException("model pin sha256 '$sha256'")
-            val size = value("size").toLongOrNull()?.takeIf { it > 0 } ?: throw IOException("model pin size '${value("size")}'")
+            val size =
+                value("size").toLongOrNull()?.takeIf { it > 0 }
+                    ?: throw IOException("model pin size '${value("size")}'")
             return OcrModelPin(file, sha256, size)
         }
     }
@@ -70,7 +72,11 @@ object OcrModelInstaller {
                         val read = input.read(buffer)
                         if (read < 0) break
                         total += read
-                        if (total > pin.size) throw IOException("model asset is longer than the pinned ${pin.size} bytes")
+                        if (total >
+                            pin.size
+                        ) {
+                            throw IOException("model asset is longer than the pinned ${pin.size} bytes")
+                        }
                         digest.update(buffer, 0, read)
                         output.write(buffer, 0, read)
                     }

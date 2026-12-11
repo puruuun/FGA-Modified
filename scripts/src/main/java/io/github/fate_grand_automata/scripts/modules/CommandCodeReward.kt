@@ -7,17 +7,14 @@ import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 
 @ScriptScope
-class CommandCodeReward @Inject constructor(
-    api: IFgoAutomataApi
-) : IFgoAutomataApi by api {
+class CommandCodeReward @Inject constructor(api: IFgoAutomataApi) : IFgoAutomataApi by api {
     var pending = false
         private set
 
     val isSupportedServer get() = prefs.gameServer.let { it is GameServer.Kr || it is GameServer.Jp }
 
-    fun isRewardScreen() =
-        isSupportedServer &&
-            locations.resultCommandCodeRegion.exists(images[Images.CommandCodeLabel], similarity = 0.75)
+    fun isRewardScreen() = isSupportedServer &&
+        locations.resultCommandCodeRegion.exists(images[Images.CommandCodeLabel], similarity = 0.75)
 
     fun onReward() {
         locations.scriptArea.center.click()

@@ -47,7 +47,9 @@ internal class PickedChaldeaFiles(
         val columns = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
         val cursor = if (Build.VERSION.SDK_INT >= 26) {
             context.contentResolver.query(uri, columns, Bundle.EMPTY, null)
-        } else context.contentResolver.query(uri, columns, null, null, null)
+        } else {
+            context.contentResolver.query(uri, columns, null, null, null)
+        }
         // DocumentsProvider turns queryDocument's FileNotFoundException into a null cursor.
         cursor?.use { !it.moveToFirst() } ?: deleteReportedMissing
     } catch (_: FileNotFoundException) {
@@ -64,8 +66,13 @@ internal class PickedChaldeaFiles(
             for (value in remaining.toList().filter { !sameDocument(Uri.parse(it), keep) }) {
                 val uri = Uri.parse(value)
                 val removed = runCatching { remove(uri) }
-                if (removed.getOrDefault(false) || missing(uri, removed.exceptionOrNull() is FileNotFoundException)) remaining.remove(value)
-                else success = false
+                if (removed.getOrDefault(false) ||
+                    missing(uri, removed.exceptionOrNull() is FileNotFoundException)
+                ) {
+                    remaining.remove(value)
+                } else {
+                    success = false
+                }
             }
             if (!prefs.edit().putStringSet(id, remaining).commit()) success = false
         }

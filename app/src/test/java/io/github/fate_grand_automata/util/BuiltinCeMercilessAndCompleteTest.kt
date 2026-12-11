@@ -48,7 +48,10 @@ class BuiltinCeMercilessAndCompleteTest {
     fun `the id table links the file to Atlas 9409790 and No 2722`() {
         val row = Json.parseToJsonElement(supportAssets.resolve("builtin-ids.json").readText()).jsonArray
             .map { it.jsonObject }
-            .singleOrNull { it["kind"]?.jsonPrimitive?.content == "ce" && it["folder"]?.jsonPrimitive?.content == "$folder.png" }
+            .singleOrNull {
+                it["kind"]?.jsonPrimitive?.content == "ce" &&
+                    it["folder"]?.jsonPrimitive?.content == "$folder.png"
+            }
         assertNotNull(row)
         assertEquals(9409790, row["id"]!!.jsonPrimitive.int)
         assertEquals(2722, row["number"]!!.jsonPrimitive.int)

@@ -41,7 +41,9 @@ tasks.test {
     useJUnitPlatform()
 
     // #657
-    val scoreRowTrim = rootProject.layout.projectDirectory.file("native/fga-sensing/src/readers/support_score/row-trim.txt")
+    val scoreRowTrim = rootProject.layout.projectDirectory.file(
+        "native/fga-sensing/src/readers/support_score/row-trim.txt",
+    )
     systemProperty("fga.scoreRowTrim", scoreRowTrim.asFile.path)
     inputs.file(scoreRowTrim).withPathSensitivity(PathSensitivity.NONE).withPropertyName("scoreRowTrim")
 
@@ -49,11 +51,15 @@ tasks.test {
     systemProperty("fga.npCropSize", npCropSize.asFile.path)
     inputs.file(npCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("npCropSize")
 
-    val skillCropSize = rootProject.layout.projectDirectory.file("native/fga-sensing/src/readers/skill_level/crop-size.txt")
+    val skillCropSize = rootProject.layout.projectDirectory.file(
+        "native/fga-sensing/src/readers/skill_level/crop-size.txt",
+    )
     systemProperty("fga.skillCropSize", skillCropSize.asFile.path)
     inputs.file(skillCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("skillCropSize")
 
-    val turnsCropSize = rootProject.layout.projectDirectory.file("native/fga-sensing/src/readers/np_turns/crop-size.txt")
+    val turnsCropSize = rootProject.layout.projectDirectory.file(
+        "native/fga-sensing/src/readers/np_turns/crop-size.txt",
+    )
     systemProperty("fga.turnsCropSize", turnsCropSize.asFile.path)
     inputs.file(turnsCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("turnsCropSize")
 
@@ -65,7 +71,9 @@ tasks.test {
     systemProperty("fga.weeklyCropSize", weeklyCropSize.asFile.path)
     inputs.file(weeklyCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("weeklyCropSize")
 
-    val giftCropSize = rootProject.layout.projectDirectory.file("native/fga-sensing/src/readers/gift_count/crop-size.txt")
+    val giftCropSize = rootProject.layout.projectDirectory.file(
+        "native/fga-sensing/src/readers/gift_count/crop-size.txt",
+    )
     systemProperty("fga.giftCropSize", giftCropSize.asFile.path)
     inputs.file(giftCropSize).withPathSensitivity(PathSensitivity.NONE).withPropertyName("giftCropSize")
 
@@ -111,7 +119,7 @@ tasks.register<JavaExec>("weeklyRouteReport") {
     mainClass.set("io.github.fate_grand_automata.scripts.WeeklyRouteReportKt")
     args(
         providers.gradleProperty("atlasCache").getOrElse("${rootProject.layout.buildDirectory.get()}/atlas-weekly"),
-        "${rootProject.layout.buildDirectory.get()}/weekly-report-utf8.txt"
+        "${rootProject.layout.buildDirectory.get()}/weekly-report-utf8.txt",
     )
     maxHeapSize = "2g"
 }
@@ -128,6 +136,8 @@ tasks.register<JavaExec>("panelAppendEvaluation") {
     dependsOn(tasks.testClasses)
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("io.github.fate_grand_automata.scripts.PanelAppendEvaluation")
-    args(rootProject.projectDir.absolutePath,
-        "${rootProject.layout.buildDirectory.get()}/panel-append-evaluation.json")
+    args(
+        rootProject.projectDir.absolutePath,
+        "${rootProject.layout.buildDirectory.get()}/panel-append-evaluation.json",
+    )
 }

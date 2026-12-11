@@ -21,24 +21,24 @@ fun TargetButton(
     enabled: Boolean = true,
     text: String,
     width: Dp = 120.dp,
-    height: Dp = 75.dp
+    height: Dp = 75.dp,
 ) {
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(
             containerColor = color,
-            contentColor = Color.White
+            contentColor = Color.White,
         ),
         modifier = Modifier
             .height(height)
             .width(width),
-        enabled = enabled
+        enabled = enabled,
     ) {
         Text(
             text,
             textAlign = TextAlign.Center,
             overflow = TextOverflow.Clip,
-            fontSize = 17.sp
+            fontSize = 17.sp,
         )
     }
 }

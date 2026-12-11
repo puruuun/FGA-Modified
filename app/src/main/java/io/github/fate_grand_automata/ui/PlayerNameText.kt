@@ -12,8 +12,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import io.github.fate_grand_automata.scripts.capture.NameLegibility
 import io.github.fate_grand_automata.scripts.capture.PlayerName
 
@@ -22,8 +22,11 @@ fun AnnotatedString.Builder.appendPlayerName(name: String, background: Color) {
     val backgroundArgb = background.toArgb()
     PlayerName.segments(name).forEach { segment ->
         val argb = segment.argb
-        if (argb == null) append(segment.text)
-        else withStyle(SpanStyle(color = Color(NameLegibility.readable(argb, backgroundArgb)))) { append(segment.text) }
+        if (argb == null) {
+            append(segment.text)
+        } else {
+            withStyle(SpanStyle(color = Color(NameLegibility.readable(argb, backgroundArgb)))) { append(segment.text) }
+        }
     }
 }
 
@@ -52,8 +55,19 @@ fun PlayerNameText(
     overflow: TextOverflow = TextOverflow.Clip,
     autoSize: TextAutoSize? = null,
 ) {
-    if (autoSize == null) Text(text, modifier, color = color, style = style, maxLines = maxLines, overflow = overflow)
-    else Text(text, modifier, color = color, style = style, maxLines = maxLines, overflow = overflow, autoSize = autoSize)
+    if (autoSize == null) {
+        Text(text, modifier, color = color, style = style, maxLines = maxLines, overflow = overflow)
+    } else {
+        Text(
+            text,
+            modifier,
+            color = color,
+            style = style,
+            maxLines = maxLines,
+            overflow = overflow,
+            autoSize = autoSize,
+        )
+    }
 }
 
 @Composable

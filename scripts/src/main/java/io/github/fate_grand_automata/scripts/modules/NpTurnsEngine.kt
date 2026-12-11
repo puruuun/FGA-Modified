@@ -77,13 +77,14 @@ data class EngineNpTurns(
     val detail: String? = null,
 ) {
     companion object {
-        fun unknown(reason: EngineTurnsUnknownReason, detail: String?, duration: Duration = Duration.ZERO) = EngineNpTurns(
-            field = EngineTurnsField.Unknown(reason),
-            text = "",
-            confidence = null,
-            digitConfidence = null,
-            duration = duration,
-            detail = detail,
-        )
+        fun unknown(reason: EngineTurnsUnknownReason, detail: String?, duration: Duration = Duration.ZERO) =
+            EngineNpTurns(
+                field = EngineTurnsField.Unknown(reason),
+                text = "",
+                confidence = null,
+                digitConfidence = null,
+                duration = duration,
+                detail = detail,
+            )
     }
 }

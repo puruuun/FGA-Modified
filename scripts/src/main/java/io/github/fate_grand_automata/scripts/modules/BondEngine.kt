@@ -45,7 +45,8 @@ object NoBondEngine : BondEngine {
     override val unavailableReason = REASON
     override val loadTime: Duration? = null
 
-    override fun readBond(crop: Pattern, kind: BondCrop) = EngineBond.unknown(EngineBondUnknownReason.Unavailable, REASON)
+    override fun readBond(crop: Pattern, kind: BondCrop) =
+        EngineBond.unknown(EngineBondUnknownReason.Unavailable, REASON)
 }
 
 /** Why the engine gave no value. The first six are the reader's own; the last two are the binding's. */

@@ -13,7 +13,10 @@ object CaptureServiceLifecycle {
     fun onStart(context: Context, prefs: PrefsCore, requestConsent: (Intent) -> Unit) {
         CaptureController.ensureProxy(context)
         if (!CaptureController.isSupported || !prefs.captureTrackerEnabled.get() ||
-            !CaptureConsent.agreed(prefs.captureConsentVersion.get()) || CaptureTracker.running.value) return
+            !CaptureConsent.agreed(prefs.captureConsentVersion.get()) || CaptureTracker.running.value
+        ) {
+            return
+        }
         runCatching {
             val readiness = captureReadiness(context, prefs)
             if (!readiness.gameInstalled) return
