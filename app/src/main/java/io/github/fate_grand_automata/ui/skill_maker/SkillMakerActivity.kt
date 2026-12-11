@@ -32,14 +32,14 @@ class SkillMakerActivity : AppCompatActivity() {
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        val configId = intent.getStringExtra(Route.BattleConfig.idArg)!!
+        val configId = intent.getStringExtra(Route.BattleConfig.ID_ARG)!!
 
         setContent {
             FgaScreen {
                 PreventRtl {
                     SkillMakerUI(
                         vm = hiltViewModel<SkillMakerViewModel, SkillMakerViewModel.Factory>(
-                            creationCallback = { it.create(configId, intent.getIntExtra(Route.BattleConfig.profileArg, 0)) }
+                            creationCallback = { it.create(configId, intent.getIntExtra(Route.BattleConfig.PROFILE_ARG, 0)) }
                         ),
                         exit = { finish() }
                     )

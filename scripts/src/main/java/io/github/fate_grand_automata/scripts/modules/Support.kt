@@ -19,7 +19,7 @@ class Support @Inject constructor(
     private val exitManager: ExitManager,
 ) {
     companion object {
-        const val supportRegionToolSimilarity = 0.75
+        const val SUPPORT_REGION_TOOL_SIMILARITY = 0.75
     }
 
     /**

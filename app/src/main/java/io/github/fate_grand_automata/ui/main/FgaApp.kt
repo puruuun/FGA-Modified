@@ -245,8 +245,8 @@ fun FgaApp(
 
                                     is BattleConfigDestination.SkillMaker -> {
                                         val intent = Intent(context, SkillMakerActivity::class.java).apply {
-                                            putExtra(Route.BattleConfig.idArg, id)
-                                            putExtra(Route.BattleConfig.profileArg, it.profileIndex)
+                                            putExtra(Route.BattleConfig.ID_ARG, id)
+                                            putExtra(Route.BattleConfig.PROFILE_ARG, it.profileIndex)
                                         }
 
                                         context.startActivity(intent)

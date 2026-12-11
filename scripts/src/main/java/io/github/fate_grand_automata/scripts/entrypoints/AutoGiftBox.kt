@@ -36,8 +36,8 @@ class AutoGiftBox @Inject constructor(
     class ExitException(val reason: ExitReason) : Exception()
 
     companion object {
-        const val maxClickCount = 99
-        const val maxNullStreak = 3
+        const val MAX_CLICK_COUNT = 99
+        const val MAX_NULL_STREAK = 3
 
         /**
          * The count text of the stack whose check box matched at [giftLocation]. 300x100 at 1440p, so 150x50 at
@@ -130,7 +130,7 @@ class AutoGiftBox @Inject constructor(
                     ++nullStreak
                 } else nullStreak = 0
 
-                if (nullStreak >= maxNullStreak) {
+                if (nullStreak >= MAX_NULL_STREAK) {
                     break
                 }
 
@@ -138,7 +138,7 @@ class AutoGiftBox @Inject constructor(
                 1.seconds.wait()
             }
         } while (
-            iterationResult.pickedStacks < maxClickCount &&
+            iterationResult.pickedStacks < MAX_CLICK_COUNT &&
             iterationResult.pickedGoldEmbers < prefs.maxGoldEmberTotalCount
         )
 
