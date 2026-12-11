@@ -89,7 +89,11 @@ object ChaldeaUserdataEditor {
         }
         val root = element as? JsonObject ?: return Parsed.Bad(ChaldeaRefusal.NotObject)
         val version = root["version"] as? JsonPrimitive
-        if (version == null || version.isString || version.content != "4") return Parsed.Bad(ChaldeaRefusal.UnknownVersion)
+        if (version == null || version.isString ||
+            version.content != "4"
+        ) {
+            return Parsed.Bad(ChaldeaRefusal.UnknownVersion)
+        }
         if (root["users"] !is JsonArray) return Parsed.Bad(ChaldeaRefusal.MissingUsers)
         return Parsed.Ok(root)
     }
@@ -99,7 +103,11 @@ object ChaldeaUserdataEditor {
      * valid JSON. A main file that is valid JSON with a wrong shape is refused, not replaced by `.bak`.
      */
     fun selectBase(json: ByteArray?, bak: ByteArray?): ChaldeaBase {
-        if ((json?.size ?: 0) > MAX_FILE_BYTES || (bak?.size ?: 0) > MAX_FILE_BYTES) return ChaldeaBase.Refused(ChaldeaRefusal.TooLarge)
+        if ((json?.size ?: 0) > MAX_FILE_BYTES ||
+            (bak?.size ?: 0) > MAX_FILE_BYTES
+        ) {
+            return ChaldeaBase.Refused(ChaldeaRefusal.TooLarge)
+        }
         val jsonText = json?.let(::decodeUtf8)
         if (jsonText != null) {
             when (val p = parse(jsonText)) {
@@ -111,7 +119,15 @@ object ChaldeaUserdataEditor {
         if (bakText != null && parse(bakText) is Parsed.Ok) return ChaldeaBase.Selected(ChaldeaBaseSource.Bak, bakText)
         // Existing files without a valid base fail as InvalidJson so crash recovery treats them as damaged,
         // leaving Unreadable for real I/O read failures in ChaldeaSyncEngine.
-        return ChaldeaBase.Refused(if (json == null && bak == null) ChaldeaRefusal.Unreadable else ChaldeaRefusal.InvalidJson)
+        return ChaldeaBase.Refused(
+            if (json == null &&
+                bak == null
+            ) {
+                ChaldeaRefusal.Unreadable
+            } else {
+                ChaldeaRefusal.InvalidJson
+            },
+        )
     }
 
     private fun decodeUtf8(bytes: ByteArray): String? = try {
@@ -148,14 +164,20 @@ object ChaldeaUserdataEditor {
             is ChaldeaUserMatcher.Match.Existing -> {
                 index = match.index
                 regionMismatch = match.regionMismatch
-                val merged = applyPatch(users[index] as JsonObject, patch, takeOver = false) ?: return refuse(ChaldeaRefusal.UnexpectedShape)
+                val merged =
+                    applyPatch(users[index] as JsonObject, patch, takeOver = false)
+                        ?: return refuse(ChaldeaRefusal.UnexpectedShape)
                 newUsers = users.toMutableList().also { it[index] = merged }
             }
+
             is ChaldeaUserMatcher.Match.TakeOver -> {
                 index = match.index
-                val merged = applyPatch(users[index] as JsonObject, patch, takeOver = true) ?: return refuse(ChaldeaRefusal.UnexpectedShape)
+                val merged =
+                    applyPatch(users[index] as JsonObject, patch, takeOver = true)
+                        ?: return refuse(ChaldeaRefusal.UnexpectedShape)
                 newUsers = users.toMutableList().also { it[index] = merged }
             }
+
             ChaldeaUserMatcher.Match.Create -> {
                 index = users.size
                 val base = buildJsonObject {
@@ -230,9 +252,12 @@ object ChaldeaUserdataEditor {
         svt.skills?.let { list -> put("skills", JsonArray(list.map(::JsonPrimitive))) }
         svt.appendSkills?.let { list -> put("appendSkills", JsonArray(list.map(::JsonPrimitive))) }
         svt.costumes?.let { map ->
-            put("costumes", buildJsonObject {
-                for ((k, v) in map.toSortedMap()) put(k.toString(), v)
-            })
+            put(
+                "costumes",
+                buildJsonObject {
+                    for ((k, v) in map.toSortedMap()) put(k.toString(), v)
+                },
+            )
         }
         svt.grail?.let { put("grail", JsonPrimitive(it)) }
         svt.fouHp5?.let { put("fouHp5", JsonPrimitive(it)) }
@@ -264,7 +289,10 @@ object ChaldeaUserdataEditor {
             out[key] = JsonObject(LinkedHashMap(existing).also { it.putAll(add) })
             return true
         }
-        fun mergePerField(key: String, updates: Map<String, (existing: JsonObject?) -> Map<String, JsonElement>>?): Boolean {
+        fun mergePerField(
+            key: String,
+            updates: Map<String, (existing: JsonObject?) -> Map<String, JsonElement>>?,
+        ): Boolean {
             if (updates == null) return true
             val existing = when (val e = out[key]) {
                 null, is JsonNull -> emptyMap()
@@ -340,8 +368,14 @@ object ChaldeaUserdataEditor {
         return out
     }
 
-    private fun mysticOf(p: ChaldeaPatch) = p.mysticCodes?.entries?.associate { it.key.toString() to JsonPrimitive(it.value) }
-    private fun boardsOf(p: ChaldeaPatch) = p.classBoards?.entries?.associate { it.key.toString() to ChaldeaPatch.boardJson(it.value) }
+    private fun mysticOf(p: ChaldeaPatch) = p.mysticCodes?.entries?.associate {
+        it.key.toString() to
+            JsonPrimitive(it.value)
+    }
+    private fun boardsOf(p: ChaldeaPatch) = p.classBoards?.entries?.associate {
+        it.key.toString() to
+            ChaldeaPatch.boardJson(it.value)
+    }
 
     private fun ceUpdatesOf(p: ChaldeaPatch): Map<String, (JsonObject?) -> Map<String, JsonElement>>? =
         p.craftEssences?.entries?.associate { (colNo, ce) ->
@@ -425,6 +459,7 @@ object ChaldeaUserdataEditor {
         for ((key, value) in target) {
             when {
                 key in setFields -> if (value != setFields[key]) return false
+
                 key in maps -> {
                     val old = (before[key] as? JsonObject) ?: JsonObject(emptyMap())
                     val add = maps.getValue(key)!!
@@ -432,6 +467,7 @@ object ChaldeaUserdataEditor {
                     if (now.keys != old.keys + add.keys) return false
                     for ((k, v) in now) if (v != (add[k] ?: old[k])) return false
                 }
+
                 key in perFieldMaps -> {
                     val oldMap = (before[key] as? JsonObject) ?: JsonObject(emptyMap())
                     val updates = perFieldMaps.getValue(key)!!
@@ -451,6 +487,7 @@ object ChaldeaUserdataEditor {
                         }
                     }
                 }
+
                 key == "servants" && svtPatches != null -> {
                     val oldMap = (before["servants"] as? JsonObject) ?: JsonObject(emptyMap())
                     val nowMap = value as? JsonObject ?: return false
@@ -474,21 +511,30 @@ object ChaldeaUserdataEditor {
                                         val nowCur = fv as? JsonObject ?: return false
                                         val oldCurRaw = oldEntry?.get("cur")
                                         val useDefaultCur = oldCurRaw == null || oldCurRaw is JsonNull
-                                        val oldCur = if (useDefaultCur) null else oldCurRaw as? JsonObject ?: return false
+                                        val oldCur = if (useDefaultCur) {
+                                            null
+                                        } else {
+                                            oldCurRaw as? JsonObject
+                                                ?: return false
+                                        }
                                         val baseCur = oldCur ?: defaultSvtCurFields
                                         if (nowCur.keys != baseCur.keys + patchedCur.keys) return false
                                         for ((ck, cv) in nowCur) {
                                             if (cv != (patchedCur[ck] ?: baseCur[ck])) return false
                                         }
                                     }
+
                                     fk in patchedTop -> if (fv != patchedTop[fk]) return false
+
                                     else -> if (fv != baseTop[fk]) return false
                                 }
                             }
                         }
                     }
                 }
+
                 key == "id" && created -> {}
+
                 else -> if (before[key] != value) return false
             }
         }

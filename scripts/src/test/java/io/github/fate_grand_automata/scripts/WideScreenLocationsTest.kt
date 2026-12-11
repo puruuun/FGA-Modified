@@ -194,7 +194,11 @@ class WideScreenLocationsTest {
         assertFalse(MapView.isTappable(280.0, 600.0, 1680, 720))
         assertFalse(MapView.isTappable(1365.0, 650.0, 1680, 720))
         assertTrue(MapView.isTappable(1330.0, 560.0, 1680, 720))
-        val (from, to) = MapView.dragPath(io.github.fate_grand_automata.scripts.weekly.ScreenPoint(2000.0, 0.0), 1680, 720)
+        val (from, to) = MapView.dragPath(
+            io.github.fate_grand_automata.scripts.weekly.ScreenPoint(2000.0, 0.0),
+            1680,
+            720,
+        )
         assertTrue(from.x >= 372 + WIDE_EDGE_INSET / 2.0 - 0.1 && to.x <= 1680 - 126 - WIDE_EDGE_INSET / 2.0 + 0.1)
     }
 

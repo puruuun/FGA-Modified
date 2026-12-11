@@ -44,17 +44,25 @@ internal fun DashboardFormationsSection(data: DashboardData, names: GameNameMap)
 }
 
 @Composable private fun MysticCodes(equips: List<DashboardEquip>, names: GameNameMap) {
-    LazyColumn(Modifier.fillMaxWidth().heightIn(min = 48.dp, max = 320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp, max = 320.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         items(equips, key = { it.id }) { equip ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val metadata = names.mysticData[equip.id]
-            AtlasIcon("mystics", equip.id, metadata?.icon)
-            Column(Modifier.weight(1f)) {
-                Text(metadata?.name ?: "#${equip.id}")
-                equip.level?.let { Text(stringResource(R.string.dashboard_level_value, it)) }
-                if (equip.equipped) Text(stringResource(R.string.dashboard_equipped), style = MaterialTheme.typography.labelSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val metadata = names.mysticData[equip.id]
+                AtlasIcon("mystics", equip.id, metadata?.icon)
+                Column(Modifier.weight(1f)) {
+                    Text(metadata?.name ?: "#${equip.id}")
+                    equip.level?.let { Text(stringResource(R.string.dashboard_level_value, it)) }
+                    if (equip.equipped) {
+                        Text(
+                            stringResource(R.string.dashboard_equipped),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
             }
-        }
         }
     }
 }

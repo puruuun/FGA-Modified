@@ -1,8 +1,8 @@
 package io.github.fate_grand_automata.ui.account
-
 import io.github.fate_grand_automata.capture.DashboardData
 import io.github.fate_grand_automata.capture.STORM_POD_ID
 import io.github.fate_grand_automata.capture.SUMMON_TICKET_ID
+
 
 internal enum class DashboardSection { Overview, EventMissions, Servants, Items, Formations, Collection, PresentBox }
 

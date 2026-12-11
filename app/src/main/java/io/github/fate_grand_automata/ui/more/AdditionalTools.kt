@@ -36,7 +36,9 @@ import io.github.fate_grand_automata.util.OpenDocTreePersistable
 fun AdditionalTools(vm: MoreOptionsViewModel = viewModel()) {
     val context = LocalContext.current
     val accounts by CaptureTracker.accounts.collectAsStateWithLifecycle()
-    LaunchedEffect(context) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CaptureTracker.init(context) } }
+    LaunchedEffect(context) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CaptureTracker.init(context) }
+    }
     val export = rememberChaldeaAccountExport()
     val originalImport by vm.originalImport.collectAsStateWithLifecycle()
     PortraitImportHost(vm.portraitController, vm.storageProvider, onDirectoryPicked = vm::pickedDirectory)
@@ -55,11 +57,13 @@ fun AdditionalTools(vm: MoreOptionsViewModel = viewModel()) {
             onPickScripts = { importScripts.launch(originalImport.scripts ?: Uri.EMPTY) },
             onPickImages = { importImages.launch(originalImport.images ?: Uri.EMPTY) },
             onOverwrite = vm::overwriteImportedImages,
-            onImport = vm::importOriginalData
+            onImport = vm::importOriginalData,
         )
     }
 
-    val captureEnabled by vm.prefsCore.captureTrackerEnabled.asFlow().collectAsStateWithLifecycle(initialValue = vm.prefsCore.captureTrackerEnabled.get())
+    val captureEnabled by vm.prefsCore.captureTrackerEnabled.asFlow().collectAsStateWithLifecycle(
+        initialValue = vm.prefsCore.captureTrackerEnabled.get(),
+    )
     AdditionalToolsContent(accounts, vm::openPortraitImport, vm::openOriginalImport, export, captureEnabled)
 }
 
@@ -74,12 +78,25 @@ internal fun AdditionalToolsContent(
     var choosingAccount by rememberSaveable { mutableStateOf(false) }
     val canExport = captureFeaturesAvailable(captureEnabled, Build.VERSION.SDK_INT) && accounts.isNotEmpty()
     Column {
-        Preference(title = stringResource(R.string.portrait_import_title), summary = stringResource(R.string.portrait_import_summary),
-            icon = icon(Icons.Default.Image), onClick = importPortraits)
-        Preference(title = stringResource(R.string.original_import_title), summary = stringResource(R.string.original_import_summary),
-            icon = icon(R.drawable.ic_folder_edit), onClick = importOriginalData)
-        if (canExport) Preference(title = stringResource(R.string.tools_chaldea_export), icon = icon(Icons.Default.FileUpload),
-            onClick = { if (accounts.size == 1) exportAccount(accounts.single().id) else choosingAccount = true })
+        Preference(
+            title = stringResource(R.string.portrait_import_title),
+            summary = stringResource(R.string.portrait_import_summary),
+            icon = icon(Icons.Default.Image),
+            onClick = importPortraits,
+        )
+        Preference(
+            title = stringResource(R.string.original_import_title),
+            summary = stringResource(R.string.original_import_summary),
+            icon = icon(R.drawable.ic_folder_edit),
+            onClick = importOriginalData,
+        )
+        if (canExport) {
+            Preference(
+                title = stringResource(R.string.tools_chaldea_export),
+                icon = icon(Icons.Default.FileUpload),
+                onClick = { if (accounts.size == 1) exportAccount(accounts.single().id) else choosingAccount = true },
+            )
+        }
     }
     if (choosingAccount && canExport) {
         AlertDialog(
@@ -90,7 +107,10 @@ internal fun AdditionalToolsContent(
                     items(accounts, key = { it.id }) { account ->
                         Preference(
                             title = PlayerName.plain(account.displayName),
-                            onClick = { choosingAccount = false; exportAccount(account.id) },
+                            onClick = {
+                                choosingAccount = false
+                                exportAccount(account.id)
+                            },
                         )
                     }
                 }

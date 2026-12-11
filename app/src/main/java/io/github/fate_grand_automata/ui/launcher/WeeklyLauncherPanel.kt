@@ -65,6 +65,7 @@ class WeeklyPanelState {
         val count = counts[it.quest.id] ?: 0
         if (count > 0) it.copy(count = count) else null
     }
+
     /** D-25 navigation probe: no AP is spent; the run only checks that each quest's panel can be found. */
     var probe by mutableStateOf(false)
     var probeScope by mutableStateOf(ProbeScope.All)
@@ -77,7 +78,9 @@ class WeeklyPanelState {
 
 @Composable
 fun WeeklyLauncherPanel(server: String, prefs: PrefsCore, state: WeeklyPanelState, modifier: Modifier = Modifier) {
-    val probeAvailable = !io.github.fate_grand_automata.util.isStableBuild(io.github.fate_grand_automata.BuildConfig.BUILD_TYPE)
+    val probeAvailable = !io.github.fate_grand_automata.util.isStableBuild(
+        io.github.fate_grand_automata.BuildConfig.BUILD_TYPE,
+    )
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val cache = remember { File(context.cacheDir, "atlas-weekly") }
@@ -104,59 +107,110 @@ fun WeeklyLauncherPanel(server: String, prefs: PrefsCore, state: WeeklyPanelStat
             state.stage = "solve"
             try {
                 val plan = withContext(Dispatchers.Default) {
-                    WeeklyRouteSolver.solve(WeeklyMissionSelection.selected(data.week.missions, currentUnselected, data.server, data.week.id,
-                        WeeklyMissionSelection.manualIds(data.week.missions, WeeklyCandidateSettings.candidates(server, data.quests, disabled))),
-                        WeeklyCandidateSettings.candidates(server, data.quests, disabled), WeeklyRouteSolver.EXCLUDED_WARS)
+                    WeeklyRouteSolver.solve(
+                        WeeklyMissionSelection.selected(
+                            data.week.missions,
+                            currentUnselected,
+                            data.server,
+                            data.week.id,
+                            WeeklyMissionSelection.manualIds(
+                                data.week.missions,
+                                WeeklyCandidateSettings.candidates(server, data.quests, disabled),
+                            ),
+                        ),
+                        WeeklyCandidateSettings.candidates(server, data.quests, disabled),
+                        WeeklyRouteSolver.EXCLUDED_WARS,
+                    )
                 }
                 state.counts.putAll(plan.items.associate { it.quest.id to it.count })
                 state.plan = plan
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { state.error = e.message.orEmpty() }
-            finally { state.busy = false }
+            } catch (
+                e: CancellationException,
+            ) {
+                throw e
+            } catch (e: Exception) {
+                state.error = e.message.orEmpty()
+            } finally {
+                state.busy = false
+            }
         }
     }
     Column(modifier.padding(12.dp)) {
         Text(stringResource(R.string.weekly_route_title), style = MaterialTheme.typography.titleLarge)
-        Text(state.data?.let { stringResource(R.string.weekly_route_header, it.server, it.week.id) } ?: server,
-            style = MaterialTheme.typography.bodySmall)
+        Text(
+            state.data?.let { stringResource(R.string.weekly_route_header, it.server, it.week.id) } ?: server,
+            style = MaterialTheme.typography.bodySmall,
+        )
         TextButton(enabled = !state.busy, onClick = {
             state.busy = true
             state.error = null
             scope.launch {
                 try {
                     state.data = withContext(Dispatchers.IO) {
-                        AtlasRouteRepository(cache, log = { Timber.tag(WEEKLY_ROUTE_TAG).i(it) }, progress = { stage, done, total ->
-                            scope.launch { state.stage = stage; state.progress = if (total > 0) done.toFloat() / total else 0f }
+                        AtlasRouteRepository(cache, log = {
+                            Timber.tag(WEEKLY_ROUTE_TAG).i(it)
+                        }, progress = { stage, done, total ->
+                            scope.launch {
+                                state.stage = stage
+                                state.progress =
+                                    if (total > 0) done.toFloat() / total else 0f
+                            }
                         }).load(server)
                     }
-                } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { state.error = e.message.orEmpty() }
-                finally { state.busy = false }
+                } catch (
+                    e: CancellationException,
+                ) {
+                    throw e
+                } catch (e: Exception) {
+                    state.error = e.message.orEmpty()
+                } finally {
+                    state.busy = false
+                }
             }
         }) { Text(stringResource(R.string.weekly_route_download)) }
         if (state.busy) {
-            Text(stringResource(when (state.stage) {
-                "chapters" -> R.string.weekly_route_progress_chapters
-                "quests" -> R.string.weekly_route_progress_quests
-                "solve" -> R.string.weekly_route_progress_solve
-                else -> R.string.weekly_route_progress_missions
-            }), style = MaterialTheme.typography.bodySmall)
+            Text(
+                stringResource(
+                    when (state.stage) {
+                        "chapters" -> R.string.weekly_route_progress_chapters
+                        "quests" -> R.string.weekly_route_progress_quests
+                        "solve" -> R.string.weekly_route_progress_solve
+                        else -> R.string.weekly_route_progress_missions
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+            )
             LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
         }
-        state.error?.let { Text(stringResource(R.string.weekly_route_load_failed, it), color = MaterialTheme.colorScheme.error) }
+        state.error?.let {
+            Text(stringResource(R.string.weekly_route_load_failed, it), color = MaterialTheme.colorScheme.error)
+        }
         HorizontalDivider()
         val data = state.data
         val plan = state.plan
-        if (probeAvailable && data != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = state.probe, onCheckedChange = { state.probe = it })
-            Text(stringResource(R.string.weekly_probe_toggle), style = MaterialTheme.typography.bodyMedium)
+        if (probeAvailable && data != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = state.probe, onCheckedChange = { state.probe = it })
+                Text(stringResource(R.string.weekly_probe_toggle), style = MaterialTheme.typography.bodyMedium)
+            }
         }
-        if (probeAvailable && data != null && state.probe) ProbeOptions(state, data, disabled, Modifier.weight(1f))
-        else if (data != null && plan != null) {
-            val manualIds = WeeklyMissionSelection.manualIds(data.week.missions,
-                WeeklyCandidateSettings.candidates(server, data.quests, disabled))
-            val selected = WeeklyMissionSelection.selected(data.week.missions, currentUnselected, data.server, data.week.id,
-                        WeeklyMissionSelection.manualIds(data.week.missions, WeeklyCandidateSettings.candidates(server, data.quests, disabled)))
+        if (probeAvailable && data != null && state.probe) {
+            ProbeOptions(state, data, disabled, Modifier.weight(1f))
+        } else if (data != null && plan != null) {
+            val manualIds = WeeklyMissionSelection.manualIds(
+                data.week.missions,
+                WeeklyCandidateSettings.candidates(server, data.quests, disabled),
+            )
+            val selected = WeeklyMissionSelection.selected(
+                data.week.missions,
+                currentUnselected,
+                data.server,
+                data.week.id,
+                WeeklyMissionSelection.manualIds(
+                    data.week.missions,
+                    WeeklyCandidateSettings.candidates(server, data.quests, disabled),
+                ),
+            )
             val selectedIds = selected.map { it.id }.toSet()
             fun select(mission: RouteMission, checked: Boolean) {
                 val key = WeeklyMissionSelection.key(data.server, data.week.id, mission.id)
@@ -168,22 +222,44 @@ fun WeeklyLauncherPanel(server: String, prefs: PrefsCore, state: WeeklyPanelStat
                     MissionRow(mission, mission.id in selectedIds, mission.id in manualIds) { select(mission, it) }
                 }
                 item { PanelHeading(stringResource(R.string.weekly_route_route)) }
-                if (plan.items.isEmpty()) item {
-                    Text(stringResource(R.string.weekly_route_no_quests), color = MaterialTheme.colorScheme.error)
+                if (plan.items.isEmpty()) {
+                    item {
+                        Text(stringResource(R.string.weekly_route_no_quests), color = MaterialTheme.colorScheme.error)
+                    }
                 }
                 items(plan.items, key = { it.quest.id }) { item ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.weekly_route_quest_line, item.quest.chapter.replace('\n', ' '),
-                            item.quest.spot, item.quest.name, item.quest.ap), style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.weight(1f))
-                        Stepper(value = state.counts[item.quest.id] ?: 0,
-                            onValueChange = { state.counts[item.quest.id] = it }, valueRange = 0..999)
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(
+                                R.string.weekly_route_quest_line,
+                                item.quest.chapter.replace('\n', ' '),
+                                item.quest.spot,
+                                item.quest.name,
+                                item.quest.ap,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Stepper(
+                            value = state.counts[item.quest.id] ?: 0,
+                            onValueChange = { state.counts[item.quest.id] = it },
+                            valueRange = 0..999,
+                        )
                     }
                 }
                 item {
-                    Text(stringResource(R.string.weekly_route_total_ap,
-                        state.chosen.sumOf { it.quest.ap.toLong() * it.count }), style = MaterialTheme.typography.titleMedium)
-
+                    Text(
+                        stringResource(
+                            R.string.weekly_route_total_ap,
+                            state.chosen.sumOf {
+                                it.quest.ap.toLong() * it.count
+                            },
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                 }
             }
         }
@@ -193,24 +269,40 @@ fun WeeklyLauncherPanel(server: String, prefs: PrefsCore, state: WeeklyPanelStat
 @Composable
 private fun MissionRow(mission: RouteMission, selected: Boolean, manual: Boolean, onChange: (Boolean) -> Unit) {
     val modifier = Modifier.fillMaxWidth()
-    Row(if (manual) modifier else modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = onChange),
-        verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        if (manual) modifier else modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         if (!manual) Checkbox(checked = selected, onCheckedChange = null)
-        Text(mission.name.replace('\n', ' '), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 1f else 0.5f))
+        Text(
+            mission.name.replace('\n', ' '),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 1f else 0.5f),
+        )
     }
 }
 
 @Composable
 private fun PanelHeading(title: String) {
-    Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary,
-        modifier = Modifier.padding(top = 10.dp, bottom = 3.dp))
+    Text(
+        title,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.secondary,
+        modifier = Modifier.padding(top = 10.dp, bottom = 3.dp),
+    )
 }
 
 @Composable
-private fun ProbeOptions(state: WeeklyPanelState, data: AtlasRouteRepository.Dataset, disabled: Set<String>, modifier: Modifier) {
+private fun ProbeOptions(
+    state: WeeklyPanelState,
+    data: AtlasRouteRepository.Dataset,
+    disabled: Set<String>,
+    modifier: Modifier,
+) {
     val chapters = remember(data) {
-        data.quests.filter { it.warId !in WeeklyRouteSolver.EXCLUDED_WARS }.sortedWith(WeeklyRouteSolver.order).groupBy { it.warId }
+        data.quests.filter {
+            it.warId !in WeeklyRouteSolver.EXCLUDED_WARS
+        }.sortedWith(WeeklyRouteSolver.order).groupBy { it.warId }
     }
     LazyColumn(modifier) {
         item {
@@ -219,24 +311,32 @@ private fun ProbeOptions(state: WeeklyPanelState, data: AtlasRouteRepository.Dat
             for ((scope, label) in listOf(
                 ProbeScope.All to R.string.weekly_probe_scope_all,
                 ProbeScope.Chapters to R.string.weekly_probe_scope_chapters,
-                ProbeScope.Enabled to R.string.weekly_probe_scope_enabled
-            )) Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = state.probeScope == scope, onClick = { state.probeScope = scope })
-                Text(stringResource(label), style = MaterialTheme.typography.bodySmall)
+                ProbeScope.Enabled to R.string.weekly_probe_scope_enabled,
+            )) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = state.probeScope == scope, onClick = { state.probeScope = scope })
+                    Text(stringResource(label), style = MaterialTheme.typography.bodySmall)
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = state.skipSucceeded, onCheckedChange = { state.skipSucceeded = it })
                 Text(stringResource(R.string.weekly_probe_skip), style = MaterialTheme.typography.bodySmall)
             }
-            Text(stringResource(R.string.weekly_probe_count_selected, state.probeItems(data, disabled).size),
-                style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.weekly_probe_count_selected, state.probeItems(data, disabled).size),
+                style = MaterialTheme.typography.titleMedium,
+            )
         }
-        if (state.probeScope == ProbeScope.Chapters) items(chapters.entries.toList(), key = { it.key }) { (war, quests) ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = war in state.probeChapters, onCheckedChange = {
-                    if (it) state.probeChapters.add(war) else state.probeChapters.remove(war)
-                })
-                Text(quests.first().chapter.replace('\n', ' '), style = MaterialTheme.typography.bodySmall)
+        if (state.probeScope ==
+            ProbeScope.Chapters
+        ) {
+            items(chapters.entries.toList(), key = { it.key }) { (war, quests) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = war in state.probeChapters, onCheckedChange = {
+                        if (it) state.probeChapters.add(war) else state.probeChapters.remove(war)
+                    })
+                    Text(quests.first().chapter.replace('\n', ' '), style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }

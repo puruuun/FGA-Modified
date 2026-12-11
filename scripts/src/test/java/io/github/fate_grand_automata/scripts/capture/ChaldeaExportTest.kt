@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts.capture
-
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -17,13 +16,25 @@ class ChaldeaExportTest {
     private fun obj(body: String) = Json.parseToJsonElement(body).jsonObject
 
     private fun state(): AccountState {
-        val login = obj("""{"response":[{"nid":"other","resCode":"01"},{"nid":"login","resCode":"00","success":{"synthetic":true}}],
+        val login =
+            obj(
+                """{"response":[{"nid":"other","resCode":"01"},{"nid":"login","resCode":"00","success":{"synthetic":true}}],
             "cache":{"replaced":{"userGame":[{"userId":1,"name":"Synthetic"}],
-            "userItem":[{"itemId":100,"num":3},{"itemId":16,"num":5}],"unknownTable":[]},"serverTime":1000}}""")
+            "userItem":[{"itemId":100,"num":3},{"itemId":16,"num":5}],"unknownTable":[]},"serverTime":1000}}""",
+            )
         val original = assertNotNull(AccountState.reduce(null, "/login/top", login, 10))
-        return assertNotNull(AccountState.reduce(original, "/item/use", obj("""{"response":[{"nid":"item","resCode":"00"}],
+        return assertNotNull(
+            AccountState.reduce(
+                original,
+                "/item/use",
+                obj(
+                    """{"response":[{"nid":"item","resCode":"00"}],
             "cache":{"updated":{"userItem":[{"itemId":100,"num":2}]},"deleted":{"userItem":[{"itemId":16}]},
-            "replaced":{"extraTable":[{"id":9,"value":"synthetic"}],"userGachaDrawLog":[{"id":1}]},"serverTime":2000}}"""), 20))
+            "replaced":{"extraTable":[{"id":9,"value":"synthetic"}],"userGachaDrawLog":[{"id":1}]},"serverTime":2000}}""",
+                ),
+                20,
+            ),
+        )
     }
 
     @Test fun exactCompactEnvelopeAndMinimalLoginResponse() {

@@ -121,12 +121,16 @@ internal class CaptureAccounts(
                     .getOrDefault(Metadata())
                 val stored = runCatching { Json.decodeFromString<Stored>(File(folder, SUMMARY_FILE).readText()) }
                     .getOrNull()?.takeIf { it.userId == folder.name }
-                if (stored != null) index[folder.name] = Entry(metadata, stored)
-                else if (migrateLegacy) migrateFolder(folder, metadata)
+                if (stored != null) {
+                    index[folder.name] = Entry(metadata, stored)
+                } else if (migrateLegacy) {
+                    migrateFolder(folder, metadata)
+                }
             }.onFailure { warn("saved account state is unreadable") }
         }
         if (first || currentId == null) {
-            currentId = runCatching { File(directory, "current").readText().takeIf { it in index } }.getOrNull() ?: newestId()
+            currentId =
+                runCatching { File(directory, "current").readText().takeIf { it in index } }.getOrNull() ?: newestId()
         }
         for (server in KNOWN_SERVERS) {
             if (first || server !in currentByServer) {
@@ -145,21 +149,32 @@ internal class CaptureAccounts(
     private fun migrateFolder(folder: File, metadata: Metadata) {
         val (saved, hadOthers) = readStateChecked(File(folder, STATE_FILE)) ?: error("unreadable")
         check(snapshotId(saved) == folder.name)
-        val roster = runCatching { disk.run { File(folder, ROSTER_FILE).inputStream().buffered().use(FriendRoster::fromStream) } }.getOrNull()
+        val roster = runCatching {
+            disk.run { File(folder, ROSTER_FILE).inputStream().buffered().use(FriendRoster::fromStream) }
+        }.getOrNull()
         index[folder.name] = Entry(metadata, storedFor(folder.name, saved, 0, roster))
         sideDirty += folder.name
         // A state saved before other players' tables were dropped is rewritten without them.
-        if (hadOthers) { resident[folder.name] = saved; dirty += folder.name }
+        if (hadOthers) {
+            resident[folder.name] = saved
+            dirty += folder.name
+        }
     }
 
     private fun storedFor(id: String, state: AccountState, now: Long, roster: FriendRoster?): Stored {
         val game = state.tables["userGame"]?.firstOrNull() as? JsonObject
-        return Stored(id, (game?.get("name") as? JsonPrimitive)?.contentOrNull,
-            AccountSummary.from(state, now), roster?.friends?.size, roster?.updatedAt ?: 0)
+        return Stored(
+            id,
+            (game?.get("name") as? JsonPrimitive)?.contentOrNull,
+            AccountSummary.from(state, now),
+            roster?.friends?.size,
+            roster?.updatedAt ?: 0,
+        )
     }
 
     /** The saved state of [id], without keeping it. */
-    fun readState(id: String): AccountState? = directory?.let { readStateChecked(File(File(it, id), STATE_FILE))?.first }
+    fun readState(id: String): AccountState? =
+        directory?.let { readStateChecked(File(File(it, id), STATE_FILE))?.first }
 
     private fun readStateChecked(file: File): Pair<AccountState, Boolean>? = runCatching {
         disk.run { file.inputStream().buffered().use(AccountState::fromStreamChecked) }
@@ -203,6 +218,7 @@ internal class CaptureAccounts(
                     source = "friendTop"
                     rows = (updated["otherUserGame"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
                 }
+
                 "follower/list", "battle/result" -> {
                     val followers = updated["userFollower"] as? JsonArray ?: return
                     source = "followers"
@@ -210,6 +226,7 @@ internal class CaptureAccounts(
                         (it["followerInfo"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
                     }
                 }
+
                 else -> return
             }
             fun hash(row: JsonObject, key: String): List<JsonObject> = when (val value = row[key]) {
@@ -226,24 +243,32 @@ internal class CaptureAccounts(
                 (script?.get("equipTarget2SkillChange") as? JsonPrimitive)?.longOrNull?.toString() ?: "none"
             }.eachCount()
             val counts = linkedMapOf("0" to 0, "1" to 0)
-            rows.forEach { row -> slots(row).forEach { slot ->
-                (slot["grandSvt"] as? JsonPrimitive)?.longOrNull?.toString()?.let { value ->
-                    counts[value] = (counts[value] ?: 0) + 1
+            rows.forEach { row ->
+                slots(row).forEach { slot ->
+                    (slot["grandSvt"] as? JsonPrimitive)?.longOrNull?.toString()?.let { value ->
+                        counts[value] = (counts[value] ?: 0) + 1
+                    }
                 }
-            } }
+            }
             val diagnostic = buildJsonObject {
                 put("server", server)
                 put("source", source)
                 put("time", now)
                 putJsonArray("friendFields") { rows.firstOrNull()?.keys?.sorted()?.forEach { add(it) } }
-                putJsonArray("slotFields") { rows.firstOrNull()?.let(::slots)?.firstOrNull()?.keys?.sorted()?.forEach { add(it) } }
+                putJsonArray("slotFields") {
+                    rows.firstOrNull()?.let(::slots)?.firstOrNull()?.keys?.sorted()?.forEach { add(it) }
+                }
                 putJsonArray("grandFields") { grandRows.firstOrNull()?.keys?.sorted()?.forEach { add(it) } }
                 putJsonArray("grandScriptKeys") { grandScript?.keys?.sorted()?.forEach { add(it) } }
-                putJsonObject("bondEffectValues") { bondCounts.toSortedMap().forEach { (value, count) -> put(value, count) } }
+                putJsonObject("bondEffectValues") {
+                    bondCounts.toSortedMap().forEach { (value, count) -> put(value, count) }
+                }
                 putJsonObject("grandValues") { counts.toSortedMap().forEach { (value, count) -> put(value, count) } }
             }
             disk.run {
-                writeCaptureStream(File(root, "diagnostics/friend-fields.json")) { it.write(diagnostic.toString().toByteArray(Charsets.UTF_8)) }
+                writeCaptureStream(File(root, "diagnostics/friend-fields.json")) {
+                    it.write(diagnostic.toString().toByteArray(Charsets.UTF_8))
+                }
             }
         }.onFailure { warn("writing friend field diagnostics failed") }
     }
@@ -278,6 +303,7 @@ internal class CaptureAccounts(
                 if (AccountRouting.friendOwner(body) != id || (ownId != null && ownId != id)) return false
                 true
             }
+
             "follower/list", "battle/result" -> {
                 if (ownId != null) {
                     if (ownId != id) return false
@@ -287,6 +313,7 @@ internal class CaptureAccounts(
                     false
                 }
             }
+
             else -> return false
         }
         if (identified) {
@@ -298,7 +325,11 @@ internal class CaptureAccounts(
             currentByServer.entries.removeAll { it.key != server && it.value == id }
         }
         // A support list can only change a roster that exists, and only when it names a friend.
-        if (path != "friend/top" && (entry.stored.friendCount == null || !FriendRoster.hasFollowerInfo(body))) return false
+        if (path != "friend/top" &&
+            (entry.stored.friendCount == null || !FriendRoster.hasFollowerInfo(body))
+        ) {
+            return false
+        }
         val previous = if (entry.stored.friendCount == null) null else roster(id)
         val next = FriendRoster.update(previous, path, body, now, allowNew = ownId != null)
         if (next == null || next == previous) return false
@@ -318,8 +349,10 @@ internal class CaptureAccounts(
                 val own = AccountRouting.bodyUserId(target, body)
                 owner in index && (own == null || own == owner)
             }
+
             "follower/list", "battle/result" -> AccountRouting.userId(target, body, currentId(server))
                 ?.takeIf { it != AccountRouting.CONFLICT && it in index }
+
             else -> null
         }
     }
@@ -329,7 +362,10 @@ internal class CaptureAccounts(
      * [loadPrevious] false: a login replaces the account, so nothing is read from disk for it.
      */
     fun apply(
-        target: String, body: JsonObject, now: Long, loadPrevious: Boolean = true,
+        target: String,
+        body: JsonObject,
+        now: Long,
+        loadPrevious: Boolean = true,
         reduce: (AccountState?) -> AccountState? = { AccountState.reduce(it, target, body, now) },
     ): Response? {
         // A friend list can belong to a saved, non-current account. It must not move the marker
@@ -365,7 +401,9 @@ internal class CaptureAccounts(
             currentByServer.entries.removeAll { it.key != server && it.value == id }
             if (currentId(server) == null) currentByServer[server] = id
         }
-        if (next != null && (next !== previous || (ownId != null && CaptureNames.classify(target) == CaptureNames.ApiPath.Login))) {
+        if (next != null &&
+            (next !== previous || (ownId != null && CaptureNames.classify(target) == CaptureNames.ApiPath.Login))
+        ) {
             currentId = id
             currentByServer[server] = id
         }
@@ -377,10 +415,15 @@ internal class CaptureAccounts(
     private fun touch(id: String, state: AccountState, now: Long, server: String? = null) {
         val old = index[id]
         val keep = old?.stored
-        val stored = storedFor(id, state, now, null).copy(friendCount = keep?.friendCount, friendUpdatedAt = keep?.friendUpdatedAt ?: 0)
+        val stored = storedFor(id, state, now, null).copy(
+            friendCount = keep?.friendCount,
+            friendUpdatedAt =
+            keep?.friendUpdatedAt ?: 0,
+        )
         val revision = nextRevision()
-        if (old == null) index[id] = Entry(Metadata(server = server ?: "KR"), stored, revision)
-        else {
+        if (old == null) {
+            index[id] = Entry(Metadata(server = server ?: "KR"), stored, revision)
+        } else {
             old.stored = stored
             old.revision = revision
         }
@@ -388,10 +431,20 @@ internal class CaptureAccounts(
     }
 
     fun accounts(now: Long): List<CaptureAccount> = index.map { (id, entry) ->
-        CaptureAccount(id, displayName(id)!!, entry.stored.summary.atTime(now), entry.stored.summary.lastUpdateTime,
-            entry.metadata.server, entry.stored.friendCount, entry.stored.friendUpdatedAt, entry.revision)
-    }.sortedWith(compareByDescending<CaptureAccount> { it.id == currentId }
-        .thenByDescending { it.lastUpdateTime }.thenBy { it.id })
+        CaptureAccount(
+            id,
+            displayName(id)!!,
+            entry.stored.summary.atTime(now),
+            entry.stored.summary.lastUpdateTime,
+            entry.metadata.server,
+            entry.stored.friendCount,
+            entry.stored.friendUpdatedAt,
+            entry.revision,
+        )
+    }.sortedWith(
+        compareByDescending<CaptureAccount> { it.id == currentId }
+            .thenByDescending { it.lastUpdateTime }.thenBy { it.id },
+    )
 
     fun summary(id: String, now: Long): AccountSummary? = index[id]?.stored?.summary?.atTime(now)
 
@@ -413,7 +466,12 @@ internal class CaptureAccounts(
         val state = stateOf(id) ?: return
         // Old checkpoints contain no card tables. Keep their saved account baseline intact.
         val resources = setOf("userGame", "tblUserGame", "userItem") + (tables.keys intersect outsideResourceTables)
-        val next = state.withRawTables(state.rawTables.filterKeys { it !in resources } + tables.filterKeys { it in resources }, time)
+        val next = state.withRawTables(
+            state.rawTables.filterKeys {
+                it !in resources
+            } + tables.filterKeys { it in resources },
+            time,
+        )
         resident[id] = next
         dirty += id
         touch(id, next, time)
@@ -458,20 +516,34 @@ internal class CaptureAccounts(
                 written += id
             }
             disk.run {
-                atomicWriteStream(File(folder, "account.json")) { it.write(metadataJson.encodeToString(entry.metadata).toByteArray()) }
-                atomicWriteStream(File(folder, SUMMARY_FILE)) { it.write(metadataJson.encodeToString(entry.stored).toByteArray()) }
+                atomicWriteStream(File(folder, "account.json")) {
+                    it.write(metadataJson.encodeToString(entry.metadata).toByteArray())
+                }
+                atomicWriteStream(File(folder, SUMMARY_FILE)) {
+                    it.write(metadataJson.encodeToString(entry.stored).toByteArray())
+                }
             }
             dirty.remove(id)
             sideDirty.remove(id)
         }
         // A current marker must never point to a snapshot that is still waiting to be written.
         disk.run {
-            currentId?.let { if (it !in dirty) atomicWriteStream(File(root, "current")) { out -> out.write(it.toByteArray()) } }
+            currentId?.let {
+                if (it !in
+                    dirty
+                ) {
+                    atomicWriteStream(File(root, "current")) { out -> out.write(it.toByteArray()) }
+                }
+            }
                 ?: File(root, "current").delete()
             for (server in KNOWN_SERVERS) {
                 val id = currentId(server)
                 if (id != null) {
-                    if (id !in dirty) atomicWriteStream(File(root, "current-$server")) { out -> out.write(id.toByteArray()) }
+                    if (id !in
+                        dirty
+                    ) {
+                        atomicWriteStream(File(root, "current-$server")) { out -> out.write(id.toByteArray()) }
+                    }
                 } else {
                     File(root, "current-$server").delete()
                 }

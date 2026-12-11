@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts.capture
-
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

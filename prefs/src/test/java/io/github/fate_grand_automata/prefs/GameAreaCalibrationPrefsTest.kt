@@ -13,17 +13,39 @@ import kotlin.test.assertNotEquals
 class GameAreaCalibrationPrefsTest {
     private fun store(): SharedPreferences {
         val values = mutableMapOf<String, Any?>()
-        val editor = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences.Editor::class.java)) { proxy, method, args ->
+        val editor = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences.Editor::class.java)) {
+                proxy,
+                method,
+                args,
+            ->
             when {
-                method.name.startsWith("put") -> { values[args!![0] as String] = args[1]; proxy }
+                method.name.startsWith("put") -> {
+                    values[args!![0] as String] = args[1]
+                    proxy
+                }
+
                 method.name == "apply" -> null
+
                 method.name == "commit" -> true
-                method.name == "remove" -> { values.remove(args!![0]); proxy }
-                method.name == "clear" -> { values.clear(); proxy }
+
+                method.name == "remove" -> {
+                    values.remove(args!![0])
+                    proxy
+                }
+
+                method.name == "clear" -> {
+                    values.clear()
+                    proxy
+                }
+
                 else -> error("Unexpected editor call ${method.name}")
             }
         }
-        return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences::class.java)) { proxy, method, args ->
+        return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences::class.java)) {
+                proxy,
+                method,
+                args,
+            ->
             when {
                 method.name == "getAll" -> values.toMap()
                 method.name.startsWith("get") -> values[args!![0]] ?: args[1]
@@ -58,5 +80,4 @@ class GameAreaCalibrationPrefsTest {
         assertEquals(offsets, GameAreaPrefsCore(PrefMaker(shared)).selectedOffsets())
         assertEquals(manual, core.customOffsets())
     }
-
 }

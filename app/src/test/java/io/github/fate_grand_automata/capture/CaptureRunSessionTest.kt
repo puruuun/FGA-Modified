@@ -12,12 +12,20 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class CaptureRunSessionTest {
-    private val result = Json.parseToJsonElement("""{"response":[{"success":{"phaseClearQp":100,
+    private val result = Json.parseToJsonElement(
+        """{"response":[{"success":{"phaseClearQp":100,
         "oldUserGame":[{"exp":10}],"oldUserSvtCollection":[{"svtId":1,"friendship":10}]}}],
-        "cache":{"updated":{"userGame":[{"exp":20}],"userSvtCollection":[{"svtId":1,"friendship":50}]}}}""").jsonObject
-    private fun state(num: Int) = AccountState(mapOf("userItem" to
-        Json.parseToJsonElement("""[{"itemId":100,"num":$num}]""").jsonArray),
-        JsonArray(emptyList()), snapshotTime = 1, lastUpdateTime = 1)
+        "cache":{"updated":{"userGame":[{"exp":20}],"userSvtCollection":[{"svtId":1,"friendship":50}]}}}""",
+    ).jsonObject
+    private fun state(num: Int) = AccountState(
+        mapOf(
+            "userItem" to
+                Json.parseToJsonElement("""[{"itemId":100,"num":$num}]""").jsonArray,
+        ),
+        JsonArray(emptyList()),
+        snapshotTime = 1,
+        lastUpdateTime = 1,
+    )
 
     @Test fun runningVpnAtScriptStartOpensAndFinishConsumesRun() {
         val session = CaptureRunSession()
@@ -95,9 +103,16 @@ class CaptureRunSessionTest {
     @Test fun setupQuestIsKeptWithoutSnapshotAndResultQuestTakesPrecedence() {
         val session = CaptureRunSession()
         session.start(true, null)
-        session.collect("/battle/setup", Json.parseToJsonElement("""{"cache":{"updated":{"userQuest":[{"questId":7}]}}}""").jsonObject, null, null)
+        session.collect(
+            "/battle/setup",
+            Json.parseToJsonElement("""{"cache":{"updated":{"userQuest":[{"questId":7}]}}}""").jsonObject,
+            null,
+            null,
+        )
         session.collect("/battle/result", result, null, null)
-        val withQuest = Json.parseToJsonElement("""{"response":[{"success":{}}],"cache":{"updated":{"userQuest":[{"questId":8}]}}}""").jsonObject
+        val withQuest = Json.parseToJsonElement(
+            """{"response":[{"success":{}}],"cache":{"updated":{"userQuest":[{"questId":8}]}}}""",
+        ).jsonObject
         session.collect("/battle/result", withQuest, null, null)
         assertEquals(listOf(7L, 8L), assertNotNull(session.finish(null)).battles.map { it.questId })
     }

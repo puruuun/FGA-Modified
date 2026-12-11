@@ -1,8 +1,8 @@
 package io.github.fate_grand_automata.scripts.capture.chaldea
-
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+
 
 // docs/design/0023-chaldea-direct-sync-research.md
 class ChaldeaStateParserTest {

@@ -34,7 +34,9 @@ import kotlin.test.assertEquals
 @Config(sdk = [36])
 class DashboardJpNamesScreenshotTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
+
     @get:Rule val temporary = TemporaryFolder()
 
     private fun dashboard(width: Int) {
@@ -55,7 +57,12 @@ class DashboardJpNamesScreenshotTest {
             File(context.filesDir, "capture/icons/6510.png").copyTo(file, overwrite = true)
         }
         val loader = localIconLoader(context)
-        compose.shoot("issue-243-names", "DashboardKrJp", width, if (width == 360) 1100 else 720, locale = "ko",
+        compose.shoot(
+            "issue-243-names",
+            "DashboardKrJp",
+            width,
+            if (width == 360) 1100 else 720,
+            locale = "ko",
             beforeCapture = {
                 compose.waitUntil(10_000) {
                     compose.onAllNodesWithText("日本の騎士", substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -66,13 +73,16 @@ class DashboardJpNamesScreenshotTest {
                 compose.waitUntil(10_000) {
                     compose.onAllNodesWithTag("dashboard-icon-ready").fetchSemanticsNodes().size == 2
                 }
-            }) {
+            },
+        ) {
             CompositionLocalProvider(LocalNavigateBack provides {}, LocalLogIconLoader provides loader) {
-                AccountDashboardContent(data, names, "합성 JP 계정", {}, {}, userId = "7002", server = "JP", initialSection = 3)
+                AccountDashboardContent(data, names, "합성 JP 계정", {
+                }, {}, userId = "7002", server = "JP", initialSection = 3)
             }
         }
     }
 
     @Test fun phone() = dashboard(360)
+
     @Test fun tablet() = dashboard(1280)
 }

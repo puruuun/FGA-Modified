@@ -35,16 +35,22 @@ class FriendTopStreamTest {
            "eventUserSvtLeaderHash":[]}"""
 
     private fun body(
-        friends: Int = 200, ownRows: Int = 300, bigRows: Int = 2000, owner: String = "7001",
+        friends: Int = 200,
+        ownRows: Int = 300,
+        bigRows: Int = 2000,
+        owner: String = "7001",
         ownIds: List<String> = listOf(owner),
     ): String {
         val friendsJson = (0 until friends).joinToString(",") { friend(it) } + ",$requestUser"
-        val tbl = (0 until friends).joinToString(",") { """{"userId":"$owner","friendId":"${1000 + it}","status":0}""" } +
-            """,{"userId":"$owner","friendId":"9001","status":1},{"userId":"9002","friendId":"$owner","status":2}"""
+        val tbl =
+            (0 until friends).joinToString(",") { """{"userId":"$owner","friendId":"${1000 + it}","status":0}""" } +
+                """,{"userId":"$owner","friendId":"9001","status":1},{"userId":"9002","friendId":"$owner","status":2}"""
         val svt = (0 until ownRows).joinToString(",") {
             """{"userId":"${ownIds[it % ownIds.size]}","svtId":$it,"padding":"${"x".repeat(200)}"}"""
         }
-        val big = (0 until bigRows).joinToString(",") { """{"id":$it,"blob":"${"y".repeat(300)}","nested":{"a":[1,2,{"b":$it}]}}""" }
+        val big = (0 until bigRows).joinToString(",") {
+            """{"id":$it,"blob":"${"y".repeat(300)}","nested":{"a":[1,2,{"b":$it}]}}"""
+        }
         return """{"response":[{"nid":"friend_top","resCode":"00"}],"cache":{
             "replaced":{"tblFriend":[$tbl],"unrelatedA":[$big]},
             "updated":{"otherUserGame":[$friendsJson],"userSvt":[$svt],"unrelatedB":[$big],"userGame":[{"userId":"$owner","name":"Master"}]},
@@ -59,8 +65,10 @@ class FriendTopStreamTest {
         assertSame(text)
         val reduced = streamed(text)
         assertTrue(FriendRoster.fromFriendTop(reduced)!!.friends.values.flatMap { it.slots }.all { it.grand })
-        assertEquals(full(text)["cache"]!!.jsonObject["updated"]!!.jsonObject["otherUserGame"],
-            reduced["cache"]!!.jsonObject["updated"]!!.jsonObject["otherUserGame"])
+        assertEquals(
+            full(text)["cache"]!!.jsonObject["updated"]!!.jsonObject["otherUserGame"],
+            reduced["cache"]!!.jsonObject["updated"]!!.jsonObject["otherUserGame"],
+        )
     }
 
     private fun assertSame(text: String) {
@@ -139,9 +147,22 @@ class FriendTopStreamTest {
             override fun read(): Int {
                 while (pos >= current.size) {
                     when {
-                        state == 0 -> { state = 1; current = row; emitted++ }
-                        state == 1 && emitted < rows -> { current = row; emitted++ }
-                        state == 1 -> { current = tail; state = 2 }
+                        state == 0 -> {
+                            state = 1
+                            current = row
+                            emitted++
+                        }
+
+                        state == 1 && emitted < rows -> {
+                            current = row
+                            emitted++
+                        }
+
+                        state == 1 -> {
+                            current = tail
+                            state = 2
+                        }
+
                         else -> return -1
                     }
                     pos = 0
@@ -158,13 +179,19 @@ class FriendTopStreamTest {
             """{"cache":{"replaced":{"tblFriend":[{"userId":"7001","friendId":"1"}]},"updated":{"otherUserGame":[{"userId":"1"}]}}}""",
         )
         assertNull(AccountRouting.friendOwner(single))
-        val mixed = streamed("""{"cache":{"replaced":{"tblFriend":[{"userId":"1","friendId":"2"},{"userId":"3","friendId":"4"}]}}}""")
+        val mixed =
+            streamed(
+                """{"cache":{"replaced":{"tblFriend":[{"userId":"1","friendId":"2"},{"userId":"3","friendId":"4"}]}}}""",
+            )
         assertNull(AccountRouting.friendOwner(mixed))
         val conflictText = body(friends = 3, ownRows = 10, ownIds = listOf("7001", "7002"))
         assertEquals(AccountRouting.CONFLICT, AccountRouting.bodyUserId(target, streamed(conflictText)))
         assertSame(conflictText)
         val other = streamed(
-            body(friends = 3, ownIds = listOf("7002")).replace("\"userGame\":[{\"userId\":\"7001\"", "\"userGame\":[{\"userId\":\"7002\""),
+            body(
+                friends = 3,
+                ownIds = listOf("7002"),
+            ).replace("\"userGame\":[{\"userId\":\"7001\"", "\"userGame\":[{\"userId\":\"7002\""),
         )
         assertEquals("7001", AccountRouting.friendOwner(other))
         assertEquals("7002", AccountRouting.bodyUserId(target, other))
@@ -175,7 +202,9 @@ class FriendTopStreamTest {
         assertFails { streamed("""{"cache":{"updated":{"otherUserGame":[""") }
         val bomb = encode("""{"cache":{"x":"${"a".repeat(100_000)}"}}""", "gzip")
         assertFailsWith<IOException> { BodyDecoder.decodeStream(bomb, "gzip", limit = 1000).use { it.readBytes() } }
-        assertFailsWith<IOException> { BodyDecoder.decodeStream(ByteArray(2000), null, limit = 1000).use { it.readBytes() } }
+        assertFailsWith<IOException> {
+            BodyDecoder.decodeStream(ByteArray(2000), null, limit = 1000).use { it.readBytes() }
+        }
         assertFailsWith<IOException> { BodyDecoder.decodeStream(ByteArray(1), "br") }
     }
 }

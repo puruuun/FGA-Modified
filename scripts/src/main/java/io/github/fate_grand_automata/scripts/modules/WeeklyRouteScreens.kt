@@ -8,8 +8,10 @@ import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.weekly.RouteScreen
 import javax.inject.Inject
 
-class WeeklyRouteScreens @Inject constructor(api: IFgoAutomataApi, private val loc: WeeklyRouteLocations,
-    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
+class WeeklyRouteScreens @Inject constructor(
+    api: IFgoAutomataApi,
+    private val loc: WeeklyRouteLocations,
+    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
 ) : IFgoAutomataApi by api {
     companion object {
         /**
@@ -19,11 +21,22 @@ class WeeklyRouteScreens @Inject constructor(api: IFgoAutomataApi, private val l
          */
         fun panelClosed(screen: RouteScreen, anchors: Int): Boolean = screen != RouteScreen.List && anchors == 0
 
-        fun classify(notice: Double, terminal: Double, close: Double, tuning: FeatureTuning = FeatureTuning()): RouteScreen {
+        fun classify(
+            notice: Double,
+            terminal: Double,
+            close: Double,
+            tuning: FeatureTuning = FeatureTuning(),
+        ): RouteScreen {
             val candidates = listOf(RouteScreen.Home to notice, RouteScreen.Map to terminal, RouteScreen.List to close)
                 .sortedByDescending { it.second }
             val best = candidates.first()
-            return if (best.second >= tuning.similarity(0.88) && best.second - candidates[1].second >= 0.05) best.first else RouteScreen.Unknown
+            return if (best.second >= tuning.similarity(0.88) &&
+                best.second - candidates[1].second >= 0.05
+            ) {
+                best.first
+            } else {
+                RouteScreen.Unknown
+            }
         }
     }
 

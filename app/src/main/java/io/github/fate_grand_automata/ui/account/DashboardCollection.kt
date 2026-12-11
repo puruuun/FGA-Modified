@@ -42,17 +42,25 @@ import io.github.fate_grand_automata.util.grouped
 
 /** Collection and records section: command code collection, class score, summon history and quest records. */
 @Composable
-internal fun DashboardCollectionSection(data: DashboardData, names: GameNameMap, questRecords: QuestRecordsSource? = null) {
+internal fun DashboardCollectionSection(
+    data: DashboardData,
+    names: GameNameMap,
+    questRecords: QuestRecordsSource? = null,
+) {
     data.commandCodes?.let { codes ->
         DashboardBlock(DashboardBlockId.CommandCodes, stringResource(R.string.dashboard_command_code_collection)) {
             CommandCodeCollection(codes, names)
         }
     }
     if (!data.classBoards.isNullOrEmpty()) {
-        DashboardBlock(DashboardBlockId.ClassScore, stringResource(R.string.dashboard_class_score)) { ClassScore(data.classBoards) }
+        DashboardBlock(DashboardBlockId.ClassScore, stringResource(R.string.dashboard_class_score)) {
+            ClassScore(data.classBoards)
+        }
     }
     data.summons?.let { summons ->
-        DashboardBlock(DashboardBlockId.Summons, stringResource(R.string.dashboard_summon_history)) { SummonHistory(summons) }
+        DashboardBlock(DashboardBlockId.Summons, stringResource(R.string.dashboard_summon_history)) {
+            SummonHistory(summons)
+        }
     }
     if (data.hasQuestRecords && questRecords != null) QuestRecordsBlock(questRecords)
 }
@@ -68,7 +76,11 @@ internal fun DashboardCollectionSection(data: DashboardData, names: GameNameMap,
     if (codes.ownedIds.isNotEmpty()) {
         var expanded by rememberSaveable { mutableStateOf(false) }
         TextButton(onClick = { expanded = !expanded }, modifier = Modifier.testTag("dashboard-cc-toggle")) {
-            Text("${if (expanded) "−" else "+"} ${stringResource(R.string.dashboard_command_codes_owned_group)} ($ownedCount)")
+            Text(
+                "${if (expanded) "−" else "+"} ${stringResource(
+                    R.string.dashboard_command_codes_owned_group,
+                )} ($ownedCount)",
+            )
         }
         if (expanded) {
             LazyVerticalGrid(
@@ -166,8 +178,11 @@ internal fun DashboardCollectionSection(data: DashboardData, names: GameNameMap,
             modifier = Modifier.testTag("dashboard-class-score-toggle"),
         ) {
             Text(
-                if (expanded) stringResource(R.string.friends2_collapse)
-                else stringResource(R.string.dashboard_show_all, boards.size),
+                if (expanded) {
+                    stringResource(R.string.friends2_collapse)
+                } else {
+                    stringResource(R.string.dashboard_show_all, boards.size)
+                },
             )
         }
     }
@@ -219,15 +234,31 @@ internal fun DashboardCollectionSection(data: DashboardData, names: GameNameMap,
             }
         }
         if (expandedOthers || summons.otherSummons.size > 10) {
-            TextButton(onClick = { expandedOthers = !expandedOthers }, modifier = Modifier.testTag("dashboard-summons-others-toggle")) {
-                Text(if (expandedOthers) stringResource(R.string.friends2_collapse) else stringResource(R.string.dashboard_show_all, summons.otherSummons.size))
+            TextButton(onClick = {
+                expandedOthers = !expandedOthers
+            }, modifier = Modifier.testTag("dashboard-summons-others-toggle")) {
+                Text(
+                    if (expandedOthers) {
+                        stringResource(
+                            R.string.friends2_collapse,
+                        )
+                    } else {
+                        stringResource(R.string.dashboard_show_all, summons.otherSummons.size)
+                    },
+                )
             }
         }
     }
     if (summons.recentLog.isNotEmpty()) {
         var logExpanded by rememberSaveable { mutableStateOf(false) }
-        TextButton(onClick = { logExpanded = !logExpanded }, modifier = Modifier.testTag("dashboard-summons-log-toggle")) {
-            Text("${if (logExpanded) "−" else "+"} ${stringResource(R.string.dashboard_recent_summon_log)} (${summons.recentLog.size})")
+        TextButton(onClick = {
+            logExpanded = !logExpanded
+        }, modifier = Modifier.testTag("dashboard-summons-log-toggle")) {
+            Text(
+                "${if (logExpanded) "−" else "+"} ${stringResource(
+                    R.string.dashboard_recent_summon_log,
+                )} (${summons.recentLog.size})",
+            )
         }
         if (logExpanded) {
             LazyColumn(

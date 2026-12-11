@@ -30,11 +30,23 @@ class WeeklySpotNameTest {
         assertEquals("spot-name+cells", QuestPanelMatch.matchBy(panel(null, "未確認座標X-A"), "屋敷跡", "未確認座標Ｘ－Ａ", 1))
         assertNull(QuestPanelMatch.matchBy(panel(null, "未確認座標X-B"), "屋敷跡", "未確認座標Ｘ－Ａ", 1), "different spot")
         assertNull(QuestPanelMatch.matchBy(panel(null, null), "屋敷跡", "未確認座標Ｘ－Ａ", 1), "spot unread")
-        assertNull(QuestPanelMatch.matchBy(panel(null, "未確認座標X-A"), "屋敷跡", "未確認座標Ｘ－Ａ", 2), "two free quests at the spot")
+        assertNull(
+            QuestPanelMatch.matchBy(panel(null, "未確認座標X-A"), "屋敷跡", "未確認座標Ｘ－Ａ", 2),
+            "two free quests at the spot",
+        )
         assertNull(QuestPanelMatch.matchBy(panel(null, "未確認座標X-A"), "屋敷跡", "未確認座標Ｘ－Ａ", 0), "unknown free quest count")
-        assertNull(QuestPanelMatch.matchBy(panel(null, "未確認座標X-A", free = false), "屋敷跡", "未確認座標Ｘ－Ａ", 1), "no Free Quest emblem")
-        assertNull(QuestPanelMatch.matchBy(panel(null, "未確認座標X-A", cells = 9.0), "屋敷跡", "未確認座標Ｘ－Ａ", 1), "name far too wide")
-        assertNull(QuestPanelMatch.matchBy(panel(null, "未確認座標X-A", cells = null), "屋敷跡", "未確認座標Ｘ－Ａ", 1), "no ink measured")
+        assertNull(
+            QuestPanelMatch.matchBy(panel(null, "未確認座標X-A", free = false), "屋敷跡", "未確認座標Ｘ－Ａ", 1),
+            "no Free Quest emblem",
+        )
+        assertNull(
+            QuestPanelMatch.matchBy(panel(null, "未確認座標X-A", cells = 9.0), "屋敷跡", "未確認座標Ｘ－Ａ", 1),
+            "name far too wide",
+        )
+        assertNull(
+            QuestPanelMatch.matchBy(panel(null, "未確認座標X-A", cells = null), "屋敷跡", "未確認座標Ｘ－Ａ", 1),
+            "no ink measured",
+        )
         assertNull(QuestPanelMatch.matchBy(panel(null, "未確認座標X-A"), "屋敷跡", "", 1), "no Atlas spot name")
     }
 

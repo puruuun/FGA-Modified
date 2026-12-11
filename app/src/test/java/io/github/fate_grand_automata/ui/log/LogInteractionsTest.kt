@@ -52,6 +52,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w360dp-h800dp-hdpi")
 class LogInteractionsTest {
     private val rule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(rule)
     private val context get() = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val battle = battleLogFixture("battle")
@@ -60,7 +61,11 @@ class LogInteractionsTest {
     @Test fun deleteModeSelectsBothKindsConfirmsAndCancelDropsSelection() {
         val deleted = mutableListOf<String>()
         var clears = 0
-        rule.setContent { FGATheme(darkTheme = false) { LogScreenContent(listOf(battle), deleted::add, { clears++ }, openOutsideEntries = listOf(live)) } }
+        rule.setContent {
+            FGATheme(darkTheme = false) {
+                LogScreenContent(listOf(battle), deleted::add, { clears++ }, openOutsideEntries = listOf(live))
+            }
+        }
         rule.onNodeWithText("Delete all").assertDoesNotExist()
         rule.onAllNodesWithContentDescription("Delete").assertCountEquals(1)
         rule.onNodeWithText("Delete").performClick()
@@ -88,7 +93,12 @@ class LogInteractionsTest {
 
     @Test fun timeAndResourceFiltersSurviveRecreationAndDescribeEmptyState() {
         val restoration = StateRestorationTester(rule)
-        restoration.setContent { FGATheme(darkTheme = false) { LogScreenContent(listOf(battle.copy(endedAt = 1)), {}, {}, outsideNames, outsideEntries = listOf(live.copy(endedAt = 1))) } }
+        restoration.setContent {
+            FGATheme(darkTheme = false) {
+                LogScreenContent(listOf(battle.copy(endedAt = 1)), {
+                }, {}, outsideNames, outsideEntries = listOf(live.copy(endedAt = 1)))
+            }
+        }
         rule.onNodeWithTag("log-filter-button").performClick()
         rule.onNodeWithTag("log-filter-resources").performScrollTo().performScrollToNode(hasText("무간의 톱니바퀴"))
         rule.onNodeWithText("무간의 톱니바퀴").performClick()
@@ -107,13 +117,21 @@ class LogInteractionsTest {
     @Test fun currencyFallbackKeepsAccessibilityAndTapOrLongPressShowsNoPopup() {
         rule.setContent { FGATheme(darkTheme = false) { ResourceTile(LogResource(id = 1, count = 12), GameNameMap()) } }
         rule.onNodeWithText("QP").assertIsDisplayed()
-        rule.onNodeWithContentDescription("QP, +12").assertIsDisplayed().assertHasNoClickAction().performTouchInput { click(); longClick() }
+        rule.onNodeWithContentDescription("QP, +12").assertIsDisplayed().assertHasNoClickAction().performTouchInput {
+            click()
+            longClick()
+        }
         rule.onAllNodes(isDialog()).assertCountEquals(0)
     }
 
     @Test fun outsideDetailOmitsUnchangedCurrenciesAndUnusedFruit() {
-        val empty = live.copy(period = live.period.copy(total = io.github.fate_grand_automata.scripts.capture.AccountDelta(),
-            fruitUsed = mapOf(100L to 0L), sources = emptyList()))
+        val empty = live.copy(
+            period = live.period.copy(
+                total = io.github.fate_grand_automata.scripts.capture.AccountDelta(),
+                fruitUsed = mapOf(100L to 0L),
+                sources = emptyList(),
+            ),
+        )
         rule.setContent { FGATheme(darkTheme = false) { OutsideLogDetail(empty, {}, outsideNames) } }
         rule.onNodeWithText("Totals").assertIsDisplayed()
         for (id in iconItemIds) rule.onNodeWithTag("resource:2:$id").assertDoesNotExist()
@@ -121,7 +139,9 @@ class LogInteractionsTest {
 
     @Test fun deleteSelectionSurvivesRecreationAndCancelClearsIt() {
         val restoration = StateRestorationTester(rule)
-        restoration.setContent { FGATheme(darkTheme = false) { LogScreenContent(listOf(battle), {}, {}, openOutsideEntries = listOf(live)) } }
+        restoration.setContent {
+            FGATheme(darkTheme = false) { LogScreenContent(listOf(battle), {}, {}, openOutsideEntries = listOf(live)) }
+        }
         rule.onNodeWithText("Delete").performClick()
         rule.onNodeWithTag("log-card:outside:${live.id}").performClick()
         restoration.emulateSavedInstanceStateRestore()
@@ -134,20 +154,27 @@ class LogInteractionsTest {
     }
 
     @Test fun failedLocalIconFallsBackAndSuccessfulCurrencyIconHasNoNameText() {
-        val names = localIconNames(context).copy(itemIcons = localIconNames(context).itemIcons + (3L to "/missing/fake-log-icon.png"))
+        val names = localIconNames(context).copy(
+            itemIcons =
+            localIconNames(context).itemIcons + (3L to "/missing/fake-log-icon.png"),
+        )
         java.io.File(context.filesDir, "capture/icons/3.png").delete()
         val loader = localIconLoader(context)
-        rule.setContent { FGATheme(darkTheme = false) {
-            CompositionLocalProvider(LocalLogIconLoader provides loader) {
-            androidx.compose.foundation.layout.Column {
-                ResourceTile(LogResource(id = 1, count = 12), names)
-                ResourceTile(LogResource(id = 3, count = 2), names)
+        rule.setContent {
+            FGATheme(darkTheme = false) {
+                CompositionLocalProvider(LocalLogIconLoader provides loader) {
+                    androidx.compose.foundation.layout.Column {
+                        ResourceTile(LogResource(id = 1, count = 12), names)
+                        ResourceTile(LogResource(id = 3, count = 2), names)
+                    }
+                }
             }
-            }
-        } }
+        }
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Mana prisms").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Mana prisms").assertIsDisplayed()
-        rule.waitUntil(10_000) { rule.onAllNodesWithTag("log-icon-loaded", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithTag("log-icon-loaded", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
         rule.onNodeWithText("QP").assertDoesNotExist()
         rule.onNodeWithContentDescription("QP, +12").assertIsDisplayed()
         rule.onNodeWithContentDescription("QP, +12").performTouchInput { longClick() }
@@ -159,15 +186,19 @@ class LogInteractionsTest {
         val changes = mutableListOf<Int>()
         val battles = (1..70).map { battle.copy(id = "b$it") }
         val outside = (1..80).map { live.copy(id = "o$it") }
-        rule.setContent { FGATheme(darkTheme = false) {
-            LogScreenContent(battles, {}, {}, outsideEntries = outside, onRetention = changes::add)
-        } }
+        rule.setContent {
+            FGATheme(darkTheme = false) {
+                LogScreenContent(battles, {}, {}, outsideEntries = outside, onRetention = changes::add)
+            }
+        }
         rule.onNodeWithTag("log-filter-button").performClick()
         rule.onNodeWithText("200").assertIsSelected()
         rule.onNodeWithText("50").performScrollTo().performClick()
         rule.onNodeWithText("Apply").performClick()
         assertTrue(changes.isEmpty())
-        rule.onNodeWithText("Keep the newest 50 battle records and 50 outside records? Older records will be permanently deleted.").assertIsDisplayed()
+        rule.onNodeWithText(
+            "Keep the newest 50 battle records and 50 outside records? Older records will be permanently deleted.",
+        ).assertIsDisplayed()
         rule.onAllNodesWithText("Cancel").onLast().performClick()
         assertTrue(changes.isEmpty())
         rule.onNodeWithText("Apply").performClick()
@@ -179,7 +210,11 @@ class LogInteractionsTest {
     @Test fun raisingRetentionDoesNotAskToTrimAndDialogDraftSurvivesRotation() {
         val changes = mutableListOf<Int>()
         val restoration = StateRestorationTester(rule)
-        restoration.setContent { FGATheme(darkTheme = false) { LogScreenContent(listOf(battle), {}, {}, retention = 100, onRetention = changes::add) } }
+        restoration.setContent {
+            FGATheme(darkTheme = false) {
+                LogScreenContent(listOf(battle), {}, {}, retention = 100, onRetention = changes::add)
+            }
+        }
         rule.onNodeWithTag("log-filter-button").performClick()
         rule.onNodeWithText("200").performScrollTo().performClick()
         restoration.emulateSavedInstanceStateRestore()
@@ -192,15 +227,30 @@ class LogInteractionsTest {
         val day = java.time.Instant.parse("2026-11-06T00:00:00Z").toEpochMilli()
         var applied = false
         val restoration = StateRestorationTester(rule)
-        restoration.setContent { FGATheme(darkTheme = false) {
-            LogFilterDialog(LogTimeFilter.Custom, setOf("2:6510"), day, day, 200, 0, 0, listOf(CaptureLogItem(outside = live.copy(endedAt = day))), outsideNames, null, {},
-                { time, resources, start, end, retention, _, _ ->
-                    assertEquals(LogTimeFilter.Custom, time)
-                    assertEquals(setOf("2:6510"), resources)
-                    assertEquals(day, start); assertEquals(day, end); assertEquals(200, retention)
-                    applied = true
-                })
-        } }
+        restoration.setContent {
+            FGATheme(darkTheme = false) {
+                LogFilterDialog(
+                    LogTimeFilter.Custom,
+                    setOf(
+                        "2:6510",
+                    ),
+                    day, day, 200, 0, 0,
+                    listOf(
+                        CaptureLogItem(outside = live.copy(endedAt = day)),
+                    ),
+                    outsideNames, null, {
+                    },
+                    { time, resources, start, end, retention, _, _ ->
+                        assertEquals(LogTimeFilter.Custom, time)
+                        assertEquals(setOf("2:6510"), resources)
+                        assertEquals(day, start)
+                        assertEquals(day, end)
+                        assertEquals(200, retention)
+                        applied = true
+                    },
+                )
+            }
+        }
         restoration.emulateSavedInstanceStateRestore()
         rule.onNodeWithText("Custom range").assertIsSelected().performClick()
         rule.onAllNodes(isDialog()).assertCountEquals(2)

@@ -64,15 +64,27 @@ class CESelectionTest {
             every { crop.height } returns 1000
             every { with(api) { any<Region>().getPattern(any()) } } returns crop
             every { crop.findMatches(any(), 0.01) } answers {
-                val score = when (firstArg<Pattern>()) { np -> npScore; default -> defaultScore; else -> ceScore }
+                val score = when (firstArg<Pattern>()) {
+                    np -> npScore
+                    default -> defaultScore
+                    else -> ceScore
+                }
                 sequenceOf(Match(Region(0, 0, 10, 10), score))
             }
             every { with(api) { any<Region>().find(any<Pattern>(), any()) } } answers {
                 val region = firstArg<Region>()
                 val pattern = secondArg<Pattern>()
                 val similarity = thirdArg<Double?>() ?: 0.80
-                val score = when (pattern) { np -> npScore; default -> defaultScore; else -> ceScore }
-                val matchedRegion = when (pattern) { first -> normal; third -> reward; else -> region }
+                val score = when (pattern) {
+                    np -> npScore
+                    default -> defaultScore
+                    else -> ceScore
+                }
+                val matchedRegion = when (pattern) {
+                    first -> normal
+                    third -> reward
+                    else -> region
+                }
                 if (score >= similarity) Match(matchedRegion, score) else null
             }
             selection = CESelection(api, prefs, star, grand)
@@ -82,7 +94,14 @@ class CESelectionTest {
     }
 
     @Test fun `NP and Default match at the bond effect similarity`() {
-        for ((np, default) in listOf(0.844 to 0.20, 0.987 to 0.362, 0.60 to 0.59, 0.59 to 0.60, 0.55 to 0.20, 0.20 to 0.20)) {
+        for ((np, default) in listOf(
+            0.844 to 0.20,
+            0.987 to 0.362,
+            0.60 to 0.59,
+            0.59 to 0.60,
+            0.55 to 0.20,
+            0.20 to 0.20,
+        )) {
             val f = Fixture()
             f.npScore = np
             f.defaultScore = default
@@ -151,14 +170,33 @@ class CESelectionTest {
         every { crop.findMatches(any(), 0.01) } answers {
             sequence {
                 openScans++
-                try { yield(Match(Region(0, 0, 10, 10), if (firstArg<Pattern>() == f.np) 0.30 else 0.95)) } finally { openScans-- }
+                try {
+                    yield(
+                        Match(
+                            Region(0, 0, 10, 10),
+                            if (firstArg<Pattern>() ==
+                                f.np
+                            ) {
+                                0.30
+                            } else {
+                                0.95
+                            },
+                        ),
+                    )
+                } finally {
+                    openScans--
+                }
             }
         }
         every { with(f.api) { any<Region>().getPattern(any()) } } returns crop
         assertTrue(f.check())
-        verify(exactly = 1) { f.messages.log(match {
-            it is ScriptLog.SupportCe && it.matched && it.np?.score == 0.30 && it.default?.score == 0.95
-        }) }
+        verify(exactly = 1) {
+            f.messages.log(
+                match {
+                    it is ScriptLog.SupportCe && it.matched && it.np?.score == 0.30 && it.default?.score == 0.95
+                },
+            )
+        }
         assertEquals(0, openScans)
         f.effect = BondCEEffectEnum.Default
         assertFalse(f.check())

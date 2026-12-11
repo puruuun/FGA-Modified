@@ -36,6 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w840dp-h800dp-hdpi")
 class CaptureGatingUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
 
     @Before fun installParser() {
@@ -50,7 +51,9 @@ class CaptureGatingUiTest {
     }
 
     private fun more(on: Boolean) = compose.setContent {
-        FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.Icons { fixture.More(captureOn = on) } } }
+        FGATheme {
+            CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.Icons { fixture.More(captureOn = on) } }
+        }
     }
     private fun title(res: Int) = context.getString(res)
     private fun tab(res: Int) = compose.onNodeWithText(title(res)).performClick()
@@ -61,16 +64,28 @@ class CaptureGatingUiTest {
             val node = compose.onNode(hasText(title(it)) and hasAnyAncestor(hasTestTag("more-tab:AdditionalFeatures")))
             if (shown) node.assertExists() else node.assertDoesNotExist()
         }
-        compose.onNode(hasText(title(R.string.capture_title)) and hasAnyAncestor(hasTestTag("more-tab:AdditionalFeatures"))).assertExists()
+        compose.onNode(
+            hasText(title(R.string.capture_title)) and hasAnyAncestor(hasTestTag("more-tab:AdditionalFeatures")),
+        ).assertExists()
         tab(R.string.p_storage)
         val icons = compose.onNode(hasText(title(R.string.icon_prefetch_title)))
         if (shown) icons.assertExists() else icons.assertDoesNotExist()
         compose.onNodeWithText(title(R.string.support_menu_extract_default_support_images)).assertExists()
     }
 
-    @Test fun switchOffHidesLogFeaturesButKeepsTheSettingsEntry() { more(false); assertFeatures(false) }
-    @Test fun switchOnShowsThem() { more(true); assertFeatures(true) }
-    @Test @Config(sdk = [28]) fun android9HidesIconDownloadAndFriendsEvenWithSwitchOn() {
+    @Test fun switchOffHidesLogFeaturesButKeepsTheSettingsEntry() {
+        more(false)
+        assertFeatures(false)
+    }
+
+    @Test fun switchOnShowsThem() {
+        more(true)
+        assertFeatures(true)
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun android9HidesIconDownloadAndFriendsEvenWithSwitchOn() {
         more(true)
         tab(R.string.p_additional_features)
         compose.onNodeWithText(title(R.string.friends_title)).assertDoesNotExist()
@@ -91,17 +106,31 @@ class CaptureGatingUiTest {
     }
 
     @Test fun mainScreenAccountCardsFollowTheSwitchWithoutLeaving() {
-        val store = context.getSharedPreferences("gating-main", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+        val store = context.getSharedPreferences("gating-main", Context.MODE_PRIVATE).also {
+            it.edit().clear().commit()
+        }
         val prefs = PrefsCore(PrefMaker(store), context)
         CaptureTracker.init(context)
-        CaptureTracker.onGameResponse("https://yfgo-game.netmarble.com/login/top", """{"response":[{"nid":"login","resCode":"00"}],
-            "cache":{"replaced":{"userGame":[{"userId":7001,"name":"Fictional","actMax":100}]}}}""".toByteArray(), null)
+        CaptureTracker.onGameResponse(
+            "https://yfgo-game.netmarble.com/login/top",
+            """{"response":[{"nid":"login","resCode":"00"}],
+            "cache":{"replaced":{"userGame":[{"userId":7001,"name":"Fictional","actMax":100}]}}}""".toByteArray(),
+            null,
+        )
         assertTrue(CaptureTracker.accounts.value.isNotEmpty())
-        compose.setContent { FGATheme {
-            val capture = rememberCaptureMain(prefs) {}
-            MainScreenContent(navigate = {}, overlayServiceStarted = false, toggleOverlayService = {},
-                accessibilityServiceStarted = true, toggleAccessibilityService = {}, capture = capture.state)
-        } }
+        compose.setContent {
+            FGATheme {
+                val capture = rememberCaptureMain(prefs) {}
+                MainScreenContent(
+                    navigate = {},
+                    overlayServiceStarted = false,
+                    toggleOverlayService = {},
+                    accessibilityServiceStarted = true,
+                    toggleAccessibilityService = {},
+                    capture = capture.state,
+                )
+            }
+        }
         compose.onAllNodesWithText("KR").assertCountEquals(0)
         compose.runOnIdle { prefs.captureTrackerEnabled.set(true) }
         compose.onAllNodesWithText("KR").assertCountEquals(1)
@@ -109,17 +138,33 @@ class CaptureGatingUiTest {
         compose.onAllNodesWithText("KR").assertCountEquals(0)
     }
 
-    @Test @Config(sdk = [28]) fun mainScreenAccountCardsStayHiddenOnAndroid9() {
-        val store = context.getSharedPreferences("gating-main", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+    @Test
+    @Config(sdk = [28])
+    fun mainScreenAccountCardsStayHiddenOnAndroid9() {
+        val store = context.getSharedPreferences("gating-main", Context.MODE_PRIVATE).also {
+            it.edit().clear().commit()
+        }
         val prefs = PrefsCore(PrefMaker(store), context).apply { captureTrackerEnabled.set(true) }
         CaptureTracker.init(context)
-        CaptureTracker.onGameResponse("https://yfgo-game.netmarble.com/login/top", """{"response":[{"nid":"login","resCode":"00"}],
-            "cache":{"replaced":{"userGame":[{"userId":7001,"name":"Fictional","actMax":100}]}}}""".toByteArray(), null)
-        compose.setContent { FGATheme {
-            val capture = rememberCaptureMain(prefs) {}
-            MainScreenContent(navigate = {}, overlayServiceStarted = false, toggleOverlayService = {},
-                accessibilityServiceStarted = true, toggleAccessibilityService = {}, capture = capture.state)
-        } }
+        CaptureTracker.onGameResponse(
+            "https://yfgo-game.netmarble.com/login/top",
+            """{"response":[{"nid":"login","resCode":"00"}],
+            "cache":{"replaced":{"userGame":[{"userId":7001,"name":"Fictional","actMax":100}]}}}""".toByteArray(),
+            null,
+        )
+        compose.setContent {
+            FGATheme {
+                val capture = rememberCaptureMain(prefs) {}
+                MainScreenContent(
+                    navigate = {},
+                    overlayServiceStarted = false,
+                    toggleOverlayService = {},
+                    accessibilityServiceStarted = true,
+                    toggleAccessibilityService = {},
+                    capture = capture.state,
+                )
+            }
+        }
         compose.onAllNodesWithText("KR").assertCountEquals(0)
     }
 }

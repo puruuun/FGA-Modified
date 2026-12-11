@@ -43,20 +43,33 @@ internal fun shopSource(state: ShopRecordsState, retry: () -> Unit = {}) = ShopR
 @Config(sdk = [32], qualifiers = "ko-w360dp-h2400dp-hdpi")
 class ShopRecordsUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val fixture by lazy { DashboardUiFixture() }
 
     private fun show(source: ShopRecordsSource?, hasShops: Boolean = true) {
         compose.setContent {
-            FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) {
-                AccountDashboardContent(fixture.data.copy(hasShopRecords = hasShops), fixture.names, "Alias", {}, {},
-                    initialSection = DashboardBlockId.ShopRecords, shopRecords = source)
-            } }
+            FGATheme {
+                CompositionLocalProvider(LocalNavigateBack provides {}) {
+                    AccountDashboardContent(
+                        fixture.data.copy(hasShopRecords = hasShops),
+                        fixture.names,
+                        "Alias",
+                        {},
+                        {},
+                        initialSection = DashboardBlockId.ShopRecords,
+                        shopRecords = source,
+                    )
+                }
+            }
         }
     }
 
-    private fun waitFor(tag: String) = compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
-    private fun waitGone(tag: String) = compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty() }
+    private fun waitFor(tag: String) = compose.waitUntil(5_000) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+    private fun waitGone(tag: String) =
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty() }
 
     @Test fun theBlockSitsInTheRenamedTabWithThePrismEstimates() {
         show(shopSource(ShopRecordsState(shopRecordsFixture(), RecordNameStatus.Ready)))

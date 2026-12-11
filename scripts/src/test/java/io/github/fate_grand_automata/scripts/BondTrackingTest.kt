@@ -43,7 +43,8 @@ class BondTrackingTest {
 
     @Test fun `obscured level up never fabricates a gain and only ten or above sets MAX`() {
         for (level in listOf(7, 9, 10, 11, 12, 16)) {
-            val ledger = BondLedger(); ledger.levelUp(0, level, 2)
+            val ledger = BondLedger()
+            ledger.levelUp(0, level, 2)
             assertEquals(if (level >= 10) setOf(3) else emptySet(), ledger.maxPositions(0))
             assertTrue(ledger.summary().slots.all { it.missedRuns == 0 && it.readRuns == 0 })
             assertEquals(1, ledger.summary().levelUpMissedRuns)
@@ -60,13 +61,16 @@ class BondTrackingTest {
         ledger.normal(1, listOf(gain, gain, BondValue.Max, gain, gain))
         assertEquals(setOf(3), ledger.maxPositions(1))
         val slot = ledger.summary().slots.single { it.position == 3 }
-        assertEquals(0L, slot.total); assertEquals(1, slot.readRuns); assertEquals(0, slot.missedRuns)
+        assertEquals(0L, slot.total)
+        assertEquals(1, slot.readRuns)
+        assertEquals(0, slot.missedRuns)
         assertEquals(1, ledger.summary().levelUpMissedRuns)
     }
 
     @Test fun `level up run with unmapped or unknown level reports no ordinary misses`() {
         for ((reached, index) in listOf<Pair<Int?, Int?>>(null to null, null to 2, 12 to null)) {
-            val ledger = BondLedger(); ledger.levelUp(0, reached, index)
+            val ledger = BondLedger()
+            ledger.levelUp(0, reached, index)
             assertTrue(ledger.summary().slots.all { it.missedRuns == 0 && it.readRuns == 0 })
             assertEquals(1, ledger.summary().levelUpMissedRuns)
         }
@@ -110,7 +114,8 @@ class BondTrackingTest {
         ledger.normal(0, listOf(gain, BondValue.Unknown, BondValue.Max, gain, BondValue.Unknown))
         assertEquals(listOf(7408L, 0, 0, 7408, 0), ledger.summary().slots.map { it.total })
         assertEquals(listOf(0, 1, 0, 0, 1), ledger.summary().slots.map { it.missedRuns })
-        val short = BondLedger(); short.normal(0, List(4) { BondValue.Max })
+        val short = BondLedger()
+        short.normal(0, List(4) { BondValue.Max })
         assertTrue(short.maxPositions(0).isEmpty())
     }
 
@@ -162,7 +167,9 @@ class BondTrackingTest {
             every { config.stopOnBondMax } returns true
             every { config.bondMaxIgnoredCharacters } returns emptySet()
         }
-        fun start() { tracker.beginBattle() }
+        fun start() {
+            tracker.beginBattle()
+        }
 
         val onlys = mutableListOf<Set<Int>?>()
         val settledArgs = mutableListOf<Map<Int, BondValue>>()
@@ -199,36 +206,58 @@ class BondTrackingTest {
 
     @Test fun `normal MAX respects watched result characters`() {
         for (ignored in listOf(false, true)) {
-            val f = Fixture(); f.start()
+            val f = Fixture()
+            f.start()
             every { f.config.bondMaxIgnoredCharacters } returns if (ignored) setOf(3) else emptySet()
             f.script(BondFrame.Normal(List(5) { if (it == 2) BondValue.Max else BondValue.Gain(1, 2) }))
-            if (ignored) { f.tracker.process(); assertEquals(0, f.state.runs); assertEquals(listOf<Set<Int>?>(null), f.onlys) }
-            else {
+            if (ignored) {
+                f.tracker.process()
+                assertEquals(0, f.state.runs)
+                assertEquals(listOf<Set<Int>?>(null), f.onlys)
+            } else {
                 val error = assertFailsWith<AutoBattle.BattleExitException> { f.tracker.process() }
                 assertEquals(listOf(3), (error.reason as AutoBattle.ExitReason.BondMax).positions)
                 assertEquals(1, f.state.runs)
                 assertEquals(listOf(null, setOf(2)), f.onlys)
-                assertEquals(listOf(emptyMap(), (0..4).filter { it != 2 }.associateWith { BondValue.Gain(1, 2) }), f.settledArgs)
+                assertEquals(
+                    listOf(
+                        emptyMap(),
+                        (0..4).filter {
+                            it != 2
+                        }.associateWith { BondValue.Gain(1, 2) },
+                    ),
+                    f.settledArgs,
+                )
             }
         }
     }
+
     @Test fun `levels below ten and unknown continue while gains remain missing`() {
         for (frame in listOf(BondFrame.LevelUp(7, 2), BondFrame.LevelUp(9, 2), BondFrame.LevelUp(null, 2))) {
-            val f = Fixture(); f.start(); every { f.reader.read() } returns frame
-            f.tracker.process(); assertEquals(0, f.state.runs)
+            val f = Fixture()
+            f.start()
+            every { f.reader.read() } returns frame
+            f.tracker.process()
+            assertEquals(0, f.state.runs)
             assertTrue(f.tracker.summary()!!.slots.all { it.missedRuns == 0 && it.readRuns == 0 })
             assertEquals(1, f.tracker.summary()!!.levelUpMissedRuns)
         }
     }
 
     @Test fun `all reached levels ten through sixteen stop with or without a column`() {
-        for (level in 10..16) for (column in listOf(null, 0, 2, 4)) {
-            val f = Fixture()
-            every { f.config.bondMaxIgnoredCharacters } returns (1..5).toSet()
-            every { f.reader.read() } returns BondFrame.LevelUp(level, column)
-            assertIs<AutoBattle.ExitReason.BondMax>(assertFailsWith<AutoBattle.BattleExitException> { f.tracker.process() }.reason)
-            assertEquals(1, f.state.runs)
-            verify(exactly = 2) { f.reader.read(true) }
+        for (level in 10..16) {
+            for (column in listOf(null, 0, 2, 4)) {
+                val f = Fixture()
+                every { f.config.bondMaxIgnoredCharacters } returns (1..5).toSet()
+                every { f.reader.read() } returns BondFrame.LevelUp(level, column)
+                assertIs<AutoBattle.ExitReason.BondMax>(
+                    assertFailsWith<AutoBattle.BattleExitException> {
+                        f.tracker.process()
+                    }.reason,
+                )
+                assertEquals(1, f.state.runs)
+                verify(exactly = 2) { f.reader.read(true) }
+            }
         }
     }
 
@@ -260,13 +289,21 @@ class BondTrackingTest {
         assertNull(BondReader.digitWidth(blank, 90, 55))
         val line = blank.copyOf().also { for (x in 10..60) it[20 * 90 + x] = 255.toByte() }
         assertNull(BondReader.digitWidth(line, 90, 55))
-        val strokes = blank.copyOf().also { for (y in 12..47) for (x in listOf(30,31,32,68,69,70)) it[y * 90 + x] = 200.toByte() }
+        val strokes = blank.copyOf().also {
+            for (y in 12..47) {
+                for (x in listOf(30, 31, 32, 68, 69, 70)) {
+                    it[y * 90 + x] =
+                        200.toByte()
+                }
+            }
+        }
         assertEquals(41, BondReader.digitWidth(strokes, 90, 55))
         assertNull(BondReader.digitWidth(strokes, 91, 55))
     }
 
     @Test fun `five gains read in the first frame are accepted from that one frame`() {
-        val f = Fixture(); f.start()
+        val f = Fixture()
+        f.start()
         every { f.config.stopOnBondMax } returns false
         f.script(normal(BondValue.Gain(7, 3)), normal(BondValue.Gain(8, 3)))
         f.tracker.process()
@@ -281,7 +318,10 @@ class BondTrackingTest {
         f.script(normal(a, u, a, u, a), normal(a, u, a, a, a), normal(u, a, u, u, u))
         f.tracker.process()
         assertEquals(listOf<Set<Int>?>(null, setOf(1, 3), setOf(1)), f.onlys)
-        assertEquals(listOf(emptyMap(), mapOf(0 to a, 2 to a, 4 to a), mapOf(0 to a, 2 to a, 3 to a, 4 to a)), f.settledArgs)
+        assertEquals(
+            listOf(emptyMap(), mapOf(0 to a, 2 to a, 4 to a), mapOf(0 to a, 2 to a, 3 to a, 4 to a)),
+            f.settledArgs,
+        )
         assertTrue(f.tracker.summary()!!.slots.all { it.total == 2532L })
     }
 
@@ -309,7 +349,13 @@ class BondTrackingTest {
         val f = Fixture()
         every { f.config.stopOnBondMax } returns false
         every { f.api.messages.log(capture(logs)) } just Runs
-        f.script(listOf(normal(a, a, a, a, u), normal(u), normal(u)), reasons = mapOf(0 to mapOf(4 to blank), 1 to mapOf(4 to blank)))
+        f.script(
+            listOf(normal(a, a, a, a, u), normal(u), normal(u)),
+            reasons = mapOf(
+                0 to mapOf(4 to blank),
+                1 to mapOf(4 to blank),
+            ),
+        )
         f.tracker.process()
         assertEquals(listOf<Set<Int>?>(null, setOf(4)), f.onlys)
         val lines = logs.filterIsInstance<ScriptLog.Bond>().map { it.message }
@@ -342,7 +388,13 @@ class BondTrackingTest {
     @Test fun `an empty column costs one more frame and the others are not read again`() {
         val f = Fixture()
         every { f.config.stopOnBondMax } returns false
-        f.script(listOf(normal(gain, gain, gain, gain, u)), reasons = mapOf(0 to mapOf(4 to blank), 1 to mapOf(4 to blank)))
+        f.script(
+            listOf(normal(gain, gain, gain, gain, u)),
+            reasons = mapOf(
+                0 to mapOf(4 to blank),
+                1 to mapOf(4 to blank),
+            ),
+        )
         f.tracker.process()
         assertEquals(listOf<Set<Int>?>(null, setOf(4)), f.onlys)
     }
@@ -380,7 +432,8 @@ class BondTrackingTest {
 
     @Test fun `a later frame that is not the result keeps the MAX and gains already settled`() {
         for (other in listOf(BondFrame.Other, BondFrame.LevelUp(7, null))) {
-            val f = Fixture(); f.start()
+            val f = Fixture()
+            f.start()
             f.script(normal(gain, u, gain, gain, m), normal(m), other)
             assertFailsWith<AutoBattle.BattleExitException> { f.tracker.process() }
             assertEquals(1, f.state.runs)
@@ -396,6 +449,7 @@ class BondTrackingTest {
         assertEquals((1..5).toList(), (error.reason as AutoBattle.ExitReason.BondMax).positions)
         assertEquals(1, capture.state.runs)
     }
+
     @Test fun `a watched MAX needs two consecutive frames and unknown gaps do not relax that`() {
         for (sequence in listOf(listOf(m, u, m, u), listOf(u, m, u, m), listOf(m, u, u, u))) {
             val f = Fixture()
@@ -416,11 +470,16 @@ class BondTrackingTest {
 
     @Test fun `MAX that cannot stop the run is accepted from one frame`() {
         for (config in listOf("ignored", "stop off")) {
-            val f = Fixture(); f.start()
-            if (config == "ignored") every { f.config.bondMaxIgnoredCharacters } returns (1..5).toSet()
-            else every { f.config.stopOnBondMax } returns false
+            val f = Fixture()
+            f.start()
+            if (config == "ignored") {
+                every { f.config.bondMaxIgnoredCharacters } returns (1..5).toSet()
+            } else {
+                every { f.config.stopOnBondMax } returns false
+            }
             f.script(normal(m), normal(u))
-            f.tracker.process(); f.tracker.finishResult()
+            f.tracker.process()
+            f.tracker.finishResult()
             assertEquals(0, f.state.runs)
             assertEquals(1, f.onlys.size, config)
             assertTrue(f.tracker.summary()!!.slots.all { it.readRuns == 1 && it.missedRuns == 0 })
@@ -435,6 +494,7 @@ class BondTrackingTest {
         assertEquals(listOf<Set<Int>?>(null, setOf(0)), f.onlys)
         assertTrue(f.tracker.summary()!!.slots.all { it.total == 7408L })
     }
+
     @Test fun `each result waits out the counter animation before its first OCR even with faster waits`() {
         val f = Fixture()
         every { f.config.stopOnBondMax } returns false
@@ -465,8 +525,10 @@ class BondTrackingTest {
                 every { f.config.trackBond } returns false
                 every { f.config.stopOnBondMax } returns false
             }
-            f.tracker.beginBattle(); f.tracker.finishResult()
-            assertFalse(f.tracker.isScreen()); assertNull(f.tracker.summary())
+            f.tracker.beginBattle()
+            f.tracker.finishResult()
+            assertFalse(f.tracker.isScreen())
+            assertNull(f.tracker.summary())
             verify { f.reader wasNot Called }
         }
     }
@@ -476,11 +538,13 @@ class BondTrackingTest {
         every { f.config.trackBond } returns false
         every { f.config.bondMaxIgnoredCharacters } returns (1..5).toSet()
         every { f.reader.read(false) } returns BondFrame.Normal(List(5) { BondValue.Max })
-        f.start(); f.tracker.process()
+        f.start()
+        f.tracker.process()
         assertNull(f.tracker.summary())
         verify(exactly = 4) { f.reader.read(false) }
         verify(exactly = 0) { f.reader.read(true) }
     }
+
     @Test fun `tracking can begin directly on the result screen without seeing a battle or party`() {
         val f = Fixture()
         every { f.config.stopOnBondMax } returns false
@@ -489,6 +553,7 @@ class BondTrackingTest {
         assertEquals(listOf(11L, 12L, 13L, 14L, 15L), f.tracker.summary()!!.slots.map { it.total })
         verify(exactly = 1) { f.reader.read(true) }
     }
+
     @Test fun `each of the five watched result columns can independently stop the cleared quest`() {
         for (character in 1..5) {
             val f = Fixture()
@@ -500,6 +565,7 @@ class BondTrackingTest {
             assertEquals(listOf<Set<Int>?>(null, setOf(character - 1)), f.onlys)
         }
     }
+
     @Test fun `a single watched MAX is not a stop when the next frame is no longer the result`() {
         val f = Fixture()
         f.script(normal(m), BondFrame.Other)
@@ -507,15 +573,20 @@ class BondTrackingTest {
         assertEquals(0, f.state.runs)
         assertTrue(f.tracker.summary()!!.slots.all { it.missedRuns == 1 })
     }
+
     @Test fun `two consecutive quest results accumulate five columns independently and session totals reset`() {
         val f = Fixture()
         every { f.config.stopOnBondMax } returns false
         f.start()
         every { f.reader.read() } returns BondFrame.Normal(List(5) { BondValue.Gain(it + 1, 10) })
-        f.tracker.process(); f.tracker.process(); f.tracker.finishResult()
-        f.state.nextRun(); f.tracker.beginBattle()
+        f.tracker.process()
+        f.tracker.process()
+        f.tracker.finishResult()
+        f.state.nextRun()
+        f.tracker.beginBattle()
         every { f.reader.read() } returns BondFrame.Normal(List(5) { BondValue.Gain(it + 1, 20) })
-        f.tracker.process(); f.tracker.finishResult()
+        f.tracker.process()
+        f.tracker.finishResult()
         assertEquals(listOf(32L, 34L, 36L, 38L, 40L), f.tracker.summary()!!.slots.map { it.total })
         assertTrue(f.tracker.summary()!!.slots.all { it.readRuns == 2 && it.missedRuns == 0 })
         assertTrue(Fixture().tracker.summary()!!.slots.isEmpty())
@@ -527,7 +598,8 @@ class BondTrackingTest {
         every { f.reader.read() } returns BondFrame.Normal(List(5) { BondValue.Gain(10, 2) })
         f.tracker.process()
         f.state.nextRun()
-        every { f.reader.read() } returns BondFrame.Normal(List(5) { if (it == 1) BondValue.Max else BondValue.Gain(20, 3) })
+        every { f.reader.read() } returns
+            BondFrame.Normal(List(5) { if (it == 1) BondValue.Max else BondValue.Gain(20, 3) })
         f.tracker.process()
         assertEquals(1, f.state.runs)
         assertEquals(12L, f.tracker.summary()!!.slots[1].total)
@@ -537,5 +609,4 @@ class BondTrackingTest {
         assertEquals(listOf(1), (error.reason as AutoBattle.ExitReason.BondMax).positions)
         assertEquals(3, f.state.runs)
     }
-
 }

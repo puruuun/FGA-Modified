@@ -74,9 +74,17 @@ private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
 
 @Composable
 internal fun DashboardOverview(
-    data: DashboardData, names: GameNameMap, friendCount: Int?, battle: BattleLogEntry?, outside: OutsideLogEntry?,
-    now: Long, wide: Boolean, openLogs: () -> Unit, progress: DashboardProgress = DashboardProgress(),
-    eventMissions: List<EventMissionLine> = emptyList(), openEventMissions: () -> Unit = {},
+    data: DashboardData,
+    names: GameNameMap,
+    friendCount: Int?,
+    battle: BattleLogEntry?,
+    outside: OutsideLogEntry?,
+    now: Long,
+    wide: Boolean,
+    openLogs: () -> Unit,
+    progress: DashboardProgress = DashboardProgress(),
+    eventMissions: List<EventMissionLine> = emptyList(),
+    openEventMissions: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().testTag("dashboard-overview"), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         val first: @Composable ColumnScope.() -> Unit = {
@@ -91,9 +99,11 @@ internal fun DashboardOverview(
             if (battle != null || outside != null) OverviewRecent(battle, outside, names, openLogs)
             if (wide) OverviewAccount(data, friendCount, now)
         }
-        if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp), content = first)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp), content = second)
+        if (wide) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp), content = first)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp), content = second)
+            }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp), content = first)
             Column(verticalArrangement = Arrangement.spacedBy(20.dp), content = second)
@@ -108,13 +118,23 @@ internal fun OverviewTitle(text: String) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
-internal fun weeklyDates(start: Long, end: Long, locale: Locale = Locale.getDefault(), timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()): Pair<String, String> {
+internal fun weeklyDates(
+    start: Long,
+    end: Long,
+    locale: Locale = Locale.getDefault(),
+    timeZone: java.util.TimeZone = java.util.TimeZone.getDefault(),
+): Pair<String, String> {
     val format = SimpleDateFormat("MM-dd", locale).apply { this.timeZone = timeZone }
     return format.format(Date(start * 1000)) to format.format(Date((end - 1) * 1000))
 }
 
 @Composable
-private fun OverviewProgress(progress: DashboardProgress, now: Long, eventMissions: List<EventMissionLine>, openEventMissions: () -> Unit) {
+private fun OverviewProgress(
+    progress: DashboardProgress,
+    now: Long,
+    eventMissions: List<EventMissionLine>,
+    openEventMissions: () -> Unit,
+) {
     if (progress.isEmpty(now) && eventMissions.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("overview-progress")) {
         OverviewTitle(stringResource(R.string.dashboard_overview_progress))
@@ -122,23 +142,33 @@ private fun OverviewProgress(progress: DashboardProgress, now: Long, eventMissio
             val (from, to) = weeklyDates(weekly.start, weekly.end)
             Text(
                 stringResource(R.string.dashboard_progress_weekly, from, to, weekly.done, weekly.total),
-                Modifier.testTag("overview-progress-weekly"), style = MaterialTheme.typography.bodyMedium.tabular(),
+                Modifier.testTag("overview-progress-weekly"),
+                style = MaterialTheme.typography.bodyMedium.tabular(),
             )
         }
         progress.running(now).forEach { event ->
             // owner 2026-11-23
             val color = MaterialTheme.colorScheme.primary
-            Column(Modifier.fillMaxWidth().testTag("overview-progress-event:${event.eventId}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                Modifier.fillMaxWidth().testTag("overview-progress-event:${event.eventId}"),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 if (event.max != null) {
                     Text(
-                        "${event.name} · ${event.points.grouped()} / ${event.max.grouped()}", style = MaterialTheme.typography.bodyMedium.tabular(),
+                        "${event.name} · ${event.points.grouped()} / ${event.max.grouped()}",
+                        style = MaterialTheme.typography.bodyMedium.tabular(),
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    SegmentedBar(listOf(event.fraction to color), Modifier.testTag("overview-progress-bar:${event.eventId}"))
-                } else Text(
-                    stringResource(R.string.dashboard_progress_event_open, event.name, event.points.grouped()),
-                    style = MaterialTheme.typography.bodyMedium.tabular(),
-                )
+                    SegmentedBar(
+                        listOf(event.fraction to color),
+                        Modifier.testTag("overview-progress-bar:${event.eventId}"),
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.dashboard_progress_event_open, event.name, event.points.grouped()),
+                        style = MaterialTheme.typography.bodyMedium.tabular(),
+                    )
+                }
             }
         }
         OverviewEventMissions(eventMissions, openEventMissions)
@@ -156,11 +186,21 @@ private fun OverviewFruits(data: DashboardData, names: GameNameMap) {
                 val name = resourceName(2, id, names)
                 var iconShown by remember(id) { mutableStateOf(false) }
                 Row(
-                    Modifier.testTag("overview-fruit:$id").semantics(mergeDescendants = true) { contentDescription = "$name, ${count.grouped()}" },
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    Modifier.testTag("overview-fruit:$id").semantics(mergeDescendants = true) {
+                        contentDescription =
+                            "$name, ${count.grouped()}"
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     ResourceIcon(2, id, names) { iconShown = it }
-                    if (!iconShown) Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!iconShown) {
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(count.grouped(), style = MaterialTheme.typography.bodyLarge.tabular())
                 }
             }
@@ -175,8 +215,22 @@ private fun OverviewResourceList(data: DashboardData, names: GameNameMap) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.testTag("overview-resources")) {
         OverviewTitle(stringResource(R.string.dashboard_overview_resources))
         rows.forEach { row ->
-            val name = if (row.key == TEAPOT_ROW) stringResource(R.string.dashboard_teapots) else resourceName(2, row.id!!, names)
-            val note = if (row.id == 2L) data.freePaid?.let { (free, paid) -> stringResource(R.string.capture_stone_split, free.grouped(), paid.grouped()) } else null
+            val name = if (row.key ==
+                TEAPOT_ROW
+            ) {
+                stringResource(R.string.dashboard_teapots)
+            } else {
+                resourceName(2, row.id!!, names)
+            }
+            val note = if (row.id ==
+                2L
+            ) {
+                data.freePaid?.let { (free, paid) ->
+                    stringResource(R.string.capture_stone_split, free.grouped(), paid.grouped())
+                }
+            } else {
+                null
+            }
             ResourceRow(row, name, note, names)
         }
     }
@@ -185,14 +239,19 @@ private fun OverviewResourceList(data: DashboardData, names: GameNameMap) {
 @Composable
 private fun ResourceRow(row: OverviewResource, name: String, note: String?, names: GameNameMap) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 36.dp).testTag("overview-resource:${row.key}"), verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth().heightIn(min = 36.dp).testTag("overview-resource:${row.key}"),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.size(32.dp)) { row.iconId?.let { ResourceIcon(2, it, names) } }
         Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            note.orEmpty(), Modifier.weight(1f).testTag("overview-resource-note:${row.key}"), style = MaterialTheme.typography.bodySmall.tabular(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            note.orEmpty(),
+            Modifier.weight(1f).testTag("overview-resource-note:${row.key}"),
+            style = MaterialTheme.typography.bodySmall.tabular(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(row.count.grouped(), style = MaterialTheme.typography.bodyLarge.tabular(), textAlign = TextAlign.End)
     }
@@ -205,25 +264,56 @@ private fun OverviewServants(servants: List<DashboardServant>, catalog: List<Atl
         OverviewTitle(stringResource(R.string.dashboard_overview_servants))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             val owned = summary.total?.let { "${summary.owned} / $it" } ?: summary.owned.toString()
-            LabeledValue(stringResource(R.string.dashboard_stat_owned), owned, Modifier.weight(1f).testTag("overview-servants-owned"))
-            LabeledValue(stringResource(R.string.dashboard_stat_star5_np), summary.star5Np.toString(), Modifier.weight(1f).testTag("overview-servants-star5-np"))
-            LabeledValue(stringResource(R.string.dashboard_stat_all_np), summary.allNp.toString(), Modifier.weight(1f).testTag("overview-servants-all-np"))
+            LabeledValue(
+                stringResource(R.string.dashboard_stat_owned),
+                owned,
+                Modifier.weight(1f).testTag("overview-servants-owned"),
+            )
+            LabeledValue(
+                stringResource(R.string.dashboard_stat_star5_np),
+                summary.star5Np.toString(),
+                Modifier.weight(1f).testTag("overview-servants-star5-np"),
+            )
+            LabeledValue(
+                stringResource(R.string.dashboard_stat_all_np),
+                summary.allNp.toString(),
+                Modifier.weight(1f).testTag("overview-servants-all-np"),
+            )
         }
         summary.rarities.forEach { row ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 28.dp).testTag("overview-rarity:${row.rarity}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 28.dp).testTag("overview-rarity:${row.rarity}"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text("★${row.rarity}", Modifier.width(32.dp), style = MaterialTheme.typography.bodyMedium.tabular())
-                if (row.total != null) SegmentedBar(
-                    listOf((if (row.total > 0) row.owned.toFloat() / row.total else 0f) to MaterialTheme.colorScheme.primary),
-                    Modifier.weight(1f).testTag("overview-rarity-bar:${row.rarity}"),
-                ) else Spacer(Modifier.weight(1f))
+                if (row.total != null) {
+                    SegmentedBar(
+                        listOf(
+                            (if (row.total > 0) row.owned.toFloat() / row.total else 0f) to
+                                MaterialTheme.colorScheme.primary,
+                        ),
+                        Modifier.weight(1f).testTag("overview-rarity-bar:${row.rarity}"),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
                 Text(
-                    row.total?.let { "${row.owned} / $it" } ?: row.owned.toString(), Modifier.widthIn(min = 72.dp),
-                    style = MaterialTheme.typography.bodyMedium.tabular(), textAlign = TextAlign.End, maxLines = 1, softWrap = false,
+                    row.total?.let { "${row.owned} / $it" } ?: row.owned.toString(),
+                    Modifier.widthIn(min = 72.dp),
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    softWrap = false,
                 )
                 Text(
-                    stringResource(R.string.dashboard_col_np) + " " + row.np, Modifier.widthIn(min = 56.dp),
-                    style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End, maxLines = 1, softWrap = false,
+                    stringResource(R.string.dashboard_col_np) + " " + row.np,
+                    Modifier.widthIn(min = 56.dp),
+                    style = MaterialTheme.typography.bodySmall.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }
@@ -240,11 +330,19 @@ private fun OverviewStorage(storage: DashboardStorage) {
                 val secondary = MaterialTheme.colorScheme.secondary
                 val limit = storage.servantLimit
                 BarHeader(stringResource(R.string.dashboard_servants_others), storage.servants + storage.others, limit)
-                if (limit != null && limit > 0) SegmentedBar(
-                    listOf(storage.servants.toFloat() / limit to primary, storage.others.toFloat() / limit to secondary),
-                    Modifier.testTag("overview-storage-bar"),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (limit != null && limit > 0) {
+                    SegmentedBar(
+                        listOf(
+                            storage.servants.toFloat() / limit to primary,
+                            storage.others.toFloat() / limit to secondary,
+                        ),
+                        Modifier.testTag("overview-storage-bar"),
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Legend(primary, stringResource(R.string.dashboard_legend_servants), storage.servants)
                     Legend(secondary, stringResource(R.string.dashboard_legend_others), storage.others)
                 }
@@ -252,12 +350,18 @@ private fun OverviewStorage(storage: DashboardStorage) {
                 storage.equipLimit?.takeIf { it > 0 }?.let {
                     SegmentedBar(listOf(storage.equips.toFloat() / it to primary), Modifier.testTag("overview-ce-bar"))
                 }
-            } else LabeledValue(stringResource(R.string.dashboard_total), storage.total.toString())
+            } else {
+                LabeledValue(stringResource(R.string.dashboard_total), storage.total.toString())
+            }
         }
         if (storage.commandCodes != null || storage.secondStorage != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                storage.commandCodes?.let { LabeledValue(stringResource(R.string.dashboard_command_codes), it.toString(), Modifier.weight(1f)) }
-                storage.secondStorage?.let { LabeledValue(stringResource(R.string.dashboard_second_storage), it.toString(), Modifier.weight(1f)) }
+                storage.commandCodes?.let {
+                    LabeledValue(stringResource(R.string.dashboard_command_codes), it.toString(), Modifier.weight(1f))
+                }
+                storage.secondStorage?.let {
+                    LabeledValue(stringResource(R.string.dashboard_second_storage), it.toString(), Modifier.weight(1f))
+                }
             }
         }
     }
@@ -267,7 +371,12 @@ private fun OverviewStorage(storage: DashboardStorage) {
 private fun BarHeader(label: String, count: Int, limit: Long?) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text("$count${limit?.let { " / ${it.grouped()}" }.orEmpty()}", style = MaterialTheme.typography.bodyMedium.tabular())
+        Text(
+            "$count${limit?.let {
+                " / ${it.grouped()}"
+            }.orEmpty()}",
+            style = MaterialTheme.typography.bodyMedium.tabular(),
+        )
     }
 }
 
@@ -290,7 +399,11 @@ internal fun SegmentedBar(segments: List<Pair<Float, Color>>, modifier: Modifier
 private fun Legend(color: Color, label: String, count: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(color))
-        Text("$label $count", style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "$label $count",
+            style = MaterialTheme.typography.bodySmall.tabular(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -303,7 +416,12 @@ private fun LabeledValue(label: String, value: String, modifier: Modifier = Modi
 }
 
 @Composable
-private fun OverviewRecent(battle: BattleLogEntry?, outside: OutsideLogEntry?, names: GameNameMap, openLogs: () -> Unit) {
+private fun OverviewRecent(
+    battle: BattleLogEntry?,
+    outside: OutsideLogEntry?,
+    names: GameNameMap,
+    openLogs: () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("overview-recent")) {
         OverviewTitle(stringResource(R.string.dashboard_overview_recent))
         battle?.let {
@@ -314,16 +432,21 @@ private fun OverviewRecent(battle: BattleLogEntry?, outside: OutsideLogEntry?, n
                 }
                 val gains = it.gains?.let(::battleResources).orEmpty()
                 Text(
-                    if (gains.isEmpty()) it.reasonText else gainLine(gains, names), style = MaterialTheme.typography.bodySmall,
+                    if (gains.isEmpty()) it.reasonText else gainLine(gains, names),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         outside?.let {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("${date(it.startedAt / 1000)} – ${date(it.endedAt / 1000)}", style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    gainLine(outsideResources(it.period.total, it.period.fruitUsed), names), style = MaterialTheme.typography.bodySmall,
+                    "${date(it.startedAt / 1000)} – ${date(it.endedAt / 1000)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    gainLine(outsideResources(it.period.total, it.period.fruitUsed), names),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -335,25 +458,54 @@ private fun OverviewRecent(battle: BattleLogEntry?, outside: OutsideLogEntry?, n
 }
 
 @Composable
-private fun gainLine(resources: List<LogResource>, names: GameNameMap): String =
-    resources.take(3).map { "${resourceName(it.type, it.id, names)} ${it.count?.let(::signedOutsideCount) ?: "—"}" }.joinToString(" · ")
+private fun gainLine(resources: List<LogResource>, names: GameNameMap): String = resources.take(3).map {
+    "${resourceName(it.type, it.id, names)} ${it.count?.let(::signedOutsideCount) ?: "—"}"
+}.joinToString(" · ")
 
 @Composable
 private fun OverviewAccount(data: DashboardData, friendCount: Int?, now: Long) {
     val profile = data.profile
     val fields = buildList {
         profile["friendCode"]?.let { add(Triple("friendCode", R.string.dashboard_friend_code, it)) }
-        profile["friendPoint"]?.let { add(Triple("friendPoint", R.string.dashboard_friend_points, it.toLongOrNull()?.grouped() ?: it)) }
+        profile["friendPoint"]?.let {
+            add(
+                Triple(
+                    "friendPoint",
+                    R.string.dashboard_friend_points,
+                    it.toLongOrNull()?.grouped() ?: it,
+                ),
+            )
+        }
         profile["exp"]?.let { add(Triple("exp", R.string.dashboard_exp, it.toLongOrNull()?.grouped() ?: it)) }
         profile["costMax"]?.let { add(Triple("cost", R.string.dashboard_cost, it.toLongOrNull()?.grouped() ?: it)) }
-        profile["friendKeep"]?.let { add(Triple("friends", R.string.dashboard_friends, friendLimitText(it, friendCount))) }
-        profile["createdAt"]?.let { add(Triple("created", R.string.dashboard_created, it.toLongOrNull()?.let(::date) ?: it)) }
+        profile["friendKeep"]?.let {
+            add(Triple("friends", R.string.dashboard_friends, friendLimitText(it, friendCount)))
+        }
+        profile["createdAt"]?.let {
+            add(
+                Triple(
+                    "created",
+                    R.string.dashboard_created,
+                    it.toLongOrNull()?.let(::date) ?: it,
+                ),
+            )
+        }
         data.login?.let { login ->
             login.total?.let { add(Triple("loginTotal", R.string.dashboard_login_total, loginDays(it))) }
             login.seq?.let { add(Triple("loginSeq", R.string.dashboard_login_seq, loginDays(it))) }
             val left = login.daysLeft
             if (login.nextRewardDay != null && left != null) {
-                add(Triple("loginNext", R.string.dashboard_login_next, stringResource(R.string.dashboard_login_next_value, loginDays(login.nextRewardDay), loginDays(left))))
+                add(
+                    Triple(
+                        "loginNext",
+                        R.string.dashboard_login_next,
+                        stringResource(
+                            R.string.dashboard_login_next_value,
+                            loginDays(login.nextRewardDay),
+                            loginDays(left),
+                        ),
+                    ),
+                )
             }
         }
         add(Triple("snapshot", R.string.dashboard_snapshot, date(data.snapshotTime)))
@@ -365,24 +517,42 @@ private fun OverviewAccount(data: DashboardData, friendCount: Int?, now: Long) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("overview-account")) {
         OverviewTitle(stringResource(R.string.dashboard_overview_account))
         FlowRow(
-            Modifier.fillMaxWidth(), maxItemsInEachRow = 2, verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth(),
+            maxItemsInEachRow = 2,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             fields.forEach { (key, label, value) ->
-                if (key == "friendCode") Row(Modifier.weight(1f).testTag("overview-account:$key"), verticalAlignment = Alignment.CenterVertically) {
-                    LabeledValue(stringResource(label), value, Modifier.weight(1f, fill = false))
-                    IconButton(onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(android.content.ClipData.newPlainText("", value))) } }, modifier = Modifier.testTag("overview-friend-code-copy")) {
-                        Icon(Icons.Default.ContentCopy, stringResource(R.string.dashboard_copy))
+                if (key ==
+                    "friendCode"
+                ) {
+                    Row(
+                        Modifier.weight(1f).testTag("overview-account:$key"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LabeledValue(stringResource(label), value, Modifier.weight(1f, fill = false))
+                        IconButton(onClick = {
+                            scope.launch {
+                                clipboard.setClipEntry(ClipEntry(android.content.ClipData.newPlainText("", value)))
+                            }
+                        }, modifier = Modifier.testTag("overview-friend-code-copy")) {
+                            Icon(Icons.Default.ContentCopy, stringResource(R.string.dashboard_copy))
+                        }
                     }
-                } else LabeledValue(stringResource(label), value, Modifier.weight(1f).testTag("overview-account:$key"))
+                } else {
+                    LabeledValue(stringResource(label), value, Modifier.weight(1f).testTag("overview-account:$key"))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun loginDays(days: Long): String =
-    pluralStringResource(R.plurals.dashboard_login_days, days.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), days.grouped())
+private fun loginDays(days: Long): String = pluralStringResource(
+    R.plurals.dashboard_login_days,
+    days.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(),
+    days.grouped(),
+)
 
 internal fun friendLimitText(keep: String, count: Int?): String {
     val limit = keep.toLongOrNull()?.grouped() ?: keep

@@ -40,10 +40,13 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w360dp-h800dp-hdpi")
 class LogFilterResetTest {
     private val rule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(rule)
 
-    private fun out(id: String, item: Long) = outsideFixture(id).copy(period = OutsidePeriod("fictionalA", 1)
-        .add(ChangeSource.of("present/receive"), AccountDelta(items = mapOf(item to 1L)), 2))
+    private fun out(id: String, item: Long) = outsideFixture(id).copy(
+        period = OutsidePeriod("fictionalA", 1)
+            .add(ChangeSource.of("present/receive"), AccountDelta(items = mapOf(item to 1L)), 2),
+    )
     private val gear = out("gear", 6510)
     private val gem = out("gem", 6001)
     private val fruit = out("fruit", 7000)
@@ -51,9 +54,13 @@ class LogFilterResetTest {
     private fun card(id: String) = rule.onNodeWithTag("log-card:outside:$id")
     private fun chip(key: String) = rule.onNodeWithTag("log-filter-resource:$key")
     private val names = GameNameMap(items = mapOf(6510L to "무간의 톱니바퀴", 6001L to "검의 휘석", 7000L to "황금색 과일"))
-    private fun pick(key: String) { chip(key).performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
+    private fun pick(key: String) {
+        chip(key).performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }
     private fun openFilter() = rule.onNodeWithTag("log-filter-button").performClick()
-    private fun showScreen() = rule.setContent { FGATheme(false) { LogScreenContent(emptyList(), {}, {}, names, outsideEntries = entries) } }
+    private fun showScreen() = rule.setContent {
+        FGATheme(false) { LogScreenContent(emptyList(), {}, {}, names, outsideEntries = entries) }
+    }
     private fun applySelection(vararg keys: String) {
         openFilter()
         keys.forEach { pick(it) }
@@ -65,26 +72,54 @@ class LogFilterResetTest {
 
     @Test fun resetRestoresEveryDraftAndKeepsRetention() {
         var applied: List<Any?>? = null
-        rule.setContent { FGATheme(false) {
-            LogFilterDialog(LogTimeFilter.Today, setOf("${LogResource.SVT}:1"), null, null, 200, 0, 0, resourceLogFixture(dialogKeys), dialogNames, null, {},
-                { time, resources, start, end, retention, profile, source -> applied = listOf(time, resources, start, end, retention, profile, source) },
-                source = LogSourceFilter.GiftBox)
-        } }
+        rule.setContent {
+            FGATheme(false) {
+                LogFilterDialog(
+                    LogTimeFilter.Today,
+                    setOf(
+                        "${LogResource.SVT}:1",
+                    ),
+                    null, null, 200, 0, 0, resourceLogFixture(dialogKeys), dialogNames, null, {
+                    },
+                    { time, resources, start, end, retention, profile, source ->
+                        applied =
+                            listOf(time, resources, start, end, retention, profile, source)
+                    },
+                    source = LogSourceFilter.GiftBox,
+                )
+            }
+        }
         rule.onNodeWithText("100").performScrollTo().performClick()
         rule.onNodeWithTag("log-filter-search").performTextInput("serv")
         rule.onNodeWithTag("log-filter-reset").performClick()
         rule.onNodeWithTag("log-filter-time:All").assertIsSelected()
         rule.onNodeWithTag("log-filter-source:all").assertIsSelected()
         rule.onNodeWithTag("log-filter-resource:all").assertIsSelected()
-        assertEquals("", rule.onNodeWithTag("log-filter-search").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text)
+        assertEquals(
+            "",
+            rule.onNodeWithTag(
+                "log-filter-search",
+            ).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text,
+        )
         rule.onNodeWithText("Apply").performClick()
-        rule.runOnIdle { assertEquals(listOf(LogTimeFilter.All, emptySet<String>(), null, null, 100, null, null), applied) }
+        rule.runOnIdle {
+            assertEquals(listOf(LogTimeFilter.All, emptySet<String>(), null, null, 100, null, null), applied)
+        }
     }
 
     @Test fun resetIsDisabledAtDefaultsAndEnabledOnceADraftChanges() {
-        rule.setContent { FGATheme(false) {
-            LogFilterDialog(LogTimeFilter.All, emptySet(), null, null, 200, 0, 0, resourceLogFixture(dialogKeys), dialogNames, null, {}, { _, _, _, _, _, _, _ -> })
-        } }
+        rule.setContent {
+            FGATheme(false) {
+                LogFilterDialog(
+                    LogTimeFilter.All, emptySet(), null, null, 200, 0, 0,
+                    resourceLogFixture(
+                        dialogKeys,
+                    ),
+                    dialogNames, null, {
+                    }, { _, _, _, _, _, _, _ -> },
+                )
+            }
+        }
         rule.onNodeWithTag("log-filter-reset").assertIsNotEnabled()
         rule.onNodeWithTag("log-filter-time:Today").performScrollTo().performClick()
         rule.onNodeWithTag("log-filter-reset").assertIsEnabled().performClick()
@@ -133,7 +168,9 @@ class LogFilterResetTest {
         pick("2:6510")
         chip("2:6510").assertIsNotSelected()
         chip("2:6001").assertIsSelected()
-        rule.onNodeWithTag("log-filter-resource:all").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.onNodeWithTag(
+            "log-filter-resource:all",
+        ).performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         chip("2:6001").assertIsNotSelected()
         rule.onNodeWithTag("log-filter-resource:all").assertIsSelected()
     }
@@ -155,7 +192,9 @@ class LogFilterResetTest {
 
     @Test fun resourceSetSurvivesRecreationInTheDraftAndTheAppliedFilter() {
         val restoration = StateRestorationTester(rule)
-        restoration.setContent { FGATheme(false) { LogScreenContent(emptyList(), {}, {}, names, outsideEntries = entries) } }
+        restoration.setContent {
+            FGATheme(false) { LogScreenContent(emptyList(), {}, {}, names, outsideEntries = entries) }
+        }
         openFilter()
         pick("2:6510")
         pick("2:7000")

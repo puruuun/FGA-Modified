@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts.capture.chaldea
-
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -48,7 +47,11 @@ object ChaldeaUserMatcher {
     internal fun isUntouchedDefault(user: JsonElement): Boolean {
         val u = user as? JsonObject ?: return false
         val importId = u["lastImportId"]
-        if (importId != null && importId !is JsonNull && !(importId is JsonPrimitive && importId.isString && importId.content.isEmpty())) return false
+        if (importId != null && importId !is JsonNull &&
+            !(importId is JsonPrimitive && importId.isString && importId.content.isEmpty())
+        ) {
+            return false
+        }
         if (!emptyCollections.all { isEmptyOrAbsent(u[it]) }) return false
         val plans = u["plans"]
         if (plans != null && plans !is JsonNull) {

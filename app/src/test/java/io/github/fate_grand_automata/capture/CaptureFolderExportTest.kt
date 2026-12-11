@@ -61,7 +61,10 @@ private class FakeFolder : CaptureFolder {
     override fun open(name: String): OutputStream? {
         if (failWrite) return null
         return object : ByteArrayOutputStream() {
-            override fun close() { super.close(); files[name] = toByteArray() }
+            override fun close() {
+                super.close()
+                files[name] = toByteArray()
+            }
         }
     }
 }
@@ -71,13 +74,16 @@ private class FakeFolder : CaptureFolder {
 @Config(sdk = [36], qualifiers = "ko-w360dp-h800dp-hdpi")
 class CaptureFolderExportTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = io.github.fate_grand_automata.ui.screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val now = GregorianCalendar(2026, Calendar.NOVEMBER, 11, 2, 34, 5).timeInMillis
 
     private fun leaf() = File(CertStore.directory(context), "leaf.p12")
     private fun clear() {
-        listOf("leaf.p12", "ca.cer", "leaf.p12.tmp", "ca.cer.tmp", "leaf.p12.bak", "ca.cer.bak").forEach { File(CertStore.directory(context), it).delete() }
+        listOf("leaf.p12", "ca.cer", "leaf.p12.tmp", "ca.cer.tmp", "leaf.p12.bak", "ca.cer.bak").forEach {
+            File(CertStore.directory(context), it).delete()
+        }
     }
 
     @Test fun fixedNameIsReplacedSoTwoExportsLeaveOneFile() {
@@ -101,11 +107,17 @@ class CaptureFolderExportTest {
             assertTrue(a is SaveOutcome.Saved && b is SaveOutcome.Saved)
             assertEquals(listOf("fga-capture-ca.crt"), root.list()!!.toList())
             assertArrayEquals(der, File(root, "fga-capture-ca.crt").readBytes())
-        } finally { root.deleteRecursively() }
+        } finally {
+            root.deleteRecursively()
+        }
     }
 
     @Test fun fallsBackToTimestampedNameWhenFixedNameCannotBeReplaced() {
-        val folder = FakeFolder().apply { files["fga-capture-ca.crt"] = byteArrayOf(0); stuck = setOf("fga-capture-ca.crt") }
+        val folder = FakeFolder().apply {
+            files["fga-capture-ca.crt"] = byteArrayOf(0)
+            stuck =
+                setOf("fga-capture-ca.crt")
+        }
         val outcome = CertStore.save(folder, byteArrayOf(5), now)
         assertEquals(SaveOutcome.Saved("fga-capture-ca-20261111-0234.crt", "FGA/capture", true), outcome)
         assertArrayEquals(byteArrayOf(5), folder.files["fga-capture-ca-20261111-0234.crt"])
@@ -138,7 +150,12 @@ class CaptureFolderExportTest {
             files["chaldea-account-7001-20261111-0234.json"] = byteArrayOf(9)
             failWrite = true
         }
-        val pending = ChaldeaExportStore.saveExport(folder, "7001", byteArrayOf(1), now) as ChaldeaExportStore.Result.NeedsSaveDialog
+        val pending = ChaldeaExportStore.saveExport(
+            folder,
+            "7001",
+            byteArrayOf(1),
+            now,
+        ) as ChaldeaExportStore.Result.NeedsSaveDialog
         assertNull(ChaldeaExportStore.picked(context, null, pending))
         assertEquals(listOf("chaldea-account-7001-20261111-0234.json"), folder.names())
         assertArrayEquals(byteArrayOf(9), folder.files.values.single())
@@ -205,7 +222,10 @@ class CaptureFolderExportTest {
         folder.files["chaldea-account-7002-20261111-0100.json"] = byteArrayOf(1)
         folder.files["notes.txt"] = byteArrayOf(1)
         val result = ChaldeaExportStore.saveExport(folder, "7001", byteArrayOf(7), now)
-        assertEquals(ChaldeaExportStore.Result.Written("chaldea-account-7001-20261111-0234.json", "FGA/capture"), result)
+        assertEquals(
+            ChaldeaExportStore.Result.Written("chaldea-account-7001-20261111-0234.json", "FGA/capture"),
+            result,
+        )
         assertEquals(
             setOf("chaldea-account-7001-20261111-0234.json", "chaldea-account-7002-20261111-0100.json", "notes.txt"),
             folder.names().toSet(),
@@ -226,16 +246,33 @@ class CaptureFolderExportTest {
             stuck = setOf("chaldea-account-7001-20261111-0234.json")
         }
         val result = ChaldeaExportStore.saveExport(blocked, "7001", byteArrayOf(1), now)
-        assertEquals(ChaldeaExportStore.Result.Written("chaldea-account-7001-20261111-0234-05.json", "FGA/capture", cleanupFailed = true), result)
+        assertEquals(
+            ChaldeaExportStore.Result.Written(
+                "chaldea-account-7001-20261111-0234-05.json",
+                "FGA/capture",
+                cleanupFailed = true,
+            ),
+            result,
+        )
         assertArrayEquals(byteArrayOf(1), blocked.files["chaldea-account-7001-20261111-0234-05.json"])
         assertEquals(2, blocked.names().size)
         blocked.failWrite = true
-        assertTrue(ChaldeaExportStore.saveExport(blocked, "7001", byteArrayOf(2), now + 1_000L) is ChaldeaExportStore.Result.NeedsSaveDialog)
+        assertTrue(
+            ChaldeaExportStore.saveExport(
+                blocked,
+                "7001",
+                byteArrayOf(2),
+                now + 1_000L,
+            ) is ChaldeaExportStore.Result.NeedsSaveDialog,
+        )
         assertArrayEquals(byteArrayOf(0), blocked.files["chaldea-account-7001-20261111-0234.json"])
 
         val none = ChaldeaExportStore.saveExport(null, "7001", byteArrayOf(1), now)
         assertTrue(none is ChaldeaExportStore.Result.NeedsSaveDialog)
-        assertEquals("chaldea-account-7001-20261111-0234.json", (none as ChaldeaExportStore.Result.NeedsSaveDialog).name)
+        assertEquals(
+            "chaldea-account-7001-20261111-0234.json",
+            (none as ChaldeaExportStore.Result.NeedsSaveDialog).name,
+        )
     }
 
     @Test fun deleteDataRemovesOnlyOwnExportsFromCaptureFolder() = runBlocking {
@@ -260,7 +297,8 @@ class CaptureFolderExportTest {
     }
 
     @Test fun existingCaButtonReExportsAndNeverCreates() {
-        var created = 0; var exported = 0
+        var created = 0
+        var exported = 0
         content(GainsTrackerUiState(certExists = true), { created++ }, { exported++ })
         compose.onNodeWithText(context.getString(R.string.capture_cert_export)).performClick()
         assertEquals(0, created)

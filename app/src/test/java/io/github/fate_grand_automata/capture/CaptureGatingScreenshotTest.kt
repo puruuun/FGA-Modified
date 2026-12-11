@@ -33,17 +33,29 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32])
 class CaptureGatingScreenshotTest(private val width: Int) {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
 
     @Test fun logFilterDialogWithSearch() {
         RuntimeEnvironment.setQualifiers("ko-w${width}dp-h800dp-notnight-hdpi")
-        val names = GameNameMap(svtData = (1L..20L).associateWith {
-            AtlasBasic(it, if (it % 2 == 0L) "합성 사과 $it" else "합성 바나나 $it", "normal")
-        })
+        val names = GameNameMap(
+            svtData = (1L..20L).associateWith {
+                AtlasBasic(it, if (it % 2 == 0L) "합성 사과 $it" else "합성 바나나 $it", "normal")
+            },
+        )
         val keys = (1L..20L).map { "${LogResource.SVT}:$it" }.toSet()
-        compose.setContent { FGATheme(darkTheme = false) {
-            LogFilterDialog(LogTimeFilter.All, emptySet(), null, null, 200, 0, 0, resourceLogFixture(keys), names, null, {}, { _, _, _, _, _, _, _ -> })
-        } }
+        compose.setContent {
+            FGATheme(darkTheme = false) {
+                LogFilterDialog(
+                    LogTimeFilter.All, emptySet(), null, null, 200, 0, 0,
+                    resourceLogFixture(
+                        keys,
+                    ),
+                    names, null, {
+                    }, { _, _, _, _, _, _, _ -> },
+                )
+            }
+        }
         compose.onNodeWithTag("log-filter-search").performTextInput("사과")
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(500)
@@ -51,20 +63,28 @@ class CaptureGatingScreenshotTest(private val width: Int) {
     }
 
     @Test fun additionalFeaturesSwitchOff() = additional(false)
+
     @Test fun additionalFeaturesSwitchOn() = additional(true)
 
     private fun additional(on: Boolean) {
         val fixture = DashboardUiFixture()
-        compose.shoot("issue-239", "additional-features-${if (on) "on" else "off"}", width, 800, locale = "ko",
+        compose.shoot(
+            "issue-239",
+            "additional-features-${if (on) "on" else "off"}",
+            width,
+            800,
+            locale = "ko",
             beforeCapture = {
                 compose.onNodeWithText(fixture.context.getString(R.string.p_additional_features)).performClick()
-            }) {
+            },
+        ) {
             CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.Icons { fixture.More(captureOn = on) } }
         }
     }
 
     companion object {
-        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}dp")
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}dp")
         fun widths() = listOf(360, 1280).map { arrayOf<Any>(it) }
     }
 }

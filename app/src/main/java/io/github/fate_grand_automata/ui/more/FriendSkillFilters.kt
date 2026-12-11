@@ -48,21 +48,40 @@ private fun FriendFilter.withSlot(append: Boolean, index: Int, level: FriendSkil
 internal fun SkillFilterSlots(filter: FriendFilter, change: (FriendFilter) -> Unit) {
     listOf(false, true).forEach { append ->
         val prefix = if (append) "append" else "skill"
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(if (append) R.string.friends2_appends else R.string.friends2_skills),
-                Modifier.width(48.dp), style = MaterialTheme.typography.titleSmall)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(if (append) R.string.friends2_appends else R.string.friends2_skills),
+                Modifier.width(48.dp),
+                style = MaterialTheme.typography.titleSmall,
+            )
             repeat(if (append) 5 else 3) { index ->
-                val state = (if (append) filter.appendLevels else filter.skillLevels).getOrElse(index) { FriendSkillLevel.All }
+                val state = (if (append) filter.appendLevels else filter.skillLevels).getOrElse(index) {
+                    FriendSkillLevel.All
+                }
                 var menu by remember { mutableStateOf(false) }
-                val slot = stringResource(if (append) R.string.friends_append_slot else R.string.friends_skill_slot, index + 1)
+                val slot = stringResource(
+                    if (append) R.string.friends_append_slot else R.string.friends_skill_slot,
+                    index + 1,
+                )
                 val stateLabel = stringResource(state.label())
                 Box(Modifier.weight(1f)) {
-                    OutlinedButton(onClick = { menu = true },
+                    OutlinedButton(
+                        onClick = { menu = true },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("friends-$prefix-${index + 1}")
                             .semantics { contentDescription = "$slot $stateLabel" },
                         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = if (state == FriendSkillLevel.All)
-                            MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.secondaryContainer)) {
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (state == FriendSkillLevel.All) {
+                                MaterialTheme.colorScheme.surface
+                            } else {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            },
+                        ),
+                    ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("${index + 1}", style = MaterialTheme.typography.labelLarge)
                             Text(stateLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1)
@@ -70,9 +89,14 @@ internal fun SkillFilterSlots(filter: FriendFilter, change: (FriendFilter) -> Un
                     }
                     DropdownMenu(menu, { menu = false }) {
                         FriendSkillLevel.entries.forEach { level ->
-                            DropdownMenuItem(text = { Text(stringResource(level.label())) },
+                            DropdownMenuItem(
+                                text = { Text(stringResource(level.label())) },
                                 modifier = Modifier.testTag("friends-$prefix-${index + 1}-${level.name}"),
-                                onClick = { change(filter.withSlot(append, index, level)); menu = false })
+                                onClick = {
+                                    change(filter.withSlot(append, index, level))
+                                    menu = false
+                                },
+                            )
                         }
                     }
                 }
@@ -88,8 +112,13 @@ internal fun SkillFilterChips(filter: FriendFilter, change: (FriendFilter) -> Un
     listOf(false, true).forEach { append ->
         (if (append) filter.appendLevels else filter.skillLevels).forEachIndexed { index, level ->
             if (level != FriendSkillLevel.All) {
-                val slot = stringResource(if (append) R.string.friends_append_slot else R.string.friends_skill_slot, index + 1)
-                RemovableFilter("$slot ${stringResource(level.label())}") { change(filter.withSlot(append, index, FriendSkillLevel.All)) }
+                val slot = stringResource(
+                    if (append) R.string.friends_append_slot else R.string.friends_skill_slot,
+                    index + 1,
+                )
+                RemovableFilter("$slot ${stringResource(level.label())}") {
+                    change(filter.withSlot(append, index, FriendSkillLevel.All))
+                }
             }
         }
     }

@@ -11,7 +11,10 @@ import kotlin.test.assertNull
 class EnhancementLauncherPolicyTest {
     @Test fun `start returns the currently shown enhancement mode`() {
         assertEquals(ScriptLauncherResponse.CEEnhance, EnhancementLauncherPolicy.response(ScriptModeEnum.CEEnhance))
-        assertEquals(ScriptLauncherResponse.ServantEnhancement, EnhancementLauncherPolicy.response(ScriptModeEnum.ServantLevel))
+        assertEquals(
+            ScriptLauncherResponse.ServantEnhancement,
+            EnhancementLauncherPolicy.response(ScriptModeEnum.ServantLevel),
+        )
     }
 
     @Test fun `JP and KR switch in both directions and start the switched mode`() {

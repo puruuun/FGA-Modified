@@ -34,8 +34,20 @@ class LogRetentionTest {
     @Test fun confirmedLimitTrimsOldestOfBothKindsAndSubsequentAddsAndReloadsRespectIt() = runBlocking {
         val prefs = LogRetentionPrefsCore.fromContext(context)
         val directory = context.filesDir
-        File(directory, "battle-log.json").writeText(Json.encodeToString((1..80).map { battleLogFixture("b$it").copy(endedAt = it.toLong()) }))
-        File(directory, "outside-log.json").writeText(Json.encodeToString((1..80).map { outsideFixture("o$it", it.toLong()) }))
+        File(directory, "battle-log.json").writeText(
+            Json.encodeToString(
+                (1..80).map {
+                    battleLogFixture("b$it").copy(endedAt = it.toLong())
+                },
+            ),
+        )
+        File(directory, "outside-log.json").writeText(
+            Json.encodeToString(
+                (1..80).map {
+                    outsideFixture("o$it", it.toLong())
+                },
+            ),
+        )
         val battle = BattleLogRepository(context)
         val outside = OutsideLogStore(directory, { prefs.limit.get() }).apply { load() }
         assertEquals(80, battle.entries.first().size)
@@ -60,9 +72,17 @@ class LogRetentionTest {
         prefs.limit.set(500)
         val battles = (1..250).map { battleLogFixture("b$it").copy(endedAt = it.toLong()) }
         File(directory, "battle-log.json").writeText(Json.encodeToString(battles))
-        File(directory, "outside-log.json").writeText(Json.encodeToString((1..250).map { outsideFixture("o$it", it.toLong()) }))
+        File(directory, "outside-log.json").writeText(
+            Json.encodeToString(
+                (1..250).map {
+                    outsideFixture("o$it", it.toLong())
+                },
+            ),
+        )
         val battle = BattleLogRepository(context)
-        val outside = OutsideLogStore(directory, { LogRetentionPrefsCore.normalize(prefs.limit.get()) }).apply { load() }
+        val outside = OutsideLogStore(directory, {
+            LogRetentionPrefsCore.normalize(prefs.limit.get())
+        }).apply { load() }
         assertEquals((250 downTo 51).map { "b$it" }, battle.entries.first().map { it.id })
         assertEquals((250 downTo 51).map { "o$it" }, outside.entries.map { it.id })
         battle.trim()
@@ -70,7 +90,12 @@ class LogRetentionTest {
         battle.add(battleLogFixture("b251").copy(endedAt = 251))
         outside.add(outsideFixture("o251", 251))
         assertEquals((251 downTo 52).map { "b$it" }, BattleLogRepository(context).entries.first().map { it.id })
-        assertEquals((251 downTo 52).map { "o$it" }, OutsideLogStore(directory,
-            { LogRetentionPrefsCore.normalize(prefs.limit.get()) }).apply { load() }.entries.map { it.id })
+        assertEquals(
+            (251 downTo 52).map { "o$it" },
+            OutsideLogStore(
+                directory,
+                { LogRetentionPrefsCore.normalize(prefs.limit.get()) },
+            ).apply { load() }.entries.map { it.id },
+        )
     }
 }

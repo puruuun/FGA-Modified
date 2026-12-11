@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts.capture.chaldea
-
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

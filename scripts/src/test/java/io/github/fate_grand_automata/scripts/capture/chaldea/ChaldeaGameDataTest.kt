@@ -115,7 +115,9 @@ class ChaldeaGameDataTest {
             for (i in 1..4000) {
                 if (i > 1) append(',')
                 val svtId = 1000000L + i
-                append("""{"id":$svtId,"profile":{"costume":{"$i":{"id":$i,"battleCharaId":${i * 10L}}}},"script":{"transformInfo":{"saveTransform":${svtId + 1L}}}}""")
+                append(
+                    """{"id":$svtId,"profile":{"costume":{"$i":{"id":$i,"battleCharaId":${i * 10L}}}},"script":{"transformInfo":{"saveTransform":${svtId + 1L}}}}""",
+                )
             }
             append(']')
         }

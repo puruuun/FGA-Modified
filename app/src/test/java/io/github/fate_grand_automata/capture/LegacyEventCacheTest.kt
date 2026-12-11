@@ -10,10 +10,24 @@ import kotlin.test.assertTrue
 class LegacyEventCacheTest {
     @TempDir lateinit var directory: File
 
-    private val removed = listOf("basic_event.json", "event_bonuses.json", "event_banners.json",
-        "basic_event.attempt", "event_bonuses.attempt", "event_banner_1.attempt", "event_banner_20261107.attempt")
-    private val kept = listOf("basic_servant.json", "basic_equip.json", "basic_servant.attempt", "item_icons.attempt",
-        "basic_event_details.attempt", "event_notes.json", "mystic.json")
+    private val removed = listOf(
+        "basic_event.json",
+        "event_bonuses.json",
+        "event_banners.json",
+        "basic_event.attempt",
+        "event_bonuses.attempt",
+        "event_banner_1.attempt",
+        "event_banner_20261107.attempt",
+    )
+    private val kept = listOf(
+        "basic_servant.json",
+        "basic_equip.json",
+        "basic_servant.attempt",
+        "item_icons.attempt",
+        "basic_event_details.attempt",
+        "event_notes.json",
+        "mystic.json",
+    )
 
     @Test fun deletesExactlyTheEventCardFilesAndKeepsTheOthers() {
         (removed + kept).forEach { File(directory, it).writeText("x") }

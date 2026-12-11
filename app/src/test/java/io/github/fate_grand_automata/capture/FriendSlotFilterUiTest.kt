@@ -39,6 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "ko-w1280dp-h800dp-hdpi")
 class FriendSlotFilterUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
 
     private fun show(width: Int = 1280) {
@@ -57,7 +58,8 @@ class FriendSlotFilterUiTest {
         compose.onNodeWithTag("friends-$type-$number-$state").assertIsDisplayed().performClick()
     }
 
-    private fun panelChip(text: String) = compose.onNode(hasText(text) and isSelected() and hasAnyAncestor(hasTestTag("friends-filter-panel")))
+    private fun panelChip(text: String) =
+        compose.onNode(hasText(text) and isSelected() and hasAnyAncestor(hasTestTag("friends-filter-panel")))
 
     @Test fun servantPickerStaysOpenTogglesAndChipsRemoveOneServant() {
         show()
@@ -88,7 +90,9 @@ class FriendSlotFilterUiTest {
         for ((type, count) in listOf("skill" to 3, "append" to 5)) {
             for (number in 1..count) {
                 slot(type, number, "Ten")
-                compose.onNodeWithTag("friends-$type-$number").assertContentDescriptionEquals("${if (type == "skill") "스킬" else "어펜드"}$number 10")
+                compose.onNodeWithTag(
+                    "friends-$type-$number",
+                ).assertContentDescriptionEquals("${if (type == "skill") "스킬" else "어펜드"}$number 10")
                 slot(type, number, "NotTen")
                 slot(type, number, "All")
             }
@@ -218,15 +222,22 @@ class FriendSlotFilterUiTest {
         compose.onNodeWithTag("friends-pick-2").performClick()
         compose.onNodeWithTag("friends-picker-done").performClick()
         var replaced = false
-        val saved = registry.performSave().mapValues { (_, values) -> values.map { value ->
-            if (value is MutableState<*> && value.value == arrayListOf(2L)) {
-                replaced = true
-                mutableStateOf(oldId)
-            } else value
-        } }
+        val saved = registry.performSave().mapValues { (_, values) ->
+            values.map { value ->
+                if (value is MutableState<*> && value.value == arrayListOf(2L)) {
+                    replaced = true
+                    mutableStateOf(oldId)
+                } else {
+                    value
+                }
+            }
+        }
         assertTrue("replaced the selected-servant saved value", replaced)
         compose.runOnIdle { visible = false }
         compose.waitForIdle()
-        compose.runOnIdle { registry = SaveableStateRegistry(saved) { true }; visible = true }
+        compose.runOnIdle {
+            registry = SaveableStateRegistry(saved) { true }
+            visible = true
+        }
     }
 }

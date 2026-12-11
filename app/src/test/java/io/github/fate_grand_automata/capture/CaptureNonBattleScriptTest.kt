@@ -55,7 +55,8 @@ class CaptureNonBattleScriptTest {
 
     private fun feed(path: String, body: String) = CaptureTracker.onGameResponse(host + path, body.toByteArray(), null)
     private fun fruit(num: Long) = feed("item/recover", outsideFruit(num = num).toString())
-    private fun summon(friendPoint: Long) = feed("gacha/draw", outsideFriendPointSummon(friendPoint, includeCards = false).toString())
+    private fun summon(friendPoint: Long) =
+        feed("gacha/draw", outsideFriendPointSummon(friendPoint, includeCards = false).toString())
     private fun start(battle: Boolean) = CaptureAutoStart.onScriptStart(context, prefs, GameServer.Kr, battle)
     private val open get() = CaptureTracker.openOutsideEntries.value
     private val battleResult = """{"cache":{"updated":{"userGame":[{"userId":"fictionalA","exp":250}]}},
@@ -73,26 +74,40 @@ class CaptureNonBattleScriptTest {
         assertTrue(period.sources.any { it.source == ChangeSource(ChangeSource.Group.Summon, script = true) })
         CaptureAutoStart.onScriptEnd()
         summon(9600)
-        assertEquals(-200L, open.single().period.sources.single { !it.source.script && it.source.group == ChangeSource.Group.Summon }.delta.friendPoint)
+        assertEquals(
+            -200L,
+            open.single().period.sources.single {
+                !it.source.script &&
+                    it.source.group == ChangeSource.Group.Summon
+            }.delta.friendPoint,
+        )
         assertEquals(-200L, open.single().period.sources.single { it.source.script }.delta.friendPoint)
         assertNull(CaptureTracker.finishRun())
         assertEquals(id, open.single().id)
     }
 
-    @Test @Config(qualifiers = "ja") fun officialJpNonBattleMarksOnlyScriptTimeChanges() {
+    @Test
+    @Config(qualifiers = "ja")
+    fun officialJpNonBattleMarksOnlyScriptTimeChanges() {
         val jpHost = "https://game.fate-go.jp/"
         CaptureTracker.onGameResponse(jpHost + "login/top", outsideLogin("fictionalJp").toString().toByteArray(), null)
         CaptureAutoStart.onScriptStart(context, prefs, GameServer.Jp.Original, battle = false)
-        CaptureTracker.onGameResponse(jpHost + "gacha/draw",
-            outsideFriendPointSummon(9800, includeCards = false, id = "fictionalJp").toString().toByteArray(), null)
+        CaptureTracker.onGameResponse(
+            jpHost + "gacha/draw",
+            outsideFriendPointSummon(9800, includeCards = false, id = "fictionalJp").toString().toByteArray(),
+            null,
+        )
         summon(9800)
         val jpEntry = open.single { it.accountId == "fictionalJp" }
         val krEntry = open.single { it.accountId == "fictionalA" }
         assertTrue(jpEntry.period.sources.single().source.script)
         assertFalse(krEntry.period.sources.single().source.script)
         CaptureAutoStart.onScriptEnd()
-        CaptureTracker.onGameResponse(jpHost + "gacha/draw",
-            outsideFriendPointSummon(9600, includeCards = false, id = "fictionalJp").toString().toByteArray(), null)
+        CaptureTracker.onGameResponse(
+            jpHost + "gacha/draw",
+            outsideFriendPointSummon(9600, includeCards = false, id = "fictionalJp").toString().toByteArray(),
+            null,
+        )
         val sources = open.single { it.accountId == "fictionalJp" }.period.sources
         assertEquals(listOf(true, false), sources.map { it.source.script })
         assertEquals(listOf(-200L, -200L), sources.map { it.delta.friendPoint })

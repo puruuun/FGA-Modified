@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts.capture
-
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -23,7 +22,9 @@ class AccountDeltaTest {
             put("userGame", JsonArray(listOf(Json.parseToJsonElement(game))))
             if (friendPoint != null) put("tblUserGame", JsonArray(listOf(Json.parseToJsonElement(friendPoint))))
         },
-        JsonArray(emptyList()), snapshotTime = 1, lastUpdateTime = 1,
+        JsonArray(emptyList()),
+        snapshotTime = 1,
+        lastUpdateTime = 1,
     )
 
     @Test fun friendPointComesFromTblUserGameWhenBothTablesArePresent() {
@@ -48,14 +49,20 @@ class AccountDeltaTest {
 
     @Test fun oldJsonWithoutFriendPointsDecodesWithZero() {
         val old = """{"items":{"100":-2},"qp":1000,"svts":{"10":1}}"""
-        assertEquals(AccountDelta(items = mapOf(100L to -2L), qp = 1000, svts = mapOf(10L to 1L)),
-            Json.decodeFromString<AccountDelta>(old))
+        assertEquals(
+            AccountDelta(items = mapOf(100L to -2L), qp = 1000, svts = mapOf(10L to 1L)),
+            Json.decodeFromString<AccountDelta>(old),
+        )
     }
 
     private fun state(items: String = "[]", game: String = "{}") = AccountState(
-        mapOf("userItem" to Json.parseToJsonElement(items).jsonArray,
-            "userGame" to JsonArray(listOf(Json.parseToJsonElement(game)))),
-        JsonArray(emptyList()), snapshotTime = 1, lastUpdateTime = 1,
+        mapOf(
+            "userItem" to Json.parseToJsonElement(items).jsonArray,
+            "userGame" to JsonArray(listOf(Json.parseToJsonElement(game))),
+        ),
+        JsonArray(emptyList()),
+        snapshotTime = 1,
+        lastUpdateTime = 1,
     )
 
     @Test fun addedRemovedChangedAndUnchangedItemsUseAbsoluteCounts() {
@@ -74,8 +81,10 @@ class AccountDeltaTest {
     @Test fun currenciesComeFromUserGameIncludingFreeAndPaidStoneSeparately() {
         val before = state(game = """{"qp":10000,"mana":12,"rarePri":3,"freeStone":90,"chargeStone":10}""")
         val after = state(game = """{"qp":7000,"mana":15,"rarePri":2,"freeStone":65,"chargeStone":5}""")
-        assertEquals(AccountDelta(qp = -3000, mana = 3, rarePri = -1, freeStone = -25, chargeStone = -5),
-            AccountDelta.between(before, after))
+        assertEquals(
+            AccountDelta(qp = -3000, mana = 3, rarePri = -1, freeStone = -25, chargeStone = -5),
+            AccountDelta.between(before, after),
+        )
     }
 
     @Test fun missingSnapshotDoesNotInventGainsOrUsage() {
@@ -85,8 +94,10 @@ class AccountDeltaTest {
     }
 
     @Test fun malformedFieldsNeverThrowAndValidItemsStillContribute() {
-        val malformed = state("""[null,5,{}, {"itemId":[],"num":3},{"itemId":7,"num":"bad"},{"itemId":8,"num":3}]""",
-            """{"qp":{},"mana":null,"freeStone":"bad"}""")
+        val malformed = state(
+            """[null,5,{}, {"itemId":[],"num":3},{"itemId":7,"num":"bad"},{"itemId":8,"num":3}]""",
+            """{"qp":{},"mana":null,"freeStone":"bad"}""",
+        )
         assertEquals(mapOf(8L to 3L), AccountDelta.between(state(), malformed).items)
         assertEquals(0, AccountDelta.between(state(), malformed).qp)
     }

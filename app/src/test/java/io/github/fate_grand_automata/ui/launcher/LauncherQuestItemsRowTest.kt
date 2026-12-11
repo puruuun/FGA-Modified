@@ -46,6 +46,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32])
 class LauncherQuestItemsRowTest(private val widthDp: Int, private val heightDp: Int, private val server: GameServer) {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -66,7 +67,7 @@ class LauncherQuestItemsRowTest(private val widthDp: Int, private val heightDp: 
             widthDp = widthDp,
             heightDp = heightDp,
             locale = "ko",
-            beforeCapture = { compose.onNodeWithText(storm).performScrollTo() }
+            beforeCapture = { compose.onNodeWithText(storm).performScrollTo() },
         ) {
             Surface(Modifier.fillMaxSize()) {
                 if (visible.value) battleLauncher(fixture.prefs, prefsCore = fixture.core)
@@ -93,7 +94,7 @@ class LauncherQuestItemsRowTest(private val widthDp: Int, private val heightDp: 
         assertEquals(
             left.width + right.width,
             compose.onNodeWithText(bondTrack).fetchSemanticsNode().boundsInRoot.width,
-            1f
+            1f,
         )
 
         compose.onNodeWithText(storm, useUnmergedTree = true).performTouchInput { click() }

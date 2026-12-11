@@ -25,13 +25,18 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36])
 class ShopRecordsScreenshotTest(private val width: Int, private val dark: Boolean, private val locale: String) {
     companion object {
-        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}dp_dark={1}_{2}")
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}dp_dark={1}_{2}")
         fun cases() = listOf(
-            arrayOf<Any>(360, false, "ko"), arrayOf<Any>(360, true, "ko"), arrayOf<Any>(360, false, "ja"),
-            arrayOf<Any>(1280, false, "ko"), arrayOf<Any>(1280, true, "ko"),
+            arrayOf<Any>(360, false, "ko"),
+            arrayOf<Any>(360, true, "ko"),
+            arrayOf<Any>(360, false, "ja"),
+            arrayOf<Any>(1280, false, "ko"),
+            arrayOf<Any>(1280, true, "ko"),
         )
     }
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val fixture by lazy { DashboardUiFixture() }
 
@@ -41,27 +46,41 @@ class ShopRecordsScreenshotTest(private val width: Int, private val dark: Boolea
             then()
         }) {
             CompositionLocalProvider(LocalNavigateBack provides {}) {
-                AccountDashboardContent(fixture.data.copy(hasShopRecords = true), fixture.names, "샘플 별명", {}, {},
-                    initialSection = DashboardBlockId.ShopRecords, userId = "synthetic", shopRecords = shopSource(state))
+                AccountDashboardContent(
+                    fixture.data.copy(hasShopRecords = true),
+                    fixture.names,
+                    "샘플 별명",
+                    {},
+                    {},
+                    initialSection = DashboardBlockId.ShopRecords,
+                    userId = "synthetic",
+                    shopRecords = shopSource(state),
+                )
             }
         }
 
-    @Test fun eventExpanded() = shot("ShopRecords", ShopRecordsState(shopRecordsFixture(), RecordNameStatus.Ready), "shop-event:80001") {
-        compose.onNodeWithTag("shop-event-toggle:80001").performScrollTo().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("shop:80001001").fetchSemanticsNodes().isNotEmpty() }
-    }
+    @Test fun eventExpanded() =
+        shot("ShopRecords", ShopRecordsState(shopRecordsFixture(), RecordNameStatus.Ready), "shop-event:80001") {
+            compose.onNodeWithTag("shop-event-toggle:80001").performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("shop:80001001").fetchSemanticsNodes().isNotEmpty() }
+        }
 
-    @Test fun numbersOnly() = shot("ShopRecordsNumbers", ShopRecordsState(shopRecordsFixture(names = false), RecordNameStatus.Missing), "shop-names-missing") {
+    @Test fun numbersOnly() = shot(
+        "ShopRecordsNumbers",
+        ShopRecordsState(shopRecordsFixture(names = false), RecordNameStatus.Missing),
+        "shop-names-missing",
+    ) {
         compose.onNodeWithTag("shop-filter:Other").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("shop:80001001").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun loading() = shot("ShopRecordsLoading", ShopRecordsState(), "shop-records-loading")
 
-    @Test fun searchOpen() = shot("ShopRecordsSearch", ShopRecordsState(shopRecordsFixture(), RecordNameStatus.Ready), "shop-event:80001") {
-        compose.onNodeWithTag("shop-search-open").performScrollTo().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("shop-search").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("shop-search").performTextInput("서유기")
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("shop-event:80003").fetchSemanticsNodes().isEmpty() }
-    }
+    @Test fun searchOpen() =
+        shot("ShopRecordsSearch", ShopRecordsState(shopRecordsFixture(), RecordNameStatus.Ready), "shop-event:80001") {
+            compose.onNodeWithTag("shop-search-open").performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("shop-search").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("shop-search").performTextInput("서유기")
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("shop-event:80003").fetchSemanticsNodes().isEmpty() }
+        }
 }

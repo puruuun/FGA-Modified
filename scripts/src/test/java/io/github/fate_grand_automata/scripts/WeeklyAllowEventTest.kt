@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts
-
 import io.github.fate_grand_automata.scripts.weekly.MissionKind
 import io.github.fate_grand_automata.scripts.weekly.RouteEnemy
 import io.github.fate_grand_automata.scripts.weekly.RouteMission

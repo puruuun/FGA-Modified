@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts
-
 import io.github.fate_grand_automata.scripts.weekly.MissionKind
 import io.github.fate_grand_automata.scripts.weekly.RouteEnemy
 import io.github.fate_grand_automata.scripts.weekly.RouteMission
@@ -11,7 +10,7 @@ import kotlin.test.assertEquals
 class WeeklyRouteSolverCostTest {
     private fun quest(id: Int, ap: Int, enemies: Int) = RouteQuest(
         id, 100, 100, "c", "s", "q$id", ap, "free", "repeatLast",
-        enemies = List(enemies) { RouteEnemy(10, 1, setOf(1)) }
+        enemies = List(enemies) { RouteEnemy(10, 1, setOf(1)) },
     )
 
     private val mission = listOf(RouteMission(1, "m", 4, MissionKind.EnemyTraitAny, setOf(1)))
@@ -24,7 +23,6 @@ class WeeklyRouteSolverCostTest {
         val byAp = WeeklyRouteSolver.solve(mission, quests, emptySet())
         assertEquals(listOf(2 to 4), byAp.items.map { it.quest.id to it.count })
     }
-
 
     @Test fun `dominance filter uses the supplied cost`() {
         val q = listOf(quest(1, 40, 2), quest(2, 20, 2))

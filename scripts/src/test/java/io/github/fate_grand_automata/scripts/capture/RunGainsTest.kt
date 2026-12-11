@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts.capture
-
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -11,14 +10,27 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RunGainsTest {
-    private fun state(items: String) = AccountState(mapOf("userItem" to Json.parseToJsonElement(items).jsonArray),
-        JsonArray(emptyList()), snapshotTime = 1, lastUpdateTime = 1)
-    private val battle = BattleGains(100, 99, listOf(GainedItem(2, 100, 1), GainedItem(2, 6510, 3), GainedItem(3, 8, 1)),
-        qp = 1000, masterExp = 200, bond = mapOf(10L to 500L))
+    private fun state(items: String) = AccountState(
+        mapOf("userItem" to Json.parseToJsonElement(items).jsonArray),
+        JsonArray(emptyList()),
+        snapshotTime = 1,
+        lastUpdateTime = 1,
+    )
+    private val battle =
+        BattleGains(
+            100,
+            99,
+            listOf(GainedItem(2, 100, 1), GainedItem(2, 6510, 3), GainedItem(3, 8, 1)),
+            qp = 1000,
+            masterExp = 200,
+            bond = mapOf(10L to 500L),
+        )
 
     @Test fun totalsIncludeFruitGainedAndAbsoluteEndHoldings() {
         val run = RunGains.start(state("""[{"itemId":100,"num":5},{"itemId":101,"num":4}]"""))
-            .add(battle).add(battle).finish(state("""[{"itemId":100,"num":4},{"itemId":101,"num":3},{"itemId":6510,"num":30}]"""))
+            .add(
+                battle,
+            ).add(battle).finish(state("""[{"itemId":100,"num":4},{"itemId":101,"num":3},{"itemId":6510,"num":30}]"""))
         assertEquals(2, run.capturedBattles)
         assertEquals(2000, run.qp)
         assertEquals(400, run.masterExp)
@@ -36,15 +48,27 @@ class RunGainsTest {
     }
 
     @Test fun teapotEventIdIsCountedWithoutBeingListed() {
-        assertEquals(mapOf(94065901L to 20L), used("""[{"itemId":94065901,"num":30}]""", """[{"itemId":94065901,"num":10}]"""))
+        assertEquals(
+            mapOf(94065901L to 20L),
+            used("""[{"itemId":94065901,"num":30}]""", """[{"itemId":94065901,"num":10}]"""),
+        )
     }
 
     @Test fun droppedAndSpentItemNetsCorrectly() {
-        assertEquals(mapOf(49L to 3L), used("""[{"itemId":49,"num":5}]""", """[{"itemId":49,"num":4}]""", listOf(GainedItem(2, 49, 2))))
+        assertEquals(
+            mapOf(49L to 3L),
+            used("""[{"itemId":49,"num":5}]""", """[{"itemId":49,"num":4}]""", listOf(GainedItem(2, 49, 2))),
+        )
     }
 
     @Test fun gainingOnlyGivesNoEntry() {
-        assertTrue(used("""[{"itemId":6510,"num":1}]""", """[{"itemId":6510,"num":4}]""", listOf(GainedItem(2, 6510, 3))).isEmpty())
+        assertTrue(
+            used(
+                """[{"itemId":6510,"num":1}]""",
+                """[{"itemId":6510,"num":4}]""",
+                listOf(GainedItem(2, 6510, 3)),
+            ).isEmpty(),
+        )
     }
 
     @Test fun missingStartOrEndGivesEmptyItemsUsed() {
@@ -93,7 +117,9 @@ class RunGainsTest {
     }
 
     @Test fun finishUnitesBondMaxOfAllBattlesAndSummaryKeepsIt() {
-        val run = RunGains.start(null).add(battle.copy(bondMax = setOf(10L))).add(battle.copy(bond = mapOf(20L to 5L), bondMax = setOf(20L)))
+        val run = RunGains.start(
+            null,
+        ).add(battle.copy(bondMax = setOf(10L))).add(battle.copy(bond = mapOf(20L to 5L), bondMax = setOf(20L)))
             .finish(null)
         assertEquals(setOf(10L, 20L), run.bondMax)
         assertEquals(setOf(10L, 20L), run.summarized().bondMax)

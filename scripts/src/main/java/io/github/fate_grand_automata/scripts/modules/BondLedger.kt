@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts.modules
-
 import io.github.fate_grand_automata.scripts.models.BondSlotSummary
 import io.github.fate_grand_automata.scripts.models.BondSummary
 import io.github.fate_grand_automata.scripts.models.BondValue
@@ -25,7 +24,12 @@ class BondLedger {
             val cell = quests.getValue(run).getValue(position)
             when (value) {
                 is BondValue.Gain -> if (cell.gain == null) cell.gain = value.total
-                BondValue.Max -> { cell.max = true; if (cell.gain == null) cell.gain = 0 }
+
+                BondValue.Max -> {
+                    cell.max = true
+                    if (cell.gain == null) cell.gain = 0
+                }
+
                 BondValue.Unknown -> Unit
             }
         }
@@ -56,11 +60,20 @@ class BondLedger {
 
     fun summary(): BondSummary {
         val positions = quests.values.flatMap { it.keys }.distinct().sorted()
-        return BondSummary(positions.map { position ->
-            val cells = quests.mapNotNull { (run, byPosition) -> byPosition[position]?.let { run to it } }
-            // Gains hidden by a level-up popup are reported separately, not as ordinary misses.
-            BondSlotSummary(position, cells.sumOf { it.second.gain ?: 0 }, cells.count { it.second.gain != null },
-                cells.count { (run, cell) -> cell.gain == null && run !in levelUpRuns }, cells.any { it.second.max })
-        }, unmapped.size, levelUpRuns.count { run -> quests[run].orEmpty().values.any { it.gain == null } })
+        return BondSummary(
+            positions.map { position ->
+                val cells = quests.mapNotNull { (run, byPosition) -> byPosition[position]?.let { run to it } }
+                // Gains hidden by a level-up popup are reported separately, not as ordinary misses.
+                BondSlotSummary(
+                    position,
+                    cells.sumOf { it.second.gain ?: 0 },
+                    cells.count { it.second.gain != null },
+                    cells.count { (run, cell) -> cell.gain == null && run !in levelUpRuns },
+                    cells.any { it.second.max },
+                )
+            },
+            unmapped.size,
+            levelUpRuns.count { run -> quests[run].orEmpty().values.any { it.gain == null } },
+        )
     }
 }

@@ -60,6 +60,7 @@ internal fun BatteryPreferenceMoreOptions() {
 @Config(sdk = [32], qualifiers = "ko-w360dp-h800dp-hdpi")
 class BatteryOptimizationPreferenceTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val batteryTitle get() = app.getString(R.string.p_battery_optimization_action)
@@ -93,9 +94,14 @@ class BatteryOptimizationPreferenceTest {
         assertEquals(
             autoStart.fetchSemanticsNode().boundsInRoot.bottom,
             battery.fetchSemanticsNode().boundsInRoot.top,
-            0.5f
+            0.5f,
         )
-        assertEquals(listOf(batteryTitle), battery.fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
+        assertEquals(
+            listOf(batteryTitle),
+            battery.fetchSemanticsNode().config[SemanticsProperties.Text].map {
+                it.text
+            },
+        )
         battery.performClick()
         assertEquals(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, shadowOf(app).nextStartedActivity.action)
     }
@@ -105,7 +111,7 @@ class BatteryOptimizationPreferenceTest {
         compose.onNodeWithText(batteryTitle).performClick()
         assertEquals(
             listOf(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, Settings.ACTION_APPLICATION_DETAILS_SETTINGS),
-            attempts.map { it.action }
+            attempts.map { it.action },
         )
         val started = shadowOf(app).nextStartedActivity
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, started.action)
@@ -113,14 +119,19 @@ class BatteryOptimizationPreferenceTest {
     }
 
     @Test fun missingBothSettingsScreensDoesNotCrashOrShowAStatusLine() {
-        val attempts = openAdvanced(setOf(
-            Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS
-        ))
+        val attempts = openAdvanced(
+            setOf(
+                Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            ),
+        )
         compose.onNodeWithText(batteryTitle).performClick().assertIsDisplayed()
         assertEquals(2, attempts.size)
         assertEquals(null, shadowOf(app).nextStartedActivity)
-        assertEquals(listOf(batteryTitle), compose.onNodeWithText(batteryTitle)
-            .fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
+        assertEquals(
+            listOf(batteryTitle),
+            compose.onNodeWithText(batteryTitle)
+                .fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text },
+        )
     }
 }

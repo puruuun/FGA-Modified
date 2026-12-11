@@ -30,15 +30,18 @@ class ShuffleColourConditionsTest {
         for ((token, expected) in listOf(
             "aH{10-30:1b2|1q2}" to "aH{10-30:1b2|1q2}",
             "dH{8:13|2a2}" to "dH{8:13|2a2}",
-            "gH{3-9:1B2|2A3|3Q1!}" to "gH{3-9:1b2|2a3|3q1!}"
+            "gH{3-9:1B2|2A3|3Q1!}" to "gH{3-9:1b2|2a3|3q1!}",
         )) {
             val action = parse(token)
             assertThat(action.toCommandString()).isEqualTo(expected)
             assertThat(parse(expected)).isEqualTo(action)
         }
-        assertThat(parse("aH{10-30:1b2|1q2}").conditions).isEqualTo(listOf(
-            AutoSkillAction.ShuffleCondition(FieldSlot.A, 2, CardTypeEnum.Buster),
-            AutoSkillAction.ShuffleCondition(FieldSlot.A, 2, CardTypeEnum.Quick)))
+        assertThat(parse("aH{10-30:1b2|1q2}").conditions).isEqualTo(
+            listOf(
+                AutoSkillAction.ShuffleCondition(FieldSlot.A, 2, CardTypeEnum.Buster),
+                AutoSkillAction.ShuffleCondition(FieldSlot.A, 2, CardTypeEnum.Quick),
+            ),
+        )
     }
 
     @Test fun `invalid colours and counts fail through the existing parse error`() {
@@ -52,17 +55,29 @@ class ShuffleColourConditionsTest {
     }
 
     @Test fun `counts follow each condition and current servant with stunned and Unknown excluded from colours`() {
-        val cards = CommandCard.Face.list.mapIndexed { index, face -> ParsedCard(face,
-            if (index == 4) TeamSlot.B else TeamSlot.A, null,
-            listOf(CardTypeEnum.Buster, CardTypeEnum.Quick, CardTypeEnum.Buster, CardTypeEnum.Unknown, CardTypeEnum.Arts)[index],
-            isStunned = index == 2) }
+        val cards = CommandCard.Face.list.mapIndexed { index, face ->
+            ParsedCard(
+                face,
+                if (index == 4) TeamSlot.B else TeamSlot.A,
+                null,
+                listOf(
+                    CardTypeEnum.Buster,
+                    CardTypeEnum.Quick,
+                    CardTypeEnum.Buster,
+                    CardTypeEnum.Unknown,
+                    CardTypeEnum.Arts,
+                )[index],
+                isStunned = index == 2,
+            )
+        }
         val conditions = listOf(
             AutoSkillAction.ShuffleCondition(FieldSlot.A, 1),
             AutoSkillAction.ShuffleCondition(FieldSlot.A, 1, CardTypeEnum.Buster),
             AutoSkillAction.ShuffleCondition(FieldSlot.A, 1, CardTypeEnum.Quick),
             AutoSkillAction.ShuffleCondition(FieldSlot.A, 1, CardTypeEnum.Arts),
             AutoSkillAction.ShuffleCondition(FieldSlot.B, 1, CardTypeEnum.Arts),
-            AutoSkillAction.ShuffleCondition(FieldSlot.C, 1, CardTypeEnum.Buster))
+            AutoSkillAction.ShuffleCondition(FieldSlot.C, 1, CardTypeEnum.Buster),
+        )
         val deployed = mapOf(FieldSlot.A to TeamSlot.A, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.Unknown)
         assertThat(ShuffleUntil.counts(cards, deployed, conditions)).isEqualTo(listOf(3, 1, 1, 0, 1, 0))
         assertThat(ShuffleUntil.counts(cards, deployed)).isEqualTo(listOf(3, 1, 0))

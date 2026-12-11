@@ -25,6 +25,7 @@ class CaptureBattleFeedTest {
         CaptureTracker.delete()
         CaptureTracker.battleInbox.clear()
     }
+
     @AfterTest fun clean() {
         reset()
         KotlinParserFixture.restore()
@@ -32,26 +33,40 @@ class CaptureBattleFeedTest {
     private val feed = CaptureBattleFeed()
     private fun send(path: String, json: String, host: String = "yfgo-game.netmarble.com") =
         CaptureTracker.onGameResponse("https://$host$path", json.toByteArray(), null)
-    private fun login(id: Int, host: String = "yfgo-game.netmarble.com") = send("/login/top", """{"response":[{"nid":"login","resCode":"00"}],
-        "cache":{"replaced":{"userGame":[{"userId":$id,"name":"Fictional"}]}}}""", host)
-    private fun result(id: Int, num: Int, host: String = "yfgo-game.netmarble.com") = send("/battle/result", """{"response":[{"success":{
+    private fun login(id: Int, host: String = "yfgo-game.netmarble.com") = send(
+        "/login/top",
+        """{"response":[{"nid":"login","resCode":"00"}],
+        "cache":{"replaced":{"userGame":[{"userId":$id,"name":"Fictional"}]}}}""",
+        host,
+    )
+    private fun result(id: Int, num: Int, host: String = "yfgo-game.netmarble.com") = send(
+        "/battle/result",
+        """{"response":[{"success":{
         "resultDropInfos":[{"type":2,"objectId":6516,"num":$num}]}}],
-        "cache":{"updated":{"userItem":[{"userId":$id,"itemId":6516,"num":$num}]}}}""", host)
+        "cache":{"updated":{"userItem":[{"userId":$id,"itemId":6516,"num":$num}]}}}""",
+        host,
+    )
 
     @Test fun `first result after token belongs only to the script account`() {
-        login(7001); CaptureTracker.setRunning(true); CaptureTracker.startRun()
+        login(7001)
+        CaptureTracker.setRunning(true)
+        CaptureTracker.startRun()
         result(7001, 1)
         val token = feed.battleToken()
-        login(7002); result(7002, 99)
+        login(7002)
+        result(7002, 99)
         assertNull(feed.awaitBattle(token, Duration.ZERO))
-        result(7001, 3); result(7001, 4)
+        result(7001, 3)
+        result(7001, 4)
         assertEquals(mapOf(6516L to 3L), feed.awaitBattle(token, Duration.ZERO)!!.drops)
     }
 
     @Test fun `accountless script binds to first routed response and VPN stop rejects later results`() {
-        CaptureTracker.setRunning(true); CaptureTracker.startRun()
+        CaptureTracker.setRunning(true)
+        CaptureTracker.startRun()
         val token = feed.battleToken()
-        result(7001, 2); result(7002, 99)
+        result(7001, 2)
+        result(7002, 99)
         assertEquals(mapOf(6516L to 2L), feed.awaitBattle(token, Duration.ZERO)!!.drops)
         val next = feed.battleToken()
         CaptureTracker.setRunning(false)
@@ -60,28 +75,42 @@ class CaptureBattleFeedTest {
     }
 
     @Test fun `parses setup before reduction and returns public servant id not result local id`() {
-        login(7001); CaptureTracker.setRunning(true); CaptureTracker.startRun()
+        login(7001)
+        CaptureTracker.setRunning(true)
+        CaptureTracker.startRun()
         val token = feed.battleToken()
-        send("/battle/setup", """{"cache":{"replaced":{"battle":[{"id":1,"battleInfo":{"myDeck":{"svts":[
+        send(
+            "/battle/setup",
+            """{"cache":{"replaced":{"battle":[{"id":1,"battleInfo":{"myDeck":{"svts":[
             {"id":11,"userSvtId":101,"svtId":901,"initPos":1,"isFollowerSvt":false},
-            {"id":12,"userSvtId":102,"svtId":902,"initPos":2,"isFollowerSvt":true}]}}}]}}}""")
-        send("/battle/result", """{"response":[{"success":{"myDeck":{"svts":[{"id":11,"userSvtId":101}]},
+            {"id":12,"userSvtId":102,"svtId":902,"initPos":2,"isFollowerSvt":true}]}}}]}}}""",
+        )
+        send(
+            "/battle/result",
+            """{"response":[{"success":{"myDeck":{"svts":[{"id":11,"userSvtId":101}]},
             "oldUserSvtCollection":[{"svtId":901,"friendship":100,"friendshipRank":9,"friendshipExceedCount":0}],
             "resultDropInfos":[]}}],"cache":{"updated":{"userSvtCollection":[
-            {"userId":7001,"svtId":901,"friendship":150,"friendshipRank":10,"friendshipExceedCount":0}]}}}""")
+            {"userId":7001,"svtId":901,"friendship":150,"friendshipRank":10,"friendshipExceedCount":0}]}}}""",
+        )
         val row = feed.awaitBattle(token, Duration.ZERO)!!.bond!!.single()
-        assertEquals(901L, row.svtId); assertEquals(9, row.oldRank); assertEquals(10, row.newRank)
-        assertEquals(10, row.cap); assertEquals(50L, row.gained)
+        assertEquals(901L, row.svtId)
+        assertEquals(9, row.oldRank)
+        assertEquals(10, row.newRank)
+        assertEquals(10, row.cap)
+        assertEquals(50L, row.gained)
     }
 
     @Test fun `new script clears prior results and ended script rejects results`() {
-        login(7001); CaptureTracker.setRunning(true); CaptureTracker.startRun()
+        login(7001)
+        CaptureTracker.setRunning(true)
+        CaptureTracker.startRun()
         result(7001, 3)
         val oldToken = feed.battleToken() - 1
         CaptureTracker.startRun()
         assertNull(feed.awaitBattle(oldToken, Duration.ZERO))
         val token = feed.battleToken()
-        CaptureTracker.endRunCollection(); result(7001, 4)
+        CaptureTracker.endRunCollection()
+        result(7001, 4)
         assertNull(feed.awaitBattle(token, Duration.ZERO))
     }
 
@@ -93,17 +122,20 @@ class CaptureBattleFeedTest {
         inbox.add(battle)
         assertSame(battle, future.get(2, TimeUnit.SECONDS))
         val next = inbox.token()
-        inbox.add(null); inbox.add(battle)
+        inbox.add(null)
+        inbox.add(battle)
         assertNull(inbox.await(next, Duration.ZERO))
         assertNull(inbox.await(inbox.token(), Duration.ZERO))
     }
 
     @Test fun `bridge follows actual VPN state and exposes only the startup fallback flag`() {
-        assertFalse(feed.isCollecting()); assertFalse(feed.isStarting())
+        assertFalse(feed.isCollecting())
+        assertFalse(feed.isStarting())
         CaptureTracker.starting = true
         assertTrue(feed.isStarting())
         CaptureTracker.setRunning(true)
-        assertTrue(feed.isCollecting()); assertFalse(feed.isStarting())
+        assertTrue(feed.isCollecting())
+        assertFalse(feed.isStarting())
         CaptureTracker.setRunning(false)
         assertFalse(feed.isCollecting())
     }

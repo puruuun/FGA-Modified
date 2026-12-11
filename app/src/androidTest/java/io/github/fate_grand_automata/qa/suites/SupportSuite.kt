@@ -54,18 +54,21 @@ internal fun FixtureApi.verifySupport(): JSONObject {
 }
 
 private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject {
-    val result = JSONObject(); val display = SupportSkillDisplay(this)
+    val result = JSONObject()
+    val display = SupportSkillDisplay(this)
     val full = !isCrop
     var view = SupportSkillDisplay.View.Normal
     if (full) {
         if (live) display.ensureNormal()
-        view = display.read(); result.put("view", view.name)
+        view = display.read()
+        result.put("view", view.name)
         if (case.has("view")) check(view.name == case.getString("view")) { "View $view != ${case.getString("view")}" }
     }
     val bounds = if (full) useSameSnapIn { SupportBoundsFinder(this).all() } else emptyList()
     if (full) result.put("bounds", JSONArray(bounds.map { it.region.y / 2.0 }))
     if (case.has("appendEmptyList")) result.put("emptyList", verifyAppendEmptyList(bounds))
-    val expected = case.getJSONArray("rows"); val rows = JSONArray()
+    val expected = case.getJSONArray("rows")
+    val rows = JSONArray()
     val scoreEvidence = JSONArray()
     val scoreDiagnostics = object : io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics {
         override val enabled = case.optBoolean("scoreDiagnostics")
@@ -87,9 +90,12 @@ private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject
             checkNotNull(bounds.minByOrNull { abs(it.region.y / 2 - y) }).also {
                 check(abs(it.region.y / 2 - y) <= 2) { "Missing row $y: $bounds" }
             }
-        } else SupportBounds(locations.support.defaultBounds.copy(y = y * 2))
+        } else {
+            SupportBounds(locations.support.defaultBounds.copy(y = y * 2))
+        }
         val readsNp = full || row.has("np")
-        val readsScore = full || row.optBoolean("readScore") || row.has("class") || row.has("grand") || row.has("policy")
+        val readsScore =
+            full || row.optBoolean("readScore") || row.has("class") || row.has("grand") || row.has("policy")
         if ((readsNp && np == null) || (readsScore && score == null)) engineReadsLeftOut = true
         if ((readsNp && np != null) || (readsScore && score != null)) engineReadsMade = true
         val values = JSONObject()
@@ -97,22 +103,50 @@ private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject
         useSameSnapIn {
             if (readsNp && np != null) {
                 val read = np.readLevel(bound)
-                values.put("np", read.level ?: JSONObject.NULL).put("npUnknownReason", read.unknownReason ?: JSONObject.NULL)
+                values.put("np", read.level ?: JSONObject.NULL).put(
+                    "npUnknownReason",
+                    read.unknownReason ?: JSONObject.NULL,
+                )
             }
             if (readsScore && score != null && scoreUnrecorded != null) {
-                scoreReads = listOf(scoreUnrecorded.read(bound, true, false), scoreUnrecorded.read(bound, false, true), score.read(bound, true, true))
+                scoreReads =
+                    listOf(
+                        scoreUnrecorded.read(bound, true, false),
+                        scoreUnrecorded.read(bound, false, true),
+                        score.read(bound, true, true),
+                    )
             }
-            val k = if (full || row.has("skills")) skills.read(bound, view == SupportSkillDisplay.View.Append) else emptyList()
+            val k = if (full ||
+                row.has("skills")
+            ) {
+                skills.read(bound, view == SupportSkillDisplay.View.Append)
+            } else {
+                emptyList()
+            }
             values.put("skills", JSONArray(k))
         }
         rows.put(values)
-        if (row.has("skills")) check(values.getJSONArray("skills").toString() == row.getJSONArray("skills").toString()) { "Skills at $y: $values != $row" }
+        if (row.has(
+                "skills",
+            )
+        ) {
+            check(values.getJSONArray("skills").toString() == row.getJSONArray("skills").toString()) {
+                "Skills at $y: $values != $row"
+            }
+        }
         if (readsNp && np != null) {
-            if (row.has("np")) check(values.get("np").toString() == row.get("np").toString()) { "np at $y: $values != $row" }
+            if (row.has("np")) {
+                check(values.get("np").toString() == row.get("np").toString()) {
+                    "np at $y: $values != $row"
+                }
+            }
             val npChecks = JSONArray()
-            if (row.has("np") && !row.isNull("np")) for (minimum in 1..5) {
-                val pass = useSameSnapIn { SupportNpSelection(this, supportPrefs(minimum), np).check(bound) }
-                check(pass == (row.getInt("np") >= minimum)) { "NP minimum $minimum at $y" }; npChecks.put(pass)
+            if (row.has("np") && !row.isNull("np")) {
+                for (minimum in 1..5) {
+                    val pass = useSameSnapIn { SupportNpSelection(this, supportPrefs(minimum), np).check(bound) }
+                    check(pass == (row.getInt("np") >= minimum)) { "NP minimum $minimum at $y" }
+                    npChecks.put(pass)
+                }
             }
             values.put("npMinimumChecks", npChecks)
         }
@@ -125,13 +159,21 @@ private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject
             if (row.has("appendSlot2")) check(pass == row.getBoolean("appendSlot2"))
             check(display.read() == SupportSkillDisplay.View.Normal) { "Normal display was not restored" }
         }
-        val items = row.optJSONArray("matches") ?: JSONArray(); val checks = JSONArray()
-        val star = SupportSelectionStarChecker(this); val grand = SupportSelectionGrandChecker(this)
+        val items = row.optJSONArray("matches") ?: JSONArray()
+        val checks = JSONArray()
+        val star = SupportSelectionStarChecker(this)
+        val grand = SupportSelectionGrandChecker(this)
         for (j in 0 until items.length()) {
-            val item = items.getJSONObject(j); val name = item.getString("name")
+            val item = items.getJSONObject(j)
+            val name = item.getString("name")
             val pass = useSameSnapIn {
-                if (item.getString("kind") == "Servant") ServantSelection(this, supportPrefs(), star, skills).check(listOf(name), bound)
-                else CESelection(this, supportPrefs(), star, grand).check(listOf(name), bound)
+                if (item.getString("kind") ==
+                    "Servant"
+                ) {
+                    ServantSelection(this, supportPrefs(), star, skills).check(listOf(name), bound)
+                } else {
+                    CESelection(this, supportPrefs(), star, grand).check(listOf(name), bound)
+                }
             }
             checks.put(JSONObject().put("name", name).put("kind", item.getString("kind")).put("matched", pass))
             check(pass == item.getBoolean("expected")) { "Imported image mismatch at $y: $item -> $pass" }
@@ -146,24 +188,47 @@ private fun FixtureApi.verifySupportRows(engines: SupportEngineCase): JSONObject
     return result.put("rows", rows)
 }
 
-private fun checkEngineScores(row: JSONObject, y: Int, values: JSONObject, classRead: SupportScores, grandRead: SupportScores, both: SupportScores) {
+private fun checkEngineScores(
+    row: JSONObject,
+    y: Int,
+    values: JSONObject,
+    classRead: SupportScores,
+    grandRead: SupportScores,
+    both: SupportScores,
+) {
     val protective = row.optJSONArray("protectiveUnknown")?.let { fields ->
         (0 until fields.length()).map { fields.getString(it) }.toSet()
     } ?: emptySet()
     require(protective.all { it == "class" || it == "grand" })
     values.put("class", classRead.classScore ?: JSONObject.NULL).put("grand", grandRead.grandScore ?: JSONObject.NULL)
         .put("display", both.display.name)
-        .put("scoreUnknownReasons", JSONArray(listOf(classRead, grandRead, both).map { it.unknownReason ?: JSONObject.NULL }))
+        .put(
+            "scoreUnknownReasons",
+            JSONArray(
+                listOf(classRead, grandRead, both).map {
+                    it.unknownReason
+                        ?: JSONObject.NULL
+                },
+            ),
+        )
     for ((key, actual) in listOf("class" to classRead.classScore, "grand" to grandRead.grandScore)) {
         if (!row.has(key)) continue
         val label = if (row.isNull(key)) null else row.getInt(key)
-        check(actual == null || actual == label) { "$key at $y: the engine read $actual, the label is $label | $values" }
+        check(actual == null || actual == label) {
+            "$key at $y: the engine read $actual, the label is $label | $values"
+        }
         val acted = (key == "class" && label == 62) || (key == "grand" && label == 16)
-        if (acted && key !in protective) check(actual == label) { "$key at $y: the engine did not read the labelled $label | $values" }
+        if (acted &&
+            key !in protective
+        ) {
+            check(actual == label) { "$key at $y: the engine did not read the labelled $label | $values" }
+        }
     }
     if (row.has("display")) {
         val noValues = both.classScore == null && both.grandScore == null
-        check(both.display.name == row.getString("display") || (noValues && both.display == SupportScoreDisplay.Unknown)) {
+        check(
+            both.display.name == row.getString("display") || (noValues && both.display == SupportScoreDisplay.Unknown),
+        ) {
             "display at $y: ${both.display} != ${row.getString("display")} | $values"
         }
     }
@@ -182,7 +247,9 @@ private fun checkEngineScores(row: JSONObject, y: Int, values: JSONObject, class
                 else -> protective.isNotEmpty() && both.classScore == null && both.grandScore == null
             }
             val expected = policy.getBoolean(key)
-            check(value == expected || (expected && !value && missedThroughProtective)) { "$key at $y: $values != $policy" }
+            check(value == expected || (expected && !value && missedThroughProtective)) {
+                "$key at $y: $values != $policy"
+            }
         }
     }
 }
@@ -196,10 +263,13 @@ private fun FixtureApi.verifySupportCe(): JSONObject {
     for (i in 0 until expected.length()) {
         val row = expected.getJSONObject(i)
         val y = row.getInt("y")
-        val bound = if (row.optBoolean("partial")) SupportBounds(locations.support.defaultBounds.copy(y = y * 2))
-            else checkNotNull(bounds.minByOrNull { abs(it.region.y / 2 - y) }).also {
+        val bound = if (row.optBoolean("partial")) {
+            SupportBounds(locations.support.defaultBounds.copy(y = y * 2))
+        } else {
+            checkNotNull(bounds.minByOrNull { abs(it.region.y / 2 - y) }).also {
                 check(abs(it.region.y / 2 - y) <= 2) { "Missing CE row $y: $bounds" }
             }
+        }
         val star = SupportSelectionStarChecker(this)
         val grand = SupportSelectionGrandChecker(this)
         val search = bound.region.clip(locations.support.grandCeListRegion)
@@ -227,14 +297,18 @@ private fun FixtureApi.verifySupportCe(): JSONObject {
             fun match(value: Match?) = value?.let {
                 JSONObject().put("score", it.score).put("region", it.region.toString())
             } ?: JSONObject.NULL
-            checks.put(JSONObject().put("effect", effect.name).put("matched", matched)
-                .put("bondNP", match(evidence.np)).put("bondDefault", match(evidence.default))
-                .put("log", evidence.message))
+            checks.put(
+                JSONObject().put("effect", effect.name).put("matched", matched)
+                    .put("bondNP", match(evidence.np)).put("bondDefault", match(evidence.default))
+                    .put("log", evidence.message),
+            )
             check(matched == effects.getBoolean(effect.name)) { "CE $effect at $y: ${evidence.message}" }
             check(evidence.matched == matched)
             val expectedBond = row.getString("bondIcon")
             check((evidence.np?.score ?: -1.0) >= CESelection.BOND_EFFECT_SIMILARITY == (expectedBond == "NP"))
-            check((evidence.default?.score ?: -1.0) >= CESelection.BOND_EFFECT_SIMILARITY == (expectedBond == "Default"))
+            check(
+                (evidence.default?.score ?: -1.0) >= CESelection.BOND_EFFECT_SIMILARITY == (expectedBond == "Default"),
+            )
         }
         rows.put(JSONObject().put("y", y).put("grand", isGrand).put("checks", checks))
     }
@@ -248,22 +322,41 @@ private fun FixtureApi.verifyAppendEmptyList(bounds: List<SupportBounds>): JSONO
     val taps = mutableListOf<Location>()
     val delegate: IFgoAutomataApi = this
     val recorder = object : IFgoAutomataApi by delegate {
-        override fun Location.click(times: Int) { taps += this }
+        override fun Location.click(times: Int) {
+            taps += this
+        }
     }
     val skills = SupportSkillLevelReader(recorder)
-    val star = SupportSelectionStarChecker(recorder); val grand = SupportSelectionGrandChecker(recorder)
+    val star = SupportSelectionStarChecker(recorder)
+    val grand = SupportSelectionGrandChecker(recorder)
     val base = supportPrefs()
     val prefs = properties<ISupportPreferences> {
-        if (it in listOf("getPreferredCEs", "getFriendNames", "getPreferredNoblePhantasms")) emptyList<String>()
-        else ISupportPreferences::class.java.getMethod(it).invoke(base)
+        if (it in listOf("getPreferredCEs", "getFriendNames", "getPreferredNoblePhantasms")) {
+            emptyList<String>()
+        } else {
+            ISupportPreferences::class.java.getMethod(it).invoke(base)
+        }
     }
     val display = SupportSkillDisplay(recorder)
     val appendSelection = AppendSkillSelection(recorder, prefs, display, skills)
     check(appendSelection.enabled) { "The append check must be on for this case" }
-    val selection = PreferredSupportSelection(prefs, recorder, SupportBoundsFinder(recorder),
-        SupportFriendChecker(recorder), grand, ServantSelection(recorder, prefs, star, skills), CESelection(recorder, prefs, star, grand),
-        FriendSelection(recorder), appendSelection, SupportScoreSelection(recorder, prefs, EngineSupportScoreReader(recorder, NoSupportScoreEngine)),
-        SupportNpSelection(recorder, prefs, SupportNpLevelReader(recorder)), NoblePhantasmSelection(recorder), display)
+    val selection = PreferredSupportSelection(
+        prefs, recorder, SupportBoundsFinder(recorder),
+        SupportFriendChecker(
+            recorder,
+        ),
+        grand, ServantSelection(recorder, prefs, star, skills), CESelection(recorder, prefs, star, grand),
+        FriendSelection(
+            recorder,
+        ),
+        appendSelection,
+        SupportScoreSelection(
+            recorder,
+            prefs,
+            EngineSupportScoreReader(recorder, NoSupportScoreEngine),
+        ),
+        SupportNpSelection(recorder, prefs, SupportNpLevelReader(recorder)), NoblePhantasmSelection(recorder), display,
+    )
     val actual = selection.select()
     check(taps.isEmpty()) { "Taps on an empty list: $taps" }
     val expected = case.getString("appendEmptyList")

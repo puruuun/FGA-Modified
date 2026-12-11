@@ -25,12 +25,16 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w840dp-h1000dp-hdpi")
 class OutsideLogWideUiTest {
     private val composeRule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(composeRule)
 
     @Test fun twoPanesSelectNewestOutsideThenSwitchToBattleAndBack() {
-        composeRule.setContent { FGATheme(false) {
-            LogScreenContent(listOf(battleLogFixture()), {}, {}, outsideNames, outsideEntries = listOf(outsideFixture()))
-        } }
+        composeRule.setContent {
+            FGATheme(false) {
+                LogScreenContent(listOf(battleLogFixture()), {
+                }, {}, outsideNames, outsideEntries = listOf(outsideFixture()))
+            }
+        }
         composeRule.onNodeWithText("Totals").assertIsDisplayed()
         composeRule.onAllNodesWithText("Changes outside scripts", substring = true).assertCountEquals(2)
         composeRule.onNodeWithText("Daily quests").performClick()

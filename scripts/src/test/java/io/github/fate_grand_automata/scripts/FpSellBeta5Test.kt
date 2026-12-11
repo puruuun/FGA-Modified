@@ -18,14 +18,18 @@ import kotlin.test.assertTrue
 
 class FpSellBeta5Test {
     @Test fun `swipe retains an evaluated row and never crosses an unread row`() {
-        for (pitch in listOf(270, 280, 284, 288)) for (count in 2..4) for (phase in 0 until pitch step 11) {
-            val rows = (0 until count).map { 366 + phase + it * pitch }
-            val distance = assertNotNull(FpSellPolicy.swipeDistance(rows))
-            assertTrue(distance <= rows.last() - rows.first(), "$rows -> $distance")
-            assertTrue(distance <= pitch * (count - 1))
-            assertTrue(distance in 1..560)
-            assertTrue(rows.last() - distance >= rows.first())
-            assertTrue(rows.filter { it - distance < rows.first() }.all { it in rows.dropLast(1) })
+        for (pitch in listOf(270, 280, 284, 288)) {
+            for (count in 2..4) {
+                for (phase in 0 until pitch step 11) {
+                    val rows = (0 until count).map { 366 + phase + it * pitch }
+                    val distance = assertNotNull(FpSellPolicy.swipeDistance(rows))
+                    assertTrue(distance <= rows.last() - rows.first(), "$rows -> $distance")
+                    assertTrue(distance <= pitch * (count - 1))
+                    assertTrue(distance in 1..560)
+                    assertTrue(rows.last() - distance >= rows.first())
+                    assertTrue(rows.filter { it - distance < rows.first() }.all { it in rows.dropLast(1) })
+                }
+            }
         }
         assertEquals(284, FpSellPolicy.swipeDistance(listOf(400)))
         assertEquals(284, FpSellPolicy.swipeDistance(listOf(400, 684)))
@@ -38,10 +42,11 @@ class FpSellBeta5Test {
         val platform = mockk<PlatformImpl>()
         val transform = mockk<Transformer>()
         every { transform.toScreen(any<Location>()) } answers { firstArg() }
-        val from = Location(1280,1310); val to = Location(1280,750)
-        RealSwiper(gestures, platform, transform).scroll(from,to)
-        verify(exactly=1) { gestures.scroll(from,to) }
-        verify(exactly=0) { gestures.swipe(any(),any()) }
+        val from = Location(1280, 1310)
+        val to = Location(1280, 750)
+        RealSwiper(gestures, platform, transform).scroll(from, to)
+        verify(exactly = 1) { gestures.scroll(from, to) }
+        verify(exactly = 0) { gestures.swipe(any(), any()) }
         verify { platform wasNot Called }
     }
 }

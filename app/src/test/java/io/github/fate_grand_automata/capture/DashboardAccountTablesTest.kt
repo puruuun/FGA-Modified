@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.capture
-
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonArray
@@ -20,11 +19,23 @@ class DashboardAccountTablesTest {
         )!!
         assertEquals(DashboardLogin(2774, 1672, 2800), login)
         assertEquals(26L, login.daysLeft)
-        assertEquals(26L, projectLogin(rows("""[{"totalLoginCount":2774,"seqLoginCount":1}]"""), rows("""[{"day":2800,"script":{"banner":"x"}}]"""))!!.daysLeft)
+        assertEquals(
+            26L,
+            projectLogin(
+                rows("""[{"totalLoginCount":2774,"seqLoginCount":1}]"""),
+                rows("""[{"day":2800,"script":{"banner":"x"}}]"""),
+            )!!.daysLeft,
+        )
     }
 
     @Test fun theNextRewardIsTheFirstMilestoneAheadAndIsHiddenWhenThereIsNone() {
-        assertEquals(2850L, projectLogin(rows("""[{"totalLoginCount":2800}]"""), rows("""[{"day":2800},{"day":2850}]"""))!!.nextRewardDay)
+        assertEquals(
+            2850L,
+            projectLogin(
+                rows("""[{"totalLoginCount":2800}]"""),
+                rows("""[{"day":2800},{"day":2850}]"""),
+            )!!.nextRewardDay,
+        )
         assertNull(projectLogin(rows("""[{"totalLoginCount":2800}]"""), rows("""[{"day":2800}]"""))!!.daysLeft)
         assertNull(projectLogin(rows("""[{"totalLoginCount":2900}]"""), rows("""[{"day":2800}]"""))!!.daysLeft)
     }
@@ -53,11 +64,26 @@ class DashboardAccountTablesTest {
         """{"id":$id,"userSvtId":$userSvtId,"svtId":0,"userSvtEquipIds":$ces,"isFollowerSvt":$follower,"initPos":$pos}"""
 
     private fun deck(no: Int, name: String?, equip: Long, vararg slots: String) =
-        """{"id":$no,"deckNo":$no,"name":${name?.let { "\"$it\"" }},"cost":0,"deckInfo":{"svts":[${slots.joinToString(",")}],"userEquipId":$equip,"waveSvts":[]}}"""
+        """{"id":$no,"deckNo":$no,"name":${name?.let {
+            "\"$it\""
+        }},"cost":0,"deckInfo":{"svts":[${slots.joinToString(",")}],"userEquipId":$equip,"waveSvts":[]}}"""
 
     @Test fun servantsAreFoundThroughUserSvtIdBecauseDeckInfoSvtIdIsAlwaysZero() {
-        val parties = projectParties(rows("[" + deck(1, "주력", 702,
-            slot(1, 902, 2, "[951]"), slot(2, 901, 1, "[952]"), slot(3, 0, 3, follower = true), slot(4, 0, 4)) + "]"), svts, equips)
+        val parties = projectParties(
+            rows(
+                "[" + deck(
+                    1,
+                    "주력",
+                    702,
+                    slot(1, 902, 2, "[951]"),
+                    slot(2, 901, 1, "[952]"),
+                    slot(3, 0, 3, follower = true),
+                    slot(4, 0, 4),
+                ) + "]",
+            ),
+            svts,
+            equips,
+        )
         val party = parties.single()
         assertEquals(1L, party.deckNo)
         assertEquals("주력", party.name)
@@ -72,7 +98,18 @@ class DashboardAccountTablesTest {
     }
 
     @Test fun aCeThatIsNotInTheOwnedListIsMarkedMissingAndNoCeIsNot() {
-        val decks = rows("[" + deck(1, "a", 701, slot(1, 901, 1, "[999999]"), slot(2, 902, 2, "[0]"), slot(3, 903, 3, "[951, 999999]")) + "]")
+        val decks = rows(
+            "[" +
+                deck(
+                    1,
+                    "a",
+                    701,
+                    slot(1, 901, 1, "[999999]"),
+                    slot(2, 902, 2, "[0]"),
+                    slot(3, 903, 3, "[951, 999999]"),
+                ) +
+                "]",
+        )
         val slots = projectParties(decks, svts, equips).single().slots.associateBy { it.position }
         assertTrue(slots.getValue(1).ces.isEmpty() && slots.getValue(1).ceMissing)
         assertTrue(slots.getValue(2).ces.isEmpty() && !slots.getValue(2).ceMissing)
@@ -81,13 +118,15 @@ class DashboardAccountTablesTest {
     }
 
     @Test fun partiesWithoutAServantOfTheOwnersAreHiddenAndTheRestAreOrderedByNumber() {
-        val decks = rows("[" + listOf(
-            deck(5, "다섯", 701, slot(1, 903, 1)),
-            deck(2, null, 701, slot(1, 0, 1), slot(2, 0, 2)),
-            deck(3, "서포트뿐", 701, slot(1, 0, 1, follower = true)),
-            deck(4, "없는 서번트", 701, slot(1, 999999, 1)),
-            deck(1, "  ", 999, slot(1, 901, 1)),
-        ).joinToString(",") + "]")
+        val decks = rows(
+            "[" + listOf(
+                deck(5, "다섯", 701, slot(1, 903, 1)),
+                deck(2, null, 701, slot(1, 0, 1), slot(2, 0, 2)),
+                deck(3, "서포트뿐", 701, slot(1, 0, 1, follower = true)),
+                deck(4, "없는 서번트", 701, slot(1, 999999, 1)),
+                deck(1, "  ", 999, slot(1, 901, 1)),
+            ).joinToString(",") + "]",
+        )
         val parties = projectParties(decks, svts, equips)
         assertEquals(listOf(1L, 5L), parties.map { it.deckNo })
         assertNull(parties[0].name)
@@ -98,7 +137,9 @@ class DashboardAccountTablesTest {
     @Test fun missingTablesGiveNoParties() {
         assertTrue(projectParties(null, svts, equips).isEmpty())
         assertTrue(projectParties(rows("[" + deck(1, "a", 701, slot(1, 901, 1)) + "]"), null, equips).isEmpty())
-        assertNull(projectParties(rows("[" + deck(1, "a", 701, slot(1, 901, 1)) + "]"), svts, null).single().mysticCodeId)
+        assertNull(
+            projectParties(rows("[" + deck(1, "a", 701, slot(1, 901, 1)) + "]"), svts, null).single().mysticCodeId,
+        )
     }
 
     @Test fun partiesReachTheDashboardDataThroughTheStoredState() {
@@ -111,10 +152,12 @@ class DashboardAccountTablesTest {
     }
 
     @Test fun commandCodesCountFilledSlotsAgainstUnlockedOnes() {
-        val codes = projectServantCodes(rows(
-            """[{"svtId":1,"userCommandCodeIds":[501,0,502,-1,-1]},{"svtId":2,"userCommandCodeIds":[0,0,0,0,0]},
+        val codes = projectServantCodes(
+            rows(
+                """[{"svtId":1,"userCommandCodeIds":[501,0,502,-1,-1]},{"svtId":2,"userCommandCodeIds":[0,0,0,0,0]},
                 {"svtId":3,"userCommandCodeIds":[-1,-1,-1,-1,-1]},{"svtId":4,"userCommandCodeIds":[7,8,9,10,11]},{"svtId":5}]""",
-        ))
+            ),
+        )
         assertEquals(DashboardServantCodes(2, 3), codes[1L])
         assertEquals(DashboardServantCodes(0, 5), codes[2L])
         assertEquals(DashboardServantCodes(5, 5), codes[4L])
@@ -123,9 +166,11 @@ class DashboardAccountTablesTest {
     }
 
     @Test fun cardBoostIsTheSumAndTheNumberOfEnhancedCards() {
-        val boosts = projectCardBoosts(rows(
-            """[{"svtId":1,"commandCardParam":[200,200,0,500,100]},{"svtId":2,"commandCardParam":[0,0,0,0,0]},{"svtId":3,"commandCardParam":[]},{"svtId":4}]""",
-        ))
+        val boosts = projectCardBoosts(
+            rows(
+                """[{"svtId":1,"commandCardParam":[200,200,0,500,100]},{"svtId":2,"commandCardParam":[0,0,0,0,0]},{"svtId":3,"commandCardParam":[]},{"svtId":4}]""",
+            ),
+        )
         assertEquals(DashboardCardBoost(1000, 4), boosts[1L])
         assertNull(boosts[2L])
         assertNull(boosts[3L])

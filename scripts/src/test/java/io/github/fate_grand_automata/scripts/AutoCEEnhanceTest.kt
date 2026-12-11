@@ -34,23 +34,29 @@ class AutoCEEnhanceTest {
 
     @Test fun `just executed close is no matching CE even before first refund`() {
         script.execute()
-        assertEquals(AutoCEEnhance.ExitReason.NoMatchingCE,
-            assertFailsWith<AutoCEEnhance.ExitException> { script.handlePromptDialog() }.reason)
+        assertEquals(
+            AutoCEEnhance.ExitReason.NoMatchingCE,
+            assertFailsWith<AutoCEEnhance.ExitException> { script.handlePromptDialog() }.reason,
+        )
     }
 
     @Test fun `first other close is refund and second is no materials or QP`() {
         script.handlePromptDialog()
         verify { with(api) { locations.servant.emptyEmberOrQPDialogRegion.click(1) } }
-        assertEquals(AutoCEEnhance.ExitReason.NoMaterialsOrQP,
-            assertFailsWith<AutoCEEnhance.ExitException> { script.handlePromptDialog() }.reason)
+        assertEquals(
+            AutoCEEnhance.ExitReason.NoMaterialsOrQP,
+            assertFailsWith<AutoCEEnhance.ExitException> { script.handlePromptDialog() }.reason,
+        )
     }
 
     @Test fun `confirm clears just executed and allows the refund popup`() {
         script.execute()
         script.confirm()
         script.handlePromptDialog()
-        assertEquals(AutoCEEnhance.ExitReason.NoMaterialsOrQP,
-            assertFailsWith<AutoCEEnhance.ExitException> { script.handlePromptDialog() }.reason)
+        assertEquals(
+            AutoCEEnhance.ExitReason.NoMaterialsOrQP,
+            assertFailsWith<AutoCEEnhance.ExitException> { script.handlePromptDialog() }.reason,
+        )
     }
 
     @Test fun `active disabled comparison rejects ties and low scores`() {
@@ -64,8 +70,10 @@ class AutoCEEnhanceTest {
         script.execute()
         script.confirm()
         every { with(api) { any<Map<Pattern, Region>>().exists(3.seconds, any(), any()) } } returns false
-        assertEquals(AutoCEEnhance.ExitReason.NoMaterialsOrQP,
-            assertFailsWith<AutoCEEnhance.ExitException> { script.autoSelect() }.reason)
+        assertEquals(
+            AutoCEEnhance.ExitReason.NoMaterialsOrQP,
+            assertFailsWith<AutoCEEnhance.ExitException> { script.autoSelect() }.reason,
+        )
         verify { with(api) { any<Map<Pattern, Region>>().exists(3.seconds, null, false) } }
     }
 
@@ -90,7 +98,8 @@ class AutoCEEnhanceTest {
     }
 
     @Test fun `filter warning not visible goes straight from execute to enhance`() {
-        every { with(api) { screens.loc.filterWarningConfirmRegion.exists(any<Pattern>(), any(), any()) } } returns false
+        every { with(api) { screens.loc.filterWarningConfirmRegion.exists(any<Pattern>(), any(), any()) } } returns
+            false
         script.execute()
         verifyOrder {
             with(api) {

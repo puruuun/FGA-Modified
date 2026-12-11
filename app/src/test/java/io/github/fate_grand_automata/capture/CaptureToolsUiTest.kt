@@ -21,13 +21,21 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w360dp-h800dp-hdpi")
 class CaptureToolsUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
 
     @Test fun importsKeepTheirActionsAndExportChoosesCorrectAccount() {
         var portraits = 0
         var original = 0
         var exported: String? = null
-        compose.setContent { FGATheme { AdditionalToolsContent(mainProfiles(3), { portraits++ }, { original++ }, { exported = it }) } }
+        compose.setContent {
+            FGATheme {
+                AdditionalToolsContent(mainProfiles(3), { portraits++ }, { original++ }, {
+                    exported =
+                        it
+                })
+            }
+        }
         compose.onNodeWithText("Search and save support images").performClick()
         compose.onNodeWithText("Import original FGA data").performClick()
         assertEquals(1, portraits)
@@ -51,7 +59,9 @@ class CaptureToolsUiTest {
         compose.onNodeWithText("Export Chaldea file").assertDoesNotExist()
     }
 
-    @Test @Config(sdk = [28]) fun oldAndroidHidesExportEvenWithData() {
+    @Test
+    @Config(sdk = [28])
+    fun oldAndroidHidesExportEvenWithData() {
         compose.setContent { FGATheme { AdditionalToolsContent(mainProfiles(1), {}, {}, {}) } }
         compose.onNodeWithText("Export Chaldea file").assertDoesNotExist()
     }

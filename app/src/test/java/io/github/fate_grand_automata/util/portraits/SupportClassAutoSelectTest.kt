@@ -15,9 +15,8 @@ class SupportClassAutoSelectTest {
     private fun rec(id: Int, number: Int, clazz: String) =
         SupportCatalogRecord(id, number, "n$number", "n$number", clazz, 5, null)
 
-    private class Source(
-        val catalogs: Map<String, List<SupportCatalogRecord>>, val fail: Boolean = false
-    ) : SupportCatalogSource {
+    private class Source(val catalogs: Map<String, List<SupportCatalogRecord>>, val fail: Boolean = false) :
+        SupportCatalogSource {
         override suspend fun catalog(kind: SupportCatalogKind, region: String): List<SupportCatalogRecord> {
             if (fail) throw PortraitImportException(PortraitImportError.Network)
             return catalogs[region].orEmpty()
@@ -30,7 +29,7 @@ class SupportClassAutoSelectTest {
     private val builtins = listOf(
         BuiltinSupportId("servant", "Arcueid", 2300500, 351, null),
         BuiltinSupportId("servant", "NoId", null, null, null),
-        BuiltinSupportId("ce", "Arcueid", 2300500, 351, null)
+        BuiltinSupportId("ce", "Arcueid", 2300500, 351, null),
     )
 
     private fun select(fail: Boolean = false) = SupportClassAutoSelect(
@@ -38,14 +37,17 @@ class SupportClassAutoSelectTest {
         Source(
             mapOf(
                 "JP" to listOf(
-                    rec(2300500, 351, "caster"), rec(100, 5, "archer"), rec(200, 300, "beastEresh"),
-                    rec(300, 301, "moonCancer"), rec(400, 302, "mysteryClass")
+                    rec(2300500, 351, "caster"),
+                    rec(100, 5, "archer"),
+                    rec(200, 300, "beastEresh"),
+                    rec(300, 301, "moonCancer"),
+                    rec(400, 302, "mysteryClass"),
                 ),
                 "KR" to listOf(rec(900, 5, "lancer")),
-                "NA" to listOf(rec(950, 6, "rider"))
+                "NA" to listOf(rec(950, 6, "rider")),
             ),
-            fail
-        )
+            fail,
+        ),
     )
 
     private fun prefs() = SupportPrefsCore(PrefMaker(MemoryPrefs()))
@@ -98,13 +100,17 @@ class SupportClassAutoSelectTest {
 
     @Test fun `shared class mapping covers base classes extra classes and unknown names`() {
         listOf(
-            "saber" to SupportClass.Saber, "Archer" to SupportClass.Archer, "lancer" to SupportClass.Lancer,
-            "rider" to SupportClass.Rider, "caster" to SupportClass.Caster, "assassin" to SupportClass.Assassin,
-            "berserker" to SupportClass.Berserker
+            "saber" to SupportClass.Saber,
+            "Archer" to SupportClass.Archer,
+            "lancer" to SupportClass.Lancer,
+            "rider" to SupportClass.Rider,
+            "caster" to SupportClass.Caster,
+            "assassin" to SupportClass.Assassin,
+            "berserker" to SupportClass.Berserker,
         ).forEach { assertEquals(it.second, supportClassOfServantClass(it.first)) }
         listOf(
             "shielder", "ruler", "avenger", "moonCancer", "alterEgo", "foreigner", "pretender", "beast",
-            "beastEresh", "beastII"
+            "beastEresh", "beastII",
         ).forEach { assertEquals(SupportClass.Extra, supportClassOfServantClass(it), it) }
         assertNull(supportClassOfServantClass("unknown"))
         assertNull(supportClassOfServantClass("none"))

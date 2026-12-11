@@ -41,6 +41,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "ko-w360dp-h800dp-hdpi")
 class FriendFilterPanelUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
 
     private fun show(width: Int, height: Int) {

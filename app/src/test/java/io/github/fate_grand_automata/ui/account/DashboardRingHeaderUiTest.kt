@@ -50,19 +50,30 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32])
 class DashboardRingHeaderUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val fixture by lazy { Round615Fixture() }
 
     private fun game(json: String) = fixture.data().copy(game = Json.parseToJsonElement(json).jsonObject)
-    private fun recovering(carry: Int = 12) =
-        game("""{"actMax":147,"actRecoverAt":${System.currentTimeMillis() / 1000 + 3 * 3600},"carryOverActPoint":$carry}""")
+    private fun recovering(carry: Int = 12) = game(
+        """{"actMax":147,"actRecoverAt":${System.currentTimeMillis() / 1000 + 3 * 3600},"carryOverActPoint":$carry}""",
+    )
 
     private fun show(width: Int, data: DashboardData, displayName: String? = null, section: Int = 0) {
         RuntimeEnvironment.setQualifiers("ko-w${width}dp-h800dp-hdpi")
-        compose.setContent { FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.case.fixture.Icons {
-            AccountDashboardContent(data, fixture.names, displayName, {}, {}, battle = battleLogFixture("recent"), initialSection = section,
-                userId = "ring", friendCount = 24, progress = fixture.progress)
-        } } } }
+        compose.setContent {
+            FGATheme {
+                CompositionLocalProvider(LocalNavigateBack provides {}) {
+                    fixture.case.fixture.Icons {
+                        AccountDashboardContent(
+                            data, fixture.names, displayName, {
+                            }, {}, battle = battleLogFixture("recent"), initialSection = section,
+                            userId = "ring", friendCount = 24, progress = fixture.progress,
+                        )
+                    }
+                }
+            }
+        }
         compose.waitForIdle()
     }
 
@@ -75,7 +86,12 @@ class DashboardRingHeaderUiTest {
 
     private fun layoutOf(tag: String): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        compose.onNodeWithTag(
+            tag,
+            useUnmergedTree = true,
+        ).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+            it(layouts)
+        }
         return layouts.single()
     }
 
@@ -91,19 +107,24 @@ class DashboardRingHeaderUiTest {
     }
 
     @Test fun aTwelveCharacterKoreanNameFitsOneLineOnTheRail() = assertOneLineWithoutEllipsis("가나다라마바사아자차카타")
+
     @Test fun aTwelveCharacterJapaneseNameFitsOneLineOnTheRail() = assertOneLineWithoutEllipsis("あいうえおかきくけこさし")
+
     @Test fun twelveWideLatinCharactersFitOneLineOnTheRail() = assertOneLineWithoutEllipsis("WWWWWWWWWWWW")
 
     @Test fun theNameTakesTheWholeFirstLineOnWide() {
         show(1280, named("샘플 마스터"))
-        val name = box("header-name"); val (left, right) = paneContent()
+        val name = box("header-name")
+        val (left, right) = paneContent()
         assertEquals(left.value, name.left.value, 0.5f)
         assertEquals(right.value, name.right.value, 0.5f)
     }
 
     @Test fun theUpdateTimeIsItsOwnStartAlignedLineBelowTheBar() {
         show(1280, recovering())
-        val updated = box("dashboard-updated"); val bar = box("header-ap-bar"); val name = box("header-name")
+        val updated = box("dashboard-updated")
+        val bar = box("header-ap-bar")
+        val name = box("header-name")
         assertTrue("bar $bar updated $updated", updated.top >= bar.bottom)
         assertEquals(paneContent().first.value, updated.left.value, 0.5f)
         assertTrue("name $name updated $updated", updated.top >= name.bottom)
@@ -112,24 +133,36 @@ class DashboardRingHeaderUiTest {
     @Test fun theUpdateTimeIsBelowEverythingInTheHeader() {
         show(1280, recovering())
         val updated = box("dashboard-updated")
-        listOf("header-name", "header-level", "header-divider", "header-ap", "header-ap-detail", "header-ap-bar").forEach {
+        listOf(
+            "header-name",
+            "header-level",
+            "header-divider",
+            "header-ap",
+            "header-ap-detail",
+            "header-ap-bar",
+        ).forEach {
             assertTrue("$it ${box(it)} updated $updated", updated.top >= box(it).bottom)
         }
     }
 
     @Test fun withoutApDataTheUpdateTimeFollowsTheLevelLine() {
         show(1280, fixture.data().copy(game = null))
-        val level = box("header-level"); val updated = box("dashboard-updated")
+        val level = box("header-level")
+        val updated = box("dashboard-updated")
         assertTrue("level $level updated $updated", updated.top >= level.bottom && updated.top - level.bottom < 16.dp)
         assertEquals(paneContent().first.value, updated.left.value, 0.5f)
     }
 
     @Test fun theLevelLineIsBelowTheNameOnWide() {
         show(1280, named("샘플 마스터"))
-        val name = box("header-name"); val level = box("header-level")
+        val name = box("header-name")
+        val level = box("header-level")
         assertTrue("name $name level $level", level.top >= name.bottom)
         assertEquals(name.left.value, level.left.value, 0.5f)
-        compose.onNode(hasText("Lv 160") and hasAnyAncestor(hasTestTag("header-level")), useUnmergedTree = true).assertExists()
+        compose.onNode(
+            hasText("Lv 160") and hasAnyAncestor(hasTestTag("header-level")),
+            useUnmergedTree = true,
+        ).assertExists()
     }
 
     @Test fun theWideHeaderHasABarAndNoRing() {
@@ -161,7 +194,8 @@ class DashboardRingHeaderUiTest {
 
     @Test fun theBarIsTheOverviewsEightDpBarAcrossTheContentWidth() {
         show(1280, recovering())
-        val bar = box("header-ap-bar"); val (left, right) = paneContent()
+        val bar = box("header-ap-bar")
+        val (left, right) = paneContent()
         assertEquals(8f, (bar.bottom - bar.top).value, 0.5f)
         assertEquals(left.value, bar.left.value, 0.5f)
         assertEquals(right.value, bar.right.value, 0.5f)
@@ -170,13 +204,18 @@ class DashboardRingHeaderUiTest {
     @Test fun theNumberAndTheMaxAreOneRowAboveTheBar() {
         show(1280, recovering())
         compose.onNodeWithTag("header-ap-max", useUnmergedTree = true).assertTextEquals("/ 147 AP")
-        val current = box("header-ap-current"); val max = box("header-ap-max"); val bar = box("header-ap-bar")
+        val current = box("header-ap-current")
+        val max = box("header-ap-max")
+        val bar = box("header-ap-bar")
         assertTrue("current $current max $max", max.left >= current.right && max.bottom <= current.bottom + 1.dp)
         assertTrue("current $current bar $bar", bar.top >= current.bottom)
     }
 
     private fun assertFullTextBelowTheBar() {
-        val current = box("header-ap-current"); val bar = box("header-ap-bar"); val detail = box("header-ap-detail"); val updated = box("dashboard-updated")
+        val current = box("header-ap-current")
+        val bar = box("header-ap-bar")
+        val detail = box("header-ap-detail")
+        val updated = box("dashboard-updated")
         assertTrue("current $current detail $detail", detail.top >= current.bottom)
         assertTrue("bar $bar detail $detail", detail.top >= bar.bottom)
         assertEquals(paneContent().first.value, detail.left.value, 0.5f)
@@ -200,19 +239,23 @@ class DashboardRingHeaderUiTest {
 
     @Test fun theNumberRowHoldsOnlyTheNumberAndTheMax() {
         show(1280, fullAp(147))
-        val current = box("header-ap-current"); val max = box("header-ap-max"); val detail = box("header-ap-detail")
+        val current = box("header-ap-current")
+        val max = box("header-ap-max")
+        val detail = box("header-ap-detail")
         assertTrue("current $current max $max detail $detail", detail.left < max.right && detail.top >= max.bottom)
     }
 
     @Test fun theWideHeaderHasFourMoreDpAboveTheName() {
         show(1280, named("샘플 마스터"))
-        val pane = box("dashboard-nav-pane"); val name = box("header-name")
+        val pane = box("dashboard-nav-pane")
+        val name = box("header-name")
         assertEquals((name.top - pane.top).value, 16f, 0.5f)
     }
 
     @Test fun theLevelAndTheServerStayOnOneLineWhenTheNameIsLong() {
         show(1280, named("WWWWWWWWWWWW"))
-        val level = box("header-level"); val name = box("header-name")
+        val level = box("header-level")
+        val name = box("header-name")
         assertTrue("level $level", level.bottom - level.top < 28.dp)
         assertTrue("name $name level $level", level.top >= name.bottom)
         assertTrue("level $level", level.right <= paneContent().second)
@@ -220,8 +263,14 @@ class DashboardRingHeaderUiTest {
 
     @Test fun aRecoveringApShowsTheLabelAndTheClockTimeOnOneLineOnWide() {
         show(1280, recovering())
-        val label = compose.onNode(hasText("가득 참") and hasAnyAncestor(hasTestTag("header-ap-detail")), useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val time = compose.onNode(hasClockText and hasAnyAncestor(hasTestTag("header-ap-detail")), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val label = compose.onNode(
+            hasText("가득 참") and hasAnyAncestor(hasTestTag("header-ap-detail")),
+            useUnmergedTree = true,
+        ).getUnclippedBoundsInRoot()
+        val time = compose.onNode(
+            hasClockText and hasAnyAncestor(hasTestTag("header-ap-detail")),
+            useUnmergedTree = true,
+        ).getUnclippedBoundsInRoot()
         assertEquals("label $label time $time", (label.top + label.bottom).value, (time.top + time.bottom).value, 4f)
         assertTrue(time.left >= label.right)
     }
@@ -229,10 +278,14 @@ class DashboardRingHeaderUiTest {
     private fun assertNoCarryOver(width: Int) {
         show(width, recovering(carry = 12))
         compose.onNodeWithTag("header-ap-carry", useUnmergedTree = true).assertDoesNotExist()
-        compose.onAllNodes(hasText("이월", substring = true) and hasAnyAncestor(hasTestTag("dashboard-account-header")), useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodes(
+            hasText("이월", substring = true) and hasAnyAncestor(hasTestTag("dashboard-account-header")),
+            useUnmergedTree = true,
+        ).assertCountEquals(0)
     }
 
     @Test fun theWideHeaderHasNoCarryOverEvenWhenTheValueIsPresent() = assertNoCarryOver(1280)
+
     @Test fun theNarrowHeaderHasNoCarryOverEvenWhenTheValueIsPresent() = assertNoCarryOver(360)
 
     @Test fun theAccountBlockHasNoLevelOrServerField() {
@@ -248,13 +301,21 @@ class DashboardRingHeaderUiTest {
         compose.onNodeWithTag("header-ap-max", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("header-ap-bar", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("header-ap-current", useUnmergedTree = true).assertExists()
-        compose.onNode(hasText("Lv 160") and hasAnyAncestor(hasTestTag("header-level")), useUnmergedTree = true).assertExists()
-        assertTrue(texts("header-ap-detail"), Regex("""AP \d+ / 147 · \d{2}:\d{2} 가득 참""").matches(texts("header-ap-detail")))
+        compose.onNode(
+            hasText("Lv 160") and hasAnyAncestor(hasTestTag("header-level")),
+            useUnmergedTree = true,
+        ).assertExists()
+        assertTrue(
+            texts("header-ap-detail"),
+            Regex("""AP \d+ / 147 · \d{2}:\d{2} 가득 참""").matches(texts("header-ap-detail")),
+        )
     }
 
     @Test fun aLineSitsBetweenTheLevelAndTheApOnWide() {
         show(1280, recovering())
-        val level = box("header-level"); val line = box("header-divider"); val ap = box("header-ap")
+        val level = box("header-level")
+        val line = box("header-divider")
+        val ap = box("header-ap")
         assertTrue("level $level line $line ap $ap", line.top >= level.bottom && line.bottom <= ap.top)
     }
 
@@ -269,13 +330,24 @@ class DashboardRingHeaderUiTest {
     }
 
     @Test fun withoutApDataThereIsNoApPartOnWide() = assertNoApParts(1280)
+
     @Test fun withoutApDataThereIsNoApPartOnNarrow() = assertNoApParts(360)
 
     @Test fun aFullApFillsTheBarAndSaysOnlyFullOnWide() {
         show(1280, fullAp(147))
         compose.onNodeWithTag("header-ap-bar", useUnmergedTree = true).assertContentDescriptionEquals("AP 147 / 147")
-        assertEquals(1f, compose.onNodeWithTag("header-ap-bar", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current, 0f)
-        compose.onNode(hasText("가득 참") and hasAnyAncestor(hasTestTag("header-ap-detail")), useUnmergedTree = true).assertExists()
+        assertEquals(
+            1f,
+            compose.onNodeWithTag(
+                "header-ap-bar",
+                useUnmergedTree = true,
+            ).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current,
+            0f,
+        )
+        compose.onNode(
+            hasText("가득 참") and hasAnyAncestor(hasTestTag("header-ap-detail")),
+            useUnmergedTree = true,
+        ).assertExists()
         compose.onNodeWithTag("header-ap-detail", useUnmergedTree = true).onChildren().assertCountEquals(1)
     }
 
@@ -288,7 +360,12 @@ class DashboardRingHeaderUiTest {
 
     @Test fun everyOverviewBarIsTheEightDpSegmentedBar() {
         show(1280, fixture.data())
-        listOf("overview-progress-bar:80500", "overview-progress-bar:80501", "overview-rarity-bar:5", "overview-storage-bar").forEach {
+        listOf(
+            "overview-progress-bar:80500",
+            "overview-progress-bar:80501",
+            "overview-rarity-bar:5",
+            "overview-storage-bar",
+        ).forEach {
             val b = compose.onNodeWithTag(it).performScrollTo().getUnclippedBoundsInRoot()
             assertEquals(it, 8f, (b.bottom - b.top).value, 0.5f)
         }

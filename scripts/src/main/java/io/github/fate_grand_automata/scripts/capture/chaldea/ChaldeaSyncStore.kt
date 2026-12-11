@@ -18,8 +18,12 @@ import java.io.File
 class ChaldeaSyncStore(private val dir: File) {
     /** [backupPath] is the folder holding both original files; [bundleSize]/[bundleSha256] describe their bundle. */
     data class Inflight(
-        val packageName: String, val backupPath: String, val baseSha256: String,
-        val bundleSize: Long, val bundleSha256: String, val timeMs: Long,
+        val packageName: String,
+        val backupPath: String,
+        val baseSha256: String,
+        val bundleSize: Long,
+        val bundleSha256: String,
+        val timeMs: Long,
         val id: String? = null,
     )
 
@@ -82,9 +86,12 @@ class ChaldeaSyncStore(private val dir: File) {
     @Synchronized fun readInflight(): Inflight? = try {
         val o = Json.parseToJsonElement(inflightFile.readText()).jsonObject
         Inflight(
-            o["package"]!!.jsonPrimitive.content, o["backup"]!!.jsonPrimitive.content,
-            o["baseSha256"]!!.jsonPrimitive.content, o["bundleSize"]!!.jsonPrimitive.long,
-            o["bundleSha256"]!!.jsonPrimitive.content, o["time"]!!.jsonPrimitive.long,
+            o["package"]!!.jsonPrimitive.content,
+            o["backup"]!!.jsonPrimitive.content,
+            o["baseSha256"]!!.jsonPrimitive.content,
+            o["bundleSize"]!!.jsonPrimitive.long,
+            o["bundleSha256"]!!.jsonPrimitive.content,
+            o["time"]!!.jsonPrimitive.long,
             (o["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
         )
     } catch (e: Exception) {

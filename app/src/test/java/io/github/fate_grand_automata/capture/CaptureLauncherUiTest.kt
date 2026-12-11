@@ -41,22 +41,44 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w840dp-h800dp-hdpi")
 class CaptureLauncherUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
-    @After fun stop() { CaptureTracker.setRunning(false) }
+
+    @After fun stop() {
+        CaptureTracker.setRunning(false)
+    }
 
     @Test fun runningHidesOnlyGainOptionEvenWhenRuntimeServerIsEn() = checkRule(true, GameServer.En.Original)
+
     @Test fun stoppedShowsGainOptionEvenWhenRuntimeServerIsKr() = checkRule(false, GameServer.Kr)
+
     @Test fun runningHidesGainOptionOnOfficialJp() = checkRule(true, GameServer.Jp.Original)
+
     @Test fun stoppedShowsGainOptionOnOfficialJp() = checkRule(false, GameServer.Jp.Original)
 
     @Test fun ignoreCharactersSitUnderTheirTitleWithTheBoxRightUnderEachLabel() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         lateinit var response: ScriptLauncherResponseBuilder
-        compose.setContent { FGATheme { Surface(Modifier.fillMaxSize()) { response = battleLauncher(fixture.prefs, prefsCore = fixture.core) } } }
-        val title = compose.onNodeWithText(context.getString(R.string.p_bond_ignore_characters)).performScrollTo().getUnclippedBoundsInRoot()
-        val label = compose.onNodeWithText(context.getString(R.string.p_bond_position, 1), useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val box = compose.onNodeWithTag("${LauncherBondIgnoreBoxTagPrefix}1", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        compose.setContent {
+            FGATheme {
+                Surface(Modifier.fillMaxSize()) {
+                    response =
+                        battleLauncher(fixture.prefs, prefsCore = fixture.core)
+                }
+            }
+        }
+        val title = compose.onNodeWithText(
+            context.getString(R.string.p_bond_ignore_characters),
+        ).performScrollTo().getUnclippedBoundsInRoot()
+        val label = compose.onNodeWithText(
+            context.getString(R.string.p_bond_position, 1),
+            useUnmergedTree = true,
+        ).getUnclippedBoundsInRoot()
+        val box = compose.onNodeWithTag(
+            "${LauncherBondIgnoreBoxTagPrefix}1",
+            useUnmergedTree = true,
+        ).getUnclippedBoundsInRoot()
         assertTrue("title to label ${label.top - title.bottom}", label.top - title.bottom >= 6.dp)
         val drawnTop = (box.top + box.bottom) / 2 - 10.dp
         assertTrue("label to box ${drawnTop - label.bottom}", drawnTop - label.bottom <= 8.dp)
@@ -73,18 +95,23 @@ class CaptureLauncherUiTest {
         val fixture = CaptureLauncherFixture(context, server)
         val redraw = mutableStateOf(0)
         lateinit var response: ScriptLauncherResponseBuilder
-        compose.setContent { FGATheme {
-            Surface(Modifier.fillMaxSize()) {
-                Text("${redraw.value}")
-                response = battleLauncher(fixture.prefs, prefsCore = fixture.core)
+        compose.setContent {
+            FGATheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Text("${redraw.value}")
+                    response = battleLauncher(fixture.prefs, prefsCore = fixture.core)
+                }
             }
-        } }
+        }
         val stopText = context.getString(R.string.p_bond_stop)
         compose.onNodeWithText(stopText).performScrollTo().assertIsDisplayed()
         val track = compose.onNodeWithText(context.getString(R.string.p_bond_track))
         if (running) track.assertDoesNotExist() else track.assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.p_bond_ignore_characters)).assertIsDisplayed()
-        compose.runOnIdle { CaptureTracker.setRunning(!running); redraw.value++ }
+        compose.runOnIdle {
+            CaptureTracker.setRunning(!running)
+            redraw.value++
+        }
         if (running) track.assertDoesNotExist() else track.assertIsDisplayed()
         compose.runOnIdle { response.build() }
         assertTrue(fixture.bond.track.get())

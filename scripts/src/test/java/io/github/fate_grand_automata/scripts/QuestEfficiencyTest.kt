@@ -20,8 +20,12 @@ class QuestEfficiencyTest {
 
     @Test fun `order breaks a level tie by bond then AP`() {
         val list = listOf(
-            q(1, "90+", bond = 100, ap = 40), q(2, "90+", bond = 200, ap = 40), q(3, "90+", bond = 200, ap = 30),
-            q(4, "90++", bond = 1), q(5, "80", bond = 999), q(6, "90+", bond = 200, ap = 30, spot = -1)
+            q(1, "90+", bond = 100, ap = 40),
+            q(2, "90+", bond = 200, ap = 40),
+            q(3, "90+", bond = 200, ap = 30),
+            q(4, "90++", bond = 1),
+            q(5, "80", bond = 999),
+            q(6, "90+", bond = 200, ap = 30, spot = -1),
         )
         assertEquals(listOf(4, 6, 3, 2, 1, 5), list.sortedWith(QuestEfficiency.order).map { it.id })
     }

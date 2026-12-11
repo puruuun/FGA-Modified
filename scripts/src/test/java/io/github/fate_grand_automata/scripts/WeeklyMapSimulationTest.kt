@@ -30,7 +30,15 @@ import kotlin.test.assertTrue
 
 // #111, #102
 class WeeklyMapSimulationTest {
-    private class Spot(val warId: Int, val mapId: Int, val mapW: Int, val mapH: Int, val spotId: Int, val x: Double, val y: Double)
+    private class Spot(
+        val warId: Int,
+        val mapId: Int,
+        val mapW: Int,
+        val mapH: Int,
+        val spotId: Int,
+        val x: Double,
+        val y: Double,
+    )
 
     private class Failure(val ratio: Int, val spot: Spot, val start: String, val why: String)
 
@@ -40,11 +48,23 @@ class WeeklyMapSimulationTest {
 
     private val originTolerance = 12.0
 
-    private fun spots(): List<Spot> = checkNotNull(javaClass.getResource("/weekly/map-spots.csv")).readText().lines().drop(1)
-        .filter { it.isNotBlank() }.map { it.trim().split(',') }
-        .map { Spot(it[0].toInt(), it[1].toInt(), it[2].toInt(), it[3].toInt(), it[4].toInt(), it[5].toDouble(), it[6].toDouble()) }
+    private fun spots(): List<Spot> =
+        checkNotNull(javaClass.getResource("/weekly/map-spots.csv")).readText().lines().drop(1)
+            .filter { it.isNotBlank() }.map { it.trim().split(',') }
+            .map {
+                Spot(
+                    it[0].toInt(),
+                    it[1].toInt(),
+                    it[2].toInt(),
+                    it[3].toInt(),
+                    it[4].toInt(),
+                    it[5].toDouble(),
+                    it[6].toDouble(),
+                )
+            }
 
-    private class Frame(val origin: Double, val noise: () -> Double, val failing: () -> Boolean, delegate: Pattern) : Pattern by delegate {
+    private class Frame(val origin: Double, val noise: () -> Double, val failing: () -> Boolean, delegate: Pattern) :
+        Pattern by delegate {
         override val width = 1000
         override val height = 300
         override fun featureMatches(scene: Pattern, sceneRegion: Region): List<ImageFeatureMatch> {
@@ -87,18 +107,27 @@ class WeeklyMapSimulationTest {
             stubFrames()
             every { swipe.scroll(any(), any()) } answers {
                 val gain = random.nextDouble(0.66, 1.0)
-                origin = (origin + gain * (secondArg<Location>().y - firstArg<Location>().y) / 2.0).coerceIn(-range, 0.0)
+                origin =
+                    (origin + gain * (secondArg<Location>().y - firstArg<Location>().y) / 2.0).coerceIn(-range, 0.0)
                 drags++
             }
             every { diagnostics.mapLog(any()) } answers { logs += firstArg<String>() }
-            driver = WeeklyRouteDriver(api, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+            driver = WeeklyRouteDriver(
+                api, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
                 swipe, mockk(relaxed = true), BattleState(), mockk(relaxed = true), mockk(relaxed = true),
-                diagnostics, mockk(relaxed = true))
+                diagnostics, mockk(relaxed = true),
+            )
         }
 
-        private val locate = WeeklyRouteDriver::class.java.getDeclaredMethod("locateSpot", RouteQuest::class.java, WarMap::class.java,
-            Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
-            Boolean::class.javaPrimitiveType).apply { isAccessible = true }
+        private val locate = WeeklyRouteDriver::class.java.getDeclaredMethod(
+            "locateSpot",
+            RouteQuest::class.java,
+            WarMap::class.java,
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            Boolean::class.javaPrimitiveType,
+            Boolean::class.javaPrimitiveType,
+        ).apply { isAccessible = true }
 
         fun run(w: Int, mapW: Int, mapH: Int, spotX: Double, spotY: Double, start: Double): Outcome {
             val scale = w / mapW.toDouble()
@@ -110,13 +139,27 @@ class WeeklyMapSimulationTest {
             clearMocks(api, swipe, diagnostics, blank, answers = false, recordedCalls = true, childMocks = true)
             val quest = RouteQuest(1, 100, 0, "", "", "", 3, "free", "repeatLast", spotX = spotX, spotY = spotY)
             @Suppress("UNCHECKED_CAST")
-            val (loc, why) = locate.invoke(driver, quest, WarMap(1, "", mapW, mapH), w, 720, false, true) as Pair<Location?, String>
+                val (loc, why) = locate.invoke(
+                driver,
+                quest,
+                WarMap(1, "", mapW, mapH),
+                w,
+                720,
+                false,
+                true,
+            ) as Pair<Location?, String>
             if (loc == null) return Outcome(null, why, 0.0, 0)
-            val earlyBad = logs.firstOrNull { it.startsWith("tap point ") && it.contains("reason=early") && !it.contains("kind=icon ") }
+            val earlyBad = logs.firstOrNull {
+                it.startsWith("tap point ") && it.contains("reason=early") &&
+                    !it.contains("kind=icon ")
+            }
             if (earlyBad != null) return Outcome(null, "early tap not on a clear icon: $earlyBad", 0.0, 0)
             val steps = logs.count { it.startsWith("step quest=") && it.contains("drag=") }
-            val believed = logs.lastOrNull { it.startsWith("step quest=") && it.contains("origin=") }?.substringAfter("origin=")?.toDoubleOrNull()
-                ?: logs.last { it.startsWith("edge quest=") }.let { if (it.contains("edge=Top")) 0.0 else -range }
+            val believed =
+                logs.lastOrNull {
+                    it.startsWith("step quest=") && it.contains("origin=")
+                }?.substringAfter("origin=")?.toDoubleOrNull()
+                    ?: logs.last { it.startsWith("edge quest=") }.let { if (it.contains("edge=Top")) 0.0 else -range }
             return Outcome(ScreenPoint(loc.x / 2.0, loc.y / 2.0), "ok", kotlin.math.abs(believed - origin), steps)
         }
     }
@@ -130,11 +173,19 @@ class WeeklyMapSimulationTest {
         val p = out.tap ?: return out.why
         if (!MapView.isTappable(p.x, p.y, w, 720)) return "not tappable at ${p.x},${p.y}"
         val c = MapView.CLEARANCE
-        for ((dx, dy) in listOf(-c to 0.0, c to 0.0, 0.0 to -c, 0.0 to c))
+        for ((dx, dy) in listOf(-c to 0.0, c to 0.0, 0.0 to -c, 0.0 to c)) {
             if (MapView.isCovered(p.x + dx, p.y + dy, w, 720)) return "within clearance of a zone at ${p.x},${p.y}"
-        maxError = maxOf(maxError, out.estimatedError); maxSteps = maxOf(maxSteps, out.measuredSteps); maxDrags = maxOf(maxDrags, h.drags)
+        }
+        maxError = maxOf(maxError, out.estimatedError)
+        maxSteps = maxOf(maxSteps, out.measuredSteps)
+        maxDrags =
+            maxOf(maxDrags, h.drags)
         if (out.measuredSteps > WeeklyRouteDriver.MAX_MAP_SCROLLS) return "measured steps ${out.measuredSteps}"
-        if (out.estimatedError > originTolerance) return "believed origin off by ${"%.1f".format(out.estimatedError)} px"
+        if (out.estimatedError >
+            originTolerance
+        ) {
+            return "believed origin off by ${"%.1f".format(out.estimatedError)} px"
+        }
         return null
     }
 
@@ -161,11 +212,18 @@ class WeeklyMapSimulationTest {
             }
             summary.append("  ${w}x720: cases=$cases failures=$bad\n")
         }
-        summary.append("  max believed-origin error ${"%.1f".format(maxError)} px, max measured steps $maxSteps, max drags $maxDrags\n")
+        summary.append(
+            "  max believed-origin error ${"%.1f".format(
+                maxError,
+            )} px, max measured steps $maxSteps, max drags $maxDrags\n",
+        )
         println(summary)
-        assertTrue(failures.isEmpty(), failures.take(40).joinToString("\n") {
-            "${it.ratio} war=${it.spot.warId} map=${it.spot.mapId} spot=${it.spot.spotId} (${it.spot.x},${it.spot.y}) start=${it.start}: ${it.why}"
-        } + "\n${failures.size} failures\n$summary")
+        assertTrue(
+            failures.isEmpty(),
+            failures.take(40).joinToString("\n") {
+                "${it.ratio} war=${it.spot.warId} map=${it.spot.mapId} spot=${it.spot.spotId} (${it.spot.x},${it.spot.y}) start=${it.start}: ${it.why}"
+            } + "\n${failures.size} failures\n$summary",
+        )
     }
 
     @Test fun `a failed measurement goes back to the map end once and then succeeds`() {

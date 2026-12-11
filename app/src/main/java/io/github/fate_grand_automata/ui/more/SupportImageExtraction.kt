@@ -29,7 +29,8 @@ class SupportImageExtraction @Inject constructor(
     private val tasks = SupportImageTasks(
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         extract = {
-            try { SupportImageExtractor(context, storageProvider).extract()
+            try {
+                SupportImageExtractor(context, storageProvider).extract()
             } catch (e: Exception) {
                 Timber.e(e, "Support image extraction failed")
                 throw e
@@ -40,15 +41,22 @@ class SupportImageExtraction @Inject constructor(
             lists = {
                 CaptureTracker.init(context)
                 GameNames(File(context.filesDir, "capture/names")).dashboard(
-                    hasJpAccount = CaptureTracker.accounts.value.any { it.server == "JP" })
+                    hasJpAccount = CaptureTracker.accounts.value.any {
+                        it.server == "JP"
+                    },
+                )
             },
             resolve = { LogIconLoader.files(context, it.directory).fetch(it.id, it.address).second },
         ),
     )
     internal val extractionState = tasks.extraction
     internal val iconState = tasks.icons.state
-    fun startExtraction() { tasks.startExtraction() }
-    fun startIconDownload() { tasks.startDownload() }
+    fun startExtraction() {
+        tasks.startExtraction()
+    }
+    fun startIconDownload() {
+        tasks.startDownload()
+    }
 }
 
 internal fun extractionSummary(context: Context, state: ExtractionResult): String = when (state) {
@@ -61,9 +69,22 @@ internal fun extractionSummary(context: Context, state: ExtractionResult): Strin
 /** Empty when idle. */
 internal fun iconDownloadSummary(context: Context, progress: IconPrefetchProgress?): String = when (progress) {
     null -> ""
+
     IconPrefetchProgress.LoadingLists -> context.getString(R.string.icon_prefetch_loading_lists)
+
     IconPrefetchProgress.ListsFailed -> context.getString(R.string.icon_prefetch_lists_failed)
-    is IconPrefetchProgress.Downloading -> context.getString(R.string.icon_prefetch_progress, progress.completed, progress.total)
-    is IconPrefetchProgress.Ready -> if (progress.failed == 0) context.getString(R.string.icon_prefetch_ready, progress.ready)
-        else context.getString(R.string.icon_prefetch_failed, progress.ready, progress.failed)
+
+    is IconPrefetchProgress.Downloading -> context.getString(
+        R.string.icon_prefetch_progress,
+        progress.completed,
+        progress.total,
+    )
+
+    is IconPrefetchProgress.Ready -> if (progress.failed ==
+        0
+    ) {
+        context.getString(R.string.icon_prefetch_ready, progress.ready)
+    } else {
+        context.getString(R.string.icon_prefetch_failed, progress.ready, progress.failed)
+    }
 }

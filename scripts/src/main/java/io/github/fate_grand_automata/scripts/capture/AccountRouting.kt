@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts.capture
-
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -9,8 +8,14 @@ import kotlinx.serialization.json.contentOrNull
 object AccountRouting {
     const val CONFLICT = "\u0000conflict"
     private val ownTables = setOf(
-        "userGame", "userItem", "userSvt", "userSvtCollection", "userQuest", "userEquip",
-        "userEvent", "userCommandCode",
+        "userGame",
+        "userItem",
+        "userSvt",
+        "userSvtCollection",
+        "userQuest",
+        "userEquip",
+        "userEvent",
+        "userCommandCode",
     )
 
     /** Null means no own-account evidence, rather than a fallback to the current account. */

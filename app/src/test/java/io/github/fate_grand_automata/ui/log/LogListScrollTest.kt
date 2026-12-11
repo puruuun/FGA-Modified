@@ -26,10 +26,14 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w360dp-h800dp-hdpi")
 class LogListScrollTest {
     private val rule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(rule)
     private val base = 1_793_754_000_000L
     private fun outside(n: Int, minutes: Long) = outsideFixture("o$n", base + minutes * 60_000)
-    private fun battle(n: Int, minutes: Long): BattleLogEntry = battleLogFixture("b$n").copy(endedAt = base + minutes * 60_000)
+    private fun battle(n: Int, minutes: Long): BattleLogEntry = battleLogFixture("b$n").copy(
+        endedAt =
+        base + minutes * 60_000,
+    )
     private val olderOutside = (1..12).map { outside(it, it.toLong()) }
 
     private class Sources {
@@ -47,43 +51,63 @@ class LogListScrollTest {
     private fun top(tag: String) = rule.onNodeWithTag("log-card:$tag")
 
     @Test fun opensAtNewestWhenOutsideThenBattleArrive() {
-        val s = Sources(); s.saved.value = olderOutside; show(s)
+        val s = Sources()
+        s.saved.value = olderOutside
+        show(s)
         rule.waitForIdle()
-        s.battles.value = listOf(battle(1, 100)); rule.waitForIdle()
+        s.battles.value = listOf(battle(1, 100))
+        rule.waitForIdle()
         top("b1").assertIsDisplayed()
     }
 
     @Test fun opensAtNewestWhenOpenEntryArrivesLast() {
-        val s = Sources(); s.battles.value = listOf(battle(1, 100)); s.saved.value = olderOutside; show(s)
+        val s = Sources()
+        s.battles.value = listOf(battle(1, 100))
+        s.saved.value = olderOutside
+        show(s)
         rule.waitForIdle()
-        s.open.value = listOf(outside(99, 200)); rule.waitForIdle()
+        s.open.value = listOf(outside(99, 200))
+        rule.waitForIdle()
         top("outside:o99").assertIsDisplayed()
     }
 
     @Test fun opensAtNewestWhenBattleEntryArrivesLast() {
-        val s = Sources(); s.saved.value = olderOutside; s.open.value = emptyList(); show(s)
+        val s = Sources()
+        s.saved.value = olderOutside
+        s.open.value = emptyList()
+        show(s)
         rule.waitForIdle()
-        s.saved.value = olderOutside + outside(50, 150); rule.waitForIdle()
+        s.saved.value = olderOutside + outside(50, 150)
+        rule.waitForIdle()
         top("outside:o50").assertIsDisplayed()
-        s.battles.value = listOf(battle(2, 300)); rule.waitForIdle()
+        s.battles.value = listOf(battle(2, 300))
+        rule.waitForIdle()
         top("b2").assertIsDisplayed()
     }
 
     @Test fun newNewestEntryWhileAtTopStaysVisible() {
-        val s = Sources(); s.saved.value = olderOutside; s.battles.value = listOf(battle(1, 100)); show(s)
+        val s = Sources()
+        s.saved.value = olderOutside
+        s.battles.value = listOf(battle(1, 100))
+        show(s)
         rule.waitForIdle()
         top("b1").assertIsDisplayed()
-        s.battles.value = listOf(battle(2, 200), battle(1, 100)); rule.waitForIdle()
+        s.battles.value = listOf(battle(2, 200), battle(1, 100))
+        rule.waitForIdle()
         top("b2").assertIsDisplayed()
     }
 
     @Test fun noJumpWhileScrolledDown() {
-        val s = Sources(); s.saved.value = olderOutside; s.battles.value = listOf(battle(1, 100)); show(s)
+        val s = Sources()
+        s.saved.value = olderOutside
+        s.battles.value = listOf(battle(1, 100))
+        show(s)
         rule.waitForIdle()
         rule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("log-card:outside:o1"))
         rule.waitForIdle()
         top("outside:o1").assertIsDisplayed()
-        s.battles.value = listOf(battle(2, 200), battle(1, 100)); rule.waitForIdle()
+        s.battles.value = listOf(battle(2, 200), battle(1, 100))
+        rule.waitForIdle()
         top("outside:o1").assertIsDisplayed()
         top("b2").assertDoesNotExist()
     }

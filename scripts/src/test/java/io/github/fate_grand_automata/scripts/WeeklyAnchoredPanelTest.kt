@@ -46,24 +46,75 @@ class WeeklyAnchoredPanelTest {
 
     @Test fun `first anchored Match performs no drag or recenter`() {
         val events = mutableListOf<String>()
-        assertTrue(WeeklyPanelFlow.run({ events += "read"; true }, { events += "drag"; true }, { events += "centre"; true }))
+        assertTrue(
+            WeeklyPanelFlow.run({
+                events += "read"
+                true
+            }, {
+                events += "drag"
+                true
+            }, {
+                events += "centre"
+                true
+            }),
+        )
         assertEquals(listOf("read"), events)
     }
+
     @Test fun `drag happens only after a failed anchored read and successful retry ends recovery`() {
-        val events = mutableListOf<String>(); var reads = 0
-        assertTrue(WeeklyPanelFlow.run({ events += "read"; ++reads == 2 }, { events += "drag"; true }, { events += "centre"; true }))
+        val events = mutableListOf<String>()
+        var reads = 0
+        assertTrue(
+            WeeklyPanelFlow.run({
+                events += "read"
+                ++reads == 2
+            }, {
+                events += "drag"
+                true
+            }, {
+                events +=
+                    "centre"
+                true
+            }),
+        )
         assertEquals(listOf("read", "drag", "read"), events)
     }
+
     @Test fun `second failure moves to centre once and final failure stops`() {
         val events = mutableListOf<String>()
-        assertFalse(WeeklyPanelFlow.run({ events += "read"; false }, { events += "drag"; true }, { events += "centre"; true }))
+        assertFalse(
+            WeeklyPanelFlow.run({
+                events += "read"
+                false
+            }, {
+                events += "drag"
+                true
+            }, {
+                events += "centre"
+                true
+            }),
+        )
         assertEquals(listOf("read", "drag", "read", "centre", "read"), events)
     }
+
     @Test fun `no safe reset path never invents a drag and failed recenter stops before reading`() {
         val events = mutableListOf<String>()
-        assertFalse(WeeklyPanelFlow.run({ events += "read"; false }, { events += "reset-unavailable"; false }, { events += "centre-failed"; false }))
+        assertFalse(
+            WeeklyPanelFlow.run({
+                events += "read"
+                false
+            }, {
+                events += "reset-unavailable"
+                false
+            }, {
+                events +=
+                    "centre-failed"
+                false
+            }),
+        )
         assertEquals(listOf("read", "reset-unavailable", "centre-failed"), events)
     }
+
     @Test fun `map transitions wait original two seconds plus one and recovery really requests centering`() {
         assertEquals(3.seconds, WeeklyPanelFlow.enterMapWait)
         assertEquals(3.seconds, WeeklyPanelFlow.leaveMapWait)

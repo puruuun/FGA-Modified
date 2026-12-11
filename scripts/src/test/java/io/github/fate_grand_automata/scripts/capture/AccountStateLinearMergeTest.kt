@@ -37,7 +37,9 @@ class AccountStateLinearMergeTest {
 
     private class Coverage {
         val seen = mutableMapOf<String, Int>()
-        fun hit(name: String) { seen[name] = (seen[name] ?: 0) + 1 }
+        fun hit(name: String) {
+            seen[name] = (seen[name] ?: 0) + 1
+        }
     }
 
     private fun Random.keyValue(): JsonElement = when (nextInt(10)) {
@@ -61,7 +63,9 @@ class AccountStateLinearMergeTest {
                 if (nextInt(3) == 0) fields["eventId"] = keyValue()
                 if (nextInt(10) == 0) fields["id"] = keyValue()
             }
+
             "" -> Unit
+
             else -> if (nextInt(10) > 0) fields[field] = keyValue()
         }
         fields["num"] = JsonPrimitive(nextInt(3))
@@ -76,17 +80,34 @@ class AccountStateLinearMergeTest {
         val names = tableKinds.keys.shuffled(this).take(nextInt(maxTables + 1))
         val out = LinkedHashMap<String, JsonElement>()
         force.forEach { (k, v) -> out[k] = v }
-        for (name in names) out[name] = if (nextInt(25) == 0 && name !in AccountState.OTHER_PLAYER_TABLES) JsonPrimitive("notAnArray")
-            else rows(name, maxRows)
+        for (name in names) {
+            out[name] =
+                if (nextInt(25) == 0 && name !in AccountState.OTHER_PLAYER_TABLES) {
+                    JsonPrimitive("notAnArray")
+                } else {
+                    rows(name, maxRows)
+                }
+        }
         return JsonObject(out)
     }
 
     private fun Random.body(): Pair<String, JsonObject> {
-        val target = listOf("/login/top", "/login/top", "/home/top", "/shop/buy", "/battle/result", "/NMAccount/x").random(this)
+        val target = listOf(
+            "/login/top",
+            "/login/top",
+            "/home/top",
+            "/shop/buy",
+            "/battle/result",
+            "/NMAccount/x",
+        ).random(this)
         val response = when (nextInt(4)) {
             0 -> null
+
             1 -> JsonArray(listOf(JsonObject(mapOf("nid" to JsonPrimitive("login"), "resCode" to JsonPrimitive("99")))))
-            else -> JsonArray(listOf(JsonObject(mapOf("nid" to JsonPrimitive("login"), "resCode" to JsonPrimitive("00")))))
+
+            else -> JsonArray(
+                listOf(JsonObject(mapOf("nid" to JsonPrimitive("login"), "resCode" to JsonPrimitive("00")))),
+            )
         }
         val body = LinkedHashMap<String, JsonElement>()
         response?.let { body["response"] = it }
@@ -100,8 +121,12 @@ class AccountStateLinearMergeTest {
             if (nextInt(3) == 0) {
                 val updated = cache["updated"] as? JsonObject
                 val echo = updated?.entries?.firstOrNull { it.value is JsonArray }?.takeIf { nextBoolean() }
-                cache["deleted"] = if (echo != null) JsonObject(mapOf(echo.key to JsonArray((echo.value as JsonArray).take(3))))
-                    else section(3, 6)
+                cache["deleted"] =
+                    if (echo != null) {
+                        JsonObject(mapOf(echo.key to JsonArray((echo.value as JsonArray).take(3))))
+                    } else {
+                        section(3, 6)
+                    }
             }
             when (nextInt(4)) {
                 0 -> cache["serverTime"] = JsonPrimitive(1_800_000_000 + nextInt(5))
@@ -121,7 +146,11 @@ class AccountStateLinearMergeTest {
             if (rows !is JsonArray) continue
             if (table in AccountState.OTHER_PLAYER_TABLES) continue
             val stored = previous?.rawTables?.get(table)?.let { Json.parseToJsonElement(it) as JsonArray }
-            if (stored == null) coverage.hit("table absent") else if (stored.isEmpty()) coverage.hit("table empty")
+            if (stored == null) {
+                coverage.hit("table absent")
+            } else if (stored.isEmpty()) {
+                coverage.hit("table empty")
+            }
             val storedKeys = stored.orEmpty().mapNotNull { QuadraticMergeReference.rowKey(table, it) }
             if (storedKeys.size != storedKeys.toSet().size) coverage.hit("duplicate key stored")
             val keys = rows.map { QuadraticMergeReference.rowKey(table, it) }
@@ -131,17 +160,31 @@ class AccountStateLinearMergeTest {
             if (keyed.size != keyed.toSet().size) coverage.hit("duplicate key in one response")
             if (keyed.any { it in storedKeys }) coverage.hit("key already stored")
             if (keyed.any { it !in storedKeys }) coverage.hit("new key")
-            if (rows.any { it in stored.orEmpty() && QuadraticMergeReference.rowKey(table, it) != null }) coverage.hit("unchanged row")
-            val deletedKeys = (deleted?.get(table) as? JsonArray)?.mapNotNull { QuadraticMergeReference.rowKey(table, it) }.orEmpty()
+            if (rows.any {
+                    it in stored.orEmpty() && QuadraticMergeReference.rowKey(table, it) != null
+                }
+            ) {
+                coverage.hit("unchanged row")
+            }
+            val deletedKeys = (deleted?.get(table) as? JsonArray)?.mapNotNull {
+                QuadraticMergeReference.rowKey(table, it)
+            }.orEmpty()
             if (keyed.any { it in deletedKeys }) coverage.hit("same key updated and deleted")
             coverage.hit("table $table")
         }
     }
 
     private fun assertSameResult(
-        label: String, previousNew: AccountState?, previousRef: AccountState?, new: AccountState?, reference: AccountState?,
+        label: String,
+        previousNew: AccountState?,
+        previousRef: AccountState?,
+        new: AccountState?,
+        reference: AccountState?,
     ) {
-        if (reference == null) { assertNull(new, label); return }
+        if (reference == null) {
+            assertNull(new, label)
+            return
+        }
         assertNotNull(new, label)
         assertEquals(reference.toJson(), new.toJson(), label)
         assertEquals(reference.rawTables.keys.toList(), new.rawTables.keys.toList(), label)
@@ -159,7 +202,16 @@ class AccountStateLinearMergeTest {
                 val tables = tableKinds.keys.filter { random.nextBoolean() && it !in AccountState.OTHER_PLAYER_TABLES }
                     .associateWith { random.rows(it, 15).toString() }
                 val loginResponse = """[{"nid":"login","resCode":"00"}]"""
-                new = AccountState(tables, loginResponse, JsonPrimitive(1_799_999_999).takeIf { random.nextBoolean() }, 1, 1)
+                new =
+                    AccountState(
+                        tables,
+                        loginResponse,
+                        JsonPrimitive(1_799_999_999).takeIf {
+                            random.nextBoolean()
+                        },
+                        1,
+                        1,
+                    )
                 reference = new
             }
             for (step in 0 until stepsPerCase) {
@@ -167,7 +219,13 @@ class AccountStateLinearMergeTest {
                 val now = (100 + case * 10 + step).toLong()
                 val label = "case $case step $step $target ${body.toString().take(400)}"
                 note(coverage, new, body)
-                if (CaptureNames.classify(target) == CaptureNames.ApiPath.Login) coverage.hit("login target") else coverage.hit("other target")
+                if (CaptureNames.classify(target) ==
+                    CaptureNames.ApiPath.Login
+                ) {
+                    coverage.hit("login target")
+                } else {
+                    coverage.hit("other target")
+                }
                 val nextRef = QuadraticMergeReference.reduce(reference, target, body, now)
                 val nextNew = AccountState.reduce(new, target, body, now)
                 assertSameResult(label, new, reference, nextNew, nextRef)
@@ -189,15 +247,23 @@ class AccountStateLinearMergeTest {
         assertTrue(missing.isEmpty(), "too few cases for $missing: ${coverage.seen}")
     }
 
-    private fun shopRow(i: Int, num: Int) = JsonObject(mapOf(
-        "userId" to JsonPrimitive("7001"), "shopId" to JsonPrimitive(1_000_000 + i), "num" to JsonPrimitive(num),
-        "updatedAt" to JsonPrimitive(1_700_000_000 + i), "createdAt" to JsonPrimitive(1_600_000_000),
-    ))
+    private fun shopRow(i: Int, num: Int) = JsonObject(
+        mapOf(
+            "userId" to JsonPrimitive("7001"),
+            "shopId" to JsonPrimitive(1_000_000 + i),
+            "num" to JsonPrimitive(num),
+            "updatedAt" to JsonPrimitive(1_700_000_000 + i),
+            "createdAt" to JsonPrimitive(1_600_000_000),
+        ),
+    )
 
     @Test fun wholeShopTableComputesEachKeyOnce() {
         val rows: List<JsonElement> = List(4687) { shopRow(it, 1) }
         var calls = 0
-        val key = { row: JsonElement -> calls++; AccountState.rowKey("userShop", row) }
+        val key = { row: JsonElement ->
+            calls++
+            AccountState.rowKey("userShop", row)
+        }
 
         val empty = mutableListOf<JsonElement>()
         assertTrue(AccountState.mergeUpdatedRows(empty, rows, key))
@@ -214,8 +280,10 @@ class AccountStateLinearMergeTest {
 
     @Test fun wholeShopTableLoginEqualsTheScan() {
         val rows = JsonArray(List(4687) { shopRow(it, it % 3) })
-        val login = Json.parseToJsonElement("""{"response":[{"nid":"login","resCode":"00"}],
-            "cache":{"replaced":{"userGame":[{"userId":"7001"}]},"updated":{"userShop":$rows},"serverTime":1800000000}}""").jsonObject
+        val login = Json.parseToJsonElement(
+            """{"response":[{"nid":"login","resCode":"00"}],
+            "cache":{"replaced":{"userGame":[{"userId":"7001"}]},"updated":{"userShop":$rows},"serverTime":1800000000}}""",
+        ).jsonObject
         val reference = assertNotNull(QuadraticMergeReference.reduce(null, "/login/top", login, 10))
         assertEquals(reference.toJson(), assertNotNull(AccountState.reduce(null, "/login/top", login, 10)).toJson())
         val streamed = AccountState.readLogin(login.toString().byteInputStream(), "/login/top").reducer(null, 10)

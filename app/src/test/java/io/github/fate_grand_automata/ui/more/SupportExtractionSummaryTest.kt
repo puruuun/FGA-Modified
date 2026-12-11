@@ -19,15 +19,28 @@ class SupportExtractionSummaryTest {
 
     @Test fun extractionSummaryShowsOnlyTheExtractionState() {
         assertEquals("", extractionSummary(context, ExtractionResult.Idle))
-        assertEquals(context.getString(R.string.support_imgs_extracting), extractionSummary(context, ExtractionResult.Extracting))
-        assertEquals(context.getString(R.string.support_imgs_extracted), extractionSummary(context, ExtractionResult.Success))
-        assertEquals(context.getString(R.string.support_imgs_extract_failed), extractionSummary(context, ExtractionResult.Failure))
+        assertEquals(
+            context.getString(R.string.support_imgs_extracting),
+            extractionSummary(context, ExtractionResult.Extracting),
+        )
+        assertEquals(
+            context.getString(R.string.support_imgs_extracted),
+            extractionSummary(context, ExtractionResult.Success),
+        )
+        assertEquals(
+            context.getString(R.string.support_imgs_extract_failed),
+            extractionSummary(context, ExtractionResult.Failure),
+        )
     }
 
     @Test fun downloadSummaryIsEmptyWhenIdleAndHasNoDescriptionLine() {
         assertEquals("", iconDownloadSummary(context, null))
-        for (progress in listOf(IconPrefetchProgress.LoadingLists, IconPrefetchProgress.Downloading(3, 7),
-            IconPrefetchProgress.Ready(7, 0), IconPrefetchProgress.ListsFailed)) {
+        for (progress in listOf(
+            IconPrefetchProgress.LoadingLists,
+            IconPrefetchProgress.Downloading(3, 7),
+            IconPrefetchProgress.Ready(7, 0),
+            IconPrefetchProgress.ListsFailed,
+        )) {
             assertEquals(1, iconDownloadSummary(context, progress).lines().size)
         }
     }
@@ -43,11 +56,19 @@ class SupportExtractionSummaryTest {
     @Test fun newMessagesHaveEnglishKoreanAndJapaneseResources() {
         val expected = mapOf("en" to "Downloading icons 3/7", "ko" to "아이콘 받는 중 3/7", "ja" to "アイコンをダウンロード中 3/7")
         for ((language, progress) in expected) {
-            val config = android.content.res.Configuration(context.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(language)) }
+            val config = android.content.res.Configuration(context.resources.configuration).apply {
+                setLocale(java.util.Locale.forLanguageTag(language))
+            }
             val localized = context.createConfigurationContext(config)
             assertEquals(progress, iconDownloadSummary(localized, IconPrefetchProgress.Downloading(3, 7)))
-            for (key in listOf(R.string.support_imgs_extracting, R.string.icon_prefetch_loading_lists, R.string.icon_prefetch_ready,
-                R.string.icon_prefetch_failed, R.string.icon_prefetch_lists_failed, R.string.icon_prefetch_title)) {
+            for (key in listOf(
+                R.string.support_imgs_extracting,
+                R.string.icon_prefetch_loading_lists,
+                R.string.icon_prefetch_ready,
+                R.string.icon_prefetch_failed,
+                R.string.icon_prefetch_lists_failed,
+                R.string.icon_prefetch_title,
+            )) {
                 assertTrue(localized.getString(key, 3, 7).isNotBlank())
             }
         }

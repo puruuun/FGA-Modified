@@ -28,7 +28,11 @@ data class BattleGains(
 
     companion object {
         /** Tolerant of missing/malformed rows. A missing success object is not a battle. */
-        fun parse(body: JsonObject, previousState: AccountState?, now: Long = System.currentTimeMillis() / 1000): BattleGains? {
+        fun parse(
+            body: JsonObject,
+            previousState: AccountState?,
+            now: Long = System.currentTimeMillis() / 1000,
+        ): BattleGains? {
             val success = (body["response"] as? JsonArray)?.firstOrNull().obj()?.get("success").obj() ?: return null
             val updated = body["cache"].obj()?.get("updated").obj()
             val drops = success.rows("resultDropInfos").mapNotNull { row ->
@@ -73,10 +77,13 @@ data class BattleGains(
                 ?: previousState?.tables?.get("userBattle")?.lastOrNull().obj()?.number("questId")
                 ?: previousState?.tables?.get("userQuest")?.singleOrNull().obj()?.number("questId")
             return BattleGains(
-                time = now, questId = questId,
+                time = now,
+                questId = questId,
                 items = sumItems(drops.filterNot { it.type == 2 && it.objectId == 1L }),
                 qp = qpParts.takeIf { it.isNotEmpty() }?.sum(),
-                masterExp = delta(newGame?.number("exp"), oldGame?.number("exp")), bond = bond, bondMax = bondMax,
+                masterExp = delta(newGame?.number("exp"), oldGame?.number("exp")),
+                bond = bond,
+                bondMax = bondMax,
             )
         }
 
@@ -88,17 +95,24 @@ data class BattleGains(
             val deck = (success["myDeck"].obj()?.get("svts") as? JsonArray)?.takeIf { it.isNotEmpty() } ?: return null
             val setup = previousState?.tables?.get("battle")?.lastOrNull().obj()
                 ?.get("battleInfo").obj()?.get("myDeck").obj()?.rows("svts").orEmpty()
-            val userSvts = (previousState?.tables?.get("userSvt").orEmpty().mapNotNull { it.obj() } +
-                success.rows("oldUserSvt") + previousState?.tables?.get("userSvtStorage").orEmpty().mapNotNull { it.obj() })
+            val userSvts = (
+                previousState?.tables?.get("userSvt").orEmpty().mapNotNull { it.obj() } +
+                    success.rows("oldUserSvt") +
+                    previousState?.tables?.get("userSvtStorage").orEmpty().mapNotNull { it.obj() }
+                )
                 .filter { (it.number("svtId") ?: 0) > 0 }
             val ids = deck.mapNotNull { element ->
                 val row = element.obj()
                 if (row.isSupport()) return@mapNotNull null
-                val setupRow = setup.firstOrNull { it.number("id") == row.number("id") &&
-                    row.number("userSvtId") != null && it.number("userSvtId") == row.number("userSvtId") && !it.isSupport() }
-                row.number("svtId")?.takeIf { it > 0 } ?: setupRow.number("svtId")?.takeIf { it > 0 } ?: userSvts.firstOrNull {
-                    row.number("userSvtId") != null && it.number("id") == row.number("userSvtId")
-                }.number("svtId")
+                val setupRow = setup.firstOrNull {
+                    it.number("id") == row.number("id") &&
+                        row.number("userSvtId") != null && it.number("userSvtId") == row.number("userSvtId") &&
+                        !it.isSupport()
+                }
+                row.number("svtId")?.takeIf { it > 0 } ?: setupRow.number("svtId")?.takeIf { it > 0 }
+                    ?: userSvts.firstOrNull {
+                        row.number("userSvtId") != null && it.number("id") == row.number("userSvtId")
+                    }.number("svtId")
             }.toSet()
             return ids.takeIf { it.isNotEmpty() }
         }

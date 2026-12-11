@@ -36,11 +36,8 @@ class ChaldeaRecoveryTest {
         tmp.deleteRecursively()
     }
 
-    private class EngineSession(
-        dir: File,
-        val restoreFails: Boolean,
-        val readError: ChaldeaIoException.Kind? = null,
-    ) : ChaldeaSyncSession {
+    private class EngineSession(dir: File, val restoreFails: Boolean, val readError: ChaldeaIoException.Kind? = null) :
+        ChaldeaSyncSession {
         private val fileAccess: ChaldeaFileAccess = if (readError == null) {
             JavaChaldeaFileAccess(dir)
         } else {
@@ -64,16 +61,28 @@ class ChaldeaRecoveryTest {
                 sink.flush()
             }
             val received = bundle?.let { ChaldeaBackupReceiver.Received(it.size.toLong(), sha256Hex(it)) }
-            return ChaldeaSyncSession.PrepareOutcome(p.result, received, received != null && ChaldeaBackupReceiver.matches(received, p.result))
+            return ChaldeaSyncSession.PrepareOutcome(
+                p.result,
+                received,
+                received != null && ChaldeaBackupReceiver.matches(received, p.result),
+            )
         }
 
-        override suspend fun commit(patch: ChaldeaPatch, expectedSha256: String, allowCreate: Boolean, expectedPackage: String, expectedBundleSha256: String) =
-            engine.commit(patch.toJson(), expectedSha256, allowCreate, expectedBundleSha256)
+        override suspend fun commit(
+            patch: ChaldeaPatch,
+            expectedSha256: String,
+            allowCreate: Boolean,
+            expectedPackage: String,
+            expectedBundleSha256: String,
+        ) = engine.commit(patch.toJson(), expectedSha256, allowCreate, expectedBundleSha256)
 
         override suspend fun restore(bundle: File, sha256: String, packageName: String): ChaldeaSyncResult {
             restores++
-            return if (restoreFails) ChaldeaSyncResult(ChaldeaSyncCode.RestoreFailed, packageName = packageName)
-            else engine.restoreFromBackup(bundle.readBytes(), sha256)
+            return if (restoreFails) {
+                ChaldeaSyncResult(ChaldeaSyncCode.RestoreFailed, packageName = packageName)
+            } else {
+                engine.restoreFromBackup(bundle.readBytes(), sha256)
+            }
         }
 
         override fun close() {}
@@ -92,13 +101,20 @@ class ChaldeaRecoveryTest {
             override fun enabled() = true
             override fun closeMinutes() = 30
             override fun access() = ChaldeaAccess(RootState.Unchecked, ShizukuState.Ready)
-            override suspend fun openSession(): ChaldeaSyncSession = EngineSession(chaldea, restoreFails, readError).also { sessions += it }
+            override suspend fun openSession(): ChaldeaSyncSession =
+                EngineSession(chaldea, restoreFails, readError).also {
+                    sessions +=
+                        it
+                }
         }
         val source = object : ChaldeaAccountSource {
             override fun load(userId: String): ChaldeaAccountSource.Loaded? = loadedAccounts[userId]
             override fun currentIds() = currentAccounts.toMap()
         }
-        val sch = ChaldeaSyncScheduler(ts.backgroundScope, env, source, store, backups, clock = { ts.testScheduler.currentTime })
+        val sch =
+            ChaldeaSyncScheduler(ts.backgroundScope, env, source, store, backups, clock = {
+                ts.testScheduler.currentTime
+            })
 
         fun json(name: String) = File(chaldea, name).readBytes()
 
@@ -131,7 +147,16 @@ class ChaldeaRecoveryTest {
             val incoming = backups.incoming()
             incoming.writeBytes(bundle)
             val folder = backups.adopt(pkg, incoming, skipRotating = false, timeMs = 1)
-            store.writeInflight(ChaldeaSyncStore.Inflight(pkg, folder.path, sha256Hex(origJson), bundle.size.toLong(), sha256Hex(bundle), 1))
+            store.writeInflight(
+                ChaldeaSyncStore.Inflight(
+                    pkg,
+                    folder.path,
+                    sha256Hex(origJson),
+                    bundle.size.toLong(),
+                    sha256Hex(bundle),
+                    1,
+                ),
+            )
             if (nowJson != null) File(chaldea, "userdata.json").writeBytes(nowJson)
             if (nowBak != null) File(chaldea, "userdata.json.bak").writeBytes(nowBak)
         }
@@ -262,7 +287,10 @@ class ChaldeaRecoveryTest {
             File(chaldea, "userdata.json").delete()
             File(chaldea, "userdata.json.bak").delete()
             interrupted(origJson, origBak = null, nowJson = broken, nowBak = null)
-            val s = ChaldeaSyncScheduler(ts.backgroundScope, env, source, store, backups, clock = { ts.testScheduler.currentTime })
+            val s =
+                ChaldeaSyncScheduler(ts.backgroundScope, env, source, store, backups, clock = {
+                    ts.testScheduler.currentTime
+                })
             s.onSettingsChanged()
             ts.runCurrent()
             ts.advanceTimeBy(5_000)
@@ -321,7 +349,9 @@ class ChaldeaRecoveryTest {
         File(chaldea, "userdata.json.bak").writeBytes(origBak)
         assertEquals(
             ChaldeaSyncCode.MissingUsers,
-            ChaldeaSyncEngine(JavaChaldeaFileAccess(chaldea), PACKAGE, { ChaldeaRunState.NotRunning }).prepare().result.code,
+            ChaldeaSyncEngine(JavaChaldeaFileAccess(chaldea), PACKAGE, {
+                ChaldeaRunState.NotRunning
+            }).prepare().result.code,
         )
 
         interrupted(origJson, origBak, nowJson = missingUsers, nowBak = origBak)
@@ -366,7 +396,10 @@ class ChaldeaRecoveryTest {
             parentFile!!.mkdirs()
             writeBytes(origJson)
         }
-        val s2 = ChaldeaSyncScheduler(ts.backgroundScope, env, source, store, backups, clock = { ts.testScheduler.currentTime })
+        val s2 =
+            ChaldeaSyncScheduler(ts.backgroundScope, env, source, store, backups, clock = {
+                ts.testScheduler.currentTime
+            })
         s2.onSettingsChanged()
         ts.runCurrent()
         ts.advanceTimeBy(5_000)

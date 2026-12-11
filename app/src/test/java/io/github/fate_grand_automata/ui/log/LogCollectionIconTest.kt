@@ -28,20 +28,25 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w360dp-h800dp-hdpi")
 class LogCollectionIconTest {
     private val rule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(rule)
 
     @Test fun mixedListDistinguishesCollectedSensedOutsideAndInProgressCards() {
-        rule.setContent { FGATheme(darkTheme = false) {
-            LogScreenContent(
-                listOf(
-                    battleLogFixture("collected").copy(gains = gainsFixture()),
-                    battleLogFixture("empty-gains").copy(gains = RunGains()),
-                    battleLogFixture("sensed"),
-                ), {}, {},
-                outsideEntries = listOf(outsideFixture("closed")),
-                openOutsideEntries = listOf(outsideFixture("live")),
-            )
-        } }
+        rule.setContent {
+            FGATheme(darkTheme = false) {
+                LogScreenContent(
+                    listOf(
+                        battleLogFixture("collected").copy(gains = gainsFixture()),
+                        battleLogFixture("empty-gains").copy(gains = RunGains()),
+                        battleLogFixture("sensed"),
+                    ),
+                    {},
+                    {},
+                    outsideEntries = listOf(outsideFixture("closed")),
+                    openOutsideEntries = listOf(outsideFixture("live")),
+                )
+            }
+        }
         val key = hasContentDescription("Recorded with log collection")
         val arrows = hasTestTag("log-outside-icon")
         for (id in listOf("collected", "empty-gains")) {
@@ -66,13 +71,16 @@ class LogCollectionIconTest {
     fun collectedIconHasJapaneseDescription() = assertDescription("ログ収集で記録済み")
 
     private fun assertDescription(description: String) {
-        rule.setContent { FGATheme(darkTheme = false) {
-            LogScreenContent(listOf(battleLogFixture().copy(gains = gainsFixture())), {}, {})
-        } }
+        rule.setContent {
+            FGATheme(darkTheme = false) {
+                LogScreenContent(listOf(battleLogFixture().copy(gains = gainsFixture())), {}, {})
+            }
+        }
         rule.onNodeWithContentDescription(description, useUnmergedTree = true).assertIsDisplayed()
     }
 
     private fun iconInCard(id: String, icon: SemanticsMatcher) = rule.onNode(
-        icon and hasAnyAncestor(hasTestTag("log-card:$id")), useUnmergedTree = true,
+        icon and hasAnyAncestor(hasTestTag("log-card:$id")),
+        useUnmergedTree = true,
     )
 }

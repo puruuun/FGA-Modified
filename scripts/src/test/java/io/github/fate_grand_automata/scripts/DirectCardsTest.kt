@@ -43,15 +43,16 @@ class DirectCardsTest {
         ParsedCard(CommandCard.Face.B, TeamSlot.B, FieldSlot.B, CardTypeEnum.Arts, CardAffinityEnum.Weak),
         ParsedCard(CommandCard.Face.C, TeamSlot.B, FieldSlot.B, CardTypeEnum.Buster),
         ParsedCard(CommandCard.Face.D, TeamSlot.A, FieldSlot.A, CardTypeEnum.Arts, CardAffinityEnum.Resist),
-        ParsedCard(CommandCard.Face.E, TeamSlot.C, FieldSlot.C, CardTypeEnum.Quick, CardAffinityEnum.Weak)
+        ParsedCard(CommandCard.Face.E, TeamSlot.C, FieldSlot.C, CardTypeEnum.Quick, CardAffinityEnum.Weak),
     )
 
     private class Fixture(
-        command: String = "", secondCommand: String = "&a5b",
+        command: String = "",
+        secondCommand: String = "&a5b",
         cardPriority: String = "Q,WQ,RQ,A,WA,RA,B,WB,RB",
         useServantPriority: Boolean = true,
         servantPriority: String = "3,2,1,4,5,6",
-        secondary: TestExecutionProfile = TestExecutionProfile(skillCommand = secondCommand)
+        secondary: TestExecutionProfile = TestExecutionProfile(skillCommand = secondCommand),
     ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val caster = mockk<Caster>(relaxed = true)
@@ -63,7 +64,8 @@ class DirectCardsTest {
         val card: Card
         val autoSkill: AutoSkill
         init {
-            every { tracker.deployed } returns mapOf(FieldSlot.A to TeamSlot.A, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.C)
+            every { tracker.deployed } returns
+                mapOf(FieldSlot.A to TeamSlot.A, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.C)
             every { caster.use(any<CommandCard.Face>()) } answers { taps += firstArg<CommandCard.Face>() }
             every { caster.use(any<CommandCard.NP>()) } answers { taps += firstArg<CommandCard.NP>() }
             val config = mockk<IBattleConfig>(relaxed = true)
@@ -78,9 +80,13 @@ class DirectCardsTest {
             every { config.cardPriority } returns CardPriorityPerWave.of(cardPriority)
             every { config.braveChains } returns listOf(BraveChainEnum.Avoid)
             every { config.rearrangeCards } returns listOf(true)
-            every { config.spam } returns listOf(ServantSpamConfig(np = NpSpamConfig(spam = SpamEnum.Spam, waves = setOf(1))))
+            every { config.spam } returns
+                listOf(ServantSpamConfig(np = NpSpamConfig(spam = SpamEnum.Spam, waves = setOf(1))))
             execution = BattleExecution(config)
-            state = BattleState().also { it.nextStage(); it.commandPosition = CommandPosition(0, 0) }
+            state = BattleState().also {
+                it.nextStage()
+                it.commandPosition = CommandPosition(0, 0)
+            }
             card = Card(api, tracker, state, caster, mockk<CardParser>(), chains, execution)
             autoSkill = AutoSkill(api, execution, caster, mockk(relaxed = true))
         }
@@ -106,7 +112,7 @@ class DirectCardsTest {
             "4ba" to listOf(CommandCard.NP.A, CommandCard.Face.C, CommandCard.Face.B),
             "baq" to listOf(CommandCard.Face.C, CommandCard.Face.B, CommandCard.Face.E),
             "4a5" to listOf(CommandCard.NP.A, CommandCard.Face.B, CommandCard.NP.B),
-            "456" to listOf(CommandCard.NP.A, CommandCard.NP.B, CommandCard.NP.C)
+            "456" to listOf(CommandCard.NP.A, CommandCard.NP.B, CommandCard.NP.C),
         )
         for ((code, wanted) in expected) {
             val f = Fixture(command = "&$code")
@@ -120,26 +126,47 @@ class DirectCardsTest {
     @Test
     fun `Weak Normal Resist Busters are selected in affinity order regardless of input order`() {
         val sequence = DirectCardSequence.parse("bbb")
-        val cards = hand().mapIndexed { index, card -> if (index < 3) card.copy(type = CardTypeEnum.Buster,
-            affinity = CardAffinityEnum.entries[index]) else card }
-        assertThat(sequence.resolve(cards.reversed())).isEqualTo(listOf(CommandCard.Face.B, CommandCard.Face.A, CommandCard.Face.C))
+        val cards = hand().mapIndexed { index, card ->
+            if (index < 3) {
+                card.copy(
+                    type = CardTypeEnum.Buster,
+                    affinity = CardAffinityEnum.entries[index],
+                )
+            } else {
+                card
+            }
+        }
+        assertThat(
+            sequence.resolve(cards.reversed()),
+        ).isEqualTo(listOf(CommandCard.Face.B, CommandCard.Face.A, CommandCard.Face.C))
     }
 
     @Test
     fun `every requested colour prefers Weak then Normal then Resist`() {
-        for ((token, colour) in listOf('b' to CardTypeEnum.Buster, 'a' to CardTypeEnum.Arts, 'q' to CardTypeEnum.Quick)) {
+        for ((token, colour) in listOf(
+            'b' to CardTypeEnum.Buster,
+            'a' to CardTypeEnum.Arts,
+            'q' to CardTypeEnum.Quick,
+        )) {
             val cards = hand().mapIndexed { index, card ->
-                card.copy(type = colour, affinity = when (index) {
-                    2 -> CardAffinityEnum.Weak
-                    1 -> CardAffinityEnum.Normal
-                    else -> CardAffinityEnum.Resist
-                })
+                card.copy(
+                    type = colour,
+                    affinity = when (index) {
+                        2 -> CardAffinityEnum.Weak
+                        1 -> CardAffinityEnum.Normal
+                        else -> CardAffinityEnum.Resist
+                    },
+                )
             }
             assertThat(DirectCardSequence.parse("${token}45").resolve(cards.reversed())?.first())
                 .isEqualTo(CommandCard.Face.C)
-            assertThat(DirectCardSequence.parse("${token}45").resolve(cards.map {
-                if (it.card == CommandCard.Face.C) it.copy(isStunned = true) else it
-            })?.first()).isEqualTo(CommandCard.Face.B)
+            assertThat(
+                DirectCardSequence.parse("${token}45").resolve(
+                    cards.map {
+                        if (it.card == CommandCard.Face.C) it.copy(isStunned = true) else it
+                    },
+                )?.first(),
+            ).isEqualTo(CommandCard.Face.B)
         }
     }
 
@@ -152,9 +179,16 @@ class DirectCardsTest {
 
     @Test
     fun `bba and bbb reserve the best Buster for the earliest slot`() {
-        val cards = hand().mapIndexed { index, card -> card.copy(
-            type = if (index < 3) CardTypeEnum.Buster else CardTypeEnum.Arts,
-            affinity = when (index) { 0 -> CardAffinityEnum.Resist; 2 -> CardAffinityEnum.Weak; else -> CardAffinityEnum.Normal }) }
+        val cards = hand().mapIndexed { index, card ->
+            card.copy(
+                type = if (index < 3) CardTypeEnum.Buster else CardTypeEnum.Arts,
+                affinity = when (index) {
+                    0 -> CardAffinityEnum.Resist
+                    2 -> CardAffinityEnum.Weak
+                    else -> CardAffinityEnum.Normal
+                },
+            )
+        }
         assertThat(DirectCardSequence.parse("bba").resolve(cards))
             .isEqualTo(listOf(CommandCard.Face.C, CommandCard.Face.B, CommandCard.Face.D))
         assertThat(DirectCardSequence.parse("bbb").resolve(cards))
@@ -164,7 +198,11 @@ class DirectCardsTest {
     @Test
     fun `fallback still uses supplied priority for gaps after affinity reservation`() {
         val cards = hand().map { if (it.type == CardTypeEnum.Quick) it.copy(type = CardTypeEnum.Arts) else it }
-        assertThat(DirectCardSequence.parse("?q4b").resolve(cards) { remaining -> remaining.sortedBy { it.card.index } })
+        assertThat(
+            DirectCardSequence.parse("?q4b").resolve(cards) { remaining ->
+                remaining.sortedBy { it.card.index }
+            },
+        )
             .isEqualTo(listOf(CommandCard.Face.A, CommandCard.NP.A, CommandCard.Face.C))
     }
 
@@ -183,8 +221,18 @@ class DirectCardsTest {
 
     @Test
     fun `stunned cards are excluded and cannot be reused to satisfy two slots`() {
-        val cards = hand().map { if (it.card == CommandCard.Face.A) it.copy(isStunned = true, type = CardTypeEnum.Unknown) else it }
-        assertThat(DirectCardSequence.parse("b4a").resolve(cards)).isEqualTo(listOf(CommandCard.Face.C, CommandCard.NP.A, CommandCard.Face.B))
+        val cards = hand().map {
+            if (it.card ==
+                CommandCard.Face.A
+            ) {
+                it.copy(isStunned = true, type = CardTypeEnum.Unknown)
+            } else {
+                it
+            }
+        }
+        assertThat(
+            DirectCardSequence.parse("b4a").resolve(cards),
+        ).isEqualTo(listOf(CommandCard.Face.C, CommandCard.NP.A, CommandCard.Face.B))
         assertThat(DirectCardSequence.parse("bba").resolve(cards)).isEqualTo(null)
     }
 
@@ -193,7 +241,9 @@ class DirectCardsTest {
         val unknown = hand().map { if (it.card == CommandCard.Face.E) it.copy(type = CardTypeEnum.Unknown) else it }
         for (cards in listOf(unknown, hand().dropLast(1), hand().dropLast(1) + hand().first())) {
             val f = Fixture(command = "&4ba")
-            assertFailsWith<AutoBattle.BattleExitException> { f.card.clickCommandCards(cards, f.autoSkill.execute(0, 0)) }
+            assertFailsWith<AutoBattle.BattleExitException> {
+                f.card.clickCommandCards(cards, f.autoSkill.execute(0, 0))
+            }
             assertThat(f.taps).isEqualTo(emptyList())
         }
     }
@@ -216,9 +266,13 @@ class DirectCardsTest {
     @Test
     fun `normal commands preserve their old syntax and uppercase fixed choices normalize`() {
         for (code in listOf("4", "n14", "n24", "54", "0")) {
-            assertThat((AutoSkillCommand.parse(code)[0, 0].single() as AutoSkillAction.Atk).toCommandString()).isEqualTo(code)
+            assertThat(
+                (AutoSkillCommand.parse(code)[0, 0].single() as AutoSkillAction.Atk).toCommandString(),
+            ).isEqualTo(code)
         }
-        assertThat((AutoSkillCommand.parse("&BA4")[0, 0].single() as AutoSkillAction.Atk).toCommandString()).isEqualTo("&ba4")
+        assertThat(
+            (AutoSkillCommand.parse("&BA4")[0, 0].single() as AutoSkillAction.Atk).toCommandString(),
+        ).isEqualTo("&ba4")
     }
 
     @Test
@@ -241,8 +295,10 @@ class DirectCardsTest {
     }
 
     private fun artsAndQuicks() = hand().mapIndexed { index, card ->
-        card.copy(type = if (index == 0) CardTypeEnum.Arts else CardTypeEnum.Quick,
-            affinity = CardAffinityEnum.Normal)
+        card.copy(
+            type = if (index == 0) CardTypeEnum.Arts else CardTypeEnum.Quick,
+            affinity = CardAffinityEnum.Normal,
+        )
     }
 
     @Test
@@ -251,9 +307,13 @@ class DirectCardsTest {
         val expected = listOf(CommandCard.Face.B, CommandCard.NP.A, CommandCard.Face.A)
         f.card.clickCommandCards(artsAndQuicks(), f.autoSkill.execute(0, 0))
         assertThat(f.taps).isEqualTo(expected)
-        verify(exactly = 1) { f.api.messages.log(match<ScriptLog.DirectCardsFallback> {
-            it.requested == "&?b4a" && it.cards == expected
-        }) }
+        verify(exactly = 1) {
+            f.api.messages.log(
+                match<ScriptLog.DirectCardsFallback> {
+                    it.requested == "&?b4a" && it.cards == expected
+                },
+            )
+        }
         verify(exactly = 0) { f.chains.pick(any(), any(), any(), any()) }
         verify(exactly = 0) { f.caster.canSpam(any()) }
         val strict = Fixture(command = "&b4a")
@@ -272,7 +332,7 @@ class DirectCardsTest {
             "?4ba" to listOf(CommandCard.NP.A, CommandCard.Face.B, CommandCard.Face.A),
             "?b4a" to listOf(CommandCard.Face.B, CommandCard.NP.A, CommandCard.Face.A),
             "?ba4" to listOf(CommandCard.Face.B, CommandCard.Face.A, CommandCard.NP.A),
-            "?bb4" to listOf(CommandCard.Face.A, CommandCard.Face.B, CommandCard.NP.A)
+            "?bb4" to listOf(CommandCard.Face.A, CommandCard.Face.B, CommandCard.NP.A),
         )
         for ((code, wanted) in expected) {
             assertThat(DirectCardSequence.parse(code).resolve(cards)).isEqualTo(wanted)
@@ -295,9 +355,16 @@ class DirectCardsTest {
 
     @Test
     fun `fallback uses shared card servant wave and secondary priorities only for gaps`() {
-        val cards = hand().map { it.copy(type = if (it.card == CommandCard.Face.B) CardTypeEnum.Arts else
-            if (it.card == CommandCard.Face.E) CardTypeEnum.Quick else CardTypeEnum.Buster,
-            affinity = CardAffinityEnum.Normal) }
+        val cards = hand().map {
+            it.copy(
+                type = if (it.card == CommandCard.Face.B) {
+                    CardTypeEnum.Arts
+                } else {
+                    if (it.card == CommandCard.Face.E) CardTypeEnum.Quick else CardTypeEnum.Buster
+                },
+                affinity = CardAffinityEnum.Normal,
+            )
+        }
         val priorities = "Q,WQ,RQ,B,WB,RB,A,WA,RA\nB,WB,RB,Q,WQ,RQ,A,WA,RA"
         for ((wave, face) in listOf(0 to CommandCard.Face.E, 1 to CommandCard.Face.A)) {
             val f = Fixture(command = "&?aaa", cardPriority = priorities, useServantPriority = false)
@@ -311,8 +378,14 @@ class DirectCardsTest {
             f.card.clickCommandCards(cards, f.autoSkill.execute(0, 0))
             assertThat(f.taps.take(2)).isEqualTo(listOf(CommandCard.Face.B, face))
         }
-        val f = Fixture(command = "&?aaa", secondary = TestExecutionProfile(skillCommand = "&?aaa",
-            cardPriority = CardPriorityPerWave.of(priorities), useServantPriority = false))
+        val f = Fixture(
+            command = "&?aaa",
+            secondary = TestExecutionProfile(
+                skillCommand = "&?aaa",
+                cardPriority = CardPriorityPerWave.of(priorities),
+                useServantPriority = false,
+            ),
+        )
         f.execution.select(1)
         f.card.clickCommandCards(cards, f.autoSkill.execute(0, 0))
         assertThat(f.taps.take(2)).isEqualTo(listOf(CommandCard.Face.B, CommandCard.Face.E))
@@ -320,34 +393,50 @@ class DirectCardsTest {
 
     @Test
     fun `fallback excludes stunned cards and rejects bad hands insufficient cards and missing NP before taps`() {
-        val stunned = artsAndQuicks().map { if (it.card == CommandCard.Face.B)
-            it.copy(isStunned = true, type = CardTypeEnum.Unknown) else it }
+        val stunned = artsAndQuicks().map {
+            if (it.card == CommandCard.Face.B) {
+                it.copy(isStunned = true, type = CardTypeEnum.Unknown)
+            } else {
+                it
+            }
+        }
         assertThat(DirectCardSequence.parse("?b4a").resolve(stunned))
             .isEqualTo(listOf(CommandCard.Face.C, CommandCard.NP.A, CommandCard.Face.A))
         val bad = listOf(
             artsAndQuicks().map { it.copy(type = CardTypeEnum.Unknown) },
             artsAndQuicks().dropLast(1),
             artsAndQuicks().dropLast(1) + artsAndQuicks().first(),
-            artsAndQuicks().map { it.copy(isStunned = it.card != CommandCard.Face.A) }
+            artsAndQuicks().map { it.copy(isStunned = it.card != CommandCard.Face.A) },
         )
         for (cards in bad) {
             val f = Fixture(command = "&?4bb")
-            assertFailsWith<AutoBattle.BattleExitException> { f.card.clickCommandCards(cards, f.autoSkill.execute(0, 0)) }
+            assertFailsWith<AutoBattle.BattleExitException> {
+                f.card.clickCommandCards(cards, f.autoSkill.execute(0, 0))
+            }
             assertThat(f.taps).isEqualTo(emptyList())
         }
         val f = Fixture(command = "&?b5a")
         every { f.tracker.deployed } returns mapOf(FieldSlot.A to TeamSlot.A)
-        assertFailsWith<AutoBattle.BattleExitException> { f.card.clickCommandCards(artsAndQuicks(), f.autoSkill.execute(0, 0)) }
+        assertFailsWith<AutoBattle.BattleExitException> {
+            f.card.clickCommandCards(artsAndQuicks(), f.autoSkill.execute(0, 0))
+        }
         assertThat(f.taps).isEqualTo(emptyList())
     }
 
     @Test
     fun `malformed duplicate priorities never reuse faces and fail atomically when exhausted`() {
-        val cards = artsAndQuicks().map { if (it.card != CommandCard.Face.A)
-            it.copy(type = CardTypeEnum.Buster) else it }
+        val cards = artsAndQuicks().map {
+            if (it.card != CommandCard.Face.A) {
+                it.copy(type = CardTypeEnum.Buster)
+            } else {
+                it
+            }
+        }
         for (code in listOf("?qqq", "?4qq")) {
             val f = Fixture(command = "&$code", cardPriority = "A,A,A,A,A,A,A,A,A", useServantPriority = false)
-            assertFailsWith<AutoBattle.BattleExitException> { f.card.clickCommandCards(cards, f.autoSkill.execute(0, 0)) }
+            assertFailsWith<AutoBattle.BattleExitException> {
+                f.card.clickCommandCards(cards, f.autoSkill.execute(0, 0))
+            }
             assertThat(f.taps).isEqualTo(emptyList())
         }
         assertThat(DirectCardSequence.parse("?bb4").resolve(artsAndQuicks()) { listOf(it[0], it[0], it[1]) })
@@ -369,8 +458,10 @@ class DirectCardsTest {
 
     @Test
     fun `fallback marker is allowed only once immediately after ampersand with three choices`() {
-        for (code in listOf("&?", "&?ba", "&?bb44", "&??ba4", "&b?4a", "?&ba4", "&?4a4", "&?ba4a",
-            "&?ba4&bba", "4&?ba4", "n1&?ba4", "&?bq7", "&?ba0", "&?ba4?")) {
+        for (code in listOf(
+            "&?", "&?ba", "&?bb44", "&??ba4", "&b?4a", "?&ba4", "&?4a4", "&?ba4a",
+            "&?ba4&bba", "4&?ba4", "n1&?ba4", "&?bq7", "&?ba0", "&?ba4?",
+        )) {
             assertFailsWith<AutoBattle.BattleExitException>(code) { AutoSkillCommand.parse(code) }
         }
     }
@@ -430,10 +521,26 @@ class DirectCardsTest {
 
     @Test
     fun `unselected skips stunned cards and stops on too few usable or unknown cards`() {
-        val stunB = hand().map { if (it.card == CommandCard.Face.B) it.copy(isStunned = true, type = CardTypeEnum.Unknown) else it }
+        val stunB = hand().map {
+            if (it.card ==
+                CommandCard.Face.B
+            ) {
+                it.copy(isStunned = true, type = CardTypeEnum.Unknown)
+            } else {
+                it
+            }
+        }
         assertThat(DirectCardSequence.parse("?ppp").resolve(stunB, byIndex))
             .isEqualTo(faces(CommandCard.Face.A, CommandCard.Face.C, CommandCard.Face.D))
-        val twoUsable = hand().map { if (it.card in listOf(CommandCard.Face.A, CommandCard.Face.B, CommandCard.Face.C)) it.copy(isStunned = true, type = CardTypeEnum.Unknown) else it }
+        val twoUsable = hand().map {
+            if (it.card in
+                listOf(CommandCard.Face.A, CommandCard.Face.B, CommandCard.Face.C)
+            ) {
+                it.copy(isStunned = true, type = CardTypeEnum.Unknown)
+            } else {
+                it
+            }
+        }
         assertThat(DirectCardSequence.parse("?ppp").resolve(twoUsable, byIndex)).isEqualTo(null)
         assertThat(DirectCardSequence.parse("?pp4").resolve(twoUsable, byIndex))
             .isEqualTo(faces(CommandCard.Face.D, CommandCard.Face.E, CommandCard.NP.A))
@@ -456,7 +563,9 @@ class DirectCardsTest {
             .isEqualTo("&?bp4")
         assertThat(DirectCardSequence.parse("?bp4").toString()).isEqualTo("&?bp4")
         for (code in listOf("&b4a", "&?b4a")) {
-            assertThat((AutoSkillCommand.parse(code)[0, 0].single() as AutoSkillAction.Atk).toCommandString()).isEqualTo(code)
+            assertThat(
+                (AutoSkillCommand.parse(code)[0, 0].single() as AutoSkillAction.Atk).toCommandString(),
+            ).isEqualTo(code)
         }
     }
 
@@ -468,9 +577,13 @@ class DirectCardsTest {
         assertThat(f.taps[0]).isEqualTo(CommandCard.Face.C)
         assertThat(f.taps[2]).isEqualTo(CommandCard.NP.A)
         assertThat(f.taps.distinct().size).isEqualTo(3)
-        verify(exactly = 1) { f.api.messages.log(match<ScriptLog.DirectCardsFallback> {
-            it.requested == "&?bp4" && it.cards == f.taps
-        }) }
+        verify(exactly = 1) {
+            f.api.messages.log(
+                match<ScriptLog.DirectCardsFallback> {
+                    it.requested == "&?bp4" && it.cards == f.taps
+                },
+            )
+        }
         verify(exactly = 0) { f.chains.pick(any(), any(), any(), any()) }
         verify(exactly = 0) { f.caster.canSpam(any()) }
         assertThat(f.autoSkill.execute(0, 1)).isEqualTo(NPUsage.none)
@@ -479,7 +592,15 @@ class DirectCardsTest {
     @Test
     fun `too few usable cards for an unselected slot stop before any tap`() {
         val f = Fixture(command = "&?ppp")
-        val cards = hand().map { if (it.card in listOf(CommandCard.Face.A, CommandCard.Face.B, CommandCard.Face.C)) it.copy(isStunned = true, type = CardTypeEnum.Unknown) else it }
+        val cards = hand().map {
+            if (it.card in
+                listOf(CommandCard.Face.A, CommandCard.Face.B, CommandCard.Face.C)
+            ) {
+                it.copy(isStunned = true, type = CardTypeEnum.Unknown)
+            } else {
+                it
+            }
+        }
         val error = assertFailsWith<AutoBattle.BattleExitException> {
             f.card.clickCommandCards(cards, f.autoSkill.execute(0, 0))
         }

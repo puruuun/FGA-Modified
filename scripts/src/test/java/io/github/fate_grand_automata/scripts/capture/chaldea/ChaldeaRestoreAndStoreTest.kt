@@ -31,8 +31,10 @@ class ChaldeaRestoreAndStoreTest {
         }
     }
 
-    private fun engine(state: ChaldeaRunState = ChaldeaRunState.NotRunning, access: ChaldeaFileAccess = JavaChaldeaFileAccess(dir)) =
-        ChaldeaSyncEngine(access, ChaldeaPackages.PLAY, { state })
+    private fun engine(
+        state: ChaldeaRunState = ChaldeaRunState.NotRunning,
+        access: ChaldeaFileAccess = JavaChaldeaFileAccess(dir),
+    ) = ChaldeaSyncEngine(access, ChaldeaPackages.PLAY, { state })
 
     private val origJson = """{"version":4,"users":[],"a":1}""".toByteArray()
     private val origBak = """{"version":4,"users":[],"a":2,"older":true}""".toByteArray()
@@ -69,8 +71,18 @@ class ChaldeaRestoreAndStoreTest {
         assertEquals(sha256Hex(prep.bundle!!), prep.result.bundleSha256!!)
         assertEquals(prep.bundle!!.size.toLong(), prep.result.bundleSize)
         assertEquals(sha256Hex(origJson), prep.result.sha256, "the base hash is still the edited file's")
-        assertTrue(ChaldeaBackupReceiver.matches(ChaldeaBackupReceiver.Received(prep.bundle!!.size.toLong(), sha256Hex(prep.bundle!!)), prep.result))
-        assertFalse(ChaldeaBackupReceiver.matches(ChaldeaBackupReceiver.Received(prep.bundle!!.size.toLong(), "00"), prep.result))
+        assertTrue(
+            ChaldeaBackupReceiver.matches(
+                ChaldeaBackupReceiver.Received(prep.bundle!!.size.toLong(), sha256Hex(prep.bundle!!)),
+                prep.result,
+            ),
+        )
+        assertFalse(
+            ChaldeaBackupReceiver.matches(
+                ChaldeaBackupReceiver.Received(prep.bundle!!.size.toLong(), "00"),
+                prep.result,
+            ),
+        )
     }
 
     @Test fun theSizeLimitIsSixteenMegabytes() {
@@ -107,7 +119,10 @@ class ChaldeaRestoreAndStoreTest {
         File(dir, "userdata.json.bak").writeText("old bak")
         val e = engine()
         val prep = e.prepare()
-        assertEquals(ChaldeaSyncCode.Ok, e.commit(patch.toJson(), prep.result.sha256!!, true, prep.result.bundleSha256!!).code)
+        assertEquals(
+            ChaldeaSyncCode.Ok,
+            e.commit(patch.toJson(), prep.result.sha256!!, true, prep.result.bundleSha256!!).code,
+        )
         assertTrue(File(dir, "userdata.json").readText().contains(""""100":5"""))
     }
 
@@ -119,7 +134,11 @@ class ChaldeaRestoreAndStoreTest {
         val r = engine(access = access).restoreFromBackup(b, sha256Hex(b))
         assertEquals(ChaldeaSyncCode.Ok, r.code)
         assertContentEquals(origJson, File(dir, "userdata.json").readBytes())
-        assertContentEquals(origBak, File(dir, "userdata.json.bak").readBytes(), ".bak must not become a copy of userdata.json")
+        assertContentEquals(
+            origBak,
+            File(dir, "userdata.json.bak").readBytes(),
+            ".bak must not become a copy of userdata.json",
+        )
         assertEquals(listOf("userdata.json"), access.writes, "the untouched file is not written")
     }
 
@@ -145,8 +164,14 @@ class ChaldeaRestoreAndStoreTest {
         val b = bundle()
         assertEquals(ChaldeaSyncCode.FileChanged, engine().restoreFromBackup(b, "00").code)
         assertEquals("broken", File(dir, "userdata.json").readText())
-        assertEquals(ChaldeaSyncCode.ChaldeaRunning, engine(ChaldeaRunState.Background).restoreFromBackup(b, sha256Hex(b)).code)
-        assertEquals(ChaldeaSyncCode.StateUnknown, engine(ChaldeaRunState.Unknown).restoreFromBackup(b, sha256Hex(b)).code)
+        assertEquals(
+            ChaldeaSyncCode.ChaldeaRunning,
+            engine(ChaldeaRunState.Background).restoreFromBackup(b, sha256Hex(b)).code,
+        )
+        assertEquals(
+            ChaldeaSyncCode.StateUnknown,
+            engine(ChaldeaRunState.Unknown).restoreFromBackup(b, sha256Hex(b)).code,
+        )
         val junk = "junk".toByteArray()
         assertEquals(ChaldeaSyncCode.BadPatch, engine().restoreFromBackup(junk, sha256Hex(junk)).code)
     }
@@ -171,8 +196,18 @@ class ChaldeaRestoreAndStoreTest {
         }
         assertEquals("json-1", File(store.firstOriginal("pkg"), "userdata.json").readText())
         assertEquals("bak-1", File(store.firstOriginal("pkg"), "userdata.json.bak").readText())
-        assertEquals(listOf("json-5", "json-4", "json-3"), store.rotating("pkg").map { File(it, "userdata.json").readText() })
-        assertEquals(listOf("bak-5", "bak-4", "bak-3"), store.rotating("pkg").map { File(it, "userdata.json.bak").readText() })
+        assertEquals(
+            listOf("json-5", "json-4", "json-3"),
+            store.rotating("pkg").map {
+                File(it, "userdata.json").readText()
+            },
+        )
+        assertEquals(
+            listOf("bak-5", "bak-4", "bak-3"),
+            store.rotating("pkg").map {
+                File(it, "userdata.json.bak").readText()
+            },
+        )
         assertFalse(store.inflightDir("pkg").exists())
     }
 
@@ -204,7 +239,15 @@ class ChaldeaRestoreAndStoreTest {
     @Test fun storeRoundTripsAndSurvivesGarbage() {
         val store = ChaldeaSyncStore(File(dir, "s"))
         assertEquals(ChaldeaSyncStore.Data(), store.read())
-        store.update { it.copy(pending = setOf("a", "b"), backgroundSince = 5, lastObservation = 7, syncedPatchHash = mapOf("a" to "h"), lastWritten = mapOf("p" to "w")) }
+        store.update {
+            it.copy(
+                pending = setOf("a", "b"),
+                backgroundSince = 5,
+                lastObservation = 7,
+                syncedPatchHash = mapOf("a" to "h"),
+                lastWritten = mapOf("p" to "w"),
+            )
+        }
         val d = store.read()
         assertEquals(setOf("a", "b"), d.pending)
         assertEquals(5L, d.backgroundSince)

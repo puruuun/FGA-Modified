@@ -36,7 +36,13 @@ internal class CaptureRunSession {
         if (scriptActive && !value) endState = state
     }
 
-    fun collect(target: String, body: JsonObject, previous: AccountState?, next: AccountState?, routedId: String? = null) {
+    fun collect(
+        target: String,
+        body: JsonObject,
+        previous: AccountState?,
+        next: AccountState?,
+        routedId: String? = null,
+    ) {
         if (!scriptActive || !running) return
         val server = io.github.fate_grand_automata.scripts.capture.CaptureNames.server(target)
         if (expectedServer != null && server != expectedServer) return

@@ -45,10 +45,14 @@ internal fun PartyFormation(parties: List<DashboardParty>, names: GameNameMap) {
     var chosen by rememberSaveable { mutableLongStateOf(-1L) }
     val party = parties.firstOrNull { it.deckNo == chosen } ?: parties.firstOrNull() ?: return
     Column(Modifier.fillMaxWidth().testTag("dashboard-parties")) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.testTag("dashboard-party-chips")) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.testTag("dashboard-party-chips"),
+        ) {
             parties.forEach { option ->
                 FilterChip(
-                    selected = option.deckNo == party.deckNo, onClick = { chosen = option.deckNo },
+                    selected = option.deckNo == party.deckNo,
+                    onClick = { chosen = option.deckNo },
                     label = { Text(stringResource(R.string.dashboard_party_chip, option.deckNo.toInt())) },
                     modifier = Modifier.testTag("dashboard-party-chip:${option.deckNo}"),
                 )
@@ -63,7 +67,13 @@ private fun PartyCard(party: DashboardParty, names: GameNameMap) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("dashboard-party:${party.deckNo}")) {
         val title = party.name?.let { stringResource(R.string.dashboard_party_title, party.deckNo.toInt(), it) }
             ?: stringResource(R.string.dashboard_party_title_plain, party.deckNo.toInt())
-        Text(title, Modifier.testTag("dashboard-party-title"), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            title,
+            Modifier.testTag("dashboard-party-title"),
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         party.slots.forEach { slot ->
             if (slot.support) PartySupportRow() else PartyMemberRow(slot, names)
         }
@@ -81,7 +91,11 @@ private fun PartyMemberRow(slot: DashboardPartySlot, names: GameNameMap) {
         atlas?.className?.let { dashboardClass(it) },
     ).joinToString(" · ")
     ResponsiveSlotRow(
-        svtId = svtId, svtName = names.servants[svtId] ?: atlas?.name ?: "#$svtId", detail = detail, names = names, rowTag = "dashboard-party-row",
+        svtId = svtId,
+        svtName = names.servants[svtId] ?: atlas?.name ?: "#$svtId",
+        detail = detail,
+        names = names,
+        rowTag = "dashboard-party-row",
     ) { modifier ->
         Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             // A CE that is not in the owned list is unknown, which is not the same as no CE.
@@ -95,7 +109,9 @@ private fun PartyMemberRow(slot: DashboardPartySlot, names: GameNameMap) {
 @Composable
 internal fun IconPlaceholder(content: @Composable BoxScope.() -> Unit = {}) {
     Surface(
-        Modifier.size(IconSize), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface,
+        Modifier.size(IconSize),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = content) }
 }
@@ -104,11 +120,20 @@ internal fun IconPlaceholder(content: @Composable BoxScope.() -> Unit = {}) {
 @Composable
 private fun PartySupportRow() {
     Column(Modifier.fillMaxWidth().testTag("dashboard-party-support")) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             IconPlaceholder {
                 Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(stringResource(R.string.dashboard_party_support), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                stringResource(R.string.dashboard_party_support),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         HorizontalDivider()
     }
@@ -120,9 +145,15 @@ private fun PartyMysticRow(id: Long, names: GameNameMap) {
     val metadata = names.mysticData[id]
     Row(
         Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("dashboard-party-mystic"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         IconPlaceholder { AtlasIcon("mystics", id, metadata?.icon, size = IconSize) }
-        Text(stringResource(R.string.dashboard_party_mystic, metadata?.name ?: "#$id"), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            stringResource(R.string.dashboard_party_mystic, metadata?.name ?: "#$id"),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

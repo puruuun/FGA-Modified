@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts.capture
-
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -42,15 +41,21 @@ data class OwnFormations(
                 (row["name"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let { id to it }
             }.toMap()
             fun decks(ids: List<Long>) = ids.mapIndexedNotNull { position, id ->
-                byDeck[id]?.let { OwnDeck(id, position + 1, it.sortedBy { slot -> classOrder(slot.classId) }, names[id]) }
+                byDeck[id]?.let {
+                    OwnDeck(id, position + 1, it.sortedBy { slot -> classOrder(slot.classId) }, names[id])
+                }
             }
             val (main, event) = if (mainIds.isEmpty() && eventIds.isEmpty()) {
                 // The deck lists are missing: every deck is listed under the normal formation.
                 byDeck.keys.sorted().mapIndexed { position, id ->
                     OwnDeck(id, position + 1, byDeck.getValue(id).sortedBy { classOrder(it.classId) }, names[id])
                 } to emptyList()
-            } else decks(mainIds) to decks(eventIds)
-            val grand = rows(state, "userSvtGrand").mapNotNull { row -> runCatching { FriendRoster.grandSlot(row) }.getOrNull() }
+            } else {
+                decks(mainIds) to decks(eventIds)
+            }
+            val grand = rows(state, "userSvtGrand").mapNotNull { row ->
+                runCatching { FriendRoster.grandSlot(row) }.getOrNull()
+            }
                 .distinctBy { it.seat }.sortedBy { it.seat }
             OwnFormations(main, event, grand).takeIf { it.hasSupport || it.grand.isNotEmpty() }
         }.getOrNull()
@@ -58,7 +63,9 @@ data class OwnFormations(
         private fun rows(state: AccountState, table: String): List<JsonObject> =
             runCatching { state.tables[table]?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty()
 
-        private fun JsonObject.longs(key: String) = (this[key] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.longOrNull }
+        private fun JsonObject.longs(key: String) = (this[key] as? JsonArray).orEmpty().mapNotNull {
+            (it as? JsonPrimitive)?.longOrNull
+        }
     }
 }
 

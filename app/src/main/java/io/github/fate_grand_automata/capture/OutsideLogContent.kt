@@ -68,27 +68,46 @@ private fun periodTime(entry: OutsideLogEntry): String {
     val day = DateFormat.getDateInstance(DateFormat.SHORT, locale)
     val start = Date(entry.startedAt)
     val end = Date(entry.endedAt)
-    return if (day.format(start) == day.format(end)) "${day.format(start)} ${time.format(start)}–${time.format(end)}"
-    else "${day.format(start)} ${time.format(start)} – ${day.format(end)} ${time.format(end)}"
+    return if (day.format(start) == day.format(end)) {
+        "${day.format(start)} ${time.format(start)}–${time.format(end)}"
+    } else {
+        "${day.format(start)} ${time.format(start)} – ${day.format(end)} ${time.format(end)}"
+    }
 }
 
 @Composable
-internal fun OutsideLogCard(entry: OutsideLogEntry, selected: Boolean, onClick: () -> Unit, inProgress: Boolean = false, checked: Boolean? = null) {
+internal fun OutsideLogCard(
+    entry: OutsideLogEntry,
+    selected: Boolean,
+    onClick: () -> Unit,
+    inProgress: Boolean = false,
+    checked: Boolean? = null,
+) {
     val sources = entry.period.sources.map { sourceName(it.source) }.joinToString(" · ")
     LogCardFrame(
         "outside:${entry.id}", stringResource(R.string.capture_outside_title), entry.accountName,
         periodTime(entry),
         (if (inProgress) stringResource(R.string.capture_log_in_progress) + " · " else "") + sources,
-        selected, onClick, outside = true, checked = checked)
+        selected, onClick, outside = true, checked = checked,
+    )
 }
 
-internal fun LazyListScope.outsideLogDetailItems(entry: OutsideLogEntry, names: GameNameMap, source: LogSourceFilter? = null) {
+internal fun LazyListScope.outsideLogDetailItems(
+    entry: OutsideLogEntry,
+    names: GameNameMap,
+    source: LogSourceFilter? = null,
+) {
     item {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.capture_outside_title), style = MaterialTheme.typography.titleMedium)
             PlayerNameText(entry.accountName, background = MaterialTheme.colorScheme.background)
-            Text(DateFormat.getDateInstance(DateFormat.MEDIUM, LocalConfiguration.current.locales[0]).format(Date(entry.startedAt)),
-                style = MaterialTheme.typography.bodySmall)
+            Text(
+                DateFormat.getDateInstance(
+                    DateFormat.MEDIUM,
+                    LocalConfiguration.current.locales[0],
+                ).format(Date(entry.startedAt)),
+                style = MaterialTheme.typography.bodySmall,
+            )
             Text(periodTime(entry), style = MaterialTheme.typography.bodySmall)
             HorizontalDivider()
             Text(stringResource(R.string.capture_outside_totals), style = MaterialTheme.typography.titleMedium)
@@ -102,15 +121,24 @@ internal fun LazyListScope.outsideLogDetailItems(entry: OutsideLogEntry, names: 
         val key = outsideSourceItemKey(index, source.source)
         item(key = key) {
             var expanded by rememberSaveable(entry.id, source.source) { mutableStateOf(false) }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                .testTag("outside-source:${source.source.group}:${source.source.path.orEmpty()}${if (source.source.script) ":script" else ""}")) {
+            Column(
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    .testTag(
+                        "outside-source:${source.source.group}:${source.source.path.orEmpty()}${if (source.source.script) ":script" else ""}",
+                    ),
+            ) {
                 TextButton(onClick = { expanded = !expanded }) {
-                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+                    Icon(
+                        if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                    )
                     Text(sourceName(source.source), Modifier.padding(start = 8.dp))
                 }
                 if (expanded) {
                     OutsideDelta(source.delta, names, source.fruitUsed)
-                    if (source.source.group == ChangeSource.Group.Login && !source.source.script && entry.period.logins.isNotEmpty()) {
+                    if (source.source.group == ChangeSource.Group.Login && !source.source.script &&
+                        entry.period.logins.isNotEmpty()
+                    ) {
                         LoginBreakdowns(entry.period.logins, names)
                     }
                 }
@@ -123,15 +151,30 @@ internal fun LazyListScope.outsideLogDetailItems(entry: OutsideLogEntry, names: 
 private fun LoginBreakdowns(logins: List<LoginBreakdown>, names: GameNameMap) {
     val locale = LocalConfiguration.current.locales[0]
     val time = DateFormat.getTimeInstance(DateFormat.SHORT, locale)
-    Column(Modifier.padding(top = 8.dp).testTag("login-breakdowns"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(
+        Modifier.padding(top = 8.dp).testTag("login-breakdowns"),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
         logins.forEachIndexed { index, login ->
             Column(Modifier.testTag("login-block:$index"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (logins.size > 1) Text(time.format(Date(login.at * 1000)), Modifier.testTag("login-time:$index"), style = MaterialTheme.typography.labelLarge)
+                if (logins.size >
+                    1
+                ) {
+                    Text(
+                        time.format(Date(login.at * 1000)),
+                        Modifier.testTag("login-time:$index"),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
                 Text(stringResource(R.string.capture_login_received), style = MaterialTheme.typography.titleSmall)
                 LoginAmount(index, "friend", stringResource(R.string.capture_login_friend), login.friend)
                 LoginAmount(index, "follow", stringResource(R.string.capture_login_follow), login.follow)
                 LoginAmount(index, "recommend", stringResource(R.string.capture_login_recommend), login.recommend)
-                Text(stringResource(R.string.capture_login_top), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(R.string.capture_login_top),
+                    Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 LoginTop(index, "normal", stringResource(R.string.capture_login_top_normal), login.normal, names)
                 LoginTop(index, "event", stringResource(R.string.capture_login_top_event), login.event, names)
                 LoginTop(index, "grand", stringResource(R.string.capture_login_top_grand), login.grand, names)
@@ -143,7 +186,11 @@ private fun LoginBreakdowns(logins: List<LoginBreakdown>, names: GameNameMap) {
 @Composable
 private fun LoginAmount(index: Int, key: String, label: String, amount: Long) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag("login-$index-$key"), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+        }.testTag("login-$index-$key"),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
         Text(label, color = if (amount == 0L) muted else MaterialTheme.colorScheme.onSurface)
         Text(signedOutsideCount(amount), color = if (amount == 0L) muted else MaterialTheme.colorScheme.onSurface)
     }
@@ -152,14 +199,24 @@ private fun LoginAmount(index: Int, key: String, label: String, amount: Long) {
 @Composable
 private fun LoginTop(index: Int, key: String, label: String, top: LoginTopServant?, names: GameNameMap) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag("login-$index-top-$key"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+        }.testTag("login-$index-top-$key"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(label, Modifier.width(56.dp), style = MaterialTheme.typography.bodyMedium, color = muted)
         if (top == null) {
             Text(stringResource(R.string.capture_login_top_none), color = muted)
         } else {
             val atlas = names.servantData[top.svtId]
             IconPlaceholder { AtlasIcon("servants", top.svtId, atlas?.icon) }
-            Text(names.servants[top.svtId] ?: atlas?.name ?: "#${top.svtId}", Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                names.servants[top.svtId] ?: atlas?.name ?: "#${top.svtId}",
+                Modifier.weight(1f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(signedOutsideCount(top.friendPoint))
         }
     }
@@ -185,11 +242,18 @@ private fun OutsideDelta(delta: AccountDelta, names: GameNameMap, fruitUsed: Map
 }
 
 @Composable
-internal fun OutsideLogDetail(entry: OutsideLogEntry, onBack: () -> Unit, names: GameNameMap = GameNameMap(), source: LogSourceFilter? = null) {
+internal fun OutsideLogDetail(
+    entry: OutsideLogEntry,
+    onBack: () -> Unit,
+    names: GameNameMap = GameNameMap(),
+    source: LogSourceFilter? = null,
+) {
     CappedWidth {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             Heading(stringResource(R.string.capture_outside_title), leading = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.navigate_back)) }
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.navigate_back))
+                }
             })
             LazyColumn(Modifier.weight(1f)) { outsideLogDetailItems(entry, names, source) }
         }

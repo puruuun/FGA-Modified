@@ -53,7 +53,13 @@ internal fun QuestRecordsBlock(source: QuestRecordsSource) {
     val flow = remember(source) { source.records() }
     val state by flow.collectAsStateWithLifecycle(QuestRecordsState())
     val search = rememberRecordsSearch()
-    val actions: (@Composable RowScope.() -> Unit)? = if (state.records != null) { { RecordsSearchButton(search, questTexts) } } else null
+    val actions: (@Composable RowScope.() -> Unit)? = if (state.records !=
+        null
+    ) {
+        { RecordsSearchButton(search, questTexts) }
+    } else {
+        null
+    }
     DashboardBlock(DashboardBlockId.QuestRecords, stringResource(R.string.dashboard_quest_records), actions = actions) {
         QuestRecordsContent(state, source.retry, search)
     }
@@ -79,19 +85,36 @@ internal fun ColumnScope.QuestRecordsContent(state: QuestRecordsState, onRetry: 
     RecordNotices(state, questTexts, onRetry)
     view?.let { current ->
         Text(
-            stringResource(R.string.dashboard_quest_summary, current.totalClears.grouped(), current.clearedQuests.toLong().grouped()),
+            stringResource(
+                R.string.dashboard_quest_summary,
+                current.totalClears.grouped(),
+                current.clearedQuests.toLong().grouped(),
+            ),
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.testTag("quest-records-summary"),
         )
     }
     if (search.visible) RecordsSearchField(search, questTexts)
-    ChoiceChips(QuestFilter.entries, filter, { "quest-filter:${it.name}" }, { stringResource(it.label()) }, { filter = it },
-        Modifier.testTag("quest-filter-chips"))
+    ChoiceChips(
+        QuestFilter.entries,
+        filter,
+        { "quest-filter:${it.name}" },
+        { stringResource(it.label()) },
+        {
+            filter =
+                it
+        },
+        Modifier.testTag("quest-filter-chips"),
+    )
     ChoiceChips(QuestSort.entries, sort, { "quest-sort:${it.name}" }, { stringResource(it.label()) }, { sort = it })
     val current = view ?: return
     if (current.rows.isEmpty()) {
-        Text(stringResource(R.string.dashboard_quest_none), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("quest-records-empty"))
+        Text(
+            stringResource(R.string.dashboard_quest_none),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("quest-records-empty"),
+        )
         return
     }
     PagedRecords(current.rows, { it.id }, shown, { shown = it }, "quest") { QuestRow(it) }
@@ -106,24 +129,50 @@ private fun QuestRow(record: QuestRecord) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(record.name ?: "#${record.id}", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                record.name ?: "#${record.id}",
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             val place = listOfNotNull(record.war, record.spot).joinToString(" · ")
             if (place.isNotEmpty()) {
-                Text(place, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    place,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.dashboard_quest_clears, record.clears.grouped()),
-                style = MaterialTheme.typography.bodyMedium.merge(recordNumeric), maxLines = 1, softWrap = false,
-                modifier = Modifier.testTag("quest-clears:${record.id}"))
+            Text(
+                stringResource(R.string.dashboard_quest_clears, record.clears.grouped()),
+                style = MaterialTheme.typography.bodyMedium.merge(recordNumeric),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.testTag("quest-clears:${record.id}"),
+            )
             // The two counts only differ for quests that were started and not cleared; what counts as a challenge is not verified (#730).
             if (record.challenges != record.clears) {
-                Text(stringResource(R.string.dashboard_quest_challenges, record.challenges.grouped()),
-                    style = MaterialTheme.typography.bodySmall.merge(recordNumeric), color = muted, maxLines = 1, softWrap = false,
-                    modifier = Modifier.testTag("quest-challenges:${record.id}"))
+                Text(
+                    stringResource(R.string.dashboard_quest_challenges, record.challenges.grouped()),
+                    style = MaterialTheme.typography.bodySmall.merge(recordNumeric),
+                    color = muted,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.testTag("quest-challenges:${record.id}"),
+                )
             }
             record.lastStartedAt?.let {
-                Text(formatEpochDate(it), style = MaterialTheme.typography.bodySmall.merge(recordNumeric), color = muted, maxLines = 1, softWrap = false)
+                Text(
+                    formatEpochDate(it),
+                    style = MaterialTheme.typography.bodySmall.merge(recordNumeric),
+                    color = muted,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }

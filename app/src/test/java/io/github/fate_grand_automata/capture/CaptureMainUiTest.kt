@@ -45,6 +45,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w360dp-h800dp-hdpi")
 class CaptureMainUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private fun prefs(): PrefsCore {
@@ -54,7 +55,12 @@ class CaptureMainUiTest {
     }
 
     @Test fun installedGameShowsButtonOnFirstCompositionBeforeResume() {
-        shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = CaptureVpnService.GAME_PACKAGE })
+        shadowOf(context.packageManager).installPackage(
+            PackageInfo().apply {
+                packageName =
+                    CaptureVpnService.GAME_PACKAGE
+            },
+        )
         val prefs = prefs().apply { captureTrackerEnabled.set(true) }
         val owner = StartedOwner()
         var first: CaptureMainState? = null
@@ -73,7 +79,12 @@ class CaptureMainUiTest {
     }
 
     @Test fun jpOnlyStartReachesVpnConsentWithoutKrCertificate() {
-        shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = CaptureVpnService.JP_GAME_PACKAGE })
+        shadowOf(context.packageManager).installPackage(
+            PackageInfo().apply {
+                packageName =
+                    CaptureVpnService.JP_GAME_PACKAGE
+            },
+        )
         val dir = CertStore.directory(context)
         java.io.File(dir, "leaf-jp.p12").writeText("synthetic")
         java.io.File(dir, "ca-jp.cer").writeText("synthetic")
@@ -83,10 +94,12 @@ class CaptureMainUiTest {
             captureConsentVersion.set(CaptureConsent.VERSION)
         }
         var settings = false
-        compose.setContent { FGATheme {
-            val capture = rememberCaptureMain(prefs) { settings = true }
-            CaptureServiceButtons(capture.state, capture.toggle) {}
-        } }
+        compose.setContent {
+            FGATheme {
+                val capture = rememberCaptureMain(prefs) { settings = true }
+                CaptureServiceButtons(capture.state, capture.toggle) {}
+            }
+        }
         compose.onNodeWithText("Start log collection").performClick()
         assertFalse(settings)
         assertFalse(CertStore.exists(context))
@@ -95,30 +108,48 @@ class CaptureMainUiTest {
     }
 
     @Test fun neitherCertificateShowsExistingMainMessageAndSettings() {
-        shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = CaptureVpnService.JP_GAME_PACKAGE })
+        shadowOf(context.packageManager).installPackage(
+            PackageInfo().apply {
+                packageName =
+                    CaptureVpnService.JP_GAME_PACKAGE
+            },
+        )
         val prefs = prefs().apply {
             captureTrackerEnabled.set(true)
             captureJpRoot.set(true)
             captureConsentVersion.set(CaptureConsent.VERSION)
         }
         var settings = false
-        compose.setContent { FGATheme {
-            val capture = rememberCaptureMain(prefs) { settings = true }
-            CaptureServiceButtons(capture.state, capture.toggle) {}
-        } }
+        compose.setContent {
+            FGATheme {
+                val capture = rememberCaptureMain(prefs) { settings = true }
+                CaptureServiceButtons(capture.state, capture.toggle) {}
+            }
+        }
         compose.onNodeWithText("Start log collection").performClick()
         assertTrue(settings)
-        assertEquals(context.getString(io.github.fate_grand_automata.R.string.capture_main_no_certificate),
-            org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertEquals(
+            context.getString(io.github.fate_grand_automata.R.string.capture_main_no_certificate),
+            org.robolectric.shadows.ShadowToast.getTextOfLatestToast(),
+        )
     }
 
     @Test fun mixedProfilesUseTheirOwnServerTags() {
-        compose.setContent { FGATheme { CaptureProfileRow(listOf(
-            captureAccountFixture("7001", "KR sample"),
-            captureAccountFixture("7002", "JP sample").copy(server = "JP"),
-        ), 1_800_000_000) {} } }
+        compose.setContent {
+            FGATheme {
+                CaptureProfileRow(
+                    listOf(
+                        captureAccountFixture("7001", "KR sample"),
+                        captureAccountFixture("7002", "JP sample").copy(server = "JP"),
+                    ),
+                    1_800_000_000,
+                ) {}
+            }
+        }
         compose.onNodeWithText("KR").assertIsDisplayed()
-        compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange))
+        compose.onNode(
+            SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange),
+        )
             .performScrollToIndex(1)
         compose.onNodeWithText("JP").assertIsDisplayed()
     }
@@ -139,7 +170,12 @@ class CaptureMainUiTest {
         compose.onNodeWithText("Start log collection").assertDoesNotExist()
         assertFalse(first!!.showButton)
         compose.runOnIdle {
-            shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = CaptureVpnService.GAME_PACKAGE })
+            shadowOf(context.packageManager).installPackage(
+                PackageInfo().apply {
+                    packageName =
+                        CaptureVpnService.GAME_PACKAGE
+                },
+            )
             owner.registry.currentState = Lifecycle.State.RESUMED
         }
         compose.onNodeWithText("Start log collection").assertIsDisplayed()
@@ -156,10 +192,13 @@ class CaptureMainUiTest {
     }
 
     @Test fun oneAccountShowsOneFixedWidthCardAndOpensSettings() = checkProfiles(1)
+
     @Test fun threeAccountsStayInOneRowAndScrollToLastAccount() = checkProfiles(3)
 
     @Test fun enabledStatusInvokesTheExistingDisableAction() = checkStatus(true, false)
+
     @Test fun disabledStatusInvokesTheExistingSettingsAction() = checkStatus(false, false)
+
     @Test fun runningOverlayStillPreventsDisablingAccessibility() = checkStatus(true, true)
 
     private fun checkStatus(started: Boolean, overlay: Boolean) {
@@ -177,24 +216,35 @@ class CaptureMainUiTest {
 
     private fun checkProfiles(count: Int) {
         var destination: MainScreenDestinations? = null
-        compose.setContent { FGATheme {
-            MainScreenContent(
-                navigate = { destination = it }, overlayServiceStarted = false, toggleOverlayService = {},
-                accessibilityServiceStarted = true, toggleAccessibilityService = {},
-                capture = CaptureMainState(profiles = mainProfiles(count), now = 1_762_000_000),
-            )
-        } }
+        compose.setContent {
+            FGATheme {
+                MainScreenContent(
+                    navigate = { destination = it },
+                    overlayServiceStarted = false,
+                    toggleOverlayService = {},
+                    accessibilityServiceStarted = true,
+                    toggleAccessibilityService = {},
+                    capture = CaptureMainState(profiles = mainProfiles(count), now = 1_762_000_000),
+                )
+            }
+        }
         val first = compose.onNodeWithText("마스터 1").fetchSemanticsNode().boundsInRoot
         assertEquals(264 * 1.5f, first.width, 1f)
         compose.onNodeWithText("마스터 1").performClick()
         assertEquals(MainScreenDestinations.AccountDashboard("sample-1"), destination)
         compose.onNodeWithText("Lv.", substring = true).assertDoesNotExist()
         if (count == 3) {
-            compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange)).performScrollToIndex(2)
+            compose.onNode(
+                SemanticsMatcher.keyIsDefined(
+                    androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange,
+                ),
+            ).performScrollToIndex(2)
             compose.onNodeWithText("마스터 3").assertIsDisplayed()
             val last = compose.onNodeWithText("마스터 3").fetchSemanticsNode().boundsInRoot
             assertEquals(first.top, last.top, 1f)
-        } else compose.onAllNodesWithText("KR").assertCountEquals(1)
+        } else {
+            compose.onAllNodesWithText("KR").assertCountEquals(1)
+        }
     }
 
     private class StartedOwner : LifecycleOwner {

@@ -37,35 +37,64 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32])
 class DashboardItemsUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val fixture by lazy { DashboardUiFixture() }
 
     private val materials = (1..14L).map { DashboardItem(9100 + it, 100 + it, InventoryGroup.Materials) }
     private val items = materials + listOf(
-        DashboardItem(6001, 5, InventoryGroup.Gems), DashboardItem(6102, 40, InventoryGroup.Gems), DashboardItem(6208, 7, InventoryGroup.Gems),
+        DashboardItem(6001, 5, InventoryGroup.Gems),
+        DashboardItem(6102, 40, InventoryGroup.Gems),
+        DashboardItem(6208, 7, InventoryGroup.Gems),
         DashboardItem(6008, 25, InventoryGroup.Gems),
-        DashboardItem(7001, 12, InventoryGroup.Pieces), DashboardItem(7107, 3, InventoryGroup.Pieces),
-        DashboardItem(9999, 2, InventoryGroup.Event), DashboardItem(1000101, 30, InventoryGroup.Coins),
+        DashboardItem(7001, 12, InventoryGroup.Pieces),
+        DashboardItem(7107, 3, InventoryGroup.Pieces),
+        DashboardItem(9999, 2, InventoryGroup.Event),
+        DashboardItem(1000101, 30, InventoryGroup.Coins),
     )
     private val names by lazy {
-        fixture.names.copy(items = fixture.names.items + materials.associate { it.id to "재료 ${it.id - 9100}" } + mapOf(
-            6001L to "검의 휘석", 6102L to "궁의 마석", 6208L to "엑스트라 비석", 6008L to "범용 휘석", 7001L to "검의 피스", 7107L to "광의 모뉴먼트",
-            9999L to "이벤트 토큰", 1000101L to "코인 알파",
-        ))
+        fixture.names.copy(
+            items = fixture.names.items + materials.associate { it.id to "재료 ${it.id - 9100}" } + mapOf(
+                6001L to "검의 휘석",
+                6102L to "궁의 마석",
+                6208L to "엑스트라 비석",
+                6008L to "범용 휘석",
+                7001L to "검의 피스",
+                7107L to "광의 모뉴먼트",
+                9999L to "이벤트 토큰",
+                1000101L to "코인 알파",
+            ),
+        )
     }
 
     private fun show(widthDp: Int) {
         RuntimeEnvironment.setQualifiers("ko-w${widthDp}dp-h800dp-hdpi")
-        compose.setContent { FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.Icons {
-            AccountDashboardContent(fixture.data.copy(inventory = items), names, "샘플", {}, {}, initialSection = DashboardBlockId.Items)
-        } } } }
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("items-group:Materials").fetchSemanticsNodes().isNotEmpty() }
+        compose.setContent {
+            FGATheme {
+                CompositionLocalProvider(LocalNavigateBack provides {}) {
+                    fixture.Icons {
+                        AccountDashboardContent(fixture.data.copy(inventory = items), names, "샘플", {
+                        }, {}, initialSection = DashboardBlockId.Items)
+                    }
+                }
+            }
+        }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("items-group:Materials").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun group(g: InventoryGroup) = compose.onNodeWithTag("items-group:${g.name}")
     private fun header(g: InventoryGroup) = compose.onNodeWithTag("items-group-header:${g.name}")
-    private fun openSearch() { compose.onNodeWithTag("items-search-open").performClick(); compose.waitForIdle() }
-    private fun search(text: String) { openSearch(); compose.onNodeWithTag("items-search").performTextInput(text); compose.waitForIdle() }
+    private fun openSearch() {
+        compose.onNodeWithTag("items-search-open").performClick()
+        compose.waitForIdle()
+    }
+    private fun search(text: String) {
+        openSearch()
+        compose.onNodeWithTag("items-search").performTextInput(text)
+        compose.waitForIdle()
+    }
     private fun rowsWithPrefix(prefix: String) = compose.onAllNodes(tagStartingWith(prefix)).fetchSemanticsNodes().size
 
     @Test fun searchOpensGroupsWithMatchesHidesTheOthersAndClearingRestoresTheOpenState() {
@@ -80,7 +109,8 @@ class DashboardItemsUiTest {
         group(InventoryGroup.Materials).assertDoesNotExist()
         group(InventoryGroup.Gems).assertDoesNotExist()
 
-        compose.onNodeWithTag("items-search-clear").performClick(); compose.waitForIdle()
+        compose.onNodeWithTag("items-search-clear").performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("item-row:9999").assertDoesNotExist()
         compose.onNodeWithTag("item-row:9114").assertExists()
         compose.onNodeWithTag("items-search-clear").assertDoesNotExist()
@@ -94,7 +124,8 @@ class DashboardItemsUiTest {
         openSearch()
         compose.onNodeWithTag("items-search").assertExists().assertIsFocused()
         compose.onNodeWithTag("items-search-open").assertDoesNotExist()
-        compose.onNodeWithTag("items-search-clear").assertContentDescriptionEquals("검색어 지우기").performClick(); compose.waitForIdle()
+        compose.onNodeWithTag("items-search-clear").assertContentDescriptionEquals("검색어 지우기").performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("items-search").assertDoesNotExist()
         compose.onNodeWithTag("items-search-open").assertExists()
     }
@@ -103,30 +134,45 @@ class DashboardItemsUiTest {
         show(1280)
         search("이벤트")
         compose.onNodeWithTag("item-row:9999").assertExists()
-        compose.onNodeWithTag("items-search-clear").performClick(); compose.waitForIdle()
+        compose.onNodeWithTag("items-search-clear").performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("item-row:9999").assertDoesNotExist()
         group(InventoryGroup.Materials).assertExists()
         group(InventoryGroup.Gems).assertExists()
         openSearch()
-        assertEquals("", compose.onNodeWithTag("items-search").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        assertEquals(
+            "",
+            compose.onNodeWithTag("items-search").fetchSemanticsNode().config[SemanticsProperties.EditableText].text,
+        )
         compose.onNodeWithTag("items-no-match").assertDoesNotExist()
     }
 
     @Test fun onlyTheBlockTitleLineSitsAboveTheFirstGroupAndTheSearchFieldKeepsItsLine() {
         show(1280)
         val groups = compose.onAllNodes(tagStartingWith("items-group:")).fetchSemanticsNodes()
-        val tops = groups.associate { it.config[SemanticsProperties.TestTag].removePrefix("items-group:") to it.unclippedTop() }
+        val tops = groups.associate {
+            it.config[SemanticsProperties.TestTag].removePrefix("items-group:") to
+                it.unclippedTop()
+        }
         val first = tops.minBy { it.value }.key
         assertEquals("Materials", first)
         compose.onNodeWithTag("items-group-divider:$first", useUnmergedTree = true).assertDoesNotExist()
-        assertEquals(groups.size - 1, compose.onAllNodes(tagStartingWith("items-group-divider:"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(
+            groups.size - 1,
+            compose.onAllNodes(
+                tagStartingWith("items-group-divider:"),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().size,
+        )
         search("이벤트")
         compose.onNodeWithTag("items-group-divider:Event", useUnmergedTree = true).assertExists()
     }
 
     @Test fun materialsListInTheReverseOfTheCapturedOrder() {
         show(1280)
-        val y = (14 downTo 3L).map { compose.onNodeWithTag("item-row:${9100 + it}").performScrollTo().getUnclippedBoundsInRoot().top.value }
+        val y = (14 downTo 3L).map {
+            compose.onNodeWithTag("item-row:${9100 + it}").performScrollTo().getUnclippedBoundsInRoot().top.value
+        }
         assertEquals(y.sorted(), y)
         compose.onNodeWithTag("item-row:9102").assertDoesNotExist()
     }
@@ -142,7 +188,8 @@ class DashboardItemsUiTest {
         compose.onNodeWithTag("item-row:9114").assertExists()
         group(InventoryGroup.Coins).assertDoesNotExist()
 
-        compose.onNodeWithTag("items-search-clear").performClick(); compose.waitForIdle()
+        compose.onNodeWithTag("items-search-clear").performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("item-row:9114").assertDoesNotExist()
         compose.onNodeWithTag("item-row:1000101").assertExists()
     }
@@ -157,7 +204,9 @@ class DashboardItemsUiTest {
     @Test fun materialsShowTwelveThenTheRestBehindShowMore() {
         show(1280)
         assertEquals(12, rowsWithPrefix("item-row:91"))
-        compose.onNodeWithTag("items-more:Materials").assertTextContains("2", substring = true).performScrollTo().performClick()
+        compose.onNodeWithTag(
+            "items-more:Materials",
+        ).assertTextContains("2", substring = true).performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(14, rowsWithPrefix("item-row:91"))
         compose.onNodeWithTag("items-more:Materials").assertDoesNotExist()

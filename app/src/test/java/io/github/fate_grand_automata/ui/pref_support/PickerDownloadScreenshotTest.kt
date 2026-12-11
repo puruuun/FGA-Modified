@@ -23,6 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "ko-w360dp-h800dp-hdpi")
 class PickerDownloadScreenshotTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private fun capture(dark: Boolean, importing: Boolean) {
         val f = PickerDownloadFixture()
@@ -32,11 +33,18 @@ class PickerDownloadScreenshotTest {
         if (importing) compose.onNodeWithText("이미지 받기").performClick()
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
-        compose.onAllNodes(isDialog()).onLast().captureRoboImage(
-            "build/outputs/roborazzi/picker-download/${if (importing) "import" else "servant"}_${if (dark) "dark" else "light"}.png")
+        compose.onAllNodes(
+            isDialog(),
+        ).onLast().captureRoboImage(
+            "build/outputs/roborazzi/picker-download/${if (importing) "import" else "servant"}_${if (dark) "dark" else "light"}.png",
+        )
     }
+
     @Test fun servantLight() = capture(false, false)
+
     @Test fun servantDark() = capture(true, false)
+
     @Test fun importLight() = capture(false, true)
+
     @Test fun importDark() = capture(true, true)
 }

@@ -29,7 +29,10 @@ data class AccountDelta(
         freeStone + other.freeStone, chargeStone + other.chargeStone,
         (svts.keys + other.svts.keys).associateWith { (svts[it] ?: 0L) + (other.svts[it] ?: 0L) }
             .filterValues { it != 0L },
-        (commandCodes.keys + other.commandCodes.keys).associateWith { (commandCodes[it] ?: 0L) + (other.commandCodes[it] ?: 0L) }
+        (commandCodes.keys + other.commandCodes.keys).associateWith {
+            (commandCodes[it] ?: 0L) +
+                (other.commandCodes[it] ?: 0L)
+        }
             .filterValues { it != 0L },
         friendPoint = friendPoint + other.friendPoint,
     )
@@ -62,12 +65,15 @@ data class AccountDelta(
                 val newItems = items(next)
                 val oldGame = game(previous)
                 val newGame = game(next)
+
                 // Each card is one row. Recount both complete states, including second storage.
                 fun cards(state: AccountState, tables: List<String>, field: String): Map<Long, Long> = buildMap {
-                    for (table in tables) for (element in state.tables[table].orEmpty()) {
-                        val row = element as? JsonObject ?: continue
-                        val id = (row[field] as? JsonPrimitive)?.longOrNull ?: continue
-                        put(id, (get(id) ?: 0L) + 1L)
+                    for (table in tables) {
+                        for (element in state.tables[table].orEmpty()) {
+                            val row = element as? JsonObject ?: continue
+                            val id = (row[field] as? JsonPrimitive)?.longOrNull ?: continue
+                            put(id, (get(id) ?: 0L) + 1L)
+                        }
                     }
                 }
                 fun cardChanges(tables: List<String>, field: String): Map<Long, Long> {

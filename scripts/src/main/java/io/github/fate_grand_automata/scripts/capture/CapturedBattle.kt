@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts.capture
-
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -42,8 +41,11 @@ data class CapturedBattle(val drops: Map<Long, Long>?, val bond: List<CapturedBo
             val new = updated.rows("userSvtCollection").associateBy { it.number("svtId") }
             val setup = previousState?.tables?.get("battle")?.lastOrNull().obj()
                 ?.get("battleInfo").obj()?.get("myDeck").obj()?.rows("svts").orEmpty()
-            val userSvts = (previousState?.tables?.get("userSvt").orEmpty().mapNotNull { it.obj() } +
-                success.rows("oldUserSvt") + previousState?.tables?.get("userSvtStorage").orEmpty().mapNotNull { it.obj() })
+            val userSvts = (
+                previousState?.tables?.get("userSvt").orEmpty().mapNotNull { it.obj() } +
+                    success.rows("oldUserSvt") +
+                    previousState?.tables?.get("userSvtStorage").orEmpty().mapNotNull { it.obj() }
+                )
                 .filter { (it.number("svtId") ?: 0) > 0 }
             // KR result svts contains only own servants, in deck order; id is a battle-local id.
             // Setup has initPos, svtId and isFollowerSvt. Never interpret result.id as svtId.
@@ -51,20 +53,37 @@ data class CapturedBattle(val drops: Map<Long, Long>?, val bond: List<CapturedBo
             val own = deck?.filterNot { element -> element.obj().isSupport() }
             val bond = own?.takeIf { it.size in 1..5 }?.mapIndexed { index, element ->
                 val row = element.obj()
-                val setupRow = setup.firstOrNull { it.number("id") == row.number("id") &&
-                    row.number("userSvtId") != null && it.number("userSvtId") == row.number("userSvtId") && !it.isSupport() }
-                val id = row.number("svtId")?.takeIf { it > 0 } ?: setupRow.number("svtId")?.takeIf { it > 0 } ?: userSvts.firstOrNull {
-                    row.number("userSvtId") != null && it.number("id") == row.number("userSvtId")
-                }.number("svtId")
+                val setupRow = setup.firstOrNull {
+                    it.number("id") == row.number("id") &&
+                        row.number("userSvtId") != null && it.number("userSvtId") == row.number("userSvtId") &&
+                        !it.isSupport()
+                }
+                val id =
+                    row.number("svtId")?.takeIf { it > 0 } ?: setupRow.number("svtId")?.takeIf { it > 0 }
+                        ?: userSvts.firstOrNull {
+                            row.number("userSvtId") != null && it.number("id") == row.number("userSvtId")
+                        }.number("svtId")
                 val before = old[id]
                 val after = new[id]
                 val oldPoints = before.number("friendship")
                 val newPoints = after.number("friendship")
                 val exceed = (after.number("friendshipExceedCount") ?: before.number("friendshipExceedCount"))
                     ?.takeIf { it in 0..(Int.MAX_VALUE - 10).toLong() }
-                CapturedBond(index + 1, id, before.rank(), after.rank(), exceed?.toInt()?.plus(10),
-                    if (oldPoints != null && newPoints != null && newPoints >= oldPoints) newPoints - oldPoints else null,
-                    setupRow.number("initPos")?.takeIf { it in 0..Int.MAX_VALUE.toLong() }?.toInt())
+                CapturedBond(
+                    index + 1,
+                    id,
+                    before.rank(),
+                    after.rank(),
+                    exceed?.toInt()?.plus(10),
+                    if (oldPoints != null && newPoints != null &&
+                        newPoints >= oldPoints
+                    ) {
+                        newPoints - oldPoints
+                    } else {
+                        null
+                    },
+                    setupRow.number("initPos")?.takeIf { it in 0..Int.MAX_VALUE.toLong() }?.toInt(),
+                )
             }
             return CapturedBattle(drops, bond)
         }

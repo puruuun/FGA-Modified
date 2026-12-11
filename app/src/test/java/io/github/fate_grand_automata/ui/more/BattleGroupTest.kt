@@ -38,6 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w360dp-h800dp-hdpi")
 class BattleGroupTest {
     private val composeRule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(composeRule)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -73,8 +74,13 @@ class BattleGroupTest {
             .performScrollToNode(hasTestTag("mission-popup-clear-seconds"))
 
         val rowBounds = composeRule.onNodeWithTag("mission-popup-clear-seconds").fetchSemanticsNode().boundsInRoot
-        val titleBounds = composeRule.onNodeWithTag("mission-popup-clear-seconds-title").fetchSemanticsNode().boundsInRoot
-        val switchTitleBounds = composeRule.onNodeWithText(switchTitle, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val titleBounds = composeRule.onNodeWithTag(
+            "mission-popup-clear-seconds-title",
+        ).fetchSemanticsNode().boundsInRoot
+        val switchTitleBounds = composeRule.onNodeWithText(
+            switchTitle,
+            useUnmergedTree = true,
+        ).fetchSemanticsNode().boundsInRoot
         val minusBounds = composeRule.onNodeWithText("-").fetchSemanticsNode().boundsInRoot
         val plusBounds = composeRule.onNodeWithText("+").fetchSemanticsNode().boundsInRoot
         assertTrue(

@@ -24,9 +24,15 @@ class JpNamesTest {
         val root = File(directory, "capture")
         val store = CaptureAccounts().apply { load(root) }
         val host = if (server == "JP") "game.fate-go.jp" else "yfgo-game.netmarble.com"
-        store.apply("https://$host/login/top", Json.parseToJsonElement("""{
+        store.apply(
+            "https://$host/login/top",
+            Json.parseToJsonElement(
+                """{
             "response":[{"nid":"login","resCode":"00"}],
-            "cache":{"replaced":{"userGame":[{"userId":7002,"name":"Synthetic"}]}}}""").jsonObject, 10)
+            "cache":{"replaced":{"userGame":[{"userId":7002,"name":"Synthetic"}]}}}""",
+            ).jsonObject,
+            10,
+        )
         store.save()
         return CaptureAccounts().apply { load(root) }.accounts(20).any { it.server == "JP" }
     }
@@ -70,8 +76,10 @@ class JpNamesTest {
         assertEquals("한국 예장", friendNames.equip(30))
         assertEquals("日本の礼装", friendNames.equip(40))
 
-        val run = RunGains(items = listOf(GainedItem(1, 20, 1), GainedItem(3, 40, 1), GainedItem(2, 200, 1)),
-            bond = mapOf(20L to 1))
+        val run = RunGains(
+            items = listOf(GainedItem(1, 20, 1), GainedItem(3, 40, 1), GainedItem(2, 200, 1)),
+            bond = mapOf(20L to 1),
+        )
         val logNames = GameNames(File(directory, "logs"), JpNamesFixture::download) { 1000 }
             .resolve(listOf(run), includeCards = true, hasJpAccount = false, cardIds = listOf(20, 40))
         assertEquals("日本の騎士", logNames.servant(20))
@@ -83,7 +91,10 @@ class JpNamesTest {
 
     @Test fun storedJpAccountAddsJapaneseNamesFacesTypesAndKeepsKrEntries() = runBlocking {
         val urls = mutableListOf<String>()
-        val names = GameNames(directory, { urls += it; JpNamesFixture.download(it) }) { 1000 }
+        val names = GameNames(directory, {
+            urls += it
+            JpNamesFixture.download(it)
+        }) { 1000 }
             .dashboard(listOf(JpNamesFixture.state), hasJpAccount("JP"))
         assertEquals(jpUrls(), urls.filter { "/JP/" in it }.toSet())
         assertEquals("日本の騎士", names.servant(20))
@@ -110,9 +121,12 @@ class JpNamesTest {
     }
 
     @Test fun dashboardIncludesNormalAndHeroineButExcludesJpEnemyAndCe() = runBlocking {
-        val state = dashboardState("userSvtCollection" to """[
+        val state =
+            dashboardState(
+                "userSvtCollection" to """[
             {"svtId":10,"status":2},{"svtId":20,"status":2},{"svtId":21,"status":2},
-            {"svtId":22,"status":2},{"svtId":40,"status":2}]""")
+            {"svtId":22,"status":2},{"svtId":40,"status":2}]""",
+            )
         val names = GameNames(directory, JpNamesFixture::download) { 1000 }.dashboard(listOf(state), true)
         assertEquals(listOf(10L, 20L, 22L), dashboardData(state, names).servants!!.map { it.id })
     }
@@ -121,7 +135,10 @@ class JpNamesTest {
         File(directory, "jp_item_fallback.json").writeText("""{"100":{"name":"old"},"200":{"name":"old"}}""")
         val urls = mutableListOf<String>()
         val state = dashboardState("userItem" to """[{"itemId":100},{"itemId":200},{"itemId":300}]""")
-        val names = GameNames(directory, { urls += it; JpNamesFixture.download(it) }) { 1000 }.dashboard(listOf(state), true)
+        val names = GameNames(directory, {
+            urls += it
+            JpNamesFixture.download(it)
+        }) { 1000 }.dashboard(listOf(state), true)
         assertEquals("한국 과일", names.item(100))
         assertEquals(JpNamesFixture.icon("KR", 100), names.itemIcons[100])
         assertEquals("日本の素材", names.item(200))
@@ -132,7 +149,9 @@ class JpNamesTest {
     }
 
     @Test fun friendsUseJpListsAndKeepKrNames() = runBlocking {
-        val names = GameNames(directory, JpNamesFixture::download) { 1000 }.friends(listOf(10, 20), listOf(30, 40), true)
+        val names = GameNames(directory, JpNamesFixture::download) {
+            1000
+        }.friends(listOf(10, 20), listOf(30, 40), true)
         assertEquals("한국 기사", names.servant(10))
         assertEquals("日本の騎士", names.servant(20))
         assertEquals("한국 예장", names.equip(30))
@@ -145,9 +164,13 @@ class JpNamesTest {
         val state = dashboardState("userItem" to ids.joinToString(",", "[", "]") { """{"itemId":$it,"num":1}""" })
         val names = GameNames(directory, { url ->
             urls += url
-            if (url.endsWith("JP/nice_item.json")) ids.joinToString(",", "[", "]") {
-                """{"id":$it,"name":"日本の素材 $it","type":"skillLvUp","icon":"${JpNamesFixture.icon("JP", it)}"}"""
-            } else JpNamesFixture.download(url)
+            if (url.endsWith("JP/nice_item.json")) {
+                ids.joinToString(",", "[", "]") {
+                    """{"id":$it,"name":"日本の素材 $it","type":"skillLvUp","icon":"${JpNamesFixture.icon("JP", it)}"}"""
+                }
+            } else {
+                JpNamesFixture.download(url)
+            }
         }) { 1000 }.dashboard(listOf(state), true)
         ids.forEach {
             assertEquals("日本の素材 $it", names.item(it))
@@ -168,9 +191,13 @@ class JpNamesTest {
     }
 
     @Test fun logDropBondAndCardNamesUseJpListsWithKrPrecedence() = runBlocking {
-        val run = RunGains(items = listOf(GainedItem(1, 20, 1), GainedItem(3, 40, 1), GainedItem(2, 200, 1)),
-            bond = mapOf(20L to 1))
-        val names = GameNames(directory, JpNamesFixture::download) { 1000 }.resolve(listOf(run), includeCards = true, hasJpAccount = true)
+        val run = RunGains(
+            items = listOf(GainedItem(1, 20, 1), GainedItem(3, 40, 1), GainedItem(2, 200, 1)),
+            bond = mapOf(20L to 1),
+        )
+        val names = GameNames(directory, JpNamesFixture::download) {
+            1000
+        }.resolve(listOf(run), includeCards = true, hasJpAccount = true)
         assertEquals("日本の騎士", names.drop(1, 20))
         assertEquals("日本の騎士", names.servant(20))
         assertEquals("日本の礼装", names.drop(3, 40))
@@ -186,7 +213,10 @@ class JpNamesTest {
         GameNames(directory, JpNamesFixture::download) { 1000 }.dashboard()
         val krFiles = directory.listFiles()!!.associate { it.name to it.readText() }
         val urls = mutableListOf<String>()
-        GameNames(directory, { urls += it; JpNamesFixture.download(it) }) { 1001 }.dashboard(hasJpAccount = true)
+        GameNames(directory, {
+            urls += it
+            JpNamesFixture.download(it)
+        }) { 1001 }.dashboard(hasJpAccount = true)
         assertEquals(jpUrls(), urls.toSet())
         krFiles.forEach { (file, content) -> assertEquals(content, File(directory, file).readText(), file) }
     }
@@ -215,7 +245,12 @@ class JpNamesTest {
         time += 7 * day
         val calls = mutableListOf<String>()
         val offline: (String) -> String = {
-            if ("/JP/" in it) { calls += it; error("offline") } else JpNamesFixture.download(it)
+            if ("/JP/" in it) {
+                calls += it
+                error("offline")
+            } else {
+                JpNamesFixture.download(it)
+            }
         }
         val names = GameNames(directory, offline) { time }.dashboard(hasJpAccount = true)
         assertEquals("日本の騎士", names.servant(20))
@@ -253,8 +288,11 @@ class JpNamesTest {
         var time = 1000L
         var krKnowsId = false
         val cache = GameNames(directory, {
-            if (krKnowsId && it.endsWith("KR/basic_servant.json"))
-                """[{"id":20,"name":"새 한국 기사","type":"normal"}]""" else JpNamesFixture.download(it)
+            if (krKnowsId && it.endsWith("KR/basic_servant.json")) {
+                """[{"id":20,"name":"새 한국 기사","type":"normal"}]"""
+            } else {
+                JpNamesFixture.download(it)
+            }
         }) { time }
         assertEquals("日本の騎士", cache.friends(listOf(20), emptyList(), true).servant(20))
         krKnowsId = true

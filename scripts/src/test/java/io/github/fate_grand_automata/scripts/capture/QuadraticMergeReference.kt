@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts.capture
-
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -22,7 +21,18 @@ object QuadraticMergeReference {
         val updated = (cache["updated"] as? JsonObject).sectionTables()
         val deleted = (cache["deleted"] as? JsonObject).sectionTables()
         val time = cache["serverTime"]?.takeUnless { it == JsonNull }
-        return reduceCache(previous, kind, response?.toString(), replaced.mapValues { it.value.toString() }, updated, deleted, time, now)
+        return reduceCache(
+            previous,
+            kind,
+            response?.toString(),
+            replaced.mapValues {
+                it.value.toString()
+            },
+            updated,
+            deleted,
+            time,
+            now,
+        )
     }
 
     private fun JsonObject?.sectionTables(): Map<String, JsonArray> =
@@ -36,15 +46,23 @@ object QuadraticMergeReference {
     } == true
 
     private fun reduceCache(
-        previous: AccountState?, kind: CaptureNames.ApiPath, response: String?,
-        replaced: Map<String, String>, updated: Map<String, JsonArray>, deleted: Map<String, JsonArray>,
-        serverTime: JsonElement?, now: Long,
+        previous: AccountState?,
+        kind: CaptureNames.ApiPath,
+        response: String?,
+        replaced: Map<String, String>,
+        updated: Map<String, JsonArray>,
+        deleted: Map<String, JsonArray>,
+        serverTime: JsonElement?,
+        now: Long,
     ): AccountState? {
         val responseArray = response?.let(::parseArray)
         val login = kind == CaptureNames.ApiPath.Login && isLoginSuccess(responseArray)
         if (login && replaced["userGame"]?.let(::parseArray)?.any { it is JsonObject } != true) return previous
-        val base = if (login) AccountState(emptyMap<String, String>(), response!!, snapshotTime = now, lastUpdateTime = now)
-            else previous ?: return null
+        val base = if (login) {
+            AccountState(emptyMap<String, String>(), response!!, snapshotTime = now, lastUpdateTime = now)
+        } else {
+            previous ?: return null
+        }
         val tables = LinkedHashMap(base.rawTables)
         replaced.forEach { (table, rows) -> if (table !in AccountState.OTHER_PLAYER_TABLES) tables[table] = rows }
         updated.forEach { (table, rows) ->
@@ -55,8 +73,13 @@ object QuadraticMergeReference {
             for (row in rows) {
                 val key = rowKey(table, row) ?: continue
                 val index = current.indexOfFirst { rowKey(table, it) == key }
-                if (index < 0) { current += row; changed = true }
-                else if (current[index] != row) { current[index] = row; changed = true }
+                if (index < 0) {
+                    current += row
+                    changed = true
+                } else if (current[index] != row) {
+                    current[index] = row
+                    changed = true
+                }
             }
             if (changed) tables[table] = JsonArray(current).toString()
         }
@@ -78,14 +101,24 @@ object QuadraticMergeReference {
         val obj = row as? JsonObject ?: return null
         val fields = when (table) {
             "userGame", "tblUserGame", "userLogin" -> listOf("userId")
+
             "userItem" -> listOf("itemId")
+
             "userSvtCollection", "userSvtCoin", "userSvtVoicePlayed" -> listOf("svtId")
+
             "userSvtAppendPassiveSkillLv" -> listOf("userSvtId")
+
             "userQuest", "userQuestInfo" -> listOf("questId")
+
             "userEvent" -> listOf("eventId")
+
             "userCommandCodeCollection" -> listOf("commandCodeId")
-            else -> if ("id" in obj) listOf("id")
-                else obj.keys.filter { it.endsWith("Id") && it != "userId" }.sorted()
+
+            else -> if ("id" in obj) {
+                listOf("id")
+            } else {
+                obj.keys.filter { it.endsWith("Id") && it != "userId" }.sorted()
+            }
         }
         if (fields.isEmpty()) return null
         return fields.map { field ->

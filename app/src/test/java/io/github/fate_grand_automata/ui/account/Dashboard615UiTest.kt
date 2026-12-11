@@ -54,6 +54,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32])
 class Dashboard615UiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val icons by lazy { DashboardUiFixture() }
     private val fixture by lazy { Round615Fixture() }
@@ -61,14 +62,27 @@ class Dashboard615UiTest {
     private var tertiary = 0
 
     private fun show(
-        width: Int, data: DashboardData = fixture.data(), progress: DashboardProgress = fixture.progress, section: Int = 0,
+        width: Int,
+        data: DashboardData = fixture.data(),
+        progress: DashboardProgress = fixture.progress,
+        section: Int = 0,
     ) {
         RuntimeEnvironment.setQualifiers("ko-w${width}dp-h800dp-hdpi")
-        compose.setContent { FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) { icons.Icons {
-            val scheme = MaterialTheme.colorScheme
-            SideEffect { primary = scheme.primary.toArgb(); tertiary = scheme.tertiary.toArgb() }
-            AccountDashboardContent(data, fixture.names, "샘플", {}, {}, initialSection = section, userId = "r615", friendCount = 143, progress = progress)
-        } } } }
+        compose.setContent {
+            FGATheme {
+                CompositionLocalProvider(LocalNavigateBack provides {}) {
+                    icons.Icons {
+                        val scheme = MaterialTheme.colorScheme
+                        SideEffect {
+                            primary = scheme.primary.toArgb()
+                            tertiary = scheme.tertiary.toArgb()
+                        }
+                        AccountDashboardContent(data, fixture.names, "샘플", {
+                        }, {}, initialSection = section, userId = "r615", friendCount = 143, progress = progress)
+                    }
+                }
+            }
+        }
         compose.waitForIdle()
     }
 
@@ -77,10 +91,15 @@ class Dashboard615UiTest {
     private fun allTexts(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().map {
         it.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { text -> text.text }
     }
-    private fun under(tag: String) = compose.onAllNodes(hasAnyAncestor(hasTestTag(tag)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
-        .fetchSemanticsNodes().joinToString("|") { it.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { text -> text.text } }
+    private fun under(tag: String) =
+        compose.onAllNodes(hasAnyAncestor(hasTestTag(tag)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+            .fetchSemanticsNodes().joinToString("|") {
+                it.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { text -> text.text }
+            }
     private fun bounds(tag: String) = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-    private fun waitForServants() = compose.waitUntil(10_000) { compose.onAllNodesWithTag("dashboard-servant-row").fetchSemanticsNodes().isNotEmpty() }
+    private fun waitForServants() = compose.waitUntil(10_000) {
+        compose.onAllNodesWithTag("dashboard-servant-row").fetchSemanticsNodes().isNotEmpty()
+    }
 
     @Test fun onNarrowTheBlockSitsBetweenTheApplesAndTheServants() {
         show(360)
@@ -126,7 +145,12 @@ class Dashboard615UiTest {
 
     @Test fun aCompletedEventKeepsThePrimaryBar() {
         show(1280)
-        fun fill(tag: String) = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap().let { it.getPixel(6, it.height / 2) }
+        fun fill(tag: String) = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap().let {
+            it.getPixel(
+                6,
+                it.height / 2,
+            )
+        }
         assertNotEquals(primary, tertiary)
         assertEquals(primary, fill("overview-progress-bar:80500"))
         assertEquals(primary, fill("overview-progress-bar:80501"))
@@ -134,9 +158,13 @@ class Dashboard615UiTest {
 
     @Test fun eventsThatAreNotRunningAreLeftOutAndAnEmptyBlockIsHidden() {
         val now = System.currentTimeMillis() / 1000
-        val notRunning = DashboardProgress(null, listOf(
-            EventProgress(1, "끝남", 1, 10, now - 100, now - 1), EventProgress(2, "예정", 1, 10, now + 100, now + 200),
-        ))
+        val notRunning = DashboardProgress(
+            null,
+            listOf(
+                EventProgress(1, "끝남", 1, 10, now - 100, now - 1),
+                EventProgress(2, "예정", 1, 10, now + 100, now + 200),
+            ),
+        )
         show(1280, progress = notRunning)
         compose.onNodeWithTag("overview-progress").assertDoesNotExist()
     }
@@ -176,10 +204,15 @@ class Dashboard615UiTest {
 
     @Test fun noLoginDataMeansNoLoginCells() {
         show(1280, data = fixture.data().copy(login = null))
-        listOf("loginTotal", "loginSeq", "loginNext").forEach { compose.onNodeWithTag("overview-account:$it").assertDoesNotExist() }
+        listOf("loginTotal", "loginSeq", "loginNext").forEach {
+            compose.onNodeWithTag("overview-account:$it").assertDoesNotExist()
+        }
     }
 
-    private fun chips() = compose.onAllNodes(hasTestTag("dashboard-party-chips").not() and hasAnyAncestor(hasTestTag("dashboard-party-chips")) and hasClickAction())
+    private fun chips() = compose.onAllNodes(
+        hasTestTag("dashboard-party-chips").not() and hasAnyAncestor(hasTestTag("dashboard-party-chips")) and
+            hasClickAction(),
+    )
     private fun selectParty(no: Int) {
         compose.onNodeWithTag("dashboard-party-chip:$no").performScrollTo().performClick()
         compose.waitForIdle()
@@ -187,9 +220,12 @@ class Dashboard615UiTest {
 
     @Test fun onlyPartiesWithServantsGetAChipAndTheFirstOneIsSelected() {
         show(360, section = DashboardBlockId.SupportFormation)
-        assertEquals(listOf("파티 1", "파티 2", "파티 5"), chips().fetchSemanticsNodes().map {
-            it.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { text -> text.text }
-        })
+        assertEquals(
+            listOf("파티 1", "파티 2", "파티 5"),
+            chips().fetchSemanticsNodes().map {
+                it.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { text -> text.text }
+            },
+        )
         compose.onNodeWithTag("dashboard-party-chip:3").assertDoesNotExist()
         compose.onNodeWithTag("dashboard-party-chip:1").assertIsSelected()
         compose.onNodeWithTag("dashboard-party-chip:2").assertIsNotSelected()
@@ -231,7 +267,19 @@ class Dashboard615UiTest {
     }
 
     @Test fun aSlotWhoseCeIsUnknownShowsNoCeLineInsteadOfNoCe() {
-        val unknown = fixture.parties.first().let { p -> p.copy(slots = p.slots.map { if (it.position == 3) it.copy(ceMissing = true) else it }) }
+        val unknown = fixture.parties.first().let { p ->
+            p.copy(
+                slots = p.slots.map {
+                    if (it.position ==
+                        3
+                    ) {
+                        it.copy(ceMissing = true)
+                    } else {
+                        it
+                    }
+                },
+            )
+        }
         show(360, data = fixture.data().copy(parties = listOf(unknown)), section = DashboardBlockId.SupportFormation)
         assertEquals(1, compose.onAllNodes(hasText("예장 없음")).fetchSemanticsNodes().size)
     }
@@ -243,7 +291,10 @@ class Dashboard615UiTest {
         compose.onNode(hasText("서포트") and hasAnyAncestor(hasTestTag("dashboard-party-support"))).assertExists()
         assertTrue(bounds("dashboard-party-support").let { (it.bottom - it.top).value } >= 56f)
         assertEquals("서포트", under("dashboard-party-support"))
-        assertTrue(bounds("dashboard-party-support").top > compose.onAllNodes(hasTestTag("dashboard-party-row")).onLast().getUnclippedBoundsInRoot().top)
+        assertTrue(
+            bounds("dashboard-party-support").top >
+                compose.onAllNodes(hasTestTag("dashboard-party-row")).onLast().getUnclippedBoundsInRoot().top,
+        )
     }
 
     @Test fun theMysticLineStartsAtTheSameXAsTheServantRowsAndKeepsAPlaceholderWithoutAnIcon() {
@@ -257,7 +308,10 @@ class Dashboard615UiTest {
 
     @Test fun thePartyGroupLeadsTheSupportFormationAndTheSupportDecksShowTheirNames() {
         show(1280, section = DashboardBlockId.SupportFormation)
-        assertTrue(bounds("dashboard-section:${DashboardBlockId.Parties}").bottom <= bounds("dashboard-section:${DashboardBlockId.SupportFormation}").top)
+        assertTrue(
+            bounds("dashboard-section:${DashboardBlockId.Parties}").bottom <=
+                bounds("dashboard-section:${DashboardBlockId.SupportFormation}").top,
+        )
         compose.onNode(hasText("편성 1 · 샘플 서포트")).assertExists()
         compose.onNode(hasText("편성 2")).assertExists()
     }
@@ -281,7 +335,11 @@ class Dashboard615UiTest {
     }
 
     @Test fun withoutAnyCodesOrBoostTheTableKeepsItsColumns() {
-        val plain = fixture.data().copy(servants = fixture.data().servants!!.map { it.copy(commandCodes = null, cardBoost = null) })
+        val plain = fixture.data().copy(
+            servants = fixture.data().servants!!.map {
+                it.copy(commandCodes = null, cardBoost = null)
+            },
+        )
         show(1280, data = plain, section = 3)
         waitForServants()
         compose.onNode(hasText("코드") and hasAnyAncestor(hasTestTag("dashboard-servant-header"))).assertDoesNotExist()
@@ -292,7 +350,10 @@ class Dashboard615UiTest {
         show(360, section = 3)
         waitForServants()
         val extras = allTexts("dashboard-servant-extras")
-        assertEquals(listOf("커맨드 코드 2 / 5 · 카드 강화 +1,000 (2장)", "커맨드 코드 5 / 5", "카드 강화 +500 (1장)", "커맨드 코드 0 / 3"), extras)
+        assertEquals(
+            listOf("커맨드 코드 2 / 5 · 카드 강화 +1,000 (2장)", "커맨드 코드 5 / 5", "카드 강화 +500 (1장)", "커맨드 코드 0 / 3"),
+            extras,
+        )
         assertTrue(allTexts("dashboard-servant-levels").none { it.contains("커맨드 코드") || it.contains("카드 강화") })
         compose.onNodeWithTag("dashboard-servant-list").performScrollToIndex(5)
         compose.waitForIdle()

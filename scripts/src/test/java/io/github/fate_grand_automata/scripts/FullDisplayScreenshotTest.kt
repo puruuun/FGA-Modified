@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts
-
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.PlatformImpl
 import io.github.lib_automata.ResizedScreenshotProvider

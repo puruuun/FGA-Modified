@@ -29,7 +29,10 @@ import io.github.fate_grand_automata.util.grouped
 
 @Composable
 internal fun DashboardPresentBoxSection(presentBox: DashboardPresentBox, names: GameNameMap) {
-    DashboardBlock(DashboardBlockId.PresentBox, stringResource(R.string.dashboard_present_box_header, presentBox.totalCount)) {
+    DashboardBlock(
+        DashboardBlockId.PresentBox,
+        stringResource(R.string.dashboard_present_box_header, presentBox.totalCount),
+    ) {
         PresentBox(presentBox, names)
     }
 }
@@ -47,7 +50,10 @@ internal fun DashboardPresentBoxSection(presentBox: DashboardPresentBox, names: 
     val shown = if (expanded) presentBox.entries else presentBox.entries.take(12)
     LazyVerticalGrid(
         GridCells.Adaptive(144.dp),
-        Modifier.fillMaxWidth().heightIn(min = 48.dp, max = if (expanded) 380.dp else 360.dp).testTag("dashboard-present-grid"),
+        Modifier.fillMaxWidth().heightIn(
+            min = 48.dp,
+            max = if (expanded) 380.dp else 360.dp,
+        ).testTag("dashboard-present-grid"),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -57,7 +63,15 @@ internal fun DashboardPresentBoxSection(presentBox: DashboardPresentBox, names: 
     }
     if (expanded || presentBox.entries.size > 12) {
         TextButton(onClick = { expanded = !expanded }, modifier = Modifier.testTag("dashboard-present-toggle")) {
-            Text(if (expanded) stringResource(R.string.friends2_collapse) else stringResource(R.string.dashboard_show_all, presentBox.entries.size))
+            Text(
+                if (expanded) {
+                    stringResource(
+                        R.string.friends2_collapse,
+                    )
+                } else {
+                    stringResource(R.string.dashboard_show_all, presentBox.entries.size)
+                },
+            )
         }
     }
 }
@@ -66,7 +80,9 @@ internal fun DashboardPresentBoxSection(presentBox: DashboardPresentBox, names: 
     val id = entry.objectId
     when (entry.giftType) {
         2 -> ResourceTile(LogResource(id = id, count = entry.count), names, signed = false)
+
         11 -> ResourceTile(LogResource(LogResource.COMMAND_CODE, id, entry.count), names, signed = false)
+
         1 -> {
             val servant = names.servantData[id]
             val equip = if (servant == null) names.equipData[id] else null
@@ -79,6 +95,7 @@ internal fun DashboardPresentBoxSection(presentBox: DashboardPresentBox, names: 
                     countText = entry.count.grouped(),
                     tag = "present:1:$id",
                 )
+
                 equip != null -> CompactResourceTile(
                     kind = "servants",
                     id = id,
@@ -87,9 +104,11 @@ internal fun DashboardPresentBoxSection(presentBox: DashboardPresentBox, names: 
                     countText = entry.count.grouped(),
                     tag = "present:1:$id",
                 )
+
                 else -> ResourceTile(LogResource(LogResource.SVT, id, entry.count), names, signed = false)
             }
         }
+
         else -> CompactResourceTile(
             kind = null,
             id = id,

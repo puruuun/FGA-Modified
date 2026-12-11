@@ -39,8 +39,15 @@ class SupportListShapeDiagnosticsTest {
         for (path in listOf("battle/result", "friend/top", "login/top")) {
             store.recordSupportListShape("https://yfgo-game.netmarble.com/$path", list, 1)
         }
-        store.recordSupportListShape("https://yfgo-game.netmarble.com/follower/list", body("""{"cache":{"updated":{"userFollower":7}}}"""), 1)
-        assertFalse(File(directory, "diagnostics").exists() && File(directory, "diagnostics").listFiles()!!.any { it.name.startsWith("support-list") })
+        store.recordSupportListShape(
+            "https://yfgo-game.netmarble.com/follower/list",
+            body("""{"cache":{"updated":{"userFollower":7}}}"""),
+            1,
+        )
+        assertFalse(
+            File(directory, "diagnostics").exists() &&
+                File(directory, "diagnostics").listFiles()!!.any { it.name.startsWith("support-list") },
+        )
         assertTrue(warnings.isEmpty())
     }
 

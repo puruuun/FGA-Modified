@@ -21,7 +21,11 @@ object SupportKoreanNames {
     const val ASSET = "servant-names-ko.json"
 
     fun parse(text: String): SupportKoreanDictionary {
-        val root = try { Json.parseToJsonElement(text) } catch (e: SerializationException) { invalid() }
+        val root = try {
+            Json.parseToJsonElement(text)
+        } catch (e: SerializationException) {
+            invalid()
+        }
         val servants = (root as? JsonObject)?.get("servants") as? JsonArray ?: invalid()
         val names = linkedMapOf<Int, MutableSet<String>>()
         val aliases = linkedMapOf<Int, MutableSet<String>>()

@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts
-
 import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 import kotlin.test.Test

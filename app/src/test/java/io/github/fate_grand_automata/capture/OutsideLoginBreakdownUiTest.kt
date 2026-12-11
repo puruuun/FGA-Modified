@@ -36,21 +36,34 @@ import java.util.Locale
 @Config(sdk = [32], qualifiers = "en-w360dp-h900dp-hdpi")
 class OutsideLoginBreakdownUiTest {
     private val composeRule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(composeRule)
 
     private val loginSource = ChangeSource(ChangeSource.Group.Login)
     private val names = GameNameMap(servants = mapOf(100100L to "Fictional Saber", 100300L to "Fictional Ruler"))
 
     private val first = LoginBreakdown(
-        at = 1_793_754_000, friend = 300, follow = 0, recommend = 20,
-        normal = LoginTopServant(100100, 120), event = null, grand = LoginTopServant(100300, 20),
+        at = 1_793_754_000,
+        friend = 300,
+        follow = 0,
+        recommend = 20,
+        normal = LoginTopServant(100100, 120),
+        event = null,
+        grand = LoginTopServant(100300, 20),
     )
     private val second = LoginBreakdown(at = 1_793_757_600, friend = 50, normal = LoginTopServant(999999, 50))
 
     private fun entry(vararg logins: LoginBreakdown): OutsideLogEntry {
         var period = OutsidePeriod("fictionalA", 1_793_750_000)
         logins.forEach { period = period.add(loginSource, AccountDelta(friendPoint = it.total), it.at).withLogin(it) }
-        return OutsideLogEntry("login-entry", "fictionalA", "Sample", 1_793_750_000_000, logins.last().at * 1000, period)
+        return OutsideLogEntry(
+            "login-entry",
+            "fictionalA",
+            "Sample",
+            1_793_750_000_000,
+            logins.last().at * 1000,
+            period,
+        )
     }
 
     private fun expand() {
@@ -97,14 +110,20 @@ class OutsideLoginBreakdownUiTest {
 
     @Test fun anOldRecordWithoutLoginsShowsOnlyTheTile() {
         val period = OutsidePeriod("fictionalA", 10).add(loginSource, AccountDelta(friendPoint = 370), 11)
-        composeRule.setContent { FGATheme(false) { OutsideLogDetail(OutsideLogEntry("old", "fictionalA", "Sample", 10_000, 11_000, period), {}, names) } }
+        composeRule.setContent {
+            FGATheme(false) {
+                OutsideLogDetail(OutsideLogEntry("old", "fictionalA", "Sample", 10_000, 11_000, period), {}, names)
+            }
+        }
         expand()
         composeRule.onNodeWithTag("login-breakdowns").assertDoesNotExist()
         composeRule.onNodeWithText("Received").assertDoesNotExist()
     }
 
     @Test fun otherSourcesNeverShowABreakdown() {
-        val period = entry(first).period.add(ChangeSource.of("present/receive"), AccountDelta(friendPoint = 5), 1_793_754_100)
+        val period = entry(
+            first,
+        ).period.add(ChangeSource.of("present/receive"), AccountDelta(friendPoint = 5), 1_793_754_100)
         composeRule.setContent { FGATheme(false) { OutsideLogDetail(entry(first).copy(period = period), {}, names) } }
         val gift = hasTestTag("outside-source:GiftBox:")
         composeRule.onNode(hasScrollAction()).performScrollToNode(gift)

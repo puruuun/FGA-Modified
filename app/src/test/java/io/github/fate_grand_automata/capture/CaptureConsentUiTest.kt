@@ -29,6 +29,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class CaptureConsentUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private fun prefs(): PrefsCore {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -58,7 +59,12 @@ class CaptureConsentUiTest {
         compose.setContent {
             FGATheme {
                 val gate = rememberCaptureAgreement(prefs)
-                Button(onClick = { gate(false) { prefs.captureTrackerEnabled.set(true); starts++ } }) { Text("Enable") }
+                Button(onClick = {
+                    gate(false) {
+                        prefs.captureTrackerEnabled.set(true)
+                        starts++
+                    }
+                }) { Text("Enable") }
             }
         }
         compose.onNodeWithText("Enable").performClick()

@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts
-
 import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
 import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
 import io.github.fate_grand_automata.scripts.weekly.MissionKind
@@ -11,6 +10,7 @@ import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteSolver
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+
 
 class WeeklyRouteTest {
     private fun fixture(name: String) = checkNotNull(javaClass.getResource("/weekly/$name")).readText()

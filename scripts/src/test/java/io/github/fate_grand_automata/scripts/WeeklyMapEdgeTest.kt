@@ -71,24 +71,30 @@ class WeeklyMapEdgeTest {
     }
 
     @Test fun `UI avoidance and edge drags never contain a horizontal component`() {
-        for (width in listOf(960, 1280, 1680)) for (x in listOf(100.0, width - 100.0)) {
-            assertEquals(0.0, assertNotNull(MapView.dragToward(x, 650.0, width, 720)).x)
-            assertEquals(0.0, assertNotNull(MapView.edgeDrag(x, 700.0, width, 720)).x)
-            val path = MapView.dragPath(ScreenPoint(500.0, 180.0), width, 720)
-            assertEquals(path.first.x, path.second.x)
+        for (width in listOf(960, 1280, 1680)) {
+            for (x in listOf(100.0, width - 100.0)) {
+                assertEquals(0.0, assertNotNull(MapView.dragToward(x, 650.0, width, 720)).x)
+                assertEquals(0.0, assertNotNull(MapView.edgeDrag(x, 700.0, width, 720)).x)
+                val path = MapView.dragPath(ScreenPoint(500.0, 180.0), width, 720)
+                assertEquals(path.first.x, path.second.x)
+            }
         }
     }
+
     @Test fun `relative map fits measure half gesture displacement and distinguish a stationary border`() {
         for (delta in listOf(-134.0, 0.0, 90.0)) {
-            val features = (1..8).flatMap { x -> (1..5).map { y ->
-                io.github.lib_automata.ImageFeatureMatch(x * 60.0, y * 40.0, x * 60.0, y * 40.0 + delta)
-            } }
+            val features = (1..8).flatMap { x ->
+                (1..5).map { y ->
+                    io.github.lib_automata.ImageFeatureMatch(x * 60.0, y * 40.0, x * 60.0, y * 40.0 + delta)
+                }
+            }
             val fit = assertNotNull(MapLocalizer.fit(features, 0.98..1.02))
             assertEquals(delta, fit.originY, 0.001)
             assertEquals(0.0, fit.originX, 0.001)
         }
         assertEquals(ProbeStatus.MapFitFailed, ProbeStatus.classify("map movement safety limit"))
     }
+
     @Test fun `reference-free map gestures keep feature overlap and compensate measured gain`() {
         val control = VerticalMapDrag(-170.0, 1280, 720, initialRatio = 0.5, maxTravel = 120.0)
         var origin = 0.0

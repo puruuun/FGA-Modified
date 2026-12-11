@@ -24,14 +24,30 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w1280dp-h800dp-hdpi")
 class LogFilterDialogTest {
     private val rule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(rule)
 
-    private val names = GameNameMap(svtData = (1L..20L).associateWith { AtlasBasic(it, if (it % 2 == 0L) "Apple $it" else "Banana $it", "normal") })
+    private val names = GameNameMap(
+        svtData = (1L..20L).associateWith {
+            AtlasBasic(
+                it,
+                if (it % 2 ==
+                    0L
+                ) {
+                    "Apple $it"
+                } else {
+                    "Banana $it"
+                },
+                "normal",
+            )
+        },
+    )
     private val keys = (1L..20L).map { "${LogResource.SVT}:$it" }.toSet()
 
     private fun show(selected: Set<String> = emptySet()) = rule.setContent {
         FGATheme(darkTheme = false) {
-            LogFilterDialog(LogTimeFilter.All, selected, null, null, 200, 0, 0, resourceLogFixture(keys), names, null, {}, { _, _, _, _, _, _, _ -> })
+            LogFilterDialog(LogTimeFilter.All, selected, null, null, 200, 0, 0, resourceLogFixture(keys), names, null, {
+            }, { _, _, _, _, _, _, _ -> })
         }
     }
 

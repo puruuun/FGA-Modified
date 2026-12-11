@@ -48,17 +48,20 @@ import java.util.Date
 @Config(sdk = [32], qualifiers = "en-w360dp-h800dp-hdpi")
 class CaptureAccountsUiTest {
     private val composeRule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(composeRule)
     private val account = captureAccountFixture(name = "Farming")
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
     @Test fun blankRenameIsSubmittedForTheCorrectAccount() {
         var renamed: Pair<String, String>? = null
-        composeRule.setContent { FGATheme(darkTheme = false) {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                CaptureAccountCard(account, true, { id, name -> renamed = id to name }, {})
+        composeRule.setContent {
+            FGATheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    CaptureAccountCard(account, true, { id, name -> renamed = id to name }, {})
+                }
             }
-        } }
+        }
         val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
         composeRule.onNodeWithText("Farming  Lv.120").assertIsDisplayed()
         composeRule.onNodeWithTag("capture-account-server:${account.id}").assertIsDisplayed().assertTextEquals("KR")
@@ -96,23 +99,33 @@ class CaptureAccountsUiTest {
     @Test fun accountCardShowsKrAndJpServersNextToNameAndHidesNullServer() {
         val krAccount = captureAccountFixture(id = "7001", name = "KR Master").copy(server = "KR")
         val jpAccount = captureAccountFixture(id = "7002", name = "JP Master").copy(server = "JP")
-        composeRule.setContent { FGATheme(darkTheme = false) {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                CaptureAccountCard(krAccount, false, { _, _ -> }, {})
-                CaptureAccountCard(jpAccount, false, { _, _ -> }, {})
-                CaptureSummaryCard(account.summary, "No Server", server = null)
+        composeRule.setContent {
+            FGATheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    CaptureAccountCard(krAccount, false, { _, _ -> }, {})
+                    CaptureAccountCard(jpAccount, false, { _, _ -> }, {})
+                    CaptureSummaryCard(account.summary, "No Server", server = null)
+                }
             }
-        } }
-        val krName = composeRule.onNodeWithText("KR Master  Lv.120").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val krServer = composeRule.onNodeWithTag("capture-account-server:7001").assertIsDisplayed().assertTextEquals("KR")
+        }
+        val krName = composeRule.onNodeWithText(
+            "KR Master  Lv.120",
+        ).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val krServer = composeRule.onNodeWithTag(
+            "capture-account-server:7001",
+        ).assertIsDisplayed().assertTextEquals("KR")
             .fetchSemanticsNode().boundsInRoot
         composeRule.onNodeWithTag("capture-account-server:7001", useUnmergedTree = true)
             .assert(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Text))
         assertTrue(krServer.left >= krName.right)
         assertTrue(krServer.top < krName.bottom && krServer.bottom > krName.top)
 
-        val jpName = composeRule.onNodeWithText("JP Master  Lv.120").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val jpServer = composeRule.onNodeWithTag("capture-account-server:7002").assertIsDisplayed().assertTextEquals("JP")
+        val jpName = composeRule.onNodeWithText(
+            "JP Master  Lv.120",
+        ).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val jpServer = composeRule.onNodeWithTag(
+            "capture-account-server:7002",
+        ).assertIsDisplayed().assertTextEquals("JP")
             .fetchSemanticsNode().boundsInRoot
         composeRule.onNodeWithTag("capture-account-server:7002", useUnmergedTree = true)
             .assert(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Text))
@@ -124,14 +137,18 @@ class CaptureAccountsUiTest {
 
     @Test fun deletingRequiresConfirmationNamingTheAccountAndCancelKeepsIt() {
         var deleted: String? = null
-        composeRule.setContent { FGATheme(darkTheme = false) {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                CaptureAccountCard(account, false, { _, _ -> }, { deleted = it })
+        composeRule.setContent {
+            FGATheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    CaptureAccountCard(account, false, { _, _ -> }, { deleted = it })
+                }
             }
-        } }
+        }
         val delete = context.getString(R.string.capture_account_delete)
         composeRule.onNodeWithText(delete).performScrollTo().performClick()
-        composeRule.onNodeWithText(context.getString(R.string.capture_account_delete_message, account.displayName)).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.getString(R.string.capture_account_delete_message, account.displayName),
+        ).assertIsDisplayed()
         assertNull(deleted)
         composeRule.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
         assertNull(deleted)
@@ -142,9 +159,11 @@ class CaptureAccountsUiTest {
 
     @Test fun namedListCardAndDetailBothShowTheHistoricalName() {
         val entry = battleLogFixture().copy(gains = gainsFixture(), accountId = "7001", accountName = "Farming")
-        composeRule.setContent { FGATheme(darkTheme = false) {
-            CompositionLocalProvider(LocalNavigateBack provides {}) { LogScreenContent(listOf(entry), {}, {}) }
-        } }
+        composeRule.setContent {
+            FGATheme(darkTheme = false) {
+                CompositionLocalProvider(LocalNavigateBack provides {}) { LogScreenContent(listOf(entry), {}, {}) }
+            }
+        }
         composeRule.onNodeWithText("Farming").assertIsDisplayed()
         composeRule.onNodeWithText(entry.configName).performClick()
         composeRule.onNodeWithText("Farming").assertIsDisplayed()

@@ -48,7 +48,10 @@ fun rememberChaldeaAccountExport(): (String?) -> Unit {
 
 @Composable
 internal fun rememberChaldeaAccountExportAction(
-    picked: suspend (android.net.Uri?, ChaldeaExportStore.Result.NeedsSaveDialog) -> ChaldeaExportStore.Result? = { _, _ -> ChaldeaExportStore.Result.Failed },
+    picked: suspend (
+        android.net.Uri?,
+        ChaldeaExportStore.Result.NeedsSaveDialog,
+    ) -> ChaldeaExportStore.Result? = { _, _ -> ChaldeaExportStore.Result.Failed },
     export: suspend (String?) -> ChaldeaExportStore.Result,
 ): (String?) -> Unit {
     val scope = rememberCoroutineScope()
@@ -56,16 +59,22 @@ internal fun rememberChaldeaAccountExportAction(
     var result by remember { mutableStateOf<ChaldeaExportStore.Result?>(null) }
     var request by remember { mutableStateOf<ChaldeaExportStore.Result.NeedsSaveDialog?>(null) }
     // Last layer: the capture folder was unusable, so the user picks where the file goes.
-    val saveDialog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        val pending = request
-        request = null
-        if (pending != null) {
-            scope.launch {
-                try { result = withContext(Dispatchers.IO) { picked(uri, pending) } }
-                finally { busy = false }
+    val saveDialog =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            val pending = request
+            request = null
+            if (pending != null) {
+                scope.launch {
+                    try {
+                        result = withContext(Dispatchers.IO) { picked(uri, pending) }
+                    } finally {
+                        busy = false
+                    }
+                }
+            } else {
+                busy = false
             }
-        } else busy = false
-    }
+        }
     result?.let { ChaldeaExportResultDialog(it) { result = null } }
     return { userId ->
         if (!busy && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -76,8 +85,12 @@ internal fun rememberChaldeaAccountExportAction(
                     if (r is ChaldeaExportStore.Result.NeedsSaveDialog) {
                         request = r
                         saveDialog.launch(r.name)
-                    } else result = r
-                } finally { if (request == null) busy = false }
+                    } else {
+                        result = r
+                    }
+                } finally {
+                    if (request == null) busy = false
+                }
             }
         }
     }
@@ -93,7 +106,11 @@ internal fun ChaldeaExportResultDialog(result: ChaldeaExportStore.Result, onDism
     }
     val message = when (result) {
         ChaldeaExportStore.Result.NoSnapshot -> stringResource(R.string.capture_no_snapshot)
-        ChaldeaExportStore.Result.Failed, is ChaldeaExportStore.Result.NeedsSaveDialog -> stringResource(R.string.capture_chaldea_failed)
+
+        ChaldeaExportStore.Result.Failed, is ChaldeaExportStore.Result.NeedsSaveDialog -> stringResource(
+            R.string.capture_chaldea_failed,
+        )
+
         is ChaldeaExportStore.Result.Written -> buildString {
             append(stringResource(R.string.capture_chaldea_saved))
             append("\n\n")
@@ -117,7 +134,10 @@ internal fun ChaldeaExportResultDialog(result: ChaldeaExportStore.Result, onDism
             if (result is ChaldeaExportStore.Result.Written && launchIntents.isNotEmpty()) {
                 TextButton(onClick = {
                     launchIntents.any { intent ->
-                        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+                        runCatching {
+                            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            true
+                        }.getOrDefault(false)
                     }
                     onDismiss()
                 }) { Text(stringResource(R.string.capture_chaldea_open)) }
@@ -133,7 +153,10 @@ fun ChaldeaExportAction(lastUpdateTime: Long?, onExport: () -> Unit) {
         OutlinedButton(onClick = onExport) { Text(stringResource(R.string.capture_chaldea_create)) }
         lastUpdateTime?.let {
             Text(
-                stringResource(R.string.capture_last_update, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(it * 1000))),
+                stringResource(
+                    R.string.capture_last_update,
+                    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(it * 1000)),
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
         }

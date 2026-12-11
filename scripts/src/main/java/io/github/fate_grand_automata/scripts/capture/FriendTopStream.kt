@@ -27,8 +27,14 @@ import java.io.InputStream
  */
 object FriendTopStream {
     private val OWN_TABLES = listOf(
-        "userGame", "userItem", "userSvt", "userSvtCollection", "userQuest", "userEquip",
-        "userEvent", "userCommandCode",
+        "userGame",
+        "userItem",
+        "userSvt",
+        "userSvtCollection",
+        "userQuest",
+        "userEquip",
+        "userEvent",
+        "userCommandCode",
     )
 
     /** Reads one row at a time and keeps only its direct userId (null if the row has none). */

@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts
-
 import io.github.fate_grand_automata.scripts.weekly.MapView
 import io.github.fate_grand_automata.scripts.weekly.PlaceholderMap
 import io.github.fate_grand_automata.scripts.weekly.VerticalMapDrag
@@ -18,7 +17,8 @@ class WeeklyMapPlanTest {
         val scale = width / mapW.toDouble()
         val range = mapH * scale - 720
         val x = spotX * scale
-        fun plan(origin: Double) = MapView.planOrigin(x, spotY * scale, (spotY - MapView.ICON_OFFSET_MAP) * scale, origin, range, width, 720)
+        fun plan(origin: Double) =
+            MapView.planOrigin(x, spotY * scale, (spotY - MapView.ICON_OFFSET_MAP) * scale, origin, range, width, 720)
         fun move(start: Double, target: Double): Double {
             val drag = VerticalMapDrag(target, width, 720)
             var origin = start
@@ -28,11 +28,21 @@ class WeeklyMapPlanTest {
             }
             fail("map movement safety limit")
         }
-        fun tap(origin: Double) = assertNotNull(MapView.resolveTap(x, origin + (spotY - MapView.ICON_OFFSET_MAP) * scale, x, origin + spotY * scale, width, 720))
+        fun tap(origin: Double) = assertNotNull(
+            MapView.resolveTap(
+                x,
+                origin + (spotY - MapView.ICON_OFFSET_MAP) * scale,
+                x,
+                origin + spotY * scale,
+                width,
+                720,
+            ),
+        )
     }
 
     // docs/qa/1.7.0-beta.6-validation.md
     private val fuyuki = Case(1680, 1920, 1240, 1618.0, 766.0)
+
     // docs/qa/1.7.0-beta.6-validation.md
     private val okeanos = Case(1707, 1920, 1240, 701.0, 1007.0)
 
@@ -41,14 +51,24 @@ class WeeklyMapPlanTest {
         assertEquals("spot", plan.plan)
         assertEquals(MapView.targetOrigin(fuyuki.x, 766.0 * fuyuki.scale, 0.0, fuyuki.range, 1680, 720), plan.target)
         assertEquals(-310.25, plan.target, 0.01)
-        val iconOnly = MapView.targetOrigin(fuyuki.x, (766.0 - MapView.ICON_OFFSET_MAP) * fuyuki.scale, 0.0, fuyuki.range, 1680, 720)
+        val iconOnly = MapView.targetOrigin(
+            fuyuki.x,
+            (766.0 - MapView.ICON_OFFSET_MAP) * fuyuki.scale,
+            0.0,
+            fuyuki.range,
+            1680,
+            720,
+        )
         assertNotEquals(plan.target, iconOnly)
         for (start in listOf(0.0, -25.0)) assertEquals(plan.target, fuyuki.plan(start)?.target)
     }
 
     @Test fun `Okeanos 10352 from a mid-map start plans with the icon and reaches the bottom end`() {
         val start = -300.0
-        assertNull(MapView.targetOrigin(okeanos.x, okeanos.spotY * okeanos.scale, start, okeanos.range, 1707, 720), "the spot can never leave the bubbles")
+        assertNull(
+            MapView.targetOrigin(okeanos.x, okeanos.spotY * okeanos.scale, start, okeanos.range, 1707, 720),
+            "the spot can never leave the bubbles",
+        )
         val plan = assertNotNull(okeanos.plan(start))
         assertEquals("icon", plan.plan)
         assertEquals(-okeanos.range, plan.target, 1.0)

@@ -1,5 +1,4 @@
 package io.github.fate_grand_automata.scripts.capture
-
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlin.test.Test
@@ -10,6 +9,7 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+
 
 class BattleGainsTest {
     private fun parse(success: String, updated: String = "{}", state: AccountState? = null) = BattleGains.parse(

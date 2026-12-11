@@ -53,11 +53,18 @@ class ShuffleUntilTest {
         for (stop in listOf(false, true)) {
             val f = Fixture(shortageAt = 0)
             if (stop) {
-                assertEquals(AutoBattle.ExitReason.ShuffleUntilUnmet(ShuffleEndReason.NPShortage, 0),
-                    assertFailsWith<AutoBattle.BattleExitException> { f.run(min = 1, stop = true) }.reason)
-            } else f.run(min = 1)
+                assertEquals(
+                    AutoBattle.ExitReason.ShuffleUntilUnmet(ShuffleEndReason.NPShortage, 0),
+                    assertFailsWith<AutoBattle.BattleExitException> { f.run(min = 1, stop = true) }.reason,
+                )
+            } else {
+                f.run(min = 1)
+            }
             verifyOrder {
-                with(f.api) { 500.milliseconds.wait(); f.close.click(1) }
+                with(f.api) {
+                    500.milliseconds.wait()
+                    f.close.click(1)
+                }
                 f.handReader.battleVisible()
                 with(f.api) { 500.milliseconds.wait() }
                 f.api.messages.log(any())
@@ -72,7 +79,10 @@ class ShuffleUntilTest {
         verifyOrder {
             f.handReader.open()
             f.handReader.back()
-            with(f.api) { 500.milliseconds.wait(); f.icon.click(1) }
+            with(f.api) {
+                500.milliseconds.wait()
+                f.icon.click(1)
+            }
         }
         verify(exactly = 1) { with(f.api) { f.icon.click(1) } }
         verify(exactly = 2) { with(f.api) { 500.milliseconds.wait() } }
@@ -109,8 +119,15 @@ class ShuffleUntilTest {
                 hand(if (presses >= meetAfter) 3 else 1)
             }
             every { handReader.back() } returns true
-            every { handReader.battleVisible() } answers { events += "battle"; true }
-            every { caster.waitForAnimationToFinish(any()) } answers { events += "animation"; presses++; Unit }
+            every { handReader.battleVisible() } answers {
+                events += "battle"
+                true
+            }
+            every { caster.waitForAnimationToFinish(any()) } answers {
+                events += "animation"
+                presses++
+                Unit
+            }
             every { api.locations.battle.extraInfoWindowCloseClick } returns skip
             every { with(api) { icon.click(1) } } answers { events += "skill" }
             every { with(api) { close.click(1) } } answers { events += "close" }
@@ -118,13 +135,26 @@ class ShuffleUntilTest {
             every { with(api) { 500.milliseconds.wait() } } answers { events += "wait" }
             every { api.locations.battle.shuffleNPShortageRegion } returns popup
             every { api.locations.battle.locate(any<Skill.Servant>()) } returns icon
-            every { with(api) { popup.exists(any<Pattern>(), 1.seconds, any()) } } answers { events += "check"; presses == shortageAt }
+            every { with(api) { popup.exists(any<Pattern>(), 1.seconds, any()) } } answers
+                {
+                    events += "check"
+                    presses == shortageAt
+                }
             every { with(api) { popup.find(any<Pattern>(), any()) } } returns Match(close, 0.99)
-            every { api.messages.log(any()) } answers { (firstArg<ScriptLog>() as? ScriptLog.ShuffleUntil)?.let(logs::add); Unit }
+            every { api.messages.log(any()) } answers
+                {
+                    (firstArg<ScriptLog>() as? ScriptLog.ShuffleUntil)?.let(logs::add)
+                    Unit
+                }
         }
         fun run(min: Int = 0, max: Int = 3, stop: Boolean = false) = module.execute(
-            AutoSkillAction.ShuffleUntil(Skill.Servant.A1, min, max,
-                listOf(AutoSkillAction.ShuffleCondition(FieldSlot.A, 3)), stop)
+            AutoSkillAction.ShuffleUntil(
+                Skill.Servant.A1,
+                min,
+                max,
+                listOf(AutoSkillAction.ShuffleCondition(FieldSlot.A, 3)),
+                stop,
+            ),
         )
     }
 
@@ -148,17 +178,24 @@ class ShuffleUntilTest {
     }
 
     @Test fun `NP shortage before and after min closes popup and honors stop flag`() {
-        for (stop in listOf(false, true)) for ((min, shortage) in listOf(3 to 1, 1 to 2)) {
-            val f = Fixture(shortageAt = shortage)
-            if (stop) {
-                val error = assertFailsWith<AutoBattle.BattleExitException> { f.run(min, 3, true) }
-                assertEquals(AutoBattle.ExitReason.ShuffleUntilUnmet(ShuffleEndReason.NPShortage, shortage), error.reason)
-            } else f.run(min, 3)
-            verify { with(f.api) { f.close.click(1) } }
-            verify { f.handReader.battleVisible() }
-            verify(exactly = 0) { f.caster.castServantSkill(any(), any<List<ServantTarget>>()) }
-            assertTrue(f.logs.single().message.contains("reason=NPShortage"))
-            if (shortage < min) assertTrue(f.readsAt.isEmpty())
+        for (stop in listOf(false, true)) {
+            for ((min, shortage) in listOf(3 to 1, 1 to 2)) {
+                val f = Fixture(shortageAt = shortage)
+                if (stop) {
+                    val error = assertFailsWith<AutoBattle.BattleExitException> { f.run(min, 3, true) }
+                    assertEquals(
+                        AutoBattle.ExitReason.ShuffleUntilUnmet(ShuffleEndReason.NPShortage, shortage),
+                        error.reason,
+                    )
+                } else {
+                    f.run(min, 3)
+                }
+                verify { with(f.api) { f.close.click(1) } }
+                verify { f.handReader.battleVisible() }
+                verify(exactly = 0) { f.caster.castServantSkill(any(), any<List<ServantTarget>>()) }
+                assertTrue(f.logs.single().message.contains("reason=NPShortage"))
+                if (shortage < min) assertTrue(f.readsAt.isEmpty())
+            }
         }
     }
 
@@ -166,9 +203,13 @@ class ShuffleUntilTest {
         for (stop in listOf(false, true)) {
             val f = Fixture()
             if (stop) {
-                assertEquals(AutoBattle.ExitReason.ShuffleUntilUnmet(ShuffleEndReason.MaxReached, 2),
-                    assertFailsWith<AutoBattle.BattleExitException> { f.run(max = 2, stop = true) }.reason)
-            } else f.run(max = 2)
+                assertEquals(
+                    AutoBattle.ExitReason.ShuffleUntilUnmet(ShuffleEndReason.MaxReached, 2),
+                    assertFailsWith<AutoBattle.BattleExitException> { f.run(max = 2, stop = true) }.reason,
+                )
+            } else {
+                f.run(max = 2)
+            }
             assertEquals(listOf(0, 1, 2), f.readsAt)
             assertEquals(2, f.presses)
         }
@@ -181,9 +222,13 @@ class ShuffleUntilTest {
             every { f.handReader.open() } returns invalid
             every { f.card.readCommandCards() } returns invalid
             if (stop) {
-                assertEquals(AutoBattle.ExitReason.ShuffleUntilUnmet(ShuffleEndReason.ReadFailed, 0),
-                    assertFailsWith<AutoBattle.BattleExitException> { f.run(stop = true) }.reason)
-            } else f.run()
+                assertEquals(
+                    AutoBattle.ExitReason.ShuffleUntilUnmet(ShuffleEndReason.ReadFailed, 0),
+                    assertFailsWith<AutoBattle.BattleExitException> { f.run(stop = true) }.reason,
+                )
+            } else {
+                f.run()
+            }
             verify(exactly = 2) { f.card.readCommandCards() }
             verify(exactly = 1) { f.handReader.back() }
             assertEquals(0, f.presses)
@@ -204,8 +249,10 @@ class ShuffleUntilTest {
             val f = Fixture(meetAfter = if (popup) Int.MAX_VALUE else 0, shortageAt = if (popup) 0 else null)
             every { f.handReader.back() } returns popup
             every { f.handReader.battleVisible() } returns !popup
-            assertEquals(AutoBattle.ExitReason.ShuffleUntilReturnFailed,
-                assertFailsWith<AutoBattle.BattleExitException> { f.run() }.reason)
+            assertEquals(
+                AutoBattle.ExitReason.ShuffleUntilReturnFailed,
+                assertFailsWith<AutoBattle.BattleExitException> { f.run() }.reason,
+            )
         }
     }
 
@@ -214,22 +261,41 @@ class ShuffleUntilTest {
         assertEquals(listOf(0, 4, 0), ShuffleUntil.counts(cards, mapOf(FieldSlot.B to TeamSlot.F)))
         assertFalse(CommandHand.valid(cards.dropLast(1)))
         assertFalse(CommandHand.valid(cards.map { it.copy(servant = TeamSlot.Unknown) }))
-        assertTrue(CommandHand.valid(cards.map { it.copy(isStunned = true, type = CardTypeEnum.Unknown, servant = TeamSlot.Unknown) }))
+        assertTrue(
+            CommandHand.valid(
+                cards.map {
+                    it.copy(isStunned = true, type = CardTypeEnum.Unknown, servant = TeamSlot.Unknown)
+                },
+            ),
+        )
     }
 
     @Test fun `OR accepts a later slot with at least the requested count`() {
         val f = Fixture()
-        f.module.execute(AutoSkillAction.ShuffleUntil(Skill.Servant.B1, 0, 3, listOf(
-            AutoSkillAction.ShuffleCondition(FieldSlot.A, 3), AutoSkillAction.ShuffleCondition(FieldSlot.B, 3))))
+        f.module.execute(
+            AutoSkillAction.ShuffleUntil(
+                Skill.Servant.B1,
+                0,
+                3,
+                listOf(
+                    AutoSkillAction.ShuffleCondition(FieldSlot.A, 3),
+                    AutoSkillAction.ShuffleCondition(FieldSlot.B, 3),
+                ),
+            ),
+        )
         assertEquals(0, f.presses)
         assertTrue(f.logs.single().message.contains("reason=Met"))
     }
 
-    private fun colouredHand() = hand(3).mapIndexed { index, card -> card.copy(type = when (index) {
-        0 -> CardTypeEnum.Buster
-        1, 2 -> CardTypeEnum.Quick
-        else -> CardTypeEnum.Arts
-    }) }
+    private fun colouredHand() = hand(3).mapIndexed { index, card ->
+        card.copy(
+            type = when (index) {
+                0 -> CardTypeEnum.Buster
+                1, 2 -> CardTypeEnum.Quick
+                else -> CardTypeEnum.Arts
+            },
+        )
+    }
 
     @Test fun `OR across colours stops when Quick meets even if Buster does not and logs both counts`() {
         val f = Fixture()
@@ -245,8 +311,14 @@ class ShuffleUntilTest {
         val f = Fixture()
         val cards = colouredHand().map { if (it.card == CommandCard.Face.C) it.copy(isStunned = true) else it }
         every { f.handReader.open() } returns cards
-        f.module.execute(AutoSkillAction.ShuffleUntil(Skill.Servant.A1, 0, 1,
-            listOf(AutoSkillAction.ShuffleCondition(FieldSlot.A, 2, CardTypeEnum.Quick))))
+        f.module.execute(
+            AutoSkillAction.ShuffleUntil(
+                Skill.Servant.A1,
+                0,
+                1,
+                listOf(AutoSkillAction.ShuffleCondition(FieldSlot.A, 2, CardTypeEnum.Quick)),
+            ),
+        )
         assertThat(f.presses).isEqualTo(1)
         assertThat(f.logs.single().message).isEqualTo("presses=1 reason=MaxReached counts=1q:1")
     }

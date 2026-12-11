@@ -66,18 +66,27 @@ internal data class DashboardVersion(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AccountDashboardViewModel @Inject constructor(
-    repository: BattleLogRepository, @ApplicationContext context: Context, private val prefs: PrefsCore,
+    repository: BattleLogRepository,
+    @ApplicationContext context: Context,
+    private val prefs: PrefsCore,
 ) : ViewModel() {
     internal val names = MutableStateFlow(GameNameMap())
-    internal val battles = repository.entries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    internal val battles = repository.entries.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        emptyList(),
+    )
     private val versions = mutableMapOf<String, StateFlow<DashboardVersion>>()
 
     private var customCache: GameNames? = null
     private val cache by lazy { customCache ?: GameNames(File(context.filesDir, "capture/names")) }
     private val appContext = context
     private val progressLoader by lazy {
-        DashboardProgressLoader(AtlasRouteRepository(File(appContext.cacheDir, "atlas-weekly")), EventInfoStore(File(appContext.cacheDir, "dashboard-events")),
-            allowDownload = { !ChaldeaSyncManager.isScriptRunning })
+        DashboardProgressLoader(
+            AtlasRouteRepository(File(appContext.cacheDir, "atlas-weekly")),
+            EventInfoStore(File(appContext.cacheDir, "dashboard-events")),
+            allowDownload = { !ChaldeaSyncManager.isScriptRunning },
+        )
     }
 
     private suspend fun storedTable(userId: String, table: String): String? =
@@ -109,7 +118,9 @@ class AccountDashboardViewModel @Inject constructor(
     }
     private val eventMissionLoader by lazy {
         EventMissionLoader(
-            EventMissionStore(File(appContext.cacheDir, "event-missions"), allowDownload = { !ChaldeaSyncManager.isScriptRunning }),
+            EventMissionStore(File(appContext.cacheDir, "event-missions"), allowDownload = {
+                !ChaldeaSyncManager.isScriptRunning
+            }),
             allowDownload = { !ChaldeaSyncManager.isScriptRunning },
         )
     }
@@ -122,19 +133,28 @@ class AccountDashboardViewModel @Inject constructor(
         }
         val mode = prefs.walkthroughMode.asFlow().map(::walkthroughModeOf)
         val controller = EventMissionController(
-            viewModelScope, keys, mode,
+            viewModelScope,
+            keys,
+            mode,
             read = { withContext(Dispatchers.IO) { CaptureTracker.loadState(userId)?.let(::eventMissionRawTables) } },
             load = { server, raw, m, recalculate, now -> eventMissionLoader.load(server, raw, m, recalculate, now) },
         )
         EventMissionsSource(
-            controller.state, controller::recalculate, prefs.walkthroughView.asFlow().map(::walkthroughViewOf),
-            { prefs.walkthroughMode.set(it.key()) }, { prefs.walkthroughView.set(it.key()) },
+            controller.state,
+            controller::recalculate,
+            prefs.walkthroughView.asFlow().map(::walkthroughViewOf),
+            { prefs.walkthroughMode.set(it.key()) },
+            { prefs.walkthroughView.set(it.key()) },
         )
     }
 
     internal constructor(repository: BattleLogRepository, context: Context, namesCache: GameNames) : this(
-        repository, context,
-        PrefsCore(PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)), context),
+        repository,
+        context,
+        PrefsCore(
+            PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)),
+            context,
+        ),
     ) {
         customCache = namesCache
     }
@@ -152,15 +172,25 @@ class AccountDashboardViewModel @Inject constructor(
         CaptureTracker.accounts
             .onStart { CaptureTracker.init(appContext) }
             .map { accounts -> accounts.find { it.id == userId } }
-            .distinctUntilChangedBy { p -> listOf(p?.revision, p?.displayName, p?.friendCount, p?.friendUpdatedAt, p?.server) }
+            .distinctUntilChangedBy { p ->
+                listOf(p?.revision, p?.displayName, p?.friendCount, p?.friendUpdatedAt, p?.server)
+            }
             .mapLatest { profile ->
                 val server = profile?.server ?: "KR"
-                val data = if (profile != null && lastData != null && profile.revision == lastRevision && server == lastServer) {
+                val data = if (profile != null && lastData != null && profile.revision == lastRevision &&
+                    server == lastServer
+                ) {
                     lastData
                 } else {
                     val state = if (profile == null) null else CaptureTracker.loadState(userId)
                     val tables = state?.let(::DashboardStateTables)
-                    val atlas = if (tables == null) names.value else cache.dashboardTables(listOf(tables), hasJpAccount = server == "JP")
+                    val atlas = if (tables ==
+                        null
+                    ) {
+                        names.value
+                    } else {
+                        cache.dashboardTables(listOf(tables), hasJpAccount = server == "JP")
+                    }
                     names.value = atlas
                     projection.getTables(tables, atlas).also {
                         lastRevision = profile?.revision
@@ -192,12 +222,23 @@ class AccountDashboardViewModel @Inject constructor(
             .catch { emit(QuestRecordsState(records = emptyList(), names = RecordNameStatus.Missing)) }
             .flowOn(Dispatchers.IO)
 
-    internal fun retryQuestNames() { questRetries.value++ }
+    internal fun retryQuestNames() {
+        questRetries.value++
+    }
 
     internal fun shopRecords(userId: String): Flow<ShopRecordsState> =
         shopLoader.load(userId, recordKeys(userId), shopRetries)
-            .catch { emit(ShopRecordsState(records = ShopRecords(emptyList(), emptyList(), emptyList()), names = RecordNameStatus.Missing)) }
+            .catch {
+                emit(
+                    ShopRecordsState(
+                        records = ShopRecords(emptyList(), emptyList(), emptyList()),
+                        names = RecordNameStatus.Missing,
+                    ),
+                )
+            }
             .flowOn(Dispatchers.IO)
 
-    internal fun retryShopNames() { shopRetries.value++ }
+    internal fun retryShopNames() {
+        shopRetries.value++
+    }
 }

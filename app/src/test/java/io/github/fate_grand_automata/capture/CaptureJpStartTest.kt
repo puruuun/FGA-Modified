@@ -50,7 +50,12 @@ class CaptureJpStartTest {
         CaptureTracker.delete()
     }
 
-    private fun install(name: String) = shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = name })
+    private fun install(name: String) = shadowOf(context.packageManager).installPackage(
+        PackageInfo().apply {
+            packageName =
+                name
+        },
+    )
     private fun certificate(jp: Boolean) {
         if (!jp) {
             CertStore.commit(context, CertStore.prepare())
@@ -91,15 +96,23 @@ class CaptureJpStartTest {
         CaptureTracker.setRunning(true)
         CaptureAutoStart.onScriptStart(context, prefs, server)
         val host = if (server == GameServer.Kr) "yfgo-game.netmarble.com" else "game.fate-go.jp"
-        CaptureTracker.onGameResponse("https://$host/battle/result", """{
+        CaptureTracker.onGameResponse(
+            "https://$host/battle/result",
+            """{
             "cache":{"updated":{"userGame":[{"userId":7002}]}},
-            "response":[{"success":{"phaseClearQp":1000}}]}""".toByteArray(), null)
+            "response":[{"success":{"phaseClearQp":1000}}]}""".toByteArray(),
+            null,
+        )
         return CaptureTracker.finishRun()?.capturedBattles
     }
 
     @Test fun originalJpReadyStartsRun() = assertEquals(1, script(GameServer.Jp.Original, true))
+
     @Test fun originalJpUnreadyDoesNotStartRun() = assertNull(script(GameServer.Jp.Original, false))
+
     @Test fun betterFgoDoesNotStartRun() = assertNull(script(GameServer.Jp.BetterFGO, true))
+
     @Test fun otherServersDoNotStartRun() = assertNull(script(GameServer.En.Original, true))
+
     @Test fun krStillStartsRun() = assertEquals(1, script(GameServer.Kr, false))
 }
