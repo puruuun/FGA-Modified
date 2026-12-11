@@ -3,7 +3,12 @@ package io.github.fate_grand_automata.scripts
 import io.github.fate_grand_automata.scripts.modules.QuestPanel
 import io.github.fate_grand_automata.scripts.modules.QuestPanelMatch
 import io.github.fate_grand_automata.scripts.weekly.MapView
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // docs/design/0009-weekly-mission-route.md
 class WeeklySpotNameTest {

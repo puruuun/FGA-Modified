@@ -3,7 +3,10 @@ package io.github.fate_grand_automata.capture
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.BattleGains
 import io.github.fate_grand_automata.scripts.capture.RunGains
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /** Called under CaptureTracker's lock. VPN stop closes collection, retaining the completed prefix. */
 internal class CaptureRunSession {

@@ -1,9 +1,7 @@
 package io.github.fate_grand_automata.ui.log
 
-import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ApplicationProvider
-import io.github.fate_grand_automata.capture.*
 import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
@@ -16,7 +14,23 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.test.*
+import io.github.fate_grand_automata.capture.AtlasBasic
+import io.github.fate_grand_automata.capture.CaptureLogItem
+import io.github.fate_grand_automata.capture.GameNameMap
+import io.github.fate_grand_automata.capture.OutsideLogDetail
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import io.github.fate_grand_automata.capture.outsideFixture
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

@@ -1,7 +1,9 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class EventQuestLevelTest {
     private fun phase(name: String) = checkNotNull(javaClass.getResource("/event/walk/$name")).readText()

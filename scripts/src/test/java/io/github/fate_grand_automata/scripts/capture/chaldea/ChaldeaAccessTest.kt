@@ -1,6 +1,11 @@
 package io.github.fate_grand_automata.scripts.capture.chaldea
 
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ChaldeaAccessTest {
     @Test fun rootGrantedWinsOverShizukuReady() {

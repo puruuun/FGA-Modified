@@ -18,8 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.*
-import io.github.fate_grand_automata.scripts.weekly.*
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import io.github.fate_grand_automata.ui.prefs.remember
@@ -33,6 +31,14 @@ import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.ui.FgaScreen
+import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
+import androidx.compose.runtime.LaunchedEffect
+import io.github.fate_grand_automata.scripts.weekly.RouteItem
+import io.github.fate_grand_automata.scripts.weekly.WeeklyLauncherPolicy
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
 @Composable
 fun ScriptLauncher(

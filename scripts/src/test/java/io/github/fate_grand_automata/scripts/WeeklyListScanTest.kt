@@ -1,7 +1,14 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.weekly.ListScanFrame
+import io.github.fate_grand_automata.scripts.weekly.ListScrollbar
+import io.github.fate_grand_automata.scripts.weekly.ListSearchDirection
+import io.github.fate_grand_automata.scripts.weekly.WeeklyListScan
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.fail
 
 class WeeklyListScanTest {
     private val down = ListSearchDirection.Down

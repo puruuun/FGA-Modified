@@ -1,8 +1,13 @@
 package io.github.fate_grand_automata.ui.skill_maker
 
 import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.scripts.models.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.models.AutoSkillAction
+import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
+import io.github.fate_grand_automata.scripts.models.FieldSlot
+import io.github.fate_grand_automata.scripts.models.Skill
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class SkillMakerShuffleTest {
     @Test fun `each servant first skill shuffle saves and reopens with uppercase H`() {

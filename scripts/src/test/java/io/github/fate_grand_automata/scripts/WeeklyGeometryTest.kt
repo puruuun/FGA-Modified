@@ -1,10 +1,23 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.weekly.*
-import io.github.fate_grand_automata.scripts.modules.*
 import io.github.fate_grand_automata.scripts.enums.GameServer
-import io.github.lib_automata.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.modules.PanelVerdict
+import io.github.fate_grand_automata.scripts.modules.QuestPanel
+import io.github.fate_grand_automata.scripts.modules.QuestPanelMatch
+import io.github.fate_grand_automata.scripts.weekly.MapLocalizer
+import io.github.fate_grand_automata.scripts.weekly.MapView
+import io.github.lib_automata.ImageFeatureMatch
+import io.github.lib_automata.Location
+import io.github.lib_automata.PinchGesture
+import io.github.lib_automata.Region
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WeeklyGeometryTest {
     private fun points(sx: Double=.667,sy: Double=.675) = (0 until 60).map { i ->

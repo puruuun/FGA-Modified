@@ -1,7 +1,13 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.enums.GameServer
-import io.github.lib_automata.*
+import io.github.lib_automata.GameAreaOffsets
+import io.github.lib_automata.Match
+import io.github.lib_automata.MeanColor
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.Region
+import io.github.lib_automata.Size
+import io.github.lib_automata.size
 import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
@@ -13,7 +19,10 @@ import org.opencv.imgproc.Imgproc
 import java.io.File
 import java.io.OutputStream
 import kotlin.math.roundToInt
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class GameAreaCalibrationTest {
     companion object { init { nu.pattern.OpenCV.loadLocally() } }

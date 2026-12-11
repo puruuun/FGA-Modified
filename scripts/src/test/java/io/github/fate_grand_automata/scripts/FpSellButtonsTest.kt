@@ -1,12 +1,21 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.modules.FpSellTiming
 import io.github.fate_grand_automata.scripts.modules.FpSellButtons
-import io.github.lib_automata.*
-import io.mockk.*
-import kotlin.test.*
-import kotlin.time.TestTimeSource
+import io.github.fate_grand_automata.scripts.modules.FpSellTiming
+import io.github.lib_automata.Match
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.Region
+import io.mockk.clearMocks
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import io.mockk.verifyOrder
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TestTimeSource
 
 class FpSellButtonsTest {
     private class Missing : RuntimeException()

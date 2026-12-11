@@ -3,7 +3,10 @@ package io.github.fate_grand_automata.capture
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ServantTotalsTest {
     @TempDir lateinit var directory: File

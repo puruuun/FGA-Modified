@@ -1,7 +1,17 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.event.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.event.EventProgress
+import io.github.fate_grand_automata.scripts.event.StepStatus
+import io.github.fate_grand_automata.scripts.event.Walkthrough
+import io.github.fate_grand_automata.scripts.event.WalkthroughInput
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
+import io.github.fate_grand_automata.scripts.event.WalkthroughStep
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WalkthroughCurrentTest {
     private val input = WalkFixtures.input80476

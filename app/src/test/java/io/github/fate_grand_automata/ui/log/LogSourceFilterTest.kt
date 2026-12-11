@@ -1,9 +1,14 @@
 package io.github.fate_grand_automata.ui.log
 
 import io.github.fate_grand_automata.battlelog.battleLogFixture
-import io.github.fate_grand_automata.capture.*
-import io.github.fate_grand_automata.scripts.capture.*
-import kotlin.test.*
+import io.github.fate_grand_automata.capture.CaptureLogItem
+import io.github.fate_grand_automata.capture.outsideFixture
+import io.github.fate_grand_automata.scripts.capture.AccountDelta
+import io.github.fate_grand_automata.scripts.capture.ChangeSource
+import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class LogSourceFilterTest {
     private val battle = CaptureLogItem(battle = battleLogFixture())

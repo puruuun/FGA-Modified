@@ -8,9 +8,23 @@ import io.github.fate_grand_automata.scripts.EventFixtures.missionsOf
 import io.github.fate_grand_automata.scripts.EventFixtures.quest
 import io.github.fate_grand_automata.scripts.EventFixtures.questsOf
 import io.github.fate_grand_automata.scripts.EventFixtures.text
-import io.github.fate_grand_automata.scripts.event.*
+import io.github.fate_grand_automata.scripts.event.EventEnemies
+import io.github.fate_grand_automata.scripts.event.EventMissionParser
+import io.github.fate_grand_automata.scripts.event.EventMissionRoute
+import io.github.fate_grand_automata.scripts.event.EventMissions
+import io.github.fate_grand_automata.scripts.event.EventProgress
+import io.github.fate_grand_automata.scripts.event.EventQuests
+import io.github.fate_grand_automata.scripts.event.EventRoutePlan
+import io.github.fate_grand_automata.scripts.event.MissionGates
+import io.github.fate_grand_automata.scripts.event.NoPhaseQuest
+import io.github.fate_grand_automata.scripts.event.WaitReason
 import io.github.fate_grand_automata.scripts.weekly.MissionKind
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class EventMissionRouteTest {
     private val kr = EventFixtures.kr80476

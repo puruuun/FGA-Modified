@@ -1,9 +1,18 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.enums.GameServer
-import io.github.fate_grand_automata.scripts.modules.*
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.modules.PanelVerdict
+import io.github.fate_grand_automata.scripts.modules.QuestPanel
+import io.github.fate_grand_automata.scripts.modules.QuestPanelMatch
+import io.github.fate_grand_automata.scripts.weekly.MapView
+import io.github.fate_grand_automata.scripts.weekly.ProbeStatus
+import io.github.fate_grand_automata.scripts.weekly.ScreenPoint
+import io.github.fate_grand_automata.scripts.weekly.WeeklyPanelFailure
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class WeeklyProbeRecoveryTest {
     private val server = GameServer.Jp.Original

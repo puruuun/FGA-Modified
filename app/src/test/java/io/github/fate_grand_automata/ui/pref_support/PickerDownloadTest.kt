@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.ui.pref_support
 
-import androidx.compose.ui.test.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
@@ -8,14 +7,27 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.screenshotRules
-import io.github.fate_grand_automata.util.portraits.*
-import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Config
+import io.github.fate_grand_automata.util.portraits.PortraitImportError
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import io.github.fate_grand_automata.util.portraits.SupportCatalogKind
+import androidx.compose.ui.test.assertCountEquals
+import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performClick
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

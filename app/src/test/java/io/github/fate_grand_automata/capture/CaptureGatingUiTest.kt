@@ -2,8 +2,16 @@ package io.github.fate_grand_automata.capture
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefMaker
@@ -14,8 +22,8 @@ import io.github.fate_grand_automata.ui.account.DashboardUiFixture
 import io.github.fate_grand_automata.ui.main.MainScreenContent
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

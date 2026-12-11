@@ -1,9 +1,17 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.EventFixtures.mission
-import io.github.fate_grand_automata.scripts.event.*
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.event.MissionGates
+import io.github.fate_grand_automata.scripts.weekly.MissionKind
+import io.github.fate_grand_automata.scripts.weekly.RouteEnemy
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import kotlin.test.Test
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
+import io.github.fate_grand_automata.scripts.event.WalkthroughRuns
+import io.github.fate_grand_automata.scripts.event.WalkthroughState
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WalkthroughRunsTest {
     private fun quest(id: Int, ap: Int, lv: String, vararg traitPerEnemy: Int) = RouteQuest(

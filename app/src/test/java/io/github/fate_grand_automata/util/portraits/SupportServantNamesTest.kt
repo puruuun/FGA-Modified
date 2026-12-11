@@ -1,6 +1,8 @@
 package io.github.fate_grand_automata.util.portraits
 
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class SupportServantNamesTest {
     @Test fun `base identity and every ascension or costume name stay on the same internal ID`() {

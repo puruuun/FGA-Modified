@@ -2,7 +2,8 @@ package io.github.fate_grand_automata.scripts.capture
 
 import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.TestFactory
-import kotlin.test.*
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class FriendSlotFilterTest {
     private fun roster(skills: List<List<Int>>, appends: List<List<Int?>>): FriendRoster {

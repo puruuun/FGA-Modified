@@ -3,7 +3,6 @@ package io.github.fate_grand_automata.ui.account
 import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.text.TextAutoSize
@@ -12,8 +11,6 @@ import io.github.fate_grand_automata.ui.LocalNavigateBack
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -23,11 +20,34 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
-import io.github.fate_grand_automata.capture.*
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.rememberChaldeaAccountExport
-import io.github.fate_grand_automata.ui.log.*
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import io.github.fate_grand_automata.capture.CaptureTracker
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import io.github.fate_grand_automata.capture.DashboardData
+import io.github.fate_grand_automata.capture.DashboardProgress
+import io.github.fate_grand_automata.capture.GameNameMap
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.MaterialTheme
+import io.github.fate_grand_automata.capture.OutsideLogEntry
+import io.github.fate_grand_automata.capture.OutsideLogRepository
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.setValue
 
 @Composable
 fun AccountDashboardScreen(userId: String, openSettings: () -> Unit, openLogs: () -> Unit, openFriends: (String) -> Unit = {},

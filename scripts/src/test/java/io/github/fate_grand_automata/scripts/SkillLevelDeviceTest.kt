@@ -3,12 +3,31 @@ package io.github.fate_grand_automata.scripts
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.entrypoints.SkillLevelScript
 import io.github.fate_grand_automata.scripts.locations.SkillLevelLocations
-import io.github.fate_grand_automata.scripts.modules.*
-import io.github.lib_automata.*
-import io.mockk.*
-import kotlin.test.*
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
+import io.github.lib_automata.Location
+import io.github.fate_grand_automata.scripts.modules.PanelLevelEvidence
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.Region
+import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
+import io.github.fate_grand_automata.scripts.modules.SkillLevelDevice
+import io.github.fate_grand_automata.scripts.modules.SkillLevelDigits
+import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
+import io.github.fate_grand_automata.scripts.modules.SkillLevelPanelReader
+import io.github.fate_grand_automata.scripts.modules.SkillLevelReading
+import io.github.fate_grand_automata.scripts.modules.SkillLevelScreens
+import io.github.fate_grand_automata.scripts.modules.SkillLevelTiming
+import io.github.fate_grand_automata.scripts.modules.SkipResult
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import io.mockk.verifyOrder
 
 class SkillLevelDeviceTest {
     private class Run {

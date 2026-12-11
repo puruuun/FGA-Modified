@@ -1,7 +1,10 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.event.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.event.EventDataMerge
+import io.github.fate_grand_automata.scripts.event.EventMissionParser
+import io.github.fate_grand_automata.scripts.event.EventQuestParser
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class EventDataMergeTest {
     private fun quest(id: Int, name: String, opened: Long, closed: Long, consume: Int = 0, phases: String = "[1]") =

@@ -1,7 +1,9 @@
 package io.github.fate_grand_automata.scripts.capture
 
 import kotlin.math.abs
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class NameLegibilityTest {
     private val white = 0xFFFFFFFF.toInt()

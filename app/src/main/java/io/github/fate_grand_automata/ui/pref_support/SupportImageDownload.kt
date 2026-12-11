@@ -12,7 +12,8 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.ui.more.PortraitImportController
 import io.github.fate_grand_automata.ui.more.PortraitImportHost
 import io.github.fate_grand_automata.util.StorageProvider
-import io.github.fate_grand_automata.util.portraits.*
+import io.github.fate_grand_automata.util.portraits.ServantPortraitImporter
+import io.github.fate_grand_automata.util.portraits.SupportCatalogKind
 import javax.inject.Inject
 
 @HiltViewModel

@@ -1,8 +1,11 @@
 package io.github.fate_grand_automata.scripts.weekly
 
 import io.github.lib_automata.ImageFeatureMatch
-import kotlin.math.*
 import kotlin.random.Random
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.pow
+import kotlin.math.sqrt
 
 /** Axis-aligned map pixels -> 720p game area, independently fitted x/y scales. */
 data class MapFit(val score: Double, val scaleX: Double, val scaleY: Double, val originX: Double, val originY: Double,

@@ -1,9 +1,6 @@
 package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,8 +13,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.GameNameMap
-import io.github.fate_grand_automata.scripts.capture.*
 import io.github.fate_grand_automata.ui.more.classLabel
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.FlowRow
+import io.github.fate_grand_automata.scripts.capture.FriendBondEffect
+import io.github.fate_grand_automata.scripts.capture.FriendGrandSlot
+import io.github.fate_grand_automata.scripts.capture.FriendList
+import io.github.fate_grand_automata.scripts.capture.FriendSlot
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import io.github.fate_grand_automata.scripts.capture.OwnFormations
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.padding
+import io.github.fate_grand_automata.scripts.capture.seatNumber
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** 서포트 편성: the owner's own support decks, with the normal/event and deck number choices. */
 @Composable

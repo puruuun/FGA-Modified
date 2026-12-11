@@ -1,6 +1,18 @@
 package io.github.fate_grand_automata.ui.account
 
-import io.github.fate_grand_automata.capture.*
+import io.github.fate_grand_automata.capture.AtlasBasic
+import io.github.fate_grand_automata.capture.DashboardCardBoost
+import io.github.fate_grand_automata.capture.DashboardData
+import io.github.fate_grand_automata.capture.DashboardLogin
+import io.github.fate_grand_automata.capture.DashboardParty
+import io.github.fate_grand_automata.capture.DashboardPartyCe
+import io.github.fate_grand_automata.capture.DashboardPartySlot
+import io.github.fate_grand_automata.capture.DashboardProgress
+import io.github.fate_grand_automata.capture.DashboardServant
+import io.github.fate_grand_automata.capture.DashboardServantCodes
+import io.github.fate_grand_automata.capture.EventProgress
+import io.github.fate_grand_automata.capture.GameNameMap
+import io.github.fate_grand_automata.capture.WeeklyProgress
 
 // #615
 internal class Round615Fixture(private val jp: Boolean = false) {

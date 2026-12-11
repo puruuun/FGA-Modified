@@ -1,8 +1,10 @@
 package io.github.fate_grand_automata.scripts
 
+import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
+import io.github.fate_grand_automata.scripts.weekly.MapGimmick
 import io.github.fate_grand_automata.scripts.weekly.WarInfo
-import kotlin.test.*
-import io.github.fate_grand_automata.scripts.weekly.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 // #111
 class WeeklyMapCacheTest {

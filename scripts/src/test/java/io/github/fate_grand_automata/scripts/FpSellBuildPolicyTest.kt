@@ -3,8 +3,13 @@ package io.github.fate_grand_automata.scripts
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.modules.FpSellPolicy
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
-import io.mockk.*
-import kotlin.test.*
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class FpSellBuildPolicyTest {
     @Test fun `beta respects stored dry run and retains safety fallback`() {

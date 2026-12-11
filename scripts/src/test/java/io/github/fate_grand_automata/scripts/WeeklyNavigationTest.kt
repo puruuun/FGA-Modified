@@ -1,8 +1,23 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.weekly.*
-import io.github.lib_automata.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.weekly.BattleOutcome
+import io.github.fate_grand_automata.scripts.weekly.ChapterList
+import io.github.fate_grand_automata.scripts.weekly.ChapterLists
+import io.github.fate_grand_automata.scripts.weekly.ProbeStatus
+import io.github.fate_grand_automata.scripts.weekly.RouteDriver
+import io.github.fate_grand_automata.scripts.weekly.RouteItem
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import io.github.fate_grand_automata.scripts.weekly.RouteScreen
+import io.github.fate_grand_automata.scripts.weekly.SpotOutcome
+import io.github.fate_grand_automata.scripts.weekly.StopStatus
+import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteMachine
+import io.github.fate_grand_automata.scripts.weekly.WeeklyVisitOrder
+import io.github.lib_automata.ScriptAbortException
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class WeeklyNavigationTest {
     private fun item(id: Int,war: Int=100,count: Int=2) = RouteItem(RouteQuest(id,war,war,"chapter","spot","name",5,"free","repeatLast",spotId=id,mapId=war),count)

@@ -1,7 +1,23 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.modules.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.modules.PanelLevelEvidence
+import io.github.fate_grand_automata.scripts.modules.SkillLevelCheckFlow
+import io.github.fate_grand_automata.scripts.modules.SkillLevelCheckPanel
+import io.github.fate_grand_automata.scripts.modules.SkillLevelCheckVerdict
+import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
+import io.github.fate_grand_automata.scripts.modules.SkillLevelPanel
+import io.github.fate_grand_automata.scripts.modules.SkillLevelPanelReader
+import io.github.fate_grand_automata.scripts.modules.SkillLevelReading
+import io.github.fate_grand_automata.scripts.modules.SkipResult
+import io.github.fate_grand_automata.scripts.modules.SlotResult
+import io.github.fate_grand_automata.scripts.modules.SlotStop
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.fail
 
 class SkillLevelCheckFlowTest {
     @Test fun `issue 38 table applies to check reports logs and the end dialog line`() {

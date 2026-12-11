@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.scripts.capture
 
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.Writer
 
 /** A login-shaped body for Chaldea's HTTPS sniffing file importer. */

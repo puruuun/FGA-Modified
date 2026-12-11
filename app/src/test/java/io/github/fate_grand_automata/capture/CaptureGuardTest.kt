@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.capture
 
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertTrue
 
 class CaptureGuardTest {
     @Test fun outOfMemoryIsLoggedNotRethrownAndLaterCallsRun() {

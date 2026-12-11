@@ -1,7 +1,9 @@
 package io.github.fate_grand_automata.scripts.capture
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /** Signed changes in absolute holdings, independent of the API response shape. */
 @Serializable

@@ -12,7 +12,12 @@ import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
 import io.github.fate_grand_automata.scripts.capture.RunGains
 import java.time.OffsetDateTime
 import java.util.TimeZone
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class LogDaysTest {
     private fun at(iso: String) = OffsetDateTime.parse(iso).toInstant().toEpochMilli()

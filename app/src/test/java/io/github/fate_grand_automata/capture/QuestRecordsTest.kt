@@ -18,7 +18,11 @@ import java.io.InputStream
 import java.util.Collections
 import java.util.zip.GZIPOutputStream
 import kotlin.system.measureTimeMillis
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 internal const val NICE_WAR_FIXTURE = """[
  {"id":100,"name":"특이점F","longName":"특이점F\n염상오염도시 후유키","eventId":0,"eventName":"","age":"-","banner":null,"script":"x",

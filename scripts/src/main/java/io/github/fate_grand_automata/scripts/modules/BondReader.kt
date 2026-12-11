@@ -3,10 +3,14 @@ package io.github.fate_grand_automata.scripts.modules
 import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
-import io.github.fate_grand_automata.scripts.models.*
-import io.github.lib_automata.*
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
+import io.github.fate_grand_automata.scripts.models.BondFrame
+import io.github.fate_grand_automata.scripts.models.BondValue
+import io.github.lib_automata.Match
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.Region
+import io.github.lib_automata.Size
 
 @ScriptScope
 class BondReader @Inject constructor(api: IFgoAutomataApi,

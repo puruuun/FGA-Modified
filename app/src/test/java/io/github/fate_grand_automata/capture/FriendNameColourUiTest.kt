@@ -2,8 +2,11 @@ package io.github.fate_grand_automata.capture
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import io.github.fate_grand_automata.scripts.capture.Friend
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
 import io.github.fate_grand_automata.scripts.capture.FriendSlot

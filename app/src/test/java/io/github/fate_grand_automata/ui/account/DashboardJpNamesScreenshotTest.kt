@@ -2,10 +2,16 @@ package io.github.fate_grand_automata.ui.account
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
-import io.github.fate_grand_automata.capture.*
+import io.github.fate_grand_automata.capture.GameNames
+import io.github.fate_grand_automata.capture.JpNamesFixture
+import io.github.fate_grand_automata.capture.dashboardData
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.log.LocalLogIconLoader
 import io.github.fate_grand_automata.ui.log.localIconLoader

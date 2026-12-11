@@ -1,8 +1,13 @@
 package io.github.fate_grand_automata
 
 import android.util.Log
-import io.github.fate_grand_automata.util.*
-import kotlin.test.*
+import io.github.fate_grand_automata.util.FP_SELL_TAG
+import io.github.fate_grand_automata.util.SKILL_LEVEL_TAG
+import io.github.fate_grand_automata.util.WEEKLY_ROUTE_TAG
+import io.github.fate_grand_automata.util.isFgaLoggable
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class SkillLevelLogPolicyTest {
     @Test fun `skill level info is loggable in the non debug CI and beta policy`() {

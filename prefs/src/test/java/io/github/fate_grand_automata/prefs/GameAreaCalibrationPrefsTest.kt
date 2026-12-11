@@ -6,7 +6,9 @@ import io.github.fate_grand_automata.prefs.core.GameAreaPrefsCore
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.lib_automata.GameAreaOffsets
 import java.lang.reflect.Proxy
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 class GameAreaCalibrationPrefsTest {
     private fun store(): SharedPreferences {

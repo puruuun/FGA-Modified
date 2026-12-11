@@ -4,9 +4,23 @@ import io.github.fate_grand_automata.scripts.EventFixtures.DAY
 import io.github.fate_grand_automata.scripts.EventFixtures.START_80476
 import io.github.fate_grand_automata.scripts.EventFixtures.START_80534
 import io.github.fate_grand_automata.scripts.EventFixtures.text
-import io.github.fate_grand_automata.scripts.event.*
 import io.github.fate_grand_automata.scripts.weekly.MissionKind
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.event.EventEnemies
+import io.github.fate_grand_automata.scripts.event.EventMissionParser
+import io.github.fate_grand_automata.scripts.event.EventMissionRoute
+import io.github.fate_grand_automata.scripts.event.EventProgress
+import io.github.fate_grand_automata.scripts.event.EventQuestParser
+import io.github.fate_grand_automata.scripts.event.EventQuests
+import io.github.fate_grand_automata.scripts.event.MissionGates
+import io.github.fate_grand_automata.scripts.event.NoPhaseQuest
+import io.github.fate_grand_automata.scripts.event.PartyNote
+import io.github.fate_grand_automata.scripts.event.PartyNoteKind
+import io.github.fate_grand_automata.scripts.event.QuestRelease
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class EventMissionParserTest {
     private fun event(conds: String, id: Int = 1) =

@@ -1,13 +1,28 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.entrypoints.*
+import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
+import io.github.fate_grand_automata.scripts.entrypoints.AutoWeeklyRoute
 import io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver
 import io.github.fate_grand_automata.scripts.prefs.IPerServerConfigPrefs
-import io.github.fate_grand_automata.scripts.weekly.*
+import io.github.fate_grand_automata.scripts.weekly.BattleOutcome
+import io.github.fate_grand_automata.scripts.weekly.IWeeklyRouteSession
+import io.github.fate_grand_automata.scripts.weekly.RouteItem
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import io.github.fate_grand_automata.scripts.weekly.RouteScreen
+import io.github.fate_grand_automata.scripts.weekly.SpotOutcome
+import io.github.fate_grand_automata.scripts.weekly.StopStatus
+import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteRun
 import io.github.lib_automata.ExitManager
-import io.mockk.*
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import java.io.File
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WeeklyBattleLifecycleTest {
     @Test fun `full route finalizes cumulative resources exactly once and restores the saved run limit`() {

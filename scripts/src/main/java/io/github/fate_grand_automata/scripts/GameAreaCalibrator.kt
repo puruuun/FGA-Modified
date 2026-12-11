@@ -2,10 +2,15 @@ package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.GameAreaCalibrationLocations
-import io.github.lib_automata.*
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import io.github.lib_automata.GameAreaOffsets
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.RealScale
+import io.github.lib_automata.Region
+import io.github.lib_automata.Size
+import io.github.lib_automata.size
 
 sealed interface GameAreaCalibration {
     enum class Reason { UnsupportedServer, CaptureUnavailable, AnchorsNotFound, ScalesDisagree, InvalidRectangle, DoubleCheckFailed }

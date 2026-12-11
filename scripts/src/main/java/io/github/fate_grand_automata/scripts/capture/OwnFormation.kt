@@ -1,6 +1,10 @@
 package io.github.fate_grand_automata.scripts.capture
 
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 
 /**
  * One of the owner's own support decks: its 1-based position in the game's deck list and one slot per class.

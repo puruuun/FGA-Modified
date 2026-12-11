@@ -1,12 +1,34 @@
 package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,13 +49,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
-import io.github.fate_grand_automata.capture.*
-import io.github.fate_grand_automata.ui.log.*
+import io.github.fate_grand_automata.capture.AtlasBasic
+import io.github.fate_grand_automata.capture.DashboardData
+import io.github.fate_grand_automata.capture.DashboardProgress
+import io.github.fate_grand_automata.capture.DashboardServant
+import io.github.fate_grand_automata.capture.DashboardStorage
+import io.github.fate_grand_automata.capture.GameNameMap
+import io.github.fate_grand_automata.capture.OutsideLogEntry
+import io.github.fate_grand_automata.capture.number
+import io.github.fate_grand_automata.capture.signedOutsideCount
+import io.github.fate_grand_automata.ui.log.LogResource
+import io.github.fate_grand_automata.ui.log.ResourceIcon
+import io.github.fate_grand_automata.ui.log.battleResources
+import io.github.fate_grand_automata.ui.log.outsideResources
+import io.github.fate_grand_automata.ui.log.resourceName
+import io.github.fate_grand_automata.ui.log.startedAt
 import io.github.fate_grand_automata.util.grouped
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
 

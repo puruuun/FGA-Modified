@@ -1,7 +1,15 @@
 package io.github.fate_grand_automata.ui.account
 
-import io.github.fate_grand_automata.capture.*
 import java.io.File
+import io.github.fate_grand_automata.capture.AtlasBasic
+import io.github.fate_grand_automata.capture.DashboardCommandCodes
+import io.github.fate_grand_automata.capture.DashboardData
+import io.github.fate_grand_automata.capture.DashboardEquip
+import io.github.fate_grand_automata.capture.DashboardPresent
+import io.github.fate_grand_automata.capture.DashboardPresentBox
+import io.github.fate_grand_automata.capture.GameNameMap
+import io.github.fate_grand_automata.capture.dashboardData
+import io.github.fate_grand_automata.capture.dashboardState
 
 internal class Round2Fixture(val withCatalog: Boolean = true) {
     private val base = DashboardUiFixture()

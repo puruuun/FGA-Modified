@@ -1,7 +1,9 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.event.StoryChain
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class StoryChainTest {
     private val chain69 by lazy { StoryChain.mainChain(WalkFixtures.war9169.oneTime, EventFixtures.kr80476) }

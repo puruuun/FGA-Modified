@@ -2,7 +2,8 @@ package io.github.fate_grand_automata
 
 import io.github.fate_grand_automata.ui.prefs.resolveApplicationLanguage
 import java.util.Locale
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class ApplicationLanguageTest {
     @Test fun `offered system languages resolve to the dropdown keys`() {

@@ -1,13 +1,10 @@
 package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import io.github.fate_grand_automata.capture.*
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.screenshotRules
-import org.junit.Assert.*
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -17,6 +14,37 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import io.github.fate_grand_automata.capture.AtlasBasic
+import io.github.fate_grand_automata.capture.CaptureTracker
+import io.github.fate_grand_automata.capture.DashboardData
+import io.github.fate_grand_automata.capture.DashboardServant
+import io.github.fate_grand_automata.capture.GameNames
+import io.github.fate_grand_automata.capture.JpNamesFixture
+import io.github.fate_grand_automata.capture.KotlinParserFixture
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import io.github.fate_grand_automata.capture.ServantSort
+import androidx.compose.ui.test.assertCountEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import io.github.fate_grand_automata.capture.dashboardData
+import io.github.fate_grand_automata.capture.dashboardState
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.left
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

@@ -1,7 +1,9 @@
 package io.github.fate_grand_automata.ui.log
 
 import io.github.fate_grand_automata.battlelog.battleLogFixture
-import io.github.fate_grand_automata.capture.*
+import io.github.fate_grand_automata.capture.CaptureLogItem
+import io.github.fate_grand_automata.capture.mixedCaptureLogs
+import io.github.fate_grand_automata.capture.outsideFixture
 import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.GainedItem
@@ -9,7 +11,9 @@ import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
 import io.github.fate_grand_automata.scripts.capture.RunGains
 import java.time.Instant
 import java.util.TimeZone
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class LogRulesTest {
     @Test fun friendPointsUseTheSameResourceListAndGainsFilterAsQp() {

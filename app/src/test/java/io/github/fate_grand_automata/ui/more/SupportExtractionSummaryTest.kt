@@ -3,8 +3,10 @@ package io.github.fate_grand_automata.ui.more
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.capture.*
-import org.junit.Assert.*
+import io.github.fate_grand_automata.capture.ExtractionResult
+import io.github.fate_grand_automata.capture.IconPrefetchProgress
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner

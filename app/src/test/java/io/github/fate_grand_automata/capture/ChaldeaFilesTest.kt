@@ -3,7 +3,11 @@ package io.github.fate_grand_automata.capture
 import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.Locale
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ChaldeaFilesTest {
     private val old = "chaldea-kr-7001-20261104-0901.json"

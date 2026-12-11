@@ -1,6 +1,8 @@
 package io.github.fate_grand_automata.scripts.capture
 
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class FriendListTest {
     private val day = 86_400L

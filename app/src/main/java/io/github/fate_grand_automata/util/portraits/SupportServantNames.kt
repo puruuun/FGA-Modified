@@ -1,6 +1,11 @@
 package io.github.fate_grand_automata.util.portraits
 
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 enum class ServantNameTable(val file: String) {
     Base("mstSvt"), Ascension("mstSvtLimitAdd"), Hidden("mstSvtChange")

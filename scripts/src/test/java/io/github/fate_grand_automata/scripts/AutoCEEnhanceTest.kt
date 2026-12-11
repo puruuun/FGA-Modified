@@ -6,8 +6,13 @@ import io.github.fate_grand_automata.scripts.modules.CEEnhanceScreens
 import io.github.lib_automata.Location
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
-import io.mockk.*
-import kotlin.test.*
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import io.mockk.verifyOrder
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.seconds
 
 class AutoCEEnhanceTest {

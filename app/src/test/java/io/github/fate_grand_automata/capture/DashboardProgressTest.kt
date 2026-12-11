@@ -4,10 +4,19 @@ import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
 import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 import kotlin.io.path.createTempDirectory
-import kotlin.test.*
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DashboardProgressTest {
     private fun week(id: Int, start: Long, end: Long, vararg missions: Int) =

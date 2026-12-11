@@ -1,7 +1,11 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.modules.FpSellGrid
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class FpSellGridTest {
     @Test fun `empty pixels and incomplete borders never count as a card`() {

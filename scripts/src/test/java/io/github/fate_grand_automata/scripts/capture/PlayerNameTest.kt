@@ -1,6 +1,9 @@
 package io.github.fate_grand_automata.scripts.capture
 
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class PlayerNameTest {
     private val red = 0xFFFF0000.toInt()

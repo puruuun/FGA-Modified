@@ -2,7 +2,9 @@ package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.event.QuestEfficiency
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class QuestEfficiencyTest {
     private fun q(id: Int, lv: String, bond: Int = 0, ap: Int = 40, spot: Int = 0) =

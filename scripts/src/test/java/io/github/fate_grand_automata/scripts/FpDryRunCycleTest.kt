@@ -2,10 +2,21 @@ package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.entrypoints.AutoFriendGacha
 import io.github.fate_grand_automata.scripts.enums.GameServer
-import io.github.fate_grand_automata.scripts.modules.*
-import io.github.lib_automata.*
-import io.mockk.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.modules.FpAutoSell
+import io.github.fate_grand_automata.scripts.modules.FpBannerReturn
+import io.github.fate_grand_automata.scripts.modules.FpSellPolicy
+import io.github.fate_grand_automata.scripts.modules.FpSellReader
+import io.github.lib_automata.Location
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.Region
+import io.mockk.Runs
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.verify
+import kotlin.test.Test
+import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 
 class FpDryRunCycleTest {
     @Test fun `dry run and zero selection stop without banner restore or resummon`() {

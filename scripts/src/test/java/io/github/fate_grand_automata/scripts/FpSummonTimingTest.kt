@@ -2,10 +2,16 @@ package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.entrypoints.AutoFriendGacha
 import io.github.fate_grand_automata.scripts.enums.GameServer
-import io.github.fate_grand_automata.scripts.modules.*
-import io.github.lib_automata.*
-import io.mockk.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.modules.FpSellReader
+import io.github.lib_automata.Location
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.Region
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 

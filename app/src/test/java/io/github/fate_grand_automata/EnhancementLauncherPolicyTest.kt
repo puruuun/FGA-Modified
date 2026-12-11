@@ -4,7 +4,9 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.ui.launcher.EnhancementLauncherPolicy
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncherResponse
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class EnhancementLauncherPolicyTest {
     @Test fun `start returns the currently shown enhancement mode`() {

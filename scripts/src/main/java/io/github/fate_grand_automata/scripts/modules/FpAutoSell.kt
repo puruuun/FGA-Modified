@@ -1,10 +1,12 @@
 package io.github.fate_grand_automata.scripts.modules
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
-import io.github.fate_grand_automata.scripts.*
+import io.github.fate_grand_automata.scripts.IFgoAutomataApi
+import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.entrypoints.AutoFriendGacha
 import io.github.fate_grand_automata.scripts.entrypoints.AutoFriendGacha.ExitException
 import io.github.fate_grand_automata.scripts.entrypoints.AutoFriendGacha.SellStep
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.lib_automata.Region
 import io.github.lib_automata.Swiper
 import javax.inject.Inject

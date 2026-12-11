@@ -2,11 +2,21 @@ package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.entrypoints.AutoFriendGacha
 import io.github.fate_grand_automata.scripts.locations.FpSellLocations
-import io.github.fate_grand_automata.scripts.modules.FpSellTiming
 import io.github.fate_grand_automata.scripts.modules.FpBannerReturn
-import io.github.lib_automata.*
-import io.mockk.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.modules.FpSellTiming
+import io.github.lib_automata.Location
+import io.github.lib_automata.Match
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.Region
+import io.mockk.clearMocks
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import io.mockk.verifyOrder
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 import kotlin.time.Duration.Companion.seconds
 
 class FpBannerReturnTest {

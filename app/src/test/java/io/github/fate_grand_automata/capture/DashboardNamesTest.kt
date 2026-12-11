@@ -4,7 +4,12 @@ import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DashboardNamesTest {
     @TempDir lateinit var directory: File

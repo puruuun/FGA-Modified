@@ -1,15 +1,23 @@
 package io.github.fate_grand_automata.capture
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.ScreenshotDir
 import io.github.fate_grand_automata.ui.account.DashboardUiFixture
-import io.github.fate_grand_automata.ui.log.*
+import io.github.fate_grand_automata.ui.log.LogFilterDialog
+import io.github.fate_grand_automata.ui.log.LogResource
+import io.github.fate_grand_automata.ui.log.LogTimeFilter
+import io.github.fate_grand_automata.ui.log.resourceLogFixture
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
 import org.junit.Rule

@@ -2,7 +2,12 @@ package io.github.fate_grand_automata.util.portraits
 
 import io.github.fate_grand_automata.repoInput
 import kotlinx.coroutines.runBlocking
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SupportImageLookupTest {
     @Test fun `share internal IDs use JP numbers and distinguish regional exclusive identities`() = runBlocking {

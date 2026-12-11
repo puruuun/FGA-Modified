@@ -1,15 +1,53 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.enums.GameServer
-import io.github.fate_grand_automata.scripts.modules.*
-import io.github.fate_grand_automata.scripts.weekly.*
 import io.github.lib_automata.MeanColor
 import io.github.lib_automata.OcrText
 import io.github.lib_automata.Location
 import io.github.fate_grand_automata.scripts.locations.WeeklyVaultAnchor
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
-import io.mockk.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
+import io.github.fate_grand_automata.scripts.weekly.BattleOutcome
+import io.github.fate_grand_automata.scripts.weekly.ChapterList
+import io.github.fate_grand_automata.scripts.weekly.ChapterVisit
+import io.github.fate_grand_automata.scripts.weekly.ListScrollbar
+import io.github.fate_grand_automata.scripts.weekly.MapLocalizer
+import io.github.fate_grand_automata.scripts.weekly.MapZoom
+import io.github.fate_grand_automata.scripts.weekly.MissionKind
+import io.github.fate_grand_automata.scripts.weekly.ProbeScope
+import io.github.fate_grand_automata.scripts.weekly.ProbeStatus
+import io.github.fate_grand_automata.scripts.weekly.Retap
+import io.github.fate_grand_automata.scripts.weekly.RouteDriver
+import io.github.fate_grand_automata.scripts.weekly.RouteEnemy
+import io.github.fate_grand_automata.scripts.weekly.RouteItem
+import io.github.fate_grand_automata.scripts.weekly.RouteMission
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import io.github.fate_grand_automata.scripts.weekly.RouteScreen
+import io.github.fate_grand_automata.scripts.weekly.SpotOutcome
+import io.github.fate_grand_automata.scripts.weekly.StopStatus
+import kotlin.test.Test
+import io.github.fate_grand_automata.scripts.modules.VaultColor
+import io.github.fate_grand_automata.scripts.modules.VaultPanel
+import io.github.fate_grand_automata.scripts.weekly.WeeklyCandidateSettings
+import io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel
+import io.github.fate_grand_automata.scripts.weekly.WeeklyProbe
+import io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver
+import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteMachine
+import io.github.fate_grand_automata.scripts.modules.WeeklyRouteScreens
+import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteSolver
+import io.github.fate_grand_automata.scripts.modules.WeeklyVaultPolicy
+import io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader
+import io.github.fate_grand_automata.scripts.weekly.WeeklyVisitOrder
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.spyk
+import io.mockk.unmockkObject
+import io.mockk.verify
 
 class WeeklyVaultTest {
     @Test fun `product driver probe accepts vault without tapping and route taps only the name line`() {

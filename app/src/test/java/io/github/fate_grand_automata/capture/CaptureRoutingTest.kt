@@ -2,7 +2,12 @@ package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.prefs.core.CaptureConnectionMode
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class CaptureRoutingTest {
     private val kr = CaptureVpnService.GAME_PACKAGE

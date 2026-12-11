@@ -2,7 +2,9 @@ package io.github.fate_grand_automata
 
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncherResponse
 import io.github.fate_grand_automata.util.skillLevelCheckAvailable
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class SkillLevelCheckAvailabilityTest {
     @Test fun `only beta and deviceTest can enable check mode`() {

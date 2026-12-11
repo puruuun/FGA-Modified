@@ -17,7 +17,6 @@ import io.github.fate_grand_automata.scripts.modules.SkillLevelScreens
 import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
 import io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver
 import io.github.fate_grand_automata.scripts.prefs.IPerServerConfigPrefs
-import io.github.fate_grand_automata.scripts.weekly.*
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Location
 import io.github.lib_automata.OcrText
@@ -33,6 +32,14 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.fate_grand_automata.scripts.weekly.BattleOutcome
+import io.github.fate_grand_automata.scripts.weekly.IWeeklyRouteSession
+import io.github.fate_grand_automata.scripts.weekly.RouteItem
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import io.github.fate_grand_automata.scripts.weekly.RouteScreen
+import io.github.fate_grand_automata.scripts.weekly.SpotOutcome
+import io.github.fate_grand_automata.scripts.weekly.StopStatus
+import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteRun
 
 // #811
 class EngineUnavailableStopTest {

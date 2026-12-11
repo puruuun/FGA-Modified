@@ -2,7 +2,13 @@ package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.modules.FpSellPolicy
 import io.github.fate_grand_automata.scripts.modules.FpSellProgress
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class FpSellProgressTest {
     private val tile = FpSellPolicy.Cell(true, FpSellPolicy.Lock.Unknown, false)

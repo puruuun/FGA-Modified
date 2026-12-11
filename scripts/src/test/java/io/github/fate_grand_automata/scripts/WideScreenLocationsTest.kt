@@ -2,7 +2,15 @@ package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
-import io.github.fate_grand_automata.scripts.locations.*
+import io.github.fate_grand_automata.scripts.locations.FpSellLocations
+import io.github.fate_grand_automata.scripts.locations.IScriptAreaTransforms
+import io.github.fate_grand_automata.scripts.locations.Locations
+import io.github.fate_grand_automata.scripts.locations.MasterLocations
+import io.github.fate_grand_automata.scripts.locations.QuestPanelLocations
+import io.github.fate_grand_automata.scripts.locations.SkillLevelLocations
+import io.github.fate_grand_automata.scripts.locations.SupportScreenLocations
+import io.github.fate_grand_automata.scripts.locations.WIDE_EDGE_INSET
+import io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations
 import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
 import io.github.fate_grand_automata.scripts.weekly.MapView
 import io.github.lib_automata.CompareBy

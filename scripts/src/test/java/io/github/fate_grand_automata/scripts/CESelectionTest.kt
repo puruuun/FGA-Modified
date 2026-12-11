@@ -4,7 +4,10 @@ import io.github.fate_grand_automata.SupportImageKind
 import io.github.fate_grand_automata.scripts.enums.BondCEEffectEnum
 import io.github.fate_grand_automata.scripts.locations.SupportScreenLocations
 import io.github.fate_grand_automata.scripts.prefs.ISupportPreferences
-import io.github.fate_grand_automata.scripts.supportSelection.*
+import io.github.fate_grand_automata.scripts.supportSelection.CESelection
+import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
+import io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionGrandChecker
+import io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionStarChecker
 import io.github.lib_automata.Match
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region

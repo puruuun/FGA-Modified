@@ -7,7 +7,10 @@ import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaCollectionNu
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class GameNamesTest {
     @TempDir lateinit var directory: File

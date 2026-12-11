@@ -1,7 +1,9 @@
 package io.github.fate_grand_automata.util
 
 import android.util.Log
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class BondLogPolicyTest {
     @Test fun `Grand CE evidence is emitted only in beta and deviceTest`() {

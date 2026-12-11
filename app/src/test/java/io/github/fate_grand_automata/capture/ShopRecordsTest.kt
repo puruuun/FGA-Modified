@@ -16,7 +16,12 @@ import java.io.File
 import java.io.InputStream
 import java.util.Collections
 import kotlin.system.measureTimeMillis
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 internal const val NICE_SHOP_FIXTURE = """[
  {"id":1,"baseShopId":1,"shopType":"none","eventId":0,"name":"친구 포인트 소환","detail":"x","payType":"friendPoint",

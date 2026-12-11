@@ -1,7 +1,14 @@
 package io.github.fate_grand_automata.capture
 
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import io.github.fate_grand_automata.battlelog.battleLogFixture
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.log.LogScreenContent

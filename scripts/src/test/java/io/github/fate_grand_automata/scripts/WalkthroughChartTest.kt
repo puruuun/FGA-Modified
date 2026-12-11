@@ -1,9 +1,30 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.EventFixtures.mission
-import io.github.fate_grand_automata.scripts.event.*
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.event.EventMissions
+import io.github.fate_grand_automata.scripts.event.EventQuest
+import io.github.fate_grand_automata.scripts.event.EventWar
+import io.github.fate_grand_automata.scripts.event.MissionGates
+import io.github.fate_grand_automata.scripts.event.OneTimeQuest
+import io.github.fate_grand_automata.scripts.event.QuestEfficiency
+import io.github.fate_grand_automata.scripts.event.QuestRelease
+import io.github.fate_grand_automata.scripts.event.StepNote
+import io.github.fate_grand_automata.scripts.event.StoryChain
+import io.github.fate_grand_automata.scripts.event.StoryEnemies
+import io.github.fate_grand_automata.scripts.event.StoryQuest
+import io.github.fate_grand_automata.scripts.event.Walkthrough
+import io.github.fate_grand_automata.scripts.event.WalkthroughInput
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
+import io.github.fate_grand_automata.scripts.event.WalkthroughState
+import io.github.fate_grand_automata.scripts.event.WalkthroughStep
+import io.github.fate_grand_automata.scripts.weekly.MissionKind
+import io.github.fate_grand_automata.scripts.weekly.RouteEnemy
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WalkthroughChartTest {
     private val modes = WalkthroughMode.values()

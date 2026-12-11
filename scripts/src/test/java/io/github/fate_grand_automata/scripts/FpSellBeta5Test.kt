@@ -1,9 +1,20 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.modules.FpSellPolicy
-import io.github.lib_automata.*
-import io.mockk.*
-import kotlin.test.*
+import io.github.lib_automata.GestureService
+import io.github.lib_automata.Location
+import io.github.lib_automata.PlatformImpl
+import io.github.lib_automata.RealSwiper
+import io.github.lib_automata.Transformer
+import io.mockk.Called
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class FpSellBeta5Test {
     @Test fun `swipe retains an evaluated row and never crosses an unread row`() {

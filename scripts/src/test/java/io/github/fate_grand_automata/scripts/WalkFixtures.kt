@@ -1,6 +1,15 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.event.*
+import io.github.fate_grand_automata.scripts.event.EventEnemies
+import io.github.fate_grand_automata.scripts.event.EventMissions
+import io.github.fate_grand_automata.scripts.event.EventQuestParser
+import io.github.fate_grand_automata.scripts.event.EventWar
+import io.github.fate_grand_automata.scripts.event.OneTimeQuest
+import io.github.fate_grand_automata.scripts.event.StoryEnemies
+import io.github.fate_grand_automata.scripts.event.StoryQuest
+import io.github.fate_grand_automata.scripts.event.WalkthroughInput
+import io.github.fate_grand_automata.scripts.event.WalkthroughState
+import io.github.fate_grand_automata.scripts.event.WalkthroughStep
 import io.github.fate_grand_automata.scripts.weekly.FieldAi
 import io.github.fate_grand_automata.scripts.weekly.FieldEnd
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest

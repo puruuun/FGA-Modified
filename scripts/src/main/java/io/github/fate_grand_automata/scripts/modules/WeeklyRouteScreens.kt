@@ -1,10 +1,10 @@
 package io.github.fate_grand_automata.scripts.modules
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
-import io.github.fate_grand_automata.scripts.prefs.FeatureTuning
-
-import io.github.fate_grand_automata.scripts.*
+import io.github.fate_grand_automata.scripts.IFgoAutomataApi
+import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations
+import io.github.fate_grand_automata.scripts.prefs.FeatureTuning
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.weekly.RouteScreen
 import javax.inject.Inject
 

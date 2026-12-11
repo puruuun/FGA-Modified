@@ -1,18 +1,28 @@
 package io.github.fate_grand_automata.ui.account
 
 import android.content.Context
-import androidx.compose.runtime.*
 import androidx.test.core.app.ApplicationProvider
-import io.github.fate_grand_automata.capture.*
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
-import io.github.fate_grand_automata.ui.log.*
-import io.github.fate_grand_automata.ui.more.*
 import io.github.lib_automata.Size
 import io.github.fate_grand_automata.util.DisplayHelper
 import io.github.fate_grand_automata.util.CutoutManager
 import io.github.fate_grand_automata.runner.GameAreaCaptureSignal
 import java.io.File
+import io.github.fate_grand_automata.ui.more.AdditionalToolsContent
+import io.github.fate_grand_automata.capture.AtlasBasic
+import io.github.fate_grand_automata.capture.CaptureAccount
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import io.github.fate_grand_automata.ui.more.GameAreaPreviewManager
+import io.github.fate_grand_automata.ui.log.LocalLogIconLoader
+import io.github.fate_grand_automata.ui.more.MoreOptionsContent
+import io.github.fate_grand_automata.ui.more.additionalFeaturesGroup
+import io.github.fate_grand_automata.capture.dashboardData
+import io.github.fate_grand_automata.capture.dashboardState
+import io.github.fate_grand_automata.ui.log.localIconLoader
+import io.github.fate_grand_automata.ui.log.localIconNames
+import androidx.compose.runtime.remember
 
 internal class DashboardUiFixture {
     val context = ApplicationProvider.getApplicationContext<Context>()

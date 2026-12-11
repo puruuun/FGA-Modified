@@ -3,7 +3,12 @@ package io.github.fate_grand_automata.ui.more
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.capture.*
+import io.github.fate_grand_automata.capture.CaptureTracker
+import io.github.fate_grand_automata.capture.ExtractionResult
+import io.github.fate_grand_automata.capture.GameNames
+import io.github.fate_grand_automata.capture.IconPrefetchJob
+import io.github.fate_grand_automata.capture.IconPrefetchProgress
+import io.github.fate_grand_automata.capture.SupportImageTasks
 import io.github.fate_grand_automata.ui.log.LogIconLoader
 import io.github.fate_grand_automata.util.StorageProvider
 import io.github.fate_grand_automata.util.SupportImageExtractor

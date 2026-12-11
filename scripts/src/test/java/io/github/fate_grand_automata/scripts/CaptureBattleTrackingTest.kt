@@ -1,20 +1,38 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.capture.*
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
-import io.github.fate_grand_automata.scripts.enums.*
 import io.github.fate_grand_automata.scripts.models.BondFrame
 import io.github.fate_grand_automata.scripts.models.BondValue
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
-import io.github.fate_grand_automata.scripts.modules.*
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.Match
 import io.github.lib_automata.Pattern
-import io.mockk.*
-import kotlin.test.*
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import io.github.fate_grand_automata.scripts.modules.BondReader
+import io.github.fate_grand_automata.scripts.modules.BondTracker
+import io.mockk.Called
+import io.github.fate_grand_automata.scripts.modules.CaptureBattleTracker
+import io.github.fate_grand_automata.scripts.capture.CapturedBattle
+import io.github.fate_grand_automata.scripts.capture.CapturedBond
+import io.github.fate_grand_automata.scripts.enums.GameServer
+import io.github.fate_grand_automata.scripts.enums.GameServers
+import io.github.fate_grand_automata.scripts.capture.ICaptureFeed
+import io.github.fate_grand_automata.scripts.enums.MaterialEnum
+import io.github.fate_grand_automata.scripts.modules.MaterialsTracker
+import io.mockk.Runs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import io.mockk.just
 
 class CaptureBattleTrackingTest {
     private class Feed : ICaptureFeed {

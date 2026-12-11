@@ -4,7 +4,11 @@ import io.github.fate_grand_automata.scripts.weekly.MapView
 import io.github.fate_grand_automata.scripts.weekly.PlaceholderMap
 import io.github.fate_grand_automata.scripts.weekly.WarMap
 import kotlin.math.abs
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // docs/design/0009-weekly-mission-route.md
 class WeeklyPlaceholderMapTest {

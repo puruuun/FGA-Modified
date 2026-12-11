@@ -2,10 +2,19 @@ package io.github.fate_grand_automata.qa.suites
 
 import io.github.fate_grand_automata.qa.FixtureApi
 import io.github.fate_grand_automata.scripts.Images
-import io.github.fate_grand_automata.scripts.locations.*
-import io.github.fate_grand_automata.scripts.modules.*
-import io.github.fate_grand_automata.scripts.weekly.*
-import org.json.*
+import io.github.fate_grand_automata.scripts.weekly.AtlasAssets
+import org.json.JSONArray
+import org.json.JSONObject
+import io.github.fate_grand_automata.scripts.weekly.ListScrollbar
+import io.github.fate_grand_automata.scripts.weekly.MapLocalizer
+import io.github.fate_grand_automata.scripts.weekly.MapView
+import io.github.fate_grand_automata.scripts.weekly.MapZoom
+import io.github.fate_grand_automata.scripts.locations.QuestPanelLocations
+import io.github.fate_grand_automata.scripts.modules.QuestPanelReader
+import io.github.fate_grand_automata.scripts.modules.WeeklyRepeatDialog
+import io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver
+import io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations
+import io.github.fate_grand_automata.scripts.modules.WeeklyRouteScreens
 
 internal fun FixtureApi.verifyWeeklyNavigation(): JSONObject {
     check(!live) { "navigation QA is offline only" }

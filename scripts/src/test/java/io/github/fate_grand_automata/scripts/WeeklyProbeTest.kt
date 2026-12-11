@@ -1,7 +1,25 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.weekly.BattleOutcome
+import io.github.fate_grand_automata.scripts.weekly.ChapterList
+import io.github.fate_grand_automata.scripts.weekly.ProbeEvidence
+import io.github.fate_grand_automata.scripts.weekly.ProbeResult
+import io.github.fate_grand_automata.scripts.weekly.ProbeScope
+import io.github.fate_grand_automata.scripts.weekly.ProbeStatus
+import io.github.fate_grand_automata.scripts.weekly.RouteDriver
+import io.github.fate_grand_automata.scripts.weekly.RouteItem
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import io.github.fate_grand_automata.scripts.weekly.RouteScreen
+import io.github.fate_grand_automata.scripts.weekly.SpotOutcome
+import io.github.fate_grand_automata.scripts.weekly.WeeklyCandidateSettings
+import io.github.fate_grand_automata.scripts.weekly.WeeklyProbe
+import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteMachine
+import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteSolver
+import io.github.fate_grand_automata.scripts.weekly.WeeklyVisitOrder
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.fail
 
 class WeeklyProbeTest {
     private fun quest(id: Int, war: Int = 100, map: Int = 1, type: String = "free", ap: Int = 5) =

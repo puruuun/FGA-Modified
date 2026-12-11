@@ -7,7 +7,9 @@ import io.github.fate_grand_automata.scripts.enums.supportClassOfServantClass
 import io.github.fate_grand_automata.util.chaldea.BuiltinSupportId
 import io.github.fate_grand_automata.util.chaldea.MemoryPrefs
 import kotlinx.coroutines.runBlocking
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class SupportClassAutoSelectTest {
     private fun rec(id: Int, number: Int, clazz: String) =

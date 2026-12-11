@@ -1,7 +1,17 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.weekly.MapFit
+import io.github.fate_grand_automata.scripts.weekly.MapView
+import io.github.fate_grand_automata.scripts.weekly.PlaceholderMap
+import io.github.fate_grand_automata.scripts.weekly.ScreenPoint
+import io.github.fate_grand_automata.scripts.weekly.WeeklyPanelClose
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.fail
 
 class WeeklyPanelCloseTest {
     @Test fun `missed taps stop immediately when map arrives on attempt one two or three`() {

@@ -1,13 +1,25 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.locations.WeeklyVaultAnchor
-import io.github.fate_grand_automata.scripts.modules.*
-import io.github.fate_grand_automata.scripts.weekly.*
 import io.github.lib_automata.Location
 import io.github.lib_automata.Region
 import java.io.File
 import kotlin.random.Random
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.weekly.ListMotion
+import io.github.fate_grand_automata.scripts.weekly.ListScanFrame
+import io.github.fate_grand_automata.scripts.weekly.ListScrollbar
+import io.github.fate_grand_automata.scripts.weekly.ListSearchDirection
+import io.github.fate_grand_automata.scripts.weekly.ListSignature
+import kotlin.test.Test
+import io.github.fate_grand_automata.scripts.modules.VaultColor
+import io.github.fate_grand_automata.scripts.modules.VaultPanel
+import io.github.fate_grand_automata.scripts.weekly.WeeklyListScan
+import io.github.fate_grand_automata.scripts.modules.WeeklyVaultPolicy
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WeeklyVaultScanTest {
     private val down = ListSearchDirection.Down

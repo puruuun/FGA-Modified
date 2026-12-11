@@ -1,11 +1,14 @@
 package io.github.fate_grand_automata.capture
 
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.more.AdditionalToolsContent
 import io.github.fate_grand_automata.ui.screenshotRules
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

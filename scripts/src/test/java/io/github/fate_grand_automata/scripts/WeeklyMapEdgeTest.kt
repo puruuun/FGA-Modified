@@ -1,8 +1,17 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.weekly.*
+import io.github.fate_grand_automata.scripts.weekly.MapLocalizer
+import io.github.fate_grand_automata.scripts.weekly.MapView
+import io.github.fate_grand_automata.scripts.weekly.ProbeStatus
+import io.github.fate_grand_automata.scripts.weekly.ScreenPoint
+import io.github.fate_grand_automata.scripts.weekly.VerticalMapDrag
 import kotlin.math.abs
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WeeklyMapEdgeTest {
     @Test fun `measured portrait diamonds and AP blocks include twelve pixel margins`() {

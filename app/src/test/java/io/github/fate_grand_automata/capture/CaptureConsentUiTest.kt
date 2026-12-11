@@ -16,7 +16,9 @@ import io.github.fate_grand_automata.ui.md_theme_dark_primary
 import io.github.fate_grand_automata.ui.md_theme_light_onPrimary
 import io.github.fate_grand_automata.ui.md_theme_light_primary
 import io.github.fate_grand_automata.ui.screenshotRules
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

@@ -2,11 +2,21 @@ package io.github.fate_grand_automata.util.chaldea
 
 import io.github.fate_grand_automata.prefs.core.SupportPrefsCore
 import io.github.fate_grand_automata.scripts.enums.SupportClass
-import io.github.fate_grand_automata.scripts.enums.supportClassOfServantClass
 import io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum
-import io.github.fate_grand_automata.util.portraits.*
+import io.github.fate_grand_automata.scripts.enums.supportClassOfServantClass
+import io.github.fate_grand_automata.util.portraits.ServantPortraitFolder
+import io.github.fate_grand_automata.util.portraits.SupportCatalogEntry
+import io.github.fate_grand_automata.util.portraits.SupportCatalogKind
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 enum class SupportImageOrigin { Saved, Builtin, Download }
 enum class SupportImportWarning { FriendCount, Metadata, ServantImage, CEImage }

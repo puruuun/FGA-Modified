@@ -3,7 +3,13 @@ package io.github.fate_grand_automata.scripts
 import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
 import java.io.File
 import kotlin.io.path.createTempDirectory
-import kotlin.test.*
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WeeklyWeekAtTest {
     private fun set(id: Int, start: Long, end: Long, vararg missions: Int, type: String = "weekly") =

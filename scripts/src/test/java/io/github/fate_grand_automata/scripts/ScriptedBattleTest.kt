@@ -1,8 +1,20 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.event.*
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.event.StepNote
+import io.github.fate_grand_automata.scripts.event.Walkthrough
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
+import io.github.fate_grand_automata.scripts.event.WalkthroughStep
+import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
+import io.github.fate_grand_automata.scripts.weekly.CappedWave
+import io.github.fate_grand_automata.scripts.weekly.FieldAi
+import io.github.fate_grand_automata.scripts.weekly.FieldEnd
+import io.github.fate_grand_automata.scripts.weekly.MissionKind
+import io.github.fate_grand_automata.scripts.weekly.RouteEnemy
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ScriptedBattleTest {
     private fun base(id: Int, warId: Int) = RouteQuest(id, warId, 0, "", "", "q$id", 0, "event", "close")

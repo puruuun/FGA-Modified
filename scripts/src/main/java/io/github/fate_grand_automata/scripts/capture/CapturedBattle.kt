@@ -1,6 +1,9 @@
 package io.github.fate_grand_automata.scripts.capture
 
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 data class CapturedBond(
     val slot: Int,

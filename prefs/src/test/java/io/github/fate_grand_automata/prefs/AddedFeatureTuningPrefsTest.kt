@@ -5,7 +5,8 @@ import io.github.fate_grand_automata.prefs.core.AddedFeatureTuningPrefsCore
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.scripts.prefs.FeatureTuning
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.milliseconds
 
 class AddedFeatureTuningPrefsTest {

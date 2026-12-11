@@ -1,12 +1,17 @@
 package io.github.fate_grand_automata.ui.log
 
 import io.github.fate_grand_automata.battlelog.battleLogFixture
-import io.github.fate_grand_automata.capture.*
+import io.github.fate_grand_automata.capture.CaptureLogItem
+import io.github.fate_grand_automata.capture.outsideFixture
 import io.github.fate_grand_automata.scripts.capture.GainedItem
 import io.github.fate_grand_automata.scripts.capture.RunGains
 import java.time.Instant
 import java.util.TimeZone
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class LogProfileTest {
     private val now = Instant.parse("2026-11-09T05:00:00Z").toEpochMilli()

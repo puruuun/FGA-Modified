@@ -2,7 +2,10 @@ package io.github.fate_grand_automata.capture
 
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class LegacyEventCacheTest {
     @TempDir lateinit var directory: File

@@ -1,13 +1,22 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.locations.WIDE_EDGE_INSET
-import io.github.fate_grand_automata.scripts.modules.*
-import io.github.fate_grand_automata.scripts.weekly.*
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.modules.FpSellPolicy
+import io.github.fate_grand_automata.scripts.modules.FpSellProgress
+import io.github.fate_grand_automata.scripts.modules.FpSellReader
+import io.github.fate_grand_automata.scripts.weekly.ListScanFrame
+import io.github.fate_grand_automata.scripts.weekly.ListScrollbar
+import io.github.fate_grand_automata.scripts.weekly.ListSearchDirection
+import kotlin.test.Test
+import io.github.fate_grand_automata.scripts.weekly.WeeklyListScan
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class ScrollbarFixtureTest {
     private fun gray(path: String): Array<DoubleArray> {

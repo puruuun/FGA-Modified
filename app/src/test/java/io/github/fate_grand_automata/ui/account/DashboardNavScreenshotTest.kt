@@ -1,10 +1,21 @@
 package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import io.github.fate_grand_automata.battlelog.battleLogFixture
-import io.github.fate_grand_automata.capture.*
+import io.github.fate_grand_automata.capture.DashboardClassBoard
+import io.github.fate_grand_automata.capture.DashboardCommandCodes
+import io.github.fate_grand_automata.capture.DashboardData
+import io.github.fate_grand_automata.capture.DashboardEquip
+import io.github.fate_grand_automata.capture.DashboardPresent
+import io.github.fate_grand_automata.capture.DashboardPresentBox
+import io.github.fate_grand_automata.capture.DashboardSummon
+import io.github.fate_grand_automata.capture.DashboardSummonLog
+import io.github.fate_grand_automata.capture.DashboardSummons
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot

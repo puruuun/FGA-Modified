@@ -1,6 +1,10 @@
 package io.github.fate_grand_automata.capture
 
-import kotlin.test.*
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class FriendRoutingTest {
     @BeforeTest fun reset() {

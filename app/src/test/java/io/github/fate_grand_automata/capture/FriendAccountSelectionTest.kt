@@ -4,7 +4,9 @@ import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
 import io.github.fate_grand_automata.ui.more.FriendManagerAccount
 import io.github.fate_grand_automata.ui.more.defaultFriendAccount
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class FriendAccountSelectionTest {
     private fun account(id: String, updated: Long) = FriendManagerAccount(

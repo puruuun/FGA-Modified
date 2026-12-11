@@ -1,11 +1,19 @@
 package io.github.fate_grand_automata.ui.account
 
-import io.github.fate_grand_automata.capture.*
 import io.github.fate_grand_automata.scripts.capture.OwnFormations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
+import io.github.fate_grand_automata.capture.DashboardClassBoard
+import io.github.fate_grand_automata.capture.DashboardCommandCodes
+import io.github.fate_grand_automata.capture.DashboardData
+import io.github.fate_grand_automata.capture.DashboardItem
+import io.github.fate_grand_automata.capture.DashboardPresentBox
+import io.github.fate_grand_automata.capture.DashboardServant
+import io.github.fate_grand_automata.capture.DashboardSummons
+import io.github.fate_grand_automata.capture.DashboardTeapots
+import io.github.fate_grand_automata.capture.InventoryGroup
 
 class DashboardSectionsTest {
     private fun data(

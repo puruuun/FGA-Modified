@@ -1,7 +1,11 @@
 package io.github.fate_grand_automata.scripts.capture
 
-import kotlinx.serialization.json.*
-import kotlin.test.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class AccountRoutingTest {
     private fun owner(rows: String, updated: String = "[]") = AccountRouting.friendOwner(

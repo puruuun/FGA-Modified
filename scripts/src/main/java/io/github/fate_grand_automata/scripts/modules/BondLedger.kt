@@ -1,6 +1,8 @@
 package io.github.fate_grand_automata.scripts.modules
 
-import io.github.fate_grand_automata.scripts.models.*
+import io.github.fate_grand_automata.scripts.models.BondSlotSummary
+import io.github.fate_grand_automata.scripts.models.BondSummary
+import io.github.fate_grand_automata.scripts.models.BondValue
 
 /** One entry per quest and result column (1..5), independent of screen retries. */
 class BondLedger {
