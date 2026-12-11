@@ -19,12 +19,12 @@ spotless {
     val ktlintVersion = libs.versions.ktlint.version.get()
     kotlin {
         target("**/*.kt")
-        targetExclude("**/build/**")
+        targetExclude("**/build/**", ".claude/**")
         ktlint(ktlintVersion)
     }
     kotlinGradle {
         target("**/*.gradle.kts")
-        targetExclude("**/build/**")
+        targetExclude("**/build/**", ".claude/**")
         ktlint(ktlintVersion)
     }
 }
