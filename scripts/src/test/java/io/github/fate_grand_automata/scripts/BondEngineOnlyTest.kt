@@ -347,7 +347,7 @@ class BondEngineOnlyTest {
     }
 
     @Test
-    fun `without a level the MAX stop follows the digit-width rule of two frames, and the log says why the level is unknown`() {
+    fun `without a level the MAX stop follows the digit-width rule of two frames, and logs why the level is unknown`() {
         for ((width, stops) in listOf(50 to true, 21 to false, null to false)) {
             val f =
                 BondReaderFixture(popup = true, levelPixels = width?.let { levelCropPixels(it) } ?: ByteArray(90 * 55))

@@ -198,7 +198,7 @@ class WeeklyVaultTest {
     }
 
     @Test
-    fun `a panel shown where the chapter list could be is closed only with its emblems, and a pinch that opened one is unmeasured`() {
+    fun `a panel where the chapter list could be closes only with its emblems, a pinch opening one is unmeasured`() {
         var closed = 0
         assertTrue(WeeklyLatePanel.leaveShown({ RouteScreen.List }, { true }) { closed++ })
         assertFalse(WeeklyLatePanel.leaveShown({ RouteScreen.List }, { false }) { closed++ })
@@ -211,7 +211,7 @@ class WeeklyVaultTest {
     }
 
     @Test
-    fun `the map is asked for again only after a panel was closed, and the panel is closed only when there was no map evidence`() {
+    fun `the map is asked for again only after a panel closed, and the panel closes only without map evidence`() {
         var closes = 0
         var onMap = false
         assertTrue(WeeklyLatePanel.mapOrClosePanel({ true }) { closes++; true })

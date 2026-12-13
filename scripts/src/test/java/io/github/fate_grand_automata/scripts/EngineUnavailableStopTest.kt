@@ -187,7 +187,7 @@ class EngineUnavailableStopTest {
     }
 
     @Test
-    fun `with the reader diagnostics switch on a gone engine still ends the dialog and panel reads, after the record`() {
+    fun `with the reader diagnostics on a gone engine still ends the dialog and panel reads, after the record`() {
         val f = SkillReaderFixture()
         val sink = RecordingSink()
         val recorder = io.github.fate_grand_automata.scripts.modules.SkillLevelEngineRecorder(f.api, sink)
@@ -443,7 +443,7 @@ class EngineUnavailableStopTest {
         }
 
     @Test
-    fun `the decorator ends the run on an unavailable answer of a gone engine, and of the Korean recogniser with the engine up`() {
+    fun `the decorator ends the run on an unavailable answer of a gone engine, or the Korean recogniser with it up`() {
         val unavailable = io.github.fate_grand_automata.scripts.modules.EngineWeekly.unknown(
             EngineWeeklyUnknownReason.Unavailable,
             "no engine"
@@ -517,7 +517,7 @@ class EngineUnavailableStopTest {
     }
 
     @Test
-    fun `an engine error on the vault AP read, after the name read, ends the route and the yellow panel is not tapped`() {
+    fun `an engine error on the vault AP read, after the name read, ends the route without a yellow panel tap`() {
         val fake = FakeWeeklyEngine(
             mapOf(
                 WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.text("宝物庫の扉を開け 初級")),

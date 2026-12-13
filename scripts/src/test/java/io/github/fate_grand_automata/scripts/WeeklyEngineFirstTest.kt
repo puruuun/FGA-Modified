@@ -1166,7 +1166,7 @@ class WeeklyEngineFirstTest {
     }
 
     @Test
-    fun `a crop error on the vault name that the engine survives gives no name, and the AP is read and the panel accepted`() {
+    fun `a crop error on the vault name the engine survives gives no name, and the AP is read, the panel accepted`() {
         val f = VaultFixture()
         val yellow = io.github.lib_automata.MeanColor(255.0, 190.0, 0.0)
         every { with(f.api) { f.anchor.color.getPattern(any()) } } returns mockk<Pattern>(relaxed = true).also {

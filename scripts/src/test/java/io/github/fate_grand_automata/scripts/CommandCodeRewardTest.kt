@@ -245,7 +245,7 @@ class CommandCodeRewardTest {
     }
 
     @Test
-    fun `a frame matching both the CE reward and the label notifies CEGet on the next detail screen when Stop on CE GET is off`() {
+    fun `a frame matching both CE reward and label notifies CEGet on next detail screen when Stop on CE GET is off`() {
         val f = Fixture(stopOnCeGet = false)
         assertEquals(AutoBattle.ExitReason.Abort, f.run(bond10AndLabel, details))
         assertEquals(listOf("center", "close"), f.trace)

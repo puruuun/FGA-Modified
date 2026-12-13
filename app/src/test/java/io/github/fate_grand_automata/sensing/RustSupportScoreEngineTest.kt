@@ -600,7 +600,7 @@ class RustSupportScoreEngineTest {
     }
 
     @Test
-    fun `a malformed skill reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+    fun `a malformed skill reply, another reader's too, or a library throw is an engine error that ends the engine`() {
         val cases: List<(FakeNative) -> ScoreNative> = listOf(
             { n ->
                 object : ScoreNative by n {
@@ -681,7 +681,7 @@ class RustSupportScoreEngineTest {
     }
 
     @Test
-    fun `a malformed turns reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+    fun `a malformed turns reply, another reader's too, or a library throw is an engine error that ends the engine`() {
         val cases: List<(FakeNative) -> ScoreNative> = listOf(
             { n ->
                 object : ScoreNative by n {
@@ -837,7 +837,7 @@ class RustSupportScoreEngineTest {
     }
 
     @Test
-    fun `a malformed weekly reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+    fun `a malformed weekly reply, another reader's too, or a library throw is an engine error that ends the engine`() {
         val cases: List<(FakeNative) -> ScoreNative> = listOf(
             { n ->
                 object : ScoreNative by n {
@@ -1124,7 +1124,7 @@ class RustSupportScoreEngineTest {
     }
 
     @Test
-    fun `a malformed gift box count reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+    fun `a malformed gift count reply, another reader's too, or a library throw is an engine error ending it`() {
         val cases: List<(FakeNative) -> ScoreNative> = listOf(
             { n ->
                 object : ScoreNative by n {
@@ -1731,7 +1731,7 @@ class RustSupportScoreEngineTest {
     }
 
     @Test
-    fun `a stuck call's late return is dropped and leaves its model, and later runs end their wait asking for a restart`() {
+    fun `a stuck call's late return is dropped, leaves its model, and later runs end their wait asking to restart`() {
         val lock = ReentrantLock()
         val slot = AtomicBoolean(false)
         val abandoned = AbandonedCalls()

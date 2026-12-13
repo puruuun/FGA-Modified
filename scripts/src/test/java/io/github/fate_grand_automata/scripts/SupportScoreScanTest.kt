@@ -1016,7 +1016,7 @@ class SupportScoreScanTest {
     }
 
     @Test
-    fun `a field cut by the bottom of the game area still goes to the engine and is logged with its crop_size answer`() {
+    fun `a field cut by the game area bottom still goes to the engine and is logged with its crop_size answer`() {
         val scan = Scan(total = 3, pitch = 440)
         val result = scan.run()
         assertThat(scan.engine.reads.size).isEqualTo(3)
@@ -1170,7 +1170,7 @@ class SupportScoreScanTest {
     private fun Scan.rowLinesWithoutTime(result: ScoreScanResult) = lines(result).map { JsonObject(it - "time") }
 
     @Test
-    fun `the native frame is taken after the rows are logged, before the pre-scroll check, and not on an unchanged screen`() {
+    fun `the native frame is taken after rows are logged, before the pre-scroll check, not on an unchanged screen`() {
         val scan = Scan(total = 7)
         val result = scan.run()
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.Bottom)
@@ -2097,7 +2097,7 @@ class SupportScoreScanTest {
     }
 
     @Test
-    fun `the search finds a field moved up, skips offsets outside the frame and still checks the mapped place at an edge`() {
+    fun `search finds a field moved up, skips offsets outside the frame, still checks the mapped place at an edge`() {
         val map = ScoreScanNativeMap(Size(2560, 1440), Size(1280, 720), Location(0, 0))
         val frame = texture(2560, 1440)
         val up = checkAt(frame, map, Region(600, 300, 60, 30), -5)

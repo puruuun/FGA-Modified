@@ -398,7 +398,7 @@ class SupportEngineStopTest {
     }
 
     @Test
-    fun `with the real NP level reader on the engine a refused row is passed over and a lost engine stops the selection`() {
+    fun `with the real NP level reader on the engine a refused row is skipped and a lost engine stops the selection`() {
         val refusing = FakeNpEngine(listOf(
             NpAnswers.refused(EngineNpUnknownReason.LowConfidence),
             NpAnswers.refused(EngineNpUnknownReason.Format),
@@ -421,7 +421,7 @@ class SupportEngineStopTest {
     }
 
     @Test
-    fun `a score or NP level read that did not answer within its deadline stops the selection with the restart reason`() {
+    fun `a score or NP level read that missed its deadline stops the selection with the restart reason`() {
         val score = engineTimedOut("readScore")
         val run = Run(
             class62 = true,

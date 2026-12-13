@@ -87,7 +87,7 @@ class OriginalFgaImporterTest {
     }
 
     @Test
-    fun `an export that still carries the retired support list filter switch neither keeps it nor duplicates a config`() {
+    fun `an export still carrying the retired support list filter switch neither keeps it nor duplicates a config`() {
         val source = dir("beta11")
         // #695
         script(source, "old.fga", values() + ("support_list_filter" to true))

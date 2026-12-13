@@ -57,7 +57,7 @@ class ScoreScanNativeMapTest {
     }
 
     @Test
-    fun `a field lands on the native pixels the script means, within the two half-pixel roundings of the 720p capture`() {
+    fun `a field lands on the native pixels the script means, within two half-pixel roundings of the 720p capture`() {
         for (case in cases) for (field in fields) {
             val native = case.map.toNative(case.transformer.toImage(field))
             val screen = case.transformer.toScreen(field)

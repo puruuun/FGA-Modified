@@ -96,7 +96,7 @@ class SkillLevelDeviceTest {
         verify(exactly=0) { with(run.api) { any<Duration>().wait(any()) } }
     }
     @Test
-    fun `the real dialog reader leaves a refused side unread with its reason and keeps next one for an inferred zero`() {
+    fun `the real dialog reader leaves a refused side unread with its reason, keeps next one for an inferred zero`() {
         val f = SkillReaderFixture()
         val engine = FakeSkillEngine(mapOf(
             SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.refused(EngineSkillUnknownReason.Blank, "")),
