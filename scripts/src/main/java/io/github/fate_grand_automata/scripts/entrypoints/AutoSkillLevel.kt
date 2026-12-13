@@ -1,25 +1,25 @@
 package io.github.fate_grand_automata.scripts.entrypoints
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.SkillLevelLocations
 import io.github.fate_grand_automata.scripts.modules.ConnectionRetry
 import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
-import io.github.fate_grand_automata.scripts.modules.throwIfStopped
 import io.github.fate_grand_automata.scripts.modules.NoSkillLevelEngine
-import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
+import io.github.fate_grand_automata.scripts.modules.SkillLevelCheckFlow
 import io.github.fate_grand_automata.scripts.modules.SkillLevelDevice
 import io.github.fate_grand_automata.scripts.modules.SkillLevelDigits
+import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
 import io.github.fate_grand_automata.scripts.modules.SkillLevelFlow
-import io.github.fate_grand_automata.scripts.modules.SkillLevelRun
-import io.github.fate_grand_automata.scripts.modules.SkillLevelCheckFlow
-import io.github.fate_grand_automata.scripts.modules.SkillLevelStep
 import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
-import io.github.fate_grand_automata.scripts.modules.SkillLevelScreens
 import io.github.fate_grand_automata.scripts.modules.SkillLevelPanelReader
+import io.github.fate_grand_automata.scripts.modules.SkillLevelRun
+import io.github.fate_grand_automata.scripts.modules.SkillLevelScreens
+import io.github.fate_grand_automata.scripts.modules.SkillLevelStep
 import io.github.fate_grand_automata.scripts.modules.SlotResult
+import io.github.fate_grand_automata.scripts.modules.throwIfStopped
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.ScriptAbortException
@@ -40,25 +40,30 @@ abstract class SkillLevelScript(
     val mode: SkillLevelMode,
     private val engine: SkillLevelEngine = NoSkillLevelEngine,
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
-    private val connectionRetry: ConnectionRetry = ConnectionRetry(api)
-) : EntryPoint(exitManager), IFgoAutomataApi by api {
+    private val connectionRetry: ConnectionRetry = ConnectionRetry(api),
+) : EntryPoint(exitManager),
+    IFgoAutomataApi by api {
 
     sealed class ExitReason(
         /** Readable name for logs. Never derive it from the class: release builds obfuscate class names. */
-        val logName: String
+        val logName: String,
     ) {
         /** The flow ran through every slot; the per-slot results say how each one ended. */
         class Done(val results: List<SlotResult>) : ExitReason("Done")
         data object NoServantSelected : ExitReason("NoServantSelected")
+
         /** The skill / append enhancement screen is not showing. */
         data object WrongScreen : ExitReason("WrongScreen")
         data object UnsupportedServer : ExitReason("UnsupportedServer")
+
         /** Every slot is set to 0 (off). */
         data object NothingSelected : ExitReason("NothingSelected")
+
         /** The OCR engine cannot be used, so nothing that spends QP ran or goes on; [reason] is the engine's own text. */
-        class EngineUnavailable(val reason: String, val results: List<SlotResult> = emptyList()) : ExitReason(
-            "EngineUnavailable"
-        )
+        class EngineUnavailable(val reason: String, val results: List<SlotResult> = emptyList()) :
+            ExitReason(
+                "EngineUnavailable",
+            )
         class Abort(val results: List<SlotResult>) : ExitReason("Abort")
         class Unexpected(val exception: Exception, val results: List<SlotResult>) : ExitReason("Unexpected")
     }
@@ -66,7 +71,7 @@ abstract class SkillLevelScript(
     class ExitException(
         val reason: ExitReason,
         val mode: SkillLevelMode,
-        val step: SkillLevelStep = SkillLevelStep.Select
+        val step: SkillLevelStep = SkillLevelStep.Select,
     ) : Exception()
 
     private var flow: SkillLevelRun? = null
@@ -83,23 +88,27 @@ abstract class SkillLevelScript(
             // A stop pressed while the engine loaded is the user's stop, not the engine's failure.
             if (exitManager.isExitRequested) throw aborted()
             log(
-                "stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=EngineUnavailable detail=${e.reason}"
+                "stop slot=${flow?.activeSlot?.plus(
+                    1,
+                ) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=EngineUnavailable detail=${e.reason}",
             )
             throw ExitException(
                 ExitReason.EngineUnavailable(e.reason, flow?.results.orEmpty()),
                 mode,
-                flow?.activeStep ?: SkillLevelStep.Select
+                flow?.activeStep ?: SkillLevelStep.Select,
             )
         } catch (e: ScriptAbortException) {
             throw aborted()
         } catch (e: Exception) {
             log(
-                "stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=Unexpected error=${e.message}"
+                "stop slot=${flow?.activeSlot?.plus(
+                    1,
+                ) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=Unexpected error=${e.message}",
             )
             throw ExitException(
                 ExitReason.Unexpected(e, flow?.results.orEmpty()),
                 mode,
-                flow?.activeStep ?: SkillLevelStep.Select
+                flow?.activeStep ?: SkillLevelStep.Select,
             )
         }
     }
@@ -144,11 +153,15 @@ abstract class SkillLevelScript(
 
 @ScriptScope
 class AutoSkillLevel @Inject constructor(
-    exitManager: ExitManager, api: IFgoAutomataApi, loc: SkillLevelLocations,
-    screens: SkillLevelScreens, digits: SkillLevelDigits, panelReader: SkillLevelPanelReader,
+    exitManager: ExitManager,
+    api: IFgoAutomataApi,
+    loc: SkillLevelLocations,
+    screens: SkillLevelScreens,
+    digits: SkillLevelDigits,
+    panelReader: SkillLevelPanelReader,
     engine: SkillLevelEngine = NoSkillLevelEngine,
     addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
-    connectionRetry: ConnectionRetry = ConnectionRetry(api)
+    connectionRetry: ConnectionRetry = ConnectionRetry(api),
 ) : SkillLevelScript(
     exitManager,
     api,
@@ -159,16 +172,20 @@ class AutoSkillLevel @Inject constructor(
     SkillLevelMode.Skill,
     engine,
     addedTuning,
-    connectionRetry
+    connectionRetry,
 )
 
 @ScriptScope
 class AutoAppendLevel @Inject constructor(
-    exitManager: ExitManager, api: IFgoAutomataApi, loc: SkillLevelLocations,
-    screens: SkillLevelScreens, digits: SkillLevelDigits, panelReader: SkillLevelPanelReader,
+    exitManager: ExitManager,
+    api: IFgoAutomataApi,
+    loc: SkillLevelLocations,
+    screens: SkillLevelScreens,
+    digits: SkillLevelDigits,
+    panelReader: SkillLevelPanelReader,
     engine: SkillLevelEngine = NoSkillLevelEngine,
     addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
-    connectionRetry: ConnectionRetry = ConnectionRetry(api)
+    connectionRetry: ConnectionRetry = ConnectionRetry(api),
 ) : SkillLevelScript(
     exitManager,
     api,
@@ -179,5 +196,5 @@ class AutoAppendLevel @Inject constructor(
     SkillLevelMode.Append,
     engine,
     addedTuning,
-    connectionRetry
+    connectionRetry,
 )

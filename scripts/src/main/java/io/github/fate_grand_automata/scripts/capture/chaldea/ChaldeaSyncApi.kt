@@ -112,6 +112,7 @@ sealed interface ChaldeaSyncStatus {
     data object BackupFailed : ChaldeaSyncStatus
     data object AccountNotIdentified : ChaldeaSyncStatus
     data object PatchTooLarge : ChaldeaSyncStatus
+
     /**
      * A write was undone from the backup. Reported for one server when its own failed write was restored (the
      * result of that target), and globally when the recovery of an interrupted write found at start restored the file:
@@ -138,7 +139,9 @@ sealed interface ChaldeaSyncStatus {
             is OwnerChanged,
             is BackupFailed,
             is AccountNotIdentified,
-            is PatchTooLarge, is FailedRestored, is RestoreFailed, is Failed, is RecoveryBlocked -> true
+            is PatchTooLarge, is FailedRestored, is RestoreFailed, is Failed, is RecoveryBlocked,
+            -> true
+
             else -> false
         }
 }

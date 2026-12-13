@@ -263,16 +263,24 @@ data class ScoreScanNpRecord(
 
 /** The counts of summary.json. Holds two lists of at most one time per row read, bounded by the screen limit. */
 class ScoreScanTally {
-    var rows = 0; private set
-    var read = 0; private set
-    var unknown = 0; private set
+    var rows = 0
+        private set
+    var read = 0
+        private set
+    var unknown = 0
+        private set
 
     /** Rows the engine was not given (issue #657); they are in neither [read] nor [unknown]. */
-    var notAsked = 0; private set
-    var classRead = 0; private set
-    var grandRead = 0; private set
-    var rustClass62 = 0; private set
-    var rustGrand16 = 0; private set
+    var notAsked = 0
+        private set
+    var classRead = 0
+        private set
+    var grandRead = 0
+        private set
+    var rustClass62 = 0
+        private set
+    var rustGrand16 = 0
+        private set
     val rustMicros = mutableListOf<Long>()
 
     fun add(record: ScoreScanRecord) {
@@ -410,37 +418,39 @@ object ScoreScanLog {
 
     private fun Float?.json(): Float? = this?.takeIf { it.isFinite() }
 
-    fun line(record: ScoreScanRecord): String = DiagnosticJson.write(linkedMapOf(
-        "schema" to SCHEMA,
-        "kind" to KIND_ROW,
-        "time" to record.time,
-        "server" to record.server,
-        "screen" to record.screen,
-        "row" to record.row,
-        "bounds" to record.bounds.region.let {
-            linkedMapOf("x" to it.x, "y" to it.y, "w" to it.width, "h" to it.height)
-        },
-        "crop" to "$CROPS/${record.crop}",
-        "cropSha256" to record.cropSha256,
-        "rust" to record.rust.let { rust ->
-            if (rust == null) return@let notAsked(record.notAsked)
-            linkedMapOf(
-                "status" to status(rust),
-                "classScore" to rust.classScore.valueOrNull,
-                "grandScore" to rust.grandScore.valueOrNull,
-                "display" to rust.display.wireName(),
-                "classReason" to rust.classScore.reason()?.wireName(),
-                "grandReason" to rust.grandScore.reason()?.wireName(),
-                "confidence" to rust.confidence.json(),
-                "minCharConfidence" to rust.minCharConfidence.json(),
-                "signCorrected" to rust.signCorrected,
-                "text" to rust.text,
-                "detail" to rust.detail,
-                "micros" to rust.engineTime?.inWholeMicroseconds,
-                "callMicros" to rust.duration.inWholeMicroseconds,
-            )
-        },
-    ))
+    fun line(record: ScoreScanRecord): String = DiagnosticJson.write(
+        linkedMapOf(
+            "schema" to SCHEMA,
+            "kind" to KIND_ROW,
+            "time" to record.time,
+            "server" to record.server,
+            "screen" to record.screen,
+            "row" to record.row,
+            "bounds" to record.bounds.region.let {
+                linkedMapOf("x" to it.x, "y" to it.y, "w" to it.width, "h" to it.height)
+            },
+            "crop" to "$CROPS/${record.crop}",
+            "cropSha256" to record.cropSha256,
+            "rust" to record.rust.let { rust ->
+                if (rust == null) return@let notAsked(record.notAsked)
+                linkedMapOf(
+                    "status" to status(rust),
+                    "classScore" to rust.classScore.valueOrNull,
+                    "grandScore" to rust.grandScore.valueOrNull,
+                    "display" to rust.display.wireName(),
+                    "classReason" to rust.classScore.reason()?.wireName(),
+                    "grandReason" to rust.grandScore.reason()?.wireName(),
+                    "confidence" to rust.confidence.json(),
+                    "minCharConfidence" to rust.minCharConfidence.json(),
+                    "signCorrected" to rust.signCorrected,
+                    "text" to rust.text,
+                    "detail" to rust.detail,
+                    "micros" to rust.engineTime?.inWholeMicroseconds,
+                    "callMicros" to rust.duration.inWholeMicroseconds,
+                )
+            },
+        ),
+    )
 
     /** The same keys as an engine answer, so a reader of the row finds every field it expects. */
     private fun notAsked(why: EngineFieldRefusal?) = linkedMapOf(
@@ -467,37 +477,39 @@ object ScoreScanLog {
      * The native result of one row, written after its screen's row lines (the reads are on disk before
      * the capture is tried); join it to its row by `screen` and `row`.
      */
-    fun nativeLine(record: ScoreScanNativeRecord): String = DiagnosticJson.write(linkedMapOf(
-        "schema" to SCHEMA,
-        "kind" to KIND_NATIVE,
-        "time" to record.time,
-        "server" to record.server,
-        "screen" to record.screen,
-        "row" to record.row,
-        "cropSha256" to record.cropSha256,
-        "native" to record.native?.let { native ->
-            linkedMapOf(
-                "crop" to "${ScoreScanNative.FOLDER}/${native.crop}",
-                "cropSha256" to native.cropSha256,
-                "frame" to linkedMapOf("w" to native.frame.width, "h" to native.frame.height),
-                "scale" to linkedMapOf("x" to native.scaleX.json(), "y" to native.scaleY.json()),
-                "region" to native.region.json(),
-                "field" to native.field.json(),
-                "clamped" to native.clamped,
-                "match" to native.match?.json(),
-                "captureMicros" to native.captureMicros,
-                "fieldOffset" to native.fieldOffset,
-            )
-        },
-        "reason" to record.reason,
-        "detail" to record.detail,
-        "captureMicros" to record.captureMicros,
-        "postNativeLooks" to record.postNativeLooks,
-        "frameCheck" to record.frameCheck?.let {
-            linkedMapOf("match" to it.match?.json(), "best" to it.best?.json(), "offset" to it.offset)
-        },
-        "nativeFrames" to record.nativeFrames,
-    ))
+    fun nativeLine(record: ScoreScanNativeRecord): String = DiagnosticJson.write(
+        linkedMapOf(
+            "schema" to SCHEMA,
+            "kind" to KIND_NATIVE,
+            "time" to record.time,
+            "server" to record.server,
+            "screen" to record.screen,
+            "row" to record.row,
+            "cropSha256" to record.cropSha256,
+            "native" to record.native?.let { native ->
+                linkedMapOf(
+                    "crop" to "${ScoreScanNative.FOLDER}/${native.crop}",
+                    "cropSha256" to native.cropSha256,
+                    "frame" to linkedMapOf("w" to native.frame.width, "h" to native.frame.height),
+                    "scale" to linkedMapOf("x" to native.scaleX.json(), "y" to native.scaleY.json()),
+                    "region" to native.region.json(),
+                    "field" to native.field.json(),
+                    "clamped" to native.clamped,
+                    "match" to native.match?.json(),
+                    "captureMicros" to native.captureMicros,
+                    "fieldOffset" to native.fieldOffset,
+                )
+            },
+            "reason" to record.reason,
+            "detail" to record.detail,
+            "captureMicros" to record.captureMicros,
+            "postNativeLooks" to record.postNativeLooks,
+            "frameCheck" to record.frameCheck?.let {
+                linkedMapOf("match" to it.match?.json(), "best" to it.best?.json(), "offset" to it.offset)
+            },
+            "nativeFrames" to record.nativeFrames,
+        ),
+    )
 
     /** The lower median, so the value is always one that was measured. */
     private fun times(values: List<Long>) = values.sorted().let { sorted ->
@@ -559,71 +571,77 @@ object ScoreScanLog {
                 it["engineLevel"] = a.engineLevel
             }
         }
-        return DiagnosticJson.write(linkedMapOf(
-            "schema" to NP_SCHEMA,
-            "kind" to KIND_NP,
-            "time" to record.time,
-            "server" to record.server,
-            "screen" to record.screen,
-            "row" to record.row,
-            "bounds" to record.bounds.region.let {
-                linkedMapOf("x" to it.x, "y" to it.y, "w" to it.width, "h" to it.height)
-            },
-            "scoreCrop" to "$CROPS/${record.scoreCrop}",
-            "error" to record.error,
-            "found" to read?.found,
-            "stopped" to read?.stopped,
-            "attempts" to attempts,
-            "level" to read?.level,
-            "answeredBy" to (read?.answeredBy ?: "none"),
-            "engineLevel" to last?.engineLevel,
-            "elapsedMs" to read?.elapsedMs,
-        ))
+        return DiagnosticJson.write(
+            linkedMapOf(
+                "schema" to NP_SCHEMA,
+                "kind" to KIND_NP,
+                "time" to record.time,
+                "server" to record.server,
+                "screen" to record.screen,
+                "row" to record.row,
+                "bounds" to record.bounds.region.let {
+                    linkedMapOf("x" to it.x, "y" to it.y, "w" to it.width, "h" to it.height)
+                },
+                "scoreCrop" to "$CROPS/${record.scoreCrop}",
+                "error" to record.error,
+                "found" to read?.found,
+                "stopped" to read?.stopped,
+                "attempts" to attempts,
+                "level" to read?.level,
+                "answeredBy" to (read?.answeredBy ?: "none"),
+                "engineLevel" to last?.engineLevel,
+                "elapsedMs" to read?.elapsedMs,
+            ),
+        )
     }
 
     fun npSummary(counts: ScoreScanNpCounts, tally: ScoreScanNpTally, folder: String, reason: String): String =
-        DiagnosticJson.write(linkedMapOf(
-            "schema" to NP_SCHEMA,
-            "folder" to folder,
-            "endReason" to reason,
-            "rows" to counts.rows,
-            "found" to counts.found,
-            "notFound" to counts.notFound,
-            "answeredBy" to linkedMapOf(
-                "engine" to counts.engineAnswered,
-                "none" to counts.noAnswer,
+        DiagnosticJson.write(
+            linkedMapOf(
+                "schema" to NP_SCHEMA,
+                "folder" to folder,
+                "endReason" to reason,
+                "rows" to counts.rows,
+                "found" to counts.found,
+                "notFound" to counts.notFound,
+                "answeredBy" to linkedMapOf(
+                    "engine" to counts.engineAnswered,
+                    "none" to counts.noAnswer,
+                ),
+                "errors" to counts.errors,
+                "writeErrors" to counts.writeErrors,
+                "lastWriteError" to counts.lastWriteError,
+                "elapsedMs" to times(tally.elapsedMs),
             ),
-            "errors" to counts.errors,
-            "writeErrors" to counts.writeErrors,
-            "lastWriteError" to counts.lastWriteError,
-            "elapsedMs" to times(tally.elapsedMs),
-        ))
+        )
 
-    fun summary(s: ScoreScanSummary): String = DiagnosticJson.write(linkedMapOf(
-        "schema" to SCHEMA,
-        "appVersion" to s.device.appVersion,
-        "deviceModel" to s.device.deviceModel,
-        "androidVersion" to s.device.androidVersion,
-        "server" to s.server,
-        "folder" to s.folder,
-        "startTime" to s.startTime,
-        "endTime" to s.endTime,
-        "endReason" to s.reason,
-        "detail" to s.detail,
-        "screens" to s.screens,
-        "rows" to s.tally.rows,
-        "counts" to linkedMapOf(
-            "read" to s.tally.read,
-            "unknown" to s.tally.unknown,
-            "notAsked" to s.tally.notAsked,
-            "classRead" to s.tally.classRead,
-            "grandRead" to s.tally.grandRead,
-            "rustClass62" to s.tally.rustClass62,
-            "rustGrand16" to s.tally.rustGrand16,
+    fun summary(s: ScoreScanSummary): String = DiagnosticJson.write(
+        linkedMapOf(
+            "schema" to SCHEMA,
+            "appVersion" to s.device.appVersion,
+            "deviceModel" to s.device.deviceModel,
+            "androidVersion" to s.device.androidVersion,
+            "server" to s.server,
+            "folder" to s.folder,
+            "startTime" to s.startTime,
+            "endTime" to s.endTime,
+            "endReason" to s.reason,
+            "detail" to s.detail,
+            "screens" to s.screens,
+            "rows" to s.tally.rows,
+            "counts" to linkedMapOf(
+                "read" to s.tally.read,
+                "unknown" to s.tally.unknown,
+                "notAsked" to s.tally.notAsked,
+                "classRead" to s.tally.classRead,
+                "grandRead" to s.tally.grandRead,
+                "rustClass62" to s.tally.rustClass62,
+                "rustGrand16" to s.tally.rustGrand16,
+            ),
+            "engineLoadMicros" to s.engineLoadMicros,
+            "rustMicros" to times(s.tally.rustMicros),
+            "engineUnavailableReason" to s.engineUnavailableReason,
+            "native" to native(s.native),
         ),
-        "engineLoadMicros" to s.engineLoadMicros,
-        "rustMicros" to times(s.tally.rustMicros),
-        "engineUnavailableReason" to s.engineUnavailableReason,
-        "native" to native(s.native),
-    ))
+    )
 }

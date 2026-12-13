@@ -4,33 +4,58 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class RouteEnemy(val id: Int, val classId: Int, val traits: Set<Int>, val summoned: Boolean = false)
+
 @Serializable
 data class CappedWave(val enemies: List<RouteEnemy>, val kills: Int)
 
 @Serializable
 data class RouteQuest(
-    val id: Int, val warId: Int, val warOrder: Int, val chapter: String, val spot: String,
-    val name: String, val ap: Int, val type: String, val afterClear: String,
-    val traits: Set<Int> = emptySet(), val enemies: List<RouteEnemy> = emptyList(),
-    val enemyDataAvailable: Boolean = true, val repeatPhase: Int = 1,
-    val spotId: Int = 0, val spotX: Double = 0.0, val spotY: Double = 0.0, val mapId: Int = 0,
+    val id: Int,
+    val warId: Int,
+    val warOrder: Int,
+    val chapter: String,
+    val spot: String,
+    val name: String,
+    val ap: Int,
+    val type: String,
+    val afterClear: String,
+    val traits: Set<Int> = emptySet(),
+    val enemies: List<RouteEnemy> = emptyList(),
+    val enemyDataAvailable: Boolean = true,
+    val repeatPhase: Int = 1,
+    val spotId: Int = 0,
+    val spotX: Double = 0.0,
+    val spotY: Double = 0.0,
+    val mapId: Int = 0,
     val spotFreeQuests: Int = 0,
-    val recommendLv: String = "", val bond: Int = 0,
-    val cappedWaves: List<CappedWave> = emptyList(), val scriptedBattle: Boolean = false,
-    val unknownBattleEnds: Set<String> = emptySet()
+    val recommendLv: String = "",
+    val bond: Int = 0,
+    val cappedWaves: List<CappedWave> = emptyList(),
+    val scriptedBattle: Boolean = false,
+    val unknownBattleEnds: Set<String> = emptySet(),
 ) {
     fun repeatable(excludedWars: Set<Int>, allowEvent: Boolean = false): Boolean = warId !in excludedWars && ap > 0 &&
         (type == "free" || (allowEvent && type == "event") || id in AtlasWeekly.TREASURE_VAULT_QUESTS) &&
-            afterClear == "repeatLast"
+        afterClear == "repeatLast"
 }
 
 @Serializable
-data class WarMap(val id: Int, val image: String, val width: Int, val height: Int,
-    val mapGimmicks: List<MapGimmick> = emptyList())
+data class WarMap(
+    val id: Int,
+    val image: String,
+    val width: Int,
+    val height: Int,
+    val mapGimmicks: List<MapGimmick> = emptyList(),
+)
 
 @Serializable
-data class MapGimmick(val image: String = "", val x: Double = 0.0, val y: Double = 0.0,
-    val depthOffset: Int = 0, val scale: Int = 1000)
+data class MapGimmick(
+    val image: String = "",
+    val x: Double = 0.0,
+    val y: Double = 0.0,
+    val depthOffset: Int = 0,
+    val scale: Int = 1000,
+)
 
 @Serializable
 data class WarInfo(
@@ -38,26 +63,45 @@ data class WarInfo(
     val name: String,
     val banner: String,
     val maps: List<WarMap>,
-    val spots: Map<Int,
-    String> = emptyMap(),
-    val spotQuests: Map<Int, List<String>> = emptyMap())
+    val spots: Map<
+        Int,
+        String,
+        > = emptyMap(),
+    val spotQuests: Map<Int, List<String>> = emptyMap(),
+)
 
 enum class MissionKind {
-    EnemyTraitAny, EnemyTraitAll, EnemyClass, ServantClass, EnemyId, QuestClear, QuestTrait, Unsupported
+    EnemyTraitAny,
+    EnemyTraitAll,
+    EnemyClass,
+    ServantClass,
+    EnemyId,
+    QuestClear,
+    QuestTrait,
+    Unsupported,
 }
 data class RouteMission(
-    val id: Int, val name: String, val target: Int, val kind: MissionKind,
-    val ids: Set<Int> = emptySet(), val excludeSummoned: Boolean = true,
+    val id: Int,
+    val name: String,
+    val target: Int,
+    val kind: MissionKind,
+    val ids: Set<Int> = emptySet(),
+    val excludeSummoned: Boolean = true,
     val questTraits: Set<Int> = emptySet(),
-    val meta: Boolean = false
+    val meta: Boolean = false,
 ) {
     fun contribution(q: RouteQuest): Int {
         if (!q.traits.containsAll(questTraits)) return 0
         return when (kind) {
             MissionKind.QuestClear -> if (ids.isEmpty() || 0 in ids || q.id in ids) 1 else 0
+
             MissionKind.QuestTrait -> if (q.traits.any { it in ids }) 1 else 0
+
             MissionKind.Unsupported -> 0
-            else -> if (!q.enemyDataAvailable) 0 else {
+
+            else -> if (!q.enemyDataAvailable) {
+                0
+            } else {
                 val matches = { e: RouteEnemy ->
                     (!excludeSummoned || !e.summoned) && when (kind) {
                         MissionKind.EnemyTraitAny -> e.traits.any { it in ids }
@@ -94,8 +138,12 @@ object WeeklyRouteSolver {
     val EXCLUDED_WARS: Set<Int> = setOf(MICTLAN_WAR) + ORDEAL_CALL_WARS
 
     fun solve(
-        missions: List<RouteMission>, quests: List<RouteQuest>, excludedWars: Set<Int>, maxNodes: Int = 200_000,
-        allowEvent: Boolean = false, cost: (RouteQuest) -> Int = { it.ap }
+        missions: List<RouteMission>,
+        quests: List<RouteQuest>,
+        excludedWars: Set<Int>,
+        maxNodes: Int = 200_000,
+        allowEvent: Boolean = false,
+        cost: (RouteQuest) -> Int = { it.ap },
     ): RoutePlan {
         val candidates = quests.filter { it.repeatable(excludedWars, allowEvent) }.sortedWith(order)
         val (supported, manual) = missions.filter { it.target > 0 && !it.meta }.partition { m ->
@@ -163,16 +211,19 @@ object WeeklyRouteSolver {
                     if (t[r][enter] > EPS) {
                         val ratio = t[r][width - 1] / t[r][enter]
                         if (ratio < best - EPS || (ratio < best + EPS && leave >= 0 && basis[r] < basis[leave])) {
-                            best = ratio; leave = r
+                            best = ratio
+                            leave = r
                         }
                     }
                 }
                 if (leave < 0) return null
                 val pivot = t[leave][enter]
                 for (c in 0 until width) t[leave][c] /= pivot
-                for (r in 0..rows.size) if (r != leave) {
-                    val f = t[r][enter]
-                    if (f != 0.0) for (c in 0 until width) t[r][c] -= f * t[leave][c]
+                for (r in 0..rows.size) {
+                    if (r != leave) {
+                        val f = t[r][enter]
+                        if (f != 0.0) for (c in 0 until width) t[r][c] -= f * t[leave][c]
+                    }
                 }
                 basis[leave] = enter
             }
@@ -186,7 +237,10 @@ object WeeklyRouteSolver {
             val r = IntArray(n) { Math.ceil(x[it] - EPS).toInt() }
             if (covered(r)) {
                 val p = priceOf(r)
-                if (p < incumbentCost) { incumbentCost = p; incumbent = r }
+                if (p < incumbentCost) {
+                    incumbentCost = p
+                    incumbent = r
+                }
             }
         }
 
