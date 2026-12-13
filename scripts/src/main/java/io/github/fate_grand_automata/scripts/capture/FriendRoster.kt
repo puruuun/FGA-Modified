@@ -91,7 +91,8 @@ data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend
         fun fromStream(input: InputStream): FriendRoster = Json.decodeFromStream(input)
 
         fun hasFollowerInfo(body: JsonObject): Boolean {
-            val followers = ((body["cache"] as? JsonObject)?.get("updated") as? JsonObject)?.get("userFollower") as? JsonArray
+            val followers =
+                ((body["cache"] as? JsonObject)?.get("updated") as? JsonObject)?.get("userFollower") as? JsonArray
                 ?: return false
             return followers.any { f ->
                 ((f as? JsonObject)?.get("followerInfo") as? JsonArray).orEmpty().any { info ->
@@ -106,7 +107,14 @@ data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend
 
         fun appendSlot(skillId: Long): Int = APPEND_SLOTS[skillId] ?: 3
 
-        fun update(previous: FriendRoster?, path: String, body: JsonObject, now: Long, allowNew: Boolean = true): FriendRoster? = runCatching {
+        fun update(
+            previous: FriendRoster?,
+            path: String,
+            body: JsonObject,
+            now: Long,
+            allowNew: Boolean = true
+        ): FriendRoster? =
+            runCatching {
             when (path) {
                 "friend/top" -> fromFriendTop(body, now) ?: previous
                 "follower/list", "battle/result" -> previous?.let { mergeFollowers(it, body, allowNew) }
@@ -174,7 +182,10 @@ data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend
                 }
                 friends[id] = friend.copy(
                     slots = slots.distinctBy { it.deckId to it.classId },
-                    lastLogin = maxOf(friend.lastLogin, (mainObjects + eventObjects).maxOfOrNull { it.long("updatedAt") ?: 0L } ?: 0L),
+                    lastLogin = maxOf(
+                        friend.lastLogin,
+                        (mainObjects + eventObjects).maxOfOrNull { it.long("updatedAt") ?: 0L } ?: 0L
+                    ),
                 )
             }
             return roster.copy(friends = friends)
@@ -213,13 +224,18 @@ data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend
             val support = slot(row) ?: return null
             fun ce(key: String): FriendCe {
                 val value = row[key] as? JsonObject
-                return FriendCe(value?.long("svtId") ?: 0, value?.long("limitCount")?.toInt() ?: 0, value?.long("lv")?.toInt() ?: 0)
+                return FriendCe(
+                    value?.long("svtId") ?: 0,
+                    value?.long("limitCount")?.toInt() ?: 0,
+                    value?.long("lv")?.toInt() ?: 0
+                )
             }
             val bond = (row["equipTarget2"] as? JsonObject)?.long("svtId")?.takeIf { it != 0L }
             val changed = (row["script"] as? JsonObject)?.long("equipTarget2SkillChange") == 1L
             return FriendGrandSlot(
                 seat = row.long("grandGraphId")?.toInt() ?: return null,
-                svtId = support.svtId, lv = support.lv, np = support.np, skills = support.skills, appends = support.appends,
+                svtId =
+                    support.svtId, lv = support.lv, np = support.np, skills = support.skills, appends = support.appends,
                 ce1 = ce("equipTarget1"), ce3 = ce("equipTarget3"), bondCeId = bond,
                 bondEffect = when {
                     bond == null -> FriendBondEffect.None
@@ -238,8 +254,10 @@ data class FriendRoster(val updatedAt: Long = 0, val friends: Map<String, Friend
             else -> emptyList()
         }
 
-        private fun JsonObject.string(key: String) = (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.contentOrNull
+        private fun JsonObject.string(key: String) =
+            (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.contentOrNull
         private fun JsonObject.long(key: String) = (this[key] as? JsonPrimitive)?.longOrNull
-        private fun JsonObject.longs(key: String) = (this[key] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.longOrNull }
+        private fun JsonObject.longs(key: String) =
+            (this[key] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.longOrNull }
     }
 }

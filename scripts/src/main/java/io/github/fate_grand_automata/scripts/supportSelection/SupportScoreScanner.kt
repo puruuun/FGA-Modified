@@ -46,7 +46,8 @@ interface ScoreScanFrames {
 
 /** Confirm-setup buttons found in their column, and whether the guest mark was found in its column. */
 data class ScoreScanListMeasures(val confirmButtons: Int, val guestMark: Boolean) {
-    override fun toString() = "confirm-setup buttons $confirmButtons, guest mark ${if (guestMark) "found" else "not found"}"
+    override fun toString() =
+        "confirm-setup buttons $confirmButtons, guest mark ${if (guestMark) "found" else "not found"}"
 }
 
 data class ScoreScanFrameStats(val mean: Double, val min: Int, val max: Int) {
@@ -208,7 +209,9 @@ class SupportScoreScanner(
             folder.writeSummary(summary(name, startTime, reason.wireName, detail))
             val np = npReader?.let {
                 try {
-                    folder.writeNpSummary(ScoreScanLog.npSummary(npTally.counts(), npTally, "${ScoreScanLog.ROOT}/$name", reason.wireName))
+                    folder.writeNpSummary(
+                        ScoreScanLog.npSummary(npTally.counts(), npTally, "${ScoreScanLog.ROOT}/$name", reason.wireName)
+                    )
                 } catch (e: ScriptAbortException) {
                     throw e
                 } catch (e: Exception) {
@@ -354,7 +357,8 @@ class SupportScoreScanner(
     private fun saveLookDiagnosis(folder: ScoreScanFolder, reason: ScoreScanEndReason, looks: Int, attempt: String) {
         val name = String.format(Locale.ROOT, "s%03d-extra-tab.png", screens - 1)
         frames.extraTab().use { folder.writeDebug(name, ScoreScanNative.png(it)) }
-        val measured = listOfNotNull(frames.frameStats()?.let { "last 720p frame $it" }, frames.listMeasures().toString())
+        val measured =
+            listOfNotNull(frames.frameStats()?.let { "last 720p frame $it" }, frames.listMeasures().toString())
         lookDetail = "after the native capture attempt ($attempt), $looks looks, the last saw ${reason.wireName}; " +
             measured.joinToString("; ")
     }
@@ -398,7 +402,9 @@ class SupportScoreScanner(
                 folder.appendLine(ScoreScanLog.line(record))
                 tally.add(record)
                 screens = index + 1
-                if (rust != null && ScoreScanLog.status(rust) == "unavailable") return ScreenOutcome.End(engineUnavailable())
+                if (rust != null && ScoreScanLog.status(rust) == "unavailable") return ScreenOutcome.End(
+                    engineUnavailable()
+                )
                 npReader?.let { readNp(folder, it, index, row, rows[row], crop, record.time) }
                 logged += ScoreScanLoggedRow(
                     screen = index,
@@ -420,7 +426,15 @@ class SupportScoreScanner(
      * a stop) is written as that row's error and counted; it never ends the scan or touches the score
      * part. It adds no clock reading to the score files (the record takes the score row's `time`; its `elapsedMs` is measured with `nanoTime` inside the reader), so the score lines carry the times they would without it. Crops go first and the JSON last, so a JSON on disk has its crops beside it.
      */
-    private fun readNp(folder: ScoreScanFolder, reader: SupportNpLevelScanning, screen: Int, row: Int, bounds: SupportBounds, scoreCrop: String, time: Long) {
+    private fun readNp(
+        folder: ScoreScanFolder,
+        reader: SupportNpLevelScanning,
+        screen: Int,
+        row: Int,
+        bounds: SupportBounds,
+        scoreCrop: String,
+        time: Long
+    ) {
         var read: NpLevelScanRead? = null
         var error: String? = null
         try {
@@ -437,7 +451,10 @@ class SupportScoreScanner(
                 attempt.crop?.let { folder.writeNp(ScoreScanLog.npCropName(screen, row, attempt.path), it) }
             }
             val record = ScoreScanNpRecord(time, serverName, screen, row, bounds, scoreCrop, read, error)
-            folder.writeNp(ScoreScanLog.npStem(screen, row) + ".json", ScoreScanLog.npRow(record).toByteArray(Charsets.UTF_8))
+            folder.writeNp(
+                ScoreScanLog.npStem(screen, row) + ".json",
+                ScoreScanLog.npRow(record).toByteArray(Charsets.UTF_8)
+            )
         } catch (e: ScriptAbortException) {
             throw e
         } catch (e: Exception) {

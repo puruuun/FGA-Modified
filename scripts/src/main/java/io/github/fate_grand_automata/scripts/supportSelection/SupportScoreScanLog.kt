@@ -417,7 +417,9 @@ object ScoreScanLog {
         "server" to record.server,
         "screen" to record.screen,
         "row" to record.row,
-        "bounds" to record.bounds.region.let { linkedMapOf("x" to it.x, "y" to it.y, "w" to it.width, "h" to it.height) },
+        "bounds" to record.bounds.region.let {
+            linkedMapOf("x" to it.x, "y" to it.y, "w" to it.width, "h" to it.height)
+        },
         "crop" to "$CROPS/${record.crop}",
         "cropSha256" to record.cropSha256,
         "rust" to record.rust.let { rust ->
@@ -491,7 +493,9 @@ object ScoreScanLog {
         "detail" to record.detail,
         "captureMicros" to record.captureMicros,
         "postNativeLooks" to record.postNativeLooks,
-        "frameCheck" to record.frameCheck?.let { linkedMapOf("match" to it.match?.json(), "best" to it.best?.json(), "offset" to it.offset) },
+        "frameCheck" to record.frameCheck?.let {
+            linkedMapOf("match" to it.match?.json(), "best" to it.best?.json(), "offset" to it.offset)
+        },
         "nativeFrames" to record.nativeFrames,
     ))
 
@@ -562,7 +566,9 @@ object ScoreScanLog {
             "server" to record.server,
             "screen" to record.screen,
             "row" to record.row,
-            "bounds" to record.bounds.region.let { linkedMapOf("x" to it.x, "y" to it.y, "w" to it.width, "h" to it.height) },
+            "bounds" to record.bounds.region.let {
+                linkedMapOf("x" to it.x, "y" to it.y, "w" to it.width, "h" to it.height)
+            },
             "scoreCrop" to "$CROPS/${record.scoreCrop}",
             "error" to record.error,
             "found" to read?.found,

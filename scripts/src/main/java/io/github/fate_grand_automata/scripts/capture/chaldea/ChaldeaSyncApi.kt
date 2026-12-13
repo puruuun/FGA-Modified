@@ -131,7 +131,13 @@ sealed interface ChaldeaSyncStatus {
     /** Failures that stay shown until the next success or a switch toggle. */
     val persistent: Boolean
         get() = when (this) {
-            is FileNotFound, is NoAccess, is UnknownVersion, is FileUnreadable, is OwnerChanged, is BackupFailed, is AccountNotIdentified,
+            is FileNotFound,
+            is NoAccess,
+            is UnknownVersion,
+            is FileUnreadable,
+            is OwnerChanged,
+            is BackupFailed,
+            is AccountNotIdentified,
             is PatchTooLarge, is FailedRestored, is RestoreFailed, is Failed, is RecoveryBlocked -> true
             else -> false
         }

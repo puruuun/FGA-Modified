@@ -20,7 +20,8 @@ data class RouteQuest(
     val unknownBattleEnds: Set<String> = emptySet()
 ) {
     fun repeatable(excludedWars: Set<Int>, allowEvent: Boolean = false): Boolean = warId !in excludedWars && ap > 0 &&
-        (type == "free" || (allowEvent && type == "event") || id in AtlasWeekly.TREASURE_VAULT_QUESTS) && afterClear == "repeatLast"
+        (type == "free" || (allowEvent && type == "event") || id in AtlasWeekly.TREASURE_VAULT_QUESTS) &&
+            afterClear == "repeatLast"
 }
 
 @Serializable
@@ -32,10 +33,18 @@ data class MapGimmick(val image: String = "", val x: Double = 0.0, val y: Double
     val depthOffset: Int = 0, val scale: Int = 1000)
 
 @Serializable
-data class WarInfo(val id: Int, val name: String, val banner: String, val maps: List<WarMap>, val spots: Map<Int, String> = emptyMap(),
+data class WarInfo(
+    val id: Int,
+    val name: String,
+    val banner: String,
+    val maps: List<WarMap>,
+    val spots: Map<Int,
+    String> = emptyMap(),
     val spotQuests: Map<Int, List<String>> = emptyMap())
 
-enum class MissionKind { EnemyTraitAny, EnemyTraitAll, EnemyClass, ServantClass, EnemyId, QuestClear, QuestTrait, Unsupported }
+enum class MissionKind {
+    EnemyTraitAny, EnemyTraitAll, EnemyClass, ServantClass, EnemyId, QuestClear, QuestTrait, Unsupported
+}
 data class RouteMission(
     val id: Int, val name: String, val target: Int, val kind: MissionKind,
     val ids: Set<Int> = emptySet(), val excludeSummoned: Boolean = true,
@@ -59,7 +68,9 @@ data class RouteMission(
                         else -> false
                     }
                 }
-                q.enemies.count(matches) + q.cappedWaves.sumOf { w -> maxOf(0, w.enemies.count(matches) - (w.enemies.size - w.kills)) }
+                q.enemies.count(matches) + q.cappedWaves.sumOf { w ->
+                    maxOf(0, w.enemies.count(matches) - (w.enemies.size - w.kills))
+                }
             }
         }
     }
@@ -112,11 +123,14 @@ object WeeklyRouteSolver {
         val m = target.size
         val noUpper = Int.MAX_VALUE
 
-        fun covered(x: IntArray) = (0 until m).all { k -> (0 until n).sumOf { x[it].toLong() * vec[it][k] } >= target[k] }
+        fun covered(x: IntArray) =
+            (0 until m).all { k -> (0 until n).sumOf { x[it].toLong() * vec[it][k] } >= target[k] }
         fun priceOf(x: IntArray) = (0 until n).sumOf { x[it].toLong() * cost[it] }
 
         fun lp(lower: IntArray, upper: IntArray): Lp? {
-            val need = DoubleArray(m) { k -> maxOf(0.0, target[k] - (0 until n).sumOf { lower[it].toLong() * vec[it][k] }.toDouble()) }
+            val need = DoubleArray(m) { k ->
+                maxOf(0.0, target[k] - (0 until n).sumOf { lower[it].toLong() * vec[it][k] }.toDouble())
+            }
             val rows = (0 until n).filter { upper[it] == noUpper || upper[it] > lower[it] }
             val ys = (0 until m).filter { need[it] > 0 }
             val x = DoubleArray(n) { lower[it].toDouble() }
@@ -148,7 +162,9 @@ object WeeklyRouteSolver {
                 for (r in rows.indices) {
                     if (t[r][enter] > EPS) {
                         val ratio = t[r][width - 1] / t[r][enter]
-                        if (ratio < best - EPS || (ratio < best + EPS && leave >= 0 && basis[r] < basis[leave])) { best = ratio; leave = r }
+                        if (ratio < best - EPS || (ratio < best + EPS && leave >= 0 && basis[r] < basis[leave])) {
+                            best = ratio; leave = r
+                        }
                     }
                 }
                 if (leave < 0) return null

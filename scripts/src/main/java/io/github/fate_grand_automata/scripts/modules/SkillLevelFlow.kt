@@ -70,7 +70,9 @@ enum class SlotStop {
  * what each read gave, the engine's reason for a read it refused.
  */
 data class SlotResult(val slot: Int, val target: Int, val startLevel: Int?, val endLevel: Int?, val stop: SlotStop,
-    val step: SkillLevelStep = SkillLevelStep.Select, val check: SkillLevelCheckReport? = null, val unread: String? = null)
+    val step: SkillLevelStep = SkillLevelStep.Select,
+    val check: SkillLevelCheckReport? = null,
+    val unread: String? = null)
 
 /**
  * What the panel and the two dialog sides gave when no read determined a slot's level, or when the only 0 was inferred,
@@ -78,7 +80,8 @@ data class SlotResult(val slot: Int, val target: Int, val startLevel: Int?, val 
  * matcher's for an append panel), with the value [SkillLevelReading.inferMissing] put in its place (`Blank, inferred 0`).
  */
 fun unreadLevels(panelLevel: Int?, evidence: PanelLevelEvidence?, reading: SkillLevelReading): String {
-    val panel = panelLevel?.toString() ?: evidence?.reason?.removePrefix(SkillLevelPanelReader.REFUSED_PREFIX) ?: "unread"
+    val panel =
+        panelLevel?.toString() ?: evidence?.reason?.removePrefix(SkillLevelPanelReader.REFUSED_PREFIX) ?: "unread"
     fun side(value: Int?, inferred: Boolean, unread: String?, text: String) = when {
         unread == null -> text
         inferred && value != null -> "$unread, inferred $value"
@@ -156,7 +159,12 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
     private var partial: SlotResult? = null
 
     private fun line(fields: String) = log("slot=${activeSlot + 1} step=${activeStep.token} $fields")
-    private fun readings(panel: String, dialog: String = "unread", source: String = "panel", evidence: PanelLevelEvidence? = null) {
+    private fun readings(
+        panel: String,
+        dialog: String = "unread",
+        source: String = "panel",
+        evidence: PanelLevelEvidence? = null
+    ) {
         line("panel=$panel dialog=$dialog source=$source" +
             (evidence?.let { " score=${it.score} margin=${it.margin}" } ?: ""))
     }
@@ -171,13 +179,17 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
                 val reason = if (e is ScriptAbortException) SlotStop.Aborted else SlotStop.Error
                 val stopped = checkNotNull(partial).copy(stop = reason, step = activeStep)
                 done += stopped
-                log("stop slot=${slot + 1} step=${activeStep.token} reason=$reason error=${e::class.simpleName}:${e.message?.replace("\n", " ")}")
+                log(
+                    "stop slot=${slot + 1} step=${activeStep.token} reason=$reason error=${e::class.simpleName}:${e.message?.replace("\n", " ")}"
+                )
                 summary(stopped)
                 throw e
             }
             done += result
             summary(result)
-            if (result.stop == SlotStop.Stuck || result.stop == SlotStop.ConnectionError || result.stop == SlotStop.Deselected) break
+            if (result.stop == SlotStop.Stuck ||
+                result.stop == SlotStop.ConnectionError ||
+                result.stop == SlotStop.Deselected) break
         }
         return results
     }
@@ -218,7 +230,8 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
             activeStep = SkillLevelStep.Enhance
             val panelLevel = panel.readPanelLevel(slot)?.takeIf { it in 1..10 }
             val evidence = panel.panelLevelEvidence
-            val panelText = panelLevel?.toString() ?: if (evidence?.locked == true) "locked" else "abstain:${evidence?.reason ?: "unread"}"
+            val panelText = panelLevel?.toString()
+                ?: if (evidence?.locked == true) "locked" else "abstain:${evidence?.reason ?: "unread"}"
             if (panel.unlockButtonVisible() || evidence?.locked == true) {
                 readings("locked", evidence = evidence)
                 return finish(SlotStop.Locked)

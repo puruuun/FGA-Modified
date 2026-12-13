@@ -32,7 +32,19 @@ object SupportListShape {
 
     /** Object keys under a slot whose small numbers are ids or personal data and so never get a histogram. */
     private val DENIED_KEY_PARTS = listOf(
-        "userid", "svtid", "skillid", "tdid", "npid", "graph", "name", "message", "code", "friend", "token", "time", "date",
+        "userid",
+        "svtid",
+        "skillid",
+        "tdid",
+        "npid",
+        "graph",
+        "name",
+        "message",
+        "code",
+        "friend",
+        "token",
+        "time",
+        "date",
     )
 
     private val SLOT_HASHES = listOf("userSvtLeaderHash", "eventUserSvtLeaderHash", "userSvtGrandHash")
@@ -141,7 +153,8 @@ object SupportListShape {
         }
     }
 
-    private fun isMap(obj: JsonObject) = obj.isNotEmpty() && obj.keys.all { key -> key.isNotEmpty() && key.all { it in '0'..'9' } }
+    private fun isMap(obj: JsonObject) =
+        obj.isNotEmpty() && obj.keys.all { key -> key.isNotEmpty() && key.all { it in '0'..'9' } }
 
     private fun keySegment(key: String) = if (IDENTIFIER.matches(key)) key else "{?}"
 
@@ -171,7 +184,9 @@ object SupportListShape {
                     if (depth < MAX_DEPTH) element.values.forEach { walk(it, "$path{*}", depth + 1, c) }
                 } else {
                     node.types += "object"
-                    if (depth < MAX_DEPTH) element.forEach { (key, value) -> walk(value, "$path.${keySegment(key)}", depth + 1, c) }
+                    if (depth < MAX_DEPTH) element.forEach { (key, value) ->
+                        walk(value, "$path.${keySegment(key)}", depth + 1, c)
+                    }
                 }
             }
         }
@@ -198,8 +213,12 @@ object SupportListShape {
         return buildJsonObject {
             put("server", server)
             put("time", time)
-            putJsonArray("topKeys") { root.keys.filter(IDENTIFIER::matches).sorted().forEach { add(JsonPrimitive(it)) } }
-            putJsonArray("cacheKeys") { cache.keys.filter(IDENTIFIER::matches).sorted().forEach { add(JsonPrimitive(it)) } }
+            putJsonArray("topKeys") {
+                root.keys.filter(IDENTIFIER::matches).sorted().forEach { add(JsonPrimitive(it)) }
+            }
+            putJsonArray("cacheKeys") {
+                cache.keys.filter(IDENTIFIER::matches).sorted().forEach { add(JsonPrimitive(it)) }
+            }
             putJsonObject("counts") {
                 put("followerInfo", c.followers)
                 putJsonObject("filledSlots") { SLOT_HASHES.forEach { put(it, c.filled[it] ?: 0) } }
@@ -234,7 +253,11 @@ object SupportListShape {
         c.add("follower", "type", row["type"])
         for ((key, value) in row) {
             // The slot hashes are counted below, whether they are arrays or id-keyed maps.
-            if (value is JsonArray && key !in SLOT_HASHES && IDENTIFIER.matches(key)) c.addLength("follower", "$key.len", value.size)
+            if (value is JsonArray && key !in SLOT_HASHES && IDENTIFIER.matches(key)) c.addLength(
+                "follower",
+                "$key.len",
+                value.size
+            )
         }
         for (key in SLOT_HASHES) {
             val hash = row[key]
@@ -253,10 +276,16 @@ object SupportListShape {
             if (svtId > 0L) c.filled.merge(group, 1, Int::plus)
         }
         SLOT_NUMBERS.forEach { if (it in slot) c.add(group, it, slot[it]) }
-        if ("afterTransformSvtInfo" in slot) c.addFlag(group, "afterTransformSvtInfo.isNull", slot["afterTransformSvtInfo"] is JsonNull)
+        if ("afterTransformSvtInfo" in slot) c.addFlag(
+            group,
+            "afterTransformSvtInfo.isNull",
+            slot["afterTransformSvtInfo"] is JsonNull
+        )
         (slot["appendPassiveSkill"] as? JsonArray)?.let { append ->
             c.addLength(group, "appendPassiveSkill.len", append.size)
-            append.forEach { entry -> (entry as? JsonObject)?.get("skillLv")?.let { c.add(group, "appendPassiveSkill[].skillLv", it) } }
+            append.forEach { entry ->
+                (entry as? JsonObject)?.get("skillLv")?.let { c.add(group, "appendPassiveSkill[].skillLv", it) }
+            }
         }
         SLOT_LENGTHS.forEach { key -> (slot[key] as? JsonArray)?.let { c.addLength(group, "$key.len", it.size) } }
         for (key in EQUIP_TARGETS) {
@@ -280,7 +309,11 @@ object SupportListShape {
                     inner is JsonArray -> {
                         c.addLength(group, "$name.$key.len", inner.size)
                         inner.forEach { e ->
-                            if (e is JsonPrimitive && !e.isString && e.longOrNull != null) c.add(group, "$name.$key[]", e)
+                            if (e is JsonPrimitive && !e.isString && e.longOrNull != null) c.add(
+                                group,
+                                "$name.$key[]",
+                                e
+                            )
                         }
                     }
                 }

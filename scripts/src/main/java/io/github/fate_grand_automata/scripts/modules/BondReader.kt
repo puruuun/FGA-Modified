@@ -138,7 +138,8 @@ class BondReader @Inject constructor(api: IFgoAutomataApi,
             if (level == null && lastLevelUnknownReason == null) {
                 lastLevelUnknownReason = CLIPPED_REASON
             }
-            val columns = (0..4).filter { matches(locations.bond.levelUpMarker(it), Images.BondLevelUpMarker).isNotEmpty() }
+            val columns =
+                (0..4).filter { matches(locations.bond.levelUpMarker(it), Images.BondLevelUpMarker).isNotEmpty() }
             return@useSameSnapIn BondFrame.LevelUp(level, columns.singleOrNull(), atLeastTen)
         }
         if (matches(locations.bond.resultTitle, Images.BondResultTitle).isEmpty()) return@useSameSnapIn BondFrame.Other
@@ -151,21 +152,28 @@ class BondReader @Inject constructor(api: IFgoAutomataApi,
                 val value = if (matches(locations.bond.gain(index), Images.BondMax).isNotEmpty()) BondValue.Max
                 else if (!readGains) BondValue.Unknown.also { reason = "gain reading disabled" }
                 else if (!recorder.enabled && engine.unavailableReason != null) {
-                    BondValue.Unknown.also { reason = EngineUnknownReason.unavailable(checkNotNull(engine.unavailableReason)) }
+                    BondValue.Unknown.also {
+                        reason = EngineUnknownReason.unavailable(checkNotNull(engine.unavailableReason))
+                    }
                 } else {
                     val region = locations.bond.gainText(index)
                     val pattern = cut(region)
                     if (pattern == null) BondValue.Unknown.also { reason = CLIPPED_REASON }
                     else {
-                        val record = if (recorder.enabled) GainRecord(index, region, pattern, System.nanoTime()) else null
+                        val record =
+                            if (recorder.enabled) GainRecord(index, region, pattern, System.nanoTime()) else null
                         try {
                             val (engineRead, asked) = engineRead(pattern, BondCrop.Gain)
                             record?.read = engineRead
                             record?.why = asked
-                            val gain = (engineRead?.field as? EngineBondField.Gain)?.let { BondValue.Gain(it.base, it.bonus) }
+                            val gain =
+                                (engineRead?.field as? EngineBondField.Gain)?.let { BondValue.Gain(it.base, it.bonus) }
                             reason = when {
                                 gain != null -> ENGINE_REASON
-                                (engineRead?.field as? EngineBondField.Unknown)?.reason == EngineBondUnknownReason.Blank -> BLANK_REASON
+                                (
+                                    engineRead?.field as? EngineBondField.Unknown
+                                )?.reason == EngineBondUnknownReason.Blank ->
+                                    BLANK_REASON
                                 else -> unknownReason(engineRead, asked)
                             }
                             if (gain != null) text = engineRead?.text
@@ -189,7 +197,9 @@ class BondReader @Inject constructor(api: IFgoAutomataApi,
         } finally {
             records.forEach { it.crop.close() }
         }
-        BondFrame.Normal((0..4).map { index -> lastColumns.firstOrNull { it.column == index }?.value ?: BondValue.Unknown })
+        BondFrame.Normal(
+            (0..4).map { index -> lastColumns.firstOrNull { it.column == index }?.value ?: BondValue.Unknown }
+        )
     }
 
     private class GainRecord(val column: Int, val region: Region, val crop: Pattern, val started: Long) {

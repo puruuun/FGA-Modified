@@ -56,12 +56,18 @@ abstract class SkillLevelScript(
         /** Every slot is set to 0 (off). */
         data object NothingSelected : ExitReason("NothingSelected")
         /** The OCR engine cannot be used, so nothing that spends QP ran or goes on; [reason] is the engine's own text. */
-        class EngineUnavailable(val reason: String, val results: List<SlotResult> = emptyList()) : ExitReason("EngineUnavailable")
+        class EngineUnavailable(val reason: String, val results: List<SlotResult> = emptyList()) : ExitReason(
+            "EngineUnavailable"
+        )
         class Abort(val results: List<SlotResult>) : ExitReason("Abort")
         class Unexpected(val exception: Exception, val results: List<SlotResult>) : ExitReason("Unexpected")
     }
 
-    class ExitException(val reason: ExitReason, val mode: SkillLevelMode, val step: SkillLevelStep = SkillLevelStep.Select) : Exception()
+    class ExitException(
+        val reason: ExitReason,
+        val mode: SkillLevelMode,
+        val step: SkillLevelStep = SkillLevelStep.Select
+    ) : Exception()
 
     private var flow: SkillLevelRun? = null
 
@@ -76,13 +82,25 @@ abstract class SkillLevelScript(
         } catch (e: EngineUnavailableException) {
             // A stop pressed while the engine loaded is the user's stop, not the engine's failure.
             if (exitManager.isExitRequested) throw aborted()
-            log("stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=EngineUnavailable detail=${e.reason}")
-            throw ExitException(ExitReason.EngineUnavailable(e.reason, flow?.results.orEmpty()), mode, flow?.activeStep ?: SkillLevelStep.Select)
+            log(
+                "stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=EngineUnavailable detail=${e.reason}"
+            )
+            throw ExitException(
+                ExitReason.EngineUnavailable(e.reason, flow?.results.orEmpty()),
+                mode,
+                flow?.activeStep ?: SkillLevelStep.Select
+            )
         } catch (e: ScriptAbortException) {
             throw aborted()
         } catch (e: Exception) {
-            log("stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=Unexpected error=${e.message}")
-            throw ExitException(ExitReason.Unexpected(e, flow?.results.orEmpty()), mode, flow?.activeStep ?: SkillLevelStep.Select)
+            log(
+                "stop slot=${flow?.activeSlot?.plus(1) ?: 0} step=${flow?.activeStep?.token ?: "select"} reason=Unexpected error=${e.message}"
+            )
+            throw ExitException(
+                ExitReason.Unexpected(e, flow?.results.orEmpty()),
+                mode,
+                flow?.activeStep ?: SkillLevelStep.Select
+            )
         }
     }
 
@@ -131,7 +149,18 @@ class AutoSkillLevel @Inject constructor(
     engine: SkillLevelEngine = NoSkillLevelEngine,
     addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     connectionRetry: ConnectionRetry = ConnectionRetry(api)
-) : SkillLevelScript(exitManager, api, loc, screens, digits, panelReader, SkillLevelMode.Skill, engine, addedTuning, connectionRetry)
+) : SkillLevelScript(
+    exitManager,
+    api,
+    loc,
+    screens,
+    digits,
+    panelReader,
+    SkillLevelMode.Skill,
+    engine,
+    addedTuning,
+    connectionRetry
+)
 
 @ScriptScope
 class AutoAppendLevel @Inject constructor(
@@ -140,4 +169,15 @@ class AutoAppendLevel @Inject constructor(
     engine: SkillLevelEngine = NoSkillLevelEngine,
     addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     connectionRetry: ConnectionRetry = ConnectionRetry(api)
-) : SkillLevelScript(exitManager, api, loc, screens, digits, panelReader, SkillLevelMode.Append, engine, addedTuning, connectionRetry)
+) : SkillLevelScript(
+    exitManager,
+    api,
+    loc,
+    screens,
+    digits,
+    panelReader,
+    SkillLevelMode.Append,
+    engine,
+    addedTuning,
+    connectionRetry
+)

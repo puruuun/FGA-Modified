@@ -28,7 +28,8 @@ class MapLocalizer {
         const val MIN_RATIO = 0.55
         const val MAX_RMS = 2.0
         const val INLIER_DISTANCE = 3.0
-        fun accepts(f: MapFit?): Boolean = f != null && listOf(f.score,f.scaleX,f.scaleY,f.originX,f.originY,f.rms).all { it.isFinite() } &&
+        fun accepts(f: MapFit?): Boolean =
+            f != null && listOf(f.score,f.scaleX,f.scaleY,f.originX,f.originY,f.rms).all { it.isFinite() } &&
             f.score >= MIN_RATIO && f.inliers >= MIN_INLIERS && f.rms <= MAX_RMS && f.spanX >= 160 && f.spanY >= 100 &&
             f.scaleX in 0.35..3.5 && f.scaleY in 0.35..3.5 && abs(f.scaleX/f.scaleY-1) <= 0.15
 
@@ -40,7 +41,8 @@ class MapLocalizer {
          * unmoved map view: a fit that passed [accepts] (at least [MIN_INLIERS] correspondences on a consistent
          * transformation) with no shift. Another screen has too few correspondences and gives no fit.
          */
-        fun sameView(f: MapFit?): Boolean = f != null && abs(f.originX) <= SAME_VIEW_SHIFT && abs(f.originY) <= SAME_VIEW_SHIFT
+        fun sameView(f: MapFit?): Boolean =
+            f != null && abs(f.originX) <= SAME_VIEW_SHIFT && abs(f.originY) <= SAME_VIEW_SHIFT
 
         /** Public pure math, exercised with known transformations and adversarial/degenerate correspondences. */
         fun fit(points: List<ImageFeatureMatch>, range: ClosedFloatingPointRange<Double> = 0.35..3.5): MapFit? {
@@ -55,7 +57,8 @@ class MapLocalizer {
                 return Axis(scale,bm-scale*am)
             }
             fun compatible(x: Axis,y: Axis) = x.scale in range && y.scale in range && abs(x.scale/y.scale-1) <= 0.15
-            fun residual(e: ImageFeatureMatch,x: Axis,y: Axis) = hypot(e.screenX-x.offset-x.scale*e.mapX,e.screenY-y.offset-y.scale*e.mapY)
+            fun residual(e: ImageFeatureMatch,x: Axis,y: Axis) =
+                hypot(e.screenX-x.offset-x.scale*e.mapX,e.screenY-y.offset-y.scale*e.mapY)
             val random=Random(9009)
             var best=emptyList<ImageFeatureMatch>()
             repeat(1000) {

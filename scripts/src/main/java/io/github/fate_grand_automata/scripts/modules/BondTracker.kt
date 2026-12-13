@@ -109,7 +109,9 @@ class BondTracker @Inject constructor(
                     else -> "no agreement between reads"
                 }
                 val rule = agreedRules[index]?.takeIf { it == BondReader.ENGINE_REASON }
-                messages.log(ScriptLog.Bond("run=${state.runs} final c${index + 1}=$value reason=$reason rule=${rule ?: "none"}"))
+                messages.log(
+                    ScriptLog.Bond("run=${state.runs} final c${index + 1}=$value reason=$reason rule=${rule ?: "none"}")
+                )
             }
         }
         var frame = read(0)
@@ -142,7 +144,9 @@ class BondTracker @Inject constructor(
             onLevelUp()
             addedTuning.bond.delay(350.milliseconds).wait()
             val confirmed = read(1)
-            if (confirmed !is BondFrame.LevelUp || frame.atLeastTen == null || frame.atLeastTen != confirmed.atLeastTen) {
+            if (confirmed !is BondFrame.LevelUp ||
+                frame.atLeastTen == null ||
+                frame.atLeastTen != confirmed.atLeastTen) {
                 ledger.levelUp(state.runs, null, null)
                 return confirmed
             }

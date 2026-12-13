@@ -13,7 +13,9 @@ import io.github.lib_automata.Size
 import io.github.lib_automata.size
 
 sealed interface GameAreaCalibration {
-    enum class Reason { UnsupportedServer, CaptureUnavailable, AnchorsNotFound, ScalesDisagree, InvalidRectangle, DoubleCheckFailed }
+    enum class Reason {
+        UnsupportedServer, CaptureUnavailable, AnchorsNotFound, ScalesDisagree, InvalidRectangle, DoubleCheckFailed
+    }
     data class Failure(val reason: Reason) : GameAreaCalibration
     data class Success(val offsets: GameAreaOffsets, val region: Region, val displaySize: Size, val scale: Double,
         val noticeScore: Double, val menuScore: Double, val checkScore: Double) : GameAreaCalibration
@@ -62,18 +64,24 @@ class GameAreaCalibrator(private val notice: Pattern, private val menu: Pattern)
             val proposed = Region(left, ((topN + topM) / 2).roundToInt(), width, height)
             // Template resampling can put an otherwise full-screen edge a pixel outside the display.
             // Permit at most 3px of measurement rounding, then save only the ordinary manager's in-bounds result.
-            if (proposed.x < -3 || proposed.y < -3 || proposed.right > frame.width + 3 || proposed.bottom > frame.height + 3)
+            if (proposed.x < -3 ||
+                proposed.y < -3 ||
+                proposed.right > frame.width + 3 ||
+                proposed.bottom > frame.height + 3)
                 return@mapNotNull null
             val clipped = bounds.clip(proposed)
             val game = FgoGameAreaManager(clipped.size) { clipped.location }.gameArea
-            game.takeIf { it in bounds && FgoGameAreaManager(it.size) { it.location }.gameArea == it && it.size.isWide() == wide }
+            game.takeIf {
+                it in bounds && FgoGameAreaManager(it.size) { it.location }.gameArea == it && it.size.isWide() == wide
+            }
         }.distinct()
         // Two anchors can be geometrically ambiguous near the 18:9 transition. Never guess a saved rectangle.
         if (candidates.size != 1) return GameAreaCalibration.Failure(GameAreaCalibration.Reason.InvalidRectangle)
         val region = candidates.single()
         val check = checkCrop(frame, region)
         if (check < CHECK_SIMILARITY) return GameAreaCalibration.Failure(GameAreaCalibration.Reason.DoubleCheckFailed)
-        return GameAreaCalibration.Success(GameAreaOffsets(region.x, region.y, frame.width - region.right, frame.height - region.bottom),
+        return GameAreaCalibration.Success(
+            GameAreaOffsets(region.x, region.y, frame.width - region.right, frame.height - region.bottom),
             region, frame.size, region.height / 720.0, n.score, m.score, check)
     }
 
@@ -107,7 +115,8 @@ class GameAreaCalibrator(private val notice: Pattern, private val menu: Pattern)
                 if (!seen.add(size) || size.width > window.width || size.height > window.height) continue
                 template.resize(size).use { resized ->
                     val match = window.findMatches(resized, ANCHOR_SIMILARITY).maxByOrNull { it.score } ?: return@use
-                    if (match.score > (best?.score ?: 0.0)) best = Anchor(left + match.region.x.toDouble(), top + match.region.y.toDouble(), scale, match.score)
+                    if (match.score > (best?.score ?: 0.0)) best =
+                        Anchor(left + match.region.x.toDouble(), top + match.region.y.toDouble(), scale, match.score)
                 }
             }
         }
@@ -119,8 +128,11 @@ class GameAreaCalibrator(private val notice: Pattern, private val menu: Pattern)
         val scale = RealScale(manager).screenToImage ?: 1.0
         return frame.crop(manager.gameArea).use { crop ->
             crop.resize(crop.size * scale).use { normalized ->
-                val search = GameAreaCalibrationLocations.menuSearch(normalized.width * 2, normalized.size.isWide()) * 0.5
-                normalized.crop(search).use { it.findMatches(menu, CHECK_SIMILARITY).maxByOrNull { it.score }?.score ?: 0.0 }
+                val search =
+                    GameAreaCalibrationLocations.menuSearch(normalized.width * 2, normalized.size.isWide()) * 0.5
+                normalized.crop(search).use {
+                    it.findMatches(menu, CHECK_SIMILARITY).maxByOrNull { it.score }?.score ?: 0.0
+                }
             }
         }
     }
