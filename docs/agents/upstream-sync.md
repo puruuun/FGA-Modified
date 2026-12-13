@@ -64,7 +64,7 @@ unless the table says otherwise.
 - The fork has no Tesseract (issue #811). An upstream change that adds or uses it (the library, tessdata, an OCR service or `detectText`) is not merged as is: port it to the engine or leave it out, and ask the owner.
 - Put fork features in new files or packages and keep edits to upstream files to the minimal
   hook.
-- Do not reformat or reorder upstream code you are not changing.
+- Kotlin is formatted by Spotless with ktlint, as upstream configures them (`.editorconfig`, the root `build.gradle.kts`, `gradle/libs.versions.toml`). Run `./gradlew spotlessApply` before committing Kotlin, and do not reformat code by hand otherwise.
 
 ## Sync log
 
