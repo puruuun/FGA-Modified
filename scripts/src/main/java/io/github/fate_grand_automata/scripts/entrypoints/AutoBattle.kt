@@ -369,15 +369,14 @@ class AutoBattle @Inject constructor(
 
     private fun trackedBondResult() {
         isInBattle = false
-        val frame = bonds.process()
-        if (frame is BondFrame.Other) return
-        if (frame is BondFrame.LevelUp) {
+        val frame = bonds.process {
             canScreenshotBondCE = true
             if (prefs.screenshotBond) {
                 screenshotDrops.screenshotBond()
                 messages.notify(ScriptNotify.BondLevelUp)
             }
         }
+        if (frame is BondFrame.Other) return
         result()
     }
 
@@ -427,7 +426,7 @@ class AutoBattle @Inject constructor(
         bonds.finishResult()
         isInBattle = false
         locations.resultClick.click(
-            times = if (bonds.enabled) 1 else if (prefs.screenshotBond) 5 else 15
+            times = if (bonds.enabled || prefs.screenshotBond) 1 else 15
         )
         storySkipPossible = true
     }

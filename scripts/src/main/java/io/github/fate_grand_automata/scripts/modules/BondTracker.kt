@@ -47,7 +47,7 @@ class BondTracker @Inject constructor(
      * Without gain reading (log capture) no column is ever settled early and MAX always needs two frames. The frames
      * stop early when every column left is unknown because the engine cannot read.
      */
-    fun process(): BondFrame {
+    fun process(onLevelUp: () -> Unit = {}): BondFrame {
         if (!enabled) return BondFrame.Other
         // Wait for the result animation before capturing a fresh frame. Keep the user's
         // requested 1.2 second delay independent of the general wait multiplier.
@@ -139,6 +139,7 @@ class BondTracker @Inject constructor(
                 if (current == null) {
                     logStable()
                     ledger.normal(state.runs, stable)
+                    if (frame is BondFrame.LevelUp) onLevelUp()
                     return record(frame)
                 }
                 apply(number, current, reader.lastColumns)
@@ -150,6 +151,7 @@ class BondTracker @Inject constructor(
             return BondFrame.Normal(stable.toList())
         }
         if (frame is BondFrame.LevelUp) {
+            onLevelUp()
             addedTuning.bond.delay(350.milliseconds).wait()
             val confirmed = read(1)
             if (confirmed !is BondFrame.LevelUp || frame.atLeastTen == null || frame.atLeastTen != confirmed.atLeastTen) {
