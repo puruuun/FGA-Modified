@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,6 +62,7 @@ import io.github.fate_grand_automata.capture.CaptureServiceLifecycle
 import io.github.fate_grand_automata.capture.rememberCaptureMain
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.scripts.prefs.wantsMediaProjectionToken
+import io.github.fate_grand_automata.shizuku.isShizukuReady
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.OnResume
@@ -256,7 +258,13 @@ private fun toggleOverlayService(
         return
     }
 
-    if (!TapperService.serviceStarted.value) {
+    if (vm.prefsCore.useShizuku.get()) {
+        // Only starting needs Shizuku; a running service must stay stoppable after Shizuku died
+        if (!ScriptRunnerService.serviceStarted.value && !isShizukuReady()) {
+            Toast.makeText(context, R.string.error_shizuku_unavailable, Toast.LENGTH_LONG).show()
+            return
+        }
+    } else if (!TapperService.serviceStarted.value) {
         showAccessibilityDisabled()
         return
     }

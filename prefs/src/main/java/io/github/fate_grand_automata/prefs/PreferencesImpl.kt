@@ -82,6 +82,7 @@ class PreferencesImpl @Inject constructor(
     override val boostItemSelectionMode by prefs.boostItemSelectionMode
 
     override val useRootForScreenshots by prefs.useRootForScreenshots
+    override val useShizuku by prefs.useShizuku
 
     override val recordScreen by prefs.recordScreen
 

@@ -8,6 +8,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.accessibility.AccessibilityGestures
+import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.FgoAutomataApi
 import io.github.fate_grand_automata.scripts.FgoGameAreaManager
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
@@ -33,6 +34,7 @@ import io.github.fate_grand_automata.sensing.skillLevelEngineFor
 import io.github.fate_grand_automata.sensing.supportNpLevelEngineFor
 import io.github.fate_grand_automata.sensing.supportScoreEngine
 import io.github.fate_grand_automata.sensing.weeklyEngineFor
+import io.github.fate_grand_automata.shizuku.ShizukuGestures
 import io.github.fate_grand_automata.util.StorageReaderDiagnostics
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.GameAreaManager
@@ -40,6 +42,7 @@ import io.github.lib_automata.GestureService
 import io.github.lib_automata.PlatformImpl
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Named
+import javax.inject.Provider
 
 @Module
 @InstallIn(ScriptComponent::class)
@@ -108,15 +111,19 @@ abstract class ScriptsModule {
         @ScriptScope
         @Provides
         fun provideGiftCountEngine(scoreEngine: SupportScoreEngine): GiftCountEngine = giftCountEngineFor(scoreEngine)
+
+        @ScriptScope
+        @Provides
+        fun provideGestures(
+            prefsCore: PrefsCore,
+            accessibilityGestures: Provider<AccessibilityGestures>,
+            shizukuGestures: Provider<ShizukuGestures>,
+        ): GestureService = if (prefsCore.useShizuku.get()) shizukuGestures.get() else accessibilityGestures.get()
     }
 
     @ScriptScope
     @Binds
     abstract fun api(api: FgoAutomataApi): IFgoAutomataApi
-
-    @ScriptScope
-    @Binds
-    abstract fun gestures(gestures: AccessibilityGestures): GestureService
 
     @ScriptScope
     @Binds

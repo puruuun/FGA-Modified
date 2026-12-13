@@ -353,8 +353,7 @@
     <string name="p_rearrange_cards">"カードの並べ替え"</string>
     <string name="p_receive_embers">"種火を受け取る"</string>
     <string name="p_record_screen">"画面録画"</string>
-    <string name="p_record_screen_summary">"画面録画し 'record.mp4' を出力フォルダに保存します。
-複製か名前を変更して保存してください。"</string>
+    <string name="p_record_screen_summary">"画面録画し 'record-YYYY-MM-DD-HH-mm-ss.mp4' を出力フォルダに保存します。"</string>
     <string name="p_refill">"AP回復アイテム"</string>
 
     <!-- Fuzzy -->
@@ -366,6 +365,10 @@
     <string name="p_roll_limit">"召喚回数の上限"</string>
     <string name="p_root_screenshot">"Root権限でスクリーンショットを撮影する"</string>
     <string name="p_root_screenshot_summary">"Nox (Android 7)などのエミュレータで使用します。有効にした後、一度停止させ、再度実行してください。"</string>
+    <string name="p_use_shizuku">"ユーザー補助と画面キャプチャの代わりにShizukuを使う"</string>
+    <string name="p_use_shizuku_summary">"スクリーンショット、タップ、スワイプ、ゲームサーバーの自動判定をShizukuで行います。ユーザー補助サービスと画面キャプチャの許可は不要です。変更した後、サービスを一度停止して再度実行してください。"</string>
+    <string name="shizuku_not_running">"Shizukuが起動していません。先にShizukuアプリで起動してください。"</string>
+    <string name="shizuku_permission_denied">"Shizukuの権限が拒否されました"</string>
     <string name="p_runs">"回数"</string>
 
     <!-- Fuzzy -->
@@ -1243,6 +1246,7 @@
     <string name="chaldea_sync_status_owner_changed">"Chaldeaのファイルの所有者または権限が変わり、元に戻せませんでした。バックアップは残っています。"</string>
     <string name="chaldea_sync_status_recovery_blocked">"以前に中断された反映を確認できませんでした（%s）。解決するまで何も書き込まず、バックアップは保持されます。"</string>
     <string name="error_screen_capture_stopped">"画面キャプチャが停止しました。画面がオフになったとき、システムや他のアプリが画面キャプチャを使ったとき、画面の設定が変わったときに停止します。再生ボタンをもう一度押すと画面キャプチャの許可を取り直します。"</string>
+    <string name="error_shizuku_unavailable">"Shizukuを使用できません。Shizukuアプリが起動していてFGAに権限があるか確認するか、その他の\"ユーザー補助と画面キャプチャの代わりにShizukuを使う\"をオフにしてください。"</string>
     <string name="error_support_folder_is_empty">"[%1$s] フォルダ: '%2$s' が空です!"</string>
     <string name="screen_capture_permission_denied">"画面キャプチャの許可がないため開始しませんでした。"</string>
     <!-- アカウントダッシュボード追加カード (#379) -->

@@ -4,13 +4,20 @@
 
 Two long-lived services: `ScriptRunnerService` (foreground service owning the overlay,
 notification, and `ScriptManager`) and `TapperService` (AccessibilityService providing
-gestures).
+gestures). With the "Use Shizuku" setting on, `app/.../shizuku/` replaces `TapperService`
+and MediaProjection: gestures, screenshots and server detection go through a Shizuku
+UserService that runs as the shell user in its own process, without Hilt. In the fork, the
+game-area preview overlay and the server shown by the game-area calibration still come from
+`TapperService`, and `ShizukuGestures.pinch` returns false (the user service injects one pointer
+only), so the weekly route's map zoom-out does not run through Shizuku.
 
 Each *run* gets its own Hilt component: `ScriptComponent` (`@ScriptScope`, child of
 `ServiceComponent`, built via `ScriptComponentBuilder` with the live `ScreenshotService`
 bound in). `ScriptManager` builds it, pulls the chosen `EntryPoint` out through the
 `ScriptEntryPoint` Hilt entry point, runs it on its own thread, and tears the component
-down at exit (`ScriptManager.releaseEngines` closes the run's Rust engine). Consequences:
+down at exit (`ScriptManager.releaseEngines` closes the run's Rust engine,
+`ScriptManager.releaseRunResources` closes the `ScreenshotManager`, and `AutoBattle` closes its
+own per-run images). Consequences:
 
 - `ScriptScope` singletons (`Locations`, `ScriptAreaTransforms`, `ScreenshotManager`,
   `FgoAutomataApi`, …) are recreated per run, so screen-geometry values are computed once

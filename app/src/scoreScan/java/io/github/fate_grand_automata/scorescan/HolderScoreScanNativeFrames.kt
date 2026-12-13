@@ -1,6 +1,6 @@
 package io.github.fate_grand_automata.scorescan
 
-import io.github.fate_grand_automata.imaging.MediaProjectionScreenshotService
+import io.github.fate_grand_automata.imaging.ImageReaderScreenshotService
 import io.github.fate_grand_automata.runner.ScreenshotServiceHolder
 import io.github.fate_grand_automata.scripts.FgoCaptureGeometry
 import io.github.fate_grand_automata.scripts.supportSelection.ScoreScanCaptureState
@@ -33,7 +33,7 @@ import javax.inject.Inject
  *
  * MediaProjection: the virtual display is resized to the full display and back. The restore installs
  * a new reader and forgets the last frame, so the next 720p screenshot waits for a new frame at the
- * restored size; a resize that threw is caught by comparing [MediaProjectionScreenshotService.captureState]
+ * restored size; a resize that threw is caught by comparing [ImageReaderScreenshotService.captureState]
  * before and after. Root: the provider takes its own screencap and changes no state.
  */
 class HolderScoreScanNativeFrames @Inject constructor(
@@ -45,10 +45,10 @@ class HolderScoreScanNativeFrames @Inject constructor(
 ) : ScoreScanNativeFrames {
     override fun capture(judge: ScoreScanFrameJudge): ScoreScanNativeCapture {
         val service = holder.screenshotService ?: return ScoreScanNativeCapture.Failed(ScoreScanNative.NO_SERVICE)
-        if (service !is MediaProjectionScreenshotService && service !is ResizedScreenshotProvider) {
+        if (service !is ImageReaderScreenshotService && service !is ResizedScreenshotProvider) {
             return ScoreScanNativeCapture.Failed(ScoreScanNative.UNSUPPORTED, service.javaClass.name)
         }
-        val projection = service as? MediaProjectionScreenshotService
+        val projection = service as? ImageReaderScreenshotService
         val metrics = display.metrics
         val displaySize = Size(metrics.widthPixels, metrics.heightPixels)
         val geometry = FgoCaptureGeometry.forLandscape(displaySize, cutoutManager::getCutoutAppliedRegion)
@@ -98,6 +98,6 @@ class HolderScoreScanNativeFrames @Inject constructor(
         }
     }
 
-    private fun MediaProjectionScreenshotService.CaptureState.toScan() =
+    private fun ImageReaderScreenshotService.CaptureState.toScan() =
         ScoreScanCaptureState(size, density, rendersIntoReader)
 }

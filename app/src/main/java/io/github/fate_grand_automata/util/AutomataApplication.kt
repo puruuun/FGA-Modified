@@ -4,7 +4,6 @@ import android.app.Application
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import dagger.hilt.android.HiltAndroidApp
-import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.accessibility.TapperService
 import io.github.fate_grand_automata.capture.CaptureController
 import io.github.fate_grand_automata.capture.deleteLegacyEventCache
@@ -51,15 +50,6 @@ class AutomataApplication : Application() {
 
     private fun initLogging() {
         Timber.plant(FgaTree())
-    }
-
-    private class FgaTree : Timber.DebugTree() {
-        override fun isLoggable(tag: String?, priority: Int): Boolean = isFgaLoggable(
-            tag,
-            priority,
-            BuildConfig.DEBUG,
-            BuildConfig.BUILD_TYPE in setOf("beta", "deviceTest"),
-        )
     }
 }
 

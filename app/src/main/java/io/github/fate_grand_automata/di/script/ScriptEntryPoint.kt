@@ -14,6 +14,7 @@ import io.github.fate_grand_automata.scripts.entrypoints.AutoSkillLevel
 import io.github.fate_grand_automata.scripts.entrypoints.AutoWeeklyRoute
 import io.github.fate_grand_automata.scripts.entrypoints.SupportImageMaker
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
+import io.github.lib_automata.ScreenshotManager
 
 @EntryPoint
 @InstallIn(ScriptComponent::class)
@@ -37,4 +38,7 @@ interface ScriptEntryPoint {
 
     /** Exposed so the run's Rust engine (issue #568) is unloaded when the run ends. */
     fun supportScoreEngine(): SupportScoreEngine
+
+    /** Exposed so [ScriptComponent]'s cached screenshot can be released when the run ends. */
+    fun screenshotManager(): ScreenshotManager
 }
