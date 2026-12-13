@@ -3,8 +3,8 @@ package io.github.fate_grand_automata.scripts
 import io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.models.BondFrame
-import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.models.BondValue
+import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.modules.BondCrop
 import io.github.fate_grand_automata.scripts.modules.BondEngine
 import io.github.fate_grand_automata.scripts.modules.BondEngineRecorder
@@ -47,8 +47,13 @@ class BondEngineOnlyTest {
 
     private fun gains(vararg answers: EngineBond) = FakeBondEngine(mapOf(BondCrop.Gain to answers.toList()))
 
-    private fun tracking(f: BondReaderFixture, stopOnMax: Boolean = false): Pair<IBattleConfig,
-    MutableList<ScriptLog>> {
+    private fun tracking(
+        f: BondReaderFixture,
+        stopOnMax: Boolean = false,
+    ): Pair<
+        IBattleConfig,
+        MutableList<ScriptLog>,
+        > {
         every { f.api.prefs.bondTrackingFeatureEnabled } returns true
         val config = mockk<IBattleConfig>()
         every { config.trackBond } returns true
@@ -79,8 +84,11 @@ class BondEngineOnlyTest {
             val reader = reader(f, gains(*Array(5) { refusal }))
             assertEquals(BondFrame.Normal(List(5) { BondValue.Unknown }), reader.read(), "$refusal")
             val reason = (refusal.field as EngineBondField.Unknown).reason
-            val expected = if (reason == EngineBondUnknownReason.Blank) BondReader.BLANK_REASON
-                else reason.name + if (refusal.text.isEmpty()) "" else " text='${refusal.text}'"
+            val expected = if (reason == EngineBondUnknownReason.Blank) {
+                BondReader.BLANK_REASON
+            } else {
+                reason.name + if (refusal.text.isEmpty()) "" else " text='${refusal.text}'"
+            }
             assertEquals(List(5) { expected }, reader.lastColumns.map { it.reason }, "$refusal")
             assertTrue(reader.lastColumns.all { it.text == null }, "$refusal")
         }
@@ -90,8 +98,13 @@ class BondEngineOnlyTest {
         val f = BondReaderFixture()
         val blank = FakeBondEngine.refused(EngineBondUnknownReason.Blank, "")
         val engine =
-            gains(FakeBondEngine.gain(1670, 1174), FakeBondEngine.gain(1670, 723), FakeBondEngine.gain(1670, 723),
-            FakeBondEngine.gain(1670, 1174), blank)
+            gains(
+                FakeBondEngine.gain(1670, 1174),
+                FakeBondEngine.gain(1670, 723),
+                FakeBondEngine.gain(1670, 723),
+                FakeBondEngine.gain(1670, 1174),
+                blank,
+            )
         val reader = reader(f, engine)
         val frame = reader.read() as BondFrame.Normal
         assertEquals(BondValue.Unknown, frame.values[4])
@@ -127,7 +140,7 @@ class BondEngineOnlyTest {
             assertEquals(BondFrame.Normal(List(5) { BondValue.Unknown }), reader.read(), "${error.detail}")
             assertEquals("EngineError: ${error.detail}", reader.lastColumns[0].reason)
             assertTrue(
-                reader.lastColumns.drop(1).all { it.reason!!.startsWith("Unavailable: the engine failed in a read") }
+                reader.lastColumns.drop(1).all { it.reason!!.startsWith("Unavailable: the engine failed in a read") },
             )
             reader.read()
             assertEquals(1, engine.reads.size, "${error.detail}")
@@ -147,7 +160,7 @@ class BondEngineOnlyTest {
         val f = BondReaderFixture()
         val engine = gains(
             FakeBondEngine.refused(EngineBondUnknownReason.Blank, ""),
-            FakeBondEngine.gain(830, 2708, "830(+2,708)")
+            FakeBondEngine.gain(830, 2708, "830(+2,708)"),
         )
         val reader = reader(f, engine)
         val settled =
@@ -200,8 +213,18 @@ class BondEngineOnlyTest {
         assertEquals(BondFrame.Normal(listOf(gain, BondValue.Max, gain, BondValue.Max, gain)), reader(f, engine).read())
         assertEquals(3, engine.reads.size)
         val off = FakeBondEngine()
-        assertEquals(BondFrame.Normal(listOf(BondValue.Unknown, BondValue.Max, BondValue.Unknown, BondValue.Max,
-            BondValue.Unknown)), reader(f, off).read(readGains = false))
+        assertEquals(
+            BondFrame.Normal(
+                listOf(
+                    BondValue.Unknown,
+                    BondValue.Max,
+                    BondValue.Unknown,
+                    BondValue.Max,
+                    BondValue.Unknown,
+                ),
+            ),
+            reader(f, off).read(readGains = false),
+        )
         assertTrue(off.reads.isEmpty())
     }
 
@@ -214,7 +237,7 @@ class BondEngineOnlyTest {
         tracker.beginBattle()
         assertEquals(
             BondFrame.Normal(List(4) { BondValue.Gain(1670, 1174 + it) } + BondValue.Unknown),
-            tracker.process()
+            tracker.process(),
         )
         tracker.finishResult()
         assertEquals(6, engine.reads.size)
@@ -232,7 +255,7 @@ class BondEngineOnlyTest {
         assertEquals(6, engine.reads.size)
         assertTrue(
             logs.bondLines().any { "read=0 c5=Unknown(LowConfidence text='+815(+604)')" in it },
-            "${logs.bondLines()}"
+            "${logs.bondLines()}",
         )
     }
 
@@ -245,7 +268,7 @@ class BondEngineOnlyTest {
         tracker.beginBattle()
         assertEquals(
             BondFrame.Normal((0..3).map { BondValue.Gain(815, 600 + it) } + BondValue.Unknown),
-            tracker.process()
+            tracker.process(),
         )
         tracker.finishResult()
         assertEquals(8, engine.reads.size)
@@ -255,7 +278,8 @@ class BondEngineOnlyTest {
         assertEquals(0, summary[4].readRuns)
         assertTrue(
             logs.bondLines().any { "final c5=Unknown reason=unknown: LowConfidence text='+815(+604)' rule=none" in it },
-            "${logs.bondLines()}")
+            "${logs.bondLines()}",
+        )
     }
 
     @Test
@@ -283,7 +307,7 @@ class BondEngineOnlyTest {
         tracker.beginBattle()
         assertEquals(
             BondFrame.Normal(listOf(BondValue.Gain(815, 600)) + List(4) { BondValue.Unknown }),
-            tracker.process()
+            tracker.process(),
         )
         assertEquals(2, logs.bondLines().count { "Normal" in it })
         assertEquals(2, engine.reads.size)
@@ -310,8 +334,8 @@ class BondEngineOnlyTest {
         val refused = reader(
             f,
             FakeBondEngine(
-                mapOf(BondCrop.Level to listOf(FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "7")))
-            )
+                mapOf(BondCrop.Level to listOf(FakeBondEngine.refused(EngineBondUnknownReason.LowConfidence, "7"))),
+            ),
         )
         assertEquals(BondFrame.LevelUp(null, null, null), refused.read())
         assertEquals("LowConfidence text='7'", refused.lastLevelUnknownReason)
@@ -355,14 +379,18 @@ class BondEngineOnlyTest {
             val state = BattleState()
             val tracker = BondTracker(f.api, reader(f, NoBondEngine), state, config)
             tracker.beginBattle()
-            if (stops) assertFailsWith<AutoBattle.BattleExitException>("$width") { tracker.process() }
-            else tracker.process()
+            if (stops) {
+                assertFailsWith<AutoBattle.BattleExitException>("$width") { tracker.process() }
+            } else {
+                tracker.process()
+            }
             assertEquals(if (stops) 1 else 0, state.runs, "$width")
             assertTrue(
                 logs.bondLines().any {
                     "level=unknown" in it && "unknown: Unavailable: ${NoBondEngine.unavailableReason}" in it
                 },
-                "${logs.bondLines()}")
+                "${logs.bondLines()}",
+            )
         }
     }
 
@@ -381,14 +409,18 @@ class BondEngineOnlyTest {
             "\"reader\":\"bondEngine\"",
             "\"answeredBy\":\"engine\"",
             "\"rule\":\"floor\"",
-            "\"unknownReason\":null"
+            "\"unknownReason\":null",
         )) {
             assertTrue(key in json, "$key in $json")
         }
         assertTrue("tesseract" !in json, json)
         val unknown = diagnostics.records[1].third
-        for (key in listOf("\"answeredBy\":\"none\"", "\"reason\":\"LowConfidence\"", "\"rule\":null",
-            "\"unknownReason\":\"LowConfidence text='+25(+6)'\"")) {
+        for (key in listOf(
+            "\"answeredBy\":\"none\"",
+            "\"reason\":\"LowConfidence\"",
+            "\"rule\":null",
+            "\"unknownReason\":\"LowConfidence text='+25(+6)'\"",
+        )) {
             assertTrue(key in unknown, "$key in $unknown")
         }
 
@@ -396,8 +428,10 @@ class BondEngineOnlyTest {
         val limitedRecorder = BondEngineRecorder(f.api, limited)
         val n = BondEngineRecorder.MAX_DIAGNOSTIC_CANDIDATES
         repeat(n + 3) {
-            limitedRecorder.record(BondCrop.Gain, 0, f.gainText[0], f.crops[0], FakeBondEngine.gain(815, 590), null,
-                "815(590)", null, 0L)
+            limitedRecorder.record(
+                BondCrop.Gain, 0, f.gainText[0], f.crops[0], FakeBondEngine.gain(815, 590), null,
+                "815(590)", null, 0L,
+            )
         }
         assertEquals(n, limited.records.size)
     }
@@ -420,7 +454,7 @@ class BondEngineOnlyTest {
             "\"answeredBy\":\"none\"",
             "\"value\":null",
             "\"unknownReason\":\"${BondReader.BASE_CONFLICT_REASON}\"",
-            "\"base\":830"
+            "\"base\":830",
         )) {
             assertTrue(key in json, "$key in $json")
         }
@@ -438,7 +472,7 @@ class BondEngineOnlyTest {
         for (key in listOf(
             "\"engineUnavailable\":\"this run has no engine\"",
             "\"engine\":null",
-            "\"answeredBy\":\"none\""
+            "\"answeredBy\":\"none\"",
         )) {
             assertTrue(key in json, "$key in $json")
         }
@@ -450,14 +484,17 @@ class BondEngineOnlyTest {
         val recorder = BondEngineRecorder(f.api, diagnostics)
         val read = FakeBondEngine.level(7).copy(
             confidence =
-                0.879f, digitConfidence = 0.879f, digitConfidenceAmongDigits = 0.996f, acceptedAmongDigits = true,
+            0.879f,
+            digitConfidence = 0.879f,
+            digitConfidenceAmongDigits = 0.996f,
+            acceptedAmongDigits = true,
         )
         recorder.record(BondCrop.Level, null, f.gainText[0], f.crops[0], read, null, "7", null, 0L)
         val json = diagnostics.records.single().third
         for (key in listOf(
             "\"digitConfidence\":0.879",
             "\"digitConfidenceAmongDigits\":0.996",
-            "\"rule\":\"amongDigits\""
+            "\"rule\":\"amongDigits\"",
         )) {
             assertTrue(key in json, "$key in $json")
         }
@@ -500,7 +537,7 @@ class BondEngineOnlyTest {
         for (reason in listOf(
             EngineBondUnknownReason.Format,
             EngineBondUnknownReason.Range,
-            EngineBondUnknownReason.Truncated
+            EngineBondUnknownReason.Truncated,
         )) {
             assertNull(FakeBondEngine.refused(reason, "+25(+6)").digitConfidence, "$reason")
             assertFailsWith<IllegalStateException> {
@@ -514,8 +551,8 @@ class BondEngineOnlyTest {
                     EngineBondUnknownReason.LowConfidence,
                     "+25(+6)",
                     confidence = 0.8f,
-                    digitConfidence = 0.6f
-                )
+                    digitConfidence = 0.6f,
+                ),
             )
         }
         assertFailsWith<IllegalStateException> {
@@ -525,8 +562,8 @@ class BondEngineOnlyTest {
                     EngineBondUnknownReason.LowConfidence,
                     "+25(+6)",
                     confidence = 0.95f,
-                    digitConfidence = null
-                )
+                    digitConfidence = null,
+                ),
             )
         }
         for (reason in listOf(EngineBondUnknownReason.Format, EngineBondUnknownReason.Range)) {
@@ -537,8 +574,8 @@ class BondEngineOnlyTest {
                         FakeBondEngine.refused(
                             reason,
                             if (kind == BondCrop.Gain) "+25(+6)" else "12",
-                            confidence = 0.8f
-                        )
+                            confidence = 0.8f,
+                        ),
                     )
                 }
             }
@@ -553,8 +590,8 @@ class BondEngineOnlyTest {
                 EngineBondUnknownReason.LowConfidence,
                 "7",
                 confidence = 0.8f,
-                digitConfidence = 0.6f
-            )
+                digitConfidence = 0.6f,
+            ),
         )
         read(
             BondCrop.Level,
@@ -562,8 +599,8 @@ class BondEngineOnlyTest {
                 EngineBondUnknownReason.LowConfidence,
                 "7",
                 confidence = 0.8f,
-                digitConfidence = null
-            )
+                digitConfidence = null,
+            ),
         )
         assertFailsWith<IllegalStateException> {
             read(
@@ -572,8 +609,8 @@ class BondEngineOnlyTest {
                     EngineBondUnknownReason.LowConfidence,
                     "17",
                     confidence = 0.8f,
-                    digitConfidence = 0.6f
-                )
+                    digitConfidence = 0.6f,
+                ),
             )
         }
         assertFailsWith<IllegalStateException> { read(BondCrop.Gain, FakeBondEngine.gain(25, 6, "+26(+6)")) }
@@ -636,10 +673,12 @@ class BondEngineOnlyTest {
 
     @Test fun `a later frame does not keep the earlier popup level as the engine's`() {
         val f = BondReaderFixture(popup = true)
-        val engine = FakeBondEngine(mapOf(
-            BondCrop.Level to listOf(FakeBondEngine.level(11)),
-            BondCrop.Gain to List(5) { FakeBondEngine.gain(815, 590) },
-        ))
+        val engine = FakeBondEngine(
+            mapOf(
+                BondCrop.Level to listOf(FakeBondEngine.level(11)),
+                BondCrop.Gain to List(5) { FakeBondEngine.gain(815, 590) },
+            ),
+        )
         val reader = reader(f, engine)
         assertEquals(BondFrame.LevelUp(11, null, true), reader.read())
         assertTrue(reader.lastLevelByEngine)
@@ -647,7 +686,7 @@ class BondEngineOnlyTest {
         val resultTitle = Region(1, 1, 1, 1)
         every { with(f.api) { popupArrow.findAll(any(), any()) } } returns emptyList()
         every { with(f.api) { resultTitle.findAll(any(), any()) } } returns listOf(
-            io.github.lib_automata.Match(resultTitle, 0.99)
+            io.github.lib_automata.Match(resultTitle, 0.99),
         )
         assertEquals(BondFrame.Normal(List(5) { BondValue.Gain(815, 590) }), reader.read())
         assertEquals(false, reader.lastLevelByEngine)

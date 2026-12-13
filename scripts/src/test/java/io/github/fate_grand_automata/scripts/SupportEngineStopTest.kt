@@ -9,18 +9,17 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum
 import io.github.fate_grand_automata.scripts.locations.SupportScoreLayout
 import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
-import io.github.fate_grand_automata.scripts.modules.failure
 import io.github.fate_grand_automata.scripts.modules.Support
 import io.github.fate_grand_automata.scripts.modules.SupportClassPicker
 import io.github.fate_grand_automata.scripts.modules.SupportModeDecider
 import io.github.fate_grand_automata.scripts.modules.SupportScreen
 import io.github.fate_grand_automata.scripts.modules.SupportScreenRefresher
 import io.github.fate_grand_automata.scripts.modules.SupportSelectionLoop
+import io.github.fate_grand_automata.scripts.modules.failure
 import io.github.fate_grand_automata.scripts.prefs.ISupportPreferences
 import io.github.fate_grand_automata.scripts.prefs.ISupportPreferencesCommon
 import io.github.fate_grand_automata.scripts.supportSelection.AppendSkillSelection
 import io.github.fate_grand_automata.scripts.supportSelection.CESelection
-import io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionGrandChecker
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
 import io.github.fate_grand_automata.scripts.supportSelection.EngineScore
@@ -37,11 +36,12 @@ import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelEngi
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelReader
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpSelection
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreSelection
+import io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionGrandChecker
 import io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionProvider
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Pattern
-import io.github.lib_automata.ScriptAbortException
 import io.github.lib_automata.Region
+import io.github.lib_automata.ScriptAbortException
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -135,13 +135,16 @@ class SupportEngineStopTest {
             val noblePhantasms = mockk<NoblePhantasmSelection>()
             every { noblePhantasms.check(any(), any()) } returns true
             val preferred = PreferredSupportSelection(
-                prefs, api, finder, mockk(relaxed = true), mockk<SupportSelectionGrandChecker>().also {
+                prefs, api, finder, mockk(relaxed = true),
+                mockk<SupportSelectionGrandChecker>().also {
                     every { it.isGrand(any()) } returns true
-                }, servantSelection, ces, mockk(relaxed = true), append,
-                SupportScoreSelection(api, prefs, EngineSupportScoreReader(api, engine)), SupportNpSelection(
+                },
+                servantSelection, ces, mockk(relaxed = true), append,
+                SupportScoreSelection(api, prefs, EngineSupportScoreReader(api, engine)),
+                SupportNpSelection(
                     api,
                     prefs,
-                    npReader
+                    npReader,
                 ),
                 noblePhantasms, mockk(relaxed = true),
             )
@@ -165,14 +168,18 @@ class SupportEngineStopTest {
                 every { template.width } returns 31
                 every { template.height } returns 24
             }
-            every { api.images[
-                io.github.fate_grand_automata.scripts.Images.SupportNpLevelPrefix,
-                GameServer.Kr
-            ] } returns white
-            every { api.images[
-                io.github.fate_grand_automata.scripts.Images.SupportNpLevelPrefixGold,
-                GameServer.Kr
-            ] } returns gold
+            every {
+                api.images[
+                    io.github.fate_grand_automata.scripts.Images.SupportNpLevelPrefix,
+                    GameServer.Kr,
+                ]
+            } returns white
+            every {
+                api.images[
+                    io.github.fate_grand_automata.scripts.Images.SupportNpLevelPrefixGold,
+                    GameServer.Kr,
+                ]
+            } returns gold
             val suffix = mockk<Pattern>(relaxed = true)
             every { suffix.width } returns 52
             every { suffix.height } returns 28
@@ -215,17 +222,19 @@ class SupportEngineStopTest {
             { Run(npLevel = true, servants = listOf("servant"), engineReason = it, npEngineReason = it) },
             { Run(GameServer.Kr, class62 = true, engineReason = it, npEngineReason = it) },
         )
-        for (make in conditions) for (reason in listOf(
-            notLoaded,
-            "this build has no support-score engine",
-            "the engine was closed at the end of the run"
-        )) {
-            val run = make(reason)
-            assertEquals(reason, run.stop().reason)
-            run.untouched()
-            assertThat(run.engine.reads).isEmpty()
-            verify(exactly = 0) { run.npReader.readLevel(any(), any(), any()) }
-            verify(exactly = 0) { run.decider.decide(any()) }
+        for (make in conditions) {
+            for (reason in listOf(
+                notLoaded,
+                "this build has no support-score engine",
+                "the engine was closed at the end of the run",
+            )) {
+                val run = make(reason)
+                assertEquals(reason, run.stop().reason)
+                run.untouched()
+                assertThat(run.engine.reads).isEmpty()
+                verify(exactly = 0) { run.npReader.readLevel(any(), any(), any()) }
+                verify(exactly = 0) { run.decider.decide(any()) }
+            }
         }
     }
 
@@ -255,7 +264,7 @@ class SupportEngineStopTest {
             grand16 = true,
             servants = listOf("servant"),
             engineReason = notLoaded,
-            npEngineReason = notLoaded
+            npEngineReason = notLoaded,
         )
         run.support.selectSupport()
         run.clicks(0)
@@ -271,7 +280,7 @@ class SupportEngineStopTest {
             grandServant = false,
             servants = listOf("servant"),
             engineReason = notLoaded,
-            npEngineReason = notLoaded
+            npEngineReason = notLoaded,
         )
         run.support.selectSupport()
         assertThat(run.engine.reasonAsks).isEqualTo(0)
@@ -296,7 +305,7 @@ class SupportEngineStopTest {
                 class62 = true,
                 grand16 = true,
                 answers =
-                    listOf(EngineAnswers.refused(EngineUnknownReason.Clipped), failure, EngineAnswers.compound(62, 16))
+                listOf(EngineAnswers.refused(EngineUnknownReason.Clipped), failure, EngineAnswers.compound(62, 16)),
             )
             assertEquals(failure.detail, run.stop().reason)
             assertThat(run.engine.reads).containsExactly(run.fields[0], run.fields[1])
@@ -327,7 +336,7 @@ class SupportEngineStopTest {
             val run = Run(
                 class62 = true,
                 grand16 = true,
-                answers = listOf(EngineAnswers.refused(refusal), EngineAnswers.compound(62, 16))
+                answers = listOf(EngineAnswers.refused(refusal), EngineAnswers.compound(62, 16)),
             )
             run.support.selectSupport()
             verify(exactly = 0) { with(run.api) { run.rows[0].region.click(any()) } }
@@ -339,24 +348,27 @@ class SupportEngineStopTest {
     @Test
     fun `the selection log carries the engine's reason for every unknown row`() {
         val run = Run(
-            class62 = true, grand16 = true,
+            class62 = true,
+            grand16 = true,
             answers = listOf(
                 EngineAnswers.refused(EngineUnknownReason.LowConfidence),
                 EngineAnswers.compound(40, 16),
-                EngineAnswers.compound(62, 16)
+                EngineAnswers.compound(62, 16),
             ),
         )
         run.support.selectSupport()
         run.clicks(2)
         assertThat(run.scoreLogs.map { it.unknownReason }).containsExactly(
-            "engine class=LowConfidence grand=LowConfidence display=Unknown", null, null,
+            "engine class=LowConfidence grand=LowConfidence display=Unknown",
+            null,
+            null,
         )
         assertThat(run.scoreLogs.map { it.matched }).containsExactly(false, false, true)
 
         val np = Run(npLevel = true, servants = listOf("servant"))
         every { np.npReader.readLevel(np.rows[0], any(), any()) } returns NpLevelRead(
             null,
-            "fast=LowConfidence recovery=Format"
+            "fast=LowConfidence recovery=Format",
         )
         every { np.npReader.readLevel(np.rows[1], any(), any()) } returns NpLevelRead(4, null)
         np.support.selectSupport()
@@ -390,7 +402,7 @@ class SupportEngineStopTest {
 
         val row = Run(
             class62 = true,
-            answers = listOf(EngineAnswers.refused(EngineUnknownReason.Clipped), EngineAnswers.unavailable(stopped))
+            answers = listOf(EngineAnswers.refused(EngineUnknownReason.Clipped), EngineAnswers.unavailable(stopped)),
         )
         every { row.refresher.waitForSupportScreenToLoad() } answers { row.exitManager.exit() }
         assertFailsWith<ScriptAbortException> { row.support.selectSupport() }
@@ -399,11 +411,13 @@ class SupportEngineStopTest {
 
     @Test
     fun `with the real NP level reader on the engine a refused row is skipped and a lost engine stops the selection`() {
-        val refusing = FakeNpEngine(listOf(
-            NpAnswers.refused(EngineNpUnknownReason.LowConfidence),
-            NpAnswers.refused(EngineNpUnknownReason.Format),
-            NpAnswers.level(4),
-        ))
+        val refusing = FakeNpEngine(
+            listOf(
+                NpAnswers.refused(EngineNpUnknownReason.LowConfidence),
+                NpAnswers.refused(EngineNpUnknownReason.Format),
+                NpAnswers.level(4),
+            ),
+        )
         val run = Run(GameServer.Kr, npLevel = true, servants = listOf("servant"), npFake = refusing)
         run.support.selectSupport()
         verify(exactly = 0) { with(run.api) { run.rows[0].region.click(any()) } }
@@ -426,7 +440,7 @@ class SupportEngineStopTest {
         val run = Run(
             class62 = true,
             grand16 = true,
-            answers = listOf(EngineAnswers.engineError(score), EngineAnswers.compound(62, 16))
+            answers = listOf(EngineAnswers.engineError(score), EngineAnswers.compound(62, 16)),
         )
         assertEquals(score, run.stop().reason)
         run.noClick()

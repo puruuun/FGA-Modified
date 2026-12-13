@@ -4,7 +4,6 @@ import io.github.fate_grand_automata.scripts.EventFixtures.DAY
 import io.github.fate_grand_automata.scripts.EventFixtures.START_80476
 import io.github.fate_grand_automata.scripts.EventFixtures.START_80534
 import io.github.fate_grand_automata.scripts.EventFixtures.text
-import io.github.fate_grand_automata.scripts.weekly.MissionKind
 import io.github.fate_grand_automata.scripts.event.EventEnemies
 import io.github.fate_grand_automata.scripts.event.EventMissionParser
 import io.github.fate_grand_automata.scripts.event.EventMissionRoute
@@ -16,6 +15,7 @@ import io.github.fate_grand_automata.scripts.event.NoPhaseQuest
 import io.github.fate_grand_automata.scripts.event.PartyNote
 import io.github.fate_grand_automata.scripts.event.PartyNoteKind
 import io.github.fate_grand_automata.scripts.event.QuestRelease
+import io.github.fate_grand_automata.scripts.weekly.MissionKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -30,8 +30,12 @@ class EventMissionParserTest {
         """{"id":9,"missionProgressType":"clear","condType":"missionConditionDetail","targetIds":[7],"targetNum":$num,"details":[$detail]}"""
 
     private fun detail(
-        type: Int, link: String = "missionStart", logic: Int = 1, add: String = "[]",
-        events: String = "[80476]", ids: String = "[2001]"
+        type: Int,
+        link: String = "missionStart",
+        logic: Int = 1,
+        add: String = "[]",
+        events: String = "[80476]",
+        ids: String = "[2001]",
     ) =
         """{"id":7,"missionCondType":$type,"logicType":$logic,"targetIds":$ids,"addTargetIds":$add,"targetQuestIndividualities":[{"id":55}],"conditionLinkType":"$link","targetEventIds":$events}"""
 
@@ -44,25 +48,28 @@ class EventMissionParserTest {
         assertFalse(e.usedJp)
         assertEquals(
             mapOf(
-                MissionKind.QuestClear to 22, MissionKind.EnemyTraitAny to 40, MissionKind.EnemyTraitAll to 19,
-                MissionKind.ServantClass to 1, MissionKind.Unsupported to 18
+                MissionKind.QuestClear to 22,
+                MissionKind.EnemyTraitAny to 40,
+                MissionKind.EnemyTraitAll to 19,
+                MissionKind.ServantClass to 1,
+                MissionKind.Unsupported to 18,
             ),
-            e.missions.groupingBy { it.route.kind }.eachCount()
+            e.missions.groupingBy { it.route.kind }.eachCount(),
         )
         assertEquals(
             mapOf("loot" to 9, "svtLimit" to 2, "svtFriendship" to 1, "mission count" to 6),
-            e.missions.mapNotNull { it.manualReason }.groupingBy { it }.eachCount()
+            e.missions.mapNotNull { it.manualReason }.groupingBy { it }.eachCount(),
         )
         val noted = e.missions.filter { it.partyNote != null }
         assertEquals(3, noted.size)
         assertTrue(noted.all { it.partyNote?.kind == PartyNoteKind.Servant && it.partyNote?.ids?.isNotEmpty() == true })
         assertTrue(
-            noted.all { it.route.kind == MissionKind.QuestClear && it.route.ids.isEmpty() && it.detailId != null }
+            noted.all { it.route.kind == MissionKind.QuestClear && it.route.ids.isEmpty() && it.detailId != null },
         )
         assertEquals(13, e.missions.count { it.manualReason == null && it.detailId == null })
         assertEquals(
             6,
-            e.missions.count { it.route.kind == MissionKind.QuestClear && it.detailId != null && it.partyNote == null }
+            e.missions.count { it.route.kind == MissionKind.QuestClear && it.detailId != null && it.partyNote == null },
         )
         assertEquals(0, e.missions.count { it.meta })
     }
@@ -190,7 +197,7 @@ class EventMissionParserTest {
         assertEquals("clear conds", single(cond("questClear", progress = "start")).manualReason)
         assertEquals(
             "multiple details",
-            single(clearDetail(detail(2) + "," + detail(2))).manualReason
+            single(clearDetail(detail(2) + "," + detail(2))).manualReason,
         )
     }
 
@@ -214,13 +221,17 @@ class EventMissionParserTest {
             """{"id":9,"missionProgressType":"clear","condType":"questClear","targetIds":[5],"targetNum":1,"details":[]}"""
         val m = single(
             listOf(
-                gate("date", "[]", 1770951600), gate("eventMissionAchieve", "[3,4]", 1), gate("questClear", "[10]", 1),
-                gate("questClearPhase", "[11]", 1), gate("questGroupClear", "[12]", 1), clear
-            ).joinToString(",")
+                gate("date", "[]", 1770951600),
+                gate("eventMissionAchieve", "[3,4]", 1),
+                gate("questClear", "[10]", 1),
+                gate("questClearPhase", "[11]", 1),
+                gate("questGroupClear", "[12]", 1),
+                clear,
+            ).joinToString(","),
         )
         assertEquals(
             MissionGates(1770951600L, setOf(3, 4), setOf(10, 11), listOf("questGroupClear")),
-            m.gates
+            m.gates,
         )
     }
 
@@ -232,7 +243,7 @@ class EventMissionParserTest {
         assertEquals(916943, q69.candidates.first().quest.spotId)
         assertEquals(
             listOf(QuestRelease("date", 0, 0), QuestRelease("commonRelease", 94097711, 0)),
-            q69.candidates.first().releases
+            q69.candidates.first().releases,
         )
         val q92 = EventFixtures.quests9192(START_80534 + 10 * DAY)
         assertEquals(17, q92.candidates.size)
@@ -303,12 +314,16 @@ class EventMissionParserTest {
             EventQuests(listOf(q), emptyList()),
             emptyMap(),
             EventProgress(),
-            50
+            50,
         )
         assertEquals(listOf("quest 77 not cleared"), locked.lockedQuests.single().reasons)
         val open = EventMissionRoute.plan(
-            EventFixtures.missionsOf(emptyList()), EventQuests(listOf(q), emptyList()), emptyMap(),
-            EventProgress(questClears = mapOf(77 to 1)), 50
+            EventFixtures.missionsOf(emptyList()),
+            EventQuests(listOf(q), emptyList()),
+            emptyMap(),
+            EventProgress(questClears = mapOf(77 to 1)),
+            50,
         )
         assertTrue(open.lockedQuests.isEmpty())
-    }}
+    }
+}

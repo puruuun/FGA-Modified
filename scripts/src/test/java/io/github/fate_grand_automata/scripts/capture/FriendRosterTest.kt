@@ -15,9 +15,13 @@ import kotlin.test.assertTrue
 class FriendRosterTest {
     @Test fun grandFlagAcceptsPositiveNumbersAndDefaultsToFalse() {
         for ((extra, expected) in listOf(
-            "" to false, ""","grandSvt":1""" to true, ""","grandSvt":2""" to true,
-            ""","grandSvt":0""" to false, ""","grandSvt":-1""" to false,
-            ",\"grandSvt\":\"unreadable\"" to false, ""","grandSvt":null""" to false,
+            "" to false,
+            ""","grandSvt":1""" to true,
+            ""","grandSvt":2""" to true,
+            ""","grandSvt":0""" to false,
+            ""","grandSvt":-1""" to false,
+            ",\"grandSvt\":\"unreadable\"" to false,
+            ""","grandSvt":null""" to false,
         )) {
             val body = top(listOf(friendRow("11", null, listOf(slot(101, 1, 500, 1, extra = extra)))))
             val roster = assertNotNull(FriendRoster.fromFriendTop(body))
@@ -53,8 +57,16 @@ class FriendRosterTest {
 
     private fun obj(s: String) = Json.parseToJsonElement(s).jsonObject
 
-    private fun slot(deck: Int, cls: Int, svt: Long, updatedAt: Long, ce: Long = 0, limit: Int = 0,
-        appends: String = "[]", extra: String = "") =
+    private fun slot(
+        deck: Int,
+        cls: Int,
+        svt: Long,
+        updatedAt: Long,
+        ce: Long = 0,
+        limit: Int = 0,
+        appends: String = "[]",
+        extra: String = "",
+    ) =
         """{"supportDeckId":$deck,"classId":$cls,"svtId":$svt,"lv":90,"treasureDeviceLv":5,"skillLv1":10,"skillLv2":9,"skillLv3":8,
            "appendPassiveSkill":$appends,"equipTarget1":{"svtId":$ce,"limitCount":$limit,"lv":${if (ce == 0L) 0 else 100}},
            "updatedAt":$updatedAt$extra}"""
@@ -65,18 +77,22 @@ class FriendRosterTest {
            "userSvtLeaderHash":[${main.joinToString(",")}],"eventUserSvtLeaderHash":[${event.joinToString(",")}]}"""
 
     private fun top(rows: List<String>, requests: String = "[]", serverTime: Long = 5000) = obj(
-        """{"cache":{"updated":{"otherUserGame":[${rows.joinToString(",")}]},"replaced":{"tblFriend":$requests},"serverTime":$serverTime}}""",
+        """{"cache":{"updated":{"otherUserGame":[${rows.joinToString(
+            ",",
+        )}]},"replaced":{"tblFriend":$requests},"serverTime":$serverTime}}""",
     )
 
-    private val twoFriends = top(listOf(
-        friendRow(
-            "11",
-            "111222333",
-            listOf(slot(101, 1, 500, 1000, ce = 9000, limit = 4), slot(102, 2, 0, 4000)),
-            listOf(slot(201, 5, 600, 2000))
+    private val twoFriends = top(
+        listOf(
+            friendRow(
+                "11",
+                "111222333",
+                listOf(slot(101, 1, 500, 1000, ce = 9000, limit = 4), slot(102, 2, 0, 4000)),
+                listOf(slot(201, 5, 600, 2000)),
+            ),
+            friendRow("12", "444555666", listOf(slot(101, 3, 700, 900))),
         ),
-        friendRow("12", "444555666", listOf(slot(101, 3, 700, 900))),
-    ))
+    )
 
     @Test fun friendTopKeepsFriendsAndDropsEmptySlots() {
         val roster = assertNotNull(FriendRoster.fromFriendTop(twoFriends))
@@ -97,7 +113,9 @@ class FriendRosterTest {
             listOf(
                 friendRow("11", "1", listOf(slot(101, 1, 500, 1))),
                 friendRow("12", "2", listOf(slot(101, 1, 500, 1))),
-                friendRow("13", "3", listOf(slot(101, 1, 500, 1))), friendRow("14", "4", listOf(slot(101, 1, 500, 1)))),
+                friendRow("13", "3", listOf(slot(101, 1, 500, 1))),
+                friendRow("14", "4", listOf(slot(101, 1, 500, 1))),
+            ),
             requests = """[{"friendId":"11","status":1},{"friendId":"12","status":2},{"friendId":"13","status":3}]""",
         )
         assertEquals(setOf("13", "14"), FriendRoster.fromFriendTop(body)!!.friends.keys)
@@ -132,7 +150,7 @@ class FriendRosterTest {
         val body = top(
             plain("11", "12", "13", "14", "15"),
             requests =
-                "[${tbl("11", "7001", 1)},${tbl("7001", "12", 2)},${tbl("7001", "13", 3)},${tbl("14", "7001", 3)}]",
+            "[${tbl("11", "7001", 1)},${tbl("7001", "12", 2)},${tbl("7001", "13", 3)},${tbl("14", "7001", 3)}]",
         )
         assertEquals(setOf("13", "14", "15"), FriendRoster.fromFriendTop(body)!!.friends.keys)
     }
@@ -141,8 +159,11 @@ class FriendRosterTest {
         val body = top(
             plain("11", "12", "13", "14"),
             requests =
-                "[${tbl("11", "\"7001\"", 1)},${tbl("\"7001\"", "12", 2)},${tbl("13", "7001", 3)},${tbl("\"7001\"", "\"14\"", 3)}]"
-            ,
+            "[${tbl(
+                "11",
+                "\"7001\"",
+                1,
+            )},${tbl("\"7001\"", "12", 2)},${tbl("13", "7001", 3)},${tbl("\"7001\"", "\"14\"", 3)}]",
         )
         assertEquals(setOf("13", "14"), FriendRoster.fromFriendTop(body)!!.friends.keys)
     }
@@ -160,11 +181,11 @@ class FriendRosterTest {
         assertEquals(4000, roster.friends.getValue("11").lastLogin)
         assertEquals(900, roster.friends.getValue("12").lastLogin)
         val zero = FriendRoster.fromFriendTop(
-            top(listOf(friendRow("13", "1", listOf(slot(101, 1, 500, 0)), listOf(slot(201, 1, 500, 0)))))
+            top(listOf(friendRow("13", "1", listOf(slot(101, 1, 500, 0)), listOf(slot(201, 1, 500, 0))))),
         )!!
         assertEquals(0, zero.friends.getValue("13").lastLogin)
         val mixed = FriendRoster.fromFriendTop(
-            top(listOf(friendRow("13", "1", listOf(slot(101, 1, 500, 0)), listOf(slot(201, 1, 500, 70)))))
+            top(listOf(friendRow("13", "1", listOf(slot(101, 1, 500, 0)), listOf(slot(201, 1, 500, 70))))),
         )!!
         assertEquals(70, mixed.friends.getValue("13").lastLogin)
     }
@@ -173,7 +194,7 @@ class FriendRosterTest {
         val appends = """[{"skillId":3001000,"skillLv":1},{"skillId":3002000,"skillLv":2},{"skillId":3033000,"skillLv":4},
             {"skillId":3034000,"skillLv":5},{"skillId":3011000,"skillLv":3}]"""
         val roster = FriendRoster.fromFriendTop(
-            top(listOf(friendRow("11", "1", listOf(slot(101, 1, 500, 1, appends = appends)))))
+            top(listOf(friendRow("11", "1", listOf(slot(101, 1, 500, 1, appends = appends))))),
         )!!
         assertEquals(listOf(1, 2, 3, 4, 5), roster.friends.getValue("11").slots.single().appends)
         assertEquals(3, FriendRoster.appendSlot(3999999))
@@ -183,10 +204,10 @@ class FriendRosterTest {
                     friendRow(
                         "11",
                         "1",
-                        listOf(slot(101, 1, 500, 1, appends = """[{"skillId":3002000,"skillLv":7}]"""))
-                    )
-                )
-            )
+                        listOf(slot(101, 1, 500, 1, appends = """[{"skillId":3002000,"skillLv":7}]""")),
+                    ),
+                ),
+            ),
         )!!
         assertEquals(listOf(null, 7, null, null, null), locked.friends.getValue("11").slots.single().appends)
     }
@@ -200,18 +221,23 @@ class FriendRosterTest {
         main: List<String>,
         event: List<String> = emptyList(),
         name: String = "Friend $id",
-        lv: Int = 120, mainIds: String = "[101,102,103]", eventIds: String = "[201,202,203]") =
-        """{"type":$type,"userId":"$id","userName":"$name","userLv":$lv,"message":"PRIVATE-MESSAGE",
+        lv: Int = 120,
+        mainIds: String = "[101,102,103]",
+        eventIds: String = "[201,202,203]",
+    ) = """{"type":$type,"userId":"$id","userName":"$name","userLv":$lv,"message":"PRIVATE-MESSAGE",
            "mainSupportDeckIds":$mainIds,"eventSupportDeckIds":$eventIds,
            "userSvtLeaderHash":[${main.joinToString(",")}],"eventUserSvtLeaderHash":[${event.joinToString(",")}],
            "userSvtGrandHash":[],"userClassBoardInfo":[],"followerClassStatistics":{},"pushUserSvtId":0,"tutorial1":0,"tutorial2":0}"""
 
     @Test fun followerUpdateKeepsFriendCodeAndNewFriendIsAdded() {
         val roster = FriendRoster.fromFriendTop(twoFriends)!!
-        val merged = FriendRoster.mergeFollowers(roster, followers(
-            info(1, "11", listOf(slot(101, 1, 501, 4500)), name = "Renamed", lv = 121),
-            info(1, "99", listOf(slot(101, 4, 800, 4400)), name = "Newcomer", lv = 50),
-        ))
+        val merged = FriendRoster.mergeFollowers(
+            roster,
+            followers(
+                info(1, "11", listOf(slot(101, 1, 501, 4500)), name = "Renamed", lv = 121),
+                info(1, "99", listOf(slot(101, 4, 800, 4400)), name = "Newcomer", lv = 50),
+            ),
+        )
         val old = merged.friends.getValue("11")
         assertEquals("111222333", old.friendCode)
         assertEquals("Renamed", old.name)
@@ -226,21 +252,34 @@ class FriendRosterTest {
 
     @Test fun otherFollowerTypesAreIgnored() {
         val roster = FriendRoster.fromFriendTop(twoFriends)!!
-        val merged = FriendRoster.mergeFollowers(roster, followers(
-            info(2, "11", listOf(slot(101, 1, 999, 9999)), name = "Stranger"),
-            info(2, "77", listOf(slot(101, 1, 999, 9999)), name = "Stranger"),
-        ))
+        val merged = FriendRoster.mergeFollowers(
+            roster,
+            followers(
+                info(2, "11", listOf(slot(101, 1, 999, 9999)), name = "Stranger"),
+                info(2, "77", listOf(slot(101, 1, 999, 9999)), name = "Stranger"),
+            ),
+        )
         assertSame(roster, merged)
     }
 
     @Test fun followerUpdateChangesASlotAndRemovesAMissingOneOfTheSameMainDeck() {
-        val roster = FriendRoster.fromFriendTop(top(listOf(friendRow("11", "111222333",
-            listOf(slot(101, 1, 500, 1000), slot(101, 3, 510, 1000), slot(102, 2, 520, 1000)), listOf(
-                slot(201, 5, 600, 2000)
-            )))))!!
+        val roster = FriendRoster.fromFriendTop(
+            top(
+                listOf(
+                    friendRow(
+                        "11",
+                        "111222333",
+                        listOf(slot(101, 1, 500, 1000), slot(101, 3, 510, 1000), slot(102, 2, 520, 1000)),
+                        listOf(
+                            slot(201, 5, 600, 2000),
+                        ),
+                    ),
+                ),
+            ),
+        )!!
         val merged = FriendRoster.mergeFollowers(
             roster,
-            followers(info(1, "11", listOf(slot(101, 1, 501, 5000, ce = 9000, limit = 4))))
+            followers(info(1, "11", listOf(slot(101, 1, 501, 5000, ce = 9000, limit = 4)))),
         )
         val friend = merged.friends.getValue("11")
         assertEquals(listOf(501L), friend.slots.filter { it.deckId == 101L }.map { it.svtId })
@@ -255,23 +294,26 @@ class FriendRosterTest {
         assertEquals(listOf(600L), kept.friends.getValue("11").slots.filter { it.deckId == 201L }.map { it.svtId })
         val replaced = FriendRoster.mergeFollowers(
             roster,
-            followers(info(1, "11", listOf(slot(101, 1, 500, 3000)), listOf(slot(201, 5, 650, 3000))))
+            followers(info(1, "11", listOf(slot(101, 1, 500, 3000)), listOf(slot(201, 5, 650, 3000)))),
         )
         assertEquals(listOf(650L), replaced.friends.getValue("11").slots.filter { it.deckId == 201L }.map { it.svtId })
     }
 
     @Test fun deckIdsAndLastLoginComeFromTheInfo() {
         val roster = FriendRoster.fromFriendTop(twoFriends)!!
-        val merged = FriendRoster.mergeFollowers(roster, followers(
-            info(
-                1,
-                "11",
-                listOf(slot(111, 1, 500, 7000), slot(112, 2, 0, 8000)),
-                mainIds = "[111,112,113]",
-                eventIds = "[]"
+        val merged = FriendRoster.mergeFollowers(
+            roster,
+            followers(
+                info(
+                    1,
+                    "11",
+                    listOf(slot(111, 1, 500, 7000), slot(112, 2, 0, 8000)),
+                    mainIds = "[111,112,113]",
+                    eventIds = "[]",
+                ),
+                info(1, "99", listOf(slot(121, 1, 800, 100)), mainIds = "[121,122,123]", eventIds = "[221,222,223]"),
             ),
-            info(1, "99", listOf(slot(121, 1, 800, 100)), mainIds = "[121,122,123]", eventIds = "[221,222,223]"),
-        ))
+        )
         val friend = merged.friends.getValue("11")
         assertEquals(listOf(111L, 112L, 113L), friend.mainDeckIds)
         assertEquals(listOf(201L, 202L, 203L), friend.eventDeckIds)
@@ -286,7 +328,7 @@ class FriendRosterTest {
         val flat = followers("""{"type":1,"userId":"11",${slot(101, 1, 999, 9999).removePrefix("{")}""")
         assertEquals(
             roster.friends.getValue("11").slots,
-            FriendRoster.mergeFollowers(roster, flat).friends.getValue("11").slots
+            FriendRoster.mergeFollowers(roster, flat).friends.getValue("11").slots,
         )
     }
 
@@ -296,7 +338,7 @@ class FriendRosterTest {
             first,
             "friend/top",
             top(listOf(friendRow("12", "444555666", listOf(slot(101, 3, 700, 900)))), serverTime = 6000),
-            2
+            2,
         )!!
         assertEquals(setOf("12"), second.friends.keys)
         assertEquals(6000, second.updatedAt)
@@ -316,13 +358,13 @@ class FriendRosterTest {
             """{}""",
             """{"cache":5}""",
             """{"cache":{"updated":{"otherUserGame":"x"}}}""",
-            """{"cache":{"updated":{}}}"""
+            """{"cache":{"updated":{}}}""",
         )) {
             assertSame(roster, FriendRoster.update(roster, "friend/top", obj(bad), 9), bad)
         }
         assertSame(
             roster,
-            FriendRoster.update(roster, "follower/list", obj("""{"cache":{"updated":{"userFollower":7}}}"""), 9)
+            FriendRoster.update(roster, "follower/list", obj("""{"cache":{"updated":{"userFollower":7}}}"""), 9),
         )
         val broken: JsonObject = obj("""{"cache":{"updated":{"otherUserGame":[1,"a",null,{"userId":{"x":1}}]}}}""")
         assertSame(roster, FriendRoster.update(roster, "friend/top", broken, 9))
@@ -335,17 +377,27 @@ class FriendRosterTest {
     }
 
     @Test fun secondCeIsParsedFromEquipTarget2() {
-        val roster = FriendRoster.fromFriendTop(top(listOf(friendRow("21", null, listOf(
-            slot(
-                101,
-                1,
-                500,
-                1000,
-                ce = 9000,
-                limit = 4,
-                extra = ""","equipTarget2":{"svtId":9100,"limitCount":3,"lv":80}"""
+        val roster = FriendRoster.fromFriendTop(
+            top(
+                listOf(
+                    friendRow(
+                        "21",
+                        null,
+                        listOf(
+                            slot(
+                                101,
+                                1,
+                                500,
+                                1000,
+                                ce = 9000,
+                                limit = 4,
+                                extra = ""","equipTarget2":{"svtId":9100,"limitCount":3,"lv":80}""",
+                            ),
+                        ),
+                    ),
+                ),
             ),
-        )))))!!
+        )!!
         val slot = roster.friends.getValue("21").slots.single()
         assertEquals(9100L, slot.ce2Id)
         assertEquals(3, slot.ce2LimitCount)
@@ -354,22 +406,36 @@ class FriendRosterTest {
     }
 
     @Test fun missingOrEmptyEquipTarget2IsIgnored() {
-        val roster = FriendRoster.fromFriendTop(top(listOf(friendRow("22", null, listOf(
-            slot(101, 1, 500, 1000, ce = 9000, limit = 4),
-            slot(
-                102,
-                2,
-                501,
-                1000,
-                ce = 9000,
-                limit = 4,
-                extra = ""","equipTarget2":{"svtId":0,"limitCount":0,"lv":0}"""
+        val roster = FriendRoster.fromFriendTop(
+            top(
+                listOf(
+                    friendRow(
+                        "22",
+                        null,
+                        listOf(
+                            slot(101, 1, 500, 1000, ce = 9000, limit = 4),
+                            slot(
+                                102,
+                                2,
+                                501,
+                                1000,
+                                ce = 9000,
+                                limit = 4,
+                                extra = ""","equipTarget2":{"svtId":0,"limitCount":0,"lv":0}""",
+                            ),
+                            slot(103, 3, 502, 1000, ce = 9000, limit = 4, extra = ""","equipTarget2":null"""),
+                        ),
+                    ),
+                ),
             ),
-            slot(103, 3, 502, 1000, ce = 9000, limit = 4, extra = ""","equipTarget2":null"""),
-        )))))!!
+        )!!
         val slots = roster.friends.getValue("22").slots
         assertEquals(3, slots.size)
-        slots.forEach { assertNull(it.ce2Id); assertNull(it.ce2LimitCount); assertNull(it.ce2Lv) }
+        slots.forEach {
+            assertNull(it.ce2Id)
+            assertNull(it.ce2LimitCount)
+            assertNull(it.ce2Lv)
+        }
     }
 
     @Test fun oldSavedRosterWithoutSecondCeFieldsStillLoads() {

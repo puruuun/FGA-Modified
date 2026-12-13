@@ -64,12 +64,16 @@ class SupportTabBarLayoutTest {
                 val score = when {
                     region == supportLocations.extraRegion && pattern == patterns[Images.SupportExtra] ->
                         standardExtraScore
+
                     region == supportLocations.extraRegion && pattern == patterns[Images.SupportExtraCompact] ->
                         compactExtraScore
+
                     region == supportLocations.screenCheckRegion && pattern == patterns[Images.SupportScreen] ->
                         standardScreenScore
+
                     region == supportLocations.screenCheckRegion && pattern == patterns[Images.SupportScreenCompact] ->
                         compactScreenScore
+
                     else -> null
                 }
                 if (score != null && score >= threshold) sequenceOf(Match(region, score)) else emptySequence()
@@ -95,8 +99,10 @@ class SupportTabBarLayoutTest {
                 when {
                     region == supportLocations.screenCheckRegion && pattern == patterns[Images.SupportScreen] ->
                         (standardScreenScore ?: 0.0) >= threshold
+
                     region == supportLocations.screenCheckRegion && pattern == patterns[Images.SupportScreenCompact] ->
                         (compactScreenScore ?: 0.0) >= threshold
+
                     else -> false
                 }
             }
@@ -120,7 +126,7 @@ class SupportTabBarLayoutTest {
 
         assertEquals(
             listOf(Location(300, 256), Location(907, 256)),
-            f.clicks
+            f.clicks,
         )
     }
 
@@ -137,7 +143,7 @@ class SupportTabBarLayoutTest {
 
         assertEquals(
             listOf(Location(184, 256), Location(858, 256)),
-            f.clicks
+            f.clicks,
         )
     }
 
@@ -159,7 +165,7 @@ class SupportTabBarLayoutTest {
 
         assertEquals(
             listOf(Location(300, 256), Location(184, 256)),
-            f.clicks
+            f.clicks,
         )
         assertEquals(2, f.closedCrops)
         verify(exactly = 0) { f.api.useSameSnapIn<Any?>(any()) }

@@ -49,13 +49,15 @@ class SupportListFilterConditionsTest {
     }
 
     private fun body(vararg followers: String) =
-        """{"response":[],"cache":{"updated":{"userFollower":[{"followerInfo":[${followers.joinToString(",")}]}]},"serverTime":1}}"""
+        """{"response":[],"cache":{"updated":{"userFollower":[{"followerInfo":[${followers.joinToString(
+            ",",
+        )}]}]},"serverTime":1}}"""
 
     private fun kept(text: String, criteria: SupportListCriteria): List<String>? {
         val r = SupportListFilter.apply(text.toByteArray(), null, criteria) ?: return null
         val root = Json.parseToJsonElement(String(r.wire)).jsonObject
         val infos = root["cache"]!!.jsonObject["updated"]!!.jsonObject["userFollower"]!!.jsonArray[0].jsonObject[
-            "followerInfo"
+            "followerInfo",
         ] as JsonArray
         return infos.map { it.jsonObject["userId"]!!.jsonPrimitive.content }
     }
@@ -65,15 +67,15 @@ class SupportListFilterConditionsTest {
             listOf("a"),
             kept(
                 body(follower("a", Svt(100)), follower("n", Svt(200), type = 2)),
-                SupportListCriteria(friendsOnly = true)
-            )
+                SupportListCriteria(friendsOnly = true),
+            ),
         )
         assertEquals(
             listOf("a", "n"),
             kept(
                 body(follower("a", Svt(100)), follower("n", Svt(200), type = 2), follower("e", null)),
-                SupportListCriteria(skillsMax = listOf(true, false, false))
-            )
+                SupportListCriteria(skillsMax = listOf(true, false, false)),
+            ),
         )
     }
 
@@ -132,11 +134,11 @@ class SupportListFilterConditionsTest {
     @Test fun mashLooksKeepOnlyTheirOwnValue() {
         val paladin = SupportListCriteria(
             setOf(800100),
-            displayedAscensions = mapOf(800100L to setOf(DisplayedAscension.battleLook("c7")!!))
+            displayedAscensions = mapOf(800100L to setOf(DisplayedAscension.battleLook("c7")!!)),
         )
         val swimsuit = SupportListCriteria(
             setOf(800100),
-            displayedAscensions = mapOf(800100L to setOf(DisplayedAscension.battleLook("c10")!!))
+            displayedAscensions = mapOf(800100L to setOf(DisplayedAscension.battleLook("c10")!!)),
         )
         val text = body(
             follower("p", Svt(800100, disp = 17)),
@@ -151,7 +153,7 @@ class SupportListFilterConditionsTest {
         val c = SupportListCriteria(setOf(100), displayedAscensions = mapOf(100L to setOf(chip)))
         return kept(
             body(follower("a", Svt(100, disp = disp, limit = limit)), follower("z", Svt(100, disp = chip, limit = 4))),
-            c
+            c,
         )?.contains("a")
             ?: true
     }
@@ -219,12 +221,12 @@ class SupportListFilterConditionsTest {
                 assertEquals(
                     chip == 3,
                     neverSetKept(chip, limit = 4, others = others),
-                    "limit 4 others $others chip $chip"
+                    "limit 4 others $others chip $chip",
                 )
                 assertEquals(
                     chip == 1,
                     neverSetKept(chip, limit = 0, others = others),
-                    "limit 0 others $others chip $chip"
+                    "limit 0 others $others chip $chip",
                 )
             }
         }
@@ -236,11 +238,18 @@ class SupportListFilterConditionsTest {
         val plain = slot(Svt(100, disp = 2), 1, 1)
         val skewed = plain.replace(
             """"imageLimitCount":2,""",
-            """"imageLimitCount":3,"commandCardLimitCount":3,"iconLimitCount":3,"portraitLimitCount":3,"""
+            """"imageLimitCount":3,"commandCardLimitCount":3,"iconLimitCount":3,"portraitLimitCount":3,""",
         )
         assertTrue(skewed.contains(other))
         val text =
-            """{"response":[],"cache":{"updated":{"userFollower":[{"followerInfo":[{"type":1,"userId":"a","userSvtLeaderHash":[$skewed],"eventUserSvtLeaderHash":[],"userSvtGrandHash":[]},{"type":1,"userId":"b","userSvtLeaderHash":[${slot(Svt(100, disp = 3), 1, 1).replace(""""imageLimitCount":3,""", """"imageLimitCount":2,"commandCardLimitCount":2,"iconLimitCount":2,"portraitLimitCount":2,""")}],"eventUserSvtLeaderHash":[],"userSvtGrandHash":[]}]}]},"serverTime":1}}"""
+            """{"response":[],"cache":{"updated":{"userFollower":[{"followerInfo":[{"type":1,"userId":"a","userSvtLeaderHash":[$skewed],"eventUserSvtLeaderHash":[],"userSvtGrandHash":[]},{"type":1,"userId":"b","userSvtLeaderHash":[${slot(
+                Svt(100, disp = 3),
+                1,
+                1,
+            ).replace(
+                """"imageLimitCount":3,""",
+                """"imageLimitCount":2,"commandCardLimitCount":2,"iconLimitCount":2,"portraitLimitCount":2,""",
+            )}],"eventUserSvtLeaderHash":[],"userSvtGrandHash":[]}]}]},"serverTime":1}}"""
         assertEquals(listOf("a"), kept(text, c))
     }
 
@@ -265,14 +274,16 @@ class SupportListFilterConditionsTest {
         val text = body(
             follower("np5", Svt(100, np = 5)),
             follower("np3", Svt(100, np = 3)),
-            follower("np2", Svt(100, np = 2))
+            follower("np2", Svt(100, np = 2)),
         )
         assertEquals(listOf("np5", "np3"), kept(text, SupportListCriteria(setOf(100), minimumNpLevel = 3)))
     }
 
     private fun boards(vararg entries: Pair<List<Int>, Int>) =
         entries.joinToString(",", "[", "]") { (classes, squares) ->
-            """{"classBoardBaseId":1,"squareIds":[${(1..squares).joinToString(",")}],"releasedClassIds":[${classes.joinToString(",")}]}"""
+            """{"classBoardBaseId":1,"squareIds":[${(1..squares).joinToString(
+                ",",
+            )}],"releasedClassIds":[${classes.joinToString(",")}]}"""
         }
 
     @Test fun classScoreNeedsAFullBoardOfTheServantsClass() {
@@ -293,10 +304,14 @@ class SupportListFilterConditionsTest {
             (1..7).associateWith { listOf(it) } + mapOf(8 to listOf(8, 9, 11, 23), 9 to listOf(10, 25, 28, 33, 38, 40))
         val classBoards = released.map { (base, classes) ->
             val squares = if (base in full) 62 else 30
-            """{"classBoardBaseId":$base,"squareIds":[${(1..squares).joinToString(",")}],"releasedClassIds":[${classes.joinToString(",")}]}"""
+            """{"classBoardBaseId":$base,"squareIds":[${(1..squares).joinToString(
+                ",",
+            )}],"releasedClassIds":[${classes.joinToString(",")}]}"""
         }
         val largeBoards = (1..9).map { i ->
-            """{"classBoardBaseId":${1_700_000_000 + i},"squareIds":[${(1..largeSquares).joinToString(",")}],"releasedClassIds":[${large.joinToString(",")}]}"""
+            """{"classBoardBaseId":${1_700_000_000 + i},"squareIds":[${(1..largeSquares).joinToString(
+                ",",
+            )}],"releasedClassIds":[${large.joinToString(",")}]}"""
         }
         return (classBoards + largeBoards).joinToString(",", "[", "]")
     }
@@ -304,14 +319,14 @@ class SupportListFilterConditionsTest {
     @Test fun jpBoardsWithLargeBaseIdsNeverCountForTheClassScore() {
         val c = SupportListCriteria(
             classScore62 = true,
-            servantClassIds = mapOf(100L to 1, 108L to 8, 109L to 9, 133L to 33)
+            servantClassIds = mapOf(100L to 1, 108L to 8, 109L to 9, 133L to 33),
         )
         val text = body(
             follower("saberFull", Svt(100), boards = jpBoards(full = setOf(1))),
             follower(
                 "saberLargeOnly",
                 Svt(100),
-                boards = jpBoards(full = emptySet(), large = listOf(1), largeSquares = 62)
+                boards = jpBoards(full = emptySet(), large = listOf(1), largeSquares = 62),
             ),
             follower("shielder", Svt(108), boards = jpBoards(full = setOf(8))),
             follower("ruler", Svt(109), boards = jpBoards(full = setOf(8))),
@@ -360,7 +375,7 @@ class SupportListFilterConditionsTest {
             val text = body(
                 follower("full", Svt(100), boards = full),
                 follower("other", Svt(200), boards = full),
-                follower("odd", Svt(100), boards = shape)
+                follower("odd", Svt(100), boards = shape),
             )
             assertNull(kept(text, c), name)
         }
@@ -401,7 +416,7 @@ class SupportListFilterConditionsTest {
     @Test fun aFieldASetConditionNeedsInAnUnknownShapeLeavesEverythingUnchanged() {
         val text = body(follower("a", Svt(100)), follower("b", Svt(200))).replaceFirst(
             """"skillLv2":10""",
-            """"skillLv2":"10""""
+            """"skillLv2":"10"""",
         )
         assertNull(kept(text, SupportListCriteria(setOf(100), skillsMax = listOf(false, true, false))))
         assertEquals(listOf("a"), kept(text, SupportListCriteria(setOf(100))))
@@ -416,9 +431,10 @@ class SupportListFilterConditionsTest {
         a = a.replace(
             """"script":{},"randomLimitCountTargets":[],"userId":555,"supportDeckId":1,"classId":1,""",
             when (targets) {
-            null -> own
-            else -> """"script":{},"randomLimitCountTargets":$targets,"userId":555,"supportDeckId":1,"classId":1,"""
-        })
+                null -> own
+                else -> """"script":{},"randomLimitCountTargets":$targets,"userId":555,"supportDeckId":1,"classId":1,"""
+            },
+        )
         val z = withKey(follower("z", Svt(100, disp = chips.first())))
         val dropped = withKey(follower("d", Svt(300)))
         val result = kept(body(a, z, dropped), c) ?: return null

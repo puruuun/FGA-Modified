@@ -19,7 +19,7 @@ class OutsidePeriodTest {
         assertEquals(AccountDelta(mapOf(1L to 7L), qp = 800, mana = 1, rarePri = 1, freeStone = 1), period.total)
         assertEquals(
             AccountDelta(mapOf(1L to 10L), qp = 1000, freeStone = 1),
-            period.sources.single { it.source == gift }.delta
+            period.sources.single { it.source == gift }.delta,
         )
         assertEquals(4, period.sources.size)
         assertEquals(10, period.startedAt)
@@ -31,7 +31,7 @@ class OutsidePeriodTest {
             .add(
                 ChangeSource.of("item/recover"),
                 AccountDelta(mapOf(100L to -2L, 101L to -3L, 102L to -4L, 104L to -5L, 103L to -6L)),
-                11
+                11,
             )
             .add(ChangeSource.of("present/receive"), AccountDelta(mapOf(100L to 20L)), 12)
         assertEquals(mapOf(100L to 2L, 101L to 3L, 102L to 4L, 104L to 5L), period.fruitUsed)
@@ -104,7 +104,7 @@ class OutsidePeriodTest {
         val text = Json.encodeToString(OutsidePeriod.serializer(), period)
         assertTrue(
             text.contains("""{"at":1793754000,"friend":300,"follow":50,"normal":{"svtId":100100,"friendPoint":120}}"""),
-            text
+            text,
         )
         assertEquals(period, Json.decodeFromString<OutsidePeriod>(text))
     }

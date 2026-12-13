@@ -40,7 +40,7 @@ class SupportListShapeTest {
 
     private fun hash(key: String, slots: Map<Pair<Int, Int>, String>): String =
         "\"$key\":[" + (1..3).flatMap { d -> (0..8).map { c -> slots[d to c] ?: slot(0, d, c, lv = 1) } }.joinToString(
-            ","
+            ",",
         ) + "]"
 
     private fun friend(type: Int, main: Map<Pair<Int, Int>, String>, grand: String? = null, boards: String? = null) =
@@ -59,7 +59,7 @@ class SupportListShapeTest {
           ${friend(1, mapOf((1 to 1) to slot(100, 1, 1, ce = 1), (2 to 3) to slot(200, 2, 3)), boards = boards)},
           ${friend(2, emptyMap(), grand = grandSlot())}]},
         {"followerInfo":[${friend(2, mapOf((3 to 8) to slot(300, 3, 8)))}]}]},
-        "other":1},"serverTime":1700000123,"PRIVATE-KEY-NAME":"x"}"""
+        "other":1},"serverTime":1700000123,"PRIVATE-KEY-NAME":"x"}""",
     )
 
     private val built = SupportListShape.build(fixture, "KR", 55)!!
@@ -85,24 +85,24 @@ class SupportListShapeTest {
         assertEquals(
             listOf("null"),
             shape(
-                "$.cache.updated.userFollower[].followerInfo[].userSvtLeaderHash[].equipTarget2"
-            )["types"]!!.jsonArray.map { it.jsonPrimitive.content }
+                "$.cache.updated.userFollower[].followerInfo[].userSvtLeaderHash[].equipTarget2",
+            )["types"]!!.jsonArray.map { it.jsonPrimitive.content },
         )
         assertNotNull(
             built["shape"]!!.jsonObject[
-                "$.cache.updated.userFollower[].followerInfo[].userClassBoardInfo[].squareIds[]"
-            ]
+                "$.cache.updated.userFollower[].followerInfo[].userClassBoardInfo[].squareIds[]",
+            ],
         )
     }
 
     @Test fun topLevelAndCacheKeysAreListedWithoutIdentifierLikeOddities() {
         assertEquals(
             listOf("cache", "response", "serverTime"),
-            built["topKeys"]!!.jsonArray.map { it.jsonPrimitive.content }
+            built["topKeys"]!!.jsonArray.map { it.jsonPrimitive.content },
         )
         assertEquals(
             listOf("other", "replaced", "updated"),
-            built["cacheKeys"]!!.jsonArray.map { it.jsonPrimitive.content }
+            built["cacheKeys"]!!.jsonArray.map { it.jsonPrimitive.content },
         )
         assertEquals("KR", built["server"]!!.jsonPrimitive.content)
     }
@@ -154,7 +154,7 @@ class SupportListShapeTest {
         assertEquals(mapOf("3" to 81), values("userSvtLeaderHash", "script.isSetClassBoardBaseIds.len"))
         assertEquals(
             mapOf("1" to 81, "2" to 81, "3" to 81),
-            values("userSvtLeaderHash", "script.isSetClassBoardBaseIds[]")
+            values("userSvtLeaderHash", "script.isSetClassBoardBaseIds[]"),
         )
         assertEquals(mapOf("1" to 3), values("userSvtGrandHash", "script.equipTarget2SkillChange"))
         assertEquals(3, hist("userSvtGrandHash", "script.isSetClassBoardBaseIds[]")["large"]!!.jsonPrimitive.int)
@@ -167,7 +167,7 @@ class SupportListShapeTest {
                     it.contains("someSvtId") ||
                     it.contains("privateTime") ||
                     it.contains("text")
-            }
+            },
         )
     }
 
@@ -187,10 +187,10 @@ class SupportListShapeTest {
     @Test fun manyDistinctValuesFallBackToMinMaxAndCount() {
         val slots = (1..60).joinToString(",") { """{"svtId":1,"lv":$it}""" }
         val root = parse(
-            """{"cache":{"updated":{"userFollower":[{"followerInfo":[{"type":1,"userSvtLeaderHash":[$slots]}]}]}}}"""
+            """{"cache":{"updated":{"userFollower":[{"followerInfo":[{"type":1,"userSvtLeaderHash":[$slots]}]}]}}}""",
         )
         val lv = SupportListShape.build(root, "JP", 1)!!["histograms"]!!.jsonObject["userSvtLeaderHash"]!!.jsonObject[
-            "lv"
+            "lv",
         ]!!.jsonObject
         assertNull(lv["values"])
         assertEquals(1, lv["min"]!!.jsonPrimitive.int)
@@ -200,11 +200,18 @@ class SupportListShapeTest {
 
     @Test fun malformedResponsesGiveNothingAndThrowNothing() {
         for (text in listOf(
-            "{}", """{"cache":1}""", """{"cache":{"updated":[]}}""", """{"cache":{"updated":{"userFollower":{}}}}""",
+            "{}",
+            """{"cache":1}""",
+            """{"cache":{"updated":[]}}""",
+            """{"cache":{"updated":{"userFollower":{}}}}""",
             """{"cache":{"updated":{"other":[1]}}}""",
-        )) assertNull(SupportListShape.build(parse(text), "KR", 1), text)
-        val odd = parse("""{"cache":{"updated":{"userFollower":["x",1,null,{"followerInfo":"x"},{"followerInfo":[1,"y",null,
-            {"type":"1","userSvtLeaderHash":[1,null,"s",{"svtId":"x","lv":"PRIVATE-STR","equipTarget1":5}],"userSvtGrandHash":7}]}]}}}"""
+        )) {
+            assertNull(SupportListShape.build(parse(text), "KR", 1), text)
+        }
+        val odd =
+            parse(
+                """{"cache":{"updated":{"userFollower":["x",1,null,{"followerInfo":"x"},{"followerInfo":[1,"y",null,
+            {"type":"1","userSvtLeaderHash":[1,null,"s",{"svtId":"x","lv":"PRIVATE-STR","equipTarget1":5}],"userSvtGrandHash":7}]}]}}}""",
             )
         val out = SupportListShape.build(odd, "KR", 1)
         assertNotNull(out)
