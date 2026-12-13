@@ -7,7 +7,9 @@ import java.io.File
 
 // #952
 internal object EngineReplies {
-    private val folder get() = File(System.getProperty("fga.captureC2Engine") ?: error("fga.captureC2Engine is not set"))
+    private val folder get() = File(
+        System.getProperty("fga.captureC2Engine") ?: error("fga.captureC2Engine is not set"),
+    )
     val all: Map<String, ByteArray> by lazy {
         Json.parseToJsonElement(File(folder, "adapter-replies.json").readText()).jsonObject
             .mapValues { it.value.jsonPrimitive.content.toByteArray(Charsets.UTF_8) }
@@ -58,7 +60,8 @@ internal class FakeEngineNative(private val disk: RecordingDisk? = null) : Captu
     override fun open(root: String) = next("open", "open", root)
     override fun parse(path: String, payload: ByteArray, contentEncoding: String?) = next("parse", "parse.login", path)
     override fun release(handle: Long) = next("release", "release", handle)
-    override fun diagnose(handle: Long, server: String, now: Long) = next("diagnose", "diagnose.nothing", handle, server)
+    override fun diagnose(handle: Long, server: String, now: Long) =
+        next("diagnose", "diagnose.nothing", handle, server)
     override fun roster(handle: Long, id: String, hasRoster: Boolean, allowNew: Boolean, now: Long) =
         next("roster", "roster.noChange", handle, id, hasRoster, allowNew)
     override fun writeRoster(handle: Long) = next("writeRoster", "writeRoster", handle)
@@ -70,7 +73,8 @@ internal class FakeEngineNative(private val disk: RecordingDisk? = null) : Captu
     override fun effect(index: Int) = next("effect", "effect", index)
     override fun stoppedAt(index: Int) = next("stoppedAt", "stoppedAt.ok", index)
     override fun outsideLoad(ids: Array<String>) = next("outsideLoad", "outsideLoad.empty", ids)
-    override fun restore(index: Int, summaryTime: Long, current: Boolean) = next("restore", "restore.notApplied", index, current)
+    override fun restore(index: Int, summaryTime: Long, current: Boolean) =
+        next("restore", "restore.notApplied", index, current)
     override fun outsideSetRunning(value: Boolean, now: Long) = next("outsideSetRunning", "outsideSetRunning.on", value)
     override fun outsideScriptStart(battle: Boolean, server: String, servers: Array<String>, now: Long) =
         next("outsideScriptStart", "outsideScriptStart", battle, server, servers)
@@ -81,14 +85,28 @@ internal class FakeEngineNative(private val disk: RecordingDisk? = null) : Captu
     override fun outsideDeleteEntry(entryId: String) = next("outsideDeleteEntry", "outsideScriptStart", entryId)
     override fun outsidePublish() = next("outsidePublish", "outsideLoad.empty")
     override fun outsideAccounts() = next("outsideAccounts", "outsideAccounts")
-    override fun runSetRunning(value: Boolean, ids: Array<String>, current: Array<String>, serverCurrent: Array<String>) =
-        next("runSetRunning", "runSetRunning", value, ids, current, serverCurrent)
-    override fun runStart(vpnRunning: Boolean, server: String, ids: Array<String>, current: Array<String>, serverCurrent: Array<String>) =
-        next("runStart", "runStart", vpnRunning, server, ids, current, serverCurrent)
+    override fun runSetRunning(
+        value: Boolean,
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+    ) = next("runSetRunning", "runSetRunning", value, ids, current, serverCurrent)
+    override fun runStart(
+        vpnRunning: Boolean,
+        server: String,
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+    ) = next("runStart", "runStart", vpnRunning, server, ids, current, serverCurrent)
     override fun runStopCollection(ids: Array<String>, current: Array<String>, serverCurrent: Array<String>) =
         next("runStopCollection", "runStopCollection", ids, current, serverCurrent)
-    override fun runFinish(ids: Array<String>, current: Array<String>, serverCurrent: Array<String>, hasTimes: Boolean, timesRan: Int) =
-        next("runFinish", "runFinish.gains", ids, current, serverCurrent, hasTimes, timesRan)
+    override fun runFinish(
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+        hasTimes: Boolean,
+        timesRan: Int,
+    ) = next("runFinish", "runFinish.gains", ids, current, serverCurrent, hasTimes, timesRan)
     override fun runDiscard() = next("runDiscard", "runDiscard")
     override fun adoptFolder(name: String, now: Long) = next("adoptFolder", "adoptFolder.listed", name)
     override fun load() = next("load", "load")

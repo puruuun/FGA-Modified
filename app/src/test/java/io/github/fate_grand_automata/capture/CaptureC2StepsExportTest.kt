@@ -34,21 +34,34 @@ class CaptureC2StepsExportTest {
 
     private fun stepsFolder() = File(System.getProperty("fga.captureC2Steps") ?: error("fga.captureC2Steps is not set"))
 
-    private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+        "%02x".format(it)
+    }
 
     private fun stateBytes(state: AccountState) = state.toJson().toByteArray(Charsets.UTF_8)
 
-    private fun bytesRecord(bytes: ByteArray?, full: Boolean): JsonElement = if (bytes == null) JsonNull else buildJsonObject {
-        put("sha256", sha256(bytes))
-        put("len", bytes.size)
-        if (full) put("utf8", String(bytes, Charsets.UTF_8))
+    private fun bytesRecord(bytes: ByteArray?, full: Boolean): JsonElement = if (bytes ==
+        null
+    ) {
+        JsonNull
+    } else {
+        buildJsonObject {
+            put("sha256", sha256(bytes))
+            put("len", bytes.size)
+            if (full) put("utf8", String(bytes, Charsets.UTF_8))
+        }
     }
 
     private fun idKind(id: String?): JsonElement = buildJsonObject {
         when (id) {
             null -> put("kind", "none")
+
             AccountRouting.CONFLICT -> put("kind", "conflict")
-            else -> { put("kind", "one"); put("id", id) }
+
+            else -> {
+                put("kind", "one")
+                put("id", id)
+            }
         }
     }
 
@@ -57,7 +70,12 @@ class CaptureC2StepsExportTest {
         val chain = mutableMapOf<String, ByteArray?>()
         val friendsChain = mutableMapOf<String, ByteArray>()
         val lastApply = mutableMapOf<String, Int>()
-        val indexOf = java.util.IdentityHashMap<FlowStep, Int>().also { map -> steps.forEachIndexed { i, step -> map[step] = i } }
+        val indexOf = java.util.IdentityHashMap<FlowStep, Int>().also { map ->
+            steps.forEachIndexed { i, step ->
+                map[step] =
+                    i
+            }
+        }
         var traces = 0
         var pendingStep: Respond? = null
         var mergePart: Map<String, JsonElement>? = null
@@ -80,7 +98,13 @@ class CaptureC2StepsExportTest {
         fun stateRef(state: AccountState?): JsonElement {
             val bytes = state?.let(::stateBytes) ?: return JsonNull
             val id = chain.entries.firstOrNull { it.value?.contentEquals(bytes) == true }?.key
-            return if (id != null) buildJsonObject { put("chain", id) } else buildJsonObject { put("reset", String(bytes, Charsets.UTF_8)) }
+            return if (id !=
+                null
+            ) {
+                buildJsonObject { put("chain", id) }
+            } else {
+                buildJsonObject { put("reset", String(bytes, Charsets.UTF_8)) }
+            }
         }
         fun opCall(trace: RunTrace, after: Map<String, JsonElement>) = buildJsonObject {
             put("call", trace.call)
@@ -95,9 +119,17 @@ class CaptureC2StepsExportTest {
             after.forEach { (key, value) -> put(key, value) }
             trace.index?.let { put("index", it) }
         }
-        line(buildJsonObject { put("format", 5); put("flow", name); put("full", full) }.toString())
+        line(
+            buildJsonObject {
+                put("format", 5)
+                put("flow", name)
+                put("full", full)
+            }.toString(),
+        )
         val harness = CaptureReplayHarness(folder, nextPeriodId = { "period-${++counter}" }, onMerge = { trace ->
-            check(trace.responseId == null || trace.responseId == trace.id) { "$name: the traced account ${trace.id} differs from ${trace.responseId}" }
+            check(trace.responseId == null || trace.responseId == trace.id) {
+                "$name: the traced account ${trace.id} differs from ${trace.responseId}"
+            }
             check(pendingStep == null || pendingStep === trace.step)
             pendingStep = trace.step
             val at = indexOf.getValue(trace.step)
@@ -105,12 +137,17 @@ class CaptureC2StepsExportTest {
             val previousBytes = trace.previous?.let(::stateBytes)
             val previous: JsonElement = when {
                 previousBytes == null -> JsonNull
+
                 chain[trace.id]?.contentEquals(previousBytes) == true -> JsonPrimitive("chain")
+
                 else -> buildJsonObject {
                     put("reset", String(previousBytes, Charsets.UTF_8))
-                    put("after", buildJsonArray {
-                        steps.subList(since + 1, at).filterIsInstance<Op>().forEach { add(JsonPrimitive(it.name)) }
-                    })
+                    put(
+                        "after",
+                        buildJsonArray {
+                            steps.subList(since + 1, at).filterIsInstance<Op>().forEach { add(JsonPrimitive(it.name)) }
+                        },
+                    )
                 }
             }
             if (previousBytes != null) chain[trace.id] = previousBytes
@@ -126,7 +163,15 @@ class CaptureC2StepsExportTest {
                 "apply" to JsonPrimitive(trace.apply),
                 "newLogin" to JsonPrimitive(trace.newLogin),
                 "state" to bytesRecord(nextBytes, full),
-                "summary" to if (changed) summaryJson.encodeToJsonElement(AccountSummary.serializer(), AccountSummary.from(next!!, trace.step.time)) else JsonNull,
+                "summary" to
+                    if (changed) {
+                        summaryJson.encodeToJsonElement(
+                            AccountSummary.serializer(),
+                            AccountSummary.from(next!!, trace.step.time),
+                        )
+                    } else {
+                        JsonNull
+                    },
                 "indexBefore" to trace.indexBefore,
                 "indexAfter" to trace.indexAfter,
             )
@@ -137,19 +182,25 @@ class CaptureC2StepsExportTest {
             val id = trace.rosterId
             val before = trace.friendsBefore
             rosterPart = buildJsonObject {
-                put("facts", buildJsonObject {
-                    put("userId", idKind(AccountRouting.bodyUserId(target, trace.view)))
-                    put("friendOwner", AccountRouting.friendOwner(trace.view))
-                    put("hasFollowerInfo", FriendRoster.hasFollowerInfo(trace.view))
-                    put("replacesAccount", trace.replacesAccount)
-                })
+                put(
+                    "facts",
+                    buildJsonObject {
+                        put("userId", idKind(AccountRouting.bodyUserId(target, trace.view)))
+                        put("friendOwner", AccountRouting.friendOwner(trace.view))
+                        put("hasFollowerInfo", FriendRoster.hasFollowerInfo(trace.view))
+                        put("replacesAccount", trace.replacesAccount)
+                    },
+                )
                 put("target", id)
                 put("friendCountBefore", trace.friendCountBefore)
-                put("previous", when {
-                    id == null || before == null -> JsonNull
-                    friendsChain[id]?.contentEquals(before) == true -> JsonPrimitive("chain")
-                    else -> buildJsonObject { put("reset", String(before, Charsets.UTF_8)) }
-                })
+                put(
+                    "previous",
+                    when {
+                        id == null || before == null -> JsonNull
+                        friendsChain[id]?.contentEquals(before) == true -> JsonPrimitive("chain")
+                        else -> buildJsonObject { put("reset", String(before, Charsets.UTF_8)) }
+                    },
+                )
                 put("changed", trace.changed)
                 put("friends", bytesRecord(trace.friendsAfter, full))
                 put("friendCount", trace.friendCount)
@@ -160,11 +211,16 @@ class CaptureC2StepsExportTest {
         }, onRun = { trace ->
             check(runStep == null || runStep === trace.step)
             runStep = trace.step
-            val after = mapOf("accountId" to JsonPrimitive(trace.accountId), "expectedServer" to JsonPrimitive(trace.expectedServer))
+            val after = mapOf(
+                "accountId" to JsonPrimitive(trace.accountId),
+                "expectedServer" to JsonPrimitive(trace.expectedServer),
+            )
             if (trace.call == "collect") {
                 check(trace.step is Respond && runPart == null)
-                runPart = JsonObject(trace.fields + ("delivered" to JsonPrimitive(trace.delivered)) +
-                    ("battle" to JsonPrimitive(BattleCorpusCases.battleJson(trace.battle).toString())) + after)
+                runPart = JsonObject(
+                    trace.fields + ("delivered" to JsonPrimitive(trace.delivered)) +
+                        ("battle" to JsonPrimitive(BattleCorpusCases.battleJson(trace.battle).toString())) + after,
+                )
             } else {
                 check(trace.step is Op)
                 runCalls += opCall(trace, after)
@@ -196,14 +252,16 @@ class CaptureC2StepsExportTest {
                 check(outsideStep == null || outsideStep === ran)
                 runStep = null
                 outsideStep = null
-                line(buildJsonObject {
-                    put("n", traces++)
-                    put("step", indexOf.getValue(ran))
-                    put("t", ran.time)
-                    put("op", ran.name)
-                    if (runCalls.isNotEmpty()) put("run", JsonArray(runCalls.toList()))
-                    if (outsideCalls.isNotEmpty()) put("outside", JsonArray(outsideCalls.toList()))
-                }.toString())
+                line(
+                    buildJsonObject {
+                        put("n", traces++)
+                        put("step", indexOf.getValue(ran))
+                        put("t", ran.time)
+                        put("op", ran.name)
+                        if (runCalls.isNotEmpty()) put("run", JsonArray(runCalls.toList()))
+                        if (outsideCalls.isNotEmpty()) put("outside", JsonArray(outsideCalls.toList()))
+                    }.toString(),
+                )
                 runCalls.clear()
                 outsideCalls.clear()
                 return@run
@@ -214,18 +272,20 @@ class CaptureC2StepsExportTest {
             runStep = null
             outsideStep = null
             pendingStep = null
-            line(buildJsonObject {
-                put("n", traces++)
-                put("step", indexOf.getValue(step))
-                put("t", step.time)
-                put("target", step.target)
-                put("encoding", step.encoding)
-                put("payload", Base64.getEncoder().encodeToString(step.payload))
-                mergePart?.forEach { (key, value) -> put(key, value) }
-                rosterPart?.let { put("roster", it) }
-                runPart?.let { put("run", it) }
-                if (outsideCalls.isNotEmpty()) put("outside", JsonArray(outsideCalls.toList()))
-            }.toString())
+            line(
+                buildJsonObject {
+                    put("n", traces++)
+                    put("step", indexOf.getValue(step))
+                    put("t", step.time)
+                    put("target", step.target)
+                    put("encoding", step.encoding)
+                    put("payload", Base64.getEncoder().encodeToString(step.payload))
+                    mergePart?.forEach { (key, value) -> put(key, value) }
+                    rosterPart?.let { put("roster", it) }
+                    runPart?.let { put("run", it) }
+                    if (outsideCalls.isNotEmpty()) put("outside", JsonArray(outsideCalls.toList()))
+                }.toString(),
+            )
             outsideCalls.clear()
             mergePart = null
             rosterPart = null
@@ -245,7 +305,10 @@ class CaptureC2StepsExportTest {
         folder.listFiles().orEmpty().filter { it.name.endsWith(".jsonl") }.forEach { it.delete() }
         for (build in SyntheticFlows.all) {
             val flow = build()
-            File(folder, "${flow.name}.jsonl").writeBytes(synthetic(flow, "write-${flow.name}").toByteArray(Charsets.UTF_8))
+            File(
+                folder,
+                "${flow.name}.jsonl",
+            ).writeBytes(synthetic(flow, "write-${flow.name}").toByteArray(Charsets.UTF_8))
         }
         println("C2 STEPS synthetic flows=${SyntheticFlows.all.size} folder=${folder.path}")
     }
@@ -258,7 +321,11 @@ class CaptureC2StepsExportTest {
         for (build in SyntheticFlows.all) {
             val flow = build()
             val committed = String(File(folder, "${flow.name}.jsonl").readBytes(), Charsets.UTF_8)
-            assertEquals(committed, synthetic(flow, "check-${flow.name}"), "steps of ${flow.name} differ; run with FGA_C2_STEPS_WRITE=1")
+            assertEquals(
+                committed,
+                synthetic(flow, "check-${flow.name}"),
+                "steps of ${flow.name} differ; run with FGA_C2_STEPS_WRITE=1",
+            )
         }
     }
 
@@ -276,7 +343,13 @@ class CaptureC2StepsExportTest {
             synthetic(flow, "kinds-${flow.name}").lines().drop(1).filter { it.isNotBlank() }.forEach {
                 val record = Json.parseToJsonElement(it).jsonObject
                 (record["apply"] as? JsonPrimitive)?.let { apply -> seen += apply.content }
-                (record["run"] as? JsonObject)?.let { run -> if ((run["delivered"] as JsonPrimitive).content == "true") delivered += 1 }
+                (record["run"] as? JsonObject)?.let { run ->
+                    if ((run["delivered"] as JsonPrimitive).content ==
+                        "true"
+                    ) {
+                        delivered += 1
+                    }
+                }
                 (record["run"] as? JsonArray)?.let { calls ->
                     opLines += 1
                     finishedRuns += calls.count { (it.jsonObject["finish"] as? JsonPrimitive)?.isString == true }
@@ -300,7 +373,10 @@ class CaptureC2StepsExportTest {
         val out = System.getenv("FGA_C2_STEPS_OUT")?.let(::File)
         assumeTrue(samples != null && out != null, "FGA_CAPTURE_SAMPLES and FGA_C2_STEPS_OUT are not both set")
         val hosts = CaptureNames.HOST_SERVERS.entries.associate { (host, server) -> server to host }
-        val folders = samples!!.walkTopDown().filter { it.isDirectory && it.listFiles()?.any { f -> f.name.endsWith(".meta.json") } == true }
+        val folders = samples!!.walkTopDown().filter {
+            it.isDirectory &&
+                it.listFiles()?.any { f -> f.name.endsWith(".meta.json") } == true
+        }
             .sortedBy { it.path }.toList()
         var lines = 0
         folders.forEachIndexed { index, folder ->
@@ -312,8 +388,16 @@ class CaptureC2StepsExportTest {
                 fun field(key: String) = (info[key] as? JsonPrimitive)?.contentOrNull
                 val stem = meta.name.removeSuffix(".meta.json")
                 val payload = File(folder, "$stem.body").readBytes()
-                if (field("status")?.toIntOrNull() !in 200..299 || payload.isEmpty()) null
-                else Respond(0, "https://${hosts.getValue(field("server")!!)}/${field("path")}", payload, field("contentEncoding"))
+                if (field("status")?.toIntOrNull() !in 200..299 || payload.isEmpty()) {
+                    null
+                } else {
+                    Respond(
+                        0,
+                        "https://${hosts.getValue(field("server")!!)}/${field("path")}",
+                        payload,
+                        field("contentEncoding"),
+                    )
+                }
             }
             delivered.forEachIndexed { i, r ->
                 val t = 1_800_000_060L + 60L * i
@@ -321,7 +405,16 @@ class CaptureC2StepsExportTest {
                 steps += Respond(t, r.target, r.payload, r.encoding)
             }
             steps += Op(1_800_000_060L + 60L * delivered.size, "captureOff")
-            steps += Op(1_800_000_061L + 60L * delivered.size, "finishRun", mapOf("timesRan" to delivered.count { it.target.endsWith("/battle/result") }.toString()))
+            steps +=
+                Op(
+                    1_800_000_061L + 60L * delivered.size,
+                    "finishRun",
+                    mapOf(
+                        "timesRan" to delivered.count {
+                            it.target.endsWith("/battle/result")
+                        }.toString(),
+                    ),
+                )
             val file = File(File(out, server), "${folder.name}.jsonl").also { it.parentFile.mkdirs() }
             file.outputStream().buffered().use { sink ->
                 export("recorded-$server", steps, File(directory, "rec$index"), full = false) {

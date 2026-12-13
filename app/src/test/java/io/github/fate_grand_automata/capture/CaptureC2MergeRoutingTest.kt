@@ -19,10 +19,13 @@ class CaptureC2MergeRoutingTest {
     @TempDir lateinit var scratch: File
     private val folder = File(requireNotNull(System.getProperty("fga.captureC2Merge")) { "fga.captureC2Merge" })
 
-    private fun summaryText() = """{"userId":"7001","summary":{"masterName":"","level":0,"ap":0,"apMax":0,"carryOverActPoint":0,"stone":0,"freeStone":0,"chargeStone":0,"fragments":0,"goldenApples":0,"silverApples":0,"bronzeApples":0,"copperApples":0,"bronzeSaplings":0,"tickets":0,"manaPrisms":0,"rarePrisms":0,"qp":0,"snapshotTime":1,"lastUpdateTime":2}}"""
+    private fun summaryText() =
+        """{"userId":"7001","summary":{"masterName":"","level":0,"ap":0,"apMax":0,"carryOverActPoint":0,"stone":0,"freeStone":0,"chargeStone":0,"fragments":0,"goldenApples":0,"silverApples":0,"bronzeApples":0,"copperApples":0,"bronzeSaplings":0,"tickets":0,"manaPrisms":0,"rarePrisms":0,"qp":0,"snapshotTime":1,"lastUpdateTime":2}}"""
 
     @Test fun theRoutingFieldMatchesWhatCaptureAccountsDoesWithEveryCase() {
-        val names = folder.listFiles { f -> f.name.endsWith(".meta.json") }!!.map { it.name.removeSuffix(".meta.json") }.sorted()
+        val names = folder.listFiles { f ->
+            f.name.endsWith(".meta.json")
+        }!!.map { it.name.removeSuffix(".meta.json") }.sorted()
         assertTrue(names.size > 100)
         val problems = ArrayList<String>()
         val seen = HashSet<String>()
@@ -48,15 +51,26 @@ class CaptureC2MergeRoutingTest {
             val capture = File(scratch, "case-$index")
             if (previousFile.exists()) {
                 val server = CaptureNames.server(target)!!
-                File(capture, "accounts/7001/account-state.json").apply { parentFile.mkdirs() }.writeBytes(previousFile.readBytes())
+                File(capture, "accounts/7001/account-state.json").apply {
+                    parentFile.mkdirs()
+                }.writeBytes(previousFile.readBytes())
                 File(capture, "accounts/7001/summary.json").writeText(summaryText())
                 File(capture, "accounts/7001/account.json").writeText("""{"server":"$server"}""")
                 File(capture, "accounts/current-$server").writeText("7001")
-            } else capture.mkdirs()
+            } else {
+                capture.mkdirs()
+            }
             val accounts = CaptureAccounts().apply { load(capture) }
-            val response = accounts.apply(target, parsed!!.view, now, loadPrevious) { AccountState.applyParsed(it, target, parsed, now) }
+            val response = accounts.apply(target, parsed!!.view, now, loadPrevious) {
+                AccountState.applyParsed(it, target, parsed, now)
+            }
             val applied = response != null
-            if (applied != (routing == "applied")) problems += "$name: routing $routing but CaptureAccounts.apply returned ${if (applied) "a response" else "null"}"
+            if (applied !=
+                (routing == "applied")
+            ) {
+                problems +=
+                    "$name: routing $routing but CaptureAccounts.apply returned ${if (applied) "a response" else "null"}"
+            }
             if (response != null) {
                 val result = golden.getValue("result").jsonPrimitive.content
                 val actual = when {
@@ -68,8 +82,16 @@ class CaptureC2MergeRoutingTest {
             }
         }
         assertEquals(
-            setOf("applied", "dropped-conflict", "dropped-friend-top", "dropped-no-account", "dropped-unsafe-id", "dropped-parse-refused",
-                "not-parsed-account-path", "not-parsed-no-server"),
+            setOf(
+                "applied",
+                "dropped-conflict",
+                "dropped-friend-top",
+                "dropped-no-account",
+                "dropped-unsafe-id",
+                "dropped-parse-refused",
+                "not-parsed-account-path",
+                "not-parsed-no-server",
+            ),
             seen,
         )
         assertTrue(problems.isEmpty(), "${problems.size} problems, first: ${problems.take(10)}")

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -23,7 +24,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
-import kotlinx.serialization.builtins.nullable
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -50,17 +50,33 @@ internal class EngineParsed(
     val view: JsonObject?,
 ) : ResponseFacts
 
-internal class EngineIndexView(val ids: List<String>, val current: List<String>, val serverCurrent: List<Pair<String, String>>) {
+internal class EngineIndexView(
+    val ids: List<String>,
+    val current: List<String>,
+    val serverCurrent: List<Pair<String, String>>,
+) {
     val idArray get() = ids.toTypedArray()
     val currentArray get() = current.toTypedArray()
     val serverCurrentArray get() = serverCurrent.flatMap { listOf(it.first, it.second) }.toTypedArray()
 }
 
-internal class EngineRunCall(val failure: String?, val accountId: String?, val expectedServer: String?, val unreadable: Int)
+internal class EngineRunCall(
+    val failure: String?,
+    val accountId: String?,
+    val expectedServer: String?,
+    val unreadable: Int,
+)
 
 internal class EngineRan(val failure: String?, val delivered: Boolean, val battle: CapturedBattle?)
 
-internal class EngineFinished(val failure: String?, val accountId: String?, val hadRun: Boolean, val finished: RunGains?, val gains: RunGains?, val unreadable: Int)
+internal class EngineFinished(
+    val failure: String?,
+    val accountId: String?,
+    val hadRun: Boolean,
+    val finished: RunGains?,
+    val gains: RunGains?,
+    val unreadable: Int,
+)
 
 internal class EngineRestore(val account: String, val time: Long)
 
@@ -72,7 +88,13 @@ internal sealed interface EngineEffect {
     class Publish(val entries: List<EngineEntry>) : EngineEffect
 }
 
-internal class EngineEntry(val id: String, val accountId: String, val startedAt: Long, val endedAt: Long, val period: OutsidePeriod)
+internal class EngineEntry(
+    val id: String,
+    val accountId: String,
+    val startedAt: Long,
+    val endedAt: Long,
+    val period: OutsidePeriod,
+)
 
 internal class EngineOutcome(
     val failure: String?,
@@ -98,7 +120,8 @@ internal object ReplySpans {
     private const val COMMA = ','.code.toByte()
     private const val COLON = ':'.code.toByte()
 
-    private fun space(b: Byte) = b == ' '.code.toByte() || b == '\t'.code.toByte() || b == '\n'.code.toByte() || b == '\r'.code.toByte()
+    private fun space(b: Byte) =
+        b == ' '.code.toByte() || b == '\t'.code.toByte() || b == '\n'.code.toByte() || b == '\r'.code.toByte()
 
     private fun skipSpace(reply: ByteArray, from: Int): Int {
         var at = from
@@ -122,6 +145,7 @@ internal object ReplySpans {
         if (from >= reply.size) return -1
         return when (reply[from]) {
             QUOTE -> stringEnd(reply, from)
+
             OPEN, OPEN_ARRAY -> {
                 var depth = 0
                 var at = from
@@ -132,7 +156,9 @@ internal object ReplySpans {
                             if (at < 0) return -1
                             continue
                         }
+
                         OPEN, OPEN_ARRAY -> depth++
+
                         CLOSE, CLOSE_ARRAY -> {
                             depth--
                             if (depth == 0) return at + 1
@@ -142,10 +168,16 @@ internal object ReplySpans {
                 }
                 -1
             }
+
             COMMA, COLON, CLOSE, CLOSE_ARRAY -> -1
+
             else -> {
                 var at = from
-                while (at < reply.size && !space(reply[at]) && reply[at] != COMMA && reply[at] != CLOSE && reply[at] != CLOSE_ARRAY) at++
+                while (at < reply.size && !space(reply[at]) && reply[at] != COMMA && reply[at] != CLOSE &&
+                    reply[at] != CLOSE_ARRAY
+                ) {
+                    at++
+                }
                 at
             }
         }
@@ -210,7 +242,8 @@ private class OutcomeWire(
 )
 
 internal sealed interface EngineFolder {
-    class Listed(val indexed: EngineIndexed, val rewrite: Boolean, val friendCount: Int?, val friendUpdatedAt: Long) : EngineFolder
+    class Listed(val indexed: EngineIndexed, val rewrite: Boolean, val friendCount: Int?, val friendUpdatedAt: Long) :
+        EngineFolder
     class Dropped(val reason: String) : EngineFolder
 }
 
@@ -233,25 +266,30 @@ internal class CaptureEngine(
 ) {
     private val loadLock = Any()
     private val callLock = Any()
+
     @Volatile private var checked = !nativeReader
     private val _unavailable = MutableStateFlow<CaptureEngineUnavailable?>(
         if (nativeReader) null else CaptureEngineUnavailable.NotPackaged,
     )
     val unavailable: StateFlow<CaptureEngineUnavailable?> = _unavailable.asStateFlow()
+
     @Volatile internal var timer: EngineTimer? = null
+
     @Volatile internal var exact = false
 
     fun available(): Boolean {
-        if (!checked) synchronized(loadLock) {
-            if (!checked) {
-                val failure = try {
-                    native.loadLibrary()
-                } catch (error: Throwable) {
-                    if (error is VirtualMachineError) throw error
-                    "${error.javaClass.simpleName}: ${error.message}"
+        if (!checked) {
+            synchronized(loadLock) {
+                if (!checked) {
+                    val failure = try {
+                        native.loadLibrary()
+                    } catch (error: Throwable) {
+                        if (error is VirtualMachineError) throw error
+                        "${error.javaClass.simpleName}: ${error.message}"
+                    }
+                    failure?.let { _unavailable.value = CaptureEngineUnavailable.LoadFailed(it) }
+                    checked = true
                 }
-                failure?.let { _unavailable.value = CaptureEngineUnavailable.LoadFailed(it) }
-                checked = true
             }
         }
         return _unavailable.value == null
@@ -272,12 +310,16 @@ internal class CaptureEngine(
     private fun fail(code: Int): Nothing {
         when (code) {
             CODE_OUT_OF_MEMORY -> throw RustCaptureOutOfMemory()
+
             CODE_UNAVAILABLE -> {
                 stopped()
                 throw CaptureEngineStopped()
             }
+
             CODE_WAITING -> throw CaptureEngineTooLarge()
+
             CODE_IO -> throw CaptureEngineIo()
+
             else -> {
                 if (code == CODE_PANIC || code == CODE_BAD_ARGUMENT) stopped(onlyIfMarked = true)
                 throw RustCaptureFailure("the capture engine failed with code $code")
@@ -306,7 +348,9 @@ internal class CaptureEngine(
         } catch (error: Exception) {
             throw RustCaptureFailure("the capture engine's JSON did not decode", error)
         }
-        if (root !is JsonObject || (root["schema"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull != SCHEMA) {
+        if (root !is JsonObject ||
+            (root["schema"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull != SCHEMA
+        ) {
             throw RustCaptureFailure("the capture engine gave a reply of another schema")
         }
         return root
@@ -322,7 +366,9 @@ internal class CaptureEngine(
         return out
     }
 
-    private inline fun call(name: String = OTHER, block: () -> ByteArray?): JsonObject = callAs(name, block) { decode(it) }
+    private inline fun call(name: String = OTHER, block: () -> ByteArray?): JsonObject = callAs(name, block) {
+        decode(it)
+    }
 
     private inline fun outcomeOf(name: String = OTHER, block: () -> ByteArray?): EngineOutcome =
         callAs(name, block) { reply -> fastOutcome(reply) ?: outcome(decode(reply)) }
@@ -350,7 +396,11 @@ internal class CaptureEngine(
         var reply = call(name, block)
         var loads = 0
         while (reply.containsKey("needsDisk")) {
-            if (loads == bound) throw RustCaptureFailure("the capture engine asked for more files than one call may read")
+            if (loads ==
+                bound
+            ) {
+                throw RustCaptureFailure("the capture engine asked for more files than one call may read")
+            }
             onDisk("load") { native.load() }
             loads++
             reply = call(name, block)
@@ -424,7 +474,8 @@ internal class CaptureEngine(
     fun diagnose(handle: Long, server: String, now: Long): String =
         text(call("diagnose") { native.diagnose(handle, server, now) }, "diagnostic") ?: bad("diagnostic")
 
-    fun writeDiagnostic(handle: Long): String = text(onDisk("writeDiagnostic") { native.writeDiagnostic(handle) }, "diagnostic") ?: bad("diagnostic")
+    fun writeDiagnostic(handle: Long): String =
+        text(onDisk("writeDiagnostic") { native.writeDiagnostic(handle) }, "diagnostic") ?: bad("diagnostic")
 
     fun roster(handle: Long, id: String, hasRoster: Boolean, allowNew: Boolean, now: Long): JsonObject =
         computed(1, "roster") { native.roster(handle, id, hasRoster, allowNew, now) }
@@ -433,16 +484,27 @@ internal class CaptureEngine(
         onDisk("writeRoster") { native.writeRoster(handle) }
     }
 
-    fun merge(handle: Long, id: String, loadPrevious: Boolean, inIndex: Boolean, current: Boolean, now: Long): JsonObject =
-        computed(1, "merge") { native.merge(handle, id, loadPrevious, inIndex, current, now) }
+    fun merge(
+        handle: Long,
+        id: String,
+        loadPrevious: Boolean,
+        inIndex: Boolean,
+        current: Boolean,
+        now: Long,
+    ): JsonObject = computed(1, "merge") { native.merge(handle, id, loadPrevious, inIndex, current, now) }
 
     fun run(handle: Long, server: String?, now: Long): EngineRan {
         val reply = call("run") { native.run(handle, server, now) }
         return EngineRan(text(reply, "failure"), bool(reply, "delivered"), battle(reply["battle"]))
     }
 
-    fun outside(handle: Long, server: String?, servers: Map<String, String>, now: Long, periodId: String): EngineOutcome =
-        outcomeOf("outside") { native.outside(handle, server, pairs(servers), now, periodId) }
+    fun outside(
+        handle: Long,
+        server: String?,
+        servers: Map<String, String>,
+        now: Long,
+        periodId: String,
+    ): EngineOutcome = outcomeOf("outside") { native.outside(handle, server, pairs(servers), now, periodId) }
 
     fun effect(index: Int) {
         call("effect") { native.effect(index) }
@@ -485,8 +547,11 @@ internal class CaptureEngine(
     fun runSetRunning(value: Boolean, view: EngineIndexView): EngineRunCall =
         runCall(computed(2) { native.runSetRunning(value, view.idArray, view.currentArray, view.serverCurrentArray) })
 
-    fun runStart(vpnRunning: Boolean, server: String, view: EngineIndexView): EngineRunCall =
-        runCall(computed(2) { native.runStart(vpnRunning, server, view.idArray, view.currentArray, view.serverCurrentArray) })
+    fun runStart(vpnRunning: Boolean, server: String, view: EngineIndexView): EngineRunCall = runCall(
+        computed(2) {
+            native.runStart(vpnRunning, server, view.idArray, view.currentArray, view.serverCurrentArray)
+        },
+    )
 
     fun runStopCollection(view: EngineIndexView): EngineRunCall =
         runCall(computed(2) { native.runStopCollection(view.idArray, view.currentArray, view.serverCurrentArray) })
@@ -494,17 +559,33 @@ internal class CaptureEngine(
     fun runFinish(view: EngineIndexView, timesRan: Int?, part: FinishPart? = null): EngineFinished {
         if (part == null || exact) {
             val reply = computed(2) {
-                native.runFinish(view.idArray, view.currentArray, view.serverCurrentArray, timesRan != null, timesRan ?: 0)
+                native.runFinish(
+                    view.idArray,
+                    view.currentArray,
+                    view.serverCurrentArray,
+                    timesRan != null,
+                    timesRan ?: 0,
+                )
             }
             return EngineFinished(
-                text(reply, "failure"), text(reply, "accountId"), bool(reply, "hadRun"),
-                gains(reply["finished"]), gains(reply["gains"]), long(reply, "unreadable").toInt(),
+                text(reply, "failure"),
+                text(reply, "accountId"),
+                bool(reply, "hadRun"),
+                gains(reply["finished"]),
+                gains(reply["gains"]),
+                long(reply, "unreadable").toInt(),
             )
         }
         var loads = 0
         while (true) {
             val finished = callAs(OTHER, {
-                native.runFinish(view.idArray, view.currentArray, view.serverCurrentArray, timesRan != null, timesRan ?: 0)
+                native.runFinish(
+                    view.idArray,
+                    view.currentArray,
+                    view.serverCurrentArray,
+                    timesRan != null,
+                    timesRan ?: 0,
+                )
             }) { reply -> finishOf(reply, part) }
             if (finished !== ASKED) return finished
             if (loads == 2) throw RustCaptureFailure("the capture engine asked for more files than one call may read")
@@ -518,15 +599,28 @@ internal class CaptureEngine(
         val root = decode(reply)
         if (root.containsKey("needsDisk")) return ASKED
         return EngineFinished(
-            text(root, "failure"), text(root, "accountId"), bool(root, "hadRun"),
-            gains(root["finished"]), gains(root["gains"]), long(root, "unreadable").toInt(),
+            text(root, "failure"),
+            text(root, "accountId"),
+            bool(root, "hadRun"),
+            gains(root["finished"]),
+            gains(root["gains"]),
+            long(root, "unreadable").toInt(),
         )
     }
 
     private fun fastFinish(reply: ByteArray, part: FinishPart): EngineFinished? {
         val spans = ReplySpans.of(reply) ?: return null
         return try {
-            fun element(key: String): JsonElement? = spans[key]?.let { json.parseToJsonElement(String(reply, it.first, it.last - it.first + 1, Charsets.UTF_8)) }
+            fun element(key: String): JsonElement? = spans[key]?.let {
+                json.parseToJsonElement(
+                    String(
+                        reply,
+                        it.first,
+                        it.last - it.first + 1,
+                        Charsets.UTF_8,
+                    ),
+                )
+            }
             if (!schemaOf(element("schema") ?: return null)) return null
             if ("needsDisk" in spans) return ASKED
             val failure = text(element("failure"), "failure")
@@ -556,23 +650,45 @@ internal class CaptureEngine(
             if (!schemaOf(wire.schema)) return null
             val effects = (wire.effects ?: return null).map { effect ->
                 when {
-                    effect.save !== ABSENT -> EngineEffect.Save(text(effect.save, "save") ?: bad("save"), bool(present(effect.unlessStateFile), "unlessStateFile"))
+                    effect.save !== ABSENT -> EngineEffect.Save(
+                        text(effect.save, "save") ?: bad("save"),
+                        bool(present(effect.unlessStateFile), "unlessStateFile"),
+                    )
+
                     effect.write !== ABSENT -> EngineEffect.Write(text(effect.write, "write") ?: bad("write"))
+
                     effect.delete !== ABSENT -> EngineEffect.Delete(text(effect.delete, "delete") ?: bad("delete"))
-                    effect.handOver !== ABSENT_ENTRY -> EngineEffect.HandOver(entryOf(effect.handOver ?: return null) ?: return null)
-                    effect.publish !== ABSENT_ENTRIES -> EngineEffect.Publish((effect.publish ?: return null).map { entryOf(it) ?: return null })
+
+                    effect.handOver !== ABSENT_ENTRY -> EngineEffect.HandOver(
+                        entryOf(effect.handOver ?: return null) ?: return null,
+                    )
+
+                    effect.publish !== ABSENT_ENTRIES -> EngineEffect.Publish(
+                        (effect.publish ?: return null).map {
+                            entryOf(it)
+                                ?: return null
+                        },
+                    )
+
                     else -> return null
                 }
             }
-            EngineOutcome(text(present(wire.failure), "failure"), bool(present(wire.periodIdUsed), "periodIdUsed"), effects)
+            EngineOutcome(
+                text(present(wire.failure), "failure"),
+                bool(present(wire.periodIdUsed), "periodIdUsed"),
+                effects,
+            )
         } catch (_: Exception) {
             null
         }
     }
 
     private fun entryOf(wire: EntryWire): EngineEntry? = EngineEntry(
-        text(present(wire.id), "entry id") ?: bad("entry id"), text(present(wire.accountId), "entry account") ?: bad("entry account"),
-        long(present(wire.startedAt), "startedAt"), long(present(wire.endedAt), "endedAt"), wire.period ?: return null,
+        text(present(wire.id), "entry id") ?: bad("entry id"),
+        text(present(wire.accountId), "entry account") ?: bad("entry account"),
+        long(present(wire.startedAt), "startedAt"),
+        long(present(wire.endedAt), "endedAt"),
+        wire.period ?: return null,
     )
 
     fun runDiscard() {
@@ -586,10 +702,14 @@ internal class CaptureEngine(
         val reply = decode(adopted)
         return when (val folder = text(reply, "folder")) {
             "listed" -> EngineFolder.Listed(
-                indexed(reply) ?: bad("summary"), bool(reply, "rewrite"),
-                (reply["friendCount"] as? JsonPrimitive)?.intOrNull, long(reply, "friendUpdatedAt"),
+                indexed(reply) ?: bad("summary"),
+                bool(reply, "rewrite"),
+                (reply["friendCount"] as? JsonPrimitive)?.intOrNull,
+                long(reply, "friendUpdatedAt"),
             )
+
             null -> bad("folder")
+
             else -> EngineFolder.Dropped(folder)
         }
     }
@@ -618,14 +738,31 @@ internal class CaptureEngine(
     }
 
     fun readState(id: String, known: Long?, onDisk: Boolean): EngineState {
-        val reply = if (onDisk) disk.run { raw { native.readState(id, known ?: 0, true) } } else raw { native.readState(id, known ?: 0, false) }
+        val reply = if (onDisk) {
+            disk.run { raw { native.readState(id, known ?: 0, true) } }
+        } else {
+            raw {
+                native.readState(
+                    id,
+                    known ?: 0,
+                    false,
+                )
+            }
+        }
         val end = reply.indexOf('\n'.code.toByte()).let { if (it < 0) reply.size else it }
         val header = decode(reply.copyOfRange(0, end))
         return when (text(header, "state")) {
             "same" -> EngineState.Same(long(header, "generation"))
+
             "none" -> EngineState.None
+
             "unreadable" -> EngineState.Unreadable
-            "resident", "disk" -> EngineState.Read(stateOf(header, reply, end + 1), (header["generation"] as? JsonPrimitive)?.longOrNull)
+
+            "resident", "disk" -> EngineState.Read(
+                stateOf(header, reply, end + 1),
+                (header["generation"] as? JsonPrimitive)?.longOrNull,
+            )
+
             else -> bad("state")
         }
     }
@@ -657,18 +794,32 @@ internal class CaptureEngine(
     }
 
     private fun runCall(reply: JsonObject) = EngineRunCall(
-        text(reply, "failure"), text(reply, "accountId"), text(reply, "expectedServer"), long(reply, "unreadable").toInt(),
+        text(reply, "failure"),
+        text(reply, "accountId"),
+        text(reply, "expectedServer"),
+        long(reply, "unreadable").toInt(),
     )
 
-    private fun outcome(reply: JsonObject, restores: List<EngineRestore> = emptyList(), warnings: Int = 0): EngineOutcome {
+    private fun outcome(
+        reply: JsonObject,
+        restores: List<EngineRestore> = emptyList(),
+        warnings: Int = 0,
+    ): EngineOutcome {
         val effects = array(reply, "effects").map { element ->
             val effect = element as? JsonObject ?: bad("effect")
             when {
-                effect.containsKey("save") -> EngineEffect.Save(text(effect, "save") ?: bad("save"), bool(effect, "unlessStateFile"))
+                effect.containsKey(
+                    "save",
+                ) -> EngineEffect.Save(text(effect, "save") ?: bad("save"), bool(effect, "unlessStateFile"))
+
                 effect.containsKey("write") -> EngineEffect.Write(text(effect, "write") ?: bad("write"))
+
                 effect.containsKey("delete") -> EngineEffect.Delete(text(effect, "delete") ?: bad("delete"))
+
                 effect.containsKey("handOver") -> EngineEffect.HandOver(entry(effect["handOver"]))
+
                 effect.containsKey("publish") -> EngineEffect.Publish(array(effect, "publish").map(::entry))
+
                 else -> bad("effect")
             }
         }
@@ -678,8 +829,10 @@ internal class CaptureEngine(
     private fun entry(element: JsonElement?): EngineEntry {
         val entry = element as? JsonObject ?: bad("entry")
         return EngineEntry(
-            text(entry, "id") ?: bad("entry id"), text(entry, "accountId") ?: bad("entry account"),
-            long(entry, "startedAt"), long(entry, "endedAt"),
+            text(entry, "id") ?: bad("entry id"),
+            text(entry, "accountId") ?: bad("entry account"),
+            long(entry, "startedAt"),
+            long(entry, "endedAt"),
             json.decodeFromJsonElement(OutsidePeriod.serializer(), entry["period"] ?: bad("period")),
         )
     }
@@ -692,8 +845,15 @@ internal class CaptureEngine(
         val bond = (battle["bond"] as? JsonArray)?.map { element ->
             val row = element as? JsonObject ?: bad("bond")
             fun int(key: String) = (row[key] as? JsonPrimitive)?.longOrNull?.toInt()
-            CapturedBond(int("slot") ?: bad("slot"), (row["svtId"] as? JsonPrimitive)?.longOrNull, int("oldRank"), int("newRank"),
-                int("cap"), (row["gained"] as? JsonPrimitive)?.longOrNull, int("initPos"))
+            CapturedBond(
+                int("slot") ?: bad("slot"),
+                (row["svtId"] as? JsonPrimitive)?.longOrNull,
+                int("oldRank"),
+                int("newRank"),
+                int("cap"),
+                (row["gained"] as? JsonPrimitive)?.longOrNull,
+                int("initPos"),
+            )
         }
         return CapturedBattle(drops, bond)
     }
@@ -721,7 +881,8 @@ internal class CaptureEngine(
 
         private fun present(value: JsonElement): JsonElement? = value.takeUnless { it === ABSENT }
 
-        private fun schemaOf(value: JsonElement): Boolean = (value as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull == SCHEMA
+        private fun schemaOf(value: JsonElement): Boolean =
+            (value as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull == SCHEMA
 
         fun handleOf(reply: ByteArray): Long? {
             val prefix = "{\"schema\":".toByteArray()
@@ -764,6 +925,8 @@ internal class CaptureEngine(
         private fun strings(root: JsonObject, key: String): List<String> =
             array(root, key).map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: bad(key) }
 
-        private fun pairs(servers: Map<String, String>): Array<String> = servers.flatMap { listOf(it.key, it.value) }.toTypedArray()
+        private fun pairs(servers: Map<String, String>): Array<String> = servers.flatMap {
+            listOf(it.key, it.value)
+        }.toTypedArray()
     }
 }

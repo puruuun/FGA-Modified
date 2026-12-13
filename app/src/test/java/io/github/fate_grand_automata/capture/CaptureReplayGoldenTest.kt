@@ -33,7 +33,12 @@ class CaptureReplayGoldenTest {
     private fun goldenLines(name: String, steps: List<FlowStep>, folder: File, line: (String) -> Unit) {
         var counter = 0
         val harness = CaptureReplayHarness(folder, nextPeriodId = { "period-${++counter}" })
-        line(buildJsonObject { put("format", 1); put("flow", name) }.toString())
+        line(
+            buildJsonObject {
+                put("format", 1)
+                put("flow", name)
+            }.toString(),
+        )
         harness.run(steps) { line(it.toString()) }
         line(harness.finalRecord().toString())
     }
@@ -46,15 +51,35 @@ class CaptureReplayGoldenTest {
 
     private fun committedNames(): Set<String> {
         val folder = File(assertNotNull(javaClass.getResource("/capture-c2")).toURI())
-        return folder.list().orEmpty().filter { it.endsWith(".golden.jsonl") }.map { it.removeSuffix(".golden.jsonl") }.toSet() +
+        return folder.list().orEmpty().filter {
+            it.endsWith(".golden.jsonl")
+        }.map { it.removeSuffix(".golden.jsonl") }.toSet() +
             folder.list().orEmpty().filterNot { it.endsWith(".golden.jsonl") }.map { "unexpected file $it" }
     }
 
-    private val listsSortedById = setOf("written", "save", "flush", "resident", "unsaved", "pendingSaves", "outsideOpen", "outsideClosed")
+    private val listsSortedById =
+        setOf("written", "save", "flush", "resident", "unsaved", "pendingSaves", "outsideOpen", "outsideClosed")
 
     private fun canonical(element: JsonElement, key: String = ""): JsonElement = when (element) {
-        is JsonObject -> JsonObject(element.entries.filter { it.key != "sha256" }.sortedBy { it.key }.associate { it.key to canonical(it.value, it.key) })
-        is JsonArray -> JsonArray(element.map { canonical(it) }.let { items -> if (key in listsSortedById) items.sortedBy { it.toString() } else items })
+        is JsonObject -> JsonObject(
+            element.entries.filter { it.key != "sha256" }.sortedBy { it.key }.associate {
+                it.key to
+                    canonical(it.value, it.key)
+            },
+        )
+
+        is JsonArray -> JsonArray(
+            element.map { canonical(it) }.let { items ->
+                if (key in
+                    listsSortedById
+                ) {
+                    items.sortedBy { it.toString() }
+                } else {
+                    items
+                }
+            },
+        )
+
         else -> element
     }
 
@@ -65,14 +90,32 @@ class CaptureReplayGoldenTest {
             val entry = it.jsonObject
             entry.getValue("accountId").jsonPrimitive.content to entry.getValue("id").jsonPrimitive.content
         }
-        val writtenLists = records.mapNotNull { it["written"] as? JsonArray }.map { list -> list.map { it.jsonPrimitive.content } }
+        val writtenLists = records.mapNotNull {
+            it["written"] as? JsonArray
+        }.map { list -> list.map { it.jsonPrimitive.content } }
         assertTrue(writtenLists.any { it.size == 2 }, "no save wrote both accounts")
         writtenLists.forEach { assertEquals(it.sorted(), it, "written") }
         assertTrue(records.any { it.getValue("outsideOpen").jsonArray.size == 2 }, "no step shows both open periods")
         assertTrue(records.any { it.getValue("outsideClosed").jsonArray.size == 2 }, "no step closes both periods")
         records.forEach {
-            assertEquals(ids(it, "outsideOpen").sortedWith(compareBy({ x -> x.first }, { x -> x.second })), ids(it, "outsideOpen"), "outsideOpen")
-            assertEquals(ids(it, "outsideClosed").sortedWith(compareBy({ x -> x.first }, { x -> x.second })), ids(it, "outsideClosed"), "outsideClosed")
+            assertEquals(
+                ids(it, "outsideOpen").sortedWith(
+                    compareBy({ x ->
+                        x.first
+                    }, { x -> x.second }),
+                ),
+                ids(it, "outsideOpen"),
+                "outsideOpen",
+            )
+            assertEquals(
+                ids(it, "outsideClosed").sortedWith(
+                    compareBy({ x ->
+                        x.first
+                    }, { x -> x.second }),
+                ),
+                ids(it, "outsideClosed"),
+                "outsideClosed",
+            )
         }
     }
 
@@ -97,7 +140,10 @@ class CaptureReplayGoldenTest {
 
     @Test fun theGoldenDoesNotDependOnTheOrderTheFileSystemListsTheAccountFolders() {
         val normal = SyntheticFlows.twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds()
-        val swapped = SyntheticFlows.twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds(kr = "80001", jp = "70001")
+        val swapped = SyntheticFlows.twoServersRestartWithOpenPeriodsClosingAtDifferentSeconds(
+            kr = "80001",
+            jp = "70001",
+        )
         val first = runSynthetic(normal, "order-a").first
         val second = runSynthetic(swapped, "order-b").first
             .replace("80001", "@first@").replace("70001", "80001").replace("@first@", "70001")
@@ -108,7 +154,9 @@ class CaptureReplayGoldenTest {
     }
 
     private fun committed(name: String): String? =
-        javaClass.getResourceAsStream("/capture-c2/$name.golden.jsonl")?.use { String(it.readBytes(), Charsets.UTF_8).replace("\r\n", "\n") }
+        javaClass.getResourceAsStream("/capture-c2/$name.golden.jsonl")?.use {
+            String(it.readBytes(), Charsets.UTF_8).replace("\r\n", "\n")
+        }
 
     @Test fun everySyntheticFlowHappensAsItsNameSays() {
         for (build in SyntheticFlows.all) {
@@ -125,7 +173,11 @@ class CaptureReplayGoldenTest {
     @Test fun everySyntheticFlowGivesTheSameRecordTwice() {
         for (build in SyntheticFlows.all) {
             val flow = build()
-            assertEquals(runSynthetic(flow, "a-${flow.name}").first, runSynthetic(flow, "b-${flow.name}").first, flow.name)
+            assertEquals(
+                runSynthetic(flow, "a-${flow.name}").first,
+                runSynthetic(flow, "b-${flow.name}").first,
+                flow.name,
+            )
         }
     }
 
@@ -135,7 +187,8 @@ class CaptureReplayGoldenTest {
         assertEquals(names.toSet(), committedNames(), "the golden files and the flow names differ")
         for (build in SyntheticFlows.all) {
             val flow = build()
-            val expected = assertNotNull(committed(flow.name), "no committed golden for ${flow.name}; run with FGA_C2_GOLDEN_OUT")
+            val expected =
+                assertNotNull(committed(flow.name), "no committed golden for ${flow.name}; run with FGA_C2_GOLDEN_OUT")
             assertEquals(expected, runSynthetic(flow, "check-${flow.name}").first, "golden of ${flow.name} differs")
         }
     }
@@ -146,24 +199,42 @@ class CaptureReplayGoldenTest {
         val target = File(out!!, "synthetic").also { it.mkdirs() }
         for (build in SyntheticFlows.all) {
             val flow = build()
-            File(target, "${flow.name}.golden.jsonl").writeBytes(runSynthetic(flow, "write-${flow.name}").first.toByteArray(Charsets.UTF_8))
+            File(
+                target,
+                "${flow.name}.golden.jsonl",
+            ).writeBytes(runSynthetic(flow, "write-${flow.name}").first.toByteArray(Charsets.UTF_8))
         }
         println("C2 GOLDEN synthetic flows=${SyntheticFlows.all.size} folder=${target.path}")
     }
 
-    private class Recorded(val stem: String, val status: String?, val target: String, val payload: ByteArray, val encoding: String?)
+    private class Recorded(
+        val stem: String,
+        val status: String?,
+        val target: String,
+        val payload: ByteArray,
+        val encoding: String?,
+    )
 
     private fun recordedFolders(samples: File): List<Pair<File, List<Recorded>>> {
         val hosts = CaptureNames.HOST_SERVERS.entries.associate { (host, server) -> server to host }
-        return samples.walkTopDown().filter { it.isDirectory && it.listFiles()?.any { f -> f.name.endsWith(".meta.json") } == true }
+        return samples.walkTopDown().filter {
+            it.isDirectory &&
+                it.listFiles()?.any { f -> f.name.endsWith(".meta.json") } == true
+        }
             .sortedBy { it.path }.toList().map { folder ->
-                folder to folder.listFiles()!!.filter { it.name.endsWith(".meta.json") }.sortedBy { it.name }.map { meta ->
-                    val info = Json.parseToJsonElement(meta.readText()).jsonObject
-                    fun field(key: String) = (info[key] as? JsonPrimitive)?.contentOrNull
-                    val stem = meta.name.removeSuffix(".meta.json")
-                    Recorded(stem, field("status"), "https://${hosts.getValue(field("server")!!)}/${field("path")}",
-                        File(folder, "$stem.body").readBytes(), field("contentEncoding"))
-                }
+                folder to
+                    folder.listFiles()!!.filter { it.name.endsWith(".meta.json") }.sortedBy { it.name }.map { meta ->
+                        val info = Json.parseToJsonElement(meta.readText()).jsonObject
+                        fun field(key: String) = (info[key] as? JsonPrimitive)?.contentOrNull
+                        val stem = meta.name.removeSuffix(".meta.json")
+                        Recorded(
+                            stem,
+                            field("status"),
+                            "https://${hosts.getValue(field("server")!!)}/${field("path")}",
+                            File(folder, "$stem.body").readBytes(),
+                            field("contentEncoding"),
+                        )
+                    }
             }
     }
 
@@ -199,7 +270,9 @@ class CaptureReplayGoldenTest {
                 }
             }
             val digestB = java.security.MessageDigest.getInstance("SHA-256")
-            goldenLines("recorded-$server", steps, File(directory, "rec$index-b")) { digestB.update((it + "\n").toByteArray(Charsets.UTF_8)) }
+            goldenLines("recorded-$server", steps, File(directory, "rec$index-b")) {
+                digestB.update((it + "\n").toByteArray(Charsets.UTF_8))
+            }
             if (!digestA.digest().contentEquals(digestB.digest())) failures += "$server/${folder.name}"
             File(directory, "rec$index-a").deleteRecursively()
             File(directory, "rec$index-b").deleteRecursively()
@@ -212,7 +285,9 @@ class CaptureReplayGoldenTest {
                 bytes += file.length()
             }
         }
-        perServer.forEach { (server, c) -> println("C2 RECORDED server=$server folders=${c[0]} responses=${c[1]} delivered=${c[2]}") }
+        perServer.forEach { (server, c) ->
+            println("C2 RECORDED server=$server folders=${c[0]} responses=${c[1]} delivered=${c[2]}")
+        }
         println("C2 RECORDED folders=${folders.size} goldens=$goldens bytes=$bytes unstable=${failures.size}")
         assertTrue(folders.isNotEmpty())
         assertEquals(emptyList(), failures)

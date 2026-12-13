@@ -24,7 +24,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.CaptureEngineUnavailable
-import io.github.fate_grand_automata.ui.capturedStateUnavailable
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaAccess
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaAccessMode
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaRunState
@@ -34,6 +33,7 @@ import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaSyncStatus
 import io.github.fate_grand_automata.scripts.capture.chaldea.RootState
 import io.github.fate_grand_automata.scripts.capture.chaldea.ShizukuState
 import io.github.fate_grand_automata.ui.FGASwitchColors
+import io.github.fate_grand_automata.ui.capturedStateUnavailable
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.PreferenceGroupHeader
 import kotlinx.coroutines.launch

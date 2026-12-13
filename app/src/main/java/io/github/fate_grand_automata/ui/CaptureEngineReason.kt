@@ -9,7 +9,9 @@ import io.github.fate_grand_automata.capture.CaptureEngineUnavailable
 @Composable
 fun captureEngineReason(engine: CaptureEngineUnavailable): String = when (engine) {
     CaptureEngineUnavailable.NotPackaged -> stringResource(R.string.capture_engine_not_packaged)
+
     is CaptureEngineUnavailable.LoadFailed -> stringResource(R.string.capture_engine_load_failed, engine.message)
+
     is CaptureEngineUnavailable.Stopped -> engine.call?.let { stringResource(R.string.capture_engine_stopped, it) }
         ?: stringResource(R.string.capture_engine_stopped_unknown)
 }

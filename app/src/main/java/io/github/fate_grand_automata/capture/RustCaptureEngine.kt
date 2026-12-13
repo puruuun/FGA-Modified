@@ -8,7 +8,14 @@ object RustCaptureEngine {
     external fun diagnose(handle: Long, server: String, now: Long): ByteArray?
     external fun roster(handle: Long, id: String, hasRoster: Boolean, allowNew: Boolean, now: Long): ByteArray?
     external fun writeRoster(handle: Long): ByteArray?
-    external fun merge(handle: Long, id: String, loadPrevious: Boolean, inIndex: Boolean, current: Boolean, now: Long): ByteArray?
+    external fun merge(
+        handle: Long,
+        id: String,
+        loadPrevious: Boolean,
+        inIndex: Boolean,
+        current: Boolean,
+        now: Long,
+    ): ByteArray?
     external fun run(handle: Long, server: String?, now: Long): ByteArray?
     external fun outside(handle: Long, server: String?, servers: Array<String>, now: Long, periodId: String): ByteArray?
     external fun effect(index: Int): ByteArray?
@@ -24,13 +31,26 @@ object RustCaptureEngine {
     external fun outsideDeleteEntry(entryId: String): ByteArray?
     external fun outsidePublish(): ByteArray?
     external fun outsideAccounts(): ByteArray?
-    external fun runSetRunning(value: Boolean, ids: Array<String>, current: Array<String>, serverCurrent: Array<String>): ByteArray?
+    external fun runSetRunning(
+        value: Boolean,
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+    ): ByteArray?
     external fun runStart(
-        vpnRunning: Boolean, server: String, ids: Array<String>, current: Array<String>, serverCurrent: Array<String>,
+        vpnRunning: Boolean,
+        server: String,
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
     ): ByteArray?
     external fun runStopCollection(ids: Array<String>, current: Array<String>, serverCurrent: Array<String>): ByteArray?
     external fun runFinish(
-        ids: Array<String>, current: Array<String>, serverCurrent: Array<String>, hasTimes: Boolean, timesRan: Int,
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+        hasTimes: Boolean,
+        timesRan: Int,
     ): ByteArray?
     external fun runDiscard(): ByteArray?
     external fun adoptFolder(name: String, now: Long): ByteArray?
@@ -54,7 +74,14 @@ interface CaptureEngineNative {
     fun diagnose(handle: Long, server: String, now: Long): ByteArray?
     fun roster(handle: Long, id: String, hasRoster: Boolean, allowNew: Boolean, now: Long): ByteArray?
     fun writeRoster(handle: Long): ByteArray?
-    fun merge(handle: Long, id: String, loadPrevious: Boolean, inIndex: Boolean, current: Boolean, now: Long): ByteArray?
+    fun merge(
+        handle: Long,
+        id: String,
+        loadPrevious: Boolean,
+        inIndex: Boolean,
+        current: Boolean,
+        now: Long,
+    ): ByteArray?
     fun run(handle: Long, server: String?, now: Long): ByteArray?
     fun outside(handle: Long, server: String?, servers: Array<String>, now: Long, periodId: String): ByteArray?
     fun effect(index: Int): ByteArray?
@@ -70,10 +97,27 @@ interface CaptureEngineNative {
     fun outsideDeleteEntry(entryId: String): ByteArray?
     fun outsidePublish(): ByteArray?
     fun outsideAccounts(): ByteArray?
-    fun runSetRunning(value: Boolean, ids: Array<String>, current: Array<String>, serverCurrent: Array<String>): ByteArray?
-    fun runStart(vpnRunning: Boolean, server: String, ids: Array<String>, current: Array<String>, serverCurrent: Array<String>): ByteArray?
+    fun runSetRunning(
+        value: Boolean,
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+    ): ByteArray?
+    fun runStart(
+        vpnRunning: Boolean,
+        server: String,
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+    ): ByteArray?
     fun runStopCollection(ids: Array<String>, current: Array<String>, serverCurrent: Array<String>): ByteArray?
-    fun runFinish(ids: Array<String>, current: Array<String>, serverCurrent: Array<String>, hasTimes: Boolean, timesRan: Int): ByteArray?
+    fun runFinish(
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+        hasTimes: Boolean,
+        timesRan: Int,
+    ): ByteArray?
     fun runDiscard(): ByteArray?
     fun adoptFolder(name: String, now: Long): ByteArray?
     fun load(): ByteArray?
@@ -91,7 +135,8 @@ interface CaptureEngineNative {
 object RustCaptureEngineNative : CaptureEngineNative {
     override fun loadLibrary(): String? = RustCaptureNative.loadLibrary()
     override fun open(root: String) = RustCaptureEngine.open(root)
-    override fun parse(path: String, payload: ByteArray, contentEncoding: String?) = RustCaptureEngine.parse(path, payload, contentEncoding)
+    override fun parse(path: String, payload: ByteArray, contentEncoding: String?) =
+        RustCaptureEngine.parse(path, payload, contentEncoding)
     override fun release(handle: Long) = RustCaptureEngine.release(handle)
     override fun diagnose(handle: Long, server: String, now: Long) = RustCaptureEngine.diagnose(handle, server, now)
     override fun roster(handle: Long, id: String, hasRoster: Boolean, allowNew: Boolean, now: Long) =
@@ -105,7 +150,8 @@ object RustCaptureEngineNative : CaptureEngineNative {
     override fun effect(index: Int) = RustCaptureEngine.effect(index)
     override fun stoppedAt(index: Int) = RustCaptureEngine.stoppedAt(index)
     override fun outsideLoad(ids: Array<String>) = RustCaptureEngine.outsideLoad(ids)
-    override fun restore(index: Int, summaryTime: Long, current: Boolean) = RustCaptureEngine.restore(index, summaryTime, current)
+    override fun restore(index: Int, summaryTime: Long, current: Boolean) =
+        RustCaptureEngine.restore(index, summaryTime, current)
     override fun outsideSetRunning(value: Boolean, now: Long) = RustCaptureEngine.outsideSetRunning(value, now)
     override fun outsideScriptStart(battle: Boolean, server: String, servers: Array<String>, now: Long) =
         RustCaptureEngine.outsideScriptStart(battle, server, servers, now)
@@ -116,14 +162,28 @@ object RustCaptureEngineNative : CaptureEngineNative {
     override fun outsideDeleteEntry(entryId: String) = RustCaptureEngine.outsideDeleteEntry(entryId)
     override fun outsidePublish() = RustCaptureEngine.outsidePublish()
     override fun outsideAccounts() = RustCaptureEngine.outsideAccounts()
-    override fun runSetRunning(value: Boolean, ids: Array<String>, current: Array<String>, serverCurrent: Array<String>) =
-        RustCaptureEngine.runSetRunning(value, ids, current, serverCurrent)
-    override fun runStart(vpnRunning: Boolean, server: String, ids: Array<String>, current: Array<String>, serverCurrent: Array<String>) =
-        RustCaptureEngine.runStart(vpnRunning, server, ids, current, serverCurrent)
+    override fun runSetRunning(
+        value: Boolean,
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+    ) = RustCaptureEngine.runSetRunning(value, ids, current, serverCurrent)
+    override fun runStart(
+        vpnRunning: Boolean,
+        server: String,
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+    ) = RustCaptureEngine.runStart(vpnRunning, server, ids, current, serverCurrent)
     override fun runStopCollection(ids: Array<String>, current: Array<String>, serverCurrent: Array<String>) =
         RustCaptureEngine.runStopCollection(ids, current, serverCurrent)
-    override fun runFinish(ids: Array<String>, current: Array<String>, serverCurrent: Array<String>, hasTimes: Boolean, timesRan: Int) =
-        RustCaptureEngine.runFinish(ids, current, serverCurrent, hasTimes, timesRan)
+    override fun runFinish(
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+        hasTimes: Boolean,
+        timesRan: Int,
+    ) = RustCaptureEngine.runFinish(ids, current, serverCurrent, hasTimes, timesRan)
     override fun runDiscard() = RustCaptureEngine.runDiscard()
     override fun adoptFolder(name: String, now: Long) = RustCaptureEngine.adoptFolder(name, now)
     override fun load() = RustCaptureEngine.load()

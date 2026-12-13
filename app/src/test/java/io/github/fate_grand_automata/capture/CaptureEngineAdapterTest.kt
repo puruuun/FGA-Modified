@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import kotlin.test.assertFailsWith
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import kotlin.test.assertFailsWith
 
 // #952, docs/qa/capture-c2.md
 class CaptureEngineAdapterTest {
@@ -22,7 +22,8 @@ class CaptureEngineAdapterTest {
     private val engine = CaptureEngine(true, native, disk)
     private fun r(name: String) = EngineReplies[name]
     private fun code(value: Int) = byteArrayOf(value.toByte())
-    private fun text(reply: kotlinx.serialization.json.JsonObject, key: String) = (reply[key] as? JsonPrimitive)?.contentOrNull
+    private fun text(reply: kotlinx.serialization.json.JsonObject, key: String) =
+        (reply[key] as? JsonPrimitive)?.contentOrNull
     private fun kr(path: String) = "https://yfgo-game.netmarble.com/$path"
 
     private val trackerWarnings = mutableListOf<String>()
@@ -85,7 +86,10 @@ class CaptureEngineAdapterTest {
         native.queue("readState", r("readState.resident"), r("readState.same"), r("readState.unreadable"))
         val read = engine.readState("70001", null, false) as EngineState.Read
         assertEquals(1L, read.generation)
-        assertEquals(listOf("userGame", "tblUserGame", "userItem", "userSvt", "userSvtCollection"), read.state.tables.keys.toList())
+        assertEquals(
+            listOf("userGame", "tblUserGame", "userItem", "userSvt", "userSvtCollection"),
+            read.state.tables.keys.toList(),
+        )
         assertEquals(1800000010L, read.state.lastUpdateTime)
         assertEquals(1L, (engine.readState("70001", 1, false) as EngineState.Same).generation)
         assertEquals(EngineState.Unreadable, engine.readState("70003", null, true))
@@ -102,7 +106,14 @@ class CaptureEngineAdapterTest {
         assertEquals(mapOf(6001L to 2L, 1L to 1000L), ran.battle!!.drops)
         assertEquals("tooLarge", engine.run(1, "KR", 1).failure)
         native.queue("runStart", r("runStart.failure"))
-        assertEquals("tooLarge", engine.runStart(true, "KR", EngineIndexView(listOf("70001"), listOf("70001"), listOf("KR" to "70001"))).failure)
+        assertEquals(
+            "tooLarge",
+            engine.runStart(
+                true,
+                "KR",
+                EngineIndexView(listOf("70001"), listOf("70001"), listOf("KR" to "70001")),
+            ).failure,
+        )
         val view = EngineIndexView(listOf("70001"), listOf("70001"), listOf("KR" to "70001"))
         val gains = engine.runFinish(view, 3)
         assertTrue(gains.hadRun)
@@ -199,8 +210,11 @@ class CaptureEngineAdapterTest {
     }
 
     @Test fun aParseReplyThatDoesNotDecodeReleasesItsHandle() {
-        for (bad in listOf("{\"schema\":1,\"handle\":7,\"userId\":", "{\"schema\":2,\"handle\":8,\"userId\":null}",
-            "{\"schema\":1,\"handle\":9,\"userId\":null,\"conflict\":false,\"friendOwner\":null,\"hasFollowerInfo\":false,\"replacesAccount\":false,\"view\":[]}")) {
+        for (bad in listOf(
+            "{\"schema\":1,\"handle\":7,\"userId\":",
+            "{\"schema\":2,\"handle\":8,\"userId\":null}",
+            "{\"schema\":1,\"handle\":9,\"userId\":null,\"conflict\":false,\"friendOwner\":null,\"hasFollowerInfo\":false,\"replacesAccount\":false,\"view\":[]}",
+        )) {
             native.queue("parse", bad.toByteArray())
             native.calls.clear()
             assertFailsWith<RustCaptureFailure> { engine.parse("item/use", byteArrayOf(), null) }
@@ -253,7 +267,10 @@ class CaptureEngineAdapterTest {
     }
 
     @Test fun aBuildWithoutTheEngineReportsItIsNotPackaged() {
-        org.junit.jupiter.api.Assumptions.assumeFalse(io.github.fate_grand_automata.BuildConfig.NATIVE_READER, "this build packages the engine")
+        org.junit.jupiter.api.Assumptions.assumeFalse(
+            io.github.fate_grand_automata.BuildConfig.NATIVE_READER,
+            "this build packages the engine",
+        )
         assertFalse(CaptureTracker.captureEngine.available())
         assertEquals(CaptureEngineUnavailable.NotPackaged, CaptureTracker.captureEngine.unavailable.value)
         assertEquals(CaptureEngineUnavailable.NotPackaged, CaptureTracker.engineUnavailable.value)
@@ -300,8 +317,19 @@ class CaptureEngineAdapterTest {
         engine.readState("70001", null, false)
         engine.readState("70001", null, true)
         engine.status()
-        val onDisk = native.calls.filter { it.onDisk }.map { if (it.method == "readState") "readState(${it.args[2]})" else it.method }.toSet()
-        assertEquals(setOf("load", "writeRoster", "writeDiagnostic", "saveState", "prefetch", "loadFolder", "readState(true)"), onDisk)
+        val onDisk = native.calls.filter { it.onDisk }.map {
+            if (it.method ==
+                "readState"
+            ) {
+                "readState(${it.args[2]})"
+            } else {
+                it.method
+            }
+        }.toSet()
+        assertEquals(
+            setOf("load", "writeRoster", "writeDiagnostic", "saveState", "prefetch", "loadFolder", "readState(true)"),
+            onDisk,
+        )
         assertTrue(native.calls.filter { it.method == "readState" && it.args[2] == false }.none { it.onDisk })
         assertEquals(38, native.names().toSet().size)
         val names = native.names()
@@ -310,7 +338,10 @@ class CaptureEngineAdapterTest {
     }
 
     private fun accounts(warnings: MutableList<String> = mutableListOf()): CaptureAccounts =
-        CaptureAccounts(warnings::add, disk).apply { engine = this@CaptureEngineAdapterTest.engine; load(directory) }
+        CaptureAccounts(warnings::add, disk).apply {
+            engine = this@CaptureEngineAdapterTest.engine
+            load(directory)
+        }
 
     private fun parsedLogin() = EngineParsed(1, "70001", null, false, true, null)
 
@@ -352,7 +383,14 @@ class CaptureEngineAdapterTest {
         val folder = File(directory, "accounts/70001")
         assertTrue(folder.isDirectory)
         val seen = mutableListOf<Boolean>()
-        native.onCall = { if (it.method == "dropAccount" || it.method == "clearAccounts") seen += File(directory, "accounts/70001").exists() }
+        native.onCall =
+            {
+                if (it.method == "dropAccount" ||
+                    it.method == "clearAccounts"
+                ) {
+                    seen += File(directory, "accounts/70001").exists()
+                }
+            }
         store.delete("70001")
         store.apply(kr("login/top"), parsedLogin(), 20, engine)
         store.save()
@@ -437,8 +475,10 @@ class CaptureEngineAdapterTest {
         native.queue("readState", r("readState.same"), r("readState.resident"))
         val state = CaptureTracker.loadState("70001")
         assertEquals(1800000010L, state!!.lastUpdateTime)
-        assertEquals(listOf(listOf("70001", 0L, false), listOf("70001", 0L, false)),
-            native.calls.filter { it.method == "readState" }.map { it.args })
+        assertEquals(
+            listOf(listOf("70001", 0L, false), listOf("70001", 0L, false)),
+            native.calls.filter { it.method == "readState" }.map { it.args },
+        )
     }
 
     @Test fun stoppingCollectionGoesOnWhenTheRunCallFails() {
@@ -469,7 +509,10 @@ class CaptureEngineAdapterTest {
         assertFalse("70001" in store)
         val otherNative = FakeEngineNative(disk)
         val other = CaptureEngine(true, otherNative, disk)
-        val second = CaptureAccounts(warnings::add, disk).apply { engine = other; load(directory) }
+        val second = CaptureAccounts(warnings::add, disk).apply {
+            engine = other
+            load(directory)
+        }
         second.apply(kr("login/top"), parsedLogin(), 10, other)
         second.save()
         otherNative.queue("clearAccounts", code(102))
@@ -488,7 +531,10 @@ class CaptureEngineAdapterTest {
         native.queue("stoppedAt", r("stoppedAt.notOk"))
         CaptureTracker.onGameResponse(kr("item/use"), byteArrayOf(1), null)
         val after = native.names().dropWhile { it != "outside" }
-        assertEquals(listOf("outside", "saveState", "retain", "effect", "stoppedAt", "outsidePublish", "release"), after)
+        assertEquals(
+            listOf("outside", "saveState", "retain", "effect", "stoppedAt", "outsidePublish", "release"),
+            after,
+        )
         assertEquals(2, native.calls.single { it.method == "stoppedAt" }.args[0])
         assertTrue(trackerWarnings.contains("outside log storage failed: stopped"))
     }

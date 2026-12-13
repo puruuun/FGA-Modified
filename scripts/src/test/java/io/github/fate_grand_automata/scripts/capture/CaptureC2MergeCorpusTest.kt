@@ -27,16 +27,41 @@ class CaptureC2MergeCorpusTest {
         else -> "new"
     }
 
-    private fun battleJson(battle: CapturedBattle?): JsonElement = if (battle == null) JsonNull else buildJsonObject {
-        put("drops", battle.drops?.let { drops -> JsonObject(drops.entries.associate { it.key.toString() to JsonPrimitive(it.value) }) } ?: JsonNull)
-        put("bond", battle.bond?.let { rows ->
-            JsonArray(rows.map { row ->
-                buildJsonObject {
-                    put("slot", row.slot); put("svtId", row.svtId); put("oldRank", row.oldRank); put("newRank", row.newRank)
-                    put("cap", row.cap); put("gained", row.gained); put("initPos", row.initPos)
+    private fun battleJson(battle: CapturedBattle?): JsonElement = if (battle == null) {
+        JsonNull
+    } else {
+        buildJsonObject {
+            put(
+                "drops",
+                battle.drops?.let { drops ->
+                    JsonObject(
+                        drops.entries.associate {
+                            it.key.toString() to
+                                JsonPrimitive(it.value)
+                        },
+                    )
                 }
-            })
-        } ?: JsonNull)
+                    ?: JsonNull,
+            )
+            put(
+                "bond",
+                battle.bond?.let { rows ->
+                    JsonArray(
+                        rows.map { row ->
+                            buildJsonObject {
+                                put("slot", row.slot)
+                                put("svtId", row.svtId)
+                                put("oldRank", row.oldRank)
+                                put("newRank", row.newRank)
+                                put("cap", row.cap)
+                                put("gained", row.gained)
+                                put("initPos", row.initPos)
+                            }
+                        },
+                    )
+                } ?: JsonNull,
+            )
+        }
     }
 
     private fun routing(case: MergeCase, parsed: ParsedResponse?): String {
@@ -51,9 +76,11 @@ class CaptureC2MergeCorpusTest {
         return "applied"
     }
 
-    private fun effectiveLoadPrevious(case: MergeCase, parsed: ParsedResponse?) = case.loadPrevious ?: !(parsed?.replacesAccount ?: false)
+    private fun effectiveLoadPrevious(case: MergeCase, parsed: ParsedResponse?) =
+        case.loadPrevious ?: !(parsed?.replacesAccount ?: false)
 
-    private fun parseOf(case: MergeCase) = KotlinCaptureParser().parse(case.target, case.body.toByteArray(Charsets.UTF_8), null)
+    private fun parseOf(case: MergeCase) =
+        KotlinCaptureParser().parse(case.target, case.body.toByteArray(Charsets.UTF_8), null)
 
     private fun golden(case: MergeCase): Pair<String, ByteArray?> {
         val previous = case.previous?.let { AccountState.fromJson(it) }
@@ -85,45 +112,105 @@ class CaptureC2MergeCorpusTest {
             put("routing", routing(case, parsed))
             put("result", viaParser)
             put("reduceResult", viaReduce)
-            put("reduceSameState", skipped || (reduced != null && sameState && (reduced.isFailure == applied?.isFailure)))
-            put("facts", if (view == null) JsonNull else buildJsonObject {
-                put("userId", buildJsonObject {
-                    when (val id = AccountRouting.bodyUserId(case.target, view)) {
-                        null -> put("kind", "none")
-                        AccountRouting.CONFLICT -> put("kind", "conflict")
-                        else -> { put("kind", "one"); put("id", id) }
+            put(
+                "reduceSameState",
+                skipped || (reduced != null && sameState && (reduced.isFailure == applied?.isFailure)),
+            )
+            put(
+                "facts",
+                if (view == null) {
+                    JsonNull
+                } else {
+                    buildJsonObject {
+                        put(
+                            "userId",
+                            buildJsonObject {
+                                when (val id = AccountRouting.bodyUserId(case.target, view)) {
+                                    null -> put("kind", "none")
+
+                                    AccountRouting.CONFLICT -> put("kind", "conflict")
+
+                                    else -> {
+                                        put("kind", "one")
+                                        put("id", id)
+                                    }
+                                }
+                            },
+                        )
+                        put("friendOwner", AccountRouting.friendOwner(view))
+                        put("hasFollowerInfo", FriendRoster.hasFollowerInfo(view))
+                        put("replacesAccount", parsed.replacesAccount)
                     }
-                })
-                put("friendOwner", AccountRouting.friendOwner(view))
-                put("hasFollowerInfo", FriendRoster.hasFollowerInfo(view))
-                put("replacesAccount", parsed.replacesAccount)
-            })
+                },
+            )
             put("newLogin", next != null && next.rawLoginResponse !== seen?.rawLoginResponse)
-            put("summary", if (isNew) full.encodeToJsonElement(AccountSummary.serializer(), AccountSummary.from(next!!, case.now)) else JsonNull)
+            put(
+                "summary",
+                if (isNew) {
+                    full.encodeToJsonElement(
+                        AccountSummary.serializer(),
+                        AccountSummary.from(next!!, case.now),
+                    )
+                } else {
+                    JsonNull
+                },
+            )
             val delta = if (isNew && seen != null) AccountDelta.between(seen, next) else null
             put("delta", delta?.let { full.encodeToJsonElement(AccountDelta.serializer(), it) } ?: JsonNull)
-            put("period", if (delta != null && !delta.isEmpty && !login) full.encodeToJsonElement(
-                OutsidePeriod.serializer(), OutsidePeriod("7001", case.now).add(ChangeSource.of(case.target), delta, case.now)) else JsonNull)
-            put("loginGrant", if (login && isNew) buildJsonObject {
-                put("friendPoints", LoginGrant.friendPoints(next!!.rawLoginResponse))
-                put("breakdown", LoginGrant.breakdown(next.rawLoginResponse, case.now)?.let { full.encodeToJsonElement(LoginBreakdown.serializer(), it) } ?: JsonNull)
-            } else JsonNull)
+            put(
+                "period",
+                if (delta != null && !delta.isEmpty && !login) {
+                    full.encodeToJsonElement(
+                        OutsidePeriod.serializer(),
+                        OutsidePeriod("7001", case.now).add(ChangeSource.of(case.target), delta, case.now),
+                    )
+                } else {
+                    JsonNull
+                },
+            )
+            put(
+                "loginGrant",
+                if (login && isNew) {
+                    buildJsonObject {
+                        put("friendPoints", LoginGrant.friendPoints(next!!.rawLoginResponse))
+                        put(
+                            "breakdown",
+                            LoginGrant.breakdown(next.rawLoginResponse, case.now)?.let {
+                                full.encodeToJsonElement(LoginBreakdown.serializer(), it)
+                            }
+                                ?: JsonNull,
+                        )
+                    }
+                } else {
+                    JsonNull
+                },
+            )
             val captured = if (path == "battle/result" && view != null) CapturedBattle.parse(view, seen) else null
             val gains = if (path == "battle/result" && view != null) BattleGains.parse(view, seen, case.now) else null
             put("capturedBattle", battleJson(captured))
             put("battleGains", gains?.let { full.encodeToJsonElement(BattleGains.serializer(), it) } ?: JsonNull)
-            put("runGains", gains?.let { full.encodeToJsonElement(RunGains.serializer(), RunGains.start(seen).add(it).finish(next ?: seen)) } ?: JsonNull)
+            put(
+                "runGains",
+                gains?.let {
+                    full.encodeToJsonElement(RunGains.serializer(), RunGains.start(seen).add(it).finish(next ?: seen))
+                }
+                    ?: JsonNull,
+            )
         }
         val nextBytes = if (isNew) {
             val stream = ByteArrayOutputStream().also { next!!.writeTo(it) }.toByteArray()
             assertEquals(next!!.toJson(), String(stream, Charsets.UTF_8), case.name)
             stream
-        } else null
+        } else {
+            null
+        }
         return out.toString() to nextBytes
     }
 
     private fun metaText(case: MergeCase) = buildJsonObject {
-        put("target", case.target); put("now", case.now); put("loadPrevious", effectiveLoadPrevious(case, parseOf(case)))
+        put("target", case.target)
+        put("now", case.now)
+        put("loadPrevious", effectiveLoadPrevious(case, parseOf(case)))
         put("covers", JsonArray(case.covers.map { JsonPrimitive(it) }))
     }.toString()
 
@@ -148,13 +235,20 @@ class CaptureC2MergeCorpusTest {
         files.forEach { (name, bytes) -> File(folder, name).writeBytes(bytes) }
         val results = files.keys.filter { it.endsWith(".golden.json") }.map { File(folder, it).readText() }
         fun count(result: String) = results.count { it.contains("\"result\":\"$result\"") }
-        println("C2 MERGE CORPUS cases=${MergeCases.all.size} new=${count("new")} unchanged=${count("unchanged")} none=${count("none")} " +
-            "error=${count("error")} refused=${count("refused")} files=${files.size}")
+        println(
+            "C2 MERGE CORPUS cases=${MergeCases.all.size} new=${count(
+                "new",
+            )} unchanged=${count("unchanged")} none=${count("none")} " +
+                "error=${count("error")} refused=${count("refused")} files=${files.size}",
+        )
     }
 
     @Test fun corpusMatchesTheKotlinMerge() {
         val expected = files()
-        val onDisk = folder.walkTopDown().filter { it.isFile && !(it.name == ".gitattributes" && it.parentFile == folder) }
+        val onDisk = folder.walkTopDown().filter {
+            it.isFile &&
+                !(it.name == ".gitattributes" && it.parentFile == folder)
+        }
             .associate { it.relativeTo(folder).invariantSeparatorsPath to it.readBytes() }
         val problems = ArrayList<String>()
         (expected.keys - onDisk.keys).sorted().forEach { problems += "missing file $it" }
@@ -170,16 +264,27 @@ class CaptureC2MergeCorpusTest {
         for (case in MergeCases.all) {
             val parsed = parseOf(case)
             val effective = effectiveLoadPrevious(case, parsed)
-            if (case.loadPrevious != null) assertTrue("load-previous-false" in case.name && !effective, case.name)
-            else assertEquals(!(parsed?.replacesAccount ?: false), effective, case.name)
+            if (case.loadPrevious != null) {
+                assertTrue("load-previous-false" in case.name && !effective, case.name)
+            } else {
+                assertEquals(!(parsed?.replacesAccount ?: false), effective, case.name)
+            }
         }
     }
 
     @Test fun everyRoutingOutcomeHasACase() {
         val seen = MergeCases.all.map { routing(it, parseOf(it)) }.toSet()
         assertEquals(
-            setOf("applied", "dropped-conflict", "dropped-friend-top", "dropped-no-account", "dropped-unsafe-id", "dropped-parse-refused",
-                "not-parsed-account-path", "not-parsed-no-server"),
+            setOf(
+                "applied",
+                "dropped-conflict",
+                "dropped-friend-top",
+                "dropped-no-account",
+                "dropped-unsafe-id",
+                "dropped-parse-refused",
+                "not-parsed-account-path",
+                "not-parsed-no-server",
+            ),
             seen,
         )
     }
@@ -193,7 +298,13 @@ class CaptureC2MergeCorpusTest {
     @Test fun caseNamesAreUniqueAndFolderSafe() {
         val names = MergeCases.all.map { it.name }
         assertEquals(names.size, names.toSet().size)
-        assertTrue(names.all { Regex("[a-z0-9]+(-[a-z0-9]+)*").matches(it) && it.length <= 80 }, names.filter { it.length > 80 }.toString())
+        assertTrue(
+            names.all { Regex("[a-z0-9]+(-[a-z0-9]+)*").matches(it) && it.length <= 80 },
+            names.filter {
+                it.length >
+                    80
+            }.toString(),
+        )
     }
 
     @Test fun everyResultKindAndBothHostsAreCovered() {

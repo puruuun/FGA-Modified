@@ -17,7 +17,8 @@ class CaptureC2PcSpeedTest {
         """]},"serverTime":1800000000}}"""
 
     private fun outsideItems() = """{"response":[{"nid":"item","resCode":"00"}],"cache":{"updated":{"userItem":[""" +
-        (1..20).joinToString(",") { """{"userId":"7001","itemId":${100 + it},"num":${7 + it}}""" } + """]},"serverTime":1800000070}}"""
+        (1..20).joinToString(",") { """{"userId":"7001","itemId":${100 + it},"num":${7 + it}}""" } +
+        """]},"serverTime":1800000070}}"""
 
     private fun median(values: List<Double>) = values.sorted()[values.size / 2]
 
@@ -51,10 +52,12 @@ class CaptureC2PcSpeedTest {
         val stateFile = File(out, "state.json")
         stateFile.writeText(state.toJson(), Charsets.UTF_8)
         val results = linkedMapOf<String, List<Double>>()
-        results["merge login/top onto no state"] = measure { AccountState.applyParsed(null, loginTarget, loginParsed, now) }
+        results["merge login/top onto no state"] =
+            measure { AccountState.applyParsed(null, loginTarget, loginParsed, now) }
         for ((name, label) in listOf("home" to "home/top", "battle" to "battle/result", "item" to "item/use")) {
             val (target, response) = parsed.getValue(name)
-            results["merge $label onto the 5 MB state"] = measure { AccountState.applyParsed(state, target, response, now) }
+            results["merge $label onto the 5 MB state"] =
+                measure { AccountState.applyParsed(state, target, response, now) }
         }
         val folder = File(out, "kotlin-write").also { it.mkdirs() }
         val target = File(folder, "account-state.json")
@@ -63,7 +66,8 @@ class CaptureC2PcSpeedTest {
             temp.outputStream().buffered().use { state.writeTo(it) }
             replaceFile(temp, target)
         }
-        results["read account-state.json"] = measure { stateFile.inputStream().buffered().use(AccountState::fromStreamChecked) }
+        results["read account-state.json"] =
+            measure { stateFile.inputStream().buffered().use(AccountState::fromStreamChecked) }
         results["AccountSummary"] = measure { AccountSummary.from(state, now) }
         val text = StringBuilder("{")
         results.entries.forEachIndexed { i, (label, values) ->
@@ -73,7 +77,17 @@ class CaptureC2PcSpeedTest {
         }
         text.append('}')
         File(out, "kotlin.json").writeText(text.toString(), Charsets.UTF_8)
-        results.forEach { (label, values) -> println("C2 PC KOTLIN %-40s median %.3f ms rounds %s".format(label, median(values), values.joinToString { "%.3f".format(it) })) }
+        results.forEach { (label, values) ->
+            println(
+                "C2 PC KOTLIN %-40s median %.3f ms rounds %s".format(
+                    label,
+                    median(values),
+                    values.joinToString {
+                        "%.3f".format(it)
+                    },
+                ),
+            )
+        }
         println("C2 PC KOTLIN state bytes=${stateFile.length()} folder=${out.path}")
     }
 }

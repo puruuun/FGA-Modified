@@ -8,9 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
-internal class CaptureRunSession(
-    private val now: () -> Long = { System.currentTimeMillis() / 1000 },
-) {
+internal class CaptureRunSession(private val now: () -> Long = { System.currentTimeMillis() / 1000 }) {
     private var scriptActive = false
     private var running = false
     private var run: RunGains? = null

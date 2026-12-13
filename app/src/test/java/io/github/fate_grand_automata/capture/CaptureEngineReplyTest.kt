@@ -14,10 +14,13 @@ import java.io.File
 
 // native/fga-capture/src/engine/tests.rs, docs/qa/capture-c2.md
 class CaptureEngineReplyTest {
-    private val folder get() = File(System.getProperty("fga.captureC2Engine") ?: error("fga.captureC2Engine is not set"))
+    private val folder get() = File(
+        System.getProperty("fga.captureC2Engine") ?: error("fga.captureC2Engine is not set"),
+    )
 
-    private fun ids(root: JsonElement) = root.jsonObject.getValue("effects").jsonArray[0].jsonObject.getValue("publish").jsonArray
-        .map { it.jsonObject.getValue("id").jsonPrimitive.content }
+    private fun ids(root: JsonElement) =
+        root.jsonObject.getValue("effects").jsonArray[0].jsonObject.getValue("publish").jsonArray
+            .map { it.jsonObject.getValue("id").jsonPrimitive.content }
 
     private fun units(text: String) = text.map { it.code }
 
@@ -26,6 +29,7 @@ class CaptureEngineReplyTest {
         val expected = Json.parseToJsonElement(File(folder, "reply-strings-units.json").readText()).jsonArray
             .map { case -> case.jsonArray.map { it.jsonPrimitive.int } }
         val fromText = ids(Json.parseToJsonElement(String(bytes, Charsets.UTF_8)))
+
         @OptIn(ExperimentalSerializationApi::class)
         val fromStream = ids(bytes.inputStream().use { Json.decodeFromStream<JsonElement>(it) })
         assertEquals(7, expected.size)

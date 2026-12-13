@@ -23,13 +23,18 @@ class CaptureC2QuirksAppTest {
     private val kr = "https://yfgo-game.netmarble.com"
     private fun body(text: String) = Json.parseToJsonElement(text).jsonObject
 
-    private val result = body("""{"response":[{"success":{"phaseClearQp":100,
+    private val result =
+        body(
+            """{"response":[{"success":{"phaseClearQp":100,
         "oldUserGame":[{"exp":10}],"oldUserSvtCollection":[{"svtId":1,"friendship":10}]}}],
-        "cache":{"updated":{"userGame":[{"exp":20}],"userSvtCollection":[{"svtId":1,"friendship":50}]}}}""")
+        "cache":{"updated":{"userGame":[{"exp":20}],"userSvtCollection":[{"svtId":1,"friendship":50}]}}}""",
+        )
 
     private fun state(num: Int) = AccountState(
         mapOf("userItem" to Json.parseToJsonElement("""[{"itemId":100,"num":$num}]""").jsonArray),
-        JsonArray(emptyList()), snapshotTime = 1, lastUpdateTime = 1,
+        JsonArray(emptyList()),
+        snapshotTime = 1,
+        lastUpdateTime = 1,
     )
 
     @AfterTest fun restoreTheTrackerClockAndIds() {
@@ -50,25 +55,41 @@ class CaptureC2QuirksAppTest {
     @Test fun aSetupWithoutAQuestIdClearsTheRememberedQuest() {
         val session = CaptureRunSession()
         session.start(true, state(5))
-        session.collect("/battle/setup", body("""{"cache":{"updated":{"userBattle":[{"id":1,"questId":77}]}}}"""), state(5), state(5))
-        session.collect("/battle/setup", body("""{"cache":{"updated":{"userBattle":[{"id":2}]}}}"""), state(5), state(5))
+        session.collect(
+            "/battle/setup",
+            body("""{"cache":{"updated":{"userBattle":[{"id":1,"questId":77}]}}}"""),
+            state(5),
+            state(5),
+        )
+        session.collect(
+            "/battle/setup",
+            body("""{"cache":{"updated":{"userBattle":[{"id":2}]}}}"""),
+            state(5),
+            state(5),
+        )
         session.collect("/battle/result", result, state(5), state(4))
         assertNull(assertNotNull(session.finish(state(4))).battles.single().questId)
     }
 
-    private fun login(id: String, fruit: Int = 10, named: Boolean = true) = body("""{"response":[{"nid":"login","resCode":"00","success":{}}],
+    private fun login(id: String, fruit: Int = 10, named: Boolean = true) = body(
+        """{"response":[{"nid":"login","resCode":"00","success":{}}],
         "cache":{"replaced":{"userGame":[{"userId":"$id"${if (named) ",\"name\":\"Named\"" else ""}}],
         "tblUserGame":[{"userId":"$id","name":"TblName"}],
         "userItem":[{"userId":"$id","itemId":100,"num":$fruit}],"userSvt":[{"userId":"$id","id":1,"svtId":2}],
-        "userSvtCollection":[{"userId":"$id","svtId":2,"friendship":1}]},"serverTime":1000}}""")
+        "userSvtCollection":[{"userId":"$id","svtId":2,"friendship":1}]},"serverTime":1000}}""",
+    )
 
-    private fun item(id: String, num: Int) = body("""{"cache":{"updated":{"userItem":[{"userId":"$id","itemId":100,"num":$num}]}}}""")
+    private fun item(id: String, num: Int) =
+        body("""{"cache":{"updated":{"userItem":[{"userId":"$id","itemId":100,"num":$num}]}}}""")
 
     @Test fun theOutsidePeriodIdComesFromTheInjectedSupplier() {
         val accounts = CaptureAccounts().apply { load(directory) }
         var now = 100L
         val ids = ArrayDeque(listOf("first-id", "second-id"))
-        val session = CaptureOutsideSession(accounts, { }, { now }, periodId = { ids.removeFirst() }).apply { load(directory); setRunning(true) }
+        val session = CaptureOutsideSession(accounts, { }, { now }, periodId = { ids.removeFirst() }).apply {
+            load(directory)
+            setRunning(true)
+        }
         accounts.apply("$kr/login/top", login("7"), now)
         now = 110
         session.collect("$kr/item/use", assertNotNull(accounts.apply("$kr/item/use", item("7", 8), now)))
@@ -84,10 +105,13 @@ class CaptureC2QuirksAppTest {
             CaptureTracker.clockSeconds = { 4_000L }
             CaptureTracker.periodId = { "tracker-period" }
             CaptureTracker.setRunning(true)
-            val loginBody = body("""{"response":[{"nid":"login","resCode":"00","success":{}}],
+            val loginBody =
+                body(
+                    """{"response":[{"nid":"login","resCode":"00","success":{}}],
                 "cache":{"replaced":{"userGame":[{"userId":"9","name":"N","actMax":140,"actRecoverAt":7000}],
                 "userItem":[{"userId":"9","itemId":100,"num":10}],
-                "userSvtCollection":[{"userId":"9","svtId":2,"friendship":1}]},"serverTime":1000}}""")
+                "userSvtCollection":[{"userId":"9","svtId":2,"friendship":1}]},"serverTime":1000}}""",
+                )
             CaptureTracker.onGameResponse("$kr/login/top", loginBody.toString().toByteArray(), null)
             CaptureTracker.startRun("KR")
             CaptureTracker.onGameResponse("$kr/battle/result", result.toString().toByteArray(), null)
@@ -111,14 +135,21 @@ class CaptureC2QuirksAppTest {
     @Test fun restoringTheBaselineMovesTheResourceTablesToTheEndAndASummaryNewerThanItSkipsTheRestore() {
         val accounts = CaptureAccounts().apply { load(directory) }
         accounts.apply("$kr/login/top", login("7"), 100)
-        accounts.apply("$kr/x", body("""{"cache":{"updated":{"userQuest":[{"userId":"7","questId":1,"clearNum":0}]}}}"""), 120)
+        accounts.apply(
+            "$kr/x",
+            body("""{"cache":{"updated":{"userQuest":[{"userId":"7","questId":1,"clearNum":0}]}}}"""),
+            120,
+        )
         accounts.save()
         val before = assertNotNull(accounts.stateOf("7")).rawTables
         assertEquals("userQuest", before.keys.last())
         val baseline = before.filterKeys { it in setOf("userGame", "tblUserGame", "userItem", "userSvt") }
         accounts.restoreResourceBaseline("7", baseline, 130)
         val moved = assertNotNull(accounts.stateOf("7")).rawTables
-        assertEquals(listOf("userSvtCollection", "userQuest", "userGame", "tblUserGame", "userItem", "userSvt"), moved.keys.toList())
+        assertEquals(
+            listOf("userSvtCollection", "userQuest", "userGame", "tblUserGame", "userItem", "userSvt"),
+            moved.keys.toList(),
+        )
         val stale = CaptureAccounts().apply { load(directory) }
         stale.restoreResourceBaseline("7", baseline, 50)
         assertEquals(before.keys.toList(), assertNotNull(stale.stateOf("7")).rawTables.keys.toList())
@@ -137,7 +168,9 @@ class CaptureC2QuirksAppTest {
         val accounts = CaptureAccounts().apply { load(directory) }
         var now = 100L
         val written = mutableListOf<OutsideLogEntry>()
-        val session = CaptureOutsideSession(accounts, { written += it }, { now }, periodId = { "p-${written.size}" }).apply { load(directory) }
+        val session = CaptureOutsideSession(accounts, {
+            written += it
+        }, { now }, periodId = { "p-${written.size}" }).apply { load(directory) }
         session.setRunning(true)
         accounts.apply("$kr/login/top", login("7"), now)
         now = 110
@@ -159,7 +192,12 @@ class CaptureC2QuirksAppTest {
     @Test fun theFriendFieldDiagnosticSortsNumericKeysAsText() {
         val accounts = CaptureAccounts().apply { load(directory) }
         fun grand(change: Int) = """{"svtId":1,"script":{"equipTarget2SkillChange":$change}}"""
-        val top = body("""{"cache":{"updated":{"otherUserGame":[{"userId":"1","userSvtGrandHash":[${grand(2)},${grand(10)},${grand(1)}]}]}}}""")
+        val top =
+            body(
+                """{"cache":{"updated":{"otherUserGame":[{"userId":"1","userSvtGrandHash":[${grand(
+                    2,
+                )},${grand(10)},${grand(1)}]}]}}}""",
+            )
         accounts.recordFriendFields("$kr/friend/top", top, 1)
         val file = File(directory, "diagnostics/friend-fields.json")
         val values = body(file.readText()).getValue("bondEffectValues").jsonObject
