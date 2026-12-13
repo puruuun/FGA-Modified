@@ -127,8 +127,8 @@ object ChaldeaSyncManager {
     private var settingsScope: CoroutineScope? = null
     private var settingsJob: Job? = null
 
-    private val _shizuku = MutableStateFlow(ShizukuState.NotRunning)
-    val shizukuState: StateFlow<ShizukuState> = _shizuku.asStateFlow()
+    private val _shizukuState = MutableStateFlow(ShizukuState.NotRunning)
+    val shizukuState: StateFlow<ShizukuState> = _shizukuState.asStateFlow()
     private val _access = MutableStateFlow(ChaldeaAccess(RootState.Unchecked, ShizukuState.NotRunning))
 
     /** Root and Shizuku together: what the settings screen and the scheduler read. */
@@ -165,10 +165,10 @@ object ChaldeaSyncManager {
     private val rootProbeScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
     private val _status = MutableStateFlow<ChaldeaSyncStatus>(ChaldeaSyncStatus.Idle)
     val status: StateFlow<ChaldeaSyncStatus> = _status.asStateFlow()
-    private val _results = MutableStateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>>(emptyMap())
+    private val _serverResults = MutableStateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>>(emptyMap())
 
     /** The last result of each server (KR / JP). */
-    val serverResults: StateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>> = _results.asStateFlow()
+    val serverResults: StateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>> = _serverResults.asStateFlow()
     private val permission = ShizukuPermissionRequester()
 
     /** Tests only: whether the permission wish is still armed. */
@@ -255,10 +255,10 @@ object ChaldeaSyncManager {
         gameNamesFactory = { GameNames(File(it.filesDir, "capture/names")) }
         accountSourceFactory = null
         onSettingsChangedForTest = null
-        _shizuku.value = ShizukuState.NotRunning
+        _shizukuState.value = ShizukuState.NotRunning
         _access.value = ChaldeaAccess(RootState.Unchecked, ShizukuState.NotRunning)
         _status.value = ChaldeaSyncStatus.Idle
-        _results.value = emptyMap()
+        _serverResults.value = emptyMap()
         _scriptRunning.value = false
         enabledNow = false
         scheduler = null
@@ -519,7 +519,7 @@ object ChaldeaSyncManager {
         }
         statusJob = scope.launch { s.status.collect { _status.value = it } }
         scriptJob = scope.launch { s.scriptRunningState.collect { _scriptRunning.value = it } }
-        resultsJob = scope.launch { s.serverResults.collect { _results.value = it } }
+        resultsJob = scope.launch { s.serverResults.collect { _serverResults.value = it } }
     }
 
     /** Re-reads the Shizuku state and wakes the scheduler. Safe to call at any time while the switch is on. */
@@ -529,8 +529,8 @@ object ChaldeaSyncManager {
         val state = captureShizuku(application)
         val changed: Boolean
         synchronized(accessLock) {
-            changed = _shizuku.value != state
-            _shizuku.value = state
+            changed = _shizukuState.value != state
+            _shizukuState.value = state
             _access.value = currentAccess()
         }
         if (changed) scheduler?.onAccessChanged()
@@ -542,7 +542,7 @@ object ChaldeaSyncManager {
         // Not while root is Granted, nor while a probe may still make the dialog unnecessary.
         val policy = rootPolicy
         val ask = synchronized(lock) {
-            if (policy != null) policy.shouldRequestShizukuPermission(permission, _shizuku.value) else permission.shouldRequest(_shizuku.value)
+            if (policy != null) policy.shouldRequestShizukuPermission(permission, _shizukuState.value) else permission.shouldRequest(_shizukuState.value)
         }
         if (ask) runCatching { Shizuku.requestPermission(PERMISSION_REQUEST_CODE) }
     }
@@ -595,7 +595,7 @@ object ChaldeaSyncManager {
         return scheduler?.syncNow(confirmed) ?: ChaldeaSyncNowOutcome.Unavailable(ChaldeaSyncStatus.Idle)
     }
 
-    private fun currentAccess() = ChaldeaAccess(rootPolicy?.state ?: RootState.Unchecked, _shizuku.value)
+    private fun currentAccess() = ChaldeaAccess(rootPolicy?.state ?: RootState.Unchecked, _shizukuState.value)
 
     private fun publishAccess() {
         synchronized(accessLock) {
