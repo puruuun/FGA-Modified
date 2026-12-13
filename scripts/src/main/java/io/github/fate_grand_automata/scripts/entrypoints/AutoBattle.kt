@@ -352,7 +352,7 @@ class AutoBattle @Inject constructor(
         return cases.any { (image, region) -> image in region }
     }
 
-    private fun isInBondScreen() = images[Images.Bond] in locations.resultBondRegion
+    private fun isInBondScreen() = bonds.isPopup()
 
     private fun handleBondScreen(){
         capture?.checkBond()

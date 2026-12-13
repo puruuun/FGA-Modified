@@ -8,7 +8,6 @@ import javax.inject.Inject
 @ScriptScope
 class BondLocations @Inject constructor(transforms: IScriptAreaTransforms) : IScriptAreaTransforms by transforms {
     val resultTitle = Region(-1200, 280, 1000, 180).xFromCenter()
-    val popupTitle = Region(0, 560, 1220, 220).xFromCenter()
     val popupArrow = Region(680, 700, 400, 240).xFromCenter()
     fun reachedLevel(arrow: Region) = Region(arrow.right + 22, arrow.y - 24, 180, 110)
     fun gain(index: Int) = Region(-1115 + index * 450, 976, 430, 92).xFromCenter()

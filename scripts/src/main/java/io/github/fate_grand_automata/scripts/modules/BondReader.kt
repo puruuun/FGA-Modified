@@ -111,8 +111,12 @@ class BondReader @Inject constructor(api: IFgoAutomataApi,
         }
     }
 
+    private fun popupArrow(): Match? = matches(locations.bond.popupArrow, Images.Bond).maxByOrNull { it.score }
+
+    fun isPopup(): Boolean = popupArrow() != null
+
     /** Cheap detector; the engine reads and mutable bookkeeping only run in the handler. */
-    fun isScreen(): Boolean = matches(locations.bond.popupTitle, Images.BondPopupTitle).isNotEmpty() ||
+    fun isScreen(): Boolean = isPopup() ||
         matches(locations.bond.resultTitle, Images.BondResultTitle).isNotEmpty()
 
     /** The engine's read of [crop], or null with the reason it was not asked (an unavailable engine is not). */
@@ -139,10 +143,10 @@ class BondReader @Inject constructor(api: IFgoAutomataApi,
         lastColumns = emptyList()
         lastLevelByEngine = false
         lastLevelUnknownReason = null
-        if (matches(locations.bond.popupTitle, Images.BondPopupTitle).isNotEmpty()) {
-            val arrow = matches(locations.bond.popupArrow, Images.Bond).maxByOrNull { it.score }
+        val arrow = popupArrow()
+        if (arrow != null) {
             var atLeastTen: Boolean? = null
-            val level = arrow?.let { match ->
+            val level = arrow.let { match ->
                 val region = locations.bond.reachedLevel(match.region)
                 number(region) { pattern ->
                     val started = System.nanoTime()
@@ -169,7 +173,7 @@ class BondReader @Inject constructor(api: IFgoAutomataApi,
                 }
             }
             if (level == null && lastLevelUnknownReason == null) {
-                lastLevelUnknownReason = if (arrow == null) "no level arrow" else CLIPPED_REASON
+                lastLevelUnknownReason = CLIPPED_REASON
             }
             val columns = (0..4).filter { matches(locations.bond.levelUpMarker(it), Images.BondLevelUpMarker).isNotEmpty() }
             return@useSameSnapIn BondFrame.LevelUp(level, columns.singleOrNull(), atLeastTen)

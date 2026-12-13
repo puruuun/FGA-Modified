@@ -30,6 +30,7 @@ class BondTracker @Inject constructor(
         (prefs.gameServer is GameServer.Kr || prefs.gameServer is GameServer.Jp)
 
     fun isScreen() = enabled && reader.isScreen()
+    fun isPopup() = reader.isPopup()
     fun summary(): BondSummary? = if (enabled && config.trackBond && !capturing) ledger.summary() else null
 
     fun beginBattle() { if (enabled) battleRun = state.runs }
