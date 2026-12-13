@@ -10,7 +10,16 @@ import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.encoding.CompositeDecoder
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.Writer
@@ -29,7 +38,15 @@ class AccountState(
         serverTime: JsonElement? = null,
         snapshotTime: Long,
         lastUpdateTime: Long,
-    ) : this(tables.mapValues { it.value.toString() }, loginResponse.toString(), serverTime, snapshotTime, lastUpdateTime)
+    ) : this(
+        tables.mapValues {
+            it.value.toString()
+        },
+        loginResponse.toString(),
+        serverTime,
+        snapshotTime,
+        lastUpdateTime,
+    )
 
     val tables: Map<String, JsonArray> get() = TablesView(rawTables)
     val loginResponse: JsonArray get() = parseArray(rawLoginResponse)
@@ -45,17 +62,24 @@ class AccountState(
         for (i in (start + 1) until raw.length) {
             val c = raw[i]
             if (inString) {
-                if (escape) escape = false
-                else if (c == '\\') escape = true
-                else if (c == '"') inString = false
+                if (escape) {
+                    escape = false
+                } else if (c == '\\') {
+                    escape = true
+                } else if (c == '"') {
+                    inString = false
+                }
             } else {
                 when (c) {
                     '"' -> inString = true
+
                     '{' -> {
                         if (depth == 0) count++
                         depth++
                     }
+
                     '[' -> depth++
+
                     '}', ']' -> {
                         if (depth == 0 && c == ']') return count
                         depth--
@@ -74,7 +98,10 @@ class AccountState(
         lastUpdateTime: Long = this.lastUpdateTime,
     ) = AccountState(
         tables?.mapValues { it.value.toString() } ?: rawTables,
-        loginResponse?.toString() ?: rawLoginResponse, serverTime, snapshotTime, lastUpdateTime,
+        loginResponse?.toString() ?: rawLoginResponse,
+        serverTime,
+        snapshotTime,
+        lastUpdateTime,
     )
 
     fun withRawTables(rawTables: Map<String, String>, lastUpdateTime: Long = this.lastUpdateTime) =
@@ -86,7 +113,8 @@ class AccountState(
 
     override fun hashCode() = listOf(rawTables, rawLoginResponse, serverTime, snapshotTime, lastUpdateTime).hashCode()
 
-    override fun toString() = "AccountState(tables=${rawTables.keys}, snapshotTime=$snapshotTime, lastUpdateTime=$lastUpdateTime)"
+    override fun toString() =
+        "AccountState(tables=${rawTables.keys}, snapshotTime=$snapshotTime, lastUpdateTime=$lastUpdateTime)"
 
     fun writeTo(out: Writer) {
         out.write("{\"tables\":{")
@@ -100,7 +128,10 @@ class AccountState(
         }
         out.write("},\"loginResponse\":")
         out.write(rawLoginResponse)
-        serverTime?.let { out.write(",\"serverTime\":"); out.write(it.toString()) }
+        serverTime?.let {
+            out.write(",\"serverTime\":")
+            out.write(it.toString())
+        }
         out.write(",\"snapshotTime\":$snapshotTime,\"lastUpdateTime\":$lastUpdateTime}")
     }
 
@@ -121,7 +152,9 @@ class AccountState(
             get() = object : AbstractSet<Map.Entry<String, JsonArray>>() {
                 override val size get() = raw.size
                 override fun iterator() = raw.entries.asSequence()
-                    .map<Map.Entry<String, String>, Map.Entry<String, JsonArray>> { java.util.AbstractMap.SimpleImmutableEntry(it.key, parseArray(it.value)) }
+                    .map<Map.Entry<String, String>, Map.Entry<String, JsonArray>> {
+                        java.util.AbstractMap.SimpleImmutableEntry(it.key, parseArray(it.value))
+                    }
                     .iterator()
             }
     }
@@ -162,10 +195,12 @@ class AccountState(
             return state to serializer.droppedOtherTables
         }
 
-        private fun read(serializer: StateSerializer, value: String): AccountState = json.decodeFromString(serializer, value)
+        private fun read(serializer: StateSerializer, value: String): AccountState =
+            json.decodeFromString(serializer, value)
 
         @OptIn(ExperimentalSerializationApi::class)
-        private fun read(serializer: StateSerializer, input: InputStream): AccountState = json.decodeFromStream(serializer, input)
+        private fun read(serializer: StateSerializer, input: InputStream): AccountState =
+            json.decodeFromStream(serializer, input)
 
         fun reduce(previous: AccountState?, target: String, body: JsonObject, now: Long): AccountState? {
             val (response, sections) = reduceInputs(body, CaptureNames.classify(target) == CaptureNames.ApiPath.Login)
@@ -186,7 +221,13 @@ class AccountState(
             return response to Sections(replaced.mapValues { it.value.toString() }, updated, deleted, time)
         }
 
-        private fun applySections(previous: AccountState?, target: String, response: String?, sections: Sections?, now: Long): AccountState? {
+        private fun applySections(
+            previous: AccountState?,
+            target: String,
+            response: String?,
+            sections: Sections?,
+            now: Long,
+        ): AccountState? {
             val kind = CaptureNames.classify(target)
             if (kind == CaptureNames.ApiPath.Account || sections == null) return previous
             return reduceCache(previous, kind, response, sections, now)
@@ -198,18 +239,38 @@ class AccountState(
 
         private fun JsonObject?.sectionArrays() = sectionTables()
 
-        @OptIn(ExperimentalSerializationApi::class)
         // #258
+        @OptIn(ExperimentalSerializationApi::class)
         fun readLogin(input: InputStream, target: String): LoginRead {
             val wire = loginJson.decodeFromStream(LoginWire.serializer, LoginShapeGuard(input))
             val kind = CaptureNames.classify(target)
             val cache = wire.cache
             val userGame = cache?.replaced?.get("userGame")?.let(::parseArray)
-            val routing = if (cache == null) JsonObject(emptyMap()) else JsonObject(mapOf("cache" to JsonObject(buildMap {
-                if (userGame != null) put("replaced", JsonObject(mapOf("userGame" to userGame)))
-            })))
-            val sections = if (cache == null) null else Sections(cache.replaced.orEmpty(), cache.updated.orEmpty(),
-                cache.deleted.orEmpty(), cache.serverTime?.takeUnless { it == JsonNull })
+            val routing = if (cache ==
+                null
+            ) {
+                JsonObject(emptyMap())
+            } else {
+                JsonObject(
+                    mapOf(
+                        "cache" to JsonObject(
+                            buildMap {
+                                if (userGame != null) put("replaced", JsonObject(mapOf("userGame" to userGame)))
+                            },
+                        ),
+                    ),
+                )
+            }
+            val sections = if (cache == null) {
+                null
+            } else {
+                Sections(
+                    cache.replaced.orEmpty(),
+                    cache.updated.orEmpty(),
+                    cache.deleted.orEmpty(),
+                    cache.serverTime?.takeUnless { it == JsonNull },
+                )
+            }
             val replaces = kind == CaptureNames.ApiPath.Login && cache != null && isLoginSuccess(wire.response) &&
                 userGame?.any { it is JsonObject } == true
             val response = wire.response?.toString()
@@ -224,12 +285,25 @@ class AccountState(
                 row["resCode"]?.jsonPrimitive?.contentOrNull == "00"
         } == true
 
-        private fun reduceCache(previous: AccountState?, kind: CaptureNames.ApiPath, response: String?, sections: Sections, now: Long): AccountState? {
+        private fun reduceCache(
+            previous: AccountState?,
+            kind: CaptureNames.ApiPath,
+            response: String?,
+            sections: Sections,
+            now: Long,
+        ): AccountState? {
             val responseArray = if (kind == CaptureNames.ApiPath.Login) response?.let(::parseArray) else null
             val login = kind == CaptureNames.ApiPath.Login && isLoginSuccess(responseArray)
-            if (login && sections.replaced["userGame"]?.let(::parseArray)?.any { it is JsonObject } != true) return previous
-            val base = if (login) AccountState(emptyMap<String, String>(), response!!, snapshotTime = now, lastUpdateTime = now)
-                else previous ?: return null
+            if (login &&
+                sections.replaced["userGame"]?.let(::parseArray)?.any { it is JsonObject } != true
+            ) {
+                return previous
+            }
+            val base = if (login) {
+                AccountState(emptyMap<String, String>(), response!!, snapshotTime = now, lastUpdateTime = now)
+            } else {
+                previous ?: return null
+            }
             val tables = LinkedHashMap(base.rawTables)
             sections.replaced.forEach { (table, rows) -> if (table !in OTHER_PLAYER_TABLES) tables[table] = rows }
             sections.updated.forEach { (table, rows) ->
@@ -266,8 +340,14 @@ class AccountState(
             for (row in rows) {
                 val rowKey = key(row) ?: continue
                 val index = firstIndex[rowKey]
-                if (index == null) { firstIndex[rowKey] = current.size; current += row; changed = true }
-                else if (current[index] != row) { current[index] = row; changed = true }
+                if (index == null) {
+                    firstIndex[rowKey] = current.size
+                    current += row
+                    changed = true
+                } else if (current[index] != row) {
+                    current[index] = row
+                    changed = true
+                }
             }
             return changed
         }
@@ -276,14 +356,24 @@ class AccountState(
             val obj = row as? JsonObject ?: return null
             val fields = when (table) {
                 "userGame", "tblUserGame", "userLogin" -> listOf("userId")
+
                 "userItem" -> listOf("itemId")
+
                 "userSvtCollection", "userSvtCoin", "userSvtVoicePlayed" -> listOf("svtId")
+
                 "userSvtAppendPassiveSkillLv" -> listOf("userSvtId")
+
                 "userQuest", "userQuestInfo" -> listOf("questId")
+
                 "userEvent" -> listOf("eventId")
+
                 "userCommandCodeCollection" -> listOf("commandCodeId")
-                else -> if ("id" in obj) listOf("id")
-                    else obj.keys.filter { it.endsWith("Id") && it != "userId" }.sorted()
+
+                else -> if ("id" in obj) {
+                    listOf("id")
+                } else {
+                    obj.keys.filter { it.endsWith("Id") && it != "userId" }.sorted()
+                }
             }
             if (fields.isEmpty()) return null
             return fields.map { field ->
@@ -291,18 +381,23 @@ class AccountState(
             }
         }
 
-
         private val tableMapDescriptor = MapSerializer(String.serializer(), JsonElement.serializer()).descriptor
 
         private object DiscardRow : KSerializer<Unit> {
             override val descriptor: SerialDescriptor = JsonElement.serializer().descriptor
-            override fun deserialize(decoder: Decoder) { (decoder as JsonDecoder).decodeJsonElement() }
+            override fun deserialize(decoder: Decoder) {
+                (decoder as JsonDecoder).decodeJsonElement()
+            }
             override fun serialize(encoder: Encoder, value: Unit) = throw UnsupportedOperationException()
         }
 
         private val discardRows = ListSerializer(DiscardRow)
 
-        private class TextTables(private val onDropped: () -> Unit = {}, private val strict: Boolean = false) : KSerializer<Map<String, String>> {
+        private class TextTables(
+            private val onDropped: () -> Unit = {
+            },
+            private val strict: Boolean = false,
+        ) : KSerializer<Map<String, String>> {
             override val descriptor: SerialDescriptor = tableMapDescriptor
             override fun serialize(encoder: Encoder, value: Map<String, String>) = throw UnsupportedOperationException()
             override fun deserialize(decoder: Decoder): Map<String, String> {
@@ -319,8 +414,9 @@ class AccountState(
                         continue
                     }
                     val element = c.decodeSerializableElement(descriptor, valueIndex, JsonElement.serializer())
-                    if (element is JsonArray) out[key] = element.toString()
-                    else {
+                    if (element is JsonArray) {
+                        out[key] = element.toString()
+                    } else {
                         check(!strict) { "table $key is not an array" }
                         out[key] = null
                     }
@@ -333,7 +429,8 @@ class AccountState(
         private class ArrayTables : KSerializer<Map<String, JsonArray>> {
             private val inner = TextTables()
             override val descriptor: SerialDescriptor = tableMapDescriptor
-            override fun serialize(encoder: Encoder, value: Map<String, JsonArray>) = throw UnsupportedOperationException()
+            override fun serialize(encoder: Encoder, value: Map<String, JsonArray>) =
+                throw UnsupportedOperationException()
             override fun deserialize(decoder: Decoder): Map<String, JsonArray> =
                 inner.deserialize(decoder).mapValues { parseArray(it.value) }
         }
@@ -365,25 +462,46 @@ class AccountState(
                 while (true) {
                     when (val index = c.decodeElementIndex(descriptor)) {
                         CompositeDecoder.DECODE_DONE -> break
-                        0 -> tables = c.decodeSerializableElement(descriptor, 0, TextTables({ droppedOtherTables = true }, strict = true))
+
+                        0 ->
+                            tables =
+                                c.decodeSerializableElement(
+                                    descriptor,
+                                    0,
+                                    TextTables({
+                                        droppedOtherTables = true
+                                    }, strict = true),
+                                )
+
                         1 -> login = c.decodeSerializableElement(descriptor, 1, RawElement())
+
                         2 -> serverTime = c.decodeNullableSerializableElement(descriptor, 2, JsonElement.serializer())
+
                         3 -> snapshot = c.decodeLongElement(descriptor, 3)
+
                         4 -> updated = c.decodeLongElement(descriptor, 4)
+
                         else -> error("Unexpected index $index")
                     }
                 }
                 c.endStructure(descriptor)
                 checkNotNull(login) { "loginResponse missing" }
                 return AccountState(
-                    checkNotNull(tables) { "tables missing" }, login, serverTime,
-                    checkNotNull(snapshot) { "snapshotTime missing" }, checkNotNull(updated) { "lastUpdateTime missing" },
+                    checkNotNull(tables) { "tables missing" },
+                    login,
+                    serverTime,
+                    checkNotNull(snapshot) {
+                        "snapshotTime missing"
+                    },
+                    checkNotNull(updated) { "lastUpdateTime missing" },
                 )
             }
         }
 
         private class LoginCache(
-            val replaced: Map<String, String>?, val updated: Map<String, JsonArray>?, val deleted: Map<String, JsonArray>?,
+            val replaced: Map<String, String>?,
+            val updated: Map<String, JsonArray>?,
+            val deleted: Map<String, JsonArray>?,
             val serverTime: JsonElement?,
         )
 
@@ -402,8 +520,17 @@ class AccountState(
                         while (true) {
                             when (c.decodeElementIndex(descriptor)) {
                                 CompositeDecoder.DECODE_DONE -> break
-                                0 -> response = c.decodeNullableSerializableElement(descriptor, 0, JsonElement.serializer()) as? JsonArray
+
+                                0 ->
+                                    response =
+                                        c.decodeNullableSerializableElement(
+                                            descriptor,
+                                            0,
+                                            JsonElement.serializer(),
+                                        ) as? JsonArray
+
                                 1 -> cache = c.decodeNullableSerializableElement(descriptor, 1, CacheSerializer)
+
                                 else -> error("Unexpected index")
                             }
                         }

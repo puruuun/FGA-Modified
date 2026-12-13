@@ -16,7 +16,7 @@ import javax.inject.Inject
 class WeeklyRouteFlow @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val preferences: IPreferences,
-    private val session: WeeklyRouteSession
+    private val session: WeeklyRouteSession,
 ) {
     private fun log(message: String) = Timber.tag(WEEKLY_ROUTE_TAG).i(message)
 
@@ -31,19 +31,45 @@ class WeeklyRouteFlow @Inject constructor(
     }
 
     /** D-25: the probe run of [items] (one visit each, no AP). Called by the launcher's shared OK in probe mode. */
-    fun prepareProbe(data: AtlasRouteRepository.Dataset, items: List<io.github.fate_grand_automata.scripts.weekly.RouteItem>, skipSucceeded: Boolean) {
+    fun prepareProbe(
+        data: AtlasRouteRepository.Dataset,
+        items: List<io.github.fate_grand_automata.scripts.weekly.RouteItem>,
+        skipSucceeded: Boolean,
+    ) {
         val done = if (skipSucceeded) probeSucceeded(data.server) else emptySet()
         val todo = items.filter { it.quest.id !in done }
-        session.run = WeeklyRouteRun(data.server, todo, emptyList(), data.wars, File(context.cacheDir, "atlas-weekly"), data.questNames, probe = true)
+        session.run =
+            WeeklyRouteRun(
+                data.server,
+                todo,
+                emptyList(),
+                data.wars,
+                File(context.cacheDir, "atlas-weekly"),
+                data.questNames,
+                probe = true,
+            )
         log("mode=probe confirmed server=${data.server} quests=${todo.size} skippedSucceeded=${items.size - todo.size}")
     }
 
     /** Called only by the launcher's shared OK, after its left-side config was saved. */
-    fun prepare(data: AtlasRouteRepository.Dataset, items: List<io.github.fate_grand_automata.scripts.weekly.RouteItem>, manual: List<String>) {
+    fun prepare(
+        data: AtlasRouteRepository.Dataset,
+        items: List<io.github.fate_grand_automata.scripts.weekly.RouteItem>,
+        manual: List<String>,
+    ) {
         require(items.isNotEmpty() && items.all { it.count > 0 })
-        session.run = WeeklyRouteRun(data.server, items, manual, data.wars, File(context.cacheDir, "atlas-weekly"), data.questNames)
-        log("confirmed server=${data.server} quests=${items.size} config=${preferences.selectedBattleConfig.id} " +
-            items.joinToString(" ") { "${it.quest.id}x${it.count}" })
+        session.run =
+            WeeklyRouteRun(
+                data.server,
+                items,
+                manual,
+                data.wars,
+                File(context.cacheDir, "atlas-weekly"),
+                data.questNames,
+            )
+        log(
+            "confirmed server=${data.server} quests=${items.size} config=${preferences.selectedBattleConfig.id} " +
+                items.joinToString(" ") { "${it.quest.id}x${it.count}" },
+        )
     }
-
 }

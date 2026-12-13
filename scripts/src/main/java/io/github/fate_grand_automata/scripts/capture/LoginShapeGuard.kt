@@ -79,7 +79,9 @@ internal class LoginShapeGuard(private val source: InputStream) : InputStream() 
             if (n < 0) {
                 eof = true
                 if (holding) flushHeld(rename = false)
-            } else scan(n)
+            } else {
+                scan(n)
+            }
         }
         return true
     }
@@ -127,14 +129,21 @@ internal class LoginShapeGuard(private val source: InputStream) : InputStream() 
                     hold(c)
                     when {
                         escape -> escape = false
-                        c == BACKSLASH -> { escape = true; badKey = true }
+
+                        c == BACKSLASH -> {
+                            escape = true
+                            badKey = true
+                        }
+
                         c == QUOTE -> {
                             inString = false
                             capturing = false
                             currentKey[depth] = if (badKey) null else String(keyBytes, 0, keyLength, Charsets.UTF_8)
                             expectKey[depth] = false
                         }
+
                         keyLength < keyBytes.size -> keyBytes[keyLength++] = c.toByte()
+
                         else -> badKey = true
                     }
                     i++
@@ -148,7 +157,11 @@ internal class LoginShapeGuard(private val source: InputStream) : InputStream() 
                 continue
             }
             if (inString) {
-                if (escape) { escape = false; i++; continue }
+                if (escape) {
+                    escape = false
+                    i++
+                    continue
+                }
                 while (i < n) {
                     val c = chunk[i].toInt()
                     if (c == QUOTE || c == BACKSLASH) break
@@ -167,12 +180,21 @@ internal class LoginShapeGuard(private val source: InputStream) : InputStream() 
                 while (i < n) {
                     val c = chunk[i++].toInt()
                     if (inside) {
-                        if (escaped) escaped = false
-                        else if (c == BACKSLASH) escaped = true
-                        else if (c == QUOTE) inside = false
-                    } else if (c == QUOTE) inside = true
-                    else if (c == '{'.code || c == '['.code) d++
-                    else if (c == '}'.code || c == ']'.code) { d--; if (d <= 3) break }
+                        if (escaped) {
+                            escaped = false
+                        } else if (c == BACKSLASH) {
+                            escaped = true
+                        } else if (c == QUOTE) {
+                            inside = false
+                        }
+                    } else if (c == QUOTE) {
+                        inside = true
+                    } else if (c == '{'.code || c == '['.code) {
+                        d++
+                    } else if (c == '}'.code || c == ']'.code) {
+                        d--
+                        if (d <= 3) break
+                    }
                 }
                 depth = d
                 inString = inside
@@ -194,9 +216,13 @@ internal class LoginShapeGuard(private val source: InputStream) : InputStream() 
                     }
                     inString = true
                 }
+
                 '{'.code -> open(true)
+
                 '['.code -> open(false)
+
                 '}'.code, ']'.code -> if (depth > 0) depth--
+
                 ','.code -> if (depth in 1..3 && isObject[depth]) expectKey[depth] = true
             }
             i++
@@ -205,7 +231,9 @@ internal class LoginShapeGuard(private val source: InputStream) : InputStream() 
         if (outLength == 0 && runStart == 0) {
             ready = chunk
             outLength = n
-        } else copyRun(runStart, n)
+        } else {
+            copyRun(runStart, n)
+        }
     }
 
     private fun open(obj: Boolean) {
@@ -223,9 +251,12 @@ internal class LoginShapeGuard(private val source: InputStream) : InputStream() 
         val notObject = first != '{'.code && first != 'n'.code
         return when (depth) {
             1 -> isObject[1] && key == "cache" && notObject
+
             2 -> isObject[1] && isObject[2] && currentKey[1] == "cache" && key in SECTIONS && notObject
+
             3 -> isObject[1] && isObject[2] && isObject[3] && currentKey[1] == "cache" && currentKey[2] in SECTIONS &&
                 key in AccountState.OTHER_PLAYER_TABLES && first != '['.code
+
             else -> false
         }
     }

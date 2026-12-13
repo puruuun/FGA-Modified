@@ -22,6 +22,7 @@ class QuestPanelLocations @Inject constructor(transforms: IScriptAreaTransforms)
     companion object {
         /** Distance between two panels of one spot (1440p). Measured on the spot with a mission quest above its free quest. */
         const val SLOT_PITCH = 376
+
         /** A spot's panel list shows this many panels at once; further ones need a scroll the route does not do. */
         const val SLOTS = 3
     }
@@ -55,9 +56,11 @@ class QuestPanelLocations @Inject constructor(transforms: IScriptAreaTransforms)
  */
 data class QuestPanelAnchor(val mark: io.github.lib_automata.Location) {
     val ap = Region(mark.x + 334, mark.y + 100, 100, 76)
+
     /** The same quest name band as [QuestPanelLocations.name], 640 wide to stay clear of the recommended-level column. */
     val name = Region(mark.x + 252, mark.y - 38, 640, 60)
     val tap = mark + io.github.lib_automata.Location(456, 74)
+
     /** Name/progress area, well left of the reward/info buttons. Finger moves down 100px at 720p, never a tap. */
     val resetLane = Region(mark.x + 600, mark.y - 40, 100, 220)
     val resetStart = mark + io.github.lib_automata.Location(650, -30)

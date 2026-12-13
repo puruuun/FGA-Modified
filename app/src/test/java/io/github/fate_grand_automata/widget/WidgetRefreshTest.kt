@@ -60,9 +60,12 @@ class WidgetRefreshTest {
     }
 
     private fun place(id: Int, receiver: Class<*>) {
-        shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(id, AppWidgetProviderInfo().apply {
-            provider = ComponentName(context, receiver)
-        })
+        shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(
+            id,
+            AppWidgetProviderInfo().apply {
+                provider = ComponentName(context, receiver)
+            },
+        )
     }
 
     private fun broadcast(action: String) {
@@ -70,8 +73,14 @@ class WidgetRefreshTest {
         place(2, ApWidgetReceiver::class.java)
         val updated = java.util.Collections.synchronizedList(mutableListOf<String>())
         val done = CountDownLatch(2)
-        WidgetRefresh.updateService = { updated += "service"; done.countDown() }
-        WidgetRefresh.updateAp = { updated += "ap"; done.countDown() }
+        WidgetRefresh.updateService = {
+            updated += "service"
+            done.countDown()
+        }
+        WidgetRefresh.updateAp = {
+            updated += "ap"
+            done.countDown()
+        }
         val receiver = WidgetRestoreReceiver()
         receiver.onReceive(context, Intent(action))
         assertEquals(0L, done.count)
@@ -79,6 +88,7 @@ class WidgetRefreshTest {
     }
 
     @Test fun bootRestoresBothPlacedWidgets() = broadcast(Intent.ACTION_BOOT_COMPLETED)
+
     @Test fun packageReplacementRestoresBothPlacedWidgets() = broadcast(Intent.ACTION_MY_PACKAGE_REPLACED)
 
     @Test fun everyUpdateOfThePlacedWidgetsBumpsTheSettingsRevision() = runBlocking {
@@ -128,8 +138,14 @@ class WidgetRefreshTest {
         val done = CountDownLatch(4)
         val service = java.util.concurrent.atomic.AtomicInteger()
         val ap = java.util.concurrent.atomic.AtomicInteger()
-        WidgetRefresh.updateService = { service.incrementAndGet(); done.countDown() }
-        WidgetRefresh.updateAp = { ap.incrementAndGet(); done.countDown() }
+        WidgetRefresh.updateService = {
+            service.incrementAndGet()
+            done.countDown()
+        }
+        WidgetRefresh.updateAp = {
+            ap.incrementAndGet()
+            done.countDown()
+        }
         io.github.fate_grand_automata.capture.CaptureTracker.initSummaries(context)
         io.github.fate_grand_automata.capture.CaptureTracker.setRunning(true)
         io.github.fate_grand_automata.capture.CaptureTracker.setRunning(false)

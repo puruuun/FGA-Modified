@@ -15,4 +15,3 @@ internal fun dayLabel(day: GameDay, now: Long): String {
     // Local calendar on purpose: only the numeric date is formatted, so no zone shifts it.
     return SimpleDateFormat(pattern, locale).format(GregorianCalendar(day.year, day.month - 1, day.day).time)
 }
-

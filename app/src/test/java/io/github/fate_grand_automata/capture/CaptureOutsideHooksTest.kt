@@ -1,15 +1,18 @@
 package io.github.fate_grand_automata.capture
 
 import androidx.test.core.app.ApplicationProvider
-import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.PrefMaker
+import io.github.fate_grand_automata.prefs.core.PrefsCore
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.junit.Assert.*
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
@@ -17,7 +20,8 @@ class CaptureOutsideHooksTest {
     private val context get() = ApplicationProvider.getApplicationContext<android.content.Context>()
     private fun feed(path: String, body: String) = CaptureTracker.onGameResponse(
         if (path.startsWith("https://")) path else "https://yfgo-game.netmarble.com/$path",
-        body.toByteArray(), null,
+        body.toByteArray(),
+        null,
     )
     private fun fruit(num: Long) = feed("item/recover", outsideFruit(num = num).toString())
 
@@ -30,6 +34,7 @@ class CaptureOutsideHooksTest {
         OutsideLogRepository.clear()
         feed("login/top", outsideLogin().toString())
     }
+
     @After fun clean() {
         KotlinParserFixture.restore()
         CaptureTracker.discardRun()
@@ -104,7 +109,9 @@ class CaptureOutsideHooksTest {
     @Test fun deletingCollectedDataKeepsCardMetadataAndBothIconDirectories() = kotlinx.coroutines.runBlocking {
         val namesDirectory = java.io.File(context.filesDir, "capture/names")
         val face = "https://static.atlasacademy.io/KR/Faces/synthetic.png"
-        val names = GameNames(namesDirectory, { """[{"id":10,"name":"합성 카드","face":"$face","type":"combineMaterial"}]""" }) { 1000 }
+        val names = GameNames(namesDirectory, {
+            """[{"id":10,"name":"합성 카드","face":"$face","type":"combineMaterial"}]"""
+        }) { 1000 }
             .resolve(emptyList(), includeCards = true)
         val files = listOf("servants", "commandCodes").map { kind ->
             IconFileStore(java.io.File(context.filesDir, "capture/icons/$kind"), { byteArrayOf(1) })
@@ -117,7 +124,9 @@ class CaptureOutsideHooksTest {
         assertTrue(CaptureTracker.accounts.value.isEmpty())
         metadata.forEach { (file, content) -> assertEquals(content, file.readText()) }
         assertTrue(files.all { it.isFile })
-        val restored = GameNames(namesDirectory, { error("network forbidden") }) { 1001 }.resolve(emptyList(), includeCards = true)
+        val restored = GameNames(namesDirectory, {
+            error("network forbidden")
+        }) { 1001 }.resolve(emptyList(), includeCards = true)
         assertEquals(names.svtData, restored.svtData)
         assertEquals(names.commandCodeData, restored.commandCodeData)
     }

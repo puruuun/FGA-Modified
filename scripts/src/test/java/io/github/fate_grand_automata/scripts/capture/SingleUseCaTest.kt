@@ -3,11 +3,11 @@ package io.github.fate_grand_automata.scripts.capture
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import java.time.Instant
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.Test
 
 class SingleUseCaTest {
     private val host = "yfgo-game.netmarble.com"
@@ -59,14 +59,18 @@ class SingleUseCaTest {
 
     @Test
     fun noCaPrivateKeyIsExposed() {
-        val privateKeyFields = IssuedCerts::class.java.declaredFields.filter { PrivateKey::class.java.isAssignableFrom(it.type) }
+        val privateKeyFields = IssuedCerts::class.java.declaredFields.filter {
+            PrivateKey::class.java.isAssignableFrom(it.type)
+        }
         assertEquals(listOf("leafKey"), privateKeyFields.map { it.name })
         assertTrue(IssuedCerts::class.java.declaredFields.none { it.type == java.security.KeyPair::class.java })
         val sig = java.security.Signature.getInstance("SHA256withRSA")
-        sig.initSign(issued.leafKey); sig.update(byteArrayOf(1))
+        sig.initSign(issued.leafKey)
+        sig.update(byteArrayOf(1))
         val s = sig.sign()
         val v = java.security.Signature.getInstance("SHA256withRSA")
-        v.initVerify((leaf as X509Certificate).publicKey); v.update(byteArrayOf(1))
+        v.initVerify((leaf as X509Certificate).publicKey)
+        v.update(byteArrayOf(1))
         assertTrue(v.verify(s))
     }
 }

@@ -54,14 +54,18 @@ class ShizukuPermissionRequester(private val maxRequests: Int = 2) {
         if (!wanted) return false
         return when (state) {
             ShizukuState.NeedsPermission -> {
-                if (inFlight || requests >= maxRequests) false else {
+                if (inFlight || requests >= maxRequests) {
+                    false
+                } else {
                     inFlight = true
                     requests++
                     true
                 }
             }
+
             // Not running yet: keep the wish and ask once the binder arrives (for example after a reboot).
             ShizukuState.NotRunning, ShizukuState.NotInstalled -> false
+
             ShizukuState.Ready, ShizukuState.Denied, ShizukuState.Outdated -> {
                 wanted = false
                 inFlight = false

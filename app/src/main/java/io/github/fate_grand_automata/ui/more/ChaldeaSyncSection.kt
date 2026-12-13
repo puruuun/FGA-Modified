@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.ui.more
 
-import io.github.fate_grand_automata.ui.FGASwitchColors
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,6 +33,7 @@ import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaSyncNowOutco
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaSyncStatus
 import io.github.fate_grand_automata.scripts.capture.chaldea.RootState
 import io.github.fate_grand_automata.scripts.capture.chaldea.ShizukuState
+import io.github.fate_grand_automata.ui.FGASwitchColors
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.PreferenceGroupHeader
 import kotlinx.coroutines.launch
@@ -61,7 +61,9 @@ fun chaldeaStatusLines(ui: ChaldeaSyncUi): List<String> {
     val lines = ArrayList<String>()
     when (ui.access.mode) {
         ChaldeaAccessMode.Root -> lines += stringResource(R.string.chaldea_sync_access_root)
+
         ChaldeaAccessMode.Shizuku -> lines += stringResource(R.string.chaldea_sync_access_shizuku)
+
         null -> {
             val shizukuLine = when (ui.access.shizuku) {
                 ShizukuState.NotInstalled -> R.string.chaldea_sync_shizuku_not_installed
@@ -86,13 +88,16 @@ fun chaldeaStatusLines(ui: ChaldeaSyncUi): List<String> {
 @Composable
 private fun chaldeaStatusText(status: ChaldeaSyncStatus): String = when (val s = status) {
     ChaldeaSyncStatus.Idle -> stringResource(R.string.chaldea_sync_status_idle)
+
     ChaldeaSyncStatus.Working -> stringResource(R.string.chaldea_sync_status_working)
+
     is ChaldeaSyncStatus.Synced -> buildString {
         append(
             stringResource(
                 R.string.chaldea_sync_status_synced,
                 DateUtils.formatDateTime(
-                    androidx.compose.ui.platform.LocalContext.current, s.timeMs,
+                    androidx.compose.ui.platform.LocalContext.current,
+                    s.timeMs,
                     DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL,
                 ),
                 s.items, s.mysticCodes, s.boards, s.coins, s.craftEssences, s.commandCodes, s.servants,
@@ -101,29 +106,56 @@ private fun chaldeaStatusText(status: ChaldeaSyncStatus): String = when (val s =
         if (s.unmapped > 0) append(' ').append(stringResource(R.string.chaldea_sync_status_unmapped, s.unmapped))
         if (s.created) append(' ').append(stringResource(R.string.chaldea_sync_status_created))
         if (s.regionMismatch) append(' ').append(stringResource(R.string.chaldea_sync_status_region))
-        if (s.bothPackages && s.packageName != null) append(' ').append(stringResource(R.string.chaldea_sync_status_package, s.packageName!!))
+        if (s.bothPackages &&
+            s.packageName != null
+        ) {
+            append(' ').append(stringResource(R.string.chaldea_sync_status_package, s.packageName!!))
+        }
     }
+
     ChaldeaSyncStatus.WaitingScript -> stringResource(R.string.chaldea_sync_status_waiting_script)
+
     ChaldeaSyncStatus.WaitingVisible -> stringResource(R.string.chaldea_sync_status_waiting_visible)
+
     is ChaldeaSyncStatus.WaitingBackground ->
-        if (s.closeAfter > 0) stringResource(R.string.chaldea_sync_status_waiting_background, s.minutes, s.closeAfter)
-        else stringResource(R.string.chaldea_sync_status_waiting_background_never, s.minutes)
+        if (s.closeAfter > 0) {
+            stringResource(R.string.chaldea_sync_status_waiting_background, s.minutes, s.closeAfter)
+        } else {
+            stringResource(R.string.chaldea_sync_status_waiting_background_never, s.minutes)
+        }
+
     is ChaldeaSyncStatus.Stopped -> stringResource(R.string.chaldea_sync_status_stopped, s.minutes)
+
     is ChaldeaSyncStatus.ShizukuUnavailable -> stringResource(R.string.chaldea_sync_shizuku_not_running)
+
     ChaldeaSyncStatus.CannotBind -> stringResource(R.string.chaldea_sync_status_cannot_bind)
+
     ChaldeaSyncStatus.StateUnknown -> stringResource(R.string.chaldea_sync_status_state_unknown)
+
     ChaldeaSyncStatus.ChaldeaStartedDuring -> stringResource(R.string.chaldea_sync_status_started_during)
+
     ChaldeaSyncStatus.FileNotFound -> stringResource(R.string.chaldea_sync_status_not_found)
+
     ChaldeaSyncStatus.NoAccess -> stringResource(R.string.chaldea_sync_status_no_access)
+
     ChaldeaSyncStatus.UnknownVersion -> stringResource(R.string.chaldea_sync_status_unknown_version)
+
     ChaldeaSyncStatus.FileUnreadable -> stringResource(R.string.chaldea_sync_status_unreadable)
+
     ChaldeaSyncStatus.OwnerChanged -> stringResource(R.string.chaldea_sync_status_owner_changed)
+
     ChaldeaSyncStatus.BackupFailed -> stringResource(R.string.chaldea_sync_status_backup_failed)
+
     ChaldeaSyncStatus.AccountNotIdentified -> stringResource(R.string.chaldea_sync_status_not_identified)
+
     ChaldeaSyncStatus.PatchTooLarge -> stringResource(R.string.chaldea_sync_status_patch_too_large)
+
     ChaldeaSyncStatus.FailedRestored -> stringResource(R.string.chaldea_sync_status_restored)
+
     is ChaldeaSyncStatus.RestoreFailed -> stringResource(R.string.chaldea_sync_status_restore_failed, s.backupPath)
+
     is ChaldeaSyncStatus.Failed -> stringResource(R.string.chaldea_sync_status_failed, s.code.name)
+
     is ChaldeaSyncStatus.RecoveryBlocked -> stringResource(R.string.chaldea_sync_status_recovery_blocked, s.code.name)
 }
 
@@ -145,15 +177,21 @@ fun LazyListScope.chaldeaSyncItems(
     item {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.chaldea_sync_close_title), style = MaterialTheme.typography.bodyMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 for (minutes in chaldeaCloseChoices) {
                     FilterChip(
                         selected = ui.closeMinutes == minutes,
                         onClick = { onCloseMinutes(minutes) },
                         label = {
                             Text(
-                                if (minutes == 0) stringResource(R.string.chaldea_sync_close_never)
-                                else stringResource(R.string.chaldea_sync_close_after, minutes),
+                                if (minutes == 0) {
+                                    stringResource(R.string.chaldea_sync_close_never)
+                                } else {
+                                    stringResource(R.string.chaldea_sync_close_after, minutes)
+                                },
                             )
                         },
                     )
@@ -164,7 +202,10 @@ fun LazyListScope.chaldeaSyncItems(
     item {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.chaldea_sync_stop_title), style = MaterialTheme.typography.bodyMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 for (minutes in chaldeaStopChoices) {
                     FilterChip(
                         selected = ui.stopMinutes == minutes,
@@ -203,12 +244,20 @@ private fun ChaldeaSyncNow(ui: ChaldeaSyncUi, syncNow: suspend (ChaldeaRunState?
             text = {
                 Text(
                     stringResource(
-                        if (state == ChaldeaRunState.Visible) R.string.chaldea_sync_confirm_visible
-                        else R.string.chaldea_sync_confirm_background,
+                        if (state == ChaldeaRunState.Visible) {
+                            R.string.chaldea_sync_confirm_visible
+                        } else {
+                            R.string.chaldea_sync_confirm_background
+                        },
                     ),
                 )
             },
-            confirmButton = { TextButton(onClick = { ask = null; run(state) }) { Text(stringResource(R.string.chaldea_sync_close_and_sync)) } },
+            confirmButton = {
+                TextButton(onClick = {
+                    ask = null
+                    run(state)
+                }) { Text(stringResource(R.string.chaldea_sync_close_and_sync)) }
+            },
             dismissButton = { TextButton(onClick = { ask = null }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
@@ -219,7 +268,10 @@ private fun ChaldeaSyncNow(ui: ChaldeaSyncUi, syncNow: suspend (ChaldeaRunState?
         }
         Button(
             onClick = { run(null) },
-            enabled = ui.enabled && ui.loggingOn && (ui.access.ready || ui.access.root != RootState.Granted) && !ui.scriptRunning && !busy,
+            enabled =
+            ui.enabled && ui.loggingOn && (ui.access.ready || ui.access.root != RootState.Granted) &&
+                !ui.scriptRunning &&
+                !busy,
         ) { Text(stringResource(R.string.chaldea_sync_now)) }
     }
 }

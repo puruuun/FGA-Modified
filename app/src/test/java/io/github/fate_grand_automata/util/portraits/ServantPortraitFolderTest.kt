@@ -40,7 +40,9 @@ class ServantPortraitFolderTest {
 
     @Test fun `renaming keeps other preferred servants and merges aliases for the same number`() {
         val selected = setOf("No.444", "No.444 Old name", "No.44 Other", "Arcueid")
-        assertEquals(setOf("No.444 U－オルガマリー", "No.44 Other", "Arcueid"),
-            ServantPortraitFolder.renameSelections(selected, 444, "No.444 U－オルガマリー"))
+        assertEquals(
+            setOf("No.444 U－オルガマリー", "No.44 Other", "Arcueid"),
+            ServantPortraitFolder.renameSelections(selected, 444, "No.444 U－オルガマリー"),
+        )
     }
 }

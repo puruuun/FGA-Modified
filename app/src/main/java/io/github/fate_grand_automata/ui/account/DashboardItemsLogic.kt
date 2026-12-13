@@ -42,7 +42,12 @@ internal fun buildItemTable(kind: ItemTableKind, items: List<DashboardItem>): It
     val counts = items.associate { it.id to it.count }
     val hasExtra = kind.bases.any { counts.containsKey(tableItemId(it, ITEM_EXTRA_COLUMN)) }
     val suffixes = (1..ITEM_CLASS_COLUMNS).toList() + if (hasExtra) listOf(ITEM_EXTRA_COLUMN) else emptyList()
-    return ItemTable(suffixes, kind.bases.map { base -> ItemTableRow(base, suffixes.map { counts[tableItemId(base, it)] }) })
+    return ItemTable(
+        suffixes,
+        kind.bases.map { base ->
+            ItemTableRow(base, suffixes.map { counts[tableItemId(base, it)] })
+        },
+    )
 }
 
 internal fun isLowItemCount(count: Long) = count < LOW_ITEM_COUNT
@@ -57,14 +62,20 @@ internal fun filterItems(items: List<DashboardItem>, query: String, nameOf: (Lon
     if (query.isBlank()) items else items.filter { matchesItemQuery(nameOf(it.id), query) }
 
 /** [all] is the whole group (tables always draw every cell), [matches] what the query leaves of it. */
-internal data class ItemGroupView(val group: InventoryGroup, val all: List<DashboardItem>, val matches: List<DashboardItem>)
+internal data class ItemGroupView(
+    val group: InventoryGroup,
+    val all: List<DashboardItem>,
+    val matches: List<DashboardItem>,
+)
 
 /**
  * The groups to draw, in [InventoryGroup] order. Empty groups are left out, and so are groups without a match while a
  * query is set.
  */
 internal fun visibleItemGroups(
-    groups: Map<InventoryGroup, List<DashboardItem>>, query: String, nameOf: (Long) -> String,
+    groups: Map<InventoryGroup, List<DashboardItem>>,
+    query: String,
+    nameOf: (Long) -> String,
 ): List<ItemGroupView> = InventoryGroup.entries.mapNotNull { group ->
     // Materials list in the reverse of the captured order (owner, 2026-11-22).
     val all = groups[group].orEmpty().let { if (group == InventoryGroup.Materials) it.asReversed() else it }

@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.scripts.supportSelection
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.diagnostics.DiagnosticJson
@@ -11,6 +10,7 @@ import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.locations.SupportNpLayout
 import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
 import io.github.fate_grand_automata.scripts.modules.failure
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.lib_automata.Match
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
@@ -40,7 +40,8 @@ class SupportNpLevelReader @Inject constructor(
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     private val engine: SupportNpLevelEngine = NoSupportNpLevelEngine,
     private val diagnostics: IReaderDiagnostics = NoReaderDiagnostics,
-) : IFgoAutomataApi by api, SupportNpLevelScanning {
+) : IFgoAutomataApi by api,
+    SupportNpLevelScanning {
     companion object {
         const val DIAGNOSTIC_READER = "support-np-level-engine"
         const val SUFFIX_TAG = "support_np_level"
@@ -51,12 +52,15 @@ class SupportNpLevelReader @Inject constructor(
         const val PREFIX_SIMILARITY = 0.80
         const val AMBIGUITY_SCORE_GAP = 0.05
         const val SAME_PREFIX_DISTANCE = 8
+
         // Recover smaller NP-name fonts and resampling differences only after the fast read fails.
         // The lower search threshold proposes a crop; it never accepts an NP level on its own: the engine reads it.
         const val RECOVERY_PREFIX_SIMILARITY = 0.75
+
         // KR white Lv markers have different outline sampling on the blue name panel.
         // This only proposes a suffix; the engine's read still decides.
         const val KR_RECOVERY_PREFIX_SIMILARITY = 0.72
+
         // Uniform scales are for smaller name fonts and device resampling, not for the squeeze. The
         // squeeze measurement (960 lines) never needed them, but it holds no other screen sizes, so
         // they stay. The unscaled template is the first width of the squeeze sweep.
@@ -69,8 +73,7 @@ class SupportNpLevelReader @Inject constructor(
          * integer width missed the real one by 1-2 px and lost 0.15-0.25 of score; every width finds all
          * 8 real lines and squeezes down to 0.50 (docs/qa/np-level-width-sweep.md).
          */
-        fun squeezeWidths(templateWidth: Int): List<Int> =
-            (templateWidth downTo (templateWidth + 1) / 2).toList()
+        fun squeezeWidths(templateWidth: Int): List<Int> = (templateWidth downTo (templateWidth + 1) / 2).toList()
 
         /**
          * The level digit is squeezed with the "Lv." before it: [SupportNpLayout.DIGIT_WIDTH] (1440p) at the
@@ -170,7 +173,9 @@ class SupportNpLevelReader @Inject constructor(
     fun findLevelPrefix(bounds: SupportBounds): Region? {
         val search = SupportNpLayout.nameRegion(bounds.region)
         val prefixes = prefixTemplates()
-        val matches = prefixes.flatMap { search.findAll(it, similarity = addedTuning.support.similarity(PREFIX_SIMILARITY)) }
+        val matches = prefixes.flatMap {
+            search.findAll(it, similarity = addedTuning.support.similarity(PREFIX_SIMILARITY))
+        }
         val best = matches.maxByOrNull { it.score }
         if (best != null) return if (ambiguous(matches, best)) null else best.region
         val recovery = recoveryMatches(search, prefixes)
@@ -206,22 +211,30 @@ class SupportNpLevelReader @Inject constructor(
     )
 
     private fun recoveryMatches(search: Region, prefixes: List<Pattern>): List<RecoveryMatch> {
-        val recoverySimilarity = if (prefs.gameServer is GameServer.Kr)
-            KR_RECOVERY_PREFIX_SIMILARITY else RECOVERY_PREFIX_SIMILARITY
+        val recoverySimilarity = if (prefs.gameServer is GameServer.Kr) {
+            KR_RECOVERY_PREFIX_SIMILARITY
+        } else {
+            RECOVERY_PREFIX_SIMILARITY
+        }
         val similarity = addedTuning.support.similarity(recoverySimilarity)
         return prefixes.flatMap { template ->
             val squeezed = squeezeWidths(template.width).flatMap { width ->
                 val digitWidth = squeezedDigitWidth(template.width, width)
-                val matches = if (width == template.width) search.findAll(template, similarity = similarity)
-                else template.resize(Size(width, template.height)).use {
-                    // Image-loader templates are borrowed; only resized copies belong to this reader.
-                    search.findAll(it, similarity = similarity)
+                val matches = if (width == template.width) {
+                    search.findAll(template, similarity = similarity)
+                } else {
+                    template.resize(Size(width, template.height)).use {
+                        // Image-loader templates are borrowed; only resized copies belong to this reader.
+                        search.findAll(it, similarity = similarity)
+                    }
                 }
                 matches.map { RecoveryMatch(it, digitWidth, template, squeezeWidth = width) }
             }
             val uniform = RECOVERY_PREFIX_SCALES.flatMap { scale ->
                 template.resize(template.size * scale).use {
-                    search.findAll(it, similarity = similarity).map { match -> RecoveryMatch(match, template = template, scale = scale) }
+                    search.findAll(it, similarity = similarity).map { match ->
+                        RecoveryMatch(match, template = template, scale = scale)
+                    }
                 }
             }
             squeezed + uniform
@@ -232,8 +245,10 @@ class SupportNpLevelReader @Inject constructor(
         // White/gold templates can match the same marker. A competing marker elsewhere is ambiguous.
         return matches.any {
             it.score >= best.score - AMBIGUITY_SCORE_GAP &&
-                (abs(it.region.x - best.region.x) > SAME_PREFIX_DISTANCE ||
-                    abs(it.region.y - best.region.y) > SAME_PREFIX_DISTANCE)
+                (
+                    abs(it.region.x - best.region.x) > SAME_PREFIX_DISTANCE ||
+                        abs(it.region.y - best.region.y) > SAME_PREFIX_DISTANCE
+                    )
         }
     }
 
@@ -309,13 +324,15 @@ class SupportNpLevelReader @Inject constructor(
          * `stopped=<where>` when the read ended without a suffix; `stopped=noRecoveryMatch` alone
          * means no "Lv." was found.
          */
-        fun unknownReason(): String = (attempts.map { attempt ->
-            val why = when {
-                attempt.cut != "ok" -> attempt.cut
-                else -> (attempt.engine?.field as? EngineNpField.Unknown)?.reason?.name ?: "noLevel"
-            }
-            "${attempt.path}=$why"
-        } + listOfNotNull(stopped?.let { "stopped=$it" })).joinToString(" ")
+        fun unknownReason(): String = (
+            attempts.map { attempt ->
+                val why = when {
+                    attempt.cut != "ok" -> attempt.cut
+                    else -> (attempt.engine?.field as? EngineNpField.Unknown)?.reason?.name ?: "noLevel"
+                }
+                "${attempt.path}=$why"
+            } + listOfNotNull(stopped?.let { "stopped=$it" })
+            ).joinToString(" ")
 
         override fun close() = attempts.forEach { it.crop?.close() }
     }
@@ -344,24 +361,26 @@ class SupportNpLevelReader @Inject constructor(
     private fun record(bounds: SupportBounds, screen: Int, row: Int, level: Int?, trace: Trace) {
         val elapsedMs = (System.nanoTime() - trace.started) / 1_000_000
         val stopsRun = trace.attempts.any { it.engineUnavailable != null || it.engine?.failure() != null }
-        val json = DiagnosticJson.write(linkedMapOf(
-            "schema" to 2,
-            "reader" to "supportNpLevelEngine",
-            "server" to prefs.gameServer.simple,
-            "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
-            "run" to diagnostics.runId,
-            "screen" to screen,
-            "row" to row,
-            "rowY1440" to bounds.region.y,
-            "attempts" to trace.attempts.map { it.describe() },
-            "stopped" to trace.stopped,
-            "stopsRun" to stopsRun,
-            "answeredBy" to if (level == null) "none" else "engine",
-            "level" to level,
-            "unknownReason" to if (level == null && !stopsRun) trace.unknownReason() else null,
-            "engineLoadMs" to engine.loadTime?.inWholeMilliseconds,
-            "elapsedMs" to elapsedMs,
-        ))
+        val json = DiagnosticJson.write(
+            linkedMapOf(
+                "schema" to 2,
+                "reader" to "supportNpLevelEngine",
+                "server" to prefs.gameServer.simple,
+                "time" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date()),
+                "run" to diagnostics.runId,
+                "screen" to screen,
+                "row" to row,
+                "rowY1440" to bounds.region.y,
+                "attempts" to trace.attempts.map { it.describe() },
+                "stopped" to trace.stopped,
+                "stopsRun" to stopsRun,
+                "answeredBy" to if (level == null) "none" else "engine",
+                "level" to level,
+                "unknownReason" to if (level == null && !stopsRun) trace.unknownReason() else null,
+                "engineLoadMs" to engine.loadTime?.inWholeMilliseconds,
+                "elapsedMs" to elapsedMs,
+            ),
+        )
         val images = trace.attempts.mapNotNull { attempt -> attempt.crop?.let { "-${attempt.path}" to it } }.toMap()
         diagnostics.record(DIAGNOSTIC_READER, "$screen-$row", images, json)
         ++diagnosticCandidates

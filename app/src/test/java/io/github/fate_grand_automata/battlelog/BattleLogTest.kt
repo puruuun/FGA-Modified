@@ -23,7 +23,10 @@ class BattleLogTest {
             .add(io.github.fate_grand_automata.scripts.capture.BattleGains(100)).finish(null)
         val entry = BattleLogEntry.snapshot(
             AutoBattle.ExitException(AutoBattle.ExitReason.LimitRuns(8), original.exitState()),
-            original.configName, original.reasonText, true, gains = gains,
+            original.configName,
+            original.reasonText,
+            true,
+            gains = gains,
         )
         assertEquals(7, entry.gains!!.missingBattles)
     }
@@ -74,8 +77,11 @@ class BattleLogTest {
 
     @Test
     fun removedMaterialAndUnknownReasonKeepRecordReadable() {
-        val entry = battleLogFixture().copy(materials = mapOf("removed_material" to 7),
-            reasonKey = "old_reason", reasonText = "Historical explanation")
+        val entry = battleLogFixture().copy(
+            materials = mapOf("removed_material" to 7),
+            reasonKey = "old_reason",
+            reasonText = "Historical explanation",
+        )
         val restored = Json.decodeFromString<BattleLogEntry>(Json.encodeToString(entry))
         assertEquals("Historical explanation", restored.reasonText)
         assertTrue(restored.exitState().materials.isEmpty())
@@ -98,9 +104,11 @@ class BattleLogTest {
 
     @Test
     fun readingOversizedFileAlsoCapsAndSorts() = runBlocking {
-        File(directory, "battle-log.json").writeText(Json.encodeToString(
-            (1..205).map { battleLogFixture("$it").copy(endedAt = it.toLong()) }
-        ))
+        File(directory, "battle-log.json").writeText(
+            Json.encodeToString(
+                (1..205).map { battleLogFixture("$it").copy(endedAt = it.toLong()) },
+            ),
+        )
         val entries = BattleLogRepository(directory).entries.first()
         assertEquals(200, entries.size)
         assertEquals("205", entries.first().id)

@@ -22,16 +22,21 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "ko-w360dp-h800dp-hdpi")
 class BatteryOptimizationPreferenceScreenshotTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
 
     @Test fun advanced360() = compose.shoot(
-        "battery-pref", "Advanced", 360, 800, locale = "ko",
+        "battery-pref",
+        "Advanced",
+        360,
+        800,
+        locale = "ko",
         beforeCapture = {
             val context = ApplicationProvider.getApplicationContext<android.content.Context>()
             compose.onNodeWithText(context.getString(R.string.p_advanced)).performClick()
             compose.onNodeWithTag("more-tab:Advanced").performScrollToNode(
-                hasText(context.getString(R.string.p_battery_optimization_action))
+                hasText(context.getString(R.string.p_battery_optimization_action)),
             )
-        }
+        },
     ) { BatteryPreferenceMoreOptions() }
 }

@@ -24,12 +24,20 @@ private const val MAX_ERRORS = 20
 private val PIN_CODES = mapOf("none" to 0, "shared" to 1, "own" to 2)
 
 internal fun batteryTempC(runner: SupportDeviceTestRunner): Any {
-    val intent = runner.targetContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return JSONObject.NULL
+    val intent =
+        runner.targetContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?: return JSONObject.NULL
     val tenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
     return if (tenths == Int.MIN_VALUE) JSONObject.NULL else tenths / 10.0
 }
 
-internal class Packed(val dir: String, val pixels: ByteArray, val widths: IntArray, val heights: IntArray, val pyTexts: List<String>)
+internal class Packed(
+    val dir: String,
+    val pixels: ByteArray,
+    val widths: IntArray,
+    val heights: IntArray,
+    val pyTexts: List<String>,
+)
 
 private var packed: Packed? = null
 
@@ -42,7 +50,15 @@ internal fun packedSamples(runner: SupportDeviceTestRunner, dir: String): Packed
         sample.gray.copyInto(pixels, offset)
         offset += sample.gray.size
     }
-    return Packed(dir, pixels, IntArray(list.size) { list[it].width }, IntArray(list.size) { list[it].height }, list.map { it.pyText })
+    return Packed(
+        dir,
+        pixels,
+        IntArray(list.size) {
+            list[it].width
+        },
+        IntArray(list.size) { list[it].height },
+        list.map { it.pyText },
+    )
         .also { packed = it }
 }
 
@@ -65,7 +81,15 @@ private fun coreRun(runner: SupportDeviceTestRunner, case: JSONObject, test: Str
     val model = RustSupportScoreEngine.installedModel(runner.targetContext)
     val before = batteryTempC(runner)
     val started = System.nanoTime()
-    val reply = NativeProbe.ocrCoreRun(model.path, samples.pixels, samples.widths, samples.heights, case.getInt("threads"), case.getInt("workers"), pin)
+    val reply = NativeProbe.ocrCoreRun(
+        model.path,
+        samples.pixels,
+        samples.widths,
+        samples.heights,
+        case.getInt("threads"),
+        case.getInt("workers"),
+        pin,
+    )
     val kotlinMs = (System.nanoTime() - started) / 1_000_000
     val after = batteryTempC(runner)
     val report = okJson("ocrCoreRun", reply)
@@ -84,15 +108,34 @@ private fun coreRun(runner: SupportDeviceTestRunner, case: JSONObject, test: Str
     val checks = JSONObject().put("applicable", true).put("reads", reads).put("crops", samples.pyTexts.size)
         .put("equalPython", equal).put("minEqual", minEqual).put("errors", errors.length())
         .put("pinsHeld", report.getInt("pinsHeld")).put("pinCount", report.getInt("pinCount"))
-        .put("restoresVerified", report.getInt("restoresVerified")).put("restoreFailures", report.getInt("restoreFailures"))
+        .put(
+            "restoresVerified",
+            report.getInt("restoresVerified"),
+        ).put("restoreFailures", report.getInt("restoreFailures"))
         .put("wallUs", report.opt("wallUs")).put("cropsPerSecond", report.opt("cropsPerSecond"))
     report.put("checks", checks)
     val problems = buildList {
         if (!complete) add("$reads reads of ${samples.pyTexts.size} crops")
         if (equal < minEqual) add("equal to Python $equal < $minEqual")
-        if (report.getInt("pinsHeld") < report.getInt("pinCount")) add("${report.getInt("pinsHeld")} of ${report.getInt("pinCount")} pins held")
-        if (report.getInt("restoreFailures") > 0) add("${report.getInt("restoreFailures")} pins not restored to their original mask")
-        if (errors.length() > 0) add("${errors.length()} errors ${(0 until minOf(errors.length(), MAX_ERRORS)).map { errors.getString(it) }}")
+        if (report.getInt("pinsHeld") <
+            report.getInt("pinCount")
+        ) {
+            add("${report.getInt("pinsHeld")} of ${report.getInt("pinCount")} pins held")
+        }
+        if (report.getInt("restoreFailures") >
+            0
+        ) {
+            add("${report.getInt("restoreFailures")} pins not restored to their original mask")
+        }
+        if (errors.length() >
+            0
+        ) {
+            add(
+                "${errors.length()} errors ${(0 until minOf(errors.length(), MAX_ERRORS)).map {
+                    errors.getString(it)
+                }}",
+            )
+        }
     }
     if (problems.isNotEmpty()) throw AssertionError("$test: ${problems.joinToString("; ")}; checks $checks")
     return report

@@ -20,10 +20,12 @@ import kotlin.test.assertTrue
 // #879, docs/design/0027-capture-rust.md
 class RustCaptureParserTest {
     private val target = "https://${CaptureNames.GAME_HOST}/home/top?userId=1"
-    private val body = """{"response":[{"nid":"home","resCode":"00"}],"cache":{"updated":{"userItem":[{"userId":"7","itemId":100,"num":3}]},"serverTime":1800000000}}"""
-        .toByteArray()
-    private val login = """{"response":[{"nid":"login","resCode":"00","success":{}}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Synthetic"}]}}}"""
-        .toByteArray()
+    private val body =
+        """{"response":[{"nid":"home","resCode":"00"}],"cache":{"updated":{"userItem":[{"userId":"7","itemId":100,"num":3}]},"serverTime":1800000000}}"""
+            .toByteArray()
+    private val login =
+        """{"response":[{"nid":"login","resCode":"00","success":{}}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Synthetic"}]}}}"""
+            .toByteArray()
 
     private fun golden(target: String, payload: ByteArray): ByteArray =
         ParsedResponseJson.encode(KotlinCaptureParser().parse(target, payload, null)).toByteArray(Charsets.UTF_8)
@@ -77,7 +79,9 @@ class RustCaptureParserTest {
             """{"schema":3,"view":{},"responseText":null,"sections":null,"replacesAccount":false}""".toByteArray(),
         )
         for (reply in replies) {
-            assertFailsWith<RustCaptureFailure>(reply.toString(Charsets.ISO_8859_1)) { RustCaptureParser.fromReply(reply) }
+            assertFailsWith<RustCaptureFailure>(reply.toString(Charsets.ISO_8859_1)) {
+                RustCaptureParser.fromReply(reply)
+            }
         }
     }
 
@@ -118,12 +122,16 @@ class RustCaptureParserTest {
     }
 
     @Test fun aFailedLoadIsUnavailableWithItsMessageAndLoadsOnce() {
-        val fake = Fake(load = "dlopen failed: library \"libfga_ffi.so\" not found") { _, _, _ -> error("must not parse") }
+        val fake =
+            Fake(load = "dlopen failed: library \"libfga_ffi.so\" not found") { _, _, _ -> error("must not parse") }
         val parser = RustCaptureParser(true, fake)
         assertNull(parser.unavailable.value)
         assertNull(parser.parse(target, body, null))
         assertNull(parser.parse(target, body, null))
-        assertEquals(CaptureEngineUnavailable.LoadFailed("dlopen failed: library \"libfga_ffi.so\" not found"), parser.unavailable.value)
+        assertEquals(
+            CaptureEngineUnavailable.LoadFailed("dlopen failed: library \"libfga_ffi.so\" not found"),
+            parser.unavailable.value,
+        )
         assertEquals(1, fake.loads.get())
         assertTrue(fake.calls.isEmpty())
     }
@@ -223,8 +231,12 @@ class RustCaptureParserTest {
         try {
             CaptureTracker.delete()
             val loginTarget = "https://${CaptureNames.GAME_HOST}/login/top"
-            for ((reply, reason) in listOf(byteArrayOf(5) to null, byteArrayOf(11) to CaptureDropReason.OutOfMemory,
-                byteArrayOf(100) to CaptureDropReason.HandlerFailure, byteArrayOf(101) to CaptureDropReason.HandlerFailure)) {
+            for ((reply, reason) in listOf(
+                byteArrayOf(5) to null,
+                byteArrayOf(11) to CaptureDropReason.OutOfMemory,
+                byteArrayOf(100) to CaptureDropReason.HandlerFailure,
+                byteArrayOf(101) to CaptureDropReason.HandlerFailure,
+            )) {
                 CaptureTracker.delete()
                 CaptureTracker.parser = RustCaptureParser(true, Fake { _, _, _ -> reply })
                 CaptureTracker.onGameResponse(loginTarget, login, null)

@@ -35,7 +35,21 @@ class SupportIdLookup(
 
     fun ceId(entry: String): Long? = idOf(ServantPortraitFolder.displayName(entry), builtinCes, ceNumbers, entry)
 
-    private fun idOf(name: String, builtins: Map<String, Long>, numbers: Map<String?, Map<Int, Long>>, original: String = name): Long? {
+    private fun idOf(
+        name: String,
+        builtins: Map<
+            String,
+            Long,
+            >,
+        numbers: Map<
+            String?,
+            Map<
+                Int,
+                Long,
+                >,
+            >,
+        original: String = name,
+    ): Long? {
         ID_ENTRY.matchEntire(original)?.let { return it.groupValues[1].toLongOrNull() }
         builtins[original]?.let { return it }
         val number = ServantPortraitFolder.number(name) ?: return null
@@ -49,7 +63,9 @@ class SupportIdLookup(
     private fun entryOf(id: Long, builtins: Map<String, Long>, rows: Map<String?, List<SupportListRow>>): String {
         builtins.entries.firstOrNull { it.value == id }?.let { return it.key }
         for (region in listOf(null, "KR")) {
-            rows[region]?.firstOrNull { it.id == id }?.let { return ServantPortraitFolder.name(it.number, it.name, region) }
+            rows[region]?.firstOrNull { it.id == id }?.let {
+                return ServantPortraitFolder.name(it.number, it.name, region)
+            }
         }
         return idEntry(id)
     }
@@ -80,7 +96,8 @@ class SupportIdLookup(
 
         internal fun load(builtinJson: String?, names: GameNames, catalogs: File): SupportIdLookup {
             val builtins = builtinJson?.let { runCatching { BuiltinSupportIds.parse(it) }.getOrNull() }.orEmpty()
-            fun builtin(kind: String) = builtins.filter { it.kind == kind && it.id != null }.associate { it.folder to it.id!!.toLong() }
+            fun builtin(kind: String) =
+                builtins.filter { it.kind == kind && it.id != null }.associate { it.folder to it.id!!.toLong() }
 
             fun catalog(region: String, kind: SupportCatalogKind): List<SupportListRow> = runCatching {
                 val file = File(catalogs, "$region-${kind.endpoint}.json")
@@ -92,7 +109,8 @@ class SupportIdLookup(
 
             fun captured(list: String, server: String, types: Set<String>): List<SupportListRow> =
                 names.cachedRows(list, server).values.mapNotNull { row ->
-                    val number = row.collectionNo?.takeIf { it in 1..Int.MAX_VALUE.toLong() }?.toInt() ?: return@mapNotNull null
+                    val number =
+                        row.collectionNo?.takeIf { it in 1..Int.MAX_VALUE.toLong() }?.toInt() ?: return@mapNotNull null
                     if (row.type !in types) return@mapNotNull null
                     SupportListRow(row.id, number, row.name.orEmpty().ifBlank { "#${row.id}" }, row.className)
                 }
@@ -104,8 +122,14 @@ class SupportIdLookup(
                 builtinServants = builtin("servant"),
                 builtinCes = builtin("ce"),
                 servantRows = mapOf(
-                    null to merged(catalog("JP", SupportCatalogKind.Servant), captured("basic_servant", "JP", SERVANT_TYPES)),
-                    "KR" to merged(catalog("KR", SupportCatalogKind.Servant), captured("basic_servant", "KR", SERVANT_TYPES)),
+                    null to merged(
+                        catalog("JP", SupportCatalogKind.Servant),
+                        captured("basic_servant", "JP", SERVANT_TYPES),
+                    ),
+                    "KR" to merged(
+                        catalog("KR", SupportCatalogKind.Servant),
+                        captured("basic_servant", "KR", SERVANT_TYPES),
+                    ),
                     "NA" to catalog("NA", SupportCatalogKind.Servant),
                 ),
                 ceRows = mapOf(
@@ -159,9 +183,17 @@ data class SupportFilterSettings(
 
         fun changes(core: SupportPrefsCore): Flow<Unit> = merge(
             core.preferredServants.asFlow(), core.preferredCEs.asFlow(), core.mlb.asFlow(),
-            core.maxAscended.asFlow(), core.displayedAscensions.asFlow(), core.skill1Max.asFlow(), core.skill2Max.asFlow(),
-            core.skill3Max.asFlow(), core.appendSkillCheck.asFlow(), *core.appendSkillsMax.map { it.asFlow() }.toTypedArray(),
-            core.npLevelCheck.asFlow(), core.minimumNpLevel.asFlow(), core.score62Check.asFlow(), core.friendsOnly.asFlow(),
+            core.maxAscended.asFlow(),
+            core.displayedAscensions.asFlow(),
+            core.skill1Max.asFlow(),
+            core.skill2Max.asFlow(),
+            core.skill3Max.asFlow(),
+            core.appendSkillCheck.asFlow(),
+            *core.appendSkillsMax.map { it.asFlow() }.toTypedArray(),
+            core.npLevelCheck.asFlow(),
+            core.minimumNpLevel.asFlow(),
+            core.score62Check.asFlow(),
+            core.friendsOnly.asFlow(),
             core.grandServant.asFlow(), core.grandScore16Check.asFlow(), core.bondCEEffect.asFlow(),
             core.requireBothNormalAndRewardMatch.asFlow(),
         ).map { }.onStart { emit(Unit) }
@@ -231,6 +263,6 @@ fun buildSupportFilter(settings: SupportFilterSettings, lookup: SupportIdLookup)
             grandScore16 = grandScore16,
             bondCeEffect = if (grandCes) settings.bondCeEffect else BondCEEffectEnum.Ignore,
             bothCeSlots = grandCes && settings.bothCeSlots,
-        )
+        ),
     )
 }

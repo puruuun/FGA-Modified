@@ -2,9 +2,9 @@ package io.github.fate_grand_automata.runner
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -17,9 +17,9 @@ import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.ui.FGATheme
-import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncher
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncherResponse
+import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.lib_automata.EntryPoint
 import org.junit.Rule
 import org.junit.Test
@@ -48,7 +48,13 @@ class OwnerTestScriptsTest {
 
     @Test fun `without the score scan flag the owner test scripts are never built`() {
         var asked = 0
-        assertEquals(emptyList(), ownerTestScriptsFor(false) { asked++; error("built without the score scan flag") })
+        assertEquals(
+            emptyList(),
+            ownerTestScriptsFor(false) {
+                asked++
+                error("built without the score scan flag")
+            },
+        )
         assertEquals(0, asked)
     }
 
@@ -75,7 +81,11 @@ class OwnerTestScriptsTest {
         val strings = Class.forName("io.github.fate_grand_automata.R\$string")
         fun has(name: String) = runCatching { strings.getField(name) }.isSuccess
         assertTrue(has("p_script_mode_support_image_maker"))
-        for (name in listOf("support_score_scan", "support_score_scan_result", "support_score_scan_reason_engine_unavailable")) {
+        for (name in listOf(
+            "support_score_scan",
+            "support_score_scan_result",
+            "support_score_scan_reason_engine_unavailable",
+        )) {
             assertFalse(has(name), name)
         }
     }
@@ -111,7 +121,11 @@ class OwnerTestScriptsTest {
         val script = Script("Support score scan")
         var response: ScriptLauncherResponse? = null
         composeRule.setContent {
-            FGATheme { ScriptLauncher(ScriptModeEnum.SupportImageMaker, { response = it }, prefs, core, ownerTests = listOf(script)) }
+            FGATheme {
+                ScriptLauncher(ScriptModeEnum.SupportImageMaker, {
+                    response = it
+                }, prefs, core, ownerTests = listOf(script))
+            }
         }
         composeRule.onNodeWithText("Support score scan").performClick()
         assertTrue(response == ScriptLauncherResponse.OwnerTest(script))

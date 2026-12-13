@@ -17,7 +17,8 @@ import org.json.JSONObject
 internal class BondEngineCase(private val api: FixtureApi) {
     private class Recording(private val inner: BondEngine) : BondEngine by inner {
         val reads = mutableListOf<Pair<BondCrop, EngineBond>>()
-        override fun readBond(crop: Pattern, kind: BondCrop): EngineBond = inner.readBond(crop, kind).also { reads += kind to it }
+        override fun readBond(crop: Pattern, kind: BondCrop): EngineBond =
+            inner.readBond(crop, kind).also { reads += kind to it }
     }
 
     private val nativeReader = ScriptsModule.provideNativeReader()
@@ -45,7 +46,10 @@ internal class BondEngineCase(private val api: FixtureApi) {
     fun finish(expected: List<String?>, required: Set<Int>, accepted: List<Boolean>, report: JSONObject): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
-        if (packaged != nativeReader) problems += "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
+        if (packaged != nativeReader) {
+            problems +=
+                "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
+        }
         val recording = recording
         if (recording == null) {
             report.put("engine", "not in this build")
@@ -53,32 +57,60 @@ internal class BondEngineCase(private val api: FixtureApi) {
         }
         try {
             if (provided === NoBondEngine) problems += "the bond provider gave no engine on an engine build"
-            val state = if (recording.loadTime == null) "never loaded"
-                else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
-            if (state.startsWith("failed") || (state != "loaded" && (recording.reads.isNotEmpty() || required.isNotEmpty()))) {
+            val state = if (recording.loadTime == null) {
+                "never loaded"
+            } else {
+                recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
+            }
+            if (state.startsWith("failed") ||
+                (state != "loaded" && (recording.reads.isNotEmpty() || required.isNotEmpty()))
+            ) {
                 problems += "engine $state"
             }
             report.put("engine", state)
-            report.put("engineReads", JSONArray(recording.reads.mapIndexed { index, (kind, read) ->
-                JSONObject().put("crop", kind.name)
-                    .put("value", shown(read.field) ?: JSONObject.NULL)
-                    .put("reason", (read.field as? EngineBondField.Unknown)?.reason?.name ?: JSONObject.NULL)
-                    .put("text", read.text)
-                    .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
-                    .put("digitConfidence", read.digitConfidence?.toDouble() ?: JSONObject.NULL)
-                    .put("digitConfidenceAmongDigits", read.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL)
-                    .put("acceptedAmongDigits", read.acceptedAmongDigits)
-                    .put("detail", read.detail ?: JSONObject.NULL)
-                    .put("answeredBy", if (shown(read.field) != null && accepted.getOrNull(index) == true) "engine" else "none")
-            }))
+            report.put(
+                "engineReads",
+                JSONArray(
+                    recording.reads.mapIndexed { index, (kind, read) ->
+                        JSONObject().put("crop", kind.name)
+                            .put("value", shown(read.field) ?: JSONObject.NULL)
+                            .put("reason", (read.field as? EngineBondField.Unknown)?.reason?.name ?: JSONObject.NULL)
+                            .put("text", read.text)
+                            .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
+                            .put("digitConfidence", read.digitConfidence?.toDouble() ?: JSONObject.NULL)
+                            .put(
+                                "digitConfidenceAmongDigits",
+                                read.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL,
+                            )
+                            .put("acceptedAmongDigits", read.acceptedAmongDigits)
+                            .put("detail", read.detail ?: JSONObject.NULL)
+                            .put(
+                                "answeredBy",
+                                if (shown(read.field) != null &&
+                                    accepted.getOrNull(index) == true
+                                ) {
+                                    "engine"
+                                } else {
+                                    "none"
+                                },
+                            )
+                    },
+                ),
+            )
             recording.reads.forEachIndexed { index, (kind, read) ->
                 val value = shown(read.field) ?: return@forEachIndexed
                 val want = expected.getOrNull(index)
-                if (want != null && value != want) problems += "the engine read $kind ${index + 1} as $value, expected $want"
+                if (want != null && value != want) {
+                    problems +=
+                        "the engine read $kind ${index + 1} as $value, expected $want"
+                }
             }
             for (index in required) {
                 val read = recording.reads.getOrNull(index)?.second
-                if (read == null || shown(read.field) != expected.getOrNull(index) || accepted.getOrNull(index) != true) {
+                if (read == null ||
+                    shown(read.field) != expected.getOrNull(index) ||
+                    accepted.getOrNull(index) != true
+                ) {
                     problems += "the engine did not read crop ${index + 1} (${expected.getOrNull(index)})"
                 }
             }

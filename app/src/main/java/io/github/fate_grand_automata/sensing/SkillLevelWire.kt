@@ -69,7 +69,13 @@ object SkillLevelWire {
         }
         when (reply[1]) {
             ScoreWire.STATUS_READ -> Unit
-            ScoreWire.STATUS_ERROR -> return EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, text, duration)
+
+            ScoreWire.STATUS_ERROR -> return EngineSkillLevel.unknown(
+                EngineSkillUnknownReason.EngineError,
+                text,
+                duration,
+            )
+
             else -> throw Malformed("status ${reply[1]}")
         }
         val level = reply[2]

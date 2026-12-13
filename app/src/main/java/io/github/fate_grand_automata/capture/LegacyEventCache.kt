@@ -9,8 +9,11 @@ import java.io.File
 internal fun deleteLegacyEventCache(namesDir: File) {
     if (!namesDir.isDirectory) return
     val exact = setOf(
-        "basic_event.json", "event_bonuses.json", "event_banners.json",
-        "basic_event.attempt", "event_bonuses.attempt",
+        "basic_event.json",
+        "event_bonuses.json",
+        "event_banners.json",
+        "basic_event.attempt",
+        "event_bonuses.attempt",
     )
     namesDir.listFiles()?.forEach {
         if (it.isFile && (it.name in exact || (it.name.startsWith("event_banner_") && it.name.endsWith(".attempt")))) {

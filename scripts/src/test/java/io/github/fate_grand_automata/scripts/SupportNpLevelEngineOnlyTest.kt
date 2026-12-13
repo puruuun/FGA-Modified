@@ -49,8 +49,11 @@ class SupportNpLevelEngineOnlyTest {
         val bounds = SupportBounds(Region(76, 408, 2356, 428))
         val search = SupportNpLayout.nameRegion(bounds.region)
         val prefix = Match(Region(1300, 680, 62, 48), 0.95)
-        val reader = if (diagnostics == null) SupportNpLevelReader(api, engine = engine)
-            else SupportNpLevelReader(api, engine = engine, diagnostics = diagnostics)
+        val reader = if (diagnostics == null) {
+            SupportNpLevelReader(api, engine = engine)
+        } else {
+            SupportNpLevelReader(api, engine = engine, diagnostics = diagnostics)
+        }
         init {
             every { api.prefs.gameServer } returns GameServer.Kr
             every { api.images[Images.SupportNpLevelPrefix, GameServer.Kr] } returns white
@@ -66,7 +69,6 @@ class SupportNpLevelEngineOnlyTest {
             every { captured.width } returns 52
             every { captured.height } returns 28
         }
-
     }
 
     @Test
@@ -80,13 +82,19 @@ class SupportNpLevelEngineOnlyTest {
 
     @Test
     fun `a refusal on both suffixes leaves the row without a level and with both reasons`() {
-        for (fast in NpAnswers.REFUSALS) for (recovery in NpAnswers.REFUSALS) {
-            val engine = FakeNpEngine(listOf(fast, recovery))
-            val f = Fixture(engine)
-            val reason = "fast=${(fast.field as io.github.fate_grand_automata.scripts.supportSelection.EngineNpField.Unknown).reason} " +
-                "recovery=${(recovery.field as io.github.fate_grand_automata.scripts.supportSelection.EngineNpField.Unknown).reason}"
-            assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, reason))
-            assertThat(engine.reads.size).isEqualTo(2)
+        for (fast in NpAnswers.REFUSALS) {
+            for (recovery in NpAnswers.REFUSALS) {
+                val engine = FakeNpEngine(listOf(fast, recovery))
+                val f = Fixture(engine)
+                val reason =
+                    "fast=${(
+                        fast.field as
+                            io.github.fate_grand_automata.scripts.supportSelection.EngineNpField.Unknown
+                        ).reason} " +
+                        "recovery=${(recovery.field as io.github.fate_grand_automata.scripts.supportSelection.EngineNpField.Unknown).reason}"
+                assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, reason))
+                assertThat(engine.reads.size).isEqualTo(2)
+            }
         }
     }
 
@@ -99,7 +107,10 @@ class SupportNpLevelEngineOnlyTest {
 
     @Test
     fun `an unavailable engine ends the run at the first suffix without a read`() {
-        for (engine in listOf<SupportNpLevelEngine>(NoSupportNpLevelEngine, FakeNpEngine(why = "the engine was closed at the end of the run"))) {
+        for (engine in listOf<SupportNpLevelEngine>(
+            NoSupportNpLevelEngine,
+            FakeNpEngine(why = "the engine was closed at the end of the run"),
+        )) {
             val f = Fixture(engine)
             val stop = assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds) }
             assertEquals(engine.unavailableReason, stop.reason)
@@ -130,7 +141,10 @@ class SupportNpLevelEngineOnlyTest {
                 EngineNpLevel.unknown(EngineNpUnknownReason.Unavailable, "the engine was closed at the end of the run")
         }
         val f = Fixture(engine)
-        assertEquals("the engine was closed at the end of the run", assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds) }.reason)
+        assertEquals(
+            "the engine was closed at the end of the run",
+            assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds) }.reason,
+        )
     }
 
     @Test
@@ -149,7 +163,13 @@ class SupportNpLevelEngineOnlyTest {
     @Test
     fun `diagnostics record one row per read with the engine answer and the suffix crop`() {
         val diagnostics = Recorder()
-        val engine = FakeNpEngine(listOf(NpAnswers.level(3), NpAnswers.refused(EngineNpUnknownReason.Format), NpAnswers.refused(EngineNpUnknownReason.Blank)))
+        val engine = FakeNpEngine(
+            listOf(
+                NpAnswers.level(3),
+                NpAnswers.refused(EngineNpUnknownReason.Format),
+                NpAnswers.refused(EngineNpUnknownReason.Blank),
+            ),
+        )
         val f = Fixture(engine, diagnostics)
         val copies = mutableListOf<Pattern>()
         every { f.captured.copy() } answers { mockk<Pattern>(relaxed = true).also { copies += it } }
@@ -169,13 +189,21 @@ class SupportNpLevelEngineOnlyTest {
             "\"level\":3,\"reason\":null,\"text\":\"Lv.3\"", "\"digitConfidence\":0.999",
             "\"stopsRun\":false", "\"answeredBy\":\"engine\"", "\"rule\":\"floor\"",
             "\"unknownReason\":null",
-        )) assertTrue(key in engineJson, "$key in $engineJson")
+        )) {
+            assertTrue(key in engineJson, "$key in $engineJson")
+        }
         val (_, refusedImages, refusedJson) = diagnostics.records[1]
         assertThat(refusedImages.keys.toList()).containsExactly("-fast", "-recovery")
         for (key in listOf(
-            "\"reason\":\"Format\"", "\"text\":\"Lo.1\"", "\"reason\":\"Blank\"",
-            "\"answeredBy\":\"none\"", "\"level\":null", "\"unknownReason\":\"fast=Format recovery=Blank\"",
-        )) assertTrue(key in refusedJson, "$key in $refusedJson")
+            "\"reason\":\"Format\"",
+            "\"text\":\"Lo.1\"",
+            "\"reason\":\"Blank\"",
+            "\"answeredBy\":\"none\"",
+            "\"level\":null",
+            "\"unknownReason\":\"fast=Format recovery=Blank\"",
+        )) {
+            assertTrue(key in refusedJson, "$key in $refusedJson")
+        }
         assertThat(copies.size).isEqualTo(3)
         copies.forEach { verify(exactly = 1) { it.close() } }
         verify(exactly = 3) { f.captured.close() }
@@ -184,12 +212,21 @@ class SupportNpLevelEngineOnlyTest {
     @Test
     fun `a read that ends the run is recorded first and its saved crops are closed`() {
         val diagnostics = Recorder()
-        val f = Fixture(FakeNpEngine(listOf(NpAnswers.refused(EngineNpUnknownReason.LowConfidence), NpAnswers.engineError())), diagnostics)
+        val f = Fixture(
+            FakeNpEngine(listOf(NpAnswers.refused(EngineNpUnknownReason.LowConfidence), NpAnswers.engineError())),
+            diagnostics,
+        )
         val copies = mutableListOf<Pattern>()
         every { f.captured.copy() } answers { mockk<Pattern>(relaxed = true).also { copies += it } }
         assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds, screen = 1, row = 0) }
         val json = diagnostics.records.single().third
-        for (key in listOf("\"stopsRun\":true", "\"level\":null", "\"unknownReason\":null", "\"reason\":\"EngineError\"", "\"detail\":\"panic: boom\"")) {
+        for (key in listOf(
+            "\"stopsRun\":true",
+            "\"level\":null",
+            "\"unknownReason\":null",
+            "\"reason\":\"EngineError\"",
+            "\"detail\":\"panic: boom\"",
+        )) {
             assertTrue(key in json, "$key in $json")
         }
         assertThat(copies.size).isEqualTo(2)
@@ -209,16 +246,24 @@ class SupportNpLevelEngineOnlyTest {
     fun `diagnostics say when the among-digits rule accepted the engine's level`() {
         val diagnostics = Recorder()
         val recovered = NpAnswers.level(4).copy(
-            confidence = 0.92f, digitConfidence = 0.7f, digitConfidenceAmongDigits = 0.998f, acceptedAmongDigits = true,
+            confidence = 0.92f,
+            digitConfidence = 0.7f,
+            digitConfidenceAmongDigits = 0.998f,
+            acceptedAmongDigits = true,
         )
         val f = Fixture(FakeNpEngine(listOf(recovered)), diagnostics)
         every { f.captured.copy() } answers { mockk<Pattern>(relaxed = true) }
         assertThat(f.reader.read(f.bounds, screen = 2, row = 1)).isEqualTo(4)
         val json = diagnostics.records.single().third
         for (key in listOf(
-            "\"level\":4", "\"digitConfidence\":0.7", "\"digitConfidenceAmongDigits\":0.998",
-            "\"answeredBy\":\"engine\"", "\"rule\":\"amongDigits\"",
-        )) assertTrue(key in json, "$key in $json")
+            "\"level\":4",
+            "\"digitConfidence\":0.7",
+            "\"digitConfidenceAmongDigits\":0.998",
+            "\"answeredBy\":\"engine\"",
+            "\"rule\":\"amongDigits\"",
+        )) {
+            assertTrue(key in json, "$key in $json")
+        }
     }
 
     @Test

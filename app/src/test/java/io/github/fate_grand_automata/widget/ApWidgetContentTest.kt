@@ -23,7 +23,12 @@ class ApWidgetContentTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val now = 1_800_000_000L
     private fun model(id: String = "7001", fullAt: Long? = now + 3600) = ApWidgetModel(
-        accountId = id, name = "계정 $id", ap = 57, apMax = 142, fullAt = fullAt, dataTime = now - 600,
+        accountId = id,
+        name = "계정 $id",
+        ap = 57,
+        apMax = 142,
+        fullAt = fullAt,
+        dataTime = now - 600,
     )
     private val wide = DpSize(272.dp, 66.dp)
     private fun clock(t: Long) = android.text.format.DateFormat.getTimeFormat(context).format(Date(t * 1000))

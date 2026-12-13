@@ -1,6 +1,10 @@
 package io.github.fate_grand_automata.scripts.capture.chaldea
-
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ChaldeaAccessTest {
     @Test fun rootGrantedWinsOverShizukuReady() {
@@ -28,13 +32,15 @@ class ChaldeaAccessTest {
     }
 
     @Test fun everyCombinationFollowsTheRule() {
-        for (root in RootState.entries) for (s in ShizukuState.entries) {
-            val expected = when {
-                root == RootState.Granted -> ChaldeaAccessMode.Root
-                s == ShizukuState.Ready -> ChaldeaAccessMode.Shizuku
-                else -> null
+        for (root in RootState.entries) {
+            for (s in ShizukuState.entries) {
+                val expected = when {
+                    root == RootState.Granted -> ChaldeaAccessMode.Root
+                    s == ShizukuState.Ready -> ChaldeaAccessMode.Shizuku
+                    else -> null
+                }
+                assertEquals(expected, ChaldeaAccess(root, s).mode, "root $root shizuku $s")
             }
-            assertEquals(expected, ChaldeaAccess(root, s).mode, "root $root shizuku $s")
         }
     }
 
@@ -61,7 +67,10 @@ class ChaldeaAccessTest {
     private class Fx(flag: Boolean = false) {
         var stored = flag
         var flagWrites = 0
-        val policy = RootProbePolicy({ stored }, { stored = it; flagWrites++ })
+        val policy = RootProbePolicy({ stored }, {
+            stored = it
+            flagWrites++
+        })
     }
 
     @Test fun userTurnedOnStartsAnInteractiveProbeEvenWithoutTheFlag() {
@@ -160,7 +169,10 @@ class ChaldeaAccessTest {
 
         val t = f.policy.onUserTurnedOn()!!
         f.policy.onSwitchedOff()
-        assertFalse(f.policy.onProbeResult(t, RootState.Granted), "the result of a probe from before the switch-off is ignored")
+        assertFalse(
+            f.policy.onProbeResult(t, RootState.Granted),
+            "the result of a probe from before the switch-off is ignored",
+        )
         assertEquals(RootState.Unchecked, f.policy.state)
         assertNotNull(f.policy.onUserTurnedOn(), "and a new probe may start at once")
     }
@@ -274,10 +286,16 @@ class ChaldeaAccessTest {
         val f = Fx(false)
         val requester = ShizukuPermissionRequester().also { it.arm() }
         val t = f.policy.onUserTurnedOn()!!
-        assertFalse(f.policy.shouldRequestShizukuPermission(requester, ShizukuState.NeedsPermission), "the probe may make it unnecessary")
+        assertFalse(
+            f.policy.shouldRequestShizukuPermission(requester, ShizukuState.NeedsPermission),
+            "the probe may make it unnecessary",
+        )
         f.policy.onProbeResult(t, RootState.Unavailable)
         assertTrue(f.policy.shouldRequestShizukuPermission(requester, ShizukuState.NeedsPermission))
-        assertFalse(f.policy.shouldRequestShizukuPermission(requester, ShizukuState.NeedsPermission), "no second dialog while one is open")
+        assertFalse(
+            f.policy.shouldRequestShizukuPermission(requester, ShizukuState.NeedsPermission),
+            "no second dialog while one is open",
+        )
     }
 
     private val owner = ChaldeaFileOwner(10123, 10123, 0x81b0)
@@ -289,7 +307,10 @@ class ChaldeaAccessTest {
     @Test fun uidGidOrModeDifferenceIsAChange() {
         assertEquals(listOf("a"), ChaldeaOwnership.changed(mapOf("a" to owner), mapOf("a" to owner.copy(uid = 0))))
         assertEquals(listOf("a"), ChaldeaOwnership.changed(mapOf("a" to owner), mapOf("a" to owner.copy(gid = 0))))
-        assertEquals(listOf("a"), ChaldeaOwnership.changed(mapOf("a" to owner), mapOf("a" to owner.copy(mode = 0x8180))))
+        assertEquals(
+            listOf("a"),
+            ChaldeaOwnership.changed(mapOf("a" to owner), mapOf("a" to owner.copy(mode = 0x8180))),
+        )
     }
 
     @Test fun aFileMissingAfterIsAChangeAndMissingBeforeIsIgnored() {

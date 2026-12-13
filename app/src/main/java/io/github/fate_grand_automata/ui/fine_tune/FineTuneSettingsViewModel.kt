@@ -13,9 +13,7 @@ import io.github.fate_grand_automata.ui.icon
 import javax.inject.Inject
 
 @HiltViewModel
-class FineTuneSettingsViewModel @Inject constructor(
-    val prefs: PrefsCore
-) : ViewModel() {
+class FineTuneSettingsViewModel @Inject constructor(val prefs: PrefsCore) : ViewModel() {
     val groups = listOf(
         FineTuneGroup(
             name = R.string.p_fine_tune_support,
@@ -25,16 +23,16 @@ class FineTuneSettingsViewModel @Inject constructor(
                     name = R.string.p_fine_tune_support_swipes_per_update,
                     icon = icon(R.drawable.ic_swipe),
                     valueRange = 0..35,
-                    hint = R.string.p_fine_tune_support_swipes_per_update_hint
+                    hint = R.string.p_fine_tune_support_swipes_per_update_hint,
                 ),
                 FineTuneItem(
                     pref = prefs.supportMaxUpdates,
                     name = R.string.p_fine_tune_support_max_updates,
                     icon = icon(R.drawable.ic_refresh),
                     valueRange = 0..50,
-                    hint = R.string.p_fine_tune_support_max_updates_hint
-                )
-            )
+                    hint = R.string.p_fine_tune_support_max_updates_hint,
+                ),
+            ),
         ),
         FineTuneGroup(
             name = R.string.p_fine_tune_similarity,
@@ -45,7 +43,7 @@ class FineTuneSettingsViewModel @Inject constructor(
                     icon = icon(R.drawable.ic_image_search),
                     valueRange = 50..100,
                     valueRepresentation = { "$it%" },
-                    hint = R.string.p_fine_tune_min_similarity_hint
+                    hint = R.string.p_fine_tune_min_similarity_hint,
                 ),
                 FineTuneItem(
                     pref = prefs.mlbSimilarity,
@@ -53,7 +51,7 @@ class FineTuneSettingsViewModel @Inject constructor(
                     icon = icon(Icons.Default.Star),
                     valueRange = 50..100,
                     valueRepresentation = { "$it%" },
-                    hint = R.string.p_fine_tune_mlb_similarity_hint
+                    hint = R.string.p_fine_tune_mlb_similarity_hint,
                 ),
                 FineTuneItem(
                     pref = prefs.stageCounterSimilarity,
@@ -61,8 +59,8 @@ class FineTuneSettingsViewModel @Inject constructor(
                     icon = icon(R.drawable.ic_counter),
                     valueRange = 50..100,
                     valueRepresentation = { "$it%" },
-                    hint = R.string.p_fine_tune_stage_counter_similarity_hint
-                )
+                    hint = R.string.p_fine_tune_stage_counter_similarity_hint,
+                ),
             ) + chainPriorityItems(
                 FineTuneItem(
                     pref = prefs.npCardTypeSimilarity,
@@ -70,7 +68,7 @@ class FineTuneSettingsViewModel @Inject constructor(
                     icon = icon(Icons.Default.Star),
                     valueRange = 30..100,
                     valueRepresentation = { "$it%" },
-                    hint = R.string.p_fine_tune_np_card_type_similarity_hint
+                    hint = R.string.p_fine_tune_np_card_type_similarity_hint,
                 ),
                 FineTuneItem(
                     pref = prefs.npCardDetectionSimilarity,
@@ -78,9 +76,9 @@ class FineTuneSettingsViewModel @Inject constructor(
                     icon = icon(Icons.Default.Star),
                     valueRange = 30..100,
                     valueRepresentation = { "$it%" },
-                    hint = R.string.p_fine_tune_np_card_detection_similarity_hint
-                )
-            )
+                    hint = R.string.p_fine_tune_np_card_detection_similarity_hint,
+                ),
+            ),
         ),
         FineTuneGroup(
             name = R.string.p_fine_tune_clicks,
@@ -92,7 +90,7 @@ class FineTuneSettingsViewModel @Inject constructor(
                     valueRange = 50..2000,
                     valueRepresentation = { "${it}ms" },
                     step = 50,
-                    hint = R.string.p_fine_tune_wait_after_clicking_hint
+                    hint = R.string.p_fine_tune_wait_after_clicking_hint,
                 ),
                 FineTuneItem(
                     pref = prefs.clickDuration,
@@ -101,7 +99,7 @@ class FineTuneSettingsViewModel @Inject constructor(
                     valueRange = 5..200,
                     step = 5,
                     valueRepresentation = { "${it}ms" },
-                    hint = R.string.p_fine_tune_click_duration_hint
+                    hint = R.string.p_fine_tune_click_duration_hint,
                 ),
                 FineTuneItem(
                     pref = prefs.clickDelay,
@@ -110,9 +108,9 @@ class FineTuneSettingsViewModel @Inject constructor(
                     valueRange = 5..50,
                     step = 5,
                     valueRepresentation = { "${it}ms" },
-                    hint = R.string.p_fine_tune_click_delay_hint
-                )
-            )
+                    hint = R.string.p_fine_tune_click_delay_hint,
+                ),
+            ),
         ),
         FineTuneGroup(
             name = R.string.p_fine_tune_swipes,
@@ -124,7 +122,7 @@ class FineTuneSettingsViewModel @Inject constructor(
                     valueRange = 50..3000,
                     step = 50,
                     valueRepresentation = { "${it}ms" },
-                    hint = R.string.p_fine_tune_wait_after_swiping_hint
+                    hint = R.string.p_fine_tune_wait_after_swiping_hint,
                 ),
                 FineTuneItem(
                     pref = prefs.swipeDuration,
@@ -133,7 +131,7 @@ class FineTuneSettingsViewModel @Inject constructor(
                     valueRange = 50..1000,
                     step = 50,
                     valueRepresentation = { "${it}ms" },
-                    hint = R.string.p_fine_tune_swipe_duration_hint
+                    hint = R.string.p_fine_tune_swipe_duration_hint,
                 ),
                 FineTuneItem(
                     pref = prefs.swipeMultiplier,
@@ -141,10 +139,10 @@ class FineTuneSettingsViewModel @Inject constructor(
                     icon = icon(R.drawable.ic_swipe),
                     valueRange = 50..200,
                     step = 5,
-                    valueRepresentation = { "${it}%" },
-                    hint = R.string.p_fine_tune_swipe_multiplier_hint
-                )
-            )
+                    valueRepresentation = { "$it%" },
+                    hint = R.string.p_fine_tune_swipe_multiplier_hint,
+                ),
+            ),
         ),
         FineTuneGroup(
             name = R.string.p_fine_tune_wait,
@@ -156,7 +154,7 @@ class FineTuneSettingsViewModel @Inject constructor(
                     valueRange = 50..2000,
                     step = 50,
                     valueRepresentation = { "${it}ms" },
-                    hint = R.string.p_fine_tune_skill_delay_hint
+                    hint = R.string.p_fine_tune_skill_delay_hint,
                 ),
                 FineTuneItem(
                     pref = prefs.masterSkillMenuDelay,
@@ -165,7 +163,7 @@ class FineTuneSettingsViewModel @Inject constructor(
                     valueRange = MASTER_SKILL_MENU_DELAY_MIN_MS..MASTER_SKILL_MENU_DELAY_MAX_MS,
                     step = 100,
                     valueRepresentation = { "${it}ms" },
-                    hint = R.string.p_fine_tune_master_skill_menu_delay_hint
+                    hint = R.string.p_fine_tune_master_skill_menu_delay_hint,
                 ),
                 FineTuneItem(
                     pref = prefs.waitBeforeTurn,
@@ -174,7 +172,7 @@ class FineTuneSettingsViewModel @Inject constructor(
                     valueRange = 50..2000,
                     step = 50,
                     valueRepresentation = { "${it}ms" },
-                    hint = R.string.p_fine_tune_wait_before_turn_hint
+                    hint = R.string.p_fine_tune_wait_before_turn_hint,
                 ),
             ) + chainPriorityItems(
                 FineTuneItem(
@@ -184,8 +182,8 @@ class FineTuneSettingsViewModel @Inject constructor(
                     valueRange = 0..5000,
                     step = 50,
                     valueRepresentation = { "${it}ms" },
-                    hint = R.string.p_fine_tune_wait_after_order_change_hint
-                )
+                    hint = R.string.p_fine_tune_wait_after_order_change_hint,
+                ),
             ) + listOf(
                 FineTuneItem(
                     pref = prefs.waitBeforeCards,
@@ -194,7 +192,7 @@ class FineTuneSettingsViewModel @Inject constructor(
                     valueRange = 50..6000,
                     step = 50,
                     valueRepresentation = { "${it}ms" },
-                    hint = R.string.p_fine_tune_wait_before_cards_hint
+                    hint = R.string.p_fine_tune_wait_before_cards_hint,
                 ),
             ) + chainPriorityItems(
                 FineTuneItem(
@@ -204,8 +202,8 @@ class FineTuneSettingsViewModel @Inject constructor(
                     valueRange = 0..2000,
                     step = 50,
                     valueRepresentation = { "${it}ms" },
-                    hint = R.string.p_fine_tune_servant_details_wait_hint
-                )
+                    hint = R.string.p_fine_tune_servant_details_wait_hint,
+                ),
             ) + listOf(
                 FineTuneItem(
                     pref = prefs.waitMultiplier,
@@ -213,11 +211,11 @@ class FineTuneSettingsViewModel @Inject constructor(
                     icon = icon(R.drawable.ic_time),
                     valueRange = 50..200,
                     step = 5,
-                    valueRepresentation = { "${it}%" },
-                    hint = R.string.p_fine_tune_wait_multiplier_hint
-                )
-            )
-        )
+                    valueRepresentation = { "$it%" },
+                    hint = R.string.p_fine_tune_wait_multiplier_hint,
+                ),
+            ),
+        ),
     )
 
     init {
@@ -226,11 +224,11 @@ class FineTuneSettingsViewModel @Inject constructor(
         }
     }
 
-    fun resetAll() =
-        groups.forEach { group ->
-            group.items.forEach { it.reset() }
-        }
+    fun resetAll() = groups.forEach { group ->
+        group.items.forEach { it.reset() }
+    }
 }
+
 /**
  * Upstream's four Chain Priority settings (#654) follow ChainPriorityAvailability. The two waits still apply while
  * hidden, at their defaults, which are the fixed values they replace.

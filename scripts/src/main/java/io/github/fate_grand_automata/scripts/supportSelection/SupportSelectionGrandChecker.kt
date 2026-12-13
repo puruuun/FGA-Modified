@@ -1,8 +1,8 @@
 package io.github.fate_grand_automata.scripts.supportSelection
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.lib_automata.Region
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
@@ -10,11 +10,14 @@ import javax.inject.Inject
 @ScriptScope
 class SupportSelectionGrandChecker @Inject constructor(
     api: IFgoAutomataApi,
-    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
-): IFgoAutomataApi by api {
-    fun isGrandPresent(region: Region): Boolean {
-        return region.exists(images[Images.GrandCeLabel], similarity = addedTuning.support.defaultSimilarity { prefs.platformPrefs.minSimilarity })
-    }
+    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
+) : IFgoAutomataApi by api {
+    fun isGrandPresent(region: Region): Boolean = region.exists(
+        images[Images.GrandCeLabel],
+        similarity = addedTuning.support.defaultSimilarity {
+            prefs.platformPrefs.minSimilarity
+        },
+    )
 
     /**
      * Checks whether the support in [bounds] is a Grand Servant by looking for the label

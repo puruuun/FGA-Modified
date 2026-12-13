@@ -36,7 +36,8 @@ class SupportScoreScan @Inject constructor(
     private val device: ScoreScanDevice,
     private val nativeFrames: ScoreScanNativeFrames,
     private val transformer: Transformer,
-) : EntryPoint(exitManager), IFgoAutomataApi by api {
+) : EntryPoint(exitManager),
+    IFgoAutomataApi by api {
     class ExitException(val result: ScoreScanResult) : Exception("support score scan: ${result.reason.wireName}")
 
     override fun script(): Nothing {

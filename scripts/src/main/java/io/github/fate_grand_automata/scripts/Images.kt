@@ -115,6 +115,7 @@ enum class Images(val path: String, val masked: Boolean = false) {
     ServantAscensionBanner("servant_ascension_banner.png"),
     ServantAscensionReturnToLevel("servant_ascension_return_to_level.png"),
     Ok("ok.png"),
+
     /**
      * 2nd OK button for FGO KR
      */
@@ -145,5 +146,5 @@ enum class Images(val path: String, val masked: Boolean = false) {
     BondCeEffectDefault("bond_ce_effect_default.png"),
     BondCeEffectNP("bond_ce_effect_np.png"),
     CommandSpell("command_spell.png"),
-    Cancel("cancel.png")
+    Cancel("cancel.png"),
 }

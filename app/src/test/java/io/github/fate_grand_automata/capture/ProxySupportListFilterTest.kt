@@ -42,10 +42,13 @@ class ProxySupportListFilterTest {
     private fun slot(svt: Long, deck: Int, cls: Int) =
         """{"supportDeckId":$deck,"classId":$cls,"svtId":$svt,"userSvtId":${if (svt == 0L) 0 else 7000 + svt},"equipTarget1":{"svtId":0}}"""
 
-    private fun hash(svt: Long = 0) = (1..3).flatMap { d -> (0..8).map { c -> slot(if (d == 1 && c == 1) svt else 0, d, c) } }.joinToString(",")
+    private fun hash(svt: Long = 0) =
+        (1..3).flatMap { d -> (0..8).map { c -> slot(if (d == 1 && c == 1) svt else 0, d, c) } }.joinToString(",")
 
     private fun follower(id: String, type: Int, svt: Long = 0) =
-        """{"type":$type,"userId":"$id","mainSupportDeckIds":[1,2,3],"userSvtLeaderHash":[${hash(svt)}],"eventUserSvtLeaderHash":[${hash()}],"userSvtGrandHash":[]}"""
+        """{"type":$type,"userId":"$id","mainSupportDeckIds":[1,2,3],"userSvtLeaderHash":[${hash(
+            svt,
+        )}],"eventUserSvtLeaderHash":[${hash()}],"userSvtGrandHash":[]}"""
 
     private val listJson = """{"response":[{"resCode":"00"}],"cache":{"updated":{"userFollower":[{"followerInfo":[""" +
         """${follower("a", 1, 100)},${follower("b", 1)},${follower("c", 2)}]}]},"serverTime":1}}"""
@@ -62,14 +65,26 @@ class ProxySupportListFilterTest {
 
     private class Step(val request: ByteArray, val response: ByteArray)
 
-    private val request = "POST /follower/list?_userId=1&token=t HTTP/1.1\r\nHost: $gameHost\r\nContent-Length: 11\r\n\r\nhello=world".toByteArray()
+    private val request =
+        "POST /follower/list?_userId=1&token=t HTTP/1.1\r\nHost: $gameHost\r\nContent-Length: 11\r\n\r\nhello=world"
+            .toByteArray()
 
-    private fun gzip(text: String) = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(text.toByteArray()) } }.toByteArray()
+    private fun gzip(text: String) =
+        ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(text.toByteArray()) } }.toByteArray()
 
-    private fun response(body: ByteArray, headers: String = "", chunked: Boolean = false, status: String = "200 OK", trailers: String = ""): ByteArray {
+    private fun response(
+        body: ByteArray,
+        headers: String = "",
+        chunked: Boolean = false,
+        status: String = "200 OK",
+        trailers: String = "",
+    ): ByteArray {
         val out = ByteArrayOutputStream()
         if (chunked) {
-            out.write("HTTP/1.1 $status\r\nContent-Type: application/json\r\n${headers}Transfer-Encoding: chunked\r\n\r\n".toByteArray())
+            out.write(
+                "HTTP/1.1 $status\r\nContent-Type: application/json\r\n${headers}Transfer-Encoding: chunked\r\n\r\n"
+                    .toByteArray(),
+            )
             body.toList().chunked(7).forEach { part ->
                 out.write("${part.size.toString(16)}\r\n".toByteArray())
                 out.write(part.toByteArray())
@@ -77,7 +92,10 @@ class ProxySupportListFilterTest {
             }
             out.write("0\r\n${trailers}\r\n".toByteArray())
         } else {
-            out.write("HTTP/1.1 $status\r\nContent-Type: application/json\r\n${headers}Content-Length: ${body.size}\r\n\r\n".toByteArray())
+            out.write(
+                "HTTP/1.1 $status\r\nContent-Type: application/json\r\n${headers}Content-Length: ${body.size}\r\n\r\n"
+                    .toByteArray(),
+            )
             out.write(body)
         }
         return out.toByteArray()
@@ -85,7 +103,8 @@ class ProxySupportListFilterTest {
 
     private class Recording(input: InputStream, val sink: ByteArrayOutputStream) : FilterInputStream(input) {
         override fun read(): Int = super.read().also { if (it >= 0) sink.write(it) }
-        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) sink.write(b, off, it) }
+        override fun read(b: ByteArray, off: Int, len: Int): Int =
+            super.read(b, off, len).also { if (it > 0) sink.write(b, off, it) }
     }
 
     private fun exchangeAll(
@@ -102,7 +121,13 @@ class ProxySupportListFilterTest {
         val captured = CopyOnWriteArrayList<ByteArray>()
         val upstreamSaw = ByteArrayOutputStream()
         val upstreamDone = CountDownLatch(1)
-        val mockServer = (serverContext(upstreamCerts).serverSocketFactory.createServerSocket(0, 50, InetAddress.getByName("127.0.0.1")) as SSLServerSocket)
+        val mockServer = (
+            serverContext(upstreamCerts).serverSocketFactory.createServerSocket(
+                0,
+                50,
+                InetAddress.getByName("127.0.0.1"),
+            ) as SSLServerSocket
+            )
         val serverThread = Thread {
             runCatching {
                 (mockServer.accept() as SSLSocket).use { sock ->
@@ -112,14 +137,20 @@ class ProxySupportListFilterTest {
                     for (step in steps) {
                         val req = r.readHead() ?: break
                         r.copyBody(req, ByteArrayOutputStream(), isResponse = false, captureBody = false)
-                        sock.getOutputStream().apply { write(step.response); flush() }
+                        sock.getOutputStream().apply {
+                            write(step.response)
+                            flush()
+                        }
                     }
                     val drain = ByteArray(1024)
                     while (recording.read(drain) >= 0) Unit
                 }
             }
             upstreamDone.countDown()
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
         val proxy = ProxyServer(
             sslContexts = emptyMap(),
             options = ProxyOptions(socks5 = true, ipSniff = true, maxConnections = 8),
@@ -139,18 +170,25 @@ class ProxySupportListFilterTest {
             val raw = Socket("127.0.0.1", proxyPort)
             raw.soTimeout = 5000
             raw.getOutputStream().apply {
-                write("CONNECT 127.0.0.1:${mockServer.localPort} HTTP/1.1\r\nHost: 127.0.0.1:${mockServer.localPort}\r\n\r\n".toByteArray())
+                write(
+                    "CONNECT 127.0.0.1:${mockServer.localPort} HTTP/1.1\r\nHost: 127.0.0.1:${mockServer.localPort}\r\n\r\n"
+                        .toByteArray(),
+                )
                 flush()
             }
             val connect = StringBuilder()
             while (!connect.endsWith("\r\n\r\n")) connect.append(raw.getInputStream().read().toChar())
-            val tls = mitmClientCtx.socketFactory.createSocket(raw, "127.0.0.1", mockServer.localPort, true) as SSLSocket
+            val tls =
+                mitmClientCtx.socketFactory.createSocket(raw, "127.0.0.1", mockServer.localPort, true) as SSLSocket
             tls.sslParameters = tls.sslParameters.apply { serverNames = listOf(SNIHostName(gameHost)) }
             tls.startHandshake()
             if (readingOff) proxy.setContexts(emptyMap())
             val reader = HttpReader(tls.getInputStream())
             val results = steps.map { step ->
-                tls.getOutputStream().apply { write(step.request); flush() }
+                tls.getOutputStream().apply {
+                    write(step.request)
+                    flush()
+                }
                 val head = reader.readHead()!!
                 val wire = ByteArrayOutputStream()
                 wire.write(head.raw)
@@ -159,7 +197,9 @@ class ProxySupportListFilterTest {
             }
             tls.close()
             assertTrue(upstreamDone.await(5, TimeUnit.SECONDS))
-            return results.map { (wire, head, body) -> Exchange(wire, head, body, captured.toList(), upstreamSaw.toByteArray()) }
+            return results.map { (wire, head, body) ->
+                Exchange(wire, head, body, captured.toList(), upstreamSaw.toByteArray())
+            }
         } finally {
             proxy.stop()
             mockServer.close()
@@ -176,8 +216,11 @@ class ProxySupportListFilterTest {
 
     private fun filteredPlain() = SupportListFilter.apply(listJson.toByteArray(), null, criteria)!!.wire
 
-    private fun kept(body: ByteArray, encoding: String? = null) = Json.parseToJsonElement(String(BodyDecoder.decode(body, encoding)))
-        .jsonObject["cache"]!!.jsonObject["updated"]!!.jsonObject["userFollower"]!!.jsonArray[0].jsonObject["followerInfo"]!!.jsonArray
+    private fun kept(body: ByteArray, encoding: String? = null) =
+        Json.parseToJsonElement(String(BodyDecoder.decode(body, encoding)))
+            .jsonObject["cache"]!!.jsonObject["updated"]!!.jsonObject["userFollower"]!!.jsonArray[0].jsonObject[
+            "followerInfo",
+        ]!!.jsonArray
 
     private fun contentLength(head: HttpHead) = head.header("Content-Length")?.toInt()
 
@@ -203,7 +246,11 @@ class ProxySupportListFilterTest {
                 for ((feature, toggle) in listOf(false to true, true to false, false to false)) {
                     SupportListFilterState.clear()
                     SupportListFilterState.offer(SupportListFilterState.request(), ready) { feature && toggle }
-                    assertContentEquals(upstream, exchangeWithState(upstream).clientWire, "feature=$feature toggle=$toggle")
+                    assertContentEquals(
+                        upstream,
+                        exchangeWithState(upstream).clientWire,
+                        "feature=$feature toggle=$toggle",
+                    )
                 }
                 SupportListFilterState.offer(SupportListFilterState.request(), ready) { true }
                 val e = exchangeWithState(upstream)
@@ -286,7 +333,12 @@ class ProxySupportListFilterTest {
 
     @Test(timeout = 20000)
     fun headersThatDescribeTheOriginalBodyPassTheOriginalBytes() {
-        for (header in listOf("ETag: \"abc\"\r\n", "Content-MD5: abc\r\n", "Digest: sha-256=abc\r\n", "Trailer: X-Sum\r\n")) {
+        for (header in listOf(
+            "ETag: \"abc\"\r\n",
+            "Content-MD5: abc\r\n",
+            "Digest: sha-256=abc\r\n",
+            "Trailer: X-Sum\r\n",
+        )) {
             val upstream = response(listJson.toByteArray(), header)
             assertContentEquals(upstream, exchange(upstream, criteria).clientWire, header)
         }
@@ -302,7 +354,11 @@ class ProxySupportListFilterTest {
     fun failureWhileBuildingTheNewHeadPassesTheOriginalBytes() {
         for (chunked in listOf(false, true)) {
             val upstream = response(listJson.toByteArray(), chunked = chunked)
-            val e = exchange(upstream, criteria, configure = { setSupportListRewriteHeadForTesting { _, _ -> error("boom") } })
+            val e = exchange(
+                upstream,
+                criteria,
+                configure = { setSupportListRewriteHeadForTesting { _, _ -> error("boom") } },
+            )
             assertContentEquals(upstream, e.clientWire)
         }
     }
@@ -322,8 +378,9 @@ class ProxySupportListFilterTest {
         """{"supportDeckId":1,"classId":2,"svtId":999,""",
     )
 
-    private val listWithOtherServant = """{"response":[{"resCode":"00"}],"cache":{"updated":{"userFollower":[{"followerInfo":[""" +
-        """${followerWithOther("a")},${follower("b", 2)}]}]},"serverTime":1}}"""
+    private val listWithOtherServant =
+        """{"response":[{"resCode":"00"}],"cache":{"updated":{"userFollower":[{"followerInfo":[""" +
+            """${followerWithOther("a")},${follower("b", 2)}]}]},"serverTime":1}}"""
 
     @Test(timeout = 20000)
     fun aSlotThatDoesNotMatchIsBlankedInTheBodyTheGameGetsAndTheCaptureKeepsTheOriginal() {
@@ -337,26 +394,43 @@ class ProxySupportListFilterTest {
     }
 
     private fun equip(ce: Long, lv: Int = 100) =
-        """{"userId":9,"userSvtId":${if (ce == 0L) 0 else 8},"svtId":$ce,"limitCount":${if (ce == 0L) 0 else 4},"lv":${if (ce == 0L) 0 else lv},"exp":0,"hp":0,"atk":0,""" +
+        """{"userId":9,"userSvtId":${if (ce == 0L) 0 else 8},"svtId":$ce,"limitCount":${if (ce == 0L) 0 else 4},""" +
+            """"lv":${if (ce == 0L) 0 else lv},"exp":0,"hp":0,"atk":0,""" +
             """"skillId1":0,"skillLv1":0,"skillId2":0,"skillLv2":0,"skillId3":0,"skillLv3":0,"addSkills":[],"updatedAt":0}"""
 
     private fun grandEntry(svt: Long, graph: Long) =
-        """{"afterTransformSvtInfo":null,"dispLimitCount":4,"imageLimitCount":4,"commandCardLimitCount":4,"iconLimitCount":4,"portraitLimitCount":4,""" +
+        """{"afterTransformSvtInfo":null,"dispLimitCount":4,"imageLimitCount":4,"commandCardLimitCount":4,""" +
+            """"iconLimitCount":4,"portraitLimitCount":4,""" +
             """"battleVoice":0,"grandSvt":1,"transformVal":0,"randomLimitCountTargets":[],"classPassive":[3],""" +
             """"equipTarget1":${equip(7)},"equipTarget2":${equip(9, lv = 80)},"equipTarget3":${equip(0)},""" +
-            """"commandCode":[],"commandCardParam":[1,2,3,4,5],"appendPassiveSkill":[{"skillId":1,"skillLv":10}],"script":{"equipTarget2SkillChange":1,"isSetClassBoardBaseIds":[]},""" +
-            """"eventSvtPoint":0,"imagePartsGroupInfo":[],"grandGraphId":$graph,"isSetClassBoardBaseIds":[],"userId":555,"userSvtId":43,"svtId":$svt,""" +
-            """"limitCount":4,"lv":120,"exp":1,"hp":1,"atk":1,"adjustHp":0,"adjustAtk":0,"skillId1":1,"skillId2":2,"skillId3":3,""" +
+            """"commandCode":[],"commandCardParam":[1,2,3,4,5],"appendPassiveSkill":[{"skillId":1,"skillLv":10}],""" +
+            """"script":{"equipTarget2SkillChange":1,"isSetClassBoardBaseIds":[]},""" +
+            """"eventSvtPoint":0,"imagePartsGroupInfo":[],"grandGraphId":$graph,"isSetClassBoardBaseIds":[],""" +
+            """"userId":555,"userSvtId":43,"svtId":$svt,""" +
+            """"limitCount":4,"lv":120,"exp":1,"hp":1,"atk":1,"adjustHp":0,"adjustAtk":0,"skillId1":1,"skillId2":2,""" +
+            """"skillId3":3,""" +
             """"skillLv1":10,"skillLv2":10,"skillLv3":10,"treasureDeviceId":5,"treasureDeviceLv":5,"exceedCount":1,"updatedAt":1708036772}"""
 
-    private fun grandList(vararg svts: Long) = svts.mapIndexed { i, svt -> grandEntry(svt, 10001L + i) }.joinToString(",", "[", "]")
+    private fun grandList(vararg svts: Long) =
+        svts.mapIndexed { i, svt -> grandEntry(svt, 10001L + i) }.joinToString(",", "[", "]")
 
     private fun jpFollower(id: String, type: Int, svt: Long, grand: String, other: Long = 0) = follower(id, type, svt)
         .replace(""""userSvtGrandHash":[]""", """"userSvtGrandHash":$grand""")
-        .let { if (other == 0L) it else it.replaceFirst("""{"supportDeckId":1,"classId":2,"svtId":0,""", """{"supportDeckId":1,"classId":2,"svtId":$other,""") }
+        .let {
+            if (other == 0L) {
+                it
+            } else {
+                it.replaceFirst(
+                    """{"supportDeckId":1,"classId":2,"svtId":0,""",
+                    """{"supportDeckId":1,"classId":2,"svtId":$other,""",
+                )
+            }
+        }
 
     private fun jpList(vararg followers: String) =
-        """{"response":[{"resCode":"00"}],"cache":{"updated":{"userFollower":[{"followerInfo":[${followers.joinToString(",")}]}]},"serverTime":1}}"""
+        """{"response":[{"resCode":"00"}],"cache":{"updated":{"userFollower":[{"followerInfo":[${followers.joinToString(
+            ",",
+        )}]}]},"serverTime":1}}"""
 
     @Test(timeout = 20000)
     fun aJpListWhereEverySlotAndGrandEntryMatchesReachesTheGameByteForByte() {
@@ -395,7 +469,12 @@ class ProxySupportListFilterTest {
             SupportListLastResult.Result.Filtered(SupportListCounts(2, 1, 2, 1)),
             SupportListLastResult.last.value,
         )
-        val untouched = """{"response":[{"resCode":"00"}],"cache":{"updated":{"userFollower":[{"followerInfo":[${follower("a", 1, 100)}]}]},"serverTime":1}}"""
+        val untouched =
+            """{"response":[{"resCode":"00"}],"cache":{"updated":{"userFollower":[{"followerInfo":[${follower(
+                "a",
+                1,
+                100,
+            )}]}]},"serverTime":1}}"""
         val upstream = response(untouched.toByteArray())
         assertContentEquals(upstream, exchange(upstream, criteria).clientWire)
         assertEquals(SupportListLastResult.Result.Unchanged, SupportListLastResult.last.value)
@@ -453,7 +532,10 @@ class ProxySupportListFilterTest {
         val certs = SingleUseCa.issue(gameHost)
         SupportListLastResult.filtered(SupportListCounts(2, 1, 2, 1))
         proxy.setContexts(mapOf(gameHost to serverContext(certs)))
-        assertEquals(SupportListLastResult.Result.Filtered(SupportListCounts(2, 1, 2, 1)), SupportListLastResult.last.value)
+        assertEquals(
+            SupportListLastResult.Result.Filtered(SupportListCounts(2, 1, 2, 1)),
+            SupportListLastResult.last.value,
+        )
         proxy.setContexts(emptyMap())
         assertNull(SupportListLastResult.last.value)
     }
@@ -476,7 +558,10 @@ class ProxySupportListFilterTest {
     fun keepAliveConnectionDeliversBothRequestsAndResponsesIntact() {
         val second = "POST /battle/result HTTP/1.1\r\nHost: $gameHost\r\nContent-Length: 4\r\n\r\nabcd".toByteArray()
         val secondResponse = response("""{"ok":true}""".toByteArray())
-        val results = exchangeAll(listOf(Step(request, response(gzip(listJson), "Content-Encoding: gzip\r\n")), Step(second, secondResponse)), criteria)
+        val results = exchangeAll(
+            listOf(Step(request, response(gzip(listJson), "Content-Encoding: gzip\r\n")), Step(second, secondResponse)),
+            criteria,
+        )
         assertContentEquals(request + second, results[0].upstreamReceived)
         assertEquals(1, kept(results[0].body, "gzip").size)
         assertEquals(results[0].body.size, contentLength(results[0].head))
@@ -505,7 +590,8 @@ class ProxySupportListFilterTest {
             load(null, null)
             setKeyEntry("server", certs.leafKey, CharArray(0), certs.chain.toTypedArray())
         }
-        val kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(ks, CharArray(0)) }
+        val kmf =
+            KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(ks, CharArray(0)) }
         return SSLContext.getInstance("TLS").apply { init(kmf.keyManagers, null, null) }
     }
 

@@ -26,16 +26,20 @@ class AtlasAssets(
     private val cache: File,
     private val loader: IPatternFileLoader,
     private val fetch: (url: String, target: File) -> Unit = ::download,
-    private val log: (String) -> Unit = {}
+    private val log: (String) -> Unit = {},
 ) {
     companion object {
         const val BANNER_SCALE = 1.25
+
         /** Button body inside the 450x125 banner image. */
         val BANNER_BODY = Region(14, 36, 420, 63)
         private const val HOST = "static.atlasacademy.io"
         private const val MAX_BYTES = 24L * 1024 * 1024
 
-        fun hash(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(6).joinToString("") { "%02x".format(it) }
+        fun hash(text: String) =
+            MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(6).joinToString("") {
+                "%02x".format(it)
+            }
 
         private fun download(url: String, target: File) {
             val u = URL(url)
@@ -60,7 +64,9 @@ class AtlasAssets(
                         }
                     }
                 }
-            } finally { connection.disconnect() }
+            } finally {
+                connection.disconnect()
+            }
         }
     }
 

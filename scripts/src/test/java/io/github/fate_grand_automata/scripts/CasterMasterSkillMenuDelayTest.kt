@@ -38,7 +38,13 @@ class CasterMasterSkillMenuDelayTest {
     }
 
     private inner class Fixture(menuDelay: Duration) {
-        val master = MasterLocations(transforms, mockk(relaxed = true), mockk<AutomataApi>(relaxed = true), mockk(relaxed = true))
+        val master =
+            MasterLocations(
+                transforms,
+                mockk(relaxed = true),
+                mockk<AutomataApi>(relaxed = true),
+                mockk(relaxed = true),
+            )
         val battleLocations = BattleScreenLocations(transforms, master)
         val locations = Locations(
             transforms,

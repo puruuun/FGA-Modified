@@ -4,7 +4,15 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
-import kotlin.test.*
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ChaldeaSyncEngineTest {
     private lateinit var dir: File
@@ -44,17 +52,26 @@ class ChaldeaSyncEngineTest {
         }
     }
 
-    private fun engine(access: ChaldeaFileAccess = JavaChaldeaFileAccess(dir), state: () -> ChaldeaRunState = { ChaldeaRunState.NotRunning }) =
-        ChaldeaSyncEngine(access, ChaldeaPackages.PLAY, state)
+    private fun engine(
+        access: ChaldeaFileAccess = JavaChaldeaFileAccess(dir),
+        state: () -> ChaldeaRunState = {
+            ChaldeaRunState.NotRunning
+        },
+    ) = ChaldeaSyncEngine(access, ChaldeaPackages.PLAY, state)
 
-    private fun commitAfterPrepare(e: ChaldeaSyncEngine, p: ChaldeaPatch = patch(), allowCreate: Boolean = true): ChaldeaSyncResult {
+    private fun commitAfterPrepare(
+        e: ChaldeaSyncEngine,
+        p: ChaldeaPatch = patch(),
+        allowCreate: Boolean = true,
+    ): ChaldeaSyncResult {
         val prep = e.prepare()
         assertEquals(ChaldeaSyncCode.Ok, prep.result.code)
         return e.commit(p.toJson(), prep.result.sha256!!, allowCreate, prep.result.bundleSha256!!)
     }
 
     @Test fun successWritesBothFilesIdenticallyAndReportsCounts() {
-        put("userdata.json", fileText()); put("userdata.json.bak", fileText("[${userJson("""{"100":0}""")}]"))
+        put("userdata.json", fileText())
+        put("userdata.json.bak", fileText("[${userJson("""{"100":0}""")}]"))
         val r = commitAfterPrepare(engine())
         assertEquals(ChaldeaSyncCode.Ok, r.code)
         assertEquals(2, r.itemCount)
@@ -66,7 +83,9 @@ class ChaldeaSyncEngineTest {
     }
 
     @Test fun prepareReturnsBaseBytesSizeAndHash() {
-        val text = fileText(); put("userdata.json", text); put("userdata.json.bak", "old")
+        val text = fileText()
+        put("userdata.json", text)
+        put("userdata.json.bak", "old")
         val prep = engine().prepare()
         assertEquals(text.toByteArray().size.toLong(), prep.result.size)
         assertEquals(sha256Hex(text.toByteArray()), prep.result.sha256)
@@ -82,11 +101,17 @@ class ChaldeaSyncEngineTest {
     }
 
     @Test fun runningChaldeaIsRefusedByPrepareAndCommit() {
-        put("userdata.json", fileText()); put("userdata.json.bak", fileText())
+        put("userdata.json", fileText())
+        put("userdata.json.bak", fileText())
         val before = get("userdata.json")
         for (s in listOf(ChaldeaRunState.Visible, ChaldeaRunState.Background)) {
             assertEquals(ChaldeaSyncCode.ChaldeaRunning, engine(state = { s }).prepare().result.code)
-            assertEquals(ChaldeaSyncCode.ChaldeaRunning, engine(state = { s }).commit(patch().toJson(), "x", true, "y").code)
+            assertEquals(
+                ChaldeaSyncCode.ChaldeaRunning,
+                engine(state = {
+                    s
+                }).commit(patch().toJson(), "x", true, "y").code,
+            )
         }
         assertEquals(ChaldeaSyncCode.StateUnknown, engine(state = { ChaldeaRunState.Unknown }).prepare().result.code)
         assertContentEquals(before, get("userdata.json"))
@@ -99,48 +124,65 @@ class ChaldeaSyncEngineTest {
         val e = engine(flaky) { state }
         val prep = e.prepare()
         state = ChaldeaRunState.Visible
-        assertEquals(ChaldeaSyncCode.ChaldeaRunning, e.commit(patch().toJson(), prep.result.sha256!!, true, prep.result.bundleSha256!!).code)
+        assertEquals(
+            ChaldeaSyncCode.ChaldeaRunning,
+            e.commit(patch().toJson(), prep.result.sha256!!, true, prep.result.bundleSha256!!).code,
+        )
         assertTrue(flaky.writes.isEmpty())
     }
 
     @Test fun hashMismatchAtCommitIsFileChangedAndNothingIsWritten() {
-        put("userdata.json", fileText()); put("userdata.json.bak", fileText())
+        put("userdata.json", fileText())
+        put("userdata.json.bak", fileText())
         val flaky = Flaky(JavaChaldeaFileAccess(dir))
         val e = engine(flaky)
         val prep = e.prepare()
         put("userdata.json", fileText("[${userJson("""{"100":99}""")}]"))
         val changed = get("userdata.json")
-        assertEquals(ChaldeaSyncCode.FileChanged, e.commit(patch().toJson(), prep.result.sha256!!, true, prep.result.bundleSha256!!).code)
+        assertEquals(
+            ChaldeaSyncCode.FileChanged,
+            e.commit(patch().toJson(), prep.result.sha256!!, true, prep.result.bundleSha256!!).code,
+        )
         assertTrue(flaky.writes.isEmpty())
         assertContentEquals(changed, get("userdata.json"))
     }
 
     @Test fun aBundleHashThatIsBlankOrNotTheBackedUpOneIsFileChangedAndNothingIsWritten() {
-        put("userdata.json", fileText()); put("userdata.json.bak", fileText())
+        put("userdata.json", fileText())
+        put("userdata.json.bak", fileText())
         val flaky = Flaky(JavaChaldeaFileAccess(dir))
         val e = engine(flaky)
         val prep = e.prepare()
         val before = get("userdata.json")
         for (wrong in listOf("", " ", "0".repeat(64))) {
-            assertEquals(ChaldeaSyncCode.FileChanged, e.commit(patch().toJson(), prep.result.sha256!!, true, wrong).code)
+            assertEquals(
+                ChaldeaSyncCode.FileChanged,
+                e.commit(patch().toJson(), prep.result.sha256!!, true, wrong).code,
+            )
         }
         assertTrue(flaky.writes.isEmpty())
         assertContentEquals(before, get("userdata.json"))
-        assertEquals(ChaldeaSyncCode.Ok, e.commit(patch().toJson(), prep.result.sha256!!, true, prep.result.bundleSha256!!).code)
+        assertEquals(
+            ChaldeaSyncCode.Ok,
+            e.commit(patch().toJson(), prep.result.sha256!!, true, prep.result.bundleSha256!!).code,
+        )
     }
 
     @Test fun prepareFailureLeavesFilesAlone() {
         val flaky = Flaky(JavaChaldeaFileAccess(dir))
         assertEquals(ChaldeaSyncCode.NotFound, engine(flaky).prepare().result.code)
-        put("userdata.json", "not json"); put("userdata.json.bak", "also not")
+        put("userdata.json", "not json")
+        put("userdata.json.bak", "also not")
         assertEquals(ChaldeaSyncCode.InvalidJson, engine(flaky).prepare().result.code)
         assertTrue(flaky.writes.isEmpty())
         assertEquals("not json", String(get("userdata.json")))
     }
 
     @Test fun bakWriteFailureRestoresBothFilesToTheirOwnOriginals() {
-        val origJson = fileText(); val origBak = fileText("[${userJson("""{"100":42}""")}]")
-        put("userdata.json", origJson); put("userdata.json.bak", origBak)
+        val origJson = fileText()
+        val origBak = fileText("[${userJson("""{"100":42}""")}]")
+        put("userdata.json", origJson)
+        put("userdata.json.bak", origBak)
         val flaky = Flaky(JavaChaldeaFileAccess(dir), failWrite = { n, nth -> n == "userdata.json.bak" && nth == 1 })
         val r = commitAfterPrepare(engine(flaky))
         assertEquals(ChaldeaSyncCode.Restored, r.code)
@@ -150,7 +192,8 @@ class ChaldeaSyncEngineTest {
     }
 
     @Test fun failedRestoreIsReported() {
-        put("userdata.json", fileText()); put("userdata.json.bak", fileText())
+        put("userdata.json", fileText())
+        put("userdata.json.bak", fileText())
         val flaky = Flaky(JavaChaldeaFileAccess(dir), failWrite = { n, nth ->
             (n == "userdata.json.bak" && nth == 1) || (n == "userdata.json" && nth >= 2)
         })
@@ -160,7 +203,8 @@ class ChaldeaSyncEngineTest {
 
     @Test fun verifyMismatchAfterWriteRestores() {
         val orig = fileText()
-        put("userdata.json", orig); put("userdata.json.bak", orig)
+        put("userdata.json", orig)
+        put("userdata.json.bak", orig)
         val flaky = Flaky(JavaChaldeaFileAccess(dir), corruptWrite = { n, nth -> n == "userdata.json" && nth == 1 })
         val r = commitAfterPrepare(engine(flaky))
         assertEquals(ChaldeaSyncCode.Restored, r.code)
@@ -172,7 +216,8 @@ class ChaldeaSyncEngineTest {
 
     @Test fun truncatedJsonWithValidBakUsesBakAndWritesBoth() {
         val good = fileText()
-        put("userdata.json", good.take(good.length / 2)); put("userdata.json.bak", good)
+        put("userdata.json", good.take(good.length / 2))
+        put("userdata.json.bak", good)
         val prep = engine().prepare()
         assertEquals(ChaldeaBaseSource.Bak, prep.result.base)
         assertContentEquals(good.toByteArray(), prep.baseBytes)
@@ -184,8 +229,10 @@ class ChaldeaSyncEngineTest {
     }
 
     @Test fun restoreAfterBakBaseGivesEachFileItsOwnBytes() {
-        val good = fileText(); val broken = good.take(10)
-        put("userdata.json", broken); put("userdata.json.bak", good)
+        val good = fileText()
+        val broken = good.take(10)
+        put("userdata.json", broken)
+        put("userdata.json.bak", good)
         val flaky = Flaky(JavaChaldeaFileAccess(dir), failWrite = { n, nth -> n == "userdata.json.bak" && nth == 1 })
         val r = commitAfterPrepare(engine(flaky))
         assertEquals(ChaldeaSyncCode.Restored, r.code)
@@ -194,7 +241,8 @@ class ChaldeaSyncEngineTest {
     }
 
     @Test fun bothInvalidIsRefusedAndNothingIsWritten() {
-        put("userdata.json", "{broken"); put("userdata.json.bak", """{"version":3,"users":[]}""")
+        put("userdata.json", "{broken")
+        put("userdata.json.bak", """{"version":3,"users":[]}""")
         val flaky = Flaky(JavaChaldeaFileAccess(dir))
         val prep = engine(flaky).prepare()
         assertEquals(ChaldeaSyncCode.InvalidJson, prep.result.code)
@@ -219,7 +267,13 @@ class ChaldeaSyncEngineTest {
     @Test fun oversizeIsRefused() {
         put("userdata.json", fileText())
         val big = object : ChaldeaFileAccess by JavaChaldeaFileAccess(dir) {
-            override fun length(name: String) = if (name == "userdata.json") ChaldeaUserdataEditor.MAX_FILE_BYTES + 1 else 1L
+            override fun length(name: String) = if (name ==
+                "userdata.json"
+            ) {
+                ChaldeaUserdataEditor.MAX_FILE_BYTES + 1
+            } else {
+                1L
+            }
         }
         assertEquals(ChaldeaSyncCode.TooLarge, engine(big).prepare().result.code)
     }
@@ -229,7 +283,10 @@ class ChaldeaSyncEngineTest {
         val e = engine()
         val prep = e.prepare()
         assertEquals(ChaldeaSyncCode.Ok, prep.result.code)
-        assertEquals(ChaldeaSyncCode.NotFound, e.commit(patch().toJson(), prep.result.sha256!!, true, prep.result.bundleSha256!!).code)
+        assertEquals(
+            ChaldeaSyncCode.NotFound,
+            e.commit(patch().toJson(), prep.result.sha256!!, true, prep.result.bundleSha256!!).code,
+        )
         assertFalse(File(dir, "userdata.json").exists())
     }
 
@@ -242,14 +299,21 @@ class ChaldeaSyncEngineTest {
     }
 
     @Test fun editorRefusalsBecomeCodesAndNothingIsWritten() {
-        put("userdata.json", fileText()); put("userdata.json.bak", fileText())
+        put("userdata.json", fileText())
+        put("userdata.json.bak", fileText())
         val flaky = Flaky(JavaChaldeaFileAccess(dir))
         val e = engine(flaky)
         val prepared = e.prepare().result
         val sha = prepared.sha256!!
         val bundle = prepared.bundleSha256!!
-        assertEquals(ChaldeaSyncCode.AccountNotIdentified, e.commit(patch(friend = " ").toJson(), sha, true, bundle).code)
-        assertEquals(ChaldeaSyncCode.NoMatchingUser, e.commit(patch(friend = "other").toJson(), sha, false, bundle).code)
+        assertEquals(
+            ChaldeaSyncCode.AccountNotIdentified,
+            e.commit(patch(friend = " ").toJson(), sha, true, bundle).code,
+        )
+        assertEquals(
+            ChaldeaSyncCode.NoMatchingUser,
+            e.commit(patch(friend = "other").toJson(), sha, false, bundle).code,
+        )
         assertEquals(ChaldeaSyncCode.BadPatch, e.commit("not a patch", sha, true, bundle).code)
         assertTrue(flaky.writes.isEmpty())
         put("userdata.json", """{"version":5,"users":[]}""")
@@ -257,7 +321,8 @@ class ChaldeaSyncEngineTest {
     }
 
     @Test fun createdUserIsReported() {
-        put("userdata.json", fileText()); put("userdata.json.bak", fileText())
+        put("userdata.json", fileText())
+        put("userdata.json.bak", fileText())
         val r = commitAfterPrepare(engine(), patch(friend = "555"), allowCreate = true)
         assertTrue(r.created)
     }
@@ -297,7 +362,8 @@ class ChaldeaSyncEngineTest {
         val sink = ByteArrayOutputStream()
         val got = ChaldeaBackupReceiver.receive(ByteArrayInputStream(data), sink)
         assertContentEquals(data, sink.toByteArray())
-        val announced = ChaldeaSyncResult(ChaldeaSyncCode.Ok, bundleSize = data.size.toLong(), bundleSha256 = sha256Hex(data))
+        val announced =
+            ChaldeaSyncResult(ChaldeaSyncCode.Ok, bundleSize = data.size.toLong(), bundleSha256 = sha256Hex(data))
         assertTrue(ChaldeaBackupReceiver.matches(got, announced))
         assertFalse(ChaldeaBackupReceiver.matches(got, announced.copy(bundleSize = 1)))
         assertFalse(ChaldeaBackupReceiver.matches(got, announced.copy(bundleSha256 = "00")))
@@ -309,7 +375,12 @@ class ChaldeaSyncEngineTest {
     @Test fun javaFileAccessNeverCreatesAFile() {
         assertFailsWith<ChaldeaIoException> { JavaChaldeaFileAccess(dir).overwrite("userdata.json", byteArrayOf(1)) }
         assertFalse(File(dir, "userdata.json").exists())
-        assertEquals(ChaldeaIoException.Kind.NotFound, assertFailsWith<ChaldeaIoException> { JavaChaldeaFileAccess(dir).read("x") }.kind)
+        assertEquals(
+            ChaldeaIoException.Kind.NotFound,
+            assertFailsWith<ChaldeaIoException> {
+                JavaChaldeaFileAccess(dir).read("x")
+            }.kind,
+        )
     }
 
     @Test fun resultJsonRoundTripsStage2CountsAndReadsOldJsonWithZeroes() {

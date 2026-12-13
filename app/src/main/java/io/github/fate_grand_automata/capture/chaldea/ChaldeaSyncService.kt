@@ -33,11 +33,9 @@ import kotlin.system.exitProcess
 private const val COMMAND_TIMEOUT_MS = 10_000L
 private const val READER_JOIN_MS = 1_000L
 
-private fun defaultProcess(cmd: Array<out String>): Process =
-    ProcessBuilder(*cmd).redirectErrorStream(true).start()
+private fun defaultProcess(cmd: Array<out String>): Process = ProcessBuilder(*cmd).redirectErrorStream(true).start()
 
-private fun remainingNs(deadlineNs: Long): Long =
-    (deadlineNs - System.nanoTime()).coerceAtLeast(0L)
+private fun remainingNs(deadlineNs: Long): Long = (deadlineNs - System.nanoTime()).coerceAtLeast(0L)
 
 private sealed interface ProcessOutcome<out T> {
     data class Completed<T>(val exitCode: Int, val value: T) : ProcessOutcome<T>
@@ -211,8 +209,7 @@ class ChaldeaSyncService : IChaldeaSyncService.Stub() {
     internal var processFactory: (Array<out String>) -> Process = ::defaultProcess
     internal var timeoutMs: Long = COMMAND_TIMEOUT_MS
 
-    private fun run(vararg cmd: String): Shell =
-        runShell(cmd, timeoutMs, processFactory)
+    private fun run(vararg cmd: String): Shell = runShell(cmd, timeoutMs, processFactory)
 
     /** Streams a command's stdout line by line through [scan]; null when the command failed. */
     private fun <T> stream(scan: (Sequence<String>) -> T, vararg cmd: String): T? =
@@ -277,7 +274,15 @@ class ChaldeaSyncService : IChaldeaSyncService.Stub() {
             } catch (_: Throwable) {
             }
         }
-        if (ChaldeaOwnership.changed(before, owners(pkg)).isEmpty()) result else ChaldeaSyncResult(ChaldeaSyncCode.OwnerChanged, packageName = pkg)
+        if (ChaldeaOwnership.changed(
+                before,
+                owners(pkg),
+            ).isEmpty()
+        ) {
+            result
+        } else {
+            ChaldeaSyncResult(ChaldeaSyncCode.OwnerChanged, packageName = pkg)
+        }
     }
 
     override fun destroy() {
@@ -332,22 +337,25 @@ class ChaldeaSyncService : IChaldeaSyncService.Stub() {
         return (result ?: ChaldeaSyncResult(ChaldeaSyncCode.ServiceError)).toJson()
     }
 
-    override fun restore(backupFd: ParcelFileDescriptor?, expectedSha256: String?, expectedPackage: String?): String = try {
-        val pkg = choosePackage()
-        val bytes = backupFd?.let { fd ->
-            ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }
+    override fun restore(backupFd: ParcelFileDescriptor?, expectedSha256: String?, expectedPackage: String?): String =
+        try {
+            val pkg = choosePackage()
+            val bytes = backupFd?.let { fd ->
+                ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }
+            }
+            val r = if (bytes == null || expectedSha256 == null ||
+                bytes.size > 2 * ChaldeaUserdataEditor.MAX_FILE_BYTES + 64
+            ) {
+                ChaldeaSyncResult(ChaldeaSyncCode.BadPatch, packageName = pkg)
+            } else if (expectedPackage != pkg) {
+                ChaldeaSyncResult(ChaldeaSyncCode.FileChanged, packageName = pkg)
+            } else {
+                guardOwnership(pkg) { engine(pkg).restoreFromBackup(bytes, expectedSha256) }
+            }
+            r.toJson()
+        } catch (t: Throwable) {
+            ChaldeaSyncResult(ChaldeaSyncCode.ServiceError).toJson()
         }
-        val r = if (bytes == null || expectedSha256 == null || bytes.size > 2 * ChaldeaUserdataEditor.MAX_FILE_BYTES + 64) {
-            ChaldeaSyncResult(ChaldeaSyncCode.BadPatch, packageName = pkg)
-        } else if (expectedPackage != pkg) {
-            ChaldeaSyncResult(ChaldeaSyncCode.FileChanged, packageName = pkg)
-        } else {
-            guardOwnership(pkg) { engine(pkg).restoreFromBackup(bytes, expectedSha256) }
-        }
-        r.toJson()
-    } catch (t: Throwable) {
-        ChaldeaSyncResult(ChaldeaSyncCode.ServiceError).toJson()
-    }
 
     override fun commit(
         patchJson: String?,
@@ -365,7 +373,11 @@ class ChaldeaSyncService : IChaldeaSyncService.Stub() {
             // The newest-file rule now points to another package than prepare backed up.
             ChaldeaSyncResult(ChaldeaSyncCode.FileChanged, packageName = pkg)
         } else {
-            guardOwnership(pkg) { engine(pkg).commit(patchJson, expectedSha256, allowCreate, expectedBundleSha256).copy(bothPackages = bothExist()) }
+            guardOwnership(pkg) {
+                engine(
+                    pkg,
+                ).commit(patchJson, expectedSha256, allowCreate, expectedBundleSha256).copy(bothPackages = bothExist())
+            }
         }
         r.toJson()
     } catch (t: Throwable) {

@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.capture
 
-import io.github.fate_grand_automata.ui.PlayerNameText
 import android.app.Activity
 import android.os.Build
 import android.widget.Toast
@@ -47,11 +46,12 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.ui.OnResume
+import io.github.fate_grand_automata.ui.PlayerNameText
 import io.github.fate_grand_automata.util.grouped
-import java.util.Date
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Date
 
 data class CaptureMainState(
     val showButton: Boolean = false,
@@ -107,7 +107,8 @@ fun rememberCaptureMain(
     }
     fun start() {
         if (!captureButtonVisible(prefs.captureTrackerEnabled.get(), Build.VERSION.SDK_INT, gameInstalled) ||
-            !CaptureConsent.agreed(prefs.captureConsentVersion.get())) {
+            !CaptureConsent.agreed(prefs.captureConsentVersion.get())
+        ) {
             finishStart(false)
             return
         }
@@ -132,20 +133,23 @@ fun rememberCaptureMain(
         if (it.resultCode == Activity.RESULT_OK) start() else finishStart(false)
     }
     val toggle: () -> Unit = {
-        if (CaptureTracker.running.value) CaptureController.stop(context = context)
-        else agreement(false) {
-            runCatching {
-                if (!captureReadiness(context, prefs).ready) {
-                    Toast.makeText(context, R.string.capture_main_no_certificate, Toast.LENGTH_SHORT).show()
+        if (CaptureTracker.running.value) {
+            CaptureController.stop(context = context)
+        } else {
+            agreement(false) {
+                runCatching {
+                    if (!captureReadiness(context, prefs).ready) {
+                        Toast.makeText(context, R.string.capture_main_no_certificate, Toast.LENGTH_SHORT).show()
+                        finishStart(false)
+                        openSettings()
+                    } else {
+                        val intent = CaptureController.consentIntent(context)
+                        if (intent == null) start() else vpnConsent.launch(intent)
+                    }
+                }.onFailure {
                     finishStart(false)
-                    openSettings()
-                } else {
-                    val intent = CaptureController.consentIntent(context)
-                    if (intent == null) start() else vpnConsent.launch(intent)
+                    Toast.makeText(context, R.string.capture_start_failed, Toast.LENGTH_SHORT).show()
                 }
-            }.onFailure {
-                finishStart(false)
-                Toast.makeText(context, R.string.capture_start_failed, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -153,7 +157,13 @@ fun rememberCaptureMain(
         CaptureMainState(
             showButton = captureButtonVisible(enabled, Build.VERSION.SDK_INT, gameInstalled),
             running = running,
-            profiles = if (captureFeaturesAvailable(enabled, Build.VERSION.SDK_INT) && accounts.isNotEmpty()) CaptureTracker.accountSummaries(now) else emptyList(),
+            profiles = if (captureFeaturesAvailable(enabled, Build.VERSION.SDK_INT) &&
+                accounts.isNotEmpty()
+            ) {
+                CaptureTracker.accountSummaries(now)
+            } else {
+                emptyList()
+            },
             now = now,
         ),
         toggle,
@@ -180,11 +190,7 @@ fun CaptureMainButton(running: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun CaptureServiceButtons(
-    state: CaptureMainState,
-    onToggle: () -> Unit,
-    serviceButton: @Composable () -> Unit,
-) {
+fun CaptureServiceButtons(state: CaptureMainState, onToggle: () -> Unit, serviceButton: @Composable () -> Unit) {
     FlowRow(
         Modifier.fillMaxWidth().padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp, androidx.compose.ui.Alignment.End),
@@ -203,7 +209,9 @@ fun CaptureProfileRow(profiles: List<CaptureAccount>, now: Long, onClick: (Strin
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(profiles, key = { it.id }) { account ->
-            CaptureProfileCard(account.summary.copy(masterName = account.displayName), now, account.server) { onClick(account.id) }
+            CaptureProfileCard(account.summary.copy(masterName = account.displayName), now, account.server) {
+                onClick(account.id)
+            }
         }
     }
 }
@@ -214,18 +222,28 @@ fun CaptureProfileCard(summary: AccountSummary, now: Long, server: String = "KR"
     val fullAt = fullApAt(summary, now)
     Card(onClick = onClick, modifier = Modifier.width(264.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                PlayerNameText(summary.masterName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium,
-                    background = CardDefaults.cardColors().containerColor)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                PlayerNameText(
+                    summary.masterName,
+                    Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.titleMedium,
+                    background = CardDefaults.cardColors().containerColor,
+                )
                 Text(server, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
             }
             Text("AP ${summary.ap.grouped()} / ${summary.apMax.grouped()}")
             Text(
-                if (fullAt == null) stringResource(R.string.capture_ap_full)
-                else stringResource(
-                    R.string.capture_ap_full_at,
-                    android.text.format.DateFormat.getTimeFormat(context).format(Date(fullAt * 1000)),
-                ),
+                if (fullAt == null) {
+                    stringResource(R.string.capture_ap_full)
+                } else {
+                    stringResource(
+                        R.string.capture_ap_full_at,
+                        android.text.format.DateFormat.getTimeFormat(context).format(Date(fullAt * 1000)),
+                    )
+                },
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

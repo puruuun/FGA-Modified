@@ -16,7 +16,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SupportClassAutoViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val atlas: AtlasSupportRepository
+    private val atlas: AtlasSupportRepository,
 ) : ViewModel() {
     private val selector by lazy {
         val builtins = context.assets.open("Support/builtin-ids.json").bufferedReader()

@@ -1,7 +1,7 @@
 package io.github.fate_grand_automata.scripts.prefs
 
-import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
+import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
 import io.github.fate_grand_automata.scripts.enums.ShuffleCardsEnum
@@ -60,7 +60,7 @@ interface IBattleConfig : IExecutionProfile {
     val server: GameServer?
 
     val addRaidTurnDelay: Boolean
-    val raidTurnDelaySeconds : Int
+    val raidTurnDelaySeconds: Int
 
     val turnLimitRetreatEnabled: Boolean
     val turnLimitRetreatTurns: Int

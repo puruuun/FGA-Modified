@@ -10,9 +10,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.battleLogFixture
@@ -29,6 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w1000dp-h800dp-hdpi")
 class BattleLogTwoPaneTest {
     private val composeRule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(composeRule)
     private val context get() = ApplicationProvider.getApplicationContext<android.content.Context>()
 
@@ -59,9 +60,13 @@ class BattleLogTwoPaneTest {
     @Test
     fun deletingTheSelectedEntryFallsBackToNewestThenEmpty() {
         var entries by mutableStateOf(listOf(old, recent))
-        composeRule.setContent { FGATheme(darkTheme = false) {
-            LogScreenContent(entries, onDelete = { id -> entries = entries.filterNot { it.id == id } }, onClear = {})
-        } }
+        composeRule.setContent {
+            FGATheme(darkTheme = false) {
+                LogScreenContent(entries, onDelete = { id ->
+                    entries = entries.filterNot { it.id == id }
+                }, onClear = {})
+            }
+        }
         composeRule.onAllNodesWithText(old.configName)[0].performClick()
         composeRule.onNodeWithText(context.getString(R.string.battle_log_delete)).performClick()
         composeRule.onNodeWithTag("log-card:old").performClick()
@@ -81,6 +86,8 @@ class BattleLogTwoPaneTest {
     fun reasonIsIncludedInTheSecondLine() {
         val repeated = battleLogFixture("rep").copy(reasonText = context.getString(R.string.times_ran, 8))
         composeRule.setContent { FGATheme(darkTheme = false) { LogScreenContent(listOf(repeated), {}, {}) } }
-        composeRule.onNode(hasText(repeated.reasonText, substring = true) and androidx.compose.ui.test.hasTestTag("log-card:rep")).assertExists()
+        composeRule.onNode(
+            hasText(repeated.reasonText, substring = true) and androidx.compose.ui.test.hasTestTag("log-card:rep"),
+        ).assertExists()
     }
 }

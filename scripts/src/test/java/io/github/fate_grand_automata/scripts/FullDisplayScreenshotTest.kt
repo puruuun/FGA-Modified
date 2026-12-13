@@ -1,8 +1,14 @@
 package io.github.fate_grand_automata.scripts
-
-import io.github.lib_automata.*
-import io.mockk.*
-import kotlin.test.*
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.PlatformImpl
+import io.github.lib_automata.ResizedScreenshotProvider
+import io.github.lib_automata.ScreenshotService
+import io.github.lib_automata.Size
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlin.test.Test
+import kotlin.test.assertSame
 
 class FullDisplayScreenshotTest {
     @Test fun `root calibration gets an owned native frame and leaves normal resize unchanged`() {

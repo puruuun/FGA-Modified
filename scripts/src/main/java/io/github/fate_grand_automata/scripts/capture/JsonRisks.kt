@@ -13,8 +13,11 @@ internal object JsonRisks {
         while (i < n) {
             when (text[i]) {
                 '{' -> keys.add(HashSet())
+
                 '[' -> keys.add(null)
+
                 '}', ']' -> if (keys.isNotEmpty()) keys.removeAt(keys.size - 1)
+
                 '"' -> {
                     val start = i + 1
                     i = start
@@ -57,12 +60,36 @@ internal object JsonRisks {
                     sb.append(unit.toChar())
                     i += 6
                 }
-                'n' -> { sb.append('\n'); i += 2 }
-                't' -> { sb.append('\t'); i += 2 }
-                'r' -> { sb.append('\r'); i += 2 }
-                'b' -> { sb.append('\b'); i += 2 }
-                'f' -> { sb.append('\u000C'); i += 2 }
-                else -> { sb.append(e); i += 2 }
+
+                'n' -> {
+                    sb.append('\n')
+                    i += 2
+                }
+
+                't' -> {
+                    sb.append('\t')
+                    i += 2
+                }
+
+                'r' -> {
+                    sb.append('\r')
+                    i += 2
+                }
+
+                'b' -> {
+                    sb.append('\b')
+                    i += 2
+                }
+
+                'f' -> {
+                    sb.append('\u000C')
+                    i += 2
+                }
+
+                else -> {
+                    sb.append(e)
+                    i += 2
+                }
             }
         }
         val s = sb.toString()
@@ -70,7 +97,9 @@ internal object JsonRisks {
             val ch = s[k]
             if (Character.isHighSurrogate(ch)) {
                 if (k + 1 >= s.length || !Character.isLowSurrogate(s[k + 1])) return null
-            } else if (Character.isLowSurrogate(ch) && (k == 0 || !Character.isHighSurrogate(s[k - 1]))) return null
+            } else if (Character.isLowSurrogate(ch) && (k == 0 || !Character.isHighSurrogate(s[k - 1]))) {
+                return null
+            }
         }
         return s
     }

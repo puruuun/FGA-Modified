@@ -23,20 +23,22 @@ fun StorageGroup(
         title = stringResource(R.string.p_folder),
         summary = directoryName,
         icon = icon(R.drawable.ic_folder_edit),
-        onClick = onPickDirectory
+        onClick = onPickDirectory,
     )
 
     Preference(
         title = stringResource(R.string.support_menu_extract_default_support_images),
         icon = icon(Icons.Default.Image),
         onClick = extractSupportImages,
-        summary = extractSummary
+        summary = extractSummary,
     )
 
-    if (showIconDownload) Preference(
-        title = stringResource(R.string.icon_prefetch_title),
-        icon = icon(Icons.Default.Download),
-        onClick = downloadIcons,
-        summary = downloadSummary
-    )
+    if (showIconDownload) {
+        Preference(
+            title = stringResource(R.string.icon_prefetch_title),
+            icon = icon(Icons.Default.Download),
+            onClick = downloadIcons,
+            summary = downloadSummary,
+        )
+    }
 }

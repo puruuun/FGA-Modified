@@ -1,11 +1,20 @@
 package io.github.fate_grand_automata.ui.log
 
-import androidx.compose.runtime.*
-import androidx.compose.ui.test.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import io.github.fate_grand_automata.battlelog.battleLogFixture
-import io.github.fate_grand_automata.capture.*
+import io.github.fate_grand_automata.capture.CaptureLogItem
+import io.github.fate_grand_automata.capture.mixedCaptureLogs
+import io.github.fate_grand_automata.capture.outsideFixture
+import io.github.fate_grand_automata.capture.outsideNames
 import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
@@ -23,6 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w360dp-h800dp-hdpi")
 class LogProfileUiTest {
     private val rule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(rule)
     private val battle = battleLogFixture("battle").copy(accountId = "a", accountName = "Profile A")
     private val other = battleLogFixture("other").copy(accountId = "b", accountName = "Profile B")
@@ -31,9 +41,11 @@ class LogProfileUiTest {
 
     @Test fun appliedProfileSurvivesRecreationAndFiltersBothKindsAndLegacy() {
         val restoration = StateRestorationTester(rule)
-        restoration.setContent { FGATheme(false) {
-            LogScreenContent(listOf(battle, other, legacy), {}, {}, outsideEntries = listOf(outside))
-        } }
+        restoration.setContent {
+            FGATheme(false) {
+                LogScreenContent(listOf(battle, other, legacy), {}, {}, outsideEntries = listOf(outside))
+            }
+        }
         rule.onNodeWithTag("log-filter-button").performClick()
         rule.onNodeWithTag("log-filter-profile:a").performClick()
         rule.onNodeWithText("Apply").performClick()
@@ -52,10 +64,16 @@ class LogProfileUiTest {
     @Test fun savedProfileSurvivesRestoreWithEmptyLogsBeforeEntriesArrive() {
         var loaded by mutableStateOf(true)
         val restoration = StateRestorationTester(rule)
-        restoration.setContent { FGATheme(false) {
-            LogScreenContent(if (loaded) listOf(battle, other, legacy) else emptyList(), {}, {},
-                outsideEntries = if (loaded) listOf(outside) else emptyList())
-        } }
+        restoration.setContent {
+            FGATheme(false) {
+                LogScreenContent(
+                    if (loaded) listOf(battle, other, legacy) else emptyList(),
+                    {},
+                    {},
+                    outsideEntries = if (loaded) listOf(outside) else emptyList(),
+                )
+            }
+        }
         rule.onNodeWithTag("log-filter-button").performClick()
         rule.onNodeWithTag("log-filter-profile:a").performClick()
         rule.onNodeWithText("Apply").performClick()
@@ -79,10 +97,14 @@ class LogProfileUiTest {
         var entries by mutableStateOf(emptyList<CaptureLogItem>())
         var appliedProfile: String? = null
         val restoration = StateRestorationTester(rule)
-        restoration.setContent { FGATheme(false) {
-            LogFilterDialog(LogTimeFilter.All, emptySet(), null, null, 200, 0, 0,
-                entries, outsideNames, "a", {}, { _, _, _, _, _, profile, _ -> appliedProfile = profile })
-        } }
+        restoration.setContent {
+            FGATheme(false) {
+                LogFilterDialog(
+                    LogTimeFilter.All, emptySet(), null, null, 200, 0, 0,
+                    entries, outsideNames, "a", {}, { _, _, _, _, _, profile, _ -> appliedProfile = profile },
+                )
+            }
+        }
         restoration.emulateSavedInstanceStateRestore()
         rule.onNodeWithTag("log-filter-profile:all").assertIsSelected()
         rule.runOnIdle { entries = mixedCaptureLogs(listOf(battle, other, legacy), listOf(outside)) }
@@ -90,6 +112,7 @@ class LogProfileUiTest {
         rule.onNodeWithText("Apply").performClick()
         rule.runOnIdle { org.junit.Assert.assertEquals("a", appliedProfile) }
     }
+
     @Test fun removingSelectedProfilesLastLogFallsBackToAll() {
         var battles by mutableStateOf(listOf(battle, other, legacy))
         rule.setContent { FGATheme(false) { LogScreenContent(battles, {}, {}) } }
@@ -106,14 +129,23 @@ class LogProfileUiTest {
 
     @Test fun profileDraftSurvivesRecreationAndResourceChoicesFollowProfileAndTime() {
         val now = System.currentTimeMillis()
-        val recent = outside.copy(endedAt = now, period = OutsidePeriod("a", 1)
-            .add(ChangeSource.of("present/receive"), AccountDelta(items = mapOf(6510L to 1L)), 2))
-        val old = recent.copy(id = "old", endedAt = 1, period = OutsidePeriod("a", 1)
-            .add(ChangeSource.of("present/receive"), AccountDelta(items = mapOf(6001L to 1L)), 2))
+        val recent = outside.copy(
+            endedAt = now,
+            period = OutsidePeriod("a", 1)
+                .add(ChangeSource.of("present/receive"), AccountDelta(items = mapOf(6510L to 1L)), 2),
+        )
+        val old = recent.copy(
+            id = "old",
+            endedAt = 1,
+            period = OutsidePeriod("a", 1)
+                .add(ChangeSource.of("present/receive"), AccountDelta(items = mapOf(6001L to 1L)), 2),
+        )
         val restoration = StateRestorationTester(rule)
-        restoration.setContent { FGATheme(false) {
-            LogScreenContent(listOf(other), {}, {}, outsideNames, outsideEntries = listOf(recent, old))
-        } }
+        restoration.setContent {
+            FGATheme(false) {
+                LogScreenContent(listOf(other), {}, {}, outsideNames, outsideEntries = listOf(recent, old))
+            }
+        }
         rule.onNodeWithTag("log-filter-button").performClick()
         rule.onNodeWithTag("log-filter-profile:b").performClick()
         rule.onNodeWithTag("log-filter-resource:2:6510").assertDoesNotExist()

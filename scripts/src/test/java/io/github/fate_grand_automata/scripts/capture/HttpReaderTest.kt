@@ -4,17 +4,19 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.time.LocalDateTime
 import java.util.zip.GZIPOutputStream
+import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.Test
 
 class HttpReaderTest {
     private fun bytes(s: String) = s.toByteArray(Charsets.ISO_8859_1)
 
-    private fun gzip(b: ByteArray) = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(b) } }.toByteArray()
+    private fun gzip(b: ByteArray) = ByteArrayOutputStream().also { o ->
+        GZIPOutputStream(o).use { it.write(b) }
+    }.toByteArray()
 
     @Test
     fun contentLengthResponse() {
@@ -114,9 +116,7 @@ class HttpReaderTest {
     fun outOfMemoryWhileWritingDropsCaptureAndForwardsWireBytesForFixedLength() {
         val oomOnWrite = {
             object : ByteArrayOutputStream() {
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    throw OutOfMemoryError("synthetic OOM")
-                }
+                override fun write(b: ByteArray, off: Int, len: Int): Unit = throw OutOfMemoryError("synthetic OOM")
             }
         }
         val msg = bytes("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")
@@ -135,14 +135,12 @@ class HttpReaderTest {
     fun outOfMemoryWhileWritingDropsCaptureAndForwardsWireBytesForChunked() {
         val oomOnWrite = {
             object : ByteArrayOutputStream() {
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    throw OutOfMemoryError("synthetic OOM")
-                }
+                override fun write(b: ByteArray, off: Int, len: Int): Unit = throw OutOfMemoryError("synthetic OOM")
             }
         }
         val chunkedMsg = bytes(
             "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" +
-                "4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n"
+                "4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n",
         )
         val r = HttpReader(ByteArrayInputStream(chunkedMsg), bufferFactory = oomOnWrite)
         val out = ByteArrayOutputStream()
@@ -159,9 +157,7 @@ class HttpReaderTest {
     fun outOfMemoryWhileWritingDropsCaptureAndForwardsWireBytesForUntilClose() {
         val oomOnWrite = {
             object : ByteArrayOutputStream() {
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    throw OutOfMemoryError("synthetic OOM")
-                }
+                override fun write(b: ByteArray, off: Int, len: Int): Unit = throw OutOfMemoryError("synthetic OOM")
             }
         }
         val untilCloseMsg = bytes("HTTP/1.1 200 OK\r\n\r\nstreamed data until disconnect")
@@ -203,9 +199,7 @@ class HttpReaderTest {
             if (failFirst) {
                 failFirst = false
                 object : ByteArrayOutputStream() {
-                    override fun write(b: ByteArray, off: Int, len: Int) {
-                        throw OutOfMemoryError("synthetic OOM")
-                    }
+                    override fun write(b: ByteArray, off: Int, len: Int): Unit = throw OutOfMemoryError("synthetic OOM")
                 }
             } else {
                 ByteArrayOutputStream()

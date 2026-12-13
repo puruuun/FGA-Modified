@@ -13,7 +13,13 @@ object QuestEfficiency {
 
     val order: Comparator<RouteQuest> = Comparator { a, b ->
         compareValuesBy(
-            a, b, { -rank(it.recommendLv) }, { -it.bond }, { it.ap }, { it.spotId }, { it.id }
+            a,
+            b,
+            { -rank(it.recommendLv) },
+            { -it.bond },
+            { it.ap },
+            { it.spotId },
+            { it.id },
         )
     }
 }

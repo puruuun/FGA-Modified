@@ -30,11 +30,11 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.fate_grand_automata.ui.FGATheme
-import io.github.fate_grand_automata.ui.ScreenshotDir
+import io.github.fate_grand_automata.ui.SCREENSHOT_DIR
 import io.github.fate_grand_automata.ui.battle_config_item.Materials
 import io.github.fate_grand_automata.ui.battle_config_item.SupportClassPicker
 import io.github.fate_grand_automata.ui.dialog.FaceThumbnails
-import io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag
+import io.github.fate_grand_automata.ui.launcher.LAUNCHER_RESET_ALL_TAG
 import io.github.fate_grand_automata.ui.launcher.battleLauncher
 import io.github.fate_grand_automata.ui.main.MainBuildStatusRow
 import io.github.fate_grand_automata.ui.pref_support.PreferredSupport
@@ -72,7 +72,13 @@ class Small613ScreenshotTest(private val dark: Boolean, private val width: Int) 
         return PrefsCore(PrefMaker(shared), context)
     }
 
-    private fun shoot(name: String, height: Int = 800, beforeCapture: () -> Unit = {}, content: @Composable () -> Unit) {
+    private fun shoot(
+        name: String,
+        height: Int = 800,
+        beforeCapture: () -> Unit = {
+        },
+        content: @Composable () -> Unit,
+    ) {
         composeRule.shoot(dir, name, width, height, dark = dark, locale = "ko", beforeCapture = beforeCapture) {
             Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) { content() }
         }
@@ -91,7 +97,7 @@ class Small613ScreenshotTest(private val dark: Boolean, private val width: Int) 
             composeRule.waitForIdle()
         }
         composeRule.onAllNodes(isDialog()).onLast()
-            .captureRoboImage("$ScreenshotDir/$dir/${name}_${width}x800dp_ko${if (dark) "_dark" else ""}.png")
+            .captureRoboImage("$SCREENSHOT_DIR/$dir/${name}_${width}x800dp_ko${if (dark) "_dark" else ""}.png")
     }
 
     @Composable
@@ -105,6 +111,7 @@ class Small613ScreenshotTest(private val dark: Boolean, private val width: Int) 
     }
 
     @Test fun mainCollectionOff() = shoot("MainCollectionOff", 300) { mainRow(false) }
+
     @Test fun mainCollectionOn() = shoot("MainCollectionOn", 300) { mainRow(true) }
 
     @Test
@@ -121,12 +128,28 @@ class Small613ScreenshotTest(private val dark: Boolean, private val width: Int) 
     @Test
     fun servantPicker() {
         val root = File(context.cacheDir, "s613-${System.nanoTime()}").apply { mkdirs() }
-        val names = listOf("Altria Pendragon", "Artoria Pendragon (Lancer)", "Mash Kyrielight", "Emiya", "Scathach", "Merlin")
+        val names =
+            listOf("Altria Pendragon", "Artoria Pendragon (Lancer)", "Mash Kyrielight", "Emiya", "Scathach", "Merlin")
         val colors = listOf(0xFF3F51B5, 0xFF009688, 0xFFE91E63, 0xFFFF9800, 0xFF795548)
         names.dropLast(1).forEachIndexed { i, n -> png(File(root, "support/servant/$n/face.png"), colors[i].toInt()) }
         File(root, "support/servant/${names.last()}").mkdirs()
         val index = SupportThumbnailIndex { DocumentFile.fromFile(File(root, "support/servant")) }
-        val faces = FaceThumbnails { name -> index.thumbnail(name)?.let { android.graphics.drawable.BitmapDrawable(context.resources, Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(colors[names.indexOf(name) % colors.size].toInt()) }) } }
+        val faces =
+            FaceThumbnails { name ->
+                index.thumbnail(name)?.let {
+                    android.graphics.drawable.BitmapDrawable(
+                        context.resources,
+                        Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+                            eraseColor(
+                                colors[
+                                    names.indexOf(name) %
+                                        colors.size,
+                                ].toInt(),
+                            )
+                        },
+                    )
+                }
+            }
         val pref = prefs("s613").forBattleConfig("t").support.preferredServants
         pref.set(setOf(names[1], names[3]))
         shootDialog("ServantPicker", open = { composeRule.onNodeWithText("서번트 선호").performClick() }) {
@@ -161,7 +184,9 @@ class Small613ScreenshotTest(private val dark: Boolean, private val width: Int) 
     }
 
     @Test fun preferredNoServants() = preferred("PreferredNoServants", servants = false, grand = true)
+
     @Test fun preferredServantsGrandOff() = preferred("PreferredServantsGrandOff", servants = true, grand = false)
+
     @Test fun preferredServantsGrandOn() = preferred("PreferredServantsGrandOn", servants = true, grand = true)
 
     @Test
@@ -183,7 +208,9 @@ class Small613ScreenshotTest(private val dark: Boolean, private val width: Int) 
     @Test
     fun launcherLimits() {
         val fixture = CaptureLauncherFixture(context, GameServer.Jp.Original)
-        shoot("LauncherLimits", beforeCapture = { composeRule.onNodeWithTag(LauncherResetAllTag).performScrollTo() }) {
+        shoot("LauncherLimits", beforeCapture = {
+            composeRule.onNodeWithTag(LAUNCHER_RESET_ALL_TAG).performScrollTo()
+        }) {
             battleLauncher(fixture.prefs, prefsCore = fixture.core)
         }
     }
@@ -203,6 +230,8 @@ class Small613ScreenshotTest(private val dark: Boolean, private val width: Int) 
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "dark={0} width={1}")
-        fun params(): List<Array<Any?>> = listOf(false, true).flatMap { dark -> listOf(360, 1280).map { arrayOf<Any?>(dark, it) } }
+        fun params(): List<Array<Any?>> = listOf(false, true).flatMap { dark ->
+            listOf(360, 1280).map { arrayOf<Any?>(dark, it) }
+        }
     }
 }

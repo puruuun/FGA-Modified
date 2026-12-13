@@ -41,7 +41,16 @@ class RootCaScriptsTest {
     }
 
     @Test fun rejectsAllNonHashesForEveryScript() {
-        for (hash in listOf("", "BAD93D86", "bad93d8", "bad93d860", "bad93d86\n", "bad93d86;id", "../abcde", "éabcdefg")) {
+        for (hash in listOf(
+            "",
+            "BAD93D86",
+            "bad93d8",
+            "bad93d860",
+            "bad93d86\n",
+            "bad93d86;id",
+            "../abcde",
+            "éabcdefg",
+        )) {
             for (build in listOf(RootCaScripts::inject, RootCaScripts::remove, RootCaScripts::isPresent)) {
                 assertFailsWith<IllegalArgumentException> { build(34, hash, pem) }
             }
@@ -49,7 +58,13 @@ class RootCaScriptsTest {
     }
 
     @Test fun rejectsNonPrivatePathsAndShellCharacters() {
-        for (path in listOf("/sdcard/ca.pem", "/data/local/tmp/ca.pem", "$pem;id", "$pem'foo", "/data/user/0/app/cache/../ca.pem")) {
+        for (path in listOf(
+            "/sdcard/ca.pem",
+            "/data/local/tmp/ca.pem",
+            "$pem;id",
+            "$pem'foo",
+            "/data/user/0/app/cache/../ca.pem",
+        )) {
             assertFailsWith<IllegalArgumentException> { RootCaScripts.inject(34, "bad93d86", path) }
         }
     }
@@ -67,14 +82,19 @@ class RootCaScriptsTest {
     }
 
     @Test fun namespaceGuardPrecedesFirstMountInEveryScript() {
-        for (api in listOf(33, 34)) for (script in listOf(inject(api), RootCaScripts.isPresent(api, "bad93d86", pem),
-            RootCaScripts.remove(api, "bad93d86", pem))) {
-            val guard = script.indexOf("readlink /proc/self/ns/mnt")
-            assertTrue(guard > script.indexOf("FGA_DENIED"))
-            assertContains(script, "readlink /proc/1/ns/mnt")
-            assertContains(script, "FGA_WRONG_NS; exit 18")
-            listOf("mount -t tmpfs", "mount --bind", "umount").map { script.indexOf(it) }.filter { it >= 0 }
-                .forEach { assertTrue(guard in 0 until it) }
+        for (api in listOf(33, 34)) {
+            for (script in listOf(
+                inject(api),
+                RootCaScripts.isPresent(api, "bad93d86", pem),
+                RootCaScripts.remove(api, "bad93d86", pem),
+            )) {
+                val guard = script.indexOf("readlink /proc/self/ns/mnt")
+                assertTrue(guard > script.indexOf("FGA_DENIED"))
+                assertContains(script, "readlink /proc/1/ns/mnt")
+                assertContains(script, "FGA_WRONG_NS; exit 18")
+                listOf("mount -t tmpfs", "mount --bind", "umount").map { script.indexOf(it) }.filter { it >= 0 }
+                    .forEach { assertTrue(guard in 0 until it) }
+            }
         }
     }
 
@@ -91,11 +111,13 @@ class RootCaScriptsTest {
     }
 
     @Test fun neverRemountsOrWritesARealPartition() {
-        for (api in listOf(33, 34)) for (script in listOf(inject(api), RootCaScripts.remove(api, "bad93d86", pem))) {
-            assertFalse(script.contains("remount"))
-            assertFalse(script.contains(",rw"))
-            assertFalse(script.contains("blockdev"))
-            assertFalse(script.contains("/dev/block"))
+        for (api in listOf(33, 34)) {
+            for (script in listOf(inject(api), RootCaScripts.remove(api, "bad93d86", pem))) {
+                assertFalse(script.contains("remount"))
+                assertFalse(script.contains(",rw"))
+                assertFalse(script.contains("blockdev"))
+                assertFalse(script.contains("/dev/block"))
+            }
         }
     }
 }

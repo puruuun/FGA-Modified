@@ -18,11 +18,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ChaldeaWaveBoundaryTest {
-    private val fixtures = Json.parseToJsonElement(javaClass.getResource("/chaldea/converter-parity.json")!!.readText()).jsonArray
+    private val fixtures = Json.parseToJsonElement(
+        javaClass.getResource("/chaldea/converter-parity.json")!!.readText(),
+    ).jsonArray
     private fun fixture(name: String) = fixtures.first { it.jsonObject.text("name") == name }.jsonObject
 
     private fun converter(
-        fixture: JsonObject, quest: JsonObject? = null, fail: Boolean = false, requests: MutableList<String> = mutableListOf()
+        fixture: JsonObject,
+        quest: JsonObject? = null,
+        fail: Boolean = false,
+        requests: MutableList<String> = mutableListOf(),
     ) = ChaldeaCommandConverter(object : ChaldeaMetadata {
         val metadata = fixture.getValue("metadata").jsonObject
         override suspend fun servant(id: Int) = metadata.getValue("svt-$id").jsonObject
@@ -35,8 +40,16 @@ class ChaldeaWaveBoundaryTest {
         }
     })
 
-    private fun stages(count: Int) =
-        JsonObject(mapOf("id" to JsonPrimitive(94150847), "stages" to JsonArray(List(count) { JsonObject(emptyMap()) })))
+    private fun stages(count: Int) = JsonObject(
+        mapOf(
+            "id" to JsonPrimitive(94150847),
+            "stages" to JsonArray(
+                List(count) {
+                    JsonObject(emptyMap())
+                },
+            ),
+        ),
+    )
 
     // #180
     private fun url(fixture: JsonObject, id: Int = 94150847, phase: Int = 1): String {

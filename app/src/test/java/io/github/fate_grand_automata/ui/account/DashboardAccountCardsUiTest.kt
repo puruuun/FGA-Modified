@@ -1,15 +1,34 @@
 package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import io.github.fate_grand_automata.battlelog.battleLogFixture
-import io.github.fate_grand_automata.capture.*
-import io.github.fate_grand_automata.scripts.capture.*
+import io.github.fate_grand_automata.capture.AtlasBasic
+import io.github.fate_grand_automata.capture.DashboardClassBoard
+import io.github.fate_grand_automata.capture.DashboardCommandCodes
+import io.github.fate_grand_automata.capture.DashboardEquip
+import io.github.fate_grand_automata.capture.DashboardPresent
+import io.github.fate_grand_automata.capture.DashboardPresentBox
+import io.github.fate_grand_automata.capture.DashboardSummon
+import io.github.fate_grand_automata.capture.DashboardSummonLog
+import io.github.fate_grand_automata.capture.DashboardSummons
+import io.github.fate_grand_automata.capture.dashboardData
+import io.github.fate_grand_automata.capture.dashboardState
+import io.github.fate_grand_automata.scripts.capture.FriendGrandSlot
+import io.github.fate_grand_automata.scripts.capture.FriendSlot
+import io.github.fate_grand_automata.scripts.capture.OwnDeck
+import io.github.fate_grand_automata.scripts.capture.OwnFormations
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.screenshotRules
-import org.junit.Assert.*
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +41,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "ko-w360dp-h2400dp-hdpi")
 class DashboardAccountCardsUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val fixture by lazy { DashboardUiFixture() }
 
@@ -48,7 +68,9 @@ class DashboardAccountCardsUiTest {
         val presentState = dashboardState(
             "userPresentBox" to buildList {
                 entries.forEach { entry ->
-                    add("""{"giftType":${entry.giftType},"objectId":${entry.objectId},"num":${entry.count},"message":"SECRET-GIFT-MESSAGE"}""")
+                    add(
+                        """{"giftType":${entry.giftType},"objectId":${entry.objectId},"num":${entry.count},"message":"SECRET-GIFT-MESSAGE"}""",
+                    )
                 }
                 add("""{"giftType":1,"objectId":9001,"num":1,"message":"SECRET-GIFT-MESSAGE"}""")
                 add("""{"giftType":1,"objectId":9002,"num":1,"message":"SECRET-GIFT-MESSAGE"}""")
@@ -181,13 +203,17 @@ class DashboardAccountCardsUiTest {
         val data = fixture.data.copy(
             presentBox = DashboardPresentBox(totalCount = 1, entries = listOf(DashboardPresent(2, 6510L, 1L))),
             formations = OwnFormations(
-                main = listOf(OwnDeck(1L, 1, listOf(FriendSlot(deckId = 1L, classId = 0, svtId = 1L, lv = 90, np = 1)))),
+                main = listOf(
+                    OwnDeck(1L, 1, listOf(FriendSlot(deckId = 1L, classId = 0, svtId = 1L, lv = 90, np = 1))),
+                ),
                 event = emptyList(),
                 grand = listOf(FriendGrandSlot(seat = 1, svtId = 1L, lv = 90, np = 1)),
             ),
             equips = listOf(DashboardEquip(id = 200L, level = 10L, equipped = true)),
             commandCodes = DashboardCommandCodes(ownedIds = listOf(501L), total = 1),
-            classBoards = listOf(DashboardClassBoard(1L, "세이버", null, acquired = 3, unlockedLocks = 1, squareTotal = 10, lockTotal = 2)),
+            classBoards = listOf(
+                DashboardClassBoard(1L, "세이버", null, acquired = 3, unlockedLocks = 1, squareTotal = 10, lockTotal = 2),
+            ),
             summons = DashboardSummons(
                 friendPointTotal = 100L,
                 otherSummons = listOf(DashboardSummon(10L, "픽업", "stone", null, null, 11L)),
@@ -206,7 +232,9 @@ class DashboardAccountCardsUiTest {
         }
 
         val navOrder = DashboardSection.entries.filter { it != DashboardSection.EventMissions }
-        val lefts = navOrder.map { compose.onNodeWithTag("dashboard-nav:${it.name}").fetchSemanticsNode().positionInRoot.x }
+        val lefts = navOrder.map {
+            compose.onNodeWithTag("dashboard-nav:${it.name}").fetchSemanticsNode().positionInRoot.x
+        }
         lefts.zipWithNext().forEach { (a, b) -> assertTrue("tab order $lefts", a < b) }
 
         val blocksBySection = mapOf(
@@ -218,9 +246,14 @@ class DashboardAccountCardsUiTest {
         )
         blocksBySection.forEach { (section, blocks) ->
             select(section)
-            val tops = blocks.map { compose.onNodeWithTag("dashboard-section:$it").fetchSemanticsNode().positionInRoot.y }
+            val tops = blocks.map {
+                compose.onNodeWithTag("dashboard-section:$it").fetchSemanticsNode().positionInRoot.y
+            }
             for (i in 0 until tops.lastIndex) {
-                assertTrue("section $section: block ${blocks[i]} (top=${tops[i]}) above ${blocks[i + 1]} (top=${tops[i + 1]})", tops[i] < tops[i + 1])
+                assertTrue(
+                    "section $section: block ${blocks[i]} (top=${tops[i]}) above ${blocks[i + 1]} (top=${tops[i + 1]})",
+                    tops[i] < tops[i + 1],
+                )
             }
         }
         compose.onNodeWithTag("dashboard-section:6").assertDoesNotExist()
@@ -239,9 +272,33 @@ class DashboardAccountCardsUiTest {
     fun classScoreShowsProgressCompleteBadgeAndUnknownFallback() {
         val data = fixture.data.copy(
             classBoards = listOf(
-                DashboardClassBoard(1L, "세이버 스코어", null, acquired = 10, unlockedLocks = 2, squareTotal = 10, lockTotal = 2),
-                DashboardClassBoard(2L, "아처 스코어", null, acquired = 3, unlockedLocks = 1, squareTotal = 10, lockTotal = 2),
-                DashboardClassBoard(99L, null, null, acquired = 4, unlockedLocks = 1, squareTotal = null, lockTotal = null),
+                DashboardClassBoard(
+                    1L,
+                    "세이버 스코어",
+                    null,
+                    acquired = 10,
+                    unlockedLocks = 2,
+                    squareTotal = 10,
+                    lockTotal = 2,
+                ),
+                DashboardClassBoard(
+                    2L,
+                    "아처 스코어",
+                    null,
+                    acquired = 3,
+                    unlockedLocks = 1,
+                    squareTotal = 10,
+                    lockTotal = 2,
+                ),
+                DashboardClassBoard(
+                    99L,
+                    null,
+                    null,
+                    acquired = 4,
+                    unlockedLocks = 1,
+                    squareTotal = null,
+                    lockTotal = null,
+                ),
             ),
         )
         content { AccountDashboardContent(data, fixture.names, "Alias", {}, {}, initialSection = 13) }
@@ -261,7 +318,15 @@ class DashboardAccountCardsUiTest {
     @Test
     fun classScoreCollapsesToThreeBoardsAndTogglesWithFiveBoards() {
         val boards = (1L..5L).map { id ->
-            DashboardClassBoard(id, "보드 $id", null, acquired = id.toInt(), unlockedLocks = 1, squareTotal = 10, lockTotal = 2)
+            DashboardClassBoard(
+                id,
+                "보드 $id",
+                null,
+                acquired = id.toInt(),
+                unlockedLocks = 1,
+                squareTotal = 10,
+                lockTotal = 2,
+            )
         }
         val data = fixture.data.copy(classBoards = boards)
         content { AccountDashboardContent(data, fixture.names, "Alias", {}, {}, initialSection = 13) }
@@ -297,7 +362,15 @@ class DashboardAccountCardsUiTest {
     @Test
     fun classScoreHidesToggleWhenThreeOrFewerBoards() {
         val boards = (1L..3L).map { id ->
-            DashboardClassBoard(id, "보드 $id", null, acquired = id.toInt(), unlockedLocks = 1, squareTotal = 10, lockTotal = 2)
+            DashboardClassBoard(
+                id,
+                "보드 $id",
+                null,
+                acquired = id.toInt(),
+                unlockedLocks = 1,
+                squareTotal = 10,
+                lockTotal = 2,
+            )
         }
         val data = fixture.data.copy(classBoards = boards)
         content { AccountDashboardContent(data, fixture.names, "Alias", {}, {}, initialSection = 13) }

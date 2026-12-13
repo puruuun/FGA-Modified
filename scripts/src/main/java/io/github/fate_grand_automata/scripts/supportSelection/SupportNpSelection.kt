@@ -10,7 +10,7 @@ import javax.inject.Inject
 class SupportNpSelection @Inject constructor(
     api: IFgoAutomataApi,
     private val supportPrefs: ISupportPreferences,
-    private val reader: SupportNpLevelReader
+    private val reader: SupportNpLevelReader,
 ) : IFgoAutomataApi by api {
     /** [screen] and [row] only name the reader's diagnostics record. */
     fun check(bounds: SupportBounds, screen: Int = -1, row: Int = -1): Boolean {

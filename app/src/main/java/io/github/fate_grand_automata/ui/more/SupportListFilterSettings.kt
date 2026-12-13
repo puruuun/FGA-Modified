@@ -75,9 +75,11 @@ internal fun SupportListLastResultLine(modifier: Modifier = Modifier) {
     val last by SupportListLastResult.last.collectAsStateWithLifecycle()
     val text = when (val result = last) {
         null -> return
+
         is SupportListLastResult.Result.Filtered -> result.counts.let {
             stringResource(R.string.capture_support_filter_last, it.followersAfter, it.followersBefore)
         }
+
         SupportListLastResult.Result.Unchanged -> stringResource(R.string.capture_support_filter_last_unchanged)
     }
     Text(text, modifier, style = MaterialTheme.typography.bodySmall)
@@ -92,7 +94,9 @@ fun SupportListFilterScreen(
     prefs: PrefsCore,
     editProfile: (String) -> Unit,
     /** The name dialog; a test passes its own, as Robolectric never gets idle with a focused text field in a dialog. */
-    nameDialog: ProfileNameDialogContent = { title, initial, onDismiss, onConfirm -> ProfileNameDialog(title, initial, onDismiss, onConfirm) },
+    nameDialog: ProfileNameDialogContent = { title, initial, onDismiss, onConfirm ->
+        ProfileNameDialog(title, initial, onDismiss, onConfirm)
+    },
 ) {
     val ids by prefs.supportFilterProfiles.remember()
     var adding by remember { mutableStateOf(false) }
@@ -113,33 +117,39 @@ fun SupportListFilterScreen(
                         color = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { adding = true }, modifier = Modifier.testTag(SupportFilterAddProfileTag)) {
+                    TextButton(onClick = {
+                        adding = true
+                    }, modifier = Modifier.testTag(SUPPORT_FILTER_ADD_PROFILE_TAG)) {
                         Icon(Icons.Default.Add, contentDescription = null)
                         Text(stringResource(R.string.support_filter_profile_add))
                     }
                 }
             }
-            if (profiles.isEmpty()) item {
-                Text(
-                    stringResource(R.string.support_filter_profiles_none),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(16.dp),
-                )
+            if (profiles.isEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.support_filter_profiles_none),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
             }
             items(profiles, key = { it.id }) { profile ->
                 ProfileRow(prefs, profile, nameDialog, edit = { editProfile(profile.id) }, renamed = { names++ })
             }
         }
     }
-    if (adding) nameDialog(
-        stringResource(R.string.support_filter_profile_add),
-        "",
-        { adding = false },
-        { name ->
-            adding = false
-            editProfile(prefs.addSupportFilterProfile(name).id)
-        },
-    )
+    if (adding) {
+        nameDialog(
+            stringResource(R.string.support_filter_profile_add),
+            "",
+            { adding = false },
+            { name ->
+                adding = false
+                editProfile(prefs.addSupportFilterProfile(name).id)
+            },
+        )
+    }
 }
 
 @Composable
@@ -152,7 +162,10 @@ private fun ProfileRow(
 ) {
     val context = LocalContext.current
     val name by profile.name.remember()
-    val changes = remember(profile) { SupportFilterSettings.changes(profile.support).map { SupportFilterSettings.of(profile.support) } }
+    val changes =
+        remember(profile) {
+            SupportFilterSettings.changes(profile.support).map { SupportFilterSettings.of(profile.support) }
+        }
     val settings by changes.collectAsState(initial = SupportFilterSettings.of(profile.support))
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -162,7 +175,7 @@ private fun ProfileRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
-            .testTag("$SupportFilterProfileRowTag${profile.id}"),
+            .testTag("$SUPPORT_FILTER_PROFILE_ROW_TAG${profile.id}"),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -172,7 +185,7 @@ private fun ProfileRow(
             Column(
                 Modifier
                     .weight(1f)
-                    .padding(start = 16.dp, top = 12.dp, bottom = 12.dp)
+                    .padding(start = 16.dp, top = 12.dp, bottom = 12.dp),
             ) {
                 Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(supportFilterSummary(settings), style = MaterialTheme.typography.bodySmall)
@@ -182,49 +195,66 @@ private fun ProfileRow(
                     prefs.loadSupportFilter(profile.support, SupportFilterSource.Profile, name)
                     Toast.makeText(context, used, Toast.LENGTH_SHORT).show()
                 },
-                modifier = Modifier.testTag("$SupportFilterUseProfileTag${profile.id}"),
+                modifier = Modifier.testTag("$SUPPORT_FILTER_USE_PROFILE_TAG${profile.id}"),
             ) { Text(stringResource(R.string.support_filter_profile_use)) }
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.testTag("$SupportFilterProfileMenuTag${profile.id}")) {
+                IconButton(onClick = {
+                    menu = true
+                }, modifier = Modifier.testTag("$SUPPORT_FILTER_PROFILE_MENU_TAG${profile.id}")) {
                     Icon(Icons.Default.MoreVert, contentDescription = null)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.support_filter_profile_rename)) },
-                        onClick = { menu = false; renaming = true },
-                        modifier = Modifier.testTag(SupportFilterRenameTag),
+                        onClick = {
+                            menu = false
+                            renaming = true
+                        },
+                        modifier = Modifier.testTag(SUPPORT_FILTER_RENAME_TAG),
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.support_filter_profile_delete)) },
-                        onClick = { menu = false; deleting = true },
-                        modifier = Modifier.testTag(SupportFilterDeleteTag),
+                        onClick = {
+                            menu = false
+                            deleting = true
+                        },
+                        modifier = Modifier.testTag(SUPPORT_FILTER_DELETE_TAG),
                     )
                 }
             }
         }
     }
-    if (renaming) nameDialog(
-        stringResource(R.string.support_filter_profile_rename),
-        name,
-        { renaming = false },
-        {
-            renaming = false
-            profile.name.set(it)
-            renamed()
-        },
-    )
-    if (deleting) AlertDialog(
-        onDismissRequest = { deleting = false },
-        title = { Text(stringResource(R.string.support_filter_profile_delete)) },
-        text = { Text(stringResource(R.string.support_filter_profile_delete_confirm, name)) },
-        confirmButton = {
-            TextButton(
-                onClick = { deleting = false; prefs.removeSupportFilterProfile(profile.id) },
-                modifier = Modifier.testTag(SupportFilterDeleteConfirmTag),
-            ) { Text(stringResource(R.string.support_filter_profile_delete)) }
-        },
-        dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(android.R.string.cancel)) } },
-    )
+    if (renaming) {
+        nameDialog(
+            stringResource(R.string.support_filter_profile_rename),
+            name,
+            { renaming = false },
+            {
+                renaming = false
+                profile.name.set(it)
+                renamed()
+            },
+        )
+    }
+    if (deleting) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(stringResource(R.string.support_filter_profile_delete)) },
+            text = { Text(stringResource(R.string.support_filter_profile_delete_confirm, name)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleting = false
+                        prefs.removeSupportFilterProfile(profile.id)
+                    },
+                    modifier = Modifier.testTag(SUPPORT_FILTER_DELETE_CONFIRM_TAG),
+                ) { Text(stringResource(R.string.support_filter_profile_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleting = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
 }
 
 /** Title, initial name, dismiss, and confirm with the name as [profileName] gives it. */
@@ -264,8 +294,11 @@ fun SupportFilterProfileScreen(prefs: PrefsCore, id: String, supportVm: SupportV
     val scope = rememberCoroutineScope()
     OnResume {
         scope.launch(Dispatchers.IO) {
-            if (supportVm.shouldExtractSupportImages) supportVm.performSupportImageExtraction(context)
-            else supportVm.refresh(context)
+            if (supportVm.shouldExtractSupportImages) {
+                supportVm.performSupportImageExtraction(context)
+            } else {
+                supportVm.refresh(context)
+            }
         }
     }
     SupportFilterProfile(prefs, prefs.forSupportFilterProfile(id), supportVm)
@@ -303,7 +336,7 @@ internal fun ImportFromBattleConfig(prefs: PrefsCore, profile: SupportFilterProf
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .testTag(ImportFromBattleConfigTag),
+            .testTag(IMPORT_FROM_BATTLE_CONFIG_TAG),
     ) { Text(stringResource(R.string.support_list_filter_import)) }
     if (!open) return
     val configs = remember {
@@ -330,7 +363,7 @@ internal fun ImportFromBattleConfig(prefs: PrefsCore, profile: SupportFilterProf
                                 Toast.makeText(context, imported, Toast.LENGTH_SHORT).show()
                             }
                             .padding(vertical = 12.dp)
-                            .testTag("$ImportConfigTag${config.id}"),
+                            .testTag("$IMPORT_CONFIG_TAG${config.id}"),
                     )
                 }
             }
@@ -338,12 +371,12 @@ internal fun ImportFromBattleConfig(prefs: PrefsCore, profile: SupportFilterProf
     )
 }
 
-internal const val ImportFromBattleConfigTag = "supportListFilter:import"
-internal const val ImportConfigTag = "supportListFilter:import:"
-internal const val SupportFilterAddProfileTag = "supportListFilter:addProfile"
-internal const val SupportFilterProfileRowTag = "supportListFilter:profile:"
-internal const val SupportFilterUseProfileTag = "supportListFilter:use:"
-internal const val SupportFilterProfileMenuTag = "supportListFilter:menu:"
-internal const val SupportFilterRenameTag = "supportListFilter:rename"
-internal const val SupportFilterDeleteTag = "supportListFilter:delete"
-internal const val SupportFilterDeleteConfirmTag = "supportListFilter:deleteConfirm"
+internal const val IMPORT_FROM_BATTLE_CONFIG_TAG = "supportListFilter:import"
+internal const val IMPORT_CONFIG_TAG = "supportListFilter:import:"
+internal const val SUPPORT_FILTER_ADD_PROFILE_TAG = "supportListFilter:addProfile"
+internal const val SUPPORT_FILTER_PROFILE_ROW_TAG = "supportListFilter:profile:"
+internal const val SUPPORT_FILTER_USE_PROFILE_TAG = "supportListFilter:use:"
+internal const val SUPPORT_FILTER_PROFILE_MENU_TAG = "supportListFilter:menu:"
+internal const val SUPPORT_FILTER_RENAME_TAG = "supportListFilter:rename"
+internal const val SUPPORT_FILTER_DELETE_TAG = "supportListFilter:delete"
+internal const val SUPPORT_FILTER_DELETE_CONFIRM_TAG = "supportListFilter:deleteConfirm"

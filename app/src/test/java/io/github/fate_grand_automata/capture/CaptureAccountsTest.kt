@@ -2,24 +2,45 @@ package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.AccountState
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class CaptureAccountsTest {
     @Test fun krFriendPointSummonMergesNewServantAndCeRowsAndKeepsExistingCards() {
         val store = store()
         val target = "https://yfgo-game.netmarble.com/gacha/draw"
-        store.apply("https://yfgo-game.netmarble.com/login/top",
-            outsideLogin(svts = """[{"userId":"fictionalA","id":1001,"svtId":100100,"lv":1}]"""), 1)
+        store.apply(
+            "https://yfgo-game.netmarble.com/login/top",
+            outsideLogin(svts = """[{"userId":"fictionalA","id":1001,"svtId":100100,"lv":1}]"""),
+            1,
+        )
         val response = assertNotNull(store.apply(target, outsideFriendPointSummon(), 2))
         val state = assertNotNull(response.next)
         assertEquals(3, state.tables.getValue("userSvt").size)
-        assertEquals(setOf(1001L, 1002L, 1003L), state.tables.getValue("userSvt").map { it.jsonObject.getValue("id").jsonPrimitive.long }.toSet())
-        assertEquals(AccountDelta(
-            svts = mapOf(100100L to 1L, 9700010L to 1L), friendPoint = -200),
-            AccountDelta.between(response.previous, state))
+        assertEquals(
+            setOf(1001L, 1002L, 1003L),
+            state.tables.getValue("userSvt").map {
+                it.jsonObject.getValue("id").jsonPrimitive.long
+            }.toSet(),
+        )
+        assertEquals(
+            AccountDelta(svts = mapOf(100100L to 1L, 9700010L to 1L), friendPoint = -200),
+            AccountDelta.between(response.previous, state),
+        )
         store.save()
         assertEquals(state, store().state)
         val repeated = assertNotNull(store.apply(target, outsideFriendPointSummon(), 3))
@@ -30,12 +51,16 @@ class CaptureAccountsTest {
     private fun kr(path: String) = "https://yfgo-game.netmarble.com/$path"
     private fun jp(path: String) = "https://game.fate-go.jp/$path"
     private fun body(text: String) = Json.parseToJsonElement(text).jsonObject
-    private fun login(id: Int, name: String = "Master $id") = body("""{"response":[{"nid":"login","resCode":"00"}],
-        "cache":{"replaced":{"userGame":[{"userId":$id,"name":"$name"}],"userItem":[{"userId":$id,"itemId":100,"num":5}]}}}""")
-    private fun item(id: Int, num: Int) = body("""{"cache":{"updated":{"userItem":[{"userId":$id,"itemId":100,"num":$num}]}}}""")
+    private fun login(id: Int, name: String = "Master $id") = body(
+        """{"response":[{"nid":"login","resCode":"00"}],
+        "cache":{"replaced":{"userGame":[{"userId":$id,"name":"$name"}],"userItem":[{"userId":$id,"itemId":100,"num":5}]}}}""",
+    )
+    private fun item(id: Int, num: Int) =
+        body("""{"cache":{"updated":{"userItem":[{"userId":$id,"itemId":100,"num":$num}]}}}""")
     private fun idLessItem(num: Int) = body("""{"cache":{"updated":{"userItem":[{"itemId":100,"num":$num}]}}}""")
     private fun store() = CaptureAccounts().apply { load(directory) }
-    private fun fruit(store: CaptureAccounts, id: String) = store.accounts(100).first { it.id == id }.summary.goldenApples
+    private fun fruit(store: CaptureAccounts, id: String) =
+        store.accounts(100).first { it.id == id }.summary.goldenApples
 
     @Test fun jpAndKrMetadataStaySeparateAfterSaveAndReload() {
         val store = store()
@@ -76,7 +101,10 @@ class CaptureAccountsTest {
         val store = CaptureAccounts(warnings::add)
         store.apply(kr("login/top"), login(7001), 10)
         val previous = store.states.toMap()
-        val conflict = body("""{"cache":{"updated":{"userItem":[{"userId":7001,"itemId":100,"num":1}],"userGame":[{"userId":7002}]}}}""")
+        val conflict =
+            body(
+                """{"cache":{"updated":{"userItem":[{"userId":7001,"itemId":100,"num":1}],"userGame":[{"userId":7002}]}}}""",
+            )
         assertNull(store.apply(kr("battle/result"), conflict, 20))
         assertEquals(previous, store.states)
         assertEquals("7001", store.currentId)
@@ -281,7 +309,12 @@ class CaptureAccountsTest {
     @Test fun unknownHostAndRelativePathAreDroppedIdentifiedOrNot() {
         val store = store()
         store.apply(kr("login/top"), login(7001), 10)
-        for (bad in listOf("login/top", "/login/top", "https://example.com/login/top", "https://example.com/item/use")) {
+        for (bad in listOf(
+            "login/top",
+            "/login/top",
+            "https://example.com/login/top",
+            "https://example.com/item/use",
+        )) {
             assertNull(store.apply(bad, login(7002), 20))
             assertNull(store.apply(bad, item(7001, 1), 20))
             assertNull(store.apply(bad, idLessItem(1), 20))
@@ -308,7 +341,10 @@ class CaptureAccountsTest {
         val afterRename = store.accounts(100).single()
         assertTrue(afterRename.revision > afterItem.revision)
 
-        val friendTop = body("""{"cache":{"replaced":{"tblFriend":[{"userId":7001,"friendId":11},{"userId":12,"friendId":7001}]},"updated":{"otherUserGame":[{"userId":11,"userName":"Friend"}]}}}""")
+        val friendTop =
+            body(
+                """{"cache":{"replaced":{"tblFriend":[{"userId":7001,"friendId":11},{"userId":12,"friendId":7001}]},"updated":{"otherUserGame":[{"userId":11,"userName":"Friend"}]}}}""",
+            )
         assertTrue(store.applyFriends("7001", kr("friend/top"), friendTop, 100))
         val afterFriends = store.accounts(100).single()
         assertTrue(afterFriends.revision > afterRename.revision)

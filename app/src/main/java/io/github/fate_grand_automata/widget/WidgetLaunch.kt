@@ -57,9 +57,15 @@ class WidgetLaunchRequests {
     var accountPending by mutableStateOf<String?>(null)
         private set
 
-    fun requestStart() { startPending = true }
-    fun requestCaptureStart() { captureStartPending = true }
-    fun requestAccount(id: String) { accountPending = id }
+    fun requestStart() {
+        startPending = true
+    }
+    fun requestCaptureStart() {
+        captureStartPending = true
+    }
+    fun requestAccount(id: String) {
+        accountPending = id
+    }
 
     fun takeStart(): Boolean = startPending.also { startPending = false }
     fun takeCaptureStart(): Boolean = captureStartPending.also { captureStartPending = false }
@@ -120,11 +126,7 @@ fun WidgetCaptureStartEffect(requests: WidgetLaunchRequests, running: Boolean, o
 
 /** Runs [onStart] once for a pending widget start; a service that is already running is left alone. */
 @Composable
-fun WidgetStartEffect(
-    requests: WidgetLaunchRequests,
-    serviceStarted: () -> Boolean,
-    onStart: () -> Unit,
-) {
+fun WidgetStartEffect(requests: WidgetLaunchRequests, serviceStarted: () -> Boolean, onStart: () -> Unit) {
     val pending = requests.startPending
     LaunchedEffect(pending) {
         if (pending && requests.takeStart() && !serviceStarted()) onStart()

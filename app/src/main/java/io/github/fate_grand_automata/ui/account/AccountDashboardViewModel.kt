@@ -6,16 +6,52 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.battlelog.BattleLogRepository
-import io.github.fate_grand_automata.capture.*
+import io.github.fate_grand_automata.capture.CaptureTracker
+import io.github.fate_grand_automata.capture.DashboardData
+import io.github.fate_grand_automata.capture.DashboardProgress
+import io.github.fate_grand_automata.capture.DashboardProgressLoader
+import io.github.fate_grand_automata.capture.DashboardProjectionCache
+import io.github.fate_grand_automata.capture.DashboardStateTables
+import io.github.fate_grand_automata.capture.EventInfoStore
+import io.github.fate_grand_automata.capture.EventMissionLoader
+import io.github.fate_grand_automata.capture.EventMissionStore
+import io.github.fate_grand_automata.capture.GameNameMap
+import io.github.fate_grand_automata.capture.GameNames
+import io.github.fate_grand_automata.capture.QuestRecordsState
+import io.github.fate_grand_automata.capture.RecordNameStatus
+import io.github.fate_grand_automata.capture.RecordsKey
+import io.github.fate_grand_automata.capture.RecordsLoader
+import io.github.fate_grand_automata.capture.ShopRecords
+import io.github.fate_grand_automata.capture.ShopRecordsState
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
+import io.github.fate_grand_automata.capture.eventMissionRawTables
+import io.github.fate_grand_automata.capture.readUserQuest
+import io.github.fate_grand_automata.capture.readUserShop
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.key
 import io.github.fate_grand_automata.prefs.core.walkthroughModeOf
 import io.github.fate_grand_automata.prefs.core.walkthroughViewOf
 import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
@@ -30,18 +66,27 @@ internal data class DashboardVersion(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AccountDashboardViewModel @Inject constructor(
-    repository: BattleLogRepository, @ApplicationContext context: Context, private val prefs: PrefsCore,
+    repository: BattleLogRepository,
+    @ApplicationContext context: Context,
+    private val prefs: PrefsCore,
 ) : ViewModel() {
     internal val names = MutableStateFlow(GameNameMap())
-    internal val battles = repository.entries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    internal val battles = repository.entries.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        emptyList(),
+    )
     private val versions = mutableMapOf<String, StateFlow<DashboardVersion>>()
 
     private var customCache: GameNames? = null
     private val cache by lazy { customCache ?: GameNames(File(context.filesDir, "capture/names")) }
     private val appContext = context
     private val progressLoader by lazy {
-        DashboardProgressLoader(AtlasRouteRepository(File(appContext.cacheDir, "atlas-weekly")), EventInfoStore(File(appContext.cacheDir, "dashboard-events")),
-            allowDownload = { !ChaldeaSyncManager.isScriptRunning })
+        DashboardProgressLoader(
+            AtlasRouteRepository(File(appContext.cacheDir, "atlas-weekly")),
+            EventInfoStore(File(appContext.cacheDir, "dashboard-events")),
+            allowDownload = { !ChaldeaSyncManager.isScriptRunning },
+        )
     }
 
     private suspend fun storedTable(userId: String, table: String): String? =
@@ -73,7 +118,9 @@ class AccountDashboardViewModel @Inject constructor(
     }
     private val eventMissionLoader by lazy {
         EventMissionLoader(
-            EventMissionStore(File(appContext.cacheDir, "event-missions"), allowDownload = { !ChaldeaSyncManager.isScriptRunning }),
+            EventMissionStore(File(appContext.cacheDir, "event-missions"), allowDownload = {
+                !ChaldeaSyncManager.isScriptRunning
+            }),
             allowDownload = { !ChaldeaSyncManager.isScriptRunning },
         )
     }
@@ -86,19 +133,28 @@ class AccountDashboardViewModel @Inject constructor(
         }
         val mode = prefs.walkthroughMode.asFlow().map(::walkthroughModeOf)
         val controller = EventMissionController(
-            viewModelScope, keys, mode,
+            viewModelScope,
+            keys,
+            mode,
             read = { withContext(Dispatchers.IO) { CaptureTracker.loadState(userId)?.let(::eventMissionRawTables) } },
             load = { server, raw, m, recalculate, now -> eventMissionLoader.load(server, raw, m, recalculate, now) },
         )
         EventMissionsSource(
-            controller.state, controller::recalculate, prefs.walkthroughView.asFlow().map(::walkthroughViewOf),
-            { prefs.walkthroughMode.set(it.key()) }, { prefs.walkthroughView.set(it.key()) },
+            controller.state,
+            controller::recalculate,
+            prefs.walkthroughView.asFlow().map(::walkthroughViewOf),
+            { prefs.walkthroughMode.set(it.key()) },
+            { prefs.walkthroughView.set(it.key()) },
         )
     }
 
     internal constructor(repository: BattleLogRepository, context: Context, namesCache: GameNames) : this(
-        repository, context,
-        PrefsCore(PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)), context),
+        repository,
+        context,
+        PrefsCore(
+            PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)),
+            context,
+        ),
     ) {
         customCache = namesCache
     }
@@ -116,15 +172,25 @@ class AccountDashboardViewModel @Inject constructor(
         CaptureTracker.accounts
             .onStart { CaptureTracker.init(appContext) }
             .map { accounts -> accounts.find { it.id == userId } }
-            .distinctUntilChangedBy { p -> listOf(p?.revision, p?.displayName, p?.friendCount, p?.friendUpdatedAt, p?.server) }
+            .distinctUntilChangedBy { p ->
+                listOf(p?.revision, p?.displayName, p?.friendCount, p?.friendUpdatedAt, p?.server)
+            }
             .mapLatest { profile ->
                 val server = profile?.server ?: "KR"
-                val data = if (profile != null && lastData != null && profile.revision == lastRevision && server == lastServer) {
+                val data = if (profile != null && lastData != null && profile.revision == lastRevision &&
+                    server == lastServer
+                ) {
                     lastData
                 } else {
                     val state = if (profile == null) null else CaptureTracker.loadState(userId)
                     val tables = state?.let(::DashboardStateTables)
-                    val atlas = if (tables == null) names.value else cache.dashboardTables(listOf(tables), hasJpAccount = server == "JP")
+                    val atlas = if (tables ==
+                        null
+                    ) {
+                        names.value
+                    } else {
+                        cache.dashboardTables(listOf(tables), hasJpAccount = server == "JP")
+                    }
                     names.value = atlas
                     projection.getTables(tables, atlas).also {
                         lastRevision = profile?.revision
@@ -156,14 +222,25 @@ class AccountDashboardViewModel @Inject constructor(
             .catch { emit(QuestRecordsState(records = emptyList(), names = RecordNameStatus.Missing)) }
             .flowOn(Dispatchers.IO)
 
-    internal fun retryQuestNames() { questRetries.value++ }
+    internal fun retryQuestNames() {
+        questRetries.value++
+    }
 
     internal fun shopRecords(userId: String): Flow<ShopRecordsState> =
         shopLoader.load(userId, recordKeys(userId), shopRetries)
-            .catch { emit(ShopRecordsState(records = ShopRecords(emptyList(), emptyList(), emptyList()), names = RecordNameStatus.Missing)) }
+            .catch {
+                emit(
+                    ShopRecordsState(
+                        records = ShopRecords(emptyList(), emptyList(), emptyList()),
+                        names = RecordNameStatus.Missing,
+                    ),
+                )
+            }
             .flowOn(Dispatchers.IO)
 
-    internal fun retryShopNames() { shopRetries.value++ }
+    internal fun retryShopNames() {
+        shopRetries.value++
+    }
 
     override fun onCleared() {
         versions.keys.forEach(CaptureTracker::releaseState)

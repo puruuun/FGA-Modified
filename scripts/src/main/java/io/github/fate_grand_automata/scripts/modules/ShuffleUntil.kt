@@ -23,17 +23,27 @@ class ShuffleUntil @Inject constructor(
     private val card: Card,
     private val servantTracker: ServantTracker,
     private val state: BattleState,
-    private val hand: CommandHand
+    private val hand: CommandHand,
 ) : IFgoAutomataApi by api {
     companion object {
         private val SETTLE_WAIT = 500.milliseconds
-        fun counts(cards: List<ParsedCard>, deployed: Map<FieldSlot, TeamSlot>,
-                   conditions: List<AutoSkillAction.ShuffleCondition> = FieldSlot.list.map { AutoSkillAction.ShuffleCondition(it, 1) }): List<Int> =
-            conditions.map { condition ->
-                val servant = deployed[condition.slot]
-                if (servant == null || servant == TeamSlot.Unknown) 0
-                else cards.count { !it.isStunned && it.servant == servant && (condition.type == null || it.type == condition.type) }
+        fun counts(
+            cards: List<ParsedCard>,
+            deployed: Map<FieldSlot, TeamSlot>,
+            conditions: List<AutoSkillAction.ShuffleCondition> = FieldSlot.list.map {
+                AutoSkillAction.ShuffleCondition(it, 1)
+            },
+        ): List<Int> = conditions.map { condition ->
+            val servant = deployed[condition.slot]
+            if (servant == null || servant == TeamSlot.Unknown) {
+                0
+            } else {
+                cards.count {
+                    !it.isStunned && it.servant == servant &&
+                        (condition.type == null || it.type == condition.type)
+                }
             }
+        }
     }
 
     fun execute(action: AutoSkillAction.ShuffleUntil) {
@@ -41,7 +51,9 @@ class ShuffleUntil @Inject constructor(
         var presses = 0
         var finalCounts = action.conditions.map { 0 }
         fun finish(reason: ShuffleEndReason) {
-            val counts = action.conditions.zip(finalCounts).joinToString(",") { (condition, count) -> "${condition.key}:$count" }
+            val counts = action.conditions.zip(finalCounts).joinToString(",") { (condition, count) ->
+                "${condition.key}:$count"
+            }
             messages.log(ScriptLog.ShuffleUntil("presses=$presses reason=$reason counts=$counts"))
             if (reason != ShuffleEndReason.Met && action.stopIfUnmet) {
                 throw AutoBattle.BattleExitException(AutoBattle.ExitReason.ShuffleUntilUnmet(reason, presses))
@@ -61,7 +73,8 @@ class ShuffleUntil @Inject constructor(
                 }
                 val valid = CommandHand.valid(cards)
                 finalCounts = counts(cards, servantTracker.deployed, action.conditions)
-                val met = valid && action.conditions.zip(finalCounts).any { (condition, count) -> count >= condition.count }
+                val met =
+                    valid && action.conditions.zip(finalCounts).any { (condition, count) -> count >= condition.count }
                 requireBattle(hand.back())
                 SETTLE_WAIT.wait()
                 if (!valid || met) {
@@ -77,8 +90,9 @@ class ShuffleUntil @Inject constructor(
             locations.battle.locate(action.skill).click()
             val region = locations.battle.shuffleNPShortageRegion
             if (region.exists(images[Images.Close], 1.seconds)) {
-                val close = region.find(images[Images.Close]) ?: throw AutoBattle.BattleExitException(
-                    AutoBattle.ExitReason.ShuffleUntilReturnFailed)
+                val close = region.find(
+                    images[Images.Close],
+                ) ?: throw AutoBattle.BattleExitException(AutoBattle.ExitReason.ShuffleUntilReturnFailed)
                 SETTLE_WAIT.wait()
                 close.region.click()
                 requireBattle(hand.battleVisible())

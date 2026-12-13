@@ -17,10 +17,13 @@ import org.json.JSONObject
 
 // #795
 internal class WeeklyEngineCase(private val api: FixtureApi) {
-    private class Recording(private val inner: WeeklyEngine, private val afterRead: (WeeklyCrop) -> Unit) : WeeklyEngine by inner {
+    private class Recording(private val inner: WeeklyEngine, private val afterRead: (WeeklyCrop) -> Unit) :
+        WeeklyEngine by inner {
         val reads = mutableListOf<Pair<WeeklyCrop, EngineWeekly>>()
-        override fun readWeekly(crop: Pattern, kind: WeeklyCrop): EngineWeekly =
-            inner.readWeekly(crop, kind).also { reads += kind to it; afterRead(kind) }
+        override fun readWeekly(crop: Pattern, kind: WeeklyCrop): EngineWeekly = inner.readWeekly(crop, kind).also {
+            reads += kind to it
+            afterRead(kind)
+        }
     }
 
     internal val exitManager = ExitManager()
@@ -28,7 +31,8 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
     private val scoreEngine: SupportScoreEngine? =
         if (nativeReader) ScriptsModule.provideSupportScoreEngine(api.appContext, exitManager, nativeReader) else null
     private val provided: WeeklyEngine? = scoreEngine?.let { ScriptsModule.provideWeeklyEngine(it) }
-    private val providedEngine: WeeklyEngine? = (provided as? io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine)?.engine ?: provided
+    private val providedEngine: WeeklyEngine? =
+        (provided as? io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine)?.engine ?: provided
     private val memory: JSONArray? = JSONArray().takeIf {
         provided != null && api.case.optString("server") == "Kr" && api.case.optString("view") == "anchoredPanel"
     }
@@ -53,8 +57,10 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
         if ((0 until stages.length()).any { stages.getJSONObject(it).getString("stage") == stage }) return
         val info = Debug.MemoryInfo()
         Debug.getMemoryInfo(info)
-        stages.put(JSONObject().put("stage", stage).put("totalPssKb", info.totalPss).put("nativePssKb", info.nativePss)
-            .put("nativeHeapAllocatedKb", Debug.getNativeHeapAllocatedSize() / 1024))
+        stages.put(
+            JSONObject().put("stage", stage).put("totalPssKb", info.totalPss).put("nativePssKb", info.nativePss)
+                .put("nativeHeapAllocatedKb", Debug.getNativeHeapAllocatedSize() / 1024),
+        )
     }
 
     init {
@@ -79,41 +85,70 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
         answered: List<Boolean>,
         required: Set<WeeklyCrop>,
         report: JSONObject,
-        requiredMet: (WeeklyCrop) -> Boolean = { kind -> reads.indices.any { reads[it].first == kind && answered.getOrElse(it) { false } } },
+        requiredMet: (WeeklyCrop) -> Boolean = { kind ->
+            reads.indices.any {
+                reads[it].first == kind &&
+                    answered.getOrElse(it) { false }
+            }
+        },
     ): List<String> {
         val problems = mutableListOf<String>()
         memory?.let { report.put("memory", it) }
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
-        if (packaged != nativeReader) problems += "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
+        if (packaged !=
+            nativeReader
+        ) {
+            problems +=
+                "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
+        }
         val recording = recording
         if (recording == null) {
             report.put("engine", "not in this build")
             return problems
         }
-        if (providedEngine === NoWeeklyEngine || provided !is io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine) problems += "the weekly route provider gave no engine on an engine build"
-        val state = if (recording.loadTime == null) "never loaded"
-            else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
-        if (state.startsWith("failed") || (state != "loaded" && (recording.reads.isNotEmpty() || required.isNotEmpty()))) {
+        if (providedEngine === NoWeeklyEngine ||
+            provided !is io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine
+        ) {
+            problems +=
+                "the weekly route provider gave no engine on an engine build"
+        }
+        val state = if (recording.loadTime == null) {
+            "never loaded"
+        } else {
+            recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
+        }
+        if (state.startsWith("failed") ||
+            (state != "loaded" && (recording.reads.isNotEmpty() || required.isNotEmpty()))
+        ) {
             problems += "engine $state"
         }
         report.put("engine", state)
         if (answered.size != recording.reads.size) {
             problems += "${answered.size} answeredBy entries for ${recording.reads.size} engine reads"
         }
-        report.put("engineReads", JSONArray(recording.reads.mapIndexed { index, (kind, read) ->
-            JSONObject().put("crop", kind.name)
-                .put("ap", read.apOrNull ?: JSONObject.NULL)
-                .put("reason", (read.field as? EngineWeeklyField.Unknown)?.reason?.name ?: JSONObject.NULL)
-                .put("text", read.text)
-                .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
-                .put("weakest", read.weakest?.toDouble() ?: JSONObject.NULL)
-                .put("detail", read.detail ?: JSONObject.NULL)
-                .put("answeredBy", if (answered.getOrElse(index) { false }) "engine" else "none")
-        }))
+        report.put(
+            "engineReads",
+            JSONArray(
+                recording.reads.mapIndexed { index, (kind, read) ->
+                    JSONObject().put("crop", kind.name)
+                        .put("ap", read.apOrNull ?: JSONObject.NULL)
+                        .put("reason", (read.field as? EngineWeeklyField.Unknown)?.reason?.name ?: JSONObject.NULL)
+                        .put("text", read.text)
+                        .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
+                        .put("weakest", read.weakest?.toDouble() ?: JSONObject.NULL)
+                        .put("detail", read.detail ?: JSONObject.NULL)
+                        .put("answeredBy", if (answered.getOrElse(index) { false }) "engine" else "none")
+                },
+            ),
+        )
         if (expectedAp != null) {
             for ((index, pair) in recording.reads.withIndex()) {
                 val ap = pair.second.apOrNull ?: continue
-                if (answered.getOrElse(index) { false } && ap != expectedAp) problems += "the engine read ${pair.first} as $ap, expected $expectedAp"
+                if (answered.getOrElse(index) { false } &&
+                    ap != expectedAp
+                ) {
+                    problems += "the engine read ${pair.first} as $ap, expected $expectedAp"
+                }
             }
         }
         for (kind in required) {
@@ -124,7 +159,12 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
     }
 
     // #795
-    private fun finishKorean(rust: RustSupportScoreEngine, recording: Recording, required: Set<WeeklyCrop>, report: JSONObject): List<String> {
+    private fun finishKorean(
+        rust: RustSupportScoreEngine,
+        recording: Recording,
+        required: Set<WeeklyCrop>,
+        report: JSONObject,
+    ): List<String> {
         val problems = mutableListOf<String>()
         val krCase = api.case.optString("server") == "Kr"
         val koreanReads = recording.reads.count { it.first.isKorean }
@@ -135,7 +175,11 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
         }
         if (!krCase) {
             if (koreanReads > 0) problems += "$koreanReads Korean read(s) on a case that is not KR"
-            if (rust.koreanLoadMillis != null || rust.koreanFailure != null) problems += "the Korean recogniser was asked for on a case that is not KR"
+            if (rust.koreanLoadMillis != null ||
+                rust.koreanFailure != null
+            ) {
+                problems += "the Korean recogniser was asked for on a case that is not KR"
+            }
             return problems
         }
         val koreanExpected = koreanReads > 0 || required.any { it.isKorean }
@@ -153,7 +197,11 @@ internal class WeeklyEngineCase(private val api: FixtureApi) {
             report.put("koreanUnloadProblem", it)
             problems += it
         }
-        if (rust.unavailableReason != null) problems += "the engine is unavailable after the route's end: ${rust.unavailableReason}"
+        if (rust.unavailableReason !=
+            null
+        ) {
+            problems += "the engine is unavailable after the route's end: ${rust.unavailableReason}"
+        }
         return problems
     }
 }

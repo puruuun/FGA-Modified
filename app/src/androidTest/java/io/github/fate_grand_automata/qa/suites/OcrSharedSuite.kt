@@ -36,7 +36,14 @@ private fun sharedRun(runner: SupportDeviceTestRunner, case: JSONObject, test: S
     val model = RustSupportScoreEngine.installedModel(runner.targetContext)
     val before = batteryTempC(runner)
     val started = System.nanoTime()
-    val reply = NativeProbe.ocrSharedRun(model.path, samples.pixels, samples.widths, samples.heights, case.getInt("workers"), mode)
+    val reply = NativeProbe.ocrSharedRun(
+        model.path,
+        samples.pixels,
+        samples.widths,
+        samples.heights,
+        case.getInt("workers"),
+        mode,
+    )
     val kotlinMs = (System.nanoTime() - started) / 1_000_000
     val after = batteryTempC(runner)
     val report = okJson("ocrSharedRun", reply)
@@ -57,13 +64,27 @@ private fun sharedRun(runner: SupportDeviceTestRunner, case: JSONObject, test: S
         .put("wallUs", report.opt("wallUs")).put("cropsPerSecond", report.opt("cropsPerSecond"))
         .put("peakScope", report.opt("peakScope"))
     report.optJSONObject("extraWidth")?.let { extra ->
-        checks.put("extraWidth", JSONObject().put("cached", extra.opt("cached")).put("reloaded", extra.opt("reloaded")).put("totalUs", extra.opt("totalUs")))
+        checks.put(
+            "extraWidth",
+            JSONObject().put(
+                "cached",
+                extra.opt("cached"),
+            ).put("reloaded", extra.opt("reloaded")).put("totalUs", extra.opt("totalUs")),
+        )
     }
     report.put("checks", checks)
     val problems = buildList {
         if (!complete) add("$reads reads of ${samples.pyTexts.size} crops")
         if (equal < minEqual) add("equal to Python $equal < $minEqual")
-        if (errors.length() > 0) add("${errors.length()} errors ${(0 until minOf(errors.length(), MAX_SHARED_ERRORS)).map { errors.getString(it) }}")
+        if (errors.length() >
+            0
+        ) {
+            add(
+                "${errors.length()} errors ${(0 until minOf(errors.length(), MAX_SHARED_ERRORS)).map {
+                    errors.getString(it)
+                }}",
+            )
+        }
     }
     if (problems.isNotEmpty()) throw AssertionError("$test: ${problems.joinToString("; ")}; checks $checks")
     return report

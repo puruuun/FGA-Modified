@@ -20,7 +20,11 @@ private fun FixtureApi.verifyNpCardType(): JSONObject = useSameSnapIn {
         check(reading.scores.getValue(expected) >= case.getDouble("minScore")) { "NP type score too low ($scores)" }
     }
     val maxOther = case.getDouble("maxOtherScore")
-    check(reading.scores.filterKeys { it != expected }.values.all { it <= maxOther }) { "Other type scored high ($scores)" }
+    check(
+        reading.scores.filterKeys {
+            it != expected
+        }.values.all { it <= maxOther },
+    ) { "Other type scored high ($scores)" }
 
     val result = JSONObject()
         .put("type", reading.type?.name ?: "")
@@ -41,7 +45,8 @@ private fun FixtureApi.verifyNpCardType(): JSONObject = useSameSnapIn {
                 result.put("turnsText", turns.text).put("turns", turns.turns ?: JSONObject.NULL)
                     .put("turnsRegion", locations.battle.servantNpChangeTurnsRegion.toString())
                 if (turns.turns != expectedTurns) {
-                    mismatch = "turns '${turns.text}' -> ${turns.turns} (${turns.unknownReason}), expected $expectedTurns"
+                    mismatch =
+                        "turns '${turns.text}' -> ${turns.turns} (${turns.unknownReason}), expected $expectedTurns"
                 }
             }
         }
@@ -71,11 +76,14 @@ private fun FixtureApi.verifyNpPortraits(): JSONObject = useSameSnapIn {
             }
         }
         val bestOther = scores.filterKeys { it != own }.values.max()
-        result.put(entry.getString("face"), JSONObject()
-            .put("own", entry.getString("np"))
-            .put("ownScore", scores.getValue(own))
-            .put("bestOtherScore", bestOther)
-            .put("scores", JSONObject(scores.mapKeys { (np, _) -> npName(np) })))
+        result.put(
+            entry.getString("face"),
+            JSONObject()
+                .put("own", entry.getString("np"))
+                .put("ownScore", scores.getValue(own))
+                .put("bestOtherScore", bestOther)
+                .put("scores", JSONObject(scores.mapKeys { (np, _) -> npName(np) })),
+        )
         if (scores.getValue(own) < similarity) problems += "${entry.getString("face")} own ${scores.getValue(own)}"
         if (bestOther >= similarity) problems += "${entry.getString("face")} other $bestOther"
     }

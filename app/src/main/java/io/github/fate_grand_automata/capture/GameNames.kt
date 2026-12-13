@@ -1,8 +1,8 @@
 package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
-import io.github.fate_grand_automata.scripts.capture.RunGains
 import io.github.fate_grand_automata.scripts.capture.AccountState
+import io.github.fate_grand_automata.scripts.capture.RunGains
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaCollectionNumbers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -10,8 +10,17 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.*
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.DecodeSequenceMode
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeToSequence
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -107,42 +116,67 @@ class GameNames(
         runCatching { cachedMetadata(list, server) }.getOrDefault(emptyMap())
 
     /** Ensures KR and JP servant, CE, and command-code lists are cached (respecting daily attempt limits). */
-    suspend fun ensureChaldeaCollectionLists(shouldStop: () -> Boolean = { false }): Boolean = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            val before = collectionNumbers()
-            for (list in listOf("basic_equip", "basic_command_code", "basic_servant")) {
-                for (server in listOf("KR", "JP")) {
-                    if (shouldStop()) return@withLock collectionNumbers() != before
-                    metadata(list, server = server)
+    suspend fun ensureChaldeaCollectionLists(shouldStop: () -> Boolean = { false }): Boolean =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                val before = collectionNumbers()
+                for (list in listOf("basic_equip", "basic_command_code", "basic_servant")) {
+                    for (server in listOf("KR", "JP")) {
+                        if (shouldStop()) return@withLock collectionNumbers() != before
+                        metadata(list, server = server)
+                    }
                 }
+                collectionNumbers() != before
             }
-            collectionNumbers() != before
         }
-    }
 
-    suspend fun resolve(runs: List<RunGains>, outsideItemIds: List<Long> = emptyList(), includeCards: Boolean = false,
-        hasJpAccount: Boolean = false, cardIds: Collection<Long> = emptyList(),
-        extraServantIds: Collection<Long> = emptyList(), includeSvtData: Boolean = false): GameNameMap = withContext(Dispatchers.IO) {
+    suspend fun resolve(
+        runs: List<RunGains>,
+        outsideItemIds: List<Long> = emptyList(),
+        includeCards: Boolean = false,
+        hasJpAccount: Boolean = false,
+        cardIds: Collection<Long> = emptyList(),
+        extraServantIds: Collection<Long> = emptyList(),
+        includeSvtData: Boolean = false,
+    ): GameNameMap = withContext(Dispatchers.IO) {
         mutex.withLock {
             val kr = resolveKr(runs, outsideItemIds, servantIds = extraServantIds)
-            val withCards = if (includeCards) kr.copy(
-                svtData = metadata("basic_svt"), commandCodeData = metadata("basic_command_code"),
-            ) else if (includeSvtData) {
+            val withCards = if (includeCards) {
+                kr.copy(
+                    svtData = metadata("basic_svt"),
+                    commandCodeData = metadata("basic_command_code"),
+                )
+            } else if (includeSvtData) {
                 // Only the names and icons of embers and Fou in battle drops; unlike the card path it never downloads while a script runs.
                 kr.copy(svtData = metadata("basic_svt", allowDownload = !isScriptRunning()))
-            } else kr
+            } else {
+                kr
+            }
             // Servant faces come from servantData; only the callers that show faces (the login breakdown) ask for it.
-            val names = if (extraServantIds.isEmpty()) withCards else withCards.copy(servantData = metadata("basic_servant"))
+            val names = if (extraServantIds.isEmpty()) {
+                withCards
+            } else {
+                withCards.copy(
+                    servantData = metadata("basic_servant"),
+                )
+            }
             val drops = runs.flatMap { it.items }
             val itemIds = drops.filter { it.type == 2 }.map { it.objectId } + outsideItemIds
             val servantIds = drops.filter { it.type == 1 }.map { it.objectId } + runs.flatMap { it.bond.keys }
             val equipIds = drops.filter { it.type == 3 }.map { it.objectId }
             val missingCards = includeCards && cardIds.any { it !in names.svtData }
-            val need = if (hasJpAccount) JpNeed.All else JpNeed(
-                items = itemIds.any { it !in names.items },
-                servants = servantIds.any { it !in names.servants } || extraServantIds.any { it !in names.servants || it !in names.servantData } || missingCards,
-                equips = equipIds.any { it !in names.equips } || missingCards,
-            )
+            val need = if (hasJpAccount) {
+                JpNeed.All
+            } else {
+                JpNeed(
+                    items = itemIds.any { it !in names.items },
+                    servants =
+                    servantIds.any { it !in names.servants } ||
+                        extraServantIds.any { it !in names.servants || it !in names.servantData } ||
+                        missingCards,
+                    equips = equipIds.any { it !in names.equips } || missingCards,
+                )
+            }
             jpFallback.merge(withJpLists(names, need, includeCards || includeSvtData), itemIds)
         }
     }
@@ -151,13 +185,25 @@ class GameNames(
     private val versions = AtlasVersions(directory, download, now)
 
     // Keep this cache KR-only, so JP results cannot suppress the existing KR refresh attempts.
-    private fun resolveKr(runs: List<RunGains>, outsideItemIds: List<Long> = emptyList(),
-        servantIds: Collection<Long> = emptyList(), equipIds: Collection<Long> = emptyList(),
-        allowDownload: Boolean = true): GameNameMap {
-        val cached = loaded ?: GameNameMap(read("nice_item"), read("basic_servant"), read("basic_equip"), read("item_icons"))
+    private fun resolveKr(
+        runs: List<RunGains>,
+        outsideItemIds: List<Long> = emptyList(),
+        servantIds: Collection<Long> = emptyList(),
+        equipIds: Collection<Long> = emptyList(),
+        allowDownload: Boolean = true,
+    ): GameNameMap {
+        val cached =
+            loaded ?: GameNameMap(read("nice_item"), read("basic_servant"), read("basic_equip"), read("item_icons"))
         val drops = runs.flatMap { it.items }
         var icons = cached.itemIcons
-        val items = refresh("nice_item", cached.items, drops.filter { it.type == 2 }.map { it.objectId } + RunGains.FRUIT_IDS + outsideItemIds, allowDownload = allowDownload) {
+        val items = refresh(
+            "nice_item",
+            cached.items,
+            drops.filter {
+                it.type == 2
+            }.map { it.objectId } + RunGains.FRUIT_IDS + outsideItemIds,
+            allowDownload = allowDownload,
+        ) {
             icons = it
         }
         // Older installs can have today's names/attempt without an icon map. Its retry budget is independent.
@@ -175,21 +221,43 @@ class GameNames(
         } else if (icons.isEmpty()) {
             icons = read("item_icons")
         }
-        val servants = refresh("basic_servant", cached.servants,
-            drops.filter { it.type == 1 }.map { it.objectId } + runs.flatMap { it.bond.keys } + servantIds, allowDownload = allowDownload)
-        val equips = refresh("basic_equip", cached.equips, drops.filter { it.type == 3 }.map { it.objectId } + equipIds, allowDownload = allowDownload)
+        val servants = refresh(
+            "basic_servant",
+            cached.servants,
+            drops.filter {
+                it.type == 1
+            }.map { it.objectId } + runs.flatMap { it.bond.keys } + servantIds,
+            allowDownload = allowDownload,
+        )
+        val equips =
+            refresh(
+                "basic_equip",
+                cached.equips,
+                drops.filter {
+                    it.type == 3
+                }.map { it.objectId } + equipIds,
+                allowDownload = allowDownload,
+            )
         return GameNameMap(items, servants, equips, icons).also { loaded = it }
     }
 
     /** Servant and CE names for the friend manager; ids missing from the cache follow the usual daily refresh. */
-    suspend fun friends(servantIds: Collection<Long>, equipIds: Collection<Long>, hasJpAccount: Boolean = false): GameNameMap = withContext(Dispatchers.IO) {
+    suspend fun friends(
+        servantIds: Collection<Long>,
+        equipIds: Collection<Long>,
+        hasJpAccount: Boolean = false,
+    ): GameNameMap = withContext(Dispatchers.IO) {
         mutex.withLock {
             val kr = resolveKr(emptyList(), servantIds = servantIds, equipIds = equipIds)
                 .copy(servantData = metadata("basic_servant"))
-            val need = if (hasJpAccount) JpNeed.All else JpNeed(
-                servants = servantIds.any { it !in kr.servants || it !in kr.servantData },
-                equips = equipIds.any { it !in kr.equips },
-            )
+            val need = if (hasJpAccount) {
+                JpNeed.All
+            } else {
+                JpNeed(
+                    servants = servantIds.any { it !in kr.servants || it !in kr.servantData },
+                    equips = equipIds.any { it !in kr.equips },
+                )
+            }
             withJpLists(kr, need)
         }
     }
@@ -198,116 +266,149 @@ class GameNames(
     suspend fun dashboard(states: Collection<AccountState> = emptyList(), hasJpAccount: Boolean = false): GameNameMap =
         dashboardTables(states.map(::DashboardStateTables), hasJpAccount)
 
-    internal suspend fun dashboardTables(states: Collection<DashboardStateTables>, hasJpAccount: Boolean = false): GameNameMap {
-        return withContext(Dispatchers.IO) { mutex.withLock {
-            val allowDownload = !isScriptRunning()
-            val names = resolveKr(emptyList(), allowDownload = allowDownload)
-            val mysticFile = File(directory, "basic_mystic_code.json")
-            val krHash = if (allowDownload) versions.current()?.get("KR") else null
-            if (allowDownload && (!hasMysticNames || !mysticFile.isFile || (krHash != null && readNamesHash("basic_mystic_code") != krHash))) {
-                hasMysticNames = refresh("basic_mystic_code", read("basic_mystic_code"), emptyList(), allowDownload = true).isNotEmpty()
-            }
-            fun ids(table: String, field: String) = states.flatMap { it.rows(table).orEmpty() }
-                .mapNotNull { it.number(field) }.toSet()
-            val coinIds = states.flatMap { it.rows("userSvtCoin").orEmpty() }
-                .mapNotNull { row ->
-                    val svtId = row.number("svtId") ?: return@mapNotNull null
-                    row.number("num")?.takeIf { it > 0 } ?: return@mapNotNull null
-                    svtId * 100 + 1
-                }.toSet()
-            val required = mutableMapOf("nice_item" to ids("userItem", "itemId") + coinIds,
-                "basic_servant" to ids("userSvtCollection", "svtId"),
-                "basic_equip" to emptySet(), "basic_mystic_code" to ids("userEquip", "equipId"))
-            val items = metadata("nice_item", required["nice_item"].orEmpty(), allowDownload = allowDownload)
-            val servants = metadata("basic_servant", allowDownload = allowDownload)
-            required["basic_equip"] = ids("userSvt", "svtId") - servants.keys
-            val equips = metadata("basic_equip", allowDownload = allowDownload)
-            val mystics = metadata("basic_mystic_code", allowDownload = allowDownload)
-            val hasCommandCodeCollection = states.any { it.rows("userCommandCodeCollection") != null }
-            val svtCards = cachedMetadata("basic_svt")
-            val commandCodes = if (hasCommandCodeCollection) {
-                metadata("basic_command_code", allowDownload = allowDownload)
-            } else {
-                cachedMetadata("basic_command_code")
-            }
-            val kr = names.copy(items = names.items + items.mapNotNull { (id, row) ->
-                row.name?.takeIf { it.isNotBlank() }?.let { id to it }
-            }.toMap(),
-                servants = names.servants + servants.mapValues { it.value.name ?: "#${it.key}" },
-                equips = names.equips + equips.mapValues { it.value.name ?: "#${it.key}" },
-                itemIcons = names.itemIcons + items.mapNotNull { (id, row) -> row.icon?.let { id to it } }.toMap(),
-                servantData = servants, equipData = equips, mysticData = mystics, itemData = items,
-                svtData = svtCards, commandCodeData = commandCodes)
-            val allSvtIds = required["basic_servant"].orEmpty() + required["basic_equip"].orEmpty()
-            val need = if (hasJpAccount) JpNeed.All else JpNeed(
-                items = required["nice_item"].orEmpty().any { it !in kr.items && it !in kr.itemData },
-                servants = allSvtIds.any { it !in kr.servantData && it !in kr.equipData },
-                equips = allSvtIds.any { it !in kr.servantData && it !in kr.equipData },
-                mystics = required["basic_mystic_code"].orEmpty().any { it !in kr.mysticData },
-            )
-            val withJp = withJpLists(kr, need, allowDownload = allowDownload)
-            val resolved = if (allowDownload) jpFallback.merge(withJp, required["nice_item"].orEmpty()) else withJp
-            val needSvtCards = states.any { state ->
-                state.rows("userPresentBox").orEmpty().any { row ->
-                    row.number("giftType") == 1L && row.number("objectId")?.let { id ->
-                        id !in resolved.servantData && id !in resolved.equipData
-                    } == true
+    internal suspend fun dashboardTables(
+        states: Collection<DashboardStateTables>,
+        hasJpAccount: Boolean = false,
+    ): GameNameMap {
+        return withContext(Dispatchers.IO) {
+            mutex.withLock {
+                val allowDownload = !isScriptRunning()
+                val names = resolveKr(emptyList(), allowDownload = allowDownload)
+                val mysticFile = File(directory, "basic_mystic_code.json")
+                val krHash = if (allowDownload) versions.current()?.get("KR") else null
+                if (allowDownload &&
+                    (
+                        !hasMysticNames || !mysticFile.isFile ||
+                            (krHash != null && readNamesHash("basic_mystic_code") != krHash)
+                        )
+                ) {
+                    hasMysticNames =
+                        refresh(
+                            "basic_mystic_code",
+                            read("basic_mystic_code"),
+                            emptyList(),
+                            allowDownload = true,
+                        ).isNotEmpty()
                 }
-            }
-            val mergedSvtCards = if (needSvtCards) {
-                val krSvtCards = metadata("basic_svt", allowDownload = allowDownload)
-                if (hasJpAccount) metadata("basic_svt", server = "JP", allowDownload = allowDownload) + krSvtCards else krSvtCards
-            } else {
-                if (hasJpAccount) cachedMetadata("basic_svt", "JP") + resolved.svtData else resolved.svtData
-            }
-            val mergedCommandCodes = if (hasJpAccount) {
-                val jpCommandCodes = if (hasCommandCodeCollection) {
-                    metadata("basic_command_code", server = "JP", allowDownload = allowDownload)
+                fun ids(table: String, field: String) = states.flatMap { it.rows(table).orEmpty() }
+                    .mapNotNull { it.number(field) }.toSet()
+                val coinIds = states.flatMap { it.rows("userSvtCoin").orEmpty() }
+                    .mapNotNull { row ->
+                        val svtId = row.number("svtId") ?: return@mapNotNull null
+                        row.number("num")?.takeIf { it > 0 } ?: return@mapNotNull null
+                        svtId * 100 + 1
+                    }.toSet()
+                val required = mutableMapOf(
+                    "nice_item" to ids("userItem", "itemId") + coinIds,
+                    "basic_servant" to ids("userSvtCollection", "svtId"),
+                    "basic_equip" to emptySet(),
+                    "basic_mystic_code" to ids("userEquip", "equipId"),
+                )
+                val items = metadata("nice_item", required["nice_item"].orEmpty(), allowDownload = allowDownload)
+                val servants = metadata("basic_servant", allowDownload = allowDownload)
+                required["basic_equip"] = ids("userSvt", "svtId") - servants.keys
+                val equips = metadata("basic_equip", allowDownload = allowDownload)
+                val mystics = metadata("basic_mystic_code", allowDownload = allowDownload)
+                val hasCommandCodeCollection = states.any { it.rows("userCommandCodeCollection") != null }
+                val svtCards = cachedMetadata("basic_svt")
+                val commandCodes = if (hasCommandCodeCollection) {
+                    metadata("basic_command_code", allowDownload = allowDownload)
                 } else {
-                    cachedMetadata("basic_command_code", "JP")
+                    cachedMetadata("basic_command_code")
                 }
-                jpCommandCodes + resolved.commandCodeData
-            } else {
-                resolved.commandCodeData
-            }
-            val region = if (hasJpAccount) "JP" else "KR"
-            val hasClassBoards = states.any { it.rows("userClassBoardSquare") != null }
-            val hasSummons = states.any { it.rows("userGacha") != null || it.rows("userGachaDrawLog") != null }
-            val classBoards = if (hasClassBoards) {
-                fetchSummary(
-                    list = "nice_class_board",
-                    server = region,
-                    idOf = ClassBoardSummary::id,
-                    decode = { Json.decodeFromString<List<ClassBoardSummary>>(it) },
-                    encode = { Json.encodeToString(it) },
-                    parseStream = ::summarizeClassBoards,
-                    allowDownload = allowDownload,
+                val kr = names.copy(
+                    items = names.items + items.mapNotNull { (id, row) ->
+                        row.name?.takeIf { it.isNotBlank() }?.let { id to it }
+                    }.toMap(),
+                    servants = names.servants + servants.mapValues { it.value.name ?: "#${it.key}" },
+                    equips = names.equips + equips.mapValues { it.value.name ?: "#${it.key}" },
+                    itemIcons = names.itemIcons + items.mapNotNull { (id, row) -> row.icon?.let { id to it } }.toMap(),
+                    servantData = servants, equipData = equips, mysticData = mystics, itemData = items,
+                    svtData = svtCards, commandCodeData = commandCodes,
                 )
-            } else {
-                emptyMap()
-            }
-            val gachas = if (hasSummons) {
-                fetchSummary(
-                    list = "nice_gacha",
-                    server = region,
-                    idOf = GachaSummary::id,
-                    decode = { Json.decodeFromString<List<GachaSummary>>(it) },
-                    encode = { Json.encodeToString(it) },
-                    parseStream = ::summarizeGachas,
-                    allowDownload = allowDownload,
+                val allSvtIds = required["basic_servant"].orEmpty() + required["basic_equip"].orEmpty()
+                val need = if (hasJpAccount) {
+                    JpNeed.All
+                } else {
+                    JpNeed(
+                        items = required["nice_item"].orEmpty().any { it !in kr.items && it !in kr.itemData },
+                        servants = allSvtIds.any { it !in kr.servantData && it !in kr.equipData },
+                        equips = allSvtIds.any { it !in kr.servantData && it !in kr.equipData },
+                        mystics = required["basic_mystic_code"].orEmpty().any { it !in kr.mysticData },
+                    )
+                }
+                val withJp = withJpLists(kr, need, allowDownload = allowDownload)
+                val resolved = if (allowDownload) jpFallback.merge(withJp, required["nice_item"].orEmpty()) else withJp
+                val needSvtCards = states.any { state ->
+                    state.rows("userPresentBox").orEmpty().any { row ->
+                        row.number("giftType") == 1L && row.number("objectId")?.let { id ->
+                            id !in resolved.servantData && id !in resolved.equipData
+                        } == true
+                    }
+                }
+                val mergedSvtCards = if (needSvtCards) {
+                    val krSvtCards = metadata("basic_svt", allowDownload = allowDownload)
+                    if (hasJpAccount) {
+                        metadata(
+                            "basic_svt",
+                            server = "JP",
+                            allowDownload = allowDownload,
+                        ) + krSvtCards
+                    } else {
+                        krSvtCards
+                    }
+                } else {
+                    if (hasJpAccount) cachedMetadata("basic_svt", "JP") + resolved.svtData else resolved.svtData
+                }
+                val mergedCommandCodes = if (hasJpAccount) {
+                    val jpCommandCodes = if (hasCommandCodeCollection) {
+                        metadata("basic_command_code", server = "JP", allowDownload = allowDownload)
+                    } else {
+                        cachedMetadata("basic_command_code", "JP")
+                    }
+                    jpCommandCodes + resolved.commandCodeData
+                } else {
+                    resolved.commandCodeData
+                }
+                val region = if (hasJpAccount) "JP" else "KR"
+                val hasClassBoards = states.any { it.rows("userClassBoardSquare") != null }
+                val hasSummons = states.any { it.rows("userGacha") != null || it.rows("userGachaDrawLog") != null }
+                val classBoards = if (hasClassBoards) {
+                    fetchSummary(
+                        list = "nice_class_board",
+                        server = region,
+                        idOf = ClassBoardSummary::id,
+                        decode = { Json.decodeFromString<List<ClassBoardSummary>>(it) },
+                        encode = { Json.encodeToString(it) },
+                        parseStream = ::summarizeClassBoards,
+                        allowDownload = allowDownload,
+                    )
+                } else {
+                    emptyMap()
+                }
+                val gachas = if (hasSummons) {
+                    fetchSummary(
+                        list = "nice_gacha",
+                        server = region,
+                        idOf = GachaSummary::id,
+                        decode = { Json.decodeFromString<List<GachaSummary>>(it) },
+                        encode = { Json.encodeToString(it) },
+                        parseStream = ::summarizeGachas,
+                        allowDownload = allowDownload,
+                    )
+                } else {
+                    emptyMap()
+                }
+                val accountServants = if (hasJpAccount) cachedMetadata("basic_servant", "JP") else servants
+                resolved.copy(
+                    accountServants = accountServants,
+                    svtData = mergedSvtCards,
+                    commandCodeData = mergedCommandCodes,
+                    classBoards = classBoards,
+                    gachas = gachas,
                 )
-            } else {
-                emptyMap()
             }
-            val accountServants = if (hasJpAccount) cachedMetadata("basic_servant", "JP") else servants
-            resolved.copy(
-                accountServants = accountServants,
-                svtData = mergedSvtCards,
-                commandCodeData = mergedCommandCodes,
-                classBoards = classBoards,
-                gachas = gachas,
-            )
-        } }
+        }
     }
 
     /**
@@ -368,12 +469,49 @@ class GameNames(
         }
 
     /** JP exports have their own files and budgets. Never feed the merged result back into loaded. */
-    private fun withJpLists(kr: GameNameMap, need: JpNeed, includeCards: Boolean = false, allowDownload: Boolean = true): GameNameMap {
+    private fun withJpLists(
+        kr: GameNameMap,
+        need: JpNeed,
+        includeCards: Boolean = false,
+        allowDownload: Boolean = true,
+    ): GameNameMap {
         if (!need.any) return kr
-        val items = if (need.items) metadata("nice_item", server = "JP", allowDownload = allowDownload).filterKeys { it !in kr.items && it !in kr.itemData } else emptyMap()
-        val servants = if (need.servants) metadata("basic_servant", server = "JP", allowDownload = allowDownload).filterKeys { it !in kr.servants && it !in kr.servantData } else emptyMap()
-        val equips = if (need.equips) metadata("basic_equip", server = "JP", allowDownload = allowDownload).filterKeys { it !in kr.equips && it !in kr.equipData } else emptyMap()
-        val mystics = if (need.mystics) metadata("basic_mystic_code", server = "JP", allowDownload = allowDownload) else emptyMap()
+        val items = if (need.items) {
+            metadata("nice_item", server = "JP", allowDownload = allowDownload).filterKeys {
+                it !in
+                    kr.items &&
+                    it !in kr.itemData
+            }
+        } else {
+            emptyMap()
+        }
+        val servants = if (need.servants) {
+            metadata("basic_servant", server = "JP", allowDownload = allowDownload).filterKeys {
+                it !in
+                    kr.servants &&
+                    it !in kr.servantData
+            }
+        } else {
+            emptyMap()
+        }
+        val equips = if (need.equips) {
+            metadata("basic_equip", server = "JP", allowDownload = allowDownload).filterKeys {
+                it !in
+                    kr.equips &&
+                    it !in kr.equipData
+            }
+        } else {
+            emptyMap()
+        }
+        val mystics = if (need.mystics) {
+            metadata(
+                "basic_mystic_code",
+                server = "JP",
+                allowDownload = allowDownload,
+            )
+        } else {
+            emptyMap()
+        }
         fun names(rows: Map<Long, AtlasBasic>) = rows.mapNotNull { (id, row) ->
             row.name?.takeIf { it.isNotBlank() }?.let { id to it }
         }.toMap()
@@ -390,13 +528,15 @@ class GameNames(
         )
     }
 
-    private fun cachePrefix(list: String, server: String): String =
-        if (server == "JP") "jp_$list" else list
+    private fun cachePrefix(list: String, server: String): String = if (server == "JP") "jp_$list" else list
 
     private fun cachedMetadata(list: String, server: String = "KR"): Map<Long, AtlasBasic> {
         val cache = cachePrefix(list, server)
         val file = File(directory, "${cache}_details.json")
-        val memory = metadataCache[cache]?.takeIf { file.isFile && file.lastModified() == it.lastModified && file.length() == it.length }?.data
+        val memory = metadataCache[cache]?.takeIf {
+            file.isFile && file.lastModified() == it.lastModified &&
+                file.length() == it.length
+        }?.data
         return memory ?: runCatching {
             val data = Json.decodeFromString<List<AtlasBasic>>(file.readText()).associateBy { it.id }
             if (file.isFile) metadataCache[cache] = CachedMetadata(file.lastModified(), file.length(), data)
@@ -447,7 +587,7 @@ class GameNames(
         val stem = "${cachePrefix(list, server)}_summary"
         var rejected = false
         val cached = runCatching {
-            val rows = decode(File(directory, "${stem}.json").readText())
+            val rows = decode(File(directory, "$stem.json").readText())
             rejected = !usable(rows)
             check(!rejected)
             rows.associateBy(idOf)
@@ -455,7 +595,8 @@ class GameNames(
         // A cache the current version cannot use is replaced at once, not after the wait that follows a download. Only
         // when the last attempt is the one that saved that cache: a failed attempt since then keeps the wait.
         val freshAfterUpdate = rejected && run {
-            fun stamp(suffix: String) = runCatching { File(directory, "$stem.$suffix").readText().trim().toLong() }.getOrNull()
+            fun stamp(suffix: String) =
+                runCatching { File(directory, "$stem.$suffix").readText().trim().toLong() }.getOrNull()
             val attempt = stamp("attempt")
             attempt == null || stamp("fetched")?.let { attempt <= it } == true
         }
@@ -489,7 +630,7 @@ class GameNames(
         if (!allowDownload) return cached
         val regionHash = versions.current()?.get(server)
         val current = if (regionHash != null) {
-            cached.isNotEmpty() && readHashFile(File(directory, "${stem}.hash")) == regionHash
+            cached.isNotEmpty() && readHashFile(File(directory, "$stem.hash")) == regionHash
         } else {
             currentWithoutHash()
         }
@@ -504,8 +645,11 @@ class GameNames(
     }
 
     private fun <T> downloadAndParse(address: String, parseStream: (InputStream) -> List<T>): List<T> =
-        if (download === DEFAULT_DOWNLOAD) downloadPublicStream(address, parseStream)
-        else download(address).byteInputStream().use(parseStream)
+        if (download === DEFAULT_DOWNLOAD) {
+            downloadPublicStream(address, parseStream)
+        } else {
+            download(address).byteInputStream().use(parseStream)
+        }
 
     private fun saveMetadata(list: String, rows: List<AtlasBasic>, regionHash: String?): Map<Long, AtlasBasic> =
         saveStem(
@@ -527,11 +671,11 @@ class GameNames(
         idOf: (T) -> Long,
         onSaved: (File, Map<Long, T>) -> Unit = { _, _ -> },
     ): Map<Long, T> {
-        val file = File(directory, "${stem}.json")
+        val file = File(directory, "$stem.json")
         writeCaptureFile(file, encoded)
-        if (regionHash != null) writeCaptureFile(File(directory, "${stem}.hash"), regionHash)
-        File(directory, "${stem}.attempt").writeText(now().toString())
-        File(directory, "${stem}.fetched").writeText(now().toString())
+        if (regionHash != null) writeCaptureFile(File(directory, "$stem.hash"), regionHash)
+        File(directory, "$stem.attempt").writeText(now().toString())
+        File(directory, "$stem.fetched").writeText(now().toString())
         val map = rows.associateBy(idOf)
         onSaved(file, map)
         return map
@@ -546,7 +690,7 @@ class GameNames(
     }.getOrNull()
 
     private fun isStale(stem: String): Boolean {
-        val fetched = runCatching { File(directory, "${stem}.fetched").readText().toLong() }.getOrNull() ?: return true
+        val fetched = runCatching { File(directory, "$stem.fetched").readText().toLong() }.getOrNull() ?: return true
         return now() - fetched >= METADATA_MAX_AGE_MS
     }
 
@@ -567,12 +711,21 @@ class GameNames(
 
     private fun saveIcons(body: String): Map<Long, String> {
         val icons = parseIcons(body)
-        writeCaptureFile(File(directory, "item_icons.json"),
-            JsonObject(icons.mapKeys { it.key.toString() }.mapValues { JsonPrimitive(it.value) }).toString())
+        writeCaptureFile(
+            File(directory, "item_icons.json"),
+            JsonObject(icons.mapKeys { it.key.toString() }.mapValues { JsonPrimitive(it.value) }).toString(),
+        )
         return icons
     }
 
-    private fun refresh(list: String, cache: Map<Long, String>, ids: List<Long>, allowDownload: Boolean = true, onIcons: (Map<Long, String>) -> Unit = {}): Map<Long, String> {
+    private fun refresh(
+        list: String,
+        cache: Map<Long, String>,
+        ids: List<Long>,
+        allowDownload: Boolean = true,
+        onIcons: (Map<Long, String>) -> Unit = {
+        },
+    ): Map<Long, String> {
         if (!allowDownload) return cache
         val regionHash = versions.current()?.get("KR")
         val current = if (regionHash != null) {
@@ -598,7 +751,13 @@ class GameNames(
             val target = File(directory, "$list.json")
             val tmp = File(directory, "$list.tmp")
             try {
-                tmp.writeText(JsonObject(names.mapKeys { it.key.toString() }.mapValues { JsonPrimitive(it.value) }).toString())
+                tmp.writeText(
+                    JsonObject(
+                        names.mapKeys {
+                            it.key.toString()
+                        }.mapValues { JsonPrimitive(it.value) },
+                    ).toString(),
+                )
                 check(tmp.renameTo(target) || (target.delete() && tmp.renameTo(target)))
             } finally {
                 tmp.delete()
@@ -619,16 +778,26 @@ class GameNames(
             (Json.parseToJsonElement(body) as? JsonArray).orEmpty().mapNotNull { element ->
                 val row = element as? JsonObject ?: return@mapNotNull null
                 val id = row.number("id") ?: return@mapNotNull null
-                val image = row.text("face") ?: row.text("icon") ?: (row["item"] as? JsonObject)?.let { it.text("male") ?: it.text("female") }
-                AtlasBasic(id, row.text("name"), row.text("type"), row.text("className"), row.number("rarity"), row.number("collectionNo"),
-                    image?.takeIf(IconFileStore::isPublicIcon))
+                val image =
+                    row.text("face") ?: row.text("icon")
+                        ?: (row["item"] as? JsonObject)?.let { it.text("male") ?: it.text("female") }
+                AtlasBasic(
+                    id,
+                    row.text("name"),
+                    row.text("type"),
+                    row.text("className"),
+                    row.number("rarity"),
+                    row.number("collectionNo"),
+                    image?.takeIf(IconFileStore::isPublicIcon),
+                )
             }
 
         internal fun parseNames(body: String): Map<Long, String> =
             (Json.parseToJsonElement(body) as? JsonArray).orEmpty().mapNotNull { element ->
                 val row = element as? JsonObject ?: return@mapNotNull null
                 val id = (row["id"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
-                val name = (row["name"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val name =
+                    (row["name"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 id to name
             }.toMap()
 
@@ -677,8 +846,7 @@ class GameNames(
                 }
                 .toList()
 
-        internal fun summarizeGachas(body: String): List<GachaSummary> =
-            body.byteInputStream().use(::summarizeGachas)
+        internal fun summarizeGachas(body: String): List<GachaSummary> = body.byteInputStream().use(::summarizeGachas)
 
         @OptIn(ExperimentalSerializationApi::class)
         internal fun summarizeGachas(stream: InputStream): List<GachaSummary> =
@@ -695,8 +863,7 @@ class GameNames(
                 }
                 .toList()
 
-        internal fun summarizeWars(body: String): List<QuestWarSummary> =
-            body.byteInputStream().use(::summarizeWars)
+        internal fun summarizeWars(body: String): List<QuestWarSummary> = body.byteInputStream().use(::summarizeWars)
 
         /**
          * The export is over 20 MB of text (KR 21 MiB, JP 24 MiB), so one war at a time is decoded and only the fields of
@@ -761,10 +928,13 @@ class GameNames(
         /** `nice_shop` is 4.5-6.5 MiB of text; decoded one shop at a time, keeping only [ShopSummary]'s fields. */
         @OptIn(ExperimentalSerializationApi::class)
         internal fun summarizeShops(stream: InputStream): List<ShopSummary> =
-            streamJson.decodeToSequence<RawShop>(stream, DecodeSequenceMode.ARRAY_WRAPPED).mapNotNull { it.summary() }.toList()
+            streamJson.decodeToSequence<RawShop>(stream, DecodeSequenceMode.ARRAY_WRAPPED).mapNotNull {
+                it.summary()
+            }.toList()
                 .also { check(it.isNotEmpty()) }
 
-        internal fun summarizeEventShops(body: String): List<EventShopSummary> = body.byteInputStream().use(::summarizeEventShops)
+        internal fun summarizeEventShops(body: String): List<EventShopSummary> =
+            body.byteInputStream().use(::summarizeEventShops)
 
         /**
          * `nice_event` is 35-41 MiB of text (missions, rewards, lotteries and more); decoded one event at a time, keeping
@@ -776,7 +946,15 @@ class GameNames(
                 val id = raw.id ?: return@mapNotNull null
                 val shops = raw.shop.mapNotNull { it.summary() }
                 if (shops.isEmpty()) return@mapNotNull null
-                EventShopSummary(id, raw.name?.replace(LINE_BREAK, " ")?.takeIf { it.isNotBlank() }, raw.startedAt, raw.endedAt, shops)
+                EventShopSummary(
+                    id,
+                    raw.name?.replace(LINE_BREAK, " ")?.takeIf {
+                        it.isNotBlank()
+                    },
+                    raw.startedAt,
+                    raw.endedAt,
+                    shops,
+                )
             }.toList().also { check(it.isNotEmpty()) }
     }
 }
@@ -817,10 +995,7 @@ private data class RawQuest(
 )
 
 @Serializable
-private data class RawSpot(
-    val name: String? = null,
-    val quests: List<RawQuest> = emptyList(),
-)
+private data class RawSpot(val name: String? = null, val quests: List<RawQuest> = emptyList())
 
 @Serializable
 private data class RawWar(

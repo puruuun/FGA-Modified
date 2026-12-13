@@ -1,10 +1,10 @@
 package io.github.fate_grand_automata.scripts.supportSelection
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.SupportImageKind
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.locations.SupportNpLayout
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.lib_automata.Region
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
@@ -16,7 +16,7 @@ import javax.inject.Inject
 @ScriptScope
 class NoblePhantasmSelection @Inject constructor(
     api: IFgoAutomataApi,
-    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
+    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
 ) : IFgoAutomataApi by api {
     companion object {
         // 0006 D-6. Not lower than 0.80: a threshold that only passes after lowering means the crop is wrong.
@@ -37,9 +37,8 @@ class NoblePhantasmSelection @Inject constructor(
     }
 
     /** Highest match score of any saved NP image inside [band], or null when nothing reaches the floor. */
-    fun bestScore(entries: List<String>, band: Region): Double? =
-        entries
-            .flatMap { entry -> images.loadSupportPattern(SupportImageKind.NoblePhantasm, entry) }
-            .mapNotNull { template -> band.findAll(template, LOG_FLOOR_SIMILARITY).maxOfOrNull { it.score } }
-            .maxOrNull()
+    fun bestScore(entries: List<String>, band: Region): Double? = entries
+        .flatMap { entry -> images.loadSupportPattern(SupportImageKind.NoblePhantasm, entry) }
+        .mapNotNull { template -> band.findAll(template, LOG_FLOOR_SIMILARITY).maxOfOrNull { it.score } }
+        .maxOrNull()
 }

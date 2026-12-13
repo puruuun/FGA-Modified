@@ -47,11 +47,16 @@ internal data class UserQuestRow(
 )
 
 /** The stored `userQuest` table, read one row at a time without a tree (see [readTableRows]). */
-internal fun readUserQuestRows(stream: InputStream): Sequence<UserQuestRow> = readTableRows(stream, UserQuestRow.serializer())
+internal fun readUserQuestRows(stream: InputStream): Sequence<UserQuestRow> =
+    readTableRows(stream, UserQuestRow.serializer())
 
 internal fun readUserQuest(raw: String): TableRead<UserQuestRow> = raw.byteInputStream().use(::readUserQuest)
 
-internal fun readUserQuest(stream: InputStream): TableRead<UserQuestRow> = readTable(stream, UserQuestRow.serializer()) { it.questId > 0 }
+internal fun readUserQuest(stream: InputStream): TableRead<UserQuestRow> =
+    readTable(stream, UserQuestRow.serializer()) {
+        it.questId >
+            0
+    }
 
 /** Single choice. [All] lists every quest, story quests included (owner, 2026-11-26). */
 enum class QuestFilter { All, Free, Event, Daily, Raid, GrandDuel }
@@ -102,14 +107,18 @@ internal fun questRecords(read: TableRead<UserQuestRow>, wars: Collection<QuestW
     val byId = HashMap<Long, UserQuestRow>(read.rows.size * 2)
     for (row in read.rows) {
         val old = byId[row.questId]
-        if (old == null || row.questPhase > old.questPhase || (row.questPhase == old.questPhase && row.clearNum > old.clearNum)) {
+        if (old == null || row.questPhase > old.questPhase ||
+            (row.questPhase == old.questPhase && row.clearNum > old.clearNum)
+        ) {
             byId[row.questId] = row
         }
     }
     class Known(val war: QuestWarSummary, val quest: QuestNameSummary)
     val known = HashMap<Long, Known>(byId.size * 2)
-    for (war in wars) for (quest in war.quests) {
-        if (quest.id in byId && quest.id !in known) known[quest.id] = Known(war, quest)
+    for (war in wars) {
+        for (quest in war.quests) {
+            if (quest.id in byId && quest.id !in known) known[quest.id] = Known(war, quest)
+        }
     }
     val groups = LinkedHashMap<Any, MutableList<UserQuestRow>>(byId.size * 2)
     for (row in byId.values) {
@@ -126,7 +135,11 @@ internal fun questRecords(read: TableRead<UserQuestRow>, wars: Collection<QuestW
         val hit = known[row.questId]
         val quest = hit?.quest
         val war = hit?.war
-        val warLabel = war?.let { w -> w.eventName?.takeIf { w.eventId != 0L && it.isNotBlank() } ?: w.longName?.takeIf { it.isNotBlank() } ?: w.name }
+        val warLabel = war?.let { w ->
+            w.eventName?.takeIf { w.eventId != 0L && it.isNotBlank() }
+                ?: w.longName?.takeIf { it.isNotBlank() }
+                ?: w.name
+        }
         val kinds = buildSet {
             if (quest != null && war != null) {
                 if (war.parentWarId == GRAND_DUEL_WAR) {
@@ -139,7 +152,10 @@ internal fun questRecords(read: TableRead<UserQuestRow>, wars: Collection<QuestW
                 }
             }
         }
-        val search = (copies.map { "#${it.questId}" } + listOfNotNull(quest?.name, quest?.spot, war?.name, war?.longName, war?.eventName))
+        val search = (
+            copies.map { "#${it.questId}" } +
+                listOfNotNull(quest?.name, quest?.spot, war?.name, war?.longName, war?.eventName)
+            )
             .joinToString("\u0000").lowercase(Locale.ROOT)
         QuestRecord(
             id = row.questId,
@@ -162,8 +178,14 @@ internal fun questView(records: List<QuestRecord>, filter: QuestFilter, query: S
         inFilter && (needle.isEmpty() || needle in record.searchText)
     }
     val comparator = when (sort) {
-        QuestSort.Clears -> compareByDescending<QuestRecord> { it.clears }.thenByDescending { it.lastStartedAt ?: 0 }.thenBy { it.id }
-        QuestSort.LastRun -> compareByDescending<QuestRecord> { it.lastStartedAt ?: 0 }.thenByDescending { it.clears }.thenBy { it.id }
+        QuestSort.Clears -> compareByDescending<QuestRecord> {
+            it.clears
+        }.thenByDescending { it.lastStartedAt ?: 0 }.thenBy { it.id }
+
+        QuestSort.LastRun -> compareByDescending<QuestRecord> {
+            it.lastStartedAt ?: 0
+        }.thenByDescending { it.clears }.thenBy { it.id }
+
         // A quest without a name sorts after the named ones, by its number.
         QuestSort.Name -> compareBy<QuestRecord> { it.name == null }.thenBy { it.name.orEmpty() }.thenBy { it.id }
     }

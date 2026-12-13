@@ -88,7 +88,7 @@ class CeTemplateCropTest {
         Frame("Chaldea Lunchtime", "support-score-audit/172.png"),
         Frame("Chaldea Lunchtime", "support-score-audit/181.png"),
         Frame("Mona Lisa", "support-score-d2/2340x1080/04.png"),
-        Frame("Black Grail", "Jp/support/support-grand-bond-ce-16x9.png")
+        Frame("Black Grail", "Jp/support/support-grand-bond-ce-16x9.png"),
     )
 
     private fun listMatches(frame: Mat, template: Mat): List<Best> {
@@ -107,7 +107,7 @@ class CeTemplateCropTest {
                 org.opencv.core.Point((x - template.cols()).toDouble(), (y - template.rows()).toDouble()),
                 org.opencv.core.Point((x + template.cols()).toDouble(), (y + template.rows()).toDouble()),
                 org.opencv.core.Scalar(-1.0),
-                -1
+                -1,
             )
         }
         return matches.sortedWith(compareBy({ it.y }, { it.x }))
@@ -125,7 +125,7 @@ class CeTemplateCropTest {
             for ((b, n) in before.zip(now)) {
                 assertTrue(
                     Math.abs(n.x - b.x) <= 1 && Math.abs(n.y - b.y) <= 1,
-                    "$ce on $file moved from (${b.x},${b.y}) to (${n.x},${n.y})"
+                    "$ce on $file moved from (${b.x},${b.y}) to (${n.x},${n.y})",
                 )
             }
         }

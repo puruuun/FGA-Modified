@@ -1,9 +1,15 @@
 package io.github.fate_grand_automata.capture
 
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class SupportListShapeDiagnosticsTest {
     @TempDir lateinit var directory: File
@@ -33,8 +39,15 @@ class SupportListShapeDiagnosticsTest {
         for (path in listOf("battle/result", "friend/top", "login/top")) {
             store.recordSupportListShape("https://yfgo-game.netmarble.com/$path", list, 1)
         }
-        store.recordSupportListShape("https://yfgo-game.netmarble.com/follower/list", body("""{"cache":{"updated":{"userFollower":7}}}"""), 1)
-        assertFalse(File(directory, "diagnostics").exists() && File(directory, "diagnostics").listFiles()!!.any { it.name.startsWith("support-list") })
+        store.recordSupportListShape(
+            "https://yfgo-game.netmarble.com/follower/list",
+            body("""{"cache":{"updated":{"userFollower":7}}}"""),
+            1,
+        )
+        assertFalse(
+            File(directory, "diagnostics").exists() &&
+                File(directory, "diagnostics").listFiles()!!.any { it.name.startsWith("support-list") },
+        )
         assertTrue(warnings.isEmpty())
     }
 

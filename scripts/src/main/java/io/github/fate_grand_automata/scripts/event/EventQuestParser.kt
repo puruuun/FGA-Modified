@@ -26,14 +26,14 @@ data class OneTimeQuest(
     val battlePhases: List<Int>,
     val releases: List<QuestRelease>,
     val warId: Int = 0,
-    val consume: Int = 0
+    val consume: Int = 0,
 )
 
 data class EventWar(
     val free: List<EventQuest>,
     val oneTime: List<OneTimeQuest>,
     val highDifficulty: List<EventQuest>,
-    val noPhases: List<NoPhaseQuest>
+    val noPhases: List<NoPhaseQuest>,
 )
 
 @Serializable
@@ -41,7 +41,7 @@ internal class EventWarDto(
     val id: Int = 0,
     val priority: Int = 0,
     val longName: String = "",
-    val spots: List<EventSpotDto> = emptyList()
+    val spots: List<EventSpotDto> = emptyList(),
 )
 
 @Serializable
@@ -51,7 +51,7 @@ internal class EventSpotDto(
     val x: Double = 0.0,
     val y: Double = 0.0,
     val mapId: Int = 0,
-    val quests: List<EventQuestDto> = emptyList()
+    val quests: List<EventQuestDto> = emptyList(),
 )
 
 @Serializable
@@ -69,39 +69,50 @@ internal class EventQuestDto(
     val phases: List<Int> = emptyList(),
     val phasesNoBattle: List<Int> = emptyList(),
     val flags: List<String> = emptyList(),
-    val releaseConditions: List<EventReleaseDto> = emptyList()
+    val releaseConditions: List<EventReleaseDto> = emptyList(),
 )
 
 @Serializable
 internal class EventReleaseDto(val type: String = "", val targetId: Int = 0, val value: Long = 0)
 
 object EventQuestParser {
-    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
 
     private fun apRepeat(q: EventQuestDto) = q.afterClear == "repeatLast" && q.consumeType == "ap" && q.consume > 0
 
     private fun route(war: EventWarDto, spot: EventSpotDto, q: EventQuestDto, repeatPhase: Int) = RouteQuest(
         q.id, war.id, war.priority, war.longName, spot.name, q.name, q.consume, "event", q.afterClear,
         enemyDataAvailable = false, repeatPhase = repeatPhase,
-        spotId = spot.id, spotX = spot.x, spotY = spot.y, mapId = spot.mapId, recommendLv = q.recommendLv
+        spotId = spot.id, spotX = spot.x, spotY = spot.y, mapId = spot.mapId, recommendLv = q.recommendLv,
     )
 
-    private fun eventQuest(route: RouteQuest, q: EventQuestDto) =
-        EventQuest(route, q.openedAt, q.closedAt, q.releaseConditions.map { QuestRelease(it.type, it.targetId, it.value) })
+    private fun eventQuest(route: RouteQuest, q: EventQuestDto) = EventQuest(
+        route,
+        q.openedAt,
+        q.closedAt,
+        q.releaseConditions.map {
+            QuestRelease(it.type, it.targetId, it.value)
+        },
+    )
 
     fun parse(warJson: String, now: Long): EventQuests {
         val war = json.decodeFromString<EventWarDto>(warJson)
         val candidates = mutableListOf<EventQuest>()
         val noPhases = mutableListOf<NoPhaseQuest>()
-        for (spot in war.spots) for (q in spot.quests) {
-            val eligible = apRepeat(q) && "displayLoopmark" in q.flags && q.openedAt <= now && now < q.closedAt
-            if (!eligible) continue
-            val repeatPhase = q.phases.maxOrNull()
-            if (repeatPhase == null) {
-                noPhases += NoPhaseQuest(q.id, q.name)
-                continue
+        for (spot in war.spots) {
+            for (q in spot.quests) {
+                val eligible = apRepeat(q) && "displayLoopmark" in q.flags && q.openedAt <= now && now < q.closedAt
+                if (!eligible) continue
+                val repeatPhase = q.phases.maxOrNull()
+                if (repeatPhase == null) {
+                    noPhases += NoPhaseQuest(q.id, q.name)
+                    continue
+                }
+                candidates += eventQuest(route(war, spot, q, repeatPhase), q)
             }
-            candidates += eventQuest(route(war, spot, q, repeatPhase), q)
         }
         return EventQuests(candidates.distinctBy { it.quest.id }, noPhases)
     }
@@ -112,28 +123,32 @@ object EventQuestParser {
         val high = mutableListOf<EventQuest>()
         val oneTime = mutableListOf<OneTimeQuest>()
         val noPhases = mutableListOf<NoPhaseQuest>()
-        for (spot in war.spots) for (q in spot.quests) {
-            if (q.afterClear != "repeatLast") {
-                oneTime += OneTimeQuest(
-                    q.id, q.name, q.type, spot.name, q.priority, q.openedAt, q.closedAt,
-                    q.phases - q.phasesNoBattle.toSet(),
-                    q.releaseConditions.map { QuestRelease(it.type, it.targetId, it.value) },
-                    war.id, q.consume
-                )
-                continue
+        for (spot in war.spots) {
+            for (q in spot.quests) {
+                if (q.afterClear != "repeatLast") {
+                    oneTime += OneTimeQuest(
+                        q.id, q.name, q.type, spot.name, q.priority, q.openedAt, q.closedAt,
+                        q.phases - q.phasesNoBattle.toSet(),
+                        q.releaseConditions.map { QuestRelease(it.type, it.targetId, it.value) },
+                        war.id, q.consume,
+                    )
+                    continue
+                }
+                if (!apRepeat(q)) continue
+                val repeatPhase = q.phases.maxOrNull()
+                if (repeatPhase == null) {
+                    if ("displayLoopmark" in q.flags) noPhases += NoPhaseQuest(q.id, q.name)
+                    continue
+                }
+                val e = eventQuest(route(war, spot, q, repeatPhase), q)
+                if ("displayLoopmark" in q.flags) free += e else high += e
             }
-            if (!apRepeat(q)) continue
-            val repeatPhase = q.phases.maxOrNull()
-            if (repeatPhase == null) {
-                if ("displayLoopmark" in q.flags) noPhases += NoPhaseQuest(q.id, q.name)
-                continue
-            }
-            val e = eventQuest(route(war, spot, q, repeatPhase), q)
-            if ("displayLoopmark" in q.flags) free += e else high += e
         }
         return EventWar(
-            free.distinctBy { it.quest.id }, oneTime.distinctBy { it.id }.sortedByDescending { it.priority },
-            high.distinctBy { it.quest.id }, noPhases
+            free.distinctBy { it.quest.id },
+            oneTime.distinctBy { it.id }.sortedByDescending { it.priority },
+            high.distinctBy { it.quest.id },
+            noPhases,
         )
     }
 }

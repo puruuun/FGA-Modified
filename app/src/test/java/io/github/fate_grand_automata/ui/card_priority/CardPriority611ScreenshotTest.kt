@@ -8,8 +8,8 @@ import io.github.fate_grand_automata.prefs.core.BattleConfigCore
 import io.github.fate_grand_automata.scripts.enums.BraveChainEnum
 import io.github.fate_grand_automata.scripts.enums.CardPriorityStyle
 import io.github.fate_grand_automata.scripts.models.ServantCardKey
-import io.github.fate_grand_automata.scripts.modules.ChainPriorityAvailability
 import io.github.fate_grand_automata.scripts.models.TeamSlot
+import io.github.fate_grand_automata.scripts.modules.ChainPriorityAvailability
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
 import org.junit.Rule
@@ -34,7 +34,7 @@ class CardPriority611ScreenshotTest(private val dark: Boolean) {
         width: Int,
         chainOn: Boolean = false,
         name: String = "Waves$waves",
-        locale: String = "ko"
+        locale: String = "ko",
     ) {
         val chainShown = ChainPriorityAvailability.SHOWN
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -42,32 +42,50 @@ class CardPriority611ScreenshotTest(private val dark: Boolean) {
         val items = List(waves) { config.cardPriority.get().first() }.map { scores ->
             CardPriorityListItem(
                 scores = scores.toMutableStateList(),
-                servantPriority = listOf(TeamSlot.A, TeamSlot.B, TeamSlot.C, TeamSlot.D, TeamSlot.E, TeamSlot.F).toMutableStateList(),
+                servantPriority = listOf(
+                    TeamSlot.A,
+                    TeamSlot.B,
+                    TeamSlot.C,
+                    TeamSlot.D,
+                    TeamSlot.E,
+                    TeamSlot.F,
+                ).toMutableStateList(),
                 servantCards = ServantCardKey.all.toMutableStateList(),
                 rearrangeCards = mutableStateOf(false),
                 braveChains = mutableStateOf(BraveChainEnum.None),
                 style = mutableStateOf(CardPriorityStyle.Affinity),
                 useServantPriority = mutableStateOf(true),
-                useChainPriority = mutableStateOf(chainOn)
+                useChainPriority = mutableStateOf(chainOn),
             )
         }.toMutableStateList()
 
         composeRule.shoot(
-            "cardpriority611", name, width, 800,
-            dark = dark, locale = locale
+            "cardpriority611",
+            name,
+            width,
+            800,
+            dark = dark,
+            locale = locale,
         ) {
             CardPriorityView(items, config.cardPrioritySplit, config.cardSwapDetection, chainShown = chainShown)
         }
     }
 
     @Test fun oneWave360() = shot(1, 360)
+
     @Test fun oneWave1280() = shot(1, 1280)
+
     @Test fun threeWaves360() = shot(3, 360)
+
     @Test fun threeWaves1280() = shot(3, 1280)
+
     @Test fun fiveWaves360() = shot(5, 360)
+
     // #721
     @Test fun chainPriority360() = shot(2, 360, chainOn = true, name = "ChainPriority")
+
     @Test fun chainPriority1280() = shot(2, 1280, chainOn = true, name = "ChainPriority")
+
     @Test fun chainPriority360Ja() = shot(2, 360, chainOn = true, name = "ChainPriorityJa", locale = "ja")
 
     companion object {

@@ -7,7 +7,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class OutsideLogStoreTest {
     @TempDir lateinit var directory: File
@@ -35,8 +39,13 @@ class OutsideLogStoreTest {
 
     @Test fun loginGroupRoundTripsThroughTheStoreFile() {
         val period = io.github.fate_grand_automata.scripts.capture.OutsidePeriod("fictionalA", 100)
-            .add(io.github.fate_grand_automata.scripts.capture.ChangeSource(io.github.fate_grand_automata.scripts.capture.ChangeSource.Group.Login),
-                io.github.fate_grand_automata.scripts.capture.AccountDelta(friendPoint = 370), 200)
+            .add(
+                io.github.fate_grand_automata.scripts.capture.ChangeSource(
+                    io.github.fate_grand_automata.scripts.capture.ChangeSource.Group.Login,
+                ),
+                io.github.fate_grand_automata.scripts.capture.AccountDelta(friendPoint = 370),
+                200,
+            )
         val entry = OutsideLogEntry("login-entry", "fictionalA", "Sample", 100_000, 200_000, period)
         OutsideLogStore(directory).add(entry)
         assertTrue(File(directory, "outside-log.json").readText().contains("\"Login\""))
@@ -56,19 +65,38 @@ class OutsideLogStoreTest {
 
     @Test fun loginBreakdownRoundTripsThroughTheStoreFile() {
         val login = io.github.fate_grand_automata.scripts.capture.LoginBreakdown(
-            at = 150, friend = 300, follow = 50, recommend = 20,
-            normal = io.github.fate_grand_automata.scripts.capture.LoginTopServant(100100, 120))
+            at = 150,
+            friend = 300,
+            follow = 50,
+            recommend = 20,
+            normal = io.github.fate_grand_automata.scripts.capture.LoginTopServant(100100, 120),
+        )
         val period = io.github.fate_grand_automata.scripts.capture.OutsidePeriod("fictionalA", 100)
-            .add(io.github.fate_grand_automata.scripts.capture.ChangeSource(io.github.fate_grand_automata.scripts.capture.ChangeSource.Group.Login),
-                io.github.fate_grand_automata.scripts.capture.AccountDelta(friendPoint = 370), 150).withLogin(login)
+            .add(
+                io.github.fate_grand_automata.scripts.capture.ChangeSource(
+                    io.github.fate_grand_automata.scripts.capture.ChangeSource.Group.Login,
+                ),
+                io.github.fate_grand_automata.scripts.capture.AccountDelta(friendPoint = 370),
+                150,
+            ).withLogin(login)
         val entry = OutsideLogEntry("login-entry", "fictionalA", "Sample", 100_000, 150_000, period)
         OutsideLogStore(directory).add(entry)
         val loaded = OutsideLogStore(directory).apply { load() }.entries.single()
         assertEquals(listOf(login), loaded.period.logins)
         assertEquals(entry, loaded)
     }
+
     @Test fun keepsNewest200AndReplayReplacesSameId() {
-        File(directory, "outside-log.json").writeText(Json.encodeToString((1..200).map { outsideFixture("$it", it * 1000L) }))
+        File(directory, "outside-log.json").writeText(
+            Json.encodeToString(
+                (1..200).map {
+                    outsideFixture(
+                        "$it",
+                        it * 1000L,
+                    )
+                },
+            ),
+        )
         val store = OutsideLogStore(directory)
         val newest = outsideFixture("201", 201_000)
         store.add(newest)
@@ -101,7 +129,12 @@ class OutsideLogStoreTest {
         val store = OutsideLogStore(directory)
         store.add(outsideFixture("middle", 2000))
         val battles = BattleLogRepository(directory).entries.first()
-        assertEquals(listOf("after", "outside:middle", "before"), mixedCaptureLogs(battles, store.entries).map { it.id })
+        assertEquals(
+            listOf("after", "outside:middle", "before"),
+            mixedCaptureLogs(battles, store.entries).map {
+                it.id
+            },
+        )
         // #280
         assertFalse(File(directory, "battle-log.json").exists())
         assertTrue(File(directory, "battle-log/index.json").exists())
@@ -132,7 +165,12 @@ class OutsideLogStoreTest {
         val store = OutsideLogStore(directory)
         store.add(outsideFixture())
         assertEquals(1, store.entries.size)
-        assertEquals("broken handwritten JSON", directory.listFiles()!!.single { it.name.startsWith("outside-log.corrupt-") }.readText())
+        assertEquals(
+            "broken handwritten JSON",
+            directory.listFiles()!!.single {
+                it.name.startsWith("outside-log.corrupt-")
+            }.readText(),
+        )
     }
 
     private fun futureGroupLog(): Pair<String, OutsideLogEntry> {
@@ -152,7 +190,10 @@ class OutsideLogStoreTest {
         assertTrue(corruptFiles(directory).isEmpty())
         val loaded = store.entries.first { it.id == original.id }
         assertEquals(original.period.total, loaded.period.total)
-        val summon = original.period.sources.first { it.source.group == io.github.fate_grand_automata.scripts.capture.ChangeSource.Group.Summon }
+        val summon = original.period.sources.first {
+            it.source.group ==
+                io.github.fate_grand_automata.scripts.capture.ChangeSource.Group.Summon
+        }
         val read = loaded.period.sources.first { it.delta == summon.delta }
         assertEquals(io.github.fate_grand_automata.scripts.capture.ChangeSource.Group.Other, read.source.group)
         assertEquals(summon.source.path, read.source.path)
@@ -162,8 +203,11 @@ class OutsideLogStoreTest {
 
     @Test fun cutOffOrWrongTypeLogIsStillMovedAside() {
         val (text, _) = futureGroupLog()
-        listOf(text.dropLast(40), text.replace("\"group\":\"FutureGroup\"", "\"group\":5"),
-            text.replace("\"group\":\"FutureGroup\"", "\"group\":null")).forEachIndexed { i, bad ->
+        listOf(
+            text.dropLast(40),
+            text.replace("\"group\":\"FutureGroup\"", "\"group\":5"),
+            text.replace("\"group\":\"FutureGroup\"", "\"group\":null"),
+        ).forEachIndexed { i, bad ->
             val dir = File(directory, "m$i").apply { mkdirs() }
             File(dir, "outside-log.json").writeText(bad)
             val store = OutsideLogStore(dir).apply { load() }
@@ -175,17 +219,31 @@ class OutsideLogStoreTest {
     @Test fun twoUnknownGroupsInOnePeriodLoadAsOneOtherEntryWithSummedAmounts() {
         val entry = outsideFixture()
         val sources = entry.period.sources
-        val summon = sources.first { it.source.group == io.github.fate_grand_automata.scripts.capture.ChangeSource.Group.Summon }
+        val summon = sources.first {
+            it.source.group ==
+                io.github.fate_grand_automata.scripts.capture.ChangeSource.Group.Summon
+        }
         val shop = io.github.fate_grand_automata.scripts.capture.SourceDelta(
-            io.github.fate_grand_automata.scripts.capture.ChangeSource(io.github.fate_grand_automata.scripts.capture.ChangeSource.Group.Shop),
-            io.github.fate_grand_automata.scripts.capture.AccountDelta(qp = 3))
+            io.github.fate_grand_automata.scripts.capture.ChangeSource(
+                io.github.fate_grand_automata.scripts.capture.ChangeSource.Group.Shop,
+            ),
+            io.github.fate_grand_automata.scripts.capture.AccountDelta(qp = 3),
+        )
         val twin = summon.copy(delta = io.github.fate_grand_automata.scripts.capture.AccountDelta(qp = 4))
-        val text = Json.encodeToString(listOf(entry.copy(period = entry.period.copy(sources = listOf(summon, shop, twin)))))
-            .replace("\"group\":\"Summon\"", "\"group\":\"FutureGroup\"").replace("\"group\":\"Shop\"", "\"group\":\"FutureShop\"")
+        val text = Json.encodeToString(
+            listOf(entry.copy(period = entry.period.copy(sources = listOf(summon, shop, twin)))),
+        )
+            .replace(
+                "\"group\":\"Summon\"",
+                "\"group\":\"FutureGroup\"",
+            ).replace("\"group\":\"Shop\"", "\"group\":\"FutureShop\"")
         File(directory, "outside-log.json").writeText(text)
         val loaded = OutsideLogStore(directory).apply { load() }.entries.single().period.sources
         assertEquals(1, loaded.size)
-        assertEquals(io.github.fate_grand_automata.scripts.capture.ChangeSource.Group.Other, loaded.single().source.group)
+        assertEquals(
+            io.github.fate_grand_automata.scripts.capture.ChangeSource.Group.Other,
+            loaded.single().source.group,
+        )
         assertEquals(summon.delta.freeStone, loaded.single().delta.freeStone)
         assertEquals(summon.delta.qp + 3 + 4, loaded.single().delta.qp)
         assertTrue(corruptFiles(directory).isEmpty())

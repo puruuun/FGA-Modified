@@ -15,7 +15,8 @@ enum class SkillLevelCrop(val code: Int) {
     SkillNext(1),
     AppendCurrent(2),
     AppendNext(3),
-    SkillPanel(4);
+    SkillPanel(4),
+    ;
 
     companion object {
         fun current(mode: SkillLevelMode) = if (mode == SkillLevelMode.Append) AppendCurrent else SkillCurrent
@@ -51,7 +52,8 @@ object NoSkillLevelEngine : SkillLevelEngine {
     override val unavailableReason = REASON
     override val loadTime: Duration? = null
 
-    override fun readSkillLevel(crop: Pattern, kind: SkillLevelCrop) = EngineSkillLevel.unknown(EngineSkillUnknownReason.Unavailable, REASON)
+    override fun readSkillLevel(crop: Pattern, kind: SkillLevelCrop) =
+        EngineSkillLevel.unknown(EngineSkillUnknownReason.Unavailable, REASON)
 }
 
 /** Why the engine gave no level. The first five are the reader's own; the last two are the binding's. */
@@ -100,13 +102,14 @@ data class EngineSkillLevel(
     val acceptedAmongDigits: Boolean = false,
 ) {
     companion object {
-        fun unknown(reason: EngineSkillUnknownReason, detail: String?, duration: Duration = Duration.ZERO) = EngineSkillLevel(
-            field = EngineSkillField.Unknown(reason),
-            text = "",
-            confidence = null,
-            digitConfidence = null,
-            duration = duration,
-            detail = detail,
-        )
+        fun unknown(reason: EngineSkillUnknownReason, detail: String?, duration: Duration = Duration.ZERO) =
+            EngineSkillLevel(
+                field = EngineSkillField.Unknown(reason),
+                text = "",
+                confidence = null,
+                digitConfidence = null,
+                duration = duration,
+                detail = detail,
+            )
     }
 }

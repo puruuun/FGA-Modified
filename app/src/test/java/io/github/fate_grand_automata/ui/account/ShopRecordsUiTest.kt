@@ -1,9 +1,25 @@
 package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import io.github.fate_grand_automata.capture.*
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import io.github.fate_grand_automata.capture.RecordNameStatus
+import io.github.fate_grand_automata.capture.SHOP_TABLE
+import io.github.fate_grand_automata.capture.ShopNames
+import io.github.fate_grand_automata.capture.ShopRecords
+import io.github.fate_grand_automata.capture.ShopRecordsState
+import io.github.fate_grand_automata.capture.readUserShop
+import io.github.fate_grand_automata.capture.shopFixtureNames
+import io.github.fate_grand_automata.capture.shopRecords
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.screenshotRules
@@ -27,20 +43,33 @@ internal fun shopSource(state: ShopRecordsState, retry: () -> Unit = {}) = ShopR
 @Config(sdk = [32], qualifiers = "ko-w360dp-h2400dp-hdpi")
 class ShopRecordsUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val fixture by lazy { DashboardUiFixture() }
 
     private fun show(source: ShopRecordsSource?, hasShops: Boolean = true) {
         compose.setContent {
-            FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) {
-                AccountDashboardContent(fixture.data.copy(hasShopRecords = hasShops), fixture.names, "Alias", {}, {},
-                    initialSection = DashboardBlockId.ShopRecords, shopRecords = source)
-            } }
+            FGATheme {
+                CompositionLocalProvider(LocalNavigateBack provides {}) {
+                    AccountDashboardContent(
+                        fixture.data.copy(hasShopRecords = hasShops),
+                        fixture.names,
+                        "Alias",
+                        {},
+                        {},
+                        initialSection = DashboardBlockId.SHOP_RECORDS,
+                        shopRecords = source,
+                    )
+                }
+            }
         }
     }
 
-    private fun waitFor(tag: String) = compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
-    private fun waitGone(tag: String) = compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty() }
+    private fun waitFor(tag: String) = compose.waitUntil(5_000) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+    private fun waitGone(tag: String) =
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty() }
 
     @Test fun theBlockSitsInTheRenamedTabWithThePrismEstimates() {
         show(shopSource(ShopRecordsState(shopRecordsFixture(), RecordNameStatus.Ready)))
@@ -145,6 +174,6 @@ class ShopRecordsUiTest {
 
     @Test fun noBlockWithoutTheTable() {
         show(shopSource(ShopRecordsState(shopRecordsFixture(), RecordNameStatus.Ready)), hasShops = false)
-        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.ShopRecords}").assertDoesNotExist()
+        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.SHOP_RECORDS}").assertDoesNotExist()
     }
 }

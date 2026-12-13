@@ -39,6 +39,7 @@ import java.util.Locale
 @Config(sdk = [32], qualifiers = "ko-w360dp-h800dp-hdpi")
 class DarkModePreferenceTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val app get() = ApplicationProvider.getApplicationContext<Application>() as AutomataApplication
 

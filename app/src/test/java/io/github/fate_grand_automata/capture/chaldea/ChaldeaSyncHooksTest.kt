@@ -32,10 +32,18 @@ class ChaldeaSyncHooksTest {
 
     private class Recording : ChaldeaSyncHooks {
         val calls = mutableListOf<String>()
-        override fun onAccountsSaved(ids: Collection<String>) { calls += "saved" }
-        override fun onAccountDeleted(id: String?) { calls += "deleted" }
-        override fun onScriptStart() { calls += "start" }
-        override fun onScriptEnd() { calls += "end" }
+        override fun onAccountsSaved(ids: Collection<String>) {
+            calls += "saved"
+        }
+        override fun onAccountDeleted(id: String?) {
+            calls += "deleted"
+        }
+        override fun onScriptStart() {
+            calls += "start"
+        }
+        override fun onScriptEnd() {
+            calls += "end"
+        }
     }
 
     @Before fun setup() {

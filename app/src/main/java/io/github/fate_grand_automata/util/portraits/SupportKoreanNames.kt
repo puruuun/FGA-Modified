@@ -1,7 +1,11 @@
 package io.github.fate_grand_automata.util.portraits
 
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 /**
  * Bundled Korean search terms keyed by internal servant ID.
@@ -17,7 +21,11 @@ object SupportKoreanNames {
     const val ASSET = "servant-names-ko.json"
 
     fun parse(text: String): SupportKoreanDictionary {
-        val root = try { Json.parseToJsonElement(text) } catch (e: SerializationException) { invalid() }
+        val root = try {
+            Json.parseToJsonElement(text)
+        } catch (e: SerializationException) {
+            invalid()
+        }
         val servants = (root as? JsonObject)?.get("servants") as? JsonArray ?: invalid()
         val names = linkedMapOf<Int, MutableSet<String>>()
         val aliases = linkedMapOf<Int, MutableSet<String>>()

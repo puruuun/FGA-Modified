@@ -42,7 +42,8 @@ class ChaldeaSyncHardeningTest {
         ChaldeaSyncManager.resetForTest()
         ChaldeaSyncManager.settingsDispatcher = Dispatchers.Unconfined
         ChaldeaSyncManager.probeRunner = { RootState.Unavailable }
-        ChaldeaSyncManager.gameNamesFactory = { GameNames(File(it.filesDir, "test_names"), download = { error("offline") }) }
+        ChaldeaSyncManager.gameNamesFactory =
+            { GameNames(File(it.filesDir, "test_names"), download = { error("offline") }) }
         val store = context.getSharedPreferences("chaldea-hardening-test", Context.MODE_PRIVATE)
         store.edit().clear().commit()
         prefs = PrefsCore(PrefMaker(store), context)
@@ -121,7 +122,11 @@ class ChaldeaSyncHardeningTest {
             }
         }
         ChaldeaSyncManager.probeRunner = { kind ->
-            val out = ChaldeaSyncManager.probeShell.run(listOf("su", "-c", "id"), "", ChaldeaSyncManager.probeTimeoutSeconds(kind))
+            val out = ChaldeaSyncManager.probeShell.run(
+                listOf("su", "-c", "id"),
+                "",
+                ChaldeaSyncManager.probeTimeoutSeconds(kind),
+            )
             if (out.timedOut) RootState.Unavailable else RootState.Granted
         }
         prefs.chaldeaSyncEnabled.set(true)
@@ -150,7 +155,11 @@ class ChaldeaSyncHardeningTest {
             }
         }
         ChaldeaSyncManager.probeRunner = { kind ->
-            val out = ChaldeaSyncManager.probeShell.run(listOf("su", "-c", "id"), "", ChaldeaSyncManager.probeTimeoutSeconds(kind))
+            val out = ChaldeaSyncManager.probeShell.run(
+                listOf("su", "-c", "id"),
+                "",
+                ChaldeaSyncManager.probeTimeoutSeconds(kind),
+            )
             if (out.timedOut) RootState.Unavailable else RootState.Granted
         }
         ChaldeaSyncManager.init(context, prefs)

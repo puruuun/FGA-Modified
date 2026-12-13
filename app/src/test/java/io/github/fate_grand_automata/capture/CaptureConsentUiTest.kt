@@ -16,7 +16,9 @@ import io.github.fate_grand_automata.ui.md_theme_dark_primary
 import io.github.fate_grand_automata.ui.md_theme_light_onPrimary
 import io.github.fate_grand_automata.ui.md_theme_light_primary
 import io.github.fate_grand_automata.ui.screenshotRules
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +29,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class CaptureConsentUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private fun prefs(): PrefsCore {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -56,7 +59,12 @@ class CaptureConsentUiTest {
         compose.setContent {
             FGATheme {
                 val gate = rememberCaptureAgreement(prefs)
-                Button(onClick = { gate(false) { prefs.captureTrackerEnabled.set(true); starts++ } }) { Text("Enable") }
+                Button(onClick = {
+                    gate(false) {
+                        prefs.captureTrackerEnabled.set(true)
+                        starts++
+                    }
+                }) { Text("Enable") }
             }
         }
         compose.onNodeWithText("Enable").performClick()

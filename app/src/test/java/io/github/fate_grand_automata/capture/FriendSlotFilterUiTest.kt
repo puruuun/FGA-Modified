@@ -1,14 +1,31 @@
 package io.github.fate_grand_automata.capture
 
-import androidx.compose.runtime.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
-import androidx.compose.ui.test.*
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.more.FriendManagerContent
 import io.github.fate_grand_automata.ui.screenshotRules
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,13 +33,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.junit.Assert.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [32], qualifiers = "ko-w1280dp-h800dp-hdpi")
 class FriendSlotFilterUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
 
     private fun show(width: Int = 1280) {
@@ -41,7 +58,8 @@ class FriendSlotFilterUiTest {
         compose.onNodeWithTag("friends-$type-$number-$state").assertIsDisplayed().performClick()
     }
 
-    private fun panelChip(text: String) = compose.onNode(hasText(text) and isSelected() and hasAnyAncestor(hasTestTag("friends-filter-panel")))
+    private fun panelChip(text: String) =
+        compose.onNode(hasText(text) and isSelected() and hasAnyAncestor(hasTestTag("friends-filter-panel")))
 
     @Test fun servantPickerStaysOpenTogglesAndChipsRemoveOneServant() {
         show()
@@ -72,7 +90,9 @@ class FriendSlotFilterUiTest {
         for ((type, count) in listOf("skill" to 3, "append" to 5)) {
             for (number in 1..count) {
                 slot(type, number, "Ten")
-                compose.onNodeWithTag("friends-$type-$number").assertContentDescriptionEquals("${if (type == "skill") "스킬" else "어펜드"}$number 10")
+                compose.onNodeWithTag(
+                    "friends-$type-$number",
+                ).assertContentDescriptionEquals("${if (type == "skill") "스킬" else "어펜드"}$number 10")
                 slot(type, number, "NotTen")
                 slot(type, number, "All")
             }
@@ -202,15 +222,22 @@ class FriendSlotFilterUiTest {
         compose.onNodeWithTag("friends-pick-2").performClick()
         compose.onNodeWithTag("friends-picker-done").performClick()
         var replaced = false
-        val saved = registry.performSave().mapValues { (_, values) -> values.map { value ->
-            if (value is MutableState<*> && value.value == arrayListOf(2L)) {
-                replaced = true
-                mutableStateOf(oldId)
-            } else value
-        } }
+        val saved = registry.performSave().mapValues { (_, values) ->
+            values.map { value ->
+                if (value is MutableState<*> && value.value == arrayListOf(2L)) {
+                    replaced = true
+                    mutableStateOf(oldId)
+                } else {
+                    value
+                }
+            }
+        }
         assertTrue("replaced the selected-servant saved value", replaced)
         compose.runOnIdle { visible = false }
         compose.waitForIdle()
-        compose.runOnIdle { registry = SaveableStateRegistry(saved) { true }; visible = true }
+        compose.runOnIdle {
+            registry = SaveableStateRegistry(saved) { true }
+            visible = true
+        }
     }
 }

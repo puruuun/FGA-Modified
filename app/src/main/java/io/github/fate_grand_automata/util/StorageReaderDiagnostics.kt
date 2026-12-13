@@ -18,7 +18,7 @@ import javax.inject.Inject
 @ScriptScope
 class StorageReaderDiagnostics @Inject constructor(
     private val prefs: IPreferences,
-    private val storage: IStorageProvider
+    private val storage: IStorageProvider,
 ) : IReaderDiagnostics {
     override val enabled: Boolean
         get() = readerDiagnosticsOffered() && prefs.supportReaderDiagnostics
@@ -42,6 +42,10 @@ class StorageReaderDiagnostics @Inject constructor(
             Timber.tag("FGA.Diagnostics").w(e, "Could not save diagnostics for %s", stem)
             return
         }
-        Timber.tag("FGA.Diagnostics").i("Saved diagnostics for %s in %d ms", stem, (System.nanoTime() - started) / 1_000_000)
+        Timber.tag("FGA.Diagnostics").i(
+            "Saved diagnostics for %s in %d ms",
+            stem,
+            (System.nanoTime() - started) / 1_000_000,
+        )
     }
 }

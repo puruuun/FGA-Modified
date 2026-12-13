@@ -24,12 +24,10 @@ data class FeatureTuning(val delayPercent: Int = 100, val similarityOffsetPercen
     fun delay(base: Duration): Duration =
         if (delayPercent == 100) base else base * (delayPercent.coerceIn(50, 300) / 100.0)
 
-    fun similarity(base: Double): Double =
-        (base + similarityOffsetPercent.coerceIn(-5, 5) / 100.0).coerceIn(0.40, 0.99)
+    fun similarity(base: Double): Double = (base + similarityOffsetPercent.coerceIn(-5, 5) / 100.0).coerceIn(0.40, 0.99)
 
     /** Preserve the original nullable matcher argument at the defaults. */
-    fun defaultSimilarity(base: () -> Double): Double? =
-        if (similarityOffsetPercent == 0) null else similarity(base())
+    fun defaultSimilarity(base: () -> Double): Double? = if (similarityOffsetPercent == 0) null else similarity(base())
 }
 
 data class AddedFeatureTuning(
@@ -41,5 +39,5 @@ data class AddedFeatureTuning(
     override val bond: FeatureTuning = FeatureTuning(),
     override val support: FeatureTuning = FeatureTuning(),
     override val questTapSettle: Duration = 100.milliseconds,
-    override val questPollInterval: Duration = 300.milliseconds
+    override val questPollInterval: Duration = 300.milliseconds,
 ) : IAddedFeatureTuning

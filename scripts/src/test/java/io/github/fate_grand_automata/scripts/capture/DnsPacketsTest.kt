@@ -13,15 +13,27 @@ class DnsPacketsTest {
         val src = byteArrayOf(10, 255.toByte(), 77, 1)
         val size = 8 + payload.size
         val p = ByteArray(20 + size)
-        p[0] = 0x45; p[2] = (p.size ushr 8).toByte(); p[3] = p.size.toByte(); p[8] = 64; p[9] = 17
-        src.copyInto(p, 12); DnsPackets.FAKE_DNS.copyInto(p, 16)
-        val ip = DnsPackets.checksum(p.copyOfRange(0, 20)); p[10] = (ip ushr 8).toByte(); p[11] = ip.toByte()
-        p[20] = 0x9c.toByte(); p[21] = 0x40; p[23] = 53; p[24] = (size ushr 8).toByte(); p[25] = size.toByte()
+        p[0] = 0x45
+        p[2] = (p.size ushr 8).toByte()
+        p[3] = p.size.toByte()
+        p[8] = 64
+        p[9] = 17
+        src.copyInto(p, 12)
+        DnsPackets.FAKE_DNS.copyInto(p, 16)
+        val ip = DnsPackets.checksum(p.copyOfRange(0, 20))
+        p[10] = (ip ushr 8).toByte()
+        p[11] = ip.toByte()
+        p[20] = 0x9c.toByte()
+        p[21] = 0x40
+        p[23] = 53
+        p[24] = (size ushr 8).toByte()
+        p[25] = size.toByte()
         payload.copyInto(p, 28)
         if (udpChecksum) {
             val pseudo = src + DnsPackets.FAKE_DNS + byteArrayOf(0, 17, (size ushr 8).toByte(), size.toByte())
             val c = DnsPackets.checksum(pseudo + p.copyOfRange(20, p.size))
-            p[26] = (c ushr 8).toByte(); p[27] = c.toByte()
+            p[26] = (c ushr 8).toByte()
+            p[27] = c.toByte()
         }
         return p
     }

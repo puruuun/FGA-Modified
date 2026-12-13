@@ -29,25 +29,50 @@ class ApWidgetAllAccountsTest {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
     private val now = 1_800_000_000L
 
-    private fun model(n: Int, ap: Long = 57, fullAt: Long? = now + 3600, age: Long = 600, server: String = "KR") = ApWidgetModel(
-        accountId = "700$n", name = "계정$n", ap = ap, apMax = 142, fullAt = fullAt, dataTime = now - age, server = server,
-    )
+    private fun model(n: Int, ap: Long = 57, fullAt: Long? = now + 3600, age: Long = 600, server: String = "KR") =
+        ApWidgetModel(
+            accountId =
+            "700$n",
+            name = "계정$n",
+            ap = ap,
+            apMax = 142,
+            fullAt = fullAt,
+            dataTime = now - age,
+            server = server,
+        )
 
     private fun data(n: Int) = ApWidgetState.Data((1..n).map { model(it, age = 600L * it) })
 
     private val all = WidgetSettings(displayStyle = WidgetDisplayStyle.AllAccounts, showLogButton = false)
 
     private fun host(
-        state: ApWidgetState, settings: WidgetSettings = all, width: Int = 400, logAvailable: Boolean = false, height: Int = 74,
+        state: ApWidgetState,
+        settings: WidgetSettings =
+            all,
+        width: Int = 400,
+        logAvailable: Boolean = false,
+        height: Int = 74,
     ): AppWidgetHostView {
-        val views: RemoteViews = buildApWidgetViews(context, 21, state, settings, false, width, now = now, collecting = false, logAvailable = logAvailable, heightDp = height)
+        val views: RemoteViews = buildApWidgetViews(
+            context,
+            21,
+            state,
+            settings,
+            false,
+            width,
+            now = now,
+            collecting = false,
+            logAvailable = logAvailable,
+            heightDp = height,
+        )
         val host = AppWidgetHostView(context)
         host.addView(views.apply(context, host))
         shadowOf(android.os.Looper.getMainLooper()).idle()
         return host
     }
 
-    private fun cells(host: View): List<View> = host.findViewById<ViewGroup>(R.id.ap_all_cells).let { g -> (0 until g.childCount).map(g::getChildAt) }
+    private fun cells(host: View): List<View> =
+        host.findViewById<ViewGroup>(R.id.ap_all_cells).let { g -> (0 until g.childCount).map(g::getChildAt) }
 
     @Test fun defaultsKeepTheOldLookExceptTheLogButton() {
         val defaults = WidgetSettings()
@@ -105,13 +130,17 @@ class ApWidgetAllAccountsTest {
             val host = host(data(n), width = width)
             assertEquals(expected, cells(host).size, "accounts=$n width=$width")
             assertEquals(View.VISIBLE, host.findViewById<View>(R.id.ap_all).visibility)
-            assertEquals((1..expected).map { "계정$it" }, cells(host).map { it.findViewById<TextView>(R.id.ap_all_name).text.toString() })
+            assertEquals(
+                (1..expected).map { "계정$it" },
+                cells(host).map { it.findViewById<TextView>(R.id.ap_all_name).text.toString() },
+            )
         }
     }
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(sdk = [36], qualifiers = "ko-xhdpi")
-    @Test fun threeLinesFitAtTheMinimumAndTypicalOneRowHeights() {
+    @Test
+    fun threeLinesFitAtTheMinimumAndTypicalOneRowHeights() {
         val models = data(5).models.map { it.copy(name = "계정이름") }
         for (height in listOf(40, 56, 65, 66, 73, 74)) {
             for (width in listOf(272, 350, 560)) {
@@ -120,14 +149,21 @@ class ApWidgetAllAccountsTest {
                     val density = context.resources.displayMetrics.density
                     val w = (width * density).toInt()
                     val h = (height * density).toInt()
-                    host.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+                    host.measure(
+                        View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+                    )
                     host.layout(0, 0, w, h)
                     for (id in listOf(R.id.ap_tile_circle, R.id.ap_log_circle)) {
                         val view = host.findViewById<View>(id)
                         if (view.isShown) {
                             val visible = android.graphics.Rect()
                             assertTrue(view.getGlobalVisibleRect(visible), "width=$width height=$height id=$id")
-                            assertEquals(view.height, visible.height(), "Clipped control at width=$width height=$height id=$id")
+                            assertEquals(
+                                view.height,
+                                visible.height(),
+                                "Clipped control at width=$width height=$height id=$id",
+                            )
                             assertEquals((30 * density).toInt(), view.width, "width=$width height=$height id=$id")
                             assertEquals(view.width, view.height, "width=$width height=$height id=$id")
                         }
@@ -137,7 +173,8 @@ class ApWidgetAllAccountsTest {
                             val text = cell.findViewById<TextView>(id)
                             val bounds = android.graphics.Rect(0, 0, text.width, text.height)
                             host.offsetDescendantRectToMyCoords(text, bounds)
-                            val label = "width=$width height=$height log=$log text=${text.text} layout=${text.layout.height} view=${text.height} padding=${text.paddingTop},${text.paddingBottom}"
+                            val label =
+                                "width=$width height=$height log=$log text=${text.text} layout=${text.layout.height} view=${text.height} padding=${text.paddingTop},${text.paddingBottom}"
                             assertTrue(bounds.top >= 0 && bounds.bottom <= h, label)
                             assertTrue(text.layout.height <= text.height - text.paddingTop - text.paddingBottom, label)
                             assertEquals(0, text.layout.getEllipsisCount(0), label)
@@ -190,9 +227,11 @@ class ApWidgetAllAccountsTest {
         assertEquals(2, cells(host(data(3), all.copy(showServiceButton = false), width = 272)).size)
     }
 
-    private fun allTexts(v: View): List<String> =
-        (if (v is TextView) listOf(v.text.toString()) else emptyList()) +
-            ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { allTexts(g.getChildAt(it)) } } ?: emptyList())
+    private fun allTexts(v: View): List<String> = (if (v is TextView) listOf(v.text.toString()) else emptyList()) +
+        (
+            (v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { allTexts(g.getChildAt(it)) } }
+                ?: emptyList()
+            )
 
     @Test fun serverBadgeShowsOnlyWhenEnabled() {
         val state = ApWidgetState.Data(listOf(model(1, server = "KR"), model(2, server = "JP")))
@@ -213,9 +252,13 @@ class ApWidgetAllAccountsTest {
         assertEquals(View.GONE, off.adapter.getView(0, null, off).findViewById<View>(R.id.ap_item_server).visibility)
     }
 
-    private fun findFlipper(v: View): android.widget.AdapterViewFlipper? =
-        if (v is android.widget.AdapterViewFlipper) v
-        else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { findFlipper(g.getChildAt(it)) } }
+    private fun findFlipper(v: View): android.widget.AdapterViewFlipper? = if (v is android.widget.AdapterViewFlipper) {
+        v
+    } else {
+        (v as? ViewGroup)?.let { g ->
+            (0 until g.childCount).firstNotNullOfOrNull { findFlipper(g.getChildAt(it)) }
+        }
+    }
 
     @Test fun tappingACellOpensThatAccount() {
         val host = host(data(2), width = 400)
@@ -228,7 +271,11 @@ class ApWidgetAllAccountsTest {
         for (style in WidgetDisplayStyle.entries) {
             val base = WidgetSettings(displayStyle = style, showLogButton = false)
             assertEquals(View.VISIBLE, host(data(2), base).findViewById<View>(R.id.ap_tile).visibility, "$style")
-            assertEquals(View.GONE, host(data(2), base.copy(showServiceButton = false)).findViewById<View>(R.id.ap_tile).visibility, "$style")
+            assertEquals(
+                View.GONE,
+                host(data(2), base.copy(showServiceButton = false)).findViewById<View>(R.id.ap_tile).visibility,
+                "$style",
+            )
         }
     }
 
@@ -239,9 +286,18 @@ class ApWidgetAllAccountsTest {
 
     @Test fun logTileKeepsItsWidthRule() {
         val settings = all.copy(showLogButton = true)
-        assertEquals(View.VISIBLE, host(data(2), settings, width = 300, logAvailable = true).findViewById<View>(R.id.ap_log_tile).visibility)
-        assertEquals(View.GONE, host(data(2), settings, width = 200, logAvailable = true).findViewById<View>(R.id.ap_log_tile).visibility)
-        assertEquals(View.GONE, host(data(2), settings, width = 300, logAvailable = false).findViewById<View>(R.id.ap_log_tile).visibility)
+        assertEquals(
+            View.VISIBLE,
+            host(data(2), settings, width = 300, logAvailable = true).findViewById<View>(R.id.ap_log_tile).visibility,
+        )
+        assertEquals(
+            View.GONE,
+            host(data(2), settings, width = 200, logAvailable = true).findViewById<View>(R.id.ap_log_tile).visibility,
+        )
+        assertEquals(
+            View.GONE,
+            host(data(2), settings, width = 300, logAvailable = false).findViewById<View>(R.id.ap_log_tile).visibility,
+        )
         assertEquals(3, cells(host(data(5), settings, width = 400, logAvailable = true)).size)
         assertEquals(4, cells(host(data(5), all.copy(showLogButton = false), width = 400)).size)
     }

@@ -1,14 +1,42 @@
 package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import io.github.fate_grand_automata.capture.*
+import androidx.compose.ui.test.left
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import io.github.fate_grand_automata.capture.AtlasBasic
+import io.github.fate_grand_automata.capture.CaptureTracker
+import io.github.fate_grand_automata.capture.DashboardData
+import io.github.fate_grand_automata.capture.DashboardServant
+import io.github.fate_grand_automata.capture.GameNames
+import io.github.fate_grand_automata.capture.JpNamesFixture
+import io.github.fate_grand_automata.capture.KotlinParserFixture
+import io.github.fate_grand_automata.capture.ServantSort
+import io.github.fate_grand_automata.capture.dashboardData
+import io.github.fate_grand_automata.capture.dashboardState
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.screenshotRules
-import org.junit.Assert.*
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -23,6 +51,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w840dp-h800dp-hdpi")
 class DashboardRound7UiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
 
     @Before fun installParser() {
@@ -36,17 +65,28 @@ class DashboardRound7UiTest {
 
     private fun show(data: DashboardData = fixture.data, export: (String?) -> Unit = {}, initialSection: Int = 0) {
         compose.setContent {
-            FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) {
-                fixture.Icons { AccountDashboardContent(data, fixture.names, "Alias", {}, {},
-                    battle = io.github.fate_grand_automata.battlelog.battleLogFixture("recent"),
-                    userId = "dashboard-account", exportAccount = export, initialSection = initialSection) }
-            } }
+            FGATheme {
+                CompositionLocalProvider(LocalNavigateBack provides {}) {
+                    fixture.Icons {
+                        AccountDashboardContent(
+                            data, fixture.names, "Alias", {}, {},
+                            battle = io.github.fate_grand_automata.battlelog.battleLogFixture("recent"),
+                            userId = "dashboard-account", exportAccount = export, initialSection = initialSection,
+                        )
+                    }
+                }
+            }
         }
     }
+
     @Test fun jpProfileChipUsesTheAccountServer() {
-        compose.setContent { FGATheme {
-            fixture.Icons { AccountDashboardContent(fixture.data, fixture.names, "JP sample", {}, {}, server = "JP") }
-        } }
+        compose.setContent {
+            FGATheme {
+                fixture.Icons {
+                    AccountDashboardContent(fixture.data, fixture.names, "JP sample", {}, {}, server = "JP")
+                }
+            }
+        }
         compose.onNodeWithText("JP").assertIsDisplayed()
         compose.onNodeWithText("KR").assertDoesNotExist()
     }
@@ -60,7 +100,14 @@ class DashboardRound7UiTest {
             FGATheme {
                 CompositionLocalProvider(LocalNavigateBack provides {}) {
                     fixture.Icons {
-                        AccountDashboardContent(currentData.value, fixture.names, "Alias", {}, {}, loading = loading.value)
+                        AccountDashboardContent(
+                            currentData.value,
+                            fixture.names,
+                            "Alias",
+                            {},
+                            {},
+                            loading = loading.value,
+                        )
                     }
                 }
             }
@@ -92,11 +139,13 @@ class DashboardRound7UiTest {
         try {
             CaptureTracker.onGameResponse(
                 "https://yfgo-game.netmarble.com/login/top",
-                """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Stored Master","lv":120}]}}}""".toByteArray(),
+                """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Stored Master","lv":120}]}}}"""
+                    .toByteArray(),
                 null,
             )
             val repo = io.github.fate_grand_automata.battlelog.BattleLogRepository(context)
-            val namesCache = GameNames(java.io.File(context.filesDir, "capture/names-test"), JpNamesFixture::download) { 1000 }
+            val namesCache =
+                GameNames(java.io.File(context.filesDir, "capture/names-test"), JpNamesFixture::download) { 1000 }
             val vm = AccountDashboardViewModel(repo, context, namesCache)
             assertTrue(vm.account("7001").value.loading)
 
@@ -132,11 +181,15 @@ class DashboardRound7UiTest {
         try {
             CaptureTracker.onGameResponse(
                 "https://yfgo-game.netmarble.com/login/top",
-                """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Stored Master","lv":120,"qp":1000}]}}}""".toByteArray(),
+                """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Stored Master","lv":120,"qp":1000}]}}}"""
+                    .toByteArray(),
                 null,
             )
             val repo = io.github.fate_grand_automata.battlelog.BattleLogRepository(context)
-            val namesCache = GameNames(java.io.File(context.filesDir, "capture/names-test-revision"), JpNamesFixture::download) { 1000 }
+            val namesCache = GameNames(
+                java.io.File(context.filesDir, "capture/names-test-revision"),
+                JpNamesFixture::download,
+            ) { 1000 }
             val vm = AccountDashboardViewModel(repo, context, namesCache)
 
             compose.setContent {
@@ -181,42 +234,58 @@ class DashboardRound7UiTest {
             CaptureTracker.delete()
         }
     }
+
     @Test fun exportUsesThisDashboardAccountAndSitsLeftOfSettings() {
         var exported: String? = null
         show(export = { exported = it })
         val export = compose.onNodeWithTag("dashboard-export")
-        assertTrue(export.getUnclippedBoundsInRoot().right <= compose.onNodeWithTag("dashboard-settings").getUnclippedBoundsInRoot().left)
+        assertTrue(
+            export.getUnclippedBoundsInRoot().right <= compose.onNodeWithTag(
+                "dashboard-settings",
+            ).getUnclippedBoundsInRoot().left,
+        )
         export.performClick()
-        assertEquals("dashboard-account",exported)
+        assertEquals("dashboard-account", exported)
     }
-    @Test @Config(sdk = [28]) fun exportIsHiddenBeforeAndroid10() {
+
+    @Test
+    @Config(sdk = [28])
+    fun exportIsHiddenBeforeAndroid10() {
         show()
         compose.onNodeWithTag("dashboard-export").assertDoesNotExist()
         compose.onNodeWithTag("dashboard-settings").assertExists()
     }
 
     @Test fun sortChipsSearchSummaryAndDisplayedClassDeduplication() {
-        val rows = listOf("beast","beastEresh","beastFuture","unknownClass","unknownClass","saber").mapIndexed { index, cls ->
-            val id = index.toLong()+1
-            DashboardServant(id, AtlasBasic(id,"Servant $id","normal",cls,5), id, id, null, emptyList(),id)
-        }
+        val rows =
+            listOf("beast", "beastEresh", "beastFuture", "unknownClass", "unknownClass", "saber").mapIndexed {
+                    index,
+                    cls,
+                ->
+                val id = index.toLong() + 1
+                DashboardServant(id, AtlasBasic(id, "Servant $id", "normal", cls, 5), id, id, null, emptyList(), id)
+            }
         show(fixture.data.copy(servants = rows, inventory = null), initialSection = 3)
         val collection = hasAnyAncestor(hasTestTag("dashboard-section:3"))
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Servant 6", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Servant 6", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         val chips = ServantSort.entries.map { compose.onNodeWithTag("dashboard-sort:${it.name}") }
         compose.onNodeWithTag("dashboard-sort:Bond").assertIsSelected()
-        chips.map { it.getUnclippedBoundsInRoot() }.zipWithNext().forEach { (a,b) -> assertTrue(a.left < b.left) }
+        chips.map { it.getUnclippedBoundsInRoot() }.zipWithNext().forEach { (a, b) -> assertTrue(a.left < b.left) }
         compose.onNodeWithTag("dashboard-sort:Cost").performClick().assertIsSelected()
         compose.onNodeWithTag("dashboard-sort:Level").performClick().assertIsSelected()
         compose.onAllNodes(hasSetTextAction() and collection).assertCountEquals(0)
-        compose.onNode(hasText("Owned",substring=true) and hasClickAction()).assertDoesNotExist()
-        compose.onNodeWithText("Bond ≥10",substring=true).assertDoesNotExist()
+        compose.onNode(hasText("Owned", substring = true) and hasClickAction()).assertDoesNotExist()
+        compose.onNodeWithText("Bond ≥10", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Collection no.").assertDoesNotExist()
         compose.onNodeWithTag("dashboard-class:all").assertIsSelected()
         compose.onAllNodesWithTag("dashboard-class:Beast").assertCountEquals(1)
         compose.onAllNodesWithTag("dashboard-class:unknownClass").assertCountEquals(1)
         compose.onNodeWithTag("dashboard-class:Beast").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Servant 6", substring = true).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Servant 6", substring = true).fetchSemanticsNodes().isEmpty()
+        }
         (1..3).forEach { compose.onNodeWithText("Servant $it", substring = true).assertExists() }
         (4..6).forEach { compose.onNodeWithText("Servant $it", substring = true).assertDoesNotExist() }
         compose.onAllNodesWithText("Beast · ★5").assertCountEquals(3)

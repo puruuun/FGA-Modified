@@ -39,25 +39,70 @@ class CardSwapTest {
     @Test
     fun `swapType converts Buster and Quick only when enabled, not stunned, and icon present`() {
         var calls = 0
-        assertThat(swapType(CardTypeEnum.Buster, stunned = false, enabled = true) { calls++; true })
+        assertThat(
+            swapType(CardTypeEnum.Buster, stunned = false, enabled = true) {
+                calls++
+                true
+            },
+        )
             .isEqualTo(CardTypeEnum.Arts)
-        assertThat(swapType(CardTypeEnum.Quick, stunned = false, enabled = true) { calls++; true })
+        assertThat(
+            swapType(CardTypeEnum.Quick, stunned = false, enabled = true) {
+                calls++
+                true
+            },
+        )
             .isEqualTo(CardTypeEnum.Arts)
-        assertThat(swapType(CardTypeEnum.Buster, stunned = false, enabled = true) { calls++; false })
+        assertThat(
+            swapType(CardTypeEnum.Buster, stunned = false, enabled = true) {
+                calls++
+                false
+            },
+        )
             .isEqualTo(CardTypeEnum.Buster)
-        assertThat(swapType(CardTypeEnum.Quick, stunned = false, enabled = true) { calls++; false })
+        assertThat(
+            swapType(CardTypeEnum.Quick, stunned = false, enabled = true) {
+                calls++
+                false
+            },
+        )
             .isEqualTo(CardTypeEnum.Quick)
         assertThat(calls).isEqualTo(4)
 
-        assertThat(swapType(CardTypeEnum.Arts, stunned = false, enabled = true) { calls++; true })
+        assertThat(
+            swapType(CardTypeEnum.Arts, stunned = false, enabled = true) {
+                calls++
+                true
+            },
+        )
             .isEqualTo(CardTypeEnum.Arts)
-        assertThat(swapType(CardTypeEnum.Unknown, stunned = false, enabled = true) { calls++; true })
+        assertThat(
+            swapType(CardTypeEnum.Unknown, stunned = false, enabled = true) {
+                calls++
+                true
+            },
+        )
             .isEqualTo(CardTypeEnum.Unknown)
-        assertThat(swapType(CardTypeEnum.Buster, stunned = true, enabled = true) { calls++; true })
+        assertThat(
+            swapType(CardTypeEnum.Buster, stunned = true, enabled = true) {
+                calls++
+                true
+            },
+        )
             .isEqualTo(CardTypeEnum.Buster)
-        assertThat(swapType(CardTypeEnum.Buster, stunned = false, enabled = false) { calls++; true })
+        assertThat(
+            swapType(CardTypeEnum.Buster, stunned = false, enabled = false) {
+                calls++
+                true
+            },
+        )
             .isEqualTo(CardTypeEnum.Buster)
-        assertThat(swapType(CardTypeEnum.Quick, stunned = false, enabled = false) { calls++; true })
+        assertThat(
+            swapType(CardTypeEnum.Quick, stunned = false, enabled = false) {
+                calls++
+                true
+            },
+        )
             .isEqualTo(CardTypeEnum.Quick)
         assertThat(calls).isEqualTo(4)
     }
@@ -79,7 +124,7 @@ class CardSwapTest {
         swapEnabled: Boolean,
         types: Map<CommandCard.Face, CardTypeEnum>,
         stunnedCards: Set<CommandCard.Face> = emptySet(),
-        swapIcons: Set<CommandCard.Face> = emptySet()
+        swapIcons: Set<CommandCard.Face> = emptySet(),
     ): Triple<CardParser, CardSwapIcon, List<ScriptLog>> {
         val transforms = transforms()
         val attackLocations = AttackScreenLocations(transforms)
@@ -115,7 +160,7 @@ class CardSwapTest {
             for ((img, enumVal) in listOf(
                 Images.Buster to CardTypeEnum.Buster,
                 Images.Arts to CardTypeEnum.Arts,
-                Images.Quick to CardTypeEnum.Quick
+                Images.Quick to CardTypeEnum.Quick,
             )) {
                 every {
                     with(api) {
@@ -156,9 +201,9 @@ class CardSwapTest {
                 CommandCard.Face.B to CardTypeEnum.Quick,
                 CommandCard.Face.C to CardTypeEnum.Buster,
                 CommandCard.Face.D to CardTypeEnum.Arts,
-                CommandCard.Face.E to CardTypeEnum.Unknown
+                CommandCard.Face.E to CardTypeEnum.Unknown,
             ),
-            swapIcons = setOf(CommandCard.Face.A, CommandCard.Face.B, CommandCard.Face.D, CommandCard.Face.E)
+            swapIcons = setOf(CommandCard.Face.A, CommandCard.Face.B, CommandCard.Face.D, CommandCard.Face.E),
         )
 
         val cards = parser.parse()
@@ -183,7 +228,7 @@ class CardSwapTest {
         val swapLogs = logs.filterIsInstance<ScriptLog.FaceCardCheck>().map { it.message }
         assertThat(swapLogs).containsExactly(
             "A: Buster -> Arts (swap icon)",
-            "B: Quick -> Arts (swap icon)"
+            "B: Quick -> Arts (swap icon)",
         )
     }
 
@@ -192,10 +237,10 @@ class CardSwapTest {
         val (parser, cardSwapIcon, logs) = setupParser(
             swapEnabled = true,
             types = mapOf(
-                CommandCard.Face.A to CardTypeEnum.Buster
+                CommandCard.Face.A to CardTypeEnum.Buster,
             ),
             stunnedCards = setOf(CommandCard.Face.A),
-            swapIcons = setOf(CommandCard.Face.A)
+            swapIcons = setOf(CommandCard.Face.A),
         )
 
         val cards = parser.parse()
@@ -216,10 +261,10 @@ class CardSwapTest {
                 CommandCard.Face.B to CardTypeEnum.Quick,
                 CommandCard.Face.C to CardTypeEnum.Arts,
                 CommandCard.Face.D to CardTypeEnum.Unknown,
-                CommandCard.Face.E to CardTypeEnum.Buster
+                CommandCard.Face.E to CardTypeEnum.Buster,
             ),
             stunnedCards = setOf(CommandCard.Face.E),
-            swapIcons = setOf(CommandCard.Face.A, CommandCard.Face.B)
+            swapIcons = setOf(CommandCard.Face.A, CommandCard.Face.B),
         )
 
         val cards = parser.parse()
@@ -229,7 +274,7 @@ class CardSwapTest {
             CardTypeEnum.Quick,
             CardTypeEnum.Arts,
             CardTypeEnum.Unknown,
-            CardTypeEnum.Unknown
+            CardTypeEnum.Unknown,
         )
         assertThat(cards.all { it.swappedFrom == null }).isTrue()
         verify(exactly = 0) { cardSwapIcon.isPresent(any()) }
@@ -245,14 +290,14 @@ class CardSwapTest {
             fieldSlot = FieldSlot.A,
             type = CardTypeEnum.Arts,
             affinity = CardAffinityEnum.Weak,
-            swappedFrom = CardTypeEnum.Buster
+            swappedFrom = CardTypeEnum.Buster,
         )
         val weakBuster = ParsedCard(
             card = CommandCard.Face.B,
             servant = TeamSlot.B,
             fieldSlot = FieldSlot.B,
             type = CardTypeEnum.Buster,
-            affinity = CardAffinityEnum.Weak
+            affinity = CardAffinityEnum.Weak,
         )
         val priorityOrder = CardPriorityPerWave.from(
             listOf(
@@ -266,10 +311,10 @@ class CardSwapTest {
                         CardScore(CardTypeEnum.Quick, CardAffinityEnum.Normal),
                         CardScore(CardTypeEnum.Arts, CardAffinityEnum.Resist),
                         CardScore(CardTypeEnum.Buster, CardAffinityEnum.Resist),
-                        CardScore(CardTypeEnum.Quick, CardAffinityEnum.Resist)
-                    )
-                )
-            )
+                        CardScore(CardTypeEnum.Quick, CardAffinityEnum.Resist),
+                    ),
+                ),
+            ),
         )
         val priority = FaceCardPriority(priorityOrder, null)
 

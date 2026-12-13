@@ -50,7 +50,13 @@ object EventDataMerge {
         val missions = jp.items("missions").map { m ->
             val k = krMissions[m.id()]
             if (k == null) {
-                m.shiftKeys(by, "startedAt", "endedAt", "closedAt").with("conds" to JsonArray(m.items("conds").map { dateShift(it, by) }))
+                m.shiftKeys(by, "startedAt", "endedAt", "closedAt").with(
+                    "conds" to JsonArray(
+                        m.items("conds").map {
+                            dateShift(it, by)
+                        },
+                    ),
+                )
             } else {
                 m.copyFrom(k, "name", "startedAt", "endedAt", "closedAt").with("conds" to JsonArray(conds(m, k)))
             }
@@ -82,7 +88,13 @@ object EventDataMerge {
         val spots = jp.items("spots").map { s ->
             val quests = s.items("quests").map { q ->
                 val k = krQuests[q.id()]
-                if (k == null) q.shiftKeys(shift, "openedAt", "closedAt") else q.copyFrom(k, "name", "openedAt", "closedAt")
+                if (k ==
+                    null
+                ) {
+                    q.shiftKeys(shift, "openedAt", "closedAt")
+                } else {
+                    q.copyFrom(k, "name", "openedAt", "closedAt")
+                }
             }
             val named = krSpots[s.id()]?.let { s.copyFrom(it, "name") } ?: s
             named.with("quests" to JsonArray(quests))

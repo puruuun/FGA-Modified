@@ -1,14 +1,13 @@
 package io.github.fate_grand_automata.scripts.modules
 
-import io.github.lib_automata.ExitManager
-import io.github.lib_automata.ScriptAbortException
-
 import io.github.fate_grand_automata.scripts.supportSelection.EngineField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
 import io.github.fate_grand_automata.scripts.supportSelection.EngineScore
 import io.github.fate_grand_automata.scripts.supportSelection.EngineUnknownReason
+import io.github.lib_automata.ExitManager
+import io.github.lib_automata.ScriptAbortException
 
 /**
  * The OCR engine cannot be used and the feature that is running spends something (QP, AP) on what it reads. The run
@@ -37,7 +36,11 @@ fun ExitManager.throwIfStopped() {
 internal fun EngineSkillLevel.failure(engineReason: String?): String? {
     val field = field
     if (field !is EngineSkillField.Unknown) return null
-    if (field.reason != EngineSkillUnknownReason.Unavailable && field.reason != EngineSkillUnknownReason.EngineError) return null
+    if (field.reason != EngineSkillUnknownReason.Unavailable &&
+        field.reason != EngineSkillUnknownReason.EngineError
+    ) {
+        return null
+    }
     return detail ?: engineReason ?: "the skill level engine could not read"
 }
 
@@ -48,7 +51,11 @@ internal fun EngineSkillLevel.failure(engineReason: String?): String? {
 internal fun EngineWeekly.failure(engineReason: String?): String? {
     val field = field
     if (field !is EngineWeeklyField.Unknown) return null
-    if (field.reason != EngineWeeklyUnknownReason.EngineError && field.reason != EngineWeeklyUnknownReason.Unavailable) return null
+    if (field.reason != EngineWeeklyUnknownReason.EngineError &&
+        field.reason != EngineWeeklyUnknownReason.Unavailable
+    ) {
+        return null
+    }
     return detail ?: engineReason ?: "the weekly route engine could not read"
 }
 
@@ -79,7 +86,8 @@ class RunEndingWeeklyEngine(val engine: WeeklyEngine) : WeeklyEngine by engine {
  */
 internal fun EngineScore.failure(): String? {
     val failed = listOf(classScore, grandScore).any {
-        it == EngineField.Unknown(EngineUnknownReason.Unavailable) || it == EngineField.Unknown(EngineUnknownReason.EngineError)
+        it == EngineField.Unknown(EngineUnknownReason.Unavailable) ||
+            it == EngineField.Unknown(EngineUnknownReason.EngineError)
     }
     return if (failed) detail ?: "the support score engine could not read" else null
 }
@@ -88,6 +96,10 @@ internal fun EngineScore.failure(): String? {
 internal fun EngineNpLevel.failure(): String? {
     val field = field
     if (field !is EngineNpField.Unknown) return null
-    if (field.reason != EngineNpUnknownReason.Unavailable && field.reason != EngineNpUnknownReason.EngineError) return null
+    if (field.reason != EngineNpUnknownReason.Unavailable &&
+        field.reason != EngineNpUnknownReason.EngineError
+    ) {
+        return null
+    }
     return detail ?: "the NP level engine could not read"
 }

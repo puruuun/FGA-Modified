@@ -1,6 +1,13 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.event.*
+import io.github.fate_grand_automata.scripts.event.EventMission
+import io.github.fate_grand_automata.scripts.event.EventMissionParser
+import io.github.fate_grand_automata.scripts.event.EventMissions
+import io.github.fate_grand_automata.scripts.event.EventQuest
+import io.github.fate_grand_automata.scripts.event.EventQuestParser
+import io.github.fate_grand_automata.scripts.event.EventQuests
+import io.github.fate_grand_automata.scripts.event.MissionGates
+import io.github.fate_grand_automata.scripts.event.QuestRelease
 import io.github.fate_grand_automata.scripts.weekly.MissionKind
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 
@@ -28,16 +35,18 @@ internal object EventFixtures {
         gates: MissionGates = MissionGates(),
         endedAt: Long = Long.MAX_VALUE,
         detailId: Int? = null,
-        manualReason: String? = null
+        manualReason: String? = null,
     ) = EventMission(
         id, "m$id", id, 0, endedAt, endedAt,
         io.github.fate_grand_automata.scripts.weekly.RouteMission(id, "m$id", target, kind, ids),
-        detailId, gates, null, manualReason
+        detailId, gates, null, manualReason,
     )
 
     fun quest(id: Int, ap: Int, spot: Int, releases: List<QuestRelease> = emptyList()) = EventQuest(
         RouteQuest(id, 1, 1, "c", "s", "q$id", ap, "event", "repeatLast", enemyDataAvailable = false, spotId = spot),
-        0, Long.MAX_VALUE, releases
+        0,
+        Long.MAX_VALUE,
+        releases,
     )
 
     fun missionsOf(list: List<EventMission>) = EventMissions(1, "e", list, 0, false)

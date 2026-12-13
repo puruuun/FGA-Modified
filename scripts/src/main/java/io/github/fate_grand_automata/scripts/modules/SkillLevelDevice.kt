@@ -1,8 +1,8 @@
 package io.github.fate_grand_automata.scripts.modules
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.locations.SkillLevelLocations
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 
 /** The real [SkillLevelPanel]: screen reads from [SkillLevelScreens] / [SkillLevelDigits] and taps from the api. */
 class SkillLevelDevice(
@@ -13,8 +13,9 @@ class SkillLevelDevice(
     private val digits: SkillLevelDigits,
     private val panelReader: SkillLevelPanelReader,
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
-    private val connectionRetry: ConnectionRetry = ConnectionRetry(api)
-) : SkillLevelPanel, IFgoAutomataApi by api {
+    private val connectionRetry: ConnectionRetry = ConnectionRetry(api),
+) : SkillLevelPanel,
+    IFgoAutomataApi by api {
     /** The padlock only exists on append slots. */
     override fun isLocked(slot: Int) = mode == SkillLevelMode.Append && screens.slotLocked(mode, slot)
 

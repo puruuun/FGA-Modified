@@ -24,7 +24,7 @@ class SkillMakerEnemyTargetScreenshotTest(
     private val widthDp: Int,
     private val heightDp: Int,
     private val dark: Boolean,
-    private val locale: String?
+    private val locale: String?,
 ) {
     private val composeRule = createComposeRule()
 
@@ -32,12 +32,12 @@ class SkillMakerEnemyTargetScreenshotTest(
     val rules = screenshotRules(composeRule)
 
     private fun screen(name: String, selected: String) = composeRule.shoot(
-        folder = Folder,
+        folder = FOLDER,
         name = name,
         widthDp = widthDp,
         heightDp = heightDp,
         dark = dark,
-        locale = locale
+        locale = locale,
     ) {
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
             SkillMakerEnemyTarget(selected = selected, onSelect = {})
@@ -55,12 +55,12 @@ class SkillMakerEnemyTargetScreenshotTest(
 
     @Test
     fun mainTopRow() = composeRule.shoot(
-        folder = Folder,
+        folder = FOLDER,
         name = "main_top_row",
         widthDp = widthDp,
-        heightDp = TopRowHeightDp,
+        heightDp = TOP_ROW_HEIGHT_DP,
         dark = dark,
-        locale = locale
+        locale = locale,
     ) {
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.padding(vertical = 16.dp)) {
@@ -70,24 +70,26 @@ class SkillMakerEnemyTargetScreenshotTest(
                     turn = 4,
                     onEnemyTarget = {},
                     onCommandSpell = {},
-                    onMasterSkills = {}
+                    onMasterSkills = {},
                 )
             }
         }
     }
 
     companion object {
-        private const val Folder = "skill_maker"
-        private const val TopRowHeightDp = 96
+        private const val FOLDER = "skill_maker"
+        private const val TOP_ROW_HEIGHT_DP = 96
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}x{1} dark={2} locale={3}")
         fun sizes(): List<Array<Any?>> = listOf(
             640 to 360,
             840 to 360,
-            1280 to 800
+            1280 to 800,
         ).flatMap { (w, h) ->
-            listOf(false, true).flatMap { dark -> listOf(null, "ko").map { locale -> arrayOf<Any?>(w, h, dark, locale) } }
+            listOf(false, true).flatMap { dark ->
+                listOf(null, "ko").map { locale -> arrayOf<Any?>(w, h, dark, locale) }
+            }
         }
     }
 }

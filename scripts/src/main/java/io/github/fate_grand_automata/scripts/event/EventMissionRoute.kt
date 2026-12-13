@@ -9,7 +9,7 @@ import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteSolver
 data class EventProgress(
     val missionStates: Map<Int, Int> = emptyMap(),
     val conditionProgress: Map<Int, Int> = emptyMap(),
-    val questClears: Map<Int, Int> = emptyMap()
+    val questClears: Map<Int, Int> = emptyMap(),
 )
 
 sealed interface WaitReason {
@@ -43,7 +43,7 @@ data class EventRoutePlan(
     val noAccountState: Boolean,
     val solverError: String?,
     val routed: List<EventMission> = emptyList(),
-    val done: List<EventMission> = emptyList()
+    val done: List<EventMission> = emptyList(),
 )
 
 object EventMissionRoute {
@@ -55,8 +55,10 @@ object EventMissionRoute {
         if (progress == null) return target
         val got = when {
             m.detailId != null -> progress.conditionProgress[m.detailId] ?: 0
+
             m.manualReason == null && m.route.kind == MissionKind.QuestClear ->
                 m.route.ids.sumOf { progress.questClears[it] ?: 0 }
+
             else -> 0
         }
         return maxOf(0, target - got)
@@ -78,13 +80,18 @@ object EventMissionRoute {
     private fun lockReasons(q: EventQuest, progress: EventProgress?, doneIds: Set<Int>): List<String> {
         if (progress == null || (progress.questClears[q.quest.id] ?: 0) >= 1) return emptyList()
         val reasons = mutableListOf<String>()
-        for (r in q.releases) when (r.type) {
-            "date" -> Unit
-            "questClear", "questClearPhase" ->
-                if ((progress.questClears[r.targetId] ?: 0) < 1) reasons += "quest ${r.targetId} not cleared"
-            "eventMissionAchieve" ->
-                if (r.targetId !in doneIds) reasons += "mission ${r.targetId} not achieved"
-            else -> if ("story progress needed" !in reasons) reasons += "story progress needed"
+        for (r in q.releases) {
+            when (r.type) {
+                "date" -> Unit
+
+                "questClear", "questClearPhase" ->
+                    if ((progress.questClears[r.targetId] ?: 0) < 1) reasons += "quest ${r.targetId} not cleared"
+
+                "eventMissionAchieve" ->
+                    if (r.targetId !in doneIds) reasons += "mission ${r.targetId} not achieved"
+
+                else -> if ("story progress needed" !in reasons) reasons += "story progress needed"
+            }
         }
         return reasons
     }
@@ -96,7 +103,7 @@ object EventMissionRoute {
         progress: EventProgress?,
         now: Long,
         maxNodes: Int = 200_000,
-        fieldAi: ((Int) -> FieldEnd)? = null
+        fieldAi: ((Int) -> FieldEnd)? = null,
     ): EventRoutePlan {
         val remaining = missions.missions.associate { it.id to remaining(it, progress) }
         val stateDone = progress?.missionStates.orEmpty().filterValues { it in doneStates }.keys
@@ -143,8 +150,11 @@ object EventMissionRoute {
         val byId = routable.associateBy { it.id }
         try {
             val plan = WeeklyRouteSolver.solve(
-                routable.map { it.route.copy(target = remaining.getValue(it.id)) }, openQuests,
-                excludedWars = emptySet(), maxNodes = maxNodes, allowEvent = true
+                routable.map { it.route.copy(target = remaining.getValue(it.id)) },
+                openQuests,
+                excludedWars = emptySet(),
+                maxNodes = maxNodes,
+                allowEvent = true,
             )
             items = plan.items.sortedWith(compareBy({ it.quest.spotId }, { it.quest.id }))
             plan.manual.forEach { manual += ManualMission(byId.getValue(it.id), "no open quest counts for it") }
@@ -158,7 +168,7 @@ object EventMissionRoute {
             items, items.sumOf { it.quest.ap.toLong() * it.count }, manual, waiting, closed, meta, locked, noEnemy,
             quests.noPhases, remaining, missions.randomCount, done.size, missions.missions.size,
             missions.usedJp, progress == null, solverError, routable,
-            missions.missions.filter { it.id in done }
+            missions.missions.filter { it.id in done },
         )
     }
 }

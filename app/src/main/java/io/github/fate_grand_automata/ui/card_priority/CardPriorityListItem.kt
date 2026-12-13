@@ -2,8 +2,8 @@ package io.github.fate_grand_automata.ui.card_priority
 
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import io.github.fate_grand_automata.scripts.enums.BraveChainEnum
 import io.github.fate_grand_automata.scripts.enums.CardPriorityStyle
 import io.github.fate_grand_automata.scripts.models.CardScore
@@ -25,5 +25,5 @@ data class CardPriorityListItem(
     /** Chain Priority switch of this entry only (#654). */
     val useChainPriority: MutableState<Boolean> = mutableStateOf(false),
     val chainPriority: SnapshotStateList<ChainPriorityItem> =
-        ChainPriorityPerWave.default.atWave(0).toMutableStateList()
+        ChainPriorityPerWave.default.atWave(0).toMutableStateList(),
 )

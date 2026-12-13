@@ -64,8 +64,11 @@ class HolderScoreScanNativeFrames @Inject constructor(
             runBlocking {
                 holder.withFullDisplayFrames { first, next ->
                     // A frame of another size is dropped by the checks below; it is not judged.
-                    if (first.width != landscape.width || first.height != landscape.height) first
-                    else ScoreScanNativeFrameLoop.run(first, map, next, { Thread.sleep(it.inWholeMilliseconds) }, judge)
+                    if (first.width != landscape.width || first.height != landscape.height) {
+                        first
+                    } else {
+                        ScoreScanNativeFrameLoop.run(first, map, next, { Thread.sleep(it.inWholeMilliseconds) }, judge)
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -75,10 +78,19 @@ class HolderScoreScanNativeFrames @Inject constructor(
         val after = projection?.captureState()?.toScan()
         val frameSize = frame?.let { Size(it.width, it.height) }
 
-        return when (val verdict = ScoreScanNativeChecks.after(
-            projection != null, before, after, error?.toString(), frameSize, displaySize, geometry,
-        )) {
+        return when (
+            val verdict = ScoreScanNativeChecks.after(
+                projection != null,
+                before,
+                after,
+                error?.toString(),
+                frameSize,
+                displaySize,
+                geometry,
+            )
+        ) {
             is ScoreScanNativeChecks.Verdict.Keep -> ScoreScanNativeCapture.Frame(frame!!, verdict.map)
+
             is ScoreScanNativeChecks.Verdict.Drop -> {
                 frame?.close()
                 verdict.capture
@@ -86,5 +98,6 @@ class HolderScoreScanNativeFrames @Inject constructor(
         }
     }
 
-    private fun MediaProjectionScreenshotService.CaptureState.toScan() = ScoreScanCaptureState(size, density, rendersIntoReader)
+    private fun MediaProjectionScreenshotService.CaptureState.toScan() =
+        ScoreScanCaptureState(size, density, rendersIntoReader)
 }

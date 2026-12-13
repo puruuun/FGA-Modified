@@ -8,15 +8,15 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
 import io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum
+import io.github.fate_grand_automata.scripts.models.BondFrame
+import io.github.fate_grand_automata.scripts.models.BondSummary
 import io.github.fate_grand_automata.scripts.models.BoostItem
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.modules.Battle
 import io.github.fate_grand_automata.scripts.modules.BondTracker
-import io.github.fate_grand_automata.scripts.modules.CaptureBattleTracker
-import io.github.fate_grand_automata.scripts.models.BondFrame
-import io.github.fate_grand_automata.scripts.models.BondSummary
 import io.github.fate_grand_automata.scripts.modules.CEDropsTracker
+import io.github.fate_grand_automata.scripts.modules.CaptureBattleTracker
 import io.github.fate_grand_automata.scripts.modules.CommandCodeReward
 import io.github.fate_grand_automata.scripts.modules.ConnectionRetry
 import io.github.fate_grand_automata.scripts.modules.MaterialsTracker
@@ -43,14 +43,12 @@ fun IFgoAutomataApi.isInSupport(): Boolean =
 
 fun IFgoAutomataApi.isRankUpScreen() = images[Images.RankUp] in locations.rankUpRegion
 
-fun IFgoAutomataApi.isInventoryFull() =
-    images[Images.InventoryFull] in locations.inventoryFullRegion
+fun IFgoAutomataApi.isInventoryFull() = images[Images.InventoryFull] in locations.inventoryFullRegion
 
 fun IFgoAutomataApi.isBond10RewardScreen() =
     locations.resultCeRewardRegion.exists(images[Images.Bond10Reward], similarity = 0.75)
 
-fun IFgoAutomataApi.isCeDetailsScreen() =
-    images[Images.CEDetails] in locations.resultCeRewardDetailsRegion
+fun IFgoAutomataApi.isCeDetailsScreen() = images[Images.CEDetails] in locations.resultCeRewardDetailsRegion
 
 /**
  * Script for starting quests, selecting the support and doing battles.
@@ -74,7 +72,8 @@ class AutoBattle @Inject constructor(
     private val capture: CaptureBattleTracker? = null,
     private val missionPopupClear: MissionPopupClear = MissionPopupClear(api),
     private val commandCodeReward: CommandCodeReward = CommandCodeReward(api),
-) : EntryPoint(exitManager), IFgoAutomataApi by api {
+) : EntryPoint(exitManager),
+    IFgoAutomataApi by api {
     sealed class ExitReason(val cause: Exception? = null) {
         data object Abort : ExitReason()
         class Unexpected(cause: Exception) : ExitReason(cause)
@@ -89,6 +88,7 @@ class AutoBattle @Inject constructor(
         data object SupportSelectionManual : ExitReason()
         data object SupportSelectionPreferredNotSet : ExitReason()
         data object SupportSkillDisplayFailed : ExitReason()
+
         // #811
         class SupportEngineUnavailable(val reason: String) : ExitReason()
         data object QuestItemSettingFailed : ExitReason()
@@ -98,13 +98,16 @@ class AutoBattle @Inject constructor(
         class CardPriorityParseError(val msg: String) : ExitReason()
         data object Paused : ExitReason()
         data object StopAfterThisRun : ExitReason()
-        data object OutOfCommandSpells: ExitReason()
+        data object OutOfCommandSpells : ExitReason()
         data object CommandStartRecognitionFailed : ExitReason()
         class CommandStartTargetUnavailable(val servant: Int) : ExitReason()
         class CommandStartWaitLimit(val turns: Int) : ExitReason()
         data object CommandStartReturnFailed : ExitReason()
         data object ShuffleUntilReturnFailed : ExitReason()
-        data class ShuffleUntilUnmet(val reason: io.github.fate_grand_automata.scripts.modules.ShuffleEndReason, val presses: Int) : ExitReason()
+        data class ShuffleUntilUnmet(
+            val reason: io.github.fate_grand_automata.scripts.modules.ShuffleEndReason,
+            val presses: Int,
+        ) : ExitReason()
         data object CommandStartDuplicateTargets : ExitReason()
         data object CommandStartTargetsUnavailable : ExitReason()
         data object TurnLimitRetreatFailed : ExitReason()
@@ -123,12 +126,15 @@ class AutoBattle @Inject constructor(
     // for tracking whether to check for servant death and wave transition animations
     private var isInBattle = false
 
-
     private var canScreenshotBondCE = false
 
     private var missionPopupClearedForRepeat = false
 
-    override fun script(): Nothing = try { runLoop() } finally { finishRun() }
+    override fun script(): Nothing = try {
+        runLoop()
+    } finally {
+        finishRun()
+    }
 
     private var routeQuest = false
 
@@ -170,7 +176,11 @@ class AutoBattle @Inject constructor(
             // #811
             support.requireEngine()
             capture?.start()
-            if (selectedQuest) { battle.resetState(); capture?.beginBattle(); afterSelectingQuest() }
+            if (selectedQuest) {
+                battle.resetState()
+                capture?.beginBattle()
+                afterSelectingQuest()
+            }
             loop()
         } catch (e: BattleExitException) {
             throw ExitException(e.reason, makeExitState())
@@ -195,8 +205,7 @@ class AutoBattle @Inject constructor(
         }
     }
 
-    override fun pausedStatus() =
-        ExitException(ExitReason.Paused, makeExitState())
+    override fun pausedStatus() = ExitException(ExitReason.Paused, makeExitState())
 
     private fun useBoostItem() {
         val boostItem = BoostItem.of(prefs.boostItemSelectionMode)
@@ -224,27 +233,29 @@ class AutoBattle @Inject constructor(
         val minTurnsPerRun: Int,
         val maxTurnsPerRun: Int,
         val averageTurnsPerRun: Double,
-        val bond: BondSummary? = null
+        val bond: BondSummary? = null,
     )
 
-    private fun makeExitState(): ExitState {
-        return ExitState(
-            timesRan = state.runs,
-            runLimit = if (prefs.selectedServerConfigPref.shouldLimitRuns) prefs.selectedServerConfigPref.limitRuns else null,
-            timesRefilled = refill.timesRefilled,
-            refillLimit = prefs.selectedServerConfigPref.currentAppleCount,
-            ceDropCount = ceDropsTracker.count,
-            materials = matTracker.farmed,
-            wipeWithdrawCount = turnLimitRetreat.wipeCount,
-            turnLimitRetreatCount = turnLimitRetreat.turnLimitCount,
-            totalTime = state.totalBattleTime,
-            averageTimePerRun = state.averageTimePerRun,
-            minTurnsPerRun = state.minTurnsPerRun,
-            maxTurnsPerRun = state.maxTurnsPerRun,
-            averageTurnsPerRun = state.averageTurnsPerRun,
-            bond = bonds.summary()
-        )
-    }
+    private fun makeExitState(): ExitState = ExitState(
+        timesRan = state.runs,
+        runLimit = if (prefs.selectedServerConfigPref.shouldLimitRuns) {
+            prefs.selectedServerConfigPref.limitRuns
+        } else {
+            null
+        },
+        timesRefilled = refill.timesRefilled,
+        refillLimit = prefs.selectedServerConfigPref.currentAppleCount,
+        ceDropCount = ceDropsTracker.count,
+        materials = matTracker.farmed,
+        wipeWithdrawCount = turnLimitRetreat.wipeCount,
+        turnLimitRetreatCount = turnLimitRetreat.turnLimitCount,
+        totalTime = state.totalBattleTime,
+        averageTimePerRun = state.averageTimePerRun,
+        minTurnsPerRun = state.minTurnsPerRun,
+        maxTurnsPerRun = state.maxTurnsPerRun,
+        averageTurnsPerRun = state.averageTurnsPerRun,
+        bond = bonds.summary(),
+    )
 
     private fun loop(): Nothing {
         // a map of validators and associated actions
@@ -346,7 +357,7 @@ class AutoBattle @Inject constructor(
         val cases = sequenceOf(
             images[Images.Result] to locations.resultScreenRegion,
             images[Images.MasterLevelUp] to locations.resultMasterLvlUpRegion,
-            images[Images.MasterExp] to locations.resultMasterExpRegion
+            images[Images.MasterExp] to locations.resultMasterExpRegion,
         )
 
         return cases.any { (image, region) -> image in region }
@@ -354,11 +365,11 @@ class AutoBattle @Inject constructor(
 
     private fun isInBondScreen() = bonds.isPopup()
 
-    private fun handleBondScreen(){
+    private fun handleBondScreen() {
         capture?.checkBond()
         canScreenshotBondCE = true
 
-        if (prefs.screenshotBond){
+        if (prefs.screenshotBond) {
             screenshotDrops.screenshotBond()
             messages.notify(ScriptNotify.BondLevelUp)
             0.5.seconds.wait()
@@ -385,8 +396,8 @@ class AutoBattle @Inject constructor(
     /**
      * It seems like we need to click on CE (center of screen) to accept them
      */
-    private fun bond10CEReward(){
-        if (prefs.screenshotBond && canScreenshotBondCE){
+    private fun bond10CEReward() {
+        if (prefs.screenshotBond && canScreenshotBondCE) {
             screenshotDrops.screenshotBond()
             0.5.seconds.wait()
             canScreenshotBondCE = false
@@ -397,10 +408,9 @@ class AutoBattle @Inject constructor(
 
     private fun isCeRewardDetails() = isCeDetailsScreen()
 
-    private fun isDeathAnimation() =
-        isInBattle && FieldSlot.list
-            .map { locations.battle.servantPresentRegion(it) }
-            .count { it.exists(images[Images.ServantExist], similarity = 0.70) } in 1..2
+    private fun isDeathAnimation() = isInBattle && FieldSlot.list
+        .map { locations.battle.servantPresentRegion(it) }
+        .count { it.exists(images[Images.ServantExist], similarity = 0.70) } in 1..2
 
     private fun ceRewardDetails() {
         bonds.finishResult()
@@ -413,7 +423,9 @@ class AutoBattle @Inject constructor(
             state.nextRun()
 
             throw BattleExitException(ExitReason.CEGet)
-        } else messages.notify(ScriptNotify.CEGet)
+        } else {
+            messages.notify(ScriptNotify.CEGet)
+        }
 
         locations.resultCeRewardCloseClick.click()
     }
@@ -426,13 +438,12 @@ class AutoBattle @Inject constructor(
         bonds.finishResult()
         isInBattle = false
         locations.resultClick.click(
-            times = if (bonds.enabled || prefs.screenshotBond) 1 else 15
+            times = if (bonds.enabled || prefs.screenshotBond) 1 else 15,
         )
         storySkipPossible = true
     }
 
-    private fun isInDropsScreen() =
-        images[Images.MatRewards] in locations.resultMatRewardsRegion
+    private fun isInDropsScreen() = images[Images.MatRewards] in locations.resultMatRewardsRegion
 
     private fun dropScreen() {
         capture?.checkBond()
@@ -446,13 +457,10 @@ class AutoBattle @Inject constructor(
         locations.resultMatRewardsRegion.click()
     }
 
-    private fun isInOrdealCallConfirmPodUseScreen(): Boolean {
-        return findImage(locations.ordealCallConfirmPodUseRegion, Images.StartQuest)
-    }
+    private fun isInOrdealCallConfirmPodUseScreen(): Boolean =
+        findImage(locations.ordealCallConfirmPodUseRegion, Images.StartQuest)
 
-    private fun isInOrdealCallOutOfPodsScreen(): Boolean {
-        return findImage(locations.ordealCallOutOfPodsRegion, Images.Close)
-    }
+    private fun isInOrdealCallOutOfPodsScreen(): Boolean = findImage(locations.ordealCallOutOfPodsRegion, Images.Close)
 
     private fun closeBottomCentreDialog() {
         locations.ordealCallOutOfPodsClick.click()
@@ -497,12 +505,16 @@ class AutoBattle @Inject constructor(
             val boost = BoostItem.of(prefs.boostItemSelectionMode)
 
             boost is BoostItem.Enabled && boost != BoostItem.Enabled.Skip
-        } else false
+        } else {
+            false
+        }
 
         if (useBoost) {
             locations.continueBoostClick.click()
             useBoostItem()
-        } else continueButtonRegion.click()
+        } else {
+            continueButtonRegion.click()
+        }
 
         missionPopupClearedForRepeat = false
 
@@ -512,8 +524,7 @@ class AutoBattle @Inject constructor(
         afterSelectingQuest()
     }
 
-    private fun isFriendRequestScreen() =
-        images[Images.SupportExtra] in locations.resultFriendRequestRegion
+    private fun isFriendRequestScreen() = images[Images.SupportExtra] in locations.resultFriendRequestRegion
 
     private fun skipFriendRequestScreen() {
         val supportPrefs = prefs.selectedBattleConfig.support
@@ -533,14 +544,12 @@ class AutoBattle @Inject constructor(
         messages.log(ScriptLog.FriendRequest(sent = true, fallbackReject = fallbackReject))
     }
 
-    private fun isInInterludeEndScreen() =
-        images[Images.Close] in locations.interludeEndScreenClose
+    private fun isInInterludeEndScreen() = images[Images.Close] in locations.interludeEndScreenClose
 
     /**
      * Checks if FGO is on the quest reward screen for Mana Prisms, SQ, ...
      */
-    private fun isInQuestRewardScreen() =
-        images[Images.QuestReward] in locations.resultQuestRewardRegion
+    private fun isInQuestRewardScreen() = images[Images.QuestReward] in locations.resultQuestRewardRegion
 
     /**
      * Handles the quest rewards screen.
@@ -578,9 +587,8 @@ class AutoBattle @Inject constructor(
     /**
      * Checks if the SKIP button exists on the screen.
      */
-    private fun needsToStorySkip() =
-        prefs.storySkip && storySkipPossible &&
-                locations.menuStorySkipRegion.exists(images[Images.StorySkip], similarity = 0.7)
+    private fun needsToStorySkip() = prefs.storySkip && storySkipPossible &&
+        locations.menuStorySkipRegion.exists(images[Images.StorySkip], similarity = 0.7)
 
     private fun skipStory() {
         locations.menuStorySkipClick.click()
@@ -591,14 +599,12 @@ class AutoBattle @Inject constructor(
     /**
      * Checks if BetterFGO is running and an NP is starting.
      */
-    private fun isStartingNp() =
-        prefs.gameServer.betterFgo && locations.npStartedRegion.isWhite()
+    private fun isStartingNp() = prefs.gameServer.betterFgo && locations.npStartedRegion.isWhite()
 
     /**
      * Black screen probably means we're between waves.
      */
-    private fun isBetweenWaves() =
-        isInBattle && locations.npStartedRegion.isBlack()
+    private fun isBetweenWaves() = isInBattle && locations.npStartedRegion.isBlack()
 
     /**
      * Taps in the center a few times to trigger NP skip in BetterFGO.
@@ -623,13 +629,13 @@ class AutoBattle @Inject constructor(
      */
     private fun showRefillsAndRunsMessage() {
         if (state.runs < 1) return
-        
+
         messages.notify(
             ScriptNotify.BetweenRuns(
                 refills = refill.timesRefilled,
                 runs = state.runs,
-                ceDrops = ceDropsTracker.count
-            )
+                ceDrops = ceDropsTracker.count,
+            ),
         )
     }
 

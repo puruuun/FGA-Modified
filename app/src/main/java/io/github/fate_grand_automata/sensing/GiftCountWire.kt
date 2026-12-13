@@ -66,7 +66,13 @@ object GiftCountWire {
         }
         when (reply[1]) {
             ScoreWire.STATUS_READ -> Unit
-            ScoreWire.STATUS_ERROR -> return EngineGiftCount.unknown(EngineGiftUnknownReason.EngineError, text, duration)
+
+            ScoreWire.STATUS_ERROR -> return EngineGiftCount.unknown(
+                EngineGiftUnknownReason.EngineError,
+                text,
+                duration,
+            )
+
             else -> throw Malformed("status ${reply[1]}")
         }
         val count = reply[2]

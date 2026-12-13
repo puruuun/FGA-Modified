@@ -47,7 +47,7 @@ class BattleConfigListViewModelTest {
     private fun registerImportJson(uri: Uri, content: String) {
         shadowOf(context.contentResolver).registerInputStream(
             uri,
-            ByteArrayInputStream(content.toByteArray())
+            ByteArrayInputStream(content.toByteArray()),
         )
     }
 
@@ -100,8 +100,8 @@ class BattleConfigListViewModelTest {
                 "shuffle_cards_wave" to 2,
                 "use_servant_priority" to true,
                 "battle_config_mat" to setOf("Proof", "Bone"),
-                "some_future_pref" to "kept"
-            )
+                "some_future_pref" to "kept",
+            ),
         )
         registerImportJson(uri, json)
 
@@ -125,9 +125,8 @@ class BattleConfigListViewModelTest {
                 addedId = id
                 val realConfig = realPrefs.addBattleConfig(id)
                 return object : IBattleConfig by realConfig {
-                    override fun import(map: Map<String, *>) {
+                    override fun import(map: Map<String, *>): Unit =
                         throw IllegalStateException("simulated write failure")
-                    }
                 }
             }
 
@@ -157,7 +156,7 @@ class BattleConfigListViewModelTest {
         val result = vm.exportConfigs(
             configs = listOf(first, second),
             createFile = { null },
-            openOutputStream = { ByteArrayOutputStream() }
+            openOutputStream = { ByteArrayOutputStream() },
         )
 
         assertThat(result.failureCount).isEqualTo(2)
@@ -175,7 +174,7 @@ class BattleConfigListViewModelTest {
             createFile = { name -> Uri.parse("content://test/$name") },
             openOutputStream = { uri ->
                 if (uri.lastPathSegment == "First.fga") null else secondStream
-            }
+            },
         )
 
         assertThat(result.failureCount).isEqualTo(1)

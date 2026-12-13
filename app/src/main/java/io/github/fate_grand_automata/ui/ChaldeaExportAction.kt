@@ -4,8 +4,6 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AlertDialog
@@ -13,16 +11,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.ChaldeaExportStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
-import kotlinx.coroutines.launch
 
 @Composable
 fun rememberChaldeaExport(userId: String? = null): () -> Unit {
@@ -41,23 +47,32 @@ fun rememberChaldeaAccountExport(): (String?) -> Unit {
 
 @Composable
 internal fun rememberChaldeaAccountExportAction(
-    picked: suspend (android.net.Uri?, ChaldeaExportStore.Result.NeedsSaveDialog) -> ChaldeaExportStore.Result? = { _, _ -> ChaldeaExportStore.Result.Failed },
+    picked: suspend (
+        android.net.Uri?,
+        ChaldeaExportStore.Result.NeedsSaveDialog,
+    ) -> ChaldeaExportStore.Result? = { _, _ -> ChaldeaExportStore.Result.Failed },
     export: suspend (String?) -> ChaldeaExportStore.Result,
 ): (String?) -> Unit {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<ChaldeaExportStore.Result?>(null) }
     var request by remember { mutableStateOf<ChaldeaExportStore.Result.NeedsSaveDialog?>(null) }
-    val saveDialog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        val pending = request
-        request = null
-        if (pending != null) {
-            scope.launch {
-                try { result = withContext(Dispatchers.IO) { picked(uri, pending) } }
-                finally { busy = false }
+    val saveDialog =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            val pending = request
+            request = null
+            if (pending != null) {
+                scope.launch {
+                    try {
+                        result = withContext(Dispatchers.IO) { picked(uri, pending) }
+                    } finally {
+                        busy = false
+                    }
+                }
+            } else {
+                busy = false
             }
-        } else busy = false
-    }
+        }
     result?.let { ChaldeaExportResultDialog(it) { result = null } }
     return { userId ->
         if (!busy && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -68,8 +83,12 @@ internal fun rememberChaldeaAccountExportAction(
                     if (r is ChaldeaExportStore.Result.NeedsSaveDialog) {
                         request = r
                         saveDialog.launch(r.name)
-                    } else result = r
-                } finally { if (request == null) busy = false }
+                    } else {
+                        result = r
+                    }
+                } finally {
+                    if (request == null) busy = false
+                }
             }
         }
     }
@@ -85,8 +104,13 @@ internal fun ChaldeaExportResultDialog(result: ChaldeaExportStore.Result, onDism
     }
     val engine by io.github.fate_grand_automata.capture.CaptureTracker.stateUnavailable.collectAsState()
     val message = when (result) {
-        ChaldeaExportStore.Result.NoSnapshot -> engine?.let { capturedStateUnavailable(it) } ?: stringResource(R.string.capture_no_snapshot)
-        ChaldeaExportStore.Result.Failed, is ChaldeaExportStore.Result.NeedsSaveDialog -> stringResource(R.string.capture_chaldea_failed)
+        ChaldeaExportStore.Result.NoSnapshot -> engine?.let { capturedStateUnavailable(it) }
+            ?: stringResource(R.string.capture_no_snapshot)
+
+        ChaldeaExportStore.Result.Failed, is ChaldeaExportStore.Result.NeedsSaveDialog -> stringResource(
+            R.string.capture_chaldea_failed,
+        )
+
         is ChaldeaExportStore.Result.Written -> buildString {
             append(stringResource(R.string.capture_chaldea_saved))
             append("\n\n")
@@ -110,7 +134,10 @@ internal fun ChaldeaExportResultDialog(result: ChaldeaExportStore.Result, onDism
             if (result is ChaldeaExportStore.Result.Written && launchIntents.isNotEmpty()) {
                 TextButton(onClick = {
                     launchIntents.any { intent ->
-                        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+                        runCatching {
+                            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            true
+                        }.getOrDefault(false)
                     }
                     onDismiss()
                 }) { Text(stringResource(R.string.capture_chaldea_open)) }
@@ -126,7 +153,10 @@ fun ChaldeaExportAction(lastUpdateTime: Long?, onExport: () -> Unit) {
         OutlinedButton(onClick = onExport) { Text(stringResource(R.string.capture_chaldea_create)) }
         lastUpdateTime?.let {
             Text(
-                stringResource(R.string.capture_last_update, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(it * 1000))),
+                stringResource(
+                    R.string.capture_last_update,
+                    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(it * 1000)),
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
         }

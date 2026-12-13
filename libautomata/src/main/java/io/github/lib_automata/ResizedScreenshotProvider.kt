@@ -3,12 +3,14 @@ package io.github.lib_automata
 class ResizedScreenshotProvider(
     private val original: ScreenshotService,
     private var scale: Double,
-    platformImpl: PlatformImpl
-): ScreenshotService {
+    platformImpl: PlatformImpl,
+) : ScreenshotService {
     private val resizeTarget = platformImpl.getResizableBlankPattern()
 
     @Synchronized
-    fun resize(scale: Double) { this.scale = scale }
+    fun resize(scale: Double) {
+        this.scale = scale
+    }
 
     @Synchronized
     override fun takeScreenshot(): Pattern {

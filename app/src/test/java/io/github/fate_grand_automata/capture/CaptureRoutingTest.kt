@@ -2,19 +2,28 @@ package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.prefs.core.CaptureConnectionMode
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class CaptureRoutingTest {
     private val kr = CaptureVpnService.GAME_PACKAGE
     private val jp = CaptureVpnService.JP_GAME_PACKAGE
 
     @Test fun krOnly() = assertEquals(listOf(kr), allowedGamePackages(setOf(kr), true))
+
     @Test fun bothInstalledAndEnabled() = assertEquals(listOf(kr, jp), allowedGamePackages(setOf(kr, jp), true))
+
     @Test fun jpOnlyEnabled() = assertEquals(listOf(jp), allowedGamePackages(setOf(jp), true))
+
     @Test fun jpSwitchOff() {
         assertEquals(listOf(kr), allowedGamePackages(setOf(kr, jp), false))
         assertTrue(allowedGamePackages(setOf(jp), false).isEmpty())
     }
+
     @Test fun noInstalledGames() = assertTrue(allowedGamePackages(emptySet(), true).isEmpty())
 
     @Test fun eachHostUsesItsOwnContextAndOthersTunnel() {
@@ -25,6 +34,7 @@ class CaptureRoutingTest {
         assertSame(jpContext, contexts[CaptureNames.JP_HOST])
         assertNull(contexts["example.org"])
     }
+
     @Test fun disabledJpAndMissingCertificatesTunnel() {
         assertNull(captureServerContexts(Any(), Any(), false)[CaptureNames.JP_HOST])
         assertNull(captureServerContexts<Any>(null, Any(), true)[CaptureNames.GAME_HOST])
@@ -35,9 +45,11 @@ class CaptureRoutingTest {
     @Test fun jpOnlyNeedsNoKrCertificate() {
         assertTrue(CaptureReadiness(false, false, true, true, true).ready)
     }
+
     @Test fun krOnlyKeepsWorking() {
         assertTrue(CaptureReadiness(true, true, false, false, false).ready)
     }
+
     @Test fun eachJpRequirementAndAnInstalledKrGameAreRequired() {
         assertFalse(CaptureReadiness(false, true, false, true, true).ready)
         assertFalse(CaptureReadiness(false, false, true, false, true).ready)
@@ -60,7 +72,13 @@ class CaptureRoutingTest {
         )
         assertEquals(
             emptyList(),
-            rootTargetUids(krUid = 10123, krCertificate = false, jpUid = 10456, jpEnabled = true, jpCertificate = false),
+            rootTargetUids(
+                krUid = 10123,
+                krCertificate = false,
+                jpUid = 10456,
+                jpEnabled = true,
+                jpCertificate = false,
+            ),
         )
         assertEquals(
             listOf(10123),
@@ -84,7 +102,7 @@ class CaptureRoutingTest {
                 enabled = true,
                 consentAgreed = true,
                 mode = CaptureConnectionMode.Root,
-            )
+            ),
         )
         assertTrue(
             shouldEnsureCaptureProxy(
@@ -92,7 +110,7 @@ class CaptureRoutingTest {
                 enabled = true,
                 consentAgreed = true,
                 mode = CaptureConnectionMode.AdGuard,
-            )
+            ),
         )
     }
 }

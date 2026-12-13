@@ -18,10 +18,15 @@ import android.os.ParcelFileDescriptor
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import dagger.hilt.android.AndroidEntryPoint
-import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.capture.DnsPackets
 import io.github.fate_grand_automata.ui.main.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import timber.log.Timber
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.DatagramPacket
@@ -29,11 +34,6 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.util.concurrent.Executors
 import javax.inject.Inject
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import timber.log.Timber
 
 /**
  * Routes installed KR and enabled JP game apps into a local read-only proxy. The VPN needs default routes and a DNS
@@ -65,10 +65,15 @@ class CaptureVpnService : VpnService() {
             return START_NOT_STICKY
         }
         if (tun != null) return START_NOT_STICKY
-        JpCaptureStart.start(jpScope,
+        JpCaptureStart.start(
+            jpScope,
             captureFeaturesAvailable(prefs.captureTrackerEnabled.get(), Build.VERSION.SDK_INT),
-            prefs.captureJpRoot.get(), RootCaInjector(applicationContext)) { message ->
-            Handler(Looper.getMainLooper()).post { Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show() }
+            prefs.captureJpRoot.get(),
+            RootCaInjector(applicationContext),
+        ) { message ->
+            Handler(Looper.getMainLooper()).post {
+                Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+            }
         }
         try {
             check(CertificateSaveGuard.beginVpn()) { "Certificate save in progress" }
@@ -113,7 +118,10 @@ class CaptureVpnService : VpnService() {
             }
             tun = fd
             CaptureTracker.setRunning(true)
-            drain = Thread({ drainTun(fd) }, "capture-tun").apply { isDaemon = true; start() }
+            drain = Thread({ drainTun(fd) }, "capture-tun").apply {
+                isDaemon = true
+                start()
+            }
             Timber.i("Capture: VPN started")
         } catch (e: Exception) {
             Timber.w("Capture: VPN start failed (%s)", e.javaClass.simpleName)
@@ -170,7 +178,10 @@ class CaptureVpnService : VpnService() {
         val cm = getSystemService(ConnectivityManager::class.java)
         val system = runCatching {
             cm.allNetworks
-                .filter { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == false }
+                .filter {
+                    cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) ==
+                        false
+                }
                 .flatMap { cm.getLinkProperties(it)?.dnsServers.orEmpty() }
                 .filterIsInstance<java.net.Inet4Address>()
         }.getOrDefault(emptyList())
@@ -181,13 +192,23 @@ class CaptureVpnService : VpnService() {
     private fun startForegroundNotification() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.capture_notification_channel), NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(
+                CHANNEL,
+                getString(R.string.capture_notification_channel),
+                NotificationManager.IMPORTANCE_LOW,
+            ),
         )
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = PendingIntent.getService(
-            this, 1, Intent(this, CaptureVpnService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE
+            this,
+            1,
+            Intent(this, CaptureVpnService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE,
         )
         val n = Notification.Builder(this, CHANNEL)
             .setContentTitle(getString(R.string.capture_notification_title))

@@ -13,7 +13,7 @@ data class ServantPortraitMetadata(
     val collectionNo: Int,
     val servantId: Int,
     val name: String,
-    val portraits: List<ServantPortrait>
+    val portraits: List<ServantPortrait>,
 ) {
     val folderName get() = ServantPortraitFolder.name(collectionNo, name)
 
@@ -30,13 +30,16 @@ data class ServantPortraitMetadata(
                 if (path.size > 8 || portraits.size > 64) invalid()
                 when (element) {
                     null -> Unit
+
                     is JsonObject -> element.forEach { (key, value) -> collect(value, path + key) }
+
                     is JsonPrimitive -> {
                         if (!element.isString || !validPortraitUrl(element.content)) invalid()
                         val key = path.joinToString("_")
                         if (!Regex("[A-Za-z0-9_-]{1,160}").matches(key)) invalid()
                         portraits += ServantPortrait(key, element.content)
                     }
+
                     else -> invalid()
                 }
             }

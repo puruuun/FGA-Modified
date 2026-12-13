@@ -20,37 +20,58 @@ class WidgetCaptureTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
     @Test fun visibilityRequiresAllThreeGatesAndEnoughWidth() {
-        for (show in listOf(false, true)) for (enabled in listOf(false, true)) for (api in listOf(28, 29, 34, 36)) {
-            val available = widgetLogButtonAvailable(show, enabled, api)
-            assertEquals(show && enabled && api >= 29, available)
-            for (width in listOf(180, 200, 249, 250, 272, 378)) {
-                assertEquals(available && width >= 250, widgetLogTileVisible(available, width, AP_LOG_TILE_MIN_WIDTH_DP))
+        for (show in listOf(false, true)) {
+            for (enabled in listOf(false, true)) {
+                for (api in listOf(28, 29, 34, 36)) {
+                    val available = widgetLogButtonAvailable(show, enabled, api)
+                    assertEquals(show && enabled && api >= 29, available)
+                    for (width in listOf(180, 200, 249, 250, 272, 378)) {
+                        assertEquals(
+                            available && width >= 250,
+                            widgetLogTileVisible(available, width, AP_LOG_TILE_MIN_WIDTH_DP),
+                        )
+                    }
+                    assertFalse(widgetLogTileVisible(available, 72, SERVICE_LOG_TILE_MIN_WIDTH_DP))
+                    assertEquals(available, widgetLogTileVisible(available, 140, SERVICE_LOG_TILE_MIN_WIDTH_DP))
+                }
             }
-            assertFalse(widgetLogTileVisible(available, 72, SERVICE_LOG_TILE_MIN_WIDTH_DP))
-            assertEquals(available, widgetLogTileVisible(available, 140, SERVICE_LOG_TILE_MIN_WIDTH_DP))
         }
     }
 
     @Test fun everyReadinessCombinationRoutesToStopDirectStartOrTheApp() {
-        for (running in listOf(false, true)) for (consent in listOf(false, true))
-            for (ready in listOf(false, true)) for (vpn in listOf(false, true)) {
-                val expected = when {
-                    running -> WidgetCaptureAction.Stop
-                    consent && ready && vpn -> WidgetCaptureAction.Start
-                    else -> WidgetCaptureAction.OpenApp
+        for (running in listOf(false, true)) {
+            for (consent in listOf(false, true)) {
+                for (ready in listOf(false, true)) {
+                    for (vpn in listOf(false, true)) {
+                        val expected = when {
+                            running -> WidgetCaptureAction.Stop
+                            consent && ready && vpn -> WidgetCaptureAction.Start
+                            else -> WidgetCaptureAction.OpenApp
+                        }
+                        assertEquals(expected, widgetCaptureAction(running, consent, ready, vpn))
+                    }
                 }
-                assertEquals(expected, widgetCaptureAction(running, consent, ready, vpn))
             }
+        }
     }
 
-    private class Control(val collecting: Boolean = false, val ready: Boolean = true, val fail: Boolean = false) : WidgetCaptureControl {
+    private class Control(val collecting: Boolean = false, val ready: Boolean = true, val fail: Boolean = false) :
+        WidgetCaptureControl {
         var starts = 0
         var stops = 0
         var readinessChecks = 0
         override fun running() = collecting
-        override fun canStart(context: Context): Boolean { readinessChecks++; return ready }
-        override fun start(context: Context) { starts++; if (fail) error("start rejected") }
-        override fun stop() { stops++ }
+        override fun canStart(context: Context): Boolean {
+            readinessChecks++
+            return ready
+        }
+        override fun start(context: Context) {
+            starts++
+            if (fail) error("start rejected")
+        }
+        override fun stop() {
+            stops++
+        }
     }
 
     @Test fun collectingStopsImmediatelyWithoutReadingReadinessOrOpeningAnActivity() {
@@ -71,6 +92,7 @@ class WidgetCaptureTest {
     }
 
     @Test fun missingReadinessOpensTheOneShotFlow() = checkOpen(Control(ready = false))
+
     @Test fun rejectedDirectStartFallsBackToTheSameFlow() = checkOpen(Control(fail = true))
 
     private fun checkOpen(control: Control) {
@@ -96,7 +118,11 @@ class WidgetCaptureTest {
         assertTrue(pending.flags and PendingIntent.FLAG_IMMUTABLE != 0)
         assertTrue(pending.savedIntent.flags and Intent.FLAG_RECEIVER_FOREGROUND != 0)
         assertEquals(ToggleCaptureReceiver::class.java.name, pending.savedIntent.component!!.className)
-        assertFalse(pending.savedIntent.filterEquals(shadowOf(tilePendingIntent(context, ServiceWidgetAction.Stop)).savedIntent))
+        assertFalse(
+            pending.savedIntent.filterEquals(
+                shadowOf(tilePendingIntent(context, ServiceWidgetAction.Stop)).savedIntent,
+            ),
+        )
         assertFalse(WidgetIntents.startCapture(context).filterEquals(WidgetIntents.startService(context)))
     }
 
@@ -105,20 +131,30 @@ class WidgetCaptureTest {
         val prefs = context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)
         prefs.edit().putBoolean("capture_tracker_enabled", true)
             .putInt("capture_consent_version", io.github.fate_grand_automata.capture.CaptureConsent.VERSION).commit()
-        shadowOf(context.packageManager).installPackage(android.content.pm.PackageInfo().apply {
-            packageName = io.github.fate_grand_automata.capture.CaptureVpnService.GAME_PACKAGE
-        })
+        shadowOf(context.packageManager).installPackage(
+            android.content.pm.PackageInfo().apply {
+                packageName = io.github.fate_grand_automata.capture.CaptureVpnService.GAME_PACKAGE
+            },
+        )
         io.github.fate_grand_automata.capture.CertStore.apply { commit(context, prepare()) }
         org.robolectric.shadows.ShadowVpnService.setPrepareResult(null)
         ToggleCaptureReceiver().onReceive(context, Intent())
         val started = shadowOf(context as android.app.Application).nextStartedService
-        assertEquals(io.github.fate_grand_automata.capture.CaptureVpnService::class.java.name, started.component!!.className)
+        assertEquals(
+            io.github.fate_grand_automata.capture.CaptureVpnService::class.java.name,
+            started.component!!.className,
+        )
         assertNull(shadowOf(context as android.app.Application).nextStartedActivity)
         if (android.os.Build.VERSION.SDK_INT >= 34) {
             val info = context.packageManager.getServiceInfo(started.component!!, 0)
             assertEquals(android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE, info.foregroundServiceType)
-            assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED,
-                context.packageManager.checkPermission("android.permission.FOREGROUND_SERVICE_SPECIAL_USE", context.packageName))
+            assertEquals(
+                android.content.pm.PackageManager.PERMISSION_GRANTED,
+                context.packageManager.checkPermission(
+                    "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+                    context.packageName,
+                ),
+            )
         }
     }
 }

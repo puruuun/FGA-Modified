@@ -69,10 +69,17 @@ class SupportListFilterScreenshotTest(private val dark: Boolean) {
         return PrefsCore(PrefMaker(shared), context).also { it.captureTrackerEnabled.set(true) }
     }
 
-    private fun shoot(name: String, width: Int, height: Int, locale: String = "ko", beforeCapture: () -> Unit = {}, content: @Composable () -> Unit) =
-        compose.shoot("support695", name, width, height, dark = dark, locale = locale, beforeCapture = beforeCapture) {
-            Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) { content() }
-        }
+    private fun shoot(
+        name: String,
+        width: Int,
+        height: Int,
+        locale: String = "ko",
+        beforeCapture: () -> Unit = {
+        },
+        content: @Composable () -> Unit,
+    ) = compose.shoot("support695", name, width, height, dark = dark, locale = locale, beforeCapture = beforeCapture) {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) { content() }
+    }
 
     private fun SupportPrefsCore.longConditions() = apply {
         preferredServants.set(setOf("Arcueid", "Merlin", "Skadi", "Altria Caster", "No.351 Somebody with a long name"))
@@ -124,7 +131,8 @@ class SupportListFilterScreenshotTest(private val dark: Boolean) {
             SupportListLastResult.filtered(SupportListCounts(20, 6, 498, 7))
             compose.waitForIdle()
         }) {
-            ScriptLauncher(ScriptModeEnum.Battle, {}, fixture.prefs, fixture.core, initialPanel = LauncherPanel.SupportFilter)
+            ScriptLauncher(ScriptModeEnum.Battle, {
+            }, fixture.prefs, fixture.core, initialPanel = LauncherPanel.SupportFilter)
         }
     }
 
@@ -154,7 +162,9 @@ class SupportListFilterScreenshotTest(private val dark: Boolean) {
         val vm = SupportViewModel(StorageProvider(prefs, context))
         shoot("ProfileScreen", 360, 1800) {
             SupportFilterProfile(
-                prefs, profile, vm,
+                prefs,
+                profile,
+                vm,
                 filter = SupportListFilterUi(
                     R.string.support_list_filter_summary_profile,
                     build = { SupportFilterBuild.Ready(SupportListCriteria(setOf(2300500L))) },
@@ -180,7 +190,9 @@ class SupportListFilterScreenshotTest(private val dark: Boolean) {
     @Test fun moreScreenAdditionalFeatures() {
         val prefs = prefs()
         shoot(
-            "MoreAdditionalFeatures", 360, 800,
+            "MoreAdditionalFeatures",
+            360,
+            800,
             beforeCapture = {
                 compose.onNodeWithText(context.getString(R.string.p_additional_features)).performClick()
                 compose.waitForIdle()

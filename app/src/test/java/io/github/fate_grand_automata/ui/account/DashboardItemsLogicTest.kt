@@ -93,15 +93,27 @@ class DashboardItemsLogicTest {
     @Test fun theGrailGroupComesFirstAndTheOthersKeepTheirOrder() {
         val groups = InventoryGroup.entries.associateWith { listOf(item(it.ordinal + 1L, it)) }
         assertEquals(
-            listOf(InventoryGroup.Grails, InventoryGroup.Materials, InventoryGroup.Gems, InventoryGroup.Pieces,
-                InventoryGroup.Event, InventoryGroup.Coins, InventoryGroup.Other),
+            listOf(
+                InventoryGroup.Grails,
+                InventoryGroup.Materials,
+                InventoryGroup.Gems,
+                InventoryGroup.Pieces,
+                InventoryGroup.Event,
+                InventoryGroup.Coins,
+                InventoryGroup.Other,
+            ),
             visibleItemGroups(groups, "", nameOf).map { it.group },
         )
     }
 
     @Test fun materialsAreListedInTheReverseOfTheCapturedOrderAndOtherGroupsAreNot() {
         val groups = mapOf(
-            InventoryGroup.Materials to listOf(item(46, InventoryGroup.Materials), item(10, InventoryGroup.Materials), item(7, InventoryGroup.Materials)),
+            InventoryGroup.Materials to
+                listOf(
+                    item(46, InventoryGroup.Materials),
+                    item(10, InventoryGroup.Materials),
+                    item(7, InventoryGroup.Materials),
+                ),
             InventoryGroup.Grails to listOf(item(46, InventoryGroup.Grails), item(10, InventoryGroup.Grails)),
         )
         val views = visibleItemGroups(groups, "", nameOf).associateBy { it.group }

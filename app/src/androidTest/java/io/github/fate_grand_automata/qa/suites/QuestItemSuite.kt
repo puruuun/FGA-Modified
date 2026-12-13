@@ -10,9 +10,12 @@ internal fun FixtureApi.verifyQuestItems(): JSONObject {
     val actual = when (view) {
         is QuestItemReader.View.Single -> JSONObject().put("view", "Single")
             .put("kind", view.kind.name).put("on", view.button.on)
+
         is QuestItemReader.View.Dialog -> JSONObject().put("view", "Dialog")
             .put("storm_on", view.stormPod.on).put("tea_on", view.teapot.on)
+
         QuestItemReader.View.Unavailable -> JSONObject().put("view", "Unavailable")
+
         QuestItemReader.View.Unknown -> JSONObject().put("view", "Unknown")
     }
     check(actual.toString() == expected.toString()) { "quest item view $actual != $expected" }

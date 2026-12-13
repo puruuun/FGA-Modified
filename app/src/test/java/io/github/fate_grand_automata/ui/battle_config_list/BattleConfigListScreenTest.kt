@@ -51,6 +51,7 @@ import kotlin.math.abs
 @Config(application = Application::class, sdk = [32], qualifiers = "w900dp-h600dp")
 class BattleConfigListScreenTest {
     private val composeRule = createComposeRule()
+
     @get:Rule
     val rules = screenshotRules(composeRule)
 
@@ -58,7 +59,7 @@ class BattleConfigListScreenTest {
         id: String,
         name: String,
         folder: String = "",
-        server: GameServer? = null
+        server: GameServer? = null,
     ): BattleConfigCore {
         val context = ApplicationProvider.getApplicationContext<Context>()
         return BattleConfigCore(id, context).apply {
@@ -77,7 +78,7 @@ class BattleConfigListScreenTest {
         val configs = listOf(
             makeConfig("c1", "Alpha"),
             makeConfig("c2", "Beta"),
-            makeConfig("c3", "Gamma")
+            makeConfig("c3", "Gamma"),
         )
 
         composeRule.setContent {
@@ -88,7 +89,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
@@ -110,7 +111,7 @@ class BattleConfigListScreenTest {
         val configs = listOf(
             makeConfig("c1", "Alpha"),
             makeConfig("c2", "Beta"),
-            makeConfig("c3", "Gamma")
+            makeConfig("c3", "Gamma"),
         )
 
         composeRule.setContent {
@@ -121,7 +122,7 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
@@ -143,7 +144,7 @@ class BattleConfigListScreenTest {
     fun `side padding is 16dp and column gap is 12dp at 900dp`() {
         val configs = listOf(
             makeConfig("c1", "Alpha"),
-            makeConfig("c2", "Beta")
+            makeConfig("c2", "Beta"),
         )
 
         composeRule.setContent {
@@ -154,13 +155,13 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
         composeRule.waitForIdle()
 
-        val gridBounds = composeRule.onNodeWithTag(ConfigGridTag).getBoundsInRoot()
+        val gridBounds = composeRule.onNodeWithTag(CONFIG_GRID_TAG).getBoundsInRoot()
         val leftCard = composeRule.onNodeWithText("Alpha").onParent().getBoundsInRoot()
         val rightCard = composeRule.onNodeWithText("Beta").onParent().getBoundsInRoot()
 
@@ -174,7 +175,7 @@ class BattleConfigListScreenTest {
         val configs = listOf(
             makeConfig("j1", "JpFolderItem", folder = "F1", server = GameServer.Jp.Original),
             makeConfig("j2", "JpUnfiled", server = GameServer.Jp.Original),
-            makeConfig("k1", "KrUnfiled", server = GameServer.Kr)
+            makeConfig("k1", "KrUnfiled", server = GameServer.Kr),
         )
 
         composeRule.setContent {
@@ -185,16 +186,16 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
         composeRule.waitForIdle()
 
-        val gridBounds = composeRule.onNodeWithTag(ConfigGridTag).getBoundsInRoot()
-        val jpHeader = composeRule.onNodeWithTag("${ServerHeaderTagPrefix}${GameServer.Jp.Original.serialize()}")
+        val gridBounds = composeRule.onNodeWithTag(CONFIG_GRID_TAG).getBoundsInRoot()
+        val jpHeader = composeRule.onNodeWithTag("${SERVER_HEADER_TAG_PREFIX}${GameServer.Jp.Original.serialize()}")
             .getBoundsInRoot()
-        val boxBounds = composeRule.onNodeWithTag("${FolderBoxTagPrefix}f1").getBoundsInRoot()
+        val boxBounds = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}f1").getBoundsInRoot()
         val folderBounds = composeRule.onNodeWithText("F1").getBoundsInRoot()
         val jpItemBounds = composeRule.onNodeWithText("JpUnfiled").getBoundsInRoot()
 
@@ -204,7 +205,7 @@ class BattleConfigListScreenTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val jpLabel = context.getString(R.string.game_server_jp)
         val headerTextBounds = composeRule
-            .onNodeWithTag("${ServerHeaderTagPrefix}${GameServer.Jp.Original.serialize()}")
+            .onNodeWithTag("${SERVER_HEADER_TAG_PREFIX}${GameServer.Jp.Original.serialize()}")
             .onChildren()
             .filterToOne(hasText(jpLabel))
             .getBoundsInRoot()
@@ -224,7 +225,7 @@ class BattleConfigListScreenTest {
         val configs = listOf(
             makeConfig("j1", "JpFolderItem", folder = "F1", server = GameServer.Jp.Original),
             makeConfig("j2", "JpUnfiled", server = GameServer.Jp.Original),
-            makeConfig("k1", "KrUnfiled", server = GameServer.Kr)
+            makeConfig("k1", "KrUnfiled", server = GameServer.Kr),
         )
 
         composeRule.setContent {
@@ -235,16 +236,16 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
         composeRule.waitForIdle()
 
-        val gridBounds = composeRule.onNodeWithTag(ConfigGridTag).getBoundsInRoot()
-        val jpHeader = composeRule.onNodeWithTag("${ServerHeaderTagPrefix}${GameServer.Jp.Original.serialize()}")
+        val gridBounds = composeRule.onNodeWithTag(CONFIG_GRID_TAG).getBoundsInRoot()
+        val jpHeader = composeRule.onNodeWithTag("${SERVER_HEADER_TAG_PREFIX}${GameServer.Jp.Original.serialize()}")
             .getBoundsInRoot()
-        val boxBounds = composeRule.onNodeWithTag("${FolderBoxTagPrefix}f1").getBoundsInRoot()
+        val boxBounds = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}f1").getBoundsInRoot()
         val folderBounds = composeRule.onNodeWithText("F1").getBoundsInRoot()
 
         assertDpClose(jpHeader.left, gridBounds.left)
@@ -261,7 +262,7 @@ class BattleConfigListScreenTest {
             makeConfig("f1", "FirstInFolder", folder = "Lancer"),
             makeConfig("f2", "SecondInFolder", folder = "Lancer"),
             makeConfig("f3", "ThirdInFolder", folder = "Lancer"),
-            makeConfig("u1", "UnfiledItem")
+            makeConfig("u1", "UnfiledItem"),
         )
 
         composeRule.setContent {
@@ -272,13 +273,13 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = setOf("lancer"),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
         composeRule.waitForIdle()
 
-        val boxBounds = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer").getBoundsInRoot()
+        val boxBounds = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}lancer").getBoundsInRoot()
         val b1 = composeRule.onNodeWithText("FirstInFolder").onParent().getBoundsInRoot()
         val b2 = composeRule.onNodeWithText("SecondInFolder").onParent().getBoundsInRoot()
         val b3 = composeRule.onNodeWithText("ThirdInFolder").onParent().getBoundsInRoot()
@@ -300,7 +301,7 @@ class BattleConfigListScreenTest {
     fun `expanded folder items sit inside 8dp box padding without extra indent in one-column mode`() {
         val configs = listOf(
             makeConfig("f1", "FirstInFolder", folder = "Lancer"),
-            makeConfig("u1", "UnfiledItem")
+            makeConfig("u1", "UnfiledItem"),
         )
 
         composeRule.setContent {
@@ -311,13 +312,13 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = setOf("lancer"),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
         composeRule.waitForIdle()
 
-        val boxBounds = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer").getBoundsInRoot()
+        val boxBounds = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}lancer").getBoundsInRoot()
         val folderItem = composeRule.onNodeWithText("FirstInFolder").onParent().getBoundsInRoot()
         val unfiledItem = composeRule.onNodeWithText("UnfiledItem").onParent().getBoundsInRoot()
 
@@ -331,7 +332,7 @@ class BattleConfigListScreenTest {
     fun `tap opens edit, long-press starts selection mode, and toggling folder works at 900dp`() {
         val configs = listOf(
             makeConfig("f1", "FolderConfig", folder = "Farm"),
-            makeConfig("u1", "SoloConfig")
+            makeConfig("u1", "SoloConfig"),
         )
         val edited = mutableListOf<String>()
 
@@ -350,20 +351,24 @@ class BattleConfigListScreenTest {
                     action = { action ->
                         when (action) {
                             is BattleConfigListAction.Edit -> edited += action.id
+
                             is BattleConfigListAction.StartSelection -> {
                                 selectionMode = true
                                 selected = setOf(action.id)
                             }
+
                             is BattleConfigListAction.ToggleSelected -> {
                                 selected = if (action.id in selected) selected - action.id else selected + action.id
                                 if (selected.isEmpty()) selectionMode = false
                             }
+
                             is BattleConfigListAction.ToggleFolder -> {
                                 expanded = if (action.key in expanded) expanded - action.key else expanded + action.key
                             }
+
                             else -> {}
                         }
-                    }
+                    },
                 )
             }
         }
@@ -386,7 +391,7 @@ class BattleConfigListScreenTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         composeRule.onNodeWithText(
             context.getString(R.string.battle_config_folder_move),
-            ignoreCase = true
+            ignoreCase = true,
         ).assertIsDisplayed()
     }
 
@@ -407,18 +412,18 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
         composeRule.waitForIdle()
 
-        val gridNode = composeRule.onNodeWithTag(ConfigGridTag)
+        val gridNode = composeRule.onNodeWithTag(CONFIG_GRID_TAG)
         val gridTop = gridNode.getBoundsInRoot().top
         gridNode.performScrollToIndex(12)
         composeRule.waitForIdle()
 
-        val jpHeaderNode = composeRule.onNodeWithTag("${ServerHeaderTagPrefix}${GameServer.Jp.Original.serialize()}")
+        val jpHeaderNode = composeRule.onNodeWithTag("${SERVER_HEADER_TAG_PREFIX}${GameServer.Jp.Original.serialize()}")
         jpHeaderNode.assertIsDisplayed()
         val headerBounds = jpHeaderNode.getBoundsInRoot()
         assertThat(headerBounds.top).isLessThan(gridTop + 20.dp)
@@ -432,7 +437,7 @@ class BattleConfigListScreenTest {
             makeConfig("f2", "Beta", folder = "Lancer"),
             makeConfig("f3", "Gamma", folder = "Lancer"),
             makeConfig("u1", "SoloOne"),
-            makeConfig("u2", "SoloTwo")
+            makeConfig("u2", "SoloTwo"),
         )
 
         composeRule.setContent {
@@ -443,26 +448,26 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = setOf("lancer"),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
         composeRule.waitForIdle()
 
-        val boxNode = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer")
+        val boxNode = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}lancer")
         boxNode.assertIsDisplayed()
         boxNode.onChildren().assertCountEquals(4)
         listOf("Alpha", "Beta", "Gamma").forEach { name ->
             boxNode.onChildren().filterToOne(hasAnyDescendant(hasText(name))).assertIsDisplayed()
             composeRule.onNode(
-                hasText(name) and hasAnyAncestor(hasTestTag("${FolderBoxTagPrefix}lancer"))
+                hasText(name) and hasAnyAncestor(hasTestTag("${FOLDER_BOX_TAG_PREFIX}lancer")),
             ).assertIsDisplayed()
         }
 
         val boxBounds = boxNode.getBoundsInRoot()
         listOf("SoloOne", "SoloTwo").forEach { name ->
             composeRule.onNode(
-                hasText(name) and hasAnyAncestor(hasTestTag("${FolderBoxTagPrefix}lancer"))
+                hasText(name) and hasAnyAncestor(hasTestTag("${FOLDER_BOX_TAG_PREFIX}lancer")),
             ).assertDoesNotExist()
             val unfiledBounds = composeRule.onNodeWithText(name).onParent().getBoundsInRoot()
             assertThat(unfiledBounds.top).isGreaterThan(boxBounds.bottom)
@@ -473,7 +478,7 @@ class BattleConfigListScreenTest {
     fun `collapsed folder box exists and contains no config`() {
         val configs = listOf(
             makeConfig("f1", "Alpha", folder = "Lancer"),
-            makeConfig("f2", "Beta", folder = "Lancer")
+            makeConfig("f2", "Beta", folder = "Lancer"),
         )
 
         composeRule.setContent {
@@ -484,13 +489,13 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
         composeRule.waitForIdle()
 
-        val boxNode = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer")
+        val boxNode = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}lancer")
         boxNode.assertIsDisplayed()
         boxNode.onChildren().assertCountEquals(1)
         composeRule.onNodeWithText("Alpha").assertDoesNotExist()
@@ -502,7 +507,7 @@ class BattleConfigListScreenTest {
     fun `selection mode works for configs inside a folder box`() {
         val configs = listOf(
             makeConfig("f1", "FolderOne", folder = "Farm"),
-            makeConfig("f2", "FolderTwo", folder = "Farm")
+            makeConfig("f2", "FolderTwo", folder = "Farm"),
         )
         var lastSelected: Set<String> = emptySet()
 
@@ -524,14 +529,16 @@ class BattleConfigListScreenTest {
                                 selected = setOf(action.id)
                                 lastSelected = selected
                             }
+
                             is BattleConfigListAction.ToggleSelected -> {
                                 selected = if (action.id in selected) selected - action.id else selected + action.id
                                 if (selected.isEmpty()) selectionMode = false
                                 lastSelected = selected
                             }
+
                             else -> {}
                         }
-                    }
+                    },
                 )
             }
         }
@@ -542,7 +549,7 @@ class BattleConfigListScreenTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         composeRule.onNodeWithText(
             context.getString(R.string.battle_config_folder_move),
-            ignoreCase = true
+            ignoreCase = true,
         ).assertIsDisplayed()
         assertThat(lastSelected).isEqualTo(setOf("f1"))
 
@@ -561,7 +568,7 @@ class BattleConfigListScreenTest {
             makeConfig("f1", "Alpha", folder = "Lancer"),
             makeConfig("f2", "Beta", folder = "Lancer"),
             makeConfig("f3", "Gamma", folder = "Lancer"),
-            makeConfig("u1", "Solo")
+            makeConfig("u1", "Solo"),
         )
 
         composeRule.setContent {
@@ -572,13 +579,13 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = setOf("lancer"),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
         composeRule.waitForIdle()
 
-        val boxBounds = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer").getBoundsInRoot()
+        val boxBounds = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}lancer").getBoundsInRoot()
         val b1 = composeRule.onNodeWithText("Alpha").onParent().getBoundsInRoot()
         val b2 = composeRule.onNodeWithText("Beta").onParent().getBoundsInRoot()
         val b3 = composeRule.onNodeWithText("Gamma").onParent().getBoundsInRoot()
@@ -589,7 +596,7 @@ class BattleConfigListScreenTest {
         assertDpClose(b3.top - b1.bottom, 10.dp)
         assertDpClose(b3.width, b1.width)
         assertDpClose(u1.top - boxBounds.bottom, 10.dp)
-        composeRule.onNodeWithTag(ConfigGridTag).onChildren().assertCountEquals(2)
+        composeRule.onNodeWithTag(CONFIG_GRID_TAG).onChildren().assertCountEquals(2)
     }
 
     @Test
@@ -599,7 +606,7 @@ class BattleConfigListScreenTest {
             makeConfig("f1", "Alpha", folder = "Lancer"),
             makeConfig("f2", "Beta", folder = "Lancer"),
             makeConfig("f3", "Gamma", folder = "Lancer"),
-            makeConfig("u1", "Solo")
+            makeConfig("u1", "Solo"),
         )
 
         composeRule.setContent {
@@ -610,13 +617,13 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = setOf("lancer"),
                     folderRevision = 0,
-                    action = {}
+                    action = {},
                 )
             }
         }
         composeRule.waitForIdle()
 
-        val boxBounds = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer").getBoundsInRoot()
+        val boxBounds = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}lancer").getBoundsInRoot()
         val b1 = composeRule.onNodeWithText("Alpha").onParent().getBoundsInRoot()
         val b2 = composeRule.onNodeWithText("Beta").onParent().getBoundsInRoot()
         val b3 = composeRule.onNodeWithText("Gamma").onParent().getBoundsInRoot()
@@ -627,6 +634,6 @@ class BattleConfigListScreenTest {
         assertDpClose(b2.top - b1.bottom, 10.dp)
         assertDpClose(b3.top - b2.bottom, 10.dp)
         assertDpClose(u1.top - boxBounds.bottom, 10.dp)
-        composeRule.onNodeWithTag(ConfigGridTag).onChildren().assertCountEquals(2)
+        composeRule.onNodeWithTag(CONFIG_GRID_TAG).onChildren().assertCountEquals(2)
     }
 }

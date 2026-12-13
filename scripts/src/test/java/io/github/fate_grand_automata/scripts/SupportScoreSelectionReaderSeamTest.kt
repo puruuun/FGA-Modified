@@ -19,7 +19,13 @@ class SupportScoreSelectionReaderSeamTest {
     private class FakeReader(private val result: SupportScores) : ISupportScoreReader {
         var calls = 0
 
-        override fun read(bounds: SupportBounds, checkClass: Boolean, checkGrand: Boolean, screen: Int, row: Int): SupportScores {
+        override fun read(
+            bounds: SupportBounds,
+            checkClass: Boolean,
+            checkGrand: Boolean,
+            screen: Int,
+            row: Int,
+        ): SupportScores {
             calls++
             return result
         }

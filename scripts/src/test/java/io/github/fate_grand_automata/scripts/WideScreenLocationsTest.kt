@@ -2,7 +2,15 @@ package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
-import io.github.fate_grand_automata.scripts.locations.*
+import io.github.fate_grand_automata.scripts.locations.FpSellLocations
+import io.github.fate_grand_automata.scripts.locations.IScriptAreaTransforms
+import io.github.fate_grand_automata.scripts.locations.Locations
+import io.github.fate_grand_automata.scripts.locations.MasterLocations
+import io.github.fate_grand_automata.scripts.locations.QuestPanelLocations
+import io.github.fate_grand_automata.scripts.locations.SkillLevelLocations
+import io.github.fate_grand_automata.scripts.locations.SupportScreenLocations
+import io.github.fate_grand_automata.scripts.locations.WIDE_EDGE_INSET
+import io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations
 import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
 import io.github.fate_grand_automata.scripts.weekly.MapView
 import io.github.lib_automata.CompareBy
@@ -186,7 +194,11 @@ class WideScreenLocationsTest {
         assertFalse(MapView.isTappable(280.0, 600.0, 1680, 720))
         assertFalse(MapView.isTappable(1365.0, 650.0, 1680, 720))
         assertTrue(MapView.isTappable(1330.0, 560.0, 1680, 720))
-        val (from, to) = MapView.dragPath(io.github.fate_grand_automata.scripts.weekly.ScreenPoint(2000.0, 0.0), 1680, 720)
+        val (from, to) = MapView.dragPath(
+            io.github.fate_grand_automata.scripts.weekly.ScreenPoint(2000.0, 0.0),
+            1680,
+            720,
+        )
         assertTrue(from.x >= 372 + WIDE_EDGE_INSET / 2.0 - 0.1 && to.x <= 1680 - 126 - WIDE_EDGE_INSET / 2.0 + 0.1)
     }
 

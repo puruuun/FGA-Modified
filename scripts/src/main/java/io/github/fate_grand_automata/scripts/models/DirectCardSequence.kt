@@ -25,29 +25,36 @@ data class DirectCardSequence private constructor(val code: String, val fallback
 
     fun resolve(
         cards: List<ParsedCard>,
-        prioritize: (List<ParsedCard>) -> List<ParsedCard> = { it }
+        prioritize: (List<ParsedCard>) -> List<ParsedCard> = { it },
     ): List<CommandCard>? = resolveDetailed(cards, prioritize)?.cards
 
     fun resolveDetailed(
         cards: List<ParsedCard>,
-        prioritize: (List<ParsedCard>) -> List<ParsedCard> = { it }
+        prioritize: (List<ParsedCard>) -> List<ParsedCard> = { it },
     ): Resolution? {
         if (cards.size != 5 || cards.map { it.card }.toSet() != CommandCard.Face.list.toSet() ||
-            cards.any { !it.isStunned && it.type == CardTypeEnum.Unknown }) return null
-        val remaining = cards.filter { !it.isStunned }.sortedWith(compareBy<ParsedCard> {
-            when (it.affinity) {
-                CardAffinityEnum.Weak -> 0
-                CardAffinityEnum.Normal -> 1
-                CardAffinityEnum.Resist -> 2
-            }
-        }.thenBy { it.card.index }).toMutableList()
+            cards.any { !it.isStunned && it.type == CardTypeEnum.Unknown }
+        ) {
+            return null
+        }
+        val remaining = cards.filter { !it.isStunned }.sortedWith(
+            compareBy<ParsedCard> {
+                when (it.affinity) {
+                    CardAffinityEnum.Weak -> 0
+                    CardAffinityEnum.Normal -> 1
+                    CardAffinityEnum.Resist -> 2
+                }
+            }.thenBy { it.card.index },
+        ).toMutableList()
         // Reserve matching colors across ALL slots before any priority replacement.
         // Repeated colors belong to the earliest requesting slot first.
         // Unselected slots stay empty here so they never take a card a color slot needs.
         val result = code.map { token ->
             when (token) {
                 'p' -> null
-                else -> np(token) ?: remaining.firstOrNull { it.type == type(token) }?.also { remaining.remove(it) }?.card
+
+                else -> np(token)
+                    ?: remaining.firstOrNull { it.type == type(token) }?.also { remaining.remove(it) }?.card
             }
         }.toMutableList<CommandCard?>()
         var usedPriority = false
@@ -71,9 +78,8 @@ data class DirectCardSequence private constructor(val code: String, val fallback
     override fun toString() = "${SpecialCommand.DirectCards.autoSkillCode}${if (fallback) "?" else ""}$code"
 
     companion object {
-        fun parse(value: String): DirectCardSequence {
-            return DirectCardSequence(value.removePrefix("?").lowercase(), value.startsWith("?"))
-        }
+        fun parse(value: String): DirectCardSequence =
+            DirectCardSequence(value.removePrefix("?").lowercase(), value.startsWith("?"))
 
         private fun np(token: Char): CommandCard.NP? = CommandCard.NP.list.firstOrNull { it.autoSkillCode == token }
 

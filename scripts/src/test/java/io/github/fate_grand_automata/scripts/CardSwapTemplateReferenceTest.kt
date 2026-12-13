@@ -17,14 +17,14 @@ class CardSwapTemplateReferenceTest {
         "B" to -768,
         "C" to -256,
         "D" to 256,
-        "E" to 768
+        "E" to 768,
     )
 
     private fun loadCardSwapTemplate(): Pair<Mat, Mat> {
         nu.pattern.OpenCV.loadLocally()
         val rgba = Imgcodecs.imread(
             RepoFiles.appAsset("En/card_swap.png").absolutePath,
-            Imgcodecs.IMREAD_UNCHANGED
+            Imgcodecs.IMREAD_UNCHANGED,
         )
         check(!rgba.empty()) { "cannot read card_swap.png" }
         assertEquals(38, rgba.cols(), "template width")
@@ -50,7 +50,7 @@ class CardSwapTemplateReferenceTest {
     private fun loadGrayFrame(file: String): Mat {
         val mat = Imgcodecs.imread(
             RepoFiles.referenceImage("Jp/battle/$file").absolutePath,
-            Imgcodecs.IMREAD_GRAYSCALE
+            Imgcodecs.IMREAD_GRAYSCALE,
         )
         check(!mat.empty()) { "cannot read $file" }
         assertEquals(1280, mat.cols(), "$file width")
@@ -84,7 +84,7 @@ class CardSwapTemplateReferenceTest {
                 "card-swap-super-aoko-arts-mumu.webp" to setOf("B"),
                 "card-swap-aoko-buster-tablet-window.webp" to setOf("C"),
                 "card-swap-none-tablet.webp" to emptySet(),
-                "card-swap-flat-grey.webp" to emptySet()
+                "card-swap-flat-grey.webp" to emptySet(),
             )
 
             for ((file, hitCards) in expectedHits) {

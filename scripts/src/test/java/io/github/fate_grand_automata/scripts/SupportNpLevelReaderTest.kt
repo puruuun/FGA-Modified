@@ -10,8 +10,8 @@ import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.locations.SupportNpLayout
 import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
-import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
 import io.github.fate_grand_automata.scripts.supportSelection.NpLevelRead
+import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
 import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelReader
 import io.github.lib_automata.Match
 import io.github.lib_automata.Pattern
@@ -53,7 +53,11 @@ class SupportNpLevelReaderTest {
         }
 
         fun answers(vararg answers: io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel) =
-            FakeNpEngine(answers.toList(), otherwise = NpAnswers.level(5)).also { engine = it; reader = SupportNpLevelReader(api, engine = it) }
+            FakeNpEngine(answers.toList(), otherwise = NpAnswers.level(5)).also {
+                engine = it
+                reader =
+                    SupportNpLevelReader(api, engine = it)
+            }
 
         fun copy(template: Pattern, size: Size): Pattern = copies.getOrPut(template to size) { mockk(relaxed = true) }
         fun swept(template: Pattern, width: Int) = copy(template, Size(width, template.height))
@@ -86,7 +90,9 @@ class SupportNpLevelReaderTest {
             val prefix = Match(f.prefix.region.copy(x = x), 0.95)
             every { with(f.api) { f.search.findAll(f.white, any()) } } returns listOf(prefix)
             assertThat(f.reader.read(f.bounds)).isEqualTo(5)
-            verify(exactly = 1) { with(f.api) { SupportNpLayout.suffixRegion(prefix.region).getPattern("support_np_level") } }
+            verify(exactly = 1) {
+                with(f.api) { SupportNpLayout.suffixRegion(prefix.region).getPattern("support_np_level") }
+            }
         }
         verify(exactly = 3) { f.captured.close() }
     }
@@ -102,9 +108,11 @@ class SupportNpLevelReaderTest {
     @Test
     fun `two nearby color templates identify one prefix but competing prefixes fail closed`() {
         val f = Fixture()
-        every { with(f.api) { f.search.findAll(f.gold, any()) } } returns listOf(Match(f.prefix.region.copy(x = 1302), 0.94))
+        every { with(f.api) { f.search.findAll(f.gold, any()) } } returns
+            listOf(Match(f.prefix.region.copy(x = 1302), 0.94))
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
-        every { with(f.api) { f.search.findAll(f.gold, any()) } } returns listOf(Match(f.prefix.region.copy(x = 1100), 0.94))
+        every { with(f.api) { f.search.findAll(f.gold, any()) } } returns
+            listOf(Match(f.prefix.region.copy(x = 1100), 0.94))
         assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, "stopped=ambiguousFast"))
         assertThat(f.engine.reads.size).isEqualTo(1)
     }
@@ -112,17 +120,20 @@ class SupportNpLevelReaderTest {
     @Test
     fun `a suffix cut off by the candidate region is not read as another level`() {
         val f = Fixture()
-        every { with(f.api) { f.search.findAll(f.white, any()) } } returns listOf(Match(f.prefix.region.copy(x = f.search.right - 70), 0.95))
-        assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, "fast=outsideNameRegion stopped=suffixCutFast"))
+        every { with(f.api) { f.search.findAll(f.white, any()) } } returns
+            listOf(Match(f.prefix.region.copy(x = f.search.right - 70), 0.95))
+        assertThat(
+            f.reader.readLevel(f.bounds),
+        ).isEqualTo(NpLevelRead(null, "fast=outsideNameRegion stopped=suffixCutFast"))
         assertThat(f.engine.reads).isEmpty()
     }
 
     @Test
     fun `NP region stays in the name panel and follows wide screen and scrolled row offsets`() {
-        assertThat(SupportNpLayout.nameRegion(Region(76,408,2356,428)))
-            .isEqualTo(Region(724,668,896,104))
-        assertThat(SupportNpLayout.nameRegion(Region(287,808,2356,428)))
-            .isEqualTo(Region(935,1068,896,104))
+        assertThat(SupportNpLayout.nameRegion(Region(76, 408, 2356, 428)))
+            .isEqualTo(Region(724, 668, 896, 104))
+        assertThat(SupportNpLayout.nameRegion(Region(287, 808, 2356, 428)))
+            .isEqualTo(Region(935, 1068, 896, 104))
     }
 
     @Test
@@ -195,7 +206,10 @@ class SupportNpLevelReaderTest {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
         val smallPrefix = match(1440, 694, Size(26, 20), 0.79)
-        f.uniform(f.white, 0.85).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(smallPrefix) }
+        f.uniform(f.white, 0.85).let { copy ->
+            every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                listOf(smallPrefix)
+        }
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
         verify(exactly = 1) {
             with(f.api) { SupportNpLayout.suffixRegion(smallPrefix.region).getPattern("support_np_level") }
@@ -216,7 +230,10 @@ class SupportNpLevelReaderTest {
     @Test
     fun `both suffixes refused leave the row without a level and name both refusals`() {
         val f = Fixture()
-        f.answers(NpAnswers.refused(EngineNpUnknownReason.LowConfidence), NpAnswers.refused(EngineNpUnknownReason.Range))
+        f.answers(
+            NpAnswers.refused(EngineNpUnknownReason.LowConfidence),
+            NpAnswers.refused(EngineNpUnknownReason.Range),
+        )
         assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, "fast=LowConfidence recovery=Range"))
         assertThat(f.engine.reads.size).isEqualTo(2)
         verify(exactly = 2) { f.captured.close() }
@@ -226,10 +243,14 @@ class SupportNpLevelReaderTest {
     fun `competitive recovery markers skip OCR and release scaled templates`() {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
-        f.uniform(f.white, 0.95).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns
-            listOf(match(1300, 680, Size(29, 23), 0.79)) }
-        f.uniform(f.gold, 0.95).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns
-            listOf(match(1100, 680, Size(29, 23), 0.78)) }
+        f.uniform(f.white, 0.95).let { copy ->
+            every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                listOf(match(1300, 680, Size(29, 23), 0.79))
+        }
+        f.uniform(f.gold, 0.95).let { copy ->
+            every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                listOf(match(1100, 680, Size(29, 23), 0.78))
+        }
         assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, "stopped=ambiguousRecovery"))
         assertThat(f.engine.reads).isEmpty()
         f.verifyCopiesClosedOnce(42)
@@ -263,7 +284,10 @@ class SupportNpLevelReaderTest {
         val maxInsideX = f.search.right + SupportNpLayout.SUFFIX_RIGHT_OVERHANG -
             (prefixSize.width * 2 + SupportNpLayout.DIGIT_WIDTH)
         val insidePrefix = match(maxInsideX, 680, prefixSize, 0.78)
-        f.uniform(f.white, 0.95).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(insidePrefix) }
+        f.uniform(f.white, 0.95).let { copy ->
+            every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                listOf(insidePrefix)
+        }
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
         verify(exactly = 1) {
             with(f.api) { SupportNpLayout.suffixRegion(insidePrefix.region).getPattern("support_np_level") }
@@ -272,8 +296,12 @@ class SupportNpLevelReaderTest {
         val outside = Fixture()
         every { with(outside.api) { outside.search.findAll(outside.white, any()) } } returns emptyList()
         val outsidePrefix = match(maxInsideX + 1, 680, prefixSize, 0.78)
-        outside.uniform(outside.white, 0.95).let { copy -> every { with(outside.api) { outside.search.findAll(copy, any()) } } returns
-            listOf(outsidePrefix) }
+        outside.uniform(outside.white, 0.95).let { copy ->
+            every {
+                with(outside.api) { outside.search.findAll(copy, any()) }
+            } returns
+                listOf(outsidePrefix)
+        }
         assertThat(outside.reader.read(outside.bounds)).isNull()
         assertThat(outside.engine.reads).isEmpty()
     }
@@ -288,7 +316,10 @@ class SupportNpLevelReaderTest {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
         val edgePrefix = match(1536, 680, Size(29, 23), 0.78)
-        f.uniform(f.white, 0.95).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(edgePrefix) }
+        f.uniform(f.white, 0.95).let { copy ->
+            every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                listOf(edgePrefix)
+        }
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
         verify(exactly = 1) {
             with(f.api) { SupportNpLayout.suffixRegion(edgePrefix.region).getPattern("support_np_level") }
@@ -300,7 +331,10 @@ class SupportNpLevelReaderTest {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
         val pastEdgePrefix = match(1537, 680, Size(29, 23), 0.78)
-        f.uniform(f.white, 0.95).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(pastEdgePrefix) }
+        f.uniform(f.white, 0.95).let { copy ->
+            every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                listOf(pastEdgePrefix)
+        }
         assertThat(f.reader.read(f.bounds)).isNull()
         assertThat(f.engine.reads).isEmpty()
     }
@@ -310,7 +344,10 @@ class SupportNpLevelReaderTest {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
         val squeezedPrefix = match(1300, 680, Size(26, 24), 0.88)
-        f.swept(f.white, 26).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(squeezedPrefix) }
+        f.swept(f.white, 26).let { copy ->
+            every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                listOf(squeezedPrefix)
+        }
         f.answers(NpAnswers.level(4))
 
         assertThat(f.reader.read(f.bounds)).isEqualTo(4)
@@ -328,8 +365,10 @@ class SupportNpLevelReaderTest {
     fun `an engine refusal on a width-only recovery match leaves no level`() {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
-        f.swept(f.white, 28).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns
-            listOf(match(1300, 680, Size(28, 24), 0.87)) }
+        f.swept(f.white, 28).let { copy ->
+            every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                listOf(match(1300, 680, Size(28, 24), 0.87))
+        }
         f.answers(NpAnswers.refused(EngineNpUnknownReason.LowConfidence))
 
         assertThat(f.reader.read(f.bounds)).isNull()
@@ -343,7 +382,10 @@ class SupportNpLevelReaderTest {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
         val squeezedPrefix = match(1542, 680, Size(20, 24), 0.78)
-        f.swept(f.gold, 20).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(squeezedPrefix) }
+        f.swept(f.gold, 20).let { copy ->
+            every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                listOf(squeezedPrefix)
+        }
 
         val expectedSuffix = SupportNpLayout.suffixRegion(squeezedPrefix.region, 25)
 
@@ -366,9 +408,13 @@ class SupportNpLevelReaderTest {
 
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
-        val maxInsideX = f.search.right + SupportNpLayout.SUFFIX_RIGHT_OVERHANG - (prefixSize.width * 2 + scaledDigitWidth)
+        val maxInsideX =
+            f.search.right + SupportNpLayout.SUFFIX_RIGHT_OVERHANG - (prefixSize.width * 2 + scaledDigitWidth)
         val insidePrefix = match(maxInsideX, 680, prefixSize, 0.78)
-        f.swept(f.gold, 20).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(insidePrefix) }
+        f.swept(f.gold, 20).let { copy ->
+            every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                listOf(insidePrefix)
+        }
 
         assertThat(f.reader.read(f.bounds)).isEqualTo(5)
         verify(exactly = 0) { f.captured.resize(any()) }
@@ -381,8 +427,12 @@ class SupportNpLevelReaderTest {
         val outside = Fixture()
         every { with(outside.api) { outside.search.findAll(outside.white, any()) } } returns emptyList()
         val outsidePrefix = match(maxInsideX + 1, 680, prefixSize, 0.78)
-        outside.swept(outside.gold, 20).let { copy -> every { with(outside.api) { outside.search.findAll(copy, any()) } } returns
-            listOf(outsidePrefix) }
+        outside.swept(outside.gold, 20).let { copy ->
+            every {
+                with(outside.api) { outside.search.findAll(copy, any()) }
+            } returns
+                listOf(outsidePrefix)
+        }
         assertThat(outside.reader.read(outside.bounds)).isNull()
         assertThat(outside.engine.reads).isEmpty()
     }
@@ -391,8 +441,10 @@ class SupportNpLevelReaderTest {
     fun `an engine refusal on a heavily squeezed width-only match leaves no level`() {
         val weak = Fixture()
         every { with(weak.api) { weak.search.findAll(weak.white, any()) } } returns emptyList()
-        weak.swept(weak.gold, 20).let { copy -> every { with(weak.api) { weak.search.findAll(copy, any()) } } returns
-            listOf(match(1542, 680, Size(20, 24), 0.78)) }
+        weak.swept(weak.gold, 20).let { copy ->
+            every { with(weak.api) { weak.search.findAll(copy, any()) } } returns
+                listOf(match(1542, 680, Size(20, 24), 0.78))
+        }
         weak.answers(NpAnswers.refused(EngineNpUnknownReason.LowConfidence))
 
         assertThat(weak.reader.read(weak.bounds)).isNull()
@@ -421,7 +473,7 @@ class SupportNpLevelReaderTest {
         assertThat(f.reader.findLevelPrefix(f.bounds)).isNull()
         assertThat(f.copies.keys.filter { it.first == f.white }.map { it.second }).isEqualTo(
             (30 downTo 16).map { Size(it, 24) } +
-                listOf(0.80, 0.85, 0.90, 0.95, 1.05, 1.10).map { Size(31, 24) * it }
+                listOf(0.80, 0.85, 0.90, 0.95, 1.05, 1.10).map { Size(31, 24) * it },
         )
     }
 
@@ -432,8 +484,14 @@ class SupportNpLevelReaderTest {
             val wideMatch = match(1300, 680, Size(26, 24), wideScore)
             val narrowMatch = match(1302, 680, Size(24, 24), narrowScore)
             every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
-            f.swept(f.white, 26).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(wideMatch) }
-            f.swept(f.white, 24).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(narrowMatch) }
+            f.swept(f.white, 26).let { copy ->
+                every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                    listOf(wideMatch)
+            }
+            f.swept(f.white, 24).let { copy ->
+                every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                    listOf(narrowMatch)
+            }
             f.answers(NpAnswers.level(3))
 
             assertThat(f.reader.read(f.bounds)).isEqualTo(3)
@@ -450,15 +508,23 @@ class SupportNpLevelReaderTest {
         val f = Fixture()
         every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
         val uniformMatch = match(1300, 680, Size(29, 23), 0.90)
-        f.swept(f.white, 29).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns
-            listOf(match(1301, 680, Size(29, 24), 0.85)) }
-        f.uniform(f.white, 0.95).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(uniformMatch) }
+        f.swept(f.white, 29).let { copy ->
+            every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                listOf(match(1301, 680, Size(29, 24), 0.85))
+        }
+        f.uniform(f.white, 0.95).let { copy ->
+            every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                listOf(uniformMatch)
+        }
         f.answers(NpAnswers.level(2))
 
         assertThat(f.reader.read(f.bounds)).isEqualTo(2)
         verify(exactly = 1) {
             with(f.api) {
-                SupportNpLayout.suffixRegion(uniformMatch.region, SupportNpLayout.DIGIT_WIDTH).getPattern("support_np_level")
+                SupportNpLayout.suffixRegion(
+                    uniformMatch.region,
+                    SupportNpLayout.DIGIT_WIDTH,
+                ).getPattern("support_np_level")
             }
         }
     }
@@ -470,8 +536,14 @@ class SupportNpLevelReaderTest {
             val whiteMatch = match(1300, 680, Size(26, 24), whiteScore)
             val goldMatch = match(1302, 680, Size(27, 24), goldScore)
             every { with(f.api) { f.search.findAll(f.white, any()) } } returns emptyList()
-            f.swept(f.white, 26).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(whiteMatch) }
-            f.swept(f.gold, 27).let { copy -> every { with(f.api) { f.search.findAll(copy, any()) } } returns listOf(goldMatch) }
+            f.swept(f.white, 26).let { copy ->
+                every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                    listOf(whiteMatch)
+            }
+            f.swept(f.gold, 27).let { copy ->
+                every { with(f.api) { f.search.findAll(copy, any()) } } returns
+                    listOf(goldMatch)
+            }
             f.answers(NpAnswers.level(5))
 
             assertThat(f.reader.read(f.bounds)).isEqualTo(5)
@@ -486,8 +558,12 @@ class SupportNpLevelReaderTest {
     fun `JP reads a squeezed line with the En templates once each at the JP recovery threshold`() {
         val f = Fixture(GameServer.Jp.Original)
         val squeezedPrefix = match(1300, 680, Size(26, 25), 0.80)
-        f.swept(f.white, 26).let { copy -> every { with(f.api) { f.search.findAll(copy, SupportNpLevelReader.RECOVERY_PREFIX_SIMILARITY) } } returns
-            listOf(squeezedPrefix) }
+        f.swept(f.white, 26).let { copy ->
+            every {
+                with(f.api) { f.search.findAll(copy, SupportNpLevelReader.RECOVERY_PREFIX_SIMILARITY) }
+            } returns
+                listOf(squeezedPrefix)
+        }
         every { f.captured.width } returns 41
         every { f.captured.height } returns 29
         f.answers(NpAnswers.level(4))

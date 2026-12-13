@@ -7,16 +7,16 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.os.Bundle
 import android.os.Build
+import android.os.Bundle
 import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.prefs.core.WidgetDisplayStyle
+import io.github.fate_grand_automata.runner.ScriptRunnerService
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -42,7 +42,13 @@ object ApWidgetRenderer {
                 manager.updateAppWidget(
                     id,
                     buildApWidgetViews(
-                        context, id, state, settings, started, widthDp(context, manager, id), ApWidgetShown.get(context, id),
+                        context,
+                        id,
+                        state,
+                        settings,
+                        started,
+                        widthDp(context, manager, id),
+                        ApWidgetShown.get(context, id),
                         heightDp = chooseWidgetHeightDp(manager.getAppWidgetOptions(id), isLandscape(context)),
                     ),
                 )
@@ -71,8 +77,12 @@ object ApWidgetRenderer {
 fun chooseWidgetWidthDp(options: Bundle, landscape: Boolean): Int {
     val sizes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         runCatching { options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES) }.getOrNull()
-    } else null
-    val fromSizes = sizes?.map { it.width }?.filter { it > 0 }?.let { if (landscape) it.maxOrNull() else it.minOrNull() }
+    } else {
+        null
+    }
+    val fromSizes = sizes?.map {
+        it.width
+    }?.filter { it > 0 }?.let { if (landscape) it.maxOrNull() else it.minOrNull() }
     val min = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
     val max = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
     val width = fromSizes?.toInt() ?: (if (landscape) max.takeIf { it > 0 } ?: min else min.takeIf { it > 0 } ?: max)
@@ -83,12 +93,15 @@ fun chooseWidgetWidthDp(options: Bundle, landscape: Boolean): Int {
 fun chooseWidgetHeightDp(options: Bundle, landscape: Boolean): Int {
     val sizes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         runCatching { options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES) }.getOrNull()
-    } else null
+    } else {
+        null
+    }
     val valid = sizes?.filter { it.width > 0 && it.height > 0 }
     val size = if (landscape) valid?.maxByOrNull { it.width } else valid?.minByOrNull { it.width }
     val min = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
     val max = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-    val height = size?.height?.toInt() ?: (if (landscape) min.takeIf { it > 0 } ?: max else max.takeIf { it > 0 } ?: min)
+    val height =
+        size?.height?.toInt() ?: (if (landscape) min.takeIf { it > 0 } ?: max else max.takeIf { it > 0 } ?: min)
     return height.takeIf { it > 0 } ?: 40
 }
 
@@ -113,7 +126,16 @@ fun buildApWidgetViews(
     val showLog = widgetLogTileVisible(logAvailable, widthDp, AP_LOG_TILE_MIN_WIDTH_DP)
     val allAccounts = settings.displayStyle == WidgetDisplayStyle.AllAccounts
     val density = context.resources.displayMetrics.density
-    views.setViewPadding(R.id.ap_root, (8 * density).toInt(), (8 * density).toInt(), (22 * density).toInt(), (8 * density).toInt())
+    views.setViewPadding(
+        R.id.ap_root,
+        (8 * density).toInt(),
+        (8 * density).toInt(),
+        (22 * density).toInt(),
+        (
+            8 *
+                density
+            ).toInt(),
+    )
     views.setViewVisibility(R.id.ap_log_label, View.VISIBLE)
     views.setViewVisibility(R.id.ap_tile_label, View.VISIBLE)
     if (allAccounts && state is ApWidgetState.Data && heightDp < 74) {
@@ -126,12 +148,30 @@ fun buildApWidgetViews(
     }
     views.setViewVisibility(R.id.ap_log_tile, if (showLog) View.VISIBLE else View.GONE)
     if (showLog) {
-        views.setInt(R.id.ap_log_tile, "setBackgroundResource", if (collecting) R.drawable.widget_log_tile_on else palette.tileBackground)
-        views.setInt(R.id.ap_log_circle, "setBackgroundResource", if (collecting) R.drawable.widget_log_circle_on else palette.toggleCircle)
-        views.setThemedFilter(context, R.id.ap_log_icon, palette) { if (collecting) R.color.widget_log_on_foreground else it.accent }
-        views.setContentDescription(R.id.ap_log_tile, context.getString(if (collecting) R.string.capture_main_stop else R.string.capture_main_start))
-        views.setTextViewText(R.id.ap_log_label, context.getString(if (collecting) R.string.widget_service_on else R.string.widget_service_off))
-        views.setThemedText(context, R.id.ap_log_label, palette) { if (collecting) R.color.widget_log_on_foreground else it.secondary }
+        views.setInt(
+            R.id.ap_log_tile,
+            "setBackgroundResource",
+            if (collecting) R.drawable.widget_log_tile_on else palette.tileBackground,
+        )
+        views.setInt(
+            R.id.ap_log_circle,
+            "setBackgroundResource",
+            if (collecting) R.drawable.widget_log_circle_on else palette.toggleCircle,
+        )
+        views.setThemedFilter(context, R.id.ap_log_icon, palette) {
+            if (collecting) R.color.widget_log_on_foreground else it.accent
+        }
+        views.setContentDescription(
+            R.id.ap_log_tile,
+            context.getString(if (collecting) R.string.capture_main_stop else R.string.capture_main_start),
+        )
+        views.setTextViewText(
+            R.id.ap_log_label,
+            context.getString(if (collecting) R.string.widget_service_on else R.string.widget_service_off),
+        )
+        views.setThemedText(context, R.id.ap_log_label, palette) {
+            if (collecting) R.color.widget_log_on_foreground else it.secondary
+        }
         views.setOnClickPendingIntent(R.id.ap_log_tile, capturePendingIntent(context))
     }
 
@@ -142,7 +182,13 @@ fun buildApWidgetViews(
                 views.setViewVisibility(R.id.ap_flipper, View.GONE)
                 val cells = allAccountsCellCount(widthDp, showLog, settings.showServiceButton, state.models.size)
                 addAllAccountsRow(
-                    context, views, state.models, palette, cells, settings.showServer, now,
+                    context,
+                    views,
+                    state.models,
+                    palette,
+                    cells,
+                    settings.showServer,
+                    now,
                     heightDp = heightDp,
                 )
             } else {
@@ -150,7 +196,12 @@ fun buildApWidgetViews(
                 views.setViewVisibility(R.id.ap_all, View.GONE)
                 val index = ApWidgetShown.indexOf(state.models, shownAccountId)
                 addApFlipper(
-                    context, views, appWidgetId, state.models, palette, apWidgetFields(widthDp.toFloat(), showLog), index, now,
+                    context, views, appWidgetId, state.models, palette,
+                    apWidgetFields(
+                        widthDp.toFloat(),
+                        showLog,
+                    ),
+                    index, now,
                     showServer = settings.showServer,
                 )
             }
@@ -159,24 +210,38 @@ fun buildApWidgetViews(
             if (several) {
                 views.setThemedFilter(context, R.id.ap_nav_up_icon, palette) { it.secondary }
                 views.setThemedFilter(context, R.id.ap_nav_down_icon, palette) { it.secondary }
-                views.setOnClickPendingIntent(R.id.ap_nav_up, navPendingIntent(context, appWidgetId, ApWidgetNavReceiver.PREVIOUS))
-                views.setOnClickPendingIntent(R.id.ap_nav_down, navPendingIntent(context, appWidgetId, ApWidgetNavReceiver.NEXT))
+                views.setOnClickPendingIntent(
+                    R.id.ap_nav_up,
+                    navPendingIntent(context, appWidgetId, ApWidgetNavReceiver.PREVIOUS),
+                )
+                views.setOnClickPendingIntent(
+                    R.id.ap_nav_down,
+                    navPendingIntent(context, appWidgetId, ApWidgetNavReceiver.NEXT),
+                )
             }
         }
+
         ApWidgetState.NoData -> {
             views.setViewVisibility(R.id.ap_flipper, View.GONE)
             views.setViewVisibility(R.id.ap_all, View.GONE)
             views.setViewVisibility(R.id.ap_nav, View.GONE)
             views.setViewVisibility(R.id.ap_no_data, View.VISIBLE)
             views.setThemedText(context, R.id.ap_no_data, palette) { it.secondary }
-            views.setOnClickPendingIntent(R.id.ap_no_data, activityPendingIntent(context, WidgetIntents.openApp(context)))
+            views.setOnClickPendingIntent(
+                R.id.ap_no_data,
+                activityPendingIntent(context, WidgetIntents.openApp(context)),
+            )
         }
     }
 
     val model = serviceWidgetModel(serviceStarted)
     views.setViewVisibility(R.id.ap_tile, if (settings.showServiceButton) View.VISIBLE else View.GONE)
     views.setInt(R.id.ap_tile, "setBackgroundResource", palette.tileBackground)
-    views.setInt(R.id.ap_tile_circle, "setBackgroundResource", if (serviceStarted) palette.toggleCircleOn else palette.toggleCircle)
+    views.setInt(
+        R.id.ap_tile_circle,
+        "setBackgroundResource",
+        if (serviceStarted) palette.toggleCircleOn else palette.toggleCircle,
+    )
     views.setImageViewResource(R.id.ap_tile_icon, model.iconRes)
     views.setThemedFilter(context, R.id.ap_tile_icon, palette) { if (serviceStarted) it.on else it.accent }
     views.setContentDescription(R.id.ap_tile_icon, context.getString(model.descriptionRes))
@@ -188,8 +253,12 @@ fun buildApWidgetViews(
 
 internal fun tilePendingIntent(context: Context, action: ServiceWidgetAction): PendingIntent = when (action) {
     ServiceWidgetAction.Start -> activityPendingIntent(context, WidgetIntents.startService(context))
+
     ServiceWidgetAction.Stop -> PendingIntent.getBroadcast(
-        context, 0, Intent(context, StopServiceReceiver::class.java), immutableFlags(),
+        context,
+        0,
+        Intent(context, StopServiceReceiver::class.java),
+        immutableFlags(),
     )
 }
 
@@ -199,8 +268,8 @@ internal fun openAccountPendingIntent(context: Context, accountId: String): Pend
 private fun activityPendingIntent(context: Context, intent: Intent): PendingIntent =
     PendingIntent.getActivity(context, 0, intent, immutableFlags())
 
-private fun immutableFlags() =
-    PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+private fun immutableFlags() = PendingIntent.FLAG_UPDATE_CURRENT or
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
 
 internal fun navPendingIntent(context: Context, appWidgetId: Int, direction: Int): PendingIntent {
     val intent = Intent(context, ApWidgetNavReceiver::class.java)

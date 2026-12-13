@@ -1,20 +1,30 @@
 package io.github.fate_grand_automata.capture
 
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class FriendRosterStoreTest {
     @TempDir lateinit var directory: File
     private fun kr(path: String) = "https://yfgo-game.netmarble.com/$path"
     private fun body(text: String) = Json.parseToJsonElement(text).jsonObject
-    private fun login(id: Int) = body("""{"response":[{"nid":"login","resCode":"00"}],
-        "cache":{"replaced":{"userGame":[{"userId":$id,"name":"Master $id"}]}}}""")
-    private fun top(owner: Int = 7001) = body("""{"cache":{"updated":{"otherUserGame":[{"userId":"11","userName":"Friend","userLv":100,
+    private fun login(id: Int) = body(
+        """{"response":[{"nid":"login","resCode":"00"}],
+        "cache":{"replaced":{"userGame":[{"userId":$id,"name":"Master $id"}]}}}""",
+    )
+    private fun top(owner: Int = 7001) = body(
+        """{"cache":{"updated":{"otherUserGame":[{"userId":"11","userName":"Friend","userLv":100,
         "friendCode":"111222333","message":"PRIVATE-MESSAGE","mainSupportDeckIds":[101],"eventSupportDeckIds":[],
         "userSvtLeaderHash":[{"supportDeckId":101,"classId":1,"svtId":500,"updatedAt":900}],"eventUserSvtLeaderHash":[]}]},
-        "replaced":{"tblFriend":[{"userId":$owner,"friendId":11},{"userId":12,"friendId":$owner}]},"serverTime":1000}}""")
+        "replaced":{"tblFriend":[{"userId":$owner,"friendId":11},{"userId":12,"friendId":$owner}]},"serverTime":1000}}""",
+    )
     private fun store() = CaptureAccounts().apply { load(directory) }
     private fun rosterFile(id: String) = File(directory, "accounts/$id/friends.json")
 
@@ -33,8 +43,11 @@ class FriendRosterStoreTest {
     @Test fun receivedRequestDoesNotReachTheStoredRoster() {
         val store = store()
         store.apply(kr("login/top"), login(7001), 10)
-        val response = body("""{"cache":{"updated":{"otherUserGame":[{"userId":"11","userName":"Friend"},{"userId":"13","userName":"Sender"}]},
-            "replaced":{"tblFriend":[{"userId":7001,"friendId":11,"status":3},{"userId":13,"friendId":7001,"status":1}]},"serverTime":1000}}""")
+        val response =
+            body(
+                """{"cache":{"updated":{"otherUserGame":[{"userId":"11","userName":"Friend"},{"userId":"13","userName":"Sender"}]},
+            "replaced":{"tblFriend":[{"userId":7001,"friendId":11,"status":3},{"userId":13,"friendId":7001,"status":1}]},"serverTime":1000}}""",
+            )
         assertTrue(store.applyFriends("7001", kr("friend/top"), response, 20))
         assertEquals(setOf("11"), store.rosters.getValue("7001").friends.keys)
     }
@@ -77,7 +90,8 @@ class FriendRosterStoreTest {
         first.save()
         val file = File(directory, "accounts/7001/account-state.json")
         val old = Json.parseToJsonElement(file.readText()).jsonObject.let { state ->
-            val tables = state["tables"]!!.jsonObject + ("otherUserGame" to JsonArray(listOf(body("""{"userId":"11"}"""))))
+            val tables =
+                state["tables"]!!.jsonObject + ("otherUserGame" to JsonArray(listOf(body("""{"userId":"11"}"""))))
             JsonObject(state + ("tables" to JsonObject(tables)))
         }
         file.writeText(old.toString())
@@ -93,7 +107,9 @@ class FriendRosterStoreTest {
         store.apply(kr("login/top"), login(7001), 10)
         store.applyFriends("7001", kr("friend/top"), top(), 20)
         val before = store.rosters.getValue("7001")
-        assertFalse(store.applyFriends("7001", kr("friend/top"), body("""{"cache":{"updated":{"otherUserGame":"x"}}}"""), 30))
+        assertFalse(
+            store.applyFriends("7001", kr("friend/top"), body("""{"cache":{"updated":{"otherUserGame":"x"}}}"""), 30),
+        )
         assertEquals(before, store.rosters.getValue("7001"))
     }
 
@@ -114,7 +130,8 @@ class FriendRosterStoreTest {
         file.writeText("""{"customName":"Legacy"}""")
         val old = store()
         assertEquals("KR", old.accounts(10).single().server)
-        old.rename("7001", "Renamed"); old.save()
+        old.rename("7001", "Renamed")
+        old.save()
         assertEquals("KR", store().accounts(10).single().server)
         file.delete()
         assertEquals("KR", store().accounts(10).single().server)

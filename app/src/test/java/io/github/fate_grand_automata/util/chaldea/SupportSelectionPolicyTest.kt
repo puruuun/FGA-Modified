@@ -2,9 +2,12 @@ package io.github.fate_grand_automata.util.chaldea
 
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.SupportPrefsCore
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
-import kotlin.test.*
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class SupportSelectionPolicyTest {
     @Test fun `servant set changes clear NP identity but equal sets retain it on all writes`() = runBlocking {
@@ -42,18 +45,19 @@ class SupportSelectionPolicyTest {
         assertTrue(prefs.preferredNoblePhantasms.get().isEmpty())
     }
 
-    @Test fun `stored level one is effectively off for every config and reenable chooses a meaningful minimum`() = runBlocking {
-        repeat(2) {
-            val store = MemoryPrefs()
-            store.data["support_np_min_level"] = 1
-            store.data["support_np_level_check"] = true
-            val prefs = SupportPrefsCore(PrefMaker(store))
-            assertFalse(prefs.npLevelCheck.get())
-            assertFalse(prefs.npLevelCheck.asFlow().first())
-            assertEquals(1, prefs.minimumNpLevel.get())
-            prefs.npLevelCheck.set(true)
-            assertEquals(5, prefs.minimumNpLevel.get())
-            assertTrue(SupportPrefsCore(PrefMaker(store)).npLevelCheck.get())
+    @Test fun `stored level one is effectively off for every config and reenable chooses a meaningful minimum`() =
+        runBlocking {
+            repeat(2) {
+                val store = MemoryPrefs()
+                store.data["support_np_min_level"] = 1
+                store.data["support_np_level_check"] = true
+                val prefs = SupportPrefsCore(PrefMaker(store))
+                assertFalse(prefs.npLevelCheck.get())
+                assertFalse(prefs.npLevelCheck.asFlow().first())
+                assertEquals(1, prefs.minimumNpLevel.get())
+                prefs.npLevelCheck.set(true)
+                assertEquals(5, prefs.minimumNpLevel.get())
+                assertTrue(SupportPrefsCore(PrefMaker(store)).npLevelCheck.get())
+            }
         }
-    }
 }

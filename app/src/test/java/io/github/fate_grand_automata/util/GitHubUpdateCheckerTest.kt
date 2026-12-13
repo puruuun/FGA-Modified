@@ -28,11 +28,24 @@ class GitHubUpdateCheckerTest {
     }
 
     @Test fun `pre releases upstream build numbers and invalid tags never become update prompts`() {
-        for (tag in listOf("v0.10.0-beta.1", "v3059-cardcount.4", "3075", "0.10", "latest", "0.09.1", "1.0.999999999999999")) {
+        for (tag in listOf(
+            "v0.10.0-beta.1",
+            "v3059-cardcount.4",
+            "3075",
+            "0.10",
+            "latest",
+            "0.09.1",
+            "1.0.999999999999999",
+        )) {
             assertFalse(GitHubUpdateChecker.isNewer(tag, "0.9.0"), tag)
         }
         assertNull(GitHubUpdateChecker.newerRelease(published, "unknown"))
-        assertNull(GitHubUpdateChecker.newerRelease(published.replace("\"prerelease\": false", "\"prerelease\": true"), "0.8.0"))
+        assertNull(
+            GitHubUpdateChecker.newerRelease(
+                published.replace("\"prerelease\": false", "\"prerelease\": true"),
+                "0.8.0",
+            ),
+        )
         assertNull(GitHubUpdateChecker.newerRelease(published.replace("\"draft\": false", "\"draft\": true"), "0.8.0"))
     }
 
@@ -41,8 +54,10 @@ class GitHubUpdateCheckerTest {
             published.replace("\"uploaded\"", "\"new\""),
             published.replace("-arm.apk", "-x86.apk"),
             published.replace(Regex("\"size\": \\d+"), "\"size\": 0"),
-            published.substringBefore("\"assets\"") + "\"assets\": []}"
-        )) assertNull(GitHubUpdateChecker.newerRelease(json, "0.8.0"))
+            published.substringBefore("\"assets\"") + "\"assets\": []}",
+        )) {
+            assertNull(GitHubUpdateChecker.newerRelease(json, "0.8.0"))
+        }
     }
 
     @Test fun `only release and download links in the configured HTTPS repository are accepted`() {
@@ -51,12 +66,21 @@ class GitHubUpdateCheckerTest {
             published.replace("https://github.com/", "http://github.com/"),
             published.replace("https://github.com/", "https://github.com.evil.example/"),
             published.replace("/tag/v0.9.0", "/tag/v1.0.0"),
-            published.replace("/download/v0.9.0", "/download/v0.8.0")
-        )) assertNull(GitHubUpdateChecker.newerRelease(json, "0.8.0"))
+            published.replace("/download/v0.9.0", "/download/v0.8.0"),
+        )) {
+            assertNull(GitHubUpdateChecker.newerRelease(json, "0.8.0"))
+        }
     }
 
     @Test fun `malformed missing or unexpected release fields do not crash the check`() {
-        for (json in listOf("", "not json", "[]", "{}", "{\"draft\":false}", published.replace("\"assets\": [", "\"assets\": {"))) {
+        for (json in listOf(
+            "",
+            "not json",
+            "[]",
+            "{}",
+            "{\"draft\":false}",
+            published.replace("\"assets\": [", "\"assets\": {"),
+        )) {
             assertNull(GitHubUpdateChecker.newerRelease(json, "0.8.0"))
         }
     }
@@ -82,7 +106,9 @@ class GitHubUpdateCheckerTest {
             betaRelease().replace("FGA-beta-", "FGA-mod-"),
             betaRelease().replace("\"uploaded\"", "\"new\""),
             betaRelease().replace("puruuun/FGA-Modified", "other/repository"),
-            betaRelease().replace("\"size\":123", "\"size\":0")
-        )) assertNull(GitHubUpdateChecker.newerBetaRelease("[$release]", "1.0.2-beta.1"))
+            betaRelease().replace("\"size\":123", "\"size\":0"),
+        )) {
+            assertNull(GitHubUpdateChecker.newerBetaRelease("[$release]", "1.0.2-beta.1"))
+        }
     }
 }

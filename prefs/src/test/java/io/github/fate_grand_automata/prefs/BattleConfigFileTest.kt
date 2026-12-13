@@ -21,13 +21,12 @@ class BattleConfigFileTest {
             "command_start_max_turns" to 0,
             "command_start_stun" to true,
             "command_start_stun_skip" to 3,
-            "command_start_stun_target" to "5"
+            "command_start_stun_target" to "5",
         )
         assertThat(BattleConfigFile.decode(BattleConfigFile.encode(values))).isEqualTo(values)
     }
 
-    private fun roundTrip(values: Map<String, *>) =
-        BattleConfigFile.decode(BattleConfigFile.encode(values))
+    private fun roundTrip(values: Map<String, *>) = BattleConfigFile.decode(BattleConfigFile.encode(values))
 
     @Test
     fun `every value type a battle config stores survives a round trip`() {
@@ -36,8 +35,8 @@ class BattleConfigFileTest {
                 "autoskill_name" to "Farming",
                 "shuffle_cards_wave" to 3,
                 "use_servant_priority" to true,
-                "battle_config_mat" to setOf("Proof", "Bone")
-            )
+                "battle_config_mat" to setOf("Proof", "Bone"),
+            ),
         )
 
         assertThat(decoded["autoskill_name"]).isEqualTo("Farming")
@@ -152,7 +151,7 @@ class BattleConfigFileTest {
     @Test
     fun `unknown keys keep existing decode behaviour alongside validated known keys`() {
         val decoded = BattleConfigFile.decode(
-            """{"autoskill_name":"Farming","some_future_pref":42,"another_future_flag":true}"""
+            """{"autoskill_name":"Farming","some_future_pref":42,"another_future_flag":true}""",
         )
         assertThat(decoded["autoskill_name"]).isEqualTo("Farming")
         assertThat(decoded["some_future_pref"]).isEqualTo(42)

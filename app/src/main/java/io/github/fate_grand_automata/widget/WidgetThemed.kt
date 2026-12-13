@@ -42,8 +42,11 @@ internal fun RemoteViews.setThemedColor(
 }
 
 internal fun RemoteViews.setColorPair(viewId: Int, method: String, @ColorInt day: Int, @ColorInt night: Int?) {
-    if (night != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setColorInt(viewId, method, day, night)
-    else setInt(viewId, method, day)
+    if (night != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        setColorInt(viewId, method, day, night)
+    } else {
+        setInt(viewId, method, day)
+    }
 }
 
 internal fun RemoteViews.setNameColor(context: Context, viewId: Int, rawName: String, palette: WidgetPalette) {
@@ -51,8 +54,16 @@ internal fun RemoteViews.setNameColor(context: Context, viewId: Int, rawName: St
     setColorPair(viewId, "setTextColor", colors.day, colors.night)
 }
 
-internal fun RemoteViews.setThemedText(context: Context, viewId: Int, palette: WidgetPalette, select: (WidgetPalette) -> Int) =
-    setThemedColor(context, viewId, "setTextColor", palette, select)
+internal fun RemoteViews.setThemedText(
+    context: Context,
+    viewId: Int,
+    palette: WidgetPalette,
+    select: (WidgetPalette) -> Int,
+) = setThemedColor(context, viewId, "setTextColor", palette, select)
 
-internal fun RemoteViews.setThemedFilter(context: Context, viewId: Int, palette: WidgetPalette, select: (WidgetPalette) -> Int) =
-    setThemedColor(context, viewId, "setColorFilter", palette, select)
+internal fun RemoteViews.setThemedFilter(
+    context: Context,
+    viewId: Int,
+    palette: WidgetPalette,
+    select: (WidgetPalette) -> Int,
+) = setThemedColor(context, viewId, "setColorFilter", palette, select)

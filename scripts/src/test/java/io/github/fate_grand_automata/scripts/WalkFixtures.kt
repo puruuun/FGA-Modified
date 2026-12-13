@@ -1,6 +1,15 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.event.*
+import io.github.fate_grand_automata.scripts.event.EventEnemies
+import io.github.fate_grand_automata.scripts.event.EventMissions
+import io.github.fate_grand_automata.scripts.event.EventQuestParser
+import io.github.fate_grand_automata.scripts.event.EventWar
+import io.github.fate_grand_automata.scripts.event.OneTimeQuest
+import io.github.fate_grand_automata.scripts.event.StoryEnemies
+import io.github.fate_grand_automata.scripts.event.StoryQuest
+import io.github.fate_grand_automata.scripts.event.WalkthroughInput
+import io.github.fate_grand_automata.scripts.event.WalkthroughState
+import io.github.fate_grand_automata.scripts.event.WalkthroughStep
 import io.github.fate_grand_automata.scripts.weekly.FieldAi
 import io.github.fate_grand_automata.scripts.weekly.FieldEnd
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
@@ -29,7 +38,12 @@ internal object WalkFixtures {
     }
 
     fun input(war: EventWar, missions: EventMissions, start: Long, dropStory: Boolean = false) = WalkthroughInput(
-        missions, war, free(war), story(war, dropStory), start, war.free.maxOf { it.closedAt }
+        missions,
+        war,
+        free(war),
+        story(war, dropStory),
+        start,
+        war.free.maxOf { it.closedAt },
     )
 
     val input80476 by lazy { input(war9169, EventFixtures.kr80476, EventFixtures.START_80476) }
@@ -40,11 +54,27 @@ internal object WalkFixtures {
     fun describe(steps: List<WalkthroughStep>): String = steps.mapIndexed { i, s ->
         "${i + 1}. " + when (s) {
             is WalkthroughStep.StoryClear -> "story " + s.quests.joinToString(",") { it.id.toString() } + " " + s.notes
+
             is WalkthroughStep.FirstClears -> "first " + s.quests.joinToString(",") { it.id.toString() }
-            is WalkthroughStep.FreeRuns -> "runs " + s.items.joinToString(",") { "${it.quest.id}x${it.count}" } + " for " + s.targets.joinToString(",") { it.id.toString() } + " " + s.notes
+
+            is WalkthroughStep.FreeRuns -> "runs " + s.items.joinToString(",") { "${it.quest.id}x${it.count}" } +
+                " for " +
+                s.targets.joinToString(",") { it.id.toString() } +
+                " " +
+                s.notes
+
             is WalkthroughStep.Opens -> "opens ${s.at}"
-            is WalkthroughStep.AfterStory -> "after " + s.items.joinToString(",") { "${it.quest.id}(${it.quest.recommendLv})x${it.count}" } + " extra " + s.extraQuests.joinToString(",") { it.id.toString() } + " " + s.notes
+
+            is WalkthroughStep.AfterStory ->
+                "after " +
+                    s.items.joinToString(",") { "${it.quest.id}(${it.quest.recommendLv})x${it.count}" } +
+                    " extra " +
+                    s.extraQuests.joinToString(",") { it.id.toString() } +
+                    " " +
+                    s.notes
+
             is WalkthroughStep.Ex -> "ex ${s.farm?.id} ${s.highDifficulty.map { it.id }} ${s.highDifficultyMissions}"
+
             is WalkthroughStep.Stopped -> "stopped ${s.reason}"
         }
     }.joinToString("\n")

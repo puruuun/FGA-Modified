@@ -11,7 +11,7 @@ class AppendSkillSelection @Inject constructor(
     api: IFgoAutomataApi,
     prefs: ISupportPreferences,
     private val display: SupportSkillDisplay,
-    private val reader: SupportSkillLevelReader
+    private val reader: SupportSkillLevelReader,
 ) : IFgoAutomataApi by api {
     private val required = List(5) { prefs.appendSkillsMax.getOrElse(it) { false } }
     val enabled = prefs.appendSkillCheck && prefs.preferredServants.isNotEmpty() && required.any { it }

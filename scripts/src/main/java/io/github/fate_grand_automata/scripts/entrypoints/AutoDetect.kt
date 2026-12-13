@@ -5,9 +5,9 @@ import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
+import io.github.fate_grand_automata.scripts.modules.CEEnhanceScreens
 import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
 import io.github.fate_grand_automata.scripts.modules.SkillLevelScreens
-import io.github.fate_grand_automata.scripts.modules.CEEnhanceScreens
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 
@@ -30,23 +30,29 @@ class AutoDetect @Inject constructor(
             skillScreens.detectMode().also { mode ->
                 // Only KR / JP have the templates; one line with the best scores for reports of a wrong detection.
                 if (prefs.gameServer is GameServer.Kr || prefs.gameServer is GameServer.Jp) {
-                    runCatching { messages.log(ScriptLog.SkillLevel("auto-detect " + skillScreens.bestScores().describe(mode))) }
+                    runCatching {
+                        messages.log(ScriptLog.SkillLevel("auto-detect " + skillScreens.bestScores().describe(mode)))
+                    }
                 }
             }
         }
 
         when {
             images[Images.FriendSummon] in locations.fp.summonCheck ||
-                    images[Images.FriendSummon] in locations.fp.initialSummonCheck ->
+                images[Images.FriendSummon] in locations.fp.initialSummonCheck ->
                 ScriptModeEnum.FP
 
-            images[Images.LotteryBoxFinished] in locations.lottery.checkRegion || images[Images.LotteryBoxFinished] in locations.lottery.finishedRegion ->
+            images[Images.LotteryBoxFinished] in locations.lottery.checkRegion ||
+                images[Images.LotteryBoxFinished] in locations.lottery.finishedRegion ->
                 ScriptModeEnum.Lottery
 
             listOf(images[Images.GoldXP], images[Images.SilverXP], images[Images.Gold5StarXP]) in emberSearchRegion ->
                 ScriptModeEnum.PresentBox
 
-            locations.support.confirmSetupButtonRegion.exists(images[Images.SupportConfirmSetupButton], similarity = 0.75) ->
+            locations.support.confirmSetupButtonRegion.exists(
+                images[Images.SupportConfirmSetupButton],
+                similarity = 0.75,
+            ) ->
                 ScriptModeEnum.SupportImageMaker
 
             skillMode == SkillLevelMode.Skill -> ScriptModeEnum.SkillLevel
@@ -58,8 +64,8 @@ class AutoDetect @Inject constructor(
             mapOf(
                 images[Images.ServantAutoSelect] to locations.servant.servantAutoSelectRegion,
                 images[Images.ServantAutoSelectOff] to locations.servant.servantAutoSelectRegion,
-                images[Images.ServantAscensionBanner] to locations.enhancementBannerRegion
-            ).exists()->
+                images[Images.ServantAscensionBanner] to locations.enhancementBannerRegion,
+            ).exists() ->
                 ScriptModeEnum.ServantLevel
 
             else -> ScriptModeEnum.Battle

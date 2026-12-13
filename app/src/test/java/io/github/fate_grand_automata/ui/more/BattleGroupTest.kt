@@ -8,8 +8,15 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
@@ -31,6 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w360dp-h800dp-hdpi")
 class BattleGroupTest {
     private val composeRule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(composeRule)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -66,8 +74,13 @@ class BattleGroupTest {
             .performScrollToNode(hasTestTag("mission-popup-clear-seconds"))
 
         val rowBounds = composeRule.onNodeWithTag("mission-popup-clear-seconds").fetchSemanticsNode().boundsInRoot
-        val titleBounds = composeRule.onNodeWithTag("mission-popup-clear-seconds-title").fetchSemanticsNode().boundsInRoot
-        val switchTitleBounds = composeRule.onNodeWithText(switchTitle, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val titleBounds = composeRule.onNodeWithTag(
+            "mission-popup-clear-seconds-title",
+        ).fetchSemanticsNode().boundsInRoot
+        val switchTitleBounds = composeRule.onNodeWithText(
+            switchTitle,
+            useUnmergedTree = true,
+        ).fetchSemanticsNode().boundsInRoot
         val minusBounds = composeRule.onNodeWithText("-").fetchSemanticsNode().boundsInRoot
         val plusBounds = composeRule.onNodeWithText("+").fetchSemanticsNode().boundsInRoot
         assertTrue(

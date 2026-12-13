@@ -27,14 +27,20 @@ class SupportScoreEngineFieldTest {
             assertThat(SupportScoreEngineField.refusal(bounds(y), field(30)), "$y").isNull()
         }
         for (y in listOf(1058, 1060, 1066, 1068, 1070)) {
-            assertThat(SupportScoreEngineField.refusal(bounds(y), field(30)), "$y").isEqualTo(EngineFieldRefusal.BottomBand)
+            assertThat(
+                SupportScoreEngineField.refusal(bounds(y), field(30)),
+                "$y",
+            ).isEqualTo(EngineFieldRefusal.BottomBand)
         }
     }
 
     @Test
     fun `a field of another size is refused for its size first, also under the band`() {
         for (y in listOf(408, 1072, 1100)) {
-            assertThat(SupportScoreEngineField.refusal(bounds(y), field(22)), "$y").isEqualTo(EngineFieldRefusal.CropSize)
+            assertThat(
+                SupportScoreEngineField.refusal(bounds(y), field(22)),
+                "$y",
+            ).isEqualTo(EngineFieldRefusal.CropSize)
         }
     }
 
@@ -50,6 +56,8 @@ class SupportScoreEngineFieldTest {
             .associate { (name, value) -> name to value.toInt() }
         assertThat(table.keys).isEqualTo(setOf("crop_height", "top", "bottom"))
         assertThat(SupportScoreEngineField.HEIGHT).isEqualTo(table.getValue("crop_height"))
-        assertThat(SupportScoreEngineField.RECOGNISED_ROWS_END).isEqualTo(table.getValue("crop_height") - table.getValue("bottom"))
+        assertThat(
+            SupportScoreEngineField.RECOGNISED_ROWS_END,
+        ).isEqualTo(table.getValue("crop_height") - table.getValue("bottom"))
     }
 }

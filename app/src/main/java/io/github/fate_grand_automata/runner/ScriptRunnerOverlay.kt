@@ -46,7 +46,7 @@ class ScriptRunnerOverlay @Inject constructor(
     private val scriptComponentBuilder: ScriptComponentBuilder,
     private val projectionRestart: ProjectionRestart,
     private val messageBox: ScriptRunnerMessageBox,
-    @param:ServiceCoroutineScope private val scope: CoroutineScope
+    @param:ServiceCoroutineScope private val scope: CoroutineScope,
 ) {
     private val layout: ComposeView
 
@@ -77,7 +77,7 @@ class ScriptRunnerOverlay @Inject constructor(
                 isRecording = uiStateHolder.isRecording,
                 enabled = uiStateHolder.isPlayButtonEnabled,
                 collecting = collecting,
-                onDrag = { x, y -> onDrag(x, y) }
+                onDrag = { x, y -> onDrag(x, y) },
             )
         }.view
 
@@ -113,7 +113,7 @@ class ScriptRunnerOverlay @Inject constructor(
 
     private fun savePlayButtonLocation() {
         prefsCore.playBtnLocation.set(
-            Location(scriptCtrlBtnLayoutParams.x, scriptCtrlBtnLayoutParams.y)
+            Location(scriptCtrlBtnLayoutParams.x, scriptCtrlBtnLayoutParams.y),
         )
     }
 
@@ -212,7 +212,7 @@ class ScriptRunnerOverlay @Inject constructor(
             scope.launch {
                 messageBox.show(
                     service.getString(R.string.script_exited),
-                    service.getString(R.string.error_screen_capture_stopped)
+                    service.getString(R.string.error_screen_capture_stopped),
                 )
             }
         }

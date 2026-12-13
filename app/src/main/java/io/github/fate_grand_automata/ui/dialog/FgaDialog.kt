@@ -3,12 +3,31 @@ package io.github.fate_grand_automata.ui.dialog
 import android.annotation.SuppressLint
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.ui.DimmedIcon
 import io.github.fate_grand_automata.ui.VectorIcon
 import io.github.fate_grand_automata.util.toggle
-import java.util.*
 
 // Simplified form of https://github.com/vanpra/compose-material-dialogs
 
@@ -39,8 +57,9 @@ class FgaDialog private constructor(initialVisibility: Boolean = false) {
             },
             restore = {
                 FgaDialog(it)
-            }
+            },
         )
+
         @Composable
         operator fun invoke(initialValue: Boolean = false) = rememberSaveable(saver = saver()) {
             FgaDialog(initialValue)
@@ -62,20 +81,20 @@ class FgaDialog private constructor(initialVisibility: Boolean = false) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .padding(24.dp, 16.dp)
+                .padding(24.dp, 16.dp),
         ) {
             if (icon != null) {
                 DimmedIcon(
                     icon,
                     contentDescription = "heading icon",
                     modifier = Modifier
-                        .padding(end = 16.dp)
+                        .padding(end = 16.dp),
                 )
             }
 
             Text(
                 text,
-                style = MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleLarge,
             )
         }
     }
@@ -86,7 +105,7 @@ class FgaDialog private constructor(initialVisibility: Boolean = false) {
             text,
             modifier = Modifier
                 .padding(24.dp, 16.dp)
-                .padding(bottom = 12.dp)
+                .padding(bottom = 12.dp),
         )
     }
 
@@ -99,13 +118,13 @@ class FgaDialog private constructor(initialVisibility: Boolean = false) {
         okEnabled: Boolean = true,
         okLabel: String = stringResource(android.R.string.ok),
         cancelLabel: String = stringResource(android.R.string.cancel),
-        leadingAction: (@Composable () -> Unit)? = null
+        leadingAction: (@Composable () -> Unit)? = null,
     ) {
         Row(
             horizontalArrangement = Arrangement.End,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp, 5.dp)
+                .padding(16.dp, 5.dp),
         ) {
             if (leadingAction != null) {
                 leadingAction()
@@ -116,7 +135,7 @@ class FgaDialog private constructor(initialVisibility: Boolean = false) {
                     onClick = {
                         hide()
                         onCancel()
-                    }
+                    },
                 ) {
                     Text(cancelLabel.uppercase())
                 }
@@ -128,7 +147,7 @@ class FgaDialog private constructor(initialVisibility: Boolean = false) {
                         onSubmit()
                         hide()
                     },
-                    enabled = okEnabled
+                    enabled = okEnabled,
                 ) {
                     Text(okLabel.uppercase())
                 }
@@ -152,7 +171,7 @@ class FgaDialog private constructor(initialVisibility: Boolean = false) {
                         hide()
                         onDismiss()
                     }
-                }
+                },
             ) {
                 Surface(
                     shape = shape,
@@ -161,12 +180,12 @@ class FgaDialog private constructor(initialVisibility: Boolean = false) {
                     modifier = Modifier
                         .padding(16.dp)
                         .widthIn(max = 450.dp)
-                        .fillMaxWidth()
+                        .fillMaxWidth(),
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 8.dp)
+                            .padding(bottom = 8.dp),
                     ) {
                         this@FgaDialog.content()
                     }
@@ -176,9 +195,7 @@ class FgaDialog private constructor(initialVisibility: Boolean = false) {
     }
 
     @Composable
-    fun constrained(
-        content: @Composable FgaDialog.(Modifier) -> Unit
-    ) {
+    fun constrained(content: @Composable FgaDialog.(Modifier) -> Unit) {
         BoxWithConstraints {
             val modifier = Modifier
                 .heightIn(max = maxHeight * 0.6f)
@@ -198,13 +215,13 @@ fun <T> FgaDialog.multiChoiceList(
     onSelectedChange: (Set<T>) -> Unit,
     template: @Composable RowScope.(T) -> Unit = {
         Text(it.toString())
-    }
+    },
 ) {
     constrained { modifier ->
         LazyColumn(
             contentPadding = PaddingValues(8.dp, 0.dp),
             modifier = modifier
-                .fillMaxWidth()
+                .fillMaxWidth(),
         ) {
             val rearrangeItems = when (prioritySelected) {
                 true -> items.sortedByDescending {
@@ -219,9 +236,9 @@ fun <T> FgaDialog.multiChoiceList(
                     onClick = { onSelectedChange(selected.toggle(it)) },
                     modifier = Modifier.animateItem(
                         spring(
-                            stiffness = Spring.StiffnessMedium
-                        )
-                    )
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                    ),
                 ) {
                     template(it)
                 }
@@ -240,7 +257,7 @@ fun ChoiceListItem(
     modifier: Modifier = Modifier,
     isSelected: Boolean,
     onClick: () -> Unit,
-    content: @Composable RowScope.() -> Unit
+    content: @Composable RowScope.() -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -248,7 +265,7 @@ fun ChoiceListItem(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
-            .padding(end = 8.dp)
+            .padding(end = 8.dp),
     ) {
         RadioButton(selected = isSelected, onClick = null)
 
@@ -256,7 +273,7 @@ fun ChoiceListItem(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 16.dp)
+                .padding(start = 16.dp),
         ) {
             content()
         }
@@ -271,19 +288,19 @@ fun <T> FgaDialog.singleChoiceList(
     onSelectedChange: (T) -> Unit,
     template: @Composable RowScope.(T) -> Unit = {
         Text(it.toString())
-    }
+    },
 ) {
     constrained { modifier ->
         LazyColumn(
             contentPadding = PaddingValues(16.dp, 0.dp),
             modifier = modifier
                 .fillMaxWidth()
-                .fillMaxHeight()
+                .fillMaxHeight(),
         ) {
             items(items) {
                 ChoiceListItem(
                     isSelected = it == selected,
-                    onClick = { onSelectedChange(it) }
+                    onClick = { onSelectedChange(it) },
                 ) {
                     template(it)
                 }

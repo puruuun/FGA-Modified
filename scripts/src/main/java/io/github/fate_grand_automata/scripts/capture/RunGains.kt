@@ -26,7 +26,8 @@ data class RunGains(
 
     /** The summary kept in the log index: every total, but none of the per-battle rows. */
     fun summarized(): RunGains = copy(
-        battles = emptyList(), storedBattleCount = capturedBattles,
+        battles = emptyList(),
+        storedBattleCount = capturedBattles,
         lastQuestId = battles.maxByOrNull { it.time }?.questId ?: lastQuestId,
     )
 
@@ -43,20 +44,28 @@ data class RunGains(
             items = totals,
             qp = battles.mapNotNull { it.qp }.takeIf { it.isNotEmpty() }?.sum(),
             masterExp = battles.mapNotNull { it.masterExp }.takeIf { it.isNotEmpty() }?.sum(),
-            bond = battles.flatMap { it.bond.entries }.groupBy { it.key }.mapValues { (_, rows) -> rows.sumOf { it.value } },
+            bond = battles.flatMap {
+                it.bond.entries
+            }.groupBy { it.key }.mapValues { (_, rows) -> rows.sumOf { it.value } },
             bondMax = battles.flatMapTo(mutableSetOf()) { it.bondMax },
             fruitUsed = FRUIT_IDS.associateWith { id ->
-                if (startHoldings != null && end != null)
+                if (startHoldings != null && end != null) {
                     (startHoldings[id] ?: 0L) - (end[id] ?: 0L) +
                         totals.filter { it.type == 2 && it.objectId == id }.sumOf { it.gained }
-                else null
+                } else {
+                    null
+                }
             },
             itemsUsed = if (startHoldings != null && end != null) {
-                val gained = totals.filter { it.type == 2 }.groupBy { it.objectId }.mapValues { (_, rows) -> rows.sumOf { it.gained } }
+                val gained = totals.filter {
+                    it.type == 2
+                }.groupBy { it.objectId }.mapValues { (_, rows) -> rows.sumOf { it.gained } }
                 (startHoldings.keys + end.keys).associateWith { id ->
                     (startHoldings[id] ?: 0L) - (end[id] ?: 0L) + (gained[id] ?: 0L)
                 }.filterValues { it > 0L }
-            } else emptyMap(),
+            } else {
+                emptyMap()
+            },
             startHoldings = null,
         )
     }

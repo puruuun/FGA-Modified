@@ -42,7 +42,9 @@ class MoreOptionsViewModel @Inject constructor(
 
     val portraitController = PortraitImportController(storageProvider, portraitImporter, viewModelScope)
     fun openPortraitImport() = portraitController.openPortraitImport()
-    fun openOriginalImport() { _originalImport.value = OriginalImportState(open = true) }
+    fun openOriginalImport() {
+        _originalImport.value = OriginalImportState(open = true)
+    }
     fun closeOriginalImport() {
         if (!_originalImport.value.busy) _originalImport.update { it.copy(open = false) }
     }
@@ -65,7 +67,12 @@ class MoreOptionsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val report = withContext(Dispatchers.IO) {
-                    originalImporter.run(request.selection, request.scripts, request.images, request.overwriteImages) { progress ->
+                    originalImporter.run(
+                        request.selection,
+                        request.scripts,
+                        request.images,
+                        request.overwriteImages,
+                    ) { progress ->
                         ensureActive()
                         _originalImport.update { it.copy(progress = progress) }
                     }
@@ -109,7 +116,7 @@ data class OriginalImportState(
     val busy: Boolean = false,
     val progress: OriginalImportProgress? = null,
     val report: OriginalImportReport? = null,
-    val error: Boolean = false
+    val error: Boolean = false,
 ) {
     val canStart get() = !busy && report == null &&
         (!selection.scripts || scripts != null) && (!selection.images || images != null)

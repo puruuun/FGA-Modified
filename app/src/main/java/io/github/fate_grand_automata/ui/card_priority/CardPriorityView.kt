@@ -26,8 +26,8 @@ import io.github.fate_grand_automata.scripts.modules.ChainPriorityAvailability
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.prefs.DropdownPreference
-import io.github.fate_grand_automata.util.stringRes
 import io.github.fate_grand_automata.ui.prefs.remember
+import io.github.fate_grand_automata.util.stringRes
 import kotlinx.coroutines.launch
 
 @Composable
@@ -36,27 +36,30 @@ fun CardPriorityView(
     cardPrioritySplit: Pref<CardPrioritySplit>,
     cardSwapDetection: Pref<Boolean>,
     profileIndex: Int = 0,
-    chainShown: Boolean = ChainPriorityAvailability.SHOWN
+    chainShown: Boolean = ChainPriorityAvailability.SHOWN,
 ) {
-    val pagerState = rememberPagerState(pageCount = {items.size},)
+    val pagerState = rememberPagerState(pageCount = { items.size })
     val scope = rememberCoroutineScope()
 
     CappedWidth {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxSize(),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState()),
             ) {
-                Heading(stringResource(R.string.card_priority) + " · " + stringResource(R.string.command_start_profile_caption, profileIndex + 1))
+                Heading(
+                    stringResource(R.string.card_priority) + " · " +
+                        stringResource(R.string.command_start_profile_caption, profileIndex + 1),
+                )
 
                 val split by cardPrioritySplit.remember()
                 cardPrioritySplit.DropdownPreference(
                     title = stringResource(R.string.card_priority_split_by),
-                    entries = CardPrioritySplit.entries.associateWith { stringResource(it.stringRes) }
+                    entries = CardPrioritySplit.entries.associateWith { stringResource(it.stringRes) },
                 )
 
                 Spacer(Modifier.padding(bottom = 16.dp))
@@ -74,7 +77,7 @@ fun CardPriorityView(
                     state = pagerState,
                     verticalAlignment = Alignment.Top,
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxWidth(),
                 ) {
                     Column {
                         items.getOrNull(it)?.Render(cardSwapDetection, chainShown)

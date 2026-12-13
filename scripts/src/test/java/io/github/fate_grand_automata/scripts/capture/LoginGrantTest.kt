@@ -9,8 +9,12 @@ class LoginGrantTest {
     private fun login(success: String, resCode: String = "00") =
         """[{"nid":"other","resCode":"00","success":{"addFriendPoint":999}},{"nid":"login","resCode":"$resCode","success":$success}]"""
 
-    @Test fun sumsTheThreeFields() =
-        assertEquals(600, LoginGrant.friendPoints(login("""{"addFriendPoint":100,"addFollowFriendPoint":200,"addRecommendSupportFriendPoint":300}""")))
+    @Test fun sumsTheThreeFields() = assertEquals(
+        600,
+        LoginGrant.friendPoints(
+            login("""{"addFriendPoint":100,"addFollowFriendPoint":200,"addRecommendSupportFriendPoint":300}"""),
+        ),
+    )
 
     @Test fun eachFieldAlone() {
         assertEquals(7, LoginGrant.friendPoints(login("""{"addFriendPoint":7}""")))
@@ -19,7 +23,12 @@ class LoginGrantTest {
     }
 
     @Test fun zeroAndMissingFieldsAreZero() {
-        assertEquals(0, LoginGrant.friendPoints(login("""{"addFriendPoint":0,"addFollowFriendPoint":0,"addRecommendSupportFriendPoint":0}""")))
+        assertEquals(
+            0,
+            LoginGrant.friendPoints(
+                login("""{"addFriendPoint":0,"addFollowFriendPoint":0,"addRecommendSupportFriendPoint":0}"""),
+            ),
+        )
         assertEquals(0, LoginGrant.friendPoints(login("{}")))
         assertEquals(0, LoginGrant.friendPoints("""[{"nid":"login","resCode":"00"}]"""))
     }
@@ -28,7 +37,12 @@ class LoginGrantTest {
         assertEquals(0, LoginGrant.friendPoints(login("""{"addFriendPoint":100}""", resCode = "01")))
 
     @Test fun nonIntegerAndNegativeValuesCountAsZero() {
-        assertEquals(0, LoginGrant.friendPoints(login("""{"addFriendPoint":"50","addFollowFriendPoint":1.5,"addRecommendSupportFriendPoint":null}""")))
+        assertEquals(
+            0,
+            LoginGrant.friendPoints(
+                login("""{"addFriendPoint":"50","addFollowFriendPoint":1.5,"addRecommendSupportFriendPoint":null}"""),
+            ),
+        )
         assertEquals(30, LoginGrant.friendPoints(login("""{"addFriendPoint":-100,"addFollowFriendPoint":30}""")))
     }
 
@@ -48,8 +62,13 @@ class LoginGrantTest {
     @Test fun breakdownReadsAmountsAndTheThreeTopServants() {
         assertEquals(
             LoginBreakdown(
-                at = 77, friend = 100, follow = 200, recommend = 300,
-                normal = LoginTopServant(100100, 60), event = LoginTopServant(100200, 40), grand = LoginTopServant(100300, 20),
+                at = 77,
+                friend = 100,
+                follow = 200,
+                recommend = 300,
+                normal = LoginTopServant(100100, 60),
+                event = LoginTopServant(100200, 40),
+                grand = LoginTopServant(100300, 20),
             ),
             LoginGrant.breakdown(login(full), at = 77),
         )
@@ -62,10 +81,17 @@ class LoginGrantTest {
     }
 
     @Test fun aCategoryWithSvtIdZeroAndPointsZeroIsNone() {
-        val read = assertNotNull(LoginGrant.breakdown(login("""{"addFriendPoint":5,
+        val read =
+            assertNotNull(
+                LoginGrant.breakdown(
+                    login(
+                        """{"addFriendPoint":5,
             "topAddFriendPointSvt":{"userSvtId":0,"svtId":0,"friendPoint":0},
             "topAddFriendPointSvtEQ":{"userSvtId":1,"svtId":100200,"friendPoint":0},
-            "topAddFriendPointSvtGrand":{"userSvtId":1,"svtId":0,"friendPoint":9}}""")))
+            "topAddFriendPointSvtGrand":{"userSvtId":1,"svtId":0,"friendPoint":9}}""",
+                    ),
+                ),
+            )
         assertNull(read.normal)
         assertNull(read.event)
         assertNull(read.grand)
@@ -73,26 +99,49 @@ class LoginGrantTest {
     }
 
     @Test fun sameServantCanBeFirstInTwoCategories() {
-        val read = assertNotNull(LoginGrant.breakdown(login("""{"addFriendPoint":5,
+        val read =
+            assertNotNull(
+                LoginGrant.breakdown(
+                    login(
+                        """{"addFriendPoint":5,
             "topAddFriendPointSvt":{"svtId":100100,"friendPoint":60},
-            "topAddFriendPointSvtGrand":{"svtId":100100,"friendPoint":20}}""")))
+            "topAddFriendPointSvtGrand":{"svtId":100100,"friendPoint":20}}""",
+                    ),
+                ),
+            )
         assertEquals(LoginTopServant(100100, 60), read.normal)
         assertEquals(LoginTopServant(100100, 20), read.grand)
     }
 
     @Test fun missingStringAndFractionalFieldsReadAsMissing() {
-        val read = assertNotNull(LoginGrant.breakdown(login("""{"addFriendPoint":"50","addFollowFriendPoint":1.5,
+        val read =
+            assertNotNull(
+                LoginGrant.breakdown(
+                    login(
+                        """{"addFriendPoint":"50","addFollowFriendPoint":1.5,
             "topAddFriendPointSvt":{"svtId":"100100","friendPoint":60},
             "topAddFriendPointSvtEQ":{"svtId":100200,"friendPoint":4.5},
-            "topAddFriendPointSvtGrand":"nope"}""")))
+            "topAddFriendPointSvtGrand":"nope"}""",
+                    ),
+                ),
+            )
         assertEquals(LoginBreakdown(), read)
-        assertNull(LoginGrant.breakdown(login("""{"addFriendPoint":5,"topAddFriendPointSvt":{"friendPoint":60}}"""))?.normal)
+        assertNull(
+            LoginGrant.breakdown(login("""{"addFriendPoint":5,"topAddFriendPointSvt":{"friendPoint":60}}"""))?.normal,
+        )
         assertNull(LoginGrant.breakdown(login("""{"addFriendPoint":5,"topAddFriendPointSvt":null}"""))?.normal)
     }
 
     @Test fun negativeTopValuesAreNone() {
-        val read = assertNotNull(LoginGrant.breakdown(login("""{"addFriendPoint":5,
-            "topAddFriendPointSvt":{"svtId":-1,"friendPoint":60},"topAddFriendPointSvtEQ":{"svtId":100200,"friendPoint":-4}}""")))
+        val read =
+            assertNotNull(
+                LoginGrant.breakdown(
+                    login(
+                        """{"addFriendPoint":5,
+            "topAddFriendPointSvt":{"svtId":-1,"friendPoint":60},"topAddFriendPointSvtEQ":{"svtId":100200,"friendPoint":-4}}""",
+                    ),
+                ),
+            )
         assertNull(read.normal)
         assertNull(read.event)
     }

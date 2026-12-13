@@ -2,11 +2,23 @@ package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver
-import io.github.fate_grand_automata.scripts.weekly.*
-import io.github.lib_automata.*
-import io.mockk.*
+import io.github.fate_grand_automata.scripts.weekly.IWeeklyPanelDiagnostics
+import io.github.fate_grand_automata.scripts.weekly.MapView
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import io.github.fate_grand_automata.scripts.weekly.WarMap
+import io.github.lib_automata.ImageFeatureMatch
+import io.github.lib_automata.Location
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.Region
+import io.github.lib_automata.Swiper
+import io.mockk.every
+import io.mockk.mockk
 import kotlin.math.abs
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // #111
 class WeeklyMapEarlyTapTest {
@@ -30,7 +42,7 @@ class WeeklyMapEarlyTapTest {
         val spotY: Double = 1150.0,
         start: Double = 0.0,
         gain: Double = 0.5,
-        mapWidth: Int = 1920
+        mapWidth: Int = 1920,
     ) {
         val scale = width / mapWidth.toDouble()
         val range = mapHeight * scale - 720
@@ -39,8 +51,10 @@ class WeeklyMapEarlyTapTest {
         val logs = mutableListOf<String>()
         private val map = WarMap(1, "", mapWidth, mapHeight)
         private val driver: WeeklyRouteDriver
-        private val quest = RouteQuest(96, 100, 0, "chapter", "spot", "quest", 3, "free", "repeatLast",
-            spotX = spotX, spotY = spotY)
+        private val quest = RouteQuest(
+            96, 100, 0, "chapter", "spot", "quest", 3, "free", "repeatLast",
+            spotX = spotX, spotY = spotY,
+        )
 
         val steps get() = logs.count { it.startsWith("step quest=") && it.contains("drag=") }
 
@@ -56,23 +70,39 @@ class WeeklyMapEarlyTapTest {
             }
             val diagnostics = mockk<IWeeklyPanelDiagnostics>(relaxed = true)
             every { diagnostics.mapLog(any()) } answers { logs += firstArg<String>() }
-            driver = WeeklyRouteDriver(api, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+            driver = WeeklyRouteDriver(
+                api, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
                 swipe, mockk(relaxed = true), BattleState(), mockk(relaxed = true), mockk(relaxed = true),
-                diagnostics, mockk(relaxed = true))
+                diagnostics, mockk(relaxed = true),
+            )
         }
 
         @Suppress("UNCHECKED_CAST")
         fun locate(centre: Boolean = false, edgeFirst: Boolean = true): Pair<Location?, String> =
-            WeeklyRouteDriver::class.java.getDeclaredMethod("locateSpot", RouteQuest::class.java, WarMap::class.java,
-                Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
-                Boolean::class.javaPrimitiveType).apply { isAccessible = true }
+            WeeklyRouteDriver::class.java.getDeclaredMethod(
+                "locateSpot",
+                RouteQuest::class.java,
+                WarMap::class.java,
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+                Boolean::class.javaPrimitiveType,
+                Boolean::class.javaPrimitiveType,
+            ).apply { isAccessible = true }
                 .invoke(driver, quest, map, width, 720, centre, edgeFirst) as Pair<Location?, String>
 
         fun assertTap(result: Pair<Location?, String>, reason: String): String {
             assertEquals("ok", result.second)
             val point = assertNotNull(result.first)
-            val choice = assertNotNull(MapView.resolveTap(x, origin + (spotY - MapView.ICON_OFFSET_MAP) * scale,
-                x, origin + spotY * scale, width, 720))
+            val choice = assertNotNull(
+                MapView.resolveTap(
+                    x,
+                    origin + (spotY - MapView.ICON_OFFSET_MAP) * scale,
+                    x,
+                    origin + spotY * scale,
+                    width,
+                    720,
+                ),
+            )
             assertEquals(Location(MapView.toScript(choice.point.x), MapView.toScript(choice.point.y)), point)
             return logs.single { it.startsWith("tap point ") }.also { assertTrue(it.endsWith("reason=$reason"), it) }
         }
@@ -94,8 +124,18 @@ class WeeklyMapEarlyTapTest {
 
     @Test fun `centre retry keeps moving until its original target converges`() {
         val f = Fixture(mapHeight = 3000, spotY = 1700.0)
-        val target = assertNotNull(MapView.planOrigin(f.x, f.spotY * f.scale,
-            (f.spotY - MapView.ICON_OFFSET_MAP) * f.scale, -f.range, f.range, f.width, 720, centre = true)).target
+        val target = assertNotNull(
+            MapView.planOrigin(
+                f.x,
+                f.spotY * f.scale,
+                (f.spotY - MapView.ICON_OFFSET_MAP) * f.scale,
+                -f.range,
+                f.range,
+                f.width,
+                720,
+                centre = true,
+            ),
+        ).target
         f.assertTap(f.locate(centre = true), "converged")
         assertTrue(f.steps >= 1)
         assertEquals(target, f.origin, 2.0)

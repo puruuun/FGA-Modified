@@ -5,23 +5,23 @@ import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.LoginBreakdown
 import io.github.fate_grand_automata.scripts.capture.LoginGrant
-import io.github.fate_grand_automata.scripts.capture.gameDay
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
+import io.github.fate_grand_automata.scripts.capture.gameDay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonUnquotedLiteral
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
-import kotlinx.serialization.json.Json
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.util.UUID
 
@@ -37,7 +37,8 @@ internal object RawTableSerializer : KSerializer<RawTable> {
         (encoder as JsonEncoder).encodeJsonElement(JsonUnquotedLiteral(value.json))
 }
 
-internal val outsideResourceTables = setOf("userGame", "tblUserGame", "userItem", "userSvt", "userSvtStorage", "userCommandCode")
+internal val outsideResourceTables =
+    setOf("userGame", "tblUserGame", "userItem", "userSvt", "userSvtStorage", "userCommandCode")
 
 internal class CaptureOutsideSession(
     private val accounts: CaptureAccounts,
@@ -61,8 +62,14 @@ internal class CaptureOutsideSession(
     fun publish() {
         _openEntries.value = periods.values.filterNot { it.period.isEmpty }.map { pending ->
             val period = pending.period
-            OutsideLogEntry(pending.id, period.accountId, accounts.displayName(period.accountId) ?: "#${period.accountId}",
-                period.startedAt * 1000, period.endedAt * 1000, period)
+            OutsideLogEntry(
+                pending.id,
+                period.accountId,
+                accounts.displayName(period.accountId) ?: "#${period.accountId}",
+                period.startedAt * 1000,
+                period.endedAt * 1000,
+                period,
+            )
         }
     }
 
@@ -81,10 +88,20 @@ internal class CaptureOutsideSession(
             val file = file(id)!!
             if (file.isFile) {
                 runCatching {
-                    val saved = file.inputStream().buffered().use { Json.decodeFromStream<Pending>(it) }.let { it.copy(period = it.period.mergeDuplicateSources()) }
+                    val saved = file.inputStream().buffered().use {
+                        Json.decodeFromStream<Pending>(it)
+                    }.let { it.copy(period = it.period.mergeDuplicateSources()) }
                     check(saved.period.accountId == id)
                     periods[id] = saved
-                    if (saved.resourceBaseline.isNotEmpty()) accounts.restoreResourceBaseline(id, saved.resourceBaseline.mapValues { it.value.json }, saved.baselineTime)
+                    if (saved.resourceBaseline.isNotEmpty()) {
+                        accounts.restoreResourceBaseline(
+                            id,
+                            saved.resourceBaseline.mapValues {
+                                it.value.json
+                            },
+                            saved.baselineTime,
+                        )
+                    }
                 }.onFailure { warn() }
             }
         }
@@ -107,7 +124,10 @@ internal class CaptureOutsideSession(
         scriptMade = false
         scriptServer = null
     }
-    fun serviceStop() { scriptEnd(); closeAll() }
+    fun serviceStop() {
+        scriptEnd()
+        closeAll()
+    }
 
     fun collect(target: String, response: CaptureAccounts.Response) {
         if (!running) return
@@ -122,9 +142,21 @@ internal class CaptureOutsideSession(
             }
             checkpoint(response)
             val state = response.next
-            val grant = if (state != null && state.rawLoginResponse !== response.previous?.rawLoginResponse) LoginGrant.friendPoints(state.rawLoginResponse) else 0L
-            if (grant > 0) record(response, ChangeSource(ChangeSource.Group.Login), AccountDelta(friendPoint = grant),
-                LoginGrant.breakdown(state!!.rawLoginResponse, now()))
+            val grant = if (state != null &&
+                state.rawLoginResponse !== response.previous?.rawLoginResponse
+            ) {
+                LoginGrant.friendPoints(state.rawLoginResponse)
+            } else {
+                0L
+            }
+            if (grant > 0) {
+                record(
+                    response,
+                    ChangeSource(ChangeSource.Group.Login),
+                    AccountDelta(friendPoint = grant),
+                    LoginGrant.breakdown(state!!.rawLoginResponse, now()),
+                )
+            }
             return
         }
         val delta = AccountDelta.between(response.previous, response.next)
@@ -135,12 +167,19 @@ internal class CaptureOutsideSession(
         record(response, ChangeSource.of(target).copy(script = scriptMade && matchesScript), delta)
     }
 
-    private fun record(response: CaptureAccounts.Response, source: ChangeSource, delta: AccountDelta, login: LoginBreakdown? = null) {
+    private fun record(
+        response: CaptureAccounts.Response,
+        source: ChangeSource,
+        delta: AccountDelta,
+        login: LoginBreakdown? = null,
+    ) {
         val time = now()
         val previous = periods[response.id] ?: Pending(periodId(), OutsidePeriod(response.id, time))
         val next = previous.copy(
             period = previous.period.add(source, delta, time).withLogin(login),
-            resourceBaseline = response.next!!.rawTables.filterKeys { it in outsideResourceTables }.mapValues { RawTable(it.value) },
+            resourceBaseline = response.next!!.rawTables.filterKeys {
+                it in outsideResourceTables
+            }.mapValues { RawTable(it.value) },
             baselineTime = response.next.lastUpdateTime,
         )
         periods[response.id] = next
@@ -152,7 +191,9 @@ internal class CaptureOutsideSession(
         val pending = periods[response.id] ?: return
         val state = response.next ?: return
         periods[response.id] = pending.copy(
-            resourceBaseline = state.rawTables.filterKeys { it in outsideResourceTables }.mapValues { RawTable(it.value) },
+            resourceBaseline = state.rawTables.filterKeys {
+                it in outsideResourceTables
+            }.mapValues { RawTable(it.value) },
             baselineTime = state.lastUpdateTime,
         )
         persist(response.id)
@@ -163,7 +204,9 @@ internal class CaptureOutsideSession(
         periods.remove(id)
         publish()
     }
-    fun clear() { periods.keys.toList().forEach(::delete) }
+    fun clear() {
+        periods.keys.toList().forEach(::delete)
+    }
 
     private fun persist(id: String) {
         file(id)?.let {
@@ -172,7 +215,9 @@ internal class CaptureOutsideSession(
         }
     }
 
-    private fun closeAll() { periods.keys.toList().forEach(::close) }
+    private fun closeAll() {
+        periods.keys.toList().forEach(::close)
+    }
     private fun closeServer(server: String) {
         periods.keys.filter { (accounts.serverOf(it) ?: server) == server }.toList().forEach(::close)
     }
@@ -180,10 +225,18 @@ internal class CaptureOutsideSession(
         val pending = periods[id] ?: return
         val period = pending.period.copy(endedAt = maxOf(pending.period.endedAt, now()))
         accounts.save(id)
-        if (!period.isEmpty) write(OutsideLogEntry(
-            pending.id, id, accounts.displayName(id) ?: "#$id",
-            period.startedAt * 1000, period.endedAt * 1000, period,
-        ))
+        if (!period.isEmpty) {
+            write(
+                OutsideLogEntry(
+                    pending.id,
+                    id,
+                    accounts.displayName(id) ?: "#$id",
+                    period.startedAt * 1000,
+                    period.endedAt * 1000,
+                    period,
+                ),
+            )
+        }
         delete(id)
     }
 

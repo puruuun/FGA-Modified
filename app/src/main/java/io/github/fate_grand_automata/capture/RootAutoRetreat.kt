@@ -10,9 +10,7 @@ package io.github.fate_grand_automata.capture
  * - Within [WINDOW_MS] (30 s), [THRESHOLD] (5) game-host TLS handshake failures occur with 0 successes; or
  * - [THRESHOLD] (5) consecutive game-host upstream connection failures occur.
  */
-internal class RootAutoRetreat(
-    private val nowMs: () -> Long = System::currentTimeMillis,
-) {
+internal class RootAutoRetreat(private val nowMs: () -> Long = System::currentTimeMillis) {
     enum class Reason {
         TlsHandshakeFailures,
         UpstreamFailures,
@@ -87,13 +85,12 @@ internal class RootAutoRetreat(
     }
 
     @Synchronized
-    fun onUpstreamFailure(host: String, gameHosts: Set<String>): Reason? =
-        if (host in gameHosts) {
-            recordGameUpstreamFailure()
-        } else {
-            recordNonGameUpstreamFailure()
-            null
-        }
+    fun onUpstreamFailure(host: String, gameHosts: Set<String>): Reason? = if (host in gameHosts) {
+        recordGameUpstreamFailure()
+    } else {
+        recordNonGameUpstreamFailure()
+        null
+    }
 
     @Synchronized
     fun onUpstreamSuccess(host: String, gameHosts: Set<String>) {

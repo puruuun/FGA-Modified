@@ -1,30 +1,50 @@
 package io.github.fate_grand_automata.util.portraits
 
 import io.github.fate_grand_automata.SupportImageKind
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import java.text.Normalizer
 import java.util.Locale
 
 /** Display language never chooses which ascensions or costumes exist. */
 enum class SupportCatalogKind(val endpoint: String, val storage: SupportImageKind) {
-    Servant("servant", SupportImageKind.Servant), CE("equip", SupportImageKind.CE)
+    Servant("servant", SupportImageKind.Servant),
+    CE("equip", SupportImageKind.CE),
 }
 
 data class SupportCatalogRecord(
-    val id: Int, val number: Int, val name: String, val originalName: String,
-    val className: String, val rarity: Int, val face: String?
+    val id: Int,
+    val number: Int,
+    val name: String,
+    val originalName: String,
+    val className: String,
+    val rarity: Int,
+    val face: String?,
 )
 
 data class SupportCatalogEntry(
-    val kind: SupportCatalogKind, val id: Int, val number: Int, val name: String,
-    val className: String, val rarity: Int, val face: String?, val aliases: Set<String>,
-    val sourceRegion: String? = null
+    val kind: SupportCatalogKind,
+    val id: Int,
+    val number: Int,
+    val name: String,
+    val className: String,
+    val rarity: Int,
+    val face: String?,
+    val aliases: Set<String>,
+    val sourceRegion: String? = null,
 ) {
     val folderName get() = ServantPortraitFolder.name(number, name, sourceRegion)
 }
 
 object SupportImageCatalog {
     val lookupRegions = listOf("JP", "KR", "NA")
+
     // Display-name localization is independent of the three image/search sources.
     val regions = setOf("JP", "NA", "KR", "CN", "TW")
 
@@ -47,7 +67,19 @@ object SupportImageCatalog {
         return array.mapNotNull { value ->
             val item = value as? JsonObject ?: invalid()
             val type = item["type"]?.jsonPrimitive?.content
-            if (type !in (if (kind == SupportCatalogKind.Servant) setOf("normal", "heroine") else setOf("servantEquip"))) return@mapNotNull null
+            if (type !in
+                (
+                    if (kind ==
+                        SupportCatalogKind.Servant
+                    ) {
+                        setOf("normal", "heroine")
+                    } else {
+                        setOf("servantEquip")
+                    }
+                    )
+            ) {
+                return@mapNotNull null
+            }
             val number = item["collectionNo"]?.jsonPrimitive?.intOrNull ?: invalid()
             if (number == 0) return@mapNotNull null
             val id = item["id"]?.jsonPrimitive?.intOrNull ?: invalid()
@@ -58,15 +90,25 @@ object SupportImageCatalog {
             val face = item["face"]?.jsonPrimitive?.contentOrNull?.takeIf {
                 SupportAssetMetadata.validUrl(it, "Faces")
             }
-            SupportCatalogRecord(id, number, name, original,
+            SupportCatalogRecord(
+                id,
+                number,
+                name,
+                original,
                 item["className"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                item["rarity"]?.jsonPrimitive?.intOrNull ?: 0, face)
+                item["rarity"]?.jsonPrimitive?.intOrNull ?: 0,
+                face,
+            )
         }.distinctBy { it.id }
     }
 
     /** Join by internal identity, since regional collection numbers can differ. */
-    fun merge(kind: SupportCatalogKind, canonical: List<SupportCatalogRecord>, localized: List<SupportCatalogRecord>,
-              japanese: List<SupportCatalogRecord>): List<SupportCatalogEntry> {
+    fun merge(
+        kind: SupportCatalogKind,
+        canonical: List<SupportCatalogRecord>,
+        localized: List<SupportCatalogRecord>,
+        japanese: List<SupportCatalogRecord>,
+    ): List<SupportCatalogEntry> {
         val jp = japanese.associateBy { it.id }
         val names = localized.associateBy { it.id }
         val all = (canonical + localized + japanese).groupBy { it.id }
@@ -74,9 +116,16 @@ object SupportImageCatalog {
             val id = record.id
             val variants = all.getValue(id)
             val display = names[id] ?: jp[id] ?: record
-            SupportCatalogEntry(kind, id, jp[id]?.number ?: record.number, display.name, record.className,
-                record.rarity, record.face ?: display.face,
-                variants.flatMap { listOf(it.name, it.originalName) }.toSet())
+            SupportCatalogEntry(
+                kind,
+                id,
+                jp[id]?.number ?: record.number,
+                display.name,
+                record.className,
+                record.rarity,
+                record.face ?: display.face,
+                variants.flatMap { listOf(it.name, it.originalName) }.toSet(),
+            )
         }
     }
 
@@ -84,8 +133,12 @@ object SupportImageCatalog {
         val key = normalized(query)
         if (key.isEmpty()) throw PortraitImportException(PortraitImportError.Query)
         val numeric = key.all { it in '0'..'9' }
-        val number = if (numeric) key.toIntOrNull()?.takeIf { it > 0 }
-            ?: throw PortraitImportException(PortraitImportError.Number) else null
+        val number = if (numeric) {
+            key.toIntOrNull()?.takeIf { it > 0 }
+                ?: throw PortraitImportException(PortraitImportError.Number)
+        } else {
+            null
+        }
         return entries.mapNotNull { entry ->
             val aliases = entry.aliases.map(::normalized)
             val rank = when {
@@ -96,7 +149,11 @@ object SupportImageCatalog {
                 else -> return@mapNotNull null
             }
             rank to entry
-        }.sortedWith(compareBy<Pair<Int, SupportCatalogEntry>> { it.first }.thenBy { it.second.number }.thenBy { it.second.id })
+        }.sortedWith(
+            compareBy<Pair<Int, SupportCatalogEntry>> {
+                it.first
+            }.thenBy { it.second.number }.thenBy { it.second.id },
+        )
             .map { it.second }
     }
 
@@ -116,7 +173,19 @@ object SupportAssetMetadata {
         if (region !in SupportImageCatalog.regions) invalid()
         val root = Json.parseToJsonElement(text) as? JsonObject ?: invalid()
         if (root["id"]?.jsonPrimitive?.intOrNull != entry.id ||
-            root["type"]?.jsonPrimitive?.content !in (if (entry.kind == SupportCatalogKind.Servant) setOf("normal", "heroine") else setOf("servantEquip"))) invalid()
+            root["type"]?.jsonPrimitive?.content !in
+            (
+                if (entry.kind ==
+                    SupportCatalogKind.Servant
+                ) {
+                    setOf("normal", "heroine")
+                } else {
+                    setOf("servantEquip")
+                }
+                )
+        ) {
+            invalid()
+        }
         val assets = root["extraAssets"] as? JsonObject ?: invalid()
         val portraits = mutableListOf<ServantPortrait>()
         val family = if (entry.kind == SupportCatalogKind.CE) "EquipFaces" else "Faces"
@@ -124,18 +193,31 @@ object SupportAssetMetadata {
             if (path.size > 8 || portraits.size > 64) invalid()
             when (element) {
                 null -> Unit
+
                 is JsonObject -> element.forEach { (key, value) -> collect(value, path + key) }
+
                 is JsonPrimitive -> {
                     val key = path.joinToString("_")
                     if (!element.isString || !validUrl(element.content, family, region) ||
-                        !Regex("[A-Za-z0-9_-]{1,160}").matches(key)) invalid()
+                        !Regex("[A-Za-z0-9_-]{1,160}").matches(key)
+                    ) {
+                        invalid()
+                    }
                     portraits += ServantPortrait(key, element.content)
                 }
+
                 else -> invalid()
             }
         }
-        for (field in if (entry.kind == SupportCatalogKind.CE) listOf("equipFace") else listOf("faces", "facesChange"))
+        for (field in if (entry.kind == SupportCatalogKind.CE) {
+            listOf(
+                "equipFace",
+            )
+        } else {
+            listOf("faces", "facesChange")
+        }) {
             collect(assets[field], listOf(field))
+        }
         return portraits.distinctBy { it.url }
     }
     private fun invalid(): Nothing = throw PortraitImportException(PortraitImportError.Metadata)

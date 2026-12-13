@@ -6,8 +6,7 @@ import java.util.TimeZone
 
 /** A game day: the game's daily reset is 04:00 JST/KST, so the day runs 04:00 to the next 04:00. */
 data class GameDay(val year: Int, val month: Int, val day: Int) : Comparable<GameDay> {
-    override fun compareTo(other: GameDay) =
-        compareValuesBy(this, other, GameDay::year, GameDay::month, GameDay::day)
+    override fun compareTo(other: GameDay) = compareValuesBy(this, other, GameDay::year, GameDay::month, GameDay::day)
 }
 
 /**

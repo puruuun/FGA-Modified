@@ -1,15 +1,26 @@
 package io.github.fate_grand_automata.scripts.capture
-
-import kotlinx.serialization.json.*
-import kotlin.test.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class AccountRoutingTest {
     private fun owner(rows: String, updated: String = "[]") = AccountRouting.friendOwner(
-        Json.parseToJsonElement("""{"cache":{"replaced":{"tblFriend":$rows},"updated":{"tblFriend":$updated}}}""").jsonObject)
+        Json.parseToJsonElement(
+            """{"cache":{"replaced":{"tblFriend":$rows},"updated":{"tblFriend":$updated}}}""",
+        ).jsonObject,
+    )
 
     @Test fun friendOwnerOnMixedSidesAcrossSections() {
-        assertEquals("7001", owner("""[{"userId":7001,"friendId":11}]""",
-            """[{"userId":12,"friendId":7001},{"userId":7001,"friendId":13}]"""))
+        assertEquals(
+            "7001",
+            owner(
+                """[{"userId":7001,"friendId":11}]""",
+                """[{"userId":12,"friendId":7001},{"userId":7001,"friendId":13}]""",
+            ),
+        )
     }
 
     @Test fun friendOwnerNeedsExactlyOneCommonIdAndAtLeastTwoRows() {
@@ -26,8 +37,13 @@ class AccountRoutingTest {
 
     @Test fun bodyRoutingDoesNotUseCurrentFallback() {
         assertNull(AccountRouting.bodyUserId("follower/list", Json.parseToJsonElement("{}").jsonObject))
-        assertEquals("7002", AccountRouting.bodyUserId("follower/list",
-            Json.parseToJsonElement("""{"cache":{"updated":{"userItem":[{"userId":7002}]}}}""").jsonObject))
+        assertEquals(
+            "7002",
+            AccountRouting.bodyUserId(
+                "follower/list",
+                Json.parseToJsonElement("""{"cache":{"updated":{"userItem":[{"userId":7002}]}}}""").jsonObject,
+            ),
+        )
     }
 
     private fun route(body: String, target: String = "/home/top", current: String? = "7001") =
@@ -51,16 +67,36 @@ class AccountRoutingTest {
     }
 
     @Test fun nestedFollowersNeverIdentifyAccount() {
-        assertEquals("7001", route("""{"cache":{"updated":{"userGame":[{"followers":[{"userId":7002}]}],"follower":[{"userId":7003}]}}}"""))
-        assertEquals("7002", route("""{"cache":{"updated":{"userGame":[{"userId":7002,"follower":{"userId":7003}}]}}}"""))
+        assertEquals(
+            "7001",
+            route(
+                """{"cache":{"updated":{"userGame":[{"followers":[{"userId":7002}]}],"follower":[{"userId":7003}]}}}""",
+            ),
+        )
+        assertEquals(
+            "7002",
+            route("""{"cache":{"updated":{"userGame":[{"userId":7002,"follower":{"userId":7003}}]}}}"""),
+        )
     }
 
     @Test fun distinctIdsAcrossSectionsConflict() {
-        assertEquals(AccountRouting.CONFLICT, route("""{"cache":{"replaced":{"userGame":[{"userId":7001}]},"deleted":{"userItem":[{"userId":7002}]}}}"""))
+        assertEquals(
+            AccountRouting.CONFLICT,
+            route("""{"cache":{"replaced":{"userGame":[{"userId":7001}]},"deleted":{"userItem":[{"userId":7002}]}}}"""),
+        )
     }
 
     @Test fun everyOwnTableAndEverySectionIsChecked() {
-        for (table in listOf("userGame", "userItem", "userSvt", "userSvtCollection", "userQuest", "userEquip", "userEvent", "userCommandCode")) {
+        for (table in listOf(
+            "userGame",
+            "userItem",
+            "userSvt",
+            "userSvtCollection",
+            "userQuest",
+            "userEquip",
+            "userEvent",
+            "userCommandCode",
+        )) {
             for (section in listOf("replaced", "updated", "deleted")) {
                 assertEquals("7002", route("""{"cache":{"$section":{"$table":[{"userId":7002},{"userId":"7002"}]}}}"""))
             }
@@ -68,7 +104,11 @@ class AccountRoutingTest {
     }
 
     @Test fun malformedShapesNeverThrow() {
-        for (body in listOf("{}", """{"cache":[]} """, """{"cache":{"updated":{"userGame":[null,1,{"userId":{}},{"userId":null}]}}}""")) {
+        for (body in listOf(
+            "{}",
+            """{"cache":[]} """,
+            """{"cache":{"updated":{"userGame":[null,1,{"userId":{}},{"userId":null}]}}}""",
+        )) {
             assertEquals("7001", route(body))
         }
     }

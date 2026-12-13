@@ -24,7 +24,7 @@ class Card @Inject constructor(
     private val caster: Caster,
     private val parser: CardParser,
     private val braveChains: ApplyBraveChains,
-    private val execution: BattleExecution
+    private val execution: BattleExecution,
 ) : IFgoAutomataApi by api {
 
     fun readCommandCards(): List<ParsedCard> = useSameSnapIn {
@@ -38,21 +38,18 @@ class Card @Inject constructor(
                     val teamSlot = servantTracker.deployed[servantSlot] ?: return@mapNotNull null
                     val npSpamConfig = execution.spam[teamSlot].np
 
-                    if (caster.canSpam(npSpamConfig.spam) && (state.commandStage + 1) in npSpamConfig.waves)
+                    if (caster.canSpam(npSpamConfig.spam) && (state.commandStage + 1) in npSpamConfig.waves) {
                         np
-                    else null
+                    } else {
+                        null
+                    }
                 }
                 .toSet()
 
     /** Wave or turn entry of the card priority settings, depending on the active profile. */
-    private fun priorityIndex() =
-        execution.active.priorityIndex(state.commandStage, state.commandTotalTurn)
+    private fun priorityIndex() = execution.active.priorityIndex(state.commandStage, state.commandTotalTurn)
 
-    private fun pickCards(
-        cards: List<ParsedCard>,
-        npUsage: NPUsage,
-        allowNpSpam: Boolean
-    ): List<CommandCard.Face> {
+    private fun pickCards(cards: List<ParsedCard>, npUsage: NPUsage, allowNpSpam: Boolean): List<CommandCard.Face> {
         val index = priorityIndex()
         val cardsOrderedByPriority = execution.active.priority.sort(cards, index)
 
@@ -65,7 +62,7 @@ class Card @Inject constructor(
             cards = cardsOrderedByPriority,
             npUsage = npUsage,
             braveChains = execution.active.braveChainAt(index),
-            rearrange = execution.active.rearrangeAt(index)
+            rearrange = execution.active.rearrangeAt(index),
         ).map { it.card }
             .also { logDecision(cards, index, cardsOrderedByPriority.map { it.card }, it.take(3), direct = null) }
     }
@@ -77,7 +74,7 @@ class Card @Inject constructor(
         npUsage: NPUsage,
         allowNpSpam: Boolean,
         index: Int,
-        chainPriority: List<ChainTypeEnum>
+        chainPriority: List<ChainTypeEnum>,
     ): List<CommandCard.Face> {
         // Only the NPs that fit after the cards clicked before them are part of the attack.
         // Spam NPs count only when their portrait is on an NP card; scripted NPs are assumed ready, as upstream.
@@ -86,7 +83,7 @@ class Card @Inject constructor(
             (npUsage.nps + spam)
                 .take((3 - npUsage.cardsBeforeNP).coerceAtLeast(0))
                 .toSet(),
-            npUsage.cardsBeforeNP
+            npUsage.cardsBeforeNP,
         )
         val npTypes = npUsageToUse.nps.associate { it.toFieldSlot() to it.type() }
 
@@ -98,13 +95,13 @@ class Card @Inject constructor(
             chainPriority = chainPriority,
             rearrange = execution.active.rearrangeAt(index),
             npTypes = npTypes,
-            defaultPicker = braveChains
+            defaultPicker = braveChains,
         ).map { it.card }
 
         val chain = ScriptLog.ChainDecision(
             formed = formedChain(cards, picked, npUsageToUse, npTypes),
             order = chainPriority,
-            npTypes = npTypes
+            npTypes = npTypes,
         )
         logDecision(cards, index, cardsOrderedByPriority.map { it.card }, picked.take(3), direct = null, chain = chain)
         return picked
@@ -115,21 +112,25 @@ class Card @Inject constructor(
         cards: List<ParsedCard>,
         picked: List<CommandCard.Face>,
         npUsage: NPUsage,
-        npTypes: Map<FieldSlot, CardTypeEnum>
+        npTypes: Map<FieldSlot, CardTypeEnum>,
     ): ChainTypeEnum? {
         val faceTypes = picked.map { face -> cards.firstOrNull { it.card == face }?.type ?: CardTypeEnum.Unknown }
-        val types = (faceTypes.take(npUsage.cardsBeforeNP) +
-            npUsage.nps.map { npTypes[it.toFieldSlot()] ?: CardTypeEnum.Unknown } +
-            faceTypes.drop(npUsage.cardsBeforeNP)).take(3)
+        val types = (
+            faceTypes.take(npUsage.cardsBeforeNP) +
+                npUsage.nps.map { npTypes[it.toFieldSlot()] ?: CardTypeEnum.Unknown } +
+                faceTypes.drop(npUsage.cardsBeforeNP)
+            ).take(3)
         if (types.size < 3 || CardTypeEnum.Unknown in types) return null
         return when (types.toSet().size) {
             3 -> ChainTypeEnum.Mighty
+
             1 -> when (types.first()) {
                 CardTypeEnum.Buster -> ChainTypeEnum.Buster
                 CardTypeEnum.Arts -> ChainTypeEnum.Arts
                 CardTypeEnum.Quick -> ChainTypeEnum.Quick
                 CardTypeEnum.Unknown -> null
             }
+
             else -> null
         }
     }
@@ -153,7 +154,7 @@ class Card @Inject constructor(
         sorted: List<CommandCard.Face>,
         picked: List<CommandCard>,
         direct: String?,
-        chain: ScriptLog.ChainDecision? = null
+        chain: ScriptLog.ChainDecision? = null,
     ) {
         messages.log(
             ScriptLog.CardDecision(
@@ -169,16 +170,12 @@ class Card @Inject constructor(
                 sorted = sorted,
                 picked = picked,
                 direct = direct,
-                chain = chain
-            )
+                chain = chain,
+            ),
         )
     }
 
-    fun clickCommandCards(
-        cards: List<ParsedCard>,
-        npUsage: NPUsage,
-        allowNpSpam: Boolean = true
-    ) {
+    fun clickCommandCards(cards: List<ParsedCard>, npUsage: NPUsage, allowNpSpam: Boolean = true) {
         npUsage.directCards?.let { sequence ->
             val resolution = sequence.resolveDetailed(cards) { remaining ->
                 execution.active.priority.sort(remaining, priorityIndex())

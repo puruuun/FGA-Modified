@@ -9,7 +9,10 @@ internal class CertificatePairFiles(
     private val directory: File,
     private val valid: (File, File) -> Boolean,
     private val write: (File, ByteArray) -> Unit = { file, bytes ->
-        FileOutputStream(file).use { it.write(bytes); it.fd.sync() }
+        FileOutputStream(file).use {
+            it.write(bytes)
+            it.fd.sync()
+        }
     },
     private val rename: (File, File) -> Unit = { from, to ->
         replaceFile(from, to)
@@ -23,7 +26,9 @@ internal class CertificatePairFiles(
     private val tempLeaf get() = file("leaf.p12.tmp")
     private val tempCa get() = file("ca.cer.tmp")
 
-    private fun remove(file: File) { check(!file.exists() || file.delete()) { "Certificate cleanup failed: ${file.name}" } }
+    private fun remove(file: File) {
+        check(!file.exists() || file.delete()) { "Certificate cleanup failed: ${file.name}" }
+    }
 
     fun recover(): Boolean {
         val interrupted = tempLeaf.exists() || tempCa.exists()
@@ -35,7 +40,10 @@ internal class CertificatePairFiles(
             check(valid(leaf, ca)) { "Certificate recovery failed" }
         }
         val complete = valid(leaf, ca)
-        if (!complete) { remove(leaf); remove(ca) }
+        if (!complete) {
+            remove(leaf)
+            remove(ca)
+        }
         remove(tempLeaf)
         remove(tempCa)
         return complete
@@ -48,7 +56,10 @@ internal class CertificatePairFiles(
             write(oldLeaf, leaf.readBytes())
             write(oldCa, ca.readBytes())
             check(valid(oldLeaf, oldCa)) { "Certificate backup failed" }
-        } else { remove(oldLeaf); remove(oldCa) }
+        } else {
+            remove(oldLeaf)
+            remove(oldCa)
+        }
         try {
             write(tempLeaf, leafBytes)
             write(tempCa, caBytes)
@@ -62,8 +73,12 @@ internal class CertificatePairFiles(
                     write(tempCa, oldCa.readBytes())
                     rename(tempLeaf, leaf)
                     rename(tempCa, ca)
-                } else { remove(leaf); remove(ca) }
-                remove(tempLeaf); remove(tempCa)
+                } else {
+                    remove(leaf)
+                    remove(ca)
+                }
+                remove(tempLeaf)
+                remove(tempCa)
             } catch (rollback: Exception) {
                 throw IllegalStateException("Certificate rollback failed", rollback).apply { addSuppressed(failure) }
             }

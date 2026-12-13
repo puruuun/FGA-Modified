@@ -52,7 +52,7 @@ class EnemyLayoutTargetsTest {
             "tB" to EnemyTarget.RaidMiddle, "tC" to EnemyTarget.RaidRight,
             "tD" to EnemyTarget.RaidLowerLeft, "tE" to EnemyTarget.RaidLowerMiddle,
             "tF" to EnemyTarget.RaidLowerRight,
-            "t10" to EnemyTarget.RaidLeft, "t11" to EnemyTarget.RaidMiddle, "t12" to EnemyTarget.RaidRight
+            "t10" to EnemyTarget.RaidLeft, "t11" to EnemyTarget.RaidMiddle, "t12" to EnemyTarget.RaidRight,
         )
         for ((code, target) in expected) {
             val actions = parse(code)
@@ -133,7 +133,7 @@ class EnemyLayoutTargetsTest {
             EnemyTarget.RaidRight to Location(1250, 288),
             EnemyTarget.RaidLowerLeft to Location(460, 433),
             EnemyTarget.RaidLowerMiddle to Location(860, 433),
-            EnemyTarget.RaidLowerRight to Location(1260, 433)
+            EnemyTarget.RaidLowerRight to Location(1260, 433),
         )
         for ((target, location) in expected) {
             assertEquals(location, sixteenNine.locate(target), target.autoSkillCode)

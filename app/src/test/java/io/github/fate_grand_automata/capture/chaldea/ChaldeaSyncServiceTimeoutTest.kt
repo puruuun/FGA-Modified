@@ -189,7 +189,8 @@ class ChaldeaSyncServiceTimeoutTest {
         assertEquals("1234\n5678\n", shell.out)
         assertFalse(runProc.destroyed)
 
-        val streamProc = FakeProcess(initialOutput = "alpha\nbeta\n", closeStdoutImmediately = true, initialExitCode = 0)
+        val streamProc =
+            FakeProcess(initialOutput = "alpha\nbeta\n", closeStdoutImmediately = true, initialExitCode = 0)
         val lines = streamShell(arrayOf("dumpsys"), { it.toList() }, timeoutMs = 200L) { streamProc }
         assertEquals(listOf("alpha", "beta"), lines)
         assertFalse(streamProc.destroyed)
@@ -232,7 +233,8 @@ class ChaldeaSyncServiceTimeoutTest {
 
     @Test
     fun runTimesOutAndKeepsPartialOutputWhenProcessOutputsThenHangs() {
-        val proc = FakeProcess(initialOutput = "partial-output\n", closeStdoutImmediately = false, initialExitCode = null)
+        val proc =
+            FakeProcess(initialOutput = "partial-output\n", closeStdoutImmediately = false, initialExitCode = null)
         val result = assertTimeoutPreemptively(Duration.ofSeconds(2)) {
             runShell(arrayOf("pidof", "pkg"), timeoutMs = 200L) { proc }
         }
@@ -280,7 +282,8 @@ class ChaldeaSyncServiceTimeoutTest {
         assertNull(runResult.exit)
         assertEquals("", runResult.out)
 
-        val streamResult = streamShell(arrayOf("missing"), { it.toList() }, timeoutMs = 200L) { throw IOException("no su") }
+        val streamResult =
+            streamShell(arrayOf("missing"), { it.toList() }, timeoutMs = 200L) { throw IOException("no su") }
         assertNull(streamResult)
         assertNoReaderThreadAlive()
     }

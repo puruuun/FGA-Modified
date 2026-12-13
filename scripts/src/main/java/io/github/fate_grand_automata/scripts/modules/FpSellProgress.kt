@@ -12,20 +12,33 @@ class FpSellProgress(private val pitch: Int) {
             a.isNotEmpty() && a.size == b.size && a.zip(b).all { (x, y) -> abs(x - y) <= ROW_TOLERANCE }
     }
     data class TileId(val row: Int, val column: Int)
-    private data class Tap(val page: Int, val column: Int, val y: Int, val unknownLock: Boolean, var rejected: Boolean = false)
+    private data class Tap(
+        val page: Int,
+        val column: Int,
+        val y: Int,
+        val unknownLock: Boolean,
+        var rejected: Boolean = false,
+    )
     private val history = mutableMapOf<TileId, Tap>()
     private var previousRows = emptyList<Int>()
     private var firstListRow = 0
     private var lastTapPosition: Pair<Int, Int>? = null
     private var pageTaps = 0
     private var pageStationary = false
-    var pages = 0; private set
-    var taps = 0; private set
-    var rejected = 0; private set
-    var selected = 0; private set
-    var unknownLock = 0; private set
-    var stationary = 0; private set
-    var idle = 0; private set
+    var pages = 0
+        private set
+    var taps = 0
+        private set
+    var rejected = 0
+        private set
+    var selected = 0
+        private set
+    var unknownLock = 0
+        private set
+    var stationary = 0
+        private set
+    var idle = 0
+        private set
 
     /** Infer actual row movement from the requested scroll and the new row phase; bounce keeps row identities. */
     fun beginPage(rows: List<Int>, requestedScroll: Int) {
@@ -75,7 +88,9 @@ class FpSellProgress(private val pitch: Int) {
 
     fun tapped(column: Int, y: Int, lock: FpSellPolicy.Lock) {
         val key = id(column, y)
-        check(history[key]?.rejected != true && !samePosition(column, y)) { "A tile or screen position must not be tapped twice" }
+        check(history[key]?.rejected != true && !samePosition(column, y)) {
+            "A tile or screen position must not be tapped twice"
+        }
         history[key] = Tap(pages, column, y, lock == FpSellPolicy.Lock.Unknown)
         lastTapPosition = column to y
         taps++

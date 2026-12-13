@@ -28,8 +28,8 @@ class ChainPriorityFineTunePrefsTest {
                 "card_type_similarity" to 65,
                 "np_card_detection_similarity" to 70,
                 "wait_after_order_change" to 1500,
-                "servant_details_wait" to 400
-            )
+                "servant_details_wait" to 400,
+            ),
         )
         assertEquals(0.65, prefs.npCardTypeSimilarity)
         assertEquals(0.7, prefs.npCardDetectionSimilarity)
@@ -40,11 +40,11 @@ class ChainPriorityFineTunePrefsTest {
     private fun preferencesWith(values: Map<String, Int>): PreferencesImpl {
         val editor = Proxy.newProxyInstance(
             SharedPreferences.Editor::class.java.classLoader,
-            arrayOf(SharedPreferences.Editor::class.java)
+            arrayOf(SharedPreferences.Editor::class.java),
         ) { proxy, method, _ -> if (method.name == "commit") true else proxy }
         val store = Proxy.newProxyInstance(
             SharedPreferences::class.java.classLoader,
-            arrayOf(SharedPreferences::class.java)
+            arrayOf(SharedPreferences::class.java),
         ) { _, method, args ->
             when (method.name) {
                 "getInt" -> values[args[0] as String] ?: args[1]

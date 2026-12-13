@@ -4,7 +4,9 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.Locale
 import java.util.TimeZone
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class GameDayTest {
     private fun kst(y: Int, mo: Int, d: Int, h: Int, mi: Int = 0, s: Int = 0, ms: Int = 0) =

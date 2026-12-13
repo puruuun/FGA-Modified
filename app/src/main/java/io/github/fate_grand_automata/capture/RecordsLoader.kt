@@ -91,26 +91,41 @@ internal class RecordsLoader<R, N, T>(
         var builtKey: RecordsKey? = null
         var read: TableRead<R>? = null
         var lastRetry: Int? = null
-        return combine(keys.distinctUntilChanged(), scriptRunning.distinctUntilChanged(), retries) { key, running, retry -> Triple(key, running, retry) }
+        return combine(keys.distinctUntilChanged(), scriptRunning.distinctUntilChanged(), retries) {
+                key,
+                running,
+                retry,
+            ->
+            Triple(key, running, retry)
+        }
             .transformLatest { (key, running, retry) ->
                 val previous = last
                 // The flag is read as well as the flow: an account update can arrive before the flow's own value does.
                 if (previous != null && (running || isScriptRunning())) {
                     val paused = previous.copy(paused = key != builtKey)
-                    if (paused != previous) { last = paused; emit(paused) }
+                    if (paused != previous) {
+                        last = paused
+                        emit(paused)
+                    }
                     return@transformLatest
                 }
                 val rebuild = previous == null || key != builtKey || read == null
                 val retried = lastRetry != null && retry != lastRetry
                 lastRetry = retry
                 if (!rebuild && !retried && previous.names == RecordNameStatus.Ready) {
-                    if (previous.paused) previous.copy(paused = false).also { last = it; emit(it) }
+                    if (previous.paused) {
+                        previous.copy(paused = false).also {
+                            last = it
+                            emit(it)
+                        }
+                    }
                     return@transformLatest
                 }
                 if (rebuild) {
                     if (previous == null) emit(RecordsState())
                     val raw = readTable(userId)
-                    read = withContext(Dispatchers.Default) { raw?.let(parse) ?: TableRead(emptyList(), complete = true) }
+                    read =
+                        withContext(Dispatchers.Default) { raw?.let(parse) ?: TableRead(emptyList(), complete = true) }
                     builtKey = key
                 }
                 val rows = checkNotNull(read)
@@ -131,7 +146,13 @@ internal class RecordsLoader<R, N, T>(
                 // A failed refresh returns the cached lists, so the fetched result is never worse than the cached one.
                 val fetched = names(key.server, true, retried)
                 val full = state.copy(
-                    records = if (fetched == cached) state.records else withContext(Dispatchers.Default) { project(rows, fetched) },
+                    records = if (fetched ==
+                        cached
+                    ) {
+                        state.records
+                    } else {
+                        withContext(Dispatchers.Default) { project(rows, fetched) }
+                    },
                     names = if (hasNames(fetched)) RecordNameStatus.Ready else RecordNameStatus.Missing,
                 )
                 last = full

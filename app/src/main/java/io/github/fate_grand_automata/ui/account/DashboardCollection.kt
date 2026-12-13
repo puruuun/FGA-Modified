@@ -1,16 +1,30 @@
 package io.github.fate_grand_automata.ui.account
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -18,22 +32,35 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.capture.*
+import io.github.fate_grand_automata.capture.DashboardClassBoard
+import io.github.fate_grand_automata.capture.DashboardCommandCodes
+import io.github.fate_grand_automata.capture.DashboardData
+import io.github.fate_grand_automata.capture.DashboardSummons
+import io.github.fate_grand_automata.capture.GameNameMap
+import io.github.fate_grand_automata.capture.formatEpochDate
 import io.github.fate_grand_automata.util.grouped
 
 /** Collection and records section: command code collection, class score, summon history and quest records. */
 @Composable
-internal fun DashboardCollectionSection(data: DashboardData, names: GameNameMap, questRecords: QuestRecordsSource? = null) {
+internal fun DashboardCollectionSection(
+    data: DashboardData,
+    names: GameNameMap,
+    questRecords: QuestRecordsSource? = null,
+) {
     data.commandCodes?.let { codes ->
-        DashboardBlock(DashboardBlockId.CommandCodes, stringResource(R.string.dashboard_command_code_collection)) {
+        DashboardBlock(DashboardBlockId.COMMAND_CODES, stringResource(R.string.dashboard_command_code_collection)) {
             CommandCodeCollection(codes, names)
         }
     }
     if (!data.classBoards.isNullOrEmpty()) {
-        DashboardBlock(DashboardBlockId.ClassScore, stringResource(R.string.dashboard_class_score)) { ClassScore(data.classBoards) }
+        DashboardBlock(DashboardBlockId.CLASS_SCORE, stringResource(R.string.dashboard_class_score)) {
+            ClassScore(data.classBoards)
+        }
     }
     data.summons?.let { summons ->
-        DashboardBlock(DashboardBlockId.Summons, stringResource(R.string.dashboard_summon_history)) { SummonHistory(summons) }
+        DashboardBlock(DashboardBlockId.SUMMONS, stringResource(R.string.dashboard_summon_history)) {
+            SummonHistory(summons)
+        }
     }
     if (data.hasQuestRecords && questRecords != null) QuestRecordsBlock(questRecords)
 }
@@ -49,7 +76,11 @@ internal fun DashboardCollectionSection(data: DashboardData, names: GameNameMap,
     if (codes.ownedIds.isNotEmpty()) {
         var expanded by rememberSaveable { mutableStateOf(false) }
         TextButton(onClick = { expanded = !expanded }, modifier = Modifier.testTag("dashboard-cc-toggle")) {
-            Text("${if (expanded) "−" else "+"} ${stringResource(R.string.dashboard_command_codes_owned_group)} ($ownedCount)")
+            Text(
+                "${if (expanded) "−" else "+"} ${stringResource(
+                    R.string.dashboard_command_codes_owned_group,
+                )} ($ownedCount)",
+            )
         }
         if (expanded) {
             LazyVerticalGrid(
@@ -147,8 +178,11 @@ internal fun DashboardCollectionSection(data: DashboardData, names: GameNameMap,
             modifier = Modifier.testTag("dashboard-class-score-toggle"),
         ) {
             Text(
-                if (expanded) stringResource(R.string.friends2_collapse)
-                else stringResource(R.string.dashboard_show_all, boards.size),
+                if (expanded) {
+                    stringResource(R.string.friends2_collapse)
+                } else {
+                    stringResource(R.string.dashboard_show_all, boards.size)
+                },
             )
         }
     }
@@ -200,15 +234,31 @@ internal fun DashboardCollectionSection(data: DashboardData, names: GameNameMap,
             }
         }
         if (expandedOthers || summons.otherSummons.size > 10) {
-            TextButton(onClick = { expandedOthers = !expandedOthers }, modifier = Modifier.testTag("dashboard-summons-others-toggle")) {
-                Text(if (expandedOthers) stringResource(R.string.friends2_collapse) else stringResource(R.string.dashboard_show_all, summons.otherSummons.size))
+            TextButton(onClick = {
+                expandedOthers = !expandedOthers
+            }, modifier = Modifier.testTag("dashboard-summons-others-toggle")) {
+                Text(
+                    if (expandedOthers) {
+                        stringResource(
+                            R.string.friends2_collapse,
+                        )
+                    } else {
+                        stringResource(R.string.dashboard_show_all, summons.otherSummons.size)
+                    },
+                )
             }
         }
     }
     if (summons.recentLog.isNotEmpty()) {
         var logExpanded by rememberSaveable { mutableStateOf(false) }
-        TextButton(onClick = { logExpanded = !logExpanded }, modifier = Modifier.testTag("dashboard-summons-log-toggle")) {
-            Text("${if (logExpanded) "−" else "+"} ${stringResource(R.string.dashboard_recent_summon_log)} (${summons.recentLog.size})")
+        TextButton(onClick = {
+            logExpanded = !logExpanded
+        }, modifier = Modifier.testTag("dashboard-summons-log-toggle")) {
+            Text(
+                "${if (logExpanded) "−" else "+"} ${stringResource(
+                    R.string.dashboard_recent_summon_log,
+                )} (${summons.recentLog.size})",
+            )
         }
         if (logExpanded) {
             LazyColumn(

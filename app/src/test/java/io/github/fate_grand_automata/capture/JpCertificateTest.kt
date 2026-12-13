@@ -1,12 +1,15 @@
 package io.github.fate_grand_automata.capture
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.ContentResolver
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.Assert.*
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config

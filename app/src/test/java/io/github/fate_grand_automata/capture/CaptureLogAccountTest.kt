@@ -4,7 +4,10 @@ import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.battlelog.battleLogFixture
 import io.github.fate_grand_automata.battlelog.gainsFixture
 import kotlinx.serialization.json.Json
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 
 class CaptureLogAccountTest {
     @Test fun oldJsonWithOrWithoutGainsLoadsWithoutAccountFields() {

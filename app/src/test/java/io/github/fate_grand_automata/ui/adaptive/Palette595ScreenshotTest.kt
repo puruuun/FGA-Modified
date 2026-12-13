@@ -30,11 +30,17 @@ class Palette595ScreenshotTest(private val dark: Boolean) {
     }
 
     @Test fun main() = screen(CappedScreen.Main)
+
     @Test fun battleConfigList() = screen(CappedScreen.BattleConfigList)
+
     @Test fun cardPriority() = screen(CappedScreen.CardPriority)
+
     @Test fun preferredSupport() = screen(CappedScreen.PreferredSupport, 1400)
+
     @Test fun moreOptions() = screen(CappedScreen.MoreOptions, 1400)
+
     @Test fun fineTune() = screen(CappedScreen.FineTune)
+
     @Test fun spam() = screen(CappedScreen.Spam)
 
     @Test
@@ -43,7 +49,12 @@ class Palette595ScreenshotTest(private val dark: Boolean) {
         val config = BattleConfigCore("palette595", context).apply { name.set("Sample farming config") }
         composeRule.shoot("palette595", "BattleConfig", 360, 1500, dark = dark, locale = "ko") {
             BattleConfigContent(
-                config = config, maxSkillText = "", onExport = {}, onCopy = {}, onDelete = {}, navigate = {}
+                config = config,
+                maxSkillText = "",
+                onExport = {},
+                onCopy = {},
+                onDelete = {},
+                navigate = {},
             )
         }
     }

@@ -1,31 +1,48 @@
 package io.github.fate_grand_automata.capture
-
-import kotlin.test.*
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class FriendRoutingTest {
     @BeforeTest fun reset() {
         KotlinParserFixture.install()
         CaptureTracker.delete()
     }
+
     @AfterTest fun clean() {
         CaptureTracker.delete()
         KotlinParserFixture.restore()
     }
-    private fun feed(path: String, body: String, host: String = "yfgo-game.netmarble.com") = CaptureTracker.onGameResponse(
-        "https://$host/$path", body.toByteArray(), null)
-    private fun login(id: Int, host: String = "yfgo-game.netmarble.com") = feed("login/top", """{"response":[{"nid":"login","resCode":"00"}],
-        "cache":{"replaced":{"userGame":[{"userId":$id,"name":"Master $id"}]}}}""", host)
-    private fun top(owner: Int, own: Int? = null, friend: Int = 11, host: String = "yfgo-game.netmarble.com") = feed("friend/top", """{"cache":{
+    private fun feed(path: String, body: String, host: String = "yfgo-game.netmarble.com") =
+        CaptureTracker.onGameResponse("https://$host/$path", body.toByteArray(), null)
+    private fun login(id: Int, host: String = "yfgo-game.netmarble.com") = feed(
+        "login/top",
+        """{"response":[{"nid":"login","resCode":"00"}],
+        "cache":{"replaced":{"userGame":[{"userId":$id,"name":"Master $id"}]}}}""",
+        host,
+    )
+    private fun top(owner: Int, own: Int? = null, friend: Int = 11, host: String = "yfgo-game.netmarble.com") = feed(
+        "friend/top",
+        """{"cache":{
         "replaced":{"tblFriend":[{"userId":$owner,"friendId":$friend},{"userId":12,"friendId":$owner}]},
         "updated":{"otherUserGame":[{"userId":$friend,"userName":"Friend $friend"}]
-        ${own?.let { ",\"userGame\":[{\"userId\":$it}]" }.orEmpty()}},"serverTime":1000}}""", host)
-    private fun followers(path: String, own: Int? = null, host: String = "yfgo-game.netmarble.com") = feed(path, """{"cache":{"updated":{
+        ${own?.let { ",\"userGame\":[{\"userId\":$it}]" }.orEmpty()}},"serverTime":1000}}""",
+        host,
+    )
+    private fun followers(path: String, own: Int? = null, host: String = "yfgo-game.netmarble.com") = feed(
+        path,
+        """{"cache":{"updated":{
         "userFollower":[{"followerInfo":[{"type":1,"userId":11,"userName":"Renamed"},
             {"type":1,"userId":99,"userName":"New friend"}]}]
-        ${own?.let { ",\"userItem\":[{\"userId\":$it,\"itemId\":1,\"num\":1}]" }.orEmpty()}}}}""", host)
+        ${own?.let { ",\"userItem\":[{\"userId\":$it,\"itemId\":1,\"num\":1}]" }.orEmpty()}}}}""",
+        host,
+    )
 
     @Test fun nonCurrentOwnerGetsTheRosterAndCurrentMarkerDoesNotMove() {
-        login(7001); login(7002)
+        login(7001)
+        login(7002)
         top(7001)
         assertEquals(setOf("11"), CaptureTracker.rosters.value.getValue("7001").friends.keys)
         assertFalse("7002" in CaptureTracker.rosters.value)
@@ -33,7 +50,9 @@ class FriendRoutingTest {
     }
 
     @Test fun unknownOwnerAndDisagreeingOwnRowsLeaveEveryRosterUnchanged() {
-        login(7001); top(7001); login(7002)
+        login(7001)
+        top(7001)
+        login(7002)
         val before = CaptureTracker.rosters.value
         top(7003)
         assertEquals(before, CaptureTracker.rosters.value)
@@ -46,7 +65,9 @@ class FriendRoutingTest {
 
     @Test fun followerAndBattleFallbackOnlyUpdateKnownFriends() {
         for (path in listOf("follower/list", "battle/result")) {
-            CaptureTracker.delete(); login(7001); top(7001)
+            CaptureTracker.delete()
+            login(7001)
+            top(7001)
             followers(path)
             val friends = CaptureTracker.rosters.value.getValue("7001").friends
             assertEquals(setOf("11"), friends.keys)
@@ -56,7 +77,10 @@ class FriendRoutingTest {
 
     @Test fun followerAndBattleWithOwnRowsCanAddFriendsToThatAccount() {
         for (path in listOf("follower/list", "battle/result")) {
-            CaptureTracker.delete(); login(7001); top(7001); login(7002)
+            CaptureTracker.delete()
+            login(7001)
+            top(7001)
+            login(7002)
             followers(path, own = 7001)
             assertEquals(setOf("11", "99"), CaptureTracker.rosters.value.getValue("7001").friends.keys)
             assertFalse("7002" in CaptureTracker.rosters.value)

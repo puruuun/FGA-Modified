@@ -1,7 +1,14 @@
 package io.github.fate_grand_automata.scripts
-
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.weekly.MissionKind
+import io.github.fate_grand_automata.scripts.weekly.RouteMission
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import io.github.fate_grand_automata.scripts.weekly.WeeklyLauncherPolicy
+import io.github.fate_grand_automata.scripts.weekly.WeeklyMissionSelection
+import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteSolver
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class WeeklyMissionSelectionTest {
     private fun mission(id: Int, kind: MissionKind = MissionKind.QuestClear) =
@@ -25,7 +32,10 @@ class WeeklyMissionSelectionTest {
     @Test fun `prune keeps this week and all other servers`() {
         val current = "JP:100473:1"
         val other = "KR:100472:2"
-        assertEquals(setOf(current, other), WeeklyMissionSelection.prune(setOf(current, other, "JP:100472:2"), "JP", 100473))
+        assertEquals(
+            setOf(current, other),
+            WeeklyMissionSelection.prune(setOf(current, other, "JP:100472:2"), "JP", 100473),
+        )
     }
 
     @Test fun `unchecked mission only useful quest disappears from plan`() {

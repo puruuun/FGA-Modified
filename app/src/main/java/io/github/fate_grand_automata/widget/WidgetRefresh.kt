@@ -26,7 +26,9 @@ object WidgetRefresh {
     /** Bumped on every update of the placed widgets, so live Glance sessions re-read the widget settings. */
     internal val revision = updates.asStateFlow()
 
-    internal var updateService: suspend (Context) -> Unit = { updateReceiverWidgets(it, ServiceWidgetReceiver::class.java, ServiceWidget()) }
+    internal var updateService: suspend (Context) -> Unit = {
+        updateReceiverWidgets(it, ServiceWidgetReceiver::class.java, ServiceWidget())
+    }
     internal var updateAp: suspend (Context) -> Unit = { ApWidgetRefresh.updateAll(it) }
 
     /**

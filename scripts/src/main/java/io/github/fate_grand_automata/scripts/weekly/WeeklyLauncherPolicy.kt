@@ -1,7 +1,11 @@
 package io.github.fate_grand_automata.scripts.weekly
 
 /** D-14: down the content means finger UP. Shared by home and every chapter list. */
-enum class ListSearchDirection { Down, Up;
+enum class ListSearchDirection {
+    Down,
+    Up,
+    ;
+
     fun fingerY(start: Int, end: Int): Pair<Int, Int> =
         if (this == Down) maxOf(start, end) to minOf(start, end) else minOf(start, end) to maxOf(start, end)
 }

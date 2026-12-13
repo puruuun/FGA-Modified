@@ -19,7 +19,7 @@ enum class FaceCardReasonKind {
     ChainPriority,
     NpMatchingShuffle,
     HakunoShuffle,
-    CardCountStart
+    CardCountStart,
 }
 
 /**
@@ -30,7 +30,7 @@ data class FaceCardReason(
     val kind: FaceCardReasonKind,
     val entry: Int? = null,
     val profile: Int = 0,
-    val turnSplit: Boolean = false
+    val turnSplit: Boolean = false,
 )
 
 data class FaceCardCheckDecision(val enabled: Boolean, val reason: FaceCardReason?) {
@@ -65,9 +65,13 @@ object FaceCardCheckPolicy {
      * A stored Always counts as None while Chain Priority is hidden, as it did before the feature (#654). Shown, it
      * acts as With NP or Always, and both need the check.
      */
-    fun braveChainsForCheck(stored: List<BraveChainEnum>, chainShown: Boolean) =
-        if (chainShown) stored
-        else stored.map { ChainPriorityAvailability.effectiveBraveChain(it, chainShown = false, chainPriorityOn = false) }
+    fun braveChainsForCheck(stored: List<BraveChainEnum>, chainShown: Boolean) = if (chainShown) {
+        stored
+    } else {
+        stored.map {
+            ChainPriorityAvailability.effectiveBraveChain(it, chainShown = false, chainPriorityOn = false)
+        }
+    }
 
     /** The settings of one execution profile that matter to the decision, as stored (legacy values included). */
     data class ProfileInput(
@@ -81,7 +85,7 @@ object FaceCardCheckPolicy {
         val servantPriorities: List<Boolean>,
         val braveChains: List<BraveChainEnum>,
         /** Chain Priority switch per entry; left empty while the feature is hidden. */
-        val chainPriorities: List<Boolean> = emptyList()
+        val chainPriorities: List<Boolean> = emptyList(),
     ) {
         companion object {
             fun of(source: IExecutionProfile, chainShown: Boolean = ChainPriorityAvailability.SHOWN) = ProfileInput(
@@ -93,7 +97,7 @@ object FaceCardCheckPolicy {
                 legacyServantPriority = source.useServantPriority,
                 servantPriorities = source.useServantPriorities,
                 braveChains = braveChainsForCheck(source.braveChains, chainShown),
-                chainPriorities = if (chainShown) source.useChainPriorities else emptyList()
+                chainPriorities = if (chainShown) source.useChainPriorities else emptyList(),
             )
         }
     }
@@ -107,7 +111,7 @@ object FaceCardCheckPolicy {
         val secondary: ProfileInput,
         /** Only considered when the secondary and tertiary starts are both active. */
         val tertiaryStartEnabled: Boolean = false,
-        val tertiary: ProfileInput = secondary
+        val tertiary: ProfileInput = secondary,
     ) {
         companion object {
             fun of(config: IBattleConfig, chainShown: Boolean = ChainPriorityAvailability.SHOWN) = Input(
@@ -118,8 +122,11 @@ object FaceCardCheckPolicy {
                 secondary = ProfileInput.of(config.secondaryExecution, chainShown),
                 // Read only when the secondary start is on, like BattleExecution does.
                 tertiaryStartEnabled = config.secondaryStartEnabled && config.tertiaryStartEnabled,
-                tertiary = if (config.secondaryStartEnabled && config.tertiaryStartEnabled)
-                    ProfileInput.of(config.tertiaryExecution, chainShown) else ProfileInput.of(config.secondaryExecution, chainShown)
+                tertiary = if (config.secondaryStartEnabled && config.tertiaryStartEnabled) {
+                    ProfileInput.of(config.tertiaryExecution, chainShown)
+                } else {
+                    ProfileInput.of(config.secondaryExecution, chainShown)
+                },
             )
         }
     }
@@ -133,7 +140,7 @@ object FaceCardCheckPolicy {
         return listOfNotNull(
             input.primary,
             input.secondary.takeIf { cardCount && input.secondaryStartEnabled },
-            input.tertiary.takeIf { cardCount && input.secondaryStartEnabled && input.tertiaryStartEnabled }
+            input.tertiary.takeIf { cardCount && input.secondaryStartEnabled && input.tertiaryStartEnabled },
         )
     }
 
@@ -198,14 +205,17 @@ object FaceCardCheckPolicy {
 
     // The last value of every per-entry list repeats, so visiting each position covers every entry.
     private fun entryCount(profile: ProfileInput) = maxOf(
-        1, profile.entryCount, profile.styles.size, profile.servantPriorities.size, profile.braveChains.size,
-        profile.chainPriorities.size
+        1,
+        profile.entryCount,
+        profile.styles.size,
+        profile.servantPriorities.size,
+        profile.braveChains.size,
+        profile.chainPriorities.size,
     )
 
-    private fun hasHakunoShuffle(command: String): Boolean =
-        runCatching {
-            AutoSkillCommand.parse(command).stages.any { turns ->
-                turns.any { actions -> actions.any { it is AutoSkillAction.ShuffleUntil } }
-            }
-        }.getOrDefault(false)
+    private fun hasHakunoShuffle(command: String): Boolean = runCatching {
+        AutoSkillCommand.parse(command).stages.any { turns ->
+            turns.any { actions -> actions.any { it is AutoSkillAction.ShuffleUntil } }
+        }
+    }.getOrDefault(false)
 }

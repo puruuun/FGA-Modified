@@ -4,10 +4,28 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.GameServer
-import io.github.fate_grand_automata.scripts.locations.SupportSkillLayout
 import io.github.fate_grand_automata.scripts.locations.SupportScoreLayout
+import io.github.fate_grand_automata.scripts.locations.SupportSkillLayout
 import io.github.fate_grand_automata.scripts.prefs.ISupportPreferences
-import io.github.fate_grand_automata.scripts.supportSelection.*
+import io.github.fate_grand_automata.scripts.supportSelection.AppendSkillSelection
+import io.github.fate_grand_automata.scripts.supportSelection.CESelection
+import io.github.fate_grand_automata.scripts.supportSelection.EngineSupportScoreReader
+import io.github.fate_grand_automata.scripts.supportSelection.EngineUnknownReason
+import io.github.fate_grand_automata.scripts.supportSelection.NoblePhantasmSelection
+import io.github.fate_grand_automata.scripts.supportSelection.NpLevelRead
+import io.github.fate_grand_automata.scripts.supportSelection.PreferredSupportSelection
+import io.github.fate_grand_automata.scripts.supportSelection.ServantSelection
+import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
+import io.github.fate_grand_automata.scripts.supportSelection.SupportBoundsFinder
+import io.github.fate_grand_automata.scripts.supportSelection.SupportFriendChecker
+import io.github.fate_grand_automata.scripts.supportSelection.SupportNpLevelReader
+import io.github.fate_grand_automata.scripts.supportSelection.SupportNpSelection
+import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
+import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreSelection
+import io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionGrandChecker
+import io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionResult
+import io.github.fate_grand_automata.scripts.supportSelection.SupportSkillDisplay
+import io.github.fate_grand_automata.scripts.supportSelection.SupportSkillLevelReader
 import io.github.lib_automata.Location
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
@@ -31,13 +49,14 @@ class AppendSupportTest {
         ceNames: List<String> = if (characters.isEmpty()) listOf("CE") else emptyList(),
         npEnabled: Boolean = false,
         minimumNp: Int = 5,
-        grandScoreEnabled: Boolean = false
+        grandScoreEnabled: Boolean = false,
     ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val prefs = mockk<ISupportPreferences>(relaxed = true)
         val normal = mockk<Pattern>()
         val append = mockk<Pattern>()
-        val scoreAnswers = mutableMapOf<SupportBounds, io.github.fate_grand_automata.scripts.supportSelection.EngineScore>()
+        val scoreAnswers =
+            mutableMapOf<SupportBounds, io.github.fate_grand_automata.scripts.supportSelection.EngineScore>()
         val scoreEngine = mockk<SupportScoreEngine>()
         val labels = Region(1644, 332, 500, 1091)
         val button = Location(1695, 260)
@@ -75,8 +94,13 @@ class AppendSupportTest {
                 mockk<Pattern>(relaxed = true).also { field ->
                     every { field.width } returns 60
                     every { field.height } returns 30
-                    every { with(api) { SupportScoreLayout.numberRegion(bound.region).getPattern(EngineSupportScoreReader.FIELD_TAG) } } returns field
-                    scoreAnswers[bound] = if (grandScoreEnabled) EngineAnswers.compound(0, 16) else EngineAnswers.ordinary(62)
+                    every {
+                        with(api) {
+                            SupportScoreLayout.numberRegion(bound.region).getPattern(EngineSupportScoreReader.FIELD_TAG)
+                        }
+                    } returns field
+                    scoreAnswers[bound] =
+                        if (grandScoreEnabled) EngineAnswers.compound(0, 16) else EngineAnswers.ordinary(62)
                 }
             }
             every { scoreEngine.unavailableReason } returns null
@@ -98,12 +122,20 @@ class AppendSupportTest {
             every { api.images[Images.SupportAppendSkills, null] } returns append
             every { api.useColor<Any?>(any()) } answers {
                 color = true
-                try { firstArg<() -> Any?>().invoke() } finally { color = false }
+                try {
+                    firstArg<() -> Any?>().invoke()
+                } finally {
+                    color = false
+                }
             }
             every { api.useSameSnapIn<Any?>(any()) } answers {
                 assertFalse(snapshot, "Display transitions must not reuse an outer normal-screen snapshot")
                 snapshot = true
-                try { firstArg<() -> Any?>().invoke() } finally { snapshot = false }
+                try {
+                    firstArg<() -> Any?>().invoke()
+                } finally {
+                    snapshot = false
+                }
             }
             every { with(api) { labels.exists(normal, any(), any()) } } answers {
                 assertTrue(color, "Grayscale cannot distinguish gold from cyan skill labels")
@@ -143,9 +175,23 @@ class AppendSupportTest {
             }
             display = SupportSkillDisplay(api)
             selector = AppendSkillSelection(api, prefs, display, reader)
-            preferred = PreferredSupportSelection(prefs, api, boundsFinder, friends, mockk<SupportSelectionGrandChecker>().also { every { it.isGrand(any()) } returns true }, servants, ces, mockk(relaxed = true), selector,
-                SupportScoreSelection(api, prefs, EngineSupportScoreReader(api, scoreEngine)), SupportNpSelection(api, prefs, npReader),
-                NoblePhantasmSelection(api), display)
+            preferred =
+                PreferredSupportSelection(
+                    prefs, api, boundsFinder, friends,
+                    mockk<SupportSelectionGrandChecker>().also {
+                        every {
+                            it.isGrand(any())
+                        } returns true
+                    },
+                    servants, ces, mockk(relaxed = true), selector,
+                    SupportScoreSelection(
+                        api,
+                        prefs,
+                        EngineSupportScoreReader(api, scoreEngine),
+                    ),
+                    SupportNpSelection(api, prefs, npReader),
+                    NoblePhantasmSelection(api), display,
+                )
         }
     }
 
@@ -235,7 +281,11 @@ class AppendSupportTest {
         }
     }
 
-    private fun Fixture.withEmptyList(scrollBarAtTop: Boolean, friendsOnly: Boolean = false, friendOnScreen: Boolean = false) {
+    private fun Fixture.withEmptyList(
+        scrollBarAtTop: Boolean,
+        friendsOnly: Boolean = false,
+        friendOnScreen: Boolean = false,
+    ) {
         every { boundsFinder.all() } returns emptyList()
         every { prefs.friendsOnly } returns friendsOnly
         every { friends.isFriend(any()) } returns friendOnScreen
@@ -244,22 +294,31 @@ class AppendSupportTest {
 
     @Test
     fun `empty list with the append check on is refreshed like any no match screen without a tap`() {
-        for (friendsOnly in listOf(false, true)) for (friendOnScreen in listOf(false, true)) for (top in listOf(true, false)) {
-            val f = Fixture()
-            f.view = SupportSkillDisplay.View.Unknown
-            f.withEmptyList(top, friendsOnly, friendOnScreen)
-            val result = f.preferred.select()
+        for (friendsOnly in listOf(false, true)) {
+            for (friendOnScreen in listOf(false, true)) {
+                for (top in listOf(true, false)) {
+                    val f = Fixture()
+                    f.view = SupportSkillDisplay.View.Unknown
+                    f.withEmptyList(top, friendsOnly, friendOnScreen)
+                    val result = f.preferred.select()
 
-            val legacy = Fixture(enabled = false)
-            legacy.withEmptyList(top, friendsOnly, friendOnScreen)
-            assertThat(result).isEqualTo(legacy.preferred.select())
-            assertThat(result).isEqualTo(
-                if (friendsOnly && !friendOnScreen) SupportSelectionResult.Refresh
-                else if (top) SupportSelectionResult.ScrollDown else SupportSelectionResult.EarlyRefresh
-            )
-            assertThat(f.taps).isEqualTo(0)
-            verify(exactly = 0) { with(f.api) { any<Region>().click(any()) } }
-            verify(exactly = 0) { with(f.api) { f.button.click(any()) } }
+                    val legacy = Fixture(enabled = false)
+                    legacy.withEmptyList(top, friendsOnly, friendOnScreen)
+                    assertThat(result).isEqualTo(legacy.preferred.select())
+                    assertThat(result).isEqualTo(
+                        if (friendsOnly && !friendOnScreen) {
+                            SupportSelectionResult.Refresh
+                        } else if (top) {
+                            SupportSelectionResult.ScrollDown
+                        } else {
+                            SupportSelectionResult.EarlyRefresh
+                        },
+                    )
+                    assertThat(f.taps).isEqualTo(0)
+                    verify(exactly = 0) { with(f.api) { any<Region>().click(any()) } }
+                    verify(exactly = 0) { with(f.api) { f.button.click(any()) } }
+                }
+            }
         }
     }
 
@@ -298,8 +357,17 @@ class AppendSupportTest {
     fun `normal and append use three and five separate regions and all required levels are ANDed`() {
         val row = Region(76, 408, 2356, 428)
         assertThat(SupportSkillLayout.levelRegions(row, false).map { it.x }).isEqualTo(listOf(1686, 1776, 1866))
-        assertThat(SupportSkillLayout.levelRegions(row, true).map { it.x }).isEqualTo(listOf(1686, 1761, 1836, 1911, 1986))
-        assertTrue(SupportSkillLevelReader.matches(listOf(false, true, true, true, true), listOf(false, true, true, true, true)))
+        assertThat(
+            SupportSkillLayout.levelRegions(row, true).map {
+                it.x
+            },
+        ).isEqualTo(listOf(1686, 1761, 1836, 1911, 1986))
+        assertTrue(
+            SupportSkillLevelReader.matches(
+                listOf(false, true, true, true, true),
+                listOf(false, true, true, true, true),
+            ),
+        )
         assertFalse(SupportSkillLevelReader.matches(List(5) { true }, listOf(false, true, true, true, true)))
         assertFalse(SupportSkillLevelReader.matches(List(5) { true }, List(4) { true }))
     }
@@ -477,7 +545,8 @@ class AppendSupportTest {
     @Test
     fun `unreadable NP rejects all candidates without append switching or selection`() {
         val f = Fixture(npEnabled = true)
-        every { f.npReader.readLevel(any(), any(), any()) } returns NpLevelRead(null, "fast=LowConfidence recovery=LowConfidence")
+        every { f.npReader.readLevel(any(), any(), any()) } returns
+            NpLevelRead(null, "fast=LowConfidence recovery=LowConfidence")
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.EarlyRefresh)
         assertThat(f.taps).isEqualTo(0)
         verify(exactly = 0) { f.reader.read(any(), any()) }
@@ -494,7 +563,8 @@ class AppendSupportTest {
 
     @Test
     fun `NP only filter works without servant CE or friend name images`() {
-        val f = Fixture(enabled = false, characters = emptyList(), ceNames = emptyList(), npEnabled = true, minimumNp = 3)
+        val f =
+            Fixture(enabled = false, characters = emptyList(), ceNames = emptyList(), npEnabled = true, minimumNp = 3)
         assertThat(f.preferred.select()).isEqualTo(SupportSelectionResult.Done)
         assertThat(f.taps).isEqualTo(0)
         verify(exactly = 1) { f.npReader.readLevel(f.first, any(), any()) }

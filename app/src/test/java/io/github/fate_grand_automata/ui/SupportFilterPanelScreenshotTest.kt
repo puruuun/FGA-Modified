@@ -10,9 +10,9 @@ import io.github.fate_grand_automata.capture.CaptureLauncherFixture
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
+import io.github.fate_grand_automata.ui.launcher.LAUNCHER_RESET_ALL_TAG
+import io.github.fate_grand_automata.ui.launcher.LAUNCHER_SETTINGS_LIST_TAG
 import io.github.fate_grand_automata.ui.launcher.LauncherPanel
-import io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag
-import io.github.fate_grand_automata.ui.launcher.LauncherSettingsListTag
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncher
 import org.junit.Rule
 import org.junit.Test
@@ -27,11 +27,13 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36])
 class SupportFilterPanelScreenshotTest(private val locale: String, private val dark: Boolean) {
     companion object {
-        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}_dark{1}")
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}_dark{1}")
         fun cases() = listOf(arrayOf<Any>("ko", false), arrayOf<Any>("ko", true), arrayOf<Any>("ja", false))
     }
 
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -40,9 +42,10 @@ class SupportFilterPanelScreenshotTest(private val locale: String, private val d
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         fixture.core.captureTrackerEnabled.set(true)
         compose.shoot("ui718", "SupportFilterPanel", 840, 900, dark = dark, locale = locale, beforeCapture = {
-            compose.onNodeWithTag(LauncherSettingsListTag).performScrollToNode(hasTestTag(LauncherResetAllTag))
+            compose.onNodeWithTag(LAUNCHER_SETTINGS_LIST_TAG).performScrollToNode(hasTestTag(LAUNCHER_RESET_ALL_TAG))
         }) {
-            ScriptLauncher(ScriptModeEnum.Battle, {}, fixture.prefs, fixture.core, initialPanel = LauncherPanel.SupportFilter)
+            ScriptLauncher(ScriptModeEnum.Battle, {
+            }, fixture.prefs, fixture.core, initialPanel = LauncherPanel.SupportFilter)
         }
     }
 

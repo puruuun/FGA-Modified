@@ -20,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class SupportThumbnailIndex(private val kindFolder: () -> DocumentFile?) {
     private val lock = Mutex()
+
     @Volatile private var children: Map<String, DocumentFile>? = null
     private val resolved = ConcurrentHashMap<String, Found>()
 
@@ -34,7 +35,8 @@ class SupportThumbnailIndex(private val kindFolder: () -> DocumentFile?) {
                 .also { children = it }
         }.let { all ->
             // Same lookup as StorageProvider.readSupportImage: a legacy "No.444" request finds its renamed folder.
-            all[name] ?: ServantPortraitFolder.resolve(name, all.filterValues { it.isDirectory }.keys.toList())?.let(all::get)
+            all[name]
+                ?: ServantPortraitFolder.resolve(name, all.filterValues { it.isDirectory }.keys.toList())?.let(all::get)
         }
         val uri = entry?.let(::firstImage)?.uri
         resolved[name] = Found(uri)
@@ -56,7 +58,8 @@ class SupportThumbnailIndex(private val kindFolder: () -> DocumentFile?) {
 
     private fun isImage(file: DocumentFile): Boolean {
         val name = file.name?.lowercase() ?: return false
-        return !name.contains("nomedia") && (name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".webp"))
+        return !name.contains("nomedia") &&
+            (name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".webp"))
     }
 
     companion object {

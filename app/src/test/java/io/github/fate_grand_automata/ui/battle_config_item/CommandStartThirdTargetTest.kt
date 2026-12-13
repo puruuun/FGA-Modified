@@ -55,8 +55,7 @@ class CommandStartThirdTargetTest {
         composeRule.waitForIdle()
     }
 
-    private fun shown(text: String) =
-        composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+    private fun shown(text: String) = composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
     @Test
     fun thirdTargetDefaultsAreOffServantThreeWithSecondTargetColourDefaults() {
@@ -74,7 +73,8 @@ class CommandStartThirdTargetTest {
     @Test
     fun oldExportsImportWithTheThirdTargetOff() {
         val config = config("third_old_export")
-        val old = "{\"command_start_mode\":\"CardCount\",\"secondary_start_enabled\":true,\"secondary_start_card_count\":3}"
+        val old =
+            "{\"command_start_mode\":\"CardCount\",\"secondary_start_enabled\":true,\"secondary_start_card_count\":3}"
         config.import(BattleConfigFile.decode(old))
         assertEquals(true, config.secondaryStartEnabled.get())
         assertEquals(3, config.secondaryStartCardCount.get())

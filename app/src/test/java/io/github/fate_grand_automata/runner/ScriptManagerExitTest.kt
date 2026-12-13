@@ -25,7 +25,7 @@ class ScriptManagerExitTest {
             cleanup = {
                 calls.add("cleanup")
                 cleanupRan = true
-            }
+            },
         )
 
         assertTrue(cleanupRan)
@@ -49,7 +49,7 @@ class ScriptManagerExitTest {
             cleanup = {
                 calls.add("cleanup")
                 cleanupRan = true
-            }
+            },
         )
 
         assertTrue(cleanupRan)
@@ -74,14 +74,14 @@ class ScriptManagerExitTest {
                 minTurnsPerRun = 1,
                 averageTurnsPerRun = 1.0,
                 maxTurnsPerRun = 1,
-            )
+            ),
         )
 
         performScriptExitCaptureAndCleanup(
             e = exitException,
             onScriptEnd = { calls.add("onScriptEnd") },
             discardRun = { calls.add("discardRun") },
-            cleanup = { calls.add("cleanup") }
+            cleanup = { calls.add("cleanup") },
         )
 
         assertEquals(listOf("onScriptEnd", "cleanup"), calls)

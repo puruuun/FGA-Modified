@@ -22,8 +22,11 @@ class ParsedResponse(
         "replacesAccount=$replacesAccount)"
 
     private companion object {
-        fun sameSections(a: AccountState.Sections?, b: AccountState.Sections?): Boolean =
-            if (a == null || b == null) a === b
-            else a.replaced == b.replaced && a.updated == b.updated && a.deleted == b.deleted && a.serverTime == b.serverTime
+        fun sameSections(a: AccountState.Sections?, b: AccountState.Sections?): Boolean = if (a == null || b == null) {
+            a === b
+        } else {
+            a.replaced == b.replaced && a.updated == b.updated && a.deleted == b.deleted &&
+                a.serverTime == b.serverTime
+        }
     }
 }

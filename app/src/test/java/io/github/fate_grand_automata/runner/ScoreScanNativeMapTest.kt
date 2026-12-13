@@ -57,17 +57,19 @@ class ScoreScanNativeMapTest {
     }
 
     @Test
-    fun `a field lands on the native pixels the script means, within the two half-pixel roundings of the 720p capture`() {
-        for (case in cases) for (field in fields) {
-            val native = case.map.toNative(case.transformer.toImage(field))
-            val screen = case.transformer.toScreen(field)
-            val tolerance = ceil(maxOf(case.map.scaleX, case.map.scaleY))
-            val label = "${case.display} ${case.offsets} $field: native $native, screen $screen"
-            assertTrue(abs(native.x - screen.x) <= tolerance, label)
-            assertTrue(abs(native.y - screen.y) <= tolerance, label)
-            assertTrue(abs(native.x + native.width - screen.x - screen.width) <= tolerance, label)
-            assertTrue(abs(native.y + native.height - screen.y - screen.height) <= tolerance, label)
-            assertTrue(native in Region(Location(), case.landscape), label)
+    fun `a field lands on the native pixels the script means, within two half-pixel roundings of the 720p capture`() {
+        for (case in cases) {
+            for (field in fields) {
+                val native = case.map.toNative(case.transformer.toImage(field))
+                val screen = case.transformer.toScreen(field)
+                val tolerance = ceil(maxOf(case.map.scaleX, case.map.scaleY))
+                val label = "${case.display} ${case.offsets} $field: native $native, screen $screen"
+                assertTrue(abs(native.x - screen.x) <= tolerance, label)
+                assertTrue(abs(native.y - screen.y) <= tolerance, label)
+                assertTrue(abs(native.x + native.width - screen.x - screen.width) <= tolerance, label)
+                assertTrue(abs(native.y + native.height - screen.y - screen.height) <= tolerance, label)
+                assertTrue(native in Region(Location(), case.landscape), label)
+            }
         }
     }
 

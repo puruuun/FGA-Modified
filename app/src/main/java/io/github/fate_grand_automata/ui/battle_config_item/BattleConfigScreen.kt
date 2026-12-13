@@ -52,8 +52,8 @@ import io.github.fate_grand_automata.prefs.core.ExecutionProfileCore
 import io.github.fate_grand_automata.scripts.enums.CardAffinityEnum
 import io.github.fate_grand_automata.scripts.enums.CardPrioritySplit
 import io.github.fate_grand_automata.scripts.enums.CardPriorityStyle
-import io.github.fate_grand_automata.scripts.enums.SpamEnum
 import io.github.fate_grand_automata.scripts.enums.CommandStartMode
+import io.github.fate_grand_automata.scripts.enums.SpamEnum
 import io.github.fate_grand_automata.scripts.models.CardPriorityPerWave
 import io.github.fate_grand_automata.scripts.models.CardScore
 import io.github.fate_grand_automata.scripts.models.PerEntrySettings
@@ -73,15 +73,13 @@ import io.github.fate_grand_automata.util.stringRes
 import io.github.fate_grand_automata.util.toSp
 
 @Composable
-fun BattleConfigScreen(
-    vm: BattleConfigScreenViewModel,
-    navigate: (BattleConfigDestination) -> Unit
-) {
+fun BattleConfigScreen(vm: BattleConfigScreenViewModel, navigate: (BattleConfigDestination) -> Unit) {
     val context = LocalContext.current
 
-    val battleConfigExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        vm.export(context, uri)
-    }
+    val battleConfigExport =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            vm.export(context, uri)
+        }
 
     val maxSkillText by vm.maxSkillText.collectAsState("")
 
@@ -97,7 +95,7 @@ fun BattleConfigScreen(
             vm.delete()
             navigate(BattleConfigDestination.Back)
         },
-        navigate = navigate
+        navigate = navigate,
     )
 }
 
@@ -117,7 +115,7 @@ internal fun BattleConfigContent(
     onExport: () -> Unit,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
-    navigate: (BattleConfigDestination) -> Unit
+    navigate: (BattleConfigDestination) -> Unit,
 ) {
     val startMode by config.commandStartMode.remember()
     val secondEnabled by config.secondaryStartEnabled.remember()
@@ -127,7 +125,7 @@ internal fun BattleConfigContent(
     AdaptiveColumns { twoColumns ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxSize(),
         ) {
             val deleteConfirmDialog = FgaDialog()
             deleteConfirmDialog.build {
@@ -136,7 +134,7 @@ internal fun BattleConfigContent(
 
                 buttons(
                     onSubmit = onDelete,
-                    okLabel = stringResource(R.string.battle_config_item_delete_confirm_ok)
+                    okLabel = stringResource(R.string.battle_config_item_delete_confirm_ok),
                 )
             }
 
@@ -149,13 +147,13 @@ internal fun BattleConfigContent(
                         IconButton(onClick = { actionsExpanded = true }) {
                             Icon(
                                 Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.p_more_options)
+                                contentDescription = stringResource(R.string.p_more_options),
                             )
                         }
 
                         DropdownMenu(
                             expanded = actionsExpanded,
-                            onDismissRequest = { actionsExpanded = false }
+                            onDismissRequest = { actionsExpanded = false },
                         ) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.battle_config_item_export)) },
@@ -163,7 +161,7 @@ internal fun BattleConfigContent(
                                 onClick = {
                                     actionsExpanded = false
                                     onExport()
-                                }
+                                },
                             )
 
                             DropdownMenuItem(
@@ -172,31 +170,31 @@ internal fun BattleConfigContent(
                                 onClick = {
                                     actionsExpanded = false
                                     onCopy()
-                                }
+                                },
                             )
 
                             DropdownMenuItem(
                                 text = {
                                     Text(
                                         stringResource(R.string.battle_config_item_delete),
-                                        color = MaterialTheme.colorScheme.error
+                                        color = MaterialTheme.colorScheme.error,
                                     )
                                 },
                                 leadingIcon = {
                                     Icon(
                                         Icons.Default.Delete,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.error
+                                        tint = MaterialTheme.colorScheme.error,
                                     )
                                 },
                                 onClick = {
                                     actionsExpanded = false
                                     deleteConfirmDialog.show()
-                                }
+                                },
                             )
                         }
                     }
-                }
+                },
             )
 
             Box(modifier = Modifier.weight(1f)) {
@@ -204,7 +202,7 @@ internal fun BattleConfigContent(
                     // Two independent column groups; the staggered grid lays them side by side.
                     LazyVerticalStaggeredGrid(
                         columns = StaggeredGridCells.Fixed(2),
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
                     ) {
                         item {
                             Column {
@@ -220,7 +218,7 @@ internal fun BattleConfigContent(
                                 SupportGroup(
                                     config = config.support,
                                     goToPreferred = { navigate(BattleConfigDestination.PreferredSupport) },
-                                    maxSkillText = maxSkillText
+                                    maxSkillText = maxSkillText,
                                 )
                                 CommandStartGroup(config)
                                 ShuffleCardsGroup(config)
@@ -229,7 +227,7 @@ internal fun BattleConfigContent(
                     }
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
                     ) {
                         item { NameCard(config) }
 
@@ -241,7 +239,7 @@ internal fun BattleConfigContent(
                             SupportGroup(
                                 config = config.support,
                                 goToPreferred = { navigate(BattleConfigDestination.PreferredSupport) },
-                                maxSkillText = maxSkillText
+                                maxSkillText = maxSkillText,
                             )
                         }
 
@@ -257,31 +255,31 @@ internal fun BattleConfigContent(
 
 @Composable
 private fun NameCard(config: BattleConfigCore) {
-                    Card(
-                        modifier = Modifier
-                            .padding(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    ) {
-                        Column {
-                            config.name.EditTextPreference(
-                                title = stringResource(R.string.p_battle_config_name),
-                                validate = { it.isNotBlank() },
-                                singleLine = true
-                            )
+    Card(
+        modifier = Modifier
+            .padding(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    ) {
+        Column {
+            config.name.EditTextPreference(
+                title = stringResource(R.string.p_battle_config_name),
+                validate = { it.isNotBlank() },
+                singleLine = true,
+            )
 
-                            HorizontalDivider()
+            HorizontalDivider()
 
-                            val notesHint = stringResource(R.string.battle_config_notes_hint)
+            val notesHint = stringResource(R.string.battle_config_notes_hint)
 
-                            config.notes.EditTextPreference(
-                                title = stringResource(R.string.p_battle_config_notes),
-                                summary = { it.ifBlank { notesHint } }
-                            )
-                        }
-                    }
+            config.notes.EditTextPreference(
+                title = stringResource(R.string.p_battle_config_notes),
+                summary = { it.ifBlank { notesHint } },
+            )
+        }
+    }
 }
 
 @Composable
@@ -289,47 +287,50 @@ private fun CommandsCard(
     config: BattleConfigCore,
     cardCountMode: Boolean,
     showSecond: Boolean,
-    navigate: (BattleConfigDestination) -> Unit
+    navigate: (BattleConfigDestination) -> Unit,
 ) {
     val thirdEnabled by config.tertiaryStartEnabled.remember()
     val showThird = showSecond && thirdEnabled
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    ) {
-                        Column {
-                            SkillCommandGroup(
-                                config = config.execution,
-                            supportPrefs = config.support,
-                                title = if (cardCountMode) stringResource(R.string.command_start_edit_command, 1)
-                                    else stringResource(R.string.p_battle_config_cmd),
-                                openSkillMaker = { navigate(BattleConfigDestination.SkillMaker()) }
-                            )
-                            if (showSecond) {
-                                HorizontalDivider()
-                                SkillCommandGroup(
-                                    config = config.secondaryExecution,
-                                supportPrefs = config.support,
-                                    title = stringResource(R.string.command_start_edit_command, 2),
-                                    openSkillMaker = { navigate(BattleConfigDestination.SkillMaker(1)) }
-                                )
-                            }
-                            if (showThird) {
-                                HorizontalDivider()
-                                SkillCommandGroup(
-                                    config = config.tertiaryExecution,
-                                    supportPrefs = config.support,
-                                    title = stringResource(R.string.command_start_edit_command, 3),
-                                    openSkillMaker = { navigate(BattleConfigDestination.SkillMaker(2)) }
-                                )
-                            }
-                        }
-                    }
+    Card(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    ) {
+        Column {
+            SkillCommandGroup(
+                config = config.execution,
+                supportPrefs = config.support,
+                title = if (cardCountMode) {
+                    stringResource(R.string.command_start_edit_command, 1)
+                } else {
+                    stringResource(R.string.p_battle_config_cmd)
+                },
+                openSkillMaker = { navigate(BattleConfigDestination.SkillMaker()) },
+            )
+            if (showSecond) {
+                HorizontalDivider()
+                SkillCommandGroup(
+                    config = config.secondaryExecution,
+                    supportPrefs = config.support,
+                    title = stringResource(R.string.command_start_edit_command, 2),
+                    openSkillMaker = { navigate(BattleConfigDestination.SkillMaker(1)) },
+                )
+            }
+            if (showThird) {
+                HorizontalDivider()
+                SkillCommandGroup(
+                    config = config.tertiaryExecution,
+                    supportPrefs = config.support,
+                    title = stringResource(R.string.command_start_edit_command, 3),
+                    openSkillMaker = { navigate(BattleConfigDestination.SkillMaker(2)) },
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -337,105 +338,108 @@ private fun SummaryCard(
     config: BattleConfigCore,
     cardCountMode: Boolean,
     showSecond: Boolean,
-    navigate: (BattleConfigDestination) -> Unit
+    navigate: (BattleConfigDestination) -> Unit,
 ) {
     val thirdEnabled by config.tertiaryStartEnabled.remember()
     val showThird = showSecond && thirdEnabled
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 5.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    ) {
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .height(IntrinsicSize.Min)
-                            ) {
-                                config.materials.Materials(Modifier.weight(1f))
+    Card(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 5.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    ) {
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .height(IntrinsicSize.Min),
+            ) {
+                config.materials.Materials(Modifier.weight(1f))
 
-                                VerticalDivider()
+                VerticalDivider()
 
-                                val spam by config.spam.remember()
-                                val spamEnabled = remember(spam) {
-                                    spam.any { servant ->
-                                        servant.np.spam != SpamEnum.None
-                                                || servant.skills.any { it.spam != SpamEnum.None }
-                                    }
-                                }
-
-                                ConfigSummaryCell(
-                                    label = stringResource(R.string.p_spam_spam),
-                                    onClick = { navigate(BattleConfigDestination.Spam) },
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    ConfigSummaryValue(
-                                        stringResource(
-                                            if (spamEnabled) R.string.config_state_on
-                                            else R.string.config_state_off
-                                        )
-                                    )
-                                }
-
-                                VerticalDivider()
-
-                                ServerSelection(config, Modifier.weight(1f))
-
-                                VerticalDivider()
-
-                                PartySelection(config, Modifier.weight(1f))
-
-                                VerticalDivider()
-
-                                RaidDelay(config = config, modifier = Modifier.weight(1f))
-
-                                VerticalDivider()
-
-                                TurnLimitRetreat(
-                                    config = config,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-
-                            HorizontalDivider()
-
-                            if (cardCountMode) {
-                                ProfilePriorityPreference(config.execution, 0, navigate)
-                            } else {
-                                Preference(
-                                    title = { Text(stringResource(R.string.p_battle_config_card_priority)) },
-                                    summary = { CardPrioritySummary(config.execution) },
-                                    onClick = { navigate(BattleConfigDestination.CardPriority()) }
-                                )
-                            }
-                            if (showSecond) {
-                                HorizontalDivider()
-                                ProfilePriorityPreference(config.secondaryExecution, 1, navigate)
-                            }
-                            if (showThird) {
-                                HorizontalDivider()
-                                ProfilePriorityPreference(config.tertiaryExecution, 2, navigate)
-                            }
-                            HorizontalDivider()
-                            FaceCardCheckLine(config)
-                        }
+                val spam by config.spam.remember()
+                val spamEnabled = remember(spam) {
+                    spam.any { servant ->
+                        servant.np.spam != SpamEnum.None ||
+                            servant.skills.any { it.spam != SpamEnum.None }
                     }
+                }
+
+                ConfigSummaryCell(
+                    label = stringResource(R.string.p_spam_spam),
+                    onClick = { navigate(BattleConfigDestination.Spam) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    ConfigSummaryValue(
+                        stringResource(
+                            if (spamEnabled) {
+                                R.string.config_state_on
+                            } else {
+                                R.string.config_state_off
+                            },
+                        ),
+                    )
+                }
+
+                VerticalDivider()
+
+                ServerSelection(config, Modifier.weight(1f))
+
+                VerticalDivider()
+
+                PartySelection(config, Modifier.weight(1f))
+
+                VerticalDivider()
+
+                RaidDelay(config = config, modifier = Modifier.weight(1f))
+
+                VerticalDivider()
+
+                TurnLimitRetreat(
+                    config = config,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            HorizontalDivider()
+
+            if (cardCountMode) {
+                ProfilePriorityPreference(config.execution, 0, navigate)
+            } else {
+                Preference(
+                    title = { Text(stringResource(R.string.p_battle_config_card_priority)) },
+                    summary = { CardPrioritySummary(config.execution) },
+                    onClick = { navigate(BattleConfigDestination.CardPriority()) },
+                )
+            }
+            if (showSecond) {
+                HorizontalDivider()
+                ProfilePriorityPreference(config.secondaryExecution, 1, navigate)
+            }
+            if (showThird) {
+                HorizontalDivider()
+                ProfilePriorityPreference(config.tertiaryExecution, 2, navigate)
+            }
+            HorizontalDivider()
+            FaceCardCheckLine(config)
+        }
+    }
 }
 
 @Composable
 private fun ProfilePriorityPreference(
     profile: ExecutionProfileCore,
     index: Int,
-    navigate: (BattleConfigDestination) -> Unit
+    navigate: (BattleConfigDestination) -> Unit,
 ) {
     Preference(
         title = { Text(stringResource(R.string.command_start_edit_priority, index + 1)) },
         summary = { CardPrioritySummary(profile) },
-        onClick = { navigate(BattleConfigDestination.CardPriority(index)) }
+        onClick = { navigate(BattleConfigDestination.CardPriority(index)) },
     )
 }
 
@@ -460,7 +464,7 @@ private fun profileInput(profile: ExecutionProfileCore): FaceCardCheckPolicy.Pro
         servantPriorities = servantPriorities,
         braveChains = FaceCardCheckPolicy.braveChainsForCheck(braveChains, ChainPriorityAvailability.SHOWN),
         // Same as the battle: a stored "on" counts as off while Chain Priority is hidden.
-        chainPriorities = if (ChainPriorityAvailability.SHOWN) chainPriorities else emptyList()
+        chainPriorities = if (ChainPriorityAvailability.SHOWN) chainPriorities else emptyList(),
     )
 }
 
@@ -479,7 +483,7 @@ private fun FaceCardCheckLine(config: BattleConfigCore) {
     val tertiary = profileInput(config.tertiaryExecution)
 
     val decision = FaceCardCheckPolicy.decide(
-        FaceCardCheckPolicy.Input(startMode, secondEnabled, shuffle, primary, secondary, thirdEnabled, tertiary)
+        FaceCardCheckPolicy.Input(startMode, secondEnabled, shuffle, primary, secondary, thirdEnabled, tertiary),
     )
     val text = decision.reason?.takeIf { decision.enabled }?.let {
         stringResource(R.string.face_card_check_auto_on, faceCardReasonText(it))
@@ -488,7 +492,7 @@ private fun FaceCardCheckLine(config: BattleConfigCore) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
     )
 }
 
@@ -513,7 +517,7 @@ private val CardScore.color: Color
         return colorResource(getColorRes())
     }
 
-internal const val ChainSummaryTag = "chainSummary"
+internal const val CHAIN_SUMMARY_TAG = "chainSummary"
 
 /**
  * One row per wave or turn entry. Each row shows the list that matches the entry's own style,
@@ -537,7 +541,7 @@ private fun CardPrioritySummary(profile: ExecutionProfileCore) {
 
     Column(
         modifier = Modifier
-            .padding(vertical = 5.dp)
+            .padding(vertical = 5.dp),
     ) {
         cardPriority.forEachIndexed { wave, affinityPriorities ->
             val servantStyle = PerEntrySettings.at(effectiveStyles, wave, CardPriorityStyle.Affinity) ==
@@ -546,18 +550,24 @@ private fun CardPrioritySummary(profile: ExecutionProfileCore) {
             val chainPriorityOn = ChainPriorityAvailability.SHOWN && !servantStyle &&
                 PerEntrySettings.at(chainFlags, wave, false)
             val priorities: List<Pair<String, CardScore>> =
-                if (servantStyle) servantCards.atWave(wave).map { it.toString() to CardScore(it.type, CardAffinityEnum.Normal) }
-                else affinityPriorities.map { it.toString() to it }
+                if (servantStyle) {
+                    servantCards.atWave(wave).map {
+                        it.toString() to
+                            CardScore(it.type, CardAffinityEnum.Normal)
+                    }
+                } else {
+                    affinityPriorities.map { it.toString() to it }
+                }
             Row(
                 modifier = Modifier
                     .padding(vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     (if (split == CardPrioritySplit.Turn) "T" else "W") + "${wave + 1}: ",
                     modifier = Modifier
                         .padding(end = 16.dp),
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
                 )
 
                 Column {
@@ -565,8 +575,8 @@ private fun CardPrioritySummary(profile: ExecutionProfileCore) {
                         Card(
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
                         ) {
                             val priorityString = buildAnnotatedString {
                                 priorities.forEachIndexed { index, it ->
@@ -577,14 +587,14 @@ private fun CardPrioritySummary(profile: ExecutionProfileCore) {
                                                 fontWeight = MaterialTheme.typography.bodyMedium.fontWeight,
                                                 fontSize = MaterialTheme.typography.bodyMedium.fontSize,
                                                 letterSpacing = MaterialTheme.typography.bodyMedium.letterSpacing,
-                                            )
+                                            ),
                                         ) {
                                             append(",")
                                         }
                                         withStyle(
                                             style = SpanStyle(
-                                                letterSpacing = 4.dp.toSp()
-                                            )
+                                                letterSpacing = 4.dp.toSp(),
+                                            ),
                                         ) {
                                             append(" ")
                                         }
@@ -599,9 +609,9 @@ private fun CardPrioritySummary(profile: ExecutionProfileCore) {
                                             shadow = Shadow(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 offset = Offset(1f, 1f),
-                                                blurRadius = 0f
-                                            )
-                                        )
+                                                blurRadius = 0f,
+                                            ),
+                                        ),
                                     ) {
                                         append(it.first)
                                     }
@@ -610,7 +620,7 @@ private fun CardPrioritySummary(profile: ExecutionProfileCore) {
                             Text(
                                 text = priorityString,
                                 modifier = Modifier.padding(horizontal = 5.dp),
-                                textAlign = TextAlign.Justify
+                                textAlign = TextAlign.Justify,
                             )
                         }
 
@@ -618,7 +628,7 @@ private fun CardPrioritySummary(profile: ExecutionProfileCore) {
                             Text(
                                 stringResource(R.string.card_priority_summary_servant_priority),
                                 modifier = Modifier.padding(start = 8.dp),
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.bodySmall,
                             )
                         }
                     }
@@ -630,8 +640,8 @@ private fun CardPrioritySummary(profile: ExecutionProfileCore) {
                             stringResource(R.string.card_priority_summary_chain_priority, order.joinToString(">")),
                             modifier = Modifier
                                 .padding(top = 2.dp)
-                                .testTag(ChainSummaryTag),
-                            style = MaterialTheme.typography.bodySmall
+                                .testTag(CHAIN_SUMMARY_TAG),
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
                 }

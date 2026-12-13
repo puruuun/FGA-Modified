@@ -1,7 +1,13 @@
 package io.github.fate_grand_automata.scripts
-
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.weekly.MissionKind
+import io.github.fate_grand_automata.scripts.weekly.RouteEnemy
+import io.github.fate_grand_automata.scripts.weekly.RouteMission
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteSolver
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class WeeklyAllowEventTest {
     private val enemy = listOf(RouteEnemy(10, 1, setOf(1)))

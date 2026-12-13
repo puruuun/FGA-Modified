@@ -37,11 +37,11 @@ import io.mockk.mockk
 import kotlin.test.Test
 
 class PerEntryCardPriorityTest {
-    private val A = CommandCard.Face.A
-    private val B = CommandCard.Face.B
-    private val C = CommandCard.Face.C
-    private val D = CommandCard.Face.D
-    private val E = CommandCard.Face.E
+    private val faceA = CommandCard.Face.A
+    private val faceB = CommandCard.Face.B
+    private val faceC = CommandCard.Face.C
+    private val faceD = CommandCard.Face.D
+    private val faceE = CommandCard.Face.E
 
     private fun card(face: CommandCard.Face, slot: FieldSlot, type: CardTypeEnum) = ParsedCard(
         card = face,
@@ -52,23 +52,23 @@ class PerEntryCardPriorityTest {
         },
         fieldSlot = slot,
         type = type,
-        affinity = CardAffinityEnum.Normal
+        affinity = CardAffinityEnum.Normal,
     )
 
     private val hand = listOf(
-        card(A, FieldSlot.A, CardTypeEnum.Buster),
-        card(B, FieldSlot.B, CardTypeEnum.Arts),
-        card(C, FieldSlot.A, CardTypeEnum.Arts),
-        card(D, FieldSlot.C, CardTypeEnum.Quick),
-        card(E, FieldSlot.B, CardTypeEnum.Buster)
+        card(faceA, FieldSlot.A, CardTypeEnum.Buster),
+        card(faceB, FieldSlot.B, CardTypeEnum.Arts),
+        card(faceC, FieldSlot.A, CardTypeEnum.Arts),
+        card(faceD, FieldSlot.C, CardTypeEnum.Quick),
+        card(faceE, FieldSlot.B, CardTypeEnum.Buster),
     )
 
     private val affinityList = "B, A, Q, WB, WA, WQ, RB, RA, RQ"
     private val servantList = "2B,2A,2Q,1B,1A,1Q,3B,3A,3Q"
 
-    private val affinityOrder = listOf(A, E, B, C, D)
-    private val servantOrder = listOf(E, B, A, C, D)
-    private val servantPriorityOrder = listOf(D, E, B, A, C)
+    private val affinityOrder = listOf(faceA, faceE, faceB, faceC, faceD)
+    private val servantOrder = listOf(faceE, faceB, faceA, faceC, faceD)
+    private val servantPriorityOrder = listOf(faceD, faceE, faceB, faceA, faceC)
 
     private fun entries(n: Int, text: String) = List(n) { text }.joinToString("\n")
 
@@ -81,7 +81,7 @@ class PerEntryCardPriorityTest {
         braveChains: List<BraveChainEnum> = emptyList(),
         legacyStyle: CardPriorityStyle = Affinity,
         legacyFlag: Boolean = false,
-        skillCommand: String = ""
+        skillCommand: String = "",
     ) = TestExecutionProfile(
         skillCommand = skillCommand,
         cardPriority = CardPriorityPerWave.of(entries(entryCount, affinityList)),
@@ -93,7 +93,7 @@ class PerEntryCardPriorityTest {
         useServantPriorities = flags,
         servantPriority = ServantPriorityPerWave.of(entries(entryCount, "3,2,1,4,5,6")),
         braveChains = braveChains,
-        rearrangeCards = rearrange
+        rearrangeCards = rearrange,
     )
 
     private fun configOf(primary: TestExecutionProfile, secondary: TestExecutionProfile? = null) =
@@ -111,7 +111,8 @@ class PerEntryCardPriorityTest {
             every { config.rearrangeCards } returns primary.rearrangeCards
             every { config.spam } returns emptyList()
             if (secondary != null) {
-                every { config.commandStartMode } returns io.github.fate_grand_automata.scripts.enums.CommandStartMode.CardCount
+                every { config.commandStartMode } returns
+                    io.github.fate_grand_automata.scripts.enums.CommandStartMode.CardCount
                 every { config.secondaryStartEnabled } returns true
                 every { config.secondaryExecution } returns secondary
             }
@@ -130,12 +131,20 @@ class PerEntryCardPriorityTest {
             every { caster.use(any<CommandCard.NP>()) } answers { taps += firstArg<CommandCard.NP>() }
             val tracker = mockk<ServantTracker>()
             every { tracker.deployed } returns mapOf(
-                FieldSlot.A to TeamSlot.A, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.C
+                FieldSlot.A to TeamSlot.A,
+                FieldSlot.B to TeamSlot.B,
+                FieldSlot.C to TeamSlot.C,
             )
-            card = Card(mockk(relaxed = true), tracker, state, caster, mockk<CardParser>(), ApplyBraveChains(), execution)
+            card =
+                Card(mockk(relaxed = true), tracker, state, caster, mockk<CardParser>(), ApplyBraveChains(), execution)
         }
 
-        fun click(hand: List<ParsedCard>, stage: Int, totalTurn: Int = 0, npUsage: NPUsage = NPUsage.none): List<CommandCard> {
+        fun click(
+            hand: List<ParsedCard>,
+            stage: Int,
+            totalTurn: Int = 0,
+            npUsage: NPUsage = NPUsage.none,
+        ): List<CommandCard> {
             taps.clear()
             state.commandPosition = CommandPosition(stage, 0, totalTurn)
             card.clickCommandCards(hand, npUsage, allowNpSpam = false)
@@ -171,18 +180,32 @@ class PerEntryCardPriorityTest {
 
     @Test
     fun `rearrange is applied on affinity entries and skipped only on servant entries`() {
-        val c = clicker(profile(styles = listOf(Affinity, Servant, Affinity), entryCount = 3, rearrange = listOf(true, true, true)))
+        val c =
+            clicker(
+                profile(
+                    styles = listOf(Affinity, Servant, Affinity),
+                    entryCount = 3,
+                    rearrange = listOf(true, true, true),
+                ),
+            )
 
-        assertThat(c.click(hand, 0)).containsExactly(A, B, E)
+        assertThat(c.click(hand, 0)).containsExactly(faceA, faceB, faceE)
         assertThat(c.click(hand, 1)).containsExactly(*servantOrder.take(3).toTypedArray())
-        assertThat(c.click(hand, 2)).containsExactly(A, B, E)
+        assertThat(c.click(hand, 2)).containsExactly(faceA, faceB, faceE)
     }
 
     @Test
     fun `brave chains are skipped only on servant entries`() {
         val chains = listOf(BraveChainEnum.WithNP, BraveChainEnum.WithNP, BraveChainEnum.Avoid)
         val active = BattleExecution(
-            configOf(profile(styles = listOf(Affinity, Servant, Affinity), entryCount = 3, braveChains = chains, rearrange = listOf(true, true, false)))
+            configOf(
+                profile(
+                    styles = listOf(Affinity, Servant, Affinity),
+                    entryCount = 3,
+                    braveChains = chains,
+                    rearrange = listOf(true, true, false),
+                ),
+            ),
         ).active
 
         assertThat(active.braveChainAt(0)).isEqualTo(BraveChainEnum.WithNP)
@@ -211,7 +234,7 @@ class PerEntryCardPriorityTest {
             CardPriorityPerWave.of(affinityList),
             ServantPriorityPerWave.of("3,2,1,4,5,6"),
             listOf(Affinity),
-            listOf(false, true)
+            listOf(false, true),
         )
         assertThat(flagged.sort(hand, 0).map { it.card }).isEqualTo(affinityOrder)
         assertThat(flagged.sort(hand, 1).map { it.card }).isEqualTo(servantPriorityOrder)
@@ -239,7 +262,9 @@ class PerEntryCardPriorityTest {
     @Test
     fun `stored per entry values win over the old single values`() {
         val active = BattleExecution(
-            configOf(profile(styles = listOf(Affinity), flags = listOf(false), legacyStyle = Servant, legacyFlag = true))
+            configOf(
+                profile(styles = listOf(Affinity), flags = listOf(false), legacyStyle = Servant, legacyFlag = true),
+            ),
         ).active
 
         assertThat(active.styleAt(3)).isEqualTo(Affinity)
@@ -261,8 +286,8 @@ class PerEntryCardPriorityTest {
         val c = clicker(profile(styles = listOf(Affinity, Servant)))
         val usage = AutoSkillAction.Atk.direct(DirectCardSequence.parse("?aaa")).toNPUsage()
 
-        assertThat(c.click(hand, 0, npUsage = usage).toSet()).isEqualTo(setOf(B, C, A))
-        assertThat(c.click(hand, 1, npUsage = usage).toSet()).isEqualTo(setOf(B, C, E))
+        assertThat(c.click(hand, 0, npUsage = usage).toSet()).isEqualTo(setOf(faceB, faceC, faceA))
+        assertThat(c.click(hand, 1, npUsage = usage).toSet()).isEqualTo(setOf(faceB, faceC, faceE))
     }
 
     @Test
@@ -295,12 +320,12 @@ class PerEntryCardPriorityTest {
             cardPriorityStyles = listOf(Affinity, Affinity),
             servantCardPriority = base.servantCardPriority,
             useServantPriorities = listOf(true, true),
-            servantPriority = ServantPriorityPerWave.of("1,2,3,4,5,6\n2,1,3,4,5,6")
+            servantPriority = ServantPriorityPerWave.of("1,2,3,4,5,6\n2,1,3,4,5,6"),
         )
         val c = clicker(differing)
 
-        assertThat(c.click(hand, 0)).containsExactly(A, C, E)
-        assertThat(c.click(hand, 1)).containsExactly(E, B, A)
-        assertThat(c.click(hand, 2)).containsExactly(E, B, A)
+        assertThat(c.click(hand, 0)).containsExactly(faceA, faceC, faceE)
+        assertThat(c.click(hand, 1)).containsExactly(faceE, faceB, faceA)
+        assertThat(c.click(hand, 2)).containsExactly(faceE, faceB, faceA)
     }
 }

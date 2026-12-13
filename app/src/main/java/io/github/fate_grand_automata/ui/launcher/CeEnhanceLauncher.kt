@@ -19,7 +19,7 @@ fun ceEnhanceLauncher(modifier: Modifier = Modifier): ScriptLauncherResponseBuil
         Text(
             stringResource(R.string.ce_enhancement_filter_note),
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(vertical = 8.dp)
+            modifier = Modifier.padding(vertical = 8.dp),
         )
         HorizontalDivider()
     }

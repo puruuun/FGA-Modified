@@ -22,7 +22,7 @@ import org.robolectric.annotation.GraphicsMode
 class ChainPriorityBattleConfigScreenshotTest(
     private val dark: Boolean,
     private val locale: String,
-    private val widthDp: Int
+    private val widthDp: Int,
 ) {
     private val composeRule = createComposeRule()
 
@@ -34,7 +34,13 @@ class ChainPriorityBattleConfigScreenshotTest(
     private fun shot(waves: Int) {
         val config = BattleConfigCore("chain_shot_${dark}_${locale}_${widthDp}_$waves", context).apply {
             name.set("Sample farming config")
-            cardPriority.set(CardPriorityPerWave.of(List(waves) { "A, B, Q, WA, WB, WQ, RA, RB, RQ" }.joinToString("\n")))
+            cardPriority.set(
+                CardPriorityPerWave.of(
+                    List(waves) {
+                        "A, B, Q, WA, WB, WQ, RA, RB, RQ"
+                    }.joinToString("\n"),
+                ),
+            )
             useChainPriorities.set(List(waves) { it == waves - 1 })
             braveChains.set(listOf(BraveChainEnum.Always))
         }
@@ -44,7 +50,7 @@ class ChainPriorityBattleConfigScreenshotTest(
             widthDp = widthDp,
             heightDp = 1400,
             dark = dark,
-            locale = locale
+            locale = locale,
         ) {
             BattleConfigContent(config, "", {}, {}, {}, {})
         }

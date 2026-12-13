@@ -3,7 +3,11 @@ package io.github.fate_grand_automata.capture
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class CardNamesTest {
     @TempDir lateinit var directory: File
@@ -19,7 +23,10 @@ class CardNamesTest {
         if (failCards && (url.endsWith("/basic_svt.json") || url.endsWith("/basic_command_code.json"))) error("offline")
         body
     }) { time }
-    private fun cardUrls(urls: List<String>) = urls.filter { it.endsWith("/basic_svt.json") || it.endsWith("/basic_command_code.json") }
+    private fun cardUrls(urls: List<String>) = urls.filter {
+        it.endsWith("/basic_svt.json") ||
+            it.endsWith("/basic_command_code.json")
+    }
 
     @Test fun allCardTypesAndCommandCodeFacesAreCachedWithOnlyPublicMetadata() = runBlocking {
         val urls = mutableListOf<String>()
@@ -27,8 +34,13 @@ class CardNamesTest {
         assertEquals(setOf(10L, 11L, 12L, 13L), names.svtData.keys)
         assertEquals("예지의 맹화", names.svtData[10]?.name)
         assertEquals("https://static.atlasacademy.io/KR/Faces/synthetic.png", names.commandCodeData[10]?.icon)
-        assertEquals(setOf("https://api.atlasacademy.io/export/KR/basic_svt.json",
-            "https://api.atlasacademy.io/export/KR/basic_command_code.json"), cardUrls(urls).toSet())
+        assertEquals(
+            setOf(
+                "https://api.atlasacademy.io/export/KR/basic_svt.json",
+                "https://api.atlasacademy.io/export/KR/basic_command_code.json",
+            ),
+            cardUrls(urls).toSet(),
+        )
         listOf("basic_svt", "basic_command_code").forEach {
             assertFalse(File(directory, "${it}_details.json").readText().contains("discard"))
         }
@@ -82,13 +94,15 @@ class CardNamesTest {
     }
 
     @Test fun cardFaceParserUsesExistingHostGuard() {
-        val rows = GameNames.parseBasic("""[
+        val rows = GameNames.parseBasic(
+            """[
             {"id":1,"face":"https://static.atlasacademy.io/KR/Faces/synthetic.png"},
             {"id":2,"face":"http://static.atlasacademy.io/x"},
             {"id":3,"face":"https://private.test/x"},
             {"id":4,"face":"https://static.atlasacademy.io:444/x"},
             {"id":5,"face":"https://user@static.atlasacademy.io/x"}]
-        """)
+        """,
+        )
         assertNotNull(rows.first().icon)
         assertTrue(rows.drop(1).all { it.icon == null })
     }

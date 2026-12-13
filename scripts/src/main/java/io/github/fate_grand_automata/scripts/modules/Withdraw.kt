@@ -8,15 +8,12 @@ import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
 @ScriptScope
-class Withdraw @Inject constructor(
-    api: IFgoAutomataApi,
-    private val turnLimitRetreat: TurnLimitRetreat
-) : IFgoAutomataApi by api {
+class Withdraw @Inject constructor(api: IFgoAutomataApi, private val turnLimitRetreat: TurnLimitRetreat) :
+    IFgoAutomataApi by api {
     /**
      * Checks if the window for withdrawing from the battle exists.
      */
-    fun needsToWithdraw() =
-        images[Images.Withdraw] in locations.withdrawRegion
+    fun needsToWithdraw() = images[Images.Withdraw] in locations.withdrawRegion
 
     /**
      * Handles withdrawing from battle after a party wipe. The selected battle config's

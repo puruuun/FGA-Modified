@@ -19,12 +19,23 @@ fun friendServantOptions(counts: Map<Long, Int>, names: Map<Long, String>, query
         .sortedWith(compareBy({ it.name }, { it.id }))
 
 fun friendCeOptions(counts: Map<Long, Int>, names: Map<Long, String>): List<FriendOption> =
-    friendServantOptions(counts, names).sortedWith(compareBy<FriendOption> {
-        when (it.id) { FRIEND_TEATIME_CE_ID -> 0; in FRIEND_BOND_20_CE_IDS -> 1; else -> 2 }
-    }.thenBy { it.name }.thenBy { it.id })
+    friendServantOptions(counts, names).sortedWith(
+        compareBy<FriendOption> {
+            when (it.id) {
+                FRIEND_TEATIME_CE_ID -> 0
+                in FRIEND_BOND_20_CE_IDS -> 1
+                else -> 2
+            }
+        }.thenBy { it.name }.thenBy { it.id },
+    )
 
-data class FriendRow(val friend: Friend, val slot: FriendSlot, val event: Boolean, val deckIndex: Int?,
-    val grandSlot: FriendGrandSlot? = null) {
+data class FriendRow(
+    val friend: Friend,
+    val slot: FriendSlot,
+    val event: Boolean,
+    val deckIndex: Int?,
+    val grandSlot: FriendGrandSlot? = null,
+) {
     val ces: List<FriendCe> get() = listOfNotNull(
         FriendCe(slot.ceId, slot.ceLimitCount, slot.ceLv).takeIf { it.id != 0L },
         grandSlot?.ce3?.takeIf { it.id != 0L },
@@ -35,7 +46,10 @@ enum class FriendFormation { Main, Event, Grand }
 enum class FriendCeLimit { All, Max, NotMax }
 
 enum class FriendSkillLevel {
-    All, Ten, NotTen;
+    All,
+    Ten,
+    NotTen,
+    ;
 
     fun matches(level: Int?): Boolean = when (this) {
         All -> true
@@ -73,7 +87,9 @@ object FriendList {
 
     fun rows(roster: FriendRoster, formation: FriendFormation): List<FriendRow> = when (formation) {
         FriendFormation.Main -> rows(roster, false)
+
         FriendFormation.Event -> rows(roster, true)
+
         FriendFormation.Grand -> roster.friends.values.flatMap { friend ->
             friend.grandSlots.map { FriendRow(friend, it.supportSlot(), false, null, it) }
         }
@@ -87,9 +103,20 @@ object FriendList {
     fun select(roster: FriendRoster, filter: FriendFilter, now: Long): List<FriendRow> = rows(roster, filter.formation)
         .filter { PlayerName.plain(it.friend.name).contains(filter.friendName, ignoreCase = true) }
         .filter { filter.servantIds.isEmpty() || it.slot.svtId in filter.servantIds }
-        .filter { row -> (0..2).all { (filter.skillLevels.getOrNull(it) ?: FriendSkillLevel.All).matches(row.slot.skills.getOrNull(it)) } }
-        .filter { row -> (0..4).all { (filter.appendLevels.getOrNull(it) ?: FriendSkillLevel.All).matches(row.slot.appends.getOrNull(it)) } }
-        .filter { filter.minLevel <= 0 || if (filter.levelAtMost) it.slot.lv <= filter.minLevel else it.slot.lv >= filter.minLevel }
+        .filter { row ->
+            (0..2).all {
+                (filter.skillLevels.getOrNull(it) ?: FriendSkillLevel.All).matches(row.slot.skills.getOrNull(it))
+            }
+        }
+        .filter { row ->
+            (0..4).all {
+                (filter.appendLevels.getOrNull(it) ?: FriendSkillLevel.All).matches(row.slot.appends.getOrNull(it))
+            }
+        }
+        .filter {
+            filter.minLevel <= 0 ||
+                if (filter.levelAtMost) it.slot.lv <= filter.minLevel else it.slot.lv >= filter.minLevel
+        }
         .filter { row ->
             val candidates = row.ces.filter { filter.ceIds.isEmpty() || it.id in filter.ceIds }
             (filter.ceIds.isEmpty() || candidates.isNotEmpty()) && when (filter.ceLimit) {

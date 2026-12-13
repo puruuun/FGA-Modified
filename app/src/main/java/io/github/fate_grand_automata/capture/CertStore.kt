@@ -4,10 +4,10 @@ import android.content.Context
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.SingleUseCa
 import java.io.File
-import java.security.cert.CertificateFactory
-import java.security.cert.X509Certificate
 import java.security.KeyStore
 import java.security.MessageDigest
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import kotlin.io.encoding.Base64
@@ -21,6 +21,7 @@ object CertStore {
     const val EXPORT_MIME = "application/x-x509-ca-cert"
     private const val LEAF = "leaf.p12"
     private const val CA = "ca.cer"
+
     // The file lives in app-private storage; the password only keeps the keystore format happy.
     private val PASSWORD = "fga-capture".toCharArray()
 
@@ -32,7 +33,9 @@ object CertStore {
     fun existsJp(ctx: Context) = File(directory(ctx), "leaf-jp.p12").isFile && File(directory(ctx), "ca-jp.cer").isFile
 
     @Synchronized
-    fun ensureJp(ctx: Context) { if (!existsJp(ctx)) createJp(ctx) }
+    fun ensureJp(ctx: Context) {
+        if (!existsJp(ctx)) createJp(ctx)
+    }
 
     /** Separate from KR; this CA stays private and is installed only through root. */
     @Synchronized
@@ -81,7 +84,9 @@ object CertStore {
     private fun validPair(leaf: File, ca: File): Boolean = runCatching {
         val ks = KeyStore.getInstance("PKCS12")
         leaf.inputStream().use { ks.load(it, PASSWORD) }
-        val cert = ca.inputStream().use { CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate }
+        val cert = ca.inputStream().use {
+            CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
+        }
         val chain = ks.getCertificateChain("leaf")
         check(chain.size >= 2 && chain.last().encoded.contentEquals(cert.encoded))
         (chain.first() as X509Certificate).verify(cert.publicKey)
@@ -94,13 +99,16 @@ object CertStore {
 
     /** A recovered, matching CA/leaf pair only; never expose half a transaction. */
     @Synchronized
-    fun caBytes(ctx: Context): ByteArray? =
-        if (pairFiles(ctx).recover()) File(directory(ctx), CA).readBytes() else null
+    fun caBytes(ctx: Context): ByteArray? = if (pairFiles(ctx).recover()) File(directory(ctx), CA).readBytes() else null
 
     /** Saves the CA to `<FGA folder>/capture/fga-capture-ca.crt` (three layers, see [CaptureFileSaver]). */
     fun save(folder: CaptureFolder?, der: ByteArray, nowMillis: Long = System.currentTimeMillis()): SaveOutcome =
         CaptureFileSaver.save(
-            folder, EXPORT_NAME, CaptureFileSaver.timestamped(EXPORT_NAME, nowMillis), EXPORT_MIME, der,
+            folder,
+            EXPORT_NAME,
+            CaptureFileSaver.timestamped(EXPORT_NAME, nowMillis),
+            EXPORT_MIME,
+            der,
         )
 
     /** Saves the existing CA again. The CA itself is never touched. Null when there is none. */

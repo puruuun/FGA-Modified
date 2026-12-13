@@ -3,7 +3,10 @@ package io.github.fate_grand_automata.capture
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.BattleGains
 import io.github.fate_grand_automata.scripts.capture.RunGains
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 internal class CaptureRunSession(
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
@@ -34,7 +37,13 @@ internal class CaptureRunSession(
         if (scriptActive && !value) endState = state
     }
 
-    fun collect(target: String, body: JsonObject, previous: AccountState?, next: AccountState?, routedId: String? = null) {
+    fun collect(
+        target: String,
+        body: JsonObject,
+        previous: AccountState?,
+        next: AccountState?,
+        routedId: String? = null,
+    ) {
         if (!scriptActive || !running) return
         val server = io.github.fate_grand_automata.scripts.capture.CaptureNames.server(target)
         if (expectedServer != null && server != expectedServer) return

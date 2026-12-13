@@ -31,7 +31,7 @@ class MediaProjectionScreenshotService(
     private var imageSize: Size,
     private var screenDensity: Int,
     private val storageProvider: StorageProvider,
-    private val colorManager: ColorManager
+    private val colorManager: ColorManager,
 ) : StoppableScreenshotService {
     private val bufferMat = Mat()
     private val grayscaleMat = Mat()
@@ -80,7 +80,7 @@ class MediaProjectionScreenshotService(
                 // Only the first frame is waited on, so stop posting to the looper after it.
                 reader.setOnImageAvailableListener(null, null)
             },
-            Handler(Looper.getMainLooper())
+            Handler(Looper.getMainLooper()),
         )
     }
 
@@ -94,8 +94,13 @@ class MediaProjectionScreenshotService(
         this.registerCallback(mediaProjectionCallback, null)
     }.createVirtualDisplay(
         "ScreenCapture",
-        imageSize.width, imageSize.height, screenDensity,
-        0, imageReader.surface, null, null
+        imageSize.width,
+        imageSize.height,
+        screenDensity,
+        0,
+        imageReader.surface,
+        null,
+        null,
     )
 
     /** Reuse the projection and its VirtualDisplay: Android 14 tokens are single-use. */
@@ -164,26 +169,32 @@ class MediaProjectionScreenshotService(
      * which answers null when the reader received nothing since the last. The lock and the full size
      * are held until [block] returns, and the previous size is restored once, after it, however it ends.
      */
-    fun <T> withFullDisplayFrames(size: Size, density: Int, block: (first: Pattern, next: () -> Pattern?) -> T): T = synchronized(lock) {
-        val previousSize = imageSize
-        val previousDensity = screenDensity
-        try {
-            resize(size, density)
-            if (closed.get()) throw KnownException(KnownException.Reason.ScreenCaptureStopped)
-            screenshotIntoBuffer()
-            block(grayCopy()) {
+    fun <T> withFullDisplayFrames(size: Size, density: Int, block: (first: Pattern, next: () -> Pattern?) -> T): T =
+        synchronized(lock) {
+            val previousSize = imageSize
+            val previousDensity = screenDensity
+            try {
+                resize(size, density)
                 if (closed.get()) throw KnownException(KnownException.Reason.ScreenCaptureStopped)
-                if (screenshotIntoBuffer()) grayCopy() else null
+                screenshotIntoBuffer()
+                block(grayCopy()) {
+                    if (closed.get()) throw KnownException(KnownException.Reason.ScreenCaptureStopped)
+                    if (screenshotIntoBuffer()) grayCopy() else null
+                }
+            } finally {
+                resize(previousSize, previousDensity)
             }
-        } finally { resize(previousSize, previousDensity) }
-    }
+        }
 
     private fun grayCopy(): Pattern {
         val gray = Mat()
         try {
             Imgproc.cvtColor(bufferMat, gray, Imgproc.COLOR_RGBA2GRAY)
             return DroidCvPattern(gray)
-        } catch (e: Exception) { gray.release(); throw e }
+        } catch (e: Exception) {
+            gray.release()
+            throw e
+        }
     }
 
     /** What the virtual display renders into; [rendersIntoReader] is false when a resize left it without the current reader's surface. */

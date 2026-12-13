@@ -1,12 +1,14 @@
 package io.github.fate_grand_automata.scripts.modules
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.GameServer
-import io.github.fate_grand_automata.scripts.models.*
+import io.github.fate_grand_automata.scripts.models.BondFrame
+import io.github.fate_grand_automata.scripts.models.BondSummary
+import io.github.fate_grand_automata.scripts.models.BondValue
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
@@ -32,7 +34,9 @@ class BondTracker @Inject constructor(
     fun isPopup() = reader.isPopup()
     fun summary(): BondSummary? = if (enabled && config.trackBond && !capturing) ledger.summary() else null
 
-    fun beginBattle() { if (enabled) battleRun = state.runs }
+    fun beginBattle() {
+        if (enabled) battleRun = state.runs
+    }
 
     fun finishResult() {
         capture?.checkBond()
@@ -48,7 +52,9 @@ class BondTracker @Inject constructor(
                 val level = if (frame is BondFrame.LevelUp) {
                     " level=${frame.reachedLevel ?: "unknown"} atLeastTen=${frame.atLeastTen ?: "unknown"}" +
                         (reader.lastLevelUnknownReason?.let { " unknown: $it" } ?: "")
-                } else ""
+                } else {
+                    ""
+                }
                 messages.log(ScriptLog.Bond("run=${state.runs} read=$number ${frame::class.simpleName}$level"))
                 reader.lastColumns.forEach { column ->
                     messages.log(ScriptLog.Bond("run=${state.runs} read=$number ${column.compact()}"))
@@ -85,14 +91,23 @@ class BondTracker @Inject constructor(
                 blanks[index] = if (column?.reason == BondReader.BLANK_REASON) blanks[index] + 1 else 0
                 when {
                     value is BondValue.Gain -> settle(index, value, listOf(number), column?.reason)
+
                     value == BondValue.Max -> {
                         val first = maxSince[index]
-                        if (!needsTwoFrames(index)) settle(index, value, listOf(number), null)
-                        else if (first != null) settle(index, value, listOf(first, number), null)
-                        else maxSince[index] = number
+                        if (!needsTwoFrames(index)) {
+                            settle(index, value, listOf(number), null)
+                        } else if (first != null) {
+                            settle(index, value, listOf(first, number), null)
+                        } else {
+                            maxSince[index] = number
+                        }
                         if (first != null) maxSince[index] = number
                     }
-                    blanks[index] >= 2 -> { empty[index] = true; done[index] = true }
+
+                    blanks[index] >= 2 -> {
+                        empty[index] = true
+                        done[index] = true
+                    }
                 }
             }
         }
@@ -107,7 +122,11 @@ class BondTracker @Inject constructor(
                     else -> "no agreement between reads"
                 }
                 val rule = agreedRules[index]?.takeIf { it == BondReader.ENGINE_REASON }
-                messages.log(ScriptLog.Bond("run=${state.runs} final c${index + 1}=$value reason=$reason rule=${rule ?: "none"}"))
+                messages.log(
+                    ScriptLog.Bond(
+                        "run=${state.runs} final c${index + 1}=$value reason=$reason rule=${rule ?: "none"}",
+                    ),
+                )
             }
         }
         var frame = read(0)
@@ -140,12 +159,18 @@ class BondTracker @Inject constructor(
             onLevelUp()
             addedTuning.bond.delay(350.milliseconds).wait()
             val confirmed = read(1)
-            if (confirmed !is BondFrame.LevelUp || frame.atLeastTen == null || frame.atLeastTen != confirmed.atLeastTen) {
+            if (confirmed !is BondFrame.LevelUp ||
+                frame.atLeastTen == null ||
+                frame.atLeastTen != confirmed.atLeastTen
+            ) {
                 ledger.levelUp(state.runs, null, null)
                 return confirmed
             }
-            frame = BondFrame.LevelUp(frame.reachedLevel.takeIf { it == confirmed.reachedLevel },
-                frame.resultIndex.takeIf { it == confirmed.resultIndex }, frame.atLeastTen)
+            frame = BondFrame.LevelUp(
+                frame.reachedLevel.takeIf { it == confirmed.reachedLevel },
+                frame.resultIndex.takeIf { it == confirmed.resultIndex },
+                frame.atLeastTen,
+            )
         }
         return record(frame)
     }

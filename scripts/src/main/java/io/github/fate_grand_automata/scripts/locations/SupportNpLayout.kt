@@ -10,6 +10,7 @@ object SupportNpLayout {
     const val NAME_HEIGHT = 104
     const val SUFFIX_MARGIN = 4
     const val DIGIT_WIDTH = 38
+
     // Measured on JP Lord Logress (#495): squeezed NP names can push suffix right to 1622 (digit ~1608)
     // past nameRegion right 1620, while the panel interior extends to ~1630 (border starts at 1632) at 1440p.
     const val SUFFIX_RIGHT_OVERHANG = 12
@@ -25,12 +26,14 @@ object SupportNpLayout {
     const val GRAND_ICON_X = 821
     const val NORMAL_ICON_X = 596
     const val ICON_CROP_MARGIN = 6
+
     // D-17: the labels/spacing differ, but name glyph widths agree within 1 px. Start at the
     // text, 29 px (720p) from the icon left: grand x=478, normal x=365 after rounding.
     // Olga cross-layout similarity improves from 0.932 (icon) to 0.970 (text). Keep the wide
     // horizontal band so beta.1/2 icon-inclusive templates remain usable.
     const val TEXT_START_OFFSET = 58
     const val LEVEL_CROP_GAP = 8
+
     // The card icon rises about 4 px (720p) above "Lv." on the measured row, so the vertical margin
     // must cover that: 10 px at 1440p (5 px at 720p). 6 px would cut the top of the icon.
     const val CROP_VERTICAL_MARGIN = 10
@@ -41,14 +44,19 @@ object SupportNpLayout {
     // friend comment and one row without a comment (152245.png, 1920 wide: 47 px both ways, which
     // is 62.7 px at 1440p). The offset does not depend on the friend comment or on the row's CE column.
     const val NAME_LINE_OFFSET = 62
+
     // Band extension above the servant-name line, so the whole two-line block is searched.
     const val BAND_TOP_MARGIN = 10
+
     // Owner 10.webp has a crop bottom 1 px below nameRegion at 720p. Include the maker's
     // bottom padding in the search band so its whole saved template fits without clipping.
     const val BAND_BOTTOM_MARGIN = CROP_VERTICAL_MARGIN
 
     fun nameRegion(bounds: Region) = Region(
-        bounds.x + NAME_X, bounds.y + NAME_Y, NAME_WIDTH, NAME_HEIGHT
+        bounds.x + NAME_X,
+        bounds.y + NAME_Y,
+        NAME_WIDTH,
+        NAME_HEIGHT,
     )
 
     /**
@@ -58,7 +66,10 @@ object SupportNpLayout {
     fun noblePhantasmBand(bounds: Region): Region {
         val top = NAME_Y - NAME_LINE_OFFSET - BAND_TOP_MARGIN
         return Region(
-            bounds.x + BAND_X, bounds.y + top, BAND_WIDTH, NAME_HEIGHT + NAME_Y - top + BAND_BOTTOM_MARGIN
+            bounds.x + BAND_X,
+            bounds.y + top,
+            BAND_WIDTH,
+            NAME_HEIGHT + NAME_Y - top + BAND_BOTTOM_MARGIN,
         )
     }
 
@@ -77,7 +88,9 @@ object SupportNpLayout {
     }
 
     fun suffixRegion(prefix: Region, digitWidth: Int = DIGIT_WIDTH) = Region(
-        prefix.x - SUFFIX_MARGIN, prefix.y - SUFFIX_MARGIN,
-        prefix.width + digitWidth + SUFFIX_MARGIN, prefix.height + SUFFIX_MARGIN * 2
+        prefix.x - SUFFIX_MARGIN,
+        prefix.y - SUFFIX_MARGIN,
+        prefix.width + digitWidth + SUFFIX_MARGIN,
+        prefix.height + SUFFIX_MARGIN * 2,
     )
 }

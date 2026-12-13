@@ -13,7 +13,9 @@ class LegacyTessdataTest {
 
     @Test fun `the folder with the three files is gone and other files stay`() {
         val tessdata = File(filesDir, "tessdata").apply { mkdir() }
-        listOf("eng.traineddata", "jpn_weekly.traineddata", "kor_weekly.traineddata").forEach { File(tessdata, it).writeText("x") }
+        listOf("eng.traineddata", "jpn_weekly.traineddata", "kor_weekly.traineddata").forEach {
+            File(tessdata, it).writeText("x")
+        }
         File(filesDir, "capture").mkdir()
         File(filesDir, "capture/names.json").writeText("x")
         File(filesDir, "tessdata-other.txt").writeText("x")

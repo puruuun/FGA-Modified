@@ -15,15 +15,20 @@ class GiftCountWireTest {
 
         val GOLDEN_GIFT_UNKNOWN = intArrayOf(0x46474331, 0, -1, 4, 0x3F400000, 0x3F000000, 7, 0, 0x3F800000, 2, 120, 48)
 
-        val GOLDEN_GIFT_AMONG_DIGITS = intArrayOf(0x46474331, 0, 4, 0, 0x3F400000, 0x3F000000, 9, 1, 0x3F800000, 2, 120, 52)
+        val GOLDEN_GIFT_AMONG_DIGITS =
+            intArrayOf(0x46474331, 0, 4, 0, 0x3F400000, 0x3F000000, 9, 1, 0x3F800000, 2, 120, 52)
 
-        fun reply(count: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray =
-            intArrayOf(GiftCountWire.MAGIC, status, count, reason, Float.NaN.toRawBits(), Float.NaN.toRawBits(), 0, flags,
-                Float.NaN.toRawBits(), text.length) + text.map { it.code }.toIntArray()
+        fun reply(count: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray = intArrayOf(
+            GiftCountWire.MAGIC, status, count, reason, Float.NaN.toRawBits(), Float.NaN.toRawBits(), 0, flags,
+            Float.NaN.toRawBits(), text.length,
+        ) + text.map { it.code }.toIntArray()
     }
 
-    private fun isEngineError(reply: IntArray?) =
-        assertEquals(EngineGiftField.Unknown(EngineGiftUnknownReason.EngineError), GiftCountWire.decode(reply, 0.milliseconds).field, reply?.toList().toString())
+    private fun isEngineError(reply: IntArray?) = assertEquals(
+        EngineGiftField.Unknown(EngineGiftUnknownReason.EngineError),
+        GiftCountWire.decode(reply, 0.milliseconds).field,
+        reply?.toList().toString(),
+    )
 
     @Test fun `the golden count reply decodes`() {
         val read = GiftCountWire.decode(GOLDEN_GIFT_COUNT, 2.milliseconds)
@@ -40,7 +45,10 @@ class GiftCountWireTest {
 
     @Test fun `every count of one to three digits decodes and nothing else does`() {
         for (count in listOf(1, 9, 10, 100, 999)) {
-            assertEquals(EngineGiftField.Count(count), GiftCountWire.decode(reply(count, 0, "x$count"), 0.milliseconds).field)
+            assertEquals(
+                EngineGiftField.Count(count),
+                GiftCountWire.decode(reply(count, 0, "x$count"), 0.milliseconds).field,
+            )
         }
         for (count in listOf(0, 1000, -2, Int.MAX_VALUE)) isEngineError(reply(count, 0, "x$count"))
     }
@@ -53,7 +61,12 @@ class GiftCountWireTest {
         for (bits in listOf(Float.NaN, Float.POSITIVE_INFINITY).map { it.toRawBits() }) {
             isEngineError(GOLDEN_GIFT_AMONG_DIGITS.copyOf().also { it[8] = bits })
         }
-        isEngineError(GOLDEN_GIFT_UNKNOWN.copyOf().also { it[GiftCountWire.FLAGS_INDEX] = GiftCountWire.FLAG_AMONG_DIGITS })
+        isEngineError(
+            GOLDEN_GIFT_UNKNOWN.copyOf().also {
+                it[GiftCountWire.FLAGS_INDEX] =
+                    GiftCountWire.FLAG_AMONG_DIGITS
+            },
+        )
         for (flags in listOf(2, 3, -1, Int.MIN_VALUE)) {
             isEngineError(GOLDEN_GIFT_COUNT.copyOf().also { it[GiftCountWire.FLAGS_INDEX] = flags })
         }
@@ -142,17 +155,28 @@ class GiftCountWireTest {
         fun camel(name: String) = name.split('_').joinToString("") { part -> part.replaceFirstChar { it.uppercase() } }
         val reasons = table.filter { it[0] == "gift_reason" }
         assertEquals(GiftCountWire.REASONS.size, reasons.size)
-        val readerReasons = EngineGiftUnknownReason.entries.toSet() - setOf(EngineGiftUnknownReason.EngineError, EngineGiftUnknownReason.Unavailable)
+        val readerReasons =
+            EngineGiftUnknownReason.entries.toSet() -
+                setOf(EngineGiftUnknownReason.EngineError, EngineGiftUnknownReason.Unavailable)
         assertEquals(readerReasons, GiftCountWire.REASONS.toSet())
         for ((_, name, code) in reasons) {
             val reason = EngineGiftUnknownReason.valueOf(camel(name))
             assertEquals(reason, GiftCountWire.REASONS[code.toInt() - 1], name)
-            assertEquals(EngineGiftField.Unknown(reason), GiftCountWire.decode(reply(-1, code.toInt()), 0.milliseconds).field, name)
+            assertEquals(
+                EngineGiftField.Unknown(reason),
+                GiftCountWire.decode(reply(-1, code.toInt()), 0.milliseconds).field,
+                name,
+            )
         }
-        fun number(text: String) = if (text.startsWith("0x")) text.removePrefix("0x").toLong(16).toInt() else text.toInt()
+        fun number(text: String) =
+            if (text.startsWith("0x")) text.removePrefix("0x").toLong(16).toInt() else text.toInt()
         val layout = table.filter { it[0] == "gift_layout" }.associate { it[1] to number(it[2]) }
         assertEquals(
-            mapOf("magic" to GiftCountWire.MAGIC, "header_len" to GiftCountWire.HEADER_LEN, "flags_index" to GiftCountWire.FLAGS_INDEX),
+            mapOf(
+                "magic" to GiftCountWire.MAGIC,
+                "header_len" to GiftCountWire.HEADER_LEN,
+                "flags_index" to GiftCountWire.FLAGS_INDEX,
+            ),
             layout,
         )
         val flags = table.filter { it[0] == "gift_flag" }.associate { it[1] to number(it[2]) }

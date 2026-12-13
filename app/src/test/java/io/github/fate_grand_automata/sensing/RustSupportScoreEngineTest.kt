@@ -1,20 +1,20 @@
 package io.github.fate_grand_automata.sensing
 
 import io.github.fate_grand_automata.scripts.modules.BondCrop
-import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
-import io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.EngineBondField
 import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
-import io.github.fate_grand_automata.scripts.modules.EngineSkillField
 import io.github.fate_grand_automata.scripts.modules.EngineGiftField
 import io.github.fate_grand_automata.scripts.modules.EngineGiftUnknownReason
-import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
-import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
-import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
+import io.github.fate_grand_automata.scripts.modules.EngineSkillField
 import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineTurnsField
 import io.github.fate_grand_automata.scripts.modules.EngineTurnsUnknownReason
+import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
+import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
+import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
+import io.github.fate_grand_automata.scripts.modules.RunEndingWeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
+import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
 import io.github.fate_grand_automata.scripts.supportSelection.EngineField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpUnknownReason
@@ -78,7 +78,10 @@ class RustSupportScoreEngineTest {
 
         override fun load(modelPath: String): String {
             call("load")
-            loadGate?.let { entered.countDown(); it.await(10, TimeUnit.SECONDS) }
+            loadGate?.let {
+                entered.countDown()
+                it.await(10, TimeUnit.SECONDS)
+            }
             if (refuseLoads > 0) {
                 refuseLoads--
                 return ScoreWire.ALREADY_LOADED_REPLY
@@ -92,7 +95,10 @@ class RustSupportScoreEngineTest {
 
         override fun readScore(pixels: ByteArray, width: Int, height: Int): IntArray? {
             call("read")
-            readGate?.let { entered.countDown(); it.await(10, TimeUnit.SECONDS) }
+            readGate?.let {
+                entered.countDown()
+                it.await(10, TimeUnit.SECONDS)
+            }
             return if (loaded) ScoreWireTest.GOLDEN_COMPOUND else NOT_LOADED_REPLY
         }
 
@@ -220,7 +226,13 @@ class RustSupportScoreEngineTest {
         slotWait: Duration = 5.seconds,
         stopRequested: () -> Boolean = { false },
         prepare: () -> File = { model },
-    ) = RustSupportScoreEngine(native, prepare, isMainThread = { mainThread }, slotWait = slotWait, stopRequested = stopRequested)
+    ) = RustSupportScoreEngine(
+        native,
+        prepare,
+        isMainThread = { mainThread },
+        slotWait = slotWait,
+        stopRequested = stopRequested,
+    )
 
     private val FakeNative.work get() = calls.filter { it != "isLoaded" }
 
@@ -256,18 +268,27 @@ class RustSupportScoreEngineTest {
         val engine = engine(native, prepare = { throw FileNotFoundException("ocr/ocr-model.properties") })
         val score = engine.read(field)
         assertEquals(unavailable, score.grandScore)
-        assertEquals("${RustSupportScoreEngine.MODEL_NOT_PREPARED}FileNotFoundException: ocr/ocr-model.properties", score.detail)
+        assertEquals(
+            "${RustSupportScoreEngine.MODEL_NOT_PREPARED}FileNotFoundException: ocr/ocr-model.properties",
+            score.detail,
+        )
         assertEquals(listOf("library"), native.work)
     }
 
     @Test fun `an installed copy or folder that cannot be opened says so, not that the asset is missing`() {
         val path = "/data/user/0/app/no_backup/ocr-model/x.onnx.part: open failed: EACCES (Permission denied)"
         val engine = engine(FakeNative(), prepare = { throw FileNotFoundException(path) })
-        assertEquals("${RustSupportScoreEngine.MODEL_NOT_PREPARED}FileNotFoundException: $path", engine.unavailableReason)
+        assertEquals(
+            "${RustSupportScoreEngine.MODEL_NOT_PREPARED}FileNotFoundException: $path",
+            engine.unavailableReason,
+        )
     }
 
     @Test fun `a model that does not match its pin makes the engine unavailable`() {
-        val engine = engine(FakeNative(), prepare = { throw java.io.IOException("model asset has 5 bytes, the pin says 21234383") })
+        val engine = engine(
+            FakeNative(),
+            prepare = { throw java.io.IOException("model asset has 5 bytes, the pin says 21234383") },
+        )
         assertFalse(engine.available)
         assertEquals(unavailable, engine.read(field).classScore)
     }
@@ -276,13 +297,22 @@ class RustSupportScoreEngineTest {
         val dir = java.nio.file.Files.createTempDirectory("ocr-model").toFile()
         try {
             val bytes = ByteArray(4096) { it.toByte() }
-            val pin = OcrModelPin("m.onnx", java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }, bytes.size.toLong())
+            val pin = OcrModelPin(
+                "m.onnx",
+                java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) },
+                bytes.size.toLong(),
+            )
             val damaged = bytes.copyOf().also { it[10] = (it[10] + 1).toByte() }
             File(dir, OcrModelInstaller.fileName(pin)).writeBytes(damaged)
             val native = FakeNative()
             val engine = engine(native, prepare = { OcrModelInstaller.install(pin, dir) { damaged.inputStream() } })
             assertFalse(engine.available)
-            assertTrue(engine.unavailableReason!!.startsWith("${RustSupportScoreEngine.MODEL_NOT_PREPARED}IOException: model asset has SHA-256"), engine.unavailableReason)
+            assertTrue(
+                engine.unavailableReason!!.startsWith(
+                    "${RustSupportScoreEngine.MODEL_NOT_PREPARED}IOException: model asset has SHA-256",
+                ),
+                engine.unavailableReason,
+            )
             assertEquals(unavailable, engine.read(field).classScore)
             assertEquals(listOf("library"), native.work)
             assertEquals(emptyList(), dir.list()!!.toList())
@@ -321,7 +351,10 @@ class RustSupportScoreEngineTest {
         assertEquals(engineError, score.classScore)
         assertTrue(score.detail!!.startsWith("UnsatisfiedLinkError"))
         val unloadFails = FakeNative(failOn = "unload")
-        engine(unloadFails).apply { read(field); close() }
+        engine(unloadFails).apply {
+            read(field)
+            close()
+        }
         assertEquals(listOf("library", "load", "read", "unload"), unloadFails.work)
     }
 
@@ -372,32 +405,34 @@ class RustSupportScoreEngineTest {
         }
     }
 
-    @Test fun `an engine error in a read ends the engine for the run, logged once with its text`() = withWarnings { warnings ->
-        val slot = AtomicBoolean(false)
-        val inner = FakeNative(slot = slot)
-        val engine = engine(PanickingRead(inner))
-        val score = engine.read(field)
-        assertEquals(engineError, score.classScore)
-        assertEquals(PANIC, score.detail)
-        assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, engine.unavailableReason)
-        assertFalse(engine.available)
-        repeat(3) {
-            val later = engine.read(field)
-            assertEquals(unavailable, later.classScore)
-            assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, later.detail)
-        }
-        assertEquals(listOf("library", "load", "read", "unload"), inner.work)
-        assertEquals(1, warnings.messages.count { it.contains(PANIC) }, warnings.messages.toString())
-        engine.close()
-        assertEquals(listOf("library", "load", "read", "unload"), inner.work)
-        assertEquals(RustSupportScoreEngine.CLOSED, engine.unavailableReason)
+    @Test
+    fun `an engine error in a read ends the engine for the run, logged once with its text`() =
+        withWarnings { warnings ->
+            val slot = AtomicBoolean(false)
+            val inner = FakeNative(slot = slot)
+            val engine = engine(PanickingRead(inner))
+            val score = engine.read(field)
+            assertEquals(engineError, score.classScore)
+            assertEquals(PANIC, score.detail)
+            assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, engine.unavailableReason)
+            assertFalse(engine.available)
+            repeat(3) {
+                val later = engine.read(field)
+                assertEquals(unavailable, later.classScore)
+                assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, later.detail)
+            }
+            assertEquals(listOf("library", "load", "read", "unload"), inner.work)
+            assertEquals(1, warnings.messages.count { it.contains(PANIC) }, warnings.messages.toString())
+            engine.close()
+            assertEquals(listOf("library", "load", "read", "unload"), inner.work)
+            assertEquals(RustSupportScoreEngine.CLOSED, engine.unavailableReason)
 
-        val next = FakeNative(slot = slot)
-        val nextEngine = engine(next)
-        assertEquals(EngineField.Value(62), nextEngine.read(field).classScore)
-        nextEngine.close()
-        assertEquals(listOf("library", "load", "read", "unload"), next.work)
-    }
+            val next = FakeNative(slot = slot)
+            val nextEngine = engine(next)
+            assertEquals(EngineField.Value(62), nextEngine.read(field).classScore)
+            nextEngine.close()
+            assertEquals(listOf("library", "load", "read", "unload"), next.work)
+        }
 
     @Test fun `an error reply that leaves the model loaded unloads it at once`() = withWarnings { warnings ->
         val inner = FakeNative()
@@ -410,7 +445,10 @@ class RustSupportScoreEngineTest {
         val engine = engine(failing)
         assertEquals(engineError, engine.read(field).classScore)
         assertFalse(inner.loaded)
-        assertEquals(RustSupportScoreEngine.READ_FAILED + "inference backend: tract run failed", engine.unavailableReason)
+        assertEquals(
+            RustSupportScoreEngine.READ_FAILED + "inference backend: tract run failed",
+            engine.unavailableReason,
+        )
         engine.close()
         assertEquals(listOf("library", "load", "read", "unload"), inner.work)
         assertEquals(1, warnings.messages.size, warnings.messages.toString())
@@ -424,9 +462,13 @@ class RustSupportScoreEngineTest {
     @Test fun `a JNI failure or a malformed reply is an engine error that ends the engine`() {
         for (reply in listOf<IntArray?>(null, intArrayOf(0))) {
             val inner = FakeNative()
-            val engine = RustSupportScoreEngine(object : ScoreNative by inner {
-                override fun readScore(pixels: ByteArray, width: Int, height: Int): IntArray? = reply
-            }, { model }, isMainThread = { false })
+            val engine = RustSupportScoreEngine(
+                object : ScoreNative by inner {
+                    override fun readScore(pixels: ByteArray, width: Int, height: Int): IntArray? = reply
+                },
+                { model },
+                isMainThread = { false },
+            )
             val score = engine.read(field)
             assertEquals(engineError, score.classScore)
             assertTrue(score.detail!!.startsWith("malformed engine reply"), score.detail)
@@ -469,9 +511,15 @@ class RustSupportScoreEngineTest {
     @Test fun `a malformed NP level reply, a score reply included, is an engine error that ends the engine`() {
         for (reply in listOf<IntArray?>(null, intArrayOf(0), ScoreWireTest.GOLDEN_COMPOUND)) {
             val native = FakeNative().also { it.npReply = reply ?: intArrayOf() }
-            val engine = engine(if (reply == null) object : ScoreNative by native {
-                override fun readNpLevel(pixels: ByteArray, width: Int, height: Int): IntArray? = null
-            } else native)
+            val engine = engine(
+                if (reply == null) {
+                    object : ScoreNative by native {
+                        override fun readNpLevel(pixels: ByteArray, width: Int, height: Int): IntArray? = null
+                    }
+                } else {
+                    native
+                },
+            )
             val read = engine.readNpLevel(suffix)
             assertEquals(npEngineError, read.field)
             assertTrue(read.detail!!.startsWith("malformed engine reply"), read.detail)
@@ -505,7 +553,8 @@ class RustSupportScoreEngineTest {
         assertEquals(listOf("library", "load", "unload"), native.work)
         assertFailsWith<OutOfMemoryError> {
             engine(object : ScoreNative by FakeNative() {
-                override fun readNpLevel(pixels: ByteArray, width: Int, height: Int): IntArray? = throw OutOfMemoryError("test")
+                override fun readNpLevel(pixels: ByteArray, width: Int, height: Int): IntArray? =
+                    throw OutOfMemoryError("test")
             }).readNpLevel(suffix)
         }
     }
@@ -569,15 +618,22 @@ class RustSupportScoreEngineTest {
         assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, read.detail)
     }
 
-    @Test fun `a malformed skill reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+    @Test
+    fun `a malformed skill reply, another reader's too, or a library throw is an engine error that ends the engine`() {
         val cases: List<(FakeNative) -> ScoreNative> = listOf(
-            { n -> object : ScoreNative by n { override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? = null } },
+            { n ->
+                object : ScoreNative by n {
+                    override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? = null
+                }
+            },
             { n -> n.also { it.skillReply = NpLevelWireTest.GOLDEN_NP_LEVEL } },
             { n -> n.also { it.skillReply = SkillLevelWireTest.GOLDEN_SKILL_ZERO } },
-            { n -> object : ScoreNative by n {
-                override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? =
-                    throw UnsatisfiedLinkError("No implementation found for readSkillLevel")
-            } },
+            { n ->
+                object : ScoreNative by n {
+                    override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? =
+                        throw UnsatisfiedLinkError("No implementation found for readSkillLevel")
+                }
+            },
         )
         for (wrap in cases) {
             val native = FakeNative()
@@ -589,7 +645,8 @@ class RustSupportScoreEngineTest {
         }
     }
 
-    @Test fun `a skill crop without gray pixels is an engine error for that crop only and the request names the crop`() {
+    @Test
+    fun `a skill crop without gray pixels is an engine error for that crop only and the request names the crop`() {
         val native = FakeNative()
         val crops = mutableListOf<Int>()
         val engine = engine(object : ScoreNative by native {
@@ -598,7 +655,10 @@ class RustSupportScoreEngineTest {
                 return native.readSkillLevel(pixels, crop, width, height)
             }
         })
-        assertEquals(skillEngineError, engine.readSkillLevel(FakePattern(145, 34) { null }, SkillLevelCrop.SkillPanel).field)
+        assertEquals(
+            skillEngineError,
+            engine.readSkillLevel(FakePattern(145, 34) { null }, SkillLevelCrop.SkillPanel).field,
+        )
         assertNull(engine.unavailableReason)
         engine.readSkillLevel(skillPanel, SkillLevelCrop.SkillPanel)
         assertEquals(listOf(SkillLevelCrop.SkillPanel.code), crops)
@@ -641,16 +701,23 @@ class RustSupportScoreEngineTest {
         assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, read.detail)
     }
 
-    @Test fun `a malformed turns reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+    @Test
+    fun `a malformed turns reply, another reader's too, or a library throw is an engine error that ends the engine`() {
         val cases: List<(FakeNative) -> ScoreNative> = listOf(
-            { n -> object : ScoreNative by n { override fun readNpTurns(pixels: ByteArray, width: Int, height: Int): IntArray? = null } },
+            { n ->
+                object : ScoreNative by n {
+                    override fun readNpTurns(pixels: ByteArray, width: Int, height: Int): IntArray? = null
+                }
+            },
             { n -> n.also { it.turnsReply = SkillLevelWireTest.GOLDEN_SKILL_ZERO } },
             { n -> n.also { it.turnsReply = NpLevelWireTest.GOLDEN_NP_LEVEL } },
             { n -> n.also { it.turnsReply = NpTurnsWireTest.reply(0, 0, "0") } },
-            { n -> object : ScoreNative by n {
-                override fun readNpTurns(pixels: ByteArray, width: Int, height: Int): IntArray? =
-                    throw UnsatisfiedLinkError("No implementation found for readNpTurns")
-            } },
+            { n ->
+                object : ScoreNative by n {
+                    override fun readNpTurns(pixels: ByteArray, width: Int, height: Int): IntArray? =
+                        throw UnsatisfiedLinkError("No implementation found for readNpTurns")
+                }
+            },
         )
         for (wrap in cases) {
             val engine = engine(wrap(FakeNative()))
@@ -715,16 +782,23 @@ class RustSupportScoreEngineTest {
         assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, read.detail)
     }
 
-    @Test fun `a malformed bond reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+    @Test
+    fun `a malformed bond reply, another reader's too, or a library throw is an engine error that ends the engine`() {
         val cases: List<(FakeNative) -> ScoreNative> = listOf(
-            { n -> object : ScoreNative by n { override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? = null } },
+            { n ->
+                object : ScoreNative by n {
+                    override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? = null
+                }
+            },
             { n -> n.also { it.bondReply = NpTurnsWireTest.GOLDEN_TURNS } },
             { n -> n.also { it.bondReply = SkillLevelWireTest.GOLDEN_SKILL_PANEL } },
             { n -> n.also { it.bondReply = BondWireTest.GOLDEN_BOND_LEVEL } },
-            { n -> object : ScoreNative by n {
-                override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? =
-                    throw UnsatisfiedLinkError("No implementation found for readBond")
-            } },
+            { n ->
+                object : ScoreNative by n {
+                    override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? =
+                        throw UnsatisfiedLinkError("No implementation found for readBond")
+                }
+            },
         )
         for (wrap in cases) {
             val engine = engine(wrap(FakeNative()))
@@ -786,15 +860,22 @@ class RustSupportScoreEngineTest {
         assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, read.detail)
     }
 
-    @Test fun `a malformed weekly reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+    @Test
+    fun `a malformed weekly reply, another reader's too, or a library throw is an engine error that ends the engine`() {
         val cases: List<(FakeNative) -> ScoreNative> = listOf(
-            { n -> object : ScoreNative by n { override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? = null } },
+            { n ->
+                object : ScoreNative by n {
+                    override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? = null
+                }
+            },
             { n -> n.also { it.weeklyReply = BondWireTest.GOLDEN_BOND_LEVEL } },
             { n -> n.also { it.weeklyReply = WeeklyWireTest.GOLDEN_WEEKLY_TEXT } },
-            { n -> object : ScoreNative by n {
-                override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? =
-                    throw UnsatisfiedLinkError("No implementation found for readWeekly")
-            } },
+            { n ->
+                object : ScoreNative by n {
+                    override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int): IntArray? =
+                        throw UnsatisfiedLinkError("No implementation found for readWeekly")
+                }
+            },
         )
         for (wrap in cases) {
             val engine = engine(wrap(FakeNative()))
@@ -808,10 +889,26 @@ class RustSupportScoreEngineTest {
     private val krNameCrop = FakePattern(120, 21) { ByteArray(120 * 21) }
     private val koreanModel = File("korean.onnx")
 
-    private fun koreanEngine(native: ScoreNative, prepared: MutableList<String> = mutableListOf(), mainThread: Boolean = false,
-                             stopRequested: () -> Boolean = { false }, prepareKorean: () -> File = { koreanModel }) =
-        RustSupportScoreEngine(native, { prepared += "model"; model }, isMainThread = { mainThread }, slotWait = 5.seconds,
-            stopRequested = stopRequested, prepareKoreanModel = { prepared += "korean"; prepareKorean() })
+    private fun koreanEngine(
+        native: ScoreNative,
+        prepared: MutableList<String> = mutableListOf(),
+        mainThread: Boolean = false,
+        stopRequested: () -> Boolean = { false },
+        prepareKorean: () -> File = { koreanModel },
+    ) = RustSupportScoreEngine(
+        native,
+        {
+            prepared += "model"
+            model
+        },
+        isMainThread = { mainThread },
+        slotWait = 5.seconds,
+        stopRequested = stopRequested,
+        prepareKoreanModel = {
+            prepared += "korean"
+            prepareKorean()
+        },
+    )
 
     @Test fun `a stop before or during the Korean model's copy loads nothing and is final for the run`() {
         for (stopDuringCopy in listOf(false, true)) {
@@ -824,8 +921,16 @@ class RustSupportScoreEngineTest {
             })
             assertNull(engine.unavailableReason(WeeklyCrop.PanelAp))
             if (!stopDuringCopy) stop = true
-            assertEquals(RustSupportScoreEngine.KOREAN_STOPPED, engine.unavailableReason(WeeklyCrop.KrName), "$stopDuringCopy")
-            assertEquals(RustSupportScoreEngine.KOREAN_STOPPED, engine.unavailableReason(WeeklyCrop.KrSpot), "$stopDuringCopy")
+            assertEquals(
+                RustSupportScoreEngine.KOREAN_STOPPED,
+                engine.unavailableReason(WeeklyCrop.KrName),
+                "$stopDuringCopy",
+            )
+            assertEquals(
+                RustSupportScoreEngine.KOREAN_STOPPED,
+                engine.unavailableReason(WeeklyCrop.KrSpot),
+                "$stopDuringCopy",
+            )
             assertFalse("loadKorean" in native.work, "$stopDuringCopy")
             assertEquals(if (stopDuringCopy) listOf("model", "korean") else listOf("model"), prepared)
             assertNull(engine.koreanLoadMillis)
@@ -864,7 +969,8 @@ class RustSupportScoreEngineTest {
         assertEquals("Korean model load failed: ERR: broken", engine.koreanFailure)
     }
 
-    @Test fun `an unload of the Korean recogniser that does not answer dropped is reported, and an error ends the engine`() {
+    @Test
+    fun `an unload of the Korean recogniser that does not answer dropped is reported, and an error ends the engine`() {
         val none = FakeNative()
         val engine = koreanEngine(object : ScoreNative by none {
             override fun unloadKorean(): Int = none.unloadKorean().let { ScoreWire.CODE_NO }
@@ -888,7 +994,10 @@ class RustSupportScoreEngineTest {
             assertNotNull(failing.koreanUnloadProblem, what)
             assertFalse(failing.koreanLoaded, what)
             assertFalse(native.loaded, what)
-            assertTrue(failing.unavailableReason!!.startsWith(RustSupportScoreEngine.READ_FAILED), "$what: ${failing.unavailableReason}")
+            assertTrue(
+                failing.unavailableReason!!.startsWith(RustSupportScoreEngine.READ_FAILED),
+                "$what: ${failing.unavailableReason}",
+            )
             assertEquals(weeklyUnavailable, failing.readWeekly(apCrop, WeeklyCrop.PanelAp).field, what)
         }
     }
@@ -953,10 +1062,14 @@ class RustSupportScoreEngineTest {
         assertEquals(listOf("library", "load", "loadKorean", "unload"), native.work)
     }
 
-    @Test fun `a Korean model that cannot be prepared or loaded leaves only the Korean kinds unavailable, for the run`() {
+    @Test
+    fun `a Korean model that cannot be prepared or loaded leaves only the Korean kinds unavailable, for the run`() {
         for ((what, setUp) in listOf<Pair<String, (FakeNative) -> (() -> File)>>(
             "missing asset" to { _ -> { throw FileNotFoundException("ocr/korean-ocr-model.properties") } },
-            "load error" to { n -> n.koreanAnswer = "ERR: Translating node #1 \"x\" Unimplemented(Attention)"; { koreanModel } },
+            "load error" to { n ->
+                n.koreanAnswer = "ERR: Translating node #1 \"x\" Unimplemented(Attention)";
+                { koreanModel }
+            },
         )) {
             val native = FakeNative()
             val prepared = mutableListOf<String>()
@@ -964,7 +1077,8 @@ class RustSupportScoreEngineTest {
             val why = engine.unavailableReason(WeeklyCrop.KrName)
             assertNotNull(why, what)
             assertTrue(
-                why.startsWith(RustSupportScoreEngine.KOREAN_NOT_PREPARED) || why.startsWith("Korean model load failed: ERR: "),
+                why.startsWith(RustSupportScoreEngine.KOREAN_NOT_PREPARED) ||
+                    why.startsWith("Korean model load failed: ERR: "),
                 "$what: $why",
             )
             assertEquals(why, engine.unavailableReason(WeeklyCrop.KrSpot), what)
@@ -1045,15 +1159,22 @@ class RustSupportScoreEngineTest {
         assertEquals(RustSupportScoreEngine.READ_FAILED + PANIC, read.detail)
     }
 
-    @Test fun `a malformed gift box count reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+    @Test
+    fun `a malformed gift count reply, another reader's too, or a library throw is an engine error ending it`() {
         val cases: List<(FakeNative) -> ScoreNative> = listOf(
-            { n -> object : ScoreNative by n { override fun readGiftCount(pixels: ByteArray, width: Int, height: Int): IntArray? = null } },
+            { n ->
+                object : ScoreNative by n {
+                    override fun readGiftCount(pixels: ByteArray, width: Int, height: Int): IntArray? = null
+                }
+            },
             { n -> n.also { it.giftReply = NpTurnsWireTest.GOLDEN_TURNS } },
             { n -> n.also { it.giftReply = NpLevelWireTest.GOLDEN_NP_LEVEL } },
-            { n -> object : ScoreNative by n {
-                override fun readGiftCount(pixels: ByteArray, width: Int, height: Int): IntArray? =
-                    throw UnsatisfiedLinkError("No implementation found for readGiftCount")
-            } },
+            { n ->
+                object : ScoreNative by n {
+                    override fun readGiftCount(pixels: ByteArray, width: Int, height: Int): IntArray? =
+                        throw UnsatisfiedLinkError("No implementation found for readGiftCount")
+                }
+            },
         )
         for (wrap in cases) {
             val engine = engine(wrap(FakeNative()))
@@ -1197,7 +1318,13 @@ class RustSupportScoreEngineTest {
         val engine = engine(native)
         assertTrue(engine.available)
         var thrown: Throwable? = null
-        val worker = thread { try { engine.read(field) } catch (t: Throwable) { thrown = t } }
+        val worker = thread {
+            try {
+                engine.read(field)
+            } catch (t: Throwable) {
+                thrown = t
+            }
+        }
         assertTrue(native.entered.await(10, TimeUnit.SECONDS))
         engine.close()
         gate.countDown()
@@ -1272,7 +1399,10 @@ class RustSupportScoreEngineTest {
     @Test fun `a run stopped before its first use copies and loads nothing`() {
         val native = FakeNative()
         var prepared = 0
-        val engine = engine(native, stopRequested = { true }, prepare = { prepared++; model })
+        val engine = engine(native, stopRequested = { true }, prepare = {
+            prepared++
+            model
+        })
         assertEquals(RustSupportScoreEngine.STOPPED, engine.unavailableReason)
         assertEquals(0, prepared)
         assertEquals(emptyList(), native.calls)
@@ -1281,7 +1411,10 @@ class RustSupportScoreEngineTest {
     @Test fun `a close during the model copy loads nothing`() {
         val native = FakeNative()
         lateinit var engine: RustSupportScoreEngine
-        engine = engine(native, prepare = { engine.close(); model })
+        engine = engine(native, prepare = {
+            engine.close()
+            model
+        })
         assertEquals(RustSupportScoreEngine.CLOSED, engine.unavailableReason)
         assertEquals(listOf("library"), native.work)
     }
@@ -1303,7 +1436,11 @@ class RustSupportScoreEngineTest {
         private fun <T> rust(name: String, body: () -> T): T {
             attempts += name
             callThreads += Thread.currentThread()
-            if (!lock.tryLock(LOCK_WAIT_MS, TimeUnit.MILLISECONDS)) throw AssertionError("$name waited on the engine lock")
+            if (!lock.tryLock(LOCK_WAIT_MS, TimeUnit.MILLISECONDS)) {
+                throw AssertionError(
+                    "$name waited on the engine lock",
+                )
+            }
             try {
                 if (name in hang) {
                     hung.countDown()
@@ -1318,15 +1455,20 @@ class RustSupportScoreEngineTest {
 
         override fun loadLibrary(): String? = inner.loadLibrary().also { attempts += "library" }
         override fun load(modelPath: String) = rust("load") { inner.load(modelPath) }
-        override fun readScore(pixels: ByteArray, width: Int, height: Int) = rust("read") { inner.readScore(pixels, width, height) }
-        override fun readNpLevel(pixels: ByteArray, width: Int, height: Int) = rust("readNp") { inner.readNpLevel(pixels, width, height) }
+        override fun readScore(pixels: ByteArray, width: Int, height: Int) =
+            rust("read") { inner.readScore(pixels, width, height) }
+        override fun readNpLevel(pixels: ByteArray, width: Int, height: Int) =
+            rust("readNp") { inner.readNpLevel(pixels, width, height) }
         override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int) =
             rust("readSkill") { inner.readSkillLevel(pixels, crop, width, height) }
-        override fun readNpTurns(pixels: ByteArray, width: Int, height: Int) = rust("readTurns") { inner.readNpTurns(pixels, width, height) }
-        override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int) = rust("readBond") { inner.readBond(pixels, crop, width, height) }
+        override fun readNpTurns(pixels: ByteArray, width: Int, height: Int) =
+            rust("readTurns") { inner.readNpTurns(pixels, width, height) }
+        override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int) =
+            rust("readBond") { inner.readBond(pixels, crop, width, height) }
         override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int) =
             rust("readWeekly") { inner.readWeekly(pixels, crop, width, height) }
-        override fun readGiftCount(pixels: ByteArray, width: Int, height: Int) = rust("readGift") { inner.readGiftCount(pixels, width, height) }
+        override fun readGiftCount(pixels: ByteArray, width: Int, height: Int) =
+            rust("readGift") { inner.readGiftCount(pixels, width, height) }
         override fun unload() = rust("unload") { inner.unload() }
         override fun loadKorean(modelPath: String) = rust("loadKorean") { inner.loadKorean(modelPath) }
         override fun unloadKorean() = rust("unloadKorean") { inner.unloadKorean() }
@@ -1374,22 +1516,37 @@ class RustSupportScoreEngineTest {
     }
 
     private fun readKinds(): List<Triple<String, String, (RustSupportScoreEngine) -> Answer>> = listOf(
-        Triple("read", "readScore") { e -> e.read(field).let { Answer(outcome(it.classScore, engineError, unavailable), it.detail) } },
-        Triple("readNp", "readNpLevel") { e -> e.readNpLevel(suffix).let { Answer(outcome(it.field, npEngineError, npUnavailable), it.detail) } },
-        Triple("readSkill", "readSkillLevel") { e ->
-            e.readSkillLevel(skillPanel, SkillLevelCrop.SkillPanel).let { Answer(outcome(it.field, skillEngineError, skillUnavailable), it.detail) }
+        Triple("read", "readScore") { e ->
+            e.read(field).let { Answer(outcome(it.classScore, engineError, unavailable), it.detail) }
         },
-        Triple("readTurns", "readNpTurns") { e -> e.readNpTurns(turnsCrop).let { Answer(outcome(it.field, turnsEngineError, turnsUnavailable), it.detail) } },
+        Triple("readNp", "readNpLevel") { e ->
+            e.readNpLevel(suffix).let { Answer(outcome(it.field, npEngineError, npUnavailable), it.detail) }
+        },
+        Triple("readSkill", "readSkillLevel") { e ->
+            e.readSkillLevel(skillPanel, SkillLevelCrop.SkillPanel).let {
+                Answer(outcome(it.field, skillEngineError, skillUnavailable), it.detail)
+            }
+        },
+        Triple("readTurns", "readNpTurns") { e ->
+            e.readNpTurns(turnsCrop).let { Answer(outcome(it.field, turnsEngineError, turnsUnavailable), it.detail) }
+        },
         Triple("readBond", "readBond") { e ->
-            e.readBond(gainCrop, BondCrop.Gain).let { Answer(outcome(it.field, bondEngineError, bondUnavailable), it.detail) }
+            e.readBond(gainCrop, BondCrop.Gain).let {
+                Answer(outcome(it.field, bondEngineError, bondUnavailable), it.detail)
+            }
         },
         Triple("readWeekly", "readWeekly") { e ->
-            e.readWeekly(apCrop, WeeklyCrop.PanelAp).let { Answer(outcome(it.field, weeklyEngineError, weeklyUnavailable), it.detail) }
+            e.readWeekly(apCrop, WeeklyCrop.PanelAp).let {
+                Answer(outcome(it.field, weeklyEngineError, weeklyUnavailable), it.detail)
+            }
         },
-        Triple("readGift", "readGiftCount") { e -> e.readGiftCount(giftCrop).let { Answer(outcome(it.field, giftEngineError, giftUnavailable), it.detail) } },
+        Triple("readGift", "readGiftCount") { e ->
+            e.readGiftCount(giftCrop).let { Answer(outcome(it.field, giftEngineError, giftUnavailable), it.detail) }
+        },
     )
 
-    @Test fun `a read past its deadline is an engine error with the timeout reason, and the engine makes no call again`() {
+    @Test
+    fun `a read past its deadline is an engine error with the timeout reason, and the engine makes no call again`() {
         for ((name, call, hungRead) in readKinds()) {
             val inner = FakeNative()
             val native = RustLocked(inner, hang = setOf(name))
@@ -1403,7 +1560,13 @@ class RustSupportScoreEngineTest {
                 assertTrue((System.nanoTime() - started).nanoseconds < 10.seconds, name)
                 assertTrue(abandoned.any, name)
                 assertEquals(why, engine.unavailableReason, name)
-                for ((other, _, read) in readKinds()) assertEquals(Answer(Outcome.Unavailable, why), read(engine), "$name, then $other")
+                for ((other, _, read) in readKinds()) {
+                    assertEquals(
+                        Answer(Outcome.Unavailable, why),
+                        read(engine),
+                        "$name, then $other",
+                    )
+                }
                 assertEquals(why, engine.unavailableReason(WeeklyCrop.KrName), name)
                 engine.endRoute()
                 engine.close()
@@ -1422,8 +1585,14 @@ class RustSupportScoreEngineTest {
         try {
             assertNull(route.unavailableReason)
             val why = RustSupportScoreEngine.timedOut("readWeekly", shortLimit)
-            assertEquals(why, assertFailsWith<EngineUnavailableException> { route.readWeekly(apCrop, WeeklyCrop.PanelAp) }.reason)
-            assertEquals(why, assertFailsWith<EngineUnavailableException> { route.unavailableReason(WeeklyCrop.Name) }.reason)
+            assertEquals(
+                why,
+                assertFailsWith<EngineUnavailableException> { route.readWeekly(apCrop, WeeklyCrop.PanelAp) }.reason,
+            )
+            assertEquals(
+                why,
+                assertFailsWith<EngineUnavailableException> { route.unavailableReason(WeeklyCrop.Name) }.reason,
+            )
             assertEquals(why, route.unavailableReason)
         } finally {
             native.release.countDown()
@@ -1615,7 +1784,8 @@ class RustSupportScoreEngineTest {
         assertEquals(listOf("library", "load", "read", "readNp", "unload"), native.work)
     }
 
-    @Test fun `a stuck call's late return is dropped and leaves its model, and later runs end their wait asking for a restart`() {
+    @Test
+    fun `a stuck call's late return is dropped, leaves its model, and later runs end their wait asking to restart`() {
         val lock = ReentrantLock()
         val slot = AtomicBoolean(false)
         val abandoned = AbandonedCalls()
@@ -1634,7 +1804,10 @@ class RustSupportScoreEngineTest {
                 }
                 val next = RustLocked(FakeNative(slot = slot, name = "next"), lock = lock)
                 val started = System.nanoTime()
-                assertEquals(RustSupportScoreEngine.SLOT_BUSY_AFTER_TIMEOUT, timed(next, slotWait = 300.milliseconds, abandoned = abandoned).unavailableReason)
+                assertEquals(
+                    RustSupportScoreEngine.SLOT_BUSY_AFTER_TIMEOUT,
+                    timed(next, slotWait = 300.milliseconds, abandoned = abandoned).unavailableReason,
+                )
                 assertTrue((System.nanoTime() - started).nanoseconds < 10.seconds, "$stillStuck")
                 assertEquals(listOf("library"), next.work, "$stillStuck")
             }
@@ -1710,17 +1883,36 @@ class RustSupportScoreEngineTest {
 
         const val PANIC = "panic: the model panicked mid-read"
 
-        fun errorReply(text: String): IntArray =
-            intArrayOf(ScoreWire.MAGIC, 1, -1, -1, 2, 0, 0, Float.NaN.toRawBits(), Float.NaN.toRawBits(), 0, 0, text.length) +
-                text.codePoints().toArray()
+        fun errorReply(text: String): IntArray = intArrayOf(
+            ScoreWire.MAGIC,
+            1,
+            -1,
+            -1,
+            2,
+            0,
+            0,
+            Float.NaN.toRawBits(),
+            Float.NaN.toRawBits(),
+            0,
+            0,
+            text.length,
+        ) +
+            text.codePoints().toArray()
 
         val NOT_LOADED_REPLY: IntArray = errorReply("the support-score engine is not loaded")
-        val SKILL_NOT_LOADED_REPLY: IntArray = SkillLevelWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
-        val NP_NOT_LOADED_REPLY: IntArray = NpLevelWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
-        val TURNS_NOT_LOADED_REPLY: IntArray = NpTurnsWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
-        val BOND_NOT_LOADED_REPLY: IntArray = BondWireTest.reply(-1, -1, 0, "the support-score engine is not loaded", status = 1)
-        val GIFT_NOT_LOADED_REPLY: IntArray = GiftCountWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
-        val WEEKLY_NOT_LOADED_REPLY: IntArray = WeeklyWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
-        val KOREAN_NOT_LOADED_REPLY: IntArray = WeeklyWireTest.reply(-1, 0, "the Korean recogniser is not loaded", status = 1)
+        val SKILL_NOT_LOADED_REPLY: IntArray =
+            SkillLevelWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
+        val NP_NOT_LOADED_REPLY: IntArray =
+            NpLevelWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
+        val TURNS_NOT_LOADED_REPLY: IntArray =
+            NpTurnsWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
+        val BOND_NOT_LOADED_REPLY: IntArray =
+            BondWireTest.reply(-1, -1, 0, "the support-score engine is not loaded", status = 1)
+        val GIFT_NOT_LOADED_REPLY: IntArray =
+            GiftCountWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
+        val WEEKLY_NOT_LOADED_REPLY: IntArray =
+            WeeklyWireTest.reply(-1, 0, "the support-score engine is not loaded", status = 1)
+        val KOREAN_NOT_LOADED_REPLY: IntArray =
+            WeeklyWireTest.reply(-1, 0, "the Korean recogniser is not loaded", status = 1)
     }
 }

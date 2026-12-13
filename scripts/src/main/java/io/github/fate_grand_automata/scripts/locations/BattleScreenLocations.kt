@@ -16,7 +16,7 @@ import javax.inject.Inject
 @ScriptScope
 class BattleScreenLocations @Inject constructor(
     scriptAreaTransforms: IScriptAreaTransforms,
-    val master: MasterLocations
+    val master: MasterLocations,
 ) : IScriptAreaTransforms by scriptAreaTransforms {
     fun locate(orderChangeMember: OrderChangeMember) = when (orderChangeMember) {
         OrderChangeMember.Starting.A -> -1000
@@ -55,15 +55,22 @@ class BattleScreenLocations @Inject constructor(
 
     fun locate(enemy: EnemyTarget): Location = when (enemy) {
         EnemyTarget.A -> normalEnemy(90)
+
         EnemyTarget.B -> normalEnemy(570)
+
         EnemyTarget.C -> normalEnemy(1050)
 
         // Six-enemy layout: HP bars of the top (y 80) and bottom (y 276) rows.
         EnemyTarget.SixTopLeft -> layoutEnemy(460, 80)
+
         EnemyTarget.SixTopMiddle -> layoutEnemy(860, 80)
+
         EnemyTarget.SixTopRight -> layoutEnemy(1260, 80)
+
         EnemyTarget.SixBottomLeft -> layoutEnemy(260, 276)
+
         EnemyTarget.SixBottomMiddle -> layoutEnemy(660, 276)
+
         EnemyTarget.SixBottomRight -> layoutEnemy(1060, 276)
 
         // Raid layout: the boss HP bar, then up to two rows of three enemies below it.
@@ -72,12 +79,16 @@ class BattleScreenLocations @Inject constructor(
         // These points sit where both raid shapes overlap (Grand Marie: HP bars at the screen edges;
         // six-below raid: the grid under the boss).
         EnemyTarget.RaidLeft -> layoutEnemy(300, 288)
+
         EnemyTarget.RaidMiddle -> layoutEnemy(800, 288)
+
         EnemyTarget.RaidRight -> layoutEnemy(1250, 288)
 
         // Second row of the six-below raid: only the right slot was measured; left and middle follow the same columns.
         EnemyTarget.RaidLowerLeft -> layoutEnemy(460, 433)
+
         EnemyTarget.RaidLowerMiddle -> layoutEnemy(860, 433)
+
         EnemyTarget.RaidLowerRight -> layoutEnemy(1260, 433)
     }
 
@@ -93,28 +104,35 @@ class BattleScreenLocations @Inject constructor(
     } + Location(if (isWide) 150 else 0, 0)
 
     val screenCheckRegion =
-        (if (isWide)
-            Region(-660, -210, 400, 175)
-        else Region(-455, -181, 336, 116))
+        (
+            if (isWide) {
+                Region(-660, -210, 400, 175)
+            } else {
+                Region(-455, -181, 336, 116)
+            }
+            )
             .xFromRight()
             .yFromBottom()
 
-    fun servantPresentRegion(slot: FieldSlot) =
-        slot.skill3().let {
-            val skill3Location = locate(it)
+    fun servantPresentRegion(slot: FieldSlot) = slot.skill3().let {
+        val skill3Location = locate(it)
 
-            Region(
-                skill3Location.x + 35,
-                skill3Location.y + 67,
-                120,
-                120
-            )
-        }
+        Region(
+            skill3Location.x + 35,
+            skill3Location.y + 67,
+            120,
+            120,
+        )
+    }
 
     val attackClick =
-        (if (isWide)
-            Location(-460, -230)
-        else Location(-260, -240))
+        (
+            if (isWide) {
+                Location(-460, -230)
+            } else {
+                Location(-260, -240)
+            }
+            )
             .xFromRight()
             .yFromBottom()
 
@@ -124,28 +142,24 @@ class BattleScreenLocations @Inject constructor(
     val skillUseRegion = Region(-210, 320, 420, 85).xFromCenter()
     val shuffleNPShortageRegion = Region(-160, 1060, 320, 130).xFromCenter()
 
-    fun servantOpenDetailsClick(slot: FieldSlot) =
-        Location(locate(slot.skill2()).x, 810)
+    fun servantOpenDetailsClick(slot: FieldSlot) = Location(locate(slot.skill2()).x, 810)
 
-    fun servantChangeCheckRegion(slot: FieldSlot) =
-        slot.skill2().let {
-            val x = locate(it).x
+    fun servantChangeCheckRegion(slot: FieldSlot) = slot.skill2().let {
+        val x = locate(it).x
 
-            Region(x + 20, 865, 40, 80)
-        }
+        Region(x + 20, 865, 40, 80)
+    }
 
-    fun servantChangeSupportCheckRegion(slot: FieldSlot) =
-        slot.skill2().let {
-            val x = locate(it).x
+    fun servantChangeSupportCheckRegion(slot: FieldSlot) = slot.skill2().let {
+        val x = locate(it).x
 
-            Region(x + 25, 710, 300, 170)
-        }
+        Region(x + 25, 710, 300, 170)
+    }
 
-    fun imageRegion(skill: Skill.Servant) =
-        Region(22, 28, 30, 30) + locate(skill)
+    fun imageRegion(skill: Skill.Servant) = Region(22, 28, 30, 30) + locate(skill)
 
     val servantDetailsInfoClick = Location(-660, 110).xFromCenter()
-    
+
     val servantDetailsFaceCardRegion = Region(-685, 410, 110, 60).xFromCenter()
 
     /**

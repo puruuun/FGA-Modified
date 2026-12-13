@@ -36,7 +36,15 @@ internal fun daySources(account: LogDayAccount): List<DaySource> = buildList {
     val events = account.battles.map { it.startedAt() to listOf<DaySource>(DaySource.Battle) } +
         account.outside.map { record ->
             record.startedAt() to record.outside!!.period.sources.map { delta ->
-                delta.source.logSource().let { if (it == LogSourceFilter.ManualQuest) DaySource.Battle else DaySource.Other(it) }
+                delta.source.logSource().let {
+                    if (it ==
+                        LogSourceFilter.ManualQuest
+                    ) {
+                        DaySource.Battle
+                    } else {
+                        DaySource.Other(it)
+                    }
+                }
             }
         }
     events.sortedBy { it.first }.forEach { (_, sources) -> sources.forEach { if (it !in this) add(it) } }
@@ -45,7 +53,8 @@ internal fun daySources(account: LogDayAccount): List<DaySource> = buildList {
 internal fun logDayRowKey(dayKey: String, accountId: String?) = "$dayKey/${accountId?.let { "a:$it" } ?: "none"}"
 
 /** Newest day first; inside a day the accounts keep the order [groupLogDays] gave them, "No profile" last. */
-internal fun logDayRows(days: List<LogDay>): List<LogDayRow> = days.flatMap { day -> day.accounts.map { LogDayRow(day, it) } }
+internal fun logDayRows(days: List<LogDay>): List<LogDayRow> =
+    days.flatMap { day -> day.accounts.map { LogDayRow(day, it) } }
 
 internal data class LogDay(
     val day: GameDay,
@@ -65,23 +74,25 @@ internal fun GameDay.key() = "$year-$month-$day"
  * run's elapsed time; an outside record's own end is the time it was closed, which says nothing about when the
  * changes happened.
  */
-internal fun CaptureLogItem.startedAt(): Long = battle?.let { if (it.totalTime > 0) it.endedAt - it.totalTime else it.endedAt }
-    ?: outside!!.startedAt
+internal fun CaptureLogItem.startedAt(): Long =
+    battle?.let { if (it.totalTime > 0) it.endedAt - it.totalTime else it.endedAt }
+        ?: outside!!.startedAt
 
 /**
  * Per-record change used for the day totals. [resourceChanges] cannot be reused for outside records: it lists the
  * total and every source for the filter, which would count each change twice here. FGA's own screen-read
  * materials are not part of it (owner decision, 2026-11-20).
  */
-internal fun CaptureLogItem.totalChanges(): Map<String, Long> = battle?.let { resourceChanges().singleOrNull().orEmpty() }
-    ?: outside!!.period.let { period ->
-        buildMap<String, Long> {
-            outsideResources(period.total, period.fruitUsed).forEach {
-                val key = "${it.type}:${it.id}"
-                put(key, (get(key) ?: 0L) + (it.count ?: 0L))
+internal fun CaptureLogItem.totalChanges(): Map<String, Long> =
+    battle?.let { resourceChanges().singleOrNull().orEmpty() }
+        ?: outside!!.period.let { period ->
+            buildMap<String, Long> {
+                outsideResources(period.total, period.fruitUsed).forEach {
+                    val key = "${it.type}:${it.id}"
+                    put(key, (get(key) ?: 0L) + (it.count ?: 0L))
+                }
             }
         }
-    }
 
 /** Call with the already filtered list; the filters run first so the day cards agree with the record list. */
 internal fun groupLogDays(
@@ -91,7 +102,12 @@ internal fun groupLogDays(
 ): List<LogDay> = items.distinctBy { it.id }.groupBy { gameDay(it.startedAt()) }.map { (day, records) ->
     val accounts = records.groupBy { it.accountId }.map { (id, own) ->
         val totals = LinkedHashMap<String, Long>()
-        own.forEach { record -> record.totalChanges().forEach { (key, count) -> totals[key] = (totals[key] ?: 0L) + count } }
+        own.forEach { record ->
+            record.totalChanges().forEach { (key, count) ->
+                totals[key] =
+                    (totals[key] ?: 0L) + count
+            }
+        }
         LogDayAccount(
             accountId = id,
             name = id?.let { profiles[it] },
@@ -101,7 +117,11 @@ internal fun groupLogDays(
             battles = own.filter { it.battle != null }.sortedByDescending { it.startedAt() },
             inProgress = own.any { it.inProgress },
         )
-    }.sortedWith(compareBy<LogDayAccount> { it.accountId == null }.thenBy { it.name.orEmpty() }.thenBy { it.accountId.orEmpty() })
+    }.sortedWith(
+        compareBy<LogDayAccount> {
+            it.accountId == null
+        }.thenBy { it.name.orEmpty() }.thenBy { it.accountId.orEmpty() },
+    )
     LogDay(
         day = day,
         accounts = accounts,
@@ -115,4 +135,5 @@ internal fun groupLogDays(
 internal fun deviceZoneDiffers(now: Long, zone: TimeZone = TimeZone.getDefault()): Boolean =
     zone.getOffset(now) != 9 * 60 * 60 * 1000
 
-internal fun resourceKeyParts(key: String): Pair<Int, Long> = key.substringBefore(':').toInt() to key.substringAfter(':').toLong()
+internal fun resourceKeyParts(key: String): Pair<Int, Long> =
+    key.substringBefore(':').toInt() to key.substringAfter(':').toLong()

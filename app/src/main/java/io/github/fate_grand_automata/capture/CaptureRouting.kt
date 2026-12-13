@@ -40,8 +40,11 @@ internal data class CaptureReadiness(
 internal fun captureReadiness(context: Context, prefs: PrefsCore): CaptureReadiness {
     val installed = installedGamePackages(context)
     return CaptureReadiness(
-        GAME_PACKAGE in installed, CertStore.exists(context),
-        JP_GAME_PACKAGE in installed, prefs.captureJpRoot.get(), CertStore.existsJp(context),
+        GAME_PACKAGE in installed,
+        CertStore.exists(context),
+        JP_GAME_PACKAGE in installed,
+        prefs.captureJpRoot.get(),
+        CertStore.existsJp(context),
     )
 }
 
@@ -62,20 +65,17 @@ internal fun rootTargetUids(
     if (jpEnabled && jpUid != null && jpUid > 0 && jpCertificate) add(jpUid)
 }.distinct()
 
-internal fun packageUid(context: Context, packageName: String): Int? =
-    try {
-        context.packageManager.getApplicationInfo(packageName, 0).uid.takeIf { it > 0 }
-    } catch (_: PackageManager.NameNotFoundException) {
-        null
-    }
+internal fun packageUid(context: Context, packageName: String): Int? = try {
+    context.packageManager.getApplicationInfo(packageName, 0).uid.takeIf { it > 0 }
+} catch (_: PackageManager.NameNotFoundException) {
+    null
+}
 
 @RequiresApi(Build.VERSION_CODES.Q)
-internal fun resolveRootTargetUids(context: Context, prefs: PrefsCore): List<Int> =
-    rootTargetUids(
-        krUid = packageUid(context, GAME_PACKAGE),
-        krCertificate = CertStore.exists(context),
-        jpUid = packageUid(context, JP_GAME_PACKAGE),
-        jpEnabled = prefs.captureJpRoot.get(),
-        jpCertificate = CertStore.existsJp(context),
-    )
-
+internal fun resolveRootTargetUids(context: Context, prefs: PrefsCore): List<Int> = rootTargetUids(
+    krUid = packageUid(context, GAME_PACKAGE),
+    krCertificate = CertStore.exists(context),
+    jpUid = packageUid(context, JP_GAME_PACKAGE),
+    jpEnabled = prefs.captureJpRoot.get(),
+    jpCertificate = CertStore.existsJp(context),
+)

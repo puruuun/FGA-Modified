@@ -13,16 +13,26 @@ class DashboardServantSummaryTest {
     private fun listed(id: Long, rarity: Long, cls: String) = AtlasBasic(id, "S$id", "normal", cls, rarity, id)
 
     private val servants = listOf(
-        owned(1, 5, "saber", 2), owned(2, 5, "saber", 4), owned(3, 4, "archer", 5), owned(4, 3, "saber", null), owned(5, 5, "caster", 1),
+        owned(1, 5, "saber", 2),
+        owned(2, 5, "saber", 4),
+        owned(3, 4, "archer", 5),
+        owned(4, 3, "saber", null),
+        owned(5, 5, "caster", 1),
     )
     private val catalog = listOf(
-        listed(1, 5, "saber"), listed(2, 5, "saber"), listed(6, 5, "saber"), listed(5, 5, "caster"), listed(3, 4, "archer"),
+        listed(
+            1,
+            5,
+            "saber",
+        ),
+        listed(2, 5, "saber"), listed(6, 5, "saber"), listed(5, 5, "caster"), listed(3, 4, "archer"),
         listed(7, 4, "archer"), listed(4, 3, "saber"), listed(8, 2, "saber"), listed(9, 1, "lancer"),
     )
 
     @Test fun ownedTotalAndNpSumsCountDistinctServantsAndStoredNpLevels() {
         val s = servantSummary(servants, catalog)
-        assertEquals(5, s.owned); assertEquals(9, s.total)
+        assertEquals(5, s.owned)
+        assertEquals(9, s.total)
         assertEquals(2L + 4L + 1L, s.star5Np)
         assertEquals(2L + 4L + 5L + 0L + 1L, s.allNp)
         assertEquals(56, s.percent)
@@ -30,11 +40,15 @@ class DashboardServantSummaryTest {
 
     @Test fun aChipCountsOwnedTotalAndNpOfItsClassesOnly() {
         val saber = servantSummary(servants, catalog, setOf("saber"))
-        assertEquals(3, saber.owned); assertEquals(5, saber.total)
-        assertEquals(6L, saber.star5Np); assertEquals(6L, saber.allNp)
+        assertEquals(3, saber.owned)
+        assertEquals(5, saber.total)
+        assertEquals(6L, saber.star5Np)
+        assertEquals(6L, saber.allNp)
         val group = servantSummary(servants, catalog, setOf("archer", "caster"))
-        assertEquals(2, group.owned); assertEquals(3, group.total)
-        assertEquals(1L, group.star5Np); assertEquals(6L, group.allNp)
+        assertEquals(2, group.owned)
+        assertEquals(3, group.total)
+        assertEquals(1L, group.star5Np)
+        assertEquals(6L, group.allNp)
     }
 
     @Test fun everyRarityRowFromFiveDownToTheLowestOnTheServerIsThereEvenWithNothingOwned() {
@@ -54,21 +68,27 @@ class DashboardServantSummaryTest {
 
     @Test fun withoutTheServerListThereAreNoTotalsAndOnlyOwnedRarities() {
         val s = servantSummary(servants, null)
-        assertNull(s.total); assertNull(s.percent)
-        assertEquals(5, s.owned); assertEquals(7L, s.star5Np); assertEquals(12L, s.allNp)
+        assertNull(s.total)
+        assertNull(s.percent)
+        assertEquals(5, s.owned)
+        assertEquals(7L, s.star5Np)
+        assertEquals(12L, s.allNp)
         assertEquals(listOf(5L, 4L, 3L), s.rarities.map { it.rarity })
         s.rarities.forEach { assertNull(it.total) }
     }
 
     @Test fun aServantWithoutARarityCountsInTheTotalsButHasNoRarityRow() {
         val s = servantSummary(servants + owned(10, null, "saber", 3), null)
-        assertEquals(6, s.owned); assertEquals(15L, s.allNp)
+        assertEquals(6, s.owned)
+        assertEquals(15L, s.allNp)
         assertEquals(5, s.rarities.sumOf { it.owned })
     }
 
     @Test fun nothingOwnedGivesZerosAndStillAllRaritiesOfTheServer() {
         val s = servantSummary(emptyList(), catalog)
-        assertEquals(0, s.owned); assertEquals(0L, s.allNp); assertEquals(0, s.percent)
+        assertEquals(0, s.owned)
+        assertEquals(0L, s.allNp)
+        assertEquals(0, s.percent)
         assertEquals(listOf(5L, 4L, 3L, 2L, 1L), s.rarities.map { it.rarity })
     }
 }

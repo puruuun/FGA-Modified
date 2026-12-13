@@ -25,7 +25,9 @@ class SupportScoreReaderBindingTest {
     }
 
     @Test fun `the engine-only reader is built on the run's engine and no other reader`() {
-        val injected = EngineSupportScoreReader::class.java.constructors.single { it.isAnnotationPresent(Inject::class.java) }
+        val injected = EngineSupportScoreReader::class.java.constructors.single {
+            it.isAnnotationPresent(Inject::class.java)
+        }
         val types = injected.parameterTypes.toList()
         assertTrue(SupportScoreEngine::class.java in types)
         assertFalse(ISupportScoreReader::class.java in types)

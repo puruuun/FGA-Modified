@@ -1,14 +1,22 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.EventFixtures.mission
-import io.github.fate_grand_automata.scripts.event.*
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.event.MissionGates
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
+import io.github.fate_grand_automata.scripts.event.WalkthroughRuns
+import io.github.fate_grand_automata.scripts.event.WalkthroughState
+import io.github.fate_grand_automata.scripts.weekly.MissionKind
+import io.github.fate_grand_automata.scripts.weekly.RouteEnemy
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WalkthroughRunsTest {
     private fun quest(id: Int, ap: Int, lv: String, vararg traitPerEnemy: Int) = RouteQuest(
         id, 1, 1, "c", "s", "q$id", ap, "event", "repeatLast",
-        enemies = traitPerEnemy.map { RouteEnemy(10, 1, setOf(it)) }, recommendLv = lv
+        enemies = traitPerEnemy.map { RouteEnemy(10, 1, setOf(it)) }, recommendLv = lv,
     )
 
     private fun kill(id: Int, target: Int, trait: Int, gates: MissionGates = MissionGates()) =
@@ -70,23 +78,50 @@ class WalkthroughRunsTest {
         val shapes = listOf(
             listOf(intArrayOf(1, 1, 2), intArrayOf(1, 2, 2)),
             listOf(intArrayOf(1, 1, 1, 2), intArrayOf(2, 2, 1)),
-            listOf(intArrayOf(1, 2), intArrayOf(1, 1, 1, 1, 2, 2, 2))
+            listOf(intArrayOf(1, 2), intArrayOf(1, 1, 1, 1, 2, 2, 2)),
         )
-        for (shape in shapes) for (aps in listOf(40 to 20, 20 to 40, 30 to 30)) for (t1 in 2..7 step 2) for (t2 in 1..6 step 3) {
-            val q1 = quest(1, aps.first, "90", *shape[0])
-            val q2 = quest(2, aps.second, "90", *shape[1])
-            val m1 = kill(1, t1, 1)
-            val m2 = kill(2, t2, 2)
-            fun cover(n1: Int, n2: Int, trait: Int, t: Int) =
-                n1 * shape[0].count { it == trait } + n2 * shape[1].count { it == trait } >= t
-            var best: Pair<Int, Int>? = null
-            for (n1 in 0..20) for (n2 in 0..20) {
-                if (!cover(n1, n2, 1, t1) || !cover(n1, n2, 2, t2)) continue
-                val cand = (n1 + n2) to (n1 * aps.first + n2 * aps.second)
-                if (best == null || cand.first < best.first || (cand.first == best.first && cand.second < best.second)) best = cand
+        for (shape in shapes) {
+            for (aps in listOf(
+                40 to 20,
+                20 to 40,
+                30 to 30,
+            )) {
+                for (t1 in 2..7 step 2) {
+                    for (t2 in 1..6 step 3) {
+                        val q1 = quest(1, aps.first, "90", *shape[0])
+                        val q2 = quest(2, aps.second, "90", *shape[1])
+                        val m1 = kill(1, t1, 1)
+                        val m2 = kill(2, t2, 2)
+                        fun cover(n1: Int, n2: Int, trait: Int, t: Int) =
+                            n1 * shape[0].count { it == trait } + n2 * shape[1].count { it == trait } >= t
+                        var best: Pair<Int, Int>? = null
+                        for (n1 in 0..20) {
+                            for (n2 in 0..20) {
+                                if (!cover(n1, n2, 1, t1) || !cover(n1, n2, 2, t2)) continue
+                                val cand = (n1 + n2) to (n1 * aps.first + n2 * aps.second)
+                                if (best == null ||
+                                    cand.first < best.first ||
+                                    (cand.first == best.first && cand.second < best.second)
+                                ) {
+                                    best =
+                                        cand
+                                }
+                            }
+                        }
+                        val r = WalkthroughRuns.runs(
+                            WalkthroughMode.Stepwise,
+                            listOf(m1, m2),
+                            WalkthroughState(0),
+                            listOf(q1, q2),
+                        )
+                        assertEquals(
+                            best,
+                            r.items.sumOf { it.count } to r.items.sumOf { it.count * it.quest.ap },
+                            "$shape $aps $t1 $t2",
+                        )
+                    }
+                }
             }
-            val r = WalkthroughRuns.runs(WalkthroughMode.Stepwise, listOf(m1, m2), WalkthroughState(0), listOf(q1, q2))
-            assertEquals(best, r.items.sumOf { it.count } to r.items.sumOf { it.count * it.quest.ap }, "$shape $aps $t1 $t2")
         }
     }
 

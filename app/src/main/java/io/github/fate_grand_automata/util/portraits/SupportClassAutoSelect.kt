@@ -11,10 +11,7 @@ import kotlinx.coroutines.CancellationException
  * It answers only when exactly one servant is selected and its class can be resolved; otherwise the caller keeps
  * the class as it is.
  */
-class SupportClassAutoSelect(
-    private val builtins: List<BuiltinSupportId>,
-    private val source: SupportCatalogSource
-) {
+class SupportClassAutoSelect(private val builtins: List<BuiltinSupportId>, private val source: SupportCatalogSource) {
     /**
      * Applies the class of the single selected servant to [prefs]. Nothing happens when the servant selection did not
      * change (for example a CE-only edit), so a class picked by hand stays until the servants change again.
@@ -41,7 +38,9 @@ class SupportClassAutoSelect(
         if (builtin != null) {
             val id = builtin.id ?: return null
             for (region in SupportImageCatalog.lookupRegions) {
-                source.catalog(SupportCatalogKind.Servant, region).firstOrNull { it.id == id }?.let { return it.className }
+                source.catalog(SupportCatalogKind.Servant, region).firstOrNull {
+                    it.id == id
+                }?.let { return it.className }
             }
             return null
         }

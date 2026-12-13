@@ -22,29 +22,22 @@ class SupportImageMaker @Inject constructor(
     exitManager: ExitManager,
     api: IFgoAutomataApi,
     private val grandChecker: SupportSelectionGrandChecker,
-    private val npLevelReader: SupportNpLevelReader
-) : EntryPoint(exitManager), IFgoAutomataApi by api {
+    private val npLevelReader: SupportNpLevelReader,
+) : EntryPoint(exitManager),
+    IFgoAutomataApi by api {
     companion object {
-        fun getServantImgPath(dir: File, Index: Int): File {
-            return File(dir, "servant_${Index}.png")
-        }
+        fun getServantImgPath(dir: File, Index: Int): File = File(dir, "servant_$Index.png")
 
-        fun getCeImgPath(dir: File, Index: Int): File {
-            return File(dir, "ce_${Index}.png")
-        }
+        fun getCeImgPath(dir: File, Index: Int): File = File(dir, "ce_$Index.png")
 
-        fun getFriendImgPath(dir: File, Index: Int): File {
-            return File(dir, "friend_${Index}.png")
-        }
+        fun getFriendImgPath(dir: File, Index: Int): File = File(dir, "friend_$Index.png")
 
-        fun getNpImgPath(dir: File, Index: Int): File {
-            return File(dir, "np_${Index}.png")
-        }
+        fun getNpImgPath(dir: File, Index: Int): File = File(dir, "np_$Index.png")
     }
 
     sealed class ExitReason {
-        object Success: ExitReason()
-        object NotFound: ExitReason()
+        object Success : ExitReason()
+        object NotFound : ExitReason()
     }
 
     class ExitException(val reason: ExitReason) : Exception()
@@ -60,7 +53,7 @@ class SupportImageMaker @Inject constructor(
         val rows = locations.scriptArea
             .findAll(
                 images[Images.SupportConfirmSetupButton],
-                Support.supportRegionToolSimilarity
+                Support.SUPPORT_REGION_TOOL_SIMILARITY,
             )
             .map {
                 Pair(
@@ -69,9 +62,9 @@ class SupportImageMaker @Inject constructor(
                         // in the friend screen, the "Confirm Support Setup" button is higher
                         if (isInSupport) 66 else 82,
                         284,
-                        220
+                        220,
                     ) + it.region.location,
-                    it.region
+                    it.region,
                 )
             }
             .filter { it.first in locations.scriptArea }
@@ -88,11 +81,15 @@ class SupportImageMaker @Inject constructor(
                     extractGrandCeImage(region, i)
                     extractGrandFriendNameImage(region, i)
                 } else {
-                    extractCeImage(it, i*3)
+                    extractCeImage(it, i * 3)
                     extractFriendNameImage(region, isInSupport, i)
                 }
                 // The NP band is read from the same row bounds the selection uses (0006 D-2).
-                extractNoblePhantasmImage(SupportBounds(locations.support.defaultBounds.copy(y = button.y - 70)), grand, i)
+                extractNoblePhantasmImage(
+                    SupportBounds(locations.support.defaultBounds.copy(y = button.y - 70)),
+                    grand,
+                    i,
+                )
             }
         }
 
@@ -138,7 +135,7 @@ class SupportImageMaker @Inject constructor(
         clipRegion.getPattern().use {
             val bounds = listOf(
                 Region(0, 0, 142, 25),
-                Region(0, 92, 142, 25)
+                Region(0, 92, 142, 25),
             )
             for ((j, bound) in bounds.withIndex()) {
                 val ce = it.crop(bound)
@@ -147,7 +144,7 @@ class SupportImageMaker @Inject constructor(
         }
     }
 
-    private  fun extractGrandFriendNameImage(supportBound: Region, i: Int) {
+    private fun extractGrandFriendNameImage(supportBound: Region, i: Int) {
         val friendBound = Region(supportBound.x + 662, supportBound.y - 95, 400, 110)
         val friendPattern = friendBound.getPattern()
         friendPattern.save(getFriendImgPath(dir, i))

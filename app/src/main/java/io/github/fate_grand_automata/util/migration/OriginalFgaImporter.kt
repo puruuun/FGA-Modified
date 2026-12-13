@@ -2,12 +2,14 @@ package io.github.fate_grand_automata.util.migration
 
 import io.github.fate_grand_automata.prefs.BattleConfigFile
 import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
+import kotlinx.coroutines.CancellationException
 import java.io.InputStream
 import java.io.OutputStream
-import kotlinx.coroutines.CancellationException
 
 enum class ImportSelection(val scripts: Boolean, val images: Boolean) {
-    Scripts(true, false), Images(false, true), Both(true, true)
+    Scripts(true, false),
+    Images(false, true),
+    Both(true, true),
 }
 
 enum class ImportPart { Scripts, Images }
@@ -18,7 +20,7 @@ data class OriginalImportReport(
     val scripts: ImportCounts,
     val images: ImportCounts,
     val issues: List<ImportIssue>,
-    val issueCount: Int
+    val issueCount: Int,
 )
 data class OriginalImportProgress(val part: ImportPart, val completed: Int, val total: Int)
 
@@ -37,6 +39,7 @@ interface ImportDocument {
 
 interface ImportedScriptStore {
     fun existing(): List<Map<String, *>>
+
     /** Must not leave an empty script behind if saving fails. */
     fun add(values: Map<String, *>)
 }
@@ -48,7 +51,7 @@ class OriginalFgaImporter(private val scripts: ImportedScriptStore) {
         imageSource: ImportDocument?,
         destination: ImportDocument?,
         overwriteImages: Boolean = false,
-        onProgress: (OriginalImportProgress) -> Unit = {}
+        onProgress: (OriginalImportProgress) -> Unit = {},
     ): OriginalImportReport {
         var scriptCounts = ImportCounts()
         var imageCounts = ImportCounts()
@@ -83,7 +86,11 @@ class OriginalFgaImporter(private val scripts: ImportedScriptStore) {
                     require("autoskill_cmd" !in values || values["autoskill_cmd"] is String)
                     // SharedPreferences cannot store arbitrary JSON numbers or nested objects.
                     require(values.values.all { it is String || it is Int || it is Boolean || it is Collection<*> })
-                    for (key in listOf("support_pref_servant_list", "support_pref_ce_list", "support_friend_names_list")) {
+                    for (key in listOf(
+                        "support_pref_servant_list",
+                        "support_pref_ce_list",
+                        "support_friend_names_list",
+                    )) {
                         require(key !in values || values[key] is Collection<*>)
                     }
                     problem = ImportProblem.UnsupportedCommand
@@ -118,9 +125,11 @@ class OriginalFgaImporter(private val scripts: ImportedScriptStore) {
                 val categories = imageRoot.children().filter { it.isDirectory && it.name in IMAGE_KINDS }
                 require(categories.isNotEmpty())
                 sourceDirectories += imageRoot.identity
-                categories.flatMap { category -> collect(category, category.name, { sourceDirectories += it.identity }) { name ->
-                    name.substringAfterLast('.', "").lowercase() in IMAGE_EXTENSIONS
-                } }
+                categories.flatMap { category ->
+                    collect(category, category.name, { sourceDirectories += it.identity }) { name ->
+                        name.substringAfterLast('.', "").lowercase() in IMAGE_EXTENSIONS
+                    }
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 issue(ImportPart.Images, "", ImportProblem.Folder)
@@ -134,7 +143,9 @@ class OriginalFgaImporter(private val scripts: ImportedScriptStore) {
                     // Source equal to destination is safe (a no-op). A nested destination would
                     // otherwise copy the application's images back into its own source tree.
                     // Track visited directory identities too: SAF document IDs can be opaque.
-                    if (destination.identity in sourceDirectories || destination.identity.startsWith(imageRoot!!.identity + "/")) {
+                    if (destination.identity in sourceDirectories ||
+                        destination.identity.startsWith(imageRoot!!.identity + "/")
+                    ) {
                         issue(ImportPart.Images, "", ImportProblem.OverlappingFolders)
                         imageCounts = imageCounts.copy(failed = files.size)
                     } else {
@@ -181,8 +192,11 @@ class OriginalFgaImporter(private val scripts: ImportedScriptStore) {
                                         } catch (e: Exception) {
                                             // Restore the old image on a failed overwrite; delete a failed new file.
                                             runCatching {
-                                                if (backup == null) target.delete()
-                                                else target.openOutput().use { it.write(backup) }
+                                                if (backup == null) {
+                                                    target.delete()
+                                                } else {
+                                                    target.openOutput().use { it.write(backup) }
+                                                }
                                             }
                                             throw e
                                         }
@@ -214,10 +228,10 @@ class OriginalFgaImporter(private val scripts: ImportedScriptStore) {
      */
     internal fun convertUpstreamKeys(values: Map<String, Any>): Map<String, Any> {
         val result = LinkedHashMap(values)
+
         // A blank per-wave value is how upstream stores "never saved per wave": it then uses its single switch.
-        fun perWave(key: String): String? =
-            (result.remove(key) as? String)?.takeIf { it.isNotBlank() }
-                ?.split(",")?.joinToString(",") { (it.trim() == "T").toString() }
+        fun perWave(key: String): String? = (result.remove(key) as? String)?.takeIf { it.isNotBlank() }
+            ?.split(",")?.joinToString(",") { (it.trim() == "T").toString() }
 
         // The fork falls back to use_servant_priority itself when use_servant_priorities is absent.
         val servantPerWave = perWave(UPSTREAM_SERVANT_PER_WAVE)
@@ -239,7 +253,7 @@ class OriginalFgaImporter(private val scripts: ImportedScriptStore) {
         root: ImportDocument,
         prefix: String = "",
         onDirectory: (ImportDocument) -> Unit = {},
-        matches: (String) -> Boolean
+        matches: (String) -> Boolean,
     ): List<Pair<String, ImportDocument>> {
         val result = mutableListOf<Pair<String, ImportDocument>>()
         val visited = mutableSetOf<String>()
@@ -248,10 +262,14 @@ class OriginalFgaImporter(private val scripts: ImportedScriptStore) {
             require(visited.add(dir.identity))
             onDirectory(dir)
             for (child in dir.children().sortedBy { it.name }) {
-                require(child.name.isNotBlank() && child.name !in listOf(".", "..") && '/' !in child.name && '\\' !in child.name)
+                require(
+                    child.name.isNotBlank() && child.name !in listOf(".", "..") && '/' !in child.name &&
+                        '\\' !in child.name,
+                )
                 val childPath = if (path.isEmpty()) child.name else "$path/${child.name}"
-                if (child.isDirectory) visit(child, childPath, depth + 1)
-                else if (matches(child.name)) {
+                if (child.isDirectory) {
+                    visit(child, childPath, depth + 1)
+                } else if (matches(child.name)) {
                     require(result.size < 20_000)
                     result += childPath to child
                 }
@@ -274,8 +292,13 @@ class OriginalFgaImporter(private val scripts: ImportedScriptStore) {
         while (output.size() < limit) {
             val count = read(buffer, 0, minOf(buffer.size, limit - output.size()))
             if (count < 0) break
-            if (count == 0) { val byte = read(); if (byte < 0) break; output.write(byte) }
-            else output.write(buffer, 0, count)
+            if (count == 0) {
+                val byte = read()
+                if (byte < 0) break
+                output.write(byte)
+            } else {
+                output.write(buffer, 0, count)
+            }
         }
         return output.toByteArray()
     }

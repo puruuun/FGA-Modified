@@ -36,16 +36,24 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.SupportPrefsCore
 import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
-import io.github.fate_grand_automata.util.chaldea.*
+import io.github.fate_grand_automata.util.chaldea.AtlasChaldeaMetadata
+import io.github.fate_grand_automata.util.chaldea.ChaldeaCommandConverter
+import io.github.fate_grand_automata.util.chaldea.ChaldeaConversion
+import io.github.fate_grand_automata.util.chaldea.ChaldeaImportError
+import io.github.fate_grand_automata.util.chaldea.ChaldeaImportException
+import io.github.fate_grand_automata.util.chaldea.ChaldeaShare
+import io.github.fate_grand_automata.util.chaldea.ChaldeaSupportPlan
+import io.github.fate_grand_automata.util.chaldea.SupportImageOrigin
+import io.github.fate_grand_automata.util.chaldea.SupportImportWarning
 import io.github.fate_grand_automata.util.stringRes
-import java.io.File
-import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
 
 @Composable
 fun ChaldeaImportDialog(supportPrefs: SupportPrefsCore, onDismiss: () -> Unit, onImported: (String) -> Unit) {
@@ -66,7 +74,12 @@ fun ChaldeaImportDialog(supportPrefs: SupportPrefsCore, onDismiss: () -> Unit, o
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<ChaldeaImportError?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
-    val dismiss = { if (!confirming) { job?.cancel(); onDismiss() } }
+    val dismiss = {
+        if (!confirming) {
+            job?.cancel()
+            onDismiss()
+        }
+    }
 
     AlertDialog(
         onDismissRequest = dismiss,
@@ -74,7 +87,7 @@ fun ChaldeaImportDialog(supportPrefs: SupportPrefsCore, onDismiss: () -> Unit, o
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val plan = preview
                 if (plan != null) {
@@ -85,17 +98,28 @@ fun ChaldeaImportDialog(supportPrefs: SupportPrefsCore, onDismiss: () -> Unit, o
                             SupportImageOrigin.Builtin -> R.string.chaldea_support_builtin
                             SupportImageOrigin.Download -> R.string.chaldea_support_download
                         }
-                        Text("${image.entry.sourceRegion?.let { "$it." }.orEmpty()}No.${image.entry.number} ${image.entry.name}\n" +
-                            stringResource(source) + ": " + (image.folder ?: image.entry.folderName))
+                        Text(
+                            "${image.entry.sourceRegion?.let {
+                                "$it."
+                            }.orEmpty()}No.${image.entry.number} ${image.entry.name}\n" +
+                                stringResource(source) + ": " + (image.folder ?: image.entry.folderName),
+                        )
                     }
                     plan.settings?.let { settings ->
-                        Text(stringResource(R.string.chaldea_support_changes,
-                            if (settings.mlb) "✓" else "x", if (settings.npLevel > 1)
-                                stringResource(R.string.p_np_min_level_entry, settings.npLevel)
-                            else stringResource(R.string.chaldea_support_np_disabled),
-                            settings.skills.joinToString("/") { if (it) "10" else "x" },
-                            settings.appends.joinToString("/") { if (it) "10" else "x" },
-                            settings.supportClass?.let { stringResource(it.stringRes) } ?: "—"))
+                        Text(
+                            stringResource(
+                                R.string.chaldea_support_changes,
+                                if (settings.mlb) "✓" else "x",
+                                if (settings.npLevel > 1) {
+                                    stringResource(R.string.p_np_min_level_entry, settings.npLevel)
+                                } else {
+                                    stringResource(R.string.chaldea_support_np_disabled)
+                                },
+                                settings.skills.joinToString("/") { if (it) "10" else "x" },
+                                settings.appends.joinToString("/") { if (it) "10" else "x" },
+                                settings.supportClass?.let { stringResource(it.stringRes) } ?: "—",
+                            ),
+                        )
                     }
                     if (plan.settings != null && plan.ce == null && SupportImportWarning.CEImage !in plan.warnings) {
                         Text(stringResource(R.string.chaldea_support_no_ce))
@@ -108,65 +132,102 @@ fun ChaldeaImportDialog(supportPrefs: SupportPrefsCore, onDismiss: () -> Unit, o
                         Text(stringResource(R.string.chaldea_boundary_quest_waves, it))
                     }
                     if (current.ambiguous) {
-                        Text(stringResource(R.string.chaldea_boundary_ambiguous), color = MaterialTheme.colorScheme.error)
+                        Text(
+                            stringResource(R.string.chaldea_boundary_ambiguous),
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
                     waveChoices.forEachIndexed { index, wave ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(stringResource(R.string.chaldea_boundary_after_attack, index + 1), modifier = Modifier.weight(1f))
-                            FilterChip(selected = wave, enabled = !busy, onClick = { waveChoices[index] = true },
-                                label = { Text(stringResource(R.string.chaldea_boundary_wave)) })
-                            FilterChip(selected = !wave, enabled = !busy, onClick = { waveChoices[index] = false },
-                                label = { Text(stringResource(R.string.chaldea_boundary_turn)) })
+                            Text(
+                                stringResource(R.string.chaldea_boundary_after_attack, index + 1),
+                                modifier = Modifier.weight(1f),
+                            )
+                            FilterChip(
+                                selected = wave,
+                                enabled = !busy,
+                                onClick = { waveChoices[index] = true },
+                                label = { Text(stringResource(R.string.chaldea_boundary_wave)) },
+                            )
+                            FilterChip(
+                                selected = !wave,
+                                enabled = !busy,
+                                onClick = { waveChoices[index] = false },
+                                label = { Text(stringResource(R.string.chaldea_boundary_turn)) },
+                            )
                         }
                     }
                 } else {
                     OutlinedTextField(
                         value = url,
-                        onValueChange = { url = it; error = null },
+                        onValueChange = {
+                            url = it
+                            error = null
+                        },
                         label = { Text(stringResource(R.string.chaldea_import_url)) },
                         enabled = !busy,
                         isError = error != null,
                         minLines = 2,
                         maxLines = 4,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth().toggleable(
                             value = ignoreEnemyTargeting,
                             enabled = !busy,
                             role = Role.Checkbox,
-                            onValueChange = { ignoreEnemyTargeting = it; error = null }
+                            onValueChange = {
+                                ignoreEnemyTargeting = it
+                                error = null
+                            },
                         ),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = ignoreEnemyTargeting, onCheckedChange = null, enabled = !busy)
-                        Text(stringResource(R.string.chaldea_import_ignore_enemy_targeting), modifier = Modifier.weight(1f))
+                        Text(
+                            stringResource(R.string.chaldea_import_ignore_enemy_targeting),
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth().toggleable(
-                            value = includeSupport, enabled = !busy, role = Role.Checkbox,
-                            onValueChange = { includeSupport = it }
-                        ), verticalAlignment = Alignment.CenterVertically
+                            value = includeSupport,
+                            enabled = !busy,
+                            role = Role.Checkbox,
+                            onValueChange = { includeSupport = it },
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = includeSupport, onCheckedChange = null, enabled = !busy)
                         Text(stringResource(R.string.chaldea_support_include), modifier = Modifier.weight(1f))
                     }
-                    Text(stringResource(R.string.chaldea_import_wave_notice), style = MaterialTheme.typography.bodySmall)
-                    Text(stringResource(R.string.chaldea_import_replace_warning), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        stringResource(R.string.chaldea_import_wave_notice),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        stringResource(R.string.chaldea_import_replace_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 if (busy) Text(stringResource(R.string.chaldea_import_loading))
                 error?.let { reason ->
                     val message = when (reason) {
                         ChaldeaImportError.LINK, ChaldeaImportError.DATA,
-                        ChaldeaImportError.TARGETING -> R.string.chaldea_import_error_data
+                        ChaldeaImportError.TARGETING,
+                        -> R.string.chaldea_import_error_data
+
                         ChaldeaImportError.NO_ACTIONS -> R.string.chaldea_import_error_actions
+
                         ChaldeaImportError.NETWORK -> R.string.chaldea_import_error_network
+
                         ChaldeaImportError.METADATA -> R.string.chaldea_import_error_metadata
+
                         ChaldeaImportError.UNSUPPORTED -> R.string.chaldea_import_error_unsupported
                     }
                     Text(stringResource(message), color = MaterialTheme.colorScheme.error)
@@ -195,20 +256,36 @@ fun ChaldeaImportDialog(supportPrefs: SupportPrefsCore, onDismiss: () -> Unit, o
                                     throw ChaldeaImportException(ChaldeaImportError.UNSUPPORTED)
                                 }
                                 if (includeSupport) {
-                                    val plan = supportModel.supportImport.prepare(ChaldeaShare.decode(submittedUrl),
-                                        context.resources.configuration.locales[0]?.toLanguageTag() ?: Locale.getDefault().toLanguageTag())
+                                    val plan = supportModel.supportImport.prepare(
+                                        ChaldeaShare.decode(submittedUrl),
+                                        context.resources.configuration.locales[0]?.toLanguageTag()
+                                            ?: Locale.getDefault().toLanguageTag(),
+                                    )
                                     ensureActive()
                                     preparedCommand = command
                                     preview = plan
-                                } else onImported(command)
+                                } else {
+                                    onImported(command)
+                                }
                             }
                             if (submittedPlan != null) {
                                 val result = supportModel.supportImport.confirm(submittedPlan)
                                 ensureActive()
-                                submittedPlan.settings?.apply(supportPrefs, result.servant, result.ce,
-                                    SupportImportWarning.CEImage in result.warnings)
-                                if (result.warnings.isNotEmpty()) Toast.makeText(context,
-                                    result.warnings.joinToString("\n") { context.getString(it.messageRes) }, Toast.LENGTH_LONG).show()
+                                submittedPlan.settings?.apply(
+                                    supportPrefs,
+                                    result.servant,
+                                    result.ce,
+                                    SupportImportWarning.CEImage in result.warnings,
+                                )
+                                if (result.warnings.isNotEmpty()) {
+                                    Toast.makeText(
+                                        context,
+                                        result.warnings.joinToString("\n") {
+                                            context.getString(it.messageRes)
+                                        },
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
                                 onImported(preparedCommand)
                             } else if (submittedConversion != null) {
                                 // The command that is applied is the one built from the chosen boundaries.
@@ -216,14 +293,19 @@ fun ChaldeaImportDialog(supportPrefs: SupportPrefsCore, onDismiss: () -> Unit, o
                                 finish(command)
                             } else {
                                 val result = withContext(Dispatchers.Default) {
-                                    converter.convertWithBoundaries(submittedUrl, ignoreEnemyTargeting = submittedIgnoreTargeting)
+                                    converter.convertWithBoundaries(
+                                        submittedUrl,
+                                        ignoreEnemyTargeting = submittedIgnoreTargeting,
+                                    )
                                 }
                                 ensureActive()
                                 if (result.needsUserChoice()) {
                                     waveChoices.clear()
                                     waveChoices.addAll(result.preset)
                                     conversion = result
-                                } else finish(result.build(result.preset))
+                                } else {
+                                    finish(result.build(result.preset))
+                                }
                             }
                         } catch (e: CancellationException) {
                             throw e
@@ -236,10 +318,24 @@ fun ChaldeaImportDialog(supportPrefs: SupportPrefsCore, onDismiss: () -> Unit, o
                             confirming = false
                         }
                     }
-                }
-            ) { Text(stringResource(if (preview != null) R.string.chaldea_support_confirm else R.string.chaldea_import_apply)) }
+                },
+            ) {
+                Text(
+                    stringResource(
+                        if (preview !=
+                            null
+                        ) {
+                            R.string.chaldea_support_confirm
+                        } else {
+                            R.string.chaldea_import_apply
+                        },
+                    ),
+                )
+            }
         },
-        dismissButton = { TextButton(onClick = dismiss, enabled = !confirming) { Text(stringResource(android.R.string.cancel)) } }
+        dismissButton = {
+            TextButton(onClick = dismiss, enabled = !confirming) { Text(stringResource(android.R.string.cancel)) }
+        },
     )
 }
 

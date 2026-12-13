@@ -10,7 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
-import io.github.fate_grand_automata.ui.CappedContentTag
+import io.github.fate_grand_automata.ui.CAPPED_CONTENT_TAG
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalAdaptiveLayout
 import io.github.fate_grand_automata.ui.captureBitmap
@@ -58,7 +58,7 @@ class CappedScreenIdentityTest(private val screen: CappedScreen, private val wid
         assertEquals(uncapped.height, actual.height)
 
         val expectedWidth = minOf(widthDp, 1280)
-        composeRule.onNodeWithTag(CappedContentTag)
+        composeRule.onNodeWithTag(CAPPED_CONTENT_TAG)
             .assertWidthIsEqualTo(expectedWidth.dp)
             .assertLeftPositionInRootIsEqualTo(((widthDp - expectedWidth) / 2).dp)
         if (widthDp <= 1280) {

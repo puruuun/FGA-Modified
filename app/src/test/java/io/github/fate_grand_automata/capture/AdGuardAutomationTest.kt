@@ -28,7 +28,7 @@ class AdGuardAutomationTest {
                 "password" to sampleInput,
                 "quiet" to "true",
                 "server" to "type=SOCKS5&host=127.0.0.1&port=8899",
-            )
+            ),
         )
     }
 
@@ -40,7 +40,7 @@ class AdGuardAutomationTest {
                 "password" to sampleInput,
                 "quiet" to "true",
                 "server" to "type=SOCKS5&host=127.0.0.1&port=9123",
-            )
+            ),
         )
     }
 
@@ -53,7 +53,7 @@ class AdGuardAutomationTest {
                 "password" to sampleInput,
                 "quiet" to "true",
                 "enable" to "true",
-            )
+            ),
         )
 
         val offCmd = AdGuardCommand.ProxyState(enable = false)
@@ -63,7 +63,7 @@ class AdGuardAutomationTest {
                 "password" to sampleInput,
                 "quiet" to "true",
                 "enable" to "false",
-            )
+            ),
         )
     }
 

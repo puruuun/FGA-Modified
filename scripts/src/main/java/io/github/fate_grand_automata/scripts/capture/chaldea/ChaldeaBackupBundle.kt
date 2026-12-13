@@ -39,14 +39,18 @@ object ChaldeaBackupBundle {
         val input = DataInputStream(bytes.inputStream())
         val head = ByteArray(4)
         input.readFully(head)
-        if (!head.contentEquals(magic)) null else {
+        if (!head.contentEquals(magic)) {
+            null
+        } else {
             fun part(): ByteArray? = when (input.readByte().toInt()) {
                 0 -> null
+
                 1 -> {
                     val n = input.readLong()
                     if (n < 0 || n > input.available()) throw java.io.IOException("length")
                     ByteArray(n.toInt()).also { input.readFully(it) }
                 }
+
                 else -> throw java.io.IOException("flag")
             }
             val json = part()
@@ -68,6 +72,7 @@ object ChaldeaBackupBundle {
             for (name in listOf(JSON, BAK)) {
                 when (data.readByte().toInt()) {
                     0 -> {}
+
                     1 -> {
                         var left = data.readLong()
                         if (left < 0) return false
@@ -81,6 +86,7 @@ object ChaldeaBackupBundle {
                             }
                         }
                     }
+
                     else -> return false
                 }
             }

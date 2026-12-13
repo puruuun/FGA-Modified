@@ -2,7 +2,17 @@ package io.github.fate_grand_automata.di.script
 
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
-import io.github.fate_grand_automata.scripts.entrypoints.*
+import io.github.fate_grand_automata.scripts.entrypoints.AutoAppendLevel
+import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
+import io.github.fate_grand_automata.scripts.entrypoints.AutoCEEnhance
+import io.github.fate_grand_automata.scripts.entrypoints.AutoDetect
+import io.github.fate_grand_automata.scripts.entrypoints.AutoFriendGacha
+import io.github.fate_grand_automata.scripts.entrypoints.AutoGiftBox
+import io.github.fate_grand_automata.scripts.entrypoints.AutoLottery
+import io.github.fate_grand_automata.scripts.entrypoints.AutoServantLevel
+import io.github.fate_grand_automata.scripts.entrypoints.AutoSkillLevel
+import io.github.fate_grand_automata.scripts.entrypoints.AutoWeeklyRoute
+import io.github.fate_grand_automata.scripts.entrypoints.SupportImageMaker
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreEngine
 
 @EntryPoint

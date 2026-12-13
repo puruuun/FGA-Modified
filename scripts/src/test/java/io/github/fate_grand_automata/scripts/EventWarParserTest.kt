@@ -1,7 +1,9 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.event.EventQuestParser
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class EventWarParserTest {
     private val war = WalkFixtures.war9169

@@ -32,8 +32,7 @@ object FaceCardGrouping {
      *
      * @param scoresAgainstOwned the support face compared with each owned servant face image
      */
-    fun supportFaceUsable(scoresAgainstOwned: Collection<Double>) =
-        scoresAgainstOwned.none { it >= SAME_FACE_SCORE }
+    fun supportFaceUsable(scoresAgainstOwned: Collection<Double>) = scoresAgainstOwned.none { it >= SAME_FACE_SCORE }
 
     /**
      * Groups the cards by servant.
@@ -55,7 +54,7 @@ object FaceCardGrouping {
         supportTagged: Set<CommandCard.Face>,
         ownedOnField: Collection<TeamSlot>,
         supportFaceUsable: Boolean,
-        score: (CommandCard.Face, TeamSlot) -> Double
+        score: (CommandCard.Face, TeamSlot) -> Double,
     ): Map<TeamSlot, Set<CommandCard.Face>> {
         val result = mutableMapOf<TeamSlot, Set<CommandCard.Face>>()
 
@@ -65,7 +64,7 @@ object FaceCardGrouping {
         }
 
         val candidates = ownedOnField.filter { it != supportSlot } +
-                listOfNotNull(supportSlot.takeIf { supportFaceUsable })
+            listOfNotNull(supportSlot.takeIf { supportFaceUsable })
 
         (cards.toSet() - tagged)
             .groupBy { card ->

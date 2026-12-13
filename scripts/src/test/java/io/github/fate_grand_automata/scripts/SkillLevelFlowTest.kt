@@ -4,14 +4,14 @@ import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
 import io.github.fate_grand_automata.scripts.modules.PanelLevelEvidence
 import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
 import io.github.fate_grand_automata.scripts.modules.SkillLevelDigits
-import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
-import io.github.fate_grand_automata.scripts.modules.SkillLevelPanelReader
-import io.github.fate_grand_automata.scripts.modules.SkillLevelStep
 import io.github.fate_grand_automata.scripts.modules.SkillLevelFlow
+import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
 import io.github.fate_grand_automata.scripts.modules.SkillLevelPanel
+import io.github.fate_grand_automata.scripts.modules.SkillLevelPanelReader
 import io.github.fate_grand_automata.scripts.modules.SkillLevelReading
-import io.github.fate_grand_automata.scripts.modules.SlotResult
+import io.github.fate_grand_automata.scripts.modules.SkillLevelStep
 import io.github.fate_grand_automata.scripts.modules.SkipResult
+import io.github.fate_grand_automata.scripts.modules.SlotResult
 import io.github.fate_grand_automata.scripts.modules.SlotStop
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,7 +40,7 @@ private class FakePanel(
     private val noticeTaps: Int = 1,
     private val panelRead: (trueLevel: Int) -> Int? = { null },
     private val panelEvidence: (() -> PanelLevelEvidence)? = null,
-    private val read: (trueLevel: Int) -> SkillLevelReading = { SkillLevelReading(it, it + 1) }
+    private val read: (trueLevel: Int) -> SkillLevelReading = { SkillLevelReading(it, it + 1) },
 ) : SkillLevelPanel {
     var selected = -1
     var dialogOpen = false
@@ -57,8 +57,14 @@ private class FakePanel(
     override fun isLocked(slot: Int) = slot in iconLockVisible
     val selectedSlots = mutableListOf<Int>()
     val selectionChecks = mutableListOf<Int>()
-    override fun isSelected(slot: Int): Boolean { selectionChecks += slot; return keepsSelection && selected == slot }
-    override fun select(slot: Int) { selected = slot; selectedSlots += slot }
+    override fun isSelected(slot: Int): Boolean {
+        selectionChecks += slot
+        return keepsSelection && selected == slot
+    }
+    override fun select(slot: Int) {
+        selected = slot
+        selectedSlots += slot
+    }
     override fun unlockButtonVisible() = selected in unlockLabel || selected in locked
     override fun maxButtonVisible() = maxLabel
     override var panelLevelEvidence: PanelLevelEvidence? = null
@@ -71,8 +77,13 @@ private class FakePanel(
     }
     override fun pressEnhance() {
         enhances++
-        if (selected in locked) unlockPressed = true
-        else if (levels[selected] < 10 && dialogOpens) { dialogOpen = true; noticeShowing = notice; noticeTapsDone = 0 }
+        if (selected in locked) {
+            unlockPressed = true
+        } else if (levels[selected] < 10 && dialogOpens) {
+            dialogOpen = true
+            noticeShowing = notice
+            noticeTapsDone = 0
+        }
     }
     override fun awaitDialog() = dialogOpen
     override fun dialogIsEnhance() = enhanceTitle && !noticeShowing
@@ -80,7 +91,11 @@ private class FakePanel(
     override fun pressNoticeExecute() {
         executes++
         when {
-            executeOpensNothing -> { dialogOpen = false; noticeShowing = false }
+            executeOpensNothing -> {
+                dialogOpen = false
+                noticeShowing = false
+            }
+
             ++noticeTapsDone >= noticeTaps -> noticeShowing = false
         }
     }
@@ -114,19 +129,41 @@ private class FakePanel(
 }
 
 class SkillLevelFlowTest {
-    private fun run(panel: FakePanel, vararg targets: Int): List<SlotResult> = SkillLevelFlow(panel).runAll(targets.toList())
+    private fun run(panel: FakePanel, vararg targets: Int): List<SlotResult> =
+        SkillLevelFlow(panel).runAll(targets.toList())
 
     @Test fun `unlocked slot reads panel before unlock guard and waits for dialog before max check`() {
         val base = FakePanel(mutableListOf(3), dialogOpens = false)
         val actions = mutableListOf<String>()
         val panel = object : SkillLevelPanel by base {
-            override fun isLocked(slot: Int): Boolean { actions += "padlock"; return base.isLocked(slot) }
-            override fun select(slot: Int) { actions += "select"; base.select(slot) }
-            override fun readPanelLevel(slot: Int): Int? { actions += "panel"; return base.readPanelLevel(slot) }
-            override fun unlockButtonVisible(): Boolean { actions += "unlock"; return base.unlockButtonVisible() }
-            override fun pressEnhance() { actions += "enhance"; base.pressEnhance() }
-            override fun awaitDialog(): Boolean { actions += "dialog"; return base.awaitDialog() }
-            override fun maxButtonVisible(): Boolean { actions += "max"; return base.maxButtonVisible() }
+            override fun isLocked(slot: Int): Boolean {
+                actions += "padlock"
+                return base.isLocked(slot)
+            }
+            override fun select(slot: Int) {
+                actions += "select"
+                base.select(slot)
+            }
+            override fun readPanelLevel(slot: Int): Int? {
+                actions += "panel"
+                return base.readPanelLevel(slot)
+            }
+            override fun unlockButtonVisible(): Boolean {
+                actions += "unlock"
+                return base.unlockButtonVisible()
+            }
+            override fun pressEnhance() {
+                actions += "enhance"
+                base.pressEnhance()
+            }
+            override fun awaitDialog(): Boolean {
+                actions += "dialog"
+                return base.awaitDialog()
+            }
+            override fun maxButtonVisible(): Boolean {
+                actions += "max"
+                return base.maxButtonVisible()
+            }
         }
         assertEquals(SlotStop.CannotEnhance, SkillLevelFlow(panel).runSlot(0, 8).stop)
         assertEquals(listOf("padlock", "select", "panel", "unlock", "enhance", "dialog", "max"), actions)
@@ -185,8 +222,14 @@ class SkillLevelFlowTest {
         val base = FakePanel(mutableListOf(3))
         val actions = mutableListOf<String>()
         val panel = object : SkillLevelPanel by base {
-            override fun noticeExecuteVisible(): Boolean { actions += "notice"; return base.noticeExecuteVisible() }
-            override fun confirm() { actions += "confirm"; base.confirm() }
+            override fun noticeExecuteVisible(): Boolean {
+                actions += "notice"
+                return base.noticeExecuteVisible()
+            }
+            override fun confirm() {
+                actions += "confirm"
+                base.confirm()
+            }
         }
         assertEquals(SlotStop.Reached, SkillLevelFlow(panel).runSlot(0, 4).stop)
         assertEquals(listOf("confirm"), actions)
@@ -196,7 +239,9 @@ class SkillLevelFlowTest {
     @Test fun `no dialog after the last confirm preserves reached below level ten`() {
         val base = FakePanel(mutableListOf(3))
         val panel = object : SkillLevelPanel by base {
-            override fun pressEnhance() { if (base.confirms == 0) base.pressEnhance() }
+            override fun pressEnhance() {
+                if (base.confirms == 0) base.pressEnhance()
+            }
         }
         val result = SkillLevelFlow(panel).runSlot(0, 4)
         assertEquals(SlotResult(0, 4, 3, 4, SlotStop.Reached, SkillLevelStep.Dialog), result)
@@ -246,8 +291,12 @@ class SkillLevelFlowTest {
     }
 
     @Test fun `panel catches no increase before another enhance tap`() {
-        val panel = FakePanel(mutableListOf(3), panelRead = { it }, confirmWorks = false,
-            read = { SkillLevelReading(null, null) })
+        val panel = FakePanel(
+            mutableListOf(3),
+            panelRead = { it },
+            confirmWorks = false,
+            read = { SkillLevelReading(null, null) },
+        )
         val result = run(panel, 8).single()
         assertEquals(SlotResult(0, 8, 3, 3, SlotStop.NoIncrease, SkillLevelStep.Enhance), result)
         assertEquals(1, panel.confirms)
@@ -265,8 +314,12 @@ class SkillLevelFlowTest {
     }
 
     @Test fun `panel max target and above target stop without tapping enhance`() {
-        for ((level, target, stop) in listOf(Triple(10, 8, SlotStop.Max), Triple(10, 10, SlotStop.Max),
-            Triple(6, 6, SlotStop.Reached), Triple(7, 6, SlotStop.Reached))) {
+        for ((level, target, stop) in listOf(
+            Triple(10, 8, SlotStop.Max),
+            Triple(10, 10, SlotStop.Max),
+            Triple(6, 6, SlotStop.Reached),
+            Triple(7, 6, SlotStop.Reached),
+        )) {
             val panel = FakePanel(mutableListOf(level), panelRead = { it })
             assertEquals(SlotResult(0, target, level, level, stop, SkillLevelStep.Enhance), run(panel, target).single())
             assertEquals(0, panel.enhances)
@@ -338,7 +391,13 @@ class SkillLevelFlowTest {
         val base = FakePanel(mutableListOf(3))
         val panel = object : SkillLevelPanel by base {
             override val panelLevelEvidence = io.github.fate_grand_automata.scripts.modules.PanelLevelEvidence(
-                null, false, 3, 0.65, 0.12, "low-score")
+                null,
+                false,
+                3,
+                0.65,
+                0.12,
+                "low-score",
+            )
         }
         val logs = mutableListOf<String>()
         SkillLevelFlow(panel, logs::add).runAll(listOf(4))
@@ -349,7 +408,13 @@ class SkillLevelFlowTest {
         val base = FakePanel(mutableListOf(3))
         val panel = object : SkillLevelPanel by base {
             override val panelLevelEvidence = io.github.fate_grand_automata.scripts.modules.PanelLevelEvidence(
-                null, true, null, 0.0, 0.0, "locked")
+                null,
+                true,
+                null,
+                0.0,
+                0.0,
+                "locked",
+            )
         }
         assertEquals(SlotStop.Locked, SkillLevelFlow(panel).runAll(listOf(8)).single().stop)
         assertEquals(0, base.enhances)
@@ -363,7 +428,10 @@ class SkillLevelFlowTest {
         assertEquals(listOf(0, 7, 0, 0, 0), panel.levels)
         assertEquals(1, panel.confirms)
         assertFalse(panel.unlockPressed)
-        assertEquals(listOf(SlotStop.Locked, SlotStop.Reached, SlotStop.Locked, SlotStop.Locked, SlotStop.Locked), results.map { it.stop })
+        assertEquals(
+            listOf(SlotStop.Locked, SlotStop.Reached, SlotStop.Locked, SlotStop.Locked, SlotStop.Locked),
+            results.map { it.stop },
+        )
     }
 
     @Test fun `enhances to the target, then cancels the next dialog and reports the target as reached`() {
@@ -384,12 +452,17 @@ class SkillLevelFlowTest {
     }
 
     @Test fun `the target is never exceeded for any start level and target`() {
-        for (start in 1..10) for (target in 1..10) {
-            val panel = FakePanel(mutableListOf(start))
-            run(panel, target)
-            assertTrue(panel.peak[0] <= maxOf(start, target), "start=$start target=$target peak=${panel.peak[0]}")
-            if (start < target) assertEquals(target, panel.levels[0], "start=$start target=$target")
-            else assertEquals(start, panel.levels[0], "start=$start target=$target")
+        for (start in 1..10) {
+            for (target in 1..10) {
+                val panel = FakePanel(mutableListOf(start))
+                run(panel, target)
+                assertTrue(panel.peak[0] <= maxOf(start, target), "start=$start target=$target peak=${panel.peak[0]}")
+                if (start < target) {
+                    assertEquals(target, panel.levels[0], "start=$start target=$target")
+                } else {
+                    assertEquals(start, panel.levels[0], "start=$start target=$target")
+                }
+            }
         }
     }
 
@@ -505,9 +578,17 @@ class SkillLevelFlowTest {
     }
 
     @Test fun `an append layout with locked slots only touches the unlocked ones`() {
-        val panel = FakePanel(mutableListOf(1, 5, 1, 1, 10), iconLockVisible = setOf(0, 2, 3), locked = setOf(0, 2, 3), maxLabel = true)
+        val panel = FakePanel(
+            mutableListOf(1, 5, 1, 1, 10),
+            iconLockVisible = setOf(0, 2, 3),
+            locked = setOf(0, 2, 3),
+            maxLabel = true,
+        )
         val results = run(panel, 3, 7, 3, 3, 10)
-        assertEquals(listOf(SlotStop.Locked, SlotStop.Reached, SlotStop.Locked, SlotStop.Locked, SlotStop.Max), results.map { it.stop })
+        assertEquals(
+            listOf(SlotStop.Locked, SlotStop.Reached, SlotStop.Locked, SlotStop.Locked, SlotStop.Max),
+            results.map { it.stop },
+        )
         assertFalse(panel.unlockPressed)
         assertEquals(listOf(1, 7, 1, 1, 10), panel.levels)
     }
@@ -545,7 +626,7 @@ class SkillLevelFlowTest {
             SkillLevelReading(8, 10) to "unread",
             SkillLevelReading(null, 9) to "8(inferred)",
             SkillLevelReading(8, null) to "8(next-inferred)",
-            SkillLevelReading(null, null) to "unread"
+            SkillLevelReading(null, null) to "unread",
         )
         for ((reading, text) in cases) {
             val logs = mutableListOf<String>()
@@ -559,13 +640,17 @@ class SkillLevelFlowTest {
     }
 
     @Test fun `one side inference reaches every target without exceeding it`() {
-        for (missingCurrent in listOf(true, false)) for (start in 1..9) for (target in 1..10) {
-            val panel = FakePanel(mutableListOf(start), read = {
-                if (missingCurrent) SkillLevelReading(null, it + 1) else SkillLevelReading(it, null)
-            })
-            run(panel, target)
-            assertEquals(maxOf(start, target), panel.levels[0])
-            assertEquals(maxOf(start, target), panel.peak[0])
+        for (missingCurrent in listOf(true, false)) {
+            for (start in 1..9) {
+                for (target in 1..10) {
+                    val panel = FakePanel(mutableListOf(start), read = {
+                        if (missingCurrent) SkillLevelReading(null, it + 1) else SkillLevelReading(it, null)
+                    })
+                    run(panel, target)
+                    assertEquals(maxOf(start, target), panel.levels[0])
+                    assertEquals(maxOf(start, target), panel.peak[0])
+                }
+            }
         }
     }
 
@@ -599,8 +684,16 @@ class SkillLevelFlowTest {
     @Test fun `every successful stage and cancellation is visible in the step log`() {
         val logs = mutableListOf<String>()
         val result = SkillLevelFlow(FakePanel(mutableListOf(3)), logs::add).runAll(listOf(4)).single()
-        for (field in listOf("action=select", "action=enhance-tap", "seen=true",
-            "current=3 next=4", "action=confirm", "return=true", "action=cancel", "cancelClosed=true")) {
+        for (field in listOf(
+            "action=select",
+            "action=enhance-tap",
+            "seen=true",
+            "current=3 next=4",
+            "action=confirm",
+            "return=true",
+            "action=cancel",
+            "cancelClosed=true",
+        )) {
             assertTrue(logs.any { it.contains(field) }, field)
         }
         assertTrue(logs.any { it == "stop slot=1 step=ocr reason=Reached" })
@@ -611,14 +704,34 @@ class SkillLevelFlowTest {
     @Test fun `exceptions at every step retain the active slot summary and exact failure step`() {
         for (step in SkillLevelStep.entries) {
             val base = FakePanel(mutableListOf(3, 3))
-            fun fail(here: SkillLevelStep) { if (here == step) error("failed-${step.token}") }
+            fun fail(here: SkillLevelStep) {
+                if (here == step) error("failed-${step.token}")
+            }
             val panel = object : SkillLevelPanel by base {
-                override fun select(slot: Int) { fail(SkillLevelStep.Select);base.select(slot) }
-                override fun pressEnhance() { fail(SkillLevelStep.Enhance);base.pressEnhance() }
-                override fun awaitDialog(): Boolean { fail(SkillLevelStep.Dialog);return base.awaitDialog() }
-                override fun readLevels(): SkillLevelReading { fail(SkillLevelStep.Ocr);return base.readLevels() }
-                override fun confirm() { fail(SkillLevelStep.Confirm);base.confirm() }
-                override fun skipToScreen(onRetry: (Int) -> Unit): SkipResult { fail(SkillLevelStep.Skip);return base.skipToScreen(onRetry) }
+                override fun select(slot: Int) {
+                    fail(SkillLevelStep.Select)
+                    base.select(slot)
+                }
+                override fun pressEnhance() {
+                    fail(SkillLevelStep.Enhance)
+                    base.pressEnhance()
+                }
+                override fun awaitDialog(): Boolean {
+                    fail(SkillLevelStep.Dialog)
+                    return base.awaitDialog()
+                }
+                override fun readLevels(): SkillLevelReading {
+                    fail(SkillLevelStep.Ocr)
+                    return base.readLevels()
+                }
+                override fun confirm() {
+                    fail(SkillLevelStep.Confirm)
+                    base.confirm()
+                }
+                override fun skipToScreen(onRetry: (Int) -> Unit): SkipResult {
+                    fail(SkillLevelStep.Skip)
+                    return base.skipToScreen(onRetry)
+                }
             }
             val logs = mutableListOf<String>()
             val flow = SkillLevelFlow(panel, logs::add)
@@ -633,23 +746,24 @@ class SkillLevelFlowTest {
     @Test fun `manual stop during skip retains the enhanced slot and writes its summary`() {
         val base = FakePanel(mutableListOf(3))
         val panel = object : SkillLevelPanel by base {
-            override fun skipToScreen(onRetry: (Int) -> Unit): SkipResult = throw io.github.lib_automata.ScriptAbortException()
+            override fun skipToScreen(onRetry: (Int) -> Unit): SkipResult =
+                throw io.github.lib_automata.ScriptAbortException()
         }
         val logs = mutableListOf<String>()
         val flow = SkillLevelFlow(panel, logs::add)
         kotlin.test.assertFailsWith<io.github.lib_automata.ScriptAbortException> { flow.runAll(listOf(4)) }
-        assertEquals(SlotResult(0,4,3,4,SlotStop.Aborted,SkillLevelStep.Skip),flow.results.single())
+        assertEquals(SlotResult(0, 4, 3, 4, SlotStop.Aborted, SkillLevelStep.Skip), flow.results.single())
         assertTrue(logs.any { it.startsWith("stop slot=1 step=skip reason=Aborted") })
         assertTrue(logs.last().startsWith("summary slot=1 step=skip"))
     }
 
     @Test fun `cancel failure and skip failure carry distinct steps with the same stuck safety stop`() {
-        val cancel = SkillLevelFlow(FakePanel(mutableListOf(3), cancelCloses=false)).runAll(listOf(3)).single()
-        val skip = SkillLevelFlow(FakePanel(mutableListOf(3), skipReturns=false)).runAll(listOf(4)).single()
-        assertEquals(SlotStop.Stuck,cancel.stop)
-        assertEquals(SkillLevelStep.Confirm,cancel.step)
-        assertEquals(SlotStop.Stuck,skip.stop)
-        assertEquals(SkillLevelStep.Skip,skip.step)
+        val cancel = SkillLevelFlow(FakePanel(mutableListOf(3), cancelCloses = false)).runAll(listOf(3)).single()
+        val skip = SkillLevelFlow(FakePanel(mutableListOf(3), skipReturns = false)).runAll(listOf(4)).single()
+        assertEquals(SlotStop.Stuck, cancel.stop)
+        assertEquals(SkillLevelStep.Confirm, cancel.step)
+        assertEquals(SlotStop.Stuck, skip.stop)
+        assertEquals(SkillLevelStep.Skip, skip.step)
     }
 
     @Test fun `all three skills reaching ten deselects the servant and ends the run on the last slot`() {
@@ -673,11 +787,17 @@ class SkillLevelFlowTest {
     @Test fun `back and timeout results keep their old meaning next to the deselected one`() {
         val back = FakePanel(mutableListOf(3, 3), skipDeselectsAtTen = true)
         val backLogs = mutableListOf<String>()
-        assertEquals(listOf(SlotStop.Reached, SlotStop.Reached), SkillLevelFlow(back, backLogs::add).runAll(listOf(4, 4)).map { it.stop })
+        assertEquals(
+            listOf(SlotStop.Reached, SlotStop.Reached),
+            SkillLevelFlow(back, backLogs::add).runAll(listOf(4, 4)).map { it.stop },
+        )
         assertTrue(backLogs.any { it.endsWith("return=true retries=0") })
         val timeout = FakePanel(mutableListOf(3, 3), skipReturns = false, skipDeselectsAtTen = true)
         val timeoutLogs = mutableListOf<String>()
-        assertEquals(listOf(SlotStop.Stuck), SkillLevelFlow(timeout, timeoutLogs::add).runAll(listOf(4, 4)).map { it.stop })
+        assertEquals(
+            listOf(SlotStop.Stuck),
+            SkillLevelFlow(timeout, timeoutLogs::add).runAll(listOf(4, 4)).map { it.stop },
+        )
         assertTrue(timeoutLogs.any { it.endsWith("return=false retries=0") })
         assertEquals(listOf(0), timeout.selectedSlots)
     }
@@ -760,17 +880,30 @@ class SkillLevelFlowTest {
         val actions = mutableListOf<String>()
         val base = FakePanel(mutableListOf(3, 3), keepsSelection = true)
         val panel = object : SkillLevelPanel by base {
-            override fun isLocked(slot: Int): Boolean { actions += "padlock"; return base.isLocked(slot) }
-            override fun isSelected(slot: Int): Boolean { actions += "selected"; return base.isSelected(slot) }
-            override fun select(slot: Int) { actions += "select"; base.select(slot) }
+            override fun isLocked(slot: Int): Boolean {
+                actions += "padlock"
+                return base.isLocked(slot)
+            }
+            override fun isSelected(slot: Int): Boolean {
+                actions += "selected"
+                return base.isSelected(slot)
+            }
+            override fun select(slot: Int) {
+                actions += "select"
+                base.select(slot)
+            }
         }
         SkillLevelFlow(panel).runSlot(0, 5)
         assertEquals(listOf("padlock", "select", "padlock", "selected", "padlock", "selected"), actions)
     }
 
     @Test fun `a pass that skipped the tap still stops on a panel and dialog mismatch`() {
-        val panel = FakePanel(mutableListOf(3), keepsSelection = true, panelRead = { it },
-            read = { if (it == 4) SkillLevelReading(5, 6) else SkillLevelReading(it, it + 1) })
+        val panel = FakePanel(
+            mutableListOf(3),
+            keepsSelection = true,
+            panelRead = { it },
+            read = { if (it == 4) SkillLevelReading(5, 6) else SkillLevelReading(it, it + 1) },
+        )
         val result = run(panel, 9).single()
         assertEquals(SlotStop.PanelMismatch, result.stop)
         assertEquals(listOf(0), panel.selectedSlots)
@@ -799,31 +932,53 @@ class SkillLevelFlowTest {
 
     private val blank = FakeSkillEngine.refused(EngineSkillUnknownReason.Blank, "")
     private val weakNine = FakeSkillEngine.refused(EngineSkillUnknownReason.LowConfidence, "9")
-    private val weakPanel = FakeSkillEngine.refused(EngineSkillUnknownReason.LowConfidence, "Lv.9/10", confidence = 0.7f, digitConfidence = null)
+    private val weakPanel = FakeSkillEngine.refused(
+        EngineSkillUnknownReason.LowConfidence,
+        "Lv.9/10",
+        confidence = 0.7f,
+        digitConfidence = null,
+    )
 
     private fun skillEngine(panel: List<Any>, current: List<Any>, next: List<Any>): FakeSkillEngine {
         fun answers(kind: SkillLevelCrop, list: List<Any>) = list.map {
-            if (it is Int) FakeSkillEngine.level(kind, it) else it as io.github.fate_grand_automata.scripts.modules.EngineSkillLevel
+            if (it is Int) {
+                FakeSkillEngine.level(
+                    kind,
+                    it,
+                )
+            } else {
+                it as io.github.fate_grand_automata.scripts.modules.EngineSkillLevel
+            }
         }
-        return FakeSkillEngine(mapOf(
-            SkillLevelCrop.SkillPanel to answers(SkillLevelCrop.SkillPanel, panel),
-            SkillLevelCrop.SkillCurrent to answers(SkillLevelCrop.SkillCurrent, current),
-            SkillLevelCrop.SkillNext to answers(SkillLevelCrop.SkillNext, next),
-        ))
+        return FakeSkillEngine(
+            mapOf(
+                SkillLevelCrop.SkillPanel to answers(SkillLevelCrop.SkillPanel, panel),
+                SkillLevelCrop.SkillCurrent to answers(SkillLevelCrop.SkillCurrent, current),
+                SkillLevelCrop.SkillNext to answers(SkillLevelCrop.SkillNext, next),
+            ),
+        )
     }
 
     @Test fun `a slot whose reads the engine all refuses is not enhanced, says why, and the next slot goes on`() {
-        val engine = skillEngine(panel = listOf(weakPanel, 3, 4), current = listOf(blank, 3), next = listOf(weakNine, 4))
+        val engine =
+            skillEngine(panel = listOf(weakPanel, 3, 4), current = listOf(blank, 3), next = listOf(weakNine, 4))
         val panel = enginePanel(engine, mutableListOf(5, 3))
         val logs = mutableListOf<String>()
         val results = SkillLevelFlow(panel) { logs += it }.runAll(listOf(9, 4))
         assertEquals(SlotStop.Unreadable, results[0].stop)
-        assertEquals("panel: LowConfidence text='Lv.9/10'; current: Blank; next: LowConfidence text='9'", results[0].unread)
+        assertEquals(
+            "panel: LowConfidence text='Lv.9/10'; current: Blank; next: LowConfidence text='9'",
+            results[0].unread,
+        )
         assertEquals(listOf(5, 4), panel.levels)
         assertEquals(1, panel.confirms)
         assertEquals(SlotStop.Reached, results[1].stop)
         assertNull(results[1].unread)
-        assertTrue("slot=1 step=ocr unread panel: LowConfidence text='Lv.9/10'; current: Blank; next: LowConfidence text='9'" in logs, "$logs")
+        assertTrue(
+            "slot=1 step=ocr unread panel: LowConfidence text='Lv.9/10'; current: Blank; next: LowConfidence " +
+                "text='9'" in logs,
+            "$logs",
+        )
         assertTrue(logs.any { it == "stop slot=1 step=ocr reason=Unreadable" }, "$logs")
     }
 
@@ -867,21 +1022,29 @@ class SkillLevelFlowTest {
     }
 
     @Test fun `engine panel and dialog levels that differ still stop with PanelMismatch`() {
-        val panel = enginePanel(FakeSkillEngine(mapOf(
-            SkillLevelCrop.SkillPanel to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillPanel, 5)),
-            SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillCurrent, 7)),
-            SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 8)),
-        )))
+        val panel = enginePanel(
+            FakeSkillEngine(
+                mapOf(
+                    SkillLevelCrop.SkillPanel to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillPanel, 5)),
+                    SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillCurrent, 7)),
+                    SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 8)),
+                ),
+            ),
+        )
         assertEquals(SlotStop.PanelMismatch, SkillLevelFlow(panel).runAll(listOf(9)).single().stop)
         assertEquals(0, panel.confirms)
     }
 
     @Test fun `an engine zero in the dialog stops at the visible-zero guard`() {
-        val panel = enginePanel(FakeSkillEngine(mapOf(
-            SkillLevelCrop.SkillPanel to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillPanel, 1)),
-            SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillCurrent, 0)),
-            SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 1)),
-        )))
+        val panel = enginePanel(
+            FakeSkillEngine(
+                mapOf(
+                    SkillLevelCrop.SkillPanel to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillPanel, 1)),
+                    SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillCurrent, 0)),
+                    SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 1)),
+                ),
+            ),
+        )
         val result = SkillLevelFlow(panel).runAll(listOf(9)).single()
         assertEquals(SlotStop.Unreadable, result.stop)
         assertNull(result.unread)

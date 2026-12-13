@@ -81,13 +81,15 @@ class SkillLevelSelectionTest {
     @Test fun `glow sides sit 60 px at 720p from the icon centre, 73 px long, and follow the slot click`() {
         for (width in listOf(2560, 3360)) {
             val loc = locations(width)
-            for (mode in SkillLevelMode.values()) for (slot in 0 until mode.slots) {
-                val click = loc.slotClick(mode, slot)
-                val (top, bottom, left, right) = loc.slotGlowSides(mode, slot)
-                assertEquals(Region(click.x - 72, click.y - 120, 146, 2), top)
-                assertEquals(Region(click.x - 72, click.y + 120, 146, 2), bottom)
-                assertEquals(Region(click.x - 120, click.y - 72, 2, 146), left)
-                assertEquals(Region(click.x + 120, click.y - 72, 2, 146), right)
+            for (mode in SkillLevelMode.values()) {
+                for (slot in 0 until mode.slots) {
+                    val click = loc.slotClick(mode, slot)
+                    val (top, bottom, left, right) = loc.slotGlowSides(mode, slot)
+                    assertEquals(Region(click.x - 72, click.y - 120, 146, 2), top)
+                    assertEquals(Region(click.x - 72, click.y + 120, 146, 2), bottom)
+                    assertEquals(Region(click.x - 120, click.y - 72, 2, 146), left)
+                    assertEquals(Region(click.x + 120, click.y - 72, 2, 146), right)
+                }
             }
         }
         assertEquals(522, locations(2560).slotClick(SkillLevelMode.Skill, 0).y)
@@ -102,9 +104,13 @@ class SkillLevelSelectionTest {
                 val r = side * 0.5
                 val rgb = ByteArray(r.width * r.height * 3)
                 var i = 0
-                for (y in r.y until r.y + r.height) for (x in r.x until r.x + r.width) {
-                    val p = image.getRGB(x - 400, y - 186)
-                    rgb[i++] = (p shr 16).toByte(); rgb[i++] = (p shr 8).toByte(); rgb[i++] = p.toByte()
+                for (y in r.y until r.y + r.height) {
+                    for (x in r.x until r.x + r.width) {
+                        val p = image.getRGB(x - 400, y - 186)
+                        rgb[i++] = (p shr 16).toByte()
+                        rgb[i++] = (p shr 8).toByte()
+                        rgb[i++] = p.toByte()
+                    }
                 }
                 SkillLevelScreens.meanBlueMinusRed(rgb)!!
             }
@@ -114,7 +120,9 @@ class SkillLevelSelectionTest {
     @Test fun `the 16 owner icon-row crops each read exactly their selected slot`() {
         var count = 0
         for (server in listOf("Jp", "Kr")) {
-            val dir = RepoFiles.referenceImages.resolve("$server/skill-select").also { check(it.isDirectory) { "Missing folder: $it" } }
+            val dir = RepoFiles.referenceImages.resolve("$server/skill-select").also {
+                check(it.isDirectory) { "Missing folder: $it" }
+            }
             for (file in dir.listFiles { f -> f.extension == "png" }!!.sorted()) {
                 val match = Regex("-(skill|append)-.*-sel([1-5])[.]png").find(file.name) ?: error(file.name)
                 val mode = if (match.groupValues[1] == "skill") SkillLevelMode.Skill else SkillLevelMode.Append

@@ -1,22 +1,35 @@
 package io.github.fate_grand_automata.scripts
-
-import io.github.fate_grand_automata.scripts.event.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.event.EventDataMerge
+import io.github.fate_grand_automata.scripts.event.EventMissionParser
+import io.github.fate_grand_automata.scripts.event.EventQuestParser
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class EventDataMergeTest {
     private fun quest(id: Int, name: String, opened: Long, closed: Long, consume: Int = 0, phases: String = "[1]") =
         """{"id":$id,"name":"$name","type":"main","priority":1,"consumeType":"ap","consume":$consume,"afterClear":"close","openedAt":$opened,"closedAt":$closed,"phases":$phases,"phasesNoBattle":[],"flags":[],"releaseConditions":[]}"""
 
     private fun war(vararg quests: String, name: String = "w") =
-        """{"id":1,"priority":1,"longName":"$name","spots":[{"id":1,"name":"s","quests":[${quests.joinToString(",")}]}]}"""
+        """{"id":1,"priority":1,"longName":"$name","spots":[{"id":1,"name":"s","quests":[${quests.joinToString(
+            ",",
+        )}]}]}"""
 
     private fun mission(id: Int, name: String, started: Long, ended: Long, date: Long? = null) =
         """{"id":$id,"name":"$name","dispNo":$id,"startedAt":$started,"endedAt":$ended,"closedAt":$ended,"conds":[""" +
             """{"id":$id,"missionProgressType":"clear","condType":"questClear","targetIds":[5],"targetNum":1}""" +
-            (date?.let { ""","""+"""{"id":$id,"missionProgressType":"open","condType":"date","targetIds":[],"targetNum":$it}""" } ?: "") + "]}"
+            (
+                date?.let {
+                    """,""" +
+                        """{"id":$id,"missionProgressType":"open","condType":"date","targetIds":[],"targetNum":$it}"""
+                }
+                    ?: ""
+                ) +
+            "]}"
 
     private fun event(start: Long, vararg missions: String, name: String = "e") =
-        """{"id":1,"name":"$name","startedAt":$start,"endedAt":${start + 1000},"missions":[${missions.joinToString(",")}]}"""
+        """{"id":1,"name":"$name","startedAt":$start,"endedAt":${start + 1000},"missions":[${missions.joinToString(
+            ",",
+        )}]}"""
 
     @Test fun `KR quests use JP structure with KR dates`() {
         val kr = war(quest(10, "kr name", 5000, 6000, consume = 99, phases = "[1,2]"))
@@ -33,7 +46,8 @@ class EventDataMergeTest {
 
     @Test fun `a JP-only quest is shifted by the event start difference`() {
         val kr = war(quest(10, "kr", 5000, 6000))
-        val jp = war(quest(10, "jp", 100, 200), quest(11, "jp only", 150, 250), quest(12, "open ended", 0, 99_999_999_999))
+        val jp =
+            war(quest(10, "jp", 100, 200), quest(11, "jp only", 150, 250), quest(12, "open ended", 0, 99_999_999_999))
         val merged = EventDataMerge.war(kr, jp, 4900)
         val byId = EventQuestParser.parseWar(merged.json).oneTime.associateBy { it.id }
         assertEquals(5050, byId.getValue(11).openedAt)

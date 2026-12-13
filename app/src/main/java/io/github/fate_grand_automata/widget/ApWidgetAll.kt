@@ -20,7 +20,9 @@ fun allAccountsCellCount(widthDp: Int, showLog: Boolean, showService: Boolean, a
 
 fun shownAllAccounts(models: List<ApWidgetModel>, cells: Int): List<ApWidgetModel> = models.take(cells)
 
-fun serverBadgeText(show: Boolean, server: String): String? = server.trim().uppercase().takeIf { show && it.isNotEmpty() }
+fun serverBadgeText(show: Boolean, server: String): String? = server.trim().uppercase().takeIf {
+    show && it.isNotEmpty()
+}
 
 private fun buildAllCell(
     context: Context,

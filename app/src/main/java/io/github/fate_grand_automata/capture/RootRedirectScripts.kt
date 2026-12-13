@@ -79,7 +79,9 @@ internal object RootRedirectScripts {
         // -C is read-only: 0 (rule exists) or 1 (rule absent) when xt_owner is supported, 2 when iptables cannot
         // load the match ("Couldn't find match 'owner'", measured on a MuMu Android 12 kernel). Other codes, such as
         // 4 for an xtables lock timeout, are not evidence about the kernel and keep the generic failure.
-        appendLine("\"\$$toolVar\" -w 3 -t nat -C OUTPUT -p tcp --dport 443 -m owner --uid-owner 0 -j RETURN >/dev/null 2>&1")
+        appendLine(
+            "\"\$$toolVar\" -w 3 -t nat -C OUTPUT -p tcp --dport 443 -m owner --uid-owner 0 -j RETURN >/dev/null 2>&1",
+        )
         appendLine("rc=\$?")
         appendLine("if [ \"\$rc\" -eq 0 ] || [ \"\$rc\" -eq 1 ]; then")
         appendLine("  echo $MARKER_APPLY_OK")
@@ -107,7 +109,7 @@ internal object RootRedirectScripts {
     ) {
         for (cidr in cidrs) {
             appendLine(
-                "\"\$$toolVar\" -w 3 -t nat -A $chain -d $cidr -j RETURN >/dev/null 2>&1 || { echo $MARKER_FAIL_STEP_PREFIX$failStep; exit 1; }"
+                "\"\$$toolVar\" -w 3 -t nat -A $chain -d $cidr -j RETURN >/dev/null 2>&1 || { echo $MARKER_FAIL_STEP_PREFIX$failStep; exit 1; }",
             )
         }
     }
@@ -120,29 +122,33 @@ internal object RootRedirectScripts {
             appendLine("IPT=/system/bin/iptables")
             appendLine("[ -x \"\$IPT\" ] || IPT=iptables")
             appendLine("\"\$IPT\" -w 3 -t nat -N $chain >/dev/null 2>&1 || true")
-            appendLine("\"\$IPT\" -w 3 -t nat -F $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}1; exit 1; }")
+            appendLine(
+                "\"\$IPT\" -w 3 -t nat -F $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}1; exit 1; }",
+            )
             appendLoopbackReturnRules("IPT", chain, IPV4_LOOPBACK_CIDRS, failStep = 2)
             for (uid in uids) {
                 appendLine(
-                    "\"\$IPT\" -w 3 -t nat -A $chain -p tcp --dport 443 -m owner --uid-owner $uid -j REDIRECT --to-ports $port >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}2; exit 1; }"
+                    "\"\$IPT\" -w 3 -t nat -A $chain -p tcp --dport 443 -m owner --uid-owner $uid -j REDIRECT --to-ports $port >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}2; exit 1; }",
                 )
             }
             appendLine(
-                "\"\$IPT\" -w 3 -t nat -C OUTPUT -j $chain >/dev/null 2>&1 || \"\$IPT\" -w 3 -t nat -I OUTPUT 1 -j $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}3; exit 1; }"
+                "\"\$IPT\" -w 3 -t nat -C OUTPUT -j $chain >/dev/null 2>&1 || \"\$IPT\" -w 3 -t nat -I OUTPUT 1 -j $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}3; exit 1; }",
             )
             if (ipv6) {
                 appendLine("IP6T=/system/bin/ip6tables")
                 appendLine("[ -x \"\$IP6T\" ] || IP6T=ip6tables")
                 appendLine("\"\$IP6T\" -w 3 -t nat -N $chain >/dev/null 2>&1 || true")
-                appendLine("\"\$IP6T\" -w 3 -t nat -F $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}4; exit 1; }")
+                appendLine(
+                    "\"\$IP6T\" -w 3 -t nat -F $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}4; exit 1; }",
+                )
                 appendLoopbackReturnRules("IP6T", chain, IPV6_LOOPBACK_CIDRS, failStep = 5)
                 for (uid in uids) {
                     appendLine(
-                        "\"\$IP6T\" -w 3 -t nat -A $chain -p tcp --dport 443 -m owner --uid-owner $uid -j REDIRECT --to-ports $port >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}5; exit 1; }"
+                        "\"\$IP6T\" -w 3 -t nat -A $chain -p tcp --dport 443 -m owner --uid-owner $uid -j REDIRECT --to-ports $port >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}5; exit 1; }",
                     )
                 }
                 appendLine(
-                    "\"\$IP6T\" -w 3 -t nat -C OUTPUT -j $chain >/dev/null 2>&1 || \"\$IP6T\" -w 3 -t nat -I OUTPUT 1 -j $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}6; exit 1; }"
+                    "\"\$IP6T\" -w 3 -t nat -C OUTPUT -j $chain >/dev/null 2>&1 || \"\$IP6T\" -w 3 -t nat -I OUTPUT 1 -j $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}6; exit 1; }",
                 )
             } else {
                 // H6: rules from an earlier IPv6 apply must not stay behind (errors are ignored, e.g. no ip6tables nat).
@@ -177,15 +183,31 @@ internal object RootRedirectScripts {
         return buildString {
             appendLine("IPT=/system/bin/iptables")
             appendLine("[ -x \"\$IPT\" ] || IPT=iptables")
-            appendLine("\"\$IPT\" -w 3 -t nat -S $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}1; exit 1; }")
-            appendLine("\"\$IPT\" -w 3 -t nat -C OUTPUT -j $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}2; exit 1; }")
-            appendLine("\"\$IPT\" -w 3 -t nat -S $chain 2>/dev/null | ${redirectGrep(port)} || { echo ${MARKER_FAIL_STEP_PREFIX}5; exit 1; }")
+            appendLine(
+                "\"\$IPT\" -w 3 -t nat -S $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}1; exit 1; }",
+            )
+            appendLine(
+                "\"\$IPT\" -w 3 -t nat -C OUTPUT -j $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}2; exit 1; }",
+            )
+            appendLine(
+                "\"\$IPT\" -w 3 -t nat -S $chain 2>/dev/null | ${redirectGrep(
+                    port,
+                )} || { echo ${MARKER_FAIL_STEP_PREFIX}5; exit 1; }",
+            )
             if (ipv6) {
                 appendLine("IP6T=/system/bin/ip6tables")
                 appendLine("[ -x \"\$IP6T\" ] || IP6T=ip6tables")
-                appendLine("\"\$IP6T\" -w 3 -t nat -S $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}3; exit 1; }")
-                appendLine("\"\$IP6T\" -w 3 -t nat -C OUTPUT -j $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}4; exit 1; }")
-                appendLine("\"\$IP6T\" -w 3 -t nat -S $chain 2>/dev/null | ${redirectGrep(port)} || { echo ${MARKER_FAIL_STEP_PREFIX}6; exit 1; }")
+                appendLine(
+                    "\"\$IP6T\" -w 3 -t nat -S $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}3; exit 1; }",
+                )
+                appendLine(
+                    "\"\$IP6T\" -w 3 -t nat -C OUTPUT -j $chain >/dev/null 2>&1 || { echo ${MARKER_FAIL_STEP_PREFIX}4; exit 1; }",
+                )
+                appendLine(
+                    "\"\$IP6T\" -w 3 -t nat -S $chain 2>/dev/null | ${redirectGrep(
+                        port,
+                    )} || { echo ${MARKER_FAIL_STEP_PREFIX}6; exit 1; }",
+                )
             }
             appendLine("echo $MARKER_APPLY_OK")
         }
@@ -211,7 +233,9 @@ internal object RootRedirectScripts {
         appendLine("done")
         appendLine("\"\$IP6T\" -w 3 -t nat -F $chain >/dev/null 2>&1 || true")
         appendLine("\"\$IP6T\" -w 3 -t nat -X $chain >/dev/null 2>&1 || true")
-        appendLine("if \"\$IPT\" -w 3 -t nat -S $chain >/dev/null 2>&1 || \"\$IP6T\" -w 3 -t nat -S $chain >/dev/null 2>&1; then")
+        appendLine(
+            "if \"\$IPT\" -w 3 -t nat -S $chain >/dev/null 2>&1 || \"\$IP6T\" -w 3 -t nat -S $chain >/dev/null 2>&1; then",
+        )
         appendLine("  echo ${MARKER_FAIL_STEP_PREFIX}1")
         appendLine("  exit 1")
         appendLine("fi")
@@ -266,7 +290,9 @@ internal object RootRedirectScripts {
             // empty list. sed has no interval expressions; the exact chain names are filtered in is_fga_chain.
             appendLine("list_chains() {")
             appendLine("  OUT=\$(\"\$1\" -w 3 -t nat -S OUTPUT 2>/dev/null) || return 1")
-            appendLine("  printf '%s\\n' \"\$OUT\" | sed -n 's/^-A OUTPUT .*-j \\(FGA_CAP[A-Za-z0-9_]*\\)[[:space:]]*\$/\\1/p'")
+            appendLine(
+                "  printf '%s\\n' \"\$OUT\" | sed -n 's/^-A OUTPUT .*-j \\(FGA_CAP[A-Za-z0-9_]*\\)[[:space:]]*\$/\\1/p'",
+            )
             appendLine("}")
             appendLine("is_fga_chain() {")
             appendLine("  case \"\$1\" in")
@@ -286,7 +312,9 @@ internal object RootRedirectScripts {
             appendLine("    esac")
             appendLine("    [ \"\$WPID\" -gt 1 ] || continue")
             appendLine("    [ -r \"\$PROC_ROOT/\$WPID/cmdline\" ] || continue")
-            appendLine("    if tr '\\000' ' ' < \"\$PROC_ROOT/\$WPID/cmdline\" 2>/dev/null | grep -q \"\$1\\.sh\"; then")
+            appendLine(
+                "    if tr '\\000' ' ' < \"\$PROC_ROOT/\$WPID/cmdline\" 2>/dev/null | grep -q \"\$1\\.sh\"; then",
+            )
             appendLine("      return 0")
             appendLine("    fi")
             appendLine("  done")
@@ -335,13 +363,17 @@ internal object RootRedirectScripts {
                 appendLine("    esac")
                 appendLine("    for T in \"\$IPT\" \"\$IP6T\"; do")
                 appendLine("      k=0")
-                appendLine("      while [ \"\$k\" -lt 16 ] && \"\$T\" -w 3 -t nat -D OUTPUT -j \"\$C\" >/dev/null 2>&1; do")
+                appendLine(
+                    "      while [ \"\$k\" -lt 16 ] && \"\$T\" -w 3 -t nat -D OUTPUT -j \"\$C\" >/dev/null 2>&1; do",
+                )
                 appendLine("        k=\$((k + 1))")
                 appendLine("      done")
                 appendLine("      \"\$T\" -w 3 -t nat -F \"\$C\" >/dev/null 2>&1 || true")
                 appendLine("      \"\$T\" -w 3 -t nat -X \"\$C\" >/dev/null 2>&1 || true")
                 appendLine("    done")
-                appendLine("    if \"\$IPT\" -w 3 -t nat -C OUTPUT -j \"\$C\" >/dev/null 2>&1 || \"\$IP6T\" -w 3 -t nat -C OUTPUT -j \"\$C\" >/dev/null 2>&1; then")
+                appendLine(
+                    "    if \"\$IPT\" -w 3 -t nat -C OUTPUT -j \"\$C\" >/dev/null 2>&1 || \"\$IP6T\" -w 3 -t nat -C OUTPUT -j \"\$C\" >/dev/null 2>&1; then",
+                )
                 appendLine("      echo ${MARKER_FAIL_STEP_PREFIX}3")
                 appendLine("      exit 1")
                 appendLine("    fi")
@@ -373,12 +405,7 @@ internal object RootRedirectScripts {
         appendLine("rm -f ${watchdogOkPrimary(fgaUid)} ${watchdogOkFallback(fgaUid)} >/dev/null 2>&1 || true")
     }
 
-    private fun procNetListenGrep(
-        localIpHex: String,
-        portHex: String,
-        fgaUid: Int,
-        procPathVar: String,
-    ): String =
+    private fun procNetListenGrep(localIpHex: String, portHex: String, fgaUid: Int, procPathVar: String): String =
         "grep -Eq \"^[[:space:]]*[0-9]+:[[:space:]]+$localIpHex:$portHex[[:space:]]+[0-9A-Fa-f]+:[0-9A-Fa-f]+[[:space:]]+0A[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+$fgaUid([[:space:]]|\$)\" \"\$$procPathVar\" 2>/dev/null"
 
     fun watchdogScript(port: Int, fgaUid: Int, ipv6: Boolean): String {
@@ -443,7 +470,9 @@ internal object RootRedirectScripts {
             appendLine("cleanup_until_gone() {")
             appendLine("  while :; do")
             appendLine("    cleanup_once")
-            appendLine("    if ! \"\$IPT\" -w 3 -t nat -S $chain >/dev/null 2>&1 && ! \"\$IP6T\" -w 3 -t nat -S $chain >/dev/null 2>&1; then")
+            appendLine(
+                "    if ! \"\$IPT\" -w 3 -t nat -S $chain >/dev/null 2>&1 && ! \"\$IP6T\" -w 3 -t nat -S $chain >/dev/null 2>&1; then",
+            )
             appendLine("      break")
             appendLine("    fi")
             appendLine("    sleep 2")

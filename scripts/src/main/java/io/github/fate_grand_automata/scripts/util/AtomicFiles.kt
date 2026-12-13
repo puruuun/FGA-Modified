@@ -25,5 +25,4 @@ fun replaceFile(temp: File, target: File) {
     throw IOException("Failed to move $temp to $target")
 }
 
-private fun isWindows(): Boolean =
-    System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)
+private fun isWindows(): Boolean = System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)

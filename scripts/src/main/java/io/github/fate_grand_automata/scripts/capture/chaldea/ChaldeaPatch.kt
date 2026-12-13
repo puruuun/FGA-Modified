@@ -1,7 +1,20 @@
 package io.github.fate_grand_automata.scripts.capture.chaldea
 
 import io.github.fate_grand_automata.scripts.capture.AccountState
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
 import java.security.MessageDigest
 
 /** The two servers the Chaldea sync supports. */
@@ -89,25 +102,37 @@ data class ChaldeaPatch(
         items?.let { put("items", longMap(it)) }
         mysticCodes?.let { put("mysticCodes", longMap(it)) }
         classBoards?.let { boards ->
-            put("classBoards", buildJsonObject {
-                for ((id, board) in boards.toSortedMap()) put(id.toString(), boardJson(board))
-            })
+            put(
+                "classBoards",
+                buildJsonObject {
+                    for ((id, board) in boards.toSortedMap()) put(id.toString(), boardJson(board))
+                },
+            )
         }
         svtCoins?.let { put("svtCoins", longMap(it)) }
         craftEssences?.let { ces ->
-            put("craftEssences", buildJsonObject {
-                for ((colNo, ce) in ces.toSortedMap()) put(colNo.toString(), ceJson(ce))
-            })
+            put(
+                "craftEssences",
+                buildJsonObject {
+                    for ((colNo, ce) in ces.toSortedMap()) put(colNo.toString(), ceJson(ce))
+                },
+            )
         }
         commandCodes?.let { ccs ->
-            put("commandCodes", buildJsonObject {
-                for ((colNo, cc) in ccs.toSortedMap()) put(colNo.toString(), ccJson(cc))
-            })
+            put(
+                "commandCodes",
+                buildJsonObject {
+                    for ((colNo, cc) in ccs.toSortedMap()) put(colNo.toString(), ccJson(cc))
+                },
+            )
         }
         servants?.let { svts ->
-            put("servants", buildJsonObject {
-                for ((colNo, svt) in svts.toSortedMap()) put(colNo.toString(), svtJson(svt))
-            })
+            put(
+                "servants",
+                buildJsonObject {
+                    for ((colNo, svt) in svts.toSortedMap()) put(colNo.toString(), svtJson(svt))
+                },
+            )
         }
     }.toString()
 
@@ -145,9 +170,12 @@ data class ChaldeaPatch(
             s.bondLimit?.let { put("bondLimit", it) }
             s.cmdCardStrengthen?.let { list -> put("cmdCardStrengthen", JsonArray(list.map(::JsonPrimitive))) }
             s.costumes?.let { map ->
-                put("costumes", buildJsonObject {
-                    for ((k, v) in map.toSortedMap()) put(k.toString(), v)
-                })
+                put(
+                    "costumes",
+                    buildJsonObject {
+                        for ((k, v) in map.toSortedMap()) put(k.toString(), v)
+                    },
+                )
             }
             s.equipCmdCodes?.let { list ->
                 put("equipCmdCodes", JsonArray(list.map { id -> id?.let(::JsonPrimitive) ?: JsonNull }))
@@ -165,11 +193,7 @@ data class ChaldeaPatch(
             s.skills?.let { list -> put("skills", JsonArray(list.map(::JsonPrimitive))) }
         }
 
-        private class SvtColRow(
-            val friendshipRank: Long,
-            val friendshipExceedCount: Long,
-            val costumeIds: List<Long>,
-        )
+        private class SvtColRow(val friendshipRank: Long, val friendshipExceedCount: Long, val costumeIds: List<Long>)
 
         private class RawSvtCopy(
             val id: Long,
@@ -212,15 +236,16 @@ data class ChaldeaPatch(
             gameData: ChaldeaGameData? = null,
             parseJson: (String) -> JsonElement? = { runCatching { Json.parseToJsonElement(it) }.getOrNull() },
         ): ChaldeaPatch {
-            fun rows(table: String): JsonArray? =
-                state.rawTables[table]?.let { parseJson(it) as? JsonArray }
+            fun rows(table: String): JsonArray? = state.rawTables[table]?.let { parseJson(it) as? JsonArray }
 
             val game = (rows("userGame") ?: rows("tblUserGame"))?.firstOrNull { it is JsonObject } as? JsonObject
             val friendCode = game?.get("friendCode").text()?.trim()?.takeIf { it.isNotEmpty() }
             val nickname = game?.get("name").text()?.trim()?.takeIf { it.isNotEmpty() }
             val gender = (game?.get("genderType") as? JsonPrimitive)?.longOrNull
             val itemRows = rows("userItem")
-            val items = if (itemRows == null && game == null) null else {
+            val items = if (itemRows == null && game == null) {
+                null
+            } else {
                 val out = LinkedHashMap<Long, Long>()
                 itemRows?.forEach { row ->
                     val o = row as? JsonObject ?: return@forEach
@@ -281,8 +306,12 @@ data class ChaldeaPatch(
                         if (status == 1L || status == 2L) {
                             ceStatusByCol[equipCol] = maxOf(ceStatusByCol[equipCol] ?: 0L, status)
                             if (status == 2L) {
-                                (o["maxLv"] as? JsonPrimitive)?.longOrNull?.let { ceColMaxLv.merge(equipCol, it, ::maxOf) }
-                                (o["maxLimitCount"] as? JsonPrimitive)?.longOrNull?.let { ceColMaxLimit.merge(equipCol, it, ::maxOf) }
+                                (o["maxLv"] as? JsonPrimitive)?.longOrNull?.let {
+                                    ceColMaxLv.merge(equipCol, it, ::maxOf)
+                                }
+                                (o["maxLimitCount"] as? JsonPrimitive)?.longOrNull?.let {
+                                    ceColMaxLimit.merge(equipCol, it, ::maxOf)
+                                }
                             }
                         }
                     }
@@ -312,7 +341,9 @@ data class ChaldeaPatch(
                         if (equipCol != null) {
                             heldCeCols += equipCol
                             (o["lv"] as? JsonPrimitive)?.longOrNull?.let { ceHeldMaxLv.merge(equipCol, it, ::maxOf) }
-                            (o["limitCount"] as? JsonPrimitive)?.longOrNull?.let { ceHeldMaxLimit.merge(equipCol, it, ::maxOf) }
+                            (o["limitCount"] as? JsonPrimitive)?.longOrNull?.let {
+                                ceHeldMaxLimit.merge(equipCol, it, ::maxOf)
+                            }
                         }
                         if (collectServantCopies && svtId in numbers.servants) {
                             val candidate = RawSvtCopy(
@@ -346,8 +377,24 @@ data class ChaldeaPatch(
                 val out = LinkedHashMap<Long, CeStatus>()
                 for (colNo in (ceStatusByCol.keys + heldCeCols)) {
                     val status = ceStatusByCol[colNo] ?: 2L
-                    val lv = if (colNo in heldCeCols) ceHeldMaxLv[colNo] else if (status == 2L) ceColMaxLv[colNo] else null
-                    val limit = if (colNo in heldCeCols) ceHeldMaxLimit[colNo] else if (status == 2L) ceColMaxLimit[colNo] else null
+                    val lv = if (colNo in
+                        heldCeCols
+                    ) {
+                        ceHeldMaxLv[colNo]
+                    } else if (status == 2L) {
+                        ceColMaxLv[colNo]
+                    } else {
+                        null
+                    }
+                    val limit = if (colNo in
+                        heldCeCols
+                    ) {
+                        ceHeldMaxLimit[colNo]
+                    } else if (status == 2L) {
+                        ceColMaxLimit[colNo]
+                    } else {
+                        null
+                    }
                     out[colNo] = CeStatus(status, lv, limit)
                 }
                 out
@@ -574,8 +621,13 @@ data class ChaldeaPatch(
         /** Reads the text written by [toJson]; null when it has an unexpected shape. */
         fun fromJson(text: String): ChaldeaPatch? = try {
             val o = Json.parseToJsonElement(text) as? JsonObject
-            val server = ChaldeaServer.entries.firstOrNull { it.region == (o?.get("server") as? JsonPrimitive)?.contentOrNull }
-            if (o == null || server == null) null else {
+            val server = ChaldeaServer.entries.firstOrNull {
+                it.region ==
+                    (o?.get("server") as? JsonPrimitive)?.contentOrNull
+            }
+            if (o == null || server == null) {
+                null
+            } else {
                 fun obj(name: String): JsonObject? = o[name]?.takeUnless { it is JsonNull }?.jsonObject
                 fun longs(name: String): Map<Long, Long>? = obj(name)?.entries?.associate {
                     it.key.toLong() to (it.value as JsonPrimitive).long

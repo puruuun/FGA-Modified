@@ -1,9 +1,6 @@
 package io.github.fate_grand_automata.ui.launcher
 
 import androidx.compose.foundation.background
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,14 +18,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +54,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,9 +76,12 @@ fun eligibleBattleConfigs(prefs: IPreferences): List<IBattleConfig> = prefs.batt
         when (it.server) {
             // always show if no server is set
             null -> true
+
             // ignore betterFgo for En and Jp
             is GameServer.En -> prefs.gameServer is GameServer.En
+
             is GameServer.Jp -> prefs.gameServer is GameServer.Jp
+
             GameServer.Cn, GameServer.Kr, GameServer.Tw -> it.server == prefs.gameServer
         }
     }
@@ -115,7 +118,7 @@ fun battleLauncher(
             folderEntries.filterIsInstance<ConfigEntry.Folder>()
                 .filter { folder -> folder.items.any { it.id == selectedConfigId } }
                 .map { it.key }
-                .toSet()
+                .toSet(),
         )
     }
     val visibleRows = remember(folderEntries, expandedFolders) {
@@ -131,12 +134,13 @@ fun battleLauncher(
                                     LauncherRow.Config(
                                         item = item,
                                         folderKey = entry.key,
-                                        isLastInFolder = index == entry.items.lastIndex
-                                    )
+                                        isLastInFolder = index == entry.items.lastIndex,
+                                    ),
                                 )
                             }
                         }
                     }
+
                     is ConfigEntry.Unfiled -> add(LauncherRow.Config(entry.item))
                 }
             }
@@ -145,7 +149,7 @@ fun battleLauncher(
 
     val perServerConfigPref by remember {
         mutableStateOf(
-            prefs.getPerServerConfigPref(prefs.gameServer)
+            prefs.getPerServerConfigPref(prefs.gameServer),
         )
     }
 
@@ -156,14 +160,13 @@ fun battleLauncher(
         refillResources = refillResources.minus(RefillResourceEnum.SQ)
     }
 
-    //TODO remove
+    // TODO remove
     if (refillResources.size > 1) {
         refillResources = setOf(refillResources.first())
     }
 
     val availableRefills = RefillResourceEnum.entries
         .filterNot { it == RefillResourceEnum.SQ && hideSQInAPResources }
-
 
     var copperApple by remember { mutableIntStateOf(perServerConfigPref.copperApple) }
     var blueApple by remember { mutableIntStateOf(perServerConfigPref.blueApple) }
@@ -182,7 +185,7 @@ fun battleLauncher(
                     RefillResourceEnum.SQ in refillResources -> rainbowApple
                     else -> 0
                 }
-            }
+            },
         )
     }
 
@@ -203,10 +206,14 @@ fun battleLauncher(
     val bondDrafts = remember { androidx.compose.runtime.mutableStateMapOf<String, BondDraft>() }
     val selected = configs.firstOrNull { it.id == selectedConfigId }
     val bondCore = remember(selected?.id) { selected?.let { prefsCore.forBattleConfig(it.id).bond } }
-    val bond = selected?.let { config -> bondDrafts[config.id] ?: bondCore!!.let {
-        BondDraft(it.track.get(), it.stopOnMax.get(), it.ignoredCharacters.get())
-    } }
-    fun changeBond(value: BondDraft) { selected?.let { bondDrafts[it.id] = value } }
+    val bond = selected?.let { config ->
+        bondDrafts[config.id] ?: bondCore!!.let {
+            BondDraft(it.track.get(), it.stopOnMax.get(), it.ignoredCharacters.get())
+        }
+    }
+    fun changeBond(value: BondDraft) {
+        selected?.let { bondDrafts[it.id] = value }
+    }
 
     var resetAllButton by remember { mutableStateOf(false) }
 
@@ -241,13 +248,13 @@ fun battleLauncher(
 
     LaunchedEffect(shouldLimitRuns, limitRuns, shouldLimitMats, limitMats, shouldLimitCEs, limitCEs) {
         resetAllButton = shouldLimitRuns || limitRuns > 1 ||
-                shouldLimitMats || limitMats > 1 ||
-                shouldLimitCEs || limitCEs > 1
+            shouldLimitMats || limitMats > 1 ||
+            shouldLimitCEs || limitCEs > 1
     }
 
     Row(
         modifier = modifier
-            .padding(start = 5.dp, end = 5.dp, top = 5.dp)
+            .padding(start = 5.dp, end = 5.dp, top = 5.dp),
     ) {
         if (configs.isNotEmpty()) {
             // Scrolling the selected config into view
@@ -264,40 +271,45 @@ fun battleLauncher(
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
-                    .testTag(LauncherConfigListTag)
+                    .testTag(LAUNCHER_CONFIG_LIST_TAG)
                     .scrollbar(
                         state = configListState,
                         hiddenAlpha = 0.3f,
                         horizontal = false,
                         thickness = LauncherScrollbarThickness,
-                        knobColor = MaterialTheme.colorScheme.secondary
+                        knobColor = MaterialTheme.colorScheme.secondary,
                     ),
                 // Reserve the scrollbar track plus a small gap so folder borders and rows stay uncovered
                 contentPadding = PaddingValues(end = LauncherScrollbarThickness + LauncherScrollbarGap),
-                state = configListState
+                state = configListState,
             ) {
                 items(visibleRows, key = { it.key }) { row ->
                     when (row) {
                         is LauncherRow.FolderHeader -> {
                             val heldName = if (!row.expanded) {
                                 row.folder.items.firstOrNull { it.id == selectedConfigId }?.name
-                            } else null
+                            } else {
+                                null
+                            }
                             LauncherFolderRow(
                                 name = row.folder.displayName,
                                 expanded = row.expanded,
                                 selectedName = heldName,
                                 onClick = {
-                                    expandedFolders = if (row.expanded) expandedFolders - row.folder.key
-                                    else expandedFolders + row.folder.key
+                                    expandedFolders = if (row.expanded) {
+                                        expandedFolders - row.folder.key
+                                    } else {
+                                        expandedFolders + row.folder.key
+                                    }
                                 },
                                 modifier = Modifier
-                                    .testTag("$LauncherFolderBoxTagPrefix${row.folder.key}")
+                                    .testTag("$LAUNCHER_FOLDER_BOX_TAG_PREFIX${row.folder.key}")
                                     .folderBoxSegment(
                                         isTop = true,
                                         isBottom = !row.expanded || row.folder.items.isEmpty(),
                                         bgColor = folderBoxBgColor,
-                                        borderColor = folderBoxBorderColor
-                                    )
+                                        borderColor = folderBoxBorderColor,
+                                    ),
                             )
                         }
 
@@ -307,16 +319,16 @@ fun battleLauncher(
                             onSelected = { selectedConfigId = row.item.id },
                             modifier = if (row.folderKey != null) {
                                 Modifier
-                                    .testTag("$LauncherFolderBoxItemTagPrefix${row.folderKey}")
+                                    .testTag("$LAUNCHER_FOLDER_BOX_ITEM_TAG_PREFIX${row.folderKey}")
                                     .folderBoxSegment(
                                         isTop = false,
                                         isBottom = row.isLastInFolder,
                                         bgColor = folderBoxBgColor,
-                                        borderColor = folderBoxBorderColor
+                                        borderColor = folderBoxBorderColor,
                                     )
                             } else {
                                 Modifier
-                            }
+                            },
                         )
                     }
                 }
@@ -326,7 +338,7 @@ fun battleLauncher(
                 stringResource(R.string.battle_config_list_no_items),
                 modifier = Modifier
                     .weight(1f)
-                    .padding(16.dp)
+                    .padding(16.dp),
             )
         }
 
@@ -336,7 +348,7 @@ fun battleLauncher(
         LazyColumn(
             modifier = Modifier
                 .weight(1.5f)
-                .testTag(LauncherSettingsListTag)
+                .testTag(LAUNCHER_SETTINGS_LIST_TAG)
                 .scrollbar(
                     state = mainConfigState,
                     hiddenAlpha = 0.3f,
@@ -344,22 +356,22 @@ fun battleLauncher(
                     thickness = LauncherScrollbarThickness,
                     knobColor = MaterialTheme.colorScheme.secondary,
                     // needs to be adjusted when adding new items
-                    fixedKnobRatio = 0.55f
+                    fixedKnobRatio = 0.55f,
                 )
                 .padding(start = 5.dp),
             contentPadding = PaddingValues(end = LauncherScrollbarThickness + LauncherScrollbarGap),
-            state = mainConfigState
+            state = mainConfigState,
         ) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         "${stringResource(R.string.p_refill)}:",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.secondary
+                        color = MaterialTheme.colorScheme.secondary,
                     )
 
                     Stepper(
@@ -374,7 +386,7 @@ fun battleLauncher(
                             }
                         },
                         valueRange = 0..999,
-                        enabled = refillResources.isNotEmpty()
+                        enabled = refillResources.isNotEmpty(),
                     )
                 }
             }
@@ -383,9 +395,8 @@ fun battleLauncher(
                 LazyRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-
                     items(availableRefills) {
                         it.RefillResource(
                             isSelected = it in refillResources,
@@ -394,7 +405,7 @@ fun battleLauncher(
 
                                 // if the tapped resource is the only one in the list, disable it. otherwise only select the tapped resource
                                 refillResources = if (it in refillResources) emptySet() else setOf(it)
-                            }
+                            },
                         )
                     }
                 }
@@ -404,67 +415,83 @@ fun battleLauncher(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clickable { waitApRegen = !waitApRegen }
+                        .clickable { waitApRegen = !waitApRegen },
                 ) {
                     Checkbox(
                         checked = waitApRegen,
                         onCheckedChange = { waitApRegen = it },
                         modifier = Modifier
                             .alpha(if (waitApRegen) 1f else 0.7f)
-                            .padding(end = 5.dp)
+                            .padding(end = 5.dp),
                     )
 
                     Text(
                         stringResource(R.string.p_wait_ap_regen_text),
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
 
                 HorizontalDivider(modifier = Modifier.padding(top = 10.dp, bottom = 16.dp))
             }
 
-            if (!ignoreQuestItemUsage) item {
-                Text(
-                    stringResource(R.string.p_quest_item_usage),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    QuestItemCheckbox(
-                        useStormPod, questItemsEnabled, stringResource(R.string.p_use_storm_pod),
-                        modifier = Modifier.weight(1f), maxLines = 2
-                    ) { useStormPod = it }
-                    QuestItemCheckbox(
-                        useTeapot, questItemsEnabled, stringResource(R.string.p_use_teapot),
-                        modifier = Modifier.weight(1f), maxLines = 2
-                    ) { useTeapot = it }
-                }
-                // Only the unsupported-server notice remains; the checkboxes explain themselves (owner, #708).
-                if (!questItemsSupported) {
+            if (!ignoreQuestItemUsage) {
+                item {
                     Text(
-                        stringResource(R.string.p_quest_item_usage_servers),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = 8.dp, end = 8.dp)
+                        stringResource(R.string.p_quest_item_usage),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.padding(start = 8.dp),
                     )
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        QuestItemCheckbox(
+                            useStormPod,
+                            questItemsEnabled,
+                            stringResource(R.string.p_use_storm_pod),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                        ) { useStormPod = it }
+                        QuestItemCheckbox(
+                            useTeapot,
+                            questItemsEnabled,
+                            stringResource(R.string.p_use_teapot),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                        ) { useTeapot = it }
+                    }
+                    // Only the unsupported-server notice remains; the checkboxes explain themselves (owner, #708).
+                    if (!questItemsSupported) {
+                        Text(
+                            stringResource(R.string.p_quest_item_usage_servers),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(start = 8.dp, end = 8.dp),
+                        )
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(top = 10.dp, bottom = 16.dp))
                 }
-                HorizontalDivider(modifier = Modifier.padding(top = 10.dp, bottom = 16.dp))
             }
 
             item {
                 if (prefs.bondTrackingFeatureEnabled && bond != null) {
-                    Text(stringResource(R.string.p_bond), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(start = 8.dp))
+                    Text(
+                        stringResource(R.string.p_bond),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
                     if (!captureRunningAtOpen) {
-                        QuestItemCheckbox(bond.track, true, stringResource(R.string.p_bond_track)) { changeBond(bond.copy(track = it)) }
+                        QuestItemCheckbox(bond.track, true, stringResource(R.string.p_bond_track)) {
+                            changeBond(bond.copy(track = it))
+                        }
                     }
-                    QuestItemCheckbox(bond.stop, true, stringResource(R.string.p_bond_stop)) { changeBond(bond.copy(stop = it)) }
+                    QuestItemCheckbox(bond.stop, true, stringResource(R.string.p_bond_stop)) {
+                        changeBond(bond.copy(stop = it))
+                    }
                     if (bond.stop) {
                         Text(
                             stringResource(R.string.p_bond_ignore_characters),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.padding(start = 8.dp, top = 8.dp)
+                            modifier = Modifier.padding(start = 8.dp, top = 8.dp),
                         )
                         Row(Modifier.padding(top = 8.dp)) {
                             for (slot in 1..5) {
@@ -474,18 +501,35 @@ fun battleLauncher(
                                     Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
-                                        .toggleable(value = slot in bond.ignored, role = Role.Checkbox, onValueChange = { checked ->
-                                            changeBond(bond.copy(ignored = if (checked) bond.ignored + slot else bond.ignored - slot))
-                                        })
-                                        .testTag("$LauncherBondIgnoreTagPrefix$slot"),
+                                        .toggleable(
+                                            value = slot in bond.ignored,
+                                            role = Role.Checkbox,
+                                            onValueChange = { checked ->
+                                                changeBond(
+                                                    bond.copy(
+                                                        ignored = if (checked) {
+                                                            bond.ignored + slot
+                                                        } else {
+                                                            bond.ignored -
+                                                                slot
+                                                        },
+                                                    ),
+                                                )
+                                            },
+                                        )
+                                        .testTag("$LAUNCHER_BOND_IGNORE_TAG_PREFIX$slot"),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Text(stringResource(R.string.p_bond_position, slot), style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        stringResource(R.string.p_bond_position, slot),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
                                     // Without its own click the checkbox takes no 48dp area of its own.
                                     Checkbox(
-                                        checked = slot in bond.ignored, onCheckedChange = null,
-                                        modifier = Modifier.testTag("$LauncherBondIgnoreBoxTagPrefix$slot")
+                                        checked = slot in bond.ignored,
+                                        onCheckedChange = null,
+                                        modifier = Modifier.testTag("$LAUNCHER_BOND_IGNORE_BOX_TAG_PREFIX$slot"),
                                     )
                                 }
                             }
@@ -499,7 +543,7 @@ fun battleLauncher(
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = stringResource(R.string.p_limit).uppercase(),
@@ -507,13 +551,13 @@ fun battleLauncher(
                             color = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(start = 8.dp)
+                                .padding(start = 8.dp),
                         )
                         Row(
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(end = 8.dp),
-                            horizontalArrangement = Arrangement.End
+                            horizontalArrangement = Arrangement.End,
                         ) {
                             FilledTonalButton(
                                 enabled = resetAllButton,
@@ -528,14 +572,12 @@ fun battleLauncher(
                                 contentPadding = LauncherCompactButtonPadding,
                                 modifier = Modifier
                                     .height(LauncherCompactButtonHeight)
-                                    .testTag(LauncherResetAllTag)
+                                    .testTag(LAUNCHER_RESET_ALL_TAG),
                             ) {
                                 LauncherCompactButtonLabel(stringResource(R.string.reset_all).uppercase())
                             }
                         }
-
                     }
-
                 }
 
                 item {
@@ -544,7 +586,7 @@ fun battleLauncher(
                         onShouldLimitChange = { shouldLimitRuns = it },
                         text = stringResource(R.string.p_runs),
                         count = limitRuns,
-                        onCountChange = { limitRuns = it }
+                        onCountChange = { limitRuns = it },
                     )
                 }
 
@@ -554,7 +596,7 @@ fun battleLauncher(
                         onShouldLimitChange = { shouldLimitMats = it },
                         text = stringResource(R.string.p_mats),
                         count = limitMats,
-                        onCountChange = { limitMats = it }
+                        onCountChange = { limitMats = it },
                     )
                 }
 
@@ -564,7 +606,7 @@ fun battleLauncher(
                         onShouldLimitChange = { shouldLimitCEs = it },
                         text = stringResource(R.string.p_ces),
                         count = limitCEs,
-                        onCountChange = { limitCEs = it }
+                        onCountChange = { limitCEs = it },
                     )
                 }
             }
@@ -589,7 +631,7 @@ fun battleLauncher(
             perServerConfigPref.useStormPod = useStormPod
             perServerConfigPref.useTeapot = useTeapot
             ScriptLauncherResponse.Battle
-        }
+        },
     )
 }
 
@@ -600,7 +642,7 @@ private fun LauncherColumnDivider() {
             .fillMaxHeight()
             .padding(5.dp, 2.dp)
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-            .width(1.dp)
+            .width(1.dp),
     ) { }
 }
 
@@ -616,22 +658,22 @@ internal fun LauncherCompactButtonLabel(
     text: String,
     textAlign: TextAlign = TextAlign.Center,
     maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip
+    overflow: TextOverflow = TextOverflow.Clip,
 ) = Text(
     text = text,
     style = MaterialTheme.typography.labelSmall,
     textAlign = textAlign,
     maxLines = maxLines,
-    overflow = overflow
+    overflow = overflow,
 )
 
-internal const val LauncherResetAllTag = "launcher-reset-all"
-internal const val LauncherBondIgnoreTagPrefix = "launcher-bond-ignore:"
-internal const val LauncherBondIgnoreBoxTagPrefix = "launcher-bond-ignore-box:"
-internal const val LauncherConfigListTag = "launcher-config-list"
-internal const val LauncherSettingsListTag = "launcher-settings-list"
-internal const val LauncherFolderBoxTagPrefix = "launcher-folder-box:"
-internal const val LauncherFolderBoxItemTagPrefix = "launcher-folder-box-item:"
+internal const val LAUNCHER_RESET_ALL_TAG = "launcher-reset-all"
+internal const val LAUNCHER_BOND_IGNORE_TAG_PREFIX = "launcher-bond-ignore:"
+internal const val LAUNCHER_BOND_IGNORE_BOX_TAG_PREFIX = "launcher-bond-ignore-box:"
+internal const val LAUNCHER_CONFIG_LIST_TAG = "launcher-config-list"
+internal const val LAUNCHER_SETTINGS_LIST_TAG = "launcher-settings-list"
+internal const val LAUNCHER_FOLDER_BOX_TAG_PREFIX = "launcher-folder-box:"
+internal const val LAUNCHER_FOLDER_BOX_ITEM_TAG_PREFIX = "launcher-folder-box-item:"
 
 private val LauncherScrollbarThickness = 4.dp
 private val LauncherScrollbarGap = 4.dp
@@ -642,158 +684,151 @@ private val LauncherFolderBoxVerticalGap = 2.dp
 
 private sealed class LauncherRow(val key: String) {
     class FolderHeader(val folder: ConfigEntry.Folder, val expanded: Boolean) : LauncherRow("folder:${folder.key}")
-    class Config(
-        val item: FolderItem,
-        val folderKey: String? = null,
-        val isLastInFolder: Boolean = false
-    ) : LauncherRow(item.id)
+    class Config(val item: FolderItem, val folderKey: String? = null, val isLastInFolder: Boolean = false) :
+        LauncherRow(item.id)
 }
 
 /**
  * Draws one contiguous vertical slice of a folder box across a LazyColumn row so adjacent
  * rows join without seams while preserving per-row item keys for scroll-to-selected.
  */
-private fun Modifier.folderBoxSegment(
-    isTop: Boolean,
-    isBottom: Boolean,
-    bgColor: Color,
-    borderColor: Color
-): Modifier = this
-    .fillMaxWidth()
-    .padding(
-        top = if (isTop) LauncherFolderBoxVerticalGap else 0.dp,
-        bottom = if (isBottom) LauncherFolderBoxVerticalGap else 0.dp
-    )
-    .drawBehind {
-        val width = size.width
-        val height = size.height
-        if (width <= 0f || height <= 0f) return@drawBehind
-
-        val strokeWidth = LauncherFolderBoxBorderWidth.toPx()
-        val half = strokeWidth / 2f
-        val maxRadius = minOf(
-            LauncherFolderBoxCornerRadius.toPx(),
-            width / 2f,
-            if (isTop && isBottom) height / 2f else height
+private fun Modifier.folderBoxSegment(isTop: Boolean, isBottom: Boolean, bgColor: Color, borderColor: Color): Modifier =
+    this
+        .fillMaxWidth()
+        .padding(
+            top = if (isTop) LauncherFolderBoxVerticalGap else 0.dp,
+            bottom = if (isBottom) LauncherFolderBoxVerticalGap else 0.dp,
         )
-        val topRadius = if (isTop) CornerRadius(maxRadius, maxRadius) else CornerRadius.Zero
-        val bottomRadius = if (isBottom) CornerRadius(maxRadius, maxRadius) else CornerRadius.Zero
+        .drawBehind {
+            val width = size.width
+            val height = size.height
+            if (width <= 0f || height <= 0f) return@drawBehind
 
-        val fillPath = Path().apply {
-            addRoundRect(
-                RoundRect(
-                    left = 0f,
-                    top = 0f,
-                    right = width,
-                    bottom = height,
-                    topLeftCornerRadius = topRadius,
-                    topRightCornerRadius = topRadius,
-                    bottomRightCornerRadius = bottomRadius,
-                    bottomLeftCornerRadius = bottomRadius
-                )
+            val strokeWidth = LauncherFolderBoxBorderWidth.toPx()
+            val half = strokeWidth / 2f
+            val maxRadius = minOf(
+                LauncherFolderBoxCornerRadius.toPx(),
+                width / 2f,
+                if (isTop && isBottom) height / 2f else height,
             )
-        }
-        drawPath(fillPath, color = bgColor)
+            val topRadius = if (isTop) CornerRadius(maxRadius, maxRadius) else CornerRadius.Zero
+            val bottomRadius = if (isBottom) CornerRadius(maxRadius, maxRadius) else CornerRadius.Zero
 
-        val left = half
-        val right = width - half
-        val top = half
-        val bottom = height - half
-        val innerRadius = (maxRadius - half).coerceAtLeast(0f)
+            val fillPath = Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        left = 0f,
+                        top = 0f,
+                        right = width,
+                        bottom = height,
+                        topLeftCornerRadius = topRadius,
+                        topRightCornerRadius = topRadius,
+                        bottomRightCornerRadius = bottomRadius,
+                        bottomLeftCornerRadius = bottomRadius,
+                    ),
+                )
+            }
+            drawPath(fillPath, color = bgColor)
 
-        when {
-            isTop && isBottom -> {
-                val borderPath = Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            left = left,
-                            top = top,
-                            right = right,
-                            bottom = bottom,
-                            cornerRadius = CornerRadius(innerRadius, innerRadius)
+            val left = half
+            val right = width - half
+            val top = half
+            val bottom = height - half
+            val innerRadius = (maxRadius - half).coerceAtLeast(0f)
+
+            when {
+                isTop && isBottom -> {
+                    val borderPath = Path().apply {
+                        addRoundRect(
+                            RoundRect(
+                                left = left,
+                                top = top,
+                                right = right,
+                                bottom = bottom,
+                                cornerRadius = CornerRadius(innerRadius, innerRadius),
+                            ),
                         )
+                    }
+                    drawPath(borderPath, color = borderColor, style = Stroke(width = strokeWidth))
+                }
+
+                isTop -> {
+                    val borderPath = Path().apply {
+                        moveTo(left, height)
+                        lineTo(left, top + innerRadius)
+                        if (innerRadius > 0f) {
+                            arcTo(
+                                rect = Rect(left, top, left + 2f * innerRadius, top + 2f * innerRadius),
+                                startAngleDegrees = 180f,
+                                sweepAngleDegrees = 90f,
+                                forceMoveTo = false,
+                            )
+                        } else {
+                            lineTo(left, top)
+                        }
+                        lineTo(right - innerRadius, top)
+                        if (innerRadius > 0f) {
+                            arcTo(
+                                rect = Rect(right - 2f * innerRadius, top, right, top + 2f * innerRadius),
+                                startAngleDegrees = 270f,
+                                sweepAngleDegrees = 90f,
+                                forceMoveTo = false,
+                            )
+                        } else {
+                            lineTo(right, top)
+                        }
+                        lineTo(right, height)
+                    }
+                    drawPath(borderPath, color = borderColor, style = Stroke(width = strokeWidth))
+                }
+
+                isBottom -> {
+                    val borderPath = Path().apply {
+                        moveTo(left, 0f)
+                        lineTo(left, bottom - innerRadius)
+                        if (innerRadius > 0f) {
+                            arcTo(
+                                rect = Rect(left, bottom - 2f * innerRadius, left + 2f * innerRadius, bottom),
+                                startAngleDegrees = 180f,
+                                sweepAngleDegrees = -90f,
+                                forceMoveTo = false,
+                            )
+                        } else {
+                            lineTo(left, bottom)
+                        }
+                        lineTo(right - innerRadius, bottom)
+                        if (innerRadius > 0f) {
+                            arcTo(
+                                rect = Rect(right - 2f * innerRadius, bottom - 2f * innerRadius, right, bottom),
+                                startAngleDegrees = 90f,
+                                sweepAngleDegrees = -90f,
+                                forceMoveTo = false,
+                            )
+                        } else {
+                            lineTo(right, bottom)
+                        }
+                        lineTo(right, 0f)
+                    }
+                    drawPath(borderPath, color = borderColor, style = Stroke(width = strokeWidth))
+                }
+
+                else -> {
+                    drawLine(
+                        color = borderColor,
+                        start = Offset(left, 0f),
+                        end = Offset(left, height),
+                        strokeWidth = strokeWidth,
+                    )
+                    drawLine(
+                        color = borderColor,
+                        start = Offset(right, 0f),
+                        end = Offset(right, height),
+                        strokeWidth = strokeWidth,
                     )
                 }
-                drawPath(borderPath, color = borderColor, style = Stroke(width = strokeWidth))
-            }
-
-            isTop -> {
-                val borderPath = Path().apply {
-                    moveTo(left, height)
-                    lineTo(left, top + innerRadius)
-                    if (innerRadius > 0f) {
-                        arcTo(
-                            rect = Rect(left, top, left + 2f * innerRadius, top + 2f * innerRadius),
-                            startAngleDegrees = 180f,
-                            sweepAngleDegrees = 90f,
-                            forceMoveTo = false
-                        )
-                    } else {
-                        lineTo(left, top)
-                    }
-                    lineTo(right - innerRadius, top)
-                    if (innerRadius > 0f) {
-                        arcTo(
-                            rect = Rect(right - 2f * innerRadius, top, right, top + 2f * innerRadius),
-                            startAngleDegrees = 270f,
-                            sweepAngleDegrees = 90f,
-                            forceMoveTo = false
-                        )
-                    } else {
-                        lineTo(right, top)
-                    }
-                    lineTo(right, height)
-                }
-                drawPath(borderPath, color = borderColor, style = Stroke(width = strokeWidth))
-            }
-
-            isBottom -> {
-                val borderPath = Path().apply {
-                    moveTo(left, 0f)
-                    lineTo(left, bottom - innerRadius)
-                    if (innerRadius > 0f) {
-                        arcTo(
-                            rect = Rect(left, bottom - 2f * innerRadius, left + 2f * innerRadius, bottom),
-                            startAngleDegrees = 180f,
-                            sweepAngleDegrees = -90f,
-                            forceMoveTo = false
-                        )
-                    } else {
-                        lineTo(left, bottom)
-                    }
-                    lineTo(right - innerRadius, bottom)
-                    if (innerRadius > 0f) {
-                        arcTo(
-                            rect = Rect(right - 2f * innerRadius, bottom - 2f * innerRadius, right, bottom),
-                            startAngleDegrees = 90f,
-                            sweepAngleDegrees = -90f,
-                            forceMoveTo = false
-                        )
-                    } else {
-                        lineTo(right, bottom)
-                    }
-                    lineTo(right, 0f)
-                }
-                drawPath(borderPath, color = borderColor, style = Stroke(width = strokeWidth))
-            }
-
-            else -> {
-                drawLine(
-                    color = borderColor,
-                    start = Offset(left, 0f),
-                    end = Offset(left, height),
-                    strokeWidth = strokeWidth
-                )
-                drawLine(
-                    color = borderColor,
-                    start = Offset(right, 0f),
-                    end = Offset(right, height),
-                    strokeWidth = strokeWidth
-                )
             }
         }
-    }
-    .padding(horizontal = LauncherFolderBoxHorizontalPadding)
+        .padding(horizontal = LauncherFolderBoxHorizontalPadding)
 
 @Composable
 private fun LauncherFolderRow(
@@ -801,7 +836,7 @@ private fun LauncherFolderRow(
     expanded: Boolean,
     selectedName: String?,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -809,19 +844,19 @@ private fun LauncherFolderRow(
             .padding(3.dp)
             .clickable(onClick = onClick)
             .padding(8.dp, 3.dp)
-            .fillMaxWidth()
+            .fillMaxWidth(),
     ) {
         Icon(
             if (expanded) Icons.Default.FolderOpen else Icons.Default.Folder,
             contentDescription = null,
-            modifier = Modifier.padding(end = 6.dp)
+            modifier = Modifier.padding(end = 6.dp),
         )
         Text(
             if (selectedName != null) "$name · $selectedName" else name,
             style = MaterialTheme.typography.titleSmall,
             color = if (selectedName != null) MaterialTheme.colorScheme.primary else Color.Unspecified,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -834,19 +869,24 @@ internal fun QuestItemCheckbox(
     modifier: Modifier = Modifier.fillMaxWidth(),
     maxLines: Int = Int.MAX_VALUE,
     checkboxModifier: Modifier = Modifier,
-    onChange: (Boolean) -> Unit
+    onChange: (Boolean) -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.clickable(enabled = enabled) { onChange(!checked) }
+        modifier = modifier.clickable(enabled = enabled) { onChange(!checked) },
     ) {
-        Checkbox(checked = checked, enabled = enabled, onCheckedChange = onChange, modifier = checkboxModifier.padding(end = 5.dp))
+        Checkbox(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = onChange,
+            modifier = checkboxModifier.padding(end = 5.dp),
+        )
         Text(
             text,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.alpha(if (enabled) 1f else 0.5f),
             maxLines = maxLines,
-            overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis
+            overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
         )
     }
 }
@@ -858,29 +898,29 @@ fun LimitItem(
     text: String,
     count: Int,
     onCountChange: (Int) -> Unit,
-    valueRange: IntRange = 1..999
+    valueRange: IntRange = 1..999,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxWidth(),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .clickable { onShouldLimitChange(!shouldLimit) }
+                .clickable { onShouldLimitChange(!shouldLimit) },
         ) {
             Checkbox(
                 checked = shouldLimit,
                 onCheckedChange = onShouldLimitChange,
                 modifier = Modifier
-                    .alpha(if (shouldLimit) 1f else 0.7f)
+                    .alpha(if (shouldLimit) 1f else 0.7f),
             )
 
             Text(
                 "$text:",
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
             )
         }
 
@@ -888,41 +928,33 @@ fun LimitItem(
             value = count,
             onValueChange = onCountChange,
             valueRange = valueRange,
-            enabled = shouldLimit
+            enabled = shouldLimit,
         )
     }
 }
 
 @Composable
-fun BattleConfigItem(
-    name: String,
-    isSelected: Boolean,
-    onSelected: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun BattleConfigItem(name: String, isSelected: Boolean, onSelected: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .padding(3.dp)
             .background(
                 color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                shape = MaterialTheme.shapes.medium
+                shape = MaterialTheme.shapes.medium,
             )
             .clickable(onClick = onSelected)
             .padding(11.dp, 3.dp)
-            .fillMaxWidth()
+            .fillMaxWidth(),
     ) {
         Text(
             name,
-            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else Color.Unspecified
+            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else Color.Unspecified,
         )
     }
 }
 
 @Composable
-fun RefillResourceEnum.RefillResource(
-    isSelected: Boolean,
-    toggle: () -> Unit
-) {
+fun RefillResourceEnum.RefillResource(isSelected: Boolean, toggle: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -931,15 +963,15 @@ fun RefillResourceEnum.RefillResource(
             .border(
                 width = 1.dp,
                 brush = SolidColor(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent),
-                shape = MaterialTheme.shapes.medium
+                shape = MaterialTheme.shapes.medium,
             )
             .clickable(onClick = toggle)
-            .padding(5.dp, 3.dp)
+            .padding(5.dp, 3.dp),
     ) {
         Text(
             stringResource(stringRes),
             style = MaterialTheme.typography.labelSmall,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Unspecified
+            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Unspecified,
         )
     }
 }

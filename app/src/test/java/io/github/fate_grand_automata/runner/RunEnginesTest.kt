@@ -31,8 +31,7 @@ class RunEnginesTest {
     private val log: MutableList<String> = Collections.synchronizedList(mutableListOf())
     private val engines = RunEngines()
 
-    private fun start(name: String, failing: Boolean = false) =
-        engines.attach(FakeEngine(log, name, failing))
+    private fun start(name: String, failing: Boolean = false) = engines.attach(FakeEngine(log, name, failing))
 
     @Test fun `releasing twice closes the engine once`() {
         start("a")

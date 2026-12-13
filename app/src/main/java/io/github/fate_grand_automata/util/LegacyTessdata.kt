@@ -13,7 +13,12 @@ internal fun deleteLegacyTessdata(tessdataDir: File) {
         if (!tessdataDir.isDirectory) return
         val bytes = tessdataDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
         val deleted = tessdataDir.deleteRecursively()
-        Timber.i("Legacy Tesseract data %s: %d bytes in %s", if (deleted) "removed" else "only partly removed", bytes, tessdataDir.name)
+        Timber.i(
+            "Legacy Tesseract data %s: %d bytes in %s",
+            if (deleted) "removed" else "only partly removed",
+            bytes,
+            tessdataDir.name,
+        )
     } catch (e: Exception) {
         Timber.w(e, "Could not remove the legacy Tesseract data")
     }

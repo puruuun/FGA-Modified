@@ -20,7 +20,12 @@ internal class SupportEngineCase(private val api: FixtureApi) : AutoCloseable {
     fun providerProblems(): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
-        if (packaged != nativeReader) problems += "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
+        if (packaged !=
+            nativeReader
+        ) {
+            problems +=
+                "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
+        }
         if (npLevel === NoSupportNpLevelEngine) problems += "the NP level provider gave no engine on an engine build"
         return problems
     }

@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.ui.battle_config_item
 
-import io.github.fate_grand_automata.ui.FGASwitchColors
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +39,7 @@ import io.github.fate_grand_automata.prefs.core.BattleConfigCore
 import io.github.fate_grand_automata.prefs.core.Pref
 import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
 import io.github.fate_grand_automata.scripts.enums.CommandStartMode
+import io.github.fate_grand_automata.ui.FGASwitchColors
 import io.github.fate_grand_automata.ui.prefs.DropdownPreference
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.PreferenceGroupHeader
@@ -50,7 +50,7 @@ private enum class StartColour(val labelRes: Int?, val short: String?) {
     Any(R.string.command_start_cond_any, null),
     B(null, "B"),
     A(null, "A"),
-    Q(null, "Q")
+    Q(null, "Q"),
 }
 
 private const val MAX_COUNT = 5
@@ -71,13 +71,17 @@ private fun colourLabel(colour: StartColour) = colour.labelRes?.let { stringReso
 
 @Composable
 private fun CommandStartConditionRows(
-    any: Pref<Int>, buster: Pref<Int>, arts: Pref<Int>, quick: Pref<Int>, combineMode: Pref<CommandStartCombineMode>
+    any: Pref<Int>,
+    buster: Pref<Int>,
+    arts: Pref<Int>,
+    quick: Pref<Int>,
+    combineMode: Pref<CommandStartCombineMode>,
 ) {
     val values = mapOf(
         StartColour.Any to any.remember(),
         StartColour.B to buster.remember(),
         StartColour.A to arts.remember(),
-        StartColour.Q to quick.remember()
+        StartColour.Q to quick.remember(),
     )
     var combine by combineMode.remember()
     val used = StartColour.entries.filter { values.getValue(it).value > 0 }
@@ -85,25 +89,25 @@ private fun CommandStartConditionRows(
 
     Column(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.command_start_conditions),
                 style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
             if (used.size >= 2) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilterChip(
                         selected = combine == CommandStartCombineMode.And,
                         onClick = { combine = CommandStartCombineMode.And },
-                        label = { Text(stringResource(R.string.command_start_combine_and)) }
+                        label = { Text(stringResource(R.string.command_start_combine_and)) },
                     )
                     FilterChip(
                         selected = combine == CommandStartCombineMode.Or,
                         onClick = { combine = CommandStartCombineMode.Or },
-                        label = { Text(stringResource(R.string.command_start_combine_or)) }
+                        label = { Text(stringResource(R.string.command_start_combine_or)) },
                     )
                 }
             }
@@ -117,7 +121,7 @@ private fun CommandStartConditionRows(
                     AssistChip(
                         onClick = { if (unused.isNotEmpty()) menu = true },
                         label = { Text(colourLabel(colour), color = fg) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = bg)
+                        colors = AssistChipDefaults.assistChipColors(containerColor = bg),
                     )
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         for (option in unused) {
@@ -128,7 +132,7 @@ private fun CommandStartConditionRows(
                                     val value = state.value
                                     state.value = 0
                                     values.getValue(option).value = value
-                                }
+                                },
                             )
                         }
                     }
@@ -138,22 +142,25 @@ private fun CommandStartConditionRows(
                     onClick = { state.value = (state.value - 1).coerceAtLeast(1) },
                     enabled = state.value > 1,
                     contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(36.dp),
                 ) { Text("−") }
                 Text(
                     state.value.toString(),
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 12.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp),
                 )
                 OutlinedButton(
                     onClick = { state.value = (state.value + 1).coerceAtMost(MAX_COUNT) },
                     enabled = state.value < MAX_COUNT,
                     contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(36.dp),
                 ) { Text("+") }
                 if (used.size > 1) {
                     IconButton(onClick = { state.value = 0 }) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.command_start_remove_condition))
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = stringResource(R.string.command_start_remove_condition),
+                        )
                     }
                 }
             }
@@ -168,7 +175,13 @@ private fun CommandStartConditionRows(
         }
         if (used.isNotEmpty()) {
             val joiner = stringResource(
-                if (combine == CommandStartCombineMode.And) R.string.command_start_join_and else R.string.command_start_join_or
+                if (combine ==
+                    CommandStartCombineMode.And
+                ) {
+                    R.string.command_start_join_and
+                } else {
+                    R.string.command_start_join_or
+                },
             )
             val parts = used.map {
                 val n = values.getValue(it).value
@@ -181,7 +194,7 @@ private fun CommandStartConditionRows(
             }
             Text(
                 stringResource(R.string.command_start_summary, parts.joinToString(joiner)),
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall,
             )
         }
     }
@@ -193,8 +206,8 @@ fun CommandStartGroup(config: BattleConfigCore) {
         modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
     ) {
         Column {
             PreferenceGroupHeader(title = stringResource(R.string.p_command_start))
@@ -206,7 +219,7 @@ fun CommandStartGroup(config: BattleConfigCore) {
             Preference(
                 title = stringResource(R.string.command_start_mode_card_count),
                 summary = stringResource(if (enabled) R.string.config_state_on else R.string.command_start_mode_basic),
-                onClick = { setEnabled(!enabled) }
+                onClick = { setEnabled(!enabled) },
             ) {
                 Switch(checked = enabled, onCheckedChange = ::setEnabled, colors = FGASwitchColors())
             }
@@ -215,11 +228,14 @@ fun CommandStartGroup(config: BattleConfigCore) {
                     title = stringResource(R.string.command_start_first_servant),
                     entries = (1..3).associateWith {
                         stringResource(R.string.command_start_servant_slot, it)
-                    }
+                    },
                 )
                 CommandStartConditionRows(
-                    config.commandStartCardCount, config.commandStartBuster, config.commandStartArts,
-                    config.commandStartQuick, config.commandStartCombineMode
+                    config.commandStartCardCount,
+                    config.commandStartBuster,
+                    config.commandStartArts,
+                    config.commandStartQuick,
+                    config.commandStartCombineMode,
                 )
 
                 var secondEnabled by config.secondaryStartEnabled.remember()
@@ -236,12 +252,15 @@ fun CommandStartGroup(config: BattleConfigCore) {
                             secondTarget = it
                             secondEnabled = true
                         }
-                    }
+                    },
                 )
                 if (secondEnabled) {
                     CommandStartConditionRows(
-                        config.secondaryStartCardCount, config.secondaryStartBuster, config.secondaryStartArts,
-                        config.secondaryStartQuick, config.secondaryStartCombineMode
+                        config.secondaryStartCardCount,
+                        config.secondaryStartBuster,
+                        config.secondaryStartArts,
+                        config.secondaryStartQuick,
+                        config.secondaryStartCombineMode,
                     )
                     val first by config.commandStartServant.remember()
 
@@ -259,21 +278,27 @@ fun CommandStartGroup(config: BattleConfigCore) {
                                 thirdTarget = it
                                 thirdEnabled = true
                             }
-                        }
+                        },
                     )
                     if (thirdEnabled) {
                         CommandStartConditionRows(
-                            config.tertiaryStartCardCount, config.tertiaryStartBuster, config.tertiaryStartArts,
-                            config.tertiaryStartQuick, config.tertiaryStartCombineMode
+                            config.tertiaryStartCardCount,
+                            config.tertiaryStartBuster,
+                            config.tertiaryStartArts,
+                            config.tertiaryStartQuick,
+                            config.tertiaryStartCombineMode,
                         )
                     }
                     val targets = listOfNotNull(first, secondTarget, thirdTarget.takeIf { thirdEnabled })
                     if (targets.size != targets.toSet().size) {
                         PreferenceError(
                             stringResource(
-                                if (thirdEnabled) R.string.command_start_duplicate_targets_all
-                                else R.string.command_start_duplicate_targets
-                            )
+                                if (thirdEnabled) {
+                                    R.string.command_start_duplicate_targets_all
+                                } else {
+                                    R.string.command_start_duplicate_targets
+                                },
+                            ),
                         )
                     }
                 }
@@ -283,14 +308,14 @@ fun CommandStartGroup(config: BattleConfigCore) {
                 config.commandStartMaxTurns.StepperPreference(
                     title = stringResource(R.string.p_command_start_max_turns),
                     valueRange = 0..99,
-                    valueRepresentation = { if (it == 0) unlimited else "$it $turns" }
+                    valueRepresentation = { if (it == 0) unlimited else "$it $turns" },
                 )
 
                 var stunEnabled by config.commandStartStunEnabled.remember()
                 Preference(
                     title = stringResource(R.string.command_start_stun_title),
                     summary = stringResource(R.string.command_start_stun_summary),
-                    onClick = { stunEnabled = !stunEnabled }
+                    onClick = { stunEnabled = !stunEnabled },
                 ) {
                     Switch(checked = stunEnabled, onCheckedChange = { stunEnabled = it }, colors = FGASwitchColors())
                 }
@@ -299,7 +324,7 @@ fun CommandStartGroup(config: BattleConfigCore) {
                     config.commandStartStunSkip.StepperPreference(
                         title = stringResource(R.string.command_start_stun_skip),
                         valueRange = 1..99,
-                        valueRepresentation = { skipValue.format(it) }
+                        valueRepresentation = { skipValue.format(it) },
                     )
                     StunTargetPreference(config.commandStartStunTarget)
                 }

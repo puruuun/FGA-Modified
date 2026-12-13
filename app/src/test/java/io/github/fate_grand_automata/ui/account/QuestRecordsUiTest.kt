@@ -1,9 +1,29 @@
 package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import io.github.fate_grand_automata.capture.*
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import io.github.fate_grand_automata.capture.GameNames
+import io.github.fate_grand_automata.capture.NICE_WAR_FIXTURE
+import io.github.fate_grand_automata.capture.QuestRecord
+import io.github.fate_grand_automata.capture.QuestRecordsState
+import io.github.fate_grand_automata.capture.RecordNameStatus
+import io.github.fate_grand_automata.capture.questRecords
+import io.github.fate_grand_automata.capture.readUserQuest
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.screenshotRules
@@ -34,12 +54,20 @@ internal fun questRecordsFixture(names: Boolean = true): List<QuestRecord> {
     return questRecords(readUserQuest(table), wars)
 }
 
-internal fun manyQuestRecords(count: Int): List<QuestRecord> =
-    questRecords(readUserQuest((1..count).joinToString(",", "[", "]") {
-        """{"questId":${94_100_000 + it},"questPhase":1,"clearNum":${count - it + 1},"challengeNum":${count - it + 1},"lastStartedAt":1763000000}"""
-    }), emptyList())
+internal fun manyQuestRecords(count: Int): List<QuestRecord> = questRecords(
+    readUserQuest(
+        (1..count).joinToString(",", "[", "]") {
+            """{"questId":${94_100_000 + it},"questPhase":1,"clearNum":${count - it + 1},"challengeNum":${count - it + 1},"lastStartedAt":1763000000}"""
+        },
+    ),
+    emptyList(),
+)
 
-internal fun questSource(state: QuestRecordsState, retry: () -> Unit = {}) = QuestRecordsSource({ flowOf(state) }, retry)
+internal fun questSource(
+    state: QuestRecordsState,
+    retry: () -> Unit = {
+    },
+) = QuestRecordsSource({ flowOf(state) }, retry)
 internal fun questSource(flow: Flow<QuestRecordsState>) = QuestRecordsSource({ flow }, {})
 
 @RunWith(RobolectricTestRunner::class)
@@ -47,25 +75,37 @@ internal fun questSource(flow: Flow<QuestRecordsState>) = QuestRecordsSource({ f
 @Config(sdk = [32], qualifiers = "ko-w360dp-h2400dp-hdpi")
 class QuestRecordsUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val fixture by lazy { DashboardUiFixture() }
 
     private fun show(source: QuestRecordsSource?, hasQuests: Boolean = true) {
         compose.setContent {
-            FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) {
-                AccountDashboardContent(fixture.data.copy(hasQuestRecords = hasQuests), fixture.names, "Alias", {}, {},
-                    initialSection = DashboardBlockId.QuestRecords, questRecords = source)
-            } }
+            FGATheme {
+                CompositionLocalProvider(LocalNavigateBack provides {}) {
+                    AccountDashboardContent(
+                        fixture.data.copy(hasQuestRecords = hasQuests),
+                        fixture.names,
+                        "Alias",
+                        {},
+                        {},
+                        initialSection = DashboardBlockId.QUEST_RECORDS,
+                        questRecords = source,
+                    )
+                }
+            }
         }
     }
 
-    private fun waitFor(tag: String) = compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitFor(tag: String) = compose.waitUntil(5_000) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
 
     @Test fun theBlockSitsInTheRenamedTabWithTheSummaryAndRows() {
         show(questSource(QuestRecordsState(questRecordsFixture(), RecordNameStatus.Ready)))
         compose.onNodeWithTag("dashboard-nav:Collection").assertTextContains("도감·기록")
         waitFor("quest:93000001")
-        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.QuestRecords}").assertExists()
+        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.QUEST_RECORDS}").assertExists()
         compose.onNodeWithText("퀘스트 기록").assertExists()
         compose.onNodeWithTag("quest-records-summary").assertTextEquals("클리어 1,984회 · 클리어한 퀘스트 9개")
         compose.onNodeWithTag("quest-clears:93000001").assertTextEquals("687회")
@@ -83,8 +123,23 @@ class QuestRecordsUiTest {
         show(questSource(QuestRecordsState(questRecordsFixture(), RecordNameStatus.Ready)))
         waitFor("quest:1000000")
         compose.onNodeWithTag("quest:94010102").assertExists()
-        for (chip in listOf("All", "Free", "Event", "Daily", "Raid", "GrandDuel")) compose.onNodeWithTag("quest-filter:$chip").assertExists()
-        for (chip in listOf("HighLevel", "InterludeRankUp", "Story")) compose.onNodeWithTag("quest-filter:$chip").assertDoesNotExist()
+        for (chip in listOf(
+            "All",
+            "Free",
+            "Event",
+            "Daily",
+            "Raid",
+            "GrandDuel",
+        )) {
+            compose.onNodeWithTag("quest-filter:$chip").assertExists()
+        }
+        for (chip in listOf(
+            "HighLevel",
+            "InterludeRankUp",
+            "Story",
+        )) {
+            compose.onNodeWithTag("quest-filter:$chip").assertDoesNotExist()
+        }
     }
 
     @Test fun theSearchFieldOpensFromTheHeadingIconAndClosingClearsIt() {
@@ -120,8 +175,12 @@ class QuestRecordsUiTest {
         waitFor("quest-records-show-all")
         assertEquals(RECORDS_FIRST_ROWS, compose.onAllNodes(hasTestTagPrefix("quest:")).fetchSemanticsNodes().size)
         compose.onNodeWithTag("quest-records-show-all").assertTextEquals("전체 보기 (130)").performScrollTo().performClick()
-        compose.onNodeWithTag("quest-records-more").assertTextEquals("50개 더 보기 (남은 80개)").performScrollTo().performClick()
-        compose.onNodeWithTag("quest-records-more").assertTextEquals("30개 더 보기 (남은 30개)").performScrollTo().performClick()
+        compose.onNodeWithTag(
+            "quest-records-more",
+        ).assertTextEquals("50개 더 보기 (남은 80개)").performScrollTo().performClick()
+        compose.onNodeWithTag(
+            "quest-records-more",
+        ).assertTextEquals("30개 더 보기 (남은 30개)").performScrollTo().performClick()
         compose.onNodeWithTag("quest-records-more").assertDoesNotExist()
         compose.onNodeWithTag("quest-sort:Name").performScrollTo().performClick()
         waitFor("quest-records-show-all")
@@ -150,7 +209,7 @@ class QuestRecordsUiTest {
 
     @Test fun noBlockWithoutTheTable() {
         show(questSource(QuestRecordsState(questRecordsFixture(), RecordNameStatus.Ready)), hasQuests = false)
-        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.QuestRecords}").assertDoesNotExist()
+        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.QUEST_RECORDS}").assertDoesNotExist()
     }
 }
 

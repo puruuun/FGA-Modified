@@ -30,12 +30,23 @@ class WidgetSystemThemeTest {
     private val settings = WidgetSettings(WidgetTheme.System, 0)
 
     private fun model(name: String) = ApWidgetModel(
-        accountId = "7001", name = name, ap = 57, apMax = 142, fullAt = now + 3600, dataTime = now - 600,
+        accountId = "7001",
+        name = name,
+        ap = 57,
+        apMax = 142,
+        fullAt = now + 3600,
+        dataTime = now - 600,
     )
 
     private fun apWidget(theme: WidgetTheme = WidgetTheme.System, started: Boolean = false): View {
         val views = buildApWidgetViews(
-            context, 21, ApWidgetState.NoData, WidgetSettings(theme, 0), started, 250, now = now,
+            context,
+            21,
+            ApWidgetState.NoData,
+            WidgetSettings(theme, 0),
+            started,
+            250,
+            now = now,
         )
         return views.apply(context, FrameLayout(context))
     }
@@ -44,7 +55,8 @@ class WidgetSystemThemeTest {
         buildApItemViews(context, apItemContent(context, model(name), now), palette, ApWidgetFields(12, 10))
             .apply(context, FrameLayout(context))
 
-    private fun nameView(name: String, palette: WidgetPalette) = itemView(name, palette).findViewById<TextView>(R.id.ap_item_name)
+    private fun nameView(name: String, palette: WidgetPalette) =
+        itemView(name, palette).findViewById<TextView>(R.id.ap_item_name)
 
     @Test fun dominantColourIsTheTagCoveringTheMostVisibleCharacters() {
         assertEquals(0xFF00FF00.toInt(), dominantNameColor("[00ff00]AAA[-]B"))
@@ -71,13 +83,22 @@ class WidgetSystemThemeTest {
     @Test fun taggedNameColourIsAdjustedForTheLightCardToo() {
         val light = widgetPalette(WidgetTheme.Light)
         val view = nameView("[ffff00]Master[-]", light)
-        assertEquals(NameLegibility.readable(0xFFFFFF00.toInt(), color(R.color.widget_light_surface)), view.currentTextColor)
+        assertEquals(
+            NameLegibility.readable(0xFFFFFF00.toInt(), color(R.color.widget_light_surface)),
+            view.currentTextColor,
+        )
         assertNotEquals(0xFFFFFF00.toInt(), view.currentTextColor)
     }
 
     @Test fun untaggedNameUsesTheNormalTextColourOfTheTheme() {
-        assertEquals(color(R.color.widget_on_surface), nameView("Master", widgetPalette(WidgetTheme.Dark)).currentTextColor)
-        assertEquals(color(R.color.widget_light_on_surface), nameView("Master", widgetPalette(WidgetTheme.Light)).currentTextColor)
+        assertEquals(
+            color(R.color.widget_on_surface),
+            nameView("Master", widgetPalette(WidgetTheme.Dark)).currentTextColor,
+        )
+        assertEquals(
+            color(R.color.widget_light_on_surface),
+            nameView("Master", widgetPalette(WidgetTheme.Light)).currentTextColor,
+        )
     }
 
     @Test fun apTextsAndModelKeepTheRawNameButTheTextIsPlain() {
@@ -88,33 +109,59 @@ class WidgetSystemThemeTest {
 
     @Test fun allAccountsCellNameIsPlainAndColoured() {
         val views = RemoteViews(context.packageName, R.layout.widget_ap_root)
-        addAllAccountsRow(context, views, listOf(model("[ffff00]Gold[-]")), widgetPalette(WidgetTheme.Light), 1, false, now)
+        addAllAccountsRow(
+            context,
+            views,
+            listOf(model("[ffff00]Gold[-]")),
+            widgetPalette(WidgetTheme.Light),
+            1,
+            false,
+            now,
+        )
         val root = views.apply(context, FrameLayout(context))
         val name = root.findViewById<TextView>(R.id.ap_all_name)
         assertEquals("Gold", name.text.toString())
-        assertEquals(NameLegibility.readable(0xFFFFFF00.toInt(), color(R.color.widget_light_surface)), name.currentTextColor)
+        assertEquals(
+            NameLegibility.readable(0xFFFFFF00.toInt(), color(R.color.widget_light_surface)),
+            name.currentTextColor,
+        )
     }
 
     @Config(sdk = [32])
-    @Test fun systemThemeOnApi31SetsBothVariantsAndResolvesByTheHostNightMode() {
+    @Test
+    fun systemThemeOnApi31SetsBothVariantsAndResolvesByTheHostNightMode() {
         val palette = widgetPalette(WidgetTheme.System)
         val night = assertNotNull(palette.night)
         assertEquals(widgetPalette(WidgetTheme.Dark), night)
         assertEquals(palette.secondary, widgetPalette(WidgetTheme.Light).secondary)
         assertTrue(palette.followsSystem)
         assertNotEquals(widgetPalette(WidgetTheme.Light).toggleCircle, palette.toggleCircle)
-        assertEquals(color(R.color.widget_light_secondary), apWidget().findViewById<TextView>(R.id.ap_tile_label).currentTextColor)
+        assertEquals(
+            color(R.color.widget_light_secondary),
+            apWidget().findViewById<TextView>(R.id.ap_tile_label).currentTextColor,
+        )
     }
 
     @Config(sdk = [32], qualifiers = "night")
-    @Test fun systemThemeOnApi31InNightModeDrawsTheDarkPalette() {
-        assertEquals(color(R.color.widget_secondary), apWidget().findViewById<TextView>(R.id.ap_tile_label).currentTextColor)
-        assertEquals(color(R.color.widget_secondary), apWidget(WidgetTheme.Dark).findViewById<TextView>(R.id.ap_tile_label).currentTextColor)
-        assertEquals(color(R.color.widget_light_secondary), apWidget(WidgetTheme.Light).findViewById<TextView>(R.id.ap_tile_label).currentTextColor)
+    @Test
+    fun systemThemeOnApi31InNightModeDrawsTheDarkPalette() {
+        assertEquals(
+            color(R.color.widget_secondary),
+            apWidget().findViewById<TextView>(R.id.ap_tile_label).currentTextColor,
+        )
+        assertEquals(
+            color(R.color.widget_secondary),
+            apWidget(WidgetTheme.Dark).findViewById<TextView>(R.id.ap_tile_label).currentTextColor,
+        )
+        assertEquals(
+            color(R.color.widget_light_secondary),
+            apWidget(WidgetTheme.Light).findViewById<TextView>(R.id.ap_tile_label).currentTextColor,
+        )
     }
 
     @Config(sdk = [32], qualifiers = "night")
-    @Test fun systemCardAndTileAliasesResolveToTheDarkDrawablesInNightMode() {
+    @Test
+    fun systemCardAndTileAliasesResolveToTheDarkDrawablesInNightMode() {
         val system = widgetCardRes(settings)
         val dark = widgetCardRes(WidgetSettings(WidgetTheme.Dark, 0))
         assertNotEquals(dark, system)
@@ -129,15 +176,25 @@ class WidgetSystemThemeTest {
     }
 
     @Config(sdk = [32])
-    @Test fun systemCardAliasResolvesToTheLightDrawableByDay() {
+    @Test
+    fun systemCardAliasResolvesToTheLightDrawableByDay() {
         assertEquals(
-            (context.getDrawable(widgetCardRes(WidgetSettings(WidgetTheme.Light, 30))) as android.graphics.drawable.GradientDrawable).colors!!.toList(),
-            (context.getDrawable(widgetCardRes(WidgetSettings(WidgetTheme.System, 30))) as android.graphics.drawable.GradientDrawable).colors!!.toList(),
+            (
+                context.getDrawable(
+                    widgetCardRes(WidgetSettings(WidgetTheme.Light, 30)),
+                ) as android.graphics.drawable.GradientDrawable
+                ).colors!!.toList(),
+            (
+                context.getDrawable(
+                    widgetCardRes(WidgetSettings(WidgetTheme.System, 30)),
+                ) as android.graphics.drawable.GradientDrawable
+                ).colors!!.toList(),
         )
     }
 
     @Config(sdk = [32], qualifiers = "night")
-    @Test fun systemNameColourIsAdjustedPerVariantOnApi31() {
+    @Test
+    fun systemNameColourIsAdjustedPerVariantOnApi31() {
         val palette = widgetPalette(WidgetTheme.System)
         val colors = nameColors(context, "[ffff00]Gold[-]", palette)
         assertEquals(NameLegibility.readable(0xFFFFFF00.toInt(), color(R.color.widget_light_surface)), colors.day)
@@ -147,13 +204,18 @@ class WidgetSystemThemeTest {
     }
 
     @Config(sdk = [32])
-    @Test fun systemNameColourByDayIsTheLightVariant() {
+    @Test
+    fun systemNameColourByDayIsTheLightVariant() {
         val view = nameView("[ffff00]Gold[-]", widgetPalette(WidgetTheme.System))
-        assertEquals(NameLegibility.readable(0xFFFFFF00.toInt(), color(R.color.widget_light_surface)), view.currentTextColor)
+        assertEquals(
+            NameLegibility.readable(0xFFFFFF00.toInt(), color(R.color.widget_light_surface)),
+            view.currentTextColor,
+        )
     }
 
     @Config(sdk = [32], qualifiers = "night")
-    @Test fun systemThemeBarIsTheSystemBar() {
+    @Test
+    fun systemThemeBarIsTheSystemBar() {
         val view = itemView("Master", widgetPalette(WidgetTheme.System))
         assertEquals(View.VISIBLE, view.findViewById<View>(R.id.ap_item_bar_system).visibility)
         assertEquals(View.GONE, view.findViewById<View>(R.id.ap_item_bar_dark).visibility)
@@ -161,22 +223,37 @@ class WidgetSystemThemeTest {
     }
 
     @Config(sdk = [29], qualifiers = "night")
-    @Test fun systemThemeOnApi29InNightModeResolvesToTheDarkPalette() {
+    @Test
+    fun systemThemeOnApi29InNightModeResolvesToTheDarkPalette() {
         assertEquals(widgetPalette(WidgetTheme.Dark), widgetPalette(WidgetTheme.System, isSystemNight(context)))
         assertNull(widgetPalette(WidgetTheme.System, isSystemNight(context)).night)
-        assertEquals(widgetCardRes(WidgetSettings(WidgetTheme.Dark, 40)), widgetCardRes(WidgetSettings(WidgetTheme.System, 40), isSystemNight(context)))
-        assertEquals(color(R.color.widget_secondary), apWidget().findViewById<TextView>(R.id.ap_tile_label).currentTextColor)
+        assertEquals(
+            widgetCardRes(WidgetSettings(WidgetTheme.Dark, 40)),
+            widgetCardRes(WidgetSettings(WidgetTheme.System, 40), isSystemNight(context)),
+        )
+        assertEquals(
+            color(R.color.widget_secondary),
+            apWidget().findViewById<TextView>(R.id.ap_tile_label).currentTextColor,
+        )
     }
 
     @Config(sdk = [29])
-    @Test fun systemThemeOnApi29ByDayResolvesToTheLightPalette() {
+    @Test
+    fun systemThemeOnApi29ByDayResolvesToTheLightPalette() {
         assertEquals(widgetPalette(WidgetTheme.Light), widgetPalette(WidgetTheme.System, isSystemNight(context)))
-        assertEquals(widgetTileCardRes(WidgetSettings(WidgetTheme.Light, 40)), widgetTileCardRes(WidgetSettings(WidgetTheme.System, 40), isSystemNight(context)))
-        assertEquals(color(R.color.widget_light_secondary), apWidget().findViewById<TextView>(R.id.ap_tile_label).currentTextColor)
+        assertEquals(
+            widgetTileCardRes(WidgetSettings(WidgetTheme.Light, 40)),
+            widgetTileCardRes(WidgetSettings(WidgetTheme.System, 40), isSystemNight(context)),
+        )
+        assertEquals(
+            color(R.color.widget_light_secondary),
+            apWidget().findViewById<TextView>(R.id.ap_tile_label).currentTextColor,
+        )
     }
 
     @Config(sdk = [29], qualifiers = "night")
-    @Test fun systemNameColourOnApi29UsesTheNightCard() {
+    @Test
+    fun systemNameColourOnApi29UsesTheNightCard() {
         val view = nameView("[ffff00]Gold[-]", widgetPalette(WidgetTheme.System, isSystemNight(context)))
         assertEquals(NameLegibility.readable(0xFFFFFF00.toInt(), color(R.color.widget_surface)), view.currentTextColor)
     }

@@ -29,9 +29,11 @@ class BattleLogStorageTest {
     private fun detailFiles() = details.listFiles().orEmpty().map { it.name }.sorted()
 
     private fun battle(time: Long, quest: Long? = 10001): BattleGains = BattleGains(
-        time = time, questId = quest,
+        time = time,
+        questId = quest,
         items = (1..12).map { GainedItem(2, 6000L + it, it.toLong()) },
-        qp = 1_000_000, masterExp = 12_345,
+        qp = 1_000_000,
+        masterExp = 12_345,
         bond = (1..6).associate { 100_000L + it to it * 100L },
     )
 
@@ -65,7 +67,8 @@ class BattleLogStorageTest {
         val repository = BattleLogRepository(directory)
         val one = entry("one", 10, battles = 2) { 111L }
         val two = entry("two", 20, battles = 3) { 222L }
-        repository.add(one); repository.add(two)
+        repository.add(one)
+        repository.add(two)
         assertEquals(one.gains!!.battles, repository.battles("one"))
         assertEquals(two.gains!!.battles, repository.battles("two"))
         assertTrue(repository.battles("missing")!!.isEmpty())
@@ -111,7 +114,9 @@ class BattleLogStorageTest {
     @Test
     fun addingBeyondRetentionDropsTheOldestDetail() = runBlocking {
         val repository = BattleLogRepository(directory, { 2 })
-        repository.add(entry("a", 1)); repository.add(entry("b", 2)); repository.add(entry("c", 3))
+        repository.add(entry("a", 1))
+        repository.add(entry("b", 2))
+        repository.add(entry("c", 3))
         assertEquals(listOf("c", "b"), repository.entries.first().map { it.id })
         assertEquals(2, detailFiles().size)
         repository.add(entry("ancient", 0))
@@ -243,7 +248,9 @@ class BattleLogStorageTest {
 
         storage.failIndexWrite = true
         repository.add(entry("b", 2))
-        repository.delete("a"); repository.clear(); repository.trim()
+        repository.delete("a")
+        repository.clear()
+        repository.trim()
         assertEquals(listOf("a"), repository.entries.first().map { it.id })
         storage.failIndexWrite = false
 
@@ -289,13 +296,19 @@ class BattleLogStorageTest {
         val addMs = (System.nanoTime() - addStart) / 1_000_000
         gc()
         val retainedAfterAdd = usedHeap() - before
-        println("BATTLE-LOG-MEASURE oldFile=${oldBytes / 1024}KB index=${index.length() / 1024}KB " +
-            "details=${details.listFiles()!!.size} retainedAfterLoad=${retained / 1024}KB retainedAfterAdd=${retainedAfterAdd / 1024}KB " +
-            "migrate=${migrateMs}ms addOne=${addMs}ms maxHeap=${Runtime.getRuntime().maxMemory() / (1024 * 1024)}MB")
+        println(
+            "BATTLE-LOG-MEASURE oldFile=${oldBytes / 1024}KB index=${index.length() / 1024}KB " +
+                "details=${details.listFiles()!!.size} retainedAfterLoad=${retained / 1024}KB " +
+                "retainedAfterAdd=${retainedAfterAdd / 1024}KB " +
+                "migrate=${migrateMs}ms addOne=${addMs}ms maxHeap=${Runtime.getRuntime().maxMemory() / (1024 * 1024)}MB",
+        )
         assertTrue(retainedAfterAdd < 64 * 1024 * 1024, "retained $retainedAfterAdd")
         assertEquals(battles, repository.battles("fresh")!!.size)
     }
 
-    private fun gc() { repeat(3) { System.gc() }; Thread.sleep(50) }
+    private fun gc() {
+        repeat(3) { System.gc() }
+        Thread.sleep(50)
+    }
     private fun usedHeap() = Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() }
 }

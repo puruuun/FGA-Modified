@@ -26,16 +26,23 @@ class MoreOptionsRound5ScreenshotTest(private val width: Int, private val height
     }
 
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val fixture by lazy { DashboardUiFixture() }
 
     private fun tab(name: String, title: Int) = compose.shoot(
-        "dashboard-round4", name, width, height, dark = false, locale = "ko",
-        beforeCapture = { compose.onNodeWithText(fixture.context.getString(title)).performClick() }
+        "dashboard-round4",
+        name,
+        width,
+        height,
+        dark = false,
+        locale = "ko",
+        beforeCapture = { compose.onNodeWithText(fixture.context.getString(title)).performClick() },
     ) {
         CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.More() }
     }
 
     @Test fun additionalFeatures() = tab("AdditionalFeatures", R.string.p_additional_features)
+
     @Test fun advanced() = tab("Advanced", R.string.p_advanced)
 }

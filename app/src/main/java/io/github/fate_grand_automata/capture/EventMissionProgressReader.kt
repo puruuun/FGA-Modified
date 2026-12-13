@@ -5,10 +5,7 @@ import kotlinx.serialization.Serializable
 import io.github.fate_grand_automata.scripts.event.EventProgress as EventMissionProgress
 
 @Serializable
-internal data class UserEventMissionRow(
-    val missionId: Long = 0,
-    val missionProgressType: Long = 0,
-)
+internal data class UserEventMissionRow(val missionId: Long = 0, val missionProgressType: Long = 0)
 
 @Serializable
 internal data class UserEventMissionDetailRow(
@@ -18,10 +15,7 @@ internal data class UserEventMissionDetailRow(
 )
 
 @Serializable
-internal data class UserQuestClearRow(
-    val questId: Long = 0,
-    val clearNum: Long = 0,
-)
+internal data class UserQuestClearRow(val questId: Long = 0, val clearNum: Long = 0)
 
 internal class EventMissionRawTables(
     val missions: String,
@@ -36,7 +30,11 @@ internal data class EventMissionAccount(val progress: EventMissionProgress, val 
 internal fun eventMissionRawTables(state: AccountState): EventMissionRawTables? {
     val missions = state.rawTables["userEventMission"] ?: return null
     return EventMissionRawTables(
-        missions, state.rawTables["userEventMissionConditionDetail"], state.rawTables["userQuest"], state.snapshotTime, state.lastUpdateTime
+        missions,
+        state.rawTables["userEventMissionConditionDetail"],
+        state.rawTables["userQuest"],
+        state.snapshotTime,
+        state.lastUpdateTime,
     )
 }
 

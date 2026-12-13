@@ -63,7 +63,7 @@ class CasterCommandSpellTest {
     }
 
     @Test
-    fun `casting command spell taps diamond then NP charge without searching label or battle menu, and throws OutOfCommandSpells when dialog is missing`() {
+    fun `command spell taps diamond then NP charge, no label or menu search, no dialog throws OutOfCommandSpells`() {
         for (width in listOf(2560, 3360)) {
             val f = Fixture(width)
 

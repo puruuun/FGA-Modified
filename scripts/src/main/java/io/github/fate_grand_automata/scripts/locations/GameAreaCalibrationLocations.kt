@@ -14,7 +14,9 @@ object GameAreaCalibrationLocations {
     fun menu720(wide: Boolean) = (175.0 + if (wide) WIDE_EDGE_INSET / 2.0 else 0.0) to 622.0
 
     /** Exactly Locations.menuScreenRegion, in 1440p script space. */
-    fun menuSearch(scriptWidth: Int, wide: Boolean) =
-        if (wide) Region(scriptWidth - 600, 1200, 600, 240)
-        else Region(scriptWidth - 460, 1200, 460, 240)
+    fun menuSearch(scriptWidth: Int, wide: Boolean) = if (wide) {
+        Region(scriptWidth - 600, 1200, 600, 240)
+    } else {
+        Region(scriptWidth - 460, 1200, 460, 240)
+    }
 }

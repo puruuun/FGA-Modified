@@ -1,7 +1,14 @@
 package io.github.fate_grand_automata.ui
 
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.battleLogFixture
@@ -21,6 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "en-w360dp-h1400dp-hdpi")
 class GainsLogScreenTest {
     private val composeRule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(composeRule)
     private val context get() = ApplicationProvider.getApplicationContext<android.content.Context>()
 
@@ -33,18 +41,29 @@ class GainsLogScreenTest {
 
     @Test fun trackedCardOpensSortedNamedGainsAndMissingNotice() {
         val entry = battleLogFixture().copy(gains = gainsFixture(true))
-        composeRule.setContent { FGATheme(darkTheme = false) {
-            LogScreenContent(listOf(entry), {}, {}, gainsNamesFixture)
-        } }
-        composeRule.onNodeWithText(context.getString(R.string.capture_gains_tracked), substring = true).assertIsDisplayed()
+        composeRule.setContent {
+            FGATheme(darkTheme = false) {
+                LogScreenContent(listOf(entry), {}, {}, gainsNamesFixture)
+            }
+        }
+        composeRule.onNodeWithText(
+            context.getString(R.string.capture_gains_tracked),
+            substring = true,
+        ).assertIsDisplayed()
         composeRule.onNodeWithText(entry.configName).performClick()
-        composeRule.onNodeWithText(context.getString(R.string.capture_gains_missing, "2")).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.getString(R.string.capture_gains_missing, "2"),
+        ).performScrollTo().assertIsDisplayed()
         val large = composeRule.onNodeWithText("무간의 톱니바퀴").performScrollTo().fetchSemanticsNode().boundsInRoot
         val small = composeRule.onNodeWithText("검의 휘석").fetchSemanticsNode().boundsInRoot
         org.junit.Assert.assertTrue(large.top <= small.top)
         composeRule.onNodeWithText("+7,404,000").assertExists()
-        composeRule.onAllNodesWithText(context.getString(R.string.capture_gains_holdings, "12,345")).assertCountEquals(2)
-        composeRule.onNodeWithText(context.getString(R.string.capture_gains_unknown)).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText(
+            context.getString(R.string.capture_gains_holdings, "12,345"),
+        ).assertCountEquals(2)
+        composeRule.onNodeWithText(
+            context.getString(R.string.capture_gains_unknown),
+        ).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun breakdownStartsCollapsedAndCanBeExpandedAndCollapsed() {

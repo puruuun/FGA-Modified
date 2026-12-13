@@ -4,10 +4,10 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.modules.EngineUnavailableException
-import io.github.fate_grand_automata.scripts.modules.throwIfStopped
 import io.github.fate_grand_automata.scripts.modules.NoWeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.WeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver
+import io.github.fate_grand_automata.scripts.modules.throwIfStopped
 import io.github.fate_grand_automata.scripts.weekly.IWeeklyRouteSession
 import io.github.fate_grand_automata.scripts.weekly.RouteScreen
 import io.github.fate_grand_automata.scripts.weekly.StopResult
@@ -33,28 +33,42 @@ class AutoWeeklyRoute @Inject constructor(
     private val session: IWeeklyRouteSession,
     private val driver: WeeklyRouteDriver,
     private val battle: AutoBattle,
-    private val engine: WeeklyEngine = NoWeeklyEngine
-) : EntryPoint(exitManager), IFgoAutomataApi by api {
+    private val engine: WeeklyEngine = NoWeeklyEngine,
+) : EntryPoint(exitManager),
+    IFgoAutomataApi by api {
     sealed class ExitReason {
         data object NoRoute : ExitReason()
         data object NotOnMainScreen : ExitReason()
+
         /** The OCR engine cannot be used, so no tap that spends AP was made or goes on; [reason] is the engine's own text. */
         class EngineUnavailable(val reason: String, val results: List<StopResult> = emptyList()) : ExitReason()
-        /** The route ended: [results] has every quest, [stop] is the battle exit when a battle ended it. */
+
         /** D-25: the navigation probe ended. [results] has every selected quest (unreached ones as not run). */
-        class Probed(val server: String, val results: List<io.github.fate_grand_automata.scripts.weekly.ProbeResult>, val userStopped: Boolean) : ExitReason()
-        class Finished(val results: List<StopResult>, val manual: List<String>, val stop: AutoBattle.ExitException?, val userStopped: Boolean) : ExitReason()
+        class Probed(
+            val server: String,
+            val results: List<io.github.fate_grand_automata.scripts.weekly.ProbeResult>,
+            val userStopped: Boolean,
+        ) : ExitReason()
+        class Finished(
+            val results: List<StopResult>,
+            val manual: List<String>,
+            val stop: AutoBattle.ExitException?,
+            val userStopped: Boolean,
+        ) : ExitReason()
     }
 
     class ExitException(val reason: ExitReason) : Exception()
 
     private var probeMode = false
-    private fun log(message: String) = messages.log(ScriptLog.WeeklyRoute(if (probeMode) "mode=probe $message" else message))
+    private fun log(message: String) =
+        messages.log(ScriptLog.WeeklyRoute(if (probeMode) "mode=probe $message" else message))
 
     override fun script(): Nothing {
         val run = session.run ?: throw ExitException(ExitReason.NoRoute)
         if (run.probe) probe(run)
-        log("start server=${run.server} quests=${run.items.size} apples=${prefs.selectedServerConfigPref.currentAppleCount}")
+        log(
+            "start server=${run.server} quests=${run.items.size} apples=${prefs.selectedServerConfigPref.currentAppleCount}",
+        )
 
         val screen = driver.screen()
         log("start screen=$screen")
@@ -95,7 +109,9 @@ class AutoWeeklyRoute @Inject constructor(
             log("stop reason=navigationError detail=${e.message}")
             machine.interrupt("navigation error")
         } finally {
-            try { battle.finishRun(updateRunLimit = false) } finally {
+            try {
+                battle.finishRun(updateRunLimit = false)
+            } finally {
                 limits.limitRuns = oldLimit
                 limits.shouldLimitRuns = oldShouldLimit
                 driver.close()
@@ -104,10 +120,21 @@ class AutoWeeklyRoute @Inject constructor(
         }
 
         val results = completed(run.items, machine.results)
-        results.forEach { log("result quest=${it.item.quest.id} planned=${it.item.count} done=${it.done} status=${it.status}${if (it.note.isNotEmpty()) " note=${it.note}" else ""}") }
+        results.forEach {
+            log(
+                "result quest=${it.item.quest.id} planned=${it.item.count} done=${it.done} status=${it.status}${if (it.note.isNotEmpty()) " note=${it.note}" else ""}",
+            )
+        }
         engineLost?.let { throw ExitException(ExitReason.EngineUnavailable(it.reason, results)) }
         val stop = driver.battleStop?.takeIf { it.reason !is AutoBattle.ExitReason.Abort }
-        throw ExitException(ExitReason.Finished(results, run.manual, stop, userStopped || driver.battleStop?.reason is AutoBattle.ExitReason.Abort))
+        throw ExitException(
+            ExitReason.Finished(
+                results,
+                run.manual,
+                stop,
+                userStopped || driver.battleStop?.reason is AutoBattle.ExitReason.Abort,
+            ),
+        )
     }
 
     /**
@@ -171,15 +198,29 @@ class AutoWeeklyRoute @Inject constructor(
         // Every selected quest has one result, in visit order; quests never reached count as not run.
         val ordered = visits.flatMap { it.stops }.map { item ->
             machine.probeResults.lastOrNull { it.quest.id == item.quest.id }
-                ?: io.github.fate_grand_automata.scripts.weekly.ProbeResult(item.quest, io.github.fate_grand_automata.scripts.weekly.ProbeStatus.NotRun, "not reached", 0)
+                ?: io.github.fate_grand_automata.scripts.weekly.ProbeResult(
+                    item.quest,
+                    io.github.fate_grand_automata.scripts.weekly.ProbeStatus.NotRun,
+                    "not reached",
+                    0,
+                )
         }
-        ordered.forEach { log("result quest=${it.quest.id} status=${it.status.csv} ms=${it.elapsedMillis}${if (it.note.isNotEmpty()) " note=${it.note}" else ""}") }
+        ordered.forEach {
+            log(
+                "result quest=${it.quest.id} status=${it.status.csv} ms=${it.elapsedMillis}${if (it.note.isNotEmpty()) " note=${it.note}" else ""}",
+            )
+        }
         throw ExitException(ExitReason.Probed(run.server, ordered, userStopped))
     }
 
     /** Every confirmed quest has exactly one result, in route order; quests the machine did not reach count as not run. */
-    private fun completed(items: List<io.github.fate_grand_automata.scripts.weekly.RouteItem>, results: List<StopResult>): List<StopResult> =
-        items.map { item -> results.lastOrNull { it.item.quest.id == item.quest.id } ?: StopResult(item, 0, StopStatus.NotRun, "not reached") }
+    private fun completed(
+        items: List<io.github.fate_grand_automata.scripts.weekly.RouteItem>,
+        results: List<StopResult>,
+    ): List<StopResult> = items.map { item ->
+        results.lastOrNull { it.item.quest.id == item.quest.id }
+            ?: StopResult(item, 0, StopStatus.NotRun, "not reached")
+    }
 
     override fun pausedStatus(): Exception? = battle.pausedStatus()
 }

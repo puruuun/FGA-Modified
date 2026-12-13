@@ -8,9 +8,14 @@ import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.enums.GameServer
 
 internal class CaptureLauncherFixture(context: Context, server: GameServer = GameServer.En.Original) {
-    val core = PrefsCore(PrefMaker(context.getSharedPreferences("launcher-test", Context.MODE_PRIVATE).apply {
-        edit().clear().commit()
-    }), context)
+    val core = PrefsCore(
+        PrefMaker(
+            context.getSharedPreferences("launcher-test", Context.MODE_PRIVATE).apply {
+                edit().clear().commit()
+            },
+        ),
+        context,
+    )
     val prefs = PreferencesImpl(core, CompletedRunsHolder()).apply { gameServer = server }
     val bond = core.forBattleConfig("capture-launcher").bond
     init {

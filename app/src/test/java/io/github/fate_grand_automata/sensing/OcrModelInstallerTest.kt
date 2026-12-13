@@ -19,10 +19,17 @@ class OcrModelInstallerTest {
     private val pin = OcrModelPin("m.onnx", sha256(model), model.size.toLong())
     private var opened = 0
 
-    private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-    private fun asset(bytes: ByteArray = model) = { opened++; ByteArrayInputStream(bytes) }
+    private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+        "%02x".format(it)
+    }
+    private fun asset(bytes: ByteArray = model) = {
+        opened++
+        ByteArrayInputStream(bytes)
+    }
 
-    @AfterTest fun cleanUp() { dir.deleteRecursively() }
+    @AfterTest fun cleanUp() {
+        dir.deleteRecursively()
+    }
 
     @Test fun `copies once under a name holding the hash and reuses it`() {
         val file = OcrModelInstaller.install(pin, dir, asset())
@@ -98,8 +105,20 @@ class OcrModelInstallerTest {
     @Test fun `the pin file parses and refuses a bad one`() {
         val text = File(System.getProperty("fga.ocrModelPin")!!).readText()
         val parsed = OcrModelPin.parse(text.byteInputStream())
-        assertEquals(OcrModelPin("PP-OCRv6_rec_small.onnx", "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884", 21234383), parsed)
-        for (bad in listOf("file=a.onnx\nsha256=xyz\nsize=1", "file=../a.onnx\nsha256=${pin.sha256}\nsize=1", "file=a.onnx\nsha256=${pin.sha256}\nsize=0", "sha256=${pin.sha256}\nsize=1")) {
+        assertEquals(
+            OcrModelPin(
+                "PP-OCRv6_rec_small.onnx",
+                "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884",
+                21234383,
+            ),
+            parsed,
+        )
+        for (bad in listOf(
+            "file=a.onnx\nsha256=xyz\nsize=1",
+            "file=../a.onnx\nsha256=${pin.sha256}\nsize=1",
+            "file=a.onnx\nsha256=${pin.sha256}\nsize=0",
+            "sha256=${pin.sha256}\nsize=1",
+        )) {
             assertFailsWith<IOException>(bad) { OcrModelPin.parse(bad.byteInputStream()) }
         }
     }
@@ -108,8 +127,18 @@ class OcrModelInstallerTest {
     @Test fun `the Korean pin file parses to the decided model`() {
         val file = File(System.getProperty("fga.koreanOcrModelPin")!!)
         val parsed = OcrModelPin.parse(file.inputStream())
-        assertEquals(OcrModelPin("korean_PP-OCRv5_rec_mobile.onnx", "cd6e2ea50f6943ca7271eb8c56a877a5a90720b7047fe9c41a2e541a25773c9b", 13488748), parsed)
-        assertNotEquals(OcrModelInstaller.fileName(parsed), OcrModelInstaller.fileName(OcrModelPin.parse(File(System.getProperty("fga.ocrModelPin")!!).inputStream())))
+        assertEquals(
+            OcrModelPin(
+                "korean_PP-OCRv5_rec_mobile.onnx",
+                "cd6e2ea50f6943ca7271eb8c56a877a5a90720b7047fe9c41a2e541a25773c9b",
+                13488748,
+            ),
+            parsed,
+        )
+        assertNotEquals(
+            OcrModelInstaller.fileName(parsed),
+            OcrModelInstaller.fileName(OcrModelPin.parse(File(System.getProperty("fga.ocrModelPin")!!).inputStream())),
+        )
     }
 
     @Test fun `the two models install into folders of their own and keep each other`() {

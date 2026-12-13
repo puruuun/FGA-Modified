@@ -19,11 +19,11 @@ import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaBackupStore
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaCollectionNumbers
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaRunState
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaServer
+import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaSyncCode
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaSyncEnv
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaSyncNowOutcome
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaSyncScheduler
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaSyncSession
-import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaSyncCode
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaSyncStatus
 import io.github.fate_grand_automata.scripts.capture.chaldea.ChaldeaSyncStore
 import io.github.fate_grand_automata.scripts.capture.chaldea.ProbeKind
@@ -60,15 +60,7 @@ import timber.log.Timber
 import java.io.File
 import java.util.concurrent.Executors
 
-/**
- * Process-wide entry for the Chaldea direct sync (issue #355). The capture and script hooks have no Context, so
- * [init] (called once from the Application, which also holds the injected [PrefsCore]) is how they reach the
- * scheduler: each hook is one volatile read and a queue add, and does nothing while the switch is off.
- *
- * While the switch is off the app does not touch Shizuku, no scheduler exists and no thread runs. Turning it on
- * (or starting the process with it on) registers the Shizuku listeners and the resume callback and creates the
- * scheduler. The Shizuku provider itself is always enabled in the manifest (it only receives the binder, passively).
- */
+// #355
 /** What the capture and script code tells the sync. Every call must return at once. */
 internal interface ChaldeaSyncHooks {
     fun onAccountsSaved(ids: Collection<String>)
@@ -92,6 +84,7 @@ object ChaldeaSyncManager {
 
     /** Decides the root probes and keeps the in-process root state (issue #362). Created in [init]. */
     @Volatile private var rootPolicy: RootProbePolicy? = null
+
     @Volatile private var enabledNow = false
 
     /** Whether the sync is currently switched on in this process (tests and diagnostics). */
@@ -106,10 +99,13 @@ object ChaldeaSyncManager {
     private var lastCollectionFinishedAt: Long? = null
     private var collectionGen = 0
     private var collectionDownloadDeferred = false
+
     @Volatile internal var collectionJob: Job? = null
+
     @Volatile internal var applyCount: Int = 0
     internal var settingsDispatcher: CoroutineDispatcher = Dispatchers.Default
     internal val isCollectionDownloadDeferred: Boolean get() = synchronized(lock) { collectionDownloadDeferred }
+
     @Volatile private var scriptRunningNow = false
     internal val isScriptRunning: Boolean get() = scriptRunningNow
     private val scriptActiveFlow = MutableStateFlow(false)
@@ -119,6 +115,7 @@ object ChaldeaSyncManager {
      * scheduler feeds). The dashboard's quest records wait on it to rebuild after a script.
      */
     internal val scriptActive: StateFlow<Boolean> = scriptActiveFlow.asStateFlow()
+
     @Volatile private var cachedGameNames: GameNames? = null
     internal var collectionClock: () -> Long = SystemClock::elapsedRealtime
     internal var gameNamesFactory: (Application) -> GameNames = { GameNames(File(it.filesDir, "capture/names")) }
@@ -135,8 +132,8 @@ object ChaldeaSyncManager {
     private var settingsScope: CoroutineScope? = null
     private var settingsJob: Job? = null
 
-    private val _shizuku = MutableStateFlow(ShizukuState.NotRunning)
-    val shizukuState: StateFlow<ShizukuState> = _shizuku.asStateFlow()
+    private val _shizukuState = MutableStateFlow(ShizukuState.NotRunning)
+    val shizukuState: StateFlow<ShizukuState> = _shizukuState.asStateFlow()
     private val _access = MutableStateFlow(ChaldeaAccess(RootState.Unchecked, ShizukuState.NotRunning))
 
     /** Root and Shizuku together: what the settings screen and the scheduler read. */
@@ -173,10 +170,10 @@ object ChaldeaSyncManager {
     private val rootProbeScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
     private val _status = MutableStateFlow<ChaldeaSyncStatus>(ChaldeaSyncStatus.Idle)
     val status: StateFlow<ChaldeaSyncStatus> = _status.asStateFlow()
-    private val _results = MutableStateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>>(emptyMap())
+    private val _serverResults = MutableStateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>>(emptyMap())
 
     /** The last result of each server (KR / JP). */
-    val serverResults: StateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>> = _results.asStateFlow()
+    val serverResults: StateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>> = _serverResults.asStateFlow()
     private val permission = ShizukuPermissionRequester()
 
     /** Tests only: whether the permission wish is still armed. */
@@ -263,10 +260,10 @@ object ChaldeaSyncManager {
         gameNamesFactory = { GameNames(File(it.filesDir, "capture/names")) }
         accountSourceFactory = null
         onSettingsChangedForTest = null
-        _shizuku.value = ShizukuState.NotRunning
+        _shizukuState.value = ShizukuState.NotRunning
         _access.value = ChaldeaAccess(RootState.Unchecked, ShizukuState.NotRunning)
         _status.value = ChaldeaSyncStatus.Idle
-        _results.value = emptyMap()
+        _serverResults.value = emptyMap()
         _scriptRunning.value = false
         enabledNow = false
         scheduler = null
@@ -303,11 +300,14 @@ object ChaldeaSyncManager {
     internal fun env(): ChaldeaSyncEnv = object : ChaldeaSyncEnv {
         override fun enabled(): Boolean {
             val p = prefs ?: return false
-            return p.chaldeaSyncEnabled.get() && p.captureTrackerEnabled.get() && CaptureConsent.agreed(p.captureConsentVersion.get())
+            return p.chaldeaSyncEnabled.get() && p.captureTrackerEnabled.get() &&
+                CaptureConsent.agreed(p.captureConsentVersion.get())
         }
 
-        override fun closeMinutes(): Int = prefs?.chaldeaSyncCloseMinutes?.get()?.takeIf { it in listOf(0, 10, 30, 60) } ?: 30
-        override fun stopMinutes(): Int = prefs?.chaldeaSyncStopMinutes?.get()?.takeIf { it in listOf(10, 30, 60) } ?: 10
+        override fun closeMinutes(): Int =
+            prefs?.chaldeaSyncCloseMinutes?.get()?.takeIf { it in listOf(0, 10, 30, 60) } ?: 30
+        override fun stopMinutes(): Int =
+            prefs?.chaldeaSyncStopMinutes?.get()?.takeIf { it in listOf(10, 30, 60) } ?: 10
         override fun screenOn(): Boolean {
             val pm = app?.getSystemService(PowerManager::class.java) ?: return true
             return pm.isInteractive
@@ -331,7 +331,9 @@ object ChaldeaSyncManager {
                 }
                 session
             }
+
             ChaldeaAccessMode.Shizuku -> shizukuOpener()
+
             null -> null
         }
     }
@@ -359,21 +361,23 @@ object ChaldeaSyncManager {
         override fun collectionNumbers(): ChaldeaCollectionNumbers = gameNamesFor(application).collectionNumbers()
     }
 
-    private fun gameNamesFor(application: Application): GameNames =
-        cachedGameNames ?: synchronized(lock) {
-            cachedGameNames ?: gameNamesFactory(application).also { cachedGameNames = it }
-        }
+    private fun gameNamesFor(application: Application): GameNames = cachedGameNames ?: synchronized(lock) {
+        cachedGameNames ?: gameNamesFactory(application).also { cachedGameNames = it }
+    }
 
     private fun startCollectionDownload(application: Application, fromScriptEnd: Boolean = false) {
         val (shouldLaunch, gen) = synchronized(lock) {
             val lastFinished = lastCollectionFinishedAt
-            val tooSoon = lastFinished != null && collectionClock() - lastFinished in 0 until COLLECTION_REFRESH_INTERVAL_MS
+            val tooSoon =
+                lastFinished != null && collectionClock() - lastFinished in 0 until COLLECTION_REFRESH_INTERVAL_MS
             when {
                 collectionJobRunning || !enabledNow || tooSoon -> false to collectionGen
+
                 !fromScriptEnd && (scriptRunningNow || _scriptRunning.value) -> {
                     collectionDownloadDeferred = true
                     false to collectionGen
                 }
+
                 else -> {
                     collectionJobRunning = true
                     collectionDownloadDeferred = false
@@ -446,11 +450,13 @@ object ChaldeaSyncManager {
                     enabledNow = true
                     1
                 }
+
                 !syncOn && enabledNow -> {
                     enabledNow = false
                     collectionDownloadDeferred = false
                     2
                 }
+
                 else -> 0
             }
         }
@@ -527,7 +533,7 @@ object ChaldeaSyncManager {
         }
         statusJob = scope.launch { s.status.collect { _status.value = it } }
         scriptJob = scope.launch { s.scriptRunningState.collect { _scriptRunning.value = it } }
-        resultsJob = scope.launch { s.serverResults.collect { _results.value = it } }
+        resultsJob = scope.launch { s.serverResults.collect { _serverResults.value = it } }
     }
 
     /** Re-reads the Shizuku state and wakes the scheduler. Safe to call at any time while the switch is on. */
@@ -537,8 +543,8 @@ object ChaldeaSyncManager {
         val state = captureShizuku(application)
         val changed: Boolean
         synchronized(accessLock) {
-            changed = _shizuku.value != state
-            _shizuku.value = state
+            changed = _shizukuState.value != state
+            _shizukuState.value = state
             _access.value = currentAccess()
         }
         if (changed) scheduler?.onAccessChanged()
@@ -550,7 +556,13 @@ object ChaldeaSyncManager {
         // Not while root is Granted, nor while a probe may still make the dialog unnecessary.
         val policy = rootPolicy
         val ask = synchronized(lock) {
-            if (policy != null) policy.shouldRequestShizukuPermission(permission, _shizuku.value) else permission.shouldRequest(_shizuku.value)
+            if (policy !=
+                null
+            ) {
+                policy.shouldRequestShizukuPermission(permission, _shizukuState.value)
+            } else {
+                permission.shouldRequest(_shizukuState.value)
+            }
         }
         if (ask) runCatching { Shizuku.requestPermission(PERMISSION_REQUEST_CODE) }
     }
@@ -603,7 +615,7 @@ object ChaldeaSyncManager {
         return scheduler?.syncNow(confirmed) ?: ChaldeaSyncNowOutcome.Unavailable(ChaldeaSyncStatus.Idle)
     }
 
-    private fun currentAccess() = ChaldeaAccess(rootPolicy?.state ?: RootState.Unchecked, _shizuku.value)
+    private fun currentAccess() = ChaldeaAccess(rootPolicy?.state ?: RootState.Unchecked, _shizukuState.value)
 
     private fun publishAccess() {
         synchronized(accessLock) {

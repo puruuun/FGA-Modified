@@ -2,8 +2,8 @@ package io.github.fate_grand_automata.prefs
 
 import io.github.fate_grand_automata.prefs.core.CompletedRunsHolder
 import io.github.fate_grand_automata.prefs.core.PrefsCore
-import io.github.fate_grand_automata.prefs.core.masterSkillMenuDelayOf
 import io.github.fate_grand_automata.prefs.core.map
+import io.github.fate_grand_automata.prefs.core.masterSkillMenuDelayOf
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.modules.MissionPopupClear
@@ -49,7 +49,6 @@ class PreferencesImpl @Inject constructor(
         }
         set(value) {
             lastPerServerConfigPref = value
-
         }
 
     private var lastConfig: IBattleConfig? = null
@@ -61,7 +60,9 @@ class PreferencesImpl @Inject constructor(
 
                 if (it != null && it.id == currentSelectedKey) {
                     it
-                } else forBattleConfig(currentSelectedKey)
+                } else {
+                    forBattleConfig(currentSelectedKey)
+                }
             }
 
             lastConfig = config
@@ -128,16 +129,13 @@ class PreferencesImpl @Inject constructor(
 
     override var maxGoldEmberTotalCount by prefs.maxGoldEmberTotalCount
 
-
     override var stopAfterThisRun by prefs.stopAfterThisRun
-
 
     override var shouldLimitFP by prefs.shouldLimitFP
     override var limitFP by prefs.limitFP
     override var fpAutoSell by prefs.fpAutoSell
     override var fpBannerPosition by prefs.fpBannerPosition
     override var fpSellDryRun by prefs.fpSellDryRun
-
 
     override var receiveEmbersWhenGiftBoxFull by prefs.receiveEmbersWhenGiftBoxFull
 
@@ -148,13 +146,12 @@ class PreferencesImpl @Inject constructor(
 
     override val skillLevel: ISkillLevelPreferences = SkillLevelPrefs()
 
-    override fun forBattleConfig(id: String): IBattleConfig =
-        autoSkillMap.getOrPut(id) {
-            BattleConfig(
-                id,
-                prefs
-            )
-        }
+    override fun forBattleConfig(id: String): IBattleConfig = autoSkillMap.getOrPut(id) {
+        BattleConfig(
+            id,
+            prefs,
+        )
+    }
 
     override fun addBattleConfig(id: String): IBattleConfig {
         battleConfigList = battleConfigList
@@ -173,7 +170,6 @@ class PreferencesImpl @Inject constructor(
             .toMutableSet()
             .apply { remove(id) }
 
-
         serverPrefsMap.values.forEach {
             if (it.selectedAutoSkillKey == id) {
                 it.selectedAutoSkillKey = ""
@@ -187,19 +183,16 @@ class PreferencesImpl @Inject constructor(
         serverPrefsMap.getOrPut(server.simple) {
             PerServerConfigPrefs(
                 GameServers.deserialize(server.simple)!!,
-                prefs
+                prefs,
             )
         }
 
-    override fun addPerServerConfigPref(server: GameServer): IPerServerConfigPrefs {
-        return getPerServerConfigPref(server)
-    }
+    override fun addPerServerConfigPref(server: GameServer): IPerServerConfigPrefs = getPerServerConfigPref(server)
 
     override fun isOnboardingRequired(): Boolean =
         prefs.onboardingCompletedVersion.get() < PrefsCore.CURRENT_ONBOARDING_VERSION
 
-    override fun completedOnboarding() =
-        prefs.onboardingCompletedVersion.set(PrefsCore.CURRENT_ONBOARDING_VERSION)
+    override fun completedOnboarding() = prefs.onboardingCompletedVersion.set(PrefsCore.CURRENT_ONBOARDING_VERSION)
 
     override fun updateCompletedRuns(runs: Int) {
         completedRunsHolder.update(runs)

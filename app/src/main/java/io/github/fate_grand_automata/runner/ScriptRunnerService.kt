@@ -10,15 +10,15 @@ import android.widget.Toast
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
+import dagger.hilt.android.AndroidEntryPoint
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.CaptureServiceLifecycle
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.widget.ServiceWidget
-import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class ScriptRunnerService: Service() {
+class ScriptRunnerService : Service() {
     companion object {
         private val mServiceStarted = mutableStateOf(false)
         val serviceStarted: State<Boolean> = mServiceStarted
@@ -35,8 +35,7 @@ class ScriptRunnerService: Service() {
             ContextCompat.startForegroundService(context, intent)
         }
 
-        private fun makeServiceIntent(context: Context) =
-            Intent(context, ScriptRunnerService::class.java)
+        private fun makeServiceIntent(context: Context) = Intent(context, ScriptRunnerService::class.java)
 
         fun stopService(context: Context): Boolean {
             val intent = makeServiceIntent(context)
@@ -61,7 +60,7 @@ class ScriptRunnerService: Service() {
                 Toast.makeText(
                     context.applicationContext,
                     R.string.screen_capture_permission_denied,
-                    Toast.LENGTH_SHORT
+                    Toast.LENGTH_SHORT,
                 ).show()
             }
         }
@@ -74,7 +73,7 @@ class ScriptRunnerService: Service() {
                 Toast.makeText(
                     context.applicationContext,
                     R.string.error_screen_capture_stopped,
-                    Toast.LENGTH_LONG
+                    Toast.LENGTH_LONG,
                 ).show()
             }
         }

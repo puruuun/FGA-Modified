@@ -1,9 +1,9 @@
 package io.github.fate_grand_automata.battlelog
 
 import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.prefs.core.LogRetentionPrefsCore
 import io.github.fate_grand_automata.scripts.capture.BattleGains
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,8 +29,10 @@ class BattleLogRepository internal constructor(
     private val retention: () -> Int = { LogRetentionPrefsCore.DEFAULT },
 ) {
     @Inject
-    constructor(@ApplicationContext context: Context) : this(FileBattleLogStorage(context.filesDir),
-        { LogRetentionPrefsCore.normalize(LogRetentionPrefsCore.fromContext(context).limit.get()) })
+    constructor(@ApplicationContext context: Context) : this(
+        FileBattleLogStorage(context.filesDir),
+        { LogRetentionPrefsCore.normalize(LogRetentionPrefsCore.fromContext(context).limit.get()) },
+    )
 
     internal constructor(directory: File, retention: () -> Int = { LogRetentionPrefsCore.DEFAULT }) :
         this(FileBattleLogStorage(directory), retention)
@@ -49,9 +51,12 @@ class BattleLogRepository internal constructor(
         prepare = {
             // Detail first, then the index: a crash in between leaves only an orphan file that the next write sweeps.
             val battles = entry.gains?.battles.orEmpty()
-            if (battles.isNotEmpty()) storage.writeDetail(entry.id, battles)
-            else if (entry.gains?.storedBattleCount.let { it == null || it == 0 }) storage.deleteDetail(entry.id)
-        }
+            if (battles.isNotEmpty()) {
+                storage.writeDetail(entry.id, battles)
+            } else if (entry.gains?.storedBattleCount.let { it == null || it == 0 }) {
+                storage.deleteDetail(entry.id)
+            }
+        },
     ) {
         (it.filterNot { previous -> previous.id == entry.id } + entry.summarized())
             .sortedByDescending { record -> record.endedAt }.take(retention())
@@ -98,8 +103,9 @@ class BattleLogRepository internal constructor(
                 if (storage.hasLegacy()) guard("delete old battle log", Unit) { storage.deleteLegacy() }
                 state.value = index.sortedByDescending { it.endedAt }.take(retention())
                 loaded = true
-            } else if (storage.hasLegacy()) migrate()
-            else {
+            } else if (storage.hasLegacy()) {
+                migrate()
+            } else {
                 state.value = emptyList()
                 loaded = true
             }

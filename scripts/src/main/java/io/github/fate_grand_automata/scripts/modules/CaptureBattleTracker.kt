@@ -2,7 +2,9 @@ package io.github.fate_grand_automata.scripts.modules
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.ScriptLog
-import io.github.fate_grand_automata.scripts.capture.*
+import io.github.fate_grand_automata.scripts.capture.CaptureBondStop
+import io.github.fate_grand_automata.scripts.capture.CapturedBattle
+import io.github.fate_grand_automata.scripts.capture.ICaptureFeed
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.models.battle.BattleState

@@ -4,7 +4,11 @@ import io.github.fate_grand_automata.scripts.weekly.MapView
 import io.github.fate_grand_automata.scripts.weekly.PlaceholderMap
 import io.github.fate_grand_automata.scripts.weekly.WarMap
 import kotlin.math.abs
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // docs/design/0009-weekly-mission-route.md
 class WeeklyPlaceholderMapTest {
@@ -21,7 +25,7 @@ class WeeklyPlaceholderMapTest {
         "シーディングポイント" to (1322.0 to 933.0 to (826.0 to 582.0)),
         "芥の陣幕" to (1535.0 to 968.0 to (960.0 to 603.0)),
         "氷冷窟" to (953.0 to 1047.0 to (596.0 to 652.0)),
-        "隣村" to (1173.0 to 1091.0 to (733.0 to 681.0))
+        "隣村" to (1173.0 to 1091.0 to (733.0 to 681.0)),
     )
 
     @Test fun `the zoomed out Shin map is the screen width and spots land on the frame 30 icons`() {
@@ -53,7 +57,10 @@ class WeeklyPlaceholderMapTest {
     }
 
     @Test fun `every Shin free quest spot gets a tap point`() {
-        val spots = listOf(1173 to 1091, 953 to 1047, 1535 to 968, 1225 to 811, 1087 to 702, 751 to 932, 536 to 795, 515 to 587, 736 to 341, 1322 to 933, 1370 to 505)
+        val spots = listOf(
+            1173 to 1091, 953 to 1047, 1535 to 968, 1225 to 811, 1087 to 702, 751 to 932, 536 to 795,
+            515 to 587, 736 to 341, 1322 to 933, 1370 to 505,
+        )
         for ((x, y) in spots) {
             val target = assertNotNull(geometry.target(x.toDouble(), y.toDouble()), "spot $x,$y")
             assertTrue(MapView.isTappable(target.point.x, target.point.y, 1280, 720))

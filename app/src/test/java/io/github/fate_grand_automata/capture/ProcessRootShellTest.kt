@@ -48,7 +48,10 @@ class ProcessRootShellTest {
         val finished = CountDownLatch(1)
         val thread = Thread {
             try {
-                ProcessRootShell { started.countDown(); process }.run(listOf("su", "-c", "id"), "", 30)
+                ProcessRootShell {
+                    started.countDown()
+                    process
+                }.run(listOf("su", "-c", "id"), "", 30)
             } catch (t: Throwable) {
                 failure.set(t)
             } finally {

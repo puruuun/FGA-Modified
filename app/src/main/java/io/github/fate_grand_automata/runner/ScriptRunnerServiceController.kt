@@ -43,12 +43,15 @@ class ScriptRunnerServiceController @Inject constructor(
     private val gameAreaPreview: GameAreaPreviewManager,
     @get:VisibleForTesting internal val projectionRestart: ProjectionRestart,
     private val scriptComponentBuilder: ScriptComponentBuilder,
-    @param:ServiceCoroutineScope private val scope: CoroutineScope
+    @param:ServiceCoroutineScope private val scope: CoroutineScope,
 ) {
     private val screenOffReceiver = ScreenOffReceiver()
 
-    suspend fun captureDisplayForCalibration() =
-        if (scriptManager.scriptState is ScriptState.Stopped) screenshotServiceHolder.takeFullDisplayScreenshot() else null
+    suspend fun captureDisplayForCalibration() = if (scriptManager.scriptState is ScriptState.Stopped) {
+        screenshotServiceHolder.takeFullDisplayScreenshot()
+    } else {
+        null
+    }
 
     fun onDestroy() {
         Timber.i("Script runner service destroyed")
@@ -197,7 +200,7 @@ class ScriptRunnerServiceController @Inject constructor(
         scope.launch {
             messageBox.show(
                 context.getString(R.string.script_exited),
-                context.getString(R.string.error_screen_capture_stopped)
+                context.getString(R.string.error_screen_capture_stopped),
             )
         }
     }

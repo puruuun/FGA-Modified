@@ -1,15 +1,15 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.prefs.core.LogRetentionPrefsCore
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
 import io.github.fate_grand_automata.scripts.util.replaceFile
-import io.github.fate_grand_automata.prefs.core.LogRetentionPrefsCore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import timber.log.Timber
 import java.io.File
 import java.util.UUID
-import timber.log.Timber
 
 @Serializable
 data class OutsideLogEntry(
@@ -33,13 +33,24 @@ object OutsideLogRepository {
     }
 
     @Synchronized
-    internal fun add(entry: OutsideLogEntry) { runCatching { checkNotNull(store).add(entry) }.onFailure { warn(it) } }
+    internal fun add(entry: OutsideLogEntry) {
+        runCatching { checkNotNull(store).add(entry) }.onFailure { warn(it) }
+    }
+
     @Synchronized
-    fun delete(id: String) { runCatching { store?.delete(id) }.onFailure { warn(it) } }
+    fun delete(id: String) {
+        runCatching { store?.delete(id) }.onFailure { warn(it) }
+    }
+
     @Synchronized
-    fun clear() { runCatching { store?.clear() }.onFailure { warn(it) } }
+    fun clear() {
+        runCatching { store?.clear() }.onFailure { warn(it) }
+    }
+
     @Synchronized
-    fun trim() { runCatching { store?.trim() }.onFailure { warn(it) } }
+    fun trim() {
+        runCatching { store?.trim() }.onFailure { warn(it) }
+    }
 
     @Synchronized
     internal fun resetForTest() {
@@ -47,7 +58,9 @@ object OutsideLogRepository {
         state.value = emptyList()
     }
 
-    private fun warn(error: Throwable) { Timber.w("Capture: outside log I/O failed: %s", error.javaClass.simpleName) }
+    private fun warn(error: Throwable) {
+        Timber.w("Capture: outside log I/O failed: %s", error.javaClass.simpleName)
+    }
 }
 
 internal class OutsideLogStore(
@@ -63,11 +76,17 @@ internal class OutsideLogStore(
 
     fun load() {
         if (loaded) return
-        entries = if (!file.exists()) emptyList() else try {
-            json.decodeFromString<List<OutsideLogEntry>>(file.readText()).map { it.copy(period = it.period.mergeDuplicateSources()) }.sortedByDescending { it.endedAt }.take(retention())
-        } catch (e: kotlinx.serialization.SerializationException) {
-            replaceFile(file, File(directory, "outside-log.corrupt-${UUID.randomUUID()}.json"))
+        entries = if (!file.exists()) {
             emptyList()
+        } else {
+            try {
+                json.decodeFromString<List<OutsideLogEntry>>(file.readText()).map {
+                    it.copy(period = it.period.mergeDuplicateSources())
+                }.sortedByDescending { it.endedAt }.take(retention())
+            } catch (e: kotlinx.serialization.SerializationException) {
+                replaceFile(file, File(directory, "outside-log.corrupt-${UUID.randomUUID()}.json"))
+                emptyList()
+            }
         }
         loaded = true
         publish(entries)

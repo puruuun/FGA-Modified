@@ -199,7 +199,12 @@ object ScoreScanNative {
         val field = map.toNative(fieldImage)
         if (field !in frame) return null
         val grown = map.toNative(
-            Region(fieldImage.x - MARGIN, fieldImage.y - MARGIN, fieldImage.width + 2 * MARGIN, fieldImage.height + 2 * MARGIN)
+            Region(
+                fieldImage.x - MARGIN,
+                fieldImage.y - MARGIN,
+                fieldImage.width + 2 * MARGIN,
+                fieldImage.height + 2 * MARGIN,
+            ),
         )
         val left = maxOf(0, grown.x)
         val top = maxOf(0, grown.y)
@@ -222,7 +227,13 @@ object ScoreScanNative {
      * native px; offsets whose field would leave the frame are skipped. Of equal values the one
      * nearest the mapped place wins.
      */
-    fun check(frame: Pattern, map: ScoreScanNativeMap, crop: ScoreScanNativeCrop, readPixels: ByteArray, readSize: Size): ScoreScanFrameCheck {
+    fun check(
+        frame: Pattern,
+        map: ScoreScanNativeMap,
+        crop: ScoreScanNativeCrop,
+        readPixels: ByteArray,
+        readSize: Size,
+    ): ScoreScanFrameCheck {
         val field = crop.field + crop.region.location
         val reach = ceil(SEARCH * map.scaleY).toInt()
         val bounds = Region(Location(), map.frame)
@@ -331,11 +342,15 @@ data class ScoreScanNativeResult(
 
 /** The native part of summary.json; per screen for frames and times, per row for the match. */
 class ScoreScanNativeTally {
-    var taken = 0; private set
+    var taken = 0
+        private set
     val failed = sortedMapOf<String, Int>()
-    var frame: Size? = null; private set
-    var scaleX: Double? = null; private set
-    var scaleY: Double? = null; private set
+    var frame: Size? = null
+        private set
+    var scaleX: Double? = null
+        private set
+    var scaleY: Double? = null
+        private set
     val captureMicros = mutableListOf<Long>()
     val matches = mutableListOf<Double>()
 
@@ -357,20 +372,28 @@ class ScoreScanNativeTally {
     }
 
     /** Screens with at least one match value, all below [LOW_MATCH]: the list had moved since the snapshot. */
-    var lowMatchScreens = 0; private set
+    var lowMatchScreens = 0
+        private set
 
     fun screenMatches(values: List<Double?>) {
         val known = values.filterNotNull().filter { it.isFinite() }
         if (known.isNotEmpty() && known.all { it < LOW_MATCH }) lowMatchScreens++
     }
 
-    var frameScreens = 0; private set
-    var frameScreensMoreThanOne = 0; private set
-    var validFirst = 0; private set
-    var validLater = 0; private set
-    var noValidFrame = 0; private set
-    var noCheckableRow = 0; private set
-    var refusedRows = 0; private set
+    var frameScreens = 0
+        private set
+    var frameScreensMoreThanOne = 0
+        private set
+    var validFirst = 0
+        private set
+    var validLater = 0
+        private set
+    var noValidFrame = 0
+        private set
+    var noCheckableRow = 0
+        private set
+    var refusedRows = 0
+        private set
 
     /**
      * One screen whose rows were decided by the check, after [judged] frames: [valid] when a row of
@@ -393,9 +416,12 @@ class ScoreScanNativeTally {
         refusedRows++
     }
 
-    var lookScreens = 0; private set
-    var lookScreensMoreThanOne = 0; private set
-    var maxLooks = 0; private set
+    var lookScreens = 0
+        private set
+    var lookScreensMoreThanOne = 0
+        private set
+    var maxLooks = 0
+        private set
 
     fun looks(count: Int) {
         lookScreens++
@@ -430,11 +456,20 @@ object ScoreScanNativeChecks {
     ): ScoreScanNativeCapture.Failed? = when {
         // Closed: the next 720p snapshot throws ScreenCaptureStopped, so no stale frame can be read.
         projection && state == null -> ScoreScanNativeCapture.Failed(ScoreScanNative.CAPTURE_STOPPED)
+
         // ScreenshotManager cuts each 720p screenshot at scriptCrop; the map must start from the same.
         geometry.crop != scriptCrop ->
-            ScoreScanNativeCapture.Failed(ScoreScanNative.GEOMETRY_MISMATCH, "capture ${geometry.crop}, script $scriptCrop")
+            ScoreScanNativeCapture.Failed(
+                ScoreScanNative.GEOMETRY_MISMATCH,
+                "capture ${geometry.crop}, script $scriptCrop",
+            )
+
         projection && state?.size != geometry.captureSize ->
-            ScoreScanNativeCapture.Failed(ScoreScanNative.GEOMETRY_MISMATCH, "capture size ${state?.size}, geometry ${geometry.captureSize}")
+            ScoreScanNativeCapture.Failed(
+                ScoreScanNative.GEOMETRY_MISMATCH,
+                "capture size ${state?.size}, geometry ${geometry.captureSize}",
+            )
+
         else -> null
     }
 
@@ -455,16 +490,28 @@ object ScoreScanNativeChecks {
         geometry: FgoCaptureGeometry,
     ): Verdict {
         if (projection) {
-            if (after == null) return Verdict.Drop(ScoreScanNativeCapture.Failed(ScoreScanNative.CAPTURE_STOPPED, error))
+            if (after ==
+                null
+            ) {
+                return Verdict.Drop(ScoreScanNativeCapture.Failed(ScoreScanNative.CAPTURE_STOPPED, error))
+            }
             if (after != before || !after.rendersIntoReader) {
-                return Verdict.Drop(ScoreScanNativeCapture.RestoreFailed("before $before, after $after${error?.let { ", $it" } ?: ""}"))
+                return Verdict.Drop(
+                    ScoreScanNativeCapture.RestoreFailed(
+                        "before $before, after $after${error?.let {
+                            ", $it"
+                        } ?: ""}",
+                    ),
+                )
             }
         }
         if (error != null) return Verdict.Drop(ScoreScanNativeCapture.Failed(ScoreScanNative.ERROR, error))
         if (frameSize == null) return Verdict.Drop(ScoreScanNativeCapture.Failed(ScoreScanNative.NULL_FRAME))
         val landscape = landscape(display)
         if (frameSize != landscape) {
-            return Verdict.Drop(ScoreScanNativeCapture.Failed(ScoreScanNative.FRAME_SIZE, "frame $frameSize, display $landscape"))
+            return Verdict.Drop(
+                ScoreScanNativeCapture.Failed(ScoreScanNative.FRAME_SIZE, "frame $frameSize, display $landscape"),
+            )
         }
         return Verdict.Keep(ScoreScanNativeMap.of(geometry, landscape))
     }

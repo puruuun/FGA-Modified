@@ -12,12 +12,18 @@ class KotlinCaptureParser(private val viewTable: Map<String, List<String>> = Cap
                 val (response, sections) = AccountState.reduceInputs(view, withResponse = false)
                 ParsedResponse(view, response, sections, replacesAccount = false)
             }
+
             "login/top" -> {
                 // #258
                 val read = BodyDecoder.decodeStream(payload, contentEncoding).use { AccountState.readLogin(it, target) }
                 ParsedResponse(read.routing, read.responseText, read.sections, read.replacesAccount)
             }
-            else -> (Json.parseToJsonElement(String(BodyDecoder.decode(payload, contentEncoding), Charsets.UTF_8)) as? JsonObject)
+
+            else -> (
+                Json.parseToJsonElement(
+                    String(BodyDecoder.decode(payload, contentEncoding), Charsets.UTF_8),
+                ) as? JsonObject
+                )
                 ?.let { body ->
                     val (response, sections) = AccountState.reduceInputs(body, withResponse = false)
                     ParsedResponse(CaptureView.cut(path, body, viewTable), response, sections, replacesAccount = false)

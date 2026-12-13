@@ -14,7 +14,7 @@ data class GameAreaPreset(
     val left: Int,
     val top: Int,
     val right: Int,
-    val bottom: Int
+    val bottom: Int,
 ) {
     fun offsets() = GameAreaOffsets(left, top, right, bottom)
 }
@@ -27,11 +27,15 @@ class GameAreaPrefsCore(maker: PrefMaker) {
     val right = maker.int("game_offset_right")
     val bottom = maker.int("game_offset_bottom")
     val presetId = maker.string("game_area_preset_id")
-    val presets = maker.serialized("game_area_presets", object : Serializer<List<GameAreaPreset>> {
-        override fun serialize(value: List<GameAreaPreset>) = Json.encodeToString(value)
-        override fun deserialize(serialized: String): List<GameAreaPreset> =
-            runCatching { Json.decodeFromString<List<GameAreaPreset>>(serialized) }.getOrDefault(emptyList())
-    }, emptyList())
+    val presets = maker.serialized(
+        "game_area_presets",
+        object : Serializer<List<GameAreaPreset>> {
+            override fun serialize(value: List<GameAreaPreset>) = Json.encodeToString(value)
+            override fun deserialize(serialized: String): List<GameAreaPreset> =
+                runCatching { Json.decodeFromString<List<GameAreaPreset>>(serialized) }.getOrDefault(emptyList())
+        },
+        emptyList(),
+    )
 
     fun customOffsets() = GameAreaOffsets(left.get(), top.get(), right.get(), bottom.get())
 
@@ -56,7 +60,8 @@ class GameAreaPrefsCore(maker: PrefMaker) {
 
     /** Adds a new snapshot without editing Custom or any existing preset. Selection is explicit. */
     fun addPreset(name: String, offsets: GameAreaOffsets): GameAreaPreset {
-        val preset = GameAreaPreset(UUID.randomUUID().toString(), name, offsets.left, offsets.top, offsets.right, offsets.bottom)
+        val preset =
+            GameAreaPreset(UUID.randomUUID().toString(), name, offsets.left, offsets.top, offsets.right, offsets.bottom)
         presets.set(presets.get() + preset)
         return preset
     }

@@ -21,15 +21,15 @@ interface Swiper {
 class RealSwiper @Inject constructor(
     private val gestureService: GestureService,
     private val platformImpl: PlatformImpl,
-    private val transform: Transformer
-): Swiper {
-    override fun pinch(plan: PinchPlan): Boolean {
-        return gestureService.pinch(
-            transform.toScreen(plan.startA), transform.toScreen(plan.endA),
-            transform.toScreen(plan.startB), transform.toScreen(plan.endB),
-            plan.durationMs
-        )
-    }
+    private val transform: Transformer,
+) : Swiper {
+    override fun pinch(plan: PinchPlan): Boolean = gestureService.pinch(
+        transform.toScreen(plan.startA),
+        transform.toScreen(plan.endA),
+        transform.toScreen(plan.startB),
+        transform.toScreen(plan.endB),
+        plan.durationMs,
+    )
 
     override fun scroll(start: Location, end: Location) {
         gestureService.scroll(transform.toScreen(start), transform.toScreen(end))
@@ -39,24 +39,23 @@ class RealSwiper @Inject constructor(
         val endX = lerp(
             start.x,
             end.x,
-            platformImpl.prefs.swipeMultiplier
+            platformImpl.prefs.swipeMultiplier,
         ).coerceAtLeast(0)
 
         val endY = lerp(
             start.y,
             end.y,
-            platformImpl.prefs.swipeMultiplier
+            platformImpl.prefs.swipeMultiplier,
         ).coerceAtLeast(0)
 
         gestureService.swipe(
             transform.toScreen(start),
-            transform.toScreen(Location(endX, endY))
+            transform.toScreen(Location(endX, endY)),
         )
     }
 
     /**
      * linear interpolation
      */
-    private fun lerp(start: Int, end: Int, fraction: Double) =
-        (start + (end - start) * fraction).toInt()
+    private fun lerp(start: Int, end: Int, fraction: Double) = (start + (end - start) * fraction).toInt()
 }

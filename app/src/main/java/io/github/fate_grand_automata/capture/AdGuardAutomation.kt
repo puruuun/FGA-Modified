@@ -52,8 +52,7 @@ object AdGuardAutomation {
         true
     }.getOrDefault(false)
 
-    fun isAutoSwitchEffective(enabled: Boolean, password: String): Boolean =
-        enabled && password.isNotBlank()
+    fun isAutoSwitchEffective(enabled: Boolean, password: String): Boolean = enabled && password.isNotBlank()
 
     fun buildExtras(command: AdGuardCommand, password: String): Map<String, String> = when (command) {
         is AdGuardCommand.ProxyDefault -> mapOf(
@@ -69,13 +68,12 @@ object AdGuardAutomation {
         )
     }
 
-    fun buildIntent(command: AdGuardCommand, password: String): Intent =
-        Intent(command.action).apply {
-            component = ComponentName(PACKAGE_NAME, AUTOMATION_RECEIVER)
-            buildExtras(command, password).forEach { (key, value) ->
-                putExtra(key, value)
-            }
+    fun buildIntent(command: AdGuardCommand, password: String): Intent = Intent(command.action).apply {
+        component = ComponentName(PACKAGE_NAME, AUTOMATION_RECEIVER)
+        buildExtras(command, password).forEach { (key, value) ->
+            putExtra(key, value)
         }
+    }
 
     fun formatCommandForLog(command: AdGuardCommand): String = when (command) {
         is AdGuardCommand.ProxyDefault -> "action=$ACTION_PROXY_DEFAULT port=${command.port}"

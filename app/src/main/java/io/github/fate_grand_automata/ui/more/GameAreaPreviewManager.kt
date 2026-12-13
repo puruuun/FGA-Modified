@@ -7,8 +7,8 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.os.Build
 import android.view.Gravity
-import android.view.View
 import android.view.Surface
+import android.view.View
 import android.view.WindowManager
 import androidx.annotation.MainThread
 import androidx.compose.runtime.getValue
@@ -23,9 +23,9 @@ import io.github.fate_grand_automata.scripts.FgoGameAreaManager
 import io.github.fate_grand_automata.scripts.GameAreaCalibration
 import io.github.fate_grand_automata.util.CutoutManager
 import io.github.fate_grand_automata.util.DisplayHelper
+import io.github.lib_automata.GameAreaOffsets
 import io.github.lib_automata.Region
 import io.github.lib_automata.Size
-import io.github.lib_automata.GameAreaOffsets
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,7 +36,7 @@ class GameAreaPreviewManager @Inject constructor(
     private val cutoutManager: CutoutManager,
     private val prefs: PrefsCore,
     private val display: DisplayHelper,
-    private val captureSignal: GameAreaCaptureSignal
+    private val captureSignal: GameAreaCaptureSignal,
 ) {
     val screenSize: Size
         get() = display.metrics.let { Size(it.widthPixels, it.heightPixels) }
@@ -120,7 +120,7 @@ class GameAreaPreviewManager @Inject constructor(
 
     @MainThread
     fun show() {
-        if (scriptActive || calibrationRegion == null && prefs.gameAreaMode.get() == GameAreaMode.Default) return
+        if (scriptActive || (calibrationRegion == null && prefs.gameAreaMode.get() == GameAreaMode.Default)) return
 
         // Resolve the service again on every attach: accessibility tokens can die independently
         // of both the activity and the script runner.
@@ -170,7 +170,9 @@ class GameAreaPreviewManager @Inject constructor(
     @MainThread
     fun update() {
         if (!visible) return
-        if (attachedTo !== TapperService.instance || calibrationRegion == null && prefs.gameAreaMode.get() == GameAreaMode.Default) {
+        if (attachedTo !== TapperService.instance ||
+            (calibrationRegion == null && prefs.gameAreaMode.get() == GameAreaMode.Default)
+        ) {
             hide()
             return
         }
@@ -259,15 +261,23 @@ private class GameAreaPreviewView(context: Context, region: Region) : View(conte
 
         val label = context.getString(
             R.string.game_area_preview_dimensions,
-            userRegion.width, userRegion.height, gameRegion.width, gameRegion.height,
-            gameRegion.width.toDouble() / gameRegion.height
+            userRegion.width,
+            userRegion.height,
+            gameRegion.width,
+            gameRegion.height,
+            gameRegion.width.toDouble() / gameRegion.height,
         )
         val padding = 6 * density
         val left = userRegion.x.toFloat() + border.strokeWidth
         val top = userRegion.y.toFloat() + border.strokeWidth
         val baseline = top + padding - text.fontMetrics.top
-        canvas.drawRect(left, top, left + text.measureText(label) + 2 * padding,
-            baseline + text.fontMetrics.bottom + padding, background)
+        canvas.drawRect(
+            left,
+            top,
+            left + text.measureText(label) + 2 * padding,
+            baseline + text.fontMetrics.bottom + padding,
+            background,
+        )
         canvas.drawText(label, left + padding, baseline, text)
         canvas.restore()
     }
@@ -276,7 +286,12 @@ private class GameAreaPreviewView(context: Context, region: Region) : View(conte
         border.color = color
         // Keep the whole stroke visible at the physical edges of the screen.
         val inset = minOf(border.strokeWidth / 2, region.width / 2f, region.height / 2f)
-        canvas.drawRect(region.x + inset, region.y + inset,
-            region.right - inset, region.bottom - inset, border)
+        canvas.drawRect(
+            region.x + inset,
+            region.y + inset,
+            region.right - inset,
+            region.bottom - inset,
+            border,
+        )
     }
 }

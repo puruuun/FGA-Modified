@@ -18,8 +18,15 @@ internal fun FixtureApi.verifySkillLevelPanel(): JSONObject {
     val expected = case.getJSONObject("expected").getInt("level")
     val region = loc.panelLevel(mode, slot) * 0.5
     fun report(e: PanelLevelEvidence): JSONObject {
-        val status = if (expected == 0 && e.locked && e.level == null) "locked"
-            else if (e.level == expected) "correct" else if (e.level == null) "abstained" else "wrong"
+        val status = if (expected == 0 && e.locked && e.level == null) {
+            "locked"
+        } else if (e.level == expected) {
+            "correct"
+        } else if (e.level == null) {
+            "abstained"
+        } else {
+            "wrong"
+        }
         return JSONObject().put("level", e.level ?: JSONObject.NULL).put("locked", e.locked)
             .put("candidate", e.candidate ?: JSONObject.NULL).put("score", e.score).put("margin", e.margin)
             .put("reason", e.reason).put("status", status)
@@ -42,7 +49,9 @@ internal fun FixtureApi.verifySkillLevelPanel(): JSONObject {
             if (actual.getString("status") != "correct") mismatch = "panel $actual expected=$expected"
         }
         val required = if (case.optBoolean("engineRequired")) setOf(SkillLevelCrop.SkillPanel) else emptySet()
-        val problems = listOfNotNull(mismatch) + engineCase.finish(mapOf(SkillLevelCrop.SkillPanel to expected), required, engineReport)
+        val problems =
+            listOfNotNull(mismatch) +
+                engineCase.finish(mapOf(SkillLevelCrop.SkillPanel to expected), required, engineReport)
         check(problems.isEmpty()) { "skillLevelPanel engine: ${problems.joinToString()} | $engineReport" }
         actual.put("engineCase", engineReport)
         if (engine == null) actual.put("skipped", SkillEngineCase.NOT_IN_BUILD)

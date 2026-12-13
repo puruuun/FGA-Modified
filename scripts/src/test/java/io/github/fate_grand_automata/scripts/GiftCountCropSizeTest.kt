@@ -23,14 +23,21 @@ class GiftCountCropSizeTest {
         for ((server, name) in listOf(GameServer.Kr to "kr", GameServer.Jp.Original to "jp")) {
             for (location in listOf(Location(1640, 500), Location(1700, 1100), Location(1627, 350))) {
                 val region = AutoGiftBox.countRegion(server, location)
-                assertThat(listOf(region.width / 2, region.height / 2), "$server at $location").isEqualTo(table.getValue(name))
+                assertThat(
+                    listOf(region.width / 2, region.height / 2),
+                    "$server at $location",
+                ).isEqualTo(table.getValue(name))
             }
         }
     }
 
     @Test fun `the region keeps the offsets the count read has always used`() {
         val check = Location(1700, 600)
-        assertThat(AutoGiftBox.countRegion(GameServer.Jp.Original, check).let { listOf(it.x, it.y) }).isEqualTo(listOf(700, 485))
+        assertThat(
+            AutoGiftBox.countRegion(GameServer.Jp.Original, check).let {
+                listOf(it.x, it.y)
+            },
+        ).isEqualTo(listOf(700, 485))
         assertThat(AutoGiftBox.countRegion(GameServer.Kr, check).let { listOf(it.x, it.y) }).isEqualTo(listOf(690, 485))
     }
 }

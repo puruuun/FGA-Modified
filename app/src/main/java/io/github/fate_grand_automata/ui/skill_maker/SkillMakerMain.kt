@@ -53,12 +53,12 @@ fun SkillMakerMain(
     onSkill: (Skill.Servant) -> Unit,
     onSkillNoTarget: (Skill.Servant) -> Unit,
     onClear: () -> Unit,
-    onDone: () -> Unit
+    onDone: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .padding(vertical = 16.dp)
-            .fillMaxSize()
+            .fillMaxSize(),
     ) {
         Text(stringResource(R.string.command_start_profile_caption, vm.profileIndex + 1))
         val commandSpellRemaining by vm.commandSpellRemaining
@@ -71,7 +71,7 @@ fun SkillMakerMain(
             turn = turn,
             onEnemyTarget = onEnemyTarget,
             onCommandSpell = onCommandSpell,
-            onMasterSkills = onMasterSkills
+            onMasterSkills = onMasterSkills,
         )
 
         SkillHistory(vm)
@@ -79,13 +79,13 @@ fun SkillMakerMain(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
         ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row {
                     val currentIndex by vm.currentIndex
@@ -95,7 +95,7 @@ fun SkillMakerMain(
                         icon = icon(Icons.Default.Delete),
                         onClick = { vm.onDeleteSelected() },
                         enabled = currentIndex > 0,
-                        modifier = Modifier.padding(end = 5.dp)
+                        modifier = Modifier.padding(end = 5.dp),
                     )
 
                     ButtonWithIcon(
@@ -103,19 +103,19 @@ fun SkillMakerMain(
                         icon = icon(R.drawable.ic_clear),
                         onClick = onClear,
                         enabled = vm.skillCommand.size > 1,
-                        modifier = Modifier.padding(end = 5.dp)
+                        modifier = Modifier.padding(end = 5.dp),
                     )
 
                     ButtonWithIcon(
                         text = R.string.skill_maker_atk_done,
                         icon = icon(Icons.Default.Check),
-                        onClick = onDone
+                        onClick = onDone,
                     )
                 }
 
                 Skills(
                     onSkill = onSkill,
-                    onSkillNoTarget = onSkillNoTarget
+                    onSkillNoTarget = onSkillNoTarget,
                 )
             }
 
@@ -124,17 +124,17 @@ fun SkillMakerMain(
                 horizontalAlignment = Alignment.End,
                 modifier = Modifier
                     .padding(start = 16.dp)
-                    .fillMaxHeight()
+                    .fillMaxHeight(),
             ) {
                 Button(
                     shape = CircleShape,
                     onClick = onAtk,
                     colors = ButtonDefaults.buttonColors(containerColor = colorResource(R.color.colorAccent)),
-                    modifier = Modifier.size(ATTACK_BUTTON_SIZE)
+                    modifier = Modifier.size(ATTACK_BUTTON_SIZE),
                 ) {
                     Text(
                         stringResource(R.string.skill_maker_main_attack),
-                        color = Color.White
+                        color = Color.White,
                     )
                 }
             }
@@ -147,32 +147,29 @@ fun ColumnScope.SkillButtons(
     list: List<Skill.Servant>,
     color: Color,
     onSkill: (Skill.Servant) -> Unit,
-    onSkillNoTarget: (Skill.Servant) -> Unit
+    onSkillNoTarget: (Skill.Servant) -> Unit,
 ) {
     Row(
-        modifier = Modifier.weight(1f, false)
+        modifier = Modifier.weight(1f, false),
     ) {
         list.map { skill ->
             SkillButton(
                 skill = skill,
                 color = color,
                 onClick = { onSkill(skill) },
-                onLongClick = { onSkillNoTarget(skill) }
+                onLongClick = { onSkillNoTarget(skill) },
             )
         }
     }
 }
 
 @Composable
-fun Skills(
-    onSkill: (Skill.Servant) -> Unit,
-    onSkillNoTarget: (Skill.Servant) -> Unit
-) {
+fun Skills(onSkill: (Skill.Servant) -> Unit, onSkillNoTarget: (Skill.Servant) -> Unit) {
     Row(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxWidth(),
     ) {
         Skill.Servant.list.chunked(3)
             .mapIndexed { index, list ->
@@ -185,13 +182,13 @@ fun Skills(
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.weight(1f, false)
+                    modifier = Modifier.weight(1f, false),
                 ) {
                     SkillButtons(
                         list = list,
                         color = colorResource(color),
                         onSkill = onSkill,
-                        onSkillNoTarget = onSkillNoTarget
+                        onSkillNoTarget = onSkillNoTarget,
                     )
 
                     Text(stringResource(R.string.skill_maker_main_servant, index + 1))
@@ -220,12 +217,14 @@ val SkillMakerEntry?.colorRes: Int
                     'd' -> R.color.colorServant2
                     else -> R.color.colorServant3
                 }
+
                 is AutoSkillAction.ServantSkill -> when (this.action.skill.autoSkillCode) {
                     'a', 'b', 'c' -> R.color.colorServant1
                     'd', 'e', 'f' -> R.color.colorServant2
                     'g', 'h', 'i' -> R.color.colorServant3
                     else -> defaultColor
                 }
+
                 is AutoSkillAction.CommandSpell -> R.color.colorCommandSpell
 
                 else -> defaultColor
@@ -242,16 +241,18 @@ fun SkillHistory(vm: SkillMakerViewModel) {
     val skillCommand = vm.skillCommand
 
     LazyRow(
-        contentPadding = PaddingValues(16.dp)
+        contentPadding = PaddingValues(16.dp),
     ) {
         items(skillCommand.size) { index ->
             val item = skillCommand.getOrNull(index)
             val isSelected = index == currentIndex
 
             val shape =
-                if (isSelected)
+                if (isSelected) {
                     RoundedCornerShape(7.dp)
-                else RectangleShape
+                } else {
+                    RectangleShape
+                }
 
             Box(
                 modifier = Modifier
@@ -261,21 +262,26 @@ fun SkillHistory(vm: SkillMakerViewModel) {
                             it.border(
                                 2.dp,
                                 color = colorResource(android.R.color.darker_gray),
-                                shape = shape
+                                shape = shape,
                             )
-                        } else it
+                        } else {
+                            it
+                        }
                     }
                     .background(colorResource(item.colorRes), shape)
                     .clickable { vm.setCurrentIndex(index) }
-                    .padding(horizontal = 4.dp)
+                    .padding(horizontal = 4.dp),
             ) {
                 val text =
-                    if (item is SkillMakerEntry.Start) ">"
-                    else item.toString()
+                    if (item is SkillMakerEntry.Start) {
+                        ">"
+                    } else {
+                        item.toString()
+                    }
 
                 Text(
                     text,
-                    color = Color.White
+                    color = Color.White,
                 )
             }
         }
@@ -290,57 +296,57 @@ internal fun SkillMakerTopRow(
     turn: Int,
     onEnemyTarget: () -> Unit,
     onCommandSpell: () -> Unit,
-    onMasterSkills: () -> Unit
+    onMasterSkills: () -> Unit,
 ) {
     Row(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .padding(horizontal = 16.dp)
-            .fillMaxWidth()
+            .fillMaxWidth(),
     ) {
         Button(
             colors = ButtonDefaults.buttonColors(containerColor = colorResource(R.color.colorEnemyTargetButton)),
-            onClick = onEnemyTarget
+            onClick = onEnemyTarget,
         ) {
             Text(
                 stringResource(R.string.skill_maker_enemy_target_button),
                 textAlign = TextAlign.Center,
-                color = Color.White
+                color = Color.White,
             )
         }
 
         // FGO groups the Command Spell and Master Skill buttons by the battle/turn counter.
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Button(
                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(R.color.colorCommandSpell)),
-                onClick = onCommandSpell
+                onClick = onCommandSpell,
             ) {
                 Text(
                     stringResource(R.string.skill_maker_command_spell_button, commandSpellRemaining),
                     textAlign = TextAlign.Center,
-                    color = Color.White
+                    color = Color.White,
                 )
             }
 
             Button(
                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(R.color.colorMasterSkill)),
-                onClick = onMasterSkills
+                onClick = onMasterSkills,
             ) {
                 Text(
                     stringResource(R.string.skill_maker_main_master_skills),
                     textAlign = TextAlign.Center,
-                    color = Color.White
+                    color = Color.White,
                 )
             }
         }
 
         Column(
             verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(stringResource(R.string.skill_maker_main_wave, wave))
             Text(stringResource(R.string.skill_maker_main_turn, turn))

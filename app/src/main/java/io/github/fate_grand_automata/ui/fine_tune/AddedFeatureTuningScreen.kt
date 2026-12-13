@@ -41,7 +41,9 @@ fun AddedFeatureTuningScreen(vm: AddedFeatureTuningViewModel) {
                         item {
                             Card(
                                 modifier = Modifier.padding(bottom = 16.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                ),
                             ) {
                                 setting.FineTuneSetter()
                             }

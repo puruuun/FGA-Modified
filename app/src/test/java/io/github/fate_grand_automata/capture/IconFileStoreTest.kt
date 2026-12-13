@@ -7,7 +7,13 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class IconFileStoreTest {
     @TempDir lateinit var directory: File
@@ -15,7 +21,10 @@ class IconFileStoreTest {
 
     @Test fun downloadsOnceThenReusesAcrossInstancesEvenWithoutUrl() = runBlocking {
         var calls = 0
-        val store = IconFileStore(directory, { calls++; byteArrayOf(1, 2, 3) })
+        val store = IconFileStore(directory, {
+            calls++
+            byteArrayOf(1, 2, 3)
+        })
         val results = (1..8).map { async { store.resolve(1, url) } }.awaitAll()
         assertEquals(1, calls)
         assertTrue(results.all { it == File(directory, "1.png") })
@@ -27,22 +36,36 @@ class IconFileStoreTest {
     @Test fun failedDownloadReturnsFallbackAndBacksOffAcrossRestartThenRetries() = runBlocking {
         var calls = 0
         var time = 1000L
-        val offline: (String) -> ByteArray = { calls++; error("offline") }
+        val offline: (String) -> ByteArray = {
+            calls++
+            error("offline")
+        }
         assertNull(IconFileStore(directory, offline) { time }.resolve(1, url))
         assertFalse(File(directory, "1.png").exists())
         time++
         assertNull(IconFileStore(directory, offline) { time }.resolve(1, url))
         assertEquals(1, calls)
         time += IconFileStore.RETRY_MS
-        assertNotNull(IconFileStore(directory, { calls++; byteArrayOf(9) }) { time }.resolve(1, url))
+        assertNotNull(
+            IconFileStore(directory, {
+                calls++
+                byteArrayOf(9)
+            }) { time }.resolve(1, url),
+        )
         assertEquals(2, calls)
     }
 
     @Test fun rejectsNonHttpsOtherHostsCredentialsPortsAndInvalidIdsBeforeDownload() = runBlocking {
         val store = IconFileStore(directory, { error("must not download") })
-        listOf("http://static.atlasacademy.io/x", "https://static.atlasacademy.io.evil.test/x",
-            "https://evil.test/x", "file:///private", "https://user@static.atlasacademy.io/x",
-            "https://static.atlasacademy.io:444/x", "broken").forEach { assertNull(store.resolve(1, it)) }
+        listOf(
+            "http://static.atlasacademy.io/x",
+            "https://static.atlasacademy.io.evil.test/x",
+            "https://evil.test/x",
+            "file:///private",
+            "https://user@static.atlasacademy.io/x",
+            "https://static.atlasacademy.io:444/x",
+            "broken",
+        ).forEach { assertNull(store.resolve(1, it)) }
         assertNull(store.resolve(-1, url))
         assertNull(store.resolve(1, null))
         assertTrue(directory.listFiles().orEmpty().isEmpty())

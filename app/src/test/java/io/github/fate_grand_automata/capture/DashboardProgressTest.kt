@@ -4,32 +4,64 @@ import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
 import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 import kotlin.io.path.createTempDirectory
-import kotlin.test.*
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DashboardProgressTest {
     private fun week(id: Int, start: Long, end: Long, vararg missions: Int) =
-        """{"id":$id,"startedAt":$start,"endedAt":$end,"missions":[${missions.joinToString(",") { """{"id":$it,"name":"m$it","type":"weekly","conds":[]}""" }}]}"""
+        """{"id":$id,"startedAt":$start,"endedAt":$end,"missions":[${missions.joinToString(",") {
+            """{"id":$it,"name":"m$it","type":"weekly","conds":[]}"""
+        }}]}"""
 
     private val master = "[" + week(1, 0, 1000, 11, 12) + "," + week(2, 1000, 2000, 21, 22, 23, 24, 25, 26, 27) + "]"
 
     private val made = mutableListOf<File>()
     private fun dir() = createTempDirectory("progress").toFile().also(made::add)
-    @AfterTest fun removeFolders() { made.forEach { it.deleteRecursively() }; made.clear() }
 
-    private fun loader(dir: File, masterBody: String? = master, events: EventInfoStore = EventInfoStore(File(dir, "events")) { _, _ -> null }) =
-        DashboardProgressLoader(AtlasRouteRepository(File(dir, "weekly"), fetch = { _, target -> target.writeText(masterBody ?: error("offline")) }), events)
+    @AfterTest fun removeFolders() {
+        made.forEach { it.deleteRecursively() }
+        made.clear()
+    }
 
-    private fun input(snapshot: Long, achieved: Set<Long>?, points: List<DashboardEventPoint> = emptyList()) = DashboardProgressInput(snapshot, achieved, points)
+    private fun loader(
+        dir: File,
+        masterBody: String? = master,
+        events: EventInfoStore = EventInfoStore(File(dir, "events")) {
+                _,
+                _,
+            ->
+            null
+        },
+    ) = DashboardProgressLoader(
+        AtlasRouteRepository(File(dir, "weekly"), fetch = { _, target ->
+            target.writeText(masterBody ?: error("offline"))
+        }),
+        events,
+    )
+
+    private fun input(snapshot: Long, achieved: Set<Long>?, points: List<DashboardEventPoint> = emptyList()) =
+        DashboardProgressInput(snapshot, achieved, points)
 
     @Test fun theCurrentSetIsChosenByTheSnapshotTimeAndCountsAchievedAndReceivedOnly() = runBlocking<Unit> {
         val dir = dir()
         val achieved = setOf(21L, 23L, 27L)
         val progress = loader(dir).resolve(input(1500, achieved), "KR", network = true)
         assertEquals(WeeklyProgress(1000, 2000, done = 3, total = 7), progress.weekly)
-        assertEquals(WeeklyProgress(0, 1000, done = 0, total = 2), loader(dir).resolve(input(500, achieved), "KR", network = true).weekly)
+        assertEquals(
+            WeeklyProgress(0, 1000, done = 0, total = 2),
+            loader(dir).resolve(input(500, achieved), "KR", network = true).weekly,
+        )
         dir.deleteRecursively()
     }
 
@@ -53,14 +85,20 @@ class DashboardProgressTest {
     }
 
     @Test fun theMissionRowsAreReadFromTheStoredStateByProgressType() {
-        val rows = Json.parseToJsonElement("""[{"missionId":1,"missionProgressType":0},{"missionId":2,"missionProgressType":3},
-            {"missionId":3,"missionProgressType":4},{"missionId":4,"missionProgressType":5},{"missionProgressType":5}]""").jsonArray.map { it.jsonObject }
+        val rows = Json.parseToJsonElement(
+            """[{"missionId":1,"missionProgressType":0},{"missionId":2,"missionProgressType":3},
+            {"missionId":3,"missionProgressType":4},{"missionId":4,"missionProgressType":5},{"missionProgressType":5}]""",
+        ).jsonArray.map {
+            it.jsonObject
+        }
         assertEquals(setOf(3L, 4L), projectProgressInput(100, rows, null)!!.achievedMissions)
         assertNull(projectProgressInput(100, null, emptyList())!!.achievedMissions)
         assertNull(projectProgressInput(100, null, null))
     }
 
-    private fun points(vararg rows: String) = Json.parseToJsonElement("[${rows.joinToString(",")}]").jsonArray.map { it.jsonObject }
+    private fun points(vararg rows: String) = Json.parseToJsonElement("[${rows.joinToString(",")}]").jsonArray.map {
+        it.jsonObject
+    }
 
     @Test fun onlyGroupZeroRowsOfTheLast30DaysAreCandidates() {
         val snapshot = 100L * 86400
@@ -81,7 +119,11 @@ class DashboardProgressTest {
     @Test fun theMaximumIsTheHighestGroupZeroRewardAndAnEventWithoutRewardsHasNone() {
         assertEquals(EventInfo("샘플 이벤트", 1000, 2000, 2_000_000), parseEventInfo(eventJson))
         assertEquals(EventInfo("샘플 이벤트", 1000, 2000, 2_000_000), parseEventInfo(eventJson.byteInputStream()))
-        assertNull(parseEventInfo("""{"name":"포인트 없음","startedAt":1,"endedAt":2,"rewards":[{"groupId":3,"point":10}]}""")!!.maxPoint)
+        assertNull(
+            parseEventInfo(
+                """{"name":"포인트 없음","startedAt":1,"endedAt":2,"rewards":[{"groupId":3,"point":10}]}""",
+            )!!.maxPoint,
+        )
         assertNull(parseEventInfo("""{"name":"","startedAt":1,"endedAt":2}"""))
         assertNull(parseEventInfo("""{"name":"x","startedAt":5,"endedAt":2}"""))
         assertNull(parseEventInfo("{broken"))
@@ -107,7 +149,11 @@ class DashboardProgressTest {
     @Test fun aCachedEventIsNotFetchedAgainAndTheFileIsWrittenWithoutTemporaryLeftovers() = runBlocking<Unit> {
         val dir = dir()
         val fetched = mutableListOf<Pair<String, Long>>()
-        val events = EventInfoStore(File(dir, "events")) { server, id -> fetched += server to id; EventInfo("이벤트 $id", 1000, 2000, 300) }
+        val events =
+            EventInfoStore(File(dir, "events")) { server, id ->
+                fetched += server to id
+                EventInfo("이벤트 $id", 1000, 2000, 300)
+            }
         val rows = listOf(DashboardEventPoint(7, 50, 1500))
         val loader = loader(dir, events = events)
         val first = loader.resolve(input(1500, null, rows), "KR", network = true)
@@ -124,7 +170,10 @@ class DashboardProgressTest {
     @Test fun theFirstPassReadsOnlyTheCacheAndASecondPassFillsIn() = runBlocking<Unit> {
         val dir = dir()
         var fetches = 0
-        val events = EventInfoStore(File(dir, "events")) { _, id -> fetches++; EventInfo("이벤트 $id", 1000, 2000, 300) }
+        val events = EventInfoStore(File(dir, "events")) { _, id ->
+            fetches++
+            EventInfo("이벤트 $id", 1000, 2000, 300)
+        }
         val loader = loader(dir, events = events)
         val rows = listOf(DashboardEventPoint(7, 50, 1500))
         val emitted = loader.load(input(1500, setOf(21L), rows), "KR").toList()
@@ -141,9 +190,16 @@ class DashboardProgressTest {
     @Test fun noDownloadHappensWhileAScriptIsRunning() = runBlocking<Unit> {
         val dir = dir()
         var fetches = 0
-        val events = EventInfoStore(File(dir, "events")) { _, id -> fetches++; EventInfo("e$id", 1000, 2000, 10) }
+        val events = EventInfoStore(File(dir, "events")) { _, id ->
+            fetches++
+            EventInfo("e$id", 1000, 2000, 10)
+        }
         var downloads = 0
-        val repository = AtlasRouteRepository(File(dir, "weekly"), fetch = { _, target -> downloads++; target.writeText(master) })
+        val repository =
+            AtlasRouteRepository(File(dir, "weekly"), fetch = { _, target ->
+                downloads++
+                target.writeText(master)
+            })
         val loader = DashboardProgressLoader(repository, events, allowDownload = { false })
         val emitted = loader.load(input(1500, setOf(21L), listOf(DashboardEventPoint(7, 50, 1500))), "KR").toList()
         assertEquals(listOf(DashboardProgress()), emitted)
@@ -157,10 +213,22 @@ class DashboardProgressTest {
         val dir = dir()
         var allowed = true
         var eventFetches = 0
-        val events = EventInfoStore(File(dir, "events")) { _, id -> eventFetches++; EventInfo("e$id", 1000, 2000, 10) }
-        val repository = AtlasRouteRepository(File(dir, "weekly"), fetch = { _, target -> target.writeText(master); allowed = false })
+        val events = EventInfoStore(File(dir, "events")) { _, id ->
+            eventFetches++
+            EventInfo("e$id", 1000, 2000, 10)
+        }
+        val repository =
+            AtlasRouteRepository(File(dir, "weekly"), fetch = { _, target ->
+                target.writeText(master)
+                allowed =
+                    false
+            })
         val loader = DashboardProgressLoader(repository, events, allowDownload = { allowed })
-        val progress = loader.resolve(input(1500, setOf(21L), listOf(DashboardEventPoint(7, 50, 1500))), "KR", network = true)
+        val progress = loader.resolve(
+            input(1500, setOf(21L), listOf(DashboardEventPoint(7, 50, 1500))),
+            "KR",
+            network = true,
+        )
         assertNotNull(progress.weekly)
         assertEquals(0, eventFetches)
         assertTrue(progress.events.isEmpty())
@@ -171,7 +239,12 @@ class DashboardProgressTest {
         val dir = dir()
         var allowed = true
         val fetched = mutableListOf<Long>()
-        val events = EventInfoStore(File(dir, "events")) { _, id -> fetched += id; allowed = false; EventInfo("e$id", 1000, 2000, 10) }
+        val events =
+            EventInfoStore(File(dir, "events")) { _, id ->
+                fetched += id
+                allowed = false
+                EventInfo("e$id", 1000, 2000, 10)
+            }
         val repository = AtlasRouteRepository(File(dir, "weekly"), fetch = { _, target -> target.writeText(master) })
         val loader = DashboardProgressLoader(repository, events, allowDownload = { allowed })
         val rows = listOf(DashboardEventPoint(7, 50, 1500), DashboardEventPoint(8, 60, 1400))
@@ -184,7 +257,11 @@ class DashboardProgressTest {
         val dir = dir()
         var online = false
         var fetches = 0
-        val events = EventInfoStore(File(dir, "events")) { _, _ -> fetches++; if (online) EventInfo("복구", 1000, 2000, null) else error("offline") }
+        val events =
+            EventInfoStore(File(dir, "events")) { _, _ ->
+                fetches++
+                if (online) EventInfo("복구", 1000, 2000, null) else error("offline")
+            }
         val loader = loader(dir, events = events)
         val rows = listOf(DashboardEventPoint(7, 50, 1500))
         assertTrue(loader.resolve(input(1500, null, rows), "KR", network = true).events.isEmpty())
@@ -200,7 +277,13 @@ class DashboardProgressTest {
         File(dir, "events").mkdirs()
         val events = EventInfoStore(File(dir, "events")) { _, _ -> EventInfo("새로", 1000, 2000, 10) }
         val file = File(dir, "events/KR-7.json")
-        for (bad in listOf("{\"name\":\"반쪽", "", "[]", """{"name":"","startedAt":1,"endedAt":2,"v":1}""", """{"name":"옛","startedAt":1,"endedAt":2,"v":0}""")) {
+        for (bad in listOf(
+            "{\"name\":\"반쪽",
+            "",
+            "[]",
+            """{"name":"","startedAt":1,"endedAt":2,"v":1}""",
+            """{"name":"옛","startedAt":1,"endedAt":2,"v":0}""",
+        )) {
             file.writeText(bad)
             assertNull(events.cached("KR", 7), bad)
             assertEquals("새로", events.get("KR", 7)!!.name, bad)

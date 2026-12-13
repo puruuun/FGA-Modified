@@ -53,8 +53,7 @@ class CommandCodeRewardTest {
 
         private val frame get() = frames[pass]
 
-        private fun visible(pattern: Pattern) =
-            patterns.entries.any { it.value == pattern && it.key in frame.images }
+        private fun visible(pattern: Pattern) = patterns.entries.any { it.value == pattern && it.key in frame.images }
 
         init {
             every { api.prefs.gameServer } returns server
@@ -73,8 +72,14 @@ class CommandCodeRewardTest {
             every { with(api) { any<Region>().contains(any<Pattern>()) } } answers { visible(secondArg()) }
             every { with(api) { any<Region>().exists(any<Pattern>(), any(), any()) } } answers { visible(secondArg()) }
             every { with(api) { any<Region>().find(any<Pattern>(), any()) } } answers {
-                if (visible(secondArg()) && secondArg<Pattern>() == patterns[Images.Repeat]) Match(Region(1500, 1100, 100, 50), 1.0)
-                else null
+                if (visible(secondArg()) && secondArg<Pattern>() == patterns[Images.Repeat]) {
+                    Match(
+                        Region(1500, 1100, 100, 50),
+                        1.0,
+                    )
+                } else {
+                    null
+                }
             }
             every { with(api) { any<Region>().click(any()) } } answers { trace += "repeat" }
             every { with(api) { any<Location>().click(any()) } } answers {
@@ -95,7 +100,7 @@ class CommandCodeRewardTest {
                 mockk(relaxed = true), api, state, mockk(relaxed = true), mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), connectionRetry,
                 mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), bonds,
-                mockk(relaxed = true), commandCodeReward = unit
+                mockk(relaxed = true), commandCodeReward = unit,
             )
         }
 
@@ -242,7 +247,7 @@ class CommandCodeRewardTest {
     }
 
     @Test
-    fun `a frame matching both the CE reward and the label notifies CEGet on the next detail screen when Stop on CE GET is off`() {
+    fun `a frame matching both CE reward and label notifies CEGet on next detail screen when Stop on CE GET is off`() {
         val f = Fixture(stopOnCeGet = false)
         assertEquals(AutoBattle.ExitReason.Abort, f.run(bond10AndLabel, details))
         assertEquals(listOf("center", "close"), f.trace)

@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
@@ -51,10 +51,7 @@ import io.github.fate_grand_automata.widget.WidgetLaunchRequests
 import io.github.fate_grand_automata.widget.WidgetStartNavigationEffect
 
 @Composable
-fun FgaApp(
-    vm: MainScreenViewModel,
-    supportVm: SupportViewModel
-) {
+fun FgaApp(vm: MainScreenViewModel, supportVm: SupportViewModel) {
     val motionDistance = with(LocalDensity.current) { 30.dp.roundToPx() }
     val context = LocalContext.current
     val backStack = rememberNavBackStack(
@@ -62,7 +59,7 @@ fun FgaApp(
             Route.Onboarding
         } else {
             Route.Home
-        }
+        },
     )
 
     /*
@@ -72,7 +69,9 @@ fun FgaApp(
     val navigateBack: (() -> Unit)? =
         if (backStack.size > 1) {
             { backStack.removeLastOrNull() }
-        } else null
+        } else {
+            null
+        }
 
     WidgetNavigationEffects(vm.widgetRequests, vm.prefs.isOnboardingRequired(), backStack) {
         ScriptRunnerService.serviceStarted.value
@@ -86,7 +85,7 @@ fun FgaApp(
                 onBack = { backStack.removeLastOrNull() },
                 entryDecorators = listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
-                    rememberViewModelStoreNavEntryDecorator()
+                    rememberViewModelStoreNavEntryDecorator(),
                 ),
                 transitionSpec = { sharedAxisX(motionDistance) },
                 popTransitionSpec = { sharedAxisX(-motionDistance) },
@@ -125,7 +124,7 @@ fun FgaApp(
                                     MainScreenDestinations.OverlaySettings -> {
                                         val intent = Intent(
                                             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                            "package:${context.packageName}".toUri()
+                                            "package:${context.packageName}".toUri(),
                                         )
 
                                         context.startActivity(intent)
@@ -134,9 +133,8 @@ fun FgaApp(
                                     MainScreenDestinations.Releases -> {
                                         context.openLinkIntent(R.string.link_releases)
                                     }
-
                                 }
-                            }
+                            },
                         )
                     }
                     entry<Route.Onboarding> {
@@ -146,13 +144,13 @@ fun FgaApp(
                                 // disables going back to onboarding from home screen
                                 backStack.clear()
                                 backStack.add(Route.Home)
-                            }
+                            },
                         )
                     }
                     entry<Route.BattleConfigList> {
                         BattleConfigListScreen(
                             vm = hiltViewModel(),
-                            navigate = { backStack.add(Route.BattleConfigItem(it)) }
+                            navigate = { backStack.add(Route.BattleConfigItem(it)) },
                         )
                     }
                     entry<Route.MoreOptions> {
@@ -165,20 +163,22 @@ fun FgaApp(
                             navigateToWidgetSettings = { backStack.add(Route.WidgetSettings) },
                             navigateToGainsTracker = { backStack.add(Route.GainsTracker) },
                             navigateToFriendManager = { backStack.add(Route.FriendManager()) },
-                            navigateToSupportListFilter = { backStack.add(Route.SupportListFilter) }
+                            navigateToSupportListFilter = { backStack.add(Route.SupportListFilter) },
                         )
                     }
                     entry<Route.SupportListFilter> {
                         io.github.fate_grand_automata.ui.more.SupportListFilterScreen(
-                            prefs = hiltViewModel<io.github.fate_grand_automata.ui.more.SupportListFilterViewModel>().prefsCore,
-                            editProfile = { backStack.add(Route.SupportFilterProfile(it)) }
+                            prefs = hiltViewModel<io.github.fate_grand_automata.ui.more.SupportListFilterViewModel>()
+                                .prefsCore,
+                            editProfile = { backStack.add(Route.SupportFilterProfile(it)) },
                         )
                     }
                     entry<Route.SupportFilterProfile> { key ->
                         io.github.fate_grand_automata.ui.more.SupportFilterProfileScreen(
-                            prefs = hiltViewModel<io.github.fate_grand_automata.ui.more.SupportListFilterViewModel>().prefsCore,
+                            prefs = hiltViewModel<io.github.fate_grand_automata.ui.more.SupportListFilterViewModel>()
+                                .prefsCore,
                             id = key.id,
-                            supportVm = supportVm
+                            supportVm = supportVm,
                         )
                     }
                     entry<Route.WeeklyRouteSettings> {
@@ -191,7 +191,10 @@ fun FgaApp(
                         io.github.fate_grand_automata.ui.more.GainsTrackerScreen(vm = hiltViewModel())
                     }
                     entry<Route.FriendManager> { key ->
-                        io.github.fate_grand_automata.ui.more.FriendManagerScreen(vm = hiltViewModel(), requestedId = key.userId)
+                        io.github.fate_grand_automata.ui.more.FriendManagerScreen(
+                            vm = hiltViewModel(),
+                            requestedId = key.userId,
+                        )
                     }
                     entry<Route.License> {
                         LicenseScreen()
@@ -209,7 +212,7 @@ fun FgaApp(
                     }
                     entry<Route.FineTune> {
                         FineTuneScreen(
-                            vm = hiltViewModel()
+                            vm = hiltViewModel(),
                         )
                     }
                     entry<Route.AddedFeatureTuning> {
@@ -220,11 +223,12 @@ fun FgaApp(
 
                         BattleConfigScreen(
                             vm = hiltViewModel<BattleConfigScreenViewModel, BattleConfigScreenViewModel.Factory>(
-                                creationCallback = { it.create(id) }
+                                creationCallback = { it.create(id) },
                             ),
                             navigate = {
                                 when (it) {
                                     BattleConfigDestination.Back -> backStack.removeLastOrNull()
+
                                     is BattleConfigDestination.CardPriority ->
                                         backStack.add(Route.CardPriority(id, it.profileIndex))
 
@@ -245,8 +249,8 @@ fun FgaApp(
 
                                     is BattleConfigDestination.SkillMaker -> {
                                         val intent = Intent(context, SkillMakerActivity::class.java).apply {
-                                            putExtra(Route.BattleConfig.idArg, id)
-                                            putExtra(Route.BattleConfig.profileArg, it.profileIndex)
+                                            putExtra(Route.BattleConfig.ID_ARG, id)
+                                            putExtra(Route.BattleConfig.PROFILE_ARG, it.profileIndex)
                                         }
 
                                         context.startActivity(intent)
@@ -254,32 +258,32 @@ fun FgaApp(
 
                                     BattleConfigDestination.Spam -> backStack.add(Route.Spam(id))
                                 }
-                            }
+                            },
                         )
                     }
                     entry<Route.CardPriority> { key ->
                         CardPriorityScreen(
                             vm = hiltViewModel<CardPriorityViewModel, CardPriorityViewModel.Factory>(
-                                creationCallback = { it.create(key.id, key.profileIndex) }
-                            )
+                                creationCallback = { it.create(key.id, key.profileIndex) },
+                            ),
                         )
                     }
                     entry<Route.PreferredSupport> { key ->
                         PreferredSupportScreen(
                             vm = hiltViewModel<PreferredSupportViewModel, PreferredSupportViewModel.Factory>(
-                                creationCallback = { it.create(key.id) }
+                                creationCallback = { it.create(key.id) },
                             ),
-                            supportVm = supportVm
+                            supportVm = supportVm,
                         )
                     }
                     entry<Route.Spam> { key ->
                         SpamScreen(
                             vm = hiltViewModel<SpamScreenViewModel, SpamScreenViewModel.Factory>(
-                                creationCallback = { it.create(key.id) }
-                            )
+                                creationCallback = { it.create(key.id) },
+                            ),
                         )
                     }
-                }
+                },
             )
         }
     }
@@ -317,8 +321,12 @@ internal fun WidgetNavigationEffects(
 /** Material emphasized-decelerate: short X movement with matching opacity in both directions. */
 private fun sharedAxisX(distance: Int): androidx.compose.animation.ContentTransform {
     val easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-    return (slideInHorizontally(tween(250, easing = easing)) { distance } +
-        fadeIn(tween(250, easing = easing))) togetherWith
-        (slideOutHorizontally(tween(250, easing = easing)) { -distance } +
-            fadeOut(tween(250, easing = easing)))
+    return (
+        slideInHorizontally(tween(250, easing = easing)) { distance } +
+            fadeIn(tween(250, easing = easing))
+        ) togetherWith
+        (
+            slideOutHorizontally(tween(250, easing = easing)) { -distance } +
+                fadeOut(tween(250, easing = easing))
+            )
 }

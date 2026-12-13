@@ -11,19 +11,26 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class NpLevelWireTest {
     companion object {
-        val GOLDEN_NP_LEVEL = intArrayOf(0x464E4C31, 0, 5, 0, 0x3F400000, 0x3F000000, 1234, 0, 0x3F800000, 4, 76, 118, 46, 53)
+        val GOLDEN_NP_LEVEL =
+            intArrayOf(0x464E4C31, 0, 5, 0, 0x3F400000, 0x3F000000, 1234, 0, 0x3F800000, 4, 76, 118, 46, 53)
 
-        val GOLDEN_NP_UNKNOWN = intArrayOf(0x464E4C31, 0, -1, 4, 0x3F400000, 0x3F000000, 7, 0, 0x3F800000, 4, 76, 86, 46, 54)
+        val GOLDEN_NP_UNKNOWN =
+            intArrayOf(0x464E4C31, 0, -1, 4, 0x3F400000, 0x3F000000, 7, 0, 0x3F800000, 4, 76, 86, 46, 54)
 
-        val GOLDEN_NP_AMONG_DIGITS = intArrayOf(0x464E4C31, 0, 4, 0, 0x3F400000, 0x3F000000, 9, 1, 0x3F800000, 4, 76, 118, 46, 52)
+        val GOLDEN_NP_AMONG_DIGITS =
+            intArrayOf(0x464E4C31, 0, 4, 0, 0x3F400000, 0x3F000000, 9, 1, 0x3F800000, 4, 76, 118, 46, 52)
 
-        fun reply(level: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray =
-            intArrayOf(NpLevelWire.MAGIC, status, level, reason, Float.NaN.toRawBits(), Float.NaN.toRawBits(), 0, flags,
-                Float.NaN.toRawBits(), text.length) + text.map { it.code }.toIntArray()
+        fun reply(level: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray = intArrayOf(
+            NpLevelWire.MAGIC, status, level, reason, Float.NaN.toRawBits(), Float.NaN.toRawBits(), 0, flags,
+            Float.NaN.toRawBits(), text.length,
+        ) + text.map { it.code }.toIntArray()
     }
 
-    private fun isEngineError(reply: IntArray?) =
-        assertEquals(EngineNpField.Unknown(EngineNpUnknownReason.EngineError), NpLevelWire.decode(reply, 0.milliseconds).field, reply?.toList().toString())
+    private fun isEngineError(reply: IntArray?) = assertEquals(
+        EngineNpField.Unknown(EngineNpUnknownReason.EngineError),
+        NpLevelWire.decode(reply, 0.milliseconds).field,
+        reply?.toList().toString(),
+    )
 
     @Test fun `the golden level reply decodes`() {
         val read = NpLevelWire.decode(GOLDEN_NP_LEVEL, 2.milliseconds)
@@ -84,7 +91,11 @@ class NpLevelWireTest {
     }
 
     @Test fun `a skill level reply is an engine error for the NP level parser`() {
-        for (reply in listOf(SkillLevelWireTest.GOLDEN_SKILL_PANEL, SkillLevelWireTest.GOLDEN_SKILL_ZERO, SkillLevelWireTest.GOLDEN_SKILL_UNKNOWN)) {
+        for (reply in listOf(
+            SkillLevelWireTest.GOLDEN_SKILL_PANEL,
+            SkillLevelWireTest.GOLDEN_SKILL_ZERO,
+            SkillLevelWireTest.GOLDEN_SKILL_UNKNOWN,
+        )) {
             val read = NpLevelWire.decode(reply, 0.milliseconds)
             assertEquals(EngineNpField.Unknown(EngineNpUnknownReason.EngineError), read.field, "${reply.toList()}")
             assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
@@ -92,7 +103,11 @@ class NpLevelWireTest {
     }
 
     @Test fun `an NP change turns reply is an engine error for the NP level parser`() {
-        for (reply in listOf(NpTurnsWireTest.GOLDEN_TURNS, NpTurnsWireTest.GOLDEN_TURNS_UNKNOWN, NpTurnsWireTest.reply(-1, 5))) {
+        for (reply in listOf(
+            NpTurnsWireTest.GOLDEN_TURNS,
+            NpTurnsWireTest.GOLDEN_TURNS_UNKNOWN,
+            NpTurnsWireTest.reply(-1, 5),
+        )) {
             val read = NpLevelWire.decode(reply, 0.milliseconds)
             assertEquals(EngineNpField.Unknown(EngineNpUnknownReason.EngineError), read.field, "${reply.toList()}")
             assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
@@ -100,7 +115,11 @@ class NpLevelWireTest {
     }
 
     @Test fun `a bond reply is an engine error for the NP level parser`() {
-        for (reply in listOf(BondWireTest.GOLDEN_BOND_GAIN, BondWireTest.GOLDEN_BOND_LEVEL, BondWireTest.GOLDEN_BOND_UNKNOWN)) {
+        for (reply in listOf(
+            BondWireTest.GOLDEN_BOND_GAIN,
+            BondWireTest.GOLDEN_BOND_LEVEL,
+            BondWireTest.GOLDEN_BOND_UNKNOWN,
+        )) {
             val read = NpLevelWire.decode(reply, 0.milliseconds)
             assertEquals(EngineNpField.Unknown(EngineNpUnknownReason.EngineError), read.field, "${reply.toList()}")
             assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
@@ -108,7 +127,11 @@ class NpLevelWireTest {
     }
 
     @Test fun `a weekly route reply is an engine error for the NP level parser`() {
-        for (reply in listOf(WeeklyWireTest.GOLDEN_WEEKLY_AP, WeeklyWireTest.GOLDEN_WEEKLY_TEXT, WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN)) {
+        for (reply in listOf(
+            WeeklyWireTest.GOLDEN_WEEKLY_AP,
+            WeeklyWireTest.GOLDEN_WEEKLY_TEXT,
+            WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN,
+        )) {
             val read = NpLevelWire.decode(reply, 0.milliseconds)
             assertEquals(EngineNpField.Unknown(EngineNpUnknownReason.EngineError), read.field, "${reply.toList()}")
             assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
@@ -135,17 +158,28 @@ class NpLevelWireTest {
         fun camel(name: String) = name.split('_').joinToString("") { part -> part.replaceFirstChar { it.uppercase() } }
         val reasons = table.filter { it[0] == "np_reason" }
         assertEquals(NpLevelWire.REASONS.size, reasons.size)
-        val readerReasons = EngineNpUnknownReason.entries.toSet() - setOf(EngineNpUnknownReason.EngineError, EngineNpUnknownReason.Unavailable)
+        val readerReasons =
+            EngineNpUnknownReason.entries.toSet() -
+                setOf(EngineNpUnknownReason.EngineError, EngineNpUnknownReason.Unavailable)
         assertEquals(readerReasons, NpLevelWire.REASONS.toSet())
         for ((_, name, code) in reasons) {
             val reason = EngineNpUnknownReason.valueOf(camel(name))
             assertEquals(reason, NpLevelWire.REASONS[code.toInt() - 1], name)
-            assertEquals(EngineNpField.Unknown(reason), NpLevelWire.decode(reply(-1, code.toInt()), 0.milliseconds).field, name)
+            assertEquals(
+                EngineNpField.Unknown(reason),
+                NpLevelWire.decode(reply(-1, code.toInt()), 0.milliseconds).field,
+                name,
+            )
         }
-        fun number(text: String) = if (text.startsWith("0x")) text.removePrefix("0x").toLong(16).toInt() else text.toInt()
+        fun number(text: String) =
+            if (text.startsWith("0x")) text.removePrefix("0x").toLong(16).toInt() else text.toInt()
         val layout = table.filter { it[0] == "np_layout" }.associate { it[1] to number(it[2]) }
         assertEquals(
-            mapOf("magic" to NpLevelWire.MAGIC, "header_len" to NpLevelWire.HEADER_LEN, "flags_index" to NpLevelWire.FLAGS_INDEX),
+            mapOf(
+                "magic" to NpLevelWire.MAGIC,
+                "header_len" to NpLevelWire.HEADER_LEN,
+                "flags_index" to NpLevelWire.FLAGS_INDEX,
+            ),
             layout,
         )
         val flags = table.filter { it[0] == "np_flag" }.associate { it[1] to number(it[2]) }
@@ -154,7 +188,11 @@ class NpLevelWireTest {
     }
 
     @Test fun `a gift box count reply is an engine error for the NP level parser`() {
-        for (reply in listOf(GiftCountWireTest.GOLDEN_GIFT_COUNT, GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS, GiftCountWireTest.GOLDEN_GIFT_UNKNOWN)) {
+        for (reply in listOf(
+            GiftCountWireTest.GOLDEN_GIFT_COUNT,
+            GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS,
+            GiftCountWireTest.GOLDEN_GIFT_UNKNOWN,
+        )) {
             val read = NpLevelWire.decode(reply, 0.milliseconds)
             assertEquals(EngineNpField.Unknown(EngineNpUnknownReason.EngineError), read.field, "${reply.toList()}")
             assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)

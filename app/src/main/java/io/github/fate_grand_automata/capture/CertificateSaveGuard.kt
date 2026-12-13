@@ -19,7 +19,10 @@ object CertificateSaveGuard {
     }
 
     @Synchronized
-    fun finish() { creating = false; busy.value = false }
+    fun finish() {
+        creating = false
+        busy.value = false
+    }
 
     @Synchronized
     fun beginVpn(): Boolean {
@@ -29,5 +32,7 @@ object CertificateSaveGuard {
     }
 
     @Synchronized
-    fun endVpn() { vpnUsingCertificate = false }
+    fun endVpn() {
+        vpnUsingCertificate = false
+    }
 }

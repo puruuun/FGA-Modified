@@ -72,7 +72,8 @@ class ChaldeaRootManagerTest {
     fun setup() {
         ChaldeaSyncManager.resetForTest()
         ChaldeaSyncManager.settingsDispatcher = Dispatchers.Unconfined
-        ChaldeaSyncManager.gameNamesFactory = { GameNames(File(it.filesDir, "test_names"), download = { error("offline") }) }
+        ChaldeaSyncManager.gameNamesFactory =
+            { GameNames(File(it.filesDir, "test_names"), download = { error("offline") }) }
         val store = context.getSharedPreferences("chaldea-root-manager-test", Context.MODE_PRIVATE)
         store.edit().clear().commit()
         prefs = PrefsCore(PrefMaker(store), context)
@@ -123,7 +124,10 @@ class ChaldeaRootManagerTest {
             release.countDown()
 
             assertTrue(
-                waitFor { !ChaldeaSyncManager.isProbeBusy && ChaldeaSyncManager.access.value.root == RootState.Unavailable },
+                waitFor {
+                    !ChaldeaSyncManager.isProbeBusy &&
+                        ChaldeaSyncManager.access.value.root == RootState.Unavailable
+                },
                 "cancelled syncNow left policy busy",
             )
             assertEquals(RootState.Unavailable, ChaldeaSyncManager.access.value.root)
@@ -172,7 +176,12 @@ class ChaldeaRootManagerTest {
 
         ChaldeaSyncManager.onUserTurnedOn()
         assertTrue(ran.await(5, TimeUnit.SECONDS))
-        assertTrue(waitFor { !ChaldeaSyncManager.isProbeBusy && ChaldeaSyncManager.access.value.root == RootState.Unavailable })
+        assertTrue(
+            waitFor {
+                !ChaldeaSyncManager.isProbeBusy &&
+                    ChaldeaSyncManager.access.value.root == RootState.Unavailable
+            },
+        )
         assertFalse(prefs.chaldeaSyncRootGranted.get(), "interactive failure clears stored flag")
 
         ChaldeaSyncManager.syncNow(null)
@@ -195,7 +204,12 @@ class ChaldeaRootManagerTest {
 
         initWithSyncOn(rootGrantedBefore = true)
         assertTrue(ran.await(5, TimeUnit.SECONDS))
-        assertTrue(waitFor { !ChaldeaSyncManager.isProbeBusy && ChaldeaSyncManager.access.value.root == RootState.Unavailable })
+        assertTrue(
+            waitFor {
+                !ChaldeaSyncManager.isProbeBusy &&
+                    ChaldeaSyncManager.access.value.root == RootState.Unavailable
+            },
+        )
         assertTrue(prefs.chaldeaSyncRootGranted.get(), "silent failure keeps stored flag")
     }
 
@@ -260,8 +274,14 @@ class ChaldeaRootManagerTest {
         var shizukuCalls = 0
         ChaldeaSyncManager.shizukuStateReader = { ShizukuState.Ready }
         ChaldeaSyncManager.probeRunner = { RootState.Granted }
-        ChaldeaSyncManager.rootOpener = { rootCalls++; rootSession }
-        ChaldeaSyncManager.shizukuOpener = { shizukuCalls++; shizukuSession }
+        ChaldeaSyncManager.rootOpener = {
+            rootCalls++
+            rootSession
+        }
+        ChaldeaSyncManager.shizukuOpener = {
+            shizukuCalls++
+            shizukuSession
+        }
 
         initWithSyncOn()
         ChaldeaSyncManager.syncNow(null)
@@ -281,8 +301,14 @@ class ChaldeaRootManagerTest {
         var shizukuCalls = 0
         ChaldeaSyncManager.shizukuStateReader = { ShizukuState.Ready }
         ChaldeaSyncManager.probeRunner = { RootState.Unavailable }
-        ChaldeaSyncManager.rootOpener = { rootCalls++; rootSession }
-        ChaldeaSyncManager.shizukuOpener = { shizukuCalls++; shizukuSession }
+        ChaldeaSyncManager.rootOpener = {
+            rootCalls++
+            rootSession
+        }
+        ChaldeaSyncManager.shizukuOpener = {
+            shizukuCalls++
+            shizukuSession
+        }
 
         initWithSyncOn()
         ChaldeaSyncManager.syncNow(null)
@@ -300,8 +326,14 @@ class ChaldeaRootManagerTest {
         var shizukuCalls = 0
         ChaldeaSyncManager.shizukuStateReader = { ShizukuState.NotRunning }
         ChaldeaSyncManager.probeRunner = { RootState.Unavailable }
-        ChaldeaSyncManager.rootOpener = { rootCalls++; FakeSession() }
-        ChaldeaSyncManager.shizukuOpener = { shizukuCalls++; FakeSession() }
+        ChaldeaSyncManager.rootOpener = {
+            rootCalls++
+            FakeSession()
+        }
+        ChaldeaSyncManager.shizukuOpener = {
+            shizukuCalls++
+            FakeSession()
+        }
 
         initWithSyncOn()
         ChaldeaSyncManager.syncNow(null)
@@ -330,7 +362,12 @@ class ChaldeaRootManagerTest {
         assertEquals(ChaldeaAccessMode.Shizuku, ChaldeaSyncManager.access.value.mode)
 
         ChaldeaSyncManager.env().access()
-        assertTrue(waitFor { !ChaldeaSyncManager.isProbeBusy && ChaldeaSyncManager.access.value.root == RootState.Granted })
+        assertTrue(
+            waitFor {
+                !ChaldeaSyncManager.isProbeBusy &&
+                    ChaldeaSyncManager.access.value.root == RootState.Granted
+            },
+        )
 
         failBind = false
         assertSame(rootSession, ChaldeaSyncManager.env().openSession())
@@ -340,7 +377,12 @@ class ChaldeaRootManagerTest {
         assertEquals(RootState.Unchecked, ChaldeaSyncManager.access.value.root)
 
         ChaldeaSyncManager.env().access()
-        assertTrue(waitFor { !ChaldeaSyncManager.isProbeBusy && ChaldeaSyncManager.access.value.root == RootState.Granted })
+        assertTrue(
+            waitFor {
+                !ChaldeaSyncManager.isProbeBusy &&
+                    ChaldeaSyncManager.access.value.root == RootState.Granted
+            },
+        )
         assertNull(ChaldeaSyncManager.env().openSession())
         assertEquals(RootState.Unavailable, ChaldeaSyncManager.access.value.root)
         assertEquals(ChaldeaAccessMode.Shizuku, ChaldeaSyncManager.access.value.mode)

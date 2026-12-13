@@ -36,8 +36,17 @@ import io.github.fate_grand_automata.ui.spam.SpamScreenViewModel
 import io.github.fate_grand_automata.util.StorageProvider
 
 enum class CappedScreen {
-    BattleConfigList, CardPriority, MoreOptions, WeeklyRouteSettings, License,
-    FineTune, AddedFeatureTuning, PreferredSupport, Spam, Main, Logs
+    BattleConfigList,
+    CardPriority,
+    MoreOptions,
+    WeeklyRouteSettings,
+    License,
+    FineTune,
+    AddedFeatureTuning,
+    PreferredSupport,
+    Spam,
+    Main,
+    Logs,
 }
 
 internal fun ComposeContentTestRule.awaitCappedScreen(screen: CappedScreen) {
@@ -67,7 +76,7 @@ internal class CappedScreenFixture(context: Context) {
             rearrangeCards = mutableStateOf(false),
             braveChains = mutableStateOf(BraveChainEnum.None),
             style = mutableStateOf(CardPriorityStyle.Affinity),
-            useServantPriority = mutableStateOf(false)
+            useServantPriority = mutableStateOf(false),
         )
     }.toMutableStateList()
     private val fineTune = FineTuneSettingsViewModel(prefs)
@@ -79,25 +88,46 @@ internal class CappedScreenFixture(context: Context) {
     fun Render(screen: CappedScreen) {
         when (screen) {
             CappedScreen.BattleConfigList -> BattleConfigListContent(
-                configs = configs, selectionMode = false, selectedConfigs = emptySet(),
-                expandedFolders = setOf("events"), folderRevision = 0, action = {}
+                configs = configs,
+                selectionMode = false,
+                selectedConfigs = emptySet(),
+                expandedFolders = setOf("events"),
+                folderRevision = 0,
+                action = {},
             )
-            CappedScreen.CardPriority -> CardPriorityView(cardPriorities, config.cardPrioritySplit, config.cardSwapDetection)
+
+            CappedScreen.CardPriority -> CardPriorityView(
+                cardPriorities,
+                config.cardPrioritySplit,
+                config.cardSwapDetection,
+            )
+
             CappedScreen.MoreOptions -> MoreOptionsContent(
                 prefs = prefs, storageSummary = "FGA", extractSummary = "", extractSupportImages = {},
                 additionalFeatures = {}, goToFineTune = {}, goToAddedFeatureTuning = {},
-                goToLicense = {}, goToWeeklySettings = {}, pickDirectory = {}
+                goToLicense = {}, goToWeeklySettings = {}, pickDirectory = {},
             )
+
             CappedScreen.WeeklyRouteSettings -> WeeklyRouteSettingsScreen(prefs)
+
             CappedScreen.License -> LicenseScreen()
+
             CappedScreen.FineTune -> FineTuneScreen(fineTune)
+
             CappedScreen.AddedFeatureTuning -> AddedFeatureTuningScreen(addedFeatureTuning)
+
             CappedScreen.PreferredSupport -> PreferredSupport(config.support, support)
+
             CappedScreen.Spam -> SpamScreen(spam)
+
             CappedScreen.Main -> MainScreenContent(
-                navigate = {}, overlayServiceStarted = false, toggleOverlayService = {},
-                accessibilityServiceStarted = false, toggleAccessibilityService = {}
+                navigate = {},
+                overlayServiceStarted = false,
+                toggleOverlayService = {},
+                accessibilityServiceStarted = false,
+                toggleAccessibilityService = {},
             )
+
             CappedScreen.Logs -> LogScreenContent(emptyList(), onDelete = {}, onClear = {})
         }
     }

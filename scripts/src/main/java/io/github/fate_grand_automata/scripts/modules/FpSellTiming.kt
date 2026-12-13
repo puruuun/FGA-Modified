@@ -10,6 +10,7 @@ object FpSellTiming {
     val BUTTON_SETTLE = 1.seconds
     val AFTER_ACTION = 1.seconds // previously 0.5s
     val AFTER_ARROW = 1.2.seconds // previously 0.7s
+
     // D-42: the original FGA FP summon loop keeps its original waits.
     val SUMMON_CONFIRM = 0.3.seconds
     val SUMMON_ANIMATION = 3.seconds

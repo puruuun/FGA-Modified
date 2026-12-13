@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -45,7 +45,7 @@ fun Heading(
     text: String,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
-    subheading: (@Composable () -> Unit)? = null
+    subheading: (@Composable () -> Unit)? = null,
 ) {
     val navigateBack = LocalNavigateBack.current
     val start = leading ?: navigateBack?.let { back ->
@@ -53,7 +53,7 @@ fun Heading(
             IconButton(onClick = back) {
                 Icon(
                     Icons.AutoMirrored.Default.ArrowBack,
-                    contentDescription = stringResource(R.string.navigate_back)
+                    contentDescription = stringResource(R.string.navigate_back),
                 )
             }
         }
@@ -61,7 +61,7 @@ fun Heading(
 
     Column(
         modifier = Modifier
-            .padding(vertical = 16.dp)
+            .padding(vertical = 16.dp),
     ) {
         val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -70,14 +70,14 @@ fun Heading(
             modifier = Modifier
                 .fillMaxWidth()
                 // An icon button brings its own touch padding, so the title needs less of its own.
-                .padding(start = if (start != null) 4.dp else 16.dp, end = 4.dp)
+                .padding(start = if (start != null) 4.dp else 16.dp, end = 4.dp),
         ) {
             start?.invoke()
 
             Text(
                 if (landscape) text.uppercase() else text,
                 style = if (landscape) MaterialTheme.typography.titleSmall else MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
 
             trailing?.invoke()
@@ -90,9 +90,9 @@ fun Heading(
                     .padding(
                         top = if (landscape) 7.dp else 16.dp,
                         start = 16.dp,
-                        end = 16.dp
+                        end = 16.dp,
                     ),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 subheading()
             }
@@ -110,7 +110,7 @@ fun HeadingButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: VectorIcon? = null,
-    isDanger: Boolean = false
+    isDanger: Boolean = false,
 ) {
     val accent = if (isDanger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
 
@@ -119,21 +119,21 @@ fun HeadingButton(
         colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
         border = BorderStroke(1.dp, if (isDanger) accent else MaterialTheme.colorScheme.outline),
         contentPadding = PaddingValues(horizontal = 12.dp),
-        modifier = modifier.height(36.dp)
+        modifier = modifier.height(36.dp),
     ) {
         if (icon != null) {
             // The label names the action, so the icon is decoration for screen readers.
             Icon(
                 icon.asPainter(),
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.size(6.dp))
         }
 
         Text(
             text.uppercase(),
-            style = MaterialTheme.typography.titleSmall
+            style = MaterialTheme.typography.titleSmall,
         )
     }
 }

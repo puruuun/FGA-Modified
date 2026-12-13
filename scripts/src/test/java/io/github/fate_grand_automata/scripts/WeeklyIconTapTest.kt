@@ -1,7 +1,12 @@
 package io.github.fate_grand_automata.scripts
-
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.weekly.MapView
+import io.github.fate_grand_automata.scripts.weekly.ScreenPoint
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // #78
 class WeeklyIconTapTest {
@@ -25,14 +30,28 @@ class WeeklyIconTapTest {
     }
 
     @Test fun `bubble zones cover both bubbles on wide and on 16-9`() {
-        for ((x, y) in listOf(630.0 to 530.0, 640.0 to 565.0, 530.0 to 535.0, 690.0 to 540.0)) assertFalse(MapView.isTappable(x, y, 1707, 720), "wide $x,$y")
-        for ((x, y) in listOf(430.0 to 575.0, 540.0 to 565.0, 590.0 to 580.0)) assertFalse(MapView.isTappable(x, y, 1280, 720), "16:9 $x,$y")
+        for ((x, y) in listOf(
+            630.0 to 530.0,
+            640.0 to 565.0,
+            530.0 to 535.0,
+            690.0 to 540.0,
+        )) {
+            assertFalse(MapView.isTappable(x, y, 1707, 720), "wide $x,$y")
+        }
+        for ((x, y) in listOf(
+            430.0 to 575.0,
+            540.0 to 565.0,
+            590.0 to 580.0,
+        )) {
+            assertFalse(MapView.isTappable(x, y, 1280, 720), "16:9 $x,$y")
+        }
         assertTrue(MapView.isTappable(630.0, 490.0, 1707, 720))
         assertTrue(MapView.isTappable(540.0, 530.0, 1280, 720))
     }
 
     @Test fun `an ordinary spot resolves to its icon centre`() {
-        val choice = assertNotNull(MapView.resolveTap(640.0, 300.0 - MapView.ICON_OFFSET_MAP * 0.667, 640.0, 300.0, 1280, 720))
+        val choice =
+            assertNotNull(MapView.resolveTap(640.0, 300.0 - MapView.ICON_OFFSET_MAP * 0.667, 640.0, 300.0, 1280, 720))
         assertEquals("icon", choice.kind)
         assertEquals(300.0 - MapView.ICON_OFFSET_MAP * 0.667, choice.point.y, 1e-9)
     }

@@ -44,8 +44,13 @@ class SupportListFilterStateTest {
         assertNull(SupportListFilterState.criteria())
         assertTrue(apply(ready))
         assertEquals(criteria, SupportListFilterState.criteria())
-        for (stopped in listOf(SupportFilterBuild.Off, SupportFilterBuild.NoClassList, SupportFilterBuild.Unmapped(listOf("x"), emptyList()),
-            SupportFilterBuild.UnknownClass(listOf("y")), SupportFilterBuild.Ready(SupportListCriteria()))) {
+        for (stopped in listOf(
+            SupportFilterBuild.Off,
+            SupportFilterBuild.NoClassList,
+            SupportFilterBuild.Unmapped(listOf("x"), emptyList()),
+            SupportFilterBuild.UnknownClass(listOf("y")),
+            SupportFilterBuild.Ready(SupportListCriteria()),
+        )) {
             apply(ready)
             apply(stopped)
             assertNull(SupportListFilterState.criteria(), stopped.toString())
@@ -56,7 +61,11 @@ class SupportListFilterStateTest {
         val older = SupportListFilterState.request()
         val newer = SupportListFilterState.request()
         assertTrue(SupportListFilterState.offer(newer, SupportFilterBuild.Ready(criteria)) { true })
-        assertFalse(SupportListFilterState.offer(older, SupportFilterBuild.Ready(SupportListCriteria(setOf(2L)))) { true })
+        assertFalse(
+            SupportListFilterState.offer(older, SupportFilterBuild.Ready(SupportListCriteria(setOf(2L)))) {
+                true
+            },
+        )
         assertEquals(criteria, SupportListFilterState.criteria())
     }
 
@@ -81,12 +90,24 @@ class SupportListFilterStateTest {
         apply(SupportFilterBuild.Ready(criteria))
         CaptureAutoStart.onScriptStart(context, prefs, GameServer.Kr, battle = true)
         assertEquals(criteria, SupportListFilterState.criteria())
-        performScriptExitCaptureAndCleanup(e = AutoLottery.ExitException(AutoLottery.ExitReason.RanOutOfCurrency), cleanup = {})
+        performScriptExitCaptureAndCleanup(
+            e = AutoLottery.ExitException(
+                AutoLottery.ExitReason.RanOutOfCurrency,
+            ),
+            cleanup = {
+            },
+        )
         assertEquals(criteria, SupportListFilterState.criteria())
 
         SupportListFilterState.clear()
         CaptureAutoStart.onScriptStart(context, prefs, GameServer.Kr, battle = true)
-        performScriptExitCaptureAndCleanup(e = AutoLottery.ExitException(AutoLottery.ExitReason.RanOutOfCurrency), cleanup = {})
+        performScriptExitCaptureAndCleanup(
+            e = AutoLottery.ExitException(
+                AutoLottery.ExitReason.RanOutOfCurrency,
+            ),
+            cleanup = {
+            },
+        )
         assertNull(SupportListFilterState.criteria())
     }
 
@@ -94,8 +115,17 @@ class SupportListFilterStateTest {
         val store = context.getSharedPreferences("support-filter-state", Context.MODE_PRIVATE)
         store.edit().clear().commit()
         context.getSharedPreferences(PrefsCore.MANUAL_SUPPORT_FILTER_FILE, Context.MODE_PRIVATE).edit().clear().commit()
-        for (id in listOf("cfg", "other", "grand")) context.getSharedPreferences(id, Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences(PrefsCore.SUPPORT_FILTER_PROFILE_FILE_PREFIX + SupportFilterToggleMigration.PROFILE_ID, Context.MODE_PRIVATE)
+        for (id in listOf(
+            "cfg",
+            "other",
+            "grand",
+        )) {
+            context.getSharedPreferences(id, Context.MODE_PRIVATE).edit().clear().commit()
+        }
+        context.getSharedPreferences(
+            PrefsCore.SUPPORT_FILTER_PROFILE_FILE_PREFIX + SupportFilterToggleMigration.PROFILE_ID,
+            Context.MODE_PRIVATE,
+        )
             .edit().clear().commit()
         return PrefsCore(PrefMaker(store), context)
     }
@@ -161,7 +191,13 @@ class SupportListFilterStateTest {
         assertEquals("My filter", prefs.supportFilterSourceName.get())
         assertTrue(prefs.supportFilterOn.get())
         assertTrue(prefs.supportFilterFeature.get())
-        for (file in listOf(on.sharedPrefs, off.sharedPrefs, prefs.activeSupportFilterFile)) assertFalse(file.contains(key))
+        for (file in listOf(
+            on.sharedPrefs,
+            off.sharedPrefs,
+            prefs.activeSupportFilterFile,
+        )) {
+            assertFalse(file.contains(key))
+        }
         assertEquals(setOf("Merlin"), on.support.preferredServants.get())
         assertTrue(off.support.friendsOnly.get())
         assertEquals(setOf("Black Grail.png"), off.support.preferredCEs.get())
@@ -211,9 +247,11 @@ class SupportListFilterStateTest {
     @Test fun anOldExportThatCarriesTheRetiredSwitchImportsWithoutIt() {
         val prefs = prefs()
         val config = prefs.forBattleConfig("cfg")
-        config.import(io.github.fate_grand_automata.prefs.BattleConfigFile.decode(
-            """{"autoskill_name":"old","support_list_filter":true,"support_friends_only":true}"""
-        ))
+        config.import(
+            io.github.fate_grand_automata.prefs.BattleConfigFile.decode(
+                """{"autoskill_name":"old","support_list_filter":true,"support_friends_only":true}""",
+            ),
+        )
         assertFalse(config.sharedPrefs.contains(key))
         assertEquals("old", config.name.get())
         assertTrue(config.support.friendsOnly.get())
@@ -228,7 +266,10 @@ class SupportListFilterStateTest {
         assertEquals(emptySet(), config.support.preferredServants.get())
         assertEquals(emptySet(), config.support.preferredCEs.get())
         assertFalse(config.export().keys.any { it.startsWith("support_filter") })
-        val file = java.io.File(context.dataDir, "shared_prefs/${PrefsCore.SUPPORT_FILTER_PROFILE_FILE_PREFIX}apart.xml")
+        val file = java.io.File(
+            context.dataDir,
+            "shared_prefs/${PrefsCore.SUPPORT_FILTER_PROFILE_FILE_PREFIX}apart.xml",
+        )
         assertTrue(file.exists())
         prefs.removeSupportFilterProfile("apart")
         assertEquals(emptySet(), prefs.supportFilterProfiles.get())
@@ -272,7 +313,11 @@ class SupportListFilterStateTest {
         support.preferredServants.set(setOf("Arcueid"))
         for (mode in SupportSelectionModeEnum.entries) {
             support.selectionMode.set(mode)
-            assertEquals(SupportListCriteria(setOf(2300500L)), buildSupportFilter(SupportFilterSettings.of(support), lookup).applied, mode.name)
+            assertEquals(
+                SupportListCriteria(setOf(2300500L)),
+                buildSupportFilter(SupportFilterSettings.of(support), lookup).applied,
+                mode.name,
+            )
         }
     }
 
@@ -380,7 +425,8 @@ class SupportListFilterStateTest {
 
     @Test fun offThenOnInQuickSuccessionEndsWithTheFilterOn() {
         val prefs = prefsSwitchedOn()
-        SupportListFilterController.buildForTesting = { core -> buildSupportFilter(SupportFilterSettings.of(core), lookup) }
+        SupportListFilterController.buildForTesting =
+            { core -> buildSupportFilter(SupportFilterSettings.of(core), lookup) }
         SupportListFilterController.init(context, prefs)
         val current = SupportListCriteria(friendsOnly = true)
         assertTrue(waitFor(10_000) { SupportListFilterState.criteria() == current })
@@ -442,7 +488,12 @@ class SupportListFilterStateTest {
         prefs.supportFilterOn.set(false)
         release.countDown()
         prefs.supportFilterOn.set(true)
-        assertTrue(waitFor(10_000) { SupportListFilterState.criteria() == SupportListCriteria(minimumNpLevel = 4, friendsOnly = true) })
+        assertTrue(
+            waitFor(10_000) {
+                SupportListFilterState.criteria() ==
+                    SupportListCriteria(minimumNpLevel = 4, friendsOnly = true)
+            },
+        )
     }
 
     @Test fun aSecondInitNeverAppliesTheOldWatchersBuildEvenBeforeItsOwnFirstPass() {
@@ -485,7 +536,9 @@ class SupportListFilterStateTest {
                 started.release()
                 release.await(20, java.util.concurrent.TimeUnit.SECONDS)
                 SupportFilterBuild.Ready(old)
-            } else SupportFilterBuild.Ready(fresh)
+            } else {
+                SupportFilterBuild.Ready(fresh)
+            }
         }
         SupportListFilterController.init(context, prefs)
         assertTrue(started.tryAcquire(10, java.util.concurrent.TimeUnit.SECONDS))
@@ -513,7 +566,10 @@ class SupportListFilterStateTest {
             prefs.supportFilterSourceName.get(), prefs.supportFilterProfiles.get(), profile.name.get(),
             profile.support.preferredServants.get(), profile.support.friendsOnly.get(),
             prefs.activeSupportFilter.preferredServants.get(), prefs.activeSupportFilterFile.contains(key),
-            prefs.forBattleConfig("cfg").sharedPrefs.contains(key), prefs.forBattleConfig("other").sharedPrefs.contains(key),
+            prefs.forBattleConfig(
+                "cfg",
+            ).sharedPrefs.contains(key),
+            prefs.forBattleConfig("other").sharedPrefs.contains(key),
             prefs.forBattleConfig("cfg").support.preferredServants.get(), prefs.supportFilterToggleMigrated.get(),
         )
     }
@@ -532,7 +588,11 @@ class SupportListFilterStateTest {
             assertTrue(runCatching { SupportFilterToggleMigration.run(prefs, "My filter") }.isFailure)
             assertFalse(prefs.supportFilterToggleMigrated.get())
             SupportFilterToggleMigration.stopAfterStepForTesting = Int.MAX_VALUE
-            val reloaded = PrefsCore(PrefMaker(context.getSharedPreferences("support-filter-state", Context.MODE_PRIVATE)), context)
+            val reloaded =
+                PrefsCore(
+                    PrefMaker(context.getSharedPreferences("support-filter-state", Context.MODE_PRIVATE)),
+                    context,
+                )
             assertTrue(SupportFilterToggleMigration.run(reloaded, "My filter"))
             assertEquals(expected, endState(reloaded), "stopped after step $step")
         }

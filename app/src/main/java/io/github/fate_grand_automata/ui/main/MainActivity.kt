@@ -31,7 +31,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             FgaApp(
                 vm = vm,
-                supportVm = supportVm
+                supportVm = supportVm,
             )
         }
     }

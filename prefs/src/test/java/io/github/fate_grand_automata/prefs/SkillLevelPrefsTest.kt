@@ -16,6 +16,7 @@ class SkillLevelPrefsTest {
             a.checkOnly = false
         }
     }
+
     @Test
     fun `a fresh prefs object starts with every slot off and nothing is written to disk`() {
         val a = SkillLevelPrefs()

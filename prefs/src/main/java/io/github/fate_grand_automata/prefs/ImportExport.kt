@@ -77,7 +77,7 @@ object BattleConfigFile {
 
     internal fun validate(
         values: Map<String, Any>,
-        schema: Map<String, PrefType> = BattleConfigCore.prefTypes
+        schema: Map<String, PrefType> = BattleConfigCore.prefTypes,
     ): Map<String, Any> {
         val validated = LinkedHashMap<String, Any>(values.size)
         for ((key, value) in values) {
@@ -91,29 +91,37 @@ object BattleConfigFile {
         return validated
     }
 
-    private fun normalizeForType(key: String, value: Any, expectedType: PrefType): Any =
-        when (expectedType) {
-            PrefType.String -> value as? String
+    private fun normalizeForType(key: String, value: Any, expectedType: PrefType): Any = when (expectedType) {
+        PrefType.String ->
+            value as? String
                 ?: throw IllegalArgumentException("Expected String for '$key', got ${value::class.simpleName}")
 
-            PrefType.Boolean -> value as? Boolean
+        PrefType.Boolean ->
+            value as? Boolean
                 ?: throw IllegalArgumentException("Expected Boolean for '$key', got ${value::class.simpleName}")
 
-            PrefType.Int -> when (value) {
-                is Int -> value
-                is Long -> {
-                    if (value in Int.MIN_VALUE..Int.MAX_VALUE) value.toInt()
-                    else throw IllegalArgumentException("Expected Int in range for '$key', got Long $value")
-                }
+        PrefType.Int -> when (value) {
+            is Int -> value
 
-                else -> throw IllegalArgumentException("Expected Int for '$key', got ${value::class.simpleName}")
+            is Long -> {
+                if (value in Int.MIN_VALUE..Int.MAX_VALUE) {
+                    value.toInt()
+                } else {
+                    throw IllegalArgumentException("Expected Int in range for '$key', got Long $value")
+                }
             }
 
-            PrefType.StringSet -> {
-                if (value is Collection<*> && value.all { it is String }) value
-                else throw IllegalArgumentException("Expected StringSet for '$key', got ${value::class.simpleName}")
+            else -> throw IllegalArgumentException("Expected Int for '$key', got ${value::class.simpleName}")
+        }
+
+        PrefType.StringSet -> {
+            if (value is Collection<*> && value.all { it is String }) {
+                value
+            } else {
+                throw IllegalArgumentException("Expected StringSet for '$key', got ${value::class.simpleName}")
             }
         }
+    }
 
     private fun Any?.toJson(): JsonElement? = when (this) {
         is String -> JsonPrimitive(this)

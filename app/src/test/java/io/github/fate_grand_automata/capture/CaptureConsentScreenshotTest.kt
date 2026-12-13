@@ -1,8 +1,8 @@
 package io.github.fate_grand_automata.capture
 
 import androidx.compose.material3.Text
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -19,6 +19,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36])
 class CaptureConsentScreenshotTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
 
     @Test fun consentAt360dp() {

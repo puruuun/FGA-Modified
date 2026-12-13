@@ -26,10 +26,12 @@ object MapZoom {
 
     /** The frame after a pinch that opened a panel is the same map at a new zoom: a fit with one scale on both axes in [AFTER_PANEL_RANGE]. */
     fun sameMapAfterPanel(scaleX: Double?, scaleY: Double?): Boolean =
-        scaleX != null && scaleY != null && scaleX in AFTER_PANEL_RANGE && scaleY in AFTER_PANEL_RANGE && abs(scaleX / scaleY - 1) <= 0.05
+        scaleX != null && scaleY != null && scaleX in AFTER_PANEL_RANGE && scaleY in AFTER_PANEL_RANGE &&
+            abs(scaleX / scaleY - 1) <= 0.05
 
     fun atMinimum(scale: Double?) = scale != null && scale.isFinite() && abs(scale - 1.0) <= TOLERANCE
 
     /** [history] holds the measured frame-to-frame scale of each pinch so far, null when it could not be measured. */
-    fun confirmed(history: List<Double?>) = history.size >= CONFIRMATIONS && history.takeLast(CONFIRMATIONS).all(::atMinimum)
+    fun confirmed(history: List<Double?>) =
+        history.size >= CONFIRMATIONS && history.takeLast(CONFIRMATIONS).all(::atMinimum)
 }

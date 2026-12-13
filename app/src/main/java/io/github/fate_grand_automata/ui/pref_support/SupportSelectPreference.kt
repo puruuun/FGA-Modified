@@ -23,7 +23,7 @@ fun Pref<Set<String>>.SupportSelectPreference(
     // Only the servant and CE pickers have a folder of images to show; the other two stay a plain list.
     thumbnails: FaceThumbnails? = null,
     // Only the servant and CE pickers list files the user may remove.
-    imageDelete: ImageDelete<String>? = null
+    imageDelete: ImageDelete<String>? = null,
 ) {
     val value by remember()
 
@@ -35,18 +35,20 @@ fun Pref<Set<String>>.SupportSelectPreference(
         thumbnails = thumbnails,
         imageDelete = imageDelete,
         summary = {
-            if (it.isEmpty())
+            if (it.isEmpty()) {
                 stringResource(R.string.p_not_set)
-            else it.joinToString()
-        }
+            } else {
+                it.joinToString()
+            }
+        },
     ) {
         if (value.isNotEmpty()) {
             IconButton(
-                onClick = { resetToDefault() }
+                onClick = { resetToDefault() },
             ) {
                 DimmedIcon(
                     icon(R.drawable.ic_close),
-                    contentDescription = "Clear"
+                    contentDescription = "Clear",
                 )
             }
         }

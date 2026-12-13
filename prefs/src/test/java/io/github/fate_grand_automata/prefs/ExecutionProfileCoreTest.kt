@@ -3,37 +3,41 @@ package io.github.fate_grand_automata.prefs
 import android.content.SharedPreferences
 import assertk.assertThat
 import assertk.assertions.isEqualTo
-import io.github.fate_grand_automata.prefs.core.ExecutionProfileCore
 import io.github.fate_grand_automata.prefs.core.CommandStartColoursCore
-import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
-import io.github.fate_grand_automata.prefs.core.GameAreaPrefsCore
+import io.github.fate_grand_automata.prefs.core.ExecutionProfileCore
 import io.github.fate_grand_automata.prefs.core.GameAreaMode
-import io.github.lib_automata.GameAreaOffsets
-import io.github.lib_automata.Region
-import io.github.lib_automata.Size
-import io.github.fate_grand_automata.prefs.core.QuestItemPrefsCore
-import io.github.fate_grand_automata.prefs.core.QuestItemControlPrefsCore
+import io.github.fate_grand_automata.prefs.core.GameAreaPrefsCore
 import io.github.fate_grand_automata.prefs.core.PrefMaker
-import io.github.fate_grand_automata.prefs.core.SpamConfigCore
+import io.github.fate_grand_automata.prefs.core.QuestItemControlPrefsCore
+import io.github.fate_grand_automata.prefs.core.QuestItemPrefsCore
 import io.github.fate_grand_automata.prefs.core.ShuffleConfigCore
+import io.github.fate_grand_automata.prefs.core.SpamConfigCore
 import io.github.fate_grand_automata.prefs.core.SupportPrefsCore
 import io.github.fate_grand_automata.scripts.enums.BraveChainEnum
 import io.github.fate_grand_automata.scripts.enums.CardPriorityStyle
-import io.github.fate_grand_automata.scripts.enums.SpamEnum
+import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
 import io.github.fate_grand_automata.scripts.enums.ShuffleCardsEnum
+import io.github.fate_grand_automata.scripts.enums.SpamEnum
 import io.github.fate_grand_automata.scripts.models.NpSpamConfig
-import io.github.fate_grand_automata.scripts.models.ServantSpamConfig
 import io.github.fate_grand_automata.scripts.models.ServantPriorityPerWave
+import io.github.fate_grand_automata.scripts.models.ServantSpamConfig
 import io.github.fate_grand_automata.scripts.models.battle.ChainPriorityPerWave
+import io.github.lib_automata.GameAreaOffsets
+import io.github.lib_automata.Region
+import io.github.lib_automata.Size
 import kotlin.test.Test
 
 class ExecutionProfileCoreTest {
     @Test
     fun `old card start exports import with unused colours and AND for each condition`() {
         val store = MemoryPrefs()
-        store.edit().also { it.import(BattleConfigFile.decode(
-            """{"command_start_mode":"CardCount","command_start_card_count":3,"secondary_start_enabled":true,"secondary_start_card_count":2}"""
-        )) }.apply()
+        store.edit().also {
+            it.import(
+                BattleConfigFile.decode(
+                    """{"command_start_mode":"CardCount","command_start_card_count":3,"secondary_start_enabled":true,"secondary_start_card_count":2}""",
+                ),
+            )
+        }.apply()
         for (prefix in listOf("command_start_", "secondary_start_")) {
             val colours = CommandStartColoursCore(PrefMaker(store), prefix)
             assertThat(colours.buster.get()).isEqualTo(0)
@@ -67,7 +71,9 @@ class ExecutionProfileCoreTest {
             val secondary = CommandStartColoursCore(PrefMaker(storage), "secondary_start_")
             assertThat(listOf(primary.buster.get(), primary.arts.get(), primary.quick.get())).isEqualTo(listOf(1, 2, 3))
             assertThat(primary.combineMode.get()).isEqualTo(CommandStartCombineMode.Or)
-            assertThat(listOf(secondary.buster.get(), secondary.arts.get(), secondary.quick.get())).isEqualTo(listOf(4, 5, 0))
+            assertThat(listOf(secondary.buster.get(), secondary.arts.get(), secondary.quick.get())).isEqualTo(
+                listOf(4, 5, 0),
+            )
             assertThat(secondary.combineMode.get()).isEqualTo(CommandStartCombineMode.And)
         }
         CommandStartColoursCore(PrefMaker(copied), "command_start_").buster.set(5)
@@ -153,7 +159,9 @@ class ExecutionProfileCoreTest {
         val restored = MemoryPrefs()
         restored.edit().also { it.import(BattleConfigFile.decode(BattleConfigFile.encode(store.all))) }.apply()
         val reopened = listOf("", "secondary_", "tertiary_").map { ExecutionProfileCore(PrefMaker(restored), it) }
-        assertThat(reopened.map { it.useChainPriorities.get() }).isEqualTo(listOf(emptyList(), listOf(false, true), emptyList()))
+        assertThat(reopened.map { it.useChainPriorities.get() }).isEqualTo(
+            listOf(emptyList(), listOf(false, true), emptyList()),
+        )
         assertThat(reopened[1].chainPriority.get().toString()).isEqualTo(profiles[1].chainPriority.get().toString())
     }
 
@@ -173,11 +181,17 @@ class ExecutionProfileCoreTest {
         override fun getLong(key: String?, defValue: Long) = data[key] as? Long ?: defValue
         override fun getFloat(key: String?, defValue: Float) = data[key] as? Float ?: defValue
         override fun getBoolean(key: String?, defValue: Boolean) = data[key] as? Boolean ?: defValue
+
         @Suppress("UNCHECKED_CAST")
-        override fun getStringSet(key: String?, defValues: MutableSet<String>?) = (data[key] as? Set<String>)?.toMutableSet() ?: defValues
+        override fun getStringSet(key: String?, defValues: MutableSet<String>?) =
+            (data[key] as? Set<String>)?.toMutableSet() ?: defValues
         override fun contains(key: String?) = data.containsKey(key)
-        override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
-        override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
+        override fun registerOnSharedPreferenceChangeListener(
+            listener: SharedPreferences.OnSharedPreferenceChangeListener?,
+        ) {}
+        override fun unregisterOnSharedPreferenceChangeListener(
+            listener: SharedPreferences.OnSharedPreferenceChangeListener?,
+        ) {}
         override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
             private val changes = mutableMapOf<String, Any?>()
             private var clear = false
@@ -192,8 +206,14 @@ class ExecutionProfileCoreTest {
             override fun putFloat(key: String?, value: Float) = put(key, value)
             override fun putBoolean(key: String?, value: Boolean) = put(key, value)
             override fun remove(key: String?) = put(key, null)
-            override fun clear(): SharedPreferences.Editor { clear = true; return this }
-            override fun commit(): Boolean { apply(); return true }
+            override fun clear(): SharedPreferences.Editor {
+                clear = true
+                return this
+            }
+            override fun commit(): Boolean {
+                apply()
+                return true
+            }
             override fun apply() {
                 if (clear) data.clear()
                 for ((key, value) in changes) if (value == null) data.remove(key) else data[key] = value
@@ -205,13 +225,34 @@ class ExecutionProfileCoreTest {
     fun `weekly chapter and quest choices survive reopening and feed solver by server`() {
         val store = MemoryPrefs()
         fun settings() = io.github.fate_grand_automata.prefs.core.WeeklyRoutePrefsCore(PrefMaker(store))
-        val q1 = io.github.fate_grand_automata.scripts.weekly.RouteQuest(1, 100, 100, "chapter", "spot", "q1", 2, "free", "repeatLast")
+        val q1 = io.github.fate_grand_automata.scripts.weekly.RouteQuest(
+            1,
+            100,
+            100,
+            "chapter",
+            "spot",
+            "q1",
+            2,
+            "free",
+            "repeatLast",
+        )
         val q2 = q1.copy(id = 2, warId = 101, ap = 5)
         val quests = listOf(q1, q2)
-        val mission = io.github.fate_grand_automata.scripts.weekly.RouteMission(1, "clear", 1,
-            io.github.fate_grand_automata.scripts.weekly.MissionKind.QuestClear)
-        fun solve(server: String) = io.github.fate_grand_automata.scripts.weekly.WeeklyRouteSolver.solve(listOf(mission),
-            io.github.fate_grand_automata.scripts.weekly.WeeklyCandidateSettings.candidates(server, quests, settings().disabled.get()), emptySet())
+        val mission = io.github.fate_grand_automata.scripts.weekly.RouteMission(
+            1,
+            "clear",
+            1,
+            io.github.fate_grand_automata.scripts.weekly.MissionKind.QuestClear,
+        )
+        fun solve(server: String) = io.github.fate_grand_automata.scripts.weekly.WeeklyRouteSolver.solve(
+            listOf(mission),
+            io.github.fate_grand_automata.scripts.weekly.WeeklyCandidateSettings.candidates(
+                server,
+                quests,
+                settings().disabled.get(),
+            ),
+            emptySet(),
+        )
         assertThat(settings().disabled.get()).isEqualTo(emptySet())
         assertThat(solve("JP").totalAp).isEqualTo(2L)
         val chapter = io.github.fate_grand_automata.scripts.weekly.WeeklyCandidateSettings.chapterKey("JP", 100)
@@ -265,7 +306,9 @@ class ExecutionProfileCoreTest {
         editor.import(BattleConfigFile.decode(BattleConfigFile.encode(prefs.all)))
         editor.apply()
         val back = ExecutionProfileCore(PrefMaker(restored))
-        assertThat(back.cardPriorityStyles.get()).isEqualTo(listOf(CardPriorityStyle.Affinity, CardPriorityStyle.Servant))
+        assertThat(back.cardPriorityStyles.get()).isEqualTo(
+            listOf(CardPriorityStyle.Affinity, CardPriorityStyle.Servant),
+        )
         assertThat(back.useServantPriorities.get()).isEqualTo(listOf(true, false))
         assertThat(back.cardPriorityStyle.get()).isEqualTo(CardPriorityStyle.Servant)
     }
@@ -450,6 +493,7 @@ class ExecutionProfileCoreTest {
         restoredKr.useStormPod.set(true)
         assertThat(restoredKr.useTeapot.get()).isEqualTo(true)
     }
+
     @Test
     fun `item control defaults on and toggling its opt in preserves launcher item choices`() {
         val store = MemoryPrefs()
@@ -522,6 +566,7 @@ class ExecutionProfileCoreTest {
         bond.ignoredCharacters.set(setOf(0, 2, 6))
         assertThat(bond.ignoredCharacters.get()).isEqualTo(setOf(2))
     }
+
     @Test
     fun `version 090 watched selections keep stop behavior when displayed as ignore checkboxes`() {
         for (watched in listOf(setOf(2), (1..5).toSet(), emptySet())) {
@@ -531,11 +576,12 @@ class ExecutionProfileCoreTest {
             assertThat(bond.ignoredCharacters.get()).isEqualTo((1..5).toSet() - watched)
             val restored = MemoryPrefs()
             restored.edit().also { it.import(BattleConfigFile.decode(BattleConfigFile.encode(store.all))) }.apply()
-            assertThat(io.github.fate_grand_automata.prefs.core.BondPrefsCore(PrefMaker(restored)).ignoredCharacters.get())
+            assertThat(
+                io.github.fate_grand_automata.prefs.core.BondPrefsCore(PrefMaker(restored)).ignoredCharacters.get(),
+            )
                 .isEqualTo((1..5).toSet() - watched)
         }
     }
-
 
     @Test
     fun `direct fallback and strict turns in both profiles survive reopen copy and fga export import`() {

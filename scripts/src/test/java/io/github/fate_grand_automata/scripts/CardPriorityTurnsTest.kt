@@ -39,7 +39,7 @@ class CardPriorityTurnsTest {
         priority: String,
         split: CardPrioritySplit,
         rearrange: List<Boolean> = emptyList(),
-        braveChains: List<BraveChainEnum> = emptyList()
+        braveChains: List<BraveChainEnum> = emptyList(),
     ) {
         val taps = mutableListOf<CommandCard>()
         val state = BattleState().also { it.nextStage() }
@@ -60,7 +60,8 @@ class CardPriorityTurnsTest {
             every { config.cardPriorityStyles } returns emptyList()
             every { config.spam } returns emptyList<ServantSpamConfig>()
             val execution = BattleExecution(config)
-            card = Card(mockk(relaxed = true), tracker, state, caster, mockk<CardParser>(), ApplyBraveChains(), execution)
+            card =
+                Card(mockk(relaxed = true), tracker, state, caster, mockk<CardParser>(), ApplyBraveChains(), execution)
         }
 
         fun click(stage: Int, turn: Int, totalTurn: Int): List<CommandCard> {
@@ -85,7 +86,9 @@ class CardPriorityTurnsTest {
         assertThat(parsed.size).isEqualTo(10)
         assertThat(CardPriorityPerWave.of(parsed.toString()).toString()).isEqualTo(parsed.toString())
         assertThat(parsed.toString().lines().size).isEqualTo(10)
-        assertThat(parsed.atWave(9).take(9).toString()).isEqualTo(CardPriorityPerWave.of(entry2).atWave(0).take(9).toString())
+        assertThat(
+            parsed.atWave(9).take(9).toString(),
+        ).isEqualTo(CardPriorityPerWave.of(entry2).atWave(0).take(9).toString())
     }
 
     @Test
@@ -128,7 +131,7 @@ class CardPriorityTurnsTest {
         val f = Fixture(
             three,
             CardPrioritySplit.Turn,
-            rearrange = listOf(false, false, true)
+            rearrange = listOf(false, false, true),
         )
 
         assertThat(f.click(stage = 0, turn = 0, totalTurn = 0)).containsExactly(*face0.toTypedArray())
@@ -151,7 +154,8 @@ class CardPriorityTurnsTest {
         every { config.commandStartBuster } returns 0
         every { config.commandStartArts } returns 0
         every { config.commandStartQuick } returns 0
-        every { config.commandStartCombineMode } returns io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode.And
+        every { config.commandStartCombineMode } returns
+            io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode.And
         every { config.commandStartMaxTurns } returns 0
         every { config.commandStartStunEnabled } returns false
         every { config.commandStartStunSkip } returns 1
@@ -167,9 +171,14 @@ class CardPriorityTurnsTest {
         val state = BattleState()
         val seen = mutableListOf<Int>()
 
-        state.nextStage(); state.nextTurn(); seen += state.runTotalTurns
-        state.nextTurn(); seen += state.runTotalTurns
-        state.nextStage(); state.nextTurn(); seen += state.runTotalTurns
+        state.nextStage()
+        state.nextTurn()
+        seen += state.runTotalTurns
+        state.nextTurn()
+        seen += state.runTotalTurns
+        state.nextStage()
+        state.nextTurn()
+        seen += state.runTotalTurns
 
         assertThat(seen).containsExactly(1, 2, 3)
         assertThat(state.turn).isEqualTo(0)
@@ -203,7 +212,11 @@ class CardPriorityTurnsTest {
 
     @Test
     fun `turns waiting for the card count start use the first entry`() {
-        val state = BattleState().also { it.nextStage(); it.nextTurn(); it.nextTurn() }
+        val state = BattleState().also {
+            it.nextStage()
+            it.nextTurn()
+            it.nextTurn()
+        }
 
         assertThat(state.commandTotalTurn).isEqualTo(0)
     }

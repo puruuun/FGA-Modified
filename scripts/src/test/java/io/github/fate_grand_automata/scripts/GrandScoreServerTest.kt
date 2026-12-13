@@ -4,9 +4,9 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.prefs.ISupportPreferences
+import io.github.fate_grand_automata.scripts.supportSelection.ISupportScoreReader
 import io.github.fate_grand_automata.scripts.supportSelection.SupportBounds
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreDisplay
-import io.github.fate_grand_automata.scripts.supportSelection.ISupportScoreReader
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScoreSelection
 import io.github.fate_grand_automata.scripts.supportSelection.SupportScores
 import io.github.lib_automata.Region
@@ -47,7 +47,8 @@ class GrandScoreServerTest {
     @Test
     fun `Korean +16 only reads Grand and rejects a support without the compound display`() {
         val f = Fixture(GameServer.Kr, class62 = false, grand16 = true)
-        every { f.reader.read(f.bounds, false, true, -1, -1) } returns SupportScores(null, null, SupportScoreDisplay.Ordinary)
+        every { f.reader.read(f.bounds, false, true, -1, -1) } returns
+            SupportScores(null, null, SupportScoreDisplay.Ordinary)
         assertThat(f.selection.check(f.bounds)).isEqualTo(false)
         verify(exactly = 1) { f.reader.read(f.bounds, false, true, -1, -1) }
         verify(exactly = 0) { f.messages.notify(any()) }
@@ -56,19 +57,22 @@ class GrandScoreServerTest {
     @Test
     fun `Korean +16 accepts the compound display with Grand 16`() {
         val f = Fixture(GameServer.Kr, class62 = false, grand16 = true)
-        every { f.reader.read(f.bounds, false, true, -1, -1) } returns SupportScores(null, 16, SupportScoreDisplay.Compound)
+        every { f.reader.read(f.bounds, false, true, -1, -1) } returns
+            SupportScores(null, 16, SupportScoreDisplay.Compound)
         assertThat(f.selection.check(f.bounds)).isEqualTo(true)
     }
 
     @Test
     fun `Korean with both switches checks Class 62 and Grand 16`() {
         val f = Fixture(GameServer.Kr, class62 = true, grand16 = true)
-        every { f.reader.read(f.bounds, true, true, -1, -1) } returns SupportScores(62, 16, SupportScoreDisplay.Compound)
+        every { f.reader.read(f.bounds, true, true, -1, -1) } returns
+            SupportScores(62, 16, SupportScoreDisplay.Compound)
         assertThat(f.selection.check(f.bounds)).isEqualTo(true)
         verify(exactly = 1) { f.reader.read(f.bounds, true, true, -1, -1) }
 
         val other = Fixture(GameServer.Kr, class62 = true, grand16 = true)
-        every { other.reader.read(other.bounds, true, true, -1, -1) } returns SupportScores(62, null, SupportScoreDisplay.Ordinary)
+        every { other.reader.read(other.bounds, true, true, -1, -1) } returns
+            SupportScores(62, null, SupportScoreDisplay.Ordinary)
         assertThat(other.selection.check(other.bounds)).isEqualTo(false)
     }
 
@@ -84,7 +88,8 @@ class GrandScoreServerTest {
     @Test
     fun `Japanese +16 still reads Grand and raises no notice`() {
         val f = Fixture(GameServer.Jp.Original, class62 = false, grand16 = true)
-        every { f.reader.read(f.bounds, false, true, -1, -1) } returns SupportScores(null, 16, SupportScoreDisplay.Compound)
+        every { f.reader.read(f.bounds, false, true, -1, -1) } returns
+            SupportScores(null, 16, SupportScoreDisplay.Compound)
         assertThat(f.selection.check(f.bounds)).isEqualTo(true)
         verify(exactly = 1) { f.reader.read(f.bounds, false, true, -1, -1) }
         verify(exactly = 0) { f.messages.notify(any()) }
@@ -103,7 +108,8 @@ class GrandScoreServerTest {
     @Test
     fun `+16 with Grand Servant off leaves the class score check unchanged`() {
         val f = Fixture(GameServer.Jp.Original, class62 = true, grand16 = true, grandServant = false)
-        every { f.reader.read(f.bounds, true, false, -1, -1) } returns SupportScores(62, null, SupportScoreDisplay.Ordinary)
+        every { f.reader.read(f.bounds, true, false, -1, -1) } returns
+            SupportScores(62, null, SupportScoreDisplay.Ordinary)
         assertThat(f.selection.check(f.bounds)).isEqualTo(true)
         verify(exactly = 1) { f.reader.read(f.bounds, true, false, -1, -1) }
     }

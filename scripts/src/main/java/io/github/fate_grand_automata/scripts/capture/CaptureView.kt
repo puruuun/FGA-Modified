@@ -12,7 +12,14 @@ object CaptureView {
     const val DEFAULT = "*"
 
     private val OWN_TABLES = listOf(
-        "userGame", "userItem", "userSvt", "userSvtCollection", "userQuest", "userEquip", "userEvent", "userCommandCode",
+        "userGame",
+        "userItem",
+        "userSvt",
+        "userSvtCollection",
+        "userQuest",
+        "userEquip",
+        "userEvent",
+        "userCommandCode",
     )
 
     private val ROUTING = listOf("replaced", "updated", "deleted").flatMap { section ->
@@ -21,11 +28,23 @@ object CaptureView {
 
     private val SETUP_QUEST = listOf("userQuest", "battle", "userBattle").map { "cache.updated.$it" }
 
-    private val RESULT_UPDATED = listOf("userGame", "tblUserGame", "userSvtCollection", "userQuest", "battle", "userBattle")
+    private val RESULT_UPDATED = listOf(
+        "userGame",
+        "tblUserGame",
+        "userSvtCollection",
+        "userQuest",
+        "battle",
+        "userBattle",
+    )
         .map { "cache.updated.$it" }
 
     private val RESULT_SUCCESS = listOf(
-        "resultDropInfos", "phaseClearQp", "firstClearRewardQp", "oldUserGame", "oldUserSvtCollection", "oldUserSvt",
+        "resultDropInfos",
+        "phaseClearQp",
+        "firstClearRewardQp",
+        "oldUserGame",
+        "oldUserSvtCollection",
+        "oldUserSvt",
         "myDeck.svts",
     ).map { "response[0].success.$it" }
 
@@ -69,10 +88,15 @@ object CaptureView {
         val first = node.first
         return when {
             first != null && value is JsonArray -> JsonArray(listOfNotNull(value.firstOrNull()?.let { cut(it, first) }))
-            first == null && value is JsonObject -> JsonObject(LinkedHashMap<String, JsonElement>().also { out ->
-                for ((key, inner) in value) node.children[key]?.let { out[key] = cut(inner, it) }
-            })
+
+            first == null && value is JsonObject -> JsonObject(
+                LinkedHashMap<String, JsonElement>().also { out ->
+                    for ((key, inner) in value) node.children[key]?.let { out[key] = cut(inner, it) }
+                },
+            )
+
             value is JsonPrimitive -> value
+
             else -> JsonNull
         }
     }

@@ -1,7 +1,7 @@
 package io.github.fate_grand_automata.ui.battle_config_item
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -33,8 +33,8 @@ import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.ui.skill_maker.SkillMakerEnemyTarget
 
 private val MinTargetWidth = 440.dp
-internal const val StunDialogSurfaceTag = "stun_dialog_surface"
-internal const val StunDialogActionsTag = "stun_dialog_actions"
+internal const val STUN_DIALOG_SURFACE_TAG = "stun_dialog_surface"
+internal const val STUN_DIALOG_ACTIONS_TAG = "stun_dialog_actions"
 
 @Composable
 internal fun StunTargetPreference(pref: Pref<String>) {
@@ -44,7 +44,7 @@ internal fun StunTargetPreference(pref: Pref<String>) {
     Preference(
         title = stringResource(R.string.command_start_stun_target),
         summary = if (known) "t$code" else stringResource(R.string.command_start_stun_target_none),
-        onClick = { open = true }
+        onClick = { open = true },
     )
     if (open) {
         StunTargetDialog(
@@ -57,7 +57,7 @@ internal fun StunTargetPreference(pref: Pref<String>) {
                 code = ""
                 open = false
             },
-            onDismiss = { open = false }
+            onDismiss = { open = false },
         )
     }
 }
@@ -67,12 +67,12 @@ private fun StunTargetDialog(
     selected: String?,
     onSelect: (String) -> Unit,
     onClear: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
-            modifier = Modifier.fillMaxWidth(0.95f).testTag(StunDialogSurfaceTag)
+            modifier = Modifier.fillMaxWidth(0.95f).testTag(STUN_DIALOG_SURFACE_TAG),
         ) {
             Column {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -84,8 +84,8 @@ private fun StunTargetDialog(
                     }
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(8.dp).testTag(StunDialogActionsTag),
-                    horizontalArrangement = Arrangement.End
+                    modifier = Modifier.fillMaxWidth().padding(8.dp).testTag(STUN_DIALOG_ACTIONS_TAG),
+                    horizontalArrangement = Arrangement.End,
                 ) {
                     TextButton(onClick = onClear) { Text(stringResource(R.string.command_start_stun_target_none)) }
                     TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }

@@ -23,10 +23,7 @@ import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.stringRes
 
 @Composable
-fun ServerSelection(
-    config: BattleConfigCore,
-    modifier: Modifier = Modifier
-) {
+fun ServerSelection(config: BattleConfigCore, modifier: Modifier = Modifier) {
     var server by config.server.remember()
     var expanded by remember { mutableStateOf(false) }
 
@@ -41,16 +38,16 @@ fun ServerSelection(
         ConfigSummaryCell(
             label = stringResource(R.string.p_battle_config_server),
             onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             ConfigSummaryValue(
-                server.asGameServer()?.let { stringResource(it.stringRes) } ?: anyLabel
+                server.asGameServer()?.let { stringResource(it.stringRes) } ?: anyLabel,
             )
         }
 
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
         ) {
             DropdownMenuItem(
                 text = { Text(anyLabel) },
@@ -58,7 +55,7 @@ fun ServerSelection(
                 onClick = {
                     server = BattleConfigCore.Server.NotSet
                     expanded = false
-                }
+                },
             )
 
             // battle configs don't need to know about BetterFGO
@@ -69,7 +66,7 @@ fun ServerSelection(
                     onClick = {
                         server = BattleConfigCore.Server.Set(it)
                         expanded = false
-                    }
+                    },
                 )
             }
         }

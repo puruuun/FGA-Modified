@@ -1,17 +1,18 @@
 package io.github.fate_grand_automata.scripts.supportSelection
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
 /** The global list display cycles normal -> append -> both -> normal. */
 @ScriptScope
-class SupportSkillDisplay @Inject constructor(api: IFgoAutomataApi,
-    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
+class SupportSkillDisplay @Inject constructor(
+    api: IFgoAutomataApi,
+    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
 ) : IFgoAutomataApi by api {
     enum class View { Normal, Append, Both, Unknown }
 
@@ -23,8 +24,14 @@ class SupportSkillDisplay @Inject constructor(api: IFgoAutomataApi,
     fun read(): View = useColor {
         useSameSnapIn {
             val region = locations.support.skillDisplayLabelsRegion
-            val normal = region.exists(images[Images.SupportNormalSkills], similarity = addedTuning.support.similarity(LABEL_SIMILARITY))
-            val append = region.exists(images[Images.SupportAppendSkills], similarity = addedTuning.support.similarity(LABEL_SIMILARITY))
+            val normal = region.exists(
+                images[Images.SupportNormalSkills],
+                similarity = addedTuning.support.similarity(LABEL_SIMILARITY),
+            )
+            val append = region.exists(
+                images[Images.SupportAppendSkills],
+                similarity = addedTuning.support.similarity(LABEL_SIMILARITY),
+            )
             when {
                 normal && append -> View.Both
                 normal -> View.Normal

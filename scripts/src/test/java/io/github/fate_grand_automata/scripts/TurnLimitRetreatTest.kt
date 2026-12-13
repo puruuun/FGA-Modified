@@ -9,12 +9,12 @@ import io.github.fate_grand_automata.scripts.modules.Battle
 import io.github.fate_grand_automata.scripts.modules.CommandStartGate
 import io.github.fate_grand_automata.scripts.modules.TurnLimitRetreat
 import io.github.fate_grand_automata.scripts.modules.Withdraw
-import io.github.lib_automata.ScriptAbortException
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.Location
 import io.github.lib_automata.Match
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
+import io.github.lib_automata.ScriptAbortException
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -32,7 +32,7 @@ class TurnLimitRetreatTest {
         turns: Int = 4,
         stopAfterStreak: Boolean = false,
         streakCount: Int = 3,
-        mode: CommandStartMode = CommandStartMode.Basic
+        mode: CommandStartMode = CommandStartMode.Basic,
     ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val config = mockk<IBattleConfig>(relaxed = true)
@@ -127,24 +127,40 @@ class TurnLimitRetreatTest {
             }
             every { with(api) { any<Location>().click(any()) } } answers {
                 when (firstArg<Location>()) {
-                    retreatClick -> { trace += "retreat"; if (dialogAppearsOnClick) visible += Images.TurnLimitRetreatConfirm }
+                    retreatClick -> {
+                        trace += "retreat"
+                        if (dialogAppearsOnClick) visible += Images.TurnLimitRetreatConfirm
+                    }
+
                     wipeCloseClick -> {
                         trace += "wipe-close"
                         inWipe = false
                         wipeVisible = wipeStaysVisible
                         if (!wipeStaysVisible) visible += Images.Menu
                     }
+
                     okClick -> {
                         trace += "ok"
                         if (inWipe) return@answers
-                        if (ignoredOkTaps > 0) ignoredOkTaps-- else {
+                        if (ignoredOkTaps > 0) {
+                            ignoredOkTaps--
+                        } else {
                             visible.clear()
                             if (closeAppearsOnClick) visible += Images.Close
                             if (retryOnOk) visible += Images.Retry
                         }
                     }
-                    menuXClick -> { trace += "menu-x"; visible.clear() }
-                    closeClick -> { trace += "close"; visible.clear() }
+
+                    menuXClick -> {
+                        trace += "menu-x"
+                        visible.clear()
+                    }
+
+                    closeClick -> {
+                        trace += "close"
+                        visible.clear()
+                    }
+
                     else -> error("Unexpected click")
                 }
             }
@@ -166,7 +182,7 @@ class TurnLimitRetreatTest {
     private fun battle(f: Fixture, state: BattleState, gate: CommandStartGate) = Battle(
         f.api, mockk(relaxed = true), state, f.config, mockk(relaxed = true), mockk(relaxed = true),
         mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-        mockk(relaxed = true), gate, mockk(relaxed = true), f.retreat
+        mockk(relaxed = true), gate, mockk(relaxed = true), f.retreat,
     )
 
     @Test
@@ -179,7 +195,7 @@ class TurnLimitRetreatTest {
         val battle = Battle(
             f.api, mockk(relaxed = true), state, f.config, skills, mockk(relaxed = true),
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-            mockk(relaxed = true), CommandStartGate(f.config), mockk(relaxed = true), f.retreat
+            mockk(relaxed = true), CommandStartGate(f.config), mockk(relaxed = true), f.retreat,
         )
         battle.performBattle()
         assertEquals(4, state.runTotalTurns)
@@ -230,7 +246,7 @@ class TurnLimitRetreatTest {
         f.retreat.execute()
         assertEquals(
             listOf("click-menu", "wait:500ms", "retreat", "wait:500ms", "ok", "wait:1s", "close", "wait:6s"),
-            f.trace
+            f.trace,
         )
         assertEquals(1, f.retreat.count)
         assertEquals(1, f.retreat.streak)
@@ -257,7 +273,10 @@ class TurnLimitRetreatTest {
 
     @Test
     fun `missing close with the connection retry dialog returns to the loop and counts`() {
-        val f = Fixture().also { it.closeAppearsOnClick = false; it.retryOnOk = true }
+        val f = Fixture().also {
+            it.closeAppearsOnClick = false
+            it.retryOnOk = true
+        }
         f.retreat.execute()
         assertFalse("close" in f.trace)
         assertEquals(1, f.trace.count { it == "ok" })
@@ -269,8 +288,19 @@ class TurnLimitRetreatTest {
         val f = Fixture().also { it.ignoredOkTaps = 1 }
         f.retreat.execute()
         assertEquals(
-            listOf("click-menu", "wait:500ms", "retreat", "wait:500ms", "ok", "wait:1s", "ok", "wait:1s", "close", "wait:6s"),
-            f.trace
+            listOf(
+                "click-menu",
+                "wait:500ms",
+                "retreat",
+                "wait:500ms",
+                "ok",
+                "wait:1s",
+                "ok",
+                "wait:1s",
+                "close",
+                "wait:6s",
+            ),
+            f.trace,
         )
         assertEquals(1, f.retreat.count)
         assertEquals(1, f.retreat.streak)
@@ -299,7 +329,8 @@ class TurnLimitRetreatTest {
     @Test
     fun `third attempt without the quest list reappearing fails`() {
         val f = Fixture()
-        f.retreat.execute(); f.retreat.execute()
+        f.retreat.execute()
+        f.retreat.execute()
         val e = assertFailsWith<AutoBattle.BattleExitException> { f.retreat.execute() }
         assertEquals(AutoBattle.ExitReason.TurnLimitRetreatFailed, e.reason)
         f.retreat.onQuestListSeen()
@@ -312,7 +343,9 @@ class TurnLimitRetreatTest {
         val state = BattleState()
         val gate = CommandStartGate(f.config)
         val battle = battle(f, state, gate)
-        state.nextStage(); state.nextTurn(); state.nextTurn()
+        state.nextStage()
+        state.nextTurn()
+        state.nextTurn()
         battle.abandonRun()
         assertEquals(0, state.runs)
         assertEquals(-1, state.stage)
@@ -328,12 +361,15 @@ class TurnLimitRetreatTest {
         every { f.api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
         every { battle.isIdle() } returns true
         if (questListBetween) every { battle.abandonRun() } answers { f.retreat.onQuestListSeen() }
-        every { battle.performBattle() } answers { f.retreat.shouldRetreat(f.config.turnLimitRetreatTurns); Unit }
+        every { battle.performBattle() } answers {
+            f.retreat.shouldRetreat(f.config.turnLimitRetreatTurns)
+            Unit
+        }
         every { f.api.prefs.selectedServerConfigPref.shouldLimitRuns } returns false
         return AutoBattle(
             mockk(relaxed = true), f.api, state, battle, mockk(relaxed = true), mockk(relaxed = true),
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), f.retreat
+            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), f.retreat,
         )
     }
 
@@ -342,7 +378,8 @@ class TurnLimitRetreatTest {
         val f = Fixture(stopAfterStreak = true)
         val state = BattleState()
         val battle = mockk<Battle>(relaxed = true)
-        val exit = assertFailsWith<AutoBattle.ExitException> { entry(f, state, battle, questListBetween = true).script() }
+        val exit =
+            assertFailsWith<AutoBattle.ExitException> { entry(f, state, battle, questListBetween = true).script() }
         assertEquals(AutoBattle.ExitReason.TurnLimitRetreatStreak(3), exit.reason)
         assertEquals(3, exit.state.turnLimitRetreatCount)
         assertEquals(0, exit.state.timesRan)
@@ -362,15 +399,18 @@ class TurnLimitRetreatTest {
     @Test
     fun `a cleared run resets the streak`() {
         val f = Fixture(stopAfterStreak = true)
-        f.retreat.execute(); f.retreat.execute()
+        f.retreat.execute()
+        f.retreat.execute()
         assertEquals(2, f.retreat.streak)
         f.retreat.onRunCleared()
         assertEquals(0, f.retreat.streak)
-        f.retreat.execute(); f.retreat.execute()
+        f.retreat.execute()
+        f.retreat.execute()
         f.retreat.checkStreak()
         f.retreat.onRunCleared()
         f.retreat.onQuestListSeen()
-        f.retreat.execute(); f.retreat.execute()
+        f.retreat.execute()
+        f.retreat.execute()
         f.retreat.checkStreak()
         f.retreat.onQuestListSeen()
         f.retreat.execute()
@@ -380,7 +420,11 @@ class TurnLimitRetreatTest {
     @Test
     fun `streak without the checkbox never stops`() {
         val f = Fixture(stopAfterStreak = false)
-        repeat(5) { f.retreat.onQuestListSeen(); f.retreat.execute(); f.retreat.checkStreak() }
+        repeat(5) {
+            f.retreat.onQuestListSeen()
+            f.retreat.execute()
+            f.retreat.checkStreak()
+        }
         assertEquals(5, f.retreat.streak)
     }
 
@@ -395,7 +439,11 @@ class TurnLimitRetreatTest {
     @Test
     fun `count five lets four retreats continue and stops on the fifth`() {
         val f = Fixture(stopAfterStreak = true, streakCount = 5)
-        repeat(4) { f.retreat.onQuestListSeen(); f.retreat.execute(); f.retreat.checkStreak() }
+        repeat(4) {
+            f.retreat.onQuestListSeen()
+            f.retreat.execute()
+            f.retreat.checkStreak()
+        }
         f.retreat.onQuestListSeen()
         f.retreat.execute()
         val e = assertFailsWith<AutoBattle.BattleExitException> { f.retreat.checkStreak() }
@@ -405,7 +453,11 @@ class TurnLimitRetreatTest {
     @Test
     fun `checkbox off never stops however small the count is`() {
         val f = Fixture(stopAfterStreak = false, streakCount = 1)
-        repeat(30) { f.retreat.onQuestListSeen(); f.retreat.execute(); f.retreat.checkStreak() }
+        repeat(30) {
+            f.retreat.onQuestListSeen()
+            f.retreat.execute()
+            f.retreat.checkStreak()
+        }
         assertEquals(30, f.retreat.streak)
     }
 
@@ -420,9 +472,17 @@ class TurnLimitRetreatTest {
     @Test
     fun `a cleared run resets the streak toward a larger count`() {
         val f = Fixture(stopAfterStreak = true, streakCount = 4)
-        repeat(3) { f.retreat.onQuestListSeen(); f.retreat.execute(); f.retreat.checkStreak() }
+        repeat(3) {
+            f.retreat.onQuestListSeen()
+            f.retreat.execute()
+            f.retreat.checkStreak()
+        }
         f.retreat.onRunCleared()
-        repeat(3) { f.retreat.onQuestListSeen(); f.retreat.execute(); f.retreat.checkStreak() }
+        repeat(3) {
+            f.retreat.onQuestListSeen()
+            f.retreat.execute()
+            f.retreat.checkStreak()
+        }
         assertEquals(3, f.retreat.streak)
     }
 
@@ -435,7 +495,7 @@ class TurnLimitRetreatTest {
         return AutoBattle(
             mockk(relaxed = true), f.api, state, battle, mockk(relaxed = true), f.withdraw,
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), f.retreat
+            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), f.retreat,
         )
     }
 
@@ -492,9 +552,13 @@ class TurnLimitRetreatTest {
     @Test
     fun `wipe then retreat then wipe stops on the third with the checkbox on`() {
         val f = Fixture(turns = 6, stopAfterStreak = true)
-        f.withdraw.withdraw(); f.retreat.checkStreak()
-        f.retreat.onQuestListSeen(); f.retreat.execute(); f.retreat.checkStreak()
-        f.retreat.onQuestListSeen(); f.withdraw.withdraw()
+        f.withdraw.withdraw()
+        f.retreat.checkStreak()
+        f.retreat.onQuestListSeen()
+        f.retreat.execute()
+        f.retreat.checkStreak()
+        f.retreat.onQuestListSeen()
+        f.withdraw.withdraw()
         val e = assertFailsWith<AutoBattle.BattleExitException> { f.retreat.checkStreak() }
         assertEquals(AutoBattle.ExitReason.TurnLimitRetreatStreak(3), e.reason)
         assertEquals(2, f.retreat.wipeCount)
@@ -515,7 +579,8 @@ class TurnLimitRetreatTest {
     @Test
     fun `a wipe does not reset the streak, a cleared run does`() {
         val f = Fixture(stopAfterStreak = true)
-        f.withdraw.withdraw(); f.withdraw.withdraw()
+        f.withdraw.withdraw()
+        f.withdraw.withdraw()
         assertEquals(2, f.retreat.streak)
         val state = BattleState()
         val battle = battle(f, state, CommandStartGate(f.config))
@@ -564,7 +629,8 @@ class TurnLimitRetreatTest {
     @Test
     fun `exit state keeps the wipe and turn limit counts apart`() {
         val f = Fixture(turns = 6)
-        f.withdraw.withdraw(); f.withdraw.withdraw()
+        f.withdraw.withdraw()
+        f.withdraw.withdraw()
         f.retreat.execute()
         assertEquals(3, f.retreat.count)
         assertEquals(2, f.retreat.wipeCount)

@@ -57,7 +57,9 @@ object ChaldeaShare {
             val input = ByteArrayInputStream(bytes)
             val stream = if (bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) {
                 GZIPInputStream(input)
-            } else InflaterInputStream(input)
+            } else {
+                InflaterInputStream(input)
+            }
             val json = stream.use { it.readLimited(MAX_JSON_BYTES).toString(Charsets.UTF_8) }
             Json.parseToJsonElement(json).objectOrFail().also { data ->
                 val actions = data.array("actions") ?: fail(ChaldeaImportError.DATA)

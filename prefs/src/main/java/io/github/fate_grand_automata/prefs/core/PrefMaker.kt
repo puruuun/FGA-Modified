@@ -12,13 +12,10 @@ enum class PrefType {
     String,
     Int,
     Boolean,
-    StringSet
+    StringSet,
 }
 
-class PrefMaker private constructor(
-    private val _prefs: SharedPreferences?,
-    private val schemaOnly: Boolean
-) {
+class PrefMaker private constructor(private val _prefs: SharedPreferences?, private val schemaOnly: Boolean) {
     constructor(prefs: SharedPreferences) : this(_prefs = prefs, schemaOnly = false)
 
     val prefs: SharedPreferences
@@ -56,26 +53,20 @@ class PrefMaker private constructor(
         return if (schemaOnly) SchemaPref(key, default) else PrefImpl(flowPrefs.getObject(key, serializer, default))
     }
 
-    private fun stringAsIntSerializer(default: Int) =
-        object : Serializer<Int> {
-            override fun deserialize(serialized: String) = serialized.toIntOrNull() ?: default
-            override fun serialize(value: Int) = value.toString()
-        }
+    private fun stringAsIntSerializer(default: Int) = object : Serializer<Int> {
+        override fun deserialize(serialized: String) = serialized.toIntOrNull() ?: default
+        override fun serialize(value: Int) = value.toString()
+    }
 
-    fun stringAsInt(key: String, default: Int = 0) =
-        serialized(key, stringAsIntSerializer(default), default)
+    fun stringAsInt(key: String, default: Int = 0) = serialized(key, stringAsIntSerializer(default), default)
 
-    inline fun <reified T : Enum<T>> enum(
-        key: String,
-        default: T
-    ): Pref<T> {
+    inline fun <reified T : Enum<T>> enum(key: String, default: T): Pref<T> {
         val serializer = object : Serializer<T> {
-            override fun deserialize(serialized: String) =
-                try {
-                    enumValueOf(serialized)
-                } catch (e: Exception) {
-                    default
-                }
+            override fun deserialize(serialized: String) = try {
+                enumValueOf(serialized)
+            } catch (e: Exception) {
+                default
+            }
 
             override fun serialize(value: T) = value.name
         }
@@ -89,10 +80,7 @@ class PrefMaker private constructor(
     }
 }
 
-private class SchemaPref<T>(
-    override val key: String,
-    override val defaultValue: T
-) : Pref<T> {
+private class SchemaPref<T>(override val key: String, override val defaultValue: T) : Pref<T> {
     override fun getValue(thisRef: Any, property: KProperty<*>): T = defaultValue
     override fun setValue(thisRef: Any, property: KProperty<*>, value: T) = Unit
     override fun get(): T = defaultValue

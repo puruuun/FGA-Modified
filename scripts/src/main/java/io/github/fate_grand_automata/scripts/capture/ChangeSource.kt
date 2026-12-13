@@ -22,7 +22,8 @@ data class ChangeSource(val group: Group, val path: String? = null, val script: 
      * log readable. Only string names are tolerated: a number, null or object stays a malformed file.
      */
     object GroupSerializer : KSerializer<Group> {
-        override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ChangeSource.Group", PrimitiveKind.STRING)
+        override val descriptor: SerialDescriptor =
+            PrimitiveSerialDescriptor("ChangeSource.Group", PrimitiveKind.STRING)
         override fun serialize(encoder: Encoder, value: Group) = encoder.encodeString(value.name)
         override fun deserialize(decoder: Decoder): Group {
             val name = decoder.decodeString()

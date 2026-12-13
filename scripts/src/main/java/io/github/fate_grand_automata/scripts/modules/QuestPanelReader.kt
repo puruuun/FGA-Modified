@@ -1,11 +1,11 @@
 package io.github.fate_grand_automata.scripts.modules
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.enums.GameServer
-import io.github.fate_grand_automata.scripts.locations.QuestPanelLocations
 import io.github.fate_grand_automata.scripts.locations.QuestPanelAnchor
+import io.github.fate_grand_automata.scripts.locations.QuestPanelLocations
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.lib_automata.OcrText
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
@@ -17,13 +17,21 @@ import kotlin.math.roundToInt
  * [rawNames] is the engine's one reading of the name band, for the log; [spotText] and [rawSpots] come from the
  * enlarged spot ribbon (D-29).
  */
-data class QuestPanel(val free: Boolean, val ap: Int?, val nameCells: Double?, val nameWidthPx: Int?, val nameText: String? = null,
-    val rawNames: List<OcrText> = emptyList(), val spotText: String? = null, val rawSpots: List<OcrText> = emptyList(),
+data class QuestPanel(
+    val free: Boolean,
+    val ap: Int?,
+    val nameCells: Double?,
+    val nameWidthPx: Int?,
+    val nameText: String? = null,
+    val rawNames: List<OcrText> = emptyList(),
+    val spotText: String? = null,
+    val rawSpots: List<OcrText> = emptyList(),
     /**
      * D-37: the tapped spot has two or more free quests and a name was read. The engine maps among every regional
      * name, the spot's own quests included, so its name can be outside them, which then matches nothing.
      */
-    val nameBySpot: Boolean = false)
+    val nameBySpot: Boolean = false,
+)
 
 /** The enlarged spot ribbon read once per frame: the canonical spot name (normalized) or null, and the engine's one reading. */
 data class SpotReading(val text: String?, val raw: List<OcrText>)
@@ -98,14 +106,26 @@ class QuestPanelReader @Inject constructor(
      * [QuestPanelMatch.engineCatalogueMatch] (null when it maps onto none, or the engine gave no text), and the
      * engine's text as the crop's one reading for the log.
      */
-    private fun engineText(crop: Pattern, kind: WeeklyCrop, catalogue: Collection<String>,
-                           normalize: (String) -> String): Pair<String?, List<OcrText>> {
+    private fun engineText(
+        crop: Pattern,
+        kind: WeeklyCrop,
+        catalogue: Collection<String>,
+        normalize: (String) -> String,
+    ): Pair<String?, List<OcrText>> {
         val started = System.nanoTime()
         val (read, why) = engineRead(crop, kind)
         val variants = if (kind.isKorean) QuestPanelMatch.KR_ENGINE_VARIANTS else QuestPanelMatch.ENGINE_VARIANTS
         val text = read?.takeIf { it.field == EngineWeeklyField.Text }
         val match = text?.let {
-            QuestPanelMatch.engineCatalogueMatch(it.text, it.confidence, it.charConfidences, it.charCandidates, catalogue, normalize, variants)
+            QuestPanelMatch.engineCatalogueMatch(
+                it.text,
+                it.confidence,
+                it.charConfidences,
+                it.charCandidates,
+                catalogue,
+                normalize,
+                variants,
+            )
         }
         if (recorder.enabled) recorder.record(kind, crop, read, why, match?.entry, started, match?.rule?.label)
         return match?.entry to listOfNotNull(text?.let { OcrText(it.text, ((it.confidence ?: 0f) * 100).roundToInt()) })
@@ -122,22 +142,33 @@ class QuestPanelReader @Inject constructor(
     fun resetAnchor(): QuestPanelAnchor? = anchors().firstOrNull() ?: label()?.let { full ->
         val half = full.height / 2
         full.crop(Region(0, half, full.width, full.height - half)).use { bottom ->
-            loc.freeSearchBand.findAll(bottom, addedTuning.weekly.similarity(0.85)).maxByOrNull { it.score }?.let { match ->
+            loc.freeSearchBand.findAll(bottom, addedTuning.weekly.similarity(0.85)).maxByOrNull {
+                it.score
+            }?.let { match ->
                 QuestPanelAnchor(match.region.location + io.github.lib_automata.Location(0, -half * 2))
             }
         }
     }?.takeIf { anchor ->
         listOf(anchor.resetStart, anchor.resetEnd).all {
-            it.x >= loc.scriptArea.x && it.x < loc.scriptArea.right && it.y >= loc.scriptArea.y && it.y < loc.scriptArea.bottom
+            it.x >= loc.scriptArea.x && it.x < loc.scriptArea.right && it.y >= loc.scriptArea.y &&
+                it.y < loc.scriptArea.bottom
         }
     }
 
-    fun readAnchored(server: GameServer, anchor: QuestPanelAnchor, questNames: Collection<String>, spot: SpotReading? = null,
-                     spotQuestNames: Collection<String> = emptyList()): QuestPanel = useSameSnapIn {
+    fun readAnchored(
+        server: GameServer,
+        anchor: QuestPanelAnchor,
+        questNames: Collection<String>,
+        spot: SpotReading? = null,
+        spotQuestNames: Collection<String> = emptyList(),
+    ): QuestPanel = useSameSnapIn {
         if (!anchor.fits(loc.scriptArea)) return@useSameSnapIn QuestPanel(false, null, null, null)
         val mark = label() ?: return@useSameSnapIn QuestPanel(false, null, null, null)
         if (!Region(anchor.mark.x, anchor.mark.y, mark.width * 2, mark.height * 2)
-                .exists(mark, similarity = addedTuning.weekly.similarity(FREE_SIMILARITY))) return@useSameSnapIn QuestPanel(false, null, null, null)
+                .exists(mark, similarity = addedTuning.weekly.similarity(FREE_SIMILARITY))
+        ) {
+            return@useSameSnapIn QuestPanel(false, null, null, null)
+        }
         val ap = anchor.ap.getPattern("anchored_panel_ap").use { image -> apOf(image, WeeklyCrop.PanelAp) }
         anchor.name.getPattern("anchored_panel_name").use { band ->
             val width = band.grayPixels()?.let { QuestPanelMatch.inkExtent(it, band.width, band.height) }
@@ -147,10 +178,17 @@ class QuestPanelReader @Inject constructor(
             // read of another spot's quest stays that quest (a mismatch) instead of becoming its in-scope neighbour.
             val nameCatalogue = (questNames + scoped).distinct()
             val kind = textKind(server, WeeklyCrop.Name)
-            val (name, reads) = if (kind == null || nameCatalogue.isEmpty()) null to emptyList()
-                else QuestPanelMatch.inkCrop(band).use { crop -> engineText(crop, kind, nameCatalogue, QuestPanelMatch::normalizedName) }
-            QuestPanel(true, ap, width?.let { QuestPanelMatch.cellsOf(it, server) }, width, name,
-                reads, spot?.text, spot?.raw.orEmpty(), nameBySpot = scoped.isNotEmpty() && name != null)
+            val (name, reads) = if (kind == null || nameCatalogue.isEmpty()) {
+                null to emptyList()
+            } else {
+                QuestPanelMatch.inkCrop(band).use { crop ->
+                    engineText(crop, kind, nameCatalogue, QuestPanelMatch::normalizedName)
+                }
+            }
+            QuestPanel(
+                true, ap, width?.let { QuestPanelMatch.cellsOf(it, server) }, width, name,
+                reads, spot?.text, spot?.raw.orEmpty(), nameBySpot = scoped.isNotEmpty() && name != null,
+            )
         }
     }
 
@@ -159,7 +197,9 @@ class QuestPanelReader @Inject constructor(
         val kind = textKind(server, WeeklyCrop.Spot)
         if (kind == null || spotNames.isEmpty()) return SpotReading(null, emptyList())
         val (spot, raw) = loc.enlargedSpotName.getPattern("enlarged_spot_name_engine").use { band ->
-            QuestPanelMatch.inkCrop(band).use { crop -> engineText(crop, kind, spotNames, QuestPanelMatch::normalizedSpot) }
+            QuestPanelMatch.inkCrop(band).use { crop ->
+                engineText(crop, kind, spotNames, QuestPanelMatch::normalizedSpot)
+            }
         }
         return SpotReading(spot, raw)
     }
@@ -171,18 +211,27 @@ class QuestPanelReader @Inject constructor(
     fun evidence(anchor: QuestPanelAnchor): Pattern? = runCatching {
         anchor.name.getPattern("evidence_name").use { name ->
             loc.enlargedSpotName.getPattern("evidence_spot").use { spot ->
-                name.stackedWith(spot).use { stacked -> stacked.resize(io.github.lib_automata.Size(stacked.width * 2, stacked.height * 2)) }
+                name.stackedWith(spot).use { stacked ->
+                    stacked.resize(
+                        io.github.lib_automata.Size(
+                            stacked.width * 2,
+                            stacked.height * 2,
+                        ),
+                    )
+                }
             }
         }
     }.getOrNull()
 
     /** [slot] is the panel's place in the spot's panel list, 0 for the uppermost. */
-    fun isFree(slot: Int = 0): Boolean =
-        label()?.let { loc.slot(loc.freeLabel, slot).exists(it, similarity = addedTuning.weekly.similarity(FREE_SIMILARITY)) } == true
+    fun isFree(slot: Int = 0): Boolean = label()?.let {
+        loc.slot(loc.freeLabel, slot).exists(it, similarity = addedTuning.weekly.similarity(FREE_SIMILARITY))
+    } ==
+        true
 }
 
 object QuestPanelMatch {
-    fun label(verdict: PanelVerdict): String = when(verdict) {
+    fun label(verdict: PanelVerdict): String = when (verdict) {
         PanelVerdict.Match -> "Match"
         PanelVerdict.NotFree -> "NotFree"
         PanelVerdict.NoPanel -> "NoPanel"
@@ -191,14 +240,18 @@ object QuestPanelMatch {
         is PanelVerdict.NameMismatch -> "NameMismatch"
     }
 
-    fun normalizedName(s: String): String = java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFKC).filterNot { it.isWhitespace() }
+    fun normalizedName(s: String): String =
+        java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC).filterNot {
+            it.isWhitespace()
+        }
+
     /** Production navigation requires actual name characters, never just a matching glyph count. */
-    fun strictVerdict(panel: QuestPanel, expectedAp: Int, expectedName: String, server: GameServer): PanelVerdict {
-        return verdict(panel, expectedAp, expectedName, server)
-    }
+    fun strictVerdict(panel: QuestPanel, expectedAp: Int, expectedName: String, server: GameServer): PanelVerdict =
+        verdict(panel, expectedAp, expectedName, server)
 
     /** Dash-like characters the recogniser swaps for each other in spot names (long vowel mark, minus, hyphens). */
     private const val DASHES = "ー－−–—‐―-"
+
     /** Ribbon outline pieces the recogniser reads as stray symbols at either end of a spot name. */
     private const val NOISE_ENDS = "_^<>,.~|'\"ゝヽ、。:;"
 
@@ -213,7 +266,8 @@ object QuestPanelMatch {
     private fun fullEditDistance(a: String, b: String): Int {
         var row = IntArray(b.length + 1) { it }
         for (i in a.indices) {
-            val next = IntArray(b.length + 1); next[0] = i + 1
+            val next = IntArray(b.length + 1)
+            next[0] = i + 1
             for (j in b.indices) next[j + 1] = minOf(next[j] + 1, row[j + 1] + 1, row[j] + if (a[i] == b[j]) 0 else 1)
             row = next
         }
@@ -227,10 +281,15 @@ object QuestPanelMatch {
      */
     fun matchBy(panel: QuestPanel, expectedName: String, expectedSpot: String, freeQuests: Int): String? {
         if (!panel.free) return null
-        if (panel.nameText != null) return (if (panel.nameBySpot) "quest-name-spot" else "quest-name")
-            .takeIf { normalizedName(panel.nameText) == normalizedName(expectedName) }
+        if (panel.nameText != null) {
+            return (if (panel.nameBySpot) "quest-name-spot" else "quest-name")
+                .takeIf { normalizedName(panel.nameText) == normalizedName(expectedName) }
+        }
         if (freeQuests != 1 || expectedSpot.isBlank() || panel.spotText == null ||
-            normalizedSpot(panel.spotText) != normalizedSpot(expectedSpot)) return null
+            normalizedSpot(panel.spotText) != normalizedSpot(expectedSpot)
+        ) {
+            return null
+        }
         val cells = panel.nameCells ?: return null
         val expected = nameCells(expectedName)
         return "spot-name+cells".takeIf { kotlin.math.abs(cells - expected) <= nameTolerance(expected) }
@@ -239,6 +298,7 @@ object QuestPanelMatch {
     /** Ink width of one full-width glyph at 720p: JP kana and kanji, KR hangul. Measured on the owner captures. */
     private const val JP_CELL_PX = 18.3
     private const val KR_CELL_PX = 16.5
+
     /** A space is about half a glyph; Latin letters, digits and symbols are narrower than a CJK glyph. */
     private const val SPACE_CELLS = 0.45
     private const val NARROW_CELLS = 0.6
@@ -271,7 +331,10 @@ object QuestPanelMatch {
         val high = sorted[(sorted.size * 0.995).toInt().coerceAtMost(sorted.size - 1)]
         if (high - median < 40) return null
         val threshold = median + 0.6 * (high - median)
-        val columns = (0 until width).filter { x -> (0 until height).count { y -> values[y * width + x] >= threshold } >= 2 }
+        val columns = (0 until width).filter { x ->
+            (0 until height).count { y -> values[y * width + x] >= threshold } >=
+                2
+        }
         return if (columns.isEmpty()) null else columns.last() - columns.first() + 1
     }
 
@@ -283,11 +346,21 @@ object QuestPanelMatch {
         val high = sorted[(sorted.size * 0.995).toInt().coerceAtMost(sorted.lastIndex)]
         if (high - median < 40) return null
         val threshold = median + 0.6 * (high - median)
-        val xs = (0 until width).filter { x -> (0 until height).count { y -> (gray[y * width + x].toInt() and 255) >= threshold } >= 2 }
+        val xs = (0 until width).filter { x ->
+            (0 until height).count { y ->
+                (gray[y * width + x].toInt() and 255) >=
+                    threshold
+            } >=
+                2
+        }
         if (xs.isEmpty()) return null
-        val ys = (0 until height).filter { y -> xs.count { x -> (gray[y * width + x].toInt() and 255) >= threshold } >= 2 }
+        val ys = (0 until height).filter { y ->
+            xs.count { x -> (gray[y * width + x].toInt() and 255) >= threshold } >=
+                2
+        }
         if (ys.isEmpty()) return null
-        val left = maxOf(0, xs.first() - 2); val top = maxOf(0, ys.first() - 2)
+        val left = maxOf(0, xs.first() - 2)
+        val top = maxOf(0, ys.first() - 2)
         return Region(left, top, minOf(width, xs.last() + 3) - left, minOf(height, ys.last() + 3) - top)
     }
 
@@ -354,7 +427,8 @@ object QuestPanelMatch {
     val KR_ENGINE_VARIANTS: Map<Char, Char> = emptyMap()
 
     /** [s] with [variants] folded: the form the engine match compares. */
-    fun engineFold(s: String, variants: Map<Char, Char> = ENGINE_VARIANTS): String = s.map { variants[it] ?: it }.joinToString("")
+    fun engineFold(s: String, variants: Map<Char, Char> = ENGINE_VARIANTS): String =
+        s.map { variants[it] ?: it }.joinToString("")
 
     /**
      * One character of a normalized and folded engine text, with the confidence and candidates of the code point it
@@ -371,8 +445,13 @@ object QuestPanelMatch {
      * (𝑢 to u) lines up like any other. A code point's candidates count only when there are
      * [EngineCandidate.PER_CHARACTER] of them, the classes the residual bound of [rivalProbability] leaves out.
      */
-    private fun normalizedPieces(text: String, confidences: List<Float>, candidates: List<List<EngineCandidate>>,
-                                 normalize: (String) -> String, variants: Map<Char, Char>): List<Piece>? {
+    private fun normalizedPieces(
+        text: String,
+        confidences: List<Float>,
+        candidates: List<List<EngineCandidate>>,
+        normalize: (String) -> String,
+        variants: Map<Char, Char>,
+    ): List<Piece>? {
         val codePoints = text.codePoints().toArray()
         if (codePoints.size != confidences.size) return null
         val withCandidates = candidates.size == codePoints.size
@@ -406,10 +485,12 @@ object QuestPanelMatch {
     internal fun separatingRivals(entry: String, other: String): Map<Int, Set<Char?>> {
         val (forward, backward, total) = alignmentTables(entry, other)
         val rivals = sortedMapOf<Int, MutableSet<Char?>>()
-        for (i in entry.indices) for (j in 0..other.length) {
-            if (forward[i][j] + 1 + backward[i + 1][j] == total) rivals.getOrPut(i) { mutableSetOf() } += null
-            if (j < other.length && entry[i] != other[j] && forward[i][j] + 1 + backward[i + 1][j + 1] == total) {
-                rivals.getOrPut(i) { mutableSetOf() } += other[j]
+        for (i in entry.indices) {
+            for (j in 0..other.length) {
+                if (forward[i][j] + 1 + backward[i + 1][j] == total) rivals.getOrPut(i) { mutableSetOf() } += null
+                if (j < other.length && entry[i] != other[j] && forward[i][j] + 1 + backward[i + 1][j + 1] == total) {
+                    rivals.getOrPut(i) { mutableSetOf() } += other[j]
+                }
             }
         }
         return rivals
@@ -422,16 +503,36 @@ object QuestPanelMatch {
         val n = entry.length
         val m = other.length
         val forward = Array(n + 1) { IntArray(m + 1) }
-        for (i in 0..n) for (j in 0..m) forward[i][j] = when {
-            i == 0 -> j
-            j == 0 -> i
-            else -> minOf(forward[i - 1][j] + 1, forward[i][j - 1] + 1, forward[i - 1][j - 1] + if (entry[i - 1] == other[j - 1]) 0 else 1)
+        for (i in 0..n) {
+            for (j in 0..m) {
+                forward[i][j] = when {
+                    i == 0 -> j
+
+                    j == 0 -> i
+
+                    else -> minOf(
+                        forward[i - 1][j] + 1,
+                        forward[i][j - 1] + 1,
+                        forward[i - 1][j - 1] + if (entry[i - 1] == other[j - 1]) 0 else 1,
+                    )
+                }
+            }
         }
         val backward = Array(n + 1) { IntArray(m + 1) }
-        for (i in n downTo 0) for (j in m downTo 0) backward[i][j] = when {
-            i == n -> m - j
-            j == m -> n - i
-            else -> minOf(backward[i + 1][j] + 1, backward[i][j + 1] + 1, backward[i + 1][j + 1] + if (entry[i] == other[j]) 0 else 1)
+        for (i in n downTo 0) {
+            for (j in m downTo 0) {
+                backward[i][j] = when {
+                    i == n -> m - j
+
+                    j == m -> n - i
+
+                    else -> minOf(
+                        backward[i + 1][j] + 1,
+                        backward[i][j + 1] + 1,
+                        backward[i + 1][j + 1] + if (entry[i] == other[j]) 0 else 1,
+                    )
+                }
+            }
         }
         return Triple(forward, backward, forward[n][m])
     }
@@ -447,7 +548,9 @@ object QuestPanelMatch {
             if (i == entry.length && j == other.length) return@getOrPut setOf(emptySet())
             val here = forward[i][j]
             val out = mutableSetOf<Set<Int>>()
-            if (i < entry.length && j < other.length && here + backward[i + 1][j + 1] + (if (entry[i] == other[j]) 0 else 1) == total) {
+            if (i < entry.length && j < other.length &&
+                here + backward[i + 1][j + 1] + (if (entry[i] == other[j]) 0 else 1) == total
+            ) {
                 out += walk(i + 1, j + 1).map { if (entry[i] == other[j]) it else it + i }
             }
             if (i < entry.length && here + 1 + backward[i + 1][j] == total) out += walk(i + 1, j).map { it + i }
@@ -480,37 +583,56 @@ object QuestPanelMatch {
      * stand for more than one character (a class whose text is not one character, or one that NFKC expands, Ⅳ to IV),
      * which counts against every rival.
      */
-    private fun candidateForm(candidate: EngineCandidate, normalize: (String) -> String, variants: Map<Char, Char>): String? = when {
+    private fun candidateForm(
+        candidate: EngineCandidate,
+        normalize: (String) -> String,
+        variants: Map<Char, Char>,
+    ): String? = when {
         candidate.codePoint == EngineCandidate.BLANK -> ""
+
         candidate.codePoint < 0 -> null
-        else -> engineFold(normalize(String(Character.toChars(candidate.codePoint))), variants).takeIf { it.length <= 1 }
+
+        else -> engineFold(normalize(String(Character.toChars(candidate.codePoint))), variants).takeIf {
+            it.length <= 1
+        }
     }
 
     /**
      * Whether [candidates] are a probability distribution's three largest values: none below 0 and together not above
      * 1 beyond [ENGINE_CANDIDATE_SUM_TOLERANCE].
      */
-    private fun distribution(candidates: List<EngineCandidate>): Boolean =
-        candidates.all { it.probability >= 0f } && candidates.sumOf { it.probability.toDouble() } <= 1.0 + ENGINE_CANDIDATE_SUM_TOLERANCE
+    private fun distribution(candidates: List<EngineCandidate>): Boolean = candidates.all { it.probability >= 0f } &&
+        candidates.sumOf { it.probability.toDouble() } <= 1.0 + ENGINE_CANDIDATE_SUM_TOLERANCE
 
     /**
      * Whether a candidate of form [form] (see [candidateForm]) at the step of the read's character [i] emits nothing:
      * the blank or a class the normalization removes (""), or the character next to it in [read], which the CTC
      * decoder merges into that character's run.
      */
-    private fun emitsNothing(form: String?, read: String, i: Int): Boolean =
-        form == "" || (form != null && ((i > 0 && form == read[i - 1].toString()) || (i + 1 < read.length && form == read[i + 1].toString())))
+    private fun emitsNothing(form: String?, read: String, i: Int): Boolean = form == "" ||
+        (
+            form != null &&
+                ((i > 0 && form == read[i - 1].toString()) || (i + 1 < read.length && form == read[i + 1].toString()))
+            )
 
     /**
      * The probability [piece] (the read's character [i]) has as its own character: its confidence plus every other
      * candidate that is the same character after [normalize] and [variants] (涙 with 淚, whichever of the two the
      * engine put first), unless that is also the character next to it, which [rivalProbability] counts instead.
      */
-    private fun ownProbability(piece: Piece, candidates: List<EngineCandidate>, read: String, i: Int,
-                               normalize: (String) -> String, variants: Map<Char, Char>): Double =
-        piece.confidence.toDouble() + candidates.drop(1).filter {
-            candidateForm(it, normalize, variants).let { form -> form == piece.char.toString() && !emitsNothing(form, read, i) }
-        }.sumOf { it.probability.toDouble() }
+    private fun ownProbability(
+        piece: Piece,
+        candidates: List<EngineCandidate>,
+        read: String,
+        i: Int,
+        normalize: (String) -> String,
+        variants: Map<Char, Char>,
+    ): Double = piece.confidence.toDouble() + candidates.drop(1).filter {
+        candidateForm(it, normalize, variants).let { form ->
+            form == piece.char.toString() &&
+                !emitsNothing(form, read, i)
+        }
+    }.sumOf { it.probability.toDouble() }
 
     /**
      * The probability that the step of the read's character [i] reads as one of [rivals] (the neighbours' characters
@@ -527,11 +649,20 @@ object QuestPanelMatch {
      * repeat steps, or the rival spread over several classes, can exceed it, and the three candidates per character
      * do not show those steps. Counting nothing at every position is the best guard one step's candidates give.
      */
-    private fun rivalProbability(candidates: List<EngineCandidate>, rivals: Set<Char?>, read: String, i: Int,
-                                 normalize: (String) -> String, variants: Map<Char, Char>): Double {
+    private fun rivalProbability(
+        candidates: List<EngineCandidate>,
+        rivals: Set<Char?>,
+        read: String,
+        i: Int,
+        normalize: (String) -> String,
+        variants: Map<Char, Char>,
+    ): Double {
         val targets = rivals.filterNotNull().map { it.toString() }.toSet()
         val listed = candidates.drop(1).filter {
-            candidateForm(it, normalize, variants).let { form -> form == null || form in targets || emitsNothing(form, read, i) }
+            candidateForm(it, normalize, variants).let { form ->
+                form == null || form in targets ||
+                    emitsNothing(form, read, i)
+            }
         }.sumOf { it.probability.toDouble() }
         // Within the tolerance [distribution] allows, the three may sum just above 1: then nothing is left out.
         val residual = maxOf(0.0, 1.0 - candidates.sumOf { it.probability.toDouble() })
@@ -566,13 +697,21 @@ object QuestPanelMatch {
      * of them, and the answer can be outside a spot's scope (the caller then sees a different name and stops). A NaN or
      * missing confidence never counts; a character without its three candidates never separates.
      */
-    fun engineCatalogueMatch(text: String, confidence: Float?, charConfidences: List<Float>,
-                             charCandidates: List<List<EngineCandidate>>, catalogue: Collection<String>,
-                             normalize: (String) -> String, variants: Map<Char, Char> = ENGINE_VARIANTS): EngineCatalogueMatch? {
+    fun engineCatalogueMatch(
+        text: String,
+        confidence: Float?,
+        charConfidences: List<Float>,
+        charCandidates: List<List<EngineCandidate>>,
+        catalogue: Collection<String>,
+        normalize: (String) -> String,
+        variants: Map<Char, Char> = ENGINE_VARIANTS,
+    ): EngineCatalogueMatch? {
         if (confidence == null) return null
         val read = engineFold(normalize(text), variants)
         if (read.isEmpty()) return null
-        val entries = catalogue.map(normalize).filter { it.isNotEmpty() }.distinct().groupBy { engineFold(it, variants) }
+        val entries = catalogue.map(normalize).filter {
+            it.isNotEmpty()
+        }.distinct().groupBy { engineFold(it, variants) }
         val keys = entries.keys.toList()
         val spelled = entries[read]
         val pieces = normalizedPieces(text, charConfidences, charCandidates, normalize, variants)
@@ -581,7 +720,12 @@ object QuestPanelMatch {
             if (spelled.size != 1 || !(compared >= ENGINE_EXACT_MIN_CONFIDENCE)) return null
             val neighbours = keys.filter { it != read && fullEditDistance(read, it) <= ENGINE_NEIGHBOUR_EDITS }
             val rivals = mutableMapOf<Int, MutableSet<Char?>>()
-            for (neighbour in neighbours) for ((i, chars) in separatingRivals(read, neighbour)) rivals.getOrPut(i) { mutableSetOf() } += chars
+            for (neighbour in neighbours) {
+                for ((i, chars) in separatingRivals(read, neighbour)) {
+                    rivals.getOrPut(i) { mutableSetOf() } +=
+                        chars
+                }
+            }
             if (rivals.isEmpty()) return EngineCatalogueMatch(spelled.single(), EngineRule.Exact)
             if (pieces == null || pieces.size != read.length) return null
             val own = HashMap<Int, Double>()
@@ -592,7 +736,14 @@ object QuestPanelMatch {
                 own[i] = ownProbability(pieces[i], candidates, read, i, normalize, variants)
                 if (!(own.getValue(i) >= ENGINE_SEPARATING_MIN_OWN)) return null
                 rival[i] = rivalProbability(candidates, chars, read, i, normalize, variants)
-                if (!(own.getValue(i) / (own.getValue(i) + rival.getValue(i)) >= ENGINE_SEPARATING_MIN_SHARE)) return null
+                if (!(
+                        own.getValue(
+                            i,
+                        ) / (own.getValue(i) + rival.getValue(i)) >= ENGINE_SEPARATING_MIN_SHARE
+                        )
+                ) {
+                    return null
+                }
             }
             for (neighbour in neighbours) {
                 // Only insertions (the text with characters added) leave nothing of the read to weigh; see above.
@@ -615,7 +766,12 @@ object QuestPanelMatch {
 
     fun verdict(panel: QuestPanel, expectedAp: Int, expectedName: String, server: GameServer): PanelVerdict {
         if (!panel.free) return PanelVerdict.NotFree
-        return if (panel.nameText != null && normalizedName(panel.nameText) == normalizedName(expectedName)) PanelVerdict.Match
-        else PanelVerdict.NameMismatch(panel.nameCells ?: 0.0, nameCells(expectedName))
+        return if (panel.nameText != null &&
+            normalizedName(panel.nameText) == normalizedName(expectedName)
+        ) {
+            PanelVerdict.Match
+        } else {
+            PanelVerdict.NameMismatch(panel.nameCells ?: 0.0, nameCells(expectedName))
+        }
     }
 }

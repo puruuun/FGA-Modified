@@ -59,10 +59,14 @@ class PreferredScoreWithoutServantTest {
             val noblePhantasm = mockk<NoblePhantasmSelection>()
             every { noblePhantasm.check(any(), any()) } returns true
             preferred = PreferredSupportSelection(
-                prefs, api, finder, mockk(relaxed = true), mockk<SupportSelectionGrandChecker>(relaxed = true), servants, ces,
+                prefs, api, finder,
+                mockk(
+                    relaxed = true,
+                ),
+                mockk<SupportSelectionGrandChecker>(relaxed = true), servants, ces,
                 mockk<FriendSelection>(relaxed = true),
                 mockk<AppendSkillSelection>(relaxed = true).also { every { it.enabled } returns false },
-                score, np, noblePhantasm, mockk(relaxed = true)
+                score, np, noblePhantasm, mockk(relaxed = true),
             )
         }
     }

@@ -1,7 +1,16 @@
 package io.github.fate_grand_automata.scripts
-
-import io.github.fate_grand_automata.scripts.event.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.event.EventProgress
+import io.github.fate_grand_automata.scripts.event.StepStatus
+import io.github.fate_grand_automata.scripts.event.Walkthrough
+import io.github.fate_grand_automata.scripts.event.WalkthroughInput
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
+import io.github.fate_grand_automata.scripts.event.WalkthroughStep
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WalkthroughCurrentTest {
     private val input = WalkFixtures.input80476
@@ -36,7 +45,14 @@ class WalkthroughCurrentTest {
                 val item = current.remaining.single { it.quest.id == id }
                 assertEquals(after.items.single { it.quest.id == id }.count, item.count)
                 assertTrue(item.count >= 2)
-                assertTrue(current.untilNextStory.filterIsInstance<WalkthroughStep.FirstClears>().none { f -> f.quests.any { it.id == id } })
+                assertTrue(
+                    current.untilNextStory.filterIsInstance<WalkthroughStep.FirstClears>().none { f ->
+                        f.quests.any {
+                            it.id ==
+                                id
+                        }
+                    },
+                )
             }
         }
     }
@@ -44,7 +60,7 @@ class WalkthroughCurrentTest {
     @Test fun `current after the story shows after-story and ex`() {
         val progress = EventProgress(
             missionStates = input.missions.missions.associate { it.id to 4 },
-            questClears = (input.war.oneTime.map { it.id } + input.free.map { it.id }).associateWith { 1 }
+            questClears = (input.war.oneTime.map { it.id } + input.free.map { it.id }).associateWith { 1 },
         )
         for (mode in modes) {
             val current = Walkthrough.current(input, mode, progress, input.eventEnd - 1)
@@ -96,16 +112,21 @@ class WalkthroughCurrentTest {
     }
 
     @Test fun `JP-style current uses only open data`() {
-        val latest = (input.war.free.map { it.openedAt } + input.missions.missions.mapNotNull { it.gates.openAt } +
-            input.war.oneTime.map { it.openedAt }).max()
+        val latest = (
+            input.war.free.map { it.openedAt } + input.missions.missions.mapNotNull { it.gates.openAt } +
+                input.war.oneTime.map { it.openedAt }
+            ).max()
         for (mode in modes) {
             val steps = Walkthrough.current(input, mode, null, start).untilNextStory
             steps.filterIsInstance<WalkthroughStep.Opens>().forEach { assertTrue(it.at <= latest) }
         }
         val partial = WalkthroughInput(
-            input.missions, input.war.copy(free = input.war.free.filter { it.openedAt <= start + 86400 }),
+            input.missions,
+            input.war.copy(free = input.war.free.filter { it.openedAt <= start + 86400 }),
             input.free.filter { q -> input.war.free.first { it.quest.id == q.id }.openedAt <= start + 86400 },
-            input.story, start, start + 86400
+            input.story,
+            start,
+            start + 86400,
         )
         val steps = Walkthrough.current(partial, WalkthroughMode.TopFirst, null, start).untilNextStory
         steps.filterIsInstance<WalkthroughStep.Opens>().forEach { assertTrue(it.at <= start + 86400) }
@@ -114,7 +135,7 @@ class WalkthroughCurrentTest {
     @Test fun `late account current reaches the next story`() {
         val progress = EventProgress(
             missionStates = mapOf(80476001 to 4),
-            questClears = mapOf(94097601 to 1, 94097602 to 1)
+            questClears = mapOf(94097601 to 1, 94097602 to 1),
         )
         for (mode in modes) {
             val steps = Walkthrough.current(input, mode, progress, 1771387200L).untilNextStory
@@ -122,19 +143,34 @@ class WalkthroughCurrentTest {
             assertTrue(
                 steps.any { it is WalkthroughStep.FirstClears } ||
                     steps.any { it is WalkthroughStep.StoryClear && it.quests.any { q -> q.id == 94097603 } },
-                "$mode $steps"
+                "$mode $steps",
             )
         }
     }
 
     @Test fun `current marks uncleared free quests with unknown conditions as unverified`() {
         val base = mapOf(94097601 to 1, 94097602 to 1)
-        val current = Walkthrough.current(input, WalkthroughMode.TopFirst, EventProgress(questClears = base), 1771387200L)
-        val firsts = current.untilNextStory.filterIsInstance<WalkthroughStep.FirstClears>().flatMap { it.quests.map { q -> q.id } }
+        val current = Walkthrough.current(
+            input,
+            WalkthroughMode.TopFirst,
+            EventProgress(questClears = base),
+            1771387200L,
+        )
+        val firsts = current.untilNextStory.filterIsInstance<WalkthroughStep.FirstClears>().flatMap {
+            it.quests.map { q -> q.id }
+        }
         assertTrue(94097701 in firsts)
         assertTrue(94097701 in current.unverified.map { it.id })
 
-        val cleared = Walkthrough.current(input, WalkthroughMode.TopFirst, EventProgress(questClears = base + (94097701 to 1)), 1771387200L)
+        val cleared = Walkthrough.current(
+            input,
+            WalkthroughMode.TopFirst,
+            EventProgress(
+                questClears =
+                base + (94097701 to 1),
+            ),
+            1771387200L,
+        )
         assertFalse(94097701 in cleared.unverified.map { it.id })
         val nothing = Walkthrough.current(input, WalkthroughMode.TopFirst, null, 1771387200L)
         assertTrue(nothing.unverified.isEmpty())

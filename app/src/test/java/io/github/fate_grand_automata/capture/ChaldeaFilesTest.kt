@@ -3,7 +3,11 @@ package io.github.fate_grand_automata.capture
 import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.Locale
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ChaldeaFilesTest {
     private val old = "chaldea-kr-7001-20261104-0901.json"
@@ -13,15 +17,23 @@ class ChaldeaFilesTest {
         GregorianCalendar(year, month - 1, day, hour, minute, second).timeInMillis
 
     @Test fun filenameHasZeroPaddedLocalMinute() {
-        assertEquals("chaldea-account-7001-20261104-0901.json", ChaldeaFiles.name("7001", localTime(2026, 11, 4, 9, 1, 59)))
+        assertEquals(
+            "chaldea-account-7001-20261104-0901.json",
+            ChaldeaFiles.name("7001", localTime(2026, 11, 4, 9, 1, 59)),
+        )
     }
 
     @Test fun filenameDoesNotDependOnDefaultLocale() {
         val before = Locale.getDefault()
         try {
             Locale.setDefault(Locale.forLanguageTag("ar"))
-            assertEquals("chaldea-account-7001-20261104-0901.json", ChaldeaFiles.name("7001", localTime(2026, 11, 4, 9, 1)))
-        } finally { Locale.setDefault(before) }
+            assertEquals(
+                "chaldea-account-7001-20261104-0901.json",
+                ChaldeaFiles.name("7001", localTime(2026, 11, 4, 9, 1)),
+            )
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 
     @Test fun keepsNewestOfUnsortedNames() {
@@ -29,8 +41,14 @@ class ChaldeaFilesTest {
     }
 
     @Test fun neverDeletesForeignNames() {
-        val foreign = listOf("account.json", "fga-capture-ca.cer", "chaldea-jp-20261104-0901.json",
-            "chaldea-kr-20261104-0901.json.bak", "chaldea-kr-20261104-0901 (1).json", "chaldea-kr-bad.json")
+        val foreign = listOf(
+            "account.json",
+            "fga-capture-ca.cer",
+            "chaldea-jp-20261104-0901.json",
+            "chaldea-kr-20261104-0901.json.bak",
+            "chaldea-kr-20261104-0901 (1).json",
+            "chaldea-kr-bad.json",
+        )
         assertEquals(listOf(old), ChaldeaFiles.toDelete(foreign + old + latest))
     }
 
@@ -90,7 +108,9 @@ class ChaldeaFilesTest {
                 "fga-capture-ca-20261104-0901.crt",
                 CaptureFileSaver.timestamped("fga-capture-ca.crt", localTime(2026, 11, 4, 9, 1, 59)),
             )
-        } finally { Locale.setDefault(before) }
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 
     @Test fun certStorePemWrapsAt64CharsAndRoundTripsX509() {

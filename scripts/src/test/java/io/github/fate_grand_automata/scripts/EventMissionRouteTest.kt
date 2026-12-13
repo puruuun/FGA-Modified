@@ -8,9 +8,23 @@ import io.github.fate_grand_automata.scripts.EventFixtures.missionsOf
 import io.github.fate_grand_automata.scripts.EventFixtures.quest
 import io.github.fate_grand_automata.scripts.EventFixtures.questsOf
 import io.github.fate_grand_automata.scripts.EventFixtures.text
-import io.github.fate_grand_automata.scripts.event.*
+import io.github.fate_grand_automata.scripts.event.EventEnemies
+import io.github.fate_grand_automata.scripts.event.EventMissionParser
+import io.github.fate_grand_automata.scripts.event.EventMissionRoute
+import io.github.fate_grand_automata.scripts.event.EventMissions
+import io.github.fate_grand_automata.scripts.event.EventProgress
+import io.github.fate_grand_automata.scripts.event.EventQuests
+import io.github.fate_grand_automata.scripts.event.EventRoutePlan
+import io.github.fate_grand_automata.scripts.event.MissionGates
+import io.github.fate_grand_automata.scripts.event.NoPhaseQuest
+import io.github.fate_grand_automata.scripts.event.WaitReason
 import io.github.fate_grand_automata.scripts.weekly.MissionKind
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class EventMissionRouteTest {
     private val kr = EventFixtures.kr80476
@@ -24,7 +38,11 @@ class EventMissionRouteTest {
     private fun openProgress(details: Map<Int, Int> = emptyMap()) = EventProgress(
         missionStates = kr.missions.flatMap { it.gates.missionIds }.associateWith { 4 },
         conditionProgress = details,
-        questClears = (kr.missions.flatMap { it.gates.questIds } + EventFixtures.enemyTexts9169.keys).associateWith { 1 }
+        questClears = (
+            kr.missions.flatMap {
+                it.gates.questIds
+            } + EventFixtures.enemyTexts9169.keys
+            ).associateWith { 1 },
     )
 
     private fun waitingIds(p: EventRoutePlan) = p.waiting.map { it.mission.id }
@@ -42,7 +60,7 @@ class EventMissionRouteTest {
         val blocked = plan69(EventProgress(), now)
         assertEquals(
             listOf<WaitReason>(WaitReason.Missions(setOf(80476001))),
-            blocked.waiting.single { it.mission.id == 80476002 }.reasons
+            blocked.waiting.single { it.mission.id == 80476002 }.reasons,
         )
         val open = plan69(EventProgress(missionStates = mapOf(80476001 to 4)), now)
         assertFalse(80476002 in waitingIds(open))
@@ -55,13 +73,17 @@ class EventMissionRouteTest {
         val m = kr.missions.first { it.gates.questIds.isNotEmpty() }
         val blocked = plan69(EventProgress(), late)
         assertTrue(blocked.remaining.getValue(m.id) > 0)
-        assertTrue(blocked.waiting.single { it.mission.id == m.id }.reasons.contains(WaitReason.Quests(m.gates.questIds)))
+        assertTrue(
+            blocked.waiting.single {
+                it.mission.id == m.id
+            }.reasons.contains(WaitReason.Quests(m.gates.questIds)),
+        )
         val cleared = plan69(
             EventProgress(
                 missionStates = m.gates.missionIds.associateWith { 4 },
-                questClears = m.gates.questIds.associateWith { 1 }
+                questClears = m.gates.questIds.associateWith { 1 },
             ),
-            late
+            late,
         )
         assertFalse(m.id in waitingIds(cleared))
     }
@@ -76,7 +98,12 @@ class EventMissionRouteTest {
 
     @Test fun `quest locked by commonRelease opens once itself cleared`() {
         val locked = plan69(EventProgress())
-        assertEquals(listOf("story progress needed"), locked.lockedQuests.single { it.quest.quest.id == 94097701 }.reasons)
+        assertEquals(
+            listOf("story progress needed"),
+            locked.lockedQuests.single {
+                it.quest.quest.id == 94097701
+            }.reasons,
+        )
         assertEquals(15, locked.lockedQuests.size)
         val open = plan69(EventProgress(questClears = mapOf(94097701 to 1)))
         assertTrue(open.lockedQuests.none { it.quest.quest.id == 94097701 })
@@ -91,16 +118,16 @@ class EventMissionRouteTest {
         val blocked = plan(EventProgress())
         assertEquals(
             listOf("quest 94143707 not cleared", "mission 80534206 not achieved"),
-            blocked.lockedQuests.single { it.quest.quest.id == 94143911 }.reasons
+            blocked.lockedQuests.single { it.quest.quest.id == 94143911 }.reasons,
         )
         assertEquals(
             listOf("quest 94143705 not cleared"),
-            blocked.lockedQuests.single { it.quest.quest.id == 94143909 }.reasons
+            blocked.lockedQuests.single { it.quest.quest.id == 94143909 }.reasons,
         )
         val achieved = plan(EventProgress(missionStates = mapOf(80534206 to 5)))
         assertEquals(
             listOf("quest 94143707 not cleared"),
-            achieved.lockedQuests.single { it.quest.quest.id == 94143911 }.reasons
+            achieved.lockedQuests.single { it.quest.quest.id == 94143911 }.reasons,
         )
         val open = plan(EventProgress(questClears = mapOf(94143707 to 1)))
         assertTrue(open.lockedQuests.none { it.quest.quest.id == 94143911 })
@@ -190,8 +217,11 @@ class EventMissionRouteTest {
     @Test fun `quest clear remaining sums clears over the target quests`() {
         val m = mission(1, target = 5, ids = setOf(1, 2))
         val p = EventMissionRoute.plan(
-            missionsOf(listOf(m)), questsOf(listOf(quest(1, 10, 1))), emptyMap(),
-            EventProgress(questClears = mapOf(1 to 2, 2 to 1)), 0
+            missionsOf(listOf(m)),
+            questsOf(listOf(quest(1, 10, 1))),
+            emptyMap(),
+            EventProgress(questClears = mapOf(1 to 2, 2 to 1)),
+            0,
         )
         assertEquals(2, p.remaining.getValue(1))
         assertEquals(listOf(2), p.items.map { it.count })
@@ -206,7 +236,10 @@ class EventMissionRouteTest {
         assertTrue(routable.size > 10)
         routable.forEach { m ->
             val covered = p.items.sumOf { m.route.contribution(it.quest).toLong() * it.count }
-            assertTrue(covered >= p.remaining.getValue(m.id), "mission ${m.id} covered $covered of ${p.remaining.getValue(m.id)}")
+            assertTrue(
+                covered >= p.remaining.getValue(m.id),
+                "mission ${m.id} covered $covered of ${p.remaining.getValue(m.id)}",
+            )
         }
         assertEquals(p.items.sumOf { it.quest.ap.toLong() * it.count }, p.totalAp)
         assertTrue(p.noEnemyData.isEmpty())
@@ -236,11 +269,13 @@ class EventMissionRouteTest {
         }.take(2).map { it.copy(gates = MissionGates()) }
         assertEquals(2, missions.size)
         var best = Long.MAX_VALUE
-        for (a in 0..300) for (b in 0..300) {
-            val ok = missions.all { m ->
-                m.route.contribution(attached[0]) * a + m.route.contribution(attached[1]) * b >= m.route.target
+        for (a in 0..300) {
+            for (b in 0..300) {
+                val ok = missions.all { m ->
+                    m.route.contribution(attached[0]) * a + m.route.contribution(attached[1]) * b >= m.route.target
+                }
+                if (ok) best = minOf(best, attached[0].ap.toLong() * a + attached[1].ap.toLong() * b)
             }
-            if (ok) best = minOf(best, attached[0].ap.toLong() * a + attached[1].ap.toLong() * b)
         }
         val p = EventMissionRoute.plan(missionsOf(missions), questsOf(chosen), EventFixtures.enemyTexts9169, null, mid)
         assertNull(p.solverError)
@@ -253,7 +288,10 @@ class EventMissionRouteTest {
         val b = quest(2, 25, 2)
         val p = EventMissionRoute.plan(
             missionsOf(listOf(mission(1, target = 7), mission(2, target = 2, ids = setOf(2)))),
-            questsOf(listOf(a, b)), emptyMap(), null, 0
+            questsOf(listOf(a, b)),
+            emptyMap(),
+            null,
+            0,
         )
         assertEquals(listOf(1 to 5, 2 to 2), p.items.map { it.quest.id to it.count })
         assertEquals(100L, p.totalAp)
@@ -262,13 +300,20 @@ class EventMissionRouteTest {
     @Test fun `remaining above 1000 is manual and not passed to the solver`() {
         val p = EventMissionRoute.plan(
             missionsOf(listOf(mission(1, target = 1500), mission(2, target = 3))),
-            questsOf(listOf(quest(1, 10, 1))), emptyMap(), null, 0
+            questsOf(listOf(quest(1, 10, 1))),
+            emptyMap(),
+            null,
+            0,
         )
         assertNull(p.solverError)
         assertEquals("target over 1000", p.manual.single { it.mission.id == 1 }.reason)
         assertEquals(30L, p.totalAp)
         val exact = EventMissionRoute.plan(
-            missionsOf(listOf(mission(1, target = 1000))), questsOf(listOf(quest(1, 1, 1))), emptyMap(), null, 0
+            missionsOf(listOf(mission(1, target = 1000))),
+            questsOf(listOf(quest(1, 1, 1))),
+            emptyMap(),
+            null,
+            0,
         )
         assertTrue(exact.manual.isEmpty())
         assertEquals(1000L, exact.totalAp)
@@ -277,7 +322,10 @@ class EventMissionRouteTest {
     @Test fun `route items are sorted by spot id then quest id`() {
         val p = EventMissionRoute.plan(
             missionsOf(listOf(mission(1, ids = setOf(1)), mission(2, ids = setOf(2)), mission(3, ids = setOf(3)))),
-            questsOf(listOf(quest(1, 10, 30), quest(2, 10, 10), quest(3, 10, 10))), emptyMap(), null, 0
+            questsOf(listOf(quest(1, 10, 30), quest(2, 10, 10), quest(3, 10, 10))),
+            emptyMap(),
+            null,
+            0,
         )
         assertEquals(listOf(2, 3, 1), p.items.map { it.quest.id })
     }
@@ -285,15 +333,22 @@ class EventMissionRouteTest {
     @Test fun `quest clear missions use quests without enemy data`() {
         val q = EventFixtures.quests9192(START_80534 + 10 * DAY)
         val p = EventMissionRoute.plan(
-            missionsOf(listOf(mission(1, target = 2, ids = setOf(94143904)))), q,
-            mapOf(94143904 to text("quest-jp-94143904-1.json")), null, START_80534 + 10 * DAY
+            missionsOf(listOf(mission(1, target = 2, ids = setOf(94143904)))),
+            q,
+            mapOf(94143904 to text("quest-jp-94143904-1.json")),
+            null,
+            START_80534 + 10 * DAY,
         )
         assertEquals(listOf(94143904 to 2), p.items.map { it.quest.id to it.count })
         assertEquals(80L, p.totalAp)
         assertEquals(16, p.noEnemyData.size)
         assertTrue(p.noEnemyData.none { it.id == 94143904 })
         val bare = EventMissionRoute.plan(
-            missionsOf(listOf(mission(1, target = 2, ids = setOf(94143904)))), q, emptyMap(), null, START_80534 + 10 * DAY
+            missionsOf(listOf(mission(1, target = 2, ids = setOf(94143904)))),
+            q,
+            emptyMap(),
+            null,
+            START_80534 + 10 * DAY,
         )
         assertEquals(80L, bare.totalAp)
         assertEquals(17, bare.noEnemyData.size)
@@ -301,7 +356,13 @@ class EventMissionRouteTest {
 
     @Test fun `enemy missions get zero from a quest without enemy data`() {
         val trait = mission(1, target = 2, kind = MissionKind.EnemyTraitAny, ids = setOf(2001))
-        val p = EventMissionRoute.plan(missionsOf(listOf(trait)), questsOf(listOf(quest(1, 10, 1))), emptyMap(), null, 0)
+        val p = EventMissionRoute.plan(
+            missionsOf(listOf(trait)),
+            questsOf(listOf(quest(1, 10, 1))),
+            emptyMap(),
+            null,
+            0,
+        )
         assertTrue(p.items.isEmpty())
         assertEquals(noReason, p.manual.single().reason)
     }
@@ -319,7 +380,13 @@ class EventMissionRouteTest {
 
     @Test fun `JP use and the solver result are carried into the plan`() {
         val e = EventMissionParser.parse("""{"id":80476,"name":"x","missions":[]}""", EventFixtures.jp80476)
-        val p = EventMissionRoute.plan(e, EventFixtures.quests9169(mid), EventFixtures.enemyTexts9169, null, 1718000000L)
+        val p = EventMissionRoute.plan(
+            e,
+            EventFixtures.quests9169(mid),
+            EventFixtures.enemyTexts9169,
+            null,
+            1718000000L,
+        )
         assertTrue(p.usedJp)
         assertTrue(p.noAccountState)
     }
@@ -335,8 +402,11 @@ class EventMissionRouteTest {
     @Test fun `manual detail mission remaining uses its detail progress`() {
         val m = mission(1, target = 10, kind = MissionKind.Unsupported, detailId = 7, manualReason = "loot")
         val p = EventMissionRoute.plan(
-            missionsOf(listOf(m)), questsOf(listOf(quest(1, 10, 1))), emptyMap(),
-            EventProgress(conditionProgress = mapOf(7 to 4)), 0
+            missionsOf(listOf(m)),
+            questsOf(listOf(quest(1, 10, 1))),
+            emptyMap(),
+            EventProgress(conditionProgress = mapOf(7 to 4)),
+            0,
         )
         assertEquals(6, p.remaining.getValue(1))
         assertEquals("loot", p.manual.single().reason)
@@ -345,7 +415,11 @@ class EventMissionRouteTest {
     @Test fun `a tiny node limit gives an empty route and a solver error instead of throwing`() {
         val p = EventMissionRoute.plan(
             missionsOf(listOf(mission(1, target = 7), mission(2, target = 2, ids = setOf(2)))),
-            questsOf(listOf(quest(1, 10, 1), quest(2, 25, 2))), emptyMap(), null, 0, maxNodes = 0
+            questsOf(listOf(quest(1, 10, 1), quest(2, 25, 2))),
+            emptyMap(),
+            null,
+            0,
+            maxNodes = 0,
         )
         assertTrue(p.items.isEmpty())
         assertEquals(0L, p.totalAp)
@@ -353,7 +427,15 @@ class EventMissionRouteTest {
     }
 
     @Test fun `routed lists the missions that went to the solver`() {
-        val missions = missionsOf(listOf(mission(1, target = 3), mission(2, target = 1, manualReason = "loot"), mission(3, target = 1, gates = MissionGates(unknown = listOf("x")))))
+        val missions =
+            missionsOf(
+                listOf(
+                    mission(1, target = 3),
+                    mission(2, target = 1, manualReason = "loot"),
+                    mission(3, target = 1, gates = MissionGates(unknown = listOf("x"))),
+                ),
+            )
         val p = EventMissionRoute.plan(missions, questsOf(listOf(quest(1, 10, 1))), emptyMap(), EventProgress(), 0)
         assertEquals(listOf(1), p.routed.map { it.id })
-    }}
+    }
+}

@@ -55,8 +55,7 @@ class CommandStartStunUiTest {
         composeRule.waitForIdle()
     }
 
-    private fun shown(text: String) =
-        composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+    private fun shown(text: String) = composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
     @Test
     fun defaultsAreOffWithNoTarget() {

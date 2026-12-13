@@ -47,7 +47,7 @@ fun ScriptRunnerUI(
     onDrag: (Float, Float) -> Unit,
     enabled: Boolean,
     isRecording: Boolean,
-    collecting: Boolean = false
+    collecting: Boolean = false,
 ) {
     val hidePlayButton by prefsCore.hidePlayButton.remember()
     val script by prefsCore.scriptMode.remember()
@@ -56,11 +56,11 @@ fun ScriptRunnerUI(
 
     FGATheme(
         darkTheme = true,
-        background = Color.Transparent
+        background = Color.Transparent,
     ) {
         Row(
             modifier = Modifier
-                .padding(5.dp)
+                .padding(5.dp),
         ) {
             val dragModifier = Modifier
                 .pointerInput(Unit) {
@@ -76,17 +76,19 @@ fun ScriptRunnerUI(
                 color = when (state) {
                     ScriptRunnerUIState.Running ->
                         baseColor.copy(
-                            alpha = if (hidePlayButton && script == ScriptModeEnum.Battle) 0f else 0.5f
+                            alpha = if (hidePlayButton && script == ScriptModeEnum.Battle) 0f else 0.5f,
                         )
+
                     else -> baseColor
                 },
                 contentColor = when (state) {
                     ScriptRunnerUIState.Running -> {
                         val color = if (isRecording) MaterialTheme.colorScheme.error else Color.White
                         color.copy(
-                            alpha = if (hidePlayButton && script == ScriptModeEnum.Battle) 0f else 0.5f
+                            alpha = if (hidePlayButton && script == ScriptModeEnum.Battle) 0f else 0.5f,
                         )
                     }
+
                     else -> Color.White
                 },
                 tonalElevation = 5.dp,
@@ -101,7 +103,7 @@ fun ScriptRunnerUI(
                     updateState(action)
                 },
                 enabled = enabled,
-                modifier = dragModifier
+                modifier = dragModifier,
             ) {
                 BadgedBox(
                     badge = {
@@ -109,27 +111,30 @@ fun ScriptRunnerUI(
                             Badge(
                                 containerColor = Color.Transparent,
                                 contentColor = Color(0xFFA6EEFF),
-                                modifier = Modifier.offset(x = 8.dp)
+                                modifier = Modifier.offset(x = 8.dp),
                             ) {
                                 Text(
                                     text = "$completedRunsCount",
-                                    maxLines = 1
+                                    maxLines = 1,
                                 )
                             }
                         }
                     },
-                    modifier = Modifier.padding(18.dp, 10.dp)
+                    modifier = Modifier.padding(18.dp, 10.dp),
                 ) {
                     Icon(
                         painter = when (state) {
-                            ScriptRunnerUIState.Idle, is ScriptRunnerUIState.Paused -> painterResource(R.drawable.ic_play)
+                            ScriptRunnerUIState.Idle, is ScriptRunnerUIState.Paused -> painterResource(
+                                R.drawable.ic_play,
+                            )
+
                             ScriptRunnerUIState.Running -> painterResource(R.drawable.ic_pause)
                         },
                         contentDescription = when (state) {
                             ScriptRunnerUIState.Idle -> "start"
                             is ScriptRunnerUIState.Paused -> "resume"
                             ScriptRunnerUIState.Running -> "pause"
-                        }
+                        },
                     )
                 }
             }
@@ -140,7 +145,7 @@ fun ScriptRunnerUI(
                 exit = fadeOut() + slideOutHorizontally(),
                 modifier = Modifier
                     .offset(x = (-18).dp)
-                    .zIndex(-1f)
+                    .zIndex(-1f),
             ) {
                 Row {
                     val shape = RoundedCornerShape(0, 50, 50, 0)
@@ -150,14 +155,14 @@ fun ScriptRunnerUI(
                         contentColor = Color.White,
                         shape = shape,
                         onClick = { updateState(ScriptRunnerUIAction.Stop) },
-                        modifier = dragModifier
+                        modifier = dragModifier,
                     ) {
                         Icon(
                             painterResource(R.drawable.ic_stop),
                             contentDescription = "stop",
                             modifier = Modifier
                                 .padding(18.dp, 10.dp)
-                                .padding(start = 8.dp)
+                                .padding(start = 8.dp),
                         )
                     }
 
@@ -171,14 +176,14 @@ fun ScriptRunnerUI(
                                 onClick = { updateState(ScriptRunnerUIAction.Status(it.pausedStatus)) },
                                 modifier = dragModifier
                                     .offset(x = (-18).dp)
-                                    .zIndex(-2f)
+                                    .zIndex(-2f),
                             ) {
                                 Icon(
                                     painterResource(R.drawable.ic_info),
                                     contentDescription = "status",
                                     modifier = Modifier
                                         .padding(18.dp, 10.dp)
-                                        .padding(start = 8.dp)
+                                        .padding(start = 8.dp),
                                 )
                             }
                         }

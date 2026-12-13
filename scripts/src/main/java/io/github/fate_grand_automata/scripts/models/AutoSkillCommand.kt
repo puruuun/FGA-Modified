@@ -5,9 +5,7 @@ import java.util.ArrayDeque
 import java.util.Deque
 import java.util.Queue
 
-class AutoSkillCommand private constructor(
-    val stages: List<List<List<AutoSkillAction>>>
-) {
+class AutoSkillCommand private constructor(val stages: List<List<List<AutoSkillAction>>>) {
     operator fun get(stage: Int, turn: Int): List<AutoSkillAction> {
         if (stage < stages.size) {
             val turns = stages[stage]
@@ -165,7 +163,7 @@ class AutoSkillCommand private constructor(
 
                         AutoSkillAction.CommandSpell(
                             skill = spell,
-                            target = target
+                            target = target,
                         )
                     }
 
@@ -224,12 +222,17 @@ class AutoSkillCommand private constructor(
             val body = StringBuilder()
             while (queue.isNotEmpty() && queue.peek() != '}') body.append(queue.remove())
             require(queue.poll() == '}') { "Unclosed shuffle token" }
-            val match = Regex("(?:(\\d+)-)?(\\d+):([1-3][baq]?[1-5](?:\\|[1-3][baq]?[1-5])*)(!?)", RegexOption.IGNORE_CASE).matchEntire(body)
+            val match = Regex(
+                "(?:(\\d+)-)?(\\d+):([1-3][baq]?[1-5](?:\\|[1-3][baq]?[1-5])*)(!?)",
+                RegexOption.IGNORE_CASE,
+            ).matchEntire(body)
                 ?: throw IllegalArgumentException("Invalid shuffle token: $body")
             return AutoSkillAction.ShuffleUntil(
-                skill, match.groupValues[1].takeIf { it.isNotEmpty() }?.toInt() ?: 0,
+                skill,
+                match.groupValues[1].takeIf { it.isNotEmpty() }?.toInt() ?: 0,
                 match.groupValues[2].toInt(),
-                match.groupValues[3].split('|').map { AutoSkillAction.ShuffleCondition.fromCode(it) }, match.groupValues[4].isNotEmpty()
+                match.groupValues[3].split('|').map { AutoSkillAction.ShuffleCondition.fromCode(it) },
+                match.groupValues[4].isNotEmpty(),
             )
         }
 
@@ -251,9 +254,13 @@ class AutoSkillCommand private constructor(
 
                             if (action is AutoSkillAction.Atk && action.directCards != null) {
                                 if (actions.any { it is AutoSkillAction.Atk && it != AutoSkillAction.Atk.noOp() }) {
-                                    throw AutoBattle.BattleExitException(AutoBattle.ExitReason.SkillCommandParseError(
-                                        IllegalArgumentException("Direct and automatic attacks cannot share a turn")
-                                    ))
+                                    throw AutoBattle.BattleExitException(
+                                        AutoBattle.ExitReason.SkillCommandParseError(
+                                            IllegalArgumentException(
+                                                "Direct and automatic attacks cannot share a turn",
+                                            ),
+                                        ),
+                                    )
                                 }
                                 actions.removeAll { it == AutoSkillAction.Atk.noOp() }
                             }

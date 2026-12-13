@@ -1,9 +1,18 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.enums.GameServer
-import io.github.fate_grand_automata.scripts.modules.*
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.modules.PanelVerdict
+import io.github.fate_grand_automata.scripts.modules.QuestPanel
+import io.github.fate_grand_automata.scripts.modules.QuestPanelMatch
+import io.github.fate_grand_automata.scripts.weekly.MapView
+import io.github.fate_grand_automata.scripts.weekly.ProbeStatus
+import io.github.fate_grand_automata.scripts.weekly.ScreenPoint
+import io.github.fate_grand_automata.scripts.weekly.WeeklyPanelFailure
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class WeeklyProbeRecoveryTest {
     private val server = GameServer.Jp.Original
@@ -24,7 +33,10 @@ class WeeklyProbeRecoveryTest {
     }
 
     @Test fun `non free panel is rejected even with exact name`() {
-        assertEquals(PanelVerdict.NotFree, QuestPanelMatch.verdict(QuestPanel(false, 5, null, null, name), 5, name, server))
+        assertEquals(
+            PanelVerdict.NotFree,
+            QuestPanelMatch.verdict(QuestPanel(false, 5, null, null, name), 5, name, server),
+        )
     }
 
     @Test fun `panel recovery failures retain last verdict and never become map failures`() {
@@ -43,16 +55,16 @@ class WeeklyProbeRecoveryTest {
         for ((w, h) in listOf(1280 to 720, 1152 to 720, 1600 to 720, 2560 to 1440)) {
             val s = h / 720.0
             val wide = w.toDouble() / h > 2.0
-            assertEquals(!wide, MapView.isTappable(243*s, 485*s, w, h))
-            for ((x,y) in listOf(100.0 to 600.0, 300.0 to 600.0, 500.0 to 600.0, 100.0 to 50.0)) {
-                assertFalse(MapView.isTappable(x*s, y*s, w, h))
+            assertEquals(!wide, MapView.isTappable(243 * s, 485 * s, w, h))
+            for ((x, y) in listOf(100.0 to 600.0, 300.0 to 600.0, 500.0 to 600.0, 100.0 to 50.0)) {
+                assertFalse(MapView.isTappable(x * s, y * s, w, h))
             }
-            assertFalse(MapView.isTappable(w-100*s, 650*s, w, h))
-            assertFalse(MapView.isTappable(w-100*s, 50*s, w, h))
-            assertFalse(MapView.isTappable(w-40*s, 300*s, w, h))
-            assertTrue(MapView.isTappable(12*s, 360*s, w, h))
-            assertFalse(MapView.isTappable(11*s, 360*s, w, h))
-            assertEquals(wide, MapView.dragToward(243*s, 485*s, w, h) != null)
+            assertFalse(MapView.isTappable(w - 100 * s, 650 * s, w, h))
+            assertFalse(MapView.isTappable(w - 100 * s, 50 * s, w, h))
+            assertFalse(MapView.isTappable(w - 40 * s, 300 * s, w, h))
+            assertTrue(MapView.isTappable(12 * s, 360 * s, w, h))
+            assertFalse(MapView.isTappable(11 * s, 360 * s, w, h))
+            assertEquals(wide, MapView.dragToward(243 * s, 485 * s, w, h) != null)
         }
     }
 

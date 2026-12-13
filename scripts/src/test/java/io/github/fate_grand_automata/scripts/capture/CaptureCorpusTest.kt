@@ -17,15 +17,22 @@ class CaptureCorpusTest {
     private val folder = File(requireNotNull(System.getProperty("fga.captureCorpus")) { "fga.captureCorpus" })
     private val parser = KotlinCaptureParser()
 
-    private fun golden(path: String, body: ByteArray, encoding: String?): ByteArray =
-        ParsedResponseJson.encode(parser.parse("https://${CaptureNames.GAME_HOST}/$path", body, encoding)).toByteArray(Charsets.UTF_8)
+    private fun golden(path: String, body: ByteArray, encoding: String?): ByteArray = ParsedResponseJson.encode(
+        parser.parse("https://${CaptureNames.GAME_HOST}/$path", body, encoding),
+    ).toByteArray(Charsets.UTF_8)
 
-    private fun metaText(case: CorpusCase): String =
-        JsonObject(linkedMapOf("path" to JsonPrimitive(case.path), "contentEncoding" to JsonPrimitive(case.contentEncoding))).toString()
+    private fun metaText(case: CorpusCase): String = JsonObject(
+        linkedMapOf(
+            "path" to JsonPrimitive(case.path),
+            "contentEncoding" to JsonPrimitive(case.contentEncoding),
+        ),
+    ).toString()
 
-    private fun viewTableText(): String = JsonObject(CaptureView.TABLE.mapValuesTo(LinkedHashMap()) { (_, paths) ->
-        JsonArray(paths.map { JsonPrimitive(it) })
-    }).toString()
+    private fun viewTableText(): String = JsonObject(
+        CaptureView.TABLE.mapValuesTo(LinkedHashMap()) { (_, paths) ->
+            JsonArray(paths.map { JsonPrimitive(it) })
+        },
+    ).toString()
 
     @Test fun writeCorpus() {
         assumeTrue(System.getenv("FGA_CAPTURE_CORPUS_WRITE") == "1", "FGA_CAPTURE_CORPUS_WRITE is not set")
@@ -38,15 +45,27 @@ class CaptureCorpusTest {
         }
         File(folder, "view-table.json").writeBytes(viewTableText().toByteArray(Charsets.UTF_8))
         val goldens = CaptureCorpusCases.all.map { File(folder, "${it.name}.golden.json").readText() }
-        println("CORPUS cases=${CaptureCorpusCases.all.size} nullGoldens=${goldens.count { it == "null" }} bytes=${folder.listFiles()!!.sumOf { it.length() }}")
+        println(
+            "CORPUS cases=${CaptureCorpusCases.all.size} nullGoldens=${goldens.count {
+                it == "null"
+            }} bytes=${folder.listFiles()!!.sumOf { it.length() }}",
+        )
     }
 
     @Test fun corpusMatchesTheKotlinParser() {
         val problems = ArrayList<String>()
         val table = File(folder, "view-table.json")
-        if (!table.exists() || table.readText(Charsets.UTF_8) != viewTableText()) problems += "view-table.json differs from CaptureView.TABLE"
-        val expectedFiles = CaptureCorpusCases.all.flatMap { listOf("${it.name}.body", "${it.name}.meta.json", "${it.name}.golden.json") }.toSet() +
-            "view-table.json"
+        if (!table.exists() ||
+            table.readText(Charsets.UTF_8) != viewTableText()
+        ) {
+            problems +=
+                "view-table.json differs from CaptureView.TABLE"
+        }
+        val expectedFiles =
+            CaptureCorpusCases.all.flatMap {
+                listOf("${it.name}.body", "${it.name}.meta.json", "${it.name}.golden.json")
+            }.toSet() +
+                "view-table.json"
         val onDisk = folder.listFiles { f -> f.name != ".gitattributes" }!!.map { it.name }.toSet()
         (expectedFiles - onDisk).sorted().forEach { problems += "missing file $it" }
         (onDisk - expectedFiles).sorted().forEach { problems += "stale file $it" }
@@ -62,11 +81,17 @@ class CaptureCorpusTest {
             if (!body.exists() || !meta.exists() || !goldenFile.exists()) continue
             val info = Json.parseToJsonElement(meta.readText(Charsets.UTF_8)).jsonObject
             val path = (info.getValue("path") as JsonPrimitive).content
-            val encoding = (info.getValue("contentEncoding") as? JsonPrimitive)?.takeUnless { it is JsonNull }?.contentOrNull
+            val encoding = (info.getValue("contentEncoding") as? JsonPrimitive)?.takeUnless {
+                it is JsonNull
+            }?.contentOrNull
             val actual = golden(path, body.readBytes(), encoding)
             if (!actual.contentEquals(goldenFile.readBytes())) problems += "golden differs: ${case.name}"
             if (meta.readText(Charsets.UTF_8) != metaText(case)) problems += "meta differs: ${case.name}"
-            if (path != case.path || encoding != case.contentEncoding) problems += "meta differs from the list: ${case.name}"
+            if (path != case.path ||
+                encoding != case.contentEncoding
+            ) {
+                problems += "meta differs from the list: ${case.name}"
+            }
         }
         assertTrue(problems.isEmpty(), "${problems.size} problems, first: ${problems.take(15)}")
     }
@@ -74,6 +99,12 @@ class CaptureCorpusTest {
     @Test fun caseNamesAreUniqueAndFolderSafe() {
         val names = CaptureCorpusCases.all.map { it.name }
         assertEquals(names.size, names.toSet().size)
-        assertTrue(names.all { Regex("[a-z0-9]+(-[a-z0-9]+)*").matches(it) && it.length <= 60 }, names.filter { it.length > 60 }.toString())
+        assertTrue(
+            names.all { Regex("[a-z0-9]+(-[a-z0-9]+)*").matches(it) && it.length <= 60 },
+            names.filter {
+                it.length >
+                    60
+            }.toString(),
+        )
     }
 }

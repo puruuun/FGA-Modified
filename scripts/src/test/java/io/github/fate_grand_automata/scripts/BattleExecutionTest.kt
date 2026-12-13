@@ -7,10 +7,29 @@ import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.enums.ShuffleCardsEnum
 import io.github.fate_grand_automata.scripts.enums.SpamEnum
-import io.github.fate_grand_automata.scripts.models.*
+import io.github.fate_grand_automata.scripts.models.CardPriorityPerWave
+import io.github.fate_grand_automata.scripts.models.CommandCard
+import io.github.fate_grand_automata.scripts.models.FieldSlot
+import io.github.fate_grand_automata.scripts.models.NPUsage
+import io.github.fate_grand_automata.scripts.models.NpSpamConfig
+import io.github.fate_grand_automata.scripts.models.ParsedCard
+import io.github.fate_grand_automata.scripts.models.ServantPriorityPerWave
+import io.github.fate_grand_automata.scripts.models.ServantSpamConfig
+import io.github.fate_grand_automata.scripts.models.ServantTarget
+import io.github.fate_grand_automata.scripts.models.Skill
+import io.github.fate_grand_automata.scripts.models.SkillSpamConfig
+import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.models.battle.CommandPosition
-import io.github.fate_grand_automata.scripts.modules.*
+import io.github.fate_grand_automata.scripts.modules.ApplyBraveChains
+import io.github.fate_grand_automata.scripts.modules.AutoSkill
+import io.github.fate_grand_automata.scripts.modules.BattleExecution
+import io.github.fate_grand_automata.scripts.modules.Card
+import io.github.fate_grand_automata.scripts.modules.CardParser
+import io.github.fate_grand_automata.scripts.modules.Caster
+import io.github.fate_grand_automata.scripts.modules.ServantTracker
+import io.github.fate_grand_automata.scripts.modules.ShuffleUntil
+import io.github.fate_grand_automata.scripts.modules.SkillSpam
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.mockk.every
 import io.mockk.mockk
@@ -32,8 +51,11 @@ class BattleExecutionTest {
                 shuffle.execute(any())
                 caster.castServantSkill(Skill.Servant.B1, listOf(ServantTarget.B))
             }
-            if (suffix.startsWith('&')) assertThat(usage.directCards?.code).isEqualTo("ba4")
-            else assertThat(usage.nps).isEqualTo(CommandCard.NP.list.toSet())
+            if (suffix.startsWith('&')) {
+                assertThat(usage.directCards?.code).isEqualTo("ba4")
+            } else {
+                assertThat(usage.nps).isEqualTo(CommandCard.NP.list.toSet())
+            }
         }
     }
     private fun config(
@@ -44,7 +66,7 @@ class BattleExecutionTest {
         third: TestExecutionProfile? = null,
         spam: List<ServantSpamConfig> = emptyList(),
         shuffle: ShuffleCardsEnum = ShuffleCardsEnum.None,
-        shuffleWave: Int = 3
+        shuffleWave: Int = 3,
     ): IBattleConfig = mockk<IBattleConfig>().also { config ->
         every { config.skillCommand } answers { first.skillCommand }
         every { config.cardPriority } answers { first.cardPriority }
@@ -90,12 +112,12 @@ class BattleExecutionTest {
         val second = TestExecutionProfile(
             cardPriority = CardPriorityPerWave.of("Q, A, B, WQ, WA, WB, RQ, RA, RB"),
             useServantPriority = true,
-            servantPriority = ServantPriorityPerWave.of("2,1,3,4,5,6")
+            servantPriority = ServantPriorityPerWave.of("2,1,3,4,5,6"),
         )
         val cards = listOf(
             ParsedCard(CommandCard.Face.A, TeamSlot.A, FieldSlot.A, CardTypeEnum.Buster),
             ParsedCard(CommandCard.Face.B, TeamSlot.B, FieldSlot.B, CardTypeEnum.Arts),
-            ParsedCard(CommandCard.Face.C, TeamSlot.B, FieldSlot.B, CardTypeEnum.Quick)
+            ParsedCard(CommandCard.Face.C, TeamSlot.B, FieldSlot.B, CardTypeEnum.Quick),
         )
         val execution = BattleExecution(config(first, second))
         assertThat(execution.active.priority.sort(cards, 0).map { it.card })
@@ -109,9 +131,10 @@ class BattleExecutionTest {
     fun `second profile brave chain and rearrangement remain separate with common shuffle`() {
         val second = TestExecutionProfile(
             braveChains = listOf(BraveChainEnum.WithNP),
-            rearrangeCards = listOf(true)
+            rearrangeCards = listOf(true),
         )
-        val execution = BattleExecution(config(second = second, shuffle = ShuffleCardsEnum.NoNPMatching, shuffleWave = 2))
+        val execution =
+            BattleExecution(config(second = second, shuffle = ShuffleCardsEnum.NoNPMatching, shuffleWave = 2))
         assertThat(execution.active.braveChainAt(0)).isEqualTo(BraveChainEnum.None)
         assertThat(execution.shuffleCards).isEqualTo(ShuffleCardsEnum.NoNPMatching)
         assertThat(execution.shuffleCardsWave).isEqualTo(2)
@@ -135,7 +158,10 @@ class BattleExecutionTest {
     @Test
     fun `basic or single-condition mode ignores an invalid unused second command`() {
         for ((mode, enabled) in listOf(CommandStartMode.Basic to true, CommandStartMode.CardCount to false)) {
-            val execution = BattleExecution(config(second = TestExecutionProfile(skillCommand = "!"), mode = mode, enabled = enabled))
+            val execution =
+                BattleExecution(
+                    config(second = TestExecutionProfile(skillCommand = "!"), mode = mode, enabled = enabled),
+                )
             assertThat(execution.selectedIndex).isEqualTo(null)
             assertFailsWith<IllegalArgumentException> { execution.select(1) }
         }
@@ -147,20 +173,29 @@ class BattleExecutionTest {
         val second = TestExecutionProfile(
             useServantPriority = true,
             servantPriority = ServantPriorityPerWave.of("2,1,3,4,5,6"),
-            braveChains = listOf(BraveChainEnum.WithNP)
+            braveChains = listOf(BraveChainEnum.WithNP),
         )
-        val sharedSpam = listOf(ServantSpamConfig(), ServantSpamConfig(np = NpSpamConfig(spam = SpamEnum.Spam, waves = setOf(1))))
+        val sharedSpam =
+            listOf(ServantSpamConfig(), ServantSpamConfig(np = NpSpamConfig(spam = SpamEnum.Spam, waves = setOf(1))))
         val execution = BattleExecution(config(first, second, spam = sharedSpam))
         execution.select(1)
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val tracker = mockk<ServantTracker>()
         every { tracker.deployed } returns mapOf(FieldSlot.B to TeamSlot.B)
-        val state = BattleState().also { it.nextStage(); it.nextStage(); it.commandPosition = CommandPosition(0, 0) }
+        val state = BattleState().also {
+            it.nextStage()
+            it.nextStage()
+            it.commandPosition = CommandPosition(0, 0)
+        }
         val caster = mockk<Caster>(relaxed = true)
         every { caster.canSpam(SpamEnum.Spam) } returns true
         val cards = CommandCard.Face.list.mapIndexed { index, card ->
-            ParsedCard(card, if (index < 2) TeamSlot.B else TeamSlot.A,
-                if (index < 2) FieldSlot.B else FieldSlot.A, CardTypeEnum.Buster)
+            ParsedCard(
+                card,
+                if (index < 2) TeamSlot.B else TeamSlot.A,
+                if (index < 2) FieldSlot.B else FieldSlot.A,
+                CardTypeEnum.Buster,
+            )
         }
         Card(api, tracker, state, caster, mockk<CardParser>(), ApplyBraveChains(), execution)
             .clickCommandCards(cards, NPUsage.none)
@@ -174,7 +209,7 @@ class BattleExecutionTest {
     fun `common automatic skill and NP settings survive both selections and quest reset`() {
         val automatic = ServantSpamConfig(
             np = NpSpamConfig(spam = SpamEnum.Spam, waves = setOf(2)),
-            skills = listOf(SkillSpamConfig(spam = SpamEnum.Danger, waves = setOf(1)))
+            skills = listOf(SkillSpamConfig(spam = SpamEnum.Danger, waves = setOf(1))),
         )
         val execution = BattleExecution(config(spam = listOf(automatic)))
         for (index in listOf(0, 1, 0)) {
@@ -195,7 +230,10 @@ class BattleExecutionTest {
             every { tracker.checkImages } returns mutableMapOf()
             val caster = mockk<Caster>(relaxed = true)
             every { caster.canSpam(SpamEnum.Spam) } returns true
-            val state = BattleState().also { it.nextStage(); it.commandPosition = CommandPosition(0, 0) }
+            val state = BattleState().also {
+                it.nextStage()
+                it.commandPosition = CommandPosition(0, 0)
+            }
             SkillSpam(mockk<IFgoAutomataApi>(relaxed = true), tracker, state, execution, caster).spamSkills()
             verify(exactly = 1) { caster.canSpam(SpamEnum.Spam) }
         }
@@ -209,7 +247,7 @@ class BattleExecutionTest {
             skillCommand = "c5",
             cardPriority = CardPriorityPerWave.of("Q, A, B, WQ, WA, WB, RQ, RA, RB"),
             useServantPriority = true,
-            servantPriority = ServantPriorityPerWave.of("3,2,1,4,5,6")
+            servantPriority = ServantPriorityPerWave.of("3,2,1,4,5,6"),
         )
         val execution = BattleExecution(config(third = third))
         execution.select(2)
@@ -217,7 +255,7 @@ class BattleExecutionTest {
         val cards = listOf(
             ParsedCard(CommandCard.Face.A, TeamSlot.A, FieldSlot.A, CardTypeEnum.Buster),
             ParsedCard(CommandCard.Face.B, TeamSlot.B, FieldSlot.B, CardTypeEnum.Arts),
-            ParsedCard(CommandCard.Face.C, TeamSlot.C, FieldSlot.C, CardTypeEnum.Quick)
+            ParsedCard(CommandCard.Face.C, TeamSlot.C, FieldSlot.C, CardTypeEnum.Quick),
         )
         assertThat(execution.active.priority.sort(cards, 0).map { it.card })
             .isEqualTo(listOf(CommandCard.Face.C, CommandCard.Face.B, CommandCard.Face.A))
@@ -228,7 +266,7 @@ class BattleExecutionTest {
     fun `the third profile is ignored when the second target is off or in basic mode`() {
         for ((mode, enabled) in listOf(CommandStartMode.Basic to true, CommandStartMode.CardCount to false)) {
             val execution = BattleExecution(
-                config(mode = mode, enabled = enabled, third = TestExecutionProfile(skillCommand = "!"))
+                config(mode = mode, enabled = enabled, third = TestExecutionProfile(skillCommand = "!")),
             )
             assertFailsWith<IllegalArgumentException> { execution.select(2) }
         }
@@ -244,7 +282,7 @@ class BattleExecutionTest {
             listOf(np) to listOf(np, np, np),
             listOf(np, avoid) to listOf(np, avoid, avoid),
             listOf(np, avoid, none) to listOf(np, avoid, none),
-            listOf(np, avoid, none, np) to listOf(np, avoid, none)
+            listOf(np, avoid, none, np) to listOf(np, avoid, none),
         )
         for ((stored, expected) in brave) {
             val execution = BattleExecution(config(TestExecutionProfile(braveChains = stored)))
@@ -256,7 +294,7 @@ class BattleExecutionTest {
             listOf(true, false) to listOf(true, false, false),
             listOf(false, true) to listOf(false, true, true),
             listOf(true, false, true) to listOf(true, false, true),
-            listOf(true, false, true, false) to listOf(true, false, true)
+            listOf(true, false, true, false) to listOf(true, false, true),
         )
         for ((stored, expected) in rearrange) {
             val execution = BattleExecution(config(TestExecutionProfile(rearrangeCards = stored)))

@@ -3,8 +3,9 @@ package io.github.fate_grand_automata.ui.log
 import android.content.Context
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.capture.AtlasBasic
 import io.github.fate_grand_automata.ui.screenshotRules
@@ -22,6 +23,7 @@ import java.io.File
 @Config(sdk = [36])
 class BattleDropNamesScreenshotTest {
     private val rule = createComposeRule()
+
     @get:Rule val rules = screenshotRules(rule)
 
     @Test fun gainsBlock360() {
@@ -35,10 +37,21 @@ class BattleDropNamesScreenshotTest {
         }
         val names = base.copy(
             servants = battleDropNames.servants,
-            svtData = battleDropNames.svtData.mapValues { (id, row) -> if (id in ids) AtlasBasic(row.id, row.name, row.type, row.className, icon = "https://example.invalid/$id.png") else row },
+            svtData = battleDropNames.svtData.mapValues { (id, row) ->
+                if (id in
+                    ids
+                ) {
+                    AtlasBasic(row.id, row.name, row.type, row.className, icon = "https://example.invalid/$id.png")
+                } else {
+                    row
+                }
+            },
         )
         rule.shoot("log-ember-names", "gains", 360, 500, false, "ko", beforeCapture = {
-            rule.waitUntil(10_000) { rule.onAllNodesWithTag("log-icon-loaded", useUnmergedTree = true).fetchSemanticsNodes().size >= 3 }
+            rule.waitUntil(10_000) {
+                rule.onAllNodesWithTag("log-icon-loaded", useUnmergedTree = true).fetchSemanticsNodes().size >=
+                    3
+            }
             rule.onNodeWithTag("resource:1:9701500").assertExists()
         }) {
             CompositionLocalProvider(LocalLogIconLoader provides localIconLoader(context)) {

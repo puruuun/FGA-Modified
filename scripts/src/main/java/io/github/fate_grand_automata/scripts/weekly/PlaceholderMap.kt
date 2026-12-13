@@ -27,12 +27,24 @@ object PlaceholderMap {
     class Geometry(val mapWidth: Int, val mapHeight: Int, val viewWidth: Int, val viewHeight: Int) {
         /** Smallest scale at which the map still covers the screen. */
         val scale = max(viewWidth.toDouble() / mapWidth, viewHeight.toDouble() / mapHeight)
+
         /** Only maps limited by the screen width are modelled (left edge on the screen's left edge). */
         val widthFit = viewWidth.toDouble() / mapWidth >= viewHeight.toDouble() / mapHeight
+
         /** How far the map can travel vertically, in screen pixels. */
         val range = (mapHeight * scale - viewHeight).coerceAtLeast(0.0)
 
-        fun fit(edge: Edge) = MapFit(1.0, scale, scale, 0.0, if (edge == Edge.Top) 0.0 else -range, 0, 0.0, viewWidth.toDouble(), viewHeight.toDouble())
+        fun fit(edge: Edge) = MapFit(
+            1.0, scale, scale, 0.0,
+            if (edge ==
+                Edge.Top
+            ) {
+                0.0
+            } else {
+                -range
+            },
+            0, 0.0, viewWidth.toDouble(), viewHeight.toDouble(),
+        )
 
         /** Drags of [dragLength] px needed to be sure to reach a border from anywhere, one more than the range needs. */
         fun drags(dragLength: Double) = ceil(range / dragLength).toInt() + 1
@@ -51,7 +63,8 @@ object PlaceholderMap {
             val edges = Edge.entries.filter { it == Edge.Top || range > 0 }
             for (edge in edges) {
                 val border = fit(edge)
-                val shift = MapView.edgeDrag(border.screenX(spotX), border.screenY(planY), viewWidth, viewHeight)?.y ?: 0.0
+                val shift =
+                    MapView.edgeDrag(border.screenX(spotX), border.screenY(planY), viewWidth, viewHeight)?.y ?: 0.0
                 val fit = border.copy(originY = (border.originY + shift).coerceIn(-range, 0.0))
                 val x = fit.screenX(spotX)
                 val y = fit.screenY(planY)
@@ -60,7 +73,14 @@ object PlaceholderMap {
             for (edge in edges) {
                 val fit = fit(edge)
                 // Issue #111: the same rule as the final tap (MapView.resolveTap on the icon centre), so a target is never one the tap cannot reach.
-                val point = MapView.resolveTap(fit.screenX(spotX), fit.screenY(spotY - MapView.ICON_OFFSET_MAP), fit.screenX(spotX), fit.screenY(spotY), viewWidth, viewHeight)?.point
+                val point = MapView.resolveTap(
+                    fit.screenX(spotX),
+                    fit.screenY(spotY - MapView.ICON_OFFSET_MAP),
+                    fit.screenX(spotX),
+                    fit.screenY(spotY),
+                    viewWidth,
+                    viewHeight,
+                )?.point
                 point?.let { return Target(edge, it, fit, plan) }
             }
             return null
@@ -68,6 +88,9 @@ object PlaceholderMap {
     }
 
     fun geometry(map: WarMap, viewWidth: Int, viewHeight: Int): Geometry? =
-        if (map.width <= 0 || map.height <= 0 || viewWidth <= 0 || viewHeight <= 0) null
-        else Geometry(map.width, map.height, viewWidth, viewHeight).takeIf { it.widthFit }
+        if (map.width <= 0 || map.height <= 0 || viewWidth <= 0 || viewHeight <= 0) {
+            null
+        } else {
+            Geometry(map.width, map.height, viewWidth, viewHeight).takeIf { it.widthFit }
+        }
 }

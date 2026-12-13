@@ -17,17 +17,17 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import io.github.fate_grand_automata.prefs.core.PrefMaker
-import io.github.fate_grand_automata.scripts.prefs.IPreferences
-import javax.inject.Singleton
-import javax.inject.Named
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.capture.AtlasVersions
+import io.github.fate_grand_automata.prefs.core.PrefMaker
+import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.util.portraits.AtlasSupportRepository
 import io.github.fate_grand_automata.util.portraits.PortraitImportError
 import io.github.fate_grand_automata.util.portraits.PortraitImportException
 import io.github.fate_grand_automata.util.portraits.SupportCatalogVersionSource
 import java.io.File
+import javax.inject.Named
+import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -72,13 +72,12 @@ class AppProvidesModule {
 
     @Singleton
     @Provides
-    fun providePrefMaker(@ApplicationContext context: Context) =
-        PrefMaker(
-            context.getSharedPreferences(
-                "${context.packageName}_preferences",
-                Context.MODE_PRIVATE
-            )
-        )
+    fun providePrefMaker(@ApplicationContext context: Context) = PrefMaker(
+        context.getSharedPreferences(
+            "${context.packageName}_preferences",
+            Context.MODE_PRIVATE,
+        ),
+    )
 
     @Singleton
     @Provides

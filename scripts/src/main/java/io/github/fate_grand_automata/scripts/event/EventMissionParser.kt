@@ -14,7 +14,7 @@ data class MissionGates(
     val openAt: Long? = null,
     val missionIds: Set<Int> = emptySet(),
     val questIds: Set<Int> = emptySet(),
-    val unknown: List<String> = emptyList()
+    val unknown: List<String> = emptyList(),
 )
 
 data class EventMission(
@@ -28,7 +28,7 @@ data class EventMission(
     val detailId: Int?,
     val gates: MissionGates,
     val partyNote: PartyNote?,
-    val manualReason: String?
+    val manualReason: String?,
 ) {
     val meta: Boolean get() = route.meta
 }
@@ -38,15 +38,11 @@ data class EventMissions(
     val name: String,
     val missions: List<EventMission>,
     val randomCount: Int,
-    val usedJp: Boolean
+    val usedJp: Boolean,
 )
 
 @Serializable
-internal class EventDto(
-    val id: Int = 0,
-    val name: String = "",
-    val missions: List<EventMissionDto> = emptyList()
-)
+internal class EventDto(val id: Int = 0, val name: String = "", val missions: List<EventMissionDto> = emptyList())
 
 @Serializable
 internal class EventMissionDto(
@@ -56,7 +52,7 @@ internal class EventMissionDto(
     val startedAt: Long = 0,
     val endedAt: Long = Long.MAX_VALUE,
     val closedAt: Long = Long.MAX_VALUE,
-    val conds: List<EventCondDto> = emptyList()
+    val conds: List<EventCondDto> = emptyList(),
 )
 
 @Serializable
@@ -65,7 +61,7 @@ internal class EventCondDto(
     val condType: String = "",
     val targetIds: List<Int> = emptyList(),
     val targetNum: Long = 1,
-    val details: List<EventDetailDto> = emptyList()
+    val details: List<EventDetailDto> = emptyList(),
 )
 
 @Serializable
@@ -77,14 +73,17 @@ internal class EventDetailDto(
     val addTargetIds: List<Int> = emptyList(),
     val targetQuestIndividualities: List<EventIdDto> = emptyList(),
     val conditionLinkType: String = "",
-    val targetEventIds: List<Int> = emptyList()
+    val targetEventIds: List<Int> = emptyList(),
 )
 
 @Serializable
 internal class EventIdDto(val id: Int = 0)
 
 object EventMissionParser {
-    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
 
     fun parse(krJson: String, jpJson: String? = null): EventMissions {
         val kr = json.decodeFromString<EventDto>(krJson)
@@ -110,7 +109,7 @@ object EventMissionParser {
         val detailId: Int? = null,
         val note: PartyNote? = null,
         val manual: String? = null,
-        val meta: Boolean = false
+        val meta: Boolean = false,
     )
 
     private fun gates(conds: List<EventCondDto>): MissionGates {
@@ -118,11 +117,13 @@ object EventMissionParser {
         val missions = mutableSetOf<Int>()
         val quests = mutableSetOf<Int>()
         val unknown = mutableListOf<String>()
-        for (c in conds) when (c.condType) {
-            "date" -> openAt = maxOf(openAt ?: Long.MIN_VALUE, c.targetNum)
-            "eventMissionAchieve" -> missions += c.targetIds
-            "questClear", "questClearPhase" -> quests += c.targetIds
-            else -> unknown += c.condType
+        for (c in conds) {
+            when (c.condType) {
+                "date" -> openAt = maxOf(openAt ?: Long.MIN_VALUE, c.targetNum)
+                "eventMissionAchieve" -> missions += c.targetIds
+                "questClear", "questClearPhase" -> quests += c.targetIds
+                else -> unknown += c.condType
+            }
         }
         return MissionGates(openAt, missions, quests, unknown)
     }
@@ -150,15 +151,27 @@ object EventMissionParser {
 
     private fun clear(eventId: Int, c: EventCondDto?): Parsed = when {
         c == null -> Parsed(manual = "clear conds")
+
         c.condType == "questClear" || c.condType == "questClearPhase" ->
-            if (c.details.isEmpty()) Parsed(MissionKind.QuestClear, c.targetIds.toSet()) else Parsed(manual = "detail form")
+            if (c.details.isEmpty()) {
+                Parsed(
+                    MissionKind.QuestClear,
+                    c.targetIds.toSet(),
+                )
+            } else {
+                Parsed(manual = "detail form")
+            }
+
         c.condType == "missionConditionDetail" -> when {
             c.details.size > 1 -> Parsed(manual = "multiple details")
             c.details.isEmpty() -> Parsed(manual = "detail form")
             else -> detail(eventId, c.details.single())
         }
+
         c.condType == "eventMissionClear" -> Parsed(meta = true)
+
         c.condType == "eventMissionAchieve" -> Parsed(manual = "mission count")
+
         else -> Parsed(manual = c.condType)
     }
 
@@ -166,13 +179,17 @@ object EventMissionParser {
         val c = m.conds.filter { it.missionProgressType == "clear" }.singleOrNull()
         val p = clear(eventId, c)
         val route = RouteMission(
-            m.id, m.name, (c?.targetNum ?: 1).coerceIn(0, Int.MAX_VALUE.toLong()).toInt(),
+            m.id,
+            m.name,
+            (c?.targetNum ?: 1).coerceIn(0, Int.MAX_VALUE.toLong()).toInt(),
             if (p.manual != null) MissionKind.Unsupported else p.kind,
-            p.ids, questTraits = p.traits, meta = p.meta
+            p.ids,
+            questTraits = p.traits,
+            meta = p.meta,
         )
         return EventMission(
             m.id, m.name, m.dispNo, m.startedAt, m.endedAt, m.closedAt, route, p.detailId,
-            gates(m.conds.filter { it.missionProgressType != "clear" }), p.note, p.manual
+            gates(m.conds.filter { it.missionProgressType != "clear" }), p.note, p.manual,
         )
     }
 }

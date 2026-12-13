@@ -22,15 +22,11 @@ import androidx.compose.ui.unit.dp
  */
 val LocalAdaptiveLayout = compositionLocalOf { true }
 
-internal const val CappedContentTag = "capped_content"
+internal const val CAPPED_CONTENT_TAG = "capped_content"
 
 /** Centres content within [maxWidth], leaving the window background at its full width. */
 @Composable
-fun CappedWidth(
-    modifier: Modifier = Modifier,
-    maxWidth: Dp = 1280.dp,
-    content: @Composable BoxScope.() -> Unit
-) {
+fun CappedWidth(modifier: Modifier = Modifier, maxWidth: Dp = 1280.dp, content: @Composable BoxScope.() -> Unit) {
     if (!LocalAdaptiveLayout.current) {
         Box(modifier = modifier.fillMaxSize(), content = content)
         return
@@ -41,8 +37,8 @@ fun CappedWidth(
             modifier = Modifier
                 .widthIn(max = maxWidth)
                 .fillMaxSize()
-                .testTag(CappedContentTag),
-            content = content
+                .testTag(CAPPED_CONTENT_TAG),
+            content = content,
         )
     }
 }
@@ -55,10 +51,7 @@ fun CappedWidth(
  * recompose and keep state held in `remember`/`rememberSaveable`.
  */
 @Composable
-fun AdaptiveColumns(
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.(twoColumns: Boolean) -> Unit
-) {
+fun AdaptiveColumns(modifier: Modifier = Modifier, content: @Composable BoxScope.(twoColumns: Boolean) -> Unit) {
     val enabled = LocalAdaptiveLayout.current
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {

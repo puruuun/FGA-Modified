@@ -30,7 +30,7 @@ fun AppUpdateDialog(vm: MainScreenViewModel) {
             },
             dismissButton = {
                 TextButton(onClick = vm::dismissUpdate) { Text(stringResource(R.string.github_update_later)) }
-            }
+            },
         )
     }
 }

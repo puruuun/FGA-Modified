@@ -1,12 +1,19 @@
 package io.github.fate_grand_automata.scripts.capture
-
-import kotlinx.serialization.json.*
-import kotlin.test.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class CardCountDeltaTest {
     private fun state(vararg tables: Pair<String, String>) = AccountState(
         tables.associate { (table, rows) -> table to Json.parseToJsonElement(rows).jsonArray },
-        JsonArray(emptyList()), snapshotTime = 1, lastUpdateTime = 1,
+        JsonArray(emptyList()),
+        snapshotTime = 1,
+        lastUpdateTime = 1,
     )
 
     private fun cards(id: Long, count: Int, field: String = "svtId") =
@@ -16,8 +23,13 @@ class CardCountDeltaTest {
         val before = state("userSvt" to cards(10, 3), "userSvtStorage" to cards(10, 2))
         val moved = state("userSvt" to cards(10, 1), "userSvtStorage" to cards(10, 4))
         assertTrue(AccountDelta.between(before, moved).isEmpty)
-        assertEquals(mapOf(10L to 2L), AccountDelta.between(before,
-            state("userSvt" to cards(10, 3), "userSvtStorage" to cards(10, 4))).svts)
+        assertEquals(
+            mapOf(10L to 2L),
+            AccountDelta.between(
+                before,
+                state("userSvt" to cards(10, 3), "userSvtStorage" to cards(10, 4)),
+            ).svts,
+        )
     }
 
     @Test fun sellingThreeCesCountsRemovedRowsWithoutDeletedCache() {
@@ -47,10 +59,14 @@ class CardCountDeltaTest {
     }
 
     @Test fun malformedRowsAreSkippedAndWholeTableRemovalIsCounted() {
-        val held = state("userSvt" to """[null,5,{}, {"svtId":[]},{"svtId":"bad"},{"svtId":10}]""",
-            "userCommandCode" to cards(20, 2, "commandCodeId"))
-        assertEquals(AccountDelta(svts = mapOf(10L to -1L), commandCodes = mapOf(20L to -2L)),
-            AccountDelta.between(held, state()))
+        val held = state(
+            "userSvt" to """[null,5,{}, {"svtId":[]},{"svtId":"bad"},{"svtId":10}]""",
+            "userCommandCode" to cards(20, 2, "commandCodeId"),
+        )
+        assertEquals(
+            AccountDelta(svts = mapOf(10L to -1L), commandCodes = mapOf(20L to -2L)),
+            AccountDelta.between(held, state()),
+        )
     }
 
     @Test fun plusCombinesCardKindsRemovesZeroAndIsEmptyIncludesBoth() {
@@ -69,7 +85,9 @@ class CardCountDeltaTest {
         assertEquals(AccountDelta(items = mapOf(1L to 2L), qp = 3), legacy)
         val delta = legacy.copy(svts = mapOf(10L to -12L), commandCodes = mapOf(20L to 1L))
         assertEquals(delta, Json.decodeFromString<AccountDelta>(Json.encodeToString(delta)))
-        val period = Json.decodeFromString<OutsidePeriod>("""{"accountId":"synthetic","startedAt":1,"sources":[{"source":{"group":"Shop"},"delta":{"qp":3}}],"total":{"qp":3}}""")
+        val period = Json.decodeFromString<OutsidePeriod>(
+            """{"accountId":"synthetic","startedAt":1,"sources":[{"source":{"group":"Shop"},"delta":{"qp":3}}],"total":{"qp":3}}""",
+        )
         assertEquals(AccountDelta(qp = 3), period.total)
         assertTrue(period.sources.single().delta.svts.isEmpty())
     }

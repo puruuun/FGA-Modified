@@ -49,7 +49,10 @@ internal data class UserShopRow(
 
 internal fun readUserShop(raw: String): TableRead<UserShopRow> = raw.byteInputStream().use(::readUserShop)
 
-internal fun readUserShop(stream: InputStream): TableRead<UserShopRow> = readTable(stream, UserShopRow.serializer()) { it.shopId > 0 }
+internal fun readUserShop(stream: InputStream): TableRead<UserShopRow> = readTable(stream, UserShopRow.serializer()) {
+    it.shopId >
+        0
+}
 
 /** Atlas item ids of the prisms whose spending the block estimates (checked in the KR and JP `nice_shop` cost items). */
 internal const val MANA_PRISM = 3L
@@ -131,8 +134,10 @@ internal fun shopRecords(read: TableRead<UserShopRow>, names: ShopNames): ShopRe
     val plain = HashMap<Long, ShopSummary>()
     for (shop in names.shops) if (shop.id in byId) plain.putIfAbsent(shop.id, shop)
     val eventOf = HashMap<Long, Pair<EventShopSummary, ShopSummary>>()
-    for (event in names.events) for (shop in event.shops) {
-        if (shop.id in byId && shop.id !in plain) eventOf.putIfAbsent(shop.id, event to shop)
+    for (event in names.events) {
+        for (shop in event.shops) {
+            if (shop.id in byId && shop.id !in plain) eventOf.putIfAbsent(shop.id, event to shop)
+        }
     }
     val items = byId.values.map { row ->
         val hit = eventOf[row.shopId]
@@ -148,7 +153,11 @@ internal fun shopRecords(read: TableRead<UserShopRow>, names: ShopNames): ShopRe
             resetNum = row.resetNum,
             updatedAt = row.updatedAt.takeIf { it > 0 },
             eventId = hit?.first?.id,
-            searchText = listOfNotNull("#${row.shopId}", summary?.name, summary?.costName).joinToString("\u0000").lowercase(Locale.ROOT),
+            searchText = listOfNotNull(
+                "#${row.shopId}",
+                summary?.name,
+                summary?.costName,
+            ).joinToString("\u0000").lowercase(Locale.ROOT),
         )
     }
     val eventItems = items.filter { it.eventId != null }.groupBy { it.eventId!! }
@@ -167,11 +176,19 @@ internal fun shopRecords(read: TableRead<UserShopRow>, names: ShopNames): ShopRe
             searchText = listOfNotNull("#${event.id}", event.name).joinToString("\u0000").lowercase(Locale.ROOT),
         )
     }
-    val prisms = if (names.shops.isEmpty()) emptyList() else PRISMS.map { prism ->
-        val paid = items.filter { it.costItem == prism }
-        val counted = paid.filter { it.resetNum <= 0 }
-        PrismTotal(prism, counted.sumOf { it.num * it.cost }, paid.count { it.resetNum > 0 },
-            includesEvents = counted.any { it.eventId != null && it.num > 0 })
+    val prisms = if (names.shops.isEmpty()) {
+        emptyList()
+    } else {
+        PRISMS.map { prism ->
+            val paid = items.filter { it.costItem == prism }
+            val counted = paid.filter { it.resetNum <= 0 }
+            PrismTotal(
+                prism,
+                counted.sumOf { it.num * it.cost },
+                paid.count { it.resetNum > 0 },
+                includesEvents = counted.any { it.eventId != null && it.num > 0 },
+            )
+        }
     }
     return ShopRecords(items.filter { it.eventId == null }, events, prisms)
 }
@@ -199,9 +216,15 @@ internal fun shopView(records: ShopRecords, filter: ShopFilter, query: String, s
             if (needle.isNotEmpty() && !nameHit && items.isEmpty()) null else ShopRow.Event(event, items)
         }
         val comparator = when (sort) {
-            ShopSort.LastPurchase -> compareByDescending<ShopRow.Event> { it.event.lastPurchase ?: 0 }.thenBy { it.event.id }
+            ShopSort.LastPurchase -> compareByDescending<ShopRow.Event> {
+                it.event.lastPurchase ?: 0
+            }.thenBy { it.event.id }
+
             ShopSort.Amount -> compareByDescending<ShopRow.Event> { it.event.amount }.thenBy { it.event.id }
-            ShopSort.Name -> compareBy<ShopRow.Event> { it.event.name == null }.thenBy { it.event.name.orEmpty() }.thenBy { it.event.id }
+
+            ShopSort.Name -> compareBy<ShopRow.Event> {
+                it.event.name == null
+            }.thenBy { it.event.name.orEmpty() }.thenBy { it.event.id }
         }
         return rows.sortedWith(comparator)
     }
@@ -216,7 +239,9 @@ internal fun shopView(records: ShopRecords, filter: ShopFilter, query: String, s
     }
     val comparator = when (sort) {
         ShopSort.LastPurchase -> compareByDescending<ShopItem> { it.updatedAt ?: 0 }.thenBy { it.id }
+
         ShopSort.Amount -> compareByDescending<ShopItem> { it.num }.thenBy { it.id }
+
         // An item without a name sorts after the named ones, by its number.
         ShopSort.Name -> compareBy<ShopItem> { it.name == null }.thenBy { it.name.orEmpty() }.thenBy { it.id }
     }

@@ -22,8 +22,9 @@ class PreferredSupportSelection @Inject constructor(
     private val scoreSelection: SupportScoreSelection,
     private val npSelection: SupportNpSelection,
     private val noblePhantasmSelection: NoblePhantasmSelection,
-    private val display: SupportSkillDisplay
-) : SupportSelectionProvider, IFgoAutomataApi by api {
+    private val display: SupportSkillDisplay,
+) : SupportSelectionProvider,
+    IFgoAutomataApi by api {
     private val servants = supportPrefs.preferredServants
     private val ces = supportPrefs.preferredCEs
     private val friendNames = supportPrefs.friendNames
@@ -35,7 +36,7 @@ class PreferredSupportSelection @Inject constructor(
     private data class ScrollBarState(
         val topScrollbar: Boolean = false,
         val movedScrollbar: Boolean = false,
-        val bottomScrollbar: Boolean = false
+        val bottomScrollbar: Boolean = false,
     ) {
         fun resultWhenNoMatch(): SupportSelectionResult = when {
             topScrollbar -> SupportSelectionResult.ScrollDown
@@ -50,7 +51,8 @@ class PreferredSupportSelection @Inject constructor(
      */
     override fun select(): SupportSelectionResult {
         if (servants.isEmpty() && ces.isEmpty() && noblePhantasms.isEmpty() && !supportPrefs.score62Check &&
-            !(supportPrefs.grandScore16Check && supportPrefs.grandServant) && !supportPrefs.npLevelCheck) {
+            !(supportPrefs.grandScore16Check && supportPrefs.grandServant) && !supportPrefs.npLevelCheck
+        ) {
             throw AutoBattle.BattleExitException(AutoBattle.ExitReason.SupportSelectionPreferredNotSet)
         }
 
@@ -104,9 +106,11 @@ class PreferredSupportSelection @Inject constructor(
     }
 
     // What select() returns without append checks when the frame holds no card.
-    private fun noCardResult(): SupportSelectionResult =
-        if (supportPrefs.friendsOnly && !friendChecker.isFriend()) SupportSelectionResult.Refresh
-        else readScrollBarState().resultWhenNoMatch()
+    private fun noCardResult(): SupportSelectionResult = if (supportPrefs.friendsOnly && !friendChecker.isFriend()) {
+        SupportSelectionResult.Refresh
+    } else {
+        readScrollBarState().resultWhenNoMatch()
+    }
 
     private fun readScrollBarState(): ScrollBarState {
         val topScrollbar = images[Images.SupportScrollBarTop] in locations.support.topScrollbarRegion
@@ -115,7 +119,7 @@ class PreferredSupportSelection @Inject constructor(
 
         return ScrollBarState(
             movedScrollbar = images[Images.SupportScrollBarMoved] in locations.support.topScrollbarRegion,
-            bottomScrollbar = images[Images.SupportScrollBarBottom] in locations.support.bottomScrollbarRegion
+            bottomScrollbar = images[Images.SupportScrollBarBottom] in locations.support.bottomScrollbarRegion,
         )
     }
 
@@ -135,6 +139,8 @@ class PreferredSupportSelection @Inject constructor(
             npSelection.check(bounds, screen, row)
         ) {
             bounds.region
-        } else null
+        } else {
+            null
+        }
     }
 }

@@ -6,19 +6,19 @@ import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.BondCEEffectEnum
 import io.github.fate_grand_automata.scripts.prefs.ISupportPreferences
-import io.github.lib_automata.Region
 import io.github.lib_automata.Match
 import io.github.lib_automata.Pattern
+import io.github.lib_automata.Region
 import io.github.lib_automata.dagger.ScriptScope
-import javax.inject.Inject
 import java.util.Locale
+import javax.inject.Inject
 
 @ScriptScope
 class CESelection @Inject constructor(
     api: IFgoAutomataApi,
     private val supportPrefs: ISupportPreferences,
     private val starChecker: SupportSelectionStarChecker,
-    private val grandChecker: SupportSelectionGrandChecker
+    private val grandChecker: SupportSelectionGrandChecker,
 ) : IFgoAutomataApi by api {
     companion object {
         /*
@@ -55,8 +55,14 @@ class CESelection @Inject constructor(
                     !supportPrefs.mlb || isGrandLimitBroken(it.region)
                 }
 
-            val grandCeRegion1 = locations.support.grandCeRegion1.copy(y = searchRegion.y + locations.support.grandCeRegion1.y)
-            val grandCeRegion3 = locations.support.grandCeRegion3.copy(y = searchRegion.y + locations.support.grandCeRegion3.y)
+            val grandCeRegion1 = locations.support.grandCeRegion1.copy(
+                y =
+                searchRegion.y + locations.support.grandCeRegion1.y,
+            )
+            val grandCeRegion3 = locations.support.grandCeRegion3.copy(
+                y =
+                searchRegion.y + locations.support.grandCeRegion3.y,
+            )
             val bondRegion = locations.support.bondCeRegion.copy(y = searchRegion.y + locations.support.bondCeRegion.y)
 
             val normalMatch = matched.any { grandCeRegion1.contains(it.region) }
@@ -69,14 +75,28 @@ class CESelection @Inject constructor(
             }
 
             val bondEffectMatch = when (bondCEEffect) {
-                BondCEEffectEnum.Default -> bondRegion.find(images[Images.BondCeEffectDefault], BOND_EFFECT_SIMILARITY) != null
+                BondCEEffectEnum.Default -> bondRegion.find(
+                    images[Images.BondCeEffectDefault],
+                    BOND_EFFECT_SIMILARITY,
+                ) !=
+                    null
+
                 BondCEEffectEnum.NP -> bondRegion.find(images[Images.BondCeEffectNP], BOND_EFFECT_SIMILARITY) != null
+
                 BondCEEffectEnum.Ignore -> true
             }
 
             val decision = ceSlotMatch && bondEffectMatch
             if (messages.supportCeDiagnosticsEnabled) {
-                logGrandDecision(ces, grandSearchRegion, grandCeRegion1, grandCeRegion3, bondRegion, bondEffectMatch, decision)
+                logGrandDecision(
+                    ces,
+                    grandSearchRegion,
+                    grandCeRegion1,
+                    grandCeRegion3,
+                    bondRegion,
+                    bondEffectMatch,
+                    decision,
+                )
             }
             return decision
         } else {
@@ -88,9 +108,9 @@ class CESelection @Inject constructor(
                 .filter {
                     !supportPrefs.mlb || isLimitBroken(it.region)
                 }
-            return matched.isNotEmpty()
-                && !requireBothNormalAndRewardMatch
-                && bondCEEffect == BondCEEffectEnum.Ignore
+            return matched.isNotEmpty() &&
+                !requireBothNormalAndRewardMatch &&
+                bondCEEffect == BondCEEffectEnum.Ignore
         }
     }
 
@@ -110,11 +130,17 @@ class CESelection @Inject constructor(
 
     /** Diagnostic scans never feed the selection decision or change its configured similarity. */
     private fun logGrandDecision(
-        ces: List<String>, search: Region, normal: Region, reward: Region, bond: Region,
-        bondMatched: Boolean, decision: Boolean
+        ces: List<String>,
+        search: Region,
+        normal: Region,
+        reward: Region,
+        bond: Region,
+        bondMatched: Boolean,
+        decision: Boolean,
     ) {
         val (np, default) = bond.getPattern().use { crop ->
-            bestMatch(bond, crop, images[Images.BondCeEffectNP]) to bestMatch(bond, crop, images[Images.BondCeEffectDefault])
+            bestMatch(bond, crop, images[Images.BondCeEffectNP]) to
+                bestMatch(bond, crop, images[Images.BondCeEffectDefault])
         }
         val label = locations.support.grandCeLabelRegion.copy(y = search.y + 40)
         val patterns = ces.flatMap { name -> images.loadSupportPattern(SupportImageKind.CE, name).map { name to it } }
@@ -130,15 +156,21 @@ class CESelection @Inject constructor(
             BondCEEffectEnum.Default -> default
             BondCEEffectEnum.Ignore -> null
         }
-        messages.log(ScriptLog.SupportCe(
-            "grand={present=true best=${describe(bestMatch(label, images[Images.GrandCeLabel]))} search=$label} " +
-                "${slot("normal", normal)} ${slot("reward", reward)} mlbRequired=${supportPrefs.mlb} " +
-                "bothSlots=${requireBothNormalAndRewardMatch} " +
-                "bond={setting=${bondCEEffect} best=${describe(selected)} search=$bond " +
-                "np=${describe(np)} default=${describe(default)} threshold=$BOND_EFFECT_SIMILARITY matched=$bondMatched} " +
-                "decision=$decision",
-            np, default, decision
-        ))
+        messages.log(
+            ScriptLog.SupportCe(
+                "grand={present=true best=${describe(bestMatch(label, images[Images.GrandCeLabel]))} search=$label} " +
+                    "${slot("normal", normal)} ${slot("reward", reward)} mlbRequired=${supportPrefs.mlb} " +
+                    "bothSlots=$requireBothNormalAndRewardMatch " +
+                    "bond={setting=$bondCEEffect best=${describe(selected)} search=$bond " +
+                    "np=${describe(
+                        np,
+                    )} default=${describe(default)} threshold=$BOND_EFFECT_SIMILARITY matched=$bondMatched} " +
+                    "decision=$decision",
+                np,
+                default,
+                decision,
+            ),
+        )
     }
 
     private fun bestMatch(region: Region, template: Pattern): Match? = region.getPattern().use { crop ->

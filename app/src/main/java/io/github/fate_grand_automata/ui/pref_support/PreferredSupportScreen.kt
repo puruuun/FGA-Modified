@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.pref_support
 
+import android.content.res.AssetManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,8 +22,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -39,35 +40,34 @@ import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.OnResume
 import io.github.fate_grand_automata.ui.dialog.FaceThumbnails
+import io.github.fate_grand_automata.ui.dialog.ImageDelete
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.ListPreference
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.PreferenceGroupHeader
 import io.github.fate_grand_automata.ui.prefs.SwitchPreference
 import io.github.fate_grand_automata.ui.prefs.remember
+import io.github.fate_grand_automata.util.StorageProvider
+import io.github.fate_grand_automata.util.SupportImageExtractor
 import io.github.fate_grand_automata.util.SupportNameResources.getLocalizedCEName
 import io.github.fate_grand_automata.util.SupportNameResources.getLocalizedServantName
+import io.github.fate_grand_automata.util.SupportThumbnailIndex
 import io.github.fate_grand_automata.util.portraits.SupportCatalogKind
 import io.github.fate_grand_automata.util.stringRes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import android.content.res.AssetManager
-import io.github.fate_grand_automata.ui.dialog.ImageDelete
-import io.github.fate_grand_automata.util.StorageProvider
-import io.github.fate_grand_automata.util.SupportImageExtractor
-import io.github.fate_grand_automata.util.SupportThumbnailIndex
 
 @Composable
 fun PreferredSupportScreen(
     vm: PreferredSupportViewModel = viewModel(),
     supportVm: SupportViewModel = viewModel(),
-    autoClassVm: SupportClassAutoViewModel = viewModel()
+    autoClassVm: SupportClassAutoViewModel = viewModel(),
 ) {
     // The same with the support list filter on or off: the filter never edits a battle config here (#708).
     PreferredSupport(
         config = vm.supportPrefs,
-        vm = supportVm
+        vm = supportVm,
     )
 
     val context = LocalContext.current
@@ -88,7 +88,9 @@ fun PreferredSupportScreen(
         scope.launch(Dispatchers.IO) {
             if (supportVm.shouldExtractSupportImages) {
                 supportVm.performSupportImageExtraction(context)
-            } else supportVm.refresh(context)
+            } else {
+                supportVm.refresh(context)
+            }
         }
     }
 }
@@ -102,7 +104,7 @@ internal fun supportImageDelete(
     kind: SupportImageKind,
     assets: AssetManager,
     index: SupportThumbnailIndex,
-    afterDelete: () -> Unit
+    afterDelete: () -> Unit,
 ): ImageDelete<String> {
     val builtIn = SupportImageExtractor.builtInEntries(assets, kind)
     return ImageDelete(
@@ -113,7 +115,7 @@ internal fun supportImageDelete(
             index.forget(removed)
             afterDelete()
             removed
-        }
+        },
     )
 }
 
@@ -140,7 +142,7 @@ internal fun PreferredSupport(
     vm: SupportViewModel,
     filter: SupportListFilterUi? = null,
     captureAvailable: Boolean = true,
-    heading: String = stringResource(R.string.p_support_mode_preferred)
+    heading: String = stringResource(R.string.p_support_mode_preferred),
 ) {
     @Composable
     fun scope(applied: Boolean) {
@@ -160,7 +162,7 @@ internal fun PreferredSupport(
     LaunchedEffect(config, prefServants.isNotEmpty(), grandServant) {
         config.clearHiddenChecks(
             hasServants = config.preferredServants.get().isNotEmpty(),
-            grandServant = config.grandServant.get()
+            grandServant = config.grandServant.get(),
         )
     }
 
@@ -185,7 +187,9 @@ internal fun PreferredSupport(
     val ceFaces = remember(ceIndex) { FaceThumbnails(ceIndex::thumbnail) }
 
     val servantDelete = remember(vm, servantIndex) {
-        supportImageDelete(vm.storageProvider, SupportImageKind.Servant, context.assets, servantIndex) { vm.refresh(context) }
+        supportImageDelete(vm.storageProvider, SupportImageKind.Servant, context.assets, servantIndex) {
+            vm.refresh(context)
+        }
     }
     val ceDelete = remember(vm, ceIndex) {
         supportImageDelete(vm.storageProvider, SupportImageKind.CE, context.assets, ceIndex) { vm.refresh(context) }
@@ -203,8 +207,8 @@ internal fun PreferredSupport(
                         modifier = Modifier.padding(16.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                     ) {
                         SupportListFilterHeader(config, filter, captureAvailable)
                     }
@@ -217,15 +221,15 @@ internal fun PreferredSupport(
                         .padding(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
                 ) {
                     Column(
                         modifier = Modifier
-                            .padding(bottom = 16.dp)
+                            .padding(bottom = 16.dp),
                     ) {
                         PreferenceGroupHeader(
-                            title = stringResource(R.string.p_battle_config_support_pref_servants)
+                            title = stringResource(R.string.p_battle_config_support_pref_servants),
                         )
 
                         config.preferredServants.SupportSelectPreference(
@@ -235,7 +239,7 @@ internal fun PreferredSupport(
                             imageDelete = servantDelete,
                             imageDownload = { select ->
                                 SupportImageDownload(SupportCatalogKind.Servant, select, { vm.refresh(context) })
-                            }
+                            },
                         )
                         scope(applied = true)
 
@@ -248,56 +252,58 @@ internal fun PreferredSupport(
                         if (script) {
                             config.preferredNoblePhantasms.SupportSelectPreference(
                                 title = stringResource(R.string.p_battle_config_support_pref_nps),
-                                entries = vm.noblePhantasms
+                                entries = vm.noblePhantasms,
                             )
                             Text(
                                 text = stringResource(R.string.p_battle_config_support_pref_nps_hint),
                                 style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(horizontal = 16.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp),
                             )
                             scope(applied = false)
                         }
 
                         // Not gated on a servant: with only preferred CEs it takes any grand support that has the CE.
                         config.grandServant.SwitchPreference(
-                            title = stringResource(R.string.p_battle_config_support_grand_servant)
+                            title = stringResource(R.string.p_battle_config_support_grand_servant),
                         )
                         scope(applied = true)
 
                         if (prefServants.isNotEmpty()) {
                             config.maxAscended.SwitchPreference(
-                                title = stringResource(R.string.p_battle_config_support_max_ascended)
+                                title = stringResource(R.string.p_battle_config_support_max_ascended),
                             )
                             scope(applied = true)
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(16.dp)
+                                modifier = Modifier.padding(16.dp),
                             ) {
                                 Text(
                                     stringResource(R.string.p_max_skills),
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f),
                                 )
 
                                 MaxSkills(
                                     skills = listOf(
                                         config.skill1Max,
                                         config.skill2Max,
-                                        config.skill3Max
-                                    )
+                                        config.skill3Max,
+                                    ),
                                 )
                             }
                             scope(applied = true)
                         }
                         if (prefServants.isNotEmpty()) {
                             config.npLevelCheck.SwitchPreference(
-                                title = stringResource(R.string.p_np_level_check)
+                                title = stringResource(R.string.p_np_level_check),
                             )
                             val npEnabled by config.npLevelCheck.remember()
                             AnimatedVisibility(npEnabled) {
                                 config.minimumNpLevel.ListPreference(
                                     title = stringResource(R.string.p_np_min_level),
-                                    entries = (2..5).associateWith { stringResource(R.string.p_np_min_level_entry, it) }
+                                    entries = (2..5).associateWith {
+                                        stringResource(R.string.p_np_min_level_entry, it)
+                                    },
                                 )
                             }
                             scope(applied = true)
@@ -305,25 +311,29 @@ internal fun PreferredSupport(
                         // Not gated on a servant: with none, any support whose class score is 62 (or any grand
                         // support with +16) is taken.
                         config.score62Check.SwitchPreference(
-                            title = stringResource(R.string.p_score_62_check)
+                            title = stringResource(R.string.p_score_62_check),
                         )
                         scope(applied = true)
                         // The game shows +16 only for Grand servants.
                         if (grandServant) {
                             config.grandScore16Check.SwitchPreference(
-                                title = stringResource(R.string.p_grand_score_16_check)
+                                title = stringResource(R.string.p_grand_score_16_check),
                             )
                             scope(applied = true)
                         }
                         if (prefServants.isNotEmpty()) {
                             config.appendSkillCheck.SwitchPreference(
-                                title = stringResource(R.string.p_append_skill_check)
+                                title = stringResource(R.string.p_append_skill_check),
                             )
                             val appendEnabled by config.appendSkillCheck.remember()
                             AnimatedVisibility(appendEnabled) {
                                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                                     Row(modifier = Modifier.padding(top = 8.dp)) {
-                                        MaxSkills(config.appendSkillsMax, compact = true, tagPrefix = MaxAppendSkillTagPrefix)
+                                        MaxSkills(
+                                            config.appendSkillsMax,
+                                            compact = true,
+                                            tagPrefix = MAX_APPEND_SKILL_TAG_PREFIX,
+                                        )
                                     }
                                 }
                             }
@@ -339,15 +349,15 @@ internal fun PreferredSupport(
                         .padding(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
                 ) {
                     Column(
                         modifier = Modifier
-                            .padding(bottom = 16.dp)
+                            .padding(bottom = 16.dp),
                     ) {
                         PreferenceGroupHeader(
-                            title = stringResource(R.string.p_battle_config_support_pref_ces)
+                            title = stringResource(R.string.p_battle_config_support_pref_ces),
                         )
 
                         config.preferredCEs.SupportSelectPreference(
@@ -357,13 +367,13 @@ internal fun PreferredSupport(
                             imageDelete = ceDelete,
                             imageDownload = { select ->
                                 SupportImageDownload(SupportCatalogKind.CE, select, { vm.refresh(context) })
-                            }
+                            },
                         )
                         scope(applied = true)
 
                         if (prefCEs.isNotEmpty()) {
                             config.mlb.SwitchPreference(
-                                title = stringResource(R.string.p_battle_config_support_mlb)
+                                title = stringResource(R.string.p_battle_config_support_mlb),
                             )
                             scope(applied = true)
 
@@ -371,13 +381,16 @@ internal fun PreferredSupport(
                             AnimatedVisibility(grandServant) {
                                 Column {
                                     config.bondCEEffect.ListPreference(
-                                        title = stringResource(R.string.p_battle_config_support_bond_ce_effect_preference),
+                                        title =
+                                        stringResource(R.string.p_battle_config_support_bond_ce_effect_preference),
                                         entries = BondCEEffectEnum.entries
-                                            .associateWith { stringResource(it.stringRes) }
+                                            .associateWith { stringResource(it.stringRes) },
                                     )
 
                                     config.requireBothNormalAndRewardMatch.SwitchPreference(
-                                        title = stringResource(R.string.p_battle_config_support_require_both_normal_and_reward_match)
+                                        title = stringResource(
+                                            R.string.p_battle_config_support_require_both_normal_and_reward_match,
+                                        ),
                                     )
                                     scope(applied = true)
                                 }
@@ -393,12 +406,12 @@ internal fun PreferredSupport(
                         .padding(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
                 ) {
                     Column {
                         PreferenceGroupHeader(
-                            title = stringResource(R.string.p_support_mode_friend)
+                            title = stringResource(R.string.p_support_mode_friend),
                         )
 
                         val friendsOnly by config.friendsOnly.remember()
@@ -409,14 +422,14 @@ internal fun PreferredSupport(
                         }
 
                         config.friendsOnly.SwitchPreference(
-                            title = stringResource(R.string.p_battle_config_support_friends_only)
+                            title = stringResource(R.string.p_battle_config_support_friends_only),
                         )
                         scope(applied = true)
 
                         if (script) {
                             config.autoFriendRequest.SwitchPreference(
                                 title = stringResource(R.string.p_battle_config_support_auto_friend_request),
-                                enabled = !friendsOnly
+                                enabled = !friendsOnly,
                             )
                         }
 
@@ -425,7 +438,7 @@ internal fun PreferredSupport(
                                 Column {
                                     config.friendNames.SupportSelectPreference(
                                         title = stringResource(R.string.p_battle_config_support_friend_names),
-                                        entries = vm.friends
+                                        entries = vm.friends,
                                     )
                                     scope(applied = false)
                                 }
@@ -433,7 +446,7 @@ internal fun PreferredSupport(
                                 Preference(
                                     icon = icon(R.drawable.ic_info),
                                     title = stringResource(R.string.p_battle_config_support_friend_names),
-                                    summary = stringResource(R.string.p_battle_config_support_friend_name_hint)
+                                    summary = stringResource(R.string.p_battle_config_support_friend_name_hint),
                                 )
                             }
                         }
@@ -447,8 +460,8 @@ internal fun PreferredSupport(
                         .padding(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
                 ) {
                     PreferredSupportHelp()
                 }
@@ -461,31 +474,31 @@ internal fun PreferredSupport(
 private fun PreferredSupportHelp() {
     Column(
         modifier = Modifier
-            .padding(16.dp)
+            .padding(16.dp),
     ) {
         Text(
             """
                 1. You can add more images using 'Support Image Maker' script by clicking the PLAY button on support or friend list screens.
-                
+
                 2. For event CEs, it is better to use the in-game filters in FGO for CEs and MLB setting.
-                """.trimIndent(),
+            """.trimIndent(),
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Light
+            fontWeight = FontWeight.Light,
         )
     }
 }
 
-internal const val MaxSkillTagPrefix = "maxSkill:"
-internal const val MaxAppendSkillTagPrefix = "maxAppendSkill:"
+internal const val MAX_SKILL_TAG_PREFIX = "maxSkill:"
+internal const val MAX_APPEND_SKILL_TAG_PREFIX = "maxAppendSkill:"
 
 @Composable
 internal fun MaxSkills(
     skills: List<Pref<Boolean>>,
     compact: Boolean = false,
-    tagPrefix: String = MaxSkillTagPrefix
+    tagPrefix: String = MAX_SKILL_TAG_PREFIX,
 ) {
     Row(
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         fun skillText(max: Boolean) = if (max) "10" else "x"
 
@@ -494,7 +507,7 @@ internal fun MaxSkills(
                 Text(
                     "/",
                     modifier = Modifier
-                        .padding(horizontal = if (compact) 4.dp else 8.dp)
+                        .padding(horizontal = if (compact) 4.dp else 8.dp),
                 )
             }
 
@@ -508,20 +521,20 @@ internal fun MaxSkills(
                     Text(
                         skillText(max),
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.widthIn(min = if (compact) 16.dp else 24.dp)
+                        modifier = Modifier.widthIn(min = if (compact) 16.dp else 24.dp),
                     )
                 },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer
+                    selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 ),
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = max,
                     borderColor = MaterialTheme.colorScheme.outline,
-                    selectedBorderColor = Color.Transparent
+                    selectedBorderColor = Color.Transparent,
                 ),
-                modifier = Modifier.testTag("$tagPrefix$index")
+                modifier = Modifier.testTag("$tagPrefix$index"),
             )
         }
     }

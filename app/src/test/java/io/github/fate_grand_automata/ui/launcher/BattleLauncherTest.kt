@@ -47,15 +47,11 @@ class BattleLauncherTest {
     @get:Rule
     val rules = screenshotRules(composeRule)
 
-    private data class ConfigSpec(
-        val id: String,
-        val name: String,
-        val folder: String = ""
-    )
+    private data class ConfigSpec(val id: String, val name: String, val folder: String = "")
 
     private fun setupLauncherPrefs(
         specs: List<ConfigSpec>,
-        selectedId: String? = null
+        selectedId: String? = null,
     ): Pair<PrefsCore, PreferencesImpl> {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val mainPrefs = context.getSharedPreferences("launcher_test_prefs", Context.MODE_PRIVATE)
@@ -95,9 +91,9 @@ class BattleLauncherTest {
                 ConfigSpec("f2", "Beta", folder = "Lancer"),
                 ConfigSpec("f3", "Gamma", folder = "Lancer"),
                 ConfigSpec("u1", "SoloOne"),
-                ConfigSpec("u2", "SoloTwo")
+                ConfigSpec("u2", "SoloTwo"),
             ),
-            selectedId = "f1"
+            selectedId = "f1",
         )
 
         composeRule.setContent {
@@ -105,14 +101,14 @@ class BattleLauncherTest {
                 battleLauncher(
                     prefs = prefs,
                     modifier = Modifier.fillMaxSize(),
-                    prefsCore = prefsCore
+                    prefsCore = prefsCore,
                 )
             }
         }
         composeRule.waitForIdle()
 
-        val headerTag = "${LauncherFolderBoxTagPrefix}lancer"
-        val itemTag = "${LauncherFolderBoxItemTagPrefix}lancer"
+        val headerTag = "${LAUNCHER_FOLDER_BOX_TAG_PREFIX}lancer"
+        val itemTag = "${LAUNCHER_FOLDER_BOX_ITEM_TAG_PREFIX}lancer"
 
         val headerNode = composeRule.onNodeWithTag(headerTag)
         headerNode.assertIsDisplayed()
@@ -146,9 +142,9 @@ class BattleLauncherTest {
             specs = listOf(
                 ConfigSpec("f1", "Alpha", folder = "Lancer"),
                 ConfigSpec("f2", "Beta", folder = "Lancer"),
-                ConfigSpec("u1", "Solo")
+                ConfigSpec("u1", "Solo"),
             ),
-            selectedId = "u1"
+            selectedId = "u1",
         )
 
         composeRule.setContent {
@@ -156,14 +152,14 @@ class BattleLauncherTest {
                 battleLauncher(
                     prefs = prefs,
                     modifier = Modifier.fillMaxSize(),
-                    prefsCore = prefsCore
+                    prefsCore = prefsCore,
                 )
             }
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("${LauncherFolderBoxTagPrefix}lancer").assertIsDisplayed()
-        composeRule.onAllNodesWithTag("${LauncherFolderBoxItemTagPrefix}lancer").assertCountEquals(0)
+        composeRule.onNodeWithTag("${LAUNCHER_FOLDER_BOX_TAG_PREFIX}lancer").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("${LAUNCHER_FOLDER_BOX_ITEM_TAG_PREFIX}lancer").assertCountEquals(0)
         composeRule.onNodeWithText("Alpha").assertDoesNotExist()
         composeRule.onNodeWithText("Beta").assertDoesNotExist()
         composeRule.onNodeWithText("Solo").assertIsDisplayed()
@@ -174,9 +170,9 @@ class BattleLauncherTest {
         val (prefsCore, prefs) = setupLauncherPrefs(
             specs = listOf(
                 ConfigSpec("f1", "FolderOne", folder = "Farm"),
-                ConfigSpec("f2", "FolderTwo", folder = "Farm")
+                ConfigSpec("f2", "FolderTwo", folder = "Farm"),
             ),
-            selectedId = "f1"
+            selectedId = "f1",
         )
 
         lateinit var responseBuilder: ScriptLauncherResponseBuilder
@@ -185,14 +181,14 @@ class BattleLauncherTest {
                 responseBuilder = battleLauncher(
                     prefs = prefs,
                     modifier = Modifier.fillMaxSize(),
-                    prefsCore = prefsCore
+                    prefsCore = prefsCore,
                 )
             }
         }
         composeRule.waitForIdle()
 
         composeRule.onNode(
-            hasText("FolderTwo") and hasTestTag("${LauncherFolderBoxItemTagPrefix}farm")
+            hasText("FolderTwo") and hasTestTag("${LAUNCHER_FOLDER_BOX_ITEM_TAG_PREFIX}farm"),
         ).performClick()
         composeRule.waitForIdle()
 
@@ -208,9 +204,9 @@ class BattleLauncherTest {
         val (prefsCore, prefs) = setupLauncherPrefs(
             specs = listOf(
                 ConfigSpec("f1", "Alpha", folder = "Lancer"),
-                ConfigSpec("f2", "Beta", folder = "Lancer")
+                ConfigSpec("f2", "Beta", folder = "Lancer"),
             ),
-            selectedId = "f1"
+            selectedId = "f1",
         )
 
         composeRule.setContent {
@@ -218,17 +214,17 @@ class BattleLauncherTest {
                 battleLauncher(
                     prefs = prefs,
                     modifier = Modifier.fillMaxSize(),
-                    prefsCore = prefsCore
+                    prefsCore = prefsCore,
                 )
             }
         }
         composeRule.waitForIdle()
 
-        val headerTag = "${LauncherFolderBoxTagPrefix}lancer"
+        val headerTag = "${LAUNCHER_FOLDER_BOX_TAG_PREFIX}lancer"
         composeRule.onNodeWithTag(headerTag).performClick()
         composeRule.waitForIdle()
 
-        composeRule.onAllNodesWithTag("${LauncherFolderBoxItemTagPrefix}lancer").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("${LAUNCHER_FOLDER_BOX_ITEM_TAG_PREFIX}lancer").assertCountEquals(0)
         composeRule.onNode(hasText("Lancer · Alpha") and hasTestTag(headerTag)).assertIsDisplayed()
     }
 
@@ -238,9 +234,9 @@ class BattleLauncherTest {
             specs = listOf(
                 ConfigSpec("f1", "Alpha", folder = "Lancer"),
                 ConfigSpec("f2", "Beta", folder = "Lancer"),
-                ConfigSpec("u1", "SoloOne")
+                ConfigSpec("u1", "SoloOne"),
             ),
-            selectedId = "f1"
+            selectedId = "f1",
         )
 
         composeRule.setContent {
@@ -248,16 +244,16 @@ class BattleLauncherTest {
                 battleLauncher(
                     prefs = prefs,
                     modifier = Modifier.fillMaxSize(),
-                    prefsCore = prefsCore
+                    prefsCore = prefsCore,
                 )
             }
         }
         composeRule.waitForIdle()
 
-        val configListBounds = composeRule.onNodeWithTag(LauncherConfigListTag).getBoundsInRoot()
-        val headerBounds = composeRule.onNodeWithTag("${LauncherFolderBoxTagPrefix}lancer").getBoundsInRoot()
+        val configListBounds = composeRule.onNodeWithTag(LAUNCHER_CONFIG_LIST_TAG).getBoundsInRoot()
+        val headerBounds = composeRule.onNodeWithTag("${LAUNCHER_FOLDER_BOX_TAG_PREFIX}lancer").getBoundsInRoot()
         val itemBounds = composeRule.onNode(
-            hasText("Alpha") and hasTestTag("${LauncherFolderBoxItemTagPrefix}lancer")
+            hasText("Alpha") and hasTestTag("${LAUNCHER_FOLDER_BOX_ITEM_TAG_PREFIX}lancer"),
         ).getBoundsInRoot()
         val unfiledBounds = composeRule.onNodeWithText("SoloOne").getBoundsInRoot()
 
@@ -265,7 +261,7 @@ class BattleLauncherTest {
         assertDpClose(configListBounds.right - itemBounds.right, 15.dp)
         assertDpClose(configListBounds.right - unfiledBounds.right, 11.dp)
 
-        val settingsListBounds = composeRule.onNodeWithTag(LauncherSettingsListTag).getBoundsInRoot()
+        val settingsListBounds = composeRule.onNodeWithTag(LAUNCHER_SETTINGS_LIST_TAG).getBoundsInRoot()
         val refillPlusBounds = composeRule.onAllNodesWithText("+").onFirst().getBoundsInRoot()
         assertDpClose(settingsListBounds.right - refillPlusBounds.right, 28.dp)
     }

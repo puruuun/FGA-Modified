@@ -53,9 +53,13 @@ class GameAreaGeometryTest {
 
     @Test
     fun `preview fit preserves the managers wide screen behaviour`() {
-        assertEquals(Region(40, 20, 3000, 1440),
-            FgoGameAreaManager(Size(3000, 1440)) { Location(40, 20) }.gameArea)
-        assertEquals(Region(360, 20, 3360, 1440),
-            FgoGameAreaManager(Size(4000, 1440)) { Location(40, 20) }.gameArea)
+        assertEquals(
+            Region(40, 20, 3000, 1440),
+            FgoGameAreaManager(Size(3000, 1440)) { Location(40, 20) }.gameArea,
+        )
+        assertEquals(
+            Region(360, 20, 3360, 1440),
+            FgoGameAreaManager(Size(4000, 1440)) { Location(40, 20) }.gameArea,
+        )
     }
 }

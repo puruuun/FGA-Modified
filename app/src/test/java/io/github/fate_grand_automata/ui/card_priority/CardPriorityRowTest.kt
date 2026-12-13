@@ -3,7 +3,6 @@ package io.github.fate_grand_automata.ui.card_priority
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefMaker
@@ -39,13 +39,14 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "ko-w360dp-h800dp-hdpi")
 class CardPriorityRowTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
     private fun viewModel(name: String) = CardPriorityViewModel(
         PrefsCore(PrefMaker(context.getSharedPreferences(name, Context.MODE_PRIVATE)), context),
         name,
-        profileIndex = 0
+        profileIndex = 0,
     )
 
     private fun bounds(tag: String): Rect {
@@ -58,24 +59,24 @@ class CardPriorityRowTest {
         val vm = viewModel("cp611_add")
         compose.setContent { FGATheme { CardPriorityScreen(vm = vm) } }
 
-        val lastTab = "$WaveTabTagPrefix${vm.cardPriorityItems.lastIndex}"
-        val firstAddLeft = bounds(WaveAddTag).left
+        val lastTab = "$WAVE_TAB_TAG_PREFIX${vm.cardPriorityItems.lastIndex}"
+        val firstAddLeft = bounds(WAVE_ADD_TAG).left
         assertTrue(firstAddLeft >= bounds(lastTab).right)
         assertTrue(firstAddLeft - bounds(lastTab).right < bounds(lastTab).width)
 
-        compose.onNodeWithTag(WaveAddTag).performClick()
+        compose.onNodeWithTag(WAVE_ADD_TAG).performClick()
         compose.waitForIdle()
 
-        val newLastTab = "$WaveTabTagPrefix${vm.cardPriorityItems.lastIndex}"
+        val newLastTab = "$WAVE_TAB_TAG_PREFIX${vm.cardPriorityItems.lastIndex}"
         assertEquals(2, vm.cardPriorityItems.size)
-        assertTrue(bounds(WaveAddTag).left >= bounds(newLastTab).right)
-        assertTrue(bounds(WaveAddTag).left > firstAddLeft)
+        assertTrue(bounds(WAVE_ADD_TAG).left >= bounds(newLastTab).right)
+        assertTrue(bounds(WAVE_ADD_TAG).left > firstAddLeft)
     }
 
     private fun px(dp: Int) = with(compose.density) { dp.dp.toPx() }
 
     private fun inside(tag: String) {
-        val row = bounds(WaveTabRowTag)
+        val row = bounds(WAVE_TAB_ROW_TAG)
         val node = bounds(tag)
         assertTrue("$tag $node outside $row", node.left >= row.left && node.right <= row.right)
     }
@@ -86,15 +87,15 @@ class CardPriorityRowTest {
         compose.setContent { FGATheme { CardPriorityScreen(vm = vm) } }
 
         repeat(2) {
-            compose.onNodeWithTag(WaveAddTag).performClick()
+            compose.onNodeWithTag(WAVE_ADD_TAG).performClick()
             compose.waitForIdle()
         }
 
         assertEquals(3, vm.cardPriorityItems.size)
-        inside("${WaveTabTagPrefix}0")
-        inside("${WaveTabTagPrefix}2")
-        inside(WaveAddTag)
-        assertTrue(bounds(WaveAddTag).left - bounds("${WaveTabTagPrefix}2").right <= px(8))
+        inside("${WAVE_TAB_TAG_PREFIX}0")
+        inside("${WAVE_TAB_TAG_PREFIX}2")
+        inside(WAVE_ADD_TAG)
+        assertTrue(bounds(WAVE_ADD_TAG).left - bounds("${WAVE_TAB_TAG_PREFIX}2").right <= px(8))
     }
 
     @Test
@@ -103,13 +104,13 @@ class CardPriorityRowTest {
         compose.setContent { FGATheme { CardPriorityScreen(vm = vm) } }
 
         repeat(5) {
-            compose.onNodeWithTag(WaveAddTag).performClick()
+            compose.onNodeWithTag(WAVE_ADD_TAG).performClick()
             compose.waitForIdle()
         }
 
         assertEquals(6, vm.cardPriorityItems.size)
-        inside("${WaveTabTagPrefix}5")
-        inside(WaveAddTag)
+        inside("${WAVE_TAB_TAG_PREFIX}5")
+        inside(WAVE_ADD_TAG)
     }
 
     @Test
@@ -118,14 +119,14 @@ class CardPriorityRowTest {
         compose.setContent { FGATheme { CardPriorityScreen(vm = vm) } }
 
         repeat(CARD_PRIORITY_MAX_ENTRIES + 2) {
-            if (compose.onAllNodesWithTag(WaveAddTag).fetchSemanticsNodes().isNotEmpty()) {
-                compose.onNodeWithTag(WaveAddTag).performClick()
+            if (compose.onAllNodesWithTag(WAVE_ADD_TAG).fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNodeWithTag(WAVE_ADD_TAG).performClick()
             }
             compose.waitForIdle()
         }
 
         assertEquals(CARD_PRIORITY_MAX_ENTRIES, vm.cardPriorityItems.size)
-        assertTrue(compose.onAllNodesWithTag(WaveAddTag).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithTag(WAVE_ADD_TAG).fetchSemanticsNodes().isEmpty())
     }
 
     @Test

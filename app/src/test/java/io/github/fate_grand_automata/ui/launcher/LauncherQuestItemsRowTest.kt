@@ -6,8 +6,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.bottomRight
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.filter
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
@@ -15,7 +30,9 @@ import io.github.fate_grand_automata.capture.CaptureLauncherFixture
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +46,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32])
 class LauncherQuestItemsRowTest(private val widthDp: Int, private val heightDp: Int, private val server: GameServer) {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
@@ -49,7 +67,7 @@ class LauncherQuestItemsRowTest(private val widthDp: Int, private val heightDp: 
             widthDp = widthDp,
             heightDp = heightDp,
             locale = "ko",
-            beforeCapture = { compose.onNodeWithText(storm).performScrollTo() }
+            beforeCapture = { compose.onNodeWithText(storm).performScrollTo() },
         ) {
             Surface(Modifier.fillMaxSize()) {
                 if (visible.value) battleLauncher(fixture.prefs, prefsCore = fixture.core)
@@ -76,7 +94,7 @@ class LauncherQuestItemsRowTest(private val widthDp: Int, private val heightDp: 
         assertEquals(
             left.width + right.width,
             compose.onNodeWithText(bondTrack).fetchSemanticsNode().boundsInRoot.width,
-            1f
+            1f,
         )
 
         compose.onNodeWithText(storm, useUnmergedTree = true).performTouchInput { click() }

@@ -2,8 +2,8 @@ package io.github.fate_grand_automata.scripts.modules
 
 import io.github.fate_grand_automata.scripts.enums.BraveChainEnum
 import io.github.fate_grand_automata.scripts.enums.CardPrioritySplit
-import io.github.fate_grand_automata.scripts.enums.ChainTypeEnum
 import io.github.fate_grand_automata.scripts.enums.CardPriorityStyle
+import io.github.fate_grand_automata.scripts.enums.ChainTypeEnum
 import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.enums.ShuffleCardsEnum
 import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
@@ -23,6 +23,7 @@ class BattleExecution(config: IBattleConfig, chainShown: Boolean) {
     class Profile(source: IExecutionProfile, private val chainShown: Boolean = ChainPriorityAvailability.SHOWN) {
         val skillCommand = AutoSkillCommand.parse(source.skillCommand)
         val prioritySplit = source.cardPrioritySplit
+
         // An empty per-entry list means the profile predates per-entry settings: use the old single values.
         private val styles = PerEntrySettings.withLegacy(source.cardPriorityStyles, source.cardPriorityStyle)
         private val servantPriorityFlags =
@@ -32,10 +33,11 @@ class BattleExecution(config: IBattleConfig, chainShown: Boolean) {
             source.servantPriority,
             styles,
             servantPriorityFlags,
-            source.servantCardPriority
+            source.servantCardPriority,
         )
         private val braveChains: List<BraveChainEnum> = source.braveChains.toList()
         private val rearrangeCards = source.rearrangeCards.toList()
+
         // Not read at all while the feature is hidden: a stored "on" then counts as off.
         private val chainFlags = if (chainShown) source.useChainPriorities.toList() else emptyList()
         private val chainOrder = if (chainShown) source.chainPriority else ChainPriorityPerWave.default
@@ -44,15 +46,22 @@ class BattleExecution(config: IBattleConfig, chainShown: Boolean) {
 
         /** The chains to try at [entry], or null when Chain Priority is off there. A Servant style entry ignores it. */
         fun chainPriorityAt(entry: Int): List<ChainTypeEnum>? =
-            if (styleAt(entry) == CardPriorityStyle.Servant || !PerEntrySettings.at(chainFlags, entry, false)) null
-            else chainOrder.enabledAtWave(entry)
+            if (styleAt(entry) == CardPriorityStyle.Servant || !PerEntrySettings.at(chainFlags, entry, false)) {
+                null
+            } else {
+                chainOrder.enabledAtWave(entry)
+            }
 
         /** The servant style ignores brave chains and rearrange for that entry only. */
-        fun braveChainAt(entry: Int) =
-            if (styleAt(entry) == CardPriorityStyle.Servant) BraveChainEnum.None
-            else ChainPriorityAvailability.effectiveBraveChain(
-                PerEntrySettings.at(braveChains, entry, BraveChainEnum.None), chainShown, chainPriorityAt(entry) != null
+        fun braveChainAt(entry: Int) = if (styleAt(entry) == CardPriorityStyle.Servant) {
+            BraveChainEnum.None
+        } else {
+            ChainPriorityAvailability.effectiveBraveChain(
+                PerEntrySettings.at(braveChains, entry, BraveChainEnum.None),
+                chainShown,
+                chainPriorityAt(entry) != null,
             )
+        }
 
         fun rearrangeAt(entry: Int) =
             styleAt(entry) != CardPriorityStyle.Servant && PerEntrySettings.at(rearrangeCards, entry, false)
@@ -66,13 +75,20 @@ class BattleExecution(config: IBattleConfig, chainShown: Boolean) {
     val spam = SpamConfigPerTeamSlot(config.spam.toList())
     val shuffleCards: ShuffleCardsEnum = config.shuffleCards
     val shuffleCardsWave = config.shuffleCardsWave
-    private val secondary = if (config.commandStartMode == CommandStartMode.CardCount && config.secondaryStartEnabled)
-        Profile(config.secondaryExecution, chainShown) else null
-    private val tertiary = if (secondary != null && config.tertiaryStartEnabled)
-        Profile(config.tertiaryExecution, chainShown) else null
+    private val secondary = if (config.commandStartMode == CommandStartMode.CardCount && config.secondaryStartEnabled) {
+        Profile(config.secondaryExecution, chainShown)
+    } else {
+        null
+    }
+    private val tertiary = if (secondary != null && config.tertiaryStartEnabled) {
+        Profile(config.tertiaryExecution, chainShown)
+    } else {
+        null
+    }
 
     var selectedIndex: Int? = null
         private set
+
     // The first profile also supplies the shared waiting attack priorities.
     val active get() = when (selectedIndex) {
         1 -> checkNotNull(secondary)

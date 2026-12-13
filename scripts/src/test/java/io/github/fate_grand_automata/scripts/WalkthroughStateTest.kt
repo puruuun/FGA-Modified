@@ -1,18 +1,32 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.EventFixtures.mission
-import io.github.fate_grand_automata.scripts.event.*
-import io.github.fate_grand_automata.scripts.weekly.*
-import kotlin.test.*
+import io.github.fate_grand_automata.scripts.event.EventProgress
+import io.github.fate_grand_automata.scripts.event.MissionGates
+import io.github.fate_grand_automata.scripts.event.PartyNote
+import io.github.fate_grand_automata.scripts.event.PartyNoteKind
+import io.github.fate_grand_automata.scripts.event.WalkthroughState
+import io.github.fate_grand_automata.scripts.weekly.MissionKind
+import io.github.fate_grand_automata.scripts.weekly.RouteEnemy
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class WalkthroughStateTest {
     private fun quest(id: Int, vararg traitPerEnemy: Int) = RouteQuest(
         id, 1, 1, "c", "s", "q$id", 40, "event", "repeatLast",
-        enemies = traitPerEnemy.map { RouteEnemy(10, 1, setOf(it)) }
+        enemies = traitPerEnemy.map { RouteEnemy(10, 1, setOf(it)) },
     )
 
-    private fun kill(id: Int, target: Int, trait: Int, gates: MissionGates = MissionGates(), endedAt: Long = Long.MAX_VALUE) =
-        mission(id, target, MissionKind.EnemyTraitAny, setOf(trait), gates, endedAt)
+    private fun kill(
+        id: Int,
+        target: Int,
+        trait: Int,
+        gates: MissionGates = MissionGates(),
+        endedAt: Long = Long.MAX_VALUE,
+    ) = mission(id, target, MissionKind.EnemyTraitAny, setOf(trait), gates, endedAt)
 
     @Test fun `a chained mission counts kills made before it opens`() {
         val a = kill(1, 3, 1)
@@ -47,7 +61,13 @@ class WalkthroughStateTest {
     }
 
     @Test fun `party condition clears count only after the mission opens`() {
-        val m = EventFixtures.mission(1, 2, MissionKind.QuestClear, gates = MissionGates(questIds = setOf(77)), detailId = 500)
+        val m = EventFixtures.mission(
+            1,
+            2,
+            MissionKind.QuestClear,
+            gates = MissionGates(questIds = setOf(77)),
+            detailId = 500,
+        )
             .copy(partyNote = PartyNote(PartyNoteKind.Servant, setOf(1)))
         val s = WalkthroughState(0)
         s.apply(quest(10, 1), 3, listOf(m))
@@ -63,7 +83,12 @@ class WalkthroughStateTest {
         val s = WalkFixtures.fresh(input)
         val ml = input.missions.missions
         input.story.filter { it.quest.id in 94097601..94097604 }.forEach { st ->
-            s.apply(st.enemies ?: RouteQuest(st.quest.id, 0, 0, "", "", "", 0, "event", "close", enemyDataAvailable = false), 1, ml)
+            s.apply(
+                st.enemies
+                    ?: RouteQuest(st.quest.id, 0, 0, "", "", "", 0, "event", "close", enemyDataAvailable = false),
+                1,
+                ml,
+            )
         }
         input.free.forEach { s.apply(it, 3, ml) }
         for (id in 80476092..80476094) {
@@ -112,7 +137,7 @@ class WalkthroughStateTest {
         val progress = EventProgress(
             missionStates = mapOf(80476001 to 4),
             conditionProgress = mapOf(first.detailId!! to 1),
-            questClears = mapOf(94097602 to 2)
+            questClears = mapOf(94097602 to 2),
         )
         val s = WalkthroughState.from(progress, missions, 5)
         assertTrue(80476001 in s.done)

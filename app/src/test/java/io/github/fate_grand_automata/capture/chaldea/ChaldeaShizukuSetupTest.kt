@@ -44,7 +44,11 @@ class ChaldeaShizukuSetupTest {
 
     @Test fun aLeftoverDisabledStateIsResetToDefault() {
         val pm = context.packageManager
-        pm.setComponentEnabledSetting(provider(), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+        pm.setComponentEnabledSetting(
+            provider(),
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP,
+        )
         assertTrue(ShizukuProviderReset.resetToDefault(context))
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(provider()))
     }

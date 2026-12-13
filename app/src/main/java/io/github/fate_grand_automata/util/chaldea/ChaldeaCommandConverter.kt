@@ -14,7 +14,7 @@ class ChaldeaConversion(
     val turns: List<String>,
     val questWaves: Int?,
     val preset: List<Boolean>,
-    val ambiguous: Boolean
+    val ambiguous: Boolean,
 ) {
     val boundaryCount get() = turns.size - 1
 
@@ -40,7 +40,9 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
         convertTurns(ChaldeaShare.decode(link), ignoreEnemyTargeting, lookUpQuest = true)
 
     private suspend fun convertTurns(
-        data: JsonObject, ignoreEnemyTargeting: Boolean, lookUpQuest: Boolean
+        data: JsonObject,
+        ignoreEnemyTargeting: Boolean,
+        lookUpQuest: Boolean,
     ): ChaldeaConversion = coroutineScope {
         val team = data.obj("team") ?: fail(ChaldeaImportError.DATA)
         val formation = (team.array("onFieldSvts") ?: fail(ChaldeaImportError.DATA)) +
@@ -83,7 +85,7 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
             turns = turns,
             questWaves = waves,
             preset = List(boundaries) { !allTurns },
-            ambiguous = waves == null || waves < 1 || (waves > 1 && run.attackCount > waves)
+            ambiguous = waves == null || waves < 1 || (waves > 1 && run.attackCount > waves),
         )
     }
 
@@ -147,7 +149,7 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
         val data: JsonObject,
         members: List<Member?>,
         val mc: JsonObject?,
-        val ignoreEnemyTargeting: Boolean
+        val ignoreEnemyTargeting: Boolean,
     ) {
         val front = members.take(3).filterNotNull().toMutableList<Member?>().apply {
             while (size < 3) add(null)
@@ -197,7 +199,9 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
             val leaving = if (effect.targetType == "ptOne") {
                 val slot = action.obj("options")?.int("playerTarget") ?: fail(ChaldeaImportError.DATA)
                 front.getOrNull(slot) ?: fail(ChaldeaImportError.DATA)
-            } else member
+            } else {
+                member
+            }
             val current = leaving.leave
             if (current == null || current.turn >= effect.turn) leaving.leave = PendingLeave(effect.type, effect.turn)
         }
@@ -211,10 +215,12 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
                     }
                     replace(index, false)
                 }
+
                 np.hasFunction("forceInstantDeath", "ptSelfAnotherFirst") -> {
                     val other = (0..2).firstOrNull { it != index && front[it] != null }
                     if (other != null) replace(other, false)
                 }
+
                 np.hasFunction("moveToLastSubmember", "self") -> replace(index, true)
             }
         }
@@ -249,14 +255,18 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
             val member = position?.let { front.getOrNull(it) ?: fail(ChaldeaImportError.DATA) }
             val skill = if (position == null) {
                 (mc?.array("skills")?.getOrNull(index) as? JsonObject) ?: fail(ChaldeaImportError.METADATA)
-            } else member!!.skill(index)
+            } else {
+                member!!.skill(index)
+            }
             targetEnemy(action, skill.hasFunction(target = "enemy"))
             var target = if (skill.targetsAlly()) {
                 action.obj("options")?.int("playerTarget")?.let {
                     if (it !in 0..2) fail(ChaldeaImportError.DATA)
                     (it + 1).toString()
                 } ?: fail(ChaldeaImportError.DATA)
-            } else ""
+            } else {
+                ""
+            }
 
             if (position == null) {
                 if (skill.hasFunction(type = "replaceMember")) {
@@ -270,7 +280,9 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
                     val old = front[field]
                     front[field] = back[reserve]
                     back[reserve] = old
-                } else result.append("jkl"[index]).append(target)
+                } else {
+                    result.append("jkl"[index]).append(target)
+                }
                 return
             }
 
@@ -298,18 +310,25 @@ class ChaldeaCommandConverter(private val metadata: ChaldeaMetadata) {
                 member.id == 205000 && index == 2 -> {
                     member.npFlags = setOf(if (member.singleNp()) "attackEnemyAll" else "attackEnemyOne")
                 }
+
                 member.id == 304800 && index == 2 && member.singleNp() -> member.npFlags = setOf("attackEnemyAll")
             }
             result.append("abcdefghi"[position * 3 + index])
-            if (choice.isNotEmpty() && target.isNotEmpty()) result.append('(').append(choice).append(target).append(')')
-            else result.append(choice).append(target)
+            if (choice.isNotEmpty() && target.isNotEmpty()) {
+                result.append('(').append(choice).append(target).append(')')
+            } else {
+                result.append(choice).append(target)
+            }
         }
 
         fun attack(action: JsonObject) {
             val attacks = action.array("attacks")?.map { it.objectOrFail() } ?: fail(ChaldeaImportError.DATA)
-            targetEnemy(action, attacks.any {
-                it.bool("isTD") != true || front.getOrNull(it.int("svt") ?: -1)?.singleNp() == true
-            })
+            targetEnemy(
+                action,
+                attacks.any {
+                    it.bool("isTD") != true || front.getOrNull(it.int("svt") ?: -1)?.singleNp() == true
+                },
+            )
             var beforeNp = 0
             val nps = StringBuilder()
             for (attack in attacks) {
@@ -340,9 +359,18 @@ private fun npChangeDuration(skill: JsonObject) = skill.functions()
     ?.array("svals")?.firstOrNull()?.let { it as? JsonObject }?.int("Turn") ?: 0
 
 private fun npTypeButton(type: Int, withQuick: Boolean) = if (withQuick) {
-    when (type) { 1 -> "2"; 2 -> "3"; 3 -> "1"; else -> null }
+    when (type) {
+        1 -> "2"
+        2 -> "3"
+        3 -> "1"
+        else -> null
+    }
 } else {
-    when (type) { 1 -> "7"; 2 -> "8"; else -> null }
+    when (type) {
+        1 -> "7"
+        2 -> "8"
+        else -> null
+    }
 }
 
 private fun JsonObject.hasFunction(type: String? = null, target: String? = null) =

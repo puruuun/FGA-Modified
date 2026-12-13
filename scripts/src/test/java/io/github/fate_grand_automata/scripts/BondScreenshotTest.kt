@@ -10,8 +10,14 @@ import io.github.fate_grand_automata.scripts.modules.BondTracker
 import io.github.fate_grand_automata.scripts.modules.ScreenshotDrops
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.Location
-import io.mockk.*
-import kotlin.test.*
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class BondScreenshotTest {
     private class Fixture(
@@ -52,19 +58,26 @@ class BondScreenshotTest {
             every { with(api) { any<Location>().click(any()) } } answers { taps += secondArg<Int>() }
             if (frames.isNotEmpty()) {
                 var index = 0
-                every { reader.read(any(), any(), any()) } answers { frames[minOf(index++, frames.size - 1)].also { lastFrame = it } }
+                every { reader.read(any(), any(), any()) } answers
+                    { frames[minOf(index++, frames.size - 1)].also { lastFrame = it } }
             }
             entry = AutoBattle(
                 mockk(relaxed = true), api, state, mockk(relaxed = true), mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), drops, mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), tracker,
-                mockk(relaxed = true)
+                mockk(relaxed = true),
             )
         }
 
         fun call(name: String) {
             val method = AutoBattle::class.java.getDeclaredMethod(name).apply { isAccessible = true }
-            try { method.invoke(entry) } catch (e: java.lang.reflect.InvocationTargetException) { throw e.targetException }
+            try {
+                method.invoke(entry)
+            } catch (
+                e: java.lang.reflect.InvocationTargetException,
+            ) {
+                throw e.targetException
+            }
         }
     }
 
@@ -105,8 +118,18 @@ class BondScreenshotTest {
     }
 
     @Test fun `a level up that follows an ordinary result frame is saved once before the stop`() {
-        val f = Fixture(trackBond = true, frames = listOf(
-            BondFrame.Normal(List(5) { BondValue.Unknown }), BondFrame.LevelUp(11, 2)))
+        val f =
+            Fixture(
+                trackBond = true,
+                frames = listOf(
+                    BondFrame.Normal(
+                        List(5) {
+                            BondValue.Unknown
+                        },
+                    ),
+                    BondFrame.LevelUp(11, 2),
+                ),
+            )
         assertFailsWith<AutoBattle.BattleExitException> { f.call("trackedBondResult") }
         verify(exactly = 1) { f.drops.screenshotBond() }
     }

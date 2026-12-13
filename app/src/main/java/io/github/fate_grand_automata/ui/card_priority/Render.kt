@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.ui.card_priority
 
-import io.github.fate_grand_automata.ui.FGASwitchColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,9 +9,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -29,10 +28,11 @@ import io.github.fate_grand_automata.prefs.core.Pref
 import io.github.fate_grand_automata.scripts.enums.BraveChainEnum
 import io.github.fate_grand_automata.scripts.enums.CardPriorityStyle
 import io.github.fate_grand_automata.scripts.enums.ChainTypeEnum
+import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.ChainPriorityItem
 import io.github.fate_grand_automata.scripts.modules.ChainPriorityAvailability
-import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.ui.FGAListItemColors
+import io.github.fate_grand_automata.ui.FGASwitchColors
 import io.github.fate_grand_automata.ui.drag_sort.DragSort
 import io.github.fate_grand_automata.ui.drag_sort.DragSortItemStyle
 import io.github.fate_grand_automata.ui.prefs.listDialog
@@ -42,7 +42,7 @@ import io.github.fate_grand_automata.util.stringRes
 @Composable
 fun CardPriorityListItem.Render(
     cardSwapDetection: Pref<Boolean>,
-    chainShown: Boolean = ChainPriorityAvailability.SHOWN
+    chainShown: Boolean = ChainPriorityAvailability.SHOWN,
 ) {
     var style by style
     var useServantPriority by useServantPriority
@@ -52,11 +52,11 @@ fun CardPriorityListItem.Render(
     val chainPriorityOn = chainShown && useChainPriority && !servantStyle
 
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         ReorderPanel(
             header = { PriorityDirectionHeader() },
-            modifier = Modifier.padding(top = 16.dp)
+            modifier = Modifier.padding(top = 16.dp),
         ) {
             if (servantStyle) {
                 ServantCardDragSort(servantCards)
@@ -69,7 +69,7 @@ fun CardPriorityListItem.Render(
             Text(
                 stringResource(R.string.card_priority_servant_style_note),
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
 
@@ -78,26 +78,26 @@ fun CardPriorityListItem.Render(
                 .padding(16.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
         ) {
             val styleDialog = listDialog(
                 selected = style,
                 onSelectedChange = { style = it },
                 entries = CardPriorityStyle.entries.associateWith { stringResource(it.stringRes) },
-                title = stringResource(R.string.card_priority_style)
+                title = stringResource(R.string.card_priority_style),
             )
 
             ListItem(
                 modifier = Modifier.clickable { styleDialog.show() },
                 headlineContent = { Text(stringResource(R.string.card_priority_style)) },
                 supportingContent = { Text(stringResource(style.stringRes)) },
-                colors = FGAListItemColors()
+                colors = FGAListItemColors(),
             )
 
             // Servant style ignores the rest of this card for this entry only.
             Column(
-                modifier = Modifier.alpha(if (servantStyle) 0.38f else 1f)
+                modifier = Modifier.alpha(if (servantStyle) 0.38f else 1f),
             ) {
                 ListItem(
                     modifier = Modifier
@@ -108,10 +108,10 @@ fun CardPriorityListItem.Render(
                             checked = useServantPriority,
                             onCheckedChange = { useServantPriority = it },
                             enabled = !servantStyle,
-                            colors = FGASwitchColors()
+                            colors = FGASwitchColors(),
                         )
                     },
-                    colors = FGAListItemColors()
+                    colors = FGAListItemColors(),
                 )
 
                 if (chainShown) {
@@ -124,15 +124,15 @@ fun CardPriorityListItem.Render(
                                 checked = useChainPriority,
                                 onCheckedChange = { useChainPriority = it },
                                 enabled = !servantStyle,
-                                colors = FGASwitchColors()
+                                colors = FGASwitchColors(),
                             )
                         },
-                        colors = FGAListItemColors()
+                        colors = FGAListItemColors(),
                     )
                 }
 
                 Row(
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     var braveChains by braveChains
                     // A saved Always is shown as what it acts as here (None while hidden, With NP when Chain Priority
@@ -147,7 +147,7 @@ fun CardPriorityListItem.Render(
                         entries = BraveChainEnum.entries
                             .filter { chainPriorityOn || it != BraveChainEnum.Always }
                             .associateWith { stringResource(it.stringRes) },
-                        title = stringResource(R.string.p_brave_chains)
+                        title = stringResource(R.string.p_brave_chains),
                     )
 
                     ListItem(
@@ -156,7 +156,7 @@ fun CardPriorityListItem.Render(
                             .clickable(enabled = !servantStyle) { braveChainDialog.show() },
                         headlineContent = { Text(stringResource(R.string.p_brave_chains)) },
                         supportingContent = { Text(stringResource(shownBraveChains.stringRes)) },
-                        colors = FGAListItemColors()
+                        colors = FGAListItemColors(),
                     )
 
                     var rearrange by rearrangeCards
@@ -170,10 +170,10 @@ fun CardPriorityListItem.Render(
                             Checkbox(
                                 checked = rearrange,
                                 onCheckedChange = { rearrange = it },
-                                enabled = !servantStyle
+                                enabled = !servantStyle,
                             )
                         },
-                        colors = FGAListItemColors()
+                        colors = FGAListItemColors(),
                     )
                 }
             }
@@ -181,13 +181,13 @@ fun CardPriorityListItem.Render(
 
         if (chainPriorityOn) {
             ChainPriority(
-                priorities = chainPriority
+                priorities = chainPriority,
             )
         }
 
         if (useServantPriority && !servantStyle) {
             ServantPriority(
-                priorities = servantPriority
+                priorities = servantPriority,
             )
         }
 
@@ -196,8 +196,8 @@ fun CardPriorityListItem.Render(
                 .padding(16.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
         ) {
             var swapDetection by cardSwapDetection.remember()
 
@@ -209,27 +209,25 @@ fun CardPriorityListItem.Render(
                     Switch(
                         checked = swapDetection,
                         onCheckedChange = { swapDetection = it },
-                        colors = FGASwitchColors()
+                        colors = FGASwitchColors(),
                     )
                 },
-                colors = FGAListItemColors()
+                colors = FGAListItemColors(),
             )
         }
     }
 }
 
 @Composable
-private fun ServantPriority(
-    priorities: SnapshotStateList<TeamSlot>
-) {
+private fun ServantPriority(priorities: SnapshotStateList<TeamSlot>) {
     ReorderPanel(
         header = {
             Text(
                 "Servant Priority".uppercase(),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
+        },
     ) {
         DragSort(
             items = priorities,
@@ -244,30 +242,28 @@ private fun ServantPriority(
                             4 -> R.color.colorArtsResist
                             5 -> R.color.colorQuickResist
                             else -> R.color.colorBusterResist
-                        }
+                        },
                     ),
                     contentColor = Color.White,
-                    text = "${it.position}"
+                    text = "${it.position}",
                 )
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
 
 @Composable
-private fun ChainPriority(
-    priorities: SnapshotStateList<ChainPriorityItem>
-) {
+private fun ChainPriority(priorities: SnapshotStateList<ChainPriorityItem>) {
     ReorderPanel(
         hint = stringResource(R.string.chain_priority_hint),
         header = {
             Text(
                 stringResource(R.string.p_chain_priority).uppercase(),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
+        },
     ) {
         DragSort(
             items = priorities,
@@ -282,17 +278,17 @@ private fun ChainPriority(
                                 ChainTypeEnum.Buster -> R.color.colorBuster
                                 ChainTypeEnum.Mighty -> R.color.colorPrimaryDark
                                 ChainTypeEnum.Avoid -> R.color.colorAvoid
-                            }
+                            },
                         ),
                         contentColor = Color.White,
-                        text = stringResource(it.type.stringRes)
+                        text = stringResource(it.type.stringRes),
                     )
                 } else {
                     // A chain that is off keeps its place but is never tried.
                     DragSortItemStyle(
                         backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        text = stringResource(it.type.stringRes)
+                        text = stringResource(it.type.stringRes),
                     )
                 }
             },
@@ -300,7 +296,7 @@ private fun ChainPriority(
             onClick = { index ->
                 val item = priorities[index]
                 priorities[index] = item.copy(isEnabled = !item.isEnabled)
-            }
+            },
         )
     }
 }

@@ -13,19 +13,25 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class BondWireTest {
     companion object {
-        val GOLDEN_BOND_GAIN = intArrayOf(0x46424431, 0, 1830, 1976, 0, 0x3F400000, 0x3F000000, 1234, 0, 0x3F800000, 14) +
-            "+1,830(+1,976)".map { it.code }.toIntArray()
+        val GOLDEN_BOND_GAIN =
+            intArrayOf(0x46424431, 0, 1830, 1976, 0, 0x3F400000, 0x3F000000, 1234, 0, 0x3F800000, 14) +
+                "+1,830(+1,976)".map { it.code }.toIntArray()
 
-        val GOLDEN_BOND_LEVEL = intArrayOf(0x46424431, 0, 12, -1, 0, 0x3F400000, 0x3F000000, 3, 0, 0x3F800000, 2, 49, 50)
+        val GOLDEN_BOND_LEVEL =
+            intArrayOf(0x46424431, 0, 12, -1, 0, 0x3F400000, 0x3F000000, 3, 0, 0x3F800000, 2, 49, 50)
 
-        val GOLDEN_BOND_UNKNOWN = intArrayOf(0x46424431, 0, -1, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 0x3F800000, 3, 43, 50, 53)
+        val GOLDEN_BOND_UNKNOWN =
+            intArrayOf(0x46424431, 0, -1, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 0x3F800000, 3, 43, 50, 53)
 
-        val GOLDEN_BOND_AMONG_DIGITS = intArrayOf(0x46424431, 0, 7, -1, 0, 0x3F400000, 0x3F000000, 9, 1, 0x3F800000, 1, 55)
+        val GOLDEN_BOND_AMONG_DIGITS =
+            intArrayOf(0x46424431, 0, 7, -1, 0, 0x3F400000, 0x3F000000, 9, 1, 0x3F800000, 1, 55)
 
         fun reply(first: Int, second: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray {
             val confidence = (if (first == -1) Float.NaN else 0.99f).toRawBits()
-            return intArrayOf(BondWire.MAGIC, status, first, second, reason, confidence, confidence, 0, flags, confidence,
-                text.length) + text.map { it.code }.toIntArray()
+            return intArrayOf(
+                BondWire.MAGIC, status, first, second, reason, confidence, confidence, 0, flags, confidence,
+                text.length,
+            ) + text.map { it.code }.toIntArray()
         }
     }
 
@@ -45,7 +51,10 @@ class BondWireTest {
         assertEquals(5.milliseconds, gain.duration)
         assertEquals(1f, gain.digitConfidenceAmongDigits)
         assertEquals(false, gain.acceptedAmongDigits)
-        assertEquals(EngineBondField.Level(12), BondWire.decode(GOLDEN_BOND_LEVEL, BondCrop.Level, 0.milliseconds).field)
+        assertEquals(
+            EngineBondField.Level(12),
+            BondWire.decode(GOLDEN_BOND_LEVEL, BondCrop.Level, 0.milliseconds).field,
+        )
         val among = BondWire.decode(GOLDEN_BOND_AMONG_DIGITS, BondCrop.Level, 0.milliseconds)
         assertEquals(EngineBondField.Level(7), among.field)
         assertEquals(true, among.acceptedAmongDigits)
@@ -60,9 +69,15 @@ class BondWireTest {
 
     @Test fun `values decode only for their kind`() {
         assertEquals(EngineBondField.Gain(0, 0), BondWire.decode(reply(0, 0, 0), BondCrop.Gain, 0.milliseconds).field)
-        assertEquals(EngineBondField.Gain(Int.MAX_VALUE, 1), BondWire.decode(reply(Int.MAX_VALUE, 1, 0), BondCrop.Gain, 0.milliseconds).field)
+        assertEquals(
+            EngineBondField.Gain(Int.MAX_VALUE, 1),
+            BondWire.decode(reply(Int.MAX_VALUE, 1, 0), BondCrop.Gain, 0.milliseconds).field,
+        )
         for (level in listOf(2, 10, 99)) {
-            assertEquals(EngineBondField.Level(level), BondWire.decode(reply(level, -1, 0), BondCrop.Level, 0.milliseconds).field)
+            assertEquals(
+                EngineBondField.Level(level),
+                BondWire.decode(reply(level, -1, 0), BondCrop.Level, 0.milliseconds).field,
+            )
         }
         isEngineError(GOLDEN_BOND_GAIN, BondCrop.Level)
         isEngineError(GOLDEN_BOND_LEVEL, BondCrop.Gain)
@@ -109,17 +124,29 @@ class BondWireTest {
         )) {
             for (kind in BondCrop.entries) {
                 val read = BondWire.decode(other, kind, 0.milliseconds)
-                assertEquals(EngineBondField.Unknown(EngineBondUnknownReason.EngineError), read.field, "${other.toList()}")
+                assertEquals(
+                    EngineBondField.Unknown(EngineBondUnknownReason.EngineError),
+                    read.field,
+                    "${other.toList()}",
+                )
                 assertTrue(read.detail!!.startsWith("malformed engine reply: magic"), read.detail)
             }
         }
     }
 
     @Test fun `a weekly route reply is an engine error for this parser`() {
-        for (reply in listOf(WeeklyWireTest.GOLDEN_WEEKLY_AP, WeeklyWireTest.GOLDEN_WEEKLY_TEXT, WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN)) {
+        for (reply in listOf(
+            WeeklyWireTest.GOLDEN_WEEKLY_AP,
+            WeeklyWireTest.GOLDEN_WEEKLY_TEXT,
+            WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN,
+        )) {
             for (kind in BondCrop.entries) {
                 val read = BondWire.decode(reply, kind, 0.milliseconds)
-                assertEquals(EngineBondField.Unknown(EngineBondUnknownReason.EngineError), read.field, "${reply.toList()}")
+                assertEquals(
+                    EngineBondField.Unknown(EngineBondUnknownReason.EngineError),
+                    read.field,
+                    "${reply.toList()}",
+                )
                 assertTrue(read.detail!!.startsWith("malformed engine reply: "), read.detail)
             }
         }
@@ -149,11 +176,22 @@ class BondWireTest {
         for (bits in listOf(Float.NaN, Float.POSITIVE_INFINITY).map { it.toRawBits() }) {
             isEngineError(GOLDEN_BOND_AMONG_DIGITS.copyOf().also { it[9] = bits }, BondCrop.Level)
         }
-        isEngineError(GOLDEN_BOND_UNKNOWN.copyOf().also { it[BondWire.FLAGS_INDEX] = BondWire.FLAG_AMONG_DIGITS }, BondCrop.Gain)
+        isEngineError(
+            GOLDEN_BOND_UNKNOWN.copyOf().also {
+                it[BondWire.FLAGS_INDEX] = BondWire.FLAG_AMONG_DIGITS
+            },
+            BondCrop.Gain,
+        )
         for (flags in listOf(2, 3, -1, Int.MIN_VALUE)) {
             isEngineError(reply(25, 6, 0, flags = flags), BondCrop.Gain)
         }
-        val plain = BondWire.decode(GOLDEN_BOND_LEVEL.copyOf().also { it[9] = Float.NaN.toRawBits() }, BondCrop.Level, 0.milliseconds)
+        val plain = BondWire.decode(
+            GOLDEN_BOND_LEVEL.copyOf().also {
+                it[9] = Float.NaN.toRawBits()
+            },
+            BondCrop.Level,
+            0.milliseconds,
+        )
         assertEquals(EngineBondField.Level(12), plain.field)
         assertNull(plain.digitConfidenceAmongDigits)
     }
@@ -176,14 +214,23 @@ class BondWireTest {
         for ((_, name, code) in reasons) {
             val reason = EngineBondUnknownReason.valueOf(camel(name))
             assertEquals(reason, BondWire.REASONS[code.toInt() - 1], name)
-            assertEquals(EngineBondField.Unknown(reason), BondWire.decode(reply(-1, -1, code.toInt()), BondCrop.Gain, 0.milliseconds).field, name)
+            assertEquals(
+                EngineBondField.Unknown(reason),
+                BondWire.decode(reply(-1, -1, code.toInt()), BondCrop.Gain, 0.milliseconds).field,
+                name,
+            )
         }
         val crops = table.filter { it[0] == "bond_crop" }.associate { camel(it[1]) to it[2].toInt() }
         assertEquals(BondCrop.entries.associate { it.name to it.code }, crops)
-        fun number(text: String) = if (text.startsWith("0x")) text.removePrefix("0x").toLong(16).toInt() else text.toInt()
+        fun number(text: String) =
+            if (text.startsWith("0x")) text.removePrefix("0x").toLong(16).toInt() else text.toInt()
         val layout = table.filter { it[0] == "bond_layout" }.associate { it[1] to number(it[2]) }
         assertEquals(
-            mapOf("magic" to BondWire.MAGIC, "header_len" to BondWire.HEADER_LEN, "flags_index" to BondWire.FLAGS_INDEX),
+            mapOf(
+                "magic" to BondWire.MAGIC,
+                "header_len" to BondWire.HEADER_LEN,
+                "flags_index" to BondWire.FLAGS_INDEX,
+            ),
             layout,
         )
         val flags = table.filter { it[0] == "bond_flag" }.associate { it[1] to number(it[2]) }
@@ -191,10 +238,18 @@ class BondWireTest {
     }
 
     @Test fun `a gift box count reply is an engine error for this parser`() {
-        for (reply in listOf(GiftCountWireTest.GOLDEN_GIFT_COUNT, GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS, GiftCountWireTest.GOLDEN_GIFT_UNKNOWN)) {
+        for (reply in listOf(
+            GiftCountWireTest.GOLDEN_GIFT_COUNT,
+            GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS,
+            GiftCountWireTest.GOLDEN_GIFT_UNKNOWN,
+        )) {
             for (kind in BondCrop.entries) {
                 val read = BondWire.decode(reply, kind, 0.milliseconds)
-                assertEquals(EngineBondField.Unknown(EngineBondUnknownReason.EngineError), read.field, "${reply.toList()}")
+                assertEquals(
+                    EngineBondField.Unknown(EngineBondUnknownReason.EngineError),
+                    read.field,
+                    "${reply.toList()}",
+                )
                 assertTrue(read.detail!!.startsWith("malformed engine reply: magic"), read.detail)
             }
         }

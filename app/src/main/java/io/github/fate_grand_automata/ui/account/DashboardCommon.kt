@@ -1,10 +1,30 @@
 package io.github.fate_grand_automata.ui.account
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,22 +48,22 @@ import java.util.Date
  * so callers and tests keep addressing a block even though blocks now live inside navigation sections.
  */
 internal object DashboardBlockId {
-    const val Profile = 0
-    const val Resources = 1
-    const val Storage = 2
-    const val Servants = 3
-    const val Items = 4
-    const val MysticCodes = 5
-    const val Recent = 6
-    const val SupportFormation = 7
-    const val GrandFormation = 8
-    const val PresentBox = 10
-    const val CommandCodes = 12
-    const val ClassScore = 13
-    const val Summons = 14
-    const val Parties = 15
-    const val QuestRecords = 16
-    const val ShopRecords = 17
+    const val PROFILE = 0
+    const val RESOURCES = 1
+    const val STORAGE = 2
+    const val SERVANTS = 3
+    const val ITEMS = 4
+    const val MYSTIC_CODES = 5
+    const val RECENT = 6
+    const val SUPPORT_FORMATION = 7
+    const val GRAND_FORMATION = 8
+    const val PRESENT_BOX = 10
+    const val COMMAND_CODES = 12
+    const val CLASS_SCORE = 13
+    const val SUMMONS = 14
+    const val PARTIES = 15
+    const val QUEST_RECORDS = 16
+    const val SHOP_RECORDS = 17
 }
 
 internal class DashboardTarget(val blockId: Int, val requester: BringIntoViewRequester)
@@ -54,26 +74,50 @@ internal val LocalDashboardTarget = staticCompositionLocalOf<DashboardTarget?> {
 /** A titled group inside a section: a small `primary` title over a thin divider, without a card around it. */
 @Composable
 internal fun DashboardBlock(
-    blockId: Int, title: String, modifier: Modifier = Modifier, actions: (@Composable RowScope.() -> Unit)? = null,
+    blockId: Int,
+    title: String,
+    modifier: Modifier = Modifier,
+    actions: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val target = LocalDashboardTarget.current
     Column(
         modifier.fillMaxWidth().testTag("dashboard-section:$blockId")
-            .then(if (target != null && target.blockId == blockId) Modifier.bringIntoViewRequester(target.requester) else Modifier),
+            .then(
+                if (target != null &&
+                    target.blockId == blockId
+                ) {
+                    Modifier.bringIntoViewRequester(target.requester)
+                } else {
+                    Modifier
+                },
+            ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (actions == null) Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        else Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            actions()
+        if (actions == null) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                actions()
+            }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         content()
     }
 }
 
-internal fun date(seconds: Long): String = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(seconds * 1000))
+internal fun date(seconds: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(seconds * 1000))
 
 @Composable internal fun CompactResourceTile(
     kind: String?,
@@ -118,7 +162,8 @@ internal fun date(seconds: Long): String = DateFormat.getDateTimeInstance(DateFo
 }
 
 /** Per-kind directories prevent mystic code IDs colliding with item IDs. */
-@Composable internal fun AtlasIcon(kind: String, id: Long, url: String?, size: Dp = 40.dp, reserveSpace: Boolean = true) {
+@Composable
+internal fun AtlasIcon(kind: String, id: Long, url: String?, size: Dp = 40.dp, reserveSpace: Boolean = true) {
     val context = LocalContext.current
     val store = remember(context, kind) { LogIconLoader.files(context, kind) }
     val loader = LocalLogIconLoader.current ?: LogIconLoader.get(context)
@@ -126,17 +171,20 @@ internal fun date(seconds: Long): String = DateFormat.getDateTimeInstance(DateFo
     LaunchedEffect(kind, id, url) { file = store.resolve(id, url) }
     if (file != null || reserveSpace) {
         Box(Modifier.size(size)) {
-            if (file != null) AsyncImage(
-                file!!.toURI().toString(),
-                contentDescription = null,
-                imageLoader = loader,
-                modifier = Modifier.fillMaxSize().testTag("dashboard-icon-ready"),
-            )
+            if (file != null) {
+                AsyncImage(
+                    file!!.toURI().toString(),
+                    contentDescription = null,
+                    imageLoader = loader,
+                    modifier = Modifier.fillMaxSize().testTag("dashboard-icon-ready"),
+                )
+            }
         }
     }
 }
 
 internal fun dashboardClassRes(name: String): Int? = servantClassRes(name, matchBeastSubstring = false)
 
-@Composable internal fun dashboardClass(name: String): String =
-    dashboardClassRes(name)?.let { stringResource(it) } ?: name
+@Composable internal fun dashboardClass(name: String): String = dashboardClassRes(
+    name,
+)?.let { stringResource(it) } ?: name

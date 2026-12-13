@@ -91,15 +91,31 @@ object ChaldeaStateParser {
     ): ChaldeaRunState {
         if (pidofExit == null) return ChaldeaRunState.Unknown
         val hasPid = pidofOutput.trim().isNotEmpty()
-        if (!hasPid) return if (pidofExit == 0 || pidofExit == 1) ChaldeaRunState.NotRunning else ChaldeaRunState.Unknown
+        if (!hasPid) {
+            return if (pidofExit == 0 ||
+                pidofExit == 1
+            ) {
+                ChaldeaRunState.NotRunning
+            } else {
+                ChaldeaRunState.Unknown
+            }
+        }
         if (pidofExit != 0) return ChaldeaRunState.Unknown
 
         // Any sign of being on screen wins, even when the other dump is missing.
-        if (activity != null && (activity.topResumed || activity.taskVisible.any { it == true })) return ChaldeaRunState.Visible
+        if (activity != null &&
+            (activity.topResumed || activity.taskVisible.any { it == true })
+        ) {
+            return ChaldeaRunState.Visible
+        }
         if (window != null && window.windowVisible.any { it == true }) return ChaldeaRunState.Visible
 
         // Background needs explicit proof from both dumps.
-        if (activity == null || window == null || !activity.recognised || !window.recognised) return ChaldeaRunState.Unknown
+        if (activity == null || window == null || !activity.recognised ||
+            !window.recognised
+        ) {
+            return ChaldeaRunState.Unknown
+        }
         if (activity.taskVisible.isEmpty() || activity.taskVisible.any { it == null }) return ChaldeaRunState.Unknown
         if (window.windowVisible.isEmpty() || window.windowVisible.any { it == null }) return ChaldeaRunState.Unknown
         return ChaldeaRunState.Background
@@ -113,7 +129,8 @@ object ChaldeaStateParser {
         activityDump: String?,
         windowDump: String?,
     ): ChaldeaRunState = decide(
-        pidofExit, pidofOutput,
+        pidofExit,
+        pidofOutput,
         activityDump?.let { scanActivities(it.lineSequence(), pkg) },
         windowDump?.let { scanWindows(it.lineSequence(), pkg) },
     )

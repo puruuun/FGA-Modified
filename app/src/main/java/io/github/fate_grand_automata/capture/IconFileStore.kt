@@ -47,14 +47,22 @@ class IconFileStore(
                 check(bytes.isNotEmpty())
                 val temp = File(directory, "$id.tmp")
                 try {
-                    temp.outputStream().use { it.write(bytes); it.fd.sync() }
+                    temp.outputStream().use {
+                        it.write(bytes)
+                        it.fd.sync()
+                    }
                     replaceFile(temp, file)
-                } finally { temp.delete() }
+                } finally {
+                    temp.delete()
+                }
                 attempt.delete()
                 missing.delete()
                 file to IconOutcome.Ready
             } catch (_: IconNotFoundException) {
-                runCatching { missing.writeText(now().toString()); attempt.delete() }
+                runCatching {
+                    missing.writeText(now().toString())
+                    attempt.delete()
+                }
                 null to IconOutcome.Missing
             } catch (_: Exception) {
                 null to IconOutcome.Failed
@@ -65,8 +73,10 @@ class IconFileStore(
     companion object {
         internal const val RETRY_MS = 60 * 60 * 1000L
         internal fun isPublicIcon(address: String) = runCatching {
-            URI(address).let { it.scheme == "https" && it.host == "static.atlasacademy.io" &&
-                it.userInfo == null && (it.port == -1 || it.port == 443) }
+            URI(address).let {
+                it.scheme == "https" && it.host == "static.atlasacademy.io" &&
+                    it.userInfo == null && (it.port == -1 || it.port == 443)
+            }
         }.getOrDefault(false)
     }
 }
@@ -82,5 +92,7 @@ private fun downloadIcon(address: String): ByteArray {
         if (code == 404) throw IconNotFoundException()
         check(code == 200)
         connection.inputStream.use { it.readBytes() }
-    } finally { connection.disconnect() }
+    } finally {
+        connection.disconnect()
+    }
 }

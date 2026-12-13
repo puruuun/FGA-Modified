@@ -3,13 +3,13 @@ package io.github.fate_grand_automata.qa.suites
 import io.github.fate_grand_automata.qa.FixtureApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.locations.FpSellLocations
-import io.github.fate_grand_automata.scripts.modules.FpSellButtons
 import io.github.fate_grand_automata.scripts.modules.FpBannerReturn
-import io.github.fate_grand_automata.scripts.modules.FpSellReader
+import io.github.fate_grand_automata.scripts.modules.FpSellButtons
 import io.github.fate_grand_automata.scripts.modules.FpSellPolicy
+import io.github.fate_grand_automata.scripts.modules.FpSellReader
 import io.github.lib_automata.Region
-import org.json.JSONObject
 import org.json.JSONArray
+import org.json.JSONObject
 
 internal fun FixtureApi.verifyFpSell(): JSONObject {
     check(!live) { "FP sell QA must never operate a live game" }
@@ -25,37 +25,71 @@ internal fun FixtureApi.verifyFpSell(): JSONObject {
         "scrollbar" -> reader.scrollbar().let {
             JSONObject().put("bottom", it.bottom).put("score", it.score ?: JSONObject.NULL)
         }
-        "workshopButtons" -> JSONObject().put("menu",
-            useSameSnapIn { FpSellButtons(this).visible(reader.loc.menu, Images.FpSellMenu) })
+
+        "workshopButtons" -> JSONObject().put(
+            "menu",
+            useSameSnapIn { FpSellButtons(this).visible(reader.loc.menu, Images.FpSellMenu) },
+        )
+
         "returnButtons" -> {
             val patterns = listOf(Images.FpSellSummonButton, Images.FpSellSummonButtonFree)
                 .mapNotNull { runCatching { images[it] }.getOrNull() }
-            JSONObject().put("arrow", reader.loc.leftArrowRegion.exists(images[Images.FpSellLeftArrow], similarity = 0.9))
-                .put("summon", patterns.any { reader.loc.summonButton.exists(it, similarity = 0.9) || reader.loc.dailySummonButton.exists(it, similarity = 0.9) })
+            JSONObject().put(
+                "arrow",
+                reader.loc.leftArrowRegion.exists(images[Images.FpSellLeftArrow], similarity = 0.9),
+            )
+                .put(
+                    "summon",
+                    patterns.any {
+                        reader.loc.summonButton.exists(it, similarity = 0.9) ||
+                            reader.loc.dailySummonButton.exists(it, similarity = 0.9)
+                    },
+                )
         }
+
         // docs/design/0012-widescreen-audit.md
-        "summonMenu" -> JSONObject().put("summonMenu", useSameSnapIn { FpSellButtons(this).visible(reader.loc.summonMenu, Images.FpSellSummonMenu) })
+        "summonMenu" -> JSONObject().put(
+            "summonMenu",
+            useSameSnapIn { FpSellButtons(this).visible(reader.loc.summonMenu, Images.FpSellSummonMenu) },
+        )
+
         "summonScreen" -> JSONObject()
-            .put("fpLabel", useSameSnapIn { findImage(locations.fp.summonCheck, Images.FriendSummon) || findImage(locations.fp.initialSummonCheck, Images.FriendSummon) })
-            .put("arrow", useSameSnapIn { reader.loc.leftArrowRegion.exists(images[Images.FpSellLeftArrow], similarity = 0.9) })
+            .put(
+                "fpLabel",
+                useSameSnapIn {
+                    findImage(locations.fp.summonCheck, Images.FriendSummon) ||
+                        findImage(locations.fp.initialSummonCheck, Images.FriendSummon)
+                },
+            )
+            .put(
+                "arrow",
+                useSameSnapIn { reader.loc.leftArrowRegion.exists(images[Images.FpSellLeftArrow], similarity = 0.9) },
+            )
+
         "fpChecks" -> JSONObject()
             .put("first", useSameSnapIn { images[Images.FriendSummon] in locations.fp.summonCheck })
             .put("initial", useSameSnapIn { images[Images.FriendSummon] in locations.fp.initialSummonCheck })
+
         "buttonRegions" -> {
             val patterns = listOf(Images.FpSellSummonButton, Images.FpSellSummonButtonFree)
                 .mapNotNull { runCatching { images[it] }.getOrNull() }
             JSONObject().put("normal", patterns.any { reader.loc.summonButton.exists(it, similarity = 0.9) })
                 .put("daily", patterns.any { reader.loc.dailySummonButton.exists(it, similarity = 0.9) })
         }
+
         "summonGuard" -> {
             FpBannerReturn(this, reader.loc).verifySummon()
             JSONObject().put("verified", true)
         }
+
         "limitSell" -> JSONObject().put("sell", reader.loc.fullSell.exists(images[Images.FpSellSell], similarity = 0.9))
+
         "layout" -> JSONObject().put("seven", reader.isSevenColumns())
             .put("grid", useSameSnapIn { reader.gridReadable() })
             .put("servantTab", useSameSnapIn { reader.onServantTab() })
+
         "fullDialog" -> JSONObject().put("servantWarning", reader.servantFullWarning())
+
         "selection" -> {
             val b = case.getJSONArray("card720")
             val card = Region(b.getInt(0), b.getInt(1), b.getInt(2), b.getInt(3)) * 2.0
@@ -63,29 +97,43 @@ internal fun FixtureApi.verifyFpSell(): JSONObject {
             JSONObject().put("selected", FpSellReader.selectionState(distance) ?: "unknown")
                 .put("selectionDistance", distance ?: -1.0)
         }
+
         "page" -> {
             val tiles = reader.readPage()
             val rows = JSONArray()
             tiles.forEach { tile ->
-                rows.put((if (tile.skip == null) cell(tile.region) else JSONObject())
-                    .put("col", tile.column).put("x", tile.region.x / 2).put("y", tile.region.y / 2)
-                    .put("skip", tile.skip ?: ""))
+                rows.put(
+                    (if (tile.skip == null) cell(tile.region) else JSONObject())
+                        .put("col", tile.column).put("x", tile.region.x / 2).put("y", tile.region.y / 2)
+                        .put("skip", tile.skip ?: ""),
+                )
             }
             val evaluated = FpSellPolicy.evaluatedRows(tiles)
             JSONObject().put("tiles", rows).put("evaluatedRows", evaluated.size)
                 .put("bottomEvaluatedColumns", tiles.count { it.skip == null && it.region.y == evaluated.lastOrNull() })
                 .put("tileCount", tiles.size)
         }
+
         else -> {
             val b = case.getJSONArray("card720")
             val card = Region(b.getInt(0), b.getInt(1), b.getInt(2), b.getInt(3)) * 2.0
-            val fitted = if (case.optBoolean("checkGrid")) reader.readPage().firstOrNull {
-                it.skip == null && it.column == case.getInt("column") && kotlin.math.abs(it.region.y - card.y) <= 16
-            }?.region else null
+            val fitted = if (case.optBoolean("checkGrid")) {
+                reader.readPage().firstOrNull {
+                    it.skip == null && it.column == case.getInt("column") && kotlin.math.abs(it.region.y - card.y) <= 16
+                }?.region
+            } else {
+                null
+            }
             val result = cell(fitted ?: card)
-            if (case.optBoolean("checkGrid")) result.put("inGrid", reader.readPage().any {
-                it.skip == null && it.column == case.getInt("column") && kotlin.math.abs(it.region.y - card.y) <= 16
-            })
+            if (case.optBoolean("checkGrid")) {
+                result.put(
+                    "inGrid",
+                    reader.readPage().any {
+                        it.skip == null && it.column == case.getInt("column") &&
+                            kotlin.math.abs(it.region.y - card.y) <= 16
+                    },
+                )
+            }
             result
         }
     }

@@ -2,16 +2,35 @@ package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.GameAreaCalibrationLocations
-import io.github.lib_automata.*
+import io.github.lib_automata.GameAreaOffsets
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.RealScale
+import io.github.lib_automata.Region
+import io.github.lib_automata.Size
+import io.github.lib_automata.size
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 sealed interface GameAreaCalibration {
-    enum class Reason { UnsupportedServer, CaptureUnavailable, AnchorsNotFound, ScalesDisagree, InvalidRectangle, DoubleCheckFailed }
+    enum class Reason {
+        UnsupportedServer,
+        CaptureUnavailable,
+        AnchorsNotFound,
+        ScalesDisagree,
+        InvalidRectangle,
+        DoubleCheckFailed,
+    }
     data class Failure(val reason: Reason) : GameAreaCalibration
-    data class Success(val offsets: GameAreaOffsets, val region: Region, val displaySize: Size, val scale: Double,
-        val noticeScore: Double, val menuScore: Double, val checkScore: Double) : GameAreaCalibration
+    data class Success(
+        val offsets: GameAreaOffsets,
+        val region: Region,
+        val displaySize: Size,
+        val scale: Double,
+        val noticeScore: Double,
+        val menuScore: Double,
+        val checkScore: Double,
+    ) : GameAreaCalibration
 }
 
 /** Only borrows its inputs. No preference writes, Android calls, screen gestures or target-dependent matching. */
@@ -26,16 +45,19 @@ class GameAreaCalibrator(private val notice: Pattern, private val menu: Pattern)
     }
 
     fun calibrate(frame: Pattern, server: GameServer): GameAreaCalibration {
-        if (server !is GameServer.Jp && server !is GameServer.Kr)
+        if (server !is GameServer.Jp && server !is GameServer.Kr) {
             return GameAreaCalibration.Failure(GameAreaCalibration.Reason.UnsupportedServer)
+        }
         val reduction = minOf(1.0, COARSE_MAX_SIDE / max(frame.width, frame.height))
         val anchors = frame.resize(frame.size * reduction).use { small ->
             search(frame, small, notice, reduction) to search(frame, small, menu, reduction)
         }
-        val n = anchors.first; val m = anchors.second
+        val n = anchors.first
+        val m = anchors.second
         if (n == null || m == null) return GameAreaCalibration.Failure(GameAreaCalibration.Reason.AnchorsNotFound)
-        if (abs(n.scale - m.scale) / minOf(n.scale, m.scale) > 0.01)
+        if (abs(n.scale - m.scale) / minOf(n.scale, m.scale) > 0.01) {
             return GameAreaCalibration.Failure(GameAreaCalibration.Reason.ScalesDisagree)
+        }
         val scale = (n.scale + m.scale) / 2
         val bounds = Region(0, 0, frame.width, frame.height)
         val candidates = listOf(false, true).mapNotNull { wide ->
@@ -46,8 +68,9 @@ class GameAreaCalibrator(private val notice: Pattern, private val menu: Pattern)
             val width = right - left
             if (width <= 0) return@mapNotNull null
             val ratio = width / (720 * scale)
-            if (wide && ratio !in 2.0..(21.0 / 9 + 0.005) || !wide && abs(ratio - 16.0 / 9) > 0.02)
+            if ((wide && ratio !in 2.0..(21.0 / 9 + 0.005)) || (!wide && abs(ratio - 16.0 / 9) > 0.02)) {
                 return@mapNotNull null
+            }
             // Integer 16:9 dimensions must survive the ordinary manager unchanged. Wide games retain their size.
             val height = if (wide) (720 * scale).roundToInt() else (width * 9.0 / 16).roundToInt()
             val gameScale = height / 720.0
@@ -57,19 +80,33 @@ class GameAreaCalibrator(private val notice: Pattern, private val menu: Pattern)
             val proposed = Region(left, ((topN + topM) / 2).roundToInt(), width, height)
             // Template resampling can put an otherwise full-screen edge a pixel outside the display.
             // Permit at most 3px of measurement rounding, then save only the ordinary manager's in-bounds result.
-            if (proposed.x < -3 || proposed.y < -3 || proposed.right > frame.width + 3 || proposed.bottom > frame.height + 3)
+            if (proposed.x < -3 ||
+                proposed.y < -3 ||
+                proposed.right > frame.width + 3 ||
+                proposed.bottom > frame.height + 3
+            ) {
                 return@mapNotNull null
+            }
             val clipped = bounds.clip(proposed)
             val game = FgoGameAreaManager(clipped.size) { clipped.location }.gameArea
-            game.takeIf { it in bounds && FgoGameAreaManager(it.size) { it.location }.gameArea == it && it.size.isWide() == wide }
+            game.takeIf {
+                it in bounds && FgoGameAreaManager(it.size) { it.location }.gameArea == it && it.size.isWide() == wide
+            }
         }.distinct()
         // Two anchors can be geometrically ambiguous near the 18:9 transition. Never guess a saved rectangle.
         if (candidates.size != 1) return GameAreaCalibration.Failure(GameAreaCalibration.Reason.InvalidRectangle)
         val region = candidates.single()
         val check = checkCrop(frame, region)
         if (check < CHECK_SIMILARITY) return GameAreaCalibration.Failure(GameAreaCalibration.Reason.DoubleCheckFailed)
-        return GameAreaCalibration.Success(GameAreaOffsets(region.x, region.y, frame.width - region.right, frame.height - region.bottom),
-            region, frame.size, region.height / 720.0, n.score, m.score, check)
+        return GameAreaCalibration.Success(
+            GameAreaOffsets(region.x, region.y, frame.width - region.right, frame.height - region.bottom),
+            region,
+            frame.size,
+            region.height / 720.0,
+            n.score,
+            m.score,
+            check,
+        )
     }
 
     private fun search(frame: Pattern, small: Pattern, template: Pattern, reduction: Double): Anchor? {
@@ -81,8 +118,9 @@ class GameAreaCalibrator(private val notice: Pattern, private val menu: Pattern)
             if (!seen.add(size) || size.width > small.width || size.height > small.height) continue
             template.resize(size).use { resized ->
                 val match = small.findMatches(resized, COARSE_SIMILARITY).maxByOrNull { it.score } ?: return@use
-                if (match.score > (best?.score ?: 0.0))
+                if (match.score > (best?.score ?: 0.0)) {
                     best = Anchor(match.region.x / reduction, match.region.y / reduction, scale, match.score)
+                }
             }
         }
         val coarse = best ?: return null
@@ -102,7 +140,15 @@ class GameAreaCalibrator(private val notice: Pattern, private val menu: Pattern)
                 if (!seen.add(size) || size.width > window.width || size.height > window.height) continue
                 template.resize(size).use { resized ->
                     val match = window.findMatches(resized, ANCHOR_SIMILARITY).maxByOrNull { it.score } ?: return@use
-                    if (match.score > (best?.score ?: 0.0)) best = Anchor(left + match.region.x.toDouble(), top + match.region.y.toDouble(), scale, match.score)
+                    if (match.score > (best?.score ?: 0.0)) {
+                        best =
+                            Anchor(
+                                left + match.region.x.toDouble(),
+                                top + match.region.y.toDouble(),
+                                scale,
+                                match.score,
+                            )
+                    }
                 }
             }
         }
@@ -114,8 +160,11 @@ class GameAreaCalibrator(private val notice: Pattern, private val menu: Pattern)
         val scale = RealScale(manager).screenToImage ?: 1.0
         return frame.crop(manager.gameArea).use { crop ->
             crop.resize(crop.size * scale).use { normalized ->
-                val search = GameAreaCalibrationLocations.menuSearch(normalized.width * 2, normalized.size.isWide()) * 0.5
-                normalized.crop(search).use { it.findMatches(menu, CHECK_SIMILARITY).maxByOrNull { it.score }?.score ?: 0.0 }
+                val search =
+                    GameAreaCalibrationLocations.menuSearch(normalized.width * 2, normalized.size.isWide()) * 0.5
+                normalized.crop(search).use {
+                    it.findMatches(menu, CHECK_SIMILARITY).maxByOrNull { it.score }?.score ?: 0.0
+                }
             }
         }
     }

@@ -5,15 +5,26 @@ object FpSellGrid {
     data class Result(val seven: Boolean, val tops: List<Int>, val readable: Boolean = seven)
     private fun median(values: List<Double>) = values.sorted()[values.size / 2]
     private fun pixel(data: ByteArray, width: Int, x: Int, y: Int) = data[y * width + x].toInt() and 255
-    private fun edge(data: ByteArray, width: Int, y: Int, x: Int, rising: Boolean): Double =
-        (-7..8).maxOf { offset ->
-            val a = pixel(data, width, (x + offset - 1).coerceIn(0, width - 1), y)
-            val b = pixel(data, width, (x + offset).coerceIn(0, width - 1), y)
-            maxOf(0, if (rising) b - a else a - b).toDouble()
-        }
+    private fun edge(data: ByteArray, width: Int, y: Int, x: Int, rising: Boolean): Double = (-7..8).maxOf { offset ->
+        val a = pixel(data, width, (x + offset - 1).coerceIn(0, width - 1), y)
+        val b = pixel(data, width, (x + offset).coerceIn(0, width - 1), y)
+        maxOf(0, if (rising) b - a else a - b).toDouble()
+    }
 
-    fun read(data: ByteArray, width: Int, height: Int, columns: List<Int>, originY: Int, pitch: Int, cardHeight: Int): Result? {
-        if (width <= 0 || pitch <= 0 || height < pitch || data.size != width * height || columns.size !in 5..7) return null
+    fun read(
+        data: ByteArray,
+        width: Int,
+        height: Int,
+        columns: List<Int>,
+        originY: Int,
+        pitch: Int,
+        cardHeight: Int,
+    ): Result? {
+        if (width <= 0 || pitch <= 0 || height < pitch || data.size != width * height ||
+            columns.size !in 5..7
+        ) {
+            return null
+        }
         val edges = columns.map { x -> DoubleArray(height) { y -> edge(data, width, y, x, true) } }
         val profile = DoubleArray(height) { y -> median(edges.map { it[y] }) }
         val scale = pitch / 142.0

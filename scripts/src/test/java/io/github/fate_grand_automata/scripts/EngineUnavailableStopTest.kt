@@ -17,7 +17,14 @@ import io.github.fate_grand_automata.scripts.modules.SkillLevelScreens
 import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
 import io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver
 import io.github.fate_grand_automata.scripts.prefs.IPerServerConfigPrefs
-import io.github.fate_grand_automata.scripts.weekly.*
+import io.github.fate_grand_automata.scripts.weekly.BattleOutcome
+import io.github.fate_grand_automata.scripts.weekly.IWeeklyRouteSession
+import io.github.fate_grand_automata.scripts.weekly.RouteItem
+import io.github.fate_grand_automata.scripts.weekly.RouteQuest
+import io.github.fate_grand_automata.scripts.weekly.RouteScreen
+import io.github.fate_grand_automata.scripts.weekly.SpotOutcome
+import io.github.fate_grand_automata.scripts.weekly.StopStatus
+import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteRun
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Location
 import io.github.lib_automata.OcrText
@@ -45,7 +52,16 @@ class EngineUnavailableStopTest {
         val screens = mockk<SkillLevelScreens>(relaxed = true)
         val panelReader = mockk<SkillLevelPanelReader>()
         val exitManager = ExitManager()
-        val script = object : SkillLevelScript(exitManager, api, loc, screens, mockk<SkillLevelDigits>(relaxed = true), panelReader, mode, engine) {}
+        val script = object : SkillLevelScript(
+            exitManager,
+            api,
+            loc,
+            screens,
+            mockk<SkillLevelDigits>(relaxed = true),
+            panelReader,
+            mode,
+            engine,
+        ) {}
 
         init {
             every { api.prefs.gameServer } returns GameServer.Kr
@@ -135,17 +151,20 @@ class EngineUnavailableStopTest {
 
     @Test fun `the dialog reader ends the run when a read itself loses the engine`() {
         val f = SkillReaderFixture()
-        val engine = FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.engineError("panic: boom"))))
+        val engine =
+            FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.engineError("panic: boom"))))
         val reader = digits(f, engine)
         assertFailsWith<EngineUnavailableException> { reader.read(SkillLevelMode.Skill) }
     }
 
     @Test fun `a refusal of the reader is an unread side, not a stop`() {
         val f = SkillReaderFixture()
-        val engine = FakeSkillEngine(mapOf(
-            SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.refused(EngineSkillUnknownReason.Blank, "")),
-            SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 5)),
-        ))
+        val engine = FakeSkillEngine(
+            mapOf(
+                SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.refused(EngineSkillUnknownReason.Blank, "")),
+                SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 5)),
+            ),
+        )
         val reading = digits(f, engine).read(SkillLevelMode.Skill)
         assertEquals(null, reading.current)
         assertEquals("Blank", reading.currentUnread)
@@ -156,17 +175,23 @@ class EngineUnavailableStopTest {
         val f = SkillReaderFixture()
         val engine = FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.cropError())))
         val reader = digits(f, engine)
-        assertEquals(FakeSkillEngine.NOT_GRAY, assertFailsWith<EngineUnavailableException> { reader.read(SkillLevelMode.Skill) }.reason)
+        assertEquals(
+            FakeSkillEngine.NOT_GRAY,
+            assertFailsWith<EngineUnavailableException> { reader.read(SkillLevelMode.Skill) }.reason,
+        )
     }
 
     private class RecordingSink : io.github.fate_grand_automata.scripts.diagnostics.IReaderDiagnostics {
         override val enabled = true
         override val runId = "run"
         var records = 0
-        override fun record(reader: String, stem: String, images: Map<String, Pattern>, json: String) { records++ }
+        override fun record(reader: String, stem: String, images: Map<String, Pattern>, json: String) {
+            records++
+        }
     }
 
-    @Test fun `with the reader diagnostics switch on a gone engine still ends the dialog and panel reads, after the record`() {
+    @Test
+    fun `with the reader diagnostics on a gone engine still ends the dialog and panel reads, after the record`() {
         val f = SkillReaderFixture()
         val sink = RecordingSink()
         val recorder = io.github.fate_grand_automata.scripts.modules.SkillLevelEngineRecorder(f.api, sink)
@@ -183,7 +208,9 @@ class EngineUnavailableStopTest {
         val sink = RecordingSink()
         val recorder = io.github.fate_grand_automata.scripts.modules.SkillLevelEngineRecorder(f.api, sink)
         val engine = FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.cropError())))
-        assertFailsWith<EngineUnavailableException> { SkillLevelDigits(f.api, f.loc, engine, recorder).read(SkillLevelMode.Skill) }
+        assertFailsWith<EngineUnavailableException> {
+            SkillLevelDigits(f.api, f.loc, engine, recorder).read(SkillLevelMode.Skill)
+        }
     }
 
     @Test fun `the panel reader ends the run when the engine is gone`() {
@@ -194,15 +221,18 @@ class EngineUnavailableStopTest {
 
     @Test fun `the panel reader ends the run when its own read loses the engine`() {
         val f = SkillReaderFixture()
-        val engine = FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(FakeSkillEngine.engineError("panic: boom"))))
+        val engine =
+            FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(FakeSkillEngine.engineError("panic: boom"))))
         val reader = SkillLevelPanelReader(f.api, f.loc, engine = engine)
         assertFailsWith<EngineUnavailableException> { reader.read(SkillLevelMode.Skill, 0) }
     }
 
     private val vaultQuest = RouteQuest(94061636, 1002, 100, "Chaldea Gate", "vault", "vault", 5, "free", "repeatLast")
-    private fun items(vault: Boolean = false) =
-        if (vault) listOf(RouteItem(vaultQuest, 1))
-        else (1..2).map { RouteItem(RouteQuest(it, 100, 100, "chapter", "spot", "name", 5, "free", "repeatLast"), 2) }
+    private fun items(vault: Boolean = false) = if (vault) {
+        listOf(RouteItem(vaultQuest, 1))
+    } else {
+        (1..2).map { RouteItem(RouteQuest(it, 100, 100, "chapter", "spot", "name", 5, "free", "repeatLast"), 2) }
+    }
 
     private class Route(engine: FakeWeeklyEngine, items: List<RouteItem>, probe: Boolean = false) {
         val config = mockk<IPerServerConfigPrefs>(relaxed = true)
@@ -212,7 +242,8 @@ class EngineUnavailableStopTest {
         val battle = mockk<AutoBattle>(relaxed = true)
         val driver = mockk<WeeklyRouteDriver>(relaxed = true)
         val session = object : IWeeklyRouteSession {
-            override var run: WeeklyRouteRun? = WeeklyRouteRun("JP", items, emptyList(), emptyMap(), File("unused")).copy(probe = probe)
+            override var run: WeeklyRouteRun? =
+                WeeklyRouteRun("JP", items, emptyList(), emptyMap(), File("unused")).copy(probe = probe)
         }
         val exitManager = ExitManager()
         val script = AutoWeeklyRoute(exitManager, api, session, driver, battle, RunEndingWeeklyEngine(engine))
@@ -317,7 +348,9 @@ class EngineUnavailableStopTest {
     private fun Route.routeLog(): List<String> {
         val lines = mutableListOf<String>()
         val messages = mockk<IScriptMessages>(relaxed = true)
-        every { messages.log(any()) } answers { (firstArg<ScriptLog>() as? ScriptLog.WeeklyRoute)?.let { lines += it.message } }
+        every { messages.log(any()) } answers {
+            (firstArg<ScriptLog>() as? ScriptLog.WeeklyRoute)?.let { lines += it.message }
+        }
         every { api.messages } returns messages
         return lines
     }
@@ -366,7 +399,10 @@ class EngineUnavailableStopTest {
     @Test fun `the decorator keeps the plain answer for the start check and throws for a panel read`() {
         val engine = RunEndingWeeklyEngine(FakeWeeklyEngine(why = lost))
         assertEquals(lost, engine.unavailableReason)
-        assertEquals(lost, assertFailsWith<EngineUnavailableException> { engine.unavailableReason(WeeklyCrop.PanelAp) }.reason)
+        assertEquals(
+            lost,
+            assertFailsWith<EngineUnavailableException> { engine.unavailableReason(WeeklyCrop.PanelAp) }.reason,
+        )
         assertFailsWith<EngineUnavailableException> { engine.unavailableReason(WeeklyCrop.KrName) }
     }
 
@@ -377,21 +413,33 @@ class EngineUnavailableStopTest {
 
     @Test fun `the decorator passes refusals through and ends the run on a failing Korean recogniser`() {
         val why = "the Korean recogniser did not load"
-        val fake = FakeWeeklyEngine(mapOf(
-            WeeklyCrop.PanelAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank), FakeWeeklyEngine.ap(21)),
-        ), koreanWhy = why)
+        val fake = FakeWeeklyEngine(
+            mapOf(
+                WeeklyCrop.PanelAp to listOf(
+                    FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank),
+                    FakeWeeklyEngine.ap(21),
+                ),
+            ),
+            koreanWhy = why,
+        )
         val engine = RunEndingWeeklyEngine(fake)
         assertNull(engine.readWeekly(crop, WeeklyCrop.PanelAp).apOrNull)
         assertEquals(21, engine.readWeekly(crop, WeeklyCrop.PanelAp).apOrNull)
         assertNull(engine.unavailableReason(WeeklyCrop.PanelAp))
         for (kind in listOf(WeeklyCrop.KrName, WeeklyCrop.KrSpot, WeeklyCrop.KrVaultName)) {
-            assertEquals(why, assertFailsWith<EngineUnavailableException> { engine.unavailableReason(kind) }.reason, "$kind")
+            assertEquals(
+                why,
+                assertFailsWith<EngineUnavailableException> { engine.unavailableReason(kind) }.reason,
+                "$kind",
+            )
         }
     }
 
     @Test fun `the decorator ends the run on a crop error although the engine stays loaded`() {
         val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.PanelAp to listOf(FakeWeeklyEngine.cropError())))
-        val error = assertFailsWith<EngineUnavailableException> { RunEndingWeeklyEngine(fake).readWeekly(crop, WeeklyCrop.PanelAp) }
+        val error = assertFailsWith<EngineUnavailableException> {
+            RunEndingWeeklyEngine(fake).readWeekly(crop, WeeklyCrop.PanelAp)
+        }
         assertEquals(FakeWeeklyEngine.NOT_GRAY, error.reason)
         assertNull(fake.unavailableReason)
     }
@@ -403,15 +451,22 @@ class EngineUnavailableStopTest {
             override fun readWeekly(crop: Pattern, kind: WeeklyCrop) = answer
         }
 
-    @Test fun `the decorator ends the run on an unavailable answer of a gone engine, and of the Korean recogniser with the engine up`() {
-        val unavailable = io.github.fate_grand_automata.scripts.modules.EngineWeekly.unknown(EngineWeeklyUnknownReason.Unavailable, "no engine")
+    @Test
+    fun `the decorator ends the run on an unavailable answer of a gone engine, or the Korean recogniser with it up`() {
+        val unavailable = io.github.fate_grand_automata.scripts.modules.EngineWeekly.unknown(
+            EngineWeeklyUnknownReason.Unavailable,
+            "no engine",
+        )
         val gone = RunEndingWeeklyEngine(answering("the engine is gone", unavailable))
         assertFailsWith<EngineUnavailableException> { gone.readWeekly(crop, WeeklyCrop.PanelAp) }
         val korean = RunEndingWeeklyEngine(answering(null, unavailable))
         assertFailsWith<EngineUnavailableException> { korean.readWeekly(crop, WeeklyCrop.KrName) }
     }
 
-    private class Vault(engine: io.github.fate_grand_automata.scripts.modules.WeeklyEngine, recorder: io.github.fate_grand_automata.scripts.modules.WeeklyEngineRecorder? = null) {
+    private class Vault(
+        engine: io.github.fate_grand_automata.scripts.modules.WeeklyEngine,
+        recorder: io.github.fate_grand_automata.scripts.modules.WeeklyEngineRecorder? = null,
+    ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val loc = mockk<io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations>(relaxed = true)
         val anchor = io.github.fate_grand_automata.scripts.locations.WeeklyVaultAnchor(Location(400, 400))
@@ -426,15 +481,38 @@ class EngineUnavailableStopTest {
             every { api.useColor<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
             every { loc.scriptArea } returns io.github.lib_automata.Region(0, 0, 2560, 1440)
             every { loc.listArea } returns io.github.lib_automata.Region(100, 200, 1500, 1140)
-            every { with(api) { loc.listArea.findAll(any(), any()) } } returns listOf(io.github.lib_automata.Match(io.github.lib_automata.Region(400, 400, 40, 40), 0.95))
+            every { with(api) { loc.listArea.findAll(any(), any()) } } returns listOf(
+                io.github.lib_automata.Match(io.github.lib_automata.Region(400, 400, 40, 40), 0.95),
+            )
             every { with(api) { anchor.ap.getPattern(any()) } } returns apCrop
             every { with(api) { anchor.color.getPattern(any()) } } returns colorCrop
             every { colorCrop.meanColor() } returns io.github.lib_automata.MeanColor(255.0, 190.0, 0.0)
-            reader = if (recorder == null) io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(api, loc, io.github.lib_automata.ExitManager(), engine = engine)
-                else io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(api, loc, io.github.lib_automata.ExitManager(), engine = engine, recorder = recorder)
-            driver = spyk(WeeklyRouteDriver(api, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-                mockk(relaxed = true), mockk(relaxed = true), io.github.fate_grand_automata.scripts.models.battle.BattleState(), mockk(relaxed = true),
-                mockk(relaxed = true), mockk(relaxed = true), reader))
+            reader = if (recorder == null) {
+                io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(
+                    api,
+                    loc,
+                    io.github.lib_automata.ExitManager(),
+                    engine = engine,
+                )
+            } else {
+                io.github.fate_grand_automata.scripts.modules.WeeklyVaultReader(
+                    api,
+                    loc,
+                    io.github.lib_automata.ExitManager(),
+                    engine = engine,
+                    recorder = recorder,
+                )
+            }
+            driver = spyk(
+                WeeklyRouteDriver(
+                    api, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                    io.github.fate_grand_automata.scripts.models.battle.BattleState(),
+                    mockk(relaxed = true),
+                    mockk(relaxed = true), mockk(relaxed = true), reader,
+                ),
+            )
             every { driver.screen() } returns RouteScreen.List
             every { driver.dailyList() } returns true
         }
@@ -445,20 +523,43 @@ class EngineUnavailableStopTest {
     @Test fun `a vault read after the engine is lost ends the route and the yellow panel is not tapped`() {
         for (probe in listOf(false, true)) {
             val vault = Vault(RunEndingWeeklyEngine(FakeWeeklyEngine(why = lost)))
-            assertFailsWith<EngineUnavailableException> { if (probe) vault.driver.probeSpot(vaultQuest.copy(ap = 5)) else vault.driver.openSpot(vaultQuest.copy(ap = 5)) }
+            assertFailsWith<EngineUnavailableException> {
+                if (probe) {
+                    vault.driver.probeSpot(vaultQuest.copy(ap = 5))
+                } else {
+                    vault.driver.openSpot(
+                        vaultQuest.copy(ap = 5),
+                    )
+                }
+            }
             vault.taps()
         }
     }
 
-    @Test fun `an engine error on the vault AP read, after the name read, ends the route and the yellow panel is not tapped`() {
-        val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.text("宝物庫の扉を開け 初級")), WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.engineError("panic: boom"))))
+    @Test
+    fun `an engine error on the vault AP read, after the name read, ends the route without a yellow panel tap`() {
+        val fake = FakeWeeklyEngine(
+            mapOf(
+                WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.text("宝物庫の扉を開け 初級")),
+                WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.engineError("panic: boom")),
+            ),
+        )
         val vault = Vault(RunEndingWeeklyEngine(fake))
         assertFailsWith<EngineUnavailableException> { vault.driver.openSpot(vaultQuest) }
         vault.taps()
     }
 
     @Test fun `a crop error on the vault read ends the route even though the engine stays loaded`() {
-        val vault = Vault(RunEndingWeeklyEngine(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.text("宝物庫の扉を開け 初級")), WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.cropError())))))
+        val vault = Vault(
+            RunEndingWeeklyEngine(
+                FakeWeeklyEngine(
+                    mapOf(
+                        WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.text("宝物庫の扉を開け 初級")),
+                        WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.cropError()),
+                    ),
+                ),
+            ),
+        )
         assertFailsWith<EngineUnavailableException> { vault.driver.openSpot(vaultQuest) }
         vault.taps()
     }
@@ -466,22 +567,42 @@ class EngineUnavailableStopTest {
     @Test fun `the vault reader itself ends the route on a gone engine or an error answer, without the decorator`() {
         assertFailsWith<EngineUnavailableException> { Vault(FakeWeeklyEngine(why = lost)).reader.read() }
         assertFailsWith<EngineUnavailableException> {
-            Vault(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank)),
-                WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.cropError())))).reader.read()
+            Vault(
+                FakeWeeklyEngine(
+                    mapOf(
+                        WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank)),
+                        WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.cropError()),
+                    ),
+                ),
+            ).reader.read()
         }
     }
 
     @Test fun `with the reader diagnostics switch on a gone engine still ends the vault read`() {
         val sink = RecordingSink()
-        val recorder = io.github.fate_grand_automata.scripts.modules.WeeklyEngineRecorder(mockk<IFgoAutomataApi>(relaxed = true), sink)
+        val recorder = io.github.fate_grand_automata.scripts.modules.WeeklyEngineRecorder(
+            mockk<IFgoAutomataApi>(relaxed = true),
+            sink,
+        )
         assertFailsWith<EngineUnavailableException> { Vault(FakeWeeklyEngine(why = lost), recorder).reader.read() }
     }
 
     @Test fun `an available engine reads the vault AP and the yellow panel is tapped`() {
-        val vault = Vault(RunEndingWeeklyEngine(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10)), WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.text("宝物庫の扉を開け 初級"))))))
+        val vault = Vault(
+            RunEndingWeeklyEngine(
+                FakeWeeklyEngine(
+                    mapOf(
+                        WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10)),
+                        WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.text("宝物庫の扉を開け 初級")),
+                    ),
+                ),
+            ),
+        )
         io.mockk.mockkObject(io.github.fate_grand_automata.scripts.weekly.ListScrollbar)
         try {
-            every { io.github.fate_grand_automata.scripts.weekly.ListScrollbar.read(any<IFgoAutomataApi>(), any(), any()) } returns
+            every {
+                io.github.fate_grand_automata.scripts.weekly.ListScrollbar.read(any<IFgoAutomataApi>(), any(), any())
+            } returns
                 io.github.fate_grand_automata.scripts.weekly.ListScrollbar.State(top = true, bottom = false)
             assertEquals(SpotOutcome.Started, vault.driver.openSpot(vaultQuest))
         } finally {

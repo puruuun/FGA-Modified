@@ -28,7 +28,7 @@ class BondCeTemplateReferenceTest {
         Row("Jp/support/support-grand-bond-ce-16x9.png", 390, "NP"),
         Row("Jp/support/support-grand-bond-ce-16x9.png", 579, "Default"),
         Row("Jp/support/support-grand-bond-ce-wide.png", 319, "NP"),
-        Row("Jp/support/support-grand-bond-ce-wide.png", 108, "Default")
+        Row("Jp/support/support-grand-bond-ce-wide.png", 108, "Default"),
     )
 
     private fun transforms(width: Int): IScriptAreaTransforms = object : IScriptAreaTransforms {

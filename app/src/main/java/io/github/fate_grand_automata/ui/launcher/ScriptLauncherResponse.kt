@@ -5,14 +5,9 @@ import io.github.fate_grand_automata.runner.OwnerTestScript
 sealed class ScriptLauncherResponse {
     data object Cancel : ScriptLauncherResponse()
     data class FP(val limit: Int?) : ScriptLauncherResponse()
-    data class Lottery(
-        val giftBox: GiftBox?
-    ) : ScriptLauncherResponse()
+    data class Lottery(val giftBox: GiftBox?) : ScriptLauncherResponse()
 
-    data class GiftBox(
-        val maxGoldEmberStackSize: Int,
-        val maxGoldEmberTotalCount: Int
-    ) : ScriptLauncherResponse()
+    data class GiftBox(val maxGoldEmberStackSize: Int, val maxGoldEmberTotalCount: Int) : ScriptLauncherResponse()
 
     data object CEEnhance : ScriptLauncherResponse()
     data object SupportImageMaker : ScriptLauncherResponse()
@@ -31,7 +26,4 @@ sealed class ScriptLauncherResponse {
     data class OwnerTest(val script: OwnerTestScript) : ScriptLauncherResponse()
 }
 
-class ScriptLauncherResponseBuilder(
-    val canBuild: () -> Boolean,
-    val build: () -> ScriptLauncherResponse
-)
+class ScriptLauncherResponseBuilder(val canBuild: () -> Boolean, val build: () -> ScriptLauncherResponse)

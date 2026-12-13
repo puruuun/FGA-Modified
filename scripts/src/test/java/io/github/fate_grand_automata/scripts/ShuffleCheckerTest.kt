@@ -18,6 +18,8 @@ class ShuffleCheckerTest {
     @Test
     fun `first turn start-condition mode cannot shuffle after commands start`() {
         val checker = ShuffleChecker()
-        assertFalse(checker.shouldShuffle(ShuffleCardsEnum.FirstTurnStartCondition, FaceCardPriorityTest.lineup1, NPUsage.none))
+        assertFalse(
+            checker.shouldShuffle(ShuffleCardsEnum.FirstTurnStartCondition, FaceCardPriorityTest.lineup1, NPUsage.none),
+        )
     }
 }

@@ -13,11 +13,7 @@ import io.github.fate_grand_automata.util.StorageProvider
 import io.github.fate_grand_automata.util.SupportImageNaming
 import java.io.File
 
-class SupportImgEntry(
-    val imgPath: File,
-    val kind: SupportImageKind,
-    val frame: View,
-) {
+class SupportImgEntry(val imgPath: File, val kind: SupportImageKind, val frame: View) {
     val checkBox: CheckBox = frame.findViewById(R.id.support_img_check)
     val imgView: ImageView = frame.findViewById(R.id.support_img)
     val textBox: EditText = frame.findViewById(R.id.support_img_txt)
@@ -25,14 +21,14 @@ class SupportImgEntry(
 
     companion object {
         // *, ?, \, |, / are special characters in Regex and need to be escaped using \
-        private const val InvalidChars = """<>"\|:\*\?\\\/"""
-        private const val FileNameRegex = """[^\.\s$InvalidChars][^$InvalidChars]*"""
+        private const val INVALID_CHARS = """<>"\|:\*\?\\\/"""
+        private const val FILE_NAME_REGEX = """[^\.\s$INVALID_CHARS][^$INVALID_CHARS]*"""
 
-        val regex = Regex("""$FileNameRegex(/$FileNameRegex)?""")
-        private const val InvalidCharsMsg = "<, >, \", |, :, *, ?, \\, /"
+        val regex = Regex("""$FILE_NAME_REGEX(/$FILE_NAME_REGEX)?""")
+        private const val INVALID_CHARS_MSG = "<, >, \", |, :, *, ?, \\, /"
     }
 
-    private val invalidMsg = frame.context.getString(R.string.support_img_namer_invalid_message, InvalidCharsMsg)
+    private val invalidMsg = frame.context.getString(R.string.support_img_namer_invalid_message, INVALID_CHARS_MSG)
 
     init {
         if (!imgPath.exists()) {
@@ -115,7 +111,9 @@ class SupportImgEntry(
             val storedName = SupportImageNaming.storedName(kind, newFileName, server)
             val stream = if (kind == SupportImageKind.NoblePhantasm) {
                 storageProvider.appendNoblePhantasmImage(storedName)
-            } else storageProvider.writeSupportImage(kind, "$storedName.png")
+            } else {
+                storageProvider.writeSupportImage(kind, "$storedName.png")
+            }
             stream.use { outStream ->
                 oldPath.inputStream().use { inStream ->
                     inStream.copyTo(outStream)

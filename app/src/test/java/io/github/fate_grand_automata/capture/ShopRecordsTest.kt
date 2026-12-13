@@ -16,7 +16,12 @@ import java.io.File
 import java.io.InputStream
 import java.util.Collections
 import kotlin.system.measureTimeMillis
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 internal const val NICE_SHOP_FIXTURE = """[
  {"id":1,"baseShopId":1,"shopType":"none","eventId":0,"name":"친구 포인트 소환","detail":"x","payType":"friendPoint",
@@ -49,18 +54,36 @@ private fun shopRow(id: Long, num: Long, reset: Long = 0, at: Long = 1_750_000_0
 
 internal val SHOP_TABLE = listOf(
     shopRow(11000101, 1, at = 1_750_000_100), shopRow(11000102, 2, at = 1_750_000_200), shopRow(12000101, 3, reset = 2),
-    shopRow(13000101, 1), shopRow(400013, 4, at = 1_600_000_000), shopRow(80001001, 1, at = 1_550_000_000), shopRow(80001002, 2, at = 1_550_000_100),
-    shopRow(80001003, 10, at = 1_550_000_200), shopRow(80003001, 1, at = 1_750_000_300), shopRow(99999999, 2, at = 1_400_000_000),
+    shopRow(
+        13000101,
+        1,
+    ),
+    shopRow(
+        400013,
+        4,
+        at = 1_600_000_000,
+    ),
+    shopRow(80001001, 1, at = 1_550_000_000), shopRow(80001002, 2, at = 1_550_000_100),
+    shopRow(
+        80001003,
+        10,
+        at = 1_550_000_200,
+    ),
+    shopRow(80003001, 1, at = 1_750_000_300), shopRow(99999999, 2, at = 1_400_000_000),
 ).joinToString(",", "[", "]")
 
-internal fun shopFixtureNames() = ShopNames(GameNames.summarizeShops(NICE_SHOP_FIXTURE), GameNames.summarizeEventShops(NICE_EVENT_FIXTURE))
+internal fun shopFixtureNames() =
+    ShopNames(GameNames.summarizeShops(NICE_SHOP_FIXTURE), GameNames.summarizeEventShops(NICE_EVENT_FIXTURE))
 
 class ShopRecordsTest {
     @TempDir lateinit var directory: File
     private val records by lazy { shopRecords(readUserShop(SHOP_TABLE), shopFixtureNames()) }
     private fun ids(filter: ShopFilter, query: String = "", sort: ShopSort = ShopSort.LastPurchase) =
         shopView(records, filter, query, sort).map {
-            when (it) { is ShopRow.Item -> it.item.id; is ShopRow.Event -> it.event.id }
+            when (it) {
+                is ShopRow.Item -> it.item.id
+                is ShopRow.Event -> it.event.id
+            }
         }
 
     @Test fun theSummariesKeepOnlyNamePriceLimitAndPeriod() {
@@ -72,7 +95,9 @@ class ShopRecordsTest {
         assertEquals("서유기 이벤트", events.first().name)
         assertEquals(3, events.first().shops.size)
         val encoded = Json.encodeToString(shops.values.toList()) + Json.encodeToString(events)
-        for (dropped in listOf("gifts", "releaseConditions", "missions", "icon", "shopType", "detail", "payType")) assertFalse(dropped in encoded, dropped)
+        for (dropped in listOf("gifts", "releaseConditions", "missions", "icon", "shopType", "detail", "payType")) {
+            assertFalse(dropped in encoded, dropped)
+        }
     }
 
     @Test fun anEmptyOrTruncatedExportIsRejected() {
@@ -82,7 +107,10 @@ class ShopRecordsTest {
     }
 
     @Test fun theReaderKeepsTheFourFieldsAndAcceptsQuotedNumbers() {
-        val read = readUserShop("""[{"shopId":"5","num":"2","resetNum":1,"updatedAt":"9","flag":0,"userId":"1"},{"shopId":0}]""")
+        val read =
+            readUserShop(
+                """[{"shopId":"5","num":"2","resetNum":1,"updatedAt":"9","flag":0,"userId":"1"},{"shopId":0}]""",
+            )
         assertTrue(read.complete)
         assertEquals(listOf(UserShopRow(5, 2, 1, 9)), read.rows)
     }
@@ -93,7 +121,13 @@ class ShopRecordsTest {
         val stream = object : InputStream() {
             val inner = text.byteInputStream()
             override fun read(): Int = inner.read().also { if (it >= 0) consumed++ }
-            override fun read(b: ByteArray, off: Int, len: Int): Int = inner.read(b, off, len).also { if (it > 0) consumed += it }
+            override fun read(b: ByteArray, off: Int, len: Int): Int = inner.read(b, off, len).also {
+                if (it >
+                    0
+                ) {
+                    consumed += it
+                }
+            }
         }
         assertEquals(80_000_001L, readTableRows(stream, UserShopRow.serializer()).first().shopId)
         assertTrue(consumed < text.length / 10, "read $consumed of ${text.length}")
@@ -109,15 +143,23 @@ class ShopRecordsTest {
     @Test fun aPrismTotalCountsEventShopItemsAndSaysSo() {
         assertFalse(records.prisms.any { it.includesEvents })
         val base = shopFixtureNames()
-        val prismEvent = EventShopSummary(80009, "마나 프리즘 이벤트", 1_700_000_000, 1_790_000_000,
-            listOf(ShopSummary(80009001, "이벤트 예장", MANA_PRISM, "마나 프리즘", 100, 1, 1_700_000_000, 1_800_000_000)))
-        val table = SHOP_TABLE.dropLast(1) + "," + """{"shopId":80009001,"num":1,"resetNum":0,"updatedAt":1750000000}""" + "]"
+        val prismEvent = EventShopSummary(
+            80009,
+            "마나 프리즘 이벤트",
+            1_700_000_000,
+            1_790_000_000,
+            listOf(ShopSummary(80009001, "이벤트 예장", MANA_PRISM, "마나 프리즘", 100, 1, 1_700_000_000, 1_800_000_000)),
+        )
+        val table =
+            SHOP_TABLE.dropLast(1) + "," + """{"shopId":80009001,"num":1,"resetNum":0,"updatedAt":1750000000}""" + "]"
         val withEvent = shopRecords(readUserShop(table), base.copy(events = base.events + prismEvent))
         val mana = withEvent.prisms.single { it.itemId == MANA_PRISM }
         assertEquals(340L + 100L, mana.amount)
         assertTrue(mana.includesEvents)
         assertFalse(withEvent.prisms.single { it.itemId == RARE_PRISM }.includesEvents)
-        val manaChip = shopView(withEvent, ShopFilter.Mana, "", ShopSort.LastPurchase).map { (it as ShopRow.Item).item.id }
+        val manaChip = shopView(withEvent, ShopFilter.Mana, "", ShopSort.LastPurchase).map {
+            (it as ShopRow.Item).item.id
+        }
         assertEquals(listOf(11000102L, 11000101L), manaChip)
     }
 
@@ -131,7 +173,10 @@ class ShopRecordsTest {
     }
 
     @Test fun withoutTheShopListThereAreNoPrismTotals() {
-        assertEquals(emptyList(), shopRecords(readUserShop(SHOP_TABLE), ShopNames(events = shopFixtureNames().events)).prisms)
+        assertEquals(
+            emptyList(),
+            shopRecords(readUserShop(SHOP_TABLE), ShopNames(events = shopFixtureNames().events)).prisms,
+        )
     }
 
     @Test fun eachChipIsDecidedByThePriceItemOrTheEvent() {
@@ -193,18 +238,35 @@ class ShopRecordsTest {
     }
 
     @Test fun theNumbersOfALargeAccountAreProjectedQuickly() {
-        val table = (1..4687).joinToString(",", "[", "]") { shopRow(80_000_000L + it, (it % 5).toLong(), at = 1_600_000_000L + it) }
+        val table = (1..4687).joinToString(",", "[", "]") {
+            shopRow(
+                80_000_000L + it,
+                (it % 5).toLong(),
+                at =
+                1_600_000_000L + it,
+            )
+        }
         val names = shopFixtureNames()
         shopView(shopRecords(readUserShop(table), names), ShopFilter.Other, "", ShopSort.Name)
         lateinit var rows: List<ShopRow>
-        val ms = measureTimeMillis { rows = shopView(shopRecords(readUserShop(table), names), ShopFilter.Other, "#8000", ShopSort.Name) }
+        val ms = measureTimeMillis {
+            rows =
+                shopView(shopRecords(readUserShop(table), names), ShopFilter.Other, "#8000", ShopSort.Name)
+        }
         println("shop records: read and projected 4,687 rows in $ms ms")
         assertTrue(ms < 2_000, "$ms ms")
         assertEquals(4687 - 5, rows.size)
     }
 
     @Test fun theDashboardProjectionNeverParsesTheShopTable() {
-        val state = AccountState(mapOf("userGame" to """[{"name":"x","lv":1}]""", "userShop" to "not json {"), "[]", null, 100, 200)
+        val state =
+            AccountState(
+                mapOf("userGame" to """[{"name":"x","lv":1}]""", "userShop" to "not json {"),
+                "[]",
+                null,
+                100,
+                200,
+            )
         assertTrue(dashboardData(state, GameNameMap()).hasShopRecords)
     }
 
@@ -222,7 +284,13 @@ class ShopRecordsTest {
         val urls = mutableListOf<String>()
         val cache = names { url -> fixtureFor(url).also { urls += url } }
         assertTrue(cache.shopNames("JP", allowDownload = true).complete)
-        assertEquals(listOf("https://api.atlasacademy.io/export/JP/nice_shop.json", "https://api.atlasacademy.io/export/JP/nice_event.json"), urls)
+        assertEquals(
+            listOf(
+                "https://api.atlasacademy.io/export/JP/nice_shop.json",
+                "https://api.atlasacademy.io/export/JP/nice_event.json",
+            ),
+            urls,
+        )
         assertTrue(File(directory, "jp_nice_shop_summary.json").isFile)
         assertTrue(File(directory, "jp_nice_event_summary.json").isFile)
         assertEquals(ShopNames(), cache.shopNames("KR", allowDownload = false))
@@ -231,7 +299,10 @@ class ShopRecordsTest {
 
     @Test fun nothingIsDownloadedWhileAScriptRuns() = runBlocking<Unit> {
         var calls = 0
-        val cache = names(script = { true }) { calls++; fixtureFor(it) }
+        val cache = names(script = { true }) {
+            calls++
+            fixtureFor(it)
+        }
         assertEquals(ShopNames(), cache.shopNames("KR", allowDownload = true, force = true))
         assertEquals(0, calls)
     }
@@ -257,9 +328,13 @@ class ShopRecordsTest {
         val states = Collections.synchronizedList(mutableListOf<ShopRecordsState>())
         val partial = ShopNames(GameNames.summarizeShops(NICE_SHOP_FIXTURE), emptyList())
         val loader = RecordsLoader(
-            readTable = { SHOP_TABLE }, parse = ::readUserShop,
-            names = { _, _, _ -> partial }, hasNames = { it.complete }, project = ::shopRecords,
-            scriptRunning = MutableStateFlow(false), isScriptRunning = { false },
+            readTable = { SHOP_TABLE },
+            parse = ::readUserShop,
+            names = { _, _, _ -> partial },
+            hasNames = { it.complete },
+            project = ::shopRecords,
+            scriptRunning = MutableStateFlow(false),
+            isScriptRunning = { false },
         )
         val scope = CoroutineScope(Dispatchers.Default)
         try {
@@ -269,6 +344,8 @@ class ShopRecordsTest {
             assertTrue(shown.events.isEmpty())
             assertEquals("성배", shown.items.single { it.id == 11000101L }.name)
             assertNull(shown.items.single { it.id == 80001001L }.name)
-        } finally { scope.cancel() }
+        } finally {
+            scope.cancel()
+        }
     }
 }

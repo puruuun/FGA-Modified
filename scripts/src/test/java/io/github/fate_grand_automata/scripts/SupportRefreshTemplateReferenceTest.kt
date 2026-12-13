@@ -33,7 +33,7 @@ class SupportRefreshTemplateReferenceTest {
         "Kr/friend-summon/friend_summon_free.png", "Kr/friend-summon/friend_summon_result.png",
         "Kr/weekly-route/25.webp", "Kr/weekly-route/26.webp", "Kr/weekly-route/38.webp",
         "Kr/wide-2560/29.webp", "Kr/wide-2560/31.webp", "Kr/wide-2560/39.webp", "Kr/wide-2560/40.webp",
-        "support-score-audit/180.png"
+        "support-score-audit/180.png",
     )
 
     private fun transforms(width: Int): IScriptAreaTransforms = object : IScriptAreaTransforms {
@@ -63,8 +63,19 @@ class SupportRefreshTemplateReferenceTest {
         check(!color.empty()) { "cannot read $file" }
         val gray = Mat()
         Imgproc.cvtColor(color, gray, Imgproc.COLOR_BGR2GRAY)
-        val scaled = if (gray.rows() == 720) gray else Mat().also {
-            Imgproc.resize(gray, it, Size((gray.cols() * 720 / gray.rows()).toDouble(), 720.0), 0.0, 0.0, Imgproc.INTER_AREA)
+        val scaled = if (gray.rows() == 720) {
+            gray
+        } else {
+            Mat().also {
+                Imgproc.resize(
+                    gray,
+                    it,
+                    Size((gray.cols() * 720 / gray.rows()).toDouble(), 720.0),
+                    0.0,
+                    0.0,
+                    Imgproc.INTER_AREA,
+                )
+            }
         }
         if (scaled.cols() * 9 > 720 * 18 || scaled.cols() <= 1280) return scaled
         val x = (scaled.cols() - 1280) / 2
@@ -133,7 +144,7 @@ class SupportRefreshTemplateReferenceTest {
     private companion object {
         val krAuditFrames = setOf(
             162, 167, 168, 169, 170, 174, 175, 184, 185, 186, 191, 192, 193, 195, 196,
-            202, 203, 204, 205, 207, 208, 209, 215, 216
+            202, 203, 204, 205, 207, 208, 209, 215, 216,
         )
     }
 }

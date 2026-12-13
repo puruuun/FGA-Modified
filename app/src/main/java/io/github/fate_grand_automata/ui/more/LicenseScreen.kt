@@ -51,12 +51,11 @@ const val OPEN_SOURCE_NOTICES_ASSET = "ocr/THIRD_PARTY_NOTICES.txt"
 /** Shown in this order, as one list. */
 val NOTICE_ASSETS = listOf(ANDROID_NOTICES_ASSET, OPEN_SOURCE_NOTICES_ASSET)
 
-fun assetPackaged(assets: AssetManager, name: String): Boolean =
-    try {
-        assets.list(name.substringBeforeLast('/')).orEmpty().contains(name.substringAfterLast('/'))
-    } catch (e: Exception) {
-        false
-    }
+fun assetPackaged(assets: AssetManager, name: String): Boolean = try {
+    assets.list(name.substringBeforeLast('/')).orEmpty().contains(name.substringAfterLast('/'))
+} catch (e: Exception) {
+    false
+}
 
 fun packagedNoticeAssets(assets: AssetManager): List<String> = NOTICE_ASSETS.filter { assetPackaged(assets, it) }
 
@@ -106,26 +105,26 @@ fun LicenseScreenContent(licenseText: String, notices: (suspend () -> List<Strin
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
+                    .padding(16.dp),
             ) {
                 Text(
                     text = stringResource(R.string.license_header),
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
                     text = licenseText,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 16.dp)
+                    modifier = Modifier.padding(top = 16.dp),
                 )
                 if (notices != null) {
                     Text(
                         text = stringResource(R.string.open_source_notices_summary),
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 24.dp)
+                        modifier = Modifier.padding(top = 24.dp),
                     )
                     OutlinedButton(
                         onClick = { showNotices = true },
-                        modifier = Modifier.padding(top = 8.dp)
+                        modifier = Modifier.padding(top = 8.dp),
                     ) {
                         Text(stringResource(R.string.p_open_source_notices))
                     }
@@ -153,14 +152,13 @@ internal suspend fun loadNoticeAssets(names: List<String>, read: (String) -> Str
     }
 
 /** An unreadable asset shows an empty list; leaving the screen cancels the load, which must stay a cancellation. */
-internal suspend fun loadNoticesOrEmpty(load: suspend () -> List<String>): List<String> =
-    try {
-        load()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        emptyList()
-    }
+internal suspend fun loadNoticesOrEmpty(load: suspend () -> List<String>): List<String> = try {
+    load()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    emptyList()
+}
 
 @Composable
 private fun OpenSourceNotices(load: suspend () -> List<String>) {
@@ -179,14 +177,14 @@ private fun OpenSourceNotices(load: suspend () -> List<String>) {
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(16.dp)
+                    contentPadding = PaddingValues(16.dp),
                 ) {
                     itemsIndexed(loaded) { _, paragraph ->
                         Text(
                             text = paragraph,
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace,
-                            modifier = Modifier.padding(bottom = 12.dp)
+                            modifier = Modifier.padding(bottom = 12.dp),
                         )
                     }
                 }

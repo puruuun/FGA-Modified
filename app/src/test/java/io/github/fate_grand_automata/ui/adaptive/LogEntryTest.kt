@@ -48,9 +48,11 @@ class LogEntryTest {
         composeRule.setContent {
             FGATheme(darkTheme = false) {
                 MainScreenContent(
-                    navigate = { destination = it }, overlayServiceStarted = false,
-                    toggleOverlayService = {}, accessibilityServiceStarted = false,
-                    toggleAccessibilityService = {}
+                    navigate = { destination = it },
+                    overlayServiceStarted = false,
+                    toggleOverlayService = {},
+                    accessibilityServiceStarted = false,
+                    toggleAccessibilityService = {},
                 )
             }
         }

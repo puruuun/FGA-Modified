@@ -4,10 +4,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterViewFlipper
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.RemoteViews
-import android.widget.AdapterViewFlipper
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.test.core.app.ApplicationProvider
@@ -30,7 +30,12 @@ class ApWidgetItemsTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val now = 1_800_000_000L
     private fun model(id: String, ap: Long = 57, fullAt: Long? = now + 3600) = ApWidgetModel(
-        accountId = id, name = "계정 $id", ap = ap, apMax = 142, fullAt = fullAt, dataTime = now - 600,
+        accountId = id,
+        name = "계정 $id",
+        ap = ap,
+        apMax = 142,
+        fullAt = fullAt,
+        dataTime = now - 600,
     )
     private val models = listOf(model("7003"), model("7001"), model("7002"))
     private val fields = ApWidgetFields(12, 10)
@@ -65,15 +70,21 @@ class ApWidgetItemsTest {
         assertEquals(items.map { it.itemId }, apItemContents(context, models, now + 60).map { it.itemId })
     }
 
-    private fun stackViews(list: List<ApWidgetModel>) =
-        RemoteViews(context.packageName, R.layout.widget_ap_root).also { addApFlipper(context, it, 11, list, widgetPalette(WidgetTheme.Dark), fields, 0, now) }
+    private fun stackViews(list: List<ApWidgetModel>) = RemoteViews(context.packageName, R.layout.widget_ap_root).also {
+        addApFlipper(context, it, 11, list, widgetPalette(WidgetTheme.Dark), fields, 0, now)
+    }
 
     private fun host(views: RemoteViews): AdapterViewFlipper {
         val parent = android.appwidget.AppWidgetHostView(context)
         parent.addView(views.apply(context, parent))
         shadowOf(android.os.Looper.getMainLooper()).idle()
-        fun find(v: View): AdapterViewFlipper? =
-            if (v is AdapterViewFlipper) v else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+        fun find(v: View): AdapterViewFlipper? = if (v is AdapterViewFlipper) {
+            v
+        } else {
+            (v as? ViewGroup)?.let { g ->
+                (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) }
+            }
+        }
         return assertNotNull(find(parent))
     }
 
@@ -96,18 +107,29 @@ class ApWidgetItemsTest {
         val light = widgetPalette(WidgetTheme.Light)
         fun render(p: WidgetPalette): View {
             val parent = FrameLayout(context)
-            return buildApItemViews(context, apItemContent(context, model("7001"), now), p, fields).apply(context, parent)
+            return buildApItemViews(
+                context,
+                apItemContent(context, model("7001"), now),
+                p,
+                fields,
+            ).apply(context, parent)
         }
         val darkView = render(dark)
         assertEquals("계정 7001", darkView.findViewById<TextView>(R.id.ap_item_name).text.toString())
         assertEquals("57 / 142", darkView.findViewById<TextView>(R.id.ap_item_ap).text.toString())
-        assertEquals(ContextCompat.getColor(context, dark.fullAt), darkView.findViewById<TextView>(R.id.ap_item_full).currentTextColor)
+        assertEquals(
+            ContextCompat.getColor(context, dark.fullAt),
+            darkView.findViewById<TextView>(R.id.ap_item_full).currentTextColor,
+        )
         assertEquals(View.VISIBLE, darkView.findViewById<View>(R.id.ap_item_bar_dark).visibility)
         assertEquals(View.GONE, darkView.findViewById<View>(R.id.ap_item_bar_light).visibility)
         assertEquals(401, darkView.findViewById<ProgressBar>(R.id.ap_item_bar_dark).progress)
 
         val lightView = render(light)
-        assertEquals(ContextCompat.getColor(context, light.fullAt), lightView.findViewById<TextView>(R.id.ap_item_full).currentTextColor)
+        assertEquals(
+            ContextCompat.getColor(context, light.fullAt),
+            lightView.findViewById<TextView>(R.id.ap_item_full).currentTextColor,
+        )
         assertEquals(View.GONE, lightView.findViewById<View>(R.id.ap_item_bar_dark).visibility)
         assertEquals(View.VISIBLE, lightView.findViewById<View>(R.id.ap_item_bar_light).visibility)
         assertEquals(401, lightView.findViewById<ProgressBar>(R.id.ap_item_bar_light).progress)

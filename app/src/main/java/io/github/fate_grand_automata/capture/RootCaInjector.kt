@@ -26,8 +26,12 @@ fun interface RootShell {
 }
 
 private fun logRootOutput(out: RootShellOutput) {
-    Timber.i("JP CA: exit=%d timeout=%s output=%s", out.exitCode, out.timedOut,
-        out.lines.filter { Regex("FGA_[A-Z_]+(=[0-9]+)?").matches(it) }.takeLast(12))
+    Timber.i(
+        "JP CA: exit=%d timeout=%s output=%s",
+        out.exitCode,
+        out.timedOut,
+        out.lines.filter { Regex("FGA_[A-Z_]+(=[0-9]+)?").matches(it) }.takeLast(12),
+    )
 }
 
 /** Runs the script in init's mount namespace; `su` from an app inherits the app's own namespace. */
@@ -43,9 +47,14 @@ class RootCaRunner(private val shell: RootShell) {
         logRootOutput(out)
         RootCaInjector.parse(out)
     } catch (e: IOException) {
-        if (e.message?.contains("error=2") == true || e is java.io.FileNotFoundException) RootCaResult.RootMissing
-        else RootCaResult.Failed("I/O error")
-    } catch (_: Exception) { RootCaResult.Failed("Shell error") }
+        if (e.message?.contains("error=2") == true || e is java.io.FileNotFoundException) {
+            RootCaResult.RootMissing
+        } else {
+            RootCaResult.Failed("I/O error")
+        }
+    } catch (_: Exception) {
+        RootCaResult.Failed("Shell error")
+    }
 }
 
 /**
@@ -54,9 +63,7 @@ class RootCaRunner(private val shell: RootShell) {
  * Interrupting the calling thread ends the wait at once: the `finally` destroys the process on every exit path
  * (result, timeout, interrupt), so a cancelled caller never leaves `su` waiting for its dialog until the timeout.
  */
-class ProcessRootShell internal constructor(
-    private val start: (List<String>) -> Process,
-) : RootShell {
+class ProcessRootShell internal constructor(private val start: (List<String>) -> Process) : RootShell {
     constructor() : this({ command -> ProcessBuilder(command).redirectErrorStream(true).start() })
 
     override fun run(command: List<String>, stdin: String, timeoutSeconds: Long): RootShellOutput {
@@ -70,9 +77,13 @@ class ProcessRootShell internal constructor(
                 process.inputStream.bufferedReader().useLines { output ->
                     output.forEach { line ->
                         // Keep only protocol markers and id; never a PEM body or private path.
-                        if (Regex("FGA_[A-Z_]+(=[0-9]+)?").matches(line) || line.startsWith("uid=")) synchronized(lines) {
-                            if (lines.size == 12) lines.removeFirst()
-                            lines.addLast(line)
+                        if (Regex("FGA_[A-Z_]+(=[0-9]+)?").matches(line) ||
+                            line.startsWith("uid=")
+                        ) {
+                            synchronized(lines) {
+                                if (lines.size == 12) lines.removeFirst()
+                                lines.addLast(line)
+                            }
                         }
                     }
                 }
@@ -82,7 +93,9 @@ class ProcessRootShell internal constructor(
             }
             try {
                 reader.get(maxOf(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS)
-            } catch (_: TimeoutException) { return RootShellOutput(-1, emptyList(), true) }
+            } catch (_: TimeoutException) {
+                return RootShellOutput(-1, emptyList(), true)
+            }
             return RootShellOutput(process.exitValue(), synchronized(lines) { lines.toList() })
         } finally {
             destroyProcessCompat(process)
@@ -96,6 +109,7 @@ interface JpCaInstaller {
     fun ensureCertificate()
     fun isPresent(): Boolean
     fun inject(): RootCaResult
+
     /** True only when the certificate is no longer visible after unmounting. */
     fun remove(): Boolean
     fun isGameRunning(): Boolean
@@ -122,7 +136,9 @@ class RootCaInjector(
             pem.writeText(CertStore.pem(cert), Charsets.US_ASCII)
             val script = build(api, CertStore.subjectHashOld(cert), pem.canonicalPath)
             return run(script)
-        } finally { pem.delete() }
+        } finally {
+            pem.delete()
+        }
     }
 
     private fun execute(build: (Int, String, String) -> String, timeout: Long = 10) =
@@ -136,7 +152,9 @@ class RootCaInjector(
     override fun inject(): RootCaResult = synchronized(storeLock) {
         try {
             withPem(RootCaScripts::inject) { RootCaRunner(shell).inject(it) }
-        } catch (_: Exception) { RootCaResult.Failed("Certificate or shell error") }
+        } catch (_: Exception) {
+            RootCaResult.Failed("Certificate or shell error")
+        }
     }
 
     override fun remove(): Boolean = synchronized(storeLock) {
@@ -147,8 +165,11 @@ class RootCaInjector(
     }
 
     override fun isGameRunning(): Boolean = runCatching {
-        val out = shell.run(listOf("su", "-c", "sh"),
-            "if pidof $JP_GAME_PACKAGE >/dev/null 2>&1; then echo FGA_GAME_RUNNING; fi\n", 5)
+        val out = shell.run(
+            listOf("su", "-c", "sh"),
+            "if pidof $JP_GAME_PACKAGE >/dev/null 2>&1; then echo FGA_GAME_RUNNING; fi\n",
+            5,
+        )
         !out.timedOut && out.exitCode == 0 && "FGA_GAME_RUNNING" in out.lines
     }.getOrDefault(false)
 
@@ -157,16 +178,27 @@ class RootCaInjector(
         private val storeLock = Any()
         fun parse(out: RootShellOutput): RootCaResult = when {
             out.timedOut -> RootCaResult.Failed("Timed out (10 s)")
-            "FGA_WRONG_NS" in out.lines || out.exitCode == 18 -> RootCaResult.Failed("Not in the global mount namespace")
+
+            "FGA_WRONG_NS" in out.lines || out.exitCode == 18 -> RootCaResult.Failed(
+                "Not in the global mount namespace",
+            )
+
             out.exitCode == 127 -> RootCaResult.Failed("nsenter missing")
+
             "FGA_DENIED" in out.lines || (out.exitCode != 0 && "FGA_ROOT" !in out.lines) -> RootCaResult.Denied
-            out.exitCode != 0 -> RootCaResult.Failed(when {
-                "FGA_HASH_COLLISION" in out.lines -> "Certificate hash collision"
-                "FGA_VERIFY_FAILED" in out.lines -> "Certificate verification failed"
-                else -> "Root script exited ${out.exitCode}"
-            })
+
+            out.exitCode != 0 -> RootCaResult.Failed(
+                when {
+                    "FGA_HASH_COLLISION" in out.lines -> "Certificate hash collision"
+                    "FGA_VERIFY_FAILED" in out.lines -> "Certificate verification failed"
+                    else -> "Root script exited ${out.exitCode}"
+                },
+            )
+
             "FGA_ALREADY_PRESENT" in out.lines -> RootCaResult.AlreadyPresent
+
             "FGA_INJECTED" in out.lines -> RootCaResult.Injected
+
             else -> RootCaResult.Failed("Missing installation result")
         }
     }

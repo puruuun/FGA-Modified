@@ -12,7 +12,7 @@ import javax.inject.Inject
 class SupportScoreSelection @Inject constructor(
     api: IFgoAutomataApi,
     private val supportPrefs: ISupportPreferences,
-    private val reader: ISupportScoreReader
+    private val reader: ISupportScoreReader,
 ) : IFgoAutomataApi by api {
     companion object {
         /**
@@ -29,7 +29,6 @@ class SupportScoreSelection @Inject constructor(
         fun matches(scores: SupportScores, checkClass: Boolean, checkGrand: Boolean): Boolean =
             (!checkClass || scores.classScore == 62) &&
                 (!checkGrand || (scores.display == SupportScoreDisplay.Compound && scores.grandScore == 16))
-
     }
 
     // One notice per run: this selection is scoped to a single script run.
@@ -51,10 +50,17 @@ class SupportScoreSelection @Inject constructor(
         if (!checkClass && !checkGrand) return true
         val scores = reader.read(bounds, checkClass, checkGrand, screen, row)
         val matched = matches(scores, checkClass, checkGrand)
-        messages.log(ScriptLog.SupportScoreConditions(
-            scores.classScore, scores.grandScore, checkClass, checkGrand,
-            scores.display.name, matched, scores.unknownReason
-        ))
+        messages.log(
+            ScriptLog.SupportScoreConditions(
+                scores.classScore,
+                scores.grandScore,
+                checkClass,
+                checkGrand,
+                scores.display.name,
+                matched,
+                scores.unknownReason,
+            ),
+        )
         return matched
     }
 

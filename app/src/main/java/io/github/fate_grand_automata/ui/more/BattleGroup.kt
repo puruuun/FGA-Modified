@@ -37,9 +37,7 @@ import io.github.fate_grand_automata.ui.prefs.SwitchPreference
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.stringRes
 
-fun LazyListScope.battleGroup(
-    prefs: PrefsCore
-) {
+fun LazyListScope.battleGroup(prefs: PrefsCore) {
     item {
         prefs.gameServerRaw.ListPreference(
             title = stringResource(R.string.p_game_server),
@@ -49,8 +47,8 @@ fun LazyListScope.battleGroup(
                 .plus(
                     GameServers.values.associate {
                         it.serialize() to stringResource(it.stringRes)
-                    }
-                )
+                    },
+                ),
         )
     }
 
@@ -58,7 +56,7 @@ fun LazyListScope.battleGroup(
         prefs.storySkip.SwitchPreference(
             title = stringResource(R.string.p_story_skip),
             summary = stringResource(R.string.p_story_skip_summary),
-            icon = icon(Icons.Default.FastForward)
+            icon = icon(Icons.Default.FastForward),
         )
     }
 
@@ -66,14 +64,14 @@ fun LazyListScope.battleGroup(
         prefs.stopOnCEGet.SwitchPreference(
             title = stringResource(R.string.p_stop_on_ce_get),
             summary = stringResource(R.string.p_stop_on_ce_get_summary),
-            icon = icon(R.drawable.ic_card)
+            icon = icon(R.drawable.ic_card),
         )
     }
 
     item {
         prefs.stopOnFirstClearRewards.SwitchPreference(
             title = stringResource(R.string.p_stop_on_first_clear_rewards),
-            icon = icon(R.drawable.ic_gift)
+            icon = icon(R.drawable.ic_gift),
         )
     }
 
@@ -81,7 +79,7 @@ fun LazyListScope.battleGroup(
         prefs.screenshotDrops.SwitchPreference(
             title = stringResource(R.string.p_screenshot_drops),
             summary = stringResource(R.string.p_screenshot_drops_summary),
-            icon = icon(R.drawable.ic_screenshot)
+            icon = icon(R.drawable.ic_screenshot),
         )
     }
 
@@ -89,14 +87,14 @@ fun LazyListScope.battleGroup(
         prefs.screenshotDropsUnmodified.SwitchPreference(
             title = stringResource(R.string.p_screenshot_drops_unmodified),
             summary = stringResource(R.string.p_screenshot_drops_unmodified_summary),
-            icon = icon(R.drawable.ic_screenshot)
+            icon = icon(R.drawable.ic_screenshot),
         )
     }
     item {
         prefs.screenshotBond.SwitchPreference(
             title = stringResource(R.string.p_screenshot_bond),
             summary = stringResource(R.string.p_screenshot_bond_summary),
-            icon = icon(R.drawable.ic_screenshot)
+            icon = icon(R.drawable.ic_screenshot),
         )
     }
 
@@ -104,7 +102,7 @@ fun LazyListScope.battleGroup(
         prefs.missionPopupClear.SwitchPreference(
             title = stringResource(R.string.p_mission_popup_clear),
             summary = stringResource(R.string.p_mission_popup_clear_summary),
-            icon = icon(Icons.Default.TouchApp)
+            icon = icon(Icons.Default.TouchApp),
         )
     }
     item {
@@ -121,7 +119,7 @@ fun LazyListScope.battleGroup(
                 resources.getString(R.string.p_mission_popup_clear_seconds_value, it)
             },
             modifier = Modifier.testTag("mission-popup-clear-seconds"),
-            titleTestTag = "mission-popup-clear-seconds-title"
+            titleTestTag = "mission-popup-clear-seconds-title",
         )
     }
 
@@ -129,7 +127,7 @@ fun LazyListScope.battleGroup(
         prefs.hideSQInAPResources.SwitchPreference(
             title = stringResource(R.string.p_hide_sq_in_resource),
             summary = stringResource(R.string.p_hide_sq_in_resource_summary),
-            icon = icon(R.drawable.ic_apple)
+            icon = icon(R.drawable.ic_apple),
         )
     }
 
@@ -137,25 +135,25 @@ fun LazyListScope.battleGroup(
         prefs.boostItemSelectionMode.SingleSelectChipPreference(
             title = stringResource(R.string.p_boost_item),
             icon = icon(Icons.Default.OfflineBolt),
-            entries = (-1..3).associateWith { it.boostItemString() }
+            entries = (-1..3).associateWith { it.boostItemString() },
         )
     }
     item {
         prefs.weeklyRouteFeatureEnabled.SwitchPreference(
             title = stringResource(R.string.p_weekly_route_feature_enabled),
-            icon = icon(R.drawable.ic_gift)
+            icon = icon(R.drawable.ic_gift),
         )
     }
     item {
         prefs.bondTrackingFeatureEnabled.SwitchPreference(
             title = stringResource(R.string.p_bond_tracking_feature_enabled),
-            icon = icon(R.drawable.ic_gift)
+            icon = icon(R.drawable.ic_gift),
         )
     }
     item {
         prefs.questItemControl.enabled.SwitchPreference(
             title = stringResource(R.string.p_enable_quest_item_control),
-            icon = icon(R.drawable.ic_gift)
+            icon = icon(R.drawable.ic_gift),
         )
     }
 }
@@ -169,7 +167,7 @@ private fun InlineSubStepperRow(
     enabled: Boolean,
     valueRepresentation: (Int) -> String,
     modifier: Modifier = Modifier,
-    titleTestTag: String? = null
+    titleTestTag: String? = null,
 ) {
     val titleColor = if (enabled) {
         MaterialTheme.colorScheme.onSurface
@@ -183,7 +181,7 @@ private fun InlineSubStepperRow(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurface
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         ProvideTextStyle(MaterialTheme.typography.bodyLarge) {
             Row(
@@ -191,28 +189,28 @@ private fun InlineSubStepperRow(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 56.dp)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Spacer(Modifier.width(40.dp))
                 Spacer(Modifier.width(12.dp))
                 Row(
                     modifier = Modifier.padding(start = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text(
                         text = title,
                         color = titleColor,
                         modifier = Modifier
                             .then(titleTestTag?.let { Modifier.testTag(it) } ?: Modifier)
-                            .weight(1f, fill = false)
+                            .weight(1f, fill = false),
                     )
                     Stepper(
                         value = value,
                         onValueChange = onValueChange,
                         valueRange = valueRange,
                         enabled = enabled,
-                        valueRepresentation = valueRepresentation
+                        valueRepresentation = valueRepresentation,
                     )
                 }
             }

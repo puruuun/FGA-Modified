@@ -2,10 +2,21 @@ package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // #258
 class CaptureAccountsLazyTest {
@@ -13,14 +24,22 @@ class CaptureAccountsLazyTest {
     private fun kr(path: String) = "https://yfgo-game.netmarble.com/$path"
     private fun jp(path: String) = "https://game.fate-go.jp/$path"
     private fun body(text: String) = Json.parseToJsonElement(text).jsonObject
-    private fun login(id: Int, name: String = "Master $id") = body("""{"response":[{"nid":"login","resCode":"00"}],
+    private fun login(id: Int, name: String = "Master $id") = body(
+        """{"response":[{"nid":"login","resCode":"00"}],
         "cache":{"replaced":{"userGame":[{"userId":$id,"name":"$name","actMax":100,"actRecoverAt":5000}],
-        "userItem":[{"userId":$id,"itemId":100,"num":5}]}}}""")
-    private fun item(id: Int, num: Int) = body("""{"cache":{"updated":{"userItem":[{"userId":$id,"itemId":100,"num":$num}]}}}""")
-    private fun top(owner: Int, friend: Int = 11) = body("""{"cache":{
+        "userItem":[{"userId":$id,"itemId":100,"num":5}]}}}""",
+    )
+    private fun item(id: Int, num: Int) =
+        body("""{"cache":{"updated":{"userItem":[{"userId":$id,"itemId":100,"num":$num}]}}}""")
+    private fun top(owner: Int, friend: Int = 11) = body(
+        """{"cache":{
         "replaced":{"tblFriend":[{"userId":$owner,"friendId":$friend},{"userId":12,"friendId":$owner}]},
-        "updated":{"otherUserGame":[{"userId":$friend,"userName":"Friend $friend"}]},"serverTime":1000}}""")
-    private val followers = body("""{"cache":{"updated":{"userFollower":[{"followerInfo":[{"type":1,"userId":11,"userName":"Renamed"}]}]}}}""")
+        "updated":{"otherUserGame":[{"userId":$friend,"userName":"Friend $friend"}]},"serverTime":1000}}""",
+    )
+    private val followers =
+        body(
+            """{"cache":{"updated":{"userFollower":[{"followerInfo":[{"type":1,"userId":11,"userName":"Renamed"}]}]}}}""",
+        )
     private fun store(migrate: Boolean = true) = CaptureAccounts().apply { load(directory, migrate) }
 
     @Test fun onlyTheCurrentAccountStaysResidentAndOthersLoadOnDemand() {
@@ -36,11 +55,17 @@ class CaptureAccountsLazyTest {
         val response = assertNotNull(store.apply(kr("item/use"), item(7001, 2), 30))
         assertEquals(5, response.previous!!.tables.getValue("userItem").first().jsonObject["num"]!!.jsonPrimitive.int)
         assertEquals("7001", store.currentId)
-        assertNull(store.residentState("7002"), "the account that stopped being current is dropped, it was already saved")
+        assertNull(
+            store.residentState("7002"),
+            "the account that stopped being current is dropped, it was already saved",
+        )
         assertNotNull(store.residentState("7001"))
         store.save()
         assertNotNull(store.residentState("7001"))
-        assertEquals(5, store.stateOf("7002")!!.tables.getValue("userItem").first().jsonObject["num"]!!.jsonPrimitive.int)
+        assertEquals(
+            5,
+            store.stateOf("7002")!!.tables.getValue("userItem").first().jsonObject["num"]!!.jsonPrimitive.int,
+        )
         assertNull(store.residentState("7002"), "an on-demand read is not kept")
         assertEquals(2, store.accounts(100).first { it.id == "7001" }.summary.goldenApples)
     }
@@ -120,8 +145,13 @@ class CaptureAccountsLazyTest {
             assertEquals("Renamed", store.roster("7001")!!.friends.getValue("11").name)
             store.applyFriends("7001", kr("friend/top"), top(7001), 20)
         }
-        assertFalse(store.applyFriends("7001", kr("follower/list"), body("""{"cache":{"updated":{"userItem":[]}}}"""), 50))
-        assertEquals(store.roster("7001"), FriendRoster.fromJson(File(directory, "accounts/7001/friends.json").readText()))
+        assertFalse(
+            store.applyFriends("7001", kr("follower/list"), body("""{"cache":{"updated":{"userItem":[]}}}"""), 50),
+        )
+        assertEquals(
+            store.roster("7001"),
+            FriendRoster.fromJson(File(directory, "accounts/7001/friends.json").readText()),
+        )
         store.save()
         assertEquals(1, store().accounts(30).single().friendCount)
     }
@@ -147,7 +177,10 @@ class CaptureAccountsLazyTest {
     @Test fun outsidePeriodBaselineKeepsItsFileFormat() {
         val tables = mapOf("userItem" to """[{"itemId":1,"num":2,"s":"a\"b"}]""", "userGame" to "[]")
         val old = JsonObject(tables.mapValues { Json.parseToJsonElement(it.value) })
-        val serializer = kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.serializer<String>(), RawTableSerializer)
+        val serializer = kotlinx.serialization.builtins.MapSerializer(
+            kotlinx.serialization.serializer<String>(),
+            RawTableSerializer,
+        )
         val text = Json.encodeToString(serializer, tables.mapValues { RawTable(it.value) })
         assertEquals(old.toString(), text)
         assertEquals(tables, Json.decodeFromString(serializer, text).mapValues { it.value.json })

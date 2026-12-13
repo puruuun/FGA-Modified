@@ -20,6 +20,7 @@ import kotlin.test.assertNull
 @Config(sdk = [32])
 class WidgetLaunchRequestsTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = io.github.fate_grand_automata.ui.screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 

@@ -23,13 +23,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -50,10 +50,10 @@ import io.github.fate_grand_automata.util.entryStringRes
 /** Wave or turn entries a profile can hold. */
 const val CARD_PRIORITY_MAX_ENTRIES = 10
 
-const val WaveAddTag = "waveAdd"
-const val WaveRemoveTag = "waveRemove"
-const val WaveTabTagPrefix = "waveTab:"
-const val WaveTabRowTag = "waveTabRow"
+const val WAVE_ADD_TAG = "waveAdd"
+const val WAVE_REMOVE_TAG = "waveRemove"
+const val WAVE_TAB_TAG_PREFIX = "waveTab:"
+const val WAVE_TAB_ROW_TAG = "waveTabRow"
 
 /*
  * Tabs size to their label and the add button is a plain icon button, not a tab. Material's scrollable
@@ -65,7 +65,7 @@ fun CardPriorityWaveSelector(
     items: SnapshotStateList<CardPriorityListItem>,
     selectedWave: Int,
     split: CardPrioritySplit,
-    onSelectedWaveChange: (Int) -> Unit
+    onSelectedWaveChange: (Int) -> Unit,
 ) {
     PreventRtl {
         val scrollState = rememberScrollState()
@@ -85,15 +85,15 @@ fun CardPriorityWaveSelector(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp)
+                .padding(horizontal = 8.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .weight(1f)
-                    .testTag(WaveTabRowTag)
+                    .testTag(WAVE_TAB_ROW_TAG)
                     .horizontalScroll(scrollState)
-                    .selectableGroup()
+                    .selectableGroup(),
             ) {
                 items.forEachIndexed { index, _ ->
                     // The pager lags a removal by one animation, so its page can still point past the last tab.
@@ -103,7 +103,7 @@ fun CardPriorityWaveSelector(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .testTag("$WaveTabTagPrefix$index")
+                            .testTag("$WAVE_TAB_TAG_PREFIX$index")
                             .heightIn(min = 48.dp)
                             .selectable(selected = selected, role = Role.Tab, onClick = { onSelectedWaveChange(index) })
                             .drawBehind {
@@ -113,11 +113,11 @@ fun CardPriorityWaveSelector(
                                         color = indicatorColor,
                                         topLeft = Offset(12.dp.toPx(), size.height - height),
                                         size = Size(size.width - 24.dp.toPx(), height),
-                                        cornerRadius = CornerRadius(height, height)
+                                        cornerRadius = CornerRadius(height, height),
                                     )
                                 }
                             }
-                            .padding(horizontal = 12.dp)
+                            .padding(horizontal = 12.dp),
                     ) {
                         Text(
                             stringResource(split.entryStringRes, index + 1),
@@ -128,7 +128,7 @@ fun CardPriorityWaveSelector(
                                 MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
-                            }
+                            },
                         )
                     }
                 }
@@ -138,7 +138,7 @@ fun CardPriorityWaveSelector(
                 AnimatedVisibility(
                     items.size < CARD_PRIORITY_MAX_ENTRIES,
                     enter = slideInHorizontally(initialOffsetX = { it * 2 }),
-                    exit = slideOutHorizontally(targetOffsetX = { it * 2 })
+                    exit = slideOutHorizontally(targetOffsetX = { it * 2 }),
                 ) {
                     IconButton(
                         onClick = {
@@ -154,19 +154,19 @@ fun CardPriorityWaveSelector(
                                         mutableStateOf(items.last().style.value),
                                         mutableStateOf(items.last().useServantPriority.value),
                                         mutableStateOf(items.last().useChainPriority.value),
-                                        items.last().chainPriority.toMutableStateList()
-                                    )
+                                        items.last().chainPriority.toMutableStateList(),
+                                    ),
                                 )
                             }
                         },
                         modifier = Modifier
                             .size(48.dp)
-                            .testTag(WaveAddTag)
+                            .testTag(WAVE_ADD_TAG),
                     ) {
                         Icon(
                             Icons.Default.Add,
                             contentDescription = "Add wave",
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 }
@@ -182,12 +182,12 @@ fun CardPriorityWaveSelector(
                             items.removeAt(items.lastIndex)
                         }
                     },
-                    modifier = Modifier.testTag(WaveRemoveTag)
+                    modifier = Modifier.testTag(WAVE_REMOVE_TAG),
                 ) {
                     Icon(
                         painterResource(R.drawable.ic_close),
                         contentDescription = "Remove wave",
-                        tint = MaterialTheme.colorScheme.error
+                        tint = MaterialTheme.colorScheme.error,
                     )
                 }
             }

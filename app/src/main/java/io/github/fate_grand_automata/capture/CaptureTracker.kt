@@ -2,18 +2,18 @@ package io.github.fate_grand_automata.capture
 
 import android.content.Context
 import io.github.fate_grand_automata.BuildConfig
+import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
 import io.github.fate_grand_automata.prefs.core.LogRetentionPrefsCore
-import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.scripts.capture.AccountState
-import io.github.fate_grand_automata.widget.ApWidgetRefresh
-import io.github.fate_grand_automata.widget.WidgetRefresh
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.CapturedBattle
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
 import io.github.fate_grand_automata.scripts.capture.ICaptureParser
 import io.github.fate_grand_automata.scripts.capture.RunGains
+import io.github.fate_grand_automata.widget.ApWidgetRefresh
+import io.github.fate_grand_automata.widget.WidgetRefresh
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,12 +33,7 @@ enum class CaptureDropReason {
     HandlerFailure,
 }
 
-data class DroppedResponse(
-    val time: Long,
-    val path: String,
-    val size: Long,
-    val reason: CaptureDropReason,
-)
+data class DroppedResponse(val time: Long, val path: String, val size: Long, val reason: CaptureDropReason)
 
 // #952
 internal sealed interface CaptureCore {
@@ -54,13 +49,17 @@ internal interface CaptureScheduler {
 object CaptureTracker {
     @Volatile var starting = false
         internal set
+
     @Volatile internal var clockSeconds: () -> Long = { System.currentTimeMillis() / 1000 }
+
     @Volatile internal var periodId: () -> String = { java.util.UUID.randomUUID().toString() }
     internal val battleInbox = CaptureBattleInbox()
     internal val rustParser = RustCaptureParser(BuildConfig.NATIVE_READER, RustCaptureNative)
+
     @Volatile internal var parser: ICaptureParser = rustParser
     private const val SAVE_DELAY_SECONDS = 2L
     private val _rosterRevision = MutableStateFlow(0L)
+
     // #258
     val rosterRevision: StateFlow<Long> = _rosterRevision.asStateFlow()
     private val _accounts = MutableStateFlow<List<CaptureAccount>>(emptyList())
@@ -74,14 +73,14 @@ object CaptureTracker {
     private val _stopReason = MutableStateFlow<CaptureStopReason?>(null)
     val stopReason: StateFlow<CaptureStopReason?> = _stopReason.asStateFlow()
 
-    private val _droppedTotal = MutableStateFlow(0)
-    val droppedCount: StateFlow<Int> = _droppedTotal.asStateFlow()
+    private val _droppedCount = MutableStateFlow(0)
+    val droppedCount: StateFlow<Int> = _droppedCount.asStateFlow()
     private val _lastDroppedPath = MutableStateFlow<String?>(null)
     val lastDroppedPath: StateFlow<String?> = _lastDroppedPath.asStateFlow()
     private val _droppedCounts = MutableStateFlow<Map<CaptureDropReason, Int>>(emptyMap())
     val droppedCounts: StateFlow<Map<CaptureDropReason, Int>> = _droppedCounts.asStateFlow()
-    private val _droppedRecent = MutableStateFlow<List<DroppedResponse>>(emptyList())
-    val droppedEntries: StateFlow<List<DroppedResponse>> = _droppedRecent.asStateFlow()
+    private val _droppedEntries = MutableStateFlow<List<DroppedResponse>>(emptyList())
+    val droppedEntries: StateFlow<List<DroppedResponse>> = _droppedEntries.asStateFlow()
     private val droppedQueue = ArrayDeque<DroppedResponse>()
     private val droppedCountsMap = mutableMapOf<CaptureDropReason, Int>()
 
@@ -96,18 +95,18 @@ object CaptureTracker {
         droppedQueue.addLast(entry)
         while (droppedQueue.size > 10) droppedQueue.removeFirst()
         droppedCountsMap[reason] = (droppedCountsMap[reason] ?: 0) + 1
-        _droppedTotal.value += 1
+        _droppedCount.value += 1
         _lastDroppedPath.value = cleanPath
-        _droppedRecent.value = droppedQueue.toList()
+        _droppedEntries.value = droppedQueue.toList()
         _droppedCounts.value = droppedCountsMap.toMap()
     }
 
     private fun resetDropped() {
         droppedQueue.clear()
         droppedCountsMap.clear()
-        _droppedTotal.value = 0
+        _droppedCount.value = 0
         _lastDroppedPath.value = null
-        _droppedRecent.value = emptyList()
+        _droppedEntries.value = emptyList()
         _droppedCounts.value = emptyMap()
     }
 
@@ -125,6 +124,7 @@ object CaptureTracker {
             return { future.cancel(false) }
         }
     }
+
     @Volatile internal var scheduler: CaptureScheduler = ioScheduler
 
     // #258
@@ -134,14 +134,23 @@ object CaptureTracker {
         override fun <T> run(block: () -> T): T {
             if (onDiskThread.get() == true) return block()
             return try {
-                diskExecutor.submit(Callable { onDiskThread.set(true); block() }).get()
-            } catch (e: ExecutionException) { throw e.cause ?: e }
+                diskExecutor.submit(
+                    Callable {
+                        onDiskThread.set(true)
+                        block()
+                    },
+                ).get()
+            } catch (e: ExecutionException) {
+                throw e.cause ?: e
+            }
         }
     }
+
     @Volatile internal var diskRunner: DiskRunner = diskThread
     private val disk = object : DiskRunner {
         override fun <T> run(block: () -> T): T = diskRunner.run(block)
     }
+
     @Volatile internal var warned: (String) -> Unit = {}
     private val pendingSaves = mutableMapOf<String, () -> Unit>()
     private var initialized = false
@@ -176,8 +185,14 @@ object CaptureTracker {
     val stateUnavailable: StateFlow<CaptureEngineUnavailable?>
         get() = engine()?.unavailable ?: stateReadable
 
-    private fun newOutside() = CaptureOutsideSession(stored, OutsideLogRepository::add, { clockSeconds() },
-        warn = { warnOutside() }, periodId = { periodId() }, _openEntries = _openOutsideEntries)
+    private fun newOutside() = CaptureOutsideSession(
+        stored,
+        OutsideLogRepository::add,
+        { clockSeconds() },
+        warn = { warnOutside() },
+        periodId = { periodId() },
+        _openEntries = _openOutsideEntries,
+    )
 
     private fun warn(message: String) {
         Timber.w("Capture: %s", message)
@@ -188,15 +203,21 @@ object CaptureTracker {
 
     fun deleteOutsideEntry(id: String) = synchronized(lock) {
         val engine = engine()
-        if (engine == null) outsideWork { outside.deleteEntry(id) }
-        else outsideWork { if (engine.available()) execute(engine, engine.outsideDeleteEntry(id)) }
+        if (engine == null) {
+            outsideWork { outside.deleteEntry(id) }
+        } else {
+            outsideWork { if (engine.available()) execute(engine, engine.outsideDeleteEntry(id)) }
+        }
         OutsideLogRepository.delete(id)
     }
 
     fun clearOutsideEntries() = synchronized(lock) {
         val engine = engine()
-        if (engine == null) outsideWork { outside.clear() }
-        else outsideWork { if (engine.available()) execute(engine, engine.outsideClear()) }
+        if (engine == null) {
+            outsideWork { outside.clear() }
+        } else {
+            outsideWork { if (engine.available()) execute(engine, engine.outsideClear()) }
+        }
         OutsideLogRepository.clear()
     }
 
@@ -230,8 +251,11 @@ object CaptureTracker {
         outsideWork {
             OutsideLogRepository.init(filesDirectory, retention)
             val engine = engine()
-            if (engine == null) outside.load(captureDirectory)
-            else if (engine.available()) loadOutside(engine)
+            if (engine == null) {
+                outside.load(captureDirectory)
+            } else if (engine.available()) {
+                loadOutside(engine)
+            }
         }
         initialized = true
         indexLoaded = true
@@ -327,14 +351,17 @@ object CaptureTracker {
             }
             when (read) {
                 is EngineState.Same -> held?.state
+
                 is EngineState.Read -> {
                     if (reuse) dashboardCopy = read.generation?.let { HeldState(id, it, read.state) }
                     read.state
                 }
+
                 EngineState.Unreadable -> {
                     warn("saved account state is unreadable")
                     null
                 }
+
                 EngineState.None -> null
             }
         } catch (stopped: CaptureEngineStopped) {
@@ -345,7 +372,8 @@ object CaptureTracker {
         }
     }
 
-    fun loadRoster(userId: String): FriendRoster? = synchronized(lock) { if (userId in stored) stored else null }?.roster(userId)
+    fun loadRoster(userId: String): FriendRoster? =
+        synchronized(lock) { if (userId in stored) stored else null }?.roster(userId)
 
     private fun runState() = runSession.accountId?.let(stored::stateOf) ?: runSession.expectedServer?.let(stored::state)
 
@@ -363,7 +391,9 @@ object CaptureTracker {
                 outsideWork { outside.setRunning(running) }
             } else if (engine.available()) {
                 quietly { checkRun(engine.runSetRunning(running, stored.indexView())) }
-                outsideWork { if (engine.available()) execute(engine, engine.outsideSetRunning(running, clockSeconds())) }
+                outsideWork {
+                    if (engine.available()) execute(engine, engine.outsideSetRunning(running, clockSeconds()))
+                }
             }
             val changed = _running.value != running
             _running.value = running
@@ -380,13 +410,18 @@ object CaptureTracker {
         }
     }
 
-    fun addTlsFailure() { _tlsFailures.value += 1 }
+    fun addTlsFailure() {
+        _tlsFailures.value += 1
+    }
 
     fun onGameResponse(target: String, payload: ByteArray, contentEncoding: String?) =
         guardedCapture(CaptureNames.path(target), payload.size) {
             val engine = engine()
-            if (engine == null) handleGameResponse(target, payload, contentEncoding)
-            else handleEngineResponse(engine, target, payload, contentEncoding)
+            if (engine == null) {
+                handleGameResponse(target, payload, contentEncoding)
+            } else {
+                handleEngineResponse(engine, target, payload, contentEncoding)
+            }
         }
 
     private fun handleGameResponse(target: String, payload: ByteArray, contentEncoding: String?) {
@@ -403,7 +438,9 @@ object CaptureTracker {
             val rosterId = stored.friendTarget(target, body)
             val rosterChanged = rosterId != null && stored.applyFriends(rosterId, target, body, now)
             if (rosterChanged) _rosterRevision.value += 1
-            if (rosterId != null && (rosterChanged || stored.isUnsaved(rosterId) || stored.currentServers != previousServers)) {
+            if (rosterId != null &&
+                (rosterChanged || stored.isUnsaved(rosterId) || stored.currentServers != previousServers)
+            ) {
                 publish()
                 scheduleSave(rosterId)
             }
@@ -412,19 +449,26 @@ object CaptureTracker {
             } ?: return
             runSession.collect(target, body, response.previous, response.next, response.id)
             if (path == "battle/result" && runSession.collectingFor(response.id) &&
-                (runSession.expectedServer == null || CaptureNames.server(target) == runSession.expectedServer)) {
+                (runSession.expectedServer == null || CaptureNames.server(target) == runSession.expectedServer)
+            ) {
                 battleInbox.add(CapturedBattle.parse(body, response.previous))
             }
             outsideWork { outside.collect(target, response) }
             publish()
             if (response.next !== response.previous || stored.currentId != previousCurrent ||
-                stored.currentServers != previousServers || stored.isUnsaved(response.id)) {
+                stored.currentServers != previousServers || stored.isUnsaved(response.id)
+            ) {
                 scheduleSave(response.id)
             }
         }
     }
 
-    private fun handleEngineResponse(engine: CaptureEngine, target: String, payload: ByteArray, contentEncoding: String?) {
+    private fun handleEngineResponse(
+        engine: CaptureEngine,
+        target: String,
+        payload: ByteArray,
+        contentEncoding: String?,
+    ) {
         if (CaptureNames.isAccountPath(target)) return
         val server = CaptureNames.server(target) ?: return
         val parsed = engine.parse(CaptureNames.path(target), payload, contentEncoding) ?: return
@@ -438,7 +482,9 @@ object CaptureTracker {
                 val rosterId = stored.friendTarget(target, parsed)
                 val rosterChanged = rosterId != null && stored.applyFriends(rosterId, target, parsed, now, engine)
                 if (rosterChanged) _rosterRevision.value += 1
-                if (rosterId != null && (rosterChanged || stored.isUnsaved(rosterId) || stored.currentServers != previousServers)) {
+                if (rosterId != null &&
+                    (rosterChanged || stored.isUnsaved(rosterId) || stored.currentServers != previousServers)
+                ) {
                     publish()
                     scheduleSave(rosterId)
                 }
@@ -452,7 +498,8 @@ object CaptureTracker {
                 }
                 publish()
                 if (response.changed || stored.currentId != previousCurrent ||
-                    stored.currentServers != previousServers || stored.isUnsaved(response.id)) {
+                    stored.currentServers != previousServers || stored.isUnsaved(response.id)
+                ) {
                     scheduleSave(response.id)
                 }
             }
@@ -463,8 +510,12 @@ object CaptureTracker {
 
     private fun candidate(): String = periodCandidate ?: periodId().also { periodCandidate = it }
 
-    private fun serversOf(accounts: List<String>): Map<String, String> =
-        accounts.mapNotNull { id -> stored.serverOf(id)?.let { id to it } }.toMap()
+    private fun serversOf(accounts: List<String>): Map<String, String> = accounts.mapNotNull { id ->
+        stored.serverOf(id)?.let {
+            id to
+                it
+        }
+    }.toMap()
 
     private fun runFailure(failure: String): Throwable = when (failure) {
         "tooLarge" -> CaptureEngineTooLarge()
@@ -499,9 +550,16 @@ object CaptureTracker {
         for ((k, effect) in outcome.effects.withIndex()) {
             try {
                 when (effect) {
-                    is EngineEffect.Save -> if (!effect.unlessStateFile || !stored.hasStateFile(effect.account)) stored.save(effect.account)
+                    is EngineEffect.Save -> if (!effect.unlessStateFile ||
+                        !stored.hasStateFile(effect.account)
+                    ) {
+                        stored.save(effect.account)
+                    }
+
                     is EngineEffect.Write, is EngineEffect.Delete -> engine.effect(k)
+
                     is EngineEffect.HandOver -> OutsideLogRepository.add(entryOf(effect.entry))
+
                     is EngineEffect.Publish -> _openOutsideEntries.value = effect.entries.map(::entryOf)
                 }
             } catch (stopped: CaptureEngineStopped) {
@@ -527,14 +585,21 @@ object CaptureTracker {
     }
 
     private fun entryOf(entry: EngineEntry) = OutsideLogEntry(
-        entry.id, entry.accountId, stored.displayName(entry.accountId) ?: "#${entry.accountId}",
-        entry.startedAt, entry.endedAt, entry.period,
+        entry.id,
+        entry.accountId,
+        stored.displayName(entry.accountId) ?: "#${entry.accountId}",
+        entry.startedAt,
+        entry.endedAt,
+        entry.period,
     )
 
     fun outsideScriptStart(battle: Boolean = true, server: String = "KR") = synchronized(lock) {
         val engine = engine()
-        if (engine == null) outsideWork { outside.scriptStart(battle, server) }
-        else outsideWork { if (engine.available()) scriptStart(engine, battle, server) }
+        if (engine == null) {
+            outsideWork { outside.scriptStart(battle, server) }
+        } else {
+            outsideWork { if (engine.available()) scriptStart(engine, battle, server) }
+        }
     }
 
     private fun scriptStart(engine: CaptureEngine, battle: Boolean, server: String) {
@@ -544,8 +609,11 @@ object CaptureTracker {
 
     fun serviceStop() = synchronized(lock) {
         val engine = engine()
-        if (engine == null) outsideWork { outside.serviceStop() }
-        else outsideWork { if (engine.available()) execute(engine, engine.outsideServiceStop(clockSeconds())) }
+        if (engine == null) {
+            outsideWork { outside.serviceStop() }
+        } else {
+            outsideWork { if (engine.available()) execute(engine, engine.outsideServiceStop(clockSeconds())) }
+        }
     }
 
     fun startRun(server: String = "KR") = synchronized(lock) {
@@ -601,7 +669,8 @@ object CaptureTracker {
             val gains = runSession.finish(runState())
             return@synchronized entry.copy(
                 gains = gains?.withRunCount(entry.timesRan),
-                accountId = id.takeIf { gains != null }, accountName = name.takeIf { gains != null },
+                accountId = id.takeIf { gains != null },
+                accountName = name.takeIf { gains != null },
             )
         }
         val nothing = entry.copy(gains = null, accountId = null, accountName = null)
@@ -614,7 +683,13 @@ object CaptureTracker {
             val id = finished.accountId
             val name = id?.let { stored.displayName(it) ?: "#$it" }
             val gains = finished.gains.takeIf { finished.hadRun }
-            entry.copy(gains = gains, accountId = id.takeIf { gains != null }, accountName = name.takeIf { gains != null })
+            entry.copy(
+                gains = gains,
+                accountId = id.takeIf {
+                    gains != null
+                },
+                accountName = name.takeIf { gains != null },
+            )
         } catch (_: CaptureEngineStopped) {
             nothing
         }
@@ -635,8 +710,11 @@ object CaptureTracker {
         pendingSaves.values.forEach { it() }
         pendingSaves.clear()
         val engine = engine()
-        if (engine == null) outside.clear()
-        else if (engine.available()) lifecycle { execute(engine, engine.outsideClear(), throwFailure = true) }
+        if (engine == null) {
+            outside.clear()
+        } else if (engine.available()) {
+            lifecycle { execute(engine, engine.outsideClear(), throwFailure = true) }
+        }
         stored.clear()
         dashboardCopy = null
         resetDropped()
@@ -647,8 +725,11 @@ object CaptureTracker {
     fun rename(userId: String, name: String) = synchronized(lock) {
         stored.rename(userId, name)
         val engine = engine()
-        if (engine == null) outside.publish()
-        else if (engine.available()) lifecycle { execute(engine, engine.outsidePublish(), throwFailure = true) }
+        if (engine == null) {
+            outside.publish()
+        } else if (engine.available()) {
+            lifecycle { execute(engine, engine.outsidePublish(), throwFailure = true) }
+        }
         publish()
         scheduleSave(userId)
     }
@@ -656,8 +737,11 @@ object CaptureTracker {
     fun delete(userId: String) = synchronized(lock) {
         pendingSaves.remove(userId)?.invoke()
         val engine = engine()
-        if (engine == null) outside.delete(userId)
-        else if (engine.available()) lifecycle { execute(engine, engine.outsideDelete(userId), throwFailure = true) }
+        if (engine == null) {
+            outside.delete(userId)
+        } else if (engine.available()) {
+            lifecycle { execute(engine, engine.outsideDelete(userId), throwFailure = true) }
+        }
         stored.delete(userId)
         releaseState(userId)
         publish()

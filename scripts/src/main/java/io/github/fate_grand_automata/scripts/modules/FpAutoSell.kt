@@ -1,10 +1,12 @@
 package io.github.fate_grand_automata.scripts.modules
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
-import io.github.fate_grand_automata.scripts.*
+import io.github.fate_grand_automata.scripts.IFgoAutomataApi
+import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.entrypoints.AutoFriendGacha
 import io.github.fate_grand_automata.scripts.entrypoints.AutoFriendGacha.ExitException
 import io.github.fate_grand_automata.scripts.entrypoints.AutoFriendGacha.SellStep
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.lib_automata.Region
 import io.github.lib_automata.Swiper
 import javax.inject.Inject
@@ -14,7 +16,7 @@ class FpAutoSell @Inject constructor(
     api: IFgoAutomataApi,
     private val reader: FpSellReader,
     private val swipe: Swiper,
-    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
+    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
 ) : IFgoAutomataApi by api {
     data class Result(val summary: FpSellPolicy.Summary, val dryRun: Boolean)
     private val loc get() = reader.loc
@@ -30,8 +32,10 @@ class FpAutoSell @Inject constructor(
     fun logFinalSummary() {
         progress?.takeUnless { summaryLogged }?.let {
             summaryLogged = true
-            log("final-summary pages=${it.pages} taps=${it.taps} rejected=${it.rejected} " +
-                "selected=${it.selected} unknownLock=${it.unknownLock} dryRun=$dryRun")
+            log(
+                "final-summary pages=${it.pages} taps=${it.taps} rejected=${it.rejected} " +
+                    "selected=${it.selected} unknownLock=${it.unknownLock} dryRun=$dryRun",
+            )
         }
     }
 
@@ -106,23 +110,39 @@ class FpAutoSell @Inject constructor(
             anchorRetry = false
             log("page=$page tiles=${tiles.size} rows=$evaluatedRows swipe=$distance")
             for (tile in tiles) {
-                val cell = if (tile.skip == null) reader.readCard(tile.region)
-                    else FpSellPolicy.Cell(false, FpSellPolicy.Lock.Unknown, null)
-                val decision = if (tile.skip != null) "skip:${tile.skip}" else {
+                val cell = if (tile.skip == null) {
+                    reader.readCard(tile.region)
+                } else {
+                    FpSellPolicy.Cell(false, FpSellPolicy.Lock.Unknown, null)
+                }
+                val decision = if (tile.skip != null) {
+                    "skip:${tile.skip}"
+                } else {
                     tracker.seen(tile.column, tile.region.y, cell) ?: FpSellPolicy.decision(cell, options).let {
-                        if (it == "select" && tracker.samePosition(tile.column, tile.region.y)) "skip:same-position" else it
+                        if (it == "select" &&
+                            tracker.samePosition(tile.column, tile.region.y)
+                        ) {
+                            "skip:same-position"
+                        } else {
+                            it
+                        }
                     }
                 }
                 log(FpSellPolicy.tileLine(page, row(tile), tile.column, cell, decision))
                 if (decision != "select") continue
-                if (tracker.selected >= 999) { ended = true; break }
+                if (tracker.selected >= 999) {
+                    ended = true
+                    break
+                }
                 tile.region.click()
                 tracker.tapped(tile.column, tile.region.y, cell.lock)
             }
             val bar = reader.scrollbar()
             val end = tracker.finishPage(bar.bottom)
-            log("page=$page summary selected=${tracker.selected} rejected=${tracker.rejected} " +
-                "stationary=${tracker.stationary} idle=${tracker.idle} scrollbar=$bar")
+            log(
+                "page=$page summary selected=${tracker.selected} rejected=${tracker.rejected} " +
+                    "stationary=${tracker.stationary} idle=${tracker.idle} scrollbar=$bar",
+            )
             if (ended || end != null) {
                 log("end of list reason=${end ?: "selection-cap"} selected=${tracker.selected}")
                 ended = true

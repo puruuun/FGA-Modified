@@ -2,9 +2,16 @@ package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.ui.log.currencyIds
 import io.github.fate_grand_automata.ui.log.iconItemIds
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -48,10 +55,13 @@ internal class IconPrefetchJob(
         return scope.launch(start = CoroutineStart.LAZY) {
             val targets = try {
                 val names = lists()
-                check(names.items.isNotEmpty() && names.itemIcons.isNotEmpty() && names.itemData.isNotEmpty() &&
-                    names.servantData.isNotEmpty() && names.equipData.isNotEmpty() && names.mysticData.isNotEmpty())
+                check(
+                    names.items.isNotEmpty() && names.itemIcons.isNotEmpty() && names.itemData.isNotEmpty() &&
+                        names.servantData.isNotEmpty() && names.equipData.isNotEmpty() && names.mysticData.isNotEmpty(),
+                )
                 iconPrefetchTargets(names)
-            } catch (e: CancellationException) { throw e
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 mutableState.value = IconPrefetchProgress.ListsFailed
                 return@launch
@@ -66,20 +76,28 @@ internal class IconPrefetchJob(
                     launch {
                         for (index in worker until targets.size step 4) {
                             ensureActive()
-                            val outcome = try { resolve(targets[index])
-                            } catch (e: CancellationException) { throw e
-                            } catch (_: Exception) { IconOutcome.Failed }
+                            val outcome = try {
+                                resolve(targets[index])
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                IconOutcome.Failed
+                            }
                             progressLock.withLock {
                                 if (outcome == IconOutcome.Missing) missing++ else completed++
                                 if (outcome == IconOutcome.Failed) failed++
-                                mutableState.value = IconPrefetchProgress.Downloading(completed, targets.size - missing, failed)
+                                mutableState.value =
+                                    IconPrefetchProgress.Downloading(completed, targets.size - missing, failed)
                             }
                         }
                     }
                 }
             }
             mutableState.value = IconPrefetchProgress.Ready(completed - failed, failed)
-        }.also { job = it; it.start() }
+        }.also {
+            job = it
+            it.start()
+        }
     }
 }
 
@@ -103,9 +121,15 @@ internal class SupportImageTasks(
             mutableExtraction.value = try {
                 extract()
                 ExtractionResult.Success
-            } catch (e: CancellationException) { throw e
-            } catch (_: Exception) { ExtractionResult.Failure }
-        }.also { extractionJob = it; it.start() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ExtractionResult.Failure
+            }
+        }.also {
+            extractionJob = it
+            it.start()
+        }
     }
 
     fun startDownload(): Job = icons.start()

@@ -14,33 +14,32 @@ class BattleConfigCore private constructor(
     val id: String,
     private val _context: Context?,
     private val _sharedPrefs: SharedPreferences?,
-    private val maker: PrefMaker
+    private val maker: PrefMaker,
 ) {
     constructor(id: String, context: Context) : this(
         id = id,
         context = context,
-        sharedPrefs = context.getSharedPreferences(id, Context.MODE_PRIVATE)
+        sharedPrefs = context.getSharedPreferences(id, Context.MODE_PRIVATE),
     )
 
     private constructor(
         id: String,
         context: Context,
-        sharedPrefs: SharedPreferences
+        sharedPrefs: SharedPreferences,
     ) : this(
         id = id,
         _context = context,
         _sharedPrefs = sharedPrefs,
-        maker = PrefMaker(sharedPrefs)
+        maker = PrefMaker(sharedPrefs),
     )
 
     val context: Context get() = requireNotNull(_context)
     val sharedPrefs: SharedPreferences get() = requireNotNull(_sharedPrefs)
 
     // #695
-    fun import(map: Map<String, *>) =
-        sharedPrefs.edit {
-            import(map - PrefsCore.LEGACY_SUPPORT_LIST_FILTER_KEY)
-        }
+    fun import(map: Map<String, *>) = sharedPrefs.edit {
+        import(map - PrefsCore.LEGACY_SUPPORT_LIST_FILTER_KEY)
+    }
 
     fun export(): Map<String, *> = sharedPrefs.all
 
@@ -123,7 +122,7 @@ class BattleConfigCore private constructor(
             it
                 .map { m -> m.name }
                 .toSet()
-        }
+        },
     )
 
     sealed class Server {
@@ -139,20 +138,18 @@ class BattleConfigCore private constructor(
     val server = maker.serialized(
         "battle_config_server",
         serializer = object : Serializer<Server> {
-            override fun deserialize(serialized: String) =
-                try {
-                    GameServers.deserialize(serialized)?.let { Server.Set(it) } ?: Server.NotSet
-                } catch (e: Exception) {
-                    Server.NotSet
-                }
+            override fun deserialize(serialized: String) = try {
+                GameServers.deserialize(serialized)?.let { Server.Set(it) } ?: Server.NotSet
+            } catch (e: Exception) {
+                Server.NotSet
+            }
 
-            override fun serialize(value: Server) =
-                when (value) {
-                    Server.NotSet -> ""
-                    is Server.Set -> value.server.serialize()
-                }
+            override fun serialize(value: Server) = when (value) {
+                Server.NotSet -> ""
+                is Server.Set -> value.server.serialize()
+            }
         },
-        default = Server.NotSet
+        default = Server.NotSet,
     )
 
     val support = SupportPrefsCore(maker)
@@ -180,7 +177,7 @@ class BattleConfigCore private constructor(
                 id = "",
                 _context = null,
                 _sharedPrefs = null,
-                maker = PrefMaker.schemaOnly()
+                maker = PrefMaker.schemaOnly(),
             ).maker.types.toMap()
         }
     }

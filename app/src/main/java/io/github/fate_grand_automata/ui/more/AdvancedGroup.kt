@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.ui.more
 
-import io.github.fate_grand_automata.ui.FGASwitchColors
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -11,11 +10,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.EventRepeat
-import androidx.compose.material.icons.filled.Widgets
-import io.github.fate_grand_automata.BuildConfig
-import io.github.fate_grand_automata.util.readerDiagnosticsOffered
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,17 +21,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.AppTheme
 import io.github.fate_grand_automata.prefs.core.Pref
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.root.SuperUser
+import io.github.fate_grand_automata.ui.FGASwitchColors
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.LanguagePref
 import io.github.fate_grand_automata.ui.prefs.ListPreference
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.SwitchPreference
 import io.github.fate_grand_automata.ui.prefs.remember
+import io.github.fate_grand_automata.util.readerDiagnosticsOffered
 
 fun LazyListScope.advancedGroup(
     prefs: PrefsCore,
@@ -48,7 +48,7 @@ fun LazyListScope.advancedGroup(
         prefs.checkForUpdates.SwitchPreference(
             title = stringResource(R.string.p_check_for_updates),
             summary = stringResource(R.string.p_check_for_updates_summary),
-            icon = icon(Icons.Default.SystemUpdate)
+            icon = icon(Icons.Default.SystemUpdate),
         )
     }
     if (readerDiagnosticsOffered()) {
@@ -56,7 +56,7 @@ fun LazyListScope.advancedGroup(
             prefs.supportReaderDiagnostics.SwitchPreference(
                 title = stringResource(R.string.p_support_reader_diagnostics),
                 summary = stringResource(R.string.p_support_reader_diagnostics_summary),
-                icon = icon(R.drawable.ic_bug)
+                icon = icon(R.drawable.ic_bug),
             )
         }
     }
@@ -65,7 +65,7 @@ fun LazyListScope.advancedGroup(
         Preference(
             title = stringResource(R.string.weekly_route_settings),
             icon = icon(Icons.Default.EventRepeat),
-            onClick = goToWeeklySettings
+            onClick = goToWeeklySettings,
         )
     }
     item {
@@ -73,14 +73,14 @@ fun LazyListScope.advancedGroup(
             title = stringResource(R.string.widget_settings),
             summary = stringResource(R.string.widget_settings_summary),
             icon = icon(Icons.Default.Widgets),
-            onClick = goToWidgetSettings
+            onClick = goToWidgetSettings,
         )
     }
     item {
         LanguagePref().ListPreference(
             title = stringResource(R.string.p_app_language),
             icon = icon(Icons.Default.Language),
-            entries = LanguagePref.availableLanguages()
+            entries = LanguagePref.availableLanguages(),
         )
     }
 
@@ -92,7 +92,7 @@ fun LazyListScope.advancedGroup(
                 AppTheme.System to stringResource(R.string.p_app_theme_system),
                 AppTheme.Light to stringResource(R.string.p_app_theme_light),
                 AppTheme.Dark to stringResource(R.string.p_app_theme_dark),
-            )
+            ),
         )
     }
 
@@ -100,7 +100,7 @@ fun LazyListScope.advancedGroup(
         Preference(
             title = stringResource(R.string.added_tuning_title),
             icon = icon(R.drawable.ic_tune),
-            onClick = goToAddedFeatureTuning
+            onClick = goToAddedFeatureTuning,
         )
     }
 
@@ -108,7 +108,7 @@ fun LazyListScope.advancedGroup(
         Preference(
             title = stringResource(R.string.p_fine_tune),
             icon = icon(R.drawable.ic_tune),
-            onClick = goToFineTune
+            onClick = goToFineTune,
         )
     }
 
@@ -116,7 +116,7 @@ fun LazyListScope.advancedGroup(
         prefs.debugMode.SwitchPreference(
             title = stringResource(R.string.p_debug_mode),
             summary = stringResource(R.string.p_debug_mode_summary),
-            icon = icon(R.drawable.ic_bug)
+            icon = icon(R.drawable.ic_bug),
         )
     }
 
@@ -124,7 +124,7 @@ fun LazyListScope.advancedGroup(
         val rootForScreenshots by prefs.useRootForScreenshots.remember()
 
         val enabled = !rootForScreenshots &&
-                android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU
+            android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU
         if (!enabled) {
             prefs.recordScreen.resetToDefault()
         }
@@ -132,7 +132,7 @@ fun LazyListScope.advancedGroup(
             title = stringResource(R.string.p_record_screen),
             summary = stringResource(R.string.p_record_screen_summary),
             icon = icon(R.drawable.ic_video),
-            enabled = enabled
+            enabled = enabled,
         )
     }
 
@@ -143,7 +143,7 @@ fun LazyListScope.advancedGroup(
     item {
         prefs.autoStartService.SwitchPreference(
             title = stringResource(R.string.p_auto_start_service),
-            icon = icon(R.drawable.ic_launch)
+            icon = icon(R.drawable.ic_launch),
         )
     }
 
@@ -160,21 +160,21 @@ fun LazyListScope.advancedGroup(
                         context.startActivity(
                             Intent(
                                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:${BuildConfig.APPLICATION_ID}")
-                            )
+                                Uri.parse("package:${BuildConfig.APPLICATION_ID}"),
+                            ),
                         )
                     } catch (_: ActivityNotFoundException) {
                         // Some devices provide neither settings screen.
                     }
                 }
-            }
+            },
         )
     }
 
     item {
         prefs.stageCounterNew.SwitchPreference(
             title = stringResource(R.string.p_thresholded_stage_counter),
-            icon = icon(R.drawable.ic_counter)
+            icon = icon(R.drawable.ic_counter),
         )
     }
 
@@ -182,7 +182,7 @@ fun LazyListScope.advancedGroup(
         Preference(
             title = stringResource(R.string.p_license),
             icon = icon(R.drawable.ic_info),
-            onClick = goToLicense
+            onClick = goToLicense,
         )
     }
 }
@@ -195,9 +195,7 @@ private fun hasRootAccess() = try {
 }
 
 @Composable
-private fun RootForScreenshots(
-    pref: Pref<Boolean>
-) {
+private fun RootForScreenshots(pref: Pref<Boolean>) {
     var state by pref.remember()
     var enabled by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf(false) }
@@ -228,7 +226,7 @@ private fun RootForScreenshots(
                 checked = state,
                 onCheckedChange = action,
                 enabled = enabled,
-                colors = FGASwitchColors()
+                colors = FGASwitchColors(),
             )
         }
     }

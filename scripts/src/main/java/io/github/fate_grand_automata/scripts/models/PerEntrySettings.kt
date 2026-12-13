@@ -8,7 +8,7 @@ import io.github.fate_grand_automata.scripts.enums.CardPriorityStyle
  * A list shorter than the entries repeats its last value.
  */
 object PerEntrySettings {
-    private const val separator = ","
+    private const val SEPARATOR = ","
 
     /** The value for [index]: the last value repeats past the end, [default] is used for an empty list. */
     fun <T> at(values: List<T>, index: Int, default: T): T =
@@ -17,17 +17,21 @@ object PerEntrySettings {
     /** The stored per-entry values, or the old single [legacy] value when nothing is stored. */
     fun <T> withLegacy(values: List<T>, legacy: T): List<T> = values.ifEmpty { listOf(legacy) }
 
-    fun parseStyles(text: String): List<CardPriorityStyle> =
-        if (text.isBlank()) emptyList()
-        else text.split(separator).map { part ->
+    fun parseStyles(text: String): List<CardPriorityStyle> = if (text.isBlank()) {
+        emptyList()
+    } else {
+        text.split(SEPARATOR).map { part ->
             CardPriorityStyle.entries.firstOrNull { it.name == part.trim() } ?: CardPriorityStyle.Affinity
         }
+    }
 
-    fun serializeStyles(styles: List<CardPriorityStyle>) = styles.joinToString(separator) { it.name }
+    fun serializeStyles(styles: List<CardPriorityStyle>) = styles.joinToString(SEPARATOR) { it.name }
 
-    fun parseFlags(text: String): List<Boolean> =
-        if (text.isBlank()) emptyList()
-        else text.split(separator).map { it.trim().equals("true", ignoreCase = true) }
+    fun parseFlags(text: String): List<Boolean> = if (text.isBlank()) {
+        emptyList()
+    } else {
+        text.split(SEPARATOR).map { it.trim().equals("true", ignoreCase = true) }
+    }
 
-    fun serializeFlags(flags: List<Boolean>) = flags.joinToString(separator) { it.toString() }
+    fun serializeFlags(flags: List<Boolean>) = flags.joinToString(SEPARATOR) { it.toString() }
 }

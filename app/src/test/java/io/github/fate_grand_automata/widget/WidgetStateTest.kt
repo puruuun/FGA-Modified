@@ -17,6 +17,7 @@ import kotlin.test.assertEquals
 @Config(sdk = [32])
 class WidgetStateTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = io.github.fate_grand_automata.ui.screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val model = ApWidgetModel("7001", "계정", 57, 142, 1800000000, 1700000000)

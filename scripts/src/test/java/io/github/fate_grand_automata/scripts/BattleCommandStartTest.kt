@@ -2,13 +2,13 @@ package io.github.fate_grand_automata.scripts
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import io.github.fate_grand_automata.scripts.ScriptNotify
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
-import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
-import io.github.fate_grand_automata.scripts.models.CardColourCounts
-import io.github.fate_grand_automata.scripts.ScriptNotify
+import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.enums.ShuffleCardsEnum
+import io.github.fate_grand_automata.scripts.models.CardColourCounts
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.EnemyTarget
 import io.github.fate_grand_automata.scripts.models.FieldSlot
@@ -24,10 +24,10 @@ import io.github.fate_grand_automata.scripts.modules.BattleExecution
 import io.github.fate_grand_automata.scripts.modules.Card
 import io.github.fate_grand_automata.scripts.modules.Caster
 import io.github.fate_grand_automata.scripts.modules.CommandStartGate
+import io.github.fate_grand_automata.scripts.modules.ServantTracker
 import io.github.fate_grand_automata.scripts.modules.ShuffleChecker
 import io.github.fate_grand_automata.scripts.modules.SkillSpam
 import io.github.fate_grand_automata.scripts.modules.StageTracker
-import io.github.fate_grand_automata.scripts.modules.ServantTracker
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.Location
 import io.github.lib_automata.Region
@@ -56,9 +56,21 @@ class BattleCommandStartTest {
     private fun hand(count: Int, secondCount: Int = 5 - count) = CommandCard.Face.list.mapIndexed { index, card ->
         ParsedCard(
             card,
-            if (index < count) TeamSlot.A else if (index < count + secondCount) TeamSlot.B else TeamSlot.C,
-            if (index < count) FieldSlot.A else if (index < count + secondCount) FieldSlot.B else FieldSlot.C,
-            CardTypeEnum.Buster
+            if (index < count) {
+                TeamSlot.A
+            } else if (index < count + secondCount) {
+                TeamSlot.B
+            } else {
+                TeamSlot.C
+            },
+            if (index < count) {
+                FieldSlot.A
+            } else if (index < count + secondCount) {
+                FieldSlot.B
+            } else {
+                FieldSlot.C
+            },
+            CardTypeEnum.Buster,
         )
     }
 
@@ -79,7 +91,8 @@ class BattleCommandStartTest {
 
     @Test
     fun `OR starts below the card count when one colour matches`() {
-        val f = Fixture(required = 5, colours = CardColourCounts(arts = 1, quick = 1), combine = CommandStartCombineMode.Or)
+        val f =
+            Fixture(required = 5, colours = CardColourCounts(arts = 1, quick = 1), combine = CommandStartCombineMode.Or)
         every { f.card.readCommandCards() } returns hand(1).mapIndexed { index, card ->
             if (index == 0) card.copy(type = CardTypeEnum.Quick) else card
         }
@@ -108,13 +121,22 @@ class BattleCommandStartTest {
 
     @Test
     fun `secondary colour condition selects only its own execution and reports both while waiting`() {
-        val f = Fixture(dual = true, colours = CardColourCounts(arts = 1),
-            secondRequired = 5, secondColours = CardColourCounts(quick = 1), secondCombine = CommandStartCombineMode.Or)
+        val f = Fixture(
+            dual = true,
+            colours = CardColourCounts(arts = 1),
+            secondRequired = 5,
+            secondColours = CardColourCounts(quick = 1),
+            secondCombine = CommandStartCombineMode.Or,
+        )
         every { f.card.readCommandCards() } returns hand(2, 1)
         f.battle.performBattle()
-        verify { f.api.messages.notify(match<ScriptNotify.CommandStartWaitingBoth> {
-            it.firstColours == CardColourCounts(2) && it.secondColours == CardColourCounts(1)
-        }) }
+        verify {
+            f.api.messages.notify(
+                match<ScriptNotify.CommandStartWaitingBoth> {
+                    it.firstColours == CardColourCounts(2) && it.secondColours == CardColourCounts(1)
+                },
+            )
+        }
         every { f.card.readCommandCards() } returns hand(2, 1).map {
             if (it.servant == TeamSlot.B) it.copy(type = CardTypeEnum.Quick) else it
         }
@@ -128,9 +150,13 @@ class BattleCommandStartTest {
         val f = Fixture(dual = true, third = true, required = 5, secondRequired = 5, thirdRequired = 2)
         every { f.card.readCommandCards() } returns hand(2, 2)
         f.battle.performBattle()
-        verify(exactly = 1) { f.api.messages.notify(match<ScriptNotify.CommandStartWaitingMany> {
-            it.targets.map { t -> t.servant to t.count } == listOf(1 to 2, 2 to 2, 3 to 1)
-        }) }
+        verify(exactly = 1) {
+            f.api.messages.notify(
+                match<ScriptNotify.CommandStartWaitingMany> {
+                    it.targets.map { t -> t.servant to t.count } == listOf(1 to 2, 2 to 2, 3 to 1)
+                },
+            )
+        }
         verify(exactly = 0) { f.autoSkill.execute(any(), any()) }
         every { f.card.readCommandCards() } returns hand(1, 2)
         f.battle.performBattle()
@@ -141,7 +167,10 @@ class BattleCommandStartTest {
 
     @Test
     fun `first turn shuffle rechecks colour conditions with the new hand`() {
-        val f = Fixture(colours = CardColourCounts(arts = 1, quick = 1), shuffleMode = ShuffleCardsEnum.FirstTurnStartCondition)
+        val f = Fixture(
+            colours = CardColourCounts(arts = 1, quick = 1),
+            shuffleMode = ShuffleCardsEnum.FirstTurnStartCondition,
+        )
         val mixed = hand(2).mapIndexed { index, card ->
             when (index) {
                 0 -> card.copy(type = CardTypeEnum.Arts)
@@ -171,7 +200,7 @@ class BattleCommandStartTest {
         thirdRequired: Int = 2,
         stun: Boolean = false,
         stunTarget: String = "",
-        stunSkip: Int = 1
+        stunSkip: Int = 1,
     ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val config = mockk<IBattleConfig>(relaxed = true)
@@ -216,8 +245,10 @@ class BattleCommandStartTest {
             every { config.tertiaryStartCardCount } returns thirdRequired
             every { config.tertiaryExecution } returns TestExecutionProfile(skillCommand = "6")
             every { config.skillCommand } returns "4"
-            every { config.cardPriority } returns io.github.fate_grand_automata.scripts.models.CardPriorityPerWave.default
-            every { config.servantPriority } returns io.github.fate_grand_automata.scripts.models.ServantPriorityPerWave.default
+            every { config.cardPriority } returns
+                io.github.fate_grand_automata.scripts.models.CardPriorityPerWave.default
+            every { config.servantPriority } returns
+                io.github.fate_grand_automata.scripts.models.ServantPriorityPerWave.default
             every { config.useServantPriority } returns false
             every { config.useServantPriorities } returns emptyList()
             every { config.cardPriorityStyles } returns emptyList()
@@ -226,7 +257,11 @@ class BattleCommandStartTest {
             every { config.spam } returns emptyList()
             every { config.shuffleCards } returns shuffleMode
             every { config.shuffleCardsWave } returns shuffleWave
-            every { tracker.deployed } returns mapOf(FieldSlot.A to TeamSlot.A, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.C)
+            every { tracker.deployed } returns mapOf(
+                FieldSlot.A to TeamSlot.A,
+                FieldSlot.B to TeamSlot.B,
+                FieldSlot.C to TeamSlot.C,
+            )
             every { api.locations.battle.screenCheckRegion } returns screen
             every { api.locations.attack.backClick } returns back
             every { api.locations.battle.attackClick } returns attack
@@ -238,7 +273,22 @@ class BattleCommandStartTest {
             every { autoSkill.execute(any(), any()) } returns NPUsage.none
             execution = BattleExecution(config)
             gate = CommandStartGate(config)
-            battle = Battle(api, tracker, state, config, autoSkill, caster, card, spam, shuffle, stage, target, gate, execution, mockk(relaxed = true))
+            battle = Battle(
+                api,
+                tracker,
+                state,
+                config,
+                autoSkill,
+                caster,
+                card,
+                spam,
+                shuffle,
+                stage,
+                target,
+                gate,
+                execution,
+                mockk(relaxed = true),
+            )
         }
     }
 
@@ -505,7 +555,9 @@ class BattleCommandStartTest {
     fun `a transient recognition failure can recover without consuming a waiting turn`() {
         val f = Fixture()
         every { f.card.readCommandCards() } returnsMany listOf(
-            hand(2).map { it.copy(servant = TeamSlot.Unknown) }, hand(2), hand(2)
+            hand(2).map { it.copy(servant = TeamSlot.Unknown) },
+            hand(2),
+            hand(2),
         )
         f.battle.performBattle()
         verify(exactly = 1) { f.autoSkill.execute(0, 0) }
@@ -553,6 +605,7 @@ class BattleCommandStartTest {
         verify(exactly = 1) { f.autoSkill.execute(any(), any()) }
         verify(exactly = 1) { f.card.clickCommandCards(any(), NPUsage.none, false) }
     }
+
     @Test
     fun `second ready hand selects second settings and never switches back`() {
         val f = Fixture(dual = true)
@@ -640,8 +693,20 @@ class BattleCommandStartTest {
         val newHand = hand(0, 1)
         every { f.card.readCommandCards() } returnsMany listOf(original, newHand, newHand)
         f.battle.performBattle()
-        verify(exactly = 1) { f.card.clickCommandCards(match { it.map { card -> card.servant } == newHand.map { card -> card.servant } }, NPUsage.none, false) }
-        verify(exactly = 0) { f.card.clickCommandCards(match { it.map { card -> card.servant } == original.map { card -> card.servant } }, any(), any()) }
+        verify(exactly = 1) {
+            f.card.clickCommandCards(
+                match { it.map { card -> card.servant } == newHand.map { card -> card.servant } },
+                NPUsage.none,
+                false,
+            )
+        }
+        verify(exactly = 0) {
+            f.card.clickCommandCards(
+                match { it.map { card -> card.servant } == original.map { card -> card.servant } },
+                any(),
+                any(),
+            )
+        }
         assertThat(f.gate.waitingTurns).isEqualTo(1)
         assertThat(f.state.turn).isEqualTo(0)
         f.battle.performBattle()
@@ -740,5 +805,4 @@ class BattleCommandStartTest {
             verify(exactly = 1) { ready.caster.castMasterSkill(Skill.Master.C, null) }
         }
     }
-
 }

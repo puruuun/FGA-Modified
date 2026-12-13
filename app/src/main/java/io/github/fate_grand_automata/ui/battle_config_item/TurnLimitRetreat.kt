@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.ui.battle_config_item
 
-import io.github.fate_grand_automata.ui.FGASwitchColors
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
+import io.github.fate_grand_automata.ui.FGASwitchColors
 import io.github.fate_grand_automata.ui.Stepper
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.prefs.remember
@@ -29,10 +29,7 @@ import io.github.fate_grand_automata.ui.prefs.remember
  * retreats when the battle reaches turn N (KR and JP only).
  */
 @Composable
-fun TurnLimitRetreat(
-    modifier: Modifier = Modifier,
-    config: BattleConfigCore
-) {
+fun TurnLimitRetreat(modifier: Modifier = Modifier, config: BattleConfigCore) {
     var enabled by config.turnLimitRetreatEnabled.remember()
     var turns by config.turnLimitRetreatTurns.remember()
     var stopAfterStreak by config.turnLimitRetreatStopAfterStreak.remember()
@@ -41,7 +38,7 @@ fun TurnLimitRetreat(
     val dialog = FgaDialog()
 
     dialog.build(
-        color = MaterialTheme.colorScheme.background
+        color = MaterialTheme.colorScheme.background,
     ) {
         var currentEnabled by remember(enabled) { mutableStateOf(enabled) }
         var currentTurns by remember(turns) { mutableStateOf(turns) }
@@ -51,24 +48,24 @@ fun TurnLimitRetreat(
         title(stringResource(R.string.p_battle_config_turn_limit_retreat))
 
         message(
-            text = stringResource(R.string.p_battle_config_turn_limit_retreat_message)
+            text = stringResource(R.string.p_battle_config_turn_limit_retreat_message),
         )
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(
                     checked = currentEnabled,
                     onCheckedChange = { currentEnabled = it },
-                    colors = FGASwitchColors()
+                    colors = FGASwitchColors(),
                 )
                 Text(
                     stringResource(R.string.config_state_on).uppercase(),
-                    modifier = Modifier.padding(start = 12.dp)
+                    modifier = Modifier.padding(start = 12.dp),
                 )
             }
 
@@ -76,14 +73,14 @@ fun TurnLimitRetreat(
                 value = currentTurns,
                 onValueChange = { currentTurns = it },
                 valueRange = 0..99,
-                enabled = currentEnabled
+                enabled = currentEnabled,
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
                     checked = currentStop,
                     onCheckedChange = { currentStop = it },
-                    enabled = currentEnabled
+                    enabled = currentEnabled,
                 )
                 Text(stringResource(R.string.p_battle_config_turn_limit_retreat_streak, currentStreak))
             }
@@ -92,7 +89,7 @@ fun TurnLimitRetreat(
                 value = currentStreak,
                 onValueChange = { currentStreak = it },
                 valueRange = 1..99,
-                enabled = currentEnabled && currentStop
+                enabled = currentEnabled && currentStop,
             )
 
             buttons(
@@ -110,14 +107,14 @@ fun TurnLimitRetreat(
     ConfigSummaryCell(
         label = stringResource(R.string.p_battle_config_turn_limit_retreat_label),
         onClick = { dialog.show() },
-        modifier = modifier
+        modifier = modifier,
     ) {
         ConfigSummaryValue(
             when {
                 !enabled -> stringResource(R.string.config_state_off)
                 turns <= 0 -> stringResource(R.string.turn_limit_retreat_wipe_only)
                 else -> stringResource(R.string.turn_limit_retreat_turns_value, turns)
-            }
+            },
         )
     }
 }

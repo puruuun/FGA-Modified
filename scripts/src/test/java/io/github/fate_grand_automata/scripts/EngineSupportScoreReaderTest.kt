@@ -56,7 +56,9 @@ class EngineSupportScoreReaderTest {
         every { api.prefs.gameServer } returns GameServer.Jp.Original
         every { field.width } returns 60
         every { field.height } returns 30
-        every { with(api) { SupportScoreLayout.numberRegion(bounds.region).getPattern(EngineSupportScoreReader.FIELD_TAG) } } returns field
+        every {
+            with(api) { SupportScoreLayout.numberRegion(bounds.region).getPattern(EngineSupportScoreReader.FIELD_TAG) }
+        } returns field
     }
 
     private fun reader(engine: SupportScoreEngine, diagnostics: IReaderDiagnostics = Recording(false)) =
@@ -68,7 +70,9 @@ class EngineSupportScoreReaderTest {
     @Test
     fun `a complete engine answer is the answer`() {
         val engine = FakeSupportScoreEngine { EngineAnswers.compound(62, 16) }
-        assertThat(reader(engine).read(bounds, true, true, 2, 3)).isEqualTo(SupportScores(62, 16, SupportScoreDisplay.Compound))
+        assertThat(reader(engine).read(bounds, true, true, 2, 3)).isEqualTo(
+            SupportScores(62, 16, SupportScoreDisplay.Compound),
+        )
         assertThat(engine.reads).containsExactly(field)
         verify(exactly = 1) { field.close() }
     }
@@ -89,7 +93,9 @@ class EngineSupportScoreReaderTest {
     fun `every refusal of the reader leaves the row without values and with the engine's reason`() {
         for (refusal in EngineAnswers.REFUSALS) {
             val scores = reader(FakeSupportScoreEngine { EngineAnswers.refused(refusal) }).read(bounds, true, true)
-            assertThat(scores, "$refusal").isEqualTo(SupportScores(unknownReason = "engine class=$refusal grand=$refusal display=Unknown"))
+            assertThat(scores, "$refusal").isEqualTo(
+                SupportScores(unknownReason = "engine class=$refusal grand=$refusal display=Unknown"),
+            )
             assertThat(SupportScoreSelection.matches(scores, true, true), "$refusal").isEqualTo(false)
         }
         val outOfRange = reader(FakeSupportScoreEngine { EngineAnswers.ordinaryOutOfRange() }).read(bounds, true, false)
@@ -99,8 +105,13 @@ class EngineSupportScoreReaderTest {
     @Test
     fun `a partial answer is no answer and names the field it lacks`() {
         val partial = EngineScore(
-            EngineField.Value(62), EngineField.Unknown(EngineUnknownReason.Range), EngineDisplay.Compound,
-            "+62/+99", 0.98f, 0.95f, Duration.ZERO,
+            EngineField.Value(62),
+            EngineField.Unknown(EngineUnknownReason.Range),
+            EngineDisplay.Compound,
+            "+62/+99",
+            0.98f,
+            0.95f,
+            Duration.ZERO,
         )
         for (checkClass in listOf(false, true)) {
             val scores = reader(FakeSupportScoreEngine { partial }).read(bounds, checkClass, true)
@@ -112,8 +123,18 @@ class EngineSupportScoreReaderTest {
 
     @Test
     fun `an unavailable engine ends the run before a field is cut or read`() {
-        for (engine in listOf<SupportScoreEngine>(NoSupportScoreEngine, FakeSupportScoreEngine(reason = "libfga_ffi.so did not load: x"))) {
-            io.mockk.clearMocks(api, answers = false, recordedCalls = true, childMocks = false, exclusionRules = false, verificationMarks = true)
+        for (engine in listOf<SupportScoreEngine>(
+            NoSupportScoreEngine,
+            FakeSupportScoreEngine(reason = "libfga_ffi.so did not load: x"),
+        )) {
+            io.mockk.clearMocks(
+                api,
+                answers = false,
+                recordedCalls = true,
+                childMocks = false,
+                exclusionRules = false,
+                verificationMarks = true,
+            )
             val stop = assertFailsWith<EngineUnavailableException> { reader(engine).read(bounds, true, false, 1, 0) }
             assertEquals(engine.unavailableReason, stop.reason)
             fieldCuts(0)
@@ -166,7 +187,11 @@ class EngineSupportScoreReaderTest {
 
     @Test
     fun `a stop thrown while the field is cut reaches no engine`() {
-        every { with(api) { any<Region>().getPattern(EngineSupportScoreReader.FIELD_TAG) } } throws ScriptAbortException()
+        every {
+            with(
+                api,
+            ) { any<Region>().getPattern(EngineSupportScoreReader.FIELD_TAG) }
+        } throws ScriptAbortException()
         val engine = FakeSupportScoreEngine { EngineAnswers.compound(62, 16) }
         assertFailsWith<ScriptAbortException> { reader(engine).read(bounds, true, true) }
         assertThat(engine.reads).isEmpty()
@@ -177,7 +202,9 @@ class EngineSupportScoreReaderTest {
         val cut = mockk<Pattern>(relaxed = true)
         every { cut.width } returns 60
         every { cut.height } returns height
-        every { with(api) { SupportScoreLayout.numberRegion(at.region).getPattern(EngineSupportScoreReader.FIELD_TAG) } } returns cut
+        every {
+            with(api) { SupportScoreLayout.numberRegion(at.region).getPattern(EngineSupportScoreReader.FIELD_TAG) }
+        } returns cut
         return at to cut
     }
 
@@ -185,7 +212,9 @@ class EngineSupportScoreReaderTest {
     fun `a row at bounds y 1056 is read by the engine`() {
         val (at, cut) = fieldAt(1056)
         val engine = FakeSupportScoreEngine { EngineAnswers.compound(62, 16) }
-        assertThat(reader(engine).read(at, true, true, 1, 2)).isEqualTo(SupportScores(62, 16, SupportScoreDisplay.Compound))
+        assertThat(reader(engine).read(at, true, true, 1, 2)).isEqualTo(
+            SupportScores(62, 16, SupportScoreDisplay.Compound),
+        )
         assertThat(engine.reads).containsExactly(cut)
     }
 
@@ -195,7 +224,9 @@ class EngineSupportScoreReaderTest {
             val (at, cut) = fieldAt(y)
             val engine = FakeSupportScoreEngine { EngineAnswers.compound(62, 16) }
             val scores = reader(engine).read(at, true, true, 1, 2)
-            assertThat(scores.unknownReason, "$y").isEqualTo("bottom_band recognisedEndY1440=${y + 362} bandTopY1440=1418")
+            assertThat(scores.unknownReason, "$y").isEqualTo(
+                "bottom_band recognisedEndY1440=${y + 362} bandTopY1440=1418",
+            )
             assertThat(SupportScoreSelection.matches(scores, true, true), "$y").isEqualTo(false)
             assertThat(engine.reads, "$y").isEmpty()
             verify(exactly = 1) { cut.close() }
@@ -213,28 +244,37 @@ class EngineSupportScoreReaderTest {
     @Test
     fun `diagnostics say whether the engine answered and why not`() {
         val diagnostics = Recording(true)
-        val answers = ArrayDeque(listOf(EngineAnswers.compound(62, 16), EngineAnswers.refused(EngineUnknownReason.Clipped)))
+        val answers =
+            ArrayDeque(listOf(EngineAnswers.compound(62, 16), EngineAnswers.refused(EngineUnknownReason.Clipped)))
         val reader = reader(FakeSupportScoreEngine { answers.removeFirst() }, diagnostics)
         repeat(2) { reader.read(bounds, true, true, 4, it) }
         every { field.height } returns 22
         reader.read(bounds, true, true, 4, 2)
 
-        assertThat(diagnostics.records.map { it.reader }.distinct()).containsExactly(EngineSupportScoreReader.DIAGNOSTIC_READER)
+        assertThat(diagnostics.records.map { it.reader }.distinct()).containsExactly(
+            EngineSupportScoreReader.DIAGNOSTIC_READER,
+        )
         assertThat(diagnostics.records.map { it.stem }).containsExactly("4-0", "4-1", "4-2")
         val (answered, clipped, size) = diagnostics.records
         assertThat(answered.images).isEqualTo(mapOf("" to field))
         for (key in listOf(
             "\"schema\":2", "\"reader\":\"supportScoreEngine\"", "\"answeredBy\":\"engine\"", "\"unknown\":null",
             "\"stopsRun\":false", "\"text\":\"+62/+16\"", "\"engineTimeUs\":27000", "\"signCorrected\":false",
-            "\"engineLoadMs\":120", "\"result\":{\"class\":62,\"grand\":16,\"display\":\"Compound\",\"unknownReason\":null}",
+            "\"engineLoadMs\":120",
+            "\"result\":{\"class\":62,\"grand\":16,\"display\":\"Compound\",\"unknownReason\":null}",
             "\"matched\":true",
-        )) assertThat(answered.json).contains(key)
+        )) {
+            assertThat(answered.json).contains(key)
+        }
         assertThat(clipped.images).isEqualTo(mapOf("" to field))
         for (key in listOf(
             "\"answeredBy\":\"none\"",
             "\"unknown\":{\"why\":\"incomplete\",\"class\":\"Clipped\",\"grand\":\"Clipped\",\"display\":\"Unknown\",\"detail\":null}",
-            "\"unknownReason\":\"engine class=Clipped grand=Clipped display=Unknown\"", "\"matched\":false",
-        )) assertThat(clipped.json).contains(key)
+            "\"unknownReason\":\"engine class=Clipped grand=Clipped display=Unknown\"",
+            "\"matched\":false",
+        )) {
+            assertThat(clipped.json).contains(key)
+        }
         assertThat(size.images).isEqualTo(emptyMap())
         assertThat(size.json).contains("\"unknown\":{\"why\":\"fieldSize\",\"size\":[60,22]}")
         assertThat(size.json).contains("\"engine\":null")
@@ -245,17 +285,31 @@ class EngineSupportScoreReaderTest {
     fun `a read that ends the run is recorded first`() {
         val unavailable = Recording(true)
         assertFailsWith<EngineUnavailableException> {
-            reader(FakeSupportScoreEngine(reason = "the engine was closed at the end of the run"), unavailable).read(bounds, true, true, 3, 1)
+            reader(FakeSupportScoreEngine(reason = "the engine was closed at the end of the run"), unavailable).read(
+                bounds,
+                true,
+                true,
+                3,
+                1,
+            )
         }
         val record = unavailable.records.single()
         assertThat(record.stem).isEqualTo("3-1")
-        assertThat(record.json).contains("\"unknown\":{\"why\":\"unavailable\",\"detail\":\"the engine was closed at the end of the run\"}")
+        assertThat(record.json).contains(
+            "\"unknown\":{\"why\":\"unavailable\",\"detail\":\"the engine was closed at the end of the run\"}",
+        )
         assertThat(record.json).contains("\"stopsRun\":true")
         assertThat(record.json).contains("\"result\":null")
 
         val failed = Recording(true)
         assertFailsWith<EngineUnavailableException> {
-            reader(FakeSupportScoreEngine { EngineAnswers.engineError("panic: boom") }, failed).read(bounds, true, true, 3, 2)
+            reader(FakeSupportScoreEngine { EngineAnswers.engineError("panic: boom") }, failed).read(
+                bounds,
+                true,
+                true,
+                3,
+                2,
+            )
         }
         val error = failed.records.single()
         assertThat(error.json).contains("\"unknown\":{\"why\":\"engineFailure\",\"detail\":\"panic: boom\"}")

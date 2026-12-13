@@ -14,14 +14,19 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.coroutines.resume
-import kotlin.math.*
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Class to perform gestures using Android's [AccessibilityService].
  */
 class AccessibilityGestures @Inject constructor(
     private val gesturePrefs: IGesturesPreferences,
-    private val wait: Waiter
+    private val wait: Waiter,
 ) : GestureService {
     fun Path.moveTo(location: Location) = apply {
         moveTo(location.x.toFloat(), location.y.toFloat())
@@ -43,7 +48,7 @@ class AccessibilityGestures @Inject constructor(
         val swipeStroke = GestureDescription.StrokeDescription(
             swipePath,
             0,
-            gesturePrefs.swipeDuration.inWholeMilliseconds
+            gesturePrefs.swipeDuration.inWholeMilliseconds,
         )
         performGesture(swipeStroke)
 
@@ -77,7 +82,7 @@ class AccessibilityGestures @Inject constructor(
             mouseDownPath,
             0,
             200L,
-            true
+            true,
         ).also {
             performGesture(it)
         }
@@ -97,7 +102,7 @@ class AccessibilityGestures @Inject constructor(
                 swipePath,
                 swipeDelay,
                 swipeDuration,
-                true
+                true,
             ).also {
                 performGesture(it)
             }
@@ -112,7 +117,7 @@ class AccessibilityGestures @Inject constructor(
             mouseUpPath,
             1,
             400L,
-            false
+            false,
         ).also {
             performGesture(it)
         }
@@ -123,8 +128,12 @@ class AccessibilityGestures @Inject constructor(
         // One exact path avoids accumulating integer rounding from swipe8's tiny steps.
         var stroke = GestureDescription.StrokeDescription(Path().moveTo(start), 0, 200, true)
         performGesture(stroke)
-        stroke = stroke.continueStroke(Path().moveTo(start).lineTo(end), 0,
-            maxOf(600L, gesturePrefs.swipeDuration.inWholeMilliseconds), true)
+        stroke = stroke.continueStroke(
+            Path().moveTo(start).lineTo(end),
+            0,
+            maxOf(600L, gesturePrefs.swipeDuration.inWholeMilliseconds),
+            true,
+        )
         performGesture(stroke)
         performGesture(stroke.continueStroke(Path().moveTo(end), 0, 400, false))
     }
@@ -132,10 +141,17 @@ class AccessibilityGestures @Inject constructor(
     override fun scroll(start: Location, end: Location) = runBlocking {
         // Continued gestures already hold at the endpoint for 400 ms. Android 7 has no continued strokes:
         // use a very slow drag there, so release velocity cannot fling the inventory past evaluated rows.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) scroll8(start, end) else {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            scroll8(start, end)
+        } else {
             val path = Path().moveTo(start).lineTo(end)
-            performGesture(GestureDescription.StrokeDescription(path, 0,
-                maxOf(2000L, gesturePrefs.swipeDuration.inWholeMilliseconds)))
+            performGesture(
+                GestureDescription.StrokeDescription(
+                    path,
+                    0,
+                    maxOf(2000L, gesturePrefs.swipeDuration.inWholeMilliseconds),
+                ),
+            )
             wait(gesturePrefs.swipeWaitTime)
         }
     }
@@ -144,31 +160,38 @@ class AccessibilityGestures @Inject constructor(
      * Two simultaneous strokes in one gesture (multi-stroke gestures are available from API 24). The gesture result is
      * only logged: a rejected pinch is noticed by the caller, which checks the zoom it reached on the next screenshot.
      */
-    override fun pinch(startA: Location, endA: Location, startB: Location, endB: Location, durationMs: Long): Boolean = runBlocking {
-        Timber.d("pinch $startA->$endA, $startB->$endB, ${durationMs}ms")
-        val gesture = PinchGestureBuilder.build(io.github.lib_automata.PinchPlan(startA,endA,startB,endB,durationMs))
-        val completed = kotlinx.coroutines.withTimeoutOrNull(durationMs + 5_000) {
-            suspendCancellableCoroutine<Boolean> { continuation ->
-                fun finish(ok: Boolean) { if (continuation.isActive) continuation.resume(ok) }
-                val callback = object : AccessibilityService.GestureResultCallback() {
-                    override fun onCompleted(gestureDescription: GestureDescription?) = finish(true)
-                    override fun onCancelled(gestureDescription: GestureDescription?) = finish(false)
+    override fun pinch(startA: Location, endA: Location, startB: Location, endB: Location, durationMs: Long): Boolean =
+        runBlocking {
+            Timber.d("pinch $startA->$endA, $startB->$endB, ${durationMs}ms")
+            val gesture = PinchGestureBuilder.build(
+                io.github.lib_automata.PinchPlan(startA, endA, startB, endB, durationMs),
+            )
+            val completed = kotlinx.coroutines.withTimeoutOrNull(durationMs + 5_000) {
+                suspendCancellableCoroutine<Boolean> { continuation ->
+                    fun finish(ok: Boolean) {
+                        if (continuation.isActive) continuation.resume(ok)
+                    }
+                    val callback = object : AccessibilityService.GestureResultCallback() {
+                        override fun onCompleted(gestureDescription: GestureDescription?) = finish(true)
+                        override fun onCancelled(gestureDescription: GestureDescription?) = finish(false)
+                    }
+                    val service = TapperService.instance
+                    if (service == null || !service.dispatchGesture(gesture, callback, null)) finish(false)
                 }
-                val service = TapperService.instance
-                if (service == null || !service.dispatchGesture(gesture, callback, null)) finish(false)
-            }
-        } ?: false
-        Timber.d("pinch completed=$completed")
-        wait(gesturePrefs.swipeWaitTime)
-        completed
-    }
+            } ?: false
+            Timber.d("pinch completed=$completed")
+            wait(gesturePrefs.swipeWaitTime)
+            completed
+        }
 
     override fun swipe(start: Location, end: Location) = runBlocking {
         Timber.d("swipe $start, $end")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             swipe8(start, end)
-        } else swipe7(start, end)
+        } else {
+            swipe7(start, end)
+        }
     }
 
     override fun click(location: Location, times: Int) = runBlocking {
@@ -177,7 +200,7 @@ class AccessibilityGestures @Inject constructor(
         val stroke = GestureDescription.StrokeDescription(
             swipePath,
             gesturePrefs.clickDelay.inWholeMilliseconds,
-            gesturePrefs.clickDuration.inWholeMilliseconds
+            gesturePrefs.clickDuration.inWholeMilliseconds,
         )
 
         Timber.d("click $location x$times")
@@ -189,23 +212,24 @@ class AccessibilityGestures @Inject constructor(
         wait(gesturePrefs.clickWaitTime)
     }
 
-    private suspend fun performGesture(StrokeDesc: GestureDescription.StrokeDescription): Boolean = suspendCancellableCoroutine {
-        val gestureDesc = GestureDescription.Builder()
-            .addStroke(StrokeDesc)
-            .build()
+    private suspend fun performGesture(StrokeDesc: GestureDescription.StrokeDescription): Boolean =
+        suspendCancellableCoroutine {
+            val gestureDesc = GestureDescription.Builder()
+                .addStroke(StrokeDesc)
+                .build()
 
-        val callback = object : AccessibilityService.GestureResultCallback() {
-            override fun onCompleted(gestureDescription: GestureDescription?) {
-                it.resume(true)
+            val callback = object : AccessibilityService.GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    it.resume(true)
+                }
+
+                override fun onCancelled(gestureDescription: GestureDescription?) {
+                    it.resume(false)
+                }
             }
 
-            override fun onCancelled(gestureDescription: GestureDescription?) {
-                it.resume(false)
-            }
+            TapperService.instance?.dispatchGesture(gestureDesc, callback, null)
         }
-
-        TapperService.instance?.dispatchGesture(gestureDesc, callback, null)
-    }
 
     override fun close() {}
 }

@@ -1,19 +1,27 @@
 package io.github.fate_grand_automata.scripts.capture
-
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class PlayerNameTest {
     private val red = 0xFFFF0000.toInt()
     private val blue = 0xFF0000FF.toInt()
 
-    @Test fun noTagIsOneUncolouredSegment() =
-        assertEquals(listOf(NameSegment("Alice", null)), PlayerName.segments("Alice"))
+    @Test fun noTagIsOneUncolouredSegment() = assertEquals(
+        listOf(NameSegment("Alice", null)),
+        PlayerName.segments("Alice"),
+    )
 
-    @Test fun leadingUpperCaseTag() =
-        assertEquals(listOf(NameSegment("Alice", red)), PlayerName.segments("[FF0000]Alice"))
+    @Test fun leadingUpperCaseTag() = assertEquals(
+        listOf(NameSegment("Alice", red)),
+        PlayerName.segments("[FF0000]Alice"),
+    )
 
-    @Test fun leadingLowerCaseTag() =
-        assertEquals(listOf(NameSegment("Alice", red)), PlayerName.segments("[ff0000]Alice"))
+    @Test fun leadingLowerCaseTag() = assertEquals(
+        listOf(NameSegment("Alice", red)),
+        PlayerName.segments("[ff0000]Alice"),
+    )
 
     @Test fun tagAfterOnePlainCharacter() =
         assertEquals(listOf(NameSegment("x", null), NameSegment("xx", red)), PlayerName.segments("x[FF0000]xx"))
@@ -41,8 +49,10 @@ class PlayerNameTest {
         }
     }
 
-    @Test fun unclosedBracketStaysText() =
-        assertEquals(listOf(NameSegment("a[FF00", null)), PlayerName.segments("a[FF00"))
+    @Test fun unclosedBracketStaysText() = assertEquals(
+        listOf(NameSegment("a[FF00", null)),
+        PlayerName.segments("a[FF00"),
+    )
 
     @Test fun emptyHasNoSegments() {
         assertEquals(emptyList(), PlayerName.segments(""))
@@ -52,7 +62,8 @@ class PlayerNameTest {
     @Test fun plainTextHasNoTags() = assertEquals("abc", PlayerName.plain("[ff69b4]a[-]b[CC0000]c"))
 
     @Test fun friendFilterMatchesVisibleTextOnly() {
-        val friend = Friend("1", name = "[FF69B4]Alpha", slots = listOf(FriendSlot(101, 1, 100L)), mainDeckIds = listOf(101))
+        val friend =
+            Friend("1", name = "[FF69B4]Alpha", slots = listOf(FriendSlot(101, 1, 100L)), mainDeckIds = listOf(101))
         val roster = FriendRoster(friends = mapOf("1" to friend))
         fun matches(text: String) = FriendList.select(roster, FriendFilter(friendName = text), 0).isNotEmpty()
         assertTrue(matches("alpha"))

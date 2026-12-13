@@ -32,7 +32,7 @@ fun <T> Pref<T>.DropdownPreference(
     title: String,
     entries: Map<T, String>,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
 ) {
     var selected by remember()
     DropdownPreference(
@@ -41,7 +41,7 @@ fun <T> Pref<T>.DropdownPreference(
         entries = entries,
         onValueChange = { selected = it },
         modifier = modifier,
-        enabled = enabled
+        enabled = enabled,
     )
 }
 
@@ -53,7 +53,7 @@ fun <T> DropdownPreference(
     entries: Map<T, String>,
     onValueChange: (T) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -65,35 +65,37 @@ fun <T> DropdownPreference(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             entries[value] ?: "",
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
                         )
 
                         Icon(
                             Icons.Default.ArrowDropDown,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
             },
             enabled = enabled,
-            onClick = { expanded = true }
+            onClick = { expanded = true },
         )
 
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
         ) {
             entries.forEach { (entryValue, label) ->
                 DropdownMenuItem(
                     text = { Text(label) },
                     trailingIcon = if (entryValue == value) {
                         { Icon(Icons.Default.Check, contentDescription = null) }
-                    } else null,
+                    } else {
+                        null
+                    },
                     onClick = {
                         onValueChange(entryValue)
                         expanded = false
-                    }
+                    },
                 )
             }
         }

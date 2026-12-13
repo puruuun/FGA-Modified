@@ -18,7 +18,17 @@ import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import kotlin.test.*
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val PKG = "cc.narumi.chaldea"
 private const val MIN = 60_000L
@@ -52,7 +62,13 @@ private class Fx(val ts: TestScope, val tmp: File) {
     var commitDelay = 0L
     var onCommit: (suspend (Int) -> Unit)? = null
     var commitResult: (Int) -> ChaldeaSyncResult = { n ->
-        ChaldeaSyncResult(ChaldeaSyncCode.Ok, packageName = PKG, size = 5, sha256 = sha256Hex("written-$n".toByteArray()), itemCount = 2)
+        ChaldeaSyncResult(
+            ChaldeaSyncCode.Ok,
+            packageName = PKG,
+            size = 5,
+            sha256 = sha256Hex("written-$n".toByteArray()),
+            itemCount = 2,
+        )
     }
     var restoreCode = ChaldeaSyncCode.Ok
     var gameDataFn: (String?) -> ChaldeaGameDataResult = { ChaldeaGameDataResult.Error(ChaldeaSyncCode.NotFound.name) }
@@ -93,7 +109,9 @@ private class Fx(val ts: TestScope, val tmp: File) {
             log += "prepare"
             if (prepareCode != ChaldeaSyncCode.Ok) {
                 if (prepareCode == ChaldeaSyncCode.InvalidJson) {
-                    check(ChaldeaUserdataEditor.selectBase(base, bak) == ChaldeaBase.Refused(ChaldeaRefusal.InvalidJson)) {
+                    check(
+                        ChaldeaUserdataEditor.selectBase(base, bak) == ChaldeaBase.Refused(ChaldeaRefusal.InvalidJson),
+                    ) {
                         "Fake prepare cannot return InvalidJson when selectBase(base, bak) does not"
                     }
                 }
@@ -109,10 +127,19 @@ private class Fx(val ts: TestScope, val tmp: File) {
             val sha = sha256Hex(base)
             val bundleSha = sha256Hex(bundle)
             val result = ChaldeaSyncResult(
-                prepareCode, packageName = preparePackage, base = baseSource, size = base.size.toLong(), sha256 = sha,
-                bundleSize = bundle.size.toLong(), bundleSha256 = bundleSha,
+                prepareCode,
+                packageName = preparePackage,
+                base = baseSource,
+                size = base.size.toLong(),
+                sha256 = sha,
+                bundleSize = bundle.size.toLong(),
+                bundleSha256 = bundleSha,
             )
-            return ChaldeaSyncSession.PrepareOutcome(result, ChaldeaBackupReceiver.Received(bundle.size.toLong(), bundleSha), backupMatches)
+            return ChaldeaSyncSession.PrepareOutcome(
+                result,
+                ChaldeaBackupReceiver.Received(bundle.size.toLong(), bundleSha),
+                backupMatches,
+            )
         }
 
         override suspend fun commit(
@@ -183,15 +210,32 @@ private class Fx(val ts: TestScope, val tmp: File) {
     }
 
     val sch = ChaldeaSyncScheduler(
-        ts.backgroundScope, env, source, store, backups,
-        clock = { ts.testScheduler.currentTime + clockOffset }, wallClock = { wall++ },
+        ts.backgroundScope,
+        env,
+        source,
+        store,
+        backups,
+        clock = { ts.testScheduler.currentTime + clockOffset },
+        wallClock = { wall++ },
     )
 
-    fun account(id: String, code: String? = "111", num: Long = 1, server: ChaldeaServer = ChaldeaServer.Kr, current: Boolean = true) {
+    fun account(
+        id: String,
+        code: String? = "111",
+        num: Long = 1,
+        server: ChaldeaServer = ChaldeaServer.Kr,
+        current: Boolean = true,
+    ) {
         val game = if (code == null) """[{"name":"N"}]""" else """[{"friendCode":"$code","name":"N","genderType":1}]"""
         loaded[id] = ChaldeaAccountSource.Loaded(
             server,
-            AccountState(mapOf("userGame" to game, "userItem" to """[{"itemId":100,"num":$num}]"""), "[]", null, 1L, 2L),
+            AccountState(
+                mapOf("userGame" to game, "userItem" to """[{"itemId":100,"num":$num}]"""),
+                "[]",
+                null,
+                1L,
+                2L,
+            ),
         )
         if (current) this.current[server] = id
     }
@@ -397,8 +441,13 @@ class ChaldeaSyncSchedulerTest {
         gameVisible = true
         var calls = 0
         stateFn = { now, _ ->
-            if (now < 31 * MIN) ChaldeaRunState.Background
-            else if (calls++ == 0) ChaldeaRunState.Background else ChaldeaRunState.Visible
+            if (now < 31 * MIN) {
+                ChaldeaRunState.Background
+            } else if (calls++ == 0) {
+                ChaldeaRunState.Background
+            } else {
+                ChaldeaRunState.Visible
+            }
         }
         start()
         sch.onAccountSaved(listOf("a"))
@@ -568,8 +617,13 @@ class ChaldeaSyncSchedulerTest {
         assertTrue("a" in saved.pending)
         assertNotNull(saved.backgroundSince)
         val second = ChaldeaSyncScheduler(
-            ts.backgroundScope, env, source, store, backups,
-            clock = { ts.testScheduler.currentTime + clockOffset }, wallClock = { wall++ },
+            ts.backgroundScope,
+            env,
+            source,
+            store,
+            backups,
+            clock = { ts.testScheduler.currentTime + clockOffset },
+            wallClock = { wall++ },
         )
         val before = opened
         second.onSettingsChanged()
@@ -656,7 +710,12 @@ class ChaldeaSyncSchedulerTest {
         sch.onAccountSaved(listOf("a"))
         advance(MIN + 1_000)
         assertEquals(7, commits.size)
-        assertEquals(listOf("orig-6", "orig-5", "orig-4"), backups.rotating(PKG).map { File(it, "userdata.json").readText() })
+        assertEquals(
+            listOf("orig-6", "orig-5", "orig-4"),
+            backups.rotating(PKG).map {
+                File(it, "userdata.json").readText()
+            },
+        )
     }
 
     @Test fun backupThatDoesNotMatchMeansNoCommit() = fx {
@@ -712,7 +771,8 @@ class ChaldeaSyncSchedulerTest {
 
     @Test fun failedAndRestoredIsReported() = fx {
         account("a")
-        commitResult = { ChaldeaSyncResult(ChaldeaSyncCode.Restored, cause = ChaldeaSyncCode.VerifyFailed, packageName = PKG) }
+        commitResult =
+            { ChaldeaSyncResult(ChaldeaSyncCode.Restored, cause = ChaldeaSyncCode.VerifyFailed, packageName = PKG) }
         start()
         sch.onAccountSaved(listOf("a"))
         advance(MIN + 1_000)
@@ -723,7 +783,14 @@ class ChaldeaSyncSchedulerTest {
 
     @Test fun failedRestoreKeepsTheInflightRecordAndNamesTheBackup() = fx {
         account("a")
-        commitResult = { ChaldeaSyncResult(ChaldeaSyncCode.RestoreFailed, cause = ChaldeaSyncCode.VerifyFailed, packageName = PKG) }
+        commitResult =
+            {
+                ChaldeaSyncResult(
+                    ChaldeaSyncCode.RestoreFailed,
+                    cause = ChaldeaSyncCode.VerifyFailed,
+                    packageName = PKG,
+                )
+            }
         start()
         sch.onAccountSaved(listOf("a"))
         advance(MIN + 1_000)
@@ -744,7 +811,17 @@ class ChaldeaSyncSchedulerTest {
         File(dir, "userdata.json").writeBytes(json)
         bakBytes?.let { File(dir, "userdata.json.bak").writeBytes(it) }
         val bundle = ChaldeaBackupBundle.encode(json, bakBytes)
-        store.writeInflight(ChaldeaSyncStore.Inflight(pkg, dir.path, sha256Hex(json), bundle.size.toLong(), sha256Hex(bundle), 1, writeId))
+        store.writeInflight(
+            ChaldeaSyncStore.Inflight(
+                pkg,
+                dir.path,
+                sha256Hex(json),
+                bundle.size.toLong(),
+                sha256Hex(bundle),
+                1,
+                writeId,
+            ),
+        )
         return dir
     }
 
@@ -913,7 +990,10 @@ class ChaldeaSyncSchedulerTest {
     @Test fun syncNowAsksAgainWhenChaldeaBecameVisibleAfterTheDialog() = fx {
         account("a")
         stateFn = { _, _ -> ChaldeaRunState.Visible }
-        assertEquals(ChaldeaSyncNowOutcome.NeedsConfirm(ChaldeaRunState.Visible), sch.syncNow(ChaldeaRunState.Background))
+        assertEquals(
+            ChaldeaSyncNowOutcome.NeedsConfirm(ChaldeaRunState.Visible),
+            sch.syncNow(ChaldeaRunState.Background),
+        )
         assertEquals(0, count("forceStop"))
     }
 
@@ -953,7 +1033,10 @@ class ChaldeaSyncSchedulerTest {
                     "userSvtCollection" to """[{"svtId":100100,"status":2,"costumeIds":[12]}]""",
                     "userSvt" to """[{"id":1,"svtId":100100,"lv":90,"status":1}]""",
                 ),
-                "[]", null, 1L, 2L,
+                "[]",
+                null,
+                1L,
+                2L,
             ),
         )
         current[ChaldeaServer.Kr] = "kr"
@@ -1082,8 +1165,18 @@ class ChaldeaSyncSchedulerTest {
         account("kr", code = "111", server = ChaldeaServer.Kr)
         account("jp", code = "222", server = ChaldeaServer.Jp)
         commitResult = { n ->
-            if (commits.last().first.server == ChaldeaServer.Kr) ChaldeaSyncResult(ChaldeaSyncCode.NotFound, packageName = PKG)
-            else ChaldeaSyncResult(ChaldeaSyncCode.Ok, packageName = PKG, size = 5, sha256 = sha256Hex("w$n".toByteArray()))
+            if (commits.last().first.server ==
+                ChaldeaServer.Kr
+            ) {
+                ChaldeaSyncResult(ChaldeaSyncCode.NotFound, packageName = PKG)
+            } else {
+                ChaldeaSyncResult(
+                    ChaldeaSyncCode.Ok,
+                    packageName = PKG,
+                    size = 5,
+                    sha256 = sha256Hex("w$n".toByteArray()),
+                )
+            }
         }
         start()
         sch.onAccountSaved(listOf("kr", "jp"))
@@ -1119,21 +1212,34 @@ class ChaldeaSyncSchedulerTest {
                     "userSvtCoin" to """[{"svtId":100100,"num":15},{"svtId":200100,"num":30}]""",
                     "userSvtCollection" to """[{"svtId":9300010,"status":2}]""",
                     "userSvt" to """[{"svtId":9300010,"lv":40,"limitCount":2}]""",
-                    "userCommandCodeCollection" to """[{"commandCodeId":80001,"status":2},{"commandCodeId":99999,"status":2}]""",
+                    "userCommandCodeCollection" to
+                        """[{"commandCodeId":80001,"status":2},{"commandCodeId":99999,"status":2}]""",
                 ),
-                "[]", null, 1L, 2L,
+                "[]",
+                null,
+                1L,
+                2L,
             ),
         )
         loaded["jp"] = ChaldeaAccountSource.Loaded(
             ChaldeaServer.Jp,
-            AccountState(mapOf("userGame" to """[{"friendCode":"222","name":"J","genderType":2}]"""), "[]", null, 1L, 2L),
+            AccountState(
+                mapOf("userGame" to """[{"friendCode":"222","name":"J","genderType":2}]"""),
+                "[]",
+                null,
+                1L,
+                2L,
+            ),
         )
         current[ChaldeaServer.Kr] = "kr"
         current[ChaldeaServer.Jp] = "jp"
         commitResult = { n ->
             val p = commits.last().first
             ChaldeaSyncResult(
-                ChaldeaSyncCode.Ok, packageName = PKG, size = 5, sha256 = sha256Hex("w$n".toByteArray()),
+                ChaldeaSyncCode.Ok,
+                packageName = PKG,
+                size = 5,
+                sha256 = sha256Hex("w$n".toByteArray()),
                 itemCount = p.items?.size ?: 0,
                 coinCount = p.svtCoins?.size ?: 0,
                 ceCount = p.craftEssences?.size ?: 0,
@@ -1165,14 +1271,20 @@ class ChaldeaSyncSchedulerTest {
                     "userSvtCollection" to """[{"svtId":9300010,"status":2}]""",
                     "userCommandCodeCollection" to """[{"commandCodeId":80001,"status":2}]""",
                 ),
-                "[]", null, 1L, 2L,
+                "[]",
+                null,
+                1L,
+                2L,
             ),
         )
         current[ChaldeaServer.Kr] = "kr"
         commitResult = { n ->
             val p = commits.last().first
             ChaldeaSyncResult(
-                ChaldeaSyncCode.Ok, packageName = PKG, size = 5, sha256 = sha256Hex("w$n".toByteArray()),
+                ChaldeaSyncCode.Ok,
+                packageName = PKG,
+                size = 5,
+                sha256 = sha256Hex("w$n".toByteArray()),
                 ceCount = p.craftEssences?.size ?: 0,
                 ccCount = p.commandCodes?.size ?: 0,
             )
@@ -1205,7 +1317,10 @@ class ChaldeaSyncSchedulerTest {
                 "userSvtCollection" to """[{"svtId":100100,"status":2,"costumeIds":[12]}]""",
                 "userSvt" to """[{"id":1,"svtId":100100,"lv":90,"status":1}]""",
             ),
-            "[]", null, 1L, 2L,
+            "[]",
+            null,
+            1L,
+            2L,
         )
         loaded["kr"] = ChaldeaAccountSource.Loaded(ChaldeaServer.Kr, st)
         current[ChaldeaServer.Kr] = "kr"
@@ -1226,8 +1341,13 @@ class ChaldeaSyncSchedulerTest {
             }
         }
         val localSch = ChaldeaSyncScheduler(
-            ts.backgroundScope, env, instrumentedSource, store, backups,
-            clock = { ts.testScheduler.currentTime + clockOffset }, wallClock = { wall++ },
+            ts.backgroundScope,
+            env,
+            instrumentedSource,
+            store,
+            backups,
+            clock = { ts.testScheduler.currentTime + clockOffset },
+            wallClock = { wall++ },
         )
         localSch.onSettingsChanged()
         ts.runCurrent()
@@ -1239,7 +1359,10 @@ class ChaldeaSyncSchedulerTest {
         commitResult = { n ->
             val p = commits.last().first
             ChaldeaSyncResult(
-                ChaldeaSyncCode.Ok, packageName = PKG, size = 5, sha256 = sha256Hex("w$n".toByteArray()),
+                ChaldeaSyncCode.Ok,
+                packageName = PKG,
+                size = 5,
+                sha256 = sha256Hex("w$n".toByteArray()),
                 servantCount = p.servants?.size ?: 0,
             )
         }
@@ -1299,7 +1422,10 @@ class ChaldeaSyncSchedulerTest {
                 "userSvtCollection" to """[{"svtId":100100,"status":2,"costumeIds":[12]}]""",
                 "userSvt" to """[{"id":1,"svtId":100100,"lv":90,"status":1}]""",
             ),
-            "[]", null, 1L, 2L,
+            "[]",
+            null,
+            1L,
+            2L,
         )
         val stJp = AccountState(
             mapOf(
@@ -1307,7 +1433,10 @@ class ChaldeaSyncSchedulerTest {
                 "userSvtCollection" to """[{"svtId":100100,"status":2,"costumeIds":[12]}]""",
                 "userSvt" to """[{"id":2,"svtId":100100,"lv":90,"status":1}]""",
             ),
-            "[]", null, 1L, 2L,
+            "[]",
+            null,
+            1L,
+            2L,
         )
         loaded["kr"] = ChaldeaAccountSource.Loaded(ChaldeaServer.Kr, stKr)
         loaded["jp"] = ChaldeaAccountSource.Loaded(ChaldeaServer.Jp, stJp)
@@ -1350,10 +1479,21 @@ class ChaldeaSyncSchedulerTest {
         }
         loaded["kr"] = ChaldeaAccountSource.Loaded(
             ChaldeaServer.Kr,
-            AccountState(mapOf("userGame" to """[{"friendCode":"111","name":"K","genderType":1}]""", "userItem" to itemsJson), "[]", null, 1L, 2L),
+            AccountState(
+                mapOf(
+                    "userGame" to """[{"friendCode":"111","name":"K","genderType":1}]""",
+                    "userItem" to itemsJson,
+                ),
+                "[]",
+                null,
+                1L,
+                2L,
+            ),
         )
         current[ChaldeaServer.Kr] = "kr"
-        assertTrue(ChaldeaPatch.from(loaded["kr"]!!.state, ChaldeaServer.Kr).toJson().length > ChaldeaPatch.MAX_JSON_CHARS)
+        assertTrue(
+            ChaldeaPatch.from(loaded["kr"]!!.state, ChaldeaServer.Kr).toJson().length > ChaldeaPatch.MAX_JSON_CHARS,
+        )
 
         start()
         sch.onAccountSaved(listOf("kr"))
@@ -1470,8 +1610,13 @@ class ChaldeaSyncSchedulerTest {
         closeMinutes = 30
         var calls = 0
         stateFn = { now, _ ->
-            if (now < 10 * MIN) ChaldeaRunState.Background
-            else if (calls++ == 0) ChaldeaRunState.Background else ChaldeaRunState.NotRunning
+            if (now < 10 * MIN) {
+                ChaldeaRunState.Background
+            } else if (calls++ == 0) {
+                ChaldeaRunState.Background
+            } else {
+                ChaldeaRunState.NotRunning
+            }
         }
         start()
         sch.onAccountSaved(listOf("a"))
@@ -1504,8 +1649,13 @@ class ChaldeaSyncSchedulerTest {
         val fx3Start = fx3.now()
         var cCalls = 0
         fx3.stateFn = { now, _ ->
-            if (now - fx3Start < 10 * MIN) ChaldeaRunState.Background
-            else if (cCalls++ == 0) ChaldeaRunState.Background else ChaldeaRunState.Visible
+            if (now - fx3Start < 10 * MIN) {
+                ChaldeaRunState.Background
+            } else if (cCalls++ == 0) {
+                ChaldeaRunState.Background
+            } else {
+                ChaldeaRunState.Visible
+            }
         }
         fx3.start()
         fx3.sch.onAccountSaved(listOf("c"))
@@ -1615,12 +1765,21 @@ class ChaldeaSyncSchedulerTest {
         shizuku = ShizukuState.Ready
         sch.onAccessChanged()
         advance(30 * MIN)
-        assertEquals(openedAtStop, opened, "foreground, non-switch-on settings, and access changes must not wake stopped session")
+        assertEquals(
+            openedAtStop,
+            opened,
+            "foreground, non-switch-on settings, and access changes must not wake stopped session",
+        )
         assertTrue(store.read().stopped)
 
         val sch2 = ChaldeaSyncScheduler(
-            ts.backgroundScope, env, source, store, backups,
-            clock = { ts.testScheduler.currentTime + clockOffset }, wallClock = { wall++ },
+            ts.backgroundScope,
+            env,
+            source,
+            store,
+            backups,
+            clock = { ts.testScheduler.currentTime + clockOffset },
+            wallClock = { wall++ },
         )
         sch2.onSettingsChanged()
         sch2.onForeground()
@@ -1766,8 +1925,13 @@ class ChaldeaSyncSchedulerTest {
         store.update { it.copy(pending = setOf("a"), stopped = true) }
 
         val sch2 = ChaldeaSyncScheduler(
-            ts.backgroundScope, env, source, store, backups,
-            clock = { ts.testScheduler.currentTime + clockOffset }, wallClock = { wall++ },
+            ts.backgroundScope,
+            env,
+            source,
+            store,
+            backups,
+            clock = { ts.testScheduler.currentTime + clockOffset },
+            wallClock = { wall++ },
         )
         sch2.onSettingsChanged()
         advance(30 * MIN)
@@ -2056,7 +2220,13 @@ class ChaldeaSyncSchedulerTest {
                 inflightAfterDelay = store.readInflight()
                 backupAfterDelay = backups.inflightDir(PKG).isDirectory
             }
-            ChaldeaSyncResult(ChaldeaSyncCode.Ok, packageName = PKG, size = 5, sha256 = sha256Hex("written-$n".toByteArray()), itemCount = 2)
+            ChaldeaSyncResult(
+                ChaldeaSyncCode.Ok,
+                packageName = PKG,
+                size = 5,
+                sha256 = sha256Hex("written-$n".toByteArray()),
+                itemCount = 2,
+            )
         }
 
         start()
@@ -2121,7 +2291,13 @@ class ChaldeaSyncSchedulerTest {
                 inflightAfterDelay = store.readInflight()
                 backupAfterDelay = backups.inflightDir(PKG).isDirectory
             }
-            ChaldeaSyncResult(ChaldeaSyncCode.Ok, packageName = PKG, size = 5, sha256 = sha256Hex("written-$n".toByteArray()), itemCount = 2)
+            ChaldeaSyncResult(
+                ChaldeaSyncCode.Ok,
+                packageName = PKG,
+                size = 5,
+                sha256 = sha256Hex("written-$n".toByteArray()),
+                itemCount = 2,
+            )
         }
 
         start()
@@ -2193,7 +2369,12 @@ class ChaldeaSyncSchedulerTest {
         val bundle = ChaldeaBackupBundle.encode(json, null)
         val syncDir = File(tmp, "sync").apply { mkdirs() }
         File(syncDir, "inflight.json").writeText(
-            """{"package":"$PKG","backup":"${dir.path.replace("\\", "\\\\")}","baseSha256":"${sha256Hex(json)}","bundleSize":${bundle.size},"bundleSha256":"${sha256Hex(bundle)}","time":1}""",
+            """{"package":"$PKG","backup":"${dir.path.replace(
+                "\\",
+                "\\\\",
+            )}","baseSha256":"${sha256Hex(
+                json,
+            )}","bundleSize":${bundle.size},"bundleSha256":"${sha256Hex(bundle)}","time":1}""",
         )
 
         val loaded = store.readInflight()

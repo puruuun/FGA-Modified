@@ -83,12 +83,18 @@ object RustScoreNative : ScoreNative {
 
     override fun load(modelPath: String) = RustSensing.load(modelPath)
     override fun readScore(pixels: ByteArray, width: Int, height: Int) = RustSensing.readScore(pixels, width, height)
-    override fun readNpLevel(pixels: ByteArray, width: Int, height: Int) = RustSensing.readNpLevel(pixels, width, height)
-    override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int) = RustSensing.readSkillLevel(pixels, crop, width, height)
-    override fun readNpTurns(pixels: ByteArray, width: Int, height: Int) = RustSensing.readNpTurns(pixels, width, height)
-    override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int) = RustSensing.readBond(pixels, crop, width, height)
-    override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int) = RustSensing.readWeekly(pixels, crop, width, height)
-    override fun readGiftCount(pixels: ByteArray, width: Int, height: Int) = RustSensing.readGiftCount(pixels, width, height)
+    override fun readNpLevel(pixels: ByteArray, width: Int, height: Int) =
+        RustSensing.readNpLevel(pixels, width, height)
+    override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int) =
+        RustSensing.readSkillLevel(pixels, crop, width, height)
+    override fun readNpTurns(pixels: ByteArray, width: Int, height: Int) =
+        RustSensing.readNpTurns(pixels, width, height)
+    override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int) =
+        RustSensing.readBond(pixels, crop, width, height)
+    override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int) =
+        RustSensing.readWeekly(pixels, crop, width, height)
+    override fun readGiftCount(pixels: ByteArray, width: Int, height: Int) =
+        RustSensing.readGiftCount(pixels, width, height)
     override fun unload() = RustSensing.unload()
     override fun isLoaded() = RustSensing.isLoaded()
     override fun loadKorean(modelPath: String) = RustSensing.loadKorean(modelPath)

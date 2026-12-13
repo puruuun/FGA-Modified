@@ -3,15 +3,27 @@ package io.github.fate_grand_automata.scripts
 import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
 import java.io.File
 import kotlin.io.path.createTempDirectory
-import kotlin.test.*
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WeeklyWeekAtTest {
     private fun set(id: Int, start: Long, end: Long, vararg missions: Int, type: String = "weekly") =
-        """{"id":$id,"startedAt":$start,"endedAt":$end,"missions":[${missions.joinToString(",") { """{"id":$it,"name":"m$it","type":"$type","conds":[]}""" }}]}"""
+        """{"id":$id,"startedAt":$start,"endedAt":$end,"missions":[${missions.joinToString(",") {
+            """{"id":$it,"name":"m$it","type":"$type","conds":[]}"""
+        }}]}"""
 
     private val made = mutableListOf<File>()
     private fun dir() = createTempDirectory("week-at").toFile().also(made::add)
-    @AfterTest fun removeFolders() { made.forEach { it.deleteRecursively() }; made.clear() }
+
+    @AfterTest fun removeFolders() {
+        made.forEach { it.deleteRecursively() }
+        made.clear()
+    }
 
     private val master = "[" + listOf(
         set(1, 0, 1000, 11, 12, 13),
@@ -19,15 +31,22 @@ class WeeklyWeekAtTest {
         set(3, 1000, 2000, 31, type = "daily"),
     ).joinToString(",") + "]"
 
-    private fun repo(dir: File, calls: MutableList<String>, body: String? = master) = AtlasRouteRepository(dir, fetch = { path, target ->
-        calls += path
-        target.writeText(body ?: error("offline"))
-    })
+    private fun repo(dir: File, calls: MutableList<String>, body: String? = master) =
+        AtlasRouteRepository(dir, fetch = {
+                path,
+                target,
+            ->
+            calls += path
+            target.writeText(body ?: error("offline"))
+        })
 
     @Test fun theSetIsChosenByTimeAndOnlyWeeklySetsCount() {
         val dir = dir()
         val repo = repo(dir, mutableListOf())
-        assertEquals(listOf(1, 1), listOf(repo.weekAt("KR", 500, download = true)!!.id, repo.weekAt("KR", 999, download = true)!!.id))
+        assertEquals(
+            listOf(1, 1),
+            listOf(repo.weekAt("KR", 500, download = true)!!.id, repo.weekAt("KR", 999, download = true)!!.id),
+        )
         assertEquals(2, repo.weekAt("KR", 1000, download = true)!!.id)
         assertEquals(listOf(21, 22), repo.weekAt("KR", 1500, download = true)!!.missions.map { it.id })
         assertNull(repo.weekAt("KR", 5000, download = true))
@@ -72,7 +91,9 @@ class WeeklyWeekAtTest {
             if (path.endsWith("nice_master_mission.json")) {
                 target.writeText(master)
                 dashboard.weekAt("KR", 500, download = true)
-            } else error("stop after the missions")
+            } else {
+                error("stop after the missions")
+            }
         })
         val failure = assertFailsWith<IllegalStateException> { route.load("KR", 500) }
         assertEquals("stop after the missions", failure.message)
@@ -127,7 +148,12 @@ class WeeklyWeekAtTest {
         val dir = dir()
         repo(dir, mutableListOf()).weekAt("KR", 500, download = true)
         dir.resolve("KR-missions.json").writeText("[" + set(1, 0, 1000, 11, 99) + "]")
-        assertEquals(listOf(11, 99), repo(dir, mutableListOf()).weekAt("KR", 500, download = false)!!.missions.map { it.id })
+        assertEquals(
+            listOf(11, 99),
+            repo(dir, mutableListOf()).weekAt("KR", 500, download = false)!!.missions.map {
+                it.id
+            },
+        )
         dir.deleteRecursively()
     }
 

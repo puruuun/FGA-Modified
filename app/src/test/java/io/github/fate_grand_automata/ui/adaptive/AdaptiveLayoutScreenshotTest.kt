@@ -20,10 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
-class AdaptiveLayoutScreenshotTest(
-    private val widthDp: Int,
-    private val locale: String?
-) {
+class AdaptiveLayoutScreenshotTest(private val widthDp: Int, private val locale: String?) {
     private val composeRule = createComposeRule()
 
     @get:Rule
@@ -45,7 +42,7 @@ class AdaptiveLayoutScreenshotTest(
             widthDp = widthDp,
             heightDp = 1500,
             dark = dark,
-            locale = locale
+            locale = locale,
         ) {
             BattleConfigContent(
                 config = config,
@@ -53,7 +50,7 @@ class AdaptiveLayoutScreenshotTest(
                 onExport = {},
                 onCopy = {},
                 onDelete = {},
-                navigate = {}
+                navigate = {},
             )
         }
     }
@@ -71,10 +68,9 @@ class AdaptiveLayoutScreenshotTest(
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}dp locale={1}")
-        fun params(): List<Array<Any?>> =
-            ScreenshotWidths.flatMap { width ->
-                listOf<String?>(null, "ko").map { locale -> arrayOf<Any?>(width, locale) }
-            }
+        fun params(): List<Array<Any?>> = ScreenshotWidths.flatMap { width ->
+            listOf<String?>(null, "ko").map { locale -> arrayOf<Any?>(width, locale) }
+        }
     }
 }
 
@@ -96,7 +92,7 @@ class CappedScreensScreenshotTest(private val screen: CappedScreen, private val 
             widthDp = 1600,
             heightDp = 1000,
             locale = locale,
-            beforeCapture = { composeRule.awaitCappedScreen(screen) }
+            beforeCapture = { composeRule.awaitCappedScreen(screen) },
         ) {
             fixture.Render(screen)
         }

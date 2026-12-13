@@ -39,7 +39,7 @@ fun OriginalFgaImportDialog(
     onPickScripts: () -> Unit,
     onPickImages: () -> Unit,
     onOverwrite: (Boolean) -> Unit,
-    onImport: () -> Unit
+    onImport: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = { if (!state.busy) onDismiss() },
@@ -48,7 +48,7 @@ fun OriginalFgaImportDialog(
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val report = state.report
                 if (report != null) {
@@ -56,22 +56,31 @@ fun OriginalFgaImportDialog(
                     if (state.selection.images) ImportCountSummary(ImportPart.Images, report.images)
                     Text(stringResource(R.string.original_import_skipped), style = MaterialTheme.typography.bodySmall)
                     report.issues.forEach { issue ->
-                        val reason = stringResource(when (issue.problem) {
-                            ImportProblem.Folder -> R.string.original_import_error_folder
-                            ImportProblem.NoFiles -> R.string.original_import_error_empty
-                            ImportProblem.InvalidScript -> R.string.original_import_error_script
-                            ImportProblem.UnsupportedCommand -> R.string.original_import_error_command
-                            ImportProblem.ReadWrite -> R.string.original_import_error_file
-                            ImportProblem.OverlappingFolders -> R.string.original_import_error_overlap
-                        })
+                        val reason = stringResource(
+                            when (issue.problem) {
+                                ImportProblem.Folder -> R.string.original_import_error_folder
+                                ImportProblem.NoFiles -> R.string.original_import_error_empty
+                                ImportProblem.InvalidScript -> R.string.original_import_error_script
+                                ImportProblem.UnsupportedCommand -> R.string.original_import_error_command
+                                ImportProblem.ReadWrite -> R.string.original_import_error_file
+                                ImportProblem.OverlappingFolders -> R.string.original_import_error_overlap
+                            },
+                        )
                         Text(
-                            "${stringResource(issue.part.label)}${issue.path.takeIf { it.isNotEmpty() }?.let { ": $it" } ?: ""}\n$reason",
+                            "${stringResource(issue.part.label)}${issue.path.takeIf {
+                                it.isNotEmpty()
+                            }?.let { ": $it" } ?: ""}\n$reason",
                             color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     if (report.issueCount > report.issues.size) {
-                        Text(stringResource(R.string.original_import_more_errors, report.issueCount - report.issues.size))
+                        Text(
+                            stringResource(
+                                R.string.original_import_more_errors,
+                                report.issueCount - report.issues.size,
+                            ),
+                        )
                     }
                 } else {
                     Text(stringResource(R.string.original_import_instructions))
@@ -82,39 +91,63 @@ fun OriginalFgaImportDialog(
                                     selected = state.selection == mode,
                                     enabled = !state.busy,
                                     role = Role.RadioButton,
-                                    onClick = { onSelection(mode) }
+                                    onClick = { onSelection(mode) },
                                 ),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(selected = state.selection == mode, onClick = null, enabled = !state.busy)
-                                Text(stringResource(when (mode) {
-                                    ImportSelection.Scripts -> R.string.original_import_scripts_only
-                                    ImportSelection.Images -> R.string.original_import_images_only
-                                    ImportSelection.Both -> R.string.original_import_both
-                                }))
+                                Text(
+                                    stringResource(
+                                        when (mode) {
+                                            ImportSelection.Scripts -> R.string.original_import_scripts_only
+                                            ImportSelection.Images -> R.string.original_import_images_only
+                                            ImportSelection.Both -> R.string.original_import_both
+                                        },
+                                    ),
+                                )
                             }
                         }
                     }
                     if (state.selection.scripts) {
-                        ImportFolderButton(R.string.original_import_script_folder, state.scripts, !state.busy, onPickScripts)
+                        ImportFolderButton(
+                            R.string.original_import_script_folder,
+                            state.scripts,
+                            !state.busy,
+                            onPickScripts,
+                        )
                     }
                     if (state.selection.images) {
-                        ImportFolderButton(R.string.original_import_image_folder, state.images, !state.busy, onPickImages)
-                        Text(stringResource(R.string.original_import_image_hint), style = MaterialTheme.typography.bodySmall)
+                        ImportFolderButton(
+                            R.string.original_import_image_folder,
+                            state.images,
+                            !state.busy,
+                            onPickImages,
+                        )
                         Text(
-                            if (destinationName == null) stringResource(R.string.original_import_need_destination)
-                            else stringResource(R.string.original_import_destination, destinationName),
-                            color = if (destinationName == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall
+                            stringResource(R.string.original_import_image_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            if (destinationName == null) {
+                                stringResource(R.string.original_import_need_destination)
+                            } else {
+                                stringResource(R.string.original_import_destination, destinationName)
+                            },
+                            color = if (destinationName == null) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            style = MaterialTheme.typography.bodySmall,
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth().toggleable(
                                 value = state.overwriteImages,
                                 enabled = !state.busy,
                                 role = Role.Checkbox,
-                                onValueChange = onOverwrite
+                                onValueChange = onOverwrite,
                             ),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Checkbox(checked = state.overwriteImages, onCheckedChange = null, enabled = !state.busy)
                             Text(stringResource(R.string.original_import_overwrite), modifier = Modifier.weight(1f))
@@ -123,13 +156,25 @@ fun OriginalFgaImportDialog(
                     if (state.busy) {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         val progress = state.progress
-                        Text(if (progress == null) stringResource(R.string.original_import_loading)
-                        else stringResource(
-                            R.string.original_import_progress,
-                            stringResource(progress.part.label), progress.completed, progress.total
-                        ))
+                        Text(
+                            if (progress == null) {
+                                stringResource(R.string.original_import_loading)
+                            } else {
+                                stringResource(
+                                    R.string.original_import_progress,
+                                    stringResource(progress.part.label),
+                                    progress.completed,
+                                    progress.total,
+                                )
+                            },
+                        )
                     }
-                    if (state.error) Text(stringResource(R.string.original_import_error_file), color = MaterialTheme.colorScheme.error)
+                    if (state.error) {
+                        Text(
+                            stringResource(R.string.original_import_error_file),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
         },
@@ -139,7 +184,7 @@ fun OriginalFgaImportDialog(
             } else {
                 TextButton(
                     enabled = state.canStart && (!state.selection.images || destinationName != null),
-                    onClick = onImport
+                    onClick = onImport,
                 ) { Text(stringResource(R.string.original_import_start)) }
             }
         },
@@ -147,7 +192,7 @@ fun OriginalFgaImportDialog(
             if (state.report == null && !state.busy) {
                 TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
             }
-        }
+        },
     )
 }
 

@@ -1,16 +1,16 @@
 package io.github.fate_grand_automata.scripts.entrypoints
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
-import io.github.lib_automata.EntryPoint
-import io.github.lib_automata.ExitManager
-import io.github.fate_grand_automata.scripts.modules.FpSellTiming
 import io.github.fate_grand_automata.scripts.modules.FpAutoSell
 import io.github.fate_grand_automata.scripts.modules.FpBannerReturn
 import io.github.fate_grand_automata.scripts.modules.FpSellPolicy
 import io.github.fate_grand_automata.scripts.modules.FpSellReader
+import io.github.fate_grand_automata.scripts.modules.FpSellTiming
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
+import io.github.lib_automata.EntryPoint
+import io.github.lib_automata.ExitManager
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 
@@ -26,11 +26,13 @@ class AutoFriendGacha @Inject constructor(
     private val autoSell: FpAutoSell,
     private val banner: FpBannerReturn,
     private val reader: FpSellReader,
-    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
-) : EntryPoint(exitManager), IFgoAutomataApi by api {
+    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
+) : EntryPoint(exitManager),
+    IFgoAutomataApi by api {
     sealed class ExitReason {
         object InventoryFull : ExitReason()
         object InventoryFullNothingToSell : ExitReason()
+
         /** The full warning is not for the servant slots (Craft Essence, command code or an unknown dialog). */
         object InventoryFullNotServant : ExitReason()
         sealed class BannerReturnStopped(val label: String) : ExitReason()
@@ -38,18 +40,28 @@ class AutoFriendGacha @Inject constructor(
         object WorkshopMenuFailed : BannerReturnStopped("menu")
         object SummonMenuFailed : BannerReturnStopped("summon")
         object FpBannerNotAtPosition : BannerReturnStopped("position")
+
         /** The summon loop saw no known screen for too long (not a sell step). */
         object SellScreenUnknown : ExitReason()
+
         /** A sell step stopped without selling. Every one carries the dry-run state and the tiles selected so far (D-21). */
         sealed class SellStopped(val dryRun: Boolean, val selected: Int, val unknownLock: Int) : ExitReason()
+
         /** The sell button, card grid or servant tab was not found. */
-        class SellEntryFailed(dryRun: Boolean, selected: Int, unknownLock: Int = 0) : SellStopped(dryRun, selected, unknownLock)
+        class SellEntryFailed(dryRun: Boolean, selected: Int, unknownLock: Int = 0) :
+            SellStopped(dryRun, selected, unknownLock)
+
         /** The seven-column layout was not reached. */
-        class ColumnSwitchFailed(dryRun: Boolean, selected: Int, unknownLock: Int = 0) : SellStopped(dryRun, selected, unknownLock)
+        class ColumnSwitchFailed(dryRun: Boolean, selected: Int, unknownLock: Int = 0) :
+            SellStopped(dryRun, selected, unknownLock)
+
         /** The sell screen or grid could not be read while selecting. */
-        class SelectionScreenLost(dryRun: Boolean, selected: Int, unknownLock: Int = 0) : SellStopped(dryRun, selected, unknownLock)
+        class SelectionScreenLost(dryRun: Boolean, selected: Int, unknownLock: Int = 0) :
+            SellStopped(dryRun, selected, unknownLock)
+
         /** The confirm, convert or close step of the real sale did not appear. */
-        class SellFlowFailed(dryRun: Boolean, selected: Int, unknownLock: Int = 0) : SellStopped(dryRun, selected, unknownLock)
+        class SellFlowFailed(dryRun: Boolean, selected: Int, unknownLock: Int = 0) :
+            SellStopped(dryRun, selected, unknownLock)
         class SellDryRunDone(val summary: FpSellPolicy.Summary) : ExitReason()
         class Limit(val count: Int) : ExitReason()
     }
@@ -60,12 +72,13 @@ class AutoFriendGacha @Inject constructor(
     enum class SellStep { Entry, Columns, Selection, Flow }
 
     companion object {
-        fun sellStop(step: SellStep, dryRun: Boolean, selected: Int, unknownLock: Int = 0): ExitReason.SellStopped = when (step) {
-            SellStep.Entry -> ExitReason.SellEntryFailed(dryRun, selected, unknownLock)
-            SellStep.Columns -> ExitReason.ColumnSwitchFailed(dryRun, selected, unknownLock)
-            SellStep.Selection -> ExitReason.SelectionScreenLost(dryRun, selected, unknownLock)
-            SellStep.Flow -> ExitReason.SellFlowFailed(dryRun, selected, unknownLock)
-        }
+        fun sellStop(step: SellStep, dryRun: Boolean, selected: Int, unknownLock: Int = 0): ExitReason.SellStopped =
+            when (step) {
+                SellStep.Entry -> ExitReason.SellEntryFailed(dryRun, selected, unknownLock)
+                SellStep.Columns -> ExitReason.ColumnSwitchFailed(dryRun, selected, unknownLock)
+                SellStep.Selection -> ExitReason.SelectionScreenLost(dryRun, selected, unknownLock)
+                SellStep.Flow -> ExitReason.SellFlowFailed(dryRun, selected, unknownLock)
+            }
     }
 
     private var saleStarted = false
@@ -98,7 +111,7 @@ class AutoFriendGacha @Inject constructor(
             { isDailyFree() } to {
                 if (returning) resumeSummon(dailyFree = true) else summon(dailyFree = true)
             },
-            { isSummonButtonVisible() } to { rollFPAgain() }
+            { isSummonButtonVisible() } to { rollFPAgain() },
         )
 
         try {

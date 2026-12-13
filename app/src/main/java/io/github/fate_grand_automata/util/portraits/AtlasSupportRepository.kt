@@ -11,6 +11,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -21,12 +22,12 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
-import timber.log.Timber
 
 interface SupportCatalogSource {
     suspend fun catalog(kind: SupportCatalogKind, region: String): List<SupportCatalogRecord>
     suspend fun detail(kind: SupportCatalogKind, region: String, id: Int): String?
     suspend fun servantNames(region: String): Map<Int, Set<String>>
+
     /** Bundled Korean names (pre-KR-release only) and persistent nickname aliases, keyed by internal servant ID. */
     suspend fun koreanNames(): SupportKoreanDictionary
 }
@@ -36,7 +37,8 @@ class SupportImageLookup(private val source: SupportCatalogSource) {
     /** Share links carry internal IDs; collection numbers can collide across regions. */
     suspend fun byId(kind: SupportCatalogKind, id: Int, language: String): SupportCatalogEntry? {
         val catalogs = mutableMapOf<String, List<SupportCatalogRecord>>()
-        suspend fun catalog(region: String) = catalogs[region] ?: source.catalog(kind, region).also { catalogs[region] = it }
+        suspend fun catalog(region: String) =
+            catalogs[region] ?: source.catalog(kind, region).also { catalogs[region] = it }
         val jp = catalog("JP")
         val localized = catalog(SupportImageCatalog.languageRegion(language))
         for (region in SupportImageCatalog.lookupRegions) {
@@ -52,11 +54,13 @@ class SupportImageLookup(private val source: SupportCatalogSource) {
         SupportImageCatalog.search(emptyList(), query)
         val nameRegion = SupportImageCatalog.languageRegion(language)
         val catalogs = linkedMapOf<String, List<SupportCatalogRecord>>()
-        suspend fun catalog(region: String) = catalogs[region] ?: source.catalog(kind, region).also { catalogs[region] = it }
+        suspend fun catalog(region: String) =
+            catalogs[region] ?: source.catalog(kind, region).also { catalogs[region] = it }
         val jp = catalog("JP")
         val jpIds = jp.map { it.id }.toSet()
         val localized = catalog(nameRegion)
-        val nameSearch = kind == SupportCatalogKind.Servant && !SupportImageCatalog.normalized(query).all { it in '0'..'9' }
+        val nameSearch =
+            kind == SupportCatalogKind.Servant && !SupportImageCatalog.normalized(query).all { it in '0'..'9' }
         val nameTables = linkedMapOf<String, Map<Int, Set<String>>>()
         suspend fun includeNames(region: String) {
             if (nameSearch && region !in nameTables) nameTables[region] = source.servantNames(region)
@@ -65,24 +69,39 @@ class SupportImageLookup(private val source: SupportCatalogSource) {
         includeNames(nameRegion)
         // Pre-release names apply only before KR release; aliases stay searchable regardless of KR status.
         val dictionary = if (nameSearch) source.koreanNames() else SupportKoreanDictionary()
-        val krIds: Set<Int>? = if (dictionary.names.isEmpty()) emptySet() else try {
-            catalog("KR").map { it.id }.toSet()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null // KR catalog unavailable: apply pre-release names to every entry rather than failing.
+        val krIds: Set<Int>? = if (dictionary.names.isEmpty()) {
+            emptySet()
+        } else {
+            try {
+                catalog("KR").map { it.id }.toSet()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null // KR catalog unavailable: apply pre-release names to every entry rather than failing.
+            }
         }
         for (region in SupportImageCatalog.lookupRegions) {
             val records = catalog(region)
             includeNames(region)
             val names = SupportServantNames.merge(nameTables.values)
             val entries = SupportImageCatalog.merge(kind, records, localized, jp)
-            val results = SupportImageCatalog.search(entries.map {
-                val unreleased = if (krIds == null || it.id !in krIds) dictionary.names[it.id].orEmpty() else emptySet()
-                val nicknames = dictionary.aliases[it.id].orEmpty()
-                it.copy(aliases = it.aliases + names[it.id].orEmpty() + unreleased + nicknames,
-                    sourceRegion = if (it.id in jpIds) null else region)
-            }, query)
+            val results = SupportImageCatalog.search(
+                entries.map {
+                    val unreleased = if (krIds == null ||
+                        it.id !in krIds
+                    ) {
+                        dictionary.names[it.id].orEmpty()
+                    } else {
+                        emptySet()
+                    }
+                    val nicknames = dictionary.aliases[it.id].orEmpty()
+                    it.copy(
+                        aliases = it.aliases + names[it.id].orEmpty() + unreleased + nicknames,
+                        sourceRegion = if (it.id in jpIds) null else region,
+                    )
+                },
+                query,
+            )
             if (results.isNotEmpty()) return results
         }
         return emptyList()
@@ -121,13 +140,16 @@ class AtlasSupportRepository internal constructor(
     )
 
     private val fileMutexes = ConcurrentHashMap<String, Mutex>()
+
     @Volatile private var koreanNamesCache: SupportKoreanDictionary? = null
 
     override suspend fun koreanNames(): SupportKoreanDictionary {
         koreanNamesCache?.let { return it }
         return withContext(Dispatchers.IO) {
             val dictionary = try {
-                SupportKoreanNames.parse(openAsset(SupportKoreanNames.ASSET).use { it.readBytes().toString(Charsets.UTF_8) })
+                SupportKoreanNames.parse(
+                    openAsset(SupportKoreanNames.ASSET).use { it.readBytes().toString(Charsets.UTF_8) },
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -148,33 +170,37 @@ class AtlasSupportRepository internal constructor(
             parseCached = SupportServantNames::parseCache,
         ) {
             val parts = coroutineScope {
-                ServantNameTable.entries.map { table -> async {
-                    // Atlas's public Git API serves current raw tables for each game region.
-                    val url = "https://git.atlasacademy.io/api/v1/repos/atlasacademy/fgo-game-data/raw/master/${table.file}.json?ref=$region"
-                    val data = download(url, 8_388_608)?.toString(Charsets.UTF_8)
-                        ?: throw PortraitImportException(PortraitImportError.Network)
-                    SupportServantNames.parse(data, table)
-                } }.awaitAll()
+                ServantNameTable.entries.map { table ->
+                    async {
+                        // Atlas's public Git API serves current raw tables for each game region.
+                        val url =
+                            "https://git.atlasacademy.io/api/v1/repos/atlasacademy/fgo-game-data/raw/master/${table.file}.json?ref=$region"
+                        val data = download(url, 8_388_608)?.toString(Charsets.UTF_8)
+                            ?: throw PortraitImportException(PortraitImportError.Network)
+                        SupportServantNames.parse(data, table)
+                    }
+                }.awaitAll()
             }
             val names = SupportServantNames.merge(parts)
             names to SupportServantNames.encodeCache(names)
         }
     }
 
-    override suspend fun catalog(kind: SupportCatalogKind, region: String): List<SupportCatalogRecord> = withContext(Dispatchers.IO) {
-        require(region in SupportImageCatalog.regions)
-        val file = File(cache, "$region-${kind.endpoint}.json")
-        cachedOrFetch(
-            file = file,
-            region = region,
-            parseCached = { SupportImageCatalog.parse(it, kind) },
-        ) {
-            val data = download("https://api.atlasacademy.io/export/$region/basic_${kind.endpoint}.json", 8_388_608)
-                ?.toString(Charsets.UTF_8)
-                ?: throw PortraitImportException(PortraitImportError.Network)
-            SupportImageCatalog.parse(data, kind) to data
+    override suspend fun catalog(kind: SupportCatalogKind, region: String): List<SupportCatalogRecord> =
+        withContext(Dispatchers.IO) {
+            require(region in SupportImageCatalog.regions)
+            val file = File(cache, "$region-${kind.endpoint}.json")
+            cachedOrFetch(
+                file = file,
+                region = region,
+                parseCached = { SupportImageCatalog.parse(it, kind) },
+            ) {
+                val data = download("https://api.atlasacademy.io/export/$region/basic_${kind.endpoint}.json", 8_388_608)
+                    ?.toString(Charsets.UTF_8)
+                    ?: throw PortraitImportException(PortraitImportError.Network)
+                SupportImageCatalog.parse(data, kind) to data
+            }
         }
-    }
 
     private suspend fun <T> cachedOrFetch(
         file: File,
@@ -204,7 +230,9 @@ class AtlasSupportRepository internal constructor(
             )
         ) {
             SupportCatalogAction.UseCache -> cached!!
+
             SupportCatalogAction.Throttled -> cached ?: throw PortraitImportException(PortraitImportError.Network)
+
             SupportCatalogAction.Download -> {
                 if (regionHash != null) {
                     runCatching { writeSidecar(attemptFile, nowMs.toString()) }
@@ -241,27 +269,25 @@ class AtlasSupportRepository internal constructor(
 
     override suspend fun detail(kind: SupportCatalogKind, region: String, id: Int): String? {
         require(region in SupportImageCatalog.regions && id > 0)
-        return download("https://api.atlasacademy.io/nice/$region/${kind.endpoint}/$id", 2_097_152)?.toString(Charsets.UTF_8)
+        return download("https://api.atlasacademy.io/nice/$region/${kind.endpoint}/$id", 2_097_152)?.toString(
+            Charsets.UTF_8,
+        )
     }
 
     suspend fun image(url: String): ByteArray {
-        if (!SupportAssetMetadata.validUrl(url, "Faces") && !SupportAssetMetadata.validUrl(url, "EquipFaces"))
+        if (!SupportAssetMetadata.validUrl(url, "Faces") && !SupportAssetMetadata.validUrl(url, "EquipFaces")) {
             throw PortraitImportException(PortraitImportError.Image)
+        }
         return download(url, 1_048_576) ?: throw PortraitImportException(PortraitImportError.Image)
     }
 
-    private suspend fun download(url: String, maxBytes: Int): ByteArray? =
-        fetcher?.invoke(url, maxBytes)
-            ?: withContext(Dispatchers.IO) {
-                downloadPublicBytes(url, maxBytes) { coroutineContext.ensureActive() }
-            }
+    private suspend fun download(url: String, maxBytes: Int): ByteArray? = fetcher?.invoke(url, maxBytes)
+        ?: withContext(Dispatchers.IO) {
+            downloadPublicBytes(url, maxBytes) { coroutineContext.ensureActive() }
+        }
 
     internal companion object {
-        fun downloadPublicBytes(
-            url: String,
-            maxBytes: Int,
-            checkActive: () -> Unit = {},
-        ): ByteArray? {
+        fun downloadPublicBytes(url: String, maxBytes: Int, checkActive: () -> Unit = {}): ByteArray? {
             checkActive()
             val connection = URL(url).openConnection() as HttpURLConnection
             return try {
@@ -281,7 +307,11 @@ class AtlasSupportRepository internal constructor(
                         checkActive()
                         val count = input.read(buffer)
                         if (count < 0) break
-                        if (output.size() + count > maxBytes) throw PortraitImportException(PortraitImportError.Metadata)
+                        if (output.size() + count > maxBytes) {
+                            throw PortraitImportException(
+                                PortraitImportError.Metadata,
+                            )
+                        }
                         output.write(buffer, 0, count)
                     }
                     output.toByteArray()

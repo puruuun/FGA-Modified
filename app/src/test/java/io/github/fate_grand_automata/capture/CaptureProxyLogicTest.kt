@@ -27,12 +27,40 @@ class CaptureProxyLogicTest {
                 enabled = true,
                 consentAgreed = true,
                 mode = CaptureConnectionMode.AdGuard,
-            )
+            ),
         )
-        assertFalse(shouldEnsureCaptureProxy(supported = false, enabled = true, consentAgreed = true, mode = CaptureConnectionMode.AdGuard))
-        assertFalse(shouldEnsureCaptureProxy(supported = true, enabled = false, consentAgreed = true, mode = CaptureConnectionMode.AdGuard))
-        assertFalse(shouldEnsureCaptureProxy(supported = true, enabled = true, consentAgreed = false, mode = CaptureConnectionMode.AdGuard))
-        assertFalse(shouldEnsureCaptureProxy(supported = true, enabled = true, consentAgreed = true, mode = CaptureConnectionMode.Vpn))
+        assertFalse(
+            shouldEnsureCaptureProxy(
+                supported = false,
+                enabled = true,
+                consentAgreed = true,
+                mode = CaptureConnectionMode.AdGuard,
+            ),
+        )
+        assertFalse(
+            shouldEnsureCaptureProxy(
+                supported = true,
+                enabled = false,
+                consentAgreed = true,
+                mode = CaptureConnectionMode.AdGuard,
+            ),
+        )
+        assertFalse(
+            shouldEnsureCaptureProxy(
+                supported = true,
+                enabled = true,
+                consentAgreed = false,
+                mode = CaptureConnectionMode.AdGuard,
+            ),
+        )
+        assertFalse(
+            shouldEnsureCaptureProxy(
+                supported = true,
+                enabled = true,
+                consentAgreed = true,
+                mode = CaptureConnectionMode.Vpn,
+            ),
+        )
     }
 
     @Test

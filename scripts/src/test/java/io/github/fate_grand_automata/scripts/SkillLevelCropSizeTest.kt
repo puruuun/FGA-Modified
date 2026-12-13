@@ -51,10 +51,16 @@ class SkillLevelCropSizeTest {
     private fun assertTableSizes(loc: SkillLevelLocations, screen: String) {
         val table = table()
         val regions = SkillLevelMode.entries.flatMap { mode ->
-            listOf(SkillLevelCrop.current(mode) to loc.currentLevel(mode), SkillLevelCrop.next(mode) to loc.nextLevel(mode))
+            listOf(
+                SkillLevelCrop.current(mode) to loc.currentLevel(mode),
+                SkillLevelCrop.next(mode) to loc.nextLevel(mode),
+            )
         } + (0..2).map { SkillLevelCrop.SkillPanel to loc.panelLevel(SkillLevelMode.Skill, it) }
         for ((crop, region) in regions) {
-            assertThat(listOf(region.width / 2, region.height / 2), "$crop at $screen").isEqualTo(table.getValue(name(crop)))
+            assertThat(
+                listOf(region.width / 2, region.height / 2),
+                "$crop at $screen",
+            ).isEqualTo(table.getValue(name(crop)))
         }
     }
 

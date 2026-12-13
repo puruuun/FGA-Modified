@@ -1,7 +1,12 @@
 package io.github.fate_grand_automata.scripts.capture
-
-import kotlinx.serialization.json.*
-import kotlin.test.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class FriendGrandTest {
     private fun obj(text: String) = Json.parseToJsonElement(text).jsonObject
@@ -11,11 +16,23 @@ class FriendGrandTest {
         "equipTarget1":{"svtId":9000,"limitCount":4,"lv":100},
         "equipTarget2":{"svtId":9300000},"equipTarget3":{"svtId":9001,"limitCount":2,"lv":60},
         "script":{"equipTarget2SkillChange":1}}"""
-    private fun top(hash: String?) = obj("""{"cache":{"updated":{"otherUserGame":[{
+    private fun top(hash: String?) = obj(
+        """{"cache":{"updated":{"otherUserGame":[{
         "userId":"1","userName":"Alpha","userSvtLeaderHash":[{"svtId":600,"supportDeckId":101,"classId":1}]
-        """ + (hash?.let { ""","userSvtGrandHash":$it""" } ?: "") + """}]},"serverTime":42}}""")
-    private fun follower(hash: String?) = obj("""{"cache":{"updated":{"userFollower":[{"followerInfo":[{
-        "type":1,"userId":"1"""" + (hash?.let { ""","userSvtGrandHash":$it""" } ?: "") + """}]}]}}}""")
+        """ + (
+            hash?.let {
+                ""","userSvtGrandHash":$it"""
+            } ?: ""
+            ) + """}]},"serverTime":42}}""",
+    )
+    private fun follower(hash: String?) = obj(
+        """{"cache":{"updated":{"userFollower":[{"followerInfo":[{
+        "type":1,"userId":"1"""" + (
+            hash?.let {
+                ""","userSvtGrandHash":$it"""
+            } ?: ""
+            ) + """}]}]}}}""",
+    )
 
     @Test fun arrayAndMapKeepEveryGrandFieldAndStreamingMatches() {
         for (hash in listOf("[$grand]", """{"seat":$grand}""")) {
@@ -59,7 +76,9 @@ class FriendGrandTest {
         val parsed = FriendRoster.fromFriendTop(top(null))!!.friends.getValue("1")
         assertTrue(parsed.grandSlots.isEmpty())
         assertEquals(600, parsed.slots.single().svtId)
-        val old = FriendRoster.fromJson("""{"friends":{"1":{"userId":"1","slots":[{"deckId":101,"classId":1,"svtId":600}]}}}""")
+        val old = FriendRoster.fromJson(
+            """{"friends":{"1":{"userId":"1","slots":[{"deckId":101,"classId":1,"svtId":600}]}}}""",
+        )
         assertTrue(old.friends.getValue("1").grandSlots.isEmpty())
     }
 
@@ -80,21 +99,47 @@ class FriendGrandTest {
     }
 
     private val now = 20_000_000L
-    private val roster = FriendRoster(friends = listOf(
-        Friend("2", "Beta", lastLogin = now - 100 * 86_400, mainDeckIds = listOf(101), eventDeckIds = listOf(201),
-            slots = listOf(
-                FriendSlot(101, 1, 500, lv = 90, ceId = 9000, ceLimitCount = 4),
-                FriendSlot(201, 1, 501, lv = 120, ceId = 9001, ceLimitCount = 0)),
-            grandSlots = listOf(FriendGrandSlot(10002, 500, lv = 100, ce1 = FriendCe(9000, 4), ce3 = FriendCe(9001, 1), bondCeId = 9300000))),
-        Friend("1", "aLPHa Friend", lastLogin = now - 60, mainDeckIds = listOf(101), eventDeckIds = listOf(201),
-            slots = listOf(
-                FriendSlot(101, 1, 502, lv = 79, ceId = 9001, ceLimitCount = 0),
-                FriendSlot(101, 2, 503, lv = 80),
-                FriendSlot(201, 1, 504, lv = 100, ceId = 9000, ceLimitCount = 4)),
-            grandSlots = listOf(
-                FriendGrandSlot(10003, 505, lv = 120, ce3 = FriendCe(9002, 4)),
-                FriendGrandSlot(10001, 506, lv = 90, ce1 = FriendCe(9001, 0)))),
-    ).associateBy { it.userId })
+    private val roster = FriendRoster(
+        friends = listOf(
+            Friend(
+                "2",
+                "Beta",
+                lastLogin = now - 100 * 86_400,
+                mainDeckIds = listOf(101),
+                eventDeckIds = listOf(201),
+                slots = listOf(
+                    FriendSlot(101, 1, 500, lv = 90, ceId = 9000, ceLimitCount = 4),
+                    FriendSlot(201, 1, 501, lv = 120, ceId = 9001, ceLimitCount = 0),
+                ),
+                grandSlots = listOf(
+                    FriendGrandSlot(
+                        10002,
+                        500,
+                        lv = 100,
+                        ce1 = FriendCe(9000, 4),
+                        ce3 = FriendCe(9001, 1),
+                        bondCeId = 9300000,
+                    ),
+                ),
+            ),
+            Friend(
+                "1",
+                "aLPHa Friend",
+                lastLogin = now - 60,
+                mainDeckIds = listOf(101),
+                eventDeckIds = listOf(201),
+                slots = listOf(
+                    FriendSlot(101, 1, 502, lv = 79, ceId = 9001, ceLimitCount = 0),
+                    FriendSlot(101, 2, 503, lv = 80),
+                    FriendSlot(201, 1, 504, lv = 100, ceId = 9000, ceLimitCount = 4),
+                ),
+                grandSlots = listOf(
+                    FriendGrandSlot(10003, 505, lv = 120, ce3 = FriendCe(9002, 4)),
+                    FriendGrandSlot(10001, 506, lv = 90, ce1 = FriendCe(9001, 0)),
+                ),
+            ),
+        ).associateBy { it.userId },
+    )
     private fun selected(filter: FriendFilter) = FriendList.select(roster, filter, now).map { it.slot.svtId }
 
     @Test fun nameIsCaseInsensitiveSubstringInEveryFormation() {
@@ -108,7 +153,10 @@ class FriendGrandTest {
 
     @Test fun multiCeIsOrAndBondCeNeverCounts() {
         assertEquals(listOf(502L, 500L), selected(FriendFilter(ceIds = setOf(9000, 9001))))
-        assertEquals(listOf(504L, 501L), selected(FriendFilter(formation = FriendFormation.Event, ceIds = setOf(9000, 9001))))
+        assertEquals(
+            listOf(504L, 501L),
+            selected(FriendFilter(formation = FriendFormation.Event, ceIds = setOf(9000, 9001))),
+        )
         val grandFilter = FriendFilter(formation = FriendFormation.Grand)
         assertEquals(listOf(506L, 505L, 500L), selected(grandFilter.copy(ceIds = setOf(9001, 9002))))
         assertTrue(selected(grandFilter.copy(ceIds = setOf(9300000))).isEmpty())
@@ -122,24 +170,31 @@ class FriendGrandTest {
                     val filter = FriendFilter(formation = formation, ceIds = picked, ceLimit = limit)
                     val expected = FriendList.rows(roster, formation).filter { row ->
                         val candidates = row.ces.filter { picked.isEmpty() || it.id in picked }
-                        (picked.isEmpty() || candidates.isNotEmpty()) && (limit == FriendCeLimit.All ||
-                            candidates.any { (it.limitCount == 4) == (limit == FriendCeLimit.Max) })
+                        (picked.isEmpty() || candidates.isNotEmpty()) && (
+                            limit == FriendCeLimit.All ||
+                                candidates.any { (it.limitCount == 4) == (limit == FriendCeLimit.Max) }
+                            )
                     }.map { it.slot.svtId }.toSet()
                     assertEquals(expected, selected(filter).toSet(), "$formation $limit $picked")
                 }
             }
         }
-        val grandFilter = FriendFilter(formation = FriendFormation.Grand, ceIds = setOf(9001), ceLimit = FriendCeLimit.Max)
+        val grandFilter =
+            FriendFilter(formation = FriendFormation.Grand, ceIds = setOf(9001), ceLimit = FriendCeLimit.Max)
         assertTrue(selected(grandFilter).isEmpty())
         assertEquals(listOf(506L, 500L), selected(grandFilter.copy(ceLimit = FriendCeLimit.NotMax)))
         assertEquals(listOf(505L, 500L), selected(grandFilter.copy(ceIds = emptySet())))
     }
 
     @Test fun levelsUseInclusiveThresholdsInEveryFormation() {
-        for (formation in FriendFormation.entries) for (level in listOf(0, 80, 90, 100, 120)) {
-            val rows = FriendList.rows(roster, formation)
-            assertEquals(rows.filter { it.slot.lv >= level }.map { it.slot.svtId }.toSet(),
-                selected(FriendFilter(formation = formation, minLevel = level)).toSet())
+        for (formation in FriendFormation.entries) {
+            for (level in listOf(0, 80, 90, 100, 120)) {
+                val rows = FriendList.rows(roster, formation)
+                assertEquals(
+                    rows.filter { it.slot.lv >= level }.map { it.slot.svtId }.toSet(),
+                    selected(FriendFilter(formation = formation, minLevel = level)).toSet(),
+                )
+            }
         }
         assertEquals(listOf(503L, 500L), selected(FriendFilter(minLevel = 80)))
         assertEquals(listOf(500L), selected(FriendFilter(minLevel = 90)))
@@ -147,10 +202,15 @@ class FriendGrandTest {
     }
 
     @Test fun levelAtMostUsesInclusiveUpperThresholdsInEveryFormation() {
-        for (formation in FriendFormation.entries) for (level in listOf(0, 80, 90, 100, 120)) {
-            val rows = FriendList.rows(roster, formation)
-            val expected = rows.filter { level == 0 || it.slot.lv <= level }.map { it.slot.svtId }.toSet()
-            assertEquals(expected, selected(FriendFilter(formation = formation, minLevel = level, levelAtMost = true)).toSet())
+        for (formation in FriendFormation.entries) {
+            for (level in listOf(0, 80, 90, 100, 120)) {
+                val rows = FriendList.rows(roster, formation)
+                val expected = rows.filter { level == 0 || it.slot.lv <= level }.map { it.slot.svtId }.toSet()
+                assertEquals(
+                    expected,
+                    selected(FriendFilter(formation = formation, minLevel = level, levelAtMost = true)).toSet(),
+                )
+            }
         }
         assertEquals(selected(FriendFilter()), selected(FriendFilter(levelAtMost = true)))
         assertEquals(setOf(502L, 503L), selected(FriendFilter(minLevel = 80, levelAtMost = true)).toSet())
@@ -168,11 +228,40 @@ class FriendGrandTest {
         assertEquals(listOf(502L, 503L, 500L), selected(FriendFilter(login = FriendLogin.Inactive, loginAmount = 0)))
         assertEquals(listOf(500L), selected(FriendFilter(login = FriendLogin.Inactive, loginAmount = 99)))
         for (formation in FriendFormation.entries) {
-            val filter = FriendFilter(formation = formation, friendName = "bet", servantIds = setOf(if (formation == FriendFormation.Event) 501 else 500),
-                ceIds = setOf(9000, 9001), ceLimit = FriendCeLimit.NotMax, minLevel = 90,
-                login = FriendLogin.Inactive, loginAmount = 99)
-            assertEquals(if (formation == FriendFormation.Main) emptyList() else filter.servantIds.toList(), selected(filter))
+            val filter = FriendFilter(
+                formation = formation,
+                friendName = "bet",
+                servantIds = setOf(
+                    if (formation ==
+                        FriendFormation.Event
+                    ) {
+                        501
+                    } else {
+                        500
+                    },
+                ),
+                ceIds = setOf(9000, 9001),
+                ceLimit = FriendCeLimit.NotMax,
+                minLevel = 90,
+                login = FriendLogin.Inactive,
+                loginAmount = 99,
+            )
+            assertEquals(
+                if (formation ==
+                    FriendFormation.Main
+                ) {
+                    emptyList()
+                } else {
+                    filter.servantIds.toList()
+                },
+                selected(filter),
+            )
         }
-        assertEquals(listOf(10001, 10003, 10002), FriendList.select(roster, FriendFilter(formation = FriendFormation.Grand), now).map { it.grandSlot!!.seat })
+        assertEquals(
+            listOf(10001, 10003, 10002),
+            FriendList.select(roster, FriendFilter(formation = FriendFormation.Grand), now).map {
+                it.grandSlot!!.seat
+            },
+        )
     }
 }

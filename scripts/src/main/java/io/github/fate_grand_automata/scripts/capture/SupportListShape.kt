@@ -32,7 +32,19 @@ object SupportListShape {
 
     /** Object keys under a slot whose small numbers are ids or personal data and so never get a histogram. */
     private val DENIED_KEY_PARTS = listOf(
-        "userid", "svtid", "skillid", "tdid", "npid", "graph", "name", "message", "code", "friend", "token", "time", "date",
+        "userid",
+        "svtid",
+        "skillid",
+        "tdid",
+        "npid",
+        "graph",
+        "name",
+        "message",
+        "code",
+        "friend",
+        "token",
+        "time",
+        "date",
     )
 
     private val SLOT_HASHES = listOf("userSvtLeaderHash", "eventUserSvtLeaderHash", "userSvtGrandHash")
@@ -49,8 +61,7 @@ object SupportListShape {
     /** Own handling above; the generic "numbers and booleans in an object" pass must leave these alone. */
     private val SLOT_HANDLED_OBJECTS = EQUIP_TARGETS.toSet() + "afterTransformSvtInfo"
 
-    private fun safeKey(key: String) =
-        IDENTIFIER.matches(key) && DENIED_KEY_PARTS.none { key.lowercase().contains(it) }
+    private fun safeKey(key: String) = IDENTIFIER.matches(key) && DENIED_KEY_PARTS.none { key.lowercase().contains(it) }
 
     /** A diagnostics object for [root], or null when it is not a support list response. Never throws. */
     fun build(root: JsonObject, server: String, time: Long): JsonObject? = try {
@@ -141,7 +152,8 @@ object SupportListShape {
         }
     }
 
-    private fun isMap(obj: JsonObject) = obj.isNotEmpty() && obj.keys.all { key -> key.isNotEmpty() && key.all { it in '0'..'9' } }
+    private fun isMap(obj: JsonObject) =
+        obj.isNotEmpty() && obj.keys.all { key -> key.isNotEmpty() && key.all { it in '0'..'9' } }
 
     private fun keySegment(key: String) = if (IDENTIFIER.matches(key)) key else "{?}"
 
@@ -151,18 +163,21 @@ object SupportListShape {
         node.count++
         when (element) {
             is JsonNull -> node.types += "null"
+
             is JsonPrimitive -> node.types += when {
                 element.isString -> "string"
                 element.booleanOrNull != null -> "boolean"
                 element.longOrNull != null -> "int"
                 else -> "number"
             }
+
             is JsonArray -> {
                 node.types += "array"
                 node.minLen = minOf(node.minLen, element.size)
                 node.maxLen = maxOf(node.maxLen, element.size)
                 if (depth < MAX_DEPTH) element.forEach { walk(it, "$path[]", depth + 1, c) }
             }
+
             is JsonObject -> {
                 if (isMap(element)) {
                     node.types += "map"
@@ -171,7 +186,11 @@ object SupportListShape {
                     if (depth < MAX_DEPTH) element.values.forEach { walk(it, "$path{*}", depth + 1, c) }
                 } else {
                     node.types += "object"
-                    if (depth < MAX_DEPTH) element.forEach { (key, value) -> walk(value, "$path.${keySegment(key)}", depth + 1, c) }
+                    if (depth < MAX_DEPTH) {
+                        element.forEach { (key, value) ->
+                            walk(value, "$path.${keySegment(key)}", depth + 1, c)
+                        }
+                    }
                 }
             }
         }
@@ -198,8 +217,12 @@ object SupportListShape {
         return buildJsonObject {
             put("server", server)
             put("time", time)
-            putJsonArray("topKeys") { root.keys.filter(IDENTIFIER::matches).sorted().forEach { add(JsonPrimitive(it)) } }
-            putJsonArray("cacheKeys") { cache.keys.filter(IDENTIFIER::matches).sorted().forEach { add(JsonPrimitive(it)) } }
+            putJsonArray("topKeys") {
+                root.keys.filter(IDENTIFIER::matches).sorted().forEach { add(JsonPrimitive(it)) }
+            }
+            putJsonArray("cacheKeys") {
+                cache.keys.filter(IDENTIFIER::matches).sorted().forEach { add(JsonPrimitive(it)) }
+            }
             putJsonObject("counts") {
                 put("followerInfo", c.followers)
                 putJsonObject("filledSlots") { SLOT_HASHES.forEach { put(it, c.filled[it] ?: 0) } }
@@ -209,9 +232,11 @@ object SupportListShape {
                     putJsonObject(path) {
                         put("n", node.count)
                         putJsonArray("types") { node.types.forEach { add(JsonPrimitive(it)) } }
-                        if (node.maxLen >= 0) putJsonObject("len") {
-                            put("min", node.minLen)
-                            put("max", node.maxLen)
+                        if (node.maxLen >= 0) {
+                            putJsonObject("len") {
+                                put("min", node.minLen)
+                                put("max", node.maxLen)
+                            }
                         }
                     }
                 }
@@ -234,7 +259,13 @@ object SupportListShape {
         c.add("follower", "type", row["type"])
         for ((key, value) in row) {
             // The slot hashes are counted below, whether they are arrays or id-keyed maps.
-            if (value is JsonArray && key !in SLOT_HASHES && IDENTIFIER.matches(key)) c.addLength("follower", "$key.len", value.size)
+            if (value is JsonArray && key !in SLOT_HASHES && IDENTIFIER.matches(key)) {
+                c.addLength(
+                    "follower",
+                    "$key.len",
+                    value.size,
+                )
+            }
         }
         for (key in SLOT_HASHES) {
             val hash = row[key]
@@ -253,21 +284,31 @@ object SupportListShape {
             if (svtId > 0L) c.filled.merge(group, 1, Int::plus)
         }
         SLOT_NUMBERS.forEach { if (it in slot) c.add(group, it, slot[it]) }
-        if ("afterTransformSvtInfo" in slot) c.addFlag(group, "afterTransformSvtInfo.isNull", slot["afterTransformSvtInfo"] is JsonNull)
+        if ("afterTransformSvtInfo" in slot) {
+            c.addFlag(
+                group,
+                "afterTransformSvtInfo.isNull",
+                slot["afterTransformSvtInfo"] is JsonNull,
+            )
+        }
         (slot["appendPassiveSkill"] as? JsonArray)?.let { append ->
             c.addLength(group, "appendPassiveSkill.len", append.size)
-            append.forEach { entry -> (entry as? JsonObject)?.get("skillLv")?.let { c.add(group, "appendPassiveSkill[].skillLv", it) } }
+            append.forEach { entry ->
+                (entry as? JsonObject)?.get("skillLv")?.let { c.add(group, "appendPassiveSkill[].skillLv", it) }
+            }
         }
         SLOT_LENGTHS.forEach { key -> (slot[key] as? JsonArray)?.let { c.addLength(group, "$key.len", it.size) } }
         for (key in EQUIP_TARGETS) {
             when (val target = slot[key]) {
                 is JsonNull -> c.addFlag(group, "$key.isNull", true)
+
                 is JsonObject -> {
                     c.addFlag(group, "$key.isNull", false)
                     val id = (target["svtId"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull
                     if (id != null) c.addFlag(group, "$key.svtId.isZero", id == 0L)
                     listOf("limitCount", "lv").forEach { if (it in target) c.add(group, "$key.$it", target[it]) }
                 }
+
                 else -> {}
             }
         }
@@ -277,10 +318,17 @@ object SupportListShape {
                 if (!safeKey(key)) continue
                 when {
                     inner is JsonPrimitive && !inner.isString && inner !is JsonNull -> c.add(group, "$name.$key", inner)
+
                     inner is JsonArray -> {
                         c.addLength(group, "$name.$key.len", inner.size)
                         inner.forEach { e ->
-                            if (e is JsonPrimitive && !e.isString && e.longOrNull != null) c.add(group, "$name.$key[]", e)
+                            if (e is JsonPrimitive && !e.isString && e.longOrNull != null) {
+                                c.add(
+                                    group,
+                                    "$name.$key[]",
+                                    e,
+                                )
+                            }
                         }
                     }
                 }

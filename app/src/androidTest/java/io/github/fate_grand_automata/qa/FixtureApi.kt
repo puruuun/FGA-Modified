@@ -7,12 +7,33 @@ import android.graphics.Color
 import android.os.ParcelFileDescriptor
 import io.github.fate_grand_automata.IStorageProvider
 import io.github.fate_grand_automata.imaging.DroidCvPattern
-import io.github.fate_grand_automata.scripts.*
-import io.github.fate_grand_automata.scripts.enums.*
-import io.github.fate_grand_automata.scripts.locations.*
-import io.github.fate_grand_automata.scripts.prefs.*
+import io.github.fate_grand_automata.scripts.IFgoAutomataApi
+import io.github.fate_grand_automata.scripts.IScriptMessages
+import io.github.fate_grand_automata.scripts.ScriptLog
+import io.github.fate_grand_automata.scripts.ScriptNotify
+import io.github.fate_grand_automata.scripts.enums.GameServers
+import io.github.fate_grand_automata.scripts.isWide
+import io.github.fate_grand_automata.scripts.locations.AttackScreenLocations
+import io.github.fate_grand_automata.scripts.locations.BattleScreenLocations
+import io.github.fate_grand_automata.scripts.locations.BondLocations
+import io.github.fate_grand_automata.scripts.locations.FPLocations
+import io.github.fate_grand_automata.scripts.locations.IScriptAreaTransforms
+import io.github.fate_grand_automata.scripts.locations.Locations
+import io.github.fate_grand_automata.scripts.locations.LotteryLocations
+import io.github.fate_grand_automata.scripts.locations.MasterLocations
+import io.github.fate_grand_automata.scripts.locations.QuestItemLocations
+import io.github.fate_grand_automata.scripts.locations.ServantLevelLocations
+import io.github.fate_grand_automata.scripts.locations.SupportScreenLocations
+import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fate_grand_automata.scripts.prefs.ISupportPreferencesCommon
 import io.github.fate_grand_automata.util.ImageLoader
-import io.github.lib_automata.*
+import io.github.lib_automata.ColorManager
+import io.github.lib_automata.Location
+import io.github.lib_automata.Match
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.PlatformPrefs
+import io.github.lib_automata.Region
+import io.github.lib_automata.Size
 import org.json.JSONArray
 import org.json.JSONObject
 import org.opencv.core.Mat
@@ -28,12 +49,15 @@ internal class FixtureApi(
     private val runner: SupportDeviceTestRunner,
     internal val case: JSONObject,
     internal val imports: JSONObject,
-) : IFgoAutomataApi, AutoCloseable {
+) : IFgoAutomataApi,
+    AutoCloseable {
     internal val live = case.optBoolean("live", false)
     internal val isCrop = case.optString("frame") == "crop"
     private val region720 = case.optJSONArray("region720")?.let { it.toRegion() }
     private val bleedRight720 = case.optInt("bleedRight720", 0)
-    private val masked720 = case.optJSONArray("masked720")?.let { list -> (0 until list.length()).map { list.getJSONArray(it).toRegion() } } ?: emptyList()
+    private val masked720 =
+        case.optJSONArray("masked720")?.let { list -> (0 until list.length()).map { list.getJSONArray(it).toRegion() } }
+            ?: emptyList()
     private val readRegions = mutableListOf<Region>()
     private val colors = ColorManager()
     private var sameDepth = 0
@@ -41,9 +65,33 @@ internal class FixtureApi(
     private var gray: Pattern? = null
     private var color: Pattern? = null
     private val server = GameServers.deserialize(case.optString("server", "Kr"))!!
-    private val common = properties<ISupportPreferencesCommon> { if (it == "getMlbSimilarity") 0.8 else error("Unexpected preference $it") }
-    private val platform = properties<PlatformPrefs> { if (it == "getMinSimilarity") MIN_SIMILARITY else error("Unexpected platform preference $it") }
-    override val prefs = properties<IPreferences> { when (it) { "getGameServer" -> server; "getSupport" -> common; "getPlatformPrefs" -> platform; else -> error("Unexpected preference $it") } }
+    private val common = properties<ISupportPreferencesCommon> {
+        if (it ==
+            "getMlbSimilarity"
+        ) {
+            0.8
+        } else {
+            error("Unexpected preference $it")
+        }
+    }
+    private val platform = properties<PlatformPrefs> {
+        if (it ==
+            "getMinSimilarity"
+        ) {
+            MIN_SIMILARITY
+        } else {
+            error("Unexpected platform preference $it")
+        }
+    }
+    override val prefs =
+        properties<IPreferences> {
+            when (it) {
+                "getGameServer" -> server
+                "getSupport" -> common
+                "getPlatformPrefs" -> platform
+                else -> error("Unexpected preference $it")
+            }
+        }
     internal val supportCeLogs = mutableListOf<ScriptLog.SupportCe>()
     override val messages = object : IScriptMessages {
         override val supportCeDiagnosticsEnabled = case.optString("view") == "CESelection"
@@ -55,18 +103,28 @@ internal class FixtureApi(
             }
         }
     }
-    private val storage = Proxy.newProxyInstance(IStorageProvider::class.java.classLoader, arrayOf(IStorageProvider::class.java)) { _, method, args ->
+    private val storage = Proxy.newProxyInstance(
+        IStorageProvider::class.java.classLoader,
+        arrayOf(IStorageProvider::class.java),
+    ) {
+            _,
+            method,
+            args,
+        ->
         check(method.name == "readSupportImage") { "Unexpected storage operation ${method.name}" }
         val builtInCes = case.optJSONArray("builtInCes")
         if (args!![0] == io.github.fate_grand_automata.SupportImageKind.CE && builtInCes != null &&
-            (0 until builtInCes.length()).any { builtInCes.getString(it) == args[1] }) {
+            (0 until builtInCes.length()).any { builtInCes.getString(it) == args[1] }
+        ) {
             return@newProxyInstance listOf(runner.targetContext.assets.open("Support/ce/${args[1]}.png"))
         }
         val files = imports.getJSONArray("${args[0]}:${args[1]}")
         (0 until files.length()).map { ByteArrayInputStream(runner.fixture(files.getString(it))) }
     } as IStorageProvider
     override val images = ImageLoader(storage, prefs, runner.targetContext, colors)
-    private val width720: Int = if (live || isCrop) 1280 else {
+    private val width720: Int = if (live || isCrop) {
+        1280
+    } else {
         val bytes = runner.fixture(case.getString("file"))
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
@@ -86,9 +144,15 @@ internal class FixtureApi(
         override fun Location.yFromBottom() = this + Location(0, area.bottom)
         override fun Region.yFromBottom() = this + Location(0, area.bottom)
     }
-    override val locations = Locations(transforms, FPLocations(transforms), LotteryLocations(transforms), SupportScreenLocations(transforms),
-        AttackScreenLocations(transforms), BattleScreenLocations(transforms, MasterLocations(transforms, images, this, messages)),
-        ServantLevelLocations(transforms), QuestItemLocations(transforms), BondLocations(transforms))
+    override val locations =
+        Locations(
+            transforms, FPLocations(transforms), LotteryLocations(transforms), SupportScreenLocations(transforms),
+            AttackScreenLocations(
+                transforms,
+            ),
+            BattleScreenLocations(transforms, MasterLocations(transforms, images, this, messages)),
+            ServantLevelLocations(transforms), QuestItemLocations(transforms), BondLocations(transforms),
+        )
 
     internal val appContext get() = runner.targetContext
     internal fun fixtureText(file: String): String = runner.fixture(file).toString(Charsets.UTF_8)
@@ -96,54 +160,96 @@ internal class FixtureApi(
     internal fun framePattern(file: String): Pattern {
         val picture = decodeFrame(runner.fixture(file), false)
         val targetWidth = picture.width * 720 / picture.height
-        return if (picture.width == targetWidth && picture.height == 720) picture
-            else picture.use { it.resize(Size(targetWidth, 720)) }
+        return if (picture.width == targetWidth && picture.height == 720) {
+            picture
+        } else {
+            picture.use { it.resize(Size(targetWidth, 720)) }
+        }
     }
 
     internal fun fixturePattern(file: String, color: Boolean = false): Pattern =
         ByteArrayInputStream(runner.fixture(file)).use { DroidCvPattern(it, color) }
 
-    private fun clearFrame() { gray?.close(); color?.close(); gray = null; color = null; frame = null }
+    private fun clearFrame() {
+        gray?.close()
+        color?.close()
+        gray = null
+        color = null
+        frame = null
+    }
     private fun decodeFrame(bytes: ByteArray, isColor: Boolean): DroidCvPattern {
         val encoded = MatOfByte(*bytes)
-        val bgr = try { Imgcodecs.imdecode(encoded, Imgcodecs.IMREAD_COLOR) } finally { encoded.release() }
+        val bgr = try {
+            Imgcodecs.imdecode(encoded, Imgcodecs.IMREAD_COLOR)
+        } finally {
+            encoded.release()
+        }
         check(!bgr.empty()) { "Frame could not be decoded" }
         if (isColor) return DroidCvPattern(bgr)
         val grayMat = Mat()
-        try { Imgproc.cvtColor(bgr, grayMat, Imgproc.COLOR_BGR2GRAY) } finally { bgr.release() }
+        try {
+            Imgproc.cvtColor(bgr, grayMat, Imgproc.COLOR_BGR2GRAY)
+        } finally {
+            bgr.release()
+        }
         return DroidCvPattern(grayMat)
     }
     private fun screenshot(): Pattern {
         if (frame == null) {
-            frame = if (isCrop) composeCrop() else if (!live) runner.fixture(case.getString("file")) else {
+            frame = if (isCrop) {
+                composeCrop()
+            } else if (!live) {
+                runner.fixture(case.getString("file"))
+            } else {
                 val bitmap = checkNotNull(runner.uiAutomation.takeScreenshot())
-                try { ByteArrayOutputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it); it.toByteArray() } }
-                finally { bitmap.recycle() }
+                try {
+                    ByteArrayOutputStream().use {
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                        it.toByteArray()
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
             }
         }
         (if (colors.isColor) color else gray)?.let { return it }
         val picture = decodeFrame(frame!!, colors.isColor)
         val targetWidth = picture.width * 720 / picture.height
-        val resized = if (picture.width == targetWidth && picture.height == 720) picture
-            else picture.use { it.resize(Size(targetWidth, 720)) }
+        val resized = if (picture.width == targetWidth && picture.height == 720) {
+            picture
+        } else {
+            picture.use { it.resize(Size(targetWidth, 720)) }
+        }
         if (colors.isColor) color = resized else gray = resized
         return resized
     }
     override fun <T> useSameSnapIn(block: () -> T): T {
         if (sameDepth == 0) clearFrame()
         sameDepth++
-        return try { block() } finally { sameDepth--; if (sameDepth == 0) clearFrame() }
+        return try {
+            block()
+        } finally {
+            sameDepth--
+            if (sameDepth == 0) clearFrame()
+        }
     }
     override fun <T> useColor(block: () -> T): T = colors.useColor(block)
-    override fun Duration.wait(applyMultiplier: Boolean) { if (live) Thread.sleep(inWholeMilliseconds) }
+    override fun Duration.wait(applyMultiplier: Boolean) {
+        if (live) Thread.sleep(inWholeMilliseconds)
+    }
     override fun Location.click(times: Int) {
-        check(live && this == locations.support.skillDisplaySwitchClick && times == 1) { "Gameplay click blocked: $this" }
+        check(live && this == locations.support.skillDisplaySwitchClick && times == 1) {
+            "Gameplay click blocked: $this"
+        }
         val bitmap = checkNotNull(runner.uiAutomation.takeScreenshot())
-        val screenX = x * bitmap.width / 2560f; val screenY = y * bitmap.height / 1440f
+        val screenX = x * bitmap.width / 2560f
+        val screenY = y * bitmap.height / 1440f
         bitmap.recycle()
-        ParcelFileDescriptor.AutoCloseInputStream(runner.uiAutomation.executeShellCommand(
-            "input tap ${screenX.toInt()} ${screenY.toInt()}"
-        )).use { it.readBytes() }
+        ParcelFileDescriptor.AutoCloseInputStream(
+            runner.uiAutomation.executeShellCommand(
+                "input tap ${screenX.toInt()} ${screenY.toInt()}",
+            ),
+        ).use { it.readBytes() }
         clearFrame()
     }
     private fun Region.cropFrame(): Pattern {
@@ -152,34 +258,57 @@ internal class FixtureApi(
     }
     override fun Region.getPattern(tag: String): Pattern = cropFrame().use { it.copy() }.also { it.tag = tag }
     override fun Region.findAll(pattern: Pattern, similarity: Double?): List<Match> = cropFrame().use { cropped ->
-        cropped.findMatches(pattern, similarity ?: MIN_SIMILARITY).map { Match(it.region * 2.0 + location, it.score) }.toList()
+        cropped.findMatches(pattern, similarity ?: MIN_SIMILARITY).map {
+            Match(it.region * 2.0 + location, it.score)
+        }.toList()
     }
-    override fun Region.exists(image: Pattern, timeout: Duration, similarity: Double?) = findAll(image, similarity).isNotEmpty()
-    override fun Region.waitVanish(image: Pattern, timeout: Duration, similarity: Double?) = !exists(image, timeout, similarity)
+    override fun Region.exists(image: Pattern, timeout: Duration, similarity: Double?) =
+        findAll(image, similarity).isNotEmpty()
+    override fun Region.waitVanish(image: Pattern, timeout: Duration, similarity: Double?) =
+        !exists(image, timeout, similarity)
     override fun Region.isWhite() = getPattern().use { it.isWhite() }
     override fun Region.isBlack() = getPattern().use { it.isBlack() }
     override fun Map<Pattern, Region>.exists(timeout: Duration, similarity: Double?, requireAll: Boolean) =
-        if (requireAll) all { (p, r) -> r.exists(p, timeout, similarity) } else any { (p, r) -> r.exists(p, timeout, similarity) }
+        if (requireAll) {
+            all { (p, r) ->
+                r.exists(p, timeout, similarity)
+            }
+        } else {
+            any { (p, r) -> r.exists(p, timeout, similarity) }
+        }
     private fun composeCrop(): ByteArray {
         val canvas = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
         Canvas(canvas).drawColor(Color.BLACK)
         for ((file, region) in cropPieces()) {
             val bytes = runner.fixture(file)
-            val bitmap = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "crop image unreadable: $file" }
-            if (case.has("pieces")) check(bitmap.width == region.width && bitmap.height == region.height) {
-                "crop $file is ${bitmap.width}x${bitmap.height}, region720 is ${region.width}x${region.height}"
+            val bitmap =
+                checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "crop image unreadable: $file" }
+            if (case.has("pieces")) {
+                check(bitmap.width == region.width && bitmap.height == region.height) {
+                    "crop $file is ${bitmap.width}x${bitmap.height}, region720 is ${region.width}x${region.height}"
+                }
             }
             Canvas(canvas).drawBitmap(bitmap, region.x.toFloat(), region.y.toFloat(), null)
             bitmap.recycle()
         }
-        try { return ByteArrayOutputStream().use { canvas.compress(Bitmap.CompressFormat.PNG, 100, it); it.toByteArray() } }
-        finally { canvas.recycle() }
+        try {
+            return ByteArrayOutputStream().use {
+                canvas.compress(Bitmap.CompressFormat.PNG, 100, it)
+                it.toByteArray()
+            }
+        } finally {
+            canvas.recycle()
+        }
     }
 
-    private fun cropPieces(): List<Pair<String, Region>> =
-        case.optJSONArray("pieces")?.let { list ->
-            (0 until list.length()).map { list.getJSONObject(it).let { p -> p.getString("file") to p.getJSONArray("region720").toRegion() } }
-        } ?: listOf(case.getString("file") to checkNotNull(region720) { "crop case needs region720" })
+    private fun cropPieces(): List<Pair<String, Region>> = case.optJSONArray("pieces")?.let { list ->
+        (0 until list.length()).map {
+            list.getJSONObject(it).let { p ->
+                p.getString("file") to
+                    p.getJSONArray("region720").toRegion()
+            }
+        }
+    } ?: listOf(case.getString("file") to checkNotNull(region720) { "crop case needs region720" })
 
     fun checkCoverage() {
         if (!isCrop) return
@@ -200,10 +329,15 @@ internal class FixtureApi(
 
     private fun JSONArray.toRegion() = Region(getInt(0), getInt(1), getInt(2), getInt(3))
 
-    override fun close() { clearFrame(); images.clearImageCache() }
+    override fun close() {
+        clearFrame()
+        images.clearImageCache()
+    }
 }
 
 private const val MIN_SIMILARITY = 0.8
 
 internal inline fun <reified T> properties(crossinline value: (String) -> Any?): T =
-    Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ -> value(method.name) } as T
+    Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
+        value(method.name)
+    } as T
