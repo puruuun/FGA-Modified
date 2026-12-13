@@ -47,7 +47,7 @@ internal fun SupportFormation(formations: OwnFormations?, names: GameNameMap) {
     }
     var event by rememberSaveable { mutableStateOf(false) }
     // A kind without decks cannot stay selected.
-    val showEvent = event && formations.event.isNotEmpty() || formations.main.isEmpty()
+    val showEvent = (event && formations.event.isNotEmpty()) || formations.main.isEmpty()
     val decks = if (showEvent) formations.event else formations.main
     var deckIndex by rememberSaveable { mutableIntStateOf(1) }
     val deck = decks.firstOrNull { it.index == deckIndex } ?: decks.firstOrNull()

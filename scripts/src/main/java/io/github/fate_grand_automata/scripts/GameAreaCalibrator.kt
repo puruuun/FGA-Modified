@@ -51,7 +51,7 @@ class GameAreaCalibrator(private val notice: Pattern, private val menu: Pattern)
             val width = right - left
             if (width <= 0) return@mapNotNull null
             val ratio = width / (720 * scale)
-            if (wide && ratio !in 2.0..(21.0 / 9 + 0.005) || !wide && abs(ratio - 16.0 / 9) > 0.02)
+            if ((wide && ratio !in 2.0..(21.0 / 9 + 0.005)) || (!wide && abs(ratio - 16.0 / 9) > 0.02))
                 return@mapNotNull null
             // Integer 16:9 dimensions must survive the ordinary manager unchanged. Wide games retain their size.
             val height = if (wide) (720 * scale).roundToInt() else (width * 9.0 / 16).roundToInt()

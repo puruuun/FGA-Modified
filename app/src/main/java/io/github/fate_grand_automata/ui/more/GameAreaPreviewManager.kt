@@ -120,7 +120,7 @@ class GameAreaPreviewManager @Inject constructor(
 
     @MainThread
     fun show() {
-        if (scriptActive || calibrationRegion == null && prefs.gameAreaMode.get() == GameAreaMode.Default) return
+        if (scriptActive || (calibrationRegion == null && prefs.gameAreaMode.get() == GameAreaMode.Default)) return
 
         // Resolve the service again on every attach: accessibility tokens can die independently
         // of both the activity and the script runner.
@@ -170,7 +170,7 @@ class GameAreaPreviewManager @Inject constructor(
     @MainThread
     fun update() {
         if (!visible) return
-        if (attachedTo !== TapperService.instance || calibrationRegion == null && prefs.gameAreaMode.get() == GameAreaMode.Default) {
+        if (attachedTo !== TapperService.instance || (calibrationRegion == null && prefs.gameAreaMode.get() == GameAreaMode.Default)) {
             hide()
             return
         }
