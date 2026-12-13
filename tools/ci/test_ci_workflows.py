@@ -334,6 +334,17 @@ class MainCiSpotlessTest(unittest.TestCase):
         self.assertLess(job.index('./gradlew spotlessCheck'), job.index(':app:testCiUnitTest'))
         self.assertLess(job.index('./gradlew spotlessCheck'), job.index(':app:assembleCi'))
 
+    def test_the_step_cannot_be_switched_off_and_follows_setup_gradle(self):
+        job = job_block(read(MAIN_CI), 'test-and-build')
+        steps = re.split(r'(?m)^      - (?=\S)', job.split('\n    steps:\n')[1])
+        (step,) = [x for x in steps if './gradlew spotlessCheck' in x]
+        self.assertNotRegex(step, r'(?m)^\s*(?:-\s+)?continue-on-error\s*:')
+        self.assertNotRegex(step, r'(?m)^\s*(?:-\s+)?if\s*:')
+        self.assertNotIn('|| true', step)
+        setup = [i for i, x in enumerate(steps) if x.startswith('uses: gradle/actions/setup-gradle@')]
+        self.assertEqual(len(setup), 1)
+        self.assertLess(setup[0], steps.index(step))
+
 
 class MainCiApkCheckTest(unittest.TestCase):
     def test_checks_the_ci_apk_without_engine_and_scan(self):
@@ -591,13 +602,19 @@ class MainCiGradleCacheTest(unittest.TestCase):
 
     def test_it_also_resolves_what_build_ci_apk_needs(self):
         # #769
-        runs = re.findall(r'(?m)^\s+run: (\./gradlew [^\n]+)$', self.job)
+        runs = [r for r in re.findall(r'(?m)^\s+run: (\./gradlew [^\n]+)$', self.job) if 'spotless' not in r]
         self.assertEqual(len(runs), 1)
         words = runs[0].split()
         self.assertEqual(words[0], './gradlew')
         self.assertEqual(words[1:], [':app:produceCiComposeMapping', ':app:lintVitalAnalyzeCi'])
         self.assertLess(self.job.index('Resolve what the unit tests need'), self.job.index('Resolve what Build CI APK needs'))
         self.assertNotRegex(self.job, r'(?i)retry|continue-on-error|\|\||until ')
+
+    def test_it_also_resolves_what_spotless_check_needs(self):
+        self.assertRegex(self.job, r'- name: Resolve what spotlessCheck needs\n\s+run: \./gradlew spotlessCheck(?:\n|$)')
+        self.assertLess(self.job.index('Resolve what Build CI APK needs'), self.job.index('Resolve what spotlessCheck needs'))
+        step = self.job[self.job.index('- name: Resolve what spotlessCheck needs'):]
+        self.assertNotRegex(step, r'(?i)continue-on-error|\bif\s*:|\|\||--offline')
 
     def test_it_is_not_part_of_the_gate_and_main_ci_still_has_no_push_to_main(self):
         main = strip_comments(self.main_raw)
