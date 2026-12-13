@@ -1,7 +1,9 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.EventFixtures.missionsOf
+import io.github.fate_grand_automata.scripts.event.EventProgress
 import io.github.fate_grand_automata.scripts.event.EventQuestParser
+import io.github.fate_grand_automata.scripts.event.StepStatus
 import io.github.fate_grand_automata.scripts.event.StoryQuest
 import io.github.fate_grand_automata.scripts.event.Walkthrough
 import io.github.fate_grand_automata.scripts.event.WalkthroughInput
@@ -61,6 +63,25 @@ class RaidQuestTest {
         val ex = steps.last() as WalkthroughStep.Ex
         assertEquals(listOf(94164400), ex.highDifficulty.map { it.id })
         assertEquals(35, ex.raidCount)
+    }
+
+    private val steps by lazy {
+        Walkthrough.chart(input, WalkthroughMode.TopFirst, WalkthroughState.from(null, input.missions, 0))
+    }
+
+    private fun clearsWith(vararg extra: Int) =
+        (war.oneTime.map { it.id } + war.free.map { it.quest.id } + extra.toList()).associateWith { 1 }
+
+    @Test fun `every step is passed once the missions are done and the high difficulty quest is cleared`() {
+        val marks = Walkthrough.mark(steps, EventProgress(questClears = clearsWith(94164400)), input.missions)
+        assertTrue(marks.all { it == StepStatus.Passed }, marks.toString())
+    }
+
+    @Test fun `the ex step stays now while a high difficulty quest is not cleared`() {
+        val marks = Walkthrough.mark(steps, EventProgress(questClears = clearsWith()), input.missions)
+        assertTrue(steps.last() is WalkthroughStep.Ex)
+        assertEquals(StepStatus.Now, marks.last())
+        assertTrue(marks.dropLast(1).all { it == StepStatus.Passed }, marks.toString())
     }
 
     @Test fun `a war without raids reports none`() {

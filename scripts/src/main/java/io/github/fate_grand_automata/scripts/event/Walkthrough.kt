@@ -573,11 +573,15 @@ object Walkthrough {
                     m.manualReason == null && m.route.kind != MissionKind.Unsupported && !m.meta
                 }.all { missionDone(it, progress) }
 
-                is WalkthroughStep.Ex -> i > 0 && chart[i - 1] is WalkthroughStep.AfterStory && raw[i - 1] &&
-                    s.highDifficulty.all { cleared(it.id) }
+                is WalkthroughStep.Ex -> false
 
                 is WalkthroughStep.Stopped -> false
             }
+        }
+        for (i in chart.indices) {
+            val s = chart[i] as? WalkthroughStep.Ex ?: continue
+            raw[i] = i > 0 && chart[i - 1] is WalkthroughStep.AfterStory && raw[i - 1] &&
+                s.highDifficulty.all { cleared(it.id) }
         }
         val firstOpen = raw.indexOfFirst { !it }
         return chart.indices.map { i ->
