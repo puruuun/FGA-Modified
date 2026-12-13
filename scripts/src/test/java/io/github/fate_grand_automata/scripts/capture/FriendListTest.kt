@@ -3,7 +3,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-
 class FriendListTest {
     private val day = 86_400L
     private val now = 10 * day
@@ -11,15 +10,42 @@ class FriendListTest {
     private fun slot(deck: Long, cls: Int, svt: Long, ce: Long = 0, limit: Int = 0) =
         FriendSlot(deckId = deck, classId = cls, svtId = svt, ceId = ce, ceLimitCount = limit)
 
-    private val roster = FriendRoster(now, listOf(
-        Friend("1", "A", 100, "111", listOf(101, 102, 103), listOf(201, 202, 203), now - 60,
-            listOf(slot(101, 1, 500, 9000, 4), slot(103, 2, 600, 9001, 3), slot(202, 5, 500, 9000, 4))),
-        Friend("2", "B", 100, "222", listOf(101, 102, 103), listOf(201, 202, 203), now - 8 * day,
-            listOf(slot(102, 1, 500, 9000, 4), slot(103, 3, 700))),
-        Friend("3", "C", 100, null, listOf(101, 102, 103), listOf(201, 202, 203), now - 2 * day,
-            listOf(slot(101, 1, 600, 9001, 4))),
-        Friend("4", "D", 100, null, listOf(101, 102, 103), listOf(201, 202, 203), 0, listOf(slot(101, 1, 500))),
-    ).associateBy { it.userId })
+    private val roster = FriendRoster(
+        now,
+        listOf(
+            Friend(
+                "1",
+                "A",
+                100,
+                "111",
+                listOf(101, 102, 103),
+                listOf(201, 202, 203),
+                now - 60,
+                listOf(slot(101, 1, 500, 9000, 4), slot(103, 2, 600, 9001, 3), slot(202, 5, 500, 9000, 4)),
+            ),
+            Friend(
+                "2",
+                "B",
+                100,
+                "222",
+                listOf(101, 102, 103),
+                listOf(201, 202, 203),
+                now - 8 * day,
+                listOf(slot(102, 1, 500, 9000, 4), slot(103, 3, 700)),
+            ),
+            Friend(
+                "3",
+                "C",
+                100,
+                null,
+                listOf(101, 102, 103),
+                listOf(201, 202, 203),
+                now - 2 * day,
+                listOf(slot(101, 1, 600, 9001, 4)),
+            ),
+            Friend("4", "D", 100, null, listOf(101, 102, 103), listOf(201, 202, 203), 0, listOf(slot(101, 1, 500))),
+        ).associateBy { it.userId },
+    )
 
     private fun ids(filter: FriendFilter) =
         FriendList.select(roster, filter, now).map { it.friend.userId + ":" + it.slot.svtId }
@@ -38,7 +64,7 @@ class FriendListTest {
         assertEquals(listOf("1:600", "3:600"), ids(FriendFilter(ceIds = setOf(9001))))
         assertEquals(
             listOf("3:600"),
-            ids(FriendFilter(servantIds = setOf(600), ceIds = setOf(9001), ceLimit = FriendCeLimit.Max))
+            ids(FriendFilter(servantIds = setOf(600), ceIds = setOf(9001), ceLimit = FriendCeLimit.Max)),
         )
     }
 
@@ -48,22 +74,26 @@ class FriendListTest {
 
     private fun inactive(amount: Int, unit: LoginUnit, vararg offsets: Pair<String, Long>, filterNow: Long = now) =
         FriendList.select(
-        FriendRoster(
-            friends =
+            FriendRoster(
+                friends =
                 offsets.map { (id, ago) -> Friend(id, lastLogin = filterNow - ago, slots = listOf(slot(101, 1, 500))) }
-            .associateBy { it.userId } + ("unknown" to Friend("unknown", slots = listOf(slot(101, 1, 500))))),
-        FriendFilter(login = FriendLogin.Inactive, loginAmount = amount, loginUnit = unit), filterNow,
-    ).map { it.friend.userId }.toSet()
+                    .associateBy { it.userId } + ("unknown" to Friend("unknown", slots = listOf(slot(101, 1, 500)))),
+            ),
+            FriendFilter(login = FriendLogin.Inactive, loginAmount = amount, loginUnit = unit),
+            filterNow,
+        ).map { it.friend.userId }.toSet()
 
     @Test fun inactiveBoundaryIsInclusiveForMinutesHoursAndDays() {
         for ((unit, seconds) in listOf(
             LoginUnit.Minutes to 60L,
             LoginUnit.Hours to 3_600L,
-            LoginUnit.Days to 86_400L
+            LoginUnit.Days to 86_400L,
         )) {
             assertEquals(seconds, unit.seconds)
-            assertEquals(setOf("exact", "older"),
-                inactive(5, unit, "exact" to 5 * seconds, "older" to 5 * seconds + 1, "newer" to 5 * seconds - 1))
+            assertEquals(
+                setOf("exact", "older"),
+                inactive(5, unit, "exact" to 5 * seconds, "older" to 5 * seconds + 1, "newer" to 5 * seconds - 1),
+            )
         }
     }
 
@@ -85,8 +115,15 @@ class FriendListTest {
     }
 
     @Test fun cePickerPinsPresentBondCesInNameOrderThenOtherCes() {
-        val names = mapOf(FRIEND_TEATIME_CE_ID to "Teatime", 9407480L to "Zulu bond", 9407740L to "Alpha bond",
-            1L to "Zulu", 2L to "Alpha", 3L to "Absent", 9407850L to "Absent bond")
+        val names = mapOf(
+            FRIEND_TEATIME_CE_ID to "Teatime",
+            9407480L to "Zulu bond",
+            9407740L to "Alpha bond",
+            1L to "Zulu",
+            2L to "Alpha",
+            3L to "Absent",
+            9407850L to "Absent bond",
+        )
         val counts = mapOf(1L to 2, 9407480L to 3, FRIEND_TEATIME_CE_ID to 4, 2L to 1, 9407740L to 2)
         val options = friendCeOptions(counts, names)
         assertEquals(listOf(FRIEND_TEATIME_CE_ID, 9407740L, 9407480L, 2L, 1L), options.map { it.id })
@@ -118,11 +155,34 @@ class FriendListTest {
     }
 
     private val duelRoster =
-        FriendRoster(now, mapOf("9" to Friend("9", "Duel", 100, null, listOf(101L), listOf(201L), now - 60, listOf(
-        FriendSlot(101, 1, 800, ceId = 9000, ceLimitCount = 1, ce2Id = 9001, ce2LimitCount = 4, ce2Lv = 100),
-        FriendSlot(101, 2, 801, ceId = 9000, ceLimitCount = 4, ce2Id = 9001, ce2LimitCount = 0),
-        FriendSlot(101, 3, 802, ceId = 9002, ceLimitCount = 2),
-    ))))
+        FriendRoster(
+            now,
+            mapOf(
+                "9" to Friend(
+                    "9",
+                    "Duel",
+                    100,
+                    null,
+                    listOf(101L),
+                    listOf(201L),
+                    now - 60,
+                    listOf(
+                        FriendSlot(
+                            101,
+                            1,
+                            800,
+                            ceId = 9000,
+                            ceLimitCount = 1,
+                            ce2Id = 9001,
+                            ce2LimitCount = 4,
+                            ce2Lv = 100,
+                        ),
+                        FriendSlot(101, 2, 801, ceId = 9000, ceLimitCount = 4, ce2Id = 9001, ce2LimitCount = 0),
+                        FriendSlot(101, 3, 802, ceId = 9002, ceLimitCount = 2),
+                    ),
+                ),
+            ),
+        )
 
     private fun duelIds(filter: FriendFilter) =
         FriendList.select(duelRoster, filter, now).map { it.slot.svtId }.sorted()

@@ -1,20 +1,20 @@
 package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.locations.WeeklyVaultAnchor
-import io.github.lib_automata.Location
-import io.github.lib_automata.Region
-import java.io.File
-import kotlin.random.Random
+import io.github.fate_grand_automata.scripts.modules.VaultColor
+import io.github.fate_grand_automata.scripts.modules.VaultPanel
+import io.github.fate_grand_automata.scripts.modules.WeeklyVaultPolicy
 import io.github.fate_grand_automata.scripts.weekly.ListMotion
 import io.github.fate_grand_automata.scripts.weekly.ListScanFrame
 import io.github.fate_grand_automata.scripts.weekly.ListScrollbar
 import io.github.fate_grand_automata.scripts.weekly.ListSearchDirection
 import io.github.fate_grand_automata.scripts.weekly.ListSignature
-import kotlin.test.Test
-import io.github.fate_grand_automata.scripts.modules.VaultColor
-import io.github.fate_grand_automata.scripts.modules.VaultPanel
 import io.github.fate_grand_automata.scripts.weekly.WeeklyListScan
-import io.github.fate_grand_automata.scripts.modules.WeeklyVaultPolicy
+import io.github.lib_automata.Location
+import io.github.lib_automata.Region
+import java.io.File
+import kotlin.random.Random
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -30,17 +30,25 @@ class WeeklyVaultScanTest {
         val random = Random(id)
         return ListSignature(8, 8, ByteArray(64) { random.nextInt(256).toByte() })
     }
-    private fun frame(top: Boolean = false, bottom: Boolean = false, match: String? = null, valid: Boolean = true,
-        signature: ListSignature? = sig()) = ListScanFrame(valid, match, ListScrollbar.State(top, bottom), signature)
+    private fun frame(
+        top: Boolean = false,
+        bottom: Boolean = false,
+        match: String? = null,
+        valid: Boolean = true,
+        signature: ListSignature? = sig(),
+    ) = ListScanFrame(valid, match, ListScrollbar.State(top, bottom), signature)
 
     private fun scan(
         frames: List<ListScanFrame<String>>,
-        directions: MutableList<ListSearchDirection> = mutableListOf()
+        directions: MutableList<ListSearchDirection> = mutableListOf(),
     ): WeeklyListScan.ToEnd<String> {
         var i = 0
         return WeeklyListScan.runToEnd(
             { frames[minOf(i++, frames.lastIndex)] },
-            { d, _ -> directions += d; check(directions.size < 500) { "runaway scan" } }
+            { d, _ ->
+                directions += d
+                check(directions.size < 500) { "runaway scan" }
+            },
         )
     }
 
@@ -83,7 +91,7 @@ class WeeklyVaultScanTest {
     @Test fun `missing signatures never claim an end`() {
         val frames = listOf(frame(top = true, signature = null)) + List(40) { frame(signature = null) } + frame(
             bottom = true,
-            signature = null
+            signature = null,
         )
         assertEquals(WeeklyListScan.EndReason.ScrollbarBottom, scan(frames).end)
     }
@@ -132,7 +140,8 @@ class WeeklyVaultScanTest {
             frame(signature = rest),
             frame(signature = rest),
             frame(signature = rest, match = "Advanced"),
-            frame(match = "Beginner"))
+            frame(match = "Beginner"),
+        )
         val result = scan(frames, directions)
         assertNull(result.match)
         assertEquals(WeeklyListScan.EndReason.TopNotConfirmed, result.end)
@@ -147,7 +156,7 @@ class WeeklyVaultScanTest {
             frame(),
             frame(signature = rest),
             frame(signature = rest),
-            frame(signature = rest, top = true, match = "Beginner")
+            frame(signature = rest, top = true, match = "Beginner"),
         )
         assertEquals("Beginner", scan(frames).match)
     }
@@ -158,21 +167,20 @@ class WeeklyVaultScanTest {
             WeeklyListScan.run(
                 14,
                 { ListScanFrame(true, null as String?, ListScrollbar.State(false, false), sig()) },
-                { _, _ -> scrolls++ }
-            )
+                { _, _ -> scrolls++ },
+            ),
         )
         assertEquals(28, scrolls)
     }
 
-    private fun panel(y: Int, yellow: Boolean = true) =
-        VaultPanel(
-            WeeklyVaultAnchor(Location(2194, y)),
-            VaultColor(if (yellow) 43.5 else 6.0, 0.9),
-            null,
-            emptyList(),
-            null,
-            yellow
-        )
+    private fun panel(y: Int, yellow: Boolean = true) = VaultPanel(
+        WeeklyVaultAnchor(Location(2194, y)),
+        VaultColor(if (yellow) 43.5 else 6.0, 0.9),
+        null,
+        emptyList(),
+        null,
+        yellow,
+    )
 
     @Test fun `five yellow vault panels give the topmost whatever the order of the read`() {
         val beginner = panel(330)
@@ -183,7 +191,9 @@ class WeeklyVaultScanTest {
         assertNull(WeeklyVaultPolicy.topmostAccepted(five.map { it.copy(accepted = false) }))
         assertEquals(
             beginner.anchor,
-            WeeklyVaultPolicy.topmostAccepted(listOf(panel(100, yellow = false).copy(accepted = false)) + five)!!.anchor
+            WeeklyVaultPolicy.topmostAccepted(
+                listOf(panel(100, yellow = false).copy(accepted = false)) + five,
+            )!!.anchor,
         )
     }
 
@@ -208,9 +218,13 @@ class WeeklyVaultScanTest {
     }
 
     @Test fun `no step up to the visible list height can skip Beginner and the first accepted panel is Beginner`() {
-        for (events in listOf(0, 1, 5, 40)) for (y0 in 200..573 step 7) for (step in 100..1000 step 10) {
-            val first = firstAcceptedIndex(step, y0, events)
-            assertEquals(events, first, "events=$events y0=$y0 step=$step")
+        for (events in listOf(0, 1, 5, 40)) {
+            for (y0 in 200..573 step 7) {
+                for (step in 100..1000 step 10) {
+                    val first = firstAcceptedIndex(step, y0, events)
+                    assertEquals(events, first, "events=$events y0=$y0 step=$step")
+                }
+            }
         }
         // docs/qa/weekly-vault-scan.md
         assertTrue((200..573 step 7).any { y0 -> (1200..1400 step 10).any { firstAcceptedIndex(it, y0, 40) != 40 } })
@@ -220,7 +234,8 @@ class WeeklyVaultScanTest {
         nu.pattern.OpenCV.loadLocally()
         val mat = org.opencv.imgcodecs.Imgcodecs.imread(
             File(RepoFiles.referenceImage("Kr/weekly-vault/$name.webp").path).absolutePath,
-            org.opencv.imgcodecs.Imgcodecs.IMREAD_GRAYSCALE)
+            org.opencv.imgcodecs.Imgcodecs.IMREAD_GRAYSCALE,
+        )
         check(!mat.empty())
         val rows = 100 until 670
         return Array(rows.count()) { r ->
@@ -230,7 +245,7 @@ class WeeklyVaultScanTest {
     private fun signature(rows: List<ByteArray>) = ListSignature(
         rows[0].size,
         rows.size,
-        ByteArray(rows.size * rows[0].size).also { out -> rows.forEachIndexed { i, r -> r.copyInto(out, i * r.size) } }
+        ByteArray(rows.size * rows[0].size).also { out -> rows.forEachIndexed { i, r -> r.copyInto(out, i * r.size) } },
     )
 
     @Test fun `identical or jittered captures are unmoved and a list shifted by a scroll is not`() {

@@ -57,8 +57,15 @@ class SupportListFilterGrandTest {
     }
 
     private fun realGrand(
-        svt: Long, ce1: Long = 0, bond: Long = 0, ce3: Long = 0, change: Int? = null,
-        ce1Limit: Int = 4, ce3Limit: Int = 4, graph: Long = 10001, user: String = "43",
+        svt: Long,
+        ce1: Long = 0,
+        bond: Long = 0,
+        ce3: Long = 0,
+        change: Int? = null,
+        ce1Limit: Int = 4,
+        ce3Limit: Int = 4,
+        graph: Long = 10001,
+        user: String = "43",
     ): String {
         val parts = mutableListOf<String>()
         parts += """"afterTransformSvtInfo":null"""
@@ -66,10 +73,15 @@ class SupportListFilterGrandTest {
         parts += """"battleVoice":0,"grandSvt":1,"transformVal":0"""
         parts += """"randomLimitCountTargets":[],"classPassive":[3,4]"""
         parts +=
-            """"equipTarget1":${equip(ce1, ce1Limit)},"equipTarget2":${equip(bond, lv = 80)},"equipTarget3":${equip(ce3, ce3Limit)}"""
+            """"equipTarget1":${equip(
+                ce1,
+                ce1Limit,
+            )},"equipTarget2":${equip(bond, lv = 80)},"equipTarget3":${equip(ce3, ce3Limit)}"""
         parts += """"commandCode":[],"commandCardParam":[1,2,3,4,5],"appendPassiveSkill":[{"skillId":1,"skillLv":10}]"""
         parts +=
-            """"script":{${change?.let { """"equipTarget2SkillChange":$it,""" } ?: ""}"isSetClassBoardBaseIds":[]},"eventSvtPoint":0,"imagePartsGroupInfo":[]"""
+            """"script":{${change?.let {
+                """"equipTarget2SkillChange":$it,"""
+            } ?: ""}"isSetClassBoardBaseIds":[]},"eventSvtPoint":0,"imagePartsGroupInfo":[]"""
         parts += """"grandGraphId":$graph,"isSetClassBoardBaseIds":[]"""
         parts +=
             """"userId":555,"userSvtId":$user,"svtId":$svt,"limitCount":4,"lv":120,"exp":10,"hp":11,"atk":12,"adjustHp":1,"adjustAtk":2"""
@@ -84,20 +96,27 @@ class SupportListFilterGrandTest {
     private fun follower(
         id: String,
         type: Int = 1,
-        main: Map<Pair<Int,
-        Int>,
-        String> = emptyMap(),
+        main: Map<
+            Pair<
+                Int,
+                Int,
+                >,
+            String,
+            > = emptyMap(),
         grand: List<String> = emptyList(),
         boards: String? = null,
         event: Map<Pair<Int, Int>, String> = emptyMap(),
-    ) =
-        """{"type":$type,"userId":"$id","mainSupportDeckIds":[1,2,3],"eventSupportDeckIds":[4],""" +
+    ) = """{"type":$type,"userId":"$id","mainSupportDeckIds":[1,2,3],"eventSupportDeckIds":[4],""" +
         """"userSvtLeaderHash":[${realHash(main).joinToString(",")}],""" +
         """"eventUserSvtLeaderHash":[${if (event.isEmpty()) "" else realHash(event).joinToString(",")}],""" +
-        """"userSvtGrandHash":[${grand.joinToString(",")}]${boards?.let { ""","userClassBoardInfo":$it""" }.orEmpty()}}"""
+        """"userSvtGrandHash":[${grand.joinToString(",")}]${boards?.let {
+            ""","userClassBoardInfo":$it"""
+        }.orEmpty()}}"""
 
     private fun body(vararg followers: String) =
-        """{"response":[{"resCode":"00"}],"cache":{"updated":{"userFollower":[{"userId":"me","followerInfo":[${followers.joinToString(",")}]}]},"serverTime":1}}"""
+        """{"response":[{"resCode":"00"}],"cache":{"updated":{"userFollower":[{"userId":"me","followerInfo":[${followers.joinToString(
+            ",",
+        )}]}]},"serverTime":1}}"""
 
     private fun kept(text: String, criteria: SupportListCriteria): List<String>? {
         val r = SupportListFilter.apply(text.toByteArray(), null, criteria) ?: return null
@@ -105,10 +124,9 @@ class SupportListFilterGrandTest {
         return infos(root).map { it.jsonObject["userId"]!!.jsonPrimitive.content }
     }
 
-    private fun infos(root: JsonObject) =
-        root["cache"]!!.jsonObject["updated"]!!.jsonObject[
-            "userFollower"
-        ]!!.jsonArray[0].jsonObject["followerInfo"]!!.jsonArray
+    private fun infos(root: JsonObject) = root["cache"]!!.jsonObject["updated"]!!.jsonObject[
+        "userFollower",
+    ]!!.jsonArray[0].jsonObject["followerInfo"]!!.jsonArray
 
     // #720
     private fun assertGrandEntries(text: String, criteria: SupportListCriteria, expected: Map<String, List<Int>>) {
@@ -136,7 +154,7 @@ class SupportListFilterGrandTest {
             follower(
                 "grand",
                 main = mapOf((1 to 1) to realSlot(100, 1, 1)),
-                grand = listOf(realGrand(999), realGrand(100))
+                grand = listOf(realGrand(999), realGrand(100)),
             ),
             follower("otherGrand", grand = listOf(realGrand(999))),
         )
@@ -165,18 +183,26 @@ class SupportListFilterGrandTest {
     }
 
     private fun jpBoards(
-        grandSquares: Map<Int,
-        Int>,
+        grandSquares: Map<
+            Int,
+            Int,
+            >,
         omitGrand: Set<Int> = emptySet(),
-        released: Map<Int,
-        List<Int>> = JP_RELEASED
+        released: Map<
+            Int,
+            List<Int>,
+            > = JP_RELEASED,
     ): String {
         val normal = released.map { (base, classes) ->
-            """{"classBoardBaseId":$base,"squareIds":[${(1..62).joinToString(",")}],"releasedClassIds":[${classes.joinToString(",")}]}"""
+            """{"classBoardBaseId":$base,"squareIds":[${(1..62).joinToString(
+                ",",
+            )}],"releasedClassIds":[${classes.joinToString(",")}]}"""
         }
         val grand = (1..9).filter { it !in omitGrand }.map { n ->
             val squares = grandSquares[n] ?: 0
-            """{"classBoardBaseId":${10000 + n},"squareIds":[${(1..squares).joinToString(",") { "${n * 100 + it}" }}],"releasedClassIds":[${released[n].orEmpty().joinToString(",") { "${10000 + it}" }}]}"""
+            """{"classBoardBaseId":${10000 + n},"squareIds":[${(1..squares).joinToString(",") {
+                "${n * 100 + it}"
+            }}],"releasedClassIds":[${released[n].orEmpty().joinToString(",") { "${10000 + it}" }}]}"""
         }
         return (normal + grand).joinToString(",", "[", "]")
     }
@@ -192,7 +218,7 @@ class SupportListFilterGrandTest {
             28,
             33,
             38,
-            40
+            40,
         ).associateWith { 9 }
         for ((cls, board) in boardOf) {
             val svt = 1000L + cls
@@ -202,18 +228,18 @@ class SupportListFilterGrandTest {
                 follower(
                     "otherBoardsComplete",
                     grand = listOf(realGrand(svt)),
-                    boards = jpBoards((1..9).filter { it != board }.associateWith { 16 } + (board to 12))
+                    boards = jpBoards((1..9).filter { it != board }.associateWith { 16 } + (board to 12)),
                 ),
                 follower("fifteen", grand = listOf(realGrand(svt)), boards = jpBoards(mapOf(board to 15))),
                 follower(
                     "missing",
                     grand = listOf(realGrand(svt)),
-                    boards = jpBoards((1..9).associateWith { 16 }, omitGrand = setOf(board))
+                    boards = jpBoards((1..9).associateWith { 16 }, omitGrand = setOf(board)),
                 ),
                 follower(
                     "normalSlot",
                     main = mapOf((1 to 1) to realSlot(svt, 1, 1)),
-                    boards = jpBoards(mapOf(board to 16))
+                    boards = jpBoards(mapOf(board to 16)),
                 ),
             )
             assertEquals(listOf("complete"), kept(text, c), "class $cls")
@@ -238,12 +264,12 @@ class SupportListFilterGrandTest {
             follower(
                 "foreigner",
                 grand = listOf(realGrand(125)),
-                boards = jpBoards(mapOf(9 to 16), released = onlyAlterEgo)
+                boards = jpBoards(mapOf(9 to 16), released = onlyAlterEgo),
             ),
             follower(
                 "incomplete",
                 grand = listOf(realGrand(125)),
-                boards = jpBoards(mapOf(9 to 15), released = onlyAlterEgo)
+                boards = jpBoards(mapOf(9 to 15), released = onlyAlterEgo),
             ),
         )
         assertEquals(listOf("foreigner"), kept(text, c))
@@ -256,11 +282,11 @@ class SupportListFilterGrandTest {
                     follower(
                         "moved",
                         grand = listOf(realGrand(125)),
-                        boards = jpBoards(mapOf(1 to 16), released = moved)
-                    )
+                        boards = jpBoards(mapOf(1 to 16), released = moved),
+                    ),
                 ),
-                c
-            )
+                c,
+            ),
         )
         val r = assertNotNull(
             SupportListFilter.apply(
@@ -268,12 +294,12 @@ class SupportListFilterGrandTest {
                     follower(
                         "moved",
                         grand = listOf(realGrand(125)),
-                        boards = jpBoards(mapOf(1 to 16), released = moved)
-                    )
+                        boards = jpBoards(mapOf(1 to 16), released = moved),
+                    ),
                 ).toByteArray(),
                 null,
-                c
-            )
+                c,
+            ),
         )
         assertEquals(SupportListCounts(1, 0, 1, 0, placeholderKept = true), r.counts)
     }
@@ -300,7 +326,7 @@ class SupportListFilterGrandTest {
             28,
             33,
             38,
-            40
+            40,
         ).associateWith { 9 }
         for ((cls, board) in expected) assertEquals(board, SupportListFilter.grandBoardOf(cls), "class $cls")
         assertNull(SupportListFilter.grandBoardOf(39))
@@ -312,7 +338,7 @@ class SupportListFilterGrandTest {
             setOf(100L, 200L),
             grandServant = true,
             grandScore16 = true,
-            servantClassIds = mapOf(100L to 1)
+            servantClassIds = mapOf(100L to 1),
         )
         val text = body(
             follower("known", grand = listOf(realGrand(100)), boards = jpBoards(mapOf(1 to 16))),
@@ -327,15 +353,15 @@ class SupportListFilterGrandTest {
         val odd = listOf(
             "squareIdsNotAnArray" to good.replace(
                 """"classBoardBaseId":10002,"squareIds":[]""",
-                """"classBoardBaseId":10002,"squareIds":3"""
+                """"classBoardBaseId":10002,"squareIds":3""",
             ),
             "squareIdAString" to good.replace(
                 """"classBoardBaseId":10002,"squareIds":[]""",
-                """"classBoardBaseId":10002,"squareIds":["1"]"""
+                """"classBoardBaseId":10002,"squareIds":["1"]""",
             ),
             "baseIdOutsideTheGrandRange" to good.replace(
                 """"classBoardBaseId":10002,""",
-                """"classBoardBaseId":10010,"""
+                """"classBoardBaseId":10010,""",
             ),
             "anotherLargeBaseId" to good.replace(""""classBoardBaseId":10002,""", """"classBoardBaseId":1700000002,"""),
             "baseIdAString" to good.replace(""""classBoardBaseId":10002,""", """"classBoardBaseId":"10002","""),
@@ -352,9 +378,9 @@ class SupportListFilterGrandTest {
                 listOf("ok", "odd"),
                 kept(
                     body(*base, follower("odd", grand = listOf(realGrand(100)), boards = boards)),
-                    c.copy(grandScore16 = false)
+                    c.copy(grandScore16 = false),
                 ),
-                name
+                name,
             )
         }
     }
@@ -363,7 +389,9 @@ class SupportListFilterGrandTest {
         val c = grand16(mapOf(100L to 1)).copy(classScore62 = true)
         val partialSaber = JP_RELEASED.map { (base, classes) ->
             val squares = if (base == 1) 30 else 62
-            """{"classBoardBaseId":$base,"squareIds":[${(1..squares).joinToString(",")}],"releasedClassIds":[${classes.joinToString(",")}]}"""
+            """{"classBoardBaseId":$base,"squareIds":[${(1..squares).joinToString(
+                ",",
+            )}],"releasedClassIds":[${classes.joinToString(",")}]}"""
         } + """{"classBoardBaseId":10001,"squareIds":[${(1..16).joinToString(",")}],"releasedClassIds":[10001]}"""
         val text = body(
             follower("both", grand = listOf(realGrand(100)), boards = jpBoards(mapOf(1 to 16))),
@@ -402,9 +430,9 @@ class SupportListFilterGrandTest {
                 listOf("np", "default"),
                 kept(
                     body(*base, follower("odd", grand = listOf(realGrand(100, ce1 = 9, bond = 50, change = value)))),
-                    ceCriteria
+                    ceCriteria,
                 ),
-                "value $value"
+                "value $value",
             )
         }
         assertEquals(listOf("np"), kept(body(*base), ceCriteria.copy(bondCeEffect = BondCEEffectEnum.NP)))
@@ -427,7 +455,7 @@ class SupportListFilterGrandTest {
             setOf(100L),
             grandServant = true,
             bondCeEffect = BondCEEffectEnum.NP,
-            bothCeSlots = true
+            bothCeSlots = true,
         )
         val text = body(
             follower("a", grand = listOf(realGrand(100))),
@@ -442,11 +470,11 @@ class SupportListFilterGrandTest {
             "bondNotAnObject" to ok.replace(""""equipTarget2":${equip(50, lv = 80)}""", """"equipTarget2":"x""""),
             "bondSvtIdAString" to ok.replace(
                 """"equipTarget2":${equip(50, lv = 80)}""",
-                """"equipTarget2":{"svtId":"50"}"""
+                """"equipTarget2":{"svtId":"50"}""",
             ),
             "scriptNotAnObject" to ok.replace(
                 """"script":{"equipTarget2SkillChange":1,"isSetClassBoardBaseIds":[]}""",
-                """"script":"x""""
+                """"script":"x"""",
             ),
             "changeAString" to ok.replace(""""equipTarget2SkillChange":1""", """"equipTarget2SkillChange":"1""""),
             "changeNotAnInteger" to ok.replace(""""equipTarget2SkillChange":1""", """"equipTarget2SkillChange":1.5"""),
@@ -460,9 +488,9 @@ class SupportListFilterGrandTest {
             assertNull(
                 kept(
                     body(*base, follower("odd", grand = listOf(entry))),
-                    np.copy(bondCeEffect = BondCEEffectEnum.Default)
+                    np.copy(bondCeEffect = BondCEEffectEnum.Default),
                 ),
-                name
+                name,
             )
         }
         assertEquals(listOf("ok", "odd"), kept(body(*base, follower("odd", grand = listOf(odd[2].second))), ceCriteria))
@@ -496,8 +524,14 @@ class SupportListFilterGrandTest {
 
     @Test fun everyGrandConditionTogetherKeepsOnlyAFollowerWithOneEntryMeetingAll() {
         val c = SupportListCriteria(
-            setOf(100L), setOf(7L), ceMlb = true, grandServant = true, grandScore16 = true,
-            bondCeEffect = BondCEEffectEnum.NP, bothCeSlots = true, servantClassIds = mapOf(100L to 2),
+            setOf(100L),
+            setOf(7L),
+            ceMlb = true,
+            grandServant = true,
+            grandScore16 = true,
+            bondCeEffect = BondCEEffectEnum.NP,
+            bothCeSlots = true,
+            servantClassIds = mapOf(100L to 2),
         )
         val boards = jpBoards(mapOf(2 to 16))
         val all = realGrand(100, ce1 = 7, ce3 = 7, bond = 50, change = 1)
@@ -507,7 +541,7 @@ class SupportListFilterGrandTest {
             follower(
                 "split",
                 grand = listOf(realGrand(100, ce1 = 7, bond = 50, change = 1), realGrand(100, ce3 = 7)),
-                boards = boards
+                boards = boards,
             ),
             follower("no16", grand = listOf(all), boards = jpBoards(mapOf(2 to 15))),
         )
@@ -527,7 +561,7 @@ class SupportListFilterGrandTest {
     private fun keyedFollower(id: String, main: Map<Pair<Int, Int>, String>, grand: Map<String, String>) =
         follower(id, main = main).replace(
             """"userSvtGrandHash":[]""",
-            """"userSvtGrandHash":${grand.entries.joinToString(",", "{", "}") { """"${it.key}":${it.value}""" }}"""
+            """"userSvtGrandHash":${grand.entries.joinToString(",", "{", "}") { """"${it.key}":${it.value}""" }}""",
         )
 
     private fun firstOut(text: String, criteria: SupportListCriteria): Pair<JsonObject, JsonObject> {
@@ -544,8 +578,8 @@ class SupportListFilterGrandTest {
                     realGrand(100, graph = 10001),
                     realGrand(999, graph = 10002),
                     realGrand(100, graph = 10003),
-                    realGrand(998, graph = 10004)
-                )
+                    realGrand(998, graph = 10004),
+                ),
             ),
             follower("gone", grand = listOf(realGrand(997))),
         )
@@ -561,7 +595,7 @@ class SupportListFilterGrandTest {
             "3" to realGrand(100, graph = 10003),
             "1" to realGrand(999),
             "7" to realGrand(998, graph = 10007),
-            "2" to realGrand(100, graph = 10002)
+            "2" to realGrand(100, graph = 10002),
         )
         val text = body(keyedFollower("a", emptyMap(), grand), follower("gone"))
         val (before, after) = firstOut(text, grandOn)
@@ -576,12 +610,12 @@ class SupportListFilterGrandTest {
             follower(
                 "a",
                 main = mapOf((1 to 1) to realSlot(100, 1, 1)),
-                grand = listOf(realGrand(100), realGrand(100, graph = 10002))
+                grand = listOf(realGrand(100), realGrand(100, graph = 10002)),
             ),
             keyedFollower(
                 "k",
                 mapOf((1 to 1) to realSlot(100, 1, 1)),
-                linkedMapOf("1" to realGrand(100), "2" to realGrand(100, graph = 10002))
+                linkedMapOf("1" to realGrand(100), "2" to realGrand(100, graph = 10002)),
             ),
         )
         val root = Json.parseToJsonElement(text).jsonObject
@@ -600,12 +634,12 @@ class SupportListFilterGrandTest {
             follower(
                 "array",
                 main = mapOf((1 to 1) to realSlot(100, 1, 1)),
-                grand = listOf(realGrand(999), realGrand(998, graph = 10002))
+                grand = listOf(realGrand(999), realGrand(998, graph = 10002)),
             ),
             keyedFollower(
                 "keyed",
                 mapOf((1 to 1) to realSlot(100, 1, 1)),
-                linkedMapOf("1" to realGrand(999), "2" to realGrand(998, graph = 10002))
+                linkedMapOf("1" to realGrand(999), "2" to realGrand(998, graph = 10002)),
             ),
         )
         val r = assertNotNull(SupportListFilter.apply(text.toByteArray(), null, c))
@@ -614,7 +648,7 @@ class SupportListFilterGrandTest {
         assertEquals("{}", out[1].jsonObject["userSvtGrandHash"].toString())
         assertEquals(
             Json.parseToJsonElement(realSlot(100, 1, 1)),
-            out[0].jsonObject["userSvtLeaderHash"]!!.jsonArray[1]
+            out[0].jsonObject["userSvtLeaderHash"]!!.jsonArray[1],
         )
         assertEquals(SupportListCounts(2, 2, 6, 2), r.counts)
     }
@@ -625,13 +659,13 @@ class SupportListFilterGrandTest {
             follower(
                 "gone",
                 main = mapOf((1 to 1) to realSlot(999, 1, 1)),
-                grand = listOf(realGrand(999), realGrand(998, graph = 10002))
+                grand = listOf(realGrand(999), realGrand(998, graph = 10002)),
             ),
         )
         assertGrandEntries(text, grandOn, mapOf("stays" to listOf(0)))
         assertEquals(
             SupportListCounts(2, 1, 4, 1),
-            assertNotNull(SupportListFilter.apply(text.toByteArray(), null, grandOn)).counts
+            assertNotNull(SupportListFilter.apply(text.toByteArray(), null, grandOn)).counts,
         )
     }
 
@@ -640,7 +674,7 @@ class SupportListFilterGrandTest {
             follower(
                 "a",
                 main = mapOf((1 to 1) to realSlot(100, 1, 1)),
-                grand = listOf(realGrand(100), realGrand(100, graph = 10002))
+                grand = listOf(realGrand(100), realGrand(100, graph = 10002)),
             ),
             follower("b", type = 2, grand = listOf(realGrand(100))),
         )
@@ -653,7 +687,7 @@ class SupportListFilterGrandTest {
             follower(
                 "a",
                 main = mapOf((1 to 1) to realSlot(100, 1, 1)),
-                grand = listOf(realGrand(999), realGrand(100, graph = 10002))
+                grand = listOf(realGrand(999), realGrand(100, graph = 10002)),
             ),
             follower("b", grand = listOf(realGrand(100, ce1 = 7), realGrand(100, ce1 = 9, graph = 10002))),
         )
@@ -666,8 +700,8 @@ class SupportListFilterGrandTest {
             follower(
                 "a",
                 main = mapOf((1 to 1) to realSlot(999, 1, 1), (2 to 3) to realSlot(998, 2, 3)),
-                grand = listOf(realGrand(999), realGrand(100, graph = 10002))
-            )
+                grand = listOf(realGrand(999), realGrand(100, graph = 10002)),
+            ),
         )
         val r = assertNotNull(SupportListFilter.apply(text.toByteArray(), null, grandOn))
         val out = infos(Json.parseToJsonElement(String(r.wire)).jsonObject)[0].jsonObject
@@ -682,18 +716,18 @@ class SupportListFilterGrandTest {
         for (svt in listOf("0", "-1")) {
             val empty = realGrand(100).replace(
                 """"svtId":100,"limitCount":4,"lv":120""",
-                """"svtId":$svt,"limitCount":4,"lv":120"""
+                """"svtId":$svt,"limitCount":4,"lv":120""",
             )
             assertTrue(empty != realGrand(100), svt)
             val text = body(
                 follower("z", grand = listOf(realGrand(999), empty, realGrand(100, graph = 10002))),
-                follower("gone", grand = listOf(empty))
+                follower("gone", grand = listOf(empty)),
             )
             assertGrandEntries(text, grandOn, mapOf("z" to listOf(1, 2)))
             assertEquals(
                 SupportListCounts(2, 1, 2, 1),
                 assertNotNull(SupportListFilter.apply(text.toByteArray(), null, grandOn)).counts,
-                svt
+                svt,
             )
         }
     }
@@ -701,18 +735,18 @@ class SupportListFilterGrandTest {
     @Test fun aGrandContainerOfAnotherKindLeavesTheWholeResponseUnchanged() {
         val base = arrayOf(
             follower("ok", grand = listOf(realGrand(100), realGrand(999, graph = 10002))),
-            follower("gone", grand = listOf(realGrand(999)))
+            follower("gone", grand = listOf(realGrand(999))),
         )
         for (odd in listOf("null", "5", "\"x\"", "true")) {
             val f = follower("odd", main = mapOf((1 to 1) to realSlot(100, 1, 1))).replace(
                 """"userSvtGrandHash":[]""",
-                """"userSvtGrandHash":$odd"""
+                """"userSvtGrandHash":$odd""",
             )
             assertTrue(f.contains(""""userSvtGrandHash":$odd"""), odd)
             assertNull(SupportListFilter.apply(body(*base, f).toByteArray(), null, grandOn), odd)
             assertNull(
                 SupportListFilter.apply(body(*base, f).toByteArray(), null, SupportListCriteria(setOf(100L))),
-                odd
+                odd,
             )
         }
         val absent =
@@ -724,27 +758,27 @@ class SupportListFilterGrandTest {
     @Test fun aGrandEntryThatIsNotAnObjectLeavesTheWholeResponseUnchanged() {
         val base = arrayOf(
             follower("ok", grand = listOf(realGrand(100), realGrand(999, graph = 10002))),
-            follower("gone", grand = listOf(realGrand(999)))
+            follower("gone", grand = listOf(realGrand(999))),
         )
         for (odd in listOf("5", "null", "[]", "\"x\"")) {
             assertNull(
                 SupportListFilter.apply(
                     body(*base, follower("odd", grand = listOf(realGrand(100), odd))).toByteArray(),
                     null,
-                    grandOn
+                    grandOn,
                 ),
-                odd
+                odd,
             )
             assertNull(
                 SupportListFilter.apply(
                     body(
                         *base,
-                        keyedFollower("odd", emptyMap(), linkedMapOf("1" to realGrand(100), "2" to odd))
+                        keyedFollower("odd", emptyMap(), linkedMapOf("1" to realGrand(100), "2" to odd)),
                     ).toByteArray(),
                     null,
-                    grandOn
+                    grandOn,
                 ),
-                odd
+                odd,
             )
         }
     }
@@ -773,14 +807,17 @@ class SupportListFilterGrandTest {
     @Test fun aGrandEntryOfTheUserServantOfAMatchingLeaderSlotStaysWhileOtherNonMatchingEntriesGo() {
         val text = body(
             follower(
-                "a", main = mapOf((1 to 1) to realSlot(100, 1, 1, ce = 7, user = "501")),
+                "a",
+                main = mapOf((1 to 1) to realSlot(100, 1, 1, ce = 7, user = "501")),
                 grand = listOf(
-                    realGrand(100, ce1 = 9, user = "501"), realGrand(999, user = "502", graph = 10002),
-                    realGrand(100, ce1 = 7, user = "503", graph = 10003), realGrand(
+                    realGrand(100, ce1 = 9, user = "501"),
+                    realGrand(999, user = "502", graph = 10002),
+                    realGrand(100, ce1 = 7, user = "503", graph = 10003),
+                    realGrand(
                         100,
                         ce1 = 9,
                         user = "504",
-                        graph = 10004
+                        graph = 10004,
                     ),
                 ),
             ),
@@ -789,16 +826,17 @@ class SupportListFilterGrandTest {
         assertGrandEntries(text, ceOnly, mapOf("a" to listOf(0, 2)))
         assertEquals(
             SupportListCounts(2, 1, 6, 3),
-            assertNotNull(SupportListFilter.apply(text.toByteArray(), null, ceOnly)).counts
+            assertNotNull(SupportListFilter.apply(text.toByteArray(), null, ceOnly)).counts,
         )
     }
 
     @Test fun aLeaderSlotThatDoesNotMatchProtectsNothing() {
         val text = body(
             follower(
-                "a", main = mapOf((1 to 1) to realSlot(100, 1, 1, ce = 8, user = "501")),
+                "a",
+                main = mapOf((1 to 1) to realSlot(100, 1, 1, ce = 8, user = "501")),
                 grand =
-                    listOf(realGrand(100, ce1 = 9, user = "501"), realGrand(100, ce1 = 7, user = "503", graph = 10002)),
+                listOf(realGrand(100, ce1 = 9, user = "501"), realGrand(100, ce1 = 7, user = "503", graph = 10002)),
             ),
         )
         assertGrandEntries(text, ceOnly, mapOf("a" to listOf(1)))
@@ -807,7 +845,8 @@ class SupportListFilterGrandTest {
     @Test fun withGrandOnlyCriteriaTheBlankedLeaderSlotProtectsNothing() {
         val text = body(
             follower(
-                "a", main = mapOf((1 to 1) to realSlot(100, 1, 1, user = "501")),
+                "a",
+                main = mapOf((1 to 1) to realSlot(100, 1, 1, user = "501")),
                 grand = listOf(realGrand(999, user = "501"), realGrand(100, user = "502", graph = 10002)),
             ),
         )
@@ -819,12 +858,12 @@ class SupportListFilterGrandTest {
             follower(
                 "a",
                 event = mapOf((1 to 1) to realSlot(100, 1, 1, user = "601")),
-                grand = listOf(realGrand(999, user = "601"), realGrand(998, user = "602", graph = 10002))
+                grand = listOf(realGrand(999, user = "601"), realGrand(998, user = "602", graph = 10002)),
             ),
             follower(
                 "b",
                 event = mapOf((1 to 1) to realSlot(100, 1, 1, user = "701")),
-                grand = listOf(realGrand(999, user = "701"))
+                grand = listOf(realGrand(999, user = "701")),
             ),
             follower("gone", grand = listOf(realGrand(999, user = "601"))),
         )
@@ -834,8 +873,13 @@ class SupportListFilterGrandTest {
     @Test fun leaderSlotsAreDecidedBeforeTheGrandHashWhateverTheKeyOrder() {
         val grandFirst =
             """{"type":1,"userId":"o","userSvtGrandHash":[${realGrand(999, user = "501")},""" +
-            """${realGrand(998, user = "502", graph = 10002)}],""" +
-            """"userSvtLeaderHash":[${realSlot(100, 1, 1, user = "501")},${realSlot(997, 1, 2, user = "503")}],"eventUserSvtLeaderHash":[]}"""
+                """${realGrand(998, user = "502", graph = 10002)}],""" +
+                """"userSvtLeaderHash":[${realSlot(
+                    100,
+                    1,
+                    1,
+                    user = "501",
+                )},${realSlot(997, 1, 2, user = "503")}],"eventUserSvtLeaderHash":[]}"""
         val text = body(grandFirst)
         assertGrandEntries(text, SupportListCriteria(setOf(100L)), mapOf("o" to listOf(0)))
         val (before, after) = firstOut(text, SupportListCriteria(setOf(100L)))
@@ -863,7 +907,7 @@ class SupportListFilterGrandTest {
             val withLeader = follower(
                 "a",
                 main = mapOf((1 to 1) to realSlot(100, 1, 1, ce = 7, user = "501")),
-                grand = listOf(entry)
+                grand = listOf(entry),
             )
             assertNull(SupportListFilter.apply(body(withLeader, gone).toByteArray(), null, ceOnly), user)
             val grandOnly = follower("a", grand = listOf(entry, realGrand(100, ce1 = 7, user = "503", graph = 10002)))
@@ -874,12 +918,12 @@ class SupportListFilterGrandTest {
                     follower(
                         "a",
                         main = mapOf((1 to 1) to realSlot(100, 1, 1, ce = 7, user = "501")),
-                        grand = listOf(matching)
+                        grand = listOf(matching),
                     ),
-                    gone
+                    gone,
                 ),
                 ceOnly,
-                mapOf("a" to listOf(0))
+                mapOf("a" to listOf(0)),
             )
         }
     }
@@ -892,7 +936,7 @@ class SupportListFilterGrandTest {
             setOf(7L),
             grandServant = true,
             bondCeEffect = BondCEEffectEnum.NP,
-            bothCeSlots = true
+            bothCeSlots = true,
         )
         val first = follower("a", main = mapOf((1 to 1) to realSlot(100, 1, 1, ce = 7)))
         val text = body(
@@ -901,7 +945,7 @@ class SupportListFilterGrandTest {
             follower(
                 "c",
                 type = 2,
-                main = mapOf((2 to 3) to realSlot(100, 2, 3, ce = 7), (1 to 2) to realSlot(998, 1, 2))
+                main = mapOf((2 to 3) to realSlot(100, 2, 3, ce = 7), (1 to 2) to realSlot(998, 1, 2)),
             ),
         )
         for (c in listOf(strictGrand, grandOn, grandOn.copy(grandScore16 = true, servantClassIds = mapOf(100L to 1)))) {
@@ -937,8 +981,12 @@ class SupportListFilterGrandTest {
     @Test fun aServantNobodyHasKeepsTheFirstFollowerWithoutServants() {
         val npc = """{"type":3,"userId":"npc","userSvtLeaderHash":[${realSlot(500, 1, 1)}]}"""
         val first =
-            follower("a", main = mapOf((1 to 1) to realSlot(300, 1, 1)), grand = listOf(realGrand(300), realGrand(0)),
-            event = mapOf((1 to 2) to realSlot(301, 1, 2)))
+            follower(
+                "a",
+                main = mapOf((1 to 1) to realSlot(300, 1, 1)),
+                grand = listOf(realGrand(300), realGrand(0)),
+                event = mapOf((1 to 2) to realSlot(301, 1, 2)),
+            )
         val text = body(npc, first, follower("b", type = 2, main = mapOf((1 to 1) to realSlot(400, 1, 1))))
         val (kept, counts) = onlyFollower(text, SupportListCriteria(setOf(100L)))
         assertEquals("a", kept["userId"]!!.jsonPrimitive.content)
@@ -965,7 +1013,7 @@ class SupportListFilterGrandTest {
         val first = follower("a", main = mapOf((1 to 1) to realSlot(100, 1, 1)), grand = listOf(realGrand(999)))
         val keyed = first.replace(
             """"userSvtGrandHash":[${realGrand(999)}]""",
-            """"userSvtGrandHash":{"1":${realGrand(999)}}"""
+            """"userSvtGrandHash":{"1":${realGrand(999)}}""",
         )
         for ((received, empty) in listOf(first to "[]", keyed to "{}")) {
             val text = body(received, follower("b", grand = listOf(realGrand(998))))
@@ -979,31 +1027,35 @@ class SupportListFilterGrandTest {
     @Test fun oneMatchingFollowerKeepsTheRulesOfToday() {
         val text = body(
             follower("a", main = mapOf((1 to 1) to realSlot(999, 1, 1))),
-            follower("b", main = mapOf((1 to 1) to realSlot(100, 1, 1)))
+            follower("b", main = mapOf((1 to 1) to realSlot(100, 1, 1))),
         )
         assertEquals(listOf("b"), kept(text, SupportListCriteria(setOf(100L))))
         assertEquals(
             false,
-            SupportListFilter.apply(text.toByteArray(), null, SupportListCriteria(setOf(100L)))!!.counts.placeholderKept
+            SupportListFilter.apply(
+                text.toByteArray(),
+                null,
+                SupportListCriteria(setOf(100L)),
+            )!!.counts.placeholderKept,
         )
     }
 
     @Test fun aFirstFollowerThatCannotBeBlankedSafelyPassesTheResponseUnchanged() {
         val odd = follower("a", main = mapOf((1 to 1) to realSlot(999, 1, 1))).replace(
             """"eventUserSvtLeaderHash":[]""",
-            """"eventUserSvtLeaderHash":null"""
+            """"eventUserSvtLeaderHash":null""",
         )
         assertNull(
             SupportListFilter.apply(
                 body(odd, follower("b", main = mapOf((1 to 1) to realSlot(998, 1, 1)))).toByteArray(),
                 null,
-                SupportListCriteria(setOf(100L))
-            )
+                SupportListCriteria(setOf(100L)),
+            ),
         )
         val unseen =
             follower("a", main = mapOf((1 to 1) to realSlot(999, 1, 1))).replace(""""svtId":999""", """"svtId":"999"""")
         assertNull(
-            SupportListFilter.apply(body(unseen, follower("b")).toByteArray(), null, SupportListCriteria(setOf(100L)))
+            SupportListFilter.apply(body(unseen, follower("b")).toByteArray(), null, SupportListCriteria(setOf(100L))),
         )
     }
 

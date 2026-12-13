@@ -1,10 +1,15 @@
 package io.github.fate_grand_automata.scripts.capture
 
-import java.io.File
-import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -12,11 +17,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.jsonObject
 
 // #258
 class AccountStateCompactTest {
@@ -27,22 +27,29 @@ class AccountStateCompactTest {
     private fun both(
         target: String,
         text: String,
-        previous: Pair<AccountState?,
-        OldAccountState?>,
-        now: Long
-    ): Pair<AccountState?,
-    OldAccountState?> {
+        previous: Pair<
+            AccountState?,
+            OldAccountState?,
+            >,
+        now: Long,
+    ): Pair<
+        AccountState?,
+        OldAccountState?,
+        > {
         val tree = obj(text)
         return AccountState.reduce(previous.first, target, tree, now) to OldAccountState.reduce(
             previous.second,
             target,
             tree,
-            now
+            now,
         )
     }
 
     private fun assertEqualStates(new: AccountState?, old: OldAccountState?) {
-        if (old == null) { assertNull(new); return }
+        if (old == null) {
+            assertNull(new)
+            return
+        }
         assertNotNull(new)
         assertEquals(Json.encodeToString(old), new.toJson())
         assertEquals(old.tables, new.tables.toMap())
@@ -52,9 +59,9 @@ class AccountStateCompactTest {
     }
 
     private val sequence = listOf(
-        "/battle/result" to """{"cache":{"updated":{"userItem":[{"userId":"7001","itemId":100,"num":5},{"userId":"7001","itemId":5000,"num":1}],
-            "userGame":[{"userId":"7001","name":"Renamed","lv":121}],"newTable":[{"id":1,"v":1}]},"serverTime":1800000100}}"""
-            ,
+        "/battle/result" to
+            """{"cache":{"updated":{"userItem":[{"userId":"7001","itemId":100,"num":5},{"userId":"7001","itemId":5000,"num":1}],
+            "userGame":[{"userId":"7001","name":"Renamed","lv":121}],"newTable":[{"id":1,"v":1}]},"serverTime":1800000100}}""",
         "/x" to """{"cache":{"updated":{"userItem":[{"userId":"7001","itemId":100,"num":5}]}}}""",
         "/x" to """{"cache":{"updated":{"userItem":[]}}}""",
         "/x" to """{"cache":{"updated":{"emptyNew":[]}}}""",
@@ -92,7 +99,7 @@ class AccountStateCompactTest {
         assertFalse(AccountState.fromStreamChecked(text.byteInputStream()).second)
         val legacy = text.replaceFirst(
             "\"tables\":{",
-            "\"tables\":{\"otherUserGame\":[{\"userId\":\"11\"}],\"userFollower\":[],"
+            "\"tables\":{\"otherUserGame\":[{\"userId\":\"11\"}],\"userFollower\":[],",
         )
         val (loaded, dropped) = AccountState.fromStreamChecked(legacy.byteInputStream())
         assertTrue(dropped)
@@ -101,7 +108,9 @@ class AccountStateCompactTest {
         val noTime = text.replace(",\"serverTime\":1800000000", "")
         assertEquals(noTime, AccountState.fromJson(noTime).toJson())
         assertNull(
-            AccountState.fromJson(noTime.replace("\"snapshotTime\"", "\"serverTime\":null,\"snapshotTime\"")).serverTime
+            AccountState.fromJson(
+                noTime.replace("\"snapshotTime\"", "\"serverTime\":null,\"snapshotTime\""),
+            ).serverTime,
         )
         assertFailsWith<Exception> {
             AccountState.fromJson("""{"tables":{"a":{}},"loginResponse":[],"snapshotTime":1,"lastUpdateTime":1}""")
@@ -125,7 +134,7 @@ class AccountStateCompactTest {
         assertEquals(oldExport(state.second!!), ChaldeaExport.body(state.first!!))
         assertEquals(
             oldExport(state.second!!.copy(serverTime = null)),
-            ChaldeaExport.body(state.first!!.copy(serverTime = null))
+            ChaldeaExport.body(state.first!!.copy(serverTime = null)),
         )
     }
 
@@ -140,14 +149,16 @@ class AccountStateCompactTest {
                 "updated":{"y":[{"id":1}],"otherUserGame":[{"userId":"3"}]},"deleted":{"userGame":[]},"serverTime":5}}""",
             """{"cache":{"updated":{"userItem":[{"userId":"7001","itemId":100,"num":1}]}}}""",
         )
-        for (text in variants) for (previous in listOf(null, prev)) {
-            val read = AccountState.readLogin(text.byteInputStream(), login)
-            assertEquals(AccountState.reduce(previous, login, obj(text), 77), read.reducer(previous, 77), text)
-            assertEquals(
-                AccountRouting.userId(login, obj(text), "cur"),
-                AccountRouting.userId(login, read.routing, "cur"),
-                text
-            )
+        for (text in variants) {
+            for (previous in listOf(null, prev)) {
+                val read = AccountState.readLogin(text.byteInputStream(), login)
+                assertEquals(AccountState.reduce(previous, login, obj(text), 77), read.reducer(previous, 77), text)
+                assertEquals(
+                    AccountRouting.userId(login, obj(text), "cur"),
+                    AccountRouting.userId(login, read.routing, "cur"),
+                    text,
+                )
+            }
         }
         assertTrue(AccountState.readLogin(body.byteInputStream(), login).replacesAccount)
         assertFalse(AccountState.readLogin(variants[1].byteInputStream(), login).replacesAccount)
@@ -168,7 +179,7 @@ class AccountStateCompactTest {
     @Test fun rosterStreamsToTheSameBytes() {
         val roster = FriendRoster(
             5,
-            mapOf("1" to Friend("1", "name", 9, "123", listOf(1), listOf(2), 3, listOf(FriendSlot(1, 2, 3))))
+            mapOf("1" to Friend("1", "name", 9, "123", listOf(1), listOf(2), 3, listOf(FriendSlot(1, 2, 3)))),
         )
         val out = java.io.ByteArrayOutputStream()
         roster.writeTo(out)
@@ -191,8 +202,14 @@ class AccountStateCompactTest {
 
     private fun probe(heapMb: Int, vararg args: String): Pair<Int, String> {
         val java = File(System.getProperty("java.home"), "bin/java").path
-        val process = ProcessBuilder(java, "-Xmx${heapMb}m", "-cp", System.getProperty("java.class.path"),
-            "io.github.fate_grand_automata.scripts.capture.MemoryProbe", *args).redirectErrorStream(true).start()
+        val process = ProcessBuilder(
+            java,
+            "-Xmx${heapMb}m",
+            "-cp",
+            System.getProperty("java.class.path"),
+            "io.github.fate_grand_automata.scripts.capture.MemoryProbe",
+            *args,
+        ).redirectErrorStream(true).start()
         val output = process.inputStream.bufferedReader().readText()
         assertTrue(process.waitFor(120, TimeUnit.SECONDS))
         return process.exitValue() to output
@@ -216,7 +233,7 @@ class AccountStateCompactTest {
         val newPeak = "smallest heap for a 5 MB login/top, new: " + smallest("new") + " MB"
         val oldPeak = "smallest heap for a 5 MB login/top, old: " + smallest("old") + " MB"
         File("build/memory-measurements.txt").writeText(
-            listOf(newResident, oldResident, newPeak, oldPeak).joinToString(System.lineSeparator())
+            listOf(newResident, oldResident, newPeak, oldPeak).joinToString(System.lineSeparator()),
         )
         assertTrue(heap(newResident) * 3 < heap(oldResident), "$newResident vs $oldResident")
     }

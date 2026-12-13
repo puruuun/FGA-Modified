@@ -5,6 +5,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -13,15 +18,9 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.int
 
 class ChaldeaSyncLogicTest {
-    private fun state(vararg tables: Pair<String, String>) =
-        AccountState(mapOf(*tables), "[]", null, 1L, 2L)
+    private fun state(vararg tables: Pair<String, String>) = AccountState(mapOf(*tables), "[]", null, 1L, 2L)
 
     private val game =
         """[{"friendCode":" 123,456 ","name":"Synth","genderType":2,"qp":900,"stone":5,"mana":7,"rarePri":8}]"""
@@ -47,7 +46,9 @@ class ChaldeaSyncLogicTest {
         """{"version":4,"appVer":"2.6.2"$extra,"users":$users,"other":{"a":1.0}}"""
 
     private fun user(code: String?, region: String = "kr", items: String = "{}", extra: String = "") =
-        """{"id":"u-${code ?: "x"}","name":"N","region":"$region","lastImportId":${code?.let { "\"$it\"" } ?: "null"},"items":$items$extra}"""
+        """{"id":"u-${code ?: "x"}","name":"N","region":"$region","lastImportId":${code?.let {
+            "\"$it\""
+        } ?: "null"},"items":$items$extra}"""
 
     private fun ok(r: ChaldeaEditResult) = r as ChaldeaEditResult.Success
     private fun out(r: ChaldeaEditResult) = Json.parseToJsonElement(ok(r).output).jsonObject
@@ -98,7 +99,7 @@ class ChaldeaSyncLogicTest {
         assertEquals("Synth (JP)", patch(server = ChaldeaServer.Jp).userName)
         assertEquals(
             false,
-            ChaldeaPatch.from(state("userGame" to """[{"friendCode":"1","genderType":1}]"""), ChaldeaServer.Kr).isGirl
+            ChaldeaPatch.from(state("userGame" to """[{"friendCode":"1","genderType":1}]"""), ChaldeaServer.Kr).isGirl,
         )
     }
 
@@ -159,7 +160,7 @@ class ChaldeaSyncLogicTest {
     @Test fun noMatchAmongSeveralCreates() {
         assertEquals(
             ChaldeaUserMatcher.Match.Create,
-            ChaldeaUserMatcher.match(arr("[${user("1")},${user("2")}]"), patch())
+            ChaldeaUserMatcher.match(arr("[${user("1")},${user("2")}]"), patch()),
         )
     }
 
@@ -189,7 +190,10 @@ class ChaldeaSyncLogicTest {
         val other =
             """{"id":"o","lastImportId":"1","x":1.0,"big":12345678901234567890,"e":1e3,"s":"é \u00e9 \n \" \\","u":"\u30c6","nested":{"z":[1.50,null,true]},"items":{"1":2}}"""
         val text =
-            """{"version":4,"zz":[1.0,2e2],"curUserKey":0,"users":[$other,${user("123,456", extra = ""","futureField":{"k":1.0}""")}]}"""
+            """{"version":4,"zz":[1.0,2e2],"curUserKey":0,"users":[$other,${user(
+                "123,456",
+                extra = ""","futureField":{"k":1.0}""",
+            )}]}"""
         val r = ChaldeaUserdataEditor.edit(text, patch(), false)
         val output = ok(r).output
         assertContains(output, "12345678901234567890")
@@ -204,7 +208,7 @@ class ChaldeaSyncLogicTest {
         assertEquals(orig.keys.toList(), new.keys.toList())
         assertEquals(
             orig["users"]!!.jsonArray[1].jsonObject["futureField"],
-            new["users"]!!.jsonArray[1].jsonObject["futureField"]
+            new["users"]!!.jsonArray[1].jsonObject["futureField"],
         )
     }
 
@@ -213,7 +217,9 @@ class ChaldeaSyncLogicTest {
         assertTrue(withKey.created)
         assertEquals(
             "1",
-            out(ChaldeaUserdataEditor.edit(file("[${user("1")}]"), patch(), true))["curUserKey"]!!.jsonPrimitive.content
+            out(
+                ChaldeaUserdataEditor.edit(file("[${user("1")}]"), patch(), true),
+            )["curUserKey"]!!.jsonPrimitive.content,
         )
         val noKey = file("[${user("1")}]", extra = "")
         val r = ChaldeaUserdataEditor.edit(noKey, patch(), true)
@@ -263,11 +269,11 @@ class ChaldeaSyncLogicTest {
         val text = file("[${user("1")}]")
         assertEquals(
             ChaldeaEditResult.Refused(ChaldeaRefusal.NoMatchingUser),
-            ChaldeaUserdataEditor.edit(text, patch(), false)
+            ChaldeaUserdataEditor.edit(text, patch(), false),
         )
         assertEquals(
             ChaldeaEditResult.Refused(ChaldeaRefusal.NoMatchingUser),
-            ChaldeaUserdataEditor.edit(file("[$defaultUser]"), patch(), false)
+            ChaldeaUserdataEditor.edit(file("[$defaultUser]"), patch(), false),
         )
         assertFalse(ok(ChaldeaUserdataEditor.edit(file("[${user("123,456")}]"), patch(), false)).created)
     }
@@ -304,7 +310,7 @@ class ChaldeaSyncLogicTest {
         val text = file("[${user("123,456", items = "[1]")}]")
         assertEquals(
             ChaldeaEditResult.Refused(ChaldeaRefusal.UnexpectedShape),
-            ChaldeaUserdataEditor.edit(text, patch(), false)
+            ChaldeaUserdataEditor.edit(text, patch(), false),
         )
     }
 
@@ -316,7 +322,7 @@ class ChaldeaSyncLogicTest {
         assertTrue(ChaldeaUserdataEditor.verify(root, good, patch(), m, 1))
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"id\":\"u-1\"", "\"id\":\"u-2\""), patch(), m, 1))
         assertFalse(
-            ChaldeaUserdataEditor.verify(root, good.replace("\"curUserKey\":1", "\"curUserKey\":0"), patch(), m, 1)
+            ChaldeaUserdataEditor.verify(root, good.replace("\"curUserKey\":1", "\"curUserKey\":0"), patch(), m, 1),
         )
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"version\":4", "\"version\":5"), patch(), m, 1))
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"100\":3", "\"100\":4"), patch(), m, 1))
@@ -328,12 +334,12 @@ class ChaldeaSyncLogicTest {
                 root,
                 good.replace(
                     "\"name\":\"N\",\"region\":\"kr\",\"lastImportId\":\"123,456\"",
-                    "\"name\":\"M\",\"region\":\"kr\",\"lastImportId\":\"123,456\""
+                    "\"name\":\"M\",\"region\":\"kr\",\"lastImportId\":\"123,456\"",
                 ),
                 patch(),
                 m,
-                1
-            )
+                1,
+            ),
         )
     }
 
@@ -390,15 +396,15 @@ class ChaldeaSyncLogicTest {
     @Test fun validJsonWithWrongShapeIsNotReplacedByBak() {
         assertEquals(
             ChaldeaBase.Refused(ChaldeaRefusal.UnknownVersion),
-            ChaldeaUserdataEditor.selectBase(bytes("{}"), bytes(valid))
+            ChaldeaUserdataEditor.selectBase(bytes("{}"), bytes(valid)),
         )
         assertEquals(
             ChaldeaBase.Refused(ChaldeaRefusal.NotObject),
-            ChaldeaUserdataEditor.selectBase(bytes("[]"), bytes(valid))
+            ChaldeaUserdataEditor.selectBase(bytes("[]"), bytes(valid)),
         )
         assertEquals(
             ChaldeaBase.Refused(ChaldeaRefusal.MissingUsers),
-            ChaldeaUserdataEditor.selectBase(bytes("""{"version":4}"""), bytes(valid))
+            ChaldeaUserdataEditor.selectBase(bytes("""{"version":4}"""), bytes(valid)),
         )
     }
 
@@ -694,7 +700,7 @@ class ChaldeaSyncLogicTest {
             ChaldeaUserdataEditor.edit(
                 badCes,
                 base.copy(craftEssences = mapOf(11L to ChaldeaPatch.CeStatus(1L, null, null))),
-                false
+                false,
             ),
         )
         val badCeEntry = file("[${user("123,456", extra = ""","craftEssences":{"11":123}""")}]")
@@ -703,7 +709,7 @@ class ChaldeaSyncLogicTest {
             ChaldeaUserdataEditor.edit(
                 badCeEntry,
                 base.copy(craftEssences = mapOf(11L to ChaldeaPatch.CeStatus(2L, 10L, 1L))),
-                false
+                false,
             ),
         )
         val badCcs = file("[${user("123,456", extra = ""","cmdCodes":"nope" """)}]")
@@ -712,7 +718,7 @@ class ChaldeaSyncLogicTest {
             ChaldeaUserdataEditor.edit(
                 badCcs,
                 base.copy(commandCodes = mapOf(1L to ChaldeaPatch.CcStatus(2L, 1L))),
-                false
+                false,
             ),
         )
         val badCcEntry = file("[${user("123,456", extra = ""","cmdCodes":{"1":[]}""")}]")
@@ -721,7 +727,7 @@ class ChaldeaSyncLogicTest {
             ChaldeaUserdataEditor.edit(
                 badCcEntry,
                 base.copy(commandCodes = mapOf(1L to ChaldeaPatch.CcStatus(2L, 1L))),
-                false
+                false,
             ),
         )
     }
@@ -740,7 +746,7 @@ class ChaldeaSyncLogicTest {
         assertTrue(ChaldeaUserdataEditor.verify(root, good, p, m, 0))
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"10010001\":9", "\"10010001\":8"), p, m, 0))
         assertFalse(
-            ChaldeaUserdataEditor.verify(root, good.replace("\"11\":{\"status\":2", "\"11\":{\"status\":1"), p, m, 0)
+            ChaldeaUserdataEditor.verify(root, good.replace("\"11\":{\"status\":2", "\"11\":{\"status\":1"), p, m, 0),
         )
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"lv\":20", "\"lv\":21"), p, m, 0))
         assertFalse(ChaldeaUserdataEditor.verify(root, good.replace("\"count\":3", "\"count\":2"), p, m, 0))
@@ -778,14 +784,14 @@ class ChaldeaSyncLogicTest {
         reject(
             good.replace(
                 """"99":{"status":2,"lv":100,"limitCount":4}""",
-                """"99":{"status":2,"lv":99,"limitCount":4}"""
-            )
+                """"99":{"status":2,"lv":99,"limitCount":4}""",
+            ),
         )
         reject(
             good.replace(
                 """"99":{"status":2,"lv":100,"limitCount":4}""",
-                """"99":{"status":2,"lv":100,"limitCount":4},"88":{"status":1,"lv":1,"limitCount":0}"""
-            )
+                """"99":{"status":2,"lv":100,"limitCount":4},"88":{"status":1,"lv":1,"limitCount":0}""",
+            ),
         )
         reject(good.replace(""""fav":true""", """"fav":false"""))
         reject(good.replace(""","fav":true""", ""))
@@ -965,15 +971,15 @@ class ChaldeaSyncLogicTest {
             ChaldeaPatch.from(
                 state("userGame" to game, "userSvt" to """[{"svtId":100100}]"""),
                 ChaldeaServer.Kr,
-                stage3Numbers
-            ).servants
+                stage3Numbers,
+            ).servants,
         )
         assertNull(
             ChaldeaPatch.from(
                 state("userGame" to game, "userSvtCollection" to """[{"svtId":100100}]"""),
                 ChaldeaServer.Kr,
-                stage3Numbers
-            ).servants
+                stage3Numbers,
+            ).servants,
         )
     }
 
@@ -993,7 +999,7 @@ class ChaldeaSyncLogicTest {
                 "[]",
                 null,
                 1L,
-                2L
+                2L,
             ),
             ChaldeaServer.Kr,
             stage3Numbers.copy(commandCodes = emptyMap()),
@@ -1142,8 +1148,7 @@ class ChaldeaSyncLogicTest {
         val targetUser = user(
             "123,456",
             extra =
-                ""","plans":[1,2],"dupServantMapping":{"1":[2]},"servants":{$existingSvt2,$existingMissingCur,$untouchedSvt9}"""
-            ,
+            ""","plans":[1,2],"dupServantMapping":{"1":[2]},"servants":{$existingSvt2,$existingMissingCur,$untouchedSvt9}""",
         )
         val text = file("[$otherUser,$targetUser]")
         val root = Json.parseToJsonElement(text).jsonObject
@@ -1154,7 +1159,7 @@ class ChaldeaSyncLogicTest {
                     favorite = true,
                     ascension = 4L,
                     costumes = mapOf(800140L to 1L),
-                    bond = 11L
+                    bond = 11L,
                 ),
                 3L to ChaldeaPatch.SvtStatus(npLv = 2L, bond = 7L),
                 10L to ChaldeaPatch.SvtStatus(npLv = 3L),
@@ -1199,8 +1204,8 @@ class ChaldeaSyncLogicTest {
             ChaldeaUserdataEditor.edit(
                 nullSvts,
                 patch().copy(servants = mapOf(10L to ChaldeaPatch.SvtStatus(npLv = 2L))),
-                false
-            ) is ChaldeaEditResult.Success
+                false,
+            ) is ChaldeaEditResult.Success,
         )
         for (badExtra in listOf(
             ""","servants":[]""",
@@ -1214,7 +1219,7 @@ class ChaldeaSyncLogicTest {
                 ChaldeaUserdataEditor.edit(
                     bad,
                     patch().copy(servants = mapOf(2L to ChaldeaPatch.SvtStatus(bond = 1L))),
-                    false
+                    false,
                 ),
             )
         }
