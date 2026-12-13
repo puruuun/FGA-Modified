@@ -40,7 +40,6 @@ class AutoWeeklyRoute @Inject constructor(
         data object NotOnMainScreen : ExitReason()
         /** The OCR engine cannot be used, so no tap that spends AP was made or goes on; [reason] is the engine's own text. */
         class EngineUnavailable(val reason: String, val results: List<StopResult> = emptyList()) : ExitReason()
-        /** The route ended: [results] has every quest, [stop] is the battle exit when a battle ended it. */
         /** D-25: the navigation probe ended. [results] has every selected quest (unreached ones as not run). */
         class Probed(val server: String, val results: List<io.github.fate_grand_automata.scripts.weekly.ProbeResult>, val userStopped: Boolean) : ExitReason()
         class Finished(val results: List<StopResult>, val manual: List<String>, val stop: AutoBattle.ExitException?, val userStopped: Boolean) : ExitReason()

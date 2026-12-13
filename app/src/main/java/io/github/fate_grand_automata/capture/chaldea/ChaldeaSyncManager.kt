@@ -60,15 +60,7 @@ import timber.log.Timber
 import java.io.File
 import java.util.concurrent.Executors
 
-/**
- * Process-wide entry for the Chaldea direct sync (issue #355). The capture and script hooks have no Context, so
- * [init] (called once from the Application, which also holds the injected [PrefsCore]) is how they reach the
- * scheduler: each hook is one volatile read and a queue add, and does nothing while the switch is off.
- *
- * While the switch is off the app does not touch Shizuku, no scheduler exists and no thread runs. Turning it on
- * (or starting the process with it on) registers the Shizuku listeners and the resume callback and creates the
- * scheduler. The Shizuku provider itself is always enabled in the manifest (it only receives the binder, passively).
- */
+// #355
 /** What the capture and script code tells the sync. Every call must return at once. */
 internal interface ChaldeaSyncHooks {
     fun onAccountsSaved(ids: Collection<String>)

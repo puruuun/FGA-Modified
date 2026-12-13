@@ -4,11 +4,7 @@ package io.github.fate_grand_automata.scripts.weekly
 enum class ChapterList { Home, MainRecord1, MainRecord15, MainRecord2, MainInterlude, ChaldeaGate }
 
 object ChapterLists {
-    /**
-     * JP: main record 1 holds the singularities (100-108), 1.5 the variant singularities (2xx) and 2 everything from
-     * Lostbelt No.1 on (3xx Lostbelts and 4xx Ordeal Calls). KR keeps the same first two lists, but its part-2 chapters
-     * are not bundled and sit directly in the main screen list.
-     */
+    // docs/design/0009-weekly-mission-route.md
     /** D-35: Heian-kyo (307) and Traum (310) are not in a main record: they sit in the Main Interlude list. */
     val MAIN_INTERLUDE_WARS = setOf(307, 310)
 

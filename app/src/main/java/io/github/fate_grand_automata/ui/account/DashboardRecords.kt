@@ -52,7 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.setValue
 
-/** What the quest and shop records blocks have in common: their data source, notices, search field and paging (#730). */
+// #730
 
 /** Where a records block gets its data; [records] is collected only while the block is composed. */
 internal class RecordsSource<T>(val records: () -> Flow<RecordsState<T>>, val retry: () -> Unit)
