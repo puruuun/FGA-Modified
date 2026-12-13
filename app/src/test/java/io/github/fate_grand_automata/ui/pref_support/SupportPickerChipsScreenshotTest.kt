@@ -31,6 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], qualifiers = "ko-w360dp-h800dp-hdpi")
 class SupportPickerChipsScreenshotTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
 
     private fun capture(deleteMode: Boolean) {
@@ -47,7 +48,7 @@ class SupportPickerChipsScreenshotTest {
             "마슈 키리에라이트",
             "스카사하=스카디",
             "No.444 Ｕ－オルガマリー",
-            "Mine"
+            "Mine",
         )
         val colors = listOf(0xFF3F51B5, 0xFFE91E63, 0xFF009688, 0xFFFF9800).map { it.toInt() }
         pref.set(setOf("Ciel", "Mine"))
@@ -61,7 +62,7 @@ class SupportPickerChipsScreenshotTest {
                     "서번트 선호",
                     names.associateWith { it },
                     thumbnails = faces,
-                    imageDelete = delete
+                    imageDelete = delete,
                 )
             }
         }
@@ -72,10 +73,14 @@ class SupportPickerChipsScreenshotTest {
         }
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
-        compose.onAllNodes(isDialog()).onLast().captureRoboImage(
-            "build/outputs/roborazzi/support-picker-chips/servant_${if (deleteMode) "delete" else "normal"}_light.png")
+        compose.onAllNodes(
+            isDialog(),
+        ).onLast().captureRoboImage(
+            "build/outputs/roborazzi/support-picker-chips/servant_${if (deleteMode) "delete" else "normal"}_light.png",
+        )
     }
 
     @Test fun servantNormalLight() = capture(false)
+
     @Test fun servantDeleteLight() = capture(true)
 }

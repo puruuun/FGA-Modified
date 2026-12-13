@@ -16,19 +16,18 @@ class NpTurnsWireTest {
 
         val GOLDEN_TURNS_UNKNOWN = intArrayOf(0x464E5431, 0, -1, 3, 0x3F400000, 0x3F000000, 7, 0, 2, 49, 50)
 
-        fun reply(turns: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray =
-            intArrayOf(
-                NpTurnsWire.MAGIC,
-                status,
-                turns,
-                reason,
-                Float.NaN.toRawBits(),
-                Float.NaN.toRawBits(),
-                0,
-                flags,
-                text.length
-            ) +
-                text.map { it.code }.toIntArray()
+        fun reply(turns: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray = intArrayOf(
+            NpTurnsWire.MAGIC,
+            status,
+            turns,
+            reason,
+            Float.NaN.toRawBits(),
+            Float.NaN.toRawBits(),
+            0,
+            flags,
+            text.length,
+        ) +
+            text.map { it.code }.toIntArray()
     }
 
     private fun isEngineError(reply: IntArray?) = assertEquals(
@@ -51,10 +50,12 @@ class NpTurnsWireTest {
     }
 
     @Test fun `every turn from one to nine is a value`() {
-        for (turns in 1..9) assertEquals(
-            EngineTurnsField.Turns(turns),
-            NpTurnsWire.decode(reply(turns, 0), 0.milliseconds).field
-        )
+        for (turns in 1..9) {
+            assertEquals(
+                EngineTurnsField.Turns(turns),
+                NpTurnsWire.decode(reply(turns, 0), 0.milliseconds).field,
+            )
+        }
     }
 
     @Test fun `an error reply is an engine error with its message`() {
@@ -92,7 +93,7 @@ class NpTurnsWireTest {
             assertEquals(
                 EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError),
                 read.field,
-                "${other.toList()}"
+                "${other.toList()}",
             )
             assertTrue(read.detail!!.startsWith("malformed engine reply: magic"), read.detail)
         }
@@ -102,13 +103,13 @@ class NpTurnsWireTest {
         for (reply in listOf(
             BondWireTest.GOLDEN_BOND_GAIN,
             BondWireTest.GOLDEN_BOND_LEVEL,
-            BondWireTest.GOLDEN_BOND_UNKNOWN
+            BondWireTest.GOLDEN_BOND_UNKNOWN,
         )) {
             val read = NpTurnsWire.decode(reply, 0.milliseconds)
             assertEquals(
                 EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError),
                 read.field,
-                "${reply.toList()}"
+                "${reply.toList()}",
             )
             assertTrue(read.detail!!.startsWith("malformed engine reply: magic"), read.detail)
         }
@@ -118,13 +119,13 @@ class NpTurnsWireTest {
         for (reply in listOf(
             WeeklyWireTest.GOLDEN_WEEKLY_AP,
             WeeklyWireTest.GOLDEN_WEEKLY_TEXT,
-            WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN
+            WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN,
         )) {
             val read = NpTurnsWire.decode(reply, 0.milliseconds)
             assertEquals(
                 EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError),
                 read.field,
-                "${reply.toList()}"
+                "${reply.toList()}",
             )
             assertTrue(read.detail!!.startsWith("malformed engine reply: magic"), read.detail)
         }
@@ -158,7 +159,7 @@ class NpTurnsWireTest {
             assertEquals(
                 EngineTurnsField.Unknown(reason),
                 NpTurnsWire.decode(reply(-1, code.toInt()), 0.milliseconds).field,
-                name
+                name,
             )
         }
         fun number(text: String) =
@@ -168,7 +169,7 @@ class NpTurnsWireTest {
             mapOf(
                 "magic" to NpTurnsWire.MAGIC,
                 "header_len" to NpTurnsWire.HEADER_LEN,
-                "flags_index" to NpTurnsWire.FLAGS_INDEX
+                "flags_index" to NpTurnsWire.FLAGS_INDEX,
             ),
             layout,
         )
@@ -178,13 +179,13 @@ class NpTurnsWireTest {
         for (reply in listOf(
             GiftCountWireTest.GOLDEN_GIFT_COUNT,
             GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS,
-            GiftCountWireTest.GOLDEN_GIFT_UNKNOWN
+            GiftCountWireTest.GOLDEN_GIFT_UNKNOWN,
         )) {
             val read = NpTurnsWire.decode(reply, 0.milliseconds)
             assertEquals(
                 EngineTurnsField.Unknown(EngineTurnsUnknownReason.EngineError),
                 read.field,
-                "${reply.toList()}"
+                "${reply.toList()}",
             )
             assertTrue(read.detail!!.startsWith("malformed engine reply: magic"), read.detail)
         }

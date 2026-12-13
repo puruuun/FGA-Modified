@@ -30,7 +30,7 @@ class SkillLevelWireTest {
             48,
             47,
             49,
-            48
+            48,
         )
 
         val GOLDEN_SKILL_ZERO = intArrayOf(0x46534C31, 0, 0, 0, 0x3F400000, 0x3F000000, 3, 0, 0x3F800000, 1, 48)
@@ -39,17 +39,17 @@ class SkillLevelWireTest {
 
         val GOLDEN_SKILL_AMONG_DIGITS = intArrayOf(0x46534C31, 0, 7, 0, 0x3F400000, 0x3F000000, 9, 1, 0x3F800000, 1, 55)
 
-        fun reply(level: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray =
-            intArrayOf(
-                SkillLevelWire.MAGIC,
-                status,
-                level,
-                reason,
-                Float.NaN.toRawBits(),
-                Float.NaN.toRawBits(),
-                0,
-                flags,
-                Float.NaN.toRawBits(), text.length) + text.map { it.code }.toIntArray()
+        fun reply(level: Int, reason: Int, text: String = "", status: Int = 0, flags: Int = 0): IntArray = intArrayOf(
+            SkillLevelWire.MAGIC,
+            status,
+            level,
+            reason,
+            Float.NaN.toRawBits(),
+            Float.NaN.toRawBits(),
+            0,
+            flags,
+            Float.NaN.toRawBits(), text.length,
+        ) + text.map { it.code }.toIntArray()
     }
 
     private fun isEngineError(reply: IntArray?, kind: SkillLevelCrop = SkillLevelCrop.SkillPanel) = assertEquals(
@@ -72,7 +72,7 @@ class SkillLevelWireTest {
             assertEquals(
                 EngineSkillField.Level(0),
                 SkillLevelWire.decode(GOLDEN_SKILL_ZERO, kind, 0.milliseconds).field,
-                "$kind"
+                "$kind",
             )
         }
         val unknown = SkillLevelWire.decode(GOLDEN_SKILL_UNKNOWN, SkillLevelCrop.SkillNext, 0.milliseconds)
@@ -91,7 +91,7 @@ class SkillLevelWireTest {
             isEngineError(GOLDEN_SKILL_AMONG_DIGITS.copyOf().also { it[8] = bits }, SkillLevelCrop.SkillCurrent)
         }
         isEngineError(
-            GOLDEN_SKILL_UNKNOWN.copyOf().also { it[SkillLevelWire.FLAGS_INDEX] = SkillLevelWire.FLAG_AMONG_DIGITS }
+            GOLDEN_SKILL_UNKNOWN.copyOf().also { it[SkillLevelWire.FLAGS_INDEX] = SkillLevelWire.FLAG_AMONG_DIGITS },
         )
         for (flags in listOf(2, 3, -1, Int.MIN_VALUE)) {
             isEngineError(GOLDEN_SKILL_PANEL.copyOf().also { it[SkillLevelWire.FLAGS_INDEX] = flags })
@@ -118,14 +118,14 @@ class SkillLevelWireTest {
         for (reply in listOf(
             NpTurnsWireTest.GOLDEN_TURNS,
             NpTurnsWireTest.GOLDEN_TURNS_UNKNOWN,
-            NpTurnsWireTest.reply(-1, 5)
+            NpTurnsWireTest.reply(-1, 5),
         )) {
             for (kind in SkillLevelCrop.entries) {
                 val read = SkillLevelWire.decode(reply, kind, 0.milliseconds)
                 assertEquals(
                     EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError),
                     read.field,
-                    "${reply.toList()} as $kind"
+                    "${reply.toList()} as $kind",
                 )
                 assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
             }
@@ -136,14 +136,14 @@ class SkillLevelWireTest {
         for (reply in listOf(
             BondWireTest.GOLDEN_BOND_GAIN,
             BondWireTest.GOLDEN_BOND_LEVEL,
-            BondWireTest.GOLDEN_BOND_UNKNOWN
+            BondWireTest.GOLDEN_BOND_UNKNOWN,
         )) {
             for (kind in SkillLevelCrop.entries) {
                 val read = SkillLevelWire.decode(reply, kind, 0.milliseconds)
                 assertEquals(
                     EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError),
                     read.field,
-                    "${reply.toList()} as $kind"
+                    "${reply.toList()} as $kind",
                 )
                 assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
             }
@@ -154,14 +154,14 @@ class SkillLevelWireTest {
         for (reply in listOf(
             WeeklyWireTest.GOLDEN_WEEKLY_AP,
             WeeklyWireTest.GOLDEN_WEEKLY_TEXT,
-            WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN
+            WeeklyWireTest.GOLDEN_WEEKLY_UNKNOWN,
         )) {
             for (kind in SkillLevelCrop.entries) {
                 val read = SkillLevelWire.decode(reply, kind, 0.milliseconds)
                 assertEquals(
                     EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError),
                     read.field,
-                    "${reply.toList()} as $kind"
+                    "${reply.toList()} as $kind",
                 )
                 assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
             }
@@ -209,7 +209,7 @@ class SkillLevelWireTest {
         assertEquals(SkillLevelWire.REASONS.size, reasons.size)
         val readerReasons = EngineSkillUnknownReason.entries.toSet() - setOf(
             EngineSkillUnknownReason.EngineError,
-            EngineSkillUnknownReason.Unavailable
+            EngineSkillUnknownReason.Unavailable,
         )
         assertEquals(readerReasons, SkillLevelWire.REASONS.toSet())
         for ((_, name, code) in reasons) {
@@ -218,7 +218,7 @@ class SkillLevelWireTest {
             assertEquals(
                 EngineSkillField.Unknown(reason),
                 SkillLevelWire.decode(reply(-1, code.toInt()), SkillLevelCrop.SkillNext, 0.milliseconds).field,
-                name
+                name,
             )
         }
         val crops = table.filter { it[0] == "skill_crop" }.associate { camel(it[1]) to it[2].toInt() }
@@ -230,7 +230,7 @@ class SkillLevelWireTest {
             mapOf(
                 "magic" to SkillLevelWire.MAGIC,
                 "header_len" to SkillLevelWire.HEADER_LEN,
-                "flags_index" to SkillLevelWire.FLAGS_INDEX
+                "flags_index" to SkillLevelWire.FLAGS_INDEX,
             ),
             layout,
         )
@@ -243,14 +243,14 @@ class SkillLevelWireTest {
         for (reply in listOf(
             GiftCountWireTest.GOLDEN_GIFT_COUNT,
             GiftCountWireTest.GOLDEN_GIFT_AMONG_DIGITS,
-            GiftCountWireTest.GOLDEN_GIFT_UNKNOWN
+            GiftCountWireTest.GOLDEN_GIFT_UNKNOWN,
         )) {
             for (kind in SkillLevelCrop.entries) {
                 val read = SkillLevelWire.decode(reply, kind, 0.milliseconds)
                 assertEquals(
                     EngineSkillField.Unknown(EngineSkillUnknownReason.EngineError),
                     read.field,
-                    "${reply.toList()} as $kind"
+                    "${reply.toList()} as $kind",
                 )
                 assertEquals(true, read.detail?.startsWith("malformed engine reply: magic"), read.detail)
             }

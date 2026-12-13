@@ -1,15 +1,15 @@
 package io.github.fate_grand_automata.capture
 
-import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.AccountDelta
+import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.LoginTopServant
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.BeforeTest
@@ -36,7 +36,10 @@ class CaptureOutsideSessionTest {
             save()
         }
         logs = OutsideLogStore(File(directory, "written"))
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
     }
 
     private fun feed(path: String = "item/recover", id: String = "fictionalA", num: Long = 8) {
@@ -53,7 +56,10 @@ class CaptureOutsideSessionTest {
         val oldPeriod = Json.parseToJsonElement(pending.readText()).jsonObject.getValue("period").toString()
         assertFalse(oldPeriod.contains("friendPoint"))
         accounts = CaptureAccounts().apply { load(directory) }
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         assertEquals(AccountDelta(items = mapOf(100L to -2L)), session.openEntries.value.single().period.total)
         response("gacha/draw", outsideFriendPointSummon(includeCards = false))
         session.setRunning(false)
@@ -67,7 +73,10 @@ class CaptureOutsideSessionTest {
         assertEquals(AccountDelta(friendPoint = -200), opened.period.total)
         assertEquals(ChangeSource(ChangeSource.Group.Summon), opened.period.sources.single().source)
         accounts = CaptureAccounts().apply { load(directory) }
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         response(target, outsideFriendPointSummon(includeCards = false))
         time = 20
         response(target, outsideFriendPointSummon(friendPoint = 9600, includeCards = false))
@@ -94,7 +103,7 @@ class CaptureOutsideSessionTest {
 
     @Test fun friendPointRewardKeepsItsOwnResponseSource() {
         val reward = JsonObject(
-            outsideFriendPointSummon(friendPoint = 10200, includeCards = false).filterKeys { it != "response" }
+            outsideFriendPointSummon(friendPoint = 10200, includeCards = false).filterKeys { it != "response" },
         )
         response("home/top", reward)
         val period = session.openEntries.value.single().period
@@ -103,31 +112,41 @@ class CaptureOutsideSessionTest {
         assertEquals(period.total, period.sources.single().delta)
     }
 
-    private fun cardResponse(svts: String, storage: String = "[]", codes: String = "[]") = Json.parseToJsonElement("""
+    private fun cardResponse(svts: String, storage: String = "[]", codes: String = "[]") = Json.parseToJsonElement(
+        """
         {"cache":{"replaced":{"userSvt":$svts,"userSvtStorage":$storage,"userCommandCode":$codes}}}
-    """).jsonObject
+    """,
+    ).jsonObject
 
     @Test fun cardOnlyEnhancementAndShopChangesPersistAndResumeWithoutDoubleCounting() {
-        response("present/receive", cardResponse("""[{"id":1,"svtId":10},{"id":2,"svtId":10},{"id":3,"svtId":20}]""",
-            codes = """[{"id":1,"commandCodeId":30}]"""))
+        response(
+            "present/receive",
+            cardResponse(
+                """[{"id":1,"svtId":10},{"id":2,"svtId":10},{"id":3,"svtId":20}]""",
+                codes = """[{"id":1,"commandCodeId":30}]""",
+            ),
+        )
         accounts.save()
         session.delete("fictionalA")
         time++
         response(
             "svtCombine/execute",
-            cardResponse("""[{"id":3,"svtId":20}]""", codes = """[{"id":1,"commandCodeId":30}]""")
+            cardResponse("""[{"id":3,"svtId":20}]""", codes = """[{"id":1,"commandCodeId":30}]"""),
         )
         time++
         response("shop/sell", cardResponse("[]"))
         accounts = CaptureAccounts().apply { load(directory) }
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         response("shop/sell", cardResponse("[]"))
         session.setRunning(false)
         val period = logs.entries.single().period
         assertEquals(AccountDelta(svts = mapOf(10L to -2L, 20L to -1L), commandCodes = mapOf(30L to -1L)), period.total)
         assertEquals(
             mapOf(10L to -2L),
-            period.sources.single { it.source.group == ChangeSource.Group.Enhancement }.delta.svts
+            period.sources.single { it.source.group == ChangeSource.Group.Enhancement }.delta.svts,
         )
         assertEquals(mapOf(20L to -1L), period.sources.single { it.source.group == ChangeSource.Group.Shop }.delta.svts)
     }
@@ -137,7 +156,10 @@ class CaptureOutsideSessionTest {
         time++
         response("card/move", cardResponse("[]", storage = """[{"id":1,"svtId":10}]"""))
         accounts = CaptureAccounts().apply { load(directory) }
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         response("shop/sell", cardResponse("[]"))
         session.setRunning(false)
         val period = logs.entries.single().period
@@ -151,16 +173,24 @@ class CaptureOutsideSessionTest {
         feed()
         val saved = Json.parseToJsonElement(pending.readText()).jsonObject
         val old = saved.toMutableMap()
-        old["resourceBaseline"] = JsonObject(saved.getValue("resourceBaseline").jsonObject.filterKeys {
-            it in setOf("userGame", "tblUserGame", "userItem")
-        })
+        old["resourceBaseline"] = JsonObject(
+            saved.getValue("resourceBaseline").jsonObject.filterKeys {
+                it in setOf("userGame", "tblUserGame", "userItem")
+            },
+        )
         pending.writeText(JsonObject(old).toString())
         accounts = CaptureAccounts().apply { load(directory) }
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         response("shop/sell", cardResponse("[]"))
-        assertEquals(mapOf(10L to -1L), session.openEntries.value.single().period.sources.single {
-            it.source.group == ChangeSource.Group.Shop
-        }.delta.svts)
+        assertEquals(
+            mapOf(10L to -1L),
+            session.openEntries.value.single().period.sources.single {
+                it.source.group == ChangeSource.Group.Shop
+            }.delta.svts,
+        )
     }
 
     @Test fun firstNonemptyDeltaOpensAndMultipleResponsesBecomeOneEntry() {
@@ -307,7 +337,10 @@ class CaptureOutsideSessionTest {
         feed()
         accounts = CaptureAccounts().apply { load(directory) }
         time = kstSeconds(11, 5)
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         assertTrue(logs.entries.isEmpty())
         assertEquals(-2, session.openEntries.value.single().period.total.items[100])
         response("login/top", outsideLogin(fruit = 50, grant = 370))
@@ -351,8 +384,8 @@ class CaptureOutsideSessionTest {
         response(
             "login/top",
             Json.parseToJsonElement(
-                """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":500}}],"cache":{"replaced":{}}}"""
-            ).jsonObject
+                """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":500}}],"cache":{"replaced":{}}}""",
+            ).jsonObject,
         )
         assertEquals(370, session.openEntries.value.single().period.total.friendPoint)
     }
@@ -397,7 +430,10 @@ class CaptureOutsideSessionTest {
     @Test fun breakdownSurvivesTheLogAndAReload() {
         response("login/top", outsideLogin(grant = 370, extra = tops))
         accounts = CaptureAccounts().apply { load(directory) }
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         assertEquals(370, session.openEntries.value.single().period.logins.single().total)
         session.setRunning(false)
         val reloaded = OutsideLogStore(File(directory, "written")).apply { load() }
@@ -409,8 +445,8 @@ class CaptureOutsideSessionTest {
         response(
             "login/top",
             Json.parseToJsonElement(
-                """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":500}}],"cache":{"replaced":{}}}"""
-            ).jsonObject
+                """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":500}}],"cache":{"replaced":{}}}""",
+            ).jsonObject,
         )
         assertEquals(1, session.openEntries.value.single().period.logins.size)
     }
@@ -431,6 +467,7 @@ class CaptureOutsideSessionTest {
         response("login/top", outsideLogin(grant = 370, resCode = "01", extra = tops))
         assertTrue(session.openEntries.value.isEmpty())
     }
+
     @Test fun zeroGrantLoginWithNoOpenPeriodCreatesNothing() {
         response("login/top", outsideLogin(grant = 0))
         assertTrue(session.openEntries.value.isEmpty())
@@ -513,7 +550,10 @@ class CaptureOutsideSessionTest {
         feed(num = 8)
         accounts = CaptureAccounts().apply { load(directory) }
         assertEquals(10, AccountSummary.from(accounts.state!!, time).goldenApples)
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         assertEquals(8, AccountSummary.from(accounts.state!!, time).goldenApples)
         assertTrue(logs.entries.isEmpty())
         feed(num = 7)
@@ -525,7 +565,10 @@ class CaptureOutsideSessionTest {
         feed()
         response("login/top", outsideLogin(fruit = 50))
         accounts = CaptureAccounts().apply { load(directory) }
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         feed(num = 49)
         session.setRunning(false)
         assertEquals(-3, logs.entries.single().period.total.items[100])
@@ -535,7 +578,10 @@ class CaptureOutsideSessionTest {
         response("login/top", outsideLogin("fictionalB"))
         feed(id = "fictionalB", num = 9)
         accounts = CaptureAccounts().apply { load(directory) }
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         feed(id = "fictionalB", num = 8)
         session.setRunning(false)
         assertEquals("fictionalB", logs.entries.single().accountId)
@@ -576,7 +622,10 @@ class CaptureOutsideSessionTest {
             saved += it
             if (fail) error("Synthetic write failure")
             logs.add(it)
-        }, { time }).apply { load(directory); setRunning(true) }
+        }, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         assertFails { retry.setRunning(false) }
         assertTrue(pending.exists())
         fail = false
@@ -642,7 +691,10 @@ class CaptureOutsideSessionTest {
         assertTrue(pending.readText().contains("\"ApRecovery\""))
         pending.writeText(pending.readText().replace("\"ApRecovery\"", "\"FutureGroup\""))
         accounts = CaptureAccounts().apply { load(directory) }
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         val period = session.openEntries.value.single().period
         assertEquals(AccountDelta(items = mapOf(100L to -2L)), period.total)
         assertEquals(ChangeSource.Group.Other, period.sources.single().source.group)
@@ -653,7 +705,10 @@ class CaptureOutsideSessionTest {
         feed()
         pending.writeText(pending.readText().replace("\"ApRecovery\"", "7"))
         accounts = CaptureAccounts().apply { load(directory) }
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         assertTrue(session.openEntries.value.isEmpty())
     }
 
@@ -662,14 +717,20 @@ class CaptureOutsideSessionTest {
         val root = Json.parseToJsonElement(pending.readText()).jsonObject
         val period = root.getValue("period").jsonObject
         val first = period.getValue("sources").jsonArray.single().jsonObject
-        fun named(group: String, qp: Long) = JsonObject(first + mapOf(
-            "source" to JsonObject(mapOf("group" to JsonPrimitive(group))),
-            "delta" to JsonObject(mapOf("qp" to JsonPrimitive(qp))),
-            "fruitUsed" to JsonObject(emptyMap())))
+        fun named(group: String, qp: Long) = JsonObject(
+            first + mapOf(
+                "source" to JsonObject(mapOf("group" to JsonPrimitive(group))),
+                "delta" to JsonObject(mapOf("qp" to JsonPrimitive(qp))),
+                "fruitUsed" to JsonObject(emptyMap()),
+            ),
+        )
         val sources = JsonArray(listOf(named("FutureA", 4), named("FutureB", 9)))
         pending.writeText(JsonObject(root + ("period" to JsonObject(period + ("sources" to sources)))).toString())
         accounts = CaptureAccounts().apply { load(directory) }
-        session = CaptureOutsideSession(accounts, logs::add, { time }).apply { load(directory); setRunning(true) }
+        session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
+            load(directory)
+            setRunning(true)
+        }
         val loaded = session.openEntries.value.single().period.sources
         assertEquals(1, loaded.size)
         assertEquals(ChangeSource.Group.Other, loaded.single().source.group)

@@ -1,19 +1,19 @@
 package io.github.fate_grand_automata.capture
 
-import org.junit.jupiter.api.io.TempDir
-import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 class FriendFieldsDiagnosticsTest {
     @TempDir lateinit var directory: File
@@ -41,7 +41,7 @@ class FriendFieldsDiagnosticsTest {
             "505",
             "10001",
             "PRIVATE-SCRIPT",
-            "PRIVATE-VALUE"
+            "PRIVATE-VALUE",
         )) {
             assertFalse(value in text, value)
         }
@@ -62,9 +62,9 @@ class FriendFieldsDiagnosticsTest {
                     "grandValues",
                     "grandFields",
                     "grandScriptKeys",
-                    "bondEffectValues"
+                    "bondEffectValues",
                 ),
-                result.keys
+                result.keys,
             )
             assertEquals(JsonPrimitive(server), result["server"])
             assertEquals(JsonPrimitive("friendTop"), result["source"])
@@ -75,11 +75,11 @@ class FriendFieldsDiagnosticsTest {
             assertEquals(body("""{"1":2,"none":4}"""), result["bondEffectValues"])
             assertEquals(
                 listOf("grandGraphId", "script", "svtId"),
-                result["grandFields"]!!.jsonArray.map { it.jsonPrimitive.content }
+                result["grandFields"]!!.jsonArray.map { it.jsonPrimitive.content },
             )
             assertEquals(
                 listOf("equipTarget2SkillChange", "privateKey"),
-                result["grandScriptKeys"]!!.jsonArray.map { it.jsonPrimitive.content }
+                result["grandScriptKeys"]!!.jsonArray.map { it.jsonPrimitive.content },
             )
             assertPrivateValuesAbsent()
         }
@@ -88,8 +88,10 @@ class FriendFieldsDiagnosticsTest {
     @Test fun followersOverwriteTheFileAndCountAllSlotsWithoutCopyingValues() {
         val store = CaptureAccounts().apply { load(directory) }
         store.recordFriendFields("https://yfgo-game.netmarble.com/friend/top", top, 42)
-        val followers = body("""{"cache":{"updated":{"userFollower":[{"followerInfo":[$row]},
-            {"followerInfo":[{"userId":"another-private-id","userSvtLeaderHash":[{"grandSvt":0},{"grandSvt":"invalid"},{}]}]}]}}}"""
+        val followers =
+            body(
+                """{"cache":{"updated":{"userFollower":[{"followerInfo":[$row]},
+            {"followerInfo":[{"userId":"another-private-id","userSvtLeaderHash":[{"grandSvt":0},{"grandSvt":"invalid"},{}]}]}]}}}""",
             )
         for (path in listOf("follower/list", "battle/result")) {
             store.recordFriendFields("https://game.fate-go.jp/$path", followers, 43)
@@ -104,22 +106,33 @@ class FriendFieldsDiagnosticsTest {
 
     @Test fun grandObjectMapsExposeOnlySortedKeysAndStateCounts() {
         val original = body(row)
-        val mapped = JsonObject(original + ("userSvtGrandHash" to JsonObject(
-            original["userSvtGrandHash"]!!.jsonArray.mapIndexed { index, value -> index.toString() to value }.toMap())))
+        val mapped =
+            JsonObject(
+                original + (
+                    "userSvtGrandHash" to JsonObject(
+                        original["userSvtGrandHash"]!!.jsonArray.mapIndexed {
+                                index,
+                                value,
+                            ->
+                            index.toString() to value
+                        }.toMap(),
+                    )
+                    ),
+            )
         val store = CaptureAccounts().apply { load(directory) }
         store.recordFriendFields(
             "https://yfgo-game.netmarble.com/friend/top",
             body("""{"cache":{"updated":{"otherUserGame":[$mapped]}}}"""),
-            42
+            42,
         )
         val result = body(file.readText())
         assertEquals(
             listOf("grandGraphId", "script", "svtId"),
-            result["grandFields"]!!.jsonArray.map { it.jsonPrimitive.content }
+            result["grandFields"]!!.jsonArray.map { it.jsonPrimitive.content },
         )
         assertEquals(
             listOf("equipTarget2SkillChange", "privateKey"),
-            result["grandScriptKeys"]!!.jsonArray.map { it.jsonPrimitive.content }
+            result["grandScriptKeys"]!!.jsonArray.map { it.jsonPrimitive.content },
         )
         assertEquals(body("""{"1":1,"none":2}"""), result["bondEffectValues"])
         assertPrivateValuesAbsent()
@@ -130,7 +143,7 @@ class FriendFieldsDiagnosticsTest {
         store.recordFriendFields(
             "https://yfgo-game.netmarble.com/friend/top",
             body("""{"cache":{"updated":{"otherUserGame":[]}}}"""),
-            1
+            1,
         )
         val result = body(file.readText())
         assertEquals(JsonArray(emptyList()), result["friendFields"])
@@ -142,7 +155,7 @@ class FriendFieldsDiagnosticsTest {
         store.recordFriendFields(
             "https://yfgo-game.netmarble.com/battle/result",
             body("""{"cache":{"updated":{"userItem":[]}}}"""),
-            2
+            2,
         )
         assertEquals(result, body(file.readText()))
     }
@@ -151,18 +164,24 @@ class FriendFieldsDiagnosticsTest {
         val warnings = mutableListOf<String>()
         val store = CaptureAccounts(warn = warnings::add).apply { load(directory) }
         File(directory, "diagnostics").writeText("blocked")
-        val login = body("""{"response":[{"nid":"login","resCode":"00"}],
-            "cache":{"replaced":{"userGame":[{"userId":7001,"name":"Owner"}]}}}""")
+        val login =
+            body(
+                """{"response":[{"nid":"login","resCode":"00"}],
+            "cache":{"replaced":{"userGame":[{"userId":7001,"name":"Owner"}]}}}""",
+            )
         store.apply("https://yfgo-game.netmarble.com/login/top", login, 1)
-        val response = body("""{"cache":{"replaced":{"tblFriend":[{"userId":7001,"friendId":11},{"userId":12,"friendId":7001}]},
-            "updated":{"otherUserGame":[{"userId":11,"userSvtLeaderHash":[{"svtId":500,"grandSvt":1}]}]}}}""")
+        val response =
+            body(
+                """{"cache":{"replaced":{"tblFriend":[{"userId":7001,"friendId":11},{"userId":12,"friendId":7001}]},
+            "updated":{"otherUserGame":[{"userId":11,"userSvtLeaderHash":[{"svtId":500,"grandSvt":1}]}]}}}""",
+            )
         store.recordFriendFields("https://yfgo-game.netmarble.com/friend/top", response, 2)
         assertEquals(listOf("writing friend field diagnostics failed"), warnings)
         assertTrue(store.applyFriends("7001", "https://yfgo-game.netmarble.com/friend/top", response, 2))
         store.save()
         assertTrue(File(directory, "accounts/7001/friends.json").isFile)
         assertTrue(
-            CaptureAccounts().apply { load(directory) }.roster("7001")!!.friends.getValue("11").slots.single().grand
+            CaptureAccounts().apply { load(directory) }.roster("7001")!!.friends.getValue("11").slots.single().grand,
         )
     }
 }

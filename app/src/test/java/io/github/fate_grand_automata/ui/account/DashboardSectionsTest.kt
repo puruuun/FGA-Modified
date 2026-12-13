@@ -1,10 +1,5 @@
 package io.github.fate_grand_automata.ui.account
 
-import io.github.fate_grand_automata.scripts.capture.OwnFormations
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Test
 import io.github.fate_grand_automata.capture.DashboardClassBoard
 import io.github.fate_grand_automata.capture.DashboardCommandCodes
 import io.github.fate_grand_automata.capture.DashboardData
@@ -14,6 +9,11 @@ import io.github.fate_grand_automata.capture.DashboardServant
 import io.github.fate_grand_automata.capture.DashboardSummons
 import io.github.fate_grand_automata.capture.DashboardTeapots
 import io.github.fate_grand_automata.capture.InventoryGroup
+import io.github.fate_grand_automata.scripts.capture.OwnFormations
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
 
 class DashboardSectionsTest {
     private fun data(
@@ -52,7 +52,9 @@ class DashboardSectionsTest {
 
     @Test fun everySectionIsListedInTheSpecifiedOrder() {
         val all = data(
-            servants = listOf(servant), inventory = listOf(item), presentBox = DashboardPresentBox(0, emptyList()),
+            servants = listOf(servant),
+            inventory = listOf(item),
+            presentBox = DashboardPresentBox(0, emptyList()),
             commandCodes = DashboardCommandCodes(emptyList(), null),
         )
         assertEquals(
@@ -61,7 +63,8 @@ class DashboardSectionsTest {
                 DashboardSection.Servants,
                 DashboardSection.Items,
                 DashboardSection.Formations,
-                DashboardSection.Collection, DashboardSection.PresentBox,
+                DashboardSection.Collection,
+                DashboardSection.PresentBox,
             ),
             dashboardSections(all, "KR"),
         )
@@ -81,8 +84,8 @@ class DashboardSectionsTest {
             true,
             DashboardSection.Collection in dashboardSections(
                 data(commandCodes = DashboardCommandCodes(emptyList(), 3)),
-                "KR"
-            )
+                "KR",
+            ),
         )
         assertEquals(true, DashboardSection.Collection in dashboardSections(data(classBoards = listOf(board)), "KR"))
         assertEquals(true, DashboardSection.Collection in dashboardSections(data(summons = summons), "KR"))
@@ -98,8 +101,8 @@ class DashboardSectionsTest {
             true,
             DashboardSection.PresentBox in dashboardSections(
                 data(presentBox = DashboardPresentBox(0, emptyList())),
-                "KR"
-            )
+                "KR",
+            ),
         )
     }
 
@@ -152,7 +155,7 @@ class DashboardSectionsTest {
         assertEquals(listOf("2", "18", "1"), keys(d))
         assertEquals(
             listOf("2", "18", "1").zip(listOf(6L, 0L, 5L)),
-            overviewResources(d).resources.map { it.key to it.count }
+            overviewResources(d).resources.map { it.key to it.count },
         )
         assertEquals(emptyList<String>(), keys(data()))
     }
@@ -182,7 +185,7 @@ class DashboardSectionsTest {
         val sections = dashboardSections(data(hasEventMissions = true), "KR")
         assertEquals(
             listOf(DashboardSection.Overview, DashboardSection.EventMissions, DashboardSection.Formations),
-            sections
+            sections,
         )
         assertEquals(true, DashboardSection.EventMissions in dashboardSections(data(hasEventMissions = true), "JP"))
     }
@@ -191,4 +194,5 @@ class DashboardSectionsTest {
         assertEquals(false, DashboardSection.EventMissions in dashboardSections(data(hasEventMissions = false), "KR"))
         assertEquals(false, DashboardSection.EventMissions in dashboardSections(data(hasEventMissions = true), "NA"))
         assertEquals(false, DashboardSection.EventMissions in dashboardSections(data(hasEventMissions = true), "CN"))
-    }}
+    }
+}

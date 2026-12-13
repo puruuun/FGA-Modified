@@ -161,7 +161,10 @@ class ProxyServerTest {
                     }.start()
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val proxy = ProxyServer(emptyMap(), ProxyOptions(socks5 = true, ipSniff = true))
         val port = proxy.start(0)
@@ -186,7 +189,10 @@ class ProxyServerTest {
 
             Socket("127.0.0.1", port).use { s ->
                 s.soTimeout = HANG_GUARD_MS
-                s.getOutputStream().apply { write(byteArrayOf(0x05, 0x01, 0x02)); flush() }
+                s.getOutputStream().apply {
+                    write(byteArrayOf(0x05, 0x01, 0x02))
+                    flush()
+                }
                 assertContentEquals(byteArrayOf(0x05, 0xFF.toByte()), s.getInputStream().readNBytes(2))
             }
 
@@ -213,7 +219,7 @@ class ProxyServerTest {
                 val domain = "localhost".toByteArray()
                 out.write(
                     byteArrayOf(0x05, 0x01, 0x00, 0x03, domain.size.toByte()) +
-                        domain + byteArrayOf((deadPort ushr 8).toByte(), deadPort.toByte())
+                        domain + byteArrayOf((deadPort ushr 8).toByte(), deadPort.toByte()),
                 )
                 out.flush()
                 val reply = inp.readNBytes(10)
@@ -237,11 +243,17 @@ class ProxyServerTest {
                 echoServer.accept().use { s ->
                     val data = s.getInputStream().readNBytes(7)
                     received.write(data)
-                    s.getOutputStream().apply { write("ACK".toByteArray()); flush() }
+                    s.getOutputStream().apply {
+                        write("ACK".toByteArray())
+                        flush()
+                    }
                     latch.countDown()
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val gameConnects = AtomicInteger(0)
         val proxy = ProxyServer(
@@ -292,11 +304,13 @@ class ProxyServerTest {
         val allowReq2Response = CountDownLatch(1)
 
         val upstreamAcceptCount = AtomicInteger(0)
-        val mockServer = (upstreamServerCtx.serverSocketFactory.createServerSocket(
-            0,
-            50,
-            InetAddress.getByName("127.0.0.1"),
-        ) as SSLServerSocket).apply { enabledProtocols = arrayOf("TLSv1.2", "TLSv1.3") }
+        val mockServer = (
+            upstreamServerCtx.serverSocketFactory.createServerSocket(
+                0,
+                50,
+                InetAddress.getByName("127.0.0.1"),
+            ) as SSLServerSocket
+            ).apply { enabledProtocols = arrayOf("TLSv1.2", "TLSv1.3") }
 
         val serverThread = Thread {
             runCatching {
@@ -325,7 +339,10 @@ class ProxyServerTest {
                     }.start()
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val proxy = ProxyServer(
             sslContexts = emptyMap(),
@@ -353,7 +370,7 @@ class ProxyServerTest {
             raw.getOutputStream().apply {
                 write(
                     "CONNECT 127.0.0.1:${mockServer.localPort} HTTP/1.1\r\nHost: 127.0.0.1:${mockServer.localPort}\r\n\r\n"
-                        .toByteArray()
+                        .toByteArray(),
                 )
                 flush()
             }
@@ -374,7 +391,7 @@ class ProxyServerTest {
             }
             val head1 = reader.readHead()
                 ?: error(
-                    "Expected HTTP response head1 (tlsFailures=${tlsFailures.get()}, upstreamFailures=${upstreamFailures.get()})"
+                    "Expected HTTP response head1 (tlsFailures=${tlsFailures.get()}, upstreamFailures=${upstreamFailures.get()})",
                 )
             val out1 = ByteArrayOutputStream()
             val body1 = reader.copyBody(head1, out1, isResponse = true, requestMethod = "GET")
@@ -452,7 +469,10 @@ class ProxyServerTest {
                     releaseUpstream.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS)
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val proxy = ProxyServer(
             emptyMap(),
@@ -524,7 +544,10 @@ class ProxyServerTest {
                     }
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val proxy = ProxyServer(emptyMap()).apply { peerSniffTimeoutMsForTesting = HANG_GUARD_MS * 2 }
         val port = proxy.start(0)
@@ -586,7 +609,10 @@ class ProxyServerTest {
                     }
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val proxy = ProxyServer(emptyMap())
         val port = proxy.start(0)
@@ -597,7 +623,7 @@ class ProxyServerTest {
                 val inp = s.getInputStream()
                 out.write(
                     "CONNECT localhost:${echoServer.localPort} HTTP/1.1\r\nHost: localhost:${echoServer.localPort}\r\n\r\n"
-                        .toByteArray()
+                        .toByteArray(),
                 )
                 out.flush()
                 val resp = readUntilBlankLine(inp)
@@ -635,7 +661,10 @@ class ProxyServerTest {
                     latch.countDown()
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val proxy = ProxyServer(emptyMap(), ProxyOptions(socks5 = true, ipSniff = true))
         val port = proxy.start(0)
@@ -678,7 +707,10 @@ class ProxyServerTest {
                     latch.countDown()
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val proxy = ProxyServer(emptyMap(), ProxyOptions(socks5 = true, ipSniff = true))
         val port = proxy.start(0)
@@ -724,7 +756,10 @@ class ProxyServerTest {
                     }
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val proxy = ProxyServer(emptyMap(), ProxyOptions(socks5 = true, ipSniff = true))
         val port = proxy.start(0)
@@ -741,7 +776,7 @@ class ProxyServerTest {
                 val p = echoServer.localPort
                 out.write(
                     byteArrayOf(0x05, 0x01, 0x00, 0x03, domain.size.toByte()) +
-                        domain + byteArrayOf((p ushr 8).toByte(), p.toByte())
+                        domain + byteArrayOf((p ushr 8).toByte(), p.toByte()),
                 )
                 out.flush()
                 assertContentEquals(Socks5.reply(Socks5.REP_SUCCEEDED), inp.readNBytes(10))
@@ -776,7 +811,10 @@ class ProxyServerTest {
                     }
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val proxy = ProxyServer(emptyMap(), ProxyOptions(socks5 = true, ipSniff = true))
         val port = proxy.start(0)
@@ -804,7 +842,7 @@ class ProxyServerTest {
                 val elapsedMs = TimeUnit.NANOSECONDS.toMillis(upstreamSawNs.get() - startedAtNs.get())
                 assertTrue(
                     elapsedMs >= 3000,
-                    "Expected the tunnel no earlier than the 3s total deadline, took ${elapsedMs}ms"
+                    "Expected the tunnel no earlier than the 3s total deadline, took ${elapsedMs}ms",
                 )
             }
         } finally {
@@ -835,7 +873,10 @@ class ProxyServerTest {
                     latch.countDown()
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val proxy = ProxyServer(emptyMap(), ProxyOptions(socks5 = true, ipSniff = true))
         val port = proxy.start(0)
@@ -855,7 +896,7 @@ class ProxyServerTest {
                 out.flush()
                 assertTrue(
                     part1AtUpstream.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS),
-                    "peek must time out and replay part 1"
+                    "peek must time out and replay part 1",
                 )
                 out.write(part2)
                 out.flush()
@@ -883,7 +924,10 @@ class ProxyServerTest {
             runCatching {
                 tlsDropServer.accept().use { }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val failedHosts = CopyOnWriteArrayList<String>()
         val nonGameFailed = AtomicInteger(0)
@@ -935,11 +979,13 @@ class ProxyServerTest {
         val mitmServerCtx = serverSslContext(mitmCerts)
         val mitmClientCtx = clientTrustContext(mitmCerts)
 
-        val mockServer = (upstreamServerCtx.serverSocketFactory.createServerSocket(
-            0,
-            50,
-            InetAddress.getByName("127.0.0.1"),
-        ) as SSLServerSocket).apply { enabledProtocols = arrayOf("TLSv1.2", "TLSv1.3") }
+        val mockServer = (
+            upstreamServerCtx.serverSocketFactory.createServerSocket(
+                0,
+                50,
+                InetAddress.getByName("127.0.0.1"),
+            ) as SSLServerSocket
+            ).apply { enabledProtocols = arrayOf("TLSv1.2", "TLSv1.3") }
 
         val upstreamTargets = CopyOnWriteArrayList<String>()
         val serverThread = Thread {
@@ -966,7 +1012,10 @@ class ProxyServerTest {
                     }.start()
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val capturedTargets = CopyOnWriteArrayList<String>()
         val proxy = ProxyServer(
@@ -1011,7 +1060,7 @@ class ProxyServerTest {
                 java.io.ByteArrayOutputStream(),
                 isResponse = true,
                 requestMethod = "GET",
-                captureBody = true
+                captureBody = true,
             )
             assertEquals("""{"ok":true,"req":"/login/top"}""", String(body.payload ?: ByteArray(0)))
             assertEquals(listOf("/login/top"), upstreamTargets.toList())
@@ -1052,6 +1101,7 @@ class ProxyServerTest {
                     twoHeld.countDown()
                     releaseOne.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS)
                 }
+
                 secondPort.get() -> {
                     twoHeld.countDown()
                     releaseSecond.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS)
@@ -1088,7 +1138,7 @@ class ProxyServerTest {
                 val resp = readUntilBlankLine(candidate.getInputStream())
                 assertTrue(
                     resp.startsWith("HTTP/1.1 501"),
-                    "Expected new connection to be accepted after slot was released, got: $resp"
+                    "Expected new connection to be accepted after slot was released, got: $resp",
                 )
             }
         } finally {
@@ -1129,7 +1179,10 @@ class ProxyServerTest {
                     up.getOutputStream().flush()
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val capturedTargets = CopyOnWriteArrayList<String>()
         val unexpectedCount = AtomicInteger(0)
@@ -1171,7 +1224,7 @@ class ProxyServerTest {
                 ByteArrayOutputStream(),
                 isResponse = true,
                 requestMethod = "GET",
-                captureBody = true
+                captureBody = true,
             )
             assertEquals("""{"captured":"transparent"}""", String(body.payload ?: ByteArray(0)))
             assertEquals(listOf("https://$gameHost/Home/top"), capturedTargets.toList())
@@ -1212,7 +1265,10 @@ class ProxyServerTest {
                     up.getOutputStream().flush()
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val capturedTargets = CopyOnWriteArrayList<String>()
         val unexpectedCount = AtomicInteger(0)
@@ -1262,7 +1318,7 @@ class ProxyServerTest {
                 ByteArrayOutputStream(),
                 isResponse = true,
                 requestMethod = "GET",
-                captureBody = true
+                captureBody = true,
             )
             assertEquals("""{"tunnel":"ok"}""", String(body.payload ?: ByteArray(0)))
             assertEquals(emptyList(), capturedTargets.toList())
@@ -1400,7 +1456,7 @@ class ProxyServerTest {
                         1,
                         (deadPort ushr 8).toByte(),
                         deadPort.toByte(),
-                    )
+                    ),
                 )
                 out.flush()
 
@@ -1458,7 +1514,7 @@ class ProxyServerTest {
                 assertEquals(Socks5.VERSION, reply[0])
                 assertTrue(
                     reply[1] == Socks5.REP_HOST_UNREACHABLE || reply[1] == Socks5.REP_NETWORK_UNREACHABLE,
-                    "Expected host/network unreachable REP, got ${reply[1]}"
+                    "Expected host/network unreachable REP, got ${reply[1]}",
                 )
                 assertEquals(-1, readEofOrReset(inp))
             }
@@ -1519,11 +1575,13 @@ class ProxyServerTest {
         val mitmClientCtx = clientTrustContext(mitmCerts)
 
         val upstreamAcceptCount = AtomicInteger(0)
-        val mockServer = (upstreamServerCtx.serverSocketFactory.createServerSocket(
-            0,
-            50,
-            InetAddress.getByName("127.0.0.1"),
-        ) as SSLServerSocket).apply { enabledProtocols = arrayOf("TLSv1.2", "TLSv1.3") }
+        val mockServer = (
+            upstreamServerCtx.serverSocketFactory.createServerSocket(
+                0,
+                50,
+                InetAddress.getByName("127.0.0.1"),
+            ) as SSLServerSocket
+            ).apply { enabledProtocols = arrayOf("TLSv1.2", "TLSv1.3") }
 
         val serverThread = Thread {
             runCatching {
@@ -1548,7 +1606,10 @@ class ProxyServerTest {
                     }.start()
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val capturedTargets = CopyOnWriteArrayList<String>()
         val capturedLatch = CountDownLatch(1)
@@ -1615,11 +1676,13 @@ class ProxyServerTest {
         val upstreamClientCtx = clientTrustContext(upstreamCerts)
 
         val upstreamAcceptCount = AtomicInteger(0)
-        val mockServer = (upstreamServerCtx.serverSocketFactory.createServerSocket(
-            0,
-            50,
-            InetAddress.getByName("127.0.0.1"),
-        ) as SSLServerSocket).apply { enabledProtocols = arrayOf("TLSv1.2", "TLSv1.3") }
+        val mockServer = (
+            upstreamServerCtx.serverSocketFactory.createServerSocket(
+                0,
+                50,
+                InetAddress.getByName("127.0.0.1"),
+            ) as SSLServerSocket
+            ).apply { enabledProtocols = arrayOf("TLSv1.2", "TLSv1.3") }
 
         val serverThread = Thread {
             runCatching {
@@ -1644,7 +1707,10 @@ class ProxyServerTest {
                     }.start()
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val gameConnects = AtomicInteger(0)
         val proxy = ProxyServer(
@@ -1705,7 +1771,10 @@ class ProxyServerTest {
                     }
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
 
         val deadPort = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val connectEntered = CountDownLatch(1)
@@ -1731,7 +1800,7 @@ class ProxyServerTest {
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
                 out.write(
-                    "CONNECT delayed.example.com:443 HTTP/1.1\r\nHost: delayed.example.com:443\r\n\r\n".toByteArray()
+                    "CONNECT delayed.example.com:443 HTTP/1.1\r\nHost: delayed.example.com:443\r\n\r\n".toByteArray(),
                 )
                 out.flush()
 
@@ -1820,9 +1889,7 @@ class ProxyServerTest {
         Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught.compareAndSet(null, e) }
         val proxy = ProxyServer(emptyMap())
         val failingSocket = object : ServerSocket() {
-            override fun accept(): Socket {
-                throw OutOfMemoryError("synthetic OOM in accept")
-            }
+            override fun accept(): Socket = throw OutOfMemoryError("synthetic OOM in accept")
         }
         try {
             proxy.start(0)
@@ -1839,12 +1906,11 @@ class ProxyServerTest {
         }
     }
 
-    private fun readEofOrReset(input: java.io.InputStream): Int =
-        try {
-            input.read()
-        } catch (_: java.net.SocketException) {
-            -1
-        }
+    private fun readEofOrReset(input: java.io.InputStream): Int = try {
+        input.read()
+    } catch (_: java.net.SocketException) {
+        -1
+    }
 
     private fun readUntilBlankLine(input: java.io.InputStream): String {
         val sb = StringBuilder()
@@ -1853,9 +1919,13 @@ class ProxyServerTest {
             val b = input.read()
             if (b < 0) break
             sb.append(b.toChar())
-            tail = if ((tail == 0 || tail == 2) && b == '\r'.code) tail + 1
-            else if ((tail == 1 || tail == 3) && b == '\n'.code) tail + 1
-            else 0
+            tail = if ((tail == 0 || tail == 2) && b == '\r'.code) {
+                tail + 1
+            } else if ((tail == 1 || tail == 3) && b == '\n'.code) {
+                tail + 1
+            } else {
+                0
+            }
             if (tail == 4) break
         }
         return sb.toString()

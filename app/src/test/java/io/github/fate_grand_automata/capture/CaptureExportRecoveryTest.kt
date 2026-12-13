@@ -2,8 +2,8 @@ package io.github.fate_grand_automata.capture
 
 import android.Manifest
 import android.app.Application
-import android.content.Context
 import android.content.ContentResolver
+import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ProviderInfo
 import android.database.MatrixCursor
@@ -19,6 +19,13 @@ import io.github.fate_grand_automata.ui.more.CertSaveRequest
 import io.github.fate_grand_automata.ui.more.GainsTrackerViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,13 +36,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowContentResolver
 import java.io.File
 import java.io.FileNotFoundException
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 
 class ExportTestProvider : DocumentsProvider() {
     val files = linkedMapOf<String, File>()
@@ -44,7 +44,8 @@ class ExportTestProvider : DocumentsProvider() {
     var accessible = true
     var missingQueryThrows = false
     fun uri(id: String) = DocumentsContract.buildDocumentUriUsingTree(
-        DocumentsContract.buildTreeDocumentUri(AUTHORITY, "root"), id,
+        DocumentsContract.buildTreeDocumentUri(AUTHORITY, "root"),
+        id,
     )
     fun add(id: String): Uri {
         files[id] = File(context!!.cacheDir, "synthetic-$id").apply { writeText("old-$id") }
@@ -57,20 +58,38 @@ class ExportTestProvider : DocumentsProvider() {
         if (missingQueryThrows && documentId !in files) throw FileNotFoundException(documentId)
         val columns = projection ?: arrayOf("document_id", "_display_name", "mime_type", "flags")
         return MatrixCursor(columns).apply {
-            if (documentId in files || documentId in listOf("root", "parent")) addRow(columns.map {
-                when (it) {
-                    "document_id" -> documentId
-                    "_display_name" ->
-                        when (documentId) { "root" -> "Chosen tree"; "parent" -> "Exports"; else -> "$documentId.json" }
-                    "mime_type" -> if (documentId in listOf(
-                        "root",
-                        "parent"
-                    )) DocumentsContract.Document.MIME_TYPE_DIR else "application/json"
-                    "flags" -> DocumentsContract.Document.FLAG_SUPPORTS_DELETE or
-                        DocumentsContract.Document.FLAG_SUPPORTS_WRITE
-                    else -> null
-                }
-            })
+            if (documentId in files || documentId in listOf("root", "parent")) {
+                addRow(
+                    columns.map {
+                        when (it) {
+                            "document_id" -> documentId
+
+                            "_display_name" ->
+                                when (documentId) {
+                                    "root" -> "Chosen tree"
+                                    "parent" -> "Exports"
+                                    else -> "$documentId.json"
+                                }
+
+                            "mime_type" -> if (documentId in listOf(
+                                    "root",
+                                    "parent",
+                                )
+                            ) {
+                                DocumentsContract.Document.MIME_TYPE_DIR
+                            } else {
+                                "application/json"
+                            }
+
+                            "flags" ->
+                                DocumentsContract.Document.FLAG_SUPPORTS_DELETE or
+                                    DocumentsContract.Document.FLAG_SUPPORTS_WRITE
+
+                            else -> null
+                        }
+                    },
+                )
+            }
         }
     }
     override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?) =
@@ -87,10 +106,12 @@ class ExportTestProvider : DocumentsProvider() {
         if (!pathAvailable) throw UnsupportedOperationException()
         return DocumentsContract.Path(
             if (parentDocumentId == null) "root" else null,
-            listOf("root", "parent", childDocumentId)
+            listOf("root", "parent", childDocumentId),
         )
     }
-    companion object { const val AUTHORITY = "capture.export.test" }
+    companion object {
+        const val AUTHORITY = "capture.export.test"
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -100,7 +121,7 @@ class CaptureExportRecoveryTest {
     private lateinit var provider: ExportTestProvider
     private fun prefs() = PrefsCore(
         PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)),
-        context
+        context,
     )
 
     @Before fun setup() {
@@ -110,13 +131,15 @@ class CaptureExportRecoveryTest {
         CaptureTracker.setRunning(false)
         context.getSharedPreferences("capture-picked-exports", Context.MODE_PRIVATE).edit().clear().commit()
         prefs().dirRoot.set("")
-        provider = Robolectric.buildContentProvider(ExportTestProvider::class.java).create(ProviderInfo().apply {
+        provider = Robolectric.buildContentProvider(ExportTestProvider::class.java).create(
+            ProviderInfo().apply {
                 authority = ExportTestProvider.AUTHORITY
                 exported = true
                 grantUriPermissions = true
                 readPermission = Manifest.permission.MANAGE_DOCUMENTS
                 writePermission = Manifest.permission.MANAGE_DOCUMENTS
-            }).get()
+            },
+        ).get()
         ShadowContentResolver.registerProviderInternal(ExportTestProvider.AUTHORITY, provider)
         CaptureTracker.init(context)
         CaptureTracker.delete()
@@ -154,16 +177,20 @@ class CaptureExportRecoveryTest {
                 CertificatePairFiles(dir, ::valid).commit("old".toByteArray(), "old".toByteArray())
                 var failed = false
                 val pair = CertificatePairFiles(dir, ::valid, write = { file, bytes ->
-                    if (!failed && file.name == failAt) { failed = true; error("injected write failure") }
+                    if (!failed && file.name == failAt) {
+                        failed = true
+                        error("injected write failure")
+                    }
                     file.writeBytes(bytes)
                 }, rename = { from, to ->
                     if (!failed && failAt == "rename-ca" && to.name == "ca.cer") {
-                        failed = true; error("injected rename failure")
+                        failed = true
+                        error("injected rename failure")
                     }
                     java.nio.file.Files.move(
                         from.toPath(),
                         to.toPath(),
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING,
                     )
                     Unit
                 })
@@ -173,7 +200,9 @@ class CaptureExportRecoveryTest {
                 assertTrue(failed)
                 assertEquals("old", File(dir, "leaf.p12").readText())
                 assertEquals("old", File(dir, "ca.cer").readText())
-            } finally { dir.deleteRecursively() }
+            } finally {
+                dir.deleteRecursively()
+            }
         }
     }
 
@@ -191,7 +220,9 @@ class CaptureExportRecoveryTest {
             File(dir, "leaf.p12").writeText("mixed")
             assertTrue(CertificatePairFiles(dir, ::valid).recover())
             assertEquals("old", File(dir, "leaf.p12").readText())
-        } finally { dir.deleteRecursively() }
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test fun unmatchedCertificateIsNeverExposedWithoutACompleteBackup() {
@@ -217,7 +248,9 @@ class CaptureExportRecoveryTest {
             assertEquals("Certificate rollback failed", failure.message)
             assertEquals("cannot rename", failure.cause?.message)
             assertEquals(1, failure.suppressed.size)
-        } finally { dir.deleteRecursively() }
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     private fun request(id: String) =
@@ -235,7 +268,7 @@ class CaptureExportRecoveryTest {
             "https://yfgo-game.netmarble.com/login/top",
             """{"response":[{"nid":"login","resCode":"00","success":{}}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Synthetic"}]}}}"""
                 .toByteArray(),
-            null
+            null,
         )
         assertNotNull(CaptureTracker.snapshot("7001"))
     }
@@ -341,7 +374,10 @@ class CaptureExportRecoveryTest {
             return name
         }
         override fun open(name: String) = provider.files.getValue(name.removeSuffix(".json")).outputStream()
-        override fun delete(name: String): Boolean { provider.deleteDocument(name.removeSuffix(".json")); return true }
+        override fun delete(name: String): Boolean {
+            provider.deleteDocument(name.removeSuffix(".json"))
+            return true
+        }
         override fun rename(from: String, to: String): Boolean {
             val file = provider.files.remove(from.removeSuffix(".json")) ?: return false
             provider.files[to.removeSuffix(".json")] = file
@@ -356,7 +392,7 @@ class CaptureExportRecoveryTest {
             context,
             newest,
             request("7001"),
-            providerFolder()
+            providerFolder(),
         ) as ChaldeaExportStore.Result.Written
         assertFalse(result.cleanupFailed)
         assertEquals(setOf("chaldea-account-7001-20261111-0100"), provider.files.keys)
@@ -391,7 +427,7 @@ class CaptureExportRecoveryTest {
         val saved = ChaldeaExportStore.picked(
             context,
             provider.add("new"),
-            request("7001")
+            request("7001"),
         ) as ChaldeaExportStore.Result.Written
         assertTrue(saved.cleanupFailed)
         assertEquals(setOf("old", "new"), provider.files.keys)
@@ -407,7 +443,7 @@ class CaptureExportRecoveryTest {
             "https://yfgo-game.netmarble.com/login/top",
             """{"response":[{"nid":"login","resCode":"00","success":{}}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Synthetic"}]}}}"""
                 .toByteArray(),
-            null
+            null,
         )
         assertNotNull(CaptureTracker.snapshot("7001"))
         prefs().dirRoot.set(DocumentsContract.buildTreeDocumentUri(ExportTestProvider.AUTHORITY, "root").toString())
@@ -428,7 +464,7 @@ class CaptureExportRecoveryTest {
         assertEquals("Exports/actual.json", saved.path)
         assertEquals(
             "Exports/actual.json",
-            (ChaldeaExportStore.picked(context, uri, request("7001")) as ChaldeaExportStore.Result.Written).path
+            (ChaldeaExportStore.picked(context, uri, request("7001")) as ChaldeaExportStore.Result.Written).path,
         )
         provider.pathAvailable = false
         assertEquals("Chosen tree/actual.json", CaptureFileSaver.pickedLocation(context, uri).path)

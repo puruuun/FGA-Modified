@@ -1,12 +1,12 @@
 package io.github.fate_grand_automata.util.migration
 
 import io.github.fate_grand_automata.prefs.BattleConfigFile
+import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.nio.file.Path
-import org.junit.jupiter.api.io.TempDir
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -18,11 +18,16 @@ class OriginalFgaImporterTest {
     private val records = mutableListOf<Map<String, *>>()
     private val store = object : ImportedScriptStore {
         override fun existing() = records.toList()
-        override fun add(values: Map<String, *>) { records += values }
+        override fun add(values: Map<String, *>) {
+            records += values
+        }
     }
     private fun dir(path: String) = File(temp.toFile(), path).apply { mkdirs() }
     private fun script(folder: File, name: String = "test.fga", values: Map<String, *> = values()) {
-        File(folder, name).apply { requireNotNull(parentFile).mkdirs(); writeText(BattleConfigFile.encode(values)) }
+        File(folder, name).apply {
+            requireNotNull(parentFile).mkdirs()
+            writeText(BattleConfigFile.encode(values))
+        }
     }
     private fun values() = mapOf(
         "autoskill_name" to "한국어・日本語",
@@ -32,16 +37,18 @@ class OriginalFgaImporterTest {
         "support_friends_only" to true,
         "support_pref_servant_list" to setOf("Oberon"),
         "support_pref_ce_list" to setOf("Custom CE.png"),
-        "support_friend_names_list" to setOf("친구.png")
+        "support_friend_names_list" to setOf("친구.png"),
     )
     private fun image(folder: File, path: String, content: String = path) = File(folder, path).apply {
-        requireNotNull(parentFile).mkdirs(); writeBytes(content.toByteArray())
+        requireNotNull(parentFile).mkdirs()
+        writeBytes(content.toByteArray())
     }
 
     @Test fun `script only imports recursively without touching images or destination`() {
         val source = dir("scripts")
         script(source, "nested/test.FGA")
-        File(source, "other.json").writeText("{}"); File(source, "photo.png").writeText("ignore")
+        File(source, "other.json").writeText("{}")
+        File(source, "photo.png").writeText("ignore")
         val report = OriginalFgaImporter(store).run(ImportSelection.Scripts, LocalDocument(source), null, null)
         assertEquals(ImportCounts(imported = 1), report.scripts)
         assertEquals(ImportCounts(), report.images)
@@ -54,19 +61,23 @@ class OriginalFgaImporterTest {
 
     @Test fun `upstream per-wave servant and chain priority switches become the fork's per-entry switches`() {
         val source = dir("upstream")
-        script(source, "chain.fga", values() + mapOf(
-            "use_servant_priority" to true,
-            "use_servant_priority_per_wave" to "T,F,T",
-            "use_chain_priority" to true,
-            "use_chain_priority_per_wave" to "F,T",
-            "chain_priority" to "Mighty,!Buster,Arts,Quick,!Avoid\nBuster,Mighty,Arts,Quick,!Avoid"
-        ))
+        script(
+            source,
+            "chain.fga",
+            values() + mapOf(
+                "use_servant_priority" to true,
+                "use_servant_priority_per_wave" to "T,F,T",
+                "use_chain_priority" to true,
+                "use_chain_priority_per_wave" to "F,T",
+                "chain_priority" to "Mighty,!Buster,Arts,Quick,!Avoid\nBuster,Mighty,Arts,Quick,!Avoid",
+            ),
+        )
         script(source, "all-waves.fga", values() + mapOf("autoskill_name" to "all", "use_chain_priority" to true))
         script(source, "off.fga", values() + mapOf("autoskill_name" to "off", "use_chain_priority" to false))
         val importer = OriginalFgaImporter(store)
         assertEquals(
             ImportCounts(imported = 3),
-            importer.run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts
+            importer.run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts,
         )
 
         val chain = records.single { it["autoskill_name"] == values()["autoskill_name"] }
@@ -82,7 +93,7 @@ class OriginalFgaImporterTest {
 
         assertEquals(
             ImportCounts(skipped = 3),
-            importer.run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts
+            importer.run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts,
         )
     }
 
@@ -93,7 +104,7 @@ class OriginalFgaImporterTest {
         script(source, "old.fga", values() + ("support_list_filter" to true))
         assertEquals(
             ImportCounts(imported = 1),
-            OriginalFgaImporter(store).run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts
+            OriginalFgaImporter(store).run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts,
         )
         assertFalse("support_list_filter" in records.single())
 
@@ -102,25 +113,33 @@ class OriginalFgaImporterTest {
         records += BattleConfigFile.decode(BattleConfigFile.encode(values()))
         assertEquals(
             ImportCounts(skipped = 1),
-            OriginalFgaImporter(store).run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts
+            OriginalFgaImporter(store).run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts,
         )
         assertEquals(1, records.size)
     }
 
     @Test fun `a blank per-wave value leaves upstream's single switch in charge`() {
         val importer = OriginalFgaImporter(store)
-        val values = importer.convertUpstreamKeys(mapOf(
-            "use_chain_priority_per_wave" to "", "use_chain_priority" to true,
-            "use_servant_priority_per_wave" to " ", "use_servant_priority" to true
-        ))
+        val values = importer.convertUpstreamKeys(
+            mapOf(
+                "use_chain_priority_per_wave" to "",
+                "use_chain_priority" to true,
+                "use_servant_priority_per_wave" to " ",
+                "use_servant_priority" to true,
+            ),
+        )
         assertEquals(mapOf("use_servant_priority" to true, "use_chain_priorities" to "true"), values)
     }
 
     @Test fun `a per-wave list shorter than three waves keeps its values and the fork repeats the last`() {
-        val values = OriginalFgaImporter(store).convertUpstreamKeys(mapOf(
-            "use_chain_priority_per_wave" to "F,T", "use_chain_priority" to false,
-            "use_servant_priority_per_wave" to "T", "use_servant_priority" to false
-        ))
+        val values = OriginalFgaImporter(store).convertUpstreamKeys(
+            mapOf(
+                "use_chain_priority_per_wave" to "F,T",
+                "use_chain_priority" to false,
+                "use_servant_priority_per_wave" to "T",
+                "use_servant_priority" to false,
+            ),
+        )
         assertEquals("false,true", values["use_chain_priorities"])
         assertEquals("true", values["use_servant_priorities"])
         assertEquals(false, values["use_servant_priority"])
@@ -131,8 +150,8 @@ class OriginalFgaImporterTest {
             mapOf(
                 "use_chain_priorities" to "true",
                 "use_chain_priority_per_wave" to "F",
-                "use_servant_priorities" to "false"
-            )
+                "use_servant_priorities" to "false",
+            ),
         )
         assertEquals(mapOf("use_chain_priorities" to "true", "use_servant_priorities" to "false"), values)
     }
@@ -142,13 +161,17 @@ class OriginalFgaImporterTest {
         val dest = dir("modified")
         val paths = listOf("servant/Oberon/variant.png", "ce/Custom CE.png", "friend/친구.png")
         paths.forEach { image(source, "support/$it") }
-        image(source, "support/.nomedia"); image(source, "support/ce/readme.txt")
+        image(source, "support/.nomedia")
+        image(source, "support/ce/readme.txt")
         val forbiddenStore = object : ImportedScriptStore {
             override fun existing(): List<Map<String, *>> = error("Scripts must not be read")
             override fun add(values: Map<String, *>) = error("Scripts must not be written")
         }
         val report = OriginalFgaImporter(forbiddenStore).run(
-            ImportSelection.Images, null, LocalDocument(source), LocalDocument(dest)
+            ImportSelection.Images,
+            null,
+            LocalDocument(source),
+            LocalDocument(dest),
         )
         assertEquals(ImportCounts(imported = 3), report.images)
         assertEquals(ImportCounts(), report.scripts)
@@ -168,8 +191,12 @@ class OriginalFgaImporterTest {
         image(images, "friend/친구.png")
         val progress = mutableListOf<OriginalImportProgress>()
         val report = OriginalFgaImporter(store).run(
-            ImportSelection.Both, LocalDocument(scripts), LocalDocument(images), LocalDocument(dest), onProgress =
-                progress::add
+            ImportSelection.Both,
+            LocalDocument(scripts),
+            LocalDocument(images),
+            LocalDocument(dest),
+            onProgress =
+            progress::add,
         )
         assertEquals(1, report.scripts.imported)
         assertEquals(3, report.images.imported)
@@ -181,7 +208,7 @@ class OriginalFgaImporterTest {
     @Test fun `legacy Gson and current exports are accepted without a build number`() {
         val source = dir("scripts")
         File(source, "legacy.fga").writeText(
-            """{"autoskill_name":"Legacy","autoskill_cmd":"a1b2c3","autoskill_party":"-1","shuffle_cards_wave":2,"support_friends_only":true,"support_pref_servant_list":["Oberon"],"future_option":"retained"}"""
+            """{"autoskill_name":"Legacy","autoskill_cmd":"a1b2c3","autoskill_party":"-1","shuffle_cards_wave":2,"support_friends_only":true,"support_pref_servant_list":["Oberon"],"future_option":"retained"}""",
         )
         script(source, "modern.fga")
         val report = OriginalFgaImporter(store).run(ImportSelection.Scripts, LocalDocument(source), null, null)
@@ -201,11 +228,11 @@ class OriginalFgaImporterTest {
         val importer = OriginalFgaImporter(store)
         assertEquals(
             ImportCounts(imported = 1, skipped = 1),
-            importer.run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts
+            importer.run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts,
         )
         assertEquals(
             ImportCounts(skipped = 2),
-            importer.run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts
+            importer.run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts,
         )
         assertEquals(2, records.size)
         assertEquals(original, records.first())
@@ -237,7 +264,7 @@ class OriginalFgaImporterTest {
         val importer = OriginalFgaImporter(store)
         assertEquals(
             ImportCounts(imported = 3),
-            importer.run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts
+            importer.run(ImportSelection.Scripts, LocalDocument(source), null, null).scripts,
         )
         val repeated = importer.run(ImportSelection.Scripts, LocalDocument(source), null, null)
         assertEquals(ImportCounts(skipped = 3), repeated.scripts)
@@ -269,7 +296,11 @@ class OriginalFgaImporterTest {
         File(source, "invalid.fga").writeText("not json")
         val progress = mutableListOf<OriginalImportProgress>()
         val report = OriginalFgaImporter(store).run(
-            ImportSelection.Scripts, LocalDocument(source), null, null, onProgress = progress::add
+            ImportSelection.Scripts,
+            LocalDocument(source),
+            null,
+            null,
+            onProgress = progress::add,
         )
         assertEquals(ImportCounts(imported = 3, skipped = 1, failed = 1), report.scripts)
         assertEquals(ImportCounts(), report.images)
@@ -355,7 +386,11 @@ class OriginalFgaImporterTest {
         val target = image(dest, "support/ce/a.png", "old")
         val failures = mutableSetOf(target.canonicalPath)
         val report = OriginalFgaImporter(store).run(
-            ImportSelection.Images, null, LocalDocument(source), LocalDocument(dest, failures), true
+            ImportSelection.Images,
+            null,
+            LocalDocument(source),
+            LocalDocument(dest, failures),
+            true,
         )
         assertEquals(ImportCounts(imported = 1, failed = 1), report.images)
         assertEquals("old", target.readText())
@@ -368,7 +403,10 @@ class OriginalFgaImporterTest {
         image(source, "support/ce/a.png")
         val target = File(dest, "support/ce/a.png")
         val report = OriginalFgaImporter(store).run(
-            ImportSelection.Images, null, LocalDocument(source), LocalDocument(dest, mutableSetOf(target.canonicalPath))
+            ImportSelection.Images,
+            null,
+            LocalDocument(source),
+            LocalDocument(dest, mutableSetOf(target.canonicalPath)),
         )
         assertEquals(1, report.images.failed)
         assertFalse(target.exists())
@@ -380,7 +418,7 @@ class OriginalFgaImporterTest {
             ImportSelection.Both,
             LocalDocument(empty),
             LocalDocument(empty),
-            LocalDocument(dir("dest"))
+            LocalDocument(dir("dest")),
         )
         assertEquals(2, report.issueCount)
         assertTrue(report.issues.any { it.part == ImportPart.Scripts && it.problem == ImportProblem.NoFiles })
@@ -418,7 +456,7 @@ class OriginalFgaImporterTest {
             ImportSelection.Both,
             LocalDocument(scripts),
             LocalDocument(images),
-            LocalDocument(dest)
+            LocalDocument(dest),
         )
         assertEquals(ImportCounts(failed = 1), report.scripts)
         assertEquals(ImportCounts(imported = 1), report.images)
@@ -432,7 +470,7 @@ class OriginalFgaImporterTest {
             ImportSelection.Both,
             LocalDocument(scripts),
             LocalDocument(dir("wrong")),
-            null
+            null,
         )
         assertEquals(ImportCounts(imported = 1), report.scripts)
         assertEquals(ImportCounts(failed = 1), report.images)
@@ -466,15 +504,16 @@ class OriginalFgaImporterTest {
         val sourceDoc = object : ImportDocument by LocalDocument(source) {
             override fun children(): List<ImportDocument> =
                 listOf(object : ImportDocument by LocalDocument(File(source, "support")) {
-                override fun children(): List<ImportDocument> =
-                    listOf(object : ImportDocument by LocalDocument(File(source, "support/ce")) {
-                    override fun children(): List<ImportDocument> = listOf(
-                        object : ImportDocument by LocalDocument(File(source, "support/ce/a.png")) {
-                            override fun openInput(): ByteArrayInputStream = throw IOException("read denied")
-                        }, LocalDocument(File(source, "support/ce/b.png"))
-                    )
+                    override fun children(): List<ImportDocument> =
+                        listOf(object : ImportDocument by LocalDocument(File(source, "support/ce")) {
+                            override fun children(): List<ImportDocument> = listOf(
+                                object : ImportDocument by LocalDocument(File(source, "support/ce/a.png")) {
+                                    override fun openInput(): ByteArrayInputStream = throw IOException("read denied")
+                                },
+                                LocalDocument(File(source, "support/ce/b.png")),
+                            )
+                        })
                 })
-            })
         }
         val report = OriginalFgaImporter(store).run(ImportSelection.Images, null, sourceDoc, LocalDocument(dest))
         assertEquals(ImportCounts(imported = 1, failed = 1), report.images)
@@ -499,6 +538,8 @@ class OriginalFgaImporterTest {
             LocalDocument(File(file, name).apply { check(mkdir()) }, failWrites)
         override fun createFile(name: String) =
             LocalDocument(File(file, name).apply { check(createNewFile()) }, failWrites)
-        override fun delete() { check(file.delete()) }
+        override fun delete() {
+            check(file.delete())
+        }
     }
 }

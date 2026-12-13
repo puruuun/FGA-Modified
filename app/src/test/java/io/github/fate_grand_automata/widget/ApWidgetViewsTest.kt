@@ -60,7 +60,12 @@ class ApWidgetViewsTest {
     }
 
     private fun model(id: String) = ApWidgetModel(
-        accountId = id, name = "계정 $id", ap = 57, apMax = 142, fullAt = now + 3600, dataTime = now - 600,
+        accountId = id,
+        name = "계정 $id",
+        ap = 57,
+        apMax = 142,
+        fullAt = now + 3600,
+        dataTime = now - 600,
     )
     private fun data(n: Int) = ApWidgetState.Data((1..n).map { model("700$it") })
 
@@ -71,28 +76,32 @@ class ApWidgetViewsTest {
         return host
     }
 
-    private fun find(v: View): AdapterViewFlipper? =
-        if (v is AdapterViewFlipper) v else (v as? ViewGroup)?.let { g ->
+    private fun find(v: View): AdapterViewFlipper? = if (v is AdapterViewFlipper) {
+        v
+    } else {
+        (v as? ViewGroup)?.let { g ->
             (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) }
         }
+    }
 
     private fun build(
         state: ApWidgetState,
         theme: WidgetTheme = WidgetTheme.Dark,
         started: Boolean = false,
-        width: Int = 250
-    ) =
-        buildApWidgetViews(context, 21, state, WidgetSettings(theme, 0), started, width, now = now)
+        width: Int = 250,
+    ) = buildApWidgetViews(context, 21, state, WidgetSettings(theme, 0), started, width, now = now)
 
     @Test fun oneAndThreeAccountsFillTheTopLevelStackInBothThemes() {
-        for (theme in WidgetTheme.entries) for (n in listOf(1, 3)) {
-            val host = host(build(data(n), theme))
-            val stack = assertNotNull(find(host), "$theme $n")
-            assertEquals(n, stack.adapter.count)
-            assertTrue(stack.adapter.hasStableIds())
-            assertEquals((1..n).map { apWidgetItemId("700$it") }, (0 until n).map { stack.adapter.getItemId(it) })
-            assertEquals(View.VISIBLE, stack.visibility)
-            assertEquals(View.GONE, host.findViewById<View>(R.id.ap_no_data).visibility)
+        for (theme in WidgetTheme.entries) {
+            for (n in listOf(1, 3)) {
+                val host = host(build(data(n), theme))
+                val stack = assertNotNull(find(host), "$theme $n")
+                assertEquals(n, stack.adapter.count)
+                assertTrue(stack.adapter.hasStableIds())
+                assertEquals((1..n).map { apWidgetItemId("700$it") }, (0 until n).map { stack.adapter.getItemId(it) })
+                assertEquals(View.VISIBLE, stack.visibility)
+                assertEquals(View.GONE, host.findViewById<View>(R.id.ap_no_data).visibility)
+            }
         }
     }
 
@@ -117,13 +126,13 @@ class ApWidgetViewsTest {
             assertEquals("OFF", off.findViewById<TextView>(R.id.ap_tile_label).text.toString())
             assertEquals(
                 ContextCompat.getColor(context, palette.secondary),
-                off.findViewById<TextView>(R.id.ap_tile_label).currentTextColor
+                off.findViewById<TextView>(R.id.ap_tile_label).currentTextColor,
             )
             val on = host(build(data(1), theme, started = true))
             assertEquals("ON", on.findViewById<TextView>(R.id.ap_tile_label).text.toString())
             assertEquals(
                 ContextCompat.getColor(context, palette.on),
-                on.findViewById<TextView>(R.id.ap_tile_label).currentTextColor
+                on.findViewById<TextView>(R.id.ap_tile_label).currentTextColor,
             )
         }
     }
@@ -174,7 +183,7 @@ class ApWidgetViewsTest {
             val stack = assertNotNull(find(host(build(data(1), width = width))))
             val item = stack.adapter.getView(0, null, stack)
             return item.findViewById<TextView>(
-                R.id.ap_item_ap
+                R.id.ap_item_ap,
             ).textSize / context.resources.displayMetrics.scaledDensity
         }
         assertEquals(6f, apSize(180), 0.1f)
@@ -188,7 +197,7 @@ class ApWidgetViewsTest {
         putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 188)
         putParcelableArrayList(
             AppWidgetManager.OPTION_APPWIDGET_SIZES,
-            arrayListOf(android.util.SizeF(183.6f, 188.0f), android.util.SizeF(378.5f, 74.3f))
+            arrayListOf(android.util.SizeF(183.6f, 188.0f), android.util.SizeF(378.5f, 74.3f)),
         )
     }
 
@@ -240,8 +249,11 @@ class ApWidgetViewsTest {
 
     private fun landscapeContext(landscape: Boolean): Context {
         val config = android.content.res.Configuration(context.resources.configuration)
-        config.orientation = if (landscape) android.content.res.Configuration.ORIENTATION_LANDSCAPE
-            else android.content.res.Configuration.ORIENTATION_PORTRAIT
+        config.orientation = if (landscape) {
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        } else {
+            android.content.res.Configuration.ORIENTATION_PORTRAIT
+        }
         return context.createConfigurationContext(config)
     }
 
@@ -287,7 +299,7 @@ class ApWidgetViewsTest {
         sent.forEach { assertEquals(ApWidgetNavReceiver::class.java.name, it.component!!.className) }
         assertEquals(
             listOf(ApWidgetNavReceiver.NEXT, ApWidgetNavReceiver.PREVIOUS),
-            sent.map { it.getIntExtra(ApWidgetNavReceiver.EXTRA_DIRECTION, 0) }
+            sent.map { it.getIntExtra(ApWidgetNavReceiver.EXTRA_DIRECTION, 0) },
         )
         assertEquals(listOf(21, 21), sent.map { it.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) })
         val codes =
@@ -340,7 +352,7 @@ class ApWidgetViewsTest {
             context,
             android.content.Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, b).putExtra(
                 ApWidgetNavReceiver.EXTRA_DIRECTION,
-                -1
+                -1,
             ),
         )
         assertEquals("7003", ApWidgetShown.get(context, b))
@@ -390,7 +402,10 @@ class ApWidgetViewsTest {
 
     @Test fun noPlacedWidgetLoadsNothing() = runBlocking {
         var loads = 0
-        ApWidgetRenderer.loader = { loads++; data(1) }
+        ApWidgetRenderer.loader = {
+            loads++
+            data(1)
+        }
         ApWidgetRenderer.updateAll(context)
         assertEquals(0, loads)
     }

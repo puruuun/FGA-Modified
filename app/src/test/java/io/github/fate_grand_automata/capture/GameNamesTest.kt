@@ -20,7 +20,10 @@ class GameNamesTest {
 
     @Test fun failedDownloadsUseStableFallbacksAndAreThrottledAcrossInstances() = runBlocking {
         var calls = 0
-        val downloader: (String) -> String = { url -> if (url != AtlasVersions.INFO_URL) calls++; error("offline") }
+        val downloader: (String) -> String = { url ->
+            if (url != AtlasVersions.INFO_URL) calls++
+            error("offline")
+        }
         val names = GameNames(directory, downloader) { 1000 }.resolve(listOf(run))
         assertEquals("Item #6510", names.item(6510))
         assertEquals("Servant #10", names.servant(10))
@@ -43,9 +46,12 @@ class GameNamesTest {
         assertEquals("서번트", names.servant(10))
         assertEquals("예장", names.equip(9))
         assertEquals("Item #6510", names.drop(99, 6510))
-        assertEquals(setOf("nice_item", "basic_servant", "basic_equip").map {
-            "https://api.atlasacademy.io/export/KR/$it.json"
-        }.toSet(), urls.toSet())
+        assertEquals(
+            setOf("nice_item", "basic_servant", "basic_equip").map {
+                "https://api.atlasacademy.io/export/KR/$it.json"
+            }.toSet(),
+            urls.toSet(),
+        )
         assertFalse(File(directory, "nice_item.json").readText().contains("secret"))
         val loaded = GameNames(directory, { error("must use disk cache") }) { 1001 }.resolve(listOf(run))
         assertEquals(names, loaded)
@@ -86,7 +92,7 @@ class GameNamesTest {
     @Test fun malformedRowsAreSkipped() {
         assertEquals(
             mapOf(5L to "Five"),
-            GameNames.parseNames("""[null,{}, {"id":5,"name":"Five"},{"id":6,"name":""}]""")
+            GameNames.parseNames("""[null,{}, {"id":5,"name":"Five"},{"id":6,"name":""}]"""),
         )
     }
 
@@ -107,7 +113,7 @@ class GameNamesTest {
         assertEquals("1000", File(directory, "nice_item.attempt").readText())
         assertEquals(
             names.itemIcons,
-            GameNames(directory, { error("must reuse icons") }) { 1002 }.resolve(emptyList()).itemIcons
+            GameNames(directory, { error("must reuse icons") }) { 1002 }.resolve(emptyList()).itemIcons,
         )
     }
 
@@ -115,7 +121,10 @@ class GameNamesTest {
         File(directory, "nice_item.attempt").writeText("1000")
         listOf("basic_servant", "basic_equip").forEach { File(directory, "$it.json").writeText("""{"1":"cached"}""") }
         var attempts = 0
-        val download: (String) -> String = { url -> if (url != AtlasVersions.INFO_URL) attempts++; error("offline") }
+        val download: (String) -> String = { url ->
+            if (url != AtlasVersions.INFO_URL) attempts++
+            error("offline")
+        }
         GameNames(directory, download) { 1001 }.resolve(emptyList())
         GameNames(directory, download) { 1002 }.resolve(emptyList())
         assertEquals(1, attempts)
@@ -132,11 +141,16 @@ class GameNamesTest {
     }
 
     @Test fun iconParserRejectsNonPublicAndMalformedUrls() {
-        assertEquals(mapOf(1L to "https://static.atlasacademy.io/KR/Items/5.png"), GameNames.parseIcons("""[
+        assertEquals(
+            mapOf(1L to "https://static.atlasacademy.io/KR/Items/5.png"),
+            GameNames.parseIcons(
+                """[
             {"id":1,"icon":"https://static.atlasacademy.io/KR/Items/5.png"},
             {"id":2,"icon":"http://static.atlasacademy.io/x"}, {"id":3,"icon":"https://private.test/x"},
             {"id":4,"icon":"file:///private"}, {"id":5,"icon":null}, null]
-        """))
+        """,
+            ),
+        )
     }
 
     @Test fun friendNamesKeepAtlasClassesAcrossLegacyCacheMigrationAndJpFallback() = runBlocking {
@@ -146,7 +160,9 @@ class GameNamesTest {
             when {
                 "/JP/basic_servant" in url ->
                     """[{"id":1,"name":"JP overlap","className":"saber"},{"id":2,"name":"JP servant","className":"moonCancer"}]"""
+
                 "/KR/basic_servant" in url -> """[{"id":1,"name":"한국 서번트","className":"caster"}]"""
+
                 else -> """[{"id":100,"name":"item"}]"""
             }
         }) { 1000 }
@@ -158,7 +174,7 @@ class GameNamesTest {
         val offline = GameNames(directory, { error("must use cache") }) { 1001 }.friends(
             setOf(1, 2),
             setOf(90),
-            hasJpAccount = true
+            hasJpAccount = true,
         )
         assertEquals(names, offline)
     }
@@ -179,10 +195,11 @@ class GameNamesTest {
         assertTrue(
             GameNames(
                 File(directory, "other"),
-                { """[{"id":100,"name":"item"}]""" }
-            ) { 1000 }.resolve(emptyList()).servantData.isEmpty()
+                { """[{"id":100,"name":"item"}]""" },
+            ) { 1000 }.resolve(emptyList()).servantData.isEmpty(),
         )
     }
+
     @Test fun loginBreakdownServantsWithoutAJpAccountStillResolveKrNamesAndJpOnlyIds() = runBlocking {
         val cache = GameNames(directory, { url ->
             when {
@@ -197,6 +214,7 @@ class GameNamesTest {
         assertEquals("JP servant", names.servants[2])
         assertEquals("ruler", names.servantData[2]?.className)
     }
+
     @Test fun collectionNumbersIsCacheOnlyUnionSkippingZeroAndNullAndNeverThrows() {
         val cache = GameNames(directory, { error("must never download") }) { 1000 }
         assertEquals(ChaldeaCollectionNumbers.EMPTY, cache.collectionNumbers())
@@ -271,11 +289,13 @@ class GameNamesTest {
             urls += url
             when {
                 url == AtlasVersions.INFO_URL -> infoJson("kr1", jpHash)
+
                 url.endsWith("/JP/basic_servant.json") -> if (hasNewServant) {
                     """[{"id":100100,"name":"古いJP"},{"id":705500,"name":"新しいサーヴァント"}]"""
                 } else {
                     """[{"id":100100,"name":"古いJP"}]"""
                 }
+
                 else -> """[{"id":100,"name":"ダミー"}]"""
             }
         }
@@ -311,10 +331,12 @@ class GameNamesTest {
             urls += url
             when {
                 url == AtlasVersions.INFO_URL -> infoJson("kr1", jpHash)
+
                 url.endsWith("/JP/basic_servant.json") -> {
                     if (failJpServant) error("offline")
                     if (newName) """[{"id":100100,"name":"新しいJP"}]""" else """[{"id":100100,"name":"古いJP"}]"""
                 }
+
                 else -> """[{"id":100,"name":"ダミー"}]"""
             }
         }
@@ -391,7 +413,7 @@ class GameNamesTest {
         names.dashboard(listOf(state))
         assertTrue(
             urls.none { it.endsWith("/KR/nice_item.json") },
-            "KR nice_item must not re-download when KR hash is unchanged: $urls"
+            "KR nice_item must not re-download when KR hash is unchanged: $urls",
         )
     }
 
@@ -419,7 +441,7 @@ class GameNamesTest {
         }
         val names = GameNames(directory, downloader) { time }
         val resolved = names.resolve(
-            listOf(RunGains(items = listOf(GainedItem(2, 100, 1), GainedItem(3, 9, 1)), bond = mapOf(10L to 1L)))
+            listOf(RunGains(items = listOf(GainedItem(2, 100, 1), GainedItem(3, 9, 1)), bond = mapOf(10L to 1L))),
         )
         assertEquals("새 과일", resolved.item(100))
         assertEquals(
@@ -438,7 +460,7 @@ class GameNamesTest {
         urls.clear()
         time += AtlasVersions.CHECK_INTERVAL_MS
         names.resolve(
-            listOf(RunGains(items = listOf(GainedItem(2, 100, 1), GainedItem(3, 9, 1)), bond = mapOf(10L to 1L)))
+            listOf(RunGains(items = listOf(GainedItem(2, 100, 1), GainedItem(3, 9, 1)), bond = mapOf(10L to 1L))),
         )
         assertEquals(listOf(AtlasVersions.INFO_URL), urls)
     }
@@ -483,13 +505,17 @@ class GameNamesTest {
             urls += url
             when {
                 url == AtlasVersions.INFO_URL -> infoJson(krHash, "jp1")
+
                 url.endsWith("/KR/basic_servant.json") -> if (hasNewServant) {
                     """[{"id":10,"name":"구 서번트","collectionNo":1},{"id":99,"name":"새 한국 서번트","collectionNo":2}]"""
                 } else {
                     """[{"id":10,"name":"구 서번트","collectionNo":1}]"""
                 }
+
                 url.endsWith("/KR/basic_equip.json") -> """[{"id":9,"name":"예장","collectionNo":11}]"""
+
                 url.endsWith("/KR/basic_command_code.json") -> """[{"id":80001,"name":"코드","collectionNo":1}]"""
+
                 else -> """[{"id":100,"name":"과일","collectionNo":1}]"""
             }
         }
@@ -562,7 +588,9 @@ class GameNamesTest {
         when {
             "/KR/basic_svt" in url ->
                 """[{"id":9701500,"name":"예지의 업화","type":"combineMaterial","className":"saber"}]"""
+
             "/KR/basic_servant" in url -> """[{"id":100,"name":"서번트","className":"saber"}]"""
+
             else -> """[{"id":100,"name":"item"}]"""
         }
     }
@@ -576,7 +604,7 @@ class GameNamesTest {
         urls.clear()
         val asked = GameNames(File(directory, "b"), svtDownload(urls), { 1000 }, { false }).resolve(
             listOf(emberRun),
-            includeSvtData = true
+            includeSvtData = true,
         )
         assertTrue(urls.any { "/KR/basic_svt" in it })
         assertEquals("예지의 업화", asked.svtData[9701500]?.name)
@@ -584,7 +612,7 @@ class GameNamesTest {
         urls.clear()
         val running = GameNames(File(directory, "c"), svtDownload(urls), { 1000 }, { true }).resolve(
             listOf(emberRun),
-            includeSvtData = true
+            includeSvtData = true,
         )
         assertTrue(urls.none { "basic_svt" in it })
         assertTrue(running.svtData.isEmpty())

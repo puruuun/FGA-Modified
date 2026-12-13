@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.IdentityHashMap
 import java.security.MessageDigest
+import java.util.IdentityHashMap
 import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
 import kotlin.test.Test
@@ -41,7 +41,10 @@ class CaptureParserReplayTest {
         private val runSession = CaptureRunSession()
         private val logs = OutsideLogStore(File(root, "outside-log"))
         private val outside =
-            CaptureOutsideSession(stored, logs::add, { time }).apply { load(capture); setRunning(true) }
+            CaptureOutsideSession(stored, logs::add, { time }).apply {
+                load(capture)
+                setRunning(true)
+            }
         private val battles = mutableListOf<CapturedBattle?>()
         private val trace = mutableListOf<String>()
         private var started = false
@@ -60,11 +63,14 @@ class CaptureParserReplayTest {
             val rosterChanged = rosterId != null && stored.applyFriends(rosterId, target, body, now)
             val response = stored.apply(target, body, now, loadPrevious, reduce)
             trace += "${CaptureNames.path(target)} roster=$rosterId/$rosterChanged id=${response?.id} " +
-                "previous=${response?.previous?.let(::digest)} next=${response?.next?.let(::digest)} current=${stored.currentId}"
+                "previous=${response?.previous?.let(
+                    ::digest,
+                )} next=${response?.next?.let(::digest)} current=${stored.currentId}"
             if (response != null) {
                 runSession.collect(target, body, response.previous, response.next, response.id)
                 if (CaptureNames.path(target) == "battle/result" && runSession.collectingFor(response.id) &&
-                    (runSession.expectedServer == null || server == runSession.expectedServer)) {
+                    (runSession.expectedServer == null || server == runSession.expectedServer)
+                ) {
                     battles += CapturedBattle.parse(body, response.previous)
                 }
                 runCatching { outside.collect(target, response) }.onFailure {
@@ -94,9 +100,11 @@ class CaptureParserReplayTest {
             stored.save()
             val ids = LinkedHashMap<String, String>()
             val uuid = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-            root.walkTopDown().filter { it.isFile }.sortedBy { it.relativeTo(
-                root
-            ).invariantSeparatorsPath }.forEach { file ->
+            root.walkTopDown().filter { it.isFile }.sortedBy {
+                it.relativeTo(
+                    root,
+                ).invariantSeparatorsPath
+            }.forEach { file ->
                 val name = uuid.replace(file.relativeTo(root).invariantSeparatorsPath) {
                     ids.getOrPut(it.value) { "<id${ids.size}>" }
                 }
@@ -115,13 +123,13 @@ class CaptureParserReplayTest {
             if (CaptureNames.isAccountPath(r.target) || CaptureNames.server(r.target) == null) continue
             val body = runCatching {
                 Json.parseToJsonElement(
-                    String(BodyDecoder.decode(r.payload, r.encoding), Charsets.UTF_8)
+                    String(BodyDecoder.decode(r.payload, r.encoding), Charsets.UTF_8),
                 ) as? JsonObject
             }.getOrNull() ?: continue
             val loadPrevious = CaptureNames.path(r.target) != "login/top" ||
                 !BodyDecoder.decodeStream(
                     r.payload,
-                    r.encoding
+                    r.encoding,
                 ).use { AccountState.readLogin(it, r.target) }.replacesAccount
             harness.feed(r.target, body, loadPrevious) { AccountState.reduce(it, r.target, body, harness.time) }
         }
@@ -132,7 +140,7 @@ class CaptureParserReplayTest {
         root: File,
         server: String,
         responses: List<Response>,
-        parser: ICaptureParser = KotlinCaptureParser()
+        parser: ICaptureParser = KotlinCaptureParser(),
     ): Map<String, String> {
         val harness = Harness(root)
         for (r in responses) {
@@ -162,7 +170,8 @@ class CaptureParserReplayTest {
     private val a = "70001"
     private val b = "70002"
 
-    private fun login(id: String, fruit: Int, exp: Int) = """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":0}}],
+    private fun login(id: String, fruit: Int, exp: Int) =
+        """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":0}}],
         "cache":{"replaced":{
           "userGame":[{"userId":"$id","name":"Sample $id","exp":$exp,"qp":1000,"mana":1,"rarePri":1,"freeStone":3,"chargeStone":0,"actMax":140,"actRecoverAt":1800000000}],
           "tblUserGame":[{"userId":"$id","friendPoint":5000,"createdAt":5,"flag":0}],
@@ -178,11 +187,13 @@ class CaptureParserReplayTest {
           "otherUserGame":[{"userId":"99","userName":"Other"}]
         },"serverTime":1800000000}}"""
 
-    private fun slot(deck: Int, svt: Int, ce: Int) = """{"supportDeckId":$deck,"classId":1,"svtId":$svt,"lv":90,"treasureDeviceLv":1,
+    private fun slot(deck: Int, svt: Int, ce: Int) =
+        """{"supportDeckId":$deck,"classId":1,"svtId":$svt,"lv":90,"treasureDeviceLv":1,
         "skillLv1":10,"skillLv2":9,"skillLv3":8,"appendPassiveSkill":[{"skillId":3001000,"skillLv":10}],
         "equipTarget1":{"svtId":$ce,"limitCount":4,"lv":100},"updatedAt":1799990000,"grandSvt":0}"""
 
-    private fun follower(type: Int, user: String, svt: Int) = """{"type":$type,"userId":"$user","userName":"Friend $user","userLv":150,
+    private fun follower(type: Int, user: String, svt: Int) =
+        """{"type":$type,"userId":"$user","userName":"Friend $user","userLv":150,
         "mainSupportDeckIds":[1],"eventSupportDeckIds":[2],"userSvtLeaderHash":[${slot(1, svt, 9400340)}],
         "eventUserSvtLeaderHash":{"2":${slot(2, svt + 100, 9400350)}},
         "userSvtGrandHash":[{"grandGraphId":1,"svtId":100100,"lv":120,"equipTarget1":{"svtId":9400340,"limitCount":4,"lv":100},
@@ -197,78 +208,132 @@ class CaptureParserReplayTest {
         add(
             r(
                 "login/top",
-                """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userItem":[{"userId":"$a","itemId":100,"num":99}]}}}"""
-            )
+                """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userItem":[{"userId":"$a","itemId":100,"num":99}]}}}""",
+            ),
         )
         add(r("home/top", """{"response":[{"nid":"home","resCode":"00"}]}"""))
-        add(r("friend/top", """{"response":[{"nid":"friend","resCode":"00"}],"cache":{"replaced":{
+        add(
+            r(
+                "friend/top",
+                """{"response":[{"nid":"friend","resCode":"00"}],"cache":{"replaced":{
             "tblFriend":[{"userId":"$a","friendId":"80001","status":3},{"userId":"80001","friendId":"$a","status":3},
               {"userId":"$a","friendId":"80002","status":1},{"userId":"80002","friendId":"$a","status":2}]},
             "updated":{"otherUserGame":[${follower(1, "80001", 100200)},${follower(1, "80002", 100400)}],
-              "userGame":[{"userId":"$a","name":"Sample $a"}]},"serverTime":1800000050}}""", deflate = true))
-        add(r("follower/list", """{"response":[{"nid":"follower","resCode":"00"}],"cache":{"updated":{"userFollower":[{"userId":"$a",
-            "followerInfo":[${follower(1, "80001", 100600)},${follower(2, "90001", 100700)}],"expireAt":1800009999}]},"serverTime":1800000060}}"""
-            ))
+              "userGame":[{"userId":"$a","name":"Sample $a"}]},"serverTime":1800000050}}""",
+                deflate = true,
+            ),
+        )
+        add(
+            r(
+                "follower/list",
+                """{"response":[{"nid":"follower","resCode":"00"}],"cache":{"updated":{"userFollower":[{"userId":"$a",
+            "followerInfo":[${follower(
+                    1,
+                    "80001",
+                    100600,
+                )},${follower(2, "90001", 100700)}],"expireAt":1800009999}]},"serverTime":1800000060}}""",
+            ),
+        )
         add(r("battle/setup", """{"cache":{"updated":{"battle":[{"id":null,"questId":94000201}]}}}"""))
-        add(r("battle/result", """{"response":[{"success":{"resultDropInfos":[{"type":2,"objectId":6001,"num":1}],
+        add(
+            r(
+                "battle/result",
+                """{"response":[{"success":{"resultDropInfos":[{"type":2,"objectId":6001,"num":1}],
             "phaseClearQp":100,"firstClearRewardQp":3000,"oldUserGame":[{"userId":"$a","exp":200}],
             "oldUserSvt":[{"id":5009,"svtId":100500}],
             "myDeck":${deck("""{"id":1,"userSvtId":5009}""")}}}],
             "cache":{"updated":{"tblUserGame":[{"userId":"$a","exp":330,"friendPoint":5000,"createdAt":5,"flag":0}],
-              "userSvtCollection":[{"userId":"$a","svtId":100500,"friendship":90,"friendshipRank":3,"friendshipExceedCount":0}]}}}"""
-              ))
+              "userSvtCollection":[{"userId":"$a","svtId":100500,"friendship":90,"friendshipRank":3,"friendshipExceedCount":0}]}}}""",
+            ),
+        )
         add(r("battle/setup", """{"cache":{"updated":{"userBattle":[{"id":null,"questId":94000301}]}}}"""))
         add(r("battle/result", """{"response":[{"success":{"phaseClearQp":2}}]}"""))
-        add(r("battle/result", """{"response":[{"success":{"myDeck":${deck("""{"id":1,"userSvtId":5001,"svtId":100100}""")}}}],
-            "cache":{"updated":{"battle":[{"id":21,"questId":94000302}]}}}"""))
         add(
             r(
                 "battle/result",
-                """{"response":[{"success":{"phaseClearQp":1}}],"cache":{"updated":{"userBattle":[{"id":31,"questId":94000402}]}}}"""
-            )
+                """{"response":[{"success":{"myDeck":${deck("""{"id":1,"userSvtId":5001,"svtId":100100}""")}}}],
+            "cache":{"updated":{"battle":[{"id":21,"questId":94000302}]}}}""",
+            ),
         )
-        add(r("battle/setup", """{"response":[{"nid":"battle_setup","resCode":"00"}],"cache":{"updated":{
+        add(
+            r(
+                "battle/result",
+                """{"response":[{"success":{"phaseClearQp":1}}],"cache":{"updated":{"userBattle":[{"id":31,"questId":94000402}]}}}""",
+            ),
+        )
+        add(
+            r(
+                "battle/setup",
+                """{"response":[{"nid":"battle_setup","resCode":"00"}],"cache":{"updated":{
             "userQuest":[{"userId":"$a","questId":94000101,"clearNum":0}],
-            "battle":[{"id":11,"questId":94000101,"battleInfo":{"myDeck":${deck("""{"id":1,"userSvtId":5001,"svtId":100100,"initPos":0}""",
-                """{"id":2,"userSvtId":7,"svtId":100200,"initPos":1,"isFollowerSvt":true}""")}}}]}}}"""))
-        add(r("battle/result", """{"response":[{"nid":"battle_result","resCode":"00","success":{
+            "battle":[{"id":11,"questId":94000101,"battleInfo":{"myDeck":${deck(
+                    """{"id":1,"userSvtId":5001,"svtId":100100,"initPos":0}""",
+                    """{"id":2,"userSvtId":7,"svtId":100200,"initPos":1,"isFollowerSvt":true}""",
+                )}}}]}}}""",
+            ),
+        )
+        add(
+            r(
+                "battle/result",
+                """{"response":[{"nid":"battle_result","resCode":"00","success":{
             "resultDropInfos":[{"type":2,"objectId":6001,"num":2},{"type":2,"objectId":1,"num":1000},{"type":1,"objectId":2,"num":1}],
             "phaseClearQp":500,"firstClearRewardQp":0,"oldUserGame":[{"userId":"$a","exp":100}],
             "oldUserSvtCollection":[{"svtId":100100,"friendship":30,"friendshipRank":5}],"oldUserSvt":[],
-            "myDeck":${deck("""{"id":1,"userSvtId":5001}""", """{"id":2,"userSvtId":7,"svtId":100200,"isFollowerSvt":true}""")},
+            "myDeck":${deck(
+                    """{"id":1,"userSvtId":5001}""",
+                    """{"id":2,"userSvtId":7,"svtId":100200,"isFollowerSvt":true}""",
+                )},
             "unread":{"x":1}}}],
             "cache":{"updated":{"userGame":[{"userId":"$a","exp":250}],
               "userSvtCollection":[{"userId":"$a","svtId":100100,"friendship":110,"friendshipRank":5,"friendshipExceedCount":0}],
               "userItem":[{"userId":"$a","itemId":6001,"num":7}],
-              "userFollower":[{"followerInfo":[${follower(1, "80001", 100800)}]}]},"serverTime":1800000070}}"""))
-        add(r("present/list", """{"response":[{"nid":"present","resCode":"00"}],"cache":{"updated":{"userPresentBox":[
-            {"presentId":1,"giftType":2,"objectId":100,"num":2},{"presentId":2,"giftType":2,"objectId":6001,"num":3}]}}}"""
-            ))
-        add(r("present/receive", """{"response":[{"nid":"present_receive","resCode":"00"}],"cache":{
+              "userFollower":[{"followerInfo":[${follower(1, "80001", 100800)}]}]},"serverTime":1800000070}}""",
+            ),
+        )
+        add(
+            r(
+                "present/list",
+                """{"response":[{"nid":"present","resCode":"00"}],"cache":{"updated":{"userPresentBox":[
+            {"presentId":1,"giftType":2,"objectId":100,"num":2},{"presentId":2,"giftType":2,"objectId":6001,"num":3}]}}}""",
+            ),
+        )
+        add(
+            r(
+                "present/receive",
+                """{"response":[{"nid":"present_receive","resCode":"00"}],"cache":{
             "deleted":{"userPresentBox":[{"presentId":1}]},
-            "updated":{"userItem":[{"userId":"$a","itemId":100,"num":12},{"userId":"$a","itemId":6001,"num":8},{"userId":"$a","itemId":6001,"num":9}]}}}"""
-            ))
-        add(r("gacha/draw", """{"response":[{"nid":"gacha","resCode":"00"}],"cache":{"updated":{
-            "tblUserGame":[{"userId":"$a","friendPoint":4800,"createdAt":5,"flag":0}],"userSvt":[{"userId":"$a","id":5010,"svtId":100100,"lv":1}]}}}"""
-            ))
+            "updated":{"userItem":[{"userId":"$a","itemId":100,"num":12},{"userId":"$a","itemId":6001,"num":8},{"userId":"$a","itemId":6001,"num":9}]}}}""",
+            ),
+        )
+        add(
+            r(
+                "gacha/draw",
+                """{"response":[{"nid":"gacha","resCode":"00"}],"cache":{"updated":{
+            "tblUserGame":[{"userId":"$a","friendPoint":4800,"createdAt":5,"flag":0}],"userSvt":[{"userId":"$a","id":5010,"svtId":100100,"lv":1}]}}}""",
+            ),
+        )
         add(r("item/recover", """{"cache":{"deleted":{"userItem":[{"userId":"$a","itemId":6001}]}}}"""))
         add(r("login/top", login(b, 3, 7)))
         val keys = mapOf(
             "userGame" to "",
             "userItem" to ",\"itemId\":100,\"num\":1",
             "userSvt" to ",\"id\":5001,\"svtId\":100100",
-            "userSvtCollection" to ",\"svtId\":100300,\"friendship\":1", "userQuest" to ",\"questId\":2,\"clearNum\":3",
+            "userSvtCollection" to ",\"svtId\":100300,\"friendship\":1",
+            "userQuest" to ",\"questId\":2,\"clearNum\":3",
             "userEquip" to ",\"id\":3001,\"equipId\":2",
             "userEvent" to ",\"eventId\":80001,\"value\":2",
-            "userCommandCode" to ",\"id\":4001,\"commandCodeId\":2")
-        for (path in listOf("home/top", "battle/setup", "battle/result")) for (section in listOf(
-            "updated",
-            "replaced",
-            "deleted"
-        )) {
-            for ((table, key) in keys) {
-                add(r("login/top", login(b, 3, 7)))
-                add(r(path, """{"cache":{"$section":{"$table":[{"userId":"$a"$key}]}}}"""))
+            "userCommandCode" to ",\"id\":4001,\"commandCodeId\":2",
+        )
+        for (path in listOf("home/top", "battle/setup", "battle/result")) {
+            for (section in listOf(
+                "updated",
+                "replaced",
+                "deleted",
+            )) {
+                for ((table, key) in keys) {
+                    add(r("login/top", login(b, 3, 7)))
+                    add(r(path, """{"cache":{"$section":{"$table":[{"userId":"$a"$key}]}}}"""))
+                }
             }
         }
     }
@@ -284,7 +349,7 @@ class CaptureParserReplayTest {
         assertTrue(whole.getValue("battles").contains("CapturedBond"), whole.getValue("battles"))
         assertTrue(
             whole.getValue("runGains").contains("94000201") && whole.getValue("runGains").contains("94000301"),
-            whole.getValue("runGains")
+            whole.getValue("runGains"),
         )
         assertTrue(whole.keys.any { it.endsWith("outside-log.json") })
         assertEquals(2, whole.keys.count { it.startsWith("chaldea ") })
@@ -296,10 +361,12 @@ class CaptureParserReplayTest {
         val whole = replayWholeBody(File(directory, "whole"), "KR", responses)
         val unused = mutableListOf<String>()
         var n = 0
-        for ((api, paths) in CaptureView.TABLE) for (path in paths) {
-            val table = CaptureView.TABLE.mapValues { (key, list) -> if (key == api) list - path else list }
-            val result = replayParsed(File(directory, "drop${n++}"), "KR", responses, KotlinCaptureParser(table))
-            if (differences(whole, result).isEmpty()) unused += "$api $path"
+        for ((api, paths) in CaptureView.TABLE) {
+            for (path in paths) {
+                val table = CaptureView.TABLE.mapValues { (key, list) -> if (key == api) list - path else list }
+                val result = replayParsed(File(directory, "drop${n++}"), "KR", responses, KotlinCaptureParser(table))
+                if (differences(whole, result).isEmpty()) unused += "$api $path"
+            }
         }
         assertEquals(emptyList(), unused)
     }
@@ -316,11 +383,18 @@ class CaptureParserReplayTest {
         for ((index, folder) in folders.withIndex()) {
             val responses =
                 folder.listFiles()!!.filter { it.name.endsWith(".meta.json") }.sortedBy { it.name }.map { meta ->
-                val info = Json.parseToJsonElement(meta.readText()).jsonObject
-                fun field(key: String) = (info[key] as? JsonPrimitive)?.contentOrNull
-                Triple(field("status"), meta, Response("https://${hosts.getValue(field("server")!!)}/${field("path")}",
-                    File(folder, meta.name.removeSuffix(".meta.json") + ".body").readBytes(), field("contentEncoding")))
-            }
+                    val info = Json.parseToJsonElement(meta.readText()).jsonObject
+                    fun field(key: String) = (info[key] as? JsonPrimitive)?.contentOrNull
+                    Triple(
+                        field("status"),
+                        meta,
+                        Response(
+                            "https://${hosts.getValue(field("server")!!)}/${field("path")}",
+                            File(folder, meta.name.removeSuffix(".meta.json") + ".body").readBytes(),
+                            field("contentEncoding"),
+                        ),
+                    )
+                }
             // app/src/main/java/io/github/fate_grand_automata/capture/ProxyServer.kt
             val delivered = responses.filter { (status, _, r) ->
                 status?.toIntOrNull() in 200..299 && r.payload.isNotEmpty()
@@ -332,14 +406,15 @@ class CaptureParserReplayTest {
             val files = whole.keys.filter { it.startsWith("file ") }
             println(
                 "REPLAY $server/${folder.name} responses=${responses.size} delivered=${delivered.size} " +
-                "results=${whole.size} " +
-                "files=${files.size} accounts=${whole.keys.count { it.startsWith("state ") }} " +
-                "battles=${whole["battleCount"]} " +
-                "supportShape=${files.count { it.contains("support-list-shape") }} " +
-                "friendFields=${files.count { it.contains("friend-fields") }} " +
-                "rosters=${files.count { it.endsWith("friends.json") }} " +
-                "outsideLog=${files.count { it.endsWith("outside-log.json") }} " +
-                "differences=${diff.size}")
+                    "results=${whole.size} " +
+                    "files=${files.size} accounts=${whole.keys.count { it.startsWith("state ") }} " +
+                    "battles=${whole["battleCount"]} " +
+                    "supportShape=${files.count { it.contains("support-list-shape") }} " +
+                    "friendFields=${files.count { it.contains("friend-fields") }} " +
+                    "rosters=${files.count { it.endsWith("friends.json") }} " +
+                    "outsideLog=${files.count { it.endsWith("outside-log.json") }} " +
+                    "differences=${diff.size}",
+            )
             diff.forEach { println("REPLAY   differs: ${it.replace(Regex("[0-9]{5,}"), "<n>")}") }
             if (diff.isNotEmpty()) failures += "$server/${folder.name}"
         }
@@ -355,17 +430,23 @@ class CaptureParserReplayTest {
             it.isDirectory && it.listFiles()?.any { f -> f.name.endsWith(".meta.json") } == true
         }
             .sortedBy { it.path }.toList().map { folder ->
-                folder to folder.listFiles()!!.filter { it.name.endsWith(
-                    ".meta.json"
-                ) }.sortedBy { it.name }.map { meta ->
+                folder to folder.listFiles()!!.filter {
+                    it.name.endsWith(
+                        ".meta.json",
+                    )
+                }.sortedBy { it.name }.map { meta ->
                     val info = Json.parseToJsonElement(meta.readText()).jsonObject
                     fun field(key: String) = (info[key] as? JsonPrimitive)?.contentOrNull
                     val stem = meta.name.removeSuffix(".meta.json")
                     RecordedResponse(
                         stem,
                         field("status"),
-                        Response("https://${hosts.getValue(field("server")!!)}/${field("path")}",
-                        File(folder, "$stem.body").readBytes(), field("contentEncoding")))
+                        Response(
+                            "https://${hosts.getValue(field("server")!!)}/${field("path")}",
+                            File(folder, "$stem.body").readBytes(),
+                            field("contentEncoding"),
+                        ),
+                    )
                 }
             }
     }
@@ -407,11 +488,12 @@ class CaptureParserReplayTest {
             val files = kotlin.keys.filter { it.startsWith("file ") }
             println(
                 "RUST REPLAY $server/${folder.name} responses=${recorded.size} delivered=${delivered.size} " +
-                "rustOutputs=${rust.read} " +
-                "rustRefused=${rust.missing} results=${kotlin.size} files=${files.size} " +
-                "accounts=${kotlin.keys.count { it.startsWith("state ") }} " +
-                "battles=${kotlin["battleCount"]} rosters=${files.count { it.endsWith("friends.json") }} " +
-                "outsideLog=${files.count { it.endsWith("outside-log.json") }} differences=${diff.size}")
+                    "rustOutputs=${rust.read} " +
+                    "rustRefused=${rust.missing} results=${kotlin.size} files=${files.size} " +
+                    "accounts=${kotlin.keys.count { it.startsWith("state ") }} " +
+                    "battles=${kotlin["battleCount"]} rosters=${files.count { it.endsWith("friends.json") }} " +
+                    "outsideLog=${files.count { it.endsWith("outside-log.json") }} differences=${diff.size}",
+            )
             diff.forEach { println("RUST REPLAY   differs: ${it.replace(Regex("[0-9]{5,}"), "<n>")}") }
             if (diff.isNotEmpty()) failures += "$server/${folder.name}"
         }
@@ -424,7 +506,7 @@ class CaptureParserReplayTest {
         private val kotlin = KotlinCaptureParser()
         override fun parse(target: String, payload: ByteArray, contentEncoding: String?): ParsedResponse? =
             ParsedResponseJson.decode(
-                ParsedResponseJson.encode(kotlin.parse(target, payload, contentEncoding)).toByteArray(Charsets.UTF_8)
+                ParsedResponseJson.encode(kotlin.parse(target, payload, contentEncoding)).toByteArray(Charsets.UTF_8),
             )
     }
 
@@ -434,14 +516,25 @@ class CaptureParserReplayTest {
         val responses = listOf(
             r("login/top", login(a, 10, 100).replace("\"Sample $a\"", "\"$name\""), deflate = true),
             r("home/top", """{"cache":{"updated":{"userGame":[{"userId":"$a","name":"$name","exp":150}]}}}"""),
-            r("friend/top", """{"response":[{"nid":"friend","resCode":"00"}],"cache":{"replaced":{
+            r(
+                "friend/top",
+                """{"response":[{"nid":"friend","resCode":"00"}],"cache":{"replaced":{
                 "tblFriend":[{"userId":"$a","friendId":"80001","status":3},{"userId":"80001","friendId":"$a","status":3},
                   {"userId":"$a","friendId":"80002","status":1},{"userId":"80002","friendId":"$a","status":2}]},
-                "updated":{"otherUserGame":[${follower(1, "80001", 100200).replace("\"Friend 80001\"", "\"$name\"")},${follower(1, "80002", 100400)}],
-                  "userGame":[{"userId":"$a","name":"Sample $a"}]},"serverTime":1800000050}}""", deflate = true),
+                "updated":{"otherUserGame":[${follower(
+                    1,
+                    "80001",
+                    100200,
+                ).replace("\"Friend 80001\"", "\"$name\"")},${follower(1, "80002", 100400)}],
+                  "userGame":[{"userId":"$a","name":"Sample $a"}]},"serverTime":1800000050}}""",
+                deflate = true,
+            ),
             r("battle/setup", """{"cache":{"updated":{"battle":[{"id":null,"questId":94000201}]}}}"""),
-            r("battle/result", """{"response":[{"success":{"phaseClearQp":100,"oldUserGame":[{"userId":"$a","exp":200,"name":"$name"}]}}],
-                "cache":{"updated":{"userGame":[{"userId":"$a","exp":330,"name":"$name"}]}}}"""),
+            r(
+                "battle/result",
+                """{"response":[{"success":{"phaseClearQp":100,"oldUserGame":[{"userId":"$a","exp":200,"name":"$name"}]}}],
+                "cache":{"updated":{"userGame":[{"userId":"$a","exp":330,"name":"$name"}]}}}""",
+            ),
         )
         val kotlin = replayParsed(File(directory, "lone-k"), "KR", responses)
         val roundTrip = replayParsed(File(directory, "lone-r"), "KR", responses, GoldenRoundTrip())
@@ -452,7 +545,7 @@ class CaptureParserReplayTest {
         val fileKeys = kotlin.keys.filter { it.startsWith("file ") }
         assertTrue(
             fileKeys.any { it.endsWith("friends.json") } && fileKeys.any { it.contains("account-state") },
-            fileKeys.toString()
+            fileKeys.toString(),
         )
         assertTrue(kotlin.getValue("trace").contains("current=$a"))
         assertEquals(emptyList(), diff.filter { it.startsWith("file ") })
@@ -460,14 +553,14 @@ class CaptureParserReplayTest {
         assertTrue(
             fileKeys.all {
                 kotlin[it]!!.toByteArray(Charsets.UTF_8).contentEquals(roundTrip[it]!!.toByteArray(Charsets.UTF_8))
-            }
+            },
         )
         assertTrue(fileKeys.any { "Lone?Name" in kotlin.getValue(it) }, "the stored files hold the name as ?")
         val chaldea = "chaldea $a"
         assertTrue(
             kotlin.getValue(chaldea).toByteArray(Charsets.UTF_8).contentEquals(
-                roundTrip.getValue(chaldea).toByteArray(Charsets.UTF_8)
-            )
+                roundTrip.getValue(chaldea).toByteArray(Charsets.UTF_8),
+            ),
         )
     }
 }

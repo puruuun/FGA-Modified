@@ -32,33 +32,33 @@ class RootRedirectScriptsTest {
         assertTrue(script.contains("IP6T=/system/bin/ip6tables"))
         assertTrue(
             script.contains(
-                "\"\$IPT\" -w 3 -t nat -A FGA_CAP_10999 -p tcp --dport 443 -m owner --uid-owner 10123 -j REDIRECT --to-ports 8899"
-            )
+                "\"\$IPT\" -w 3 -t nat -A FGA_CAP_10999 -p tcp --dport 443 -m owner --uid-owner 10123 -j REDIRECT --to-ports 8899",
+            ),
         )
         assertTrue(
             script.contains(
-                "\"\$IPT\" -w 3 -t nat -A FGA_CAP_10999 -p tcp --dport 443 -m owner --uid-owner 10456 -j REDIRECT --to-ports 8899"
-            )
+                "\"\$IPT\" -w 3 -t nat -A FGA_CAP_10999 -p tcp --dport 443 -m owner --uid-owner 10456 -j REDIRECT --to-ports 8899",
+            ),
         )
         assertTrue(
             script.contains(
-                "\"\$IP6T\" -w 3 -t nat -A FGA_CAP_10999 -p tcp --dport 443 -m owner --uid-owner 10123 -j REDIRECT --to-ports 8899"
-            )
+                "\"\$IP6T\" -w 3 -t nat -A FGA_CAP_10999 -p tcp --dport 443 -m owner --uid-owner 10123 -j REDIRECT --to-ports 8899",
+            ),
         )
         assertTrue(
             script.contains(
-                "\"\$IP6T\" -w 3 -t nat -A FGA_CAP_10999 -p tcp --dport 443 -m owner --uid-owner 10456 -j REDIRECT --to-ports 8899"
-            )
+                "\"\$IP6T\" -w 3 -t nat -A FGA_CAP_10999 -p tcp --dport 443 -m owner --uid-owner 10456 -j REDIRECT --to-ports 8899",
+            ),
         )
         assertTrue(
             script.contains(
-                "\"\$IPT\" -w 3 -t nat -C OUTPUT -j FGA_CAP_10999 >/dev/null 2>&1 || \"\$IPT\" -w 3 -t nat -I OUTPUT 1 -j FGA_CAP_10999"
-            )
+                "\"\$IPT\" -w 3 -t nat -C OUTPUT -j FGA_CAP_10999 >/dev/null 2>&1 || \"\$IPT\" -w 3 -t nat -I OUTPUT 1 -j FGA_CAP_10999",
+            ),
         )
         assertTrue(
             script.contains(
-                "\"\$IP6T\" -w 3 -t nat -C OUTPUT -j FGA_CAP_10999 >/dev/null 2>&1 || \"\$IP6T\" -w 3 -t nat -I OUTPUT 1 -j FGA_CAP_10999"
-            )
+                "\"\$IP6T\" -w 3 -t nat -C OUTPUT -j FGA_CAP_10999 >/dev/null 2>&1 || \"\$IP6T\" -w 3 -t nat -I OUTPUT 1 -j FGA_CAP_10999",
+            ),
         )
         val redirectLines = script.lines().filter { it.contains("-j REDIRECT") }
         assertEquals(4, redirectLines.size)
@@ -88,7 +88,7 @@ class RootRedirectScriptsTest {
         assertTrue(lines.indexOf(v4Return2) in (v4FlushIdx + 1) until v4RedirectIdx)
 
         val v6FlushIdx = lines.indexOf(
-            "\"\$IP6T\" -w 3 -t nat -F FGA_CAP_10999 >/dev/null 2>&1 || { echo FGA_FAIL_STEP=4; exit 1; }"
+            "\"\$IP6T\" -w 3 -t nat -F FGA_CAP_10999 >/dev/null 2>&1 || { echo FGA_FAIL_STEP=4; exit 1; }",
         )
         val v6Return1 =
             "\"\$IP6T\" -w 3 -t nat -A FGA_CAP_10999 -d ::1/128 -j RETURN >/dev/null 2>&1 || { echo FGA_FAIL_STEP=5; exit 1; }"
@@ -115,7 +115,7 @@ class RootRedirectScriptsTest {
                     it.contains("0.0.0.0/32") ||
                     it.contains("::1/128") ||
                     it.contains("::/128")
-            }
+            },
         )
     }
 
@@ -134,21 +134,21 @@ class RootRedirectScriptsTest {
         assertFalse(script.contains("::/128"))
         assertTrue(
             script.contains(
-                "\"\$IPT\" -w 3 -t nat -A FGA_CAP_10999 -d 127.0.0.0/8 -j RETURN >/dev/null 2>&1 || { echo FGA_FAIL_STEP=2; exit 1; }"
-            )
+                "\"\$IPT\" -w 3 -t nat -A FGA_CAP_10999 -d 127.0.0.0/8 -j RETURN >/dev/null 2>&1 || { echo FGA_FAIL_STEP=2; exit 1; }",
+            ),
         )
         assertTrue(
             script.contains(
-                "\"\$IPT\" -w 3 -t nat -A FGA_CAP_10999 -d 0.0.0.0/32 -j RETURN >/dev/null 2>&1 || { echo FGA_FAIL_STEP=2; exit 1; }"
-            )
+                "\"\$IPT\" -w 3 -t nat -A FGA_CAP_10999 -d 0.0.0.0/32 -j RETURN >/dev/null 2>&1 || { echo FGA_FAIL_STEP=2; exit 1; }",
+            ),
         )
         assertTrue(script.contains("\"\$IP6T\" -w 3 -t nat -D OUTPUT -j FGA_CAP_10999"))
         assertTrue(script.contains("\"\$IP6T\" -w 3 -t nat -F FGA_CAP_10999 >/dev/null 2>&1 || true"))
         assertTrue(script.contains("\"\$IP6T\" -w 3 -t nat -X FGA_CAP_10999 >/dev/null 2>&1 || true"))
         assertTrue(
             script.contains(
-                "\"\$IPT\" -w 3 -t nat -A FGA_CAP_10999 -p tcp --dport 443 -m owner --uid-owner 10123 -j REDIRECT --to-ports 8899"
-            )
+                "\"\$IPT\" -w 3 -t nat -A FGA_CAP_10999 -p tcp --dport 443 -m owner --uid-owner 10123 -j REDIRECT --to-ports 8899",
+            ),
         )
         assertTrue(script.contains("echo FGA_APPLY_OK"))
     }
@@ -250,7 +250,7 @@ class RootRedirectScriptsTest {
             RootRedirectScripts.apply(FGA_UID, listOf(10123), 8899, true) + RootRedirectScripts.startWatchdog(
                 8899,
                 10999,
-                true
+                true,
             ),
             script,
         )
@@ -266,7 +266,7 @@ class RootRedirectScriptsTest {
         for ((toolVar, script) in scripts) {
             val natCheckIdx = script.indexOf("\"\$$toolVar\" -w 3 -t nat -S OUTPUT")
             val ownerCheckIdx = script.indexOf(
-                "\"\$$toolVar\" -w 3 -t nat -C OUTPUT -p tcp --dport 443 -m owner --uid-owner 0 -j RETURN"
+                "\"\$$toolVar\" -w 3 -t nat -C OUTPUT -p tcp --dport 443 -m owner --uid-owner 0 -j RETURN",
             )
             assertTrue(natCheckIdx >= 0, "nat OUTPUT check missing for $toolVar")
             assertTrue(ownerCheckIdx > natCheckIdx, "owner -C check must follow nat check for $toolVar")
@@ -326,7 +326,7 @@ class RootRedirectScriptsTest {
                 listOf(10123),
                 8899,
                 10999,
-                ipv6 = true
+                ipv6 = true,
             ),
         )
 
@@ -357,12 +357,7 @@ class RootRedirectScriptsTest {
         val tcp6Header =
             "  sl  local_address                         remote_address                        st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
 
-        fun tcpRow(
-            localAddr: String = "0100007F",
-            portHex: String = "22C3",
-            state: String = "0A",
-            uid: Int = 10062,
-        ) =
+        fun tcpRow(localAddr: String = "0100007F", portHex: String = "22C3", state: String = "0A", uid: Int = 10062) =
             "   0: $localAddr:$portHex 00000000:0000 $state 00000000:00000000 00:00000000 00000000 $uid        0 12345 1 0000000000000000 100 0 0 10 0\n"
 
         fun tcp6Row(
@@ -571,7 +566,7 @@ class RootRedirectScriptsTest {
         val kill = RootRedirectScripts.killWatchdog(FGA_UID)
         assertTrue(kill.contains("grep -q \"fga_cap_watchdog_$FGA_UID\\.sh\""))
         assertTrue(
-            kill.contains("rm -f /data/local/tmp/fga_cap_watchdog_$FGA_UID.ok /dev/fga_cap_watchdog_$FGA_UID.ok")
+            kill.contains("rm -f /data/local/tmp/fga_cap_watchdog_$FGA_UID.ok /dev/fga_cap_watchdog_$FGA_UID.ok"),
         )
     }
 
@@ -602,19 +597,19 @@ class RootRedirectScriptsTest {
         val check = RootRedirectScripts.checkChains(FGA_UID, 8899, ipv6 = true)
         assertTrue(
             check.contains(
-                "\"\$IPT\" -w 3 -t nat -S FGA_CAP_$FGA_UID 2>/dev/null | grep -Eq -- \"--to-ports 8899( |\\\$)\""
-            )
+                "\"\$IPT\" -w 3 -t nat -S FGA_CAP_$FGA_UID 2>/dev/null | grep -Eq -- \"--to-ports 8899( |\\\$)\"",
+            ),
         )
         assertTrue(
             check.contains(
-                "\"\$IP6T\" -w 3 -t nat -S FGA_CAP_$FGA_UID 2>/dev/null | grep -Eq -- \"--to-ports 8899( |\\\$)\""
-            )
+                "\"\$IP6T\" -w 3 -t nat -S FGA_CAP_$FGA_UID 2>/dev/null | grep -Eq -- \"--to-ports 8899( |\\\$)\"",
+            ),
         )
         assertFalse(RootRedirectScripts.checkChains(FGA_UID, 8899, ipv6 = false).contains("IP6T"))
         val watchdog = RootRedirectScripts.watchdogScript(8899, FGA_UID, ipv6 = true)
         assertEquals(
             2,
-            watchdog.lines().count { it.contains("-S FGA_CAP_$FGA_UID 2>/dev/null | grep -Eq -- \"--to-ports 8899") }
+            watchdog.lines().count { it.contains("-S FGA_CAP_$FGA_UID 2>/dev/null | grep -Eq -- \"--to-ports 8899") },
         )
         assertFailsWith<IllegalArgumentException> { RootRedirectScripts.checkChains(FGA_UID, 80, true) }
     }
@@ -684,7 +679,7 @@ class RootRedirectScriptsTest {
         assertEquals(
             listOf("-N FGA_CAP_10256", "-A OUTPUT -j FGA_CAP_10256"),
             fake.v4,
-            "the other app must be left alone"
+            "the other app must be left alone",
         )
         assertTrue(fake.pidFile("fga_cap_watchdog_10256").exists(), "the live watchdog's PID file must stay")
     }
@@ -871,10 +866,9 @@ class RootRedirectScriptsTest {
             File(dir, "on_sleep").writeText(script)
         }
 
-        fun liveWatchdogScript(base: String, pid: Int): String =
-            "mkdir -p '${File(root, "proc/$pid").posix()}'\n" +
-                "printf 'sh\\000/data/local/tmp/$base.sh\\000' > '${File(root, "proc/$pid/cmdline").posix()}'\n" +
-                "echo $pid > '${pidFile(base).posix()}'\n"
+        fun liveWatchdogScript(base: String, pid: Int): String = "mkdir -p '${File(root, "proc/$pid").posix()}'\n" +
+            "printf 'sh\\000/data/local/tmp/$base.sh\\000' > '${File(root, "proc/$pid/cmdline").posix()}'\n" +
+            "echo $pid > '${pidFile(base).posix()}'\n"
 
         fun pidFile(base: String, fallbackDir: Boolean = false) =
             File(dir, (if (fallbackDir) "dev_" else "") + "$base.pid")
@@ -889,9 +883,8 @@ class RootRedirectScriptsTest {
             process(pid, "/data/local/tmp/$base.sh")
         }
 
-        fun runGuard(ownUid: Int, ipv6: Boolean): Pair<Int, String>? {
-            return runScript(RootRedirectScripts.guardOtherApp(ownUid, ipv6, waitSeconds = 0))
-        }
+        fun runGuard(ownUid: Int, ipv6: Boolean): Pair<Int, String>? =
+            runScript(RootRedirectScripts.guardOtherApp(ownUid, ipv6, waitSeconds = 0))
 
         fun runDetect(ownUid: Int, ipv6: Boolean): Pair<Int, String>? =
             runScript(RootRedirectScripts.detectOtherApp(ownUid, ipv6))
@@ -935,8 +928,10 @@ class RootRedirectScriptsTest {
     fun chainNamesWithANonDigitSuffixAreNotAnotherFgaApp() {
         val fake = FakeNat()
         val state = listOf(
-            "-N FGA_CAP_x", "-A OUTPUT -j FGA_CAP_x",
-            "-N FGA_CAP_12ab", "-A OUTPUT -j FGA_CAP_12ab",
+            "-N FGA_CAP_x",
+            "-A OUTPUT -j FGA_CAP_x",
+            "-N FGA_CAP_12ab",
+            "-A OUTPUT -j FGA_CAP_12ab",
             "-A OUTPUT -j FGA_CAP_",
             "-A OUTPUT -j FGA_CAPX",
         )
@@ -967,7 +962,7 @@ class RootRedirectScriptsTest {
         val appears = FakeNat()
         appears.v4 = listOf("-N FGA_CAP_10256", "-A OUTPUT -j FGA_CAP_10256")
         appears.onSleep(
-            "echo '-N FGA_CAP_777' >> '${appears.v4File().posix()}'\necho '-A OUTPUT -j FGA_CAP_777' >> '${appears.v4File().posix()}'\n"
+            "echo '-N FGA_CAP_777' >> '${appears.v4File().posix()}'\necho '-A OUTPUT -j FGA_CAP_777' >> '${appears.v4File().posix()}'\n",
         )
         val r1 = appears.runGuard(1025, ipv6 = false) ?: return
         assertEquals(0, r1.first, r1.second)

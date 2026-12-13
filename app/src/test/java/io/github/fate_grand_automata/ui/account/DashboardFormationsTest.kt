@@ -1,13 +1,38 @@
 package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.bottom
+import androidx.compose.ui.test.filter
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.top
 import androidx.compose.ui.text.TextLayoutResult
+import io.github.fate_grand_automata.capture.DashboardData
+import io.github.fate_grand_automata.capture.dashboardData
+import io.github.fate_grand_automata.capture.dashboardState
+import io.github.fate_grand_automata.capture.text
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,31 +40,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import io.github.fate_grand_automata.capture.DashboardData
-import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.SemanticsNodeInteractionCollection
-import androidx.compose.ui.test.assertCountEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import androidx.compose.ui.test.bottom
-import io.github.fate_grand_automata.capture.dashboardData
-import io.github.fate_grand_automata.capture.dashboardState
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onChildren
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performSemanticsAction
-import io.github.fate_grand_automata.capture.text
-import androidx.compose.ui.test.top
-import androidx.compose.ui.test.filter
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performClick
 
 internal class FormationCase(grand: Boolean, formations: Boolean = true) {
     val fixture = DashboardUiFixture()
@@ -61,17 +61,29 @@ internal class FormationCase(grand: Boolean, formations: Boolean = true) {
     private val tables = buildList {
         add(
             "userGame" to
-                """[{"name":"샘플 마스터","lv":160,"friendCode":"123456789","fixMainSupportDeckIds":[101,102],"fixEventSupportDeckIds":[201]}]"""
+                """[{"name":"샘플 마스터","lv":160,"friendCode":"123456789","fixMainSupportDeckIds":[101,102],"fixEventSupportDeckIds":[201]}]""",
         )
-        if (formations) add("userSvtLeader" to listOf(
-            leader(101, 0, 1), leader(101, 1, 2, grandSvt = 1), leader(101, 2, 3), leader(101, 8, 4, ce2 = true),
-            leader(102, 1, 3), leader(201, 5, 4),
-        ).joinToString(",", "[", "]"))
-        if (grand) add("userSvtGrand" to listOf(
-            seat(10001, 1, ""","equipTarget2":{"svtId":9300000},"script":{"equipTarget2SkillChange":1}"""),
-            seat(10002, 2, ""","equipTarget2":{"svtId":9300000}"""),
-            seat(10003, 3, ""),
-        ).joinToString(",", "[", "]"))
+        if (formations) {
+            add(
+                "userSvtLeader" to listOf(
+                    leader(101, 0, 1),
+                    leader(101, 1, 2, grandSvt = 1),
+                    leader(101, 2, 3),
+                    leader(101, 8, 4, ce2 = true),
+                    leader(102, 1, 3),
+                    leader(201, 5, 4),
+                ).joinToString(",", "[", "]"),
+            )
+        }
+        if (grand) {
+            add(
+                "userSvtGrand" to listOf(
+                    seat(10001, 1, ""","equipTarget2":{"svtId":9300000},"script":{"equipTarget2SkillChange":1}"""),
+                    seat(10002, 2, ""","equipTarget2":{"svtId":9300000}"""),
+                    seat(10003, 3, ""),
+                ).joinToString(",", "[", "]"),
+            )
+        }
     }
 
     val data = dashboardData(dashboardState(*tables.toTypedArray()), names).let {
@@ -84,14 +96,17 @@ internal class FormationCase(grand: Boolean, formations: Boolean = true) {
 @Config(sdk = [32], qualifiers = "ko-w360dp-h2000dp-hdpi")
 class DashboardFormationsUiTest {
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
 
     private fun show(case: FormationCase, data: DashboardData = case.data) = compose.setContent {
-        FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) {
-            case.fixture.Icons {
-                AccountDashboardContent(data, case.names, "별명", {}, {}, userId = "formations", initialSection = 7)
+        FGATheme {
+            CompositionLocalProvider(LocalNavigateBack provides {}) {
+                case.fixture.Icons {
+                    AccountDashboardContent(data, case.names, "별명", {}, {}, userId = "formations", initialSection = 7)
+                }
             }
-        } }
+        }
     }
 
     private fun rows(texts: Int = 0) = compose.onAllNodesWithTag("formation-row").fetchSemanticsNodes().size + texts
@@ -135,14 +150,16 @@ class DashboardFormationsUiTest {
         compose.onNodeWithTag("dashboard-section:8").assertExists()
         val labels = compose.onAllNodesWithTag("formation-bond-effect")
         labels.assertCountEquals(3)
-        assertEquals(listOf("인연: NP 차지", "인연: 기본 효과", "인연: 없음"),
+        assertEquals(
+            listOf("인연: NP 차지", "인연: 기본 효과", "인연: 없음"),
             (0..2).map {
                 labels[it].fetchSemanticsNode().config[
-                    androidx.compose.ui.semantics.SemanticsProperties.Text
+                    androidx.compose.ui.semantics.SemanticsProperties.Text,
                 ].joinToString { t -> t.text }
-            })
+            },
+        )
         val seats = (1..3).map { compose.onNodeWithTag("formation-seat:$it").getUnclippedBoundsInRoot() }
-        seats.zipWithNext().forEach { (a,b) -> assertTrue(a.bottom < b.top) }
+        seats.zipWithNext().forEach { (a, b) -> assertTrue(a.bottom < b.top) }
         compose.onAllNodesWithTag("formation-time", useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithText("데이터 기준", substring = true).assertDoesNotExist()
         val grand = hasAnyAncestor(hasTestTag("dashboard-section:8"))
@@ -163,10 +180,20 @@ class DashboardFormationsUiTest {
     @Test fun ceNamesEllipsizeOnOneLineWhileLevelAndMaxRemainVisible() {
         val case = FormationCase(grand = true)
         val longName = "아주 긴 개념예장 이름을 반복해서 한 줄보다 길게 표시하는 테스트"
-        compose.setContent { FGATheme { case.fixture.Icons {
-            AccountDashboardContent(case.data, case.names.copy(equips = case.names.equips.mapValues { longName }),
-                "샘플", {}, {}, initialSection = 7)
-        } } }
+        compose.setContent {
+            FGATheme {
+                case.fixture.Icons {
+                    AccountDashboardContent(
+                        case.data,
+                        case.names.copy(equips = case.names.equips.mapValues { longName }),
+                        "샘플",
+                        {},
+                        {},
+                        initialSection = 7,
+                    )
+                }
+            }
+        }
         val ceText = hasAnyAncestor(hasTestTag("formation-ce-line")) and hasText(longName)
         val names = compose.onAllNodes(ceText, useUnmergedTree = true)
         assertEquals(11, names.fetchSemanticsNodes().size)
@@ -193,11 +220,17 @@ class DashboardFormationsUiTest {
     @Test fun emptyCesHaveOneLineIncludingBothEmptyGrandEquipmentSlots() {
         val case = FormationCase(grand = true)
         val formations = case.data.formations!!
-        val empty = formations.copy(main = formations.main.take(1).map { deck ->
-            deck.copy(slots = deck.slots.take(1).map { it.copy(ceId = 0, ce2Id = null) })
-        }, grand = formations.grand.take(1).map { it.copy(
-            ce1 = io.github.fate_grand_automata.scripts.capture.FriendCe(),
-            ce3 = io.github.fate_grand_automata.scripts.capture.FriendCe()) })
+        val empty = formations.copy(
+            main = formations.main.take(1).map { deck ->
+                deck.copy(slots = deck.slots.take(1).map { it.copy(ceId = 0, ce2Id = null) })
+            },
+            grand = formations.grand.take(1).map {
+                it.copy(
+                    ce1 = io.github.fate_grand_automata.scripts.capture.FriendCe(),
+                    ce3 = io.github.fate_grand_automata.scripts.capture.FriendCe(),
+                )
+            },
+        )
         show(case, case.data.copy(formations = empty))
         val none = compose.onAllNodesWithText("예장 없음")
         none.assertCountEquals(3)
@@ -216,30 +249,34 @@ class DashboardFormationsUiTest {
 @Config(sdk = [36])
 class DashboardFormationsScreenshotTest(private val width: Int, private val height: Int) {
     companion object {
-        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}x{1}")
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}x{1}")
         fun sizes() = listOf(arrayOf<Any>(360, 1900), arrayOf<Any>(840, 1500))
     }
     private val compose = createComposeRule()
+
     @get:Rule val rules = screenshotRules(compose)
 
     private fun shot(name: String, case: FormationCase) =
         compose.shoot("dashboard-formations", name, width, height, locale = "ko") {
-        CompositionLocalProvider(LocalNavigateBack provides {}) {
-            case.fixture.Icons {
-                AccountDashboardContent(
-                    case.data,
-                    case.names,
-                    "샘플 별명",
-                    {},
-                    {},
-                    userId = "formations",
-                    initialSection = 7
-                )
+            CompositionLocalProvider(LocalNavigateBack provides {}) {
+                case.fixture.Icons {
+                    AccountDashboardContent(
+                        case.data,
+                        case.names,
+                        "샘플 별명",
+                        {},
+                        {},
+                        userId = "formations",
+                        initialSection = 7,
+                    )
+                }
             }
         }
-    }
 
     @Test fun bothSections() = shot("BothSections", FormationCase(grand = true))
+
     @Test fun krShapedWithoutGrand() = shot("KrWithoutGrand", FormationCase(grand = false))
+
     @Test fun noFormationData() = shot("NoFormationData", FormationCase(grand = false, formations = false))
 }
