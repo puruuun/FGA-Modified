@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.scripts.modules
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
@@ -8,6 +7,7 @@ import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.locations.QuestPanelLocations
 import io.github.fate_grand_automata.scripts.locations.WeeklyRouteLocations
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.weekly.AtlasAssets
 import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
 import io.github.fate_grand_automata.scripts.weekly.BattleOutcome
@@ -19,20 +19,20 @@ import io.github.fate_grand_automata.scripts.weekly.MapFit
 import io.github.fate_grand_automata.scripts.weekly.MapLocalizer
 import io.github.fate_grand_automata.scripts.weekly.MapView
 import io.github.fate_grand_automata.scripts.weekly.MapZoom
-import io.github.fate_grand_automata.scripts.weekly.WarMap
 import io.github.fate_grand_automata.scripts.weekly.PlaceholderMap
-import io.github.fate_grand_automata.scripts.weekly.ScreenPoint
+import io.github.fate_grand_automata.scripts.weekly.Retap
 import io.github.fate_grand_automata.scripts.weekly.RouteDriver
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
-import io.github.fate_grand_automata.scripts.weekly.Retap
 import io.github.fate_grand_automata.scripts.weekly.RouteScreen
+import io.github.fate_grand_automata.scripts.weekly.ScreenPoint
 import io.github.fate_grand_automata.scripts.weekly.SpotOutcome
 import io.github.fate_grand_automata.scripts.weekly.WarInfo
+import io.github.fate_grand_automata.scripts.weekly.WarMap
 import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteRun
 import io.github.lib_automata.Location
 import io.github.lib_automata.Match
-import io.github.lib_automata.PinchGesture
 import io.github.lib_automata.Pattern
+import io.github.lib_automata.PinchGesture
 import io.github.lib_automata.Region
 import io.github.lib_automata.Swiper
 import io.github.lib_automata.dagger.ScriptScope
@@ -60,8 +60,10 @@ class WeeklyRouteDriver @Inject constructor(
     private val loader: IPatternFileLoader,
     private val diagnostics: io.github.fate_grand_automata.scripts.weekly.IWeeklyPanelDiagnostics,
     private val vaultReader: WeeklyVaultReader,
-    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default
-) : RouteDriver, IFgoAutomataApi by api, AutoCloseable {
+    private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
+) : RouteDriver,
+    IFgoAutomataApi by api,
+    AutoCloseable {
     companion object {
         /**
          * How a read panel matches [quest]: its name, or for an unread name its spot ribbon ([QuestPanelMatch.matchBy]),
@@ -74,24 +76,32 @@ class WeeklyRouteDriver @Inject constructor(
 
         /** Chapter banner match score: the corrected opaque crop scores above 0.90 on owner captures; absent chapters below 0.61. */
         const val BANNER_SIMILARITY = 0.85
+
         /** Main record button match score (colour, 525x70 px). */
         const val BUTTON_SIMILARITY = 0.8
+
         /** Every list scan but the treasure vault's, which has no cap ([scanListToEnd]). */
         const val MAX_LIST_SCROLLS = 14
         const val MAX_MAP_SCROLLS = 16
+
         /** Largest requested drag of one measured step: the motion crop is 300 px tall, so at least 100 px overlap stay at a 1:1 gain. */
         const val MAX_STEP_DRAG = 180.0
+
         /** Long drag that pushes the map to an end (the finger path is capped by the free map area). */
         const val PUSH_DRAG = 268.0
+
         /** Measured drag that shows whether the end is reached. */
         const val VERIFY_DRAG = 120.0
+
         /** Smallest finger-to-map gain seen on devices (0.66..1.00); the count of long drags assumes a bit less. */
         const val MIN_GAIN = 0.6
         const val DEFAULT_GAIN = 0.85
         const val SCREEN_TIMEOUT_SECONDS = 8
+
         /** Waits for the Free Quest mark (500 ms each) and reads of the panel (about 2 s in total). */
         const val PANEL_SETTLE_ATTEMPTS = 6
         const val PANEL_READ_ATTEMPTS = 4
+
         /** Map lines written to the run's diagnostics folder (issue #91). */
         private val MAP_LOG_PREFIXES =
             listOf("edge quest=", "step quest=", "zoom ", "tap point ", "tap fallback ", "mismatch ", "vault ")
@@ -126,8 +136,10 @@ class WeeklyRouteDriver @Inject constructor(
 
     // ---- screens -------------------------------------------------------------------------------------------------
 
-    private fun topLeft(image: Images) = loc.topLeftButton.exists(images[image],
-        similarity = addedTuning.weekly.defaultSimilarity { prefs.platformPrefs.minSimilarity })
+    private fun topLeft(image: Images) = loc.topLeftButton.exists(
+        images[image],
+        similarity = addedTuning.weekly.defaultSimilarity { prefs.platformPrefs.minSimilarity },
+    )
 
     /**
      * The map crop as it was when the route last had positive evidence of the map (issue #836: the KR map shows 돌아가기
@@ -155,8 +167,13 @@ class WeeklyRouteDriver @Inject constructor(
 
     /** [onMap] for a [screen] read from the frame that is already held; takes no capture of its own. */
     private fun onMapIn(screen: RouteScreen): Boolean = when (screen) {
-        RouteScreen.Map -> { rememberMap(); true }
+        RouteScreen.Map -> {
+            rememberMap()
+            true
+        }
+
         RouteScreen.Unknown -> sameMapView()
+
         else -> false
     }
 
@@ -243,14 +260,17 @@ class WeeklyRouteDriver @Inject constructor(
     private fun <T> captureFrame(
         expected: RouteScreen,
         withSignature: Boolean,
-        find: () -> T?
+        find: () -> T?,
     ): io.github.fate_grand_automata.scripts.weekly.ListScanFrame<T> {
         val valid = screen() == expected
         // Colour banner matching finishes before the separate grayscale end-template snapshot.
         val match = if (valid) find() else null
         val bar =
-            if (valid) io.github.fate_grand_automata.scripts.weekly.ListScrollbar.read(this, loc, addedTuning.weekly)
-            else io.github.fate_grand_automata.scripts.weekly.ListScrollbar.State(false, false)
+            if (valid) {
+                io.github.fate_grand_automata.scripts.weekly.ListScrollbar.read(this, loc, addedTuning.weekly)
+            } else {
+                io.github.fate_grand_automata.scripts.weekly.ListScrollbar.State(false, false)
+            }
         val signature = if (valid && withSignature) listSignature() else null
         return io.github.fate_grand_automata.scripts.weekly.ListScanFrame(valid, match, bar, signature)
     }
@@ -272,7 +292,7 @@ class WeeklyRouteDriver @Inject constructor(
             capture = { captureFrame(expected, false, find) },
             scroll = { direction, count -> scrollList(direction, count) },
             onEnd = onEnd,
-            log = ::log
+            log = ::log,
         )
     }
 
@@ -283,11 +303,13 @@ class WeeklyRouteDriver @Inject constructor(
         val result = io.github.fate_grand_automata.scripts.weekly.WeeklyListScan.runToEnd(
             capture = { captureFrame(expected, true, find) },
             scroll = { direction, count -> scrollList(direction, count) },
-            log = ::log
+            log = ::log,
         )
         val bar = result.scrollbar
-        log("vault scan scrolls=${result.downScrolls} upScrolls=${result.upScrolls} end=${result.end.label} " +
-            "topScore=${bar.topScore} bottomScore=${bar.bottomScore} top=${bar.top} bottom=${bar.bottom}")
+        log(
+            "vault scan scrolls=${result.downScrolls} upScrolls=${result.upScrolls} end=${result.end.label} " +
+                "topScore=${bar.topScore} bottomScore=${bar.bottomScore} top=${bar.top} bottom=${bar.bottom}",
+        )
         return result.match
     }
 
@@ -341,7 +363,13 @@ class WeeklyRouteDriver @Inject constructor(
         val banner = bannerFor(war) ?: return false.also { log("chapter $warId banner unavailable") }
         // D-32: a chapter that is never found leaves one list frame per scan direction for the owner to compare with the Atlas banner.
         val match = scanList(
-            onEnd = { direction -> if (session.run?.probe == true) probeDiagnostic(900_000 + warId, direction.ordinal) }
+            onEnd = { direction ->
+                if (session.run?.probe ==
+                    true
+                ) {
+                    probeDiagnostic(900_000 + warId, direction.ordinal)
+                }
+            },
         ) {
             findColor(banner, BANNER_SIMILARITY)
         }
@@ -350,7 +378,7 @@ class WeeklyRouteDriver @Inject constructor(
             return false
         }
         log("chapter $warId banner score=${"%.2f".format(match.score)} at ${match.region.center}")
-        if(screen() !in setOf(RouteScreen.Home,RouteScreen.List)) return false
+        if (screen() !in setOf(RouteScreen.Home, RouteScreen.List)) return false
         match.region.center.click()
         addedTuning.weekly.delay(io.github.fate_grand_automata.scripts.weekly.WeeklyPanelFlow.enterMapWait).wait()
         val opened = waitScreen(RouteScreen.Map, timeout = 12)
@@ -383,18 +411,30 @@ class WeeklyRouteDriver @Inject constructor(
     override fun closePanel(): Boolean {
         if (dailyList()) return true
         return io.github.fate_grand_automata.scripts.weekly.WeeklyPanelClose.run(
-        tap = { if (screen() == RouteScreen.List) { loc.topLeftButton.click(); true } else false },
-        waitMap = { waitPanelClosed(3) },
-        diagnostic = { abortDiagnostic() },
-        recover = {
-            // D-19: choose the action from the current screen.
-            when {
-                panelClosed() -> true
-                screen() == RouteScreen.List -> { loc.topLeftButton.click(); waitPanelClosed(3) }
-                else -> false
-            }
-        }
-    ).also { log("panel closed=$it") }
+            tap = {
+                if (screen() == RouteScreen.List) {
+                    loc.topLeftButton.click()
+                    true
+                } else {
+                    false
+                }
+            },
+            waitMap = { waitPanelClosed(3) },
+            diagnostic = { abortDiagnostic() },
+            recover = {
+                // D-19: choose the action from the current screen.
+                when {
+                    panelClosed() -> true
+
+                    screen() == RouteScreen.List -> {
+                        loc.topLeftButton.click()
+                        waitPanelClosed(3)
+                    }
+
+                    else -> false
+                }
+            },
+        ).also { log("panel closed=$it") }
     }
 
     fun abortDiagnostic() {
@@ -421,7 +461,7 @@ class WeeklyRouteDriver @Inject constructor(
             val shown = if (needEmblems) {
                 io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leaveShown(
                     ::screen,
-                    { useSameSnapIn { reader.anchors().isNotEmpty() } }
+                    { useSameSnapIn { reader.anchors().isNotEmpty() } },
                 ) { closeResult = closePanel() }
             } else {
                 io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leave(::screen) {
@@ -461,23 +501,33 @@ class WeeklyRouteDriver @Inject constructor(
      */
     private fun mapAfterPanel(): Boolean = useSameSnapIn {
         when (screenInFrame()) {
-            RouteScreen.Map -> { rememberMap(); true }
+            RouteScreen.Map -> {
+                rememberMap()
+                true
+            }
+
             RouteScreen.Unknown -> {
                 val reference = mapReference
-                if (reference == null || reader.anchors().isNotEmpty()) return@useSameSnapIn false.also {
-                    log("map after panel no reference or panel shown")
+                if (reference == null || reader.anchors().isNotEmpty()) {
+                    return@useSameSnapIn false.also {
+                        log("map after panel no reference or panel shown")
+                    }
                 }
                 loc.mapMotion.getPattern("map after panel").use { now ->
                     val fit = MapLocalizer.fit(
                         reference.featureMatches(now, Region(0, 0, now.width, now.height)),
-                        MapZoom.AFTER_PANEL_RANGE
+                        MapZoom.AFTER_PANEL_RANGE,
                     )
                     log("map after panel inliers=${fit?.inliers} scaleX=${fit?.scaleX} scaleY=${fit?.scaleY}")
                     val same = fit != null && MapZoom.sameMapAfterPanel(fit.scaleX, fit.scaleY)
-                    if (same) { mapReference?.close(); mapReference = now.copy() }
+                    if (same) {
+                        mapReference?.close()
+                        mapReference = now.copy()
+                    }
                     same
                 }
             }
+
             else -> false
         }
     }
@@ -545,11 +595,11 @@ class WeeklyRouteDriver @Inject constructor(
         width: Int,
         height: Int,
         centre: Boolean = false,
-        edgeFirst: Boolean = true
+        edgeFirst: Boolean = true,
     ): Pair<Location?, String> {
         val geometry = PlaceholderMap.geometry(map, width, height) ?: run {
             log(
-                "edge quest=${quest.id} map=${map.id} is not limited by the screen width ${map.width}x${map.height} view=${width}x$height"
+                "edge quest=${quest.id} map=${map.id} is not limited by the screen width ${map.width}x${map.height} view=${width}x$height",
             )
             return null to "map not recognized"
         }
@@ -569,7 +619,7 @@ class WeeklyRouteDriver @Inject constructor(
         width: Int,
         height: Int,
         centre: Boolean,
-        edgeFirst: Boolean
+        edgeFirst: Boolean,
     ): Pair<Location?, String> {
         val scale = geometry.scale
         val range = geometry.range
@@ -578,8 +628,13 @@ class WeeklyRouteDriver @Inject constructor(
         val middleOrigin = height / 2.0 - scale * quest.spotY
         val edge = target?.edge
             ?: if (kotlin.math.abs(middleOrigin) <= kotlin.math.abs(
-                middleOrigin + range
-            )) PlaceholderMap.Edge.Top else PlaceholderMap.Edge.Bottom
+                    middleOrigin + range,
+                )
+            ) {
+                PlaceholderMap.Edge.Top
+            } else {
+                PlaceholderMap.Edge.Bottom
+            }
         log("edge quest=${quest.id} edge=$edge scale=${"%.3f".format(scale)} range=${"%.0f".format(range)}")
         val ratio = pushToEdge(geometry, edge, width, height)
         val endFit = geometry.fit(edge)
@@ -598,7 +653,7 @@ class WeeklyRouteDriver @Inject constructor(
                 ?: return (
                     tapPoint(quest, x, origin + iconMapY, origin + spotMapY, width, height, "none")
                         ?: (null to "spot out of reach")
-                )
+                    )
             desired = chosen.target
             plan = chosen.plan
         }
@@ -611,7 +666,7 @@ class WeeklyRouteDriver @Inject constructor(
             width,
             height,
             ratio,
-            maxTravel = MAX_STEP_DRAG
+            maxTravel = MAX_STEP_DRAG,
         )
         var steps = 0
         while (true) {
@@ -629,7 +684,7 @@ class WeeklyRouteDriver @Inject constructor(
                     plan,
                     reason = "early",
                     edgeFirst = edgeFirst,
-                    onlyKind = "icon"
+                    onlyKind = "icon",
                 )?.let {
                     remember(iy, y)
                     return it
@@ -646,7 +701,9 @@ class WeeklyRouteDriver @Inject constructor(
             val moved = measure(drag, width, height)
             origin = (origin + moved).coerceIn(-range, 0.0)
             log(
-                "step quest=${quest.id} drag=${"%.0f".format(drag.y)} measured=${"%.1f".format(moved)} origin=${"%.1f".format(origin)}"
+                "step quest=${quest.id} drag=${"%.0f".format(
+                    drag.y,
+                )} measured=${"%.1f".format(moved)} origin=${"%.1f".format(origin)}",
             )
         }
     }
@@ -662,7 +719,7 @@ class WeeklyRouteDriver @Inject constructor(
         geometry: PlaceholderMap.Geometry,
         edge: PlaceholderMap.Edge,
         width: Int,
-        height: Int
+        height: Int,
     ): Double {
         if (geometry.range <= 0.0) return DEFAULT_GAIN
         val down = edge == PlaceholderMap.Edge.Top
@@ -671,7 +728,7 @@ class WeeklyRouteDriver @Inject constructor(
         repeat(kotlin.math.ceil(geometry.range / (MIN_GAIN * kotlin.math.abs(farTo.y - farFrom.y))).toInt() + 1) {
             swipe.scroll(
                 Location(MapView.toScript(farFrom.x), MapView.toScript(farFrom.y)),
-                Location(MapView.toScript(farTo.x), MapView.toScript(farTo.y))
+                Location(MapView.toScript(farTo.x), MapView.toScript(farTo.y)),
             )
             addedTuning.weekly.delay(1.seconds).wait()
         }
@@ -681,10 +738,16 @@ class WeeklyRouteDriver @Inject constructor(
             val drag = ScreenPoint(0.0, if (down) VERIFY_DRAG else -VERIFY_DRAG)
             val path = MapView.dragPath(drag, width, height)
             val delta = measure(drag, width, height)
-            if (kotlin.math.abs(delta) < 0.75) return if (gains.isEmpty()) DEFAULT_GAIN else gains.average().coerceIn(
-                0.1,
-                2.0
-            )
+            if (kotlin.math.abs(delta) < 0.75) {
+                return if (gains.isEmpty()) {
+                    DEFAULT_GAIN
+                } else {
+                    gains.average().coerceIn(
+                        0.1,
+                        2.0,
+                    )
+                }
+            }
             gains += kotlin.math.abs(delta / (path.second.y - path.first.y))
         }
         throw MapMeasurementFailed()
@@ -710,19 +773,23 @@ class WeeklyRouteDriver @Inject constructor(
         width: Int,
         height: Int,
         plan: String,
-                         reason: String = "converged",
-                         edgeFirst: Boolean = false,
-                         onlyKind: String? = null): Pair<Location?,
-                         String>? {
+        reason: String = "converged",
+        edgeFirst: Boolean = false,
+        onlyKind: String? = null,
+    ): Pair<
+        Location?,
+        String,
+        >? {
         val choice =
             MapView.resolveTap(x, iconY, x, spotY, width, height)?.takeIf { onlyKind == null || it.kind == onlyKind }
-            ?: return null
+                ?: return null
         // edgeDrag uses the same scaled 60 px top/bottom margins as targetOrigin.
         if (edgeFirst && MapView.edgeDrag(choice.point.x, choice.point.y, width, height) != null) return null
         log(
             "tap point quest=${quest.id} plan=$plan kind=${choice.kind} icon=${"%.0f".format(x)}," +
-            "${"%.0f".format(iconY)} spot=${"%.0f".format(x)},${"%.0f".format(spotY)} " +
-            "used=${"%.0f".format(choice.point.x)},${"%.0f".format(choice.point.y)} reason=$reason")
+                "${"%.0f".format(iconY)} spot=${"%.0f".format(x)},${"%.0f".format(spotY)} " +
+                "used=${"%.0f".format(choice.point.x)},${"%.0f".format(choice.point.y)} reason=$reason",
+        )
         return Location(MapView.toScript(choice.point.x), MapView.toScript(choice.point.y)) to "ok"
     }
 
@@ -732,13 +799,13 @@ class WeeklyRouteDriver @Inject constructor(
         return loc.mapMotion.getPattern("map motion before").use { before ->
             swipe.scroll(
                 Location(MapView.toScript(from.x), MapView.toScript(from.y)),
-                Location(MapView.toScript(to.x), MapView.toScript(to.y))
+                Location(MapView.toScript(to.x), MapView.toScript(to.y)),
             )
             addedTuning.weekly.delay(1.seconds).wait()
             loc.mapMotion.getPattern("map motion after").use { after ->
                 MapLocalizer.fit(
                     before.featureMatches(after, io.github.lib_automata.Region(0, 0, after.width, after.height)),
-                    0.98..1.02
+                    0.98..1.02,
                 )
                     ?.takeIf { kotlin.math.abs(it.originX) <= 2.0 }?.originY
             }
@@ -748,7 +815,7 @@ class WeeklyRouteDriver @Inject constructor(
     private fun readAnchoredPanel(
         quest: RouteQuest,
         tap: Boolean,
-        failure: io.github.fate_grand_automata.scripts.weekly.WeeklyPanelFailure
+        failure: io.github.fate_grand_automata.scripts.weekly.WeeklyPanelFailure,
     ): Boolean {
         evidence = null
         evidenceAnchor = null
@@ -773,25 +840,33 @@ class WeeklyRouteDriver @Inject constructor(
                 for (anchor in anchors) {
                     val panel = reader.readAnchored(prefs.gameServer, anchor, run.questNames, spot, spotQuestNames)
                     val by = panelMatchBy(panel, quest)
-                    val verdict = if (by != null) PanelVerdict.Match else QuestPanelMatch.strictVerdict(
-                        panel,
-                        quest.ap,
-                        quest.name,
-                        prefs.gameServer
-                    )
+                    val verdict = if (by != null) {
+                        PanelVerdict.Match
+                    } else {
+                        QuestPanelMatch.strictVerdict(
+                            panel,
+                            quest.ap,
+                            quest.name,
+                            prefs.gameServer,
+                        )
+                    }
                     failure.verdict(QuestPanelMatch.label(verdict))
                     log(
                         "panel quest=${quest.id} anchor=${anchor.mark} attempt=$attempt ap=${panel.ap} " +
-                        "name=${panel.nameText} spot=${panel.spotText} " +
-                        "cells=${panel.nameCells?.let { "%.2f".format(it) }} by=${by ?: "none"} verdict=${QuestPanelMatch.label(verdict)}"
-                        )
+                            "name=${panel.nameText} spot=${panel.spotText} " +
+                            "cells=${panel.nameCells?.let {
+                                "%.2f".format(it)
+                            }} by=${by ?: "none"} verdict=${QuestPanelMatch.label(verdict)}",
+                    )
                     log(
-                        "panel quest=${quest.id} attempt=$attempt rawNames=[${rawText(panel.rawNames)}] rawSpots=[${rawText(panel.rawSpots)}]"
+                        "panel quest=${quest.id} attempt=$attempt rawNames=[${rawText(
+                            panel.rawNames,
+                        )}] rawSpots=[${rawText(panel.rawSpots)}]",
                     )
                     if (verdict != PanelVerdict.Match) {
                         failure.panelRead(panel.nameText, panel.spotText)
                         log(
-                            "mismatch quest=${quest.id} read=${panel.nameText.orEmpty()} spotRead=${panel.spotText.orEmpty()} expected=${quest.name} expectedSpot=${quest.spot}"
+                            "mismatch quest=${quest.id} read=${panel.nameText.orEmpty()} spotRead=${panel.spotText.orEmpty()} expected=${quest.name} expectedSpot=${quest.spot}",
                         )
                     }
                     if (verdict == PanelVerdict.Match) {
@@ -799,7 +874,8 @@ class WeeklyRouteDriver @Inject constructor(
                         evidence = io.github.fate_grand_automata.scripts.weekly.ProbeEvidence(
                             by = by.orEmpty(),
                             questRead = panel.nameText.orEmpty(),
-                            spotRead = panel.spotText.orEmpty())
+                            spotRead = panel.spotText.orEmpty(),
+                        )
                     }
                     if (verdict == PanelVerdict.Match && !tap) {
                         log("probe quest=${quest.id} verdict=Match by=$by panel left untapped")
@@ -828,9 +904,8 @@ class WeeklyRouteDriver @Inject constructor(
     /** D-30: panel-name band above the spot ribbon, from a colour frame. Null when the sink is off. */
     private fun saveEvidence(
         questId: Int,
-        anchor: io.github.fate_grand_automata.scripts.locations.QuestPanelAnchor
-    ): String? =
-        useColor { reader.evidence(anchor)?.use { image -> diagnostics.saveEvidence(image, questId) } }
+        anchor: io.github.fate_grand_automata.scripts.locations.QuestPanelAnchor,
+    ): String? = useColor { reader.evidence(anchor)?.use { image -> diagnostics.saveEvidence(image, questId) } }
 
     private fun panelDiagnostic(questId: Int, attempt: Int) {
         // Probe mode keeps one frame per failed quest (probeDiagnostic) instead of one per read attempt.
@@ -873,15 +948,22 @@ class WeeklyRouteDriver @Inject constructor(
         edgeDrag = null
         mapPlacement = null
         fun openPanel(centre: Boolean, edgeFirst: Boolean = true, recoveredSpot: Location? = null): Boolean {
-            val (spot, why) = if (recoveredSpot != null) recoveredSpot to "ok" else locateSpot(
-                quest,
-                map,
-                width,
-                height,
-                centre,
-                edgeFirst
-            )
-            if (spot == null) { problem = why; return false }
+            val (spot, why) = if (recoveredSpot != null) {
+                recoveredSpot to "ok"
+            } else {
+                locateSpot(
+                    quest,
+                    map,
+                    width,
+                    height,
+                    centre,
+                    edgeFirst,
+                )
+            }
+            if (spot == null) {
+                problem = why
+                return false
+            }
             log("tap step=spot quest=${quest.id} centre=$centre point=$spot")
             rememberMap()
             spot.click()
@@ -897,12 +979,18 @@ class WeeklyRouteDriver @Inject constructor(
                 log("retap quest=${quest.id} decision=$decision")
                 when (decision) {
                     Retap.Opened -> Unit
-                    Retap.GiveUp -> { problem = "not on the map"; return false }
+
+                    Retap.GiveUp -> {
+                        problem = "not on the map"
+                        return false
+                    }
+
                     Retap.Tap -> {
                         spot.click()
                         addedTuning.weekly.delay(2.seconds).wait()
                         if (!waitScreen(RouteScreen.List, timeout = 4)) {
-                            problem = "no panel at the spot"; return false
+                            problem = "no panel at the spot"
+                            return false
                         }
                     }
                 }
@@ -927,7 +1015,7 @@ class WeeklyRouteDriver @Inject constructor(
                     x,
                     y,
                     width,
-                    height
+                    height,
                 )?.point
                 point?.let { Location(MapView.toScript(it.x), MapView.toScript(it.y)) }
             }
@@ -938,8 +1026,11 @@ class WeeklyRouteDriver @Inject constructor(
             // Issue #844: a panel that opened after the last look must not stay open for the quests that follow.
             var lateClose: Boolean? = null
             if (io.github.fate_grand_automata.scripts.weekly.WeeklyLatePanel.leave(::screen) {
-                lateClose = closePanel()
-            }) log("late panel quest=${quest.id} close result=$lateClose")
+                    lateClose = closePanel()
+                }
+            ) {
+                log("late panel quest=${quest.id} close result=$lateClose")
+            }
             return SpotOutcome.NotFound(problem, skipChapter = problem in setOf("map not recognized", "pinch failed"))
         }
         val matched = io.github.fate_grand_automata.scripts.weekly.WeeklyPanelFlow.run(
@@ -959,7 +1050,7 @@ class WeeklyRouteDriver @Inject constructor(
             recenter = {
                 log("panel recovery step=centre quest=${quest.id}")
                 closePanel() && onMap() && openPanel(true)
-            }
+            },
         )
         if (matched) return SpotOutcome.Started
         if (!tap) probeDiagnostic(quest.id)
@@ -967,7 +1058,7 @@ class WeeklyRouteDriver @Inject constructor(
         return SpotOutcome.NotFound(
             failure.reason(problem),
             skipChapter = !failure.opened && problem in setOf("map not recognized", "pinch failed"),
-            read = failure.read
+            read = failure.read,
         )
     }
 
@@ -975,9 +1066,12 @@ class WeeklyRouteDriver @Inject constructor(
 
     private fun readVault(): List<VaultPanel> = vaultReader.read().also { panels ->
         panels.forEach { panel ->
-            log("vault anchor=${panel.anchor.mark} hue=${panel.color?.hue} saturation=${panel.color?.saturation} " +
-                "name=${panel.name} ap=${panel.ap} verdict=${panel.reason} tap=${panel.anchor.tap} rawNames=[${rawText(panel.rawNames)}]"
-                )
+            log(
+                "vault anchor=${panel.anchor.mark} hue=${panel.color?.hue} saturation=${panel.color?.saturation} " +
+                    "name=${panel.name} ap=${panel.ap} verdict=${panel.reason} tap=${panel.anchor.tap} rawNames=[${rawText(
+                        panel.rawNames,
+                    )}]",
+            )
         }
     }
 
@@ -996,12 +1090,14 @@ class WeeklyRouteDriver @Inject constructor(
         }
         if (panel == null) {
             panelDiagnostic(quest.id, 0)
-            if (vaultRead.isNotEmpty()) log(
-                "mismatch quest=${quest.id} read=$vaultRead expected=${quest.name} problem=$problem"
-            )
+            if (vaultRead.isNotEmpty()) {
+                log(
+                    "mismatch quest=${quest.id} read=$vaultRead expected=${quest.name} problem=$problem",
+                )
+            }
             return SpotOutcome.NotFound(
                 problem,
-                read = io.github.fate_grand_automata.scripts.weekly.ProbeEvidence(questRead = vaultRead)
+                read = io.github.fate_grand_automata.scripts.weekly.ProbeEvidence(questRead = vaultRead),
             )
         }
         if (tap) {
@@ -1014,7 +1110,7 @@ class WeeklyRouteDriver @Inject constructor(
             evidence = io.github.fate_grand_automata.scripts.weekly.ProbeEvidence(
                 file = file.orEmpty(),
                 by = "vault-yellow",
-                questRead = panel.name.orEmpty()
+                questRead = panel.name.orEmpty(),
             )
             log("probe quest=${quest.id} verdict=Match vault panel left untapped")
         }
@@ -1071,12 +1167,22 @@ class WeeklyRouteDriver @Inject constructor(
                     quest.warId == AtlasWeekly.CHALDEA_GATE_DAILY_WAR && quest.id in AtlasWeekly.TREASURE_VAULT_QUESTS
                 val settled = if (vault) settleOnDaily() else settleOnMap()
                 log("battle done quest=${quest.id} runs=$done onMap=$settled")
-                if (settled) BattleOutcome(done, true) else BattleOutcome(done, false,
-                    if (vault) "daily list with the vault panel not reached"
-                        else "map with the quest panel not reached")
+                if (settled) {
+                    BattleOutcome(done, true)
+                } else {
+                    BattleOutcome(
+                        done,
+                        false,
+                        if (vault) {
+                            "daily list with the vault panel not reached"
+                        } else {
+                            "map with the quest panel not reached"
+                        },
+                    )
+                }
             } else {
                 log(
-                    "battle stopped quest=${quest.id} runs=$done reason=${if (e.reason is AutoBattle.ExitReason.Abort) "Abort" else "BattleStopped"}"
+                    "battle stopped quest=${quest.id} runs=$done reason=${if (e.reason is AutoBattle.ExitReason.Abort) "Abort" else "BattleStopped"}",
                 )
                 battleStop = e
                 BattleOutcome(done, false, if (e.reason is AutoBattle.ExitReason.Abort) "Abort" else "BattleStopped")

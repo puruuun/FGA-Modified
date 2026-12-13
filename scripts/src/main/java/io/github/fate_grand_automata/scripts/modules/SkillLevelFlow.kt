@@ -5,7 +5,7 @@ import io.github.lib_automata.ScriptAbortException
 /** Skill screen has 3 slots, append screen 5. The loop is the same, only slots, coordinates and titles differ. */
 enum class SkillLevelMode(val slots: Int) {
     Skill(3),
-    Append(5)
+    Append(5),
 }
 
 /**
@@ -13,9 +13,12 @@ enum class SkillLevelMode(val slots: Int) {
  * [nextUnread] then say why (the engine's reason), and stay set when [inferMissing] fills that side.
  */
 data class SkillLevelReading(
-    val current: Int?, val next: Int?,
-    val currentInferred: Boolean = false, val nextInferred: Boolean = false,
-    val currentUnread: String? = null, val nextUnread: String? = null,
+    val current: Int?,
+    val next: Int?,
+    val currentInferred: Boolean = false,
+    val nextInferred: Boolean = false,
+    val currentUnread: String? = null,
+    val nextUnread: String? = null,
 ) {
     /** Fill only an unread side. Read zeroes and contradictory pairs must reach the existing guards unchanged. */
     fun inferMissing(): SkillLevelReading = when {
@@ -27,41 +30,60 @@ data class SkillLevelReading(
     val currentText: String get() = "${current ?: "unread"}" + if (currentInferred) "(inferred)" else ""
     val nextText: String get() = "${next ?: "unread"}" + if (nextInferred) "(inferred)" else ""
     val dialogLevel: Int? get() = current?.takeIf { it in 1..9 && next == it + 1 }
-    val dialogText: String get() = if (dialogLevel == null) "unread" else
+    val dialogText: String get() = if (dialogLevel == null) {
+        "unread"
+    } else {
         currentText + if (nextInferred) "(next-inferred)" else ""
+    }
 }
 
 enum class SkillLevelStep(val token: String) {
-    Select("select"), Enhance("enhance"), Dialog("dialog"), Ocr("ocr"), Confirm("confirm"), Skip("skip")
+    Select("select"),
+    Enhance("enhance"),
+    Dialog("dialog"),
+    Ocr("ocr"),
+    Confirm("confirm"),
+    Skip("skip"),
 }
 
 enum class SlotStop {
     /** Target 0. */
     Off,
+
     /** The slot is at the target level (read on the panel/dialog, or reached by the last confirmation). */
     Reached,
+
     /** Level 10: nothing left to enhance. */
     Max,
+
     /** No dialog opened and no reason could be told. */
     CannotEnhance,
+
     /** Locked append slot, never unlocked. */
     Locked,
+
     /** Neither source supplied a usable level, or the dialog showed or implied zero; [SlotResult.unread] is null only for a 0 read in the dialog. */
     Unreadable,
+
     /** The panel and enhancement dialog read different current levels. */
     PanelMismatch,
+
     /** The level did not go up by exactly one after a confirmed enhancement. */
     NoIncrease,
+
     /** The dialog was not an enhancement dialog. */
     UnexpectedDialog,
+
     /** The game did not return to the skill screen. */
     Stuck,
+
     /** Connection errors persisted after confirm. */
     ConnectionError,
+
     /** All three skills reached 10 and the game deselected the servant. */
     Deselected,
     Aborted,
-    Error
+    Error,
 }
 
 /**
@@ -69,10 +91,16 @@ enum class SlotStop {
  * the slot ended [SlotStop.Unreadable] because no read determined the level or because its 0 was inferred, not read:
  * what each read gave, the engine's reason for a read it refused.
  */
-data class SlotResult(val slot: Int, val target: Int, val startLevel: Int?, val endLevel: Int?, val stop: SlotStop,
+data class SlotResult(
+    val slot: Int,
+    val target: Int,
+    val startLevel: Int?,
+    val endLevel: Int?,
+    val stop: SlotStop,
     val step: SkillLevelStep = SkillLevelStep.Select,
     val check: SkillLevelCheckReport? = null,
-    val unread: String? = null)
+    val unread: String? = null,
+)
 
 /**
  * What the panel and the two dialog sides gave when no read determined a slot's level, or when the only 0 was inferred,
@@ -103,37 +131,51 @@ interface SkillLevelRun {
 interface SkillLevelPanel {
     /** Append only: the padlock on the slot icon. Always false for skills. */
     fun isLocked(slot: Int): Boolean
+
     /**
      * The slot icon shows the selection glow and no other slot does. False whenever the read is unsure, so the default
      * (never selected) keeps the tap.
      */
     fun isSelected(slot: Int): Boolean = false
+
     /** Taps the slot icon and lets the screen settle. */
     fun select(slot: Int)
+
     /** The bottom-right button reads "unlock". */
     fun unlockButtonVisible(): Boolean
+
     /** The bottom-right button reads "cannot enhance any more" (JP). */
     fun maxButtonVisible(): Boolean
+
     /** Confident selected-slot level, or null when the panel reader abstains. */
     fun readPanelLevel(slot: Int): Int?
+
     /** Diagnostics from the last panel read; fakes may omit them. */
     val panelLevelEvidence: PanelLevelEvidence? get() = null
+
     /** Taps the bottom-right button. Only ever called for a slot that passed every unlock guard. */
     fun pressEnhance()
+
     /** Waits up to 2 s for the confirm dialog. */
     fun awaitDialog(): Boolean
+
     /** The dialog is the enhancement dialog (title), not the unlock one. */
     fun dialogIsEnhance(): Boolean
+
     /** The notice of a temporarily joined servant shows its right-hand "execute" button (JP and KR). */
     fun noticeExecuteVisible(): Boolean
+
     /** Taps the notice's execute button and lets the screen settle. */
     fun pressNoticeExecute()
     fun readLevels(): SkillLevelReading
     fun confirm()
+
     /** Taps cancel and waits for the dialog to close. Returns false when it stayed open. */
     fun cancel(): Boolean
+
     /** Number of connection retries performed during the last [skipToScreen] call. */
     val lastSkipRetries: Int get() = 0
+
     /**
      * Taps through the animation and the result until the skill screen is back ([SkipResult.Back]), the game deselected
      * the servant ([SkipResult.Deselected], skill mode only), connection errors persisted ([SkipResult.ConnectionFailed]),
@@ -163,13 +205,17 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
         panel: String,
         dialog: String = "unread",
         source: String = "panel",
-        evidence: PanelLevelEvidence? = null
+        evidence: PanelLevelEvidence? = null,
     ) {
-        line("panel=$panel dialog=$dialog source=$source" +
-            (evidence?.let { " score=${it.score} margin=${it.margin}" } ?: ""))
+        line(
+            "panel=$panel dialog=$dialog source=$source" +
+                (evidence?.let { " score=${it.score} margin=${it.margin}" } ?: ""),
+        )
     }
-    private fun summary(result: SlotResult) = log("summary slot=${result.slot + 1} step=${result.step.token} " +
-        "target=${result.target} start=${result.startLevel ?: "-"} end=${result.endLevel ?: "-"} reason=${result.stop}")
+    private fun summary(result: SlotResult) = log(
+        "summary slot=${result.slot + 1} step=${result.step.token} " +
+            "target=${result.target} start=${result.startLevel ?: "-"} end=${result.endLevel ?: "-"} reason=${result.stop}",
+    )
 
     fun runAll(targets: List<Int>): List<SlotResult> {
         for ((slot, target) in targets.withIndex()) {
@@ -180,7 +226,10 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
                 val stopped = checkNotNull(partial).copy(stop = reason, step = activeStep)
                 done += stopped
                 log(
-                    "stop slot=${slot + 1} step=${activeStep.token} reason=$reason error=${e::class.simpleName}:${e.message?.replace("\n", " ")}"
+                    "stop slot=${slot + 1} step=${activeStep.token} reason=$reason error=${e::class.simpleName}:${e.message?.replace(
+                        "\n",
+                        " ",
+                    )}",
                 )
                 summary(stopped)
                 throw e
@@ -189,7 +238,10 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
             summary(result)
             if (result.stop == SlotStop.Stuck ||
                 result.stop == SlotStop.ConnectionError ||
-                result.stop == SlotStop.Deselected) break
+                result.stop == SlotStop.Deselected
+            ) {
+                break
+            }
         }
         return results
     }
@@ -202,7 +254,9 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
         var known: Int? = null
         var unread: String? = null
         fun snapshot(stop: SlotStop) = SlotResult(slot, target, start, known, stop, activeStep, unread = unread)
-        fun remember() { partial = snapshot(SlotStop.Error) }
+        fun remember() {
+            partial = snapshot(SlotStop.Error)
+        }
         fun finish(stop: SlotStop): SlotResult {
             val result = snapshot(stop)
             log("stop slot=${slot + 1} step=${activeStep.token} reason=$stop")
@@ -257,11 +311,13 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
             line("seen=$seen")
             if (!seen) {
                 readings(panelText, evidence = evidence)
-                return finish(when {
-                    reachedByLastConfirm() -> SlotStop.Reached
-                    panel.maxButtonVisible() -> SlotStop.Max
-                    else -> SlotStop.CannotEnhance
-                })
+                return finish(
+                    when {
+                        reachedByLastConfirm() -> SlotStop.Reached
+                        panel.maxButtonVisible() -> SlotStop.Max
+                        else -> SlotStop.CannotEnhance
+                    },
+                )
             }
             // A temporarily joined servant shows a notice first; like upstream AutoServantLevel, tap its execute button
             // whenever it is visible.
@@ -272,11 +328,13 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
                 line("seen=$seenAgain")
                 if (!seenAgain) {
                     readings(panelText, evidence = evidence)
-                    return finish(when {
-                        reachedByLastConfirm() -> SlotStop.Reached
-                        panel.maxButtonVisible() -> SlotStop.Max
-                        else -> SlotStop.CannotEnhance
-                    })
+                    return finish(
+                        when {
+                            reachedByLastConfirm() -> SlotStop.Reached
+                            panel.maxButtonVisible() -> SlotStop.Max
+                            else -> SlotStop.CannotEnhance
+                        },
+                    )
                 }
             }
             if (!panel.dialogIsEnhance()) {
@@ -302,8 +360,9 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
                 }
                 return finish(closeDialog(SlotStop.Unreadable))
             }
-            if (panelLevel != null && dialogLevel != null && panelLevel != dialogLevel)
+            if (panelLevel != null && dialogLevel != null && panelLevel != dialogLevel) {
                 return finish(closeDialog(SlotStop.PanelMismatch))
+            }
             // No read determined the level (each one refused by the engine or contradicting the others): this slot is
             // not enhanced on a guess. The dialog is cancelled and the run goes on with the next slot.
             val current = dialogLevel ?: panelLevel?.takeIf { it in 1..9 } ?: run {
@@ -324,12 +383,14 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
             remember()
             activeStep = SkillLevelStep.Skip
             val back = panel.skipToScreen { line("retry=$it") }
-            line("return=" + when (back) {
-                SkipResult.Back -> "true"
-                SkipResult.Timeout -> "false"
-                SkipResult.Deselected -> "deselected"
-                SkipResult.ConnectionFailed -> "connection-error"
-            } + " retries=${panel.lastSkipRetries}")
+            line(
+                "return=" + when (back) {
+                    SkipResult.Back -> "true"
+                    SkipResult.Timeout -> "false"
+                    SkipResult.Deselected -> "deselected"
+                    SkipResult.ConnectionFailed -> "connection-error"
+                } + " retries=${panel.lastSkipRetries}",
+            )
             if (back == SkipResult.Timeout) return finish(SlotStop.Stuck)
             if (back == SkipResult.ConnectionFailed) return finish(SlotStop.ConnectionError)
             if (back == SkipResult.Deselected) return finish(SlotStop.Deselected)

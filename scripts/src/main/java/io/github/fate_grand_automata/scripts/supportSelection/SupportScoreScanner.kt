@@ -210,7 +210,12 @@ class SupportScoreScanner(
             val np = npReader?.let {
                 try {
                     folder.writeNpSummary(
-                        ScoreScanLog.npSummary(npTally.counts(), npTally, "${ScoreScanLog.ROOT}/$name", reason.wireName)
+                        ScoreScanLog.npSummary(
+                            npTally.counts(),
+                            npTally,
+                            "${ScoreScanLog.ROOT}/$name",
+                            reason.wireName,
+                        ),
                     )
                 } catch (e: ScriptAbortException) {
                     throw e
@@ -231,12 +236,18 @@ class SupportScoreScanner(
     // Free space first: the engine's first use copies its model (about 21 MB).
     private fun startProblem(): ScoreScanEndReason? = when {
         screen.isAnyDialogOpen() -> ScoreScanEndReason.NotSupportListOrDialog
+
         !screen.isListLoaded() -> ScoreScanEndReason.ListNotLoaded
+
         !screen.someSupportsPresent() -> ScoreScanEndReason.NoRows
+
         storage.freeBytes() < ScoreScanLog.MIN_FREE_BYTES -> ScoreScanEndReason.LowSpace
+
         !engine.available -> engineUnavailable()
+
         // someSupportsPresent also matches a guest row, which has no confirm-setup button to find.
         frames.sameSnap { frames.rows() }.isEmpty() -> ScoreScanEndReason.NoRows
+
         else -> null
     }
 
@@ -262,10 +273,12 @@ class SupportScoreScanner(
             var logged = emptyList<ScoreScanLoggedRow>()
             when (val outcome = frames.sameSnap { readScreen(folder, screens, previous) }) {
                 is ScreenOutcome.End -> return outcome.reason
+
                 ScreenOutcome.Unchanged -> {
                     if (unchangedBefore) return ScoreScanEndReason.Bottom
                     unchangedBefore = true
                 }
+
                 is ScreenOutcome.Read -> {
                     previous = outcome.keys
                     unchangedBefore = false
@@ -296,8 +309,15 @@ class SupportScoreScanner(
             } finally {
                 if (native != null) {
                     // A failed write must not hide a stop or the error that ended the screen.
-                    if (failure == null) native.writeLines(folder)
-                    else try { native.writeLines(folder) } catch (w: Throwable) { failure.addSuppressed(w) }
+                    if (failure == null) {
+                        native.writeLines(folder)
+                    } else {
+                        try {
+                            native.writeLines(folder)
+                        } catch (w: Throwable) {
+                            failure.addSuppressed(w)
+                        }
+                    }
                 }
             }
             // The lines were just written: a stop that arrived meanwhile must not be followed by a swipe.
@@ -402,9 +422,11 @@ class SupportScoreScanner(
                 folder.appendLine(ScoreScanLog.line(record))
                 tally.add(record)
                 screens = index + 1
-                if (rust != null && ScoreScanLog.status(rust) == "unavailable") return ScreenOutcome.End(
-                    engineUnavailable()
-                )
+                if (rust != null && ScoreScanLog.status(rust) == "unavailable") {
+                    return ScreenOutcome.End(
+                        engineUnavailable(),
+                    )
+                }
                 npReader?.let { readNp(folder, it, index, row, rows[row], crop, record.time) }
                 logged += ScoreScanLoggedRow(
                     screen = index,
@@ -433,7 +455,7 @@ class SupportScoreScanner(
         row: Int,
         bounds: SupportBounds,
         scoreCrop: String,
-        time: Long
+        time: Long,
     ) {
         var read: NpLevelScanRead? = null
         var error: String? = null
@@ -453,7 +475,7 @@ class SupportScoreScanner(
             val record = ScoreScanNpRecord(time, serverName, screen, row, bounds, scoreCrop, read, error)
             folder.writeNp(
                 ScoreScanLog.npStem(screen, row) + ".json",
-                ScoreScanLog.npRow(record).toByteArray(Charsets.UTF_8)
+                ScoreScanLog.npRow(record).toByteArray(Charsets.UTF_8),
             )
         } catch (e: ScriptAbortException) {
             throw e
@@ -502,7 +524,9 @@ class SupportScoreScanner(
                 restoreDetail = capture.detail
                 result.restoreFailed = true
             }
+
             is ScoreScanNativeCapture.Failed -> failAll(capture.reason, capture.detail)
+
             is ScoreScanNativeCapture.Frame -> capture.frame.use { frame ->
                 if (micros > ScoreScanNative.CAPTURE_BOUND.inWholeMicroseconds) {
                     failAll(ScoreScanNative.SLOW, null)
@@ -514,8 +538,11 @@ class SupportScoreScanner(
                     val checks = judge.checks
                     val judged = judge.judged
                     result.frames = {
-                        nativeTally.frames(judged, checks.any { it is RowCheck.Checked && it.check.passes },
-                            checks.any { it is RowCheck.Checked })
+                        nativeTally.frames(
+                            judged,
+                            checks.any { it is RowCheck.Checked && it.check.passes },
+                            checks.any { it is RowCheck.Checked },
+                        )
                     }
                     for ((row, check) in logged.zip(checks)) {
                         result.records += nativeRow(folder, frame, capture.map, row, check, micros, judge.judged)
@@ -546,8 +573,11 @@ class SupportScoreScanner(
             checks = logged.map { row ->
                 try {
                     val crop = ScoreScanNative.crop(map, row.fieldImage)
-                    if (crop == null) RowCheck.Outside
-                    else RowCheck.Checked(crop, ScoreScanNative.check(frame, map, crop, row.fieldPixels, row.fieldSize))
+                    if (crop == null) {
+                        RowCheck.Outside
+                    } else {
+                        RowCheck.Checked(crop, ScoreScanNative.check(frame, map, crop, row.fieldPixels, row.fieldSize))
+                    }
                 } catch (e: Exception) {
                     RowCheck.Error(e.toString())
                 }
@@ -575,30 +605,36 @@ class SupportScoreScanner(
         val measured = (rowCheck as? RowCheck.Checked)?.check
         when (rowCheck) {
             RowCheck.Outside -> reason = ScoreScanNative.FIELD_OUTSIDE_FRAME
+
             is RowCheck.Error -> {
                 reason = ScoreScanNative.ERROR
                 detail = rowCheck.detail
             }
+
             // Nothing of a refused row is written: its pixels may show any part of the screen.
-            is RowCheck.Checked -> if (!rowCheck.check.passes) reason = ScoreScanNative.FRAME_MISMATCH else try {
-                val crop = rowCheck.crop
-                val png = frame.crop(crop.region).use { ScoreScanNative.png(it) }
-                saved = ScoreScanNativeResult(
-                    crop = ScoreScanLog.cropName(row.screen, row.row),
-                    cropSha256 = ScoreScanLog.sha256(png),
-                    frame = map.frame,
-                    scaleX = map.scaleX,
-                    scaleY = map.scaleY,
-                    region = crop.region,
-                    field = crop.field,
-                    clamped = crop.clamped,
-                    match = rowCheck.check.match,
-                    captureMicros = micros,
-                    fieldOffset = rowCheck.check.offset ?: 0,
-                ) to png
-            } catch (e: Exception) {
-                reason = ScoreScanNative.ERROR
-                detail = e.toString()
+            is RowCheck.Checked -> if (!rowCheck.check.passes) {
+                reason = ScoreScanNative.FRAME_MISMATCH
+            } else {
+                try {
+                    val crop = rowCheck.crop
+                    val png = frame.crop(crop.region).use { ScoreScanNative.png(it) }
+                    saved = ScoreScanNativeResult(
+                        crop = ScoreScanLog.cropName(row.screen, row.row),
+                        cropSha256 = ScoreScanLog.sha256(png),
+                        frame = map.frame,
+                        scaleX = map.scaleX,
+                        scaleY = map.scaleY,
+                        region = crop.region,
+                        field = crop.field,
+                        clamped = crop.clamped,
+                        match = rowCheck.check.match,
+                        captureMicros = micros,
+                        fieldOffset = rowCheck.check.offset ?: 0,
+                    ) to png
+                } catch (e: Exception) {
+                    reason = ScoreScanNative.ERROR
+                    detail = e.toString()
+                }
             }
         }
         // A failed file write is the scan's own error, as for the 720p crops.
@@ -612,8 +648,8 @@ class SupportScoreScanner(
         )
     }
 
-    private fun summary(name: String, startTime: Long, reason: String, detail: String?) =
-        ScoreScanLog.summary(ScoreScanSummary(
+    private fun summary(name: String, startTime: Long, reason: String, detail: String?) = ScoreScanLog.summary(
+        ScoreScanSummary(
             device = device,
             server = serverName,
             folder = "${ScoreScanLog.ROOT}/$name",
@@ -626,5 +662,6 @@ class SupportScoreScanner(
             engineLoadMicros = engine.loadTime?.inWholeMicroseconds,
             engineUnavailableReason = engine.unavailableReason,
             native = nativeTally,
-        ))
+        ),
+    )
 }

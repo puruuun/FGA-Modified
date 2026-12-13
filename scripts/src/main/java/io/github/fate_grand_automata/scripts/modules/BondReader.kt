@@ -1,19 +1,20 @@
 package io.github.fate_grand_automata.scripts.modules
 
-import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
-import io.github.lib_automata.dagger.ScriptScope
-import javax.inject.Inject
 import io.github.fate_grand_automata.scripts.models.BondFrame
 import io.github.fate_grand_automata.scripts.models.BondValue
+import io.github.fate_grand_automata.scripts.prefs.IAddedFeatureTuning
 import io.github.lib_automata.Match
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Region
 import io.github.lib_automata.Size
+import io.github.lib_automata.dagger.ScriptScope
+import javax.inject.Inject
 
 @ScriptScope
-class BondReader @Inject constructor(api: IFgoAutomataApi,
+class BondReader @Inject constructor(
+    api: IFgoAutomataApi,
     private val addedTuning: IAddedFeatureTuning = IAddedFeatureTuning.Default,
     private val engine: BondEngine = NoBondEngine,
     private val recorder: BondEngineRecorder = BondEngineRecorder.off(api),
@@ -56,8 +57,10 @@ class BondReader @Inject constructor(api: IFgoAutomataApi,
                 .groupingBy { it }.eachCount().filterValues { it >= 2 }.keys
             when {
                 bases.size > 1 -> column.copy(value = BondValue.Unknown, reason = CONFLICTING_BASES_REASON)
+
                 bases.singleOrNull()?.let { it != gain.base } == true ->
                     column.copy(value = BondValue.Unknown, reason = BASE_CONFLICT_REASON)
+
                 else -> column
             }
         }
@@ -79,9 +82,12 @@ class BondReader @Inject constructor(api: IFgoAutomataApi,
     private fun matches(region: Region, image: Images): List<Match> {
         val template = images[image]
         return IMAGE_SCALES.flatMap { scale ->
-            if (scale == 1.0) region.findAll(template, addedTuning.bond.similarity(IMAGE_SIMILARITY))
-            else template.resize(Size((template.width * scale).toInt(), (template.height * scale).toInt())).use {
-                region.findAll(it, addedTuning.bond.similarity(IMAGE_SIMILARITY))
+            if (scale == 1.0) {
+                region.findAll(template, addedTuning.bond.similarity(IMAGE_SIMILARITY))
+            } else {
+                template.resize(Size((template.width * scale).toInt(), (template.height * scale).toInt())).use {
+                    region.findAll(it, addedTuning.bond.similarity(IMAGE_SIMILARITY))
+                }
             }
         }
     }
@@ -98,109 +104,125 @@ class BondReader @Inject constructor(api: IFgoAutomataApi,
         return (if (why == null) engine.readBond(crop, kind) else null) to why
     }
 
-    private fun unknownReason(read: EngineBond?, why: String?): String =
-        if (read == null) EngineUnknownReason.unavailable(checkNotNull(why))
-        else EngineUnknownReason.refused((read.field as EngineBondField.Unknown).reason, read.text, read.detail)
+    private fun unknownReason(read: EngineBond?, why: String?): String = if (read == null) {
+        EngineUnknownReason.unavailable(checkNotNull(why))
+    } else {
+        EngineUnknownReason.refused((read.field as EngineBondField.Unknown).reason, read.text, read.detail)
+    }
 
-    fun read(
-        readGains: Boolean = true,
-        only: Set<Int>? = null,
-        settled: Map<Int, BondValue> = emptyMap(),
-    ): BondFrame = useSameSnapIn {
-        lastColumns = emptyList()
-        lastLevelByEngine = false
-        lastLevelUnknownReason = null
-        val arrow = popupArrow()
-        if (arrow != null) {
-            var atLeastTen: Boolean? = null
-            val level = arrow.let { match ->
-                val region = locations.bond.reachedLevel(match.region)
-                number(region) { pattern ->
-                    val started = System.nanoTime()
-                    val (engineRead, why) = engineRead(pattern, BondCrop.Level)
-                    val width = widthAtLeastTen(digitWidth(pattern.grayPixels(), pattern.width, pattern.height))
-                    val engineValue = (engineRead?.field as? EngineBondField.Level)?.level
-                    val level = engineValue?.takeIf { width == null || width == (it >= 10) }
-                    lastLevelByEngine = level != null
-                    lastLevelUnknownReason = when {
-                        level != null -> null
-                        engineValue != null -> "$LEVEL_WIDTH_REASON (engine $engineValue, width atLeastTen=$width)"
-                        else -> unknownReason(engineRead, why)
+    fun read(readGains: Boolean = true, only: Set<Int>? = null, settled: Map<Int, BondValue> = emptyMap()): BondFrame =
+        useSameSnapIn {
+            lastColumns = emptyList()
+            lastLevelByEngine = false
+            lastLevelUnknownReason = null
+            val arrow = popupArrow()
+            if (arrow != null) {
+                var atLeastTen: Boolean? = null
+                val level = arrow.let { match ->
+                    val region = locations.bond.reachedLevel(match.region)
+                    number(region) { pattern ->
+                        val started = System.nanoTime()
+                        val (engineRead, why) = engineRead(pattern, BondCrop.Level)
+                        val width = widthAtLeastTen(digitWidth(pattern.grayPixels(), pattern.width, pattern.height))
+                        val engineValue = (engineRead?.field as? EngineBondField.Level)?.level
+                        val level = engineValue?.takeIf { width == null || width == (it >= 10) }
+                        lastLevelByEngine = level != null
+                        lastLevelUnknownReason = when {
+                            level != null -> null
+                            engineValue != null -> "$LEVEL_WIDTH_REASON (engine $engineValue, width atLeastTen=$width)"
+                            else -> unknownReason(engineRead, why)
+                        }
+                        if (recorder.enabled) {
+                            recorder.record(
+                                BondCrop.Level, null, region, pattern, engineRead, why,
+                                level?.toString(), lastLevelUnknownReason, started,
+                            )
+                        }
+                        atLeastTen = level?.let { it >= 10 } ?: width
+                        level
                     }
-                    if (recorder.enabled) {
-                        recorder.record(BondCrop.Level, null, region, pattern, engineRead, why,
-                            level?.toString(), lastLevelUnknownReason, started)
-                    }
-                    atLeastTen = level?.let { it >= 10 } ?: width
-                    level
                 }
+                if (level == null && lastLevelUnknownReason == null) {
+                    lastLevelUnknownReason = CLIPPED_REASON
+                }
+                val columns =
+                    (0..4).filter { matches(locations.bond.levelUpMarker(it), Images.BondLevelUpMarker).isNotEmpty() }
+                return@useSameSnapIn BondFrame.LevelUp(level, columns.singleOrNull(), atLeastTen)
             }
-            if (level == null && lastLevelUnknownReason == null) {
-                lastLevelUnknownReason = CLIPPED_REASON
+            if (matches(
+                    locations.bond.resultTitle,
+                    Images.BondResultTitle,
+                ).isEmpty()
+            ) {
+                return@useSameSnapIn BondFrame.Other
             }
-            val columns =
-                (0..4).filter { matches(locations.bond.levelUpMarker(it), Images.BondLevelUpMarker).isNotEmpty() }
-            return@useSameSnapIn BondFrame.LevelUp(level, columns.singleOrNull(), atLeastTen)
-        }
-        if (matches(locations.bond.resultTitle, Images.BondResultTitle).isEmpty()) return@useSameSnapIn BondFrame.Other
-        val readIndexes = (0..4).filter { only == null || it in only }
-        val records = mutableListOf<GainRecord>()
-        try {
-            val columns = readIndexes.map { index ->
-                var text: String? = null
-                var reason: String? = null
-                val value = if (matches(locations.bond.gain(index), Images.BondMax).isNotEmpty()) BondValue.Max
-                else if (!readGains) BondValue.Unknown.also { reason = "gain reading disabled" }
-                else if (!recorder.enabled && engine.unavailableReason != null) {
-                    BondValue.Unknown.also {
-                        reason = EngineUnknownReason.unavailable(checkNotNull(engine.unavailableReason))
-                    }
-                } else {
-                    val region = locations.bond.gainText(index)
-                    val pattern = cut(region)
-                    if (pattern == null) BondValue.Unknown.also { reason = CLIPPED_REASON }
-                    else {
-                        val record =
-                            if (recorder.enabled) GainRecord(index, region, pattern, System.nanoTime()) else null
-                        try {
-                            val (engineRead, asked) = engineRead(pattern, BondCrop.Gain)
-                            record?.read = engineRead
-                            record?.why = asked
-                            val gain =
-                                (engineRead?.field as? EngineBondField.Gain)?.let { BondValue.Gain(it.base, it.bonus) }
-                            reason = when {
-                                gain != null -> ENGINE_REASON
-                                (
-                                    engineRead?.field as? EngineBondField.Unknown
-                                )?.reason == EngineBondUnknownReason.Blank ->
-                                    BLANK_REASON
-                                else -> unknownReason(engineRead, asked)
+            val readIndexes = (0..4).filter { only == null || it in only }
+            val records = mutableListOf<GainRecord>()
+            try {
+                val columns = readIndexes.map { index ->
+                    var text: String? = null
+                    var reason: String? = null
+                    val value = if (matches(locations.bond.gain(index), Images.BondMax).isNotEmpty()) {
+                        BondValue.Max
+                    } else if (!readGains) {
+                        BondValue.Unknown.also { reason = "gain reading disabled" }
+                    } else if (!recorder.enabled && engine.unavailableReason != null) {
+                        BondValue.Unknown.also {
+                            reason = EngineUnknownReason.unavailable(checkNotNull(engine.unavailableReason))
+                        }
+                    } else {
+                        val region = locations.bond.gainText(index)
+                        val pattern = cut(region)
+                        if (pattern == null) {
+                            BondValue.Unknown.also { reason = CLIPPED_REASON }
+                        } else {
+                            val record =
+                                if (recorder.enabled) GainRecord(index, region, pattern, System.nanoTime()) else null
+                            try {
+                                val (engineRead, asked) = engineRead(pattern, BondCrop.Gain)
+                                record?.read = engineRead
+                                record?.why = asked
+                                val gain =
+                                    (engineRead?.field as? EngineBondField.Gain)?.let {
+                                        BondValue.Gain(it.base, it.bonus)
+                                    }
+                                reason = when {
+                                    gain != null -> ENGINE_REASON
+
+                                    (
+                                        engineRead?.field as? EngineBondField.Unknown
+                                        )?.reason == EngineBondUnknownReason.Blank ->
+                                        BLANK_REASON
+
+                                    else -> unknownReason(engineRead, asked)
+                                }
+                                if (gain != null) text = engineRead?.text
+                                gain ?: BondValue.Unknown
+                            } finally {
+                                if (record == null) pattern.close() else records += record
                             }
-                            if (gain != null) text = engineRead?.text
-                            gain ?: BondValue.Unknown
-                        } finally {
-                            if (record == null) pattern.close() else records += record
                         }
                     }
+                    ColumnReading(index, value, text, reason)
                 }
-                ColumnReading(index, value, text, reason)
+                val anchors = settled.filterKeys { it !in readIndexes }
+                    .map { (index, value) -> ColumnReading(index, value, null, "settled") }
+                lastColumns = crossCheck(columns + anchors).filter { it.column in readIndexes }.sortedBy { it.column }
+                for (record in records) {
+                    val column = lastColumns.first { it.column == record.column }
+                    val gain = column.value as? BondValue.Gain
+                    recorder.record(
+                        BondCrop.Gain, record.column, record.region, record.crop, record.read, record.why,
+                        gain?.let { "${it.base}(${it.bonus})" }, column.reason.takeIf { gain == null }, record.started,
+                    )
+                }
+            } finally {
+                records.forEach { it.crop.close() }
             }
-            val anchors = settled.filterKeys { it !in readIndexes }
-                .map { (index, value) -> ColumnReading(index, value, null, "settled") }
-            lastColumns = crossCheck(columns + anchors).filter { it.column in readIndexes }.sortedBy { it.column }
-            for (record in records) {
-                val column = lastColumns.first { it.column == record.column }
-                val gain = column.value as? BondValue.Gain
-                recorder.record(BondCrop.Gain, record.column, record.region, record.crop, record.read, record.why,
-                    gain?.let { "${it.base}(${it.bonus})" }, column.reason.takeIf { gain == null }, record.started)
-            }
-        } finally {
-            records.forEach { it.crop.close() }
+            BondFrame.Normal(
+                (0..4).map { index -> lastColumns.firstOrNull { it.column == index }?.value ?: BondValue.Unknown },
+            )
         }
-        BondFrame.Normal(
-            (0..4).map { index -> lastColumns.firstOrNull { it.column == index }?.value ?: BondValue.Unknown }
-        )
-    }
 
     private class GainRecord(val column: Int, val region: Region, val crop: Pattern, val started: Long) {
         var read: EngineBond? = null
@@ -216,9 +238,11 @@ class BondReader @Inject constructor(api: IFgoAutomataApi,
         return pattern
     }
 
-    private fun <T> number(region: Region, read: (Pattern) -> T?): T? =
-        region.getPattern("bond_text").use { pattern ->
-            if (pattern.width * 2 < region.width - 2 || pattern.height * 2 < region.height - 2) null
-            else read(pattern)
+    private fun <T> number(region: Region, read: (Pattern) -> T?): T? = region.getPattern("bond_text").use { pattern ->
+        if (pattern.width * 2 < region.width - 2 || pattern.height * 2 < region.height - 2) {
+            null
+        } else {
+            read(pattern)
         }
+    }
 }
