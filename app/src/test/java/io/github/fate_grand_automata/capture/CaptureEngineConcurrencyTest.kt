@@ -35,15 +35,23 @@ class CaptureEngineConcurrencyTest {
         val watched = object : CaptureEngineNative by base {
             override fun parse(path: String, payload: ByteArray, contentEncoding: String?) =
                 base.parse(path, payload, contentEncoding).also { check("parse", false) }
-            override fun merge(handle: Long, id: String, loadPrevious: Boolean, inIndex: Boolean, current: Boolean, now: Long) =
-                base.merge(handle, id, loadPrevious, inIndex, current, now).also { check("merge", false) }
+            override fun merge(
+                handle: Long,
+                id: String,
+                loadPrevious: Boolean,
+                inIndex: Boolean,
+                current: Boolean,
+                now: Long,
+            ) = base.merge(handle, id, loadPrevious, inIndex, current, now).also { check("merge", false) }
             override fun load() = base.load().also { check("load", true) }
             override fun saveState(id: String) = base.saveState(id).also { check("saveState", true) }
             override fun writeRoster(handle: Long) = base.writeRoster(handle).also { check("writeRoster", true) }
-            override fun writeDiagnostic(handle: Long) = base.writeDiagnostic(handle).also { check("writeDiagnostic", true) }
+            override fun writeDiagnostic(handle: Long) =
+                base.writeDiagnostic(handle).also { check("writeDiagnostic", true) }
             override fun prefetch(id: String) = base.prefetch(id).also { check("prefetch", true) }
             override fun loadFolder(name: String) = base.loadFolder(name).also { check("loadFolder", true) }
-            override fun readState(id: String, known: Long, disk: Boolean) = base.readState(id, known, disk).also { check("readState", disk) }
+            override fun readState(id: String, known: Long, disk: Boolean) =
+                base.readState(id, known, disk).also { check("readState", disk) }
             override fun retain(keep: Array<String>) = base.retain(keep).also { check("retain", false) }
         }
         val forward = object : DiskRunner {
@@ -77,9 +85,22 @@ class CaptureEngineConcurrencyTest {
                 } finally {
                     done.countDown()
                 }
-            }.apply { isDaemon = true; start() }
+            }.apply {
+                isDaemon = true
+                start()
+            }
             repeat(3) { n ->
-                worker { repeat(4) { responses.forEachIndexed { i, r -> if (i % 3 == n) CaptureTracker.onGameResponse(r.target, r.payload, r.encoding) } } }
+                worker {
+                    repeat(4) {
+                        responses.forEachIndexed { i, r ->
+                            if (i % 3 ==
+                                n
+                            ) {
+                                CaptureTracker.onGameResponse(r.target, r.payload, r.encoding)
+                            }
+                        }
+                    }
+                }
             }
             worker {
                 repeat(400) {
@@ -111,10 +132,14 @@ class CaptureEngineConcurrencyTest {
             assertTrue(drained.await(60, TimeUnit.SECONDS))
             val status = engine.status()
             fun number(key: String) = (status[key] as JsonPrimitive).longOrNull
-            println("C2-5b CONCURRENCY responses=${responses.size * 4} calls=${calls.get()} onDisk=${callsOnDisk.get()} " +
-                "failures=${failures.size} parseUnderLock=${parseUnderLock.get()} " +
+            println(
+                "C2-5b CONCURRENCY responses=${responses.size * 4} calls=${calls.get()} onDisk=${callsOnDisk.get()} " +
+                    "failures=${failures.size} parseUnderLock=${parseUnderLock.get()} " +
                     "diskMismatch=${diskOffThread.get()} " +
-                "handles=${number("handles")} waitingBytes=${number("waitingBytes")} accounts=${CaptureTracker.accountSummaries(0).size}")
+                    "handles=${number(
+                        "handles",
+                    )} waitingBytes=${number("waitingBytes")} accounts=${CaptureTracker.accountSummaries(0).size}",
+            )
             failures.forEach { it.printStackTrace() }
             assertEquals(emptyList(), failures)
             assertEquals(null, engine.unavailable.value)

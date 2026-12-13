@@ -39,7 +39,8 @@ class CaptureEngineFastReplyTest {
         append("] restores=${outcome.restores.size} warnings=${outcome.warnings}")
     }
 
-    private fun entry(entry: EngineEntry) = "${entry.id} ${entry.accountId} ${entry.startedAt} ${entry.endedAt} ${entry.period}"
+    private fun entry(entry: EngineEntry) =
+        "${entry.id} ${entry.accountId} ${entry.startedAt} ${entry.endedAt} ${entry.period}"
 
     private fun outcomeOn(exact: Boolean, reply: ByteArray): String = try {
         describe(engine(exact, "outsideClear" to reply).second.outsideClear())
@@ -77,7 +78,8 @@ class CaptureEngineFastReplyTest {
         assertNull(engine.runFinish(view, 3, FinishPart.Gains).finished)
     }
 
-    private fun spanText(reply: ByteArray, span: IntRange) = String(reply, span.first, span.last - span.first + 1, Charsets.UTF_8)
+    private fun spanText(reply: ByteArray, span: IntRange) =
+        String(reply, span.first, span.last - span.first + 1, Charsets.UTF_8)
 
     @Test fun theSpansOfEveryEngineReplyHoldTheSameValuesAsItsTree() {
         for ((name, reply) in EngineReplies.all) {
@@ -88,7 +90,13 @@ class CaptureEngineFastReplyTest {
             }
             val spans = ReplySpans.of(reply) ?: error("no spans for $name")
             assertEquals(tree.keys, spans.keys, name)
-            for ((key, span) in spans) assertEquals(tree[key], Json.parseToJsonElement(spanText(reply, span)), "$name $key")
+            for ((key, span) in spans) {
+                assertEquals(
+                    tree[key],
+                    Json.parseToJsonElement(spanText(reply, span)),
+                    "$name $key",
+                )
+            }
         }
     }
 
@@ -134,21 +142,29 @@ class CaptureEngineFastReplyTest {
             .replace("\"finished\":{", "\"finished\":{\"unknownField\":1,").toByteArray(Charsets.UTF_8)
         val fast = engine(false, "runFinish" to reply).second.runFinish(view, 3, FinishPart.Gains)
         assertEquals(1100L, fast.gains!!.qp)
-        assertFailsWith<SerializationException> { engine(true, "runFinish" to reply).second.runFinish(view, 3, FinishPart.Gains) }
-        assertFailsWith<SerializationException> { engine(false, "runFinish" to reply).second.runFinish(view, 3, FinishPart.Finished) }
+        assertFailsWith<SerializationException> {
+            engine(true, "runFinish" to reply).second.runFinish(view, 3, FinishPart.Gains)
+        }
+        assertFailsWith<SerializationException> {
+            engine(false, "runFinish" to reply).second.runFinish(view, 3, FinishPart.Finished)
+        }
     }
 
     @Test fun aNullHandOverBesideAPublishListFailsLikeTheExactPath() {
-        val reply = ("""{"schema":1,"failure":null,"periodIdUsed":false,"effects":[{"handOver":null,""" +
-            """"publish":[]}]}""").toByteArray()
+        val reply = (
+            """{"schema":1,"failure":null,"periodIdUsed":false,"effects":[{"handOver":null,""" +
+                """"publish":[]}]}"""
+            ).toByteArray()
         assertEquals("RustCaptureFailure: the capture engine's reply has a bad entry", outcomeOn(true, reply))
         assertEquals(outcomeOn(true, reply), outcomeOn(false, reply))
     }
 
     @Test fun aNullOrMissingPeriodFailsLikeTheExactPath() {
         for (period in listOf(",\"period\":null", "")) {
-            val reply = ("""{"schema":1,"failure":null,"periodIdUsed":false,"effects":[{"publish":[""" +
-                """{"id":"p","accountId":"70001","startedAt":1,"endedAt":2$period}]}]}""").toByteArray()
+            val reply = (
+                """{"schema":1,"failure":null,"periodIdUsed":false,"effects":[{"publish":[""" +
+                    """{"id":"p","accountId":"70001","startedAt":1,"endedAt":2$period}]}]}"""
+                ).toByteArray()
             val exact = outcomeOn(true, reply)
             assertEquals(false, exact.startsWith("failure="), exact)
             assertEquals(exact, outcomeOn(false, reply), period)
@@ -156,7 +172,12 @@ class CaptureEngineFastReplyTest {
     }
 
     @Test fun anEffectWithAnUnknownKeyOrAnEmptyEffectReadsLikeTheExactPath() {
-        for (effect in listOf("""{"save":"70001","unlessStateFile":true,"extra":1}""", "{}", """{"write":null}""", """{"publish":null}""")) {
+        for (effect in listOf(
+            """{"save":"70001","unlessStateFile":true,"extra":1}""",
+            "{}",
+            """{"write":null}""",
+            """{"publish":null}""",
+        )) {
             val reply = """{"schema":1,"failure":null,"periodIdUsed":false,"effects":[$effect]}""".toByteArray()
             assertEquals(outcomeOn(true, reply), outcomeOn(false, reply), effect)
         }

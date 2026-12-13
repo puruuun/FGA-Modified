@@ -19,17 +19,18 @@ class CaptureC2ScriptSpeedTest {
     private val host = "https://${CaptureNames.GAME_HOST}"
     private val calls = listOf("outsideScriptStart", "startRun", "finishRun")
 
-    private fun login() = """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":0}}],"cache":{"replaced":{""" +
-        """"userGame":[{"userId":"7001","name":"Probe","exp":100,"qp":1000,"freeStone":3,"actMax":140,""" +
+    private fun login() =
+        """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":0}}],"cache":{"replaced":{""" +
+            """"userGame":[{"userId":"7001","name":"Probe","exp":100,"qp":1000,"freeStone":3,"actMax":140,""" +
             """"actRecoverAt":1800000000}],""" +
-        """"tblUserGame":[{"userId":"7001","friendPoint":5000,"createdAt":5,"flag":0}],""" +
-        """"userItem":[{"userId":"7001","itemId":100,"num":10}],"userSvt":[""" +
-        (1..servants).joinToString(",") {
-            """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},"lv":${it % 120},""" +
-                """"exp":${it * 37},"limitCount":4,""" +
-                """"skillLv1":10,"skillLv2":9,"skillLv3":8,"treasureDeviceLv1":1,"hp":${1000 + it},"atk":${900 + it},"createdAt":1700000000}"""
-        } +
-        """]},"serverTime":1800000000}}"""
+            """"tblUserGame":[{"userId":"7001","friendPoint":5000,"createdAt":5,"flag":0}],""" +
+            """"userItem":[{"userId":"7001","itemId":100,"num":10}],"userSvt":[""" +
+            (1..servants).joinToString(",") {
+                """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},"lv":${it % 120},""" +
+                    """"exp":${it * 37},"limitCount":4,""" +
+                    """"skillLv1":10,"skillLv2":9,"skillLv3":8,"treasureDeviceLv1":1,"hp":${1000 + it},"atk":${900 + it},"createdAt":1700000000}"""
+            } +
+            """]},"serverTime":1800000000}}"""
 
     private fun item(n: Long) = """{"response":[{"nid":"item","resCode":"00"}],"cache":{"updated":{"userItem":[""" +
         (1..20).joinToString(",") { """{"userId":"7001","itemId":${100 + it},"num":${n * 7 + it}}""" } +
@@ -44,11 +45,15 @@ class CaptureC2ScriptSpeedTest {
                 """{"type":1,"objectId":${6500 + it},"num":${1 + it % 3},"limitCount":0,"lv":0,"rarity":0,"isRare":false,"originalNum":1}"""
             } +
             """],"oldUserGame":[{"userId":"7001","name":"Probe","lv":150,"exp":1000000,"qp":1000,""" +
-                """"actMax":140,"actRecoverAt":1800000000}],""" +
+            """"actMax":140,"actRecoverAt":1800000000}],""" +
             """"oldUserSvtCollection":[""" +
-            deck.joinToString(",") { """{"userId":"7001","svtId":${100100 + it % 400},"friendship":${1000 * (it % 7)},"friendshipRank":5,"status":1}""" } +
+            deck.joinToString(",") {
+                """{"userId":"7001","svtId":${100100 + it % 400},"friendship":${1000 * (it % 7)},"friendshipRank":5,"status":1}"""
+            } +
             """],"oldUserSvt":[""" +
-            deck.joinToString(",") { """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it},"lv":90,"exp":${it * 37},"limitCount":4}""" } +
+            deck.joinToString(",") {
+                """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it},"lv":90,"exp":${it * 37},"limitCount":4}"""
+            } +
             """],"myDeck":{"svts":[""" +
             deck.mapIndexed { i, it ->
                 """{"id":${i + 1},"userSvtId":${5000 + it},"userSvtEquipIds":[${9000 + it}],"isFollowerSvt":false,"npcFollowerSvtId":0}"""
@@ -56,7 +61,7 @@ class CaptureC2ScriptSpeedTest {
             """]}}}],"cache":{"updated":{"userItem":[""" +
             (1..dropRows).joinToString(",") { """{"userId":"7001","itemId":${6500 + it},"num":${it * 3 + n}}""" } +
             """],"userQuest":[{"userId":"7001","questId":94000001,"questPhase":1,"clearNum":10,""" +
-                """"challengeNum":10,"isEternalOpen":false,"keyCountRemain":0}],""" +
+            """"challengeNum":10,"isEternalOpen":false,"keyCountRemain":0}],""" +
             """"userGame":[{"userId":"7001","name":"Probe","lv":150,"exp":$n,"qp":2500,"actMax":140,"actRecoverAt":1800000300}]},"serverTime":1800000000}}"""
     }
 
@@ -105,7 +110,8 @@ class CaptureC2ScriptSpeedTest {
         CaptureTracker.core = if (engineCore) CaptureCore.Engine(engine) else CaptureCore.Kotlin
         CaptureTracker.initAt(File(root, "capture"), File(root, "files")) { 100 }
         CaptureTracker.setRunning(true)
-        fun respond(path: String, body: String) = CaptureTracker.onGameResponse("$host/$path", body.toByteArray(Charsets.UTF_8), null)
+        fun respond(path: String, body: String) =
+            CaptureTracker.onGameResponse("$host/$path", body.toByteArray(Charsets.UTF_8), null)
         fun settle() {
             while (pending.isNotEmpty()) pending.removeAt(0)()
         }
@@ -131,14 +137,19 @@ class CaptureC2ScriptSpeedTest {
         for (round in 1..warmUp + rounds) {
             val keep = round > warmUp
             val logged = OutsideLogRepository.entries.value.size
-            now += 1; respond("item/use", item(++counter))
+            now += 1
+            respond("item/use", item(++counter))
             assertTrue(File(root, "capture/accounts/7001/outside-period.json").isFile)
             settle()
-            now += 1; step("outsideScriptStart", keep) { CaptureTracker.outsideScriptStart(true, "KR") }
+            now += 1
+            step("outsideScriptStart", keep) { CaptureTracker.outsideScriptStart(true, "KR") }
             assertEquals(logged + 1, OutsideLogRepository.entries.value.size)
-            now += 1; step("startRun", keep) { CaptureTracker.startRun("KR") }
-            now += 1; respond("battle/result", battleResult(++counter))
-            now += 1; step("finishRun", keep) { assertTrue(CaptureTracker.finishRun() != null) }
+            now += 1
+            step("startRun", keep) { CaptureTracker.startRun("KR") }
+            now += 1
+            respond("battle/result", battleResult(++counter))
+            now += 1
+            step("finishRun", keep) { assertTrue(CaptureTracker.finishRun() != null) }
             settle()
         }
         assertEquals(0, CaptureTracker.droppedCount.value)
@@ -148,10 +159,35 @@ class CaptureC2ScriptSpeedTest {
 
     private fun print(pass: String, results: Map<String, List<Round>>) {
         for ((call, list) in results) {
-            println("C2-5s-1 PC SCRIPT %-12s %-20s total median %.4f ms".format(pass, call, median(list.map { it.total })))
+            println(
+                "C2-5s-1 PC SCRIPT %-12s %-20s total median %.4f ms".format(
+                    pass,
+                    call,
+                    median(
+                        list.map {
+                            it.total
+                        },
+                    ),
+                ),
+            )
             val stageNames = list.flatMap { it.stages.keys }.toSortedSet()
             for (name in stageNames) {
-                println("C2-5s-1 PC SCRIPT %-12s %-20s stage %-26s median %.4f ms".format(pass, call, name, median(list.map { (it.stages[name] ?: 0L) / 1e6 })))
+                println(
+                    "C2-5s-1 PC SCRIPT %-12s %-20s stage %-26s median %.4f ms".format(
+                        pass,
+                        call,
+                        name,
+                        median(
+                            list.map {
+                                (
+                                    it.stages[name]
+                                        ?: 0L
+                                    ) /
+                                    1e6
+                            },
+                        ),
+                    ),
+                )
             }
             val rest = list.map { it.total - it.stages.values.sum() / 1e6 }
             println("C2-5s-1 PC SCRIPT %-12s %-20s kotlin rest median %.4f ms".format(pass, call, median(rest)))

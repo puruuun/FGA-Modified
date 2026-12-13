@@ -24,23 +24,25 @@ class CaptureC2OutsideSpeedTest {
     private val rounds = 5
     private val servants = 26_500
 
-    private fun login(grant: Int) = """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":$grant}}],"cache":{"replaced":{""" +
-        """"userGame":[{"userId":"7001","name":"Probe","exp":100,"qp":1000,"freeStone":3,"actMax":140,""" +
+    private fun login(grant: Int) =
+        """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":$grant}}],"cache":{"replaced":{""" +
+            """"userGame":[{"userId":"7001","name":"Probe","exp":100,"qp":1000,"freeStone":3,"actMax":140,""" +
             """"actRecoverAt":1800000000}],""" +
-        """"tblUserGame":[{"userId":"7001","friendPoint":5000,"createdAt":5,"flag":0}],""" +
-        """"userItem":[{"userId":"7001","itemId":100,"num":10}],"userSvt":[""" +
-        (1..servants).joinToString(",") {
-            """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},"lv":${it % 120},""" +
-                """"exp":${it * 37},"limitCount":4,""" +
-                """"skillLv1":10,"skillLv2":9,"skillLv3":8,"treasureDeviceLv1":1,"hp":${1000 + it},"atk":${900 + it},"createdAt":1700000000}"""
-        } +
-        """]},"serverTime":1800000000}}"""
+            """"tblUserGame":[{"userId":"7001","friendPoint":5000,"createdAt":5,"flag":0}],""" +
+            """"userItem":[{"userId":"7001","itemId":100,"num":10}],"userSvt":[""" +
+            (1..servants).joinToString(",") {
+                """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},"lv":${it % 120},""" +
+                    """"exp":${it * 37},"limitCount":4,""" +
+                    """"skillLv1":10,"skillLv2":9,"skillLv3":8,"treasureDeviceLv1":1,"hp":${1000 + it},"atk":${900 + it},"createdAt":1700000000}"""
+            } +
+            """]},"serverTime":1800000000}}"""
 
     private val item = """{"response":[{"nid":"item_use","resCode":"00","success":{}}],""" +
         """"cache":{"updated":{"userItem":[{"userId":"7001","itemId":100,"num":9}]}}}"""
 
-    private val card = """{"response":[{"nid":"gacha_draw","resCode":"00","success":{}}],"cache":{"updated":{"userSvt":[""" +
-        """{"userId":"7001","id":99999,"svtId":100100,"lv":1,"exp":0,"limitCount":0,"createdAt":1800000000}]}}}"""
+    private val card =
+        """{"response":[{"nid":"gacha_draw","resCode":"00","success":{}}],"cache":{"updated":{"userSvt":[""" +
+            """{"userId":"7001","id":99999,"svtId":100100,"lv":1,"exp":0,"limitCount":0,"createdAt":1800000000}]}}}"""
 
     private fun median(values: List<Double>) = values.sorted()[values.size / 2]
 
@@ -71,7 +73,10 @@ class CaptureC2OutsideSpeedTest {
         var now = before
         val state = assertNotNull(accounts.apply(loginTarget, Json.parseToJsonElement(login(0)).jsonObject, now)?.next)
         accounts.save()
-        val writing = CaptureOutsideSession(accounts, {}, { now }, periodId = { "period-1" }).apply { load(capture); setRunning(true) }
+        val writing = CaptureOutsideSession(accounts, {}, { now }, periodId = { "period-1" }).apply {
+            load(capture)
+            setRunning(true)
+        }
         val itemParsed = assertNotNull(parser.parse(itemTarget, itemBytes, null))
         val itemResponse = assertNotNull(accounts.apply(itemTarget, Json.parseToJsonElement(item).jsonObject, now))
         val next = assertNotNull(itemResponse.next)
@@ -97,7 +102,8 @@ class CaptureC2OutsideSpeedTest {
         results["item: parse"] = measure { parser.parse(itemTarget, itemBytes, null) }
         results["item: merge"] = measure { AccountState.applyParsed(state, itemTarget, itemParsed, now) }
         results["item: AccountDelta.between"] = measure { AccountDelta.between(state, next) }
-        results["item: record (collect, no file)"] = measure(::extending) { it.collect(itemTarget, CaptureAccounts.Response("7001", state, next)) }
+        results["item: record (collect, no file)"] =
+            measure(::extending) { it.collect(itemTarget, CaptureAccounts.Response("7001", state, next)) }
         results["item: period file bytes"] = measure { OutsideCorpus.encodePending(pending) }
         results["item: total"] = measure(::extending) { session ->
             val p = parser.parse(itemTarget, itemBytes, null)!!
@@ -127,7 +133,8 @@ class CaptureC2OutsideSpeedTest {
         assertEquals(30L, check.openEntries.value.single().period.total.friendPoint)
         results["login: parse"] = measure { parser.parse(loginTarget, grantBytes, null) }
         results["login: merge"] = measure { AccountState.applyParsed(next, loginTarget, grantParsed, after) }
-        results["login: outside (close, checkpoint, grant)"] = measure(::open) { it.collect(loginTarget, CaptureAccounts.Response("7001", next, afterLogin)) }
+        results["login: outside (close, checkpoint, grant)"] =
+            measure(::open) { it.collect(loginTarget, CaptureAccounts.Response("7001", next, afterLogin)) }
         results["login: total"] = measure(::open) { session ->
             val p = parser.parse(loginTarget, grantBytes, null)!!
             val merged = AccountState.applyParsed(next, loginTarget, p, after)
@@ -150,8 +157,21 @@ class CaptureC2OutsideSpeedTest {
         text.append('}')
         File(out, "outside-kotlin.json").writeText(text.toString(), Charsets.UTF_8)
         results.forEach { (label, values) ->
-            println("C2 PC KOTLIN OUTSIDE %-48s median %.4f ms rounds %s".format(label, median(values), values.joinToString { "%.4f".format(it) }))
+            println(
+                "C2 PC KOTLIN OUTSIDE %-48s median %.4f ms rounds %s".format(
+                    label,
+                    median(values),
+                    values.joinToString {
+                        "%.4f".format(it)
+                    },
+                ),
+            )
         }
-        println("C2 PC KOTLIN OUTSIDE warm-up=$warmUp rounds=$rounds state bytes=${File(out, "outside-state.json").length()} period bytes=${periodBytes.size}")
+        println(
+            "C2 PC KOTLIN OUTSIDE warm-up=$warmUp rounds=$rounds state bytes=${File(
+                out,
+                "outside-state.json",
+            ).length()} period bytes=${periodBytes.size}",
+        )
     }
 }

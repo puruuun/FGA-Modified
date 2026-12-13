@@ -21,16 +21,17 @@ class CaptureC2BattleSpeedTest {
     private val servants = 26_500
     private val dropRows = 60
 
-    private fun login() = """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":0}}],"cache":{"replaced":{""" +
-        """"userGame":[{"userId":"7001","name":"Probe","exp":100,"qp":1000,"freeStone":3,"actMax":140,""" +
+    private fun login() =
+        """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":0}}],"cache":{"replaced":{""" +
+            """"userGame":[{"userId":"7001","name":"Probe","exp":100,"qp":1000,"freeStone":3,"actMax":140,""" +
             """"actRecoverAt":1800000000}],""" +
-        """"userItem":[{"userId":"7001","itemId":100,"num":10}],"userSvt":[""" +
-        (1..servants).joinToString(",") {
-            """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},"lv":${it % 120},""" +
-                """"exp":${it * 37},"limitCount":4,""" +
-                """"skillLv1":10,"skillLv2":9,"skillLv3":8,"treasureDeviceLv1":1,"hp":${1000 + it},"atk":${900 + it},"createdAt":1700000000}"""
-        } +
-        """]},"serverTime":1800000000}}"""
+            """"userItem":[{"userId":"7001","itemId":100,"num":10}],"userSvt":[""" +
+            (1..servants).joinToString(",") {
+                """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},"lv":${it % 120},""" +
+                    """"exp":${it * 37},"limitCount":4,""" +
+                    """"skillLv1":10,"skillLv2":9,"skillLv3":8,"treasureDeviceLv1":1,"hp":${1000 + it},"atk":${900 + it},"createdAt":1700000000}"""
+            } +
+            """]},"serverTime":1800000000}}"""
 
     private fun battleResult(deck: List<Int>, bond: Boolean) =
         """{"response":[{"nid":"battle_result","resCode":"00","success":{"battleResult":1,"phaseClearQp":1500,""" +
@@ -39,11 +40,21 @@ class CaptureC2BattleSpeedTest {
                 """{"type":1,"objectId":${6500 + it},"num":${1 + it % 3},"limitCount":0,"lv":0,"rarity":0,"isRare":false,"originalNum":1}"""
             } +
             """],"oldUserGame":[{"userId":"7001","name":"Probe","lv":150,"exp":1000000,"qp":1000,""" +
-                """"actMax":140,"actRecoverAt":1800000000}],""" +
+            """"actMax":140,"actRecoverAt":1800000000}],""" +
             """"oldUserSvtCollection":[""" +
-            deck.joinToString(",") { """{"userId":"7001","svtId":${100100 + it % 400},"friendship":${1000 * (it % 7)},"friendshipRank":5,"status":1}""" } +
+            deck.joinToString(",") {
+                """{"userId":"7001","svtId":${100100 + it % 400},"friendship":${1000 * (it % 7)},"friendshipRank":5,"status":1}"""
+            } +
             """],"oldUserSvt":[""" +
-            (if (bond) "" else deck.joinToString(",") { """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it},"lv":90,"exp":${it * 37},"limitCount":4}""" }) +
+            (
+                if (bond) {
+                    ""
+                } else {
+                    deck.joinToString(",") {
+                        """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it},"lv":90,"exp":${it * 37},"limitCount":4}"""
+                    }
+                }
+                ) +
             """],"myDeck":{"svts":[""" +
             deck.mapIndexed { i, it ->
                 """{"id":${i + 1},"userSvtId":${5000 + it},"userSvtEquipIds":[${9000 + it}],"isFollowerSvt":false,"npcFollowerSvtId":0}"""
@@ -54,20 +65,29 @@ class CaptureC2BattleSpeedTest {
             deck.joinToString(",") {
                 """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},"lv":90,"exp":${it * 41},"limitCount":4,"hp":${10000 + it},"atk":${9000 + it}}"""
             } +
-            (if (bond) "],\"userSvtCollection\":[" + deck.joinToString(",") {
-                """{"userId":"7001","svtId":${100100 + it % 400},"friendship":${1000 * (it % 7) + 250},"friendshipRank":6,"friendshipExceedCount":0,"status":1}"""
-            } else "") +
+            (
+                if (bond) {
+                    "],\"userSvtCollection\":[" + deck.joinToString(",") {
+                        """{"userId":"7001","svtId":${100100 + it % 400},"friendship":${1000 * (it % 7) + 250},"friendshipRank":6,"friendshipExceedCount":0,"status":1}"""
+                    }
+                } else {
+                    ""
+                }
+                ) +
             """],"userQuest":[{"userId":"7001","questId":94000001,"questPhase":1,"clearNum":10,""" +
-                """"challengeNum":10,"isEternalOpen":false,"keyCountRemain":0}],""" +
+            """"challengeNum":10,"isEternalOpen":false,"keyCountRemain":0}],""" +
             """"userGame":[{"userId":"7001","name":"Probe","lv":150,"exp":1000100,"qp":2500,"actMax":140,"actRecoverAt":1800000300}]},"serverTime":1800000000}}"""
 
-    private fun battleSetup() = """{"response":[{"nid":"battle_setup","resCode":"00","success":{}}],"cache":{"updated":{"battle":[""" +
-        """{"id":7700001,"userId":"7001","questId":94000001,"questPhase":1,"status":1,""" +
+    private fun battleSetup() =
+        """{"response":[{"nid":"battle_setup","resCode":"00","success":{}}],"cache":{"updated":{"battle":[""" +
+            """{"id":7700001,"userId":"7001","questId":94000001,"questPhase":1,"status":1,""" +
             """"battleInfo":{"myDeck":{"svts":[""" +
-        (1..6).joinToString(",") { """{"id":$it,"userSvtId":${5000 + it},"svtId":${100100 + it},"initPos":${it - 1},"isFollowerSvt":false,"followerType":0}""" } +
-        """]}}}],"userQuest":[{"userId":"7001","questId":94000001,"questPhase":1,"clearNum":10,""" +
+            (1..6).joinToString(",") {
+                """{"id":$it,"userSvtId":${5000 + it},"svtId":${100100 + it},"initPos":${it - 1},"isFollowerSvt":false,"followerType":0}"""
+            } +
+            """]}}}],"userQuest":[{"userId":"7001","questId":94000001,"questPhase":1,"clearNum":10,""" +
             """"challengeNum":11,"isEternalOpen":false}]},""" +
-        """"serverTime":1800000000}}"""
+            """"serverTime":1800000000}}"""
 
     private fun median(values: List<Double>) = values.sorted()[values.size / 2]
 
@@ -121,8 +141,13 @@ class CaptureC2BattleSpeedTest {
                 val p = parser.parse(resultTarget, bytes, null)!!
                 val merged = AccountState.applyParsed(state, resultTarget, p, now)
                 session.collect(resultTarget, p.view, state, merged, "7001")
-                if (session.collectingFor("7001") && session.expectedServer == CaptureNames.server(resultTarget)) CapturedBattle.parse(p.view, state)
-                else null
+                if (session.collectingFor("7001") &&
+                    session.expectedServer == CaptureNames.server(resultTarget)
+                ) {
+                    CapturedBattle.parse(p.view, state)
+                } else {
+                    null
+                }
             }
             if (name == "probe") {
                 val ten = nine.add(gains)
@@ -143,15 +168,22 @@ class CaptureC2BattleSpeedTest {
         setupSession.start(true, state, "7001", "KR")
         results["setup: parse"] = measure { parser.parse(setupTarget, setup, null) }
         results["setup: merge"] = measure { AccountState.applyParsed(state, setupTarget, setupParsed, now) }
-        results["setup: run session"] = measure { setupSession.collect(setupTarget, setupParsed.view, state, state, "7001") }
+        results["setup: run session"] =
+            measure { setupSession.collect(setupTarget, setupParsed.view, state, state, "7001") }
         results["setup: total"] = measure {
             val p = parser.parse(setupTarget, setup, null)!!
             val merged = AccountState.applyParsed(state, setupTarget, p, now)
             setupSession.collect(setupTarget, p.view, state, merged, "7001")
         }
-        assertEquals(setOf("probe gains", "probe captured", "bond gains", "bond captured", "finish", "stored", "detail"), texts.keys)
+        assertEquals(
+            setOf("probe gains", "probe captured", "bond gains", "bond captured", "finish", "stored", "detail"),
+            texts.keys,
+        )
         File(out, "battle-kotlin-values.json").writeText(
-            texts.entries.joinToString(",", "{", "}") { (k, v) -> "\"$k\":" + kotlinx.serialization.json.JsonPrimitive(v).toString() },
+            texts.entries.joinToString(",", "{", "}") { (k, v) ->
+                "\"$k\":" +
+                    kotlinx.serialization.json.JsonPrimitive(v).toString()
+            },
             Charsets.UTF_8,
         )
         val text = StringBuilder("{")
@@ -163,8 +195,18 @@ class CaptureC2BattleSpeedTest {
         text.append('}')
         File(out, "battle-kotlin.json").writeText(text.toString(), Charsets.UTF_8)
         results.forEach { (label, values) ->
-            println("C2 PC KOTLIN BATTLE %-44s median %.4f ms rounds %s".format(label, median(values), values.joinToString { "%.4f".format(it) }))
+            println(
+                "C2 PC KOTLIN BATTLE %-44s median %.4f ms rounds %s".format(
+                    label,
+                    median(values),
+                    values.joinToString {
+                        "%.4f".format(it)
+                    },
+                ),
+            )
         }
-        println("C2 PC KOTLIN BATTLE warm-up=$warmUp rounds=$rounds state bytes=${File(out, "battle-state.json").length()}")
+        println(
+            "C2 PC KOTLIN BATTLE warm-up=$warmUp rounds=$rounds state bytes=${File(out, "battle-state.json").length()}",
+        )
     }
 }

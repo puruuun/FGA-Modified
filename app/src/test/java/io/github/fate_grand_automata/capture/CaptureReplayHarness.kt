@@ -15,9 +15,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.io.File
 import java.security.MessageDigest
@@ -27,7 +27,12 @@ internal sealed interface FlowStep {
     val time: Long
 }
 
-internal class Respond(override val time: Long, val target: String, val payload: ByteArray, val encoding: String? = null) : FlowStep
+internal class Respond(
+    override val time: Long,
+    val target: String,
+    val payload: ByteArray,
+    val encoding: String? = null,
+) : FlowStep
 
 internal class Op(override val time: Long, val name: String, val args: Map<String, String> = emptyMap()) : FlowStep
 
@@ -73,6 +78,7 @@ internal class RunTrace(
 
 internal fun CaptureAccounts.listFoldersByName() {
     val field = CaptureAccounts::class.java.getDeclaredField("index").apply { isAccessible = true }
+
     @Suppress("UNCHECKED_CAST")
     val index = field.get(this) as MutableMap<String, Any>
     val sorted = index.entries.sortedBy { it.key }.map { it.key to it.value }
@@ -82,6 +88,7 @@ internal fun CaptureAccounts.listFoldersByName() {
 
 internal fun CaptureAccounts.indexRecord(time: Long): JsonObject {
     val field = CaptureAccounts::class.java.getDeclaredField("dirty").apply { isAccessible = true }
+
     @Suppress("UNCHECKED_CAST")
     val dirty = field.get(this) as Set<String>
     val times = accounts(time).associate { it.id to it.lastUpdateTime }
@@ -104,8 +111,11 @@ internal fun String.hasLoneSurrogate(): Boolean = indices.any { i ->
 
 internal fun utf16Units(text: String) = JsonArray(text.map { JsonPrimitive(it.code) })
 
-internal fun textWithUnits(key: String, text: String): Map<String, JsonElement> =
-    if (text.hasLoneSurrogate()) mapOf(key to JsonPrimitive(text), "${key}Utf16" to utf16Units(text)) else mapOf(key to JsonPrimitive(text))
+internal fun textWithUnits(key: String, text: String): Map<String, JsonElement> = if (text.hasLoneSurrogate()) {
+    mapOf(key to JsonPrimitive(text), "${key}Utf16" to utf16Units(text))
+} else {
+    mapOf(key to JsonPrimitive(text))
+}
 
 internal fun entryUtf16(e: OutsideLogEntry): JsonArray? {
     val texts = listOf(e.id, e.accountId, e.period.accountId) + e.period.sources.map { it.source.path.orEmpty() }
@@ -175,11 +185,15 @@ internal class CaptureReplayHarness(
     private val json = Json { encodeDefaults = true }
     private val entryOrder = compareBy<OutsideLogEntry>({ it.accountId }, { it.id })
 
-    fun run(steps: List<FlowStep>): List<JsonObject> = mutableListOf<JsonObject>().also { out -> run(steps) { out += it } }
+    fun run(steps: List<FlowStep>): List<JsonObject> = mutableListOf<JsonObject>().also { out ->
+        run(steps) { out += it }
+    }
 
     fun run(steps: List<FlowStep>, emit: (JsonObject) -> Unit) {
         var number = 0
-        fun push(record: JsonObject) { emit(JsonObject(mapOf("n" to JsonPrimitive(number++)) + record)) }
+        fun push(record: JsonObject) {
+            emit(JsonObject(mapOf("n" to JsonPrimitive(number++)) + record))
+        }
         val pending = mutableListOf<JsonObject>()
         for (step in steps) {
             require(step.time >= time) { "step time goes backwards" }
@@ -201,25 +215,47 @@ internal class CaptureReplayHarness(
         put("final", true)
         put("t", time)
         val bytes = fileBytes()
-        put("files", buildJsonObject {
-            bytes.forEach { (path, content) -> put(path, fileFull(content)) }
-        })
-        put("chaldea", buildJsonObject {
-            for (id in stored.ids.sorted()) stored.stateOf(id)?.let { put(id, ChaldeaExport.body(it)) }
-        })
-        put("runGains", runSession.finish(runState())?.let { json.encodeToJsonElement(RunGains.serializer(), it) } ?: JsonNull)
-        put("accounts", buildJsonArray {
-            for (account in stored.accounts(time)) add(buildJsonObject {
-                put("id", account.id)
-                put("displayName", account.displayName)
-                put("server", account.server)
-                put("friendCount", account.friendCount)
-                put("friendUpdatedAt", account.friendUpdatedAt)
-                put("lastUpdateTime", account.lastUpdateTime)
-                put("summary", summaryJson(account.summary))
-            })
-        })
-        put("outsideLogEntries", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(OutsideLogEntry.serializer()), logs.entries))
+        put(
+            "files",
+            buildJsonObject {
+                bytes.forEach { (path, content) -> put(path, fileFull(content)) }
+            },
+        )
+        put(
+            "chaldea",
+            buildJsonObject {
+                for (id in stored.ids.sorted()) stored.stateOf(id)?.let { put(id, ChaldeaExport.body(it)) }
+            },
+        )
+        put(
+            "runGains",
+            runSession.finish(runState())?.let { json.encodeToJsonElement(RunGains.serializer(), it) } ?: JsonNull,
+        )
+        put(
+            "accounts",
+            buildJsonArray {
+                for (account in stored.accounts(time)) {
+                    add(
+                        buildJsonObject {
+                            put("id", account.id)
+                            put("displayName", account.displayName)
+                            put("server", account.server)
+                            put("friendCount", account.friendCount)
+                            put("friendUpdatedAt", account.friendUpdatedAt)
+                            put("lastUpdateTime", account.lastUpdateTime)
+                            put("summary", summaryJson(account.summary))
+                        },
+                    )
+                }
+            },
+        )
+        put(
+            "outsideLogEntries",
+            json.encodeToJsonElement(
+                kotlinx.serialization.builtins.ListSerializer(OutsideLogEntry.serializer()),
+                logs.entries,
+            ),
+        )
         put("warnings", buildJsonArray { warnings.forEach { add(JsonPrimitive(it)) } })
     }
 
@@ -248,7 +284,11 @@ internal class CaptureReplayHarness(
 
     private fun drainSaves(upTo: Long, out: MutableList<JsonObject>) {
         while (true) {
-            val next = pending.entries.filter { it.value.first <= upTo }.minWithOrNull(compareBy({ it.value.first }, { it.value.second })) ?: return
+            val next =
+                pending.entries.filter {
+                    it.value.first <= upTo
+                }.minWithOrNull(compareBy({ it.value.first }, { it.value.second }))
+                    ?: return
             time = next.value.first
             val written = save(next.key)
             out += stepRecord("autoSave", mapOf("id" to JsonPrimitive(next.key), "written" to written))
@@ -256,7 +296,8 @@ internal class CaptureReplayHarness(
     }
 
     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
-    private fun runState(): AccountState? = runSession.accountId?.let(stored::stateOf) ?: runSession.expectedServer?.let(stored::state)
+    private fun runState(): AccountState? =
+        runSession.accountId?.let(stored::stateOf) ?: runSession.expectedServer?.let(stored::state)
 
     private fun newProcess() {
         pending.clear()
@@ -268,7 +309,10 @@ internal class CaptureReplayHarness(
         outside = CaptureOutsideSession(stored, { entry ->
             closed += entry
             runCatching { logs.add(entry) }
-        }, { time }, warn = { warnings += "t=$time unreadable outside period" }, periodId = { periodIds++; nextPeriodId() })
+        }, { time }, warn = { warnings += "t=$time unreadable outside period" }, periodId = {
+            periodIds++
+            nextPeriodId()
+        })
         running = false
         sessionStarted = false
     }
@@ -279,7 +323,12 @@ internal class CaptureReplayHarness(
 
     private fun periodFiles(): Map<String, ByteArray> = File(captureDir, "accounts").listFiles().orEmpty()
         .filter { it.isDirectory }.sortedBy { it.name }
-        .mapNotNull { folder -> File(folder, "outside-period.json").takeIf { it.isFile }?.let { folder.name to it.readBytes() } }.toMap()
+        .mapNotNull { folder ->
+            File(folder, "outside-period.json").takeIf { it.isFile }?.let {
+                folder.name to
+                    it.readBytes()
+            }
+        }.toMap()
 
     private fun outsideCall(call: String, fields: Map<String, JsonElement> = emptyMap(), block: () -> Unit) {
         val hook = onOutside
@@ -297,10 +346,20 @@ internal class CaptureReplayHarness(
             throw t
         } finally {
             val ids = stored.ids.sorted()
-            hook(OutsideTrace(step, call, fields, periodIds != idsBefore, failure?.javaClass?.simpleName, failure?.let(::outsideFailedIn),
-                closed.drop(closedBefore), outside.openEntries.value,
-                ids.associateWith { stored.serverOf(it) }, ids.associateWith { stored.displayName(it) }, filesBefore, periodFiles(),
-                indexBefore, stored.indexRecord(time)))
+            hook(
+                OutsideTrace(
+                    step, call, fields, periodIds != idsBefore, failure?.javaClass?.simpleName,
+                    failure?.let(
+                        ::outsideFailedIn,
+                    ),
+                    closed.drop(closedBefore), outside.openEntries.value,
+                    ids.associateWith {
+                        stored.serverOf(it)
+                    },
+                    ids.associateWith { stored.displayName(it) }, filesBefore, periodFiles(),
+                    indexBefore, stored.indexRecord(time),
+                ),
+            )
         }
     }
 
@@ -320,8 +379,15 @@ internal class CaptureReplayHarness(
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     stored.load(captureDir)
                     if (onOutside != null) stored.listFoldersByName()
-                    runCatching { logs.load() }.onFailure { warnings += "t=$time outside log I/O failed: ${it.javaClass.simpleName}" }
-                    outsideWork { outsideCall("load", mapOf("ids" to JsonArray(stored.ids.map(::JsonPrimitive)))) { outside.load(captureDir) } }
+                    runCatching { logs.load() }.onFailure {
+                        warnings +=
+                            "t=$time outside log I/O failed: ${it.javaClass.simpleName}"
+                    }
+                    outsideWork {
+                        outsideCall("load", mapOf("ids" to JsonArray(stored.ids.map(::JsonPrimitive)))) {
+                            outside.load(captureDir)
+                        }
+                    }
                     if (stored.currentId != null || stored.currentServers.isNotEmpty()) {
                         runCatching {
                             stored.state
@@ -330,6 +396,7 @@ internal class CaptureReplayHarness(
                     }
                     if (stored.hasUnsaved) extra["save"] = save()
                 }
+
                 "captureOn", "captureOff" -> {
                     check(started)
                     val on = op.name == "captureOn"
@@ -337,21 +404,32 @@ internal class CaptureReplayHarness(
                     val state = runState()
                     runSession.setRunning(on, state)
                     traceRun("setRunning", state, mapOf("value" to JsonPrimitive(on)))
-                    outsideWork { outsideCall("setRunning", mapOf("value" to JsonPrimitive(on))) { outside.setRunning(on) } }
+                    outsideWork {
+                        outsideCall("setRunning", mapOf("value" to JsonPrimitive(on))) { outside.setRunning(on) }
+                    }
                     running = on
                     if (!on) extra["flush"] = flush()
                 }
+
                 "serviceStop" -> outsideWork { outsideCall("serviceStop") { outside.serviceStop() } }
+
                 "scriptStart" -> {
                     val battle = arg("battle", "true") == "true"
                     val server = arg("server", "KR")
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureAutoStart.kt
                     discardRun()
                     outsideWork {
-                        outsideCall("scriptStart", mapOf("battle" to JsonPrimitive(battle), "server" to JsonPrimitive(server))) { outside.scriptStart(battle, server) }
+                        outsideCall(
+                            "scriptStart",
+                            mapOf(
+                                "battle" to JsonPrimitive(battle),
+                                "server" to JsonPrimitive(server),
+                            ),
+                        ) { outside.scriptStart(battle, server) }
                     }
                     if (battle && arg("startRun", "true") == "true") startRun(server)
                 }
+
                 "startRunSession" -> {
                     val server = arg("server", "KR")
                     if (arg("once", "false") != "true" || (!sessionStarted && stored.state(server) != null)) {
@@ -359,6 +437,7 @@ internal class CaptureReplayHarness(
                         sessionStarted = true
                     }
                 }
+
                 "scriptEnd" -> {
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     outsideCall("scriptEnd") { outside.scriptEnd() }
@@ -366,6 +445,7 @@ internal class CaptureReplayHarness(
                     runSession.stopCollection(state)
                     traceRun("stopCollection", state)
                 }
+
                 "finishRun" -> {
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     outsideCall("scriptEnd") { outside.scriptEnd() }
@@ -380,7 +460,9 @@ internal class CaptureReplayHarness(
                     extra["entryAccountId"] = JsonPrimitive(id.takeIf { gains != null })
                     extra["entryAccountName"] = JsonPrimitive(name.takeIf { gains != null })
                 }
+
                 "discardRun" -> discardRun()
+
                 "deleteAccount" -> {
                     val id = arg("id")
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
@@ -388,22 +470,26 @@ internal class CaptureReplayHarness(
                     outsideCall("delete", mapOf("id" to JsonPrimitive(id))) { outside.delete(id) }
                     stored.delete(id)
                 }
+
                 "deleteAll" -> {
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     pending.clear()
                     outsideCall("clear") { outside.clear() }
                     stored.clear()
                 }
+
                 "deleteOutsideEntry" -> {
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     val id = arg("id")
                     outsideWork { outsideCall("deleteEntry", textWithUnits("id", id)) { outside.deleteEntry(id) } }
                     runCatching { logs.delete(id) }
                 }
+
                 "clearOutsideEntries" -> {
                     outsideWork { outsideCall("clear") { outside.clear() } }
                     runCatching { logs.clear() }
                 }
+
                 "rename" -> {
                     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
                     val id = arg("id")
@@ -411,11 +497,17 @@ internal class CaptureReplayHarness(
                     outsideCall("publish") { outside.publish() }
                     scheduleSave(id)
                 }
+
                 "save" -> extra["written"] = save(op.args["id"])
+
                 "flush" -> extra["written"] = flush()
+
                 "tick" -> Unit
+
                 "stashFile" -> stash[arg("slot")] = File(root, arg("path")).readBytes()
+
                 "unstashFile" -> File(root, arg("path")).writeBytes(stash.getValue(arg("slot")))
+
                 else -> error("unknown op ${op.name}")
             }
         } catch (t: Throwable) {
@@ -434,7 +526,9 @@ internal class CaptureReplayHarness(
     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
     private fun startRun(server: String) {
         outsideWork {
-            outsideCall("scriptStart", mapOf("battle" to JsonPrimitive(true), "server" to JsonPrimitive(server))) { outside.scriptStart(battle = true, server = server) }
+            outsideCall("scriptStart", mapOf("battle" to JsonPrimitive(true), "server" to JsonPrimitive(server))) {
+                outside.scriptStart(battle = true, server = server)
+            }
         }
         startSession(server)
     }
@@ -443,16 +537,35 @@ internal class CaptureReplayHarness(
         val state = stored.state(server)
         val currentId = stored.currentId(server)
         runSession.start(running, state, currentId, server)
-        traceRun("start", state, mapOf("running" to JsonPrimitive(running), "currentId" to JsonPrimitive(currentId), "server" to JsonPrimitive(server)))
+        traceRun(
+            "start",
+            state,
+            mapOf(
+                "running" to JsonPrimitive(running),
+                "currentId" to JsonPrimitive(currentId),
+                "server" to JsonPrimitive(server),
+            ),
+        )
     }
 
     private fun traceRun(
-        call: String, state: AccountState?, fields: Map<String, JsonElement> = emptyMap(), gains: RunGains? = null,
-        delivered: Boolean = false, battle: CapturedBattle? = null,
+        call: String,
+        state: AccountState?,
+        fields: Map<String, JsonElement> = emptyMap(),
+        gains: RunGains? = null,
+        delivered: Boolean = false,
+        battle: CapturedBattle? = null,
     ) {
         val hook = onRun ?: return
         val step = currentStep ?: return
-        hook(RunTrace(step, call, state, fields, runSession.accountId, runSession.expectedServer, gains, delivered, battle, stored.indexRecord(time)))
+        hook(
+            RunTrace(
+                step, call, state, fields, runSession.accountId, runSession.expectedServer, gains, delivered, battle,
+                stored.indexRecord(
+                    time,
+                ),
+            ),
+        )
     }
 
     // app/src/main/java/io/github/fate_grand_automata/capture/CaptureTracker.kt
@@ -478,13 +591,21 @@ internal class CaptureReplayHarness(
             val now = time
             val tracing = onRoster != null && CaptureNames.path(target) in ROSTER_PATHS
             val diagnosticFile = File(captureDir, "diagnostics/friend-fields.json")
-            val diagnosticBefore = if (tracing) diagnosticFile.takeIf { it.isFile }?.readBytes()?.also { diagnosticFile.delete() } else null
+            val diagnosticBefore = if (tracing) {
+                diagnosticFile.takeIf {
+                    it.isFile
+                }?.readBytes()?.also { diagnosticFile.delete() }
+            } else {
+                null
+            }
             stored.recordFriendFields(target, body, now)
             val diagnostic = if (tracing) diagnosticFile.takeIf { it.isFile }?.readBytes() else null
             if (tracing && diagnostic == null && diagnosticBefore != null) diagnosticFile.writeBytes(diagnosticBefore)
             stored.recordSupportListShape(target, body, now)
             val rosterId = stored.friendTarget(target, body)
-            fun friendsFile() = rosterId?.let { File(captureDir, "accounts/$it/friends.json") }?.takeIf { it.isFile }?.readBytes()
+            fun friendsFile() = rosterId?.let {
+                File(captureDir, "accounts/$it/friends.json")
+            }?.takeIf { it.isFile }?.readBytes()
             fun rosterEntry() = rosterId?.let { id -> stored.accounts(now).firstOrNull { it.id == id } }
             val countBefore = if (tracing) rosterEntry()?.friendCount else null
             val friendsBefore = if (tracing) friendsFile() else null
@@ -507,7 +628,9 @@ internal class CaptureReplayHarness(
                     put("friendUpdatedAt", entry?.friendUpdatedAt)
                 }
             }
-            if (rosterId != null && (rosterChanged || stored.isUnsaved(rosterId) || stored.currentServers != previousServers)) {
+            if (rosterId != null &&
+                (rosterChanged || stored.isUnsaved(rosterId) || stored.currentServers != previousServers)
+            ) {
                 scheduleSave(rosterId)
             }
             val ownId = AccountRouting.bodyUserId(target, body)
@@ -550,25 +673,53 @@ internal class CaptureReplayHarness(
                     else -> "changed"
                 },
             )
-            extra["newLogin"] = JsonPrimitive(response.next != null && response.next.rawLoginResponse !== response.previous?.rawLoginResponse)
+            extra["newLogin"] =
+                JsonPrimitive(
+                    response.next != null && response.next.rawLoginResponse !== response.previous?.rawLoginResponse,
+                )
             runSession.collect(target, body, response.previous, response.next, response.id)
             val delivers = CaptureNames.path(target) == "battle/result" && runSession.collectingFor(response.id) &&
                 (runSession.expectedServer == null || CaptureNames.server(target) == runSession.expectedServer)
             val battle = if (delivers) CapturedBattle.parse(body, response.previous) else null
             if (delivers) extra["capturedBattle"] = JsonPrimitive(battle.toString())
-            traceRun("collect", null, mapOf("routedId" to JsonPrimitive(response.id), "server" to JsonPrimitive(CaptureNames.server(target))),
-                delivered = delivers, battle = battle)
+            traceRun(
+                "collect",
+                null,
+                mapOf(
+                    "routedId" to JsonPrimitive(response.id),
+                    "server" to JsonPrimitive(CaptureNames.server(target)),
+                ),
+                delivered = delivers,
+                battle = battle,
+            )
             outsideWork {
-                outsideCall("collect", mapOf("path" to JsonPrimitive(CaptureNames.path(target)), "server" to JsonPrimitive(CaptureNames.server(target)),
-                    "id" to JsonPrimitive(response.id))) { outside.collect(target, response) }
+                outsideCall(
+                    "collect",
+                    mapOf(
+                        "path" to JsonPrimitive(CaptureNames.path(target)),
+                        "server" to JsonPrimitive(CaptureNames.server(target)),
+                        "id" to JsonPrimitive(response.id),
+                    ),
+                ) { outside.collect(target, response) }
             }
-            if (response.next !== response.previous || stored.currentId != previousCurrent || stored.currentServers != previousServers || stored.isUnsaved(response.id)) {
+            if (response.next !== response.previous || stored.currentId != previousCurrent ||
+                stored.currentServers != previousServers ||
+                stored.isUnsaved(response.id)
+            ) {
                 scheduleSave(response.id)
             }
             extra["summary"] = stored.summary(response.id, now)?.let(::summaryJson) ?: JsonNull
             extra["displayName"] = JsonPrimitive(stored.displayName(response.id))
             extra["gameName"] = JsonPrimitive(
-                ((stored.stateOf(response.id)?.tables?.get("userGame")?.firstOrNull() as? JsonObject)?.get("name") as? JsonPrimitive)?.contentOrNull,
+                (
+                    (
+                        stored.stateOf(
+                            response.id,
+                        )?.tables?.get(
+                            "userGame",
+                        )?.firstOrNull() as? JsonObject
+                        )?.get("name") as? JsonPrimitive
+                    )?.contentOrNull,
             )
         } catch (t: Throwable) {
             val reason =
@@ -578,7 +729,8 @@ internal class CaptureReplayHarness(
         return stepRecord("response", extra)
     }
 
-    private fun summaryJson(summary: AccountSummary): JsonElement = json.encodeToJsonElement(AccountSummary.serializer(), summary)
+    private fun summaryJson(summary: AccountSummary): JsonElement =
+        json.encodeToJsonElement(AccountSummary.serializer(), summary)
 
     private fun stepRecord(kind: String, fields: Map<String, JsonElement>): JsonObject = buildJsonObject {
         put("op", kind)
@@ -586,20 +738,56 @@ internal class CaptureReplayHarness(
         fields.forEach { (key, value) -> put(key, value) }
         put("current", stored.currentId)
         put("currentServers", JsonObject(stored.currentServers.toSortedMap().mapValues { JsonPrimitive(it.value) }))
-        put("resident", buildJsonArray { stored.ids.sorted().filter { stored.residentState(it) != null }.forEach { add(JsonPrimitive(it)) } })
-        put("unsaved", buildJsonArray { stored.ids.sorted().filter(stored::isUnsaved).forEach { add(JsonPrimitive(it)) } })
+        put(
+            "resident",
+            buildJsonArray {
+                stored.ids.sorted().filter { stored.residentState(it) != null }.forEach { add(JsonPrimitive(it)) }
+            },
+        )
+        put(
+            "unsaved",
+            buildJsonArray {
+                stored.ids.sorted().filter(stored::isUnsaved).forEach { add(JsonPrimitive(it)) }
+            },
+        )
         put("pendingSaves", buildJsonArray { pending.keys.sorted().forEach { add(JsonPrimitive(it)) } })
-        put("outsideOpen", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(OutsideLogEntry.serializer()), outside.openEntries.value.sortedWith(entryOrder)))
-        put("outsideClosed", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(OutsideLogEntry.serializer()), closed.sortedWith(entryOrder)))
+        put(
+            "outsideOpen",
+            json.encodeToJsonElement(
+                kotlinx.serialization.builtins.ListSerializer(OutsideLogEntry.serializer()),
+                outside.openEntries.value.sortedWith(entryOrder),
+            ),
+        )
+        put(
+            "outsideClosed",
+            json.encodeToJsonElement(
+                kotlinx.serialization.builtins.ListSerializer(OutsideLogEntry.serializer()),
+                closed.sortedWith(entryOrder),
+            ),
+        )
         closed.clear()
-        put("files", buildJsonObject {
-            fileBytes().forEach { (path, content) -> put(path, buildJsonObject { put("sha256", sha256(content)); put("len", content.size) }) }
-        })
+        put(
+            "files",
+            buildJsonObject {
+                fileBytes().forEach { (path, content) ->
+                    put(
+                        path,
+                        buildJsonObject {
+                            put("sha256", sha256(content))
+                            put("len", content.size)
+                        },
+                    )
+                }
+            },
+        )
     }
 
     private fun fileBytes(): Map<String, ByteArray> {
         val out = sortedMapOf<String, ByteArray>()
-        root.walkTopDown().filter { it.isFile }.forEach { out[it.relativeTo(root).invariantSeparatorsPath] = it.readBytes() }
+        root.walkTopDown().filter { it.isFile }.forEach {
+            out[it.relativeTo(root).invariantSeparatorsPath] =
+                it.readBytes()
+        }
         return out
     }
 
@@ -607,11 +795,16 @@ internal class CaptureReplayHarness(
         put("sha256", sha256(content))
         put("len", content.size)
         val text = String(content, Charsets.UTF_8)
-        if (text.toByteArray(Charsets.UTF_8).contentEquals(content)) put("utf8", text)
-        else put("base64", java.util.Base64.getEncoder().encodeToString(content))
+        if (text.toByteArray(Charsets.UTF_8).contentEquals(content)) {
+            put("utf8", text)
+        } else {
+            put("base64", java.util.Base64.getEncoder().encodeToString(content))
+        }
     }
 
-    private fun sha256(content: ByteArray) = MessageDigest.getInstance("SHA-256").digest(content).joinToString("") { "%02x".format(it) }
+    private fun sha256(content: ByteArray) = MessageDigest.getInstance("SHA-256").digest(content).joinToString("") {
+        "%02x".format(it)
+    }
 
     private companion object {
         val ROSTER_PATHS = setOf("friend/top", "follower/list", "battle/result")
