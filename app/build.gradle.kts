@@ -233,11 +233,15 @@ abstract class CheckRustTools : DefaultTask() {
         val optOut = "This build type packages the Rust engine (design 0026). Install it, or build without the " +
             "engine with -Pfga.native=false (docs/agents/rust-native.md, \"Which builds carry the engine\")."
         val named = File(cargo.get())
-        val cargoExe = if (named.isAbsolute) named.takeIf { it.isFile } else System.getenv("PATH").orEmpty()
-            .split(File.pathSeparatorChar)
-            .filter { it.isNotEmpty() }
-            .flatMap { dir -> listOf(File(dir, "cargo"), File(dir, "cargo.exe")) }
-            .firstOrNull { it.isFile }
+        val cargoExe = if (named.isAbsolute) {
+            named.takeIf { it.isFile }
+        } else {
+            System.getenv("PATH").orEmpty()
+                .split(File.pathSeparatorChar)
+                .filter { it.isNotEmpty() }
+                .flatMap { dir -> listOf(File(dir, "cargo"), File(dir, "cargo.exe")) }
+                .firstOrNull { it.isFile }
+        }
         if (cargoExe == null) throw GradleException("cargo was not found (not in ~/.cargo/bin, not on PATH). $optOut")
         val (exit, output) = try {
             val process = ProcessBuilder(cargoExe.path, "ndk", "--version").redirectErrorStream(true).start()
@@ -248,7 +252,7 @@ abstract class CheckRustTools : DefaultTask() {
         }
         if (exit != 0) {
             throw GradleException(
-                "cargo-ndk is not installed (`cargo ndk --version`: ${output.trim().take(300)}). $optOut"
+                "cargo-ndk is not installed (`cargo ndk --version`: ${output.trim().take(300)}). $optOut",
             )
         }
         // docs/agents/rust-native.md
@@ -257,7 +261,7 @@ abstract class CheckRustTools : DefaultTask() {
             File(explicit).also {
                 if (!File(it, "source.properties").isFile) {
                     throw GradleException(
-                        "ANDROID_NDK_HOME is $explicit, which holds no NDK (no source.properties). $optOut"
+                        "ANDROID_NDK_HOME is $explicit, which holds no NDK (no source.properties). $optOut",
                     )
                 }
             }
@@ -310,7 +314,7 @@ if (engineRegistered) {
         )
         pinnedNdk.set(
             providers.fileContents(
-                rootProject.layout.projectDirectory.file("native/ndk-version.txt")
+                rootProject.layout.projectDirectory.file("native/ndk-version.txt"),
             ).asText.map { text ->
                 text.lines().map { it.trim() }.single { it.isNotEmpty() && !it.startsWith("#") }
             },
@@ -481,9 +485,11 @@ abstract class ProvideOcrModel : DefaultTask() {
         fun pinned(key: String) = pin.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
             ?: throw GradleException("${pinFile.get().asFile.name} has no $key")
         val name = pinned("file")
-        if (!Regex("""[A-Za-z0-9._-]+\.onnx""").matches(name)) throw GradleException(
-            "model file name '$name' is not a plain .onnx name"
-        )
+        if (!Regex("""[A-Za-z0-9._-]+\.onnx""").matches(name)) {
+            throw GradleException(
+                "model file name '$name' is not a plain .onnx name",
+            )
+        }
         val sha256 = pinned("sha256").lowercase()
         if (!Regex("[0-9a-f]{64}").matches(sha256)) throw GradleException("sha256 '$sha256' is not 64 hex digits")
         val size = pinned("size").toLongOrNull()?.takeIf { it > 0 }
@@ -543,7 +549,7 @@ abstract class ProvideOcrModel : DefaultTask() {
                 temp.toPath(),
                 file.toPath(),
                 StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE
+                StandardCopyOption.ATOMIC_MOVE,
             )
         } catch (e: java.io.IOException) {
             logger.warn("OCR model: could not keep a copy in $file: ${e.message}")
@@ -551,7 +557,9 @@ abstract class ProvideOcrModel : DefaultTask() {
     }
 
     private fun httpsUri(text: String, what: String): URI {
-        val uri = try { URI(text) } catch (e: java.net.URISyntaxException) {
+        val uri = try {
+            URI(text)
+        } catch (e: java.net.URISyntaxException) {
             throw GradleException("$what '$text' is not a URL: ${e.message}")
         }
         if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrEmpty()) {
@@ -573,16 +581,18 @@ abstract class ProvideOcrModel : DefaultTask() {
                 if (status in 300..399) {
                     val location = connection.getHeaderField("Location")
                         ?: throw GradleException(
-                            "OCR model download from $uri answered HTTP $status without a Location"
+                            "OCR model download from $uri answered HTTP $status without a Location",
                         )
-                    if (++redirects > 5) throw GradleException(
-                        "OCR model download from $url was redirected more than 5 times"
-                    )
+                    if (++redirects > 5) {
+                        throw GradleException(
+                            "OCR model download from $url was redirected more than 5 times",
+                        )
+                    }
                     val next = try {
                         uri.resolve(URI(location))
                     } catch (e: java.net.URISyntaxException) {
                         throw GradleException(
-                            "A redirect of the OCR model download to '$location' is not a URL: ${e.message}"
+                            "A redirect of the OCR model download to '$location' is not a URL: ${e.message}",
                         )
                     }
                     uri = httpsUri(next.toString(), "A redirect of the OCR model download to")
@@ -597,9 +607,11 @@ abstract class ProvideOcrModel : DefaultTask() {
                             val read = input.read(buffer)
                             if (read < 0) break
                             total += read
-                            if (total > size) throw GradleException(
-                                "OCR model download from $url is longer than the pinned $size bytes"
-                            )
+                            if (total > size) {
+                                throw GradleException(
+                                    "OCR model download from $url is longer than the pinned $size bytes",
+                                )
+                            }
                             output.write(buffer, 0, read)
                         }
                     }
@@ -613,9 +625,11 @@ abstract class ProvideOcrModel : DefaultTask() {
 
     private fun check(file: File, size: Long, sha256: String) {
         val actualSize = file.length()
-        if (actualSize != size) throw GradleException(
-            "OCR model has $actualSize bytes, the pin says $size (truncated or another file)"
-        )
+        if (actualSize != size) {
+            throw GradleException(
+                "OCR model has $actualSize bytes, the pin says $size (truncated or another file)",
+            )
+        }
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
             val buffer = ByteArray(1 shl 16)
@@ -681,11 +695,17 @@ abstract class CheckEngineApk : DefaultTask() {
 
     @TaskAction
     fun check() {
-        val found = archives.files.filter { it.isFile && (it.name.endsWith(".apk") ||
-            it.name.endsWith(".aab")) }.sortedBy { it.name }
-        if (found.isEmpty()) throw GradleException(
-            "No APK or bundle in ${archives.files}; cannot check that it carries the Rust engine"
-        )
+        val found = archives.files.filter {
+            it.isFile && (
+                it.name.endsWith(".apk") ||
+                    it.name.endsWith(".aab")
+                )
+        }.sortedBy { it.name }
+        if (found.isEmpty()) {
+            throw GradleException(
+                "No APK or bundle in ${archives.files}; cannot check that it carries the Rust engine",
+            )
+        }
         val problems = mutableListOf<String>()
         for (archive in found) {
             val names = ZipFile(archive).use { zip -> zip.entries().asSequence().map { it.name }.toSet() }
@@ -726,9 +746,11 @@ abstract class CheckRustKeepRules : DefaultTask() {
     @TaskAction
     fun check() {
         val seeds = seedsFile.get().asFile
-        if (!seeds.isFile) throw GradleException(
-            "R8 wrote no ${seeds.path}; cannot check that RustSensing and RustCapture keep their native methods"
-        )
+        if (!seeds.isFile) {
+            throw GradleException(
+                "R8 wrote no ${seeds.path}; cannot check that RustSensing and RustCapture keep their native methods",
+            )
+        }
         val seedLines = seeds.readLines().map { it.trim() }.toSet()
         val sensing = "io.github.fate_grand_automata.sensing.RustSensing"
         val capture = "io.github.fate_grand_automata.capture.RustCapture"
@@ -753,7 +775,7 @@ abstract class CheckRustKeepRules : DefaultTask() {
         )
         val missing =
             wanted.flatMap { (cls, natives) -> listOf(cls, "$cls: $cls INSTANCE") + natives.map { "$cls: $it" } }
-            .filterNot { it in seedLines }
+                .filterNot { it in seedLines }
         val classLines = mappingFile.get().asFile.useLines { lines -> lines.filter { it.endsWith(":") }.toSet() }
         val renamed = wanted.keys.filterNot { "$it -> $it:" in classLines }
         if (missing.isNotEmpty() || renamed.isNotEmpty()) {
@@ -761,10 +783,12 @@ abstract class CheckRustKeepRules : DefaultTask() {
                 "R8 did not keep RustSensing and RustCapture for JNI (check app/proguard-rust.pro). " +
                     "Missing from ${seeds.path}: $missing" +
                     (
-                        if (renamed.isNotEmpty())
+                        if (renamed.isNotEmpty()) {
                             "; ${mappingFile.get().asFile.path} does not map $renamed to themselves"
-                            else ""
-                    ),
+                        } else {
+                            ""
+                        }
+                        ),
             )
         }
         stamp.get().asFile.writeText("ok\n")
@@ -801,9 +825,11 @@ val engineApkEntries: List<String> = run {
             val named = template.replace("{model_stem}", stem).replace("{model}", ocrModelFileName)
                 .replace("{korean_model_stem}", koreanStem).replace("{korean_model}", koreanOcrModelFileName)
             val entry = if (abi != null) named.replace("{abi}", abi) else named
-            if ('{' in entry || '}' in entry) throw GradleException(
-                "Unknown placeholder in ${listFile.path}: $template"
-            )
+            if ('{' in entry || '}' in entry) {
+                throw GradleException(
+                    "Unknown placeholder in ${listFile.path}: $template",
+                )
+            }
             entry
         }
     }
@@ -852,7 +878,7 @@ if (engineRegistered) {
                 archives.from(
                     variant.artifacts.get(SingleArtifact.APK).map { dir ->
                         dir.asFileTree.matching { include("*.apk") }
-                    }
+                    },
                 )
                 entryPrefix.set("")
                 buildConfigSources.from(layout.buildDirectory.dir("generated/source/buildConfig/${variant.name}"))
@@ -905,7 +931,7 @@ androidComponents {
             com.android.build.api.variant.BuildConfigField(
                 "boolean",
                 carries.toString(),
-                "the variant packages the Rust engine"
+                "the variant packages the Rust engine",
             ),
         )
         variant.buildConfigFields?.put(
@@ -913,7 +939,7 @@ androidComponents {
             com.android.build.api.variant.BuildConfigField(
                 "boolean",
                 scoreScan.toString(),
-                "the owner's support score scan is offered"
+                "the owner's support score scan is offered",
             ),
         )
         if (scoreScan) {
@@ -961,16 +987,20 @@ val stableVersionName = versionProperty("stable.versionName").also {
 }
 val stableVersionCode = versionProperty("stable.versionCode").toInt()
 val betaVersionName = versionProperty("beta.versionName").also {
-    if (!Regex("""\d+\.\d+\.\d+-beta\.\d+""").matches(it)) throw GradleException(
-        "beta.versionName must be X.Y.Z-beta.N, got $it"
-    )
+    if (!Regex("""\d+\.\d+\.\d+-beta\.\d+""").matches(it)) {
+        throw GradleException(
+            "beta.versionName must be X.Y.Z-beta.N, got $it",
+        )
+    }
 }
 val betaVersionCode = versionProperty("beta.versionCode").toInt().also { code ->
     val (major, minor, patch, beta) = Regex("""(\d+)\.(\d+)\.(\d+)-beta\.(\d+)""").find(betaVersionName)!!.destructured
     val expected = major.toInt() * 1_000_000 + minor.toInt() * 1000 + patch.toInt() * 100 + beta.toInt()
-    if (code != expected) throw GradleException(
-        "beta.versionCode $code does not match $betaVersionName (expected $expected)"
-    )
+    if (code != expected) {
+        throw GradleException(
+            "beta.versionCode $code does not match $betaVersionName (expected $expected)",
+        )
+    }
 }
 val envVersionName: String? = System.getenv("FGA_VERSION_NAME")
 val envVersionCode: Int? = System.getenv("FGA_VERSION_CODE")?.toInt()
@@ -980,8 +1010,12 @@ androidComponents {
         val beta = variant.buildType == "beta" || variant.buildType == "deviceTest"
         // #568
         val rust = variant.buildType == "rust"
-        val name = if (rust) "$betaVersionName-rust.$rustBuildNumber" else envVersionName
-            ?: if (beta) betaVersionName else stableVersionName
+        val name = if (rust) {
+            "$betaVersionName-rust.$rustBuildNumber"
+        } else {
+            envVersionName
+                ?: if (beta) betaVersionName else stableVersionName
+        }
         val code = if (rust) betaVersionCode else envVersionCode ?: if (beta) betaVersionCode else stableVersionCode
         variant.outputs.forEach { output ->
             output.versionName.set(name)
@@ -1065,20 +1099,22 @@ abstract class SignRotatedApk : DefaultTask() {
         val storeFile = File(prop("storeFile"))
         if (!storeFile.isFile) {
             throw GradleException(
-                "Release keystore not found: ${storeFile.path} (storeFile in ${propsFile.path}). See $guide."
+                "Release keystore not found: ${storeFile.path} (storeFile in ${propsFile.path}). See $guide.",
             )
         }
         val lineageFile = lineage.get().asFile
         if (!lineageFile.isFile) {
             throw GradleException(
-                "Key rotation lineage not found: ${lineageFile.path}. See app/signing/README.md and $guide."
+                "Key rotation lineage not found: ${lineageFile.path}. See app/signing/README.md and $guide.",
             )
         }
         val debugStore = debugKeystore.get().asFile
         val jar = File(sdkDirectory.get().asFile, "build-tools/${buildToolsVersion.get()}/lib/apksigner.jar")
-        if (!jar.isFile) throw GradleException(
-            "apksigner.jar not found: ${jar.path}. Install Android build-tools ${buildToolsVersion.get()}."
-        )
+        if (!jar.isFile) {
+            throw GradleException(
+                "apksigner.jar not found: ${jar.path}. Install Android build-tools ${buildToolsVersion.get()}.",
+            )
+        }
 
         val signed = File(apkFile.parentFile, apkFile.name + ".rotated")
         val javaExe = File(System.getProperty("java.home"), "bin/java").path
@@ -1267,7 +1303,6 @@ dependencies {
     implementation(project(":scripts"))
     implementation(project(":prefs"))
 
-
     implementation(libs.kotlin.stdlib)
 
     implementation(libs.androidx.appcompat)
@@ -1282,7 +1317,6 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.lifecycle.viewmodel.savedstate)
     implementation(libs.lifecycle.viewmodel.compose)
-
 
     implementation(libs.kotlinx.serialization.json)
 
@@ -1309,8 +1343,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
-
-
 
     implementation(libs.accompanist.permissions)
 
@@ -1375,7 +1407,7 @@ tasks.withType<Test>().configureEach {
         layout.buildDirectory.file("generated/licenseAssets/LICENSE").get().asFile.path,
     )
     inputs.file(
-        layout.buildDirectory.file("generated/licenseAssets/LICENSE")
+        layout.buildDirectory.file("generated/licenseAssets/LICENSE"),
     ).withPathSensitivity(PathSensitivity.NONE).withPropertyName("licenseAsset")
     val rootLicense = rootProject.layout.projectDirectory.file("LICENSE")
     systemProperty("fga.rootLicense", rootLicense.asFile.path)
