@@ -327,6 +327,14 @@ class EngineApkJobTest(unittest.TestCase):
         self.assertNotRegex(header, r'(?m)^\s*continue-on-error\s*:', header)
 
 
+class MainCiSpotlessTest(unittest.TestCase):
+    def test_spotless_check_runs_before_the_unit_tests_in_the_build_job(self):
+        job = job_block(read(MAIN_CI), 'test-and-build')
+        self.assertRegex(job, r'run: \./gradlew spotlessCheck\s*\n')
+        self.assertLess(job.index('./gradlew spotlessCheck'), job.index(':app:testCiUnitTest'))
+        self.assertLess(job.index('./gradlew spotlessCheck'), job.index(':app:assembleCi'))
+
+
 class MainCiApkCheckTest(unittest.TestCase):
     def test_checks_the_ci_apk_without_engine_and_scan(self):
         job = job_block(read(MAIN_CI), 'test-and-build')

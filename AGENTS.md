@@ -82,6 +82,7 @@ Before the planner merges a PR with a risky change, a separate verification agen
 ./gradlew lint                   # abortOnError = false, so lint never fails the build
 ./gradlew dependencyUpdates      # ben-manes versions plugin
 ./gradlew spotlessApply          # run before committing Kotlin
+./gradlew spotlessCheck          # Main CI runs this and refuses unformatted Kotlin
 ```
 
 Unit tests live in three modules, next to the code they cover: `scripts` (plain JVM; JUnit 5, assertk, mockk), `app` (Robolectric and Roborazzi; `:app:testCiUnitTest`) and `prefs` (`:prefs:testCiUnitTest`). `libautomata` has none.
