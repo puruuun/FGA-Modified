@@ -72,7 +72,8 @@ class SupportImageLookupTest {
     @Test fun `an unreleased item keeps its Japanese name even if regional numbers collide`() {
         val olga = record(4000100, 444, "Ｕ－オルガマリー")
         val unrelated = record(999999, 444, "다른 서번트")
-        val result = SupportImageCatalog.merge(SupportCatalogKind.Servant, listOf(olga), listOf(unrelated), emptyList()).single()
+        val result =
+            SupportImageCatalog.merge(SupportCatalogKind.Servant, listOf(olga), listOf(unrelated), emptyList()).single()
         assertEquals("Ｕ－オルガマリー", result.name)
         assertTrue(SupportImageCatalog.search(listOf(result), "다른").isEmpty())
         assertTrue(SupportImageCatalog.search(listOf(result), "u 올가").isEmpty())
@@ -80,15 +81,33 @@ class SupportImageLookupTest {
     }
     @Test fun `same names with different classes remain separate choices`() {
         val variants = listOf(record(301300,70,"스카사하","lancer"), record(602400,133,"스카사하","assassin"))
-        val results = SupportImageCatalog.search(SupportImageCatalog.merge(SupportCatalogKind.Servant, variants, variants, variants), "스카사하")
-        assertEquals(listOf(70,133), results.map { it.number }); assertEquals(2, results.map { it.className }.toSet().size)
+        val results = SupportImageCatalog.search(
+            SupportImageCatalog.merge(SupportCatalogKind.Servant, variants, variants, variants),
+            "스카사하"
+        )
+        assertEquals(listOf(70,133), results.map { it.number }); assertEquals(
+            2,
+            results.map { it.className }.toSet().size
+        )
     }
     @Test fun `number lookup is exact and unicode names ignore case spacing and punctuation`() {
-        val all = SupportImageCatalog.merge(SupportCatalogKind.Servant, listOf(jp,record(2,900,"Other")), emptyList(), emptyList())
+        val all = SupportImageCatalog.merge(
+            SupportCatalogKind.Servant,
+            listOf(jp,record(2,900,"Other")),
+            emptyList(),
+            emptyList()
+        )
         assertEquals(90, SupportImageCatalog.search(all,"９０").single().number)
         assertEquals(90, SupportImageCatalog.search(all,"ネロ クラウディウス ブライド").single().number)
         assertTrue(SupportImageCatalog.search(all,"9").isEmpty())
-        for (bad in listOf("", "   ", "///", "0", "2147483648", "99999999999999")) assertFailsWith<PortraitImportException> { SupportImageCatalog.search(all,bad) }
+        for (bad in listOf(
+            "",
+            "   ",
+            "///",
+            "0",
+            "2147483648",
+            "99999999999999"
+        )) assertFailsWith<PortraitImportException> { SupportImageCatalog.search(all,bad) }
     }
     @Test fun `search does not silently truncate large result sets`() {
         val records = (1..201).map { record(it,it,"Test $it") }
@@ -107,7 +126,10 @@ class SupportImageLookupTest {
         val jpCe=record(9400340,34,"カレイドスコープ"); val krCe=record(9400340,34,"컬라이더스코프")
         val all=SupportImageCatalog.merge(SupportCatalogKind.CE,listOf(jpCe),listOf(krCe),emptyList())
         for (query in listOf("34","컬라이더","カレイド")) {
-            val hit=SupportImageCatalog.search(all,query).single();assertEquals(9400340,hit.id);assertEquals("No.34 컬라이더스코프",hit.folderName)
+            val hit=SupportImageCatalog.search(all,query).single();assertEquals(9400340,hit.id);assertEquals(
+                "No.34 컬라이더스코프",
+                hit.folderName
+            )
         }
     }
     @Test fun `large regional campaign numbers do not break the entire CE catalog`() {
@@ -135,7 +157,10 @@ class SupportImageLookupTest {
         assertTrue(source.calls.isEmpty())
     }
     @Test fun `JP art wins and stops before other servers`() = runBlocking {
-        val source=Source();source.details["JP"]=detail().replace("}}}}", "},\"2\":{\"2\":\"https://static.atlasacademy.io/JP/Faces/f_1006002.png\"}}}}")
+        val source=Source();source.details["JP"]=detail().replace(
+            "}}}}",
+            "},\"2\":{\"2\":\"https://static.atlasacademy.io/JP/Faces/f_1006002.png\"}}}}"
+        )
         source.details["KR"]=detail("KR")
         val pictures=SupportImageLookup(source).portraits(entry())
         assertEquals(2,pictures.size)
@@ -154,22 +179,35 @@ class SupportImageLookupTest {
     @Test fun `wrong identity and wrong image families stop before storage`() {
         assertFailsWith<PortraitImportException> { SupportAssetMetadata.parse(detail(id=999),entry(),"JP") }
         assertFailsWith<PortraitImportException> { SupportAssetMetadata.parse(detail("KR"),entry(),"JP") }
-        assertFailsWith<PortraitImportException> { SupportAssetMetadata.parse(detail().replace("Faces/","CharaGraph/"),entry(),"JP") }
+        assertFailsWith<PortraitImportException> {
+            SupportAssetMetadata.parse(detail().replace("Faces/","CharaGraph/"),entry(),"JP")
+        }
         val ce=entry(SupportCatalogKind.CE)
         assertEquals(1,SupportAssetMetadata.parse(detail(kind=SupportCatalogKind.CE),ce,"JP").size)
-        assertFailsWith<PortraitImportException> { SupportAssetMetadata.parse(detail(kind=SupportCatalogKind.CE).replace("EquipFaces/","Faces/"),ce,"JP") }
+        assertFailsWith<PortraitImportException> {
+            SupportAssetMetadata.parse(detail(kind=SupportCatalogKind.CE).replace("EquipFaces/","Faces/"),ce,"JP")
+        }
     }
     @Test fun `unsupported or empty asset data never generates a speculative crop`() = runBlocking {
         val source=Source();source.details["JP"]="""{"id":100600,"type":"normal","extraAssets":{}}"""
-        assertEquals(PortraitImportError.Image, assertFailsWith<PortraitImportException> { SupportImageLookup(source).portraits(entry()) }.reason)
+        assertEquals(
+            PortraitImportError.Image,
+            assertFailsWith<PortraitImportException> { SupportImageLookup(source).portraits(entry()) }.reason
+        )
         source.details.clear()
-        assertEquals(PortraitImportError.NotFound,assertFailsWith<PortraitImportException> { SupportImageLookup(source).portraits(entry()) }.reason)
+        assertEquals(
+            PortraitImportError.NotFound,
+            assertFailsWith<PortraitImportException> { SupportImageLookup(source).portraits(entry()) }.reason
+        )
     }
     @Test fun `generated CE folders and ordinary filenames display without truncating No dot`() {
         assertEquals("No.34 컬라이더스코프",ServantPortraitFolder.displayName("No.34 컬라이더스코프"))
         assertEquals("Kaleidoscope",ServantPortraitFolder.displayName("Kaleidoscope.png"))
         assertEquals("No.34 Test",ServantPortraitFolder.displayName("No.34 Test.PNG"))
-        assertEquals(setOf("No.34 새 이름","Black Grail.png"),ServantPortraitFolder.renameSelections(setOf("No.34 Old","Black Grail.png"),34,"No.34 새 이름"))
+        assertEquals(
+            setOf("No.34 새 이름","Black Grail.png"),
+            ServantPortraitFolder.renameSelections(setOf("No.34 Old","Black Grail.png"),34,"No.34 새 이름")
+        )
         assertEquals("No.34 새 이름",ServantPortraitFolder.resolve("No.34 Old",listOf("No.34 새 이름")))
     }
     @Test fun `ascension alias finds both Melusine versions even when a basic name already matches`() = runBlocking {
@@ -203,7 +241,8 @@ class SupportImageLookupTest {
         )
         return source
     }
-    @Test fun `KR-missing servant is found by both dictionary names and aliases and keeps its JP display`() = runBlocking {
+    @Test
+    fun `KR-missing servant is found by both dictionary names and aliases and keeps its JP display`() = runBlocking {
         val lookup = SupportImageLookup(dictSource())
         for (query in listOf("카구야", "옥토", "료기", "료기시키", "옥토끼 카구야", "미실장별명")) {
             val hit = lookup.search(SupportCatalogKind.Servant, query, "ko-KR").single()
@@ -218,14 +257,18 @@ class SupportImageLookupTest {
         assertEquals(90, lookup.search(SupportCatalogKind.Servant, "지속별명", "ko-KR").single().number)
         assertEquals(90, lookup.search(SupportCatalogKind.Servant, "네로", "ko-KR").single().number)
         val aliasesOnly = dictSource().apply { dictionary = SupportKoreanDictionary(aliases = dictionary.aliases) }
-        assertEquals(90, SupportImageLookup(aliasesOnly).search(SupportCatalogKind.Servant, "지속별명", "ko-KR").single().number)
+        assertEquals(
+            90,
+            SupportImageLookup(aliasesOnly).search(SupportCatalogKind.Servant, "지속별명", "ko-KR").single().number
+        )
     }
     @Test fun `number and CE searches do not use the dictionary`() = runBlocking {
         val source = dictSource()
         assertEquals(448, SupportImageLookup(source).search(SupportCatalogKind.Servant, "448", "ko-KR").single().number)
         assertFalse("ko-names" in source.calls)
         source.calls.clear()
-        source.dictionary = SupportKoreanDictionary(names = mapOf(2301100 to setOf("옥토끼")), aliases = mapOf(2301100 to setOf("미실장별명")))
+        source.dictionary =
+            SupportKoreanDictionary(names = mapOf(2301100 to setOf("옥토끼")), aliases = mapOf(2301100 to setOf("미실장별명")))
         assertTrue(SupportImageLookup(source).search(SupportCatalogKind.CE, "옥토끼", "ko-KR").isEmpty())
         assertTrue(SupportImageLookup(source).search(SupportCatalogKind.CE, "미실장별명", "ko-KR").isEmpty())
         assertFalse("ko-names" in source.calls)
@@ -235,7 +278,9 @@ class SupportImageLookupTest {
         assertEquals(90, SupportImageLookup(source).search(SupportCatalogKind.Servant, "ネロ", "ko-KR").single().number)
         assertTrue(SupportImageLookup(source).search(SupportCatalogKind.Servant, "옥토끼", "ko-KR").isEmpty())
     }
-    @Test fun `non-Korean language with a failing KR catalog still searches and applies dictionary names and aliases`() = runBlocking {
+    @Test
+    fun `non-Korean language with a failing KR catalog still searches and applies dictionary names and aliases`() =
+        runBlocking {
         val source = dictSource(); source.failKr = true
         val lookup = SupportImageLookup(source)
         assertEquals(tamamo, lookup.search(SupportCatalogKind.Servant, "카구야", "ja").single().id)
@@ -288,7 +333,11 @@ class SupportImageLookupTest {
             """{"servants":[{"id":1,"ko":["a"],"aliases":[3]}]}""",
             """{"servants":[{"id":1,"ko":["a"],"aliases":[null]}]}""",
             """{"servants":[{"id":1,"ko":["a"],"aliases":[true]}]}""")) {
-            assertEquals(PortraitImportError.Metadata, assertFailsWith<PortraitImportException> { SupportKoreanNames.parse(bad) }.reason, bad)
+            assertEquals(
+                PortraitImportError.Metadata,
+                assertFailsWith<PortraitImportException> { SupportKoreanNames.parse(bad) }.reason,
+                bad
+            )
         }
     }
     private fun bundledDictionary(): SupportKoreanDictionary {
@@ -341,7 +390,10 @@ class SupportImageLookupTest {
         for (kind in SupportCatalogKind.entries) {
             val target = entry(kind)
             val source = Source()
-            source.details["JP"] = """{"id":${target.id},"type":"${if(kind==SupportCatalogKind.CE) "servantEquip" else "normal"}","extraAssets":{}}"""
+            source.details[
+                "JP"
+            ] =
+                """{"id":${target.id},"type":"${if(kind==SupportCatalogKind.CE) "servantEquip" else "normal"}","extraAssets":{}}"""
             source.details["NA"] = detail("NA",kind)
             assertTrue(SupportImageLookup(source).portraits(target).single().url.contains("/NA/"))
             assertEquals(listOf("JP","KR","NA"),source.calls.map { it.split(':')[1] })
@@ -349,7 +401,10 @@ class SupportImageLookupTest {
     }
     @Test fun `invalid JP identity fails without trying another server`() = runBlocking {
         val source = Source();source.details["JP"] = detail(id=999);source.details["KR"] = detail("KR")
-        assertEquals(PortraitImportError.Metadata,assertFailsWith<PortraitImportException> { SupportImageLookup(source).portraits(entry()) }.reason)
+        assertEquals(
+            PortraitImportError.Metadata,
+            assertFailsWith<PortraitImportException> { SupportImageLookup(source).portraits(entry()) }.reason
+        )
         assertEquals(listOf("detail:JP:100600"),source.calls)
     }
     @Test fun `search falls back to KR only after no JP result and supports regional campaign numbers`() = runBlocking {
@@ -386,7 +441,10 @@ class SupportImageLookupTest {
         val regional = ServantPortraitFolder.name(90,"지역 전용","KR")
         assertEquals(90,ServantPortraitFolder.number(regional))
         assertNull(ServantPortraitFolder.resolve(regional,listOf("No.90 기존 이미지","NA.No.90 다른 이미지")))
-        assertEquals(setOf("No.90 기존 이미지",regional),ServantPortraitFolder.renameSelections(setOf("No.90 기존 이미지","KR.No.90 예전 이름"),90,regional))
+        assertEquals(
+            setOf("No.90 기존 이미지",regional),
+            ServantPortraitFolder.renameSelections(setOf("No.90 기존 이미지","KR.No.90 예전 이름"),90,regional)
+        )
         assertEquals("KR.No.202022 새 이름",ServantPortraitFolder.resolve("KR.No.202022",listOf("KR.No.202022 새 이름")))
     }
 }

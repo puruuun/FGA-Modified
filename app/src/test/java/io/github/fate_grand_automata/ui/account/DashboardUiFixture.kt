@@ -37,7 +37,10 @@ internal class DashboardUiFixture {
                 "https://static.atlasacademy.io/test-only/servant/$id.png")
         }
         base.copy(servantData = faces, equipData = mapOf(9400010L to AtlasBasic(9400010,"샘플 예장","servantEquip")),
-            itemData = mapOf(6510L to AtlasBasic(6510,"무간의 톱니바퀴","skillLvUp"),6001L to AtlasBasic(6001,"검의 휘석","skillLvUp")))
+            itemData = mapOf(
+                6510L to AtlasBasic(6510,"무간의 톱니바퀴","skillLvUp"),
+                6001L to AtlasBasic(6001,"검의 휘석","skillLvUp")
+            ))
     }
     val state = dashboardState(
         "userGame" to """[{"name":"샘플 마스터","lv":160,"exp":1234567,"friendCode":"123456789","costMax":114,"friendKeep":100,
@@ -46,7 +49,8 @@ internal class DashboardUiFixture {
             "birthday":"PRIVATE-BIRTHDAY","message":"PRIVATE-MESSAGE"}]""",
         "tblUserGame" to """[{"createdAt":1700000000,"friendPoint":123456}]""",
         "userItem" to """[{"itemId":16,"num":6},{"itemId":100,"num":50},{"itemId":101,"num":23},{"itemId":104,"num":10},
-            {"itemId":102,"num":9},{"itemId":103,"num":8},{"itemId":6510,"num":60},{"itemId":6001,"num":40},{"itemId":999,"num":1}]""",
+            {"itemId":102,"num":9},{"itemId":103,"num":8},{"itemId":6510,"num":60},{"itemId":6001,"num":40},{"itemId":999,"num":1}]"""
+            ,
         "userSvt" to """[{"svtId":1},{"svtId":2},{"svtId":9400010},{"svtId":999}]""",
         "userSvtCollection" to (1..35).joinToString(",", "[", "]") {
             """{"svtId":$it,"status":2,"friendshipRank":${if(it==1) 15 else 10},"friendship":${10000-it},"treasureDeviceLv1":5,"skillLv1":10,"skillLv2":10,"skillLv3":9,"maxLv":120}"""
@@ -59,8 +63,34 @@ internal class DashboardUiFixture {
     @Composable fun More(weekly: ()->Unit = {}, gains: ()->Unit = {}, extract: ()->Unit = {}, download: ()->Unit = {},
         extractSummary: String = "", downloadSummary: String = "", captureOn: Boolean = true) {
         prefs.captureTrackerEnabled.set(captureOn)
-        MoreOptionsContent(prefs, "FGA", extractSummary, extract, { additionalFeaturesGroup(prefs,preview) }, {}, {}, {}, weekly, gains, {},
+        MoreOptionsContent(
+            prefs,
+            "FGA",
+            extractSummary,
+            extract,
+            { additionalFeaturesGroup(prefs,preview) },
+            {},
+            {},
+            {},
+            weekly,
+            gains,
+            {},
             downloadSummary = downloadSummary, downloadIcons = download,
-            additionalTools = { AdditionalToolsContent(listOf(CaptureAccount("fake","샘플 마스터",io.github.fate_grand_automata.scripts.capture.AccountSummary.from(state,100),200)), {}, {}, {}, captureOn) })
+            additionalTools = {
+                AdditionalToolsContent(
+                    listOf(
+                        CaptureAccount(
+                            "fake",
+                            "샘플 마스터",
+                            io.github.fate_grand_automata.scripts.capture.AccountSummary.from(state,100),
+                            200
+                        )
+                    ),
+                    {},
+                    {},
+                    {},
+                    captureOn
+                )
+            })
     }
 }

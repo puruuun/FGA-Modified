@@ -60,9 +60,14 @@ class ExportTestProvider : DocumentsProvider() {
             if (documentId in files || documentId in listOf("root", "parent")) addRow(columns.map {
                 when (it) {
                     "document_id" -> documentId
-                    "_display_name" -> when (documentId) { "root" -> "Chosen tree"; "parent" -> "Exports"; else -> "$documentId.json" }
-                    "mime_type" -> if (documentId in listOf("root", "parent")) DocumentsContract.Document.MIME_TYPE_DIR else "application/json"
-                    "flags" -> DocumentsContract.Document.FLAG_SUPPORTS_DELETE or DocumentsContract.Document.FLAG_SUPPORTS_WRITE
+                    "_display_name" ->
+                        when (documentId) { "root" -> "Chosen tree"; "parent" -> "Exports"; else -> "$documentId.json" }
+                    "mime_type" -> if (documentId in listOf(
+                        "root",
+                        "parent"
+                    )) DocumentsContract.Document.MIME_TYPE_DIR else "application/json"
+                    "flags" -> DocumentsContract.Document.FLAG_SUPPORTS_DELETE or
+                        DocumentsContract.Document.FLAG_SUPPORTS_WRITE
                     else -> null
                 }
             })
@@ -80,7 +85,10 @@ class ExportTestProvider : DocumentsProvider() {
     }
     override fun findDocumentPath(parentDocumentId: String?, childDocumentId: String): DocumentsContract.Path {
         if (!pathAvailable) throw UnsupportedOperationException()
-        return DocumentsContract.Path(if (parentDocumentId == null) "root" else null, listOf("root", "parent", childDocumentId))
+        return DocumentsContract.Path(
+            if (parentDocumentId == null) "root" else null,
+            listOf("root", "parent", childDocumentId)
+        )
     }
     companion object { const val AUTHORITY = "capture.export.test" }
 }
@@ -90,7 +98,10 @@ class ExportTestProvider : DocumentsProvider() {
 class CaptureExportRecoveryTest {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
     private lateinit var provider: ExportTestProvider
-    private fun prefs() = PrefsCore(PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)), context)
+    private fun prefs() = PrefsCore(
+        PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)),
+        context
+    )
 
     @Before fun setup() {
         KotlinParserFixture.install()
@@ -146,11 +157,19 @@ class CaptureExportRecoveryTest {
                     if (!failed && file.name == failAt) { failed = true; error("injected write failure") }
                     file.writeBytes(bytes)
                 }, rename = { from, to ->
-                    if (!failed && failAt == "rename-ca" && to.name == "ca.cer") { failed = true; error("injected rename failure") }
-                    java.nio.file.Files.move(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    if (!failed && failAt == "rename-ca" && to.name == "ca.cer") {
+                        failed = true; error("injected rename failure")
+                    }
+                    java.nio.file.Files.move(
+                        from.toPath(),
+                        to.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                    )
                     Unit
                 })
-                assertThrows(IllegalStateException::class.java) { pair.commit("new".toByteArray(), "new".toByteArray()) }
+                assertThrows(IllegalStateException::class.java) {
+                    pair.commit("new".toByteArray(), "new".toByteArray())
+                }
                 assertTrue(failed)
                 assertEquals("old", File(dir, "leaf.p12").readText())
                 assertEquals("old", File(dir, "ca.cer").readText())
@@ -192,14 +211,17 @@ class CaptureExportRecoveryTest {
         try {
             CertificatePairFiles(dir, ::valid).commit("old".toByteArray(), "old".toByteArray())
             val pair = CertificatePairFiles(dir, ::valid, rename = { _, _ -> error("cannot rename") })
-            val failure = assertThrows(IllegalStateException::class.java) { pair.commit("new".toByteArray(), "new".toByteArray()) }
+            val failure = assertThrows(IllegalStateException::class.java) {
+                pair.commit("new".toByteArray(), "new".toByteArray())
+            }
             assertEquals("Certificate rollback failed", failure.message)
             assertEquals("cannot rename", failure.cause?.message)
             assertEquals(1, failure.suppressed.size)
         } finally { dir.deleteRecursively() }
     }
 
-    private fun request(id: String) = ChaldeaExportStore.Result.NeedsSaveDialog("requested.json", "new-$id".toByteArray(), id)
+    private fun request(id: String) =
+        ChaldeaExportStore.Result.NeedsSaveDialog("requested.json", "new-$id".toByteArray(), id)
 
     private fun tracked(id: String) = context.getSharedPreferences("capture-picked-exports", Context.MODE_PRIVATE)
         .getStringSet(id, emptySet()).orEmpty().toSet()
@@ -209,7 +231,12 @@ class CaptureExportRecoveryTest {
     }
 
     private fun snapshot() {
-        CaptureTracker.onGameResponse("https://yfgo-game.netmarble.com/login/top", """{"response":[{"nid":"login","resCode":"00","success":{}}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Synthetic"}]}}}""".toByteArray(), null)
+        CaptureTracker.onGameResponse(
+            "https://yfgo-game.netmarble.com/login/top",
+            """{"response":[{"nid":"login","resCode":"00","success":{}}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Synthetic"}]}}}"""
+                .toByteArray(),
+            null
+        )
         assertNotNull(CaptureTracker.snapshot("7001"))
     }
 
@@ -307,7 +334,8 @@ class CaptureExportRecoveryTest {
     private fun providerFolder() = object : CaptureFolder {
         override val label = "Chosen tree/capture"
         override fun names() = provider.files.keys.map { "$it.json" }
-        override fun documentUri(name: String) = DocumentsContract.buildDocumentUri(ExportTestProvider.AUTHORITY, name.removeSuffix(".json"))
+        override fun documentUri(name: String) =
+            DocumentsContract.buildDocumentUri(ExportTestProvider.AUTHORITY, name.removeSuffix(".json"))
         override fun create(name: String, mime: String): String {
             provider.add(name.removeSuffix(".json"))
             return name
@@ -324,11 +352,17 @@ class CaptureExportRecoveryTest {
     @Test fun pickedFileInsideCaptureFolderIsKeptWhenOlderFolderExportsAreRemoved() = runBlocking {
         provider.add("chaldea-account-7001-20261110-0100")
         val newest = provider.add("chaldea-account-7001-20261111-0100")
-        val result = ChaldeaExportStore.picked(context, newest, request("7001"), providerFolder()) as ChaldeaExportStore.Result.Written
+        val result = ChaldeaExportStore.picked(
+            context,
+            newest,
+            request("7001"),
+            providerFolder()
+        ) as ChaldeaExportStore.Result.Written
         assertFalse(result.cleanupFailed)
         assertEquals(setOf("chaldea-account-7001-20261111-0100"), provider.files.keys)
         assertEquals("new-7001", provider.files.values.single().readText())
-        val single = DocumentsContract.buildDocumentUri(ExportTestProvider.AUTHORITY, DocumentsContract.getDocumentId(newest))
+        val single =
+            DocumentsContract.buildDocumentUri(ExportTestProvider.AUTHORITY, DocumentsContract.getDocumentId(newest))
         assertTrue(PickedChaldeaFiles(context).delete("7001", keep = single))
         assertEquals(1, provider.files.size)
         assertTrue(ChaldeaExportStore.deleteAccount(context, "7001"))
@@ -354,7 +388,11 @@ class CaptureExportRecoveryTest {
     @Test fun unremovablePickedDocumentIsReportedAndRemainsTrackedForRetry() = runBlocking {
         ChaldeaExportStore.picked(context, provider.add("old"), request("7001"))
         provider.stuck = setOf("old")
-        val saved = ChaldeaExportStore.picked(context, provider.add("new"), request("7001")) as ChaldeaExportStore.Result.Written
+        val saved = ChaldeaExportStore.picked(
+            context,
+            provider.add("new"),
+            request("7001")
+        ) as ChaldeaExportStore.Result.Written
         assertTrue(saved.cleanupFailed)
         assertEquals(setOf("old", "new"), provider.files.keys)
         assertFalse(ChaldeaExportStore.deleteAccount(context, "7001"))
@@ -365,7 +403,12 @@ class CaptureExportRecoveryTest {
     }
 
     @Test fun revokedFolderPermissionReportsFailureButStillDeletesPrivateData() = runBlocking {
-        CaptureTracker.onGameResponse("https://yfgo-game.netmarble.com/login/top", """{"response":[{"nid":"login","resCode":"00","success":{}}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Synthetic"}]}}}""".toByteArray(), null)
+        CaptureTracker.onGameResponse(
+            "https://yfgo-game.netmarble.com/login/top",
+            """{"response":[{"nid":"login","resCode":"00","success":{}}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Synthetic"}]}}}"""
+                .toByteArray(),
+            null
+        )
         assertNotNull(CaptureTracker.snapshot("7001"))
         prefs().dirRoot.set(DocumentsContract.buildTreeDocumentUri(ExportTestProvider.AUTHORITY, "root").toString())
         provider.accessible = false
@@ -383,7 +426,10 @@ class CaptureExportRecoveryTest {
         assertNotNull(DocumentsContract.findDocumentPath(context.contentResolver, uri))
         val saved = CaptureFileSaver.writePicked(context, uri, byteArrayOf(1))!!
         assertEquals("Exports/actual.json", saved.path)
-        assertEquals("Exports/actual.json", (ChaldeaExportStore.picked(context, uri, request("7001")) as ChaldeaExportStore.Result.Written).path)
+        assertEquals(
+            "Exports/actual.json",
+            (ChaldeaExportStore.picked(context, uri, request("7001")) as ChaldeaExportStore.Result.Written).path
+        )
         provider.pathAvailable = false
         assertEquals("Chosen tree/actual.json", CaptureFileSaver.pickedLocation(context, uri).path)
         val single = DocumentsContract.buildDocumentUri(ExportTestProvider.AUTHORITY, "actual")

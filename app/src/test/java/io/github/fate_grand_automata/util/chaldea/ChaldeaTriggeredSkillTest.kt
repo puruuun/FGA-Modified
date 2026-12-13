@@ -24,7 +24,8 @@ import kotlin.test.assertTrue
 class ChaldeaTriggeredSkillTest {
     @TempDir lateinit var cache: File
 
-    private val fixtures = Json.parseToJsonElement(javaClass.getResource("/chaldea/converter-parity.json")!!.readText()).jsonArray
+    private val fixtures =
+        Json.parseToJsonElement(javaClass.getResource("/chaldea/converter-parity.json")!!.readText()).jsonArray
     private fun fixture(name: String) = fixtures.first { it.jsonObject.text("name") == name }.jsonObject
 
     private fun link(fixture: JsonObject): String {
@@ -33,7 +34,8 @@ class ChaldeaTriggeredSkillTest {
         return "https://link.chaldea.center/laplace/share?data=G${Base64.UrlSafe.encode(output.toByteArray())}"
     }
 
-    private fun converter(fixture: JsonObject, skill: suspend (Int) -> JsonObject) = ChaldeaCommandConverter(object : ChaldeaMetadata {
+    private fun converter(fixture: JsonObject, skill: suspend (Int) -> JsonObject) =
+        ChaldeaCommandConverter(object : ChaldeaMetadata {
         val metadata = fixture.getValue("metadata").jsonObject
         override suspend fun servant(id: Int) = metadata.getValue("svt-$id").jsonObject
         override suspend fun mysticCode(id: Int) = metadata.getValue("MC-$id").jsonObject
@@ -42,7 +44,8 @@ class ChaldeaTriggeredSkillTest {
 
     private val leaving = fixture("leave-after-np-within-turns-lilith-style")
     private val metadata = leaving.getValue("metadata").jsonObject
-    private fun withoutEffects(id: Int) = JsonObject(mapOf("id" to JsonPrimitive(id), "functions" to JsonArray(emptyList())))
+    private fun withoutEffects(id: Int) =
+        JsonObject(mapOf("id" to JsonPrimitive(id), "functions" to JsonArray(emptyList())))
 
     @Test fun `unreadable triggered skills fail the import with the error of the failed read`() = runBlocking {
         val readable = converter(leaving) { metadata.getValue("skill-$it").jsonObject }.convert(link(leaving))
@@ -64,7 +67,11 @@ class ChaldeaTriggeredSkillTest {
         val chain = fixture("trigger-chain-depth-5-followed")
         val chainMetadata = chain.getValue("metadata").jsonObject
         assertEquals(ChaldeaImportError.NETWORK, assertFailsWith<ChaldeaImportException> {
-            runBlocking { converter(chain) { if (it == 910003) throw IOException("offline") else chainMetadata.getValue("skill-$it").jsonObject }.convert(link(chain)) }
+            runBlocking {
+                converter(chain) {
+                    if (it == 910003) throw IOException("offline") else chainMetadata.getValue("skill-$it").jsonObject
+                }.convert(link(chain))
+            }
         }.error)
     }
 
@@ -79,7 +86,8 @@ class ChaldeaTriggeredSkillTest {
         val onField = team.getValue("onFieldSvts").jsonArray
         val backup = team.getValue("backupSvts").jsonArray
         val twice = JsonObject(team + ("backupSvts" to JsonArray(listOf(backup[0], onField[0], backup[2]))))
-        val doubled = JsonObject(leaving + ("data" to JsonObject(leaving.getValue("data").jsonObject + ("team" to twice))))
+        val doubled =
+            JsonObject(leaving + ("data" to JsonObject(leaving.getValue("data").jsonObject + ("team" to twice))))
         val requests = mutableListOf<Int>()
         converter(doubled) { requests.add(it); metadata.getValue("skill-$it").jsonObject }.convert(link(doubled))
         assertTrue(requests.isNotEmpty())
@@ -94,13 +102,18 @@ class ChaldeaTriggeredSkillTest {
         put("functions", JsonArray(listOfNotNull(function?.let {
             JsonObject(mapOf("funcType" to JsonPrimitive(it), "funcTargetType" to JsonPrimitive("self")))
         })))
-        if (next.isNotEmpty()) put("script", JsonObject(mapOf("additionalSkillId" to JsonArray(next.map { JsonPrimitive(it) }))))
+        if (next.isNotEmpty()) put(
+            "script",
+            JsonObject(mapOf("additionalSkillId" to JsonArray(next.map { JsonPrimitive(it) })))
+        )
     })
 
     private fun requestsOf(fixture: JsonObject): List<Int> {
         val requests = mutableListOf<Int>()
         val data = fixture.getValue("metadata").jsonObject
-        runBlocking { converter(fixture) { requests.add(it); data.getValue("skill-$it").jsonObject }.convert(link(fixture)) }
+        runBlocking {
+            converter(fixture) { requests.add(it); data.getValue("skill-$it").jsonObject }.convert(link(fixture))
+        }
         return requests
     }
 
@@ -165,7 +178,8 @@ class ChaldeaTriggeredSkillTest {
 
     @Test fun `skill data is downloaded once and cached by id`() = runBlocking {
         val requests = mutableListOf<Pair<String, Int>>()
-        val provider = AtlasChaldeaMetadata(cache) { kind, id -> requests.add(kind to id); """{"id":$id,"functions":[]}""" }
+        val provider =
+            AtlasChaldeaMetadata(cache) { kind, id -> requests.add(kind to id); """{"id":$id,"functions":[]}""" }
         repeat(2) { assertEquals(891650, provider.skill(891650).int("id")) }
         assertEquals(listOf("skill" to 891650), requests)
         assertTrue(File(cache, "JP-skill-891650.json").exists())
@@ -174,7 +188,10 @@ class ChaldeaTriggeredSkillTest {
     @Test fun `skill data without functions or with another id is rejected and not cached`() = runBlocking {
         for (body in listOf("""{"id":5}""", """{"id":6,"functions":[]}""")) {
             val provider = AtlasChaldeaMetadata(cache) { _, _ -> body }
-            assertEquals(ChaldeaImportError.METADATA, assertFailsWith<ChaldeaImportException> { provider.skill(5) }.error)
+            assertEquals(
+                ChaldeaImportError.METADATA,
+                assertFailsWith<ChaldeaImportException> { provider.skill(5) }.error
+            )
         }
         assertEquals(emptyList(), cache.listFiles()!!.toList())
     }

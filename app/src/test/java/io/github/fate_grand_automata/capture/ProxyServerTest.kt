@@ -314,7 +314,8 @@ class ProxyServerTest {
                                     allowReq2Response.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS)
                                 }
                                 val payload = """{"ok":true,"req":"${req.target}"}"""
-                                val resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${payload.length}\r\n\r\n$payload"
+                                val resp =
+                                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${payload.length}\r\n\r\n$payload"
                                 sock.getOutputStream().apply {
                                     write(resp.toByteArray())
                                     flush()
@@ -350,13 +351,17 @@ class ProxyServerTest {
             val raw = Socket("127.0.0.1", proxyPort)
             raw.soTimeout = HANG_GUARD_MS
             raw.getOutputStream().apply {
-                write("CONNECT 127.0.0.1:${mockServer.localPort} HTTP/1.1\r\nHost: 127.0.0.1:${mockServer.localPort}\r\n\r\n".toByteArray())
+                write(
+                    "CONNECT 127.0.0.1:${mockServer.localPort} HTTP/1.1\r\nHost: 127.0.0.1:${mockServer.localPort}\r\n\r\n"
+                        .toByteArray()
+                )
                 flush()
             }
             val connectResp = readUntilBlankLine(raw.getInputStream())
             assertTrue(connectResp.startsWith("HTTP/1.1 200"))
 
-            val tlsClient = (mitmClientCtx.socketFactory.createSocket(raw, "127.0.0.1", mockServer.localPort, true) as SSLSocket)
+            val tlsClient =
+                (mitmClientCtx.socketFactory.createSocket(raw, "127.0.0.1", mockServer.localPort, true) as SSLSocket)
             tlsClient.sslParameters = tlsClient.sslParameters.apply {
                 serverNames = listOf(SNIHostName(gameHost))
             }
@@ -368,7 +373,9 @@ class ProxyServerTest {
                 flush()
             }
             val head1 = reader.readHead()
-                ?: error("Expected HTTP response head1 (tlsFailures=${tlsFailures.get()}, upstreamFailures=${upstreamFailures.get()})")
+                ?: error(
+                    "Expected HTTP response head1 (tlsFailures=${tlsFailures.get()}, upstreamFailures=${upstreamFailures.get()})"
+                )
             val out1 = ByteArrayOutputStream()
             val body1 = reader.copyBody(head1, out1, isResponse = true, requestMethod = "GET")
             assertEquals(200, head1.status)
@@ -588,7 +595,10 @@ class ProxyServerTest {
                 s.soTimeout = HANG_GUARD_MS
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
-                out.write("CONNECT localhost:${echoServer.localPort} HTTP/1.1\r\nHost: localhost:${echoServer.localPort}\r\n\r\n".toByteArray())
+                out.write(
+                    "CONNECT localhost:${echoServer.localPort} HTTP/1.1\r\nHost: localhost:${echoServer.localPort}\r\n\r\n"
+                        .toByteArray()
+                )
                 out.flush()
                 val resp = readUntilBlankLine(inp)
                 assertTrue(resp.startsWith("HTTP/1.1 200"))
@@ -792,7 +802,10 @@ class ProxyServerTest {
                 assertTrue(seen.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS), "tunnel must start")
                 assertTrue(sent < header.size, "Expected the tunnel before the last header byte was sent, sent=$sent")
                 val elapsedMs = TimeUnit.NANOSECONDS.toMillis(upstreamSawNs.get() - startedAtNs.get())
-                assertTrue(elapsedMs >= 3000, "Expected the tunnel no earlier than the 3s total deadline, took ${elapsedMs}ms")
+                assertTrue(
+                    elapsedMs >= 3000,
+                    "Expected the tunnel no earlier than the 3s total deadline, took ${elapsedMs}ms"
+                )
             }
         } finally {
             proxy.stop()
@@ -840,7 +853,10 @@ class ProxyServerTest {
                 val part2 = byteArrayOf(0x00, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05)
                 out.write(part1)
                 out.flush()
-                assertTrue(part1AtUpstream.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS), "peek must time out and replay part 1")
+                assertTrue(
+                    part1AtUpstream.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS),
+                    "peek must time out and replay part 1"
+                )
                 out.write(part2)
                 out.flush()
 
@@ -891,7 +907,8 @@ class ProxyServerTest {
             }
             assertTrue(readUntilBlankLine(raw.getInputStream()).startsWith("HTTP/1.1 200"))
 
-            val tlsClient = mitmClientCtx.socketFactory.createSocket(raw, "127.0.0.1", tlsDropServer.localPort, true) as SSLSocket
+            val tlsClient =
+                mitmClientCtx.socketFactory.createSocket(raw, "127.0.0.1", tlsDropServer.localPort, true) as SSLSocket
             tlsClient.sslParameters = tlsClient.sslParameters.apply {
                 serverNames = listOf(SNIHostName(gameHost))
             }
@@ -975,7 +992,8 @@ class ProxyServerTest {
 
             proxy.setContexts(emptyMap())
 
-            val tlsClient = mitmClientCtx.socketFactory.createSocket(raw, "127.0.0.1", mockServer.localPort, true) as SSLSocket
+            val tlsClient =
+                mitmClientCtx.socketFactory.createSocket(raw, "127.0.0.1", mockServer.localPort, true) as SSLSocket
             tlsClient.sslParameters = tlsClient.sslParameters.apply {
                 serverNames = listOf(SNIHostName(gameHost))
             }
@@ -988,7 +1006,13 @@ class ProxyServerTest {
             val reader = HttpReader(tlsClient.getInputStream())
             val head = reader.readHead()
             assertTrue(head != null && head.status == 200, "client must get the upstream response")
-            val body = reader.copyBody(head!!, java.io.ByteArrayOutputStream(), isResponse = true, requestMethod = "GET", captureBody = true)
+            val body = reader.copyBody(
+                head!!,
+                java.io.ByteArrayOutputStream(),
+                isResponse = true,
+                requestMethod = "GET",
+                captureBody = true
+            )
             assertEquals("""{"ok":true,"req":"/login/top"}""", String(body.payload ?: ByteArray(0)))
             assertEquals(listOf("/login/top"), upstreamTargets.toList())
             assertEquals(emptyList(), capturedTargets.toList())
@@ -1062,7 +1086,10 @@ class ProxyServerTest {
                     flush()
                 }
                 val resp = readUntilBlankLine(candidate.getInputStream())
-                assertTrue(resp.startsWith("HTTP/1.1 501"), "Expected new connection to be accepted after slot was released, got: $resp")
+                assertTrue(
+                    resp.startsWith("HTTP/1.1 501"),
+                    "Expected new connection to be accepted after slot was released, got: $resp"
+                )
             }
         } finally {
             releaseOne.countDown()
@@ -1139,7 +1166,13 @@ class ProxyServerTest {
             val reader = HttpReader(tlsClient.getInputStream())
             val head = reader.readHead()
             assertTrue(head != null && head.status == 200)
-            val body = reader.copyBody(head!!, ByteArrayOutputStream(), isResponse = true, requestMethod = "GET", captureBody = true)
+            val body = reader.copyBody(
+                head!!,
+                ByteArrayOutputStream(),
+                isResponse = true,
+                requestMethod = "GET",
+                captureBody = true
+            )
             assertEquals("""{"captured":"transparent"}""", String(body.payload ?: ByteArray(0)))
             assertEquals(listOf("https://$gameHost/Home/top"), capturedTargets.toList())
             assertEquals(0, unexpectedCount.get())
@@ -1224,7 +1257,13 @@ class ProxyServerTest {
             val reader = HttpReader(tlsClient.getInputStream())
             val head = reader.readHead()
             assertTrue(head != null && head.status == 200)
-            val body = reader.copyBody(head!!, ByteArrayOutputStream(), isResponse = true, requestMethod = "GET", captureBody = true)
+            val body = reader.copyBody(
+                head!!,
+                ByteArrayOutputStream(),
+                isResponse = true,
+                requestMethod = "GET",
+                captureBody = true
+            )
             assertEquals("""{"tunnel":"ok"}""", String(body.payload ?: ByteArray(0)))
             assertEquals(emptyList(), capturedTargets.toList())
             assertEquals(0, unexpectedCount.get())
@@ -1232,7 +1271,8 @@ class ProxyServerTest {
 
             val raw2 = Socket("127.0.0.1", proxyPort)
             raw2.soTimeout = HANG_GUARD_MS
-            val tlsClient2 = upstreamClientCtx.socketFactory.createSocket(raw2, "dead.example.com", 443, true) as SSLSocket
+            val tlsClient2 =
+                upstreamClientCtx.socketFactory.createSocket(raw2, "dead.example.com", 443, true) as SSLSocket
             tlsClient2.sslParameters = tlsClient2.sslParameters.apply {
                 serverNames = listOf(SNIHostName("dead.example.com"))
             }
@@ -1275,7 +1315,8 @@ class ProxyServerTest {
 
             val raw = Socket("127.0.0.1", proxyPort)
             raw.soTimeout = HANG_GUARD_MS
-            val tlsNoSni = SSLContext.getDefault().socketFactory.createSocket(raw, "127.0.0.1", proxyPort, true) as SSLSocket
+            val tlsNoSni =
+                SSLContext.getDefault().socketFactory.createSocket(raw, "127.0.0.1", proxyPort, true) as SSLSocket
             tlsNoSni.sslParameters = tlsNoSni.sslParameters.apply {
                 serverNames = emptyList()
             }
@@ -1496,7 +1537,8 @@ class ProxyServerTest {
                                 val r = HttpReader(sock.getInputStream())
                                 val req = r.readHead() ?: return@use
                                 val payload = """{"ok":true,"req":"${req.target}"}"""
-                                val resp = "HTTP/1.1 200 OK\r\nContent-Length: ${payload.length}\r\nConnection: close\r\n\r\n$payload"
+                                val resp =
+                                    "HTTP/1.1 200 OK\r\nContent-Length: ${payload.length}\r\nConnection: close\r\n\r\n$payload"
                                 sock.getOutputStream().apply {
                                     write(resp.toByteArray())
                                     flush()
@@ -1591,7 +1633,8 @@ class ProxyServerTest {
                                 val r = HttpReader(sock.getInputStream())
                                 val req = r.readHead() ?: return@use
                                 val payload = """{"tunnel":"${req.target}"}"""
-                                val resp = "HTTP/1.1 200 OK\r\nContent-Length: ${payload.length}\r\nConnection: close\r\n\r\n$payload"
+                                val resp =
+                                    "HTTP/1.1 200 OK\r\nContent-Length: ${payload.length}\r\nConnection: close\r\n\r\n$payload"
                                 sock.getOutputStream().apply {
                                     write(resp.toByteArray())
                                     flush()
@@ -1687,7 +1730,9 @@ class ProxyServerTest {
             Socket("127.0.0.1", proxyPort).use { s ->
                 val out = s.getOutputStream()
                 val inp = s.getInputStream()
-                out.write("CONNECT delayed.example.com:443 HTTP/1.1\r\nHost: delayed.example.com:443\r\n\r\n".toByteArray())
+                out.write(
+                    "CONNECT delayed.example.com:443 HTTP/1.1\r\nHost: delayed.example.com:443\r\n\r\n".toByteArray()
+                )
                 out.flush()
 
                 assertTrue(connectEntered.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS))

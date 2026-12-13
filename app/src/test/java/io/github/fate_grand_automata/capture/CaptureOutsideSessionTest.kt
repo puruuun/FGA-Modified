@@ -93,7 +93,9 @@ class CaptureOutsideSessionTest {
     }
 
     @Test fun friendPointRewardKeepsItsOwnResponseSource() {
-        val reward = JsonObject(outsideFriendPointSummon(friendPoint = 10200, includeCards = false).filterKeys { it != "response" })
+        val reward = JsonObject(
+            outsideFriendPointSummon(friendPoint = 10200, includeCards = false).filterKeys { it != "response" }
+        )
         response("home/top", reward)
         val period = session.openEntries.value.single().period
         assertEquals(AccountDelta(friendPoint = 200), period.total)
@@ -111,7 +113,10 @@ class CaptureOutsideSessionTest {
         accounts.save()
         session.delete("fictionalA")
         time++
-        response("svtCombine/execute", cardResponse("""[{"id":3,"svtId":20}]""", codes = """[{"id":1,"commandCodeId":30}]"""))
+        response(
+            "svtCombine/execute",
+            cardResponse("""[{"id":3,"svtId":20}]""", codes = """[{"id":1,"commandCodeId":30}]""")
+        )
         time++
         response("shop/sell", cardResponse("[]"))
         accounts = CaptureAccounts().apply { load(directory) }
@@ -120,7 +125,10 @@ class CaptureOutsideSessionTest {
         session.setRunning(false)
         val period = logs.entries.single().period
         assertEquals(AccountDelta(svts = mapOf(10L to -2L, 20L to -1L), commandCodes = mapOf(30L to -1L)), period.total)
-        assertEquals(mapOf(10L to -2L), period.sources.single { it.source.group == ChangeSource.Group.Enhancement }.delta.svts)
+        assertEquals(
+            mapOf(10L to -2L),
+            period.sources.single { it.source.group == ChangeSource.Group.Enhancement }.delta.svts
+        )
         assertEquals(mapOf(20L to -1L), period.sources.single { it.source.group == ChangeSource.Group.Shop }.delta.svts)
     }
 
@@ -340,7 +348,12 @@ class CaptureOutsideSessionTest {
 
     @Test fun loginThatDoesNotReplaceTheSnapshotDoesNotRepeatThePreviousGrant() {
         response("login/top", outsideLogin(grant = 370))
-        response("login/top", Json.parseToJsonElement("""{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":500}}],"cache":{"replaced":{}}}""").jsonObject)
+        response(
+            "login/top",
+            Json.parseToJsonElement(
+                """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":500}}],"cache":{"replaced":{}}}"""
+            ).jsonObject
+        )
         assertEquals(370, session.openEntries.value.single().period.total.friendPoint)
     }
 
@@ -350,7 +363,8 @@ class CaptureOutsideSessionTest {
         session.setRunning(true)
         val failedWithTime = """{"response":[{"nid":"login","resCode":"01"}],"cache":{"serverTime":12345}}"""
         response("login/top", Json.parseToJsonElement(failedWithTime).jsonObject)
-        val failedWithTable = """{"response":[{"nid":"login","resCode":"01"}],"cache":{"updated":{"userItem":[{"userId":"fictionalA","itemId":100,"num":10}]}}}"""
+        val failedWithTable =
+            """{"response":[{"nid":"login","resCode":"01"}],"cache":{"updated":{"userItem":[{"userId":"fictionalA","itemId":100,"num":10}]}}}"""
         response("login/top", Json.parseToJsonElement(failedWithTable).jsonObject)
         assertTrue(session.openEntries.value.isEmpty())
         session.setRunning(false)
@@ -392,7 +406,12 @@ class CaptureOutsideSessionTest {
 
     @Test fun loginThatDoesNotReplaceTheSnapshotDoesNotRepeatTheBreakdown() {
         response("login/top", outsideLogin(grant = 370, extra = tops))
-        response("login/top", Json.parseToJsonElement("""{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":500}}],"cache":{"replaced":{}}}""").jsonObject)
+        response(
+            "login/top",
+            Json.parseToJsonElement(
+                """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":500}}],"cache":{"replaced":{}}}"""
+            ).jsonObject
+        )
         assertEquals(1, session.openEntries.value.single().period.logins.size)
     }
 

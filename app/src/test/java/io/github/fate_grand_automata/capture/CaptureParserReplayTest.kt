@@ -40,7 +40,8 @@ class CaptureParserReplayTest {
         val stored = CaptureAccounts().apply { load(capture) }
         private val runSession = CaptureRunSession()
         private val logs = OutsideLogStore(File(root, "outside-log"))
-        private val outside = CaptureOutsideSession(stored, logs::add, { time }).apply { load(capture); setRunning(true) }
+        private val outside =
+            CaptureOutsideSession(stored, logs::add, { time }).apply { load(capture); setRunning(true) }
         private val battles = mutableListOf<CapturedBattle?>()
         private val trace = mutableListOf<String>()
         private var started = false
@@ -66,7 +67,9 @@ class CaptureParserReplayTest {
                     (runSession.expectedServer == null || server == runSession.expectedServer)) {
                     battles += CapturedBattle.parse(body, response.previous)
                 }
-                runCatching { outside.collect(target, response) }.onFailure { trace += "outside failed ${it.javaClass.simpleName}" }
+                runCatching { outside.collect(target, response) }.onFailure {
+                    trace += "outside failed ${it.javaClass.simpleName}"
+                }
             }
             stored.save()
         }
@@ -80,7 +83,9 @@ class CaptureParserReplayTest {
                 ?.let { it.copy(battles = it.battles.map { battle -> battle.copy(time = 0) }) }.toString()
             out["outsideOpen"] = outside.openEntries.value.map { it.copy(id = "") }.toString()
             for (id in stored.ids.sorted()) {
-                out["state $id"] = stored.stateOf(id)?.let { state -> ByteArrayOutputStream().also(state::writeTo).toString(Charsets.UTF_8) }.toString()
+                out["state $id"] = stored.stateOf(id)?.let { state ->
+                    ByteArrayOutputStream().also(state::writeTo).toString(Charsets.UTF_8)
+                }.toString()
                 out["chaldea $id"] = stored.stateOf(id)?.let(ChaldeaExport::body).toString()
                 out["roster $id"] = stored.roster(id)?.toJson().toString()
                 out["summary $id"] = stored.summary(id, time).toString()
@@ -89,8 +94,12 @@ class CaptureParserReplayTest {
             stored.save()
             val ids = LinkedHashMap<String, String>()
             val uuid = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-            root.walkTopDown().filter { it.isFile }.sortedBy { it.relativeTo(root).invariantSeparatorsPath }.forEach { file ->
-                val name = uuid.replace(file.relativeTo(root).invariantSeparatorsPath) { ids.getOrPut(it.value) { "<id${ids.size}>" } }
+            root.walkTopDown().filter { it.isFile }.sortedBy { it.relativeTo(
+                root
+            ).invariantSeparatorsPath }.forEach { file ->
+                val name = uuid.replace(file.relativeTo(root).invariantSeparatorsPath) {
+                    ids.getOrPut(it.value) { "<id${ids.size}>" }
+                }
                 out["file $name"] = uuid.replace(file.readText()) { ids.getOrPut(it.value) { "<id${ids.size}>" } }
             }
             return out
@@ -105,16 +114,26 @@ class CaptureParserReplayTest {
         for (r in responses) {
             if (CaptureNames.isAccountPath(r.target) || CaptureNames.server(r.target) == null) continue
             val body = runCatching {
-                Json.parseToJsonElement(String(BodyDecoder.decode(r.payload, r.encoding), Charsets.UTF_8)) as? JsonObject
+                Json.parseToJsonElement(
+                    String(BodyDecoder.decode(r.payload, r.encoding), Charsets.UTF_8)
+                ) as? JsonObject
             }.getOrNull() ?: continue
             val loadPrevious = CaptureNames.path(r.target) != "login/top" ||
-                !BodyDecoder.decodeStream(r.payload, r.encoding).use { AccountState.readLogin(it, r.target) }.replacesAccount
+                !BodyDecoder.decodeStream(
+                    r.payload,
+                    r.encoding
+                ).use { AccountState.readLogin(it, r.target) }.replacesAccount
             harness.feed(r.target, body, loadPrevious) { AccountState.reduce(it, r.target, body, harness.time) }
         }
         return harness.result(server)
     }
 
-    private fun replayParsed(root: File, server: String, responses: List<Response>, parser: ICaptureParser = KotlinCaptureParser()): Map<String, String> {
+    private fun replayParsed(
+        root: File,
+        server: String,
+        responses: List<Response>,
+        parser: ICaptureParser = KotlinCaptureParser()
+    ): Map<String, String> {
         val harness = Harness(root)
         for (r in responses) {
             if (CaptureNames.isAccountPath(r.target) || CaptureNames.server(r.target) == null) continue
@@ -175,7 +194,12 @@ class CaptureParserReplayTest {
     // docs/design/0027-capture-rust.md
     private fun syntheticSequence(): List<Response> = buildList {
         add(r("login/top", login(a, 10, 100), deflate = true))
-        add(r("login/top", """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userItem":[{"userId":"$a","itemId":100,"num":99}]}}}"""))
+        add(
+            r(
+                "login/top",
+                """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userItem":[{"userId":"$a","itemId":100,"num":99}]}}}"""
+            )
+        )
         add(r("home/top", """{"response":[{"nid":"home","resCode":"00"}]}"""))
         add(r("friend/top", """{"response":[{"nid":"friend","resCode":"00"}],"cache":{"replaced":{
             "tblFriend":[{"userId":"$a","friendId":"80001","status":3},{"userId":"80001","friendId":"$a","status":3},
@@ -183,19 +207,26 @@ class CaptureParserReplayTest {
             "updated":{"otherUserGame":[${follower(1, "80001", 100200)},${follower(1, "80002", 100400)}],
               "userGame":[{"userId":"$a","name":"Sample $a"}]},"serverTime":1800000050}}""", deflate = true))
         add(r("follower/list", """{"response":[{"nid":"follower","resCode":"00"}],"cache":{"updated":{"userFollower":[{"userId":"$a",
-            "followerInfo":[${follower(1, "80001", 100600)},${follower(2, "90001", 100700)}],"expireAt":1800009999}]},"serverTime":1800000060}}"""))
+            "followerInfo":[${follower(1, "80001", 100600)},${follower(2, "90001", 100700)}],"expireAt":1800009999}]},"serverTime":1800000060}}"""
+            ))
         add(r("battle/setup", """{"cache":{"updated":{"battle":[{"id":null,"questId":94000201}]}}}"""))
         add(r("battle/result", """{"response":[{"success":{"resultDropInfos":[{"type":2,"objectId":6001,"num":1}],
             "phaseClearQp":100,"firstClearRewardQp":3000,"oldUserGame":[{"userId":"$a","exp":200}],
             "oldUserSvt":[{"id":5009,"svtId":100500}],
             "myDeck":${deck("""{"id":1,"userSvtId":5009}""")}}}],
             "cache":{"updated":{"tblUserGame":[{"userId":"$a","exp":330,"friendPoint":5000,"createdAt":5,"flag":0}],
-              "userSvtCollection":[{"userId":"$a","svtId":100500,"friendship":90,"friendshipRank":3,"friendshipExceedCount":0}]}}}"""))
+              "userSvtCollection":[{"userId":"$a","svtId":100500,"friendship":90,"friendshipRank":3,"friendshipExceedCount":0}]}}}"""
+              ))
         add(r("battle/setup", """{"cache":{"updated":{"userBattle":[{"id":null,"questId":94000301}]}}}"""))
         add(r("battle/result", """{"response":[{"success":{"phaseClearQp":2}}]}"""))
         add(r("battle/result", """{"response":[{"success":{"myDeck":${deck("""{"id":1,"userSvtId":5001,"svtId":100100}""")}}}],
             "cache":{"updated":{"battle":[{"id":21,"questId":94000302}]}}}"""))
-        add(r("battle/result", """{"response":[{"success":{"phaseClearQp":1}}],"cache":{"updated":{"userBattle":[{"id":31,"questId":94000402}]}}}"""))
+        add(
+            r(
+                "battle/result",
+                """{"response":[{"success":{"phaseClearQp":1}}],"cache":{"updated":{"userBattle":[{"id":31,"questId":94000402}]}}}"""
+            )
+        )
         add(r("battle/setup", """{"response":[{"nid":"battle_setup","resCode":"00"}],"cache":{"updated":{
             "userQuest":[{"userId":"$a","questId":94000101,"clearNum":0}],
             "battle":[{"id":11,"questId":94000101,"battleInfo":{"myDeck":${deck("""{"id":1,"userSvtId":5001,"svtId":100100,"initPos":0}""",
@@ -211,18 +242,30 @@ class CaptureParserReplayTest {
               "userItem":[{"userId":"$a","itemId":6001,"num":7}],
               "userFollower":[{"followerInfo":[${follower(1, "80001", 100800)}]}]},"serverTime":1800000070}}"""))
         add(r("present/list", """{"response":[{"nid":"present","resCode":"00"}],"cache":{"updated":{"userPresentBox":[
-            {"presentId":1,"giftType":2,"objectId":100,"num":2},{"presentId":2,"giftType":2,"objectId":6001,"num":3}]}}}"""))
+            {"presentId":1,"giftType":2,"objectId":100,"num":2},{"presentId":2,"giftType":2,"objectId":6001,"num":3}]}}}"""
+            ))
         add(r("present/receive", """{"response":[{"nid":"present_receive","resCode":"00"}],"cache":{
             "deleted":{"userPresentBox":[{"presentId":1}]},
-            "updated":{"userItem":[{"userId":"$a","itemId":100,"num":12},{"userId":"$a","itemId":6001,"num":8},{"userId":"$a","itemId":6001,"num":9}]}}}"""))
+            "updated":{"userItem":[{"userId":"$a","itemId":100,"num":12},{"userId":"$a","itemId":6001,"num":8},{"userId":"$a","itemId":6001,"num":9}]}}}"""
+            ))
         add(r("gacha/draw", """{"response":[{"nid":"gacha","resCode":"00"}],"cache":{"updated":{
-            "tblUserGame":[{"userId":"$a","friendPoint":4800,"createdAt":5,"flag":0}],"userSvt":[{"userId":"$a","id":5010,"svtId":100100,"lv":1}]}}}"""))
+            "tblUserGame":[{"userId":"$a","friendPoint":4800,"createdAt":5,"flag":0}],"userSvt":[{"userId":"$a","id":5010,"svtId":100100,"lv":1}]}}}"""
+            ))
         add(r("item/recover", """{"cache":{"deleted":{"userItem":[{"userId":"$a","itemId":6001}]}}}"""))
         add(r("login/top", login(b, 3, 7)))
-        val keys = mapOf("userGame" to "", "userItem" to ",\"itemId\":100,\"num\":1", "userSvt" to ",\"id\":5001,\"svtId\":100100",
+        val keys = mapOf(
+            "userGame" to "",
+            "userItem" to ",\"itemId\":100,\"num\":1",
+            "userSvt" to ",\"id\":5001,\"svtId\":100100",
             "userSvtCollection" to ",\"svtId\":100300,\"friendship\":1", "userQuest" to ",\"questId\":2,\"clearNum\":3",
-            "userEquip" to ",\"id\":3001,\"equipId\":2", "userEvent" to ",\"eventId\":80001,\"value\":2", "userCommandCode" to ",\"id\":4001,\"commandCodeId\":2")
-        for (path in listOf("home/top", "battle/setup", "battle/result")) for (section in listOf("updated", "replaced", "deleted")) {
+            "userEquip" to ",\"id\":3001,\"equipId\":2",
+            "userEvent" to ",\"eventId\":80001,\"value\":2",
+            "userCommandCode" to ",\"id\":4001,\"commandCodeId\":2")
+        for (path in listOf("home/top", "battle/setup", "battle/result")) for (section in listOf(
+            "updated",
+            "replaced",
+            "deleted"
+        )) {
             for ((table, key) in keys) {
                 add(r("login/top", login(b, 3, 7)))
                 add(r(path, """{"cache":{"$section":{"$table":[{"userId":"$a"$key}]}}}"""))
@@ -239,7 +282,10 @@ class CaptureParserReplayTest {
         assertTrue(whole.keys.any { it.endsWith("friend-fields.json") })
         assertTrue(whole.getValue("roster $a").contains("80001"))
         assertTrue(whole.getValue("battles").contains("CapturedBond"), whole.getValue("battles"))
-        assertTrue(whole.getValue("runGains").contains("94000201") && whole.getValue("runGains").contains("94000301"), whole.getValue("runGains"))
+        assertTrue(
+            whole.getValue("runGains").contains("94000201") && whole.getValue("runGains").contains("94000301"),
+            whole.getValue("runGains")
+        )
         assertTrue(whole.keys.any { it.endsWith("outside-log.json") })
         assertEquals(2, whole.keys.count { it.startsWith("chaldea ") })
     }
@@ -262,27 +308,37 @@ class CaptureParserReplayTest {
         val samples = System.getenv("FGA_CAPTURE_SAMPLES")?.let(::File)
         assumeTrue(samples != null, "FGA_CAPTURE_SAMPLES is not set")
         val hosts = CaptureNames.HOST_SERVERS.entries.associate { (host, server) -> server to host }
-        val folders = samples!!.walkTopDown().filter { it.isDirectory && it.listFiles()?.any { f -> f.name.endsWith(".meta.json") } == true }
+        val folders = samples!!.walkTopDown().filter {
+            it.isDirectory && it.listFiles()?.any { f -> f.name.endsWith(".meta.json") } == true
+        }
             .sortedBy { it.path }.toList()
         val failures = mutableListOf<String>()
         for ((index, folder) in folders.withIndex()) {
-            val responses = folder.listFiles()!!.filter { it.name.endsWith(".meta.json") }.sortedBy { it.name }.map { meta ->
+            val responses =
+                folder.listFiles()!!.filter { it.name.endsWith(".meta.json") }.sortedBy { it.name }.map { meta ->
                 val info = Json.parseToJsonElement(meta.readText()).jsonObject
                 fun field(key: String) = (info[key] as? JsonPrimitive)?.contentOrNull
                 Triple(field("status"), meta, Response("https://${hosts.getValue(field("server")!!)}/${field("path")}",
                     File(folder, meta.name.removeSuffix(".meta.json") + ".body").readBytes(), field("contentEncoding")))
             }
             // app/src/main/java/io/github/fate_grand_automata/capture/ProxyServer.kt
-            val delivered = responses.filter { (status, _, r) -> status?.toIntOrNull() in 200..299 && r.payload.isNotEmpty() }.map { it.third }
+            val delivered = responses.filter { (status, _, r) ->
+                status?.toIntOrNull() in 200..299 && r.payload.isNotEmpty()
+            }.map { it.third }
             val server = folder.parentFile.name
             val whole = replayWholeBody(File(directory, "local$index-a"), server, delivered)
             val parsed = replayParsed(File(directory, "local$index-b"), server, delivered)
             val diff = differences(whole, parsed)
             val files = whole.keys.filter { it.startsWith("file ") }
-            println("REPLAY $server/${folder.name} responses=${responses.size} delivered=${delivered.size} results=${whole.size} " +
-                "files=${files.size} accounts=${whole.keys.count { it.startsWith("state ") }} battles=${whole["battleCount"]} " +
-                "supportShape=${files.count { it.contains("support-list-shape") }} friendFields=${files.count { it.contains("friend-fields") }} " +
-                "rosters=${files.count { it.endsWith("friends.json") }} outsideLog=${files.count { it.endsWith("outside-log.json") }} " +
+            println(
+                "REPLAY $server/${folder.name} responses=${responses.size} delivered=${delivered.size} " +
+                "results=${whole.size} " +
+                "files=${files.size} accounts=${whole.keys.count { it.startsWith("state ") }} " +
+                "battles=${whole["battleCount"]} " +
+                "supportShape=${files.count { it.contains("support-list-shape") }} " +
+                "friendFields=${files.count { it.contains("friend-fields") }} " +
+                "rosters=${files.count { it.endsWith("friends.json") }} " +
+                "outsideLog=${files.count { it.endsWith("outside-log.json") }} " +
                 "differences=${diff.size}")
             diff.forEach { println("REPLAY   differs: ${it.replace(Regex("[0-9]{5,}"), "<n>")}") }
             if (diff.isNotEmpty()) failures += "$server/${folder.name}"
@@ -295,13 +351,20 @@ class CaptureParserReplayTest {
 
     private fun recordedFolders(samples: File): List<Pair<File, List<RecordedResponse>>> {
         val hosts = CaptureNames.HOST_SERVERS.entries.associate { (host, server) -> server to host }
-        return samples.walkTopDown().filter { it.isDirectory && it.listFiles()?.any { f -> f.name.endsWith(".meta.json") } == true }
+        return samples.walkTopDown().filter {
+            it.isDirectory && it.listFiles()?.any { f -> f.name.endsWith(".meta.json") } == true
+        }
             .sortedBy { it.path }.toList().map { folder ->
-                folder to folder.listFiles()!!.filter { it.name.endsWith(".meta.json") }.sortedBy { it.name }.map { meta ->
+                folder to folder.listFiles()!!.filter { it.name.endsWith(
+                    ".meta.json"
+                ) }.sortedBy { it.name }.map { meta ->
                     val info = Json.parseToJsonElement(meta.readText()).jsonObject
                     fun field(key: String) = (info[key] as? JsonPrimitive)?.contentOrNull
                     val stem = meta.name.removeSuffix(".meta.json")
-                    RecordedResponse(stem, field("status"), Response("https://${hosts.getValue(field("server")!!)}/${field("path")}",
+                    RecordedResponse(
+                        stem,
+                        field("status"),
+                        Response("https://${hosts.getValue(field("server")!!)}/${field("path")}",
                         File(folder, "$stem.body").readBytes(), field("contentEncoding")))
                 }
             }
@@ -333,15 +396,20 @@ class CaptureParserReplayTest {
             val server = folder.parentFile.name
             val delivered = recorded.filter { it.status?.toIntOrNull() in 200..299 && it.response.payload.isNotEmpty() }
             val outputs = IdentityHashMap<ByteArray, File>()
-            delivered.forEach { outputs[it.response.payload] = File(rustOut!!, "$server/${folder.name}/${it.stem}.golden.json") }
+            delivered.forEach {
+                outputs[it.response.payload] = File(rustOut!!, "$server/${folder.name}/${it.stem}.golden.json")
+            }
             val rust = OutputParser(outputs)
             val responses = delivered.map { it.response }
             val kotlin = replayParsed(File(directory, "rust$index-k"), server, responses)
             val fromRust = replayParsed(File(directory, "rust$index-r"), server, responses, rust)
             val diff = differences(kotlin, fromRust)
             val files = kotlin.keys.filter { it.startsWith("file ") }
-            println("RUST REPLAY $server/${folder.name} responses=${recorded.size} delivered=${delivered.size} rustOutputs=${rust.read} " +
-                "rustRefused=${rust.missing} results=${kotlin.size} files=${files.size} accounts=${kotlin.keys.count { it.startsWith("state ") }} " +
+            println(
+                "RUST REPLAY $server/${folder.name} responses=${recorded.size} delivered=${delivered.size} " +
+                "rustOutputs=${rust.read} " +
+                "rustRefused=${rust.missing} results=${kotlin.size} files=${files.size} " +
+                "accounts=${kotlin.keys.count { it.startsWith("state ") }} " +
                 "battles=${kotlin["battleCount"]} rosters=${files.count { it.endsWith("friends.json") }} " +
                 "outsideLog=${files.count { it.endsWith("outside-log.json") }} differences=${diff.size}")
             diff.forEach { println("RUST REPLAY   differs: ${it.replace(Regex("[0-9]{5,}"), "<n>")}") }
@@ -355,7 +423,9 @@ class CaptureParserReplayTest {
     private class GoldenRoundTrip : ICaptureParser {
         private val kotlin = KotlinCaptureParser()
         override fun parse(target: String, payload: ByteArray, contentEncoding: String?): ParsedResponse? =
-            ParsedResponseJson.decode(ParsedResponseJson.encode(kotlin.parse(target, payload, contentEncoding)).toByteArray(Charsets.UTF_8))
+            ParsedResponseJson.decode(
+                ParsedResponseJson.encode(kotlin.parse(target, payload, contentEncoding)).toByteArray(Charsets.UTF_8)
+            )
     }
 
     // #879, docs/design/0027-capture-rust.md
@@ -380,13 +450,24 @@ class CaptureParserReplayTest {
         assertEquals(listOf("chaldea $a", "outsideOpen", "summary $a"), diff.map { it.substringBefore(" (") }.sorted())
         assertTrue("Lone?Name" in roundTrip.getValue("summary $a") && "Lone\uD800Name" in kotlin.getValue("summary $a"))
         val fileKeys = kotlin.keys.filter { it.startsWith("file ") }
-        assertTrue(fileKeys.any { it.endsWith("friends.json") } && fileKeys.any { it.contains("account-state") }, fileKeys.toString())
+        assertTrue(
+            fileKeys.any { it.endsWith("friends.json") } && fileKeys.any { it.contains("account-state") },
+            fileKeys.toString()
+        )
         assertTrue(kotlin.getValue("trace").contains("current=$a"))
         assertEquals(emptyList(), diff.filter { it.startsWith("file ") })
         assertEquals(fileKeys.sorted(), roundTrip.keys.filter { it.startsWith("file ") }.sorted())
-        assertTrue(fileKeys.all { kotlin[it]!!.toByteArray(Charsets.UTF_8).contentEquals(roundTrip[it]!!.toByteArray(Charsets.UTF_8)) })
+        assertTrue(
+            fileKeys.all {
+                kotlin[it]!!.toByteArray(Charsets.UTF_8).contentEquals(roundTrip[it]!!.toByteArray(Charsets.UTF_8))
+            }
+        )
         assertTrue(fileKeys.any { "Lone?Name" in kotlin.getValue(it) }, "the stored files hold the name as ?")
         val chaldea = "chaldea $a"
-        assertTrue(kotlin.getValue(chaldea).toByteArray(Charsets.UTF_8).contentEquals(roundTrip.getValue(chaldea).toByteArray(Charsets.UTF_8)))
+        assertTrue(
+            kotlin.getValue(chaldea).toByteArray(Charsets.UTF_8).contentEquals(
+                roundTrip.getValue(chaldea).toByteArray(Charsets.UTF_8)
+            )
+        )
     }
 }

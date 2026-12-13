@@ -24,7 +24,11 @@ class BattleLogScreenshotTest {
         CompositionLocalProvider(LocalNavigateBack provides {}) {
             LogScreenContent(listOf(
                 battleLogFixture("one", extras = true).copy(configName = "이벤트 주회", reasonText = "8회 주회 완료"),
-                battleLogFixture("two").copy(configName = "요일 퀘스트", reasonText = "사용자가 중지함", endedAt = 1_793_746_800_000)
+                battleLogFixture("two").copy(
+                    configName = "요일 퀘스트",
+                    reasonText = "사용자가 중지함",
+                    endedAt = 1_793_746_800_000
+                )
             ), {}, {})
         }
     }

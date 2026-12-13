@@ -35,25 +35,46 @@ import androidx.compose.ui.test.performScrollToNode
 class DashboardRound4ScreenshotTest(private val width: Int, private val height: Int, private val dark: Boolean) {
     companion object {
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name="{0}x{1}_dark={2}") fun sizes() =
-            listOf(360 to 800,840 to 800,1280 to 720).flatMap { (w,h) -> listOf(false,true).map { arrayOf<Any>(w,h,it) } }
+            listOf(360 to 800,840 to 800,1280 to 720).flatMap { (w,h) ->
+                listOf(false,true).map { arrayOf<Any>(w,h,it) }
+            }
     }
     private val compose = createComposeRule()
     @get:Rule val rules = screenshotRules(compose)
     private val fixture by lazy { DashboardUiFixture() }
     @Test fun dashboardTop() = compose.shoot("dashboard-round4","DashboardTop",width,height,dark,"ko") {
-        fixture.Icons { CompositionLocalProvider(LocalNavigateBack provides {}) { AccountDashboardContent(fixture.data,fixture.names,"샘플 별명",{},{}) } }
+        fixture.Icons {
+            CompositionLocalProvider(LocalNavigateBack provides {}) {
+                AccountDashboardContent(fixture.data,fixture.names,"샘플 별명",{},{})
+            }
+        }
     }
-    @Test fun servantCollection() = compose.shoot("dashboard-round4","ServantCollection",width,height,dark,"ko", beforeCapture = {
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("샘플 서번트 1", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    @Test
+    fun servantCollection() =
+        compose.shoot("dashboard-round4","ServantCollection",width,height,dark,"ko", beforeCapture = {
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("샘플 서번트 1", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
     }) {
-        fixture.Icons { CompositionLocalProvider(LocalNavigateBack provides {}) { AccountDashboardContent(fixture.data,fixture.names,"샘플 별명",{},{},initialSection=3) } }
+        fixture.Icons {
+            CompositionLocalProvider(LocalNavigateBack provides {}) {
+                AccountDashboardContent(fixture.data,fixture.names,"샘플 별명",{},{},initialSection=3)
+            }
+        }
     }
-    @Test fun resourceTiles() = compose.shoot("dashboard-round4","ResourceTiles",width,height,dark,"ko", beforeCapture = {
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("log-icon-loaded",useUnmergedTree=true).fetchSemanticsNodes().size >= 3 }
+    @Test
+    fun resourceTiles() = compose.shoot("dashboard-round4","ResourceTiles",width,height,dark,"ko", beforeCapture = {
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("log-icon-loaded",useUnmergedTree=true).fetchSemanticsNodes().size >= 3
+        }
     }) {
         fixture.Icons {
             Surface(Modifier.fillMaxSize()) {
-            FlowRow(Modifier.padding(16.dp), horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                Modifier.padding(16.dp),
+                horizontalArrangement=Arrangement.spacedBy(6.dp),
+                verticalArrangement=Arrangement.spacedBy(6.dp)
+            ) {
                 ResourceTile(LogResource(id=6510,count=3,holdings=123),fixture.names)
                 ResourceTile(LogResource(id=6001,count=5),fixture.names)
                 ResourceTile(LogResource(id=2,count=10,split=8L to 2L),fixture.names)
@@ -62,7 +83,8 @@ class DashboardRound4ScreenshotTest(private val width: Int, private val height: 
             }
         }
     }
-    private fun tab(name:String,label:String) = compose.shoot("dashboard-round4",name,width,height,dark,"ko", beforeCapture = {
+    private fun tab(name:String,label:String) =
+        compose.shoot("dashboard-round4",name,width,height,dark,"ko", beforeCapture = {
         compose.onNodeWithText(label).performClick()
         compose.waitForIdle()
         if(name=="Battle") compose.onNodeWithTag("more-tab:Battle").performScrollToNode(

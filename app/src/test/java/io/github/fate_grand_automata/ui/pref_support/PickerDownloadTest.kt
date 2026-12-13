@@ -39,11 +39,20 @@ class PickerDownloadTest {
     @Test fun directImportDialogRenders() {
         compose.setContent { FGATheme { Wide {
             io.github.fate_grand_automata.ui.more.ServantPortraitImportDialog(
-                io.github.fate_grand_automata.ui.more.PortraitImportState(open = true), "test", {}, {}, {}, {}, {}, {}, {})
+                io.github.fate_grand_automata.ui.more.PortraitImportState(open = true),
+                "test",
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                {})
         } } }
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
     }
-    @Test @Config(qualifiers = "en-w360dp-h800dp-hdpi") fun directEnglishImportDialogRenders() = directImportDialogRenders()
+    @Test @Config(qualifiers = "en-w360dp-h800dp-hdpi") fun directEnglishImportDialogRenders() =
+        directImportDialogRenders()
     private fun open(f: PickerDownloadFixture, download: Boolean = true) {
         compose.setContent { FGATheme { Wide { f.Picker(download) } } }
         if (f.storageReady) awaitListed(f, "기존 선택", "추가 선택")
@@ -122,7 +131,12 @@ class PickerDownloadTest {
         compose.onNodeWithText("추가 선택").performClick()
         compose.onNodeWithText("이미지 받기").performClick(); closeImport(f)
         confirm(f)
-        compose.runOnIdle { assertEquals(0, f.saves); assertEquals(0, f.reloads); assertEquals(setOf("기존 선택", "추가 선택"), f.preference.get()) }
+        compose.runOnIdle {
+            assertEquals(0, f.saves); assertEquals(0, f.reloads); assertEquals(
+                setOf("기존 선택", "추가 선택"),
+                f.preference.get()
+            )
+        }
     }
     @Test fun missingStorageCannotSave() {
         val f = PickerDownloadFixture(storageReady = false)
@@ -140,7 +154,12 @@ class PickerDownloadTest {
         compose.setContent { FGATheme { Wide { f.Tools() } } }
         compose.onNodeWithText(f.context.getString(R.string.portrait_import_title)).performClick()
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
-        compose.runOnIdle { assertTrue(f.controller.portraitImport.value.open); assertEquals(SupportCatalogKind.Servant, f.controller.portraitImport.value.kind) }
+        compose.runOnIdle {
+            assertTrue(f.controller.portraitImport.value.open); assertEquals(
+                SupportCatalogKind.Servant,
+                f.controller.portraitImport.value.kind
+            )
+        }
     }
     @Test fun switchingKindSavesWithoutTickingWrongPicker() {
         val f = PickerDownloadFixture()

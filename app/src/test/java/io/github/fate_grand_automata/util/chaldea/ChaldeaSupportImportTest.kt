@@ -123,15 +123,22 @@ class ChaldeaSupportImportTest {
         assertTrue(prefs.mlb.get())
         assertTrue(prefs.npLevelCheck.get())
         assertEquals(3, prefs.minimumNpLevel.get())
-        assertEquals(listOf(true, false, true), listOf(prefs.skill1Max.get(), prefs.skill2Max.get(), prefs.skill3Max.get()))
+        assertEquals(
+            listOf(true, false, true),
+            listOf(prefs.skill1Max.get(), prefs.skill2Max.get(), prefs.skill3Max.get())
+        )
         assertTrue(prefs.appendSkillCheck.get())
         assertEquals(listOf(false, true, false, true, false), prefs.appendSkillsMax.map { it.get() })
         assertEquals(SupportClass.Caster, prefs.supportClass.get())
-        before.filterKeys { it in setOf("support_grand_servant", "support_score_62_check", "support_grand_score_16_check",
+        before.filterKeys {
+            it in setOf("support_grand_servant", "support_score_62_check", "support_grand_score_16_check",
             "support_friends_only", "support_max_ascended", "support_friend_names_list") }.forEach { (key, value) ->
             assertEquals(value, store.data[key], key)
         }
-        ChaldeaSupportImport.settings(JsonObject(member + ("appendLvs" to JsonArray(List(5) { JsonPrimitive(9) }))), "unknown")
+        ChaldeaSupportImport.settings(
+            JsonObject(member + ("appendLvs" to JsonArray(List(5) { JsonPrimitive(9) }))),
+            "unknown"
+        )
             .apply(prefs, null, null, false)
         assertEquals(setOf("Merlin"), prefs.preferredServants.get())
         assertTrue(prefs.preferredCEs.get().isEmpty())
@@ -227,7 +234,9 @@ class ChaldeaSupportImportTest {
             assertTrue((it.int("number") ?: 0) > 0)
             assertTrue(!it.text("name").isNullOrBlank())
         }
-        assertFailsWith<IllegalArgumentException> { BuiltinSupportIds.parse(JsonArray(array + array.first()).toString()) }
+        assertFailsWith<IllegalArgumentException> {
+            BuiltinSupportIds.parse(JsonArray(array + array.first()).toString())
+        }
     }
 
     @Test fun `friend in backup is found and omitted default append levels disable checks`() {

@@ -67,21 +67,36 @@ class DashboardNavigationTest(private val width: Int) {
     private val all by lazy { allSectionsData(case) }
 
     private fun show(
-        data: DashboardData = all, initialSection: Int = 0, battle: io.github.fate_grand_automata.battlelog.BattleLogEntry? = null,
+        data: DashboardData =
+            all, initialSection: Int = 0, battle: io.github.fate_grand_automata.battlelog.BattleLogEntry? = null,
         openLogs: () -> Unit = {},
     ) {
         RuntimeEnvironment.setQualifiers("ko-w${width}dp-h800dp-hdpi")
         compose.setContent { FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) { case.fixture.Icons {
-            AccountDashboardContent(data, case.names, "샘플", {}, openLogs, battle = battle, initialSection = initialSection, userId = "nav", friendCount = 143)
+            AccountDashboardContent(
+                data,
+                case.names,
+                "샘플",
+                {},
+                openLogs,
+                battle = battle,
+                initialSection = initialSection,
+                userId = "nav",
+                friendCount = 143
+            )
         } } } }
     }
 
     private fun nav(section: DashboardSection) = compose.onNodeWithTag("dashboard-nav:${section.name}")
-    private fun select(section: DashboardSection) { nav(section).performScrollTo().performClick(); compose.waitForIdle() }
+    private fun select(section: DashboardSection) {
+        nav(section).performScrollTo().performClick(); compose.waitForIdle()
+    }
 
     @Test fun navigationFollowsTheBreakpoint() {
         show()
-        val bounds = DashboardSection.entries.filter { it != DashboardSection.EventMissions }.map { nav(it).assertExists().getUnclippedBoundsInRoot() }
+        val bounds = DashboardSection.entries.filter { it != DashboardSection.EventMissions }.map {
+            nav(it).assertExists().getUnclippedBoundsInRoot()
+        }
         val header = compose.onNodeWithTag("dashboard-account-header").getUnclippedBoundsInRoot()
         if (wide) {
             val pane = compose.onNodeWithTag("dashboard-nav-pane").getUnclippedBoundsInRoot()
@@ -92,7 +107,9 @@ class DashboardNavigationTest(private val width: Int) {
             assertTrue(compose.onNodeWithTag("dashboard-page").getUnclippedBoundsInRoot().left >= pane.right)
         } else {
             compose.onNodeWithTag("dashboard-nav-pane").assertDoesNotExist()
-            bounds.zipWithNext().forEach { (a, b) -> assertTrue(a.right <= b.left + 0.5f.dp()); assertEquals(a.top, b.top) }
+            bounds.zipWithNext().forEach { (a, b) ->
+                assertTrue(a.right <= b.left + 0.5f.dp()); assertEquals(a.top, b.top)
+            }
             assertTrue(header.bottom <= bounds.first().top)
         }
     }
@@ -103,7 +120,9 @@ class DashboardNavigationTest(private val width: Int) {
         show()
         nav(DashboardSection.Overview).assertIsSelected()
         compose.onNodeWithTag("dashboard-overview").assertExists()
-        listOf(3, 4, 5, 7, 8, 10, 12, 13, 14).forEach { compose.onNodeWithTag("dashboard-section:$it").assertDoesNotExist() }
+        listOf(3, 4, 5, 7, 8, 10, 12, 13, 14).forEach {
+            compose.onNodeWithTag("dashboard-section:$it").assertDoesNotExist()
+        }
 
         select(DashboardSection.Formations)
         nav(DashboardSection.Formations).assertIsSelected()
@@ -132,7 +151,9 @@ class DashboardNavigationTest(private val width: Int) {
         RuntimeEnvironment.setQualifiers("ko-w${width}dp-h800dp-hdpi")
         val id = mutableStateOf(3)
         compose.setContent { FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) { case.fixture.Icons {
-            androidx.compose.runtime.key(id.value) { AccountDashboardContent(all, case.names, "샘플", {}, {}, initialSection = id.value) }
+            androidx.compose.runtime.key(id.value) {
+                AccountDashboardContent(all, case.names, "샘플", {}, {}, initialSection = id.value)
+            }
         } } } }
         expected.forEach { (block, section) ->
             compose.runOnIdle { id.value = block }
@@ -157,7 +178,9 @@ class DashboardNavigationTest(private val width: Int) {
     @Test fun everyMovedBlockStillCarriesItsTestTag() {
         show()
         mapOf(
-            DashboardSection.Servants to listOf(3), DashboardSection.Items to listOf(4), DashboardSection.Formations to listOf(7, 8, 5),
+            DashboardSection.Servants to listOf(3),
+            DashboardSection.Items to listOf(4),
+            DashboardSection.Formations to listOf(7, 8, 5),
             DashboardSection.Collection to listOf(12, 13, 14), DashboardSection.PresentBox to listOf(10),
         ).forEach { (section, blocks) ->
             select(section)
@@ -169,7 +192,8 @@ class DashboardNavigationTest(private val width: Int) {
     @Test fun theChosenSectionSurvivesRecreation() {
         RuntimeEnvironment.setQualifiers("ko-w${width}dp-h800dp-hdpi")
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) { case.fixture.Icons {
+        restoration.setContent {
+            FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) { case.fixture.Icons {
             AccountDashboardContent(all, case.names, "샘플", {}, {})
         } } } }
         select(DashboardSection.Items)
@@ -204,15 +228,20 @@ class DashboardNavigationTest(private val width: Int) {
         compose.onNode(hasText("Lv 160") and header).assertExists()
         compose.onNode(hasText("123456789") and header).assertDoesNotExist()
         compose.onNodeWithTag("dashboard-updated").assertTextEquals("5분 전 갱신")
-        val description = compose.onNodeWithTag("dashboard-updated").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        val description = compose.onNodeWithTag("dashboard-updated").fetchSemanticsNode().config[
+            SemanticsProperties.ContentDescription
+        ].single()
         assertTrue(description, description.endsWith(date(updated)))
     }
 
     @Test fun friendCodeIsCopiedToTheClipboard() {
         show()
-        compose.onNode(hasContentDescription("친구 코드 복사") and hasAnyAncestor(hasTestTag("overview-account:friendCode"))).performScrollTo().performClick()
+        compose.onNode(
+            hasContentDescription("친구 코드 복사") and hasAnyAncestor(hasTestTag("overview-account:friendCode"))
+        ).performScrollTo().performClick()
         compose.waitForIdle()
-        val clipboard = RuntimeEnvironment.getApplication().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clipboard =
+            RuntimeEnvironment.getApplication().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         assertEquals("123456789", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
     }
 
@@ -233,12 +262,16 @@ class DashboardNavigationTest(private val width: Int) {
     @Test fun overviewListsApInTheHeaderAndTheResourcesInTheOwnersOrder() {
         show()
         compose.onNodeWithTag("header-ap").assertExists()
-        listOf("overview-ap", "overview-quartz", "overview-qp").forEach { compose.onNodeWithTag(it).assertDoesNotExist() }
+        listOf("overview-ap", "overview-quartz", "overview-qp").forEach {
+            compose.onNodeWithTag(it).assertDoesNotExist()
+        }
         compose.onNode(hasText("무료 100 · 유료 23") and hasAnyAncestor(hasTestTag("overview-resource:2"))).assertExists()
         compose.onNode(hasText("123,456,789") and hasAnyAncestor(hasTestTag("overview-resource:1"))).assertExists()
 
         val fruitPos = listOf(100, 101, 104, 102).map {
-            compose.onNodeWithTag("overview-fruit:$it").getUnclippedBoundsInRoot().let { b -> b.top.value to b.left.value }
+            compose.onNodeWithTag("overview-fruit:$it").getUnclippedBoundsInRoot().let { b ->
+                b.top.value to b.left.value
+            }
         }
         assertEquals(fruitPos.sortedWith(compareBy({ it.first }, { it.second })), fruitPos)
         val keys = listOf("2", "16", "4001", TEAPOT_ROW, "49", "3", "18", "103", "1")
@@ -255,8 +288,10 @@ class DashboardNavigationTest(private val width: Int) {
     @Test fun overviewListsTwoColumnsOnWideWithTheAccountBlockInTheRightOneAndOneOnNarrowWithItLast() {
         show(all.copy(storage = all.storage), battle = battleLogFixture("recent"))
         fun box(tag: String) = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-        val resources = box("overview-resources"); val fruits = box("overview-fruits"); val servants = box("overview-servants")
-        val storage = box("overview-storage"); val recent = box("overview-recent"); val account = box("overview-account")
+        val resources =
+            box("overview-resources"); val fruits = box("overview-fruits"); val servants = box("overview-servants")
+        val storage =
+            box("overview-storage"); val recent = box("overview-recent"); val account = box("overview-account")
         assertTrue(resources.bottom <= fruits.top); assertTrue(fruits.bottom <= servants.top)
         assertTrue(storage.bottom <= recent.top)
         if (wide) {
@@ -273,42 +308,84 @@ class DashboardNavigationTest(private val width: Int) {
     }
 
     @Test fun overviewNeverInventsValuesForMissingData() {
-        show(all.copy(resources = emptyMap(), teapots = null, itemsCaptured = false, servants = null, storage = null, game = null, profile = emptyMap(), freePaid = null))
+        show(
+            all.copy(
+                resources = emptyMap(),
+                teapots = null,
+                itemsCaptured = false,
+                servants = null,
+                storage = null,
+                game = null,
+                profile = emptyMap(),
+                freePaid = null
+            )
+        )
         listOf("overview-fruits", "overview-resources", "overview-servants", "overview-storage", "header-ap")
             .forEach { compose.onNodeWithTag(it).assertDoesNotExist() }
-        listOf("friendCode", "friendPoint", "exp", "cost", "friends", "created", "commandSpell").forEach { compose.onNodeWithTag("overview-account:$it").assertDoesNotExist() }
+        listOf("friendCode", "friendPoint", "exp", "cost", "friends", "created", "commandSpell").forEach {
+            compose.onNodeWithTag("overview-account:$it").assertDoesNotExist()
+        }
         compose.onNodeWithTag("overview-account:snapshot").assertExists()
     }
 
     @Test fun apShowsFullOrTheTimeItBecomesFull() {
-        val game = { recoverAt: Long -> dashboardData(dashboardState("userGame" to """[{"actMax":144,"actRecoverAt":$recoverAt}]"""), case.names) }
+        val game = { recoverAt: Long ->
+            dashboardData(dashboardState("userGame" to """[{"actMax":144,"actRecoverAt":$recoverAt}]"""), case.names)
+        }
         show(game(1))
-        compose.onNode(hasText("144") and (hasAnyAncestor(hasTestTag("header-ap-ring")) or hasTestTag("header-ap-current")), useUnmergedTree = true).assertExists()
-        compose.onNode(hasText("가득 참", substring = true) and (hasTestTag("header-ap-detail") or hasAnyAncestor(hasTestTag("header-ap-detail"))), useUnmergedTree = true).assertExists()
+        compose.onNode(
+            hasText("144") and (hasAnyAncestor(hasTestTag("header-ap-ring")) or hasTestTag("header-ap-current")),
+            useUnmergedTree = true
+        ).assertExists()
+        compose.onNode(
+            hasText("가득 참", substring = true) and (
+                hasTestTag("header-ap-detail") or hasAnyAncestor(hasTestTag("header-ap-detail"))
+            ),
+            useUnmergedTree = true
+        ).assertExists()
     }
 
     @Test fun apShowsTheClockTimeWhenNotYetFull() {
         val recoverAt = System.currentTimeMillis() / 1000 + 3 * 3600
         show(dashboardData(dashboardState("userGame" to """[{"actMax":144,"actRecoverAt":$recoverAt}]"""), case.names))
-        val texts = compose.onAllNodes(hasTestTag("header-ap-detail") or hasAnyAncestor(hasTestTag("header-ap-detail")), useUnmergedTree = true).fetchSemanticsNodes()
+        val texts = compose.onAllNodes(
+            hasTestTag("header-ap-detail") or hasAnyAncestor(hasTestTag("header-ap-detail")),
+            useUnmergedTree = true
+        ).fetchSemanticsNodes()
             .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }
-        assertTrue(texts.toString(), texts.any { Regex("""(.* · )?\d{2}:\d{2}( .*)?""").matches(it) } && texts.any { it.contains("가득 참") })
+        assertTrue(
+            texts.toString(),
+            texts.any { Regex("""(.* · )?\d{2}:\d{2}( .*)?""").matches(it) } && texts.any { it.contains("가득 참") }
+        )
     }
 
     @Test fun formationLongCeNamesKeepLevelAndMaxVisible() {
         val longName = "아주 긴 개념예장 이름을 줄여도 레벨과 최대 표시는 남습니다"
         RuntimeEnvironment.setQualifiers("ko-w${width}dp-h1400dp-hdpi")
         compose.setContent { FGATheme { case.fixture.Icons {
-            AccountDashboardContent(case.data, case.names.copy(equips = case.names.equips.mapValues { longName }), "샘플", {}, {}, initialSection = 7)
+            AccountDashboardContent(
+                case.data,
+                case.names.copy(equips = case.names.equips.mapValues { longName }),
+                "샘플",
+                {},
+                {},
+                initialSection = 7
+            )
         } } }
-        val names = compose.onAllNodes(hasAnyAncestor(hasTestTag("formation-ce-line")) and hasText(longName), useUnmergedTree = true)
+        val names = compose.onAllNodes(
+            hasAnyAncestor(hasTestTag("formation-ce-line")) and hasText(longName),
+            useUnmergedTree = true
+        )
         assertTrue(names.fetchSemanticsNodes().isNotEmpty())
         names.fetchSemanticsNodes().indices.forEach { index ->
             val layouts = mutableListOf<TextLayoutResult>()
             names[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             val layout = layouts.single()
             assertEquals(1, layout.lineCount)
-            assertTrue("visible chars ${layout.getLineEnd(0, visibleEnd = true)}", layout.getLineEnd(0, visibleEnd = true) >= 8)
+            assertTrue(
+                "visible chars ${layout.getLineEnd(0, visibleEnd = true)}",
+                layout.getLineEnd(0, visibleEnd = true) >= 8
+            )
         }
         val lines = compose.onAllNodesWithTag("formation-ce-line", useUnmergedTree = true)
         lines.fetchSemanticsNodes().indices.forEach { index ->

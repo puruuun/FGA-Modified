@@ -290,7 +290,8 @@ class BattleLogStorageTest {
         gc()
         val retainedAfterAdd = usedHeap() - before
         println("BATTLE-LOG-MEASURE oldFile=${oldBytes / 1024}KB index=${index.length() / 1024}KB " +
-            "details=${details.listFiles()!!.size} retainedAfterLoad=${retained / 1024}KB retainedAfterAdd=${retainedAfterAdd / 1024}KB " +
+            "details=${details.listFiles()!!.size} retainedAfterLoad=${retained / 1024}KB " +
+            "retainedAfterAdd=${retainedAfterAdd / 1024}KB " +
             "migrate=${migrateMs}ms addOne=${addMs}ms maxHeap=${Runtime.getRuntime().maxMemory() / (1024 * 1024)}MB")
         assertTrue(retainedAfterAdd < 64 * 1024 * 1024, "retained $retainedAfterAdd")
         assertEquals(battles, repository.battles("fresh")!!.size)

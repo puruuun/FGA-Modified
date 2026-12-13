@@ -52,8 +52,13 @@ internal val dayBattleToday: BattleLogEntry = battleLogFixture("today").copy(
     gains = RunGains(items = listOf(GainedItem(2, 6510, 3)), qp = 50_000))
 internal val dayBattleOlder: BattleLogEntry = battleLogFixture("older").copy(
     endedAt = kst("2026-11-10T20:00:00"), accountId = "A", accountName = "샘플", configName = "일일 퀘스트", gains = null)
-internal val dayOutside: OutsideLogEntry = OutsideLogEntry("out", "A", "샘플", kst("2026-11-11T09:00:00"), kst("2026-11-11T09:30:00"),
-    OutsidePeriod("A", kst("2026-11-11T09:00:00") / 1000).add(ChangeSource.of("present/receive"), AccountDelta(qp = 1_000), kst("2026-11-11T09:10:00") / 1000))
+internal val dayOutside: OutsideLogEntry =
+    OutsideLogEntry("out", "A", "샘플", kst("2026-11-11T09:00:00"), kst("2026-11-11T09:30:00"),
+    OutsidePeriod("A", kst("2026-11-11T09:00:00") / 1000).add(
+        ChangeSource.of("present/receive"),
+        AccountDelta(qp = 1_000),
+        kst("2026-11-11T09:10:00") / 1000
+    ))
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -61,7 +66,8 @@ internal val dayOutside: OutsideLogEntry = OutsideLogEntry("out", "A", "샘플",
 class LogDayUiTest {
     private val rule = createComposeRule()
     @get:Rule val rules = screenshotRules(rule)
-    private val back get() = ApplicationProvider.getApplicationContext<android.content.Context>().getString(R.string.navigate_back)
+    private val back get() =
+        ApplicationProvider.getApplicationContext<android.content.Context>().getString(R.string.navigate_back)
 
     private fun chooseView(view: String) {
         rule.onNodeWithTag("log-filter-button").performClick()
@@ -70,7 +76,13 @@ class LogDayUiTest {
     }
 
     @androidx.compose.runtime.Composable private fun Screen() = FGATheme(false) {
-        LogScreenContent(listOf(dayBattleToday, dayBattleOlder), {}, {}, outsideEntries = listOf(dayOutside), accountServers = mapOf("A" to "JP"))
+        LogScreenContent(
+            listOf(dayBattleToday, dayBattleOlder),
+            {},
+            {},
+            outsideEntries = listOf(dayOutside),
+            accountServers = mapOf("A" to "JP")
+        )
     }
 
     @Test fun switchSelectDayOpenBattleAndGoBackOnANarrowScreen() {
@@ -106,10 +118,22 @@ class LogDayUiTest {
         rule.onNodeWithTag("log-script:older").assertExists()
     }
 
-    private fun cardRow(name: String?, battles: List<io.github.fate_grand_automata.capture.CaptureLogItem>, outside: List<io.github.fate_grand_automata.capture.CaptureLogItem>,
+    private fun cardRow(
+        name: String?,
+        battles: List<io.github.fate_grand_automata.capture.CaptureLogItem>,
+        outside: List<io.github.fate_grand_automata.capture.CaptureLogItem>,
                          inProgress: Boolean = false): LogDayRow {
         val account = LogDayAccount("A", name, "JP", emptyMap(), outside, battles, inProgress)
-        return LogDayRow(LogDay(io.github.fate_grand_automata.scripts.capture.GameDay(2026, 11, 11), listOf(account), battles, outside, inProgress), account)
+        return LogDayRow(
+            LogDay(
+                io.github.fate_grand_automata.scripts.capture.GameDay(2026, 11, 11),
+                listOf(account),
+                battles,
+                outside,
+                inProgress
+            ),
+            account
+        )
     }
 
     private val battleItem = io.github.fate_grand_automata.capture.CaptureLogItem(battle = dayBattleToday)
@@ -129,27 +153,52 @@ class LogDayUiTest {
     }
 
     @Test fun theSourceLineHasNoCountAndNoBattleZero() {
-        rule.setContent { FGATheme(false) { LogDayCard(cardRow("샘플", emptyList(), listOf(giftItem)), false, kst("2026-11-12T10:00:00")) {} } }
+        rule.setContent {
+            FGATheme(false) {
+                LogDayCard(cardRow("샘플", emptyList(), listOf(giftItem)), false, kst("2026-11-12T10:00:00")) {}
+            }
+        }
         rule.onNode(hasTestTag("log-day-line2:2026-11-11/a:A"), useUnmergedTree = true).assertTextEquals("선물함")
         rule.onNode(hasText("전투", substring = true), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun aDayWithoutSourcesLeavesTheSecondLineOut() {
-        rule.setContent { FGATheme(false) { LogDayCard(cardRow("샘플", emptyList(), emptyList()), false, kst("2026-11-12T10:00:00")) {} } }
+        rule.setContent {
+            FGATheme(false) {
+                LogDayCard(cardRow("샘플", emptyList(), emptyList()), false, kst("2026-11-12T10:00:00")) {}
+            }
+        }
         rule.onNodeWithTag("log-day-line2:2026-11-11/a:A").assertDoesNotExist()
         rule.onNode(hasText("샘플"), useUnmergedTree = true).assertExists()
     }
 
     @Test fun theInProgressMarkLeadsTheSourceLine() {
-        rule.setContent { FGATheme(false) { LogDayCard(cardRow("샘플", listOf(battleItem), listOf(giftItem), inProgress = true), false, kst("2026-11-12T10:00:00")) {} } }
-        rule.onNode(hasTestTag("log-day-line2:2026-11-11/a:A"), useUnmergedTree = true).assertTextEquals("진행 중 · 선물함 · 전투")
+        rule.setContent {
+            FGATheme(false) {
+                LogDayCard(
+                    cardRow("샘플", listOf(battleItem), listOf(giftItem), inProgress = true),
+                    false,
+                    kst("2026-11-12T10:00:00")
+                ) {}
+            }
+        }
+        rule.onNode(hasTestTag("log-day-line2:2026-11-11/a:A"), useUnmergedTree = true).assertTextEquals(
+            "진행 중 · 선물함 · 전투"
+        )
     }
 
     @Test fun aLongNameEllipsizesWhileTheDateAndTheServerStayWhole() {
         val long = "아주아주아주아주아주아주아주아주아주아주아주아주아주아주아주아주 긴 이름"
-        rule.setContent { FGATheme(false) { Box(Modifier.width(200.dp)) { LogDayCard(cardRow(long, listOf(battleItem), emptyList()), false, kst("2026-11-12T10:00:00")) {} } } }
+        rule.setContent {
+            FGATheme(false) {
+                Box(Modifier.width(200.dp)) {
+                    LogDayCard(cardRow(long, listOf(battleItem), emptyList()), false, kst("2026-11-12T10:00:00")) {}
+                }
+            }
+        }
         val line1 = hasParent(hasTestTag("log-day-line1:2026-11-11/a:A"))
-        val date = rule.onNode(line1.and(hasText("11월 11일", substring = true)), useUnmergedTree = true).fetchSemanticsNode()
+        val date =
+            rule.onNode(line1.and(hasText("11월 11일", substring = true)), useUnmergedTree = true).fetchSemanticsNode()
         val server = rule.onNode(line1.and(hasText("JP")), useUnmergedTree = true).fetchSemanticsNode()
         val name = rule.onNode(line1.and(hasText(long)), useUnmergedTree = true).fetchSemanticsNode()
         val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
@@ -157,8 +206,14 @@ class LogDayUiTest {
             it.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
         }
         assertEquals(listOf(false, false, true), results.map { it.isLineEllipsized(0) })
-        assertTrue(name.boundsInRoot.right <= server.boundsInRoot.left, "n=${name.boundsInRoot} s=${server.boundsInRoot} d=${date.boundsInRoot}")
-        assertTrue(server.boundsInRoot.width >= results[1].getLineRight(0) - results[1].getLineLeft(0), "w=${server.boundsInRoot.width} t=${results[1].getLineRight(0)}")
+        assertTrue(
+            name.boundsInRoot.right <= server.boundsInRoot.left,
+            "n=${name.boundsInRoot} s=${server.boundsInRoot} d=${date.boundsInRoot}"
+        )
+        assertTrue(
+            server.boundsInRoot.width >= results[1].getLineRight(0) - results[1].getLineLeft(0),
+            "w=${server.boundsInRoot.width} t=${results[1].getLineRight(0)}"
+        )
         assertTrue(server.boundsInRoot.right <= with(rule.density) { 200.dp.toPx() })
     }
 
@@ -212,9 +267,16 @@ class LogDayUiTest {
     }
 
     @Test fun theDayViewGroupsOnlyWhatPassesTheActiveFilter() {
-        val later = dayOutside.copy(id = "later", startedAt = kst("2026-11-12T09:00:00"), endedAt = kst("2026-11-12T09:30:00"),
-            period = OutsidePeriod("A", kst("2026-11-12T09:00:00") / 1000).add(ChangeSource(ChangeSource.Group.Shop), AccountDelta(qp = 5), kst("2026-11-12T09:10:00") / 1000))
-        rule.setContent { FGATheme(false) { LogScreenContent(listOf(dayBattleToday), {}, {}, outsideEntries = listOf(later)) } }
+        val later =
+            dayOutside.copy(id = "later", startedAt = kst("2026-11-12T09:00:00"), endedAt = kst("2026-11-12T09:30:00"),
+            period = OutsidePeriod("A", kst("2026-11-12T09:00:00") / 1000).add(
+                ChangeSource(ChangeSource.Group.Shop),
+                AccountDelta(qp = 5),
+                kst("2026-11-12T09:10:00") / 1000
+            ))
+        rule.setContent {
+            FGATheme(false) { LogScreenContent(listOf(dayBattleToday), {}, {}, outsideEntries = listOf(later)) }
+        }
         chooseView("day")
         rule.onNodeWithTag("log-day:2026-11-12/a:A").assertExists()
         rule.onNodeWithTag("log-filter-button").performClick()
@@ -286,7 +348,8 @@ class LogDayUiTest {
 
     private val second = dayBattleToday.copy(id = "b", accountId = "B", accountName = "둘째", configName = "다른 주회",
         gains = RunGains(items = listOf(GainedItem(2, 6510, 9)), qp = 70_000))
-    private val noProfile = dayBattleToday.copy(id = "n", accountId = null, accountName = null, configName = "무계정 주회", gains = null)
+    private val noProfile =
+        dayBattleToday.copy(id = "n", accountId = null, accountName = null, configName = "무계정 주회", gains = null)
 
     @androidx.compose.runtime.Composable private fun TwoAccounts() = FGATheme(false) {
         LogScreenContent(listOf(dayBattleToday, second, dayBattleOlder), {}, {}, outsideEntries = listOf(dayOutside),
@@ -351,10 +414,19 @@ class LogDayUiTest {
         rule.onNodeWithTag("log-script:b").assertExists()
     }
 
-    @Test @Config(qualifiers = "ko-w1000dp-h700dp-hdpi") fun aFilterChangeThatRemovesTheSelectedRowSelectsTheFirstOne() {
-        val later = dayOutside.copy(id = "later", startedAt = kst("2026-11-12T09:00:00"), endedAt = kst("2026-11-12T09:30:00"),
-            period = OutsidePeriod("A", kst("2026-11-12T09:00:00") / 1000).add(ChangeSource(ChangeSource.Group.Shop), AccountDelta(qp = 5), kst("2026-11-12T09:10:00") / 1000))
-        rule.setContent { FGATheme(false) { LogScreenContent(listOf(dayBattleToday), {}, {}, outsideEntries = listOf(later)) } }
+    @Test @Config(
+        qualifiers = "ko-w1000dp-h700dp-hdpi"
+    ) fun aFilterChangeThatRemovesTheSelectedRowSelectsTheFirstOne() {
+        val later =
+            dayOutside.copy(id = "later", startedAt = kst("2026-11-12T09:00:00"), endedAt = kst("2026-11-12T09:30:00"),
+            period = OutsidePeriod("A", kst("2026-11-12T09:00:00") / 1000).add(
+                ChangeSource(ChangeSource.Group.Shop),
+                AccountDelta(qp = 5),
+                kst("2026-11-12T09:10:00") / 1000
+            ))
+        rule.setContent {
+            FGATheme(false) { LogScreenContent(listOf(dayBattleToday), {}, {}, outsideEntries = listOf(later)) }
+        }
         chooseView("day")
         rule.onNodeWithTag("log-day:2026-11-12/a:A").performClick()
         rule.onNodeWithTag("log-day:2026-11-12/a:A").assertIsSelected()
@@ -381,7 +453,13 @@ class LogDayScreenshotTest {
     @get:Rule val rules = screenshotRules(rule)
 
     @androidx.compose.runtime.Composable private fun Screen() =
-        LogScreenContent(listOf(dayBattleToday, dayBattleOlder), {}, {}, outsideEntries = listOf(dayOutside), accountServers = mapOf("A" to "JP"))
+        LogScreenContent(
+            listOf(dayBattleToday, dayBattleOlder),
+            {},
+            {},
+            outsideEntries = listOf(dayOutside),
+            accountServers = mapOf("A" to "JP")
+        )
 
     private fun chooseView(view: String) {
         rule.onNodeWithTag("log-filter-button").performClick()
@@ -404,7 +482,11 @@ class LogDayScreenshotTest {
         chooseView("day")
         rule.onNodeWithTag("log-day:2026-11-11/a:B").performClick()
     }) {
-        LogScreenContent(listOf(dayBattleToday, dayBattleToday.copy(id = "b", accountId = "B", accountName = "둘째", configName = "다른 주회")),
+        LogScreenContent(
+            listOf(
+                dayBattleToday,
+                dayBattleToday.copy(id = "b", accountId = "B", accountName = "둘째", configName = "다른 주회")
+            ),
             {}, {}, outsideEntries = listOf(dayOutside), accountServers = mapOf("A" to "JP", "B" to "KR"))
     }
 
@@ -418,11 +500,21 @@ class LogDayScreenshotTest {
                 .add(ChangeSource.of("eventMission/x"), AccountDelta(qp = 1), kst("2026-11-11T09:03:00") / 1000)
                 .add(ChangeSource.of("gacha/draw"), AccountDelta(qp = 1), kst("2026-11-11T09:04:00") / 1000)
                 .add(ChangeSource.of("shop/purchase"), AccountDelta(qp = 1), kst("2026-11-11T09:05:00") / 1000))
-        LogScreenContent(listOf(dayBattleToday, dayBattleToday.copy(id = "b", accountId = "B", accountName = "둘째", configName = "다른 주회"), dayBattleOlder),
-            {}, {}, outsideEntries = listOf(dayOutside, long), accountServers = mapOf("A" to "JP", "B" to "KR", "C" to "JP"))
+        LogScreenContent(
+            listOf(
+                dayBattleToday,
+                dayBattleToday.copy(id = "b", accountId = "B", accountName = "둘째", configName = "다른 주회"),
+                dayBattleOlder
+            ),
+            {}, {}, outsideEntries = listOf(dayOutside, long), accountServers = mapOf(
+                "A" to "JP",
+                "B" to "KR",
+                "C" to "JP"
+            ))
     }
 
-    @Test fun filterDialogWithView() = rule.shoot("log-day", "FilterDialogView", 360, 800, false, "ko", beforeCapture = {
+    @Test
+    fun filterDialogWithView() = rule.shoot("log-day", "FilterDialogView", 360, 800, false, "ko", beforeCapture = {
         rule.onNodeWithTag("log-filter-button").performClick()
         rule.onNodeWithTag("log-view-day").performClick()
     }) { Screen() }

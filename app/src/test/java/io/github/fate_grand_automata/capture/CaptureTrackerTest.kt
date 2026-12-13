@@ -28,7 +28,9 @@ class CaptureTrackerTest {
         assertEquals("7002", CaptureTracker.currentId.value)
         val jp = assertNotNull(CaptureTracker.snapshot("7002")).second
         val body = kotlinx.serialization.json.Json.parseToJsonElement(
-            io.github.fate_grand_automata.scripts.capture.ChaldeaExport.body(jp)) as kotlinx.serialization.json.JsonObject
+            io.github.fate_grand_automata.scripts.capture.ChaldeaExport.body(
+                jp
+            )) as kotlinx.serialization.json.JsonObject
         val cache = body["cache"] as kotlinx.serialization.json.JsonObject
         assertEquals(kotlinx.serialization.json.JsonObject(jp.tables), cache["replaced"])
         assertEquals(2, jp.loginResponse.size)
@@ -215,7 +217,9 @@ class CaptureTrackerTest {
         login(7001, "yfgo-game.netmarble.com")
         val before = CaptureTracker.snapshot("7001")?.second
         CaptureTracker.onGameResponse("https://example.com/login/top",
-            """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":7002,"name":"Other"}]}}}""".toByteArray(), null)
+            """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":7002,"name":"Other"}]}}}"""
+                .toByteArray(),
+            null)
         CaptureTracker.onGameResponse("https://example.com/item/use",
             """{"cache":{"updated":{"userItem":[{"userId":7001,"itemId":100,"num":1}]}}}""".toByteArray(), null)
         assertEquals(setOf("7001"), CaptureTracker.accounts.value.map { it.id }.toSet())
@@ -231,7 +235,10 @@ class CaptureTrackerTest {
         try {
             login(7001)
             feed("/item/use", """{"cache":{"updated":{"userItem":[{"userId":7001,"itemId":100,"num":2}]}}}""")
-            feed("/gacha/draw", """{"cache":{"updated":{"userSvt":[{"userId":7001,"id":1001,"svtId":100100,"lv":1}]}}}""")
+            feed(
+                "/gacha/draw",
+                """{"cache":{"updated":{"userSvt":[{"userId":7001,"id":1001,"svtId":100100,"lv":1}]}}}"""
+            )
 
             val profiles = emissions.mapNotNull { list -> list.singleOrNull { it.id == "7001" } }
             assertEquals(3, profiles.size)

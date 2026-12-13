@@ -24,7 +24,10 @@ class WidgetCaptureTest {
             val available = widgetLogButtonAvailable(show, enabled, api)
             assertEquals(show && enabled && api >= 29, available)
             for (width in listOf(180, 200, 249, 250, 272, 378)) {
-                assertEquals(available && width >= 250, widgetLogTileVisible(available, width, AP_LOG_TILE_MIN_WIDTH_DP))
+                assertEquals(
+                    available && width >= 250,
+                    widgetLogTileVisible(available, width, AP_LOG_TILE_MIN_WIDTH_DP)
+                )
             }
             assertFalse(widgetLogTileVisible(available, 72, SERVICE_LOG_TILE_MIN_WIDTH_DP))
             assertEquals(available, widgetLogTileVisible(available, 140, SERVICE_LOG_TILE_MIN_WIDTH_DP))
@@ -43,7 +46,11 @@ class WidgetCaptureTest {
             }
     }
 
-    private class Control(val collecting: Boolean = false, val ready: Boolean = true, val fail: Boolean = false) : WidgetCaptureControl {
+    private class Control(
+        val collecting: Boolean = false,
+        val ready: Boolean = true,
+        val fail: Boolean = false
+    ) : WidgetCaptureControl {
         var starts = 0
         var stops = 0
         var readinessChecks = 0
@@ -96,7 +103,9 @@ class WidgetCaptureTest {
         assertTrue(pending.flags and PendingIntent.FLAG_IMMUTABLE != 0)
         assertTrue(pending.savedIntent.flags and Intent.FLAG_RECEIVER_FOREGROUND != 0)
         assertEquals(ToggleCaptureReceiver::class.java.name, pending.savedIntent.component!!.className)
-        assertFalse(pending.savedIntent.filterEquals(shadowOf(tilePendingIntent(context, ServiceWidgetAction.Stop)).savedIntent))
+        assertFalse(
+            pending.savedIntent.filterEquals(shadowOf(tilePendingIntent(context, ServiceWidgetAction.Stop)).savedIntent)
+        )
         assertFalse(WidgetIntents.startCapture(context).filterEquals(WidgetIntents.startService(context)))
     }
 
@@ -112,13 +121,19 @@ class WidgetCaptureTest {
         org.robolectric.shadows.ShadowVpnService.setPrepareResult(null)
         ToggleCaptureReceiver().onReceive(context, Intent())
         val started = shadowOf(context as android.app.Application).nextStartedService
-        assertEquals(io.github.fate_grand_automata.capture.CaptureVpnService::class.java.name, started.component!!.className)
+        assertEquals(
+            io.github.fate_grand_automata.capture.CaptureVpnService::class.java.name,
+            started.component!!.className
+        )
         assertNull(shadowOf(context as android.app.Application).nextStartedActivity)
         if (android.os.Build.VERSION.SDK_INT >= 34) {
             val info = context.packageManager.getServiceInfo(started.component!!, 0)
             assertEquals(android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE, info.foregroundServiceType)
             assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED,
-                context.packageManager.checkPermission("android.permission.FOREGROUND_SERVICE_SPECIAL_USE", context.packageName))
+                context.packageManager.checkPermission(
+                    "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+                    context.packageName
+                ))
         }
     }
 }

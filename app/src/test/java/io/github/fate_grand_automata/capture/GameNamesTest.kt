@@ -84,7 +84,10 @@ class GameNamesTest {
     }
 
     @Test fun malformedRowsAreSkipped() {
-        assertEquals(mapOf(5L to "Five"), GameNames.parseNames("""[null,{}, {"id":5,"name":"Five"},{"id":6,"name":""}]"""))
+        assertEquals(
+            mapOf(5L to "Five"),
+            GameNames.parseNames("""[null,{}, {"id":5,"name":"Five"},{"id":6,"name":""}]""")
+        )
     }
 
     @Test fun freshNameAttemptDoesNotBlockMissingIconMap() = runBlocking {
@@ -102,7 +105,10 @@ class GameNamesTest {
         assertEquals(listOf("https://api.atlasacademy.io/export/KR/nice_item.json"), urls)
         assertEquals(mapOf(100L to icon), names.itemIcons)
         assertEquals("1000", File(directory, "nice_item.attempt").readText())
-        assertEquals(names.itemIcons, GameNames(directory, { error("must reuse icons") }) { 1002 }.resolve(emptyList()).itemIcons)
+        assertEquals(
+            names.itemIcons,
+            GameNames(directory, { error("must reuse icons") }) { 1002 }.resolve(emptyList()).itemIcons
+        )
     }
 
     @Test fun missingIconsHaveIndependentPersistentFailureBackoff() = runBlocking {
@@ -119,7 +125,8 @@ class GameNamesTest {
 
     @Test fun iconsAreKeptAlongsideNamesAndReloadedWithoutNetwork() = runBlocking {
         val url = "https://static.atlasacademy.io/KR/Items/100.png"
-        val names = GameNames(directory, { """[{"id":100,"name":"Fruit","icon":"$url"}]""" }) { 1000 }.resolve(emptyList())
+        val names =
+            GameNames(directory, { """[{"id":100,"name":"Fruit","icon":"$url"}]""" }) { 1000 }.resolve(emptyList())
         assertEquals(mapOf(100L to url), names.itemIcons)
         assertEquals(names, GameNames(directory, { error("offline") }) { 1001 }.resolve(emptyList()))
     }
@@ -137,7 +144,8 @@ class GameNamesTest {
         File(directory, "basic_equip.json").writeText("""{"90":"예장"}""")
         val cache = GameNames(directory, { url ->
             when {
-                "/JP/basic_servant" in url -> """[{"id":1,"name":"JP overlap","className":"saber"},{"id":2,"name":"JP servant","className":"moonCancer"}]"""
+                "/JP/basic_servant" in url ->
+                    """[{"id":1,"name":"JP overlap","className":"saber"},{"id":2,"name":"JP servant","className":"moonCancer"}]"""
                 "/KR/basic_servant" in url -> """[{"id":1,"name":"한국 서번트","className":"caster"}]"""
                 else -> """[{"id":100,"name":"item"}]"""
             }
@@ -147,7 +155,11 @@ class GameNamesTest {
         assertEquals("caster", names.servantData[1]?.className)
         assertEquals("JP servant", names.servants[2])
         assertEquals("moonCancer", names.servantData[2]?.className)
-        val offline = GameNames(directory, { error("must use cache") }) { 1001 }.friends(setOf(1, 2), setOf(90), hasJpAccount = true)
+        val offline = GameNames(directory, { error("must use cache") }) { 1001 }.friends(
+            setOf(1, 2),
+            setOf(90),
+            hasJpAccount = true
+        )
         assertEquals(names, offline)
     }
 
@@ -164,7 +176,12 @@ class GameNamesTest {
         assertEquals("saber", names.servantData[1]?.className)
         assertEquals("JP servant", names.servants[2])
         assertEquals("ruler", names.servantData[2]?.className)
-        assertTrue(GameNames(File(directory, "other"), { """[{"id":100,"name":"item"}]""" }) { 1000 }.resolve(emptyList()).servantData.isEmpty())
+        assertTrue(
+            GameNames(
+                File(directory, "other"),
+                { """[{"id":100,"name":"item"}]""" }
+            ) { 1000 }.resolve(emptyList()).servantData.isEmpty()
+        )
     }
     @Test fun loginBreakdownServantsWithoutAJpAccountStillResolveKrNamesAndJpOnlyIds() = runBlocking {
         val cache = GameNames(directory, { url ->
@@ -372,7 +389,10 @@ class GameNamesTest {
         names.resolve(missingRun)
         val state = AccountState(mapOf("userItem" to """[{"itemId":999999,"num":1}]"""), "[]", null, 1L, 2L)
         names.dashboard(listOf(state))
-        assertTrue(urls.none { it.endsWith("/KR/nice_item.json") }, "KR nice_item must not re-download when KR hash is unchanged: $urls")
+        assertTrue(
+            urls.none { it.endsWith("/KR/nice_item.json") },
+            "KR nice_item must not re-download when KR hash is unchanged: $urls"
+        )
     }
 
     @Test fun versionModeDownloadsOldInstallWithoutHashOnce() = runBlocking {
@@ -398,7 +418,9 @@ class GameNamesTest {
             }
         }
         val names = GameNames(directory, downloader) { time }
-        val resolved = names.resolve(listOf(RunGains(items = listOf(GainedItem(2, 100, 1), GainedItem(3, 9, 1)), bond = mapOf(10L to 1L))))
+        val resolved = names.resolve(
+            listOf(RunGains(items = listOf(GainedItem(2, 100, 1), GainedItem(3, 9, 1)), bond = mapOf(10L to 1L)))
+        )
         assertEquals("새 과일", resolved.item(100))
         assertEquals(
             setOf(
@@ -415,7 +437,9 @@ class GameNamesTest {
 
         urls.clear()
         time += AtlasVersions.CHECK_INTERVAL_MS
-        names.resolve(listOf(RunGains(items = listOf(GainedItem(2, 100, 1), GainedItem(3, 9, 1)), bond = mapOf(10L to 1L))))
+        names.resolve(
+            listOf(RunGains(items = listOf(GainedItem(2, 100, 1), GainedItem(3, 9, 1)), bond = mapOf(10L to 1L)))
+        )
         assertEquals(listOf(AtlasVersions.INFO_URL), urls)
     }
 
@@ -536,7 +560,8 @@ class GameNamesTest {
     private fun svtDownload(urls: MutableList<String>) = { url: String ->
         urls += url
         when {
-            "/KR/basic_svt" in url -> """[{"id":9701500,"name":"예지의 업화","type":"combineMaterial","className":"saber"}]"""
+            "/KR/basic_svt" in url ->
+                """[{"id":9701500,"name":"예지의 업화","type":"combineMaterial","className":"saber"}]"""
             "/KR/basic_servant" in url -> """[{"id":100,"name":"서번트","className":"saber"}]"""
             else -> """[{"id":100,"name":"item"}]"""
         }
@@ -549,12 +574,18 @@ class GameNamesTest {
         assertTrue(without.svtData.isEmpty())
 
         urls.clear()
-        val asked = GameNames(File(directory, "b"), svtDownload(urls), { 1000 }, { false }).resolve(listOf(emberRun), includeSvtData = true)
+        val asked = GameNames(File(directory, "b"), svtDownload(urls), { 1000 }, { false }).resolve(
+            listOf(emberRun),
+            includeSvtData = true
+        )
         assertTrue(urls.any { "/KR/basic_svt" in it })
         assertEquals("예지의 업화", asked.svtData[9701500]?.name)
 
         urls.clear()
-        val running = GameNames(File(directory, "c"), svtDownload(urls), { 1000 }, { true }).resolve(listOf(emberRun), includeSvtData = true)
+        val running = GameNames(File(directory, "c"), svtDownload(urls), { 1000 }, { true }).resolve(
+            listOf(emberRun),
+            includeSvtData = true
+        )
         assertTrue(urls.none { "basic_svt" in it })
         assertTrue(running.svtData.isEmpty())
     }

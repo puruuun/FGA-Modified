@@ -49,7 +49,12 @@ class DashboardServantsTest {
     private val compose = createComposeRule()
     @get:Rule val rules = screenshotRules(compose)
     private val fixture by lazy { DashboardUiFixture() }
-    private val scheme = lightColorScheme(primary = Color.Blue, tertiary = Color(0xFF7A5900), onSurface = Color.Black, onSurfaceVariant = Color.Gray)
+    private val scheme = lightColorScheme(
+        primary = Color.Blue,
+        tertiary = Color(0xFF7A5900),
+        onSurface = Color.Black,
+        onSurfaceVariant = Color.Gray
+    )
 
     @Test fun cellsMarkTenAsMaxedAndMissingOrZeroAppendsAsLocked() {
         assertEquals(ServantCell("10", CellKind.Maxed), skillCell(10))
@@ -85,37 +90,121 @@ class DashboardServantsTest {
     }
 
     @Test fun classChipsFollowTheGameOrderWithBeastsAndUnknownLast() {
-        val raw = listOf("unknownB", "beast", "foreigner", "avenger", "saber", "alterEgo", "unBeastOlgaMarie", "shielder", "archer", "pretender", "moonCancer", "ruler", "berserker", "assassin", "caster", "rider", "lancer", "beastEresh", "unknownA")
+        val raw = listOf(
+            "unknownB",
+            "beast",
+            "foreigner",
+            "avenger",
+            "saber",
+            "alterEgo",
+            "unBeastOlgaMarie",
+            "shielder",
+            "archer",
+            "pretender",
+            "moonCancer",
+            "ruler",
+            "berserker",
+            "assassin",
+            "caster",
+            "rider",
+            "lancer",
+            "beastEresh",
+            "unknownA"
+        )
         assertEquals(
-            listOf("saber", "archer", "lancer", "rider", "caster", "assassin", "berserker", "shielder", "ruler", "alterEgo", "avenger", "moonCancer", "foreigner", "pretender"),
+            listOf(
+                "saber",
+                "archer",
+                "lancer",
+                "rider",
+                "caster",
+                "assassin",
+                "berserker",
+                "shielder",
+                "ruler",
+                "alterEgo",
+                "avenger",
+                "moonCancer",
+                "foreigner",
+                "pretender"
+            ),
             classGroups(raw) { it }.keys.take(14),
         )
-        assertEquals(listOf("beast", "beastEresh", "unBeastOlgaMarie", "unknownA", "unknownB"), classGroups(raw) { it }.keys.drop(14))
-        val grouped = classGroups(listOf("beast", "saber", "beastEresh")) { if (it.startsWith("beast")) "Beast" else it }
+        assertEquals(
+            listOf("beast", "beastEresh", "unBeastOlgaMarie", "unknownA", "unknownB"),
+            classGroups(raw) { it }.keys.drop(14)
+        )
+        val grouped =
+            classGroups(listOf("beast", "saber", "beastEresh")) { if (it.startsWith("beast")) "Beast" else it }
         assertEquals(listOf("saber", "Beast"), grouped.keys.toList())
     }
 
     private fun rows() = listOf(
-        DashboardServant(1, AtlasBasic(1, "Alpha", "normal", "saber", 5), 5, 0, 2, listOf(10, 10, 9), 90, 50, listOf(10, 0, null, null, null)),
-        DashboardServant(2, AtlasBasic(2, "Beta", "normal", "caster", 4), 10, 0, 1, listOf(1, 1, 1), 100, 80, listOf(null, null, null, null, null)),
-        DashboardServant(3, AtlasBasic(3, "Gamma", "normal", "saber", 3), 7, 0, 5, listOf(10, 10, 10), 120, 120, listOf(10, 10, 10, 10, 10)),
+        DashboardServant(
+            1,
+            AtlasBasic(1, "Alpha", "normal", "saber", 5),
+            5,
+            0,
+            2,
+            listOf(10, 10, 9),
+            90,
+            50,
+            listOf(10, 0, null, null, null)
+        ),
+        DashboardServant(
+            2,
+            AtlasBasic(2, "Beta", "normal", "caster", 4),
+            10,
+            0,
+            1,
+            listOf(1, 1, 1),
+            100,
+            80,
+            listOf(null, null, null, null, null)
+        ),
+        DashboardServant(
+            3,
+            AtlasBasic(3, "Gamma", "normal", "saber", 3),
+            7,
+            0,
+            5,
+            listOf(10, 10, 10),
+            120,
+            120,
+            listOf(10, 10, 10, 10, 10)
+        ),
     )
 
     private fun show(width: Int, servants: List<DashboardServant> = rows()) {
         RuntimeEnvironment.setQualifiers("ko-w${width}dp-h800dp-hdpi")
         compose.setContent { FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.Icons {
-            AccountDashboardContent(fixture.data.copy(servants = servants, inventory = null), fixture.names, "샘플", {}, {}, initialSection = 3)
+            AccountDashboardContent(
+                fixture.data.copy(servants = servants, inventory = null),
+                fixture.names,
+                "샘플",
+                {},
+                {},
+                initialSection = 3
+            )
         } } } }
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("dashboard-servant-row").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("dashboard-servant-row").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun order(): List<String> = listOf("Alpha", "Beta", "Gamma")
-        .mapNotNull { n -> compose.onAllNodesWithText(n).fetchSemanticsNodes().firstOrNull()?.let { n to it.boundsInRoot.top } }
+        .mapNotNull { n ->
+            compose.onAllNodesWithText(n).fetchSemanticsNodes().firstOrNull()?.let { n to it.boundsInRoot.top }
+        }
         .sortedBy { it.second }.map { it.first }
 
     private fun header(sort: ServantSort) = compose.onNodeWithTag("dashboard-sort:${sort.name}")
-    private fun arrowIn(sort: ServantSort) = compose.onAllNodes(hasTestTag("dashboard-sort-arrow") and hasAnyAncestor(hasTestTag("dashboard-sort:${sort.name}")), useUnmergedTree = true)
-    private fun description(sort: ServantSort) = header(sort).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)!!.joinToString()
+    private fun arrowIn(sort: ServantSort) = compose.onAllNodes(
+        hasTestTag("dashboard-sort-arrow") and hasAnyAncestor(hasTestTag("dashboard-sort:${sort.name}")),
+        useUnmergedTree = true
+    )
+    private fun description(sort: ServantSort) =
+        header(sort).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)!!.joinToString()
 
     @Test fun headerTapsSortAndSecondTapReverses() {
         show(1280)
@@ -156,7 +245,9 @@ class DashboardServantsTest {
     @Test fun wideLayoutHasNoSortChipsAndShowsTheCostColumn() {
         show(1280)
         compose.onAllNodesWithTag("dashboard-sort-chips").assertCountEquals(0)
-        compose.onAllNodes(hasTestTag("dashboard-sort:Cost") and !hasAnyAncestor(hasTestTag("dashboard-servant-header"))).assertCountEquals(0)
+        compose.onAllNodes(
+            hasTestTag("dashboard-sort:Cost") and !hasAnyAncestor(hasTestTag("dashboard-servant-header"))
+        ).assertCountEquals(0)
         val costs = compose.onAllNodesWithTag("dashboard-servant-cost").fetchSemanticsNodes()
             .map { it.config.getOrNull(SemanticsProperties.Text)!!.joinToString("") { t -> t.text } }
         assertEquals(setOf("16", "12", "7"), costs.toSet())
@@ -208,10 +299,18 @@ class DashboardServantsTest {
         compose.onAllNodesWithTag("dashboard-servant-detail").assertCountEquals(3)
         fun texts(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes()
             .map { node -> node.config.getOrNull(SemanticsProperties.Text)!!.joinToString("") { it.text } }
-        assertTrue(texts("dashboard-servant-detail").toString(), "코스트 16 · Lv 50/90 · 인연 5 · 보구 2" in texts("dashboard-servant-detail"))
-        assertTrue(texts("dashboard-servant-levels").toString(), "스킬 10/10/9 · 어펜드 10/–/–/–/–" in texts("dashboard-servant-levels"))
+        assertTrue(
+            texts("dashboard-servant-detail").toString(),
+            "코스트 16 · Lv 50/90 · 인연 5 · 보구 2" in texts("dashboard-servant-detail")
+        )
+        assertTrue(
+            texts("dashboard-servant-levels").toString(),
+            "스킬 10/10/9 · 어펜드 10/–/–/–/–" in texts("dashboard-servant-levels")
+        )
         compose.onAllNodesWithTag("dashboard-servant-levels").assertCountEquals(3)
-        texts("dashboard-servant-detail").plus(texts("dashboard-servant-levels")).forEach { assertFalse(it.trimEnd().endsWith("·")) }
+        texts("dashboard-servant-detail").plus(texts("dashboard-servant-levels")).forEach {
+            assertFalse(it.trimEnd().endsWith("·"))
+        }
     }
 
     @Test fun titleStaysOnOneLineAt360() {

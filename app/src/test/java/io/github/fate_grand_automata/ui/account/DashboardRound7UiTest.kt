@@ -88,7 +88,14 @@ class DashboardRound7UiTest {
             FGATheme {
                 CompositionLocalProvider(LocalNavigateBack provides {}) {
                     fixture.Icons {
-                        AccountDashboardContent(currentData.value, fixture.names, "Alias", {}, {}, loading = loading.value)
+                        AccountDashboardContent(
+                            currentData.value,
+                            fixture.names,
+                            "Alias",
+                            {},
+                            {},
+                            loading = loading.value
+                        )
                     }
                 }
             }
@@ -120,11 +127,13 @@ class DashboardRound7UiTest {
         try {
             CaptureTracker.onGameResponse(
                 "https://yfgo-game.netmarble.com/login/top",
-                """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Stored Master","lv":120}]}}}""".toByteArray(),
+                """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Stored Master","lv":120}]}}}"""
+                    .toByteArray(),
                 null,
             )
             val repo = io.github.fate_grand_automata.battlelog.BattleLogRepository(context)
-            val namesCache = GameNames(java.io.File(context.filesDir, "capture/names-test"), JpNamesFixture::download) { 1000 }
+            val namesCache =
+                GameNames(java.io.File(context.filesDir, "capture/names-test"), JpNamesFixture::download) { 1000 }
             val vm = AccountDashboardViewModel(repo, context, namesCache)
             assertTrue(vm.account("7001").value.loading)
 
@@ -160,11 +169,15 @@ class DashboardRound7UiTest {
         try {
             CaptureTracker.onGameResponse(
                 "https://yfgo-game.netmarble.com/login/top",
-                """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Stored Master","lv":120,"qp":1000}]}}}""".toByteArray(),
+                """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":7001,"name":"Stored Master","lv":120,"qp":1000}]}}}"""
+                    .toByteArray(),
                 null,
             )
             val repo = io.github.fate_grand_automata.battlelog.BattleLogRepository(context)
-            val namesCache = GameNames(java.io.File(context.filesDir, "capture/names-test-revision"), JpNamesFixture::download) { 1000 }
+            val namesCache = GameNames(
+                java.io.File(context.filesDir, "capture/names-test-revision"),
+                JpNamesFixture::download
+            ) { 1000 }
             val vm = AccountDashboardViewModel(repo, context, namesCache)
 
             compose.setContent {
@@ -213,7 +226,11 @@ class DashboardRound7UiTest {
         var exported: String? = null
         show(export = { exported = it })
         val export = compose.onNodeWithTag("dashboard-export")
-        assertTrue(export.getUnclippedBoundsInRoot().right <= compose.onNodeWithTag("dashboard-settings").getUnclippedBoundsInRoot().left)
+        assertTrue(
+            export.getUnclippedBoundsInRoot().right <= compose.onNodeWithTag(
+                "dashboard-settings"
+            ).getUnclippedBoundsInRoot().left
+        )
         export.performClick()
         assertEquals("dashboard-account",exported)
     }
@@ -224,13 +241,16 @@ class DashboardRound7UiTest {
     }
 
     @Test fun sortChipsSearchSummaryAndDisplayedClassDeduplication() {
-        val rows = listOf("beast","beastEresh","beastFuture","unknownClass","unknownClass","saber").mapIndexed { index, cls ->
+        val rows =
+            listOf("beast","beastEresh","beastFuture","unknownClass","unknownClass","saber").mapIndexed { index, cls ->
             val id = index.toLong()+1
             DashboardServant(id, AtlasBasic(id,"Servant $id","normal",cls,5), id, id, null, emptyList(),id)
         }
         show(fixture.data.copy(servants = rows, inventory = null), initialSection = 3)
         val collection = hasAnyAncestor(hasTestTag("dashboard-section:3"))
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Servant 6", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Servant 6", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         val chips = ServantSort.entries.map { compose.onNodeWithTag("dashboard-sort:${it.name}") }
         compose.onNodeWithTag("dashboard-sort:Bond").assertIsSelected()
         chips.map { it.getUnclippedBoundsInRoot() }.zipWithNext().forEach { (a,b) -> assertTrue(a.left < b.left) }
@@ -244,7 +264,9 @@ class DashboardRound7UiTest {
         compose.onAllNodesWithTag("dashboard-class:Beast").assertCountEquals(1)
         compose.onAllNodesWithTag("dashboard-class:unknownClass").assertCountEquals(1)
         compose.onNodeWithTag("dashboard-class:Beast").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Servant 6", substring = true).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Servant 6", substring = true).fetchSemanticsNodes().isEmpty()
+        }
         (1..3).forEach { compose.onNodeWithText("Servant $it", substring = true).assertExists() }
         (4..6).forEach { compose.onNodeWithText("Servant $it", substring = true).assertDoesNotExist() }
         compose.onAllNodesWithText("Beast · ★5").assertCountEquals(3)

@@ -21,7 +21,8 @@ class JpItemFallbackTest {
     private val icon = "https://static.atlasacademy.io/JP/Items/94063703.png"
     private val krIcon = "https://static.atlasacademy.io/KR/Items/94143703.png"
     private val id = 94143703L
-    private val krBody = """[{"id":100,"name":"Fruit"},{"id":101,"name":"Silver"},{"id":102,"name":"Copper"},{"id":104,"name":"Bronze"}]"""
+    private val krBody =
+        """[{"id":100,"name":"Fruit"},{"id":101,"name":"Silver"},{"id":102,"name":"Copper"},{"id":104,"name":"Bronze"}]"""
     private val jpBody get() = """{"name":"維新まんじゅう","type":"eventItem","icon":"$icon","private":"not retained"}"""
     private val cacheFile get() = File(directory, "jp_item_fallback.json")
     private val retryFile get() = File(directory, "jp_item_fallback_retry.json")
@@ -192,6 +193,9 @@ class JpItemFallbackTest {
             .resolve(run(id))
         assertEquals("維新まんじゅう", names.item(id))
         assertTrue(Json.parseToJsonElement(retryFile.readText()).jsonObject.isEmpty())
-        assertEquals("維新まんじゅう", GameNames(directory, { error("must use disk") }) { 86_401_001 }.resolve(run(id)).item(id))
+        assertEquals(
+            "維新まんじゅう",
+            GameNames(directory, { error("must use disk") }) { 86_401_001 }.resolve(run(id)).item(id)
+        )
     }
 }

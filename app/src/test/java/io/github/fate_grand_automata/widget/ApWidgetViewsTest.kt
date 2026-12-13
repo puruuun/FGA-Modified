@@ -72,9 +72,16 @@ class ApWidgetViewsTest {
     }
 
     private fun find(v: View): AdapterViewFlipper? =
-        if (v is AdapterViewFlipper) v else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+        if (v is AdapterViewFlipper) v else (v as? ViewGroup)?.let { g ->
+            (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) }
+        }
 
-    private fun build(state: ApWidgetState, theme: WidgetTheme = WidgetTheme.Dark, started: Boolean = false, width: Int = 250) =
+    private fun build(
+        state: ApWidgetState,
+        theme: WidgetTheme = WidgetTheme.Dark,
+        started: Boolean = false,
+        width: Int = 250
+    ) =
         buildApWidgetViews(context, 21, state, WidgetSettings(theme, 0), started, width, now = now)
 
     @Test fun oneAndThreeAccountsFillTheTopLevelStackInBothThemes() {
@@ -108,10 +115,16 @@ class ApWidgetViewsTest {
             val palette = widgetPalette(theme)
             val off = host(build(data(1), theme, started = false))
             assertEquals("OFF", off.findViewById<TextView>(R.id.ap_tile_label).text.toString())
-            assertEquals(ContextCompat.getColor(context, palette.secondary), off.findViewById<TextView>(R.id.ap_tile_label).currentTextColor)
+            assertEquals(
+                ContextCompat.getColor(context, palette.secondary),
+                off.findViewById<TextView>(R.id.ap_tile_label).currentTextColor
+            )
             val on = host(build(data(1), theme, started = true))
             assertEquals("ON", on.findViewById<TextView>(R.id.ap_tile_label).text.toString())
-            assertEquals(ContextCompat.getColor(context, palette.on), on.findViewById<TextView>(R.id.ap_tile_label).currentTextColor)
+            assertEquals(
+                ContextCompat.getColor(context, palette.on),
+                on.findViewById<TextView>(R.id.ap_tile_label).currentTextColor
+            )
         }
     }
 
@@ -160,7 +173,9 @@ class ApWidgetViewsTest {
         fun apSize(width: Int): Float {
             val stack = assertNotNull(find(host(build(data(1), width = width))))
             val item = stack.adapter.getView(0, null, stack)
-            return item.findViewById<TextView>(R.id.ap_item_ap).textSize / context.resources.displayMetrics.scaledDensity
+            return item.findViewById<TextView>(
+                R.id.ap_item_ap
+            ).textSize / context.resources.displayMetrics.scaledDensity
         }
         assertEquals(6f, apSize(180), 0.1f)
         assertEquals(18f, apSize(272), 0.1f)
@@ -171,7 +186,10 @@ class ApWidgetViewsTest {
         putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 74)
         putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 378)
         putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 188)
-        putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(android.util.SizeF(183.6f, 188.0f), android.util.SizeF(378.5f, 74.3f)))
+        putParcelableArrayList(
+            AppWidgetManager.OPTION_APPWIDGET_SIZES,
+            arrayListOf(android.util.SizeF(183.6f, 188.0f), android.util.SizeF(378.5f, 74.3f))
+        )
     }
 
     @Test fun lawnchairLandscapeUsesTheWideSizeAndPortraitTheNarrowOne() {
@@ -222,7 +240,8 @@ class ApWidgetViewsTest {
 
     private fun landscapeContext(landscape: Boolean): Context {
         val config = android.content.res.Configuration(context.resources.configuration)
-        config.orientation = if (landscape) android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
+        config.orientation = if (landscape) android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            else android.content.res.Configuration.ORIENTATION_PORTRAIT
         return context.createConfigurationContext(config)
     }
 
@@ -235,7 +254,8 @@ class ApWidgetViewsTest {
     }
 
     private fun flipper(shown: String?, models: List<ApWidgetModel> = data(3).models): AdapterViewFlipper {
-        val views = buildApWidgetViews(context, 21, ApWidgetState.Data(models), WidgetSettings(), false, 250, shown, now)
+        val views =
+            buildApWidgetViews(context, 21, ApWidgetState.Data(models), WidgetSettings(), false, 250, shown, now)
         return find(host(views))!!
     }
 
@@ -265,9 +285,13 @@ class ApWidgetViewsTest {
         val sent = shadowOf(context).broadcastIntents
         assertEquals(2, sent.size)
         sent.forEach { assertEquals(ApWidgetNavReceiver::class.java.name, it.component!!.className) }
-        assertEquals(listOf(ApWidgetNavReceiver.NEXT, ApWidgetNavReceiver.PREVIOUS), sent.map { it.getIntExtra(ApWidgetNavReceiver.EXTRA_DIRECTION, 0) })
+        assertEquals(
+            listOf(ApWidgetNavReceiver.NEXT, ApWidgetNavReceiver.PREVIOUS),
+            sent.map { it.getIntExtra(ApWidgetNavReceiver.EXTRA_DIRECTION, 0) }
+        )
         assertEquals(listOf(21, 21), sent.map { it.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) })
-        val codes = listOf(1, 2).flatMap { id -> listOf(1, -1).map { shadowOf(navPendingIntent(context, id, it)).requestCode } }
+        val codes =
+            listOf(1, 2).flatMap { id -> listOf(1, -1).map { shadowOf(navPendingIntent(context, id, it)).requestCode } }
         assertEquals(4, codes.toSet().size)
     }
 
@@ -314,7 +338,10 @@ class ApWidgetViewsTest {
         val b = shadowOf(manager).createWidget(ApWidgetReceiver::class.java, R.layout.widget_ap_root)
         ApWidgetNavReceiver().onReceive(
             context,
-            android.content.Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, b).putExtra(ApWidgetNavReceiver.EXTRA_DIRECTION, -1),
+            android.content.Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, b).putExtra(
+                ApWidgetNavReceiver.EXTRA_DIRECTION,
+                -1
+            ),
         )
         assertEquals("7003", ApWidgetShown.get(context, b))
         assertNull(ApWidgetShown.get(context, a))

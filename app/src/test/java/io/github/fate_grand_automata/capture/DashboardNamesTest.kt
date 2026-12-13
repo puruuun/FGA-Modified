@@ -13,7 +13,8 @@ import kotlin.test.assertTrue
 
 class DashboardNamesTest {
     @TempDir lateinit var directory: File
-    private val body = """[{"id":10,"name":"Test","type":"normal","className":"saber","rarity":5,"collectionNo":1,"face":"https://static.atlasacademy.io/KR/Faces/fake.png","private":"not retained"}]"""
+    private val body =
+        """[{"id":10,"name":"Test","type":"normal","className":"saber","rarity":5,"collectionNo":1,"face":"https://static.atlasacademy.io/KR/Faces/fake.png","private":"not retained"}]"""
 
     @Test fun freshNiceItemAttemptCannotBlockOtherListsAndAllUseOwnMarkers() = runBlocking {
         File(directory,"nice_item.attempt").writeText("1000")
@@ -43,16 +44,21 @@ class DashboardNamesTest {
         val first = GameNames(directory, { body }) { 1001 }.dashboard()
         val second = GameNames(directory, { error("network forbidden") }) { 1002 }.dashboard()
         assertEquals(first,second)
-        directory.listFiles()!!.filter { it.extension=="json" }.forEach { assertFalse(it.readText().contains("not retained")) }
+        directory.listFiles()!!.filter { it.extension=="json" }.forEach {
+            assertFalse(it.readText().contains("not retained"))
+        }
     }
     @Test fun freshServantCacheWithUnknownIdsDoesNotDownloadButAnOldOneDoes() = runBlocking {
         GameNames(directory, { body }) { 1001 }.dashboard()
-        val state = dashboardState("userSvtCollection" to """[{"svtId":999,"status":2}]""", "userSvt" to """[{"svtId":998}]""",
+        val state =
+            dashboardState("userSvtCollection" to """[{"svtId":999,"status":2}]""", "userSvt" to """[{"svtId":998}]""",
             "userEquip" to """[{"equipId":997}]""")
         GameNames(directory, { error("network forbidden") }) { 3_000_000 }.dashboard(listOf(state))
         val urls = mutableListOf<String>()
         GameNames(directory, { urls += it; body }) { 1001 + 7 * 86_400_000L }.dashboard(listOf(state))
-        listOf("basic_servant", "basic_equip", "basic_mystic_code").forEach { list -> assertTrue(urls.any { it.endsWith("/$list.json") }, list) }
+        listOf("basic_servant", "basic_equip", "basic_mystic_code").forEach { list ->
+            assertTrue(urls.any { it.endsWith("/$list.json") }, list)
+        }
     }
     @Test fun failuresHaveIndependentPersistentDailyBackoff() = runBlocking {
         val calls = mutableListOf<String>()
@@ -207,7 +213,8 @@ class DashboardNamesTest {
             }
         }
         val knownJpOnly = dashboardState(
-            "userPresentBox" to """[{"giftType":1,"objectId":705500,"num":1},{"giftType":1,"objectId":9400010,"num":1}]""",
+            "userPresentBox" to
+                """[{"giftType":1,"objectId":705500,"num":1},{"giftType":1,"objectId":9400010,"num":1}]""",
         )
         GameNames(directory, downloader) { 1000 }.dashboard(listOf(knownJpOnly), hasJpAccount = true)
         assertTrue(urls.none { "basic_command_code" in it })
@@ -245,7 +252,8 @@ class DashboardNamesTest {
         val downloader: (String) -> String = { url ->
             urls += url
             when {
-                url == AtlasVersions.INFO_URL -> """{"KR":{"hash":"$krHash","timestamp":1},"JP":{"hash":"$jpHash","timestamp":2}}"""
+                url == AtlasVersions.INFO_URL ->
+                    """{"KR":{"hash":"$krHash","timestamp":1},"JP":{"hash":"$jpHash","timestamp":2}}"""
                 url.endsWith("/KR/basic_command_code.json") -> """[{"id":501,"name":"KR $krHash"}]"""
                 url.endsWith("/JP/basic_command_code.json") -> """[{"id":599,"name":"JP $jpHash"}]"""
                 url.endsWith("/KR/basic_svt.json") -> """[{"id":9770400,"name":"KR SVT $krHash"}]"""
@@ -362,16 +370,20 @@ class DashboardNamesTest {
         val downloader: (String) -> String = { url ->
             urls += url
             when {
-                url == AtlasVersions.INFO_URL -> """{"KR":{"hash":"$krHash","timestamp":1},"JP":{"hash":"$jpHash","timestamp":2}}"""
-                url.endsWith("/KR/nice_class_board.json") -> """[{"id":1,"name":"KR 보드 $krHash","squares":[{"id":10,"flags":["start"]}]}]"""
-                url.endsWith("/JP/nice_class_board.json") -> """[{"id":1,"name":"JP ボード $jpHash","squares":[{"id":10,"flags":["start"]}]}]"""
+                url == AtlasVersions.INFO_URL ->
+                    """{"KR":{"hash":"$krHash","timestamp":1},"JP":{"hash":"$jpHash","timestamp":2}}"""
+                url.endsWith("/KR/nice_class_board.json") ->
+                    """[{"id":1,"name":"KR 보드 $krHash","squares":[{"id":10,"flags":["start"]}]}]"""
+                url.endsWith("/JP/nice_class_board.json") ->
+                    """[{"id":1,"name":"JP ボード $jpHash","squares":[{"id":10,"flags":["start"]}]}]"""
                 url.endsWith("/KR/nice_gacha.json") -> """[{"id":1,"name":"KR FP $krHash","type":"friendPoint"}]"""
                 url.endsWith("/JP/nice_gacha.json") -> """[{"id":1,"name":"JP FP $jpHash","type":"friendPoint"}]"""
                 else -> """[{"id":10,"name":"서번트","type":"normal"}]"""
             }
         }
         val state = dashboardState(
-            "userClassBoardSquare" to """[{"classBoardBaseId":1,"classBoardSquareIds":[10],"classBoardUnlockSquareIds":[]}]""",
+            "userClassBoardSquare" to
+                """[{"classBoardBaseId":1,"classBoardSquareIds":[10],"classBoardUnlockSquareIds":[]}]""",
             "userGacha" to """[{"gachaId":1,"num":5}]""",
         )
 
@@ -414,13 +426,15 @@ class DashboardNamesTest {
         val downloader: (String) -> String = { url ->
             urls += url
             when {
-                url.endsWith("/KR/nice_class_board.json") -> """[{"id":1,"name":"세이버","squares":[{"id":1,"flags":["start"]}]}]"""
+                url.endsWith("/KR/nice_class_board.json") ->
+                    """[{"id":1,"name":"세이버","squares":[{"id":1,"flags":["start"]}]}]"""
                 url.endsWith("/KR/nice_gacha.json") -> """[{"id":1,"name":"프포","type":"friendPoint"}]"""
                 else -> """[{"id":10,"name":"서번트","type":"normal"}]"""
             }
         }
         val state = dashboardState(
-            "userClassBoardSquare" to """[{"classBoardBaseId":1,"classBoardSquareIds":[1],"classBoardUnlockSquareIds":[]}]""",
+            "userClassBoardSquare" to
+                """[{"classBoardBaseId":1,"classBoardSquareIds":[1],"classBoardUnlockSquareIds":[]}]""",
             "userGacha" to """[{"gachaId":1,"num":5}]""",
         )
         try {

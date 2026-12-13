@@ -37,21 +37,32 @@ import androidx.compose.ui.test.performScrollToNode
 class LogRound3ScreenshotTest(private val width: Int, private val height: Int, private val dark: Boolean) {
     companion object {
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}x{1}_dark={2}") fun sizes() =
-            listOf(360 to 800, 840 to 800, 1280 to 720).flatMap { (w, h) -> listOf(arrayOf<Any>(w, h, false), arrayOf<Any>(w, h, true)) }
+            listOf(360 to 800, 840 to 800, 1280 to 720).flatMap { (w, h) ->
+                listOf(arrayOf<Any>(w, h, false), arrayOf<Any>(w, h, true))
+            }
     }
     private val rule = createComposeRule()
     @get:Rule val rules = screenshotRules(rule)
     private val context get() = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val names by lazy { localIconNames(context) }
-    private val battle = battleLogFixture("battle").copy(configName = "이벤트 주회", reasonText = "8회 주회 완료", accountName = "샘플", gains = gainsFixture())
+    private val battle = battleLogFixture("battle").copy(
+        configName = "이벤트 주회",
+        reasonText = "8회 주회 완료",
+        accountName = "샘플",
+        gains = gainsFixture()
+    )
     private val outside = outsideFixture().copy(accountName = "샘플")
     @Composable private fun WithIcons(content: @Composable () -> Unit) {
         val loader = remember { localIconLoader(context) }
         CompositionLocalProvider(LocalLogIconLoader provides loader, content = content)
     }
     private fun awaitIcons() {
-        rule.waitUntil(10_000) { rule.onAllNodesWithTag("log-icon-loaded", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        rule.waitUntil(10_000) { rule.onAllNodesWithTag("log-icon-loading", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithTag("log-icon-loaded", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithTag("log-icon-loading", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+        }
     }
     @Composable private fun Logs() = WithIcons {
         LogScreenContent(listOf(battle), {}, {}, names, openOutsideEntries = listOf(outside))
@@ -77,7 +88,9 @@ class LogRound3ScreenshotTest(private val width: Int, private val height: Int, p
         if (width >= 840) awaitIcons()
     }) { Logs() }
 
-    @Test fun detailLocalIcons() = rule.shoot("log-round3", "DetailLocalIcons", width, height, dark, "ko", beforeCapture = { awaitIcons() }) {
+    @Test
+    fun detailLocalIcons() =
+        rule.shoot("log-round3", "DetailLocalIcons", width, height, dark, "ko", beforeCapture = { awaitIcons() }) {
         WithIcons { OutsideLogDetail(outside, {}, names) }
     }
 }

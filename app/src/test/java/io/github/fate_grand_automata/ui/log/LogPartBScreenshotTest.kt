@@ -41,21 +41,33 @@ import androidx.compose.ui.test.performScrollToNode
 class LogPartBScreenshotTest(private val width: Int, private val height: Int, private val dark: Boolean) {
     companion object {
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}x{1}_dark={2}") fun sizes() =
-            listOf(360 to 800, 840 to 800, 1280 to 720).flatMap { (w, h) -> listOf(arrayOf<Any>(w, h, false), arrayOf<Any>(w, h, true)) }
+            listOf(360 to 800, 840 to 800, 1280 to 720).flatMap { (w, h) ->
+                listOf(arrayOf<Any>(w, h, false), arrayOf<Any>(w, h, true))
+            }
     }
     private val rule = createComposeRule()
     @get:Rule val rules = screenshotRules(rule)
     private val context get() = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val names by lazy { localIconNames(context) }
-    private val battle = battleLogFixture("battle").copy(configName = "이벤트 주회", reasonText = "8회 주회 완료", accountName = "샘플", gains = gainsFixture())
+    private val battle = battleLogFixture("battle").copy(
+        configName = "이벤트 주회",
+        reasonText = "8회 주회 완료",
+        accountName = "샘플",
+        gains = gainsFixture()
+    )
     private val outside = outsideFixture().copy(accountName = "샘플")
     @Composable private fun WithIcons(content: @Composable () -> Unit) {
         val loader = remember { localIconLoader(context) }
         CompositionLocalProvider(LocalLogIconLoader provides loader, content = content)
     }
     private fun awaitIcons(requireLoaded: Boolean = false) {
-        rule.waitUntil(10_000) { rule.onAllNodesWithTag("log-icon-loading", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
-        if (requireLoaded) rule.onAllNodesWithTag("log-icon-loaded", useUnmergedTree = true).onFirst().assertIsDisplayed()
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithTag("log-icon-loading", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+        }
+        if (requireLoaded) rule.onAllNodesWithTag(
+            "log-icon-loaded",
+            useUnmergedTree = true
+        ).onFirst().assertIsDisplayed()
     }
 
     @Test fun listSelected() = rule.shoot("log-part-b", "ListSelected", width, height, dark, "ko") {
@@ -82,16 +94,27 @@ class LogPartBScreenshotTest(private val width: Int, private val height: Int, pr
         awaitIcons()
     }) { WithIcons { LogScreenContent(listOf(battle), {}, {}, names, openOutsideEntries = listOf(outside)) } }
 
-    @Test fun outsideDetailIcons() = rule.shoot("log-part-b", "OutsideDetailIcons", width, height, dark, "ko", beforeCapture = { awaitIcons(true) }) {
+    @Test
+    fun outsideDetailIcons() = rule.shoot(
+        "log-part-b",
+        "OutsideDetailIcons",
+        width,
+        height,
+        dark,
+        "ko",
+        beforeCapture = { awaitIcons(true) }
+    ) {
         WithIcons { OutsideLogDetail(outside, {}, names) }
     }
-    @Test fun sourceDetailIcons() = rule.shoot("log-part-b", "SourceDetailIcons", width, height, dark, "ko", beforeCapture = {
+    @Test
+    fun sourceDetailIcons() = rule.shoot("log-part-b", "SourceDetailIcons", width, height, dark, "ko", beforeCapture = {
         rule.onNodeWithText("선물함").performScrollTo().performClick()
         rule.onNodeWithTag("outside-source:GiftBox:").performScrollTo()
         awaitIcons(true)
     }) { WithIcons { OutsideLogDetail(outside, {}, names) } }
 
-    @Test fun battleDetailIcons() = rule.shoot("log-part-b", "BattleDetailIcons", width, height, dark, "ko", beforeCapture = {
+    @Test
+    fun battleDetailIcons() = rule.shoot("log-part-b", "BattleDetailIcons", width, height, dark, "ko", beforeCapture = {
         rule.onNodeWithText("획득량 (로그 수집)").performScrollTo()
         awaitIcons(true)
     }) { WithIcons { BattleLogDetail(battle, {}, names) } }

@@ -38,13 +38,32 @@ class SupportPickerChipsScreenshotTest {
         val shared = context.getSharedPreferences("chips627-shot-$deleteMode", Context.MODE_PRIVATE)
         shared.edit().clear().commit()
         val pref = PrefsCore(PrefMaker(shared), context).forBattleConfig("t").support.preferredServants
-        val names = listOf("Arcueid", "Artoria (Caster)", "BB Dubai", "Chloe (Avenger)", "Ciel", "마슈 키리에라이트", "스카사하=스카디", "No.444 Ｕ－オルガマリー", "Mine")
+        val names = listOf(
+            "Arcueid",
+            "Artoria (Caster)",
+            "BB Dubai",
+            "Chloe (Avenger)",
+            "Ciel",
+            "마슈 키리에라이트",
+            "스카사하=스카디",
+            "No.444 Ｕ－オルガマリー",
+            "Mine"
+        )
         val colors = listOf(0xFF3F51B5, 0xFFE91E63, 0xFF009688, 0xFFFF9800).map { it.toInt() }
         pref.set(setOf("Ciel", "Mine"))
-        val faces = FaceThumbnails { name -> if (name == "Mine") null else ColorDrawable(colors[names.indexOf(name) % colors.size]) }
+        val faces = FaceThumbnails { name ->
+            if (name == "Mine") null else ColorDrawable(colors[names.indexOf(name) % colors.size])
+        }
         val delete = ImageDelete<String>(isProtected = { it == "Arcueid" }, delete = { it })
         compose.setContent {
-            FGATheme { pref.SupportSelectPreference("서번트 선호", names.associateWith { it }, thumbnails = faces, imageDelete = delete) }
+            FGATheme {
+                pref.SupportSelectPreference(
+                    "서번트 선호",
+                    names.associateWith { it },
+                    thumbnails = faces,
+                    imageDelete = delete
+                )
+            }
         }
         compose.onNodeWithText("서번트 선호").performClick()
         if (deleteMode) {

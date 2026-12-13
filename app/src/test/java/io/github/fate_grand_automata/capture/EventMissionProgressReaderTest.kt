@@ -18,7 +18,9 @@ class EventMissionProgressReaderTest {
     @Test
     fun missionStatesAreReadWithStatesFourAndFive() {
         val a = eventMissionAccount(
-            raw("""[{"missionId":1,"missionProgressType":4},{"missionId":2,"missionProgressType":5},{"missionId":3,"missionProgressType":3}]"""),
+            raw(
+                """[{"missionId":1,"missionProgressType":4},{"missionId":2,"missionProgressType":5},{"missionId":3,"missionProgressType":3}]"""
+            ),
             emptySet()
         )
         assertNotNull(a)
@@ -38,8 +40,11 @@ class EventMissionProgressReaderTest {
     fun stringAndNumberFieldsMixed() {
         val a = eventMissionAccount(
             raw(
-                missions = """[{"missionId":"11","missionProgressType":"4"},{"missionId":12,"missionProgressType":5}]""",
-                details = """[{"conditionDetailId":"7","progressNum":"9","missionTargetId":1},{"conditionDetailId":8,"progressNum":2}]""",
+                missions =
+                    """[{"missionId":"11","missionProgressType":"4"},{"missionId":12,"missionProgressType":5}]""",
+                details =
+                    """[{"conditionDetailId":"7","progressNum":"9","missionTargetId":1},{"conditionDetailId":8,"progressNum":2}]"""
+                ,
                 quests = """[{"questId":"20","clearNum":"3","questPhase":1},{"questId":21,"clearNum":1}]"""
             ),
             setOf(20, 21)
@@ -54,7 +59,8 @@ class EventMissionProgressReaderTest {
     fun sharedDetailIdTakesTheLargestProgress() {
         val a = eventMissionAccount(
             raw(
-                details = """[{"conditionDetailId":7,"progressNum":4,"missionTargetId":1},{"conditionDetailId":7,"progressNum":9,"missionTargetId":2},{"conditionDetailId":7,"progressNum":6,"missionTargetId":3}]"""
+                details =
+                    """[{"conditionDetailId":7,"progressNum":4,"missionTargetId":1},{"conditionDetailId":7,"progressNum":9,"missionTargetId":2},{"conditionDetailId":7,"progressNum":6,"missionTargetId":3}]"""
             ),
             emptySet()
         )
@@ -75,7 +81,9 @@ class EventMissionProgressReaderTest {
     @Test
     fun rowsWithoutIdsAreSkippedAndDamagedTextKeepsRowsBeforeIt() {
         val a = eventMissionAccount(
-            raw("""[{"missionProgressType":4},{"missionId":5,"missionProgressType":4},{"missionId":6,"missionProgressType":"""),
+            raw(
+                """[{"missionProgressType":4},{"missionId":5,"missionProgressType":4},{"missionId":6,"missionProgressType":"""
+            ),
             emptySet()
         )
         assertNotNull(a)

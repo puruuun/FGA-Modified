@@ -280,10 +280,14 @@ class EventMissionLoaderTest {
         val kr = text("walk/war-9169-kr.json")
         val at = kr.indexOf("{\"id\":94097602,")
         val end = kr.indexOf("\"flags\"", at)
-        val broken = kr.substring(0, at) + kr.substring(at, end).replace("\"consume\":0", "\"consume\":77").replace("[1,2,3,4]", "[1]") + kr.substring(end)
+        val broken = kr.substring(0, at) + kr.substring(at, end).replace("\"consume\":0", "\"consume\":77").replace(
+            "[1,2,3,4]",
+            "[1]"
+        ) + kr.substring(end)
         s.bodies["nice/KR/war/9169"] = broken
         val chart = load(env(now69, s), now69).events.single().walkthrough!!.chart!!
-        val quest = chart.filterIsInstance<WalkthroughStep.StoryClear>().flatMap { it.quests }.first { it.id == 94097602 }
+        val quest =
+            chart.filterIsInstance<WalkthroughStep.StoryClear>().flatMap { it.quests }.first { it.id == 94097602 }
         assertEquals(0, quest.consume)
         assertEquals(listOf(2, 3, 4), quest.battlePhases)
         assertEquals(start69, quest.openedAt)
@@ -292,7 +296,8 @@ class EventMissionLoaderTest {
 
     @Test
     fun `section one shadow servants count in the story`() {
-        val chart = load(env(now69, source69()), now69, mode = WalkthroughMode.Stepwise).events.single().walkthrough!!.chart!!
+        val chart =
+            load(env(now69, source69()), now69, mode = WalkthroughMode.Stepwise).events.single().walkthrough!!.chart!!
         val first = chart.filterIsInstance<WalkthroughStep.FreeRuns>().first()
         assertEquals(listOf(94097701 to 1), first.items.map { it.quest.id to it.count })
     }
@@ -301,12 +306,15 @@ class EventMissionLoaderTest {
     fun `a KR only quest is dropped and counted`() {
         val s = source69()
         val kr = text("walk/war-9169-kr.json")
-        val extra = """{"id":94099999,"name":"kr only","type":"main","priority":1,"consumeType":"ap","consume":0,"afterClear":"close","openedAt":0,"closedAt":99999999999,"phases":[1],"flags":[],"releaseConditions":[]},"""
+        val extra =
+            """{"id":94099999,"name":"kr only","type":"main","priority":1,"consumeType":"ap","consume":0,"afterClear":"close","openedAt":0,"closedAt":99999999999,"phases":[1],"flags":[],"releaseConditions":[]},"""
         s.bodies["nice/KR/war/9169"] = kr.replaceFirst("\"quests\":[", "\"quests\":[" + extra)
         val r = load(env(now69, s), now69).events.single()
         assertEquals(1, r.krOnly)
         val chart = r.walkthrough!!.chart!!
-        assertTrue(chart.filterIsInstance<WalkthroughStep.StoryClear>().none { st -> st.quests.any { it.id == 94099999 } })
+        assertTrue(
+            chart.filterIsInstance<WalkthroughStep.StoryClear>().none { st -> st.quests.any { it.id == 94099999 } }
+        )
     }
 
     @Test
@@ -589,7 +597,8 @@ class EventMissionLoaderTest {
         val quests = (1..201).joinToString(",") {
             """{"id":${94000000 + it},"name":"s$it","type":"main","priority":$it,"consumeType":"ap","consume":0,"afterClear":"close","openedAt":0,"closedAt":99999999999,"phases":[1],"flags":[],"releaseConditions":[]}"""
         }
-        val free = """{"id":94097701,"name":"f","consumeType":"ap","consume":10,"afterClear":"repeatLast","openedAt":0,"closedAt":99999999999,"phases":[1],"flags":["displayLoopmark"],"releaseConditions":[]}"""
+        val free =
+            """{"id":94097701,"name":"f","consumeType":"ap","consume":10,"afterClear":"repeatLast","openedAt":0,"closedAt":99999999999,"phases":[1],"flags":["displayLoopmark"],"releaseConditions":[]}"""
         val war = """{"id":9169,"priority":1,"longName":"w","spots":[{"id":1,"name":"s","quests":[$free,$quests]}]}"""
         val s = source69()
         s.bodies["nice/KR/war/9169"] = war
@@ -642,7 +651,9 @@ class EventMissionLoaderTest {
         val endedRecent = (now69 - 13 * day)
         File(e.dir, EventMissionStore.fileName("nice/KR/event/1")).writeText("""{"endedAt":$endedOld,"warIds":[11]}""")
         File(e.dir, EventMissionStore.fileName("nice/KR/war/11")).writeText("{}")
-        File(e.dir, EventMissionStore.fileName("nice/KR/event/2")).writeText("""{"endedAt":$endedRecent,"warIds":[22]}""")
+        File(e.dir, EventMissionStore.fileName("nice/KR/event/2")).writeText(
+            """{"endedAt":$endedRecent,"warIds":[22]}"""
+        )
         File(e.dir, EventMissionStore.fileName("nice/KR/war/22")).writeText("{}")
         for (i in 1..502) {
             val f = File(e.dir, EventMissionStore.fileName("nice/JP/quest/$i/1"))
@@ -664,7 +675,8 @@ class EventMissionLoaderTest {
     @Test
     fun aDownloadOverTheSizeLimitIsRejected() {
         val e = env(now69)
-        e.source.bodies["nice/JP/quest/5/1"] = "{\"a\":\"" + "x".repeat((EventMissionStore.QUEST_LIMIT + 10).toInt()) + "\"}"
+        e.source.bodies["nice/JP/quest/5/1"] =
+            "{\"a\":\"" + "x".repeat((EventMissionStore.QUEST_LIMIT + 10).toInt()) + "\"}"
         val r = e.store.obtain("nice/JP/quest/5/1", EventMissionStore.QUEST_LIMIT, { true }, { _, _ -> false })
         assertNull(r.text)
         assertTrue(r.failed)

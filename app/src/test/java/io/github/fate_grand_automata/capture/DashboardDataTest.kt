@@ -17,12 +17,22 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 internal fun dashboardState(vararg tables: Pair<String, String>) = AccountState(
-    tables.associate { (name, body) -> name to Json.parseToJsonElement(body).jsonArray }, JsonArray(emptyList()), snapshotTime = 100, lastUpdateTime = 200)
+    tables.associate { (name, body) -> name to Json.parseToJsonElement(body).jsonArray },
+    JsonArray(emptyList()),
+    snapshotTime = 100,
+    lastUpdateTime = 200)
 
 internal fun dashboardNames() = GameNameMap(
     servantData = mapOf(10L to AtlasBasic(10, "Alpha", "normal", "saber", 5, 2),
         11L to AtlasBasic(11, "Beta", "heroine", "shielder", 3, 1), 12L to AtlasBasic(12, "EXP", "svtMaterial"),
-        13L to AtlasBasic(13, "Gamma", "normal", "archer", 4, 3), 14L to AtlasBasic(14, "Delta", "normal", "lancer", 4, 4)),
+        13L to AtlasBasic(13, "Gamma", "normal", "archer", 4, 3), 14L to AtlasBasic(
+            14,
+            "Delta",
+            "normal",
+            "lancer",
+            4,
+            4
+        )),
     equipData = mapOf(20L to AtlasBasic(20, "CE", "servantEquip")))
 
 class DashboardDataTest {
@@ -95,7 +105,8 @@ class DashboardDataTest {
         assertEquals(DashboardStorage(5, 2, 1, 2, 100, 50, 2, 1), data.storage)
     }
     @Test fun noAtlasShowsOnlyTotalWithoutGuessingCategories() {
-        val storage = dashboardData(dashboardState("userSvt" to """[{"svtId":10},{"svtId":20}]"""), GameNameMap()).storage!!
+        val storage =
+            dashboardData(dashboardState("userSvt" to """[{"svtId":10},{"svtId":20}]"""), GameNameMap()).storage!!
         assertEquals(2, storage.total)
         assertNull(storage.servants); assertNull(storage.equips); assertNull(storage.others)
         assertNull(storage.commandCodes); assertNull(storage.secondStorage)
@@ -123,10 +134,16 @@ class DashboardDataTest {
             {"svtId":13,"status":2,"friendshipRank":10,"friendship":400},
             {"svtId":14,"status":2,"friendshipRank":9}]
         """), dashboardNames())
-        assertEquals(listOf(11L, 13L, 10L, 14L), data.servants!!.selectServants(ServantSort.Bond, true, null).map { it.id })
+        assertEquals(
+            listOf(11L, 13L, 10L, 14L),
+            data.servants!!.selectServants(ServantSort.Bond, true, null).map { it.id }
+        )
     }
     @Test fun classFilterKeepsOnlySelectedClasses() {
-        val data = dashboardData(dashboardState("userSvtCollection" to """[{"svtId":10,"status":2},{"svtId":11,"status":2}]"""), dashboardNames()).servants!!
+        val data = dashboardData(
+            dashboardState("userSvtCollection" to """[{"svtId":10,"status":2},{"svtId":11,"status":2}]"""),
+            dashboardNames()
+        ).servants!!
         assertEquals(listOf(10L), data.selectServants(ServantSort.Bond, true, setOf("saber")).map { it.id })
         assertTrue(data.selectServants(ServantSort.Bond, true, setOf("beast")).isEmpty())
     }
@@ -149,21 +166,49 @@ class DashboardDataTest {
         servant(5,1,10,200,70), servant(6,0,11,0,1), servant(7,null,null,null,null))
 
     @Test fun bondSortUsesPointsThenCostLevelAndId() {
-        assertEquals(listOf(6L,5L,3L,4L,2L,1L,7L), sortRows.reversed().selectServants(ServantSort.Bond, true, null).map { it.id })
+        assertEquals(
+            listOf(6L,5L,3L,4L,2L,1L,7L),
+            sortRows.reversed().selectServants(ServantSort.Bond, true, null).map { it.id }
+        )
     }
     @Test fun costSortUsesBondPointsLevelAndId() {
-        assertEquals(listOf(3L,4L,2L,1L,6L,5L,7L), sortRows.reversed().selectServants(ServantSort.Cost, true, null).map { it.id })
+        assertEquals(
+            listOf(3L,4L,2L,1L,6L,5L,7L),
+            sortRows.reversed().selectServants(ServantSort.Cost, true, null).map { it.id }
+        )
         val tied = listOf(servant(1,5,10,100,1),servant(2,5,11,0,1),servant(3,5,10,200,1))
         assertEquals(listOf(2L,3L,1L), tied.selectServants(ServantSort.Cost, true, null).map { it.id })
     }
     @Test fun levelSortUsesBondPointsCostAndId() {
-        assertEquals(listOf(3L,4L,1L,2L,5L,6L,7L), sortRows.reversed().selectServants(ServantSort.Level, true, null).map { it.id })
+        assertEquals(
+            listOf(3L,4L,1L,2L,5L,6L,7L),
+            sortRows.reversed().selectServants(ServantSort.Level, true, null).map { it.id }
+        )
         val tied = listOf(servant(1,5,10,100,100),servant(2,1,11,0,100),servant(3,1,10,200,100))
         assertEquals(listOf(2L,3L,1L), tied.selectServants(ServantSort.Level, true, null).map { it.id })
     }
 
-    private fun colRow(id: Long, name: String, rarity: Long, bond: Long?, np: Long?, skills: List<Long?>, maxLevel: Long?, appends: List<Long?>) =
-        DashboardServant(id, AtlasBasic(id, name, "normal", "saber", rarity), bond, 0, np, skills, maxLevel, null, appends)
+    private fun colRow(
+        id: Long,
+        name: String,
+        rarity: Long,
+        bond: Long?,
+        np: Long?,
+        skills: List<Long?>,
+        maxLevel: Long?,
+        appends: List<Long?>
+    ) =
+        DashboardServant(
+            id,
+            AtlasBasic(id, name, "normal", "saber", rarity),
+            bond,
+            0,
+            np,
+            skills,
+            maxLevel,
+            null,
+            appends
+        )
 
     private val columnRows get() = listOf(
         colRow(1, "Alpha", 5, 5, 2, listOf(10, 10, 9), 90, listOf(10, 0, null, null, null)),
@@ -171,7 +216,8 @@ class DashboardDataTest {
         colRow(3, "Gamma", 3, 7, 5, listOf(10, 10, 10), 120, List(5) { 10L }),
         colRow(4, "delta", 5, 7, null, emptyList(), null, List(5) { null }),
     )
-    private fun ids(sort: ServantSort, descending: Boolean) = columnRows.selectServants(sort, descending, null).map { it.id }
+    private fun ids(sort: ServantSort, descending: Boolean) =
+        columnRows.selectServants(sort, descending, null).map { it.id }
 
     @Test fun everyColumnSortsInBothDirections() {
         assertEquals(listOf(1L, 2L, 4L, 3L), ids(ServantSort.Name, false))
@@ -196,8 +242,18 @@ class DashboardDataTest {
     }
 
     @Test fun tiesKeepTheSameOrderInBothDirections() {
-        val tied = listOf(colRow(3, "C", 5, 5, 1, emptyList(), 1, emptyList()), colRow(1, "A", 5, 9, 1, emptyList(), 1, emptyList()), colRow(2, "B", 5, 9, 1, emptyList(), 1, emptyList()))
-        listOf(ServantSort.Cost, ServantSort.Np, ServantSort.Level, ServantSort.Skills, ServantSort.Appends).forEach { sort ->
+        val tied = listOf(
+            colRow(3, "C", 5, 5, 1, emptyList(), 1, emptyList()),
+            colRow(1, "A", 5, 9, 1, emptyList(), 1, emptyList()),
+            colRow(2, "B", 5, 9, 1, emptyList(), 1, emptyList())
+        )
+        listOf(
+            ServantSort.Cost,
+            ServantSort.Np,
+            ServantSort.Level,
+            ServantSort.Skills,
+            ServantSort.Appends
+        ).forEach { sort ->
             assertEquals(listOf(1L, 2L, 3L), tied.selectServants(sort, true, null).map { it.id }, sort.name)
             assertEquals(listOf(1L, 2L, 3L), tied.selectServants(sort, false, null).map { it.id }, sort.name)
         }
@@ -215,7 +271,10 @@ class DashboardDataTest {
 
     @Test fun nameIsTheOnlyColumnThatStartsAscending() {
         assertEquals(listOf(ServantSort.Name), ServantSort.entries.filter { !it.firstTapDescending })
-        assertEquals(listOf("Name", "Cost", "Level", "Bond", "Np", "Skills", "Appends"), ServantSort.entries.map { it.name })
+        assertEquals(
+            listOf("Name", "Cost", "Level", "Bond", "Np", "Skills", "Appends"),
+            ServantSort.entries.map { it.name }
+        )
     }
     @Test fun preservesHighestCollectionStatsAndMissingStatsStayNull() {
         val servants = dashboardData(dashboardState("userSvtCollection" to """[
@@ -262,15 +321,22 @@ class DashboardDataTest {
         assertEquals(InventoryGroup.Materials, inventoryGroup(94000001, "skillLvUp", null))
         val names = dashboardNames().copy(itemData = mapOf(
             94000001L to AtlasBasic(94000001, "칼데아의 몽화", "skillLvUp"), 6510L to AtlasBasic(6510, "Gear", "skillLvUp")))
-        val data = dashboardData(dashboardState("userItem" to """[{"itemId":6510,"num":2},{"itemId":94000001,"num":3}]"""), names)
-        assertEquals(listOf(6510L to InventoryGroup.Materials, 94000001L to InventoryGroup.Grails), data.inventory!!.map { it.id to it.group })
+        val data = dashboardData(
+            dashboardState("userItem" to """[{"itemId":6510,"num":2},{"itemId":94000001,"num":3}]"""),
+            names
+        )
+        assertEquals(
+            listOf(6510L to InventoryGroup.Materials, 94000001L to InventoryGroup.Grails),
+            data.inventory!!.map { it.id to it.group }
+        )
     }
 
     @Test fun coinsFromUserSvtCoinJoinInventoryAfterUserItemsAndSkipZeroOrMissingSvtId() {
         val names = dashboardNames().copy(itemData = mapOf(6510L to AtlasBasic(6510, "Gear", "skillLvUp")))
         val data = dashboardData(dashboardState(
             "userItem" to """[{"itemId":6510,"num":2}]""",
-            "userSvtCoin" to """[{"svtId":10,"num":30},{"svtId":11,"num":0},{"svtId":12,"num":-5},{"num":15},{"svtId":"bad","num":10}]""",
+            "userSvtCoin" to
+                """[{"svtId":10,"num":30},{"svtId":11,"num":0},{"svtId":12,"num":-5},{"num":15},{"svtId":"bad","num":10}]""",
         ), names)
         assertEquals(
             listOf(
@@ -320,33 +386,57 @@ class DashboardDataTest {
         val data = dashboardData(dashboardState("userGame" to """[{"qp":100,"stone":2,"mana":3,"rarePri":4}]""",
             "userItem" to """[{"itemId":1,"num":100},{"itemId":16,"num":1},{"itemId":100,"num":2},{"itemId":103,"num":3},
             {"itemId":5,"num":100},{"itemId":6,"num":1},{"itemId":7,"num":1},{"itemId":11,"num":1},
-            {"itemId":6510,"num":2},{"itemId":6501,"num":0},{"itemId":6502,"num":-1},{"itemId":999,"num":1}]"""), GameNameMap())
+            {"itemId":6510,"num":2},{"itemId":6501,"num":0},{"itemId":6502,"num":-1},{"itemId":999,"num":1}]"""),
+            GameNameMap())
         assertEquals(listOf(6510L,999L), data.inventory!!.map { it.id })
         assertEquals(setOf(1L,2L,3L,18L,16L,100L,103L,4001L,49L), data.resources.keys)
     }
     private fun teapotNames() = GameNameMap(itemData = mapOf(
-        94065901L to AtlasBasic(94065901, "Tea A", "friendshipUpItem"), 94065902L to AtlasBasic(94065902, "Tea B", "friendshipUpItem"),
+        94065901L to AtlasBasic(94065901, "Tea A", "friendshipUpItem"), 94065902L to AtlasBasic(
+            94065902,
+            "Tea B",
+            "friendshipUpItem"
+        ),
         94065903L to AtlasBasic(94065903, "Tea C", "friendshipUpItem"), 46L to AtlasBasic(46, "Pure Prism", "purePri")))
     @Test fun summonTicketsAndStormPodsAlwaysShownAfterOtherTiles() {
-        val none = dashboardData(dashboardState("userGame" to """[{"qp":1}]""", "userItem" to """[{"itemId":100,"num":2}]"""), GameNameMap())
+        val none = dashboardData(
+            dashboardState("userGame" to """[{"qp":1}]""", "userItem" to """[{"itemId":100,"num":2}]"""),
+            GameNameMap()
+        )
         assertEquals(listOf(1L,100L,4001L,49L), none.resources.keys.toList())
         assertEquals(0L, none.resources[4001L]); assertEquals(0L, none.resources[49L])
-        val held = dashboardData(dashboardState("userItem" to """[{"itemId":49,"num":7},{"itemId":4001,"num":3}]"""), GameNameMap())
+        val held = dashboardData(
+            dashboardState("userItem" to """[{"itemId":49,"num":7},{"itemId":4001,"num":3}]"""),
+            GameNameMap()
+        )
         assertEquals(listOf(4001L,49L), held.resources.keys.toList())
         assertEquals(3L, held.resources[4001L]); assertEquals(7L, held.resources[49L])
         assertTrue(held.inventory!!.isEmpty())
     }
     @Test fun teapotsSumAndUseIconOfLargestCountTiesToLargerId() {
-        val items = """[{"itemId":94065901,"num":5},{"itemId":94065902,"num":9},{"itemId":94065903,"num":9},{"itemId":999,"num":1}]"""
+        val items =
+            """[{"itemId":94065901,"num":5},{"itemId":94065902,"num":9},{"itemId":94065903,"num":9},{"itemId":999,"num":1}]"""
         val data = dashboardData(dashboardState("userItem" to items), teapotNames())
         assertEquals(DashboardTeapots(23, 94065903L), data.teapots)
         assertEquals(listOf(999L), data.inventory!!.map { it.id })
-        val single = dashboardData(dashboardState("userItem" to """[{"itemId":94065901,"num":5},{"itemId":94065902,"num":2}]"""), teapotNames())
+        val single = dashboardData(
+            dashboardState("userItem" to """[{"itemId":94065901,"num":5},{"itemId":94065902,"num":2}]"""),
+            teapotNames()
+        )
         assertEquals(DashboardTeapots(7, 94065901L), single.teapots)
     }
     @Test fun teapotsShowZeroWithAKnownIconOnceTheItemListIsCapturedAndHiddenWithoutMetadata() {
-        assertEquals(DashboardTeapots(0, 94065901L), dashboardData(dashboardState("userItem" to """[{"itemId":94065901,"num":0}]"""), teapotNames()).teapots)
-        assertEquals(DashboardTeapots(0, null), dashboardData(dashboardState("userItem" to "[]"), GameNameMap(itemData = mapOf(46L to AtlasBasic(46, "Pure Prism", "purePri")))).teapots)
+        assertEquals(
+            DashboardTeapots(0, 94065901L),
+            dashboardData(dashboardState("userItem" to """[{"itemId":94065901,"num":0}]"""), teapotNames()).teapots
+        )
+        assertEquals(
+            DashboardTeapots(0, null),
+            dashboardData(
+                dashboardState("userItem" to "[]"),
+                GameNameMap(itemData = mapOf(46L to AtlasBasic(46, "Pure Prism", "purePri")))
+            ).teapots
+        )
         assertNull(dashboardData(dashboardState("userGame" to """[{"qp":1}]"""), teapotNames()).teapots)
         val noMeta = dashboardData(dashboardState("userItem" to """[{"itemId":94065901,"num":5}]"""), GameNameMap())
         assertNull(noMeta.teapots); assertEquals(listOf(94065901L), noMeta.inventory!!.map { it.id })
@@ -365,9 +455,14 @@ class DashboardDataTest {
         assertNull(data.game); assertNull(data.freePaid)
     }
     @Test fun profileAllowlistNeverExposesBirthdayOrMessage() {
-        val data = dashboardData(dashboardState("userGame" to """[{"name":"Master","lv":10,"birthday":"secret","message":"private","costMax":50}]""",
+        val data = dashboardData(
+            dashboardState(
+                "userGame" to """[{"name":"Master","lv":10,"birthday":"secret","message":"private","costMax":50}]""",
             "tblUserGame" to """[{"createdAt":5,"friendPoint":42,"message":"private"}]"""), GameNameMap())
-        assertEquals(mapOf("name" to "Master","lv" to "10","costMax" to "50","createdAt" to "5","friendPoint" to "42"), data.profile)
+        assertEquals(
+            mapOf("name" to "Master","lv" to "10","costMax" to "50","createdAt" to "5","friendPoint" to "42"),
+            data.profile
+        )
     }
     @Test fun mysticCodesSortByLevelMarkEquippedAndPreserveMissingLevel() {
         val data = dashboardData(dashboardState("userGame" to """[{"userEquipId":2}]""",
@@ -381,14 +476,43 @@ class DashboardDataTest {
         try {
             val padding = "x".repeat(320)
             val rawTables = buildMap {
-                put("userGame", """[{"userId":"7001","name":"Synthetic","lv":150,"actMax":144,"actRecoverAt":1800003600,"qp":900000000,"stone":120,"freeStone":100,"chargeStone":20,"mana":5000,"rarePri":25,"svtKeep":700,"svtEquipKeep":700}]""")
+                put(
+                    "userGame",
+                    """[{"userId":"7001","name":"Synthetic","lv":150,"actMax":144,"actRecoverAt":1800003600,"qp":900000000,"stone":120,"freeStone":100,"chargeStone":20,"mana":5000,"rarePri":25,"svtKeep":700,"svtEquipKeep":700}]"""
+                )
                 put("tblUserGame", """[{"userId":"7001","friendPoint":250000,"createdAt":1500000000}]""")
-                put("userItem", (1..180).joinToString(",", "[", "]") { """{"userId":"7001","itemId":${100 + it},"num":${it * 3},"pad":"$padding"}""" })
-                put("userSvt", (1..600).joinToString(",", "[", "]") { """{"userId":"7001","id":${10_000 + it},"svtId":${if (it % 2 == 0) 10 else 30},"lv":90,"treasureDeviceLv1":5,"skillLv1":10,"skillLv2":10,"skillLv3":10,"pad":"$padding"}""" })
-                put("userSvtCollection", (1..300).joinToString(",", "[", "]") { """{"userId":"7001","svtId":${if (it == 1) 10 else 100_000 + it},"status":2,"maxLv":90,"friendshipRank":10,"friendship":1000000,"pad":"$padding"}""" })
-                put("userSvtStorage", (1..200).joinToString(",", "[", "]") { """{"userId":"7001","id":${20_000 + it},"svtId":10,"lv":1,"pad":"$padding"}""" })
-                put("userEquip", (1..30).joinToString(",", "[", "]") { """{"userId":"7001","id":$it,"equipId":1,"lv":10}""" })
-                put("userCommandCode", (1..50).joinToString(",", "[", "]") { """{"userId":"7001","id":$it,"commandCodeId":$it}""" })
+                put(
+                    "userItem",
+                    (1..180).joinToString(",", "[", "]") {
+                        """{"userId":"7001","itemId":${100 + it},"num":${it * 3},"pad":"$padding"}"""
+                    }
+                )
+                put(
+                    "userSvt",
+                    (1..600).joinToString(",", "[", "]") {
+                        """{"userId":"7001","id":${10_000 + it},"svtId":${if (it % 2 == 0) 10 else 30},"lv":90,"treasureDeviceLv1":5,"skillLv1":10,"skillLv2":10,"skillLv3":10,"pad":"$padding"}"""
+                    }
+                )
+                put(
+                    "userSvtCollection",
+                    (1..300).joinToString(",", "[", "]") {
+                        """{"userId":"7001","svtId":${if (it == 1) 10 else 100_000 + it},"status":2,"maxLv":90,"friendshipRank":10,"friendship":1000000,"pad":"$padding"}"""
+                    }
+                )
+                put(
+                    "userSvtStorage",
+                    (1..200).joinToString(",", "[", "]") {
+                        """{"userId":"7001","id":${20_000 + it},"svtId":10,"lv":1,"pad":"$padding"}"""
+                    }
+                )
+                put(
+                    "userEquip",
+                    (1..30).joinToString(",", "[", "]") { """{"userId":"7001","id":$it,"equipId":1,"lv":10}""" }
+                )
+                put(
+                    "userCommandCode",
+                    (1..50).joinToString(",", "[", "]") { """{"userId":"7001","id":$it,"commandCodeId":$it}""" }
+                )
                 repeat(50) { table ->
                     put("other_$table", (1..30).joinToString(",", "[", "]") { """{"id":$it,"pad":"$padding"}""" })
                 }
@@ -418,7 +542,9 @@ class DashboardDataTest {
             assertEquals(200, data.storage!!.secondStorage)
             val namesMs = (t1 - t0) / 1_000_000.0
             val projectMs = (t2 - t1) / 1_000_000.0
-            println("Dashboard large-state timing: separate=${"%.2f".format(oldMs)}ms, shared(names=${"%.2f".format(namesMs)}ms, projection=${"%.2f".format(projectMs)}ms)")
+            println(
+                "Dashboard large-state timing: separate=${"%.2f".format(oldMs)}ms, shared(names=${"%.2f".format(namesMs)}ms, projection=${"%.2f".format(projectMs)}ms)"
+            )
         } finally {
             dir.deleteRecursively()
         }
@@ -469,14 +595,24 @@ class DashboardDataTest {
 
         val withList = dashboardData(
             state,
-            GameNameMap(commandCodeData = mapOf(1001L to AtlasBasic(1001, "A"), 1002L to AtlasBasic(1002, "B"), 1003L to AtlasBasic(1003, "C"), 1004L to AtlasBasic(1004, "D"))),
+            GameNameMap(
+                commandCodeData = mapOf(
+                    1001L to AtlasBasic(1001, "A"),
+                    1002L to AtlasBasic(1002, "B"),
+                    1003L to AtlasBasic(1003, "C"),
+                    1004L to AtlasBasic(1004, "D")
+                )
+            ),
         ).commandCodes!!
         assertEquals(DashboardCommandCodes(ownedIds = listOf(1002L, 1003L), total = 4), withList)
     }
 
     @Test fun classBoardsProjectMissingUnstartedLocksStartAndUnknownIds() {
         assertNull(dashboardData(dashboardState(), GameNameMap()).classBoards)
-        assertEquals(emptyList(), dashboardData(dashboardState("userClassBoardSquare" to "[]"), GameNameMap()).classBoards)
+        assertEquals(
+            emptyList(),
+            dashboardData(dashboardState("userClassBoardSquare" to "[]"), GameNameMap()).classBoards
+        )
 
         val names = GameNameMap(
             classBoards = mapOf(
@@ -509,9 +645,25 @@ class DashboardDataTest {
         val withSummary = dashboardData(state, names).classBoards!!
         assertEquals(
             listOf(
-                DashboardClassBoard(1L, "세이버", "https://static.atlasacademy.io/KR/ClassIcons/1.png", acquired = 1, unlockedLocks = 1, squareTotal = 2, lockTotal = 1),
+                DashboardClassBoard(
+                    1L,
+                    "세이버",
+                    "https://static.atlasacademy.io/KR/ClassIcons/1.png",
+                    acquired = 1,
+                    unlockedLocks = 1,
+                    squareTotal = 2,
+                    lockTotal = 1
+                ),
                 DashboardClassBoard(2L, "아처", null, acquired = 0, unlockedLocks = 0, squareTotal = 3, lockTotal = 1),
-                DashboardClassBoard(9L, null, null, acquired = 2, unlockedLocks = 1, squareTotal = null, lockTotal = null),
+                DashboardClassBoard(
+                    9L,
+                    null,
+                    null,
+                    acquired = 2,
+                    unlockedLocks = 1,
+                    squareTotal = null,
+                    lockTotal = null
+                ),
             ),
             withSummary,
         )
@@ -519,8 +671,24 @@ class DashboardDataTest {
         val withoutSummary = dashboardData(state, GameNameMap()).classBoards!!
         assertEquals(
             listOf(
-                DashboardClassBoard(1L, null, null, acquired = 3, unlockedLocks = 1, squareTotal = null, lockTotal = null),
-                DashboardClassBoard(9L, null, null, acquired = 2, unlockedLocks = 1, squareTotal = null, lockTotal = null),
+                DashboardClassBoard(
+                    1L,
+                    null,
+                    null,
+                    acquired = 3,
+                    unlockedLocks = 1,
+                    squareTotal = null,
+                    lockTotal = null
+                ),
+                DashboardClassBoard(
+                    9L,
+                    null,
+                    null,
+                    acquired = 2,
+                    unlockedLocks = 1,
+                    squareTotal = null,
+                    lockTotal = null
+                ),
             ),
             withoutSummary,
         )

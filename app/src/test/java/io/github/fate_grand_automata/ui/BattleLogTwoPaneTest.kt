@@ -81,6 +81,8 @@ class BattleLogTwoPaneTest {
     fun reasonIsIncludedInTheSecondLine() {
         val repeated = battleLogFixture("rep").copy(reasonText = context.getString(R.string.times_ran, 8))
         composeRule.setContent { FGATheme(darkTheme = false) { LogScreenContent(listOf(repeated), {}, {}) } }
-        composeRule.onNode(hasText(repeated.reasonText, substring = true) and androidx.compose.ui.test.hasTestTag("log-card:rep")).assertExists()
+        composeRule.onNode(
+            hasText(repeated.reasonText, substring = true) and androidx.compose.ui.test.hasTestTag("log-card:rep")
+        ).assertExists()
     }
 }

@@ -32,7 +32,11 @@ class DashboardSectionsTest {
     ) = DashboardData(
         profile = emptyMap(), snapshotTime = 0, lastUpdateTime = 0, game = null, resources = resources, freePaid = null,
         storage = null, servants = servants, inventory = inventory, equips = null, teapots = teapots,
-        formations = null as OwnFormations?, presentBox = presentBox, commandCodes = commandCodes, classBoards = classBoards, summons = summons,
+        formations = null as OwnFormations?,
+        presentBox = presentBox,
+        commandCodes = commandCodes,
+        classBoards = classBoards,
+        summons = summons,
         itemsCaptured = itemsCaptured, hasQuestRecords = hasQuestRecords, hasShopRecords = hasShopRecords,
         hasEventMissions = hasEventMissions,
     )
@@ -53,7 +57,10 @@ class DashboardSectionsTest {
         )
         assertEquals(
             listOf(
-                DashboardSection.Overview, DashboardSection.Servants, DashboardSection.Items, DashboardSection.Formations,
+                DashboardSection.Overview,
+                DashboardSection.Servants,
+                DashboardSection.Items,
+                DashboardSection.Formations,
                 DashboardSection.Collection, DashboardSection.PresentBox,
             ),
             dashboardSections(all, "KR"),
@@ -61,7 +68,8 @@ class DashboardSectionsTest {
     }
 
     @Test fun aSectionWithoutDataIsLeftOut() {
-        val sections = dashboardSections(data(servants = emptyList(), inventory = emptyList(), classBoards = emptyList()), "KR")
+        val sections =
+            dashboardSections(data(servants = emptyList(), inventory = emptyList(), classBoards = emptyList()), "KR")
         assertFalse(DashboardSection.Servants in sections)
         assertFalse(DashboardSection.Items in sections)
         assertFalse(DashboardSection.Collection in sections)
@@ -69,7 +77,13 @@ class DashboardSectionsTest {
     }
 
     @Test fun collectionNeedsAnyOneOfItsBlocks() {
-        assertEquals(true, DashboardSection.Collection in dashboardSections(data(commandCodes = DashboardCommandCodes(emptyList(), 3)), "KR"))
+        assertEquals(
+            true,
+            DashboardSection.Collection in dashboardSections(
+                data(commandCodes = DashboardCommandCodes(emptyList(), 3)),
+                "KR"
+            )
+        )
         assertEquals(true, DashboardSection.Collection in dashboardSections(data(classBoards = listOf(board)), "KR"))
         assertEquals(true, DashboardSection.Collection in dashboardSections(data(summons = summons), "KR"))
         assertEquals(true, DashboardSection.Collection in dashboardSections(data(hasQuestRecords = true), "KR"))
@@ -80,7 +94,13 @@ class DashboardSectionsTest {
     }
 
     @Test fun anEmptyPresentBoxIsStillASection() {
-        assertEquals(true, DashboardSection.PresentBox in dashboardSections(data(presentBox = DashboardPresentBox(0, emptyList())), "KR"))
+        assertEquals(
+            true,
+            DashboardSection.PresentBox in dashboardSections(
+                data(presentBox = DashboardPresentBox(0, emptyList())),
+                "KR"
+            )
+        )
     }
 
     @Test fun aSelectedSectionThatDisappearedFallsBackToOverview() {
@@ -92,11 +112,17 @@ class DashboardSectionsTest {
 
     @Test fun legacyBlockIdsMapToTheirContainingSection() {
         val expected = mapOf(
-            0 to DashboardSection.Overview, 1 to DashboardSection.Overview, 2 to DashboardSection.Overview, 6 to DashboardSection.Overview,
+            0 to DashboardSection.Overview,
+            1 to DashboardSection.Overview,
+            2 to DashboardSection.Overview,
+            6 to DashboardSection.Overview,
             3 to DashboardSection.Servants, 4 to DashboardSection.Items,
             5 to DashboardSection.Formations, 7 to DashboardSection.Formations, 8 to DashboardSection.Formations,
             10 to DashboardSection.PresentBox, 17 to DashboardSection.PresentBox,
-            12 to DashboardSection.Collection, 13 to DashboardSection.Collection, 14 to DashboardSection.Collection, 16 to DashboardSection.Collection,
+            12 to DashboardSection.Collection,
+            13 to DashboardSection.Collection,
+            14 to DashboardSection.Collection,
+            16 to DashboardSection.Collection,
         )
         expected.forEach { (id, section) -> assertEquals("block $id", section, sectionOfBlock(id)) }
         assertEquals(DashboardSection.Overview, sectionOfBlock(99))
@@ -124,7 +150,10 @@ class DashboardSectionsTest {
         val d = data(resources = mapOf(2L to 6L, 1L to 5L, 101L to 3L, 18L to 0L))
         assertEquals(listOf(101L), overviewResources(d).fruits.map { it.first })
         assertEquals(listOf("2", "18", "1"), keys(d))
-        assertEquals(listOf("2", "18", "1").zip(listOf(6L, 0L, 5L)), overviewResources(d).resources.map { it.key to it.count })
+        assertEquals(
+            listOf("2", "18", "1").zip(listOf(6L, 0L, 5L)),
+            overviewResources(d).resources.map { it.key to it.count }
+        )
         assertEquals(emptyList<String>(), keys(data()))
     }
 
@@ -151,7 +180,10 @@ class DashboardSectionsTest {
 
     @Test fun eventMissionsFollowsOverviewForKrAndJpWhenTheStateHasTheTable() {
         val sections = dashboardSections(data(hasEventMissions = true), "KR")
-        assertEquals(listOf(DashboardSection.Overview, DashboardSection.EventMissions, DashboardSection.Formations), sections)
+        assertEquals(
+            listOf(DashboardSection.Overview, DashboardSection.EventMissions, DashboardSection.Formations),
+            sections
+        )
         assertEquals(true, DashboardSection.EventMissions in dashboardSections(data(hasEventMissions = true), "JP"))
     }
 

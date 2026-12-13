@@ -45,11 +45,14 @@ class FriendsRound2ScreenshotTest {
     }
     @Test fun friendTableExpanded360Light() = content()
 
-    @Test fun ceLengths360Light() = compose.shoot("friends-round2", "CeLengths", 360, 800, locale = "ko", beforeCapture = {
+    @Test
+    fun ceLengths360Light() = compose.shoot("friends-round2", "CeLengths", 360, 800, locale = "ko", beforeCapture = {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("friends-row").fetchSemanticsNodes().size == 9 }
     }) { FriendManagerContent(ceLengthRoster(), friendTestNames(), FRIEND_NOW) }
 
-    @Test fun filterSheet360Light() = compose.shoot("friends-round2", "FilterSheet", 360, 800, locale = "ko", beforeCapture = {
+    @Test
+    fun filterSheet360Light() =
+        compose.shoot("friends-round2", "FilterSheet", 360, 800, locale = "ko", beforeCapture = {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("friends-row").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("friends-filter").performClick()
         compose.onNodeWithTag("friends-login-inactive").performScrollTo().performClick()
@@ -57,11 +60,19 @@ class FriendsRound2ScreenshotTest {
 
     @Test fun servantsSection360Light() {
         val fixture = DashboardUiFixture()
-        val data = fixture.data.copy(servants = fixture.data.servants!!.map { it.copy(level = 100, np = 5, skills = listOf(10, 10, 9),
+        val data = fixture.data.copy(
+            servants = fixture.data.servants!!.map { it.copy(level = 100, np = 5, skills = listOf(10, 10, 9),
             appends = listOf(10, 1, null, null, 5)) })
         compose.shoot("friends-round2", "ServantsSection", 360, 800, locale = "ko", beforeCapture = {
-            compose.waitUntil(10_000) { compose.onAllNodesWithTag("dashboard-servant-row").fetchSemanticsNodes().isNotEmpty() }
-            compose.waitUntil(10_000) { compose.onAllNodesWithTag("dashboard-icon-ready", useUnmergedTree = true).fetchSemanticsNodes().size >= 5 }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("dashboard-servant-row").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag(
+                    "dashboard-icon-ready",
+                    useUnmergedTree = true
+                ).fetchSemanticsNodes().size >= 5
+            }
         }) { fixture.Icons { AccountDashboardContent(data, fixture.names, "샘플 별명", {}, {}, initialSection = 3) } }
     }
 }

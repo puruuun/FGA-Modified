@@ -59,7 +59,10 @@ internal class FormationCase(grand: Boolean, formations: Boolean = true) {
             "equipTarget1":{"svtId":9000,"limitCount":4,"lv":100},"equipTarget3":{"svtId":9002,"limitCount":2,"lv":60}$bond}"""
 
     private val tables = buildList {
-        add("userGame" to """[{"name":"샘플 마스터","lv":160,"friendCode":"123456789","fixMainSupportDeckIds":[101,102],"fixEventSupportDeckIds":[201]}]""")
+        add(
+            "userGame" to
+                """[{"name":"샘플 마스터","lv":160,"friendCode":"123456789","fixMainSupportDeckIds":[101,102],"fixEventSupportDeckIds":[201]}]"""
+        )
         if (formations) add("userSvtLeader" to listOf(
             leader(101, 0, 1), leader(101, 1, 2, grandSvt = 1), leader(101, 2, 3), leader(101, 8, 4, ce2 = true),
             leader(102, 1, 3), leader(201, 5, 4),
@@ -85,7 +88,9 @@ class DashboardFormationsUiTest {
 
     private fun show(case: FormationCase, data: DashboardData = case.data) = compose.setContent {
         FGATheme { CompositionLocalProvider(LocalNavigateBack provides {}) {
-            case.fixture.Icons { AccountDashboardContent(data, case.names, "별명", {}, {}, userId = "formations", initialSection = 7) }
+            case.fixture.Icons {
+                AccountDashboardContent(data, case.names, "별명", {}, {}, userId = "formations", initialSection = 7)
+            }
         } }
     }
 
@@ -131,7 +136,11 @@ class DashboardFormationsUiTest {
         val labels = compose.onAllNodesWithTag("formation-bond-effect")
         labels.assertCountEquals(3)
         assertEquals(listOf("인연: NP 차지", "인연: 기본 효과", "인연: 없음"),
-            (0..2).map { labels[it].fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { t -> t.text } })
+            (0..2).map {
+                labels[it].fetchSemanticsNode().config[
+                    androidx.compose.ui.semantics.SemanticsProperties.Text
+                ].joinToString { t -> t.text }
+            })
         val seats = (1..3).map { compose.onNodeWithTag("formation-seat:$it").getUnclippedBoundsInRoot() }
         seats.zipWithNext().forEach { (a,b) -> assertTrue(a.bottom < b.top) }
         compose.onAllNodesWithTag("formation-time", useUnmergedTree = true).assertCountEquals(0)
@@ -213,9 +222,20 @@ class DashboardFormationsScreenshotTest(private val width: Int, private val heig
     private val compose = createComposeRule()
     @get:Rule val rules = screenshotRules(compose)
 
-    private fun shot(name: String, case: FormationCase) = compose.shoot("dashboard-formations", name, width, height, locale = "ko") {
+    private fun shot(name: String, case: FormationCase) =
+        compose.shoot("dashboard-formations", name, width, height, locale = "ko") {
         CompositionLocalProvider(LocalNavigateBack provides {}) {
-            case.fixture.Icons { AccountDashboardContent(case.data, case.names, "샘플 별명", {}, {}, userId = "formations", initialSection = 7) }
+            case.fixture.Icons {
+                AccountDashboardContent(
+                    case.data,
+                    case.names,
+                    "샘플 별명",
+                    {},
+                    {},
+                    userId = "formations",
+                    initialSection = 7
+                )
+            }
         }
     }
 
